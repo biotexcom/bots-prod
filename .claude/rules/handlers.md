@@ -14,5 +14,9 @@ For aiogram-dialog API details, use Context7: `resolve-library-id` → `query-do
 8. **FSM storage not needed for dialogs** — aiogram-dialog manages state internally; FSM only for non-dialog flows
 ## MEDIUM
 9. **tel: links** — `Url(text=Format("..."), url=Format("tel:{phone}"))` for phone calls; works only on mobile
-10. **Admin filters** — `AdminFilter` checks `user_id in settings.admin_ids`; apply at router level, not per-handler
+10. **Admin filters** — `AdminFilter(Filter)` in `filters/roles.py`; uses `get_settings().admin_ids`; apply at router level via `admin_router.message.filter(AdminFilter())`
 11. **Error in getter/on_click** — let it propagate to `TelegramErrorMiddleware`; don't catch and swallow in dialog code
+12. **Admin FSM flow** — `/upload` sets `AdminSG.waiting_csv` → file handler validates `.csv` extension → downloads bytes → calls service → clears state. Non-document catch-all reminds to send CSV
+13. **Router error handler** — `@admin_router.errors()` catches `ImportValidationError` → replies with `AdminTemplates.import_error()`. Return `True` to mark handled, `False` to propagate
+14. **`@inject` on FSM handlers** — Dishka `@inject` decorator goes AFTER `@router.message(...)`, not before. Handler receives `FromDishka[Service]` in signature
+15. **impl/wrapper split for testable DI** — dialog getters/handlers: `*_impl` (pure logic, testable) + `@inject` wrapper. Plain FSM handlers: `@inject` directly on handler, test with `MockTelegramBot` + mocked settings

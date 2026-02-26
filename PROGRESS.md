@@ -1,33 +1,5 @@
 # Progress
 
-## Phase: Test Quality Skill & Command
-
-**Date:** 2026-02-26
-
-**Goal:** Create a skill and slash command for checking test suite quality via property-based testing (hypothesis) and mutation testing (mutmut).
-
-### Created Files
-
-| File | Purpose |
-|------|---------|
-| `~/.claude/skills/test-quality/SKILL.md` | Main skill reference (224 lines). Covers: hypothesis strategies (`st.builds`, `@st.composite`), property types (roundtrip, idempotence, invariants, boundary), async+hypothesis pattern, settings profiles (dev/ci), mutmut configuration, CLI usage, interpreting results (killed/survived/timeout), targeting only `services/` for mutations, analyzing survived mutants workflow |
-| `~/.claude/skills/test-quality/references/examples.md` | Code examples (154 lines). Contains: central `tests/strategies.py` with Contact/CallResult strategies, hypothesis test for service validation, roundtrip serialize/deserialize test, mutmut `pyproject.toml` config, step-by-step survived mutant analysis with fix (mutant 42: `==`→`!=`, mutant 57: `>`→`>=` boundary) |
-| `.claude/commands/test-quality.md` | Slash command `/test-quality` (71 lines). Steps: 1) write hypothesis property-based tests with central strategies file, 2) run mutmut mutation testing targeting services, 3) analyze survived mutants and write missing tests, 4) iterate until score >= 80%. Includes report template |
-
-### Changed Files
-
-| File | What changed |
-|------|-------------|
-| `pyproject.toml` | Added `"hypothesis>=6.130.0"` and `"mutmut>=3.2.0"` to `[dependency-groups.dev]` |
-
-### How It Works
-
-1. User runs `/test-quality` with optional scope argument (file/directory)
-2. Command reads the skill from `~/.claude/skills/test-quality/SKILL.md`
-3. For hypothesis: checks/creates `tests/strategies.py`, writes property-based tests for services in scope, runs `pytest -k hypothesis`
-4. For mutmut: runs `mutmut run --paths-to-mutate <service>`, analyzes survived mutants via `mutmut show <id>`, writes tests to kill survivors
-5. Iterates until mutation score >= 80%, produces summary report
-
 ## Phase 1: Infrastructure
 **Date:** 2026-02-26
 **Goal:** Create foundational infrastructure — config, exceptions, constants, SQL migration, test setup. First code in the project.
@@ -261,3 +233,46 @@ Dishka's `@inject` decorator requires `dishka_container` in kwargs — direct ca
 - Audit: complexity A (2.0 avg), highest B(10) for `contact_card` template — acceptable for 8-field formatting. 0 security, 0 type issues
 - Dead code found + fixed: removed 2 unused widget constants (`BATCH_LIST_EMPTY_TEXT`, `BATCH_LIST_HEADER`) and used `ManagerTemplates.batch_empty()` in dialog assembly instead of hardcoded string
 - Mutmut: blocked by environment issue (flatpak symlink) — same as Phase 1/3/4
+
+## Phase 6: Admin Handlers
+**Date:** 2026-02-26
+**Goal:** Implement admin CSV upload flow — `/upload` command, AdminFilter for role-based access, FSM two-step flow (command → file), router-level error handler for ImportValidationError.
+### Created Files
+
+| File | Purpose |
+|------|---------|
+| `call_bot/filters/__init__.py` | Empty package init |
+| `call_bot/filters/roles.py` | `AdminFilter(Filter)` — checks `message.from_user.id in get_settings().admin_ids`. Applied at router level via `admin_router.message.filter(AdminFilter())` |
+| `call_bot/handlers/admin/__init__.py` | Empty package init |
+| `call_bot/handlers/admin/upload.py` | `admin_router = Router(name="admin")` with AdminFilter at router level. 4 handlers: `cmd_upload` (sets `AdminSG.waiting_csv`, replies with prompt), `handle_csv_upload` (FSM waiting_csv + F.document filter, validates `.csv` extension, downloads via `bot.download()`, calls `import_service.import_csv(bytes)`, clears state, replies with result), `handle_non_document_in_upload` (FSM waiting_csv catch-all, reminds to send CSV), `admin_error_handler` (`@admin_router.errors()`, catches `ImportValidationError` → user-friendly message) |
+| `call_bot/states/admin.py` | `AdminSG(StatesGroup)` — single state `waiting_csv` for the upload FSM flow |
+| `docs/plans/2026-02-26-phase6-admin-handlers.md` | TDD implementation plan: 4 tasks with exact code, test steps, verification commands |
+| `tests/filters/__init__.py` | Empty package init |
+| `tests/filters/test_roles.py` | 3 unit tests: allows admin, rejects non-admin, rejects no user. Uses `patch("call_bot.filters.roles.get_settings")` for isolation from `.env.test` |
+| `tests/handlers/test_admin_upload.py` | 9 integration tests: `/upload` asks for CSV, non-admin ignored, CSV success (shows result), calls service with bytes, validation error shown, non-document reminder, non-csv rejected, state cleared after success, document without filename rejected. Uses `MockTelegramBot` + `MockHolder` + `_MockProvider` pattern |
+| `tests/states/test_admin.py` | 3 unit tests: is StatesGroup, has waiting_csv, exactly 1 state |
+| `tests/templates/test_admin_templates.py` | 7 unit tests: frozen dataclass, request_csv_file, import_result (all/skipped/errors), import_error, invalid_file |
+| `tests/templates/test_admin_templates_hypothesis.py` | 5 property-based tests: never crashes, contains imported count, skipped shown iff nonzero, errors shown iff nonempty, error message preserved |
+### Changed Files
+
+| File | What changed |
+|------|-------------|
+| `call_bot/templates/messages.py` | Added `AdminTemplates` frozen dataclass with 4 `@staticmethod` methods: `request_csv_file()` (prompt with required column), `import_result(total, imported, skipped, errors)` (conditional lines for skipped/errors), `import_error(message)` (error wrapper), `invalid_file()` (non-csv rejection) |
+| `call-bot-architecture-plan.md` | Added feature #12 `/cancel в upload flow` to "Фичи на будущее" table |
+| `tests/strategies.py` | Added `totals` (int 0-10000) and `import_errors` (list of strings) strategies for hypothesis tests |
+### How It Works
+1. Admin sends `/upload` → `cmd_upload` sets FSM state `AdminSG.waiting_csv`, replies "Отправьте CSV файл с контактами"
+2. Admin sends `.csv` document → `handle_csv_upload` validates extension, downloads bytes via `message.bot.download()`, calls `import_service.import_csv(content)`, clears FSM state, replies with import result
+3. Admin sends non-csv document → `handle_csv_upload` rejects with "Отправьте файл в формате .csv", stays in waiting state
+4. Admin sends text while waiting → `handle_non_document_in_upload` reminds to send CSV file
+5. `ImportValidationError` (e.g. missing phone column) → `admin_error_handler` catches at router level, replies with "Ошибка импорта: ..."
+6. Non-admin sends `/upload` → `AdminFilter` blocks at router level, no response
+### Key Design Decisions
+- **AdminFilter uses `get_settings()` directly** — not through DI. Filter is self-contained, testable via `patch()`. Avoids DI complexity in filter layer
+- **Tests mock `get_settings`** — independent of `.env.test` admin_ids. Default MockTelegramBot user_id=123456789 is set as admin in test fixture
+- **`assert` for mypy narrowing** — `message.document`, `message.bot`, download result are asserted not-None. Guaranteed by aiogram filters but mypy doesn't know. Using `assert` over `if` to keep handler thin
+- **`/cancel` deferred** — added to architecture plan feature #12. Current flow: admin can just send `/upload` again to restart
+### Test Results
+- **280 tests pass** (27 new: 3 filter + 3 states + 7 templates + 5 hypothesis + 9 handlers)
+- Audit: complexity A (2.5 avg), highest B(6) for `handle_csv_upload` — acceptable for file handling flow. 0 dead code, 0 security, 0 type issues
+- Mutmut: blocked by environment issue (flatpak symlink) — same as Phase 1/3/4/5
