@@ -25,5 +25,6 @@ class Contact(BaseModel):
     has_cesarean: bool | None = None
     blood_type: str | None = None
     source: str | None = None
+    status: str = "new"
     created_at: datetime
     updated_at: datetime

@@ -2,11 +2,10 @@
 
 from typing import Any
 
-from supabase import AsyncClient
-
 from call_bot.common.constants import DB_SCHEMA
 from call_bot.errors import ContactNotFoundError
 from call_bot.models.contact import Contact
+from supabase import AsyncClient
 
 
 class ContactRepository:
@@ -35,8 +34,15 @@ class ContactRepository:
         return Contact.model_validate(response.data[0])
 
     async def get_batch(self, count: int) -> list[Contact]:
-        """Get up to *count* contacts ordered by ID (ascending)."""
-        response = await self._table().select("*").order("id").limit(count).execute()
+        """Get up to *count* new contacts ordered by ID (ascending)."""
+        response = (
+            await self._table()
+            .select("*")
+            .eq("status", "new")
+            .order("id")
+            .limit(count)
+            .execute()
+        )
         return [Contact.model_validate(row) for row in response.data]
 
     async def get_by_phone(self, phone: str) -> Contact | None:

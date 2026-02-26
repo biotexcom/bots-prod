@@ -1,12 +1,12 @@
 """Integration tests for ContactRepository against real test Supabase."""
 
 import pytest
-from supabase import AsyncClient
 
 from call_bot.errors import ContactNotFoundError
 from call_bot.models.contact import Contact
 from call_bot.repositories.contact_repo import ContactRepository
 from call_bot.services.protocols import ContactReader, ContactWriter
+from supabase import AsyncClient
 from tests.conftest import create_test_contact
 
 
@@ -61,6 +61,30 @@ class TestGetBatch:
     ) -> None:
         batch = await repo.get_batch(10)
         assert batch == []
+
+    async def test_get_batch_skips_called_contacts(
+        self,
+        repo: ContactRepository,
+        supabase: AsyncClient,
+    ) -> None:
+        """get_batch only returns contacts with status='new'."""
+        c1 = await create_test_contact(supabase, phone="+79001111111")
+        c2 = await create_test_contact(supabase, phone="+79002222222")
+        # Mark c1 as called
+        from call_bot.common.constants import DB_SCHEMA
+
+        await (
+            supabase.schema(DB_SCHEMA)
+            .table("contacts")
+            .update({"status": "called"})
+            .eq("id", c1.id)
+            .execute()
+        )
+
+        batch = await repo.get_batch(10)
+        ids = [c.id for c in batch]
+        assert c1.id not in ids
+        assert c2.id in ids
 
 
 @pytest.mark.asyncio
