@@ -2,9 +2,9 @@
 
 import pytest
 import pytest_asyncio
-from supabase import AsyncClient
 
 from call_bot.repositories.contact_repo import ContactRepository
+from supabase import AsyncClient
 
 
 @pytest_asyncio.fixture

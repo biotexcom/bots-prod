@@ -22,11 +22,11 @@ from typing import Any  # noqa: E402
 import pytest  # noqa: E402
 import pytest_asyncio  # noqa: E402
 import stamina  # noqa: E402
-from supabase import AsyncClient, acreate_client  # noqa: E402
 
 from call_bot.common.constants import DB_SCHEMA  # noqa: E402
 from call_bot.config import Settings, get_settings  # noqa: E402
 from call_bot.models.contact import Contact  # noqa: E402
+from supabase import AsyncClient, acreate_client  # noqa: E402
 
 # =============================================================================
 # BASE FIXTURES

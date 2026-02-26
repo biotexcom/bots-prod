@@ -1,10 +1,10 @@
 """Smoke test for database connectivity and schema setup."""
 
 import pytest
-from supabase import AsyncClient
 
 from call_bot.common.constants import DB_SCHEMA
 from call_bot.models.contact import Contact
+from supabase import AsyncClient
 from tests.conftest import create_test_contact, delete_all
 
 

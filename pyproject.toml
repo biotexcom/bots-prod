@@ -48,6 +48,9 @@ select = [
     "T20", # flake8-print — no print()
     "RUF", # ruff-specific rules
 ]
+ignore = [
+    "RUF001", # ambiguous unicode — false positive for Cyrillic (Russian UI texts)
+]
 
 [tool.mypy]
 python_version = "3.13"
