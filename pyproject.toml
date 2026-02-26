@@ -3,7 +3,16 @@ name = "call-bot"
 version = "0.1.0"
 description = "Add your description here"
 requires-python = ">=3.13"
-dependencies = []
+dependencies = [
+    "aiogram>=3.25.0",
+    "aiogram-dialog>=2.5.0",
+    "dishka>=1.8.0",
+    "pydantic>=2.12.5",
+    "pydantic-settings>=2.13.1",
+    "stamina>=25.2.0",
+    "structlog>=25.5.0",
+    "supabase>=2.28.0",
+]
 
 [dependency-groups]
 dev = [
