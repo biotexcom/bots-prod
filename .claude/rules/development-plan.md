@@ -1,12 +1,12 @@
 # Development Plan — Status Tracker
-## Current Phase: Phase 2 — Models + Repository
+## Current Phase: Phase 3 — Services
 Source: `call-bot-architecture-plan.md`
 
 | # | Phase | Status | Update rules after |
 |---|-------|--------|-------------------|
 | 1 | Infrastructure (config, errors, constants, migration, .env) | done (5de92db) | — |
 | 1.5 | DB infra + mock server (schema, env files, test fixtures) | done (9094a47) | — |
-| 2 | Models + Repository (Contact, contact_repo, protocols) | not started | — |
+| 2 | Models + Repository (Contact, contact_repo, protocols) | done (1dbf7b8) | — |
 | 3 | Services (batch, call_result, import) | not started | — |
 | 4 | DI + Middleware (providers, error/logging/chat_action) | not started | — |
 | 5 | Manager dialogs (states, windows, templates) | not started | handlers.md — refine based on real code |

@@ -100,3 +100,40 @@
 - **PostgREST config** updated: `db_schema` and `db_extra_search_path` include `call_bot`
 - **Test project:** `plpqbgemyfpusdkcttjp` — `public, meeting, leads, kok, call_bot`
 - **Prod project:** `fwpjgiqcytjurpjjhdzx` — `public, meeting, leads, kok, call_bot`
+
+## Phase 2: Models + Repository
+**Date:** 2026-02-26
+**Goal:** Create Contact Pydantic model, repository protocols (ContactReader/ContactWriter), and ContactRepository — the data access layer for `call_bot.contacts`.
+### Created Files
+
+| File | Purpose |
+|------|---------|
+| `call_bot/models/__init__.py` | Empty package init for `models` subpackage |
+| `call_bot/models/contact.py` | `Contact(BaseModel)` with `ConfigDict(frozen=True)`. Fields match `call_bot.contacts` table: `id: int`, `phone: str`, 9 optional fields (`name`, `city`, `age`, `height`, `weight`, `children_count`, `has_cesarean`, `blood_type`, `source`), `created_at/updated_at: datetime`. Pydantic auto-parses ISO datetime strings from Supabase |
+| `call_bot/services/__init__.py` | Empty package init for `services` subpackage |
+| `call_bot/services/protocols.py` | Two `@runtime_checkable` Protocol interfaces: `ContactReader` (3 methods: `get_by_id`, `get_batch`, `get_by_phone`) and `ContactWriter` (2 methods: `bulk_insert`, `update`). Services depend on these, not on concrete `ContactRepository` |
+| `call_bot/repositories/__init__.py` | Empty package init for `repositories` subpackage |
+| `call_bot/repositories/contact_repo.py` | `ContactRepository` with `__slots__`. Takes `AsyncClient` in `__init__`. Helper `_table() -> Any` returns `self._client.schema(DB_SCHEMA).table("contacts")`. 5 async methods: `get_by_id` (raises `ContactNotFoundError`), `get_batch` (ordered by id asc), `get_by_phone` (returns `None` if missing), `bulk_insert` (early return 0 for empty list), `update` (raises `ContactNotFoundError`). All return `Contact` models via `model_validate()` |
+| `docs/plans/2026-02-26-phase2-models-repository.md` | TDD implementation plan: 3 tasks (model, protocols, repo) with exact code, test commands, commit steps |
+| `tests/models/__init__.py` | Empty package init |
+| `tests/models/test_contact.py` | 10 unit tests in 4 classes: `TestContactCreation` (minimal/all/defaults), `TestContactFrozen` (rejects assignment), `TestContactValidation` (missing field, wrong type, ISO parsing), `TestContactRoundtrip` (dict roundtrip, JSON mode) |
+| `tests/models/test_contact_hypothesis.py` | 2 property-based tests: `test_contact_roundtrip` (model_dump→model_validate for random inputs, 50 examples), `test_contact_minimal_always_valid` (required-only fields always valid) |
+| `tests/repositories/__init__.py` | Empty package init |
+| `tests/repositories/conftest.py` | `repo` fixture (creates `ContactRepository` with test Supabase), autouse `_with_clean_db` (applies `cleanup_db` to all repo tests) |
+| `tests/repositories/test_contact_repo.py` | 15 integration tests in 6 classes: `TestContactRepositoryProtocols` (2: isinstance checks), `TestGetById` (2: happy path, not found), `TestGetBatch` (3: limit, ordering, empty), `TestGetByPhone` (2: found, not found), `TestBulkInsert` (3: multiple rows, empty list, readback), `TestUpdate` (3: updates fields, preserves unchanged, not found) |
+### Changed Files
+
+| File | What changed |
+|------|-------------|
+| `tests/conftest.py` | `create_test_contact()` now returns `Contact` model instead of `dict[str, Any]`. Added import of `Contact`, changed return to `Contact.model_validate(response.data[0])` |
+| `tests/strategies.py` | Added 11 Contact-related strategies: `phones` (regex `\+7\d{10}`), `names`, `cities` (text\|None), `ages` (18-60\|None), `heights` (140-200\|None), `weights` (40-150\|None), `children_counts` (0-20\|None), `booleans_or_none`, `blood_types` (sampled from 8 types\|None), `sources` (4 options\|None), `aware_datetimes` (2020-2030 UTC) |
+| `tests/test_db_smoke.py` | Changed dict access (`contact["phone"]`) to attribute access (`contact.phone`) to match new `Contact` return type from `create_test_contact()` |
+### How It Works
+1. `Contact` model is frozen Pydantic BaseModel — created from Supabase response dicts via `model_validate()`. ISO datetime strings auto-parsed
+2. `ContactReader`/`ContactWriter` protocols define the interface — services will depend on these, not on `ContactRepository` directly
+3. `ContactRepository` wraps Supabase client — `_table()` helper avoids repeating `self._client.schema(DB_SCHEMA).table("contacts")` in every method
+4. All queries use `response.data` (always a list from Supabase), check `if not response.data:` for empty results
+5. Integration tests run against real test Supabase (`plpqbgemyfpusdkcttjp`) — `cleanup_db` fixture auto-cleans before/after each test
+### Test Results
+- **150 tests pass** (27 new: 10 model unit + 2 hypothesis + 15 repo integration)
+- Audit: complexity A (1.5 avg), 0 dead code, 0 security issues, 0 type issues
