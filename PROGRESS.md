@@ -137,3 +137,41 @@
 ### Test Results
 - **150 tests pass** (27 new: 10 model unit + 2 hypothesis + 15 repo integration)
 - Audit: complexity A (1.5 avg), 0 dead code, 0 security issues, 0 type issues
+
+## Phase 3: Services
+**Date:** 2026-02-26
+**Goal:** Create three services (BatchService, CallResultService, ImportService) — the business logic layer between handlers/dialogs and repositories. Services depend on protocol interfaces, not concrete repos.
+### Created Files
+
+| File | Purpose |
+|------|---------|
+| `call_bot/services/results.py` | Two frozen dataclasses: `ImportResult(total, imported, skipped, errors: list[str])` and `CallResult(contact_id, status)`. Both `@dataclass(frozen=True, slots=True)` — immutable value objects returned by services |
+| `call_bot/services/batch_service.py` | `BatchService` with `__slots__`, takes `ContactReader` via DI. Single method `get_batch() -> list[Contact]` — calls `reader.get_batch(BATCH_SIZE)`, raises `BatchExhaustedError` if empty, logs via structlog |
+| `call_bot/services/call_result_service.py` | `CallResultService` with `__slots__`, takes `ContactWriter` via DI. Single method `record(contact_id, reached: bool) -> CallResult` — maps `reached` to status (`"called"` / `"not_reached"`), calls `writer.update()`, returns `CallResult`. Propagates `ContactNotFoundError` |
+| `call_bot/services/import_service.py` | `ImportService` with `__slots__`, takes `ContactReader` + `ContactWriter`. Method `import_csv(content: bytes) -> ImportResult` — decodes UTF-8-sig, validates phone column, deduplicates within file (set) and against DB (`get_by_phone`), sanitizes formula injection (`=+-@\t\r`), normalizes phone (strips whitespace), parses int fields (`age`, `height`, `weight`, `children_count`), parses bool (`has_cesarean`), bulk-inserts via `writer.bulk_insert()`. Helper functions: `_normalize_phone()`, `_sanitize()`, `_parse_row()` |
+| `db/migrations/002_add_status.sql` | Adds `status text NOT NULL DEFAULT 'new'` column to `call_bot.contacts` |
+| `docs/plans/2026-02-26-phase3-services.md` | TDD implementation plan: 7 tasks with exact code, test steps, verification commands |
+| `tests/services/__init__.py` | Empty package init |
+| `tests/services/test_results.py` | 5 tests: creation, frozen immutability for both `ImportResult` and `CallResult` |
+| `tests/services/test_batch_service.py` | 3 tests: returns contacts, raises `BatchExhaustedError` on empty, uses `BATCH_SIZE` constant |
+| `tests/services/test_call_result_service.py` | 3 tests: record reached, record not reached, propagates `ContactNotFoundError` |
+| `tests/services/test_import_service.py` | 12 tests: minimal CSV, optional fields, DB duplicates, within-file duplicates, missing phone column, empty CSV, formula injection stripping, phone normalization, empty phone row, integer parsing, boolean parsing, non-numeric int field skipped |
+| `tests/services/test_import_service_hypothesis.py` | 6 property-based tests: `_normalize_phone` (idempotence, no whitespace, strips any whitespace), `_sanitize` (no formula chars at start, idempotence, safe strings pass through) |
+### Changed Files
+
+| File | What changed |
+|------|-------------|
+| `call_bot/models/contact.py` | Added `status: str = "new"` field after `source` — tracks contact call status |
+| `call_bot/repositories/contact_repo.py` | `get_batch()` now filters `.eq("status", "new")` — only returns unprocessed contacts |
+| `tests/repositories/test_contact_repo.py` | Added `test_get_batch_skips_called_contacts` — creates 2 contacts, marks one as `"called"`, verifies it's excluded from batch |
+| `tests/strategies.py` | Added `statuses = st.sampled_from(["new", "called", "not_reached"])` strategy |
+### How It Works
+1. Manager requests batch → `BatchService.get_batch()` → `ContactReader.get_batch(10)` returns up to 10 contacts with `status='new'`
+2. Manager calls contact → `CallResultService.record(contact_id=42, reached=True)` → `ContactWriter.update(42, {"status": "called"})` → returns `CallResult`
+3. Admin uploads CSV → `ImportService.import_csv(bytes)` → parses CSV, normalizes phones, checks for duplicates (within file + DB), sanitizes formula injection, parses typed fields, bulk-inserts new contacts → returns `ImportResult(total, imported, skipped, errors)`
+### Bugs Found and Fixed
+- **Non-numeric int field crash** (found in audit): `int(value)` in `_parse_row` would raise `ValueError` on non-numeric data in integer columns (e.g., `age=abc`). Fixed with `try/except ValueError: continue` — silently skips unparseable integer fields instead of crashing the entire import
+### Test Results
+- **179 tests pass** (29 new: 5 results + 3 batch + 3 call_result + 12 import + 6 hypothesis)
+- Audit: complexity A (2.4 avg), highest B(9) for `import_csv` — acceptable for CSV parsing. 0 dead code, 0 security, 0 type issues
+- Mutmut: blocked by environment issue (flatpak symlink in .venv) — same as Phase 1
