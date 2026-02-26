@@ -5,6 +5,7 @@ Source: `call-bot-architecture-plan.md`
 | # | Phase | Status | Update rules after |
 |---|-------|--------|-------------------|
 | 1 | Infrastructure (config, errors, constants, migration, .env) | done (5de92db) | — |
+| 1.5 | DB infra + mock server (schema, env files, test fixtures) | done (9094a47) | — |
 | 2 | Models + Repository (Contact, contact_repo, protocols) | not started | — |
 | 3 | Services (batch, call_result, import) | not started | — |
 | 4 | DI + Middleware (providers, error/logging/chat_action) | not started | — |

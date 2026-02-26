@@ -63,3 +63,40 @@
 ### Known Issues
 - **mutmut v3 crashes** on this environment (flatpak symlink `FileNotFoundError`). Not a code issue — environment-specific. Will retry in Phase 3 when services have business logic worth mutating
 - **PyCharm diagnostics timeout** — IDE MCP server not responding. Ruff + mypy provide sufficient coverage
+
+## Phase 2 Prep: Database Infrastructure + Mock Server
+**Date:** 2026-02-26
+**Goal:** Set up `call_bot` Postgres schema in both Supabase projects, test DB infrastructure, port mock_server from koki-bot.
+### Created Files
+
+| File | Purpose |
+|------|---------|
+| `.env` | Prod Supabase keys: `SUPABASE_URL=fwpjgiqcytjurpjjhdzx`, `SUPABASE_KEY`, `ADMIN_IDS`, `MANAGER_IDS`. Gitignored |
+| `.env.test` | Test Supabase keys: `ENV=test`, `SUPABASE_URL=plpqbgemyfpusdkcttjp`, `SUPABASE_KEY`. Gitignored |
+| `tests/test_db_smoke.py` | 3 async tests: `test_can_connect_to_test_db`, `test_create_and_read_contact`, `test_cleanup_works`. Uses `call_bot` schema via real test Supabase |
+| `tests/mock_server/` (12 files) | Ported from koki-bot. `MockTelegramBot` — full-lifecycle mock: creates `FakeTelegramServer` (aiohttp), patches `Bot.session`, runs `Dispatcher.feed_update`. `MockBot` — low-level mock for direct API testing. `ChatState` — tracks messages, forum topics, pins. `UpdateBuilder` — creates Telegram Update objects. `RequestTracker` — records API calls. `methods/` — handlers for 19 Telegram API methods |
+### Changed Files
+
+| File | What changed |
+|------|-------------|
+| `call_bot/common/constants.py` | Added `DB_SCHEMA: Final[str] = "call_bot"` — all queries use `supabase.schema(DB_SCHEMA)` |
+| `call_bot/config.py` | Added `IS_TEST_MODE`, `_ENV_FILE` (auto-detects `.env.test` vs `.env`), `get_settings()` with `@lru_cache`. `SettingsConfigDict` now has `env_file`, `case_sensitive=False`, `extra="ignore"` |
+| `db/migrations/001_initial.sql` | Rewritten: `CREATE SCHEMA call_bot`, `GRANT USAGE`, all objects prefixed `call_bot.`, `BEGIN/COMMIT` for atomicity, `GRANT ALL` + `ALTER DEFAULT PRIVILEGES` |
+| `.gitignore` | Added `.env.test` (user request: not tracked in git) |
+| `.env.example` | Added `ENV=` field |
+| `pyproject.toml` | Added `python-dotenv>=1.1.0` to dev deps |
+| `tests/conftest.py` | Full rewrite: `load_dotenv(.env.test)` before imports, `settings()` with `cache_clear()`, `supabase()` async fixture via `acreate_client`, `cleanup_db()` yield fixture, `create_test_contact()` helper |
+| `tests/test_config.py` | Added `test_get_settings_returns_same_instance`, `test_loads_from_env_file`. Existing tests use `_env_file=None` to avoid `.env.test` fallback |
+| `tests/strategies.py` | Fixed `categories=("L",)` tuple → `["L"]` list for mypy |
+### How It Works
+1. `config.py` checks `ENV=test` env var → selects `.env.test` or `.env` for settings
+2. `tests/conftest.py` loads `.env.test` at module level BEFORE importing `call_bot` — ensures `IS_TEST_MODE=True`
+3. `get_settings()` cached singleton — `cache_clear()` in tests for isolation
+4. DB tests connect to real test Supabase (`plpqbgemyfpusdkcttjp`) using `call_bot` schema
+5. Migration applied via Supabase Management API to both prod and test projects
+6. `call_bot` schema exposed in PostgREST config on both projects
+### Database Changes
+- **Schema `call_bot`** created on both Supabase projects
+- **PostgREST config** updated: `db_schema` and `db_extra_search_path` include `call_bot`
+- **Test project:** `plpqbgemyfpusdkcttjp` — `public, meeting, leads, kok, call_bot`
+- **Prod project:** `fwpjgiqcytjurpjjhdzx` — `public, meeting, leads, kok, call_bot`
