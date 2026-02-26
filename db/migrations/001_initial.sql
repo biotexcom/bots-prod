@@ -1,7 +1,22 @@
 -- 001_initial.sql
--- Create contacts table and updated_at trigger
+-- Create call_bot schema + contacts table + updated_at trigger
+-- Apply to BOTH prod and test Supabase projects via SQL Editor
 
-CREATE TABLE IF NOT EXISTS contacts (
+BEGIN;
+
+-- ============================================================
+-- 1. Schema creation + permissions
+-- ============================================================
+
+CREATE SCHEMA IF NOT EXISTS call_bot;
+
+GRANT USAGE ON SCHEMA call_bot TO postgres, anon, authenticated, service_role;
+
+-- ============================================================
+-- 2. Contacts table
+-- ============================================================
+
+CREATE TABLE IF NOT EXISTS call_bot.contacts (
     id              bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     phone           text        NOT NULL,
     name            text,
@@ -23,11 +38,18 @@ CREATE TABLE IF NOT EXISTS contacts (
     CONSTRAINT contacts_source_length CHECK (char_length(source) <= 20)
 );
 
--- Index on phone for deduplication lookups
-CREATE UNIQUE INDEX IF NOT EXISTS idx_contacts_phone ON contacts (phone);
+-- ============================================================
+-- 3. Unique index on phone for deduplication
+-- ============================================================
 
--- Trigger to auto-update updated_at on row modification
-CREATE OR REPLACE FUNCTION update_updated_at_column()
+CREATE UNIQUE INDEX IF NOT EXISTS idx_contacts_phone
+    ON call_bot.contacts (phone);
+
+-- ============================================================
+-- 4. Auto-update trigger
+-- ============================================================
+
+CREATE OR REPLACE FUNCTION call_bot.set_updated_at()
 RETURNS TRIGGER AS $$
 BEGIN
     NEW.updated_at = now();
@@ -36,6 +58,17 @@ END;
 $$ LANGUAGE plpgsql;
 
 CREATE OR REPLACE TRIGGER trg_contacts_updated_at
-    BEFORE UPDATE ON contacts
+    BEFORE UPDATE ON call_bot.contacts
     FOR EACH ROW
-    EXECUTE FUNCTION update_updated_at_column();
+    EXECUTE FUNCTION call_bot.set_updated_at();
+
+-- ============================================================
+-- 5. Permissions on tables + sequences
+-- ============================================================
+
+GRANT ALL ON ALL TABLES IN SCHEMA call_bot TO anon, authenticated, service_role;
+GRANT ALL ON ALL SEQUENCES IN SCHEMA call_bot TO anon, authenticated, service_role;
+ALTER DEFAULT PRIVILEGES IN SCHEMA call_bot GRANT ALL ON TABLES TO anon, authenticated, service_role;
+ALTER DEFAULT PRIVILEGES IN SCHEMA call_bot GRANT ALL ON SEQUENCES TO anon, authenticated, service_role;
+
+COMMIT;

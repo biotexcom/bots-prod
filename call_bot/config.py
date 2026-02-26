@@ -1,13 +1,34 @@
+import os
+from functools import lru_cache
+from pathlib import Path
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+IS_TEST_MODE = os.getenv("ENV") == "test"
+
+_ENV_FILE = BASE_DIR / (".env.test" if IS_TEST_MODE else ".env")
 
 
 class Settings(BaseSettings):
     """Application settings loaded from environment variables."""
 
-    model_config = SettingsConfigDict(frozen=True)
+    model_config = SettingsConfigDict(
+        frozen=True,
+        env_file=_ENV_FILE,
+        case_sensitive=False,
+        extra="ignore",
+    )
 
     bot_token: str
     supabase_url: str
     supabase_key: str
     admin_ids: list[int]
     manager_ids: list[int]
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Cached settings singleton. Call get_settings.cache_clear() in tests."""
+    return Settings()  # type: ignore[call-arg]
