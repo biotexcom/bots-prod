@@ -33,6 +33,10 @@ sources = (
     st.sampled_from(["manual", "facebook", "whatsapp", "recommendation"]) | st.none()
 )
 statuses = st.sampled_from(["new", "called", "not_reached"])
+
+# Import result strategies
+totals = st.integers(min_value=0, max_value=10_000)
+import_errors = st.lists(st.text(min_size=1, max_size=100), max_size=20)
 aware_datetimes = st.datetimes(
     min_value=datetime(2020, 1, 1),
     max_value=datetime(2030, 1, 1),

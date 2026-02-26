@@ -56,3 +56,37 @@ class ManagerTemplates:
         if reached:
             return "\u2705 Результат сохранён: Дозвонилась"
         return "\u274c Результат сохранён: Не дозвонилась"
+
+
+@dataclass(frozen=True, slots=True)
+class AdminTemplates:
+    """Admin-facing message templates. All methods are @staticmethod."""
+
+    @staticmethod
+    def request_csv_file() -> str:
+        return (
+            "\U0001f4c1 Отправьте CSV файл с контактами.\nОбязательная колонка: phone"
+        )
+
+    @staticmethod
+    def import_result(
+        *,
+        total: int,
+        imported: int,
+        skipped: int,
+        errors: list[str],
+    ) -> str:
+        lines = [f"\u2705 Импорт завершён: {imported} из {total}"]
+        if skipped:
+            lines.append(f"\u23ed Пропущено дубликатов: {skipped}")
+        if errors:
+            lines.append(f"\u26a0\ufe0f Ошибок: {len(errors)}")
+        return "\n".join(lines)
+
+    @staticmethod
+    def import_error(message: str) -> str:
+        return f"\u274c Ошибка импорта: {message}"
+
+    @staticmethod
+    def invalid_file() -> str:
+        return "\u26a0\ufe0f Отправьте файл в формате .csv"

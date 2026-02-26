@@ -366,3 +366,4 @@ Frozen dataclass. Нельзя случайно изменить в рантай
 | 9 | **Таблица managers** | Миграция: таблица managers. Заменить хардкод MANAGER_IDS |
 | 10 | **FB Lead Ads** | Webhook handler. Автоматический импорт лидов |
 | 11 | **Экспорт CSV** | Admin handler. Выгрузка результатов |
+| 12 | **/cancel в upload flow** | Команда `/cancel` для выхода из состояния `AdminSG.waiting_csv` |
