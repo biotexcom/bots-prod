@@ -12,5 +12,7 @@ Full development plan: `call-bot-architecture-plan.md`. Phase tracker: `.claude/
 5. `/commit` — commit the result
 6. `/progress` — update PROGRESS.md
 Skipping steps is **not allowed**. Changing the order is **not allowed**.
+## Git workflow
+Always work directly on `master`. No feature branches. Rollback via `git revert` or `git reset` by commit hash.
 ## Markdown formatting in rules/progress
 No blank lines between items in `.claude/rules/*.md`, `PROGRESS.md`, `CLAUDE.md`. Only exception: one blank line before a markdown table (required for rendering). Every blank line wastes context tokens.
