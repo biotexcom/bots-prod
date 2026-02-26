@@ -209,3 +209,55 @@
 - **215 tests pass** (35 new: 14 logging + 3 infra provider + 6 service provider + 7 error middleware + 5 logging middleware)
 - Audit: complexity A (3.0 avg), highest B(6) for `TelegramErrorMiddleware.__call__` — acceptable for error handling. 0 dead code, 0 security, 0 type issues
 - Mutmut: blocked by environment issue (flatpak symlink) — same as Phase 1/3
+
+## Phase 5: Manager Dialogs
+**Date:** 2026-02-26
+**Goal:** Implement the three-window aiogram-dialog flow (batch list → contact card → call result) with states, templates, DI-injected getters/handlers, and /start command.
+### Created Files
+
+| File | Purpose |
+|------|---------|
+| `call_bot/states/__init__.py` | Empty package init |
+| `call_bot/states/manager.py` | `ManagerSG(StatesGroup)` — 3 states: `batch_list`, `contact_card`, `call_result`. FSM for the manager dialog flow |
+| `call_bot/templates/__init__.py` | Empty package init |
+| `call_bot/templates/messages.py` | `ManagerTemplates` frozen dataclass with `@staticmethod` methods: `batch_header(count)`, `batch_empty()`, `contact_card(phone, name, city, age, height, weight, children_count, has_cesarean, blood_type)`, `call_result_saved(reached)`. Module constant `_HEADER` for card title. None fields omitted from output |
+| `call_bot/dialogs/__init__.py` | Empty package init |
+| `call_bot/dialogs/manager/__init__.py` | `manager_dialog = Dialog(...)` — assembles 3 Windows with getters, widgets, states. Uses `Format(when="contacts")` + `Const(ManagerTemplates.batch_empty(), when="is_empty")` for conditional display |
+| `call_bot/dialogs/manager/windows/__init__.py` | Empty package init |
+| `call_bot/dialogs/manager/windows/batch_list.py` | `batch_list_getter_impl(batch_service)` — pure logic: calls `get_batch()`, catches `BatchExhaustedError` → returns empty state, maps contacts to `{id, display}` dicts. `batch_list_getter` — `@inject` DI wrapper. `on_contact_selected` — stores `int(item_id)` in `dialog_data["contact_id"]`, switches to contact_card. `batch_list_select: Select` — widget with display format |
+| `call_bot/dialogs/manager/windows/contact_card.py` | `contact_card_getter_impl(contact_id, reader)` — pure logic: calls `reader.get_by_id()`, builds `card_text` via `ManagerTemplates.contact_card()`, returns dict for widgets. `contact_card_getter` — `@inject` DI wrapper. Widget constants: `CALL_BUTTON` (Url tel:), `RESULT_BUTTON` (SwitchTo call_result), `BACK_BUTTON` (SwitchTo batch_list) |
+| `call_bot/dialogs/manager/windows/call_result.py` | `on_reached_impl`/`on_not_reached_impl` — pure logic: call `call_result_service.record()` + switch to batch_list. `on_reached`/`on_not_reached` — `@inject` DI wrappers. Widget constants: `REACHED_BUTTON`, `NOT_REACHED_BUTTON`, `RESULT_HEADER` |
+| `call_bot/handlers/__init__.py` | Empty package init |
+| `call_bot/handlers/manager/__init__.py` | Empty package init |
+| `call_bot/handlers/manager/start.py` | `manager_router = Router(name="manager")`. `cmd_start` — `/start` handler, launches `dialog_manager.start(ManagerSG.batch_list, mode=StartMode.RESET_STACK)` |
+| `docs/plans/2026-02-26-phase5-manager-dialogs.md` | TDD implementation plan: 8 tasks with exact code, test steps, verification commands |
+| `tests/states/test_manager.py` | 5 tests: is StatesGroup, has 3 states, exactly 3 states |
+| `tests/templates/test_messages.py` | 10 tests: frozen dataclass, batch_header/empty, contact_card (full/minimal/omits-none), call_result_saved (reached/not/differs) |
+| `tests/templates/test_messages_hypothesis.py` | 3 property-based tests: phone always in card, card never crashes, label iff field not None |
+| `tests/dialogs/test_batch_list.py` | 6 tests: returns contacts, phone fallback (None/empty), single batch, batch exhausted, stores id and switches |
+| `tests/dialogs/test_contact_card.py` | 5 tests: returns fields, card text (full/minimal), propagates not found, name fallback |
+| `tests/dialogs/test_call_result.py` | 4 tests: reached records+switches, not reached records+switches, propagates not found (2) |
+| `tests/dialogs/test_manager_dialog.py` | 3 tests: is Dialog, has 3 windows, correct states |
+| `tests/handlers/test_start.py` | 2 integration tests: /start sends batch list, /start shows empty when no contacts. Uses `MockTelegramBot` + `_MockProvider(Provider)` + `MockHolder` pattern |
+### Changed Files
+
+| File | What changed |
+|------|-------------|
+| `pyproject.toml` | Added `ignore = ["RUF001"]` — suppresses false positives for Cyrillic characters in Russian UI texts |
+| `tests/conftest.py` | Import reordering by ruff (supabase after call_bot) |
+| `tests/repositories/conftest.py` | Import reordering by ruff |
+| `tests/test_db_smoke.py` | Import reordering by ruff |
+### How It Works
+1. User sends `/start` → `cmd_start` handler launches `dialog_manager.start(ManagerSG.batch_list)`
+2. Batch list window: `batch_list_getter` (via Dishka DI) calls `BatchService.get_batch()`, returns contacts as `{id, display}` dicts for `Select` widget. On exhaustion → shows "Все контакты обработаны!" text
+3. User taps contact → `on_contact_selected` stores `contact_id` in `dialog_data`, switches to `ManagerSG.contact_card`
+4. Contact card window: `contact_card_getter` loads contact via `ContactReader.get_by_id()`, builds `card_text` via `ManagerTemplates.contact_card()`. Shows phone link (tel: URL), "Результат" and "К списку" buttons
+5. User taps "Результат" → switches to `ManagerSG.call_result` showing "Дозвонилась"/"Не дозвонилась" buttons
+6. User taps result → `on_reached_impl`/`on_not_reached_impl` calls `CallResultService.record()`, switches back to batch_list
+### Key Design Decision: impl/wrapper Split
+Dishka's `@inject` decorator requires `dishka_container` in kwargs — direct calls in tests fail with `KeyError`. Solution: split every getter/handler into `*_impl` (pure testable logic) + `@inject` wrapper (DI wiring). Tests import `*_impl` functions.
+### Test Results
+- **253 tests pass** (38 new: 5 states + 10 templates + 3 hypothesis + 6 batch_list + 5 contact_card + 4 call_result + 3 dialog + 2 handlers)
+- Audit: complexity A (2.0 avg), highest B(10) for `contact_card` template — acceptable for 8-field formatting. 0 security, 0 type issues
+- Dead code found + fixed: removed 2 unused widget constants (`BATCH_LIST_EMPTY_TEXT`, `BATCH_LIST_HEADER`) and used `ManagerTemplates.batch_empty()` in dialog assembly instead of hardcoded string
+- Mutmut: blocked by environment issue (flatpak symlink) — same as Phase 1/3/4
