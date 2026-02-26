@@ -1,0 +1,22 @@
+# Testing (pytest-asyncio)
+Before writing tests, read the skill:
+- `~/.claude/skills/python-testing-strategies/SKILL.md` and relevant `references/`
+## CRITICAL
+1. **pytest-asyncio strict mode** — `asyncio_mode = "strict"` in pyproject.toml; `@pytest.mark.asyncio` on every async test
+2. **Dishka test container** — `TestProvider` overrides real providers with in-memory/mock implementations
+3. **`stamina.set_testing(active=True)`** — autouse fixture in root conftest; disable retries globally
+4. **Testing pyramid** — unit for services/workers, integration for handlers/repos, E2E for multi-step flows; component determines test type
+## HIGH
+5. **Mock at service boundary** — mock the injected dependency (repo/client), not deep internals
+6. **Factory fixtures** — `make_contact()`, `make_call_result()` callables; sequential IDs; avoid raw dict construction
+7. **One concept per test** — if test name contains "and", split it; AAA structure (Arrange-Act-Assert)
+8. **`@pytest_asyncio.fixture`** — never `@pytest.fixture` for async fixtures; `loop_scope >= scope`
+9. **MockTelegramBot for handler tests** — `FakeTelegramServer` + `UpdateBuilder` + `ChatState`; never mock Telegram API directly
+10. **MockHolder + TestProvider for handler DI** — `MockHolder` holds all `AsyncMock` deps; `TestProvider(Provider)` wraps it for Dishka
+11. **Real DB for repo tests** — Supabase from `.env.test`; `cleanup_db` fixture deletes in FK order before/after
+12. **Scenario tests for multi-step flows** — `ScenarioProvider` with real services + real repos + mocked external APIs
+## MEDIUM
+13. **Parametrize edge cases** — `@pytest.mark.parametrize` for validation boundaries, error conditions
+14. **No sleep in tests** — use `asyncio.wait_for()` or direct `await`; sleeping makes tests slow and flaky
+15. **conftest layering** — root (shared infra) → services (mocks) → handlers (MockHolder) → repos (real DB) → scenarios (real everything)
+16. **freezegun for time** — `frozen_now` fixture via `patch("services.module.get_now")`; never `time.sleep()` or real clock in tests

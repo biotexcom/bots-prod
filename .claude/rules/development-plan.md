@@ -1,0 +1,27 @@
+# Development Plan — Status Tracker
+## Current Phase: Phase 1 — Infrastructure
+Source: `call-bot-architecture-plan.md`
+
+| # | Phase | Status | Update rules after |
+|---|-------|--------|-------------------|
+| 1 | Infrastructure (config, errors, constants, migration, .env) | not started | — |
+| 2 | Models + Repository (Contact, contact_repo, protocols) | not started | — |
+| 3 | Services (batch, call_result, import) | not started | — |
+| 4 | DI + Middleware (providers, error/logging/chat_action) | not started | — |
+| 5 | Manager dialogs (states, windows, templates) | not started | handlers.md — refine based on real code |
+| 6 | Admin handlers (upload CSV, roles filter) | not started | handlers.md — add admin patterns |
+| 7 | main.py + integration | not started | architecture.md — final project structure |
+
+## Rules Update Schedule
+| After phase | What to update |
+|-------------|---------------|
+| 5 (dialogs) | `handlers.md` — refine aiogram-dialog patterns based on real code |
+| 6 (admin) | `handlers.md` — add admin handler patterns |
+| 7 (main.py) | `architecture.md` — final project structure |
+| Feature "Callback reminders" | Create `workers.md` |
+| Feature "Contact statuses" | Create `business-logic.md` |
+
+## Workflow
+- One phase = one clean session
+- After completing a phase: /lint → /test → /test-quality → /audit → /commit → /progress
+- Do NOT start the next phase without /clear — stale context causes mistakes
