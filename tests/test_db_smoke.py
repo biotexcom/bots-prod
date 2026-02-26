@@ -4,6 +4,7 @@ import pytest
 from supabase import AsyncClient
 
 from call_bot.common.constants import DB_SCHEMA
+from call_bot.models.contact import Contact
 from tests.conftest import create_test_contact, delete_all
 
 
@@ -22,9 +23,10 @@ class TestDatabaseConnectivity:
             contact = await create_test_contact(
                 supabase, phone="+70000000001", name="Smoke Test"
             )
-            assert contact["phone"] == "+70000000001"
-            assert contact["name"] == "Smoke Test"
-            assert contact["id"] is not None
+            assert isinstance(contact, Contact)
+            assert contact.phone == "+70000000001"
+            assert contact.name == "Smoke Test"
+            assert contact.id is not None
         finally:
             await delete_all(supabase)
 

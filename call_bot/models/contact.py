@@ -1,0 +1,29 @@
+"""Contact model -- represents a row in call_bot.contacts."""
+
+from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict
+
+
+class Contact(BaseModel):
+    """Frozen Pydantic model for a contact record.
+
+    All optional fields default to None -- filled when data is available.
+    Timestamps are auto-managed by the database.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    id: int
+    phone: str
+    name: str | None = None
+    city: str | None = None
+    age: int | None = None
+    height: int | None = None
+    weight: int | None = None
+    children_count: int | None = None
+    has_cesarean: bool | None = None
+    blood_type: str | None = None
+    source: str | None = None
+    created_at: datetime
+    updated_at: datetime

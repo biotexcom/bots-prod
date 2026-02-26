@@ -26,6 +26,7 @@ from supabase import AsyncClient, acreate_client  # noqa: E402
 
 from call_bot.common.constants import DB_SCHEMA  # noqa: E402
 from call_bot.config import Settings, get_settings  # noqa: E402
+from call_bot.models.contact import Contact  # noqa: E402
 
 # =============================================================================
 # BASE FIXTURES
@@ -90,11 +91,10 @@ async def create_test_contact(
     has_cesarean: bool | None = False,
     blood_type: str | None = "II+",
     source: str | None = "manual",
-) -> dict[str, Any]:
+) -> Contact:
     """Create a test contact in call_bot.contacts.
 
-    Returns the raw dict from Supabase response.
-    Will return Contact model once it's created in Phase 2.
+    Returns validated Contact model from Supabase response.
     """
     data: dict[str, Any] = {"phone": phone}
     if name is not None:
@@ -117,4 +117,4 @@ async def create_test_contact(
         data["source"] = source
 
     response = await supabase.schema(DB_SCHEMA).table("contacts").insert(data).execute()
-    return dict(response.data[0])  # type: ignore[arg-type]
+    return Contact.model_validate(response.data[0])
