@@ -175,3 +175,37 @@
 - **179 tests pass** (29 new: 5 results + 3 batch + 3 call_result + 12 import + 6 hypothesis)
 - Audit: complexity A (2.4 avg), highest B(9) for `import_csv` — acceptable for CSV parsing. 0 dead code, 0 security, 0 type issues
 - Mutmut: blocked by environment issue (flatpak symlink in .venv) — same as Phase 1
+
+## Phase 4: DI + Middleware
+**Date:** 2026-02-26
+**Goal:** Wire up Dishka dependency injection (InfraProvider + ServiceProvider) and create middleware (TelegramErrorMiddleware, LoggingContextMiddleware) + structlog configuration.
+### Created Files
+
+| File | Purpose |
+|------|---------|
+| `call_bot/logging_config.py` | `setup_logging(*, json_logs: bool)` — configures structlog with `merge_contextvars` as first processor, `add_log_level`, `TimeStamper(fmt="iso")`, `StackInfoRenderer()`, `ExceptionRenderer()`, then `JSONRenderer` (prod) or `ConsoleRenderer` (dev). Suppresses noisy loggers (`httpx`, `aiogram.event`, `hpack`) to WARNING. Uses `PrintLoggerFactory(file=sys.stderr)` and `make_filtering_bound_logger(INFO)` |
+| `call_bot/providers/__init__.py` | Empty package init |
+| `call_bot/providers/infra_provider.py` | `InfraProvider(Provider)` — APP scope. Two providers: `get_settings() -> Settings` (returns `get_settings()` singleton), `get_supabase(settings) -> AsyncIterable[AsyncClient]` (creates via `acreate_client()`, yields for container lifetime) |
+| `call_bot/providers/service_provider.py` | `ServiceProvider(Provider)` — REQUEST scope. `get_contact_repo(client) -> AnyOf[ContactRepository, ContactReader, ContactWriter]` exposes single repo instance as all three types. Declarative `provide()` for `BatchService`, `CallResultService`, `ImportService` — Dishka auto-resolves constructor dependencies |
+| `call_bot/middlewares/__init__.py` | Empty package init |
+| `call_bot/middlewares/error_handler.py` | `TelegramErrorMiddleware(BaseMiddleware)` — for `dp.update.outer_middleware`. Handles: `TelegramRetryAfter` (sleep + 1 retry, re-raise on second), `TelegramBadRequest "message is not modified"` (swallow), `TelegramForbiddenError` (log warning + swallow). All other exceptions propagate |
+| `call_bot/middlewares/logging_context.py` | `LoggingContextMiddleware(BaseMiddleware)` — for `dp.update.outer_middleware`. Clears contextvars, extracts `user_id` from `data["event_from_user"]` and `update_type` from `event.event_type`, binds to structlog, clears in `finally`. No PII — only `user_id` (int) |
+| `tests/providers/__init__.py` | Empty package init |
+| `tests/providers/test_infra_provider.py` | 3 integration tests: provides Settings, provides AsyncClient, Settings is singleton. Uses real test Supabase |
+| `tests/providers/test_service_provider.py` | 6 tests: resolves ContactRepository, ContactReader (same instance), ContactWriter (same instance), BatchService, CallResultService, ImportService. Uses `container()` context manager for REQUEST scope |
+| `tests/middlewares/__init__.py` | Empty package init |
+| `tests/middlewares/test_error_handler.py` | 7 tests in 4 classes: retry after sleep (1 retry), re-raise on second retry, swallow "not modified", re-raise other bad requests, swallow forbidden, pass-through success, propagate non-Telegram errors |
+| `tests/middlewares/test_logging_context.py` | 5 tests: binds user_id, binds context during handler (captured via `get_contextvars()`), clears after handler, clears on error, handles missing user (channel posts) |
+| `tests/test_logging_config.py` | 14 tests: JSON/console renderer selection, mutual exclusion, merge_contextvars first, all processors present, noisy loggers suppressed, cache enabled, stderr factory, wrapper class, renderer last |
+### How It Works
+1. At startup: `setup_logging(json_logs=...)` configures structlog processors globally. `merge_contextvars` first ensures all logs include request context
+2. `InfraProvider` (APP scope) creates `Settings` and `AsyncClient` once — shared across all requests
+3. `ServiceProvider` (REQUEST scope) creates `ContactRepository` per-request via `AnyOf` — exposed as `ContactReader` + `ContactWriter`. Services auto-resolved by Dishka from constructor type hints
+4. Middleware order: `TelegramErrorMiddleware` (outer) → `LoggingContextMiddleware` (outer) → handler. Error middleware catches Telegram API errors globally. Logging middleware binds `user_id`+`update_type` to structlog context for all downstream logs
+5. `ChatActionMiddleware` — uses aiogram's built-in, will be registered in Phase 7 (main.py)
+### Bugs Found and Fixed
+- **`add_logger_name` incompatible with `PrintLoggerFactory`**: `structlog.stdlib.add_logger_name` processor accesses `logger.name` which doesn't exist on `PrintLogger`. Removed from processor chain — logger names are not needed when using structlog's native loggers directly
+### Test Results
+- **215 tests pass** (35 new: 14 logging + 3 infra provider + 6 service provider + 7 error middleware + 5 logging middleware)
+- Audit: complexity A (3.0 avg), highest B(6) for `TelegramErrorMiddleware.__call__` — acceptable for error handling. 0 dead code, 0 security, 0 type issues
+- Mutmut: blocked by environment issue (flatpak symlink) — same as Phase 1/3

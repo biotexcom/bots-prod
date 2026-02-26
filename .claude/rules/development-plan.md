@@ -1,5 +1,5 @@
 # Development Plan — Status Tracker
-## Current Phase: Phase 4 — DI + Middleware
+## Current Phase: Phase 5 — Manager Dialogs
 Source: `call-bot-architecture-plan.md`
 
 | # | Phase | Status | Update rules after |
@@ -8,7 +8,7 @@ Source: `call-bot-architecture-plan.md`
 | 1.5 | DB infra + mock server (schema, env files, test fixtures) | done (9094a47) | — |
 | 2 | Models + Repository (Contact, contact_repo, protocols) | done (1dbf7b8) | — |
 | 3 | Services (batch, call_result, import) | done (35f1dc0) | — |
-| 4 | DI + Middleware (providers, error/logging/chat_action) | not started | — |
+| 4 | DI + Middleware (providers, error/logging/chat_action) | done (8baf361) | — |
 | 5 | Manager dialogs (states, windows, templates) | not started | handlers.md — refine based on real code |
 | 6 | Admin handlers (upload CSV, roles filter) | not started | handlers.md — add admin patterns |
 | 7 | main.py + integration | not started | architecture.md — final project structure |
