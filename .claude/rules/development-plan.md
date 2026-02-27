@@ -1,5 +1,5 @@
 # Development Plan — Status Tracker
-## Current Phase: Phase 9 — Contact rework
+## Current Phase: Phase 10 — Config + cleanup old code
 Source: `call-bot-architecture-plan.md`
 ## Completed Phases (core MVP)
 
@@ -20,7 +20,7 @@ Source: `call-bot-architecture-plan.md`
 |---|-------|--------|------|
 | 7.5 | Architecture refactoring | done (881c33c) | Feature Module Pattern: features/ auto-discovery, split ServiceProvider, providers/ auto-discovery, middleware/ auto-discovery |
 | 8 | Manager model + repo + migration | done (ff62ccc) | ManagerRole enum, Manager model, manager_repo, 003_managers.sql, ManagerReader protocol |
-| 9 | Contact rework | not started | cesarean_count вместо has_cesarean, 004_cesarean_count.sql, обновить model/repo/service |
+| 9 | Contact rework | done (6c1aa44) | cesarean_count вместо has_cesarean, 004_cesarean_count.sql, обновить model/repo/service |
 | 10 | Config + cleanup old code | not started | Удалить handlers/admin/, filters/roles.py, states/admin.py, ADMIN_IDS/MANAGER_IDS. Добавить owner_group_id, owner_thread_id, bot_lang в Settings |
 | 11 | Import service rework | not started | phonenumbers, 21 проверка (fail fast), enums (blood_type, city, cesarean_count), csv.Sniffer, кодировка |
 | 12 | i18n + templates | not started | i18n.py (_t, _plural_ru, _plural_uz), split messages.py → per-feature templates.py, templates/bot_description.py |
