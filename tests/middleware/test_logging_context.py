@@ -6,7 +6,7 @@ import pytest
 import structlog
 from aiogram.types import Update
 
-from call_bot.middlewares.logging_context import LoggingContextMiddleware
+from call_bot.middleware.logging_context import LoggingContextMiddleware
 
 
 @pytest.fixture

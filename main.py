@@ -14,8 +14,7 @@ from dishka.integrations.aiogram import setup_dishka
 from call_bot.config import get_settings
 from call_bot.features import auto_discover
 from call_bot.logging_config import setup_logging
-from call_bot.middlewares.error_handler import TelegramErrorMiddleware
-from call_bot.middlewares.logging_context import LoggingContextMiddleware
+from call_bot.middleware import get_global_middleware
 from call_bot.providers import get_all_providers
 
 logger = structlog.get_logger(__name__)
@@ -36,8 +35,8 @@ def create_dp() -> Dispatcher:
     """
     dp = Dispatcher(storage=MemoryStorage())
 
-    dp.update.outer_middleware(TelegramErrorMiddleware())
-    dp.update.outer_middleware(LoggingContextMiddleware())
+    for mw in get_global_middleware():
+        dp.update.outer_middleware(mw)
 
     for router in auto_discover():
         dp.include_router(router)

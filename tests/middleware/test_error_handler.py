@@ -9,7 +9,7 @@ from aiogram.exceptions import (
     TelegramRetryAfter,
 )
 
-from call_bot.middlewares.error_handler import TelegramErrorMiddleware
+from call_bot.middleware.error_handler import TelegramErrorMiddleware
 
 
 @pytest.fixture
@@ -46,7 +46,7 @@ class TestTelegramRetryAfter:
             ],
         )
 
-        with patch("call_bot.middlewares.error_handler.asyncio.sleep") as mock_sleep:
+        with patch("call_bot.middleware.error_handler.asyncio.sleep") as mock_sleep:
             result = await middleware(handler, event, data)
 
         mock_sleep.assert_awaited_once_with(5)
@@ -68,7 +68,7 @@ class TestTelegramRetryAfter:
         handler = AsyncMock(side_effect=exc)
 
         with (
-            patch("call_bot.middlewares.error_handler.asyncio.sleep"),
+            patch("call_bot.middleware.error_handler.asyncio.sleep"),
             pytest.raises(TelegramRetryAfter),
         ):
             await middleware(handler, event, data)
