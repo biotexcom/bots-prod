@@ -276,3 +276,50 @@ Dishka's `@inject` decorator requires `dishka_container` in kwargs — direct ca
 - **280 tests pass** (27 new: 3 filter + 3 states + 7 templates + 5 hypothesis + 9 handlers)
 - Audit: complexity A (2.5 avg), highest B(6) for `handle_csv_upload` — acceptable for file handling flow. 0 dead code, 0 security, 0 type issues
 - Mutmut: blocked by environment issue (flatpak symlink) — same as Phase 1/3/4/5
+
+## Phase 7: main.py + Integration
+**Date:** 2026-02-27
+**Goal:** Create the bot entry point (`main.py`) that wires all existing components (logging, DI, middleware, routers, dialogs) into a runnable bot. Add `debug` field to Settings and `get_all_routers()` auto-discovery.
+### Created Files
+
+| File | Purpose |
+|------|---------|
+| `main.py` | Bot entry point. Three functions: `create_container() -> AsyncContainer` (builds Dishka container with `InfraProvider` + `ServiceProvider`), `create_dp() -> Dispatcher` (creates dispatcher with `MemoryStorage`, registers `TelegramErrorMiddleware` + `LoggingContextMiddleware` as outer middleware on `dp.update`, includes `manager_dialog` first then auto-discovered handler routers, calls `setup_dialogs(dp)`), `main()` (calls `setup_logging(json_logs=not debug)`, creates dp + container, calls `setup_dishka(auto_inject=True)`, registers `container.close` on `dp.shutdown`, creates `Bot` with HTML parse mode, starts polling). `if __name__ == "__main__": asyncio.run(main())` |
+| `tests/handlers/test_discovery.py` | 4 tests in `TestGetAllRouters`: returns list, all items are Router, finds both routers by name ("admin", "manager"), exactly 2 routers |
+| `tests/test_main.py` | 9 tests in 3 classes: `TestCreateDispatcher` (6: returns Dispatcher, MemoryStorage, includes manager dialog/admin/manager routers, has >=2 outer middleware), `TestCreateContainer` (2: provides Settings, provides BatchService), `TestMain` (1: calls start_polling with mocked dp/container/bot) |
+| `tests/test_integration_smoke.py` | 2 full-stack integration tests using `create_dp()` from main.py: `TestManagerFlow.test_start_shows_contacts` (sends /start with mocked batch, verifies response), `TestAdminFlow.test_upload_csv_full_flow` (sends /upload + CSV document, verifies import result with "10" in text). Uses `MockHolder` with all 4 service mocks + `_MockProvider` for Dishka |
+### Changed Files
+
+| File | What changed |
+|------|-------------|
+| `call_bot/config.py` | Added `debug: bool = False` field to `Settings` — controls JSON vs console logging format |
+| `call_bot/handlers/__init__.py` | Replaced empty init with `get_all_routers() -> list[Router]` — auto-discovers routers from handler subpackages using `pkgutil.iter_modules()` + `importlib.import_module()`. Each subpackage must export a `router` attribute of type `Router` |
+| `call_bot/handlers/admin/__init__.py` | Added re-export: `from call_bot.handlers.admin.upload import admin_router as router` with `__all__` |
+| `call_bot/handlers/manager/__init__.py` | Added re-export: `from call_bot.handlers.manager.start import manager_router as router` with `__all__` |
+| `.env.example` | Added `DEBUG=` field |
+| `.env.test` | Added `DEBUG=true` (gitignored) |
+| `tests/test_config.py` | Added 2 tests: `test_debug_defaults_to_false`, `test_debug_true_from_env` |
+### How It Works
+1. `main.py` is run directly: `python main.py` or `asyncio.run(main())`
+2. `main()` loads settings via `get_settings()`, configures structlog (JSON in prod, console in dev based on `debug` flag)
+3. `create_dp()` builds the Dispatcher:
+   - `MemoryStorage` required by aiogram-dialog for FSM state
+   - `TelegramErrorMiddleware` registered first (outer) — catches Telegram API errors
+   - `LoggingContextMiddleware` registered second (outer) — binds user_id to structlog context
+   - `manager_dialog` included first (dialog router has priority)
+   - `get_all_routers()` auto-discovers `admin` and `manager` routers from subpackages
+   - `setup_dialogs(dp)` configures aiogram-dialog message manager
+4. `create_container()` builds Dishka container: `InfraProvider` (APP scope: Settings, Supabase client) + `ServiceProvider` (REQUEST scope: repos, services)
+5. `setup_dishka(container, router=dp, auto_inject=True)` — enables `FromDishka[T]` in handler signatures
+6. `dp.shutdown.register(container.close)` — container cleanup on graceful shutdown
+7. `Bot` created with HTML parse mode, polling started
+### Key Design Decisions
+- **Router auto-discovery via `pkgutil`** — new handler packages automatically included without modifying `main.py`. Each subpackage just needs to export `router`
+- **Dialog included before handler routers** — ensures aiogram-dialog gets first priority for update processing
+- **`debug` field controls logging** — `json_logs=not debug`, so production (debug=False) uses JSON, development (debug=True) uses console renderer
+- **`MemoryStorage` not `RedisStorage`** — sufficient for current scale. Dialog state is ephemeral (manager conversation), not critical to persist across restarts
+### Test Results
+- **281 tests pass** (22 new: 2 config + 4 discovery + 9 main + 2 smoke + 5 ruff format)
+- Audit: complexity A (1.7 avg), all functions A-rank. 0 dead code, 0 security, 0 type issues
+- Mutmut: blocked by environment issue (flatpak symlink) — same as Phase 1-6
+- Hypothesis: not applicable — no business logic in Phase 7 code (wiring + auto-discovery only)

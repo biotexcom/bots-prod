@@ -1,5 +1,5 @@
 # Development Plan — Status Tracker
-## Current Phase: Phase 7 — main.py + integration
+## Current Phase: All core phases complete
 Source: `call-bot-architecture-plan.md`
 
 | # | Phase | Status | Update rules after |
@@ -11,7 +11,7 @@ Source: `call-bot-architecture-plan.md`
 | 4 | DI + Middleware (providers, error/logging/chat_action) | done (8baf361) | — |
 | 5 | Manager dialogs (states, windows, templates) | done (0152806) | handlers.md — refine based on real code |
 | 6 | Admin handlers (upload CSV, roles filter) | done (95ce974) | handlers.md — add admin patterns |
-| 7 | main.py + integration | not started | architecture.md — final project structure |
+| 7 | main.py + integration | done (246ac70) | architecture.md — final project structure |
 
 ## Rules Update Schedule
 | After phase | What to update |
