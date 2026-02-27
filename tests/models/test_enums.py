@@ -1,8 +1,8 @@
-"""Tests for ManagerRole enum."""
+"""Tests for StrEnum models."""
 
 import pytest
 
-from call_bot.models.enums import ManagerRole
+from call_bot.models.enums import BloodType, CesareanCount, City, ManagerRole
 
 
 class TestManagerRole:
@@ -24,3 +24,32 @@ class TestManagerRole:
 
     def test_has_exactly_four_members(self) -> None:
         assert len(ManagerRole) == 4
+
+
+class TestBloodType:
+    def test_all_values(self) -> None:
+        values = set(BloodType)
+        assert values == {
+            "I+", "I-", "II+", "II-", "III+", "III-", "IV+", "IV-", "не знаю",
+        }
+
+    def test_membership(self) -> None:
+        assert "I+" in set(BloodType)
+        assert "V+" not in set(BloodType)
+
+
+class TestCity:
+    def test_count(self) -> None:
+        assert len(City) == 14
+
+    def test_tashkent(self) -> None:
+        assert City.TASHKENT == "Ташкент"
+
+    def test_karakalpakstan(self) -> None:
+        assert City.KARAKALPAKSTAN == "Каракалпакстан"
+
+
+class TestCesareanCount:
+    def test_all_values(self) -> None:
+        values = set(CesareanCount)
+        assert values == {"0", "1", "2", "больше"}
