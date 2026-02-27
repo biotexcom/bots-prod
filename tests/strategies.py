@@ -27,6 +27,7 @@ heights = st.integers(min_value=140, max_value=200) | st.none()
 weights = st.integers(min_value=40, max_value=150) | st.none()
 children_counts = st.integers(min_value=0, max_value=20) | st.none()
 booleans_or_none = st.booleans() | st.none()
+cesarean_counts = st.sampled_from(["0", "1", "2", "больше"]) | st.none()
 blood_types = (
     st.sampled_from(["I+", "I-", "II+", "II-", "III+", "III-", "IV+", "IV-"])
     | st.none()
