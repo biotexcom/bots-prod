@@ -6,6 +6,8 @@ Services depend on these protocols, not concrete repository classes.
 from typing import Any, Protocol, runtime_checkable
 
 from call_bot.models.contact import Contact
+from call_bot.models.enums import ManagerRole
+from call_bot.models.manager import Manager
 
 
 @runtime_checkable
@@ -26,3 +28,12 @@ class ContactWriter(Protocol):
     async def bulk_insert(self, rows: list[dict[str, Any]]) -> int: ...
 
     async def update(self, contact_id: int, fields: dict[str, Any]) -> Contact: ...
+
+
+@runtime_checkable
+class ManagerReader(Protocol):
+    """Read-only access to managers."""
+
+    async def get_by_telegram_id(self, telegram_id: int) -> Manager | None: ...
+
+    async def get_active_by_role(self, role: ManagerRole) -> list[Manager]: ...

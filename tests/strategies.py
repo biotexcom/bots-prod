@@ -4,6 +4,8 @@ from datetime import UTC, datetime
 
 from hypothesis import strategies as st
 
+from call_bot.models.enums import ManagerRole
+
 # Primitives
 error_messages = st.text(min_size=0, max_size=200)
 contact_ids = st.integers(min_value=1, max_value=2**63 - 1)
@@ -33,6 +35,11 @@ sources = (
     st.sampled_from(["manual", "facebook", "whatsapp", "recommendation"]) | st.none()
 )
 statuses = st.sampled_from(["new", "called", "not_reached"])
+
+# Manager field strategies
+telegram_ids = st.integers(min_value=1, max_value=2**63 - 1)
+manager_names = st.text(min_size=1, max_size=100)
+manager_roles = st.sampled_from(list(ManagerRole))
 
 # Import result strategies
 totals = st.integers(min_value=0, max_value=10_000)

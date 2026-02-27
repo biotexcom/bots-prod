@@ -388,8 +388,10 @@ call-bot/
 │   │   ├── call_result_service.py    # Запись результата звонка
 │   │   └── import_service.py         # Парсинг CSV, валидация, дедупликация, вставка в БД
 │   │
-│   ├── templates/                    # Все тексты бота — frozen dataclass
-│   │   └── messages.py               # TopicTemplates (рус), ManagerTemplates (_t), BotDescriptionTemplates (_t)
+│   ├── i18n.py                       # _t(), _plural_ru(), _plural_uz() — общие хелперы
+│   │
+│   ├── templates/                    # Тексты бота НЕ привязанные к фичам
+│   │   └── bot_description.py        # BotDescriptionTemplates — set_my_description, set_my_commands
 │   │
 │   ├── common/
 │   │   └── constants.py              # BATCH_SIZE = 10, VALID_REGIONS, VALID_BLOOD_TYPES, etc.
@@ -413,16 +415,19 @@ call-bot/
 │       │
 │       ├── manager_dialog/           # aiogram-dialog: 3 окна менеджера
 │       │   ├── __init__.py           # setup() → Dialog (Router). States: ManagerSG
+│       │   ├── templates.py          # ManagerDialogTemplates — batch_header, contact_card, call_result
 │       │   └── windows/
 │       │       ├── batch_list.py     # Список 10 контактов (getter + Select)
 │       │       ├── contact_card.py   # Карточка + tel: ссылка (getter + Url + Button)
 │       │       └── call_result.py    # Дозвонилась / Не дозвонилась (Button → save → back)
 │       │
 │       ├── manager_start/            # /start хендлер
-│       │   └── __init__.py           # setup() → Router. cmd_start → dialog_manager.start()
+│       │   ├── __init__.py           # setup() → Router. cmd_start → dialog_manager.start()
+│       │   └── templates.py          # StartTemplates — инструкция, кнопки "Тушундим", "Рўйхат олиш"
 │       │
 │       ├── topic/                    # Owner topic — группа с forum topic (Phase 13)
 │       │   ├── __init__.py           # setup() → Router + TopicAccessMiddleware (на свой роутер)
+│       │   ├── templates.py          # TopicTemplates — меню, CSV result, access_denied (рус only)
 │       │   ├── callbacks.py          # TopicMenuCallback(CallbackData)
 │       │   ├── menu.py               # MenuItem, MENU_ITEMS, build_menu_keyboard()
 │       │   ├── ensure_menu.py        # ensure_menu() — создать/обновить меню при старте
@@ -431,10 +436,12 @@ call-bot/
 │       │   └── auto_delete.py        # schedule_delete()
 │       │
 │       ├── manager_access/           # Middleware + catch-all для личного чата (Phase 14)
-│       │   └── __init__.py           # setup() → Router + ManagerAccessMiddleware (на свой роутер)
+│       │   ├── __init__.py           # setup() → Router + ManagerAccessMiddleware (на свой роутер)
+│       │   └── templates.py          # AccessTemplates — no_access, deactivated
 │       │
 │       └── cleanup/                  # Catch-all: стороннее сообщение → удаление через 3 сек (ПОСЛЕДНИЙ)
-│           └── __init__.py           # setup() → Router
+│           ├── __init__.py           # setup() → Router
+│           └── templates.py          # CleanupTemplates — catch_all_message
 │
 └── db/
     └── migrations/
@@ -597,26 +604,100 @@ DEBUG=true
 
 ---
 
-## 16. Templates — тексты бота
+## 16. Templates — тексты бота (per-feature)
 
-Все тексты в отдельном файле, не захардкожены в handlers/dialogs.
+Тексты не захардкожены в handlers/dialogs. Каждая фича хранит свои шаблоны в `templates.py` рядом с хендлерами.
 
-Frozen dataclass. Три класса:
-- **TopicTemplates** — всегда русский (для owner). Меню, ошибки CSV, результат импорта, доступ запрещён
-- **ManagerTemplates** — узбекский (prod) / русский (dev). Инструкция, список контактов, анкета, результат
-- **BotDescriptionTemplates** — описание бота для Telegram (description, short_description, команды)
+### Структура файлов
+
+```
+call_bot/
+    i18n.py                              # _t(), _plural_ru(), _plural_uz() — общие хелперы
+    features/
+        manager_dialog/
+            templates.py                 # batch_header, batch_empty, contact_card, call_result_saved
+        manager_start/
+            templates.py                 # instruction, button labels ("Тушундим ✅", "Рўйхат олиш")
+        topic/
+            templates.py                 # menu labels, CSV prompts/results, access_denied (рус only)
+        manager_access/
+            templates.py                 # no_access, deactivated
+        cleanup/
+            templates.py                 # catch_all_message
+    templates/
+        bot_description.py               # set_my_description, set_my_commands (lifecycle, не фича)
+```
+
+### Правила
+
+- **Frozen dataclass** — `@dataclass(frozen=True, slots=True)`, `@staticmethod` методы
+- **Per-feature** — шаблоны рядом с фичей. Удалил фичу = удалил шаблоны
+- **`i18n.py`** — общий модуль: `_t()`, `_plural_ru()`, `_plural_uz()`. Импортируют фичи с bilingual текстами
+- **Topic (owner)** — всегда русский, не импортирует `i18n.py`
+- **Private chat (менеджер)** — `_t(ru, uz)` из `i18n.py`, переключение через `BOT_LANG` env
 
 ### Языки
 
-- Topic (owner) — всегда русский, без `_t()`
-- Private chat (менеджер) — `_t(ru, uz)` функция, переключение через `BOT_LANG` env
 - `BOT_LANG=uz` (prod), `BOT_LANG=ru` (dev)
+- Topic — всегда русский, без `_t()`
+- Private chat — `_t(ru, uz)`, переключение через env
+
+### i18n.py
 
 ```python
-_lang = os.getenv("BOT_LANG", "uz")
+from call_bot.config import get_settings
 
 def _t(ru: str, uz: str) -> str:
-    return ru if _lang == "ru" else uz
+    """Выбор языка по BOT_LANG."""
+    return ru if get_settings().bot_lang == "ru" else uz
+
+def _plural_ru(n: int, one: str, few: str, many: str) -> str:
+    """1 контакт, 2 контакта, 5 контактов."""
+    if n % 10 == 1 and n % 100 != 11:
+        return one
+    if 2 <= n % 10 <= 4 and (n % 100 < 10 or n % 100 >= 20):
+        return few
+    return many
+
+def _plural_uz(n: int, one: str, other: str) -> str:
+    """1 kontakt, 2 kontaktlar."""
+    return one if n == 1 else other
+```
+
+### Пример: features/manager_dialog/templates.py
+
+```python
+from dataclasses import dataclass
+from call_bot.i18n import _t
+
+@dataclass(frozen=True, slots=True)
+class ManagerDialogTemplates:
+    @staticmethod
+    def batch_header(*, count: int) -> str:
+        return _t(
+            ru=f"📋 Контакты для обзвона ({count}):",
+            uz=f"📋 Qo'ng'iroq uchun kontaktlar ({count}):",
+        )
+
+    @staticmethod
+    def contact_card(*, phone: str, name: str | None, ...) -> str:
+        ...
+```
+
+### Пример: features/topic/templates.py (русский only)
+
+```python
+from dataclasses import dataclass
+
+@dataclass(frozen=True, slots=True)
+class TopicTemplates:
+    @staticmethod
+    def import_result(*, imported: int, skipped: int) -> str:
+        return f"✅ Импорт: {imported} новых, {skipped} уже в базе"
+
+    @staticmethod
+    def access_denied() -> str:
+        return "🚫 У вас нет доступа"
 ```
 
 ---

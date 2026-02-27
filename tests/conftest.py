@@ -26,6 +26,7 @@ import stamina  # noqa: E402
 from call_bot.common.constants import DB_SCHEMA  # noqa: E402
 from call_bot.config import Settings, get_settings  # noqa: E402
 from call_bot.models.contact import Contact  # noqa: E402
+from call_bot.models.manager import Manager  # noqa: E402
 from supabase import AsyncClient, acreate_client  # noqa: E402
 
 # =============================================================================
@@ -58,8 +59,9 @@ async def supabase(settings: Settings) -> AsyncClient:
 
 
 async def delete_all(supabase: AsyncClient) -> None:
-    """Delete all test data from call_bot schema."""
+    """Delete all test data from call_bot schema and public.managers."""
     await supabase.schema(DB_SCHEMA).table("contacts").delete().neq("id", 0).execute()
+    await supabase.table("managers").delete().neq("id", 0).execute()
 
 
 @pytest_asyncio.fixture
@@ -118,3 +120,25 @@ async def create_test_contact(
 
     response = await supabase.schema(DB_SCHEMA).table("contacts").insert(data).execute()
     return Contact.model_validate(response.data[0])
+
+
+async def create_test_manager(
+    supabase: AsyncClient,
+    *,
+    telegram_id: int = 111222333,
+    name: str = "Test Manager",
+    real_name: str | None = None,
+    role: str = "manager",
+    is_active: bool = True,
+) -> Manager:
+    """Create a test manager in public.managers."""
+    data: dict[str, Any] = {
+        "telegram_id": telegram_id,
+        "name": name,
+        "role": role,
+        "is_active": is_active,
+    }
+    if real_name is not None:
+        data["real_name"] = real_name
+    response = await supabase.table("managers").insert(data).execute()
+    return Manager.model_validate(response.data[0])
