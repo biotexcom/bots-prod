@@ -10,14 +10,14 @@ Before creating modules or deciding where code belongs, read the skill:
 5. **One service per aggregate** — cross-aggregate logic goes in a coordinator service, not service-to-service calls
 6. **Repository = data access only** — Supabase queries, no business rules; service never touches `AsyncClient` directly
 7. **No Telegram types in services** — pass primitives (`int`, `str`), never `Message` / `CallbackQuery` / `User`
-8. **Presentation layer = `handlers/` + `dialogs/`** — `dialogs/` uses aiogram-dialog (manager UI), `handlers/` uses plain aiogram routers (admin commands)
+8. **Presentation layer = `features/`** — each feature is a subpackage with `setup() -> Router`. Dialogs (aiogram-dialog) and plain handlers both live in `features/`
 ## MEDIUM
 9. **Protocol for repository interfaces** — define in `services/protocols.py`, implement in `repositories/`
 10. **No service-to-service calls** — use coordinator service or domain events for cross-aggregate operations
 11. **Validation placement** — Pydantic for structure/format, Service for business rules, DB for constraints
 ## Project Structure
 ```
-main.py                          # Entry point: create_dp(), create_container(), main()
+main.py                          # Entry point: create_dp(), main() — uses 3 discovery functions
 call_bot/
   config.py                      # Settings(BaseSettings) + get_settings()
   errors.py                      # CallBotError hierarchy
@@ -32,17 +32,25 @@ call_bot/
     import_service.py            # ImportService(ContactReader, ContactWriter)
   repositories/contact_repo.py   # ContactRepository(AsyncClient)
   providers/
-    infra_provider.py            # InfraProvider (APP: Settings, Supabase)
-    service_provider.py          # ServiceProvider (REQUEST: repos, services)
-  middlewares/
+    __init__.py                  # get_all_providers() auto-discovery
+    infra.py                     # InfraProvider (APP: Settings, Supabase)
+    contact.py                   # ContactProvider (REQUEST: repo + protocol aliases)
+    batch.py                     # BatchProvider (REQUEST: BatchService)
+    call_result.py               # CallResultProvider (REQUEST: CallResultService)
+    import_.py                   # ImportProvider (REQUEST: ImportService)
+  middleware/
+    __init__.py                  # get_global_middleware() explicit ordered list
     error_handler.py             # TelegramErrorMiddleware
     logging_context.py           # LoggingContextMiddleware
+  features/
+    __init__.py                  # auto_discover() -> list[Router]
+    manager_dialog/              # setup() -> Dialog with 3 windows
+      windows/batch_list.py      # batch list getter + widget
+      windows/contact_card.py    # contact card getter + widget
+      windows/call_result.py     # call result on_click handlers
+    manager_start/               # setup() -> Router with /start handler
+    admin_upload/                # setup() -> Router with CSV upload FSM
   filters/roles.py               # AdminFilter
   states/{manager,admin}.py      # ManagerSG, AdminSG
   templates/messages.py          # ManagerTemplates, AdminTemplates
-  dialogs/manager/               # Dialog + 3 windows (batch_list, contact_card, call_result)
-  handlers/
-    __init__.py                  # get_all_routers() auto-discovery
-    manager/start.py             # /start -> launches dialog
-    admin/upload.py              # /upload -> CSV import FSM
 ```

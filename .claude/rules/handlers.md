@@ -10,7 +10,7 @@ For aiogram-dialog API details, use Context7: `resolve-library-id` → `query-do
 4. **getter = async function** — receives `FromDishka[Service]` via DI, returns `dict` for widget rendering
 5. **Navigation** — `dialog_manager.switch_to(State)` between windows, `Back()` widget to go back
 6. **Data passing** — `dialog_manager.dialog_data["contact_id"]` for inter-window state within a dialog
-7. **Router order** — `dp.include_router(manager_dialog)` first (dialog), then `dp.include_router(admin_router)` (handlers)
+7. **Feature auto-discovery** — `auto_discover()` in `features/__init__.py` scans subpackages for `setup() -> Router`. Each feature is self-contained. `PRIORITY` dict controls ordering. No manual registration in main.py
 8. **FSM storage not needed for dialogs** — aiogram-dialog manages state internally; FSM only for non-dialog flows
 ## MEDIUM
 9. **tel: links** — `Url(text=Format("..."), url=Format("tel:{phone}"))` for phone calls; works only on mobile

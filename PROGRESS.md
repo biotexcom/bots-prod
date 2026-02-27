@@ -1,114 +1,5 @@
 # Progress
-
-## Phase 1: Infrastructure
-**Date:** 2026-02-26
-**Goal:** Create foundational infrastructure — config, exceptions, constants, SQL migration, test setup. First code in the project.
-### Created Files
-
-| File | Purpose |
-|------|---------|
-| `.env.example` | Template with 5 env vars: `BOT_TOKEN`, `SUPABASE_URL`, `SUPABASE_KEY`, `ADMIN_IDS` (JSON list), `MANAGER_IDS` (JSON list) |
-| `call_bot/__init__.py` | Empty package init for main `call_bot` package |
-| `call_bot/common/__init__.py` | Empty package init for `common` subpackage |
-| `call_bot/common/constants.py` | `BATCH_SIZE: Final[int] = 10` — number of contacts per manager batch |
-| `call_bot/config.py` | `Settings(BaseSettings)` — frozen Pydantic Settings, reads from env vars. Fields: `bot_token`, `supabase_url`, `supabase_key`, `admin_ids: list[int]`, `manager_ids: list[int]`. Uses `SettingsConfigDict(frozen=True)` |
-| `call_bot/errors.py` | Exception hierarchy: `CallBotError(Exception)` base with `message` attr → `ContactNotFoundError` (stores `contact_id`), `BatchExhaustedError` (no args, fixed message), `ImportValidationError` (stores `row: int|None`, `details: dict[str, Any]`) |
-| `db/migrations/001_initial.sql` | Contacts table: `bigint` PK, `text` fields, `timestamptz` timestamps, CHECK constraints for field lengths, unique index on `phone`, `update_updated_at_column()` trigger |
-| `docs/plans/2026-02-26-phase1-infrastructure.md` | Implementation plan with TDD steps for all 5 tasks |
-| `tests/__init__.py` | Empty package init |
-| `tests/conftest.py` | Autouse fixture `_disable_retries()` — `stamina.set_testing(True)` to disable retries in all tests |
-| `tests/strategies.py` | Central Hypothesis strategies: `error_messages`, `contact_ids`, `row_numbers`, `error_details` |
-| `tests/test_constants.py` | 2 tests: BATCH_SIZE value and type |
-| `tests/test_config.py` | 3 tests: loads from env vars, frozen immutability, missing required field raises ValidationError |
-| `tests/test_errors.py` | 12 tests: hierarchy (4), attributes (4), catchability (2), defaults (2) |
-| `tests/test_errors_hypothesis.py` | 7 property-based tests: message roundtrip, contact_id preservation, ImportValidationError attributes, defaults |
-### Changed Files
-
-| File | What changed |
-|------|-------------|
-| `pyproject.toml` | Replaced weak mypy config with `strict = true`. Added `[tool.pytest.ini_options]` with `asyncio_mode = "strict"` and `testpaths = ["tests"]`. Added `[tool.mutmut]` section |
-### How It Works
-1. `Settings` loads config from environment variables at startup (no `.env` file reading — user fills `.env` manually)
-2. All bot errors inherit from `CallBotError` — handlers catch by base class, router error handlers catch specific subclasses
-3. `BATCH_SIZE = 10` used by future `BatchService` to determine contacts per manager
-4. `001_initial.sql` creates the `contacts` table with auto-incrementing `bigint` PK, unique phone index for dedup, and auto-updating `updated_at` trigger
-### Known Issues
-- **mutmut v3 crashes** on this environment (flatpak symlink `FileNotFoundError`). Not a code issue — environment-specific. Will retry in Phase 3 when services have business logic worth mutating
-- **PyCharm diagnostics timeout** — IDE MCP server not responding. Ruff + mypy provide sufficient coverage
-
-## Phase 2 Prep: Database Infrastructure + Mock Server
-**Date:** 2026-02-26
-**Goal:** Set up `call_bot` Postgres schema in both Supabase projects, test DB infrastructure, port mock_server from koki-bot.
-### Created Files
-
-| File | Purpose |
-|------|---------|
-| `.env` | Prod Supabase keys: `SUPABASE_URL=fwpjgiqcytjurpjjhdzx`, `SUPABASE_KEY`, `ADMIN_IDS`, `MANAGER_IDS`. Gitignored |
-| `.env.test` | Test Supabase keys: `ENV=test`, `SUPABASE_URL=plpqbgemyfpusdkcttjp`, `SUPABASE_KEY`. Gitignored |
-| `tests/test_db_smoke.py` | 3 async tests: `test_can_connect_to_test_db`, `test_create_and_read_contact`, `test_cleanup_works`. Uses `call_bot` schema via real test Supabase |
-| `tests/mock_server/` (12 files) | Ported from koki-bot. `MockTelegramBot` — full-lifecycle mock: creates `FakeTelegramServer` (aiohttp), patches `Bot.session`, runs `Dispatcher.feed_update`. `MockBot` — low-level mock for direct API testing. `ChatState` — tracks messages, forum topics, pins. `UpdateBuilder` — creates Telegram Update objects. `RequestTracker` — records API calls. `methods/` — handlers for 19 Telegram API methods |
-### Changed Files
-
-| File | What changed |
-|------|-------------|
-| `call_bot/common/constants.py` | Added `DB_SCHEMA: Final[str] = "call_bot"` — all queries use `supabase.schema(DB_SCHEMA)` |
-| `call_bot/config.py` | Added `IS_TEST_MODE`, `_ENV_FILE` (auto-detects `.env.test` vs `.env`), `get_settings()` with `@lru_cache`. `SettingsConfigDict` now has `env_file`, `case_sensitive=False`, `extra="ignore"` |
-| `db/migrations/001_initial.sql` | Rewritten: `CREATE SCHEMA call_bot`, `GRANT USAGE`, all objects prefixed `call_bot.`, `BEGIN/COMMIT` for atomicity, `GRANT ALL` + `ALTER DEFAULT PRIVILEGES` |
-| `.gitignore` | Added `.env.test` (user request: not tracked in git) |
-| `.env.example` | Added `ENV=` field |
-| `pyproject.toml` | Added `python-dotenv>=1.1.0` to dev deps |
-| `tests/conftest.py` | Full rewrite: `load_dotenv(.env.test)` before imports, `settings()` with `cache_clear()`, `supabase()` async fixture via `acreate_client`, `cleanup_db()` yield fixture, `create_test_contact()` helper |
-| `tests/test_config.py` | Added `test_get_settings_returns_same_instance`, `test_loads_from_env_file`. Existing tests use `_env_file=None` to avoid `.env.test` fallback |
-| `tests/strategies.py` | Fixed `categories=("L",)` tuple → `["L"]` list for mypy |
-### How It Works
-1. `config.py` checks `ENV=test` env var → selects `.env.test` or `.env` for settings
-2. `tests/conftest.py` loads `.env.test` at module level BEFORE importing `call_bot` — ensures `IS_TEST_MODE=True`
-3. `get_settings()` cached singleton — `cache_clear()` in tests for isolation
-4. DB tests connect to real test Supabase (`plpqbgemyfpusdkcttjp`) using `call_bot` schema
-5. Migration applied via Supabase Management API to both prod and test projects
-6. `call_bot` schema exposed in PostgREST config on both projects
-### Database Changes
-- **Schema `call_bot`** created on both Supabase projects
-- **PostgREST config** updated: `db_schema` and `db_extra_search_path` include `call_bot`
-- **Test project:** `plpqbgemyfpusdkcttjp` — `public, meeting, leads, kok, call_bot`
-- **Prod project:** `fwpjgiqcytjurpjjhdzx` — `public, meeting, leads, kok, call_bot`
-
-## Phase 2: Models + Repository
-**Date:** 2026-02-26
-**Goal:** Create Contact Pydantic model, repository protocols (ContactReader/ContactWriter), and ContactRepository — the data access layer for `call_bot.contacts`.
-### Created Files
-
-| File | Purpose |
-|------|---------|
-| `call_bot/models/__init__.py` | Empty package init for `models` subpackage |
-| `call_bot/models/contact.py` | `Contact(BaseModel)` with `ConfigDict(frozen=True)`. Fields match `call_bot.contacts` table: `id: int`, `phone: str`, 9 optional fields (`name`, `city`, `age`, `height`, `weight`, `children_count`, `has_cesarean`, `blood_type`, `source`), `created_at/updated_at: datetime`. Pydantic auto-parses ISO datetime strings from Supabase |
-| `call_bot/services/__init__.py` | Empty package init for `services` subpackage |
-| `call_bot/services/protocols.py` | Two `@runtime_checkable` Protocol interfaces: `ContactReader` (3 methods: `get_by_id`, `get_batch`, `get_by_phone`) and `ContactWriter` (2 methods: `bulk_insert`, `update`). Services depend on these, not on concrete `ContactRepository` |
-| `call_bot/repositories/__init__.py` | Empty package init for `repositories` subpackage |
-| `call_bot/repositories/contact_repo.py` | `ContactRepository` with `__slots__`. Takes `AsyncClient` in `__init__`. Helper `_table() -> Any` returns `self._client.schema(DB_SCHEMA).table("contacts")`. 5 async methods: `get_by_id` (raises `ContactNotFoundError`), `get_batch` (ordered by id asc), `get_by_phone` (returns `None` if missing), `bulk_insert` (early return 0 for empty list), `update` (raises `ContactNotFoundError`). All return `Contact` models via `model_validate()` |
-| `docs/plans/2026-02-26-phase2-models-repository.md` | TDD implementation plan: 3 tasks (model, protocols, repo) with exact code, test commands, commit steps |
-| `tests/models/__init__.py` | Empty package init |
-| `tests/models/test_contact.py` | 10 unit tests in 4 classes: `TestContactCreation` (minimal/all/defaults), `TestContactFrozen` (rejects assignment), `TestContactValidation` (missing field, wrong type, ISO parsing), `TestContactRoundtrip` (dict roundtrip, JSON mode) |
-| `tests/models/test_contact_hypothesis.py` | 2 property-based tests: `test_contact_roundtrip` (model_dump→model_validate for random inputs, 50 examples), `test_contact_minimal_always_valid` (required-only fields always valid) |
-| `tests/repositories/__init__.py` | Empty package init |
-| `tests/repositories/conftest.py` | `repo` fixture (creates `ContactRepository` with test Supabase), autouse `_with_clean_db` (applies `cleanup_db` to all repo tests) |
-| `tests/repositories/test_contact_repo.py` | 15 integration tests in 6 classes: `TestContactRepositoryProtocols` (2: isinstance checks), `TestGetById` (2: happy path, not found), `TestGetBatch` (3: limit, ordering, empty), `TestGetByPhone` (2: found, not found), `TestBulkInsert` (3: multiple rows, empty list, readback), `TestUpdate` (3: updates fields, preserves unchanged, not found) |
-### Changed Files
-
-| File | What changed |
-|------|-------------|
-| `tests/conftest.py` | `create_test_contact()` now returns `Contact` model instead of `dict[str, Any]`. Added import of `Contact`, changed return to `Contact.model_validate(response.data[0])` |
-| `tests/strategies.py` | Added 11 Contact-related strategies: `phones` (regex `\+7\d{10}`), `names`, `cities` (text\|None), `ages` (18-60\|None), `heights` (140-200\|None), `weights` (40-150\|None), `children_counts` (0-20\|None), `booleans_or_none`, `blood_types` (sampled from 8 types\|None), `sources` (4 options\|None), `aware_datetimes` (2020-2030 UTC) |
-| `tests/test_db_smoke.py` | Changed dict access (`contact["phone"]`) to attribute access (`contact.phone`) to match new `Contact` return type from `create_test_contact()` |
-### How It Works
-1. `Contact` model is frozen Pydantic BaseModel — created from Supabase response dicts via `model_validate()`. ISO datetime strings auto-parsed
-2. `ContactReader`/`ContactWriter` protocols define the interface — services will depend on these, not on `ContactRepository` directly
-3. `ContactRepository` wraps Supabase client — `_table()` helper avoids repeating `self._client.schema(DB_SCHEMA).table("contacts")` in every method
-4. All queries use `response.data` (always a list from Supabase), check `if not response.data:` for empty results
-5. Integration tests run against real test Supabase (`plpqbgemyfpusdkcttjp`) — `cleanup_db` fixture auto-cleans before/after each test
-### Test Results
-- **150 tests pass** (27 new: 10 model unit + 2 hypothesis + 15 repo integration)
-- Audit: complexity A (1.5 avg), 0 dead code, 0 security issues, 0 type issues
+*(Phases 1, 1.5, 2 archived — see git history for details)*
 
 ## Phase 3: Services
 **Date:** 2026-02-26
@@ -323,3 +214,66 @@ Dishka's `@inject` decorator requires `dishka_container` in kwargs — direct ca
 - Audit: complexity A (1.7 avg), all functions A-rank. 0 dead code, 0 security, 0 type issues
 - Mutmut: blocked by environment issue (flatpak symlink) — same as Phase 1-6
 - Hypothesis: not applicable — no business logic in Phase 7 code (wiring + auto-discovery only)
+
+## Phase 7.5: Architecture Refactoring (Feature Module Pattern)
+**Date:** 2026-02-27
+**Goal:** Transform codebase into a "constructor" pattern — every feature, provider, and middleware auto-connects. Zero edits to main.py when adding new components. Split monolith `ServiceProvider`, replace `handlers/`+`dialogs/` with `features/`, rename `middlewares/` → `middleware/`.
+### Created Files
+
+| File | Purpose |
+|------|---------|
+| `call_bot/providers/__init__.py` | `get_all_providers() -> list[Provider]` — auto-discovers all Provider subclasses via `pkgutil.iter_modules()` + `inspect.getmembers()`. Imports each sibling module, finds classes inheriting `Provider`, instantiates them |
+| `call_bot/providers/contact.py` | `ContactProvider(Provider, scope=REQUEST)` — provides `ContactRepository` as `AnyOf[ContactRepository, ContactReader, ContactWriter]` via single `@provide` method |
+| `call_bot/providers/batch.py` | `BatchProvider(Provider, scope=REQUEST)` — `batch_service = provide(BatchService)` declarative binding |
+| `call_bot/providers/call_result.py` | `CallResultProvider(Provider, scope=REQUEST)` — `call_result_service = provide(CallResultService)` declarative binding |
+| `call_bot/providers/import_.py` | `ImportProvider(Provider, scope=REQUEST)` — `import_service = provide(ImportService)` declarative binding |
+| `call_bot/features/__init__.py` | `auto_discover() -> list[Router]` — scans subpackages for `setup()` functions returning `Router`. `PRIORITY` dict for ordering (e.g. "cleanup" last). Uses `pkgutil.iter_modules()`, skips non-packages |
+| `call_bot/features/manager_dialog/__init__.py` | `setup() -> Dialog` — factory function creating Dialog with 3 windows (batch_list, contact_card, call_result) for `ManagerSG` states. Replaces module-level singleton |
+| `call_bot/features/manager_dialog/windows/__init__.py` | Empty package init |
+| `call_bot/features/manager_start/__init__.py` | `setup() -> Router` — creates `Router(name="manager_start")` with single `/start` handler that launches `ManagerSG.batch_list` dialog |
+| `call_bot/features/admin_upload/__init__.py` | `setup() -> Router` — creates `Router(name="admin_upload")` with `AdminFilter` at router level, 4 handlers inside: `cmd_upload`, `handle_csv_upload`, `handle_non_document_in_upload`, `admin_error_handler` |
+| `call_bot/middleware/__init__.py` | `get_global_middleware() -> list[BaseMiddleware]` — explicit ordered list: `TelegramErrorMiddleware` first, `LoggingContextMiddleware` second. Not auto-discovered (order matters) |
+| `tests/features/test_discovery.py` | 9 tests: `TestAutoDiscover` (6: returns list, all routers, finds 3 features, exactly 3, cleanup-last ordering, fresh instances) + `TestManagerStartSetup`/`TestAdminUploadSetup`/`TestManagerDialogSetup` (3: returns router, has name, fresh instances) |
+| `tests/features/test_manager_dialog.py` | 5 tests: returns Dialog, has 3 windows, named "manager_dialog", Dialog is Router subclass, fresh instances per call |
+| `tests/middleware/test_middleware_discovery.py` | 5 tests: returns list of 2, error_handler first, logging_context second, fresh instances, all BaseMiddleware |
+| `tests/providers/test_providers.py` | 11 tests: `TestGetAllProviders` (4: returns list ≥5, all Provider instances, fresh instances, contains expected types) + `TestProviderResolution` (6: resolves ContactRepository, ContactReader, ContactWriter, BatchService, CallResultService, ImportService via `make_async_container`) |
+### Changed Files
+
+| File | What changed |
+|------|-------------|
+| `call_bot/providers/infra.py` | Renamed from `infra_provider.py` — content unchanged (`InfraProvider` with APP scope: Settings, AsyncClient) |
+| `call_bot/middleware/error_handler.py` | Renamed from `middlewares/error_handler.py` — content unchanged |
+| `call_bot/middleware/logging_context.py` | Renamed from `middlewares/logging_context.py` — content unchanged |
+| `call_bot/features/manager_dialog/windows/batch_list.py` | Moved from `dialogs/manager/windows/`. Changed `batch_list_getter_impl` to use keyword-only args (`*, batch_service`) for consistency with `contact_card_getter_impl` |
+| `call_bot/features/manager_dialog/windows/contact_card.py` | Moved from `dialogs/manager/windows/` — content unchanged |
+| `call_bot/features/manager_dialog/windows/call_result.py` | Moved from `dialogs/manager/windows/` — content unchanged |
+| `main.py` | Rewrote as clean composition root. Removed `create_container()` function. `create_dp()` now uses `get_global_middleware()` loop + `auto_discover()` loop. `main()` inlines container creation via `make_async_container(*get_all_providers())`. No hardcoded component references |
+| `tests/test_main.py` | Removed `TestCreateContainer` class. Updated `TestCreateDispatcher` to check router names "manager_dialog", "manager_start", "admin_upload". Updated mock patches to `call_bot.features` and `call_bot.providers` |
+| `tests/test_integration_smoke.py` | Removed old imports from `handlers/dialogs`. Uses `create_dp()` which calls `auto_discover()` internally |
+| `tests/scenarios/test_manager_flow.py` | Removed `_detach_routers` fixture (no longer needed with `setup()` factory pattern). Updated imports |
+### Deleted Packages
+
+| Package | Replacement |
+|---------|-------------|
+| `call_bot/handlers/` | `call_bot/features/manager_start/` + `call_bot/features/admin_upload/` |
+| `call_bot/dialogs/` | `call_bot/features/manager_dialog/` |
+| `call_bot/middlewares/` | `call_bot/middleware/` |
+| `call_bot/providers/service_provider.py` | `call_bot/providers/{batch,call_result,contact,import_}.py` |
+### How It Works
+1. `main.py:create_dp()` calls `get_global_middleware()` → loops registering each as `dp.update.outer_middleware(mw)`
+2. `main.py:create_dp()` calls `auto_discover()` → loops including each router via `dp.include_router(router)`
+3. `main.py:main()` calls `get_all_providers()` → passes to `make_async_container(*providers)`
+4. Adding a new feature: create `features/new_feature/__init__.py` with `setup() -> Router` — done. No main.py edit
+5. Adding a new provider: create `providers/new_provider.py` with `NewProvider(Provider)` — done. No main.py edit
+6. `setup()` factory pattern creates fresh Router/Dialog instances per call — eliminates `_parent_router` singleton issues in tests
+### Key Design Decisions
+- **`setup()` factory, not module-level singletons** — old `manager_dialog = Dialog(...)` at module level caused `_parent_router` conflicts in tests requiring `_detach_routers` fixture. New pattern: `setup()` returns fresh instance each call
+- **`AnyOf` for protocol aliases** — `ContactProvider` provides `ContactRepository` as 3 types (`ContactRepository`, `ContactReader`, `ContactWriter`) in a single `@provide` method
+- **Middleware NOT auto-discovered** — order matters (error handler must be first). Explicit list in `get_global_middleware()` is safer than alphabetical discovery
+- **`PRIORITY` dict for router ordering** — allows future "cleanup" router to be registered last without changing auto-discover logic
+- **Only subpackages scanned** — `auto_discover()` skips non-package modules (`__init__.py`, loose `.py` files), only processes directories with `__init__.py` containing `setup()`
+### Test Results
+- **320 tests pass** (39 new: 9 discovery + 5 dialog + 5 middleware + 11 providers + 9 edge cases)
+- Audit: complexity A (2.14 avg), all functions A-rank. 0 dead code, 0 security, 0 type issues
+- Mutmut: N/A — wiring/auto-discovery code only, no business logic to mutate
+- Hypothesis: 23 existing tests pass, no new properties needed (no business logic changed)

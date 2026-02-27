@@ -7,8 +7,8 @@ For Dishka API details, use Context7: `resolve-library-id` → `query-docs` for 
 ## HIGH
 4. **`yield` for lifecycle** — resources needing cleanup (DB connections, HTTP sessions) use `yield` in provider
 5. **Never `container.get()` in business code** — only in composition root (startup); use injection everywhere else
-6. **Provider grouping** — `InfraProvider` (APP scope: Settings, Supabase client), `ServiceProvider` (REQUEST scope: repos + services)
+6. **Per-domain providers with auto-discovery** — `InfraProvider` (APP), one provider per domain (REQUEST): `ContactProvider`, `BatchProvider`, `CallResultProvider`, `ImportProvider`. `get_all_providers()` auto-discovers all providers. New provider = new file in `providers/`, zero edits elsewhere
 ## MEDIUM
 7. **Test overrides** — create `TestProvider` that replaces real providers with in-memory implementations
 8. **No circular providers** — if A needs B and B needs A, introduce a coordinator or split responsibilities
-9. **Alias for Protocols** — `provide(ContactRepository, provides=ContactReader)` to bind Protocol to implementation
+9. **`AnyOf` for Protocol aliases** — `ContactProvider` returns `AnyOf[ContactRepository, ContactReader, ContactWriter]` from single `@provide` method
