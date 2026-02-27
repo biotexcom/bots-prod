@@ -182,7 +182,7 @@ class TestImportCsv:
         assert row["children_count"] == 2
 
     @pytest.mark.asyncio
-    async def test_boolean_field_parsed(self) -> None:
+    async def test_cesarean_count_field_parsed(self) -> None:
         reader = AsyncMock()
         writer = AsyncMock()
         reader.get_by_phone.return_value = None
@@ -191,14 +191,14 @@ class TestImportCsv:
 
         csv = _csv_bytes(
             [
-                "phone,has_cesarean",
-                "+79001111111,true",
+                "phone,cesarean_count",
+                "+79001111111,2",
             ]
         )
         await service.import_csv(csv)
 
         row = writer.bulk_insert.call_args[0][0][0]
-        assert row["has_cesarean"] is True
+        assert row["cesarean_count"] == "2"
 
     @pytest.mark.asyncio
     async def test_non_numeric_int_field_skipped(self) -> None:

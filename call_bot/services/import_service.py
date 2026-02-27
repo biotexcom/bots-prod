@@ -23,7 +23,7 @@ _VALID_COLUMNS: frozenset[str] = frozenset(
         "height",
         "weight",
         "children_count",
-        "has_cesarean",
+        "cesarean_count",
         "blood_type",
         "source",
     }
@@ -140,8 +140,6 @@ def _parse_row(row: dict[str, str], phone: str) -> dict[str, object]:
                 result[col] = int(value)
             except ValueError:
                 continue
-        elif col == "has_cesarean":
-            result[col] = value.lower() in ("true", "1", "yes", "да")
         else:
             result[col] = value
 
