@@ -122,7 +122,6 @@ class TestCsvUpload:
             total=50,
             imported=45,
             skipped=5,
-            errors=[],
         )
 
         async with MockTelegramBot(dp, user_id=OWNER_ID) as bot:
@@ -149,7 +148,6 @@ class TestCsvUpload:
             total=10,
             imported=10,
             skipped=0,
-            errors=[],
         )
 
         async with MockTelegramBot(dp, user_id=OWNER_ID) as bot:
@@ -230,7 +228,6 @@ class TestCsvUpload:
             total=10,
             imported=10,
             skipped=0,
-            errors=[],
         )
 
         async with MockTelegramBot(dp, user_id=OWNER_ID) as bot:

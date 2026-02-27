@@ -10,7 +10,6 @@ class ImportResult:
     total: int
     imported: int
     skipped: int
-    errors: list[str]
 
 
 @dataclass(frozen=True, slots=True)

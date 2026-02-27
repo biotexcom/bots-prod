@@ -4,43 +4,39 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from call_bot.templates.messages import AdminTemplates
-from tests.strategies import import_errors, totals
+from tests.strategies import totals
 
 
 class TestAdminTemplatesProperties:
-    @given(total=totals, imported=totals, skipped=totals, errors=import_errors)
+    @given(total=totals, imported=totals, skipped=totals)
     @settings(max_examples=50)
     def test_import_result_never_crashes(
         self,
         total: int,
         imported: int,
         skipped: int,
-        errors: list[str],
     ) -> None:
         """import_result returns str for any valid inputs."""
         result = AdminTemplates.import_result(
             total=total,
             imported=imported,
             skipped=skipped,
-            errors=errors,
         )
         assert isinstance(result, str)
 
-    @given(total=totals, imported=totals, skipped=totals, errors=import_errors)
+    @given(total=totals, imported=totals, skipped=totals)
     @settings(max_examples=50)
     def test_import_result_contains_imported_count(
         self,
         total: int,
         imported: int,
         skipped: int,
-        errors: list[str],
     ) -> None:
         """import_result always shows imported count."""
         result = AdminTemplates.import_result(
             total=total,
             imported=imported,
             skipped=skipped,
-            errors=errors,
         )
         assert str(imported) in result
 
@@ -53,30 +49,13 @@ class TestAdminTemplatesProperties:
     ) -> None:
         """Skipped line appears only when skipped > 0."""
         result_zero = AdminTemplates.import_result(
-            total=total, imported=imported, skipped=0, errors=[],
+            total=total, imported=imported, skipped=0,
         )
         result_nonzero = AdminTemplates.import_result(
-            total=total, imported=imported, skipped=5, errors=[],
+            total=total, imported=imported, skipped=5,
         )
-        assert "дубликатов" not in result_zero
-        assert "дубликатов" in result_nonzero
-
-    @given(total=totals, imported=totals)
-    @settings(max_examples=50)
-    def test_import_result_errors_shown_iff_nonempty(
-        self,
-        total: int,
-        imported: int,
-    ) -> None:
-        """Error count line appears only when errors list is non-empty."""
-        result_empty = AdminTemplates.import_result(
-            total=total, imported=imported, skipped=0, errors=[],
-        )
-        result_with = AdminTemplates.import_result(
-            total=total, imported=imported, skipped=0, errors=["err1"],
-        )
-        assert "Ошибок" not in result_empty
-        assert "Ошибок" in result_with
+        assert "Уже в базе" not in result_zero
+        assert "Уже в базе" in result_nonzero
 
     @given(message=st.text(min_size=1, max_size=200))
     @settings(max_examples=50)

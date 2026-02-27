@@ -77,7 +77,6 @@ def setup() -> Router:
             total=result.total,
             imported=result.imported,
             skipped=result.skipped,
-            error_count=len(result.errors),
         )
 
         await message.answer(
@@ -85,7 +84,6 @@ def setup() -> Router:
                 total=result.total,
                 imported=result.imported,
                 skipped=result.skipped,
-                errors=result.errors,
             ),
         )
 

@@ -7,21 +7,15 @@ from call_bot.services.results import CallResult, ImportResult
 
 class TestImportResult:
     def test_creation(self) -> None:
-        result = ImportResult(total=50, imported=45, skipped=5, errors=[])
+        result = ImportResult(total=50, imported=45, skipped=5)
         assert result.total == 50
         assert result.imported == 45
         assert result.skipped == 5
-        assert result.errors == []
 
     def test_frozen(self) -> None:
-        result = ImportResult(total=10, imported=10, skipped=0, errors=[])
+        result = ImportResult(total=10, imported=10, skipped=0)
         with pytest.raises(AttributeError):
             result.total = 20  # type: ignore[misc]
-
-    def test_with_errors(self) -> None:
-        errors = ["Row 2: invalid phone", "Row 5: duplicate"]
-        result = ImportResult(total=10, imported=8, skipped=0, errors=errors)
-        assert len(result.errors) == 2
 
 
 class TestCallResult:

@@ -73,13 +73,10 @@ class AdminTemplates:
         total: int,
         imported: int,
         skipped: int,
-        errors: list[str],
     ) -> str:
-        lines = [f"\u2705 Импорт завершён: {imported} из {total}"]
+        lines = [f"\u2705 Импорт: {imported} из {total}"]
         if skipped:
-            lines.append(f"\u23ed Пропущено дубликатов: {skipped}")
-        if errors:
-            lines.append(f"\u26a0\ufe0f Ошибок: {len(errors)}")
+            lines.append(f"\u23ed Уже в базе: {skipped}")
         return "\n".join(lines)
 
     @staticmethod

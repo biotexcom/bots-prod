@@ -130,7 +130,6 @@ class TestAdminFlow:
             total=10,
             imported=10,
             skipped=0,
-            errors=[],
         )
 
         async with MockTelegramBot(dp, user_id=OWNER_ID) as bot:

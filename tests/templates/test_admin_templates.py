@@ -18,7 +18,6 @@ class TestAdminTemplates:
             total=50,
             imported=50,
             skipped=0,
-            errors=[],
         )
         assert "50" in text
 
@@ -27,20 +26,9 @@ class TestAdminTemplates:
             total=50,
             imported=45,
             skipped=5,
-            errors=[],
         )
         assert "45" in text
         assert "5" in text
-
-    def test_import_result_with_errors(self) -> None:
-        text = AdminTemplates.import_result(
-            total=50,
-            imported=40,
-            skipped=5,
-            errors=["Row 3: empty phone", "Row 7: empty phone"],
-        )
-        assert "40" in text
-        assert "2" in text
 
     def test_import_error(self) -> None:
         text = AdminTemplates.import_error("CSV must contain a 'phone' column")

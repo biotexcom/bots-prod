@@ -145,21 +145,6 @@ class TestImportCsv:
         reader.get_by_phone.assert_awaited_once_with("+79001111111")
 
     @pytest.mark.asyncio
-    async def test_skips_row_with_empty_phone(self) -> None:
-        reader = AsyncMock()
-        writer = AsyncMock()
-        reader.get_by_phone.return_value = None
-        writer.bulk_insert.return_value = 1
-        service = ImportService(reader=reader, writer=writer)
-
-        csv = _csv_bytes(["phone,name", ",Anna", "+79001111111,Maria"])
-        result = await service.import_csv(csv)
-
-        assert result.total == 2
-        assert result.imported == 1
-        assert len(result.errors) == 1
-
-    @pytest.mark.asyncio
     async def test_integer_fields_parsed(self) -> None:
         reader = AsyncMock()
         writer = AsyncMock()
