@@ -6,8 +6,10 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from call_bot.features.manager_dialog.windows.contact_card import contact_card_getter_impl
 from call_bot.errors import ContactNotFoundError
+from call_bot.features.manager_dialog.windows.contact_card import (
+    contact_card_getter_impl,
+)
 from call_bot.models.contact import Contact
 
 

@@ -4,11 +4,11 @@ from unittest.mock import AsyncMock
 
 import pytest
 
+from call_bot.errors import ContactNotFoundError
 from call_bot.features.manager_dialog.windows.call_result import (
     on_not_reached_impl,
     on_reached_impl,
 )
-from call_bot.errors import ContactNotFoundError
 from call_bot.services.results import CallResult
 
 

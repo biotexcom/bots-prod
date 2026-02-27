@@ -1,10 +1,10 @@
 """Contact DI provider — repository + protocol aliases."""
 
 from dishka import AnyOf, Provider, Scope, provide
-from supabase import AsyncClient
 
 from call_bot.repositories.contact_repo import ContactRepository
 from call_bot.services.protocols import ContactReader, ContactWriter
+from supabase import AsyncClient
 
 
 class ContactProvider(Provider):
