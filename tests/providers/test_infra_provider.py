@@ -4,7 +4,7 @@ import pytest
 from dishka import make_async_container
 
 from call_bot.config import Settings
-from call_bot.providers.infra_provider import InfraProvider
+from call_bot.providers.infra import InfraProvider
 from supabase import AsyncClient
 
 
