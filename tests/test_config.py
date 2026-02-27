@@ -51,6 +51,26 @@ class TestSettings:
         assert s1 is s2
         get_settings.cache_clear()
 
+    def test_debug_defaults_to_false(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv("BOT_TOKEN", "tok")
+        monkeypatch.setenv("SUPABASE_URL", "http://x")
+        monkeypatch.setenv("SUPABASE_KEY", "key")
+        monkeypatch.setenv("ADMIN_IDS", "[1]")
+        monkeypatch.setenv("MANAGER_IDS", "[2]")
+        monkeypatch.delenv("DEBUG", raising=False)
+        s = Settings(_env_file=None)  # type: ignore[call-arg]
+        assert s.debug is False
+
+    def test_debug_true_from_env(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv("BOT_TOKEN", "tok")
+        monkeypatch.setenv("SUPABASE_URL", "http://x")
+        monkeypatch.setenv("SUPABASE_KEY", "key")
+        monkeypatch.setenv("ADMIN_IDS", "[1]")
+        monkeypatch.setenv("MANAGER_IDS", "[2]")
+        monkeypatch.setenv("DEBUG", "true")
+        s = Settings(_env_file=None)  # type: ignore[call-arg]
+        assert s.debug is True
+
     def test_loads_from_env_file(self) -> None:
         get_settings.cache_clear()
         settings = get_settings()

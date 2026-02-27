@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     supabase_key: str
     admin_ids: list[int]
     manager_ids: list[int]
+    debug: bool = False
 
 
 @lru_cache
