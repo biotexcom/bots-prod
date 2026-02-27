@@ -246,17 +246,12 @@ feat: rename has_cesarean to cesarean_count in Contact model
 - Modify: `tests/strategies.py:29`
 - Modify: `tests/models/test_contact_hypothesis.py:21,36,52`
 
-**Step 1: Update strategy**
+**Step 1: Add `cesarean_counts` strategy**
 
-In `tests/strategies.py:29`, replace:
+In `tests/strategies.py:29`, ADD `cesarean_counts` **below** `booleans_or_none` (keep `booleans_or_none` — still imported by `test_messages_hypothesis.py` until Task 4):
 ```python
 booleans_or_none = st.booleans() | st.none()
-```
-with:
-```python
-cesarean_counts = (
-    st.sampled_from(["0", "1", "2", "больше"]) | st.none()
-)
+cesarean_counts = st.sampled_from(["0", "1", "2", "больше"]) | st.none()
 ```
 
 **Step 2: Update hypothesis test**
@@ -339,23 +334,26 @@ def test_contact_minimal_always_valid(phone: str, created_at: datetime) -> None:
     assert contact.name is None
 ```
 
-**Step 3: Run tests**
+**Step 3: Run ALL tests (not just models)**
 
-Run: `pytest tests/models/ -v`
-Expected: PASS
+Run: `pytest -v`
+Expected: ALL PASS — `booleans_or_none` still exists so `test_messages_hypothesis.py` imports succeed
 
 **Step 4: Commit**
 
 ```
-feat: update hypothesis strategies for cesarean_count
+feat: add cesarean_counts strategy, update model hypothesis tests
 ```
 
 ---
 
-## Task 4: Templates `messages.py`
+## Task 4: Templates `messages.py` + cleanup `booleans_or_none`
 
 **Files:**
 - Modify: `call_bot/templates/messages.py:30,47-49`
+- Modify: `tests/templates/test_messages.py` (all `has_cesarean` refs)
+- Modify: `tests/templates/test_messages_hypothesis.py` (import + all `has_cesarean` refs)
+- Modify: `tests/strategies.py:29` (remove `booleans_or_none`, now unused)
 
 **Step 1: Update template tests**
 
@@ -592,15 +590,24 @@ with:
             lines.append(f"\U0001f3e5 Кесарево: {cesarean_count}")
 ```
 
-**Step 4: Run tests**
+**Step 4: Remove `booleans_or_none` from strategies**
 
-Run: `pytest tests/templates/ -v`
-Expected: PASS
+In `tests/strategies.py:29`, remove:
+```python
+booleans_or_none = st.booleans() | st.none()
+```
 
-**Step 5: Commit**
+This line is now unused — `test_contact_hypothesis.py` uses `cesarean_counts` (Task 3), `test_messages_hypothesis.py` uses `cesarean_counts` (this task).
+
+**Step 5: Run ALL tests**
+
+Run: `pytest -v`
+Expected: ALL PASS — no remaining references to `booleans_or_none`
+
+**Step 6: Commit**
 
 ```
-feat: update templates for cesarean_count
+feat: update templates for cesarean_count, remove booleans_or_none strategy
 ```
 
 ---
@@ -884,22 +891,33 @@ feat: update test helpers for cesarean_count
 
 ## Task 8: Final verification
 
-**Step 1: Grep for any remaining `has_cesarean` references**
+**Step 1: Grep for any remaining `has_cesarean` references in code**
 
-Run: `grep -r "has_cesarean" call_bot/ tests/ --include="*.py"`
-Expected: No matches (only docs/plans may still reference it — that's fine)
+Run: `grep -rn "has_cesarean" call_bot/ tests/ --include="*.py"`
+Expected: **No matches** (docs/plans may still reference it — that's fine)
 
-**Step 2: Run full test suite**
+**Step 2: Grep for any remaining `booleans_or_none` references**
+
+Run: `grep -rn "booleans_or_none" tests/ --include="*.py"`
+Expected: **No matches**
+
+**Step 3: Clear Hypothesis database**
+
+The field type changed from `bool | None` to `str | None` — cached examples are invalid.
+
+Run: `rm -rf .hypothesis/`
+
+**Step 4: Run full test suite**
 
 Run: `pytest -v`
 Expected: All PASS
 
-**Step 3: Run post-work commands**
+**Step 5: Run post-work commands**
 
-Per CLAUDE.md:
-1. `/lint`
-2. `/test`
-3. `/test-quality`
-4. `/audit`
-5. `/commit`
-6. `/progress`
+Per CLAUDE.md (in this exact order, no skipping):
+1. `/lint` — ruff + mypy + PyCharm diagnostics, fix all issues
+2. `/test` — write tests, run them, fix failures
+3. `/test-quality` — hypothesis + mutmut, verify test quality
+4. `/audit` — complexity, dead code, security, typing, error handling
+5. `/commit` — commit the result
+6. `/progress` — update PROGRESS.md
