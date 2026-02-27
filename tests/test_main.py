@@ -51,33 +51,6 @@ class TestCreateDispatcher:
         assert len(dp.update.outer_middleware) >= 2
 
 
-class TestCreateContainer:
-    @pytest.mark.asyncio
-    async def test_provides_settings(self) -> None:
-        from dishka import AsyncContainer
-
-        from call_bot.config import Settings
-        from main import create_container
-
-        container = create_container()
-        assert isinstance(container, AsyncContainer)
-        async with container() as req:
-            settings = await req.get(Settings)
-            assert isinstance(settings, Settings)
-        await container.close()
-
-    @pytest.mark.asyncio
-    async def test_provides_batch_service(self) -> None:
-        from call_bot.services.batch_service import BatchService
-        from main import create_container
-
-        container = create_container()
-        async with container() as req:
-            svc = await req.get(BatchService)
-            assert isinstance(svc, BatchService)
-        await container.close()
-
-
 class TestMain:
     @pytest.mark.asyncio
     async def test_calls_start_polling(self) -> None:
@@ -88,7 +61,7 @@ class TestMain:
 
         with (
             patch("main.create_dp", return_value=mock_dp),
-            patch("main.create_container") as mock_container,
+            patch("main.make_async_container") as mock_container,
             patch("main.setup_dishka"),
             patch("main.setup_logging"),
             patch("main.Bot") as mock_bot_cls,

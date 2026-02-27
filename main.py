@@ -8,7 +8,7 @@ from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram_dialog import setup_dialogs
-from dishka import AsyncContainer, make_async_container
+from dishka import make_async_container
 from dishka.integrations.aiogram import setup_dishka
 
 from call_bot.config import get_settings
@@ -20,29 +20,14 @@ from call_bot.providers import get_all_providers
 logger = structlog.get_logger(__name__)
 
 
-def create_container() -> AsyncContainer:
-    """Build Dishka async container with all providers."""
-    return make_async_container(*get_all_providers())
-
-
 def create_dp() -> Dispatcher:
-    """Build Dispatcher with middleware, routers, and dialog setup.
-
-    Order:
-    1. Middleware: error -> logging (outer, on dp.update)
-    2. Routers: auto-discovered from features/
-    3. setup_dialogs() after all routers
-    """
+    """Build Dispatcher with middleware, routers, and dialog setup."""
     dp = Dispatcher(storage=MemoryStorage())
-
     for mw in get_global_middleware():
         dp.update.outer_middleware(mw)
-
     for router in auto_discover():
         dp.include_router(router)
-
     setup_dialogs(dp)
-
     return dp
 
 
@@ -50,12 +35,10 @@ async def main() -> None:
     """Initialize and start the bot."""
     settings = get_settings()
     setup_logging(json_logs=not settings.debug)
-
     logger.info("bot_starting")
 
     dp = create_dp()
-    container = create_container()
-
+    container = make_async_container(*get_all_providers())
     setup_dishka(container=container, router=dp, auto_inject=True)
     dp.shutdown.register(container.close)
 
@@ -63,7 +46,6 @@ async def main() -> None:
         token=settings.bot_token,
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
     )
-
     await dp.start_polling(bot)
 
 
