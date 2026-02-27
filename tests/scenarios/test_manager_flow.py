@@ -108,7 +108,8 @@ class TestManagerFullFlow:
         holder.batch_service.get_batch.return_value = [contact]
         holder.contact_reader.get_by_id.return_value = contact
         holder.call_result_service.record.return_value = CallResult(
-            contact_id=1, status="called",
+            contact_id=1,
+            status="called",
         )
 
         async with MockTelegramBot(dp) as bot:
@@ -137,7 +138,8 @@ class TestManagerFullFlow:
             # Step 4: click Дозвонилась → back to batch list
             await bot.click_button_by_text("Дозвонилась")
             holder.call_result_service.record.assert_called_once_with(
-                contact_id=1, reached=True,
+                contact_id=1,
+                reached=True,
             )
             last = bot.get_last_bot_message()
             assert last is not None
@@ -150,12 +152,13 @@ class TestManagerFullFlow:
         dp: Dispatcher,
         holder: MockHolder,
     ) -> None:
-        """/start → click contact → Результат → Не дозвонилась."""
+        """/start -> contact -> result -> not reached."""
         contact = _make_contact(2, "+79002222222", "Maria")
         holder.batch_service.get_batch.return_value = [contact]
         holder.contact_reader.get_by_id.return_value = contact
         holder.call_result_service.record.return_value = CallResult(
-            contact_id=2, status="not_reached",
+            contact_id=2,
+            status="not_reached",
         )
 
         async with MockTelegramBot(dp) as bot:
@@ -165,7 +168,8 @@ class TestManagerFullFlow:
             await bot.click_button_by_text("Не дозвонилась")
 
             holder.call_result_service.record.assert_called_once_with(
-                contact_id=2, reached=False,
+                contact_id=2,
+                reached=False,
             )
 
     @pytest.mark.asyncio
@@ -174,7 +178,7 @@ class TestManagerFullFlow:
         dp: Dispatcher,
         holder: MockHolder,
     ) -> None:
-        """/start → click contact → К списку → back to batch list."""
+        """/start -> contact -> back button -> batch list."""
         contact = _make_contact(3, "+79003333333", "Elena")
         holder.batch_service.get_batch.return_value = [contact]
         holder.contact_reader.get_by_id.return_value = contact
