@@ -1,206 +1,67 @@
-"""Tests for ImportService."""
-
-from unittest.mock import AsyncMock
+"""Tests for ImportService — Phase 11 rework."""
 
 import pytest
 
 from call_bot.errors import ImportValidationError
-from call_bot.services.import_service import ImportService
-from call_bot.services.results import ImportResult
+from call_bot.services.import_service import _decode, _parse_csv
 
 
-def _csv_bytes(lines: list[str]) -> bytes:
-    """Helper to create CSV bytes from lines."""
-    return "\n".join(lines).encode("utf-8")
+class TestDecode:
+    def test_utf8(self) -> None:
+        result = _decode("phone\n+998901111111".encode("utf-8"))
+        assert "phone" in result
+
+    def test_utf8_bom(self) -> None:
+        result = _decode("phone\n+998901111111".encode("utf-8-sig"))
+        assert result.startswith("phone")
+
+    def test_windows_1251_fallback(self) -> None:
+        # Cyrillic text that is invalid UTF-8 but valid Windows-1251
+        text = "phone,name\n+998901111111,Анна"
+        raw = text.encode("windows-1251")
+        result = _decode(raw)
+        assert "phone" in result
+
+    def test_empty_bytes(self) -> None:
+        with pytest.raises(ImportValidationError, match="Пустой файл"):
+            _decode(b"")
+
+    def test_whitespace_only(self) -> None:
+        with pytest.raises(ImportValidationError, match="Пустой файл"):
+            _decode(b"   \n  ")
 
 
-class TestImportCsv:
-    @pytest.mark.asyncio
-    async def test_import_minimal_csv(self) -> None:
-        reader = AsyncMock()
-        writer = AsyncMock()
-        reader.get_by_phone.return_value = None
-        writer.bulk_insert.return_value = 2
-        service = ImportService(reader=reader, writer=writer)
+class TestParseCsv:
+    def test_comma_delimiter(self) -> None:
+        headers, rows = _parse_csv("phone,name\n+998901111111,Anna")
+        assert headers == ["phone", "name"]
+        assert rows == [["+998901111111", "Anna"]]
 
-        csv = _csv_bytes(["phone", "+79001111111", "+79002222222"])
-        result = await service.import_csv(csv)
+    def test_semicolon_delimiter(self) -> None:
+        headers, rows = _parse_csv("phone;name\n+998901111111;Anna")
+        assert headers == ["phone", "name"]
+        assert rows == [["+998901111111", "Anna"]]
 
-        assert isinstance(result, ImportResult)
-        assert result.total == 2
-        assert result.imported == 2
-        assert result.skipped == 0
+    def test_header_normalization(self) -> None:
+        headers, _ = _parse_csv("  Phone , NAME \n+998901111111,Anna")
+        assert headers == ["phone", "name"]
 
-    @pytest.mark.asyncio
-    async def test_import_with_optional_fields(self) -> None:
-        reader = AsyncMock()
-        writer = AsyncMock()
-        reader.get_by_phone.return_value = None
-        writer.bulk_insert.return_value = 1
-        service = ImportService(reader=reader, writer=writer)
+    def test_duplicate_headers(self) -> None:
+        with pytest.raises(ImportValidationError, match="[Дд]убл"):
+            _parse_csv("phone,phone\n1,2")
 
-        csv = _csv_bytes(
-            [
-                "phone,name,city,age",
-                "+79001111111,Anna,Moscow,28",
-            ]
-        )
-        result = await service.import_csv(csv)
-
-        assert result.imported == 1
-        # Verify the row dict passed to bulk_insert
-        call_args = writer.bulk_insert.call_args[0][0]
-        assert call_args[0]["name"] == "Anna"
-        assert call_args[0]["city"] == "Moscow"
-        assert call_args[0]["age"] == 28
-
-    @pytest.mark.asyncio
-    async def test_skips_duplicates(self) -> None:
-        from datetime import UTC, datetime
-
-        from call_bot.models.contact import Contact
-
-        now = datetime.now(UTC)
-        existing = Contact(
-            id=1,
-            phone="+79001111111",
-            created_at=now,
-            updated_at=now,
-        )
-        reader = AsyncMock()
-        writer = AsyncMock()
-        # First phone exists, second doesn't
-        reader.get_by_phone.side_effect = [existing, None]
-        writer.bulk_insert.return_value = 1
-        service = ImportService(reader=reader, writer=writer)
-
-        csv = _csv_bytes(["phone", "+79001111111", "+79002222222"])
-        result = await service.import_csv(csv)
-
-        assert result.total == 2
-        assert result.imported == 1
-        assert result.skipped == 1
-
-    @pytest.mark.asyncio
-    async def test_skips_csv_duplicates_within_file(self) -> None:
-        reader = AsyncMock()
-        writer = AsyncMock()
-        reader.get_by_phone.return_value = None
-        writer.bulk_insert.return_value = 1
-        service = ImportService(reader=reader, writer=writer)
-
-        csv = _csv_bytes(["phone", "+79001111111", "+79001111111"])
-        result = await service.import_csv(csv)
-
-        assert result.total == 2
-        assert result.imported == 1
-        assert result.skipped == 1
-
-    @pytest.mark.asyncio
-    async def test_raises_on_missing_phone_column(self) -> None:
-        reader = AsyncMock()
-        writer = AsyncMock()
-        service = ImportService(reader=reader, writer=writer)
-
-        csv = _csv_bytes(["name,city", "Anna,Moscow"])
+    def test_missing_phone_column(self) -> None:
         with pytest.raises(ImportValidationError, match="phone"):
-            await service.import_csv(csv)
+            _parse_csv("name,city\nAnna,Ташкент")
 
-    @pytest.mark.asyncio
-    async def test_raises_on_empty_csv(self) -> None:
-        reader = AsyncMock()
-        writer = AsyncMock()
-        service = ImportService(reader=reader, writer=writer)
+    def test_unknown_column(self) -> None:
+        with pytest.raises(ImportValidationError, match="[Нн]еизвестн"):
+            _parse_csv("phone,unknown_col\n+998901111111,x")
 
-        with pytest.raises(ImportValidationError, match=r"[Ee]mpty"):
-            await service.import_csv(b"")
+    def test_no_data_rows(self) -> None:
+        with pytest.raises(ImportValidationError, match="[Нн]ет строк"):
+            _parse_csv("phone,name")
 
-    @pytest.mark.asyncio
-    async def test_strips_formula_injection(self) -> None:
-        reader = AsyncMock()
-        writer = AsyncMock()
-        reader.get_by_phone.return_value = None
-        writer.bulk_insert.return_value = 1
-        service = ImportService(reader=reader, writer=writer)
-
-        csv = _csv_bytes(["phone,name", "+79001111111,=SUM(A1)"])
-        await service.import_csv(csv)
-
-        call_args = writer.bulk_insert.call_args[0][0]
-        assert not call_args[0]["name"].startswith("=")
-
-    @pytest.mark.asyncio
-    async def test_normalizes_phone(self) -> None:
-        reader = AsyncMock()
-        writer = AsyncMock()
-        reader.get_by_phone.return_value = None
-        writer.bulk_insert.return_value = 1
-        service = ImportService(reader=reader, writer=writer)
-
-        csv = _csv_bytes(["phone", " +7 900 111 11 11 "])
-        await service.import_csv(csv)
-
-        call_args = writer.bulk_insert.call_args[0][0]
-        assert call_args[0]["phone"] == "+79001111111"
-        reader.get_by_phone.assert_awaited_once_with("+79001111111")
-
-    @pytest.mark.asyncio
-    async def test_integer_fields_parsed(self) -> None:
-        reader = AsyncMock()
-        writer = AsyncMock()
-        reader.get_by_phone.return_value = None
-        writer.bulk_insert.return_value = 1
-        service = ImportService(reader=reader, writer=writer)
-
-        csv = _csv_bytes(
-            [
-                "phone,age,height,weight,children_count",
-                "+79001111111,28,170,60,2",
-            ]
-        )
-        await service.import_csv(csv)
-
-        row = writer.bulk_insert.call_args[0][0][0]
-        assert row["age"] == 28
-        assert row["height"] == 170
-        assert row["weight"] == 60
-        assert row["children_count"] == 2
-
-    @pytest.mark.asyncio
-    async def test_cesarean_count_field_parsed(self) -> None:
-        reader = AsyncMock()
-        writer = AsyncMock()
-        reader.get_by_phone.return_value = None
-        writer.bulk_insert.return_value = 1
-        service = ImportService(reader=reader, writer=writer)
-
-        csv = _csv_bytes(
-            [
-                "phone,cesarean_count",
-                "+79001111111,2",
-            ]
-        )
-        await service.import_csv(csv)
-
-        row = writer.bulk_insert.call_args[0][0][0]
-        assert row["cesarean_count"] == "2"
-
-    @pytest.mark.asyncio
-    async def test_non_numeric_int_field_skipped(self) -> None:
-        reader = AsyncMock()
-        writer = AsyncMock()
-        reader.get_by_phone.return_value = None
-        writer.bulk_insert.return_value = 1
-        service = ImportService(reader=reader, writer=writer)
-
-        csv = _csv_bytes(
-            [
-                "phone,age,name",
-                "+79001111111,abc,Anna",
-            ]
-        )
-        await service.import_csv(csv)
-
-        row = writer.bulk_insert.call_args[0][0][0]
-        assert "age" not in row
-        assert row["name"] == "Anna"
+    def test_broken_csv(self) -> None:
+        with pytest.raises(ImportValidationError):
+            _parse_csv("just some random text without any structure")
