@@ -21,7 +21,7 @@ def _make_contact(**overrides: object) -> Contact:
         "height": None,
         "weight": None,
         "children_count": None,
-        "has_cesarean": None,
+        "cesarean_count": None,
         "blood_type": None,
         "source": None,
         "created_at": _NOW,
@@ -49,7 +49,7 @@ class TestContactCreation:
             height=170,
             weight=60,
             children_count=1,
-            has_cesarean=False,
+            cesarean_count="0",
             blood_type="II+",
             source="manual",
         )
@@ -59,7 +59,7 @@ class TestContactCreation:
         assert contact.height == 170
         assert contact.weight == 60
         assert contact.children_count == 1
-        assert contact.has_cesarean is False
+        assert contact.cesarean_count == "0"
         assert contact.blood_type == "II+"
         assert contact.source == "manual"
 
@@ -72,7 +72,7 @@ class TestContactCreation:
         assert contact.height is None
         assert contact.weight is None
         assert contact.children_count is None
-        assert contact.has_cesarean is None
+        assert contact.cesarean_count is None
         assert contact.blood_type is None
         assert contact.source is None
 

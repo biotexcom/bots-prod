@@ -22,7 +22,7 @@ class Contact(BaseModel):
     height: int | None = None
     weight: int | None = None
     children_count: int | None = None
-    has_cesarean: bool | None = None
+    cesarean_count: str | None = None
     blood_type: str | None = None
     source: str | None = None
     status: str = "new"
