@@ -1,5 +1,5 @@
 # Development Plan — Status Tracker
-## Current Phase: Phase 8 — Manager model + repo + migration
+## Current Phase: Phase 7.5 — Architecture Refactoring (Feature Module Pattern)
 Source: `call-bot-architecture-plan.md`
 ## Completed Phases (core MVP)
 
@@ -18,13 +18,14 @@ Source: `call-bot-architecture-plan.md`
 
 | # | Phase | Status | What |
 |---|-------|--------|------|
+| 7.5 | Architecture refactoring | not started | Feature Module Pattern: features/ auto-discovery, split ServiceProvider, providers/ auto-discovery, middleware/ auto-discovery |
 | 8 | Manager model + repo + migration | not started | ManagerRole enum, Manager model, manager_repo, 003_managers.sql, ManagerReader protocol |
 | 9 | Contact rework | not started | cesarean_count вместо has_cesarean, 004_cesarean_count.sql, обновить model/repo/service |
 | 10 | Config + cleanup old code | not started | Удалить handlers/admin/, filters/roles.py, states/admin.py, ADMIN_IDS/MANAGER_IDS. Добавить owner_group_id, owner_thread_id, bot_lang в Settings |
 | 11 | Import service rework | not started | phonenumbers, 21 проверка (fail fast), enums (blood_type, city, cesarean_count), csv.Sniffer, кодировка |
 | 12 | i18n + templates | not started | _t(ru, uz), BOT_LANG, TopicTemplates (рус), ManagerTemplates (_t), BotDescriptionTemplates (_t) |
-| 13 | Topic module | not started | callbacks, menu, ensure_menu, handlers (upload/clear/add_manager), TopicAccessMiddleware, message_tracker, auto_delete, TopicSG |
-| 14 | Manager access + cleanup handler | not started | ManagerAccessMiddleware (is_active), catch-all handler (удаление стороннего через 3 сек) |
+| 13 | Topic module | not started | features/topic/ — callbacks, menu, ensure_menu, handlers, TopicAccessMiddleware на свой роутер |
+| 14 | Manager access + cleanup handler | not started | features/manager_access/ + features/cleanup/ — middleware на свой роутер |
 | 15 | Manager flow rework | not started | /start → инструкция → [Получить список] → [1]...[10] → анкета. _setup_bot_info(), set_my_commands |
 | 16 | Integration + smoke tests | not started | Полная интеграция, smoke tests, проверка обоих flow (topic + private chat) |
 
@@ -32,6 +33,7 @@ Source: `call-bot-architecture-plan.md`
 
 | After phase | What to update |
 |-------------|---------------|
+| 7.5 (Refactoring) | `architecture.md` — обновить project structure. `handlers.md` — заменить get_all_routers на features/auto_discover |
 | 8 (Manager model) | `architecture.md` — добавить manager слой |
 | 10 (Cleanup) | `handlers.md` — убрать admin patterns, AdminFilter |
 | 12 (i18n) | `templates.md` — добавить _t(), BOT_LANG, разделение по языкам |

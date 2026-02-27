@@ -337,82 +337,129 @@ Strip `=`, `+`, `-`, `@`, `\t`, `\r` в начале значений.
 
 ---
 
-## 9. Файловая структура
+## 9. Архитектура: Feature Module Pattern
+
+### 9.1 Принцип
+
+Каждая фича = папка в `features/` с функцией `setup() → Router`. Добавить фичу = создать папку. Удалить = удалить папку. **Ноль правок в main.py.**
+
+Фичевый middleware цепляется к роутеру фичи (а не к dp) — влияет только на свои хендлеры.
+
+Провайдеры DI — по одному на домен, автообнаружение через `get_all_providers()`.
+
+```python
+# features/__init__.py — автообнаружение
+def auto_discover() -> list[Router]:
+    for module_info in pkgutil.iter_modules(__path__):
+        module = importlib.import_module(f"{__name__}.{module_info.name}")
+        if hasattr(module, "setup"):
+            routers.append(module.setup())
+    return routers
+
+# main.py — composition root
+for router in auto_discover():
+    dp.include_router(router)
+```
+
+### 9.2 Файловая структура
 
 ```
 call-bot/
-├── main.py                           # Точка входа: Bot, Dispatcher, Dishka container, middleware, polling
-├── config.py                         # Pydantic Settings: bot_token, supabase_url, supabase_key, owner_group_id, owner_thread_id, bot_lang, debug
-├── errors.py                         # Иерархия ошибок: CallBotError → ContactNotFoundError, BatchExhaustedError, ImportValidationError
+├── main.py                           # Composition root: auto-discover features + providers, wire middleware, start polling
 │
-├── db/
-│   └── migrations/
-│       ├── 001_initial.sql           # Таблица contacts + триггер updated_at
-│       ├── 002_add_status.sql        # Поле status в contacts
-│       ├── 003_managers.sql          # Таблица public.managers (с real_name)
-│       └── 004_cesarean_count.sql   # has_cesarean (bool) → cesarean_count (text)
+├── call_bot/
+│   ├── config.py                     # Pydantic Settings: bot_token, supabase_url, supabase_key, owner_group_id, owner_thread_id, bot_lang, debug
+│   ├── errors.py                     # Иерархия ошибок: CallBotError → ContactNotFoundError, BatchExhaustedError, ImportValidationError
+│   ├── logging_config.py             # structlog: setup_logging(json_logs)
+│   │
+│   ├── models/                       # Pydantic модели (бизнес-объекты, не ORM)
+│   │   ├── contact.py                # Contact модель (cesarean_count вместо has_cesarean)
+│   │   ├── manager.py                # Manager(BaseModel) — id, telegram_id, name, real_name, role, is_active
+│   │   └── enums.py                  # ManagerRole(StrEnum): owner, manager, trainee, accountant
+│   │
+│   ├── repositories/                 # Data access — ТОЛЬКО запросы к Supabase
+│   │   ├── contact_repo.py           # get_by_id, get_batch, bulk_insert, get_by_phone, mark_called
+│   │   └── manager_repo.py           # get_by_telegram_id(), get_active_by_role()
+│   │
+│   ├── services/                     # ВСЯ бизнес-логика, сервис не знает про Telegram
+│   │   ├── protocols.py              # Protocol интерфейсы (ContactReader, ContactWriter, ManagerReader)
+│   │   ├── results.py                # ImportResult, CallResult — frozen dataclass
+│   │   ├── batch_service.py          # Выдача пачки из 10 контактов менеджеру
+│   │   ├── call_result_service.py    # Запись результата звонка
+│   │   └── import_service.py         # Парсинг CSV, валидация, дедупликация, вставка в БД
+│   │
+│   ├── templates/                    # Все тексты бота — frozen dataclass
+│   │   └── messages.py               # TopicTemplates (рус), ManagerTemplates (_t), BotDescriptionTemplates (_t)
+│   │
+│   ├── common/
+│   │   └── constants.py              # BATCH_SIZE = 10, VALID_REGIONS, VALID_BLOOD_TYPES, etc.
+│   │
+│   ├── providers/                    # Dishka DI — один провайдер на домен
+│   │   ├── __init__.py               # get_all_providers() — автообнаружение провайдеров
+│   │   ├── infra.py                  # APP scope: Settings, Supabase AsyncClient
+│   │   ├── contact.py                # REQUEST: ContactRepository → ContactReader + ContactWriter
+│   │   ├── batch.py                  # REQUEST: BatchService
+│   │   ├── call_result.py            # REQUEST: CallResultService
+│   │   ├── import_.py                # REQUEST: ImportService
+│   │   └── manager.py               # REQUEST: ManagerRepository → ManagerReader (Phase 8)
+│   │
+│   ├── middleware/                    # Глобальные middleware (на dp.update)
+│   │   ├── __init__.py               # get_global_middleware() → list
+│   │   ├── error_handler.py          # TelegramErrorMiddleware — retry, not modified, forbidden
+│   │   └── logging_context.py        # structlog: user_id в контексте логов
+│   │
+│   └── features/                     # Feature modules — LEGO blocks
+│       ├── __init__.py               # auto_discover() → list[Router]
+│       │
+│       ├── manager_dialog/           # aiogram-dialog: 3 окна менеджера
+│       │   ├── __init__.py           # setup() → Dialog (Router). States: ManagerSG
+│       │   └── windows/
+│       │       ├── batch_list.py     # Список 10 контактов (getter + Select)
+│       │       ├── contact_card.py   # Карточка + tel: ссылка (getter + Url + Button)
+│       │       └── call_result.py    # Дозвонилась / Не дозвонилась (Button → save → back)
+│       │
+│       ├── manager_start/            # /start хендлер
+│       │   └── __init__.py           # setup() → Router. cmd_start → dialog_manager.start()
+│       │
+│       ├── topic/                    # Owner topic — группа с forum topic (Phase 13)
+│       │   ├── __init__.py           # setup() → Router + TopicAccessMiddleware (на свой роутер)
+│       │   ├── callbacks.py          # TopicMenuCallback(CallbackData)
+│       │   ├── menu.py               # MenuItem, MENU_ITEMS, build_menu_keyboard()
+│       │   ├── ensure_menu.py        # ensure_menu() — создать/обновить меню при старте
+│       │   ├── handlers.py           # on_upload, on_clear, on_csv_received
+│       │   ├── message_tracker.py    # MessageTracker — session middleware
+│       │   └── auto_delete.py        # schedule_delete()
+│       │
+│       ├── manager_access/           # Middleware + catch-all для личного чата (Phase 14)
+│       │   └── __init__.py           # setup() → Router + ManagerAccessMiddleware (на свой роутер)
+│       │
+│       └── cleanup/                  # Catch-all: стороннее сообщение → удаление через 3 сек (ПОСЛЕДНИЙ)
+│           └── __init__.py           # setup() → Router
 │
-├── models/                           # Pydantic модели (бизнес-объекты, не ORM)
-│   ├── contact.py                    # Contact модель (cesarean_count вместо has_cesarean)
-│   ├── manager.py                    # Manager(BaseModel) — id, telegram_id, name, real_name, role, is_active
-│   └── enums.py                      # ManagerRole(StrEnum): owner, manager, trainee, accountant
-│
-├── repositories/                     # Data access — ТОЛЬКО запросы к Supabase
-│   ├── contact_repo.py              # get_by_id, get_batch, bulk_insert, get_by_phone, mark_called
-│   └── manager_repo.py             # get_by_telegram_id(), get_active_by_role()
-│
-├── services/                         # ВСЯ бизнес-логика, сервис не знает про Telegram
-│   ├── protocols.py                  # Protocol интерфейсы репозиториев (ContactReader, ContactWriter, ManagerReader)
-│   ├── batch_service.py              # Выдача пачки из 10 контактов менеджеру
-│   ├── call_result_service.py        # Запись результата звонка
-│   └── import_service.py             # Парсинг CSV, валидация, дедупликация, вставка в БД
-│
-├── templates/                        # Все тексты бота — frozen dataclass
-│   └── messages.py                   # TopicTemplates (рус), ManagerTemplates (_t), BotDescriptionTemplates (_t)
-│
-├── topic/                            # Owner topic — группа с forum topic
-│   ├── __init__.py
-│   ├── callbacks.py                  # TopicMenuCallback(CallbackData, prefix="topic_menu")
-│   ├── menu.py                       # MenuItem, MENU_ITEMS, build_menu_keyboard()
-│   ├── ensure_menu.py                # ensure_menu() — создать/обновить меню при старте
-│   ├── handlers.py                   # on_upload, on_clear, on_csv_received
-│   ├── access_middleware.py          # TopicAccessMiddleware — доступ только owner
-│   ├── message_tracker.py           # MessageTracker(BaseRequestMiddleware) — session middleware
-│   └── auto_delete.py               # schedule_delete() — удалить сообщения через N сек
-│
-├── dialogs/                          # aiogram-dialog — окна менеджера (личка)
-│   └── manager/
-│       ├── __init__.py               # Dialog(batch_list, contact_card, call_result)
-│       └── windows/
-│           ├── batch_list.py         # Список 10 контактов (getter + Select виджет)
-│           ├── contact_card.py       # Карточка + 📞 Позвонить (getter + Url + Button)
-│           └── call_result.py        # Дозвонилась / Не дозвонилась (Button → сохранить → назад)
-│
-├── handlers/                         # Тонкие хэндлеры — routing + delegation
-│   ├── __init__.py                   # get_all_routers() — auto-discovery через pkgutil
-│   ├── manager/
-│   │   ├── __init__.py               # Router("manager") + router-level error handler
-│   │   └── start.py                  # /start → инструкция → список контактов
-│   └── cleanup/
-│       └── __init__.py               # Catch-all: стороннее сообщение → удаление через 3 сек
-│
-├── states/                           # FSM States
-│   ├── manager.py                    # ManagerSG: batch_list, contact_card, call_result
-│   └── topic.py                      # TopicSG: waiting_csv
-│
-│
-├── middlewares/
-│   ├── error_handler.py              # TelegramErrorMiddleware — глобальный
-│   ├── logging_context.py            # structlog: user_id, username в контексте логов
-│   ├── chat_action.py               # @flags.chat_action → "бот печатает..."
-│   └── manager_access.py            # ManagerAccessMiddleware — is_active проверка в личке
-│
-├── providers/                        # Dishka DI провайдеры
-│   ├── infra_provider.py             # APP scope: Settings, Supabase AsyncClient
-│   └── service_provider.py           # REQUEST scope: repos, services
-│
-└── common/
-    └── constants.py                  # BATCH_SIZE = 10, VALID_REGIONS, VALID_BLOOD_TYPES, etc.
+└── db/
+    └── migrations/
+        ├── 001_initial.sql           # Таблица contacts + триггер updated_at
+        ├── 002_add_status.sql        # Поле status в contacts
+        ├── 003_managers.sql          # Таблица public.managers (с real_name)
+        └── 004_cesarean_count.sql    # has_cesarean (bool) → cesarean_count (text)
+```
+
+### 9.3 Как добавить новую фичу (пример: статистика)
+
+```
+1. Создать features/stats/__init__.py с setup() → Router
+2. Создать providers/stats.py с StatsProvider (Dishka)
+3. Создать services/stats_service.py
+4. Готово — main.py подхватит автоматически
+```
+
+### 9.4 Порядок роутеров (важен!)
+
+```python
+# features/__init__.py
+# cleanup ВСЕГДА последний — ловит всё что не поймали другие
+PRIORITY = {"cleanup": 999}
+routers.sort(key=lambda r: PRIORITY.get(r.name, 0))
 ```
 
 ---
@@ -449,15 +496,25 @@ Repository — тонкая обёртка над Supabase client. Никако�
 
 ---
 
-## 12. Middleware — порядок подключения
+## 12. Middleware — два уровня
 
-| # | Middleware | Уровень | Зачем |
-|---|-----------|---------|-------|
-| 1 | **TelegramErrorMiddleware** | dp.update.outer_middleware | Глобальный catch: retry rate limit, игнор "not modified", лог blocked |
-| 2 | **LoggingContextMiddleware** | dp.update.outer_middleware | user_id и username в structlog контексте |
-| 3 | **ChatActionMiddleware** | dp.message.middleware | "Бот печатает..." на долгих операциях |
-| 4 | **TopicAccessMiddleware** | topic router | Проверка роли owner в топике |
-| 5 | **ManagerAccessMiddleware** | private chat router | Проверка telegram_id в managers + is_active |
+### Глобальные (middleware/__init__.py → dp.update.outer_middleware)
+
+| # | Middleware | Зачем |
+|---|-----------|-------|
+| 1 | **TelegramErrorMiddleware** | retry rate limit, игнор "not modified", лог blocked |
+| 2 | **LoggingContextMiddleware** | user_id в structlog контексте |
+
+Автообнаружение через `get_global_middleware()`. Меняются раз в никогда.
+
+### Фичевые (на роутере фичи в setup())
+
+| Middleware | Фича | Зачем |
+|-----------|-------|-------|
+| **TopicAccessMiddleware** | `features/topic/` | Проверка роли owner в топике |
+| **ManagerAccessMiddleware** | `features/manager_access/` | Проверка telegram_id + is_active в личке |
+
+Цепляются к роутеру фичи — не влияют на другие фичи.
 
 ---
 
@@ -488,17 +545,25 @@ CallBotError (базовая)
 
 ## 14. Dishka — Dependency Injection
 
-### APP scope (один раз при старте)
+### Один провайдер на домен (providers/)
 
-- **Settings** — из .env / .env.test
-- **Supabase AsyncClient** — `acreate_client()`, `yield` для lifecycle
+| Провайдер | Scope | Что предоставляет |
+|-----------|-------|-------------------|
+| `infra.py` | APP | Settings, Supabase AsyncClient |
+| `contact.py` | REQUEST | ContactRepository → ContactReader + ContactWriter |
+| `batch.py` | REQUEST | BatchService |
+| `call_result.py` | REQUEST | CallResultService |
+| `import_.py` | REQUEST | ImportService |
+| `manager.py` | REQUEST | ManagerRepository → ManagerReader |
 
-### REQUEST scope (каждый апдейт)
+Автообнаружение через `get_all_providers()` в `providers/__init__.py`.
 
-- **ContactRepository**, **ManagerRepository**
-- **BatchService**, **CallResultService**, **ImportService**
+Добавить сервис = создать `providers/stats.py` → подхватится автоматически.
 
-`setup_dishka(router=dp, container=container, auto_inject=True)`
+```python
+# main.py
+container = make_async_container(*get_all_providers())
+```
 
 ---
 
@@ -556,26 +621,54 @@ def _t(ru: str, uz: str) -> str:
 
 ---
 
-## 17. Auto-discovery хэндлеров
+## 17. Auto-discovery
 
-`handlers/__init__.py` → `get_all_routers()` через `pkgutil.iter_modules()`. Добавить хэндлер = создать файл. Без правок в main.py.
+Три уровня автообнаружения — всё через `pkgutil.iter_modules()`:
+
+| Что | Где | Функция |
+|-----|-----|---------|
+| Features (Router) | `features/__init__.py` | `auto_discover()` → `list[Router]` |
+| Providers (Dishka) | `providers/__init__.py` | `get_all_providers()` → `list[Provider]` |
+| Global middleware | `middleware/__init__.py` | `get_global_middleware()` → `list[BaseMiddleware]` |
+
+Добавить что-то = создать файл в нужной папке. Ноль правок в main.py.
 
 ---
 
-## 18. main.py — порядок инициализации
+## 18. main.py — composition root
 
-1. Настроить structlog (JSON если `not debug`, console если `debug`)
-2. Загрузить Settings
-3. Создать Dishka container (InfraProvider + ServiceProvider)
-4. Создать Bot и Dispatcher
-5. Подключить middleware (error → logging → chat_action → manager_access)
-6. Подключить роутеры через get_all_routers() (cleanup router последний)
-7. Подключить topic router (menu, handlers, access middleware)
-8. Подключить aiogram-dialog (manager_dialog + setup_dialogs)
-9. Подключить Dishka (setup_dishka с auto_inject=True)
-10. `_setup_bot_info()` — set_my_description, set_my_short_description, set_my_commands
-11. ensure_menu() — создать/обновить меню в топике
-12. Запустить polling
+main.py — тонкий, собирает LEGO-блоки:
+
+```python
+async def main():
+    settings = get_settings()
+    setup_logging(json_logs=not settings.debug)
+
+    dp = Dispatcher(storage=MemoryStorage())
+
+    # 1. Глобальные middleware (автообнаружение)
+    for mw in get_global_middleware():
+        dp.update.outer_middleware(mw)
+
+    # 2. Features (автообнаружение — каждая фича = Router + свой middleware)
+    for router in auto_discover():
+        dp.include_router(router)
+
+    setup_dialogs(dp)
+
+    # 3. DI container (автообнаружение провайдеров)
+    container = make_async_container(*get_all_providers())
+    setup_dishka(container=container, router=dp, auto_inject=True)
+    dp.shutdown.register(container.close)
+
+    # 4. Bot info + ensure_menu + polling
+    bot = Bot(token=settings.bot_token, ...)
+    await _setup_bot_info(bot, settings)
+    await ensure_menu(bot, settings)
+    await dp.start_polling(bot)
+```
+
+Добавить фичу/провайдер/middleware = создать файл. main.py не меняется.
 
 ---
 
