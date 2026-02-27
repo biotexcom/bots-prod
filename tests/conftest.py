@@ -90,7 +90,7 @@ async def create_test_contact(
     height: int | None = 170,
     weight: int | None = 60,
     children_count: int | None = 1,
-    has_cesarean: bool | None = False,
+    cesarean_count: str | None = "0",
     blood_type: str | None = "II+",
     source: str | None = "manual",
 ) -> Contact:
@@ -111,8 +111,8 @@ async def create_test_contact(
         data["weight"] = weight
     if children_count is not None:
         data["children_count"] = children_count
-    if has_cesarean is not None:
-        data["has_cesarean"] = has_cesarean
+    if cesarean_count is not None:
+        data["cesarean_count"] = cesarean_count
     if blood_type is not None:
         data["blood_type"] = blood_type
     if source is not None:
