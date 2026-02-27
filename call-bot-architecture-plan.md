@@ -12,6 +12,8 @@
 
 Админ загружает контакты через CSV файл.
 
+Owner загружает контакты через CSV в forum topic группы. Менеджеры работают в личке с ботом.
+
 Больше ничего. Все остальные фичи — потом, отдельными итерациями.
 
 ---
@@ -28,13 +30,59 @@
 | **structlog** | Логирование с контекстом. Middleware привязывает user_id → все логи автоматически содержат его |
 | **stamina** | Retry для внешних вызовов (Telegram API, Supabase). Jitter, логирование, отключение в тестах одной строкой |
 | **Ruff** | Линтер + форматтер. Заменяет flake8 + isort + black |
+| **phonenumbers** | Валидация и нормализация телефонов. Парсинг в E.164, дефолтный регион UZ |
 | **mypy strict** | Строгая типизация. Python 3.12+ typing |
 
 ---
 
-## 3. База данных
+## 3. Два бота (dev/prod)
 
-### 3.1 Единственная таблица — contacts
+Одна группа, два топика, два бота. Prod и dev не пересекаются.
+
+Механизм: `IS_TEST_MODE = os.getenv("ENV") == "test"` → `.env.test` / `.env`.
+
+```env
+# .env (prod)
+BOT_TOKEN=<prod bot token>
+OWNER_GROUP_ID=-1001234567890
+OWNER_THREAD_ID=5
+DEBUG=false
+
+# .env.test (dev)
+BOT_TOKEN=<dev bot token>
+OWNER_GROUP_ID=-1001234567890
+OWNER_THREAD_ID=42
+DEBUG=true
+```
+
+---
+
+## 4. Роли
+
+Таблица `public.managers` (public schema — шарится между ботами).
+
+| Роль | Где работает | Что может |
+|------|-------------|-----------|
+| **owner** | Топик в группе | Загрузить CSV, очистить топик, добавить менеджера |
+| **manager** | Личка с ботом | /start → обзвон контактов |
+| **trainee** | Личка с ботом | То же что manager (стажёр) |
+| **accountant** | (зарезервировано) | Будущие фичи |
+
+```python
+class ManagerRole(StrEnum):
+    OWNER = "owner"
+    MANAGER = "manager"
+    TRAINEE = "trainee"
+    ACCOUNTANT = "accountant"
+```
+
+Регистрация менеджеров: owner добавляет telegram_id в таблицу через Supabase UI, затем через кнопку "➕ Добавить менеджера" в топике генерирует ссылку.
+
+---
+
+## 5. База данных
+
+### 5.1 Таблица contacts
 
 | Поле | Тип | Обязательное | Назначение |
 |------|-----|:---:|-----------|
@@ -46,7 +94,7 @@
 | height | integer | — | Рост (см) |
 | weight | integer | — | Вес (кг) |
 | children_count | integer | — | Количество детей |
-| has_cesarean | boolean | — | Было ли кесарево |
+| cesarean_count | text | — | Кесарево: 0, 1, 2, больше |
 | blood_type | varchar(10) | — | Группа крови (I+, II- и т.д.) |
 | source | varchar(20) | — | Откуда пришла (manual / facebook / whatsapp / recommendation) |
 | created_at | timestamptz | авто | Дата создания (DEFAULT NOW()) |
@@ -54,7 +102,24 @@
 
 12 полей. Обязательные при создании — только id (автоинкремент) и phone. Всё остальное nullable, заполняется когда данные есть.
 
-### 3.2 Миграции — правила
+### 5.2 Таблица managers
+
+```sql
+CREATE TABLE IF NOT EXISTS public.managers (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    telegram_id bigint NOT NULL UNIQUE,
+    name text NOT NULL,
+    real_name text,
+    role text NOT NULL DEFAULT 'manager',
+    is_active boolean NOT NULL DEFAULT true,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX idx_managers_telegram_id ON public.managers (telegram_id);
+CREATE INDEX idx_managers_role_active ON public.managers (role) WHERE is_active = true;
+```
+
+### 5.3 Миграции — правила
 
 Миграции — чистые SQL файлы с порядковым номером в папке `db/migrations/`.
 
@@ -63,107 +128,259 @@
 - **Никогда** не редактировать старые миграции после применения
 - Применять через Supabase Dashboard (SQL Editor) или Supabase CLI
 
-### 3.3 Что добавится потом (отдельные миграции)
+### 5.4 Что добавится потом (отдельные миграции)
 
-- `status` поле (new / assigned / called / archived) — когда добавим пачки
 - `assigned_to`, `batch_number`, `assigned_at` — когда добавим назначение менеджерам
 - `archive_reason` — когда добавим автоархивацию
 - Таблица `call_results` — когда добавим историю звонков
-- Таблица `managers` — когда понадобится хранить менеджеров в БД (пока хардкод в конфиге)
 
 ---
 
-## 4. Flow менеджера (aiogram-dialog)
+## 6. Flow менеджера (личка, aiogram-dialog)
 
-### 4.1 Три окна MVP
+### 6.1 Bot description (до первого /start)
+
+При старте бота — `set_my_description()` и `set_my_short_description()` на узбекском (prod) / русском (dev). Описание видно как заставка при первом открытии бота.
+
+Bot command: `/start — Ишни қайтадан бошлаш ва контактлар рўйхатини олиш`
+
+### 6.2 /start — инструкция
+
+Каждый `/start` → подробная инструкция как работать + кнопка [Тушундим ✅] (Понятно).
+
+### 6.3 Получить список
+
+После [Тушундим] → кнопка [Рўйхат олиш] (Получить список) → 10 кнопок:
 
 ```
-/start
-  └── BatchListWindow (список 10 контактов)
-        │
-        │  нажал на контакт [1..10]
-        ▼
-      ContactCardWindow (карточка с данными)
-        │
-        ├── [📞 Позвонить] → tel: ссылка → UnitTalk набирает номер
-        │
-        ├── [✍️ Результат] 
-        │     │
-        │     ▼
-        │   CallResultWindow
-        │     ├── [✅ Дозвонилась] → сохранить → назад к списку
-        │     └── [❌ Не дозвонилась] → сохранить → назад к списку
-        │
-        └── [◀️ К списку] → назад к BatchListWindow
+"Контактлар (10):"
+[1] [2] [3] [4] [5]
+[6] [7] [8] [9] [10]
+[Янги рўйхат]
 ```
 
-### 4.2 Как работает aiogram-dialog здесь
+[Янги рўйхат] (Новый список) → предыдущие 10 заменяются на новые 10.
 
-Бот отправляет ОДНО сообщение. При переключении между окнами это же сообщение перерисовывается. Никакого мусора в чате.
+### 6.4 Анкета контакта
 
-- **BatchListWindow** — getter загружает 10 контактов из Supabase, Select виджет рисует кнопки [1..10], при клике записывает contact_id в dialog_data и переключает на ContactCardWindow
-- **ContactCardWindow** — getter загружает контакт по id из dialog_data, Format выводит заполненные поля, Url виджет рисует кнопку "📞 Позвонить" с tel: ссылкой, Button переключает на CallResultWindow
-- **CallResultWindow** — две кнопки (дозвонилась / нет), при клике вызывает CallResultService.record(), показывает "✅ Сохранено", переключает назад на BatchListWindow
+Нажал [3] → карточка контакта (только заполненные поля):
 
-### 4.3 Навигация
+```
+👤 Анна Иванова
+📞 +998901234567
+🏙 Ташкент
+📅 28 | 📏 165 | ⚖️ 55
+👶 2 | 🔪 1 | 🩸 II+
+```
 
-- Вперёд: `dialog_manager.switch_to(State)`
-- Назад: `dialog_manager.switch_to(State)` или виджет `Back()`
-- Передача данных между окнами: `dialog_manager.dialog_data["contact_id"] = ...`
-- Загрузка данных для окна: `getter` функция — вызывается автоматически при показе окна
+Кнопки:
+- [📞 Позвонить] → tel: ссылка
+- [✍️ Результат] → Дозвонилась / Не дозвонилась
+- [◀️ Назад] → к списку [1]...[10]
 
-### 4.4 Кнопка "Позвонить"
+Одно сообщение перерисовывается (aiogram-dialog). Если старое нельзя редактировать (>48ч) — удаляет и отправляет новое.
 
-`Url` виджет aiogram-dialog с `tel:{phone}`. На мобильном телефоне менеджера при нажатии сразу открывается звонилка. Если UnitTalk установлен как SIP-приложение по умолчанию — звонок идёт через него.
+### 6.5 ManagerAccessMiddleware
 
-Работает только на мобильных. На десктопном Telegram может не сработать — но менеджеры звонят с телефона, это не проблема.
+Middleware на private chat router. Проверяет при каждом действии:
+- telegram_id не в managers → "Сизда рухсат йўқ" (Нет доступа)
+- is_active=false → "Сизнинг рухсатингиз бекор қилинган" (Деактивирован)
+- is_active=true → пропустить, передать manager в data
 
----
+Деактивация — owner меняет is_active в Supabase UI.
 
-## 5. Flow админа
+### 6.6 Catch-all handler (последний роутер)
 
-Админ определяется по telegram_id из конфига (Settings.admin_ids).
-
-**MVP — только загрузка CSV:**
-
-1. Админ отправляет `/upload` → бот просит CSV файл
-2. Админ отправляет .csv файл → ImportService парсит, дедуплицирует по phone, вставляет в contacts
-3. Бот отвечает: "✅ Импорт: 45 из 50 (5 дубликатов пропущено)"
-
-**CSV формат:**
-
-Минимум — колонка `phone`. Остальные колонки (name, city, age, height, weight, children_count, has_cesarean, blood_type, source) опциональные. Что есть — заполняется, чего нет — NULL.
+Любое сообщение в личке (текст, фото, видео, стикер, голосовое) кроме `/start` → "Бу ботда ёзиш мумкин эмас" (Нельзя писать) → оба сообщения удаляются через 3 сек.
 
 ---
 
-## 6. Файловая структура
+## 7. Flow owner-а (forum topic в группе)
+
+Owner работает в forum topic группы. Не aiogram-dialog (не работает в группах), а plain inline keyboard + CallbackData factory.
+
+### 7.1 Меню
+
+При старте бота `ensure_menu()` отправляет (или обновляет) сообщение с inline-кнопками в топик:
+- 📤 Загрузить CSV
+- 🗑 Очистить
+- ➕ Добавить менеджера
+
+Добавить новую кнопку = 1 строка в `MENU_ITEMS` + 1 case в `handlers.py`.
+
+### 7.2a Добавить менеджера
+
+```
+Owner жмёт "➕ Добавить менеджера"
+  │
+  ├─ Бот: "Введите Telegram ID менеджера"
+  │
+  ├─ Owner вводит: 7172139170
+  │   ├─ Не число → "Неверный формат, введите число"
+  │   ├─ Нет в таблице managers → "Менеджер с таким ID не найден в базе"
+  │   └─ Найден → "✅ Ссылка: t.me/callbot"
+  │
+  └─ Owner пересылает ссылку менеджеру
+```
+
+Owner заранее добавляет менеджера в таблицу managers через Supabase UI (telegram_id, name, role). Бот только проверяет наличие и генерирует ссылку.
+
+### 7.2 Загрузка CSV
+
+```
+Owner жмёт "📤 Загрузить CSV"
+  │
+  ├─ Бот: "📎 Отправьте CSV файл" (message_id в FSM data)
+  │
+  ├─ Owner отправляет contacts.csv
+  │   ├─ Удаляем сообщение с файлом
+  │   └─ Редактируем сохранённое: "⏳ Обрабатываю..."
+  │
+  └─ Готово → редактируем то же сообщение:
+       ✅ "Импорт: 45 новых, 5 уже в базе"
+       или
+       ❌ "Строка 3: невалидный номер '+123'"
+```
+
+Одно сообщение живёт весь flow, редактируется на каждом шаге. Меню не трогается.
+
+FSM стратегия: `USER_IN_TOPIC` — state привязан к (chat_id, user_id, thread_id).
+
+### 7.3 Clear — очистка топика
+
+Удаляет все tracked сообщения + сбрасывает FSM. Меню (ensure_menu) **не tracked** — clear его не удаляет.
+
+### 7.4 Контроль доступа — TopicAccessMiddleware
+
+- Проверяет `thread_id` — если не наш топик, пропускает дальше
+- Проверяет роль в БД — только `ManagerRole.OWNER` проходит
+- CallbackQuery от не-owner → popup "🚫 У вас нет доступа"
+- Message от не-owner → бот отвечает "🚫 У вас нет доступа", оба сообщения удаляются через 3 сек
+
+### 7.5 Auto-delete
+
+`schedule_delete()` — безопасное удаление через N секунд. `_pending: set[asyncio.Task]` держит ссылку на task, GC не убьёт до завершения.
+
+---
+
+## 8. CSV — формат и валидация
+
+### 8.1 Формат файла
+
+Обязательная колонка — `phone`. Остальные опциональные. Порядок колонок неважен.
+
+| Колонка | Тип | Валидация |
+|---------|-----|-----------|
+| phone | text | `phonenumbers` (E.164, дефолтный регион UZ) |
+| name | text | max 100 символов |
+| city | text | enum узбекских областей (см. ниже) |
+| age | int | 0–100 |
+| height | int | 0–250 |
+| weight | int | 0–300 |
+| children_count | int | 0–20 |
+| cesarean_count | text | `0`, `1`, `2`, `больше` |
+| blood_type | text | `I+`, `I-`, `II+`, `II-`, `III+`, `III-`, `IV+`, `IV-`, `не знаю` |
+| source | text | max 20 символов |
+
+### 8.2 Области (city)
+
+Ташкент, Андижанская, Бухарская, Джизакская, Кашкадарьинская, Навоийская, Наманганская, Самаркандская, Сурхандарьинская, Сырдарьинская, Ташкентская, Ферганская, Хорезмская, Каракалпакстан.
+
+### 8.3 Порядок проверок (fail fast — первая ошибка останавливает)
+
+**Уровень файла:**
+1. Не документ / не `.csv` расширение → ошибка
+2. Кодировка: UTF-8 → Windows-1251 → ошибка
+3. Пустой файл → ошибка
+4. Битый CSV / не парсится → ошибка
+5. Автодетекция разделителя (`,` / `;`) через `csv.Sniffer`
+
+**Уровень заголовков:**
+6. Нормализация: `strip().lower()` всех названий колонок
+7. Дублирующиеся названия колонок → ошибка
+8. Нет колонки `phone` → ошибка
+9. Неизвестная колонка → ошибка
+10. Нет строк данных (только заголовки) → ошибка
+
+**Уровень строки (fail fast):**
+11. Неверное количество колонок в строке → ошибка
+12. phone пустой → ошибка
+13. phone невалидный (`phonenumbers`) → ошибка
+14. phone дубль внутри файла → ошибка
+15. int поле не число / дробное → ошибка
+16. height/weight/age/children_count вне диапазона → ошибка
+17. blood_type не из enum → ошибка
+18. city не из списка областей → ошибка
+19. cesarean_count не `0`/`1`/`2`/`больше` → ошибка
+20. name > 100 символов → ошибка
+21. source > 20 символов → ошибка
+
+**Все строки валидны:**
+22. Bulk insert, пропуская дубли из БД (phone уже в базе)
+23. Результат: "✅ Импорт: 45 новых, 5 уже в базе"
+
+### 8.4 Формат ошибки
+
+```
+❌ Строка 5: height "999" — допустимо 0–250
+
+Формат CSV:
+- Обязательно: phone
+- Опционально: name, city, age, height, weight, children_count, cesarean_count, blood_type, source
+```
+
+Одна ошибка — стоп. Исправил → загрузил снова.
+
+### 8.5 CSV injection защита
+
+Strip `=`, `+`, `-`, `@`, `\t`, `\r` в начале значений.
+
+---
+
+## 9. Файловая структура
 
 ```
 call-bot/
 ├── main.py                           # Точка входа: Bot, Dispatcher, Dishka container, middleware, polling
-├── config.py                         # Pydantic Settings: bot_token, supabase_url, supabase_key, admin_ids, manager_ids
-├── errors.py                         # Иерархия ошибок: CallBotError → ContactNotFoundError, BatchExhaustedError
+├── config.py                         # Pydantic Settings: bot_token, supabase_url, supabase_key, owner_group_id, owner_thread_id, bot_lang, debug
+├── errors.py                         # Иерархия ошибок: CallBotError → ContactNotFoundError, BatchExhaustedError, ImportValidationError
 │
 ├── db/
 │   └── migrations/
-│       └── 001_initial.sql           # Таблица contacts + триггер updated_at
+│       ├── 001_initial.sql           # Таблица contacts + триггер updated_at
+│       ├── 002_add_status.sql        # Поле status в contacts
+│       ├── 003_managers.sql          # Таблица public.managers (с real_name)
+│       └── 004_cesarean_count.sql   # has_cesarean (bool) → cesarean_count (text)
 │
 ├── models/                           # Pydantic модели (бизнес-объекты, не ORM)
-│   └── contact.py                    # Contact модель с полями таблицы
+│   ├── contact.py                    # Contact модель (cesarean_count вместо has_cesarean)
+│   ├── manager.py                    # Manager(BaseModel) — id, telegram_id, name, real_name, role, is_active
+│   └── enums.py                      # ManagerRole(StrEnum): owner, manager, trainee, accountant
 │
 ├── repositories/                     # Data access — ТОЛЬКО запросы к Supabase
-│   └── contact_repo.py              # get_by_id, get_batch, bulk_insert, get_by_phone, mark_called
+│   ├── contact_repo.py              # get_by_id, get_batch, bulk_insert, get_by_phone, mark_called
+│   └── manager_repo.py             # get_by_telegram_id(), get_active_by_role()
 │
 ├── services/                         # ВСЯ бизнес-логика, сервис не знает про Telegram
-│   ├── protocols.py                  # Protocol интерфейсы репозиториев (ContactReader, ContactWriter)
+│   ├── protocols.py                  # Protocol интерфейсы репозиториев (ContactReader, ContactWriter, ManagerReader)
 │   ├── batch_service.py              # Выдача пачки из 10 контактов менеджеру
-│   ├── call_result_service.py        # Запись результата звонка (пока просто обновляет контакт)
-│   └── import_service.py             # Парсинг CSV, дедупликация, вставка в БД
+│   ├── call_result_service.py        # Запись результата звонка
+│   └── import_service.py             # Парсинг CSV, валидация, дедупликация, вставка в БД
 │
 ├── templates/                        # Все тексты бота — frozen dataclass
-│   └── messages.py                   # ManagerTemplates, AdminTemplates
+│   └── messages.py                   # TopicTemplates (рус), ManagerTemplates (_t), BotDescriptionTemplates (_t)
 │
-├── dialogs/                          # aiogram-dialog — окна менеджера
+├── topic/                            # Owner topic — группа с forum topic
+│   ├── __init__.py
+│   ├── callbacks.py                  # TopicMenuCallback(CallbackData, prefix="topic_menu")
+│   ├── menu.py                       # MenuItem, MENU_ITEMS, build_menu_keyboard()
+│   ├── ensure_menu.py                # ensure_menu() — создать/обновить меню при старте
+│   ├── handlers.py                   # on_upload, on_clear, on_csv_received
+│   ├── access_middleware.py          # TopicAccessMiddleware — доступ только owner
+│   ├── message_tracker.py           # MessageTracker(BaseRequestMiddleware) — session middleware
+│   └── auto_delete.py               # schedule_delete() — удалить сообщения через N сек
+│
+├── dialogs/                          # aiogram-dialog — окна менеджера (личка)
 │   └── manager/
 │       ├── __init__.py               # Dialog(batch_list, contact_card, call_result)
 │       └── windows/
@@ -175,39 +392,38 @@ call-bot/
 │   ├── __init__.py                   # get_all_routers() — auto-discovery через pkgutil
 │   ├── manager/
 │   │   ├── __init__.py               # Router("manager") + router-level error handler
-│   │   └── start.py                  # /start → dialog_manager.start(ManagerSG.batch_list)
-│   └── admin/
-│       ├── __init__.py               # Router("admin") + router-level error handler
-│       └── upload.py                 # /upload + обработка CSV файла
+│   │   └── start.py                  # /start → инструкция → список контактов
+│   └── cleanup/
+│       └── __init__.py               # Catch-all: стороннее сообщение → удаление через 3 сек
 │
-├── states/                           # FSM States для aiogram-dialog
-│   └── manager.py                    # ManagerSG: batch_list, contact_card, call_result
+├── states/                           # FSM States
+│   ├── manager.py                    # ManagerSG: batch_list, contact_card, call_result
+│   └── topic.py                      # TopicSG: waiting_csv
 │
-├── filters/                          # Кастомные фильтры aiogram
-│   └── roles.py                      # AdminFilter — проверка по Settings.admin_ids
 │
 ├── middlewares/
-│   ├── error_handler.py              # TelegramErrorMiddleware — глобальный: retry TelegramRetryAfter, игнор "message is not modified", лог TelegramForbiddenError
-│   ├── logging_context.py            # structlog: привязать user_id, username к контексту логов
-│   └── chat_action.py               # @flags.chat_action → "бот печатает..." на долгих операциях
+│   ├── error_handler.py              # TelegramErrorMiddleware — глобальный
+│   ├── logging_context.py            # structlog: user_id, username в контексте логов
+│   ├── chat_action.py               # @flags.chat_action → "бот печатает..."
+│   └── manager_access.py            # ManagerAccessMiddleware — is_active проверка в личке
 │
 ├── providers/                        # Dishka DI провайдеры
-│   ├── infra_provider.py             # APP scope: Settings, Supabase AsyncClient (yield → aclose)
-│   └── service_provider.py           # REQUEST scope: ContactRepository, BatchService, CallResultService, ImportService
+│   ├── infra_provider.py             # APP scope: Settings, Supabase AsyncClient
+│   └── service_provider.py           # REQUEST scope: repos, services
 │
 └── common/
-    └── constants.py                  # BATCH_SIZE = 10
+    └── constants.py                  # BATCH_SIZE = 10, VALID_REGIONS, VALID_BLOOD_TYPES, etc.
 ```
 
 ---
 
-## 7. Сервисы — кто за что отвечает
+## 10. Сервисы — кто за что отвечает
 
 | Сервис | Ответственность |
 |--------|----------------|
-| **BatchService** | Получить 10 контактов для менеджера. MVP: просто берёт первые 10 из БД. Потом — назначение, блокировка пачки, дедупликация между менеджерами |
-| **CallResultService** | Записать результат звонка. MVP: обновляет контакт. Потом — запись в отдельную таблицу call_results, автоархивация |
-| **ImportService** | Парсинг CSV, нормализация телефонов (+998...), дедупликация по phone, bulk insert. Возвращает frozen dataclass ImportResult (total, imported, skipped, errors) |
+| **BatchService** | Получить 10 контактов для менеджера |
+| **CallResultService** | Записать результат звонка |
+| **ImportService** | Парсинг CSV, валидация (phonenumbers, диапазоны, enums), дедупликация, bulk insert |
 
 Каждый сервис:
 - Принимает repository через конструктор (Dishka инжектит)
@@ -217,7 +433,7 @@ call-bot/
 
 ---
 
-## 8. Repositories — data access
+## 11. Repositories — data access
 
 | Метод | Что делает |
 |-------|-----------|
@@ -226,39 +442,38 @@ call-bot/
 | `contact_repo.get_by_phone(phone)` | Поиск по номеру (дедупликация) |
 | `contact_repo.bulk_insert(rows)` | Массовая вставка из CSV |
 | `contact_repo.update(id, **fields)` | Обновить поля контакта |
+| `manager_repo.get_by_telegram_id(tg_id)` | Менеджер по telegram_id |
+| `manager_repo.get_active_by_role(role)` | Активные менеджеры по роли |
 
-Repository — тонкая обёртка над Supabase client. Никакой бизнес-логики. Принимает и возвращает Pydantic модели.
+Repository — тонкая обёртка над Supabase client. Никакой бизнес-логики.
 
 ---
 
-## 9. Middleware — порядок подключения
-
-Порядок важен — первый middleware обрабатывает запрос первым.
+## 12. Middleware — порядок подключения
 
 | # | Middleware | Уровень | Зачем |
 |---|-----------|---------|-------|
-| 1 | **TelegramErrorMiddleware** | dp.update.outer_middleware | Глобальный catch: retry при rate limit, игнор "not modified", лог blocked |
-| 2 | **LoggingContextMiddleware** | dp.update.outer_middleware | Привязать user_id и username к structlog — все последующие логи содержат контекст |
-| 3 | **ChatActionMiddleware** | dp.message.middleware | "Бот печатает..." на хэндлерах с @flags.chat_action (загрузка CSV) |
+| 1 | **TelegramErrorMiddleware** | dp.update.outer_middleware | Глобальный catch: retry rate limit, игнор "not modified", лог blocked |
+| 2 | **LoggingContextMiddleware** | dp.update.outer_middleware | user_id и username в structlog контексте |
+| 3 | **ChatActionMiddleware** | dp.message.middleware | "Бот печатает..." на долгих операциях |
+| 4 | **TopicAccessMiddleware** | topic router | Проверка роли owner в топике |
+| 5 | **ManagerAccessMiddleware** | private chat router | Проверка telegram_id в managers + is_active |
 
 ---
 
-## 10. Error handling — два уровня
+## 13. Error handling
 
 ### Глобальный (middleware)
 
-TelegramErrorMiddleware ловит ошибки Telegram API из ВСЕХ хэндлеров:
+TelegramErrorMiddleware:
 - `TelegramRetryAfter` → подождать и повторить
-- `TelegramBadRequest "message is not modified"` → игнорировать (двойной клик)
-- `TelegramForbiddenError` → залогировать (пользователь заблокировал бота)
+- `TelegramBadRequest "message is not modified"` → игнорировать
+- `TelegramForbiddenError` → залогировать
 
-### Router-level (per module)
+### Router-level
 
-Каждый роутер (manager, admin) имеет свой `@router.error()` handler:
-- `manager/` — ловит ContactNotFoundError (контакт удалён пока менеджер смотрел), BatchExhaustedError (контакты кончились)
-- `admin/` — ловит ошибки импорта CSV
-
-Хэндлеры не пишут try/except. Если сервис бросил ошибку — router error handler поймает и покажет понятное сообщение.
+- `manager/` — ContactNotFoundError, BatchExhaustedError
+- `topic/` — ImportValidationError → показать ошибку + формат CSV
 
 ### Иерархия ошибок (errors.py)
 
@@ -266,104 +481,118 @@ TelegramErrorMiddleware ловит ошибки Telegram API из ВСЕХ хэ�
 CallBotError (базовая)
 ├── ContactNotFoundError    — контакт не найден в БД
 ├── BatchExhaustedError     — нет контактов в пуле
-└── ImportError             — ошибка парсинга CSV
+└── ImportValidationError   — ошибка валидации CSV
 ```
 
 ---
 
-## 11. Dishka — Dependency Injection
+## 14. Dishka — Dependency Injection
 
-### APP scope (один раз при старте, живёт до shutdown)
+### APP scope (один раз при старте)
 
-- **Settings** — загружается из .env
-- **Supabase AsyncClient** — создаётся через `acreate_client()`, закрывается через `aclose()` при shutdown. Используется `yield` в провайдере — Dishka управляет lifecycle
+- **Settings** — из .env / .env.test
+- **Supabase AsyncClient** — `acreate_client()`, `yield` для lifecycle
 
-### REQUEST scope (создаётся на каждый апдейт, умирает после обработки)
+### REQUEST scope (каждый апдейт)
 
-- **ContactRepository** — получает Supabase client из APP scope
-- **BatchService** — получает ContactRepository
-- **CallResultService** — получает ContactRepository
-- **ImportService** — получает ContactRepository
+- **ContactRepository**, **ManagerRepository**
+- **BatchService**, **CallResultService**, **ImportService**
 
-Supabase клиент ОДИН на весь бот (APP scope). Репозитории и сервисы — лёгкие обёртки, создаются на каждый запрос (REQUEST scope).
-
-`setup_dishka(router=dp, container=container, auto_inject=True)` — хэндлеры просто пишут `FromDishka[BatchService]` в сигнатуре, Dishka резолвит автоматически.
+`setup_dishka(router=dp, container=container, auto_inject=True)`
 
 ---
 
-## 12. Lifespan
+## 15. Конфигурация (.env)
 
-Supabase client lifecycle управляется через Dishka провайдер с `yield`:
-
-1. Бот стартует → Dishka создаёт container → InfraProvider создаёт Supabase client (yield)
-2. Бот работает → все запросы используют один client
-3. Бот останавливается → Dishka закрывает container → InfraProvider выполняет код после yield → `aclose()`
-
-Не нужны dp.startup/dp.shutdown хуки — Dishka всё делает сам.
-
----
-
-## 13. Конфигурация (.env)
-
-```
-BOT_TOKEN=...
+```env
+# .env (prod)
+BOT_TOKEN=<prod bot token>
 SUPABASE_URL=https://xxx.supabase.co
 SUPABASE_KEY=eyJ...
-ADMIN_IDS=[123456789]
-MANAGER_IDS=[111111111,222222222]
+OWNER_GROUP_ID=-1001234567890
+OWNER_THREAD_ID=5
+BOT_LANG=uz
+DEBUG=false
+
+# .env.test (dev)
+BOT_TOKEN=<dev bot token>
+SUPABASE_URL=https://xxx.supabase.co
+SUPABASE_KEY=eyJ...
+OWNER_GROUP_ID=-1001234567890
+OWNER_THREAD_ID=42
+BOT_LANG=ru
+DEBUG=true
 ```
 
-`MANAGER_IDS` — хардкод менеджеров на MVP. Потом заменим на таблицу managers в БД.
+**Удалено:** `ADMIN_IDS`, `MANAGER_IDS` — заменены на таблицу `public.managers`.
+
+**Удалено из кода:** `handlers/admin/`, `states/admin.py`, `filters/roles.py` (AdminFilter).
+
+**Seed:** owner вручную добавляет себя в таблицу managers через Supabase UI (telegram_id, name, role=owner).
 
 ---
 
-## 14. Templates — тексты бота
+## 16. Templates — тексты бота
 
-Frozen dataclass. Нельзя случайно изменить в рантайме. Все тексты видны в одном файле.
+Все тексты в отдельном файле, не захардкожены в handlers/dialogs.
 
-Два класса:
-- **ManagerTemplates** — тексты для менеджера (заголовок пачки, пустая пачка, результат сохранён)
-- **AdminTemplates** — тексты для админа (запрос CSV, результат импорта, ошибки)
+Frozen dataclass. Три класса:
+- **TopicTemplates** — всегда русский (для owner). Меню, ошибки CSV, результат импорта, доступ запрещён
+- **ManagerTemplates** — узбекский (prod) / русский (dev). Инструкция, список контактов, анкета, результат
+- **BotDescriptionTemplates** — описание бота для Telegram (description, short_description, команды)
+
+### Языки
+
+- Topic (owner) — всегда русский, без `_t()`
+- Private chat (менеджер) — `_t(ru, uz)` функция, переключение через `BOT_LANG` env
+- `BOT_LANG=uz` (prod), `BOT_LANG=ru` (dev)
+
+```python
+_lang = os.getenv("BOT_LANG", "uz")
+
+def _t(ru: str, uz: str) -> str:
+    return ru if _lang == "ru" else uz
+```
 
 ---
 
-## 15. Auto-discovery хэндлеров
+## 17. Auto-discovery хэндлеров
 
-`handlers/__init__.py` содержит `get_all_routers()` — сканирует папку через `pkgutil.iter_modules()`, находит все модули с атрибутом `router`, подключает автоматически.
-
-Добавить новый хэндлер = создать файл в handlers/. Без правок в main.py.
+`handlers/__init__.py` → `get_all_routers()` через `pkgutil.iter_modules()`. Добавить хэндлер = создать файл. Без правок в main.py.
 
 ---
 
-## 16. main.py — порядок инициализации
+## 18. main.py — порядок инициализации
 
-1. Настроить structlog
+1. Настроить structlog (JSON если `not debug`, console если `debug`)
 2. Загрузить Settings
-3. Создать Dishka container (InfraProvider + ServiceProvider + AiogramProvider)
+3. Создать Dishka container (InfraProvider + ServiceProvider)
 4. Создать Bot и Dispatcher
-5. Подключить middleware (error → logging → chat_action)
-6. Подключить роутеры через get_all_routers()
-7. Подключить aiogram-dialog (manager_dialog + setup_dialogs)
-8. Подключить Dishka (setup_dishka с auto_inject=True)
-9. Запустить polling
+5. Подключить middleware (error → logging → chat_action → manager_access)
+6. Подключить роутеры через get_all_routers() (cleanup router последний)
+7. Подключить topic router (menu, handlers, access middleware)
+8. Подключить aiogram-dialog (manager_dialog + setup_dialogs)
+9. Подключить Dishka (setup_dishka с auto_inject=True)
+10. `_setup_bot_info()` — set_my_description, set_my_short_description, set_my_commands
+11. ensure_menu() — создать/обновить меню в топике
+12. Запустить polling
 
 ---
 
-## 17. Фичи на будущее
+## 19. Фичи на будущее
 
-Каждая фича — отдельная итерация. Новая миграция + новый сервис/окно. Существующий код не трогаем.
+Каждая фича — отдельная итерация.
 
 | # | Фича | Что добавить |
 |---|------|-------------|
-| 1 | **Статус контакта** | Миграция: поле status в contacts. Логика в BatchService |
-| 2 | **Назначение менеджерам** | Миграция: поля assigned_to, batch_number. Блокировка пачки пока не обработана |
-| 3 | **Комментарий** | Новое окно CommentWindow. Миграция: таблица call_results с полем comment |
-| 4 | **Заинтересованность** | Новое окно InterestWindow. Поле interest в call_results |
-| 5 | **Перезвонить** | Новое окно CallbackDateWindow. Поле callback_date. ReminderService + scheduled task |
-| 6 | **Дозаполнение анкеты** | Новое окно FillDataWindow. Спрашивает только пустые поля |
-| 7 | **Статистика** | StatsService + окно. Сколько обзвонила, конверсия |
-| 8 | **Автоархивация** | Правила в CallResultService (3 недозвона → архив). Миграция: archive_reason |
-| 9 | **Таблица managers** | Миграция: таблица managers. Заменить хардкод MANAGER_IDS |
-| 10 | **FB Lead Ads** | Webhook handler. Автоматический импорт лидов |
-| 11 | **Экспорт CSV** | Admin handler. Выгрузка результатов |
-| 12 | **/cancel в upload flow** | Команда `/cancel` для выхода из состояния `AdminSG.waiting_csv` |
+| 1 | **Назначение менеджерам** | Миграция: поля assigned_to, batch_number. Блокировка пачки |
+| 2 | **Комментарий** | Окно CommentWindow. Таблица call_results |
+| 3 | **Заинтересованность** | Окно InterestWindow. Поле interest |
+| 4 | **Перезвонить** | Окно CallbackDateWindow. ReminderService + scheduled task |
+| 5 | **Дозаполнение анкеты** | Окно FillDataWindow. Только пустые поля |
+| 6 | **Статистика** | StatsService + окно |
+| 7 | **Автоархивация** | 3 недозвона → архив. Миграция: archive_reason |
+| 8 | **FB Lead Ads** | Webhook handler. Авто-импорт лидов |
+| 9 | **Экспорт CSV** | Кнопка в топике. Выгрузка результатов |
+| 10 | **Регистрация менеджеров** | Deep link или ручное добавление. TODO |
+| 11 | **Telegram/WhatsApp номера** | Отдельная таблица phone_numbers, связь many-to-one |

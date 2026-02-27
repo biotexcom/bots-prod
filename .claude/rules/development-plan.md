@@ -1,26 +1,43 @@
 # Development Plan — Status Tracker
-## Current Phase: All core phases complete
+## Current Phase: Phase 8 — Manager model + repo + migration
 Source: `call-bot-architecture-plan.md`
+## Completed Phases (core MVP)
 
-| # | Phase | Status | Update rules after |
-|---|-------|--------|-------------------|
-| 1 | Infrastructure (config, errors, constants, migration, .env) | done (5de92db) | — |
-| 1.5 | DB infra + mock server (schema, env files, test fixtures) | done (9094a47) | — |
-| 2 | Models + Repository (Contact, contact_repo, protocols) | done (1dbf7b8) | — |
-| 3 | Services (batch, call_result, import) | done (35f1dc0) | — |
-| 4 | DI + Middleware (providers, error/logging/chat_action) | done (8baf361) | — |
-| 5 | Manager dialogs (states, windows, templates) | done (0152806) | handlers.md — refine based on real code |
-| 6 | Admin handlers (upload CSV, roles filter) | done (95ce974) | handlers.md — add admin patterns |
-| 7 | main.py + integration | done (246ac70) | architecture.md — final project structure |
+| # | Phase | Status |
+|---|-------|--------|
+| 1 | Infrastructure (config, errors, constants, migration, .env) | done (5de92db) |
+| 1.5 | DB infra + mock server (schema, env files, test fixtures) | done (9094a47) |
+| 2 | Models + Repository (Contact, contact_repo, protocols) | done (1dbf7b8) |
+| 3 | Services (batch, call_result, import) | done (35f1dc0) |
+| 4 | DI + Middleware (providers, error/logging) | done (8baf361) |
+| 5 | Manager dialogs (states, windows, templates) | done (0152806) |
+| 6 | Admin handlers (upload CSV, roles filter) | done (95ce974) |
+| 7 | main.py + integration | done (246ac70) |
+
+## New Phases (owner topic + rework)
+
+| # | Phase | Status | What |
+|---|-------|--------|------|
+| 8 | Manager model + repo + migration | not started | ManagerRole enum, Manager model, manager_repo, 003_managers.sql, ManagerReader protocol |
+| 9 | Contact rework | not started | cesarean_count вместо has_cesarean, 004_cesarean_count.sql, обновить model/repo/service |
+| 10 | Config + cleanup old code | not started | Удалить handlers/admin/, filters/roles.py, states/admin.py, ADMIN_IDS/MANAGER_IDS. Добавить owner_group_id, owner_thread_id, bot_lang в Settings |
+| 11 | Import service rework | not started | phonenumbers, 21 проверка (fail fast), enums (blood_type, city, cesarean_count), csv.Sniffer, кодировка |
+| 12 | i18n + templates | not started | _t(ru, uz), BOT_LANG, TopicTemplates (рус), ManagerTemplates (_t), BotDescriptionTemplates (_t) |
+| 13 | Topic module | not started | callbacks, menu, ensure_menu, handlers (upload/clear/add_manager), TopicAccessMiddleware, message_tracker, auto_delete, TopicSG |
+| 14 | Manager access + cleanup handler | not started | ManagerAccessMiddleware (is_active), catch-all handler (удаление стороннего через 3 сек) |
+| 15 | Manager flow rework | not started | /start → инструкция → [Получить список] → [1]...[10] → анкета. _setup_bot_info(), set_my_commands |
+| 16 | Integration + smoke tests | not started | Полная интеграция, smoke tests, проверка обоих flow (topic + private chat) |
 
 ## Rules Update Schedule
+
 | After phase | What to update |
 |-------------|---------------|
-| 5 (dialogs) | `handlers.md` — refine aiogram-dialog patterns based on real code |
-| 6 (admin) | `handlers.md` — add admin handler patterns |
-| 7 (main.py) | `architecture.md` — final project structure |
-| Feature "Callback reminders" | Create `workers.md` |
-| Feature "Contact statuses" | Create `business-logic.md` |
+| 8 (Manager model) | `architecture.md` — добавить manager слой |
+| 10 (Cleanup) | `handlers.md` — убрать admin patterns, AdminFilter |
+| 12 (i18n) | `templates.md` — добавить _t(), BOT_LANG, разделение по языкам |
+| 13 (Topic) | `handlers.md` — добавить topic patterns (CallbackData, FSM, ensure_menu) |
+| 14 (Manager access) | `handlers.md` — middleware для private chat |
+| 16 (Integration) | `architecture.md` — финальная структура проекта |
 
 ## Workflow
 - One phase = one clean session
