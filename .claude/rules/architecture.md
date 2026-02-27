@@ -24,13 +24,16 @@ call_bot/
   logging_config.py              # setup_logging(json_logs=bool)
   common/constants.py            # BATCH_SIZE, DB_SCHEMA
   models/contact.py              # Contact(BaseModel, frozen)
+  models/enums.py                # ManagerRole(StrEnum)
+  models/manager.py              # Manager(BaseModel, frozen)
   services/
-    protocols.py                 # ContactReader, ContactWriter (Protocol)
+    protocols.py                 # ContactReader, ContactWriter, ManagerReader (Protocol)
     results.py                   # ImportResult, CallResult (frozen dataclass)
     batch_service.py             # BatchService(ContactReader)
     call_result_service.py       # CallResultService(ContactWriter)
     import_service.py            # ImportService(ContactReader, ContactWriter)
   repositories/contact_repo.py   # ContactRepository(AsyncClient)
+  repositories/manager_repo.py   # ManagerRepository(AsyncClient)
   providers/
     __init__.py                  # get_all_providers() auto-discovery
     infra.py                     # InfraProvider (APP: Settings, Supabase)
@@ -38,6 +41,7 @@ call_bot/
     batch.py                     # BatchProvider (REQUEST: BatchService)
     call_result.py               # CallResultProvider (REQUEST: CallResultService)
     import_.py                   # ImportProvider (REQUEST: ImportService)
+    manager.py                   # ManagerProvider (REQUEST: repo + protocol alias)
   middleware/
     __init__.py                  # get_global_middleware() explicit ordered list
     error_handler.py             # TelegramErrorMiddleware

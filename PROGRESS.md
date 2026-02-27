@@ -1,5 +1,5 @@
 # Progress
-*(Phases 1, 1.5, 2 archived — see git history for details)*
+*(Phases 1, 1.5, 2, 3 archived — see git history for details)*
 
 ## Phase 3: Services
 **Date:** 2026-02-26
@@ -277,3 +277,48 @@ Dishka's `@inject` decorator requires `dishka_container` in kwargs — direct ca
 - Audit: complexity A (2.14 avg), all functions A-rank. 0 dead code, 0 security, 0 type issues
 - Mutmut: N/A — wiring/auto-discovery code only, no business logic to mutate
 - Hypothesis: 23 existing tests pass, no new properties needed (no business logic changed)
+
+## Phase 8: Manager Model + Repo + Migration
+**Date:** 2026-02-27
+**Goal:** Add Manager domain layer — enum, model, repository, protocol, DI provider, and database migration. Manager table lives in `public` schema (shared between bots), not `call_bot` schema.
+### Created Files
+
+| File | Purpose |
+|------|---------|
+| `db/migrations/003_managers.sql` | Creates `public.managers` table: `id` (bigint identity PK), `telegram_id` (bigint, unique), `name` (text, max 100), `real_name` (text, nullable, max 100), `role` (text with CHECK: owner/manager/trainee/accountant, default 'manager'), `is_active` (boolean, default true), `created_at` (timestamptz). Indexes: `idx_managers_telegram_id` (lookup), `idx_managers_role_active` (partial: role WHERE is_active). Grants to anon/authenticated/service_role |
+| `call_bot/models/enums.py` | `ManagerRole(StrEnum)` — 4 values: OWNER, MANAGER, TRAINEE, ACCOUNTANT. Stored as text in DB, coerced by Pydantic |
+| `call_bot/models/manager.py` | `Manager(BaseModel, frozen=True)` — 7 fields: `id`, `telegram_id`, `name`, `real_name` (optional), `role` (ManagerRole), `is_active`, `created_at`. Mirrors `public.managers` table exactly |
+| `call_bot/repositories/manager_repo.py` | `ManagerRepository` with `__slots__`, takes `AsyncClient`. Two methods: `get_by_telegram_id(telegram_id) -> Manager | None` (lookup by Telegram ID), `get_active_by_role(role) -> list[Manager]` (filters by role + is_active=True). Queries `public.managers` (no schema prefix — public is default) |
+| `call_bot/providers/manager.py` | `ManagerProvider(Provider, scope=REQUEST)` — single `@provide` method returning `ManagerRepository` as `AnyOf[ManagerRepository, ManagerReader]`. Auto-discovered by `get_all_providers()` |
+| `docs/plans/2026-02-27-phase8-manager-model.md` | TDD implementation plan: 7 tasks with exact code, test steps, verification commands |
+| `tests/models/test_enums.py` | 5 tests: values match strings, is str subclass, from_string construction, invalid raises ValueError, exactly 4 members |
+| `tests/models/test_manager.py` | 6 tests: all fields, real_name defaults None, role coerced from string, missing required raises, model_dump roundtrip, frozen immutability |
+| `tests/models/test_manager_hypothesis.py` | 2 property-based tests (50 examples each): roundtrip (`model_dump → model_validate == original`), role preservation (enum value survives serialization) |
+| `tests/models/test_protocols.py` | 1 test: AsyncMock with `get_by_telegram_id`/`get_active_by_role` satisfies `ManagerReader` protocol |
+| `tests/providers/test_manager_provider.py` | 3 tests: is Provider subclass, returns ManagerRepository, satisfies ManagerReader protocol |
+| `tests/repositories/test_manager_repo.py` | 8 integration tests against real test Supabase: protocol compliance, found/not-found, correct role, real_name, active filter, role filter, empty result |
+### Changed Files
+
+| File | What changed |
+|------|-------------|
+| `call_bot/services/protocols.py` | Added `ManagerReader` runtime_checkable Protocol with 2 methods: `get_by_telegram_id(telegram_id: int) -> Manager | None`, `get_active_by_role(role: ManagerRole) -> list[Manager]`. Added imports for `ManagerRole` and `Manager` |
+| `tests/conftest.py` | Added `Manager` import. `delete_all()` now also deletes from `public.managers`. Added `create_test_manager()` helper (inserts into public.managers, returns `Manager` model) |
+| `tests/strategies.py` | Added `ManagerRole` import. Added 3 strategies: `telegram_ids` (int 1..2^63-1), `manager_names` (text 1..100), `manager_roles` (sampled from ManagerRole) |
+| `tests/providers/test_providers.py` | Updated `test_contains_expected_provider_types` to include `ManagerProvider`. Updated count assertion to ≥6. Added 2 DI resolution tests: `test_provides_manager_repository`, `test_provides_manager_reader_protocol` |
+| `.claude/rules/development-plan.md` | Phase 8 marked done (ff62ccc), current phase → Phase 9 |
+| `.claude/rules/architecture.md` | Added manager layer to project structure: `models/enums.py`, `models/manager.py`, `repositories/manager_repo.py`, `providers/manager.py`, updated `protocols.py` description |
+| `.claude/rules/templates.md` | Updated to per-feature template pattern, added i18n rules |
+| `call-bot-architecture-plan.md` | Updated file tree and template descriptions for per-feature pattern |
+### How It Works
+1. `ManagerRepository` queries `public.managers` table (not `call_bot` schema — shared between bots)
+2. `get_by_telegram_id(telegram_id)` → SELECT * WHERE telegram_id = X → `Manager.model_validate()` or None
+3. `get_active_by_role(role)` → SELECT * WHERE role = X AND is_active = true → list of Manager models
+4. `ManagerProvider` auto-discovered by `get_all_providers()` → available as `FromDishka[ManagerReader]` in handlers
+5. `ManagerRole(StrEnum)` is coerced by Pydantic from DB text values — `"owner"` → `ManagerRole.OWNER`
+### Migration Applied
+Migration `003_managers.sql` applied to test Supabase via `supabase db push`. Required fix: table existed from earlier partial migration without `real_name` column — applied separate ALTER TABLE migration to add it.
+### Test Results
+- **347 tests pass** (27 new: 5 enum + 6 model + 2 hypothesis + 1 protocol + 3 provider + 2 DI resolution + 8 repo integration)
+- Audit: complexity A (1.4 avg), all functions A-rank. 0 dead code, 0 security, 0 type issues
+- Mutmut: N/A — models/repos/providers have no business logic to mutate
+- Hypothesis: 2 property tests (roundtrip + role preservation), 50 examples each
