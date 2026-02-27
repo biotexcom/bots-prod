@@ -24,7 +24,7 @@ def _make_contact(**overrides: object) -> Contact:
         "height": 170,
         "weight": 60,
         "children_count": 1,
-        "has_cesarean": False,
+        "cesarean_count": "0",
         "blood_type": "II+",
         "created_at": now,
         "updated_at": now,
@@ -75,7 +75,7 @@ class TestContactCardGetter:
             height=None,
             weight=None,
             children_count=None,
-            has_cesarean=None,
+            cesarean_count=None,
             blood_type=None,
         )
 

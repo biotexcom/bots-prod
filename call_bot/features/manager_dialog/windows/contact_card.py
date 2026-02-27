@@ -25,7 +25,7 @@ async def contact_card_getter_impl(
         height=contact.height,
         weight=contact.weight,
         children_count=contact.children_count,
-        has_cesarean=contact.has_cesarean,
+        cesarean_count=contact.cesarean_count,
         blood_type=contact.blood_type,
     )
     return {
