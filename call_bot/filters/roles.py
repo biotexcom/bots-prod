@@ -1,15 +1,19 @@
-"""Role-based access filters."""
+"""Role-based access filters — DB-driven via ManagerReader."""
 
-from aiogram.filters import Filter
-from aiogram.types import Message
-
-from call_bot.config import get_settings
+from call_bot.models.enums import ManagerRole
+from call_bot.services.protocols import ManagerReader
 
 
-class AdminFilter(Filter):
-    """Allow only users whose ID is in Settings.admin_ids."""
+class OwnerFilter:
+    """Check if user is an active owner in the managers table."""
 
-    async def __call__(self, message: Message) -> bool:
-        if message.from_user is None:
+    __slots__ = ("_reader",)
+
+    def __init__(self, reader: ManagerReader) -> None:
+        self._reader = reader
+
+    async def __call__(self, telegram_id: int) -> bool:
+        manager = await self._reader.get_by_telegram_id(telegram_id)
+        if manager is None:
             return False
-        return message.from_user.id in get_settings().admin_ids
+        return manager.role == ManagerRole.OWNER and manager.is_active

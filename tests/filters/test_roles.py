@@ -1,55 +1,64 @@
 """Tests for role-based access filters."""
 
-from unittest.mock import MagicMock, patch
+from datetime import UTC, datetime
+from unittest.mock import AsyncMock
 
 import pytest
-from aiogram.types import Message, User
 
-from call_bot.filters.roles import AdminFilter
+from call_bot.filters.roles import OwnerFilter
+from call_bot.models.enums import ManagerRole
+from call_bot.models.manager import Manager
+from call_bot.services.protocols import ManagerReader
 
-ADMIN_ID = 111
-NON_ADMIN_ID = 999
-
-
-def _make_message(user_id: int) -> Message:
-    """Create a minimal Message mock with given user_id."""
-    msg = MagicMock(spec=Message)
-    msg.from_user = MagicMock(spec=User)
-    msg.from_user.id = user_id
-    return msg
+OWNER_ID = 111
+NON_OWNER_ID = 999
+UNKNOWN_ID = 888
 
 
-def _make_message_no_user() -> Message:
-    """Create a Message mock with no from_user."""
-    msg = MagicMock(spec=Message)
-    msg.from_user = None
-    return msg
+def _make_manager(
+    telegram_id: int, role: ManagerRole, *, is_active: bool = True
+) -> Manager:
+    return Manager(
+        id=1,
+        telegram_id=telegram_id,
+        name="Test",
+        real_name=None,
+        role=role,
+        is_active=is_active,
+        created_at=datetime(2026, 1, 1, tzinfo=UTC),
+    )
 
 
-@pytest.fixture(autouse=True)
-def _mock_settings() -> object:
-    """Patch get_settings to return controlled admin_ids."""
-    settings = MagicMock()
-    settings.admin_ids = [ADMIN_ID]
-    with patch("call_bot.filters.roles.get_settings", return_value=settings):
-        yield
+def _make_reader(manager: Manager | None) -> ManagerReader:
+    reader = AsyncMock(spec=ManagerReader)
+    reader.get_by_telegram_id.return_value = manager
+    return reader
 
 
-class TestAdminFilter:
+class TestOwnerFilter:
     @pytest.mark.asyncio
-    async def test_allows_admin(self) -> None:
-        f = AdminFilter()
-        msg = _make_message(ADMIN_ID)
-        assert await f(msg) is True
-
-    @pytest.mark.asyncio
-    async def test_rejects_non_admin(self) -> None:
-        f = AdminFilter()
-        msg = _make_message(NON_ADMIN_ID)
-        assert await f(msg) is False
+    async def test_allows_active_owner(self) -> None:
+        manager = _make_manager(OWNER_ID, ManagerRole.OWNER)
+        reader = _make_reader(manager)
+        f = OwnerFilter(reader)
+        assert await f(OWNER_ID) is True
 
     @pytest.mark.asyncio
-    async def test_rejects_no_user(self) -> None:
-        f = AdminFilter()
-        msg = _make_message_no_user()
-        assert await f(msg) is False
+    async def test_rejects_manager_role(self) -> None:
+        manager = _make_manager(NON_OWNER_ID, ManagerRole.MANAGER)
+        reader = _make_reader(manager)
+        f = OwnerFilter(reader)
+        assert await f(NON_OWNER_ID) is False
+
+    @pytest.mark.asyncio
+    async def test_rejects_inactive_owner(self) -> None:
+        manager = _make_manager(OWNER_ID, ManagerRole.OWNER, is_active=False)
+        reader = _make_reader(manager)
+        f = OwnerFilter(reader)
+        assert await f(OWNER_ID) is False
+
+    @pytest.mark.asyncio
+    async def test_rejects_unknown_user(self) -> None:
+        reader = _make_reader(None)
+        f = OwnerFilter(reader)
+        assert await f(UNKNOWN_ID) is False

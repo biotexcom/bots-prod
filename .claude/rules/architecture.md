@@ -53,8 +53,8 @@ call_bot/
       windows/contact_card.py    # contact card getter + widget
       windows/call_result.py     # call result on_click handlers
     manager_start/               # setup() -> Router with /start handler
-    admin_upload/                # setup() -> Router with CSV upload FSM
-  filters/roles.py               # AdminFilter
-  states/{manager,admin}.py      # ManagerSG, AdminSG
+    admin_upload/                # setup() -> Router with CSV upload FSM + local _AdminUploadSG
+  filters/roles.py               # OwnerFilter(ManagerReader)
+  states/manager.py              # ManagerSG
   templates/messages.py          # ManagerTemplates, AdminTemplates
 ```

@@ -1,8 +1,8 @@
 """Scenario tests — full manager dialog flow with MockTelegramBot."""
 
-from collections.abc import AsyncIterator, Generator
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock
 
 import pytest
 import pytest_asyncio
@@ -13,7 +13,7 @@ from dishka.integrations.aiogram import setup_dishka
 from call_bot.models.contact import Contact
 from call_bot.services.batch_service import BatchService
 from call_bot.services.call_result_service import CallResultService
-from call_bot.services.protocols import ContactReader
+from call_bot.services.protocols import ContactReader, ManagerReader
 from call_bot.services.results import CallResult
 from main import create_dp
 from tests.mock_server import MockTelegramBot
@@ -24,6 +24,8 @@ class MockHolder:
         self.batch_service = AsyncMock(spec=BatchService)
         self.call_result_service = AsyncMock(spec=CallResultService)
         self.contact_reader = AsyncMock(spec=ContactReader)
+        self.manager_reader = AsyncMock(spec=ManagerReader)
+        self.manager_reader.get_by_telegram_id.return_value = None
 
 
 class _MockProvider(Provider):
@@ -45,6 +47,10 @@ class _MockProvider(Provider):
     def contact_reader(self) -> ContactReader:
         return self._holder.contact_reader
 
+    @provide
+    def manager_reader(self) -> ManagerReader:
+        return self._holder.manager_reader
+
 
 def _make_contact(
     contact_id: int,
@@ -64,14 +70,6 @@ def _make_contact(
 @pytest.fixture
 def holder() -> MockHolder:
     return MockHolder()
-
-
-@pytest.fixture(autouse=True)
-def _mock_settings() -> Generator[None]:
-    settings = MagicMock()
-    settings.admin_ids = []
-    with patch("call_bot.filters.roles.get_settings", return_value=settings):
-        yield
 
 
 @pytest_asyncio.fixture

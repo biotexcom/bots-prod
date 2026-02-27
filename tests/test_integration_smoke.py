@@ -1,8 +1,8 @@
 """Smoke tests — full bot wiring with MockTelegramBot."""
 
-from collections.abc import AsyncIterator, Generator
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock
 
 import pytest
 import pytest_asyncio
@@ -11,15 +11,29 @@ from dishka import Provider, Scope, make_async_container, provide
 from dishka.integrations.aiogram import setup_dishka
 
 from call_bot.models.contact import Contact
+from call_bot.models.enums import ManagerRole
+from call_bot.models.manager import Manager
 from call_bot.services.batch_service import BatchService
 from call_bot.services.call_result_service import CallResultService
 from call_bot.services.import_service import ImportService
-from call_bot.services.protocols import ContactReader
+from call_bot.services.protocols import ContactReader, ManagerReader
 from call_bot.services.results import ImportResult
 from main import create_dp
 from tests.mock_server import MockTelegramBot
 
-ADMIN_ID = 123456789
+OWNER_ID = 123456789
+
+
+def _make_owner() -> Manager:
+    return Manager(
+        id=1,
+        telegram_id=OWNER_ID,
+        name="Admin",
+        real_name=None,
+        role=ManagerRole.OWNER,
+        is_active=True,
+        created_at=datetime(2026, 1, 1, tzinfo=UTC),
+    )
 
 
 class MockHolder:
@@ -28,6 +42,10 @@ class MockHolder:
         self.call_result_service = AsyncMock(spec=CallResultService)
         self.contact_reader = AsyncMock(spec=ContactReader)
         self.import_service = AsyncMock(spec=ImportService)
+        self.manager_reader = AsyncMock(spec=ManagerReader)
+        self.manager_reader.get_by_telegram_id.side_effect = lambda tid: (
+            _make_owner() if tid == OWNER_ID else None
+        )
 
 
 class _MockProvider(Provider):
@@ -53,6 +71,10 @@ class _MockProvider(Provider):
     def import_service(self) -> ImportService:
         return self._holder.import_service
 
+    @provide
+    def manager_reader(self) -> ManagerReader:
+        return self._holder.manager_reader
+
 
 def _make_contact(contact_id: int, phone: str, name: str) -> Contact:
     now = datetime.now(UTC)
@@ -68,14 +90,6 @@ def _make_contact(contact_id: int, phone: str, name: str) -> Contact:
 @pytest.fixture
 def holder() -> MockHolder:
     return MockHolder()
-
-
-@pytest.fixture(autouse=True)
-def _mock_settings() -> Generator[None]:
-    settings = MagicMock()
-    settings.admin_ids = [ADMIN_ID]
-    with patch("call_bot.filters.roles.get_settings", return_value=settings):
-        yield
 
 
 @pytest_asyncio.fixture
@@ -119,7 +133,7 @@ class TestAdminFlow:
             errors=[],
         )
 
-        async with MockTelegramBot(dp, user_id=ADMIN_ID) as bot:
+        async with MockTelegramBot(dp, user_id=OWNER_ID) as bot:
             await bot.send_message("/upload")
             await bot.send_document(
                 file_name="contacts.csv",

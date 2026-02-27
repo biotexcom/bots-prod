@@ -4,29 +4,34 @@ from pydantic import ValidationError
 from call_bot.config import Settings, get_settings
 
 
+def _env_vars(monkeypatch: pytest.MonkeyPatch, **overrides: str) -> None:
+    """Set minimal valid env vars, with optional overrides."""
+    defaults = {
+        "BOT_TOKEN": "test-token-123",
+        "SUPABASE_URL": "https://test.supabase.co",
+        "SUPABASE_KEY": "test-key-abc",
+        "OWNER_GROUP_ID": "-1001234567890",
+        "OWNER_THREAD_ID": "42",
+    }
+    defaults.update(overrides)
+    for key, val in defaults.items():
+        monkeypatch.setenv(key, val)
+
+
 class TestSettings:
     def test_loads_from_env_vars(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("BOT_TOKEN", "test-token-123")
-        monkeypatch.setenv("SUPABASE_URL", "https://test.supabase.co")
-        monkeypatch.setenv("SUPABASE_KEY", "test-key-abc")
-        monkeypatch.setenv("ADMIN_IDS", "[111]")
-        monkeypatch.setenv("MANAGER_IDS", "[222,333]")
+        _env_vars(monkeypatch)
 
         settings = Settings(_env_file=None)  # type: ignore[call-arg]
 
         assert settings.bot_token == "test-token-123"
         assert settings.supabase_url == "https://test.supabase.co"
         assert settings.supabase_key == "test-key-abc"
-        assert settings.admin_ids == [111]
-        assert settings.manager_ids == [222, 333]
+        assert settings.owner_group_id == -1001234567890
+        assert settings.owner_thread_id == 42
 
     def test_frozen(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("BOT_TOKEN", "t")
-        monkeypatch.setenv("SUPABASE_URL", "https://x.supabase.co")
-        monkeypatch.setenv("SUPABASE_KEY", "k")
-        monkeypatch.setenv("ADMIN_IDS", "[1]")
-        monkeypatch.setenv("MANAGER_IDS", "[2]")
-
+        _env_vars(monkeypatch)
         settings = Settings(_env_file=None)  # type: ignore[call-arg]
         with pytest.raises(ValidationError):
             settings.bot_token = "new"
@@ -38,8 +43,8 @@ class TestSettings:
         monkeypatch.delenv("BOT_TOKEN", raising=False)
         monkeypatch.delenv("SUPABASE_URL", raising=False)
         monkeypatch.delenv("SUPABASE_KEY", raising=False)
-        monkeypatch.delenv("ADMIN_IDS", raising=False)
-        monkeypatch.delenv("MANAGER_IDS", raising=False)
+        monkeypatch.delenv("OWNER_GROUP_ID", raising=False)
+        monkeypatch.delenv("OWNER_THREAD_ID", raising=False)
 
         with pytest.raises(ValidationError):
             Settings(_env_file=None)  # type: ignore[call-arg]
@@ -52,24 +57,26 @@ class TestSettings:
         get_settings.cache_clear()
 
     def test_debug_defaults_to_false(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("BOT_TOKEN", "tok")
-        monkeypatch.setenv("SUPABASE_URL", "http://x")
-        monkeypatch.setenv("SUPABASE_KEY", "key")
-        monkeypatch.setenv("ADMIN_IDS", "[1]")
-        monkeypatch.setenv("MANAGER_IDS", "[2]")
+        _env_vars(monkeypatch)
         monkeypatch.delenv("DEBUG", raising=False)
         s = Settings(_env_file=None)  # type: ignore[call-arg]
         assert s.debug is False
 
     def test_debug_true_from_env(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("BOT_TOKEN", "tok")
-        monkeypatch.setenv("SUPABASE_URL", "http://x")
-        monkeypatch.setenv("SUPABASE_KEY", "key")
-        monkeypatch.setenv("ADMIN_IDS", "[1]")
-        monkeypatch.setenv("MANAGER_IDS", "[2]")
-        monkeypatch.setenv("DEBUG", "true")
+        _env_vars(monkeypatch, DEBUG="true")
         s = Settings(_env_file=None)  # type: ignore[call-arg]
         assert s.debug is True
+
+    def test_bot_lang_defaults_to_ru(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        _env_vars(monkeypatch)
+        monkeypatch.delenv("BOT_LANG", raising=False)
+        s = Settings(_env_file=None)  # type: ignore[call-arg]
+        assert s.bot_lang == "ru"
+
+    def test_bot_lang_from_env(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        _env_vars(monkeypatch, BOT_LANG="uz")
+        s = Settings(_env_file=None)  # type: ignore[call-arg]
+        assert s.bot_lang == "uz"
 
     def test_loads_from_env_file(self) -> None:
         get_settings.cache_clear()

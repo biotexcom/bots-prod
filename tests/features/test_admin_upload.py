@@ -1,7 +1,8 @@
 """Tests for admin /upload handler -- CSV import flow."""
 
-from collections.abc import AsyncIterator, Generator
-from unittest.mock import AsyncMock, MagicMock, patch
+from collections.abc import AsyncIterator
+from datetime import UTC, datetime
+from unittest.mock import AsyncMock
 
 import pytest
 import pytest_asyncio
@@ -12,12 +13,27 @@ from dishka.integrations.aiogram import setup_dishka
 
 from call_bot.errors import ImportValidationError
 from call_bot.features.admin_upload import setup as setup_admin_upload
+from call_bot.models.enums import ManagerRole
+from call_bot.models.manager import Manager
 from call_bot.services.import_service import ImportService
+from call_bot.services.protocols import ManagerReader
 from call_bot.services.results import ImportResult
 from tests.mock_server import MockTelegramBot
 
-ADMIN_ID = 123456789
-NON_ADMIN_ID = 999999999
+OWNER_ID = 123456789
+NON_OWNER_ID = 999999999
+
+
+def _make_owner() -> Manager:
+    return Manager(
+        id=1,
+        telegram_id=OWNER_ID,
+        name="Admin",
+        real_name=None,
+        role=ManagerRole.OWNER,
+        is_active=True,
+        created_at=datetime(2026, 1, 1, tzinfo=UTC),
+    )
 
 
 class MockHolder:
@@ -25,6 +41,11 @@ class MockHolder:
 
     def __init__(self) -> None:
         self.import_service = AsyncMock(spec=ImportService)
+        self.manager_reader = AsyncMock(spec=ManagerReader)
+        # By default, OWNER_ID is an active owner
+        self.manager_reader.get_by_telegram_id.side_effect = lambda tid: (
+            _make_owner() if tid == OWNER_ID else None
+        )
 
 
 class _MockProvider(Provider):
@@ -40,14 +61,9 @@ class _MockProvider(Provider):
     def import_service(self) -> ImportService:
         return self._holder.import_service
 
-
-@pytest.fixture(autouse=True)
-def _mock_settings() -> Generator[None]:
-    """Patch get_settings so AdminFilter uses controlled admin_ids."""
-    settings = MagicMock()
-    settings.admin_ids = [ADMIN_ID]
-    with patch("call_bot.filters.roles.get_settings", return_value=settings):
-        yield
+    @provide
+    def manager_reader(self) -> ManagerReader:
+        return self._holder.manager_reader
 
 
 @pytest.fixture
@@ -72,8 +88,8 @@ class TestUploadCommand:
         self,
         dp: Dispatcher,
     ) -> None:
-        """Admin sends /upload -> bot asks for CSV file."""
-        async with MockTelegramBot(dp, user_id=ADMIN_ID) as bot:
+        """Owner sends /upload -> bot asks for CSV file."""
+        async with MockTelegramBot(dp, user_id=OWNER_ID) as bot:
             await bot.send_message("/upload")
 
             last = bot.get_last_bot_message()
@@ -82,12 +98,12 @@ class TestUploadCommand:
             assert "CSV" in last.text
 
     @pytest.mark.asyncio
-    async def test_non_admin_ignored(
+    async def test_non_owner_ignored(
         self,
         dp: Dispatcher,
     ) -> None:
-        """Non-admin sends /upload -> no response."""
-        async with MockTelegramBot(dp, user_id=NON_ADMIN_ID) as bot:
+        """Non-owner sends /upload -> no response."""
+        async with MockTelegramBot(dp, user_id=NON_OWNER_ID) as bot:
             await bot.send_message("/upload")
 
             last = bot.get_last_bot_message()
@@ -101,7 +117,7 @@ class TestCsvUpload:
         dp: Dispatcher,
         holder: MockHolder,
     ) -> None:
-        """Admin uploads CSV -> bot shows import result."""
+        """Owner uploads CSV -> bot shows import result."""
         holder.import_service.import_csv.return_value = ImportResult(
             total=50,
             imported=45,
@@ -109,7 +125,7 @@ class TestCsvUpload:
             errors=[],
         )
 
-        async with MockTelegramBot(dp, user_id=ADMIN_ID) as bot:
+        async with MockTelegramBot(dp, user_id=OWNER_ID) as bot:
             await bot.send_message("/upload")
             await bot.send_document(
                 file_name="contacts.csv",
@@ -136,7 +152,7 @@ class TestCsvUpload:
             errors=[],
         )
 
-        async with MockTelegramBot(dp, user_id=ADMIN_ID) as bot:
+        async with MockTelegramBot(dp, user_id=OWNER_ID) as bot:
             await bot.send_message("/upload")
             await bot.send_document(
                 file_name="contacts.csv",
@@ -158,7 +174,7 @@ class TestCsvUpload:
             "CSV must contain a 'phone' column",
         )
 
-        async with MockTelegramBot(dp, user_id=ADMIN_ID) as bot:
+        async with MockTelegramBot(dp, user_id=OWNER_ID) as bot:
             await bot.send_message("/upload")
             await bot.send_document(
                 file_name="contacts.csv",
@@ -175,8 +191,8 @@ class TestCsvUpload:
         self,
         dp: Dispatcher,
     ) -> None:
-        """Admin sends text while waiting for CSV -> reminder."""
-        async with MockTelegramBot(dp, user_id=ADMIN_ID) as bot:
+        """Owner sends text while waiting for CSV -> reminder."""
+        async with MockTelegramBot(dp, user_id=OWNER_ID) as bot:
             await bot.send_message("/upload")
             await bot.send_message("hello")
 
@@ -190,8 +206,8 @@ class TestCsvUpload:
         self,
         dp: Dispatcher,
     ) -> None:
-        """Admin sends PDF while waiting for CSV -> rejection."""
-        async with MockTelegramBot(dp, user_id=ADMIN_ID) as bot:
+        """Owner sends PDF while waiting for CSV -> rejection."""
+        async with MockTelegramBot(dp, user_id=OWNER_ID) as bot:
             await bot.send_message("/upload")
             await bot.send_document(
                 file_name="report.pdf",
@@ -217,21 +233,18 @@ class TestCsvUpload:
             errors=[],
         )
 
-        async with MockTelegramBot(dp, user_id=ADMIN_ID) as bot:
+        async with MockTelegramBot(dp, user_id=OWNER_ID) as bot:
             await bot.send_message("/upload")
             await bot.send_document(
                 file_name="contacts.csv",
                 mime_type="text/csv",
             )
 
-            # Send another message — should NOT trigger waiting_csv handler
-            # because state was cleared. No CSV reminder expected.
             await bot.send_message("hello after import")
 
             last = bot.get_last_bot_message()
             assert last is not None
             assert last.text is not None
-            # Last message should be the import result, not a CSV reminder
             assert "10" in last.text
 
     @pytest.mark.asyncio
@@ -240,7 +253,7 @@ class TestCsvUpload:
         dp: Dispatcher,
     ) -> None:
         """Document with no file_name is treated as non-csv."""
-        async with MockTelegramBot(dp, user_id=ADMIN_ID) as bot:
+        async with MockTelegramBot(dp, user_id=OWNER_ID) as bot:
             await bot.send_message("/upload")
             await bot.send_document(
                 file_name=None,

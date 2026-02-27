@@ -24,8 +24,9 @@ class Settings(BaseSettings):
     bot_token: str
     supabase_url: str
     supabase_key: str
-    admin_ids: list[int]
-    manager_ids: list[int]
+    owner_group_id: int
+    owner_thread_id: int
+    bot_lang: str = "ru"
     debug: bool = False
 
 
