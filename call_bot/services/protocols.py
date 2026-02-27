@@ -20,6 +20,8 @@ class ContactReader(Protocol):
 
     async def get_by_phone(self, phone: str) -> Contact | None: ...
 
+    async def get_existing_phones(self, phones: list[str]) -> set[str]: ...
+
 
 @runtime_checkable
 class ContactWriter(Protocol):

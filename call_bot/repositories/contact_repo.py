@@ -52,6 +52,13 @@ class ContactRepository:
             return None
         return Contact.model_validate(response.data[0])
 
+    async def get_existing_phones(self, phones: list[str]) -> set[str]:
+        """Check which phones already exist in DB. Returns set of existing phones."""
+        if not phones:
+            return set()
+        response = await self._table().select("phone").in_("phone", phones).execute()
+        return {row["phone"] for row in response.data}
+
     async def bulk_insert(self, rows: list[dict[str, Any]]) -> int:
         """Insert multiple contacts. Returns count of inserted rows."""
         if not rows:
