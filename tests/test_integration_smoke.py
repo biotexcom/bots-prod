@@ -60,7 +60,11 @@ class _MockProvider(Provider):
 def _make_contact(contact_id: int, phone: str, name: str) -> Contact:
     now = datetime.now(UTC)
     return Contact(
-        id=contact_id, phone=phone, name=name, created_at=now, updated_at=now,
+        id=contact_id,
+        phone=phone,
+        name=name,
+        created_at=now,
+        updated_at=now,
     )
 
 
@@ -97,7 +101,9 @@ async def dp(holder: MockHolder) -> AsyncIterator[Dispatcher]:
 class TestManagerFlow:
     @pytest.mark.asyncio
     async def test_start_shows_contacts(
-        self, dp: Dispatcher, holder: MockHolder,
+        self,
+        dp: Dispatcher,
+        holder: MockHolder,
     ) -> None:
         holder.batch_service.get_batch.return_value = [
             _make_contact(1, "+79001111111", "Anna"),
@@ -113,10 +119,15 @@ class TestManagerFlow:
 class TestAdminFlow:
     @pytest.mark.asyncio
     async def test_upload_csv_full_flow(
-        self, dp: Dispatcher, holder: MockHolder,
+        self,
+        dp: Dispatcher,
+        holder: MockHolder,
     ) -> None:
         holder.import_service.import_csv.return_value = ImportResult(
-            total=10, imported=10, skipped=0, errors=[],
+            total=10,
+            imported=10,
+            skipped=0,
+            errors=[],
         )
 
         async with MockTelegramBot(dp, user_id=ADMIN_ID) as bot:
