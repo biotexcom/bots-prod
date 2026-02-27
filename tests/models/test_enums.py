@@ -30,7 +30,15 @@ class TestBloodType:
     def test_all_values(self) -> None:
         values = set(BloodType)
         assert values == {
-            "I+", "I-", "II+", "II-", "III+", "III-", "IV+", "IV-", "не знаю",
+            "I+",
+            "I-",
+            "II+",
+            "II-",
+            "III+",
+            "III-",
+            "IV+",
+            "IV-",
+            "не знаю",
         }
 
     def test_membership(self) -> None:
@@ -43,10 +51,10 @@ class TestCity:
         assert len(City) == 14
 
     def test_tashkent(self) -> None:
-        assert City.TASHKENT == "Ташкент"
+        assert City.TASHKENT.value == "Ташкент"
 
     def test_karakalpakstan(self) -> None:
-        assert City.KARAKALPAKSTAN == "Каракалпакстан"
+        assert City.KARAKALPAKSTAN.value == "Каракалпакстан"
 
 
 class TestCesareanCount:

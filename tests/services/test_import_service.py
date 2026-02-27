@@ -9,14 +9,41 @@ from call_bot.services.import_service import (
     ImportService,
     _decode,
     _parse_csv,
+    _sanitize,
     _validate_rows,
 )
 from call_bot.services.results import ImportResult
 
 
+class TestSanitize:
+    def test_strips_leading_equals(self) -> None:
+        assert _sanitize("=SUM(A1)") == "SUM(A1)"
+
+    def test_strips_leading_plus(self) -> None:
+        assert _sanitize("+cmd") == "cmd"
+
+    def test_strips_leading_minus(self) -> None:
+        assert _sanitize("-cmd") == "cmd"
+
+    def test_strips_leading_at(self) -> None:
+        assert _sanitize("@cmd") == "cmd"
+
+    def test_strips_multiple_formula_chars(self) -> None:
+        assert _sanitize("=+@dangerous") == "dangerous"
+
+    def test_safe_string_unchanged(self) -> None:
+        assert _sanitize("hello world") == "hello world"
+
+    def test_empty_string(self) -> None:
+        assert _sanitize("") == ""
+
+    def test_strips_whitespace(self) -> None:
+        assert _sanitize("  hello  ") == "hello"
+
+
 class TestDecode:
     def test_utf8(self) -> None:
-        result = _decode("phone\n+998901111111".encode("utf-8"))
+        result = _decode(b"phone\n+998901111111")
         assert "phone" in result
 
     def test_utf8_bom(self) -> None:
@@ -55,7 +82,7 @@ class TestParseCsv:
         assert headers == ["phone", "name"]
 
     def test_duplicate_headers(self) -> None:
-        with pytest.raises(ImportValidationError, match="[Дд]убл"):
+        with pytest.raises(ImportValidationError, match=r"[Дд]убл"):
             _parse_csv("phone,phone\n1,2")
 
     def test_missing_phone_column(self) -> None:
@@ -63,11 +90,11 @@ class TestParseCsv:
             _parse_csv("name,city\nAnna,Ташкент")
 
     def test_unknown_column(self) -> None:
-        with pytest.raises(ImportValidationError, match="[Нн]еизвестн"):
+        with pytest.raises(ImportValidationError, match=r"[Нн]еизвестн"):
             _parse_csv("phone,unknown_col\n+998901111111,x")
 
     def test_no_data_rows(self) -> None:
-        with pytest.raises(ImportValidationError, match="[Нн]ет строк"):
+        with pytest.raises(ImportValidationError, match=r"[Нн]ет строк"):
             _parse_csv("phone,name")
 
     def test_broken_csv(self) -> None:
@@ -85,13 +112,31 @@ class TestValidateRows:
 
     def test_valid_full(self) -> None:
         headers = [
-            "phone", "name", "city", "age", "height", "weight",
-            "children_count", "cesarean_count", "blood_type", "source",
+            "phone",
+            "name",
+            "city",
+            "age",
+            "height",
+            "weight",
+            "children_count",
+            "cesarean_count",
+            "blood_type",
+            "source",
         ]
-        rows = [[
-            "+998901234567", "Anna", "Ташкент", "25", "170", "60",
-            "2", "1", "I+", "web",
-        ]]
+        rows = [
+            [
+                "+998901234567",
+                "Anna",
+                "Ташкент",
+                "25",
+                "170",
+                "60",
+                "2",
+                "1",
+                "I+",
+                "web",
+            ]
+        ]
         result = _validate_rows(headers, rows)
         assert result[0]["name"] == "Anna"
         assert result[0]["age"] == 25
@@ -147,14 +192,14 @@ class TestValidateRows:
             )
 
     def test_name_too_long(self) -> None:
-        with pytest.raises(ImportValidationError, match="name.*100"):
+        with pytest.raises(ImportValidationError, match=r"name.*100"):
             _validate_rows(
                 ["phone", "name"],
                 [["+998901234567", "A" * 101]],
             )
 
     def test_source_too_long(self) -> None:
-        with pytest.raises(ImportValidationError, match="source.*20"):
+        with pytest.raises(ImportValidationError, match=r"source.*20"):
             _validate_rows(
                 ["phone", "source"],
                 [["+998901234567", "x" * 21]],
@@ -165,7 +210,9 @@ class TestValidateRows:
             ["phone", "name"],
             [["+998901234567", "=SUM(A1)"]],
         )
-        assert not result[0]["name"].startswith("=")
+        name = result[0]["name"]
+        assert isinstance(name, str)
+        assert not name.startswith("=")
 
     def test_empty_optional_fields_skipped(self) -> None:
         result = _validate_rows(
@@ -177,7 +224,44 @@ class TestValidateRows:
 
     def test_phone_normalized_to_e164(self) -> None:
         result = _validate_rows(["phone"], [["901234567"]])
-        assert result[0]["phone"].startswith("+998")
+        phone = result[0]["phone"]
+        assert isinstance(phone, str)
+        assert phone.startswith("+998")
+
+    def test_int_field_negative_sanitized_to_valid(self) -> None:
+        # Leading '-' is stripped by _sanitize (formula injection protection)
+        # so "-1" becomes "1" which is valid
+        result = _validate_rows(["phone", "age"], [["+998901234567", "-1"]])
+        assert result[0]["age"] == 1
+
+    def test_int_field_boundary_zero(self) -> None:
+        result = _validate_rows(["phone", "age"], [["+998901234567", "0"]])
+        assert result[0]["age"] == 0
+
+    def test_int_field_boundary_max(self) -> None:
+        result = _validate_rows(["phone", "age"], [["+998901234567", "100"]])
+        assert result[0]["age"] == 100
+
+    def test_valid_blood_type(self) -> None:
+        result = _validate_rows(
+            ["phone", "blood_type"],
+            [["+998901234567", "III+"]],
+        )
+        assert result[0]["blood_type"] == "III+"
+
+    def test_valid_cesarean_count(self) -> None:
+        result = _validate_rows(
+            ["phone", "cesarean_count"],
+            [["+998901234567", "больше"]],
+        )
+        assert result[0]["cesarean_count"] == "больше"
+
+    def test_multiple_rows_valid(self) -> None:
+        result = _validate_rows(
+            ["phone", "name"],
+            [["+998901234567", "Anna"], ["+998901234568", "Maria"]],
+        )
+        assert len(result) == 2
 
 
 def _csv_bytes(lines: list[str], encoding: str = "utf-8") -> bytes:

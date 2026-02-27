@@ -49,10 +49,14 @@ class TestAdminTemplatesProperties:
     ) -> None:
         """Skipped line appears only when skipped > 0."""
         result_zero = AdminTemplates.import_result(
-            total=total, imported=imported, skipped=0,
+            total=total,
+            imported=imported,
+            skipped=0,
         )
         result_nonzero = AdminTemplates.import_result(
-            total=total, imported=imported, skipped=5,
+            total=total,
+            imported=imported,
+            skipped=5,
         )
         assert "Уже в базе" not in result_zero
         assert "Уже в базе" in result_nonzero

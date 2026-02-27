@@ -137,7 +137,7 @@ def _validate_rows(
             )
 
         record: dict[str, object] = {}
-        raw = dict(zip(headers, row))
+        raw = dict(zip(headers, row, strict=True))
 
         # Sanitize all values
         for col in raw:
@@ -185,8 +185,7 @@ def _validate_rows(
             if col in _INT_RANGES:
                 if "." in value:
                     raise _error(
-                        f'Строка {row_num}: {col} "{value}" '
-                        f"— должно быть целое число",
+                        f'Строка {row_num}: {col} "{value}" — должно быть целое число',
                         row=row_num,
                     )
                 try:
@@ -199,8 +198,7 @@ def _validate_rows(
                 lo, hi = _INT_RANGES[col]
                 if not (lo <= int_val <= hi):
                     raise _error(
-                        f'Строка {row_num}: {col} "{value}" '
-                        f"— допустимо {lo}\u2013{hi}",
+                        f'Строка {row_num}: {col} "{value}" — допустимо {lo}\u2013{hi}',
                         row=row_num,
                     )
                 record[col] = int_val
