@@ -24,6 +24,23 @@ class TestGetAllProviders:
         for p in providers:
             assert isinstance(p, Provider)
 
+    def test_returns_fresh_instances(self) -> None:
+        first = get_all_providers()
+        second = get_all_providers()
+        for p1, p2 in zip(first, second, strict=True):
+            assert p1 is not p2
+
+    def test_contains_expected_provider_types(self) -> None:
+        from call_bot.providers.batch import BatchProvider
+        from call_bot.providers.call_result import CallResultProvider
+        from call_bot.providers.contact import ContactProvider
+        from call_bot.providers.import_ import ImportProvider
+        from call_bot.providers.infra import InfraProvider
+
+        providers = get_all_providers()
+        types = {type(p) for p in providers}
+        assert types == {InfraProvider, ContactProvider, BatchProvider, CallResultProvider, ImportProvider}
+
 
 class TestProviderResolution:
     @pytest.mark.asyncio
