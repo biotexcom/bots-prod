@@ -1,48 +1,5 @@
 # Progress
-*(Phases 1, 1.5, 2, 3, 4, 5 archived — see git history for details)*
-
-## Phase 6: Admin Handlers
-**Date:** 2026-02-26
-**Goal:** Implement admin CSV upload flow — `/upload` command, AdminFilter for role-based access, FSM two-step flow (command → file), router-level error handler for ImportValidationError.
-### Created Files
-
-| File | Purpose |
-|------|---------|
-| `call_bot/filters/__init__.py` | Empty package init |
-| `call_bot/filters/roles.py` | `AdminFilter(Filter)` — checks `message.from_user.id in get_settings().admin_ids`. Applied at router level via `admin_router.message.filter(AdminFilter())` |
-| `call_bot/handlers/admin/__init__.py` | Empty package init |
-| `call_bot/handlers/admin/upload.py` | `admin_router = Router(name="admin")` with AdminFilter at router level. 4 handlers: `cmd_upload` (sets `AdminSG.waiting_csv`, replies with prompt), `handle_csv_upload` (FSM waiting_csv + F.document filter, validates `.csv` extension, downloads via `bot.download()`, calls `import_service.import_csv(bytes)`, clears state, replies with result), `handle_non_document_in_upload` (FSM waiting_csv catch-all, reminds to send CSV), `admin_error_handler` (`@admin_router.errors()`, catches `ImportValidationError` → user-friendly message) |
-| `call_bot/states/admin.py` | `AdminSG(StatesGroup)` — single state `waiting_csv` for the upload FSM flow |
-| `docs/plans/2026-02-26-phase6-admin-handlers.md` | TDD implementation plan: 4 tasks with exact code, test steps, verification commands |
-| `tests/filters/__init__.py` | Empty package init |
-| `tests/filters/test_roles.py` | 3 unit tests: allows admin, rejects non-admin, rejects no user. Uses `patch("call_bot.filters.roles.get_settings")` for isolation from `.env.test` |
-| `tests/handlers/test_admin_upload.py` | 9 integration tests: `/upload` asks for CSV, non-admin ignored, CSV success (shows result), calls service with bytes, validation error shown, non-document reminder, non-csv rejected, state cleared after success, document without filename rejected. Uses `MockTelegramBot` + `MockHolder` + `_MockProvider` pattern |
-| `tests/states/test_admin.py` | 3 unit tests: is StatesGroup, has waiting_csv, exactly 1 state |
-| `tests/templates/test_admin_templates.py` | 7 unit tests: frozen dataclass, request_csv_file, import_result (all/skipped/errors), import_error, invalid_file |
-| `tests/templates/test_admin_templates_hypothesis.py` | 5 property-based tests: never crashes, contains imported count, skipped shown iff nonzero, errors shown iff nonempty, error message preserved |
-### Changed Files
-
-| File | What changed |
-|------|-------------|
-| `call_bot/templates/messages.py` | Added `AdminTemplates` frozen dataclass with 4 `@staticmethod` methods: `request_csv_file()` (prompt with required column), `import_result(total, imported, skipped, errors)` (conditional lines for skipped/errors), `import_error(message)` (error wrapper), `invalid_file()` (non-csv rejection) |
-| `call-bot-architecture-plan.md` | Added feature #12 `/cancel в upload flow` to "Фичи на будущее" table |
-| `tests/strategies.py` | Added `totals` (int 0-10000) and `import_errors` (list of strings) strategies for hypothesis tests |
-### How It Works
-1. Admin sends `/upload` → `cmd_upload` sets FSM state `AdminSG.waiting_csv`, replies "Отправьте CSV файл с контактами"
-2. Admin sends `.csv` document → `handle_csv_upload` validates extension, downloads bytes via `message.bot.download()`, calls `import_service.import_csv(content)`, clears FSM state, replies with import result
-3. Admin sends non-csv document → `handle_csv_upload` rejects with "Отправьте файл в формате .csv", stays in waiting state
-4. Admin sends text while waiting → `handle_non_document_in_upload` reminds to send CSV file
-5. `ImportValidationError` (e.g. missing phone column) → `admin_error_handler` catches at router level, replies with "Ошибка импорта: ..."
-6. Non-admin sends `/upload` → `AdminFilter` blocks at router level, no response
-### Key Design Decisions
-- **AdminFilter uses `get_settings()` directly** — not through DI. Filter is self-contained, testable via `patch()`. Avoids DI complexity in filter layer
-- **Tests mock `get_settings`** — independent of `.env.test` admin_ids. Default MockTelegramBot user_id=123456789 is set as admin in test fixture
-- **`assert` for mypy narrowing** — `message.document`, `message.bot`, download result are asserted not-None. Guaranteed by aiogram filters but mypy doesn't know. Using `assert` over `if` to keep handler thin
-- **`/cancel` deferred** — added to architecture plan feature #12. Current flow: admin can just send `/upload` again to restart
-### Test Results
-- **280 tests pass** (27 new: 3 filter + 3 states + 7 templates + 5 hypothesis + 9 handlers)
-- Audit: complexity A (2.5 avg), highest B(6) for `handle_csv_upload` — acceptable for file handling flow. 0 dead code, 0 security, 0 type issues
-- Mutmut: blocked by environment issue (flatpak symlink) — same as Phase 1/3/4/5
+*(Phases 1, 1.5, 2, 3, 4, 5, 6 archived — see git history for details)*
 
 ## Phase 7: main.py + Integration
 **Date:** 2026-02-27
@@ -248,3 +205,47 @@ COMMIT;
 - Audit: complexity A (2.9 avg), all functions A/B rank. 0 dead code, 0 security, 0 type issues
 - Hypothesis: 25 property tests pass (including updated `cesarean_counts` strategy)
 - Mutmut: blocked by environment issue (flatpak symlink) — same as prior phases
+
+## Phase 10: Config + Cleanup Old Code
+**Date:** 2026-02-27
+**Goal:** Remove hardcoded `admin_ids`/`manager_ids` from Settings, replace `AdminFilter` with DB-driven `OwnerFilter(ManagerReader)`, add `owner_group_id`/`owner_thread_id`/`bot_lang` to config. Delete `AdminSG` — FSM state is now local to feature.
+### Changed Files
+
+| File | What changed |
+|------|-------------|
+| `call_bot/config.py` | Removed `admin_ids: list[int]` and `manager_ids: list[int]` fields. Added `owner_group_id: int`, `owner_thread_id: int`, `bot_lang: str = "ru"` |
+| `call_bot/filters/roles.py` | Full rewrite. **Before:** `AdminFilter(Filter)` — aiogram filter checking `message.from_user.id in get_settings().admin_ids`. **After:** `OwnerFilter` — plain class with `__slots__`, takes `ManagerReader` in `__init__`, `__call__(telegram_id: int) -> bool` queries DB via `get_by_telegram_id()`, returns `True` only if `role == OWNER and is_active`. No Telegram types — reusable in middleware |
+| `call_bot/features/admin_upload/__init__.py` | **Before:** imported `AdminFilter` + `AdminSG` from external modules. **After:** local `_AdminUploadSG(StatesGroup)` with `waiting_csv` state. New `_OwnerOnlyFilter(BaseFilter)` that resolves `ManagerReader` from Dishka container via `**data` kwargs (aiogram passes `dp.workflow_data` to filters). Wraps `OwnerFilter` for DB check. Added `from typing import Any` import |
+| `.env` | Removed `ADMIN_IDS`, `MANAGER_IDS`. Added `OWNER_GROUP_ID=-1001234567890`, `OWNER_THREAD_ID=5`, `BOT_LANG=ru` |
+| `.env.test` | Removed `ADMIN_IDS`, `MANAGER_IDS`. Added `OWNER_GROUP_ID=-1001234567890`, `OWNER_THREAD_ID=42`, `BOT_LANG=ru` |
+| `tests/test_config.py` | Full rewrite. Added `_env_vars()` helper setting minimal valid env. 9 tests: loads from env (checks `owner_group_id`, `owner_thread_id`), frozen, missing required, cached singleton, debug defaults, debug true, `bot_lang` defaults to `"ru"`, `bot_lang` from env `"uz"`, loads from env file |
+| `tests/filters/test_roles.py` | Full rewrite. **Before:** 3 tests mocking `get_settings()` for `AdminFilter`. **After:** 4 tests with `AsyncMock(spec=ManagerReader)`: allows active owner, rejects manager role, rejects inactive owner, rejects unknown user. No patches needed — pure DI |
+| `tests/features/test_admin_upload.py` | Full rewrite. **Before:** `_mock_settings` autouse fixture patching `get_settings`. **After:** `MockHolder` with `manager_reader` mock + `_MockProvider` providing `ManagerReader`. Owner resolved via `get_by_telegram_id` side_effect returning `Manager` for `OWNER_ID`, `None` otherwise. 9 tests unchanged in logic but use DI instead of patches |
+| `tests/scenarios/test_manager_flow.py` | Removed `_mock_settings` fixture (dead code). Added `manager_reader` to `MockHolder` (returns `None` for all users). Added `ManagerReader` to `_MockProvider`. Removed unused imports (`Generator`, `MagicMock`, `patch`) |
+| `tests/test_integration_smoke.py` | Removed `_mock_settings` fixture. Added `_make_owner()` factory returning `Manager` with `ManagerRole.OWNER`. Added `manager_reader` to `MockHolder` with side_effect routing `OWNER_ID` to owner. `ADMIN_ID` → `OWNER_ID`. Removed unused imports |
+| `.claude/rules/handlers.md` | Item 10: `AdminFilter(Filter)` → `OwnerFilter(ManagerReader)` DB-driven. Item 12: `AdminSG.waiting_csv` → `_AdminUploadSG.waiting_csv` (local). Item 15: "mocked settings" → "DI mocks" |
+| `.claude/rules/architecture.md` | Project structure: `filters/roles.py` now shows `OwnerFilter(ManagerReader)`. `states/{manager,admin}.py` → `states/manager.py`. `admin_upload/` note: `+ local _AdminUploadSG` |
+### Deleted Files
+
+| File | Reason |
+|------|--------|
+| `call_bot/states/admin.py` | `AdminSG` replaced by `_AdminUploadSG` local to `features/admin_upload/` |
+| `tests/states/test_admin.py` | Tests for deleted `AdminSG` |
+### How It Works
+1. `_OwnerOnlyFilter(BaseFilter)` applied at router level: `router.message.filter(_OwnerOnlyFilter())`
+2. On each message, filter receives `**data` kwargs from aiogram (includes `dp.workflow_data`)
+3. Filter gets Dishka container from `data[CONTAINER_NAME]`, opens request scope, resolves `ManagerReader`
+4. Creates `OwnerFilter(reader)`, calls `await owner_filter(message.from_user.id)`
+5. `OwnerFilter` queries DB via `get_by_telegram_id()` — returns `True` only if `role == OWNER and is_active`
+6. Non-owners get no response (filter rejects at router level)
+### Key Design Decisions
+- **`OwnerFilter` is a plain class, not aiogram `Filter`** — takes `telegram_id: int` (primitive), not `Message`. Reusable in Phase 13 `TopicAccessMiddleware` and any non-Telegram context
+- **`_OwnerOnlyFilter` wraps for aiogram** — aiogram-specific `BaseFilter` that resolves DI and delegates to `OwnerFilter`. Lives inside the feature module, not in `filters/roles.py`
+- **Container from `**data` kwargs, not `message.bot.workflow_data`** — aiogram propagates `dp.workflow_data` as filter kwargs. Using `data[CONTAINER_NAME]` works correctly with `MockTelegramBot` tests where bot is a separate instance
+- **`_AdminUploadSG` local to feature** — FSM state is implementation detail of the upload flow. No other module needs to reference it. Reduces cross-module coupling
+- **Rules updated per schedule** — `handlers.md` item 10 (AdminFilter → OwnerFilter), item 12 (AdminSG → local), `architecture.md` project structure updated
+### Test Results
+- **347 tests pass** (same count — rewrote existing tests, no new modules)
+- Audit: complexity A (1.8 avg), all functions A-rank. 0 dead code, 0 security, 0 type issues
+- Mutmut: blocked by environment issue (flatpak symlink) — manual analysis confirms all 4 OwnerFilter branches covered
+- Hypothesis: N/A — no complex domain logic requiring property-based testing
