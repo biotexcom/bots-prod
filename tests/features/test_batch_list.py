@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from call_bot.dialogs.manager.windows.batch_list import (
+from call_bot.features.manager_dialog.windows.batch_list import (
     batch_list_getter_impl,
     on_contact_selected,
 )

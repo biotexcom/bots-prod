@@ -1,6 +1,6 @@
 """Smoke tests — full bot wiring with MockTelegramBot."""
 
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Generator
 from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -10,9 +10,6 @@ from aiogram import Dispatcher
 from dishka import Provider, Scope, make_async_container, provide
 from dishka.integrations.aiogram import setup_dishka
 
-from call_bot.dialogs.manager import manager_dialog
-from call_bot.handlers.admin.upload import admin_router
-from call_bot.handlers.manager.start import manager_router
 from call_bot.models.contact import Contact
 from call_bot.services.batch_service import BatchService
 from call_bot.services.call_result_service import CallResultService
@@ -74,19 +71,11 @@ def holder() -> MockHolder:
 
 
 @pytest.fixture(autouse=True)
-def _mock_settings():  # type: ignore[no-untyped-def]
+def _mock_settings() -> Generator[None]:
     settings = MagicMock()
     settings.admin_ids = [ADMIN_ID]
     with patch("call_bot.filters.roles.get_settings", return_value=settings):
         yield
-
-
-@pytest.fixture(autouse=True)
-def _detach_routers() -> Iterator[None]:
-    yield
-    manager_dialog._parent_router = None
-    manager_router._parent_router = None
-    admin_router._parent_router = None
 
 
 @pytest_asyncio.fixture

@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from call_bot.dialogs.manager.windows.call_result import (
+from call_bot.features.manager_dialog.windows.call_result import (
     on_not_reached_impl,
     on_reached_impl,
 )

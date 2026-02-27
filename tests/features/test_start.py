@@ -12,8 +12,8 @@ from aiogram_dialog import setup_dialogs
 from dishka import Provider, Scope, make_async_container, provide
 from dishka.integrations.aiogram import setup_dishka
 
-from call_bot.dialogs.manager import manager_dialog
-from call_bot.handlers.manager.start import manager_router
+from call_bot.features.manager_dialog import setup as setup_manager_dialog
+from call_bot.features.manager_start import setup as setup_manager_start
 from call_bot.models.contact import Contact
 from call_bot.services.batch_service import BatchService
 from call_bot.services.call_result_service import CallResultService
@@ -72,15 +72,12 @@ def holder() -> MockHolder:
 async def dp(holder: MockHolder) -> AsyncIterator[Dispatcher]:
     """Create dispatcher with dialog, router, and test DI."""
     dp = Dispatcher(storage=MemoryStorage())
-    dp.include_router(manager_dialog)
-    dp.include_router(manager_router)
+    dp.include_router(setup_manager_dialog())
+    dp.include_router(setup_manager_start())
     setup_dialogs(dp)
     container = make_async_container(_MockProvider(holder))
     setup_dishka(container=container, router=dp, auto_inject=True)
     yield dp
-    # Detach routers so they can be reattached in next test
-    manager_dialog._parent_router = None
-    manager_router._parent_router = None
     await container.close()
 
 

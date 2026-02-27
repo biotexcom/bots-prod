@@ -12,23 +12,18 @@ from dishka import AsyncContainer, make_async_container
 from dishka.integrations.aiogram import setup_dishka
 
 from call_bot.config import get_settings
-from call_bot.dialogs.manager import manager_dialog
-from call_bot.handlers import get_all_routers
+from call_bot.features import auto_discover
 from call_bot.logging_config import setup_logging
 from call_bot.middlewares.error_handler import TelegramErrorMiddleware
 from call_bot.middlewares.logging_context import LoggingContextMiddleware
-from call_bot.providers.infra_provider import InfraProvider
-from call_bot.providers.service_provider import ServiceProvider
+from call_bot.providers import get_all_providers
 
 logger = structlog.get_logger(__name__)
 
 
 def create_container() -> AsyncContainer:
     """Build Dishka async container with all providers."""
-    return make_async_container(
-        InfraProvider(),
-        ServiceProvider(),
-    )
+    return make_async_container(*get_all_providers())
 
 
 def create_dp() -> Dispatcher:
@@ -36,7 +31,7 @@ def create_dp() -> Dispatcher:
 
     Order:
     1. Middleware: error -> logging (outer, on dp.update)
-    2. Routers: dialog first, then auto-discovered handlers
+    2. Routers: auto-discovered from features/
     3. setup_dialogs() after all routers
     """
     dp = Dispatcher(storage=MemoryStorage())
@@ -44,8 +39,7 @@ def create_dp() -> Dispatcher:
     dp.update.outer_middleware(TelegramErrorMiddleware())
     dp.update.outer_middleware(LoggingContextMiddleware())
 
-    dp.include_router(manager_dialog)
-    for router in get_all_routers():
+    for router in auto_discover():
         dp.include_router(router)
 
     setup_dialogs(dp)

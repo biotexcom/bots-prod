@@ -11,7 +11,7 @@ from dishka import Provider, Scope, make_async_container, provide
 from dishka.integrations.aiogram import setup_dishka
 
 from call_bot.errors import ImportValidationError
-from call_bot.handlers.admin.upload import admin_router
+from call_bot.features.admin_upload import setup as setup_admin_upload
 from call_bot.services.import_service import ImportService
 from call_bot.services.results import ImportResult
 from tests.mock_server import MockTelegramBot
@@ -59,11 +59,10 @@ def holder() -> MockHolder:
 async def dp(holder: MockHolder) -> AsyncIterator[Dispatcher]:
     """Create dispatcher with admin router and test DI."""
     dp = Dispatcher(storage=MemoryStorage())
-    dp.include_router(admin_router)
+    dp.include_router(setup_admin_upload())
     container = make_async_container(_MockProvider(holder))
     setup_dishka(container=container, router=dp, auto_inject=True)
     yield dp
-    admin_router._parent_router = None
     await container.close()
 
 

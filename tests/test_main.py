@@ -1,23 +1,9 @@
 """Tests for main.py — bot entry point wiring."""
 
-from collections.abc import Iterator
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from aiogram import Dispatcher
-
-from call_bot.dialogs.manager import manager_dialog
-from call_bot.handlers.admin.upload import admin_router
-from call_bot.handlers.manager.start import manager_router
-
-
-@pytest.fixture(autouse=True)
-def _detach_routers() -> Iterator[None]:
-    """Detach routers after each test so they can be reattached."""
-    yield
-    manager_dialog._parent_router = None
-    manager_router._parent_router = None
-    admin_router._parent_router = None
 
 
 class TestCreateDispatcher:
@@ -42,21 +28,21 @@ class TestCreateDispatcher:
 
         dp = create_dp()
         router_names = [r.name for r in dp.chain_tail]
-        assert any("manager" in (name or "") for name in router_names)
+        assert "manager_dialog" in router_names
 
     def test_includes_admin_router(self) -> None:
         from main import create_dp
 
         dp = create_dp()
         router_names = [r.name for r in dp.chain_tail]
-        assert "admin" in router_names
+        assert "admin_upload" in router_names
 
-    def test_includes_manager_router(self) -> None:
+    def test_includes_manager_start_router(self) -> None:
         from main import create_dp
 
         dp = create_dp()
         router_names = [r.name for r in dp.chain_tail]
-        assert "manager" in router_names
+        assert "manager_start" in router_names
 
     def test_has_outer_middleware(self) -> None:
         from main import create_dp
