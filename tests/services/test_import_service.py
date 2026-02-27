@@ -1,9 +1,17 @@
 """Tests for ImportService — Phase 11 rework."""
 
+from unittest.mock import AsyncMock
+
 import pytest
 
 from call_bot.errors import ImportValidationError
-from call_bot.services.import_service import _decode, _parse_csv, _validate_rows
+from call_bot.services.import_service import (
+    ImportService,
+    _decode,
+    _parse_csv,
+    _validate_rows,
+)
+from call_bot.services.results import ImportResult
 
 
 class TestDecode:
@@ -170,3 +178,97 @@ class TestValidateRows:
     def test_phone_normalized_to_e164(self) -> None:
         result = _validate_rows(["phone"], [["901234567"]])
         assert result[0]["phone"].startswith("+998")
+
+
+def _csv_bytes(lines: list[str], encoding: str = "utf-8") -> bytes:
+    return "\n".join(lines).encode(encoding)
+
+
+class TestImportService:
+    @pytest.mark.asyncio
+    async def test_full_import(self) -> None:
+        reader = AsyncMock()
+        writer = AsyncMock()
+        reader.get_existing_phones.return_value = set()
+        writer.bulk_insert.return_value = 2
+        service = ImportService(reader=reader, writer=writer)
+
+        content = _csv_bytes(
+            ["phone,name", "+998901234567,Anna", "+998901234568,Maria"],
+        )
+        result = await service.import_csv(content)
+
+        assert isinstance(result, ImportResult)
+        assert result.total == 2
+        assert result.imported == 2
+        assert result.skipped == 0
+
+    @pytest.mark.asyncio
+    async def test_skips_db_duplicates(self) -> None:
+        reader = AsyncMock()
+        writer = AsyncMock()
+        reader.get_existing_phones.return_value = {"+998901234567"}
+        writer.bulk_insert.return_value = 1
+        service = ImportService(reader=reader, writer=writer)
+
+        content = _csv_bytes(["phone", "+998901234567", "+998901234568"])
+        result = await service.import_csv(content)
+
+        assert result.total == 2
+        assert result.imported == 1
+        assert result.skipped == 1
+
+    @pytest.mark.asyncio
+    async def test_all_duplicates_in_db(self) -> None:
+        reader = AsyncMock()
+        writer = AsyncMock()
+        reader.get_existing_phones.return_value = {"+998901234567"}
+        service = ImportService(reader=reader, writer=writer)
+
+        content = _csv_bytes(["phone", "+998901234567"])
+        result = await service.import_csv(content)
+
+        assert result.imported == 0
+        assert result.skipped == 1
+        writer.bulk_insert.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_windows_1251_encoding(self) -> None:
+        reader = AsyncMock()
+        writer = AsyncMock()
+        reader.get_existing_phones.return_value = set()
+        writer.bulk_insert.return_value = 1
+        service = ImportService(reader=reader, writer=writer)
+
+        content = _csv_bytes(
+            ["phone,name", "+998901234567,Анна"],
+            encoding="windows-1251",
+        )
+        result = await service.import_csv(content)
+
+        assert result.imported == 1
+
+    @pytest.mark.asyncio
+    async def test_semicolon_delimiter(self) -> None:
+        reader = AsyncMock()
+        writer = AsyncMock()
+        reader.get_existing_phones.return_value = set()
+        writer.bulk_insert.return_value = 1
+        service = ImportService(reader=reader, writer=writer)
+
+        content = _csv_bytes(["phone;name", "+998901234567;Anna"])
+        result = await service.import_csv(content)
+
+        assert result.imported == 1
+
+    @pytest.mark.asyncio
+    async def test_fail_fast_raises_not_collects(self) -> None:
+        reader = AsyncMock()
+        writer = AsyncMock()
+        service = ImportService(reader=reader, writer=writer)
+
+        content = _csv_bytes(["phone,age", "+998901234567,abc"])
+        with pytest.raises(ImportValidationError, match="age"):
+            await service.import_csv(content)
+
+        writer.bulk_insert.assert_not_awaited()

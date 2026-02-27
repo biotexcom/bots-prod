@@ -80,9 +80,8 @@ def _parse_csv(text: str) -> tuple[list[str], list[list[str]]]:
     try:
         dialect = csv.Sniffer().sniff(text, delimiters=",;")
     except csv.Error:
-        raise _error(
-            "Не удалось разобрать CSV — проверьте формат файла",
-        ) from None
+        # Single-column CSV or no recognizable delimiter — default to comma
+        dialect = csv.excel
 
     reader = csv.reader(io.StringIO(text), dialect)
     all_rows = list(reader)
