@@ -12,6 +12,7 @@ from call_bot.states.manager import ManagerSG
 
 
 async def batch_list_getter_impl(
+    *,
     batch_service: BatchService,
 ) -> dict[str, object]:
     """Load batch of contacts for the list window (pure logic)."""
@@ -33,7 +34,7 @@ async def batch_list_getter(
     **_kwargs: object,
 ) -> dict[str, object]:
     """DI-wired getter for aiogram-dialog Window."""
-    return await batch_list_getter_impl(batch_service)
+    return await batch_list_getter_impl(batch_service=batch_service)
 
 
 async def on_contact_selected(
