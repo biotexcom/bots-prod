@@ -32,7 +32,7 @@ class TestManagerTemplates:
             height=170,
             weight=60,
             children_count=1,
-            has_cesarean=False,
+            cesarean_count="0",
             blood_type="II+",
         )
         assert "+79001234567" in result
@@ -49,7 +49,7 @@ class TestManagerTemplates:
             height=None,
             weight=None,
             children_count=None,
-            has_cesarean=None,
+            cesarean_count=None,
             blood_type=None,
         )
         assert "+79001234567" in result
@@ -63,7 +63,7 @@ class TestManagerTemplates:
             height=None,
             weight=None,
             children_count=None,
-            has_cesarean=None,
+            cesarean_count=None,
             blood_type=None,
         )
         # Should not contain labels for None fields

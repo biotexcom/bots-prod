@@ -27,7 +27,7 @@ class ManagerTemplates:
         height: int | None,
         weight: int | None,
         children_count: int | None,
-        has_cesarean: bool | None,
+        cesarean_count: str | None,
         blood_type: str | None,
     ) -> str:
         lines: list[str] = [_HEADER]
@@ -44,9 +44,8 @@ class ManagerTemplates:
             lines.append(f"\u2696\ufe0f Вес: {weight} кг")
         if children_count is not None:
             lines.append(f"\U0001f476 Детей: {children_count}")
-        if has_cesarean is not None:
-            text = "Да" if has_cesarean else "Нет"
-            lines.append(f"\U0001f3e5 Кесарево: {text}")
+        if cesarean_count is not None:
+            lines.append(f"\U0001f3e5 Кесарево: {cesarean_count}")
         if blood_type is not None:
             lines.append(f"\U0001fa78 Группа крови: {blood_type}")
         return "\n".join(lines)

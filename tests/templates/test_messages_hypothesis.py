@@ -6,7 +6,7 @@ from call_bot.templates.messages import ManagerTemplates
 from tests.strategies import (
     ages,
     blood_types,
-    booleans_or_none,
+    cesarean_counts,
     children_counts,
     cities,
     heights,
@@ -28,7 +28,7 @@ class TestContactCardProperties:
             height=None,
             weight=None,
             children_count=None,
-            has_cesarean=None,
+            cesarean_count=None,
             blood_type=None,
         )
         assert phone in result
@@ -41,7 +41,7 @@ class TestContactCardProperties:
         height=heights,
         weight=weights,
         children_count=children_counts,
-        has_cesarean=booleans_or_none,
+        cesarean_count=cesarean_counts,
         blood_type=blood_types,
     )
     @settings(max_examples=50)
@@ -54,7 +54,7 @@ class TestContactCardProperties:
         height: int | None,
         weight: int | None,
         children_count: int | None,
-        has_cesarean: bool | None,
+        cesarean_count: str | None,
         blood_type: str | None,
     ) -> None:
         result = ManagerTemplates.contact_card(
@@ -65,7 +65,7 @@ class TestContactCardProperties:
             height=height,
             weight=weight,
             children_count=children_count,
-            has_cesarean=has_cesarean,
+            cesarean_count=cesarean_count,
             blood_type=blood_type,
         )
         assert isinstance(result, str)
@@ -77,7 +77,7 @@ class TestContactCardProperties:
         height=heights,
         weight=weights,
         children_count=children_counts,
-        has_cesarean=booleans_or_none,
+        cesarean_count=cesarean_counts,
         blood_type=blood_types,
     )
     @settings(max_examples=50)
@@ -88,7 +88,7 @@ class TestContactCardProperties:
         height: int | None,
         weight: int | None,
         children_count: int | None,
-        has_cesarean: bool | None,
+        cesarean_count: str | None,
         blood_type: str | None,
     ) -> None:
         result = ManagerTemplates.contact_card(
@@ -99,13 +99,12 @@ class TestContactCardProperties:
             height=height,
             weight=weight,
             children_count=children_count,
-            has_cesarean=has_cesarean,
+            cesarean_count=cesarean_count,
             blood_type=blood_type,
         )
-        # Labels appear iff field is not None
         assert ("Возраст:" in result) == (age is not None)
         assert ("Рост:" in result) == (height is not None)
         assert ("Вес:" in result) == (weight is not None)
         assert ("Детей:" in result) == (children_count is not None)
-        assert ("Кесарево:" in result) == (has_cesarean is not None)
+        assert ("Кесарево:" in result) == (cesarean_count is not None)
         assert ("Группа крови:" in result) == (blood_type is not None)
