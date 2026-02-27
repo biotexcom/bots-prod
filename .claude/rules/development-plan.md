@@ -1,5 +1,5 @@
 # Development Plan — Status Tracker
-## Current Phase: Phase 11 — Import service rework
+## Current Phase: Phase 12 — i18n + templates
 Source: `call-bot-architecture-plan.md`
 ## Completed Phases (core MVP)
 
@@ -22,7 +22,7 @@ Source: `call-bot-architecture-plan.md`
 | 8 | Manager model + repo + migration | done (ff62ccc) | ManagerRole enum, Manager model, manager_repo, 003_managers.sql, ManagerReader protocol |
 | 9 | Contact rework | done (6c1aa44) | cesarean_count вместо has_cesarean, 004_cesarean_count.sql, обновить model/repo/service |
 | 10 | Config + cleanup old code | done (4527d3e) | OwnerFilter(ManagerReader) вместо AdminFilter, owner_group_id/owner_thread_id/bot_lang в Settings, удалить AdminSG |
-| 11 | Import service rework | not started | phonenumbers, 21 проверка (fail fast), enums (blood_type, city, cesarean_count), csv.Sniffer, кодировка |
+| 11 | Import service rework | done (fbe0cc1) | phonenumbers, 21 проверка (fail fast), enums (blood_type, city, cesarean_count), csv.Sniffer, кодировка |
 | 12 | i18n + templates | not started | i18n.py (_t, _plural_ru, _plural_uz), split messages.py → per-feature templates.py, templates/bot_description.py |
 | 13 | Topic module | not started | features/topic/ — callbacks, menu, ensure_menu, handlers, TopicAccessMiddleware на свой роутер |
 | 14 | Manager access + cleanup handler | not started | features/manager_access/ + features/cleanup/ — middleware на свой роутер |

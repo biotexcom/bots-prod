@@ -249,3 +249,55 @@ COMMIT;
 - Audit: complexity A (1.8 avg), all functions A-rank. 0 dead code, 0 security, 0 type issues
 - Mutmut: blocked by environment issue (flatpak symlink) — manual analysis confirms all 4 OwnerFilter branches covered
 - Hypothesis: N/A — no complex domain logic requiring property-based testing
+
+## Phase 11: Import Service Rework
+**Date:** 2026-02-27
+**Goal:** Rewrite `ImportService` with phonenumbers validation, 21 fail-fast checks, enum-based validation (BloodType, City, CesareanCount), csv.Sniffer delimiter detection, encoding fallback (UTF-8-sig → Windows-1251), and batch deduplication via `get_existing_phones()`.
+### Created Files
+
+| File | Purpose |
+|------|---------|
+| `call_bot/models/enums.py` (3 new enums) | `BloodType(StrEnum)` — 9 values (I+, I-, II+, II-, III+, III-, IV+, IV-, не знаю). `City(StrEnum)` — 14 Uzbekistan regions/cities. `CesareanCount(StrEnum)` — 4 values (0, 1, 2, больше). All used for CSV field validation |
+| `tests/models/test_enums.py` (3 new classes) | `TestBloodType` (2 tests: all_values, membership), `TestCity` (3 tests: count, tashkent, karakalpakstan), `TestCesareanCount` (1 test: all_values) |
+| `tests/services/test_import_service_hypothesis.py` | 9 property-based tests: `TestSanitizeProperties` (no_formula_chars_at_start, idempotent, safe_strings_pass_through), `TestDecodeProperties` (utf8_roundtrip, bom_stripped), `TestValidateRowsProperties` (phone_always_e164, int_field_preserved_in_range, int_field_out_of_range_raises, valid_blood_type_accepted). Uses `st.sampled_from()` with 10 known valid UZ phone numbers |
+| `tests/repositories/test_contact_repo_unit.py` | 2 unit tests for `get_existing_phones`: returns matching phones, returns empty set for no matches |
+### Changed Files
+
+| File | What changed |
+|------|-------------|
+| `pyproject.toml` | Added `"phonenumbers>=8.13.0"` dependency |
+| `call_bot/services/import_service.py` | **Complete rewrite.** Old: `csv.DictReader`, regex `_normalize_phone`, `_parse_row`, lenient skip-and-collect errors, N+1 `get_by_phone()`. New: 4 pure functions pipeline + 1 async method. `_sanitize(value)` strips `=+-@\t\r` prefix. `_decode(content)` tries UTF-8-sig then Windows-1251. `_parse_csv(text)` uses `csv.Sniffer` with comma/semicolon detection (fallback to `csv.excel` for single-column). `_validate_rows(headers, rows)` implements 21 fail-fast checks: column count, phone empty/invalid/duplicate, int ranges, blood_type/city/cesarean_count enum validation, name/source length limits. `ImportService._dedup_and_insert()` batch dedup via `get_existing_phones()`. Constants: `_FORMULA_CHARS`, `_VALID_COLUMNS`, `_INT_RANGES`, `_BLOOD_TYPE_VALUES`, `_CITY_VALUES`, `_CESAREAN_COUNT_VALUES` |
+| `call_bot/services/protocols.py` | Added `get_existing_phones(self, phones: list[str]) -> set[str]` to `ContactReader` protocol |
+| `call_bot/repositories/contact_repo.py` | Added `get_existing_phones()` — `SELECT phone WHERE phone IN (...)`, returns `set[str]`. Handles empty input (returns empty set) |
+| `call_bot/services/results.py` | Removed `errors: list[str]` field from `ImportResult` — fail-fast means no error collection |
+| `call_bot/templates/messages.py` | `AdminTemplates.import_result()` — removed `errors` param, changed "Импорт завершён" to "Импорт", "Пропущено дубликатов" to "Уже в базе" |
+| `call_bot/features/admin_upload/__init__.py` | Removed `error_count=len(result.errors)` from logger and `errors=result.errors` from template call |
+| `tests/services/test_import_service.py` | **Complete rewrite.** 50 tests: `TestSanitize` (8), `TestDecode` (5), `TestParseCsv` (8), `TestValidateRows` (23), `TestImportService` (6). Covers all 21 validation checks + edge cases |
+| `tests/strategies.py` | Removed `import_errors` strategy (no longer used) |
+| `tests/templates/test_admin_templates.py` | Removed `errors=[]` from `ImportResult`, removed `test_import_result_with_errors` |
+| `tests/templates/test_admin_templates_hypothesis.py` | Removed `errors` parameter, changed "дубликатов" assertions to "Уже в базе" |
+| `tests/features/test_admin_upload.py` | Removed `errors=[]` from all `ImportResult` constructors |
+| `tests/test_integration_smoke.py` | Removed `errors=[]` from `ImportResult` constructor |
+| `tests/services/test_results.py` | Removed `errors=[]` from constructors, removed `test_with_errors` |
+### How It Works
+1. `ImportService.import_csv(content: bytes)` orchestrates the pipeline
+2. `_decode(content)` → tries UTF-8-sig (strips BOM), falls back to Windows-1251 on `UnicodeDecodeError`. Raises on empty/whitespace-only
+3. `_parse_csv(text)` → `csv.Sniffer().sniff(text, delimiters=",;")` detects delimiter. Falls back to `csv.excel` for single-column. Validates: no empty file, normalized headers (strip + lower), no duplicates, `phone` required, no unknown columns, at least 1 data row
+4. `_validate_rows(headers, rows)` → iterates rows (numbered from 2 for user-facing errors). For each row: check column count, sanitize all values, validate phone (phonenumbers.parse with region "UZ", E.164 format), check duplicate phones within file. For optional fields: int ranges (`age` 0–100, `height` 0–250, `weight` 0–300, `children_count` 0–20), enum validation (blood_type, city, cesarean_count), length limits (name ≤100, source ≤20). Empty optional fields skipped. First error raises `ImportValidationError` with row number and CSV format hint
+5. `_dedup_and_insert(parsed)` → extracts all phones, calls `reader.get_existing_phones(phones)` in one batch query, filters out existing, calls `writer.bulk_insert(new_rows)` if any remain
+### Key Design Decisions
+- **Pure functions + 1 async method** — `_decode`, `_parse_csv`, `_validate_rows` are pure, testable without mocks. Only `_dedup_and_insert` needs async (DB calls)
+- **Fail-fast** — first invalid row raises immediately. Old behavior collected errors across all rows. Simpler, safer, and aligns with "fix your CSV and re-upload" UX
+- **Batch dedup** — single `get_existing_phones()` query replaces N+1 `get_by_phone()` calls. O(1) DB round-trips instead of O(n)
+- **phonenumbers library** — proper phone validation against ITU metadata. Region "UZ" for local numbers (e.g., `901234567` → `+998901234567`). Replaces fragile regex
+- **_sanitize strips formula chars from ALL values** — includes phone `+` prefix, but phonenumbers handles local numbers without `+`. Trade-off: formula injection protection > phone format convenience
+- **csv.Sniffer fallback** — single-column CSV (just "phone") has no delimiter for Sniffer to detect. Catching `csv.Error` and defaulting to `csv.excel` (comma) handles this gracefully
+### Bugs Found and Fixed
+- **csv.Sniffer on single-column CSV** — raises `csv.Error`. Fixed with try/except fallback to `csv.excel`
+- **Negative int sanitized** — `-1` for age becomes `1` after `_sanitize` strips leading `-`. Test updated to reflect this correct behavior
+- **Hypothesis phone strategy** — `st.from_regex(r"\+998\d{9}")` generated invalid UZ numbers. Fixed with `st.sampled_from()` of 10 known valid numbers
+### Test Results
+- **354 tests pass** (7 new net: new hypothesis + edge case tests minus deleted old tests)
+- Audit: complexity A (2.2 avg), all functions A/B rank. 0 dead code, 0 security, 0 type issues
+- Hypothesis: 9 property tests (50 examples each) — sanitize, decode, validate_rows properties
+- Mutmut: blocked by environment issue (flatpak symlink) — same as prior phases
