@@ -3,7 +3,7 @@
 import pytest
 
 from call_bot.errors import ImportValidationError
-from call_bot.services.import_service import _decode, _parse_csv
+from call_bot.services.import_service import _decode, _parse_csv, _validate_rows
 
 
 class TestDecode:
@@ -65,3 +65,108 @@ class TestParseCsv:
     def test_broken_csv(self) -> None:
         with pytest.raises(ImportValidationError):
             _parse_csv("just some random text without any structure")
+
+
+class TestValidateRows:
+    def test_valid_minimal(self) -> None:
+        headers = ["phone"]
+        rows = [["+998901234567"]]
+        result = _validate_rows(headers, rows)
+        assert len(result) == 1
+        assert result[0]["phone"] == "+998901234567"
+
+    def test_valid_full(self) -> None:
+        headers = [
+            "phone", "name", "city", "age", "height", "weight",
+            "children_count", "cesarean_count", "blood_type", "source",
+        ]
+        rows = [[
+            "+998901234567", "Anna", "Ташкент", "25", "170", "60",
+            "2", "1", "I+", "web",
+        ]]
+        result = _validate_rows(headers, rows)
+        assert result[0]["name"] == "Anna"
+        assert result[0]["age"] == 25
+        assert result[0]["city"] == "Ташкент"
+
+    def test_wrong_column_count(self) -> None:
+        with pytest.raises(ImportValidationError, match="Строка 2"):
+            _validate_rows(["phone", "name"], [["+998901234567"]])
+
+    def test_empty_phone(self) -> None:
+        with pytest.raises(ImportValidationError, match="phone пуст"):
+            _validate_rows(["phone"], [[""]])
+
+    def test_invalid_phone(self) -> None:
+        with pytest.raises(ImportValidationError, match="phone"):
+            _validate_rows(["phone"], [["not-a-phone"]])
+
+    def test_duplicate_phone_in_file(self) -> None:
+        with pytest.raises(ImportValidationError, match="дубл"):
+            _validate_rows(["phone"], [["+998901234567"], ["+998901234567"]])
+
+    def test_int_field_not_number(self) -> None:
+        with pytest.raises(ImportValidationError, match="age"):
+            _validate_rows(["phone", "age"], [["+998901234567", "abc"]])
+
+    def test_int_field_fractional(self) -> None:
+        with pytest.raises(ImportValidationError, match="age"):
+            _validate_rows(["phone", "age"], [["+998901234567", "25.5"]])
+
+    def test_int_field_out_of_range(self) -> None:
+        with pytest.raises(ImportValidationError, match=r"age.*0\u2013100"):
+            _validate_rows(["phone", "age"], [["+998901234567", "150"]])
+
+    def test_invalid_blood_type(self) -> None:
+        with pytest.raises(ImportValidationError, match="blood_type"):
+            _validate_rows(
+                ["phone", "blood_type"],
+                [["+998901234567", "V+"]],
+            )
+
+    def test_invalid_city(self) -> None:
+        with pytest.raises(ImportValidationError, match="city"):
+            _validate_rows(
+                ["phone", "city"],
+                [["+998901234567", "Москва"]],
+            )
+
+    def test_invalid_cesarean_count(self) -> None:
+        with pytest.raises(ImportValidationError, match="cesarean_count"):
+            _validate_rows(
+                ["phone", "cesarean_count"],
+                [["+998901234567", "3"]],
+            )
+
+    def test_name_too_long(self) -> None:
+        with pytest.raises(ImportValidationError, match="name.*100"):
+            _validate_rows(
+                ["phone", "name"],
+                [["+998901234567", "A" * 101]],
+            )
+
+    def test_source_too_long(self) -> None:
+        with pytest.raises(ImportValidationError, match="source.*20"):
+            _validate_rows(
+                ["phone", "source"],
+                [["+998901234567", "x" * 21]],
+            )
+
+    def test_sanitizes_formula_injection(self) -> None:
+        result = _validate_rows(
+            ["phone", "name"],
+            [["+998901234567", "=SUM(A1)"]],
+        )
+        assert not result[0]["name"].startswith("=")
+
+    def test_empty_optional_fields_skipped(self) -> None:
+        result = _validate_rows(
+            ["phone", "name", "age"],
+            [["+998901234567", "", ""]],
+        )
+        assert "name" not in result[0]
+        assert "age" not in result[0]
+
+    def test_phone_normalized_to_e164(self) -> None:
+        result = _validate_rows(["phone"], [["901234567"]])
+        assert result[0]["phone"].startswith("+998")
