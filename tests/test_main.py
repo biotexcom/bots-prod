@@ -58,6 +58,8 @@ class TestMain:
         mock_dp.start_polling = AsyncMock()
         mock_dp.shutdown = MagicMock()
         mock_dp.shutdown.register = MagicMock()
+        mock_dp.startup = MagicMock()
+        mock_dp.startup.register = MagicMock()
 
         with (
             patch("main.create_dp", return_value=mock_dp),

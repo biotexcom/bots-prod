@@ -48,3 +48,9 @@ aware_datetimes = st.datetimes(
     max_value=datetime(2030, 1, 1),
     timezones=st.just(UTC),
 )
+
+# Topic template strategies
+import_totals = st.integers(min_value=0, max_value=100_000)
+import_imported = st.integers(min_value=0, max_value=100_000)
+import_skipped = st.integers(min_value=0, max_value=100_000)
+bot_usernames = st.from_regex(r"[a-z][a-z0-9_]{4,31}bot", fullmatch=True)

@@ -24,10 +24,11 @@ class TestAutoDiscover:
         assert "admin_upload" in names
         assert "manager_dialog" in names
         assert "manager_start" in names
+        assert "topic" in names
 
-    def test_exactly_three_routers(self) -> None:
+    def test_exactly_four_routers(self) -> None:
         routers = auto_discover()
-        assert len(routers) == 3
+        assert len(routers) == 4
 
     def test_cleanup_would_be_last(self) -> None:
         """Verify PRIORITY ordering: cleanup (if present) comes last."""

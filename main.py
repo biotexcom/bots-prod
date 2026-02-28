@@ -7,12 +7,14 @@ from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 from aiogram.fsm.storage.memory import MemoryStorage
+from aiogram.fsm.strategy import FSMStrategy
 from aiogram_dialog import setup_dialogs
 from dishka import make_async_container
 from dishka.integrations.aiogram import setup_dishka
 
 from call_bot.config import get_settings
 from call_bot.features import auto_discover
+from call_bot.features.topic.provide_menu import provide_menu
 from call_bot.logging_config import setup_logging
 from call_bot.middleware import get_global_middleware
 from call_bot.providers import get_all_providers
@@ -22,7 +24,10 @@ logger = structlog.get_logger(__name__)
 
 def create_dp() -> Dispatcher:
     """Build Dispatcher with middleware, routers, and dialog setup."""
-    dp = Dispatcher(storage=MemoryStorage())
+    dp = Dispatcher(
+        storage=MemoryStorage(),
+        fsm_strategy=FSMStrategy.USER_IN_TOPIC,
+    )
     for mw in get_global_middleware():
         dp.update.outer_middleware(mw)
     for router in auto_discover():
@@ -46,6 +51,11 @@ async def main() -> None:
         token=settings.bot_token,
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
     )
+
+    async def _on_startup() -> None:
+        await provide_menu(bot)
+
+    dp.startup.register(_on_startup)
     await dp.start_polling(bot)
 
 
