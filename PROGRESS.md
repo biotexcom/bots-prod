@@ -144,3 +144,38 @@
 - Audit: complexity A (2.09 avg), `TopicAccessMiddleware.__call__` C(15) acceptable for middleware. 0 dead code, 0 security
 - Hypothesis: 3 property tests (import_result, import_error, manager_link)
 - Mutmut: blocked by environment issue (flatpak symlink)
+
+## Phase 13.5: Topic Refactoring — Sub-Routers per Flow
+**Date:** 2026-02-28
+**Goal:** Split monolith `handlers.py` into `handlers/` package with separate Router per flow. Each flow creates a fresh router via factory function to avoid aiogram's singleton re-attach issue.
+### Created Files
+
+| File | Purpose |
+|------|---------|
+| `call_bot/features/topic/handlers/__init__.py` | `register_all(router)` — includes all sub-routers via `create_*_router()` factories, registers error handler on parent |
+| `call_bot/features/topic/handlers/upload.py` | `create_router() -> Router("topic_upload")` — on_upload, on_csv_received, on_non_csv_in_upload |
+| `call_bot/features/topic/handlers/clear.py` | `create_router() -> Router("topic_clear")` — on_clear |
+| `call_bot/features/topic/handlers/add_manager.py` | `create_router() -> Router("topic_add_manager")` — on_add_manager, on_manager_id_entered |
+| `call_bot/features/topic/errors.py` | `topic_error_handler` — catches `ImportValidationError`, registered on parent router |
+| `call_bot/features/topic/states.py` | `TopicSG(StatesGroup)` — `waiting_csv`, `waiting_manager_id` (extracted from old `_TopicSG`) |
+### Deleted Files
+
+| File | Reason |
+|------|--------|
+| `call_bot/features/topic/handlers.py` | Monolith replaced by `handlers/` package |
+### Changed Files
+
+| File | What changed |
+|------|-------------|
+| `call_bot/features/topic/__init__.py` | `register_handlers(router)` → `register_all(router)` import |
+### How It Works
+1. `setup()` creates parent Router with `TopicAccessMiddleware`
+2. `register_all(router)` calls `create_upload_router()`, `create_clear_router()`, `create_add_manager_router()` — each returns fresh Router instance
+3. Sub-routers included into parent via `router.include_router()` — inherit parent's middleware
+4. Error handler registered on parent router — catches errors from all sub-routers
+5. Factory pattern (`create_router()`) instead of module-level singletons — allows multiple `setup()` calls in tests without "Router is already attached" error
+### Key Design Decision
+- **Factory functions, not module-level routers** — aiogram Router can only be attached to one parent. Module-level `upload_router = Router()` breaks when `setup()` called multiple times (e.g. in test fixtures). `create_router()` returns fresh instance each time
+### Test Results
+- **466 tests pass** (no changes to tests — imports via `setup_topic` unchanged)
+- Audit: complexity A (1.4 avg). 0 dead code, 0 security
