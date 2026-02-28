@@ -51,6 +51,45 @@ class TestCreateDispatcher:
         assert len(dp.update.outer_middleware) >= 2
 
 
+class TestSetupBotInfo:
+    @pytest.mark.asyncio
+    async def test_sets_bot_name(self) -> None:
+        from main import _setup_bot_info
+
+        mock_bot = AsyncMock()
+        await _setup_bot_info(mock_bot)
+        mock_bot.set_my_name.assert_called_once()
+        assert mock_bot.set_my_name.call_args[0][0] == "Call Bot"
+
+    @pytest.mark.asyncio
+    async def test_sets_description(self) -> None:
+        from main import _setup_bot_info
+
+        mock_bot = AsyncMock()
+        await _setup_bot_info(mock_bot)
+        mock_bot.set_my_description.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_sets_short_description(self) -> None:
+        from main import _setup_bot_info
+
+        mock_bot = AsyncMock()
+        await _setup_bot_info(mock_bot)
+        mock_bot.set_my_short_description.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_sets_commands(self) -> None:
+        from main import _setup_bot_info
+
+        mock_bot = AsyncMock()
+        await _setup_bot_info(mock_bot)
+        mock_bot.set_my_commands.assert_called_once()
+        cmds = mock_bot.set_my_commands.call_args[0][0]
+        commands = [c.command for c in cmds]
+        assert "start" in commands
+        assert "help" in commands
+
+
 class TestMain:
     @pytest.mark.asyncio
     async def test_calls_start_polling(self) -> None:

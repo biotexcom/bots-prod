@@ -8,6 +8,7 @@ from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.fsm.strategy import FSMStrategy
+from aiogram.types import BotCommand
 from aiogram_dialog import setup_dialogs
 from dishka import make_async_container
 from dishka.integrations.aiogram import setup_dishka
@@ -18,8 +19,24 @@ from call_bot.features.topic.provide_menu import provide_menu
 from call_bot.logging_config import setup_logging
 from call_bot.middleware import get_global_middleware
 from call_bot.providers import get_all_providers
+from call_bot.templates.bot_description import BotDescriptionTemplates
 
 logger = structlog.get_logger(__name__)
+
+
+async def _setup_bot_info(bot: Bot) -> None:
+    """Set bot name, description, and commands at startup."""
+    await bot.set_my_name(BotDescriptionTemplates.bot_name())
+    await bot.set_my_description(BotDescriptionTemplates.bot_description())
+    await bot.set_my_short_description(BotDescriptionTemplates.short_description())
+    await bot.set_my_commands(
+        [
+            BotCommand(
+                command="start", description=BotDescriptionTemplates.cmd_start()
+            ),
+            BotCommand(command="help", description=BotDescriptionTemplates.cmd_help()),
+        ]
+    )
 
 
 def create_dp() -> Dispatcher:
@@ -54,6 +71,7 @@ async def main() -> None:
 
     async def _on_startup() -> None:
         await provide_menu(bot)
+        await _setup_bot_info(bot)
 
     dp.startup.register(_on_startup)
     await dp.start_polling(bot)

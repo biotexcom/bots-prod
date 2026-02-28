@@ -37,18 +37,30 @@ class ManagerTemplates:
             uz="Бу ботда ёзиш мумкин эмас",
         )
 
-    # --- Start handler ---
+    # --- Help handler ---
 
     @staticmethod
-    def instruction() -> str:
+    def help_instruction() -> str:
         return _t(
             ru=(
-                "Добро пожаловать! Нажмите кнопку ниже, "
-                "чтобы получить список контактов для обзвона."
+                "Как работать с ботом:\n\n"
+                "1. Нажмите /start — вы получите список из 10 контактов\n"
+                "2. Нажмите на номер контакта — откроется анкета\n"
+                "3. Нажмите кнопку \U0001f4de — начнётся звонок\n"
+                "4. После разговора нажмите «Результат»\n"
+                "5. Отметьте: «Дозвонился» или «Не дозвонился»\n"
+                "6. Бот вернёт вас к списку\n"
+                "7. Когда все контакты обработаны — нажмите «Получить новый список»"
             ),
             uz=(
-                "Xush kelibsiz! Qo'ng'iroq uchun kontaktlar "
-                "ro'yxatini olish uchun quyidagi tugmani bosing."
+                "Bot bilan ishlash:\n\n"
+                "1. /start bosing — 10 ta kontakt ro\u2018yxati chiqadi\n"
+                "2. Kontakt raqamini bosing — anketa ochiladi\n"
+                "3. \U0001f4de tugmasini bosing — qo\u2018ng\u2018iroq boshlanadi\n"
+                "4. Suhbatdan so\u2018ng «Natija» tugmasini bosing\n"
+                "5. Belgilang: «Javob berdi» yoki «Javob bermadi»\n"
+                "6. Bot sizni ro\u2018yxatga qaytaradi\n"
+                "7. Barcha kontaktlar tugagach — «Yangi ro\u2018yxat olish» bosing"
             ),
         )
 

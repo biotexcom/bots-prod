@@ -33,14 +33,6 @@ class TestManagerTemplates:
         assert len(result) > 0
 
     @pytest.mark.parametrize("lang", ["ru", "uz"])
-    def test_instruction(self, lang: str) -> None:
-        settings = type("S", (), {"bot_lang": lang})()
-        with patch("call_bot.i18n.get_settings", return_value=settings):
-            result = ManagerTemplates.instruction()
-        assert isinstance(result, str)
-        assert len(result) > 0
-
-    @pytest.mark.parametrize("lang", ["ru", "uz"])
     def test_batch_header(self, lang: str) -> None:
         settings = type("S", (), {"bot_lang": lang})()
         with patch("call_bot.i18n.get_settings", return_value=settings):
@@ -98,3 +90,11 @@ class TestManagerTemplates:
             result = ManagerTemplates.call_result_saved(reached=reached)
         assert isinstance(result, str)
         assert len(result) > 0
+
+    @pytest.mark.parametrize("lang", ["ru", "uz"])
+    def test_help_instruction(self, lang: str) -> None:
+        settings = type("S", (), {"bot_lang": lang})()
+        with patch("call_bot.i18n.get_settings", return_value=settings):
+            result = ManagerTemplates.help_instruction()
+        assert isinstance(result, str)
+        assert "/start" in result
