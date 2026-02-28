@@ -23,6 +23,7 @@ call_bot/
   errors.py                      # CallBotError hierarchy
   logging_config.py              # setup_logging(json_logs=bool)
   common/constants.py            # BATCH_SIZE, DB_SCHEMA
+  common/schedule_delete.py      # Shared schedule_delete() — auto-delete after delay
   models/contact.py              # Contact(BaseModel, frozen)
   models/enums.py                # ManagerRole(StrEnum)
   models/manager.py              # Manager(BaseModel, frozen)
@@ -48,11 +49,22 @@ call_bot/
     logging_context.py           # LoggingContextMiddleware
   features/
     __init__.py                  # auto_discover() -> list[Router]
-    manager_dialog/              # setup() -> Dialog with 3 windows
-      windows/batch_list.py      # batch list getter + widget
-      windows/contact_card.py    # contact card getter + widget
-      windows/call_result.py     # call result on_click handlers
-    manager_start/               # setup() -> Router with /start handler
+    manager/                     # Manager private chat (Phase 14)
+      __init__.py                # setup() → Router + ManagerAccessMiddleware + Dialog
+      states.py                  # ManagerSG (batch_list, contact_card, call_result)
+      templates.py               # ManagerTemplates — access + filter + dialog + start
+      middleware/
+        access.py                # ManagerAccessMiddleware + TTLCache (на родителе)
+        content_filter.py        # ContentFilterMiddleware (на dialog sub-router)
+      handlers/
+        __init__.py              # register_all(router) — ПОРЯДОК ВАЖЕН: start_router ДО dialog
+        start.py                 # /start → dialog_manager.start()
+      dialog/
+        __init__.py              # create_dialog() → Dialog (3 windows) + ContentFilterMiddleware
+        windows/
+          batch_list.py          # batch list getter + widget
+          contact_card.py        # contact card getter + widget
+          call_result.py         # call result on_click handlers
     admin_upload/                # setup() -> Router with CSV upload FSM + local _AdminUploadSG
     topic/                       # setup() -> Router with TopicAccessMiddleware + sub-routers
       states.py                  # TopicSG (waiting_csv, waiting_manager_id)
@@ -67,8 +79,7 @@ call_bot/
         add_manager.py           # add_manager_router: on_add_manager, on_manager_id_entered
         errors.py                # topic_error_handler (на общий topic_router)
       services/message_tracker.py # MessageTracker (FSM-based msg ID tracking)
-      middleware/topic_access.py # TopicAccessMiddleware + schedule_delete
+      middleware/topic_access.py # TopicAccessMiddleware (импорт schedule_delete из common/)
   filters/roles.py               # OwnerFilter(ManagerReader)
-  states/manager.py              # ManagerSG
   templates/bot_description.py   # BotDescriptionTemplates (lifecycle texts)
 ```

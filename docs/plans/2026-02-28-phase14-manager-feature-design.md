@@ -4,28 +4,45 @@
 ## Decision
 Merge `manager_start/` + `manager_dialog/` into `features/manager/`. Add two middleware. Drop `cleanup/` — ContentFilterMiddleware replaces it.
 ## Two Middleware
-### ManagerAccessMiddleware
+### ManagerAccessMiddleware (на родительском роутере `manager`)
+- On parent router: `router.message.outer_middleware` + `router.callback_query.outer_middleware`
 - Checks `managers` table via `ManagerReader` protocol
 - `manager is None` -> reply "No access" once (TTLCache 24h, maxsize=10_000), then silent
 - `not manager.is_active` -> reply "Deactivated" once (same TTLCache), then silent
 - Messages are NOT deleted (private chat, no one else sees them)
 - Active manager -> `data["manager"] = manager`, pass to handler
-### ContentFilterMiddleware
-- Runs AFTER ManagerAccessMiddleware (only active managers reach it)
-- `event.content_type not in ALLOWED_CONTENT` -> reply "Text only" -> `schedule_delete()` both after 3s -> block
-- `ALLOWED_CONTENT = frozenset({ContentType.TEXT})`
-- Text -> pass to handler
+### ContentFilterMiddleware (на dialog sub-router)
+- On dialog sub-router ONLY: `dialog_router.message.outer_middleware` (NOT callback_query)
+- /start ловится РАНЬШЕ — handlers/start.py в start_router. До dialog не доходит
+- Любое сообщение дошедшее до dialog = мусор → reply + `schedule_delete()` both after 3s → block
+- Проверка content_type НЕ нужна — блокируется всё
+- callback_query (кнопки диалога) проходят свободно — middleware не на callback_query
+## Sub-router Order (CRITICAL)
+```python
+# setup() в __init__.py
+register_all(router)   # 1. start_router — ловит /start
+router.include_router(dialog)  # 2. dialog — ContentFilterMW блокирует остальное
+```
+Порядок критичен! Если dialog до start_router — /start попадёт в ContentFilterMW и будет удалён.
+## Flow
+```
+/start     → AccessMW ✅ → start_router ловит → ГОТОВО
+Текст      → AccessMW ✅ → start_router не ловит → dialog → ContentFilterMW → удалить
+Фото       → AccessMW ✅ → start_router не ловит → dialog → ContentFilterMW → удалить
+Кнопка     → AccessMW ✅ → dialog обрабатывает (ContentFilterMW не на callback_query)
+Не менеджер → AccessMW ❌ → "нет доступа" (1 раз) → блок
+```
 ## File Structure
 ```
 features/manager/
-  __init__.py               # setup() -> Router + 2 middleware + Dialog
+  __init__.py               # setup() -> Router + AccessMW(parent) + Dialog(+ContentFilterMW)
   states.py                 # ManagerSG (moved from states/manager.py)
   templates.py              # All texts: access + content filter + dialog + start
   middleware/
     access.py               # ManagerAccessMiddleware + TTLCache
-    content_filter.py       # ContentFilterMiddleware
+    content_filter.py       # ContentFilterMiddleware (вешается на dialog, не на parent)
   handlers/
-    __init__.py             # register_all(router)
+    __init__.py             # register_all(router) — start_router ПЕРВЫЙ
     start.py                # /start -> dialog_manager.start()
   dialog/
     __init__.py             # create_dialog() -> Dialog (3 windows)

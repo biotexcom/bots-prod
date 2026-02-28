@@ -4,7 +4,7 @@
 
 **Goal:** Merge `manager_start/` + `manager_dialog/` into unified `features/manager/` with access control and content filtering middleware.
 
-**Architecture:** Two middleware on one router — ManagerAccessMiddleware (DB-driven access check with TTLCache) + ContentFilterMiddleware (block non-text). Same self-contained pattern as `features/topic/`. Shared `schedule_delete()` extracted to `common/`.
+**Architecture:** Two middleware on split routers — ManagerAccessMiddleware on parent (DB-driven access check with TTLCache) + ContentFilterMiddleware on dialog sub-router (block all messages). Sub-router order critical: start_router BEFORE dialog. Same self-contained pattern as `features/topic/`. Shared `schedule_delete()` extracted to `common/`.
 
 **Tech Stack:** aiogram BaseMiddleware, Dishka DI, cachetools TTLCache, structlog
 
@@ -38,24 +38,25 @@ Section 6.6 (Catch-all) — replace with:
 ```markdown
 ### 6.6 ContentFilterMiddleware
 
-Middleware на роутере `features/manager/`, после ManagerAccessMiddleware.
-Фото, видео, стикер, голосовое, документ → "Бу ботда ёзиш мумкин эмас" → оба сообщения удаляются через 3 сек.
-Текст → пропустить к хендлерам.
+Middleware на dialog sub-router внутри `features/manager/` (только message, НЕ callback_query).
+/start ловится раньше (handlers/start.py) — до dialog не доходит.
+Любое сообщение дошедшее до dialog = мусор → "Бу ботда ёзиш мумкин эмас" → оба удаляются через 3 сек.
+Проверка content_type не нужна — блокируется всё.
 
-Отдельной фичи `cleanup/` нет — фильтрация контента внутри `manager/`.
+Отдельной фичи `cleanup/` нет — фильтрация внутри `manager/`.
 ```
 
 Section 9.2 — replace `manager_access/` + `cleanup/` block with:
 ```
 │       ├── manager/                    # Manager private chat (Phase 14)
-│       │   ├── __init__.py             # setup() → Router + 2 middleware + Dialog
+│       │   ├── __init__.py             # setup() → Router + AccessMW(parent) + Dialog(+ContentFilterMW)
 │       │   ├── states.py              # ManagerSG (batch_list, contact_card, call_result)
 │       │   ├── templates.py           # ManagerTemplates — all texts (access + filter + dialog + start)
 │       │   ├── middleware/
-│       │   │   ├── access.py          # ManagerAccessMiddleware + TTLCache
-│       │   │   └── content_filter.py  # ContentFilterMiddleware
+│       │   │   ├── access.py          # ManagerAccessMiddleware + TTLCache (на parent)
+│       │   │   └── content_filter.py  # ContentFilterMiddleware (на dialog sub-router)
 │       │   ├── handlers/
-│       │   │   ├── __init__.py        # register_all(router)
+│       │   │   ├── __init__.py        # register_all(router) — start_router ПЕРВЫЙ
 │       │   │   └── start.py           # /start → dialog_manager.start()
 │       │   └── dialog/
 │       │       ├── __init__.py        # create_dialog() → Dialog (3 windows)
@@ -71,8 +72,8 @@ Section 9.4 — remove `cleanup` reference from PRIORITY.
 
 Section 12 (Middleware) — update feature middleware table:
 ```markdown
-| **ManagerAccessMiddleware** | `features/manager/` | Проверка telegram_id + is_active + TTLCache |
-| **ContentFilterMiddleware** | `features/manager/` | Блокировка не-текстового контента |
+| **ManagerAccessMiddleware** | `features/manager/` (parent router) | Проверка telegram_id + is_active + TTLCache |
+| **ContentFilterMiddleware** | `features/manager/` (dialog sub-router) | Блокировка всех сообщений дошедших до dialog |
 ```
 
 **Step 2: Update `.claude/rules/development-plan.md`**
@@ -87,9 +88,10 @@ Project Structure — replace `manager_access/`, `cleanup/`, `manager_start/`, `
 
 Add rules:
 ```
-22. **ManagerAccessMiddleware** — `features/manager/middleware/access.py`. DB check via `ManagerReader` → TTLCache(maxsize=10_000, ttl=86400) for denied users. `data["manager"] = manager` for active. Messages NOT deleted in private chat
-23. **ContentFilterMiddleware** — `features/manager/middleware/content_filter.py`. `ALLOWED_CONTENT = frozenset({ContentType.TEXT})`. Non-text → reply + `schedule_delete()` both after 3s
-24. **Middleware order on router** — ManagerAccessMiddleware first (outer), ContentFilterMiddleware second (outer). Access before content check
+22. **ManagerAccessMiddleware** — `features/manager/middleware/access.py`. On parent router (message + callback_query). DB check via `ManagerReader` → TTLCache(maxsize=10_000, ttl=86400) for denied users. `data["manager"] = manager` for active. Messages NOT deleted in private chat
+23. **ContentFilterMiddleware** — `features/manager/middleware/content_filter.py`. On dialog sub-router (message only, NOT callback_query). Blocks ALL messages reaching dialog — /start caught earlier by handlers/start.py. Reply + `schedule_delete()` both after 3s. No content_type check needed
+24. **Manager sub-router order is critical** — `register_all(router)` includes `start_router` FIRST, then `dialog` SECOND. /start must be caught before dialog, otherwise ContentFilterMiddleware on dialog blocks it
+25. **Manager middleware placement** — ManagerAccessMiddleware on parent router (access gate), ContentFilterMiddleware on dialog sub-router (cleanup gate)
 ```
 
 **Step 5: Update `call_bot/features/__init__.py`**
@@ -798,9 +800,12 @@ git commit -m "feat(manager): add ManagerAccessMiddleware with TTLCache"
 **Step 1: Write the test**
 
 ```python
-"""Tests for ContentFilterMiddleware."""
+"""Tests for ContentFilterMiddleware.
 
-import asyncio
+Placed on dialog sub-router — blocks ALL messages (any content type).
+/start never reaches here (caught by start_router before dialog).
+"""
+
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -811,7 +816,7 @@ from aiogram.types import Message
 from call_bot.features.manager.middleware.content_filter import ContentFilterMiddleware
 
 
-def _make_message(content_type: str) -> MagicMock:
+def _make_message(content_type: str = ContentType.TEXT) -> MagicMock:
     msg = MagicMock(spec=Message)
     msg.content_type = content_type
     msg.chat = MagicMock()
@@ -829,19 +834,10 @@ def handler() -> AsyncMock:
 
 class TestContentFilterMiddleware:
     @pytest.mark.asyncio
-    async def test_text_passes_through(self, handler: AsyncMock) -> None:
+    async def test_text_message_blocked(self, handler: AsyncMock) -> None:
+        """Any message reaching dialog is junk — text included."""
         mw = ContentFilterMiddleware()
         msg = _make_message(ContentType.TEXT)
-
-        result = await mw(handler, msg, {})
-
-        handler.assert_called_once()
-        assert result == "handler_result"
-
-    @pytest.mark.asyncio
-    async def test_photo_blocked(self, handler: AsyncMock) -> None:
-        mw = ContentFilterMiddleware()
-        msg = _make_message(ContentType.PHOTO)
 
         with patch(
             "call_bot.features.manager.middleware.content_filter.schedule_delete",
@@ -875,6 +871,7 @@ class TestContentFilterMiddleware:
 
     @pytest.mark.asyncio
     async def test_non_message_passes_through(self, handler: AsyncMock) -> None:
+        """CallbackQuery (dialog buttons) pass through freely."""
         mw = ContentFilterMiddleware()
         event = MagicMock()  # not a Message
 
@@ -893,27 +890,25 @@ pytest tests/features/manager/test_content_filter.py -v
 **Step 3: Create `call_bot/features/manager/middleware/content_filter.py`**
 
 ```python
-"""ContentFilterMiddleware — blocks non-text content in private chat.
+"""ContentFilterMiddleware — blocks ALL messages on dialog sub-router.
 
-Non-text (photo, video, sticker, voice, etc.) -> reply + schedule_delete both.
-Text -> pass to handler.
+Placed on dialog sub-router (message only, NOT callback_query).
+/start is caught earlier by handlers/start.py — never reaches dialog.
+Any message reaching dialog = junk → reply + schedule_delete both after 3s.
 """
 
 from collections.abc import Awaitable, Callable
 from typing import Any
 
 from aiogram import BaseMiddleware
-from aiogram.enums import ContentType
 from aiogram.types import Message, TelegramObject
 
 from call_bot.common.schedule_delete import schedule_delete
 from call_bot.features.manager.templates import ManagerTemplates
 
-ALLOWED_CONTENT: frozenset[str] = frozenset({ContentType.TEXT})
-
 
 class ContentFilterMiddleware(BaseMiddleware):
-    """Block non-text content, auto-delete both messages after 3s."""
+    """Block all messages reaching dialog, auto-delete both after 3s."""
 
     async def __call__(
         self,
@@ -924,16 +919,14 @@ class ContentFilterMiddleware(BaseMiddleware):
         if not isinstance(event, Message):
             return await handler(event, data)
 
-        if event.content_type not in ALLOWED_CONTENT:
-            reply = await event.answer(ManagerTemplates.text_only())
-            schedule_delete(
-                event.bot,
-                event.chat.id,
-                [event.message_id, reply.message_id],
-            )
-            return None
-
-        return await handler(event, data)
+        # Any message reaching dialog is junk — /start caught by start_router earlier
+        reply = await event.answer(ManagerTemplates.text_only())
+        schedule_delete(
+            event.bot,
+            event.chat.id,
+            [event.message_id, reply.message_id],
+        )
+        return None
 ```
 
 **Step 4: Run tests**
@@ -1111,18 +1104,25 @@ from call_bot.features.manager.middleware.content_filter import ContentFilterMid
 
 
 def setup() -> Router:
-    """Create router with access middleware, content filter, and handlers."""
+    """Create router with access middleware, content filter, and handlers.
+
+    Sub-router order is critical:
+      1. start_router — catches /start
+      2. dialog       — ContentFilterMiddleware blocks all other messages
+    If dialog is included before start_router, /start will be deleted as junk.
+    """
     router = Router(name="manager")
 
-    # Middleware order: access first, then content filter
+    # Access gate: blocks non-managers (message + callback_query)
     router.message.outer_middleware(ManagerAccessMiddleware())
-    router.message.outer_middleware(ContentFilterMiddleware())
+    router.callback_query.outer_middleware(ManagerAccessMiddleware())
 
-    # Handlers
+    # 1. /start handler — MUST be before dialog
     register_all(router)
 
-    # Dialog as sub-router
+    # 2. Dialog + ContentFilterMiddleware (blocks junk messages)
     dialog = create_dialog()
+    dialog.message.outer_middleware(ContentFilterMiddleware())
     router.include_router(dialog)
 
     return router

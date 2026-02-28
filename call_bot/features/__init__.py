@@ -6,7 +6,7 @@ from pathlib import Path
 
 from aiogram import Router
 
-PRIORITY: dict[str, int] = {"cleanup": 999}
+PRIORITY: dict[str, int] = {}
 
 
 def auto_discover() -> list[Router]:

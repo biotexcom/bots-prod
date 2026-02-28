@@ -182,16 +182,22 @@ Bot command: `/start — Ишни қайтадан бошлаш ва конта�
 
 ### 6.5 ManagerAccessMiddleware
 
-Middleware на private chat router. Проверяет при каждом действии:
-- telegram_id не в managers → "Сизда рухсат йўқ" (Нет доступа)
-- is_active=false → "Сизнинг рухсатингиз бекор қилинган" (Деактивирован)
-- is_active=true → пропустить, передать manager в data
+Middleware на родительском роутере `features/manager/` (message + callback_query). Проверяет при каждом действии:
+- telegram_id не в managers → "Сизда рухсат йўқ" (один раз, потом молчит 24ч через TTLCache)
+- is_active=false → "Сизнинг рухсатингиз бекор қилинган" (один раз, потом молчит 24ч)
+- is_active=true → пропустить, передать manager в data["manager"]
 
+Сообщения НЕ удаляются (личный чат, никто больше не видит).
+TTLCache(maxsize=10_000, ttl=86400) — после первого ответа молчит 24ч.
 Деактивация — owner меняет is_active в Supabase UI.
 
-### 6.6 Catch-all handler (последний роутер)
+### 6.6 ContentFilterMiddleware
 
-Любое сообщение в личке (текст, фото, видео, стикер, голосовое) кроме `/start` → "Бу ботда ёзиш мумкин эмас" (Нельзя писать) → оба сообщения удаляются через 3 сек.
+Middleware на dialog sub-router (только message, НЕ callback_query).
+/start ловится раньше (handlers/start.py) — до dialog не доходит.
+Любое сообщение дошедшее до dialog = мусор → "Бу ботда ёзиш мумкин эмас" → оба сообщения удаляются через 3 сек.
+Проверка content_type не нужна — блокируется всё.
+Отдельной фичи `cleanup/` нет — фильтрация внутри `manager/`.
 
 ---
 
@@ -415,17 +421,22 @@ call-bot/
 │   └── features/                     # Feature modules — LEGO blocks
 │       ├── __init__.py               # auto_discover() → list[Router]
 │       │
-│       ├── manager_dialog/           # aiogram-dialog: 3 окна менеджера
-│       │   ├── __init__.py           # setup() → Dialog (Router). States: ManagerSG
-│       │   ├── templates.py          # ManagerDialogTemplates — batch_header, contact_card, call_result
-│       │   └── windows/
-│       │       ├── batch_list.py     # Список 10 контактов (getter + Select)
-│       │       ├── contact_card.py   # Карточка + tel: ссылка (getter + Url + Button)
-│       │       └── call_result.py    # Дозвонилась / Не дозвонилась (Button → save → back)
-│       │
-│       ├── manager_start/            # /start хендлер
-│       │   ├── __init__.py           # setup() → Router. cmd_start → dialog_manager.start()
-│       │   └── templates.py          # StartTemplates — инструкция, кнопки "Тушундим", "Рўйхат олиш"
+│       ├── manager/                  # Manager private chat (Phase 14)
+│       │   ├── __init__.py           # setup() → Router + ManagerAccessMiddleware + Dialog
+│       │   ├── states.py             # ManagerSG (batch_list, contact_card, call_result)
+│       │   ├── templates.py          # ManagerTemplates — access + filter + dialog + start
+│       │   ├── middleware/
+│       │   │   ├── access.py         # ManagerAccessMiddleware + TTLCache (на родителе)
+│       │   │   └── content_filter.py # ContentFilterMiddleware (на dialog sub-router)
+│       │   ├── handlers/
+│       │   │   ├── __init__.py       # register_all(router) — ПОРЯДОК: start_router ДО dialog!
+│       │   │   └── start.py          # /start → dialog_manager.start()
+│       │   └── dialog/
+│       │       ├── __init__.py       # create_dialog() → Dialog (3 windows)
+│       │       └── windows/
+│       │           ├── batch_list.py # Список 10 контактов (getter + Select)
+│       │           ├── contact_card.py # Карточка + tel: ссылка
+│       │           └── call_result.py  # Дозвонилась / Не дозвонилась
 │       │
 │       ├── topic/                    # Owner topic — группа с forum topic
 │       │   ├── __init__.py           # setup() → Router + TopicAccessMiddleware + include sub-routers
@@ -443,15 +454,9 @@ call-bot/
 │       │   ├── services/
 │       │   │   └── message_tracker.py # MessageTracker — FSM-based msg ID tracking
 │       │   └── middleware/
-│       │       └── topic_access.py   # TopicAccessMiddleware + schedule_delete()
+│       │       └── topic_access.py   # TopicAccessMiddleware (schedule_delete из common/)
 │       │
-│       ├── manager_access/           # Middleware + catch-all для личного чата (Phase 14)
-│       │   ├── __init__.py           # setup() → Router + ManagerAccessMiddleware (на свой роутер)
-│       │   └── templates.py          # AccessTemplates — no_access, deactivated
-│       │
-│       └── cleanup/                  # Catch-all: стороннее сообщение → удаление через 3 сек (ПОСЛЕДНИЙ)
-│           ├── __init__.py           # setup() → Router
-│           └── templates.py          # CleanupTemplates — catch_all_message
+│       └── admin_upload/             # CSV upload (owner-only)
 │
 └── db/
     └── migrations/
@@ -470,14 +475,15 @@ call-bot/
 4. Готово — main.py подхватит автоматически
 ```
 
-### 9.4 Порядок роутеров (важен!)
+### 9.4 Порядок роутеров
 
 ```python
 # features/__init__.py
-# cleanup ВСЕГДА последний — ловит всё что не поймали другие
-PRIORITY = {"cleanup": 999}
+PRIORITY: dict[str, int] = {}
 routers.sort(key=lambda r: PRIORITY.get(r.name, 0))
 ```
+
+Отдельной фичи `cleanup/` нет — ContentFilterMiddleware на dialog sub-router внутри `manager/`.
 
 ---
 
@@ -529,7 +535,8 @@ Repository — тонкая обёртка над Supabase client. Никако�
 | Middleware | Фича | Зачем |
 |-----------|-------|-------|
 | **TopicAccessMiddleware** | `features/topic/` | Проверка роли owner в топике |
-| **ManagerAccessMiddleware** | `features/manager_access/` | Проверка telegram_id + is_active в личке |
+| **ManagerAccessMiddleware** | `features/manager/` (родительский роутер) | Проверка telegram_id + is_active + TTLCache |
+| **ContentFilterMiddleware** | `features/manager/` (dialog sub-router) | Блокировка всех сообщений дошедших до dialog |
 
 Цепляются к роутеру фичи — не влияют на другие фичи.
 

@@ -1,5 +1,5 @@
 # Development Plan — Status Tracker
-## Current Phase: Phase 14 — Manager access + cleanup handler
+## Current Phase: Phase 14 — Manager feature
 Source: `call-bot-architecture-plan.md`
 ## Completed Phases (core MVP)
 
@@ -26,7 +26,7 @@ Source: `call-bot-architecture-plan.md`
 | 12 | i18n + templates | done (ab2c32b) | i18n.py (_t, _plural_ru, _plural_uz), split messages.py → per-feature templates.py, templates/bot_description.py |
 | 13 | Topic module | done (c84246e) | features/topic/ — callbacks, menu, provide_menu, handlers, TopicAccessMiddleware, MessageTracker |
 | 13.5 | Topic refactoring | done (f265c46) | Split handlers.py → handlers/ (sub-router per flow: upload, clear, add_manager), states.py, errors.py |
-| 14 | Manager access + cleanup handler | not started | features/manager_access/ + features/cleanup/ — middleware на свой роутер |
+| 14 | Manager feature | not started | features/manager/ — объединение manager_start+manager_dialog, ManagerAccessMiddleware (родитель) + ContentFilterMiddleware (dialog), schedule_delete в common/ |
 | 15 | Manager flow rework | not started | /start → инструкция → [Получить список] → [1]...[10] → анкета. _setup_bot_info(), set_my_commands |
 | 16 | Integration + smoke tests | not started | Полная интеграция, smoke tests, проверка обоих flow (topic + private chat) |
 
