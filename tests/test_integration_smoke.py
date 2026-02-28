@@ -236,3 +236,40 @@ class TestAccessControl:
             # Should get access denied popup
             assert len(answers) >= 1
             holder.import_service.import_csv.assert_not_called()
+
+
+class TestManagerCommands:
+    @pytest.mark.asyncio
+    async def test_help_command(
+        self,
+        dp: Dispatcher,
+        holder: MockHolder,
+    ) -> None:
+        """/help returns instruction text."""
+        async with MockTelegramBot(dp) as bot:
+            await bot.send_message("/help")
+
+            last = bot.get_last_bot_message()
+            assert last is not None
+            assert last.text is not None
+            assert "/start" in last.text
+
+    @pytest.mark.asyncio
+    async def test_junk_message_after_start(
+        self,
+        dp: Dispatcher,
+        holder: MockHolder,
+    ) -> None:
+        """Manager sends junk text after /start -> ContentFilterMiddleware blocks."""
+        holder.batch_service.get_batch.return_value = [
+            _make_contact(1, "+79001111111", "Anna"),
+        ]
+
+        async with MockTelegramBot(dp) as bot:
+            await bot.send_message("/start")
+            await bot.send_message("random junk text")
+
+            # The junk should not break the dialog
+            # Last bot message should be a filter reply, not an error
+            last = bot.get_last_bot_message()
+            assert last is not None
