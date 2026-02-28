@@ -2,7 +2,7 @@
 
 from aiogram.fsm.state import StatesGroup
 
-from call_bot.states.manager import ManagerSG
+from call_bot.features.manager.states import ManagerSG
 
 
 class TestManagerSG:

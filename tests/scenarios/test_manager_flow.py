@@ -11,12 +11,28 @@ from dishka import Provider, Scope, make_async_container, provide
 from dishka.integrations.aiogram import setup_dishka
 
 from call_bot.models.contact import Contact
+from call_bot.models.enums import ManagerRole
+from call_bot.models.manager import Manager
 from call_bot.services.batch_service import BatchService
 from call_bot.services.call_result_service import CallResultService
 from call_bot.services.protocols import ContactReader, ManagerReader
 from call_bot.services.results import CallResult
 from main import create_dp
 from tests.mock_server import MockTelegramBot
+
+DEFAULT_USER_ID = 123456789
+
+
+def _make_test_manager() -> Manager:
+    return Manager(
+        id=1,
+        telegram_id=DEFAULT_USER_ID,
+        name="Test Manager",
+        real_name=None,
+        role=ManagerRole.MANAGER,
+        is_active=True,
+        created_at=datetime(2026, 1, 1, tzinfo=UTC),
+    )
 
 
 class MockHolder:
@@ -25,7 +41,7 @@ class MockHolder:
         self.call_result_service = AsyncMock(spec=CallResultService)
         self.contact_reader = AsyncMock(spec=ContactReader)
         self.manager_reader = AsyncMock(spec=ManagerReader)
-        self.manager_reader.get_by_telegram_id.return_value = None
+        self.manager_reader.get_by_telegram_id.return_value = _make_test_manager()
 
 
 class _MockProvider(Provider):

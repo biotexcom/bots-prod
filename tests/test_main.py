@@ -23,12 +23,12 @@ class TestCreateDispatcher:
         dp = create_dp()
         assert isinstance(dp.storage, MemoryStorage)
 
-    def test_includes_manager_dialog(self) -> None:
+    def test_includes_manager_router(self) -> None:
         from main import create_dp
 
         dp = create_dp()
         router_names = [r.name for r in dp.chain_tail]
-        assert "manager_dialog" in router_names
+        assert "manager" in router_names
 
     def test_includes_admin_router(self) -> None:
         from main import create_dp
@@ -37,12 +37,12 @@ class TestCreateDispatcher:
         router_names = [r.name for r in dp.chain_tail]
         assert "admin_upload" in router_names
 
-    def test_includes_manager_start_router(self) -> None:
+    def test_includes_topic_router(self) -> None:
         from main import create_dp
 
         dp = create_dp()
         router_names = [r.name for r in dp.chain_tail]
-        assert "manager_start" in router_names
+        assert "topic" in router_names
 
     def test_has_outer_middleware(self) -> None:
         from main import create_dp

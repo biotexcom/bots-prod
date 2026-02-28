@@ -12,13 +12,28 @@ from aiogram_dialog import setup_dialogs
 from dishka import Provider, Scope, make_async_container, provide
 from dishka.integrations.aiogram import setup_dishka
 
-from call_bot.features.manager_dialog import setup as setup_manager_dialog
-from call_bot.features.manager_start import setup as setup_manager_start
+from call_bot.features.manager import setup as setup_manager
 from call_bot.models.contact import Contact
+from call_bot.models.enums import ManagerRole
+from call_bot.models.manager import Manager
 from call_bot.services.batch_service import BatchService
 from call_bot.services.call_result_service import CallResultService
-from call_bot.services.protocols import ContactReader
+from call_bot.services.protocols import ContactReader, ManagerReader
 from tests.mock_server import MockTelegramBot
+
+DEFAULT_USER_ID = 123456789
+
+
+def _make_manager() -> Manager:
+    return Manager(
+        id=1,
+        telegram_id=DEFAULT_USER_ID,
+        name="Test Manager",
+        real_name=None,
+        role=ManagerRole.MANAGER,
+        is_active=True,
+        created_at=datetime(2026, 1, 1, tzinfo=UTC),
+    )
 
 
 class MockHolder:
@@ -28,6 +43,8 @@ class MockHolder:
         self.batch_service = AsyncMock(spec=BatchService)
         self.call_result_service = AsyncMock(spec=CallResultService)
         self.contact_reader = AsyncMock(spec=ContactReader)
+        self.manager_reader = AsyncMock(spec=ManagerReader)
+        self.manager_reader.get_by_telegram_id.return_value = _make_manager()
 
 
 class _MockProvider(Provider):
@@ -51,6 +68,10 @@ class _MockProvider(Provider):
     def contact_reader(self) -> ContactReader:
         return self._holder.contact_reader
 
+    @provide
+    def manager_reader(self) -> ManagerReader:
+        return self._holder.manager_reader
+
 
 def _make_contact(contact_id: int, phone: str, name: str) -> Contact:
     now = datetime.now(UTC)
@@ -70,10 +91,9 @@ def holder() -> MockHolder:
 
 @pytest_asyncio.fixture
 async def dp(holder: MockHolder) -> AsyncIterator[Dispatcher]:
-    """Create dispatcher with dialog, router, and test DI."""
+    """Create dispatcher with manager feature and test DI."""
     dp = Dispatcher(storage=MemoryStorage())
-    dp.include_router(setup_manager_dialog())
-    dp.include_router(setup_manager_start())
+    dp.include_router(setup_manager())
     setup_dialogs(dp)
     container = make_async_container(_MockProvider(holder))
     setup_dishka(container=container, router=dp, auto_inject=True)

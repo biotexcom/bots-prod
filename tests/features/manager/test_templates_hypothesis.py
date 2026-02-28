@@ -1,11 +1,11 @@
-"""Property-based tests for ManagerDialogTemplates."""
+"""Property-based tests for ManagerTemplates."""
 
 from typing import Any
 from unittest.mock import patch
 
 from hypothesis import given, settings
 
-from call_bot.features.manager_dialog.templates import ManagerDialogTemplates
+from call_bot.features.manager.templates import ManagerTemplates
 from tests.strategies import (
     ages,
     blood_types,
@@ -32,7 +32,7 @@ class TestContactCardProperties:
     def test_phone_always_present_in_card(self, phone: str) -> None:
         p = _patch_ru()
         try:
-            result = ManagerDialogTemplates.contact_card(
+            result = ManagerTemplates.contact_card(
                 phone=phone,
                 name=None,
                 city=None,
@@ -73,7 +73,7 @@ class TestContactCardProperties:
     ) -> None:
         p = _patch_ru()
         try:
-            result = ManagerDialogTemplates.contact_card(
+            result = ManagerTemplates.contact_card(
                 phone=phone,
                 name=name,
                 city=city,

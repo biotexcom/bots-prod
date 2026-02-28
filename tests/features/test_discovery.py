@@ -4,8 +4,7 @@ from aiogram import Router
 
 from call_bot.features import auto_discover
 from call_bot.features.admin_upload import setup as setup_admin
-from call_bot.features.manager_dialog import setup as setup_dialog
-from call_bot.features.manager_start import setup as setup_start
+from call_bot.features.manager import setup as setup_manager
 
 
 class TestAutoDiscover:
@@ -22,20 +21,12 @@ class TestAutoDiscover:
         routers = auto_discover()
         names = [r.name for r in routers]
         assert "admin_upload" in names
-        assert "manager_dialog" in names
-        assert "manager_start" in names
+        assert "manager" in names
         assert "topic" in names
 
-    def test_exactly_four_routers(self) -> None:
+    def test_exactly_three_routers(self) -> None:
         routers = auto_discover()
-        assert len(routers) == 4
-
-    def test_cleanup_would_be_last(self) -> None:
-        """Verify PRIORITY ordering: cleanup (if present) comes last."""
-        routers = auto_discover()
-        names = [r.name for r in routers]
-        if "cleanup" in names:
-            assert names[-1] == "cleanup"
+        assert len(routers) == 3
 
     def test_returns_fresh_instances(self) -> None:
         """Each call to auto_discover creates new router instances."""
@@ -45,18 +36,18 @@ class TestAutoDiscover:
             assert r1 is not r2
 
 
-class TestManagerStartSetup:
+class TestManagerSetup:
     def test_returns_router(self) -> None:
-        router = setup_start()
+        router = setup_manager()
         assert isinstance(router, Router)
 
     def test_has_name(self) -> None:
-        router = setup_start()
-        assert router.name == "manager_start"
+        router = setup_manager()
+        assert router.name == "manager"
 
     def test_fresh_instance_each_call(self) -> None:
-        r1 = setup_start()
-        r2 = setup_start()
+        r1 = setup_manager()
+        r2 = setup_manager()
         assert r1 is not r2
 
 
@@ -73,10 +64,3 @@ class TestAdminUploadSetup:
         r1 = setup_admin()
         r2 = setup_admin()
         assert r1 is not r2
-
-
-class TestManagerDialogSetup:
-    def test_fresh_instance_each_call(self) -> None:
-        d1 = setup_dialog()
-        d2 = setup_dialog()
-        assert d1 is not d2

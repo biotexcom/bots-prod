@@ -21,7 +21,8 @@ from call_bot.services.results import ImportResult
 from main import create_dp
 from tests.mock_server import MockTelegramBot
 
-OWNER_ID = 123456789
+DEFAULT_USER_ID = 123456789
+OWNER_ID = DEFAULT_USER_ID
 
 
 def _make_owner() -> Manager:
@@ -43,9 +44,7 @@ class MockHolder:
         self.contact_reader = AsyncMock(spec=ContactReader)
         self.import_service = AsyncMock(spec=ImportService)
         self.manager_reader = AsyncMock(spec=ManagerReader)
-        self.manager_reader.get_by_telegram_id.side_effect = lambda tid: (
-            _make_owner() if tid == OWNER_ID else None
-        )
+        self.manager_reader.get_by_telegram_id.return_value = _make_owner()
 
 
 class _MockProvider(Provider):
