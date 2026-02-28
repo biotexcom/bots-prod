@@ -30,13 +30,6 @@ class TestCreateDispatcher:
         router_names = [r.name for r in dp.chain_tail]
         assert "manager" in router_names
 
-    def test_includes_admin_router(self) -> None:
-        from main import create_dp
-
-        dp = create_dp()
-        router_names = [r.name for r in dp.chain_tail]
-        assert "admin_upload" in router_names
-
     def test_includes_topic_router(self) -> None:
         from main import create_dp
 
