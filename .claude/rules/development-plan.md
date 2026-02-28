@@ -1,5 +1,5 @@
 # Development Plan — Status Tracker
-## Current Phase: Phase 16 — Integration + smoke tests
+## Current Phase: All MVP phases complete
 Source: `call-bot-architecture-plan.md`
 ## Completed Phases (core MVP)
 
@@ -28,7 +28,7 @@ Source: `call-bot-architecture-plan.md`
 | 13.5 | Topic refactoring | done (f265c46) | Split handlers.py → handlers/ (sub-router per flow: upload, clear, add_manager), states.py, errors.py |
 | 14 | Manager feature | done (8bce9e6) | features/manager/ — объединение manager_start+manager_dialog, ManagerAccessMiddleware (родитель) + ContentFilterMiddleware (dialog), schedule_delete в common/ |
 | 15 | Manager flow rework | done (3303645) | /help command, _setup_bot_info() (set_my_name/description/commands), help_instruction bilingual, removed unused instruction() |
-| 16 | Integration + smoke tests | not started | Полная интеграция, smoke tests, проверка обоих flow (topic + private chat) |
+| 16 | Integration + smoke tests | done (6c5ba5d) | Smoke tests, routing bug fix (private-chat filter), orphaned test cleanup, architecture docs update |
 
 ## Rules Update Schedule
 

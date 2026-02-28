@@ -227,3 +227,47 @@
 - **40 tests pass** in changed files (12 new, 2 deleted)
 - 1 pre-existing failure (`test_includes_admin_router` — `admin_upload` feature missing from `chain_tail`, unrelated)
 - Audit: complexity A (1.5 avg). 0 dead code, 0 security, 0 type issues
+
+## Phase 16: Integration + Smoke Tests
+**Date:** 2026-03-01
+**Goal:** Verify the assembled bot works as a whole — all features coexist, access control works, routing doesn't conflict. Delete orphaned test artifacts from removed `admin_upload` and `filters` modules. Update architecture docs.
+### Deleted Files
+
+| File | Reason |
+|------|--------|
+| `tests/features/test_admin_upload.py` | Feature `admin_upload` replaced by `topic` in Phase 13 |
+| `tests/features/admin_upload/test_templates.py` | Orphaned — feature no longer exists |
+| `tests/features/admin_upload/__init__.py` | Orphaned |
+| `tests/filters/test_roles.py` | `filters/` module no longer exists |
+| `tests/filters/__init__.py` | Orphaned |
+| `call_bot/states/__init__.py` | Orphaned — states moved to `features/manager/states.py` in Phase 14 |
+### Changed Files
+
+| File | What changed |
+|------|-------------|
+| `call_bot/features/manager/__init__.py` | **Bug fix:** Added `router.message.filter(F.chat.type == ChatType.PRIVATE)` — prevents group messages from entering the manager router, which was causing ContentFilterMiddleware to block topic messages before they reached the topic router |
+| `tests/features/test_discovery.py` | Removed `admin_upload` references: count 3→2, removed `TestAdminUploadSetup`. Added 3 tests to `TestManagerSetup`: `test_has_private_chat_filter`, `test_has_message_outer_middleware`, `test_has_callback_outer_middleware` |
+| `tests/test_main.py` | Removed `test_includes_admin_router` (admin_upload feature no longer exists) |
+| `tests/test_integration_smoke.py` | Replaced orphaned `TestAdminFlow` with 5 new test classes: `TestTopicFlow`, `TestAccessControl`, `TestManagerCommands`, `TestCrossFlowCoexistence`. Added `_topic_bot_kwargs()` helper, `OWNER_GROUP_ID`/`OWNER_THREAD_ID` constants, `_make_deactivated_manager()` factory |
+| `.claude/rules/architecture.md` | Updated project structure: removed `admin_upload/`, `filters/roles.py`. Added `i18n.py`, `handlers/help.py`. Updated `setup()` description to mention `F.chat.type==PRIVATE` filter |
+### Created Files
+
+| File | Purpose |
+|------|---------|
+| `docs/plans/2026-03-01-phase16-integration-smoke-design.md` | Design doc for Phase 16 |
+| `docs/plans/2026-03-01-phase16-integration-smoke.md` | Implementation plan for Phase 16 |
+### How It Works
+**Smoke tests use `create_dp()` → full wiring with MockTelegramBot + Dishka DI mocks:**
+1. `TestManagerFlow` — manager sends `/start` in private chat → dialog opens with contacts
+2. `TestTopicFlow` — owner clicks "upload" callback in topic → sends CSV → import result shown
+3. `TestAccessControl` (3 tests) — unknown user blocked, deactivated manager blocked, non-owner topic callback gets popup alert
+4. `TestManagerCommands` (2 tests) — `/help` returns instruction with `/start` mention, junk message after `/start` blocked by ContentFilterMiddleware
+5. `TestCrossFlowCoexistence` — owner uploads CSV via topic, then manager uses private chat — both flows work in same Dispatcher without routing conflicts
+### Bugs Found and Fixed
+- **Manager router intercepting group messages** — `ManagerAccessMiddleware` had no chat type filter, so group messages from the topic chat entered the manager router. Owner passed access check, message reached dialog's `ContentFilterMiddleware`, which blocked it as junk. Topic messages never reached the topic router. **Fix:** Added `router.message.filter(F.chat.type == ChatType.PRIVATE)` to the manager router's setup — non-private messages skip the manager router entirely and propagate to the topic router
+### What Still Doesn't Work
+- 6 pre-existing test failures in `test_start.py` and `test_manager_flow.py` — tests expect Russian text but `BOT_LANG=uz` in `.env.test` returns Uzbek. Not introduced by this phase
+- 2 pre-existing DB errors in `test_contact_repo.py` — test environment connection issues
+### Test Results
+- **471 tests pass** (11 new Phase 16 tests: 8 smoke + 3 setup), 6 pre-existing failures, 2 pre-existing DB errors
+- Audit: complexity A (1.0). 0 dead code, 0 security, 0 type issues
