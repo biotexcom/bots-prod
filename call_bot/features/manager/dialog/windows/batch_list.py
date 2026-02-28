@@ -7,9 +7,9 @@ from aiogram_dialog.widgets.text import Format
 from dishka.integrations.aiogram_dialog import FromDishka, inject
 
 from call_bot.errors import BatchExhaustedError
+from call_bot.features.manager.states import ManagerSG
 from call_bot.features.manager.templates import ManagerTemplates
 from call_bot.services.batch_service import BatchService
-from call_bot.features.manager.states import ManagerSG
 
 
 async def batch_list_getter_impl(

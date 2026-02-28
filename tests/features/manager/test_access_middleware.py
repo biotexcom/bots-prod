@@ -71,7 +71,9 @@ def handler() -> AsyncMock:
 class TestManagerAccessMiddleware:
     @pytest.mark.asyncio
     async def test_active_manager_passes(
-        self, handler: AsyncMock, reader: AsyncMock,
+        self,
+        handler: AsyncMock,
+        reader: AsyncMock,
     ) -> None:
         reader.get_by_telegram_id.return_value = _make_manager()
         mw = ManagerAccessMiddleware()
@@ -86,7 +88,9 @@ class TestManagerAccessMiddleware:
 
     @pytest.mark.asyncio
     async def test_unknown_user_blocked(
-        self, handler: AsyncMock, reader: AsyncMock,
+        self,
+        handler: AsyncMock,
+        reader: AsyncMock,
     ) -> None:
         mw = ManagerAccessMiddleware()
         msg = _make_message(UNKNOWN_TG_ID)
@@ -100,7 +104,9 @@ class TestManagerAccessMiddleware:
 
     @pytest.mark.asyncio
     async def test_deactivated_manager_blocked(
-        self, handler: AsyncMock, reader: AsyncMock,
+        self,
+        handler: AsyncMock,
+        reader: AsyncMock,
     ) -> None:
         reader.get_by_telegram_id.return_value = _make_manager(is_active=False)
         mw = ManagerAccessMiddleware()
@@ -115,7 +121,9 @@ class TestManagerAccessMiddleware:
 
     @pytest.mark.asyncio
     async def test_unknown_user_replied_only_once(
-        self, handler: AsyncMock, reader: AsyncMock,
+        self,
+        handler: AsyncMock,
+        reader: AsyncMock,
     ) -> None:
         """Second message from same unknown user -> no reply (TTLCache)."""
         mw = ManagerAccessMiddleware()
@@ -133,7 +141,9 @@ class TestManagerAccessMiddleware:
 
     @pytest.mark.asyncio
     async def test_non_message_event_passes_through(
-        self, handler: AsyncMock, reader: AsyncMock,
+        self,
+        handler: AsyncMock,
+        reader: AsyncMock,
     ) -> None:
         """CallbackQuery and other events pass through to handler."""
         mw = ManagerAccessMiddleware()

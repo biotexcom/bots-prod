@@ -28,7 +28,8 @@ class ManagerAccessMiddleware(BaseMiddleware):
 
     def __init__(self) -> None:
         self._denied: TTLCache[int, None] = TTLCache(
-            maxsize=10_000, ttl=_DAY_SECONDS,
+            maxsize=10_000,
+            ttl=_DAY_SECONDS,
         )
 
     async def __call__(

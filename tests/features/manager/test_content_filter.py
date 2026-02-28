@@ -49,11 +49,19 @@ class TestContentFilterMiddleware:
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
         "content_type",
-        [ContentType.PHOTO, ContentType.VIDEO, ContentType.STICKER,
-         ContentType.VOICE, ContentType.DOCUMENT, ContentType.VIDEO_NOTE],
+        [
+            ContentType.PHOTO,
+            ContentType.VIDEO,
+            ContentType.STICKER,
+            ContentType.VOICE,
+            ContentType.DOCUMENT,
+            ContentType.VIDEO_NOTE,
+        ],
     )
     async def test_non_text_blocked(
-        self, handler: AsyncMock, content_type: str,
+        self,
+        handler: AsyncMock,
+        content_type: str,
     ) -> None:
         mw = ContentFilterMiddleware()
         msg = _make_message(content_type)

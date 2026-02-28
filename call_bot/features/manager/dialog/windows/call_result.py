@@ -6,9 +6,9 @@ from aiogram_dialog.widgets.kbd import Button
 from aiogram_dialog.widgets.text import Const
 from dishka.integrations.aiogram_dialog import FromDishka, inject
 
+from call_bot.features.manager.states import ManagerSG
 from call_bot.features.manager.templates import ManagerTemplates
 from call_bot.services.call_result_service import CallResultService
-from call_bot.features.manager.states import ManagerSG
 
 
 async def on_reached_impl(

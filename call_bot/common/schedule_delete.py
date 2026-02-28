@@ -16,7 +16,10 @@ _pending: set[asyncio.Task[None]] = set()
 
 
 async def _delete_after(
-    bot: Any, chat_id: int, message_ids: Sequence[int], delay: float,
+    bot: Any,
+    chat_id: int,
+    message_ids: Sequence[int],
+    delay: float,
 ) -> None:
     """Wait then delete messages."""
     await asyncio.sleep(delay)

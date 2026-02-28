@@ -5,9 +5,9 @@ from aiogram_dialog.widgets.kbd import SwitchTo, Url
 from aiogram_dialog.widgets.text import Const, Format
 from dishka.integrations.aiogram_dialog import FromDishka, inject
 
+from call_bot.features.manager.states import ManagerSG
 from call_bot.features.manager.templates import ManagerTemplates
 from call_bot.services.protocols import ContactReader
-from call_bot.features.manager.states import ManagerSG
 
 
 async def contact_card_getter_impl(
