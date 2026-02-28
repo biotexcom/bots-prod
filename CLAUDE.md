@@ -12,6 +12,9 @@ Full development plan: `call-bot-architecture-plan.md`. Phase tracker: `.claude/
 5. `/commit` — commit the result
 6. `/progress` — update PROGRESS.md
 Skipping steps is **not allowed**. Changing the order is **not allowed**.
+## Upcoming priorities (delete after implementation)
+- **Блокировка нового списка** — не выдавать новый батч пока менеджер не обработал все контакты из текущего (проверка по статусам в БД)
+- **Интеграция с Unitalk** — подключить API телефонии: вебхуки Unitalk для отслеживания звонков, кнопки «Дозвонился»/«Не дозвонился» показывать только после реального звонка (валидация через Unitalk API/webhooks)
 ## Git workflow
 Always work directly on `master`. No feature branches. Rollback via `git revert` or `git reset` by commit hash.
 ## Markdown formatting in rules/progress
