@@ -273,3 +273,42 @@ class TestManagerCommands:
             # Last bot message should be a filter reply, not an error
             last = bot.get_last_bot_message()
             assert last is not None
+
+
+class TestCrossFlowCoexistence:
+    @pytest.mark.asyncio
+    async def test_topic_and_manager_in_same_dispatcher(
+        self,
+        dp: Dispatcher,
+        holder: MockHolder,
+    ) -> None:
+        """Both flows work in same Dispatcher without routing conflicts."""
+        # Setup: owner uploads CSV via topic
+        holder.import_service.import_csv.return_value = ImportResult(
+            total=10, imported=10, skipped=0
+        )
+        holder.batch_service.get_batch.return_value = [
+            _make_contact(1, "+79001111111", "Anna"),
+        ]
+
+        # Flow 1: Owner uses topic
+        async with MockTelegramBot(dp, **_topic_bot_kwargs()) as owner_bot:
+            from call_bot.features.topic.callbacks import TopicMenuCallback
+
+            await owner_bot.click_button(
+                TopicMenuCallback(action="upload").pack(), message_id=1
+            )
+            await owner_bot.send_document(
+                file_name="contacts.csv", mime_type="text/csv"
+            )
+
+            holder.import_service.import_csv.assert_called_once()
+
+        # Flow 2: Manager uses private chat
+        async with MockTelegramBot(dp) as manager_bot:
+            await manager_bot.send_message("/start")
+
+            last = manager_bot.get_last_bot_message()
+            assert last is not None
+            assert last.text is not None
+            holder.batch_service.get_batch.assert_called()
