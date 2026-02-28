@@ -345,6 +345,8 @@ Strip `=`, `+`, `-`, `@`, `\t`, `\r` в начале значений.
 
 Фичевый middleware цепляется к роутеру фичи (а не к dp) — влияет только на свои хендлеры.
 
+**Feature с несколькими flow → sub-routers.** Каждый flow (upload, clear, add_manager) получает свой Router в `handlers/`. Sub-routers включаются в общий feature Router через `include_router()`. Общий middleware (TopicAccessMiddleware) на feature Router — наследуется на все sub-routers. Специфичный middleware/фильтр — на sub-router. `handlers/__init__.py` экспортирует sub-routers или `register_all(router)`.
+
 Провайдеры DI — по одному на домен, автообнаружение через `get_all_providers()`.
 
 ```python
@@ -425,15 +427,23 @@ call-bot/
 │       │   ├── __init__.py           # setup() → Router. cmd_start → dialog_manager.start()
 │       │   └── templates.py          # StartTemplates — инструкция, кнопки "Тушундим", "Рўйхат олиш"
 │       │
-│       ├── topic/                    # Owner topic — группа с forum topic (Phase 13)
-│       │   ├── __init__.py           # setup() → Router + TopicAccessMiddleware (на свой роутер)
-│       │   ├── templates.py          # TopicTemplates — меню, CSV result, access_denied (рус only)
+│       ├── topic/                    # Owner topic — группа с forum topic
+│       │   ├── __init__.py           # setup() → Router + TopicAccessMiddleware + include sub-routers
+│       │   ├── states.py             # TopicSG (waiting_csv, waiting_manager_id)
 │       │   ├── callbacks.py          # TopicMenuCallback(CallbackData)
 │       │   ├── menu.py               # MenuItem, MENU_ITEMS, build_menu_keyboard()
-│       │   ├── ensure_menu.py        # ensure_menu() — создать/обновить меню при старте
-│       │   ├── handlers.py           # on_upload, on_clear, on_csv_received
-│       │   ├── message_tracker.py    # MessageTracker — session middleware
-│       │   └── auto_delete.py        # schedule_delete()
+│       │   ├── templates.py          # TopicTemplates — меню, CSV result, access_denied (рус only)
+│       │   ├── provide_menu.py       # provide_menu(bot) — отправить меню при старте
+│       │   ├── handlers/
+│       │   │   ├── __init__.py       # register_all(router) — include sub-routers + error handler
+│       │   │   ├── upload.py         # upload_router: on_upload, on_csv_received, on_non_csv
+│       │   │   ├── clear.py          # clear_router: on_clear
+│       │   │   ├── add_manager.py    # add_manager_router: on_add_manager, on_manager_id_entered
+│       │   │   └── errors.py         # topic_error_handler (на общий topic_router)
+│       │   ├── services/
+│       │   │   └── message_tracker.py # MessageTracker — FSM-based msg ID tracking
+│       │   └── middleware/
+│       │       └── topic_access.py   # TopicAccessMiddleware + schedule_delete()
 │       │
 │       ├── manager_access/           # Middleware + catch-all для личного чата (Phase 14)
 │       │   ├── __init__.py           # setup() → Router + ManagerAccessMiddleware (на свой роутер)

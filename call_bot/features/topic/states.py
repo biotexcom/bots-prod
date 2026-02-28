@@ -1,0 +1,10 @@
+"""FSM states for topic flows."""
+
+from aiogram.fsm.state import State, StatesGroup
+
+
+class TopicSG(StatesGroup):
+    """Local FSM states for topic flows."""
+
+    waiting_csv = State()
+    waiting_manager_id = State()
