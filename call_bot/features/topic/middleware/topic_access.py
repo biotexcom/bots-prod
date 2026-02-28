@@ -1,10 +1,6 @@
-"""TopicAccessMiddleware — restricts forum topic to owner only.
+"""TopicAccessMiddleware — restricts forum topic to owner only."""
 
-Also provides schedule_delete() for auto-deleting "access denied" messages.
-"""
-
-import asyncio
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 import structlog
@@ -13,37 +9,13 @@ from aiogram.types import CallbackQuery, Message, TelegramObject
 from dishka import AsyncContainer
 from dishka.integrations.aiogram import CONTAINER_NAME
 
+from call_bot.common.schedule_delete import schedule_delete
 from call_bot.config import get_settings
 from call_bot.features.topic.templates import TopicTemplates
 from call_bot.models.enums import ManagerRole
 from call_bot.services.protocols import ManagerReader
 
 logger = structlog.get_logger(__name__)
-
-_pending: set[asyncio.Task[None]] = set()
-
-
-async def _delete_after(
-    bot: Any, chat_id: int, message_ids: Sequence[int], delay: float
-) -> None:
-    """Wait then delete messages. Used by schedule_delete."""
-    await asyncio.sleep(delay)
-    try:
-        await bot.delete_messages(chat_id, list(message_ids))
-    except Exception:
-        logger.debug("auto_delete_failed", chat_id=chat_id, count=len(message_ids))
-
-
-def schedule_delete(
-    bot: Any,
-    chat_id: int,
-    message_ids: Sequence[int],
-    delay: float = 3.0,
-) -> None:
-    """Schedule message deletion after delay. Fire-and-forget safe."""
-    task = asyncio.create_task(_delete_after(bot, chat_id, message_ids, delay))
-    _pending.add(task)
-    task.add_done_callback(_pending.discard)
 
 
 class TopicAccessMiddleware(BaseMiddleware):
