@@ -47,3 +47,16 @@ class TestManagerSetup:
         r1 = setup_manager()
         r2 = setup_manager()
         assert r1 is not r2
+
+    def test_has_private_chat_filter(self) -> None:
+        """Manager router should only handle private chat messages."""
+        router = setup_manager()
+        assert len(router.message._handler.filters) > 0
+
+    def test_has_message_outer_middleware(self) -> None:
+        router = setup_manager()
+        assert len(router.message.outer_middleware) > 0
+
+    def test_has_callback_outer_middleware(self) -> None:
+        router = setup_manager()
+        assert len(router.callback_query.outer_middleware) > 0

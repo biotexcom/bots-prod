@@ -201,8 +201,10 @@ class TestAccessControl:
     ) -> None:
         """Deactivated manager sends /start -> blocked with message."""
         holder.manager_reader.get_by_telegram_id.side_effect = lambda tid: (
-            _make_owner() if tid == OWNER_ID
-            else _make_deactivated_manager() if tid == UNKNOWN_USER_ID
+            _make_owner()
+            if tid == OWNER_ID
+            else _make_deactivated_manager()
+            if tid == UNKNOWN_USER_ID
             else None
         )
 
@@ -218,14 +220,13 @@ class TestAccessControl:
         holder: MockHolder,
     ) -> None:
         """Non-owner clicks topic menu -> blocked."""
-        non_owner_kwargs = {
-            "chat_id": OWNER_GROUP_ID,
-            "chat_type": "supergroup",
-            "message_thread_id": OWNER_THREAD_ID,
-            "user_id": UNKNOWN_USER_ID,
-        }
-
-        async with MockTelegramBot(dp, **non_owner_kwargs) as bot:
+        async with MockTelegramBot(
+            dp,
+            chat_id=OWNER_GROUP_ID,
+            chat_type="supergroup",
+            message_thread_id=OWNER_THREAD_ID,
+            user_id=UNKNOWN_USER_ID,
+        ) as bot:
             from call_bot.features.topic.callbacks import TopicMenuCallback
 
             await bot.click_button(
