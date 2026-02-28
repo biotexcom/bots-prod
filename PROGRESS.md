@@ -301,3 +301,59 @@ COMMIT;
 - Audit: complexity A (2.2 avg), all functions A/B rank. 0 dead code, 0 security, 0 type issues
 - Hypothesis: 9 property tests (50 examples each) — sanitize, decode, validate_rows properties
 - Mutmut: blocked by environment issue (flatpak symlink) — same as prior phases
+
+## Phase 12: i18n + Templates
+**Date:** 2026-02-28
+**Goal:** Add bilingual (ru/uz) support via `i18n.py`, split monolithic `templates/messages.py` into per-feature template modules, create lifecycle texts module.
+### Created Files
+
+| File | Purpose |
+|------|---------|
+| `call_bot/i18n.py` | Three helper functions: `_t(ru, uz) -> str` picks language by `get_settings().bot_lang` (returns `ru` if `"ru"`, else `uz`). `_plural_ru(n, one, few, many) -> str` Russian pluralization (handles 1/2-4/5-20/etc). `_plural_uz(n, one, other) -> str` Uzbek pluralization (1 vs everything else) |
+| `call_bot/features/manager_dialog/templates.py` | `ManagerDialogTemplates(frozen dataclass)` — 11 static methods: `batch_header(count)`, `batch_empty()`, `contact_card(phone, name, city, age, height, weight, children_count, cesarean_count, blood_type)`, `call_result_saved(reached)`, `result_header()`, `btn_call()`, `btn_result()`, `btn_back()`, `btn_reached()`, `btn_not_reached()`. All bilingual via `_t()` |
+| `call_bot/features/admin_upload/templates.py` | `AdminUploadTemplates(frozen dataclass)` — 4 static methods: `request_csv_file()`, `import_result(total, imported, skipped)`, `import_error(message)`, `invalid_file()`. Russian-only (owner feature) |
+| `call_bot/features/manager_start/templates.py` | `ManagerStartTemplates(frozen dataclass)` — 1 static method: `instruction()`. Bilingual welcome text for Phase 15 manager flow rework |
+| `call_bot/templates/bot_description.py` | `BotDescriptionTemplates(frozen dataclass)` — 2 static methods: `bot_description()`, `cmd_start()`. Bilingual lifecycle texts for `set_my_description`/`set_my_commands` |
+| `tests/test_i18n.py` | 15 tests: `TestT` (3: ru/uz/unknown lang), `TestPluralRu` (9: parametrized forms 1/2/5/11/21/22/25/111/121), `TestPluralUz` (3: one/other/zero) |
+| `tests/features/manager_dialog/test_templates.py` | 18 tests: frozen dataclass check, batch_header ru/uz, batch_empty ru/uz, contact_card full/minimal/uz, call_result reached/not_reached/differs, result_header ru/uz, all 5 button texts |
+| `tests/features/manager_dialog/test_templates_hypothesis.py` | 2 property-based tests (50 examples each): phone always present in card, card never crashes with any valid input combination |
+| `tests/features/admin_upload/test_templates.py` | 6 tests: frozen dataclass, request_csv_file, import_result with/without skipped, import_error, invalid_file |
+| `tests/features/manager_start/test_templates.py` | 4 tests: frozen dataclass, instruction ru/uz, ru differs from uz |
+| `tests/templates/test_bot_description.py` | 4 tests: frozen dataclass, bot_description ru/uz, cmd_start ru |
+| `docs/plans/2026-02-27-phase12-i18n-templates.md` | 9-task TDD implementation plan |
+### Changed Files
+
+| File | What changed |
+|------|-------------|
+| `call_bot/features/manager_dialog/__init__.py` | Removed `from call_bot.templates.messages import ManagerTemplates`. Removed unused `Const` import. Replaced `Format("\U0001f4cb Контакты для обзвона ({count}):", when="contacts")` → `Format("{batch_header}", when="contacts")`. Replaced `Const(ManagerTemplates.batch_empty(), when="is_empty")` → `Format("{batch_empty}", when="is_empty")` — getter now provides both text keys |
+| `call_bot/features/manager_dialog/windows/batch_list.py` | Added `from call_bot.features.manager_dialog.templates import ManagerDialogTemplates`. Getter returns `"batch_header": ManagerDialogTemplates.batch_header(count=len(items))` in non-empty dict, `"batch_empty": ManagerDialogTemplates.batch_empty()` in empty dict |
+| `call_bot/features/manager_dialog/windows/contact_card.py` | Replaced `from call_bot.templates.messages import ManagerTemplates` → `from call_bot.features.manager_dialog.templates import ManagerDialogTemplates`. `ManagerTemplates.contact_card(...)` → `ManagerDialogTemplates.contact_card(...)`. Button `Const` texts: hardcoded Russian → `ManagerDialogTemplates.btn_call()`, `.btn_result()`, `.btn_back()` |
+| `call_bot/features/manager_dialog/windows/call_result.py` | Added `ManagerDialogTemplates` import. Button texts: hardcoded Russian → `.btn_reached()`, `.btn_not_reached()`. Header: hardcoded → `.result_header()` |
+| `call_bot/features/admin_upload/__init__.py` | Replaced `from call_bot.templates.messages import AdminTemplates` → `from call_bot.features.admin_upload.templates import AdminUploadTemplates`. All 4 usages updated |
+| `.claude/rules/development-plan.md` | Phase 12 marked `done (ab2c32b)`, current phase → Phase 13 |
+### Deleted Files
+
+| File | Reason |
+|------|--------|
+| `call_bot/templates/messages.py` | Monolithic template module replaced by 4 per-feature modules |
+| `tests/templates/test_messages.py` | Replaced by `tests/features/manager_dialog/test_templates.py` |
+| `tests/templates/test_messages_hypothesis.py` | Replaced by `tests/features/manager_dialog/test_templates_hypothesis.py` |
+| `tests/templates/test_admin_templates.py` | Replaced by `tests/features/admin_upload/test_templates.py` |
+| `tests/templates/test_admin_templates_hypothesis.py` | No longer needed — admin templates are simple Russian-only strings |
+### How It Works
+1. `_t(ru, uz)` reads `get_settings().bot_lang` (cached via `@lru_cache`) — if `"ru"` returns Russian, otherwise Uzbek
+2. Each feature has its own `templates.py` with a frozen dataclass of `@staticmethod` methods returning `str`
+3. Bilingual features (`manager_dialog`, `manager_start`, `bot_description`) call `_t()` inside each method
+4. Russian-only features (`admin_upload`) don't import `_t()` — hardcoded Russian strings
+5. Dialog windows use `Const(ManagerDialogTemplates.btn_*())` for buttons (evaluated once at Dialog creation) and `Format("{batch_header}")` for dynamic text (provided by getter each render)
+6. `_plural_ru` and `_plural_uz` are available for future use when displaying counts in messages
+### Key Design Decisions
+- **`Const()` for buttons, `Format()` for headers** — buttons are static per dialog lifecycle, but batch header changes with count. `Const(ManagerDialogTemplates.btn_call())` evaluates `_t()` once at startup (acceptable — bot restarts for language change). `Format("{batch_header}")` evaluates per-render via getter
+- **Russian-only for admin** — owner features (CSV upload) are always Russian per architecture plan. No `_t()` overhead
+- **`_plural_*` not yet used** — Phase 15 (manager flow rework) will use them for "N контактов" display
+- **`_t()` calls `get_settings()` each time** — `get_settings()` is `@lru_cache`, so no perf impact. Language is effectively fixed at process startup
+### Test Results
+- **419 tests pass** (49 new template/i18n tests, minus 9 deleted old template tests)
+- Audit: complexity A (1.76 avg), all functions A/B rank. `contact_card` B(9) acceptable. 0 dead code, 0 security, 0 type issues
+- Hypothesis: 22 property tests pass (2 new for ManagerDialogTemplates)
+- Mutmut: blocked by environment issue (flatpak symlink) — same as prior phases
