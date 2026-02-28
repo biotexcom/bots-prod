@@ -54,7 +54,15 @@ call_bot/
       windows/call_result.py     # call result on_click handlers
     manager_start/               # setup() -> Router with /start handler
     admin_upload/                # setup() -> Router with CSV upload FSM + local _AdminUploadSG
+    topic/                       # setup() -> Router with TopicAccessMiddleware
+      callbacks.py               # TopicMenuCallback(CallbackData)
+      menu.py                    # build_menu_keyboard(), MENU_ITEMS
+      templates.py               # TopicTemplates (Russian-only)
+      handlers.py                # register_handlers(router), _TopicSG FSM
+      provide_menu.py            # provide_menu(bot) — startup hook
+      services/message_tracker.py # MessageTracker (FSM-based msg ID tracking)
+      middleware/topic_access.py # TopicAccessMiddleware + schedule_delete
   filters/roles.py               # OwnerFilter(ManagerReader)
   states/manager.py              # ManagerSG
-  templates/messages.py          # ManagerTemplates, AdminTemplates
+  templates/bot_description.py   # BotDescriptionTemplates (lifecycle texts)
 ```
