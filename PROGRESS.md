@@ -179,3 +179,76 @@
 ### Test Results
 - **466 tests pass** (no changes to tests — imports via `setup_topic` unchanged)
 - Audit: complexity A (1.4 avg). 0 dead code, 0 security
+
+## Phase 14: Manager Feature — Unified Module
+**Date:** 2026-02-28
+**Goal:** Merge `features/manager_start/` and `features/manager_dialog/` into unified `features/manager/` module. Add ManagerAccessMiddleware (DB-driven access control with TTLCache) on parent router, ContentFilterMiddleware (blocks junk messages) on dialog sub-router. Extract `schedule_delete()` to `common/` for reuse.
+### Created Files
+
+| File | Purpose |
+|------|---------|
+| `call_bot/common/schedule_delete.py` | Shared `schedule_delete(bot, chat_id, message_ids, delay)` + `_delete_after()` — fire-and-forget safe with `_pending` task set. Used by TopicAccessMiddleware and ContentFilterMiddleware |
+| `call_bot/features/manager/__init__.py` | `setup() -> Router` — wires ManagerAccessMiddleware (message + callback_query), registers start_router BEFORE dialog, attaches ContentFilterMiddleware to dialog sub-router |
+| `call_bot/features/manager/states.py` | `ManagerSG(StatesGroup)` — batch_list, contact_card, call_result states (moved from `states/manager.py`) |
+| `call_bot/features/manager/templates.py` | `ManagerTemplates(frozen dataclass)` — 15 `@staticmethod` methods: access (`no_access`, `deactivated`), filter (`text_only`), start (`instruction`), dialog (`batch_header`, `batch_empty`, `contact_card`, `call_result_saved`, `result_header`), buttons (`btn_call`, `btn_result`, `btn_back`, `btn_reached`, `btn_not_reached`). Bilingual via `_t()` |
+| `call_bot/features/manager/middleware/access.py` | `ManagerAccessMiddleware(BaseMiddleware)` — resolves `ManagerReader` from Dishka, checks DB. Unknown/deactivated user → reply once (TTLCache 24h, maxsize=10_000), then silent. Active → `data["manager"] = manager` |
+| `call_bot/features/manager/middleware/content_filter.py` | `ContentFilterMiddleware(BaseMiddleware)` — blocks ALL messages reaching dialog sub-router. Reply + `schedule_delete()` both messages after 3s |
+| `call_bot/features/manager/handlers/__init__.py` | `register_all(router)` — includes `create_start_router()` into parent |
+| `call_bot/features/manager/handlers/start.py` | `create_start_router() -> Router("manager_start_handler")` — `/start` launches `dialog_manager.start(ManagerSG.batch_list, mode=RESET_STACK)`. Factory pattern for re-entrant `setup()` |
+| `call_bot/features/manager/dialog/__init__.py` | `create_dialog() -> Dialog("manager_dialog")` — 3 Windows: batch_list, contact_card, call_result |
+| `tests/common/test_schedule_delete.py` | 3 tests: happy path, empty list no-op, delete failure logged |
+| `tests/features/manager/test_templates.py` | 20 tests: all 15 template methods + contact_card variations |
+| `tests/features/manager/test_access_middleware.py` | 5 tests: active manager passes, unknown blocked, deactivated blocked, TTLCache one-reply, non-message pass-through |
+| `tests/features/manager/test_content_filter.py` | 8 tests: message blocked + schedule_delete called, callback passes, bot/message_id/chat_id correctness, reply text |
+| `tests/features/manager/test_templates_hypothesis.py` | 2 property tests: contact_card never crashes with random inputs, instruction returns non-empty |
+### Moved Files
+
+| File | From → To |
+|------|-----------|
+| `call_bot/features/manager/dialog/windows/batch_list.py` | `features/manager_dialog/windows/batch_list.py` → updated imports |
+| `call_bot/features/manager/dialog/windows/contact_card.py` | `features/manager_dialog/windows/contact_card.py` → updated imports |
+| `call_bot/features/manager/dialog/windows/call_result.py` | `features/manager_dialog/windows/call_result.py` → updated imports |
+### Deleted Files
+
+| File | Reason |
+|------|--------|
+| `call_bot/features/manager_start/` | Merged into `features/manager/handlers/start.py` |
+| `call_bot/features/manager_dialog/` | Merged into `features/manager/dialog/` |
+| `call_bot/states/manager.py` | Moved to `features/manager/states.py` |
+### Changed Files
+
+| File | What changed |
+|------|-------------|
+| `call_bot/features/topic/middleware/topic_access.py` | Removed local `_pending`, `_delete_after`, `schedule_delete` — now imports from `common.schedule_delete` |
+| `call_bot/features/__init__.py` | `PRIORITY` dict changed from `{"cleanup": 999}` to `{}` |
+| `tests/features/test_discovery.py` | Updated: 4→3 routers (manager_start + manager_dialog merged into manager). Added `TestManagerSetup` class |
+| `tests/test_main.py` | Updated router name assertions: `"manager_dialog"/"manager_start"` → `"manager"/"topic"` |
+| `tests/features/manager/test_start.py` | Added `ManagerReader` to DI mocks — ManagerAccessMiddleware needs it |
+| `tests/features/manager/test_manager_flow.py` | Added `_make_test_manager()` factory, ManagerReader mock returning valid manager for test user |
+| `tests/features/manager/test_integration_smoke.py` | `OWNER_ID = DEFAULT_USER_ID` — ensures test user passes ManagerAccessMiddleware |
+| `tests/features/manager/test_batch_list.py` | Import path updates: `manager_dialog` → `manager` |
+| `tests/features/manager/test_call_result.py` | Import path updates: `manager_dialog` → `manager` |
+| `tests/features/manager/test_contact_card.py` | Import path updates: `manager_dialog` → `manager` |
+| `tests/features/manager/test_manager_dialog.py` | `setup()` → `create_dialog()` for dialog-only tests |
+### How It Works
+1. `auto_discover()` finds `features/manager/` with `setup()` → includes into Dispatcher
+2. `setup()` creates Router "manager", attaches `ManagerAccessMiddleware` on message + callback_query outer middleware
+3. `register_all(router)` includes `create_start_router()` — catches `/start` first
+4. `create_dialog()` returns Dialog with 3 windows. `ContentFilterMiddleware` attached to dialog's message middleware
+5. Flow: User sends message → ManagerAccessMiddleware checks DB → Active: `data["manager"]` set → `/start` → start_router catches → `dialog_manager.start()` → Dialog renders
+6. Junk text → ManagerAccessMiddleware ✅ → start_router skips → dialog → ContentFilterMiddleware → reply + schedule_delete both after 3s
+7. Button click → ManagerAccessMiddleware passes (not Message) → dialog handles callback_query (ContentFilterMiddleware not on callback_query)
+### Key Design Decisions
+- **Sub-router order is critical** — start_router MUST be included BEFORE dialog in `register_all()`. Otherwise `/start` reaches dialog → ContentFilterMiddleware blocks it as junk
+- **Factory pattern for routers** — `create_start_router()` and `create_dialog()` return fresh instances. Module-level Router singletons cause "Router is already attached" on re-entrant `setup()` (e.g. multiple test fixtures)
+- **Two ManagerAccessMiddleware instances** — one for message, one for callback_query. The callback_query instance passes through immediately (`not isinstance(event, Message)`). Its TTLCache is unused but pattern is required by aiogram's per-event-type middleware registration
+- **`schedule_delete` in `common/`** — shared by TopicAccessMiddleware and ContentFilterMiddleware. Fire-and-forget safe via `_pending` set
+### Bugs Found and Fixed
+- **admin_upload accidentally deleted** — `rm -rf` on old dirs removed adjacent feature. Fixed with `git checkout HEAD -- call_bot/features/admin_upload/`
+- **"Router is already attached"** — module-level `start_router = Router()` broke re-entrant `setup()`. Converted to factory function
+- **ManagerAccessMiddleware blocks test users** — old tests didn't provide ManagerReader mock. Added mock returning valid Manager for default test user_id
+### Test Results
+- **478 tests pass** (38 new Phase 14 tests, 2 hypothesis property tests)
+- Audit: complexity A (2.6 avg). `ManagerAccessMiddleware.__call__` B(7), `ManagerTemplates.contact_card` B(9) — acceptable. 0 dead code, 0 security, 0 type issues
+- Hypothesis: 2 property tests (contact_card, instruction)
+- Mutmut: blocked by pre-existing environment issue (flatpak symlink)
