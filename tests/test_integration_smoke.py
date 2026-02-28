@@ -2,6 +2,7 @@
 
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
+from typing import Any
 from unittest.mock import AsyncMock
 
 import pytest
@@ -23,6 +24,8 @@ from tests.mock_server import MockTelegramBot
 
 DEFAULT_USER_ID = 123456789
 OWNER_ID = DEFAULT_USER_ID
+OWNER_GROUP_ID = -1001234567890
+OWNER_THREAD_ID = 42
 
 
 def _make_owner() -> Manager:
@@ -118,26 +121,36 @@ class TestManagerFlow:
             assert last.text is not None
 
 
-class TestAdminFlow:
+def _topic_bot_kwargs() -> dict[str, Any]:
+    return {
+        "chat_id": OWNER_GROUP_ID,
+        "chat_type": "supergroup",
+        "message_thread_id": OWNER_THREAD_ID,
+        "user_id": OWNER_ID,
+    }
+
+
+class TestTopicFlow:
     @pytest.mark.asyncio
-    async def test_upload_csv_full_flow(
+    async def test_upload_csv_via_topic(
         self,
         dp: Dispatcher,
         holder: MockHolder,
     ) -> None:
+        """Owner clicks upload in topic -> sends CSV -> result shown."""
         holder.import_service.import_csv.return_value = ImportResult(
-            total=10,
-            imported=10,
-            skipped=0,
+            total=20, imported=18, skipped=2
         )
 
-        async with MockTelegramBot(dp, user_id=OWNER_ID) as bot:
-            await bot.send_message("/upload")
-            await bot.send_document(
-                file_name="contacts.csv",
-                mime_type="text/csv",
+        async with MockTelegramBot(dp, **_topic_bot_kwargs()) as bot:
+            from call_bot.features.topic.callbacks import TopicMenuCallback
+
+            await bot.click_button(
+                TopicMenuCallback(action="upload").pack(), message_id=1
             )
+            await bot.send_document(file_name="contacts.csv", mime_type="text/csv")
+
             last = bot.get_last_bot_message()
             assert last is not None
             assert last.text is not None
-            assert "10" in last.text
+            assert "18" in last.text
