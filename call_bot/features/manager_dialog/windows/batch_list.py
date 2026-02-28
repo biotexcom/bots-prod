@@ -7,6 +7,7 @@ from aiogram_dialog.widgets.text import Format
 from dishka.integrations.aiogram_dialog import FromDishka, inject
 
 from call_bot.errors import BatchExhaustedError
+from call_bot.features.manager_dialog.templates import ManagerDialogTemplates
 from call_bot.services.batch_service import BatchService
 from call_bot.states.manager import ManagerSG
 
@@ -19,12 +20,18 @@ async def batch_list_getter_impl(
     try:
         contacts = await batch_service.get_batch()
     except BatchExhaustedError:
-        return {"contacts": [], "count": 0, "is_empty": True}
+        return {
+            "contacts": [],
+            "count": 0,
+            "is_empty": True,
+            "batch_empty": ManagerDialogTemplates.batch_empty(),
+        }
     items = [{"id": c.id, "display": c.name if c.name else c.phone} for c in contacts]
     return {
         "contacts": items,
         "count": len(items),
         "is_empty": False,
+        "batch_header": ManagerDialogTemplates.batch_header(count=len(items)),
     }
 
 

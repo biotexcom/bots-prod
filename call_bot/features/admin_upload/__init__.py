@@ -12,10 +12,10 @@ from dishka import AsyncContainer
 from dishka.integrations.aiogram import CONTAINER_NAME, FromDishka, inject
 
 from call_bot.errors import ImportValidationError
+from call_bot.features.admin_upload.templates import AdminUploadTemplates
 from call_bot.filters.roles import OwnerFilter
 from call_bot.services.import_service import ImportService
 from call_bot.services.protocols import ManagerReader
-from call_bot.templates.messages import AdminTemplates
 
 logger = structlog.get_logger(__name__)
 
@@ -48,7 +48,7 @@ def setup() -> Router:
     async def cmd_upload(message: Message, state: FSMContext) -> None:
         """Ask owner to send a CSV file."""
         await state.set_state(_AdminUploadSG.waiting_csv)
-        await message.answer(AdminTemplates.request_csv_file())
+        await message.answer(AdminUploadTemplates.request_csv_file())
 
     @router.message(_AdminUploadSG.waiting_csv, F.document)
     @inject
@@ -61,7 +61,7 @@ def setup() -> Router:
         assert message.document is not None
         file_name = message.document.file_name or ""
         if not file_name.lower().endswith(".csv"):
-            await message.answer(AdminTemplates.invalid_file())
+            await message.answer(AdminUploadTemplates.invalid_file())
             return
 
         assert message.bot is not None
@@ -80,7 +80,7 @@ def setup() -> Router:
         )
 
         await message.answer(
-            AdminTemplates.import_result(
+            AdminUploadTemplates.import_result(
                 total=result.total,
                 imported=result.imported,
                 skipped=result.skipped,
@@ -90,7 +90,7 @@ def setup() -> Router:
     @router.message(_AdminUploadSG.waiting_csv)
     async def handle_non_document_in_upload(message: Message) -> None:
         """Remind owner to send a CSV file."""
-        await message.answer(AdminTemplates.request_csv_file())
+        await message.answer(AdminUploadTemplates.request_csv_file())
 
     @router.errors()
     async def admin_error_handler(event: ErrorEvent) -> bool:
@@ -102,7 +102,7 @@ def setup() -> Router:
             )
             if event.update.message is not None:
                 await event.update.message.answer(
-                    AdminTemplates.import_error(event.exception.message),
+                    AdminUploadTemplates.import_error(event.exception.message),
                 )
             return True
         return False

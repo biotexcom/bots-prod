@@ -5,9 +5,9 @@ from aiogram_dialog.widgets.kbd import SwitchTo, Url
 from aiogram_dialog.widgets.text import Const, Format
 from dishka.integrations.aiogram_dialog import FromDishka, inject
 
+from call_bot.features.manager_dialog.templates import ManagerDialogTemplates
 from call_bot.services.protocols import ContactReader
 from call_bot.states.manager import ManagerSG
-from call_bot.templates.messages import ManagerTemplates
 
 
 async def contact_card_getter_impl(
@@ -17,7 +17,7 @@ async def contact_card_getter_impl(
 ) -> dict[str, object]:
     """Load contact by id (pure logic)."""
     contact = await reader.get_by_id(contact_id)
-    card_text = ManagerTemplates.contact_card(
+    card_text = ManagerDialogTemplates.contact_card(
         phone=contact.phone,
         name=contact.name,
         city=contact.city,
@@ -53,18 +53,18 @@ async def contact_card_getter(
 
 
 CALL_BUTTON = Url(
-    text=Const("\U0001f4de Позвонить"),
+    text=Const(ManagerDialogTemplates.btn_call()),
     url=Format("tel:{phone}"),
 )
 
 RESULT_BUTTON = SwitchTo(
-    text=Const("\u270d\ufe0f Результат"),
+    text=Const(ManagerDialogTemplates.btn_result()),
     id="to_result",
     state=ManagerSG.call_result,
 )
 
 BACK_BUTTON = SwitchTo(
-    text=Const("\u25c0\ufe0f К списку"),
+    text=Const(ManagerDialogTemplates.btn_back()),
     id="to_batch_list",
     state=ManagerSG.batch_list,
 )

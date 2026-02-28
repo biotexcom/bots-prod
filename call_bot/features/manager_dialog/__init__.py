@@ -1,7 +1,7 @@
 """Manager dialog feature — three-window flow for contact calling."""
 
 from aiogram_dialog import Dialog, Window
-from aiogram_dialog.widgets.text import Const, Format
+from aiogram_dialog.widgets.text import Format
 
 from call_bot.features.manager_dialog.windows.batch_list import (
     batch_list_getter,
@@ -19,7 +19,6 @@ from call_bot.features.manager_dialog.windows.contact_card import (
     contact_card_getter,
 )
 from call_bot.states.manager import ManagerSG
-from call_bot.templates.messages import ManagerTemplates
 
 
 def setup() -> Dialog:
@@ -27,11 +26,11 @@ def setup() -> Dialog:
     return Dialog(
         Window(
             Format(
-                "\U0001f4cb Контакты для обзвона ({count}):",
+                "{batch_header}",
                 when="contacts",
             ),
-            Const(
-                ManagerTemplates.batch_empty(),
+            Format(
+                "{batch_empty}",
                 when="is_empty",
             ),
             batch_list_select,

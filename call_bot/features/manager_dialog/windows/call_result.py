@@ -6,6 +6,7 @@ from aiogram_dialog.widgets.kbd import Button
 from aiogram_dialog.widgets.text import Const
 from dishka.integrations.aiogram_dialog import FromDishka, inject
 
+from call_bot.features.manager_dialog.templates import ManagerDialogTemplates
 from call_bot.services.call_result_service import CallResultService
 from call_bot.states.manager import ManagerSG
 
@@ -71,15 +72,15 @@ async def on_not_reached(
 
 
 REACHED_BUTTON = Button(
-    text=Const("\u2705 Дозвонилась"),
+    text=Const(ManagerDialogTemplates.btn_reached()),
     id="reached",
     on_click=on_reached,
 )
 
 NOT_REACHED_BUTTON = Button(
-    text=Const("\u274c Не дозвонилась"),
+    text=Const(ManagerDialogTemplates.btn_not_reached()),
     id="not_reached",
     on_click=on_not_reached,
 )
 
-RESULT_HEADER = Const("\u260e\ufe0f Результат звонка:")
+RESULT_HEADER = Const(ManagerDialogTemplates.result_header())

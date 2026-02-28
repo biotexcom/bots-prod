@@ -1,5 +1,5 @@
 # Development Plan — Status Tracker
-## Current Phase: Phase 12 — i18n + templates
+## Current Phase: Phase 13 — Topic module
 Source: `call-bot-architecture-plan.md`
 ## Completed Phases (core MVP)
 
