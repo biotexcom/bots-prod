@@ -1,59 +1,5 @@
 # Progress
-*(Phases 1–8 archived — see git history for details)*
-
-## Phase 9: Contact Rework (`has_cesarean` → `cesarean_count`)
-**Date:** 2026-02-27
-**Goal:** Replace `has_cesarean (bool)` with `cesarean_count (str)` across the entire codebase — DB migration, model, services, templates, tests. Values: `"0"`, `"1"`, `"2"`, `"больше"`, `NULL`.
-### Created Files
-
-| File | Purpose |
-|------|---------|
-| `db/migrations/004_cesarean_count.sql` | Adds `cesarean_count text` column, migrates data (`true→'1'`, `false→'0'`, `NULL→NULL`), drops `has_cesarean` column. Wrapped in `BEGIN/COMMIT` |
-| `docs/plans/2026-02-27-phase9-contact-rework.md` | 8-task implementation plan with TDD steps for each file |
-### Changed Files
-
-| File | What changed |
-|------|-------------|
-| `call_bot/models/contact.py:25` | `has_cesarean: bool \| None = None` → `cesarean_count: str \| None = None` |
-| `call_bot/templates/messages.py:30,47-49` | Parameter `has_cesarean: bool \| None` → `cesarean_count: str \| None`. Display logic simplified: removed `"Да"/"Нет"` ternary, now shows raw value (`"0"`, `"1"`, `"2"`, `"больше"`) |
-| `call_bot/features/manager_dialog/windows/contact_card.py:28` | `has_cesarean=contact.has_cesarean` → `cesarean_count=contact.cesarean_count` |
-| `call_bot/services/import_service.py:26,143-144` | `_VALID_COLUMNS`: `"has_cesarean"` → `"cesarean_count"`. Removed `elif col == "has_cesarean":` boolean parsing branch — `cesarean_count` is text, falls through to `else: result[col] = value` |
-| `tests/strategies.py` | Removed `booleans_or_none` strategy. Added `cesarean_counts = st.sampled_from(["0", "1", "2", "больше"]) \| st.none()` |
-| `tests/models/test_contact.py` | All `has_cesarean` refs → `cesarean_count` in `_make_contact`, `test_all_fields`, `test_optional_fields_default_none` |
-| `tests/models/test_contact_hypothesis.py` | `has_cesarean=st_mod.booleans_or_none` → `cesarean_count=st_mod.cesarean_counts`, type annotation `bool \| None` → `str \| None` |
-| `tests/templates/test_messages.py` | All `has_cesarean=` kwargs → `cesarean_count=` |
-| `tests/templates/test_messages_hypothesis.py` | Replaced `booleans_or_none` import with `cesarean_counts`, all `has_cesarean` refs → `cesarean_count` |
-| `tests/features/test_contact_card.py` | `_make_contact` defaults and minimal test: `has_cesarean` → `cesarean_count` |
-| `tests/services/test_import_service.py` | `test_boolean_field_parsed` → `test_cesarean_count_field_parsed`: CSV column `has_cesarean` → `cesarean_count`, asserts text value `"2"` instead of boolean `True` |
-| `tests/conftest.py:93,114-115` | `create_test_contact`: param `has_cesarean: bool \| None = False` → `cesarean_count: str \| None = "0"`, data key updated |
-### How It Works
-1. Migration `004_cesarean_count.sql`: adds new text column, converts existing boolean data, drops old column — atomic transaction
-2. `Contact` model field is now `str | None` — accepts any text value from DB
-3. `ManagerTemplates.contact_card()` displays raw value (no bool→text conversion needed)
-4. `ImportService._parse_row()` treats `cesarean_count` as plain text — no special parsing, falls through to default `else` branch
-5. Hypothesis `cesarean_counts` strategy generates `"0"`, `"1"`, `"2"`, `"больше"`, or `None` — covers all valid domain values
-### Test Results
-- **338 tests pass** (non-DB), 9 DB tests pending migration
-- Audit: complexity A (2.9 avg), all functions A/B rank. 0 dead code, 0 security, 0 type issues
-- Hypothesis: 25 property tests pass (including updated `cesarean_counts` strategy)
-
-## Phase 10: Config + Cleanup Old Code
-**Date:** 2026-02-27
-**Goal:** Remove hardcoded `admin_ids`/`manager_ids` from Settings, replace `AdminFilter` with DB-driven `OwnerFilter(ManagerReader)`, add `owner_group_id`/`owner_thread_id`/`bot_lang` to config. Delete `AdminSG` — FSM state is now local to feature.
-### Changed Files
-
-| File | What changed |
-|------|-------------|
-| `call_bot/config.py` | Removed `admin_ids: list[int]` and `manager_ids: list[int]` fields. Added `owner_group_id: int`, `owner_thread_id: int`, `bot_lang: str = "ru"` |
-| `call_bot/filters/roles.py` | Full rewrite. `OwnerFilter` — plain class with `__slots__`, takes `ManagerReader`, `__call__(telegram_id: int) -> bool` queries DB via `get_by_telegram_id()`, returns `True` only if `role == OWNER and is_active` |
-| `call_bot/features/admin_upload/__init__.py` | Local `_AdminUploadSG(StatesGroup)` with `waiting_csv` state. New `_OwnerOnlyFilter(BaseFilter)` resolves `ManagerReader` from Dishka container via `**data` kwargs |
-### How It Works
-1. `_OwnerOnlyFilter(BaseFilter)` applied at router level
-2. Filter gets Dishka container from `data[CONTAINER_NAME]`, resolves `ManagerReader`
-3. `OwnerFilter` queries DB — returns `True` only if `role == OWNER and is_active`
-### Test Results
-- **347 tests pass**
-- Audit: complexity A (1.8 avg), all functions A-rank. 0 dead code, 0 security
+*(Phases 1–10 archived — see git history for details)*
 
 ## Phase 11: Import Service Rework
 **Date:** 2026-02-27
@@ -252,3 +198,32 @@
 - Audit: complexity A (2.6 avg). `ManagerAccessMiddleware.__call__` B(7), `ManagerTemplates.contact_card` B(9) — acceptable. 0 dead code, 0 security, 0 type issues
 - Hypothesis: 2 property tests (contact_card, instruction)
 - Mutmut: blocked by pre-existing environment issue (flatpak symlink)
+
+## Phase 15: Manager Flow Rework — /help + Bot Info
+**Date:** 2026-03-01
+**Goal:** Add `/help` command with bilingual instruction text, configure bot info at startup (`set_my_name`, `set_my_description`, `set_my_short_description`, `set_my_commands`). Remove unused `instruction()` method.
+### Created Files
+
+| File | Purpose |
+|------|---------|
+| `call_bot/features/manager/handlers/help.py` | `create_help_router() -> Router("manager_help")` — `/help` command handler, calls `ManagerTemplates.help_instruction()` |
+| `tests/features/manager/test_help_handler.py` | Integration test via `MockTelegramBot` — verifies `/help` returns text containing `/start` |
+### Changed Files
+
+| File | What changed |
+|------|-------------|
+| `call_bot/templates/bot_description.py` | Added `bot_name() -> "Call Bot"`, `short_description()` (bilingual), `cmd_help()` (bilingual). Updated `bot_description()` with longer bilingual text |
+| `call_bot/features/manager/templates.py` | Added `help_instruction()` — 7-step bilingual usage guide. Deleted unused `instruction()` method |
+| `call_bot/features/manager/handlers/__init__.py` | `register_all()` now includes `create_help_router()` after `create_start_router()`. Order: start → help → dialog |
+| `main.py` | Added `_setup_bot_info(bot)` — calls `set_my_name`, `set_my_description`, `set_my_short_description`, `set_my_commands` (start + help). Called from `_on_startup()` after `provide_menu()` |
+| `tests/templates/test_bot_description.py` | Added 5 tests: `test_bot_name`, `test_short_description[ru/uz]`, `test_cmd_help[ru/uz]` |
+| `tests/features/manager/test_templates.py` | Added `test_help_instruction[ru/uz]`. Removed `test_instruction[ru/uz]` (dead method deleted) |
+| `tests/test_main.py` | Added `TestSetupBotInfo` class — 4 tests: sets name, description, short_description, commands (start + help) |
+### How It Works
+1. At startup: `_on_startup()` → `_setup_bot_info(bot)` sets bot name, description, short_description, and commands via Telegram API
+2. Manager sends `/help` → ManagerAccessMiddleware checks access → help_router catches → `ManagerTemplates.help_instruction()` → 7-step guide sent
+3. Bot menu in Telegram shows two commands: `/start` (Начать работу) and `/help` (Инструкция)
+### Test Results
+- **40 tests pass** in changed files (12 new, 2 deleted)
+- 1 pre-existing failure (`test_includes_admin_router` — `admin_upload` feature missing from `chain_tail`, unrelated)
+- Audit: complexity A (1.5 avg). 0 dead code, 0 security, 0 type issues
