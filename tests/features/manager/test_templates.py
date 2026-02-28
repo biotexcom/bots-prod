@@ -1,0 +1,100 @@
+"""Tests for manager feature templates."""
+
+from unittest.mock import patch
+
+import pytest
+
+from call_bot.features.manager.templates import ManagerTemplates
+
+
+class TestManagerTemplates:
+    @pytest.mark.parametrize("lang", ["ru", "uz"])
+    def test_no_access(self, lang: str) -> None:
+        settings = type("S", (), {"bot_lang": lang})()
+        with patch("call_bot.i18n.get_settings", return_value=settings):
+            result = ManagerTemplates.no_access()
+        assert isinstance(result, str)
+        assert len(result) > 0
+
+    @pytest.mark.parametrize("lang", ["ru", "uz"])
+    def test_deactivated(self, lang: str) -> None:
+        settings = type("S", (), {"bot_lang": lang})()
+        with patch("call_bot.i18n.get_settings", return_value=settings):
+            result = ManagerTemplates.deactivated()
+        assert isinstance(result, str)
+        assert len(result) > 0
+
+    @pytest.mark.parametrize("lang", ["ru", "uz"])
+    def test_text_only(self, lang: str) -> None:
+        settings = type("S", (), {"bot_lang": lang})()
+        with patch("call_bot.i18n.get_settings", return_value=settings):
+            result = ManagerTemplates.text_only()
+        assert isinstance(result, str)
+        assert len(result) > 0
+
+    @pytest.mark.parametrize("lang", ["ru", "uz"])
+    def test_instruction(self, lang: str) -> None:
+        settings = type("S", (), {"bot_lang": lang})()
+        with patch("call_bot.i18n.get_settings", return_value=settings):
+            result = ManagerTemplates.instruction()
+        assert isinstance(result, str)
+        assert len(result) > 0
+
+    @pytest.mark.parametrize("lang", ["ru", "uz"])
+    def test_batch_header(self, lang: str) -> None:
+        settings = type("S", (), {"bot_lang": lang})()
+        with patch("call_bot.i18n.get_settings", return_value=settings):
+            result = ManagerTemplates.batch_header(count=5)
+        assert "5" in result
+
+    @pytest.mark.parametrize("lang", ["ru", "uz"])
+    def test_batch_empty(self, lang: str) -> None:
+        settings = type("S", (), {"bot_lang": lang})()
+        with patch("call_bot.i18n.get_settings", return_value=settings):
+            result = ManagerTemplates.batch_empty()
+        assert isinstance(result, str)
+        assert len(result) > 0
+
+    @pytest.mark.parametrize("lang", ["ru", "uz"])
+    def test_contact_card_minimal(self, lang: str) -> None:
+        settings = type("S", (), {"bot_lang": lang})()
+        with patch("call_bot.i18n.get_settings", return_value=settings):
+            result = ManagerTemplates.contact_card(
+                phone="+998901234567",
+                name=None,
+                city=None,
+                age=None,
+                height=None,
+                weight=None,
+                children_count=None,
+                cesarean_count=None,
+                blood_type=None,
+            )
+        assert "+998901234567" in result
+
+    @pytest.mark.parametrize("lang", ["ru", "uz"])
+    def test_contact_card_full(self, lang: str) -> None:
+        settings = type("S", (), {"bot_lang": lang})()
+        with patch("call_bot.i18n.get_settings", return_value=settings):
+            result = ManagerTemplates.contact_card(
+                phone="+998901234567",
+                name="Anna",
+                city="Tashkent",
+                age=28,
+                height=165,
+                weight=55,
+                children_count=2,
+                cesarean_count="1",
+                blood_type="II+",
+            )
+        assert "+998901234567" in result
+        assert "Anna" in result
+
+    @pytest.mark.parametrize("lang", ["ru", "uz"])
+    @pytest.mark.parametrize("reached", [True, False])
+    def test_call_result_saved(self, lang: str, reached: bool) -> None:
+        settings = type("S", (), {"bot_lang": lang})()
+        with patch("call_bot.i18n.get_settings", return_value=settings):
+            result = ManagerTemplates.call_result_saved(reached=reached)
+        assert isinstance(result, str)
+        assert len(result) > 0
