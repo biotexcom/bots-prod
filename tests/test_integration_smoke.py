@@ -154,3 +154,85 @@ class TestTopicFlow:
             assert last is not None
             assert last.text is not None
             assert "18" in last.text
+
+
+UNKNOWN_USER_ID = 777888999
+
+
+def _make_deactivated_manager() -> Manager:
+    return Manager(
+        id=2,
+        telegram_id=UNKNOWN_USER_ID,
+        name="Deactivated",
+        real_name=None,
+        role=ManagerRole.MANAGER,
+        is_active=False,
+        created_at=datetime(2026, 1, 1, tzinfo=UTC),
+    )
+
+
+class TestAccessControl:
+    @pytest.mark.asyncio
+    async def test_unknown_user_blocked(
+        self,
+        dp: Dispatcher,
+        holder: MockHolder,
+    ) -> None:
+        """Unknown user sends /start -> ManagerAccessMiddleware blocks."""
+        holder.manager_reader.get_by_telegram_id.side_effect = lambda tid: (
+            _make_owner() if tid == OWNER_ID else None
+        )
+
+        async with MockTelegramBot(dp, user_id=UNKNOWN_USER_ID) as bot:
+            await bot.send_message("/start")
+
+            last = bot.get_last_bot_message()
+            # Should get access denied, not dialog
+            if last is not None and last.text is not None:
+                assert "Контакты для обзвона" not in last.text
+            # batch_service should NOT be called
+            holder.batch_service.get_batch.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_deactivated_manager_blocked(
+        self,
+        dp: Dispatcher,
+        holder: MockHolder,
+    ) -> None:
+        """Deactivated manager sends /start -> blocked with message."""
+        holder.manager_reader.get_by_telegram_id.side_effect = lambda tid: (
+            _make_owner() if tid == OWNER_ID
+            else _make_deactivated_manager() if tid == UNKNOWN_USER_ID
+            else None
+        )
+
+        async with MockTelegramBot(dp, user_id=UNKNOWN_USER_ID) as bot:
+            await bot.send_message("/start")
+
+            holder.batch_service.get_batch.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_non_owner_topic_blocked(
+        self,
+        dp: Dispatcher,
+        holder: MockHolder,
+    ) -> None:
+        """Non-owner clicks topic menu -> blocked."""
+        non_owner_kwargs = {
+            "chat_id": OWNER_GROUP_ID,
+            "chat_type": "supergroup",
+            "message_thread_id": OWNER_THREAD_ID,
+            "user_id": UNKNOWN_USER_ID,
+        }
+
+        async with MockTelegramBot(dp, **non_owner_kwargs) as bot:
+            from call_bot.features.topic.callbacks import TopicMenuCallback
+
+            await bot.click_button(
+                TopicMenuCallback(action="upload").pack(), message_id=1
+            )
+
+            answers = bot.get_callback_answers()
+            # Should get access denied popup
+            assert len(answers) >= 1
+            holder.import_service.import_csv.assert_not_called()
