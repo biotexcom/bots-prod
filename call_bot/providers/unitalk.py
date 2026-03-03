@@ -1,0 +1,33 @@
+"""Unitalk DI provider — httpx client + UnitalkService."""
+
+from collections.abc import AsyncIterable
+
+import httpx
+from dishka import AnyOf, Provider, Scope, provide
+
+from call_bot.config import Settings
+from call_bot.services.protocols import CallInitiator
+from call_bot.services.unitalk_service import UnitalkService
+
+
+class UnitalkProvider(Provider):
+    """APP scope: httpx.AsyncClient and UnitalkService."""
+
+    @provide(scope=Scope.APP)
+    async def httpx_client(self) -> AsyncIterable[httpx.AsyncClient]:
+        """Long-lived httpx client with connection pooling."""
+        async with httpx.AsyncClient() as client:
+            yield client
+
+    @provide(scope=Scope.APP)
+    def unitalk_service(
+        self,
+        client: httpx.AsyncClient,
+        settings: Settings,
+    ) -> AnyOf[UnitalkService, CallInitiator]:
+        """UnitalkService exposed as both concrete and protocol type."""
+        return UnitalkService(
+            client=client,
+            api_url=settings.unitalk_api_url,
+            api_token=settings.unitalk_api_token,
+        )

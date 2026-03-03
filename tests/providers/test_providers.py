@@ -5,10 +5,10 @@ from dishka import make_async_container
 
 from call_bot.providers import get_all_providers
 from call_bot.repositories.contact_repo import ContactRepository
+from call_bot.repositories.manager_repo import ManagerRepository
 from call_bot.services.batch_service import BatchService
 from call_bot.services.call_result_service import CallResultService
 from call_bot.services.import_service import ImportService
-from call_bot.repositories.manager_repo import ManagerRepository
 from call_bot.services.protocols import ContactReader, ContactWriter, ManagerReader
 
 
@@ -38,6 +38,7 @@ class TestGetAllProviders:
         from call_bot.providers.import_ import ImportProvider
         from call_bot.providers.infra import InfraProvider
         from call_bot.providers.manager import ManagerProvider
+        from call_bot.providers.unitalk import UnitalkProvider
 
         providers = get_all_providers()
         types = {type(p) for p in providers}
@@ -48,6 +49,7 @@ class TestGetAllProviders:
             CallResultProvider,
             ImportProvider,
             ManagerProvider,
+            UnitalkProvider,
         }
 
 

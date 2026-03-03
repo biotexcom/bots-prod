@@ -38,3 +38,31 @@ class ImportValidationError(CallBotError):
         self.row = row
         self.details = details or {}
         super().__init__(message)
+
+
+class UnitalkError(CallBotError):
+    """Base exception for Unitalk telephony errors."""
+
+
+class SipNotFoundError(UnitalkError):
+    """SIP line not found in Unitalk system."""
+
+    def __init__(self, *, sip: str) -> None:
+        self.sip = sip
+        super().__init__(f"SIP not found: {sip}")
+
+
+class SipNotReadyError(UnitalkError):
+    """SIP line is offline or busy."""
+
+    def __init__(self, *, sip: str) -> None:
+        self.sip = sip
+        super().__init__(f"SIP not ready: {sip}")
+
+
+class WrongPhoneError(UnitalkError):
+    """Invalid phone number format."""
+
+    def __init__(self, *, phone: str) -> None:
+        self.phone = phone
+        super().__init__(f"Wrong phone: {phone}")

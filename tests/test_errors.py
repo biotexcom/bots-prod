@@ -5,6 +5,10 @@ from call_bot.errors import (
     CallBotError,
     ContactNotFoundError,
     ImportValidationError,
+    SipNotFoundError,
+    SipNotReadyError,
+    UnitalkError,
+    WrongPhoneError,
 )
 
 
@@ -67,3 +71,27 @@ class TestImportValidationError:
         err = ImportValidationError(message="fail")
         assert err.row is None
         assert err.details == {}
+
+
+class TestUnitalkErrorHierarchy:
+    def test_unitalk_error_is_call_bot_error(self) -> None:
+        err = UnitalkError("test")
+        assert isinstance(err, CallBotError)
+
+    def test_sip_not_found_error(self) -> None:
+        err = SipNotFoundError(sip="10001")
+        assert isinstance(err, UnitalkError)
+        assert err.sip == "10001"
+        assert "10001" in err.message
+
+    def test_sip_not_ready_error(self) -> None:
+        err = SipNotReadyError(sip="10001")
+        assert isinstance(err, UnitalkError)
+        assert err.sip == "10001"
+        assert "10001" in err.message
+
+    def test_wrong_phone_error(self) -> None:
+        err = WrongPhoneError(phone="+998901234567")
+        assert isinstance(err, UnitalkError)
+        assert err.phone == "+998901234567"
+        assert "+998901234567" in err.message

@@ -30,11 +30,12 @@ call_bot/
   models/enums.py                # ManagerRole(StrEnum)
   models/manager.py              # Manager(BaseModel, frozen)
   services/
-    protocols.py                 # ContactReader, ContactWriter, ManagerReader (Protocol)
+    protocols.py                 # ContactReader, ContactWriter, ManagerReader, CallInitiator (Protocol)
     results.py                   # ImportResult, CallResult (frozen dataclass)
     batch_service.py             # BatchService(ContactReader)
     call_result_service.py       # CallResultService(ContactWriter)
     import_service.py            # ImportService(ContactReader, ContactWriter)
+    unitalk_service.py           # UnitalkService(httpx.AsyncClient) — direct_call()
   repositories/contact_repo.py   # ContactRepository(AsyncClient)
   repositories/manager_repo.py   # ManagerRepository(AsyncClient)
   providers/
@@ -45,6 +46,7 @@ call_bot/
     call_result.py               # CallResultProvider (REQUEST: CallResultService)
     import_.py                   # ImportProvider (REQUEST: ImportService)
     manager.py                   # ManagerProvider (REQUEST: repo + protocol alias)
+    unitalk.py                   # UnitalkProvider (APP: httpx.AsyncClient + UnitalkService)
   middleware/
     __init__.py                  # get_global_middleware() explicit ordered list
     error_handler.py             # TelegramErrorMiddleware

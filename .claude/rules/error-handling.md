@@ -6,6 +6,7 @@ Before writing or fixing error handling, read these skills:
 ### 1. Custom exception hierarchy
 Never raise bare `Exception`. Use project-specific hierarchy:
 `CallBotError` → `NotFoundError` → `ContactNotFoundError`, `BatchExhaustedError`, `ImportError`.
+`CallBotError` → `UnitalkError` → `SipNotFoundError`, `SipNotReadyError`, `WrongPhoneError`.
 Each with `message`, `code`, `details`.
 ### 2. Retry with backoff for external calls
 All external API calls (telephony, webhooks, third-party services) must have retry with exponential backoff. Specify exact exception types to retry — never retry on all exceptions.

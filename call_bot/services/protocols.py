@@ -39,3 +39,10 @@ class ManagerReader(Protocol):
     async def get_by_telegram_id(self, telegram_id: int) -> Manager | None: ...
 
     async def get_active_by_role(self, role: ManagerRole) -> list[Manager]: ...
+
+
+@runtime_checkable
+class CallInitiator(Protocol):
+    """Initiates a phone call via telephony API."""
+
+    async def direct_call(self, *, sip: str, number: str, meta: str) -> None: ...
