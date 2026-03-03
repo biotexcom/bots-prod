@@ -3,7 +3,7 @@
 import contextlib
 import math
 
-from aiogram import F, Router
+from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramAPIError
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.storage.base import BaseStorage, StorageKey
@@ -168,15 +168,12 @@ async def _clear_trainee_fsm(
 
 async def _refresh_list(
     tracker: FSMMessageTracker,
-    bot: object,
+    bot: Bot,
     chat_id: int,
     managers: list[Manager],
     page: int,
 ) -> None:
     """Edit the list message with fresh data."""
-    from aiogram import Bot
-
-    assert isinstance(bot, Bot)
     list_msg_id = await tracker.get_named(_LIST)
     if list_msg_id:
         text = build_list_text(managers, page=page)
