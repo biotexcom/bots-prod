@@ -321,3 +321,56 @@
 ### Test Results
 - **515 tests pass** (0 failures)
 - Ruff: 1 auto-fixed (unused import), 0 remaining. Mypy: 0 new errors. Format: clean
+
+## Phase 21: Webhook — CALL_END from Unitalk
+**Date:** 2026-03-03
+**Goal:** Receive Unitalk CALL_END webhooks via aiohttp server alongside Telegram polling. Store call results in Redis, merge into dialog getters for real-time UI updates with conditional widget visibility.
+### Created Files
+
+| File | Purpose |
+|------|---------|
+| `call_bot/services/webhook_result_store.py` | `WebhookResultStore` — Redis hash store. `store_result(telegram_id, contact_id, call_state, seconds_talk)` writes JSON to `webhook:call_results:{telegram_id}` with 1h TTL. `get_results()` non-destructive read. `consume_results()` atomic read+delete. `CallResult(frozen dataclass)` holds `call_state` + `seconds_talk` |
+| `call_bot/webhook/__init__.py` | Empty init for webhook package |
+| `call_bot/webhook/models.py` | `CallData(BaseModel, frozen)` — Unitalk call fields with aliases (`from` → `call_from`, `secondsFullTime`, `secondsTalk`). `CallEndPayload(BaseModel, frozen)` — wrapper with `event` + `call` |
+| `call_bot/webhook/unitalk.py` | `handle_call_end(request)` — aiohttp handler: verify `X-Webhook-Secret` → parse JSON → validate `CallEndPayload` → parse meta `contact_id:telegram_id` → map state (ANSWER→reached, else→not_reached) → `store_result()` → `bg.update({})` best-effort. `create_unitalk_routes(app)` adds POST route |
+| `call_bot/webhook/server.py` | `create_webhook_app(webhook_secret, bot, bg_factory, result_store)` — aiohttp `Application` with `/webhook/unitalk` + `/health`. `run_webhook_server(app, host, port)` — non-blocking `AppRunner` + `TCPSite` |
+| `call_bot/providers/webhook.py` | `WebhookProvider(Provider)` — APP scope: `redis_client()` yields `Redis` from `settings.redis_url` with lifecycle. `result_store()` returns `WebhookResultStore` |
+| `tests/services/test_webhook_result_store.py` | 6 tests with fakeredis: store+get, consume+delete, consume empty, multiple contacts, overwrite |
+| `tests/webhook/__init__.py` | Empty init |
+| `tests/webhook/test_models.py` | 4 tests: valid payload, missing fields, field aliases, frozen immutability |
+| `tests/webhook/test_unitalk_handler.py` | 10 tests: missing/wrong/correct secret, non-CALL_END ignored, invalid JSON, invalid meta skipped, ANSWER→reached, NOANSWER→not_reached, bg_update failure doesn't crash, result stored correctly |
+| `tests/webhook/test_server.py` | 2 tests: webhook route exists, health endpoint returns 200 |
+### Changed Files
+
+| File | What changed |
+|------|-------------|
+| `call_bot/config.py` | Added `webhook_port: int = 8080` to Settings |
+| `call_bot/features/manager/dialog/windows/contact_card.py` | `on_call_impl` — added `telegram_id` param, meta changed from `str(contact_id)` to `f"{contact_id}:{telegram_id}"`. `contact_card_getter_impl` — added `batch`, `result_store`, `telegram_id` params; merges webhook results into FSM batch; adds `has_result`/`no_result`/`result_text`. Widgets: `when="no_result"` on CALL/REACHED/NOT_REACHED buttons |
+| `call_bot/features/manager/dialog/windows/batch_list.py` | `batch_list_getter_impl` — added `result_store`, `telegram_id`; calls `consume_results()` to merge webhook results before rendering. Wrapper injects `FromDishka[WebhookResultStore]` |
+| `call_bot/features/manager/dialog/__init__.py` | Added `Format("\n{result_text}", when="has_result")` to contact_card Window |
+| `call_bot/features/manager/templates.py` | Added `call_result_reached(seconds_talk)`, `call_result_not_reached()`, `call_result_text(call_state, seconds_talk)` — bilingual call result display |
+| `main.py` | `setup_dialogs(dp)` moved from `create_dp()` to `main()` — captures `bg_factory` return. Added webhook server wiring: get `WebhookResultStore` from container, create webhook app, start server before polling |
+| `tests/features/test_contact_card.py` | Updated all `on_call_impl` calls with `telegram_id`, meta assertion `"42:111222"`. Updated all getter calls with `batch`/`result_store`/`telegram_id`. Added 3 webhook merge tests |
+| `tests/features/test_batch_list.py` | Updated all getter calls with `result_store`/`telegram_id`. Added `TestBatchListWebhookMerge` with 2 tests |
+| `tests/features/manager/test_templates.py` | Added `TestCallResultTemplates` — 5 tests for new template methods |
+| `tests/features/test_start.py` | Added `WebhookResultStore` to MockHolder and _MockProvider |
+| `tests/test_integration_smoke.py` | Added `setup_dialogs(dp)`, `WebhookResultStore` to MockHolder/_MockProvider |
+| `tests/scenarios/test_manager_flow.py` | Added `setup_dialogs(dp)`, `WebhookResultStore` to MockHolder/_MockProvider, meta assertion `f"1:{DEFAULT_USER_ID}"` |
+| `tests/test_main.py` | Mocked `setup_dialogs`, `run_webhook_server`, `container.get` |
+| `tests/providers/test_providers.py` | Added `WebhookProvider` to expected provider types |
+| `.claude/rules/architecture.md` | Added webhook package to structure, updated main.py description, added webhook_result_store and webhook provider |
+| `.claude/rules/handlers.md` | Added rules 26-28: webhook handler, BgManagerFactory, conditional widget visibility |
+### How It Works
+1. `main()` calls `bg_factory = setup_dialogs(dp)` — captures BgManagerFactory for background dialog updates
+2. Gets `WebhookResultStore` from Dishka container, creates aiohttp webhook app, starts server on `webhook_port`
+3. Unitalk sends `POST /webhook/unitalk` with `X-Webhook-Secret` header on call end
+4. `handle_call_end()` verifies secret, parses `CallEndPayload`, extracts `contact_id:telegram_id` from meta
+5. Maps Unitalk state: `ANSWER` → "reached", everything else → "not_reached"
+6. Stores result in Redis hash via `WebhookResultStore.store_result()` (1h TTL)
+7. Calls `bg.update({})` to trigger dialog redraw (best-effort — failure logged, not raised)
+8. On next dialog getter call, `consume_results()` reads and deletes pending results from Redis
+9. Getter merges results into FSM batch: updates `call_state`, sets `has_result`/`no_result`/`result_text`
+10. Dialog renders: call/reached/not_reached buttons hidden when `has_result=True`, result text shown instead
+### Test Results
+- **547 tests pass** (32 new Phase 21 tests, 0 failures)
+- Ruff: clean. Mypy: clean (3 `type: ignore[misc]` for Redis awaitable stubs, 2 `type: ignore[union-attr]` for dialog event.from_user). Format: clean

@@ -1,5 +1,5 @@
 # Development Plan — Status Tracker
-## Current Phase: 21 (Webhook — CALL_END from Unitalk)
+## Current Phase: 22 (Manager management — topic UI)
 Source: `call-bot-architecture-plan.md`. Unitalk spec: `docs/call-bot-unitalk-changes.md`.
 Full phase history: `git log --oneline`.
 ## Unitalk Integration Phases (17–22)
@@ -31,14 +31,17 @@ Full phase history: `git log --oneline`.
 - `sip_line` stored in `dialog_data` by batch_list_getter, `phone` by contact_card_getter
 - 5 call status templates + updated help_instruction + removed 3 dead templates
 - Rules updated: `handlers.md`
-### Phase 21: Webhook — CALL_END from Unitalk
-- aiohttp HTTP server alongside polling (separate port)
-- Endpoint `POST /webhook/unitalk` — receive `CALL_END`
-- `X-Webhook-Secret` verification
-- Parse `call.meta` → `contact_id`, `call.state` → status
-- Update `call_state` in FSM batch via Redis
-- Real-time card update via `bot.edit_message_text()` (mapping `contact_id → chat_id, message_id`)
-- **Rules to update after:** `architecture.md` (webhook server in structure), `security.md` (Unitalk webhook verification)
+### Phase 21: Webhook — CALL_END from Unitalk ✅ (7d9c740)
+- `webhook/unitalk.py` — `handle_call_end()` aiohttp handler with `X-Webhook-Secret` verification
+- `webhook/models.py` — `CallEndPayload`, `CallData` Pydantic models
+- `webhook/server.py` — `create_webhook_app()` + `run_webhook_server()` alongside polling
+- `services/webhook_result_store.py` — `WebhookResultStore` Redis hash (store/get/consume)
+- `providers/webhook.py` — `WebhookProvider` (APP scope: Redis + WebhookResultStore)
+- Composite meta `contact_id:telegram_id` in `on_call_impl` for webhook correlation
+- Getters merge webhook results via `consume_results()` — auto-update FSM batch
+- Conditional widget visibility: `when="no_result"` / `when="has_result"`
+- `main.py` — `setup_dialogs()` moved to `main()` for `bg_factory` capture
+- Rules updated: `architecture.md`, `handlers.md`
 ### Phase 22: Manager management — topic UI
 - New menu item "Managers" in owner topic
 - `handlers/managers.py` — manager list, activate/deactivate buttons
