@@ -1,107 +1,5 @@
 # Progress
-*(Phases 1–13.5 archived — see git history for details)*
-
-## Phase 14: Manager Feature — Unified Module
-**Date:** 2026-02-28
-**Goal:** Merge `features/manager_start/` and `features/manager_dialog/` into unified `features/manager/` module. Add ManagerAccessMiddleware (DB-driven access control with TTLCache) on parent router, ContentFilterMiddleware (blocks junk messages) on dialog sub-router. Extract `schedule_delete()` to `common/` for reuse.
-### Created Files
-
-| File | Purpose |
-|------|---------|
-| `call_bot/common/schedule_delete.py` | Shared `schedule_delete(bot, chat_id, message_ids, delay)` + `_delete_after()` — fire-and-forget safe with `_pending` task set. Used by TopicAccessMiddleware and ContentFilterMiddleware |
-| `call_bot/features/manager/__init__.py` | `setup() -> Router` — wires ManagerAccessMiddleware (message + callback_query), registers start_router BEFORE dialog, attaches ContentFilterMiddleware to dialog sub-router |
-| `call_bot/features/manager/states.py` | `ManagerSG(StatesGroup)` — batch_list, contact_card, call_result states (moved from `states/manager.py`) |
-| `call_bot/features/manager/templates.py` | `ManagerTemplates(frozen dataclass)` — 15 `@staticmethod` methods: access (`no_access`, `deactivated`), filter (`text_only`), start (`instruction`), dialog (`batch_header`, `batch_empty`, `contact_card`, `call_result_saved`, `result_header`), buttons (`btn_call`, `btn_result`, `btn_back`, `btn_reached`, `btn_not_reached`). Bilingual via `_t()` |
-| `call_bot/features/manager/middleware/access.py` | `ManagerAccessMiddleware(BaseMiddleware)` — resolves `ManagerReader` from Dishka, checks DB. Unknown/deactivated user → reply once (TTLCache 24h, maxsize=10_000), then silent. Active → `data["manager"] = manager` |
-| `call_bot/features/manager/middleware/content_filter.py` | `ContentFilterMiddleware(BaseMiddleware)` — blocks ALL messages reaching dialog sub-router. Reply + `schedule_delete()` both messages after 3s |
-| `call_bot/features/manager/handlers/__init__.py` | `register_all(router)` — includes `create_start_router()` into parent |
-| `call_bot/features/manager/handlers/start.py` | `create_start_router() -> Router("manager_start_handler")` — `/start` launches `dialog_manager.start(ManagerSG.batch_list, mode=RESET_STACK)`. Factory pattern for re-entrant `setup()` |
-| `call_bot/features/manager/dialog/__init__.py` | `create_dialog() -> Dialog("manager_dialog")` — 3 Windows: batch_list, contact_card, call_result |
-| `tests/common/test_schedule_delete.py` | 3 tests: happy path, empty list no-op, delete failure logged |
-| `tests/features/manager/test_templates.py` | 20 tests: all 15 template methods + contact_card variations |
-| `tests/features/manager/test_access_middleware.py` | 5 tests: active manager passes, unknown blocked, deactivated blocked, TTLCache one-reply, non-message pass-through |
-| `tests/features/manager/test_content_filter.py` | 8 tests: message blocked + schedule_delete called, callback passes, bot/message_id/chat_id correctness, reply text |
-| `tests/features/manager/test_templates_hypothesis.py` | 2 property tests: contact_card never crashes with random inputs, instruction returns non-empty |
-### Moved Files
-
-| File | From → To |
-|------|-----------|
-| `call_bot/features/manager/dialog/windows/batch_list.py` | `features/manager_dialog/windows/batch_list.py` → updated imports |
-| `call_bot/features/manager/dialog/windows/contact_card.py` | `features/manager_dialog/windows/contact_card.py` → updated imports |
-| `call_bot/features/manager/dialog/windows/call_result.py` | `features/manager_dialog/windows/call_result.py` → updated imports |
-### Deleted Files
-
-| File | Reason |
-|------|--------|
-| `call_bot/features/manager_start/` | Merged into `features/manager/handlers/start.py` |
-| `call_bot/features/manager_dialog/` | Merged into `features/manager/dialog/` |
-| `call_bot/states/manager.py` | Moved to `features/manager/states.py` |
-### Changed Files
-
-| File | What changed |
-|------|-------------|
-| `call_bot/features/topic/middleware/topic_access.py` | Removed local `_pending`, `_delete_after`, `schedule_delete` — now imports from `common.schedule_delete` |
-| `call_bot/features/__init__.py` | `PRIORITY` dict changed from `{"cleanup": 999}` to `{}` |
-| `tests/features/test_discovery.py` | Updated: 4→3 routers (manager_start + manager_dialog merged into manager). Added `TestManagerSetup` class |
-| `tests/test_main.py` | Updated router name assertions: `"manager_dialog"/"manager_start"` → `"manager"/"topic"` |
-| `tests/features/manager/test_start.py` | Added `ManagerReader` to DI mocks — ManagerAccessMiddleware needs it |
-| `tests/features/manager/test_manager_flow.py` | Added `_make_test_manager()` factory, ManagerReader mock returning valid manager for test user |
-| `tests/features/manager/test_integration_smoke.py` | `OWNER_ID = DEFAULT_USER_ID` — ensures test user passes ManagerAccessMiddleware |
-| `tests/features/manager/test_batch_list.py` | Import path updates: `manager_dialog` → `manager` |
-| `tests/features/manager/test_call_result.py` | Import path updates: `manager_dialog` → `manager` |
-| `tests/features/manager/test_contact_card.py` | Import path updates: `manager_dialog` → `manager` |
-| `tests/features/manager/test_manager_dialog.py` | `setup()` → `create_dialog()` for dialog-only tests |
-### How It Works
-1. `auto_discover()` finds `features/manager/` with `setup()` → includes into Dispatcher
-2. `setup()` creates Router "manager", attaches `ManagerAccessMiddleware` on message + callback_query outer middleware
-3. `register_all(router)` includes `create_start_router()` — catches `/start` first
-4. `create_dialog()` returns Dialog with 3 windows. `ContentFilterMiddleware` attached to dialog's message middleware
-5. Flow: User sends message → ManagerAccessMiddleware checks DB → Active: `data["manager"]` set → `/start` → start_router catches → `dialog_manager.start()` → Dialog renders
-6. Junk text → ManagerAccessMiddleware ✅ → start_router skips → dialog → ContentFilterMiddleware → reply + schedule_delete both after 3s
-7. Button click → ManagerAccessMiddleware passes (not Message) → dialog handles callback_query (ContentFilterMiddleware not on callback_query)
-### Key Design Decisions
-- **Sub-router order is critical** — start_router MUST be included BEFORE dialog in `register_all()`. Otherwise `/start` reaches dialog → ContentFilterMiddleware blocks it as junk
-- **Factory pattern for routers** — `create_start_router()` and `create_dialog()` return fresh instances. Module-level Router singletons cause "Router is already attached" on re-entrant `setup()` (e.g. multiple test fixtures)
-- **Two ManagerAccessMiddleware instances** — one for message, one for callback_query. The callback_query instance passes through immediately (`not isinstance(event, Message)`). Its TTLCache is unused but pattern is required by aiogram's per-event-type middleware registration
-- **`schedule_delete` in `common/`** — shared by TopicAccessMiddleware and ContentFilterMiddleware. Fire-and-forget safe via `_pending` set
-### Bugs Found and Fixed
-- **admin_upload accidentally deleted** — `rm -rf` on old dirs removed adjacent feature. Fixed with `git checkout HEAD -- call_bot/features/admin_upload/`
-- **"Router is already attached"** — module-level `start_router = Router()` broke re-entrant `setup()`. Converted to factory function
-- **ManagerAccessMiddleware blocks test users** — old tests didn't provide ManagerReader mock. Added mock returning valid Manager for default test user_id
-### Test Results
-- **478 tests pass** (38 new Phase 14 tests, 2 hypothesis property tests)
-- Audit: complexity A (2.6 avg). `ManagerAccessMiddleware.__call__` B(7), `ManagerTemplates.contact_card` B(9) — acceptable. 0 dead code, 0 security, 0 type issues
-- Hypothesis: 2 property tests (contact_card, instruction)
-- Mutmut: blocked by pre-existing environment issue (flatpak symlink)
-
-## Phase 15: Manager Flow Rework — /help + Bot Info
-**Date:** 2026-03-01
-**Goal:** Add `/help` command with bilingual instruction text, configure bot info at startup (`set_my_name`, `set_my_description`, `set_my_short_description`, `set_my_commands`). Remove unused `instruction()` method.
-### Created Files
-
-| File | Purpose |
-|------|---------|
-| `call_bot/features/manager/handlers/help.py` | `create_help_router() -> Router("manager_help")` — `/help` command handler, calls `ManagerTemplates.help_instruction()` |
-| `tests/features/manager/test_help_handler.py` | Integration test via `MockTelegramBot` — verifies `/help` returns text containing `/start` |
-### Changed Files
-
-| File | What changed |
-|------|-------------|
-| `call_bot/templates/bot_description.py` | Added `bot_name() -> "Call Bot"`, `short_description()` (bilingual), `cmd_help()` (bilingual). Updated `bot_description()` with longer bilingual text |
-| `call_bot/features/manager/templates.py` | Added `help_instruction()` — 7-step bilingual usage guide. Deleted unused `instruction()` method |
-| `call_bot/features/manager/handlers/__init__.py` | `register_all()` now includes `create_help_router()` after `create_start_router()`. Order: start → help → dialog |
-| `main.py` | Added `_setup_bot_info(bot)` — calls `set_my_name`, `set_my_description`, `set_my_short_description`, `set_my_commands` (start + help). Called from `_on_startup()` after `provide_menu()` |
-| `tests/templates/test_bot_description.py` | Added 5 tests: `test_bot_name`, `test_short_description[ru/uz]`, `test_cmd_help[ru/uz]` |
-| `tests/features/manager/test_templates.py` | Added `test_help_instruction[ru/uz]`. Removed `test_instruction[ru/uz]` (dead method deleted) |
-| `tests/test_main.py` | Added `TestSetupBotInfo` class — 4 tests: sets name, description, short_description, commands (start + help) |
-### How It Works
-1. At startup: `_on_startup()` → `_setup_bot_info(bot)` sets bot name, description, short_description, and commands via Telegram API
-2. Manager sends `/help` → ManagerAccessMiddleware checks access → help_router catches → `ManagerTemplates.help_instruction()` → 7-step guide sent
-3. Bot menu in Telegram shows two commands: `/start` (Начать работу) and `/help` (Инструкция)
-### Test Results
-- **40 tests pass** in changed files (12 new, 2 deleted)
-- 1 pre-existing failure (`test_includes_admin_router` — `admin_upload` feature missing from `chain_tail`, unrelated)
-- Audit: complexity A (1.5 avg). 0 dead code, 0 security, 0 type issues
+*(Phases 1–15 archived — see git history for details)*
 
 ## Phase 16: Integration + Smoke Tests
 **Date:** 2026-03-01
@@ -374,3 +272,83 @@
 ### Test Results
 - **547 tests pass** (32 new Phase 21 tests, 0 failures)
 - Ruff: clean. Mypy: clean (3 `type: ignore[misc]` for Redis awaitable stubs, 2 `type: ignore[union-attr]` for dialog event.from_user). Format: clean
+
+## Phase 22: Manager Management — Topic UI (dc94c7d)
+**Date:** 2026-03-03
+**Goal:** Add manager list/card/activate/deactivate UI to topic chat. Paginated list, detail cards, FSM cleanup on deactivation. Feature renamed from `manager/` to `trainee/`.
+### Created Files
+
+| File | Purpose |
+|------|---------|
+| `call_bot/features/topic/handlers/managers.py` | `ManagerActionCallback(prefix="mgr")` with `action` (list/detail/activate/deactivate/back), `manager_id`, `page`. Pure functions `build_list_text/keyboard`, `build_card_text/keyboard`. Handlers: list/card/activate/deactivate/back. FSM cleanup on deactivation via `BaseStorage` |
+| `call_bot/providers/storage.py` | `StorageProvider(Provider)` — APP scope: provides `BaseStorage` for FSM cleanup |
+| `docs/plans/2026-03-03-phase22-manager-management.md` | Implementation plan |
+### Changed Files
+
+| File | What changed |
+|------|-------------|
+| `call_bot/features/manager/` → `call_bot/features/trainee/` | Feature directory renamed. All imports updated across 25+ files |
+| `call_bot/features/topic/menu.py` | Added "👥 Менеджеры" button to `MENU_ITEMS` |
+| `call_bot/features/topic/templates.py` | Added `format_name()`, manager list/card/button templates |
+| `call_bot/repositories/manager_repo.py` | Added `get_all()`, `get_by_id()`, `update_active()` methods |
+| `call_bot/models/enums.py` | `ManagerRole` enum updated |
+| `main.py` | `RedisStorage` key builder: `DefaultKeyBuilder(with_destiny=True)` for aiogram-dialog compatibility |
+### How It Works
+1. Owner clicks "👥 Менеджеры" in topic menu → `on_managers_list()` fetches all managers, builds paginated list
+2. Click manager → `on_manager_detail()` shows card with name, SIP, active status, activate/deactivate button
+3. Deactivate → `update_active(id, False)` + clear manager's FSM state via `BaseStorage` (prevents stale dialog)
+4. Two tracked messages: list (edited on pagination) + card (sent/edited on detail, deleted on back/toggle)
+### Test Results
+- **600+ tests pass** (including handler integration tests)
+
+## Phase 23: Protocols + TypedDict — Type-Safe Boundaries (dc94c7d)
+**Date:** 2026-03-03
+**Goal:** Split monolithic protocols into ISP-compliant repository/service protocols. Add MessageTracker protocols with FSMMessageTracker implementation. Create BatchEntry TypedDict for type-safe FSM data.
+### Created Files
+
+| File | Purpose |
+|------|---------|
+| `call_bot/repositories/protocols.py` | 8 ISP repository protocols: `ContactBatchReader`, `ContactPhoneChecker`, `ContactByIdReader`, `ContactBulkWriter`, `ManagerAuthChecker`, `ManagerRoleReader`, `ManagerListReader`, `ManagerActiveWriter`. Each `@runtime_checkable`, named `<Entity><Action>` |
+| `call_bot/features/trainee/types.py` | `BatchEntry(TypedDict)` with `contact_id: int`, `call_state: str \| None`, `seconds_talk: NotRequired[int]` |
+| `tests/features/topic/services/test_message_tracker.py` | Tests for `FSMMessageTracker` named methods: `track_named`, `get_named`, `delete_named` |
+| `docs/plans/2026-03-03-phase23-message-tracker-protocols.md` | Implementation plan (7 tasks) |
+### Changed Files
+
+| File | What changed |
+|------|-------------|
+| `call_bot/services/protocols.py` | Rewritten: stripped of all repository protocols. Now contains 5 service protocols: `CallInitiator`, `BatchFetcher`, `CsvImporter`, `WebhookResultWriter`, `WebhookResultConsumer`. Uses `from __future__ import annotations` + `TYPE_CHECKING` |
+| `call_bot/features/topic/services/message_tracker.py` | Renamed `MessageTracker` → `FSMMessageTracker`. Added `BulkMessageTracker` + `NamedMessageTracker` protocols. Added `track_named()`, `get_named()`, `delete_named()` methods. Named keys use `_NAMED_PREFIX = "named_msg:"` |
+| `call_bot/features/topic/handlers/managers.py` | Replaced `_MGR_LIST_MSG`/`_MGR_CARD_MSG` constants with named tracker: `tracker.track_named("mgr_list", ...)`, `tracker.delete_named("mgr_card", ...)` |
+| `call_bot/providers/batch.py` | Converted to `@provide` method with `AnyOf[BatchService, BatchFetcher]` |
+| `call_bot/providers/import_.py` | Converted to `@provide` method with `AnyOf[ImportService, CsvImporter]` |
+| `call_bot/providers/webhook.py` | Added `AnyOf[WebhookResultStore, WebhookResultWriter, WebhookResultConsumer]` |
+| `call_bot/providers/contact.py` | AnyOf expanded to include 4 Contact ISP protocols |
+| `call_bot/providers/manager.py` | AnyOf expanded to include 4 Manager ISP protocols |
+| `call_bot/services/batch_service.py` | `ContactReader` → `ContactBatchReader` |
+| `call_bot/services/import_service.py` | `ContactReader, ContactWriter` → `ContactPhoneChecker, ContactBulkWriter` |
+| `call_bot/features/trainee/middleware/access.py` | `ManagerReader` → `ManagerAuthChecker` |
+| `call_bot/features/trainee/dialog/windows/batch_list.py` | `ManagerRoleReader`, `BatchFetcher`, `WebhookResultConsumer`, `BatchEntry` |
+| `call_bot/features/trainee/dialog/windows/contact_card.py` | `ContactByIdReader`, `WebhookResultConsumer`, `BatchEntry` |
+| `call_bot/features/topic/middleware/topic_access.py` | `ManagerReader` → `ManagerAuthChecker` |
+| `call_bot/features/topic/handlers/upload.py` | `ImportService` → `CsvImporter`, `MessageTracker` → `FSMMessageTracker` |
+| `call_bot/features/topic/handlers/clear.py` | `MessageTracker` → `FSMMessageTracker` |
+| `call_bot/features/topic/handlers/add_manager.py` | `ManagerReader` → `ManagerAuthChecker`, `MessageTracker` → `FSMMessageTracker` |
+| `.claude/rules/architecture.md` | Updated project structure (trainee/ not manager/), added protocols descriptions |
+| `.claude/rules/handlers.md` | Updated protocol references, FSMMessageTracker, middleware paths |
+| `.claude/rules/patterns.md` | Added ISP naming: `<Entity><Action>` |
+| `.claude/rules/development-plan.md` | Phase 23 marked ✅ |
+| 13+ test files | Updated imports, DI wiring, `BatchEntry` type annotations |
+### How It Works
+1. Repository protocols in `repositories/protocols.py` — each consumer gets minimal interface (ISP)
+2. Service protocols in `services/protocols.py` — `BatchFetcher`, `CsvImporter`, etc.
+3. Providers use `AnyOf[ConcreteClass, Protocol1, Protocol2]` — single implementation serves multiple protocols
+4. `FSMMessageTracker` implements both `BulkMessageTracker` (bulk track/clear) and `NamedMessageTracker` (named track/get/delete)
+5. `BatchEntry(TypedDict)` replaces `dict[str, Any]` in FSM batch — type-checked at compile time
+### Naming Convention
+- Protocol: `<Entity><Action>` — `ContactBatchReader`, `ManagerAuthChecker`
+- Service protocol: `<Action>` or `<Entity><Action>` — `BatchFetcher`, `CsvImporter`
+- Named from consumer perspective, not implementation
+### Test Results
+- **617 tests pass** (6 new, 0 failures)
+- Ruff: clean. Mypy: clean. Bandit: 0 findings. Radon: average A (1.78)
+- Commit: dc94c7d
