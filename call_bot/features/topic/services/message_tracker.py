@@ -92,8 +92,15 @@ class FSMMessageTracker:
 
     async def track_named(self, name: str, message_id: int) -> None:
         """Store a message ID under a name and add to bulk list."""
-        await self._state.update_data({f"{_NAMED_PREFIX}{name}": message_id})
-        await self.track(message_id)
+        data = await self._state.get_data()
+        ids: list[int] = data.get(_BULK_KEY, [])
+        ids.append(message_id)
+        await self._state.update_data(
+            {
+                f"{_NAMED_PREFIX}{name}": message_id,
+                _BULK_KEY: ids,
+            }
+        )
 
     async def get_named(self, name: str) -> int | None:
         """Get a named message ID, or None if not stored."""

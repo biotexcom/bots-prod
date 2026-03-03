@@ -54,11 +54,12 @@ def _error(msg: str, *, row: int | None = None) -> ImportValidationError:
     return ImportValidationError(msg + _CSV_HINT, row=row)
 
 
+_FORMULA_STRIP = "".join(_FORMULA_CHARS)
+
+
 def _sanitize(value: str) -> str:
     """Strip leading formula-injection characters."""
-    while value and value[0] in _FORMULA_CHARS:
-        value = value[1:]
-    return value.strip()
+    return value.lstrip(_FORMULA_STRIP).strip()
 
 
 def _decode(content: bytes) -> str:
