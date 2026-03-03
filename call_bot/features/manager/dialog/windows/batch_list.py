@@ -28,11 +28,27 @@ async def batch_list_getter_impl(
     batch: list[dict[str, Any]] | None = dialog_data.get("batch")
 
     if batch is None:
-        assert manager is not None  # manager required on first load
+        if manager is None:
+            return {
+                "contacts": [],
+                "count": 0,
+                "is_empty": True,
+                "all_processed": False,
+                "batch_empty": ManagerTemplates.batch_empty(),
+            }
         managers = await manager_reader.get_active_by_role(ManagerRole.MANAGER)
         managers_sorted = sorted(managers, key=lambda m: m.id)
+        if not managers_sorted:
+            return {
+                "contacts": [],
+                "count": 0,
+                "is_empty": True,
+                "all_processed": False,
+                "batch_empty": ManagerTemplates.batch_empty(),
+            }
         manager_index = next(
-            (i for i, m in enumerate(managers_sorted) if m.id == manager.id), 0,
+            (i for i, m in enumerate(managers_sorted) if m.id == manager.id),
+            0,
         )
         start_id = await batch_service.calc_start_position(
             manager_index=manager_index,
@@ -105,9 +121,7 @@ async def on_new_batch_impl(
     """Fetch next circular batch and update FSM."""
     last_id: int = dialog_data["last_contact_id"]
     contacts = await batch_service.get_batch(last_contact_id=last_id)
-    dialog_data["batch"] = [
-        {"contact_id": c.id, "call_state": None} for c in contacts
-    ]
+    dialog_data["batch"] = [{"contact_id": c.id, "call_state": None} for c in contacts]
     dialog_data["last_contact_id"] = contacts[-1].id
 
 

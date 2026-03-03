@@ -30,12 +30,14 @@ class BatchService:
         """
         after_id = last_contact_id or 0
         contacts = await self._reader.get_batch_after(
-            after_id=after_id, count=BATCH_SIZE,
+            after_id=after_id,
+            count=BATCH_SIZE,
         )
         # Wrap around: cursor reached the end → start from beginning
         if not contacts and last_contact_id:
             contacts = await self._reader.get_batch_after(
-                after_id=0, count=BATCH_SIZE,
+                after_id=0,
+                count=BATCH_SIZE,
             )
         if not contacts:
             logger.warning("batch_exhausted")
@@ -52,6 +54,8 @@ class BatchService:
 
         Distributes managers evenly across the contact pool.
         """
+        if manager_count == 0:
+            return 0
         total = await self._reader.count_all()
         if total == 0:
             return 0
