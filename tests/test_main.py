@@ -15,13 +15,13 @@ class TestCreateDispatcher:
         dp = create_dp()
         assert isinstance(dp, Dispatcher)
 
-    def test_has_memory_storage(self) -> None:
-        from aiogram.fsm.storage.memory import MemoryStorage
+    def test_has_redis_storage(self) -> None:
+        from aiogram.fsm.storage.redis import RedisStorage
 
         from main import create_dp
 
         dp = create_dp()
-        assert isinstance(dp.storage, MemoryStorage)
+        assert isinstance(dp.storage, RedisStorage)
 
     def test_includes_manager_router(self) -> None:
         from main import create_dp

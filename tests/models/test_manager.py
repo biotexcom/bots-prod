@@ -80,6 +80,29 @@ class TestManagerModel:
         m2 = Manager.model_validate(data)
         assert m == m2
 
+    def test_sip_line_defaults_to_none(self) -> None:
+        m = Manager(
+            id=1,
+            telegram_id=123,
+            name="Test",
+            role=ManagerRole.MANAGER,
+            is_active=True,
+            created_at=_now(),
+        )
+        assert m.sip_line is None
+
+    def test_sip_line_set(self) -> None:
+        m = Manager(
+            id=1,
+            telegram_id=123,
+            name="Test",
+            role=ManagerRole.MANAGER,
+            is_active=True,
+            created_at=_now(),
+            sip_line="10001",
+        )
+        assert m.sip_line == "10001"
+
     def test_frozen(self) -> None:
         m = Manager(
             id=1,

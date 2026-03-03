@@ -28,6 +28,10 @@ class Settings(BaseSettings):
     owner_thread_id: int
     bot_lang: str = "ru"
     debug: bool = False
+    redis_url: str = "redis://localhost:6379/0"
+    unitalk_api_url: str = "https://api.unitalk.cloud/api"
+    unitalk_api_token: str = ""
+    unitalk_webhook_secret: str = ""
 
 
 @lru_cache

@@ -1,6 +1,7 @@
 # Architecture (Layered)
-Before creating modules or deciding where code belongs, read the skill:
-- `~/.claude/skills/python-layered-architecture/SKILL.md` and relevant `references/`
+Before creating modules or deciding where code belongs, read the skills:
+- `~/.claude/skills/python-layered-architecture/SKILL.md` and relevant `references/` (layers, UoW, events, DI, middleware)
+- `~/.claude/skills/python-design-patterns/SKILL.md` and relevant `references/` (GoF, SOLID, combinations)
 ## CRITICAL
 1. **Handler/Dialog → Service → Repository** — dependencies point DOWN only; never import upward
 2. **Service returns frozen dataclass** — immutable business results with `@dataclass(frozen=True, slots=True)`
@@ -17,9 +18,9 @@ Before creating modules or deciding where code belongs, read the skill:
 11. **Validation placement** — Pydantic for structure/format, Service for business rules, DB for constraints
 ## Project Structure
 ```
-main.py                          # Entry point: create_dp(), main() — uses 3 discovery functions
+main.py                          # Entry point: create_dp(RedisStorage), main() — uses 3 discovery functions
 call_bot/
-  config.py                      # Settings(BaseSettings) + get_settings()
+  config.py                      # Settings(BaseSettings) + get_settings() — includes redis_url, unitalk_* fields
   errors.py                      # CallBotError hierarchy
   i18n.py                        # _t(ru, uz), _plural_ru(), _plural_uz()
   logging_config.py              # setup_logging(json_logs=bool)

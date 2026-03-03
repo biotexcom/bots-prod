@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock
 import pytest
 import pytest_asyncio
 from aiogram import Dispatcher
+from aiogram.fsm.storage.memory import MemoryStorage
 from dishka import Provider, Scope, make_async_container, provide
 from dishka.integrations.aiogram import setup_dishka
 
@@ -90,7 +91,7 @@ def holder() -> MockHolder:
 
 @pytest_asyncio.fixture
 async def dp(holder: MockHolder) -> AsyncIterator[Dispatcher]:
-    dp = create_dp()
+    dp = create_dp(storage=MemoryStorage())
     container = make_async_container(_MockProvider(holder))
     setup_dishka(container=container, router=dp, auto_inject=True)
     yield dp

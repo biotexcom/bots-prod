@@ -130,6 +130,7 @@ async def create_test_manager(
     real_name: str | None = None,
     role: str = "manager",
     is_active: bool = True,
+    sip_line: str | None = None,
 ) -> Manager:
     """Create a test manager in public.managers."""
     data: dict[str, Any] = {
@@ -140,5 +141,7 @@ async def create_test_manager(
     }
     if real_name is not None:
         data["real_name"] = real_name
+    if sip_line is not None:
+        data["sip_line"] = sip_line
     response = await supabase.table("managers").insert(data).execute()
     return Manager.model_validate(response.data[0])

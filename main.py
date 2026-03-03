@@ -6,7 +6,8 @@ import structlog
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
-from aiogram.fsm.storage.memory import MemoryStorage
+from aiogram.fsm.storage.base import BaseStorage
+from aiogram.fsm.storage.redis import RedisStorage
 from aiogram.fsm.strategy import FSMStrategy
 from aiogram.types import BotCommand
 from aiogram_dialog import setup_dialogs
@@ -39,10 +40,12 @@ async def _setup_bot_info(bot: Bot) -> None:
     )
 
 
-def create_dp() -> Dispatcher:
+def create_dp(storage: BaseStorage | None = None) -> Dispatcher:
     """Build Dispatcher with middleware, routers, and dialog setup."""
+    if storage is None:
+        storage = RedisStorage.from_url(get_settings().redis_url)
     dp = Dispatcher(
-        storage=MemoryStorage(),
+        storage=storage,
         fsm_strategy=FSMStrategy.USER_IN_TOPIC,
     )
     for mw in get_global_middleware():
