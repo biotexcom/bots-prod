@@ -223,3 +223,60 @@
 - **39 phase 18 tests pass** (15 new + 24 existing provider tests updated)
 - Ruff: clean. Mypy: clean. Bandit: 0 findings. Radon: average A (1.6)
 - Full test suite hangs on pre-existing scenario tests requiring Redis — not related to phase 18
+
+## Phase 19: Circular Batch — FSM Batch in Redis + Cursor
+**Date:** 2026-03-03
+**Goal:** Replace linear status-based batch delivery with circular cursor-based batch stored in FSM (Redis). Manager spread distributes contacts evenly across active managers. Call results stored in FSM batch instead of DB.
+### Created Files
+
+| File | Purpose |
+|------|---------|
+| `docs/plans/2026-03-03-phase19-circular-batch-design.md` | Design doc for circular batch system |
+| `docs/plans/2026-03-03-phase19-circular-batch.md` | Implementation plan (10 tasks, TDD) |
+| `tests/repositories/test_contact_repo_unit.py` | 8 unit tests: `get_batch_after` (cursor, empty), `count_all` (count, zero), `get_id_at_offset` (offset, empty), `get_existing_phones` (matching, empty) |
+### Changed Files
+
+| File | What changed |
+|------|-------------|
+| `call_bot/services/protocols.py` | Added 3 methods to `ContactReader` protocol: `get_batch_after(after_id, count)`, `count_all()`, `get_id_at_offset(offset)` — cursor-based pagination |
+| `call_bot/repositories/contact_repo.py` | Implemented 3 new `ContactReader` methods: `get_batch_after` (`.gt("id", after_id).order("id").limit(count)`), `count_all` (`.select("id", count="exact")`), `get_id_at_offset` (`.order("id").range(offset, offset)`) |
+| `call_bot/services/batch_service.py` | Complete rewrite. `get_batch(last_contact_id)` uses cursor pagination with wrap-around. `calc_start_position(manager_index, manager_count)` distributes managers evenly via `(total // manager_count) * manager_index`. Guards against `manager_count=0` (ZeroDivisionError fix) |
+| `call_bot/features/manager/templates.py` | Added `status_icon(call_state)` → ⬜/✅/❌, `btn_new_batch()` → bilingual "🔄 Новый список" |
+| `call_bot/features/manager/dialog/windows/batch_list.py` | Complete rewrite. Reads batch from FSM `dialog_data`. First load: calculates manager spread via `calc_start_position()`, fetches batch, stores in FSM. Subsequent loads: reads from FSM directly. Shows status icons. `on_new_batch_impl()` fetches next circular batch. `NEW_BATCH_BUTTON` visible when all contacts processed. Guards against `manager=None` and empty `managers_sorted` |
+| `call_bot/features/manager/dialog/windows/call_result.py` | Rewritten: `on_reached_impl`/`on_not_reached_impl` write `call_state` to FSM batch entry (linear scan by `contact_id`), then `switch_to(batch_list)`. No DI, no service — pure FSM mutation |
+| `call_bot/features/manager/dialog/__init__.py` | Added `NEW_BATCH_BUTTON` import + widget to batch_list window |
+| `call_bot/services/results.py` | Removed `CallResult` frozen dataclass — no longer needed (FSM-based) |
+| `tests/services/test_batch_service.py` | 8 tests: cursor pagination, wrap-around, exhaustion, start position calculation |
+| `tests/features/test_batch_list.py` | 8 tests: first load (fetches + stores in FSM, manager spread), FSM reload (status icons, all_processed), on_new_batch, on_contact_selected |
+| `tests/features/test_call_result.py` | 3 tests: on_reached/on_not_reached write to FSM batch, switch_to called |
+| `tests/features/test_start.py` | Updated `MockHolder`: added `manager_reader` mock with `get_active_by_role` returning test manager |
+| `tests/test_integration_smoke.py` | Fixed hang: `create_dp()` → `create_dp(storage=MemoryStorage())` — tests don't need Redis |
+| `tests/scenarios/test_manager_flow.py` | Updated: batch list button text from names to "⬜ 1" format |
+| `tests/providers/test_providers.py` | Removed `CallResultProvider` from expected types |
+| `tests/services/test_protocols.py` | Added 3 new protocol methods to `ContactReader` compliance test |
+| `tests/services/test_results.py` | Removed `CallResult` test |
+| `.claude/rules/architecture.md` | Updated: removed `call_result_service.py`, `call_result.py` provider, updated batch_service/window descriptions |
+| `.claude/rules/development-plan.md` | Phase 19 marked ✅, current phase → 20 |
+### Deleted Files
+
+| File | Reason |
+|------|--------|
+| `call_bot/services/call_result_service.py` | Replaced by FSM batch writes in `call_result.py` dialog handler |
+| `call_bot/providers/call_result.py` | `CallResultProvider` no longer needed — no service to provide |
+| `tests/services/test_call_result_service.py` | Service deleted |
+### How It Works
+1. Manager sends `/start` → `batch_list_getter_impl` runs. No batch in FSM → first load
+2. First load: fetch active managers via `ManagerReader`, sort by ID, find current manager's index
+3. `calc_start_position(manager_index, manager_count)` → `count_all()` contacts, divide evenly, `get_id_at_offset(offset)` → starting cursor ID
+4. `get_batch(last_contact_id=start_id)` → `get_batch_after(after_id, BATCH_SIZE)`. If empty + cursor set → wrap-around from ID 0. If still empty → `BatchExhaustedError`
+5. Batch stored in `dialog_data["batch"]` as `[{"contact_id": int, "call_state": str|None}]`, cursor in `dialog_data["last_contact_id"]`
+6. Subsequent getter calls read batch from FSM — no DB query. Status icons: ⬜ (pending), ✅ (reached), ❌ (not_reached)
+7. Call result buttons write `call_state` directly to FSM batch entry, then `switch_to(batch_list)` re-renders
+8. When all contacts processed (`all_processed=True`) → `NEW_BATCH_BUTTON` appears → `on_new_batch_impl()` fetches next circular batch
+### Bugs Found and Fixed
+- **middleware_data["manager"] KeyError during SwitchTo**: When `SwitchTo`/`switch_to()` triggers re-render, `middleware_data["manager"]` not available (set by ManagerAccessMiddleware on outer request only). **Fix:** `middleware_data.get("manager")` returning `Manager | None`
+- **Integration smoke tests hanging**: `create_dp()` without args creates `RedisStorage` → tries Redis connection → hangs. **Fix:** pass `MemoryStorage()` explicitly
+- **ZeroDivisionError with no active managers**: `len(managers_sorted)=0` passed to `calc_start_position(manager_count=0)` → division by zero. **Fix:** guard `manager_count==0` returns 0, guard empty `managers_sorted` returns early
+### Test Results
+- **470 tests pass** (all green, 0 failures)
+- Audit: radon average A. `batch_list_getter_impl` B(9) — acceptable for window getter with first-load logic. 0 dead code, 0 security, 0 type issues
