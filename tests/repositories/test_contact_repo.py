@@ -5,17 +5,28 @@ import pytest
 from call_bot.errors import ContactNotFoundError
 from call_bot.models.contact import Contact
 from call_bot.repositories.contact_repo import ContactRepository
-from call_bot.services.protocols import ContactReader, ContactWriter
+from call_bot.repositories.protocols import (
+    ContactBatchReader,
+    ContactBulkWriter,
+    ContactByIdReader,
+    ContactPhoneChecker,
+)
 from supabase import AsyncClient
 from tests.conftest import create_test_contact
 
 
 class TestContactRepositoryProtocols:
-    def test_implements_reader(self, repo: ContactRepository) -> None:
-        assert isinstance(repo, ContactReader)
+    def test_implements_batch_reader(self, repo: ContactRepository) -> None:
+        assert isinstance(repo, ContactBatchReader)
 
-    def test_implements_writer(self, repo: ContactRepository) -> None:
-        assert isinstance(repo, ContactWriter)
+    def test_implements_phone_checker(self, repo: ContactRepository) -> None:
+        assert isinstance(repo, ContactPhoneChecker)
+
+    def test_implements_by_id_reader(self, repo: ContactRepository) -> None:
+        assert isinstance(repo, ContactByIdReader)
+
+    def test_implements_bulk_writer(self, repo: ContactRepository) -> None:
+        assert isinstance(repo, ContactBulkWriter)
 
 
 @pytest.mark.asyncio

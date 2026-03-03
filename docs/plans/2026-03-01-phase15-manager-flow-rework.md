@@ -190,7 +190,7 @@ feat: add help_instruction to ManagerTemplates
 Create `tests/features/manager/test_help_handler.py`:
 
 ```python
-"""Tests for /help handler in manager feature."""
+"""Tests for /help handler in trainee feature."""
 
 import pytest
 from unittest.mock import AsyncMock
@@ -201,11 +201,10 @@ from aiogram.fsm.storage.memory import MemoryStorage
 from dishka import Provider, Scope, make_async_container, provide
 from dishka.integrations.aiogram import setup_dishka
 
-from call_bot.features.manager.handlers.help import create_help_router
+from call_bot.features.trainee.handlers.help import create_help_router
 from call_bot.models.manager import Manager
 from call_bot.services.protocols import ManagerReader
 from tests.strategies import MockTelegramBot
-
 
 _MANAGER_TG_ID = 111222333
 
@@ -216,7 +215,7 @@ def _make_manager() -> Manager:
         id=1,
         telegram_id=_MANAGER_TG_ID,
         name="Test",
-        role="manager",
+        role="trainee",
         is_active=True,
         created_at=datetime.now(tz=timezone.utc),
         updated_at=datetime.now(tz=timezone.utc),
@@ -274,7 +273,7 @@ from aiogram import Router
 from aiogram.filters import Command
 from aiogram.types import Message
 
-from call_bot.features.manager.templates import ManagerTemplates
+from call_bot.features.trainee.templates import ManagerTemplates
 
 
 def create_help_router() -> Router:
@@ -298,8 +297,8 @@ Modify `call_bot/features/manager/handlers/__init__.py`:
 
 from aiogram import Router
 
-from call_bot.features.manager.handlers.help import create_help_router
-from call_bot.features.manager.handlers.start import create_start_router
+from call_bot.features.trainee.handlers.help import create_help_router
+from call_bot.features.trainee.handlers.start import create_start_router
 
 
 def register_all(router: Router) -> None:

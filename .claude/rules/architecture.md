@@ -13,7 +13,7 @@ Before creating modules or deciding where code belongs, read the skills:
 7. **No Telegram types in services** — pass primitives (`int`, `str`), never `Message` / `CallbackQuery` / `User`
 8. **Presentation layer = `features/`** — each feature is a subpackage with `setup() -> Router`. Dialogs (aiogram-dialog) and plain handlers both live in `features/`
 ## MEDIUM
-9. **Protocol for repository interfaces** — define in `services/protocols.py`, implement in `repositories/`
+9. **ISP protocols by use-case** — repository protocols in `repositories/protocols.py` (`<Entity><Action>`: `ContactBatchReader`, `ManagerAuthChecker`), service protocols in `services/protocols.py` (`CallInitiator`, `BatchFetcher`, `CsvImporter`, `WebhookResult*`). Handlers depend on protocols, never concrete classes
 10. **No service-to-service calls** — use coordinator service or domain events for cross-aggregate operations
 11. **Validation placement** — Pydantic for structure/format, Service for business rules, DB for constraints
 ## Project Structure
@@ -30,35 +30,39 @@ call_bot/
   models/enums.py                # ManagerRole(StrEnum)
   models/manager.py              # Manager(BaseModel, frozen)
   services/
-    protocols.py                 # ContactReader, ContactWriter, ManagerReader, CallInitiator (Protocol)
+    protocols.py                 # CallInitiator, BatchFetcher, CsvImporter, WebhookResultWriter, WebhookResultConsumer
     results.py                   # ImportResult (frozen dataclass)
-    batch_service.py             # BatchService(ContactReader) — get_batch(last_contact_id), calc_start_position()
-    import_service.py            # ImportService(ContactReader, ContactWriter)
+    batch_service.py             # BatchService(ContactBatchReader) — get_batch(last_contact_id), calc_start_position()
+    import_service.py            # ImportService(ContactPhoneChecker, ContactBulkWriter)
     unitalk_service.py           # UnitalkService(httpx.AsyncClient) — direct_call()
     webhook_result_store.py      # WebhookResultStore(Redis) + CallResult — Redis hash for webhook results
-  repositories/contact_repo.py   # ContactRepository(AsyncClient)
-  repositories/manager_repo.py   # ManagerRepository(AsyncClient)
+  repositories/
+    protocols.py                 # ContactBatchReader, ContactPhoneChecker, ContactByIdReader, ContactBulkWriter, ManagerAuthChecker, ManagerRoleReader, ManagerListReader, ManagerActiveWriter
+    contact_repo.py              # ContactRepository(AsyncClient)
+    manager_repo.py              # ManagerRepository(AsyncClient)
   providers/
     __init__.py                  # get_all_providers() auto-discovery
     infra.py                     # InfraProvider (APP: Settings, Supabase)
-    contact.py                   # ContactProvider (REQUEST: repo + protocol aliases)
-    batch.py                     # BatchProvider (REQUEST: BatchService)
-    import_.py                   # ImportProvider (REQUEST: ImportService)
-    manager.py                   # ManagerProvider (REQUEST: repo + protocol alias)
+    contact.py                   # ContactProvider (REQUEST: repo + ContactBatchReader/PhoneChecker/ByIdReader/BulkWriter)
+    batch.py                     # BatchProvider (REQUEST: BatchService + BatchFetcher)
+    import_.py                   # ImportProvider (REQUEST: ImportService + CsvImporter)
+    manager.py                   # ManagerProvider (REQUEST: repo + ManagerAuthChecker/RoleReader/ListReader/ActiveWriter)
+    storage.py                   # StorageProvider (APP: BaseStorage for FSM cleanup)
     unitalk.py                   # UnitalkProvider (APP: httpx.AsyncClient + UnitalkService)
-    webhook.py                   # WebhookProvider (APP: Redis client + WebhookResultStore)
+    webhook.py                   # WebhookProvider (APP: Redis + WebhookResultStore/Writer/Consumer)
   middleware/
     __init__.py                  # get_global_middleware() explicit ordered list
     error_handler.py             # TelegramErrorMiddleware
     logging_context.py           # LoggingContextMiddleware
   features/
     __init__.py                  # auto_discover() -> list[Router]
-    manager/                     # Manager private chat (Phase 14)
+    trainee/                     # Trainee private chat (Phase 14)
       __init__.py                # setup() → Router + F.chat.type==PRIVATE + ManagerAccessMW + Dialog
       states.py                  # ManagerSG (batch_list, contact_card)
       templates.py               # ManagerTemplates — access + filter + dialog + start + help + call results
+      types.py                   # BatchEntry(TypedDict) — typed FSM batch structure
       middleware/
-        access.py                # ManagerAccessMiddleware + TTLCache (на родителе)
+        access.py                # ManagerAccessMiddleware(ManagerAuthChecker) + TTLCache (на родителе)
         content_filter.py        # ContentFilterMiddleware (на dialog sub-router)
       handlers/
         __init__.py              # register_all(router) — ПОРЯДОК ВАЖЕН: start_router ДО dialog
@@ -67,11 +71,11 @@ call_bot/
       dialog/
         __init__.py              # create_dialog() → Dialog (2 windows)
         windows/
-          batch_list.py          # batch list getter (FSM-based) + webhook merge + status icons + NEW_BATCH_BUTTON
-          contact_card.py        # contact card getter + webhook merge + call/result widgets + conditional visibility
+          batch_list.py          # batch list getter (BatchFetcher, ManagerRoleReader, WebhookResultConsumer) + BatchEntry
+          contact_card.py        # contact card getter (ContactByIdReader, WebhookResultConsumer) + BatchEntry + call widgets
     topic/                       # setup() -> Router with TopicAccessMiddleware + sub-routers
       states.py                  # TopicSG (waiting_csv, waiting_manager_id)
-      callbacks.py               # TopicMenuCallback(CallbackData)
+      callbacks.py               # TopicMenuCallback(CallbackData), ManagerActionCallback(CallbackData)
       menu.py                    # build_menu_keyboard(), MENU_ITEMS
       templates.py               # TopicTemplates (Russian-only)
       provide_menu.py            # provide_menu(bot) — startup hook
@@ -80,8 +84,9 @@ call_bot/
         upload.py                # upload_router: on_upload, on_csv_received, on_non_csv
         clear.py                 # clear_router: on_clear
         add_manager.py           # add_manager_router: on_add_manager, on_manager_id_entered
+        managers.py              # managers_router: list/card/activate/deactivate + FSM cleanup
         errors.py                # topic_error_handler (на общий topic_router)
-      services/message_tracker.py # MessageTracker (FSM-based msg ID tracking)
+      services/message_tracker.py # BulkMessageTracker + NamedMessageTracker protocols, FSMMessageTracker impl
       middleware/topic_access.py # TopicAccessMiddleware (импорт schedule_delete из common/)
   templates/bot_description.py   # BotDescriptionTemplates (lifecycle texts)
   webhook/

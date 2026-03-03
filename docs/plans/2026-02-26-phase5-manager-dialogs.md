@@ -61,14 +61,14 @@ Expected: FAIL — `ModuleNotFoundError: No module named 'call_bot.states'`
 # call_bot/states/__init__.py
 # (empty)
 
-# call_bot/states/manager.py
+# call_bot/states/trainee.py
 """Manager dialog states."""
 
 from aiogram.fsm.state import State, StatesGroup
 
 
 class ManagerSG(StatesGroup):
-    """Three-window manager flow: batch list → contact card → call result."""
+    """Three-window trainee flow: batch list → contact card → call result."""
 
     batch_list = State()
     contact_card = State()
@@ -103,7 +103,7 @@ feat: add ManagerSG dialog states (batch_list, contact_card, call_result)
 # (empty)
 
 # tests/templates/test_messages.py
-"""Tests for manager message templates."""
+"""Tests for trainee message templates."""
 
 import dataclasses
 
@@ -400,14 +400,14 @@ Expected: FAIL — `ModuleNotFoundError`
 # call_bot/dialogs/__init__.py
 # (empty)
 
-# call_bot/dialogs/manager/__init__.py
+# call_bot/dialogs/trainee/__init__.py
 # (empty — will be filled in Task 6)
 
-# call_bot/dialogs/manager/windows/__init__.py
+# call_bot/dialogs/trainee/windows/__init__.py
 # (empty)
 
-# call_bot/dialogs/manager/windows/batch_list.py
-"""Batch list window — shows up to 10 contacts for the manager."""
+# call_bot/dialogs/trainee/windows/batch_list.py
+"""Batch list window — shows up to 10 contacts for the trainee."""
 
 from aiogram.types import CallbackQuery
 from aiogram_dialog import DialogManager
@@ -586,7 +586,7 @@ Expected: FAIL — `ModuleNotFoundError`
 **Step 3: Write minimal implementation**
 
 ```python
-# call_bot/dialogs/manager/windows/contact_card.py
+# call_bot/dialogs/trainee/windows/contact_card.py
 """Contact card window — shows contact details with call link."""
 
 from aiogram_dialog import DialogManager
@@ -742,7 +742,7 @@ Expected: FAIL — `ModuleNotFoundError`
 **Step 3: Write minimal implementation**
 
 ```python
-# call_bot/dialogs/manager/windows/call_result.py
+# call_bot/dialogs/trainee/windows/call_result.py
 """Call result window — reached / not reached buttons."""
 
 from aiogram.types import CallbackQuery
@@ -826,7 +826,7 @@ feat: add call result on_click handlers (reached/not reached)
 
 ```python
 # tests/dialogs/test_manager_dialog.py
-"""Tests for manager dialog assembly."""
+"""Tests for trainee dialog assembly."""
 
 from aiogram_dialog import Dialog, Window
 
@@ -856,7 +856,7 @@ Expected: FAIL — `ImportError: cannot import name 'manager_dialog'`
 **Step 3: Write minimal implementation**
 
 ```python
-# call_bot/dialogs/manager/__init__.py
+# call_bot/dialogs/trainee/__init__.py
 """Manager dialog — three-window flow for contact calling."""
 
 from aiogram_dialog import Dialog, Window
@@ -943,7 +943,7 @@ feat: assemble manager dialog (3 windows wired together)
 # (empty)
 
 # tests/handlers/test_start.py
-"""Tests for /start handler — launches manager dialog."""
+"""Tests for /start handler — launches trainee dialog."""
 
 from unittest.mock import AsyncMock
 
@@ -1065,11 +1065,11 @@ Expected: FAIL — `ModuleNotFoundError`
 # call_bot/handlers/__init__.py
 # (empty)
 
-# call_bot/handlers/manager/__init__.py
+# call_bot/handlers/trainee/__init__.py
 # (empty)
 
-# call_bot/handlers/manager/start.py
-"""Manager /start handler — launches the manager dialog."""
+# call_bot/handlers/trainee/start.py
+"""Manager /start handler — launches the trainee dialog."""
 
 from aiogram import Router
 from aiogram.filters import CommandStart
@@ -1078,12 +1078,12 @@ from aiogram_dialog import DialogManager, StartMode
 
 from call_bot.states.manager import ManagerSG
 
-manager_router = Router(name="manager")
+manager_router = Router(name="trainee")
 
 
 @manager_router.message(CommandStart())
 async def cmd_start(message: Message, dialog_manager: DialogManager) -> None:
-    """Launch the manager dialog on /start."""
+    """Launch the trainee dialog on /start."""
     await dialog_manager.start(ManagerSG.batch_list, mode=StartMode.RESET_STACK)
 ```
 

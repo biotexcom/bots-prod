@@ -28,7 +28,7 @@ class TestCreateDispatcher:
 
         dp = create_dp()
         router_names = [r.name for r in dp.chain_tail]
-        assert "manager" in router_names
+        assert "trainee" in router_names
 
     def test_includes_topic_router(self) -> None:
         from main import create_dp
@@ -81,6 +81,19 @@ class TestSetupBotInfo:
         commands = [c.command for c in cmds]
         assert "start" in commands
         assert "help" in commands
+
+
+class TestStorageDestiny:
+    def test_create_dp_storage_supports_destiny(self) -> None:
+        """RedisStorage must use with_destiny=True for aiogram-dialog."""
+        from aiogram.fsm.storage.base import StorageKey
+
+        from main import create_dp
+
+        dp = create_dp()
+        key = StorageKey(bot_id=1, chat_id=1, user_id=1, destiny="aiogd:stack:main")
+        # Should NOT raise ValueError
+        dp.storage.key_builder.build(key, "data")
 
 
 class TestMain:

@@ -1,4 +1,4 @@
-"""Integration tests for topic handlers — upload CSV, clear, add manager."""
+"""Integration tests for topic handlers — upload CSV, clear, add trainee."""
 
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
@@ -9,15 +9,16 @@ import pytest
 import pytest_asyncio
 from aiogram import Dispatcher
 from aiogram.fsm.storage.memory import MemoryStorage
-from dishka import Provider, Scope, make_async_container, provide
+from dishka import AnyOf, Provider, Scope, make_async_container, provide
 from dishka.integrations.aiogram import setup_dishka
 
 from call_bot.errors import ImportValidationError
 from call_bot.features.topic import setup as setup_topic
 from call_bot.models.enums import ManagerRole
 from call_bot.models.manager import Manager
+from call_bot.repositories.protocols import ManagerAuthChecker
 from call_bot.services.import_service import ImportService
-from call_bot.services.protocols import ManagerReader
+from call_bot.services.protocols import CsvImporter
 from call_bot.services.results import ImportResult
 from tests.mock_server import MockTelegramBot
 
@@ -42,7 +43,7 @@ def _make_owner() -> Manager:
 class MockHolder:
     def __init__(self) -> None:
         self.import_service = AsyncMock(spec=ImportService)
-        self.manager_reader = AsyncMock(spec=ManagerReader)
+        self.manager_reader = AsyncMock(spec=ManagerAuthChecker)
         self.manager_reader.get_by_telegram_id.side_effect = lambda tid: (
             _make_owner() if tid == OWNER_TG_ID else None
         )
@@ -56,11 +57,11 @@ class _MockProvider(Provider):
         self._holder = holder
 
     @provide
-    def import_service(self) -> ImportService:
+    def import_service(self) -> AnyOf[ImportService, CsvImporter]:
         return self._holder.import_service
 
     @provide
-    def manager_reader(self) -> ManagerReader:
+    def manager_reader(self) -> ManagerAuthChecker:
         return self._holder.manager_reader
 
 
@@ -182,7 +183,7 @@ class TestAddManagerFlow:
     async def test_add_manager_not_found(
         self, dp: Dispatcher, holder: MockHolder
     ) -> None:
-        """Owner enters ID of non-existent manager -> error."""
+        """Owner enters ID of non-existent trainee -> error."""
         async with MockTelegramBot(dp, **_bot_kwargs()) as bot:
             from call_bot.features.topic.callbacks import TopicMenuCallback
 
@@ -212,7 +213,7 @@ class TestAddManagerFlow:
 
     @pytest.mark.asyncio
     async def test_add_manager_found(self, dp: Dispatcher, holder: MockHolder) -> None:
-        """Owner enters valid manager ID -> success link shown."""
+        """Owner enters valid trainee ID -> success link shown."""
         found_manager = Manager(
             id=2,
             telegram_id=7172139170,

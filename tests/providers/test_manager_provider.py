@@ -6,7 +6,12 @@ from dishka import Provider
 
 from call_bot.providers.manager import ManagerProvider
 from call_bot.repositories.manager_repo import ManagerRepository
-from call_bot.services.protocols import ManagerReader
+from call_bot.repositories.protocols import (
+    ManagerActiveWriter,
+    ManagerAuthChecker,
+    ManagerListReader,
+    ManagerRoleReader,
+)
 
 
 class TestManagerProvider:
@@ -19,8 +24,26 @@ class TestManagerProvider:
         result = provider.manager_repo(client)
         assert isinstance(result, ManagerRepository)
 
-    def test_manager_repo_satisfies_reader_protocol(self) -> None:
+    def test_manager_repo_satisfies_auth_checker(self) -> None:
         provider = ManagerProvider()
         client = AsyncMock()
         result = provider.manager_repo(client)
-        assert isinstance(result, ManagerReader)
+        assert isinstance(result, ManagerAuthChecker)
+
+    def test_manager_repo_satisfies_role_reader(self) -> None:
+        provider = ManagerProvider()
+        client = AsyncMock()
+        result = provider.manager_repo(client)
+        assert isinstance(result, ManagerRoleReader)
+
+    def test_manager_repo_satisfies_list_reader(self) -> None:
+        provider = ManagerProvider()
+        client = AsyncMock()
+        result = provider.manager_repo(client)
+        assert isinstance(result, ManagerListReader)
+
+    def test_manager_repo_satisfies_active_writer(self) -> None:
+        provider = ManagerProvider()
+        client = AsyncMock()
+        result = provider.manager_repo(client)
+        assert isinstance(result, ManagerActiveWriter)

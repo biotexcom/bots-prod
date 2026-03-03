@@ -63,13 +63,9 @@ class ContactRepository:
         return response.count or 0
 
     async def get_id_at_offset(self, offset: int) -> int:
-        """Get contact ID at given offset (for manager spread). Returns 0 if empty."""
+        """Get contact ID at given offset (for trainee spread). Returns 0 if empty."""
         response = (
-            await self._table()
-            .select("id")
-            .order("id")
-            .range(offset, offset)
-            .execute()
+            await self._table().select("id").order("id").range(offset, offset).execute()
         )
         if not response.data:
             return 0

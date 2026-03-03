@@ -8,7 +8,7 @@ from call_bot.models.enums import BloodType, CesareanCount, City, ManagerRole
 class TestManagerRole:
     def test_values(self) -> None:
         assert ManagerRole.OWNER.value == "owner"
-        assert ManagerRole.MANAGER.value == "manager"
+        assert ManagerRole.MANAGER.value == "trainee"
         assert ManagerRole.TRAINEE.value == "trainee"
         assert ManagerRole.ACCOUNTANT.value == "accountant"
 
@@ -16,7 +16,7 @@ class TestManagerRole:
         assert isinstance(ManagerRole.OWNER, str)
 
     def test_from_string(self) -> None:
-        assert ManagerRole("manager") is ManagerRole.MANAGER
+        assert ManagerRole("trainee") is ManagerRole.MANAGER
 
     def test_invalid_raises(self) -> None:
         with pytest.raises(ValueError, match="invalid"):

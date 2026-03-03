@@ -2,8 +2,8 @@
 
 from aiogram import Router
 
-from call_bot.features.manager.handlers.help import create_help_router
-from call_bot.features.manager.handlers.start import create_start_router
+from call_bot.features.trainee.handlers.help import create_help_router
+from call_bot.features.trainee.handlers.start import create_start_router
 
 
 def register_all(router: Router) -> None:

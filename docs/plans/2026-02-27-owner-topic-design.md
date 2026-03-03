@@ -23,7 +23,7 @@
 ```python
 class ManagerRole(StrEnum):
     OWNER = "owner"
-    MANAGER = "manager"
+    MANAGER = "trainee"
     ACCOUNTANT = "accountant"
 ```
 
@@ -258,7 +258,7 @@ CREATE TABLE IF NOT EXISTS public.managers (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     telegram_id bigint NOT NULL UNIQUE,
     name text NOT NULL,
-    role text NOT NULL DEFAULT 'manager',
+    role text NOT NULL DEFAULT 'trainee',
     is_active boolean NOT NULL DEFAULT true,
     created_at timestamptz NOT NULL DEFAULT now()
 );

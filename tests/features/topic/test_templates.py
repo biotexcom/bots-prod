@@ -75,3 +75,110 @@ class TestTopicTemplates:
         result = TopicTemplates.btn_add_manager()
         assert isinstance(result, str)
         assert len(result) > 0
+
+    def test_btn_managers(self) -> None:
+        result = TopicTemplates.btn_managers()
+        assert isinstance(result, str)
+        assert len(result) > 0
+
+    def test_btn_deactivate(self) -> None:
+        result = TopicTemplates.btn_deactivate()
+        assert isinstance(result, str)
+
+    def test_btn_activate(self) -> None:
+        result = TopicTemplates.btn_activate()
+        assert isinstance(result, str)
+
+    def test_btn_back_to_list(self) -> None:
+        result = TopicTemplates.btn_back_to_list()
+        assert isinstance(result, str)
+
+    def test_manager_deactivated(self) -> None:
+        result = TopicTemplates.manager_deactivated()
+        assert isinstance(result, str)
+
+    def test_manager_activated(self) -> None:
+        result = TopicTemplates.manager_activated()
+        assert isinstance(result, str)
+
+    def test_manager_list_empty(self) -> None:
+        result = TopicTemplates.manager_list_empty()
+        assert isinstance(result, str)
+
+
+class TestFormatName:
+    def test_full_name_three_parts(self) -> None:
+        result = TopicTemplates.format_name(
+            name="Камила", real_name="Иванова Анна Петровна"
+        )
+        assert result == "Иванова А.П."
+
+    def test_full_name_two_parts(self) -> None:
+        result = TopicTemplates.format_name(name="Камила", real_name="Петрова Мария")
+        assert result == "Петрова М."
+
+    def test_real_name_none_uses_name(self) -> None:
+        result = TopicTemplates.format_name(name="Камила", real_name=None)
+        assert result == "Камила"
+
+    def test_real_name_empty_uses_name(self) -> None:
+        result = TopicTemplates.format_name(name="Камила", real_name="")
+        assert result == "Камила"
+
+    def test_single_word_real_name(self) -> None:
+        result = TopicTemplates.format_name(name="X", real_name="Иванова")
+        assert result == "Иванова"
+
+
+class TestManagerListHeader:
+    def test_single_page(self) -> None:
+        result = TopicTemplates.manager_list_header(page=1, total_pages=1)
+        assert "стр" not in result.lower()
+
+    def test_multi_page(self) -> None:
+        result = TopicTemplates.manager_list_header(page=2, total_pages=3)
+        assert "2" in result
+        assert "3" in result
+
+
+class TestManagerListItem:
+    def test_active_with_sip(self) -> None:
+        result = TopicTemplates.manager_list_item(
+            index=1, display_name="Иванова А.П.", is_active=True, sip_line="10001"
+        )
+        assert "✅" in result
+        assert "Иванова А.П." in result
+        assert "10001" in result
+
+    def test_inactive_no_sip(self) -> None:
+        result = TopicTemplates.manager_list_item(
+            index=2, display_name="Петрова М.", is_active=False, sip_line=None
+        )
+        assert "❌" in result
+        assert "SIP" not in result
+
+
+class TestManagerCard:
+    def test_active_with_sip(self) -> None:
+        result = TopicTemplates.manager_card(
+            display_name="Иванова А.П.",
+            telegram_id=123456,
+            role="trainee",
+            sip_line="10001",
+            is_active=True,
+        )
+        assert "Иванова А.П." in result
+        assert "123456" in result
+        assert "10001" in result
+        assert "Активна" in result
+
+    def test_inactive_no_sip(self) -> None:
+        result = TopicTemplates.manager_card(
+            display_name="Петрова М.",
+            telegram_id=789,
+            role="owner",
+            sip_line=None,
+            is_active=False,
+        )
+        assert "Неактивна" in result
+        assert "—" in result

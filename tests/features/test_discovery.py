@@ -3,7 +3,7 @@
 from aiogram import Router
 
 from call_bot.features import auto_discover
-from call_bot.features.manager import setup as setup_manager
+from call_bot.features.trainee import setup as setup_manager
 
 
 class TestAutoDiscover:
@@ -19,7 +19,7 @@ class TestAutoDiscover:
     def test_finds_all_features(self) -> None:
         routers = auto_discover()
         names = [r.name for r in routers]
-        assert "manager" in names
+        assert "trainee" in names
         assert "topic" in names
 
     def test_exactly_two_routers(self) -> None:
@@ -41,7 +41,7 @@ class TestManagerSetup:
 
     def test_has_name(self) -> None:
         router = setup_manager()
-        assert router.name == "manager"
+        assert router.name == "trainee"
 
     def test_fresh_instance_each_call(self) -> None:
         r1 = setup_manager()

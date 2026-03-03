@@ -1,4 +1,4 @@
-"""Tests for /help handler in manager feature."""
+"""Tests for /help handler in trainee feature."""
 
 from collections.abc import AsyncIterator
 
@@ -7,7 +7,7 @@ import pytest_asyncio
 from aiogram import Dispatcher, Router
 from aiogram.fsm.storage.memory import MemoryStorage
 
-from call_bot.features.manager.handlers.help import create_help_router
+from call_bot.features.trainee.handlers.help import create_help_router
 from tests.mock_server.client import MockTelegramBot
 
 _MANAGER_TG_ID = 111222333

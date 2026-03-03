@@ -10,15 +10,20 @@ import pytest_asyncio
 from aiogram import Dispatcher
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram_dialog import setup_dialogs
-from dishka import Provider, Scope, make_async_container, provide
+from dishka import AnyOf, Provider, Scope, make_async_container, provide
 from dishka.integrations.aiogram import setup_dishka
 
 from call_bot.models.contact import Contact
 from call_bot.models.enums import ManagerRole
 from call_bot.models.manager import Manager
+from call_bot.repositories.protocols import (
+    ContactByIdReader,
+    ManagerAuthChecker,
+    ManagerRoleReader,
+)
 from call_bot.services.batch_service import BatchService
 from call_bot.services.import_service import ImportService
-from call_bot.services.protocols import ContactReader, ManagerReader
+from call_bot.services.protocols import BatchFetcher, CsvImporter, WebhookResultConsumer
 from call_bot.services.results import ImportResult
 from call_bot.services.webhook_result_store import WebhookResultStore
 from main import create_dp
@@ -45,12 +50,13 @@ def _make_owner() -> Manager:
 class MockHolder:
     def __init__(self) -> None:
         self.batch_service = AsyncMock(spec=BatchService)
-        self.contact_reader = AsyncMock(spec=ContactReader)
+        self.contact_reader = AsyncMock(spec=ContactByIdReader)
         self.import_service = AsyncMock(spec=ImportService)
-        self.manager_reader = AsyncMock(spec=ManagerReader)
+        self.manager_auth = AsyncMock(spec=ManagerAuthChecker)
+        self.manager_role = AsyncMock(spec=ManagerRoleReader)
         self.result_store = AsyncMock(spec=WebhookResultStore)
-        self.manager_reader.get_by_telegram_id.return_value = _make_owner()
-        self.manager_reader.get_active_by_role.return_value = [_make_owner()]
+        self.manager_auth.get_by_telegram_id.return_value = _make_owner()
+        self.manager_role.get_active_by_role.return_value = [_make_owner()]
         self.batch_service.calc_start_position.return_value = 0
         self.result_store.consume_results.return_value = {}
 
@@ -63,23 +69,27 @@ class _MockProvider(Provider):
         self._holder = holder
 
     @provide
-    def batch_service(self) -> BatchService:
+    def batch_service(self) -> AnyOf[BatchService, BatchFetcher]:
         return self._holder.batch_service
 
     @provide
-    def contact_reader(self) -> ContactReader:
+    def contact_reader(self) -> ContactByIdReader:
         return self._holder.contact_reader
 
     @provide
-    def import_service(self) -> ImportService:
+    def import_service(self) -> AnyOf[ImportService, CsvImporter]:
         return self._holder.import_service
 
     @provide
-    def manager_reader(self) -> ManagerReader:
-        return self._holder.manager_reader
+    def manager_auth(self) -> ManagerAuthChecker:
+        return self._holder.manager_auth
 
     @provide
-    def result_store(self) -> WebhookResultStore:
+    def manager_role(self) -> ManagerRoleReader:
+        return self._holder.manager_role
+
+    @provide
+    def result_store(self) -> AnyOf[WebhookResultStore, WebhookResultConsumer]:
         return self._holder.result_store
 
 
@@ -185,7 +195,7 @@ class TestAccessControl:
         holder: MockHolder,
     ) -> None:
         """Unknown user sends /start -> ManagerAccessMiddleware blocks."""
-        holder.manager_reader.get_by_telegram_id.side_effect = lambda tid: (
+        holder.manager_auth.get_by_telegram_id.side_effect = lambda tid: (
             _make_owner() if tid == OWNER_ID else None
         )
 
@@ -205,8 +215,8 @@ class TestAccessControl:
         dp: Dispatcher,
         holder: MockHolder,
     ) -> None:
-        """Deactivated manager sends /start -> blocked with message."""
-        holder.manager_reader.get_by_telegram_id.side_effect = lambda tid: (
+        """Deactivated trainee sends /start -> blocked with message."""
+        holder.manager_auth.get_by_telegram_id.side_effect = lambda tid: (
             _make_owner()
             if tid == OWNER_ID
             else _make_deactivated_manager()

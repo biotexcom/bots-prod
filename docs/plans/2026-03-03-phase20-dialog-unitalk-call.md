@@ -66,7 +66,7 @@ Expected: all existing tests PASS (we only added, didn't change)
 **Step 3: Commit**
 
 ```bash
-git add call_bot/features/manager/templates.py
+git add call_bot/features/trainee/templates.py
 git commit -m "feat(phase20): add call status templates for Unitalk integration"
 ```
 
@@ -92,7 +92,7 @@ from call_bot.errors import (
     UnitalkError,
     WrongPhoneError,
 )
-from call_bot.features.manager.dialog.windows.contact_card import on_call_impl
+from call_bot.features.trainee.dialog.windows.contact_card import on_call_impl
 from call_bot.services.protocols import CallInitiator
 
 
@@ -251,7 +251,7 @@ Expected: all 6 tests PASS
 **Step 3: Commit**
 
 ```bash
-git add call_bot/features/manager/dialog/windows/contact_card.py tests/features/test_contact_card.py
+git add call_bot/features/trainee/dialog/windows/contact_card.py tests/features/test_contact_card.py
 git commit -m "feat(phase20): add on_call_impl with Unitalk error handling + tests"
 ```
 
@@ -294,7 +294,7 @@ Expected: all PASS (dialog_data storage is additive)
 **Step 4: Commit**
 
 ```bash
-git add call_bot/features/manager/dialog/windows/batch_list.py call_bot/features/manager/dialog/windows/contact_card.py
+git add call_bot/features/trainee/dialog/windows/batch_list.py call_bot/features/trainee/dialog/windows/contact_card.py
 git commit -m "feat(phase20): store sip_line and phone in dialog_data for on_call"
 ```
 
@@ -327,8 +327,8 @@ from call_bot.errors import (
     UnitalkError,
     WrongPhoneError,
 )
-from call_bot.features.manager.states import ManagerSG
-from call_bot.features.manager.templates import ManagerTemplates
+from call_bot.features.trainee.states import ManagerSG
+from call_bot.features.trainee.templates import ManagerTemplates
 from call_bot.services.protocols import CallInitiator, ContactReader
 
 logger = structlog.get_logger(__name__)
@@ -338,9 +338,9 @@ logger = structlog.get_logger(__name__)
 
 
 async def contact_card_getter_impl(
-    *,
-    contact_id: int,
-    reader: ContactReader,
+        *,
+        contact_id: int,
+        reader: ContactReader,
 ) -> dict[str, object]:
     """Load contact by id (pure logic)."""
     contact = await reader.get_by_id(contact_id)
@@ -367,9 +367,9 @@ async def contact_card_getter_impl(
 
 @inject
 async def contact_card_getter(
-    dialog_manager: DialogManager,
-    reader: FromDishka[ContactReader],
-    **_kwargs: object,
+        dialog_manager: DialogManager,
+        reader: FromDishka[ContactReader],
+        **_kwargs: object,
 ) -> dict[str, object]:
     """DI-wired getter for aiogram-dialog Window."""
     contact_id: int = dialog_manager.dialog_data["contact_id"]
@@ -385,11 +385,11 @@ async def contact_card_getter(
 
 
 async def on_call_impl(
-    *,
-    sip_line: str | None,
-    phone: str,
-    contact_id: int,
-    call_initiator: CallInitiator,
+        *,
+        sip_line: str | None,
+        phone: str,
+        contact_id: int,
+        call_initiator: CallInitiator,
 ) -> str | None:
     """Initiate call via Unitalk API.
 
@@ -419,10 +419,10 @@ async def on_call_impl(
 
 @inject
 async def on_call(
-    callback: CallbackQuery,
-    _widget: Button,
-    dialog_manager: DialogManager,
-    call_initiator: FromDishka[CallInitiator],
+        callback: CallbackQuery,
+        _widget: Button,
+        dialog_manager: DialogManager,
+        call_initiator: FromDishka[CallInitiator],
 ) -> None:
     """DI-wired on_click for call button."""
     contact_id: int = dialog_manager.dialog_data["contact_id"]
@@ -445,9 +445,9 @@ async def on_call(
 
 
 async def on_reached_impl(
-    *,
-    contact_id: int,
-    dialog_manager: DialogManager,
+        *,
+        contact_id: int,
+        dialog_manager: DialogManager,
 ) -> None:
     """Record reached — update call_state in FSM batch."""
     batch: list[dict[str, Any]] = dialog_manager.dialog_data["batch"]
@@ -459,9 +459,9 @@ async def on_reached_impl(
 
 
 async def on_not_reached_impl(
-    *,
-    contact_id: int,
-    dialog_manager: DialogManager,
+        *,
+        contact_id: int,
+        dialog_manager: DialogManager,
 ) -> None:
     """Record not reached — update call_state in FSM batch."""
     batch: list[dict[str, Any]] = dialog_manager.dialog_data["batch"]
@@ -473,9 +473,9 @@ async def on_not_reached_impl(
 
 
 async def on_reached(
-    _callback: CallbackQuery,
-    _widget: Button,
-    dialog_manager: DialogManager,
+        _callback: CallbackQuery,
+        _widget: Button,
+        dialog_manager: DialogManager,
 ) -> None:
     """on_click for reached button."""
     contact_id: int = dialog_manager.dialog_data["contact_id"]
@@ -483,9 +483,9 @@ async def on_reached(
 
 
 async def on_not_reached(
-    _callback: CallbackQuery,
-    _widget: Button,
-    dialog_manager: DialogManager,
+        _callback: CallbackQuery,
+        _widget: Button,
+        dialog_manager: DialogManager,
 ) -> None:
     """on_click for not reached button."""
     contact_id: int = dialog_manager.dialog_data["contact_id"]
@@ -528,7 +528,7 @@ Expected: all 6 PASS
 **Step 3: Commit**
 
 ```bash
-git add call_bot/features/manager/dialog/windows/contact_card.py
+git add call_bot/features/trainee/dialog/windows/contact_card.py
 git commit -m "feat(phase20): merge call_result into contact_card, add Unitalk call button"
 ```
 
@@ -549,23 +549,23 @@ git commit -m "feat(phase20): merge call_result into contact_card, add Unitalk c
 from aiogram_dialog import Dialog, Window
 from aiogram_dialog.widgets.text import Format
 
-from call_bot.features.manager.dialog.windows.batch_list import (
+from call_bot.features.trainee.dialog.windows.batch_list import (
     NEW_BATCH_BUTTON,
     batch_list_getter,
     batch_list_select,
 )
-from call_bot.features.manager.dialog.windows.contact_card import (
+from call_bot.features.trainee.dialog.windows.contact_card import (
     BACK_BUTTON,
     CALL_BUTTON,
     NOT_REACHED_BUTTON,
     REACHED_BUTTON,
     contact_card_getter,
 )
-from call_bot.features.manager.states import ManagerSG
+from call_bot.features.trainee.states import ManagerSG
 
 
 def create_dialog() -> Dialog:
-    """Create the manager dialog with 2 windows."""
+    """Create the trainee dialog with 2 windows."""
     return Dialog(
         Window(
             Format("{batch_header}", when="contacts"),
@@ -597,7 +597,7 @@ from aiogram.fsm.state import State, StatesGroup
 
 
 class ManagerSG(StatesGroup):
-    """Two-window manager flow: batch list -> contact card."""
+    """Two-window trainee flow: batch list -> contact card."""
 
     batch_list = State()
     contact_card = State()
@@ -606,7 +606,7 @@ class ManagerSG(StatesGroup):
 **Step 3: Delete call_result.py**
 
 ```bash
-rm call_bot/features/manager/dialog/windows/call_result.py
+rm call_bot/features/trainee/dialog/windows/call_result.py
 ```
 
 **Step 4: Verify import works**
@@ -617,8 +617,8 @@ Expected: OK
 **Step 5: Commit**
 
 ```bash
-git add call_bot/features/manager/dialog/__init__.py call_bot/features/manager/states.py
-git rm call_bot/features/manager/dialog/windows/call_result.py
+git add call_bot/features/trainee/dialog/__init__.py call_bot/features/trainee/states.py
+git rm call_bot/features/trainee/dialog/windows/call_result.py
 git commit -m "feat(phase20): simplify dialog to 2 windows, delete call_result"
 ```
 
@@ -633,12 +633,12 @@ git commit -m "feat(phase20): simplify dialog to 2 windows, delete call_result"
 **Step 1: Update test_manager_dialog.py**
 
 ```python
-"""Tests for manager dialog assembly."""
+"""Tests for trainee dialog assembly."""
 
 from aiogram_dialog import Dialog
 
-from call_bot.features.manager.dialog import create_dialog
-from call_bot.features.manager.states import ManagerSG
+from call_bot.features.trainee.dialog import create_dialog
+from call_bot.features.trainee.states import ManagerSG
 
 
 class TestManagerDialog:
@@ -671,7 +671,7 @@ Key changes:
 - New test — `test_call_button_initiates_call` verifying `call_initiator.direct_call` is called
 
 ```python
-"""Scenario tests — full manager dialog flow with MockTelegramBot."""
+"""Scenario tests — full trainee dialog flow with MockTelegramBot."""
 
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
@@ -773,7 +773,7 @@ async def dp(holder: MockHolder) -> AsyncIterator[Dispatcher]:
 
 
 class TestManagerFullFlow:
-    """Full manager flow: /start -> contact -> call -> result -> done."""
+    """Full trainee flow: /start -> contact -> call -> result -> done."""
 
     @pytest.mark.asyncio
     async def test_start_to_reached(
@@ -999,7 +999,7 @@ Expected: all PASS
 **Step 4: Commit**
 
 ```bash
-git add call_bot/features/manager/templates.py
+git add call_bot/features/trainee/templates.py
 git commit -m "chore(phase20): remove dead templates, update help instructions"
 ```
 

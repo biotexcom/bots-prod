@@ -282,7 +282,7 @@ Expected: ALL PASS
 **Step 5: Commit**
 
 ```bash
-git add call_bot/models/manager.py tests/models/test_manager.py
+git add call_bot/models/trainee.py tests/models/test_manager.py
 git commit -m "feat(phase17): add sip_line field to Manager model"
 ```
 
@@ -331,11 +331,11 @@ async def create_test_manager(
     telegram_id: int = 111222333,
     name: str = "Test Manager",
     real_name: str | None = None,
-    role: str = "manager",
+    role: str = "trainee",
     is_active: bool = True,
     sip_line: str | None = None,
 ) -> Manager:
-    """Create a test manager in public.managers."""
+    """Create a test trainee in public.managers."""
     data: dict[str, Any] = {
         "telegram_id": telegram_id,
         "name": name,

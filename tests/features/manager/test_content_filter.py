@@ -10,7 +10,7 @@ import pytest
 from aiogram.enums import ContentType
 from aiogram.types import Message
 
-from call_bot.features.manager.middleware.content_filter import ContentFilterMiddleware
+from call_bot.features.trainee.middleware.content_filter import ContentFilterMiddleware
 
 
 def _make_message(content_type: str = ContentType.TEXT) -> MagicMock:
@@ -37,7 +37,7 @@ class TestContentFilterMiddleware:
         msg = _make_message(ContentType.TEXT)
 
         with patch(
-            "call_bot.features.manager.middleware.content_filter.schedule_delete",
+            "call_bot.features.trainee.middleware.content_filter.schedule_delete",
         ) as mock_delete:
             result = await mw(handler, msg, {})
 
@@ -67,7 +67,7 @@ class TestContentFilterMiddleware:
         msg = _make_message(content_type)
 
         with patch(
-            "call_bot.features.manager.middleware.content_filter.schedule_delete",
+            "call_bot.features.trainee.middleware.content_filter.schedule_delete",
         ):
             result = await mw(handler, msg, {})
 

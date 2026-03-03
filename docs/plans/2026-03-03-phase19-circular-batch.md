@@ -165,7 +165,7 @@ async def count_all(self) -> int:
     return response.count or 0
 
 async def get_id_at_offset(self, offset: int) -> int:
-    """Get contact ID at given offset (for manager spread). Returns 0 if empty."""
+    """Get contact ID at given offset (for trainee spread). Returns 0 if empty."""
     response = (
         await self._table()
         .select("id")
@@ -203,7 +203,7 @@ git commit -m "feat(phase19): add cursor-based batch methods to ContactReader/Co
 Replace `tests/services/test_batch_service.py` entirely:
 
 ```python
-"""Tests for BatchService — circular cursor + manager spread."""
+"""Tests for BatchService — circular cursor + trainee spread."""
 
 from datetime import UTC, datetime
 from unittest.mock import AsyncMock
@@ -377,7 +377,7 @@ class BatchService:
         manager_index: int,
         manager_count: int,
     ) -> int:
-        """Calculate starting contact_id for manager spread.
+        """Calculate starting contact_id for trainee spread.
 
         Distributes managers evenly across the contact pool.
         """
@@ -480,7 +480,7 @@ Expected: PASS
 **Step 5: Commit**
 
 ```bash
-git add call_bot/features/manager/templates.py tests/features/manager/test_templates.py
+git add call_bot/features/trainee/templates.py tests/features/trainee/test_templates.py
 git commit -m "feat(phase19): add status_icon and btn_new_batch templates"
 ```
 
@@ -505,7 +505,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from call_bot.features.manager.dialog.windows.batch_list import (
+from call_bot.features.trainee.dialog.windows.batch_list import (
     batch_list_getter_impl,
     on_contact_selected,
     on_new_batch_impl,
@@ -723,8 +723,8 @@ from aiogram_dialog.widgets.kbd import Button, Select
 from aiogram_dialog.widgets.text import Const, Format
 from dishka.integrations.aiogram_dialog import FromDishka, inject
 
-from call_bot.features.manager.states import ManagerSG
-from call_bot.features.manager.templates import ManagerTemplates
+from call_bot.features.trainee.states import ManagerSG
+from call_bot.features.trainee.templates import ManagerTemplates
 from call_bot.models.enums import ManagerRole
 from call_bot.models.manager import Manager
 from call_bot.services.batch_service import BatchService
@@ -732,11 +732,11 @@ from call_bot.services.protocols import ManagerReader
 
 
 async def batch_list_getter_impl(
-    *,
-    batch_service: BatchService,
-    manager_reader: ManagerReader,
-    manager: Manager,
-    dialog_data: dict[str, Any],
+        *,
+        batch_service: BatchService,
+        manager_reader: ManagerReader,
+        manager: Manager,
+        dialog_data: dict[str, Any],
 ) -> dict[str, object]:
     """Load batch from FSM or fetch first batch from DB."""
     batch: list[dict[str, Any]] | None = dialog_data.get("batch")
@@ -775,13 +775,13 @@ async def batch_list_getter_impl(
 
 @inject
 async def batch_list_getter(
-    batch_service: FromDishka[BatchService],
-    manager_reader: FromDishka[ManagerReader],
-    dialog_manager: DialogManager,
-    **_kwargs: object,
+        batch_service: FromDishka[BatchService],
+        manager_reader: FromDishka[ManagerReader],
+        dialog_manager: DialogManager,
+        **_kwargs: object,
 ) -> dict[str, object]:
     """DI-wired getter for aiogram-dialog Window."""
-    manager: Manager = dialog_manager.middleware_data["manager"]
+    manager: Manager = dialog_manager.middleware_data["trainee"]
     return await batch_list_getter_impl(
         batch_service=batch_service,
         manager_reader=manager_reader,
@@ -791,10 +791,10 @@ async def batch_list_getter(
 
 
 async def on_contact_selected(
-    _callback: CallbackQuery,
-    _widget: Select[dict[str, object]],
-    dialog_manager: DialogManager,
-    item_id: str,
+        _callback: CallbackQuery,
+        _widget: Select[dict[str, object]],
+        dialog_manager: DialogManager,
+        item_id: str,
 ) -> None:
     """Store selected contact_id and switch to contact card."""
     dialog_manager.dialog_data["contact_id"] = int(item_id)
@@ -802,9 +802,9 @@ async def on_contact_selected(
 
 
 async def on_new_batch_impl(
-    *,
-    batch_service: BatchService,
-    dialog_data: dict[str, Any],
+        *,
+        batch_service: BatchService,
+        dialog_data: dict[str, Any],
 ) -> None:
     """Fetch next circular batch and update FSM."""
     last_id: int = dialog_data["last_contact_id"]
@@ -817,10 +817,10 @@ async def on_new_batch_impl(
 
 @inject
 async def on_new_batch(
-    _callback: CallbackQuery,
-    _widget: Button,
-    dialog_manager: DialogManager,
-    batch_service: FromDishka[BatchService],
+        _callback: CallbackQuery,
+        _widget: Button,
+        dialog_manager: DialogManager,
+        batch_service: FromDishka[BatchService],
 ) -> None:
     """DI-wired on_click for new batch button."""
     await on_new_batch_impl(
@@ -853,7 +853,7 @@ Expected: PASS
 **Step 5: Commit**
 
 ```bash
-git add call_bot/features/manager/dialog/windows/batch_list.py tests/features/test_batch_list.py
+git add call_bot/features/trainee/dialog/windows/batch_list.py tests/features/test_batch_list.py
 git commit -m "feat(phase19): rewrite batch_list getter to use FSM batch with status icons"
 ```
 
@@ -877,7 +877,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from call_bot.features.manager.dialog.windows.call_result import (
+from call_bot.features.trainee.dialog.windows.call_result import (
     on_not_reached_impl,
     on_reached_impl,
 )
@@ -948,14 +948,14 @@ from aiogram_dialog import DialogManager
 from aiogram_dialog.widgets.kbd import Button
 from aiogram_dialog.widgets.text import Const
 
-from call_bot.features.manager.states import ManagerSG
-from call_bot.features.manager.templates import ManagerTemplates
+from call_bot.features.trainee.states import ManagerSG
+from call_bot.features.trainee.templates import ManagerTemplates
 
 
 async def on_reached_impl(
-    *,
-    contact_id: int,
-    dialog_manager: DialogManager,
+        *,
+        contact_id: int,
+        dialog_manager: DialogManager,
 ) -> None:
     """Record reached — update call_state in FSM batch."""
     batch: list[dict[str, Any]] = dialog_manager.dialog_data["batch"]
@@ -967,9 +967,9 @@ async def on_reached_impl(
 
 
 async def on_not_reached_impl(
-    *,
-    contact_id: int,
-    dialog_manager: DialogManager,
+        *,
+        contact_id: int,
+        dialog_manager: DialogManager,
 ) -> None:
     """Record not reached — update call_state in FSM batch."""
     batch: list[dict[str, Any]] = dialog_manager.dialog_data["batch"]
@@ -981,9 +981,9 @@ async def on_not_reached_impl(
 
 
 async def on_reached(
-    _callback: CallbackQuery,
-    _widget: Button,
-    dialog_manager: DialogManager,
+        _callback: CallbackQuery,
+        _widget: Button,
+        dialog_manager: DialogManager,
 ) -> None:
     """on_click for reached button."""
     contact_id: int = dialog_manager.dialog_data["contact_id"]
@@ -991,9 +991,9 @@ async def on_reached(
 
 
 async def on_not_reached(
-    _callback: CallbackQuery,
-    _widget: Button,
-    dialog_manager: DialogManager,
+        _callback: CallbackQuery,
+        _widget: Button,
+        dialog_manager: DialogManager,
 ) -> None:
     """on_click for not reached button."""
     contact_id: int = dialog_manager.dialog_data["contact_id"]
@@ -1023,7 +1023,7 @@ Expected: PASS
 **Step 5: Commit**
 
 ```bash
-git add call_bot/features/manager/dialog/windows/call_result.py tests/features/test_call_result.py
+git add call_bot/features/trainee/dialog/windows/call_result.py tests/features/test_call_result.py
 git commit -m "feat(phase19): rewrite call_result to write FSM batch instead of DB"
 ```
 
@@ -1044,27 +1044,27 @@ In `call_bot/features/manager/dialog/__init__.py`, add `NEW_BATCH_BUTTON` import
 from aiogram_dialog import Dialog, Window
 from aiogram_dialog.widgets.text import Format
 
-from call_bot.features.manager.dialog.windows.batch_list import (
+from call_bot.features.trainee.dialog.windows.batch_list import (
     NEW_BATCH_BUTTON,
     batch_list_getter,
     batch_list_select,
 )
-from call_bot.features.manager.dialog.windows.call_result import (
+from call_bot.features.trainee.dialog.windows.call_result import (
     NOT_REACHED_BUTTON,
     REACHED_BUTTON,
     RESULT_HEADER,
 )
-from call_bot.features.manager.dialog.windows.contact_card import (
+from call_bot.features.trainee.dialog.windows.contact_card import (
     BACK_BUTTON,
     CALL_BUTTON,
     RESULT_BUTTON,
     contact_card_getter,
 )
-from call_bot.features.manager.states import ManagerSG
+from call_bot.features.trainee.states import ManagerSG
 
 
 def create_dialog() -> Dialog:
-    """Create the manager dialog with 3 windows."""
+    """Create the trainee dialog with 3 windows."""
     return Dialog(
         Window(
             Format("{batch_header}", when="contacts"),
@@ -1100,7 +1100,7 @@ Expected: PASS
 **Step 3: Commit**
 
 ```bash
-git add call_bot/features/manager/dialog/__init__.py
+git add call_bot/features/trainee/dialog/__init__.py
 git commit -m "feat(phase19): add NEW_BATCH_BUTTON to batch_list window"
 ```
 

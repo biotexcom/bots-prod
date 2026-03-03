@@ -13,10 +13,11 @@ from call_bot.errors import (
     UnitalkError,
     WrongPhoneError,
 )
-from call_bot.features.manager.dialog.windows.contact_card import (
+from call_bot.features.trainee.dialog.windows.contact_card import (
     contact_card_getter_impl,
     on_call_impl,
 )
+from call_bot.features.trainee.types import BatchEntry
 from call_bot.models.contact import Contact
 from call_bot.services.protocols import CallInitiator
 from call_bot.services.webhook_result_store import CallResult
@@ -53,7 +54,7 @@ class TestContactCardGetter:
     async def test_returns_contact_fields(self) -> None:
         reader = AsyncMock()
         reader.get_by_id.return_value = _make_contact()
-        batch = [{"contact_id": 42, "call_state": None}]
+        batch: list[BatchEntry] = [{"contact_id": 42, "call_state": None}]
 
         result = await contact_card_getter_impl(
             contact_id=42,
@@ -74,7 +75,7 @@ class TestContactCardGetter:
     async def test_builds_card_text_with_all_fields(self) -> None:
         reader = AsyncMock()
         reader.get_by_id.return_value = _make_contact()
-        batch = [{"contact_id": 42, "call_state": None}]
+        batch: list[BatchEntry] = [{"contact_id": 42, "call_state": None}]
 
         result: dict[str, Any] = await contact_card_getter_impl(
             contact_id=42,
@@ -101,7 +102,7 @@ class TestContactCardGetter:
             cesarean_count=None,
             blood_type=None,
         )
-        batch = [{"contact_id": 42, "call_state": None}]
+        batch: list[BatchEntry] = [{"contact_id": 42, "call_state": None}]
 
         result: dict[str, Any] = await contact_card_getter_impl(
             contact_id=42,
@@ -117,7 +118,7 @@ class TestContactCardGetter:
     async def test_propagates_contact_not_found(self) -> None:
         reader = AsyncMock()
         reader.get_by_id.side_effect = ContactNotFoundError(contact_id=999)
-        batch = [{"contact_id": 999, "call_state": None}]
+        batch: list[BatchEntry] = [{"contact_id": 999, "call_state": None}]
 
         with pytest.raises(ContactNotFoundError):
             await contact_card_getter_impl(
@@ -132,7 +133,7 @@ class TestContactCardGetter:
     async def test_name_fallback_to_phone_when_none(self) -> None:
         reader = AsyncMock()
         reader.get_by_id.return_value = _make_contact(name=None)
-        batch = [{"contact_id": 42, "call_state": None}]
+        batch: list[BatchEntry] = [{"contact_id": 42, "call_state": None}]
 
         result = await contact_card_getter_impl(
             contact_id=42,
@@ -146,7 +147,9 @@ class TestContactCardGetter:
 
     @pytest.mark.asyncio
     async def test_shows_result_when_reached(self) -> None:
-        batch = [{"contact_id": 42, "call_state": "reached", "seconds_talk": 9}]
+        batch: list[BatchEntry] = [
+            {"contact_id": 42, "call_state": "reached", "seconds_talk": 9},
+        ]
         reader = AsyncMock()
         reader.get_by_id.return_value = _make_contact()
 
@@ -164,7 +167,7 @@ class TestContactCardGetter:
 
     @pytest.mark.asyncio
     async def test_shows_buttons_when_no_result(self) -> None:
-        batch = [{"contact_id": 42, "call_state": None}]
+        batch: list[BatchEntry] = [{"contact_id": 42, "call_state": None}]
         reader = AsyncMock()
         reader.get_by_id.return_value = _make_contact()
 
@@ -182,7 +185,7 @@ class TestContactCardGetter:
 
     @pytest.mark.asyncio
     async def test_merges_webhook_result(self) -> None:
-        batch = [{"contact_id": 42, "call_state": None}]
+        batch: list[BatchEntry] = [{"contact_id": 42, "call_state": None}]
         reader = AsyncMock()
         reader.get_by_id.return_value = _make_contact()
         store = AsyncMock()

@@ -8,7 +8,7 @@ import structlog
 
 from call_bot.errors import ImportValidationError
 from call_bot.models.enums import BloodType, CesareanCount, City
-from call_bot.services.protocols import ContactReader, ContactWriter
+from call_bot.repositories.protocols import ContactBulkWriter, ContactPhoneChecker
 from call_bot.services.results import ImportResult
 
 logger = structlog.get_logger(__name__)
@@ -267,7 +267,7 @@ class ImportService:
 
     __slots__ = ("_reader", "_writer")
 
-    def __init__(self, reader: ContactReader, writer: ContactWriter) -> None:
+    def __init__(self, reader: ContactPhoneChecker, writer: ContactBulkWriter) -> None:
         self._reader = reader
         self._writer = writer
 

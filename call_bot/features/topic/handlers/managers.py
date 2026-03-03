@@ -1,0 +1,358 @@
+"""Manager management flow — sub-router for topic feature."""
+
+import contextlib
+import math
+
+from aiogram import F, Router
+from aiogram.fsm.context import FSMContext
+from aiogram.fsm.storage.base import BaseStorage, StorageKey
+from aiogram.types import (
+    CallbackQuery,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    Message,
+)
+from dishka.integrations.aiogram import FromDishka, inject
+
+from call_bot.features.topic.callbacks import ManagerActionCallback, TopicMenuCallback
+from call_bot.features.topic.services.message_tracker import FSMMessageTracker
+from call_bot.features.topic.templates import TopicTemplates
+from call_bot.models.manager import Manager
+from call_bot.repositories.protocols import ManagerActiveWriter, ManagerListReader
+
+_PAGE_SIZE = 10
+_LIST = "mgr_list"
+_CARD = "mgr_card"
+
+
+# ── Pure functions (testable) ────────────────────────────────────
+
+
+def build_list_text(managers: list[Manager], page: int) -> str:
+    """Build text for manager list message."""
+    if not managers:
+        return TopicTemplates.manager_list_empty()
+
+    total_pages = math.ceil(len(managers) / _PAGE_SIZE)
+    start = page * _PAGE_SIZE
+    page_managers = managers[start : start + _PAGE_SIZE]
+
+    lines = [TopicTemplates.manager_list_header(page=page + 1, total_pages=total_pages)]
+    for i, m in enumerate(page_managers, start=start + 1):
+        display_name = TopicTemplates.format_name(name=m.name, real_name=m.real_name)
+        lines.append(
+            TopicTemplates.manager_list_item(
+                index=i,
+                display_name=display_name,
+                is_active=m.is_active,
+                sip_line=m.sip_line,
+            )
+        )
+    return "\n".join(lines)
+
+
+def build_list_keyboard(managers: list[Manager], page: int) -> InlineKeyboardMarkup:
+    """Build inline keyboard for manager list."""
+    total_pages = math.ceil(len(managers) / _PAGE_SIZE) if managers else 1
+    start = page * _PAGE_SIZE
+    page_managers = managers[start : start + _PAGE_SIZE]
+
+    rows: list[list[InlineKeyboardButton]] = []
+    for i, m in enumerate(page_managers, start=start + 1):
+        display_name = TopicTemplates.format_name(name=m.name, real_name=m.real_name)
+        rows.append(
+            [
+                InlineKeyboardButton(
+                    text=f"{i}. {display_name}",
+                    callback_data=ManagerActionCallback(
+                        action="detail", manager_id=m.id, page=page
+                    ).pack(),
+                )
+            ]
+        )
+
+    # Pagination arrows
+    nav_buttons: list[InlineKeyboardButton] = []
+    if page > 0:
+        prev_cb = ManagerActionCallback(action="list", page=page - 1)
+        nav_buttons.append(InlineKeyboardButton(text="◀️", callback_data=prev_cb.pack()))
+    if page < total_pages - 1:
+        next_cb = ManagerActionCallback(action="list", page=page + 1)
+        nav_buttons.append(InlineKeyboardButton(text="▶️", callback_data=next_cb.pack()))
+    if nav_buttons:
+        rows.append(nav_buttons)
+
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def build_card_text(manager: Manager) -> str:
+    """Build text for manager card message."""
+    display_name = TopicTemplates.format_name(
+        name=manager.name, real_name=manager.real_name
+    )
+    return TopicTemplates.manager_card(
+        display_name=display_name,
+        telegram_id=manager.telegram_id,
+        role=manager.role.value,
+        sip_line=manager.sip_line,
+        is_active=manager.is_active,
+    )
+
+
+def build_card_keyboard(manager: Manager, page: int) -> InlineKeyboardMarkup:
+    """Build inline keyboard for manager card."""
+    rows: list[list[InlineKeyboardButton]] = []
+
+    if manager.is_active:
+        rows.append(
+            [
+                InlineKeyboardButton(
+                    text=TopicTemplates.btn_deactivate(),
+                    callback_data=ManagerActionCallback(
+                        action="deactivate", manager_id=manager.id, page=page
+                    ).pack(),
+                )
+            ]
+        )
+    else:
+        rows.append(
+            [
+                InlineKeyboardButton(
+                    text=TopicTemplates.btn_activate(),
+                    callback_data=ManagerActionCallback(
+                        action="activate", manager_id=manager.id, page=page
+                    ).pack(),
+                )
+            ]
+        )
+
+    rows.append(
+        [
+            InlineKeyboardButton(
+                text=TopicTemplates.btn_back_to_list(),
+                callback_data=ManagerActionCallback(action="back", page=page).pack(),
+            )
+        ]
+    )
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+async def _clear_trainee_fsm(
+    storage: BaseStorage, bot_id: int, telegram_id: int
+) -> None:
+    """Clear FSM + aiogram-dialog state for a trainee in Redis."""
+    base_key = StorageKey(bot_id=bot_id, chat_id=telegram_id, user_id=telegram_id)
+    await storage.set_state(base_key, state=None)
+    await storage.set_data(base_key, data={})
+
+    stack_key = StorageKey(
+        bot_id=bot_id,
+        chat_id=telegram_id,
+        user_id=telegram_id,
+        destiny="aiogd:stack:main",
+    )
+    stack_data = await storage.get_data(stack_key)
+    intent_ids: list[str] = stack_data.get("intents", [])
+    await storage.set_data(stack_key, data={})
+
+    for intent_id in intent_ids:
+        ctx_key = StorageKey(
+            bot_id=bot_id,
+            chat_id=telegram_id,
+            user_id=telegram_id,
+            destiny=f"aiogd:context:{intent_id}",
+        )
+        await storage.set_data(ctx_key, data={})
+
+
+async def _refresh_list(
+    tracker: FSMMessageTracker,
+    bot: object,
+    chat_id: int,
+    managers: list[Manager],
+    page: int,
+) -> None:
+    """Edit the list message with fresh data."""
+    from aiogram import Bot
+
+    assert isinstance(bot, Bot)
+    list_msg_id = await tracker.get_named(_LIST)
+    if list_msg_id:
+        text = build_list_text(managers, page=page)
+        kb = build_list_keyboard(managers, page=page)
+        with contextlib.suppress(Exception):
+            await bot.edit_message_text(
+                text, chat_id=chat_id, message_id=list_msg_id, reply_markup=kb
+            )
+
+
+# ── Router factory ───────────────────────────────────────────────
+
+
+def create_router() -> Router:
+    """Create manager management sub-router with all handlers."""
+    router = Router(name="topic_managers")
+
+    @router.callback_query(TopicMenuCallback.filter(F.action == "managers"))
+    @inject
+    async def on_managers(
+        callback: CallbackQuery,
+        state: FSMContext,
+        manager_reader: FromDishka[ManagerListReader],
+    ) -> None:
+        """Send manager list message."""
+        msg = callback.message
+        assert isinstance(msg, Message)
+        assert callback.bot is not None
+
+        managers = await manager_reader.get_all()
+        text = build_list_text(managers, page=0)
+        kb = build_list_keyboard(managers, page=0)
+
+        tracker = FSMMessageTracker(state)
+        sent = await callback.bot.send_message(
+            msg.chat.id,
+            text,
+            reply_markup=kb,
+            message_thread_id=msg.message_thread_id,
+        )
+        await tracker.track_named(_LIST, sent.message_id)
+        await callback.answer()
+
+    @router.callback_query(ManagerActionCallback.filter(F.action == "list"))
+    @inject
+    async def on_manager_page(
+        callback: CallbackQuery,
+        callback_data: ManagerActionCallback,
+        manager_reader: FromDishka[ManagerListReader],
+    ) -> None:
+        """Edit list message for pagination."""
+        msg = callback.message
+        assert isinstance(msg, Message)
+
+        managers = await manager_reader.get_all()
+        text = build_list_text(managers, page=callback_data.page)
+        kb = build_list_keyboard(managers, page=callback_data.page)
+
+        await msg.edit_text(text, reply_markup=kb)
+        await callback.answer()
+
+    @router.callback_query(ManagerActionCallback.filter(F.action == "detail"))
+    @inject
+    async def on_manager_detail(
+        callback: CallbackQuery,
+        callback_data: ManagerActionCallback,
+        state: FSMContext,
+        manager_reader: FromDishka[ManagerListReader],
+    ) -> None:
+        """Send or edit card message for a specific manager."""
+        msg = callback.message
+        assert isinstance(msg, Message)
+        assert callback.bot is not None
+
+        manager = await manager_reader.get_by_id(callback_data.manager_id)
+        if manager is None:
+            await callback.answer(TopicTemplates.manager_not_found(), show_alert=True)
+            return
+
+        text = build_card_text(manager)
+        kb = build_card_keyboard(manager, page=callback_data.page)
+        tracker = FSMMessageTracker(state)
+        card_msg_id = await tracker.get_named(_CARD)
+
+        if card_msg_id:
+            try:
+                await callback.bot.edit_message_text(
+                    text,
+                    chat_id=msg.chat.id,
+                    message_id=card_msg_id,
+                    reply_markup=kb,
+                )
+            except Exception:
+                sent = await callback.bot.send_message(
+                    msg.chat.id,
+                    text,
+                    reply_markup=kb,
+                    message_thread_id=msg.message_thread_id,
+                )
+                await tracker.track_named(_CARD, sent.message_id)
+        else:
+            sent = await callback.bot.send_message(
+                msg.chat.id,
+                text,
+                reply_markup=kb,
+                message_thread_id=msg.message_thread_id,
+            )
+            await tracker.track_named(_CARD, sent.message_id)
+
+        await callback.answer()
+
+    @router.callback_query(ManagerActionCallback.filter(F.action == "back"))
+    async def on_back_to_list(
+        callback: CallbackQuery,
+        state: FSMContext,
+    ) -> None:
+        """Delete card message."""
+        msg = callback.message
+        assert isinstance(msg, Message)
+        assert callback.bot is not None
+
+        tracker = FSMMessageTracker(state)
+        await tracker.delete_named(_CARD, callback.bot, chat_id=msg.chat.id)
+        await callback.answer()
+
+    @router.callback_query(ManagerActionCallback.filter(F.action == "deactivate"))
+    @inject
+    async def on_manager_deactivate(
+        callback: CallbackQuery,
+        callback_data: ManagerActionCallback,
+        state: FSMContext,
+        manager_reader: FromDishka[ManagerListReader],
+        manager_writer: FromDishka[ManagerActiveWriter],
+        storage: FromDishka[BaseStorage],
+    ) -> None:
+        """Deactivate manager, clear Redis FSM, refresh UI."""
+        msg = callback.message
+        assert isinstance(msg, Message)
+        assert callback.bot is not None
+
+        updated = await manager_writer.update_active(
+            callback_data.manager_id, is_active=False
+        )
+        await _clear_trainee_fsm(storage, callback.bot.id, updated.telegram_id)
+
+        tracker = FSMMessageTracker(state)
+        await tracker.delete_named(_CARD, callback.bot, chat_id=msg.chat.id)
+
+        managers = await manager_reader.get_all()
+        page = callback_data.page
+        await _refresh_list(tracker, callback.bot, msg.chat.id, managers, page)
+
+        await callback.answer(TopicTemplates.manager_deactivated(), show_alert=True)
+
+    @router.callback_query(ManagerActionCallback.filter(F.action == "activate"))
+    @inject
+    async def on_manager_activate(
+        callback: CallbackQuery,
+        callback_data: ManagerActionCallback,
+        state: FSMContext,
+        manager_reader: FromDishka[ManagerListReader],
+        manager_writer: FromDishka[ManagerActiveWriter],
+    ) -> None:
+        """Activate manager, refresh UI."""
+        msg = callback.message
+        assert isinstance(msg, Message)
+        assert callback.bot is not None
+
+        await manager_writer.update_active(callback_data.manager_id, is_active=True)
+
+        tracker = FSMMessageTracker(state)
+        await tracker.delete_named(_CARD, callback.bot, chat_id=msg.chat.id)
+
+        managers = await manager_reader.get_all()
+        page = callback_data.page
+        await _refresh_list(tracker, callback.bot, msg.chat.id, managers, page)
+
+        await callback.answer(TopicTemplates.manager_activated(), show_alert=True)
+
+    return router

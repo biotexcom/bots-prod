@@ -284,7 +284,7 @@ logger = structlog.get_logger(__name__)
 
 
 class BatchService:
-    """Delivers a batch of contacts to a manager."""
+    """Delivers a batch of contacts to a trainee."""
 
     __slots__ = ("_reader",)
 
@@ -392,7 +392,7 @@ logger = structlog.get_logger(__name__)
 
 
 class CallResultService:
-    """Records the outcome of a manager's call to a contact."""
+    """Records the outcome of a trainee's call to a contact."""
 
     __slots__ = ("_writer",)
 

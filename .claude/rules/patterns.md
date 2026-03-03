@@ -12,5 +12,5 @@ Before choosing or implementing patterns, read the skill:
 7. **Decorator = `functools.wraps`** — use Python decorators, not GoF Decorator pattern; compose via `@retry @log_calls`
 ## MEDIUM
 8. **Observer = event bus** — `AsyncEventBus` for side effects (email, analytics); direct calls for core transactional flow
-9. **SOLID via Protocol** — LSP/ISP/DIP all use `Protocol`; SRP = one reason to change per class; OCP = new implementation, don't modify existing
+9. **SOLID via Protocol** — LSP/ISP/DIP all use `Protocol`; SRP = one reason to change per class; OCP = new implementation, don't modify existing. ISP naming: `<Entity><Action>` — `ContactBatchReader`, `ManagerAuthChecker`. Repository protocols in `repositories/protocols.py`, service protocols in `services/protocols.py`
 10. **No God classes** — if class has 7+ methods or 3+ responsibilities, split it

@@ -10,7 +10,7 @@ _CARD_HEADER_UZ = "\U0001f4cb Kontakt kartasi"
 
 @dataclass(frozen=True, slots=True)
 class ManagerTemplates:
-    """All user-facing texts for the manager feature."""
+    """All user-facing texts for the trainee feature."""
 
     # --- Access middleware ---
 

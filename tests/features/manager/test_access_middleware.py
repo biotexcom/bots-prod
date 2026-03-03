@@ -8,7 +8,7 @@ import pytest
 from aiogram.types import Message
 from dishka.integrations.aiogram import CONTAINER_NAME
 
-from call_bot.features.manager.middleware.access import ManagerAccessMiddleware
+from call_bot.features.trainee.middleware.access import ManagerAccessMiddleware
 from call_bot.models.enums import ManagerRole
 from call_bot.models.manager import Manager
 
@@ -84,7 +84,7 @@ class TestManagerAccessMiddleware:
 
         handler.assert_called_once()
         assert result == "handler_result"
-        assert data["manager"].telegram_id == MANAGER_TG_ID
+        assert data["trainee"].telegram_id == MANAGER_TG_ID
 
     @pytest.mark.asyncio
     async def test_unknown_user_blocked(

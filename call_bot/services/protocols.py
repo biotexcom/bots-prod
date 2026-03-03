@@ -1,54 +1,54 @@
-"""Repository protocol interfaces for dependency inversion.
+"""Service protocols — ISP-split by consumer use-case."""
 
-Services depend on these protocols, not concrete repository classes.
-"""
+from __future__ import annotations
 
-from typing import Any, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
-from call_bot.models.contact import Contact
-from call_bot.models.enums import ManagerRole
-from call_bot.models.manager import Manager
-
-
-@runtime_checkable
-class ContactReader(Protocol):
-    """Read-only access to contacts."""
-
-    async def get_by_id(self, contact_id: int) -> Contact: ...
-
-    async def get_batch(self, count: int) -> list[Contact]: ...
-
-    async def get_by_phone(self, phone: str) -> Contact | None: ...
-
-    async def get_existing_phones(self, phones: list[str]) -> set[str]: ...
-
-    async def get_batch_after(self, after_id: int, count: int) -> list[Contact]: ...
-
-    async def count_all(self) -> int: ...
-
-    async def get_id_at_offset(self, offset: int) -> int: ...
-
-
-@runtime_checkable
-class ContactWriter(Protocol):
-    """Write access to contacts."""
-
-    async def bulk_insert(self, rows: list[dict[str, Any]]) -> int: ...
-
-    async def update(self, contact_id: int, fields: dict[str, Any]) -> Contact: ...
-
-
-@runtime_checkable
-class ManagerReader(Protocol):
-    """Read-only access to managers."""
-
-    async def get_by_telegram_id(self, telegram_id: int) -> Manager | None: ...
-
-    async def get_active_by_role(self, role: ManagerRole) -> list[Manager]: ...
+if TYPE_CHECKING:
+    from call_bot.models.contact import Contact
+    from call_bot.services.results import ImportResult
+    from call_bot.services.webhook_result_store import CallResult
 
 
 @runtime_checkable
 class CallInitiator(Protocol):
-    """Initiates a phone call via telephony API."""
+    """Contact card — initiate phone call via Unitalk."""
 
     async def direct_call(self, *, sip: str, number: str, meta: str) -> None: ...
+
+
+@runtime_checkable
+class BatchFetcher(Protocol):
+    """Batch list getter — fetch contact batch for manager."""
+
+    async def get_batch(self, last_contact_id: int | None) -> list[Contact]: ...
+    async def calc_start_position(
+        self, manager_index: int, manager_count: int
+    ) -> int: ...
+
+
+@runtime_checkable
+class CsvImporter(Protocol):
+    """Topic upload handler — import CSV file."""
+
+    async def import_csv(self, content: bytes) -> ImportResult: ...
+
+
+@runtime_checkable
+class WebhookResultWriter(Protocol):
+    """Webhook handler — store call result."""
+
+    async def store_result(
+        self,
+        telegram_id: int,
+        contact_id: int,
+        call_state: str,
+        seconds_talk: int,
+    ) -> None: ...
+
+
+@runtime_checkable
+class WebhookResultConsumer(Protocol):
+    """Dialog getters — consume pending webhook results."""
+
+    async def consume_results(self, telegram_id: int) -> dict[int, CallResult]: ...

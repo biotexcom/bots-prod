@@ -190,14 +190,14 @@ class WebhookResultStore:
         call_state: str,
         seconds_talk: int,
     ) -> None:
-        """Store a call result for a manager's contact."""
+        """Store a call result for a trainee's contact."""
         key = f"{_KEY_PREFIX}:{telegram_id}"
         value = json.dumps({"call_state": call_state, "seconds_talk": seconds_talk})
         await self._redis.hset(key, str(contact_id), value)
         await self._redis.expire(key, _TTL_SECONDS)
 
     async def get_results(self, telegram_id: int) -> dict[int, CallResult]:
-        """Get all pending results for a manager (non-destructive)."""
+        """Get all pending results for a trainee (non-destructive)."""
         key = f"{_KEY_PREFIX}:{telegram_id}"
         raw = await self._redis.hgetall(key)
         return {
@@ -206,7 +206,7 @@ class WebhookResultStore:
         }
 
     async def consume_results(self, telegram_id: int) -> dict[int, CallResult]:
-        """Get and delete all pending results for a manager."""
+        """Get and delete all pending results for a trainee."""
         key = f"{_KEY_PREFIX}:{telegram_id}"
         raw = await self._redis.hgetall(key)
         if not raw:
@@ -944,7 +944,7 @@ Expected: all PASS
 **Step 6: Commit**
 
 ```bash
-git add call_bot/features/manager/dialog/windows/contact_card.py tests/features/test_contact_card.py
+git add call_bot/features/trainee/dialog/windows/contact_card.py tests/features/test_contact_card.py
 git commit -m "feat: send composite meta (contact_id:telegram_id) in direct_call"
 ```
 
@@ -1027,7 +1027,7 @@ Expected: all PASS
 **Step 5: Commit**
 
 ```bash
-git add call_bot/features/manager/templates.py tests/features/manager/test_templates.py
+git add call_bot/features/trainee/templates.py tests/features/trainee/test_templates.py
 git commit -m "feat: add call result display templates"
 ```
 
@@ -1162,7 +1162,7 @@ async def batch_list_getter(
     dialog_manager: DialogManager,
     **_kwargs: object,
 ) -> dict[str, object]:
-    manager: Manager | None = dialog_manager.middleware_data.get("manager")
+    manager: Manager | None = dialog_manager.middleware_data.get("trainee")
     return await batch_list_getter_impl(
         batch_service=batch_service,
         manager_reader=manager_reader,
@@ -1357,7 +1357,7 @@ Expected: all PASS
 **Step 10: Commit**
 
 ```bash
-git add call_bot/features/manager/dialog/windows/batch_list.py call_bot/features/manager/dialog/windows/contact_card.py tests/features/test_batch_list.py tests/features/test_contact_card.py
+git add call_bot/features/trainee/dialog/windows/batch_list.py call_bot/features/trainee/dialog/windows/contact_card.py tests/features/test_batch_list.py tests/features/test_contact_card.py
 git commit -m "feat: merge webhook results in dialog getters"
 ```
 
@@ -1421,7 +1421,7 @@ Expected: `OK` (no import errors)
 **Step 4: Commit**
 
 ```bash
-git add call_bot/features/manager/dialog/__init__.py call_bot/features/manager/dialog/windows/contact_card.py
+git add call_bot/features/trainee/dialog/__init__.py call_bot/features/trainee/dialog/windows/contact_card.py
 git commit -m "feat: conditional button visibility based on call result"
 ```
 

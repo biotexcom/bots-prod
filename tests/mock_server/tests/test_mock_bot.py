@@ -12,7 +12,7 @@ class TestMockBotBasics:
 
     @pytest.mark.asyncio
     async def test_mock_bot_starts_and_stops(self) -> None:
-        """MockBot context manager works correctly."""
+        """MockBot context trainee works correctly."""
         async with MockBot() as mock:
             assert mock.bot is not None
 

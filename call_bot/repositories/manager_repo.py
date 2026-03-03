@@ -14,7 +14,7 @@ class ManagerRepository:
         self._client = client
 
     async def get_by_telegram_id(self, telegram_id: int) -> Manager | None:
-        """Get manager by Telegram ID. Returns None if not found."""
+        """Get trainee by Telegram ID. Returns None if not found."""
         response = (
             await self._client.table("managers")
             .select("*")
@@ -35,3 +35,36 @@ class ManagerRepository:
             .execute()
         )
         return [Manager.model_validate(row) for row in response.data]
+
+    async def get_all(self) -> list[Manager]:
+        """All managers, ordered: active first, then by id."""
+        response = (
+            await self._client.table("managers")
+            .select("*")
+            .order("is_active", desc=True)
+            .order("id")
+            .execute()
+        )
+        return [Manager.model_validate(row) for row in response.data]
+
+    async def get_by_id(self, manager_id: int) -> Manager | None:
+        """Get manager by DB id."""
+        response = (
+            await self._client.table("managers")
+            .select("*")
+            .eq("id", manager_id)
+            .execute()
+        )
+        if not response.data:
+            return None
+        return Manager.model_validate(response.data[0])
+
+    async def update_active(self, manager_id: int, *, is_active: bool) -> Manager:
+        """Toggle manager active status. Returns updated Manager."""
+        response = (
+            await self._client.table("managers")
+            .update({"is_active": is_active})
+            .eq("id", manager_id)
+            .execute()
+        )
+        return Manager.model_validate(response.data[0])

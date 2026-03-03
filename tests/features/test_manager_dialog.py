@@ -1,9 +1,9 @@
-"""Tests for manager dialog assembly."""
+"""Tests for trainee dialog assembly."""
 
 from aiogram_dialog import Dialog
 
-from call_bot.features.manager.dialog import create_dialog
-from call_bot.features.manager.states import ManagerSG
+from call_bot.features.trainee.dialog import create_dialog
+from call_bot.features.trainee.states import ManagerSG
 
 
 class TestManagerDialog:

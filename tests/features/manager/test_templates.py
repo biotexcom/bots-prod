@@ -1,10 +1,10 @@
-"""Tests for manager feature templates."""
+"""Tests for trainee feature templates."""
 
 from unittest.mock import patch
 
 import pytest
 
-from call_bot.features.manager.templates import ManagerTemplates
+from call_bot.features.trainee.templates import ManagerTemplates
 
 
 class TestManagerTemplates:
@@ -135,9 +135,7 @@ class TestCallResultTemplates:
         assert text  # non-empty
 
     def test_call_result_text_reached(self) -> None:
-        text = ManagerTemplates.call_result_text(
-            call_state="reached", seconds_talk=9
-        )
+        text = ManagerTemplates.call_result_text(call_state="reached", seconds_talk=9)
         assert "9" in text
 
     def test_call_result_text_not_reached(self) -> None:

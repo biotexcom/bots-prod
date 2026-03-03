@@ -128,11 +128,11 @@ async def create_test_manager(
     telegram_id: int = 111222333,
     name: str = "Test Manager",
     real_name: str | None = None,
-    role: str = "manager",
+    role: str = "trainee",
     is_active: bool = True,
     sip_line: str | None = None,
 ) -> Manager:
-    """Create a test manager in public.managers."""
+    """Create a test trainee in public.managers."""
     data: dict[str, Any] = {
         "telegram_id": telegram_id,
         "name": name,

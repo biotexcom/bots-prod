@@ -1,7 +1,5 @@
 """Contact card window -- call via Unitalk + manual result recording."""
 
-from typing import Any
-
 import structlog
 from aiogram.types import CallbackQuery
 from aiogram_dialog import DialogManager
@@ -15,10 +13,11 @@ from call_bot.errors import (
     UnitalkError,
     WrongPhoneError,
 )
-from call_bot.features.manager.states import ManagerSG
-from call_bot.features.manager.templates import ManagerTemplates
-from call_bot.services.protocols import CallInitiator, ContactReader
-from call_bot.services.webhook_result_store import WebhookResultStore
+from call_bot.features.trainee.states import ManagerSG
+from call_bot.features.trainee.templates import ManagerTemplates
+from call_bot.features.trainee.types import BatchEntry
+from call_bot.repositories.protocols import ContactByIdReader
+from call_bot.services.protocols import CallInitiator, WebhookResultConsumer
 
 logger = structlog.get_logger(__name__)
 
@@ -29,9 +28,9 @@ logger = structlog.get_logger(__name__)
 async def contact_card_getter_impl(
     *,
     contact_id: int,
-    reader: ContactReader,
-    batch: list[dict[str, Any]],
-    result_store: WebhookResultStore,
+    reader: ContactByIdReader,
+    batch: list[BatchEntry],
+    result_store: WebhookResultConsumer,
     telegram_id: int,
 ) -> dict[str, object]:
     """Load contact by id and merge webhook results (pure logic)."""
@@ -86,13 +85,13 @@ async def contact_card_getter_impl(
 @inject
 async def contact_card_getter(
     dialog_manager: DialogManager,
-    reader: FromDishka[ContactReader],
-    result_store: FromDishka[WebhookResultStore],
+    reader: FromDishka[ContactByIdReader],
+    result_store: FromDishka[WebhookResultConsumer],
     **_kwargs: object,
 ) -> dict[str, object]:
     """DI-wired getter for aiogram-dialog Window."""
     contact_id: int = dialog_manager.dialog_data["contact_id"]
-    batch: list[dict[str, Any]] = dialog_manager.dialog_data["batch"]
+    batch: list[BatchEntry] = dialog_manager.dialog_data["batch"]
     result = await contact_card_getter_impl(
         contact_id=contact_id,
         reader=reader,
@@ -175,7 +174,7 @@ async def on_reached_impl(
     dialog_manager: DialogManager,
 ) -> None:
     """Record reached — update call_state in FSM batch."""
-    batch: list[dict[str, Any]] = dialog_manager.dialog_data["batch"]
+    batch: list[BatchEntry] = dialog_manager.dialog_data["batch"]
     for entry in batch:
         if entry["contact_id"] == contact_id:
             entry["call_state"] = "reached"
@@ -189,7 +188,7 @@ async def on_not_reached_impl(
     dialog_manager: DialogManager,
 ) -> None:
     """Record not reached — update call_state in FSM batch."""
-    batch: list[dict[str, Any]] = dialog_manager.dialog_data["batch"]
+    batch: list[BatchEntry] = dialog_manager.dialog_data["batch"]
     for entry in batch:
         if entry["contact_id"] == contact_id:
             entry["call_state"] = "not_reached"

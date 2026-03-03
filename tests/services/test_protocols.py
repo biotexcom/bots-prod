@@ -1,6 +1,7 @@
 """Tests for service protocols — structural subtyping checks."""
 
-from call_bot.services.protocols import CallInitiator, ContactReader
+from call_bot.repositories.protocols import ContactBatchReader
+from call_bot.services.protocols import CallInitiator
 
 
 class _FakeCallInitiator:
@@ -21,12 +22,12 @@ class TestCallInitiatorProtocol:
         assert not isinstance(_MissingMethod(), CallInitiator)
 
 
-class TestContactReaderProtocol:
+class TestContactBatchReaderProtocol:
     def test_get_batch_after_is_protocol_method(self) -> None:
-        assert hasattr(ContactReader, "get_batch_after")
+        assert hasattr(ContactBatchReader, "get_batch_after")
 
     def test_count_all_is_protocol_method(self) -> None:
-        assert hasattr(ContactReader, "count_all")
+        assert hasattr(ContactBatchReader, "count_all")
 
     def test_get_id_at_offset_is_protocol_method(self) -> None:
-        assert hasattr(ContactReader, "get_id_at_offset")
+        assert hasattr(ContactBatchReader, "get_id_at_offset")

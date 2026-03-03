@@ -9,26 +9,26 @@ from aiogram_dialog.widgets.text import Const, Format
 from dishka.integrations.aiogram_dialog import FromDishka, inject
 
 from call_bot.errors import BatchExhaustedError
-from call_bot.features.manager.states import ManagerSG
-from call_bot.features.manager.templates import ManagerTemplates
+from call_bot.features.trainee.states import ManagerSG
+from call_bot.features.trainee.templates import ManagerTemplates
+from call_bot.features.trainee.types import BatchEntry
 from call_bot.models.enums import ManagerRole
 from call_bot.models.manager import Manager
-from call_bot.services.batch_service import BatchService
-from call_bot.services.protocols import ManagerReader
-from call_bot.services.webhook_result_store import WebhookResultStore
+from call_bot.repositories.protocols import ManagerRoleReader
+from call_bot.services.protocols import BatchFetcher, WebhookResultConsumer
 
 
 async def batch_list_getter_impl(
     *,
-    batch_service: BatchService,
-    manager_reader: ManagerReader,
+    batch_service: BatchFetcher,
+    manager_reader: ManagerRoleReader,
     manager: Manager | None,
     dialog_data: dict[str, Any],
-    result_store: WebhookResultStore,
+    result_store: WebhookResultConsumer,
     telegram_id: int,
 ) -> dict[str, object]:
     """Load batch from FSM or fetch first batch from DB."""
-    batch: list[dict[str, Any]] | None = dialog_data.get("batch")
+    batch: list[BatchEntry] | None = dialog_data.get("batch")
 
     if batch is None:
         if manager is None:
@@ -67,7 +67,7 @@ async def batch_list_getter_impl(
                 "all_processed": False,
                 "batch_empty": ManagerTemplates.batch_empty(),
             }
-        batch = [{"contact_id": c.id, "call_state": None} for c in contacts]
+        batch = [BatchEntry(contact_id=c.id, call_state=None) for c in contacts]
         dialog_data["batch"] = batch
         dialog_data["last_contact_id"] = contacts[-1].id
         dialog_data["sip_line"] = manager.sip_line
@@ -99,14 +99,14 @@ async def batch_list_getter_impl(
 
 @inject
 async def batch_list_getter(
-    batch_service: FromDishka[BatchService],
-    manager_reader: FromDishka[ManagerReader],
-    result_store: FromDishka[WebhookResultStore],
+    batch_service: FromDishka[BatchFetcher],
+    manager_reader: FromDishka[ManagerRoleReader],
+    result_store: FromDishka[WebhookResultConsumer],
     dialog_manager: DialogManager,
     **_kwargs: object,
 ) -> dict[str, object]:
     """DI-wired getter for aiogram-dialog Window."""
-    manager: Manager | None = dialog_manager.middleware_data.get("manager")
+    manager: Manager | None = dialog_manager.middleware_data.get("trainee")
     return await batch_list_getter_impl(
         batch_service=batch_service,
         manager_reader=manager_reader,
@@ -130,13 +130,15 @@ async def on_contact_selected(
 
 async def on_new_batch_impl(
     *,
-    batch_service: BatchService,
+    batch_service: BatchFetcher,
     dialog_data: dict[str, Any],
 ) -> None:
     """Fetch next circular batch and update FSM."""
     last_id: int = dialog_data["last_contact_id"]
     contacts = await batch_service.get_batch(last_contact_id=last_id)
-    dialog_data["batch"] = [{"contact_id": c.id, "call_state": None} for c in contacts]
+    dialog_data["batch"] = [
+        BatchEntry(contact_id=c.id, call_state=None) for c in contacts
+    ]
     dialog_data["last_contact_id"] = contacts[-1].id
 
 
@@ -145,7 +147,7 @@ async def on_new_batch(
     _callback: CallbackQuery,
     _widget: Button,
     dialog_manager: DialogManager,
-    batch_service: FromDishka[BatchService],
+    batch_service: FromDishka[BatchFetcher],
 ) -> None:
     """DI-wired on_click for new batch button."""
     await on_new_batch_impl(

@@ -2,10 +2,11 @@
 
 from collections.abc import AsyncIterable
 
-from dishka import Provider, Scope, provide
+from dishka import AnyOf, Provider, Scope, provide
 from redis.asyncio import Redis
 
 from call_bot.config import Settings
+from call_bot.services.protocols import WebhookResultConsumer, WebhookResultWriter
 from call_bot.services.webhook_result_store import WebhookResultStore
 
 
@@ -20,6 +21,9 @@ class WebhookProvider(Provider):
         await client.aclose()
 
     @provide(scope=Scope.APP)
-    def result_store(self, redis: Redis) -> WebhookResultStore:
+    def result_store(
+        self,
+        redis: Redis,
+    ) -> AnyOf[WebhookResultStore, WebhookResultWriter, WebhookResultConsumer]:
         """WebhookResultStore backed by Redis."""
         return WebhookResultStore(redis)

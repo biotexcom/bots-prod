@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from call_bot.features.manager.dialog.windows.contact_card import (
+from call_bot.features.trainee.dialog.windows.contact_card import (
     on_not_reached_impl,
     on_reached_impl,
 )

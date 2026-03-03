@@ -1,4 +1,4 @@
-"""Tests for BatchService — circular cursor + manager spread."""
+"""Tests for BatchService — circular cursor + trainee spread."""
 
 from datetime import UTC, datetime
 from unittest.mock import AsyncMock

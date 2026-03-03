@@ -131,7 +131,7 @@ git commit -m "feat(i18n): add _t, _plural_ru, _plural_uz helpers"
 **Step 1: Write the failing tests**
 
 ```python
-"""Tests for manager dialog templates."""
+"""Tests for trainee dialog templates."""
 
 import dataclasses
 from unittest.mock import patch
@@ -721,7 +721,7 @@ git commit -m "refactor(admin_upload): extract AdminUploadTemplates per-feature"
 Note: `manager_start` currently just launches the dialog on `/start` — no custom templates yet. The architecture plan says it needs: instruction text, button labels ("Тушундим", "Рўйхат олиш"). These will be used in Phase 15 (manager flow rework). For now, create the template module with placeholder methods that Phase 15 will expand.
 
 ```python
-"""Tests for manager start templates."""
+"""Tests for trainee start templates."""
 
 import dataclasses
 from unittest.mock import patch

@@ -286,13 +286,13 @@ git commit -m "refactor: extract schedule_delete to common module"
 **Step 1: Write templates test**
 
 ```python
-"""Tests for manager feature templates."""
+"""Tests for trainee feature templates."""
 
 from unittest.mock import patch
 
 import pytest
 
-from call_bot.features.manager.templates import ManagerTemplates
+from call_bot.features.trainee.templates import ManagerTemplates
 
 
 class TestManagerTemplates:
@@ -324,7 +324,7 @@ class TestManagerTemplates:
 **Step 2: Run test to verify it fails**
 
 ```bash
-pytest tests/features/manager/test_templates.py -v
+pytest tests/features/trainee/test_templates.py -v
 ```
 
 **Step 3: Create `call_bot/features/manager/states.py`**
@@ -336,7 +336,7 @@ from aiogram.fsm.state import State, StatesGroup
 
 
 class ManagerSG(StatesGroup):
-    """Three-window manager flow: batch list -> contact card -> call result."""
+    """Three-window trainee flow: batch list -> contact card -> call result."""
 
     batch_list = State()
     contact_card = State()
@@ -358,7 +358,7 @@ _CARD_HEADER_UZ = "\U0001f4cb Kontakt kartasi"
 
 @dataclass(frozen=True, slots=True)
 class ManagerTemplates:
-    """All user-facing texts for the manager feature."""
+    """All user-facing texts for the trainee feature."""
 
     # --- Access middleware ---
 
@@ -522,14 +522,14 @@ Create `tests/features/manager/__init__.py` — empty file.
 **Step 6: Run tests**
 
 ```bash
-pytest tests/features/manager/test_templates.py -v
+pytest tests/features/trainee/test_templates.py -v
 ```
 Expected: 6 PASS.
 
 **Step 7: Commit**
 
 ```bash
-git add call_bot/features/manager/ tests/features/manager/
+git add call_bot/features/trainee/ tests/features/trainee/
 git commit -m "feat(manager): add states and templates for manager feature"
 ```
 
@@ -555,7 +555,7 @@ import pytest
 from aiogram.types import Message
 from dishka.integrations.aiogram import CONTAINER_NAME
 
-from call_bot.features.manager.middleware.access import ManagerAccessMiddleware
+from call_bot.features.trainee.middleware.access import ManagerAccessMiddleware
 from call_bot.models.enums import ManagerRole
 from call_bot.models.manager import Manager
 
@@ -564,10 +564,10 @@ UNKNOWN_TG_ID = 999
 
 
 def _make_manager(
-    *,
-    telegram_id: int = MANAGER_TG_ID,
-    is_active: bool = True,
-    role: ManagerRole = ManagerRole.MANAGER,
+        *,
+        telegram_id: int = MANAGER_TG_ID,
+        is_active: bool = True,
+        role: ManagerRole = ManagerRole.MANAGER,
 ) -> Manager:
     return Manager(
         id=1,
@@ -618,7 +618,7 @@ def handler() -> AsyncMock:
 class TestManagerAccessMiddleware:
     @pytest.mark.asyncio
     async def test_active_manager_passes(
-        self, handler: AsyncMock, reader: AsyncMock,
+            self, handler: AsyncMock, reader: AsyncMock,
     ) -> None:
         reader.get_by_telegram_id.return_value = _make_manager()
         mw = ManagerAccessMiddleware()
@@ -629,11 +629,11 @@ class TestManagerAccessMiddleware:
 
         handler.assert_called_once()
         assert result == "handler_result"
-        assert data["manager"].telegram_id == MANAGER_TG_ID
+        assert data["trainee"].telegram_id == MANAGER_TG_ID
 
     @pytest.mark.asyncio
     async def test_unknown_user_blocked(
-        self, handler: AsyncMock, reader: AsyncMock,
+            self, handler: AsyncMock, reader: AsyncMock,
     ) -> None:
         mw = ManagerAccessMiddleware()
         msg = _make_message(UNKNOWN_TG_ID)
@@ -647,7 +647,7 @@ class TestManagerAccessMiddleware:
 
     @pytest.mark.asyncio
     async def test_deactivated_manager_blocked(
-        self, handler: AsyncMock, reader: AsyncMock,
+            self, handler: AsyncMock, reader: AsyncMock,
     ) -> None:
         reader.get_by_telegram_id.return_value = _make_manager(is_active=False)
         mw = ManagerAccessMiddleware()
@@ -662,7 +662,7 @@ class TestManagerAccessMiddleware:
 
     @pytest.mark.asyncio
     async def test_unknown_user_replied_only_once(
-        self, handler: AsyncMock, reader: AsyncMock,
+            self, handler: AsyncMock, reader: AsyncMock,
     ) -> None:
         """Second message from same unknown user -> no reply (TTLCache)."""
         mw = ManagerAccessMiddleware()
@@ -680,7 +680,7 @@ class TestManagerAccessMiddleware:
 
     @pytest.mark.asyncio
     async def test_non_message_event_passes_through(
-        self, handler: AsyncMock, reader: AsyncMock,
+            self, handler: AsyncMock, reader: AsyncMock,
     ) -> None:
         """CallbackQuery and other events pass through to handler."""
         mw = ManagerAccessMiddleware()
@@ -696,7 +696,7 @@ class TestManagerAccessMiddleware:
 **Step 2: Run test to verify it fails**
 
 ```bash
-pytest tests/features/manager/test_access_middleware.py -v
+pytest tests/features/trainee/test_access_middleware.py -v
 ```
 
 **Step 3: Create `call_bot/features/manager/middleware/__init__.py`**
@@ -710,7 +710,7 @@ Empty file.
 
 - Unknown user    -> reply once (TTLCache 24h), then silent
 - Deactivated     -> reply once (TTLCache 24h), then silent
-- Active manager  -> data["manager"], pass to handler
+- Active trainee  -> data["trainee"], pass to handler
 """
 
 from collections.abc import Awaitable, Callable
@@ -723,7 +723,7 @@ from cachetools import TTLCache
 from dishka import AsyncContainer
 from dishka.integrations.aiogram import CONTAINER_NAME
 
-from call_bot.features.manager.templates import ManagerTemplates
+from call_bot.features.trainee.templates import ManagerTemplates
 from call_bot.services.protocols import ManagerReader
 
 logger = structlog.get_logger(__name__)
@@ -740,10 +740,10 @@ class ManagerAccessMiddleware(BaseMiddleware):
         )
 
     async def __call__(
-        self,
-        handler: Callable[[TelegramObject, dict[str, Any]], Awaitable[Any]],
-        event: TelegramObject,
-        data: dict[str, Any],
+            self,
+            handler: Callable[[TelegramObject, dict[str, Any]], Awaitable[Any]],
+            event: TelegramObject,
+            data: dict[str, Any],
     ) -> Any:
         if not isinstance(event, Message):
             return await handler(event, data)
@@ -771,21 +771,21 @@ class ManagerAccessMiddleware(BaseMiddleware):
                 logger.info("access_denied", user_id=user.id, reason="deactivated")
             return None
 
-        data["manager"] = manager
+        data["trainee"] = manager
         return await handler(event, data)
 ```
 
 **Step 5: Run tests**
 
 ```bash
-pytest tests/features/manager/test_access_middleware.py -v
+pytest tests/features/trainee/test_access_middleware.py -v
 ```
 Expected: 5 PASS.
 
 **Step 6: Commit**
 
 ```bash
-git add call_bot/features/manager/middleware/ tests/features/manager/test_access_middleware.py
+git add call_bot/features/trainee/middleware/ tests/features/trainee/test_access_middleware.py
 git commit -m "feat(manager): add ManagerAccessMiddleware with TTLCache"
 ```
 
@@ -813,7 +813,7 @@ import pytest
 from aiogram.enums import ContentType
 from aiogram.types import Message
 
-from call_bot.features.manager.middleware.content_filter import ContentFilterMiddleware
+from call_bot.features.trainee.middleware.content_filter import ContentFilterMiddleware
 
 
 def _make_message(content_type: str = ContentType.TEXT) -> MagicMock:
@@ -840,7 +840,7 @@ class TestContentFilterMiddleware:
         msg = _make_message(ContentType.TEXT)
 
         with patch(
-            "call_bot.features.manager.middleware.content_filter.schedule_delete",
+                "call_bot.features.trainee.middleware.content_filter.schedule_delete",
         ) as mock_delete:
             result = await mw(handler, msg, {})
 
@@ -856,13 +856,13 @@ class TestContentFilterMiddleware:
          ContentType.VOICE, ContentType.DOCUMENT, ContentType.VIDEO_NOTE],
     )
     async def test_non_text_blocked(
-        self, handler: AsyncMock, content_type: str,
+            self, handler: AsyncMock, content_type: str,
     ) -> None:
         mw = ContentFilterMiddleware()
         msg = _make_message(content_type)
 
         with patch(
-            "call_bot.features.manager.middleware.content_filter.schedule_delete",
+                "call_bot.features.trainee.middleware.content_filter.schedule_delete",
         ):
             result = await mw(handler, msg, {})
 
@@ -884,7 +884,7 @@ class TestContentFilterMiddleware:
 **Step 2: Run test to verify it fails**
 
 ```bash
-pytest tests/features/manager/test_content_filter.py -v
+pytest tests/features/trainee/test_content_filter.py -v
 ```
 
 **Step 3: Create `call_bot/features/manager/middleware/content_filter.py`**
@@ -904,17 +904,17 @@ from aiogram import BaseMiddleware
 from aiogram.types import Message, TelegramObject
 
 from call_bot.common.schedule_delete import schedule_delete
-from call_bot.features.manager.templates import ManagerTemplates
+from call_bot.features.trainee.templates import ManagerTemplates
 
 
 class ContentFilterMiddleware(BaseMiddleware):
     """Block all messages reaching dialog, auto-delete both after 3s."""
 
     async def __call__(
-        self,
-        handler: Callable[[TelegramObject, dict[str, Any]], Awaitable[Any]],
-        event: TelegramObject,
-        data: dict[str, Any],
+            self,
+            handler: Callable[[TelegramObject, dict[str, Any]], Awaitable[Any]],
+            event: TelegramObject,
+            data: dict[str, Any],
     ) -> Any:
         if not isinstance(event, Message):
             return await handler(event, data)
@@ -932,14 +932,14 @@ class ContentFilterMiddleware(BaseMiddleware):
 **Step 4: Run tests**
 
 ```bash
-pytest tests/features/manager/test_content_filter.py -v
+pytest tests/features/trainee/test_content_filter.py -v
 ```
 Expected: all PASS.
 
 **Step 5: Commit**
 
 ```bash
-git add call_bot/features/manager/middleware/content_filter.py tests/features/manager/test_content_filter.py
+git add call_bot/features/trainee/middleware/content_filter.py tests/features/trainee/test_content_filter.py
 git commit -m "feat(manager): add ContentFilterMiddleware"
 ```
 
@@ -960,21 +960,21 @@ git commit -m "feat(manager): add ContentFilterMiddleware"
 Copy from `manager_start/__init__.py`, change import to use local `states.py`:
 
 ```python
-"""Handler: /start — launches the manager dialog."""
+"""Handler: /start — launches the trainee dialog."""
 
 from aiogram import Router
 from aiogram.filters import CommandStart
 from aiogram.types import Message
 from aiogram_dialog import DialogManager, StartMode
 
-from call_bot.features.manager.states import ManagerSG
+from call_bot.features.trainee.states import ManagerSG
 
 start_router = Router(name="manager_start_handler")
 
 
 @start_router.message(CommandStart())
 async def cmd_start(message: Message, dialog_manager: DialogManager) -> None:
-    """Launch the manager dialog on /start."""
+    """Launch the trainee dialog on /start."""
     await dialog_manager.start(ManagerSG.batch_list, mode=StartMode.RESET_STACK)
 ```
 
@@ -985,7 +985,7 @@ async def cmd_start(message: Message, dialog_manager: DialogManager) -> None:
 
 from aiogram import Router
 
-from call_bot.features.manager.handlers.start import start_router
+from call_bot.features.trainee.handlers.start import start_router
 
 
 def register_all(router: Router) -> None:
@@ -1024,26 +1024,26 @@ Same pattern — update imports.
 from aiogram_dialog import Dialog, Window
 from aiogram_dialog.widgets.text import Format
 
-from call_bot.features.manager.dialog.windows.batch_list import (
+from call_bot.features.trainee.dialog.windows.batch_list import (
     batch_list_getter,
     batch_list_select,
 )
-from call_bot.features.manager.dialog.windows.call_result import (
+from call_bot.features.trainee.dialog.windows.call_result import (
     NOT_REACHED_BUTTON,
     REACHED_BUTTON,
     RESULT_HEADER,
 )
-from call_bot.features.manager.dialog.windows.contact_card import (
+from call_bot.features.trainee.dialog.windows.contact_card import (
     BACK_BUTTON,
     CALL_BUTTON,
     RESULT_BUTTON,
     contact_card_getter,
 )
-from call_bot.features.manager.states import ManagerSG
+from call_bot.features.trainee.states import ManagerSG
 
 
 def create_dialog() -> Dialog:
-    """Create the manager dialog with 3 windows."""
+    """Create the trainee dialog with 3 windows."""
     return Dialog(
         Window(
             Format("{batch_header}", when="contacts"),
@@ -1079,7 +1079,7 @@ python -c "from call_bot.features.manager.dialog import create_dialog; print('OK
 **Step 9: Commit**
 
 ```bash
-git add call_bot/features/manager/handlers/ call_bot/features/manager/dialog/
+git add call_bot/features/trainee/handlers/ call_bot/features/trainee/dialog/
 git commit -m "feat(manager): move dialog and start handler into manager feature"
 ```
 
@@ -1097,10 +1097,10 @@ git commit -m "feat(manager): move dialog and start handler into manager feature
 
 from aiogram import Router
 
-from call_bot.features.manager.dialog import create_dialog
-from call_bot.features.manager.handlers import register_all
-from call_bot.features.manager.middleware.access import ManagerAccessMiddleware
-from call_bot.features.manager.middleware.content_filter import ContentFilterMiddleware
+from call_bot.features.trainee.dialog import create_dialog
+from call_bot.features.trainee.handlers import register_all
+from call_bot.features.trainee.middleware.access import ManagerAccessMiddleware
+from call_bot.features.trainee.middleware.content_filter import ContentFilterMiddleware
 
 
 def setup() -> Router:
@@ -1111,7 +1111,7 @@ def setup() -> Router:
       2. dialog       — ContentFilterMiddleware blocks all other messages
     If dialog is included before start_router, /start will be deleted as junk.
     """
-    router = Router(name="manager")
+    router = Router(name="trainee")
 
     # Access gate: blocks non-managers (message + callback_query)
     router.message.outer_middleware(ManagerAccessMiddleware())
@@ -1144,7 +1144,7 @@ print('OK')
 **Step 3: Commit**
 
 ```bash
-git add call_bot/features/manager/__init__.py
+git add call_bot/features/trainee/__init__.py
 git commit -m "feat(manager): wire up setup() with middleware and dialog"
 ```
 
@@ -1164,7 +1164,7 @@ git commit -m "feat(manager): wire up setup() with middleware and dialog"
 ```bash
 rm -rf call_bot/features/manager_start/
 rm -rf call_bot/features/manager_dialog/
-rm call_bot/states/manager.py
+rm call_bot/states/trainee.py
 ```
 
 **Step 2: Update `tests/features/test_discovery.py`**

@@ -5,7 +5,7 @@ import structlog
 from call_bot.common.constants import BATCH_SIZE
 from call_bot.errors import BatchExhaustedError
 from call_bot.models.contact import Contact
-from call_bot.services.protocols import ContactReader
+from call_bot.repositories.protocols import ContactBatchReader
 
 logger = structlog.get_logger(__name__)
 
@@ -15,7 +15,7 @@ class BatchService:
 
     __slots__ = ("_reader",)
 
-    def __init__(self, reader: ContactReader) -> None:
+    def __init__(self, reader: ContactBatchReader) -> None:
         self._reader = reader
 
     async def get_batch(self, last_contact_id: int | None) -> list[Contact]:
@@ -50,7 +50,7 @@ class BatchService:
         manager_index: int,
         manager_count: int,
     ) -> int:
-        """Calculate starting contact_id for manager spread.
+        """Calculate starting contact_id for trainee spread.
 
         Distributes managers evenly across the contact pool.
         """

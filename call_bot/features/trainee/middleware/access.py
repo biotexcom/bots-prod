@@ -2,7 +2,7 @@
 
 - Unknown user    -> reply once (TTLCache 24h), then silent
 - Deactivated     -> reply once (TTLCache 24h), then silent
-- Active manager  -> data["manager"], pass to handler
+- Active trainee  -> data["trainee"], pass to handler
 """
 
 from collections.abc import Awaitable, Callable
@@ -15,8 +15,8 @@ from cachetools import TTLCache
 from dishka import AsyncContainer
 from dishka.integrations.aiogram import CONTAINER_NAME
 
-from call_bot.features.manager.templates import ManagerTemplates
-from call_bot.services.protocols import ManagerReader
+from call_bot.features.trainee.templates import ManagerTemplates
+from call_bot.repositories.protocols import ManagerAuthChecker
 
 logger = structlog.get_logger(__name__)
 
@@ -47,7 +47,7 @@ class ManagerAccessMiddleware(BaseMiddleware):
 
         container: AsyncContainer = data[CONTAINER_NAME]
         async with container() as request_container:
-            reader = await request_container.get(ManagerReader)
+            reader = await request_container.get(ManagerAuthChecker)
             manager = await reader.get_by_telegram_id(user.id)
 
         if manager is None:
@@ -64,5 +64,5 @@ class ManagerAccessMiddleware(BaseMiddleware):
                 logger.info("access_denied", user_id=user.id, reason="deactivated")
             return None
 
-        data["manager"] = manager
+        data["trainee"] = manager
         return await handler(event, data)

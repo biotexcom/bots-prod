@@ -19,7 +19,7 @@ Add `/help` command with detailed instruction, configure bot info at startup (`s
 ## `/help` Handler
 Обычный хендлер (не dialog), отправляет текст инструкции:
 ```python
-# features/manager/handlers/help.py
+# features/trainee/handlers/help.py
 help_router = Router(name="manager_help")
 
 @help_router.message(Command("help"))

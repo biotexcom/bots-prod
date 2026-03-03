@@ -7,10 +7,10 @@ from aiogram.types import CallbackQuery, Message
 from dishka.integrations.aiogram import FromDishka, inject
 
 from call_bot.features.topic.callbacks import TopicMenuCallback
-from call_bot.features.topic.services.message_tracker import MessageTracker
+from call_bot.features.topic.services.message_tracker import FSMMessageTracker
 from call_bot.features.topic.states import TopicSG
 from call_bot.features.topic.templates import TopicTemplates
-from call_bot.services.import_service import ImportService
+from call_bot.services.protocols import CsvImporter
 
 logger = structlog.get_logger(__name__)
 
@@ -25,7 +25,7 @@ def create_router() -> Router:
         msg = callback.message
         assert isinstance(msg, Message)
         assert callback.bot is not None
-        tracker = MessageTracker(state)
+        tracker = FSMMessageTracker(state)
         await tracker.send_and_track(
             callback.bot,
             msg.chat.id,
@@ -40,13 +40,13 @@ def create_router() -> Router:
     async def on_csv_received(
         message: Message,
         state: FSMContext,
-        import_service: FromDishka[ImportService],
+        import_service: FromDishka[CsvImporter],
     ) -> None:
         """Download CSV and import contacts."""
         assert message.document is not None
         assert message.bot is not None
         file_name = message.document.file_name or ""
-        tracker = MessageTracker(state)
+        tracker = FSMMessageTracker(state)
 
         if not file_name.lower().endswith(".csv"):
             await tracker.send_and_track(
@@ -95,7 +95,7 @@ def create_router() -> Router:
     async def on_non_csv_in_upload(message: Message, state: FSMContext) -> None:
         """Remind owner to send a CSV file."""
         assert message.bot is not None
-        tracker = MessageTracker(state)
+        tracker = FSMMessageTracker(state)
         await tracker.track(message.message_id)
         await tracker.send_and_track(
             message.bot,

@@ -117,7 +117,7 @@ class TestGetAllRouters:
         routers = get_all_routers()
         names = [r.name for r in routers]
         assert "admin" in names
-        assert "manager" in names
+        assert "trainee" in names
 
     def test_exactly_two_routers(self) -> None:
         routers = get_all_routers()
@@ -187,7 +187,7 @@ Expected: PASS (4 tests)
 **Step 5: Commit**
 
 ```bash
-git add call_bot/handlers/__init__.py call_bot/handlers/admin/__init__.py call_bot/handlers/manager/__init__.py tests/handlers/test_discovery.py
+git add call_bot/handlers/__init__.py call_bot/handlers/admin/__init__.py call_bot/handlers/trainee/__init__.py tests/handlers/test_discovery.py
 git commit -m "feat: add get_all_routers() auto-discovery for handler subpackages"
 ```
 
@@ -247,7 +247,7 @@ class TestCreateDispatcher:
 
         dp = create_dp()
         router_names = [r.name for r in dp.chain_tail]
-        assert any("manager" in (name or "") for name in router_names)
+        assert any("trainee" in (name or "") for name in router_names)
 
     def test_includes_admin_router(self) -> None:
         from main import create_dp
@@ -261,7 +261,7 @@ class TestCreateDispatcher:
 
         dp = create_dp()
         router_names = [r.name for r in dp.chain_tail]
-        assert "manager" in router_names
+        assert "trainee" in router_names
 
     def test_has_outer_middleware(self) -> None:
         from main import create_dp

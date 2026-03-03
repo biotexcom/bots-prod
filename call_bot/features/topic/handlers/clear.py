@@ -5,7 +5,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 
 from call_bot.features.topic.callbacks import TopicMenuCallback
-from call_bot.features.topic.services.message_tracker import MessageTracker
+from call_bot.features.topic.services.message_tracker import FSMMessageTracker
 from call_bot.features.topic.templates import TopicTemplates
 
 
@@ -19,7 +19,7 @@ def create_router() -> Router:
         msg = callback.message
         assert isinstance(msg, Message)
         assert callback.bot is not None
-        tracker = MessageTracker(state)
+        tracker = FSMMessageTracker(state)
         await tracker.clear_all(callback.bot, msg.chat.id)
         await state.clear()
         await callback.answer(TopicTemplates.cleared(), show_alert=True)

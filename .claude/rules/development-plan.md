@@ -1,5 +1,5 @@
 # Development Plan — Status Tracker
-## Current Phase: 22 (Manager management — topic UI)
+## Current Phase: 23 (Protocols + TypedDict) ✅
 Source: `call-bot-architecture-plan.md`. Unitalk spec: `docs/call-bot-unitalk-changes.md`.
 Full phase history: `git log --oneline`.
 ## Unitalk Integration Phases (17–22)
@@ -42,14 +42,26 @@ Full phase history: `git log --oneline`.
 - Conditional widget visibility: `when="no_result"` / `when="has_result"`
 - `main.py` — `setup_dialogs()` moved to `main()` for `bg_factory` capture
 - Rules updated: `architecture.md`, `handlers.md`
-### Phase 22: Manager management — topic UI
-- New menu item "Managers" in owner topic
-- `handlers/managers.py` — manager list, activate/deactivate buttons
-- `ManagerWriter` protocol + `manager_repo.update_active()`
-- Deactivation → clear manager FSM state in Redis
-- `callbacks.py` — `ManagerActionCallback`
-- `templates.py` — manager list texts
-- **Rules to update after:** `architecture.md` (add managers.py to topic structure), `handlers.md` (manager activation flow)
+### Phase 22: Manager management — topic UI ✅
+- Fixed `RedisStorage` key builder: `DefaultKeyBuilder(with_destiny=True)` for aiogram-dialog
+- `ManagerWriter` protocol + `get_all()`, `get_by_id()`, `update_active()` in repo
+- `ManagerActionCallback(prefix="mgr")` — list/detail/activate/deactivate/back
+- `handlers/managers.py` — paginated list + card + activate/deactivate + FSM cleanup
+- `providers/storage.py` — `StorageProvider` (APP: BaseStorage for FSM cleanup)
+- `templates.py` — `format_name`, manager list/card/button templates
+- `menu.py` — "👥 Менеджеры" button added
+- Rules updated: `architecture.md`, `handlers.md`
+### Phase 23: Protocols + TypedDict — type-safe boundaries ✅
+- ISP-протоколы для всех репозиториев и сервисов по use-case потребителя
+- Split `services/protocols.py` → `repositories/protocols.py` + `services/protocols.py`
+- Repository protocols (8): `ContactBatchReader`, `ContactPhoneChecker`, `ContactByIdReader`, `ContactBulkWriter`, `ManagerAuthChecker`, `ManagerRoleReader`, `ManagerListReader`, `ManagerActiveWriter`
+- Service protocols (5): `BatchFetcher`, `CsvImporter`, `WebhookResultWriter`, `WebhookResultConsumer` + existing `CallInitiator`
+- MessageTracker protocols: `BulkMessageTracker` + `NamedMessageTracker` → `FSMMessageTracker` impl
+- Refactor `managers.py` to use `FSMMessageTracker` with named keys `mgr_list`/`mgr_card`
+- `BatchEntry(TypedDict)` in `features/trainee/types.py`
+- Naming: `<Entity><Action>` — `ContactBatchReader`, `ManagerAuthChecker`
+- Plan: `docs/plans/2026-03-03-phase23-message-tracker-protocols.md`
+- Rules updated: `architecture.md`, `handlers.md`, `patterns.md`
 ### After all Unitalk phases: update CLAUDE.md
 - Remove completed items from "Upcoming priorities" (Unitalk, batch lock, circular calling, manager separation)
 ## Plan Quality Checklist (MANDATORY)

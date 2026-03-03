@@ -360,7 +360,7 @@ feat: add cesarean_counts strategy, update model hypothesis tests
 In `tests/templates/test_messages.py`, replace all `has_cesarean=False` → `cesarean_count="0"`, `has_cesarean=None` → `cesarean_count=None`:
 
 ```python
-"""Tests for manager message templates."""
+"""Tests for trainee message templates."""
 
 import dataclasses
 

@@ -13,7 +13,7 @@ from call_bot.common.schedule_delete import schedule_delete
 from call_bot.config import get_settings
 from call_bot.features.topic.templates import TopicTemplates
 from call_bot.models.enums import ManagerRole
-from call_bot.services.protocols import ManagerReader
+from call_bot.repositories.protocols import ManagerAuthChecker
 
 logger = structlog.get_logger(__name__)
 
@@ -65,7 +65,7 @@ class TopicAccessMiddleware(BaseMiddleware):
 
         container: AsyncContainer = data[CONTAINER_NAME]
         async with container() as request_container:
-            reader = await request_container.get(ManagerReader)
+            reader = await request_container.get(ManagerAuthChecker)
             manager = await reader.get_by_telegram_id(user_id)
 
         is_owner = (

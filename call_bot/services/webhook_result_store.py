@@ -39,29 +39,23 @@ class WebhookResultStore:
         call_state: str,
         seconds_talk: int,
     ) -> None:
-        """Store a call result for a manager's contact."""
+        """Store a call result for a trainee's contact."""
         key = f"{_KEY_PREFIX}:{telegram_id}"
         value = json.dumps({"call_state": call_state, "seconds_talk": seconds_talk})
         await self._redis.hset(key, str(contact_id), value)  # type: ignore[misc]
         await self._redis.expire(key, _TTL_SECONDS)
 
     async def get_results(self, telegram_id: int) -> dict[int, CallResult]:
-        """Get all pending results for a manager (non-destructive)."""
+        """Get all pending results for a trainee (non-destructive)."""
         key = f"{_KEY_PREFIX}:{telegram_id}"
         raw: dict[Any, Any] = await self._redis.hgetall(key)  # type: ignore[misc]
-        return {
-            int(k): CallResult(**json.loads(v))
-            for k, v in raw.items()
-        }
+        return {int(k): CallResult(**json.loads(v)) for k, v in raw.items()}
 
     async def consume_results(self, telegram_id: int) -> dict[int, CallResult]:
-        """Get and delete all pending results for a manager."""
+        """Get and delete all pending results for a trainee."""
         key = f"{_KEY_PREFIX}:{telegram_id}"
         raw: dict[Any, Any] = await self._redis.hgetall(key)  # type: ignore[misc]
         if not raw:
             return {}
         await self._redis.delete(key)
-        return {
-            int(k): CallResult(**json.loads(v))
-            for k, v in raw.items()
-        }
+        return {int(k): CallResult(**json.loads(v)) for k, v in raw.items()}

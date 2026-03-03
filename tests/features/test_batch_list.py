@@ -6,11 +6,12 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from call_bot.features.manager.dialog.windows.batch_list import (
+from call_bot.features.trainee.dialog.windows.batch_list import (
     batch_list_getter_impl,
     on_contact_selected,
     on_new_batch_impl,
 )
+from call_bot.features.trainee.types import BatchEntry
 from call_bot.models.contact import Contact
 from call_bot.models.enums import ManagerRole
 from call_bot.models.manager import Manager
@@ -26,14 +27,21 @@ def _empty_store() -> AsyncMock:
 def _make_contact(contact_id: int, phone: str, name: str | None = None) -> Contact:
     now = datetime.now(UTC)
     return Contact(
-        id=contact_id, phone=phone, name=name, created_at=now, updated_at=now,
+        id=contact_id,
+        phone=phone,
+        name=name,
+        created_at=now,
+        updated_at=now,
     )
 
 
 def _make_manager(manager_id: int = 1, telegram_id: int = 111) -> Manager:
     return Manager(
-        id=manager_id, telegram_id=telegram_id, name="Test",
-        role=ManagerRole.MANAGER, is_active=True,
+        id=manager_id,
+        telegram_id=telegram_id,
+        name="Test",
+        role=ManagerRole.MANAGER,
+        is_active=True,
         created_at=datetime(2026, 1, 1, tzinfo=UTC),
     )
 
@@ -51,7 +59,8 @@ class TestBatchListGetterFirstLoad:
         batch_service.calc_start_position.return_value = 0
         manager_reader = AsyncMock()
         manager_reader.get_active_by_role.return_value = [
-            _make_manager(1), _make_manager(2, 222),
+            _make_manager(1),
+            _make_manager(2, 222),
         ]
         dialog_data: dict[str, Any] = {}
 
@@ -89,7 +98,8 @@ class TestBatchListGetterFirstLoad:
         )
 
         batch_service.calc_start_position.assert_awaited_once_with(
-            manager_index=1, manager_count=3,
+            manager_index=1,
+            manager_count=3,
         )
 
 
@@ -140,7 +150,8 @@ class TestBatchListGetterFromFSM:
             telegram_id=111,
         )
 
-        displays = [c["display"] for c in result["contacts"]]
+        contacts: Any = result["contacts"]
+        displays = [c["display"] for c in contacts]
         assert "⬜" in displays[0]
         assert "✅" in displays[1]
         assert "❌" in displays[2]
@@ -191,7 +202,7 @@ class TestBatchListGetterFromFSM:
 class TestBatchListWebhookMerge:
     @pytest.mark.asyncio
     async def test_merges_webhook_results(self) -> None:
-        batch = [
+        batch: list[BatchEntry] = [
             {"contact_id": 1, "call_state": None},
             {"contact_id": 2, "call_state": None},
         ]

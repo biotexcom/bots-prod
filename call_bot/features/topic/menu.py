@@ -20,6 +20,7 @@ class MenuItem:
 MENU_ITEMS: list[MenuItem] = [
     MenuItem(action="upload", label_fn=TopicTemplates.btn_upload),
     MenuItem(action="add_manager", label_fn=TopicTemplates.btn_add_manager),
+    MenuItem(action="managers", label_fn=TopicTemplates.btn_managers),
     MenuItem(action="clear", label_fn=TopicTemplates.btn_clear),
 ]
 

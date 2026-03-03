@@ -29,14 +29,9 @@ Skipping steps is **not allowed**. Changing the order is **not allowed**.
 - `/e2e` — full-flow scenario tests for all features
 ## Code quality checks (run manually to audit entire project)
 - `/patterns` — design pattern anti-patterns: God classes, unnecessary abstractions, SOLID violations
+- `/idioms` — Python idioms: non-idiomatic code, anti-patterns, missing modern Python 3.13+ features
 - `/mock-sync` — verify mock_server matches current aiogram + Telegram Bot API, fix gaps, write tests
 ## Upcoming priorities (delete after implementation)
-- **Блокировка нового списка** — не выдавать новый батч пока менеджер не обработал все контакты из текущего (проверка по статусам в БД)
-- **Интеграция с Unitalk** — подключить API телефонии: вебхуки Unitalk для отслеживания звонков, кнопки «Дозвонился»/«Не дозвонился» показывать только после реального звонка (валидация через Unitalk API/webhooks)
-- а еще автоматически ставит ьстатус довзонилась не дозвонилась и хранить в фсм стейт в редис 24 часа , что бы удалит ьэто поле с базы данных, что бы десять контактов и все обрабатываются в однос стейт
-- еще надо сделать, что бы давались девушке конаткты не те что она обзванивала, а не по статусу new. то есть анкеты должны ть замкнутым кругом если их 10 тыс к примеру, они обзваниваются по кругу, если девушке дали 10, ей дают следующие 10 и надо подумать, что бы разным менеджерам давались разные области, что бы они пересекались не часто!!
-- потам над опридумать, если менеджер зацепил девушку как потенциальную, как оставлять ее за менеджером и перносить в другую базу потенциальных, это уже будет по горячее база
-- потом некоторые из них пойдут в программу, это уже другая база
  5. Воронка
   - Три статуса: cold → potential → in_program
   - Менеджер может перевести контакт в "потенциальные" — закрепляется за ним

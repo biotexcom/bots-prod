@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from hypothesis import given, settings
 
-from call_bot.features.manager.templates import ManagerTemplates
+from call_bot.features.trainee.templates import ManagerTemplates
 from tests.strategies import (
     ages,
     blood_types,

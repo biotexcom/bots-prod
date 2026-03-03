@@ -33,12 +33,12 @@ CREATE TABLE IF NOT EXISTS public.managers (
     telegram_id bigint NOT NULL UNIQUE,
     name        text NOT NULL,
     real_name   text,
-    role        text NOT NULL DEFAULT 'manager',
+    role        text NOT NULL DEFAULT 'trainee',
     is_active   boolean NOT NULL DEFAULT true,
     created_at  timestamptz NOT NULL DEFAULT now(),
 
     CONSTRAINT managers_role_check
-        CHECK (role IN ('owner', 'manager', 'trainee', 'accountant')),
+        CHECK (role IN ('owner', 'trainee', 'trainee', 'accountant')),
     CONSTRAINT managers_name_length
         CHECK (char_length(name) <= 100),
     CONSTRAINT managers_real_name_length
@@ -105,7 +105,7 @@ from call_bot.models.enums import ManagerRole
 class TestManagerRole:
     def test_values(self) -> None:
         assert ManagerRole.OWNER == "owner"
-        assert ManagerRole.MANAGER == "manager"
+        assert ManagerRole.MANAGER == "trainee"
         assert ManagerRole.TRAINEE == "trainee"
         assert ManagerRole.ACCOUNTANT == "accountant"
 
@@ -113,7 +113,7 @@ class TestManagerRole:
         assert isinstance(ManagerRole.OWNER, str)
 
     def test_from_string(self) -> None:
-        assert ManagerRole("manager") is ManagerRole.MANAGER
+        assert ManagerRole("trainee") is ManagerRole.MANAGER
 
     def test_invalid_raises(self) -> None:
         with pytest.raises(ValueError, match="invalid"):
@@ -140,7 +140,7 @@ class ManagerRole(StrEnum):
     """Manager roles — stored as text in public.managers."""
 
     OWNER = "owner"
-    MANAGER = "manager"
+    MANAGER = "trainee"
     TRAINEE = "trainee"
     ACCOUNTANT = "accountant"
 ```
@@ -255,7 +255,7 @@ from call_bot.models.enums import ManagerRole
 
 
 class Manager(BaseModel):
-    """Frozen Pydantic model for a manager record.
+    """Frozen Pydantic model for a trainee record.
 
     Stored in public schema (shared between bots).
     """
@@ -279,7 +279,7 @@ Expected: all 4 PASS
 **Step 5: Commit**
 
 ```bash
-git add call_bot/models/manager.py tests/models/test_manager.py
+git add call_bot/models/trainee.py tests/models/test_manager.py
 git commit -m "feat: add Manager frozen Pydantic model"
 ```
 
@@ -393,7 +393,7 @@ async def create_test_manager(
     telegram_id: int = 111222333,
     name: str = "Test Manager",
     real_name: str | None = None,
-    role: str = "manager",
+    role: str = "trainee",
     is_active: bool = True,
 ) -> dict[str, Any]:
     data: dict[str, Any] = {
@@ -467,10 +467,10 @@ class TestGetActiveByRole:
         self, repo: ManagerRepository, supabase: AsyncClient
     ) -> None:
         await create_test_manager(
-            supabase, telegram_id=100, name="Active", role="manager"
+            supabase, telegram_id=100, name="Active", role="trainee"
         )
         await create_test_manager(
-            supabase, telegram_id=200, name="Inactive", role="manager",
+            supabase, telegram_id=200, name="Inactive", role="trainee",
             is_active=False,
         )
         result = await repo.get_active_by_role(ManagerRole.MANAGER)
@@ -481,7 +481,7 @@ class TestGetActiveByRole:
         self, repo: ManagerRepository, supabase: AsyncClient
     ) -> None:
         await create_test_manager(
-            supabase, telegram_id=300, role="manager"
+            supabase, telegram_id=300, role="trainee"
         )
         await create_test_manager(
             supabase, telegram_id=400, role="owner"
@@ -522,7 +522,7 @@ class ManagerRepository:
         self._client = client
 
     async def get_by_telegram_id(self, telegram_id: int) -> Manager | None:
-        """Get manager by Telegram ID. Returns None if not found."""
+        """Get trainee by Telegram ID. Returns None if not found."""
         response = (
             await self._client.table("managers")
             .select("*")
@@ -646,7 +646,7 @@ assert "ManagerProvider" in class_names
 **Step 6: Commit**
 
 ```bash
-git add call_bot/providers/manager.py tests/providers/test_manager_provider.py
+git add call_bot/providers/trainee.py tests/providers/test_manager_provider.py
 git commit -m "feat: add ManagerProvider with auto-discovery"
 ```
 
@@ -687,10 +687,10 @@ async def create_test_manager(
     telegram_id: int = 111222333,
     name: str = "Test Manager",
     real_name: str | None = None,
-    role: str = "manager",
+    role: str = "trainee",
     is_active: bool = True,
 ) -> Manager:
-    """Create a test manager in public.managers."""
+    """Create a test trainee in public.managers."""
     data: dict[str, Any] = {
         "telegram_id": telegram_id,
         "name": name,

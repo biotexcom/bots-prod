@@ -4,7 +4,7 @@ from aiogram import Router
 from aiogram.filters import Command
 from aiogram.types import Message
 
-from call_bot.features.manager.templates import ManagerTemplates
+from call_bot.features.trainee.templates import ManagerTemplates
 
 
 def create_help_router() -> Router:

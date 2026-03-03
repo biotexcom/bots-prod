@@ -8,7 +8,7 @@ from call_bot.models.enums import ManagerRole
 
 
 class Manager(BaseModel):
-    """Frozen Pydantic model for a manager record.
+    """Frozen Pydantic model for a trainee record.
 
     Stored in public schema (shared between bots).
     """

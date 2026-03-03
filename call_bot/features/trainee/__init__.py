@@ -3,10 +3,10 @@
 from aiogram import F, Router
 from aiogram.enums import ChatType
 
-from call_bot.features.manager.dialog import create_dialog
-from call_bot.features.manager.handlers import register_all
-from call_bot.features.manager.middleware.access import ManagerAccessMiddleware
-from call_bot.features.manager.middleware.content_filter import ContentFilterMiddleware
+from call_bot.features.trainee.dialog import create_dialog
+from call_bot.features.trainee.handlers import register_all
+from call_bot.features.trainee.middleware.access import ManagerAccessMiddleware
+from call_bot.features.trainee.middleware.content_filter import ContentFilterMiddleware
 
 
 def setup() -> Router:
@@ -17,7 +17,7 @@ def setup() -> Router:
       2. dialog       — ContentFilterMiddleware blocks all other messages
     If dialog is included before start_router, /start will be deleted as junk.
     """
-    router = Router(name="manager")
+    router = Router(name="trainee")
 
     # Private chat only — prevents group messages from entering this router
     router.message.filter(F.chat.type == ChatType.PRIVATE)

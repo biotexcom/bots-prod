@@ -13,12 +13,12 @@ CREATE TABLE IF NOT EXISTS public.managers (
     telegram_id bigint NOT NULL UNIQUE,
     name        text NOT NULL,
     real_name   text,
-    role        text NOT NULL DEFAULT 'manager',
+    role        text NOT NULL DEFAULT 'trainee',
     is_active   boolean NOT NULL DEFAULT true,
     created_at  timestamptz NOT NULL DEFAULT now(),
 
     CONSTRAINT managers_role_check
-        CHECK (role IN ('owner', 'manager', 'trainee', 'accountant')),
+        CHECK (role IN ('owner', 'trainee', 'trainee', 'accountant')),
     CONSTRAINT managers_name_length
         CHECK (char_length(name) <= 100),
     CONSTRAINT managers_real_name_length

@@ -7,7 +7,7 @@ class ManagerRole(StrEnum):
     """Manager roles — stored as text in public.managers."""
 
     OWNER = "owner"
-    MANAGER = "manager"
+    MANAGER = "trainee"
     TRAINEE = "trainee"
     ACCOUNTANT = "accountant"
 

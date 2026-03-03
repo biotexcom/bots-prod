@@ -1025,7 +1025,7 @@ This is the largest task. Handlers use TopicMenuCallback, MessageTracker, FSM st
 Create `tests/features/topic/test_handlers.py`:
 
 ```python
-"""Integration tests for topic handlers — upload CSV, clear, add manager."""
+"""Integration tests for topic handlers — upload CSV, clear, add trainee."""
 
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
@@ -1214,7 +1214,7 @@ class TestAddManagerFlow:
     async def test_add_manager_not_found(
         self, dp: Dispatcher, holder: MockHolder
     ) -> None:
-        """Owner enters ID of non-existent manager -> error."""
+        """Owner enters ID of non-existent trainee -> error."""
         async with MockTelegramBot(dp, **_bot_kwargs()) as bot:
             from call_bot.features.topic.callbacks import TopicMenuCallback
 
@@ -1246,7 +1246,7 @@ class TestAddManagerFlow:
     async def test_add_manager_found(
         self, dp: Dispatcher, holder: MockHolder
     ) -> None:
-        """Owner enters valid manager ID -> success link shown."""
+        """Owner enters valid trainee ID -> success link shown."""
         found_manager = Manager(
             id=2,
             telegram_id=7172139170,
@@ -1289,7 +1289,7 @@ Expected: FAIL with `ModuleNotFoundError` or `AttributeError`
 Create `call_bot/features/topic/handlers.py`:
 
 ```python
-"""Topic handlers — upload CSV, clear messages, add manager."""
+"""Topic handlers — upload CSV, clear messages, add trainee."""
 
 import structlog
 from aiogram import Bot, F, Router
@@ -1422,7 +1422,7 @@ def register_handlers(router: Router) -> None:
     async def on_add_manager(
         callback: CallbackQuery, state: FSMContext
     ) -> None:
-        """Ask owner to enter manager's Telegram ID."""
+        """Ask owner to enter trainee's Telegram ID."""
         assert callback.message is not None
         assert callback.bot is not None
         tracker = MessageTracker(state)

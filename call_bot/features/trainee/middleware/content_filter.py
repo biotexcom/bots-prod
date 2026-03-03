@@ -12,7 +12,7 @@ from aiogram import BaseMiddleware
 from aiogram.types import Message, TelegramObject
 
 from call_bot.common.schedule_delete import schedule_delete
-from call_bot.features.manager.templates import ManagerTemplates
+from call_bot.features.trainee.templates import ManagerTemplates
 
 
 class ContentFilterMiddleware(BaseMiddleware):

@@ -1,11 +1,11 @@
-"""Handler: /start — launches the manager dialog."""
+"""Handler: /start — launches the trainee dialog."""
 
 from aiogram import Router
 from aiogram.filters import CommandStart
 from aiogram.types import Message
 from aiogram_dialog import DialogManager, StartMode
 
-from call_bot.features.manager.states import ManagerSG
+from call_bot.features.trainee.states import ManagerSG
 
 
 def create_start_router() -> Router:
@@ -14,7 +14,7 @@ def create_start_router() -> Router:
 
     @router.message(CommandStart())
     async def cmd_start(message: Message, dialog_manager: DialogManager) -> None:
-        """Launch the manager dialog on /start."""
+        """Launch the trainee dialog on /start."""
         await dialog_manager.start(ManagerSG.batch_list, mode=StartMode.RESET_STACK)
 
     return router
