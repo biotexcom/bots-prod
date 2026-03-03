@@ -280,3 +280,44 @@
 ### Test Results
 - **470 tests pass** (all green, 0 failures)
 - Audit: radon average A. `batch_list_getter_impl` B(9) — acceptable for window getter with first-load logic. 0 dead code, 0 security, 0 type issues
+
+## Phase 20: Dialog — Manager UI Update (Unitalk Call Button)
+**Date:** 2026-03-03
+**Goal:** Replace `tel:{phone}` URL link with Unitalk API "Call" button, merge call_result window into contact_card, simplify dialog from 3 windows to 2.
+### Deleted Files
+
+| File | Reason |
+|------|--------|
+| `call_bot/features/manager/dialog/windows/call_result.py` | Handlers (`on_reached_impl`, `on_not_reached_impl`, `on_reached`, `on_not_reached`) moved to `contact_card.py`. Widgets (`REACHED_BUTTON`, `NOT_REACHED_BUTTON`) recreated in `contact_card.py`. `RESULT_HEADER` deleted (no longer needed) |
+### Changed Files
+
+| File | What changed |
+|------|-------------|
+| `call_bot/features/manager/dialog/windows/contact_card.py` | **Full rewrite.** Replaced `Url(url=Format("tel:{phone}"))` with `Button(on_click=on_call)`. Added `on_call_impl(sip_line, phone, contact_id, call_initiator)` — calls `CallInitiator.direct_call()`, maps errors to template strings. Added `on_call()` `@inject` wrapper — reads `sip_line`/`phone`/`contact_id` from `dialog_data`, shows `callback.answer()`. Moved `on_reached_impl`/`on_not_reached_impl` + wrappers from `call_result.py`. Added `CALL_BUTTON`, `REACHED_BUTTON`, `NOT_REACHED_BUTTON`, `BACK_BUTTON` widgets. Getter now stores `phone` in `dialog_data` |
+| `call_bot/features/manager/dialog/windows/batch_list.py` | Added `dialog_data["sip_line"] = manager.sip_line` after initial batch load — stores SIP line for `on_call` |
+| `call_bot/features/manager/dialog/__init__.py` | **Rewritten.** 3-window → 2-window dialog. Imports from `contact_card` instead of `call_result`. `create_dialog()` creates `Window(batch_list)` + `Window(contact_card with CALL_BUTTON, REACHED_BUTTON, NOT_REACHED_BUTTON, BACK_BUTTON)` |
+| `call_bot/features/manager/states.py` | Removed `call_result = State()`. `ManagerSG` now has 2 states: `batch_list`, `contact_card` |
+| `call_bot/features/manager/templates.py` | Added 5 call status templates: `call_initiated()`, `call_error_no_sip()`, `call_error_sip_busy()`, `call_error_wrong_phone()`, `call_error_generic()`. Removed 3 dead templates: `call_result_saved()`, `result_header()`, `btn_result()`. Updated `help_instruction()` — removed "Результат" step, updated flow to 6 steps |
+| `tests/features/test_contact_card.py` | Added `TestOnCallImpl` class (6 tests): success, no_sip_line, sip_not_found, sip_not_ready, wrong_phone, generic_unitalk_error |
+| `tests/features/test_call_result.py` | Updated import: `call_result` → `contact_card` (functions moved) |
+| `tests/features/test_manager_dialog.py` | Updated: `test_has_three_windows` → `test_has_two_windows`, removed `call_result` from expected states |
+| `tests/states/test_manager.py` | Updated: removed `test_has_call_result_state`, `test_has_exactly_three_states` → `test_has_exactly_two_states` |
+| `tests/features/manager/test_templates.py` | Removed `test_call_result_saved` parametrized tests. Added `test_call_initiated` and `test_call_error_no_sip` tests |
+| `tests/scenarios/test_manager_flow.py` | Added `sip_line="10001"` to test manager. Added `call_initiator = AsyncMock(spec=CallInitiator)` to `MockHolder`. Added `CallInitiator` to `_MockProvider`. Removed "Результат" intermediate step from flows. Added `test_call_button_initiates_call` — verifies `direct_call` called with correct params |
+| `.claude/rules/handlers.md` | Rule 9: replaced `tel:` link description with Call button flow description |
+| `.claude/rules/development-plan.md` | Phase 20 marked ✅, current phase → 21 |
+### Created Files
+
+| File | Purpose |
+|------|---------|
+| `docs/plans/2026-03-03-phase20-dialog-unitalk-call.md` | Implementation plan (9 tasks, TDD) |
+### How It Works
+1. Manager opens contact card → `contact_card_getter` loads contact, stores `phone` in `dialog_data`
+2. Manager clicks "📞 Позвонить" → `on_call()` reads `sip_line` (from `dialog_data`, set by `batch_list_getter`), `phone`, `contact_id`
+3. `on_call_impl()` checks `sip_line is None` → error. Otherwise calls `call_initiator.direct_call(sip, number, meta)`
+4. Success → `callback.answer("📞 Звонок начат...")`. Error → `callback.answer(error_text, show_alert=True)` with specific message per error type
+5. Card stays visible (no window switch on call). Manager clicks "✅ Дозвонилась" or "❌ Не дозвонилась"
+6. `on_reached_impl`/`on_not_reached_impl` update `call_state` in FSM batch, `switch_to(batch_list)` re-renders with status icons
+### Test Results
+- **515 tests pass** (0 failures)
+- Ruff: 1 auto-fixed (unused import), 0 remaining. Mypy: 0 new errors. Format: clean
