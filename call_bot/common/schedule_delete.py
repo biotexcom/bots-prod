@@ -9,6 +9,7 @@ from collections.abc import Sequence
 from typing import Any
 
 import structlog
+from aiogram.exceptions import TelegramAPIError
 
 logger = structlog.get_logger(__name__)
 
@@ -25,7 +26,7 @@ async def _delete_after(
     await asyncio.sleep(delay)
     try:
         await bot.delete_messages(chat_id, list(message_ids))
-    except Exception:
+    except TelegramAPIError:
         logger.debug("auto_delete_failed", chat_id=chat_id, count=len(message_ids))
 
 

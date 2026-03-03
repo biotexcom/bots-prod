@@ -1,9 +1,9 @@
 """Tests for MessageTracker protocols + FSMMessageTracker implementation."""
 
-import contextlib
 from unittest.mock import AsyncMock
 
 import pytest
+from aiogram.exceptions import TelegramAPIError
 from aiogram.fsm.context import FSMContext
 
 from call_bot.features.topic.services.message_tracker import (
@@ -75,8 +75,8 @@ class TestDeleteNamed:
     async def test_suppresses_delete_error(self, state: FSMContext) -> None:
         state.get_data.return_value = {"named_msg:card": 555}
         bot = AsyncMock()
-        bot.delete_message.side_effect = Exception("message not found")
-        # Should not raise
-        with contextlib.suppress(Exception):
-            pass
+        bot.delete_message.side_effect = TelegramAPIError(
+            method="deleteMessage", message="message not found"
+        )
+        # Should not raise — production code suppresses TelegramAPIError
         await FSMMessageTracker(state).delete_named("card", bot, chat_id=123)

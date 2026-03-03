@@ -28,7 +28,7 @@ class BatchService:
         Raises:
             BatchExhaustedError: No contacts in the database at all.
         """
-        after_id = last_contact_id or 0
+        after_id = 0 if last_contact_id is None else last_contact_id
         contacts = await self._reader.get_batch_after(
             after_id=after_id,
             count=BATCH_SIZE,

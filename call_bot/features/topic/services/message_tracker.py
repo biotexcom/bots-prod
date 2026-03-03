@@ -5,6 +5,7 @@ from typing import Any, Protocol, runtime_checkable
 
 import structlog
 from aiogram import Bot
+from aiogram.exceptions import TelegramAPIError
 from aiogram.fsm.context import FSMContext
 
 logger = structlog.get_logger(__name__)
@@ -83,7 +84,7 @@ class FSMMessageTracker:
             return 0
         try:
             await bot.delete_messages(chat_id, ids)
-        except Exception:
+        except TelegramAPIError:
             logger.warning("failed_to_delete_messages", chat_id=chat_id, count=len(ids))
         await self._state.update_data({_BULK_KEY: []})
         return len(ids)
@@ -113,6 +114,6 @@ class FSMMessageTracker:
         msg_id = data.get(f"{_NAMED_PREFIX}{name}")
         if msg_id is None:
             return
-        with contextlib.suppress(Exception):
+        with contextlib.suppress(TelegramAPIError):
             await bot.delete_message(chat_id, msg_id)
         await self._state.update_data({f"{_NAMED_PREFIX}{name}": None})

@@ -40,9 +40,9 @@ async def contact_card_getter_impl(
     results = await result_store.consume_results(telegram_id)
     for entry in batch:
         cid = entry["contact_id"]
-        if cid in results:
-            entry["call_state"] = results[cid].call_state
-            entry["seconds_talk"] = results[cid].seconds_talk
+        if (r := results.get(cid)) is not None:
+            entry["call_state"] = r.call_state
+            entry["seconds_talk"] = r.seconds_talk
 
     # Find this contact's state
     call_state: str | None = None

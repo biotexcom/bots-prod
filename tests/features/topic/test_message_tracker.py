@@ -3,6 +3,7 @@
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from aiogram.exceptions import TelegramAPIError
 
 from call_bot.features.topic.services.message_tracker import FSMMessageTracker
 
@@ -98,7 +99,9 @@ class TestClearAll:
     ) -> None:
         state.get_data.return_value = {"tracked_msg_ids": [10, 20]}
         bot = AsyncMock()
-        bot.delete_messages.side_effect = Exception("Telegram API error")
+        bot.delete_messages.side_effect = TelegramAPIError(
+            method="deleteMessages", message="Telegram API error"
+        )
 
         count = await tracker.clear_all(bot, chat_id=123)
 

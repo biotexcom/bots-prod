@@ -4,6 +4,7 @@ import contextlib
 import math
 
 from aiogram import F, Router
+from aiogram.exceptions import TelegramAPIError
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.storage.base import BaseStorage, StorageKey
 from aiogram.types import (
@@ -180,7 +181,7 @@ async def _refresh_list(
     if list_msg_id:
         text = build_list_text(managers, page=page)
         kb = build_list_keyboard(managers, page=page)
-        with contextlib.suppress(Exception):
+        with contextlib.suppress(TelegramAPIError):
             await bot.edit_message_text(
                 text, chat_id=chat_id, message_id=list_msg_id, reply_markup=kb
             )
@@ -268,7 +269,7 @@ def create_router() -> Router:
                     message_id=card_msg_id,
                     reply_markup=kb,
                 )
-            except Exception:
+            except TelegramAPIError:
                 sent = await callback.bot.send_message(
                     msg.chat.id,
                     text,
