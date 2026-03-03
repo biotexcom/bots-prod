@@ -108,13 +108,13 @@ class TestGetActiveByRole:
         self, manager_repo: ManagerRepository, supabase: AsyncClient
     ) -> None:
         await create_test_manager(
-            supabase, telegram_id=100, name="Active", role="trainee"
+            supabase, telegram_id=100, name="Active", role="manager"
         )
         await create_test_manager(
             supabase,
             telegram_id=200,
             name="Inactive",
-            role="trainee",
+            role="manager",
             is_active=False,
         )
         result = await manager_repo.get_active_by_role(ManagerRole.MANAGER)
@@ -126,7 +126,7 @@ class TestGetActiveByRole:
     ) -> None:
         await create_test_manager(supabase, telegram_id=300, role="trainee")
         await create_test_manager(supabase, telegram_id=400, role="owner")
-        managers = await manager_repo.get_active_by_role(ManagerRole.MANAGER)
+        managers = await manager_repo.get_active_by_role(ManagerRole.TRAINEE)
         tg_ids = [m.telegram_id for m in managers]
         assert 300 in tg_ids
         assert 400 not in tg_ids
