@@ -53,7 +53,7 @@ Use `MockTelegramBot` + `ScenarioProvider` (real services + real repos + mocked 
 ```python
 @pytest.mark.asyncio
 async def test_manager_full_flow(mock_bot: MockTelegramBot):
-    # 1. Send /start as registered manager
+    # 1. Send /start as registered trainee
     await mock_bot.send("/start", chat_id=MANAGER_CHAT_ID)
     # 2. Verify dialog opened with batch list
     # 3. Click on first contact
