@@ -1,45 +1,5 @@
 # Progress
-*(Phases 1–10 archived — see git history for details)*
-
-## Phase 11: Import Service Rework
-**Date:** 2026-02-27
-**Goal:** Rewrite `ImportService` with phonenumbers validation, 21 fail-fast checks, enum-based validation, csv.Sniffer delimiter detection, encoding fallback (UTF-8-sig → Windows-1251), batch dedup via `get_existing_phones()`.
-### Changed Files
-
-| File | What changed |
-|------|-------------|
-| `call_bot/services/import_service.py` | Complete rewrite. 4 pure functions: `_sanitize`, `_decode`, `_parse_csv`, `_validate_rows` + async `_dedup_and_insert`. 21 fail-fast checks |
-| `call_bot/services/protocols.py` | Added `get_existing_phones(phones: list[str]) -> set[str]` to `ContactReader` |
-| `call_bot/repositories/contact_repo.py` | Added `get_existing_phones()` — batch phone lookup |
-### How It Works
-1. `_decode(content)` → UTF-8-sig then Windows-1251 fallback
-2. `_parse_csv(text)` → csv.Sniffer delimiter detection
-3. `_validate_rows(headers, rows)` → 21 fail-fast checks (phone, int ranges, enums, lengths)
-4. `_dedup_and_insert(parsed)` → batch dedup via `get_existing_phones()`
-### Test Results
-- **354 tests pass** — 50 import service tests + 9 hypothesis properties
-- Audit: complexity A (2.2 avg). 0 dead code, 0 security
-
-## Phase 12: i18n + Templates
-**Date:** 2026-02-28
-**Goal:** Add bilingual (ru/uz) support via `i18n.py`, split monolithic `templates/messages.py` into per-feature template modules, create lifecycle texts module.
-### Created Files
-
-| File | Purpose |
-|------|---------|
-| `call_bot/i18n.py` | `_t(ru, uz)`, `_plural_ru(n, one, few, many)`, `_plural_uz(n, one, other)` |
-| `call_bot/features/manager_dialog/templates.py` | `ManagerDialogTemplates` — 11 bilingual static methods via `_t()` |
-| `call_bot/features/admin_upload/templates.py` | `AdminUploadTemplates` — 4 Russian-only static methods |
-| `call_bot/features/manager_start/templates.py` | `ManagerStartTemplates` — bilingual `instruction()` |
-| `call_bot/templates/bot_description.py` | `BotDescriptionTemplates` — bilingual lifecycle texts |
-### How It Works
-1. `_t(ru, uz)` picks language by `get_settings().bot_lang`
-2. Each feature has its own `templates.py` with frozen dataclass `@staticmethod` methods
-3. Dialog windows use `Const()` for buttons, `Format()` for dynamic text
-### Test Results
-- **419 tests pass** (49 new template/i18n tests, minus 9 deleted old template tests)
-- Audit: complexity A (1.76 avg). 0 dead code, 0 security
-- Hypothesis: 22 property tests pass
+*(Phases 1–12 archived — see git history for details)*
 
 ## Phase 13: Topic Module
 **Date:** 2026-02-28
@@ -271,3 +231,42 @@
 ### Test Results
 - **471 tests pass** (11 new Phase 16 tests: 8 smoke + 3 setup), 6 pre-existing failures, 2 pre-existing DB errors
 - Audit: complexity A (1.0). 0 dead code, 0 security, 0 type issues
+
+## Phase 17: Infrastructure — RedisStorage + Config + DB Migration
+**Date:** 2026-03-03
+**Goal:** Prepare infrastructure for Unitalk integration — persistent FSM storage (Redis), Unitalk config fields, `sip_line` column on managers table. No new services or features — groundwork only.
+### Created Files
+
+| File | Purpose |
+|------|---------|
+| `supabase/migrations/20260302160000_add_sip_line.sql` | `ALTER TABLE public.managers ADD COLUMN IF NOT EXISTS sip_line text` — pushed to both prod and test DBs via `supabase db push` |
+| `docs/plans/2026-03-02-phase17-infrastructure.md` | Implementation plan for Phase 17 |
+| `docs/call-bot-unitalk-changes.md` | Unitalk integration spec (Phases 17–22) |
+### Changed Files
+
+| File | What changed |
+|------|-------------|
+| `pyproject.toml` | Added `redis>=5.0.0` dependency (installed redis 7.2.1) |
+| `call_bot/config.py` | Added 4 fields to `Settings`: `redis_url: str = "redis://localhost:6379/0"`, `unitalk_api_url: str = "https://api.unitalk.cloud/api"`, `unitalk_api_token: str = ""`, `unitalk_webhook_secret: str = ""` |
+| `call_bot/models/manager.py` | Added `sip_line: str \| None = None` field to `Manager` model (between `is_active` and `created_at`) |
+| `main.py` | `MemoryStorage` → `RedisStorage`. Import `BaseStorage` + `RedisStorage`. `create_dp(storage: BaseStorage \| None = None)` — defaults to `RedisStorage.from_url(get_settings().redis_url)`, accepts any storage for tests |
+| `tests/test_config.py` | Added 3 tests: `test_redis_url_defaults`, `test_redis_url_from_env`, `test_unitalk_fields_required` |
+| `tests/test_main.py` | Renamed `test_has_memory_storage` → `test_has_redis_storage`, asserts `isinstance(dp.storage, RedisStorage)` |
+| `tests/models/test_manager.py` | Added 2 tests: `test_sip_line_defaults_to_none`, `test_sip_line_set` |
+| `tests/conftest.py` | Added `sip_line: str \| None = None` param to `create_test_manager()` helper |
+| `tests/repositories/test_manager_repo.py` | Added 2 integration tests: `test_returns_sip_line`, `test_sip_line_defaults_to_none` |
+| `tests/scenarios/test_manager_flow.py` | Fixed hang: `create_dp()` → `create_dp(storage=MemoryStorage())` — scenario tests don't need Redis |
+| `.claude/rules/architecture.md` | Updated `main.py` comment (RedisStorage), `config.py` comment (redis_url, unitalk_* fields) |
+| `.claude/rules/handlers.md` | Rule 8 rewritten: FSM storage = Redis, persists across restarts |
+### How It Works
+1. `create_dp()` creates `RedisStorage.from_url(settings.redis_url)` — FSM state persists across bot restarts
+2. Tests pass `MemoryStorage()` via `create_dp(storage=MemoryStorage())` — no Redis needed for unit/integration tests
+3. `Settings` loads `redis_url` from env (default `redis://localhost:6379/0`), test uses DB 1 to avoid conflicts
+4. `sip_line` on `Manager` model maps to `sip_line text` column in DB — stores Unitalk SIP line identifier per manager (used in Phase 18+)
+### Bugs Found and Fixed
+- **Scenario tests hanging** — `create_dp()` without args now creates `RedisStorage` which tries to connect to Redis. Tests with no Redis running hang indefinitely. **Fix:** pass `MemoryStorage()` explicitly in test fixtures
+- **Mypy `arg-type` error** — `create_dp(storage: RedisStorage | None)` rejects `MemoryStorage`. **Fix:** widened type to `BaseStorage | None`
+### Test Results
+- **481 tests collected**, 7 new Phase 17 tests (3 config + 2 manager model + 2 repo integration)
+- Pre-existing language failures in `test_start.py` / `test_manager_flow.py` fixed by user (swapped `BOT_LANG` in `.env`/`.env.test`)
+- Ruff: clean. Mypy: 0 new errors (pre-existing mock_server issues only)

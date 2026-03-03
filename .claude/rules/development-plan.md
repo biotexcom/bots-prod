@@ -1,15 +1,14 @@
 # Development Plan — Status Tracker
-## Current Phase: 17 (Unitalk integration started)
+## Current Phase: 18 (UnitalkService)
 Source: `call-bot-architecture-plan.md`. Unitalk spec: `docs/call-bot-unitalk-changes.md`.
 Full phase history: `git log --oneline`.
 ## Unitalk Integration Phases (17–22)
-### Phase 17: Infrastructure — RedisStorage + Config + DB migration
+### Phase 17: Infrastructure — RedisStorage + Config + DB migration ✅ (5c9bafe)
 - `MemoryStorage()` → `RedisStorage()` in `main.py`
-- `config.py` + `.env`: `unitalk_api_url`, `unitalk_api_token`, `unitalk_webhook_secret`
-- DB migration: `ALTER TABLE managers ADD COLUMN sip_line text`
+- `config.py` + `.env`: `redis_url`, `unitalk_api_url`, `unitalk_api_token`, `unitalk_webhook_secret`
+- DB migration: `ALTER TABLE managers ADD COLUMN sip_line text` (prod + test)
 - `models/manager.py`: `sip_line: str | None = None`
-- Verify all existing features work with Redis instead of MemoryStorage
-- **Rules to update after:** `architecture.md` (Project Structure — Redis), `handlers.md` (FSM storage — Redis)
+- Rules updated: `architecture.md`, `handlers.md`
 ### Phase 18: UnitalkService — API client + provider
 - `services/unitalk_service.py` — `UnitalkService.direct_call(sip, number, meta)`
 - `services/protocols.py` — `CallInitiator` protocol
