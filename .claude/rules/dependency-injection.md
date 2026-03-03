@@ -1,5 +1,6 @@
 # Dependency Injection (Dishka)
 For Dishka API details, use Context7: `resolve-library-id` → `query-docs` for `dishka`.
+For DI patterns (manual, FastAPI, aiogram, Dishka comparison): `~/.claude/skills/python-layered-architecture/references/dependency-injection.md`
 ## CRITICAL
 1. **APP scope** — shared long-lived resources: `Settings`, `AsyncClient` (Supabase), HTTP clients
 2. **REQUEST scope** — per-request: repositories, services; created and destroyed each request
