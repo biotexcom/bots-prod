@@ -1,5 +1,5 @@
 # Development Plan — Status Tracker
-## Current Phase: 18 (UnitalkService)
+## Current Phase: 19 (Circular batch)
 Source: `call-bot-architecture-plan.md`. Unitalk spec: `docs/call-bot-unitalk-changes.md`.
 Full phase history: `git log --oneline`.
 ## Unitalk Integration Phases (17–22)
@@ -9,12 +9,12 @@ Full phase history: `git log --oneline`.
 - DB migration: `ALTER TABLE managers ADD COLUMN sip_line text` (prod + test)
 - `models/manager.py`: `sip_line: str | None = None`
 - Rules updated: `architecture.md`, `handlers.md`
-### Phase 18: UnitalkService — API client + provider
+### Phase 18: UnitalkService — API client + provider ✅ (12d920a)
 - `services/unitalk_service.py` — `UnitalkService.direct_call(sip, number, meta)`
 - `services/protocols.py` — `CallInitiator` protocol
 - `providers/unitalk.py` — `UnitalkProvider` (APP scope)
 - `errors.py` — `SipNotFoundError`, `SipNotReadyError`, `WrongPhoneError`
-- **Rules to update after:** `architecture.md` (Project Structure — new files), `error-handling.md` (Unitalk errors in hierarchy)
+- Rules updated: `architecture.md`, `error-handling.md`
 ### Phase 19: Circular batch — FSM batch in Redis + cursor
 - Rewrite `BatchService.get_batch()` — circular with `last_contact_id` cursor
 - Batch stored in FSM state (Redis), not DB status

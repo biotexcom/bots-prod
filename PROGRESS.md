@@ -1,90 +1,5 @@
 # Progress
-*(Phases 1–12 archived — see git history for details)*
-
-## Phase 13: Topic Module
-**Date:** 2026-02-28
-**Goal:** Add `features/topic/` — owner forum topic menu with CSV upload, clear contacts, add manager. Includes TopicAccessMiddleware (owner-only access), MessageTracker (FSM-based message tracking for batch deletion), inline menu with callbacks, FSM handlers, and `provide_menu` startup hook.
-### Created Files
-
-| File | Purpose |
-|------|---------|
-| `call_bot/features/topic/__init__.py` | `setup() -> Router` — creates router with `TopicAccessMiddleware` on message + callback_query outer middleware, registers handlers |
-| `call_bot/features/topic/templates.py` | `TopicTemplates(frozen dataclass)` — 16 Russian-only `@staticmethod` methods: menu_header, request_csv_file, import_result, import_error, invalid_file, processing, cleared, no_access, enter_manager_id, manager_not_found, manager_link, invalid_manager_id, btn_upload, btn_clear, btn_add_manager |
-| `call_bot/features/topic/callbacks.py` | `TopicMenuCallback(CallbackData, prefix="topic_menu")` with `action: str` field |
-| `call_bot/features/topic/menu.py` | `MenuItem(frozen dataclass)`, `MENU_ITEMS` list (upload, add_manager, clear), `build_menu_keyboard() -> InlineKeyboardMarkup` |
-| `call_bot/features/topic/services/message_tracker.py` | `MessageTracker` — FSM-based message ID tracking. `track(message_id)` adds to FSM data, `send_and_track(bot, chat_id, text)` sends + tracks, `clear_all(bot, chat_id)` bulk deletes tracked messages |
-| `call_bot/features/topic/middleware/topic_access.py` | `TopicAccessMiddleware(BaseMiddleware)` — restricts to owner in configured topic. `schedule_delete()` for fire-and-forget message cleanup with `_pending` task set |
-| `call_bot/features/topic/handlers.py` | `register_handlers(router)` — local `_TopicSG` (waiting_csv, waiting_manager_id). Handlers: on_upload (ask CSV), on_csv_received (download + import), on_non_csv_in_upload (remind), on_clear (batch delete), on_add_manager (ask ID), on_manager_id_entered (validate + DB lookup). Error handler catches `ImportValidationError` |
-| `call_bot/features/topic/provide_menu.py` | `provide_menu(bot)` — sends inline menu to owner topic at startup |
-| `tests/features/topic/test_templates.py` | 16 tests for all TopicTemplates methods |
-| `tests/features/topic/test_menu.py` | 6 tests: callback roundtrip, keyboard builder, button labels |
-| `tests/features/topic/test_message_tracker.py` | 7 tests: track, send_and_track, clear_all (success, empty, error) |
-| `tests/features/topic/test_topic_access.py` | 5 tests: wrong chat/thread skip, owner allowed, non-owner message/callback blocked |
-| `tests/features/topic/test_provide_menu.py` | 2 tests: sends message, has inline keyboard |
-| `tests/features/topic/test_handlers.py` | 8 integration tests via MockTelegramBot + Dishka DI: upload flow (ask CSV, success, validation error), clear flow, add manager flow (ask ID, not found, invalid format, found) |
-| `tests/features/topic/test_templates_hypothesis.py` | 3 property-based tests: import_result never crashes, import_error contains text, manager_link contains username |
-### Changed Files
-
-| File | What changed |
-|------|-------------|
-| `main.py` | Added `FSMStrategy.USER_IN_TOPIC` to Dispatcher (FSM key = chat_id + user_id + thread_id). Added `_on_startup()` hook calling `provide_menu(bot)` |
-| `tests/features/test_discovery.py` | Updated: 3→4 routers, added `"topic"` assertion |
-| `tests/strategies.py` | Added topic strategies: `import_totals`, `import_imported`, `import_skipped`, `bot_usernames` |
-| `tests/test_main.py` | Added `mock_dp.startup` mock for provide_menu startup hook |
-### How It Works
-1. `setup()` creates Router with `TopicAccessMiddleware` on outer middleware — intercepts all messages/callbacks in the topic
-2. Middleware checks: correct chat_id + thread_id from settings → resolves `ManagerReader` from Dishka → checks `role == OWNER and is_active`
-3. Non-owners: CallbackQuery gets popup alert, Message gets reply + auto-delete via `schedule_delete()`
-4. Owner clicks menu button → `TopicMenuCallback` dispatches to handler → FSM state set → owner sends data → handler processes
-5. `MessageTracker` stores message IDs in FSM data for batch deletion via "Clear" button
-6. `provide_menu(bot)` sends inline keyboard at startup via `dp.startup.register()`
-7. `FSMStrategy.USER_IN_TOPIC` isolates FSM state per (chat_id, user_id, thread_id) — prevents cross-topic interference
-### Key Design Decisions
-- **Middleware on router, not global** — `TopicAccessMiddleware` only applies to topic feature router, not all updates
-- **`schedule_delete` with `_pending` set** — fire-and-forget safe: tasks held in module-level set via `add_done_callback(discard)`, prevents GC of running tasks
-- **`isinstance(msg, Message)` guard** — CallbackQuery.message can be `InaccessibleMessage` which lacks `chat`/`message_thread_id`. Guard returns None early
-- **`CONTAINER_NAME` from dishka** — uses `dishka.integrations.aiogram.CONTAINER_NAME` constant, not hardcoded string
-- **Russian-only templates** — topic is owner-only feature, no `_t()` needed
-### Test Results
-- **466 tests pass** (47 new topic tests)
-- Audit: complexity A (2.09 avg), `TopicAccessMiddleware.__call__` C(15) acceptable for middleware. 0 dead code, 0 security
-- Hypothesis: 3 property tests (import_result, import_error, manager_link)
-- Mutmut: blocked by environment issue (flatpak symlink)
-
-## Phase 13.5: Topic Refactoring — Sub-Routers per Flow
-**Date:** 2026-02-28
-**Goal:** Split monolith `handlers.py` into `handlers/` package with separate Router per flow. Each flow creates a fresh router via factory function to avoid aiogram's singleton re-attach issue.
-### Created Files
-
-| File | Purpose |
-|------|---------|
-| `call_bot/features/topic/handlers/__init__.py` | `register_all(router)` — includes all sub-routers via `create_*_router()` factories, registers error handler on parent |
-| `call_bot/features/topic/handlers/upload.py` | `create_router() -> Router("topic_upload")` — on_upload, on_csv_received, on_non_csv_in_upload |
-| `call_bot/features/topic/handlers/clear.py` | `create_router() -> Router("topic_clear")` — on_clear |
-| `call_bot/features/topic/handlers/add_manager.py` | `create_router() -> Router("topic_add_manager")` — on_add_manager, on_manager_id_entered |
-| `call_bot/features/topic/errors.py` | `topic_error_handler` — catches `ImportValidationError`, registered on parent router |
-| `call_bot/features/topic/states.py` | `TopicSG(StatesGroup)` — `waiting_csv`, `waiting_manager_id` (extracted from old `_TopicSG`) |
-### Deleted Files
-
-| File | Reason |
-|------|--------|
-| `call_bot/features/topic/handlers.py` | Monolith replaced by `handlers/` package |
-### Changed Files
-
-| File | What changed |
-|------|-------------|
-| `call_bot/features/topic/__init__.py` | `register_handlers(router)` → `register_all(router)` import |
-### How It Works
-1. `setup()` creates parent Router with `TopicAccessMiddleware`
-2. `register_all(router)` calls `create_upload_router()`, `create_clear_router()`, `create_add_manager_router()` — each returns fresh Router instance
-3. Sub-routers included into parent via `router.include_router()` — inherit parent's middleware
-4. Error handler registered on parent router — catches errors from all sub-routers
-5. Factory pattern (`create_router()`) instead of module-level singletons — allows multiple `setup()` calls in tests without "Router is already attached" error
-### Key Design Decision
-- **Factory functions, not module-level routers** — aiogram Router can only be attached to one parent. Module-level `upload_router = Router()` breaks when `setup()` called multiple times (e.g. in test fixtures). `create_router()` returns fresh instance each time
-### Test Results
-- **466 tests pass** (no changes to tests — imports via `setup_topic` unchanged)
-- Audit: complexity A (1.4 avg). 0 dead code, 0 security
+*(Phases 1–13.5 archived — see git history for details)*
 
 ## Phase 14: Manager Feature — Unified Module
 **Date:** 2026-02-28
@@ -270,3 +185,41 @@
 - **481 tests collected**, 7 new Phase 17 tests (3 config + 2 manager model + 2 repo integration)
 - Pre-existing language failures in `test_start.py` / `test_manager_flow.py` fixed by user (swapped `BOT_LANG` in `.env`/`.env.test`)
 - Ruff: clean. Mypy: 0 new errors (pre-existing mock_server issues only)
+
+## Phase 18: UnitalkService — API Client + Provider
+**Date:** 2026-03-03
+**Goal:** Create HTTP API client for Unitalk telephony that initiates direct calls via `POST /phones/directCall`. Includes error mapping, stamina retry, and Dishka DI wiring.
+### Created Files
+
+| File | Purpose |
+|------|---------|
+| `call_bot/services/unitalk_service.py` | `UnitalkService` — wraps `httpx.AsyncClient`. `direct_call(sip, number, meta)` sends POST to `/phones/directCall` with params + Authorization header. `@stamina.retry` on `HTTPStatusError`/`ConnectError` (3 attempts, 30s timeout). `_handle_api_error()` maps Unitalk response messages to domain exceptions via if-chain. Logs `call_initiated` event with `sip` + `meta` (no PII) |
+| `call_bot/providers/unitalk.py` | `UnitalkProvider(Provider)` — APP scope. `httpx_client()` yields `httpx.AsyncClient` with lifecycle (`async with`). `unitalk_service()` returns `AnyOf[UnitalkService, CallInitiator]` — resolvable as both concrete class and protocol. Auto-discovered by `get_all_providers()` |
+| `tests/services/test_unitalk_service.py` | 7 tests: success (verifies params, headers), sip_not_found, sip_not_ready, wrong_phone, unknown_error, 5xx_raises_http_status_error, logs_call_initiation |
+| `tests/services/test_protocols.py` | 2 tests: valid implementation satisfies `CallInitiator`, missing method does not |
+| `tests/providers/test_unitalk_provider.py` | 2 tests: resolves as `CallInitiator` protocol, resolves as `UnitalkService` directly |
+| `tests/test_errors.py` | Added 4 tests: `TestUnitalkErrorHierarchy` — UnitalkError is CallBotError, SipNotFoundError/SipNotReadyError store sip, WrongPhoneError stores phone |
+| `docs/plans/2026-03-03-phase18-unitalk-service-design.md` | Design doc |
+| `docs/plans/2026-03-03-phase18-unitalk-service.md` | Implementation plan (7 tasks, TDD) |
+### Changed Files
+
+| File | What changed |
+|------|-------------|
+| `pyproject.toml` | Added `httpx>=0.28.0` as explicit dependency (was transitive via supabase) |
+| `call_bot/errors.py` | Added 4 classes: `UnitalkError(CallBotError)` base, `SipNotFoundError(UnitalkError)` with `sip` attr, `SipNotReadyError(UnitalkError)` with `sip` attr, `WrongPhoneError(UnitalkError)` with `phone` attr |
+| `call_bot/services/protocols.py` | Added `CallInitiator(Protocol, runtime_checkable)` with `async def direct_call(*, sip, number, meta) -> None` |
+| `tests/providers/test_providers.py` | Added `UnitalkProvider` to expected provider types set in `test_contains_expected_provider_types` |
+| `.claude/rules/architecture.md` | Added `unitalk_service.py` to services, `unitalk.py` to providers, `CallInitiator` to protocols comment |
+| `.claude/rules/error-handling.md` | Added `UnitalkError` hierarchy to rule 1 |
+### How It Works
+1. `UnitalkProvider` creates long-lived `httpx.AsyncClient` (APP scope, connection pooling) and `UnitalkService`
+2. Handler resolves `CallInitiator` (or `UnitalkService`) from Dishka DI
+3. `direct_call(sip="10001", number="+998901234567", meta="contact_123")` sends `POST /phones/directCall?sip=...&number=...&meta=...` with `Authorization` header
+4. 2xx → logs `call_initiated` event
+5. 4xx → `_handle_api_error()` reads `response.json()["message"]`, maps to: `"Sip not found"` → `SipNotFoundError`, `"Sip not ready"` → `SipNotReadyError`, `"Wrong phone"` → `WrongPhoneError`, unknown → `UnitalkError`
+6. 5xx → `response.raise_for_status()` → `HTTPStatusError` → stamina retries (up to 3 attempts with exponential backoff)
+7. `ConnectError` also retried by stamina (network failures)
+### Test Results
+- **39 phase 18 tests pass** (15 new + 24 existing provider tests updated)
+- Ruff: clean. Mypy: clean. Bandit: 0 findings. Radon: average A (1.6)
+- Full test suite hangs on pre-existing scenario tests requiring Redis — not related to phase 18
