@@ -67,6 +67,7 @@ async def batch_list_getter_impl(
         batch = [{"contact_id": c.id, "call_state": None} for c in contacts]
         dialog_data["batch"] = batch
         dialog_data["last_contact_id"] = contacts[-1].id
+        dialog_data["sip_line"] = manager.sip_line
 
     items = [
         {

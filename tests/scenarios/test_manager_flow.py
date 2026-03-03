@@ -15,7 +15,7 @@ from call_bot.models.contact import Contact
 from call_bot.models.enums import ManagerRole
 from call_bot.models.manager import Manager
 from call_bot.services.batch_service import BatchService
-from call_bot.services.protocols import ContactReader, ManagerReader
+from call_bot.services.protocols import CallInitiator, ContactReader, ManagerReader
 from main import create_dp
 from tests.mock_server import MockTelegramBot
 
@@ -30,6 +30,7 @@ def _make_test_manager() -> Manager:
         real_name=None,
         role=ManagerRole.MANAGER,
         is_active=True,
+        sip_line="10001",
         created_at=datetime(2026, 1, 1, tzinfo=UTC),
     )
 
@@ -39,6 +40,7 @@ class MockHolder:
         self.batch_service = AsyncMock(spec=BatchService)
         self.contact_reader = AsyncMock(spec=ContactReader)
         self.manager_reader = AsyncMock(spec=ManagerReader)
+        self.call_initiator = AsyncMock(spec=CallInitiator)
         self.manager_reader.get_by_telegram_id.return_value = _make_test_manager()
         self.manager_reader.get_active_by_role.return_value = [_make_test_manager()]
         self.batch_service.calc_start_position.return_value = 0
@@ -62,6 +64,10 @@ class _MockProvider(Provider):
     @provide
     def manager_reader(self) -> ManagerReader:
         return self._holder.manager_reader
+
+    @provide
+    def call_initiator(self) -> CallInitiator:
+        return self._holder.call_initiator
 
 
 def _make_contact(
@@ -94,7 +100,7 @@ async def dp(holder: MockHolder) -> AsyncIterator[Dispatcher]:
 
 
 class TestManagerFullFlow:
-    """Full manager flow: /start -> contact -> result -> done."""
+    """Full manager flow: /start -> contact -> call -> result -> done."""
 
     @pytest.mark.asyncio
     async def test_start_to_reached(
@@ -102,13 +108,13 @@ class TestManagerFullFlow:
         dp: Dispatcher,
         holder: MockHolder,
     ) -> None:
-        """/start -> click contact -> Результат -> Дозвонилась -> back to list."""
+        """/start -> contact -> Дозвонилась -> back to list."""
         contact = _make_contact(1, "+79001111111", "Anna")
         holder.batch_service.get_batch.return_value = [contact]
         holder.contact_reader.get_by_id.return_value = contact
 
         async with MockTelegramBot(dp) as bot:
-            # Step 1: /start -> batch list (contacts shown as "⬜ 1")
+            # Step 1: /start -> batch list
             await bot.send_message("/start")
             last = bot.get_last_bot_message()
             assert last is not None
@@ -121,16 +127,8 @@ class TestManagerFullFlow:
             assert last is not None
             assert last.text is not None
             assert "+79001111111" in last.text
-            holder.contact_reader.get_by_id.assert_called_with(1)
 
-            # Step 3: click Результат -> result buttons
-            await bot.click_button_by_text("Результат")
-            last = bot.get_last_bot_message()
-            assert last is not None
-            assert last.text is not None
-            assert "Результат звонка" in last.text
-
-            # Step 4: click Дозвонилась -> back to batch list with ✅
+            # Step 3: click Дозвонилась -> back to batch list with ✅
             await bot.click_button_by_text("Дозвонилась")
             last = bot.get_last_bot_message()
             assert last is not None
@@ -143,7 +141,7 @@ class TestManagerFullFlow:
         dp: Dispatcher,
         holder: MockHolder,
     ) -> None:
-        """/start -> contact -> result -> not reached."""
+        """/start -> contact -> not reached."""
         contact = _make_contact(2, "+79002222222", "Maria")
         holder.batch_service.get_batch.return_value = [contact]
         holder.contact_reader.get_by_id.return_value = contact
@@ -151,13 +149,42 @@ class TestManagerFullFlow:
         async with MockTelegramBot(dp) as bot:
             await bot.send_message("/start")
             await bot.click_button_by_text("⬜ 1")
-            await bot.click_button_by_text("Результат")
             await bot.click_button_by_text("Не дозвонилась")
 
             last = bot.get_last_bot_message()
             assert last is not None
             assert last.text is not None
             assert "Контакты для обзвона" in last.text
+
+    @pytest.mark.asyncio
+    async def test_call_button_initiates_call(
+        self,
+        dp: Dispatcher,
+        holder: MockHolder,
+    ) -> None:
+        """/start -> contact -> Позвонить -> UnitalkService called."""
+        contact = _make_contact(1, "+79001111111", "Anna")
+        holder.batch_service.get_batch.return_value = [contact]
+        holder.contact_reader.get_by_id.return_value = contact
+
+        async with MockTelegramBot(dp) as bot:
+            await bot.send_message("/start")
+            await bot.click_button_by_text("⬜ 1")
+
+            # Click call — initiates Unitalk call, stays on card
+            await bot.click_button_by_text("Позвонить")
+
+            holder.call_initiator.direct_call.assert_called_once_with(
+                sip="10001",
+                number="+79001111111",
+                meta="1",
+            )
+
+            # Card is still shown (no window switch)
+            last = bot.get_last_bot_message()
+            assert last is not None
+            assert last.text is not None
+            assert "+79001111111" in last.text
 
     @pytest.mark.asyncio
     async def test_back_to_list_from_card(
@@ -174,16 +201,13 @@ class TestManagerFullFlow:
             await bot.send_message("/start")
             await bot.click_button_by_text("⬜ 1")
 
-            # Verify contact card is shown
             last = bot.get_last_bot_message()
             assert last is not None
             assert last.text is not None
             assert "+79003333333" in last.text
 
-            # Click back
             await bot.click_button_by_text("К списку")
 
-            # Back to batch list
             last = bot.get_last_bot_message()
             assert last is not None
             assert last.text is not None
@@ -212,7 +236,6 @@ class TestManagerFullFlow:
             assert last.text is not None
             assert "(3)" in last.text
 
-            # Click second contact
             await bot.click_button_by_text("⬜ 2")
 
             last = bot.get_last_bot_message()

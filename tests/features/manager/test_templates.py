@@ -83,13 +83,20 @@ class TestManagerTemplates:
         assert "Anna" in result
 
     @pytest.mark.parametrize("lang", ["ru", "uz"])
-    @pytest.mark.parametrize("reached", [True, False])
-    def test_call_result_saved(self, lang: str, reached: bool) -> None:
+    def test_call_initiated(self, lang: str) -> None:
         settings = type("S", (), {"bot_lang": lang})()
         with patch("call_bot.i18n.get_settings", return_value=settings):
-            result = ManagerTemplates.call_result_saved(reached=reached)
+            result = ManagerTemplates.call_initiated()
         assert isinstance(result, str)
         assert len(result) > 0
+
+    @pytest.mark.parametrize("lang", ["ru", "uz"])
+    def test_call_error_no_sip(self, lang: str) -> None:
+        settings = type("S", (), {"bot_lang": lang})()
+        with patch("call_bot.i18n.get_settings", return_value=settings):
+            result = ManagerTemplates.call_error_no_sip()
+        assert isinstance(result, str)
+        assert "SIP" in result
 
     @pytest.mark.parametrize("lang", ["ru", "uz"])
     def test_help_instruction(self, lang: str) -> None:

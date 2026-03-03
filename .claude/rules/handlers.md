@@ -14,7 +14,7 @@ For middleware patterns (outer/inner, ContextVar): `~/.claude/skills/python-laye
 7. **Feature auto-discovery** — `auto_discover()` in `features/__init__.py` scans subpackages for `setup() -> Router`. Each feature is self-contained. `PRIORITY` dict controls ordering. No manual registration in main.py
 8. **FSM storage = Redis** — `RedisStorage.from_url(settings.redis_url)` in `create_dp()`. State persists across restarts. aiogram-dialog manages dialog state internally; FSM for non-dialog flows stored in Redis
 ## MEDIUM
-9. **tel: links** — `Url(text=Format("..."), url=Format("tel:{phone}"))` for phone calls; works only on mobile
+9. **Call button** — `Button(on_click=on_call)` calls `CallInitiator.direct_call()` via Unitalk API. `on_call_impl` (pure logic) returns error string or None. Wrapper `on_call` shows `callback.answer()` with result. `sip_line` from `dialog_data` (stored by batch_list_getter), `phone` from `dialog_data` (stored by contact_card_getter). Reached/not_reached buttons on same contact_card window — update `call_state` in FSM batch, switch back to batch_list
 10. **Owner filter** — `OwnerFilter(ManagerReader)` in `filters/roles.py`; DB-driven via `ManagerReader` protocol. Wrapped in `_OwnerOnlyFilter(BaseFilter)` inside feature that resolves DI container from `**data` kwargs
 11. **Error in getter/on_click** — let it propagate to `TelegramErrorMiddleware`; don't catch and swallow in dialog code
 12. **Admin FSM flow** — `/upload` sets `_AdminUploadSG.waiting_csv` (local to feature) → file handler validates `.csv` extension → downloads bytes → calls service → clears state. Non-document catch-all reminds to send CSV

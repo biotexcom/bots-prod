@@ -1,13 +1,28 @@
-"""Contact card window -- shows contact details with call link."""
+"""Contact card window -- call via Unitalk + manual result recording."""
 
+from typing import Any
+
+import structlog
+from aiogram.types import CallbackQuery
 from aiogram_dialog import DialogManager
-from aiogram_dialog.widgets.kbd import SwitchTo, Url
-from aiogram_dialog.widgets.text import Const, Format
+from aiogram_dialog.widgets.kbd import Button, SwitchTo
+from aiogram_dialog.widgets.text import Const
 from dishka.integrations.aiogram_dialog import FromDishka, inject
 
+from call_bot.errors import (
+    SipNotFoundError,
+    SipNotReadyError,
+    UnitalkError,
+    WrongPhoneError,
+)
 from call_bot.features.manager.states import ManagerSG
 from call_bot.features.manager.templates import ManagerTemplates
-from call_bot.services.protocols import ContactReader
+from call_bot.services.protocols import CallInitiator, ContactReader
+
+logger = structlog.get_logger(__name__)
+
+
+# --- Getter ---
 
 
 async def contact_card_getter_impl(
@@ -46,21 +61,144 @@ async def contact_card_getter(
 ) -> dict[str, object]:
     """DI-wired getter for aiogram-dialog Window."""
     contact_id: int = dialog_manager.dialog_data["contact_id"]
-    return await contact_card_getter_impl(
+    result = await contact_card_getter_impl(
         contact_id=contact_id,
         reader=reader,
     )
+    dialog_manager.dialog_data["phone"] = result["phone"]
+    return result
 
 
-CALL_BUTTON = Url(
+# --- Call handler ---
+
+
+async def on_call_impl(
+    *,
+    sip_line: str | None,
+    phone: str,
+    contact_id: int,
+    call_initiator: CallInitiator,
+) -> str | None:
+    """Initiate call via Unitalk API.
+
+    Returns error message string on failure, None on success.
+    """
+    if sip_line is None:
+        return ManagerTemplates.call_error_no_sip()
+
+    try:
+        await call_initiator.direct_call(
+            sip=sip_line,
+            number=phone,
+            meta=str(contact_id),
+        )
+    except SipNotFoundError:
+        return ManagerTemplates.call_error_no_sip()
+    except SipNotReadyError:
+        return ManagerTemplates.call_error_sip_busy()
+    except WrongPhoneError:
+        return ManagerTemplates.call_error_wrong_phone()
+    except UnitalkError as exc:
+        logger.warning("unitalk_call_failed", contact_id=contact_id, error=str(exc))
+        return ManagerTemplates.call_error_generic()
+
+    return None
+
+
+@inject
+async def on_call(
+    callback: CallbackQuery,
+    _widget: Button,
+    dialog_manager: DialogManager,
+    call_initiator: FromDishka[CallInitiator],
+) -> None:
+    """DI-wired on_click for call button."""
+    contact_id: int = dialog_manager.dialog_data["contact_id"]
+    phone: str = dialog_manager.dialog_data["phone"]
+    sip_line: str | None = dialog_manager.dialog_data.get("sip_line")
+
+    error = await on_call_impl(
+        sip_line=sip_line,
+        phone=phone,
+        contact_id=contact_id,
+        call_initiator=call_initiator,
+    )
+    if error is not None:
+        await callback.answer(error, show_alert=True)
+    else:
+        await callback.answer(ManagerTemplates.call_initiated())
+
+
+# --- Result handlers (moved from call_result.py) ---
+
+
+async def on_reached_impl(
+    *,
+    contact_id: int,
+    dialog_manager: DialogManager,
+) -> None:
+    """Record reached — update call_state in FSM batch."""
+    batch: list[dict[str, Any]] = dialog_manager.dialog_data["batch"]
+    for entry in batch:
+        if entry["contact_id"] == contact_id:
+            entry["call_state"] = "reached"
+            break
+    await dialog_manager.switch_to(ManagerSG.batch_list)
+
+
+async def on_not_reached_impl(
+    *,
+    contact_id: int,
+    dialog_manager: DialogManager,
+) -> None:
+    """Record not reached — update call_state in FSM batch."""
+    batch: list[dict[str, Any]] = dialog_manager.dialog_data["batch"]
+    for entry in batch:
+        if entry["contact_id"] == contact_id:
+            entry["call_state"] = "not_reached"
+            break
+    await dialog_manager.switch_to(ManagerSG.batch_list)
+
+
+async def on_reached(
+    _callback: CallbackQuery,
+    _widget: Button,
+    dialog_manager: DialogManager,
+) -> None:
+    """on_click for reached button."""
+    contact_id: int = dialog_manager.dialog_data["contact_id"]
+    await on_reached_impl(contact_id=contact_id, dialog_manager=dialog_manager)
+
+
+async def on_not_reached(
+    _callback: CallbackQuery,
+    _widget: Button,
+    dialog_manager: DialogManager,
+) -> None:
+    """on_click for not reached button."""
+    contact_id: int = dialog_manager.dialog_data["contact_id"]
+    await on_not_reached_impl(contact_id=contact_id, dialog_manager=dialog_manager)
+
+
+# --- Widgets ---
+
+
+CALL_BUTTON = Button(
     text=Const(ManagerTemplates.btn_call()),
-    url=Format("tel:{phone}"),
+    id="call",
+    on_click=on_call,
 )
 
-RESULT_BUTTON = SwitchTo(
-    text=Const(ManagerTemplates.btn_result()),
-    id="to_result",
-    state=ManagerSG.call_result,
+REACHED_BUTTON = Button(
+    text=Const(ManagerTemplates.btn_reached()),
+    id="reached",
+    on_click=on_reached,
+)
+
+NOT_REACHED_BUTTON = Button(
+    text=Const(ManagerTemplates.btn_not_reached()),
+    id="not_reached",
+    on_click=on_not_reached,
 )
 
 BACK_BUTTON = SwitchTo(

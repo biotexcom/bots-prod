@@ -1,5 +1,5 @@
 # Development Plan — Status Tracker
-## Current Phase: 20 (Dialog — manager UI update)
+## Current Phase: 21 (Webhook — CALL_END from Unitalk)
 Source: `call-bot-architecture-plan.md`. Unitalk spec: `docs/call-bot-unitalk-changes.md`.
 Full phase history: `git log --oneline`.
 ## Unitalk Integration Phases (17–22)
@@ -24,13 +24,13 @@ Full phase history: `git log --oneline`.
 - `call_result.py` → writes `call_state` to FSM batch (no DI, no service)
 - Deleted: `CallResultService`, `CallResultProvider`, `CallResult`
 - Rules updated: `architecture.md`
-### Phase 20: Dialog — manager UI update (Unitalk Call button)
-- `contact_card.py` — replace `tel:{phone}` Url with "Call" Button → `UnitalkService.direct_call()`
-- Delete `call_result.py` (third window) + `ManagerSG.call_result` state
-- `dialog/__init__.py` — remove third window, move reached/not_reached into contact_card
-- `templates.py` — new texts ("Calling...", call status)
-- **Depends on:** Phase 18 (UnitalkService), Phase 19 (FSM batch)
-- **Rules to update after:** `handlers.md` (remove ManagerSG.call_result, update window descriptions, add "Call" flow)
+### Phase 20: Dialog — manager UI update (Unitalk Call button) ✅
+- `contact_card.py` — replaced `tel:{phone}` Url with `Button(on_click=on_call)` → `CallInitiator.direct_call()`
+- Merged `call_result.py` into `contact_card.py` — reached/not_reached buttons on same window
+- Deleted `call_result.py` + `ManagerSG.call_result` state — dialog simplified from 3 to 2 windows
+- `sip_line` stored in `dialog_data` by batch_list_getter, `phone` by contact_card_getter
+- 5 call status templates + updated help_instruction + removed 3 dead templates
+- Rules updated: `handlers.md`
 ### Phase 21: Webhook — CALL_END from Unitalk
 - aiohttp HTTP server alongside polling (separate port)
 - Endpoint `POST /webhook/unitalk` — receive `CALL_END`

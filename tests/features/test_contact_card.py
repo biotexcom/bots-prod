@@ -6,11 +6,19 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from call_bot.errors import ContactNotFoundError
+from call_bot.errors import (
+    ContactNotFoundError,
+    SipNotFoundError,
+    SipNotReadyError,
+    UnitalkError,
+    WrongPhoneError,
+)
 from call_bot.features.manager.dialog.windows.contact_card import (
     contact_card_getter_impl,
+    on_call_impl,
 )
 from call_bot.models.contact import Contact
+from call_bot.services.protocols import CallInitiator
 
 
 def _make_contact(**overrides: object) -> Contact:
@@ -108,3 +116,83 @@ class TestContactCardGetter:
         )
 
         assert result["name"] == "+79001234567"
+
+
+class TestOnCallImpl:
+    @pytest.mark.asyncio
+    async def test_success(self) -> None:
+        initiator = AsyncMock(spec=CallInitiator)
+        error = await on_call_impl(
+            sip_line="10001",
+            phone="+998901234567",
+            contact_id=42,
+            call_initiator=initiator,
+        )
+        assert error is None
+        initiator.direct_call.assert_called_once_with(
+            sip="10001",
+            number="+998901234567",
+            meta="42",
+        )
+
+    @pytest.mark.asyncio
+    async def test_no_sip_line(self) -> None:
+        initiator = AsyncMock(spec=CallInitiator)
+        error = await on_call_impl(
+            sip_line=None,
+            phone="+998901234567",
+            contact_id=1,
+            call_initiator=initiator,
+        )
+        assert error is not None
+        assert "SIP" in error
+        initiator.direct_call.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_sip_not_found(self) -> None:
+        initiator = AsyncMock(spec=CallInitiator)
+        initiator.direct_call.side_effect = SipNotFoundError(sip="10001")
+        error = await on_call_impl(
+            sip_line="10001",
+            phone="+998901234567",
+            contact_id=1,
+            call_initiator=initiator,
+        )
+        assert error is not None
+        assert "SIP" in error
+
+    @pytest.mark.asyncio
+    async def test_sip_not_ready(self) -> None:
+        initiator = AsyncMock(spec=CallInitiator)
+        initiator.direct_call.side_effect = SipNotReadyError(sip="10001")
+        error = await on_call_impl(
+            sip_line="10001",
+            phone="+998901234567",
+            contact_id=1,
+            call_initiator=initiator,
+        )
+        assert error is not None
+
+    @pytest.mark.asyncio
+    async def test_wrong_phone(self) -> None:
+        initiator = AsyncMock(spec=CallInitiator)
+        initiator.direct_call.side_effect = WrongPhoneError(phone="+invalid")
+        error = await on_call_impl(
+            sip_line="10001",
+            phone="+invalid",
+            contact_id=1,
+            call_initiator=initiator,
+        )
+        assert error is not None
+
+    @pytest.mark.asyncio
+    async def test_generic_unitalk_error(self) -> None:
+        initiator = AsyncMock(spec=CallInitiator)
+        initiator.direct_call.side_effect = UnitalkError("unknown")
+        error = await on_call_impl(
+            sip_line="10001",
+            phone="+998901234567",
+            contact_id=1,
+            call_initiator=initiator,
+        )
+        assert error is not None

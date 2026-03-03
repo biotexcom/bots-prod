@@ -46,21 +46,19 @@ class ManagerTemplates:
                 "Как работать с ботом:\n\n"
                 "1. Нажмите /start — вы получите список из 10 контактов\n"
                 "2. Нажмите на номер контакта — откроется анкета\n"
-                "3. Нажмите кнопку \U0001f4de — начнётся звонок\n"
-                "4. После разговора нажмите «Результат»\n"
-                "5. Отметьте: «Дозвонился» или «Не дозвонился»\n"
-                "6. Бот вернёт вас к списку\n"
-                "7. Когда все контакты обработаны — нажмите «Получить новый список»"
+                "3. Нажмите «📞 Позвонить» — начнётся звонок\n"
+                "4. Отметьте: «Дозвонилась» или «Не дозвонилась»\n"
+                "5. Бот вернёт вас к списку\n"
+                "6. Когда все контакты обработаны — нажмите «Новый список»"
             ),
             uz=(
                 "Bot bilan ishlash:\n\n"
                 "1. /start bosing — 10 ta kontakt ro\u2018yxati chiqadi\n"
                 "2. Kontakt raqamini bosing — anketa ochiladi\n"
-                "3. \U0001f4de tugmasini bosing — qo\u2018ng\u2018iroq boshlanadi\n"
-                "4. Suhbatdan so\u2018ng «Natija» tugmasini bosing\n"
-                "5. Belgilang: «Javob berdi» yoki «Javob bermadi»\n"
-                "6. Bot sizni ro\u2018yxatga qaytaradi\n"
-                "7. Barcha kontaktlar tugagach — «Yangi ro\u2018yxat olish» bosing"
+                "3. «📞 Qo'ng'iroq qilish» tugmasini bosing — qo'ng'iroq boshlanadi\n"
+                "4. Belgilang: «Javob berdi» yoki «Javob bermadi»\n"
+                "5. Bot sizni ro\u2018yxatga qaytaradi\n"
+                "6. Barcha kontaktlar tugagach — «Yangi ro\u2018yxat» bosing"
             ),
         )
 
@@ -125,25 +123,41 @@ class ManagerTemplates:
             lines.append(f"\U0001fa78 {label}: {blood_type}")
         return "\n".join(lines)
 
-    # --- Dialog: call result ---
+    # --- Dialog: call status ---
 
     @staticmethod
-    def call_result_saved(*, reached: bool) -> str:
-        if reached:
-            return _t(
-                ru="\u2705 Результат сохранён: Дозвонилась",
-                uz="\u2705 Natija saqlandi: Qo'ng'iroqqa javob berdi",
-            )
+    def call_initiated() -> str:
         return _t(
-            ru="\u274c Результат сохранён: Не дозвонилась",
-            uz="\u274c Natija saqlandi: Qo'ng'iroqqa javob bermadi",
+            ru="📞 Звонок начат...",
+            uz="📞 Qo'ng'iroq boshlandi...",
         )
 
     @staticmethod
-    def result_header() -> str:
+    def call_error_no_sip() -> str:
         return _t(
-            ru="\u260e\ufe0f Результат звонка:",
-            uz="\u260e\ufe0f Qo'ng'iroq natijasi:",
+            ru="⚠️ SIP-линия не настроена. Обратитесь к администратору",
+            uz="⚠️ SIP-liniya sozlanmagan. Administratorga murojaat qiling",
+        )
+
+    @staticmethod
+    def call_error_sip_busy() -> str:
+        return _t(
+            ru="⚠️ SIP-линия занята или недоступна",
+            uz="⚠️ SIP-liniya band yoki mavjud emas",
+        )
+
+    @staticmethod
+    def call_error_wrong_phone() -> str:
+        return _t(
+            ru="⚠️ Неверный формат номера телефона",
+            uz="⚠️ Telefon raqami formati noto'g'ri",
+        )
+
+    @staticmethod
+    def call_error_generic() -> str:
+        return _t(
+            ru="⚠️ Ошибка вызова. Попробуйте позже",
+            uz="⚠️ Qo'ng'iroq xatosi. Keyinroq urinib ko'ring",
         )
 
     # --- Dialog: buttons ---
@@ -151,10 +165,6 @@ class ManagerTemplates:
     @staticmethod
     def btn_call() -> str:
         return _t(ru="\U0001f4de Позвонить", uz="\U0001f4de Qo'ng'iroq qilish")
-
-    @staticmethod
-    def btn_result() -> str:
-        return _t(ru="\u270d\ufe0f Результат", uz="\u270d\ufe0f Natija")
 
     @staticmethod
     def btn_back() -> str:
