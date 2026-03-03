@@ -15,6 +15,7 @@ from call_bot.models.enums import ManagerRole
 from call_bot.models.manager import Manager
 from call_bot.services.batch_service import BatchService
 from call_bot.services.protocols import ManagerReader
+from call_bot.services.webhook_result_store import WebhookResultStore
 
 
 async def batch_list_getter_impl(
@@ -23,6 +24,8 @@ async def batch_list_getter_impl(
     manager_reader: ManagerReader,
     manager: Manager | None,
     dialog_data: dict[str, Any],
+    result_store: WebhookResultStore,
+    telegram_id: int,
 ) -> dict[str, object]:
     """Load batch from FSM or fetch first batch from DB."""
     batch: list[dict[str, Any]] | None = dialog_data.get("batch")
@@ -69,6 +72,14 @@ async def batch_list_getter_impl(
         dialog_data["last_contact_id"] = contacts[-1].id
         dialog_data["sip_line"] = manager.sip_line
 
+    # Merge pending webhook results
+    results = await result_store.consume_results(telegram_id)
+    for entry in batch:
+        cid = entry["contact_id"]
+        if cid in results:
+            entry["call_state"] = results[cid].call_state
+            entry["seconds_talk"] = results[cid].seconds_talk
+
     items = [
         {
             "id": entry["contact_id"],
@@ -90,6 +101,7 @@ async def batch_list_getter_impl(
 async def batch_list_getter(
     batch_service: FromDishka[BatchService],
     manager_reader: FromDishka[ManagerReader],
+    result_store: FromDishka[WebhookResultStore],
     dialog_manager: DialogManager,
     **_kwargs: object,
 ) -> dict[str, object]:
@@ -100,6 +112,8 @@ async def batch_list_getter(
         manager_reader=manager_reader,
         manager=manager,
         dialog_data=dialog_manager.dialog_data,
+        result_store=result_store,
+        telegram_id=dialog_manager.event.from_user.id,  # type: ignore[union-attr]
     )
 
 

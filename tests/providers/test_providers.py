@@ -37,6 +37,7 @@ class TestGetAllProviders:
         from call_bot.providers.infra import InfraProvider
         from call_bot.providers.manager import ManagerProvider
         from call_bot.providers.unitalk import UnitalkProvider
+        from call_bot.providers.webhook import WebhookProvider
 
         providers = get_all_providers()
         types = {type(p) for p in providers}
@@ -47,6 +48,7 @@ class TestGetAllProviders:
             ImportProvider,
             ManagerProvider,
             UnitalkProvider,
+            WebhookProvider,
         }
 
 

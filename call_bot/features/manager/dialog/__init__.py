@@ -31,6 +31,7 @@ def create_dialog() -> Dialog:
         ),
         Window(
             Format("{card_text}"),
+            Format("\n{result_text}", when="has_result"),
             CALL_BUTTON,
             REACHED_BUTTON,
             NOT_REACHED_BUTTON,

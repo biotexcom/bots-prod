@@ -18,6 +18,7 @@ from call_bot.errors import (
 from call_bot.features.manager.states import ManagerSG
 from call_bot.features.manager.templates import ManagerTemplates
 from call_bot.services.protocols import CallInitiator, ContactReader
+from call_bot.services.webhook_result_store import WebhookResultStore
 
 logger = structlog.get_logger(__name__)
 
@@ -29,9 +30,30 @@ async def contact_card_getter_impl(
     *,
     contact_id: int,
     reader: ContactReader,
+    batch: list[dict[str, Any]],
+    result_store: WebhookResultStore,
+    telegram_id: int,
 ) -> dict[str, object]:
-    """Load contact by id (pure logic)."""
+    """Load contact by id and merge webhook results (pure logic)."""
     contact = await reader.get_by_id(contact_id)
+
+    # Merge pending webhook results
+    results = await result_store.consume_results(telegram_id)
+    for entry in batch:
+        cid = entry["contact_id"]
+        if cid in results:
+            entry["call_state"] = results[cid].call_state
+            entry["seconds_talk"] = results[cid].seconds_talk
+
+    # Find this contact's state
+    call_state: str | None = None
+    seconds_talk: int = 0
+    for entry in batch:
+        if entry["contact_id"] == contact_id:
+            call_state = entry.get("call_state")
+            seconds_talk = entry.get("seconds_talk", 0)
+            break
+
     card_text = ManagerTemplates.contact_card(
         phone=contact.phone,
         name=contact.name,
@@ -43,27 +65,40 @@ async def contact_card_getter_impl(
         cesarean_count=contact.cesarean_count,
         blood_type=contact.blood_type,
     )
-    return {
+    result: dict[str, object] = {
         "contact_id": contact.id,
         "phone": contact.phone,
         "name": contact.name or contact.phone,
         "city": contact.city,
         "age": contact.age,
         "card_text": card_text,
+        "has_result": call_state is not None,
+        "no_result": call_state is None,
     }
+    if call_state is not None:
+        result["result_text"] = ManagerTemplates.call_result_text(
+            call_state=call_state,
+            seconds_talk=seconds_talk,
+        )
+    return result
 
 
 @inject
 async def contact_card_getter(
     dialog_manager: DialogManager,
     reader: FromDishka[ContactReader],
+    result_store: FromDishka[WebhookResultStore],
     **_kwargs: object,
 ) -> dict[str, object]:
     """DI-wired getter for aiogram-dialog Window."""
     contact_id: int = dialog_manager.dialog_data["contact_id"]
+    batch: list[dict[str, Any]] = dialog_manager.dialog_data["batch"]
     result = await contact_card_getter_impl(
         contact_id=contact_id,
         reader=reader,
+        batch=batch,
+        result_store=result_store,
+        telegram_id=dialog_manager.event.from_user.id,  # type: ignore[union-attr]
     )
     dialog_manager.dialog_data["phone"] = result["phone"]
     return result
@@ -77,6 +112,7 @@ async def on_call_impl(
     sip_line: str | None,
     phone: str,
     contact_id: int,
+    telegram_id: int,
     call_initiator: CallInitiator,
 ) -> str | None:
     """Initiate call via Unitalk API.
@@ -90,7 +126,7 @@ async def on_call_impl(
         await call_initiator.direct_call(
             sip=sip_line,
             number=phone,
-            meta=str(contact_id),
+            meta=f"{contact_id}:{telegram_id}",
         )
     except SipNotFoundError:
         return ManagerTemplates.call_error_no_sip()
@@ -121,6 +157,7 @@ async def on_call(
         sip_line=sip_line,
         phone=phone,
         contact_id=contact_id,
+        telegram_id=callback.from_user.id,
         call_initiator=call_initiator,
     )
     if error is not None:
@@ -187,18 +224,21 @@ CALL_BUTTON = Button(
     text=Const(ManagerTemplates.btn_call()),
     id="call",
     on_click=on_call,
+    when="no_result",
 )
 
 REACHED_BUTTON = Button(
     text=Const(ManagerTemplates.btn_reached()),
     id="reached",
     on_click=on_reached,
+    when="no_result",
 )
 
 NOT_REACHED_BUTTON = Button(
     text=Const(ManagerTemplates.btn_not_reached()),
     id="not_reached",
     on_click=on_not_reached,
+    when="no_result",
 )
 
 BACK_BUTTON = SwitchTo(

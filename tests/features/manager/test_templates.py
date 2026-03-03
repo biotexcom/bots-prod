@@ -121,6 +121,32 @@ class TestStatusIcon:
         assert ManagerTemplates.status_icon("something_else") == "❌"
 
 
+class TestCallResultTemplates:
+    def test_call_result_reached_with_seconds(self) -> None:
+        text = ManagerTemplates.call_result_reached(seconds_talk=9)
+        assert "9" in text
+
+    def test_call_result_reached_zero_seconds(self) -> None:
+        text = ManagerTemplates.call_result_reached(seconds_talk=0)
+        assert text  # non-empty
+
+    def test_call_result_not_reached(self) -> None:
+        text = ManagerTemplates.call_result_not_reached()
+        assert text  # non-empty
+
+    def test_call_result_text_reached(self) -> None:
+        text = ManagerTemplates.call_result_text(
+            call_state="reached", seconds_talk=9
+        )
+        assert "9" in text
+
+    def test_call_result_text_not_reached(self) -> None:
+        text = ManagerTemplates.call_result_text(
+            call_state="not_reached", seconds_talk=0
+        )
+        assert text
+
+
 class TestBtnNewBatch:
     def test_returns_string(self) -> None:
         result = ManagerTemplates.btn_new_batch()

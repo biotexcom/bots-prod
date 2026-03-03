@@ -18,6 +18,7 @@ from call_bot.models.enums import ManagerRole
 from call_bot.models.manager import Manager
 from call_bot.services.batch_service import BatchService
 from call_bot.services.protocols import ContactReader, ManagerReader
+from call_bot.services.webhook_result_store import WebhookResultStore
 from tests.mock_server import MockTelegramBot
 
 DEFAULT_USER_ID = 123456789
@@ -42,9 +43,11 @@ class MockHolder:
         self.batch_service = AsyncMock(spec=BatchService)
         self.contact_reader = AsyncMock(spec=ContactReader)
         self.manager_reader = AsyncMock(spec=ManagerReader)
+        self.result_store = AsyncMock(spec=WebhookResultStore)
         self.manager_reader.get_by_telegram_id.return_value = _make_manager()
         self.manager_reader.get_active_by_role.return_value = [_make_manager()]
         self.batch_service.calc_start_position.return_value = 0
+        self.result_store.consume_results.return_value = {}
 
 
 class _MockProvider(Provider):
@@ -67,6 +70,10 @@ class _MockProvider(Provider):
     @provide
     def manager_reader(self) -> ManagerReader:
         return self._holder.manager_reader
+
+    @provide
+    def result_store(self) -> WebhookResultStore:
+        return self._holder.result_store
 
 
 def _make_contact(contact_id: int, phone: str, name: str) -> Contact:

@@ -9,6 +9,7 @@ import pytest
 import pytest_asyncio
 from aiogram import Dispatcher
 from aiogram.fsm.storage.memory import MemoryStorage
+from aiogram_dialog import setup_dialogs
 from dishka import Provider, Scope, make_async_container, provide
 from dishka.integrations.aiogram import setup_dishka
 
@@ -19,6 +20,7 @@ from call_bot.services.batch_service import BatchService
 from call_bot.services.import_service import ImportService
 from call_bot.services.protocols import ContactReader, ManagerReader
 from call_bot.services.results import ImportResult
+from call_bot.services.webhook_result_store import WebhookResultStore
 from main import create_dp
 from tests.mock_server import MockTelegramBot
 
@@ -46,9 +48,11 @@ class MockHolder:
         self.contact_reader = AsyncMock(spec=ContactReader)
         self.import_service = AsyncMock(spec=ImportService)
         self.manager_reader = AsyncMock(spec=ManagerReader)
+        self.result_store = AsyncMock(spec=WebhookResultStore)
         self.manager_reader.get_by_telegram_id.return_value = _make_owner()
         self.manager_reader.get_active_by_role.return_value = [_make_owner()]
         self.batch_service.calc_start_position.return_value = 0
+        self.result_store.consume_results.return_value = {}
 
 
 class _MockProvider(Provider):
@@ -74,6 +78,10 @@ class _MockProvider(Provider):
     def manager_reader(self) -> ManagerReader:
         return self._holder.manager_reader
 
+    @provide
+    def result_store(self) -> WebhookResultStore:
+        return self._holder.result_store
+
 
 def _make_contact(contact_id: int, phone: str, name: str) -> Contact:
     now = datetime.now(UTC)
@@ -94,6 +102,7 @@ def holder() -> MockHolder:
 @pytest_asyncio.fixture
 async def dp(holder: MockHolder) -> AsyncIterator[Dispatcher]:
     dp = create_dp(storage=MemoryStorage())
+    setup_dialogs(dp)
     container = make_async_container(_MockProvider(holder))
     setup_dishka(container=container, router=dp, auto_inject=True)
     yield dp

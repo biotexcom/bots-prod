@@ -18,7 +18,7 @@ Before creating modules or deciding where code belongs, read the skills:
 11. **Validation placement** — Pydantic for structure/format, Service for business rules, DB for constraints
 ## Project Structure
 ```
-main.py                          # Entry point: create_dp(RedisStorage), main() — uses 3 discovery functions
+main.py                          # Entry point: create_dp() + setup_dialogs() + webhook server + polling
 call_bot/
   config.py                      # Settings(BaseSettings) + get_settings() — includes redis_url, unitalk_* fields
   errors.py                      # CallBotError hierarchy
@@ -35,6 +35,7 @@ call_bot/
     batch_service.py             # BatchService(ContactReader) — get_batch(last_contact_id), calc_start_position()
     import_service.py            # ImportService(ContactReader, ContactWriter)
     unitalk_service.py           # UnitalkService(httpx.AsyncClient) — direct_call()
+    webhook_result_store.py      # WebhookResultStore(Redis) + CallResult — Redis hash for webhook results
   repositories/contact_repo.py   # ContactRepository(AsyncClient)
   repositories/manager_repo.py   # ManagerRepository(AsyncClient)
   providers/
@@ -45,6 +46,7 @@ call_bot/
     import_.py                   # ImportProvider (REQUEST: ImportService)
     manager.py                   # ManagerProvider (REQUEST: repo + protocol alias)
     unitalk.py                   # UnitalkProvider (APP: httpx.AsyncClient + UnitalkService)
+    webhook.py                   # WebhookProvider (APP: Redis client + WebhookResultStore)
   middleware/
     __init__.py                  # get_global_middleware() explicit ordered list
     error_handler.py             # TelegramErrorMiddleware
@@ -53,8 +55,8 @@ call_bot/
     __init__.py                  # auto_discover() -> list[Router]
     manager/                     # Manager private chat (Phase 14)
       __init__.py                # setup() → Router + F.chat.type==PRIVATE + ManagerAccessMW + Dialog
-      states.py                  # ManagerSG (batch_list, contact_card, call_result)
-      templates.py               # ManagerTemplates — access + filter + dialog + start + help
+      states.py                  # ManagerSG (batch_list, contact_card)
+      templates.py               # ManagerTemplates — access + filter + dialog + start + help + call results
       middleware/
         access.py                # ManagerAccessMiddleware + TTLCache (на родителе)
         content_filter.py        # ContentFilterMiddleware (на dialog sub-router)
@@ -63,11 +65,10 @@ call_bot/
         start.py                 # /start → dialog_manager.start()
         help.py                  # /help → ManagerTemplates.help_instruction()
       dialog/
-        __init__.py              # create_dialog() → Dialog (3 windows)
+        __init__.py              # create_dialog() → Dialog (2 windows)
         windows/
-          batch_list.py          # batch list getter (FSM-based) + status icons + NEW_BATCH_BUTTON
-          contact_card.py        # contact card getter + widget
-          call_result.py         # call result on_click → writes call_state to FSM batch (no DI)
+          batch_list.py          # batch list getter (FSM-based) + webhook merge + status icons + NEW_BATCH_BUTTON
+          contact_card.py        # contact card getter + webhook merge + call/result widgets + conditional visibility
     topic/                       # setup() -> Router with TopicAccessMiddleware + sub-routers
       states.py                  # TopicSG (waiting_csv, waiting_manager_id)
       callbacks.py               # TopicMenuCallback(CallbackData)
@@ -83,4 +84,9 @@ call_bot/
       services/message_tracker.py # MessageTracker (FSM-based msg ID tracking)
       middleware/topic_access.py # TopicAccessMiddleware (импорт schedule_delete из common/)
   templates/bot_description.py   # BotDescriptionTemplates (lifecycle texts)
+  webhook/
+    __init__.py                  # empty
+    models.py                    # CallEndPayload, CallData (Pydantic) — Unitalk webhook JSON
+    unitalk.py                   # handle_call_end() — Unitalk CALL_END handler
+    server.py                    # create_webhook_app() + run_webhook_server() — aiohttp alongside polling
 ```

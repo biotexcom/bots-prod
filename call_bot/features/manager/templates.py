@@ -160,6 +160,27 @@ class ManagerTemplates:
             uz="⚠️ Qo'ng'iroq xatosi. Keyinroq urinib ko'ring",
         )
 
+    @staticmethod
+    def call_result_reached(*, seconds_talk: int) -> str:
+        return _t(
+            ru=f"✅ Дозвонилась ({seconds_talk} сек)",
+            uz=f"✅ Javob berdi ({seconds_talk} sek)",
+        )
+
+    @staticmethod
+    def call_result_not_reached() -> str:
+        return _t(
+            ru="❌ Не дозвонилась",
+            uz="❌ Javob bermadi",
+        )
+
+    @staticmethod
+    def call_result_text(*, call_state: str, seconds_talk: int) -> str:
+        """Format call result for display on contact card."""
+        if call_state == "reached":
+            return ManagerTemplates.call_result_reached(seconds_talk=seconds_talk)
+        return ManagerTemplates.call_result_not_reached()
+
     # --- Dialog: buttons ---
 
     @staticmethod

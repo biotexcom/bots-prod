@@ -93,15 +93,19 @@ class TestMain:
         mock_dp.startup = MagicMock()
         mock_dp.startup.register = MagicMock()
 
+        mock_container_instance = MagicMock()
+        mock_container_instance.close = AsyncMock()
+        mock_container_instance.get = AsyncMock(return_value=MagicMock())
+
         with (
             patch("main.create_dp", return_value=mock_dp),
-            patch("main.make_async_container") as mock_container,
+            patch("main.setup_dialogs", return_value=MagicMock()),
+            patch("main.make_async_container", return_value=mock_container_instance),
             patch("main.setup_dishka"),
             patch("main.setup_logging"),
             patch("main.Bot") as mock_bot_cls,
+            patch("main.run_webhook_server", new_callable=AsyncMock),
         ):
-            mock_container.return_value = MagicMock()
-            mock_container.return_value.close = AsyncMock()
             mock_bot_cls.return_value = MagicMock()
 
             from main import main

@@ -1,0 +1,44 @@
+"""Webhook aiohttp server — factory and runner."""
+
+import structlog
+from aiohttp import web
+
+from call_bot.webhook.unitalk import create_unitalk_routes
+
+logger = structlog.get_logger(__name__)
+
+
+async def _health(_request: web.Request) -> web.Response:
+    return web.Response(text="ok")
+
+
+def create_webhook_app(
+    *,
+    webhook_secret: str,
+    bot: object,
+    bg_factory: object,
+    result_store: object,
+) -> web.Application:
+    """Create aiohttp app for webhook endpoints."""
+    app = web.Application()
+    app["webhook_secret"] = webhook_secret
+    app["bot"] = bot
+    app["bg_factory"] = bg_factory
+    app["result_store"] = result_store
+    app.router.add_get("/health", _health)
+    create_unitalk_routes(app)
+    return app
+
+
+async def run_webhook_server(
+    app: web.Application,
+    *,
+    host: str = "0.0.0.0",
+    port: int = 8080,
+) -> None:
+    """Start aiohttp server (non-blocking, for use with asyncio)."""
+    runner = web.AppRunner(app)
+    await runner.setup()
+    site = web.TCPSite(runner, host, port)
+    logger.info("webhook_server_starting", host=host, port=port)
+    await site.start()

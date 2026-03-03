@@ -32,6 +32,7 @@ class Settings(BaseSettings):
     unitalk_api_url: str = "https://api.unitalk.cloud/api"
     unitalk_api_token: str = ""
     unitalk_webhook_secret: str = ""
+    webhook_port: int = 8080
 
 
 @lru_cache

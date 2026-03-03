@@ -1,0 +1,38 @@
+"""Tests for webhook aiohttp server factory."""
+
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+from aiohttp.test_utils import TestClient, TestServer
+
+from call_bot.webhook.server import create_webhook_app
+
+
+class TestCreateWebhookApp:
+    @pytest.mark.asyncio
+    async def test_app_has_webhook_route(self) -> None:
+        app = create_webhook_app(
+            webhook_secret="secret",
+            bot=MagicMock(),
+            bg_factory=MagicMock(),
+            result_store=AsyncMock(),
+        )
+        async with TestClient(TestServer(app)) as client:
+            resp = await client.post(
+                "/webhook/unitalk",
+                json={"event": "OTHER"},
+                headers={"X-Webhook-Secret": "secret"},
+            )
+            assert resp.status == 200
+
+    @pytest.mark.asyncio
+    async def test_health_endpoint(self) -> None:
+        app = create_webhook_app(
+            webhook_secret="secret",
+            bot=MagicMock(),
+            bg_factory=MagicMock(),
+            result_store=AsyncMock(),
+        )
+        async with TestClient(TestServer(app)) as client:
+            resp = await client.get("/health")
+            assert resp.status == 200

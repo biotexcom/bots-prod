@@ -1,0 +1,28 @@
+"""Pydantic models for Unitalk webhook payloads."""
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class CallData(BaseModel):
+    """Call data from Unitalk CALL_END webhook."""
+
+    model_config = ConfigDict(frozen=True, populate_by_name=True)
+
+    id: int
+    state: str
+    meta: str
+    call_from: str = Field(alias="from")
+    to: list[str]
+    seconds_full_time: int = Field(alias="secondsFullTime")
+    seconds_talk: int = Field(alias="secondsTalk")
+    source: str
+    direction: str
+
+
+class CallEndPayload(BaseModel):
+    """Top-level Unitalk webhook payload."""
+
+    model_config = ConfigDict(frozen=True)
+
+    event: str
+    call: CallData

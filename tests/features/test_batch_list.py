@@ -14,6 +14,13 @@ from call_bot.features.manager.dialog.windows.batch_list import (
 from call_bot.models.contact import Contact
 from call_bot.models.enums import ManagerRole
 from call_bot.models.manager import Manager
+from call_bot.services.webhook_result_store import CallResult
+
+
+def _empty_store() -> AsyncMock:
+    store = AsyncMock()
+    store.consume_results.return_value = {}
+    return store
 
 
 def _make_contact(contact_id: int, phone: str, name: str | None = None) -> Contact:
@@ -53,6 +60,8 @@ class TestBatchListGetterFirstLoad:
             manager_reader=manager_reader,
             manager=_make_manager(1),
             dialog_data=dialog_data,
+            result_store=_empty_store(),
+            telegram_id=111,
         )
 
         assert result["count"] == 2
@@ -75,6 +84,8 @@ class TestBatchListGetterFirstLoad:
             manager_reader=manager_reader,
             manager=_make_manager(2, 222),
             dialog_data=dialog_data,
+            result_store=_empty_store(),
+            telegram_id=222,
         )
 
         batch_service.calc_start_position.assert_awaited_once_with(
@@ -102,6 +113,8 @@ class TestBatchListGetterFromFSM:
             manager_reader=manager_reader,
             manager=_make_manager(),
             dialog_data=dialog_data,
+            result_store=_empty_store(),
+            telegram_id=111,
         )
 
         assert result["count"] == 2
@@ -123,6 +136,8 @@ class TestBatchListGetterFromFSM:
             manager_reader=AsyncMock(),
             manager=_make_manager(),
             dialog_data=dialog_data,
+            result_store=_empty_store(),
+            telegram_id=111,
         )
 
         displays = [c["display"] for c in result["contacts"]]
@@ -145,6 +160,8 @@ class TestBatchListGetterFromFSM:
             manager_reader=AsyncMock(),
             manager=_make_manager(),
             dialog_data=dialog_data,
+            result_store=_empty_store(),
+            telegram_id=111,
         )
 
         assert result["all_processed"] is True
@@ -164,9 +181,63 @@ class TestBatchListGetterFromFSM:
             manager_reader=AsyncMock(),
             manager=_make_manager(),
             dialog_data=dialog_data,
+            result_store=_empty_store(),
+            telegram_id=111,
         )
 
         assert result["all_processed"] is False
+
+
+class TestBatchListWebhookMerge:
+    @pytest.mark.asyncio
+    async def test_merges_webhook_results(self) -> None:
+        batch = [
+            {"contact_id": 1, "call_state": None},
+            {"contact_id": 2, "call_state": None},
+        ]
+        dialog_data: dict[str, Any] = {
+            "batch": batch,
+            "last_contact_id": 2,
+            "sip_line": "10001",
+        }
+        result_store = AsyncMock()
+        result_store.consume_results.return_value = {
+            1: CallResult(call_state="reached", seconds_talk=9),
+        }
+
+        await batch_list_getter_impl(
+            batch_service=AsyncMock(),
+            manager_reader=AsyncMock(),
+            manager=_make_manager(1),
+            dialog_data=dialog_data,
+            result_store=result_store,
+            telegram_id=111,
+        )
+
+        assert batch[0]["call_state"] == "reached"
+        assert batch[0]["seconds_talk"] == 9
+        assert batch[1]["call_state"] is None
+        result_store.consume_results.assert_awaited_once_with(111)
+
+    @pytest.mark.asyncio
+    async def test_no_webhook_results_is_noop(self) -> None:
+        batch = [{"contact_id": 1, "call_state": None}]
+        dialog_data: dict[str, Any] = {
+            "batch": batch,
+            "last_contact_id": 1,
+            "sip_line": "10001",
+        }
+
+        await batch_list_getter_impl(
+            batch_service=AsyncMock(),
+            manager_reader=AsyncMock(),
+            manager=_make_manager(1),
+            dialog_data=dialog_data,
+            result_store=_empty_store(),
+            telegram_id=111,
+        )
+
+        assert batch[0]["call_state"] is None
 
 
 class TestOnNewBatch:

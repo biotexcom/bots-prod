@@ -19,6 +19,7 @@ from call_bot.features.manager.dialog.windows.contact_card import (
 )
 from call_bot.models.contact import Contact
 from call_bot.services.protocols import CallInitiator
+from call_bot.services.webhook_result_store import CallResult
 
 
 def _make_contact(**overrides: object) -> Contact:
@@ -41,15 +42,25 @@ def _make_contact(**overrides: object) -> Contact:
     return Contact.model_validate(defaults)
 
 
+def _empty_store() -> AsyncMock:
+    store = AsyncMock()
+    store.consume_results.return_value = {}
+    return store
+
+
 class TestContactCardGetter:
     @pytest.mark.asyncio
     async def test_returns_contact_fields(self) -> None:
         reader = AsyncMock()
         reader.get_by_id.return_value = _make_contact()
+        batch = [{"contact_id": 42, "call_state": None}]
 
         result = await contact_card_getter_impl(
             contact_id=42,
             reader=reader,
+            batch=batch,
+            result_store=_empty_store(),
+            telegram_id=111,
         )
 
         assert result["phone"] == "+79001234567"
@@ -63,10 +74,14 @@ class TestContactCardGetter:
     async def test_builds_card_text_with_all_fields(self) -> None:
         reader = AsyncMock()
         reader.get_by_id.return_value = _make_contact()
+        batch = [{"contact_id": 42, "call_state": None}]
 
         result: dict[str, Any] = await contact_card_getter_impl(
             contact_id=42,
             reader=reader,
+            batch=batch,
+            result_store=_empty_store(),
+            telegram_id=111,
         )
 
         assert "card_text" in result
@@ -86,10 +101,14 @@ class TestContactCardGetter:
             cesarean_count=None,
             blood_type=None,
         )
+        batch = [{"contact_id": 42, "call_state": None}]
 
         result: dict[str, Any] = await contact_card_getter_impl(
             contact_id=42,
             reader=reader,
+            batch=batch,
+            result_store=_empty_store(),
+            telegram_id=111,
         )
 
         assert "+79001234567" in result["card_text"]
@@ -98,24 +117,89 @@ class TestContactCardGetter:
     async def test_propagates_contact_not_found(self) -> None:
         reader = AsyncMock()
         reader.get_by_id.side_effect = ContactNotFoundError(contact_id=999)
+        batch = [{"contact_id": 999, "call_state": None}]
 
         with pytest.raises(ContactNotFoundError):
             await contact_card_getter_impl(
                 contact_id=999,
                 reader=reader,
+                batch=batch,
+                result_store=_empty_store(),
+                telegram_id=111,
             )
 
     @pytest.mark.asyncio
     async def test_name_fallback_to_phone_when_none(self) -> None:
         reader = AsyncMock()
         reader.get_by_id.return_value = _make_contact(name=None)
+        batch = [{"contact_id": 42, "call_state": None}]
 
         result = await contact_card_getter_impl(
             contact_id=42,
             reader=reader,
+            batch=batch,
+            result_store=_empty_store(),
+            telegram_id=111,
         )
 
         assert result["name"] == "+79001234567"
+
+    @pytest.mark.asyncio
+    async def test_shows_result_when_reached(self) -> None:
+        batch = [{"contact_id": 42, "call_state": "reached", "seconds_talk": 9}]
+        reader = AsyncMock()
+        reader.get_by_id.return_value = _make_contact()
+
+        result = await contact_card_getter_impl(
+            contact_id=42,
+            reader=reader,
+            batch=batch,
+            result_store=_empty_store(),
+            telegram_id=111,
+        )
+
+        assert result["has_result"] is True
+        assert result["no_result"] is False
+        assert "result_text" in result
+
+    @pytest.mark.asyncio
+    async def test_shows_buttons_when_no_result(self) -> None:
+        batch = [{"contact_id": 42, "call_state": None}]
+        reader = AsyncMock()
+        reader.get_by_id.return_value = _make_contact()
+
+        result = await contact_card_getter_impl(
+            contact_id=42,
+            reader=reader,
+            batch=batch,
+            result_store=_empty_store(),
+            telegram_id=111,
+        )
+
+        assert result["has_result"] is False
+        assert result["no_result"] is True
+        assert "result_text" not in result
+
+    @pytest.mark.asyncio
+    async def test_merges_webhook_result(self) -> None:
+        batch = [{"contact_id": 42, "call_state": None}]
+        reader = AsyncMock()
+        reader.get_by_id.return_value = _make_contact()
+        store = AsyncMock()
+        store.consume_results.return_value = {
+            42: CallResult(call_state="reached", seconds_talk=15),
+        }
+
+        result = await contact_card_getter_impl(
+            contact_id=42,
+            reader=reader,
+            batch=batch,
+            result_store=store,
+            telegram_id=111,
+        )
+
+        assert result["has_result"] is True
+        assert batch[0]["call_state"] == "reached"
 
 
 class TestOnCallImpl:
@@ -126,13 +210,14 @@ class TestOnCallImpl:
             sip_line="10001",
             phone="+998901234567",
             contact_id=42,
+            telegram_id=111222,
             call_initiator=initiator,
         )
         assert error is None
         initiator.direct_call.assert_called_once_with(
             sip="10001",
             number="+998901234567",
-            meta="42",
+            meta="42:111222",
         )
 
     @pytest.mark.asyncio
@@ -142,6 +227,7 @@ class TestOnCallImpl:
             sip_line=None,
             phone="+998901234567",
             contact_id=1,
+            telegram_id=111222,
             call_initiator=initiator,
         )
         assert error is not None
@@ -156,6 +242,7 @@ class TestOnCallImpl:
             sip_line="10001",
             phone="+998901234567",
             contact_id=1,
+            telegram_id=111222,
             call_initiator=initiator,
         )
         assert error is not None
@@ -169,6 +256,7 @@ class TestOnCallImpl:
             sip_line="10001",
             phone="+998901234567",
             contact_id=1,
+            telegram_id=111222,
             call_initiator=initiator,
         )
         assert error is not None
@@ -181,6 +269,7 @@ class TestOnCallImpl:
             sip_line="10001",
             phone="+invalid",
             contact_id=1,
+            telegram_id=111222,
             call_initiator=initiator,
         )
         assert error is not None
@@ -193,6 +282,7 @@ class TestOnCallImpl:
             sip_line="10001",
             phone="+998901234567",
             contact_id=1,
+            telegram_id=111222,
             call_initiator=initiator,
         )
         assert error is not None
