@@ -1,36 +1,70 @@
-"""Batch list window -- shows up to 10 contacts for the manager."""
+"""Batch list window -- shows contacts from FSM batch with status icons."""
+
+from typing import Any
 
 from aiogram.types import CallbackQuery
 from aiogram_dialog import DialogManager
-from aiogram_dialog.widgets.kbd import Select
-from aiogram_dialog.widgets.text import Format
+from aiogram_dialog.widgets.kbd import Button, Select
+from aiogram_dialog.widgets.text import Const, Format
 from dishka.integrations.aiogram_dialog import FromDishka, inject
 
 from call_bot.errors import BatchExhaustedError
 from call_bot.features.manager.states import ManagerSG
 from call_bot.features.manager.templates import ManagerTemplates
+from call_bot.models.enums import ManagerRole
+from call_bot.models.manager import Manager
 from call_bot.services.batch_service import BatchService
+from call_bot.services.protocols import ManagerReader
 
 
 async def batch_list_getter_impl(
     *,
     batch_service: BatchService,
+    manager_reader: ManagerReader,
+    manager: Manager | None,
+    dialog_data: dict[str, Any],
 ) -> dict[str, object]:
-    """Load batch of contacts for the list window (pure logic)."""
-    try:
-        contacts = await batch_service.get_batch()
-    except BatchExhaustedError:
-        return {
-            "contacts": [],
-            "count": 0,
-            "is_empty": True,
-            "batch_empty": ManagerTemplates.batch_empty(),
+    """Load batch from FSM or fetch first batch from DB."""
+    batch: list[dict[str, Any]] | None = dialog_data.get("batch")
+
+    if batch is None:
+        assert manager is not None  # manager required on first load
+        managers = await manager_reader.get_active_by_role(ManagerRole.MANAGER)
+        managers_sorted = sorted(managers, key=lambda m: m.id)
+        manager_index = next(
+            (i for i, m in enumerate(managers_sorted) if m.id == manager.id), 0,
+        )
+        start_id = await batch_service.calc_start_position(
+            manager_index=manager_index,
+            manager_count=len(managers_sorted),
+        )
+        try:
+            contacts = await batch_service.get_batch(last_contact_id=start_id)
+        except BatchExhaustedError:
+            return {
+                "contacts": [],
+                "count": 0,
+                "is_empty": True,
+                "all_processed": False,
+                "batch_empty": ManagerTemplates.batch_empty(),
+            }
+        batch = [{"contact_id": c.id, "call_state": None} for c in contacts]
+        dialog_data["batch"] = batch
+        dialog_data["last_contact_id"] = contacts[-1].id
+
+    items = [
+        {
+            "id": entry["contact_id"],
+            "display": f"{ManagerTemplates.status_icon(entry['call_state'])} {i}",
         }
-    items = [{"id": c.id, "display": c.name if c.name else c.phone} for c in contacts]
+        for i, entry in enumerate(batch, 1)
+    ]
+    all_processed = all(e["call_state"] is not None for e in batch)
     return {
         "contacts": items,
         "count": len(items),
         "is_empty": False,
+        "all_processed": all_processed,
         "batch_header": ManagerTemplates.batch_header(count=len(items)),
     }
 
@@ -38,10 +72,18 @@ async def batch_list_getter_impl(
 @inject
 async def batch_list_getter(
     batch_service: FromDishka[BatchService],
+    manager_reader: FromDishka[ManagerReader],
+    dialog_manager: DialogManager,
     **_kwargs: object,
 ) -> dict[str, object]:
     """DI-wired getter for aiogram-dialog Window."""
-    return await batch_list_getter_impl(batch_service=batch_service)
+    manager: Manager | None = dialog_manager.middleware_data.get("manager")
+    return await batch_list_getter_impl(
+        batch_service=batch_service,
+        manager_reader=manager_reader,
+        manager=manager,
+        dialog_data=dialog_manager.dialog_data,
+    )
 
 
 async def on_contact_selected(
@@ -55,10 +97,45 @@ async def on_contact_selected(
     await dialog_manager.switch_to(ManagerSG.contact_card)
 
 
+async def on_new_batch_impl(
+    *,
+    batch_service: BatchService,
+    dialog_data: dict[str, Any],
+) -> None:
+    """Fetch next circular batch and update FSM."""
+    last_id: int = dialog_data["last_contact_id"]
+    contacts = await batch_service.get_batch(last_contact_id=last_id)
+    dialog_data["batch"] = [
+        {"contact_id": c.id, "call_state": None} for c in contacts
+    ]
+    dialog_data["last_contact_id"] = contacts[-1].id
+
+
+@inject
+async def on_new_batch(
+    _callback: CallbackQuery,
+    _widget: Button,
+    dialog_manager: DialogManager,
+    batch_service: FromDishka[BatchService],
+) -> None:
+    """DI-wired on_click for new batch button."""
+    await on_new_batch_impl(
+        batch_service=batch_service,
+        dialog_data=dialog_manager.dialog_data,
+    )
+
+
 batch_list_select: Select[dict[str, object]] = Select(
     text=Format("{item[display]}"),
     id="contact_select",
     item_id_getter=lambda item: str(item["id"]),
     items="contacts",
     on_click=on_contact_selected,  # type: ignore[arg-type]
+)
+
+NEW_BATCH_BUTTON = Button(
+    text=Const(ManagerTemplates.btn_new_batch()),
+    id="new_batch",
+    on_click=on_new_batch,
+    when="all_processed",
 )

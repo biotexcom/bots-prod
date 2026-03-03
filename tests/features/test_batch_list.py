@@ -1,4 +1,4 @@
-"""Tests for batch list window getter and on_click."""
+"""Tests for batch list window — FSM-based getter + on_click handlers."""
 
 from datetime import UTC, datetime
 from typing import Any
@@ -6,99 +6,192 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from call_bot.errors import BatchExhaustedError
 from call_bot.features.manager.dialog.windows.batch_list import (
     batch_list_getter_impl,
     on_contact_selected,
+    on_new_batch_impl,
 )
 from call_bot.models.contact import Contact
+from call_bot.models.enums import ManagerRole
+from call_bot.models.manager import Manager
 
 
-def _make_contact(
-    contact_id: int,
-    phone: str,
-    name: str | None = None,
-) -> Contact:
+def _make_contact(contact_id: int, phone: str, name: str | None = None) -> Contact:
     now = datetime.now(UTC)
     return Contact(
-        id=contact_id,
-        phone=phone,
-        name=name,
-        created_at=now,
-        updated_at=now,
+        id=contact_id, phone=phone, name=name, created_at=now, updated_at=now,
     )
 
 
-class TestBatchListGetter:
+def _make_manager(manager_id: int = 1, telegram_id: int = 111) -> Manager:
+    return Manager(
+        id=manager_id, telegram_id=telegram_id, name="Test",
+        role=ManagerRole.MANAGER, is_active=True,
+        created_at=datetime(2026, 1, 1, tzinfo=UTC),
+    )
+
+
+class TestBatchListGetterFirstLoad:
+    """First load — no batch in dialog_data, must fetch from DB."""
+
     @pytest.mark.asyncio
-    async def test_returns_contacts_list(self) -> None:
+    async def test_fetches_batch_and_stores_in_dialog_data(self) -> None:
         batch_service = AsyncMock()
         batch_service.get_batch.return_value = [
-            _make_contact(1, "+79001111111", "Anna"),
-            _make_contact(2, "+79002222222", "Maria"),
+            _make_contact(10, "+79001111111", "Anna"),
+            _make_contact(11, "+79002222222", "Maria"),
         ]
+        batch_service.calc_start_position.return_value = 0
+        manager_reader = AsyncMock()
+        manager_reader.get_active_by_role.return_value = [
+            _make_manager(1), _make_manager(2, 222),
+        ]
+        dialog_data: dict[str, Any] = {}
 
-        result: dict[str, Any] = await batch_list_getter_impl(
+        result = await batch_list_getter_impl(
             batch_service=batch_service,
+            manager_reader=manager_reader,
+            manager=_make_manager(1),
+            dialog_data=dialog_data,
         )
 
         assert result["count"] == 2
         assert result["is_empty"] is False
-        assert len(result["contacts"]) == 2
-        assert result["contacts"][0]["id"] == 1
-        assert result["contacts"][0]["display"] == "Anna"
+        assert dialog_data["batch"] is not None
+        assert dialog_data["last_contact_id"] == 11
 
     @pytest.mark.asyncio
-    async def test_uses_phone_when_name_is_none(self) -> None:
+    async def test_calculates_start_position_for_manager(self) -> None:
         batch_service = AsyncMock()
-        batch_service.get_batch.return_value = [
-            _make_contact(1, "+79001111111", None),
-        ]
+        batch_service.get_batch.return_value = [_make_contact(501, "+79001111111")]
+        batch_service.calc_start_position.return_value = 500
+        managers = [_make_manager(1, 111), _make_manager(2, 222), _make_manager(3, 333)]
+        manager_reader = AsyncMock()
+        manager_reader.get_active_by_role.return_value = managers
+        dialog_data: dict[str, Any] = {}
 
-        result: dict[str, Any] = await batch_list_getter_impl(
+        await batch_list_getter_impl(
             batch_service=batch_service,
+            manager_reader=manager_reader,
+            manager=_make_manager(2, 222),
+            dialog_data=dialog_data,
         )
 
-        assert result["contacts"][0]["display"] == "+79001111111"
-
-    @pytest.mark.asyncio
-    async def test_uses_phone_when_name_is_empty_string(self) -> None:
-        batch_service = AsyncMock()
-        batch_service.get_batch.return_value = [
-            _make_contact(1, "+79001111111", ""),
-        ]
-
-        result: dict[str, Any] = await batch_list_getter_impl(
-            batch_service=batch_service,
+        batch_service.calc_start_position.assert_awaited_once_with(
+            manager_index=1, manager_count=3,
         )
 
-        assert result["contacts"][0]["display"] == "+79001111111"
+
+class TestBatchListGetterFromFSM:
+    """Subsequent loads — batch already in dialog_data."""
 
     @pytest.mark.asyncio
-    async def test_single_contact_batch(self) -> None:
+    async def test_reads_from_dialog_data(self) -> None:
         batch_service = AsyncMock()
-        batch_service.get_batch.return_value = [
-            _make_contact(1, "+79001111111", "Anna"),
-        ]
+        manager_reader = AsyncMock()
+        dialog_data: dict[str, Any] = {
+            "batch": [
+                {"contact_id": 10, "call_state": None},
+                {"contact_id": 11, "call_state": "reached"},
+            ],
+            "last_contact_id": 11,
+        }
 
-        result: dict[str, Any] = await batch_list_getter_impl(
+        result = await batch_list_getter_impl(
             batch_service=batch_service,
+            manager_reader=manager_reader,
+            manager=_make_manager(),
+            dialog_data=dialog_data,
         )
 
-        assert result["count"] == 1
-        assert result["is_empty"] is False
-        assert len(result["contacts"]) == 1
+        assert result["count"] == 2
+        batch_service.get_batch.assert_not_awaited()
 
     @pytest.mark.asyncio
-    async def test_returns_empty_on_batch_exhausted(self) -> None:
+    async def test_shows_status_icons(self) -> None:
+        dialog_data: dict[str, Any] = {
+            "batch": [
+                {"contact_id": 10, "call_state": None},
+                {"contact_id": 11, "call_state": "reached"},
+                {"contact_id": 12, "call_state": "not_reached"},
+            ],
+            "last_contact_id": 12,
+        }
+
+        result = await batch_list_getter_impl(
+            batch_service=AsyncMock(),
+            manager_reader=AsyncMock(),
+            manager=_make_manager(),
+            dialog_data=dialog_data,
+        )
+
+        displays = [c["display"] for c in result["contacts"]]
+        assert "⬜" in displays[0]
+        assert "✅" in displays[1]
+        assert "❌" in displays[2]
+
+    @pytest.mark.asyncio
+    async def test_all_processed_true_when_all_have_state(self) -> None:
+        dialog_data: dict[str, Any] = {
+            "batch": [
+                {"contact_id": 10, "call_state": "reached"},
+                {"contact_id": 11, "call_state": "not_reached"},
+            ],
+            "last_contact_id": 11,
+        }
+
+        result = await batch_list_getter_impl(
+            batch_service=AsyncMock(),
+            manager_reader=AsyncMock(),
+            manager=_make_manager(),
+            dialog_data=dialog_data,
+        )
+
+        assert result["all_processed"] is True
+
+    @pytest.mark.asyncio
+    async def test_all_processed_false_when_some_pending(self) -> None:
+        dialog_data: dict[str, Any] = {
+            "batch": [
+                {"contact_id": 10, "call_state": "reached"},
+                {"contact_id": 11, "call_state": None},
+            ],
+            "last_contact_id": 11,
+        }
+
+        result = await batch_list_getter_impl(
+            batch_service=AsyncMock(),
+            manager_reader=AsyncMock(),
+            manager=_make_manager(),
+            dialog_data=dialog_data,
+        )
+
+        assert result["all_processed"] is False
+
+
+class TestOnNewBatch:
+    @pytest.mark.asyncio
+    async def test_fetches_next_batch_and_updates_fsm(self) -> None:
         batch_service = AsyncMock()
-        batch_service.get_batch.side_effect = BatchExhaustedError()
+        batch_service.get_batch.return_value = [
+            _make_contact(21, "+79003333333"),
+            _make_contact(22, "+79004444444"),
+        ]
+        dialog_data: dict[str, Any] = {
+            "batch": [{"contact_id": 10, "call_state": "reached"}],
+            "last_contact_id": 20,
+        }
 
-        result = await batch_list_getter_impl(batch_service=batch_service)
+        await on_new_batch_impl(
+            batch_service=batch_service,
+            dialog_data=dialog_data,
+        )
 
-        assert result["contacts"] == []
-        assert result["count"] == 0
-        assert result["is_empty"] is True
+        assert len(dialog_data["batch"]) == 2
+        assert dialog_data["batch"][0]["contact_id"] == 21
+        assert dialog_data["batch"][0]["call_state"] is None
+        assert dialog_data["last_contact_id"] == 22
+        batch_service.get_batch.assert_awaited_once_with(last_contact_id=20)
 
 
 class TestOnContactSelected:

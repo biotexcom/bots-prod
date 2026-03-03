@@ -10,11 +10,3 @@ class ImportResult:
     total: int
     imported: int
     skipped: int
-
-
-@dataclass(frozen=True, slots=True)
-class CallResult:
-    """Result of recording a call outcome."""
-
-    contact_id: int
-    status: str

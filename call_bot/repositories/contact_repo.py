@@ -45,6 +45,36 @@ class ContactRepository:
         )
         return [Contact.model_validate(row) for row in response.data]
 
+    async def get_batch_after(self, after_id: int, count: int) -> list[Contact]:
+        """Cursor-based batch: contacts with id > after_id, ordered by id."""
+        response = (
+            await self._table()
+            .select("*")
+            .gt("id", after_id)
+            .order("id")
+            .limit(count)
+            .execute()
+        )
+        return [Contact.model_validate(row) for row in response.data]
+
+    async def count_all(self) -> int:
+        """Count all contacts in the table."""
+        response = await self._table().select("id", count="exact").execute()
+        return response.count or 0
+
+    async def get_id_at_offset(self, offset: int) -> int:
+        """Get contact ID at given offset (for manager spread). Returns 0 if empty."""
+        response = (
+            await self._table()
+            .select("id")
+            .order("id")
+            .range(offset, offset)
+            .execute()
+        )
+        if not response.data:
+            return 0
+        return int(response.data[0]["id"])
+
     async def get_by_phone(self, phone: str) -> Contact | None:
         """Find contact by phone number. Returns None if not found."""
         response = await self._table().select("*").eq("phone", phone).execute()

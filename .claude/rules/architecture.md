@@ -31,9 +31,8 @@ call_bot/
   models/manager.py              # Manager(BaseModel, frozen)
   services/
     protocols.py                 # ContactReader, ContactWriter, ManagerReader, CallInitiator (Protocol)
-    results.py                   # ImportResult, CallResult (frozen dataclass)
-    batch_service.py             # BatchService(ContactReader)
-    call_result_service.py       # CallResultService(ContactWriter)
+    results.py                   # ImportResult (frozen dataclass)
+    batch_service.py             # BatchService(ContactReader) — get_batch(last_contact_id), calc_start_position()
     import_service.py            # ImportService(ContactReader, ContactWriter)
     unitalk_service.py           # UnitalkService(httpx.AsyncClient) — direct_call()
   repositories/contact_repo.py   # ContactRepository(AsyncClient)
@@ -43,7 +42,6 @@ call_bot/
     infra.py                     # InfraProvider (APP: Settings, Supabase)
     contact.py                   # ContactProvider (REQUEST: repo + protocol aliases)
     batch.py                     # BatchProvider (REQUEST: BatchService)
-    call_result.py               # CallResultProvider (REQUEST: CallResultService)
     import_.py                   # ImportProvider (REQUEST: ImportService)
     manager.py                   # ManagerProvider (REQUEST: repo + protocol alias)
     unitalk.py                   # UnitalkProvider (APP: httpx.AsyncClient + UnitalkService)
@@ -67,9 +65,9 @@ call_bot/
       dialog/
         __init__.py              # create_dialog() → Dialog (3 windows)
         windows/
-          batch_list.py          # batch list getter + widget
+          batch_list.py          # batch list getter (FSM-based) + status icons + NEW_BATCH_BUTTON
           contact_card.py        # contact card getter + widget
-          call_result.py         # call result on_click handlers
+          call_result.py         # call result on_click → writes call_state to FSM batch (no DI)
     topic/                       # setup() -> Router with TopicAccessMiddleware + sub-routers
       states.py                  # TopicSG (waiting_csv, waiting_manager_id)
       callbacks.py               # TopicMenuCallback(CallbackData)

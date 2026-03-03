@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock
 import pytest
 import pytest_asyncio
 from aiogram import Dispatcher
+from aiogram.fsm.storage.memory import MemoryStorage
 from dishka import Provider, Scope, make_async_container, provide
 from dishka.integrations.aiogram import setup_dishka
 
@@ -15,7 +16,6 @@ from call_bot.models.contact import Contact
 from call_bot.models.enums import ManagerRole
 from call_bot.models.manager import Manager
 from call_bot.services.batch_service import BatchService
-from call_bot.services.call_result_service import CallResultService
 from call_bot.services.import_service import ImportService
 from call_bot.services.protocols import ContactReader, ManagerReader
 from call_bot.services.results import ImportResult
@@ -43,11 +43,12 @@ def _make_owner() -> Manager:
 class MockHolder:
     def __init__(self) -> None:
         self.batch_service = AsyncMock(spec=BatchService)
-        self.call_result_service = AsyncMock(spec=CallResultService)
         self.contact_reader = AsyncMock(spec=ContactReader)
         self.import_service = AsyncMock(spec=ImportService)
         self.manager_reader = AsyncMock(spec=ManagerReader)
         self.manager_reader.get_by_telegram_id.return_value = _make_owner()
+        self.manager_reader.get_active_by_role.return_value = [_make_owner()]
+        self.batch_service.calc_start_position.return_value = 0
 
 
 class _MockProvider(Provider):
@@ -60,10 +61,6 @@ class _MockProvider(Provider):
     @provide
     def batch_service(self) -> BatchService:
         return self._holder.batch_service
-
-    @provide
-    def call_result_service(self) -> CallResultService:
-        return self._holder.call_result_service
 
     @provide
     def contact_reader(self) -> ContactReader:
@@ -96,7 +93,7 @@ def holder() -> MockHolder:
 
 @pytest_asyncio.fixture
 async def dp(holder: MockHolder) -> AsyncIterator[Dispatcher]:
-    dp = create_dp()
+    dp = create_dp(storage=MemoryStorage())
     container = make_async_container(_MockProvider(holder))
     setup_dishka(container=container, router=dp, auto_inject=True)
     yield dp

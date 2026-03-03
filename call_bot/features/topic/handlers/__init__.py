@@ -2,13 +2,13 @@
 
 from aiogram import Router
 
+from call_bot.features.topic.errors import topic_error_handler
 from call_bot.features.topic.handlers.add_manager import (
     create_router as create_add_manager_router,
 )
 from call_bot.features.topic.handlers.clear import (
     create_router as create_clear_router,
 )
-from call_bot.features.topic.errors import topic_error_handler
 from call_bot.features.topic.handlers.upload import (
     create_router as create_upload_router,
 )

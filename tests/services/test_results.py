@@ -2,7 +2,7 @@
 
 import pytest
 
-from call_bot.services.results import CallResult, ImportResult
+from call_bot.services.results import ImportResult
 
 
 class TestImportResult:
@@ -16,15 +16,3 @@ class TestImportResult:
         result = ImportResult(total=10, imported=10, skipped=0)
         with pytest.raises(AttributeError):
             result.total = 20  # type: ignore[misc]
-
-
-class TestCallResult:
-    def test_creation(self) -> None:
-        result = CallResult(contact_id=42, status="called")
-        assert result.contact_id == 42
-        assert result.status == "called"
-
-    def test_frozen(self) -> None:
-        result = CallResult(contact_id=1, status="not_reached")
-        with pytest.raises(AttributeError):
-            result.status = "called"  # type: ignore[misc]

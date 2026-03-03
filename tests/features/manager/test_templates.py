@@ -98,3 +98,24 @@ class TestManagerTemplates:
             result = ManagerTemplates.help_instruction()
         assert isinstance(result, str)
         assert "/start" in result
+
+
+class TestStatusIcon:
+    def test_none_returns_white_square(self) -> None:
+        assert ManagerTemplates.status_icon(None) == "⬜"
+
+    def test_reached_returns_check(self) -> None:
+        assert ManagerTemplates.status_icon("reached") == "✅"
+
+    def test_not_reached_returns_cross(self) -> None:
+        assert ManagerTemplates.status_icon("not_reached") == "❌"
+
+    def test_unknown_returns_cross(self) -> None:
+        assert ManagerTemplates.status_icon("something_else") == "❌"
+
+
+class TestBtnNewBatch:
+    def test_returns_string(self) -> None:
+        result = ManagerTemplates.btn_new_batch()
+        assert isinstance(result, str)
+        assert len(result) > 0

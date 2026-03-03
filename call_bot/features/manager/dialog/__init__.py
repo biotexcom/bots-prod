@@ -4,6 +4,7 @@ from aiogram_dialog import Dialog, Window
 from aiogram_dialog.widgets.text import Format
 
 from call_bot.features.manager.dialog.windows.batch_list import (
+    NEW_BATCH_BUTTON,
     batch_list_getter,
     batch_list_select,
 )
@@ -28,6 +29,7 @@ def create_dialog() -> Dialog:
             Format("{batch_header}", when="contacts"),
             Format("{batch_empty}", when="is_empty"),
             batch_list_select,
+            NEW_BATCH_BUTTON,
             getter=batch_list_getter,
             state=ManagerSG.batch_list,
         ),

@@ -1,4 +1,4 @@
-"""Batch service -- delivers contact batches to managers."""
+"""Batch service -- circular cursor-based contact delivery."""
 
 import structlog
 
@@ -11,21 +11,57 @@ logger = structlog.get_logger(__name__)
 
 
 class BatchService:
-    """Delivers a batch of contacts to a manager."""
+    """Delivers circular batches of contacts using cursor pagination."""
 
     __slots__ = ("_reader",)
 
     def __init__(self, reader: ContactReader) -> None:
         self._reader = reader
 
-    async def get_batch(self) -> list[Contact]:
-        """Get next batch of new contacts.
+    async def get_batch(self, last_contact_id: int | None) -> list[Contact]:
+        """Get next batch starting after cursor. Wraps around at end.
 
-        Raises BatchExhaustedError if no contacts available.
+        Args:
+            last_contact_id: Cursor — ID of last contact from previous batch.
+                None for first request (starts from beginning).
+
+        Raises:
+            BatchExhaustedError: No contacts in the database at all.
         """
-        contacts = await self._reader.get_batch(BATCH_SIZE)
+        after_id = last_contact_id or 0
+        contacts = await self._reader.get_batch_after(
+            after_id=after_id, count=BATCH_SIZE,
+        )
+        # Wrap around: cursor reached the end → start from beginning
+        if not contacts and last_contact_id:
+            contacts = await self._reader.get_batch_after(
+                after_id=0, count=BATCH_SIZE,
+            )
         if not contacts:
             logger.warning("batch_exhausted")
             raise BatchExhaustedError
-        logger.info("batch_delivered", count=len(contacts))
+        logger.info("batch_delivered", count=len(contacts), after_id=after_id)
         return contacts
+
+    async def calc_start_position(
+        self,
+        manager_index: int,
+        manager_count: int,
+    ) -> int:
+        """Calculate starting contact_id for manager spread.
+
+        Distributes managers evenly across the contact pool.
+        """
+        total = await self._reader.count_all()
+        if total == 0:
+            return 0
+        offset = (total // manager_count) * manager_index
+        start_id = await self._reader.get_id_at_offset(offset)
+        logger.info(
+            "start_position_calculated",
+            manager_index=manager_index,
+            manager_count=manager_count,
+            offset=offset,
+            start_id=start_id,
+        )
+        return start_id

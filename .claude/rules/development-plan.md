@@ -1,5 +1,5 @@
 # Development Plan — Status Tracker
-## Current Phase: 19 (Circular batch)
+## Current Phase: 20 (Dialog — manager UI update)
 Source: `call-bot-architecture-plan.md`. Unitalk spec: `docs/call-bot-unitalk-changes.md`.
 Full phase history: `git log --oneline`.
 ## Unitalk Integration Phases (17–22)
@@ -15,20 +15,20 @@ Full phase history: `git log --oneline`.
 - `providers/unitalk.py` — `UnitalkProvider` (APP scope)
 - `errors.py` — `SipNotFoundError`, `SipNotReadyError`, `WrongPhoneError`
 - Rules updated: `architecture.md`, `error-handling.md`
-### Phase 19: Circular batch — FSM batch in Redis + cursor
-- Rewrite `BatchService.get_batch()` — circular with `last_contact_id` cursor
-- Batch stored in FSM state (Redis), not DB status
-- Manager start position spread: `(total / managers_count) * index`
-- Batch lock: no new batch until all 10 processed
-- Remove `CallResultService`, `CallResultProvider`, `ManagerSG.call_result`
-- **Rules to update after:** `architecture.md` (remove call_result files, update batch_service), `handlers.md` (remove call_result window refs, update FSM data)
-### Phase 20: Dialog — manager UI update
-- `batch_list.py` — getter from FSM, status icons (⬜/✅/❌), [New list] button
-- `contact_card.py` — remove `tel:{phone}`, add "Call" button → `UnitalkService.direct_call()`
-- Delete `call_result.py` (third window entirely)
-- `dialog/__init__.py` — remove third window
-- `states.py` — remove `ManagerSG.call_result`
-- `templates.py` — new texts ("Calling...", result, new list)
+### Phase 19: Circular batch — FSM batch in Redis + cursor ✅
+- `BatchService.get_batch(last_contact_id)` — circular cursor with wrap-around
+- `BatchService.calc_start_position()` — manager spread across contact pool
+- `ContactReader`: `get_batch_after()`, `count_all()`, `get_id_at_offset()`
+- Batch stored in `dialog_data` (FSM/Redis), status icons (⬜/✅/❌)
+- `NEW_BATCH_BUTTON` — visible when all contacts processed
+- `call_result.py` → writes `call_state` to FSM batch (no DI, no service)
+- Deleted: `CallResultService`, `CallResultProvider`, `CallResult`
+- Rules updated: `architecture.md`
+### Phase 20: Dialog — manager UI update (Unitalk Call button)
+- `contact_card.py` — replace `tel:{phone}` Url with "Call" Button → `UnitalkService.direct_call()`
+- Delete `call_result.py` (third window) + `ManagerSG.call_result` state
+- `dialog/__init__.py` — remove third window, move reached/not_reached into contact_card
+- `templates.py` — new texts ("Calling...", call status)
 - **Depends on:** Phase 18 (UnitalkService), Phase 19 (FSM batch)
 - **Rules to update after:** `handlers.md` (remove ManagerSG.call_result, update window descriptions, add "Call" flow)
 ### Phase 21: Webhook — CALL_END from Unitalk

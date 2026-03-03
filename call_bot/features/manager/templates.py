@@ -173,3 +173,22 @@ class ManagerTemplates:
             ru="\u274c Не дозвонилась",
             uz="\u274c Javob bermadi",
         )
+
+    # --- Dialog: status icons ---
+
+    @staticmethod
+    def status_icon(call_state: str | None) -> str:
+        if call_state is None:
+            return "⬜"
+        if call_state == "reached":
+            return "✅"
+        return "❌"
+
+    # --- Dialog: new batch ---
+
+    @staticmethod
+    def btn_new_batch() -> str:
+        return _t(
+            ru="🔄 Новый список",
+            uz="🔄 Yangi ro'yxat",
+        )
