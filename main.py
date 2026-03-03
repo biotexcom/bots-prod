@@ -93,12 +93,13 @@ async def main() -> None:
     dp.startup.register(_on_startup)
 
     # Start webhook server (non-blocking), then run polling (blocking)
-    await run_webhook_server(webhook_app, port=settings.webhook_port)
+    webhook_runner = await run_webhook_server(webhook_app, port=settings.webhook_port)
     logger.info("webhook_server_started", port=settings.webhook_port)
 
     try:
         await dp.start_polling(bot)
     finally:
+        await webhook_runner.cleanup()
         logger.info("bot_stopping")
 
 

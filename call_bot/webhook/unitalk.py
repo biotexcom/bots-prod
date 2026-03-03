@@ -26,7 +26,7 @@ async def handle_call_end(request: web.Request) -> web.Response:
     # 2. Parse JSON
     try:
         raw = await request.json()
-    except Exception:
+    except (ValueError, UnicodeDecodeError):
         return web.Response(status=400)
 
     # 3. Ignore non-CALL_END events

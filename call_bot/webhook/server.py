@@ -1,8 +1,11 @@
 """Webhook aiohttp server — factory and runner."""
 
 import structlog
+from aiogram import Bot
+from aiogram_dialog.api.protocols.manager import BgManagerFactory
 from aiohttp import web
 
+from call_bot.services.webhook_result_store import WebhookResultStore
 from call_bot.webhook.unitalk import create_unitalk_routes
 
 logger = structlog.get_logger(__name__)
@@ -15,9 +18,9 @@ async def _health(_request: web.Request) -> web.Response:
 def create_webhook_app(
     *,
     webhook_secret: str,
-    bot: object,
-    bg_factory: object,
-    result_store: object,
+    bot: Bot,
+    bg_factory: BgManagerFactory,
+    result_store: WebhookResultStore,
 ) -> web.Application:
     """Create aiohttp app for webhook endpoints."""
     app = web.Application()
@@ -33,12 +36,16 @@ def create_webhook_app(
 async def run_webhook_server(
     app: web.Application,
     *,
-    host: str = "0.0.0.0",
+    host: str = "0.0.0.0",  # nosec B104
     port: int = 8080,
-) -> None:
-    """Start aiohttp server (non-blocking, for use with asyncio)."""
+) -> web.AppRunner:
+    """Start aiohttp server (non-blocking, for use with asyncio).
+
+    Returns the AppRunner for graceful shutdown via ``await runner.cleanup()``.
+    """
     runner = web.AppRunner(app)
     await runner.setup()
     site = web.TCPSite(runner, host, port)
     logger.info("webhook_server_starting", host=host, port=port)
     await site.start()
+    return runner

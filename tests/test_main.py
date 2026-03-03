@@ -104,7 +104,11 @@ class TestMain:
             patch("main.setup_dishka"),
             patch("main.setup_logging"),
             patch("main.Bot") as mock_bot_cls,
-            patch("main.run_webhook_server", new_callable=AsyncMock),
+            patch(
+                "main.run_webhook_server",
+                new_callable=AsyncMock,
+                return_value=MagicMock(cleanup=AsyncMock()),
+            ),
         ):
             mock_bot_cls.return_value = MagicMock()
 
