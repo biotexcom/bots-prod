@@ -91,6 +91,7 @@ class TopicAccessMiddleware(BaseMiddleware):
                 await event.answer(TopicTemplates.no_access(), show_alert=True)
             elif isinstance(event, Message):
                 reply = await event.answer(TopicTemplates.no_access())
+                assert event.bot is not None
                 schedule_delete(
                     event.bot,
                     event.chat.id,

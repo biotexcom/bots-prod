@@ -24,7 +24,7 @@ from call_bot.middleware import get_global_middleware
 from call_bot.ngrok_tunnel import start_tunnel, stop_tunnel
 from call_bot.providers import get_all_providers
 from call_bot.services.dev_load import DevLoadService, ManagerSeed
-from call_bot.services.webhook_result_store import WebhookResultStore
+from call_bot.services.protocols import WebhookResultWriter
 from call_bot.templates.bot_description import BotDescriptionTemplates
 from call_bot.webhook.server import create_webhook_app, run_webhook_server
 
@@ -105,8 +105,8 @@ async def main() -> None:
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
     )
 
-    # Get WebhookResultStore from DI container (composition root — OK per DI rules)
-    result_store = await container.get(WebhookResultStore)
+    # Get WebhookResultWriter from DI container (composition root — OK per DI rules)
+    result_store = await container.get(WebhookResultWriter)
 
     # Create webhook server
     webhook_app = create_webhook_app(

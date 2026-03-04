@@ -6,9 +6,9 @@ Fire-and-forget safe: tasks tracked in _pending set.
 
 import asyncio
 from collections.abc import Sequence
-from typing import Any
 
 import structlog
+from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
 
 logger = structlog.get_logger(__name__)
@@ -17,7 +17,7 @@ _pending: set[asyncio.Task[None]] = set()
 
 
 async def _delete_after(
-    bot: Any,
+    bot: Bot,
     chat_id: int,
     message_ids: Sequence[int],
     delay: float,
@@ -31,7 +31,7 @@ async def _delete_after(
 
 
 def schedule_delete(
-    bot: Any,
+    bot: Bot,
     chat_id: int,
     message_ids: Sequence[int],
     delay: float = 3.0,

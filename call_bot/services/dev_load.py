@@ -44,7 +44,7 @@ class DevLoadService:
         self._manager_writer = manager_writer
         self._manager_deleter = manager_deleter
         self._contact_deleter = contact_deleter
-        self._seeded_tg_ids: list[int] = []
+        self._seeded_tg_ids: set[int] = set()
 
     async def seed_managers(self, managers: list[ManagerSeed]) -> None:
         """Upsert managers into public.managers. Idempotent."""
@@ -58,13 +58,14 @@ class DevLoadService:
             if m.sip_line:
                 row["sip_line"] = m.sip_line
             await self._manager_writer.upsert(row)
-            self._seeded_tg_ids.append(m.telegram_id)
+            self._seeded_tg_ids.add(m.telegram_id)
         logger.info("dev_managers_seeded", count=len(managers))
 
     async def cleanup(self) -> None:
         """Delete seeded managers and all contacts."""
         if self._seeded_tg_ids:
-            await self._manager_deleter.delete_by_telegram_ids(list(self._seeded_tg_ids))
+            ids = sorted(self._seeded_tg_ids)
+            await self._manager_deleter.delete_by_telegram_ids(ids)
             logger.info("dev_managers_cleaned", count=len(self._seeded_tg_ids))
             self._seeded_tg_ids.clear()
         await self._contact_deleter.delete_all()

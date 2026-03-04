@@ -4,7 +4,7 @@ from aiogram.fsm.storage.base import BaseStorage, DefaultKeyBuilder
 from aiogram.fsm.storage.redis import RedisStorage
 from dishka import Provider, Scope, provide
 
-from call_bot.config import get_settings
+from call_bot.config import Settings
 
 
 class StorageProvider(Provider):
@@ -13,9 +13,9 @@ class StorageProvider(Provider):
     scope = Scope.APP
 
     @provide
-    def storage(self) -> BaseStorage:
+    def storage(self, settings: Settings) -> BaseStorage:
         """RedisStorage with destiny support for aiogram-dialog keys."""
         return RedisStorage.from_url(
-            get_settings().redis_url,
+            settings.redis_url,
             key_builder=DefaultKeyBuilder(with_destiny=True),
         )

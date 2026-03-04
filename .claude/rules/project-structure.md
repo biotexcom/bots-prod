@@ -71,7 +71,7 @@ call_bot/
         clear.py                 # clear_router: on_clear
         add_trainee.py           # add_trainee_router: on_add_manager, on_manager_id_entered
         trainee_list.py          # trainee_list_router: list/card/activate/deactivate + FSM cleanup
-      services/message_tracker.py # BulkMessageTracker + NamedMessageTracker protocols, FSMMessageTracker impl
+      services/message_tracker.py # FSMMessageTracker impl (bulk + named tracking)
       middleware/topic_access.py # TopicAccessMiddleware (импорт schedule_delete из common/)
   templates/bot_description.py   # BotDescriptionTemplates (lifecycle texts)
   webhook/

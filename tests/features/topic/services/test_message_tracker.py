@@ -1,4 +1,4 @@
-"""Tests for MessageTracker protocols + FSMMessageTracker implementation."""
+"""Tests for FSMMessageTracker implementation."""
 
 from unittest.mock import AsyncMock
 
@@ -6,11 +6,7 @@ import pytest
 from aiogram.exceptions import TelegramAPIError
 from aiogram.fsm.context import FSMContext
 
-from call_bot.features.topic.services.message_tracker import (
-    BulkMessageTracker,
-    FSMMessageTracker,
-    NamedMessageTracker,
-)
+from call_bot.features.topic.services.message_tracker import FSMMessageTracker
 
 
 @pytest.fixture
@@ -18,14 +14,6 @@ def state() -> FSMContext:
     state = AsyncMock(spec=FSMContext)
     state.get_data.return_value = {}
     return state
-
-
-class TestProtocolCompliance:
-    def test_fsm_implements_bulk_tracker(self, state: FSMContext) -> None:
-        assert isinstance(FSMMessageTracker(state), BulkMessageTracker)
-
-    def test_fsm_implements_named_tracker(self, state: FSMContext) -> None:
-        assert isinstance(FSMMessageTracker(state), NamedMessageTracker)
 
 
 class TestTrackNamed:

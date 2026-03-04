@@ -28,6 +28,7 @@ class ContentFilterMiddleware(BaseMiddleware):
             return await handler(event, data)
 
         reply = await event.answer(ManagerTemplates.text_only())
+        assert event.bot is not None
         schedule_delete(
             event.bot,
             event.chat.id,

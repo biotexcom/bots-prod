@@ -42,8 +42,10 @@ class WebhookResultStore:
         """Store a call result for a trainee's contact."""
         key = f"{_KEY_PREFIX}:{telegram_id}"
         value = json.dumps({"call_state": call_state, "seconds_talk": seconds_talk})
-        await self._redis.hset(key, str(contact_id), value)  # type: ignore[misc]
-        await self._redis.expire(key, _TTL_SECONDS)
+        async with self._redis.pipeline(transaction=False) as pipe:
+            pipe.hset(key, str(contact_id), value)
+            pipe.expire(key, _TTL_SECONDS)
+            await pipe.execute()
 
     async def consume_results(self, telegram_id: int) -> dict[int, CallResult]:
         """Get and delete all pending results for a trainee."""

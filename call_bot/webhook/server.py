@@ -5,7 +5,7 @@ from aiogram import Bot
 from aiogram_dialog.api.protocols.manager import BgManagerFactory
 from aiohttp import web
 
-from call_bot.services.webhook_result_store import WebhookResultStore
+from call_bot.services.protocols import WebhookResultWriter
 from call_bot.webhook.unitalk import create_unitalk_routes
 
 logger = structlog.get_logger(__name__)
@@ -20,7 +20,7 @@ def create_webhook_app(
     webhook_secret: str,
     bot: Bot,
     bg_factory: BgManagerFactory,
-    result_store: WebhookResultStore,
+    result_store: WebhookResultWriter,
 ) -> web.Application:
     """Create aiohttp app for webhook endpoints."""
     app = web.Application()

@@ -4,6 +4,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict
 
+from call_bot.models.enums import CesareanCount
+
 
 class Contact(BaseModel):
     """Frozen Pydantic model for a contact record.
@@ -22,7 +24,7 @@ class Contact(BaseModel):
     height: int | None = None
     weight: int | None = None
     children_count: int | None = None
-    cesarean_count: str | None = None
+    cesarean_count: CesareanCount | None = None
     blood_type: str | None = None
     source: str | None = None
     status: str = "new"

@@ -168,30 +168,13 @@ async def on_call(
 # --- Result handlers (moved from call_result.py) ---
 
 
-async def on_reached_impl(
-    *,
-    contact_id: int,
-    dialog_manager: DialogManager,
-) -> None:
-    """Record reached — update call_state in FSM batch."""
+async def _record_result(call_state: str, dialog_manager: DialogManager) -> None:
+    """Update call_state in FSM batch and switch to batch list."""
+    contact_id: int = dialog_manager.dialog_data["contact_id"]
     batch: list[BatchEntry] = dialog_manager.dialog_data["batch"]
     for entry in batch:
         if entry["contact_id"] == contact_id:
-            entry["call_state"] = "reached"
-            break
-    await dialog_manager.switch_to(ManagerSG.batch_list)
-
-
-async def on_not_reached_impl(
-    *,
-    contact_id: int,
-    dialog_manager: DialogManager,
-) -> None:
-    """Record not reached — update call_state in FSM batch."""
-    batch: list[BatchEntry] = dialog_manager.dialog_data["batch"]
-    for entry in batch:
-        if entry["contact_id"] == contact_id:
-            entry["call_state"] = "not_reached"
+            entry["call_state"] = call_state
             break
     await dialog_manager.switch_to(ManagerSG.batch_list)
 
@@ -202,8 +185,7 @@ async def on_reached(
     dialog_manager: DialogManager,
 ) -> None:
     """on_click for reached button."""
-    contact_id: int = dialog_manager.dialog_data["contact_id"]
-    await on_reached_impl(contact_id=contact_id, dialog_manager=dialog_manager)
+    await _record_result("reached", dialog_manager)
 
 
 async def on_not_reached(
@@ -212,8 +194,7 @@ async def on_not_reached(
     dialog_manager: DialogManager,
 ) -> None:
     """on_click for not reached button."""
-    contact_id: int = dialog_manager.dialog_data["contact_id"]
-    await on_not_reached_impl(contact_id=contact_id, dialog_manager=dialog_manager)
+    await _record_result("not_reached", dialog_manager)
 
 
 # --- Widgets ---

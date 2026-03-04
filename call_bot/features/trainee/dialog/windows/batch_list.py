@@ -18,6 +18,17 @@ from call_bot.repositories.protocols import ManagerRoleReader
 from call_bot.services.protocols import BatchFetcher, WebhookResultConsumer
 
 
+def _empty_batch() -> dict[str, object]:
+    """Return getter dict for an empty/exhausted batch."""
+    return {
+        "contacts": [],
+        "count": 0,
+        "is_empty": True,
+        "all_processed": False,
+        "batch_empty": ManagerTemplates.batch_empty(),
+    }
+
+
 async def batch_list_getter_impl(
     *,
     batch_service: BatchFetcher,
@@ -32,23 +43,11 @@ async def batch_list_getter_impl(
 
     if batch is None:
         if manager is None:
-            return {
-                "contacts": [],
-                "count": 0,
-                "is_empty": True,
-                "all_processed": False,
-                "batch_empty": ManagerTemplates.batch_empty(),
-            }
+            return _empty_batch()
         managers = await manager_reader.get_active_by_role(ManagerRole.TRAINEE)
         managers_sorted = sorted(managers, key=lambda m: m.id)
         if not managers_sorted:
-            return {
-                "contacts": [],
-                "count": 0,
-                "is_empty": True,
-                "all_processed": False,
-                "batch_empty": ManagerTemplates.batch_empty(),
-            }
+            return _empty_batch()
         manager_index = next(
             (i for i, m in enumerate(managers_sorted) if m.id == manager.id),
             0,
@@ -60,13 +59,7 @@ async def batch_list_getter_impl(
         try:
             contacts = await batch_service.get_batch(last_contact_id=start_id)
         except BatchExhaustedError:
-            return {
-                "contacts": [],
-                "count": 0,
-                "is_empty": True,
-                "all_processed": False,
-                "batch_empty": ManagerTemplates.batch_empty(),
-            }
+            return _empty_batch()
         batch = [BatchEntry(contact_id=c.id, call_state=None) for c in contacts]
         dialog_data["batch"] = batch
         dialog_data["last_contact_id"] = contacts[-1].id
@@ -128,20 +121,6 @@ async def on_contact_selected(
     await dialog_manager.switch_to(ManagerSG.contact_card)
 
 
-async def on_new_batch_impl(
-    *,
-    batch_service: BatchFetcher,
-    dialog_data: dict[str, Any],
-) -> None:
-    """Fetch next circular batch and update FSM."""
-    last_id: int = dialog_data["last_contact_id"]
-    contacts = await batch_service.get_batch(last_contact_id=last_id)
-    dialog_data["batch"] = [
-        BatchEntry(contact_id=c.id, call_state=None) for c in contacts
-    ]
-    dialog_data["last_contact_id"] = contacts[-1].id
-
-
 @inject
 async def on_new_batch(
     _callback: CallbackQuery,
@@ -149,11 +128,13 @@ async def on_new_batch(
     dialog_manager: DialogManager,
     batch_service: FromDishka[BatchFetcher],
 ) -> None:
-    """DI-wired on_click for new batch button."""
-    await on_new_batch_impl(
-        batch_service=batch_service,
-        dialog_data=dialog_manager.dialog_data,
-    )
+    """Fetch next circular batch and update FSM."""
+    last_id: int = dialog_manager.dialog_data["last_contact_id"]
+    contacts = await batch_service.get_batch(last_contact_id=last_id)
+    dialog_manager.dialog_data["batch"] = [
+        BatchEntry(contact_id=c.id, call_state=None) for c in contacts
+    ]
+    dialog_manager.dialog_data["last_contact_id"] = contacts[-1].id
 
 
 batch_list_select: Select[dict[str, object]] = Select(

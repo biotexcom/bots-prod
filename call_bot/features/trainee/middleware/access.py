@@ -33,6 +33,13 @@ class ManagerAccessMiddleware(BaseMiddleware):
             ttl=_DAY_SECONDS,
         )
 
+    async def _deny(self, user_id: int, event: Message, text: str, reason: str) -> None:
+        """Send one-time denial reply and cache the user."""
+        if user_id not in self._denied:
+            await event.answer(text)
+            self._denied[user_id] = None
+            logger.info("access_denied", user_id=user_id, reason=reason)
+
     async def __call__(
         self,
         handler: Callable[[TelegramObject, dict[str, Any]], Awaitable[Any]],
@@ -55,17 +62,12 @@ class ManagerAccessMiddleware(BaseMiddleware):
             manager = await reader.get_by_telegram_id(user.id)
 
         if manager is None:
-            if user.id not in self._denied:
-                await event.answer(ManagerTemplates.no_access())
-                self._denied[user.id] = None
-                logger.info("access_denied", user_id=user.id, reason="not_found")
+            await self._deny(user.id, event, ManagerTemplates.no_access(), "not_found")
             return None
 
         if not manager.is_active:
-            if user.id not in self._denied:
-                await event.answer(ManagerTemplates.deactivated())
-                self._denied[user.id] = None
-                logger.info("access_denied", user_id=user.id, reason="deactivated")
+            text = ManagerTemplates.deactivated()
+            await self._deny(user.id, event, text, "deactivated")
             return None
 
         data["trainee"] = manager

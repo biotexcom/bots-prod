@@ -37,9 +37,16 @@ _INT_RANGES: dict[str, tuple[int, int]] = {
     "children_count": (0, 20),
 }
 
-_BLOOD_TYPE_VALUES: frozenset[str] = frozenset(BloodType)
-_CITY_VALUES: frozenset[str] = frozenset(City)
-_CESAREAN_COUNT_VALUES: frozenset[str] = frozenset(CesareanCount)
+_ENUM_VALIDATORS: dict[str, frozenset[str]] = {
+    "blood_type": frozenset(BloodType),
+    "city": frozenset(City),
+    "cesarean_count": frozenset(CesareanCount),
+}
+
+_STR_MAX_LEN: dict[str, int] = {
+    "name": 100,
+    "source": 20,
+}
 
 _CSV_HINT = (
     "\nФормат CSV:\n"
@@ -205,54 +212,24 @@ def _validate_rows(
                 record[col] = int_val
                 continue
 
-            # Check 17: blood_type
-            if col == "blood_type":
-                if value not in _BLOOD_TYPE_VALUES:
+            # Checks 17-19: enum fields (blood_type, city, cesarean_count)
+            if col in _ENUM_VALIDATORS:
+                allowed = _ENUM_VALIDATORS[col]
+                if value not in allowed:
                     raise _error(
-                        f'Строка {row_num}: blood_type "{value}" — '
-                        f"допустимо: {', '.join(sorted(_BLOOD_TYPE_VALUES))}",
+                        f'Строка {row_num}: {col} "{value}" — '
+                        f"допустимо: {', '.join(sorted(allowed))}",
                         row=row_num,
                     )
                 record[col] = value
                 continue
 
-            # Check 18: city
-            if col == "city":
-                if value not in _CITY_VALUES:
+            # Checks 20-21: string length fields (name, source)
+            if col in _STR_MAX_LEN:
+                max_len = _STR_MAX_LEN[col]
+                if len(value) > max_len:
                     raise _error(
-                        f'Строка {row_num}: city "{value}" — '
-                        f"допустимо: {', '.join(sorted(_CITY_VALUES))}",
-                        row=row_num,
-                    )
-                record[col] = value
-                continue
-
-            # Check 19: cesarean_count
-            if col == "cesarean_count":
-                if value not in _CESAREAN_COUNT_VALUES:
-                    raise _error(
-                        f'Строка {row_num}: cesarean_count "{value}" — '
-                        f"допустимо: {', '.join(sorted(_CESAREAN_COUNT_VALUES))}",
-                        row=row_num,
-                    )
-                record[col] = value
-                continue
-
-            # Check 20: name length
-            if col == "name":
-                if len(value) > 100:
-                    raise _error(
-                        f"Строка {row_num}: name — максимум 100 символов",
-                        row=row_num,
-                    )
-                record[col] = value
-                continue
-
-            # Check 21: source length
-            if col == "source":
-                if len(value) > 20:
-                    raise _error(
-                        f"Строка {row_num}: source — максимум 20 символов",
+                        f"Строка {row_num}: {col} — максимум {max_len} символов",
                         row=row_num,
                     )
                 record[col] = value

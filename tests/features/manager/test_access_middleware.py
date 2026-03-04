@@ -5,6 +5,7 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from aiogram.enums import ChatType
 from aiogram.types import Message
 from dishka.integrations.aiogram import CONTAINER_NAME
 
@@ -39,6 +40,7 @@ def _make_message(user_id: int) -> MagicMock:
     msg.from_user.id = user_id
     msg.chat = MagicMock()
     msg.chat.id = user_id
+    msg.chat.type = ChatType.PRIVATE
     msg.message_id = 100
     msg.answer = AsyncMock()
     msg.bot = MagicMock()

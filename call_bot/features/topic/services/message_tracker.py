@@ -1,7 +1,7 @@
-"""MessageTracker — protocols + FSM implementation for message ID tracking."""
+"""MessageTracker — FSM implementation for message ID tracking."""
 
 import contextlib
-from typing import Any, Protocol, runtime_checkable
+from typing import Any
 
 import structlog
 from aiogram import Bot
@@ -9,35 +9,6 @@ from aiogram.exceptions import TelegramAPIError
 from aiogram.fsm.context import FSMContext
 
 logger = structlog.get_logger(__name__)
-
-
-@runtime_checkable
-class BulkMessageTracker(Protocol):
-    """Bulk message tracking — track IDs and delete all at once."""
-
-    async def track(self, message_id: int) -> None: ...
-
-    async def send_and_track(
-        self,
-        bot: Bot,
-        chat_id: int,
-        text: str,
-        *,
-        message_thread_id: int | None = None,
-        **kwargs: Any,
-    ) -> int: ...
-
-    async def clear_all(self, bot: Bot, chat_id: int) -> int: ...
-
-
-@runtime_checkable
-class NamedMessageTracker(Protocol):
-    """Named message tracking — store/retrieve/delete individual messages by name."""
-
-    async def track_named(self, name: str, message_id: int) -> None: ...
-    async def get_named(self, name: str) -> int | None: ...
-    async def delete_named(self, name: str, bot: Bot, *, chat_id: int) -> None: ...
-
 
 _BULK_KEY = "tracked_msg_ids"
 _NAMED_PREFIX = "named_msg:"

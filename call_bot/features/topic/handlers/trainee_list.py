@@ -195,6 +195,32 @@ async def _clear_trainee_fsm(
         )
 
 
+async def _edit_or_send(
+    tracker: FSMMessageTracker,
+    bot: Bot,
+    chat_id: int,
+    text: str,
+    kb: InlineKeyboardMarkup,
+    name: str,
+    *,
+    message_thread_id: int | None = None,
+) -> None:
+    """Edit existing named message, or send new + track."""
+    msg_id = await tracker.get_named(name)
+    if msg_id:
+        try:
+            await bot.edit_message_text(
+                text, chat_id=chat_id, message_id=msg_id, reply_markup=kb
+            )
+            return
+        except TelegramAPIError:
+            pass
+    sent = await bot.send_message(
+        chat_id, text, reply_markup=kb, message_thread_id=message_thread_id
+    )
+    await tracker.track_named(name, sent.message_id)
+
+
 async def _refresh_list(
     tracker: FSMMessageTracker,
     bot: Bot,
@@ -282,32 +308,15 @@ def create_router() -> Router:
         text = build_card_text(manager)
         kb = build_card_keyboard(manager, page=callback_data.page)
         tracker = FSMMessageTracker(state)
-        card_msg_id = await tracker.get_named(_CARD)
-
-        if card_msg_id:
-            try:
-                await callback.bot.edit_message_text(
-                    text,
-                    chat_id=msg.chat.id,
-                    message_id=card_msg_id,
-                    reply_markup=kb,
-                )
-            except TelegramAPIError:
-                sent = await callback.bot.send_message(
-                    msg.chat.id,
-                    text,
-                    reply_markup=kb,
-                    message_thread_id=msg.message_thread_id,
-                )
-                await tracker.track_named(_CARD, sent.message_id)
-        else:
-            sent = await callback.bot.send_message(
-                msg.chat.id,
-                text,
-                reply_markup=kb,
-                message_thread_id=msg.message_thread_id,
-            )
-            await tracker.track_named(_CARD, sent.message_id)
+        await _edit_or_send(
+            tracker,
+            callback.bot,
+            msg.chat.id,
+            text,
+            kb,
+            _CARD,
+            message_thread_id=msg.message_thread_id,
+        )
 
         await callback.answer()
 

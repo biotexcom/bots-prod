@@ -16,6 +16,26 @@ from call_bot.errors import (
 logger = structlog.get_logger(__name__)
 
 
+def _handle_api_error(
+    response: httpx.Response,
+    *,
+    sip: str,
+    number: str,
+) -> None:
+    """Map Unitalk error response to domain exception."""
+    data: dict[str, Any] = response.json()
+    message = data.get("message", "")
+
+    if message == "Sip not found":
+        raise SipNotFoundError(sip=sip)
+    if message == "Sip not ready":
+        raise SipNotReadyError(sip=sip)
+    if message == "Wrong phone":
+        raise WrongPhoneError(phone=number)
+
+    raise UnitalkError(message or f"Unitalk API error: {response.status_code}")
+
+
 class UnitalkService:
     """Initiates calls via Unitalk directCall API."""
 
@@ -67,26 +87,6 @@ class UnitalkService:
             response.raise_for_status()
 
         if response.status_code >= 400:
-            self._handle_api_error(response, sip=sip, number=number)
+            _handle_api_error(response, sip=sip, number=number)
 
         logger.info("call_initiated", sip=sip, meta=meta)
-
-    def _handle_api_error(
-        self,
-        response: httpx.Response,
-        *,
-        sip: str,
-        number: str,
-    ) -> None:
-        """Map Unitalk error response to domain exception."""
-        data: dict[str, Any] = response.json()
-        message = data.get("message", "")
-
-        if message == "Sip not found":
-            raise SipNotFoundError(sip=sip)
-        if message == "Sip not ready":
-            raise SipNotReadyError(sip=sip)
-        if message == "Wrong phone":
-            raise WrongPhoneError(phone=number)
-
-        raise UnitalkError(message or f"Unitalk API error: {response.status_code}")
