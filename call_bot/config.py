@@ -30,9 +30,9 @@ class Settings(BaseSettings):
     supabase_url: str
     supabase_key: str
 
-    # Owner group (topic for admin commands)
-    owner_group_id: int
-    owner_thread_id: int
+    # Owner group (topic for admin commands, optional in production)
+    owner_group_id: int | None = None
+    owner_thread_id: int | None = None
 
     # Redis (FSM storage + webhook results)
     redis_url: str = ""
@@ -41,7 +41,7 @@ class Settings(BaseSettings):
     unitalk_api_url: str = ""
     unitalk_api_token: str = ""
     unitalk_webhook_secret: str = ""
-    webhook_port: int
+    webhook_port: int = 8080
 
     # ngrok dev tunnel (auto-exposes webhook_port to internet)
     ngrok_auth_token: str | None = None

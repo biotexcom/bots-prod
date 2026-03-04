@@ -10,9 +10,12 @@ from call_bot.features.topic.templates import TopicTemplates
 logger = structlog.get_logger(__name__)
 
 
-async def provide_menu(bot: Bot) -> int:
+async def provide_menu(bot: Bot) -> int | None:
     """Send the topic menu to the configured forum topic. Returns sent message_id."""
     settings = get_settings()
+    if settings.owner_group_id is None or settings.owner_thread_id is None:
+        logger.info("topic_menu_skipped", reason="owner_group not configured")
+        return None
     keyboard = build_menu_keyboard()
     sent = await bot.send_message(
         chat_id=settings.owner_group_id,
