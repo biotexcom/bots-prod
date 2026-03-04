@@ -1,5 +1,6 @@
 """Manager management flow — sub-router for topic feature."""
 
+import asyncio
 import contextlib
 import math
 
@@ -29,18 +30,26 @@ _CARD = "mgr_card"
 # ── Pure functions (testable) ────────────────────────────────────
 
 
-def build_list_text(managers: list[Manager], page: int) -> str:
-    """Build text for manager list message."""
-    if not managers:
-        return TopicTemplates.manager_list_empty()
-
-    total_pages = math.ceil(len(managers) / _PAGE_SIZE)
+def _page_slice(
+    managers: list[Manager], page: int
+) -> tuple[list[tuple[int, Manager, str]], int]:
+    """Compute page data: [(index, manager, display_name), ...] and total_pages."""
+    total_pages = math.ceil(len(managers) / _PAGE_SIZE) if managers else 1
     start = page * _PAGE_SIZE
     page_managers = managers[start : start + _PAGE_SIZE]
+    items = [
+        (i, m, TopicTemplates.format_name(name=m.name, real_name=m.real_name))
+        for i, m in enumerate(page_managers, start=start + 1)
+    ]
+    return items, total_pages
 
+
+def _build_text(
+    items: list[tuple[int, Manager, str]], page: int, total_pages: int
+) -> str:
+    """Build text from pre-computed page items."""
     lines = [TopicTemplates.manager_list_header(page=page + 1, total_pages=total_pages)]
-    for i, m in enumerate(page_managers, start=start + 1):
-        display_name = TopicTemplates.format_name(name=m.name, real_name=m.real_name)
+    for i, m, display_name in items:
         lines.append(
             TopicTemplates.manager_list_item(
                 index=i,
@@ -52,15 +61,12 @@ def build_list_text(managers: list[Manager], page: int) -> str:
     return "\n".join(lines)
 
 
-def build_list_keyboard(managers: list[Manager], page: int) -> InlineKeyboardMarkup:
-    """Build inline keyboard for manager list."""
-    total_pages = math.ceil(len(managers) / _PAGE_SIZE) if managers else 1
-    start = page * _PAGE_SIZE
-    page_managers = managers[start : start + _PAGE_SIZE]
-
+def _build_keyboard(
+    items: list[tuple[int, Manager, str]], page: int, total_pages: int
+) -> InlineKeyboardMarkup:
+    """Build keyboard from pre-computed page items."""
     rows: list[list[InlineKeyboardButton]] = []
-    for i, m in enumerate(page_managers, start=start + 1):
-        display_name = TopicTemplates.format_name(name=m.name, real_name=m.real_name)
+    for i, m, display_name in items:
         rows.append(
             [
                 InlineKeyboardButton(
@@ -84,6 +90,22 @@ def build_list_keyboard(managers: list[Manager], page: int) -> InlineKeyboardMar
         rows.append(nav_buttons)
 
     return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def build_list_page(
+    managers: list[Manager], page: int
+) -> tuple[str, InlineKeyboardMarkup]:
+    """Build text + keyboard for manager list (single pass over page data)."""
+    if not managers:
+        return (
+            TopicTemplates.manager_list_empty(),
+            InlineKeyboardMarkup(inline_keyboard=[]),
+        )
+    items, total_pages = _page_slice(managers, page)
+    return (
+        _build_text(items, page, total_pages),
+        _build_keyboard(items, page, total_pages),
+    )
 
 
 def build_card_text(manager: Manager) -> str:
@@ -156,14 +178,21 @@ async def _clear_trainee_fsm(
     intent_ids: list[str] = stack_data.get("intents", [])
     await storage.set_data(stack_key, data={})
 
-    for intent_id in intent_ids:
-        ctx_key = StorageKey(
-            bot_id=bot_id,
-            chat_id=telegram_id,
-            user_id=telegram_id,
-            destiny=f"aiogd:context:{intent_id}",
+    if intent_ids:
+        await asyncio.gather(
+            *(
+                storage.set_data(
+                    StorageKey(
+                        bot_id=bot_id,
+                        chat_id=telegram_id,
+                        user_id=telegram_id,
+                        destiny=f"aiogd:context:{intent_id}",
+                    ),
+                    data={},
+                )
+                for intent_id in intent_ids
+            )
         )
-        await storage.set_data(ctx_key, data={})
 
 
 async def _refresh_list(
@@ -176,8 +205,7 @@ async def _refresh_list(
     """Edit the list message with fresh data."""
     list_msg_id = await tracker.get_named(_LIST)
     if list_msg_id:
-        text = build_list_text(managers, page=page)
-        kb = build_list_keyboard(managers, page=page)
+        text, kb = build_list_page(managers, page=page)
         with contextlib.suppress(TelegramAPIError):
             await bot.edit_message_text(
                 text, chat_id=chat_id, message_id=list_msg_id, reply_markup=kb
@@ -204,8 +232,7 @@ def create_router() -> Router:
         assert callback.bot is not None
 
         managers = await manager_reader.get_all()
-        text = build_list_text(managers, page=0)
-        kb = build_list_keyboard(managers, page=0)
+        text, kb = build_list_page(managers, page=0)
 
         tracker = FSMMessageTracker(state)
         sent = await callback.bot.send_message(
@@ -229,8 +256,7 @@ def create_router() -> Router:
         assert isinstance(msg, Message)
 
         managers = await manager_reader.get_all()
-        text = build_list_text(managers, page=callback_data.page)
-        kb = build_list_keyboard(managers, page=callback_data.page)
+        text, kb = build_list_page(managers, page=callback_data.page)
 
         await msg.edit_text(text, reply_markup=kb)
         await callback.answer()

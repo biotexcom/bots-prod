@@ -6,6 +6,7 @@ from typing import Any
 import structlog
 from aiogram import BaseMiddleware
 from aiogram.types import CallbackQuery, Message, TelegramObject
+from cachetools import TTLCache
 from dishka import AsyncContainer
 from dishka.integrations.aiogram import CONTAINER_NAME
 
@@ -17,6 +18,8 @@ from call_bot.repositories.protocols import ManagerAuthChecker
 
 logger = structlog.get_logger(__name__)
 
+_DAY_SECONDS = 86400
+
 
 class TopicAccessMiddleware(BaseMiddleware):
     """Restricts handler execution to owner in the configured forum topic.
@@ -26,6 +29,12 @@ class TopicAccessMiddleware(BaseMiddleware):
     - Non-owner CallbackQuery -> popup alert "no access"
     - Owner -> call handler normally
     """
+
+    def __init__(self) -> None:
+        self._denied: TTLCache[int, None] = TTLCache(
+            maxsize=10_000,
+            ttl=_DAY_SECONDS,
+        )
 
     async def __call__(
         self,
@@ -59,8 +68,11 @@ class TopicAccessMiddleware(BaseMiddleware):
         if thread_id != settings.owner_thread_id:
             return None
 
-        # Check owner role via DB
+        # Check owner role via DB (cached denial for non-owners)
         if user_id is None:
+            return None
+
+        if user_id in self._denied:
             return None
 
         container: AsyncContainer = data[CONTAINER_NAME]
@@ -84,6 +96,8 @@ class TopicAccessMiddleware(BaseMiddleware):
                     event.chat.id,
                     [event.message_id, reply.message_id],
                 )
+            self._denied[user_id] = None
+            logger.info("topic_access_denied", user_id=user_id)
             return None
 
         return await handler(event, data)

@@ -189,3 +189,65 @@ class TestTopicAccessMiddleware:
         cb.answer.assert_called_once()
         call_kwargs = cb.answer.call_args
         assert call_kwargs[1].get("show_alert") is True or (len(call_kwargs[0]) > 0)
+
+    @pytest.mark.asyncio
+    async def test_denied_user_cached_skips_db(
+        self, handler: AsyncMock, reader: AsyncMock
+    ) -> None:
+        """Second request from denied user skips DB lookup entirely."""
+        mw = TopicAccessMiddleware()
+        data = _make_data(reader)
+
+        with (
+            patch(
+                "call_bot.features.topic.middleware.topic_access.get_settings",
+                return_value=_make_settings(),
+            ),
+            patch(
+                "call_bot.features.topic.middleware.topic_access.schedule_delete",
+            ),
+        ):
+            msg1 = _make_message(
+                chat_id=OWNER_GROUP_ID,
+                thread_id=OWNER_THREAD_ID,
+                user_id=NON_OWNER_TG_ID,
+            )
+            await mw(handler, msg1, data)
+            assert reader.get_by_telegram_id.call_count == 1
+
+            msg2 = _make_message(
+                chat_id=OWNER_GROUP_ID,
+                thread_id=OWNER_THREAD_ID,
+                user_id=NON_OWNER_TG_ID,
+            )
+            await mw(handler, msg2, data)
+            # Second call skipped DB — still 1 call total
+            assert reader.get_by_telegram_id.call_count == 1
+
+    @pytest.mark.asyncio
+    async def test_owner_not_cached(
+        self, handler: AsyncMock, reader: AsyncMock
+    ) -> None:
+        """Owner is never added to denied cache."""
+        reader.get_by_telegram_id.return_value = _make_owner()
+        mw = TopicAccessMiddleware()
+        data = _make_data(reader)
+
+        with patch(
+            "call_bot.features.topic.middleware.topic_access.get_settings",
+            return_value=_make_settings(),
+        ):
+            msg1 = _make_message(
+                chat_id=OWNER_GROUP_ID,
+                thread_id=OWNER_THREAD_ID,
+                user_id=OWNER_TG_ID,
+            )
+            await mw(handler, msg1, data)
+            msg2 = _make_message(
+                chat_id=OWNER_GROUP_ID,
+                thread_id=OWNER_THREAD_ID,
+                user_id=OWNER_TG_ID,
+            )
+            await mw(handler, msg2, data)
+            # Owner always goes to DB
+            assert reader.get_by_telegram_id.call_count == 2

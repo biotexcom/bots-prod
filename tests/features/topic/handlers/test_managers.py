@@ -18,8 +18,7 @@ from call_bot.features.topic.callbacks import ManagerActionCallback, TopicMenuCa
 from call_bot.features.topic.handlers.trainee_list import (
     build_card_keyboard,
     build_card_text,
-    build_list_keyboard,
-    build_list_text,
+    build_list_page,
 )
 from call_bot.models.enums import ManagerRole
 from call_bot.models.manager import Manager
@@ -71,70 +70,65 @@ def _make_manager(
 # ── Pure function tests ─────────────────────────────────────────
 
 
-class TestBuildListText:
-    def test_empty_list(self) -> None:
-        text = build_list_text([], page=0)
+class TestBuildListPage:
+    def test_empty_list_text(self) -> None:
+        text, _kb = build_list_page([], page=0)
         assert "Список пуст" in text
 
-    def test_single_manager(self) -> None:
+    def test_empty_list_keyboard(self) -> None:
+        _text, kb = build_list_page([], page=0)
+        assert len(kb.inline_keyboard) == 0
+
+    def test_single_manager_text(self) -> None:
         managers = [_make_manager()]
-        text = build_list_text(managers, page=0)
+        text, _kb = build_list_page(managers, page=0)
         assert "Иванова А.П." in text
         assert "✅" in text
 
-    def test_inactive_manager(self) -> None:
+    def test_inactive_manager_text(self) -> None:
         managers = [_make_manager(is_active=False)]
-        text = build_list_text(managers, page=0)
+        text, _kb = build_list_page(managers, page=0)
         assert "❌" in text
 
     def test_pagination_header(self) -> None:
         managers = [_make_manager(manager_id=i, telegram_id=i) for i in range(15)]
-        text = build_list_text(managers, page=0)
+        text, _kb = build_list_page(managers, page=0)
         assert "стр. 1/2" in text
 
-    def test_second_page(self) -> None:
+    def test_second_page_text(self) -> None:
         managers = [_make_manager(manager_id=i, telegram_id=i) for i in range(15)]
-        text = build_list_text(managers, page=1)
+        text, _kb = build_list_page(managers, page=1)
         assert "стр. 2/2" in text
-        # Should show items 11-15
         assert "11." in text
 
-
-class TestBuildListKeyboard:
     def test_buttons_for_each_manager(self) -> None:
         managers = [
             _make_manager(manager_id=1),
             _make_manager(manager_id=2, telegram_id=222),
         ]
-        kb = build_list_keyboard(managers, page=0)
-        # 2 manager buttons, no pagination
+        _text, kb = build_list_page(managers, page=0)
         assert len(kb.inline_keyboard) == 2
 
     def test_no_pagination_single_page(self) -> None:
         managers = [_make_manager()]
-        kb = build_list_keyboard(managers, page=0)
-        assert len(kb.inline_keyboard) == 1  # just the manager button
+        _text, kb = build_list_page(managers, page=0)
+        assert len(kb.inline_keyboard) == 1
 
     def test_pagination_arrows(self) -> None:
         managers = [_make_manager(manager_id=i, telegram_id=i) for i in range(15)]
-        kb = build_list_keyboard(managers, page=0)
-        # 10 manager buttons + 1 pagination row
+        _text, kb = build_list_page(managers, page=0)
         assert len(kb.inline_keyboard) == 11
         nav_row = kb.inline_keyboard[-1]
-        assert len(nav_row) == 1  # only forward arrow on page 0
+        assert len(nav_row) == 1
         assert "▶️" in nav_row[0].text
 
     def test_both_arrows_middle_page(self) -> None:
         managers = [_make_manager(manager_id=i, telegram_id=i) for i in range(25)]
-        kb = build_list_keyboard(managers, page=1)
+        _text, kb = build_list_page(managers, page=1)
         nav_row = kb.inline_keyboard[-1]
         assert len(nav_row) == 2
         assert "◀️" in nav_row[0].text
         assert "▶️" in nav_row[1].text
-
-    def test_empty_list(self) -> None:
-        kb = build_list_keyboard([], page=0)
-        assert len(kb.inline_keyboard) == 0
 
 
 class TestBuildCardText:

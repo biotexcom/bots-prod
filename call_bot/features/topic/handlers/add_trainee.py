@@ -68,7 +68,7 @@ def create_router() -> Router:
             )
             return
 
-        bot_me = await message.bot.get_me()
+        bot_me = await message.bot.me()
         bot_username = bot_me.username or ""
         await state.set_state(None)
 
