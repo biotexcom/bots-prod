@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     unitalk_api_token: str = ""
     unitalk_webhook_secret: str = ""
     webhook_port: int = 8080
+    owner_telegram_id: int | None = None
+    trainee_telegram_id: int | None = None
+    trainee_sip_line: str | None = None
 
 
 @lru_cache

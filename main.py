@@ -1,11 +1,13 @@
 """Call-bot entry point — wires all components and starts polling."""
 
 import asyncio
+import contextlib
 
 import structlog
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
+from aiogram.exceptions import TelegramAPIError
 from aiogram.fsm.storage.base import BaseStorage, DefaultKeyBuilder
 from aiogram.fsm.storage.redis import RedisStorage
 from aiogram.fsm.strategy import FSMStrategy
@@ -14,12 +16,13 @@ from aiogram_dialog import setup_dialogs
 from dishka import make_async_container
 from dishka.integrations.aiogram import setup_dishka
 
-from call_bot.config import get_settings
+from call_bot.config import Settings, get_settings
 from call_bot.features import auto_discover
 from call_bot.features.topic.provide_menu import provide_menu
 from call_bot.logging_config import setup_logging
 from call_bot.middleware import get_global_middleware
 from call_bot.providers import get_all_providers
+from call_bot.services.dev_bootstrap import DevBootstrapService, ManagerSeed
 from call_bot.services.webhook_result_store import WebhookResultStore
 from call_bot.templates.bot_description import BotDescriptionTemplates
 from call_bot.webhook.server import create_webhook_app, run_webhook_server
@@ -40,6 +43,29 @@ async def _setup_bot_info(bot: Bot) -> None:
             BotCommand(command="help", description=BotDescriptionTemplates.cmd_help()),
         ]
     )
+
+
+def _build_manager_seeds(settings: Settings) -> list[ManagerSeed]:
+    """Build seed list from env variables. Empty if no IDs configured."""
+    seeds: list[ManagerSeed] = []
+    if settings.owner_telegram_id:
+        seeds.append(
+            ManagerSeed(
+                telegram_id=settings.owner_telegram_id,
+                name="Owner",
+                role="owner",
+            )
+        )
+    if settings.trainee_telegram_id:
+        seeds.append(
+            ManagerSeed(
+                telegram_id=settings.trainee_telegram_id,
+                name="Trainee",
+                role="trainee",
+                sip_line=settings.trainee_sip_line,
+            )
+        )
+    return seeds
 
 
 def create_dp(storage: BaseStorage | None = None) -> Dispatcher:
@@ -89,11 +115,27 @@ async def main() -> None:
         result_store=result_store,
     )
 
+    seeds = _build_manager_seeds(settings)
+    bootstrap: DevBootstrapService | None = None
+    menu_msg_id: int | None = None
+
     async def _on_startup() -> None:
-        await provide_menu(bot)
+        nonlocal bootstrap, menu_msg_id
+        if seeds:
+            bootstrap = await container.get(DevBootstrapService)
+            await bootstrap.seed_managers(seeds)
+        menu_msg_id = await provide_menu(bot)
         await _setup_bot_info(bot)
 
+    async def _on_shutdown() -> None:
+        if bootstrap:
+            await bootstrap.cleanup_managers()
+        if menu_msg_id:
+            with contextlib.suppress(TelegramAPIError):
+                await bot.delete_message(settings.owner_group_id, menu_msg_id)
+
     dp.startup.register(_on_startup)
+    dp.shutdown.register(_on_shutdown)
 
     # Start webhook server (non-blocking), then run polling (blocking)
     webhook_runner = await run_webhook_server(webhook_app, port=settings.webhook_port)

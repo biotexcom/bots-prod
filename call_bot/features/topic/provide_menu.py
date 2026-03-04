@@ -10,11 +10,11 @@ from call_bot.features.topic.templates import TopicTemplates
 logger = structlog.get_logger(__name__)
 
 
-async def provide_menu(bot: Bot) -> None:
-    """Send the topic menu to the configured forum topic."""
+async def provide_menu(bot: Bot) -> int:
+    """Send the topic menu to the configured forum topic. Returns sent message_id."""
     settings = get_settings()
     keyboard = build_menu_keyboard()
-    await bot.send_message(
+    sent = await bot.send_message(
         chat_id=settings.owner_group_id,
         text=TopicTemplates.menu_header(),
         reply_markup=keyboard,
@@ -24,4 +24,6 @@ async def provide_menu(bot: Bot) -> None:
         "topic_menu_sent",
         group_id=settings.owner_group_id,
         thread_id=settings.owner_thread_id,
+        message_id=sent.message_id,
     )
+    return sent.message_id
