@@ -360,3 +360,45 @@
 - **596 tests pass** (11 new DevLoadService tests), 18 pre-existing failures unchanged
 - Ruff: clean. Mypy: clean. Bandit: 0 findings. Radon: average A (1.79)
 - Commit: fcfecb6
+
+## Performance Audit + Config Cleanup (dd2d13c)
+**Date:** 2026-03-04
+**Goal:** Full `/perf` audit of all 70+ production files. Found and fixed 4 performance issues. Made `owner_group_id`/`owner_thread_id` optional for flexible deployment.
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `call_bot/features/topic/handlers/add_trainee.py` | `await message.bot.get_me()` → `await message.bot.me()`. Was making HTTP API call to Telegram on every manager ID entry to get bot username. `bot.me()` uses aiogram's internal cache after first call — eliminates redundant network round-trip |
+| `call_bot/features/topic/middleware/topic_access.py` | Added `TTLCache[int, None](maxsize=10_000, ttl=86400)` for denied non-owner users. Before: every message from non-owner in topic triggered DB query via `ManagerAuthChecker.get_by_telegram_id()`. After: first denial goes to DB + caches user_id for 24h, subsequent requests return early without DB. Same pattern as `ManagerAccessMiddleware` in `trainee/middleware/access.py`. Added `cachetools.TTLCache` import |
+| `call_bot/features/topic/handlers/trainee_list.py` | Extracted `_page_slice(managers, page)` → returns `[(index, Manager, display_name), ...]` + `total_pages`. Before: `build_list_text()` and `build_list_keyboard()` each independently computed page slice and called `TopicTemplates.format_name()` per manager (double work). After: `build_list_page(managers, page)` calls `_page_slice()` once, passes pre-computed items to `_build_text()` and `_build_keyboard()`. All callers (`on_managers`, `on_manager_page`, `_refresh_list`) updated to use `build_list_page()` returning `tuple[str, InlineKeyboardMarkup]`. Also: `_clear_trainee_fsm()` sequential `for intent_id: await storage.set_data()` → `asyncio.gather()` for parallel Redis calls |
+| `call_bot/config.py` | `owner_group_id: int` → `owner_group_id: int \| None = None`, `owner_thread_id: int` → `owner_thread_id: int \| None = None`, `webhook_port: int` → `webhook_port: int = 8080`. Allows running bot without topic feature configured |
+| `call_bot/features/topic/provide_menu.py` | `provide_menu()` return type `int` → `int \| None`. Added early return `None` when `owner_group_id` or `owner_thread_id` is None — skips menu send gracefully |
+| `.env.example` | Complete rewrite with all current settings, grouped by feature, commented optional fields |
+| `tests/features/topic/handlers/test_managers.py` | `TestBuildListText` + `TestBuildListKeyboard` (11 tests) → `TestBuildListPage` (10 tests). Updated imports: `build_list_text, build_list_keyboard` → `build_list_page`. All assertions adapted to `text, kb = build_list_page(managers, page)` tuple unpacking |
+| `tests/features/topic/test_topic_access.py` | Added 2 tests: `test_denied_user_cached_skips_db` — verifies second request from same non-owner skips DB (call_count stays at 1). `test_owner_not_cached` — verifies owner always goes to DB (call_count == 2 after 2 requests) |
+### How It Works
+**TTLCache in TopicAccessMiddleware:**
+1. Non-owner sends message → middleware checks `user_id in self._denied` → miss → DB query → denied → `self._denied[user_id] = None` + log
+2. Same user sends again → `user_id in self._denied` → hit → `return None` immediately (no DB, no reply, no schedule_delete)
+3. TTL 24h → cache entry expires → next request goes to DB again
+**build_list_page single-pass:**
+1. `_page_slice()` computes slice + display names once → `[(1, Manager, "Иванова А.П."), ...]`
+2. `_build_text()` and `_build_keyboard()` receive pre-computed items — no redundant `format_name()` calls
+3. `build_list_page()` returns `(text, keyboard)` tuple — callers destructure in one line
+**Parallel FSM clear:**
+1. `_clear_trainee_fsm()` clears base FSM key + stack key sequentially (dependent on stack_data read)
+2. Intent context keys are independent → `asyncio.gather()` clears all in parallel
+### Audit Summary
+| Category | Files scanned | Findings |
+|----------|--------------|----------|
+| Ruff PERF | 70+ | 0 |
+| Anti-patterns | 70+ | 1 (bot.get_me) |
+| Data structures | 70+ | 0 |
+| Caching | 70+ | 1 (TopicAccessMiddleware) |
+| Materialization | 70+ | 1 (double format_name) |
+| Async | 70+ | 1 (sequential Redis) |
+Codebase already well-optimized: `__slots__` on all services/repos, `frozenset` for membership, `set` for dedup, keyset pagination, bulk inserts.
+### Test Results
+- **20 tests pass** (10 build_list_page + 3 card + 7 topic_access including 2 new TTLCache tests)
+- 6 integration tests skipped (pre-existing MockTelegramBot failure unrelated to changes)
+- Ruff: clean. Mypy: clean
+- Commits: 50a2393 (config), dd2d13c (perf fixes)

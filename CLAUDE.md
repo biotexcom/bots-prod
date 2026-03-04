@@ -18,6 +18,7 @@ Then write the plan applying this knowledge. The plan must produce optimized cod
 4. `/audit` — audit: complexity, dead code, security, typing, error handling
 5. `/commit` — commit the result
 6. `/progress` — update PROGRESS.md
+
 **Minimal cycle** — for small fixes (typo, template, config):
 1. `/lint` — ruff + mypy + PyCharm diagnostics, fix all issues
 2. `/test` — run tests, fix failures
