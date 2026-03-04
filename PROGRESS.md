@@ -1,82 +1,5 @@
 # Progress
-*(Phases 1–16 archived — see git history for details)*
-
-## Phase 17: Infrastructure — RedisStorage + Config + DB Migration
-**Date:** 2026-03-03
-**Goal:** Prepare infrastructure for Unitalk integration — persistent FSM storage (Redis), Unitalk config fields, `sip_line` column on managers table. No new services or features — groundwork only.
-### Created Files
-
-| File | Purpose |
-|------|---------|
-| `supabase/migrations/20260302160000_add_sip_line.sql` | `ALTER TABLE public.managers ADD COLUMN IF NOT EXISTS sip_line text` — pushed to both prod and test DBs via `supabase db push` |
-| `docs/plans/2026-03-02-phase17-infrastructure.md` | Implementation plan for Phase 17 |
-| `docs/call-bot-unitalk-changes.md` | Unitalk integration spec (Phases 17–22) |
-### Changed Files
-
-| File | What changed |
-|------|-------------|
-| `pyproject.toml` | Added `redis>=5.0.0` dependency (installed redis 7.2.1) |
-| `call_bot/config.py` | Added 4 fields to `Settings`: `redis_url: str = "redis://localhost:6379/0"`, `unitalk_api_url: str = "https://api.unitalk.cloud/api"`, `unitalk_api_token: str = ""`, `unitalk_webhook_secret: str = ""` |
-| `call_bot/models/manager.py` | Added `sip_line: str \| None = None` field to `Manager` model (between `is_active` and `created_at`) |
-| `main.py` | `MemoryStorage` → `RedisStorage`. Import `BaseStorage` + `RedisStorage`. `create_dp(storage: BaseStorage \| None = None)` — defaults to `RedisStorage.from_url(get_settings().redis_url)`, accepts any storage for tests |
-| `tests/test_config.py` | Added 3 tests: `test_redis_url_defaults`, `test_redis_url_from_env`, `test_unitalk_fields_required` |
-| `tests/test_main.py` | Renamed `test_has_memory_storage` → `test_has_redis_storage`, asserts `isinstance(dp.storage, RedisStorage)` |
-| `tests/models/test_manager.py` | Added 2 tests: `test_sip_line_defaults_to_none`, `test_sip_line_set` |
-| `tests/conftest.py` | Added `sip_line: str \| None = None` param to `create_test_manager()` helper |
-| `tests/repositories/test_manager_repo.py` | Added 2 integration tests: `test_returns_sip_line`, `test_sip_line_defaults_to_none` |
-| `tests/scenarios/test_manager_flow.py` | Fixed hang: `create_dp()` → `create_dp(storage=MemoryStorage())` — scenario tests don't need Redis |
-| `.claude/rules/architecture.md` | Updated `main.py` comment (RedisStorage), `config.py` comment (redis_url, unitalk_* fields) |
-| `.claude/rules/handlers.md` | Rule 8 rewritten: FSM storage = Redis, persists across restarts |
-### How It Works
-1. `create_dp()` creates `RedisStorage.from_url(settings.redis_url)` — FSM state persists across bot restarts
-2. Tests pass `MemoryStorage()` via `create_dp(storage=MemoryStorage())` — no Redis needed for unit/integration tests
-3. `Settings` loads `redis_url` from env (default `redis://localhost:6379/0`), test uses DB 1 to avoid conflicts
-4. `sip_line` on `Manager` model maps to `sip_line text` column in DB — stores Unitalk SIP line identifier per manager (used in Phase 18+)
-### Bugs Found and Fixed
-- **Scenario tests hanging** — `create_dp()` without args now creates `RedisStorage` which tries to connect to Redis. Tests with no Redis running hang indefinitely. **Fix:** pass `MemoryStorage()` explicitly in test fixtures
-- **Mypy `arg-type` error** — `create_dp(storage: RedisStorage | None)` rejects `MemoryStorage`. **Fix:** widened type to `BaseStorage | None`
-### Test Results
-- **481 tests collected**, 7 new Phase 17 tests (3 config + 2 manager model + 2 repo integration)
-- Pre-existing language failures in `test_start.py` / `test_manager_flow.py` fixed by user (swapped `BOT_LANG` in `.env`/`.env.test`)
-- Ruff: clean. Mypy: 0 new errors (pre-existing mock_server issues only)
-
-## Phase 18: UnitalkService — API Client + Provider
-**Date:** 2026-03-03
-**Goal:** Create HTTP API client for Unitalk telephony that initiates direct calls via `POST /phones/directCall`. Includes error mapping, stamina retry, and Dishka DI wiring.
-### Created Files
-
-| File | Purpose |
-|------|---------|
-| `call_bot/services/unitalk_service.py` | `UnitalkService` — wraps `httpx.AsyncClient`. `direct_call(sip, number, meta)` sends POST to `/phones/directCall` with params + Authorization header. `@stamina.retry` on `HTTPStatusError`/`ConnectError` (3 attempts, 30s timeout). `_handle_api_error()` maps Unitalk response messages to domain exceptions via if-chain. Logs `call_initiated` event with `sip` + `meta` (no PII) |
-| `call_bot/providers/unitalk.py` | `UnitalkProvider(Provider)` — APP scope. `httpx_client()` yields `httpx.AsyncClient` with lifecycle (`async with`). `unitalk_service()` returns `AnyOf[UnitalkService, CallInitiator]` — resolvable as both concrete class and protocol. Auto-discovered by `get_all_providers()` |
-| `tests/services/test_unitalk_service.py` | 7 tests: success (verifies params, headers), sip_not_found, sip_not_ready, wrong_phone, unknown_error, 5xx_raises_http_status_error, logs_call_initiation |
-| `tests/services/test_protocols.py` | 2 tests: valid implementation satisfies `CallInitiator`, missing method does not |
-| `tests/providers/test_unitalk_provider.py` | 2 tests: resolves as `CallInitiator` protocol, resolves as `UnitalkService` directly |
-| `tests/test_errors.py` | Added 4 tests: `TestUnitalkErrorHierarchy` — UnitalkError is CallBotError, SipNotFoundError/SipNotReadyError store sip, WrongPhoneError stores phone |
-| `docs/plans/2026-03-03-phase18-unitalk-service-design.md` | Design doc |
-| `docs/plans/2026-03-03-phase18-unitalk-service.md` | Implementation plan (7 tasks, TDD) |
-### Changed Files
-
-| File | What changed |
-|------|-------------|
-| `pyproject.toml` | Added `httpx>=0.28.0` as explicit dependency (was transitive via supabase) |
-| `call_bot/errors.py` | Added 4 classes: `UnitalkError(CallBotError)` base, `SipNotFoundError(UnitalkError)` with `sip` attr, `SipNotReadyError(UnitalkError)` with `sip` attr, `WrongPhoneError(UnitalkError)` with `phone` attr |
-| `call_bot/services/protocols.py` | Added `CallInitiator(Protocol, runtime_checkable)` with `async def direct_call(*, sip, number, meta) -> None` |
-| `tests/providers/test_providers.py` | Added `UnitalkProvider` to expected provider types set in `test_contains_expected_provider_types` |
-| `.claude/rules/architecture.md` | Added `unitalk_service.py` to services, `unitalk.py` to providers, `CallInitiator` to protocols comment |
-| `.claude/rules/error-handling.md` | Added `UnitalkError` hierarchy to rule 1 |
-### How It Works
-1. `UnitalkProvider` creates long-lived `httpx.AsyncClient` (APP scope, connection pooling) and `UnitalkService`
-2. Handler resolves `CallInitiator` (or `UnitalkService`) from Dishka DI
-3. `direct_call(sip="10001", number="+998901234567", meta="contact_123")` sends `POST /phones/directCall?sip=...&number=...&meta=...` with `Authorization` header
-4. 2xx → logs `call_initiated` event
-5. 4xx → `_handle_api_error()` reads `response.json()["message"]`, maps to: `"Sip not found"` → `SipNotFoundError`, `"Sip not ready"` → `SipNotReadyError`, `"Wrong phone"` → `WrongPhoneError`, unknown → `UnitalkError`
-6. 5xx → `response.raise_for_status()` → `HTTPStatusError` → stamina retries (up to 3 attempts with exponential backoff)
-7. `ConnectError` also retried by stamina (network failures)
-### Test Results
-- **39 phase 18 tests pass** (15 new + 24 existing provider tests updated)
-- Ruff: clean. Mypy: clean. Bandit: 0 findings. Radon: average A (1.6)
-- Full test suite hangs on pre-existing scenario tests requiring Redis — not related to phase 18
+*(Phases 1–18 archived — see git history for details)*
 
 ## Phase 19: Circular Batch — FSM Batch in Redis + Cursor
 **Date:** 2026-03-03
@@ -402,3 +325,71 @@ Codebase already well-optimized: `__slots__` on all services/repos, `frozenset` 
 - 6 integration tests skipped (pre-existing MockTelegramBot failure unrelated to changes)
 - Ruff: clean. Mypy: clean
 - Commits: 50a2393 (config), dd2d13c (perf fixes)
+
+## Design Patterns Audit — 14 Fixes (e678101)
+**Date:** 2026-03-04
+**Goal:** `/patterns` audit found 20 findings across the codebase. 6 skipped (template dataclass convention, main.py nonlocal, dev_load N+1 upsert, dev_load provider scope-lift). 14 fixes applied: tighter types, DI improvements, DRY extraction, Protocol usage, Redis pipeline, dict-based validators.
+### Changed Files
+
+| File | What changed |
+|------|-------------|
+| `call_bot/common/schedule_delete.py` | `bot: Any` → `bot: Bot` in `_delete_after()` and `schedule_delete()`. Removed `Any` import, added `from aiogram import Bot` |
+| `call_bot/providers/storage.py` | Added `settings: Settings` parameter to `storage()` — proper DI injection instead of `get_settings()` service locator |
+| `call_bot/webhook/server.py` | `result_store: WebhookResultStore` → `result_store: WebhookResultWriter` (Protocol) |
+| `main.py` | `container.get(WebhookResultStore)` → `container.get(WebhookResultWriter)` — resolves protocol, not concrete class |
+| `call_bot/services/unitalk_service.py` | `_handle_api_error` moved from instance method to module-level function (doesn't use `self`) |
+| `call_bot/services/webhook_result_store.py` | Sequential `hset` + `expire` → `async with self._redis.pipeline(transaction=False)` — single Redis round-trip |
+| `call_bot/services/import_service.py` | Extracted `_ENUM_VALIDATORS: dict[str, frozenset[str]]` and `_STR_MAX_LEN: dict[str, int]`. Replaced if/elif chain with two dict-driven loops |
+| `call_bot/services/dev_load.py` | `_seeded_tg_ids: list[int]` → `set[int]`, `.append()` → `.add()`, `sorted()` for deterministic `delete_by_telegram_ids` |
+| `call_bot/features/trainee/middleware/access.py` | Extracted `async def _deny(self, user_id, event, text, reason)` replacing two identical denial branches |
+| `call_bot/features/trainee/dialog/windows/batch_list.py` | Extracted `_empty_batch() -> dict[str, object]` replacing 3 identical dict literals. Inlined `on_new_batch_impl` into `on_new_batch` (no separate impl needed) |
+| `call_bot/features/trainee/dialog/windows/contact_card.py` | Extracted `_record_result(call_state, dialog_manager)` replacing `on_reached_impl`/`on_not_reached_impl`. `on_reached` and `on_not_reached` now one-liners |
+| `call_bot/features/topic/handlers/trainee_list.py` | Extracted `_edit_or_send(tracker, bot, chat_id, text, kb, name, *, message_thread_id)` helper replacing duplicated edit-or-send pattern |
+| `call_bot/features/topic/services/message_tracker.py` | Removed unused `BulkMessageTracker` and `NamedMessageTracker` protocols (never used in DI — only `FSMMessageTracker` is resolved) |
+| `call_bot/models/contact.py` | `cesarean_count: str \| None` → `cesarean_count: CesareanCount \| None` — proper enum type instead of raw string |
+| `call_bot/features/trainee/middleware/content_filter.py` | Added `assert event.bot is not None` before `schedule_delete()` (ripple from `Bot` type tightening) |
+| `call_bot/features/topic/middleware/topic_access.py` | Added `assert event.bot is not None` before `schedule_delete()` (same ripple) |
+| `.claude/rules/project-structure.md` | Removed "BulkMessageTracker + NamedMessageTracker protocols" from message_tracker.py description |
+| `.claude/rules/handlers.md` | Updated rule 16: simplified FSMMessageTracker description (no protocol prefix) |
+### Test Adaptations
+
+| File | What changed |
+|------|-------------|
+| `tests/features/test_batch_list.py` | Removed `on_new_batch_impl` import. `TestOnNewBatch` → `TestOnNewBatchLogic` — replicates inlined logic directly (Dishka `@inject` has no `__wrapped__`, can't call directly) |
+| `tests/features/test_call_result.py` | Replaced `on_reached_impl`/`on_not_reached_impl` with `_record_result`. Consolidated into `TestRecordResult` class |
+| `tests/features/topic/services/test_message_tracker.py` | Removed `BulkMessageTracker`/`NamedMessageTracker` imports and `TestProtocolCompliance` class |
+| `tests/features/manager/test_access_middleware.py` | Added `msg.chat.type = ChatType.PRIVATE` — pre-existing bug fix (mock didn't set chat type for guard clause) |
+### How It Works
+**Pattern categories applied:**
+1. **Tighter types** (Fixes 1, 3, 14): `Any` → `Bot`, concrete class → Protocol, `str` → `CesareanCount` enum
+2. **DI improvements** (Fixes 2, 3): service locator `get_settings()` → injected `Settings`; concrete `WebhookResultStore` → `WebhookResultWriter` protocol
+3. **DRY extraction** (Fixes 8, 9, 11, 12): duplicate branches → shared helpers (`_deny`, `_empty_batch`, `_record_result`, `_edit_or_send`)
+4. **Simplification** (Fixes 4, 10, 13): instance method → module function, inline impl into handler, remove unused protocols
+5. **Performance** (Fix 5): sequential Redis calls → pipeline (single round-trip)
+6. **Data structures** (Fixes 6, 7): if/elif chain → dict-driven loops, `list` → `set` for tracked IDs
+### Test Results
+- **108 tests pass** for changed modules (0 new failures)
+- 19 pre-existing failures verified unchanged (same count on old code via `git stash`)
+- Ruff: clean. Mypy: clean
+- Net code change: +176 / -254 lines (−78 lines net reduction)
+- Commit: e678101
+
+## Python Idioms Audit — 6 Fixes (76bcb1b)
+**Date:** 2026-03-04
+**Goal:** `/idioms` audit of all 60+ source files. Found 6 non-idiomatic patterns in 3 files. Codebase already very clean — f-strings, guard clauses, `suppress()`, `enumerate()`, `zip(strict=True)`, modern type syntax used consistently.
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `call_bot/services/import_service.py` | 3 double dict lookups → walrus `:=` + `.get()`. `if col in _INT_RANGES:` + `_INT_RANGES[col]` → `if (int_range := _INT_RANGES.get(col)) is not None:`. Same for `_ENUM_VALIDATORS` and `_STR_MAX_LEN` — eliminates redundant hash lookups |
+| `call_bot/features/topic/handlers/trainee_list.py` | 2 append-in-loop → comprehensions. `_build_text()`: `lines = [header]; for ...: lines.append(...)` → `header + "\n" + "\n".join(generator)`. `_build_keyboard()`: `rows = []; for ...: rows.append(...)` → list comprehension |
+| `call_bot/features/trainee/dialog/windows/batch_list.py` | `sorted(managers, key=lambda m: m.id)` → `sorted(managers, key=attrgetter("id"))`. Added `from operator import attrgetter` |
+### Audit Summary
+| Category | Findings |
+|----------|----------|
+| Walrus `:=` missed opportunities | 3 (import_service.py double dict lookups) |
+| Comprehensions vs append-loop | 2 (trainee_list.py) |
+| operator module vs lambda | 1 (batch_list.py) |
+| Truthiness, guard clauses, f-strings, EAFP, unpacking, context managers, pathlib, anti-idioms | 0 — all clean |
+### Test Results
+- No behavioral changes — pure refactoring
+- Commit: 76bcb1b
