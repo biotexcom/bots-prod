@@ -48,35 +48,34 @@ def _build_text(
     items: list[tuple[int, Manager, str]], page: int, total_pages: int
 ) -> str:
     """Build text from pre-computed page items."""
-    lines = [TopicTemplates.manager_list_header(page=page + 1, total_pages=total_pages)]
-    for i, m, display_name in items:
-        lines.append(
-            TopicTemplates.manager_list_item(
-                index=i,
-                display_name=display_name,
-                is_active=m.is_active,
-                sip_line=m.sip_line,
-            )
+    header = TopicTemplates.manager_list_header(page=page + 1, total_pages=total_pages)
+    body = "\n".join(
+        TopicTemplates.manager_list_item(
+            index=i,
+            display_name=display_name,
+            is_active=m.is_active,
+            sip_line=m.sip_line,
         )
-    return "\n".join(lines)
+        for i, m, display_name in items
+    )
+    return f"{header}\n{body}"
 
 
 def _build_keyboard(
     items: list[tuple[int, Manager, str]], page: int, total_pages: int
 ) -> InlineKeyboardMarkup:
     """Build keyboard from pre-computed page items."""
-    rows: list[list[InlineKeyboardButton]] = []
-    for i, m, display_name in items:
-        rows.append(
-            [
-                InlineKeyboardButton(
-                    text=f"{i}. {display_name}",
-                    callback_data=ManagerActionCallback(
-                        action="detail", manager_id=m.id, page=page
-                    ).pack(),
-                )
-            ]
-        )
+    rows: list[list[InlineKeyboardButton]] = [
+        [
+            InlineKeyboardButton(
+                text=f"{i}. {display_name}",
+                callback_data=ManagerActionCallback(
+                    action="detail", manager_id=m.id, page=page
+                ).pack(),
+            )
+        ]
+        for i, m, display_name in items
+    ]
 
     # Pagination arrows
     nav_buttons: list[InlineKeyboardButton] = []

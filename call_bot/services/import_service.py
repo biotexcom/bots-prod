@@ -190,7 +190,7 @@ def _validate_rows(
                 continue
 
             # Checks 15-16: int fields
-            if col in _INT_RANGES:
+            if (int_range := _INT_RANGES.get(col)) is not None:
                 if "." in value:
                     raise _error(
                         f'Строка {row_num}: {col} "{value}" — должно быть целое число',
@@ -203,7 +203,7 @@ def _validate_rows(
                         f'Строка {row_num}: {col} "{value}" — не число',
                         row=row_num,
                     ) from None
-                lo, hi = _INT_RANGES[col]
+                lo, hi = int_range
                 if not (lo <= int_val <= hi):
                     raise _error(
                         f'Строка {row_num}: {col} "{value}" — допустимо {lo}\u2013{hi}',
@@ -213,8 +213,7 @@ def _validate_rows(
                 continue
 
             # Checks 17-19: enum fields (blood_type, city, cesarean_count)
-            if col in _ENUM_VALIDATORS:
-                allowed = _ENUM_VALIDATORS[col]
+            if (allowed := _ENUM_VALIDATORS.get(col)) is not None:
                 if value not in allowed:
                     raise _error(
                         f'Строка {row_num}: {col} "{value}" — '
@@ -225,8 +224,7 @@ def _validate_rows(
                 continue
 
             # Checks 20-21: string length fields (name, source)
-            if col in _STR_MAX_LEN:
-                max_len = _STR_MAX_LEN[col]
+            if (max_len := _STR_MAX_LEN.get(col)) is not None:
                 if len(value) > max_len:
                     raise _error(
                         f"Строка {row_num}: {col} — максимум {max_len} символов",

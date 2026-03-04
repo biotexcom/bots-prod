@@ -1,5 +1,6 @@
 """Batch list window -- shows contacts from FSM batch with status icons."""
 
+from operator import attrgetter
 from typing import Any
 
 from aiogram.types import CallbackQuery
@@ -45,7 +46,7 @@ async def batch_list_getter_impl(
         if manager is None:
             return _empty_batch()
         managers = await manager_reader.get_active_by_role(ManagerRole.TRAINEE)
-        managers_sorted = sorted(managers, key=lambda m: m.id)
+        managers_sorted = sorted(managers, key=attrgetter("id"))
         if not managers_sorted:
             return _empty_batch()
         manager_index = next(
