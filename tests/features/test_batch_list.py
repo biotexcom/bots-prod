@@ -40,7 +40,7 @@ def _make_manager(manager_id: int = 1, telegram_id: int = 111) -> Manager:
         id=manager_id,
         telegram_id=telegram_id,
         name="Test",
-        role=ManagerRole.MANAGER,
+        role=ManagerRole.TRAINEE,
         is_active=True,
         created_at=datetime(2026, 1, 1, tzinfo=UTC),
     )

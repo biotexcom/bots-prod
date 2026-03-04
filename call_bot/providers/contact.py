@@ -5,6 +5,7 @@ from dishka import AnyOf, Provider, Scope, provide
 from call_bot.repositories.contact_repo import ContactRepository
 from call_bot.repositories.protocols import (
     ContactBatchReader,
+    ContactBulkDeleter,
     ContactBulkWriter,
     ContactByIdReader,
     ContactPhoneChecker,
@@ -27,6 +28,7 @@ class ContactProvider(Provider):
         ContactPhoneChecker,
         ContactByIdReader,
         ContactBulkWriter,
+        ContactBulkDeleter,
     ]:
         """Create ContactRepository, exposed as all protocol types."""
         return ContactRepository(client)

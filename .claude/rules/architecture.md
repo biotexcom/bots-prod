@@ -29,6 +29,7 @@ call_bot/
   models/contact.py              # Contact(BaseModel, frozen)
   models/enums.py                # ManagerRole(StrEnum)
   models/manager.py              # Manager(BaseModel, frozen)
+  ngrok_tunnel.py                # start_tunnel(), stop_tunnel() — ngrok for dev webhooks
   services/
     protocols.py                 # CallInitiator, BatchFetcher, CsvImporter, WebhookResultWriter, WebhookResultConsumer
     results.py                   # ImportResult (frozen dataclass)
@@ -36,20 +37,22 @@ call_bot/
     import_service.py            # ImportService(ContactPhoneChecker, ContactBulkWriter)
     unitalk_service.py           # UnitalkService(httpx.AsyncClient) — direct_call()
     webhook_result_store.py      # WebhookResultStore(Redis) + CallResult — Redis hash for webhook results
+    dev_load.py                  # DevLoadService(ManagerBulkWriter, ManagerBulkDeleter, ContactBulkDeleter) — dev seed/cleanup
   repositories/
-    protocols.py                 # ContactBatchReader, ContactPhoneChecker, ContactByIdReader, ContactBulkWriter, ManagerAuthChecker, ManagerRoleReader, ManagerListReader, ManagerActiveWriter
-    contact_repo.py              # ContactRepository(AsyncClient)
-    manager_repo.py              # ManagerRepository(AsyncClient)
+    protocols.py                 # ContactBatchReader, ContactPhoneChecker, ContactByIdReader, ContactBulkWriter, ContactBulkDeleter, ManagerAuthChecker, ManagerRoleReader, ManagerListReader, ManagerActiveWriter, ManagerBulkWriter, ManagerBulkDeleter
+    contact_repo.py              # ContactRepository(AsyncClient) — includes delete_all()
+    manager_repo.py              # ManagerRepository(AsyncClient) — includes upsert(), delete_by_telegram_ids()
   providers/
     __init__.py                  # get_all_providers() auto-discovery
     infra.py                     # InfraProvider (APP: Settings, Supabase)
-    contact.py                   # ContactProvider (REQUEST: repo + ContactBatchReader/PhoneChecker/ByIdReader/BulkWriter)
+    contact.py                   # ContactProvider (REQUEST: repo + ContactBatchReader/PhoneChecker/ByIdReader/BulkWriter/BulkDeleter)
     batch.py                     # BatchProvider (REQUEST: BatchService + BatchFetcher)
     import_.py                   # ImportProvider (REQUEST: ImportService + CsvImporter)
-    manager.py                   # ManagerProvider (REQUEST: repo + ManagerAuthChecker/RoleReader/ListReader/ActiveWriter)
+    manager.py                   # ManagerProvider (REQUEST: repo + ManagerAuthChecker/RoleReader/ListReader/ActiveWriter/BulkWriter/BulkDeleter)
     storage.py                   # StorageProvider (APP: BaseStorage for FSM cleanup)
     unitalk.py                   # UnitalkProvider (APP: httpx.AsyncClient + UnitalkService)
     webhook.py                   # WebhookProvider (APP: Redis + WebhookResultStore/Writer/Consumer)
+    dev_load.py                  # DevLoadProvider (APP: DevLoadService)
   middleware/
     __init__.py                  # get_global_middleware() explicit ordered list
     error_handler.py             # TelegramErrorMiddleware
@@ -80,12 +83,11 @@ call_bot/
       templates.py               # TopicTemplates (Russian-only)
       provide_menu.py            # provide_menu(bot) — startup hook
       handlers/                  # sub-router per flow
-        __init__.py              # register_all(router) — include sub-routers + error handler
+        __init__.py              # register_all(router) — include sub-routers
         upload.py                # upload_router: on_upload, on_csv_received, on_non_csv
         clear.py                 # clear_router: on_clear
-        add_manager.py           # add_manager_router: on_add_manager, on_manager_id_entered
-        managers.py              # managers_router: list/card/activate/deactivate + FSM cleanup
-        errors.py                # topic_error_handler (на общий topic_router)
+        add_trainee.py           # add_trainee_router: on_add_manager, on_manager_id_entered
+        trainee_list.py          # trainee_list_router: list/card/activate/deactivate + FSM cleanup
       services/message_tracker.py # BulkMessageTracker + NamedMessageTracker protocols, FSMMessageTracker impl
       middleware/topic_access.py # TopicAccessMiddleware (импорт schedule_delete из common/)
   templates/bot_description.py   # BotDescriptionTemplates (lifecycle texts)

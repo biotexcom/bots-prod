@@ -189,7 +189,7 @@ async def _refresh_list(
 
 def create_router() -> Router:
     """Create manager management sub-router with all handlers."""
-    router = Router(name="topic_managers")
+    router = Router(name="topic_trainee_list")
 
     @router.callback_query(TopicMenuCallback.filter(F.action == "managers"))
     @inject

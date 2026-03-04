@@ -14,7 +14,7 @@ from call_bot.repositories.protocols import ManagerAuthChecker
 
 def create_router() -> Router:
     """Create add-trainee sub-router with all handlers."""
-    router = Router(name="topic_add_manager")
+    router = Router(name="topic_add_trainee")
 
     @router.callback_query(
         TopicMenuCallback.filter(F.action == "add_manager"),
@@ -70,7 +70,7 @@ def create_router() -> Router:
 
         bot_me = await message.bot.get_me()
         bot_username = bot_me.username or ""
-        await state.clear()
+        await state.set_state(None)
 
         await tracker.send_and_track(
             message.bot,

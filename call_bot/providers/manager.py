@@ -6,6 +6,8 @@ from call_bot.repositories.manager_repo import ManagerRepository
 from call_bot.repositories.protocols import (
     ManagerActiveWriter,
     ManagerAuthChecker,
+    ManagerBulkDeleter,
+    ManagerBulkWriter,
     ManagerListReader,
     ManagerRoleReader,
 )
@@ -27,6 +29,8 @@ class ManagerProvider(Provider):
         ManagerRoleReader,
         ManagerListReader,
         ManagerActiveWriter,
+        ManagerBulkWriter,
+        ManagerBulkDeleter,
     ]:
         """Create ManagerRepository, exposed as all protocol types."""
         return ManagerRepository(client)

@@ -39,7 +39,7 @@ async def batch_list_getter_impl(
                 "all_processed": False,
                 "batch_empty": ManagerTemplates.batch_empty(),
             }
-        managers = await manager_reader.get_active_by_role(ManagerRole.MANAGER)
+        managers = await manager_reader.get_active_by_role(ManagerRole.TRAINEE)
         managers_sorted = sorted(managers, key=lambda m: m.id)
         if not managers_sorted:
             return {

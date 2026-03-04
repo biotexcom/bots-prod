@@ -15,7 +15,7 @@ from dishka.integrations.aiogram import setup_dishka
 
 from call_bot.features.topic import setup as setup_topic
 from call_bot.features.topic.callbacks import ManagerActionCallback, TopicMenuCallback
-from call_bot.features.topic.handlers.managers import (
+from call_bot.features.topic.handlers.trainee_list import (
     build_card_keyboard,
     build_card_text,
     build_list_keyboard,
@@ -49,7 +49,7 @@ def _make_owner() -> Manager:
 
 def _make_manager(
     *,
-    id: int = 10,
+    manager_id: int = 10,
     telegram_id: int = 111222,
     name: str = "Test",
     real_name: str | None = "Иванова Анна Петровна",
@@ -57,7 +57,7 @@ def _make_manager(
     sip_line: str | None = "10001",
 ) -> Manager:
     return Manager(
-        id=id,
+        id=manager_id,
         telegram_id=telegram_id,
         name=name,
         real_name=real_name,
@@ -88,12 +88,12 @@ class TestBuildListText:
         assert "❌" in text
 
     def test_pagination_header(self) -> None:
-        managers = [_make_manager(id=i, telegram_id=i) for i in range(15)]
+        managers = [_make_manager(manager_id=i, telegram_id=i) for i in range(15)]
         text = build_list_text(managers, page=0)
         assert "стр. 1/2" in text
 
     def test_second_page(self) -> None:
-        managers = [_make_manager(id=i, telegram_id=i) for i in range(15)]
+        managers = [_make_manager(manager_id=i, telegram_id=i) for i in range(15)]
         text = build_list_text(managers, page=1)
         assert "стр. 2/2" in text
         # Should show items 11-15
@@ -102,7 +102,10 @@ class TestBuildListText:
 
 class TestBuildListKeyboard:
     def test_buttons_for_each_manager(self) -> None:
-        managers = [_make_manager(id=1), _make_manager(id=2, telegram_id=222)]
+        managers = [
+            _make_manager(manager_id=1),
+            _make_manager(manager_id=2, telegram_id=222),
+        ]
         kb = build_list_keyboard(managers, page=0)
         # 2 manager buttons, no pagination
         assert len(kb.inline_keyboard) == 2
@@ -113,7 +116,7 @@ class TestBuildListKeyboard:
         assert len(kb.inline_keyboard) == 1  # just the manager button
 
     def test_pagination_arrows(self) -> None:
-        managers = [_make_manager(id=i, telegram_id=i) for i in range(15)]
+        managers = [_make_manager(manager_id=i, telegram_id=i) for i in range(15)]
         kb = build_list_keyboard(managers, page=0)
         # 10 manager buttons + 1 pagination row
         assert len(kb.inline_keyboard) == 11
@@ -122,7 +125,7 @@ class TestBuildListKeyboard:
         assert "▶️" in nav_row[0].text
 
     def test_both_arrows_middle_page(self) -> None:
-        managers = [_make_manager(id=i, telegram_id=i) for i in range(25)]
+        managers = [_make_manager(manager_id=i, telegram_id=i) for i in range(25)]
         kb = build_list_keyboard(managers, page=1)
         nav_row = kb.inline_keyboard[-1]
         assert len(nav_row) == 2
@@ -172,12 +175,12 @@ class MockHolder:
             _make_owner() if tid == OWNER_TG_ID else None
         )
         self.manager_list.get_all.return_value = [
-            _make_manager(id=10, telegram_id=111, name="M1"),
-            _make_manager(id=20, telegram_id=222, name="M2", is_active=False),
+            _make_manager(manager_id=10, telegram_id=111, name="M1"),
+            _make_manager(manager_id=20, telegram_id=222, name="M2", is_active=False),
         ]
-        self.manager_list.get_by_id.return_value = _make_manager(id=10)
+        self.manager_list.get_by_id.return_value = _make_manager(manager_id=10)
         self.manager_writer.update_active.return_value = _make_manager(
-            id=10, is_active=False
+            manager_id=10, is_active=False
         )
         self.storage.get_data.return_value = {}
 
@@ -264,15 +267,11 @@ class TestManagersMenuButton:
 
 class TestManagerDetail:
     @pytest.mark.asyncio
-    async def test_detail_sends_card(
-        self, dp: Dispatcher, holder: MockHolder
-    ) -> None:
+    async def test_detail_sends_card(self, dp: Dispatcher, holder: MockHolder) -> None:
         """Click manager button -> card message sent."""
         async with MockTelegramBot(dp, **_bot_kwargs()) as bot:
             await bot.click_button(
-                ManagerActionCallback(
-                    action="detail", manager_id=10, page=0
-                ).pack(),
+                ManagerActionCallback(action="detail", manager_id=10, page=0).pack(),
                 message_id=1,
             )
             last = bot.get_last_bot_message()
@@ -323,13 +322,11 @@ class TestManagerActivate:
     ) -> None:
         """Activate button -> update_active called."""
         holder.manager_writer.update_active.return_value = _make_manager(
-            id=10, is_active=True
+            manager_id=10, is_active=True
         )
         async with MockTelegramBot(dp, **_bot_kwargs()) as bot:
             await bot.click_button(
-                ManagerActionCallback(
-                    action="activate", manager_id=10, page=0
-                ).pack(),
+                ManagerActionCallback(action="activate", manager_id=10, page=0).pack(),
                 message_id=1,
             )
             holder.manager_writer.update_active.assert_called_once_with(

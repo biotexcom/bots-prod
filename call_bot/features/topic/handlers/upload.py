@@ -6,6 +6,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 from dishka.integrations.aiogram import FromDishka, inject
 
+from call_bot.errors import ImportValidationError
 from call_bot.features.topic.callbacks import TopicMenuCallback
 from call_bot.features.topic.services.message_tracker import FSMMessageTracker
 from call_bot.features.topic.states import TopicSG
@@ -17,7 +18,7 @@ logger = structlog.get_logger(__name__)
 
 def create_router() -> Router:
     """Create upload sub-router with all handlers."""
-    router = Router(name="topic_upload")
+    router = Router(name="topic_upload_csv")
 
     @router.callback_query(TopicMenuCallback.filter(F.action == "upload"))
     async def on_upload(callback: CallbackQuery, state: FSMContext) -> None:
@@ -70,8 +71,19 @@ def create_router() -> Router:
         assert buf is not None
         content = buf.read()
 
-        result = await import_service.import_csv(content)
-        await state.clear()
+        try:
+            result = await import_service.import_csv(content)
+        except ImportValidationError as exc:
+            await tracker.send_and_track(
+                message.bot,
+                message.chat.id,
+                TopicTemplates.import_error(exc.message),
+                message_thread_id=message.message_thread_id,
+            )
+            await state.set_state(None)
+            return
+
+        await state.set_state(None)
 
         logger.info(
             "topic_csv_import_completed",

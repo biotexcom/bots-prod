@@ -43,7 +43,7 @@ class TestGetAllProviders:
     def test_contains_expected_provider_types(self) -> None:
         from call_bot.providers.batch import BatchProvider
         from call_bot.providers.contact import ContactProvider
-        from call_bot.providers.dev_bootstrap import DevBootstrapProvider
+        from call_bot.providers.dev_load import DevLoadProvider
         from call_bot.providers.import_ import ImportProvider
         from call_bot.providers.infra import InfraProvider
         from call_bot.providers.manager import ManagerProvider
@@ -57,7 +57,7 @@ class TestGetAllProviders:
             InfraProvider,
             ContactProvider,
             BatchProvider,
-            DevBootstrapProvider,
+            DevLoadProvider,
             ImportProvider,
             ManagerProvider,
             StorageProvider,

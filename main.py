@@ -21,8 +21,9 @@ from call_bot.features import auto_discover
 from call_bot.features.topic.provide_menu import provide_menu
 from call_bot.logging_config import setup_logging
 from call_bot.middleware import get_global_middleware
+from call_bot.ngrok_tunnel import start_tunnel, stop_tunnel
 from call_bot.providers import get_all_providers
-from call_bot.services.dev_bootstrap import DevBootstrapService, ManagerSeed
+from call_bot.services.dev_load import DevLoadService, ManagerSeed
 from call_bot.services.webhook_result_store import WebhookResultStore
 from call_bot.templates.bot_description import BotDescriptionTemplates
 from call_bot.webhook.server import create_webhook_app, run_webhook_server
@@ -116,20 +117,32 @@ async def main() -> None:
     )
 
     seeds = _build_manager_seeds(settings)
-    bootstrap: DevBootstrapService | None = None
+    bootstrap: DevLoadService | None = None
     menu_msg_id: int | None = None
 
     async def _on_startup() -> None:
         nonlocal bootstrap, menu_msg_id
+
         if seeds:
-            bootstrap = await container.get(DevBootstrapService)
+            bootstrap = await container.get(DevLoadService)
             await bootstrap.seed_managers(seeds)
         menu_msg_id = await provide_menu(bot)
         await _setup_bot_info(bot)
 
+        if settings.debug and settings.ngrok_auth_token:
+            start_tunnel(
+                port=settings.webhook_port,
+                auth_token=settings.ngrok_auth_token,
+                domain=settings.ngrok_domain,
+            )
+
     async def _on_shutdown() -> None:
+        if settings.debug and settings.ngrok_auth_token:
+            stop_tunnel()
+
         if bootstrap:
-            await bootstrap.cleanup_managers()
+            await bootstrap.cleanup()
+
         if menu_msg_id:
             with contextlib.suppress(TelegramAPIError):
                 await bot.delete_message(settings.owner_group_id, menu_msg_id)

@@ -64,3 +64,24 @@ class ManagerActiveWriter(Protocol):
     """Manager management — activate/deactivate."""
 
     async def update_active(self, manager_id: int, *, is_active: bool) -> Manager: ...
+
+
+@runtime_checkable
+class ContactBulkDeleter(Protocol):
+    """DevLoadService — delete all contacts."""
+
+    async def delete_all(self) -> None: ...
+
+
+@runtime_checkable
+class ManagerBulkWriter(Protocol):
+    """DevLoadService — upsert managers."""
+
+    async def upsert(self, row: dict[str, Any]) -> None: ...
+
+
+@runtime_checkable
+class ManagerBulkDeleter(Protocol):
+    """DevLoadService — delete managers by telegram_id."""
+
+    async def delete_by_telegram_ids(self, telegram_ids: list[int]) -> None: ...

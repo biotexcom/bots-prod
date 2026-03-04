@@ -72,3 +72,7 @@ class ContactRepository:
             return 0
         response = await self._table().insert(rows).execute()
         return len(response.data)
+
+    async def delete_all(self) -> None:
+        """Delete all contacts. Used by DevLoadService on shutdown."""
+        await self._table().delete().neq("id", 0).execute()
