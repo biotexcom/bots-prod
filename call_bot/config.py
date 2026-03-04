@@ -21,18 +21,33 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    # Telegram bot
     bot_token: str
-    supabase_url: str
-    supabase_key: str
-    owner_group_id: int
-    owner_thread_id: int
     bot_lang: str = "ru"
     debug: bool = False
-    redis_url: str = "redis://localhost:6379/0"
-    unitalk_api_url: str = "https://api.unitalk.cloud/api"
+
+    # Supabase
+    supabase_url: str
+    supabase_key: str
+
+    # Owner group (topic for admin commands)
+    owner_group_id: int
+    owner_thread_id: int
+
+    # Redis (FSM storage + webhook results)
+    redis_url: str = ""
+
+    # Unitalk telephony API
+    unitalk_api_url: str = ""
     unitalk_api_token: str = ""
     unitalk_webhook_secret: str = ""
-    webhook_port: int = 8080
+    webhook_port: int
+
+    # ngrok dev tunnel (auto-exposes webhook_port to internet)
+    ngrok_auth_token: str | None = None
+    ngrok_domain: str | None = None  # static domain from ngrok dashboard
+
+    # Dev bootstrap (seed managers on startup)
     owner_telegram_id: int | None = None
     trainee_telegram_id: int | None = None
     trainee_sip_line: str | None = None

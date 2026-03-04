@@ -2,7 +2,7 @@
 Before writing async code, read the skill:
 - `~/.claude/skills/async-python-patterns/SKILL.md` and relevant `references/`
 ## CRITICAL
-1. **No fire-and-forget tasks** — never bare `create_task()` without `await`, `TaskGroup`, or `add_done_callback`
+1. **No fire-and-forget tasks** — never bare `create_task()` without `await`, `TaskGroup`, or `add_done_callback`. For intentional fire-and-forget (e.g. `schedule_delete`), track in `_pending: set[Task]` + `task.add_done_callback(_pending.discard)` to prevent GC and ensure cleanup
 2. **`asyncio.timeout()` not `wait_for()`** — context manager, composable, re-schedulable
 3. **Never block in async** — no `time.sleep()`, sync file I/O, or CPU work; use `asyncio.to_thread()`
 ## HIGH

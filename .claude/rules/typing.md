@@ -14,3 +14,4 @@ Before working with types, read the skill:
 8. **@overload** — when return type depends on arguments (bool flag, Literal, input type)
 9. **`warnings.deprecated()`** — mark deprecated code via type system + runtime
 10. **`collections.abc`** — `Sequence`, `Mapping`, `Iterable` in parameters; concrete types in return
+11. **`TYPE_CHECKING` for cycle-breaking** — `if TYPE_CHECKING: from models import Contact` in protocol files. Avoids circular imports while keeping type annotations available for mypy

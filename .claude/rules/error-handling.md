@@ -7,9 +7,9 @@ Before writing or fixing error handling, read these skills:
 Never raise bare `Exception`. Use project-specific hierarchy:
 `CallBotError` → `NotFoundError` → `ContactNotFoundError`, `BatchExhaustedError`, `ImportError`.
 `CallBotError` → `UnitalkError` → `SipNotFoundError`, `SipNotReadyError`, `WrongPhoneError`.
-Each with `message`, `code`, `details`.
+Each with `message` (human-readable). Add `details` dict for context when needed. Exception type itself serves as the error code for `except` blocks
 ### 2. Retry with backoff for external calls
-All external API calls (telephony, webhooks, third-party services) must have retry with exponential backoff. Specify exact exception types to retry — never retry on all exceptions.
+All external API calls (telephony, webhooks, third-party services) must have retry with exponential backoff via `@stamina.retry(on=SpecificError)`. Specify exact exception types to retry — never retry on all exceptions.
 ### 3. Graceful degradation
 When a primary data source or service is unavailable, fall back to an alternative (cache, default value, secondary provider). Don't crash on a single dependency failure.
 ### 4. Best practices

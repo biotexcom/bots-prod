@@ -10,6 +10,7 @@ from typing import Any
 
 import structlog
 from aiogram import BaseMiddleware
+from aiogram.enums import ChatType
 from aiogram.types import Message, TelegramObject
 from cachetools import TTLCache
 from dishka import AsyncContainer
@@ -39,6 +40,9 @@ class ManagerAccessMiddleware(BaseMiddleware):
         data: dict[str, Any],
     ) -> Any:
         if not isinstance(event, Message):
+            return await handler(event, data)
+
+        if event.chat.type != ChatType.PRIVATE:
             return await handler(event, data)
 
         user = event.from_user

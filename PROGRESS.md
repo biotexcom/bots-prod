@@ -1,49 +1,5 @@
 # Progress
-*(Phases 1–15 archived — see git history for details)*
-
-## Phase 16: Integration + Smoke Tests
-**Date:** 2026-03-01
-**Goal:** Verify the assembled bot works as a whole — all features coexist, access control works, routing doesn't conflict. Delete orphaned test artifacts from removed `admin_upload` and `filters` modules. Update architecture docs.
-### Deleted Files
-
-| File | Reason |
-|------|--------|
-| `tests/features/test_admin_upload.py` | Feature `admin_upload` replaced by `topic` in Phase 13 |
-| `tests/features/admin_upload/test_templates.py` | Orphaned — feature no longer exists |
-| `tests/features/admin_upload/__init__.py` | Orphaned |
-| `tests/filters/test_roles.py` | `filters/` module no longer exists |
-| `tests/filters/__init__.py` | Orphaned |
-| `call_bot/states/__init__.py` | Orphaned — states moved to `features/manager/states.py` in Phase 14 |
-### Changed Files
-
-| File | What changed |
-|------|-------------|
-| `call_bot/features/manager/__init__.py` | **Bug fix:** Added `router.message.filter(F.chat.type == ChatType.PRIVATE)` — prevents group messages from entering the manager router, which was causing ContentFilterMiddleware to block topic messages before they reached the topic router |
-| `tests/features/test_discovery.py` | Removed `admin_upload` references: count 3→2, removed `TestAdminUploadSetup`. Added 3 tests to `TestManagerSetup`: `test_has_private_chat_filter`, `test_has_message_outer_middleware`, `test_has_callback_outer_middleware` |
-| `tests/test_main.py` | Removed `test_includes_admin_router` (admin_upload feature no longer exists) |
-| `tests/test_integration_smoke.py` | Replaced orphaned `TestAdminFlow` with 5 new test classes: `TestTopicFlow`, `TestAccessControl`, `TestManagerCommands`, `TestCrossFlowCoexistence`. Added `_topic_bot_kwargs()` helper, `OWNER_GROUP_ID`/`OWNER_THREAD_ID` constants, `_make_deactivated_manager()` factory |
-| `.claude/rules/architecture.md` | Updated project structure: removed `admin_upload/`, `filters/roles.py`. Added `i18n.py`, `handlers/help.py`. Updated `setup()` description to mention `F.chat.type==PRIVATE` filter |
-### Created Files
-
-| File | Purpose |
-|------|---------|
-| `docs/plans/2026-03-01-phase16-integration-smoke-design.md` | Design doc for Phase 16 |
-| `docs/plans/2026-03-01-phase16-integration-smoke.md` | Implementation plan for Phase 16 |
-### How It Works
-**Smoke tests use `create_dp()` → full wiring with MockTelegramBot + Dishka DI mocks:**
-1. `TestManagerFlow` — manager sends `/start` in private chat → dialog opens with contacts
-2. `TestTopicFlow` — owner clicks "upload" callback in topic → sends CSV → import result shown
-3. `TestAccessControl` (3 tests) — unknown user blocked, deactivated manager blocked, non-owner topic callback gets popup alert
-4. `TestManagerCommands` (2 tests) — `/help` returns instruction with `/start` mention, junk message after `/start` blocked by ContentFilterMiddleware
-5. `TestCrossFlowCoexistence` — owner uploads CSV via topic, then manager uses private chat — both flows work in same Dispatcher without routing conflicts
-### Bugs Found and Fixed
-- **Manager router intercepting group messages** — `ManagerAccessMiddleware` had no chat type filter, so group messages from the topic chat entered the manager router. Owner passed access check, message reached dialog's `ContentFilterMiddleware`, which blocked it as junk. Topic messages never reached the topic router. **Fix:** Added `router.message.filter(F.chat.type == ChatType.PRIVATE)` to the manager router's setup — non-private messages skip the manager router entirely and propagate to the topic router
-### What Still Doesn't Work
-- 6 pre-existing test failures in `test_start.py` and `test_manager_flow.py` — tests expect Russian text but `BOT_LANG=uz` in `.env.test` returns Uzbek. Not introduced by this phase
-- 2 pre-existing DB errors in `test_contact_repo.py` — test environment connection issues
-### Test Results
-- **471 tests pass** (11 new Phase 16 tests: 8 smoke + 3 setup), 6 pre-existing failures, 2 pre-existing DB errors
-- Audit: complexity A (1.0). 0 dead code, 0 security, 0 type issues
+*(Phases 1–16 archived — see git history for details)*
 
 ## Phase 17: Infrastructure — RedisStorage + Config + DB Migration
 **Date:** 2026-03-03
@@ -352,3 +308,55 @@
 - **617 tests pass** (6 new, 0 failures)
 - Ruff: clean. Mypy: clean. Bandit: 0 findings. Radon: average A (1.78)
 - Commit: dc94c7d
+
+## Phase 24: Topic Bugfixes + Cleanup + Renames (fcfecb6)
+**Date:** 2026-03-04
+**Goal:** Fix error handling bugs, rename handler files to match domain terminology, refactor `DevBootstrapService` → `DevLoadService` with protocol-based DI, fix role enum in batch filter.
+### Created Files
+
+| File | Purpose |
+|------|---------|
+| `call_bot/services/dev_load.py` | `DevLoadService` — protocol-based replacement for `DevBootstrapService`. Depends on `ManagerBulkWriter`, `ManagerBulkDeleter`, `ContactBulkDeleter` protocols. `seed_managers(list[ManagerSeed])` upserts via protocol, `cleanup()` deletes seeded managers + all contacts. `ManagerSeed(frozen dataclass)` — seed definition |
+| `call_bot/providers/dev_load.py` | `DevLoadProvider(Provider)` — APP scope. Creates repos directly from APP-scoped `AsyncClient` to avoid REQUEST scope mismatch. Returns `DevLoadService` |
+| `call_bot/ngrok_tunnel.py` | Renamed from `dev_tunnel.py`. `open_ngrok_tunnel(port)` — starts ngrok tunnel for webhook development |
+| `tests/services/test_dev_load.py` | 11 unit tests: `TestSeedManagers` (6 tests — upserts each manager, row fields, sip_line inclusion/exclusion, tracks telegram IDs, empty seeds), `TestCleanup` (3 tests — deletes seeded + contacts, skips when no seeds, clears IDs after cleanup), `TestManagerSeed` (2 tests — frozen, default sip_line) |
+| `docs/plans/2026-03-04-phase24-topic-bugfixes-cleanup.md` | Implementation plan (7 tasks) |
+### Deleted Files
+
+| File | Reason |
+|------|--------|
+| `call_bot/features/topic/errors.py` | `topic_error_handler` used raw `message.answer()` not tracked by `FSMMessageTracker`. Error handling moved inline to `upload.py` handler where tracker is available |
+| `call_bot/services/dev_bootstrap.py` | Replaced by `dev_load.py` with protocol-based DI instead of direct Supabase `AsyncClient` |
+| `call_bot/providers/dev_bootstrap.py` | Replaced by `providers/dev_load.py` |
+### Changed Files
+
+| File | What changed |
+|------|-------------|
+| `call_bot/features/topic/handlers/upload.py` | Added `try/except ImportValidationError` around `import_service.import_csv()` — catches validation errors in handler where `FSMMessageTracker` is available, replies via `tracker.send_and_track()`. Changed `state.clear()` → `state.set_state(None)` to preserve FSM tracker data. Router renamed `topic_upload` → `topic_upload_csv` |
+| `call_bot/features/topic/handlers/add_manager.py` → `add_trainee.py` | File renamed. Router renamed `topic_add_manager` → `topic_add_trainee`. Changed `state.clear()` → `state.set_state(None)` |
+| `call_bot/features/topic/handlers/managers.py` → `trainee_list.py` | File renamed. Router renamed `topic_managers` → `topic_trainee_list` |
+| `call_bot/features/topic/handlers/__init__.py` | Updated imports from renamed modules. Removed `topic_error_handler` import and `router.errors.register()` call |
+| `call_bot/repositories/protocols.py` | Added 3 protocols: `ContactBulkDeleter` (`delete_all()`), `ManagerBulkWriter` (`upsert(row)`), `ManagerBulkDeleter` (`delete_by_telegram_ids(telegram_ids)`) |
+| `call_bot/repositories/contact_repo.py` | Added `delete_all()` — `.delete().neq("id", 0).execute()` (Supabase requires filter on delete) |
+| `call_bot/repositories/manager_repo.py` | Added `upsert(row)` — `.upsert(row, on_conflict="telegram_id")` and `delete_by_telegram_ids(telegram_ids)` — `.delete().in_("telegram_id", telegram_ids)` |
+| `call_bot/providers/contact.py` | Added `ContactBulkDeleter` to AnyOf |
+| `call_bot/providers/manager.py` | Added `ManagerBulkWriter`, `ManagerBulkDeleter` to AnyOf |
+| `call_bot/features/trainee/dialog/windows/batch_list.py` | Changed `ManagerRole.MANAGER` → `ManagerRole.TRAINEE` on line 42 — was filtering for wrong role |
+| `main.py` | Updated imports: `DevLoadService` from `services.dev_load`, `open_ngrok_tunnel` from `ngrok_tunnel`. Changed dev seed role from `"manager"` to `"trainee"`. Changed `dev_load.cleanup_managers()` → `dev_load.cleanup()` |
+| `.claude/rules/architecture.md` | Updated project structure: renamed files, new protocols/methods, dev_load paths |
+| `.claude/rules/handlers.md` | Updated rules 21 (renamed router files) and 29 (renamed `managers.py` reference) |
+| `.claude/rules/development-plan.md` | Phase 24 marked done |
+### How It Works
+**Error handling fix:** Previously `ImportValidationError` propagated to `topic_error_handler` in `errors.py`, which used raw `message.answer()` bypassing `FSMMessageTracker`. Now caught directly in `on_csv_received()` where tracker is available → `tracker.send_and_track()` → message properly tracked for "Clear" button cleanup.
+**state.clear() → state.set_state(None):** `state.clear()` wipes all FSM data including `tracked_msg_ids` stored by `FSMMessageTracker`. `state.set_state(None)` only resets the state machine, preserving tracked message IDs so the "Clear" button can still delete all messages.
+**DevLoadService refactoring:**
+1. `DevLoadProvider` creates `ContactRepository` and `ManagerRepository` directly from APP-scoped `AsyncClient` (avoids Dishka scope mismatch — protocols are REQUEST-scoped in main providers)
+2. `seed_managers()` iterates `ManagerSeed` list, builds row dict, calls `ManagerBulkWriter.upsert()`, tracks telegram IDs
+3. `cleanup()` calls `ManagerBulkDeleter.delete_by_telegram_ids(list(self._seeded_tg_ids))` (defensive copy to avoid mutable reference bug), then `ContactBulkDeleter.delete_all()`
+### Bugs Found and Fixed
+- **Mutable list reference in `cleanup()`** — `delete_by_telegram_ids(self._seeded_tg_ids)` passed list by reference, then `self._seeded_tg_ids.clear()` emptied it. Mock recorded the reference, so assertions saw empty list. **Fix:** pass `list(self._seeded_tg_ids)` (defensive copy)
+- **Wrong role filter in batch_list** — `get_active_by_role(ManagerRole.MANAGER)` returned wrong managers. `ManagerRole.MANAGER` doesn't exist as enum value — it's `TRAINEE`. **Fix:** `ManagerRole.TRAINEE`
+### Test Results
+- **596 tests pass** (11 new DevLoadService tests), 18 pre-existing failures unchanged
+- Ruff: clean. Mypy: clean. Bandit: 0 findings. Radon: average A (1.79)
+- Commit: fcfecb6

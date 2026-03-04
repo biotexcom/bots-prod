@@ -1,6 +1,6 @@
 # Database (Supabase / Postgres)
 Before writing SQL, schema, or queries, read the skill:
-- `~/.agents/skills/supabase-postgres-best-practices/SKILL.md` and relevant `references/`
+- `~/.claude/skills/supabase-postgres-best-practices/SKILL.md` and relevant `references/`
 ## CRITICAL
 1. **Indexes on all WHERE/JOIN/FK columns** — Postgres does NOT auto-create indexes on foreign keys
 2. **Connection pooling** — use Supabase pooler (transaction/session mode), never direct connections

@@ -6,7 +6,7 @@ For DI patterns (manual, FastAPI, aiogram, Dishka comparison): `~/.claude/skills
 2. **REQUEST scope** — per-request: repositories, services; created and destroyed each request
 3. **`auto_inject=True`** — use `FromDishka[ServiceType]` in handler signatures; never resolve manually
 ## HIGH
-4. **`yield` for lifecycle** — resources needing cleanup (DB connections, HTTP sessions) use `yield` in provider
+4. **`yield` for lifecycle** — ALL APP-scoped resources use `yield` in provider for consistent lifecycle management. Even if cleanup happens elsewhere (e.g. dp.shutdown), `yield` makes the contract explicit
 5. **Never `container.get()` in business code** — only in composition root (startup); use injection everywhere else
 6. **Per-domain providers with auto-discovery** — `InfraProvider` (APP), one provider per domain (REQUEST): `ContactProvider`, `BatchProvider`, `CallResultProvider`, `ImportProvider`. `get_all_providers()` auto-discovers all providers. New provider = new file in `providers/`, zero edits elsewhere
 ## MEDIUM
