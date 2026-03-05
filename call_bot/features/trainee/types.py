@@ -5,6 +5,7 @@ from typing import NotRequired, TypedDict
 
 class BatchEntry(TypedDict):
     contact_id: int
-    call_state: str | None
+    unitalk_state: str | None  # raw Unitalk state (was call_state)
     seconds_talk: NotRequired[int]
-    call_initiated_at: NotRequired[float]  # time.monotonic() timestamp
+    call_initiated_at: NotRequired[float]  # time.time() timestamp
+    retry_count: NotRequired[int]  # default 0, max 2

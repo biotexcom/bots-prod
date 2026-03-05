@@ -11,8 +11,7 @@ from call_bot.features.trainee.dialog.windows.batch_list import (
 from call_bot.features.trainee.dialog.windows.contact_card import (
     BACK_BUTTON,
     CALL_BUTTON,
-    NOT_REACHED_BUTTON,
-    REACHED_BUTTON,
+    RETRY_BUTTON,
     contact_card_getter,
 )
 from call_bot.features.trainee.dialog.windows.onboarding import (
@@ -42,11 +41,9 @@ def create_dialog() -> Dialog:
         Window(
             Format("{card_text}"),
             Format("\n{calling_text}", when="is_calling"),
-            Format("\n{manual_text}", when="show_manual"),
             Format("\n{result_text}", when="has_result"),
             CALL_BUTTON,
-            REACHED_BUTTON,
-            NOT_REACHED_BUTTON,
+            RETRY_BUTTON,
             BACK_BUTTON,
             getter=contact_card_getter,
             state=ManagerSG.contact_card,

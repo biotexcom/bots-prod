@@ -29,8 +29,11 @@ from call_bot.repositories.protocols import (
 from call_bot.services.batch_service import BatchService
 from call_bot.services.protocols import (
     BatchFetcher,
+    CallHistoryChecker,
     CallInitiator,
     WebhookResultConsumer,
+    WebhookResultPeeker,
+    WebhookResultWriter,
 )
 from call_bot.services.webhook_result_store import CallResult, WebhookResultStore
 from main import create_dp
@@ -60,10 +63,13 @@ class MockHolder:
         self.manager_role = AsyncMock(spec=ManagerRoleReader)
         self.call_initiator = AsyncMock(spec=CallInitiator)
         self.result_store = AsyncMock(spec=WebhookResultStore)
+        self.history_checker = AsyncMock()
+        self.history_checker.check_call_history.return_value = None
         self.manager_auth.get_by_telegram_id.return_value = _make_test_manager()
         self.manager_role.get_active_by_role.return_value = [_make_test_manager()]
         self.batch_service.calc_start_position.return_value = 0
         self.result_store.consume_results.return_value = {}
+        self.result_store.peek_results.return_value = {}
 
 
 class _MockProvider(Provider):
@@ -94,8 +100,19 @@ class _MockProvider(Provider):
         return self._holder.call_initiator
 
     @provide
-    def result_store(self) -> AnyOf[WebhookResultStore, WebhookResultConsumer]:
+    def result_store(
+        self,
+    ) -> AnyOf[
+        WebhookResultStore,
+        WebhookResultConsumer,
+        WebhookResultWriter,
+        WebhookResultPeeker,
+    ]:
         return self._holder.result_store
+
+    @provide
+    def history_checker(self) -> CallHistoryChecker:
+        return self._holder.history_checker
 
 
 def _make_contact(
@@ -235,7 +252,7 @@ class TestManagerFullFlow:
             call_count += 1
             # Return result on the 3rd+ call (after on_call triggers redraw)
             if call_count >= 3:
-                return {1: CallResult(call_state="reached", seconds_talk=15)}
+                return {1: CallResult(unitalk_state="ANSWER", seconds_talk=15)}
             return {}
 
         holder.result_store.consume_results.side_effect = _consume
@@ -435,8 +452,8 @@ class TestManagerNewBatch:
             # On 3rd+ call (after onboarding + initial batch list), return results
             if call_count >= 3:
                 return {
-                    1: CallResult(call_state="reached", seconds_talk=10),
-                    2: CallResult(call_state="not_reached", seconds_talk=0),
+                    1: CallResult(unitalk_state="ANSWER", seconds_talk=10),
+                    2: CallResult(unitalk_state="NO_ANSWER", seconds_talk=0),
                 }
             return {}
 
@@ -617,7 +634,7 @@ class TestManagerEdgeCases:
             nonlocal call_count
             call_count += 1
             if call_count >= 3:
-                return {1: CallResult(call_state="reached", seconds_talk=10)}
+                return {1: CallResult(unitalk_state="ANSWER", seconds_talk=10)}
             return {}
 
         holder.result_store.consume_results.side_effect = _consume

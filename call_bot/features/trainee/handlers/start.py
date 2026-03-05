@@ -42,7 +42,7 @@ def create_start_router() -> Router:
         # Guard: active call protection
         call_initiated_at: float | None = fsm_data.get("call_initiated_at")
         if call_initiated_at is not None:
-            elapsed = time.monotonic() - call_initiated_at
+            elapsed = time.time() - call_initiated_at
             if elapsed < _START_BLOCK_TIMEOUT:
                 logger.info(
                     "start_blocked_active_call",

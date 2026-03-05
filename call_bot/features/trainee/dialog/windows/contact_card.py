@@ -24,11 +24,20 @@ from call_bot.features.trainee.states import ManagerSG
 from call_bot.features.trainee.templates import ManagerTemplates
 from call_bot.features.trainee.types import BatchEntry
 from call_bot.repositories.protocols import ContactByIdReader
-from call_bot.services.protocols import CallInitiator, WebhookResultConsumer
+from call_bot.services.protocols import (
+    CallHistoryChecker,
+    CallInitiator,
+    WebhookResultConsumer,
+    WebhookResultPeeker,
+    WebhookResultWriter,
+)
 
 logger = structlog.get_logger(__name__)
 
-_CALL_TIMEOUT = 60
+_RETRYABLE_STATES = frozenset({"BUSY", "NO_ANSWER", "CANCEL"})
+_MAX_RETRIES = 2
+_POLL_INTERVAL = 30  # seconds between polls
+_MAX_POLL_DURATION = 1800  # 30 min max polling
 _pending: set[asyncio.Task[None]] = set()
 
 
@@ -47,10 +56,11 @@ async def contact_card_getter_impl(
     """Load contact by id and determine card state (pure logic).
 
     Card states (determined by batch entry flags):
-    - DONE: call_state is set -> show result text
-    - CALLING: call_initiated_at set, elapsed < 60s -> no buttons
-    - MANUAL: call_initiated_at set, elapsed >= 60s -> reached/not reached buttons
-    - INITIAL: no call_initiated_at, no call_state -> call button
+    - DONE_REACHED: unitalk_state=ANSWER -> result text, no retry
+    - DONE_RETRY: unitalk_state BUSY/NO_ANSWER/CANCEL, retry<2
+    - DONE_UNKNOWN: unknown unitalk_state -> result text, no retry
+    - CALLING: call_initiated_at set -> no buttons
+    - INITIAL: no call_initiated_at, no unitalk_state -> call button
     """
     try:
         contact = await reader.get_by_id(contact_id)
@@ -63,7 +73,7 @@ async def contact_card_getter_impl(
             "has_result": True,
             "result_text": "",  # Required by Format("{result_text}", when="has_result")
             "show_call": False,
-            "show_manual": False,
+            "show_retry": False,
             "is_calling": False,
             "show_back": True,
         }
@@ -77,18 +87,20 @@ async def contact_card_getter_impl(
     for entry in batch:
         cid = entry["contact_id"]
         if (r := results.get(cid)) is not None:
-            entry["call_state"] = r.call_state
+            entry["unitalk_state"] = r.unitalk_state
             entry["seconds_talk"] = r.seconds_talk
 
     # Find this contact's entry
-    call_state: str | None = None
+    unitalk_state: str | None = None
     seconds_talk: int = 0
     call_initiated_at: float | None = None
+    retry_count: int = 0
     for entry in batch:
         if entry["contact_id"] == contact_id:
-            call_state = entry.get("call_state")
+            unitalk_state = entry.get("unitalk_state")
             seconds_talk = entry.get("seconds_talk", 0)
             call_initiated_at = entry.get("call_initiated_at")
+            retry_count = entry.get("retry_count", 0)
             break
 
     card_text = ManagerTemplates.contact_card(
@@ -103,13 +115,13 @@ async def contact_card_getter_impl(
         blood_type=contact.blood_type,
     )
 
-    # Determine card state
-    if call_state is not None:
-        # DONE state
+    # DONE states (unitalk_state is set)
+    if unitalk_state is not None:
         result_text = ManagerTemplates.call_result_text(
-            call_state=call_state,
+            unitalk_state=unitalk_state,
             seconds_talk=seconds_talk,
         )
+        show_retry = unitalk_state in _RETRYABLE_STATES and retry_count < _MAX_RETRIES
         return {
             "contact_id": contact.id,
             "phone": contact.phone,
@@ -117,30 +129,14 @@ async def contact_card_getter_impl(
             "card_text": card_text,
             "has_result": True,
             "show_call": False,
-            "show_manual": False,
+            "show_retry": show_retry,
             "is_calling": False,
             "show_back": True,
             "result_text": result_text,
         }
 
+    # CALLING state (call_initiated_at set, waiting for result)
     if call_initiated_at is not None:
-        current = now if now is not None else time.monotonic()
-        elapsed = current - call_initiated_at
-        if elapsed < _CALL_TIMEOUT:
-            # CALLING state -- no buttons, show calling text
-            return {
-                "contact_id": contact.id,
-                "phone": contact.phone,
-                "name": contact.name or contact.phone,
-                "card_text": card_text,
-                "has_result": False,
-                "show_call": False,
-                "show_manual": False,
-                "is_calling": True,
-                "show_back": False,
-                "calling_text": ManagerTemplates.call_in_progress(),
-            }
-        # MANUAL state -- show reached/not reached buttons
         return {
             "contact_id": contact.id,
             "phone": contact.phone,
@@ -148,10 +144,10 @@ async def contact_card_getter_impl(
             "card_text": card_text,
             "has_result": False,
             "show_call": False,
-            "show_manual": True,
-            "is_calling": False,
-            "show_back": True,
-            "manual_text": ManagerTemplates.call_manual_prompt(),
+            "show_retry": False,
+            "is_calling": True,
+            "show_back": False,
+            "calling_text": ManagerTemplates.call_in_progress(),
         }
 
     # INITIAL state -- show call button
@@ -162,7 +158,7 @@ async def contact_card_getter_impl(
         "card_text": card_text,
         "has_result": False,
         "show_call": True,
-        "show_manual": False,
+        "show_retry": False,
         "is_calling": False,
         "show_back": True,
     }
@@ -198,18 +194,87 @@ async def contact_card_getter(
         contact_id=contact_id,
         has_result=result.get("has_result"),
         is_calling=result.get("is_calling"),
-        show_manual=result.get("show_manual"),
+        show_retry=result.get("show_retry"),
         show_call=result.get("show_call"),
     )
     return result
 
 
-# --- Background redraw ---
+# --- Polling fallback ---
 
 
-async def _delayed_redraw(bg: BaseDialogManager, delay: float) -> None:
-    """Sleep then trigger background dialog redraw (best-effort)."""
-    await asyncio.sleep(delay)
+async def _await_call_result(
+    *,
+    telegram_id: int,
+    contact_id: int,
+    phone: str,
+    call_initiated_at: float,
+    result_peeker: WebhookResultPeeker,
+    history_checker: CallHistoryChecker,
+    bg: BaseDialogManager,
+    result_writer: WebhookResultWriter | None = None,
+    poll_interval: float = _POLL_INTERVAL,
+) -> None:
+    """Poll for call result — fallback when webhook is lost.
+
+    Loop:
+    1. Peek Redis (webhook may have arrived) — does NOT consume
+    2. If empty, check pull API
+    3. If pull API found result, write to Redis + bg.update()
+    """
+    logger.info("poll_started", contact_id=contact_id, telegram_id=telegram_id)
+    deadline = time.time() + _MAX_POLL_DURATION
+    while time.time() < deadline:
+        await asyncio.sleep(poll_interval)
+        try:
+            # 1. Peek Redis — webhook may have arrived
+            results = await result_peeker.peek_results(telegram_id)
+            if contact_id in results:
+                logger.info("poll_webhook_found", contact_id=contact_id)
+                with contextlib.suppress(Exception):
+                    await bg.update({})
+                return
+
+            # 2. Check pull API — call completed but webhook lost?
+            history = await history_checker.check_call_history(
+                phone=phone,
+                since=call_initiated_at,
+            )
+            if history is not None:
+                logger.info(
+                    "poll_api_found",
+                    contact_id=contact_id,
+                    unitalk_state=history.unitalk_state,
+                )
+                # Write result to Redis for getter to consume
+                if result_writer is not None:
+                    await result_writer.store_result(
+                        telegram_id=telegram_id,
+                        contact_id=contact_id,
+                        unitalk_state=history.unitalk_state,
+                        seconds_talk=history.seconds_talk,
+                    )
+                with contextlib.suppress(Exception):
+                    await bg.update({})
+                return
+
+            # 3. Call still active — continue polling
+        except asyncio.CancelledError:
+            raise  # Always re-raise CancelledError (per async skill)
+        except Exception:
+            logger.warning("poll_error", contact_id=contact_id)
+            # Continue polling on transient error
+
+    # Timeout — write not_reached and trigger redraw
+    logger.warning("poll_timeout", contact_id=contact_id)
+    if result_writer is not None:
+        with contextlib.suppress(Exception):
+            await result_writer.store_result(
+                telegram_id=telegram_id,
+                contact_id=contact_id,
+                unitalk_state="timeout",
+                seconds_talk=0,
+            )
     with contextlib.suppress(Exception):
         await bg.update({})
 
@@ -271,6 +336,9 @@ async def on_call(
     _widget: Button,
     dialog_manager: DialogManager,
     call_initiator: FromDishka[CallInitiator],
+    history_checker: FromDishka[CallHistoryChecker],
+    result_peeker: FromDishka[WebhookResultPeeker],
+    result_writer: FromDishka[WebhookResultWriter],
 ) -> None:
     """DI-wired on_click for call button."""
     contact_id: int = dialog_manager.dialog_data["contact_id"]
@@ -290,7 +358,7 @@ async def on_call(
         return
 
     # Success -- store call_initiated_at in batch entry + FSM context
-    now = time.monotonic()
+    now = time.time()
     batch: list[BatchEntry] = dialog_manager.dialog_data["batch"]
     for entry in batch:
         if entry["contact_id"] == contact_id:
@@ -310,50 +378,55 @@ async def on_call(
         telegram_id=callback.from_user.id,
     )
 
-    # Schedule 60s background redraw for CALLING -> MANUAL transition
+    # Launch polling fallback (replaces _delayed_redraw)
     bg = dialog_manager.bg()
-    task = asyncio.create_task(_delayed_redraw(bg, _CALL_TIMEOUT))
+    task = asyncio.create_task(
+        _await_call_result(
+            telegram_id=callback.from_user.id,
+            contact_id=contact_id,
+            phone=phone,
+            call_initiated_at=now,
+            result_peeker=result_peeker,
+            result_writer=result_writer,
+            history_checker=history_checker,
+            bg=bg,
+        )
+    )
     _pending.add(task)
     task.add_done_callback(_pending.discard)
 
 
-# --- Result handlers ---
+# --- Retry handler ---
 
 
-async def _record_result(call_state: str, dialog_manager: DialogManager) -> None:
-    """Update call_state in FSM batch, clear timer, switch to batch list."""
-    contact_id: int = dialog_manager.dialog_data["contact_id"]
-    batch: list[BatchEntry] = dialog_manager.dialog_data["batch"]
+def on_retry_impl(*, batch: list[BatchEntry], contact_id: int) -> None:
+    """Reset batch entry for retry — pure logic, testable."""
     for entry in batch:
         if entry["contact_id"] == contact_id:
-            entry["call_state"] = call_state
+            entry["unitalk_state"] = None
             entry.pop("call_initiated_at", None)
+            entry.pop("seconds_talk", None)
+            entry["retry_count"] = entry.get("retry_count", 0) + 1
             break
-    # Clear call protection from FSM context (call is done)
-    # middleware_data["state"] is absent during bg.update() redraw
-    fsm_context: FSMContext | None = dialog_manager.middleware_data.get("state")
-    if fsm_context is not None:
-        await fsm_context.update_data(call_initiated_at=None)
-    logger.info("result_recorded", contact_id=contact_id, call_state=call_state)
-    await dialog_manager.switch_to(ManagerSG.batch_list)
 
 
-async def on_reached(
+async def on_retry(
     _callback: CallbackQuery,
     _widget: Button,
     dialog_manager: DialogManager,
 ) -> None:
-    """on_click for reached button."""
-    await _record_result("reached", dialog_manager)
-
-
-async def on_not_reached(
-    _callback: CallbackQuery,
-    _widget: Button,
-    dialog_manager: DialogManager,
-) -> None:
-    """on_click for not reached button."""
-    await _record_result("not_reached", dialog_manager)
+    """on_click for retry button — reset to INITIAL."""
+    contact_id: int = dialog_manager.dialog_data["contact_id"]
+    batch: list[BatchEntry] = dialog_manager.dialog_data["batch"]
+    on_retry_impl(batch=batch, contact_id=contact_id)
+    logger.info(
+        "retry_call",
+        contact_id=contact_id,
+        retry_count=next(
+            (e.get("retry_count", 0) for e in batch if e["contact_id"] == contact_id),
+            0,
+        ),
+    )
 
 
 # --- Widgets ---
@@ -366,18 +439,11 @@ CALL_BUTTON = Button(
     when="show_call",
 )
 
-REACHED_BUTTON = Button(
-    text=Const(ManagerTemplates.btn_reached()),
-    id="reached",
-    on_click=on_reached,
-    when="show_manual",
-)
-
-NOT_REACHED_BUTTON = Button(
-    text=Const(ManagerTemplates.btn_not_reached()),
-    id="not_reached",
-    on_click=on_not_reached,
-    when="show_manual",
+RETRY_BUTTON = Button(
+    text=Const(ManagerTemplates.btn_retry_call()),
+    id="retry_call",
+    on_click=on_retry,
+    when="show_retry",
 )
 
 BACK_BUTTON = SwitchTo(

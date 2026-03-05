@@ -14,7 +14,7 @@ logger = structlog.get_logger(__name__)
 class CallResult:
     """Call result from Unitalk webhook."""
 
-    call_state: str  # "reached" or "not_reached"
+    unitalk_state: str  # raw Unitalk state: ANSWER, BUSY, NO_ANSWER, CANCEL, etc.
     seconds_talk: int
 
 
@@ -39,12 +39,14 @@ class WebhookResultStore:
         self,
         telegram_id: int,
         contact_id: int,
-        call_state: str,
+        unitalk_state: str,
         seconds_talk: int,
     ) -> None:
         """Store a call result for a trainee's contact."""
         key = f"{_KEY_PREFIX}:{telegram_id}"
-        value = json.dumps({"call_state": call_state, "seconds_talk": seconds_talk})
+        value = json.dumps(
+            {"unitalk_state": unitalk_state, "seconds_talk": seconds_talk}
+        )
         async with self._redis.pipeline(transaction=False) as pipe:
             pipe.hset(key, str(contact_id), value)
             pipe.expire(key, _TTL_SECONDS)
@@ -53,8 +55,16 @@ class WebhookResultStore:
             "result_stored",
             telegram_id=telegram_id,
             contact_id=contact_id,
-            call_state=call_state,
+            unitalk_state=unitalk_state,
         )
+
+    async def peek_results(self, telegram_id: int) -> dict[int, CallResult]:
+        """Check if results exist WITHOUT deleting them. Used by polling fallback."""
+        key = f"{_KEY_PREFIX}:{telegram_id}"
+        raw: dict[Any, Any] = await self._redis.hgetall(key)  # type: ignore[misc]
+        if not raw:
+            return {}
+        return {int(k): CallResult(**json.loads(v)) for k, v in raw.items()}
 
     async def consume_results(self, telegram_id: int) -> dict[int, CallResult]:
         """Get and delete all pending results for a trainee."""

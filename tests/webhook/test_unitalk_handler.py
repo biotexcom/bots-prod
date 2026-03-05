@@ -73,7 +73,7 @@ class TestWebhookSecretVerification:
 
 class TestCallEndProcessing:
     @pytest.mark.asyncio
-    async def test_stores_reached_result(self) -> None:
+    async def test_stores_result_with_unitalk_state(self) -> None:
         store = AsyncMock()
         app = _make_app(result_store=store)
         async with TestClient(TestServer(app)) as client:
@@ -86,17 +86,17 @@ class TestCallEndProcessing:
             store.store_result.assert_awaited_once_with(
                 telegram_id=111222,
                 contact_id=42,
-                call_state="reached",
+                unitalk_state="ANSWER",
                 seconds_talk=9,
             )
 
     @pytest.mark.asyncio
-    async def test_stores_not_reached_for_noanswer(self) -> None:
+    async def test_stores_busy_unitalk_state(self) -> None:
         store = AsyncMock()
         app = _make_app(result_store=store)
         payload = {
             **VALID_PAYLOAD,
-            "call": {**VALID_PAYLOAD["call"], "state": "NOANSWER"},
+            "call": {**VALID_PAYLOAD["call"], "state": "BUSY"},
         }
         async with TestClient(TestServer(app)) as client:
             resp = await client.post(
@@ -105,9 +105,26 @@ class TestCallEndProcessing:
                 headers={"X-Webhook-Secret": SECRET},
             )
             assert resp.status == 200
-            store.store_result.assert_awaited_once()
-            call_args = store.store_result.call_args
-            assert call_args.kwargs["call_state"] == "not_reached"
+            assert store.store_result.call_args.kwargs["unitalk_state"] == "BUSY"
+
+    @pytest.mark.asyncio
+    async def test_stores_no_answer_unitalk_state(self) -> None:
+        store = AsyncMock()
+        app = _make_app(result_store=store)
+        payload = {
+            **VALID_PAYLOAD,
+            "call": {**VALID_PAYLOAD["call"], "state": "NO_ANSWER"},
+        }
+        async with TestClient(TestServer(app)) as client:
+            resp = await client.post(
+                "/webhook/unitalk",
+                json=payload,
+                headers={"X-Webhook-Secret": SECRET},
+            )
+            assert resp.status == 200
+            assert (
+                store.store_result.call_args.kwargs["unitalk_state"] == "NO_ANSWER"
+            )
 
     @pytest.mark.asyncio
     async def test_triggers_bg_update(self) -> None:

@@ -25,7 +25,14 @@ from call_bot.repositories.protocols import (
     ManagerRoleReader,
 )
 from call_bot.services.batch_service import BatchService
-from call_bot.services.protocols import BatchFetcher, WebhookResultConsumer
+from call_bot.services.protocols import (
+    BatchFetcher,
+    CallHistoryChecker,
+    WebhookResultConsumer,
+    WebhookResultPeeker,
+    WebhookResultWriter,
+)
+from call_bot.services.unitalk_service import UnitalkService
 from call_bot.services.webhook_result_store import WebhookResultStore
 from tests.mock_server import MockTelegramBot
 
@@ -54,6 +61,7 @@ class MockHolder:
         self.manager_auth = AsyncMock(spec=ManagerAuthChecker)
         self.manager_role = AsyncMock(spec=ManagerRoleReader)
         self.result_store = AsyncMock(spec=WebhookResultStore)
+        self.history_checker = AsyncMock(spec=UnitalkService)
         self.manager_auth.get_by_telegram_id.return_value = _make_manager()
         self.manager_role.get_active_by_role.return_value = [_make_manager()]
         self.batch_service.calc_start_position.return_value = 0
@@ -86,8 +94,19 @@ class _MockProvider(Provider):
         return self._holder.manager_role
 
     @provide
-    def result_store(self) -> AnyOf[WebhookResultStore, WebhookResultConsumer]:
+    def result_store(
+        self,
+    ) -> AnyOf[
+        WebhookResultStore,
+        WebhookResultConsumer,
+        WebhookResultWriter,
+        WebhookResultPeeker,
+    ]:
         return self._holder.result_store
+
+    @provide
+    def history_checker(self) -> CallHistoryChecker:
+        return self._holder.history_checker
 
 
 def _make_contact(contact_id: int, phone: str, name: str) -> Contact:
@@ -207,7 +226,7 @@ class TestStartCallProtection:
         # Pre-set call_initiated_at in FSM (recent call, < 120s ago)
         await storage.set_data(
             key=_fsm_key(),
-            data={"call_initiated_at": time.monotonic()},
+            data={"call_initiated_at": time.time()},
         )
 
         async with MockTelegramBot(dp) as bot:
@@ -236,7 +255,7 @@ class TestStartCallProtection:
         # Pre-set call_initiated_at in FSM (expired, > 120s ago)
         await storage.set_data(
             key=_fsm_key(),
-            data={"call_initiated_at": time.monotonic() - _START_BLOCK_TIMEOUT - 1},
+            data={"call_initiated_at": time.time() - _START_BLOCK_TIMEOUT - 1},
         )
 
         async with MockTelegramBot(dp) as bot:
@@ -269,7 +288,7 @@ class TestStartCallProtection:
 
         await storage.set_data(
             key=_fsm_key(),
-            data={"call_initiated_at": time.monotonic() - _START_BLOCK_TIMEOUT - 1},
+            data={"call_initiated_at": time.time() - _START_BLOCK_TIMEOUT - 1},
         )
 
         async with MockTelegramBot(dp) as bot:
@@ -343,8 +362,8 @@ class TestStartBatchPersistence:
     ) -> None:
         """Pre-saved batch in FSM is restored on /start (simulates crash recovery)."""
         saved_batch = [
-            {"contact_id": 1, "call_state": "reached"},
-            {"contact_id": 2, "call_state": None},
+            {"contact_id": 1, "unitalk_state": "reached"},
+            {"contact_id": 2, "unitalk_state": None},
         ]
         await storage.set_data(
             key=_fsm_key(),
@@ -376,7 +395,7 @@ class TestStartBatchPersistence:
     ) -> None:
         """After restoring saved batch, FSM saved_ keys are cleared."""
         saved_batch = [
-            {"contact_id": 1, "call_state": None},
+            {"contact_id": 1, "unitalk_state": None},
         ]
         await storage.set_data(
             key=_fsm_key(),

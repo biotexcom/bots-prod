@@ -112,14 +112,17 @@ class TestStatusIcon:
     def test_none_returns_white_square(self) -> None:
         assert ManagerTemplates.status_icon(None) == "⬜"
 
-    def test_reached_returns_check(self) -> None:
-        assert ManagerTemplates.status_icon("reached") == "✅"
+    def test_answer_returns_check(self) -> None:
+        assert ManagerTemplates.status_icon("ANSWER") == "✅"
 
-    def test_not_reached_returns_cross(self) -> None:
-        assert ManagerTemplates.status_icon("not_reached") == "❌"
+    def test_busy_returns_check(self) -> None:
+        assert ManagerTemplates.status_icon("BUSY") == "✅"
 
-    def test_unknown_returns_cross(self) -> None:
-        assert ManagerTemplates.status_icon("something_else") == "❌"
+    def test_no_answer_returns_phone_off(self) -> None:
+        assert ManagerTemplates.status_icon("NO_ANSWER") == "\U0001f4f5"
+
+    def test_unknown_returns_phone_off(self) -> None:
+        assert ManagerTemplates.status_icon("something_else") == "\U0001f4f5"
 
 
 class TestCallResultTemplates:
@@ -131,17 +134,31 @@ class TestCallResultTemplates:
         text = ManagerTemplates.call_result_reached(seconds_talk=0)
         assert text  # non-empty
 
-    def test_call_result_not_reached(self) -> None:
-        text = ManagerTemplates.call_result_not_reached()
+    def test_call_result_busy(self) -> None:
+        text = ManagerTemplates.call_result_busy()
         assert text  # non-empty
 
-    def test_call_result_text_reached(self) -> None:
-        text = ManagerTemplates.call_result_text(call_state="reached", seconds_talk=9)
+    def test_call_result_no_answer(self) -> None:
+        text = ManagerTemplates.call_result_no_answer()
+        assert text  # non-empty
+
+    def test_call_result_cancel(self) -> None:
+        text = ManagerTemplates.call_result_cancel()
+        assert text  # non-empty
+
+    def test_call_result_unknown(self) -> None:
+        text = ManagerTemplates.call_result_unknown()
+        assert text  # non-empty
+
+    def test_call_result_text_answer(self) -> None:
+        text = ManagerTemplates.call_result_text(
+            unitalk_state="ANSWER", seconds_talk=9
+        )
         assert "9" in text
 
-    def test_call_result_text_not_reached(self) -> None:
+    def test_call_result_text_busy(self) -> None:
         text = ManagerTemplates.call_result_text(
-            call_state="not_reached", seconds_talk=0
+            unitalk_state="BUSY", seconds_talk=0
         )
         assert text
 
@@ -162,14 +179,6 @@ class TestPhase25Templates:
         settings = type("S", (), {"bot_lang": lang})()
         with patch("call_bot.i18n.get_settings", return_value=settings):
             result = ManagerTemplates.call_in_progress()
-        assert isinstance(result, str)
-        assert len(result) > 0
-
-    @pytest.mark.parametrize("lang", ["ru", "uz"])
-    def test_call_manual_prompt(self, lang: str) -> None:
-        settings = type("S", (), {"bot_lang": lang})()
-        with patch("call_bot.i18n.get_settings", return_value=settings):
-            result = ManagerTemplates.call_manual_prompt()
         assert isinstance(result, str)
         assert len(result) > 0
 

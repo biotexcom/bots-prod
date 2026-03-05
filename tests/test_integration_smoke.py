@@ -24,8 +24,16 @@ from call_bot.repositories.protocols import (
 )
 from call_bot.services.batch_service import BatchService
 from call_bot.services.import_service import ImportService
-from call_bot.services.protocols import BatchFetcher, CsvImporter, WebhookResultConsumer
+from call_bot.services.protocols import (
+    BatchFetcher,
+    CallHistoryChecker,
+    CsvImporter,
+    WebhookResultConsumer,
+    WebhookResultPeeker,
+    WebhookResultWriter,
+)
 from call_bot.services.results import ImportResult
+from call_bot.services.unitalk_service import UnitalkService
 from call_bot.services.webhook_result_store import WebhookResultStore
 from main import create_dp
 from tests.mock_server import MockTelegramBot
@@ -58,6 +66,7 @@ class MockHolder:
         self.manager_auth = AsyncMock(spec=ManagerAuthChecker)
         self.manager_role = AsyncMock(spec=ManagerRoleReader)
         self.result_store = AsyncMock(spec=WebhookResultStore)
+        self.history_checker = AsyncMock(spec=UnitalkService)
         self.manager_auth.get_by_telegram_id.return_value = _make_owner()
         self.manager_role.get_active_by_role.return_value = [_make_owner()]
         self.batch_service.calc_start_position.return_value = 0
@@ -92,8 +101,19 @@ class _MockProvider(Provider):
         return self._holder.manager_role
 
     @provide
-    def result_store(self) -> AnyOf[WebhookResultStore, WebhookResultConsumer]:
+    def result_store(
+        self,
+    ) -> AnyOf[
+        WebhookResultStore,
+        WebhookResultConsumer,
+        WebhookResultWriter,
+        WebhookResultPeeker,
+    ]:
         return self._holder.result_store
+
+    @provide
+    def history_checker(self) -> CallHistoryChecker:
+        return self._holder.history_checker
 
 
 def _make_contact(contact_id: int, phone: str, name: str) -> Contact:

@@ -8,13 +8,6 @@ from call_bot.webhook.models import CallEndPayload
 
 logger = structlog.get_logger(__name__)
 
-_ANSWER_STATE = "ANSWER"
-
-
-def _map_call_state(unitalk_state: str) -> str:
-    """Map Unitalk call state to internal call_state."""
-    return "reached" if unitalk_state == _ANSWER_STATE else "not_reached"
-
 
 async def handle_call_end(request: web.Request) -> web.Response:
     """Handle Unitalk CALL_END webhook."""
@@ -58,18 +51,23 @@ async def handle_call_end(request: web.Request) -> web.Response:
         "webhook_call_end",
         contact_id=contact_id,
         telegram_id=telegram_id,
+        unitalk_id=payload.call.id,
         unitalk_state=payload.call.state,
+        direction=payload.call.direction,
+        source=payload.call.source,
+        call_from=payload.call.call_from,
+        call_to=payload.call.to,
         seconds_talk=payload.call.seconds_talk,
+        seconds_full_time=payload.call.seconds_full_time,
         meta=payload.call.meta,
     )
 
-    # 6. Map state and store result
-    call_state = _map_call_state(payload.call.state)
+    # 6. Store raw unitalk_state (no mapping)
     try:
         await request.app["result_store"].store_result(
             telegram_id=telegram_id,
             contact_id=contact_id,
-            call_state=call_state,
+            unitalk_state=payload.call.state,
             seconds_talk=payload.call.seconds_talk,
         )
     except Exception:
@@ -77,14 +75,14 @@ async def handle_call_end(request: web.Request) -> web.Response:
             "webhook_store_failed",
             telegram_id=telegram_id,
             contact_id=contact_id,
-            call_state=call_state,
+            unitalk_state=payload.call.state,
         )
         return web.Response(status=200)
 
     logger.info(
         "webhook_result_stored",
         contact_id=contact_id,
-        call_state=call_state,
+        unitalk_state=payload.call.state,
     )
 
     # 7. Trigger dialog redraw (best-effort)

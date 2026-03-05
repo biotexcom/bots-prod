@@ -1,5 +1,7 @@
-"""Unitalk telephony API client — initiates direct calls."""
+"""Unitalk telephony API client — initiates direct calls and checks history."""
 
+from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any
 
 import httpx
@@ -14,6 +16,14 @@ from call_bot.errors import (
 )
 
 logger = structlog.get_logger(__name__)
+
+
+@dataclass(frozen=True, slots=True)
+class CallHistoryResult:
+    """Result from Unitalk call history pull API."""
+
+    unitalk_state: str
+    seconds_talk: int
 
 
 def _handle_api_error(
@@ -44,7 +54,7 @@ def _handle_api_error(
 
 
 class UnitalkService:
-    """Initiates calls via Unitalk directCall API."""
+    """Initiates calls via Unitalk directCall API and checks call history."""
 
     __slots__ = ("_api_token", "_api_url", "_client")
 
@@ -110,3 +120,51 @@ class UnitalkService:
             sip=sip,
             meta=meta,
         )
+
+    async def check_call_history(
+        self,
+        *,
+        phone: str,
+        since: float,
+    ) -> CallHistoryResult | None:
+        """Check Unitalk call history for a completed call.
+
+        Returns CallHistoryResult if call found, None otherwise.
+        Swallows all errors — this is a best-effort fallback.
+        """
+        date_from = datetime.fromtimestamp(since, tz=UTC).strftime("%Y-%m-%d %H:%M:%S")
+        try:
+            response = await self._client.post(
+                f"{self._api_url}/api/history/get",
+                json={"exactPhone": [phone], "dateFrom": date_from},
+                headers={"Authorization": self._api_token},
+            )
+        except Exception:
+            logger.warning("history_request_error", phone_suffix=phone[-4:])
+            return None
+
+        if response.status_code != 200:
+            logger.warning("history_request_failed", status=response.status_code)
+            return None
+
+        try:
+            data = response.json().get("data", [])
+        except (ValueError, KeyError):
+            logger.warning("history_invalid_response")
+            return None
+
+        if not data:
+            logger.debug("history_not_found", phone_suffix=phone[-4:])
+            return None
+
+        record = data[0]
+        state = record.get("state")
+        if state is None:
+            logger.warning("history_missing_state", record_keys=list(record))
+            return None
+        result = CallHistoryResult(
+            unitalk_state=state,
+            seconds_talk=record.get("secondsTalk", 0),
+        )
+        logger.info("history_found", unitalk_state=result.unitalk_state)
+        return result

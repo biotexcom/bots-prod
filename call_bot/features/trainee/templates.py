@@ -150,13 +150,6 @@ class ManagerTemplates:
         )
 
     @staticmethod
-    def call_manual_prompt() -> str:
-        return _t(
-            ru="⏱ Отметьте результат звонка:",
-            uz="⏱ Qo'ng'iroq natijasini belgilang:",
-        )
-
-    @staticmethod
     def call_error_no_sip() -> str:
         return _t(
             ru="⚠️ SIP-линия не настроена. Обратитесь к администратору",
@@ -184,6 +177,8 @@ class ManagerTemplates:
             uz="⚠️ Qo'ng'iroq xatosi. Keyinroq urinib ko'ring",
         )
 
+    # --- Dialog: call results ---
+
     @staticmethod
     def call_result_reached(*, seconds_talk: int) -> str:
         return _t(
@@ -192,18 +187,54 @@ class ManagerTemplates:
         )
 
     @staticmethod
-    def call_result_not_reached() -> str:
+    def call_result_busy() -> str:
         return _t(
-            ru="❌ Не дозвонилась",
-            uz="❌ Javob bermadi",
+            ru="\U0001f4de Абонент занят, перезвоните через пару минут",
+            uz=(
+                "\U0001f4de Abonent band, bir necha daqiqadan"
+                " so\u2018ng qayta qo\u2018ng\u2018iroq qiling"
+            ),
         )
 
     @staticmethod
-    def call_result_text(*, call_state: str, seconds_talk: int) -> str:
+    def call_result_no_answer() -> str:
+        return _t(
+            ru="\U0001f4f5 Абонент не ответил, можете перезвонить",
+            uz=(
+                "\U0001f4f5 Abonent javob bermadi,"
+                " qayta qo\u2018ng\u2018iroq qilishingiz mumkin"
+            ),
+        )
+
+    @staticmethod
+    def call_result_cancel() -> str:
+        return _t(
+            ru="\U0001f4f5 Звонок прервался, можете перезвонить",
+            uz=(
+                "\U0001f4f5 Qo\u2018ng\u2018iroq uzildi,"
+                " qayta qo\u2018ng\u2018iroq qilishingiz mumkin"
+            ),
+        )
+
+    @staticmethod
+    def call_result_unknown() -> str:
+        return _t(
+            ru="\U0001f4f5 Не дозвонилась",
+            uz="\U0001f4f5 Javob bermadi",
+        )
+
+    @staticmethod
+    def call_result_text(*, unitalk_state: str, seconds_talk: int) -> str:
         """Format call result for display on contact card."""
-        if call_state == "reached":
+        if unitalk_state == "ANSWER":
             return ManagerTemplates.call_result_reached(seconds_talk=seconds_talk)
-        return ManagerTemplates.call_result_not_reached()
+        if unitalk_state == "BUSY":
+            return ManagerTemplates.call_result_busy()
+        if unitalk_state == "NO_ANSWER":
+            return ManagerTemplates.call_result_no_answer()
+        if unitalk_state == "CANCEL":
+            return ManagerTemplates.call_result_cancel()
+        return ManagerTemplates.call_result_unknown()
 
     # --- Dialog: buttons ---
 
@@ -216,28 +247,21 @@ class ManagerTemplates:
         return _t(ru="\u25c0\ufe0f К списку", uz="\u25c0\ufe0f Ro'yxatga")
 
     @staticmethod
-    def btn_reached() -> str:
+    def btn_retry_call() -> str:
         return _t(
-            ru="\u2705 Дозвонилась",
-            uz="\u2705 Javob berdi",
-        )
-
-    @staticmethod
-    def btn_not_reached() -> str:
-        return _t(
-            ru="\u274c Не дозвонилась",
-            uz="\u274c Javob bermadi",
+            ru="\U0001f504 Перезвонить",
+            uz="\U0001f504 Qayta qo\u2018ng\u2018iroq",
         )
 
     # --- Dialog: status icons ---
 
     @staticmethod
-    def status_icon(call_state: str | None) -> str:
-        if call_state is None:
-            return "⬜"
-        if call_state == "reached":
-            return "✅"
-        return "❌"
+    def status_icon(unitalk_state: str | None) -> str:
+        if unitalk_state is None:
+            return "\u2b1c"
+        if unitalk_state in ("ANSWER", "BUSY"):
+            return "\u2705"
+        return "\U0001f4f5"
 
     # --- Start protection ---
 

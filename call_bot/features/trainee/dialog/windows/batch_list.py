@@ -65,7 +65,7 @@ async def batch_list_getter_impl(
             contacts = await batch_service.get_batch(last_contact_id=start_id)
         except BatchExhaustedError:
             return _empty_batch()
-        batch = [BatchEntry(contact_id=c.id, call_state=None) for c in contacts]
+        batch = [BatchEntry(contact_id=c.id, unitalk_state=None) for c in contacts]
         dialog_data["batch"] = batch
         dialog_data["last_contact_id"] = contacts[-1].id
         dialog_data["sip_line"] = manager.sip_line
@@ -86,17 +86,17 @@ async def batch_list_getter_impl(
     for entry in batch:
         cid = entry["contact_id"]
         if (r := results.get(cid)) is not None:
-            entry["call_state"] = r.call_state
+            entry["unitalk_state"] = r.unitalk_state
             entry["seconds_talk"] = r.seconds_talk
 
     items = [
         {
             "id": entry["contact_id"],
-            "display": f"{ManagerTemplates.status_icon(entry['call_state'])} {i}",
+            "display": f"{ManagerTemplates.status_icon(entry['unitalk_state'])} {i}",
         }
         for i, entry in enumerate(batch, 1)
     ]
-    processed = sum(1 for e in batch if e["call_state"] is not None)
+    processed = sum(1 for e in batch if e["unitalk_state"] is not None)
     all_processed = processed == len(batch)
     return {
         "contacts": items,
@@ -186,7 +186,7 @@ async def on_new_batch(
         )
         return
     dialog_manager.dialog_data["batch"] = [
-        BatchEntry(contact_id=c.id, call_state=None) for c in contacts
+        BatchEntry(contact_id=c.id, unitalk_state=None) for c in contacts
     ]
     dialog_manager.dialog_data["last_contact_id"] = contacts[-1].id
     logger.info(

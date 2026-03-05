@@ -82,7 +82,11 @@ class TestBatchListGetterFirstLoad:
         batch_service = AsyncMock()
         batch_service.get_batch.return_value = [_make_contact(501, "+79001111111")]
         batch_service.calc_start_position.return_value = 500
-        managers = [_make_manager(1, 111), _make_manager(2, 222), _make_manager(3, 333)]
+        managers = [
+            _make_manager(1, 111),
+            _make_manager(2, 222),
+            _make_manager(3, 333),
+        ]
         manager_reader = AsyncMock()
         manager_reader.get_active_by_role.return_value = managers
         dialog_data: dict[str, Any] = {}
@@ -111,8 +115,8 @@ class TestBatchListGetterFromFSM:
         manager_reader = AsyncMock()
         dialog_data: dict[str, Any] = {
             "batch": [
-                {"contact_id": 10, "call_state": None},
-                {"contact_id": 11, "call_state": "reached"},
+                {"contact_id": 10, "unitalk_state": None},
+                {"contact_id": 11, "unitalk_state": "ANSWER"},
             ],
             "last_contact_id": 11,
         }
@@ -133,9 +137,9 @@ class TestBatchListGetterFromFSM:
     async def test_shows_status_icons(self) -> None:
         dialog_data: dict[str, Any] = {
             "batch": [
-                {"contact_id": 10, "call_state": None},
-                {"contact_id": 11, "call_state": "reached"},
-                {"contact_id": 12, "call_state": "not_reached"},
+                {"contact_id": 10, "unitalk_state": None},
+                {"contact_id": 11, "unitalk_state": "ANSWER"},
+                {"contact_id": 12, "unitalk_state": "NO_ANSWER"},
             ],
             "last_contact_id": 12,
         }
@@ -151,16 +155,16 @@ class TestBatchListGetterFromFSM:
 
         contacts: Any = result["contacts"]
         displays = [c["display"] for c in contacts]
-        assert "⬜" in displays[0]
-        assert "✅" in displays[1]
-        assert "❌" in displays[2]
+        assert "\u2b1c" in displays[0]  # ⬜
+        assert "\u2705" in displays[1]  # ✅
+        assert "\U0001f4f5" in displays[2]  # 📵
 
     @pytest.mark.asyncio
     async def test_all_processed_true_when_all_have_state(self) -> None:
         dialog_data: dict[str, Any] = {
             "batch": [
-                {"contact_id": 10, "call_state": "reached"},
-                {"contact_id": 11, "call_state": "not_reached"},
+                {"contact_id": 10, "unitalk_state": "ANSWER"},
+                {"contact_id": 11, "unitalk_state": "NO_ANSWER"},
             ],
             "last_contact_id": 11,
         }
@@ -180,8 +184,8 @@ class TestBatchListGetterFromFSM:
     async def test_all_processed_false_when_some_pending(self) -> None:
         dialog_data: dict[str, Any] = {
             "batch": [
-                {"contact_id": 10, "call_state": "reached"},
-                {"contact_id": 11, "call_state": None},
+                {"contact_id": 10, "unitalk_state": "ANSWER"},
+                {"contact_id": 11, "unitalk_state": None},
             ],
             "last_contact_id": 11,
         }
@@ -202,8 +206,8 @@ class TestBatchListWebhookMerge:
     @pytest.mark.asyncio
     async def test_merges_webhook_results(self) -> None:
         batch: list[BatchEntry] = [
-            {"contact_id": 1, "call_state": None},
-            {"contact_id": 2, "call_state": None},
+            {"contact_id": 1, "unitalk_state": None},
+            {"contact_id": 2, "unitalk_state": None},
         ]
         dialog_data: dict[str, Any] = {
             "batch": batch,
@@ -212,7 +216,7 @@ class TestBatchListWebhookMerge:
         }
         result_store = AsyncMock()
         result_store.consume_results.return_value = {
-            1: CallResult(call_state="reached", seconds_talk=9),
+            1: CallResult(unitalk_state="ANSWER", seconds_talk=9),
         }
 
         await batch_list_getter_impl(
@@ -224,14 +228,14 @@ class TestBatchListWebhookMerge:
             telegram_id=111,
         )
 
-        assert batch[0]["call_state"] == "reached"
+        assert batch[0]["unitalk_state"] == "ANSWER"
         assert batch[0]["seconds_talk"] == 9
-        assert batch[1]["call_state"] is None
+        assert batch[1]["unitalk_state"] is None
         result_store.consume_results.assert_awaited_once_with(111)
 
     @pytest.mark.asyncio
     async def test_no_webhook_results_is_noop(self) -> None:
-        batch = [{"contact_id": 1, "call_state": None}]
+        batch: list[BatchEntry] = [{"contact_id": 1, "unitalk_state": None}]
         dialog_data: dict[str, Any] = {
             "batch": batch,
             "last_contact_id": 1,
@@ -247,7 +251,7 @@ class TestBatchListWebhookMerge:
             telegram_id=111,
         )
 
-        assert batch[0]["call_state"] is None
+        assert batch[0]["unitalk_state"] is None
 
 
 class TestBatchListGetterFsmGuard:
@@ -255,11 +259,6 @@ class TestBatchListGetterFsmGuard:
 
     @pytest.mark.asyncio
     async def test_bg_update_no_state_skips_fsm_restore(self) -> None:
-        """bg.update() redraw: no "state" in middleware_data, batch is None -> no crash.
-
-        When batch is None and FSM context unavailable, getter falls through to
-        first-load logic (fetches from DB) instead of crashing on KeyError.
-        """
         batch_service = AsyncMock()
         batch_service.get_batch.return_value = [
             _make_contact(10, "+79001111111"),
@@ -269,13 +268,11 @@ class TestBatchListGetterFsmGuard:
         manager_reader.get_active_by_role.return_value = [_make_manager()]
         dialog_data: dict[str, Any] = {}  # batch is None
 
-        # Replicate wrapper guard logic (batch_list_getter lines 108-123)
+        # Replicate wrapper guard logic
         middleware_data: dict[str, object] = {}  # bg.update() — no "state" key
         fsm_context = middleware_data.get("state")
-        # Guard: skip FSM restore when state absent
         assert dialog_data.get("batch") is None
         assert fsm_context is None
-        # Should NOT try fsm_context.get_data() — would crash
 
         # Getter still works via first-load path
         result = await batch_list_getter_impl(
@@ -292,9 +289,8 @@ class TestBatchListGetterFsmGuard:
 
     @pytest.mark.asyncio
     async def test_bg_update_with_existing_batch_works(self) -> None:
-        """bg.update() redraw: no "state" but batch already loaded -> works fine."""
         dialog_data: dict[str, Any] = {
-            "batch": [{"contact_id": 10, "call_state": None}],
+            "batch": [{"contact_id": 10, "unitalk_state": None}],
             "last_contact_id": 10,
         }
 
@@ -311,12 +307,6 @@ class TestBatchListGetterFsmGuard:
 
 
 class TestOnNewBatchLogic:
-    """Tests for new-batch logic (inlined in on_new_batch @inject handler).
-
-    Since Dishka @inject prevents direct calling, test the equivalent logic:
-    fetch contacts from service, build BatchEntry list, update dialog_data.
-    """
-
     @pytest.mark.asyncio
     async def test_fetches_next_batch_and_updates_dialog_data(self) -> None:
         batch_service = AsyncMock()
@@ -325,7 +315,7 @@ class TestOnNewBatchLogic:
             _make_contact(22, "+79004444444"),
         ]
         dialog_data: dict[str, Any] = {
-            "batch": [{"contact_id": 10, "call_state": "reached"}],
+            "batch": [{"contact_id": 10, "unitalk_state": "ANSWER"}],
             "last_contact_id": 20,
         }
 
@@ -333,13 +323,13 @@ class TestOnNewBatchLogic:
         last_id: int = dialog_data["last_contact_id"]
         contacts = await batch_service.get_batch(last_contact_id=last_id)
         dialog_data["batch"] = [
-            BatchEntry(contact_id=c.id, call_state=None) for c in contacts
+            BatchEntry(contact_id=c.id, unitalk_state=None) for c in contacts
         ]
         dialog_data["last_contact_id"] = contacts[-1].id
 
         assert len(dialog_data["batch"]) == 2
         assert dialog_data["batch"][0]["contact_id"] == 21
-        assert dialog_data["batch"][0]["call_state"] is None
+        assert dialog_data["batch"][0]["unitalk_state"] is None
         assert dialog_data["last_contact_id"] == 22
         batch_service.get_batch.assert_awaited_once_with(last_contact_id=20)
 
@@ -351,7 +341,7 @@ class TestOnNewBatchLogic:
         batch_service = AsyncMock()
         batch_service.get_batch.side_effect = BatchExhaustedError()
         dialog_data: dict[str, Any] = {
-            "batch": [{"contact_id": 10, "call_state": "reached"}],
+            "batch": [{"contact_id": 10, "unitalk_state": "ANSWER"}],
             "last_contact_id": 20,
         }
 
@@ -360,7 +350,7 @@ class TestOnNewBatchLogic:
         try:
             contacts = await batch_service.get_batch(last_contact_id=last_id)
             dialog_data["batch"] = [
-                BatchEntry(contact_id=c.id, call_state=None) for c in contacts
+                BatchEntry(contact_id=c.id, unitalk_state=None) for c in contacts
             ]
             dialog_data["last_contact_id"] = contacts[-1].id
         except BatchExhaustedError:
@@ -380,8 +370,8 @@ class TestBatchListGetterRedisFailure:
         result_store.consume_results.side_effect = ConnectionError("Redis down")
         dialog_data: dict[str, Any] = {
             "batch": [
-                {"contact_id": 10, "call_state": None},
-                {"contact_id": 11, "call_state": "reached"},
+                {"contact_id": 10, "unitalk_state": None},
+                {"contact_id": 11, "unitalk_state": "ANSWER"},
             ],
             "last_contact_id": 11,
         }
@@ -397,8 +387,8 @@ class TestBatchListGetterRedisFailure:
 
         assert result["count"] == 2
         # Batch unchanged — no webhook merge happened
-        assert dialog_data["batch"][0]["call_state"] is None
-        assert dialog_data["batch"][1]["call_state"] == "reached"
+        assert dialog_data["batch"][0]["unitalk_state"] is None
+        assert dialog_data["batch"][1]["unitalk_state"] == "ANSWER"
 
 
 class TestOnContactSelected:
