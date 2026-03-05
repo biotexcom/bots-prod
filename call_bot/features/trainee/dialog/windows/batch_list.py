@@ -3,9 +3,10 @@
 from operator import attrgetter
 from typing import Any
 
+from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery
 from aiogram_dialog import DialogManager
-from aiogram_dialog.widgets.kbd import Button, Select
+from aiogram_dialog.widgets.kbd import Button, Group, Select
 from aiogram_dialog.widgets.text import Const, Format
 from dishka.integrations.aiogram_dialog import FromDishka, inject
 
@@ -81,13 +82,16 @@ async def batch_list_getter_impl(
         }
         for i, entry in enumerate(batch, 1)
     ]
-    all_processed = all(e["call_state"] is not None for e in batch)
+    processed = sum(1 for e in batch if e["call_state"] is not None)
+    all_processed = processed == len(batch)
     return {
         "contacts": items,
         "count": len(items),
         "is_empty": False,
         "all_processed": all_processed,
-        "batch_header": ManagerTemplates.batch_header(count=len(items)),
+        "batch_header": ManagerTemplates.batch_header(
+            count=len(items), processed=processed
+        ),
     }
 
 
@@ -100,7 +104,32 @@ async def batch_list_getter(
     **_kwargs: object,
 ) -> dict[str, object]:
     """DI-wired getter for aiogram-dialog Window."""
+    # Restore saved batch from FSM (persisted across /start RESET_STACK)
+    if dialog_manager.dialog_data.get("batch") is None:
+        fsm_context: FSMContext = dialog_manager.middleware_data["state"]
+        fsm_data = await fsm_context.get_data()
+        saved_batch = fsm_data.get("saved_batch")
+        if saved_batch is not None:
+            dialog_manager.dialog_data["batch"] = saved_batch
+            dialog_manager.dialog_data["last_contact_id"] = fsm_data.get(
+                "saved_last_contact_id"
+            )
+            dialog_manager.dialog_data["sip_line"] = fsm_data.get("saved_sip_line")
+            await fsm_context.update_data(
+                saved_batch=None,
+                saved_last_contact_id=None,
+                saved_sip_line=None,
+            )
+
+    # middleware_data["trainee"] is available on Message events (/start).
+    # On CallbackQuery (e.g. "Понятно" from onboarding), middleware doesn't
+    # set it — reconstruct Manager from manager_id saved by onboarding getter.
     manager: Manager | None = dialog_manager.middleware_data.get("trainee")
+    if manager is None:
+        manager_id: int | None = dialog_manager.dialog_data.get("manager_id")
+        if manager_id is not None:
+            all_managers = await manager_reader.get_active_by_role(ManagerRole.TRAINEE)
+            manager = next((m for m in all_managers if m.id == manager_id), None)
     return await batch_list_getter_impl(
         batch_service=batch_service,
         manager_reader=manager_reader,
@@ -138,13 +167,15 @@ async def on_new_batch(
     dialog_manager.dialog_data["last_contact_id"] = contacts[-1].id
 
 
-batch_list_select: Select[dict[str, object]] = Select(
+_contact_select: Select[dict[str, object]] = Select(
     text=Format("{item[display]}"),
     id="contact_select",
     item_id_getter=lambda item: str(item["id"]),
     items="contacts",
     on_click=on_contact_selected,  # type: ignore[arg-type]
 )
+
+batch_list_select = Group(_contact_select, width=3)
 
 NEW_BATCH_BUTTON = Button(
     text=Const(ManagerTemplates.btn_new_batch()),

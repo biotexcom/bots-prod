@@ -7,7 +7,7 @@ from call_bot.i18n import _t
 
 @dataclass(frozen=True, slots=True)
 class BotDescriptionTemplates:
-    """Texts for set_my_description, set_my_commands. Bilingual via _t()."""
+    """Texts for set_my_description. Bilingual via _t()."""
 
     @staticmethod
     def bot_name() -> str:
@@ -33,18 +33,4 @@ class BotDescriptionTemplates:
         return _t(
             ru="Бот для организации обзвона контактов и учёта результатов звонков",
             uz="Kontaktlarga qo'ng'iroq qilish va natijalarni hisobga olish uchun bot",
-        )
-
-    @staticmethod
-    def cmd_start() -> str:
-        return _t(
-            ru="Начать работу",
-            uz="Ishni boshlash",
-        )
-
-    @staticmethod
-    def cmd_help() -> str:
-        return _t(
-            ru="Инструкция",
-            uz="Ko'rsatma",
         )

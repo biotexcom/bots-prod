@@ -1,5 +1,6 @@
-"""Tests for contact card window getter."""
+"""Tests for contact card window getter — stateful call flow."""
 
+import time
 from datetime import UTC, datetime
 from typing import Any
 from unittest.mock import AsyncMock
@@ -14,6 +15,7 @@ from call_bot.errors import (
     WrongPhoneError,
 )
 from call_bot.features.trainee.dialog.windows.contact_card import (
+    _CALL_TIMEOUT,
     contact_card_getter_impl,
     on_call_impl,
 )
@@ -49,7 +51,9 @@ def _empty_store() -> AsyncMock:
     return store
 
 
-class TestContactCardGetter:
+class TestContactCardGetterInitialState:
+    """INITIAL state: no call_initiated_at, no call_state."""
+
     @pytest.mark.asyncio
     async def test_returns_contact_fields(self) -> None:
         reader = AsyncMock()
@@ -66,8 +70,6 @@ class TestContactCardGetter:
 
         assert result["phone"] == "+79001234567"
         assert result["name"] == "Anna"
-        assert result["city"] == "Moscow"
-        assert result["age"] == 28
         assert result["contact_id"] == 42
         reader.get_by_id.assert_awaited_once_with(42)
 
@@ -115,19 +117,29 @@ class TestContactCardGetter:
         assert "+79001234567" in result["card_text"]
 
     @pytest.mark.asyncio
-    async def test_propagates_contact_not_found(self) -> None:
+    async def test_contact_not_found_returns_fallback(self) -> None:
+        """ContactNotFoundError -> fallback dict, hides call buttons."""
         reader = AsyncMock()
         reader.get_by_id.side_effect = ContactNotFoundError(contact_id=999)
         batch: list[BatchEntry] = [{"contact_id": 999, "call_state": None}]
 
-        with pytest.raises(ContactNotFoundError):
-            await contact_card_getter_impl(
-                contact_id=999,
-                reader=reader,
-                batch=batch,
-                result_store=_empty_store(),
-                telegram_id=111,
-            )
+        result = await contact_card_getter_impl(
+            contact_id=999,
+            reader=reader,
+            batch=batch,
+            result_store=_empty_store(),
+            telegram_id=111,
+        )
+
+        assert result["contact_id"] == 999
+        assert result["phone"] == ""
+        assert result["name"] == ""
+        assert result["has_result"] is True
+        assert result["show_call"] is False
+        assert result["show_manual"] is False
+        assert result["is_calling"] is False
+        assert result["show_back"] is True
+        assert "card_text" in result
 
     @pytest.mark.asyncio
     async def test_name_fallback_to_phone_when_none(self) -> None:
@@ -146,12 +158,149 @@ class TestContactCardGetter:
         assert result["name"] == "+79001234567"
 
     @pytest.mark.asyncio
-    async def test_shows_result_when_reached(self) -> None:
+    async def test_initial_state_flags(self) -> None:
+        """INITIAL: show_call=True, show_manual=False, is_calling=False."""
+        reader = AsyncMock()
+        reader.get_by_id.return_value = _make_contact()
+        batch: list[BatchEntry] = [{"contact_id": 42, "call_state": None}]
+
+        result = await contact_card_getter_impl(
+            contact_id=42,
+            reader=reader,
+            batch=batch,
+            result_store=_empty_store(),
+            telegram_id=111,
+        )
+
+        assert result["show_call"] is True
+        assert result["show_manual"] is False
+        assert result["is_calling"] is False
+        assert result["has_result"] is False
+        assert result["show_back"] is True
+        assert "result_text" not in result
+        assert "calling_text" not in result
+        assert "manual_text" not in result
+
+
+class TestContactCardGetterCallingState:
+    """CALLING state: call_initiated_at set, elapsed < 60s."""
+
+    @pytest.mark.asyncio
+    async def test_calling_state_flags(self) -> None:
+        """CALLING: no buttons visible, is_calling=True, show_back=False."""
+        reader = AsyncMock()
+        reader.get_by_id.return_value = _make_contact()
+        now = time.monotonic()
+        batch: list[BatchEntry] = [
+            {"contact_id": 42, "call_state": None, "call_initiated_at": now - 10},
+        ]
+
+        result = await contact_card_getter_impl(
+            contact_id=42,
+            reader=reader,
+            batch=batch,
+            result_store=_empty_store(),
+            telegram_id=111,
+            now=now,
+        )
+
+        assert result["show_call"] is False
+        assert result["show_manual"] is False
+        assert result["is_calling"] is True
+        assert result["has_result"] is False
+        assert result["show_back"] is False
+        assert "calling_text" in result
+
+    @pytest.mark.asyncio
+    async def test_calling_at_59_seconds(self) -> None:
+        """At 59 seconds elapsed, still in CALLING state."""
+        reader = AsyncMock()
+        reader.get_by_id.return_value = _make_contact()
+        now = time.monotonic()
+        batch: list[BatchEntry] = [
+            {"contact_id": 42, "call_state": None, "call_initiated_at": now - 59},
+        ]
+
+        result = await contact_card_getter_impl(
+            contact_id=42,
+            reader=reader,
+            batch=batch,
+            result_store=_empty_store(),
+            telegram_id=111,
+            now=now,
+        )
+
+        assert result["is_calling"] is True
+        assert result["show_manual"] is False
+
+
+class TestContactCardGetterManualState:
+    """MANUAL state: call_initiated_at set, elapsed >= 60s."""
+
+    @pytest.mark.asyncio
+    async def test_manual_state_flags(self) -> None:
+        """MANUAL: show reached/not reached buttons."""
+        reader = AsyncMock()
+        reader.get_by_id.return_value = _make_contact()
+        now = time.monotonic()
+        batch: list[BatchEntry] = [
+            {"contact_id": 42, "call_state": None, "call_initiated_at": now - 61},
+        ]
+
+        result = await contact_card_getter_impl(
+            contact_id=42,
+            reader=reader,
+            batch=batch,
+            result_store=_empty_store(),
+            telegram_id=111,
+            now=now,
+        )
+
+        assert result["show_call"] is False
+        assert result["show_manual"] is True
+        assert result["is_calling"] is False
+        assert result["has_result"] is False
+        assert result["show_back"] is True
+        assert "manual_text" in result
+
+    @pytest.mark.asyncio
+    async def test_manual_at_exactly_60_seconds(self) -> None:
+        """At exactly 60 seconds, transitions to MANUAL."""
+        reader = AsyncMock()
+        reader.get_by_id.return_value = _make_contact()
+        now = time.monotonic()
+        batch: list[BatchEntry] = [
+            {
+                "contact_id": 42,
+                "call_state": None,
+                "call_initiated_at": now - _CALL_TIMEOUT,
+            },
+        ]
+
+        result = await contact_card_getter_impl(
+            contact_id=42,
+            reader=reader,
+            batch=batch,
+            result_store=_empty_store(),
+            telegram_id=111,
+            now=now,
+        )
+
+        assert result["show_manual"] is True
+        assert result["is_calling"] is False
+
+
+class TestContactCardGetterDoneState:
+    """DONE state: call_state is set."""
+
+    @pytest.mark.asyncio
+    async def test_done_state_reached(self) -> None:
+        """DONE with reached: has_result=True, result_text present."""
+        reader = AsyncMock()
+        reader.get_by_id.return_value = _make_contact()
         batch: list[BatchEntry] = [
             {"contact_id": 42, "call_state": "reached", "seconds_talk": 9},
         ]
-        reader = AsyncMock()
-        reader.get_by_id.return_value = _make_contact()
 
         result = await contact_card_getter_impl(
             contact_id=42,
@@ -162,14 +311,20 @@ class TestContactCardGetter:
         )
 
         assert result["has_result"] is True
-        assert result["no_result"] is False
+        assert result["show_call"] is False
+        assert result["show_manual"] is False
+        assert result["is_calling"] is False
+        assert result["show_back"] is True
         assert "result_text" in result
 
     @pytest.mark.asyncio
-    async def test_shows_buttons_when_no_result(self) -> None:
-        batch: list[BatchEntry] = [{"contact_id": 42, "call_state": None}]
+    async def test_done_state_not_reached(self) -> None:
+        """DONE with not_reached."""
         reader = AsyncMock()
         reader.get_by_id.return_value = _make_contact()
+        batch: list[BatchEntry] = [
+            {"contact_id": 42, "call_state": "not_reached"},
+        ]
 
         result = await contact_card_getter_impl(
             contact_id=42,
@@ -179,15 +334,18 @@ class TestContactCardGetter:
             telegram_id=111,
         )
 
-        assert result["has_result"] is False
-        assert result["no_result"] is True
-        assert "result_text" not in result
+        assert result["has_result"] is True
+        assert result["show_call"] is False
 
     @pytest.mark.asyncio
-    async def test_merges_webhook_result(self) -> None:
-        batch: list[BatchEntry] = [{"contact_id": 42, "call_state": None}]
+    async def test_webhook_overrides_to_done(self) -> None:
+        """Webhook result moves card directly to DONE, even if call_initiated_at set."""
         reader = AsyncMock()
         reader.get_by_id.return_value = _make_contact()
+        now = time.monotonic()
+        batch: list[BatchEntry] = [
+            {"contact_id": 42, "call_state": None, "call_initiated_at": now - 30},
+        ]
         store = AsyncMock()
         store.consume_results.return_value = {
             42: CallResult(call_state="reached", seconds_talk=15),
@@ -199,9 +357,11 @@ class TestContactCardGetter:
             batch=batch,
             result_store=store,
             telegram_id=111,
+            now=now,
         )
 
         assert result["has_result"] is True
+        assert result["show_call"] is False
         assert batch[0]["call_state"] == "reached"
 
 

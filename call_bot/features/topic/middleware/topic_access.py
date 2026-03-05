@@ -73,6 +73,8 @@ class TopicAccessMiddleware(BaseMiddleware):
             return None
 
         if user_id in self._denied:
+            if isinstance(event, CallbackQuery):
+                await event.answer(TopicTemplates.no_access(), show_alert=True)
             return None
 
         container: AsyncContainer = data[CONTAINER_NAME]

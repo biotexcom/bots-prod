@@ -65,10 +65,13 @@ class ManagerTemplates:
     # --- Dialog: batch list ---
 
     @staticmethod
-    def batch_header(*, count: int) -> str:
+    def batch_header(*, count: int, processed: int) -> str:
         return _t(
-            ru=f"\U0001f4cb Контакты для обзвона ({count}):",
-            uz=f"\U0001f4cb Qo'ng'iroq uchun kontaktlar ({count}):",
+            ru=f"\U0001f4cb Контакты для обзвона ({processed}/{count} обработано):",
+            uz=(
+                f"\U0001f4cb Qo'ng'iroq uchun kontaktlar"
+                f" ({processed}/{count} qayta ishlangan):"
+            ),
         )
 
     @staticmethod
@@ -82,6 +85,13 @@ class ManagerTemplates:
         )
 
     # --- Dialog: contact card ---
+
+    @staticmethod
+    def contact_not_found() -> str:
+        return _t(
+            ru="Контакт удалён или не найден",
+            uz="Kontakt o'chirilgan yoki topilmadi",
+        )
 
     @staticmethod
     def contact_card(
@@ -130,6 +140,20 @@ class ManagerTemplates:
         return _t(
             ru="📞 Звонок начат...",
             uz="📞 Qo'ng'iroq boshlandi...",
+        )
+
+    @staticmethod
+    def call_in_progress() -> str:
+        return _t(
+            ru="📞 Звонок идёт... Ожидайте ответа",
+            uz="📞 Qo'ng'iroq davom etmoqda... Javobni kuting",
+        )
+
+    @staticmethod
+    def call_manual_prompt() -> str:
+        return _t(
+            ru="⏱ Отметьте результат звонка:",
+            uz="⏱ Qo'ng'iroq natijasini belgilang:",
         )
 
     @staticmethod
@@ -214,6 +238,24 @@ class ManagerTemplates:
         if call_state == "reached":
             return "✅"
         return "❌"
+
+    # --- Start protection ---
+
+    @staticmethod
+    def start_blocked() -> str:
+        return _t(
+            ru="\u23f3 Дождитесь результата звонка",
+            uz="\u23f3 Qo'ng'iroq natijasini kuting",
+        )
+
+    # --- Dialog: onboarding ---
+
+    @staticmethod
+    def btn_understood() -> str:
+        return _t(
+            ru="\u2705 Понятно",
+            uz="\u2705 Tushunarli",
+        )
 
     # --- Dialog: new batch ---
 

@@ -27,7 +27,7 @@ from call_bot.services.protocols import (
     CallInitiator,
     WebhookResultConsumer,
 )
-from call_bot.services.webhook_result_store import WebhookResultStore
+from call_bot.services.webhook_result_store import CallResult, WebhookResultStore
 from main import create_dp
 from tests.mock_server import MockTelegramBot
 
@@ -124,61 +124,63 @@ async def dp(holder: MockHolder) -> AsyncIterator[Dispatcher]:
 
 
 class TestManagerFullFlow:
-    """Full trainee flow: /start -> contact -> call -> result -> done."""
+    """Full trainee flow: /start -> onboarding -> contact -> call -> result."""
 
     @pytest.mark.asyncio
-    async def test_start_to_reached(
+    async def test_start_shows_onboarding(
         self,
         dp: Dispatcher,
         holder: MockHolder,
     ) -> None:
-        """/start -> contact -> Дозвонилась -> back to list."""
+        """/start -> onboarding with instruction text and 'Понятно' button."""
+        async with MockTelegramBot(dp) as bot:
+            await bot.send_message("/start")
+            last = bot.get_last_bot_message()
+            assert last is not None
+            assert last.text is not None
+            assert "/start" in last.text
+            bot.assert_last_bot_message_has_button("Понятно")
+
+    @pytest.mark.asyncio
+    async def test_onboarding_to_batch_list(
+        self,
+        dp: Dispatcher,
+        holder: MockHolder,
+    ) -> None:
+        """/start -> onboarding -> 'Понятно' -> batch list with contacts."""
+        contact = _make_contact(1, "+79001111111", "Anna")
+        holder.batch_service.get_batch.return_value = [contact]
+
+        async with MockTelegramBot(dp) as bot:
+            await bot.send_message("/start")
+            await bot.click_button_by_text("Понятно")
+            last = bot.get_last_bot_message()
+            assert last is not None
+            assert last.text is not None
+            assert "Контакты для обзвона" in last.text
+
+    @pytest.mark.asyncio
+    async def test_contact_card_initial_state(
+        self,
+        dp: Dispatcher,
+        holder: MockHolder,
+    ) -> None:
+        """/start -> onboarding -> contact -> INITIAL state with buttons."""
         contact = _make_contact(1, "+79001111111", "Anna")
         holder.batch_service.get_batch.return_value = [contact]
         holder.contact_reader.get_by_id.return_value = contact
 
         async with MockTelegramBot(dp) as bot:
-            # Step 1: /start -> batch list
             await bot.send_message("/start")
-            last = bot.get_last_bot_message()
-            assert last is not None
-            assert last.text is not None
-            assert "Контакты для обзвона" in last.text
-
-            # Step 2: click contact -> contact card
+            await bot.click_button_by_text("Понятно")
             await bot.click_button_by_text("⬜ 1")
+
             last = bot.get_last_bot_message()
             assert last is not None
             assert last.text is not None
             assert "+79001111111" in last.text
-
-            # Step 3: click Дозвонилась -> back to batch list with ✅
-            await bot.click_button_by_text("Дозвонилась")
-            last = bot.get_last_bot_message()
-            assert last is not None
-            assert last.text is not None
-            assert "Контакты для обзвона" in last.text
-
-    @pytest.mark.asyncio
-    async def test_start_to_not_reached(
-        self,
-        dp: Dispatcher,
-        holder: MockHolder,
-    ) -> None:
-        """/start -> contact -> not reached."""
-        contact = _make_contact(2, "+79002222222", "Maria")
-        holder.batch_service.get_batch.return_value = [contact]
-        holder.contact_reader.get_by_id.return_value = contact
-
-        async with MockTelegramBot(dp) as bot:
-            await bot.send_message("/start")
-            await bot.click_button_by_text("⬜ 1")
-            await bot.click_button_by_text("Не дозвонилась")
-
-            last = bot.get_last_bot_message()
-            assert last is not None
-            assert last.text is not None
-            assert "Контакты для обзвона" in last.text
+            bot.assert_last_bot_message_has_button("Позвонить")
+            bot.assert_last_bot_message_has_button("К списку")
 
     @pytest.mark.asyncio
     async def test_call_button_initiates_call(
@@ -186,16 +188,15 @@ class TestManagerFullFlow:
         dp: Dispatcher,
         holder: MockHolder,
     ) -> None:
-        """/start -> contact -> Позвонить -> UnitalkService called."""
+        """/start -> onboarding -> contact -> Позвонить -> call initiated."""
         contact = _make_contact(1, "+79001111111", "Anna")
         holder.batch_service.get_batch.return_value = [contact]
         holder.contact_reader.get_by_id.return_value = contact
 
         async with MockTelegramBot(dp) as bot:
             await bot.send_message("/start")
+            await bot.click_button_by_text("Понятно")
             await bot.click_button_by_text("⬜ 1")
-
-            # Click call — initiates Unitalk call, stays on card
             await bot.click_button_by_text("Позвонить")
 
             holder.call_initiator.direct_call.assert_called_once_with(
@@ -204,25 +205,63 @@ class TestManagerFullFlow:
                 meta=f"1:{DEFAULT_USER_ID}",
             )
 
-            # Card is still shown (no window switch)
+            # Card is still shown (in CALLING state)
             last = bot.get_last_bot_message()
             assert last is not None
             assert last.text is not None
             assert "+79001111111" in last.text
 
     @pytest.mark.asyncio
-    async def test_back_to_list_from_card(
+    async def test_webhook_result_transitions_to_done(
         self,
         dp: Dispatcher,
         holder: MockHolder,
     ) -> None:
-        """/start -> contact -> back button -> batch list."""
+        """Webhook result consumed by getter transitions card to DONE."""
+        contact = _make_contact(1, "+79001111111", "Anna")
+        holder.batch_service.get_batch.return_value = [contact]
+        holder.contact_reader.get_by_id.return_value = contact
+
+        # Track calls to consume_results — return webhook result after call
+        call_count = 0
+
+        async def _consume(telegram_id: int) -> dict[int, CallResult]:
+            nonlocal call_count
+            call_count += 1
+            # Return result on the 3rd+ call (after on_call triggers redraw)
+            if call_count >= 3:
+                return {1: CallResult(call_state="reached", seconds_talk=15)}
+            return {}
+
+        holder.result_store.consume_results.side_effect = _consume
+
+        async with MockTelegramBot(dp) as bot:
+            await bot.send_message("/start")
+            await bot.click_button_by_text("Понятно")
+            await bot.click_button_by_text("⬜ 1")
+            await bot.click_button_by_text("Позвонить")
+
+            # After call, card redraws with webhook result -> DONE state
+            last = bot.get_last_bot_message()
+            assert last is not None
+            assert last.text is not None
+            # DONE state shows result text and back button
+            bot.assert_last_bot_message_has_button("К списку")
+
+    @pytest.mark.asyncio
+    async def test_back_to_list_from_initial_state(
+        self,
+        dp: Dispatcher,
+        holder: MockHolder,
+    ) -> None:
+        """/start -> onboarding -> contact -> back -> batch list."""
         contact = _make_contact(3, "+79003333333", "Elena")
         holder.batch_service.get_batch.return_value = [contact]
         holder.contact_reader.get_by_id.return_value = contact
 
         async with MockTelegramBot(dp) as bot:
             await bot.send_message("/start")
+            await bot.click_button_by_text("Понятно")
             await bot.click_button_by_text("⬜ 1")
 
             last = bot.get_last_bot_message()
@@ -243,7 +282,7 @@ class TestManagerFullFlow:
         dp: Dispatcher,
         holder: MockHolder,
     ) -> None:
-        """/start with 3 contacts -> all shown as numbered buttons."""
+        """/start -> onboarding -> batch with 3 contacts."""
         contacts = [
             _make_contact(1, "+79001111111", "Anna"),
             _make_contact(2, "+79002222222", "Maria"),
@@ -254,11 +293,12 @@ class TestManagerFullFlow:
 
         async with MockTelegramBot(dp) as bot:
             await bot.send_message("/start")
+            await bot.click_button_by_text("Понятно")
 
             last = bot.get_last_bot_message()
             assert last is not None
             assert last.text is not None
-            assert "(3)" in last.text
+            assert "(0/3" in last.text
 
             await bot.click_button_by_text("⬜ 2")
 
@@ -273,11 +313,12 @@ class TestManagerFullFlow:
         dp: Dispatcher,
         holder: MockHolder,
     ) -> None:
-        """/start with no contacts -> shows exhausted message."""
+        """/start -> onboarding -> 'Понятно' -> exhausted message."""
         holder.batch_service.get_batch.side_effect = BatchExhaustedError()
 
         async with MockTelegramBot(dp) as bot:
             await bot.send_message("/start")
+            await bot.click_button_by_text("Понятно")
 
             last = bot.get_last_bot_message()
             assert last is not None
@@ -332,26 +373,6 @@ class TestManagerAccessDenied:
             assert "отключён" in last.text
 
 
-class TestManagerHelp:
-    """Help command returns instructions."""
-
-    @pytest.mark.asyncio
-    async def test_help_shows_instructions(
-        self,
-        dp: Dispatcher,
-        holder: MockHolder,
-    ) -> None:
-        """/help -> instruction text with /start mention."""
-        async with MockTelegramBot(dp) as bot:
-            await bot.send_message("/help")
-
-            last = bot.get_last_bot_message()
-            assert last is not None
-            assert last.text is not None
-            assert "/start" in last.text
-            assert "Позвонить" in last.text
-
-
 class TestManagerContentFilter:
     """Content filter blocks junk messages in dialog."""
 
@@ -361,12 +382,13 @@ class TestManagerContentFilter:
         dp: Dispatcher,
         holder: MockHolder,
     ) -> None:
-        """/start -> junk text -> 'can't write' reply."""
+        """/start -> onboarding -> 'Понятно' -> junk text -> 'can't write'."""
         contact = _make_contact(1, "+79001111111", "Anna")
         holder.batch_service.get_batch.return_value = [contact]
 
         async with MockTelegramBot(dp) as bot:
             await bot.send_message("/start")
+            await bot.click_button_by_text("Понятно")
             bot_messages_before = len(bot.get_bot_messages())
 
             await bot.send_message("hello junk text")
@@ -382,35 +404,48 @@ class TestManagerNewBatch:
     """New batch button loads fresh contacts after processing all."""
 
     @pytest.mark.asyncio
-    async def test_new_batch_after_all_processed(
+    async def test_new_batch_after_all_processed_via_webhook(
         self,
         dp: Dispatcher,
         holder: MockHolder,
     ) -> None:
-        """Process all contacts -> 'New batch' -> fresh batch loaded."""
+        """Webhook marks all contacts -> 'New batch' -> fresh batch loaded."""
         contact1 = _make_contact(1, "+79001111111", "Anna")
         contact2 = _make_contact(2, "+79002222222", "Maria")
         new_contact = _make_contact(3, "+79003333333", "Elena")
 
-        # First call returns initial batch, second returns new batch
         holder.batch_service.get_batch.side_effect = [
             [contact1, contact2],
             [new_contact],
         ]
-        holder.contact_reader.get_by_id.side_effect = (
-            lambda cid: {1: contact1, 2: contact2, 3: new_contact}[cid]
-        )
+        holder.contact_reader.get_by_id.return_value = contact1
+
+        # First batch list (consume returns empty)
+        # Then batch list getter runs again with webhook results for both contacts
+        call_count = 0
+
+        async def _consume(telegram_id: int) -> dict[int, CallResult]:
+            nonlocal call_count
+            call_count += 1
+            # On 3rd+ call (after onboarding + initial batch list), return results
+            if call_count >= 3:
+                return {
+                    1: CallResult(call_state="reached", seconds_talk=10),
+                    2: CallResult(call_state="not_reached", seconds_talk=0),
+                }
+            return {}
+
+        holder.result_store.consume_results.side_effect = _consume
 
         async with MockTelegramBot(dp) as bot:
             await bot.send_message("/start")
+            await bot.click_button_by_text("Понятно")
 
-            # Mark both contacts
+            # Open contact 1 and go back (to trigger re-render with webhook results)
             await bot.click_button_by_text("⬜ 1")
-            await bot.click_button_by_text("Дозвонилась")
-            await bot.click_button_by_text("⬜ 2")  # now "⬜ 2" (contact2 still pending)
-            await bot.click_button_by_text("Не дозвонилась")
+            await bot.click_button_by_text("К списку")
 
-            # All processed -> "Новый список" button visible
+            # Now batch list has webhook results merged — all processed
             last = bot.get_last_bot_message()
             assert last is not None
             assert last.text is not None
@@ -422,7 +457,7 @@ class TestManagerNewBatch:
             last = bot.get_last_bot_message()
             assert last is not None
             assert last.text is not None
-            assert "(1)" in last.text  # 1 contact in new batch
+            assert "(0/1" in last.text
 
 
 class TestManagerCallErrors:
@@ -434,7 +469,7 @@ class TestManagerCallErrors:
         dp: Dispatcher,
         holder: MockHolder,
     ) -> None:
-        """/start -> contact -> call -> SIP error alert (no sip_line)."""
+        """/start -> onboarding -> contact -> call -> SIP error alert."""
         manager_no_sip = Manager(
             id=1,
             telegram_id=DEFAULT_USER_ID,
@@ -454,13 +489,12 @@ class TestManagerCallErrors:
 
         async with MockTelegramBot(dp) as bot:
             await bot.send_message("/start")
+            await bot.click_button_by_text("Понятно")
             await bot.click_button_by_text("⬜ 1")
             await bot.click_button_by_text("Позвонить")
 
-            # Call NOT initiated
             holder.call_initiator.direct_call.assert_not_called()
 
-            # Alert shown with SIP error
             answers = bot.get_callback_answers()
             assert any("SIP" in a.data.get("text", "") for a in answers)
 
@@ -470,7 +504,7 @@ class TestManagerCallErrors:
         dp: Dispatcher,
         holder: MockHolder,
     ) -> None:
-        """/start -> contact -> call -> SipNotFoundError -> alert."""
+        """/start -> onboarding -> contact -> SipNotFoundError -> alert."""
         contact = _make_contact(1, "+79001111111", "Anna")
         holder.batch_service.get_batch.return_value = [contact]
         holder.contact_reader.get_by_id.return_value = contact
@@ -478,6 +512,7 @@ class TestManagerCallErrors:
 
         async with MockTelegramBot(dp) as bot:
             await bot.send_message("/start")
+            await bot.click_button_by_text("Понятно")
             await bot.click_button_by_text("⬜ 1")
             await bot.click_button_by_text("Позвонить")
 
@@ -490,7 +525,7 @@ class TestManagerCallErrors:
         dp: Dispatcher,
         holder: MockHolder,
     ) -> None:
-        """/start -> contact -> call -> SipNotReadyError -> alert."""
+        """/start -> onboarding -> contact -> SipNotReadyError -> alert."""
         contact = _make_contact(1, "+79001111111", "Anna")
         holder.batch_service.get_batch.return_value = [contact]
         holder.contact_reader.get_by_id.return_value = contact
@@ -498,8 +533,34 @@ class TestManagerCallErrors:
 
         async with MockTelegramBot(dp) as bot:
             await bot.send_message("/start")
+            await bot.click_button_by_text("Понятно")
             await bot.click_button_by_text("⬜ 1")
             await bot.click_button_by_text("Позвонить")
 
             answers = bot.get_callback_answers()
             assert any("SIP" in a.data.get("text", "").upper() for a in answers)
+
+    @pytest.mark.asyncio
+    async def test_call_error_keeps_call_button(
+        self,
+        dp: Dispatcher,
+        holder: MockHolder,
+    ) -> None:
+        """SIP error -> call button remains visible for retry."""
+        contact = _make_contact(1, "+79001111111", "Anna")
+        holder.batch_service.get_batch.return_value = [contact]
+        holder.contact_reader.get_by_id.return_value = contact
+        holder.call_initiator.direct_call.side_effect = SipNotFoundError(sip="10001")
+
+        async with MockTelegramBot(dp) as bot:
+            await bot.send_message("/start")
+            await bot.click_button_by_text("Понятно")
+            await bot.click_button_by_text("⬜ 1")
+            await bot.click_button_by_text("Позвонить")
+
+            # Card remains in INITIAL state — call button still visible
+            last = bot.get_last_bot_message()
+            assert last is not None
+            assert last.text is not None
+            assert "+79001111111" in last.text
+            bot.assert_last_bot_message_has_button("Позвонить")

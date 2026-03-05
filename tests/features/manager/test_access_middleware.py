@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from aiogram.enums import ChatType
-from aiogram.types import Message
+from aiogram.types import CallbackQuery, Message
 from dishka.integrations.aiogram import CONTAINER_NAME
 
 from call_bot.features.trainee.middleware.access import ManagerAccessMiddleware
@@ -45,6 +45,17 @@ def _make_message(user_id: int) -> MagicMock:
     msg.answer = AsyncMock()
     msg.bot = MagicMock()
     return msg
+
+
+def _make_callback(user_id: int) -> MagicMock:
+    cb = MagicMock(spec=CallbackQuery)
+    cb.from_user = MagicMock()
+    cb.from_user.id = user_id
+    cb.answer = AsyncMock()
+    cb.message = MagicMock(spec=Message)
+    cb.message.chat = MagicMock()
+    cb.message.chat.type = ChatType.PRIVATE
+    return cb
 
 
 def _make_data(reader: AsyncMock) -> dict[str, Any]:
@@ -142,17 +153,68 @@ class TestManagerAccessMiddleware:
         msg2.answer.assert_not_called()
 
     @pytest.mark.asyncio
-    async def test_non_message_event_passes_through(
+    async def test_callback_from_denied_user_gets_popup(
         self,
         handler: AsyncMock,
         reader: AsyncMock,
     ) -> None:
-        """CallbackQuery and other events pass through to handler."""
+        """CallbackQuery from user in _denied cache -> popup alert, blocked."""
         mw = ManagerAccessMiddleware()
-        event = MagicMock()  # not a Message
-        data = _make_data(reader)
 
-        result = await mw(handler, event, data)
+        # First: deny via Message to populate cache
+        msg = _make_message(UNKNOWN_TG_ID)
+        data = _make_data(reader)
+        await mw(handler, msg, data)
+        handler.assert_not_called()
+
+        # Now: CallbackQuery from same denied user -> popup alert
+        cb = _make_callback(UNKNOWN_TG_ID)
+        cb_data: dict[str, Any] = {}
+        result = await mw(handler, cb, cb_data)
+
+        assert result is None
+        handler.assert_not_called()
+        cb.answer.assert_called_once()
+        call_kwargs = cb.answer.call_args
+        assert call_kwargs.kwargs.get("show_alert") is True
+
+    @pytest.mark.asyncio
+    async def test_callback_from_unknown_user_passes_through(
+        self,
+        handler: AsyncMock,
+        reader: AsyncMock,
+    ) -> None:
+        """CallbackQuery from user NOT in _denied cache -> passes through (no DB)."""
+        mw = ManagerAccessMiddleware()
+        cb = _make_callback(UNKNOWN_TG_ID)
+        data: dict[str, Any] = {}
+
+        result = await mw(handler, cb, data)
 
         handler.assert_called_once()
         assert result == "handler_result"
+        cb.answer.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_callback_denied_user_always_gets_popup(
+        self,
+        handler: AsyncMock,
+        reader: AsyncMock,
+    ) -> None:
+        """Denied user gets popup alert on every CallbackQuery (not just once)."""
+        mw = ManagerAccessMiddleware()
+
+        # Deny via Message first
+        msg = _make_message(UNKNOWN_TG_ID)
+        data = _make_data(reader)
+        await mw(handler, msg, data)
+
+        # First CBQ -> popup
+        cb1 = _make_callback(UNKNOWN_TG_ID)
+        await mw(handler, cb1, {})
+        cb1.answer.assert_called_once()
+
+        # Second CBQ -> popup again (not silent like Message)
+        cb2 = _make_callback(UNKNOWN_TG_ID)
+        await mw(handler, cb2, {})
+        cb2.answer.assert_called_once()

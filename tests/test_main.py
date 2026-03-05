@@ -71,16 +71,12 @@ class TestSetupBotInfo:
         mock_bot.set_my_short_description.assert_called_once()
 
     @pytest.mark.asyncio
-    async def test_sets_commands(self) -> None:
+    async def test_deletes_commands(self) -> None:
         from main import _setup_bot_info
 
         mock_bot = AsyncMock()
         await _setup_bot_info(mock_bot)
-        mock_bot.set_my_commands.assert_called_once()
-        cmds = mock_bot.set_my_commands.call_args[0][0]
-        commands = [c.command for c in cmds]
-        assert "start" in commands
-        assert "help" in commands
+        mock_bot.delete_my_commands.assert_called_once()
 
 
 class TestStorageDestiny:

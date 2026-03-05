@@ -260,19 +260,20 @@ class TestAccessControl:
 
 class TestManagerCommands:
     @pytest.mark.asyncio
-    async def test_help_command(
+    async def test_start_shows_onboarding(
         self,
         dp: Dispatcher,
         holder: MockHolder,
     ) -> None:
-        """/help returns instruction text."""
+        """/start shows onboarding instruction with 'Понятно' button."""
         async with MockTelegramBot(dp) as bot:
-            await bot.send_message("/help")
+            await bot.send_message("/start")
 
             last = bot.get_last_bot_message()
             assert last is not None
             assert last.text is not None
             assert "/start" in last.text
+            bot.assert_last_bot_message_has_button("Понятно")
 
     @pytest.mark.asyncio
     async def test_junk_message_after_start(
@@ -324,11 +325,12 @@ class TestCrossFlowCoexistence:
 
             holder.import_service.import_csv.assert_called_once()
 
-        # Flow 2: Manager uses private chat
+        # Flow 2: Manager uses private chat — /start shows onboarding
         async with MockTelegramBot(dp) as manager_bot:
             await manager_bot.send_message("/start")
 
             last = manager_bot.get_last_bot_message()
             assert last is not None
             assert last.text is not None
-            holder.batch_service.get_batch.assert_called()
+            # Onboarding shown (instruction text contains /start)
+            assert "/start" in last.text

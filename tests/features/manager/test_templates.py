@@ -36,8 +36,9 @@ class TestManagerTemplates:
     def test_batch_header(self, lang: str) -> None:
         settings = type("S", (), {"bot_lang": lang})()
         with patch("call_bot.i18n.get_settings", return_value=settings):
-            result = ManagerTemplates.batch_header(count=5)
-        assert "5" in result
+            result = ManagerTemplates.batch_header(count=10, processed=3)
+        assert "3" in result
+        assert "10" in result
 
     @pytest.mark.parametrize("lang", ["ru", "uz"])
     def test_batch_empty(self, lang: str) -> None:

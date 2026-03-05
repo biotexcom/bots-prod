@@ -15,6 +15,9 @@ class TestManagerSG:
     def test_has_contact_card_state(self) -> None:
         assert hasattr(ManagerSG, "contact_card")
 
-    def test_has_exactly_two_states(self) -> None:
+    def test_has_onboarding_state(self) -> None:
+        assert hasattr(ManagerSG, "onboarding")
+
+    def test_has_exactly_three_states(self) -> None:
         states = ManagerSG.__all_states__
-        assert len(states) == 2
+        assert len(states) == 3

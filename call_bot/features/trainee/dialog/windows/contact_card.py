@@ -1,13 +1,20 @@
-"""Contact card window -- call via Unitalk + manual result recording."""
+"""Contact card window -- stateful call flow via Unitalk."""
+
+import asyncio
+import contextlib
+import time
 
 import structlog
+from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery
 from aiogram_dialog import DialogManager
+from aiogram_dialog.api.protocols.manager import BaseDialogManager
 from aiogram_dialog.widgets.kbd import Button, SwitchTo
 from aiogram_dialog.widgets.text import Const
 from dishka.integrations.aiogram_dialog import FromDishka, inject
 
 from call_bot.errors import (
+    ContactNotFoundError,
     SipNotFoundError,
     SipNotReadyError,
     UnitalkError,
@@ -21,6 +28,9 @@ from call_bot.services.protocols import CallInitiator, WebhookResultConsumer
 
 logger = structlog.get_logger(__name__)
 
+_CALL_TIMEOUT = 60
+_pending: set[asyncio.Task[None]] = set()
+
 
 # --- Getter ---
 
@@ -32,9 +42,30 @@ async def contact_card_getter_impl(
     batch: list[BatchEntry],
     result_store: WebhookResultConsumer,
     telegram_id: int,
+    now: float | None = None,
 ) -> dict[str, object]:
-    """Load contact by id and merge webhook results (pure logic)."""
-    contact = await reader.get_by_id(contact_id)
+    """Load contact by id and determine card state (pure logic).
+
+    Card states (determined by batch entry flags):
+    - DONE: call_state is set -> show result text
+    - CALLING: call_initiated_at set, elapsed < 60s -> no buttons
+    - MANUAL: call_initiated_at set, elapsed >= 60s -> reached/not reached buttons
+    - INITIAL: no call_initiated_at, no call_state -> call button
+    """
+    try:
+        contact = await reader.get_by_id(contact_id)
+    except ContactNotFoundError:
+        return {
+            "contact_id": contact_id,
+            "phone": "",
+            "name": "",
+            "card_text": ManagerTemplates.contact_not_found(),
+            "has_result": True,
+            "show_call": False,
+            "show_manual": False,
+            "is_calling": False,
+            "show_back": True,
+        }
 
     # Merge pending webhook results
     results = await result_store.consume_results(telegram_id)
@@ -44,13 +75,15 @@ async def contact_card_getter_impl(
             entry["call_state"] = r.call_state
             entry["seconds_talk"] = r.seconds_talk
 
-    # Find this contact's state
+    # Find this contact's entry
     call_state: str | None = None
     seconds_talk: int = 0
+    call_initiated_at: float | None = None
     for entry in batch:
         if entry["contact_id"] == contact_id:
             call_state = entry.get("call_state")
             seconds_talk = entry.get("seconds_talk", 0)
+            call_initiated_at = entry.get("call_initiated_at")
             break
 
     card_text = ManagerTemplates.contact_card(
@@ -64,22 +97,70 @@ async def contact_card_getter_impl(
         cesarean_count=contact.cesarean_count,
         blood_type=contact.blood_type,
     )
-    result: dict[str, object] = {
-        "contact_id": contact.id,
-        "phone": contact.phone,
-        "name": contact.name or contact.phone,
-        "city": contact.city,
-        "age": contact.age,
-        "card_text": card_text,
-        "has_result": call_state is not None,
-        "no_result": call_state is None,
-    }
+
+    # Determine card state
     if call_state is not None:
-        result["result_text"] = ManagerTemplates.call_result_text(
+        # DONE state
+        result_text = ManagerTemplates.call_result_text(
             call_state=call_state,
             seconds_talk=seconds_talk,
         )
-    return result
+        return {
+            "contact_id": contact.id,
+            "phone": contact.phone,
+            "name": contact.name or contact.phone,
+            "card_text": card_text,
+            "has_result": True,
+            "show_call": False,
+            "show_manual": False,
+            "is_calling": False,
+            "show_back": True,
+            "result_text": result_text,
+        }
+
+    if call_initiated_at is not None:
+        current = now if now is not None else time.monotonic()
+        elapsed = current - call_initiated_at
+        if elapsed < _CALL_TIMEOUT:
+            # CALLING state -- no buttons, show calling text
+            return {
+                "contact_id": contact.id,
+                "phone": contact.phone,
+                "name": contact.name or contact.phone,
+                "card_text": card_text,
+                "has_result": False,
+                "show_call": False,
+                "show_manual": False,
+                "is_calling": True,
+                "show_back": False,
+                "calling_text": ManagerTemplates.call_in_progress(),
+            }
+        # MANUAL state -- show reached/not reached buttons
+        return {
+            "contact_id": contact.id,
+            "phone": contact.phone,
+            "name": contact.name or contact.phone,
+            "card_text": card_text,
+            "has_result": False,
+            "show_call": False,
+            "show_manual": True,
+            "is_calling": False,
+            "show_back": True,
+            "manual_text": ManagerTemplates.call_manual_prompt(),
+        }
+
+    # INITIAL state -- show call button
+    return {
+        "contact_id": contact.id,
+        "phone": contact.phone,
+        "name": contact.name or contact.phone,
+        "card_text": card_text,
+        "has_result": False,
+        "show_call": True,
+        "show_manual": False,
+        "is_calling": False,
+        "show_back": True,
+    }
 
 
 @inject
@@ -100,7 +181,23 @@ async def contact_card_getter(
         telegram_id=dialog_manager.event.from_user.id,  # type: ignore[union-attr]
     )
     dialog_manager.dialog_data["phone"] = result["phone"]
+
+    # Clear call protection when result received (e.g. webhook DONE)
+    if result.get("has_result"):
+        fsm_context: FSMContext = dialog_manager.middleware_data["state"]
+        await fsm_context.update_data(call_initiated_at=None)
+
     return result
+
+
+# --- Background redraw ---
+
+
+async def _delayed_redraw(bg: BaseDialogManager, delay: float) -> None:
+    """Sleep then trigger background dialog redraw (best-effort)."""
+    await asyncio.sleep(delay)
+    with contextlib.suppress(Exception):
+        await bg.update({})
 
 
 # --- Call handler ---
@@ -160,22 +257,46 @@ async def on_call(
         call_initiator=call_initiator,
     )
     if error is not None:
+        # ERROR state -- toast error, call button stays (can retry)
         await callback.answer(error, show_alert=True)
-    else:
-        await callback.answer(ManagerTemplates.call_initiated())
+        return
+
+    # Success -- store call_initiated_at in batch entry + FSM context
+    now = time.monotonic()
+    batch: list[BatchEntry] = dialog_manager.dialog_data["batch"]
+    for entry in batch:
+        if entry["contact_id"] == contact_id:
+            entry["call_initiated_at"] = now
+            break
+
+    # Persist in FSM context (survives RESET_STACK from /start)
+    fsm_context: FSMContext = dialog_manager.middleware_data["state"]
+    await fsm_context.update_data(call_initiated_at=now)
+
+    await callback.answer(ManagerTemplates.call_initiated())
+
+    # Schedule 60s background redraw for CALLING -> MANUAL transition
+    bg = dialog_manager.bg()
+    task = asyncio.create_task(_delayed_redraw(bg, _CALL_TIMEOUT))
+    _pending.add(task)
+    task.add_done_callback(_pending.discard)
 
 
-# --- Result handlers (moved from call_result.py) ---
+# --- Result handlers ---
 
 
 async def _record_result(call_state: str, dialog_manager: DialogManager) -> None:
-    """Update call_state in FSM batch and switch to batch list."""
+    """Update call_state in FSM batch, clear timer, switch to batch list."""
     contact_id: int = dialog_manager.dialog_data["contact_id"]
     batch: list[BatchEntry] = dialog_manager.dialog_data["batch"]
     for entry in batch:
         if entry["contact_id"] == contact_id:
             entry["call_state"] = call_state
+            entry.pop("call_initiated_at", None)
             break
+    # Clear call protection from FSM context (call is done)
+    fsm_context: FSMContext = dialog_manager.middleware_data["state"]
+    await fsm_context.update_data(call_initiated_at=None)
     await dialog_manager.switch_to(ManagerSG.batch_list)
 
 
@@ -204,25 +325,26 @@ CALL_BUTTON = Button(
     text=Const(ManagerTemplates.btn_call()),
     id="call",
     on_click=on_call,
-    when="no_result",
+    when="show_call",
 )
 
 REACHED_BUTTON = Button(
     text=Const(ManagerTemplates.btn_reached()),
     id="reached",
     on_click=on_reached,
-    when="no_result",
+    when="show_manual",
 )
 
 NOT_REACHED_BUTTON = Button(
     text=Const(ManagerTemplates.btn_not_reached()),
     id="not_reached",
     on_click=on_not_reached,
-    when="no_result",
+    when="show_manual",
 )
 
 BACK_BUTTON = SwitchTo(
     text=Const(ManagerTemplates.btn_back()),
     id="to_batch_list",
     state=ManagerSG.batch_list,
+    when="show_back",
 )

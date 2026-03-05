@@ -19,6 +19,7 @@ from dishka.integrations.aiogram import FromDishka, inject
 from call_bot.features.topic.callbacks import ManagerActionCallback, TopicMenuCallback
 from call_bot.features.topic.services.message_tracker import FSMMessageTracker
 from call_bot.features.topic.templates import TopicTemplates
+from call_bot.models.enums import ManagerRole
 from call_bot.models.manager import Manager
 from call_bot.repositories.protocols import ManagerActiveWriter, ManagerListReader
 
@@ -256,7 +257,8 @@ def create_router() -> Router:
         assert isinstance(msg, Message)
         assert callback.bot is not None
 
-        managers = await manager_reader.get_all()
+        all_managers = await manager_reader.get_all()
+        managers = [m for m in all_managers if m.role == ManagerRole.TRAINEE]
         text, kb = build_list_page(managers, page=0)
 
         tracker = FSMMessageTracker(state)
@@ -280,7 +282,8 @@ def create_router() -> Router:
         msg = callback.message
         assert isinstance(msg, Message)
 
-        managers = await manager_reader.get_all()
+        all_managers = await manager_reader.get_all()
+        managers = [m for m in all_managers if m.role == ManagerRole.TRAINEE]
         text, kb = build_list_page(managers, page=callback_data.page)
 
         await msg.edit_text(text, reply_markup=kb)
@@ -356,7 +359,8 @@ def create_router() -> Router:
         tracker = FSMMessageTracker(state)
         await tracker.delete_named(_CARD, callback.bot, chat_id=msg.chat.id)
 
-        managers = await manager_reader.get_all()
+        all_managers = await manager_reader.get_all()
+        managers = [m for m in all_managers if m.role == ManagerRole.TRAINEE]
         page = callback_data.page
         await _refresh_list(tracker, callback.bot, msg.chat.id, managers, page)
 
@@ -381,7 +385,8 @@ def create_router() -> Router:
         tracker = FSMMessageTracker(state)
         await tracker.delete_named(_CARD, callback.bot, chat_id=msg.chat.id)
 
-        managers = await manager_reader.get_all()
+        all_managers = await manager_reader.get_all()
+        managers = [m for m in all_managers if m.role == ManagerRole.TRAINEE]
         page = callback_data.page
         await _refresh_list(tracker, callback.bot, msg.chat.id, managers, page)
 

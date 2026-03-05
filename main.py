@@ -7,11 +7,10 @@ import structlog
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
-from aiogram.exceptions import TelegramAPIError
+from aiogram.exceptions import TelegramAPIError, TelegramRetryAfter
 from aiogram.fsm.storage.base import BaseStorage, DefaultKeyBuilder
 from aiogram.fsm.storage.redis import RedisStorage
 from aiogram.fsm.strategy import FSMStrategy
-from aiogram.types import BotCommand
 from aiogram_dialog import setup_dialogs
 from dishka import make_async_container
 from dishka.integrations.aiogram import setup_dishka
@@ -32,18 +31,18 @@ logger = structlog.get_logger(__name__)
 
 
 async def _setup_bot_info(bot: Bot) -> None:
-    """Set bot name, description, and commands at startup."""
-    await bot.set_my_name(BotDescriptionTemplates.bot_name())
-    await bot.set_my_description(BotDescriptionTemplates.bot_description())
-    await bot.set_my_short_description(BotDescriptionTemplates.short_description())
-    await bot.set_my_commands(
-        [
-            BotCommand(
-                command="start", description=BotDescriptionTemplates.cmd_start()
-            ),
-            BotCommand(command="help", description=BotDescriptionTemplates.cmd_help()),
-        ]
-    )
+    """Set bot name, description at startup; remove command menu.
+
+    Suppresses TelegramRetryAfter — these are static values,
+    hitting rate limit on restart is harmless.
+    """
+    try:
+        await bot.set_my_name(BotDescriptionTemplates.bot_name())
+        await bot.set_my_description(BotDescriptionTemplates.bot_description())
+        await bot.set_my_short_description(BotDescriptionTemplates.short_description())
+        await bot.delete_my_commands()
+    except TelegramRetryAfter as exc:
+        logger.warning("bot_info_rate_limited", retry_after=exc.retry_after)
 
 
 def _build_manager_seeds(settings: Settings) -> list[ManagerSeed]:

@@ -11,14 +11,14 @@ class TestManagerDialog:
         dialog = create_dialog()
         assert isinstance(dialog, Dialog)
 
-    def test_has_two_windows(self) -> None:
+    def test_has_three_windows(self) -> None:
         dialog = create_dialog()
-        assert len(dialog.windows) == 2
+        assert len(dialog.windows) == 3
 
     def test_windows_have_correct_states(self) -> None:
         dialog = create_dialog()
         states = {w.get_state() for w in dialog.windows.values()}
-        expected = {ManagerSG.batch_list, ManagerSG.contact_card}
+        expected = {ManagerSG.onboarding, ManagerSG.batch_list, ManagerSG.contact_card}
         assert states == expected
 
     def test_has_name(self) -> None:
