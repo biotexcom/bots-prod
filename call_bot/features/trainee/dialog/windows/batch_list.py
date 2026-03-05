@@ -105,8 +105,9 @@ async def batch_list_getter(
 ) -> dict[str, object]:
     """DI-wired getter for aiogram-dialog Window."""
     # Restore saved batch from FSM (persisted across /start RESET_STACK)
-    if dialog_manager.dialog_data.get("batch") is None:
-        fsm_context: FSMContext = dialog_manager.middleware_data["state"]
+    # middleware_data["state"] is absent during bg.update() redraw
+    fsm_context: FSMContext | None = dialog_manager.middleware_data.get("state")
+    if dialog_manager.dialog_data.get("batch") is None and fsm_context is not None:
         fsm_data = await fsm_context.get_data()
         saved_batch = fsm_data.get("saved_batch")
         if saved_batch is not None:

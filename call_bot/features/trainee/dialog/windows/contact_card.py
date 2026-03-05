@@ -183,8 +183,9 @@ async def contact_card_getter(
     dialog_manager.dialog_data["phone"] = result["phone"]
 
     # Clear call protection when result received (e.g. webhook DONE)
-    if result.get("has_result"):
-        fsm_context: FSMContext = dialog_manager.middleware_data["state"]
+    # middleware_data["state"] is absent during bg.update() redraw
+    fsm_context: FSMContext | None = dialog_manager.middleware_data.get("state")
+    if result.get("has_result") and fsm_context is not None:
         await fsm_context.update_data(call_initiated_at=None)
 
     return result
