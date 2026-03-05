@@ -159,45 +159,32 @@
 - 1 pre-existing failure: `test_config.py::test_redis_url_defaults` (unrelated)
 - Commit: ee5cf38
 
-## Phase 27: Automate Call Results + Retry + Polling Fallback (c19e88e)
+## Phase 27: Automate Call Results + Retry (c19e88e, 8de7379)
 **Date:** 2026-03-05
-**Goal:** Remove manual reached/not_reached buttons. Webhook CALL_END automatically determines result via `unitalk_state`. Add "Перезвонить" retry for BUSY/NO_ANSWER/CANCEL. Polling fallback for lost webhooks.
+**Goal:** Remove manual reached/not_reached buttons. Webhook CALL_END automatically determines result via `unitalk_state`. Add "Перезвонить" retry for BUSY/NO_ANSWER/CANCEL. No polling — webhook is sufficient.
 ### Created Files
 | File | Purpose |
 |------|---------|
-| `tests/features/test_polling_fallback.py` | 6 tests for `_await_call_result`: webhook found → stop, pull API found → write + stop, timeout → write not_reached, CancelledError re-raised, transient error → continue, no writer → skip store |
 | `tests/features/test_retry_call.py` | 5 tests for `on_retry_impl`: resets unitalk_state/call_initiated_at, increments retry_count, preserves other entries, handles missing retry_count |
-| `tests/services/test_unitalk_history.py` | 6 tests for `check_call_history`: success, API error, non-200, invalid JSON, empty data, missing state field |
 | `tests/templates/test_manager_templates.py` | 5 tests for `call_result_text`: ANSWER/BUSY/NO_ANSWER/CANCEL/unknown mapping |
-| `docs/plans/2026-03-05-phase27-call-result-automation.md` | Implementation plan (13 tasks) |
-| `docs/plans/2026-03-05-phase27-call-result-automation-design.md` | Design document |
 ### Changed Files
 | File | What changed |
 |------|-------------|
-| `call_bot/services/webhook_result_store.py` | `CallResult.call_state` → `unitalk_state: str`. `store_result()` param `call_state` → `unitalk_state`. Added `peek_results(telegram_id)` — reads Redis hash without deleting (for polling to check without consuming) |
-| `call_bot/services/protocols.py` | `WebhookResultWriter.store_result()` param `call_state` → `unitalk_state`. Added `WebhookResultPeeker` protocol (peek without consume). Added `CallHistoryChecker` protocol (`check_call_history(phone, since) -> CallHistoryResult \| None`) |
-| `call_bot/services/unitalk_service.py` | Added `CallHistoryResult(frozen dataclass)` with `unitalk_state: str`, `seconds_talk: int`. Added `check_call_history()` method — POST `/api/history/get` with `exactPhone`/`dateFrom`, returns first matching record. Defensive: `.get("state")` with None check for malformed API responses |
+| `call_bot/services/webhook_result_store.py` | `CallResult.call_state` → `unitalk_state: str`. `store_result()` param `call_state` → `unitalk_state` |
+| `call_bot/services/protocols.py` | `WebhookResultWriter.store_result()` param `call_state` → `unitalk_state` |
 | `call_bot/features/trainee/types.py` | `BatchEntry`: `call_state` → `unitalk_state`, added `retry_count: NotRequired[int]` |
-| `call_bot/webhook/unitalk.py` | Removed `_ANSWER_STATE`/`_map_call_state()`. Now passes raw `payload.call.state` as `unitalk_state` to `store_result()` — no mapping at webhook level |
-| `call_bot/features/trainee/templates.py` | **Removed:** `call_manual_prompt()`, `btn_reached()`, `btn_not_reached()`, `call_result_not_reached()`. **Added:** `call_result_busy()`, `call_result_no_answer()`, `call_result_cancel()`, `call_result_unknown()`, `btn_retry_call()`. **Updated:** `status_icon()` — ANSWER/BUSY→✅, others→📵. `call_result_text()` — maps by `unitalk_state` (ANSWER→reached, BUSY→busy, NO_ANSWER→no_answer, CANCEL→cancel, other→unknown) |
-| `call_bot/features/trainee/dialog/windows/contact_card.py` | **Major rewrite.** Removed: `_CALL_TIMEOUT`, `_delayed_redraw()`, `_record_result()`, `on_reached()`, `on_not_reached()`, `REACHED_BUTTON`, `NOT_REACHED_BUTTON`. Added: `_RETRYABLE_STATES={"BUSY","NO_ANSWER","CANCEL"}`, `_MAX_RETRIES=2`, `_MAX_POLL_DURATION=1800` (30min). New `_await_call_result()` polling loop: peek Redis → check pull API → timeout writes `unitalk_state="timeout"`. New `on_retry_impl()` + `on_retry()` — resets entry to INITIAL, increments retry_count. Getter reads `unitalk_state` + `retry_count`, returns `show_retry` flag. `time.monotonic()` → `time.time()` |
-| `call_bot/features/trainee/dialog/__init__.py` | Replaced `REACHED_BUTTON`/`NOT_REACHED_BUTTON` imports with `RETRY_BUTTON`. Removed `Format("\n{manual_text}", when="show_manual")` |
-| `call_bot/features/trainee/dialog/windows/batch_list.py` | All `call_state` references → `unitalk_state` |
+| `call_bot/webhook/unitalk.py` | Removed `_ANSWER_STATE`/`_map_call_state()`. Passes raw `payload.call.state` as `unitalk_state` — no mapping at webhook level |
+| `call_bot/features/trainee/templates.py` | **Removed:** `call_manual_prompt()`, `btn_reached()`, `btn_not_reached()`, `call_result_not_reached()`. **Added:** `call_result_busy()`, `call_result_no_answer()`, `call_result_cancel()`, `call_result_unknown()`, `btn_retry_call()`. **Updated:** `status_icon()` — ANSWER/BUSY→✅, others→📵. `call_result_text()` — maps by `unitalk_state` |
+| `call_bot/features/trainee/dialog/windows/contact_card.py` | **Major rewrite.** Removed: `_CALL_TIMEOUT`, `_delayed_redraw()`, `_record_result()`, `on_reached()`, `on_not_reached()`, `REACHED_BUTTON`, `NOT_REACHED_BUTTON`. Added: `_RETRYABLE_STATES`, `_MAX_RETRIES=2`, `on_retry_impl()` + `on_retry()` + `RETRY_BUTTON`. Getter reads `unitalk_state` + `retry_count`, returns `show_retry` flag. `time.monotonic()` → `time.time()` |
+| `call_bot/features/trainee/dialog/__init__.py` | Replaced `REACHED_BUTTON`/`NOT_REACHED_BUTTON` with `RETRY_BUTTON` |
+| `call_bot/features/trainee/dialog/windows/batch_list.py` | All `call_state` → `unitalk_state` |
 | `call_bot/features/trainee/handlers/start.py` | `time.monotonic()` → `time.time()` (survives bot restart) |
-| `call_bot/providers/unitalk.py` | `AnyOf` expanded: added `CallHistoryChecker` to `unitalk_service()` |
-| `call_bot/providers/webhook.py` | `AnyOf` expanded: added `WebhookResultPeeker`, `WebhookResultWriter` to `result_store()` |
-| `tests/features/test_contact_card.py` | Complete rewrite for new state machine: INITIAL/CALLING/DONE_REACHED/DONE_RETRY/DONE_UNKNOWN states. Tests for retry logic, FSM guard, Redis failure fallback |
-| `tests/scenarios/test_manager_flow.py` | Updated MockHolder/Provider with `CallHistoryChecker`, `WebhookResultPeeker`, `WebhookResultWriter`. All `call_state` → `unitalk_state` |
-| `tests/features/test_start.py` | Updated MockHolder/Provider with new protocols |
-| `tests/test_integration_smoke.py` | Updated MockHolder/Provider with new protocols |
-| `tests/services/test_webhook_result_store.py` | `call_state` → `unitalk_state` in all store/consume assertions |
-| `tests/webhook/test_unitalk_handler.py` | Assertions updated: `unitalk_state` param instead of `call_state` |
-| `tests/features/test_batch_list.py` | `call_state` → `unitalk_state` in batch entries |
-| `tests/features/manager/test_templates.py` | Updated `status_icon` tests: `NO_ANSWER` → 📵 (was phone_off emoji) |
+| `call_bot/providers/unitalk.py` | `AnyOf` reduced to `[UnitalkService, CallInitiator]` |
+| `call_bot/providers/webhook.py` | `AnyOf` reduced to `[WebhookResultStore, WebhookResultWriter, WebhookResultConsumer]` |
 ### How It Works
 **Call result automation:**
-1. Trainee clicks "Позвонить" → `on_call()` stores `call_initiated_at`, launches `_await_call_result` polling task
-2. Unitalk completes call → webhook CALL_END → `handle_call_end()` stores raw `unitalk_state` (ANSWER/BUSY/NO_ANSWER/CANCEL/etc.) in Redis via `store_result()`
+1. Trainee clicks "Позвонить" → `on_call()` stores `call_initiated_at` in batch entry + FSM
+2. Unitalk completes call → webhook CALL_END → `handle_call_end()` stores raw `unitalk_state` in Redis → `bg.update({})` triggers dialog redraw
 3. Getter `contact_card_getter_impl()` consumes results from Redis, maps `unitalk_state` to card state:
    - ANSWER → DONE_REACHED: "✅ Дозвонилась (N сек)" + "К списку"
    - BUSY → DONE_RETRY: "📞 Абонент занят" + "Перезвонить" + "К списку"
@@ -208,16 +195,12 @@
 - `on_retry()` resets `unitalk_state=None`, clears `call_initiated_at`/`seconds_talk`, increments `retry_count`
 - Card returns to INITIAL state → trainee can call again
 - Max 2 retries per contact (`retry_count >= 2` → retry button hidden)
-**Polling fallback (`_await_call_result`):**
-1. Every 30s: peek Redis (non-destructive) → if webhook arrived, trigger `bg.update()` and stop
-2. If Redis empty: check Unitalk pull API (`/api/history/get`) → if call found, write result to Redis + `bg.update()`
-3. Max 30 min → timeout: write `unitalk_state="timeout"` as not_reached
-4. Handles CancelledError (re-raises), transient errors (continues polling)
-### Audit Findings Fixed
-- **No max poll duration** → added `_MAX_POLL_DURATION = 1800` (30 min timeout)
-- **KeyError risk in `check_call_history`** → defensive `.get("state")` with None check
+### Deleted (polling removal — 8de7379)
+- `_await_call_result()`, `_pending`, `_POLL_INTERVAL`, `_MAX_POLL_DURATION` from contact_card.py
+- `CallHistoryResult`, `check_call_history()` from unitalk_service.py
+- `CallHistoryChecker`, `WebhookResultPeeker` protocols
+- `peek_results()` from webhook_result_store.py
+- `tests/features/test_polling_fallback.py`, `tests/services/test_unitalk_history.py`
 ### Test Results
-- **707 tests pass** (22 new tests across 4 new + 8 updated test files)
-- Ruff clean, mypy clean, bandit clean
-- Mutmut: 67% on webhook_result_store (9 survivors: equivalent mutants — frozen/slots attrs, log strings, TTL constant)
-- Commit: c19e88e
+- **709 tests pass** (after polling removal). Ruff clean, mypy clean, bandit clean
+- Commits: c19e88e (implementation), 8de7379 (polling removal + config test fix)
