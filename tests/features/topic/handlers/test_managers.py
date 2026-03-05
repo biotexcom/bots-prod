@@ -57,13 +57,14 @@ def _make_manager(
     real_name: str | None = "Иванова Анна Петровна",
     is_active: bool = True,
     sip_line: str | None = "10001",
+    role: ManagerRole = ManagerRole.TRAINEE,
 ) -> Manager:
     return Manager(
         id=manager_id,
         telegram_id=telegram_id,
         name=name,
         real_name=real_name,
-        role=ManagerRole.MANAGER,
+        role=role,
         is_active=is_active,
         sip_line=sip_line,
         created_at=datetime(2026, 1, 1, tzinfo=UTC),
@@ -228,6 +229,60 @@ def _bot_kwargs() -> dict[str, Any]:
         "message_thread_id": OWNER_THREAD_ID,
         "user_id": OWNER_TG_ID,
     }
+
+
+class TestTraineeFiltering:
+    """Phase 25.1: get_all() should filter to role=TRAINEE only."""
+
+    @pytest.mark.asyncio
+    async def test_owner_excluded_from_list(
+        self, dp: Dispatcher, holder: MockHolder
+    ) -> None:
+        """Owner role is NOT shown in trainee list."""
+        holder.manager_list.get_all.return_value = [
+            _make_owner(),  # role=OWNER — should be filtered out
+            _make_manager(
+                manager_id=10, telegram_id=111, name="M1"
+            ),
+        ]
+        async with MockTelegramBot(dp, **_bot_kwargs()) as bot:
+            await bot.click_button(
+                TopicMenuCallback(action="managers").pack(),
+                message_id=1,
+            )
+            last = bot.get_last_bot_message()
+            assert last is not None
+            assert last.text is not None
+            # Owner "Owner" should NOT appear, only "M1"
+            assert "Owner" not in last.text
+            assert "Иванова А.П." in last.text
+
+    @pytest.mark.asyncio
+    async def test_only_trainees_shown(
+        self, dp: Dispatcher, holder: MockHolder
+    ) -> None:
+        """Only TRAINEE role managers appear in list."""
+        holder.manager_list.get_all.return_value = [
+            _make_owner(),  # OWNER
+            Manager(
+                id=50,
+                telegram_id=555,
+                name="Accountant",
+                real_name=None,
+                role=ManagerRole.ACCOUNTANT,
+                is_active=True,
+                created_at=datetime(2026, 1, 1, tzinfo=UTC),
+            ),
+        ]
+        async with MockTelegramBot(dp, **_bot_kwargs()) as bot:
+            await bot.click_button(
+                TopicMenuCallback(action="managers").pack(),
+                message_id=1,
+            )
+            last = bot.get_last_bot_message()
+            assert last is not None
+            assert last.text is not None
+            assert "Список пуст" in last.text
 
 
 class TestManagersMenuButton:

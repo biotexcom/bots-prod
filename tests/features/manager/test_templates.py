@@ -146,6 +146,50 @@ class TestCallResultTemplates:
         assert text
 
 
+class TestPhase25Templates:
+    """New templates added in Phase 25."""
+
+    @pytest.mark.parametrize("lang", ["ru", "uz"])
+    def test_start_blocked(self, lang: str) -> None:
+        settings = type("S", (), {"bot_lang": lang})()
+        with patch("call_bot.i18n.get_settings", return_value=settings):
+            result = ManagerTemplates.start_blocked()
+        assert isinstance(result, str)
+        assert len(result) > 0
+
+    @pytest.mark.parametrize("lang", ["ru", "uz"])
+    def test_call_in_progress(self, lang: str) -> None:
+        settings = type("S", (), {"bot_lang": lang})()
+        with patch("call_bot.i18n.get_settings", return_value=settings):
+            result = ManagerTemplates.call_in_progress()
+        assert isinstance(result, str)
+        assert len(result) > 0
+
+    @pytest.mark.parametrize("lang", ["ru", "uz"])
+    def test_call_manual_prompt(self, lang: str) -> None:
+        settings = type("S", (), {"bot_lang": lang})()
+        with patch("call_bot.i18n.get_settings", return_value=settings):
+            result = ManagerTemplates.call_manual_prompt()
+        assert isinstance(result, str)
+        assert len(result) > 0
+
+    @pytest.mark.parametrize("lang", ["ru", "uz"])
+    def test_contact_not_found(self, lang: str) -> None:
+        settings = type("S", (), {"bot_lang": lang})()
+        with patch("call_bot.i18n.get_settings", return_value=settings):
+            result = ManagerTemplates.contact_not_found()
+        assert isinstance(result, str)
+        assert len(result) > 0
+
+    @pytest.mark.parametrize("lang", ["ru", "uz"])
+    def test_btn_understood(self, lang: str) -> None:
+        settings = type("S", (), {"bot_lang": lang})()
+        with patch("call_bot.i18n.get_settings", return_value=settings):
+            result = ManagerTemplates.btn_understood()
+        assert isinstance(result, str)
+        assert len(result) > 0
+
+
 class TestBtnNewBatch:
     def test_returns_string(self) -> None:
         result = ManagerTemplates.btn_new_batch()
