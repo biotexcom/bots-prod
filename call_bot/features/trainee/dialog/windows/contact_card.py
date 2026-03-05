@@ -1,14 +1,11 @@
 """Contact card window -- stateful call flow via Unitalk."""
 
-import asyncio
-import contextlib
 import time
 
 import structlog
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery
 from aiogram_dialog import DialogManager
-from aiogram_dialog.api.protocols.manager import BaseDialogManager
 from aiogram_dialog.widgets.kbd import Button, SwitchTo
 from aiogram_dialog.widgets.text import Const
 from dishka.integrations.aiogram_dialog import FromDishka, inject
@@ -25,20 +22,14 @@ from call_bot.features.trainee.templates import ManagerTemplates
 from call_bot.features.trainee.types import BatchEntry
 from call_bot.repositories.protocols import ContactByIdReader
 from call_bot.services.protocols import (
-    CallHistoryChecker,
     CallInitiator,
     WebhookResultConsumer,
-    WebhookResultPeeker,
-    WebhookResultWriter,
 )
 
 logger = structlog.get_logger(__name__)
 
 _RETRYABLE_STATES = frozenset({"BUSY", "NO_ANSWER", "CANCEL"})
 _MAX_RETRIES = 2
-_POLL_INTERVAL = 30  # seconds between polls
-_MAX_POLL_DURATION = 1800  # 30 min max polling
-_pending: set[asyncio.Task[None]] = set()
 
 
 # --- Getter ---
@@ -121,7 +112,9 @@ async def contact_card_getter_impl(
             unitalk_state=unitalk_state,
             seconds_talk=seconds_talk,
         )
-        show_retry = unitalk_state in _RETRYABLE_STATES and retry_count < _MAX_RETRIES
+        show_retry = (
+            unitalk_state in _RETRYABLE_STATES and retry_count < _MAX_RETRIES
+        )
         return {
             "contact_id": contact.id,
             "phone": contact.phone,
@@ -200,85 +193,6 @@ async def contact_card_getter(
     return result
 
 
-# --- Polling fallback ---
-
-
-async def _await_call_result(
-    *,
-    telegram_id: int,
-    contact_id: int,
-    phone: str,
-    call_initiated_at: float,
-    result_peeker: WebhookResultPeeker,
-    history_checker: CallHistoryChecker,
-    bg: BaseDialogManager,
-    result_writer: WebhookResultWriter | None = None,
-    poll_interval: float = _POLL_INTERVAL,
-) -> None:
-    """Poll for call result — fallback when webhook is lost.
-
-    Loop:
-    1. Peek Redis (webhook may have arrived) — does NOT consume
-    2. If empty, check pull API
-    3. If pull API found result, write to Redis + bg.update()
-    """
-    logger.info("poll_started", contact_id=contact_id, telegram_id=telegram_id)
-    deadline = time.time() + _MAX_POLL_DURATION
-    while time.time() < deadline:
-        await asyncio.sleep(poll_interval)
-        try:
-            # 1. Peek Redis — webhook may have arrived
-            results = await result_peeker.peek_results(telegram_id)
-            if contact_id in results:
-                logger.info("poll_webhook_found", contact_id=contact_id)
-                with contextlib.suppress(Exception):
-                    await bg.update({})
-                return
-
-            # 2. Check pull API — call completed but webhook lost?
-            history = await history_checker.check_call_history(
-                phone=phone,
-                since=call_initiated_at,
-            )
-            if history is not None:
-                logger.info(
-                    "poll_api_found",
-                    contact_id=contact_id,
-                    unitalk_state=history.unitalk_state,
-                )
-                # Write result to Redis for getter to consume
-                if result_writer is not None:
-                    await result_writer.store_result(
-                        telegram_id=telegram_id,
-                        contact_id=contact_id,
-                        unitalk_state=history.unitalk_state,
-                        seconds_talk=history.seconds_talk,
-                    )
-                with contextlib.suppress(Exception):
-                    await bg.update({})
-                return
-
-            # 3. Call still active — continue polling
-        except asyncio.CancelledError:
-            raise  # Always re-raise CancelledError (per async skill)
-        except Exception:
-            logger.warning("poll_error", contact_id=contact_id)
-            # Continue polling on transient error
-
-    # Timeout — write not_reached and trigger redraw
-    logger.warning("poll_timeout", contact_id=contact_id)
-    if result_writer is not None:
-        with contextlib.suppress(Exception):
-            await result_writer.store_result(
-                telegram_id=telegram_id,
-                contact_id=contact_id,
-                unitalk_state="timeout",
-                seconds_talk=0,
-            )
-    with contextlib.suppress(Exception):
-        await bg.update({})
-
-
 # --- Call handler ---
 
 
@@ -336,9 +250,6 @@ async def on_call(
     _widget: Button,
     dialog_manager: DialogManager,
     call_initiator: FromDishka[CallInitiator],
-    history_checker: FromDishka[CallHistoryChecker],
-    result_peeker: FromDishka[WebhookResultPeeker],
-    result_writer: FromDishka[WebhookResultWriter],
 ) -> None:
     """DI-wired on_click for call button."""
     contact_id: int = dialog_manager.dialog_data["contact_id"]
@@ -378,23 +289,6 @@ async def on_call(
         telegram_id=callback.from_user.id,
     )
 
-    # Launch polling fallback (replaces _delayed_redraw)
-    bg = dialog_manager.bg()
-    task = asyncio.create_task(
-        _await_call_result(
-            telegram_id=callback.from_user.id,
-            contact_id=contact_id,
-            phone=phone,
-            call_initiated_at=now,
-            result_peeker=result_peeker,
-            result_writer=result_writer,
-            history_checker=history_checker,
-            bg=bg,
-        )
-    )
-    _pending.add(task)
-    task.add_done_callback(_pending.discard)
-
 
 # --- Retry handler ---
 
@@ -423,7 +317,11 @@ async def on_retry(
         "retry_call",
         contact_id=contact_id,
         retry_count=next(
-            (e.get("retry_count", 0) for e in batch if e["contact_id"] == contact_id),
+            (
+                e.get("retry_count", 0)
+                for e in batch
+                if e["contact_id"] == contact_id
+            ),
             0,
         ),
     )

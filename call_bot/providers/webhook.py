@@ -6,11 +6,7 @@ from dishka import AnyOf, Provider, Scope, provide
 from redis.asyncio import Redis
 
 from call_bot.config import Settings
-from call_bot.services.protocols import (
-    WebhookResultConsumer,
-    WebhookResultPeeker,
-    WebhookResultWriter,
-)
+from call_bot.services.protocols import WebhookResultConsumer, WebhookResultWriter
 from call_bot.services.webhook_result_store import WebhookResultStore
 
 
@@ -28,11 +24,6 @@ class WebhookProvider(Provider):
     def result_store(
         self,
         redis: Redis,
-    ) -> AnyOf[
-        WebhookResultStore,
-        WebhookResultWriter,
-        WebhookResultConsumer,
-        WebhookResultPeeker,
-    ]:
+    ) -> AnyOf[WebhookResultStore, WebhookResultWriter, WebhookResultConsumer]:
         """WebhookResultStore backed by Redis."""
         return WebhookResultStore(redis)

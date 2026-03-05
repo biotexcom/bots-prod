@@ -82,7 +82,7 @@ class TestSettings:
         _env_vars(monkeypatch)
         monkeypatch.delenv("REDIS_URL", raising=False)
         s = Settings(_env_file=None)  # type: ignore[call-arg]
-        assert s.redis_url == "redis://localhost:6379/0"
+        assert s.redis_url == ""
 
     def test_redis_url_from_env(self, monkeypatch: pytest.MonkeyPatch) -> None:
         _env_vars(monkeypatch, REDIS_URL="redis://myhost:6380/1")

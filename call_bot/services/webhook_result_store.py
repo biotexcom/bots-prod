@@ -58,14 +58,6 @@ class WebhookResultStore:
             unitalk_state=unitalk_state,
         )
 
-    async def peek_results(self, telegram_id: int) -> dict[int, CallResult]:
-        """Check if results exist WITHOUT deleting them. Used by polling fallback."""
-        key = f"{_KEY_PREFIX}:{telegram_id}"
-        raw: dict[Any, Any] = await self._redis.hgetall(key)  # type: ignore[misc]
-        if not raw:
-            return {}
-        return {int(k): CallResult(**json.loads(v)) for k, v in raw.items()}
-
     async def consume_results(self, telegram_id: int) -> dict[int, CallResult]:
         """Get and delete all pending results for a trainee."""
         key = f"{_KEY_PREFIX}:{telegram_id}"

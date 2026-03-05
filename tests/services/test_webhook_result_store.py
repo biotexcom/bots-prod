@@ -67,23 +67,6 @@ class TestStoreResult:
         assert r2[42].unitalk_state == "NO_ANSWER"
 
 
-class TestPeekResults:
-    @pytest.mark.asyncio
-    async def test_peeks_without_deleting(self, store: WebhookResultStore) -> None:
-        await store.store_result(111, 42, "ANSWER", 9)
-        peeked = await store.peek_results(111)
-        assert 42 in peeked
-        assert peeked[42].unitalk_state == "ANSWER"
-        # Still there after peek
-        consumed = await store.consume_results(111)
-        assert 42 in consumed
-
-    @pytest.mark.asyncio
-    async def test_empty_returns_empty(self, store: WebhookResultStore) -> None:
-        results = await store.peek_results(999)
-        assert results == {}
-
-
 class TestConsumeResults:
     @pytest.mark.asyncio
     async def test_returns_and_deletes_all(self, store: WebhookResultStore) -> None:
