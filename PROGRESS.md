@@ -149,3 +149,38 @@
 - Audit: radon average A (2.53), 0 dead code, 0 security, mypy clean, ruff clean
 - Mutmut: 67% on start.py (survived: cosmetic string, boundary <=)
 - Commits: 06308af (implementation), db769d6 (tests)
+
+## Phase 26: Trainee Bugfixes + Error Handling + Structured Logging (ee5cf38)
+**Date:** 2026-03-05
+**Goal:** Fix 6 confirmed bugs (crashes), close 2 error handling gaps, add structured logging to all trainee and Unitalk modules. No architecture changes — all fixes follow existing patterns.
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `call_bot/features/trainee/dialog/windows/contact_card.py` | **Bug 1:** Added `"result_text": ""` to `ContactNotFoundError` return dict — `Format("{result_text}", when="has_result")` crashed on missing key. **Bug 3+5:** `_record_result` and `on_call` — `middleware_data["state"]` → `.get("state")` + conditional for `bg.update()` safety. **Bug 6:** `consume_results()` wrapped in try/except, falls back to `{}` on Redis failure. **Gap 1:** Added `logger.warning("call_error", ...)` for `SipNotFoundError`, `SipNotReadyError`, `WrongPhoneError`, no sip_line. **Logging:** `contact_card_rendered`, `call_initiated_by_trainee`, `result_recorded` events |
+| `call_bot/features/trainee/dialog/windows/batch_list.py` | **Bug 2:** `on_new_batch` wrapped in try/except for `BatchExhaustedError` → `callback.answer(text, show_alert=True)` toast. **Bug 6:** `consume_results()` wrapped in try/except, falls back to `{}`. Added `structlog` logger. **Logging:** `batch_loaded`, `batch_restored_from_fsm`, `new_batch_loaded` events |
+| `call_bot/features/trainee/handlers/start.py` | Added `structlog` logger. **Logging:** `start_blocked_active_call`, `stale_call_cleared`, `batch_saved_to_fsm`, `start_dialog_launched` events. Assert type narrowing for `message.from_user` |
+| `call_bot/webhook/unitalk.py` | **Bug 4:** `store_result()` wrapped in try/except → `logger.exception("webhook_store_failed")`, still returns 200 (prevents Unitalk retries). **Logging:** `webhook_received` (every request), `webhook_call_end` (parsed CALL_END data with contact_id, telegram_id, unitalk_state, seconds_talk) |
+| `call_bot/services/unitalk_service.py` | **Gap 2:** `_handle_api_error()` now logs `unitalk_error_response` with status/body/sip BEFORE raising. `direct_call()`: logs `unitalk_request` before call, `unitalk_server_error` on 5xx (before raise_for_status), `unitalk_response` on success |
+| `call_bot/services/webhook_result_store.py` | Added `structlog` logger. `store_result()` logs `result_stored` after HSET. `consume_results()` logs `results_consumed` with count after HGETALL+DEL |
+| `tests/features/test_contact_card.py` | +6 tests: `TestContactCardGetterNotFoundState` (result_text key), `TestContactCardGetterRedisFailure` (consume_results fallback), `TestRecordResultFsmGuard` (no state → no crash, with state → FSM updated), `TestOnCallImplLogging` (4 tests: each business error logged) |
+| `tests/features/test_batch_list.py` | +2 tests: `TestOnNewBatchLogic.test_batch_exhausted_does_not_crash`, `TestBatchListGetterRedisFailure.test_consume_results_failure_falls_back_to_empty` |
+| `tests/features/test_call_result.py` | Fixed mock: `MagicMock.__getitem__` → plain dict `{"state": fsm_context}` for `.get()` compatibility |
+| `tests/webhook/test_unitalk_handler.py` | +1 test: `test_returns_200_even_if_store_result_fails` (Redis down → still 200) |
+| `tests/services/test_unitalk_service.py` | Updated `test_logs_call_initiation` — now expects 2 log calls (unitalk_request + unitalk_response) instead of 1 |
+| `tests/scenarios/test_manager_flow.py` | +3 edge case scenarios: `test_contact_not_found_during_card_view`, `test_new_batch_exhausted_shows_alert`, `test_redis_failure_in_getter_still_renders` |
+### Bugs Fixed
+| Bug | Problem | Fix |
+|-----|---------|-----|
+| Bug 1 | `KeyError: 'result_text'` — `ContactNotFoundError` path missing key for `Format` widget | Added `"result_text": ""` to return dict |
+| Bug 2 | `BatchExhaustedError` crash in `on_new_batch` | try/except → toast alert via `callback.answer(show_alert=True)` |
+| Bug 3 | `_record_result` unsafe `middleware_data["state"]` during `bg.update()` | `.get("state")` + conditional |
+| Bug 4 | `store_result()` Redis failure → 500 → Unitalk retries forever | try/except → log + return 200 |
+| Bug 5 | `on_call` unsafe `middleware_data["state"]` during `bg.update()` | `.get("state")` + conditional |
+| Bug 6 | `consume_results()` Redis failure → getter crash → dialog won't render | try/except → fall back to `{}` in both getters |
+### How It Works
+**Error handling pattern:** Each external call (Redis, Unitalk API) wrapped in try/except at the handling site. Log at the handling site (per "log OR raise" rule). Fall back to degraded behavior (empty dict, toast alert, return 200).
+**Structured logging pattern:** `structlog.get_logger(__name__)` in each module. Business events at `info` level, recoverable errors at `warning`, unexpected at `exception`. Structured kwargs (contact_id, telegram_id, call_state) — never PII.
+### Test Results
+- **687 tests pass** (14 new tests + 3 edge case scenarios)
+- 1 pre-existing failure: `test_config.py::test_redis_url_defaults` (unrelated)
+- Commit: ee5cf38
