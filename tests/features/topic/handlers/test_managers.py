@@ -13,6 +13,7 @@ from aiogram.fsm.storage.memory import MemoryStorage
 from dishka import Provider, Scope, make_async_container, provide
 from dishka.integrations.aiogram import setup_dishka
 
+from call_bot.config import get_settings
 from call_bot.features.topic import setup as setup_topic
 from call_bot.features.topic.callbacks import ManagerActionCallback, TopicMenuCallback
 from call_bot.features.topic.handlers.trainee_list import (
@@ -29,8 +30,10 @@ from call_bot.repositories.protocols import (
 )
 from tests.mock_server import MockTelegramBot
 
-OWNER_GROUP_ID = -1001234567890
-OWNER_THREAD_ID = 42
+# Use real settings from .env.test for middleware chat_id/thread_id matching
+_settings = get_settings()
+OWNER_GROUP_ID = _settings.owner_group_id
+OWNER_THREAD_ID = _settings.owner_thread_id
 OWNER_TG_ID = 123456789
 
 

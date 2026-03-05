@@ -13,6 +13,7 @@ from aiogram_dialog import setup_dialogs
 from dishka import AnyOf, Provider, Scope, make_async_container, provide
 from dishka.integrations.aiogram import setup_dishka
 
+from call_bot.config import get_settings
 from call_bot.models.contact import Contact
 from call_bot.models.enums import ManagerRole
 from call_bot.models.manager import Manager
@@ -31,8 +32,10 @@ from tests.mock_server import MockTelegramBot
 
 DEFAULT_USER_ID = 123456789
 OWNER_ID = DEFAULT_USER_ID
-OWNER_GROUP_ID = -1001234567890
-OWNER_THREAD_ID = 42
+# Use real settings from .env.test for middleware chat_id/thread_id matching
+_settings = get_settings()
+OWNER_GROUP_ID = _settings.owner_group_id
+OWNER_THREAD_ID = _settings.owner_thread_id
 
 
 def _make_owner() -> Manager:
