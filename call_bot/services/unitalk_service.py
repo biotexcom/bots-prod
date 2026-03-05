@@ -26,6 +26,13 @@ def _handle_api_error(
     data: dict[str, Any] = response.json()
     message = data.get("message", "")
 
+    logger.warning(
+        "unitalk_error_response",
+        status=response.status_code,
+        body=data,
+        sip=sip,
+    )
+
     if message == "Sip not found":
         raise SipNotFoundError(sip=sip)
     if message == "Sip not ready":
@@ -77,6 +84,8 @@ class UnitalkService:
             UnitalkError: Unknown Unitalk business error.
             httpx.HTTPStatusError: 5xx server error (after retries exhausted).
         """
+        logger.info("unitalk_request", sip=sip, meta=meta)
+
         response = await self._client.post(
             f"{self._api_url}/phones/directCall",
             params={"sip": sip, "number": number, "meta": meta},
@@ -84,9 +93,20 @@ class UnitalkService:
         )
 
         if response.status_code >= 500:
+            logger.warning(
+                "unitalk_server_error",
+                status=response.status_code,
+                body=response.text,
+                sip=sip,
+            )
             response.raise_for_status()
 
         if response.status_code >= 400:
             _handle_api_error(response, sip=sip, number=number)
 
-        logger.info("call_initiated", sip=sip, meta=meta)
+        logger.info(
+            "unitalk_response",
+            status=response.status_code,
+            sip=sip,
+            meta=meta,
+        )

@@ -3,6 +3,7 @@
 from operator import attrgetter
 from typing import Any
 
+import structlog
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery
 from aiogram_dialog import DialogManager
@@ -18,6 +19,8 @@ from call_bot.models.enums import ManagerRole
 from call_bot.models.manager import Manager
 from call_bot.repositories.protocols import ManagerRoleReader
 from call_bot.services.protocols import BatchFetcher, WebhookResultConsumer
+
+logger = structlog.get_logger(__name__)
 
 
 def _empty_batch() -> dict[str, object]:
@@ -66,9 +69,20 @@ async def batch_list_getter_impl(
         dialog_data["batch"] = batch
         dialog_data["last_contact_id"] = contacts[-1].id
         dialog_data["sip_line"] = manager.sip_line
+        logger.info(
+            "batch_loaded",
+            telegram_id=telegram_id,
+            batch_size=len(contacts),
+            start_id=start_id,
+            last_contact_id=contacts[-1].id,
+        )
 
     # Merge pending webhook results
-    results = await result_store.consume_results(telegram_id)
+    try:
+        results = await result_store.consume_results(telegram_id)
+    except Exception:
+        logger.warning("consume_results_failed", telegram_id=telegram_id)
+        results = {}
     for entry in batch:
         cid = entry["contact_id"]
         if (r := results.get(cid)) is not None:
@@ -121,6 +135,8 @@ async def batch_list_getter(
                 saved_last_contact_id=None,
                 saved_sip_line=None,
             )
+            tid = dialog_manager.event.from_user.id  # type: ignore[union-attr]
+            logger.info("batch_restored_from_fsm", telegram_id=tid)
 
     # middleware_data["trainee"] is available on Message events (/start).
     # On CallbackQuery (e.g. "Понятно" from onboarding), middleware doesn't
@@ -154,18 +170,30 @@ async def on_contact_selected(
 
 @inject
 async def on_new_batch(
-    _callback: CallbackQuery,
+    callback: CallbackQuery,
     _widget: Button,
     dialog_manager: DialogManager,
     batch_service: FromDishka[BatchFetcher],
 ) -> None:
     """Fetch next circular batch and update FSM."""
     last_id: int = dialog_manager.dialog_data["last_contact_id"]
-    contacts = await batch_service.get_batch(last_contact_id=last_id)
+    try:
+        contacts = await batch_service.get_batch(last_contact_id=last_id)
+    except BatchExhaustedError:
+        await callback.answer(
+            ManagerTemplates.batch_empty(),
+            show_alert=True,
+        )
+        return
     dialog_manager.dialog_data["batch"] = [
         BatchEntry(contact_id=c.id, call_state=None) for c in contacts
     ]
     dialog_manager.dialog_data["last_contact_id"] = contacts[-1].id
+    logger.info(
+        "new_batch_loaded",
+        batch_size=len(contacts),
+        last_contact_id=contacts[-1].id,
+    )
 
 
 _contact_select: Select[dict[str, object]] = Select(

@@ -30,6 +30,7 @@ async def handle_call_end(request: web.Request) -> web.Response:
         return web.Response(status=400)
 
     # 3. Ignore non-CALL_END events
+    logger.info("webhook_received", webhook_event=raw.get("event"))
     if raw.get("event") != "CALL_END":
         return web.Response(status=200)
 
@@ -53,14 +54,32 @@ async def handle_call_end(request: web.Request) -> web.Response:
         logger.warning("invalid_meta_ids", meta=payload.call.meta)
         return web.Response(status=200)
 
+    logger.info(
+        "webhook_call_end",
+        contact_id=contact_id,
+        telegram_id=telegram_id,
+        unitalk_state=payload.call.state,
+        seconds_talk=payload.call.seconds_talk,
+        meta=payload.call.meta,
+    )
+
     # 6. Map state and store result
     call_state = _map_call_state(payload.call.state)
-    await request.app["result_store"].store_result(
-        telegram_id=telegram_id,
-        contact_id=contact_id,
-        call_state=call_state,
-        seconds_talk=payload.call.seconds_talk,
-    )
+    try:
+        await request.app["result_store"].store_result(
+            telegram_id=telegram_id,
+            contact_id=contact_id,
+            call_state=call_state,
+            seconds_talk=payload.call.seconds_talk,
+        )
+    except Exception:
+        logger.exception(
+            "webhook_store_failed",
+            telegram_id=telegram_id,
+            contact_id=contact_id,
+            call_state=call_state,
+        )
+        return web.Response(status=200)
 
     logger.info(
         "webhook_result_stored",

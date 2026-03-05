@@ -3,9 +3,10 @@
 import time
 from datetime import UTC, datetime
 from typing import Any
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 import pytest
+from aiogram.fsm.context import FSMContext
 
 from call_bot.errors import (
     ContactNotFoundError,
@@ -16,6 +17,7 @@ from call_bot.errors import (
 )
 from call_bot.features.trainee.dialog.windows.contact_card import (
     _CALL_TIMEOUT,
+    _record_result,
     contact_card_getter_impl,
     on_call_impl,
 )
@@ -140,6 +142,7 @@ class TestContactCardGetterInitialState:
         assert result["is_calling"] is False
         assert result["show_back"] is True
         assert "card_text" in result
+        assert "result_text" in result
 
     @pytest.mark.asyncio
     async def test_name_fallback_to_phone_when_none(self) -> None:
@@ -365,6 +368,86 @@ class TestContactCardGetterDoneState:
         assert batch[0]["call_state"] == "reached"
 
 
+class TestContactCardGetterFsmGuard:
+    """Wrapper-level FSM guard: middleware_data["state"] absent during bg.update()."""
+
+    @pytest.mark.asyncio
+    async def test_bg_update_no_state_skips_fsm_clear(self) -> None:
+        """bg.update() redraw: no state in middleware_data -> no crash."""
+        reader = AsyncMock()
+        reader.get_by_id.return_value = _make_contact()
+        batch: list[BatchEntry] = [
+            {"contact_id": 42, "call_state": "reached", "seconds_talk": 9},
+        ]
+
+        result = await contact_card_getter_impl(
+            contact_id=42,
+            reader=reader,
+            batch=batch,
+            result_store=_empty_store(),
+            telegram_id=111,
+        )
+
+        # Replicate wrapper guard logic (contact_card_getter lines 186-188)
+        middleware_data: dict[str, object] = {}  # bg.update() — no "state" key
+        fsm_context = middleware_data.get("state")
+        if result.get("has_result") and fsm_context is not None:
+            raise AssertionError("Should not reach FSM update during bg.update()")
+
+        assert result["has_result"] is True
+        assert fsm_context is None
+
+    @pytest.mark.asyncio
+    async def test_normal_request_clears_fsm_on_done(self) -> None:
+        """Normal request: "state" present, has_result=True -> FSM updated."""
+        reader = AsyncMock()
+        reader.get_by_id.return_value = _make_contact()
+        batch: list[BatchEntry] = [
+            {"contact_id": 42, "call_state": "reached", "seconds_talk": 9},
+        ]
+        fsm_context = AsyncMock(spec=FSMContext)
+
+        result = await contact_card_getter_impl(
+            contact_id=42,
+            reader=reader,
+            batch=batch,
+            result_store=_empty_store(),
+            telegram_id=111,
+        )
+
+        # Replicate wrapper guard logic
+        middleware_data: dict[str, object] = {"state": fsm_context}
+        ctx = middleware_data.get("state")
+        if result.get("has_result") and ctx is not None:
+            await ctx.update_data(call_initiated_at=None)  # type: ignore[union-attr]
+
+        fsm_context.update_data.assert_awaited_once_with(call_initiated_at=None)
+
+    @pytest.mark.asyncio
+    async def test_normal_request_no_result_skips_fsm(self) -> None:
+        """Normal request: "state" present, has_result=False -> FSM not touched."""
+        reader = AsyncMock()
+        reader.get_by_id.return_value = _make_contact()
+        batch: list[BatchEntry] = [{"contact_id": 42, "call_state": None}]
+        fsm_context = AsyncMock(spec=FSMContext)
+
+        result = await contact_card_getter_impl(
+            contact_id=42,
+            reader=reader,
+            batch=batch,
+            result_store=_empty_store(),
+            telegram_id=111,
+        )
+
+        # Replicate wrapper guard logic
+        middleware_data: dict[str, object] = {"state": fsm_context}
+        ctx = middleware_data.get("state")
+        if result.get("has_result") and ctx is not None:
+            await ctx.update_data(call_initiated_at=None)  # type: ignore[union-attr]
+
+        fsm_context.update_data.assert_not_awaited()
+
+
 class TestOnCallImpl:
     @pytest.mark.asyncio
     async def test_success(self) -> None:
@@ -449,3 +532,155 @@ class TestOnCallImpl:
             call_initiator=initiator,
         )
         assert error is not None
+
+
+class TestOnCallImplLogging:
+    """Business errors must be logged when handled (log OR raise rule)."""
+
+    @pytest.mark.asyncio
+    async def test_sip_not_found_logs_warning(self) -> None:
+        initiator = AsyncMock(spec=CallInitiator)
+        initiator.direct_call.side_effect = SipNotFoundError(sip="10001")
+        with patch(
+            "call_bot.features.trainee.dialog.windows.contact_card.logger"
+        ) as mock_logger:
+            await on_call_impl(
+                sip_line="10001",
+                phone="+998901234567",
+                contact_id=42,
+                telegram_id=111,
+                call_initiator=initiator,
+            )
+            mock_logger.warning.assert_called_once()
+            call_kwargs = mock_logger.warning.call_args
+            assert call_kwargs[0][0] == "call_error"
+            assert call_kwargs[1]["contact_id"] == 42
+
+    @pytest.mark.asyncio
+    async def test_sip_not_ready_logs_warning(self) -> None:
+        initiator = AsyncMock(spec=CallInitiator)
+        initiator.direct_call.side_effect = SipNotReadyError(sip="10001")
+        with patch(
+            "call_bot.features.trainee.dialog.windows.contact_card.logger"
+        ) as mock_logger:
+            await on_call_impl(
+                sip_line="10001",
+                phone="+998901234567",
+                contact_id=42,
+                telegram_id=111,
+                call_initiator=initiator,
+            )
+            mock_logger.warning.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_wrong_phone_logs_warning(self) -> None:
+        initiator = AsyncMock(spec=CallInitiator)
+        initiator.direct_call.side_effect = WrongPhoneError(phone="+invalid")
+        with patch(
+            "call_bot.features.trainee.dialog.windows.contact_card.logger"
+        ) as mock_logger:
+            await on_call_impl(
+                sip_line="10001",
+                phone="+invalid",
+                contact_id=42,
+                telegram_id=111,
+                call_initiator=initiator,
+            )
+            mock_logger.warning.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_no_sip_line_logs_warning(self) -> None:
+        initiator = AsyncMock(spec=CallInitiator)
+        with patch(
+            "call_bot.features.trainee.dialog.windows.contact_card.logger"
+        ) as mock_logger:
+            await on_call_impl(
+                sip_line=None,
+                phone="+998901234567",
+                contact_id=42,
+                telegram_id=111,
+                call_initiator=initiator,
+            )
+            mock_logger.warning.assert_called_once()
+
+
+class TestContactCardGetterNotFoundState:
+    """ContactNotFoundError path must include all keys required by widgets."""
+
+    @pytest.mark.asyncio
+    async def test_not_found_has_result_text_key(self) -> None:
+        """Widget Format('{result_text}', when='has_result') needs this key."""
+        reader = AsyncMock()
+        reader.get_by_id.side_effect = ContactNotFoundError(contact_id=999)
+        batch: list[BatchEntry] = [{"contact_id": 999, "call_state": None}]
+
+        result = await contact_card_getter_impl(
+            contact_id=999,
+            reader=reader,
+            batch=batch,
+            result_store=_empty_store(),
+            telegram_id=111,
+        )
+
+        assert result["has_result"] is True
+        assert "result_text" in result
+        assert isinstance(result["result_text"], str)
+
+
+class TestContactCardGetterRedisFailure:
+    """consume_results() raises -> getter falls back to empty dict, no crash."""
+
+    @pytest.mark.asyncio
+    async def test_consume_results_failure_falls_back_to_empty(self) -> None:
+        reader = AsyncMock()
+        reader.get_by_id.return_value = _make_contact()
+        result_store = AsyncMock()
+        result_store.consume_results.side_effect = ConnectionError("Redis down")
+        batch: list[BatchEntry] = [{"contact_id": 42, "call_state": None}]
+
+        result = await contact_card_getter_impl(
+            contact_id=42,
+            reader=reader,
+            batch=batch,
+            result_store=result_store,
+            telegram_id=111,
+        )
+
+        # Getter still works — falls back to empty results
+        assert result["show_call"] is True
+        assert result["contact_id"] == 42
+
+
+class TestRecordResultFsmGuard:
+    """_record_result: middleware_data["state"] absent during bg.update()."""
+
+    @pytest.mark.asyncio
+    async def test_no_state_in_middleware_data_no_crash(self) -> None:
+        """bg.update() context: no 'state' key -> skip FSM update, no crash."""
+        dialog_manager = AsyncMock()
+        dialog_manager.dialog_data = {
+            "contact_id": 42,
+            "batch": [{"contact_id": 42, "call_state": None}],
+        }
+        dialog_manager.middleware_data = {}  # bg.update() — no "state"
+
+        # Should not raise KeyError
+        await _record_result("reached", dialog_manager)
+
+        assert dialog_manager.dialog_data["batch"][0]["call_state"] == "reached"
+        dialog_manager.switch_to.assert_awaited_once()
+
+    @pytest.mark.asyncio
+    async def test_with_state_clears_fsm(self) -> None:
+        """Normal request: 'state' present -> FSM updated."""
+        fsm_context = AsyncMock(spec=FSMContext)
+        dialog_manager = AsyncMock()
+        dialog_manager.dialog_data = {
+            "contact_id": 42,
+            "batch": [{"contact_id": 42, "call_state": None}],
+        }
+        dialog_manager.middleware_data = {"state": fsm_context}
+
+        await _record_result("not_reached", dialog_manager)
+
+        fsm_context.update_data.assert_awaited_once_with(call_initiated_at=None)

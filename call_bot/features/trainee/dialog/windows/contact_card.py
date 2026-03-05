@@ -61,6 +61,7 @@ async def contact_card_getter_impl(
             "name": "",
             "card_text": ManagerTemplates.contact_not_found(),
             "has_result": True,
+            "result_text": "",  # Required by Format("{result_text}", when="has_result")
             "show_call": False,
             "show_manual": False,
             "is_calling": False,
@@ -68,7 +69,11 @@ async def contact_card_getter_impl(
         }
 
     # Merge pending webhook results
-    results = await result_store.consume_results(telegram_id)
+    try:
+        results = await result_store.consume_results(telegram_id)
+    except Exception:
+        logger.warning("consume_results_failed", telegram_id=telegram_id)
+        results = {}
     for entry in batch:
         cid = entry["contact_id"]
         if (r := results.get(cid)) is not None:
@@ -188,6 +193,14 @@ async def contact_card_getter(
     if result.get("has_result") and fsm_context is not None:
         await fsm_context.update_data(call_initiated_at=None)
 
+    logger.info(
+        "contact_card_rendered",
+        contact_id=contact_id,
+        has_result=result.get("has_result"),
+        is_calling=result.get("is_calling"),
+        show_manual=result.get("show_manual"),
+        show_call=result.get("show_call"),
+    )
     return result
 
 
@@ -217,6 +230,7 @@ async def on_call_impl(
     Returns error message string on failure, None on success.
     """
     if sip_line is None:
+        logger.warning("call_error", contact_id=contact_id, reason="no_sip_line")
         return ManagerTemplates.call_error_no_sip()
 
     try:
@@ -226,10 +240,23 @@ async def on_call_impl(
             meta=f"{contact_id}:{telegram_id}",
         )
     except SipNotFoundError:
+        logger.warning(
+            "call_error",
+            contact_id=contact_id,
+            sip=sip_line,
+            reason="sip_not_found",
+        )
         return ManagerTemplates.call_error_no_sip()
     except SipNotReadyError:
+        logger.warning(
+            "call_error",
+            contact_id=contact_id,
+            sip=sip_line,
+            reason="sip_not_ready",
+        )
         return ManagerTemplates.call_error_sip_busy()
     except WrongPhoneError:
+        logger.warning("call_error", contact_id=contact_id, reason="wrong_phone")
         return ManagerTemplates.call_error_wrong_phone()
     except UnitalkError as exc:
         logger.warning("unitalk_call_failed", contact_id=contact_id, error=str(exc))
@@ -271,10 +298,17 @@ async def on_call(
             break
 
     # Persist in FSM context (survives RESET_STACK from /start)
-    fsm_context: FSMContext = dialog_manager.middleware_data["state"]
-    await fsm_context.update_data(call_initiated_at=now)
+    # middleware_data["state"] is absent during bg.update() redraw
+    fsm_context: FSMContext | None = dialog_manager.middleware_data.get("state")
+    if fsm_context is not None:
+        await fsm_context.update_data(call_initiated_at=now)
 
     await callback.answer(ManagerTemplates.call_initiated())
+    logger.info(
+        "call_initiated_by_trainee",
+        contact_id=contact_id,
+        telegram_id=callback.from_user.id,
+    )
 
     # Schedule 60s background redraw for CALLING -> MANUAL transition
     bg = dialog_manager.bg()
@@ -296,8 +330,11 @@ async def _record_result(call_state: str, dialog_manager: DialogManager) -> None
             entry.pop("call_initiated_at", None)
             break
     # Clear call protection from FSM context (call is done)
-    fsm_context: FSMContext = dialog_manager.middleware_data["state"]
-    await fsm_context.update_data(call_initiated_at=None)
+    # middleware_data["state"] is absent during bg.update() redraw
+    fsm_context: FSMContext | None = dialog_manager.middleware_data.get("state")
+    if fsm_context is not None:
+        await fsm_context.update_data(call_initiated_at=None)
+    logger.info("result_recorded", contact_id=contact_id, call_state=call_state)
     await dialog_manager.switch_to(ManagerSG.batch_list)
 
 

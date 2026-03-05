@@ -170,6 +170,21 @@ class TestCallEndProcessing:
             store.store_result.assert_not_awaited()
 
     @pytest.mark.asyncio
+    async def test_returns_200_even_if_store_result_fails(self) -> None:
+        """Redis down: store_result raises -> still return 200."""
+        store = AsyncMock()
+        store.store_result.side_effect = ConnectionError("Redis down")
+        app = _make_app(result_store=store)
+        async with TestClient(TestServer(app)) as client:
+            resp = await client.post(
+                "/webhook/unitalk",
+                json=VALID_PAYLOAD,
+                headers={"X-Webhook-Secret": SECRET},
+            )
+            assert resp.status == 200
+            store.store_result.assert_awaited_once()
+
+    @pytest.mark.asyncio
     async def test_stores_result_even_if_bg_update_fails(self) -> None:
         store = AsyncMock()
         bg_factory = MagicMock()

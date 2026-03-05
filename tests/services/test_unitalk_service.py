@@ -160,8 +160,13 @@ class TestDirectCall:
                 meta="contact_5",
             )
 
-        mock_logger.info.assert_called_once()
-        call_kwargs = mock_logger.info.call_args
-        assert call_kwargs.args[0] == "call_initiated"
-        assert call_kwargs.kwargs["sip"] == "10001"
-        assert call_kwargs.kwargs["meta"] == "contact_5"
+        assert mock_logger.info.call_count == 2
+        # First call: request log
+        req_call = mock_logger.info.call_args_list[0]
+        assert req_call.args[0] == "unitalk_request"
+        assert req_call.kwargs["sip"] == "10001"
+        assert req_call.kwargs["meta"] == "contact_5"
+        # Second call: response log
+        resp_call = mock_logger.info.call_args_list[1]
+        assert resp_call.args[0] == "unitalk_response"
+        assert resp_call.kwargs["status"] == 200

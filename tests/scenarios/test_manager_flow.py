@@ -12,7 +12,12 @@ from aiogram_dialog import setup_dialogs
 from dishka import AnyOf, Provider, Scope, make_async_container, provide
 from dishka.integrations.aiogram import setup_dishka
 
-from call_bot.errors import BatchExhaustedError, SipNotFoundError, SipNotReadyError
+from call_bot.errors import (
+    BatchExhaustedError,
+    ContactNotFoundError,
+    SipNotFoundError,
+    SipNotReadyError,
+)
 from call_bot.models.contact import Contact
 from call_bot.models.enums import ManagerRole
 from call_bot.models.manager import Manager
@@ -564,3 +569,90 @@ class TestManagerCallErrors:
             assert last.text is not None
             assert "+79001111111" in last.text
             bot.assert_last_bot_message_has_button("Позвонить")
+
+
+class TestManagerEdgeCases:
+    """Edge case scenarios — errors during normal flow."""
+
+    @pytest.mark.asyncio
+    async def test_contact_not_found_during_card_view(
+        self,
+        dp: Dispatcher,
+        holder: MockHolder,
+    ) -> None:
+        """Contact deleted between batch load and card view -> fallback card."""
+        contact = _make_contact(1, "+79001111111", "Anna")
+        holder.batch_service.get_batch.return_value = [contact]
+        holder.contact_reader.get_by_id.side_effect = ContactNotFoundError(contact_id=1)
+
+        async with MockTelegramBot(dp) as bot:
+            await bot.send_message("/start")
+            await bot.click_button_by_text("Понятно")
+            await bot.click_button_by_text("⬜ 1")
+
+            last = bot.get_last_bot_message()
+            assert last is not None
+            assert last.text is not None
+            # Should show "not found" text, not crash
+            bot.assert_last_bot_message_has_button("К списку")
+
+    @pytest.mark.asyncio
+    async def test_new_batch_exhausted_shows_alert(
+        self,
+        dp: Dispatcher,
+        holder: MockHolder,
+    ) -> None:
+        """All processed -> 'New batch' -> BatchExhaustedError -> toast alert."""
+        contact = _make_contact(1, "+79001111111", "Anna")
+        holder.batch_service.get_batch.side_effect = [
+            [contact],  # First batch
+            BatchExhaustedError(),  # New batch attempt
+        ]
+        holder.contact_reader.get_by_id.return_value = contact
+
+        # Webhook marks contact as reached
+        call_count = 0
+
+        async def _consume(telegram_id: int) -> dict[int, CallResult]:
+            nonlocal call_count
+            call_count += 1
+            if call_count >= 3:
+                return {1: CallResult(call_state="reached", seconds_talk=10)}
+            return {}
+
+        holder.result_store.consume_results.side_effect = _consume
+
+        async with MockTelegramBot(dp) as bot:
+            await bot.send_message("/start")
+            await bot.click_button_by_text("Понятно")
+
+            # Open contact and back to trigger webhook merge
+            await bot.click_button_by_text("⬜ 1")
+            await bot.click_button_by_text("К списку")
+
+            # Click new batch — should get toast, not crash
+            await bot.click_button_by_text("Новый список")
+
+            answers = bot.get_callback_answers()
+            assert any(a.data.get("show_alert") for a in answers)
+
+    @pytest.mark.asyncio
+    async def test_redis_failure_in_getter_still_renders(
+        self,
+        dp: Dispatcher,
+        holder: MockHolder,
+    ) -> None:
+        """consume_results() raises -> getter falls back, dialog renders."""
+        contact = _make_contact(1, "+79001111111", "Anna")
+        holder.batch_service.get_batch.return_value = [contact]
+        holder.result_store.consume_results.side_effect = ConnectionError("Redis down")
+
+        async with MockTelegramBot(dp) as bot:
+            await bot.send_message("/start")
+            await bot.click_button_by_text("Понятно")
+
+            last = bot.get_last_bot_message()
+            assert last is not None
+            assert last.text is not None
+            # Dialog should still render despite Redis failure
+            assert "Контакты для обзвона" in last.text

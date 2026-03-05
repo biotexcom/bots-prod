@@ -2,7 +2,7 @@
 
 import time
 from typing import Any
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock
 
 import pytest
 from aiogram.fsm.context import FSMContext
@@ -23,10 +23,7 @@ def _mock_dialog_manager(batch: list[dict[str, Any]], contact_id: int) -> AsyncM
     dialog_manager = AsyncMock()
     dialog_manager.dialog_data = {"batch": batch, "contact_id": contact_id}
     fsm_context = AsyncMock(spec=FSMContext)
-    dialog_manager.middleware_data = MagicMock()
-    dialog_manager.middleware_data.__getitem__ = MagicMock(
-        side_effect=lambda key: fsm_context if key == "state" else MagicMock(),
-    )
+    dialog_manager.middleware_data = {"state": fsm_context}
     return dialog_manager
 
 

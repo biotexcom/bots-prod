@@ -4,7 +4,10 @@ import json
 from dataclasses import dataclass
 from typing import Any
 
+import structlog
 from redis.asyncio import Redis
+
+logger = structlog.get_logger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,6 +49,12 @@ class WebhookResultStore:
             pipe.hset(key, str(contact_id), value)
             pipe.expire(key, _TTL_SECONDS)
             await pipe.execute()
+        logger.info(
+            "result_stored",
+            telegram_id=telegram_id,
+            contact_id=contact_id,
+            call_state=call_state,
+        )
 
     async def consume_results(self, telegram_id: int) -> dict[int, CallResult]:
         """Get and delete all pending results for a trainee."""
@@ -54,4 +63,5 @@ class WebhookResultStore:
         if not raw:
             return {}
         await self._redis.delete(key)
+        logger.info("results_consumed", telegram_id=telegram_id, count=len(raw))
         return {int(k): CallResult(**json.loads(v)) for k, v in raw.items()}

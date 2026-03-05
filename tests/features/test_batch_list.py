@@ -250,6 +250,66 @@ class TestBatchListWebhookMerge:
         assert batch[0]["call_state"] is None
 
 
+class TestBatchListGetterFsmGuard:
+    """Wrapper-level FSM guard: middleware_data["state"] absent during bg.update()."""
+
+    @pytest.mark.asyncio
+    async def test_bg_update_no_state_skips_fsm_restore(self) -> None:
+        """bg.update() redraw: no "state" in middleware_data, batch is None -> no crash.
+
+        When batch is None and FSM context unavailable, getter falls through to
+        first-load logic (fetches from DB) instead of crashing on KeyError.
+        """
+        batch_service = AsyncMock()
+        batch_service.get_batch.return_value = [
+            _make_contact(10, "+79001111111"),
+        ]
+        batch_service.calc_start_position.return_value = 0
+        manager_reader = AsyncMock()
+        manager_reader.get_active_by_role.return_value = [_make_manager()]
+        dialog_data: dict[str, Any] = {}  # batch is None
+
+        # Replicate wrapper guard logic (batch_list_getter lines 108-123)
+        middleware_data: dict[str, object] = {}  # bg.update() — no "state" key
+        fsm_context = middleware_data.get("state")
+        # Guard: skip FSM restore when state absent
+        assert dialog_data.get("batch") is None
+        assert fsm_context is None
+        # Should NOT try fsm_context.get_data() — would crash
+
+        # Getter still works via first-load path
+        result = await batch_list_getter_impl(
+            batch_service=batch_service,
+            manager_reader=manager_reader,
+            manager=_make_manager(),
+            dialog_data=dialog_data,
+            result_store=_empty_store(),
+            telegram_id=111,
+        )
+
+        assert result["count"] == 1
+        assert dialog_data["batch"] is not None
+
+    @pytest.mark.asyncio
+    async def test_bg_update_with_existing_batch_works(self) -> None:
+        """bg.update() redraw: no "state" but batch already loaded -> works fine."""
+        dialog_data: dict[str, Any] = {
+            "batch": [{"contact_id": 10, "call_state": None}],
+            "last_contact_id": 10,
+        }
+
+        result = await batch_list_getter_impl(
+            batch_service=AsyncMock(),
+            manager_reader=AsyncMock(),
+            manager=_make_manager(),
+            dialog_data=dialog_data,
+            result_store=_empty_store(),
+            telegram_id=111,
+        )
+
+        assert result["count"] == 1
+
+
 class TestOnNewBatchLogic:
     """Tests for new-batch logic (inlined in on_new_batch @inject handler).
 
@@ -273,8 +333,7 @@ class TestOnNewBatchLogic:
         last_id: int = dialog_data["last_contact_id"]
         contacts = await batch_service.get_batch(last_contact_id=last_id)
         dialog_data["batch"] = [
-            BatchEntry(contact_id=c.id, call_state=None)
-            for c in contacts
+            BatchEntry(contact_id=c.id, call_state=None) for c in contacts
         ]
         dialog_data["last_contact_id"] = contacts[-1].id
 
@@ -283,6 +342,63 @@ class TestOnNewBatchLogic:
         assert dialog_data["batch"][0]["call_state"] is None
         assert dialog_data["last_contact_id"] == 22
         batch_service.get_batch.assert_awaited_once_with(last_contact_id=20)
+
+    @pytest.mark.asyncio
+    async def test_batch_exhausted_does_not_crash(self) -> None:
+        """BatchExhaustedError -> no crash, batch unchanged."""
+        from call_bot.errors import BatchExhaustedError
+
+        batch_service = AsyncMock()
+        batch_service.get_batch.side_effect = BatchExhaustedError()
+        dialog_data: dict[str, Any] = {
+            "batch": [{"contact_id": 10, "call_state": "reached"}],
+            "last_contact_id": 20,
+        }
+
+        # Replicate on_new_batch logic with error handling
+        last_id: int = dialog_data["last_contact_id"]
+        try:
+            contacts = await batch_service.get_batch(last_contact_id=last_id)
+            dialog_data["batch"] = [
+                BatchEntry(contact_id=c.id, call_state=None) for c in contacts
+            ]
+            dialog_data["last_contact_id"] = contacts[-1].id
+        except BatchExhaustedError:
+            pass  # Expected: handled gracefully
+
+        # Batch unchanged
+        assert len(dialog_data["batch"]) == 1
+        assert dialog_data["batch"][0]["contact_id"] == 10
+
+
+class TestBatchListGetterRedisFailure:
+    """consume_results() raises -> getter falls back to empty dict, no crash."""
+
+    @pytest.mark.asyncio
+    async def test_consume_results_failure_falls_back_to_empty(self) -> None:
+        result_store = AsyncMock()
+        result_store.consume_results.side_effect = ConnectionError("Redis down")
+        dialog_data: dict[str, Any] = {
+            "batch": [
+                {"contact_id": 10, "call_state": None},
+                {"contact_id": 11, "call_state": "reached"},
+            ],
+            "last_contact_id": 11,
+        }
+
+        result = await batch_list_getter_impl(
+            batch_service=AsyncMock(),
+            manager_reader=AsyncMock(),
+            manager=_make_manager(),
+            dialog_data=dialog_data,
+            result_store=result_store,
+            telegram_id=111,
+        )
+
+        assert result["count"] == 2
+        # Batch unchanged — no webhook merge happened
+        assert dialog_data["batch"][0]["call_state"] is None
+        assert dialog_data["batch"][1]["call_state"] == "reached"
 
 
 class TestOnContactSelected:
