@@ -1,9 +1,9 @@
 # Development Plan — Status Tracker
 ## Rule: Phase ↔ Rules sync (MANDATORY)
 When adding a new phase, specify which `.claude/rules/*.md` and `CLAUDE.md` sections need updating after implementation. List exact files and what changes. This ensures rules always match the current code.
-## Current Phase: 24 done
+## Current Phase: 25 done
 Source: `call-bot-architecture-plan.md`.
-Full phase history: `git log --oneline`. Completed phases: 17–24.
+Full phase history: `git log --oneline`. Completed phases: 17–25.
 ### After all Unitalk phases: update CLAUDE.md
 - Remove completed items from "Upcoming priorities" (Unitalk, batch lock, circular calling, manager separation)
 ## Plan Quality Checklist (MANDATORY)

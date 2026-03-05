@@ -92,7 +92,12 @@ async def main() -> None:
     setup_logging(json_logs=not settings.debug)
     logger.info("bot_starting")
 
-    dp = create_dp()
+    storage = RedisStorage.from_url(
+        settings.redis_url,
+        key_builder=DefaultKeyBuilder(with_destiny=True),
+    )
+    logger.info("redis_connected", url=settings.redis_url)
+    dp = create_dp(storage=storage)
     bg_factory = setup_dialogs(dp)
 
     container = make_async_container(*get_all_providers())
@@ -123,6 +128,8 @@ async def main() -> None:
         nonlocal bootstrap, menu_msg_id
 
         if seeds:
+            await storage.redis.flushdb()
+            logger.info("redis_flushed", phase="startup")
             bootstrap = await container.get(DevLoadService)
             await bootstrap.seed_managers(seeds)
         menu_msg_id = await provide_menu(bot)
@@ -141,6 +148,8 @@ async def main() -> None:
 
         if bootstrap:
             await bootstrap.cleanup()
+            await storage.redis.flushdb()
+            logger.info("redis_flushed", phase="shutdown")
 
         if menu_msg_id:
             with contextlib.suppress(TelegramAPIError):
@@ -157,6 +166,8 @@ async def main() -> None:
         await dp.start_polling(bot)
     finally:
         await webhook_runner.cleanup()
+        await storage.close()
+        logger.info("redis_closed")
         logger.info("bot_stopping")
 
 
