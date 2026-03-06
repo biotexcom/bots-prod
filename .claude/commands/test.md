@@ -32,22 +32,20 @@ Follow rules from `.claude/rules/testing.md`:
 - Factories over copy-paste
 - `AsyncMock(spec=RealClass)`
 - Required cases: happy path, edge cases, error handling
+- **xdist**: DB test files (repos, scenarios, db_smoke) MUST have `pytestmark = pytest.mark.xdist_group("db")` at module level
 
 ## Step 4: Run Tests
 
 Determine run mode by test file location:
 
-**Parallel** (`-n auto`) — mocks, no shared state:
-```bash
-pytest tests/services/test_<name>.py -n auto -x -v
-pytest tests/workers/test_<name>.py -n auto -x -v
-pytest tests/handlers/test_<name>.py -n auto -x -v
-```
+All tests run via xdist (`-n auto --dist loadgroup` configured in pyproject.toml).
+DB tests are grouped into one worker via `xdist_group("db")` marker — no need for `-n 0`.
 
-**Sequential** (no `-n`) — real DB, shared state:
 ```bash
+pytest tests/services/test_<name>.py -x -v
 pytest tests/repositories/test_<name>.py -x -v
 pytest tests/scenarios/test_<name>.py -x -v
+pytest tests/handlers/test_<name>.py -x -v
 ```
 
 ## Step 5: Fix Failing Tests

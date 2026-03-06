@@ -3,6 +3,8 @@
 import pytest
 import pytest_asyncio
 
+pytestmark = pytest.mark.xdist_group("db")
+
 from call_bot.models.enums import ManagerRole
 from call_bot.models.manager import Manager
 from call_bot.repositories.manager_repo import ManagerRepository

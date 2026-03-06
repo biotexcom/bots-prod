@@ -2,6 +2,8 @@
 
 import pytest
 
+pytestmark = pytest.mark.xdist_group("db")
+
 from call_bot.common.constants import DB_SCHEMA
 from call_bot.models.contact import Contact
 from supabase import AsyncClient

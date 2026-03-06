@@ -23,7 +23,7 @@ Then write the plan applying this knowledge. The plan must produce optimized cod
 **Full cycle** — after each development phase:
 1. `/lint` — ruff + mypy + PyCharm diagnostics, fix all issues
 2. `/test` — write tests, run them, fix failures
-3. `/test-quality` — hypothesis + mutmut, verify test quality
+3. `/test-quality` — hypothesis + manual mutation analysis, verify test quality
 4. `/audit` — audit: complexity, dead code, security, typing, error handling
 5. `/commit` — commit the result
 6. `/progress` — update PROGRESS.md
@@ -50,6 +50,13 @@ Skipping steps is **not allowed**. Changing the order is **not allowed**.
   - Три статуса: cold → potential → in_program
   - Менеджер может перевести контакт в "потенциальные" — закрепляется за ним
   - "В программе" — конечная стадия
+
+## Parallel test execution (pytest-xdist)
+Tests run in parallel via `pytest-xdist` (`-n auto --dist loadgroup` in pyproject.toml).
+- **DB tests** must be marked `pytestmark = pytest.mark.xdist_group("db")` at module level — this groups them into a single worker to avoid cleanup conflicts
+- **All other tests** run in parallel across workers automatically
+- When adding new test files that use real Supabase (`supabase` fixture), always add the `xdist_group("db")` marker
+- mutmut is NOT used (broken on Python 3.13) — use manual mutation analysis instead
 
 ## Git workflow
 Always work directly on `master`. No feature branches. Rollback via `git revert` or `git reset` by commit hash.

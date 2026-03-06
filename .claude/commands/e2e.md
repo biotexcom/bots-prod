@@ -70,12 +70,12 @@ Each scenario test = one complete user journey, multiple assertions along the wa
 pytest tests/scenarios/ -x -v
 ```
 
-Sequential (no `-n`), real DB, shared state.
+DB tests use `xdist_group("db")` marker — xdist groups them into one worker automatically.
 
 ### 6. Run all handler integration tests
 
 ```bash
-pytest tests/handlers/ -n auto -x -v
+pytest tests/handlers/ -x -v
 ```
 
 Verify nothing broke.
@@ -108,6 +108,6 @@ Verify nothing broke.
 2. `ScenarioProvider` with real services + real repos for realistic flows
 3. One test = one complete user journey (multiple steps, multiple assertions OK)
 4. Test both happy path AND error paths (access denied, invalid input, empty data)
-5. Sequential execution (no `-n`) — tests may share DB state
+5. DB tests must have `pytestmark = pytest.mark.xdist_group("db")` — xdist groups them into one worker
 6. If a flow step can't be tested due to missing mock_server support — flag it, don't skip
 7. After writing tests, run them and fix failures before reporting

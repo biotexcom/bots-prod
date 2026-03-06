@@ -1,4 +1,4 @@
-Run test quality checks: property-based tests (hypothesis) + mutation testing (mutmut).
+Run test quality checks: property-based tests (hypothesis) + manual mutation analysis.
 
 ## Scope
 
@@ -25,26 +25,23 @@ For each service in scope:
    ```
 5. If hypothesis finds a failing example — fix the bug in production code (not the test)
 
-### 2. Mutmut: Mutation Testing
+### 2. Manual Mutation Analysis
+
+mutmut is broken on Python 3.13. Instead, manually analyze key branches:
 
 For each service in scope:
-1. Run mutation testing:
-   ```bash
-   mutmut run --paths-to-mutate <service_file> --tests-dir tests/services/
-   ```
-2. Check results:
-   ```bash
-   mutmut results
-   ```
-3. For each survived mutant:
-   - `mutmut show <id>` — understand what was mutated
-   - Decide: is it an equivalent mutant (semantically same) or a real gap?
-   - If real gap — write a test that kills it
-4. Re-run until mutation score >= 80%
+1. Read the service code and identify decision points: `if/else`, comparisons (`==`, `>`, `>=`), boolean returns, arithmetic (`+`/`-`)
+2. For each decision point, mentally flip the condition or operator and check: would any existing test fail?
+3. If no test would catch the flip — write a test that does
+4. Focus on:
+   - **Boundary mutations**: `>` → `>=`, `==` → `!=`
+   - **Return value mutations**: `True` → `False`, `0` → `1`
+   - **Operator mutations**: `+` → `-`, `and` → `or`
+   - **Removed lines**: what if this line was deleted?
 
-### 3. Iterate
+### 3. Verify
 
-If new tests were written in step 2, re-run hypothesis to ensure they don't conflict:
+Run all tests for the scope to ensure nothing is broken:
 ```bash
 pytest tests/services/ --no-header -q
 ```
@@ -59,12 +56,10 @@ pytest tests/services/ --no-header -q
 - Failures found: N (describe each)
 - New tests written: list
 
-### Mutmut
-- Mutants total: N
-- Killed: N
-- Survived: N (score X%)
-- Equivalent (skipped): N
-- New tests to kill survivors: list
+### Manual Mutation Analysis
+- Decision points analyzed: N
+- Gaps found: N (describe each)
+- New tests written: list
 
 ### Summary
 Overall test quality: good / needs work / critical gaps found

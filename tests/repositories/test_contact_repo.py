@@ -2,6 +2,8 @@
 
 import pytest
 
+pytestmark = pytest.mark.xdist_group("db")
+
 from call_bot.errors import ContactNotFoundError
 from call_bot.models.contact import Contact
 from call_bot.repositories.contact_repo import ContactRepository
