@@ -26,7 +26,7 @@ class ManagerTemplates:
     def deactivated() -> str:
         return _t(
             ru="Ваш доступ отключён",
-            uz="XXСизнинг рухсатингиз бекор қилинганXX",
+            uz="Сизнинг рухсатингиз бекор қилинган",
         )
 
     # --- Content filter middleware ---

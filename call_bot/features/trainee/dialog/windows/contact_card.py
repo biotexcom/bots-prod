@@ -44,7 +44,6 @@ async def contact_card_getter_impl(
     batch: list[BatchEntry],
     result_store: WebhookResultConsumer,
     telegram_id: int,
-    now: float | None = None,
 ) -> ContactCardData:
     """Load contact by id and determine card state (pure logic).
 

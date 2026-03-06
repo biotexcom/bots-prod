@@ -205,7 +205,6 @@ class TestContactCardGetterCallingState:
             batch=batch,
             result_store=_empty_store(),
             telegram_id=111,
-            now=now,
         )
 
         assert result["show_call"] is False
@@ -373,7 +372,6 @@ class TestContactCardGetterWebhookOverride:
             batch=batch,
             result_store=store,
             telegram_id=111,
-            now=now,
         )
 
         assert result["has_result"] is True
