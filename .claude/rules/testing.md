@@ -15,8 +15,9 @@ Before writing tests, read the skill:
 10. **MockHolder + TestProvider for handler DI** — `MockHolder` holds all `AsyncMock` deps; `TestProvider(Provider)` wraps it for Dishka
 11. **Real DB for repo tests** — Supabase from `.env.test`; `cleanup_db` fixture deletes in FK order before/after
 12. **Scenario tests for multi-step flows** — `ScenarioProvider` with real services + real repos + mocked external APIs
+13. **Getter tests must assert ALL widget keys** — for aiogram-dialog getters returning dict, every test MUST assert all keys used in `when=` conditions (`is_calling`, `has_result`, `show_call`, `show_retry`, `show_back`) — both `True` and `False` values. Missing assertion = missed bug (e.g. `is_calling=True` in DONE state caused production KeyError)
 ## MEDIUM
-13. **Parametrize edge cases** — `@pytest.mark.parametrize` for validation boundaries, error conditions
-14. **No sleep in tests** — use `asyncio.wait_for()` or direct `await`; sleeping makes tests slow and flaky
-15. **conftest layering** — root (shared infra) → services (mocks) → handlers (MockHolder) → repos (real DB) → scenarios (real everything)
-16. **freezegun for time** — `frozen_now` fixture via `patch("services.module.get_now")`; never `time.sleep()` or real clock in tests
+14. **Parametrize edge cases** — `@pytest.mark.parametrize` for validation boundaries, error conditions
+15. **No sleep in tests** — use `asyncio.wait_for()` or direct `await`; sleeping makes tests slow and flaky
+16. **conftest layering** — root (shared infra) → services (mocks) → handlers (MockHolder) → repos (real DB) → scenarios (real everything)
+17. **freezegun for time** — `frozen_now` fixture via `patch("services.module.get_now")`; never `time.sleep()` or real clock in tests

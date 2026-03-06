@@ -1,9 +1,27 @@
 # Development Plan — Status Tracker
 ## Rule: Phase ↔ Rules sync (MANDATORY)
 When adding a new phase, specify which `.claude/rules/*.md` and `CLAUDE.md` sections need updating after implementation. List exact files and what changes. This ensures rules always match the current code.
-## Current Phase: 29
+## Current Phase: 28.A
 Source: `call-bot-architecture-plan.md`.
 Full phase history: `git log --oneline`. Completed phases: 17–28.
+## Phase 28.A (draft) — TypedDict for dialog getter returns
+**Goal:** Replace `dict[str, object]` getter returns with `TypedDict` so mypy catches missing/wrong keys at compile time. Prevents bugs like `is_calling=True` in DONE state (production KeyError).
+**Scope:**
+### A. ContactCardData TypedDict
+- Define `ContactCardData(TypedDict)` in `features/trainee/types.py`
+- Required keys: `contact_id`, `phone`, `name`, `card_text`, `has_result`, `show_call`, `show_retry`, `is_calling`, `show_back`
+- Optional keys (`NotRequired`): `result_text`, `calling_text`
+- `contact_card_getter_impl` returns `ContactCardData` instead of `dict[str, object]`
+### B. BatchListData TypedDict
+- Define `BatchListData(TypedDict)` in `features/trainee/types.py`
+- Keys: `contacts`, `count`, `is_empty`, `all_processed`, `batch_header` (NotRequired), `batch_empty` (NotRequired)
+- `batch_list_getter_impl` and `_empty_batch()` return `BatchListData`
+### C. Update tests
+- Test type annotations: `result: ContactCardData = await ...`
+- Ensure all existing tests still pass
+### Rules to update after Phase 28.A
+- `project-structure.md` — update `types.py` description (add TypedDicts)
+- `handlers.md` #4 — mark as implemented for trainee getters
 ### After all Unitalk phases: update CLAUDE.md
 - Remove completed items from "Upcoming priorities" (Unitalk, batch lock, circular calling, manager separation)
 ## Phase 28 (done: 83b7563) — Retry + Error UX + Error Notifications
