@@ -33,10 +33,26 @@ Full phase history: `git log --oneline`. Completed phases: 17–28.
 ### E. Fix upload tracker bug
 - `on_csv_received`: когда файл не `.csv` — `tracker.track(message.message_id)` не вызывается → файл не удаляется при Clear
 - Добавить `await tracker.track(message.message_id)` перед ответом об ошибке формата (строка 52 в `upload.py`)
-### F. Update tests
+### F. Update unit tests
 - Fix all test state strings: `NO_ANSWER` → `NOANSWER`, `CANCEL` → `FAIL`
 - Add tests for new retry=1 logic, status_icon with retry_count, processed count
 - Test type annotations: `result: ContactCardData = await ...`
+### G. Усилить сценарные тесты (test_manager_flow.py) — 100% покрытие flow
+Каждый тест проверяет: точный текст результата, ВСЕ кнопки (есть + каких НЕТ), иконки в списке.
+Новые сценарии:
+- **CALLING state**: после "Позвонить" → текст "Звонок идёт", нет кнопок "Позвонить"/"Перезвонить"/"К списку"
+- **ANSWER result**: текст "✅ Дозвонилась (X сек)", нет "Позвонить"/"Перезвонить", есть "К списку"
+- **NOANSWER retry flow**: позвонить → NOANSWER → текст "📵 Не ответил" + кнопка "Перезвонить" + нет "Позвонить" → перезвонить → ANSWER → "✅ Дозвонилась"
+- **NOANSWER retry limit**: позвонить → NOANSWER → перезвонить → NOANSWER → нет "Перезвонить", только "К списку"
+- **BUSY retry flow**: аналогично NOANSWER
+- **FAIL retry flow**: аналогично NOANSWER
+- **Иконки в списке**: после ANSWER → ✅, после NOANSWER retry=0 → 🔄, после NOANSWER retry=1 → 📵
+- **Processed count**: после NOANSWER retry=0 → "(0/1 обработано)", после retry=1 → "(1/1 обработано)"
+- **Кнопка текст**: retry=0 → "Позвонить", после retry → "Перезвонить"
+- **WRONG_PHONE**: текст "⚠️ Номер неверный", нет "Позвонить"/"Перезвонить", только "К списку", иконка 📵
+- **Каждый SIP error**: точный текст ошибки (не просто "⚠️"), правильные кнопки
+- Fix `NO_ANSWER` → `NOANSWER` в `test_new_batch_after_all_processed_via_webhook`
+Существующие тесты: добавить недостающие assert на кнопки и текст (assert_last_bot_message_has_NO_button)
 ### Rules to update after Phase 28.A
 - `project-structure.md` — update `types.py` description (add TypedDicts)
 - `handlers.md` #4 — mark as implemented for trainee getters
