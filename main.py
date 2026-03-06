@@ -62,7 +62,6 @@ def _build_manager_seeds(settings: Settings) -> list[ManagerSeed]:
                 telegram_id=settings.trainee_telegram_id,
                 name="Trainee",
                 role="trainee",
-                sip_line=settings.trainee_sip_line,
             )
         )
     return seeds

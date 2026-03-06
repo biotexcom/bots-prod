@@ -351,7 +351,6 @@ class TestStartBatchPersistence:
             data={
                 "saved_batch": saved_batch,
                 "saved_last_contact_id": 2,
-                "saved_sip_line": "10001",
             },
         )
 
@@ -383,7 +382,6 @@ class TestStartBatchPersistence:
             data={
                 "saved_batch": saved_batch,
                 "saved_last_contact_id": 1,
-                "saved_sip_line": "10001",
             },
         )
 
@@ -394,4 +392,3 @@ class TestStartBatchPersistence:
         fsm_data = await storage.get_data(key=_fsm_key())
         assert fsm_data.get("saved_batch") is None
         assert fsm_data.get("saved_last_contact_id") is None
-        assert fsm_data.get("saved_sip_line") is None

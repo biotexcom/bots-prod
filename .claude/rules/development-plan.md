@@ -6,65 +6,107 @@ Source: `call-bot-architecture-plan.md`.
 Full phase history: `git log --oneline`. Completed phases: 17–27.
 ### After all Unitalk phases: update CLAUDE.md
 - Remove completed items from "Upcoming priorities" (Unitalk, batch lock, circular calling, manager separation)
-## Phase 28 (draft) — Error mode + Sentry для trainee
-**Goal:** При любой ошибке девушка видит понятное сообщение, кнопки исчезают до устранения. Админ управляет восстановлением. Все ошибки → Sentry.
+## Phase 28 (draft) — Retry + Error UX + Sentry
+**Goal:** 99.9% uptime: retry на все внешние вызовы, понятные ошибки на карточке (не попапы), Sentry для мониторинга. Девушка никогда не застревает.
 **Scope:**
-### A. Классификация ошибок по моменту звонка
-**До звонка** (`call_initiated_at` НЕ установлен):
-- Unitalk API error, Redis error, любая Exception → карточка остаётся в INITIAL (⬜), ошибка не меняет статус
-- Девушка видит: error mode (кнопки исчезают, сообщение "Приостановите работу...")
-**После звонка** (`call_initiated_at` установлен):
-- Webhook пришёл → нормальный flow (Phase 27)
-- Любая ошибка (Redis, bg.update, Exception) → автоматически `reached` ✅ (звонок был, контакт не потерян)
-- Карточка: "✅ Дозвонилась" + "К списку" (без времени, т.к. данные потеряны)
-### B. Error mode для trainee
-- Необработанная ошибка в trainee flow → бот редактирует сообщение диалога: "Приостановите работу, как только ошибка будет устранена, вы сможете продолжить. Мы вам об этом сообщим"
-- Все кнопки исчезают (диалог перерисовывается без кнопок)
-- In-memory флаг `error_blocked: dict[int, bool]` (не Redis — он сам может быть причиной)
-- Пока заблокирована: любое действие → повтор сообщения, кнопок нет
-- Sentry алерт админу (с контекстом: telegram_id, contact_id, error type)
-### C. Админская команда `/resume`
-- Админ устраняет ошибку, отправляет `/resume` (или из topic)
-- Бот отправляет девушке: "Всё работает, вы можете продолжить работу!"
-- Диалог перерисовывается — кнопки появляются, продолжает с того же места
-### D. Infrastructure error handling
-- `TelegramErrorMiddleware` ловит `redis.ConnectionError`, Supabase errors → триггерит error mode
-- Unitalk API unavailable → триггерит error mode
-- Health check endpoint (`/health`) — checks Redis + Supabase + Unitalk
+### A. Redis retry (`@stamina.retry`)
+- `store_result()` — webhook записывает результат (потеря = контакт потерян)
+- `consume_results()` — getter читает результат
+- FSM хелперы: `safe_get_data()`, `safe_update_data()`, `safe_set_state()` — обёртки над `state.*` с retry
+- `FSMMessageTracker` — все `self._state.get_data()`/`update_data()` через те же хелперы
+- `on=(ConnectionError, TimeoutError)`, attempts=3, timeout=5s
+- Один модуль `call_bot/common/resilient_redis.py`
+### B. Supabase retry
+- Repository read operations (idempotent): `get_batch()`, `get_by_id()`, `get_active_by_role()`, `get_existing_phones()`
+- Write operations: `bulk_insert()` — idempotent (ON CONFLICT), safe to retry
+- `on=(httpx.ConnectError, httpx.TimeoutException)`, attempts=3
+### C. SIP ошибки → текст на карточке (не попап)
+- `on_call_impl` возвращает `CallError(StrEnum)` вместо строки: `SIP_NOT_FOUND`, `SIP_BUSY`, `WRONG_PHONE`, `API_DOWN`
+- `on_call` handler: при ошибке записывает `call_error` в batch entry → getter показывает текст на карточке
+- `contact_card_getter_impl`: читает `call_error` из batch entry → возвращает текст + нужные кнопки
+- Убрать `callback.answer(error, show_alert=True)` — никаких попапов
+- **SIP не найден**: текст "⚠️ Сервисная ошибка, починим скоро. Вернитесь через полчаса" + кнопки "Позвонить" + "К списку"
+- **SIP занят**: текст "⚠️ Линия занята, попробуйте через пару минут" + кнопки "Позвонить" + "К списку"
+- **Unitalk API упал**: текст "⚠️ Проблемы с телефонией, попробуйте через полчаса" + кнопки "Позвонить" + "К списку"
+- **Неверный номер**: текст "⚠️ Номер неверный, обзванивайте следующих" + только "К списку". Записать `unitalk_state="WRONG_PHONE"` → контакт считается обработанным (📵 в списке)
+### D. Убрать `sip_line` из менеджера
+- Удалить `sip_line` из `Manager` модели, `manager` таблицы, `ManagerRepository`
+- Брать SIP из `Settings.trainee_sip_line` (env) — один на всех
+- Убрать `sip_line` из `dialog_data`, `onboarding_getter`, `batch_list_getter`, `start.py` FSM persistence
+- Topic trainee card: убрать отображение SIP
 ### E. Sentry integration
 - `sentry-sdk` dependency
 - DSN в `.env` (`SENTRY_DSN`)
 - Все необработанные ошибки → Sentry автоматически
 - Контекст: `telegram_id`, `contact_id`, `manager_id` через Sentry scope
+### F. Managed Redis (Upstash) — config only
+- Замена: `REDIS_URL=rediss://...upstash.io:6379` в `.env`
+- Код не меняется — `Redis.from_url()` работает с любым URL
+- Документировать в README
 ### Rules to update after Phase 28
-- `error-handling.md` — add error mode pattern, `/resume` command
-- `middleware.md` — add infrastructure error catching in TelegramErrorMiddleware
-- `handlers.md` — add error mode state (no buttons), `/resume` admin command
-- `project-structure.md` — add health check endpoint
-## Phase 29 (draft) — Retry на Redis и внешние вызовы
-**Goal:** Кратковременные сбои Redis/сети не теряют данные. Retry с backoff на все критические операции.
+- `error-handling.md` — add retry patterns (`@stamina.retry` on Redis, Supabase), SIP error UX (text on card, not popup)
+- `project-structure.md` — add `common/resilient_redis.py`, update Redis section (Upstash), remove `sip_line` from Manager
+- `handlers.md` — update SIP error handling (card text instead of popup), `WRONG_PHONE` status
+- `templates.md` — new SIP error templates (card-based)
+- `dependency-injection.md` — update providers (remove sip_line from manager provider)
+- `CLAUDE.md` — remove Phase 29 from upcoming
+## Phase 29 (draft) — Dev/Prod split
+**Goal:** Разделить dev и prod окружения. Один `main.py` + конфиг через env. Dev-only код вынести из main.
 **Scope:**
-### A. Redis retry (`@stamina.retry`)
-- `store_result()` — webhook записывает результат (потеря = контакт потерян)
-- `consume_results()` — getter читает результат
-- Определить: `on=ConnectionError`, attempts=3, timeout=5s
-### B. FSM Redis retry
-- `state.update_data()`, `state.get_data()` — внутри aiogram, обернуть конкретные вызовы
-- Или middleware-уровень: retry wrapper вокруг FSM operations
-### C. Supabase retry
-- Repository operations — `get_batch()`, `get_by_id()`, `get_active_by_role()`
-- Определить какие операции idempotent (safe to retry) vs non-idempotent
-### D. Audit всех внешних вызовов
-- Найти все точки без retry, оценить риск, добавить где критично
-### E. Managed Redis (Upstash)
-- Перейти с локального Redis на Upstash (облачный managed Redis)
-- Как Supabase для Postgres — не надо следить за сервером, 99.99% uptime, автобэкапы
-- Бесплатный план: 10K команд/день
-- Замена: одна строка `REDIS_URL=rediss://...upstash.io:6379` в `.env`
+### A. Settings: env-based mode
+- `Settings.environment: str = "dev"` — `dev` / `prod` / `test`
+- `.env` — dev (локальный Redis, polling, ConsoleRenderer, seeds)
+- `.env.prod` — prod (Upstash, webhook mode, JSONRenderer, Sentry, no seeds)
+- `.env.test` — уже существует для тестов
+- Запуск: `ENV_FILE=.env.prod python main.py` или `ENVIRONMENT=prod`
+### B. Вынести startup/shutdown в `call_bot/bootstrap/`
+- `call_bot/bootstrap/__init__.py` — `async def run(settings: Settings)` основной entry point
+- `call_bot/bootstrap/dev.py` — `dev_on_startup()` / `dev_on_shutdown()`: seeds, flushdb, ngrok, menu cleanup
+- `call_bot/bootstrap/bot.py` — `create_bot()`, `create_dp()`, `setup_container()` — общий код
+- `call_bot/bootstrap/webhook.py` — webhook server setup (aiohttp)
+- `main.py` — минимальный: `asyncio.run(bootstrap.run(get_settings()))`
+### C. Поведение по окружению
+| | Dev | Prod |
+|---|-----|------|
+| Redis | `redis://localhost:6379` | `rediss://...upstash.io:6379` |
+| Telegram | Polling | Polling (webhook Telegram позже) |
+| Logging | `ConsoleRenderer` | `JSONRenderer` |
+| Sentry | Выключен | Включен (Phase 28) |
+| Seeds + flushdb | Да | Нет |
+| ngrok | Да (если token) | Нет |
+| Menu cleanup | Да | Нет |
+### D. `.env.prod` в `.gitignore`
+- `.env.prod` содержит prod-секреты — не коммитить
+- `.env.prod.example` — шаблон с пустыми значениями (коммитится)
 ### Rules to update after Phase 29
-- `error-handling.md` — add retry patterns for Redis, Supabase
-- `database.md` — add retry guidance for repo operations
-- `project-structure.md` — update Redis section (Upstash)
+- `project-structure.md` — add `bootstrap/` package, update `main.py` description
+- `CLAUDE.md` — document `ENV_FILE` / `ENVIRONMENT` usage
+- `dependency-injection.md` — update composition root location (bootstrap/bot.py)
+## Phase 30 (draft) — Per-user i18n via Telegram language_code
+**Goal:** Показывать тексты на языке пользователя (ru/uz) автоматически по `language_code` из Telegram, вместо глобального `bot_lang`.
+**Scope:**
+### A. ContextVar в `i18n.py`
+- Заменить `get_settings().bot_lang` на `ContextVar[str]` с default `"ru"`
+- `_t()` читает из `ContextVar` вместо Settings
+- `_plural()` — выбирает `_plural_ru` / `_plural_uz` по текущему языку
+- Удалить `bot_lang` из `Settings` (больше не нужен)
+### B. LangMiddleware
+- `call_bot/middleware/lang.py` — `LangMiddleware(BaseMiddleware)`
+- Читает `event.from_user.language_code`, ставит `_lang_var.set("uz" if code.startswith("uz") else "ru")`
+- Регистрация: `dp.message.outer_middleware()` + `dp.callback_query.outer_middleware()` — глобально на dispatcher
+- Добавить в `get_global_middleware()` список
+### C. Обновить шаблоны
+- Проверить все вызовы `_t()` — убедиться что работают с ContextVar
+- Topic templates (Russian-only) — не затрагиваются
+### D. Тесты
+- Unit: `_t()` возвращает правильный текст по значению ContextVar
+- Unit: LangMiddleware ставит правильный язык по `language_code`
+- Integration: handler получает текст на языке пользователя
+### Rules to update after Phase 30
+- `project-structure.md` — add `middleware/lang.py`
+- `middleware.md` — document LangMiddleware
+- `templates.md` — update: language determined per-user, not globally
+- `CLAUDE.md` — remove `bot_lang` from Settings description
 ## Plan Quality Checklist (MANDATORY)
 Before writing any implementation plan (`docs/plans/`), read these global skills FIRST:
 - `~/.claude/skills/python-design-patterns/SKILL.md` — patterns, SOLID, no God classes, no unnecessary abstractions

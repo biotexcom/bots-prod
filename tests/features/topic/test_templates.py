@@ -142,43 +142,37 @@ class TestManagerListHeader:
 
 
 class TestManagerListItem:
-    def test_active_with_sip(self) -> None:
+    def test_active(self) -> None:
         result = TopicTemplates.manager_list_item(
-            index=1, display_name="Иванова А.П.", is_active=True, sip_line="10001"
+            index=1, display_name="Иванова А.П.", is_active=True
         )
         assert "✅" in result
         assert "Иванова А.П." in result
-        assert "10001" in result
 
-    def test_inactive_no_sip(self) -> None:
+    def test_inactive(self) -> None:
         result = TopicTemplates.manager_list_item(
-            index=2, display_name="Петрова М.", is_active=False, sip_line=None
+            index=2, display_name="Петрова М.", is_active=False
         )
         assert "❌" in result
-        assert "SIP" not in result
 
 
 class TestManagerCard:
-    def test_active_with_sip(self) -> None:
+    def test_active(self) -> None:
         result = TopicTemplates.manager_card(
             display_name="Иванова А.П.",
             telegram_id=123456,
             role="trainee",
-            sip_line="10001",
             is_active=True,
         )
         assert "Иванова А.П." in result
         assert "123456" in result
-        assert "10001" in result
         assert "Активна" in result
 
-    def test_inactive_no_sip(self) -> None:
+    def test_inactive(self) -> None:
         result = TopicTemplates.manager_card(
             display_name="Петрова М.",
             telegram_id=789,
             role="owner",
-            sip_line=None,
             is_active=False,
         )
         assert "Неактивна" in result
-        assert "—" in result

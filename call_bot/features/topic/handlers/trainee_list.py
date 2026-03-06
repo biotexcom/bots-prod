@@ -55,7 +55,6 @@ def _build_text(
             index=i,
             display_name=display_name,
             is_active=m.is_active,
-            sip_line=m.sip_line,
         )
         for i, m, display_name in items
     )
@@ -117,7 +116,6 @@ def build_card_text(manager: Manager) -> str:
         display_name=display_name,
         telegram_id=manager.telegram_id,
         role=manager.role.value,
-        sip_line=manager.sip_line,
         is_active=manager.is_active,
     )
 

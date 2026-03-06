@@ -68,7 +68,6 @@ async def batch_list_getter_impl(
         batch = [BatchEntry(contact_id=c.id, unitalk_state=None) for c in contacts]
         dialog_data["batch"] = batch
         dialog_data["last_contact_id"] = contacts[-1].id
-        dialog_data["sip_line"] = manager.sip_line
         logger.info(
             "batch_loaded",
             telegram_id=telegram_id,
@@ -129,11 +128,9 @@ async def batch_list_getter(
             dialog_manager.dialog_data["last_contact_id"] = fsm_data.get(
                 "saved_last_contact_id"
             )
-            dialog_manager.dialog_data["sip_line"] = fsm_data.get("saved_sip_line")
             await fsm_context.update_data(
                 saved_batch=None,
                 saved_last_contact_id=None,
-                saved_sip_line=None,
             )
             tid = dialog_manager.event.from_user.id  # type: ignore[union-attr]
             logger.info("batch_restored_from_fsm", telegram_id=tid)

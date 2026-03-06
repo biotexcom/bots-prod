@@ -1,6 +1,6 @@
 """Tests for TelegramErrorMiddleware."""
 
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from aiogram.exceptions import (
@@ -9,6 +9,7 @@ from aiogram.exceptions import (
     TelegramRetryAfter,
 )
 
+from call_bot.config import Settings
 from call_bot.middleware.error_handler import TelegramErrorMiddleware
 
 
@@ -146,14 +147,119 @@ class TestNormalFlow:
         assert result == "ok"
         handler.assert_awaited_once_with(event, data)
 
+
+class TestErrorNotification:
+    """Unhandled exceptions send error message to error topic."""
+
     @pytest.mark.asyncio
-    async def test_propagates_non_telegram_errors(
+    async def test_sends_to_error_topic(
         self,
         middleware: TelegramErrorMiddleware,
         event: AsyncMock,
-        data: dict[str, object],
     ) -> None:
-        handler = AsyncMock(side_effect=ValueError("unrelated"))
+        bot = AsyncMock()
+        settings = Settings(
+            bot_token="test",
+            supabase_url="http://x",
+            supabase_key="k",
+            owner_group_id=-1001234,
+            error_topic_id=797,
+        )
+        container = AsyncMock()
+        container.get = AsyncMock(return_value=settings)
+        data = {
+            "event_from_user": MagicMock(id=111),
+            "bot": bot,
+            "dishka_container": container,
+        }
 
-        with pytest.raises(ValueError, match="unrelated"):
-            await middleware(handler, event, data)
+        handler = AsyncMock(side_effect=ValueError("something broke"))
+        await middleware(handler, event, data)
+
+        bot.send_message.assert_called_once()
+        call_args = bot.send_message.call_args
+        assert call_args.kwargs["chat_id"] == -1001234
+        assert call_args.kwargs["message_thread_id"] == 797
+        assert "ValueError" in call_args.kwargs["text"]
+        assert "something broke" in call_args.kwargs["text"]
+
+    @pytest.mark.asyncio
+    async def test_no_error_topic_configured(
+        self,
+        middleware: TelegramErrorMiddleware,
+        event: AsyncMock,
+    ) -> None:
+        bot = AsyncMock()
+        settings = Settings(
+            bot_token="test",
+            supabase_url="http://x",
+            supabase_key="k",
+            owner_group_id=None,
+            error_topic_id=None,
+        )
+        container = AsyncMock()
+        container.get = AsyncMock(return_value=settings)
+        data = {
+            "event_from_user": MagicMock(id=111),
+            "bot": bot,
+            "dishka_container": container,
+        }
+
+        handler = AsyncMock(side_effect=ValueError("broke"))
+        await middleware(handler, event, data)
+
+        bot.send_message.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_notification_failure_does_not_crash(
+        self,
+        middleware: TelegramErrorMiddleware,
+        event: AsyncMock,
+    ) -> None:
+        bot = AsyncMock()
+        bot.send_message.side_effect = Exception("send failed")
+        settings = Settings(
+            bot_token="test",
+            supabase_url="http://x",
+            supabase_key="k",
+            owner_group_id=-100,
+            error_topic_id=1,
+        )
+        container = AsyncMock()
+        container.get = AsyncMock(return_value=settings)
+        data = {
+            "event_from_user": MagicMock(id=111),
+            "bot": bot,
+            "dishka_container": container,
+        }
+
+        handler = AsyncMock(side_effect=ValueError("original error"))
+        # Should not raise -- notification failure is suppressed
+        await middleware(handler, event, data)
+
+    @pytest.mark.asyncio
+    async def test_swallows_exception_for_user(
+        self,
+        middleware: TelegramErrorMiddleware,
+        event: AsyncMock,
+    ) -> None:
+        """Unhandled exception is swallowed -- user sees no crash."""
+        container = AsyncMock()
+        container.get = AsyncMock(
+            return_value=Settings(
+                bot_token="t",
+                supabase_url="http://x",
+                supabase_key="k",
+                owner_group_id=None,
+            )
+        )
+        data = {
+            "event_from_user": MagicMock(id=111),
+            "bot": AsyncMock(),
+            "dishka_container": container,
+        }
+
+        handler = AsyncMock(side_effect=ValueError("unrelated"))
+        # Does NOT raise -- middleware swallows
+        result = await middleware(handler, event, data)
+        assert result is None

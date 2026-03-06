@@ -1,5 +1,6 @@
 """Manager feature templates — access, content filter, dialog, start."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from call_bot.i18n import _t
@@ -152,30 +153,35 @@ class ManagerTemplates:
     @staticmethod
     def call_error_no_sip() -> str:
         return _t(
-            ru="⚠️ SIP-линия не настроена. Обратитесь к администратору",
-            uz="⚠️ SIP-liniya sozlanmagan. Administratorga murojaat qiling",
+            ru="⚠️ Сервисная ошибка, починим скоро. Вернитесь через полчаса",
+            uz="⚠️ Xizmat xatosi, tez orada tuzatamiz. Yarim soatdan keyin qayting",
         )
 
     @staticmethod
     def call_error_sip_busy() -> str:
         return _t(
-            ru="⚠️ SIP-линия занята или недоступна",
-            uz="⚠️ SIP-liniya band yoki mavjud emas",
+            ru="⚠️ Линия занята, попробуйте через пару минут",
+            uz="⚠️ Liniya band, bir necha daqiqadan so'ng urinib ko'ring",
         )
 
     @staticmethod
     def call_error_wrong_phone() -> str:
         return _t(
-            ru="⚠️ Неверный формат номера телефона",
-            uz="⚠️ Telefon raqami formati noto'g'ri",
+            ru="⚠️ Номер неверный, обзванивайте следующих",
+            uz="⚠️ Raqam noto'g'ri, keyingilarni qo'ng'iroq qiling",
         )
 
     @staticmethod
     def call_error_generic() -> str:
         return _t(
-            ru="⚠️ Ошибка вызова. Попробуйте позже",
-            uz="⚠️ Qo'ng'iroq xatosi. Keyinroq urinib ko'ring",
+            ru="⚠️ Проблемы с телефонией, попробуйте через полчаса",
+            uz="⚠️ Telefoniya muammosi, yarim soatdan keyin urinib ko'ring",
         )
+
+    @staticmethod
+    def call_error_text(error: str) -> str:
+        """Map CallError value to display text."""
+        return _CALL_ERROR_MAP.get(error, ManagerTemplates.call_error_generic)()
 
     # --- Dialog: call results ---
 
@@ -289,3 +295,11 @@ class ManagerTemplates:
             ru="🔄 Новый список",
             uz="🔄 Yangi ro'yxat",
         )
+
+
+_CALL_ERROR_MAP: dict[str, Callable[[], str]] = {
+    "sip_not_found": ManagerTemplates.call_error_no_sip,
+    "sip_busy": ManagerTemplates.call_error_sip_busy,
+    "wrong_phone": ManagerTemplates.call_error_wrong_phone,
+    "api_down": ManagerTemplates.call_error_generic,
+}

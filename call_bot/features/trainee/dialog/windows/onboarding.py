@@ -14,17 +14,16 @@ async def onboarding_getter(
     dialog_manager: DialogManager,
     **_kwargs: object,
 ) -> dict[str, object]:
-    """Return onboarding instruction text and persist manager info in dialog_data.
+    """Return onboarding instruction text and persist manager_id in dialog_data.
 
     The onboarding getter runs on the /start Message event, where
-    middleware_data["trainee"] is available. We save manager_id and sip_line
-    to dialog_data so batch_list_getter can access them after the
+    middleware_data["trainee"] is available. We save manager_id
+    to dialog_data so batch_list_getter can access it after the
     CallbackQuery switch (when middleware_data["trainee"] is not set).
     """
     manager: Manager | None = dialog_manager.middleware_data.get("trainee")
     if manager is not None:
         dialog_manager.dialog_data["manager_id"] = manager.id
-        dialog_manager.dialog_data["sip_line"] = manager.sip_line
 
     return {"instruction": ManagerTemplates.help_instruction()}
 

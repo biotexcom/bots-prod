@@ -12,6 +12,7 @@ from aiogram_dialog import setup_dialogs
 from dishka import AnyOf, Provider, Scope, make_async_container, provide
 from dishka.integrations.aiogram import setup_dishka
 
+from call_bot.config import Settings
 from call_bot.errors import (
     BatchExhaustedError,
     ContactNotFoundError,
@@ -47,7 +48,6 @@ def _make_test_manager() -> Manager:
         real_name=None,
         role=ManagerRole.TRAINEE,
         is_active=True,
-        sip_line="10001",
         created_at=datetime(2026, 1, 1, tzinfo=UTC),
     )
 
@@ -60,6 +60,12 @@ class MockHolder:
         self.manager_role = AsyncMock(spec=ManagerRoleReader)
         self.call_initiator = AsyncMock(spec=CallInitiator)
         self.result_store = AsyncMock(spec=WebhookResultStore)
+        self.settings = Settings(
+            bot_token="test",
+            supabase_url="http://test",
+            supabase_key="test",
+            sip_line="10884",
+        )
         self.manager_auth.get_by_telegram_id.return_value = _make_test_manager()
         self.manager_role.get_active_by_role.return_value = [_make_test_manager()]
         self.batch_service.calc_start_position.return_value = 0
@@ -72,6 +78,10 @@ class _MockProvider(Provider):
     def __init__(self, holder: MockHolder) -> None:
         super().__init__()
         self._holder = holder
+
+    @provide(scope=Scope.APP)
+    def settings(self) -> Settings:
+        return self._holder.settings
 
     @provide
     def batch_service(self) -> AnyOf[BatchService, BatchFetcher]:
@@ -207,7 +217,7 @@ class TestManagerFullFlow:
             await bot.click_button_by_text("Позвонить")
 
             holder.call_initiator.direct_call.assert_called_once_with(
-                sip="10001",
+                sip="10884",
                 number="+79001111111",
                 meta=f"1:{DEFAULT_USER_ID}",
             )
@@ -367,7 +377,6 @@ class TestManagerAccessDenied:
             real_name=None,
             role=ManagerRole.TRAINEE,
             is_active=False,
-            sip_line="10001",
             created_at=datetime(2026, 1, 1, tzinfo=UTC),
         )
 
@@ -476,19 +485,13 @@ class TestManagerCallErrors:
         dp: Dispatcher,
         holder: MockHolder,
     ) -> None:
-        """/start -> onboarding -> contact -> call -> SIP error alert."""
-        manager_no_sip = Manager(
-            id=1,
-            telegram_id=DEFAULT_USER_ID,
-            name="Test Manager",
-            real_name=None,
-            role=ManagerRole.TRAINEE,
-            is_active=True,
+        """/start -> onboarding -> contact -> call -> SIP error on card."""
+        holder.settings = Settings(
+            bot_token="test",
+            supabase_url="http://test",
+            supabase_key="test",
             sip_line=None,
-            created_at=datetime(2026, 1, 1, tzinfo=UTC),
         )
-        holder.manager_auth.get_by_telegram_id.return_value = manager_no_sip
-        holder.manager_role.get_active_by_role.return_value = [manager_no_sip]
 
         contact = _make_contact(1, "+79001111111", "Anna")
         holder.batch_service.get_batch.return_value = [contact]
@@ -502,8 +505,11 @@ class TestManagerCallErrors:
 
             holder.call_initiator.direct_call.assert_not_called()
 
-            answers = bot.get_callback_answers()
-            assert any("SIP" in a.data.get("text", "") for a in answers)
+            # Error text shown on card, not popup
+            last = bot.get_last_bot_message()
+            assert last is not None
+            assert last.text is not None
+            assert "⚠️" in last.text
 
     @pytest.mark.asyncio
     async def test_call_sip_not_found_error(
@@ -511,7 +517,7 @@ class TestManagerCallErrors:
         dp: Dispatcher,
         holder: MockHolder,
     ) -> None:
-        """/start -> onboarding -> contact -> SipNotFoundError -> alert."""
+        """/start -> onboarding -> contact -> SipNotFoundError -> error on card."""
         contact = _make_contact(1, "+79001111111", "Anna")
         holder.batch_service.get_batch.return_value = [contact]
         holder.contact_reader.get_by_id.return_value = contact
@@ -523,8 +529,10 @@ class TestManagerCallErrors:
             await bot.click_button_by_text("⬜ 1")
             await bot.click_button_by_text("Позвонить")
 
-            answers = bot.get_callback_answers()
-            assert any("SIP" in a.data.get("text", "") for a in answers)
+            last = bot.get_last_bot_message()
+            assert last is not None
+            assert last.text is not None
+            assert "⚠️" in last.text
 
     @pytest.mark.asyncio
     async def test_call_sip_not_ready_error(
@@ -532,7 +540,7 @@ class TestManagerCallErrors:
         dp: Dispatcher,
         holder: MockHolder,
     ) -> None:
-        """/start -> onboarding -> contact -> SipNotReadyError -> alert."""
+        """/start -> onboarding -> contact -> SipNotReadyError -> error on card."""
         contact = _make_contact(1, "+79001111111", "Anna")
         holder.batch_service.get_batch.return_value = [contact]
         holder.contact_reader.get_by_id.return_value = contact
@@ -544,8 +552,10 @@ class TestManagerCallErrors:
             await bot.click_button_by_text("⬜ 1")
             await bot.click_button_by_text("Позвонить")
 
-            answers = bot.get_callback_answers()
-            assert any("SIP" in a.data.get("text", "").upper() for a in answers)
+            last = bot.get_last_bot_message()
+            assert last is not None
+            assert last.text is not None
+            assert "⚠️" in last.text
 
     @pytest.mark.asyncio
     async def test_call_error_keeps_call_button(

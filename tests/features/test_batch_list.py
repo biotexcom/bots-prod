@@ -212,7 +212,6 @@ class TestBatchListWebhookMerge:
         dialog_data: dict[str, Any] = {
             "batch": batch,
             "last_contact_id": 2,
-            "sip_line": "10001",
         }
         result_store = AsyncMock()
         result_store.consume_results.return_value = {
@@ -239,7 +238,6 @@ class TestBatchListWebhookMerge:
         dialog_data: dict[str, Any] = {
             "batch": batch,
             "last_contact_id": 1,
-            "sip_line": "10001",
         }
 
         await batch_list_getter_impl(

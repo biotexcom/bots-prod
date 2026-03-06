@@ -1,6 +1,6 @@
 """Tests for DevLoadService — seed managers + cleanup."""
 
-from unittest.mock import AsyncMock, call
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -49,28 +49,6 @@ class TestSeedManagers:
         assert row["name"] == "A"
         assert row["role"] == "trainee"
         assert row["is_active"] is True
-
-    @pytest.mark.asyncio
-    async def test_includes_sip_line_when_present(self) -> None:
-        service, writer, _, _ = _make_service()
-        seed = ManagerSeed(
-            telegram_id=111, name="A", role="trainee", sip_line="10001"
-        )
-
-        await service.seed_managers([seed])
-
-        row = writer.upsert.call_args[0][0]
-        assert row["sip_line"] == "10001"
-
-    @pytest.mark.asyncio
-    async def test_excludes_sip_line_when_none(self) -> None:
-        service, writer, _, _ = _make_service()
-        seed = ManagerSeed(telegram_id=111, name="A", role="trainee")
-
-        await service.seed_managers([seed])
-
-        row = writer.upsert.call_args[0][0]
-        assert "sip_line" not in row
 
     @pytest.mark.asyncio
     async def test_tracks_seeded_telegram_ids(self) -> None:
@@ -136,6 +114,3 @@ class TestManagerSeed:
         with pytest.raises(AttributeError):
             seed.name = "B"  # type: ignore[misc]
 
-    def test_sip_line_default_none(self) -> None:
-        seed = ManagerSeed(telegram_id=1, name="A", role="trainee")
-        assert seed.sip_line is None

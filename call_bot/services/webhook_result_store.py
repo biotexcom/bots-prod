@@ -4,6 +4,7 @@ import json
 from dataclasses import dataclass
 from typing import Any
 
+import stamina
 import structlog
 from redis.asyncio import Redis
 
@@ -35,6 +36,7 @@ class WebhookResultStore:
     def __init__(self, redis: Redis) -> None:
         self._redis = redis
 
+    @stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)
     async def store_result(
         self,
         telegram_id: int,
@@ -58,6 +60,7 @@ class WebhookResultStore:
             unitalk_state=unitalk_state,
         )
 
+    @stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)
     async def consume_results(self, telegram_id: int) -> dict[int, CallResult]:
         """Get and delete all pending results for a trainee."""
         key = f"{_KEY_PREFIX}:{telegram_id}"

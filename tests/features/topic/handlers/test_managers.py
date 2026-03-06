@@ -56,7 +56,6 @@ def _make_manager(
     name: str = "Test",
     real_name: str | None = "Иванова Анна Петровна",
     is_active: bool = True,
-    sip_line: str | None = "10001",
     role: ManagerRole = ManagerRole.TRAINEE,
 ) -> Manager:
     return Manager(
@@ -66,7 +65,6 @@ def _make_manager(
         real_name=real_name,
         role=role,
         is_active=is_active,
-        sip_line=sip_line,
         created_at=datetime(2026, 1, 1, tzinfo=UTC),
     )
 
@@ -141,7 +139,6 @@ class TestBuildCardText:
         text = build_card_text(manager)
         assert "Иванова А.П." in text
         assert "111222" in text
-        assert "10001" in text
         assert "Активна" in text
 
 

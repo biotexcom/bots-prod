@@ -52,7 +52,6 @@ def _make_trainee(
     telegram_id: int = 7172139170,
     name: str = "Trainee",
     is_active: bool = True,
-    sip_line: str | None = "10001",
 ) -> Manager:
     return Manager(
         id=manager_id,
@@ -61,7 +60,6 @@ def _make_trainee(
         real_name=None,
         role=ManagerRole.TRAINEE,
         is_active=is_active,
-        sip_line=sip_line,
         created_at=datetime(2026, 1, 1, tzinfo=UTC),
     )
 
@@ -205,7 +203,10 @@ class TestTopicUploadFlow:
             )
 
             # Step 2: send wrong file type
-            await bot.send_document(file_name="report.xlsx", mime_type="application/xlsx")
+            await bot.send_document(
+                file_name="report.xlsx",
+                mime_type="application/xlsx",
+            )
             last = bot.get_last_bot_message()
             assert last is not None
             assert last.text is not None
@@ -399,7 +400,10 @@ class TestTopicManagerListFlow:
         """Click managers -> list shown with trainee names."""
         from call_bot.features.topic.callbacks import TopicMenuCallback
 
-        managers = [_make_trainee(manager_id=2, name="Alice"), _make_trainee(manager_id=3, name="Bob")]
+        managers = [
+            _make_trainee(manager_id=2, name="Alice"),
+            _make_trainee(manager_id=3, name="Bob"),
+        ]
         holder.manager_list.get_all.return_value = managers
 
         async with MockTelegramBot(dp, **_bot_kwargs()) as bot:
@@ -420,9 +424,11 @@ class TestTopicManagerListFlow:
         holder: MockHolder,
     ) -> None:
         """Managers -> click manager -> card shown."""
-        from call_bot.features.topic.callbacks import ManagerActionCallback, TopicMenuCallback
+        from call_bot.features.topic.callbacks import (
+            TopicMenuCallback,
+        )
 
-        trainee = _make_trainee(manager_id=2, name="Alice", sip_line="10001")
+        trainee = _make_trainee(manager_id=2, name="Alice")
         holder.manager_list.get_all.return_value = [trainee]
         holder.manager_list.get_by_id.return_value = trainee
 
@@ -442,7 +448,6 @@ class TestTopicManagerListFlow:
             assert card is not None
             assert card.text is not None
             assert "Alice" in card.text
-            assert "10001" in card.text
 
     @pytest.mark.asyncio
     async def test_deactivate_manager_from_detail(
@@ -477,7 +482,9 @@ class TestTopicManagerListFlow:
 
             # Popup shown
             answers = bot.get_callback_answers()
-            assert any("деактивирован" in a.data.get("text", "").lower() for a in answers)
+            assert any(
+                "деактивирован" in a.data.get("text", "").lower() for a in answers
+            )
 
     @pytest.mark.asyncio
     async def test_activate_manager_from_detail(

@@ -85,12 +85,9 @@ class TopicTemplates:
         return f"📋 Менеджеры (стр. {page}/{total_pages}):"
 
     @staticmethod
-    def manager_list_item(
-        *, index: int, display_name: str, is_active: bool, sip_line: str | None
-    ) -> str:
+    def manager_list_item(*, index: int, display_name: str, is_active: bool) -> str:
         icon = "✅" if is_active else "❌"
-        sip = f" — SIP: {sip_line}" if sip_line else ""
-        return f"{index}. {icon} {display_name}{sip}"
+        return f"{index}. {icon} {display_name}"
 
     @staticmethod
     def manager_card(
@@ -98,16 +95,13 @@ class TopicTemplates:
         display_name: str,
         telegram_id: int,
         role: str,
-        sip_line: str | None,
         is_active: bool,
     ) -> str:
         icon = "✅ Активна" if is_active else "❌ Неактивна"
-        sip = sip_line or "—"
         return (
             f"👤 {display_name}\n"
             f"Telegram ID: {telegram_id}\n"
             f"Роль: {role}\n"
-            f"SIP: {sip}\n"
             f"Статус: {icon}"
         )
 

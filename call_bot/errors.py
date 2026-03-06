@@ -1,6 +1,16 @@
 """Exception hierarchy for call-bot project."""
 
+from enum import StrEnum
 from typing import Any
+
+
+class CallError(StrEnum):
+    """SIP call error types for card display."""
+
+    SIP_NOT_FOUND = "sip_not_found"
+    SIP_BUSY = "sip_busy"
+    WRONG_PHONE = "wrong_phone"
+    API_DOWN = "api_down"
 
 
 class CallBotError(Exception):

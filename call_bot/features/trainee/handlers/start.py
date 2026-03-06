@@ -68,7 +68,6 @@ def create_start_router() -> Router:
                     saved_last_contact_id=dialog_manager.dialog_data.get(
                         "last_contact_id"
                     ),
-                    saved_sip_line=dialog_manager.dialog_data.get("sip_line"),
                 )
                 logger.info("batch_saved_to_fsm", telegram_id=telegram_id)
 

@@ -17,6 +17,7 @@ _env_test_path = Path(__file__).parent.parent / ".env.test"
 if _env_test_path.exists():
     load_dotenv(_env_test_path, override=True)
 
+from collections.abc import Iterator  # noqa: E402
 from typing import Any  # noqa: E402
 
 import pytest  # noqa: E402
@@ -37,6 +38,14 @@ from supabase import AsyncClient, acreate_client  # noqa: E402
 @pytest.fixture(autouse=True)
 def _disable_retries() -> None:
     """Disable stamina retries in all tests."""
+    stamina.set_testing(True)
+
+
+@pytest.fixture
+def _real_stamina() -> Iterator[None]:
+    """Re-enable stamina retries for tests that verify retry behavior."""
+    stamina.set_testing(False)
+    yield
     stamina.set_testing(True)
 
 
@@ -130,7 +139,6 @@ async def create_test_manager(
     real_name: str | None = None,
     role: str = "trainee",
     is_active: bool = True,
-    sip_line: str | None = None,
 ) -> Manager:
     """Create a test trainee in public.managers."""
     data: dict[str, Any] = {
@@ -141,7 +149,5 @@ async def create_test_manager(
     }
     if real_name is not None:
         data["real_name"] = real_name
-    if sip_line is not None:
-        data["sip_line"] = sip_line
     response = await supabase.table("managers").insert(data).execute()
     return Manager.model_validate(response.data[0])

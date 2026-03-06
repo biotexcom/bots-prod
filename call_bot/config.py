@@ -50,7 +50,12 @@ class Settings(BaseSettings):
     # Dev bootstrap (seed managers on startup)
     owner_telegram_id: int | None = None
     trainee_telegram_id: int | None = None
-    trainee_sip_line: str | None = None
+
+    # SIP line for outbound calls (one global line)
+    sip_line: str | None = None
+
+    # Error notifications (separate topic for errors)
+    error_topic_id: int | None = None
 
 
 @lru_cache

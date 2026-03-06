@@ -9,3 +9,4 @@ class BatchEntry(TypedDict):
     seconds_talk: NotRequired[int]
     call_initiated_at: NotRequired[float]  # time.time() timestamp
     retry_count: NotRequired[int]  # default 0, max 2
+    call_error: NotRequired[str]  # CallError value for card display

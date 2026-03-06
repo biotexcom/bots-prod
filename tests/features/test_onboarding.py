@@ -18,7 +18,6 @@ def _make_manager() -> Manager:
         real_name=None,
         role=ManagerRole.TRAINEE,
         is_active=True,
-        sip_line="10001",
         created_at=datetime(2026, 1, 1, tzinfo=UTC),
     )
 
@@ -47,13 +46,6 @@ class TestOnboardingGetter:
         dm = _make_dialog_manager(manager=manager)
         await onboarding_getter(dialog_manager=dm)
         assert dm.dialog_data["manager_id"] == 42
-
-    @pytest.mark.asyncio
-    async def test_persists_sip_line(self) -> None:
-        manager = _make_manager()
-        dm = _make_dialog_manager(manager=manager)
-        await onboarding_getter(dialog_manager=dm)
-        assert dm.dialog_data["sip_line"] == "10001"
 
     @pytest.mark.asyncio
     async def test_no_manager_skips_persist(self) -> None:

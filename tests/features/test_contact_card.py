@@ -9,6 +9,7 @@ import pytest
 from aiogram.fsm.context import FSMContext
 
 from call_bot.errors import (
+    CallError,
     ContactNotFoundError,
     SipNotFoundError,
     SipNotReadyError,
@@ -467,8 +468,7 @@ class TestOnCallImpl:
             telegram_id=111222,
             call_initiator=initiator,
         )
-        assert error is not None
-        assert "SIP" in error
+        assert error is CallError.SIP_NOT_FOUND
         initiator.direct_call.assert_not_called()
 
     @pytest.mark.asyncio
@@ -482,8 +482,7 @@ class TestOnCallImpl:
             telegram_id=111222,
             call_initiator=initiator,
         )
-        assert error is not None
-        assert "SIP" in error
+        assert error is CallError.SIP_NOT_FOUND
 
     @pytest.mark.asyncio
     async def test_sip_not_ready(self) -> None:
@@ -496,7 +495,7 @@ class TestOnCallImpl:
             telegram_id=111222,
             call_initiator=initiator,
         )
-        assert error is not None
+        assert error is CallError.SIP_BUSY
 
     @pytest.mark.asyncio
     async def test_wrong_phone(self) -> None:
@@ -509,7 +508,7 @@ class TestOnCallImpl:
             telegram_id=111222,
             call_initiator=initiator,
         )
-        assert error is not None
+        assert error is CallError.WRONG_PHONE
 
     @pytest.mark.asyncio
     async def test_generic_unitalk_error(self) -> None:
@@ -522,7 +521,7 @@ class TestOnCallImpl:
             telegram_id=111222,
             call_initiator=initiator,
         )
-        assert error is not None
+        assert error is CallError.API_DOWN
 
 
 class TestOnCallImplLogging:
@@ -593,6 +592,110 @@ class TestOnCallImplLogging:
                 call_initiator=initiator,
             )
             mock_logger.warning.assert_called_once()
+
+
+class TestContactCardGetterErrorState:
+    """ERROR state: call_error set, no unitalk_state."""
+
+    @pytest.mark.asyncio
+    async def test_sip_not_found_shows_error_text(self) -> None:
+        reader = AsyncMock()
+        reader.get_by_id.return_value = _make_contact()
+        batch: list[BatchEntry] = [
+            {
+                "contact_id": 42,
+                "unitalk_state": None,
+                "call_error": "sip_not_found",
+            },
+        ]
+
+        result = await contact_card_getter_impl(
+            contact_id=42,
+            reader=reader,
+            batch=batch,
+            result_store=_empty_store(),
+            telegram_id=111,
+        )
+
+        assert result["has_result"] is True
+        assert result["show_call"] is True  # retryable
+        assert result["show_retry"] is False
+        assert result["is_calling"] is False
+
+    @pytest.mark.asyncio
+    async def test_wrong_phone_hides_call_button(self) -> None:
+        reader = AsyncMock()
+        reader.get_by_id.return_value = _make_contact()
+        batch: list[BatchEntry] = [
+            {
+                "contact_id": 42,
+                "unitalk_state": None,
+                "call_error": "wrong_phone",
+            },
+        ]
+
+        result = await contact_card_getter_impl(
+            contact_id=42,
+            reader=reader,
+            batch=batch,
+            result_store=_empty_store(),
+            telegram_id=111,
+        )
+
+        assert result["has_result"] is True
+        assert result["show_call"] is False  # not retryable
+        assert result["show_retry"] is False
+
+    @pytest.mark.asyncio
+    async def test_sip_busy_shows_call_button(self) -> None:
+        reader = AsyncMock()
+        reader.get_by_id.return_value = _make_contact()
+        batch: list[BatchEntry] = [
+            {
+                "contact_id": 42,
+                "unitalk_state": None,
+                "call_error": "sip_busy",
+            },
+        ]
+
+        result = await contact_card_getter_impl(
+            contact_id=42,
+            reader=reader,
+            batch=batch,
+            result_store=_empty_store(),
+            telegram_id=111,
+        )
+
+        assert result["has_result"] is True
+        assert result["show_call"] is True
+        assert "result_text" in result
+
+    @pytest.mark.asyncio
+    async def test_error_state_skipped_when_unitalk_state_set(self) -> None:
+        """If unitalk_state is set, error state is not entered."""
+        reader = AsyncMock()
+        reader.get_by_id.return_value = _make_contact()
+        batch: list[BatchEntry] = [
+            {
+                "contact_id": 42,
+                "unitalk_state": "ANSWER",
+                "call_error": "sip_not_found",
+                "seconds_talk": 30,
+            },
+        ]
+
+        result = await contact_card_getter_impl(
+            contact_id=42,
+            reader=reader,
+            batch=batch,
+            result_store=_empty_store(),
+            telegram_id=111,
+        )
+
+        # DONE state takes priority over ERROR state
+        assert result["has_result"] is True
+        assert result["show_call"] is False
+        assert result["show_retry"] is False
 
 
 class TestContactCardGetterNotFoundState:

@@ -68,22 +68,6 @@ class TestGetByTelegramId:
         assert result is not None
         assert result.role is ManagerRole.OWNER
 
-    async def test_returns_sip_line(
-        self, manager_repo: ManagerRepository, supabase: AsyncClient
-    ) -> None:
-        await create_test_manager(supabase, telegram_id=999000444, sip_line="10001")
-        result = await manager_repo.get_by_telegram_id(999000444)
-        assert result is not None
-        assert result.sip_line == "10001"
-
-    async def test_sip_line_defaults_to_none(
-        self, manager_repo: ManagerRepository, supabase: AsyncClient
-    ) -> None:
-        await create_test_manager(supabase, telegram_id=999000555)
-        result = await manager_repo.get_by_telegram_id(999000555)
-        assert result is not None
-        assert result.sip_line is None
-
     async def test_returns_real_name(
         self, manager_repo: ManagerRepository, supabase: AsyncClient
     ) -> None:

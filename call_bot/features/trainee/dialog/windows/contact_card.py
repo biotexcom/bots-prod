@@ -10,7 +10,9 @@ from aiogram_dialog.widgets.kbd import Button, SwitchTo
 from aiogram_dialog.widgets.text import Const
 from dishka.integrations.aiogram_dialog import FromDishka, inject
 
+from call_bot.config import Settings
 from call_bot.errors import (
+    CallError,
     ContactNotFoundError,
     SipNotFoundError,
     SipNotReadyError,
@@ -86,12 +88,14 @@ async def contact_card_getter_impl(
     seconds_talk: int = 0
     call_initiated_at: float | None = None
     retry_count: int = 0
+    call_error: str | None = None
     for entry in batch:
         if entry["contact_id"] == contact_id:
             unitalk_state = entry.get("unitalk_state")
             seconds_talk = entry.get("seconds_talk", 0)
             call_initiated_at = entry.get("call_initiated_at")
             retry_count = entry.get("retry_count", 0)
+            call_error = entry.get("call_error")
             break
 
     card_text = ManagerTemplates.contact_card(
@@ -112,9 +116,7 @@ async def contact_card_getter_impl(
             unitalk_state=unitalk_state,
             seconds_talk=seconds_talk,
         )
-        show_retry = (
-            unitalk_state in _RETRYABLE_STATES and retry_count < _MAX_RETRIES
-        )
+        show_retry = unitalk_state in _RETRYABLE_STATES and retry_count < _MAX_RETRIES
         return {
             "contact_id": contact.id,
             "phone": contact.phone,
@@ -123,9 +125,26 @@ async def contact_card_getter_impl(
             "has_result": True,
             "show_call": False,
             "show_retry": show_retry,
-            "is_calling": False,
+            "is_calling": True,
             "show_back": True,
             "result_text": result_text,
+        }
+
+    # ERROR state (SIP error written by on_call, no webhook result yet)
+    if call_error is not None and unitalk_state is None:
+        error_text = ManagerTemplates.call_error_text(call_error)
+        show_call = call_error != "wrong_phone"
+        return {
+            "contact_id": contact.id,
+            "phone": contact.phone,
+            "name": contact.name or contact.phone,
+            "card_text": card_text,
+            "has_result": True,
+            "result_text": error_text,
+            "show_call": show_call,
+            "show_retry": False,
+            "is_calling": False,
+            "show_back": False,
         }
 
     # CALLING state (call_initiated_at set, waiting for result)
@@ -203,14 +222,14 @@ async def on_call_impl(
     contact_id: int,
     telegram_id: int,
     call_initiator: CallInitiator,
-) -> str | None:
+) -> CallError | None:
     """Initiate call via Unitalk API.
 
-    Returns error message string on failure, None on success.
+    Returns CallError on failure, None on success.
     """
     if sip_line is None:
         logger.warning("call_error", contact_id=contact_id, reason="no_sip_line")
-        return ManagerTemplates.call_error_no_sip()
+        return CallError.SIP_NOT_FOUND
 
     try:
         await call_initiator.direct_call(
@@ -225,7 +244,7 @@ async def on_call_impl(
             sip=sip_line,
             reason="sip_not_found",
         )
-        return ManagerTemplates.call_error_no_sip()
+        return CallError.SIP_NOT_FOUND
     except SipNotReadyError:
         logger.warning(
             "call_error",
@@ -233,13 +252,13 @@ async def on_call_impl(
             sip=sip_line,
             reason="sip_not_ready",
         )
-        return ManagerTemplates.call_error_sip_busy()
+        return CallError.SIP_BUSY
     except WrongPhoneError:
         logger.warning("call_error", contact_id=contact_id, reason="wrong_phone")
-        return ManagerTemplates.call_error_wrong_phone()
+        return CallError.WRONG_PHONE
     except UnitalkError as exc:
         logger.warning("unitalk_call_failed", contact_id=contact_id, error=str(exc))
-        return ManagerTemplates.call_error_generic()
+        return CallError.API_DOWN
 
     return None
 
@@ -250,30 +269,40 @@ async def on_call(
     _widget: Button,
     dialog_manager: DialogManager,
     call_initiator: FromDishka[CallInitiator],
+    settings: FromDishka[Settings],
 ) -> None:
     """DI-wired on_click for call button."""
     contact_id: int = dialog_manager.dialog_data["contact_id"]
     phone: str = dialog_manager.dialog_data["phone"]
-    sip_line: str | None = dialog_manager.dialog_data.get("sip_line")
 
     error = await on_call_impl(
-        sip_line=sip_line,
+        sip_line=settings.sip_line,
         phone=phone,
         contact_id=contact_id,
         telegram_id=callback.from_user.id,
         call_initiator=call_initiator,
     )
     if error is not None:
-        # ERROR state -- toast error, call button stays (can retry)
-        await callback.answer(error, show_alert=True)
+        # Write error to batch entry
+        batch: list[BatchEntry] = dialog_manager.dialog_data["batch"]
+        for entry in batch:
+            if entry["contact_id"] == contact_id:
+                entry["call_error"] = error.value
+                # WRONG_PHONE: mark as processed (shown as phone_icon in list)
+                if error == CallError.WRONG_PHONE:
+                    entry["unitalk_state"] = "WRONG_PHONE"
+                break
+        # Force getter re-run to render error text on card
+        await dialog_manager.switch_to(ManagerSG.contact_card)
         return
 
     # Success -- store call_initiated_at in batch entry + FSM context
     now = time.time()
-    batch: list[BatchEntry] = dialog_manager.dialog_data["batch"]
+    batch = dialog_manager.dialog_data["batch"]
     for entry in batch:
         if entry["contact_id"] == contact_id:
             entry["call_initiated_at"] = now
+            entry.pop("call_error", None)  # clear any previous error
             break
 
     # Persist in FSM context (survives RESET_STACK from /start)
@@ -317,11 +346,7 @@ async def on_retry(
         "retry_call",
         contact_id=contact_id,
         retry_count=next(
-            (
-                e.get("retry_count", 0)
-                for e in batch
-                if e["contact_id"] == contact_id
-            ),
+            (e.get("retry_count", 0) for e in batch if e["contact_id"] == contact_id),
             0,
         ),
     )

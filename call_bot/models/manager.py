@@ -21,5 +21,4 @@ class Manager(BaseModel):
     real_name: str | None = None
     role: ManagerRole
     is_active: bool
-    sip_line: str | None = None
     created_at: datetime
