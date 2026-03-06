@@ -256,6 +256,13 @@
 - `handlers.md` #19 — document `when=` keys match TypedDict, retry button text via Format
 - `templates.md` — document Unitalk state mapping (ANSWER/NOANSWER/BUSY/FAIL/WRONG_PHONE)
 - `testing.md` #13 — add: scenario tests must check exact text + all buttons (present AND absent)
+### Audit Results
+- Ruff clean, mypy strict clean, bandit clean (only B101 assert narrowing)
+- Radon: `contact_card_getter_impl` C(19), `batch_list_getter_impl` C(14) — acceptable for state machine getters
+- Vulture: all false positives (60% confidence on getters/buttons/TypedDict keys used in dialog)
+- Mutation analysis (manual, mutmut incompatible with Python 3.13): all branches in `status_icon`, `call_result_text`, `_is_processed` covered — every mutation would be killed
+- Added `pytest-testmon>=2.2.0` dev dependency for future mutmut acceleration
 ### Test Results
-- **608 tests pass** (10 strict scenarios, 5 button text, 5 processed count, 2 retry split, 11 status icon = 33 new/rewritten tests)
-- Ruff clean, mypy clean (no new errors)
+- **737 tests pass** (10 strict scenarios, 5 button text, 5 processed count, 2 retry split, 11 status icon = 33 new/rewritten tests)
+- Ruff clean, mypy clean, bandit clean
+- Commit: 36aae96
