@@ -65,8 +65,11 @@ _FORMULA_STRIP = "".join(_FORMULA_CHARS)
 
 
 def _sanitize(value: str) -> str:
-    """Strip leading formula-injection characters."""
-    return value.lstrip(_FORMULA_STRIP).strip()
+    """Strip leading formula-injection characters and surrounding whitespace."""
+    result = value.strip()
+    while result and result[0] in _FORMULA_CHARS:
+        result = result.lstrip(_FORMULA_STRIP).strip()
+    return result
 
 
 def _decode(content: bytes) -> str:
