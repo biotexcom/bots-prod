@@ -4,21 +4,36 @@ When adding a new phase, specify which `.claude/rules/*.md` and `CLAUDE.md` sect
 ## Current Phase: 28.A
 Source: `call-bot-architecture-plan.md`.
 Full phase history: `git log --oneline`. Completed phases: 17–28.
-## Phase 28.A (draft) — TypedDict for dialog getter returns
-**Goal:** Replace `dict[str, object]` getter returns with `TypedDict` so mypy catches missing/wrong keys at compile time. Prevents bugs like `is_calling=True` in DONE state (production KeyError).
+## Phase 28.A (draft) — Fix Unitalk states + retry logic + TypedDict
+**Goal:** Fix wrong Unitalk state names, change retry to 1, "засчитывается" only after retry, TypedDict for getter returns.
 **Scope:**
-### A. ContactCardData TypedDict
+### A. Fix Unitalk state names
+- `_RETRYABLE_STATES`: `NO_ANSWER` → `NOANSWER`, `CANCEL` → `FAIL`
+- `call_result_text()`: `"NO_ANSWER"` → `"NOANSWER"`, `"CANCEL"` → `"FAIL"`
+- `call_result_cancel()` → `call_result_fail()`: текст "Сбой соединения, можете перезвонить"
+### B. Retry = 1, засчитывается после перезвона
+- `_MAX_RETRIES`: 2 → 1
+- `status_icon()`: принимает `retry_count` + новая логика:
+  - `None` → ⬜ (не звонили)
+  - `ANSWER` → ✅ (дозвонилась)
+  - `NOANSWER/BUSY/FAIL`, retry=0 → 🔄 (нужен перезвон)
+  - `NOANSWER/BUSY/FAIL`, retry≥1 → 📵 (не дозвонилась, лимит)
+  - `WRONG_PHONE` / неизвестный → 📵
+- `processed` count: контакт засчитан только если `ANSWER`, `WRONG_PHONE`, неизвестный, или retryable с retry≥1
+- Кнопка текст: retry=0 → "📞 Позвонить", retry≥1 → "📞 Перезвонить"
+### C. ContactCardData TypedDict
 - Define `ContactCardData(TypedDict)` in `features/trainee/types.py`
 - Required keys: `contact_id`, `phone`, `name`, `card_text`, `has_result`, `show_call`, `show_retry`, `is_calling`, `show_back`
 - Optional keys (`NotRequired`): `result_text`, `calling_text`
 - `contact_card_getter_impl` returns `ContactCardData` instead of `dict[str, object]`
-### B. BatchListData TypedDict
+### D. BatchListData TypedDict
 - Define `BatchListData(TypedDict)` in `features/trainee/types.py`
 - Keys: `contacts`, `count`, `is_empty`, `all_processed`, `batch_header` (NotRequired), `batch_empty` (NotRequired)
 - `batch_list_getter_impl` and `_empty_batch()` return `BatchListData`
-### C. Update tests
+### E. Update tests
+- Fix all test state strings: `NO_ANSWER` → `NOANSWER`, `CANCEL` → `FAIL`
+- Add tests for new retry=1 logic, status_icon with retry_count, processed count
 - Test type annotations: `result: ContactCardData = await ...`
-- Ensure all existing tests still pass
 ### Rules to update after Phase 28.A
 - `project-structure.md` — update `types.py` description (add TypedDicts)
 - `handlers.md` #4 — mark as implemented for trainee getters
