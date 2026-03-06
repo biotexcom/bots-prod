@@ -56,17 +56,6 @@ class TestSettings:
         assert s1 is s2
         get_settings.cache_clear()
 
-    def test_debug_defaults_to_false(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        _env_vars(monkeypatch)
-        monkeypatch.delenv("DEBUG", raising=False)
-        s = Settings(_env_file=None)  # type: ignore[call-arg]
-        assert s.debug is False
-
-    def test_debug_true_from_env(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        _env_vars(monkeypatch, DEBUG="true")
-        s = Settings(_env_file=None)  # type: ignore[call-arg]
-        assert s.debug is True
-
     def test_bot_lang_defaults_to_ru(self, monkeypatch: pytest.MonkeyPatch) -> None:
         _env_vars(monkeypatch)
         monkeypatch.delenv("BOT_LANG", raising=False)

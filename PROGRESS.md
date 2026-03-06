@@ -266,3 +266,55 @@
 - **737 tests pass** (10 strict scenarios, 5 button text, 5 processed count, 2 retry split, 11 status icon = 33 new/rewritten tests)
 - Ruff clean, mypy clean, bandit clean
 - Commit: 36aae96
+
+## Phase 29: App Extraction + Two Entry Points (aa20f6b)
+**Date:** 2026-03-06
+**Goal:** Extract bot assembly from `main.py` into `call_bot/app/` package. Two entry points: `main.py` (prod) and `main_dev.py` (dev). Remove dead `Settings.debug`. Zero business logic in main files.
+### Created Files
+| File | Purpose |
+|------|---------|
+| `call_bot/app/__init__.py` | Re-exports: `create_bot`, `create_container`, `create_dispatcher`, `on_startup`, `on_shutdown` |
+| `call_bot/app/bot.py` | `create_bot(settings) -> Bot` — factory with `DefaultBotProperties(parse_mode=HTML)` |
+| `call_bot/app/container.py` | `create_container() -> AsyncContainer` — wraps `make_async_container(*get_all_providers())` |
+| `call_bot/app/dispatcher.py` | `create_dispatcher(storage) -> Dispatcher` — middleware + routers, `FSMStrategy.USER_IN_TOPIC` |
+| `call_bot/app/prod.py` | `on_startup(bot) -> int \| None` (provide_menu + _setup_bot_info), `on_shutdown(container, storage)` (close both), `_setup_bot_info(bot)` (set_my_name/description, suppress TelegramRetryAfter) |
+| `call_bot/app/dev.py` | `DevState(frozen dataclass)`, `_build_manager_seeds(settings)`, `dev_on_startup()` (flushdb, seed, ngrok), `dev_on_shutdown()` (stop ngrok, cleanup, delete menu) |
+| `main_dev.py` | Dev entry point: `json_logs=False`, seeds, ngrok, Redis flush, menu cleanup |
+| `tests/app/test_dispatcher.py` | 6 tests: returns Dispatcher, uses provided storage, FSM strategy, includes trainee/topic routers, has outer middleware |
+| `tests/app/test_prod.py` | 9 tests: _setup_bot_info (name/desc/short_desc/commands/rate_limit), on_startup (menu_msg_id/None), on_shutdown (closes both, order) |
+| `tests/app/test_dev.py` | 9 tests: _build_manager_seeds (both/owner/trainee/none), DevState (frozen/slots), dev_on_startup (no_seeds/with_seeds/ngrok) |
+| `docs/plans/2026-03-06-phase29-app-extraction.md` | Implementation plan (7 tasks) |
+### Deleted Files
+| File | Reason |
+|------|--------|
+| `tests/test_main.py` | All functions now covered by `tests/app/test_dispatcher.py` + `tests/app/test_prod.py`. `TestMain.test_calls_start_polling` dropped (trivial wiring) |
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `main.py` | **Complete rewrite.** Was: monolithic 174-line entry point with `create_dp()`, `_setup_bot_info()`, `_build_manager_seeds()`, dev/prod logic mixed. Now: 58-line prod-only entry point using `call_bot.app` factories. `json_logs=True`, no seeds/ngrok/cleanup |
+| `call_bot/config.py` | Removed `debug: bool = False` field — entry point IS the environment, no runtime flag needed |
+| `tests/test_config.py` | Deleted 2 tests: `test_debug_defaults_to_false`, `test_debug_true_from_env` |
+| `tests/test_integration_smoke.py` | `from main import create_dp` → `from call_bot.app import create_dispatcher`. `dp` fixture: `create_dp(storage=MemoryStorage())` → `create_dispatcher(storage=MemoryStorage())` |
+| `tests/scenarios/test_manager_flow.py` | Same import update: `create_dp` → `create_dispatcher` |
+| `.env` | Removed `DEBUG=false` line |
+| `.env.test` | Removed `DEBUG=true` line, updated ngrok comment (removed "when DEBUG=true") |
+| `.env.example` | Removed `DEBUG=false` line, removed stale `TRAINEE_SIP_LINE` reference |
+| `.claude/rules/project-structure.md` | Added `app/` package (6 files) and `main_dev.py` to file map |
+| `.claude/rules/handlers.md` | Rule #8: updated `create_dp()` → `create_dispatcher()`, entry points create storage |
+| `.claude/rules/dependency-injection.md` | Rule #5: added container creation in `app/container.py`, composition root in entry points |
+| `.claude/rules/testing.md` | Rule #9: added `from call_bot.app import create_dispatcher` note |
+### How It Works
+**Architecture:** Factory functions in `call_bot/app/` create bot components. Entry points wire factories together.
+1. `create_dispatcher(storage)` — builds Dispatcher with middleware + routers (no dialog setup)
+2. `create_bot(settings)` — creates Bot with HTML parse mode
+3. `create_container()` — creates Dishka container with all providers
+4. `on_startup(bot)` — sends topic menu + sets bot info, returns menu_msg_id
+5. `on_shutdown(container, storage)` — closes container then storage
+**Prod (`main.py`):** `json_logs=True`, registers `on_startup`/`on_shutdown` as lambdas, starts polling
+**Dev (`main_dev.py`):** `json_logs=False`, `_startup()` calls `dev_on_startup()` (flush Redis, seed managers, start ngrok) THEN `on_startup()`. `_shutdown()` calls `dev_on_shutdown()` (stop ngrok, cleanup seeds, delete menu) THEN `on_shutdown()`
+**Future monorepo:** Adding visa-bot = import `visa_app`, create its dp/bot, `asyncio.gather()` both pollings
+### Test Results
+- **748 tests pass** (24 new, 128 deleted from test_main.py, 2 debug tests deleted)
+- Ruff clean, mypy clean, bandit clean, vulture clean
+- Radon average A (1.79)
+- Commit: aa20f6b

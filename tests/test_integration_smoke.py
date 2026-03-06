@@ -13,6 +13,7 @@ from aiogram_dialog import setup_dialogs
 from dishka import AnyOf, Provider, Scope, make_async_container, provide
 from dishka.integrations.aiogram import setup_dishka
 
+from call_bot.app import create_dispatcher
 from call_bot.config import get_settings
 from call_bot.models.contact import Contact
 from call_bot.models.enums import ManagerRole
@@ -27,7 +28,6 @@ from call_bot.services.import_service import ImportService
 from call_bot.services.protocols import BatchFetcher, CsvImporter, WebhookResultConsumer
 from call_bot.services.results import ImportResult
 from call_bot.services.webhook_result_store import WebhookResultStore
-from main import create_dp
 from tests.mock_server import MockTelegramBot
 
 DEFAULT_USER_ID = 123456789
@@ -114,7 +114,7 @@ def holder() -> MockHolder:
 
 @pytest_asyncio.fixture
 async def dp(holder: MockHolder) -> AsyncIterator[Dispatcher]:
-    dp = create_dp(storage=MemoryStorage())
+    dp = create_dispatcher(storage=MemoryStorage())
     setup_dialogs(dp)
     container = make_async_container(_MockProvider(holder))
     setup_dishka(container=container, router=dp, auto_inject=True)
