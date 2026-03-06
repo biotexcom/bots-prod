@@ -237,6 +237,8 @@ class TestContactCardGetterDoneReached:
         assert result["has_result"] is True
         assert result["show_retry"] is False
         assert result["show_call"] is False
+        assert result["is_calling"] is False
+        assert result["show_back"] is True
         assert "15" in str(result["result_text"])
 
 
@@ -361,6 +363,8 @@ class TestContactCardGetterWebhookOverride:
 
         assert result["has_result"] is True
         assert result["show_call"] is False
+        assert result["is_calling"] is False
+        assert result["show_back"] is True
         assert batch[0]["unitalk_state"] == "ANSWER"
 
 
@@ -621,6 +625,7 @@ class TestContactCardGetterErrorState:
         assert result["show_call"] is True  # retryable
         assert result["show_retry"] is False
         assert result["is_calling"] is False
+        assert result["show_back"] is True
 
     @pytest.mark.asyncio
     async def test_wrong_phone_hides_call_button(self) -> None:

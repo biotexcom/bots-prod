@@ -125,7 +125,7 @@ async def contact_card_getter_impl(
             "has_result": True,
             "show_call": False,
             "show_retry": show_retry,
-            "is_calling": True,
+            "is_calling": False,
             "show_back": True,
             "result_text": result_text,
         }
@@ -144,7 +144,7 @@ async def contact_card_getter_impl(
             "show_call": show_call,
             "show_retry": False,
             "is_calling": False,
-            "show_back": False,
+            "show_back": True,
         }
 
     # CALLING state (call_initiated_at set, waiting for result)
