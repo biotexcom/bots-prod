@@ -1,13 +1,13 @@
 # Development Plan — Status Tracker
 ## Rule: Phase ↔ Rules sync (MANDATORY)
 When adding a new phase, specify which `.claude/rules/*.md` and `CLAUDE.md` sections need updating after implementation. List exact files and what changes. This ensures rules always match the current code.
-## Current Phase: 28
+## Current Phase: 29
 Source: `call-bot-architecture-plan.md`.
-Full phase history: `git log --oneline`. Completed phases: 17–27.
+Full phase history: `git log --oneline`. Completed phases: 17–28.
 ### After all Unitalk phases: update CLAUDE.md
 - Remove completed items from "Upcoming priorities" (Unitalk, batch lock, circular calling, manager separation)
-## Phase 28 (draft) — Retry + Error UX + Sentry
-**Goal:** 99.9% uptime: retry на все внешние вызовы, понятные ошибки на карточке (не попапы), Sentry для мониторинга. Девушка никогда не застревает.
+## Phase 28 (done: 83b7563) — Retry + Error UX + Error Notifications
+**Done:** Retry on Redis/Supabase, SIP errors on card (not popups), error topic notifications, drop per-manager sip_line. Sentry deferred to Phase 29.
 **Scope:**
 ### A. Redis retry (`@stamina.retry`)
 - `store_result()` — webhook записывает результат (потеря = контакт потерян)

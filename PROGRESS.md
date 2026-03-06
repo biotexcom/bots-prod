@@ -1,66 +1,7 @@
 # Progress
 *(Phases 1–22 archived — see git history for details)*
 
-## Phase 23: Protocols + TypedDict — Type-Safe Boundaries (dc94c7d)
-**Date:** 2026-03-03
-**Goal:** Split monolithic protocols into ISP-compliant repository/service protocols. Add MessageTracker protocols with FSMMessageTracker implementation. Create BatchEntry TypedDict for type-safe FSM data.
-### Created Files
-| File | Purpose |
-|------|---------|
-| `call_bot/repositories/protocols.py` | 8 ISP repository protocols: `ContactBatchReader`, `ContactPhoneChecker`, `ContactByIdReader`, `ContactBulkWriter`, `ManagerAuthChecker`, `ManagerRoleReader`, `ManagerListReader`, `ManagerActiveWriter`. Each `@runtime_checkable`, named `<Entity><Action>` |
-| `call_bot/features/trainee/types.py` | `BatchEntry(TypedDict)` with `contact_id: int`, `call_state: str \| None`, `seconds_talk: NotRequired[int]` |
-| `tests/features/topic/services/test_message_tracker.py` | Tests for `FSMMessageTracker` named methods |
-| `docs/plans/2026-03-03-phase23-message-tracker-protocols.md` | Implementation plan (7 tasks) |
-### Changed Files
-| File | What changed |
-|------|-------------|
-| `call_bot/services/protocols.py` | Rewritten: 5 service protocols: `CallInitiator`, `BatchFetcher`, `CsvImporter`, `WebhookResultWriter`, `WebhookResultConsumer` |
-| `call_bot/features/topic/services/message_tracker.py` | Renamed `MessageTracker` → `FSMMessageTracker`. Added `track_named()`, `get_named()`, `delete_named()` methods |
-| `call_bot/features/topic/handlers/managers.py` | Replaced constants with named tracker |
-| Providers (`batch.py`, `import_.py`, `webhook.py`, `contact.py`, `manager.py`) | `AnyOf` expanded for ISP protocols |
-| 13+ test files | Updated imports, DI wiring, `BatchEntry` type annotations |
-### Test Results
-- **617 tests pass** (6 new, 0 failures). Commit: dc94c7d
-
-## Phase 24: Topic Bugfixes + Cleanup + Renames (fcfecb6)
-**Date:** 2026-03-04
-**Goal:** Fix error handling bugs, rename handler files to match domain terminology, refactor `DevBootstrapService` → `DevLoadService` with protocol-based DI, fix role enum in batch filter.
-### Created Files
-| File | Purpose |
-|------|---------|
-| `call_bot/services/dev_load.py` | `DevLoadService` — protocol-based replacement. `seed_managers()` + `cleanup()` |
-| `call_bot/providers/dev_load.py` | `DevLoadProvider(Provider)` — APP scope |
-| `tests/services/test_dev_load.py` | 11 unit tests |
-### Changed Files
-| File | What changed |
-|------|-------------|
-| `call_bot/features/topic/handlers/upload.py` | `try/except ImportValidationError` inline where tracker available. `state.clear()` → `state.set_state(None)` |
-| `add_manager.py` → `add_trainee.py`, `managers.py` → `trainee_list.py` | File renames |
-| `call_bot/repositories/protocols.py` | Added `ContactBulkDeleter`, `ManagerBulkWriter`, `ManagerBulkDeleter` |
-| `call_bot/features/trainee/dialog/windows/batch_list.py` | `ManagerRole.MANAGER` → `ManagerRole.TRAINEE` |
-### Bugs Found and Fixed
-- **Mutable list reference in `cleanup()`** — `list(self._seeded_tg_ids)` defensive copy
-- **Wrong role filter in batch_list** — `ManagerRole.TRAINEE`
-### Test Results
-- **596 tests pass**. Commit: fcfecb6
-
-## Performance Audit + Config Cleanup (dd2d13c)
-**Date:** 2026-03-04
-**Goal:** `/perf` audit of 70+ files. 4 fixes: `bot.get_me()` → `bot.me()`, TTLCache in TopicAccessMW, `build_list_page()` single-pass, parallel FSM clear via `asyncio.gather()`. Config: `owner_group_id`/`owner_thread_id` optional.
-### Test Results
-- **20 tests pass** (10 build_list_page + 3 card + 7 topic_access). Commits: 50a2393, dd2d13c
-
-## Design Patterns Audit — 14 Fixes (e678101)
-**Date:** 2026-03-04
-**Goal:** `/patterns` audit: 20 findings, 14 fixed. Tighter types (`Any` → `Bot`, concrete → Protocol), DI improvements, DRY extraction (`_deny`, `_empty_batch`, `_record_result`, `_edit_or_send`), Redis pipeline, dict-based validators.
-### Test Results
-- **108 tests pass**. Net: −78 lines. Commit: e678101
-
-## Python Idioms Audit — 6 Fixes (76bcb1b)
-**Date:** 2026-03-04
-**Goal:** `/idioms` audit of 60+ files. 6 fixes: 3 walrus `:=` (import_service.py), 2 comprehensions (trainee_list.py), 1 `attrgetter` (batch_list.py).
-### Test Results
-- No behavioral changes. Commit: 76bcb1b
+*(Phase 23–24, Performance/Patterns/Idioms audits archived — see git history)*
 
 ## Phase 25: Trainee UX & Reliability (06308af, db769d6)
 **Date:** 2026-03-05
@@ -204,3 +145,60 @@
 ### Test Results
 - **709 tests pass** (after polling removal). Ruff clean, mypy clean, bandit clean
 - Commits: c19e88e (implementation), 8de7379 (polling removal + config test fix)
+
+## Phase 28: Retry + Error UX + Error Notifications (83b7563)
+**Date:** 2026-03-06
+**Goal:** Add retry on all external calls (Redis, Supabase), show SIP errors as text on card (not popups), send unhandled exceptions to error topic, remove per-manager sip_line.
+### Created Files
+| File | Purpose |
+|------|---------|
+| `db/migrations/008_drop_sip_line.sql` | `ALTER TABLE public.managers DROP COLUMN IF EXISTS sip_line;` |
+| `supabase/migrations/20260306100000_drop_sip_line.sql` | Same migration for Supabase |
+| `tests/services/test_retry_redis.py` | 2 tests: `store_result` retries on `ConnectionError`, `consume_results` retries on `TimeoutError` (uses `_real_stamina` fixture) |
+| `docs/plans/2026-03-06-phase28-retry-error-ux.md` | Implementation plan (7 tasks) |
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `call_bot/errors.py` | Added `CallError(StrEnum)` with 4 values: `SIP_NOT_FOUND`, `SIP_BUSY`, `WRONG_PHONE`, `API_DOWN` |
+| `call_bot/config.py` | Renamed `trainee_sip_line` → `sip_line`. Added `error_topic_id: int \| None = None` |
+| `call_bot/models/manager.py` | Removed `sip_line: str \| None = None` field |
+| `call_bot/services/dev_load.py` | Removed `sip_line` from `ManagerSeed` dataclass and `seed_managers()` |
+| `call_bot/services/webhook_result_store.py` | Added `@stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)` on `store_result()` and `consume_results()` |
+| `call_bot/repositories/contact_repo.py` | Added `_RETRY = stamina.retry(on=(httpx.ConnectError, httpx.TimeoutException), attempts=3, timeout=10)` on all 8 methods |
+| `call_bot/repositories/manager_repo.py` | Same `_RETRY` decorator on all 8 methods |
+| `call_bot/middleware/error_handler.py` | **Major rewrite.** Added `_format_error_message()` (traceback + user_id), `_notify_error_topic()` (sends to `owner_group_id`/`error_topic_id`). `except Exception` catch: logs, notifies error topic, returns None (swallows for user) |
+| `call_bot/features/trainee/dialog/windows/contact_card.py` | `on_call_impl()` returns `CallError \| None` (was `str \| None`). `on_call()` takes `settings: FromDishka[Settings]`, uses `settings.sip_line`. Error path: writes `call_error` to batch entry, `WRONG_PHONE` sets `unitalk_state`. `contact_card_getter_impl()` new ERROR state: reads `call_error` → renders error text + conditional call button |
+| `call_bot/features/trainee/templates.py` | Added 4 error templates: `call_error_no_sip()`, `call_error_sip_busy()`, `call_error_wrong_phone()`, `call_error_generic()`. Added `call_error_text()` + `_CALL_ERROR_MAP` dict dispatch |
+| `call_bot/features/trainee/types.py` | Added `call_error: NotRequired[str]` to `BatchEntry` |
+| `call_bot/features/trainee/dialog/windows/onboarding.py` | Removed `dialog_data["sip_line"]` persistence |
+| `call_bot/features/trainee/dialog/windows/batch_list.py` | Removed `sip_line` from dialog_data store, FSM restore, and `update_data` |
+| `call_bot/features/trainee/handlers/start.py` | Removed `saved_sip_line` from FSM persistence |
+| `call_bot/features/topic/templates.py` | Removed `sip_line` param from `manager_list_item()` and `manager_card()` |
+| `call_bot/features/topic/handlers/trainee_list.py` | Removed `sip_line=m.sip_line` from template calls |
+| `main.py` | Removed `sip_line` from ManagerSeed construction |
+### How It Works
+**A. Retry (`@stamina.retry`):**
+- Redis: `store_result()` and `consume_results()` retry 3x on `ConnectionError`/`TimeoutError` (5s timeout)
+- Supabase: all repo methods retry 3x on `httpx.ConnectError`/`httpx.TimeoutException` (10s timeout)
+- Module-level `_RETRY` constant in each repo avoids line-length issues
+**B. SIP error UX (card-based, not popup):**
+1. `on_call_impl()` catches SIP errors → returns `CallError` enum
+2. `on_call()` writes `call_error` value to batch entry → `switch_to(contact_card)` forces getter re-run
+3. Getter reads `call_error` → returns `has_result=True` + `result_text` from `_CALL_ERROR_MAP`
+4. `wrong_phone` → also sets `unitalk_state="WRONG_PHONE"` (processed in list as 📵), hides call button
+5. Other errors → call button stays (user can retry)
+**C. Error topic notification:**
+1. `TelegramErrorMiddleware` catches any unhandled `Exception` (after Telegram-specific handlers)
+2. Formats traceback (last 5 frames, max 4000 chars) + user_id
+3. Sends to `Settings.owner_group_id` / `Settings.error_topic_id` via `bot.send_message()`
+4. Notification failure suppressed via `contextlib.suppress(Exception)`
+5. Original exception swallowed — user sees no crash
+**D. Drop per-manager sip_line:**
+- `Settings.sip_line` (env var) replaces per-manager field
+- DB migration drops column from `public.managers`
+- All dialog/FSM persistence of sip_line removed
+### Test Results
+- **675 tests pass** (4 new error state tests, 2 retry tests, 8 error notification tests)
+- Ruff clean, mypy clean (no new errors), bandit clean, vulture clean
+- Radon average A (2.18), no complexity issues
+- Commit: 83b7563
