@@ -1,11 +1,9 @@
 """Property-based tests for ManagerTemplates."""
 
-from typing import Any
-from unittest.mock import patch
-
 from hypothesis import given, settings
 
 from call_bot.features.trainee.templates import ManagerTemplates
+from libs.i18n import _lang_var
 from tests.strategies import (
     ages,
     blood_types,
@@ -19,18 +17,11 @@ from tests.strategies import (
 )
 
 
-def _patch_ru() -> Any:
-    p = patch("call_bot.i18n.get_settings")
-    mock = p.start()
-    mock.return_value.bot_lang = "ru"
-    return p
-
-
 class TestContactCardProperties:
     @given(phone=phones)
     @settings(max_examples=50)
     def test_phone_always_present_in_card(self, phone: str) -> None:
-        p = _patch_ru()
+        token = _lang_var.set("ru")
         try:
             result = ManagerTemplates.contact_card(
                 phone=phone,
@@ -45,7 +36,7 @@ class TestContactCardProperties:
             )
             assert phone in result
         finally:
-            p.stop()
+            _lang_var.reset(token)
 
     @given(
         phone=phones,
@@ -71,7 +62,7 @@ class TestContactCardProperties:
         cesarean_count: str | None,
         blood_type: str | None,
     ) -> None:
-        p = _patch_ru()
+        token = _lang_var.set("ru")
         try:
             result = ManagerTemplates.contact_card(
                 phone=phone,
@@ -87,4 +78,4 @@ class TestContactCardProperties:
             assert isinstance(result, str)
             assert len(result) > 0
         finally:
-            p.stop()
+            _lang_var.reset(token)

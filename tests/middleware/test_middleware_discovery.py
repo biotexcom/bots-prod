@@ -2,6 +2,7 @@
 
 from call_bot.middleware import get_global_middleware
 from call_bot.middleware.error_handler import TelegramErrorMiddleware
+from call_bot.middleware.lang import LangMiddleware
 from call_bot.middleware.logging_context import LoggingContextMiddleware
 
 
@@ -9,7 +10,7 @@ class TestGetGlobalMiddleware:
     def test_returns_list(self) -> None:
         mws = get_global_middleware()
         assert isinstance(mws, list)
-        assert len(mws) == 2
+        assert len(mws) == 3
 
     def test_error_handler_first(self) -> None:
         mws = get_global_middleware()
@@ -18,6 +19,10 @@ class TestGetGlobalMiddleware:
     def test_logging_context_second(self) -> None:
         mws = get_global_middleware()
         assert isinstance(mws[1], LoggingContextMiddleware)
+
+    def test_lang_third(self) -> None:
+        mws = get_global_middleware()
+        assert isinstance(mws[2], LangMiddleware)
 
     def test_returns_fresh_instances(self) -> None:
         first = get_global_middleware()

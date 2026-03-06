@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from call_bot.i18n import _t
+from libs.i18n import _t
 
 _CARD_HEADER_RU = "\U0001f4cb Карточка контакта"
 _CARD_HEADER_UZ = "\U0001f4cb Kontakt kartasi"

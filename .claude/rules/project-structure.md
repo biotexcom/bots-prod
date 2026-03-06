@@ -2,10 +2,12 @@
 File map for the codebase. Update when adding new modules.
 ```
 main.py                          # Entry point: create_dp() + setup_dialogs() + webhook server + polling
+libs/
+  i18n.py                        # _t(ru, uz), _plural_ru(), _plural_uz() — ContextVar-based per-user language
+  bot_info.py                    # BotDescriptionTemplates + setup_bot_info() — bot profile at startup
 call_bot/
   config.py                      # Settings(BaseSettings) + get_settings() — includes redis_url, unitalk_* fields
   errors.py                      # CallBotError hierarchy
-  i18n.py                        # _t(ru, uz), _plural_ru(), _plural_uz()
   logging_config.py              # setup_logging(json_logs=bool)
   common/constants.py            # BATCH_SIZE, DB_SCHEMA
   common/schedule_delete.py      # Shared schedule_delete() — auto-delete after delay
@@ -39,6 +41,7 @@ call_bot/
   middleware/
     __init__.py                  # get_global_middleware() explicit ordered list
     error_handler.py             # TelegramErrorMiddleware
+    lang.py                      # LangMiddleware — sets language ContextVar from Telegram language_code
     logging_context.py           # LoggingContextMiddleware
   features/
     __init__.py                  # auto_discover() -> list[Router]
@@ -73,7 +76,7 @@ call_bot/
         trainee_list.py          # trainee_list_router: list/card/activate/deactivate + FSM cleanup
       services/message_tracker.py # FSMMessageTracker impl (bulk + named tracking)
       middleware/topic_access.py # TopicAccessMiddleware (импорт schedule_delete из common/)
-  templates/bot_description.py   # BotDescriptionTemplates (lifecycle texts)
+  templates/                      # (empty — lifecycle texts moved to libs/bot_info.py)
   webhook/
     __init__.py                  # empty
     models.py                    # CallEndPayload, CallData (Pydantic) — Unitalk webhook JSON

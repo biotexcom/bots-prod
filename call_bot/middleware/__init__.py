@@ -1,8 +1,9 @@
-"""Global middleware — explicit ordered list."""
+"""Global middleware -- explicit ordered list."""
 
 from aiogram import BaseMiddleware
 
 from call_bot.middleware.error_handler import TelegramErrorMiddleware
+from call_bot.middleware.lang import LangMiddleware
 from call_bot.middleware.logging_context import LoggingContextMiddleware
 
 
@@ -11,4 +12,5 @@ def get_global_middleware() -> list[BaseMiddleware]:
     return [
         TelegramErrorMiddleware(),
         LoggingContextMiddleware(),
+        LangMiddleware(),
     ]

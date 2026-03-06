@@ -1,11 +1,11 @@
 """Tests for bot description lifecycle templates."""
 
 import dataclasses
-from unittest.mock import patch
 
 import pytest
 
-from call_bot.templates.bot_description import BotDescriptionTemplates
+from libs.bot_info import BotDescriptionTemplates
+from libs.i18n import _lang_var
 
 
 class TestBotDescriptionTemplates:
@@ -14,18 +14,22 @@ class TestBotDescriptionTemplates:
         assert BotDescriptionTemplates.__dataclass_params__.frozen is True  # type: ignore[attr-defined]
 
     def test_bot_description_ru(self) -> None:
-        with patch("call_bot.i18n.get_settings") as mock:
-            mock.return_value.bot_lang = "ru"
+        token = _lang_var.set("ru")
+        try:
             result = BotDescriptionTemplates.bot_description()
             assert isinstance(result, str)
             assert len(result) > 0
+        finally:
+            _lang_var.reset(token)
 
     def test_bot_description_uz(self) -> None:
-        with patch("call_bot.i18n.get_settings") as mock:
-            mock.return_value.bot_lang = "uz"
+        token = _lang_var.set("uz")
+        try:
             result = BotDescriptionTemplates.bot_description()
             assert isinstance(result, str)
             assert len(result) > 0
+        finally:
+            _lang_var.reset(token)
 
     def test_bot_name(self) -> None:
         result = BotDescriptionTemplates.bot_name()
@@ -33,9 +37,10 @@ class TestBotDescriptionTemplates:
 
     @pytest.mark.parametrize("lang", ["ru", "uz"])
     def test_short_description(self, lang: str) -> None:
-        with patch("call_bot.i18n.get_settings") as mock:
-            mock.return_value.bot_lang = lang
+        token = _lang_var.set(lang)
+        try:
             result = BotDescriptionTemplates.short_description()
+        finally:
+            _lang_var.reset(token)
         assert isinstance(result, str)
         assert len(result) > 0
-

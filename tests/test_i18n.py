@@ -1,46 +1,54 @@
 """Tests for i18n helpers."""
 
-from unittest.mock import patch
-
 import pytest
 
-from call_bot.i18n import _plural_ru, _plural_uz, _t
+from libs.i18n import _lang_var, _plural_ru, _plural_uz, _t
 
 
 class TestT:
     def test_returns_ru_when_lang_ru(self) -> None:
-        with patch("call_bot.i18n.get_settings") as mock:
-            mock.return_value.bot_lang = "ru"
-            assert _t(ru="Привет", uz="Salom") == "Привет"
+        token = _lang_var.set("ru")
+        try:
+            assert _t(ru="Privet", uz="Salom") == "Privet"
+        finally:
+            _lang_var.reset(token)
 
     def test_returns_uz_when_lang_uz(self) -> None:
-        with patch("call_bot.i18n.get_settings") as mock:
-            mock.return_value.bot_lang = "uz"
-            assert _t(ru="Привет", uz="Salom") == "Salom"
+        token = _lang_var.set("uz")
+        try:
+            assert _t(ru="Privet", uz="Salom") == "Salom"
+        finally:
+            _lang_var.reset(token)
 
     def test_returns_uz_for_unknown_lang(self) -> None:
-        with patch("call_bot.i18n.get_settings") as mock:
-            mock.return_value.bot_lang = "en"
-            assert _t(ru="Привет", uz="Salom") == "Salom"
+        token = _lang_var.set("en")
+        try:
+            assert _t(ru="Privet", uz="Salom") == "Salom"
+        finally:
+            _lang_var.reset(token)
+
+    def test_default_is_ru(self) -> None:
+        # ContextVar default is "ru" — no set() needed
+        assert _t(ru="Privet", uz="Salom") == "Privet"
 
 
 class TestPluralRu:
     @pytest.mark.parametrize(
         ("n", "expected"),
         [
-            (1, "контакт"),
-            (2, "контакта"),
-            (5, "контактов"),
-            (11, "контактов"),
-            (21, "контакт"),
-            (22, "контакта"),
-            (25, "контактов"),
-            (111, "контактов"),
-            (121, "контакт"),
+            (1, "kontakt"),
+            (2, "kontakta"),
+            (5, "kontaktov"),
+            (11, "kontaktov"),
+            (21, "kontakt"),
+            (22, "kontakta"),
+            (25, "kontaktov"),
+            (111, "kontaktov"),
+            (121, "kontakt"),
         ],
     )
     def test_plural_forms(self, n: int, expected: str) -> None:
-        result = _plural_ru(n, one="контакт", few="контакта", many="контактов")
+        result = _plural_ru(n, one="kontakt", few="kontakta", many="kontaktov")
         assert result == expected
 
 

@@ -67,17 +67,6 @@ class TestSettings:
         s = Settings(_env_file=None)  # type: ignore[call-arg]
         assert s.debug is True
 
-    def test_bot_lang_defaults_to_ru(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        _env_vars(monkeypatch)
-        monkeypatch.delenv("BOT_LANG", raising=False)
-        s = Settings(_env_file=None)  # type: ignore[call-arg]
-        assert s.bot_lang == "ru"
-
-    def test_bot_lang_from_env(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        _env_vars(monkeypatch, BOT_LANG="uz")
-        s = Settings(_env_file=None)  # type: ignore[call-arg]
-        assert s.bot_lang == "uz"
-
     def test_redis_url_defaults(self, monkeypatch: pytest.MonkeyPatch) -> None:
         _env_vars(monkeypatch)
         monkeypatch.delenv("REDIS_URL", raising=False)

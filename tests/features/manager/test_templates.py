@@ -1,57 +1,66 @@
 """Tests for trainee feature templates."""
 
-from unittest.mock import patch
-
 import pytest
 
 from call_bot.features.trainee.templates import ManagerTemplates
+from libs.i18n import _lang_var
 
 
 class TestManagerTemplates:
     @pytest.mark.parametrize("lang", ["ru", "uz"])
     def test_no_access(self, lang: str) -> None:
-        settings = type("S", (), {"bot_lang": lang})()
-        with patch("call_bot.i18n.get_settings", return_value=settings):
+        token = _lang_var.set(lang)
+        try:
             result = ManagerTemplates.no_access()
+        finally:
+            _lang_var.reset(token)
         assert isinstance(result, str)
         assert len(result) > 0
 
     @pytest.mark.parametrize("lang", ["ru", "uz"])
     def test_deactivated(self, lang: str) -> None:
-        settings = type("S", (), {"bot_lang": lang})()
-        with patch("call_bot.i18n.get_settings", return_value=settings):
+        token = _lang_var.set(lang)
+        try:
             result = ManagerTemplates.deactivated()
+        finally:
+            _lang_var.reset(token)
         assert isinstance(result, str)
         assert len(result) > 0
 
     @pytest.mark.parametrize("lang", ["ru", "uz"])
     def test_text_only(self, lang: str) -> None:
-        settings = type("S", (), {"bot_lang": lang})()
-        with patch("call_bot.i18n.get_settings", return_value=settings):
+        token = _lang_var.set(lang)
+        try:
             result = ManagerTemplates.text_only()
+        finally:
+            _lang_var.reset(token)
         assert isinstance(result, str)
         assert len(result) > 0
 
     @pytest.mark.parametrize("lang", ["ru", "uz"])
     def test_batch_header(self, lang: str) -> None:
-        settings = type("S", (), {"bot_lang": lang})()
-        with patch("call_bot.i18n.get_settings", return_value=settings):
+        token = _lang_var.set(lang)
+        try:
             result = ManagerTemplates.batch_header(count=10, processed=3)
+        finally:
+            _lang_var.reset(token)
         assert "3" in result
         assert "10" in result
 
     @pytest.mark.parametrize("lang", ["ru", "uz"])
     def test_batch_empty(self, lang: str) -> None:
-        settings = type("S", (), {"bot_lang": lang})()
-        with patch("call_bot.i18n.get_settings", return_value=settings):
+        token = _lang_var.set(lang)
+        try:
             result = ManagerTemplates.batch_empty()
+        finally:
+            _lang_var.reset(token)
         assert isinstance(result, str)
         assert len(result) > 0
 
     @pytest.mark.parametrize("lang", ["ru", "uz"])
     def test_contact_card_minimal(self, lang: str) -> None:
-        settings = type("S", (), {"bot_lang": lang})()
-        with patch("call_bot.i18n.get_settings", return_value=settings):
+        token = _lang_var.set(lang)
+        try:
             result = ManagerTemplates.contact_card(
                 phone="+998901234567",
                 name=None,
@@ -63,12 +72,14 @@ class TestManagerTemplates:
                 cesarean_count=None,
                 blood_type=None,
             )
+        finally:
+            _lang_var.reset(token)
         assert "+998901234567" in result
 
     @pytest.mark.parametrize("lang", ["ru", "uz"])
     def test_contact_card_full(self, lang: str) -> None:
-        settings = type("S", (), {"bot_lang": lang})()
-        with patch("call_bot.i18n.get_settings", return_value=settings):
+        token = _lang_var.set(lang)
+        try:
             result = ManagerTemplates.contact_card(
                 phone="+998901234567",
                 name="Anna",
@@ -80,40 +91,48 @@ class TestManagerTemplates:
                 cesarean_count="1",
                 blood_type="II+",
             )
+        finally:
+            _lang_var.reset(token)
         assert "+998901234567" in result
         assert "Anna" in result
 
     @pytest.mark.parametrize("lang", ["ru", "uz"])
     def test_call_initiated(self, lang: str) -> None:
-        settings = type("S", (), {"bot_lang": lang})()
-        with patch("call_bot.i18n.get_settings", return_value=settings):
+        token = _lang_var.set(lang)
+        try:
             result = ManagerTemplates.call_initiated()
+        finally:
+            _lang_var.reset(token)
         assert isinstance(result, str)
         assert len(result) > 0
 
     @pytest.mark.parametrize("lang", ["ru", "uz"])
     def test_call_error_no_sip(self, lang: str) -> None:
-        settings = type("S", (), {"bot_lang": lang})()
-        with patch("call_bot.i18n.get_settings", return_value=settings):
+        token = _lang_var.set(lang)
+        try:
             result = ManagerTemplates.call_error_no_sip()
+        finally:
+            _lang_var.reset(token)
         assert isinstance(result, str)
         assert len(result) > 0
 
     @pytest.mark.parametrize("lang", ["ru", "uz"])
     def test_help_instruction(self, lang: str) -> None:
-        settings = type("S", (), {"bot_lang": lang})()
-        with patch("call_bot.i18n.get_settings", return_value=settings):
+        token = _lang_var.set(lang)
+        try:
             result = ManagerTemplates.help_instruction()
+        finally:
+            _lang_var.reset(token)
         assert isinstance(result, str)
         assert "/start" in result
 
 
 class TestStatusIcon:
     def test_none_returns_white_square(self) -> None:
-        assert ManagerTemplates.status_icon(None) == "⬜"
+        assert ManagerTemplates.status_icon(None) == "\u2b1c"
 
     def test_answer_returns_check(self) -> None:
-        assert ManagerTemplates.status_icon("ANSWER") == "✅"
+        assert ManagerTemplates.status_icon("ANSWER") == "\u2705"
 
     def test_busy_retry_0_returns_retry(self) -> None:
         assert ManagerTemplates.status_icon("BUSY", retry_count=0) == "\U0001f504"
@@ -164,33 +183,41 @@ class TestPhase25Templates:
 
     @pytest.mark.parametrize("lang", ["ru", "uz"])
     def test_start_blocked(self, lang: str) -> None:
-        settings = type("S", (), {"bot_lang": lang})()
-        with patch("call_bot.i18n.get_settings", return_value=settings):
+        token = _lang_var.set(lang)
+        try:
             result = ManagerTemplates.start_blocked()
+        finally:
+            _lang_var.reset(token)
         assert isinstance(result, str)
         assert len(result) > 0
 
     @pytest.mark.parametrize("lang", ["ru", "uz"])
     def test_call_in_progress(self, lang: str) -> None:
-        settings = type("S", (), {"bot_lang": lang})()
-        with patch("call_bot.i18n.get_settings", return_value=settings):
+        token = _lang_var.set(lang)
+        try:
             result = ManagerTemplates.call_in_progress()
+        finally:
+            _lang_var.reset(token)
         assert isinstance(result, str)
         assert len(result) > 0
 
     @pytest.mark.parametrize("lang", ["ru", "uz"])
     def test_contact_not_found(self, lang: str) -> None:
-        settings = type("S", (), {"bot_lang": lang})()
-        with patch("call_bot.i18n.get_settings", return_value=settings):
+        token = _lang_var.set(lang)
+        try:
             result = ManagerTemplates.contact_not_found()
+        finally:
+            _lang_var.reset(token)
         assert isinstance(result, str)
         assert len(result) > 0
 
     @pytest.mark.parametrize("lang", ["ru", "uz"])
     def test_btn_understood(self, lang: str) -> None:
-        settings = type("S", (), {"bot_lang": lang})()
-        with patch("call_bot.i18n.get_settings", return_value=settings):
+        token = _lang_var.set(lang)
+        try:
             result = ManagerTemplates.btn_understood()
+        finally:
+            _lang_var.reset(token)
         assert isinstance(result, str)
         assert len(result) > 0
 
