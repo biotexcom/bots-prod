@@ -54,8 +54,11 @@ Full phase history: `git log --oneline`. Completed phases: 17–28.
 - Fix `NO_ANSWER` → `NOANSWER` в `test_new_batch_after_all_processed_via_webhook`
 Существующие тесты: добавить недостающие assert на кнопки и текст (assert_last_bot_message_has_NO_button)
 ### Rules to update after Phase 28.A
-- `project-structure.md` — update `types.py` description (add TypedDicts)
+- `project-structure.md` — update `types.py` description (add TypedDicts: ContactCardData, BatchListData)
 - `handlers.md` #4 — mark as implemented for trainee getters
+- `handlers.md` #19 — document: `when=` widget keys must match TypedDict, add retry button text logic
+- `templates.md` — document Unitalk state mapping (ANSWER/NOANSWER/BUSY/FAIL), rename cancel→fail
+- `testing.md` #13 — add: scenario tests must check exact text + all buttons (present AND absent)
 ### After all Unitalk phases: update CLAUDE.md
 - Remove completed items from "Upcoming priorities" (Unitalk, batch lock, circular calling, manager separation)
 ## Phase 28 (done: 83b7563) — Retry + Error UX + Error Notifications
