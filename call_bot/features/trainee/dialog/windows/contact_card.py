@@ -7,7 +7,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery
 from aiogram_dialog import DialogManager
 from aiogram_dialog.widgets.kbd import Button, SwitchTo
-from aiogram_dialog.widgets.text import Const
+from aiogram_dialog.widgets.text import Const, Format
 from dishka.integrations.aiogram_dialog import FromDishka, inject
 
 from call_bot.config import Settings
@@ -21,7 +21,7 @@ from call_bot.errors import (
 )
 from call_bot.features.trainee.states import ManagerSG
 from call_bot.features.trainee.templates import ManagerTemplates
-from call_bot.features.trainee.types import BatchEntry
+from call_bot.features.trainee.types import BatchEntry, ContactCardData
 from call_bot.repositories.protocols import ContactByIdReader
 from call_bot.services.protocols import (
     CallInitiator,
@@ -30,8 +30,8 @@ from call_bot.services.protocols import (
 
 logger = structlog.get_logger(__name__)
 
-_RETRYABLE_STATES = frozenset({"BUSY", "NO_ANSWER", "CANCEL"})
-_MAX_RETRIES = 2
+_RETRYABLE_STATES = frozenset({"BUSY", "NOANSWER", "FAIL"})
+_MAX_RETRIES = 1
 
 
 # --- Getter ---
@@ -45,7 +45,7 @@ async def contact_card_getter_impl(
     result_store: WebhookResultConsumer,
     telegram_id: int,
     now: float | None = None,
-) -> dict[str, object]:
+) -> ContactCardData:
     """Load contact by id and determine card state (pure logic).
 
     Card states (determined by batch entry flags):
@@ -69,6 +69,7 @@ async def contact_card_getter_impl(
             "show_retry": False,
             "is_calling": False,
             "show_back": True,
+            "call_btn_text": "",
         }
 
     # Merge pending webhook results
@@ -128,12 +129,20 @@ async def contact_card_getter_impl(
             "is_calling": False,
             "show_back": True,
             "result_text": result_text,
+            "call_btn_text": "",
         }
 
     # ERROR state (SIP error written by on_call, no webhook result yet)
     if call_error is not None and unitalk_state is None:
         error_text = ManagerTemplates.call_error_text(call_error)
         show_call = call_error != "wrong_phone"
+        btn_text = ""
+        if show_call:
+            btn_text = (
+                ManagerTemplates.btn_retry_call()
+                if retry_count > 0
+                else ManagerTemplates.btn_call()
+            )
         return {
             "contact_id": contact.id,
             "phone": contact.phone,
@@ -145,6 +154,7 @@ async def contact_card_getter_impl(
             "show_retry": False,
             "is_calling": False,
             "show_back": True,
+            "call_btn_text": btn_text,
         }
 
     # CALLING state (call_initiated_at set, waiting for result)
@@ -160,9 +170,15 @@ async def contact_card_getter_impl(
             "is_calling": True,
             "show_back": False,
             "calling_text": ManagerTemplates.call_in_progress(),
+            "call_btn_text": "",
         }
 
     # INITIAL state -- show call button
+    btn_text = (
+        ManagerTemplates.btn_retry_call()
+        if retry_count > 0
+        else ManagerTemplates.btn_call()
+    )
     return {
         "contact_id": contact.id,
         "phone": contact.phone,
@@ -173,6 +189,7 @@ async def contact_card_getter_impl(
         "show_retry": False,
         "is_calling": False,
         "show_back": True,
+        "call_btn_text": btn_text,
     }
 
 
@@ -182,7 +199,7 @@ async def contact_card_getter(
     reader: FromDishka[ContactByIdReader],
     result_store: FromDishka[WebhookResultConsumer],
     **_kwargs: object,
-) -> dict[str, object]:
+) -> ContactCardData:
     """DI-wired getter for aiogram-dialog Window."""
     contact_id: int = dialog_manager.dialog_data["contact_id"]
     batch: list[BatchEntry] = dialog_manager.dialog_data["batch"]
@@ -356,7 +373,7 @@ async def on_retry(
 
 
 CALL_BUTTON = Button(
-    text=Const(ManagerTemplates.btn_call()),
+    text=Format("{call_btn_text}"),
     id="call",
     on_click=on_call,
     when="show_call",

@@ -2,7 +2,6 @@
 
 import time
 from datetime import UTC, datetime
-from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -20,6 +19,7 @@ from call_bot.features.trainee.dialog.windows.contact_card import (
     contact_card_getter_impl,
     on_call_impl,
 )
+from call_bot.features.trainee.templates import ManagerTemplates
 from call_bot.features.trainee.types import BatchEntry
 from call_bot.models.contact import Contact
 from call_bot.services.protocols import CallInitiator
@@ -80,7 +80,7 @@ class TestContactCardGetterInitialState:
         reader.get_by_id.return_value = _make_contact()
         batch: list[BatchEntry] = [{"contact_id": 42, "unitalk_state": None}]
 
-        result: dict[str, Any] = await contact_card_getter_impl(
+        result = await contact_card_getter_impl(
             contact_id=42,
             reader=reader,
             batch=batch,
@@ -88,7 +88,6 @@ class TestContactCardGetterInitialState:
             telegram_id=111,
         )
 
-        assert "card_text" in result
         assert "+79001234567" in result["card_text"]
         assert "Anna" in result["card_text"]
 
@@ -107,7 +106,7 @@ class TestContactCardGetterInitialState:
         )
         batch: list[BatchEntry] = [{"contact_id": 42, "unitalk_state": None}]
 
-        result: dict[str, Any] = await contact_card_getter_impl(
+        result = await contact_card_getter_impl(
             contact_id=42,
             reader=reader,
             batch=batch,
@@ -243,7 +242,7 @@ class TestContactCardGetterDoneReached:
 
 
 class TestContactCardGetterDoneRetry:
-    """DONE_RETRY: BUSY/NO_ANSWER/CANCEL with retry_count < 2."""
+    """DONE_RETRY: BUSY/NOANSWER/FAIL with retry_count < 1."""
 
     @pytest.mark.asyncio
     async def test_busy_shows_retry_button(self) -> None:
@@ -263,11 +262,11 @@ class TestContactCardGetterDoneRetry:
         assert result["show_retry"] is True
 
     @pytest.mark.asyncio
-    async def test_no_answer_shows_retry(self) -> None:
+    async def test_noanswer_retry_0_shows_retry(self) -> None:
         reader = AsyncMock()
         reader.get_by_id.return_value = _make_contact()
         batch: list[BatchEntry] = [
-            {"contact_id": 42, "unitalk_state": "NO_ANSWER", "retry_count": 1},
+            {"contact_id": 42, "unitalk_state": "NOANSWER", "retry_count": 0},
         ]
         result = await contact_card_getter_impl(
             contact_id=42,
@@ -279,11 +278,27 @@ class TestContactCardGetterDoneRetry:
         assert result["show_retry"] is True
 
     @pytest.mark.asyncio
-    async def test_cancel_shows_retry(self) -> None:
+    async def test_noanswer_retry_1_hides_retry(self) -> None:
         reader = AsyncMock()
         reader.get_by_id.return_value = _make_contact()
         batch: list[BatchEntry] = [
-            {"contact_id": 42, "unitalk_state": "CANCEL", "retry_count": 0},
+            {"contact_id": 42, "unitalk_state": "NOANSWER", "retry_count": 1},
+        ]
+        result = await contact_card_getter_impl(
+            contact_id=42,
+            reader=reader,
+            batch=batch,
+            result_store=_empty_store(),
+            telegram_id=111,
+        )
+        assert result["show_retry"] is False
+
+    @pytest.mark.asyncio
+    async def test_fail_shows_retry(self) -> None:
+        reader = AsyncMock()
+        reader.get_by_id.return_value = _make_contact()
+        batch: list[BatchEntry] = [
+            {"contact_id": 42, "unitalk_state": "FAIL", "retry_count": 0},
         ]
         result = await contact_card_getter_impl(
             contact_id=42,
@@ -299,7 +314,7 @@ class TestContactCardGetterDoneRetry:
         reader = AsyncMock()
         reader.get_by_id.return_value = _make_contact()
         batch: list[BatchEntry] = [
-            {"contact_id": 42, "unitalk_state": "BUSY", "retry_count": 2},
+            {"contact_id": 42, "unitalk_state": "BUSY", "retry_count": 1},
         ]
         result = await contact_card_getter_impl(
             contact_id=42,
@@ -748,3 +763,93 @@ class TestContactCardGetterRedisFailure:
         # Getter still works — falls back to empty results
         assert result["show_call"] is True
         assert result["contact_id"] == 42
+
+
+class TestContactCardButtonText:
+    """call_btn_text: 'Call' on first attempt, 'Retry call' after retry."""
+
+    @pytest.mark.asyncio
+    async def test_initial_first_call_shows_call_text(self) -> None:
+        reader = AsyncMock()
+        reader.get_by_id.return_value = _make_contact()
+        batch: list[BatchEntry] = [{"contact_id": 42, "unitalk_state": None}]
+
+        result = await contact_card_getter_impl(
+            contact_id=42,
+            reader=reader,
+            batch=batch,
+            result_store=_empty_store(),
+            telegram_id=111,
+        )
+
+        assert result["call_btn_text"] == ManagerTemplates.btn_call()
+
+    @pytest.mark.asyncio
+    async def test_initial_after_retry_shows_retry_text(self) -> None:
+        reader = AsyncMock()
+        reader.get_by_id.return_value = _make_contact()
+        batch: list[BatchEntry] = [
+            {"contact_id": 42, "unitalk_state": None, "retry_count": 1},
+        ]
+
+        result = await contact_card_getter_impl(
+            contact_id=42,
+            reader=reader,
+            batch=batch,
+            result_store=_empty_store(),
+            telegram_id=111,
+        )
+
+        assert result["call_btn_text"] == ManagerTemplates.btn_retry_call()
+
+    @pytest.mark.asyncio
+    async def test_done_state_has_empty_btn_text(self) -> None:
+        reader = AsyncMock()
+        reader.get_by_id.return_value = _make_contact()
+        batch: list[BatchEntry] = [
+            {"contact_id": 42, "unitalk_state": "ANSWER", "seconds_talk": 10},
+        ]
+
+        result = await contact_card_getter_impl(
+            contact_id=42,
+            reader=reader,
+            batch=batch,
+            result_store=_empty_store(),
+            telegram_id=111,
+        )
+
+        assert result["call_btn_text"] == ""
+
+    @pytest.mark.asyncio
+    async def test_calling_state_has_empty_btn_text(self) -> None:
+        reader = AsyncMock()
+        reader.get_by_id.return_value = _make_contact()
+        batch: list[BatchEntry] = [
+            {"contact_id": 42, "unitalk_state": None, "call_initiated_at": 1234.0},
+        ]
+
+        result = await contact_card_getter_impl(
+            contact_id=42,
+            reader=reader,
+            batch=batch,
+            result_store=_empty_store(),
+            telegram_id=111,
+        )
+
+        assert result["call_btn_text"] == ""
+
+    @pytest.mark.asyncio
+    async def test_not_found_has_empty_btn_text(self) -> None:
+        reader = AsyncMock()
+        reader.get_by_id.side_effect = ContactNotFoundError(contact_id=42)
+        batch: list[BatchEntry] = [{"contact_id": 42, "unitalk_state": None}]
+
+        result = await contact_card_getter_impl(
+            contact_id=42,
+            reader=reader,
+            batch=batch,
+            result_store=_empty_store(),
+            telegram_id=111,
+        )
+
+        assert result["call_btn_text"] == ""

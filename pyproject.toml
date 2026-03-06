@@ -34,6 +34,7 @@ dev = [
     "python-dotenv>=1.1.0",
     "types-cachetools>=6.2.0.20251022",
     "pyngrok>=6.2.0",
+    "pytest-testmon>=2.2.0",
 ]
 
 [tool.ruff]
@@ -70,3 +71,4 @@ testpaths = ["tests"]
 [tool.mutmut]
 paths_to_mutate = "call_bot/"
 tests_dir = "tests/"
+runner = "python -m pytest --testmon -x -q --tb=no"

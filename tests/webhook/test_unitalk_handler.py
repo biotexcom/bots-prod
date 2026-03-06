@@ -113,7 +113,7 @@ class TestCallEndProcessing:
         app = _make_app(result_store=store)
         payload = {
             **VALID_PAYLOAD,
-            "call": {**VALID_PAYLOAD["call"], "state": "NO_ANSWER"},
+            "call": {**VALID_PAYLOAD["call"], "state": "NOANSWER"},
         }
         async with TestClient(TestServer(app)) as client:
             resp = await client.post(
@@ -122,9 +122,7 @@ class TestCallEndProcessing:
                 headers={"X-Webhook-Secret": SECRET},
             )
             assert resp.status == 200
-            assert (
-                store.store_result.call_args.kwargs["unitalk_state"] == "NO_ANSWER"
-            )
+            assert store.store_result.call_args.kwargs["unitalk_state"] == "NOANSWER"
 
     @pytest.mark.asyncio
     async def test_triggers_bg_update(self) -> None:

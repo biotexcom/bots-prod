@@ -50,6 +50,7 @@ def create_router() -> Router:
         tracker = FSMMessageTracker(state)
 
         if not file_name.lower().endswith(".csv"):
+            await tracker.track(message.message_id)
             await tracker.send_and_track(
                 message.bot,
                 message.chat.id,

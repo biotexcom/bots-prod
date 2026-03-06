@@ -139,7 +139,7 @@ class TestBatchListGetterFromFSM:
             "batch": [
                 {"contact_id": 10, "unitalk_state": None},
                 {"contact_id": 11, "unitalk_state": "ANSWER"},
-                {"contact_id": 12, "unitalk_state": "NO_ANSWER"},
+                {"contact_id": 12, "unitalk_state": "NOANSWER"},
             ],
             "last_contact_id": 12,
         }
@@ -157,14 +157,14 @@ class TestBatchListGetterFromFSM:
         displays = [c["display"] for c in contacts]
         assert "\u2b1c" in displays[0]  # ⬜
         assert "\u2705" in displays[1]  # ✅
-        assert "\U0001f4f5" in displays[2]  # 📵
+        assert "\U0001f504" in displays[2]  # 🔄 (NOANSWER, retry_count=0)
 
     @pytest.mark.asyncio
-    async def test_all_processed_true_when_all_have_state(self) -> None:
+    async def test_all_processed_true_when_all_final(self) -> None:
         dialog_data: dict[str, Any] = {
             "batch": [
                 {"contact_id": 10, "unitalk_state": "ANSWER"},
-                {"contact_id": 11, "unitalk_state": "NO_ANSWER"},
+                {"contact_id": 11, "unitalk_state": "NOANSWER", "retry_count": 1},
             ],
             "last_contact_id": 11,
         }
@@ -179,6 +179,27 @@ class TestBatchListGetterFromFSM:
         )
 
         assert result["all_processed"] is True
+
+    @pytest.mark.asyncio
+    async def test_all_processed_false_when_retryable_not_retried(self) -> None:
+        dialog_data: dict[str, Any] = {
+            "batch": [
+                {"contact_id": 10, "unitalk_state": "ANSWER"},
+                {"contact_id": 11, "unitalk_state": "NOANSWER", "retry_count": 0},
+            ],
+            "last_contact_id": 11,
+        }
+
+        result = await batch_list_getter_impl(
+            batch_service=AsyncMock(),
+            manager_reader=AsyncMock(),
+            manager=_make_manager(),
+            dialog_data=dialog_data,
+            result_store=_empty_store(),
+            telegram_id=111,
+        )
+
+        assert result["all_processed"] is False
 
     @pytest.mark.asyncio
     async def test_all_processed_false_when_some_pending(self) -> None:
@@ -401,3 +422,107 @@ class TestOnContactSelected:
 
         assert dialog_manager.dialog_data["contact_id"] == 42
         dialog_manager.switch_to.assert_awaited_once()
+
+
+class TestProcessedCount:
+    """Processed count uses _is_processed: only final states count."""
+
+    @pytest.mark.asyncio
+    async def test_noanswer_retry_0_not_processed(self) -> None:
+        dialog_data: dict[str, Any] = {
+            "batch": [
+                {"contact_id": 10, "unitalk_state": "NOANSWER", "retry_count": 0},
+            ],
+            "last_contact_id": 10,
+        }
+
+        result = await batch_list_getter_impl(
+            batch_service=AsyncMock(),
+            manager_reader=AsyncMock(),
+            manager=_make_manager(),
+            dialog_data=dialog_data,
+            result_store=_empty_store(),
+            telegram_id=111,
+        )
+
+        assert "0/1" in result["batch_header"]
+
+    @pytest.mark.asyncio
+    async def test_noanswer_retry_1_is_processed(self) -> None:
+        dialog_data: dict[str, Any] = {
+            "batch": [
+                {"contact_id": 10, "unitalk_state": "NOANSWER", "retry_count": 1},
+            ],
+            "last_contact_id": 10,
+        }
+
+        result = await batch_list_getter_impl(
+            batch_service=AsyncMock(),
+            manager_reader=AsyncMock(),
+            manager=_make_manager(),
+            dialog_data=dialog_data,
+            result_store=_empty_store(),
+            telegram_id=111,
+        )
+
+        assert "1/1" in result["batch_header"]
+
+    @pytest.mark.asyncio
+    async def test_answer_is_processed(self) -> None:
+        dialog_data: dict[str, Any] = {
+            "batch": [
+                {"contact_id": 10, "unitalk_state": "ANSWER"},
+            ],
+            "last_contact_id": 10,
+        }
+
+        result = await batch_list_getter_impl(
+            batch_service=AsyncMock(),
+            manager_reader=AsyncMock(),
+            manager=_make_manager(),
+            dialog_data=dialog_data,
+            result_store=_empty_store(),
+            telegram_id=111,
+        )
+
+        assert "1/1" in result["batch_header"]
+
+    @pytest.mark.asyncio
+    async def test_wrong_phone_is_processed(self) -> None:
+        dialog_data: dict[str, Any] = {
+            "batch": [
+                {"contact_id": 10, "unitalk_state": "WRONG_PHONE"},
+            ],
+            "last_contact_id": 10,
+        }
+
+        result = await batch_list_getter_impl(
+            batch_service=AsyncMock(),
+            manager_reader=AsyncMock(),
+            manager=_make_manager(),
+            dialog_data=dialog_data,
+            result_store=_empty_store(),
+            telegram_id=111,
+        )
+
+        assert "1/1" in result["batch_header"]
+
+    @pytest.mark.asyncio
+    async def test_none_not_processed(self) -> None:
+        dialog_data: dict[str, Any] = {
+            "batch": [
+                {"contact_id": 10, "unitalk_state": None},
+            ],
+            "last_contact_id": 10,
+        }
+
+        result = await batch_list_getter_impl(
+            batch_service=AsyncMock(),
+            manager_reader=AsyncMock(),
+            manager=_make_manager(),
+            dialog_data=dialog_data,
+            result_store=_empty_store(),
+            telegram_id=111,
+        )
+
+        assert "0/1" in result["batch_header"]

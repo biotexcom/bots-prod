@@ -115,11 +115,11 @@ class TestStatusIcon:
     def test_answer_returns_check(self) -> None:
         assert ManagerTemplates.status_icon("ANSWER") == "✅"
 
-    def test_busy_returns_check(self) -> None:
-        assert ManagerTemplates.status_icon("BUSY") == "✅"
+    def test_busy_retry_0_returns_retry(self) -> None:
+        assert ManagerTemplates.status_icon("BUSY", retry_count=0) == "\U0001f504"
 
-    def test_no_answer_returns_phone_off(self) -> None:
-        assert ManagerTemplates.status_icon("NO_ANSWER") == "\U0001f4f5"
+    def test_noanswer_retry_0_returns_retry(self) -> None:
+        assert ManagerTemplates.status_icon("NOANSWER", retry_count=0) == "\U0001f504"
 
     def test_unknown_returns_phone_off(self) -> None:
         assert ManagerTemplates.status_icon("something_else") == "\U0001f4f5"
@@ -142,8 +142,8 @@ class TestCallResultTemplates:
         text = ManagerTemplates.call_result_no_answer()
         assert text  # non-empty
 
-    def test_call_result_cancel(self) -> None:
-        text = ManagerTemplates.call_result_cancel()
+    def test_call_result_fail(self) -> None:
+        text = ManagerTemplates.call_result_fail()
         assert text  # non-empty
 
     def test_call_result_unknown(self) -> None:
@@ -151,15 +151,11 @@ class TestCallResultTemplates:
         assert text  # non-empty
 
     def test_call_result_text_answer(self) -> None:
-        text = ManagerTemplates.call_result_text(
-            unitalk_state="ANSWER", seconds_talk=9
-        )
+        text = ManagerTemplates.call_result_text(unitalk_state="ANSWER", seconds_talk=9)
         assert "9" in text
 
     def test_call_result_text_busy(self) -> None:
-        text = ManagerTemplates.call_result_text(
-            unitalk_state="BUSY", seconds_talk=0
-        )
+        text = ManagerTemplates.call_result_text(unitalk_state="BUSY", seconds_talk=0)
         assert text
 
 

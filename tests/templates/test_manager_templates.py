@@ -1,4 +1,4 @@
-"""Tests for ManagerTemplates — Phase 27 unitalk_state texts."""
+"""Tests for ManagerTemplates — unitalk_state texts + status icons."""
 
 from call_bot.features.trainee.templates import ManagerTemplates
 
@@ -15,14 +15,14 @@ class TestCallResultTexts:
         text = ManagerTemplates.call_result_text(unitalk_state="BUSY", seconds_talk=0)
         assert len(text) > 0
 
-    def test_result_no_answer(self) -> None:
+    def test_result_noanswer(self) -> None:
         text = ManagerTemplates.call_result_text(
-            unitalk_state="NO_ANSWER", seconds_talk=0
+            unitalk_state="NOANSWER", seconds_talk=0
         )
         assert len(text) > 0
 
-    def test_result_cancel(self) -> None:
-        text = ManagerTemplates.call_result_text(unitalk_state="CANCEL", seconds_talk=0)
+    def test_result_fail(self) -> None:
+        text = ManagerTemplates.call_result_text(unitalk_state="FAIL", seconds_talk=0)
         assert len(text) > 0
 
     def test_result_unknown(self) -> None:
@@ -39,14 +39,30 @@ class TestStatusIcon:
     def test_answer_is_check(self) -> None:
         assert ManagerTemplates.status_icon("ANSWER") == "\u2705"
 
-    def test_busy_is_check(self) -> None:
-        assert ManagerTemplates.status_icon("BUSY") == "\u2705"
+    def test_answer_ignores_retry_count(self) -> None:
+        assert ManagerTemplates.status_icon("ANSWER", retry_count=1) == "\u2705"
 
-    def test_no_answer_is_phone_off(self) -> None:
-        assert ManagerTemplates.status_icon("NO_ANSWER") == "\U0001f4f5"
+    def test_noanswer_retry_0_shows_retry_icon(self) -> None:
+        assert ManagerTemplates.status_icon("NOANSWER", retry_count=0) == "\U0001f504"
 
-    def test_cancel_is_phone_off(self) -> None:
-        assert ManagerTemplates.status_icon("CANCEL") == "\U0001f4f5"
+    def test_noanswer_retry_1_shows_unreached_icon(self) -> None:
+        assert ManagerTemplates.status_icon("NOANSWER", retry_count=1) == "\U0001f4f5"
+
+    def test_busy_retry_0_shows_retry_icon(self) -> None:
+        assert ManagerTemplates.status_icon("BUSY", retry_count=0) == "\U0001f504"
+
+    def test_busy_retry_1_shows_unreached_icon(self) -> None:
+        assert ManagerTemplates.status_icon("BUSY", retry_count=1) == "\U0001f4f5"
+
+    def test_fail_retry_0_shows_retry_icon(self) -> None:
+        assert ManagerTemplates.status_icon("FAIL", retry_count=0) == "\U0001f504"
+
+    def test_fail_retry_1_shows_unreached_icon(self) -> None:
+        assert ManagerTemplates.status_icon("FAIL", retry_count=1) == "\U0001f4f5"
+
+    def test_wrong_phone_shows_unreached(self) -> None:
+        icon = ManagerTemplates.status_icon("WRONG_PHONE", retry_count=0)
+        assert icon == "\U0001f4f5"
 
     def test_unknown_is_phone_off(self) -> None:
         assert ManagerTemplates.status_icon("WEIRD_STATE") == "\U0001f4f5"

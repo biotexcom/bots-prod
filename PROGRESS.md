@@ -202,3 +202,60 @@
 - Ruff clean, mypy clean (no new errors), bandit clean, vulture clean
 - Radon average A (2.18), no complexity issues
 - Commit: 83b7563
+
+## Phase 28.A: Fix Unitalk States + Retry Logic + TypedDict
+**Date:** 2026-03-06
+**Goal:** Fix wrong Unitalk state names (NO_ANSWER→NOANSWER, CANCEL→FAIL), reduce retry limit 2→1, fix "processed" count to require retry exhaustion, add TypedDicts for getter contracts, dynamic call button text, fix upload tracker bug.
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `call_bot/features/trainee/dialog/windows/contact_card.py` | `_RETRYABLE_STATES`: `NO_ANSWER`→`NOANSWER`, `CANCEL`→`FAIL`. `_MAX_RETRIES`: 2→1. Return type `ContactCardData` (was `dict[str, object]`). Added `call_btn_text` key to all 5 return dicts. CALL_BUTTON uses `Format("{call_btn_text}")` instead of `Const`. INITIAL state: `btn_retry_call()` if retry_count>0 else `btn_call()`. ERROR state: same logic when `show_call=True`. Import `Format` from aiogram-dialog |
+| `call_bot/features/trainee/dialog/windows/batch_list.py` | Return type `BatchListData` (was `dict[str, object]`). Added `_RETRYABLE_STATES` frozenset and `_is_processed(entry)` helper: contact processed only if ANSWER/WRONG_PHONE/unknown OR retryable with retry_count≥1. Passes `retry_count` to `status_icon()`. Import `BatchListData` from types |
+| `call_bot/features/trainee/templates.py` | Renamed `call_result_cancel()`→`call_result_fail()` with new text "Соединение не удалось". `call_result_text()`: `NO_ANSWER`→`NOANSWER`, `CANCEL`→`FAIL`, added `WRONG_PHONE`→`call_error_wrong_phone()`. `status_icon()` accepts `retry_count` kwarg: ANSWER→✅, retryable+retry=0→🔄, else→📵. BUSY no longer shows ✅ |
+| `call_bot/features/trainee/types.py` | Added `ContactCardData(TypedDict)` with 10 required + 2 NotRequired keys. Added `BatchListData(TypedDict)` with 4 required + 2 NotRequired keys. Updated `retry_count` comment: max 1 |
+| `call_bot/features/topic/handlers/upload.py` | Added `await tracker.track(message.message_id)` before non-CSV error response — fixes bug where user's file wasn't tracked for cleanup by "Clear" command |
+| `tests/mock_server/client.py` | Added `assert_last_bot_message_has_NO_button(text)` method for strict scenario tests |
+| `tests/features/test_contact_card.py` | All `NO_ANSWER`→`NOANSWER`, `CANCEL`→`FAIL`. Split `test_no_answer_shows_retry` into `test_noanswer_retry_0_shows_retry` + `test_noanswer_retry_1_hides_retry`. Retry limit test: retry_count 2→1. Added `TestContactCardButtonText` class (5 tests): call_btn_text for initial/retry/done/calling/not_found states. Removed unused `Any` import |
+| `tests/features/test_batch_list.py` | All `NO_ANSWER`→`NOANSWER`. Status icon test: 📵→🔄 for NOANSWER retry=0. Split `test_all_processed_true_when_all_have_state` into `test_all_processed_true_when_all_final` (retry_count=1) + `test_all_processed_false_when_retryable_not_retried` (retry_count=0). Added `TestProcessedCount` class (5 tests): NOANSWER retry=0/1, ANSWER, WRONG_PHONE, None |
+| `tests/templates/test_manager_templates.py` | Complete rewrite of `TestStatusIcon`: 11 tests covering retry_count parameter for all states (ANSWER, NOANSWER, BUSY, FAIL, WRONG_PHONE, unknown). `test_result_no_answer`→`test_result_noanswer`, `test_result_cancel`→`test_result_fail` |
+| `tests/features/test_retry_call.py` | `NO_ANSWER`→`NOANSWER`, `CANCEL`→`FAIL` |
+| `tests/features/manager/test_templates.py` | `test_busy_returns_check`→`test_busy_retry_0_returns_retry` (🔄). `test_no_answer_returns_phone_off`→`test_noanswer_retry_0_returns_retry`. `test_call_result_cancel`→`test_call_result_fail` |
+| `tests/services/test_webhook_result_store.py` | `NO_ANSWER`→`NOANSWER` (4 occurrences) |
+| `tests/webhook/test_unitalk_handler.py` | `NO_ANSWER`→`NOANSWER` (test payload + assertion) |
+| `tests/scenarios/test_manager_flow.py` | `NO_ANSWER`→`NOANSWER`. Fixed `test_new_batch_after_all_processed_via_webhook` (NOANSWER→ANSWER for both contacts — NOANSWER retry=0 is no longer processed). Added `TestManagerStrictScenarios` class (10 tests): CALLING state, ANSWER result, NOANSWER retry flow, NOANSWER retry limit, BUSY retry, FAIL retry, list icons, processed count progression, WRONG_PHONE, button text call vs retry |
+### How It Works
+**A. Correct Unitalk state names:**
+- Code now matches real Unitalk API: `NOANSWER` (was `NO_ANSWER`), `FAIL` (was `CANCEL`)
+- Webhook stores raw `payload.call.state` → states now actually match `_RETRYABLE_STATES`
+**B. Retry limit = 1:**
+- `_MAX_RETRIES = 1` → trainee can call max 2 times (initial + 1 retry)
+- `show_retry = unitalk_state in _RETRYABLE_STATES and retry_count < 1`
+**C. Processed count = final states only:**
+- `_is_processed(entry)`: returns True for ANSWER, WRONG_PHONE, unknown, or retryable with retry_count≥1
+- Contact with NOANSWER/BUSY/FAIL and retry_count=0 is NOT processed (needs retry)
+**D. Status icons reflect retry state:**
+- ⬜ not called, ✅ ANSWER, 🔄 retryable+retry=0 (needs retry), 📵 retry exhausted/WRONG_PHONE/unknown
+**E. Dynamic call button text:**
+- `Format("{call_btn_text}")` replaces `Const(btn_call())` on CALL_BUTTON widget
+- First call: "📞 Позвонить", after retry reset: "🔄 Перезвонить"
+**F. TypedDict contracts:**
+- `ContactCardData`: 10 required + 2 NotRequired keys — compile-time key checking for getter ↔ widget sync
+- `BatchListData`: 4 required + 2 NotRequired keys
+**G. Upload tracker bugfix:**
+- Non-CSV file message now tracked before error response → deleted by "Clear" command
+**H. WRONG_PHONE display fix:**
+- `call_result_text("WRONG_PHONE")` now returns "⚠️ Номер неверный" instead of generic "📵 Не дозвонилась"
+### Bugs Found and Fixed
+| Bug | Problem | Fix |
+|-----|---------|-----|
+| WRONG_PHONE display | `on_call` sets `unitalk_state="WRONG_PHONE"` → DONE branch catches it → shows generic "Не дозвонилась" instead of "Номер неверный" | Added `WRONG_PHONE` case to `call_result_text()` → returns `call_error_wrong_phone()` |
+| Upload tracker | Non-CSV file not tracked → not deleted by "Clear" | Added `tracker.track(message.message_id)` before error response |
+### Rules to Update
+- `project-structure.md` — update `types.py` description (add ContactCardData, BatchListData)
+- `handlers.md` #4 — mark TypedDict for trainee getters as implemented
+- `handlers.md` #19 — document `when=` keys match TypedDict, retry button text via Format
+- `templates.md` — document Unitalk state mapping (ANSWER/NOANSWER/BUSY/FAIL/WRONG_PHONE)
+- `testing.md` #13 — add: scenario tests must check exact text + all buttons (present AND absent)
+### Test Results
+- **608 tests pass** (10 strict scenarios, 5 button text, 5 processed count, 2 retry split, 11 status icon = 33 new/rewritten tests)
+- Ruff clean, mypy clean (no new errors)

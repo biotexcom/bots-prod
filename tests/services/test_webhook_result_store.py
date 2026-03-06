@@ -44,11 +44,11 @@ class TestStoreResult:
     @pytest.mark.asyncio
     async def test_multiple_contacts(self, store: WebhookResultStore) -> None:
         await store.store_result(111, 42, "ANSWER", 9)
-        await store.store_result(111, 43, "NO_ANSWER", 0)
+        await store.store_result(111, 43, "NOANSWER", 0)
         results = await store.consume_results(111)
         assert len(results) == 2
         assert results[42].unitalk_state == "ANSWER"
-        assert results[43].unitalk_state == "NO_ANSWER"
+        assert results[43].unitalk_state == "NOANSWER"
 
     @pytest.mark.asyncio
     async def test_empty_when_no_results(self, store: WebhookResultStore) -> None:
@@ -56,22 +56,20 @@ class TestStoreResult:
         assert results == {}
 
     @pytest.mark.asyncio
-    async def test_different_managers_isolated(
-        self, store: WebhookResultStore
-    ) -> None:
+    async def test_different_managers_isolated(self, store: WebhookResultStore) -> None:
         await store.store_result(111, 42, "ANSWER", 9)
-        await store.store_result(222, 42, "NO_ANSWER", 0)
+        await store.store_result(222, 42, "NOANSWER", 0)
         r1 = await store.consume_results(111)
         r2 = await store.consume_results(222)
         assert r1[42].unitalk_state == "ANSWER"
-        assert r2[42].unitalk_state == "NO_ANSWER"
+        assert r2[42].unitalk_state == "NOANSWER"
 
 
 class TestConsumeResults:
     @pytest.mark.asyncio
     async def test_returns_and_deletes_all(self, store: WebhookResultStore) -> None:
         await store.store_result(111, 42, "ANSWER", 9)
-        await store.store_result(111, 43, "NO_ANSWER", 0)
+        await store.store_result(111, 43, "NOANSWER", 0)
         results = await store.consume_results(111)
         assert len(results) == 2
         # Verify deleted

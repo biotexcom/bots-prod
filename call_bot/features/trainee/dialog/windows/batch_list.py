@@ -14,7 +14,7 @@ from dishka.integrations.aiogram_dialog import FromDishka, inject
 from call_bot.errors import BatchExhaustedError
 from call_bot.features.trainee.states import ManagerSG
 from call_bot.features.trainee.templates import ManagerTemplates
-from call_bot.features.trainee.types import BatchEntry
+from call_bot.features.trainee.types import BatchEntry, BatchListData
 from call_bot.models.enums import ManagerRole
 from call_bot.models.manager import Manager
 from call_bot.repositories.protocols import ManagerRoleReader
@@ -22,8 +22,20 @@ from call_bot.services.protocols import BatchFetcher, WebhookResultConsumer
 
 logger = structlog.get_logger(__name__)
 
+_RETRYABLE_STATES = frozenset({"BUSY", "NOANSWER", "FAIL"})
 
-def _empty_batch() -> dict[str, object]:
+
+def _is_processed(entry: BatchEntry) -> bool:
+    """Contact is processed when no more calls will be made."""
+    state = entry.get("unitalk_state")
+    if state is None:
+        return False
+    if state in _RETRYABLE_STATES:
+        return entry.get("retry_count", 0) >= 1
+    return True  # ANSWER, WRONG_PHONE, unknown states
+
+
+def _empty_batch() -> BatchListData:
     """Return getter dict for an empty/exhausted batch."""
     return {
         "contacts": [],
@@ -42,7 +54,7 @@ async def batch_list_getter_impl(
     dialog_data: dict[str, Any],
     result_store: WebhookResultConsumer,
     telegram_id: int,
-) -> dict[str, object]:
+) -> BatchListData:
     """Load batch from FSM or fetch first batch from DB."""
     batch: list[BatchEntry] | None = dialog_data.get("batch")
 
@@ -91,11 +103,19 @@ async def batch_list_getter_impl(
     items = [
         {
             "id": entry["contact_id"],
-            "display": f"{ManagerTemplates.status_icon(entry['unitalk_state'])} {i}",
+            "display": (
+                f"{
+                    ManagerTemplates.status_icon(
+                        entry['unitalk_state'],
+                        retry_count=entry.get('retry_count', 0),
+                    )
+                }"
+                f" {i}"
+            ),
         }
         for i, entry in enumerate(batch, 1)
     ]
-    processed = sum(1 for e in batch if e["unitalk_state"] is not None)
+    processed = sum(1 for e in batch if _is_processed(e))
     all_processed = processed == len(batch)
     return {
         "contacts": items,
@@ -115,7 +135,7 @@ async def batch_list_getter(
     result_store: FromDishka[WebhookResultConsumer],
     dialog_manager: DialogManager,
     **_kwargs: object,
-) -> dict[str, object]:
+) -> BatchListData:
     """DI-wired getter for aiogram-dialog Window."""
     # Restore saved batch from FSM (persisted across /start RESET_STACK)
     # middleware_data["state"] is absent during bg.update() redraw

@@ -26,7 +26,7 @@ class ManagerTemplates:
     def deactivated() -> str:
         return _t(
             ru="Ваш доступ отключён",
-            uz="Сизнинг рухсатингиз бекор қилинган",
+            uz="XXСизнинг рухсатингиз бекор қилинганXX",
         )
 
     # --- Content filter middleware ---
@@ -213,11 +213,11 @@ class ManagerTemplates:
         )
 
     @staticmethod
-    def call_result_cancel() -> str:
+    def call_result_fail() -> str:
         return _t(
-            ru="\U0001f4f5 Звонок прервался, можете перезвонить",
+            ru="\U0001f4f5 Соединение не удалось, можете перезвонить",
             uz=(
-                "\U0001f4f5 Qo\u2018ng\u2018iroq uzildi,"
+                "\U0001f4f5 Ulanish amalga oshmadi,"
                 " qayta qo\u2018ng\u2018iroq qilishingiz mumkin"
             ),
         )
@@ -236,10 +236,12 @@ class ManagerTemplates:
             return ManagerTemplates.call_result_reached(seconds_talk=seconds_talk)
         if unitalk_state == "BUSY":
             return ManagerTemplates.call_result_busy()
-        if unitalk_state == "NO_ANSWER":
+        if unitalk_state == "NOANSWER":
             return ManagerTemplates.call_result_no_answer()
-        if unitalk_state == "CANCEL":
-            return ManagerTemplates.call_result_cancel()
+        if unitalk_state == "FAIL":
+            return ManagerTemplates.call_result_fail()
+        if unitalk_state == "WRONG_PHONE":
+            return ManagerTemplates.call_error_wrong_phone()
         return ManagerTemplates.call_result_unknown()
 
     # --- Dialog: buttons ---
@@ -262,11 +264,20 @@ class ManagerTemplates:
     # --- Dialog: status icons ---
 
     @staticmethod
-    def status_icon(unitalk_state: str | None) -> str:
+    def status_icon(unitalk_state: str | None, *, retry_count: int = 0) -> str:
+        """Map unitalk_state + retry_count to status emoji.
+
+        ⬜ — not called yet (unitalk_state is None)
+        ✅ — reached (ANSWER)
+        🔄 — needs retry (NOANSWER/BUSY/FAIL, retry_count=0)
+        📵 — not reached, limit exhausted (retry_count>=1, WRONG_PHONE, unknown)
+        """
         if unitalk_state is None:
             return "\u2b1c"
-        if unitalk_state in ("ANSWER", "BUSY"):
+        if unitalk_state == "ANSWER":
             return "\u2705"
+        if unitalk_state in ("NOANSWER", "BUSY", "FAIL") and retry_count == 0:
+            return "\U0001f504"
         return "\U0001f4f5"
 
     # --- Start protection ---

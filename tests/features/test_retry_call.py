@@ -24,7 +24,7 @@ class TestOnRetryImpl:
 
     def test_increments_retry_count(self) -> None:
         batch: list[BatchEntry] = [
-            {"contact_id": 42, "unitalk_state": "NO_ANSWER", "retry_count": 1},
+            {"contact_id": 42, "unitalk_state": "NOANSWER", "retry_count": 1},
         ]
         on_retry_impl(batch=batch, contact_id=42)
         assert batch[0]["retry_count"] == 2
@@ -32,7 +32,7 @@ class TestOnRetryImpl:
     def test_does_not_affect_other_entries(self) -> None:
         batch: list[BatchEntry] = [
             {"contact_id": 41, "unitalk_state": "ANSWER"},
-            {"contact_id": 42, "unitalk_state": "CANCEL", "retry_count": 0},
+            {"contact_id": 42, "unitalk_state": "FAIL", "retry_count": 0},
         ]
         on_retry_impl(batch=batch, contact_id=42)
         assert batch[0]["unitalk_state"] == "ANSWER"

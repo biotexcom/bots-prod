@@ -536,6 +536,20 @@ class MockTelegramBot:
             f"Button '{button_text}' not found in last bot message keyboard"
         )
 
+    def assert_last_bot_message_has_NO_button(self, button_text: str) -> None:
+        """Assert last bot message has NO button with text."""
+        last = self.get_last_bot_message()
+        assert last is not None, "No bot messages in chat"
+        if not last.has_inline_keyboard():
+            return  # No keyboard at all — button is absent
+        keyboard = last.reply_markup.get("inline_keyboard", [])
+        for row in keyboard:
+            for button in row:
+                if button_text in button.get("text", ""):
+                    raise AssertionError(
+                        f"Button '{button_text}' should NOT be present"
+                    )
+
     def assert_forum_topic_created(self, chat_id: int, name: str) -> ForumTopic:
         """Assert a forum topic was created with given name."""
         topics = self.get_forum_topics(chat_id)

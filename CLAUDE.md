@@ -1,5 +1,8 @@
 # Call Bot
 
+## Structured logging (MANDATORY)
+Every new or changed code MUST have `structlog` logging. No code without logs. See `.claude/rules/logging.md` for patterns.
+
 ## Python 3.13+
 Uses **Python 3.13+**. Use modern syntax: `X | None` instead of `Optional[X]`, `list[int]` instead of `List[int]`, PEP 695 generics (`class Foo[T]:`), `TypeIs`, `ReadOnly`, `type` statement.
 
