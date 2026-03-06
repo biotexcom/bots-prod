@@ -30,7 +30,10 @@ Full phase history: `git log --oneline`. Completed phases: 17–28.
 - Define `BatchListData(TypedDict)` in `features/trainee/types.py`
 - Keys: `contacts`, `count`, `is_empty`, `all_processed`, `batch_header` (NotRequired), `batch_empty` (NotRequired)
 - `batch_list_getter_impl` and `_empty_batch()` return `BatchListData`
-### E. Update tests
+### E. Fix upload tracker bug
+- `on_csv_received`: когда файл не `.csv` — `tracker.track(message.message_id)` не вызывается → файл не удаляется при Clear
+- Добавить `await tracker.track(message.message_id)` перед ответом об ошибке формата (строка 52 в `upload.py`)
+### F. Update tests
 - Fix all test state strings: `NO_ANSWER` → `NOANSWER`, `CANCEL` → `FAIL`
 - Add tests for new retry=1 logic, status_icon with retry_count, processed count
 - Test type annotations: `result: ContactCardData = await ...`
