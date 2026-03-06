@@ -1,16 +1,8 @@
 # Project Structure
 File map for the codebase. Update when adding new modules.
 ```
-main.py                          # Prod entry point: json_logs=True, no seeds/ngrok
-main_dev.py                      # Dev entry point: json_logs=False, seeds, ngrok, cleanup
+main.py                          # Entry point: create_dp() + setup_dialogs() + webhook server + polling
 call_bot/
-  app/
-    __init__.py                  # Re-exports: create_bot, create_container, create_dispatcher, on_startup, on_shutdown
-    bot.py                       # create_bot(settings) -> Bot
-    container.py                 # create_container() -> AsyncContainer
-    dispatcher.py                # create_dispatcher(storage) -> Dispatcher (middleware + routers)
-    prod.py                      # on_startup(bot), on_shutdown(container, storage), _setup_bot_info(bot)
-    dev.py                       # DevState, _build_manager_seeds(), dev_on_startup(), dev_on_shutdown()
   config.py                      # Settings(BaseSettings) + get_settings() — includes redis_url, unitalk_* fields
   errors.py                      # CallBotError hierarchy
   i18n.py                        # _t(ru, uz), _plural_ru(), _plural_uz()

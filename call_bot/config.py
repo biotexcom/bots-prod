@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     # Telegram bot
     bot_token: str
     bot_lang: str = "ru"
+    debug: bool = False
 
     # Supabase
     supabase_url: str

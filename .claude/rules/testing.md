@@ -11,7 +11,7 @@ Before writing tests, read the skill:
 6. **Factory fixtures** — `make_contact()`, `make_call_result()` callables; sequential IDs; avoid raw dict construction
 7. **One concept per test** — if test name contains "and", split it; AAA structure (Arrange-Act-Assert)
 8. **`@pytest_asyncio.fixture`** — never `@pytest.fixture` for async fixtures; `loop_scope >= scope`
-9. **MockTelegramBot for handler tests** — `FakeTelegramServer` + `UpdateBuilder` + `ChatState`; never mock Telegram API directly. Keep mock_server in sync with aiogram version — run `/mock-sync` after upgrades. Use `from call_bot.app import create_dispatcher` (not `from main import create_dp`)
+9. **MockTelegramBot for handler tests** — `FakeTelegramServer` + `UpdateBuilder` + `ChatState`; never mock Telegram API directly. Keep mock_server in sync with aiogram version — run `/mock-sync` after upgrades
 10. **MockHolder + TestProvider for handler DI** — `MockHolder` holds all `AsyncMock` deps; `TestProvider(Provider)` wraps it for Dishka
 11. **Real DB for repo tests** — Supabase from `.env.test`; `cleanup_db` fixture deletes in FK order before/after
 12. **Scenario tests for multi-step flows** — `ScenarioProvider` with real services + real repos + mocked external APIs
