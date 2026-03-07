@@ -1,53 +1,7 @@
 # Progress
 *(Phases 1–24 archived — see git history for details)*
 
-*(Phases 25–26 archived — see git history: 06308af, db769d6, ee5cf38)*
-
-## Phase 27: Automate Call Results + Retry (c19e88e, 8de7379)
-**Date:** 2026-03-05
-**Goal:** Remove manual reached/not_reached buttons. Webhook CALL_END automatically determines result via `unitalk_state`. Add "Перезвонить" retry for BUSY/NO_ANSWER/CANCEL. No polling — webhook is sufficient.
-### Created Files
-| File | Purpose |
-|------|---------|
-| `tests/features/test_retry_call.py` | 5 tests for `on_retry_impl`: resets unitalk_state/call_initiated_at, increments retry_count, preserves other entries, handles missing retry_count |
-| `tests/templates/test_manager_templates.py` | 5 tests for `call_result_text`: ANSWER/BUSY/NO_ANSWER/CANCEL/unknown mapping |
-### Changed Files
-| File | What changed |
-|------|-------------|
-| `call_bot/services/webhook_result_store.py` | `CallResult.call_state` → `unitalk_state: str`. `store_result()` param `call_state` → `unitalk_state` |
-| `call_bot/services/protocols.py` | `WebhookResultWriter.store_result()` param `call_state` → `unitalk_state` |
-| `call_bot/features/trainee/types.py` | `BatchEntry`: `call_state` → `unitalk_state`, added `retry_count: NotRequired[int]` |
-| `call_bot/webhook/unitalk.py` | Removed `_ANSWER_STATE`/`_map_call_state()`. Passes raw `payload.call.state` as `unitalk_state` — no mapping at webhook level |
-| `call_bot/features/trainee/templates.py` | **Removed:** `call_manual_prompt()`, `btn_reached()`, `btn_not_reached()`, `call_result_not_reached()`. **Added:** `call_result_busy()`, `call_result_no_answer()`, `call_result_cancel()`, `call_result_unknown()`, `btn_retry_call()`. **Updated:** `status_icon()` — ANSWER/BUSY→✅, others→📵. `call_result_text()` — maps by `unitalk_state` |
-| `call_bot/features/trainee/dialog/windows/contact_card.py` | **Major rewrite.** Removed: `_CALL_TIMEOUT`, `_delayed_redraw()`, `_record_result()`, `on_reached()`, `on_not_reached()`, `REACHED_BUTTON`, `NOT_REACHED_BUTTON`. Added: `_RETRYABLE_STATES`, `_MAX_RETRIES=2`, `on_retry_impl()` + `on_retry()` + `RETRY_BUTTON`. Getter reads `unitalk_state` + `retry_count`, returns `show_retry` flag. `time.monotonic()` → `time.time()` |
-| `call_bot/features/trainee/dialog/__init__.py` | Replaced `REACHED_BUTTON`/`NOT_REACHED_BUTTON` with `RETRY_BUTTON` |
-| `call_bot/features/trainee/dialog/windows/batch_list.py` | All `call_state` → `unitalk_state` |
-| `call_bot/features/trainee/handlers/start.py` | `time.monotonic()` → `time.time()` (survives bot restart) |
-| `call_bot/providers/unitalk.py` | `AnyOf` reduced to `[UnitalkService, CallInitiator]` |
-| `call_bot/providers/webhook.py` | `AnyOf` reduced to `[WebhookResultStore, WebhookResultWriter, WebhookResultConsumer]` |
-### How It Works
-**Call result automation:**
-1. Trainee clicks "Позвонить" → `on_call()` stores `call_initiated_at` in batch entry + FSM
-2. Unitalk completes call → webhook CALL_END → `handle_call_end()` stores raw `unitalk_state` in Redis → `bg.update({})` triggers dialog redraw
-3. Getter `contact_card_getter_impl()` consumes results from Redis, maps `unitalk_state` to card state:
-   - ANSWER → DONE_REACHED: "✅ Дозвонилась (N сек)" + "К списку"
-   - BUSY → DONE_RETRY: "📞 Абонент занят" + "Перезвонить" + "К списку"
-   - NO_ANSWER → DONE_RETRY: "📵 Абонент не ответил" + "Перезвонить" + "К списку"
-   - CANCEL → DONE_RETRY: "📵 Звонок прервался" + "Перезвонить" + "К списку"
-   - Unknown → DONE_UNKNOWN: "📵 Не дозвонилась" + "К списку" (no retry)
-**Retry mechanism:**
-- `on_retry()` resets `unitalk_state=None`, clears `call_initiated_at`/`seconds_talk`, increments `retry_count`
-- Card returns to INITIAL state → trainee can call again
-- Max 2 retries per contact (`retry_count >= 2` → retry button hidden)
-### Deleted (polling removal — 8de7379)
-- `_await_call_result()`, `_pending`, `_POLL_INTERVAL`, `_MAX_POLL_DURATION` from contact_card.py
-- `CallHistoryResult`, `check_call_history()` from unitalk_service.py
-- `CallHistoryChecker`, `WebhookResultPeeker` protocols
-- `peek_results()` from webhook_result_store.py
-- `tests/features/test_polling_fallback.py`, `tests/services/test_unitalk_history.py`
-### Test Results
-- **709 tests pass** (after polling removal). Ruff clean, mypy clean, bandit clean
-- Commits: c19e88e (implementation), 8de7379 (polling removal + config test fix)
+*(Phases 25–27 archived — see git history: 06308af, db769d6, ee5cf38, c19e88e, 8de7379)*
 
 ## Phase 28: Retry + Error UX + Error Notifications (83b7563)
 **Date:** 2026-03-06
@@ -370,3 +324,70 @@
 - Ruff clean, mypy strict clean, bandit clean (0 medium/high)
 - Radon average A (1.7), no complexity issues
 - Commits: d532176 (implementation), b98c984 (rules)
+
+## Phase 32: Error Handling Audit + Shared Notify + Exception Hierarchy (a50fb05)
+**Date:** 2026-03-07
+**Goal:** Extract shared `notify_error_topic()` to `common/`. Refactor exception hierarchy with `UserError`/`InfraError` intermediate classes. Fix all `except` blocks per error matrix. Add structlog boundary logging to repos/handlers.
+### Created Files
+| File | Purpose |
+|------|---------|
+| `call_bot/common/notify_error.py` | `format_error_message(exc, user_id)` — formats exception with traceback (last 5 frames), truncates to 4000 chars. `notify_error_topic(bot, settings, error_text)` — best-effort send to error topic, never raises (uses `contextlib.suppress(Exception)`), checks `owner_group_id`/`error_topic_id` are set |
+| `tests/common/test_notify_error.py` | 8 tests: sends to error topic, skips on no owner/topic, never raises on failure, truncates to 4000, includes exception type/message, handles None user_id |
+| `docs/plans/2026-03-07-phase32-error-handling-audit.md` | Implementation plan (9 tasks: A–I) |
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `call_bot/errors.py` | Added `UserError(CallBotError)` and `InfraError(CallBotError)` intermediate classes. `BatchExhaustedError`, `ImportValidationError`, `WrongPhoneError` now extend `UserError`. `UnitalkError` now extends `InfraError`. `WrongPhoneError` moved from `UnitalkError` parent to `UserError` parent (bad data, not infra) |
+| `libs/ocr/errors.py` | Removed `OcrError` intermediate class. `OcrApiError(InfraError)` and `OcrExtractionError(UserError)` directly from `call_bot.errors` |
+| `call_bot/middleware/error_handler.py` | Removed local `_format_error_message()` and `_notify_error_topic()`. Imports `format_error_message` and `notify_error_topic` from `common/notify_error.py`. `_notify` static method resolves bot/settings from middleware data |
+| `call_bot/features/topic/handlers/add_trainee/get_passport.py` | Removed local `_notify_error_topic()`, `contextlib`, `traceback`, `Settings` imports. Removed `settings: FromDishka[Settings]` from handler signatures. `OcrApiError`: reply + `raise` (middleware catches). `OcrExtractionError`: reply + `return` (user error) |
+| `call_bot/features/trainee/dialog/windows/contact_card.py` | Added `notify_error_topic()` import. `on_call()`: after writing `call_error`, notifies owner for `SIP_NOT_FOUND` and `API_DOWN` errors. Narrowed `except Exception` → `except (ConnectionError, TimeoutError, RedisError)` for `consume_results` |
+| `call_bot/features/trainee/dialog/windows/batch_list.py` | Narrowed `except Exception` → `except (ConnectionError, TimeoutError, RedisError)` for `consume_results` |
+| `call_bot/webhook/unitalk.py` | Added `notify_error_topic()` call in `except Exception` for `store_result` failure — notifies owner when Redis store fails |
+| `call_bot/webhook/server.py` | Added `settings: Settings` parameter to `create_webhook_app()`, stores `app["settings"]` |
+| `main.py` | Passes `settings=settings` to `create_webhook_app()` |
+| `call_bot/repositories/contact_repo.py` | Added structlog `logger.debug()` at end of each method: `contact_fetched`, `batch_fetched`, `contacts_counted`, `contact_id_at_offset`, `phones_checked`, `contacts_inserted`, `contacts_deleted_all` |
+| `call_bot/repositories/manager_repo.py` | Added structlog `logger.debug()` for: `manager_fetched`, `active_managers_fetched`, `all_managers_fetched`, `manager_by_id_fetched`, `manager_active_updated`, `manager_upserted`, `managers_deleted` |
+| `libs/middleware/content_filter.py` | Added `logger.debug("content_blocked", user_id=..., content_type=...)` |
+| `call_bot/features/topic/handlers/trainee_list.py` | Added `logger.info("trainee_deactivated"/"trainee_activated")` |
+| `call_bot/features/topic/handlers/clear.py` | Added `logger.info("messages_cleared")` |
+| `call_bot/features/trainee/dialog/windows/onboarding.py` | Added `logger.info("onboarding_shown"/"onboarding_completed")` |
+| `tests/test_errors.py` | Added `TestUserErrorHierarchy` (5 tests) and `TestInfraErrorHierarchy` (5 tests). Updated `WrongPhoneError` test to assert `isinstance(err, UserError)` |
+| `tests/webhook/test_unitalk_handler.py` | Updated `_make_app` with `settings` param. Added `test_notifies_error_topic_on_store_failure` |
+| `tests/webhook/test_server.py` | Updated to pass `settings` to `create_webhook_app` |
+| `.claude/rules/error-handling.md` | Documented error matrix, `UserError`/`InfraError`, dialog on_click exception pattern, shared `notify_error_topic()` |
+| `.claude/rules/project-structure.md` | Added `common/notify_error.py`, updated `errors.py` and `ocr/errors.py` descriptions |
+| `.claude/rules/development-plan.md` | Phase 32 marked done, current phase → 33 |
+### How It Works
+**A. Exception hierarchy:**
+```
+CallBotError
+├── UserError (reply → return, no owner notification)
+│   ├── OcrExtractionError, WrongPhoneError, BatchExhaustedError, ImportValidationError
+├── InfraError (reply → raise or notify owner)
+│   ├── OcrApiError, UnitalkError → SipNotFoundError, SipNotReadyError
+└── ContactNotFoundError
+```
+**B. Error matrix in handlers:**
+| Context | User error | Infra error |
+|---------|-----------|-------------|
+| Regular handler | `except: reply → return` | `except: reply → raise` (middleware notifies) |
+| Dialog on_click | `reply → return` | `reply + notify_error_topic() → return` (raise breaks redraw) |
+| Webhook | N/A | `notify_error_topic()` directly (outside aiogram middleware) |
+**C. Shared `notify_error_topic()`:**
+- Single function in `common/notify_error.py` replaces 3 duplicate implementations
+- Used by: `TelegramErrorMiddleware`, `contact_card.on_call()`, `webhook/unitalk.py`
+- Best-effort: never raises, checks settings, truncates to 4000 chars
+**D. Narrowed except blocks:**
+- `batch_list.py` and `contact_card.py`: `except Exception` → `except (ConnectionError, TimeoutError, RedisError)` for Redis graceful degradation
+- Bugs (`TypeError`, `KeyError`) now propagate to middleware → error topic → visible
+### Rules Updated
+- `error-handling.md` — error matrix, hierarchy, dialog on_click pattern, shared notify
+- `project-structure.md` — `common/notify_error.py`, updated `errors.py`/`ocr/errors.py`
+- `development-plan.md` — Phase 32 done, current → 33
+### Test Results
+- **767 tests pass** (10 new error hierarchy + 8 notify + 1 webhook notify = 19 new tests)
+- Ruff clean, mypy clean (pre-existing only), bandit clean
+- Radon average A (2.73), no complexity issues
+- Manual mutation analysis: 14 mutations, 0 survived
+- Commit: a50fb05
