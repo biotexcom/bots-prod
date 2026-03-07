@@ -9,7 +9,9 @@ from aiogram_dialog import DialogManager
 from aiogram_dialog.widgets.kbd import Button, SwitchTo
 from aiogram_dialog.widgets.text import Const, Format
 from dishka.integrations.aiogram_dialog import FromDishka, inject
+from redis.exceptions import RedisError
 
+from call_bot.common.notify_error import notify_error_topic
 from call_bot.config import Settings
 from call_bot.errors import (
     CallError,
@@ -74,7 +76,7 @@ async def contact_card_getter_impl(
     # Merge pending webhook results
     try:
         results = await result_store.consume_results(telegram_id)
-    except Exception:
+    except (ConnectionError, TimeoutError, RedisError):
         logger.warning("consume_results_failed", telegram_id=telegram_id)
         results = {}
     for entry in batch:
@@ -308,6 +310,16 @@ async def on_call(
                 if error == CallError.WRONG_PHONE:
                     entry["unitalk_state"] = "WRONG_PHONE"
                 break
+
+        # Notify owner about infra errors (not user errors like WRONG_PHONE/SIP_BUSY)
+        if error in (CallError.SIP_NOT_FOUND, CallError.API_DOWN):
+            assert callback.bot is not None
+            await notify_error_topic(
+                callback.bot,
+                settings,
+                f"Call error: {error.value}, contact_id={contact_id}",
+            )
+
         # Force getter re-run to render error text on card
         await dialog_manager.switch_to(ManagerSG.contact_card)
         return

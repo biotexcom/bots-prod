@@ -8,7 +8,7 @@ libs/
   ocr/                           # OCR pipeline (Phase 30)
     __init__.py
     models.py                    # PassportOcrResult(frozen dataclass) — last_name, first_name, middle_name
-    errors.py                    # OcrError → OcrApiError, OcrExtractionError
+    errors.py                    # OcrApiError(InfraError), OcrExtractionError(UserError)
     templates.py                 # OcrTemplates — bilingual OCR error messages
     textract_service.py          # TextractService — AWS Textract API → raw text, @stamina.retry
     gemini_service.py            # GeminiService — Gemini API → PassportOcrResult, lazy client, Semaphore(5)
@@ -18,7 +18,7 @@ libs/
     content_filter.py            # ContentFilterMiddleware + ContentRule — two modes: block-all / FSM-rules
 call_bot/
   config.py                      # Settings(BaseSettings) — redis_url, unitalk_*, gemini_api_key, aws_*
-  errors.py                      # CallBotError hierarchy
+  errors.py                      # CallBotError → UserError/InfraError hierarchy + CallError(StrEnum)
   logging_config.py              # setup_logging(json_logs=bool)
   lifecycle.py                   # LifecycleHook base + LifecycleManager — startup/shutdown hook infrastructure
   prod/
@@ -28,6 +28,7 @@ call_bot/
     __init__.py
     hooks.py                     # DevRedisHook (flushdb) + DevSeedHook (seed/cleanup) + NgrokHook (tunnel)
   common/constants.py            # BATCH_SIZE, DB_SCHEMA
+  common/notify_error.py         # notify_error_topic() + format_error_message() — shared error notification
   common/schedule_delete.py      # Shared schedule_delete() — auto-delete after delay
   models/contact.py              # Contact(BaseModel, frozen)
   models/enums.py                # ManagerRole(StrEnum)

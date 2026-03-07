@@ -61,6 +61,7 @@ async def main() -> None:
         bot=bot,
         bg_factory=bg_factory,
         result_store=result_store,
+        settings=settings,
     )
 
     # --- Lifecycle hooks ---

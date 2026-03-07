@@ -10,6 +10,7 @@ from aiogram_dialog import DialogManager
 from aiogram_dialog.widgets.kbd import Button, Group, Select
 from aiogram_dialog.widgets.text import Const, Format
 from dishka.integrations.aiogram_dialog import FromDishka, inject
+from redis.exceptions import RedisError
 
 from call_bot.errors import BatchExhaustedError
 from call_bot.features.trainee.states import ManagerSG
@@ -91,7 +92,7 @@ async def batch_list_getter_impl(
     # Merge pending webhook results
     try:
         results = await result_store.consume_results(telegram_id)
-    except Exception:
+    except (ConnectionError, TimeoutError, RedisError):
         logger.warning("consume_results_failed", telegram_id=telegram_id)
         results = {}
     for entry in batch:

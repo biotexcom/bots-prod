@@ -9,11 +9,14 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
 
+import structlog
 from aiogram import BaseMiddleware
 from aiogram.fsm.context import FSMContext
 from aiogram.types import Message, TelegramObject
 
 from call_bot.common.schedule_delete import schedule_delete
+
+logger = structlog.get_logger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,6 +84,12 @@ class ContentFilterMiddleware(BaseMiddleware):
     @staticmethod
     async def _block(event: Message, msg: str) -> None:
         """Reply with error and schedule_delete both messages."""
+        user_id = event.from_user.id if event.from_user else None
+        logger.debug(
+            "content_blocked",
+            user_id=user_id,
+            content_type=event.content_type,
+        )
         reply = await event.answer(msg)
         assert event.bot is not None
         schedule_delete(

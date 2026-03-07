@@ -5,6 +5,7 @@ from aiogram import Bot
 from aiogram_dialog.api.protocols.manager import BgManagerFactory
 from aiohttp import web
 
+from call_bot.config import Settings
 from call_bot.services.protocols import WebhookResultWriter
 from call_bot.webhook.unitalk import create_unitalk_routes
 
@@ -21,6 +22,7 @@ def create_webhook_app(
     bot: Bot,
     bg_factory: BgManagerFactory,
     result_store: WebhookResultWriter,
+    settings: Settings,
 ) -> web.Application:
     """Create aiohttp app for webhook endpoints."""
     app = web.Application()
@@ -28,6 +30,7 @@ def create_webhook_app(
     app["bot"] = bot
     app["bg_factory"] = bg_factory
     app["result_store"] = result_store
+    app["settings"] = settings
     app.router.add_get("/health", _health)
     create_unitalk_routes(app)
     return app

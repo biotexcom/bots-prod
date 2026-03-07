@@ -1,15 +1,11 @@
 """OCR error hierarchy."""
 
-from call_bot.errors import CallBotError
+from call_bot.errors import InfraError, UserError
 
 
-class OcrError(CallBotError):
-    """Base OCR error."""
-
-
-class OcrApiError(OcrError):
+class OcrApiError(InfraError):
     """Textract/Gemini API failure (network, auth, timeout)."""
 
 
-class OcrExtractionError(OcrError):
+class OcrExtractionError(UserError):
     """Cannot extract name from OCR text (bad photo quality)."""

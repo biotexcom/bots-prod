@@ -1,5 +1,6 @@
 """Onboarding window — shows instructions on every /start."""
 
+import structlog
 from aiogram.types import CallbackQuery
 from aiogram_dialog import DialogManager
 from aiogram_dialog.widgets.kbd import Button
@@ -8,6 +9,8 @@ from aiogram_dialog.widgets.text import Const
 from call_bot.features.trainee.states import ManagerSG
 from call_bot.features.trainee.templates import ManagerTemplates
 from call_bot.models.manager import Manager
+
+logger = structlog.get_logger(__name__)
 
 
 async def onboarding_getter(
@@ -25,6 +28,7 @@ async def onboarding_getter(
     if manager is not None:
         dialog_manager.dialog_data["manager_id"] = manager.id
 
+    logger.info("onboarding_shown")
     return {"instruction": ManagerTemplates.help_instruction()}
 
 
@@ -34,6 +38,7 @@ async def on_understood(
     dialog_manager: DialogManager,
 ) -> None:
     """Switch to batch list after user acknowledges onboarding."""
+    logger.info("onboarding_completed")
     await dialog_manager.switch_to(ManagerSG.batch_list)
 
 

@@ -6,6 +6,7 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
+from call_bot.config import Settings
 from call_bot.webhook.unitalk import create_unitalk_routes
 
 VALID_PAYLOAD = {
@@ -26,6 +27,16 @@ VALID_PAYLOAD = {
 SECRET = "test-secret"
 
 
+def _make_settings() -> Settings:
+    return Settings(
+        bot_token="t",
+        supabase_url="http://x",
+        supabase_key="k",
+        owner_group_id=-100,
+        error_topic_id=1,
+    )
+
+
 def _make_app(
     result_store: AsyncMock | None = None,
     bg_factory: MagicMock | None = None,
@@ -36,6 +47,7 @@ def _make_app(
     app["result_store"] = result_store or AsyncMock()
     app["bg_factory"] = bg_factory or MagicMock()
     app["bot"] = bot or MagicMock()
+    app["settings"] = _make_settings()
     create_unitalk_routes(app)
     return app
 
@@ -198,6 +210,25 @@ class TestCallEndProcessing:
             )
             assert resp.status == 200
             store.store_result.assert_awaited_once()
+
+    @pytest.mark.asyncio
+    async def test_notifies_error_topic_on_store_failure(self) -> None:
+        """Redis down: store_result raises -> notify_error_topic called."""
+        store = AsyncMock()
+        store.store_result.side_effect = ConnectionError("Redis down")
+        bot = AsyncMock()
+        app = _make_app(result_store=store, bot=bot)
+        async with TestClient(TestServer(app)) as client:
+            await client.post(
+                "/webhook/unitalk",
+                json=VALID_PAYLOAD,
+                headers={"X-Webhook-Secret": SECRET},
+            )
+            bot.send_message.assert_called_once()
+            call_kw = bot.send_message.call_args.kwargs
+            assert call_kw["chat_id"] == -100
+            assert call_kw["message_thread_id"] == 1
+            assert "store_result failed" in call_kw["text"]
 
     @pytest.mark.asyncio
     async def test_stores_result_even_if_bg_update_fails(self) -> None:

@@ -5,7 +5,16 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
 
+from call_bot.config import Settings
 from call_bot.webhook.server import create_webhook_app
+
+
+def _make_settings() -> Settings:
+    return Settings(
+        bot_token="t",
+        supabase_url="http://x",
+        supabase_key="k",
+    )
 
 
 class TestCreateWebhookApp:
@@ -16,6 +25,7 @@ class TestCreateWebhookApp:
             bot=MagicMock(),
             bg_factory=MagicMock(),
             result_store=AsyncMock(),
+            settings=_make_settings(),
         )
         async with TestClient(TestServer(app)) as client:
             resp = await client.post(
@@ -32,6 +42,7 @@ class TestCreateWebhookApp:
             bot=MagicMock(),
             bg_factory=MagicMock(),
             result_store=AsyncMock(),
+            settings=_make_settings(),
         )
         async with TestClient(TestServer(app)) as client:
             resp = await client.get("/health")

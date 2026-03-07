@@ -21,6 +21,14 @@ class CallBotError(Exception):
         super().__init__(message)
 
 
+class UserError(CallBotError):
+    """User mistake — handler should reply and return."""
+
+
+class InfraError(CallBotError):
+    """External service failure — handler should reply, then raise or notify."""
+
+
 class ContactNotFoundError(CallBotError):
     """Contact not found in database."""
 
@@ -29,14 +37,14 @@ class ContactNotFoundError(CallBotError):
         super().__init__(f"Contact not found: {contact_id}")
 
 
-class BatchExhaustedError(CallBotError):
+class BatchExhaustedError(UserError):
     """No more contacts available in the pool."""
 
     def __init__(self) -> None:
         super().__init__("No contacts available in the pool")
 
 
-class ImportValidationError(CallBotError):
+class ImportValidationError(UserError):
     """Error during CSV import validation."""
 
     def __init__(
@@ -50,7 +58,7 @@ class ImportValidationError(CallBotError):
         super().__init__(message)
 
 
-class UnitalkError(CallBotError):
+class UnitalkError(InfraError):
     """Base exception for Unitalk telephony errors."""
 
 
@@ -70,7 +78,7 @@ class SipNotReadyError(UnitalkError):
         super().__init__(f"SIP not ready: {sip}")
 
 
-class WrongPhoneError(UnitalkError):
+class WrongPhoneError(UserError):
     """Invalid phone number format."""
 
     def __init__(self, *, phone: str) -> None:

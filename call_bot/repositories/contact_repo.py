@@ -4,11 +4,14 @@ from typing import Any
 
 import httpx
 import stamina
+import structlog
 
 from call_bot.common.constants import DB_SCHEMA
 from call_bot.errors import ContactNotFoundError
 from call_bot.models.contact import Contact
 from supabase import AsyncClient
+
+logger = structlog.get_logger(__name__)
 
 _RETRY = stamina.retry(
     on=(httpx.ConnectError, httpx.TimeoutException),
@@ -41,6 +44,7 @@ class ContactRepository:
         response = await self._table().select("*").eq("id", contact_id).execute()
         if not response.data:
             raise ContactNotFoundError(contact_id=contact_id)
+        logger.debug("contact_fetched", contact_id=contact_id)
         return Contact.model_validate(response.data[0])
 
     @_RETRY
@@ -54,13 +58,16 @@ class ContactRepository:
             .limit(count)
             .execute()
         )
+        logger.debug("batch_fetched", after_id=after_id, count=len(response.data))
         return [Contact.model_validate(row) for row in response.data]
 
     @_RETRY
     async def count_all(self) -> int:
         """Count all contacts in the table."""
         response = await self._table().select("id", count="exact").execute()
-        return response.count or 0
+        count = response.count or 0
+        logger.debug("contacts_counted", count=count)
+        return count
 
     @_RETRY
     async def get_id_at_offset(self, offset: int) -> int:
@@ -70,6 +77,7 @@ class ContactRepository:
         )
         if not response.data:
             return 0
+        logger.debug("contact_id_at_offset", offset=offset)
         return int(response.data[0]["id"])
 
     @_RETRY
@@ -78,7 +86,9 @@ class ContactRepository:
         if not phones:
             return set()
         response = await self._table().select("phone").in_("phone", phones).execute()
-        return {row["phone"] for row in response.data}
+        result = {row["phone"] for row in response.data}
+        logger.debug("phones_checked", requested=len(phones), existing=len(result))
+        return result
 
     @_RETRY
     async def bulk_insert(self, rows: list[dict[str, Any]]) -> int:
@@ -86,9 +96,11 @@ class ContactRepository:
         if not rows:
             return 0
         response = await self._table().insert(rows).execute()
+        logger.debug("contacts_inserted", count=len(response.data))
         return len(response.data)
 
     @_RETRY
     async def delete_all(self) -> None:
         """Delete all contacts. Used by DevLoadService on shutdown."""
         await self._table().delete().neq("id", 0).execute()
+        logger.debug("contacts_deleted_all")

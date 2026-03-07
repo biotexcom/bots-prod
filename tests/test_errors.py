@@ -5,11 +5,14 @@ from call_bot.errors import (
     CallBotError,
     ContactNotFoundError,
     ImportValidationError,
+    InfraError,
     SipNotFoundError,
     SipNotReadyError,
     UnitalkError,
+    UserError,
     WrongPhoneError,
 )
+from libs.ocr.errors import OcrApiError, OcrExtractionError
 
 
 class TestExceptionHierarchy:
@@ -24,6 +27,40 @@ class TestExceptionHierarchy:
 
     def test_import_validation_is_call_bot_error(self) -> None:
         assert issubclass(ImportValidationError, CallBotError)
+
+
+class TestUserErrorHierarchy:
+    def test_user_error_is_call_bot_error(self) -> None:
+        assert issubclass(UserError, CallBotError)
+
+    def test_wrong_phone_is_user_error(self) -> None:
+        assert issubclass(WrongPhoneError, UserError)
+
+    def test_batch_exhausted_is_user_error(self) -> None:
+        assert issubclass(BatchExhaustedError, UserError)
+
+    def test_import_validation_is_user_error(self) -> None:
+        assert issubclass(ImportValidationError, UserError)
+
+    def test_ocr_extraction_is_user_error(self) -> None:
+        assert issubclass(OcrExtractionError, UserError)
+
+
+class TestInfraErrorHierarchy:
+    def test_infra_error_is_call_bot_error(self) -> None:
+        assert issubclass(InfraError, CallBotError)
+
+    def test_unitalk_error_is_infra_error(self) -> None:
+        assert issubclass(UnitalkError, InfraError)
+
+    def test_sip_not_found_is_infra_error(self) -> None:
+        assert issubclass(SipNotFoundError, InfraError)
+
+    def test_sip_not_ready_is_infra_error(self) -> None:
+        assert issubclass(SipNotReadyError, InfraError)
+
+    def test_ocr_api_is_infra_error(self) -> None:
+        assert issubclass(OcrApiError, InfraError)
 
 
 class TestCallBotError:
@@ -92,6 +129,6 @@ class TestUnitalkErrorHierarchy:
 
     def test_wrong_phone_error(self) -> None:
         err = WrongPhoneError(phone="+998901234567")
-        assert isinstance(err, UnitalkError)
+        assert isinstance(err, UserError)
         assert err.phone == "+998901234567"
         assert "+998901234567" in err.message

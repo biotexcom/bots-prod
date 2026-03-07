@@ -4,6 +4,7 @@ import asyncio
 import contextlib
 import math
 
+import structlog
 from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramAPIError
 from aiogram.fsm.context import FSMContext
@@ -22,6 +23,8 @@ from call_bot.features.topic.templates import TraineeListTemplates
 from call_bot.models.enums import ManagerRole
 from call_bot.models.manager import Manager
 from call_bot.repositories.protocols import ManagerActiveWriter, ManagerListReader
+
+logger = structlog.get_logger(__name__)
 
 _PAGE_SIZE = 10
 _LIST = "mgr_list"
@@ -358,6 +361,7 @@ def create_router() -> Router:
         updated = await manager_writer.update_active(
             callback_data.manager_id, is_active=False
         )
+        logger.info("trainee_deactivated", manager_id=callback_data.manager_id)
         await _clear_trainee_fsm(storage, callback.bot.id, updated.telegram_id)
 
         tracker = FSMMessageTracker(state)
@@ -388,6 +392,7 @@ def create_router() -> Router:
         assert callback.bot is not None
 
         await manager_writer.update_active(callback_data.manager_id, is_active=True)
+        logger.info("trainee_activated", manager_id=callback_data.manager_id)
 
         tracker = FSMMessageTracker(state)
         await tracker.delete_named(_CARD, callback.bot, chat_id=msg.chat.id)

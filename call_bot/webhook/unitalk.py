@@ -1,9 +1,12 @@
 """Unitalk CALL_END webhook handler."""
 
 import structlog
+from aiogram import Bot
 from aiohttp import web
 from pydantic import ValidationError
 
+from call_bot.common.notify_error import notify_error_topic
+from call_bot.config import Settings
 from call_bot.webhook.models import CallEndPayload
 
 logger = structlog.get_logger(__name__)
@@ -76,6 +79,14 @@ async def handle_call_end(request: web.Request) -> web.Response:
             telegram_id=telegram_id,
             contact_id=contact_id,
             unitalk_state=payload.call.state,
+        )
+        bot: Bot = request.app["bot"]
+        settings: Settings = request.app["settings"]
+        await notify_error_topic(
+            bot,
+            settings,
+            f"Webhook store_result failed: contact_id={contact_id}, "
+            f"telegram_id={telegram_id}, state={payload.call.state}",
         )
         return web.Response(status=200)
 

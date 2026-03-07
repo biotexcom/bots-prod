@@ -5,17 +5,51 @@ Before writing or fixing error handling, read these skills:
 ## Rules
 ### 1. Custom exception hierarchy
 Never raise bare `Exception`. Use project-specific hierarchy:
-`CallBotError` → `NotFoundError` → `ContactNotFoundError`, `BatchExhaustedError`, `ImportError`.
-`CallBotError` → `UnitalkError` → `SipNotFoundError`, `SipNotReadyError`, `WrongPhoneError`.
+```
+CallBotError
+├── UserError (user mistake — reply → return)
+│   ├── OcrExtractionError (libs/ocr/errors.py)
+│   ├── WrongPhoneError
+│   ├── BatchExhaustedError
+│   └── ImportValidationError
+├── InfraError (external service down — reply → raise or notify)
+│   ├── OcrApiError (libs/ocr/errors.py)
+│   └── UnitalkError → SipNotFoundError, SipNotReadyError
+└── ContactNotFoundError
+```
 Each with `message` (human-readable). Add `details` dict for context when needed. Exception type itself serves as the error code for `except` blocks
-### 2. Retry with backoff for external calls
-All external API calls (telephony, webhooks, third-party services) must have retry with exponential backoff via `@stamina.retry(on=SpecificError)`. Specify exact exception types to retry — never retry on all exceptions.
-### 3. Graceful degradation
-When a primary data source or service is unavailable, fall back to an alternative (cache, default value, secondary provider). Don't crash on a single dependency failure.
-### 4. Best practices
+### 2. Handler error matrix (CRITICAL)
+Every `except` in a handler must follow this matrix:
+
+| Notify owner? | User continues? | Context | Pattern |
+|---|---|---|---|
+| No | Yes | any | `except SpecificError: reply → return` (user error) |
+| Yes | No | any | Don't catch — `TelegramErrorMiddleware` handles |
+| Yes | Yes | regular handler | `except SpecificError: reply → raise` (middleware notifies) |
+| Yes | Yes | dialog on_click / webhook | `reply + notify_error_topic() → return` (see rule #3) |
+- **User errors** (`OcrExtractionError`, `WrongPhoneError`, `BatchExhaustedError`) — catch, reply, return. No re-raise
+- **Infra errors in regular handlers** (`OcrApiError`) — catch, reply, **raise**. Middleware sends traceback to error topic
+- **Infra errors in dialog on_click** (`SipNotFoundError`, `UnitalkError`) — catch, reply, call `notify_error_topic()` directly, **return**. See rule #3
+- **Bugs** (`TypeError`, `KeyError`, etc.) — never catch. Middleware handles automatically
+### 3. Shared `notify_error_topic()` (CRITICAL)
+`common/notify_error.py` — single reusable function for error topic notification. Used when middleware can't reach:
+- **aiogram-dialog on_click** — `raise` after `switch_to()` breaks dialog redraw (card won't re-render, user sees nothing). Instead: write error to state → `switch_to` → `notify_error_topic()` → `return`
+- **aiohttp webhook handlers** — outside aiogram middleware scope, `TelegramErrorMiddleware` doesn't run. Call `notify_error_topic()` directly from `except` block
+- **`TelegramErrorMiddleware`** itself — uses the same shared function internally
+Never duplicate `_notify_error_topic()` locally in handlers — import from `common/notify_error.py`
+### 4. Retry with backoff for ALL external I/O (CRITICAL)
+Every call that leaves the process MUST have retry. No exceptions. Three categories:
+- **Supabase (repos)** — `@stamina.retry(on=(httpx.ConnectError, httpx.TimeoutException), attempts=3, timeout=10)` on every repo method
+- **Redis (webhook store)** — `@stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)` on `store_result`/`consume_results`
+- **Redis (FSM state)** — `stamina.retry` wrapper on critical `state.update_data()`/`state.set_state()` calls (batch save, call protection). Without retry, transient Redis blip = lost trainee progress
+- **External APIs** — `@stamina.retry(on=SpecificError)` on telephony, OCR, etc.
+Specify exact exception types to retry — never retry on all exceptions. Use `@stamina.retry` decorator for methods, `await stamina.retry(func, on=...)` for inline calls
+### 5. Graceful degradation
+When a primary data source or service is unavailable, fall back to an alternative (cache, default value, secondary provider). Don't crash on a single dependency failure. Narrow the `except` to real infra errors (`ConnectionError`, `TimeoutError`, `RedisError`) — never bare `except Exception` for degradation (hides bugs)
+### 6. Best practices
 - **Fail fast** — validate inputs at the top of the function, before any logic
 - **`raise X from e`** — always chain exceptions to preserve the original traceback
 - **Log OR raise, not both** — logging and re-raising causes duplicate log entries up the call stack. Log at the level where you handle the error; raise everywhere else
 - **`logger.exception()` for unexpected errors** — includes full traceback automatically
-### 5. Async error safety
+### 7. Async error safety
 Never fire-and-forget `asyncio.create_task()`. Unhandled exceptions in tasks are silently lost. Always `await` the task or attach `add_done_callback` to handle errors.

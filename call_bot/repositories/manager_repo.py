@@ -4,10 +4,13 @@ from typing import Any
 
 import httpx
 import stamina
+import structlog
 
 from call_bot.models.enums import ManagerRole
 from call_bot.models.manager import Manager
 from supabase import AsyncClient
+
+logger = structlog.get_logger(__name__)
 
 _RETRY = stamina.retry(
     on=(httpx.ConnectError, httpx.TimeoutException),
@@ -35,6 +38,7 @@ class ManagerRepository:
         )
         if not response.data:
             return None
+        logger.debug("manager_fetched", telegram_id=telegram_id, found=True)
         return Manager.model_validate(response.data[0])
 
     @_RETRY
@@ -46,6 +50,11 @@ class ManagerRepository:
             .eq("role", role)
             .eq("is_active", True)
             .execute()
+        )
+        logger.debug(
+            "active_managers_fetched",
+            role=role.value,
+            count=len(response.data),
         )
         return [Manager.model_validate(row) for row in response.data]
 
@@ -59,6 +68,7 @@ class ManagerRepository:
             .order("id")
             .execute()
         )
+        logger.debug("all_managers_fetched", count=len(response.data))
         return [Manager.model_validate(row) for row in response.data]
 
     @_RETRY
@@ -72,6 +82,7 @@ class ManagerRepository:
         )
         if not response.data:
             return None
+        logger.debug("manager_by_id_fetched", manager_id=manager_id, found=True)
         return Manager.model_validate(response.data[0])
 
     @_RETRY
@@ -83,6 +94,11 @@ class ManagerRepository:
             .eq("id", manager_id)
             .execute()
         )
+        logger.debug(
+            "manager_active_updated",
+            manager_id=manager_id,
+            is_active=is_active,
+        )
         return Manager.model_validate(response.data[0])
 
     @_RETRY
@@ -93,6 +109,7 @@ class ManagerRepository:
             .upsert(row, on_conflict="telegram_id")
             .execute()
         )
+        logger.debug("manager_upserted", telegram_id=row.get("telegram_id"))
 
     @_RETRY
     async def delete_by_telegram_ids(self, telegram_ids: list[int]) -> None:
@@ -105,3 +122,4 @@ class ManagerRepository:
             .in_("telegram_id", telegram_ids)
             .execute()
         )
+        logger.debug("managers_deleted", count=len(telegram_ids))

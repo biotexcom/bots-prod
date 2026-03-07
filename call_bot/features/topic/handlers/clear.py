@@ -1,5 +1,6 @@
 """Clear messages flow — sub-router for topic feature."""
 
+import structlog
 from aiogram import F, Router
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
@@ -7,6 +8,8 @@ from aiogram.types import CallbackQuery, Message
 from call_bot.features.topic.callbacks import TopicMenuCallback
 from call_bot.features.topic.services.message_tracker import FSMMessageTracker
 from call_bot.features.topic.templates import ClearTemplates
+
+logger = structlog.get_logger(__name__)
 
 
 def create_router() -> Router:
@@ -22,6 +25,7 @@ def create_router() -> Router:
         tracker = FSMMessageTracker(state)
         await tracker.clear_all(callback.bot, msg.chat.id)
         await state.clear()
+        logger.info("messages_cleared", chat_id=msg.chat.id)
         await callback.answer(ClearTemplates.cleared(), show_alert=True)
 
     return router
