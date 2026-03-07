@@ -308,3 +308,65 @@
 - Ruff clean, mypy strict clean, bandit clean (0 medium/high)
 - Radon average A (2.1), no complexity issues
 - Commit: 79e84eb
+
+## Phase 31: Lifecycle Hooks + main.py Refactor (d532176, b98c984)
+**Date:** 2026-03-07
+**Goal:** Extract startup/shutdown logic from `main.py` closures into lifecycle hooks. Separate prod/dev hooks. Fix `bot.session.close()` leak, logging order, Redis key isolation.
+### Created Files
+| File | Purpose |
+|------|---------|
+| `call_bot/lifecycle.py` | `LifecycleHook` base class (no-op `on_startup`/`on_shutdown`). `LifecycleManager`: `register(hook)`, `startup()` runs in order, `shutdown()` runs LIFO with per-hook error catching via `logger.exception()`. `__slots__` on manager |
+| `call_bot/prod/__init__.py` | Empty package init |
+| `call_bot/prod/hooks.py` | `BotInfoHook` — calls `setup_bot_info(bot)` on startup. `MenuMessageHook` — calls `provide_menu(bot)` on startup (stores `_msg_id`), deletes menu message on shutdown with `suppress(TelegramAPIError)`, skips if `_msg_id` or `owner_group_id` is None |
+| `call_bot/dev/__init__.py` | Empty package init |
+| `call_bot/dev/hooks.py` | `DevRedisHook(storage)` — `flushdb()` on startup+shutdown. `DevSeedHook(container, seeds)` — resolves `DevLoadService` via container on startup, calls `seed_managers()`, calls `cleanup()` on shutdown (skips if no startup). `NgrokHook(port, auth_token, domain)` — calls `start_tunnel()`/`stop_tunnel()`. All lazy-imported under `if settings.debug:` |
+| `tests/test_lifecycle.py` | 7 tests: hook no-ops, startup order, shutdown LIFO, empty manager, shutdown error resilience |
+| `tests/prod/test_hooks.py` | 7 tests: BotInfoHook calls setup, MenuMessageHook stores/skips msg_id, deletes on shutdown, skips on None msg_id/group_id, suppresses TelegramAPIError |
+| `tests/dev/test_hooks.py` | 7 tests: DevRedisHook flushdb startup/shutdown, DevSeedHook seed/cleanup/skip, NgrokHook start/stop tunnel |
+| `docs/plans/2026-03-07-phase31-lifecycle-hooks.md` | Implementation plan (8 tasks) |
+| `.claude/rules/main.md` | New rule file: boot order, shutdown pattern, dev hooks lazy import, non-Dishka components |
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `main.py` | **Major rewrite.** Removed: `_on_startup`/`_on_shutdown` closures, `nonlocal bootstrap`/`menu_msg_id`, direct imports of `contextlib`/`TelegramAPIError`/`provide_menu`/`setup_bot_info`/`start_tunnel`/`stop_tunnel`/`DevLoadService`. Added: `LifecycleManager` with `BotInfoHook` + `MenuMessageHook` always, `DevRedisHook`/`DevSeedHook`/`NgrokHook` under `if settings.debug:` (lazy import). Fixed: `setup_logging()` before `get_settings()` (uses `os.getenv("DEBUG")`). Fixed: `await bot.session.close()` in `finally` block (prevents "Unclosed client session" warning) |
+| `call_bot/config.py` | Removed `IS_TEST_MODE` and `_ENV_FILE` module-level variables. `model_config.env_file` now always `BASE_DIR / ".env"`. `get_settings()` checks `os.getenv("ENV") == "test"` → uses `.env.test`, else default `.env` |
+| `call_bot/providers/storage.py` | Added `with_bot_id=True` to `DefaultKeyBuilder` — Redis key namespace per bot ID |
+| `tests/test_main.py` | `TestStorageDestiny`: updated to match `with_bot_id=True`, asserts `"1:"` in key. `TestMain`: added `mock_bot.session.close.assert_awaited_once()` assertion |
+| `tests/test_config.py` | Added `test_get_settings_uses_test_env_file` — verifies `ENV=test` selects `.env.test` |
+| `.claude/rules/project-structure.md` | Added `lifecycle.py`, `prod/` and `dev/` directories with hooks |
+| `.claude/rules/dependency-injection.md` | Added rule #10: `StorageProvider` key builder with `with_bot_id=True` |
+| `.claude/rules/development-plan.md` | Phase 31 marked done, current phase → 32, completed phases: 17–31 |
+### How It Works
+**A. LifecycleManager replaces closures:**
+1. `main.py` creates `LifecycleManager`, registers hooks in order
+2. `dp.startup.register(lambda: lifecycle.startup(bot, settings))` — aiogram calls on polling start
+3. Startup runs hooks in registration order: BotInfoHook → MenuMessageHook → (dev hooks if debug)
+4. `dp.shutdown.register(lambda: lifecycle.shutdown(bot, settings))` — runs hooks in LIFO order
+5. Each shutdown hook wrapped in try/except — one failure doesn't block others
+**B. Prod hooks (always run):**
+- `BotInfoHook`: delegates to existing `setup_bot_info(bot)` — sets bot name, description, commands
+- `MenuMessageHook`: delegates to existing `provide_menu(bot)` on startup, stores `_msg_id`. On shutdown: deletes menu message with `suppress(TelegramAPIError)`
+**C. Dev hooks (lazy import under `if settings.debug:`):**
+- `DevRedisHook(storage)`: `flushdb()` on both startup and shutdown — clean FSM state for dev
+- `DevSeedHook(container, seeds)`: resolves `DevLoadService` from Dishka container, seeds managers, cleans up on shutdown
+- `NgrokHook(port, auth_token, domain)`: starts/stops ngrok tunnel for webhook exposure
+- All imported inside `if settings.debug:` block — zero overhead in production
+**D. Three bug fixes:**
+1. `setup_logging()` before `get_settings()` — config parse errors now go through structlog instead of raw stderr
+2. `await bot.session.close()` in `finally` block — prevents "Unclosed client session" aiohttp warning
+3. `DefaultKeyBuilder(with_bot_id=True)` — Redis keys namespaced per bot ID, prevents key collisions if multiple bots share Redis
+**E. Config simplification:**
+- Removed `IS_TEST_MODE`/`_ENV_FILE` module-level variables (evaluated at import time)
+- `get_settings()` now checks `os.getenv("ENV") == "test"` at call time → more predictable behavior
+### Rules Updated
+- Created `.claude/rules/main.md` — boot order, shutdown pattern, dev hooks, non-Dishka components
+- Updated `project-structure.md` — added `lifecycle.py`, `prod/`, `dev/`
+- Updated `dependency-injection.md` — added `with_bot_id=True` note
+- Updated `development-plan.md` — Phase 31 done, current → 32
+### Test Results
+- **748 tests pass** (747 non-DB + 1 new config test)
+- 3 new test files: lifecycle (7), prod hooks (7), dev hooks (7) = 21 new tests
+- Manual mutation analysis: 9 mutations, 0 survived
+- Ruff clean, mypy strict clean, bandit clean (0 medium/high)
+- Radon average A (1.7), no complexity issues
+- Commits: d532176 (implementation), b98c984 (rules)
