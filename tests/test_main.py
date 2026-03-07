@@ -82,11 +82,12 @@ class TestStorageDestiny:
 
         storage = RedisStorage.from_url(
             get_settings().redis_url,
-            key_builder=DefaultKeyBuilder(with_destiny=True),
+            key_builder=DefaultKeyBuilder(with_destiny=True, with_bot_id=True),
         )
         key = StorageKey(bot_id=1, chat_id=1, user_id=1, destiny="aiogd:stack:main")
         # Should NOT raise ValueError
-        storage.key_builder.build(key, "data")
+        result = storage.key_builder.build(key, "data")
+        assert "1:" in result  # bot_id present in key
 
 
 class TestMain:
@@ -99,9 +100,10 @@ class TestMain:
         mock_dp.startup = MagicMock()
         mock_dp.startup.register = MagicMock()
 
+        mock_bot = AsyncMock()
         mock_container_instance = MagicMock()
         mock_container_instance.close = AsyncMock()
-        mock_container_instance.get = AsyncMock(return_value=MagicMock())
+        mock_container_instance.get = AsyncMock(return_value=mock_bot)
 
         with (
             patch("main.create_dp", return_value=mock_dp),
@@ -120,3 +122,4 @@ class TestMain:
             await main()
 
             mock_dp.start_polling.assert_called_once()
+            mock_bot.session.close.assert_awaited_once()

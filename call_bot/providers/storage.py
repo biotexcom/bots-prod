@@ -13,11 +13,14 @@ class StorageProvider(Provider):
     """APP scope: RedisStorage with yield-based cleanup."""
 
     @provide(scope=Scope.APP)
-    async def storage(self, settings: Settings) -> AsyncIterable[AnyOf[RedisStorage, BaseStorage]]:
+    async def storage(
+        self,
+        settings: Settings,
+    ) -> AsyncIterable[AnyOf[RedisStorage, BaseStorage]]:
         """RedisStorage with destiny support for aiogram-dialog keys."""
         storage = RedisStorage.from_url(
             settings.redis_url,
-            key_builder=DefaultKeyBuilder(with_destiny=True),
+            key_builder=DefaultKeyBuilder(with_destiny=True, with_bot_id=True),
         )
         yield storage
         await storage.close()

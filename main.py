@@ -1,11 +1,10 @@
 """Call-bot entry point — wires all components and starts polling."""
 
 import asyncio
-import contextlib
+import os
 
 import structlog
 from aiogram import Bot, Dispatcher
-from aiogram.exceptions import TelegramAPIError
 from aiogram.fsm.storage.base import BaseStorage
 from aiogram.fsm.storage.redis import RedisStorage
 from aiogram.fsm.strategy import FSMStrategy
@@ -15,15 +14,14 @@ from dishka.integrations.aiogram import setup_dishka
 
 from call_bot.config import get_settings
 from call_bot.features import auto_discover
-from call_bot.features.topic.provide_menu import provide_menu
+from call_bot.lifecycle import LifecycleManager
 from call_bot.logging_config import setup_logging
 from call_bot.middleware import get_global_middleware
-from call_bot.ngrok_tunnel import start_tunnel, stop_tunnel
+from call_bot.prod.hooks import BotInfoHook, MenuMessageHook
 from call_bot.providers import get_all_providers
-from call_bot.services.dev_load import DevLoadService, build_manager_seeds
+from call_bot.services.dev_load import build_manager_seeds
 from call_bot.services.protocols import WebhookResultWriter
 from call_bot.webhook.server import create_webhook_app, run_webhook_server
-from libs.bot_info import setup_bot_info
 
 logger = structlog.get_logger(__name__)
 
@@ -43,8 +41,8 @@ def create_dp(storage: BaseStorage) -> Dispatcher:
 
 async def main() -> None:
     """Initialize and start the bot with webhook server."""
+    setup_logging(json_logs=not os.getenv("DEBUG"))
     settings = get_settings()
-    setup_logging(json_logs=not settings.debug)
     logger.info("bot_starting")
 
     container = make_async_container(*get_all_providers())
@@ -65,43 +63,31 @@ async def main() -> None:
         result_store=result_store,
     )
 
+    # --- Lifecycle hooks ---
+    lifecycle = LifecycleManager()
+    lifecycle.register(BotInfoHook())
+    lifecycle.register(MenuMessageHook())
+
     seeds = build_manager_seeds(settings)
-    bootstrap: DevLoadService | None = None
-    menu_msg_id: int | None = None
+    if settings.debug and seeds:
+        from call_bot.dev.hooks import DevRedisHook, DevSeedHook
 
-    async def _on_startup() -> None:
-        nonlocal bootstrap, menu_msg_id
+        lifecycle.register(DevRedisHook(storage))
+        lifecycle.register(DevSeedHook(container, seeds))
 
-        if seeds:
-            await storage.redis.flushdb()
-            logger.info("redis_flushed", phase="startup")
-            bootstrap = await container.get(DevLoadService)
-            await bootstrap.seed_managers(seeds)
-        menu_msg_id = await provide_menu(bot)
-        await setup_bot_info(bot)
+    if settings.debug and settings.ngrok_auth_token:
+        from call_bot.dev.hooks import NgrokHook
 
-        if settings.debug and settings.ngrok_auth_token:
-            start_tunnel(
+        lifecycle.register(
+            NgrokHook(
                 port=settings.webhook_port,
                 auth_token=settings.ngrok_auth_token,
                 domain=settings.ngrok_domain,
             )
+        )
 
-    async def _on_shutdown() -> None:
-        if settings.debug and settings.ngrok_auth_token:
-            stop_tunnel()
-
-        if bootstrap:
-            await bootstrap.cleanup()
-            await storage.redis.flushdb()
-            logger.info("redis_flushed", phase="shutdown")
-
-        if menu_msg_id:
-            with contextlib.suppress(TelegramAPIError):
-                await bot.delete_message(settings.owner_group_id, menu_msg_id)
-
-    dp.startup.register(_on_startup)
-    dp.shutdown.register(_on_shutdown)
+    dp.startup.register(lambda: lifecycle.startup(bot, settings))
+    dp.shutdown.register(lambda: lifecycle.shutdown(bot, settings))
 
     webhook_runner = await run_webhook_server(webhook_app, port=settings.webhook_port)
     logger.info("webhook_server_started", port=settings.webhook_port)
@@ -111,6 +97,7 @@ async def main() -> None:
     finally:
         await container.close()
         await webhook_runner.cleanup()
+        await bot.session.close()
         logger.info("bot_stopping")
 
 

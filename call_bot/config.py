@@ -6,17 +6,13 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-IS_TEST_MODE = os.getenv("ENV") == "test"
-
-_ENV_FILE = BASE_DIR / (".env.test" if IS_TEST_MODE else ".env")
-
 
 class Settings(BaseSettings):
     """Application settings loaded from environment variables."""
 
     model_config = SettingsConfigDict(
         frozen=True,
-        env_file=_ENV_FILE,
+        env_file=BASE_DIR / ".env",
         case_sensitive=False,
         extra="ignore",
     )
@@ -66,4 +62,6 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     """Cached settings singleton. Call get_settings.cache_clear() in tests."""
+    if os.getenv("ENV") == "test":
+        return Settings(_env_file=BASE_DIR / ".env.test")  # type: ignore[call-arg]
     return Settings()  # type: ignore[call-arg]

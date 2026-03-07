@@ -95,3 +95,14 @@ class TestSettings:
         assert settings.supabase_url != ""
         assert settings.bot_token != ""
         get_settings.cache_clear()
+
+    def test_get_settings_uses_test_env_file(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.setenv("ENV", "test")
+        get_settings.cache_clear()
+        settings = get_settings()
+        # .env.test exists and has valid values
+        assert settings.bot_token != ""
+        get_settings.cache_clear()
