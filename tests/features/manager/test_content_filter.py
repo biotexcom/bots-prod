@@ -10,7 +10,7 @@ import pytest
 from aiogram.enums import ContentType
 from aiogram.types import Message
 
-from call_bot.features.trainee.middleware.content_filter import ContentFilterMiddleware
+from libs.middleware import ContentFilterMiddleware
 
 
 def _make_message(content_type: str = ContentType.TEXT) -> MagicMock:

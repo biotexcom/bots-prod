@@ -13,7 +13,7 @@ from call_bot.features.topic.templates import (
     MenuTemplates,
     UploadTemplates,
 )
-from libs.middleware.content_filter import ContentFilterMiddleware, ContentRule
+from libs.middleware import ContentFilterMiddleware, ContentRule
 
 
 def setup() -> Router:

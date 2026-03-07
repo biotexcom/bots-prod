@@ -6,7 +6,7 @@ from aiogram.enums import ChatType
 from call_bot.features.trainee.dialog import create_dialog
 from call_bot.features.trainee.handlers import register_all
 from call_bot.features.trainee.middleware.access import ManagerAccessMiddleware
-from call_bot.features.trainee.middleware.content_filter import ContentFilterMiddleware
+from libs.middleware import ContentFilterMiddleware
 from call_bot.features.trainee.templates import ManagerTemplates
 
 

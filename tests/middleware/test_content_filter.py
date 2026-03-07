@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from aiogram.types import Message
 
-from libs.middleware.content_filter import ContentFilterMiddleware, ContentRule
+from libs.middleware import ContentFilterMiddleware, ContentRule
 
 
 def _make_message(content_type: str = "text") -> MagicMock:
