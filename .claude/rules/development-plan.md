@@ -1,10 +1,10 @@
 # Development Plan — Status Tracker
 ## Rule: Phase ↔ Rules sync (MANDATORY)
 When adding a new phase, specify which `.claude/rules/*.md` and `CLAUDE.md` sections need updating after implementation. List exact files and what changes. This ensures rules always match the current code.
-## Current Phase: 30
+## Current Phase: next TBD
 Source: `call-bot-architecture-plan.md`.
-Full phase history: `git log --oneline`. Completed phases: 17–29.
-## Phase 30 (draft) — OCR passport + add trainee by photo
+Full phase history: `git log --oneline`. Completed phases: 17–30.
+## Phase 30 (done: 79e84eb) — OCR passport + add trainee by photo
 **Goal:** Add trainee via passport photo: Owner sends photo → Textract OCR → Gemini validation → upsert manager with extracted name. Universal ContentFilterMiddleware. All templates bilingual via `_t(ru, uz)`.
 **Scope:**
 ### A. OCR pipeline in `libs/ocr/`

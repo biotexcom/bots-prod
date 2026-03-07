@@ -1,104 +1,7 @@
 # Progress
-*(Phases 1–22 archived — see git history for details)*
+*(Phases 1–24 archived — see git history for details)*
 
-*(Phase 23–24, Performance/Patterns/Idioms audits archived — see git history)*
-
-## Phase 25: Trainee UX & Reliability (06308af, db769d6)
-**Date:** 2026-03-05
-**Goal:** Improve trainee dialog UX: middleware fixes, batch list UI, stateful call flow, /start protection, contact-not-found handling, onboarding screen.
-### Created Files
-| File | Purpose |
-|------|---------|
-| `call_bot/features/trainee/dialog/windows/onboarding.py` | Onboarding window: `onboarding_getter()` persists `manager_id`/`sip_line` to `dialog_data`, returns instruction text. `on_understood()` switches to `batch_list`. Button: "✅ Понятно" |
-| `tests/features/test_onboarding.py` | 5 tests: instruction text, manager_id/sip_line persistence, no-manager skip, button switch |
-### Deleted Files
-| File | Reason |
-|------|--------|
-| `call_bot/features/trainee/handlers/help.py` | Replaced by onboarding window (instruction shown on every /start) |
-| `tests/features/manager/test_help_handler.py` | Handler deleted |
-| `tests/templates/test_bot_description.py` | `set_my_commands` removed — no command menu |
-### Changed Files
-| File | What changed |
-|------|-------------|
-| `call_bot/features/trainee/middleware/access.py` | **25.1:** Added CBQ handling — `CallbackQuery` checks only `_denied` cache (no DB). `_deny()` accepts `Message \| CallbackQuery`, responds with popup for CBQ. Blocks deactivated trainees from clicking dialog buttons |
-| `call_bot/features/topic/middleware/topic_access.py` | **25.1:** CBQ cached denial — `callback.answer(text, show_alert=True)` instead of silent return |
-| `call_bot/features/topic/handlers/trainee_list.py` | **25.1:** `get_all()` filtered to `role == ManagerRole.TRAINEE` — owner no longer visible in trainee list (prevents self-deactivation → 24h lockout) |
-| `call_bot/features/trainee/dialog/windows/batch_list.py` | **25.2:** `Group(width=3)` for 3-column button layout. Header with progress: "📋 Контакты (3/10 обработано):" |
-| `call_bot/features/trainee/dialog/windows/contact_card.py` | **25.3:** Full call flow state machine. 4 states: INITIAL (call button), CALLING (no buttons, 60s timer), MANUAL (reached/not-reached buttons), DONE (result text). `_delayed_redraw()` via `asyncio.create_task` + `_pending: set[Task]`. **25.5:** `ContactNotFoundError` catch → "Контакт удалён" card with only back button |
-| `call_bot/features/trainee/handlers/start.py` | **25.4:** Call protection: `call_initiated_at` in FSM context, blocks /start if < 120s elapsed. Batch persistence: saves batch/cursor/sip_line to FSM before RESET_STACK, restored by `batch_list_getter` |
-| `call_bot/features/trainee/states.py` | **25.6:** Added `onboarding = State()` to `ManagerSG` |
-| `call_bot/features/trainee/dialog/__init__.py` | **25.2/25.3/25.6:** Added onboarding Window, `Group(width=3)` on batch Select, call flow widgets with `when` conditions |
-| `call_bot/features/trainee/templates.py` | Added 7 templates: `start_blocked()`, `call_in_progress()`, `call_manual_prompt()`, `contact_not_found()`, `btn_understood()`, `onboarding_instruction()`, `batch_header(done, total)` |
-| `call_bot/features/trainee/types.py` | Added `call_initiated_at: NotRequired[float]` to `BatchEntry` |
-| `call_bot/features/trainee/__init__.py` | Removed command menu setup (`delete_my_commands`) |
-| `call_bot/features/trainee/handlers/__init__.py` | Removed help router import |
-| `call_bot/templates/bot_description.py` | Removed `set_my_commands()`, `set_my_short_description()` — no command menu |
-| `main.py` | Removed `set_my_commands`/`set_my_short_description` startup calls |
-### How It Works
-**25.1 Middleware fixes:**
-- `ManagerAccessMiddleware`: CBQ from denied user → popup alert (was silently passed through)
-- `TopicAccessMiddleware`: CBQ from cached denied user → popup alert (was silent return)
-- Trainee list: filters `role == TRAINEE` only — owner can't appear and self-deactivate
-**25.2 Batch list UI:**
-- `Group(width=3)` wraps Select buttons into 3-column grid
-- Header shows progress: done count / total count
-**25.3 Contact card call flow:**
-1. INITIAL: getter returns `show_call=True` → "📞 Позвонить" + "К списку" buttons
-2. User clicks call → `on_call()` → `direct_call()` → success: store `call_initiated_at` in batch entry + FSM context, show "📞 Звонок начат..." toast, schedule 60s redraw
-3. CALLING: `call_initiated_at` set, < 60s → no buttons, "⏳ Звонок..." text
-4. After 60s: `_delayed_redraw()` triggers → getter returns `show_manual=True` → "✅ Дозвонилась" / "❌ Не дозвонилась"
-5. DONE: webhook or manual result → `call_state` set → result text shown, only back button
-6. ERROR: SIP error → toast with specific message, call button stays (can retry)
-**25.4 /start protection:**
-- `call_initiated_at` stored in FSM context (survives RESET_STACK)
-- `/start` with active call < 120s → "⏳ Дождитесь результата" reply, dialog not reset
-- `/start` with active call >= 120s → clear stale timestamp, proceed normally
-- Batch saved to FSM before RESET_STACK, restored on next `batch_list_getter` call
-**25.5 Contact not found:**
-- `reader.get_by_id()` raises `ContactNotFoundError` → card shows "Контакт удалён", only back button
-**25.6 Onboarding:**
-- Every `/start` → `ManagerSG.onboarding` → instruction text + "✅ Понятно" → `switch_to(batch_list)`
-- Onboarding getter persists `manager_id`/`sip_line` to dialog_data for downstream windows
-### Test Results
-- **657 tests pass** (32 files changed, +1948/−324 lines)
-- Audit: radon average A (2.53), 0 dead code, 0 security, mypy clean, ruff clean
-- Mutmut: 67% on start.py (survived: cosmetic string, boundary <=)
-- Commits: 06308af (implementation), db769d6 (tests)
-
-## Phase 26: Trainee Bugfixes + Error Handling + Structured Logging (ee5cf38)
-**Date:** 2026-03-05
-**Goal:** Fix 6 confirmed bugs (crashes), close 2 error handling gaps, add structured logging to all trainee and Unitalk modules. No architecture changes — all fixes follow existing patterns.
-### Changed Files
-| File | What changed |
-|------|-------------|
-| `call_bot/features/trainee/dialog/windows/contact_card.py` | **Bug 1:** Added `"result_text": ""` to `ContactNotFoundError` return dict — `Format("{result_text}", when="has_result")` crashed on missing key. **Bug 3+5:** `_record_result` and `on_call` — `middleware_data["state"]` → `.get("state")` + conditional for `bg.update()` safety. **Bug 6:** `consume_results()` wrapped in try/except, falls back to `{}` on Redis failure. **Gap 1:** Added `logger.warning("call_error", ...)` for `SipNotFoundError`, `SipNotReadyError`, `WrongPhoneError`, no sip_line. **Logging:** `contact_card_rendered`, `call_initiated_by_trainee`, `result_recorded` events |
-| `call_bot/features/trainee/dialog/windows/batch_list.py` | **Bug 2:** `on_new_batch` wrapped in try/except for `BatchExhaustedError` → `callback.answer(text, show_alert=True)` toast. **Bug 6:** `consume_results()` wrapped in try/except, falls back to `{}`. Added `structlog` logger. **Logging:** `batch_loaded`, `batch_restored_from_fsm`, `new_batch_loaded` events |
-| `call_bot/features/trainee/handlers/start.py` | Added `structlog` logger. **Logging:** `start_blocked_active_call`, `stale_call_cleared`, `batch_saved_to_fsm`, `start_dialog_launched` events. Assert type narrowing for `message.from_user` |
-| `call_bot/webhook/unitalk.py` | **Bug 4:** `store_result()` wrapped in try/except → `logger.exception("webhook_store_failed")`, still returns 200 (prevents Unitalk retries). **Logging:** `webhook_received` (every request), `webhook_call_end` (parsed CALL_END data with contact_id, telegram_id, unitalk_state, seconds_talk) |
-| `call_bot/services/unitalk_service.py` | **Gap 2:** `_handle_api_error()` now logs `unitalk_error_response` with status/body/sip BEFORE raising. `direct_call()`: logs `unitalk_request` before call, `unitalk_server_error` on 5xx (before raise_for_status), `unitalk_response` on success |
-| `call_bot/services/webhook_result_store.py` | Added `structlog` logger. `store_result()` logs `result_stored` after HSET. `consume_results()` logs `results_consumed` with count after HGETALL+DEL |
-| `tests/features/test_contact_card.py` | +6 tests: `TestContactCardGetterNotFoundState` (result_text key), `TestContactCardGetterRedisFailure` (consume_results fallback), `TestRecordResultFsmGuard` (no state → no crash, with state → FSM updated), `TestOnCallImplLogging` (4 tests: each business error logged) |
-| `tests/features/test_batch_list.py` | +2 tests: `TestOnNewBatchLogic.test_batch_exhausted_does_not_crash`, `TestBatchListGetterRedisFailure.test_consume_results_failure_falls_back_to_empty` |
-| `tests/features/test_call_result.py` | Fixed mock: `MagicMock.__getitem__` → plain dict `{"state": fsm_context}` for `.get()` compatibility |
-| `tests/webhook/test_unitalk_handler.py` | +1 test: `test_returns_200_even_if_store_result_fails` (Redis down → still 200) |
-| `tests/services/test_unitalk_service.py` | Updated `test_logs_call_initiation` — now expects 2 log calls (unitalk_request + unitalk_response) instead of 1 |
-| `tests/scenarios/test_manager_flow.py` | +3 edge case scenarios: `test_contact_not_found_during_card_view`, `test_new_batch_exhausted_shows_alert`, `test_redis_failure_in_getter_still_renders` |
-### Bugs Fixed
-| Bug | Problem | Fix |
-|-----|---------|-----|
-| Bug 1 | `KeyError: 'result_text'` — `ContactNotFoundError` path missing key for `Format` widget | Added `"result_text": ""` to return dict |
-| Bug 2 | `BatchExhaustedError` crash in `on_new_batch` | try/except → toast alert via `callback.answer(show_alert=True)` |
-| Bug 3 | `_record_result` unsafe `middleware_data["state"]` during `bg.update()` | `.get("state")` + conditional |
-| Bug 4 | `store_result()` Redis failure → 500 → Unitalk retries forever | try/except → log + return 200 |
-| Bug 5 | `on_call` unsafe `middleware_data["state"]` during `bg.update()` | `.get("state")` + conditional |
-| Bug 6 | `consume_results()` Redis failure → getter crash → dialog won't render | try/except → fall back to `{}` in both getters |
-### How It Works
-**Error handling pattern:** Each external call (Redis, Unitalk API) wrapped in try/except at the handling site. Log at the handling site (per "log OR raise" rule). Fall back to degraded behavior (empty dict, toast alert, return 200).
-**Structured logging pattern:** `structlog.get_logger(__name__)` in each module. Business events at `info` level, recoverable errors at `warning`, unexpected at `exception`. Structured kwargs (contact_id, telegram_id, call_state) — never PII.
-### Test Results
-- **687 tests pass** (14 new tests + 3 edge case scenarios)
-- 1 pre-existing failure: `test_config.py::test_redis_url_defaults` (unrelated)
-- Commit: ee5cf38
+*(Phases 25–26 archived — see git history: 06308af, db769d6, ee5cf38)*
 
 ## Phase 27: Automate Call Results + Retry (c19e88e, 8de7379)
 **Date:** 2026-03-05
@@ -317,3 +220,91 @@
 - Radon average A (3.0), no complexity issues
 - Manual mutation analysis: 18 mutations, 0 survived
 - Commit: bced9b0
+
+## Phase 30: OCR Passport + Multi-Step Add Trainee (79e84eb)
+**Date:** 2026-03-07
+**Goal:** Add trainee via passport photo: Owner sends photo → Textract OCR → Gemini validation → upsert manager with extracted name. Universal ContentFilterMiddleware. All topic templates bilingual via `_t(ru, uz)`.
+### Created Files
+| File | Purpose |
+|------|---------|
+| `libs/ocr/__init__.py` | OCR package init |
+| `libs/ocr/models.py` | `PassportOcrResult(frozen dataclass)`: `last_name`, `first_name`, `middle_name` (all `str | None`), `full_name()` joins non-None parts |
+| `libs/ocr/errors.py` | `OcrError(CallBotError)` → `OcrApiError` (Textract/Gemini failure), `OcrExtractionError` (unreadable/invalid JSON) |
+| `libs/ocr/templates.py` | `OcrTemplates`: bilingual `service_unavailable()`, `unreadable_photo()` for OCR error replies |
+| `libs/ocr/textract_service.py` | `TextractService`: `recognize(image_bytes) -> str` via AWS Textract `detect_document_text()`, `@stamina.retry`, runs in `asyncio.to_thread` |
+| `libs/ocr/gemini_service.py` | `GeminiService`: lazy client init, `Semaphore(5)`, `extract_name(raw_text) -> PassportOcrResult`, strips markdown code fences, validates all-null result |
+| `libs/ocr/ocr_pipeline.py` | `OcrPipeline`: `recognize(file_id, bot)` → download from Telegram → `_preprocess()` resizes >2000px via Pillow → Textract → Gemini |
+| `libs/middleware/__init__.py` | Shared middleware package |
+| `libs/middleware/content_filter.py` | `ContentRule(frozen dataclass)`: `allowed: frozenset[str]`, `error_msg: str`. `ContentFilterMiddleware(default_msg, rules=None)` — block-all when `rules=None` (trainee), FSM-rules when `rules={state: ContentRule}` (topic). `_block()` replies + `schedule_delete` both messages |
+| `call_bot/features/topic/templates/__init__.py` | Re-exports all 8 template classes for backwards-compatible imports |
+| `call_bot/features/topic/templates/menu.py` | `MenuTemplates`: `menu_header()`, `btn_upload()`, `btn_clear()`, `btn_add_manager()`, `btn_managers()`, `no_access()`, `use_menu_buttons()` — bilingual |
+| `call_bot/features/topic/templates/upload.py` | `UploadTemplates`: `request_csv_file()`, `import_result(total, imported, skipped)`, `import_error(error)`, `invalid_file()`, `processing()`, `send_csv_file()` — bilingual |
+| `call_bot/features/topic/templates/clear.py` | `ClearTemplates`: `cleared()` — bilingual |
+| `call_bot/features/topic/templates/get_id.py` | `GetIdTemplates`: `enter_manager_id()`, `invalid_manager_id()`, `send_text()` — bilingual |
+| `call_bot/features/topic/templates/get_passport.py` | `GetPassportTemplates`: `ask_passport_photo()`, `processing_photo()`, `passport_result(name)`, `invalid_document_type()`, `send_photo()` — bilingual |
+| `call_bot/features/topic/templates/get_pseudonym.py` | `GetPseudonymTemplates`: `ask_pseudonym()`, `invalid_pseudonym()`, `send_text()` — bilingual |
+| `call_bot/features/topic/templates/get_email.py` | `GetEmailTemplates`: `ask_email()`, `invalid_email()`, `trainee_saved()`, `send_text()` — bilingual |
+| `call_bot/features/topic/templates/trainee_list.py` | `TraineeListTemplates`: `format_name()`, `manager_list_header()`, `manager_list_item()`, `manager_list_empty()`, `manager_card()`, `manager_not_found()`, activate/deactivate buttons — bilingual |
+| `call_bot/features/topic/handlers/add_trainee/__init__.py` | `create_router()` assembles 4 step sub-routers: get_id → get_passport → get_pseudonym → get_email |
+| `call_bot/features/topic/handlers/add_trainee/get_id.py` | Step 1: `on_add_manager()` callback entry → ask for Telegram ID. `on_manager_id_entered()` validates `isdigit()` + `len <= 15`, stores `telegram_id` in FSM, transitions to `waiting_passport_photo` |
+| `call_bot/features/topic/handlers/add_trainee/get_passport.py` | Step 2: `on_photo_received()` handles compressed photos, `on_document_received()` handles uncompressed (validates MIME `image/*`). `_process_passport()` runs OCR pipeline, handles `OcrApiError` (notifies error topic) and `OcrExtractionError`. Shows extracted name, asks for pseudonym |
+| `call_bot/features/topic/handlers/add_trainee/get_pseudonym.py` | Step 3: validates length 3–50, stores `pseudonym` in FSM, transitions to `waiting_email` |
+| `call_bot/features/topic/handlers/add_trainee/get_email.py` | Step 4: validates via `email-validator` lib, reads all FSM data (`telegram_id`, `real_name`, `pseudonym`, `email`), upserts manager, resets FSM state |
+| `call_bot/providers/ocr.py` | `OcrProvider` (APP scope): provides `TextractService`, `GeminiService`, `OcrPipeline` → `AnyOf[OcrPipeline, PassportRecognizer]` |
+| `db/migrations/009_add_manager_email.sql` | `ALTER TABLE public.managers ADD COLUMN IF NOT EXISTS email text;` |
+| `supabase/migrations/20260307100000_add_manager_email.sql` | Same migration for Supabase |
+| `.claude/rules/topic-handlers.md` | Mandatory rules for topic handlers: FSM state filter, ContentFilterMiddleware rules, FSMMessageTracker, bilingual templates |
+### Deleted Files
+| File | Reason |
+|------|--------|
+| `call_bot/features/topic/templates.py` | Replaced by `templates/` directory with per-handler bilingual files |
+| `call_bot/features/topic/handlers/add_trainee.py` | Replaced by `handlers/add_trainee/` directory with 4 step files |
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `call_bot/config.py` | Added `gemini_api_key`, `aws_access_key_id`, `aws_secret_access_key`, `aws_region` fields to `Settings` |
+| `call_bot/models/manager.py` | Added `email: str | None = None` field |
+| `call_bot/features/topic/states.py` | Added 3 new states: `waiting_passport_photo`, `waiting_pseudonym`, `waiting_email` to `TopicSG` |
+| `call_bot/services/protocols.py` | Added `PassportRecognizer(Protocol)` with `recognize(file_id, bot) -> PassportOcrResult` |
+| `call_bot/features/topic/__init__.py` | Complete rewrite: added `ContentFilterMiddleware(rules={...})` with 5 FSM state rules (waiting_csv→document, waiting_manager_id→text, waiting_passport_photo→photo+document, waiting_pseudonym→text, waiting_email→text) |
+| `call_bot/features/trainee/middleware/content_filter.py` | Now re-exports `ContentFilterMiddleware` from `libs.middleware.content_filter` |
+| `call_bot/features/trainee/__init__.py` | Passes `default_msg=ManagerTemplates.text_only()` to `ContentFilterMiddleware` constructor |
+| `call_bot/features/topic/handlers/upload.py` | `TopicTemplates` → `UploadTemplates`, removed catch-all `on_non_csv_in_upload` (middleware handles it) |
+| `call_bot/features/topic/handlers/clear.py` | `TopicTemplates` → `ClearTemplates` |
+| `call_bot/features/topic/handlers/trainee_list.py` | `TopicTemplates` → `TraineeListTemplates` |
+| `call_bot/features/topic/menu.py` | `TopicTemplates` → `MenuTemplates` |
+| `call_bot/features/topic/middleware/topic_access.py` | `TopicTemplates` → `MenuTemplates` |
+| `call_bot/features/topic/provide_menu.py` | `TopicTemplates` → `MenuTemplates` |
+| `pyproject.toml` | Added deps: `email-validator`, `boto3`, `google-generativeai`, `Pillow`; dev: `types-boto3` |
+| `.claude/rules/project-structure.md` | Added `libs/ocr/`, `libs/middleware/`, `providers/ocr.py`, updated topic section (templates dir, add_trainee dir, 5 states) |
+| `.claude/rules/development-plan.md` | Phase 30 documented with full scope |
+### How It Works
+**A. OCR Pipeline (`libs/ocr/`):**
+1. `OcrPipeline.recognize(file_id, bot)` downloads image from Telegram via `bot.download(file_id)`
+2. `_preprocess()` opens with Pillow, resizes if any side > 2000px (LANCZOS), saves as JPEG 85% quality
+3. `TextractService.recognize(bytes)` sends to AWS Textract `detect_document_text()` in thread, returns raw text
+4. `GeminiService.extract_name(raw_text)` sends prompt to Gemini 2.0 Flash, parses JSON response → `PassportOcrResult`
+5. Both services have `@stamina.retry` for transient failures
+**B. Multi-Step Add Trainee Flow (FSM):**
+1. Owner clicks "Добавить стажёра" button → `TopicSG.waiting_manager_id`
+2. Enter Telegram ID (validated: digits only, ≤ 15 chars) → `state.update_data(telegram_id=...)` → `TopicSG.waiting_passport_photo`
+3. Send passport photo → OCR pipeline extracts name → `state.update_data(real_name=...)` → `TopicSG.waiting_pseudonym`
+4. Enter pseudonym (3–50 chars) → `state.update_data(pseudonym=...)` → `TopicSG.waiting_email`
+5. Enter email (validated via email-validator) → read all data → `manager_writer.upsert(...)` → `state.set_state(None)`
+**C. Universal ContentFilterMiddleware:**
+- **Block-all mode** (`rules=None`): blocks every message — used on trainee dialog sub-router
+- **FSM-rules mode** (`rules={state: ContentRule}`): checks FSM state, validates content type, blocks with rule's error_msg — used on topic router
+- `_block()`: replies with error + `schedule_delete` both messages (user input + bot reply)
+- `CallbackQuery` always passes through (not `isinstance(event, Message)`)
+**D. Topic Templates Split:**
+- Single `templates.py` → `templates/` directory with 8 per-handler files
+- All templates now bilingual via `_t(ru, uz)` from `libs.i18n`
+- `templates/__init__.py` re-exports all classes for backwards-compatible imports
+### Test Results
+- **788 tests pass** (65 files changed, +4309/−430 lines)
+- 16 new test files: 4 OCR (models, textract, gemini, pipeline), 1 middleware, 3 handler steps, 2 hypothesis
+- Hypothesis: 11 property-based tests for OCR models + validation boundaries
+- Manual mutation analysis: 8 mutations checked, all killed
+- Ruff clean, mypy strict clean, bandit clean (0 medium/high)
+- Radon average A (2.1), no complexity issues
+- Commit: 79e84eb
