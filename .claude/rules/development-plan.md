@@ -21,14 +21,20 @@ Full phase history: `git log --oneline`. Completed phases: 17–30.
 - `NgrokHook` — `on_startup`: `start_tunnel(...)`. `on_shutdown`: `stop_tunnel()`. Calls existing functions from `ngrok_tunnel.py`
 - `call_bot/dev/__init__.py` — empty
 - Dev hooks only imported under `if settings.debug:` — lazy import, not loaded in prod
-### D. `main.py` rewrite
+### D. `config.py` — simplify env file selection
+- Remove `IS_TEST_MODE` and `_ENV_FILE` module-level variables
+- `Settings.model_config` uses `env_file=".env"` as default (prod)
+- `get_settings()`: `if os.getenv("ENV") == "test"` → `Settings(_env_file=BASE_DIR / ".env.test")`, else `Settings()`
+- `.env.test` has `DEBUG=true` → `settings.debug == True` automatically
+- One env var `ENV=test` at launch → one behavior (test DB + dev hooks)
+### E. `main.py` rewrite
 - Remove `_on_startup`/`_on_shutdown` closures, `nonlocal`, `bootstrap` variable
 - Use `LifecycleManager` with registered hooks
 - Fix: `setup_logging()` BEFORE `get_settings()` (config parse errors go through structlog)
 - Fix: `await bot.session.close()` in `finally` block (prevents "Unclosed client session" warning)
 - Fix: `DefaultKeyBuilder(with_bot_id=True)` in `StorageProvider` — Redis key namespace per bot
 - `create_dp()` stays as-is (plain factory, not Dishka)
-### E. Tests
+### F. Tests
 - Unit: `LifecycleManager` — startup order, shutdown reversed order, empty manager
 - Unit: `MenuMessageHook` — stores msg_id on startup, deletes on shutdown, handles None msg_id
 - Unit: `DevRedisHook` — calls flushdb on startup and shutdown
