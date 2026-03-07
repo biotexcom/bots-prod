@@ -18,7 +18,7 @@ from dishka.integrations.aiogram import FromDishka, inject
 
 from call_bot.features.topic.callbacks import ManagerActionCallback, TopicMenuCallback
 from call_bot.features.topic.services.message_tracker import FSMMessageTracker
-from call_bot.features.topic.templates import TopicTemplates
+from call_bot.features.topic.templates import TraineeListTemplates
 from call_bot.models.enums import ManagerRole
 from call_bot.models.manager import Manager
 from call_bot.repositories.protocols import ManagerActiveWriter, ManagerListReader
@@ -39,7 +39,7 @@ def _page_slice(
     start = page * _PAGE_SIZE
     page_managers = managers[start : start + _PAGE_SIZE]
     items = [
-        (i, m, TopicTemplates.format_name(name=m.name, real_name=m.real_name))
+        (i, m, TraineeListTemplates.format_name(name=m.name, real_name=m.real_name))
         for i, m in enumerate(page_managers, start=start + 1)
     ]
     return items, total_pages
@@ -49,9 +49,12 @@ def _build_text(
     items: list[tuple[int, Manager, str]], page: int, total_pages: int
 ) -> str:
     """Build text from pre-computed page items."""
-    header = TopicTemplates.manager_list_header(page=page + 1, total_pages=total_pages)
+    header = TraineeListTemplates.manager_list_header(
+        page=page + 1,
+        total_pages=total_pages,
+    )
     body = "\n".join(
-        TopicTemplates.manager_list_item(
+        TraineeListTemplates.manager_list_item(
             index=i,
             display_name=display_name,
             is_active=m.is_active,
@@ -97,7 +100,7 @@ def build_list_page(
     """Build text + keyboard for manager list (single pass over page data)."""
     if not managers:
         return (
-            TopicTemplates.manager_list_empty(),
+            TraineeListTemplates.manager_list_empty(),
             InlineKeyboardMarkup(inline_keyboard=[]),
         )
     items, total_pages = _page_slice(managers, page)
@@ -109,10 +112,10 @@ def build_list_page(
 
 def build_card_text(manager: Manager) -> str:
     """Build text for manager card message."""
-    display_name = TopicTemplates.format_name(
+    display_name = TraineeListTemplates.format_name(
         name=manager.name, real_name=manager.real_name
     )
-    return TopicTemplates.manager_card(
+    return TraineeListTemplates.manager_card(
         display_name=display_name,
         telegram_id=manager.telegram_id,
         role=manager.role.value,
@@ -128,7 +131,7 @@ def build_card_keyboard(manager: Manager, page: int) -> InlineKeyboardMarkup:
         rows.append(
             [
                 InlineKeyboardButton(
-                    text=TopicTemplates.btn_deactivate(),
+                    text=TraineeListTemplates.btn_deactivate(),
                     callback_data=ManagerActionCallback(
                         action="deactivate", manager_id=manager.id, page=page
                     ).pack(),
@@ -139,7 +142,7 @@ def build_card_keyboard(manager: Manager, page: int) -> InlineKeyboardMarkup:
         rows.append(
             [
                 InlineKeyboardButton(
-                    text=TopicTemplates.btn_activate(),
+                    text=TraineeListTemplates.btn_activate(),
                     callback_data=ManagerActionCallback(
                         action="activate", manager_id=manager.id, page=page
                     ).pack(),
@@ -150,7 +153,7 @@ def build_card_keyboard(manager: Manager, page: int) -> InlineKeyboardMarkup:
     rows.append(
         [
             InlineKeyboardButton(
-                text=TopicTemplates.btn_back_to_list(),
+                text=TraineeListTemplates.btn_back_to_list(),
                 callback_data=ManagerActionCallback(action="back", page=page).pack(),
             )
         ]
@@ -302,7 +305,10 @@ def create_router() -> Router:
 
         manager = await manager_reader.get_by_id(callback_data.manager_id)
         if manager is None:
-            await callback.answer(TopicTemplates.manager_not_found(), show_alert=True)
+            await callback.answer(
+                TraineeListTemplates.manager_not_found(),
+                show_alert=True,
+            )
             return
 
         text = build_card_text(manager)
@@ -362,7 +368,10 @@ def create_router() -> Router:
         page = callback_data.page
         await _refresh_list(tracker, callback.bot, msg.chat.id, managers, page)
 
-        await callback.answer(TopicTemplates.manager_deactivated(), show_alert=True)
+        await callback.answer(
+            TraineeListTemplates.manager_deactivated(),
+            show_alert=True,
+        )
 
     @router.callback_query(ManagerActionCallback.filter(F.action == "activate"))
     @inject
@@ -388,6 +397,6 @@ def create_router() -> Router:
         page = callback_data.page
         await _refresh_list(tracker, callback.bot, msg.chat.id, managers, page)
 
-        await callback.answer(TopicTemplates.manager_activated(), show_alert=True)
+        await callback.answer(TraineeListTemplates.manager_activated(), show_alert=True)
 
     return router

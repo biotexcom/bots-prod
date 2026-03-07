@@ -47,6 +47,7 @@ class TestGetAllProviders:
         from call_bot.providers.import_ import ImportProvider
         from call_bot.providers.infra import InfraProvider
         from call_bot.providers.manager import ManagerProvider
+        from call_bot.providers.ocr import OcrProvider
         from call_bot.providers.storage import StorageProvider
         from call_bot.providers.unitalk import UnitalkProvider
         from call_bot.providers.webhook import WebhookProvider
@@ -60,6 +61,7 @@ class TestGetAllProviders:
             DevLoadProvider,
             ImportProvider,
             ManagerProvider,
+            OcrProvider,
             StorageProvider,
             UnitalkProvider,
             WebhookProvider,

@@ -16,6 +16,10 @@ dependencies = [
     "structlog>=25.5.0",
     "supabase>=2.28.0",
     "cachetools>=5.5.2",
+    "email-validator>=2.0.0",
+    "boto3>=1.35.0",
+    "google-generativeai>=0.8.0",
+    "Pillow>=11.0.0",
 ]
 
 [dependency-groups]
@@ -33,6 +37,7 @@ dev = [
     "python-dotenv>=1.1.0",
     "types-cachetools>=6.2.0.20251022",
     "pyngrok>=6.2.0",
+    "types-boto3>=1.35.0",
 ]
 
 [tool.ruff]

@@ -14,12 +14,12 @@ from call_bot.features.trainee.middleware.content_filter import ContentFilterMid
 
 
 def _make_message(content_type: str = ContentType.TEXT) -> MagicMock:
-    msg = MagicMock(spec=Message)
+    msg = MagicMock()
+    msg.__class__ = Message  # type: ignore[assignment]
     msg.content_type = content_type
-    msg.chat = MagicMock()
     msg.chat.id = 123
     msg.message_id = 100
-    msg.answer = AsyncMock()
+    msg.answer = AsyncMock(return_value=MagicMock(message_id=200))
     msg.bot = MagicMock()
     return msg
 
@@ -33,11 +33,11 @@ class TestContentFilterMiddleware:
     @pytest.mark.asyncio
     async def test_text_message_blocked(self, handler: AsyncMock) -> None:
         """Any message reaching dialog is junk — text included."""
-        mw = ContentFilterMiddleware()
+        mw = ContentFilterMiddleware(default_msg="blocked")
         msg = _make_message(ContentType.TEXT)
 
         with patch(
-            "call_bot.features.trainee.middleware.content_filter.schedule_delete",
+            "libs.middleware.content_filter.schedule_delete",
         ) as mock_delete:
             result = await mw(handler, msg, {})
 
@@ -63,11 +63,11 @@ class TestContentFilterMiddleware:
         handler: AsyncMock,
         content_type: str,
     ) -> None:
-        mw = ContentFilterMiddleware()
+        mw = ContentFilterMiddleware(default_msg="blocked")
         msg = _make_message(content_type)
 
         with patch(
-            "call_bot.features.trainee.middleware.content_filter.schedule_delete",
+            "libs.middleware.content_filter.schedule_delete",
         ):
             result = await mw(handler, msg, {})
 
@@ -77,7 +77,7 @@ class TestContentFilterMiddleware:
     @pytest.mark.asyncio
     async def test_non_message_passes_through(self, handler: AsyncMock) -> None:
         """CallbackQuery (dialog buttons) pass through freely."""
-        mw = ContentFilterMiddleware()
+        mw = ContentFilterMiddleware(default_msg="blocked")
         event = MagicMock()  # not a Message
 
         result = await mw(handler, event, {})

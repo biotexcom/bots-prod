@@ -5,9 +5,12 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
+    from aiogram import Bot
+
     from call_bot.models.contact import Contact
     from call_bot.services.results import ImportResult
     from call_bot.services.webhook_result_store import CallResult
+    from libs.ocr.models import PassportOcrResult
 
 
 @runtime_checkable
@@ -52,3 +55,10 @@ class WebhookResultConsumer(Protocol):
     """Dialog getters — consume pending webhook results."""
 
     async def consume_results(self, telegram_id: int) -> dict[int, CallResult]: ...
+
+
+@runtime_checkable
+class PassportRecognizer(Protocol):
+    """OCR pipeline — recognize passport photo."""
+
+    async def recognize(self, file_id: str, bot: Bot) -> PassportOcrResult: ...

@@ -10,7 +10,7 @@ from call_bot.errors import ImportValidationError
 from call_bot.features.topic.callbacks import TopicMenuCallback
 from call_bot.features.topic.services.message_tracker import FSMMessageTracker
 from call_bot.features.topic.states import TopicSG
-from call_bot.features.topic.templates import TopicTemplates
+from call_bot.features.topic.templates import UploadTemplates
 from call_bot.services.protocols import CsvImporter
 
 logger = structlog.get_logger(__name__)
@@ -30,7 +30,7 @@ def create_router() -> Router:
         await tracker.send_and_track(
             callback.bot,
             msg.chat.id,
-            TopicTemplates.request_csv_file(),
+            UploadTemplates.request_csv_file(),
             message_thread_id=msg.message_thread_id,
         )
         await state.set_state(TopicSG.waiting_csv)
@@ -54,7 +54,7 @@ def create_router() -> Router:
             await tracker.send_and_track(
                 message.bot,
                 message.chat.id,
-                TopicTemplates.invalid_file(),
+                UploadTemplates.invalid_file(),
                 message_thread_id=message.message_thread_id,
             )
             return
@@ -64,7 +64,7 @@ def create_router() -> Router:
         await tracker.send_and_track(
             message.bot,
             message.chat.id,
-            TopicTemplates.processing(),
+            UploadTemplates.processing(),
             message_thread_id=message.message_thread_id,
         )
 
@@ -78,7 +78,7 @@ def create_router() -> Router:
             await tracker.send_and_track(
                 message.bot,
                 message.chat.id,
-                TopicTemplates.import_error(exc.message),
+                UploadTemplates.import_error(exc.message),
                 message_thread_id=message.message_thread_id,
             )
             await state.set_state(None)
@@ -96,24 +96,11 @@ def create_router() -> Router:
         await tracker.send_and_track(
             message.bot,
             message.chat.id,
-            TopicTemplates.import_result(
+            UploadTemplates.import_result(
                 total=result.total,
                 imported=result.imported,
                 skipped=result.skipped,
             ),
-            message_thread_id=message.message_thread_id,
-        )
-
-    @router.message(TopicSG.waiting_csv)
-    async def on_non_csv_in_upload(message: Message, state: FSMContext) -> None:
-        """Remind owner to send a CSV file."""
-        assert message.bot is not None
-        tracker = FSMMessageTracker(state)
-        await tracker.track(message.message_id)
-        await tracker.send_and_track(
-            message.bot,
-            message.chat.id,
-            TopicTemplates.request_csv_file(),
             message_thread_id=message.message_thread_id,
         )
 

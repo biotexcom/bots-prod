@@ -56,6 +56,12 @@ class Settings(BaseSettings):
     # Error notifications (separate topic for errors)
     error_topic_id: int | None = None
 
+    # OCR services (AWS Textract + Google Gemini)
+    gemini_api_key: str = ""
+    aws_access_key_id: str = ""
+    aws_secret_access_key: str = ""
+    aws_region: str = "us-east-1"
+
 
 @lru_cache
 def get_settings() -> Settings:

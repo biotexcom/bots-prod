@@ -12,7 +12,7 @@ from dishka.integrations.aiogram import CONTAINER_NAME
 
 from call_bot.common.schedule_delete import schedule_delete
 from call_bot.config import get_settings
-from call_bot.features.topic.templates import TopicTemplates
+from call_bot.features.topic.templates import MenuTemplates
 from call_bot.models.enums import ManagerRole
 from call_bot.repositories.protocols import ManagerAuthChecker
 
@@ -74,7 +74,7 @@ class TopicAccessMiddleware(BaseMiddleware):
 
         if user_id in self._denied:
             if isinstance(event, CallbackQuery):
-                await event.answer(TopicTemplates.no_access(), show_alert=True)
+                await event.answer(MenuTemplates.no_access(), show_alert=True)
             return None
 
         container: AsyncContainer = data[CONTAINER_NAME]
@@ -90,9 +90,9 @@ class TopicAccessMiddleware(BaseMiddleware):
 
         if not is_owner:
             if isinstance(event, CallbackQuery):
-                await event.answer(TopicTemplates.no_access(), show_alert=True)
+                await event.answer(MenuTemplates.no_access(), show_alert=True)
             elif isinstance(event, Message):
-                reply = await event.answer(TopicTemplates.no_access())
+                reply = await event.answer(MenuTemplates.no_access())
                 assert event.bot is not None
                 schedule_delete(
                     event.bot,

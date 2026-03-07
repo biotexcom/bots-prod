@@ -17,9 +17,9 @@ from call_bot.errors import ImportValidationError
 from call_bot.features.topic import setup as setup_topic
 from call_bot.models.enums import ManagerRole
 from call_bot.models.manager import Manager
-from call_bot.repositories.protocols import ManagerAuthChecker
+from call_bot.repositories.protocols import ManagerAuthChecker, ManagerBulkWriter
 from call_bot.services.import_service import ImportService
-from call_bot.services.protocols import CsvImporter
+from call_bot.services.protocols import CsvImporter, PassportRecognizer
 from call_bot.services.results import ImportResult
 from tests.mock_server import MockTelegramBot
 
@@ -49,6 +49,8 @@ class MockHolder:
         self.manager_reader.get_by_telegram_id.side_effect = lambda tid: (
             _make_owner() if tid == OWNER_TG_ID else None
         )
+        self.manager_writer = AsyncMock()
+        self.ocr = AsyncMock()
 
 
 class _MockProvider(Provider):
@@ -65,6 +67,14 @@ class _MockProvider(Provider):
     @provide
     def manager_reader(self) -> ManagerAuthChecker:
         return self._holder.manager_reader
+
+    @provide
+    def manager_writer(self) -> ManagerBulkWriter:
+        return self._holder.manager_writer
+
+    @provide
+    def ocr(self) -> PassportRecognizer:
+        return self._holder.ocr
 
 
 @pytest.fixture
@@ -182,23 +192,6 @@ class TestAddManagerFlow:
             assert last.text is not None
 
     @pytest.mark.asyncio
-    async def test_add_manager_not_found(
-        self, dp: Dispatcher, holder: MockHolder
-    ) -> None:
-        """Owner enters ID of non-existent trainee -> error."""
-        async with MockTelegramBot(dp, **_bot_kwargs()) as bot:
-            from call_bot.features.topic.callbacks import TopicMenuCallback
-
-            await bot.click_button(
-                TopicMenuCallback(action="add_manager").pack(), message_id=1
-            )
-            await bot.send_message("9999999")
-
-            last = bot.get_last_bot_message()
-            assert last is not None
-            assert last.text is not None
-
-    @pytest.mark.asyncio
     async def test_add_manager_invalid_format(self, dp: Dispatcher) -> None:
         """Owner enters non-numeric text -> format error."""
         async with MockTelegramBot(dp, **_bot_kwargs()) as bot:
@@ -214,35 +207,15 @@ class TestAddManagerFlow:
             assert last.text is not None
 
     @pytest.mark.asyncio
-    async def test_add_manager_found(self, dp: Dispatcher, holder: MockHolder) -> None:
-        """Owner enters valid trainee ID -> success link shown."""
-        found_manager = Manager(
-            id=2,
-            telegram_id=7172139170,
-            name="Manager",
-            real_name=None,
-            role=ManagerRole.MANAGER,
-            is_active=True,
-            created_at=datetime(2026, 1, 1, tzinfo=UTC),
-        )
-        # Return found_manager for specific ID
-        original = holder.manager_reader.get_by_telegram_id.side_effect
-
-        def side_effect(tid: int) -> Manager | None:
-            if tid == 7172139170:
-                return found_manager
-            result: Manager | None = original(tid)
-            return result
-
-        holder.manager_reader.get_by_telegram_id.side_effect = side_effect
-
+    async def test_add_manager_valid_id_asks_for_passport(self, dp: Dispatcher) -> None:
+        """Owner enters valid Telegram ID -> bot asks for passport photo."""
         async with MockTelegramBot(dp, **_bot_kwargs()) as bot:
             from call_bot.features.topic.callbacks import TopicMenuCallback
 
             await bot.click_button(
                 TopicMenuCallback(action="add_manager").pack(), message_id=1
             )
-            await bot.send_message("7172139170")
+            await bot.send_message("123456789")
 
             last = bot.get_last_bot_message()
             assert last is not None

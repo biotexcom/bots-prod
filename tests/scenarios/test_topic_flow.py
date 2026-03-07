@@ -312,20 +312,8 @@ class TestTopicAddManagerFlow:
         dp: Dispatcher,
         holder: MockHolder,
     ) -> None:
-        """Click add_manager -> enter valid ID -> link shown."""
+        """Click add_manager -> enter valid ID -> asks for passport photo."""
         from call_bot.features.topic.callbacks import TopicMenuCallback
-
-        trainee = _make_trainee(telegram_id=7172139170)
-
-        # Return trainee for specific ID, owner for owner ID
-        original = holder.manager_auth.get_by_telegram_id.side_effect
-
-        def auth_lookup(tid: int) -> Manager | None:
-            if tid == 7172139170:
-                return trainee
-            return original(tid)
-
-        holder.manager_auth.get_by_telegram_id.side_effect = auth_lookup
 
         async with MockTelegramBot(dp, **_bot_kwargs()) as bot:
             # Step 1: click add_manager
@@ -342,7 +330,7 @@ class TestTopicAddManagerFlow:
             last = bot.get_last_bot_message()
             assert last is not None
             assert last.text is not None
-            assert "t.me/" in last.text
+            assert "фото" in last.text.lower()
 
     @pytest.mark.asyncio
     async def test_add_manager_invalid_then_valid(
@@ -350,18 +338,8 @@ class TestTopicAddManagerFlow:
         dp: Dispatcher,
         holder: MockHolder,
     ) -> None:
-        """Invalid ID -> error -> valid ID -> success."""
+        """Invalid ID -> error -> valid ID -> asks for passport photo."""
         from call_bot.features.topic.callbacks import TopicMenuCallback
-
-        trainee = _make_trainee(telegram_id=555)
-        original = holder.manager_auth.get_by_telegram_id.side_effect
-
-        def auth_lookup(tid: int) -> Manager | None:
-            if tid == 555:
-                return trainee
-            return original(tid)
-
-        holder.manager_auth.get_by_telegram_id.side_effect = auth_lookup
 
         async with MockTelegramBot(dp, **_bot_kwargs()) as bot:
             await bot.click_button(
@@ -374,18 +352,12 @@ class TestTopicAddManagerFlow:
             assert last is not None
             assert last.text is not None
 
-            # Step 3: manager not found
-            await bot.send_message("9999999")
-            last = bot.get_last_bot_message()
-            assert last is not None
-            assert last.text is not None
-
-            # Step 4: valid ID
+            # Step 3: valid ID (no more DB lookup step)
             await bot.send_message("555")
             last = bot.get_last_bot_message()
             assert last is not None
             assert last.text is not None
-            assert "t.me/" in last.text
+            assert "фото" in last.text.lower()
 
 
 class TestTopicManagerListFlow:

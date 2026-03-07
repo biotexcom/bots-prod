@@ -7,6 +7,7 @@ from call_bot.features.trainee.dialog import create_dialog
 from call_bot.features.trainee.handlers import register_all
 from call_bot.features.trainee.middleware.access import ManagerAccessMiddleware
 from call_bot.features.trainee.middleware.content_filter import ContentFilterMiddleware
+from call_bot.features.trainee.templates import ManagerTemplates
 
 
 def setup() -> Router:
@@ -34,7 +35,9 @@ def setup() -> Router:
 
     # 2. Dialog + ContentFilterMiddleware (blocks junk messages)
     dialog = create_dialog()
-    dialog.message.outer_middleware(ContentFilterMiddleware())
+    dialog.message.outer_middleware(
+        ContentFilterMiddleware(default_msg=ManagerTemplates.text_only())
+    )
     router.include_router(dialog)
 
     return router

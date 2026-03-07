@@ -5,18 +5,29 @@ main.py                          # Entry point: create_dp() + setup_dialogs() + 
 libs/
   i18n.py                        # _t(ru, uz), _plural_ru(), _plural_uz() — ContextVar-based per-user language
   bot_info.py                    # BotDescriptionTemplates + setup_bot_info() — bot profile at startup
+  ocr/                           # OCR pipeline (Phase 30)
+    __init__.py
+    models.py                    # PassportOcrResult(frozen dataclass) — last_name, first_name, middle_name
+    errors.py                    # OcrError → OcrApiError, OcrExtractionError
+    templates.py                 # OcrTemplates — bilingual OCR error messages
+    textract_service.py          # TextractService — AWS Textract API → raw text, @stamina.retry
+    gemini_service.py            # GeminiService — Gemini API → PassportOcrResult, lazy client, Semaphore(5)
+    ocr_pipeline.py              # OcrPipeline — download → preprocess (Pillow) → Textract → Gemini
+  middleware/                    # Shared middleware
+    __init__.py
+    content_filter.py            # ContentFilterMiddleware + ContentRule — two modes: block-all / FSM-rules
 call_bot/
-  config.py                      # Settings(BaseSettings) + get_settings() — includes redis_url, unitalk_* fields
+  config.py                      # Settings(BaseSettings) — redis_url, unitalk_*, gemini_api_key, aws_*
   errors.py                      # CallBotError hierarchy
   logging_config.py              # setup_logging(json_logs=bool)
   common/constants.py            # BATCH_SIZE, DB_SCHEMA
   common/schedule_delete.py      # Shared schedule_delete() — auto-delete after delay
   models/contact.py              # Contact(BaseModel, frozen)
   models/enums.py                # ManagerRole(StrEnum)
-  models/manager.py              # Manager(BaseModel, frozen)
+  models/manager.py              # Manager(BaseModel, frozen) — includes email: str | None
   ngrok_tunnel.py                # start_tunnel(), stop_tunnel() — ngrok for dev webhooks
   services/
-    protocols.py                 # CallInitiator, BatchFetcher, CsvImporter, WebhookResultWriter, WebhookResultConsumer
+    protocols.py                 # CallInitiator, BatchFetcher, CsvImporter, WebhookResult*, PassportRecognizer
     results.py                   # ImportResult (frozen dataclass)
     batch_service.py             # BatchService(ContactBatchReader) — get_batch(last_contact_id), calc_start_position()
     import_service.py            # ImportService(ContactPhoneChecker, ContactBulkWriter)
@@ -34,6 +45,7 @@ call_bot/
     batch.py                     # BatchProvider (REQUEST: BatchService + BatchFetcher)
     import_.py                   # ImportProvider (REQUEST: ImportService + CsvImporter)
     manager.py                   # ManagerProvider (REQUEST: repo + ManagerAuthChecker/RoleReader/ListReader/ActiveWriter/BulkWriter/BulkDeleter)
+    ocr.py                       # OcrProvider (APP: TextractService, GeminiService, OcrPipeline → PassportRecognizer)
     storage.py                   # StorageProvider (APP: BaseStorage for FSM cleanup)
     unitalk.py                   # UnitalkProvider (APP: httpx.AsyncClient + UnitalkService)
     webhook.py                   # WebhookProvider (APP: Redis + WebhookResultStore/Writer/Consumer)
@@ -52,7 +64,7 @@ call_bot/
       types.py                   # BatchEntry(TypedDict) — typed FSM batch structure
       middleware/
         access.py                # ManagerAccessMiddleware(ManagerAuthChecker) + TTLCache (на родителе)
-        content_filter.py        # ContentFilterMiddleware (на dialog sub-router)
+        content_filter.py        # Re-export ContentFilterMiddleware from libs.middleware.content_filter
       handlers/
         __init__.py              # register_all(router) — ПОРЯДОК ВАЖЕН: start_router ДО dialog
         start.py                 # /start → dialog_manager.start() + call protection + batch persistence
@@ -62,17 +74,31 @@ call_bot/
           onboarding.py          # onboarding window: instruction + "Понятно" button → switch to batch_list
           batch_list.py          # batch list getter (BatchFetcher, ManagerRoleReader, WebhookResultConsumer) + BatchEntry
           contact_card.py        # contact card getter (ContactByIdReader, WebhookResultConsumer) + BatchEntry + call flow state machine
-    topic/                       # setup() -> Router with TopicAccessMiddleware + sub-routers
-      states.py                  # TopicSG (waiting_csv, waiting_manager_id)
+    topic/                       # setup() -> Router with TopicAccessMiddleware + ContentFilterMiddleware(rules) + sub-routers
+      states.py                  # TopicSG (waiting_csv, waiting_manager_id, waiting_passport_photo, waiting_pseudonym, waiting_email)
       callbacks.py               # TopicMenuCallback(CallbackData), ManagerActionCallback(CallbackData)
       menu.py                    # build_menu_keyboard(), MENU_ITEMS
-      templates.py               # TopicTemplates (Russian-only)
       provide_menu.py            # provide_menu(bot) — startup hook
+      templates/                 # Per-handler bilingual templates (_t(ru, uz))
+        __init__.py              # Re-exports all template classes
+        menu.py                  # MenuTemplates — header, buttons, no_access, use_menu_buttons
+        upload.py                # UploadTemplates — request_csv, import_result, invalid_file, processing
+        clear.py                 # ClearTemplates — cleared
+        get_id.py                # GetIdTemplates — enter_manager_id, invalid_manager_id, send_text
+        get_passport.py          # GetPassportTemplates — ask_passport_photo, processing_photo, passport_result
+        get_pseudonym.py         # GetPseudonymTemplates — ask_pseudonym, invalid_pseudonym, send_text
+        get_email.py             # GetEmailTemplates — ask_email, invalid_email, trainee_saved, send_text
+        trainee_list.py          # TraineeListTemplates — list_header, list_item, manager_card, activate/deactivate
       handlers/                  # sub-router per flow
         __init__.py              # register_all(router) — include sub-routers
-        upload.py                # upload_router: on_upload, on_csv_received, on_non_csv
+        upload.py                # upload_router: on_upload, on_csv_received
         clear.py                 # clear_router: on_clear
-        add_trainee.py           # add_trainee_router: on_add_manager, on_manager_id_entered
+        add_trainee/             # Multi-step add trainee flow (Phase 30)
+          __init__.py            # create_router() — assembles 4 step sub-routers
+          get_id.py              # Step 1: callback entry + Telegram ID validation (isdigit, ≤15)
+          get_passport.py        # Step 2: photo/document → OcrPipeline → extracted name
+          get_pseudonym.py       # Step 3: pseudonym validation (3–50 chars)
+          get_email.py           # Step 4: email validation → upsert manager → done
         trainee_list.py          # trainee_list_router: list/card/activate/deactivate + FSM cleanup
       services/message_tracker.py # FSMMessageTracker impl (bulk + named tracking)
       middleware/topic_access.py # TopicAccessMiddleware (импорт schedule_delete из common/)

@@ -5,7 +5,7 @@ from aiogram import Bot
 
 from call_bot.config import get_settings
 from call_bot.features.topic.menu import build_menu_keyboard
-from call_bot.features.topic.templates import TopicTemplates
+from call_bot.features.topic.templates import MenuTemplates
 
 logger = structlog.get_logger(__name__)
 
@@ -19,7 +19,7 @@ async def provide_menu(bot: Bot) -> int | None:
     keyboard = build_menu_keyboard()
     sent = await bot.send_message(
         chat_id=settings.owner_group_id,
-        text=TopicTemplates.menu_header(),
+        text=MenuTemplates.menu_header(),
         reply_markup=keyboard,
         message_thread_id=settings.owner_thread_id,
     )

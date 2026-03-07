@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from call_bot.features.topic.callbacks import TopicMenuCallback
-from call_bot.features.topic.templates import TopicTemplates
+from call_bot.features.topic.templates import MenuTemplates
 
 
 @dataclass(frozen=True, slots=True)
@@ -18,10 +18,10 @@ class MenuItem:
 
 
 MENU_ITEMS: list[MenuItem] = [
-    MenuItem(action="upload", label_fn=TopicTemplates.btn_upload),
-    MenuItem(action="add_manager", label_fn=TopicTemplates.btn_add_manager),
-    MenuItem(action="managers", label_fn=TopicTemplates.btn_managers),
-    MenuItem(action="clear", label_fn=TopicTemplates.btn_clear),
+    MenuItem(action="upload", label_fn=MenuTemplates.btn_upload),
+    MenuItem(action="add_manager", label_fn=MenuTemplates.btn_add_manager),
+    MenuItem(action="managers", label_fn=MenuTemplates.btn_managers),
+    MenuItem(action="clear", label_fn=MenuTemplates.btn_clear),
 ]
 
 

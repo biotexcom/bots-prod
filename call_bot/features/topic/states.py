@@ -8,3 +8,6 @@ class TopicSG(StatesGroup):
 
     waiting_csv = State()
     waiting_manager_id = State()
+    waiting_passport_photo = State()
+    waiting_pseudonym = State()
+    waiting_email = State()
