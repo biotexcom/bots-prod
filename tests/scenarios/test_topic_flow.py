@@ -632,11 +632,12 @@ class TestTopicAddTraineeFullFlow:
     ) -> None:
         """ID -> passport photo -> pseudonym prompt (OCR mocked)."""
         from call_bot.features.topic.callbacks import TopicMenuCallback
-
         from libs.ocr.models import PassportOcrResult
 
         holder.ocr.recognize.return_value = PassportOcrResult(
-            "Ivanov", "Ivan", "Ivanovich",
+            "Ivanov",
+            "Ivan",
+            "Ivanovich",
         )
 
         async with MockTelegramBot(dp, **_bot_kwargs()) as bot:
@@ -669,11 +670,12 @@ class TestTopicAddTraineeFullFlow:
     ) -> None:
         """Pseudonym too short -> error, can retry."""
         from call_bot.features.topic.callbacks import TopicMenuCallback
-
         from libs.ocr.models import PassportOcrResult
 
         holder.ocr.recognize.return_value = PassportOcrResult(
-            "Ivanov", "Ivan", None,
+            "Ivanov",
+            "Ivan",
+            None,
         )
 
         async with MockTelegramBot(dp, **_bot_kwargs()) as bot:
@@ -707,11 +709,12 @@ class TestTopicAddTraineeFullFlow:
     ) -> None:
         """Full 4-step flow: ID -> photo -> pseudonym -> email -> saved."""
         from call_bot.features.topic.callbacks import TopicMenuCallback
-
         from libs.ocr.models import PassportOcrResult
 
         holder.ocr.recognize.return_value = PassportOcrResult(
-            "Ivanov", "Ivan", "Ivanovich",
+            "Ivanov",
+            "Ivan",
+            "Ivanovich",
         )
         holder.manager_bulk_writer.upsert.return_value = None
 
@@ -747,3 +750,150 @@ class TestTopicAddTraineeFullFlow:
             holder.manager_bulk_writer.upsert.assert_awaited_once()
             call_kwargs = holder.manager_bulk_writer.upsert.call_args
             assert call_kwargs is not None
+
+    @pytest.mark.asyncio
+    async def test_invalid_email_then_valid(
+        self,
+        dp: Dispatcher,
+        holder: MockHolder,
+    ) -> None:
+        """Invalid email -> error -> valid email -> saved."""
+        from call_bot.features.topic.callbacks import TopicMenuCallback
+        from libs.ocr.models import PassportOcrResult
+
+        holder.ocr.recognize.return_value = PassportOcrResult(
+            "Ivanov",
+            "Ivan",
+            None,
+        )
+        holder.manager_bulk_writer.upsert.return_value = None
+
+        async with MockTelegramBot(dp, **_bot_kwargs()) as bot:
+            await bot.click_button(
+                TopicMenuCallback(action="add_manager").pack(),
+                message_id=1,
+            )
+            await bot.send_message("555")
+            await bot.send_photo(file_id="fake_passport")
+            await bot.send_message("Alice")
+
+            # Enter invalid email
+            await bot.send_message("not-an-email")
+            last = bot.get_last_bot_message()
+            assert last is not None
+            assert last.text is not None
+            assert "email" in last.text.lower()
+
+            # Enter valid email
+            await bot.send_message("alice@example.com")
+            last = bot.get_last_bot_message()
+            assert last is not None
+            assert last.text is not None
+            assert "сохран" in last.text.lower() or "сақланди" in last.text.lower()
+
+            holder.manager_bulk_writer.upsert.assert_awaited_once()
+
+    @pytest.mark.asyncio
+    async def test_ocr_extraction_error_allows_retry(
+        self,
+        dp: Dispatcher,
+        holder: MockHolder,
+    ) -> None:
+        """OcrExtractionError -> 'unreadable' message -> retry with another photo."""
+        from call_bot.features.topic.callbacks import TopicMenuCallback
+        from libs.ocr.errors import OcrExtractionError
+        from libs.ocr.models import PassportOcrResult
+
+        call_count = 0
+
+        async def _ocr_side_effect(*args: Any, **kwargs: Any) -> PassportOcrResult:
+            nonlocal call_count
+            call_count += 1
+            if call_count == 1:
+                raise OcrExtractionError("Cannot parse")
+            return PassportOcrResult("Ivanov", "Ivan", None)
+
+        holder.ocr.recognize.side_effect = _ocr_side_effect
+
+        async with MockTelegramBot(dp, **_bot_kwargs()) as bot:
+            await bot.click_button(
+                TopicMenuCallback(action="add_manager").pack(),
+                message_id=1,
+            )
+            await bot.send_message("555")
+
+            # First photo — OCR fails
+            await bot.send_photo(file_id="bad_photo")
+            messages = bot.get_bot_messages()
+            texts = [m.text for m in messages if m.text]
+            assert any(
+                "распознать" in t.lower() or "aniqlab" in t.lower() for t in texts
+            )
+
+            # Retry with better photo — OCR succeeds
+            await bot.send_photo(file_id="good_photo")
+            messages = bot.get_bot_messages()
+            texts = [m.text for m in messages if m.text]
+            assert any("Ivanov" in t for t in texts)
+            assert any("псевдоним" in t.lower() for t in texts)
+
+    @pytest.mark.asyncio
+    async def test_non_image_document_rejected_in_passport_step(
+        self,
+        dp: Dispatcher,
+        holder: MockHolder,
+    ) -> None:
+        """Non-image document in passport step -> rejected with error."""
+        from call_bot.features.topic.callbacks import TopicMenuCallback
+
+        async with MockTelegramBot(dp, **_bot_kwargs()) as bot:
+            await bot.click_button(
+                TopicMenuCallback(action="add_manager").pack(),
+                message_id=1,
+            )
+            await bot.send_message("555")
+
+            # Send PDF instead of image
+            await bot.send_document(
+                file_name="resume.pdf",
+                mime_type="application/pdf",
+            )
+
+            messages = bot.get_bot_messages()
+            texts = [m.text for m in messages if m.text]
+            # Should reject non-image — either "фото" or "image" or similar
+            assert not any("псевдоним" in t.lower() for t in texts)
+
+    @pytest.mark.asyncio
+    async def test_image_document_accepted_in_passport_step(
+        self,
+        dp: Dispatcher,
+        holder: MockHolder,
+    ) -> None:
+        """Image document (not compressed photo) in passport step -> accepted."""
+        from call_bot.features.topic.callbacks import TopicMenuCallback
+        from libs.ocr.models import PassportOcrResult
+
+        holder.ocr.recognize.return_value = PassportOcrResult(
+            "Petrov",
+            "Petr",
+            None,
+        )
+
+        async with MockTelegramBot(dp, **_bot_kwargs()) as bot:
+            await bot.click_button(
+                TopicMenuCallback(action="add_manager").pack(),
+                message_id=1,
+            )
+            await bot.send_message("555")
+
+            # Send image as document (uncompressed)
+            await bot.send_document(
+                file_name="passport.jpg",
+                mime_type="image/jpeg",
+            )
+
+            messages = bot.get_bot_messages()
+            texts = [m.text for m in messages if m.text]
+            assert any("Petrov" in t for t in texts)
+            assert any("псевдоним" in t.lower() for t in texts)

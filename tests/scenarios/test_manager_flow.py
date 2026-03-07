@@ -1096,3 +1096,60 @@ class TestManagerStrictScenarios:
             await bot.click_button_by_text("Перезвонить")
             bot.assert_last_bot_message_has_button("Перезвонить")
             bot.assert_last_bot_message_has_NO_button("Позвонить")
+
+
+class TestManagerStartReEntry:
+    """Re-entry /start and call protection scenarios."""
+
+    @pytest.mark.asyncio
+    async def test_start_reentry_restarts_dialog(
+        self,
+        dp: Dispatcher,
+        holder: MockHolder,
+    ) -> None:
+        """/start -> onboarding -> batch -> /start again -> onboarding again."""
+        contact = _make_contact(1, "+79001111111", "Anna")
+        holder.batch_service.get_batch.return_value = [contact]
+
+        async with MockTelegramBot(dp) as bot:
+            await bot.send_message("/start")
+            await bot.click_button_by_text("Понятно")
+
+            # Batch list shown
+            last = bot.get_last_bot_message()
+            assert last is not None
+            assert "Контакты для обзвона" in (last.text or "")
+
+            # Send /start again — dialog should restart
+            await bot.send_message("/start")
+
+            last = bot.get_last_bot_message()
+            assert last is not None
+            assert last.text is not None
+            assert "/start" in last.text
+            bot.assert_last_bot_message_has_button("Понятно")
+
+    @pytest.mark.asyncio
+    async def test_start_blocked_during_active_call(
+        self,
+        dp: Dispatcher,
+        holder: MockHolder,
+    ) -> None:
+        """/start during active call (< 120s) -> blocked with wait message."""
+        contact = _make_contact(1, "+79001111111", "Anna")
+        holder.batch_service.get_batch.return_value = [contact]
+        holder.contact_reader.get_by_id.return_value = contact
+
+        async with MockTelegramBot(dp) as bot:
+            await bot.send_message("/start")
+            await bot.click_button_by_text("Понятно")
+            await bot.click_button_by_text("⬜ 1")
+            await bot.click_button_by_text("Позвонить")
+
+            # Call initiated — now send /start
+            await bot.send_message("/start")
+
+            # Should be blocked — last non-dialog message is the block reply
+            messages = bot.get_bot_messages()
+            texts = [m.text for m in messages if m.text]
+            assert any("звонок" in t.lower() for t in texts[-3:])
