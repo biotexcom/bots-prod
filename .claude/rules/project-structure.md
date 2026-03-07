@@ -20,6 +20,13 @@ call_bot/
   config.py                      # Settings(BaseSettings) — redis_url, unitalk_*, gemini_api_key, aws_*
   errors.py                      # CallBotError hierarchy
   logging_config.py              # setup_logging(json_logs=bool)
+  lifecycle.py                   # LifecycleHook base + LifecycleManager — startup/shutdown hook infrastructure
+  prod/
+    __init__.py
+    hooks.py                     # BotInfoHook (setup_bot_info) + MenuMessageHook (provide_menu + delete)
+  dev/
+    __init__.py
+    hooks.py                     # DevRedisHook (flushdb) + DevSeedHook (seed/cleanup) + NgrokHook (tunnel)
   common/constants.py            # BATCH_SIZE, DB_SCHEMA
   common/schedule_delete.py      # Shared schedule_delete() — auto-delete after delay
   models/contact.py              # Contact(BaseModel, frozen)

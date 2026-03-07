@@ -1,10 +1,10 @@
 # Development Plan — Status Tracker
 ## Rule: Phase ↔ Rules sync (MANDATORY)
 When adding a new phase, specify which `.claude/rules/*.md` and `CLAUDE.md` sections need updating after implementation. List exact files and what changes. This ensures rules always match the current code.
-## Current Phase: 31
+## Current Phase: 32
 Source: `call-bot-architecture-plan.md`.
-Full phase history: `git log --oneline`. Completed phases: 17–30.
-## Phase 31 (draft) — Lifecycle hooks + main.py refactor
+Full phase history: `git log --oneline`. Completed phases: 17–31.
+## Phase 31 (done) — Lifecycle hooks + main.py refactor
 **Goal:** Extract startup/shutdown logic from `main.py` closures into lifecycle hooks. Separate prod/dev hooks. Fix `bot.session.close()` leak, logging order, Redis key isolation.
 **Scope:**
 ### A. `call_bot/lifecycle.py` — base infrastructure
@@ -50,6 +50,48 @@ Full phase history: `git log --oneline`. Completed phases: 17–30.
   - `create_dp()` is plain factory, NOT in Dishka (circular bootstrap)
   - `BgManagerFactory` stays in `app["bg_factory"]`, NOT in Dishka (webhook is aiohttp, not aiogram DI)
 - `dependency-injection.md` — add `with_bot_id=True` in StorageProvider note
+## Phase 32 (draft) — Error hierarchy refactoring + except audit
+**Goal:** Add `UserError` / `InfraError` intermediate classes to exception hierarchy. Audit all `except` blocks to follow the error matrix. Fix `get_passport.py` (`_notify_error_topic` → `raise`).
+**Error matrix:**
+| Notify owner? | User continues? | Handler pattern |
+|---|---|---|
+| No | Yes | `except SpecificError: reply → return` |
+| Yes | No | Don't catch — middleware handles |
+| Yes | Yes | `except SpecificError: reply → raise` |
+**Scope:**
+### A. `call_bot/errors.py` — add intermediate classes
+```
+CallBotError
+├── UserError (user mistake — reply → return)
+│   ├── OcrExtractionError (libs/ocr/errors.py)
+│   ├── WrongPhoneError
+│   ├── BatchExhaustedError
+│   └── ImportValidationError
+├── InfraError (external service down — reply → raise)
+│   ├── OcrApiError (libs/ocr/errors.py)
+│   └── UnitalkError → SipNotFoundError, SipNotReadyError
+└── ContactNotFoundError
+```
+- `UserError(CallBotError)` — base for user-caused errors, handler catches specific child + `reply → return`
+- `InfraError(CallBotError)` — base for infra failures, handler catches specific child + `reply → raise`
+- Each handler still catches **specific child**, not the base class — each error has its own user-facing message
+### B. Audit all `except` blocks
+- `get_passport.py` — remove `_notify_error_topic()`, `traceback`, `contextlib` imports. `OcrApiError`: `reply → raise`. `OcrExtractionError`: `reply → return` (unchanged). Remove `settings` param from handlers
+- `contact_card.py` — audit SIP error handling (`on_call_impl`), ensure `InfraError` children are re-raised
+- All other handlers — verify each `except` follows the matrix
+### C. Update `libs/ocr/errors.py`
+- `OcrExtractionError(UserError)` instead of `OcrError(CallBotError)`
+- `OcrApiError(InfraError)` instead of `OcrError(CallBotError)`
+- Remove `OcrError` intermediate class (no longer needed)
+### D. Logging audit — add structlog where missing
+- Repositories: log entry/exit on each method (`log.info("contact_fetched", count=...)`, `log.info("manager_upserted", telegram_id=...)`)
+- Services: log business operations (`log.info("batch_fetched", size=...)`, `log.info("import_completed", total=...)`)
+- Handlers: log user actions at boundaries (`log.info("call_initiated", contact_id=...)`, `log.info("csv_uploaded")`)
+- No PII (rule: only `contact_id`, `user_id`, `deal_id`). No logging inside tight loops. Log at boundaries only
+- Skip files that already have adequate logging
+### Rules to update after Phase 32
+- `error-handling.md` — add error matrix rule, document `UserError`/`InfraError` pattern
+- `project-structure.md` — update `errors.py` description
 ## Plan Quality Checklist (MANDATORY)
 Before writing any implementation plan (`docs/plans/`), read these global skills FIRST:
 - `~/.claude/skills/python-design-patterns/SKILL.md` — patterns, SOLID, no God classes, no unnecessary abstractions
