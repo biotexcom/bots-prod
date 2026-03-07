@@ -47,8 +47,8 @@ class TestPassportOcrResultProperties:
         result = PassportOcrResult(last, first, middle)
         name = result.full_name()
         for part in (last, first, middle):
-            if part:
-                assert part in name
+            if part and part.strip():
+                assert part.strip() in name
 
     @given(last=ocr_name_parts, first=ocr_name_parts, middle=ocr_name_parts)
     @settings(max_examples=50)
@@ -57,7 +57,7 @@ class TestPassportOcrResultProperties:
     ) -> None:
         result = PassportOcrResult(last, first, middle)
         name = result.full_name()
-        has_any_value = any(p for p in (last, first, middle))
+        has_any_value = any(p and p.strip() for p in (last, first, middle))
         if has_any_value:
             assert len(name) > 0
         else:

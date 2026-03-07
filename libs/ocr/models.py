@@ -13,6 +13,5 @@ class PassportOcrResult:
 
     def full_name(self) -> str:
         """Join non-None parts: 'Ivanov Ivan Ivanovich'."""
-        return " ".join(
-            p for p in (self.last_name, self.first_name, self.middle_name) if p
-        )
+        parts = (self.last_name, self.first_name, self.middle_name)
+        return " ".join(s for p in parts if p and (s := p.strip()))
