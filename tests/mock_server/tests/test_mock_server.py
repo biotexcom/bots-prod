@@ -228,6 +228,41 @@ class TestSendMediaGroup:
             assert None not in ids
 
 
+class TestBotInfoMethods:
+    """Test setMyName, setMyDescription, setMyShortDescription handlers."""
+
+    @pytest.mark.asyncio
+    async def test_set_my_name_returns_true(
+        self, simple_dispatcher: Dispatcher
+    ) -> None:
+        """setMyName returns True on success."""
+        async with MockTelegramBot(simple_dispatcher) as mock_bot:
+            result = await mock_bot.bot.set_my_name(name="Test Bot")
+            assert result is True
+
+    @pytest.mark.asyncio
+    async def test_set_my_description_returns_true(
+        self, simple_dispatcher: Dispatcher
+    ) -> None:
+        """setMyDescription returns True on success."""
+        async with MockTelegramBot(simple_dispatcher) as mock_bot:
+            result = await mock_bot.bot.set_my_description(
+                description="A test bot"
+            )
+            assert result is True
+
+    @pytest.mark.asyncio
+    async def test_set_my_short_description_returns_true(
+        self, simple_dispatcher: Dispatcher
+    ) -> None:
+        """setMyShortDescription returns True on success."""
+        async with MockTelegramBot(simple_dispatcher) as mock_bot:
+            result = await mock_bot.bot.set_my_short_description(
+                short_description="Test"
+            )
+            assert result is True
+
+
 class TestMockServerAssertions:
     """Test assertion helper methods."""
 

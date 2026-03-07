@@ -67,6 +67,7 @@ class UpdateBuilder:
                 type="supergroup",
                 title="Test Group",
                 username="test_group",
+                is_forum=True,
             )
         return Chat(
             id=self.chat_id,

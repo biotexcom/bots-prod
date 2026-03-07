@@ -158,6 +158,9 @@ class FakeTelegramServer:
             "deleteMyCommands": self._handle_delete_my_commands,
             "deleteWebhook": self._handle_delete_webhook,
             "getUpdates": self._handle_get_updates,
+            "setMyName": self._handle_set_my_name,
+            "setMyDescription": self._handle_set_my_description,
+            "setMyShortDescription": self._handle_set_my_short_description,
         }
 
         handler = stateful_handlers.get(method)
@@ -172,6 +175,9 @@ class FakeTelegramServer:
                 "deleteMyCommands",
                 "deleteWebhook",
                 "getUpdates",
+                "setMyName",
+                "setMyDescription",
+                "setMyShortDescription",
             ):
                 return handler()
             return handler(data)
@@ -213,6 +219,21 @@ class FakeTelegramServer:
     def _handle_get_updates() -> dict[str, Any]:
         """Handle getUpdates API call (returns empty list)."""
         return {"ok": True, "result": []}
+
+    @staticmethod
+    def _handle_set_my_name() -> dict[str, Any]:
+        """Handle setMyName API call."""
+        return {"ok": True, "result": True}
+
+    @staticmethod
+    def _handle_set_my_description() -> dict[str, Any]:
+        """Handle setMyDescription API call."""
+        return {"ok": True, "result": True}
+
+    @staticmethod
+    def _handle_set_my_short_description() -> dict[str, Any]:
+        """Handle setMyShortDescription API call."""
+        return {"ok": True, "result": True}
 
     @staticmethod
     def _handle_unknown_method(method: str) -> dict[str, Any]:

@@ -31,6 +31,24 @@ class TestUpdateBuilderMessages:
         assert update.message.chat.type == "supergroup"
         assert update.message.chat.id == -100
 
+    def test_supergroup_chat_has_is_forum(self) -> None:
+        """Supergroup chat has is_forum=True for forum topic support."""
+        builder = UpdateBuilder(
+            user_id=111,
+            chat_id=-100,
+            chat_type="supergroup",
+        )
+        update = builder.make_message_update("Forum message")
+
+        assert update.message.chat.is_forum is True
+
+    def test_private_chat_has_no_is_forum(self) -> None:
+        """Private chat does not set is_forum."""
+        builder = UpdateBuilder(user_id=111, chat_id=111)
+        update = builder.make_message_update("Private message")
+
+        assert update.message.chat.is_forum is None
+
     def test_make_message_update_with_thread_id(self) -> None:
         """Create message update with message_thread_id."""
         builder = UpdateBuilder(
