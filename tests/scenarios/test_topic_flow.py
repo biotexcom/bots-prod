@@ -13,7 +13,7 @@ from aiogram.fsm.storage.memory import MemoryStorage
 from dishka import AnyOf, Provider, Scope, make_async_container, provide
 from dishka.integrations.aiogram import setup_dishka
 
-from call_bot.config import get_settings
+from call_bot.config import Settings, get_settings
 from call_bot.errors import ImportValidationError
 from call_bot.features.topic import setup as setup_topic
 from call_bot.models.enums import ManagerRole
@@ -21,10 +21,11 @@ from call_bot.models.manager import Manager
 from call_bot.repositories.protocols import (
     ManagerActiveWriter,
     ManagerAuthChecker,
+    ManagerBulkWriter,
     ManagerListReader,
 )
 from call_bot.services.import_service import ImportService
-from call_bot.services.protocols import CsvImporter
+from call_bot.services.protocols import CsvImporter, PassportRecognizer
 from call_bot.services.results import ImportResult
 from tests.mock_server import MockTelegramBot
 
@@ -70,6 +71,9 @@ class MockHolder:
         self.manager_auth = AsyncMock(spec=ManagerAuthChecker)
         self.manager_list = AsyncMock(spec=ManagerListReader)
         self.manager_writer = AsyncMock(spec=ManagerActiveWriter)
+        self.manager_bulk_writer = AsyncMock(spec=ManagerBulkWriter)
+        self.ocr = AsyncMock(spec=PassportRecognizer)
+        self.settings = get_settings()
         self.storage = storage
 
         # Default: owner recognized, others not
@@ -103,6 +107,18 @@ class _MockProvider(Provider):
     @provide
     def manager_writer(self) -> ManagerActiveWriter:
         return self._holder.manager_writer
+
+    @provide
+    def manager_bulk_writer(self) -> ManagerBulkWriter:
+        return self._holder.manager_bulk_writer
+
+    @provide
+    def ocr(self) -> PassportRecognizer:
+        return self._holder.ocr
+
+    @provide
+    def settings(self) -> Settings:
+        return self._holder.settings
 
 
 class _StorageProvider(Provider):
@@ -562,3 +578,172 @@ class TestTopicAccessDenied:
 
             answers = bot.get_callback_answers()
             assert any("доступа" in a.data.get("text", "").lower() for a in answers)
+
+
+class TestTopicContentFilterFlow:
+    """Content filter — blocks wrong content type in FSM states."""
+
+    @pytest.mark.asyncio
+    async def test_photo_blocked_in_waiting_manager_id(
+        self,
+        dp: Dispatcher,
+        holder: MockHolder,
+    ) -> None:
+        """Send photo while waiting for text ID -> blocked by middleware."""
+        from call_bot.features.topic.callbacks import TopicMenuCallback
+
+        async with MockTelegramBot(dp, **_bot_kwargs()) as bot:
+            # Enter add_manager flow
+            await bot.click_button(
+                TopicMenuCallback(action="add_manager").pack(),
+                message_id=1,
+            )
+            # Send photo instead of text ID
+            await bot.send_photo(file_id="fake_photo_id")
+            messages = bot.get_bot_messages()
+            # Should get blocked — last message should be
+            # "send text" error, not passport prompt
+            texts = [m.text for m in messages if m.text]
+            assert not any("фото паспорта" in t.lower() for t in texts)
+
+    @pytest.mark.asyncio
+    async def test_random_message_without_fsm_state_blocked(
+        self,
+        dp: Dispatcher,
+        holder: MockHolder,
+    ) -> None:
+        """Owner sends random text without FSM state -> blocked."""
+        async with MockTelegramBot(dp, **_bot_kwargs()) as bot:
+            await bot.send_message("random text here")
+            messages = bot.get_bot_messages()
+            # Should be blocked by content filter default msg
+            texts = [m.text for m in messages if m.text]
+            assert any("кнопк" in t.lower() for t in texts)
+
+
+class TestTopicAddTraineeFullFlow:
+    """Add trainee — full 4-step flow with mocked OCR."""
+
+    @pytest.mark.asyncio
+    async def test_full_flow_id_to_pseudonym(
+        self,
+        dp: Dispatcher,
+        holder: MockHolder,
+    ) -> None:
+        """ID -> passport photo -> pseudonym prompt (OCR mocked)."""
+        from call_bot.features.topic.callbacks import TopicMenuCallback
+
+        from libs.ocr.models import PassportOcrResult
+
+        holder.ocr.recognize.return_value = PassportOcrResult(
+            "Ivanov", "Ivan", "Ivanovich",
+        )
+
+        async with MockTelegramBot(dp, **_bot_kwargs()) as bot:
+            # Step 1: click add_manager
+            await bot.click_button(
+                TopicMenuCallback(action="add_manager").pack(),
+                message_id=1,
+            )
+
+            # Step 2: enter ID
+            await bot.send_message("123456789")
+            last = bot.get_last_bot_message()
+            assert last is not None
+            assert last.text is not None
+            assert "фото" in last.text.lower()
+
+            # Step 3: send passport photo
+            await bot.send_photo(file_id="fake_passport")
+            messages = bot.get_bot_messages()
+            texts = [m.text for m in messages if m.text]
+            # Should see recognized name + pseudonym prompt
+            assert any("Ivanov" in t for t in texts)
+            assert any("псевдоним" in t.lower() for t in texts)
+
+    @pytest.mark.asyncio
+    async def test_pseudonym_validation_too_short(
+        self,
+        dp: Dispatcher,
+        holder: MockHolder,
+    ) -> None:
+        """Pseudonym too short -> error, can retry."""
+        from call_bot.features.topic.callbacks import TopicMenuCallback
+
+        from libs.ocr.models import PassportOcrResult
+
+        holder.ocr.recognize.return_value = PassportOcrResult(
+            "Ivanov", "Ivan", None,
+        )
+
+        async with MockTelegramBot(dp, **_bot_kwargs()) as bot:
+            await bot.click_button(
+                TopicMenuCallback(action="add_manager").pack(),
+                message_id=1,
+            )
+            await bot.send_message("555")
+            await bot.send_photo(file_id="fake_passport")
+
+            # Enter too-short pseudonym
+            await bot.send_message("AB")
+            last = bot.get_last_bot_message()
+            assert last is not None
+            assert last.text is not None
+            # Should show validation error
+            assert "3" in last.text  # min length mentioned
+
+            # Retry with valid pseudonym
+            await bot.send_message("Alice")
+            last = bot.get_last_bot_message()
+            assert last is not None
+            assert last.text is not None
+            assert "email" in last.text.lower()
+
+    @pytest.mark.asyncio
+    async def test_full_flow_to_completion(
+        self,
+        dp: Dispatcher,
+        holder: MockHolder,
+    ) -> None:
+        """Full 4-step flow: ID -> photo -> pseudonym -> email -> saved."""
+        from call_bot.features.topic.callbacks import TopicMenuCallback
+
+        from libs.ocr.models import PassportOcrResult
+
+        holder.ocr.recognize.return_value = PassportOcrResult(
+            "Ivanov", "Ivan", "Ivanovich",
+        )
+        holder.manager_bulk_writer.upsert.return_value = None
+
+        async with MockTelegramBot(dp, **_bot_kwargs()) as bot:
+            # Step 1: click add_manager
+            await bot.click_button(
+                TopicMenuCallback(action="add_manager").pack(),
+                message_id=1,
+            )
+
+            # Step 2: enter ID
+            await bot.send_message("999888777")
+
+            # Step 3: send passport photo
+            await bot.send_photo(file_id="fake_passport")
+
+            # Step 4: enter pseudonym
+            await bot.send_message("Alice")
+            last = bot.get_last_bot_message()
+            assert last is not None
+            assert last.text is not None
+            assert "email" in last.text.lower()
+
+            # Step 5: enter email
+            await bot.send_message("alice@example.com")
+            last = bot.get_last_bot_message()
+            assert last is not None
+            assert last.text is not None
+            # Should show "saved" message
+            assert "сохран" in last.text.lower() or "сақланди" in last.text.lower()
+
+            # Verify upsert was called
+            holder.manager_bulk_writer.upsert.assert_awaited_once()
+            call_kwargs = holder.manager_bulk_writer.upsert.call_args
+            assert call_kwargs is not None
