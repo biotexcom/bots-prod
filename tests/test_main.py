@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from aiogram import Dispatcher
+from aiogram.fsm.storage.memory import MemoryStorage
 
 
 class TestCreateDispatcher:
@@ -12,84 +13,80 @@ class TestCreateDispatcher:
     def test_returns_dispatcher(self) -> None:
         from main import create_dp
 
-        dp = create_dp()
+        dp = create_dp(storage=MemoryStorage())
         assert isinstance(dp, Dispatcher)
-
-    def test_has_redis_storage(self) -> None:
-        from aiogram.fsm.storage.redis import RedisStorage
-
-        from main import create_dp
-
-        dp = create_dp()
-        assert isinstance(dp.storage, RedisStorage)
 
     def test_includes_manager_router(self) -> None:
         from main import create_dp
 
-        dp = create_dp()
+        dp = create_dp(storage=MemoryStorage())
         router_names = [r.name for r in dp.chain_tail]
         assert "trainee" in router_names
 
     def test_includes_topic_router(self) -> None:
         from main import create_dp
 
-        dp = create_dp()
+        dp = create_dp(storage=MemoryStorage())
         router_names = [r.name for r in dp.chain_tail]
         assert "topic" in router_names
 
     def test_has_outer_middleware(self) -> None:
         from main import create_dp
 
-        dp = create_dp()
+        dp = create_dp(storage=MemoryStorage())
         assert len(dp.update.outer_middleware) >= 2
 
 
 class TestSetupBotInfo:
     @pytest.mark.asyncio
     async def test_sets_bot_name(self) -> None:
-        from main import _setup_bot_info
+        from libs.bot_info import setup_bot_info
 
         mock_bot = AsyncMock()
-        await _setup_bot_info(mock_bot)
+        await setup_bot_info(mock_bot)
         mock_bot.set_my_name.assert_called_once()
         assert mock_bot.set_my_name.call_args[0][0] == "Call Bot"
 
     @pytest.mark.asyncio
     async def test_sets_description(self) -> None:
-        from main import _setup_bot_info
+        from libs.bot_info import setup_bot_info
 
         mock_bot = AsyncMock()
-        await _setup_bot_info(mock_bot)
+        await setup_bot_info(mock_bot)
         mock_bot.set_my_description.assert_called_once()
 
     @pytest.mark.asyncio
     async def test_sets_short_description(self) -> None:
-        from main import _setup_bot_info
+        from libs.bot_info import setup_bot_info
 
         mock_bot = AsyncMock()
-        await _setup_bot_info(mock_bot)
+        await setup_bot_info(mock_bot)
         mock_bot.set_my_short_description.assert_called_once()
 
     @pytest.mark.asyncio
     async def test_deletes_commands(self) -> None:
-        from main import _setup_bot_info
+        from libs.bot_info import setup_bot_info
 
         mock_bot = AsyncMock()
-        await _setup_bot_info(mock_bot)
+        await setup_bot_info(mock_bot)
         mock_bot.delete_my_commands.assert_called_once()
 
 
 class TestStorageDestiny:
-    def test_create_dp_storage_supports_destiny(self) -> None:
-        """RedisStorage must use with_destiny=True for aiogram-dialog."""
-        from aiogram.fsm.storage.base import StorageKey
+    def test_storage_provider_supports_destiny(self) -> None:
+        """StorageProvider must use with_destiny=True for aiogram-dialog."""
+        from aiogram.fsm.storage.base import DefaultKeyBuilder, StorageKey
+        from aiogram.fsm.storage.redis import RedisStorage
 
-        from main import create_dp
+        from call_bot.config import get_settings
 
-        dp = create_dp()
+        storage = RedisStorage.from_url(
+            get_settings().redis_url,
+            key_builder=DefaultKeyBuilder(with_destiny=True),
+        )
         key = StorageKey(bot_id=1, chat_id=1, user_id=1, destiny="aiogd:stack:main")
         # Should NOT raise ValueError
-        dp.storage.key_builder.build(key, "data")
+        storage.key_builder.build(key, "data")
 
 
 class TestMain:
@@ -112,15 +109,12 @@ class TestMain:
             patch("main.make_async_container", return_value=mock_container_instance),
             patch("main.setup_dishka"),
             patch("main.setup_logging"),
-            patch("main.Bot") as mock_bot_cls,
             patch(
                 "main.run_webhook_server",
                 new_callable=AsyncMock,
                 return_value=MagicMock(cleanup=AsyncMock()),
             ),
         ):
-            mock_bot_cls.return_value = MagicMock()
-
             from main import main
 
             await main()

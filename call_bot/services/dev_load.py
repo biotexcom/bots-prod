@@ -1,7 +1,7 @@
 """Dev data loader — seeds managers on startup, cleans up on shutdown."""
 
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import structlog
 
@@ -10,6 +10,9 @@ from call_bot.repositories.protocols import (
     ManagerBulkDeleter,
     ManagerBulkWriter,
 )
+
+if TYPE_CHECKING:
+    from call_bot.config import Settings
 
 logger = structlog.get_logger(__name__)
 
@@ -21,6 +24,28 @@ class ManagerSeed:
     telegram_id: int
     name: str
     role: str
+
+
+def build_manager_seeds(settings: "Settings") -> list[ManagerSeed]:
+    """Build seed list from env variables. Empty if no IDs configured."""
+    seeds: list[ManagerSeed] = []
+    if settings.owner_telegram_id:
+        seeds.append(
+            ManagerSeed(
+                telegram_id=settings.owner_telegram_id,
+                name="Owner",
+                role="owner",
+            )
+        )
+    if settings.trainee_telegram_id:
+        seeds.append(
+            ManagerSeed(
+                telegram_id=settings.trainee_telegram_id,
+                name="Trainee",
+                role="trainee",
+            )
+        )
+    return seeds
 
 
 class DevLoadService:

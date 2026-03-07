@@ -1,21 +1,23 @@
-"""Storage DI provider — BaseStorage for FSM cleanup operations."""
+"""Storage DI provider — RedisStorage with lifecycle management."""
+
+from collections.abc import AsyncIterable
 
 from aiogram.fsm.storage.base import BaseStorage, DefaultKeyBuilder
 from aiogram.fsm.storage.redis import RedisStorage
-from dishka import Provider, Scope, provide
+from dishka import AnyOf, Provider, Scope, provide
 
 from call_bot.config import Settings
 
 
 class StorageProvider(Provider):
-    """APP scope: BaseStorage for direct FSM manipulation."""
+    """APP scope: RedisStorage with yield-based cleanup."""
 
-    scope = Scope.APP
-
-    @provide
-    def storage(self, settings: Settings) -> BaseStorage:
+    @provide(scope=Scope.APP)
+    async def storage(self, settings: Settings) -> AsyncIterable[AnyOf[RedisStorage, BaseStorage]]:
         """RedisStorage with destiny support for aiogram-dialog keys."""
-        return RedisStorage.from_url(
+        storage = RedisStorage.from_url(
             settings.redis_url,
             key_builder=DefaultKeyBuilder(with_destiny=True),
         )
+        yield storage
+        await storage.close()

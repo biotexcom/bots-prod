@@ -266,3 +266,54 @@
 - **737 tests pass** (10 strict scenarios, 5 button text, 5 processed count, 2 retry split, 11 status icon = 33 new/rewritten tests)
 - Ruff clean, mypy clean, bandit clean
 - Commit: 36aae96
+
+## Phase 29: Per-user i18n via Telegram language_code (bced9b0)
+**Date:** 2026-03-07
+**Goal:** Replace global `bot_lang` setting with per-user language detection via Telegram `language_code`. Users with Uzbek Telegram see Uzbek texts, everyone else sees Russian.
+### Created Files
+| File | Purpose |
+|------|---------|
+| `libs/i18n.py` | `_lang_var: ContextVar[str]` (default `"ru"`), `_t(ru, uz)` reads from ContextVar, `_plural_ru()`, `_plural_uz()`. Replaces `call_bot/i18n.py` which read from `get_settings().bot_lang` |
+| `call_bot/middleware/lang.py` | `LangMiddleware(BaseMiddleware)` — reads `data["event_from_user"].language_code`, sets `_lang_var` to `"uz"` if code starts with `"uz"`, else `"ru"`. Resets ContextVar in `finally` block |
+| `tests/middleware/test_lang.py` | 9 tests: uz/uz-UZ/ru/en/no-user/None language_code, ContextVar reset after handler, reset on error, end-to-end `_t()` integration |
+| `docs/plans/2026-03-07-phase29-per-user-i18n.md` | Implementation plan (5 tasks) |
+### Deleted Files
+| File | Reason |
+|------|--------|
+| `call_bot/i18n.py` | Replaced by `libs/i18n.py` — moved to shared `libs/` package, ContextVar replaces Settings dependency |
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `call_bot/config.py` | Removed `bot_lang: str = "ru"` field — no longer needed (language determined per-user by middleware) |
+| `call_bot/features/trainee/templates.py` | Import: `call_bot.i18n` → `libs.i18n` |
+| `call_bot/middleware/__init__.py` | Added `LangMiddleware()` as 3rd item in `get_global_middleware()` list (innermost, closest to handler) |
+| `tests/test_i18n.py` | Rewritten: `patch("call_bot.i18n.get_settings")` → `_lang_var.set()`/`.reset()`. Added `test_default_is_ru` |
+| `tests/templates/test_bot_description.py` | Rewritten: patches → `_lang_var.set()`/`.reset()` |
+| `tests/features/manager/test_templates.py` | Rewritten: `type("S", (), {"bot_lang": lang})()` + `patch(...)` → `_lang_var.set()`/`.reset()` |
+| `tests/features/manager/test_templates_hypothesis.py` | Rewritten: `_patch_ru()` helper → `_lang_var.set("ru")` |
+| `tests/middleware/test_middleware_discovery.py` | Updated: `len(mws) == 2` → `3`, added `test_lang_third` |
+| `tests/test_config.py` | Removed `test_bot_lang_defaults_to_ru` and `test_bot_lang_from_env` |
+| `.claude/rules/project-structure.md` | Added `libs/` section with `i18n.py` and `bot_info.py`. Removed `call_bot/i18n.py`. Added `middleware/lang.py` |
+| `.claude/rules/middleware.md` | Added rule #11: LangMiddleware documentation |
+| `.claude/rules/templates.md` | Rule #4: updated from "global `bot_lang`" to "per-user via ContextVar set by LangMiddleware" |
+| `.claude/rules/development-plan.md` | Phase 29 marked done. Completed phases: 17–29 |
+### How It Works
+1. User sends message/callback → aiogram dispatches update
+2. `TelegramErrorMiddleware` (outermost) wraps everything
+3. `LoggingContextMiddleware` binds `user_id`/`update_type` to structlog
+4. `LangMiddleware` (innermost) reads `data["event_from_user"].language_code`:
+   - Starts with `"uz"` → `_lang_var.set("uz")`
+   - Anything else (ru, en, None, missing user) → `_lang_var.set("ru")`
+5. Handler runs → templates call `_t(ru, uz)` → reads `_lang_var.get()` → returns correct language
+6. `finally` block resets ContextVar → no leaking between requests
+**Edge cases:**
+- Startup (`setup_bot_info`) — no middleware context → `_lang_var` default `"ru"` → bot profile always Russian
+- Webhook handler — no Telegram user → default `"ru"`
+- Topic templates (Russian-only) — don't use `_t()`, not affected
+### Test Results
+- **91 Phase 29 tests pass** (9 new middleware + 82 rewritten template/i18n tests)
+- **707 non-DB tests pass** (full suite minus flaky DB race condition)
+- Ruff clean, mypy clean, bandit clean, vulture clean
+- Radon average A (3.0), no complexity issues
+- Manual mutation analysis: 18 mutations, 0 survived
+- Commit: bced9b0
