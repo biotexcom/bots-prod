@@ -146,7 +146,7 @@ class TestStartHandler:
             last = bot.get_last_bot_message()
             assert last is not None
             assert last.text is not None
-            assert "/start" in last.text
+            assert "Позвонить" in last.text
             bot.assert_last_bot_message_has_button("Понятно")
 
     @pytest.mark.asyncio
@@ -246,7 +246,7 @@ class TestStartCallProtection:
             last = bot.get_last_bot_message()
             assert last is not None
             assert last.text is not None
-            assert "/start" in last.text
+            assert "Позвонить" in last.text
 
             await bot.click_button_by_text("Понятно")
 
@@ -291,7 +291,7 @@ class TestStartCallProtection:
             last = bot.get_last_bot_message()
             assert last is not None
             assert last.text is not None
-            assert "/start" in last.text
+            assert "Позвонить" in last.text
             bot.assert_last_bot_message_has_button("Понятно")
 
 

@@ -7,11 +7,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from call_bot.services.call_poller import (
-    CallPollerService,
-    _active_pollers,
-    cancel_poller,
-)
+from call_bot.common.active_pollers import cancel_poller, get_active_pollers
+from call_bot.services.call_poller import CallPollerService
 from call_bot.webhook.models import HistoryCallEntry
 
 type _MockDeps = tuple[AsyncMock, AsyncMock, MagicMock, MagicMock]
@@ -24,12 +21,12 @@ _NOTIFY = "call_bot.common.notify_error.notify_error_topic"
 @pytest.fixture(autouse=True)
 def _clean_pollers() -> Generator[None]:
     """Clean up active pollers between tests."""
-    _active_pollers.clear()
+    get_active_pollers().clear()
     yield
     # Cancel any leftover tasks
-    for task in _active_pollers.values():
-        task.cancel()
-    _active_pollers.clear()
+    for info in get_active_pollers().values():
+        info.task.cancel()
+    get_active_pollers().clear()
 
 
 def _make_history_entry(
@@ -286,8 +283,8 @@ async def test_ensure_polling_launches_task(poller: CallPollerService) -> None:
     poller.ensure_polling(
         contact_id=1, phone="+998", telegram_id=100, call_initiated_at=1.0,
     )
-    assert 1 in _active_pollers
-    _active_pollers[1].cancel()
+    assert 1 in get_active_pollers()
+    get_active_pollers()[1].task.cancel()
 
 
 @pytest.mark.asyncio
@@ -296,11 +293,11 @@ async def test_ensure_polling_noop_if_exists(poller: CallPollerService) -> None:
     poller.ensure_polling(
         contact_id=1, phone="+998", telegram_id=100, call_initiated_at=1.0,
     )
-    first_task = _active_pollers[1]
+    first_task = get_active_pollers()[1].task
     poller.ensure_polling(
         contact_id=1, phone="+998", telegram_id=100, call_initiated_at=1.0,
     )
-    assert _active_pollers[1] is first_task
+    assert get_active_pollers()[1].task is first_task
     first_task.cancel()
 
 
@@ -311,7 +308,7 @@ async def test_cancel_poller_removes_task(poller: CallPollerService) -> None:
         contact_id=1, phone="+998", telegram_id=100, call_initiated_at=1.0,
     )
     assert cancel_poller(1) is True
-    assert 1 not in _active_pollers
+    assert 1 not in get_active_pollers()
 
 
 def test_cancel_poller_nonexistent() -> None:
@@ -429,20 +426,20 @@ async def test_poll_finds_correct_entry_among_multiple(
 
 
 @pytest.mark.asyncio
-async def test_log_task_exception_removes_from_registry(
+async def test_poller_done_callback_removes_from_registry(
     poller: CallPollerService,
 ) -> None:
-    """Done callback removes finished task from _active_pollers."""
-    from call_bot.services.call_poller import _log_task_exception
+    """Done callback removes finished task from registry."""
+    from call_bot.common.active_pollers import poller_done_callback
 
     poller.ensure_polling(
         contact_id=1, phone="+998", telegram_id=100, call_initiated_at=1.0,
     )
-    task = _active_pollers[1]
+    task = get_active_pollers()[1].task
     task.cancel()
     # Wait for task to finish
     with contextlib.suppress(asyncio.CancelledError):
         await task
     # Callback should have run and removed from registry
-    _log_task_exception(task)
-    assert 1 not in _active_pollers
+    poller_done_callback(task)
+    assert 1 not in get_active_pollers()

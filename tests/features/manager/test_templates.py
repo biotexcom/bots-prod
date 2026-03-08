@@ -124,7 +124,8 @@ class TestManagerTemplates:
         finally:
             _lang_var.reset(token)
         assert isinstance(result, str)
-        assert "/start" in result
+        assert "1." in result
+        assert "📞" in result
 
 
 class TestStatusIcon:

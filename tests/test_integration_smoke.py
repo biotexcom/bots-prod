@@ -272,7 +272,7 @@ class TestManagerCommands:
             last = bot.get_last_bot_message()
             assert last is not None
             assert last.text is not None
-            assert "/start" in last.text
+            assert "Позвонить" in last.text
             bot.assert_last_bot_message_has_button("Понятно")
 
     @pytest.mark.asyncio
@@ -332,5 +332,5 @@ class TestCrossFlowCoexistence:
             last = manager_bot.get_last_bot_message()
             assert last is not None
             assert last.text is not None
-            # Onboarding shown (instruction text contains /start)
-            assert "/start" in last.text
+            # Onboarding shown (instruction text contains Позвонить)
+            assert "Позвонить" in last.text

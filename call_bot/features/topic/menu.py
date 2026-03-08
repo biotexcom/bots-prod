@@ -7,6 +7,7 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from call_bot.features.topic.callbacks import TopicMenuCallback
 from call_bot.features.topic.templates import MenuTemplates
+from call_bot.features.topic.templates.monitor import MonitorTemplates
 
 
 @dataclass(frozen=True, slots=True)
@@ -22,6 +23,7 @@ MENU_ITEMS: list[MenuItem] = [
     MenuItem(action="add_manager", label_fn=MenuTemplates.btn_add_manager),
     MenuItem(action="managers", label_fn=MenuTemplates.btn_managers),
     MenuItem(action="clear", label_fn=MenuTemplates.btn_clear),
+    MenuItem(action="pollers", label_fn=MonitorTemplates.btn_pollers),
 ]
 
 

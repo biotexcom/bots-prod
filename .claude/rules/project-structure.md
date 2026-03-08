@@ -27,6 +27,7 @@ call_bot/
   dev/
     __init__.py
     hooks.py                     # DevRedisHook (flushdb) + DevSeedHook (seed/cleanup) + NgrokHook (tunnel)
+  common/active_pollers.py         # PollerInfo(NamedTuple) + register/unregister/cancel/get_active_pollers + poller_done_callback
   common/bg.py                   # BgManagerFactory module-level getter/setter (set_bg_factory / get_bg_factory)
   common/constants.py            # BATCH_SIZE, DB_SCHEMA
   common/notify_error.py         # notify_error_topic() + format_error_message() — shared error notification
@@ -41,7 +42,7 @@ call_bot/
     batch_service.py             # BatchService(ContactBatchReader) — get_batch(last_contact_id), calc_start_position()
     import_service.py            # ImportService(ContactPhoneChecker, ContactBulkWriter)
     unitalk_service.py           # UnitalkService(httpx.AsyncClient) — direct_call() + get_call_history()
-    call_poller.py               # CallPollerService — background Unitalk history poller + ensure_polling + cancel_poller
+    call_poller.py               # CallPollerService — background Unitalk history poller + ensure_polling
     webhook_result_store.py      # WebhookResultStore(Redis) + CallResult — Redis hash for webhook results
     dev_load.py                  # DevLoadService(ManagerBulkWriter, ManagerBulkDeleter, ContactBulkDeleter) — dev seed/cleanup
   repositories/
@@ -93,6 +94,7 @@ call_bot/
       templates/                 # Per-handler bilingual templates (_t(ru, uz))
         __init__.py              # Re-exports all template classes
         menu.py                  # MenuTemplates — header, buttons, no_access, use_menu_buttons
+        monitor.py               # MonitorTemplates — poller_list, no_active_pollers, btn_pollers
         upload.py                # UploadTemplates — request_csv, import_result, invalid_file, processing
         clear.py                 # ClearTemplates — cleared
         get_id.py                # GetIdTemplates — enter_manager_id, invalid_manager_id, send_text
@@ -110,6 +112,7 @@ call_bot/
           get_passport.py        # Step 2: photo/document → OcrPipeline → extracted name
           get_pseudonym.py       # Step 3: pseudonym validation (3–50 chars)
           get_email.py           # Step 4: email validation → upsert manager → done
+        monitor.py               # monitor_router: on_pollers (active poller count + elapsed)
         trainee_list.py          # trainee_list_router: list/card/activate/deactivate + FSM cleanup
       services/message_tracker.py # FSMMessageTracker impl (bulk + named tracking)
       middleware/topic_access.py # TopicAccessMiddleware (импорт schedule_delete из common/)

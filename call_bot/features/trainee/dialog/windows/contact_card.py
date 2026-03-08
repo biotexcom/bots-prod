@@ -11,6 +11,7 @@ from aiogram_dialog.widgets.text import Const, Format
 from dishka.integrations.aiogram_dialog import FromDishka, inject
 from redis.exceptions import RedisError
 
+from call_bot.common.active_pollers import cancel_poller
 from call_bot.common.notify_error import notify_error_topic
 from call_bot.config import Settings
 from call_bot.errors import (
@@ -25,7 +26,6 @@ from call_bot.features.trainee.states import ManagerSG
 from call_bot.features.trainee.templates import ManagerTemplates
 from call_bot.features.trainee.types import BatchEntry, ContactCardData
 from call_bot.repositories.protocols import ContactByIdReader
-from call_bot.services.call_poller import cancel_poller
 from call_bot.services.protocols import (
     CallInitiator,
     CallPollerEnsurer,

@@ -6,6 +6,11 @@ from datetime import UTC, datetime, timedelta
 import structlog
 from aiogram import Bot
 
+from call_bot.common.active_pollers import (
+    get_active_pollers,
+    poller_done_callback,
+    register_poller,
+)
 from call_bot.common.bg import get_bg_factory
 from call_bot.config import Settings
 from call_bot.services.protocols import CallHistoryReader, WebhookResultWriter
@@ -14,19 +19,6 @@ logger = structlog.get_logger(__name__)
 
 _POLL_INTERVAL = 20  # seconds
 _HISTORY_MARGIN = timedelta(minutes=1)
-
-# Module-level poller registry: contact_id → Task
-_active_pollers: dict[int, asyncio.Task[None]] = {}
-
-
-def _log_task_exception(task: asyncio.Task[None]) -> None:
-    """Done callback: log unhandled exceptions, remove from registry."""
-    for cid, t in list(_active_pollers.items()):
-        if t is task:
-            _active_pollers.pop(cid, None)
-            break
-    if not task.cancelled() and (exc := task.exception()):
-        logger.exception("poller_task_failed", exc_info=exc)
 
 
 class CallPollerService:
@@ -153,7 +145,7 @@ class CallPollerService:
         Called by getter on every render. If poller already exists — noop.
         If not (first call or bot restart) — launches new poller task.
         """
-        if contact_id in _active_pollers:
+        if contact_id in get_active_pollers():
             return
 
         task = asyncio.create_task(
@@ -165,21 +157,13 @@ class CallPollerService:
             ),
             name=f"poller:{contact_id}",
         )
-        task.add_done_callback(_log_task_exception)
-        _active_pollers[contact_id] = task
+        task.add_done_callback(poller_done_callback)
+        register_poller(
+            contact_id=contact_id,
+            task=task,
+            phone=phone,
+            telegram_id=telegram_id,
+        )
         logger.info("poller_launched", contact_id=contact_id)
 
 
-def cancel_poller(contact_id: int) -> bool:
-    """Cancel active poller for contact. Returns True if cancelled."""
-    task = _active_pollers.pop(contact_id, None)
-    if task is not None and not task.done():
-        task.cancel()
-        logger.info("poller_cancelled", contact_id=contact_id)
-        return True
-    return False
-
-
-def get_active_pollers() -> dict[int, asyncio.Task[None]]:
-    """Return active pollers dict (for monitoring in Phase 35)."""
-    return _active_pollers

@@ -6,6 +6,7 @@ from call_bot.features.topic.templates.get_id import GetIdTemplates
 from call_bot.features.topic.templates.get_passport import GetPassportTemplates
 from call_bot.features.topic.templates.get_pseudonym import GetPseudonymTemplates
 from call_bot.features.topic.templates.menu import MenuTemplates
+from call_bot.features.topic.templates.monitor import MonitorTemplates
 from call_bot.features.topic.templates.trainee_list import TraineeListTemplates
 from call_bot.features.topic.templates.upload import UploadTemplates
 
@@ -16,6 +17,7 @@ __all__ = [
     "GetPassportTemplates",
     "GetPseudonymTemplates",
     "MenuTemplates",
+    "MonitorTemplates",
     "TraineeListTemplates",
     "UploadTemplates",
 ]
