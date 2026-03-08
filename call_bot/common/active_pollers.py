@@ -19,6 +19,7 @@ class PollerInfo(NamedTuple):
 
 
 _active_pollers: dict[int, PollerInfo] = {}
+_task_to_contact: dict[asyncio.Task[None], int] = {}
 
 
 def register_poller(
@@ -36,20 +37,25 @@ def register_poller(
         phone=phone,
         telegram_id=telegram_id,
     )
+    _task_to_contact[task] = contact_id
 
 
 def unregister_poller(contact_id: int) -> None:
     """Remove poller from registry (called from done callback)."""
-    _active_pollers.pop(contact_id, None)
+    info = _active_pollers.pop(contact_id, None)
+    if info is not None:
+        _task_to_contact.pop(info.task, None)
 
 
 def cancel_poller(contact_id: int) -> bool:
     """Cancel active poller for contact. Returns True if cancelled."""
     info = _active_pollers.pop(contact_id, None)
-    if info is not None and not info.task.done():
-        info.task.cancel()
-        logger.info("poller_cancelled", contact_id=contact_id)
-        return True
+    if info is not None:
+        _task_to_contact.pop(info.task, None)
+        if not info.task.done():
+            info.task.cancel()
+            logger.info("poller_cancelled", contact_id=contact_id)
+            return True
     return False
 
 
@@ -60,9 +66,8 @@ def get_active_pollers() -> dict[int, PollerInfo]:
 
 def poller_done_callback(task: asyncio.Task[None]) -> None:
     """Done callback: unregister from registry + log exceptions."""
-    for cid, info in list(_active_pollers.items()):
-        if info.task is task:
-            _active_pollers.pop(cid, None)
-            break
+    cid = _task_to_contact.pop(task, None)
+    if cid is not None:
+        _active_pollers.pop(cid, None)
     if not task.cancelled() and (exc := task.exception()):
         logger.exception("poller_task_failed", exc_info=exc)
