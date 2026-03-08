@@ -2,16 +2,15 @@
 
 import structlog
 from aiogram import F, Router
+from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 
 from call_bot.common.active_pollers import get_active_pollers
-from call_bot.common.schedule_delete import schedule_delete
 from call_bot.features.topic.callbacks import TopicMenuCallback
+from call_bot.features.topic.services.message_tracker import FSMMessageTracker
 from call_bot.features.topic.templates import MonitorTemplates
 
 logger = structlog.get_logger(__name__)
-
-_AUTO_DELETE_DELAY = 30.0
 
 
 def create_router() -> Router:
@@ -19,7 +18,7 @@ def create_router() -> Router:
     router = Router(name="topic_monitor")
 
     @router.callback_query(TopicMenuCallback.filter(F.action == "pollers"))
-    async def on_pollers(callback: CallbackQuery) -> None:
+    async def on_pollers(callback: CallbackQuery, state: FSMContext) -> None:
         """Show active pollers status."""
         pollers = get_active_pollers()
         if not pollers:
@@ -31,9 +30,13 @@ def create_router() -> Router:
         text = MonitorTemplates.poller_list(pollers)
         msg = callback.message
         assert isinstance(msg, Message)
-        assert callback.bot is not None
-        reply = await msg.answer(text)
-        schedule_delete(callback.bot, msg.chat.id, [reply.message_id], _AUTO_DELETE_DELAY)
+        tracker = FSMMessageTracker(state)
+        await tracker.send_and_track(
+            callback.bot,  # type: ignore[arg-type]
+            msg.chat.id,
+            text,
+            message_thread_id=msg.message_thread_id,
+        )
         await callback.answer()
         logger.info("pollers_displayed", count=len(pollers))
 
