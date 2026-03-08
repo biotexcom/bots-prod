@@ -275,6 +275,7 @@ class MockTelegramBot:
         file_name: str | None = "document.pdf",
         mime_type: str = "application/pdf",
         caption: str | None = None,
+        file_size: int | None = None,
     ) -> None:
         """Simulate user sending a document."""
         update = self._update_builder.make_document_update(
@@ -282,6 +283,7 @@ class MockTelegramBot:
             file_name=file_name,
             mime_type=mime_type,
             caption=caption,
+            file_size=file_size,
         )
 
         self.chat_state.add_message(

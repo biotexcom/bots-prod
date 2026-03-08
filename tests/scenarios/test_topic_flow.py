@@ -897,3 +897,72 @@ class TestTopicAddTraineeFullFlow:
             texts = [m.text for m in messages if m.text]
             assert any("Petrov" in t for t in texts)
             assert any("псевдоним" in t.lower() for t in texts)
+
+
+class TestTopicPhase33Hardening:
+    """E2E tests for Phase 33 hardening features."""
+
+    @pytest.mark.asyncio
+    async def test_upload_csv_too_large_rejected(
+        self,
+        dp: Dispatcher,
+        holder: MockHolder,
+    ) -> None:
+        """CSV > 1MB -> rejected before download."""
+        from call_bot.features.topic.callbacks import TopicMenuCallback
+
+        async with MockTelegramBot(dp, **_bot_kwargs()) as bot:
+            await bot.click_button(
+                TopicMenuCallback(action="upload").pack(), message_id=1
+            )
+
+            # Send 2MB CSV
+            await bot.send_document(
+                file_name="huge.csv",
+                mime_type="text/csv",
+                file_size=2_097_152,
+            )
+
+            last = bot.get_last_bot_message()
+            assert last is not None
+            assert last.text is not None
+            assert "1 МБ" in last.text or "1 MB" in last.text
+
+            # Import service was NOT called
+            holder.import_service.import_csv.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_pseudonym_emoji_rejected(
+        self,
+        dp: Dispatcher,
+        holder: MockHolder,
+    ) -> None:
+        """Pseudonym with emoji -> rejected, can retry with valid."""
+        from call_bot.features.topic.callbacks import TopicMenuCallback
+        from libs.ocr.models import PassportOcrResult
+
+        holder.ocr.recognize.return_value = PassportOcrResult(
+            "Ivanov", "Ivan", None
+        )
+
+        async with MockTelegramBot(dp, **_bot_kwargs()) as bot:
+            await bot.click_button(
+                TopicMenuCallback(action="add_manager").pack(),
+                message_id=1,
+            )
+            await bot.send_message("555")
+            await bot.send_photo(file_id="fake_passport")
+
+            # Enter pseudonym with emoji — should be rejected
+            await bot.send_message("Hello 😀")
+            last = bot.get_last_bot_message()
+            assert last is not None
+            assert last.text is not None
+            assert "3-50" in last.text
+
+            # Retry with valid pseudonym
+            await bot.send_message("Ivan")
+            last = bot.get_last_bot_message()
+            assert last is not None
+            assert last.text is not None
+            assert "email" in last.text.lower()

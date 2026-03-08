@@ -258,6 +258,7 @@ class UpdateBuilder:
         file_name: str | None = "document.pdf",
         mime_type: str = "application/pdf",
         caption: str | None = None,
+        file_size: int | None = None,
     ) -> Update:
         """Create Update with document message."""
         document = Document(
@@ -265,6 +266,7 @@ class UpdateBuilder:
             file_unique_id=f"unique_{file_id}",
             file_name=file_name,
             mime_type=mime_type,
+            file_size=file_size,
         )
 
         message = Message(
