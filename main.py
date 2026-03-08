@@ -11,6 +11,7 @@ from aiogram_dialog import setup_dialogs
 from dishka import make_async_container
 from dishka.integrations.aiogram import setup_dishka
 
+from call_bot.common.bg import set_bg_factory
 from call_bot.config import get_settings
 from call_bot.features import auto_discover
 from call_bot.lifecycle import LifecycleManager
@@ -52,6 +53,7 @@ async def main() -> None:
 
     dp = create_dp(storage=storage)
     bg_factory = setup_dialogs(dp)
+    set_bg_factory(bg_factory)
     setup_dishka(container=container, router=dp, auto_inject=True)
 
     result_store = await container.get(WebhookResultWriter)

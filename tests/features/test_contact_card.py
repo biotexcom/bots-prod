@@ -2,7 +2,7 @@
 
 import time
 from datetime import UTC, datetime
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from aiogram.fsm.context import FSMContext
@@ -139,6 +139,7 @@ class TestContactCardGetterInitialState:
         assert result["show_retry"] is False
         assert result["is_calling"] is False
         assert result["show_back"] is True
+        assert result["show_cancel"] is False
         assert "card_text" in result
         assert "result_text" in result
 
@@ -178,6 +179,7 @@ class TestContactCardGetterInitialState:
         assert result["is_calling"] is False
         assert result["has_result"] is False
         assert result["show_back"] is True
+        assert result["show_cancel"] is False
         assert "result_text" not in result
         assert "calling_text" not in result
 
@@ -187,7 +189,7 @@ class TestContactCardGetterCallingState:
 
     @pytest.mark.asyncio
     async def test_calling_state_flags(self) -> None:
-        """CALLING: no buttons visible, is_calling=True, show_back=False."""
+        """CALLING: is_calling=True, show_back=False, show_cancel=True."""
         reader = AsyncMock()
         reader.get_by_id.return_value = _make_contact()
         now = time.time()
@@ -212,7 +214,40 @@ class TestContactCardGetterCallingState:
         assert result["is_calling"] is True
         assert result["has_result"] is False
         assert result["show_back"] is False
+        assert result["show_cancel"] is True
         assert "calling_text" in result
+
+    @pytest.mark.asyncio
+    async def test_calling_state_ensures_polling(self) -> None:
+        """Getter calls ensure_polling in CALLING state."""
+        reader = AsyncMock()
+        reader.get_by_id.return_value = _make_contact()
+        now = time.time()
+        batch: list[BatchEntry] = [
+            {
+                "contact_id": 42,
+                "unitalk_state": None,
+                "call_initiated_at": now - 10,
+            },
+        ]
+        mock_ensurer = MagicMock()
+
+        result = await contact_card_getter_impl(
+            contact_id=42,
+            reader=reader,
+            batch=batch,
+            result_store=_empty_store(),
+            telegram_id=111,
+            poller_ensurer=mock_ensurer,
+        )
+
+        mock_ensurer.ensure_polling.assert_called_once_with(
+            contact_id=42,
+            phone="+79001234567",
+            telegram_id=111,
+            call_initiated_at=now - 10,
+        )
+        assert result["show_cancel"] is True
 
 
 class TestContactCardGetterDoneReached:
@@ -237,6 +272,7 @@ class TestContactCardGetterDoneReached:
         assert result["show_call"] is False
         assert result["is_calling"] is False
         assert result["show_back"] is True
+        assert result["show_cancel"] is False
         assert "15" in str(result["result_text"])
 
 
@@ -378,6 +414,7 @@ class TestContactCardGetterWebhookOverride:
         assert result["show_call"] is False
         assert result["is_calling"] is False
         assert result["show_back"] is True
+        assert result["show_cancel"] is False
         assert batch[0]["unitalk_state"] == "ANSWER"
 
 
@@ -639,6 +676,7 @@ class TestContactCardGetterErrorState:
         assert result["show_retry"] is False
         assert result["is_calling"] is False
         assert result["show_back"] is True
+        assert result["show_cancel"] is False
 
     @pytest.mark.asyncio
     async def test_wrong_phone_hides_call_button(self) -> None:
@@ -851,3 +889,89 @@ class TestContactCardButtonText:
         )
 
         assert result["call_btn_text"] == ""
+
+
+class TestOnCancelCall:
+    """on_cancel_call clears state and cancels poller."""
+
+    @pytest.mark.asyncio
+    async def test_cancel_clears_batch_entry(self) -> None:
+        """on_cancel_call removes call_initiated_at from batch entry."""
+        from call_bot.features.trainee.dialog.windows.contact_card import on_cancel_call
+
+        batch: list[BatchEntry] = [
+            {
+                "contact_id": 42,
+                "unitalk_state": None,
+                "call_initiated_at": 123.0,
+                "call_error": "sip_busy",
+            },
+        ]
+        dialog_manager = MagicMock()
+        dialog_manager.dialog_data = {"contact_id": 42, "batch": batch}
+        fsm_context = AsyncMock(spec=FSMContext)
+        dialog_manager.middleware_data = {"state": fsm_context}
+        dialog_manager.switch_to = AsyncMock()
+
+        with patch(
+            "call_bot.features.trainee.dialog.windows.contact_card.cancel_poller"
+        ) as mock_cancel:
+            await on_cancel_call(MagicMock(), MagicMock(), dialog_manager)
+
+        mock_cancel.assert_called_once_with(42)
+        assert "call_initiated_at" not in batch[0]
+        assert "call_error" not in batch[0]
+        fsm_context.update_data.assert_awaited_once_with(call_initiated_at=None)
+
+    @pytest.mark.asyncio
+    async def test_cancel_without_fsm_context(self) -> None:
+        """on_cancel_call works when FSMContext not in middleware_data (bg.update)."""
+        from call_bot.features.trainee.dialog.windows.contact_card import on_cancel_call
+
+        batch: list[BatchEntry] = [
+            {
+                "contact_id": 42,
+                "unitalk_state": None,
+                "call_initiated_at": 123.0,
+            },
+        ]
+        dialog_manager = MagicMock()
+        dialog_manager.dialog_data = {"contact_id": 42, "batch": batch}
+        dialog_manager.middleware_data = {}  # no "state" key
+        dialog_manager.switch_to = AsyncMock()
+
+        with patch(
+            "call_bot.features.trainee.dialog.windows.contact_card.cancel_poller"
+        ):
+            await on_cancel_call(MagicMock(), MagicMock(), dialog_manager)
+
+        assert "call_initiated_at" not in batch[0]
+
+
+class TestCallingStateNoPollerEnsurer:
+    """CALLING state without poller_ensurer (backward compat / None default)."""
+
+    @pytest.mark.asyncio
+    async def test_calling_without_ensurer_no_crash(self) -> None:
+        """Getter works when poller_ensurer=None."""
+        reader = AsyncMock()
+        reader.get_by_id.return_value = _make_contact()
+        batch: list[BatchEntry] = [
+            {
+                "contact_id": 42,
+                "unitalk_state": None,
+                "call_initiated_at": time.time() - 10,
+            },
+        ]
+
+        result = await contact_card_getter_impl(
+            contact_id=42,
+            reader=reader,
+            batch=batch,
+            result_store=_empty_store(),
+            telegram_id=111,
+            poller_ensurer=None,
+        )
+
+        assert result["is_calling"] is True
+        assert result["show_cancel"] is True

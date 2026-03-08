@@ -26,3 +26,17 @@ class CallEndPayload(BaseModel):
 
     event: str
     call: CallData
+
+
+class HistoryCallEntry(BaseModel):
+    """Single call record from Unitalk api/history/get response."""
+
+    model_config = ConfigDict(frozen=True, populate_by_name=True)
+
+    id: int
+    state: str | None = None
+    meta: str | None = None
+    to: list[str]
+    seconds_full_time: int = Field(alias="secondsFullTime")
+    seconds_talk: int = Field(alias="secondsTalk")
+    date: str

@@ -25,8 +25,10 @@ from call_bot.features.trainee.states import ManagerSG
 from call_bot.features.trainee.templates import ManagerTemplates
 from call_bot.features.trainee.types import BatchEntry, ContactCardData
 from call_bot.repositories.protocols import ContactByIdReader
+from call_bot.services.call_poller import cancel_poller
 from call_bot.services.protocols import (
     CallInitiator,
+    CallPollerEnsurer,
     WebhookResultConsumer,
 )
 
@@ -46,6 +48,7 @@ async def contact_card_getter_impl(
     batch: list[BatchEntry],
     result_store: WebhookResultConsumer,
     telegram_id: int,
+    poller_ensurer: CallPollerEnsurer | None = None,
 ) -> ContactCardData:
     """Load contact by id and determine card state (pure logic).
 
@@ -70,6 +73,7 @@ async def contact_card_getter_impl(
             "show_retry": False,
             "is_calling": False,
             "show_back": True,
+            "show_cancel": False,
             "call_btn_text": "",
         }
 
@@ -129,6 +133,7 @@ async def contact_card_getter_impl(
             "show_retry": show_retry,
             "is_calling": False,
             "show_back": True,
+            "show_cancel": False,
             "result_text": result_text,
             "call_btn_text": "",
         }
@@ -155,11 +160,20 @@ async def contact_card_getter_impl(
             "show_retry": False,
             "is_calling": False,
             "show_back": True,
+            "show_cancel": False,
             "call_btn_text": btn_text,
         }
 
     # CALLING state (call_initiated_at set, waiting for result)
     if call_initiated_at is not None:
+        # Ensure poller is running (first call or lazy restart after bot restart)
+        if poller_ensurer is not None:
+            poller_ensurer.ensure_polling(
+                contact_id=contact_id,
+                phone=contact.phone,
+                telegram_id=telegram_id,
+                call_initiated_at=call_initiated_at,
+            )
         return {
             "contact_id": contact.id,
             "phone": contact.phone,
@@ -170,6 +184,7 @@ async def contact_card_getter_impl(
             "show_retry": False,
             "is_calling": True,
             "show_back": False,
+            "show_cancel": True,
             "calling_text": ManagerTemplates.call_in_progress(),
             "call_btn_text": "",
         }
@@ -190,6 +205,7 @@ async def contact_card_getter_impl(
         "show_retry": False,
         "is_calling": False,
         "show_back": True,
+        "show_cancel": False,
         "call_btn_text": btn_text,
     }
 
@@ -199,6 +215,7 @@ async def contact_card_getter(
     dialog_manager: DialogManager,
     reader: FromDishka[ContactByIdReader],
     result_store: FromDishka[WebhookResultConsumer],
+    poller_ensurer: FromDishka[CallPollerEnsurer],
     **_kwargs: object,
 ) -> ContactCardData:
     """DI-wired getter for aiogram-dialog Window."""
@@ -210,6 +227,7 @@ async def contact_card_getter(
         batch=batch,
         result_store=result_store,
         telegram_id=dialog_manager.event.from_user.id,  # type: ignore[union-attr]
+        poller_ensurer=poller_ensurer,
     )
     dialog_manager.dialog_data["phone"] = result["phone"]
 
@@ -290,6 +308,7 @@ async def _handle_call_attempt(
     phone: str,
     call_initiator: CallInitiator,
     settings: Settings,
+    poller_ensurer: CallPollerEnsurer,
 ) -> None:
     """Initiate call and handle result — shared by on_call and on_retry."""
     error = await on_call_impl(
@@ -330,6 +349,15 @@ async def _handle_call_attempt(
     if fsm_context is not None:
         await fsm_context.update_data(call_initiated_at=now)
 
+    # Launch poller as webhook fallback
+    cancel_poller(contact_id)  # cancel stale poller if any
+    poller_ensurer.ensure_polling(
+        contact_id=contact_id,
+        phone=phone,
+        telegram_id=callback.from_user.id,
+        call_initiated_at=now,
+    )
+
     await callback.answer(ManagerTemplates.call_initiated())
     logger.info(
         "call_initiated_by_trainee",
@@ -345,6 +373,7 @@ async def on_call(
     dialog_manager: DialogManager,
     call_initiator: FromDishka[CallInitiator],
     settings: FromDishka[Settings],
+    poller_ensurer: FromDishka[CallPollerEnsurer],
 ) -> None:
     """DI-wired on_click for call button."""
     contact_id: int = dialog_manager.dialog_data["contact_id"]
@@ -358,6 +387,7 @@ async def on_call(
         phone=phone,
         call_initiator=call_initiator,
         settings=settings,
+        poller_ensurer=poller_ensurer,
     )
 
 
@@ -382,12 +412,14 @@ async def on_retry(
     dialog_manager: DialogManager,
     call_initiator: FromDishka[CallInitiator],
     settings: FromDishka[Settings],
+    poller_ensurer: FromDishka[CallPollerEnsurer],
 ) -> None:
     """on_click for retry button — reset state and immediately call again."""
     contact_id: int = dialog_manager.dialog_data["contact_id"]
     phone: str = dialog_manager.dialog_data["phone"]
     batch: list[BatchEntry] = dialog_manager.dialog_data["batch"]
     on_retry_impl(batch=batch, contact_id=contact_id)
+    cancel_poller(contact_id)
 
     retry_count = next(
         (e.get("retry_count", 0) for e in batch if e["contact_id"] == contact_id),
@@ -403,11 +435,50 @@ async def on_retry(
         phone=phone,
         call_initiator=call_initiator,
         settings=settings,
+        poller_ensurer=poller_ensurer,
     )
+
+
+# --- Cancel call handler ---
+
+
+async def on_cancel_call(
+    callback: CallbackQuery,
+    _widget: Button,
+    dialog_manager: DialogManager,
+) -> None:
+    """Cancel waiting for call result — return to initial state."""
+    contact_id: int = dialog_manager.dialog_data["contact_id"]
+    batch: list[BatchEntry] = dialog_manager.dialog_data["batch"]
+
+    # Cancel poller
+    cancel_poller(contact_id)
+
+    # Clear call_initiated_at in batch entry
+    for entry in batch:
+        if entry["contact_id"] == contact_id:
+            entry.pop("call_initiated_at", None)
+            entry.pop("call_error", None)
+            break
+
+    # Clear call_initiated_at in FSM state
+    fsm_context: FSMContext | None = dialog_manager.middleware_data.get("state")
+    if fsm_context is not None:
+        await fsm_context.update_data(call_initiated_at=None)
+
+    logger.info("call_cancelled_by_trainee", contact_id=contact_id)
+    await dialog_manager.switch_to(ManagerSG.contact_card)
 
 
 # --- Widgets ---
 
+
+CANCEL_BUTTON = Button(
+    text=Const(ManagerTemplates.btn_reset_waiting()),
+    id="cancel_call",
+    on_click=on_cancel_call,
+    when="show_cancel",
+)
 
 CALL_BUTTON = Button(
     text=Format("{call_btn_text}"),

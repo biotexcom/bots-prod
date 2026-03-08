@@ -261,6 +261,13 @@ class ManagerTemplates:
             uz="\U0001f504 Qayta qo\u2018ng\u2018iroq",
         )
 
+    @staticmethod
+    def btn_reset_waiting() -> str:
+        return _t(
+            ru="❗❗❗ Сбросить ожидание",
+            uz="❗❗❗ Kutishni bekor qilish",
+        )
+
     # --- Dialog: status icons ---
 
     @staticmethod

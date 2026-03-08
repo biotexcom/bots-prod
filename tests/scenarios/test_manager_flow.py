@@ -32,10 +32,12 @@ from call_bot.services.batch_service import BatchService
 from call_bot.services.protocols import (
     BatchFetcher,
     CallInitiator,
+    CallPollerEnsurer,
     WebhookResultConsumer,
 )
 from call_bot.services.webhook_result_store import CallResult, WebhookResultStore
 from main import create_dp
+from call_bot.services.call_poller import CallPollerService
 from tests.mock_server import MockTelegramBot
 
 DEFAULT_USER_ID = 123456789
@@ -61,6 +63,7 @@ class MockHolder:
         self.manager_role = AsyncMock(spec=ManagerRoleReader)
         self.call_initiator = AsyncMock(spec=CallInitiator)
         self.result_store = AsyncMock(spec=WebhookResultStore)
+        self.poller_ensurer = AsyncMock(spec=CallPollerService)
         self.settings = Settings(
             bot_token="test",
             supabase_url="http://test",
@@ -110,6 +113,10 @@ class _MockProvider(Provider):
         self,
     ) -> AnyOf[WebhookResultStore, WebhookResultConsumer]:
         return self._holder.result_store
+
+    @provide(scope=Scope.APP)
+    def poller_ensurer(self) -> CallPollerEnsurer:
+        return self._holder.poller_ensurer
 
 
 def _make_contact(

@@ -24,6 +24,7 @@ class ContactCardData(TypedDict):
     show_retry: bool
     is_calling: bool
     show_back: bool
+    show_cancel: bool
     call_btn_text: str
     result_text: NotRequired[str]
     calling_text: NotRequired[str]

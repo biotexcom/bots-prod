@@ -1,6 +1,8 @@
-"""Unitalk telephony API client — initiates direct calls."""
+"""Unitalk telephony API client — initiates direct calls + history reader."""
 
-from typing import Any
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
 
 import httpx
 import stamina
@@ -12,6 +14,9 @@ from call_bot.errors import (
     UnitalkError,
     WrongPhoneError,
 )
+
+if TYPE_CHECKING:
+    from call_bot.webhook.models import HistoryCallEntry
 
 logger = structlog.get_logger(__name__)
 
@@ -110,3 +115,63 @@ class UnitalkService:
             sip=sip,
             meta=meta,
         )
+
+    @stamina.retry(
+        on=(httpx.HTTPStatusError, httpx.ConnectError),
+        attempts=3,
+        timeout=30,
+    )
+    async def get_call_history(
+        self,
+        *,
+        phone: str,
+        date_from: str,
+        date_to: str,
+    ) -> list[HistoryCallEntry]:
+        """Fetch call history from Unitalk API.
+
+        Args:
+            phone: Phone number to filter (E.164).
+            date_from: "YYYY-MM-DD HH:MM:SS" lower bound.
+            date_to: "YYYY-MM-DD HH:MM:SS" upper bound.
+
+        Returns:
+            List of HistoryCallEntry (may be empty).
+
+        Raises:
+            UnitalkError: Non-retryable API error.
+            httpx.HTTPStatusError: 5xx after retries exhausted.
+        """
+        from call_bot.webhook.models import HistoryCallEntry
+
+        logger.info("unitalk_history_request", date_from=date_from)
+
+        response = await self._client.post(
+            f"{self._api_url}/api/history/get",
+            json={
+                "dateFrom": date_from,
+                "dateTo": date_to,
+                "limit": 5,
+                "exactPhone": [phone],
+            },
+            headers={"Authorization": self._api_token},
+        )
+
+        if response.status_code >= 500:
+            logger.warning(
+                "unitalk_history_server_error",
+                status=response.status_code,
+                body=response.text,
+            )
+            response.raise_for_status()
+
+        if response.status_code >= 400:
+            data = response.json()
+            raise UnitalkError(
+                data.get("message", f"History API error: {response.status_code}")
+            )
+
+        data = response.json()
+        calls = data.get("calls", [])
+        logger.info("unitalk_history_response", count=len(calls))
+        return [HistoryCallEntry.model_validate(c) for c in calls]

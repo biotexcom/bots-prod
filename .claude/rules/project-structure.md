@@ -27,6 +27,7 @@ call_bot/
   dev/
     __init__.py
     hooks.py                     # DevRedisHook (flushdb) + DevSeedHook (seed/cleanup) + NgrokHook (tunnel)
+  common/bg.py                   # BgManagerFactory module-level getter/setter (set_bg_factory / get_bg_factory)
   common/constants.py            # BATCH_SIZE, DB_SCHEMA
   common/notify_error.py         # notify_error_topic() + format_error_message() — shared error notification
   common/schedule_delete.py      # Shared schedule_delete() — auto-delete after delay
@@ -35,11 +36,12 @@ call_bot/
   models/manager.py              # Manager(BaseModel, frozen) — includes email: str | None
   ngrok_tunnel.py                # start_tunnel(), stop_tunnel() — ngrok for dev webhooks
   services/
-    protocols.py                 # CallInitiator, BatchFetcher, CsvImporter, WebhookResult*, PassportRecognizer
+    protocols.py                 # CallInitiator, BatchFetcher, CsvImporter, WebhookResult*, CallHistoryReader, CallResultPoller, CallPollerEnsurer, PassportRecognizer
     results.py                   # ImportResult (frozen dataclass)
     batch_service.py             # BatchService(ContactBatchReader) — get_batch(last_contact_id), calc_start_position()
     import_service.py            # ImportService(ContactPhoneChecker, ContactBulkWriter)
-    unitalk_service.py           # UnitalkService(httpx.AsyncClient) — direct_call()
+    unitalk_service.py           # UnitalkService(httpx.AsyncClient) — direct_call() + get_call_history()
+    call_poller.py               # CallPollerService — background Unitalk history poller + ensure_polling + cancel_poller
     webhook_result_store.py      # WebhookResultStore(Redis) + CallResult — Redis hash for webhook results
     dev_load.py                  # DevLoadService(ManagerBulkWriter, ManagerBulkDeleter, ContactBulkDeleter) — dev seed/cleanup
   repositories/
@@ -55,7 +57,8 @@ call_bot/
     manager.py                   # ManagerProvider (REQUEST: repo + ManagerAuthChecker/RoleReader/ListReader/ActiveWriter/BulkWriter/BulkDeleter)
     ocr.py                       # OcrProvider (APP: TextractService, GeminiService, OcrPipeline → PassportRecognizer)
     storage.py                   # StorageProvider (APP: BaseStorage for FSM cleanup)
-    unitalk.py                   # UnitalkProvider (APP: httpx.AsyncClient + UnitalkService)
+    unitalk.py                   # UnitalkProvider (APP: httpx.AsyncClient + UnitalkService → CallInitiator, CallHistoryReader)
+    call_poller.py               # CallPollerProvider (APP: CallPollerService → CallResultPoller, CallPollerEnsurer)
     webhook.py                   # WebhookProvider (APP: Redis + WebhookResultStore/Writer/Consumer)
     dev_load.py                  # DevLoadProvider (APP: DevLoadService)
   middleware/

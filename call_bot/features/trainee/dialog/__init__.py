@@ -11,6 +11,7 @@ from call_bot.features.trainee.dialog.windows.batch_list import (
 from call_bot.features.trainee.dialog.windows.contact_card import (
     BACK_BUTTON,
     CALL_BUTTON,
+    CANCEL_BUTTON,
     RETRY_BUTTON,
     contact_card_getter,
 )
@@ -42,6 +43,7 @@ def create_dialog() -> Dialog:
             Format("{card_text}"),
             Format("\n{calling_text}", when="is_calling"),
             Format("\n{result_text}", when="has_result"),
+            CANCEL_BUTTON,
             CALL_BUTTON,
             RETRY_BUTTON,
             BACK_BUTTON,
