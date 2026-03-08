@@ -1,12 +1,15 @@
 # Development Plan — Status Tracker
 ## Rule: Phase ↔ Rules sync (MANDATORY)
 When adding a new phase, specify which `.claude/rules/*.md` and `CLAUDE.md` sections need updating after implementation. List exact files and what changes. This ensures rules always match the current code.
-## Current Phase: 33
+## Current Phase: 33 ✅
 Source: `call-bot-architecture-plan.md`.
-Full phase history: `git log --oneline`. Completed phases: 17–32.
-## Phase 32 (done) — Error handling audit + shared notify + except fixes
-**Commit:** (pending)
-**Summary:** Extracted shared `notify_error_topic()` to `common/notify_error.py`. Added `UserError`/`InfraError` intermediate classes. `WrongPhoneError` moved from `UnitalkError` to `UserError`. Removed `OcrError` intermediate class. `get_passport.py` uses reply+raise (middleware notifies). `contact_card.py` on_call notifies owner for SIP_NOT_FOUND/API_DOWN. `webhook/unitalk.py` notifies on store_result failure. Narrowed `except Exception` to `(ConnectionError, TimeoutError, RedisError)` in batch_list/contact_card. Added structlog to repos, handlers, middleware. Updated error-handling.md with error matrix.
+Full phase history: `git log --oneline`. Completed phases: 17–33.
+## Phase 33 — Startup bug fix + Redis client retry + production hardening (d218e91)
+All tasks done (task 1 was done in Phase 31, tasks 2–9 implemented here).
+**Rules to update:**
+- `main.md`: shutdown pattern (resilient try/except per step)
+- `error-handling.md`: Redis retry strategy (ConnectionPool level, not per-call)
+- `security.md`: webhook secret must use `hmac.compare_digest()`
 ## Plan Quality Checklist (MANDATORY)
 Before writing any implementation plan (`docs/plans/`), read these global skills FIRST:
 - `~/.claude/skills/python-design-patterns/SKILL.md` — patterns, SOLID, no God classes, no unnecessary abstractions

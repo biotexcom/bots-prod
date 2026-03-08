@@ -391,3 +391,64 @@ CallBotError
 - Radon average A (2.73), no complexity issues
 - Manual mutation analysis: 14 mutations, 0 survived
 - Commit: a50fb05
+
+## Phase 33: Startup Bug Fix + Production Hardening (d218e91)
+**Date:** 2026-03-08
+**Goal:** 8 point fixes for production hardening: Redis retry, timing-safe webhook secret, CSV size limit, AWS config field names, prod config validation, resilient shutdown, /health removal, pseudonym regex.
+### Created Files
+| File | Purpose |
+|------|---------|
+| `tests/features/topic/test_upload.py` | 2 tests: `UploadTemplates.file_too_large()` returns string, contains "1 МБ" or "1 MB" |
+| `docs/plans/2026-03-08-phase33-startup-bugfix-hardening.md` | Implementation plan (tasks 2–9, task 1 done in Phase 31) |
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `call_bot/providers/storage.py` | Added `redis.backoff.ExponentialBackoff` + `redis.retry.Retry` imports. `RedisStorage.from_url()` now passes `connection_kwargs={"retry": Retry(ExponentialBackoff(), 2), "retry_on_timeout": True}` — automatic retry on transient Redis failures for all FSM operations |
+| `call_bot/webhook/unitalk.py` | Added `import hmac`. Changed `secret != request.app["webhook_secret"]` → `not hmac.compare_digest(secret, request.app["webhook_secret"])` — constant-time comparison prevents timing attacks |
+| `call_bot/features/topic/templates/upload.py` | Added `file_too_large()` static method returning bilingual `_t(ru="⚠️ Файл слишком большой (максимум 1 МБ)", uz="⚠️ Fayl juda katta (maksimum 1 MB)")` |
+| `call_bot/features/topic/handlers/upload.py` | Added size check before `.csv` extension check in `on_csv_received()`: `if message.document.file_size and message.document.file_size > 1_048_576` → track message + send `file_too_large()` template + return. Prevents OOM on large file uploads |
+| `call_bot/config.py` | Renamed `aws_access_key_id` → `aws_textract_access_key_id`, `aws_secret_access_key` → `aws_textract_secret_access_key`, `aws_region` → `aws_textract_region_name` — now matches `.env` vars `AWS_TEXTRACT_*`. Added `from typing import Self` + `from pydantic import model_validator`. Added `@model_validator(mode="after") _check_prod_required()` — when `debug=False`, validates `redis_url`, `unitalk_api_token`, `unitalk_webhook_secret` are non-empty, raises `ValueError` with field names |
+| `call_bot/providers/ocr.py` | Updated `boto3.client("textract")` kwargs: `settings.aws_access_key_id` → `settings.aws_textract_access_key_id`, `settings.aws_secret_access_key` → `settings.aws_textract_secret_access_key`, `settings.aws_region` → `settings.aws_textract_region_name` |
+| `main.py` | Resilient shutdown: replaced bare `await container.close(); await webhook_runner.cleanup(); await bot.session.close()` with loop over `[(coro, label)]` tuples, each wrapped in `try/except Exception: logger.exception("shutdown_error", step=label)` — one failure doesn't block others |
+| `call_bot/webhook/server.py` | Removed `_health()` handler and `app.router.add_get("/health", _health)` route — unused endpoint, no monitoring configured |
+| `call_bot/features/topic/handlers/add_trainee/get_pseudonym.py` | Added `import re`. Added `_PATTERN = re.compile(r"^[a-zA-Zа-яА-ЯёЁ0-9\s\-]{3,50}$")`. Changed validation from `len(text) < _MIN_LENGTH or len(text) > _MAX_LENGTH` → `not _PATTERN.fullmatch(text)` — rejects emoji, RTL overrides, special chars |
+| `call_bot/features/topic/templates/get_pseudonym.py` | Updated `invalid_pseudonym()` text: "Псевдоним должен быть от 3 до 50 символов" → "Псевдоним: 3-50 символов, только буквы, цифры, пробелы и дефис" (bilingual) |
+| `tests/test_config.py` | Added `DEBUG="true"` to `_env_vars()` defaults (tests bypass prod validation). Added `test_aws_textract_field_names` (verifies renamed fields). Added `TestProdConfigValidation` class: 4 tests (rejects empty redis_url, rejects empty unitalk_token, debug skips validation, prod passes with all fields). Fixed `test_debug_defaults_to_false` to supply required prod fields |
+| `tests/test_main.py` | Added `test_storage_has_retry_config` — verifies `StorageProvider` module source contains `Retry`, `retry_on_timeout`, `ExponentialBackoff` |
+| `tests/features/topic/test_add_trainee_get_pseudonym.py` | Added `_PATTERN` import. Added `TestPseudonymRegex` class: 11 tests (accepts latin/cyrillic/digits/hyphen/3-char/50-char, rejects emoji/special/too-short/too-long/RTL-override) |
+| `tests/webhook/test_server.py` | Renamed `test_health_endpoint` → `test_no_health_endpoint` (asserts 404). Added `debug=True` to `_make_settings()` |
+| `tests/webhook/test_unitalk_handler.py` | Added `debug=True` to `_make_settings()` |
+| `tests/common/test_notify_error.py` | Added `debug=True` to `_make_settings()` |
+| `tests/middleware/test_error_handler.py` | Added `debug=True` to all 4 `Settings()` constructions |
+| `tests/scenarios/test_manager_flow.py` | Added `debug=True` to both `Settings()` constructions |
+| `tests/providers/test_unitalk_provider.py` | Added `debug=True` to `Settings()` in test provider |
+### How It Works
+**A. Redis retry (ConnectionPool level):**
+- `Retry(ExponentialBackoff(), 2)` retries up to 2 times with exponential backoff
+- `retry_on_timeout=True` also retries on `TimeoutError`
+- Applied at ConnectionPool level — covers ALL Redis operations (FSM state, dialog state) automatically
+- No per-call `@stamina.retry` needed for FSM operations
+**B. Prod config validation:**
+1. `@model_validator(mode="after")` runs after all fields are set
+2. If `debug=True` → skip (dev mode, anything goes)
+3. If `debug=False` → check `redis_url`, `unitalk_api_token`, `unitalk_webhook_secret` are non-empty
+4. Missing fields → `ValueError` with field names → Pydantic wraps in `ValidationError`
+5. Bot won't start with broken config in production
+**C. Resilient shutdown:**
+- Before: if `container.close()` raises → `webhook_runner.cleanup()` and `bot.session.close()` never run
+- After: each shutdown step in try/except with `logger.exception("shutdown_error", step=label)`
+- All 3 steps always attempt to run regardless of failures
+**D. Pseudonym regex:**
+- `^[a-zA-Zа-яА-ЯёЁ0-9\s\-]{3,50}$` — Latin, Cyrillic, digits, spaces, hyphens only
+- Rejects emoji, RTL override chars, special characters (`@`, `<`, `>`, etc.)
+- Compiled once at module level (`re.compile`) for performance
+### Rules to Update
+- `main.md`: update shutdown pattern (resilient try/except per step)
+- `error-handling.md`: add Redis retry strategy note (ConnectionPool level via `connection_kwargs`)
+- `security.md`: add `hmac.compare_digest()` for webhook secret
+### Test Results
+- **873 tests pass** (17 new: 4 prod config + 1 AWS fields + 1 storage retry + 2 upload template + 11 pseudonym regex - 2 removed health test rewrite)
+- Ruff clean, mypy clean (pre-existing only), bandit clean (0 medium/high)
+- Radon average A (2.03), no complexity issues
+- Manual mutation analysis: 20 mutations, 15 killed, 5 survived (all acceptable: config constants, timing-safe security, defensive shutdown)
+- Commit: d218e91
