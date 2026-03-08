@@ -1,10 +1,10 @@
 # Development Plan — Status Tracker
 ## Rule: Phase ↔ Rules sync (MANDATORY)
 When adding a new phase, specify which `.claude/rules/*.md` and `CLAUDE.md` sections need updating after implementation. List exact files and what changes. This ensures rules always match the current code.
-## Current Phase: 34
+## Current Phase: 35
 Source: `call-bot-architecture-plan.md`.
-Full phase history: `git log --oneline`. Completed phases: 17–33.
-## Phase 34 — Webhook polling fallback + cancel button
+Full phase history: `git log --oneline`. Completed phases: 17–34.
+## Phase 34 — Webhook polling fallback + cancel button ✅ (3bc238c)
 **Problem:** Unitalk webhook sometimes doesn't arrive (ngrok instability, network issues). Card stays stuck in "Звонок идёт..." forever — trainee can't continue working, /start blocked by call protection.
 **Solution:** Two parts:
 1. **Polling fallback** — after successful `direct_call()`, background task polls Unitalk `api/history/get` every 20 sec (`while True`). If final result found → write to Redis + redraw card. If webhook already delivered result (check Redis first) → exit silently. Poller is insurance for lost webhooks

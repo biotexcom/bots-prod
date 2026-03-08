@@ -1,64 +1,7 @@
 # Progress
 *(Phases 1–24 archived — see git history for details)*
 
-*(Phases 25–27 archived — see git history: 06308af, db769d6, ee5cf38, c19e88e, 8de7379)*
-
-## Phase 28: Retry + Error UX + Error Notifications (83b7563)
-**Date:** 2026-03-06
-**Goal:** Add retry on all external calls (Redis, Supabase), show SIP errors as text on card (not popups), send unhandled exceptions to error topic, remove per-manager sip_line.
-### Created Files
-| File | Purpose |
-|------|---------|
-| `db/migrations/008_drop_sip_line.sql` | `ALTER TABLE public.managers DROP COLUMN IF EXISTS sip_line;` |
-| `supabase/migrations/20260306100000_drop_sip_line.sql` | Same migration for Supabase |
-| `tests/services/test_retry_redis.py` | 2 tests: `store_result` retries on `ConnectionError`, `consume_results` retries on `TimeoutError` (uses `_real_stamina` fixture) |
-| `docs/plans/2026-03-06-phase28-retry-error-ux.md` | Implementation plan (7 tasks) |
-### Changed Files
-| File | What changed |
-|------|-------------|
-| `call_bot/errors.py` | Added `CallError(StrEnum)` with 4 values: `SIP_NOT_FOUND`, `SIP_BUSY`, `WRONG_PHONE`, `API_DOWN` |
-| `call_bot/config.py` | Renamed `trainee_sip_line` → `sip_line`. Added `error_topic_id: int \| None = None` |
-| `call_bot/models/manager.py` | Removed `sip_line: str \| None = None` field |
-| `call_bot/services/dev_load.py` | Removed `sip_line` from `ManagerSeed` dataclass and `seed_managers()` |
-| `call_bot/services/webhook_result_store.py` | Added `@stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)` on `store_result()` and `consume_results()` |
-| `call_bot/repositories/contact_repo.py` | Added `_RETRY = stamina.retry(on=(httpx.ConnectError, httpx.TimeoutException), attempts=3, timeout=10)` on all 8 methods |
-| `call_bot/repositories/manager_repo.py` | Same `_RETRY` decorator on all 8 methods |
-| `call_bot/middleware/error_handler.py` | **Major rewrite.** Added `_format_error_message()` (traceback + user_id), `_notify_error_topic()` (sends to `owner_group_id`/`error_topic_id`). `except Exception` catch: logs, notifies error topic, returns None (swallows for user) |
-| `call_bot/features/trainee/dialog/windows/contact_card.py` | `on_call_impl()` returns `CallError \| None` (was `str \| None`). `on_call()` takes `settings: FromDishka[Settings]`, uses `settings.sip_line`. Error path: writes `call_error` to batch entry, `WRONG_PHONE` sets `unitalk_state`. `contact_card_getter_impl()` new ERROR state: reads `call_error` → renders error text + conditional call button |
-| `call_bot/features/trainee/templates.py` | Added 4 error templates: `call_error_no_sip()`, `call_error_sip_busy()`, `call_error_wrong_phone()`, `call_error_generic()`. Added `call_error_text()` + `_CALL_ERROR_MAP` dict dispatch |
-| `call_bot/features/trainee/types.py` | Added `call_error: NotRequired[str]` to `BatchEntry` |
-| `call_bot/features/trainee/dialog/windows/onboarding.py` | Removed `dialog_data["sip_line"]` persistence |
-| `call_bot/features/trainee/dialog/windows/batch_list.py` | Removed `sip_line` from dialog_data store, FSM restore, and `update_data` |
-| `call_bot/features/trainee/handlers/start.py` | Removed `saved_sip_line` from FSM persistence |
-| `call_bot/features/topic/templates.py` | Removed `sip_line` param from `manager_list_item()` and `manager_card()` |
-| `call_bot/features/topic/handlers/trainee_list.py` | Removed `sip_line=m.sip_line` from template calls |
-| `main.py` | Removed `sip_line` from ManagerSeed construction |
-### How It Works
-**A. Retry (`@stamina.retry`):**
-- Redis: `store_result()` and `consume_results()` retry 3x on `ConnectionError`/`TimeoutError` (5s timeout)
-- Supabase: all repo methods retry 3x on `httpx.ConnectError`/`httpx.TimeoutException` (10s timeout)
-- Module-level `_RETRY` constant in each repo avoids line-length issues
-**B. SIP error UX (card-based, not popup):**
-1. `on_call_impl()` catches SIP errors → returns `CallError` enum
-2. `on_call()` writes `call_error` value to batch entry → `switch_to(contact_card)` forces getter re-run
-3. Getter reads `call_error` → returns `has_result=True` + `result_text` from `_CALL_ERROR_MAP`
-4. `wrong_phone` → also sets `unitalk_state="WRONG_PHONE"` (processed in list as 📵), hides call button
-5. Other errors → call button stays (user can retry)
-**C. Error topic notification:**
-1. `TelegramErrorMiddleware` catches any unhandled `Exception` (after Telegram-specific handlers)
-2. Formats traceback (last 5 frames, max 4000 chars) + user_id
-3. Sends to `Settings.owner_group_id` / `Settings.error_topic_id` via `bot.send_message()`
-4. Notification failure suppressed via `contextlib.suppress(Exception)`
-5. Original exception swallowed — user sees no crash
-**D. Drop per-manager sip_line:**
-- `Settings.sip_line` (env var) replaces per-manager field
-- DB migration drops column from `public.managers`
-- All dialog/FSM persistence of sip_line removed
-### Test Results
-- **675 tests pass** (4 new error state tests, 2 retry tests, 8 error notification tests)
-- Ruff clean, mypy clean (no new errors), bandit clean, vulture clean
-- Radon average A (2.18), no complexity issues
-- Commit: 83b7563
+*(Phases 25–28 archived — see git history: 06308af, db769d6, ee5cf38, c19e88e, 8de7379, 83b7563)*
 
 ## Phase 28.A: Fix Unitalk States + Retry Logic + TypedDict
 **Date:** 2026-03-06
@@ -452,3 +395,88 @@ CallBotError
 - Radon average A (2.03), no complexity issues
 - Manual mutation analysis: 20 mutations, 15 killed, 5 survived (all acceptable: config constants, timing-safe security, defensive shutdown)
 - Commit: d218e91
+
+## Hotfixes: Logging + Retry UX (e3dbe99, d67ad76)
+**Date:** 2026-03-08
+**Goal:** Fix dev logging showing JSON instead of console format. Fix retry button requiring two clicks instead of one.
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `main.py` | **Logging fix:** swapped boot order — `get_settings()` FIRST, then `setup_logging(json_logs=not settings.debug)`. Previously `setup_logging()` used `os.getenv("DEBUG")` which returns `None` for `.env`-only vars → JSON logs in dev. Removed `import os` (no longer needed). **Shutdown:** already resilient from Phase 33, changed `_on_startup`/`_on_shutdown` from lambda to `async def` with `bot: Bot, **_: object` signature — aiogram `Signal` checks `iscoroutinefunction()`, lambda returns coroutine but isn't detected as async |
+| `.claude/rules/main.md` | Updated boot order: `get_settings()` FIRST (was `setup_logging()` first), then `setup_logging(json_logs=not settings.debug)` |
+| `call_bot/features/trainee/dialog/windows/contact_card.py` | **Retry UX fix:** extracted `_handle_call_attempt()` helper (shared by `on_call` and `on_retry`). Old `on_retry`: called `on_retry_impl()` to reset state → `switch_to(contact_card)` → card redraws in INITIAL state → user must click "Перезвонить" again. New `on_retry`: calls `on_retry_impl()` to reset → immediately calls `_handle_call_attempt()` → call initiated in one click. `on_call` simplified to delegate to `_handle_call_attempt()` |
+| `tests/scenarios/test_manager_flow.py` | Updated 3 tests for new retry behavior: `test_noanswer_retry_limit` (consume timing `>=5` → `>=4`, removed double click), `test_processed_count_progression` (consume timing `>=7` → `>=6`, removed intermediate click step), `test_button_text_call_vs_retry` (after retry click asserts CALLING state — no buttons — instead of INITIAL with "Перезвонить" button) |
+| `pyproject.toml` + `uv.lock` | Added `fakeredis>=2.34.1` dev dependency (was missing, caused `ModuleNotFoundError` in `test_webhook_result_store.py`) |
+### How It Works
+**A. Logging fix:**
+- Before: `setup_logging()` called before `get_settings()`, used `os.getenv("DEBUG")` → `None` for `.env`-only vars → `json_logs=True` in dev
+- After: `get_settings()` parses `.env` first → `settings.debug` is correct → `setup_logging(json_logs=not settings.debug)` → console format in dev
+**B. Retry UX (one-click retry):**
+1. User clicks "Перезвонить" → `on_retry()` runs
+2. `on_retry_impl()` resets batch entry: `unitalk_state=None`, `retry_count += 1`
+3. `_handle_call_attempt()` initiates call via `CallInitiator` → sets `call_initiated_at`
+4. Dialog redraws → getter sees `call_initiated_at` set → CALLING state (no buttons, "call in progress" text)
+5. Webhook fires later → `consume_results` returns result → card shows final state
+- Before: retry required 2 clicks (reset → show button → click again → call)
+- After: retry requires 1 click (reset + call in one handler)
+### Test Results
+- **885 tests pass** (3 updated scenario tests, 0 new)
+- Ruff clean, mypy clean
+- Commits: e3dbe99 (logging + fakeredis), d67ad76 (retry UX)
+
+## Phase 34: Webhook Polling Fallback + Cancel Button (3bc238c)
+**Date:** 2026-03-08
+**Goal:** Add background polling fallback for lost Unitalk webhooks + cancel button so trainee can escape stuck CALLING state.
+### Created Files
+| File | Purpose |
+|------|---------|
+| `call_bot/common/bg.py` | Module-level `BgManagerFactory` accessor: `set_bg_factory(factory)` (called once at startup in `main.py`), `get_bg_factory()` (called by poller to trigger card redraw). Replaces `app["bg_factory"]` for non-aiohttp contexts |
+| `call_bot/services/call_poller.py` | `CallPollerService` — background poller. `poll_until_result()`: `while True` loop, `asyncio.sleep(20)` between iterations, queries `get_call_history()`, matches by `meta="{contact_id}:{telegram_id}"`, checks final status (`state is not None AND seconds_full_time > 0`), calls `store_result()` + `bg.update({})` on match. `ensure_polling()`: idempotent launcher (checks `_active_pollers` dict first). Module-level `_active_pollers: dict[int, Task]`, `cancel_poller(contact_id)`, `_log_task_exception()` done callback |
+| `call_bot/providers/call_poller.py` | `CallPollerProvider` APP scope, provides `AnyOf[CallPollerService, CallResultPoller, CallPollerEnsurer]` |
+| `.claude/rules/unitalk-api.md` | Unitalk API reference: endpoints, call states table, `HistoryCallEntry` fields, final status rule |
+| `tests/services/test_call_poller.py` | 15 tests: poll finds ANSWER/NOANSWER, skips non-final/in-progress/wrong-meta, continues on history error, triggers bg.update, notifies error topic, verifies store→update order, multiple entries in response, done callback cleanup, ensure_polling launch/noop, cancel_poller remove/nonexistent |
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `call_bot/webhook/models.py` | Added `HistoryCallEntry(BaseModel, frozen=True)`: `id`, `state: str \| None`, `meta: str \| None`, `to: list[str]`, `seconds_full_time: int` (alias `secondsFullTime`), `seconds_talk: int` (alias `secondsTalk`), `date: str`. Used by history API response parsing |
+| `call_bot/services/protocols.py` | Added 3 ISP protocols: `CallHistoryReader` (`get_call_history(phone, date_from, date_to) -> list[HistoryCallEntry]`), `CallResultPoller` (`poll_until_result(phone, contact_id, telegram_id, call_initiated_at)`), `CallPollerEnsurer` (`ensure_polling(contact_id, phone, telegram_id, call_initiated_at)`) |
+| `call_bot/services/unitalk_service.py` | Added `get_call_history()` method: POST `api/history/get` with `dateFrom`, `dateTo`, `limit=5`, `exactPhone=[phone]`. `@stamina.retry(on=(httpx.HTTPStatusError, httpx.ConnectError))`. Returns `list[HistoryCallEntry]`. 5xx → `raise_for_status()`, 4xx → `UnitalkError` |
+| `call_bot/providers/unitalk.py` | Added `CallHistoryReader` to `AnyOf` return type of `unitalk_service()` |
+| `call_bot/features/trainee/dialog/windows/contact_card.py` | **Getter:** added `poller_ensurer: CallPollerEnsurer \| None = None` param; CALLING state calls `ensure_polling()` for lazy restart after bot restart; all return dicts include `show_cancel` flag. **`_handle_call_attempt()`:** added `poller_ensurer` param, calls `cancel_poller()` + `ensure_polling()` after successful `direct_call()`. **`on_call`/`on_retry`:** pass `poller_ensurer` from DI. **New `on_cancel_call()`:** cancels poller, clears `call_initiated_at` + `call_error` from batch entry, clears FSM `call_initiated_at`, `switch_to(contact_card)`. **New `CANCEL_BUTTON`:** `Button(text=Const(btn_reset_waiting()), id="cancel_call", on_click=on_cancel_call, when="show_cancel")` |
+| `call_bot/features/trainee/dialog/__init__.py` | Added `CANCEL_BUTTON` import and inserted before `CALL_BUTTON` in contact_card Window |
+| `call_bot/features/trainee/templates.py` | Added `btn_reset_waiting()` staticmethod: bilingual `_t(ru="❗❗❗ Сбросить ожидание", uz="Qo'ng'iroqni bekor qilish")` |
+| `call_bot/features/trainee/types.py` | Added `show_cancel: bool` to `ContactCardData` TypedDict |
+| `main.py` | Added `from call_bot.common.bg import set_bg_factory` + `set_bg_factory(bg_factory)` after `setup_dialogs(dp)` |
+| `tests/features/test_contact_card.py` | Added `show_cancel` assertions to all existing state tests (INITIAL=False, CALLING=True, DONE=False, ERROR=False, NOT_FOUND=False, WEBHOOK_OVERRIDE=False). New `TestOnCancelCall` class (2 tests: clears batch+FSM, works without FSM context). New `TestCallingStateNoPollerEnsurer` (1 test: poller_ensurer=None doesn't crash). New `test_calling_state_ensures_polling` (verifies ensure_polling called with correct args) |
+| `tests/providers/test_providers.py` | Added `CallPollerProvider` to expected provider types set |
+| `tests/scenarios/test_manager_flow.py` | Added `CallPollerEnsurer` mock to `MockHolder` and `_MockProvider` (APP scope) for DI resolution |
+| `.claude/rules/project-structure.md` | Added `common/bg.py`, `services/call_poller.py`, `providers/call_poller.py` |
+| `.claude/rules/handlers.md` | Updated rule #18 (BgManagerFactory via `common/bg.py`). Added rule #22: poller lifecycle (`_active_pollers`, `ensure_polling` in getter, `cancel_poller` in retry/cancel) |
+| `.claude/rules/error-handling.md` | Added rule #8: background poller error handling (notify_error_topic + continue, stamina.retry on store_result, CancelledError re-raised, bg.update non-fatal) |
+### How It Works
+**A. Polling fallback (primary flow):**
+1. `_handle_call_attempt()` calls `direct_call()` → success → `call_initiated_at = time.time()` written to batch + FSM
+2. `cancel_poller(contact_id)` clears any stale poller → `ensure_polling()` creates new task
+3. Poller task runs `while True`: `asyncio.sleep(20)` → `get_call_history(phone, dateFrom, dateTo)` → find entry with `meta="{contact_id}:{telegram_id}"` → check `state is not None AND seconds_full_time > 0`
+4. If final: `store_result(telegram_id, contact_id, unitalk_state, seconds_talk)` → `get_bg_factory().bg(...).update({})` → dialog redraws → getter sees result in Redis → DONE state
+5. If not final: log `poll_not_final` → continue loop
+6. If history API error: `logger.exception()` + `notify_error_topic()` → continue loop (resilient)
+**B. Lazy poller restart (bot restart scenario):**
+1. Bot restarts → `_active_pollers` dict is empty (module-level, lost on restart)
+2. Trainee opens card → getter runs → sees `call_initiated_at` set, no `unitalk_state`
+3. Getter calls `poller_ensurer.ensure_polling()` → new poller task created
+4. Poller finds result → Redis → card updates on next render
+**C. Cancel button:**
+1. CALLING state: getter returns `show_cancel=True` → `CANCEL_BUTTON` visible
+2. Trainee clicks → `on_cancel_call()`: `cancel_poller(contact_id)` → clear `call_initiated_at` from batch + FSM → `switch_to(contact_card)`
+3. Getter re-runs: no `call_initiated_at`, no `unitalk_state` → INITIAL state with call/retry button
+**D. Idempotency:**
+- Webhook + poller both write to same Redis hash via `store_result()`
+- Poller checks Redis on each iteration (via `consume_results()` in getter)
+- If webhook arrives first → poller's next getter render sees result → poller task becomes irrelevant (card already in DONE)
+### Test Results
+- **904 tests pass** (19 new: 15 call_poller + 4 contact_card)
+- Ruff clean, mypy clean, bandit clean (0 medium/high)
+- Radon average A (2.29), `contact_card_getter_impl` C(20) — acceptable state machine
+- Manual mutation analysis: all business-logic mutations caught, 4 gap-closing tests added (notify assertion, store→update order, multiple entries, done callback)
+- Commit: 3bc238c
