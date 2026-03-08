@@ -745,7 +745,7 @@ class TestManagerStrictScenarios:
         dp: Dispatcher,
         holder: MockHolder,
     ) -> None:
-        """NOANSWER -> retry button -> retry -> ANSWER."""
+        """NOANSWER -> retry button -> immediately calls -> ANSWER."""
         contact = _make_contact(1, "+79001111111", "Anna")
         holder.batch_service.get_batch.return_value = [contact]
         holder.contact_reader.get_by_id.return_value = contact
@@ -757,7 +757,7 @@ class TestManagerStrictScenarios:
             call_count += 1
             if call_count == 3:
                 return {1: CallResult(unitalk_state="NOANSWER", seconds_talk=0)}
-            if call_count >= 5:
+            if call_count >= 4:
                 return {1: CallResult(unitalk_state="ANSWER", seconds_talk=20)}
             return {}
 
@@ -778,19 +778,9 @@ class TestManagerStrictScenarios:
             bot.assert_last_bot_message_has_NO_button("Позвонить")
             bot.assert_last_bot_message_has_button("К списку")
 
-            # Retry
+            # Retry — immediately calls and gets ANSWER
             await bot.click_button_by_text("Перезвонить")
 
-            # After retry, card shows "Перезвонить" as call button text
-            last = bot.get_last_bot_message()
-            assert last is not None
-            assert last.text is not None
-            bot.assert_last_bot_message_has_button("Перезвонить")
-
-            # Call again
-            await bot.click_button_by_text("Перезвонить")
-
-            # ANSWER after retry
             last = bot.get_last_bot_message()
             assert last is not None
             assert last.text is not None
@@ -803,7 +793,7 @@ class TestManagerStrictScenarios:
         dp: Dispatcher,
         holder: MockHolder,
     ) -> None:
-        """NOANSWER -> retry -> NOANSWER -> no retry, only back."""
+        """NOANSWER -> retry (immediately calls) -> NOANSWER -> no retry, only back."""
         contact = _make_contact(1, "+79001111111", "Anna")
         holder.batch_service.get_batch.return_value = [contact]
         holder.contact_reader.get_by_id.return_value = contact
@@ -815,7 +805,7 @@ class TestManagerStrictScenarios:
             call_count += 1
             if call_count == 3:
                 return {1: CallResult(unitalk_state="NOANSWER", seconds_talk=0)}
-            if call_count >= 5:
+            if call_count >= 4:
                 return {1: CallResult(unitalk_state="NOANSWER", seconds_talk=0)}
             return {}
 
@@ -830,8 +820,7 @@ class TestManagerStrictScenarios:
             # First NOANSWER — retry available
             bot.assert_last_bot_message_has_button("Перезвонить")
 
-            # Retry
-            await bot.click_button_by_text("Перезвонить")
+            # Retry — immediately calls again, gets second NOANSWER
             await bot.click_button_by_text("Перезвонить")
 
             # Second NOANSWER — retry exhausted
@@ -964,7 +953,7 @@ class TestManagerStrictScenarios:
         dp: Dispatcher,
         holder: MockHolder,
     ) -> None:
-        """(0/1) -> NOANSWER retry=0 still (0/1) -> after retry (1/1)."""
+        """(0/1) -> NOANSWER still (0/1) -> retry calls -> (1/1)."""
         contact = _make_contact(1, "+79001111111", "Anna")
         holder.batch_service.get_batch.return_value = [contact]
         holder.contact_reader.get_by_id.return_value = contact
@@ -977,8 +966,8 @@ class TestManagerStrictScenarios:
             # Return NOANSWER on 3rd call (after onboarding batch + card open)
             if call_count == 3:
                 return {1: CallResult(unitalk_state="NOANSWER", seconds_talk=0)}
-            # Return NOANSWER again after retry call (7th+ call)
-            if call_count >= 7:
+            # Return NOANSWER again after retry call (6th+ call)
+            if call_count >= 6:
                 return {1: CallResult(unitalk_state="NOANSWER", seconds_talk=0)}
             return {}
 
@@ -1005,12 +994,8 @@ class TestManagerStrictScenarios:
             assert last.text is not None
             assert "(0/1" in last.text
 
-            # Open contact -> DONE_RETRY -> click retry -> INITIAL
+            # Open contact -> DONE_RETRY -> click retry (immediately calls again)
             await bot.click_button_by_text("🔄 1")
-            bot.assert_last_bot_message_has_button("Перезвонить")
-            await bot.click_button_by_text("Перезвонить")
-
-            # Now in INITIAL with "Перезвонить" call button
             bot.assert_last_bot_message_has_button("Перезвонить")
             await bot.click_button_by_text("Перезвонить")
 
@@ -1063,7 +1048,7 @@ class TestManagerStrictScenarios:
         dp: Dispatcher,
         holder: MockHolder,
     ) -> None:
-        """Initial: 'Позвонить', after retry reset: 'Перезвонить'."""
+        """Initial: 'Позвонить', NOANSWER: 'Перезвонить', retry click: CALLING state."""
         contact = _make_contact(1, "+79001111111", "Anna")
         holder.batch_service.get_batch.return_value = [contact]
         holder.contact_reader.get_by_id.return_value = contact
@@ -1094,10 +1079,10 @@ class TestManagerStrictScenarios:
             # NOANSWER — has retry button (RETRY_BUTTON, not CALL_BUTTON)
             bot.assert_last_bot_message_has_button("Перезвонить")
 
-            # Click retry → INITIAL with "Перезвонить" as call button text
+            # Click retry → immediately calls → CALLING state (no buttons)
             await bot.click_button_by_text("Перезвонить")
-            bot.assert_last_bot_message_has_button("Перезвонить")
             bot.assert_last_bot_message_has_NO_button("Позвонить")
+            bot.assert_last_bot_message_has_NO_button("Перезвонить")
 
 
 class TestManagerStartReEntry:

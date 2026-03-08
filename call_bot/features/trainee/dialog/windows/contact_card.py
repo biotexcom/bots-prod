@@ -281,6 +281,63 @@ async def on_call_impl(
     return None
 
 
+async def _handle_call_attempt(
+    *,
+    callback: CallbackQuery,
+    dialog_manager: DialogManager,
+    batch: list[BatchEntry],
+    contact_id: int,
+    phone: str,
+    call_initiator: CallInitiator,
+    settings: Settings,
+) -> None:
+    """Initiate call and handle result — shared by on_call and on_retry."""
+    error = await on_call_impl(
+        sip_line=settings.sip_line,
+        phone=phone,
+        contact_id=contact_id,
+        telegram_id=callback.from_user.id,
+        call_initiator=call_initiator,
+    )
+    if error is not None:
+        for entry in batch:
+            if entry["contact_id"] == contact_id:
+                entry["call_error"] = error.value
+                if error == CallError.WRONG_PHONE:
+                    entry["unitalk_state"] = "WRONG_PHONE"
+                break
+
+        if error in (CallError.SIP_NOT_FOUND, CallError.API_DOWN):
+            assert callback.bot is not None
+            await notify_error_topic(
+                callback.bot,
+                settings,
+                f"Call error: {error.value}, contact_id={contact_id}",
+            )
+
+        await dialog_manager.switch_to(ManagerSG.contact_card)
+        return
+
+    # Success — store call_initiated_at in batch entry + FSM context
+    now = time.time()
+    for entry in batch:
+        if entry["contact_id"] == contact_id:
+            entry["call_initiated_at"] = now
+            entry.pop("call_error", None)
+            break
+
+    fsm_context: FSMContext | None = dialog_manager.middleware_data.get("state")
+    if fsm_context is not None:
+        await fsm_context.update_data(call_initiated_at=now)
+
+    await callback.answer(ManagerTemplates.call_initiated())
+    logger.info(
+        "call_initiated_by_trainee",
+        contact_id=contact_id,
+        telegram_id=callback.from_user.id,
+    )
+
+
 @inject
 async def on_call(
     callback: CallbackQuery,
@@ -292,58 +349,15 @@ async def on_call(
     """DI-wired on_click for call button."""
     contact_id: int = dialog_manager.dialog_data["contact_id"]
     phone: str = dialog_manager.dialog_data["phone"]
-
-    error = await on_call_impl(
-        sip_line=settings.sip_line,
+    batch: list[BatchEntry] = dialog_manager.dialog_data["batch"]
+    await _handle_call_attempt(
+        callback=callback,
+        dialog_manager=dialog_manager,
+        batch=batch,
+        contact_id=contact_id,
         phone=phone,
-        contact_id=contact_id,
-        telegram_id=callback.from_user.id,
         call_initiator=call_initiator,
-    )
-    if error is not None:
-        # Write error to batch entry
-        batch: list[BatchEntry] = dialog_manager.dialog_data["batch"]
-        for entry in batch:
-            if entry["contact_id"] == contact_id:
-                entry["call_error"] = error.value
-                # WRONG_PHONE: mark as processed (shown as phone_icon in list)
-                if error == CallError.WRONG_PHONE:
-                    entry["unitalk_state"] = "WRONG_PHONE"
-                break
-
-        # Notify owner about infra errors (not user errors like WRONG_PHONE/SIP_BUSY)
-        if error in (CallError.SIP_NOT_FOUND, CallError.API_DOWN):
-            assert callback.bot is not None
-            await notify_error_topic(
-                callback.bot,
-                settings,
-                f"Call error: {error.value}, contact_id={contact_id}",
-            )
-
-        # Force getter re-run to render error text on card
-        await dialog_manager.switch_to(ManagerSG.contact_card)
-        return
-
-    # Success -- store call_initiated_at in batch entry + FSM context
-    now = time.time()
-    batch = dialog_manager.dialog_data["batch"]
-    for entry in batch:
-        if entry["contact_id"] == contact_id:
-            entry["call_initiated_at"] = now
-            entry.pop("call_error", None)  # clear any previous error
-            break
-
-    # Persist in FSM context (survives RESET_STACK from /start)
-    # middleware_data["state"] is absent during bg.update() redraw
-    fsm_context: FSMContext | None = dialog_manager.middleware_data.get("state")
-    if fsm_context is not None:
-        await fsm_context.update_data(call_initiated_at=now)
-
-    await callback.answer(ManagerTemplates.call_initiated())
-    logger.info(
-        "call_initiated_by_trainee",
-        contact_id=contact_id,
-        telegram_id=callback.from_user.id,
+        settings=settings,
     )
 
 
@@ -361,22 +375,34 @@ def on_retry_impl(*, batch: list[BatchEntry], contact_id: int) -> None:
             break
 
 
+@inject
 async def on_retry(
-    _callback: CallbackQuery,
+    callback: CallbackQuery,
     _widget: Button,
     dialog_manager: DialogManager,
+    call_initiator: FromDishka[CallInitiator],
+    settings: FromDishka[Settings],
 ) -> None:
-    """on_click for retry button — reset to INITIAL."""
+    """on_click for retry button — reset state and immediately call again."""
     contact_id: int = dialog_manager.dialog_data["contact_id"]
+    phone: str = dialog_manager.dialog_data["phone"]
     batch: list[BatchEntry] = dialog_manager.dialog_data["batch"]
     on_retry_impl(batch=batch, contact_id=contact_id)
-    logger.info(
-        "retry_call",
+
+    retry_count = next(
+        (e.get("retry_count", 0) for e in batch if e["contact_id"] == contact_id),
+        0,
+    )
+    logger.info("retry_call", contact_id=contact_id, retry_count=retry_count)
+
+    await _handle_call_attempt(
+        callback=callback,
+        dialog_manager=dialog_manager,
+        batch=batch,
         contact_id=contact_id,
-        retry_count=next(
-            (e.get("retry_count", 0) for e in batch if e["contact_id"] == contact_id),
-            0,
-        ),
+        phone=phone,
+        call_initiator=call_initiator,
+        settings=settings,
     )
 
 
