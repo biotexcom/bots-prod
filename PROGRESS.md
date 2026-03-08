@@ -1,146 +1,7 @@
 # Progress
 *(Phases 1–24 archived — see git history for details)*
 
-*(Phases 25–28A archived — see git history: 06308af, db769d6, ee5cf38, c19e88e, 8de7379, 83b7563, 36aae96)*
-
-## Phase 29: Per-user i18n via Telegram language_code (bced9b0)
-**Date:** 2026-03-07
-**Goal:** Replace global `bot_lang` setting with per-user language detection via Telegram `language_code`. Users with Uzbek Telegram see Uzbek texts, everyone else sees Russian.
-### Created Files
-| File | Purpose |
-|------|---------|
-| `libs/i18n.py` | `_lang_var: ContextVar[str]` (default `"ru"`), `_t(ru, uz)` reads from ContextVar, `_plural_ru()`, `_plural_uz()`. Replaces `call_bot/i18n.py` which read from `get_settings().bot_lang` |
-| `call_bot/middleware/lang.py` | `LangMiddleware(BaseMiddleware)` — reads `data["event_from_user"].language_code`, sets `_lang_var` to `"uz"` if code starts with `"uz"`, else `"ru"`. Resets ContextVar in `finally` block |
-| `tests/middleware/test_lang.py` | 9 tests: uz/uz-UZ/ru/en/no-user/None language_code, ContextVar reset after handler, reset on error, end-to-end `_t()` integration |
-| `docs/plans/2026-03-07-phase29-per-user-i18n.md` | Implementation plan (5 tasks) |
-### Deleted Files
-| File | Reason |
-|------|--------|
-| `call_bot/i18n.py` | Replaced by `libs/i18n.py` — moved to shared `libs/` package, ContextVar replaces Settings dependency |
-### Changed Files
-| File | What changed |
-|------|-------------|
-| `call_bot/config.py` | Removed `bot_lang: str = "ru"` field — no longer needed (language determined per-user by middleware) |
-| `call_bot/features/trainee/templates.py` | Import: `call_bot.i18n` → `libs.i18n` |
-| `call_bot/middleware/__init__.py` | Added `LangMiddleware()` as 3rd item in `get_global_middleware()` list (innermost, closest to handler) |
-| `tests/test_i18n.py` | Rewritten: `patch("call_bot.i18n.get_settings")` → `_lang_var.set()`/`.reset()`. Added `test_default_is_ru` |
-| `tests/templates/test_bot_description.py` | Rewritten: patches → `_lang_var.set()`/`.reset()` |
-| `tests/features/manager/test_templates.py` | Rewritten: `type("S", (), {"bot_lang": lang})()` + `patch(...)` → `_lang_var.set()`/`.reset()` |
-| `tests/features/manager/test_templates_hypothesis.py` | Rewritten: `_patch_ru()` helper → `_lang_var.set("ru")` |
-| `tests/middleware/test_middleware_discovery.py` | Updated: `len(mws) == 2` → `3`, added `test_lang_third` |
-| `tests/test_config.py` | Removed `test_bot_lang_defaults_to_ru` and `test_bot_lang_from_env` |
-| `.claude/rules/project-structure.md` | Added `libs/` section with `i18n.py` and `bot_info.py`. Removed `call_bot/i18n.py`. Added `middleware/lang.py` |
-| `.claude/rules/middleware.md` | Added rule #11: LangMiddleware documentation |
-| `.claude/rules/templates.md` | Rule #4: updated from "global `bot_lang`" to "per-user via ContextVar set by LangMiddleware" |
-| `.claude/rules/development-plan.md` | Phase 29 marked done. Completed phases: 17–29 |
-### How It Works
-1. User sends message/callback → aiogram dispatches update
-2. `TelegramErrorMiddleware` (outermost) wraps everything
-3. `LoggingContextMiddleware` binds `user_id`/`update_type` to structlog
-4. `LangMiddleware` (innermost) reads `data["event_from_user"].language_code`:
-   - Starts with `"uz"` → `_lang_var.set("uz")`
-   - Anything else (ru, en, None, missing user) → `_lang_var.set("ru")`
-5. Handler runs → templates call `_t(ru, uz)` → reads `_lang_var.get()` → returns correct language
-6. `finally` block resets ContextVar → no leaking between requests
-**Edge cases:**
-- Startup (`setup_bot_info`) — no middleware context → `_lang_var` default `"ru"` → bot profile always Russian
-- Webhook handler — no Telegram user → default `"ru"`
-- Topic templates (Russian-only) — don't use `_t()`, not affected
-### Test Results
-- **91 Phase 29 tests pass** (9 new middleware + 82 rewritten template/i18n tests)
-- **707 non-DB tests pass** (full suite minus flaky DB race condition)
-- Ruff clean, mypy clean, bandit clean, vulture clean
-- Radon average A (3.0), no complexity issues
-- Manual mutation analysis: 18 mutations, 0 survived
-- Commit: bced9b0
-
-## Phase 30: OCR Passport + Multi-Step Add Trainee (79e84eb)
-**Date:** 2026-03-07
-**Goal:** Add trainee via passport photo: Owner sends photo → Textract OCR → Gemini validation → upsert manager with extracted name. Universal ContentFilterMiddleware. All topic templates bilingual via `_t(ru, uz)`.
-### Created Files
-| File | Purpose |
-|------|---------|
-| `libs/ocr/__init__.py` | OCR package init |
-| `libs/ocr/models.py` | `PassportOcrResult(frozen dataclass)`: `last_name`, `first_name`, `middle_name` (all `str | None`), `full_name()` joins non-None parts |
-| `libs/ocr/errors.py` | `OcrError(CallBotError)` → `OcrApiError` (Textract/Gemini failure), `OcrExtractionError` (unreadable/invalid JSON) |
-| `libs/ocr/templates.py` | `OcrTemplates`: bilingual `service_unavailable()`, `unreadable_photo()` for OCR error replies |
-| `libs/ocr/textract_service.py` | `TextractService`: `recognize(image_bytes) -> str` via AWS Textract `detect_document_text()`, `@stamina.retry`, runs in `asyncio.to_thread` |
-| `libs/ocr/gemini_service.py` | `GeminiService`: lazy client init, `Semaphore(5)`, `extract_name(raw_text) -> PassportOcrResult`, strips markdown code fences, validates all-null result |
-| `libs/ocr/ocr_pipeline.py` | `OcrPipeline`: `recognize(file_id, bot)` → download from Telegram → `_preprocess()` resizes >2000px via Pillow → Textract → Gemini |
-| `libs/middleware/__init__.py` | Shared middleware package |
-| `libs/middleware/content_filter.py` | `ContentRule(frozen dataclass)`: `allowed: frozenset[str]`, `error_msg: str`. `ContentFilterMiddleware(default_msg, rules=None)` — block-all when `rules=None` (trainee), FSM-rules when `rules={state: ContentRule}` (topic). `_block()` replies + `schedule_delete` both messages |
-| `call_bot/features/topic/templates/__init__.py` | Re-exports all 8 template classes for backwards-compatible imports |
-| `call_bot/features/topic/templates/menu.py` | `MenuTemplates`: `menu_header()`, `btn_upload()`, `btn_clear()`, `btn_add_manager()`, `btn_managers()`, `no_access()`, `use_menu_buttons()` — bilingual |
-| `call_bot/features/topic/templates/upload.py` | `UploadTemplates`: `request_csv_file()`, `import_result(total, imported, skipped)`, `import_error(error)`, `invalid_file()`, `processing()`, `send_csv_file()` — bilingual |
-| `call_bot/features/topic/templates/clear.py` | `ClearTemplates`: `cleared()` — bilingual |
-| `call_bot/features/topic/templates/get_id.py` | `GetIdTemplates`: `enter_manager_id()`, `invalid_manager_id()`, `send_text()` — bilingual |
-| `call_bot/features/topic/templates/get_passport.py` | `GetPassportTemplates`: `ask_passport_photo()`, `processing_photo()`, `passport_result(name)`, `invalid_document_type()`, `send_photo()` — bilingual |
-| `call_bot/features/topic/templates/get_pseudonym.py` | `GetPseudonymTemplates`: `ask_pseudonym()`, `invalid_pseudonym()`, `send_text()` — bilingual |
-| `call_bot/features/topic/templates/get_email.py` | `GetEmailTemplates`: `ask_email()`, `invalid_email()`, `trainee_saved()`, `send_text()` — bilingual |
-| `call_bot/features/topic/templates/trainee_list.py` | `TraineeListTemplates`: `format_name()`, `manager_list_header()`, `manager_list_item()`, `manager_list_empty()`, `manager_card()`, `manager_not_found()`, activate/deactivate buttons — bilingual |
-| `call_bot/features/topic/handlers/add_trainee/__init__.py` | `create_router()` assembles 4 step sub-routers: get_id → get_passport → get_pseudonym → get_email |
-| `call_bot/features/topic/handlers/add_trainee/get_id.py` | Step 1: `on_add_manager()` callback entry → ask for Telegram ID. `on_manager_id_entered()` validates `isdigit()` + `len <= 15`, stores `telegram_id` in FSM, transitions to `waiting_passport_photo` |
-| `call_bot/features/topic/handlers/add_trainee/get_passport.py` | Step 2: `on_photo_received()` handles compressed photos, `on_document_received()` handles uncompressed (validates MIME `image/*`). `_process_passport()` runs OCR pipeline, handles `OcrApiError` (notifies error topic) and `OcrExtractionError`. Shows extracted name, asks for pseudonym |
-| `call_bot/features/topic/handlers/add_trainee/get_pseudonym.py` | Step 3: validates length 3–50, stores `pseudonym` in FSM, transitions to `waiting_email` |
-| `call_bot/features/topic/handlers/add_trainee/get_email.py` | Step 4: validates via `email-validator` lib, reads all FSM data (`telegram_id`, `real_name`, `pseudonym`, `email`), upserts manager, resets FSM state |
-| `call_bot/providers/ocr.py` | `OcrProvider` (APP scope): provides `TextractService`, `GeminiService`, `OcrPipeline` → `AnyOf[OcrPipeline, PassportRecognizer]` |
-| `db/migrations/009_add_manager_email.sql` | `ALTER TABLE public.managers ADD COLUMN IF NOT EXISTS email text;` |
-| `supabase/migrations/20260307100000_add_manager_email.sql` | Same migration for Supabase |
-| `.claude/rules/topic-handlers.md` | Mandatory rules for topic handlers: FSM state filter, ContentFilterMiddleware rules, FSMMessageTracker, bilingual templates |
-### Deleted Files
-| File | Reason |
-|------|--------|
-| `call_bot/features/topic/templates.py` | Replaced by `templates/` directory with per-handler bilingual files |
-| `call_bot/features/topic/handlers/add_trainee.py` | Replaced by `handlers/add_trainee/` directory with 4 step files |
-### Changed Files
-| File | What changed |
-|------|-------------|
-| `call_bot/config.py` | Added `gemini_api_key`, `aws_access_key_id`, `aws_secret_access_key`, `aws_region` fields to `Settings` |
-| `call_bot/models/manager.py` | Added `email: str | None = None` field |
-| `call_bot/features/topic/states.py` | Added 3 new states: `waiting_passport_photo`, `waiting_pseudonym`, `waiting_email` to `TopicSG` |
-| `call_bot/services/protocols.py` | Added `PassportRecognizer(Protocol)` with `recognize(file_id, bot) -> PassportOcrResult` |
-| `call_bot/features/topic/__init__.py` | Complete rewrite: added `ContentFilterMiddleware(rules={...})` with 5 FSM state rules (waiting_csv→document, waiting_manager_id→text, waiting_passport_photo→photo+document, waiting_pseudonym→text, waiting_email→text) |
-| `call_bot/features/trainee/middleware/content_filter.py` | Now re-exports `ContentFilterMiddleware` from `libs.middleware.content_filter` |
-| `call_bot/features/trainee/__init__.py` | Passes `default_msg=ManagerTemplates.text_only()` to `ContentFilterMiddleware` constructor |
-| `call_bot/features/topic/handlers/upload.py` | `TopicTemplates` → `UploadTemplates`, removed catch-all `on_non_csv_in_upload` (middleware handles it) |
-| `call_bot/features/topic/handlers/clear.py` | `TopicTemplates` → `ClearTemplates` |
-| `call_bot/features/topic/handlers/trainee_list.py` | `TopicTemplates` → `TraineeListTemplates` |
-| `call_bot/features/topic/menu.py` | `TopicTemplates` → `MenuTemplates` |
-| `call_bot/features/topic/middleware/topic_access.py` | `TopicTemplates` → `MenuTemplates` |
-| `call_bot/features/topic/provide_menu.py` | `TopicTemplates` → `MenuTemplates` |
-| `pyproject.toml` | Added deps: `email-validator`, `boto3`, `google-generativeai`, `Pillow`; dev: `types-boto3` |
-| `.claude/rules/project-structure.md` | Added `libs/ocr/`, `libs/middleware/`, `providers/ocr.py`, updated topic section (templates dir, add_trainee dir, 5 states) |
-| `.claude/rules/development-plan.md` | Phase 30 documented with full scope |
-### How It Works
-**A. OCR Pipeline (`libs/ocr/`):**
-1. `OcrPipeline.recognize(file_id, bot)` downloads image from Telegram via `bot.download(file_id)`
-2. `_preprocess()` opens with Pillow, resizes if any side > 2000px (LANCZOS), saves as JPEG 85% quality
-3. `TextractService.recognize(bytes)` sends to AWS Textract `detect_document_text()` in thread, returns raw text
-4. `GeminiService.extract_name(raw_text)` sends prompt to Gemini 2.0 Flash, parses JSON response → `PassportOcrResult`
-5. Both services have `@stamina.retry` for transient failures
-**B. Multi-Step Add Trainee Flow (FSM):**
-1. Owner clicks "Добавить стажёра" button → `TopicSG.waiting_manager_id`
-2. Enter Telegram ID (validated: digits only, ≤ 15 chars) → `state.update_data(telegram_id=...)` → `TopicSG.waiting_passport_photo`
-3. Send passport photo → OCR pipeline extracts name → `state.update_data(real_name=...)` → `TopicSG.waiting_pseudonym`
-4. Enter pseudonym (3–50 chars) → `state.update_data(pseudonym=...)` → `TopicSG.waiting_email`
-5. Enter email (validated via email-validator) → read all data → `manager_writer.upsert(...)` → `state.set_state(None)`
-**C. Universal ContentFilterMiddleware:**
-- **Block-all mode** (`rules=None`): blocks every message — used on trainee dialog sub-router
-- **FSM-rules mode** (`rules={state: ContentRule}`): checks FSM state, validates content type, blocks with rule's error_msg — used on topic router
-- `_block()`: replies with error + `schedule_delete` both messages (user input + bot reply)
-- `CallbackQuery` always passes through (not `isinstance(event, Message)`)
-**D. Topic Templates Split:**
-- Single `templates.py` → `templates/` directory with 8 per-handler files
-- All templates now bilingual via `_t(ru, uz)` from `libs.i18n`
-- `templates/__init__.py` re-exports all classes for backwards-compatible imports
-### Test Results
-- **788 tests pass** (65 files changed, +4309/−430 lines)
-- 16 new test files: 4 OCR (models, textract, gemini, pipeline), 1 middleware, 3 handler steps, 2 hypothesis
-- Hypothesis: 11 property-based tests for OCR models + validation boundaries
-- Manual mutation analysis: 8 mutations checked, all killed
-- Ruff clean, mypy strict clean, bandit clean (0 medium/high)
-- Radon average A (2.1), no complexity issues
-- Commit: 79e84eb
+*(Phases 25–30 archived — see git history: 06308af, db769d6, ee5cf38, c19e88e, 8de7379, 83b7563, 36aae96, bced9b0, 79e84eb)*
 
 ## Phase 31: Lifecycle Hooks + main.py Refactor (d532176, b98c984)
 **Date:** 2026-03-07
@@ -466,3 +327,56 @@ CallBotError
 - Ruff clean, mypy clean, bandit clean (1 low B101 — type narrowing assert)
 - Radon average A (1.85), no function above B(8)
 - Commit: 8600980
+
+## Refactoring: Design Patterns Audit (662a04d, 1912308)
+**Date:** 2026-03-08
+**Goal:** `/patterns` audit found 9 anti-patterns (God class, God module, DRY violations, broad exception catches). Split, extract, and tighten.
+### Created Files
+
+| File | Purpose |
+|------|---------|
+| `call_bot/features/trainee/templates/__init__.py` | Re-exports `AccessTemplates`, `BatchListTemplates`, `ContactCardTemplates`, `OnboardingTemplates` — backwards-compatible import path |
+| `call_bot/features/trainee/templates/access.py` | `AccessTemplates(frozen)`: `no_access()`, `deactivated()`, `text_only()`, `start_blocked()` — bilingual access denial texts |
+| `call_bot/features/trainee/templates/batch_list.py` | `BatchListTemplates(frozen)`: `batch_header(count, processed)`, `batch_empty()`, `status_icon(state, retry_count)`, `btn_new_batch()` |
+| `call_bot/features/trainee/templates/contact_card.py` | `ContactCardTemplates(frozen)`: `contact_card(...)`, call result methods, error methods, buttons. `_CALL_ERROR_MAP` dict dispatch |
+| `call_bot/features/trainee/templates/onboarding.py` | `OnboardingTemplates(frozen)`: `help_instruction()`, `btn_understood()` |
+| `call_bot/features/trainee/dialog/windows/helpers.py` | `find_batch_entry(batch, contact_id) -> BatchEntry | None` — shared by batch_list and contact_card. `merge_webhook_results(batch, store, telegram_id)` — consumes Redis results into batch entries |
+| `call_bot/features/trainee/dialog/windows/contact_card_actions.py` | Extracted from `contact_card.py`: `on_call_impl()`, `_handle_call_attempt()`, `on_call()`, `on_retry_impl()`, `on_retry()`, `on_cancel_call()` — all action handlers |
+### Deleted Files
+
+| File | Reason |
+|------|--------|
+| `call_bot/features/trainee/templates.py` | God class (24 methods, 6 responsibilities) → split into `templates/` package with 4 focused classes |
+### Changed Files
+
+| File | What changed |
+|------|-------------|
+| `call_bot/features/trainee/dialog/windows/contact_card.py` | **Before:** 518 lines, getter + 6 action handlers + inline batch search + inline webhook merge + 4 near-identical 15-key dict constructions. **After:** ~200 lines, only getter + `_base_card()` factory + widget constants. Actions → `contact_card_actions.py`, helpers → `helpers.py`, base dict eliminates duplication |
+| `call_bot/features/trainee/dialog/windows/batch_list.py` | Replaced inline `merge_webhook_results` code with `from .helpers import merge_webhook_results`. Removed `from redis.exceptions import RedisError` (now in helpers) |
+| `call_bot/features/trainee/__init__.py` | `ManagerTemplates` → `AccessTemplates` import, `ContentFilterMiddleware(default_msg=AccessTemplates.text_only())` |
+| `call_bot/features/trainee/handlers/start.py` | `ManagerTemplates.start_blocked()` → `AccessTemplates.start_blocked()` |
+| `call_bot/features/trainee/middleware/access.py` | `ManagerTemplates.no_access()/deactivated()` → `AccessTemplates.no_access()/deactivated()` |
+| `call_bot/features/trainee/dialog/windows/onboarding.py` | `ManagerTemplates` → `OnboardingTemplates` |
+| `call_bot/services/call_poller.py` | Line 78: `except Exception` → `except (UnitalkError, httpx.ConnectError, httpx.TimeoutException)`. Line 128: `except Exception` → `except (TelegramAPIError, KeyError, AttributeError)` |
+| `call_bot/features/topic/handlers/trainee_list.py` | Added `_get_trainees(reader)` helper replacing 4 inline `[m for m in all if m.role == TRAINEE]` filter expressions |
+| `.claude/rules/project-structure.md` | Updated trainee section: `templates.py` → `templates/` package, added `helpers.py` and `contact_card_actions.py` |
+| 5 test files | Updated imports from `ManagerTemplates` → specific classes, `contact_card` → `contact_card_actions` for moved functions, `Exception("API down")` → `UnitalkError("API down")` to match narrowed catches |
+### How It Works
+**A. Template split (God class → 4 focused classes):**
+- `ManagerTemplates` had 24 `@staticmethod` methods spanning 6 responsibilities (access, batch, contact card, call results, onboarding, buttons)
+- Split into 4 classes matching the topic feature's existing pattern (`templates/` directory)
+- `templates/__init__.py` re-exports all 4 classes → existing `from call_bot.features.trainee.templates import X` still works
+**B. Contact card split (God module → getter + actions):**
+- `contact_card.py` (518 lines) → `contact_card.py` (~200 lines, getter only) + `contact_card_actions.py` (~150 lines, on_click handlers)
+- `helpers.py` extracts `find_batch_entry()` and `merge_webhook_results()` used by both `batch_list.py` and `contact_card.py`
+**C. Base dict pattern (DRY):**
+- `_base_card()` returns a dict with all 15 `ContactCardData` keys set to defaults (all flags `False`, all buttons pre-populated)
+- Each state branch (INITIAL, CALLING, DONE, NOT_FOUND, ERROR) only overrides the 2-4 keys that differ
+**D. Narrowed exceptions:**
+- Poller history errors: `Exception` → `(UnitalkError, httpx.ConnectError, httpx.TimeoutException)` — only real API failures
+- Poller bg.update errors: `Exception` → `(TelegramAPIError, KeyError, AttributeError)` — only Telegram/dialog failures
+### Test Results
+- **827 tests pass** (0 new tests needed — refactoring only)
+- 3 test files fixed: import paths updated for moved functions + narrowed exception types
+- Ruff clean, mypy clean
+- Commits: 662a04d (refactoring), 1912308 (project-structure update)
