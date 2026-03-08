@@ -42,6 +42,13 @@ class UploadTemplates:
         return _t(ru="⏳ Обрабатываю...", uz="⏳ Qayta ishlanmoqda...")
 
     @staticmethod
+    def file_too_large() -> str:
+        return _t(
+            ru="⚠️ Файл слишком большой (максимум 1 МБ)",
+            uz="⚠️ Fayl juda katta (maksimum 1 MB)",
+        )
+
+    @staticmethod
     def send_csv_file() -> str:
         return _t(
             ru="📎 Отправьте CSV файл",

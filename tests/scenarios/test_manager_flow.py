@@ -65,6 +65,7 @@ class MockHolder:
             bot_token="test",
             supabase_url="http://test",
             supabase_key="test",
+            debug=True,
             sip_line="10884",
         )
         self.manager_auth.get_by_telegram_id.return_value = _make_test_manager()
@@ -491,6 +492,7 @@ class TestManagerCallErrors:
             bot_token="test",
             supabase_url="http://test",
             supabase_key="test",
+            debug=True,
             sip_line=None,
         )
 

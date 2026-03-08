@@ -89,6 +89,17 @@ class TestStorageDestiny:
         result = storage.key_builder.build(key, "data")
         assert "1:" in result  # bot_id present in key
 
+    def test_storage_has_retry_config(self) -> None:
+        """StorageProvider must import and use Redis retry."""
+        import inspect
+
+        import call_bot.providers.storage as mod
+
+        source = inspect.getsource(mod)
+        assert "Retry" in source
+        assert "retry_on_timeout" in source
+        assert "ExponentialBackoff" in source
+
 
 class TestMain:
     @pytest.mark.asyncio

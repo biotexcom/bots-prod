@@ -1,5 +1,7 @@
 """Unitalk CALL_END webhook handler."""
 
+import hmac
+
 import structlog
 from aiogram import Bot
 from aiohttp import web
@@ -16,7 +18,7 @@ async def handle_call_end(request: web.Request) -> web.Response:
     """Handle Unitalk CALL_END webhook."""
     # 1. Verify secret
     secret = request.headers.get("X-Webhook-Secret", "")
-    if secret != request.app["webhook_secret"]:
+    if not hmac.compare_digest(secret, request.app["webhook_secret"]):
         return web.Response(status=403)
 
     # 2. Parse JSON

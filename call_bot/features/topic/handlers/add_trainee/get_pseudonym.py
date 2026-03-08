@@ -1,5 +1,7 @@
 """Step 3: Get pseudonym (display name) for trainee."""
 
+import re
+
 import structlog
 from aiogram import Router
 from aiogram.fsm.context import FSMContext
@@ -13,6 +15,7 @@ logger = structlog.get_logger(__name__)
 
 _MIN_LENGTH = 3
 _MAX_LENGTH = 50
+_PATTERN = re.compile(r"^[a-zA-Zа-яА-ЯёЁ0-9\s\-]{3,50}$")
 
 
 def create_router() -> Router:
@@ -30,7 +33,7 @@ def create_router() -> Router:
         await tracker.track(message.message_id)
 
         text = (message.text or "").strip()
-        if len(text) < _MIN_LENGTH or len(text) > _MAX_LENGTH:
+        if not _PATTERN.fullmatch(text):
             await tracker.send_and_track(
                 message.bot,
                 message.chat.id,

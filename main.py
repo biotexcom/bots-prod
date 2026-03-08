@@ -87,8 +87,14 @@ async def main() -> None:
             )
         )
 
-    dp.startup.register(lambda: lifecycle.startup(bot, settings))
-    dp.shutdown.register(lambda: lifecycle.shutdown(bot, settings))
+    async def _on_startup(bot: Bot, **_: object) -> None:
+        await lifecycle.startup(bot, settings)
+
+    async def _on_shutdown(bot: Bot, **_: object) -> None:
+        await lifecycle.shutdown(bot, settings)
+
+    dp.startup.register(_on_startup)
+    dp.shutdown.register(_on_shutdown)
 
     webhook_runner = await run_webhook_server(webhook_app, port=settings.webhook_port)
     logger.info("webhook_server_started", port=settings.webhook_port)
@@ -96,9 +102,15 @@ async def main() -> None:
     try:
         await dp.start_polling(bot)
     finally:
-        await container.close()
-        await webhook_runner.cleanup()
-        await bot.session.close()
+        for coro, label in [
+            (container.close(), "container_close"),
+            (webhook_runner.cleanup(), "webhook_cleanup"),
+            (bot.session.close(), "bot_session_close"),
+        ]:
+            try:
+                await coro
+            except Exception:
+                logger.exception("shutdown_error", step=label)
         logger.info("bot_stopping")
 
 

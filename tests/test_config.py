@@ -12,6 +12,7 @@ def _env_vars(monkeypatch: pytest.MonkeyPatch, **overrides: str) -> None:
         "SUPABASE_KEY": "test-key-abc",
         "OWNER_GROUP_ID": "-1001234567890",
         "OWNER_THREAD_ID": "42",
+        "DEBUG": "true",
     }
     defaults.update(overrides)
     for key, val in defaults.items():
@@ -57,8 +58,13 @@ class TestSettings:
         get_settings.cache_clear()
 
     def test_debug_defaults_to_false(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        _env_vars(monkeypatch)
-        monkeypatch.delenv("DEBUG", raising=False)
+        _env_vars(
+            monkeypatch,
+            DEBUG="false",
+            REDIS_URL="redis://localhost",
+            UNITALK_API_TOKEN="tok",
+            UNITALK_WEBHOOK_SECRET="sec",
+        )
         s = Settings(_env_file=None)  # type: ignore[call-arg]
         assert s.debug is False
 
@@ -96,6 +102,18 @@ class TestSettings:
         assert settings.bot_token != ""
         get_settings.cache_clear()
 
+    def test_aws_textract_field_names(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        _env_vars(
+            monkeypatch,
+            AWS_TEXTRACT_ACCESS_KEY_ID="ak",
+            AWS_TEXTRACT_SECRET_ACCESS_KEY="sk",
+            AWS_TEXTRACT_REGION_NAME="eu-west-1",
+        )
+        s = Settings(_env_file=None)  # type: ignore[call-arg]
+        assert s.aws_textract_access_key_id == "ak"
+        assert s.aws_textract_secret_access_key == "sk"
+        assert s.aws_textract_region_name == "eu-west-1"
+
     def test_get_settings_uses_test_env_file(
         self,
         monkeypatch: pytest.MonkeyPatch,
@@ -106,3 +124,38 @@ class TestSettings:
         # .env.test exists and has valid values
         assert settings.bot_token != ""
         get_settings.cache_clear()
+
+
+class TestProdConfigValidation:
+    def test_prod_rejects_empty_redis_url(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _env_vars(monkeypatch, DEBUG="false")
+        monkeypatch.delenv("REDIS_URL", raising=False)
+        with pytest.raises(ValidationError, match="redis_url"):
+            Settings(_env_file=None)  # type: ignore[call-arg]
+
+    def test_prod_rejects_empty_unitalk_token(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _env_vars(monkeypatch, DEBUG="false", REDIS_URL="redis://localhost")
+        monkeypatch.delenv("UNITALK_API_TOKEN", raising=False)
+        with pytest.raises(ValidationError, match="unitalk_api_token"):
+            Settings(_env_file=None)  # type: ignore[call-arg]
+
+    def test_debug_skips_validation(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        _env_vars(monkeypatch, DEBUG="true")
+        monkeypatch.delenv("REDIS_URL", raising=False)
+        s = Settings(_env_file=None)  # type: ignore[call-arg]
+        assert s.redis_url == ""
+
+    def test_prod_passes_with_all_fields(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        _env_vars(
+            monkeypatch,
+            DEBUG="false",
+            REDIS_URL="redis://localhost",
+            UNITALK_API_TOKEN="tok",
+            UNITALK_WEBHOOK_SECRET="sec",
+        )
+        s = Settings(_env_file=None)  # type: ignore[call-arg]
+        assert s.redis_url == "redis://localhost"

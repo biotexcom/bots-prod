@@ -15,6 +15,7 @@ def _make_settings(
         bot_token="t",
         supabase_url="http://x",
         supabase_key="k",
+        debug=True,
         owner_group_id=owner_group_id,
         error_topic_id=error_topic_id,
     )

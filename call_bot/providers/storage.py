@@ -5,6 +5,8 @@ from collections.abc import AsyncIterable
 from aiogram.fsm.storage.base import BaseStorage, DefaultKeyBuilder
 from aiogram.fsm.storage.redis import RedisStorage
 from dishka import AnyOf, Provider, Scope, provide
+from redis.backoff import ExponentialBackoff
+from redis.retry import Retry
 
 from call_bot.config import Settings
 
@@ -21,6 +23,10 @@ class StorageProvider(Provider):
         storage = RedisStorage.from_url(
             settings.redis_url,
             key_builder=DefaultKeyBuilder(with_destiny=True, with_bot_id=True),
+            connection_kwargs={
+                "retry": Retry(ExponentialBackoff(), 2),
+                "retry_on_timeout": True,
+            },
         )
         yield storage
         await storage.close()

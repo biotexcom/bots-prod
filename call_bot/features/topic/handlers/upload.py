@@ -49,6 +49,16 @@ def create_router() -> Router:
         file_name = message.document.file_name or ""
         tracker = FSMMessageTracker(state)
 
+        if message.document.file_size and message.document.file_size > 1_048_576:
+            await tracker.track(message.message_id)
+            await tracker.send_and_track(
+                message.bot,
+                message.chat.id,
+                UploadTemplates.file_too_large(),
+                message_thread_id=message.message_thread_id,
+            )
+            return
+
         if not file_name.lower().endswith(".csv"):
             await tracker.track(message.message_id)
             await tracker.send_and_track(

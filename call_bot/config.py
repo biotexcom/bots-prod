@@ -1,7 +1,9 @@
 import os
 from functools import lru_cache
 from pathlib import Path
+from typing import Self
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -17,9 +19,11 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    # App mode
+    debug: bool = False
+
     # Telegram bot
     bot_token: str
-    debug: bool = False
 
     # Supabase
     supabase_url: str
@@ -54,9 +58,24 @@ class Settings(BaseSettings):
 
     # OCR services (AWS Textract + Google Gemini)
     gemini_api_key: str = ""
-    aws_access_key_id: str = ""
-    aws_secret_access_key: str = ""
-    aws_region: str = "us-east-1"
+    aws_textract_access_key_id: str = ""
+    aws_textract_secret_access_key: str = ""
+    aws_textract_region_name: str = "us-east-1"
+
+    @model_validator(mode="after")
+    def _check_prod_required(self) -> Self:
+        if self.debug:
+            return self
+        required = {
+            "redis_url": self.redis_url,
+            "unitalk_api_token": self.unitalk_api_token,
+            "unitalk_webhook_secret": self.unitalk_webhook_secret,
+        }
+        missing = [name for name, value in required.items() if not value]
+        if missing:
+            msg = f"Required in production (debug=False): {', '.join(missing)}"
+            raise ValueError(msg)
+        return self
 
 
 @lru_cache

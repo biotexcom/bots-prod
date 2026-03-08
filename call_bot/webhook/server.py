@@ -12,10 +12,6 @@ from call_bot.webhook.unitalk import create_unitalk_routes
 logger = structlog.get_logger(__name__)
 
 
-async def _health(_request: web.Request) -> web.Response:
-    return web.Response(text="ok")
-
-
 def create_webhook_app(
     *,
     webhook_secret: str,
@@ -31,7 +27,6 @@ def create_webhook_app(
     app["bg_factory"] = bg_factory
     app["result_store"] = result_store
     app["settings"] = settings
-    app.router.add_get("/health", _health)
     create_unitalk_routes(app)
     return app
 

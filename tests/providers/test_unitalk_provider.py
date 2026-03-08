@@ -19,6 +19,7 @@ class _TestInfra(Provider):
             bot_token="test",
             supabase_url="https://test.supabase.co",
             supabase_key="test-key",
+            debug=True,
             owner_group_id=-1001234567890,
             owner_thread_id=1,
         )  # type: ignore[call-arg]

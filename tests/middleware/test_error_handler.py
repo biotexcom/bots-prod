@@ -162,6 +162,7 @@ class TestErrorNotification:
             bot_token="test",
             supabase_url="http://x",
             supabase_key="k",
+            debug=True,
             owner_group_id=-1001234,
             error_topic_id=797,
         )
@@ -194,6 +195,7 @@ class TestErrorNotification:
             bot_token="test",
             supabase_url="http://x",
             supabase_key="k",
+            debug=True,
             owner_group_id=None,
             error_topic_id=None,
         )
@@ -222,6 +224,7 @@ class TestErrorNotification:
             bot_token="test",
             supabase_url="http://x",
             supabase_key="k",
+            debug=True,
             owner_group_id=-100,
             error_topic_id=1,
         )
@@ -250,6 +253,7 @@ class TestErrorNotification:
                 bot_token="t",
                 supabase_url="http://x",
                 supabase_key="k",
+                debug=True,
                 owner_group_id=None,
             )
         )

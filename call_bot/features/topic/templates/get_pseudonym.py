@@ -19,8 +19,8 @@ class GetPseudonymTemplates:
     @staticmethod
     def invalid_pseudonym() -> str:
         return _t(
-            ru="⚠️ Псевдоним должен быть от 3 до 50 символов",
-            uz="⚠️ Taxallus 3 dan 50 belgigacha bo'lishi kerak",
+            ru="⚠️ Псевдоним: 3-50 символов, только буквы, цифры, пробелы и дефис",
+            uz="⚠️ Taxallus: 3-50 belgi, faqat harflar, raqamlar, bo'sh joy va tire",
         )
 
     @staticmethod
