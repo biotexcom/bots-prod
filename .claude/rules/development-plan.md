@@ -1,9 +1,16 @@
 # Development Plan — Status Tracker
 ## Rule: Phase ↔ Rules sync (MANDATORY)
 When adding a new phase, specify which `.claude/rules/*.md` and `CLAUDE.md` sections need updating after implementation. List exact files and what changes. This ensures rules always match the current code.
-## Current Phase: 35
+## Current Phase: done (all phases complete)
 Source: `call-bot-architecture-plan.md`.
-Full phase history: `git log --oneline`. Completed phases: 17–34.
+Full phase history: `git log --oneline`. Completed phases: 17–35.
+## Phase 35 — Poller monitoring button + onboarding instruction update ✅ (8600980)
+**Problem:** `_active_pollers` tasks run `while True` in memory with no visibility. Owner needs monitoring. Onboarding instruction doesn't describe new call flow.
+**Solution:** Extract poller registry to `common/active_pollers.py` with `PollerInfo(NamedTuple)`. Add "📡 Поллеры" topic menu button showing active poller count + elapsed time. Rewrite `help_instruction()` with full 9-step call flow description.
+### Rules updated
+- `project-structure.md`: added `common/active_pollers.py`, `handlers/monitor.py`, `templates/monitor.py`
+- `handlers.md` #22: poller registry now in `common/active_pollers.py`
+- `topic-handlers.md` #11: read-only callback handler pattern
 ## Phase 34 — Webhook polling fallback + cancel button ✅ (3bc238c)
 **Problem:** Unitalk webhook sometimes doesn't arrive (ngrok instability, network issues). Card stays stuck in "Звонок идёт..." forever — trainee can't continue working, /start blocked by call protection.
 **Solution:** Two parts:

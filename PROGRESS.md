@@ -1,71 +1,7 @@
 # Progress
 *(Phases 1–24 archived — see git history for details)*
 
-*(Phases 25–28 archived — see git history: 06308af, db769d6, ee5cf38, c19e88e, 8de7379, 83b7563)*
-
-## Phase 28.A: Fix Unitalk States + Retry Logic + TypedDict
-**Date:** 2026-03-06
-**Goal:** Fix wrong Unitalk state names (NO_ANSWER→NOANSWER, CANCEL→FAIL), reduce retry limit 2→1, fix "processed" count to require retry exhaustion, add TypedDicts for getter contracts, dynamic call button text, fix upload tracker bug.
-### Changed Files
-| File | What changed |
-|------|-------------|
-| `call_bot/features/trainee/dialog/windows/contact_card.py` | `_RETRYABLE_STATES`: `NO_ANSWER`→`NOANSWER`, `CANCEL`→`FAIL`. `_MAX_RETRIES`: 2→1. Return type `ContactCardData` (was `dict[str, object]`). Added `call_btn_text` key to all 5 return dicts. CALL_BUTTON uses `Format("{call_btn_text}")` instead of `Const`. INITIAL state: `btn_retry_call()` if retry_count>0 else `btn_call()`. ERROR state: same logic when `show_call=True`. Import `Format` from aiogram-dialog |
-| `call_bot/features/trainee/dialog/windows/batch_list.py` | Return type `BatchListData` (was `dict[str, object]`). Added `_RETRYABLE_STATES` frozenset and `_is_processed(entry)` helper: contact processed only if ANSWER/WRONG_PHONE/unknown OR retryable with retry_count≥1. Passes `retry_count` to `status_icon()`. Import `BatchListData` from types |
-| `call_bot/features/trainee/templates.py` | Renamed `call_result_cancel()`→`call_result_fail()` with new text "Соединение не удалось". `call_result_text()`: `NO_ANSWER`→`NOANSWER`, `CANCEL`→`FAIL`, added `WRONG_PHONE`→`call_error_wrong_phone()`. `status_icon()` accepts `retry_count` kwarg: ANSWER→✅, retryable+retry=0→🔄, else→📵. BUSY no longer shows ✅ |
-| `call_bot/features/trainee/types.py` | Added `ContactCardData(TypedDict)` with 10 required + 2 NotRequired keys. Added `BatchListData(TypedDict)` with 4 required + 2 NotRequired keys. Updated `retry_count` comment: max 1 |
-| `call_bot/features/topic/handlers/upload.py` | Added `await tracker.track(message.message_id)` before non-CSV error response — fixes bug where user's file wasn't tracked for cleanup by "Clear" command |
-| `tests/mock_server/client.py` | Added `assert_last_bot_message_has_NO_button(text)` method for strict scenario tests |
-| `tests/features/test_contact_card.py` | All `NO_ANSWER`→`NOANSWER`, `CANCEL`→`FAIL`. Split `test_no_answer_shows_retry` into `test_noanswer_retry_0_shows_retry` + `test_noanswer_retry_1_hides_retry`. Retry limit test: retry_count 2→1. Added `TestContactCardButtonText` class (5 tests): call_btn_text for initial/retry/done/calling/not_found states. Removed unused `Any` import |
-| `tests/features/test_batch_list.py` | All `NO_ANSWER`→`NOANSWER`. Status icon test: 📵→🔄 for NOANSWER retry=0. Split `test_all_processed_true_when_all_have_state` into `test_all_processed_true_when_all_final` (retry_count=1) + `test_all_processed_false_when_retryable_not_retried` (retry_count=0). Added `TestProcessedCount` class (5 tests): NOANSWER retry=0/1, ANSWER, WRONG_PHONE, None |
-| `tests/templates/test_manager_templates.py` | Complete rewrite of `TestStatusIcon`: 11 tests covering retry_count parameter for all states (ANSWER, NOANSWER, BUSY, FAIL, WRONG_PHONE, unknown). `test_result_no_answer`→`test_result_noanswer`, `test_result_cancel`→`test_result_fail` |
-| `tests/features/test_retry_call.py` | `NO_ANSWER`→`NOANSWER`, `CANCEL`→`FAIL` |
-| `tests/features/manager/test_templates.py` | `test_busy_returns_check`→`test_busy_retry_0_returns_retry` (🔄). `test_no_answer_returns_phone_off`→`test_noanswer_retry_0_returns_retry`. `test_call_result_cancel`→`test_call_result_fail` |
-| `tests/services/test_webhook_result_store.py` | `NO_ANSWER`→`NOANSWER` (4 occurrences) |
-| `tests/webhook/test_unitalk_handler.py` | `NO_ANSWER`→`NOANSWER` (test payload + assertion) |
-| `tests/scenarios/test_manager_flow.py` | `NO_ANSWER`→`NOANSWER`. Fixed `test_new_batch_after_all_processed_via_webhook` (NOANSWER→ANSWER for both contacts — NOANSWER retry=0 is no longer processed). Added `TestManagerStrictScenarios` class (10 tests): CALLING state, ANSWER result, NOANSWER retry flow, NOANSWER retry limit, BUSY retry, FAIL retry, list icons, processed count progression, WRONG_PHONE, button text call vs retry |
-### How It Works
-**A. Correct Unitalk state names:**
-- Code now matches real Unitalk API: `NOANSWER` (was `NO_ANSWER`), `FAIL` (was `CANCEL`)
-- Webhook stores raw `payload.call.state` → states now actually match `_RETRYABLE_STATES`
-**B. Retry limit = 1:**
-- `_MAX_RETRIES = 1` → trainee can call max 2 times (initial + 1 retry)
-- `show_retry = unitalk_state in _RETRYABLE_STATES and retry_count < 1`
-**C. Processed count = final states only:**
-- `_is_processed(entry)`: returns True for ANSWER, WRONG_PHONE, unknown, or retryable with retry_count≥1
-- Contact with NOANSWER/BUSY/FAIL and retry_count=0 is NOT processed (needs retry)
-**D. Status icons reflect retry state:**
-- ⬜ not called, ✅ ANSWER, 🔄 retryable+retry=0 (needs retry), 📵 retry exhausted/WRONG_PHONE/unknown
-**E. Dynamic call button text:**
-- `Format("{call_btn_text}")` replaces `Const(btn_call())` on CALL_BUTTON widget
-- First call: "📞 Позвонить", after retry reset: "🔄 Перезвонить"
-**F. TypedDict contracts:**
-- `ContactCardData`: 10 required + 2 NotRequired keys — compile-time key checking for getter ↔ widget sync
-- `BatchListData`: 4 required + 2 NotRequired keys
-**G. Upload tracker bugfix:**
-- Non-CSV file message now tracked before error response → deleted by "Clear" command
-**H. WRONG_PHONE display fix:**
-- `call_result_text("WRONG_PHONE")` now returns "⚠️ Номер неверный" instead of generic "📵 Не дозвонилась"
-### Bugs Found and Fixed
-| Bug | Problem | Fix |
-|-----|---------|-----|
-| WRONG_PHONE display | `on_call` sets `unitalk_state="WRONG_PHONE"` → DONE branch catches it → shows generic "Не дозвонилась" instead of "Номер неверный" | Added `WRONG_PHONE` case to `call_result_text()` → returns `call_error_wrong_phone()` |
-| Upload tracker | Non-CSV file not tracked → not deleted by "Clear" | Added `tracker.track(message.message_id)` before error response |
-### Rules to Update
-- `project-structure.md` — update `types.py` description (add ContactCardData, BatchListData)
-- `handlers.md` #4 — mark TypedDict for trainee getters as implemented
-- `handlers.md` #19 — document `when=` keys match TypedDict, retry button text via Format
-- `templates.md` — document Unitalk state mapping (ANSWER/NOANSWER/BUSY/FAIL/WRONG_PHONE)
-- `testing.md` #13 — add: scenario tests must check exact text + all buttons (present AND absent)
-### Audit Results
-- Ruff clean, mypy strict clean, bandit clean (only B101 assert narrowing)
-- Radon: `contact_card_getter_impl` C(19), `batch_list_getter_impl` C(14) — acceptable for state machine getters
-- Vulture: all false positives (60% confidence on getters/buttons/TypedDict keys used in dialog)
-- Mutation analysis (manual, mutmut incompatible with Python 3.13): all branches in `status_icon`, `call_result_text`, `_is_processed` covered — every mutation would be killed
-- Added `pytest-testmon>=2.2.0` dev dependency for future mutmut acceleration
-### Test Results
-- **737 tests pass** (10 strict scenarios, 5 button text, 5 processed count, 2 retry split, 11 status icon = 33 new/rewritten tests)
-- Ruff clean, mypy clean, bandit clean
-- Commit: 36aae96
+*(Phases 25–28A archived — see git history: 06308af, db769d6, ee5cf38, c19e88e, 8de7379, 83b7563, 36aae96)*
 
 ## Phase 29: Per-user i18n via Telegram language_code (bced9b0)
 **Date:** 2026-03-07
@@ -480,3 +416,53 @@ CallBotError
 - Radon average A (2.29), `contact_card_getter_impl` C(20) — acceptable state machine
 - Manual mutation analysis: all business-logic mutations caught, 4 gap-closing tests added (notify assertion, store→update order, multiple entries, done callback)
 - Commit: 3bc238c
+
+## Phase 35: Poller Monitoring + Onboarding Instruction Update (8600980)
+**Date:** 2026-03-08
+**Goal:** Extract poller registry to shared module for monitoring visibility, add topic menu button showing active pollers, rewrite onboarding instruction text to describe full call flow.
+### Created Files
+| File | Purpose |
+|------|---------|
+| `call_bot/common/active_pollers.py` | `PollerInfo(NamedTuple)` with `task`, `started_at`, `phone`, `telegram_id`. Functions: `register_poller()`, `unregister_poller()`, `cancel_poller()`, `get_active_pollers()`, `poller_done_callback()`. Module-level `_active_pollers: dict[int, PollerInfo]` replaces `_active_pollers: dict[int, Task]` from `call_poller.py` |
+| `call_bot/features/topic/handlers/monitor.py` | `create_router()` with `on_pollers` callback handler. `TopicMenuCallback.filter(F.action == "pollers")` → empty = `callback.answer(show_alert=True)`, non-empty = `msg.answer(poller_list)` |
+| `call_bot/features/topic/templates/monitor.py` | `MonitorTemplates(frozen dataclass)`: `no_active_pollers()`, `poller_list(pollers)` with elapsed time formatting, `btn_pollers()`. Phone excluded from output (PII rule) |
+| `tests/common/test_active_pollers.py` | 12 tests: register (new, overwrite), unregister (remove, noop), cancel (active, missing, done, registry cleanup), done callback (correct task, unknown task), get (empty, multiple) |
+| `tests/features/topic/handlers/test_monitor.py` | 2 tests: no pollers shows alert, with pollers sends message containing `contact=` and `tg=` |
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `call_bot/services/call_poller.py` | Removed `_active_pollers` dict, `_log_task_exception()`, `cancel_poller()`, `get_active_pollers()`. Added imports from `common.active_pollers`: `get_active_pollers`, `poller_done_callback`, `register_poller`. `ensure_polling()` now calls `register_poller()` with `phone`/`telegram_id` metadata |
+| `call_bot/features/trainee/dialog/windows/contact_card.py` | Import `cancel_poller` from `common.active_pollers` instead of `services.call_poller` |
+| `call_bot/features/trainee/templates.py` | Rewrote `help_instruction()` — full 9-step call flow description: call → waiting → result → retry → cancel → new batch. Bilingual (ru + uz). Old text referenced `/start`, new text describes «✅ Понятно» button, cancel button, retry, automatic results |
+| `call_bot/features/topic/handlers/__init__.py` | Added `create_monitor_router` import and `router.include_router(create_monitor_router())` |
+| `call_bot/features/topic/menu.py` | Added `MonitorTemplates` import. Added `MenuItem(action="pollers", label_fn=MonitorTemplates.btn_pollers)` to `MENU_ITEMS` |
+| `call_bot/features/topic/templates/__init__.py` | Added `MonitorTemplates` import and `__all__` entry |
+| `tests/services/test_call_poller.py` | Updated imports: `_active_pollers` → `get_active_pollers()`, `cancel_poller` from `common.active_pollers`. All `_active_pollers[1]` → `get_active_pollers()[1].task`. `_log_task_exception` → `poller_done_callback` |
+| `tests/features/manager/test_templates.py` | `test_help_instruction`: `assert "/start" in result` → `assert "📞" in result` |
+| `tests/features/test_start.py` | 3 tests: `assert "/start" in last.text` → `assert "Позвонить" in last.text` |
+| `tests/scenarios/test_manager_flow.py` | 2 tests: same `/start` → `Позвонить` assertion fix |
+| `tests/test_integration_smoke.py` | 2 tests: same `/start` → `Позвонить` assertion fix |
+| `.claude/rules/project-structure.md` | Added `common/active_pollers.py`, `handlers/monitor.py`, `templates/monitor.py`. Updated `call_poller.py` description |
+| `.claude/rules/handlers.md` | Rule #22: poller registry now in `common/active_pollers.py` with `PollerInfo(NamedTuple)` |
+| `.claude/rules/topic-handlers.md` | Added rule #11: read-only callback handlers pattern (no FSM, no tracker) |
+### How It Works
+**A. Poller registry:**
+- `PollerInfo(NamedTuple)` stores `task`, `started_at` (monotonic), `phone`, `telegram_id` per contact
+- `register_poller()` called by `CallPollerService.ensure_polling()` after task creation
+- `poller_done_callback()` iterates registry to find matching task → removes it + logs exceptions
+- `cancel_poller()` pops from registry, cancels task if not done, returns bool
+**B. Monitor button:**
+1. Topic menu includes "📡 Поллеры" button
+2. Owner clicks → `on_pollers()` reads `get_active_pollers()`
+3. Empty → `callback.answer("Нет активных поллеров", show_alert=True)` (popup)
+4. Non-empty → `msg.answer()` with formatted list: `contact=ID | tg=ID | Xm Ys` per poller
+**C. Instruction update:**
+- Old: 6 steps referencing `/start` and generic "Дозвонилась / Не дозвонилась"
+- New: 9 steps covering full flow: «Понятно» → card → call → waiting → result → retry → cancel → back → new batch
+### Test Results
+- **918 tests pass** (14 new: 12 registry + 2 monitor handler)
+- 9 existing tests fixed (help_instruction text assertions)
+- Manual mutation analysis: 13 mutations simulated, 3 survived → 3 gap-closing tests added
+- Ruff clean, mypy clean, bandit clean (1 low B101 — type narrowing assert)
+- Radon average A (1.85), no function above B(8)
+- Commit: 8600980
