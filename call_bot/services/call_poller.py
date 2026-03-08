@@ -3,8 +3,10 @@
 import asyncio
 from datetime import UTC, datetime, timedelta
 
+import httpx
 import structlog
 from aiogram import Bot
+from aiogram.exceptions import TelegramAPIError
 
 from call_bot.common.active_pollers import (
     get_active_pollers,
@@ -13,6 +15,7 @@ from call_bot.common.active_pollers import (
 )
 from call_bot.common.bg import get_bg_factory
 from call_bot.config import Settings
+from call_bot.errors import UnitalkError
 from call_bot.services.protocols import CallHistoryReader, WebhookResultWriter
 
 logger = structlog.get_logger(__name__)
@@ -75,7 +78,7 @@ class CallPollerService:
                     date_from=date_from_str,
                     date_to=date_to_str,
                 )
-            except Exception:
+            except (UnitalkError, httpx.ConnectError, httpx.TimeoutException):
                 logger.exception("poll_history_error", contact_id=contact_id)
                 from call_bot.common.notify_error import notify_error_topic
 
@@ -125,7 +128,7 @@ class CallPollerService:
                         chat_id=telegram_id,
                     )
                     await bg.update({})
-                except Exception:
+                except (TelegramAPIError, KeyError, AttributeError):
                     logger.exception("poll_bg_update_failed", telegram_id=telegram_id)
 
                 return
@@ -165,5 +168,3 @@ class CallPollerService:
             telegram_id=telegram_id,
         )
         logger.info("poller_launched", contact_id=contact_id)
-
-

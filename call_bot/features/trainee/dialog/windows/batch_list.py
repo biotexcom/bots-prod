@@ -10,11 +10,11 @@ from aiogram_dialog import DialogManager
 from aiogram_dialog.widgets.kbd import Button, Group, Select
 from aiogram_dialog.widgets.text import Format
 from dishka.integrations.aiogram_dialog import FromDishka, inject
-from redis.exceptions import RedisError
 
 from call_bot.errors import BatchExhaustedError
+from call_bot.features.trainee.dialog.windows.helpers import merge_webhook_results
 from call_bot.features.trainee.states import ManagerSG
-from call_bot.features.trainee.templates import ManagerTemplates
+from call_bot.features.trainee.templates import BatchListTemplates
 from call_bot.features.trainee.types import BatchEntry, BatchListData
 from call_bot.models.enums import ManagerRole
 from call_bot.models.manager import Manager
@@ -43,8 +43,8 @@ def _empty_batch() -> BatchListData:
         "count": 0,
         "is_empty": True,
         "all_processed": False,
-        "new_batch_btn_text": ManagerTemplates.btn_new_batch(),
-        "batch_empty": ManagerTemplates.batch_empty(),
+        "new_batch_btn_text": BatchListTemplates.btn_new_batch(),
+        "batch_empty": BatchListTemplates.batch_empty(),
     }
 
 
@@ -91,23 +91,14 @@ async def batch_list_getter_impl(
         )
 
     # Merge pending webhook results
-    try:
-        results = await result_store.consume_results(telegram_id)
-    except (ConnectionError, TimeoutError, RedisError):
-        logger.warning("consume_results_failed", telegram_id=telegram_id)
-        results = {}
-    for entry in batch:
-        cid = entry["contact_id"]
-        if (r := results.get(cid)) is not None:
-            entry["unitalk_state"] = r.unitalk_state
-            entry["seconds_talk"] = r.seconds_talk
+    await merge_webhook_results(batch, result_store, telegram_id)
 
     items = [
         {
             "id": entry["contact_id"],
             "display": (
                 f"{
-                    ManagerTemplates.status_icon(
+                    BatchListTemplates.status_icon(
                         entry['unitalk_state'],
                         retry_count=entry.get('retry_count', 0),
                     )
@@ -124,8 +115,8 @@ async def batch_list_getter_impl(
         "count": len(items),
         "is_empty": False,
         "all_processed": all_processed,
-        "new_batch_btn_text": ManagerTemplates.btn_new_batch(),
-        "batch_header": ManagerTemplates.batch_header(
+        "new_batch_btn_text": BatchListTemplates.btn_new_batch(),
+        "batch_header": BatchListTemplates.batch_header(
             count=len(items), processed=processed
         ),
     }
@@ -201,7 +192,7 @@ async def on_new_batch(
         contacts = await batch_service.get_batch(last_contact_id=last_id)
     except BatchExhaustedError:
         await callback.answer(
-            ManagerTemplates.batch_empty(),
+            BatchListTemplates.batch_empty(),
             show_alert=True,
         )
         return

@@ -1,8 +1,8 @@
-"""Property-based tests for ManagerTemplates."""
+"""Property-based tests for ContactCardTemplates."""
 
 from hypothesis import given, settings
 
-from call_bot.features.trainee.templates import ManagerTemplates
+from call_bot.features.trainee.templates import ContactCardTemplates
 from libs.i18n import _lang_var
 from tests.strategies import (
     ages,
@@ -23,7 +23,7 @@ class TestContactCardProperties:
     def test_phone_always_present_in_card(self, phone: str) -> None:
         token = _lang_var.set("ru")
         try:
-            result = ManagerTemplates.contact_card(
+            result = ContactCardTemplates.contact_card(
                 phone=phone,
                 name=None,
                 city=None,
@@ -64,7 +64,7 @@ class TestContactCardProperties:
     ) -> None:
         token = _lang_var.set("ru")
         try:
-            result = ManagerTemplates.contact_card(
+            result = ContactCardTemplates.contact_card(
                 phone=phone,
                 name=name,
                 city=city,

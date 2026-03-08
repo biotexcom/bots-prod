@@ -17,9 +17,9 @@ from call_bot.errors import (
 )
 from call_bot.features.trainee.dialog.windows.contact_card import (
     contact_card_getter_impl,
-    on_call_impl,
 )
-from call_bot.features.trainee.templates import ManagerTemplates
+from call_bot.features.trainee.dialog.windows.contact_card_actions import on_call_impl
+from call_bot.features.trainee.templates import ContactCardTemplates
 from call_bot.features.trainee.types import BatchEntry
 from call_bot.models.contact import Contact
 from call_bot.services.protocols import CallInitiator
@@ -586,7 +586,7 @@ class TestOnCallImplLogging:
         initiator = AsyncMock(spec=CallInitiator)
         initiator.direct_call.side_effect = SipNotFoundError(sip="10001")
         with patch(
-            "call_bot.features.trainee.dialog.windows.contact_card.logger"
+            "call_bot.features.trainee.dialog.windows.contact_card_actions.logger"
         ) as mock_logger:
             await on_call_impl(
                 sip_line="10001",
@@ -605,7 +605,7 @@ class TestOnCallImplLogging:
         initiator = AsyncMock(spec=CallInitiator)
         initiator.direct_call.side_effect = SipNotReadyError(sip="10001")
         with patch(
-            "call_bot.features.trainee.dialog.windows.contact_card.logger"
+            "call_bot.features.trainee.dialog.windows.contact_card_actions.logger"
         ) as mock_logger:
             await on_call_impl(
                 sip_line="10001",
@@ -621,7 +621,7 @@ class TestOnCallImplLogging:
         initiator = AsyncMock(spec=CallInitiator)
         initiator.direct_call.side_effect = WrongPhoneError(phone="+invalid")
         with patch(
-            "call_bot.features.trainee.dialog.windows.contact_card.logger"
+            "call_bot.features.trainee.dialog.windows.contact_card_actions.logger"
         ) as mock_logger:
             await on_call_impl(
                 sip_line="10001",
@@ -636,7 +636,7 @@ class TestOnCallImplLogging:
     async def test_no_sip_line_logs_warning(self) -> None:
         initiator = AsyncMock(spec=CallInitiator)
         with patch(
-            "call_bot.features.trainee.dialog.windows.contact_card.logger"
+            "call_bot.features.trainee.dialog.windows.contact_card_actions.logger"
         ) as mock_logger:
             await on_call_impl(
                 sip_line=None,
@@ -818,7 +818,7 @@ class TestContactCardButtonText:
             telegram_id=111,
         )
 
-        assert result["call_btn_text"] == ManagerTemplates.btn_call()
+        assert result["call_btn_text"] == ContactCardTemplates.btn_call()
 
     @pytest.mark.asyncio
     async def test_initial_after_retry_shows_retry_text(self) -> None:
@@ -836,7 +836,7 @@ class TestContactCardButtonText:
             telegram_id=111,
         )
 
-        assert result["call_btn_text"] == ManagerTemplates.btn_retry_call()
+        assert result["call_btn_text"] == ContactCardTemplates.btn_retry_call()
 
     @pytest.mark.asyncio
     async def test_done_state_has_empty_btn_text(self) -> None:
@@ -897,7 +897,9 @@ class TestOnCancelCall:
     @pytest.mark.asyncio
     async def test_cancel_clears_batch_entry(self) -> None:
         """on_cancel_call removes call_initiated_at from batch entry."""
-        from call_bot.features.trainee.dialog.windows.contact_card import on_cancel_call
+        from call_bot.features.trainee.dialog.windows.contact_card_actions import (
+            on_cancel_call,
+        )
 
         batch: list[BatchEntry] = [
             {
@@ -914,7 +916,7 @@ class TestOnCancelCall:
         dialog_manager.switch_to = AsyncMock()
 
         with patch(
-            "call_bot.features.trainee.dialog.windows.contact_card.cancel_poller"
+            "call_bot.features.trainee.dialog.windows.contact_card_actions.cancel_poller"
         ) as mock_cancel:
             await on_cancel_call(MagicMock(), MagicMock(), dialog_manager)
 
@@ -926,7 +928,9 @@ class TestOnCancelCall:
     @pytest.mark.asyncio
     async def test_cancel_without_fsm_context(self) -> None:
         """on_cancel_call works when FSMContext not in middleware_data (bg.update)."""
-        from call_bot.features.trainee.dialog.windows.contact_card import on_cancel_call
+        from call_bot.features.trainee.dialog.windows.contact_card_actions import (
+            on_cancel_call,
+        )
 
         batch: list[BatchEntry] = [
             {
@@ -941,7 +945,7 @@ class TestOnCancelCall:
         dialog_manager.switch_to = AsyncMock()
 
         with patch(
-            "call_bot.features.trainee.dialog.windows.contact_card.cancel_poller"
+            "call_bot.features.trainee.dialog.windows.contact_card_actions.cancel_poller"
         ):
             await on_cancel_call(MagicMock(), MagicMock(), dialog_manager)
 

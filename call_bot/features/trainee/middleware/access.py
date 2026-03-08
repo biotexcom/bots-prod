@@ -20,7 +20,7 @@ from cachetools import TTLCache
 from dishka import AsyncContainer
 from dishka.integrations.aiogram import CONTAINER_NAME
 
-from call_bot.features.trainee.templates import ManagerTemplates
+from call_bot.features.trainee.templates import AccessTemplates
 from call_bot.repositories.protocols import ManagerAuthChecker
 
 logger = structlog.get_logger(__name__)
@@ -67,7 +67,7 @@ class ManagerAccessMiddleware(BaseMiddleware):
             if user is None:
                 return None
             if user.id in self._denied:
-                text = ManagerTemplates.no_access()
+                text = AccessTemplates.no_access()
                 await self._deny(user.id, event, text, "cached_denial")
                 return None
             return await handler(event, data)
@@ -87,11 +87,11 @@ class ManagerAccessMiddleware(BaseMiddleware):
             manager = await reader.get_by_telegram_id(user_id)
 
         if manager is None:
-            await self._deny(user_id, event, ManagerTemplates.no_access(), "not_found")
+            await self._deny(user_id, event, AccessTemplates.no_access(), "not_found")
             return None
 
         if not manager.is_active:
-            text = ManagerTemplates.deactivated()
+            text = AccessTemplates.deactivated()
             await self._deny(user_id, event, text, "deactivated")
             return None
 

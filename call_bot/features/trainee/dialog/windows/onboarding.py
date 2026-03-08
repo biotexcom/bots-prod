@@ -7,7 +7,7 @@ from aiogram_dialog.widgets.kbd import Button
 from aiogram_dialog.widgets.text import Format
 
 from call_bot.features.trainee.states import ManagerSG
-from call_bot.features.trainee.templates import ManagerTemplates
+from call_bot.features.trainee.templates import OnboardingTemplates
 from call_bot.models.manager import Manager
 
 logger = structlog.get_logger(__name__)
@@ -30,8 +30,8 @@ async def onboarding_getter(
 
     logger.info("onboarding_shown")
     return {
-        "instruction": ManagerTemplates.help_instruction(),
-        "btn_understood": ManagerTemplates.btn_understood(),
+        "instruction": OnboardingTemplates.help_instruction(),
+        "btn_understood": OnboardingTemplates.btn_understood(),
     }
 
 

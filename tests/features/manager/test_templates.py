@@ -2,16 +2,21 @@
 
 import pytest
 
-from call_bot.features.trainee.templates import ManagerTemplates
+from call_bot.features.trainee.templates import (
+    AccessTemplates,
+    BatchListTemplates,
+    ContactCardTemplates,
+    OnboardingTemplates,
+)
 from libs.i18n import _lang_var
 
 
-class TestManagerTemplates:
+class TestAccessTemplates:
     @pytest.mark.parametrize("lang", ["ru", "uz"])
     def test_no_access(self, lang: str) -> None:
         token = _lang_var.set(lang)
         try:
-            result = ManagerTemplates.no_access()
+            result = AccessTemplates.no_access()
         finally:
             _lang_var.reset(token)
         assert isinstance(result, str)
@@ -21,7 +26,7 @@ class TestManagerTemplates:
     def test_deactivated(self, lang: str) -> None:
         token = _lang_var.set(lang)
         try:
-            result = ManagerTemplates.deactivated()
+            result = AccessTemplates.deactivated()
         finally:
             _lang_var.reset(token)
         assert isinstance(result, str)
@@ -31,17 +36,19 @@ class TestManagerTemplates:
     def test_text_only(self, lang: str) -> None:
         token = _lang_var.set(lang)
         try:
-            result = ManagerTemplates.text_only()
+            result = AccessTemplates.text_only()
         finally:
             _lang_var.reset(token)
         assert isinstance(result, str)
         assert len(result) > 0
 
+
+class TestBatchListTemplates:
     @pytest.mark.parametrize("lang", ["ru", "uz"])
     def test_batch_header(self, lang: str) -> None:
         token = _lang_var.set(lang)
         try:
-            result = ManagerTemplates.batch_header(count=10, processed=3)
+            result = BatchListTemplates.batch_header(count=10, processed=3)
         finally:
             _lang_var.reset(token)
         assert "3" in result
@@ -51,17 +58,19 @@ class TestManagerTemplates:
     def test_batch_empty(self, lang: str) -> None:
         token = _lang_var.set(lang)
         try:
-            result = ManagerTemplates.batch_empty()
+            result = BatchListTemplates.batch_empty()
         finally:
             _lang_var.reset(token)
         assert isinstance(result, str)
         assert len(result) > 0
 
+
+class TestContactCardTemplates:
     @pytest.mark.parametrize("lang", ["ru", "uz"])
     def test_contact_card_minimal(self, lang: str) -> None:
         token = _lang_var.set(lang)
         try:
-            result = ManagerTemplates.contact_card(
+            result = ContactCardTemplates.contact_card(
                 phone="+998901234567",
                 name=None,
                 city=None,
@@ -80,7 +89,7 @@ class TestManagerTemplates:
     def test_contact_card_full(self, lang: str) -> None:
         token = _lang_var.set(lang)
         try:
-            result = ManagerTemplates.contact_card(
+            result = ContactCardTemplates.contact_card(
                 phone="+998901234567",
                 name="Anna",
                 city="Tashkent",
@@ -100,7 +109,7 @@ class TestManagerTemplates:
     def test_call_initiated(self, lang: str) -> None:
         token = _lang_var.set(lang)
         try:
-            result = ManagerTemplates.call_initiated()
+            result = ContactCardTemplates.call_initiated()
         finally:
             _lang_var.reset(token)
         assert isinstance(result, str)
@@ -110,72 +119,78 @@ class TestManagerTemplates:
     def test_call_error_no_sip(self, lang: str) -> None:
         token = _lang_var.set(lang)
         try:
-            result = ManagerTemplates.call_error_no_sip()
+            result = ContactCardTemplates.call_error_no_sip()
         finally:
             _lang_var.reset(token)
         assert isinstance(result, str)
         assert len(result) > 0
 
+
+class TestOnboardingTemplates:
     @pytest.mark.parametrize("lang", ["ru", "uz"])
     def test_help_instruction(self, lang: str) -> None:
         token = _lang_var.set(lang)
         try:
-            result = ManagerTemplates.help_instruction()
+            result = OnboardingTemplates.help_instruction()
         finally:
             _lang_var.reset(token)
         assert isinstance(result, str)
         assert "1." in result
-        assert "📞" in result
+        assert "\U0001f4de" in result
 
 
 class TestStatusIcon:
     def test_none_returns_white_square(self) -> None:
-        assert ManagerTemplates.status_icon(None) == "\u2b1c"
+        assert BatchListTemplates.status_icon(None) == "\u2b1c"
 
     def test_answer_returns_check(self) -> None:
-        assert ManagerTemplates.status_icon("ANSWER") == "\u2705"
+        assert BatchListTemplates.status_icon("ANSWER") == "\u2705"
 
     def test_busy_retry_0_returns_retry(self) -> None:
-        assert ManagerTemplates.status_icon("BUSY", retry_count=0) == "\U0001f504"
+        assert BatchListTemplates.status_icon("BUSY", retry_count=0) == "\U0001f504"
 
     def test_noanswer_retry_0_returns_retry(self) -> None:
-        assert ManagerTemplates.status_icon("NOANSWER", retry_count=0) == "\U0001f504"
+        assert BatchListTemplates.status_icon("NOANSWER", retry_count=0) == "\U0001f504"
 
     def test_unknown_returns_phone_off(self) -> None:
-        assert ManagerTemplates.status_icon("something_else") == "\U0001f4f5"
+        assert BatchListTemplates.status_icon("something_else") == "\U0001f4f5"
 
 
 class TestCallResultTemplates:
     def test_call_result_reached_with_seconds(self) -> None:
-        text = ManagerTemplates.call_result_reached(seconds_talk=9)
+        text = ContactCardTemplates.call_result_reached(seconds_talk=9)
         assert "9" in text
 
     def test_call_result_reached_zero_seconds(self) -> None:
-        text = ManagerTemplates.call_result_reached(seconds_talk=0)
+        text = ContactCardTemplates.call_result_reached(seconds_talk=0)
         assert text  # non-empty
 
     def test_call_result_busy(self) -> None:
-        text = ManagerTemplates.call_result_busy()
+        text = ContactCardTemplates.call_result_busy()
         assert text  # non-empty
 
     def test_call_result_no_answer(self) -> None:
-        text = ManagerTemplates.call_result_no_answer()
+        text = ContactCardTemplates.call_result_no_answer()
         assert text  # non-empty
 
     def test_call_result_fail(self) -> None:
-        text = ManagerTemplates.call_result_fail()
+        text = ContactCardTemplates.call_result_fail()
         assert text  # non-empty
 
     def test_call_result_unknown(self) -> None:
-        text = ManagerTemplates.call_result_unknown()
+        text = ContactCardTemplates.call_result_unknown()
         assert text  # non-empty
 
     def test_call_result_text_answer(self) -> None:
-        text = ManagerTemplates.call_result_text(unitalk_state="ANSWER", seconds_talk=9)
+        text = ContactCardTemplates.call_result_text(
+            unitalk_state="ANSWER", seconds_talk=9
+        )
         assert "9" in text
 
     def test_call_result_text_busy(self) -> None:
-        text = ManagerTemplates.call_result_text(unitalk_state="BUSY", seconds_talk=0)
+        text = ContactCardTemplates.call_result_text(
+            unitalk_state="BUSY", seconds_talk=0
+        )
         assert text
 
 
@@ -186,7 +201,7 @@ class TestPhase25Templates:
     def test_start_blocked(self, lang: str) -> None:
         token = _lang_var.set(lang)
         try:
-            result = ManagerTemplates.start_blocked()
+            result = AccessTemplates.start_blocked()
         finally:
             _lang_var.reset(token)
         assert isinstance(result, str)
@@ -196,7 +211,7 @@ class TestPhase25Templates:
     def test_call_in_progress(self, lang: str) -> None:
         token = _lang_var.set(lang)
         try:
-            result = ManagerTemplates.call_in_progress()
+            result = ContactCardTemplates.call_in_progress()
         finally:
             _lang_var.reset(token)
         assert isinstance(result, str)
@@ -206,7 +221,7 @@ class TestPhase25Templates:
     def test_contact_not_found(self, lang: str) -> None:
         token = _lang_var.set(lang)
         try:
-            result = ManagerTemplates.contact_not_found()
+            result = ContactCardTemplates.contact_not_found()
         finally:
             _lang_var.reset(token)
         assert isinstance(result, str)
@@ -216,7 +231,7 @@ class TestPhase25Templates:
     def test_btn_understood(self, lang: str) -> None:
         token = _lang_var.set(lang)
         try:
-            result = ManagerTemplates.btn_understood()
+            result = OnboardingTemplates.btn_understood()
         finally:
             _lang_var.reset(token)
         assert isinstance(result, str)
@@ -225,6 +240,6 @@ class TestPhase25Templates:
 
 class TestBtnNewBatch:
     def test_returns_string(self) -> None:
-        result = ManagerTemplates.btn_new_batch()
+        result = BatchListTemplates.btn_new_batch()
         assert isinstance(result, str)
         assert len(result) > 0

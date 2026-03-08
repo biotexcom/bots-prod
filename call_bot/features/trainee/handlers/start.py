@@ -10,7 +10,7 @@ from aiogram.types import Message
 from aiogram_dialog import DialogManager, StartMode
 
 from call_bot.features.trainee.states import ManagerSG
-from call_bot.features.trainee.templates import ManagerTemplates
+from call_bot.features.trainee.templates import AccessTemplates
 
 logger = structlog.get_logger(__name__)
 
@@ -49,7 +49,7 @@ def create_start_router() -> Router:
                     telegram_id=telegram_id,
                     elapsed=elapsed,
                 )
-                await message.answer(ManagerTemplates.start_blocked())
+                await message.answer(AccessTemplates.start_blocked())
                 return
             # Timeout expired -- clear stale call
             logger.info(

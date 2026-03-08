@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from call_bot.common.active_pollers import cancel_poller, get_active_pollers
+from call_bot.errors import UnitalkError
 from call_bot.services.call_poller import CallPollerService
 from call_bot.webhook.models import HistoryCallEntry
 
@@ -228,7 +229,7 @@ async def test_poll_continues_on_history_error(
         state="ANSWER", seconds_full_time=30, seconds_talk=20,
     )
     history.get_call_history.side_effect = [
-        Exception("API down"),
+        UnitalkError("API down"),
         [final],
     ]
 
@@ -327,7 +328,7 @@ async def test_poll_notifies_error_topic_on_history_failure(
         state="ANSWER", seconds_full_time=30, seconds_talk=20,
     )
     history.get_call_history.side_effect = [
-        Exception("API down"),
+        UnitalkError("API down"),
         [final],
     ]
 

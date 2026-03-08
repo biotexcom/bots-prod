@@ -1,6 +1,6 @@
 """Tests for retry call handler."""
 
-from call_bot.features.trainee.dialog.windows.contact_card import on_retry_impl
+from call_bot.features.trainee.dialog.windows.contact_card_actions import on_retry_impl
 from call_bot.features.trainee.types import BatchEntry
 
 
