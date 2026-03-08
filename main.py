@@ -1,7 +1,6 @@
 """Call-bot entry point — wires all components and starts polling."""
 
 import asyncio
-import os
 
 import structlog
 from aiogram import Bot, Dispatcher
@@ -41,8 +40,8 @@ def create_dp(storage: BaseStorage) -> Dispatcher:
 
 async def main() -> None:
     """Initialize and start the bot with webhook server."""
-    setup_logging(json_logs=not os.getenv("DEBUG"))
     settings = get_settings()
+    setup_logging(json_logs=not settings.debug)
     logger.info("bot_starting")
 
     container = make_async_container(*get_all_providers())
