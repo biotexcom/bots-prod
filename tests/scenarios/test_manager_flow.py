@@ -29,6 +29,7 @@ from call_bot.repositories.protocols import (
     ManagerRoleReader,
 )
 from call_bot.services.batch_service import BatchService
+from call_bot.services.call_poller import CallPollerService
 from call_bot.services.protocols import (
     BatchFetcher,
     CallInitiator,
@@ -37,7 +38,6 @@ from call_bot.services.protocols import (
 )
 from call_bot.services.webhook_result_store import CallResult, WebhookResultStore
 from main import create_dp
-from call_bot.services.call_poller import CallPollerService
 from tests.mock_server import MockTelegramBot
 
 DEFAULT_USER_ID = 123456789
@@ -707,6 +707,7 @@ class TestManagerStrictScenarios:
             bot.assert_last_bot_message_has_NO_button("Позвонить")
             bot.assert_last_bot_message_has_NO_button("Перезвонить")
             bot.assert_last_bot_message_has_NO_button("К списку")
+            bot.assert_last_bot_message_has_button("❗❗❗ Сбросить ожидание")
 
     @pytest.mark.asyncio
     async def test_answer_result(
@@ -1147,3 +1148,129 @@ class TestManagerStartReEntry:
             messages = bot.get_bot_messages()
             texts = [m.text for m in messages if m.text]
             assert any("звонок" in t.lower() for t in texts[-3:])
+
+
+class TestManagerCancelCallScenarios:
+    """Phase 34: cancel button + polling fallback scenarios."""
+
+    @pytest.mark.asyncio
+    async def test_cancel_returns_to_initial(
+        self,
+        dp: Dispatcher,
+        holder: MockHolder,
+    ) -> None:
+        """Cancel during CALLING -> back to INITIAL with call button."""
+        contact = _make_contact(1, "+79001111111", "Anna")
+        holder.batch_service.get_batch.return_value = [contact]
+        holder.contact_reader.get_by_id.return_value = contact
+
+        async with MockTelegramBot(dp) as bot:
+            await bot.send_message("/start")
+            await bot.click_button_by_text("Понятно")
+            await bot.click_button_by_text("⬜ 1")
+            await bot.click_button_by_text("Позвонить")
+
+            # CALLING state — cancel button visible
+            last = bot.get_last_bot_message()
+            assert last is not None
+            assert last.text is not None
+            assert "Звонок идёт" in last.text
+            bot.assert_last_bot_message_has_button("❗❗❗ Сбросить ожидание")
+
+            # Click cancel
+            await bot.click_button_by_text("❗❗❗ Сбросить ожидание")
+
+            # Back to INITIAL — call button visible, no cancel
+            last = bot.get_last_bot_message()
+            assert last is not None
+            assert last.text is not None
+            bot.assert_last_bot_message_has_button("Позвонить")
+            bot.assert_last_bot_message_has_button("К списку")
+            bot.assert_last_bot_message_has_NO_button("❗❗❗ Сбросить ожидание")
+
+    @pytest.mark.asyncio
+    async def test_cancel_after_retry_shows_retry_button(
+        self,
+        dp: Dispatcher,
+        holder: MockHolder,
+    ) -> None:
+        """NOANSWER -> retry -> CALLING -> cancel -> shows 'Перезвонить'."""
+        contact = _make_contact(1, "+79001111111", "Anna")
+        holder.batch_service.get_batch.return_value = [contact]
+        holder.contact_reader.get_by_id.return_value = contact
+
+        call_count = 0
+
+        async def _consume(telegram_id: int) -> dict[int, CallResult]:
+            nonlocal call_count
+            call_count += 1
+            if call_count == 3:
+                return {1: CallResult(unitalk_state="NOANSWER", seconds_talk=0)}
+            return {}
+
+        holder.result_store.consume_results.side_effect = _consume
+
+        async with MockTelegramBot(dp) as bot:
+            await bot.send_message("/start")
+            await bot.click_button_by_text("Понятно")
+            await bot.click_button_by_text("⬜ 1")
+            await bot.click_button_by_text("Позвонить")
+
+            # NOANSWER — retry button visible
+            bot.assert_last_bot_message_has_button("Перезвонить")
+
+            # Reset consume to return empty (retry call in progress)
+            holder.result_store.consume_results.side_effect = None
+            holder.result_store.consume_results.return_value = {}
+
+            # Retry — immediately goes to CALLING
+            await bot.click_button_by_text("Перезвонить")
+
+            last = bot.get_last_bot_message()
+            assert last is not None
+            assert last.text is not None
+            assert "Звонок идёт" in last.text
+            bot.assert_last_bot_message_has_button("❗❗❗ Сбросить ожидание")
+
+            # Cancel -> back to INITIAL with retry text
+            await bot.click_button_by_text("❗❗❗ Сбросить ожидание")
+
+            last = bot.get_last_bot_message()
+            assert last is not None
+            bot.assert_last_bot_message_has_button("Перезвонить")
+            bot.assert_last_bot_message_has_button("К списку")
+            bot.assert_last_bot_message_has_NO_button("❗❗❗ Сбросить ожидание")
+
+    @pytest.mark.asyncio
+    async def test_cancel_unblocks_start(
+        self,
+        dp: Dispatcher,
+        holder: MockHolder,
+    ) -> None:
+        """Cancel clears call_initiated_at -> /start no longer blocked."""
+        contact = _make_contact(1, "+79001111111", "Anna")
+        holder.batch_service.get_batch.return_value = [contact]
+        holder.contact_reader.get_by_id.return_value = contact
+
+        async with MockTelegramBot(dp) as bot:
+            await bot.send_message("/start")
+            await bot.click_button_by_text("Понятно")
+            await bot.click_button_by_text("⬜ 1")
+            await bot.click_button_by_text("Позвонить")
+
+            # CALLING state — /start should be blocked
+            await bot.send_message("/start")
+            messages = bot.get_bot_messages()
+            texts = [m.text for m in messages if m.text]
+            assert any("звонок" in t.lower() for t in texts[-3:])
+
+            # Cancel -> clears call protection
+            await bot.click_button_by_text("❗❗❗ Сбросить ожидание")
+
+            # /start should work now (restarts dialog)
+            await bot.send_message("/start")
+            last = bot.get_last_bot_message()
+            assert last is not None
+            assert last.text is not None
+            # Should show onboarding or batch — not blocked
+            bot.assert_last_bot_message_has_button("Понятно")
