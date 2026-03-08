@@ -7,7 +7,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery
 from aiogram_dialog import DialogManager
 from aiogram_dialog.widgets.kbd import Button, SwitchTo
-from aiogram_dialog.widgets.text import Const, Format
+from aiogram_dialog.widgets.text import Format
 from dishka.integrations.aiogram_dialog import FromDishka, inject
 from redis.exceptions import RedisError
 
@@ -75,6 +75,9 @@ async def contact_card_getter_impl(
             "show_back": True,
             "show_cancel": False,
             "call_btn_text": "",
+            "cancel_btn_text": ManagerTemplates.btn_reset_waiting(),
+            "retry_btn_text": ManagerTemplates.btn_retry_call(),
+            "back_btn_text": ManagerTemplates.btn_back(),
         }
 
     # Merge pending webhook results
@@ -136,6 +139,9 @@ async def contact_card_getter_impl(
             "show_cancel": False,
             "result_text": result_text,
             "call_btn_text": "",
+            "cancel_btn_text": ManagerTemplates.btn_reset_waiting(),
+            "retry_btn_text": ManagerTemplates.btn_retry_call(),
+            "back_btn_text": ManagerTemplates.btn_back(),
         }
 
     # ERROR state (SIP error written by on_call, no webhook result yet)
@@ -162,6 +168,9 @@ async def contact_card_getter_impl(
             "show_back": True,
             "show_cancel": False,
             "call_btn_text": btn_text,
+            "cancel_btn_text": ManagerTemplates.btn_reset_waiting(),
+            "retry_btn_text": ManagerTemplates.btn_retry_call(),
+            "back_btn_text": ManagerTemplates.btn_back(),
         }
 
     # CALLING state (call_initiated_at set, waiting for result)
@@ -187,6 +196,9 @@ async def contact_card_getter_impl(
             "show_cancel": True,
             "calling_text": ManagerTemplates.call_in_progress(),
             "call_btn_text": "",
+            "cancel_btn_text": ManagerTemplates.btn_reset_waiting(),
+            "retry_btn_text": ManagerTemplates.btn_retry_call(),
+            "back_btn_text": ManagerTemplates.btn_back(),
         }
 
     # INITIAL state -- show call button
@@ -207,6 +219,9 @@ async def contact_card_getter_impl(
         "show_back": True,
         "show_cancel": False,
         "call_btn_text": btn_text,
+        "cancel_btn_text": ManagerTemplates.btn_reset_waiting(),
+        "retry_btn_text": ManagerTemplates.btn_retry_call(),
+        "back_btn_text": ManagerTemplates.btn_back(),
     }
 
 
@@ -474,7 +489,7 @@ async def on_cancel_call(
 
 
 CANCEL_BUTTON = Button(
-    text=Const(ManagerTemplates.btn_reset_waiting()),
+    text=Format("{cancel_btn_text}"),
     id="cancel_call",
     on_click=on_cancel_call,
     when="show_cancel",
@@ -488,14 +503,14 @@ CALL_BUTTON = Button(
 )
 
 RETRY_BUTTON = Button(
-    text=Const(ManagerTemplates.btn_retry_call()),
+    text=Format("{retry_btn_text}"),
     id="retry_call",
     on_click=on_retry,
     when="show_retry",
 )
 
 BACK_BUTTON = SwitchTo(
-    text=Const(ManagerTemplates.btn_back()),
+    text=Format("{back_btn_text}"),
     id="to_batch_list",
     state=ManagerSG.batch_list,
     when="show_back",

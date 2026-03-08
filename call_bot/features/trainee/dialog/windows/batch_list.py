@@ -8,7 +8,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery
 from aiogram_dialog import DialogManager
 from aiogram_dialog.widgets.kbd import Button, Group, Select
-from aiogram_dialog.widgets.text import Const, Format
+from aiogram_dialog.widgets.text import Format
 from dishka.integrations.aiogram_dialog import FromDishka, inject
 from redis.exceptions import RedisError
 
@@ -43,6 +43,7 @@ def _empty_batch() -> BatchListData:
         "count": 0,
         "is_empty": True,
         "all_processed": False,
+        "new_batch_btn_text": ManagerTemplates.btn_new_batch(),
         "batch_empty": ManagerTemplates.batch_empty(),
     }
 
@@ -123,6 +124,7 @@ async def batch_list_getter_impl(
         "count": len(items),
         "is_empty": False,
         "all_processed": all_processed,
+        "new_batch_btn_text": ManagerTemplates.btn_new_batch(),
         "batch_header": ManagerTemplates.batch_header(
             count=len(items), processed=processed
         ),
@@ -225,7 +227,7 @@ _contact_select: Select[dict[str, object]] = Select(
 batch_list_select = Group(_contact_select, width=3)
 
 NEW_BATCH_BUTTON = Button(
-    text=Const(ManagerTemplates.btn_new_batch()),
+    text=Format("{new_batch_btn_text}"),
     id="new_batch",
     on_click=on_new_batch,
     when="all_processed",

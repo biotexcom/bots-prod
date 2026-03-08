@@ -24,6 +24,13 @@ class LangMiddleware(BaseMiddleware):
         user = data.get("event_from_user")
         code = getattr(user, "language_code", None) or ""
         lang = "uz" if code.startswith("uz") else "ru"
+        user_id = getattr(user, "id", None)
+        logger.info(
+            "lang_detected",
+            user_id=user_id,
+            telegram_lang=code,
+            resolved_lang=lang,
+        )
         token = _lang_var.set(lang)
         try:
             return await handler(event, data)

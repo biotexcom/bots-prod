@@ -48,20 +48,32 @@ class TestSetupBotInfo:
         assert mock_bot.set_my_name.call_args[0][0] == "Call Bot"
 
     @pytest.mark.asyncio
-    async def test_sets_description(self) -> None:
-        from libs.bot_info import setup_bot_info
+    async def test_sets_description_both_languages(self) -> None:
+        from libs.bot_info import BotDescriptionTemplates, setup_bot_info
 
         mock_bot = AsyncMock()
         await setup_bot_info(mock_bot)
-        mock_bot.set_my_description.assert_called_once()
+        assert mock_bot.set_my_description.call_count == 2
+        mock_bot.set_my_description.assert_any_call(
+            BotDescriptionTemplates.bot_description_ru()
+        )
+        mock_bot.set_my_description.assert_any_call(
+            BotDescriptionTemplates.bot_description_uz(), language_code="uz"
+        )
 
     @pytest.mark.asyncio
-    async def test_sets_short_description(self) -> None:
-        from libs.bot_info import setup_bot_info
+    async def test_sets_short_description_both_languages(self) -> None:
+        from libs.bot_info import BotDescriptionTemplates, setup_bot_info
 
         mock_bot = AsyncMock()
         await setup_bot_info(mock_bot)
-        mock_bot.set_my_short_description.assert_called_once()
+        assert mock_bot.set_my_short_description.call_count == 2
+        mock_bot.set_my_short_description.assert_any_call(
+            BotDescriptionTemplates.short_description_ru()
+        )
+        mock_bot.set_my_short_description.assert_any_call(
+            BotDescriptionTemplates.short_description_uz(), language_code="uz"
+        )
 
     @pytest.mark.asyncio
     async def test_deletes_commands(self) -> None:

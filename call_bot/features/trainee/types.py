@@ -26,6 +26,9 @@ class ContactCardData(TypedDict):
     show_back: bool
     show_cancel: bool
     call_btn_text: str
+    cancel_btn_text: str
+    retry_btn_text: str
+    back_btn_text: str
     result_text: NotRequired[str]
     calling_text: NotRequired[str]
 
@@ -37,5 +40,6 @@ class BatchListData(TypedDict):
     count: int
     is_empty: bool
     all_processed: bool
+    new_batch_btn_text: str
     batch_header: NotRequired[str]
     batch_empty: NotRequired[str]
