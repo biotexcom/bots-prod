@@ -72,7 +72,12 @@ call_bot/
     trainee/                     # Trainee private chat (Phase 14)
       __init__.py                # setup() → Router + F.chat.type==PRIVATE + ManagerAccessMW + Dialog
       states.py                  # ManagerSG (onboarding, batch_list, contact_card)
-      templates.py               # ManagerTemplates — access + filter + dialog + start + onboarding + call results
+      templates/
+        __init__.py              # Re-exports AccessTemplates, BatchListTemplates, ContactCardTemplates, OnboardingTemplates
+        access.py                # AccessTemplates — no_access, deactivated, text_only, start_blocked
+        batch_list.py            # BatchListTemplates — batch_header, batch_empty, status_icon, btn_new_batch
+        contact_card.py          # ContactCardTemplates — contact_card, call results, call errors, buttons
+        onboarding.py            # OnboardingTemplates — help_instruction, btn_understood
       types.py                   # BatchEntry(TypedDict) — typed FSM batch structure
       middleware/
         access.py                # ManagerAccessMiddleware(ManagerAuthChecker) + TTLCache (на родителе)
@@ -85,7 +90,9 @@ call_bot/
         windows/
           onboarding.py          # onboarding window: instruction + "Понятно" button → switch to batch_list
           batch_list.py          # batch list getter (BatchFetcher, ManagerRoleReader, WebhookResultConsumer) + BatchEntry
-          contact_card.py        # contact card getter (ContactByIdReader, WebhookResultConsumer) + BatchEntry + call flow state machine
+          helpers.py             # find_batch_entry() + merge_webhook_results() — shared by batch_list and contact_card
+          contact_card.py        # contact card getter + _base_card() + widget constants
+          contact_card_actions.py # on_call/on_retry/on_cancel_call handlers (extracted from contact_card.py)
     topic/                       # setup() -> Router with TopicAccessMiddleware + ContentFilterMiddleware(rules) + sub-routers
       states.py                  # TopicSG (waiting_csv, waiting_manager_id, waiting_passport_photo, waiting_pseudonym, waiting_email)
       callbacks.py               # TopicMenuCallback(CallbackData), ManagerActionCallback(CallbackData)
