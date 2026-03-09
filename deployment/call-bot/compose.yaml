@@ -66,6 +66,7 @@ services:
       - caddy_data:/data
       - caddy_config:/config
     environment:
+      DOMAIN: ${DOMAIN}
       DUCKDNS_API_TOKEN: ${DUCKDNS_API_TOKEN}
     depends_on:
       bot:
