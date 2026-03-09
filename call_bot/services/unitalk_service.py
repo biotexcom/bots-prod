@@ -147,7 +147,7 @@ class UnitalkService:
         logger.info("unitalk_history_request", date_from=date_from)
 
         response = await self._client.post(
-            f"{self._api_url}/api/history/get",
+            f"{self._api_url}/history/get",
             json={
                 "dateFrom": date_from,
                 "dateTo": date_to,

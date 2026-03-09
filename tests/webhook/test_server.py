@@ -37,7 +37,7 @@ class TestCreateWebhookApp:
             assert resp.status == 200
 
     @pytest.mark.asyncio
-    async def test_no_health_endpoint(self) -> None:
+    async def test_health_endpoint(self) -> None:
         app = create_webhook_app(
             webhook_secret="secret",
             bot=MagicMock(),
@@ -47,4 +47,4 @@ class TestCreateWebhookApp:
         )
         async with TestClient(TestServer(app)) as client:
             resp = await client.get("/health")
-            assert resp.status == 404
+            assert resp.status == 200
