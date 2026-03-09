@@ -1,0 +1,175 @@
+# ===========================================
+# Call Bot — CI/CD Pipeline
+# ===========================================
+#
+# Trigger: push to main, or manual dispatch
+# Pipeline: build image → push to GHCR → deploy to EC2
+#
+# Required GitHub Secrets:
+#   EC2_HOST, EC2_USER, EC2_SSH_KEY     — SSH access to EC2
+#   BOT_TOKEN                           — Telegram bot
+#   SUPABASE_URL, SUPABASE_KEY          — database
+#   OWNER_GROUP_ID, OWNER_THREAD_ID     — admin group
+#   ERROR_TOPIC_ID                      — error notifications
+#   REDIS_URL                           — Upstash Redis
+#   UNITALK_API_URL, UNITALK_API_TOKEN  — telephony
+#   UNITALK_WEBHOOK_SECRET, SIP_LINE    — telephony
+#   AWS_TEXTRACT_ACCESS_KEY_ID          — OCR
+#   AWS_TEXTRACT_SECRET_ACCESS_KEY      — OCR
+#   GEMINI_API_KEY                      — AI
+#   DOMAIN, DUCKDNS_API_TOKEN           — SSL / DNS
+
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Prevent parallel deployments — queue, don't cancel
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  # -----------------------------------------
+  # Build Docker image and push to GHCR
+  # -----------------------------------------
+  build-and-push:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+      attestations: write
+      id-token: write
+    outputs:
+      image-digest: ${{ steps.push.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=raw,value=latest
+            type=sha,prefix=
+
+      - id: push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deployment/call-bot/Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=registry,ref=ghcr.io/${{ github.repository }}:cache
+          cache-to: type=registry,ref=ghcr.io/${{ github.repository }}:cache,mode=max
+
+      # Cryptographic proof that this image was built in this CI pipeline (SLSA Level 2)
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ghcr.io/${{ github.repository }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+
+  # -----------------------------------------
+  # Deploy to EC2 via SSH
+  # -----------------------------------------
+  deploy:
+    needs: build-and-push
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            deployment/call-bot
+
+      - name: Copy deployment files to EC2
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          source: deployment/call-bot/compose.yaml,deployment/call-bot/Caddyfile
+          target: /opt/bots-prod
+          strip_components: 2
+
+      - name: Deploy
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            cd /opt/bots-prod
+
+            # Generate .env from GitHub Secrets
+            cat > .env << 'ENVEOF'
+            DEBUG=False
+            BOT_TOKEN=${{ secrets.BOT_TOKEN }}
+            SUPABASE_URL=${{ secrets.SUPABASE_URL }}
+            SUPABASE_KEY=${{ secrets.SUPABASE_KEY }}
+            OWNER_GROUP_ID=${{ secrets.OWNER_GROUP_ID }}
+            OWNER_THREAD_ID=${{ secrets.OWNER_THREAD_ID }}
+            ERROR_TOPIC_ID=${{ secrets.ERROR_TOPIC_ID }}
+            REDIS_URL=${{ secrets.REDIS_URL }}
+            UNITALK_API_URL=${{ secrets.UNITALK_API_URL }}
+            UNITALK_API_TOKEN=${{ secrets.UNITALK_API_TOKEN }}
+            UNITALK_WEBHOOK_SECRET=${{ secrets.UNITALK_WEBHOOK_SECRET }}
+            SIP_LINE=${{ secrets.SIP_LINE }}
+            WEBHOOK_PORT=8080
+            AWS_TEXTRACT_ACCESS_KEY_ID=${{ secrets.AWS_TEXTRACT_ACCESS_KEY_ID }}
+            AWS_TEXTRACT_SECRET_ACCESS_KEY=${{ secrets.AWS_TEXTRACT_SECRET_ACCESS_KEY }}
+            AWS_TEXTRACT_REGION_NAME=eu-central-1
+            GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }}
+            DOMAIN=${{ secrets.DOMAIN }}
+            DUCKDNS_API_TOKEN=${{ secrets.DUCKDNS_API_TOKEN }}
+            ENVEOF
+
+            # Login to GHCR and pull latest image
+            echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+            docker compose pull
+
+            # Deploy (recreates only changed containers)
+            docker compose up -d
+
+            # Cleanup old images
+            docker image prune -f
+
+      - name: Health check
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            cd /opt/bots-prod
+
+            # Wait for bot container to become healthy (max 60s)
+            for i in $(seq 1 12); do
+              STATUS=$(docker compose ps bot --format '{{.Health}}' 2>/dev/null || echo "unknown")
+              if [ "$STATUS" = "healthy" ]; then
+                echo "Bot is healthy"
+                exit 0
+              fi
+              echo "Waiting for bot... ($i/12, status: $STATUS)"
+              sleep 5
+            done
+
+            echo "ERROR: Bot did not become healthy within 60s"
+            docker compose logs bot --tail 50
+            exit 1
