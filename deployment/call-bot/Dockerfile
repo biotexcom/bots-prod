@@ -4,11 +4,16 @@ ARG PYTHON_VERSION=3.13
 ARG UV_VERSION=0.7.12
 
 # ===========================================
+# Stage 0: UV binary
+# ===========================================
+FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv
+
+# ===========================================
 # Stage 1: Builder — install dependencies
 # ===========================================
 FROM python:${PYTHON_VERSION}-slim AS build
 
-COPY --from=ghcr.io/astral-sh/uv:${UV_VERSION} /uv /uvx /bin/
+COPY --from=uv /uv /uvx /bin/
 
 WORKDIR /app
 
