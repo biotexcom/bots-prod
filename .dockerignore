@@ -1,0 +1,48 @@
+# Version control
+.git
+.gitignore
+
+# Python artifacts
+__pycache__
+*.pyc
+*.pyo
+*.egg-info
+dist
+build
+.venv
+
+# Testing
+tests
+.pytest_cache
+.hypothesis
+
+# IDE
+.idea
+.vscode
+
+# Environment & secrets
+.env
+.env.*
+
+# Documentation & plans
+docs
+*.md
+
+# Docker (prevent recursive inclusion)
+deployment
+Dockerfile*
+docker-compose*
+.dockerignore
+
+# CI/CD & tooling
+.github
+.claude
+.ruff_cache
+.mypy_cache
+
+# DB migrations (managed separately)
+db
+supabase
+
+# Dev files
+test_contacts.csv

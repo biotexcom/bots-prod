@@ -28,7 +28,13 @@ def create_webhook_app(
     app["result_store"] = result_store
     app["settings"] = settings
     create_unitalk_routes(app)
+    app.router.add_get("/health", _health_handler)
     return app
+
+
+async def _health_handler(_request: web.Request) -> web.Response:
+    """Liveness probe for Docker healthcheck."""
+    return web.Response(text="ok")
 
 
 async def run_webhook_server(
