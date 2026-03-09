@@ -52,7 +52,7 @@ RUN groupadd -g 1001 app && \
 WORKDIR /app
 ENV PATH="/app/.venv/bin:$PATH"
 
-COPY --link --from=build --chown=app:app /app .
+COPY --link --from=build --chown=1001:1001 /app .
 
 USER app
 
