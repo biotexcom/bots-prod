@@ -1,0 +1,7 @@
+{$DOMAIN:your-bot.duckdns.org} {
+    tls {
+        dns duckdns {env.DUCKDNS_API_TOKEN}
+    }
+
+    reverse_proxy bot:8080
+}
