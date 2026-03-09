@@ -7,7 +7,7 @@ services:
   # Bot — Telegram polling + webhook server
   # -----------------------------------------
   bot:
-    image: ghcr.io/biotexcom/call-bot:latest
+    image: ghcr.io/biotexcom/bots-prod:latest
     restart: unless-stopped
     read_only: true
     security_opt:
