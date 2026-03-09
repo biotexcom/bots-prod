@@ -40,8 +40,6 @@ jobs:
     permissions:
       contents: read
       packages: write
-      attestations: write
-      id-token: write
     outputs:
       image-digest: ${{ steps.push.outputs.digest }}
     steps:
@@ -76,12 +74,6 @@ jobs:
           cache-from: type=registry,ref=ghcr.io/${{ github.repository }}:cache
           cache-to: type=registry,ref=ghcr.io/${{ github.repository }}:cache,mode=max
 
-      # Cryptographic proof that this image was built in this CI pipeline (SLSA Level 2)
-      - uses: actions/attest-build-provenance@v2
-        with:
-          subject-name: ghcr.io/${{ github.repository }}
-          subject-digest: ${{ steps.push.outputs.digest }}
-          push-to-registry: true
 
   # -----------------------------------------
   # Deploy to EC2 via SSH
