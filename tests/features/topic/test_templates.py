@@ -118,9 +118,6 @@ class TestGetEmailTemplates:
     def test_invalid_email(self) -> None:
         assert isinstance(GetEmailTemplates.invalid_email(), str)
 
-    def test_trainee_saved(self) -> None:
-        assert isinstance(GetEmailTemplates.trainee_saved(), str)
-
     def test_send_text(self) -> None:
         assert isinstance(GetEmailTemplates.send_text(), str)
 

@@ -22,8 +22,8 @@ MENU_ITEMS: list[MenuItem] = [
     MenuItem(action="upload", label_fn=MenuTemplates.btn_upload),
     MenuItem(action="add_manager", label_fn=MenuTemplates.btn_add_manager),
     MenuItem(action="managers", label_fn=MenuTemplates.btn_managers),
-    MenuItem(action="clear", label_fn=MenuTemplates.btn_clear),
     MenuItem(action="pollers", label_fn=MonitorTemplates.btn_pollers),
+    MenuItem(action="clear", label_fn=MenuTemplates.btn_clear),
 ]
 
 

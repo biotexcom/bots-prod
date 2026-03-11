@@ -55,3 +55,5 @@ When a primary data source or service is unavailable, fall back to an alternativ
 Never fire-and-forget `asyncio.create_task()`. Unhandled exceptions in tasks are silently lost. Always `await` the task or attach `add_done_callback` to handle errors.
 ### 8. Background poller error handling
 Poller runs outside middleware scope (like webhook handler). Errors in `get_call_history()` → `notify_error_topic()` + `continue` (keep polling). Errors in `store_result()` → retried by `@stamina.retry`. `CancelledError` → re-raised cleanly (task ends). `bg.update()` errors → logged, not fatal (card redraws on next getter call)
+- Poller exits by timeout after `_MAX_POLL_DURATION` (600s) — logs `poll_timeout`, sends `notify_error_topic()`, returns
+- Poller checks Redis (`has_result()`) before each `get_call_history()` call — if webhook delivered, logs `poll_webhook_delivered`, returns

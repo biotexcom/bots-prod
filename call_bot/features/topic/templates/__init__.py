@@ -4,6 +4,7 @@ from call_bot.features.topic.templates.clear import ClearTemplates
 from call_bot.features.topic.templates.get_email import GetEmailTemplates
 from call_bot.features.topic.templates.get_id import GetIdTemplates
 from call_bot.features.topic.templates.get_passport import GetPassportTemplates
+from call_bot.features.topic.templates.get_password import GetPasswordTemplates
 from call_bot.features.topic.templates.get_pseudonym import GetPseudonymTemplates
 from call_bot.features.topic.templates.menu import MenuTemplates
 from call_bot.features.topic.templates.monitor import MonitorTemplates
@@ -15,6 +16,7 @@ __all__ = [
     "GetEmailTemplates",
     "GetIdTemplates",
     "GetPassportTemplates",
+    "GetPasswordTemplates",
     "GetPseudonymTemplates",
     "MenuTemplates",
     "MonitorTemplates",

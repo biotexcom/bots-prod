@@ -1,6 +1,7 @@
 """Background call result poller — polls Unitalk history as webhook fallback."""
 
 import asyncio
+import time
 from datetime import UTC, datetime, timedelta
 
 import httpx
@@ -14,14 +15,17 @@ from call_bot.common.active_pollers import (
     register_poller,
 )
 from call_bot.common.bg import get_bg_factory
+from call_bot.common.notify_error import notify_error_topic
 from call_bot.config import Settings
 from call_bot.errors import UnitalkError
 from call_bot.services.protocols import CallHistoryReader, WebhookResultWriter
+from libs.i18n import _lang_var
 
 logger = structlog.get_logger(__name__)
 
 _POLL_INTERVAL = 20  # seconds
 _HISTORY_MARGIN = timedelta(minutes=1)
+_MAX_POLL_DURATION = 600  # 10 minutes
 
 
 class CallPollerService:
@@ -52,14 +56,17 @@ class CallPollerService:
         contact_id: int,
         telegram_id: int,
         call_initiated_at: float,
+        lang: str,
     ) -> None:
         """Poll Unitalk history in a loop until final call result found.
 
-        Exits when: result found, task cancelled, or webhook already delivered.
+        Exits when: result found, timeout (10 min), webhook pre-delivered,
+        or task cancelled.
         Writes result to Redis and triggers dialog redraw via BgManagerFactory.
         """
         date_from = datetime.fromtimestamp(call_initiated_at, tz=UTC) - _HISTORY_MARGIN
         date_from_str = date_from.strftime("%Y-%m-%d %H:%M:%S")
+        started = time.monotonic()
 
         logger.info(
             "poll_started",
@@ -69,6 +76,29 @@ class CallPollerService:
 
         while True:
             await asyncio.sleep(_POLL_INTERVAL)
+
+            # Check timeout
+            elapsed = time.monotonic() - started
+            if elapsed >= _MAX_POLL_DURATION:
+                logger.warning(
+                    "poll_timeout",
+                    contact_id=contact_id,
+                    elapsed=elapsed,
+                )
+                await notify_error_topic(
+                    self._bot,
+                    self._settings,
+                    f"Poller timeout ({_MAX_POLL_DURATION}s): contact_id={contact_id}",
+                )
+                return
+
+            # Check if webhook already delivered result
+            if await self._store.has_result(telegram_id, contact_id):
+                logger.info(
+                    "poll_webhook_delivered",
+                    contact_id=contact_id,
+                )
+                return
 
             date_to_str = datetime.now(tz=UTC).strftime("%Y-%m-%d %H:%M:%S")
 
@@ -80,8 +110,6 @@ class CallPollerService:
                 )
             except (UnitalkError, httpx.ConnectError, httpx.TimeoutException):
                 logger.exception("poll_history_error", contact_id=contact_id)
-                from call_bot.common.notify_error import notify_error_topic
-
                 await notify_error_topic(
                     self._bot,
                     self._settings,
@@ -120,6 +148,9 @@ class CallPollerService:
                     seconds_talk=entry.seconds_talk,
                 )
 
+                # Set language for card redraw
+                _lang_var.set(lang)
+
                 # Trigger dialog redraw
                 try:
                     bg = get_bg_factory().bg(
@@ -142,6 +173,7 @@ class CallPollerService:
         phone: str,
         telegram_id: int,
         call_initiated_at: float,
+        lang: str,
     ) -> None:
         """Ensure a poller task is running for the given contact.
 
@@ -157,6 +189,7 @@ class CallPollerService:
                 contact_id=contact_id,
                 telegram_id=telegram_id,
                 call_initiated_at=call_initiated_at,
+                lang=lang,
             ),
             name=f"poller:{contact_id}",
         )

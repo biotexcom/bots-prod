@@ -9,6 +9,7 @@ from call_bot.features.topic.templates import (
     GetEmailTemplates,
     GetIdTemplates,
     GetPassportTemplates,
+    GetPasswordTemplates,
     GetPseudonymTemplates,
     MenuTemplates,
     UploadTemplates,
@@ -29,6 +30,7 @@ def setup() -> Router:
         TopicSG.waiting_passport_photo,
         TopicSG.waiting_pseudonym,
         TopicSG.waiting_email,
+        TopicSG.waiting_password,
     ]
     rules = [
         ContentRule(frozenset({"document"}), UploadTemplates.send_csv_file()),
@@ -39,6 +41,7 @@ def setup() -> Router:
         ),
         ContentRule(frozenset({"text"}), GetPseudonymTemplates.send_text()),
         ContentRule(frozenset({"text"}), GetEmailTemplates.send_text()),
+        ContentRule(frozenset({"text"}), GetPasswordTemplates.send_text()),
     ]
     content_rules: dict[str, ContentRule] = {}
     for sg_state, rule in zip(states, rules, strict=True):

@@ -24,6 +24,7 @@ from call_bot.features.trainee.states import ManagerSG
 from call_bot.features.trainee.templates.contact_card import ContactCardTemplates
 from call_bot.features.trainee.types import BatchEntry
 from call_bot.services.protocols import CallInitiator, CallPollerEnsurer
+from libs.i18n import _lang_var
 
 logger = structlog.get_logger(__name__)
 
@@ -131,6 +132,7 @@ async def _handle_call_attempt(
         phone=phone,
         telegram_id=callback.from_user.id,
         call_initiated_at=now,
+        lang=_lang_var.get(),
     )
 
     await callback.answer(ContactCardTemplates.call_initiated())

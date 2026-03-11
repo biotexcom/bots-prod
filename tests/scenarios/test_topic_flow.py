@@ -707,7 +707,7 @@ class TestTopicAddTraineeFullFlow:
         dp: Dispatcher,
         holder: MockHolder,
     ) -> None:
-        """Full 4-step flow: ID -> photo -> pseudonym -> email -> saved."""
+        """Full 5-step flow: ID -> photo -> pseudonym -> email -> password -> saved."""
         from call_bot.features.topic.callbacks import TopicMenuCallback
         from libs.ocr.models import PassportOcrResult
 
@@ -743,13 +743,23 @@ class TestTopicAddTraineeFullFlow:
             last = bot.get_last_bot_message()
             assert last is not None
             assert last.text is not None
+            # Should show "ask password" prompt
+            assert "парол" in last.text.lower() or "parol" in last.text.lower()
+
+            # Step 6: enter password
+            await bot.send_message("secret123")
+            last = bot.get_last_bot_message()
+            assert last is not None
+            assert last.text is not None
             # Should show "saved" message
             assert "сохран" in last.text.lower() or "сақланди" in last.text.lower()
 
-            # Verify upsert was called
+            # Verify upsert was called with password
             holder.manager_bulk_writer.upsert.assert_awaited_once()
             call_kwargs = holder.manager_bulk_writer.upsert.call_args
             assert call_kwargs is not None
+            upsert_data = call_kwargs[0][0]
+            assert upsert_data["password"] == "secret123"
 
     @pytest.mark.asyncio
     async def test_invalid_email_then_valid(
@@ -757,7 +767,7 @@ class TestTopicAddTraineeFullFlow:
         dp: Dispatcher,
         holder: MockHolder,
     ) -> None:
-        """Invalid email -> error -> valid email -> saved."""
+        """Invalid email -> error -> valid email -> password -> saved."""
         from call_bot.features.topic.callbacks import TopicMenuCallback
         from libs.ocr.models import PassportOcrResult
 
@@ -786,6 +796,14 @@ class TestTopicAddTraineeFullFlow:
 
             # Enter valid email
             await bot.send_message("alice@example.com")
+            last = bot.get_last_bot_message()
+            assert last is not None
+            assert last.text is not None
+            # Should show "ask password" prompt
+            assert "парол" in last.text.lower() or "parol" in last.text.lower()
+
+            # Enter password
+            await bot.send_message("mypass123")
             last = bot.get_last_bot_message()
             assert last is not None
             assert last.text is not None
@@ -941,9 +959,7 @@ class TestTopicPhase33Hardening:
         from call_bot.features.topic.callbacks import TopicMenuCallback
         from libs.ocr.models import PassportOcrResult
 
-        holder.ocr.recognize.return_value = PassportOcrResult(
-            "Ivanov", "Ivan", None
-        )
+        holder.ocr.recognize.return_value = PassportOcrResult("Ivanov", "Ivan", None)
 
         async with MockTelegramBot(dp, **_bot_kwargs()) as bot:
             await bot.click_button(

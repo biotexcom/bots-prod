@@ -11,6 +11,9 @@ from call_bot.features.topic.handlers.add_trainee.get_id import (
 from call_bot.features.topic.handlers.add_trainee.get_passport import (
     create_router as create_passport_router,
 )
+from call_bot.features.topic.handlers.add_trainee.get_password import (
+    create_router as create_password_router,
+)
 from call_bot.features.topic.handlers.add_trainee.get_pseudonym import (
     create_router as create_pseudonym_router,
 )
@@ -23,4 +26,5 @@ def create_router() -> Router:
     router.include_router(create_passport_router())
     router.include_router(create_pseudonym_router())
     router.include_router(create_email_router())
+    router.include_router(create_password_router())
     return router

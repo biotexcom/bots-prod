@@ -94,7 +94,7 @@ call_bot/
           contact_card.py        # contact card getter + _base_card() + widget constants
           contact_card_actions.py # on_call/on_retry/on_cancel_call handlers (extracted from contact_card.py)
     topic/                       # setup() -> Router with TopicAccessMiddleware + ContentFilterMiddleware(rules) + sub-routers
-      states.py                  # TopicSG (waiting_csv, waiting_manager_id, waiting_passport_photo, waiting_pseudonym, waiting_email)
+      states.py                  # TopicSG (waiting_csv, waiting_manager_id, waiting_passport_photo, waiting_pseudonym, waiting_email, waiting_password)
       callbacks.py               # TopicMenuCallback(CallbackData), ManagerActionCallback(CallbackData)
       menu.py                    # build_menu_keyboard(), MENU_ITEMS
       provide_menu.py            # provide_menu(bot) — startup hook
@@ -107,18 +107,20 @@ call_bot/
         get_id.py                # GetIdTemplates — enter_manager_id, invalid_manager_id, send_text
         get_passport.py          # GetPassportTemplates — ask_passport_photo, processing_photo, passport_result
         get_pseudonym.py         # GetPseudonymTemplates — ask_pseudonym, invalid_pseudonym, send_text
-        get_email.py             # GetEmailTemplates — ask_email, invalid_email, trainee_saved, send_text
+        get_email.py             # GetEmailTemplates — ask_email, invalid_email, send_text
+        get_password.py          # GetPasswordTemplates — ask_password, invalid_password, trainee_saved, send_text
         trainee_list.py          # TraineeListTemplates — list_header, list_item, manager_card, activate/deactivate
       handlers/                  # sub-router per flow
         __init__.py              # register_all(router) — include sub-routers
         upload.py                # upload_router: on_upload, on_csv_received
         clear.py                 # clear_router: on_clear
         add_trainee/             # Multi-step add trainee flow (Phase 30)
-          __init__.py            # create_router() — assembles 4 step sub-routers
+          __init__.py            # create_router() — assembles 5 step sub-routers
           get_id.py              # Step 1: callback entry + Telegram ID validation (isdigit, ≤15)
           get_passport.py        # Step 2: photo/document → OcrPipeline → extracted name
           get_pseudonym.py       # Step 3: pseudonym validation (3–50 chars)
-          get_email.py           # Step 4: email validation → upsert manager → done
+          get_email.py           # Step 4: email validation → transition to password step
+          get_password.py        # Step 5: password validation → upsert manager → done
         monitor.py               # monitor_router: on_pollers (active poller count + elapsed)
         trainee_list.py          # trainee_list_router: list/card/activate/deactivate + FSM cleanup
       services/message_tracker.py # FSMMessageTracker impl (bulk + named tracking)

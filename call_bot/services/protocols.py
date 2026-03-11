@@ -40,7 +40,7 @@ class CsvImporter(Protocol):
 
 @runtime_checkable
 class WebhookResultWriter(Protocol):
-    """Webhook handler — store call result."""
+    """Webhook handler + poller — store and check call results."""
 
     async def store_result(
         self,
@@ -49,6 +49,8 @@ class WebhookResultWriter(Protocol):
         unitalk_state: str,
         seconds_talk: int,
     ) -> None: ...
+
+    async def has_result(self, telegram_id: int, contact_id: int) -> bool: ...
 
 
 @runtime_checkable
@@ -78,6 +80,7 @@ class CallResultPoller(Protocol):
         contact_id: int,
         telegram_id: int,
         call_initiated_at: float,
+        lang: str,
     ) -> None: ...
 
 
@@ -92,6 +95,7 @@ class CallPollerEnsurer(Protocol):
         phone: str,
         telegram_id: int,
         call_initiated_at: float,
+        lang: str,
     ) -> None: ...
 
 

@@ -20,6 +20,7 @@ class Manager(BaseModel):
     name: str
     real_name: str | None = None
     email: str | None = None
+    password: str | None = None
     role: ManagerRole
     is_active: bool
     created_at: datetime

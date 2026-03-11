@@ -246,6 +246,7 @@ class TestContactCardGetterCallingState:
             phone="+79001234567",
             telegram_id=111,
             call_initiated_at=now - 10,
+            lang="ru",
         )
         assert result["show_cancel"] is True
 

@@ -1,16 +1,14 @@
-"""Step 4: Get email, validate, save trainee."""
+"""Step 4: Get email, validate, proceed to password step."""
 
 import structlog
 from aiogram import Router
 from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
-from dishka.integrations.aiogram import FromDishka, inject
 from email_validator import EmailNotValidError, validate_email
 
 from call_bot.features.topic.services.message_tracker import FSMMessageTracker
 from call_bot.features.topic.states import TopicSG
-from call_bot.features.topic.templates import GetEmailTemplates
-from call_bot.repositories.protocols import ManagerBulkWriter
+from call_bot.features.topic.templates import GetEmailTemplates, GetPasswordTemplates
 
 logger = structlog.get_logger(__name__)
 
@@ -20,13 +18,11 @@ def create_router() -> Router:
     router = Router(name="topic_get_email")
 
     @router.message(TopicSG.waiting_email)
-    @inject
     async def on_email_entered(
         message: Message,
         state: FSMContext,
-        manager_writer: FromDishka[ManagerBulkWriter],
     ) -> None:
-        """Validate email, read all FSM data, upsert manager."""
+        """Validate email, proceed to password step."""
         assert message.bot is not None
         tracker = FSMMessageTracker(state)
         await tracker.track(message.message_id)
@@ -45,36 +41,15 @@ def create_router() -> Router:
             )
             return
 
-        # Read all collected data from FSM
-        data = await state.get_data()
-        telegram_id = data["telegram_id"]
-        real_name = data["real_name"]
-        pseudonym = data["pseudonym"]
-
-        # Upsert manager
-        await manager_writer.upsert(
-            {
-                "telegram_id": telegram_id,
-                "name": pseudonym,
-                "real_name": real_name,
-                "email": email,
-                "role": "trainee",
-                "is_active": True,
-            }
-        )
-
-        logger.info(
-            "trainee_saved",
-            telegram_id=telegram_id,
-            pseudonym=pseudonym,
-        )
+        await state.update_data(email=email)
+        logger.info("email_entered")
 
         await tracker.send_and_track(
             message.bot,
             message.chat.id,
-            GetEmailTemplates.trainee_saved(),
+            GetPasswordTemplates.ask_password(),
             message_thread_id=message.message_thread_id,
         )
-        await state.set_state(None)
+        await state.set_state(TopicSG.waiting_password)
 
     return router

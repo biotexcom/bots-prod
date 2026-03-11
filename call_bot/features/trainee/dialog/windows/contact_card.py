@@ -22,6 +22,7 @@ from call_bot.features.trainee.templates.contact_card import ContactCardTemplate
 from call_bot.features.trainee.types import BatchEntry, ContactCardData
 from call_bot.repositories.protocols import ContactByIdReader
 from call_bot.services.protocols import CallPollerEnsurer, WebhookResultConsumer
+from libs.i18n import _lang_var
 
 logger = structlog.get_logger(__name__)
 
@@ -153,6 +154,7 @@ async def contact_card_getter_impl(
                 phone=contact.phone,
                 telegram_id=telegram_id,
                 call_initiated_at=call_initiated_at,
+                lang=_lang_var.get(),
             )
         base["is_calling"] = True
         base["show_back"] = False

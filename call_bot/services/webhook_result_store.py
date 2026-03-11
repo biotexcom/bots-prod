@@ -61,6 +61,12 @@ class WebhookResultStore:
         )
 
     @stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)
+    async def has_result(self, telegram_id: int, contact_id: int) -> bool:
+        """Non-destructive check if a result exists for a contact."""
+        key = f"{_KEY_PREFIX}:{telegram_id}"
+        return bool(await self._redis.hexists(key, str(contact_id)))  # type: ignore[misc]
+
+    @stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)
     async def consume_results(self, telegram_id: int) -> dict[int, CallResult]:
         """Get and delete all pending results for a trainee."""
         key = f"{_KEY_PREFIX}:{telegram_id}"
