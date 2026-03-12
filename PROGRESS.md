@@ -1,69 +1,7 @@
 # Progress
 *(Phases 1–24 archived — see git history for details)*
 
-*(Phases 25–30 archived — see git history: 06308af, db769d6, ee5cf38, c19e88e, 8de7379, 83b7563, 36aae96, bced9b0, 79e84eb)*
-
-## Phase 31: Lifecycle Hooks + main.py Refactor (d532176, b98c984)
-**Date:** 2026-03-07
-**Goal:** Extract startup/shutdown logic from `main.py` closures into lifecycle hooks. Separate prod/dev hooks. Fix `bot.session.close()` leak, logging order, Redis key isolation.
-### Created Files
-| File | Purpose |
-|------|---------|
-| `call_bot/lifecycle.py` | `LifecycleHook` base class (no-op `on_startup`/`on_shutdown`). `LifecycleManager`: `register(hook)`, `startup()` runs in order, `shutdown()` runs LIFO with per-hook error catching via `logger.exception()`. `__slots__` on manager |
-| `call_bot/prod/__init__.py` | Empty package init |
-| `call_bot/prod/hooks.py` | `BotInfoHook` — calls `setup_bot_info(bot)` on startup. `MenuMessageHook` — calls `provide_menu(bot)` on startup (stores `_msg_id`), deletes menu message on shutdown with `suppress(TelegramAPIError)`, skips if `_msg_id` or `owner_group_id` is None |
-| `call_bot/dev/__init__.py` | Empty package init |
-| `call_bot/dev/hooks.py` | `DevRedisHook(storage)` — `flushdb()` on startup+shutdown. `DevSeedHook(container, seeds)` — resolves `DevLoadService` via container on startup, calls `seed_managers()`, calls `cleanup()` on shutdown (skips if no startup). `NgrokHook(port, auth_token, domain)` — calls `start_tunnel()`/`stop_tunnel()`. All lazy-imported under `if settings.debug:` |
-| `tests/test_lifecycle.py` | 7 tests: hook no-ops, startup order, shutdown LIFO, empty manager, shutdown error resilience |
-| `tests/prod/test_hooks.py` | 7 tests: BotInfoHook calls setup, MenuMessageHook stores/skips msg_id, deletes on shutdown, skips on None msg_id/group_id, suppresses TelegramAPIError |
-| `tests/dev/test_hooks.py` | 7 tests: DevRedisHook flushdb startup/shutdown, DevSeedHook seed/cleanup/skip, NgrokHook start/stop tunnel |
-| `docs/plans/2026-03-07-phase31-lifecycle-hooks.md` | Implementation plan (8 tasks) |
-| `.claude/rules/main.md` | New rule file: boot order, shutdown pattern, dev hooks lazy import, non-Dishka components |
-### Changed Files
-| File | What changed |
-|------|-------------|
-| `main.py` | **Major rewrite.** Removed: `_on_startup`/`_on_shutdown` closures, `nonlocal bootstrap`/`menu_msg_id`, direct imports of `contextlib`/`TelegramAPIError`/`provide_menu`/`setup_bot_info`/`start_tunnel`/`stop_tunnel`/`DevLoadService`. Added: `LifecycleManager` with `BotInfoHook` + `MenuMessageHook` always, `DevRedisHook`/`DevSeedHook`/`NgrokHook` under `if settings.debug:` (lazy import). Fixed: `setup_logging()` before `get_settings()` (uses `os.getenv("DEBUG")`). Fixed: `await bot.session.close()` in `finally` block (prevents "Unclosed client session" warning) |
-| `call_bot/config.py` | Removed `IS_TEST_MODE` and `_ENV_FILE` module-level variables. `model_config.env_file` now always `BASE_DIR / ".env"`. `get_settings()` checks `os.getenv("ENV") == "test"` → uses `.env.test`, else default `.env` |
-| `call_bot/providers/storage.py` | Added `with_bot_id=True` to `DefaultKeyBuilder` — Redis key namespace per bot ID |
-| `tests/test_main.py` | `TestStorageDestiny`: updated to match `with_bot_id=True`, asserts `"1:"` in key. `TestMain`: added `mock_bot.session.close.assert_awaited_once()` assertion |
-| `tests/test_config.py` | Added `test_get_settings_uses_test_env_file` — verifies `ENV=test` selects `.env.test` |
-| `.claude/rules/project-structure.md` | Added `lifecycle.py`, `prod/` and `dev/` directories with hooks |
-| `.claude/rules/dependency-injection.md` | Added rule #10: `StorageProvider` key builder with `with_bot_id=True` |
-| `.claude/rules/development-plan.md` | Phase 31 marked done, current phase → 32, completed phases: 17–31 |
-### How It Works
-**A. LifecycleManager replaces closures:**
-1. `main.py` creates `LifecycleManager`, registers hooks in order
-2. `dp.startup.register(lambda: lifecycle.startup(bot, settings))` — aiogram calls on polling start
-3. Startup runs hooks in registration order: BotInfoHook → MenuMessageHook → (dev hooks if debug)
-4. `dp.shutdown.register(lambda: lifecycle.shutdown(bot, settings))` — runs hooks in LIFO order
-5. Each shutdown hook wrapped in try/except — one failure doesn't block others
-**B. Prod hooks (always run):**
-- `BotInfoHook`: delegates to existing `setup_bot_info(bot)` — sets bot name, description, commands
-- `MenuMessageHook`: delegates to existing `provide_menu(bot)` on startup, stores `_msg_id`. On shutdown: deletes menu message with `suppress(TelegramAPIError)`
-**C. Dev hooks (lazy import under `if settings.debug:`):**
-- `DevRedisHook(storage)`: `flushdb()` on both startup and shutdown — clean FSM state for dev
-- `DevSeedHook(container, seeds)`: resolves `DevLoadService` from Dishka container, seeds managers, cleans up on shutdown
-- `NgrokHook(port, auth_token, domain)`: starts/stops ngrok tunnel for webhook exposure
-- All imported inside `if settings.debug:` block — zero overhead in production
-**D. Three bug fixes:**
-1. `setup_logging()` before `get_settings()` — config parse errors now go through structlog instead of raw stderr
-2. `await bot.session.close()` in `finally` block — prevents "Unclosed client session" aiohttp warning
-3. `DefaultKeyBuilder(with_bot_id=True)` — Redis keys namespaced per bot ID, prevents key collisions if multiple bots share Redis
-**E. Config simplification:**
-- Removed `IS_TEST_MODE`/`_ENV_FILE` module-level variables (evaluated at import time)
-- `get_settings()` now checks `os.getenv("ENV") == "test"` at call time → more predictable behavior
-### Rules Updated
-- Created `.claude/rules/main.md` — boot order, shutdown pattern, dev hooks, non-Dishka components
-- Updated `project-structure.md` — added `lifecycle.py`, `prod/`, `dev/`
-- Updated `dependency-injection.md` — added `with_bot_id=True` note
-- Updated `development-plan.md` — Phase 31 done, current → 32
-### Test Results
-- **748 tests pass** (747 non-DB + 1 new config test)
-- 3 new test files: lifecycle (7), prod hooks (7), dev hooks (7) = 21 new tests
-- Manual mutation analysis: 9 mutations, 0 survived
-- Ruff clean, mypy strict clean, bandit clean (0 medium/high)
-- Radon average A (1.7), no complexity issues
-- Commits: d532176 (implementation), b98c984 (rules)
+*(Phases 25–31 archived — see git history: 06308af, db769d6, ee5cf38, c19e88e, 8de7379, 83b7563, 36aae96, bced9b0, 79e84eb, d532176, b98c984)*
 
 ## Phase 32: Error Handling Audit + Shared Notify + Exception Hierarchy (a50fb05)
 **Date:** 2026-03-07
@@ -380,3 +318,97 @@ CallBotError
 - 3 test files fixed: import paths updated for moved functions + narrowed exception types
 - Ruff clean, mypy clean
 - Commits: 662a04d (refactoring), 1912308 (project-structure update)
+
+## Phase 36: Poller Hardening + Add-Trainee Password Step (0e34b49)
+**Date:** 2026-03-11
+**Goal:** Phase 36A: Poller exits after 10-min timeout, checks Redis before each cycle (webhook pre-delivery), propagates `lang` ContextVar for `bg.update()` redraws. Phase 36B: New password step in add-trainee flow between email and upsert.
+### Created Files
+| File | Purpose |
+|------|---------|
+| `call_bot/features/topic/handlers/add_trainee/get_password.py` | Step 5: `create_router()` → `on_password_entered()` handler. Validates password length (`_MIN_LENGTH=4`, `_MAX_LENGTH=100`). Reads all FSM data (`telegram_id`, `real_name`, `pseudonym`, `email`), calls `manager_writer.upsert()` with password, clears FSM state |
+| `call_bot/features/topic/templates/get_password.py` | `GetPasswordTemplates(frozen)`: `ask_password()`, `invalid_password()`, `trainee_saved()`, `send_text()` — all bilingual via `_t(ru, uz)` |
+| `supabase/migrations/20260311100000_add_manager_password.sql` | `ALTER TABLE managers ADD COLUMN password text` + `CHECK (char_length(password) <= 100)` |
+| `db/migrations/011_add_manager_password.sql` | Reference copy of migration |
+| `docs/plans/2026-03-11-phase36-poller-hardening-password-step.md` | Implementation plan (8 tasks) |
+| `tests/services/conftest.py` | `webhook_store` fixture: `FakeRedis` → `WebhookResultStore` for `has_result()` tests |
+| `tests/services/test_webhook_result_store_has_result.py` | 4 tests: `has_result` returns false when no result, true after store, non-destructive (doesn't consume), false for different contact_id |
+| `tests/features/topic/handlers/test_get_password.py` | 5 tests: router creation, password length constants, valid/invalid parametrized boundaries |
+| `tests/features/topic/test_get_password_templates.py` | 4 tests: `ask_password`/`invalid_password`/`trainee_saved`/`send_text` return non-empty strings |
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `call_bot/services/webhook_result_store.py` | Added `has_result(telegram_id, contact_id) -> bool` method — non-destructive `HEXISTS` check on Redis hash. `@stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)` |
+| `call_bot/services/protocols.py` | `WebhookResultWriter`: added `has_result()` abstract method. `CallResultPoller.poll_until_result()`: added `lang: str` param. `CallPollerEnsurer.ensure_polling()`: added `lang: str` param |
+| `call_bot/services/call_poller.py` | **Major changes.** Added `import time`, `_MAX_POLL_DURATION = 600`. `poll_until_result()`: timeout check via `time.monotonic()` (exits + `notify_error_topic` after 600s), Redis pre-check via `store.has_result()` (exits if webhook pre-delivered), `_lang_var.set(lang)` before `bg.update()` for correct template language. `ensure_polling()`: accepts and forwards `lang: str` |
+| `call_bot/features/trainee/dialog/windows/contact_card.py` | Added `from libs.i18n import _lang_var`. Passes `lang=_lang_var.get()` to `ensure_polling()` call in getter |
+| `call_bot/features/trainee/dialog/windows/contact_card_actions.py` | Added `from libs.i18n import _lang_var`. Passes `lang=_lang_var.get()` to `ensure_polling()` calls in `_handle_call_attempt()` |
+| `call_bot/features/topic/handlers/add_trainee/get_email.py` | **Rewritten.** Removed: `ManagerBulkWriter` DI, `manager_writer.upsert()` call, `GetPasswordTemplates.trainee_saved()`. Now: validates email → `state.update_data(email=email)` → sends `GetPasswordTemplates.ask_password()` → `state.set_state(TopicSG.waiting_password)` |
+| `call_bot/features/topic/handlers/add_trainee/__init__.py` | Added `from .get_password import create_router as create_password_router` + `router.include_router(create_password_router())` |
+| `call_bot/features/topic/states.py` | Added `waiting_password = State()` to `TopicSG` |
+| `call_bot/features/topic/__init__.py` | Added `GetPasswordTemplates` import, `TopicSG.waiting_password` to states list, `ContentRule(frozenset({"text"}), GetPasswordTemplates.send_text())` to rules |
+| `call_bot/features/topic/templates/__init__.py` | Added `GetPasswordTemplates` import and `__all__` entry |
+| `call_bot/features/topic/templates/get_email.py` | Removed orphaned `trainee_saved()` method (moved to `GetPasswordTemplates`) |
+| `call_bot/models/manager.py` | Added `password: str \| None = None` field to `Manager(BaseModel)` |
+| `tests/services/test_call_poller.py` | Added `_MONOTONIC` patch constant. Updated all 15 existing tests: added `lang="ru"`, patched `time.monotonic`, fixed `_NOTIFY` path. 4 new tests: `test_poll_exits_on_timeout`, `test_poll_exits_on_exact_timeout_boundary`, `test_poll_exits_when_webhook_delivered`, `test_poll_sets_lang_before_bg_update` |
+| `tests/features/test_contact_card.py` | Updated `test_calling_state_ensures_polling` to assert `lang="ru"` |
+| `tests/features/topic/test_templates.py` | Removed `test_trainee_saved` from `TestGetEmailTemplates` (method moved) |
+| `tests/scenarios/test_topic_flow.py` | Updated `test_full_flow_to_completion` and `test_invalid_email_then_valid`: added password step (send password, assert "парол" prompt, verify upsert includes password) |
+### Rules Updated
+| File | Change |
+|------|--------|
+| `.claude/rules/error-handling.md` #8 | Added: poller exits on 10-min timeout + checks Redis before each poll cycle |
+| `.claude/rules/handlers.md` #22 | Added: `lang` propagation via `ensure_polling(lang=...)`, poller exit conditions (timeout, webhook pre-delivery) |
+| `.claude/rules/project-structure.md` | Added `get_password.py` and `templates/get_password.py`, updated descriptions |
+| `.claude/rules/topic-handlers.md` #9 | Updated add_trainee flow: 4 steps → 5 steps (get_id → get_passport → get_pseudonym → get_email → get_password → upsert) |
+| `.claude/rules/development-plan.md` | Phase 36 marked DONE, completed phases: 17–36 |
+### How It Works
+**A. Poller hardening (3 exit conditions):**
+1. **Timeout:** `time.monotonic()` tracks elapsed time. After 600s (`_MAX_POLL_DURATION`): logs `poll_timeout`, calls `notify_error_topic()`, returns
+2. **Webhook pre-delivery:** Before each poll cycle, calls `store.has_result(telegram_id, contact_id)` (Redis `HEXISTS`). If webhook already stored result: logs `poll_webhook_delivered`, returns (no duplicate write)
+3. **Result found:** Existing behavior — finds final entry in Unitalk history, stores to Redis, triggers `bg.update()`
+**B. Language propagation:**
+1. Getter/action handler reads `_lang_var.get()` (set by `LangMiddleware` from user's Telegram `language_code`)
+2. Passes `lang` to `ensure_polling()` → forwarded to `poll_until_result()`
+3. Before `bg.update()`, poller sets `_lang_var.set(lang)` — card template renders in user's language
+**C. Password step (add-trainee flow, 5 steps):**
+1. `get_email.py` validates email → stores in FSM → sends "Enter password" prompt → `TopicSG.waiting_password`
+2. `get_password.py` validates length (4-100) → reads all FSM data → `manager_writer.upsert()` with password → clears FSM
+3. `ContentFilterMiddleware` rule for `waiting_password`: accepts only `text` content type
+4. DB migration adds `password text` column with `CHECK (char_length <= 100)`
+### Test Results
+- **944 tests pass** (19 new: 4 has_result + 4 poller + 5 password handler + 4 password templates + 2 scenario updates)
+- Manual mutation analysis: 1 surviving mutant found and killed (timeout `>=` boundary → added `test_poll_exits_on_exact_timeout_boundary`)
+- Ruff clean, mypy clean (1 fix: `hexists` type ignore), bandit clean (0 medium/high)
+- Radon average A (2.17), no new complexity issues
+- Commit: 0e34b49
+
+## Phase 37: Enum Values → Uzbek Latin (1a5a943)
+**Date:** 2026-03-12
+**Goal:** Replace Russian enum values (`city`, `blood_type`, `cesarean_count`) with Uzbek Latin equivalents. DB is empty (0 contacts) — no data migration, only CHECK constraint update.
+### Created Files
+| File | Purpose |
+|------|---------|
+| `supabase/migrations/20260312100000_enum_uzbek_latin.sql` | DROP + ADD CHECK constraint for `cesarean_count`: `('0', '1', '2', 'ko''proq')` replaces old `('0', '1', '2', 'больше')` |
+| `db/migrations/012_enum_uzbek_latin.sql` | Reference copy of migration |
+| `docs/plans/2026-03-12-phase37-enum-uzbek-latin.md` | Implementation plan (5 tasks: A–E) |
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `call_bot/models/enums.py` | **City**: all 14 `.value` strings changed from Russian to Uzbek Latin (`Ташкент` → `Toshkent`, `Андижанская` → `Andijon`, etc.). **BloodType**: `UNKNOWN = "не знаю"` → `"bilmayman"`. **CesareanCount**: `MORE = "больше"` → `"ko'proq"`. Each changed member has `# Русский: <old>` comment |
+| `convert_csv.py` | All 14 `_CITY_RULES` mapping targets updated to Uzbek Latin. `_BLOOD_RULES` unknown mapping target: `"не знаю"` → `"bilmayman"` |
+| `tests/models/test_enums.py` | `BloodType` values set: `"не знаю"` → `"bilmayman"`. `City.TASHKENT`: `"Ташкент"` → `"Toshkent"`. `City.KARAKALPAKSTAN`: `"Каракалпакстан"` → `"Qoraqalpog'iston"`. `CesareanCount` values set: `"больше"` → `"ko'proq"` |
+| `tests/strategies.py` | `cesarean_counts`: `"больше"` → `"ko'proq"` |
+| `tests/services/test_import_service.py` | City test data: `"Ташкент"` → `"Toshkent"` (3 occurrences). Cesarean test data: `"больше"` → `"ko'proq"` (2 occurrences) |
+| `tests/services/test_import_service_hypothesis.py` | Blood type sampled_from list: `"не знаю"` → `"bilmayman"` |
+| `.claude/rules/development-plan.md` | Phase 37 marked DONE, completed phases: 17–37 |
+### How It Works
+**Zero-risk value swap:**
+1. `enums.py` members keep same Python names (`City.TASHKENT`, `BloodType.UNKNOWN`, `CesareanCount.MORE`) — only `.value` strings changed
+2. `import_service.py` validates via `frozenset(BloodType)` / `frozenset(City)` / `frozenset(CesareanCount)` — automatically picks up new values
+3. DB CHECK constraint updated for `cesarean_count` only (city/blood_type have no value-enumeration CHECK — only length checks)
+4. Old Russian values in CSV imports will now be rejected (correct behavior — CSV must use new Uzbek values)
+5. `convert_csv.py` mapping targets updated so new CSV conversions produce Uzbek Latin values
+### Test Results
+- **944 tests pass** (0 new tests — existing tests updated with new enum values)
+- Ruff clean, mypy clean
+- Commit: 1a5a943
