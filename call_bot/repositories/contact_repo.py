@@ -1,5 +1,6 @@
 """Contact repository -- data access layer for call_bot.contacts."""
 
+from itertools import batched
 from typing import Any
 
 import httpx
@@ -80,23 +81,34 @@ class ContactRepository:
         logger.debug("contact_id_at_offset", offset=offset)
         return int(response.data[0]["id"])
 
-    @_RETRY
     async def get_existing_phones(self, phones: list[str]) -> set[str]:
         """Check which phones already exist in DB. Returns set of existing phones."""
         if not phones:
             return set()
-        response = await self._table().select("phone").in_("phone", phones).execute()
-        result = {row["phone"] for row in response.data}
+        result: set[str] = set()
+        for chunk in batched(phones, 500):
+            result |= await self._get_existing_phones_chunk(list(chunk))
         logger.debug("phones_checked", requested=len(phones), existing=len(result))
         return result
 
     @_RETRY
+    async def _get_existing_phones_chunk(self, phones: list[str]) -> set[str]:
+        response = await self._table().select("phone").in_("phone", phones).execute()
+        return {row["phone"] for row in response.data}
+
     async def bulk_insert(self, rows: list[dict[str, Any]]) -> int:
-        """Insert multiple contacts. Returns count of inserted rows."""
+        """Insert multiple contacts in batches. Returns count of inserted rows."""
         if not rows:
             return 0
+        total = 0
+        for chunk in batched(rows, 500):
+            total += await self._insert_chunk(list(chunk))
+        logger.debug("contacts_inserted", count=total)
+        return total
+
+    @_RETRY
+    async def _insert_chunk(self, rows: list[dict[str, Any]]) -> int:
         response = await self._table().insert(rows).execute()
-        logger.debug("contacts_inserted", count=len(response.data))
         return len(response.data)
 
     @_RETRY
