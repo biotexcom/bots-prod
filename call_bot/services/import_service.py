@@ -150,12 +150,13 @@ def _validate_rows(
         record: dict[str, object] = {}
         raw = dict(zip(headers, row, strict=True))
 
-        # Sanitize all values
+        # Sanitize all values except phone (leading '+' must be preserved)
+        phone_raw = raw["phone"].strip()
         for col in raw:
-            raw[col] = _sanitize(raw[col])
+            if col != "phone":
+                raw[col] = _sanitize(raw[col])
 
         # Check 12: phone empty
-        phone_raw = raw["phone"]
         if not phone_raw:
             raise _error(
                 f"Строка {row_num}: phone пустой",
