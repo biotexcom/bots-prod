@@ -87,7 +87,7 @@ class TestParseCsv:
 
     def test_missing_phone_column(self) -> None:
         with pytest.raises(ImportValidationError, match="phone"):
-            _parse_csv("name,city\nAnna,Ташкент")
+            _parse_csv("name,city\nAnna,Toshkent")
 
     def test_unknown_column(self) -> None:
         with pytest.raises(ImportValidationError, match=r"[Нн]еизвестн"):
@@ -127,7 +127,7 @@ class TestValidateRows:
             [
                 "+998901234567",
                 "Anna",
-                "Ташкент",
+                "Toshkent",
                 "25",
                 "170",
                 "60",
@@ -140,7 +140,7 @@ class TestValidateRows:
         result = _validate_rows(headers, rows)
         assert result[0]["name"] == "Anna"
         assert result[0]["age"] == 25
-        assert result[0]["city"] == "Ташкент"
+        assert result[0]["city"] == "Toshkent"
 
     def test_wrong_column_count(self) -> None:
         with pytest.raises(ImportValidationError, match="Строка 2"):
@@ -252,9 +252,9 @@ class TestValidateRows:
     def test_valid_cesarean_count(self) -> None:
         result = _validate_rows(
             ["phone", "cesarean_count"],
-            [["+998901234567", "больше"]],
+            [["+998901234567", "ko'proq"]],
         )
-        assert result[0]["cesarean_count"] == "больше"
+        assert result[0]["cesarean_count"] == "ko'proq"
 
     def test_multiple_rows_valid(self) -> None:
         result = _validate_rows(

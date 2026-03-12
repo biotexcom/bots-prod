@@ -17,18 +17,20 @@ _safe_text = st.text(
     max_size=50,
 )
 # Known valid UZ mobile numbers (phonenumbers validates against metadata)
-_valid_uz_phones = st.sampled_from([
-    "+998901234567",
-    "+998911234567",
-    "+998931234567",
-    "+998941234567",
-    "+998951234567",
-    "+998971234567",
-    "+998901111111",
-    "+998902222222",
-    "+998903333333",
-    "+998904444444",
-])
+_valid_uz_phones = st.sampled_from(
+    [
+        "+998901234567",
+        "+998911234567",
+        "+998931234567",
+        "+998941234567",
+        "+998951234567",
+        "+998971234567",
+        "+998901111111",
+        "+998902222222",
+        "+998903333333",
+        "+998904444444",
+    ]
+)
 # ASCII text that round-trips cleanly through UTF-8
 _ascii_text = st.text(
     alphabet=st.characters(
@@ -124,7 +126,7 @@ class TestValidateRowsProperties:
 
     @given(
         blood_type=st.sampled_from(
-            ["I+", "I-", "II+", "II-", "III+", "III-", "IV+", "IV-", "не знаю"],
+            ["I+", "I-", "II+", "II-", "III+", "III-", "IV+", "IV-", "bilmayman"],
         ),
         phone=_valid_uz_phones,
     )
