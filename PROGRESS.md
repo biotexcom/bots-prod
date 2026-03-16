@@ -412,3 +412,72 @@ CallBotError
 - **944 tests pass** (0 new tests — existing tests updated with new enum values)
 - Ruff clean, mypy clean
 - Commit: 1a5a943
+
+## Phase 38: Libs Foundation — Extract Base Errors, Utilities, Lifecycle, Logging (7be2bb0)
+**Date:** 2026-03-16
+**Goal:** Extract 5 pure-utility modules from `call_bot/` into `libs/`, fixing `libs → call_bot` cyclic dependency and preparing monorepo foundation.
+### Created Files
+| File | Purpose |
+|------|---------|
+| `libs/errors.py` | `BaseAppError` → `UserError` / `InfraError` — shared base error hierarchy for all bots |
+| `libs/common/__init__.py` | Package init (empty) |
+| `libs/common/schedule_delete.py` | Fire-and-forget message deletion (moved from `call_bot/common/`) |
+| `libs/common/message_tracker.py` | FSMMessageTracker — bulk + named message ID tracking (moved from `call_bot/features/topic/services/`) |
+| `libs/lifecycle.py` | `LifecycleHook` + `LifecycleManager` — startup/shutdown hooks (moved from `call_bot/`, Settings → Any) |
+| `libs/logging_config.py` | `setup_logging(json_logs, noisy_loggers)` — structlog config (moved from `call_bot/`, added `noisy_loggers` param) |
+| `tests/libs/__init__.py` | Test package init |
+| `tests/libs/test_errors.py` | Merged error hierarchy tests — libs base + call_bot domain (25 tests) |
+| `tests/libs/common/__init__.py` | Test package init |
+| `tests/libs/common/test_schedule_delete.py` | Tests for moved schedule_delete (3 tests) |
+| `tests/libs/common/test_message_tracker.py` | Merged message tracker tests — bulk + named (14 tests) |
+| `tests/libs/test_lifecycle.py` | Tests for moved lifecycle (7 tests) |
+| `tests/libs/test_logging_config.py` | Tests for moved logging_config + new noisy_loggers param (14 tests) |
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `call_bot/errors.py` | Removed `CallBotError`, `UserError`, `InfraError` class definitions. Imports from `libs.errors`, `CallBotError = BaseAppError` alias. `__all__` for re-exports |
+| `libs/ocr/errors.py` | `from call_bot.errors` → `from libs.errors` (fixes cyclic dep) |
+| `libs/middleware/content_filter.py` | `from call_bot.common.schedule_delete` → `from libs.common.schedule_delete` |
+| `call_bot/features/topic/middleware/topic_access.py` | Same schedule_delete import update |
+| 9 handler files in `call_bot/features/topic/handlers/` | `from call_bot.features.topic.services.message_tracker` → `from libs.common.message_tracker` |
+| `main.py` | `from call_bot.lifecycle` → `from libs.lifecycle`; `from call_bot.logging_config` → `from libs.logging_config` |
+| `call_bot/prod/hooks.py` | `from call_bot.lifecycle` → `from libs.lifecycle` |
+| `call_bot/dev/hooks.py` | `from call_bot.lifecycle` → `from libs.lifecycle` |
+| `.claude/rules/error-handling.md` | Updated hierarchy diagram: `BaseAppError` at root with file locations |
+| `.claude/rules/project-structure.md` | Added `libs/errors.py`, `libs/common/`, `libs/lifecycle.py`, `libs/logging_config.py`; removed old paths |
+| `.claude/rules/development-plan.md` | Phase 38 done, current → 39 |
+### Deleted Files
+| File | Reason |
+|------|--------|
+| `call_bot/common/schedule_delete.py` | Moved to `libs/common/` |
+| `call_bot/features/topic/services/message_tracker.py` | Moved to `libs/common/` |
+| `call_bot/features/topic/services/__init__.py` | Directory became empty |
+| `call_bot/lifecycle.py` | Moved to `libs/` |
+| `call_bot/logging_config.py` | Moved to `libs/` |
+| `tests/test_errors.py` | Merged into `tests/libs/test_errors.py` |
+| `tests/common/test_schedule_delete.py` | Moved to `tests/libs/common/` |
+| `tests/features/topic/test_message_tracker.py` | Merged into `tests/libs/common/test_message_tracker.py` |
+| `tests/features/topic/services/test_message_tracker.py` | Merged into `tests/libs/common/test_message_tracker.py` |
+| `tests/test_lifecycle.py` | Moved to `tests/libs/` |
+| `tests/test_logging_config.py` | Moved to `tests/libs/` |
+### How It Works
+**A. Error hierarchy extraction:**
+- `libs/errors.py` defines `BaseAppError` → `UserError` / `InfraError` (zero domain knowledge)
+- `call_bot/errors.py` creates `CallBotError = BaseAppError` alias for backward compat — all 24 files importing from `call_bot.errors` continue to work unchanged
+- `libs/ocr/errors.py` now imports from `libs.errors` instead of `call_bot.errors` — fixes the cyclic `libs → call_bot → libs` dependency
+**B. Utility moves (verbatim):**
+- `schedule_delete`, `message_tracker`, `lifecycle`, `logging_config` — pure moves with zero code changes (except `lifecycle.py`: `Settings` → `Any` to break `libs → call_bot` dep, and `logging_config.py`: added `noisy_loggers` param)
+- All import references updated across 14 source files
+**C. Test consolidation:**
+- Two `test_message_tracker.py` files (bulk + named, 7+6=13 tests) merged into one (14 tests — shared fixture)
+- `test_errors.py` expanded with `BaseAppError`/alias tests (25 total)
+### Rules Updated
+- `error-handling.md` — hierarchy diagram with file locations, `CallBotError = BaseAppError` note
+- `project-structure.md` — libs/ section expanded, old paths removed
+- `development-plan.md` — Phase 38 done, current → 39
+### Test Results
+- **944 tests pass** (1 new test: `test_custom_noisy_loggers_suppressed`)
+- Ruff clean, mypy clean
+- Manual mutation analysis: 3 mutants on `noisy_loggers` param, all killed
+- Radon: all new libs files grade A
+- Commit: 7be2bb0
