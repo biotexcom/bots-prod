@@ -1,18 +1,23 @@
-"""structlog configuration for call-bot."""
+"""structlog configuration — shared across all bots."""
 
 import logging
 import sys
 
 import structlog
 
-_NOISY_LOGGERS: tuple[str, ...] = ("httpx", "aiogram.event", "hpack")
+_DEFAULT_NOISY: tuple[str, ...] = ("httpx", "aiogram.event", "hpack")
 
 
-def setup_logging(*, json_logs: bool) -> None:
+def setup_logging(
+    *,
+    json_logs: bool,
+    noisy_loggers: tuple[str, ...] = _DEFAULT_NOISY,
+) -> None:
     """Configure structlog and suppress noisy stdlib loggers.
 
     Args:
         json_logs: True for JSON output (production), False for console (dev).
+        noisy_loggers: Logger names to set to WARNING level.
     """
     shared_processors: list[structlog.types.Processor] = [
         structlog.contextvars.merge_contextvars,
@@ -35,5 +40,5 @@ def setup_logging(*, json_logs: bool) -> None:
         cache_logger_on_first_use=True,
     )
 
-    for name in _NOISY_LOGGERS:
+    for name in noisy_loggers:
         logging.getLogger(name).setLevel(logging.WARNING)

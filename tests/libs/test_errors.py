@@ -1,3 +1,5 @@
+"""Tests for error hierarchy — libs base + call_bot domain."""
+
 import pytest
 
 from call_bot.errors import (
@@ -5,33 +7,41 @@ from call_bot.errors import (
     CallBotError,
     ContactNotFoundError,
     ImportValidationError,
-    InfraError,
     SipNotFoundError,
     SipNotReadyError,
     UnitalkError,
-    UserError,
     WrongPhoneError,
 )
+from libs.errors import BaseAppError, InfraError, UserError
 from libs.ocr.errors import OcrApiError, OcrExtractionError
 
 
-class TestExceptionHierarchy:
-    def test_call_bot_error_is_exception(self) -> None:
-        assert issubclass(CallBotError, Exception)
+class TestBaseAppError:
+    def test_is_exception(self) -> None:
+        assert issubclass(BaseAppError, Exception)
 
-    def test_contact_not_found_is_call_bot_error(self) -> None:
-        assert issubclass(ContactNotFoundError, CallBotError)
+    def test_message_attribute(self) -> None:
+        err = BaseAppError("something broke")
+        assert err.message == "something broke"
+        assert str(err) == "something broke"
 
-    def test_batch_exhausted_is_call_bot_error(self) -> None:
-        assert issubclass(BatchExhaustedError, CallBotError)
+    def test_default_message_empty(self) -> None:
+        err = BaseAppError()
+        assert err.message == ""
 
-    def test_import_validation_is_call_bot_error(self) -> None:
-        assert issubclass(ImportValidationError, CallBotError)
+
+class TestCallBotErrorAlias:
+    def test_is_base_app_error(self) -> None:
+        assert CallBotError is BaseAppError
+
+    def test_domain_errors_catchable_as_call_bot_error(self) -> None:
+        with pytest.raises(CallBotError):
+            raise ContactNotFoundError(contact_id=1)
 
 
 class TestUserErrorHierarchy:
-    def test_user_error_is_call_bot_error(self) -> None:
-        assert issubclass(UserError, CallBotError)
+    def test_user_error_is_base_app_error(self) -> None:
+        assert issubclass(UserError, BaseAppError)
 
     def test_wrong_phone_is_user_error(self) -> None:
         assert issubclass(WrongPhoneError, UserError)
@@ -47,8 +57,8 @@ class TestUserErrorHierarchy:
 
 
 class TestInfraErrorHierarchy:
-    def test_infra_error_is_call_bot_error(self) -> None:
-        assert issubclass(InfraError, CallBotError)
+    def test_infra_error_is_base_app_error(self) -> None:
+        assert issubclass(InfraError, BaseAppError)
 
     def test_unitalk_error_is_infra_error(self) -> None:
         assert issubclass(UnitalkError, InfraError)
@@ -63,25 +73,14 @@ class TestInfraErrorHierarchy:
         assert issubclass(OcrApiError, InfraError)
 
 
-class TestCallBotError:
-    def test_message(self) -> None:
-        err = CallBotError(message="something broke")
-        assert str(err) == "something broke"
-        assert err.message == "something broke"
-
-    def test_default_message(self) -> None:
-        err = CallBotError()
-        assert err.message == ""
-
-
 class TestContactNotFoundError:
     def test_stores_contact_id(self) -> None:
         err = ContactNotFoundError(contact_id=42)
         assert err.contact_id == 42
         assert "42" in str(err)
 
-    def test_is_catchable_as_call_bot_error(self) -> None:
-        with pytest.raises(CallBotError):
+    def test_is_catchable_as_base(self) -> None:
+        with pytest.raises(BaseAppError):
             raise ContactNotFoundError(contact_id=1)
 
 
@@ -90,8 +89,8 @@ class TestBatchExhaustedError:
         err = BatchExhaustedError()
         assert str(err) != ""
 
-    def test_is_catchable_as_call_bot_error(self) -> None:
-        with pytest.raises(CallBotError):
+    def test_is_catchable_as_base(self) -> None:
+        with pytest.raises(BaseAppError):
             raise BatchExhaustedError()
 
 
@@ -111,9 +110,9 @@ class TestImportValidationError:
 
 
 class TestUnitalkErrorHierarchy:
-    def test_unitalk_error_is_call_bot_error(self) -> None:
+    def test_unitalk_error_is_base_app_error(self) -> None:
         err = UnitalkError("test")
-        assert isinstance(err, CallBotError)
+        assert isinstance(err, BaseAppError)
 
     def test_sip_not_found_error(self) -> None:
         err = SipNotFoundError(sip="10001")

@@ -8,7 +8,6 @@ from collections.abc import Generator
 import pytest
 
 from call_bot.common.active_pollers import (
-    PollerInfo,
     cancel_poller,
     get_active_pollers,
     poller_done_callback,

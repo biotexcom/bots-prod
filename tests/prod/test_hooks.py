@@ -59,7 +59,7 @@ class TestMenuMessageHook:
         bot = AsyncMock()
         settings = MagicMock(owner_group_id=None)
         hook = MenuMessageHook()
-        hook._msg_id = 42  # noqa: SLF001
+        hook._msg_id = 42
         await hook.on_shutdown(bot, settings)
         bot.delete_message.assert_not_awaited()
 

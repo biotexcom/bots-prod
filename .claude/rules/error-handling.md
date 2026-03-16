@@ -6,17 +6,18 @@ Before writing or fixing error handling, read these skills:
 ### 1. Custom exception hierarchy
 Never raise bare `Exception`. Use project-specific hierarchy:
 ```
-CallBotError
-├── UserError (user mistake — reply → return)
+BaseAppError (libs/errors.py)
+├── UserError (libs/errors.py) — user mistake → reply → return
 │   ├── OcrExtractionError (libs/ocr/errors.py)
-│   ├── WrongPhoneError
-│   ├── BatchExhaustedError
-│   └── ImportValidationError
-├── InfraError (external service down — reply → raise or notify)
+│   ├── WrongPhoneError (call_bot/errors.py)
+│   ├── BatchExhaustedError (call_bot/errors.py)
+│   └── ImportValidationError (call_bot/errors.py)
+├── InfraError (libs/errors.py) — infra down → reply → raise/notify
 │   ├── OcrApiError (libs/ocr/errors.py)
-│   └── UnitalkError → SipNotFoundError, SipNotReadyError
-└── ContactNotFoundError
+│   └── UnitalkError (call_bot/errors.py) → SipNotFoundError, SipNotReadyError
+└── ContactNotFoundError (call_bot/errors.py)
 ```
+`CallBotError = BaseAppError` (alias in `call_bot/errors.py` for backward compat).
 Each with `message` (human-readable). Add `details` dict for context when needed. Exception type itself serves as the error code for `except` blocks
 ### 2. Handler error matrix (CRITICAL)
 Every `except` in a handler must follow this matrix:

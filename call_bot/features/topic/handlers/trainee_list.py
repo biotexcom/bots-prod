@@ -18,11 +18,11 @@ from aiogram.types import (
 from dishka.integrations.aiogram import FromDishka, inject
 
 from call_bot.features.topic.callbacks import ManagerActionCallback, TopicMenuCallback
-from call_bot.features.topic.services.message_tracker import FSMMessageTracker
 from call_bot.features.topic.templates import TraineeListTemplates
 from call_bot.models.enums import ManagerRole
 from call_bot.models.manager import Manager
 from call_bot.repositories.protocols import ManagerActiveWriter, ManagerListReader
+from libs.common.message_tracker import FSMMessageTracker
 
 logger = structlog.get_logger(__name__)
 

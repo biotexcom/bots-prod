@@ -6,13 +6,13 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
 from dishka.integrations.aiogram import FromDishka, inject
 
-from call_bot.features.topic.services.message_tracker import FSMMessageTracker
 from call_bot.features.topic.states import TopicSG
 from call_bot.features.topic.templates import (
     GetPassportTemplates,
     GetPseudonymTemplates,
 )
 from call_bot.services.protocols import PassportRecognizer
+from libs.common.message_tracker import FSMMessageTracker
 from libs.ocr.errors import OcrApiError, OcrExtractionError
 from libs.ocr.templates import OcrTemplates
 

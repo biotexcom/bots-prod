@@ -6,10 +6,10 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
 from dishka.integrations.aiogram import FromDishka, inject
 
-from call_bot.features.topic.services.message_tracker import FSMMessageTracker
 from call_bot.features.topic.states import TopicSG
 from call_bot.features.topic.templates import GetPasswordTemplates
 from call_bot.repositories.protocols import ManagerBulkWriter
+from libs.common.message_tracker import FSMMessageTracker
 
 logger = structlog.get_logger(__name__)
 

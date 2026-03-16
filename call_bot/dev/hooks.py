@@ -6,8 +6,8 @@ from typing import TYPE_CHECKING
 
 import structlog
 
-from call_bot.lifecycle import LifecycleHook
 from call_bot.ngrok_tunnel import start_tunnel, stop_tunnel
+from libs.lifecycle import LifecycleHook
 
 if TYPE_CHECKING:
     from aiogram import Bot

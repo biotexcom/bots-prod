@@ -6,9 +6,9 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 
 from call_bot.features.topic.callbacks import TopicMenuCallback
-from call_bot.features.topic.services.message_tracker import FSMMessageTracker
 from call_bot.features.topic.states import TopicSG
 from call_bot.features.topic.templates import GetIdTemplates, GetPassportTemplates
+from libs.common.message_tracker import FSMMessageTracker
 
 logger = structlog.get_logger(__name__)
 

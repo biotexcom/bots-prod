@@ -8,10 +8,10 @@ from dishka.integrations.aiogram import FromDishka, inject
 
 from call_bot.errors import ImportValidationError
 from call_bot.features.topic.callbacks import TopicMenuCallback
-from call_bot.features.topic.services.message_tracker import FSMMessageTracker
 from call_bot.features.topic.states import TopicSG
 from call_bot.features.topic.templates import UploadTemplates
 from call_bot.services.protocols import CsvImporter
+from libs.common.message_tracker import FSMMessageTracker
 
 logger = structlog.get_logger(__name__)
 

@@ -5,7 +5,6 @@ from pydantic import ValidationError
 
 from call_bot.webhook.models import CallEndPayload
 
-
 VALID_PAYLOAD = {
     "event": "CALL_END",
     "call": {

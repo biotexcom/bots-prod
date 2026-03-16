@@ -8,8 +8,8 @@ from aiogram.exceptions import TelegramAPIError
 
 from call_bot.config import Settings
 from call_bot.features.topic.provide_menu import provide_menu
-from call_bot.lifecycle import LifecycleHook
 from libs.bot_info import setup_bot_info
+from libs.lifecycle import LifecycleHook
 
 logger = structlog.get_logger(__name__)
 

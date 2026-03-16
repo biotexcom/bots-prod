@@ -5,7 +5,7 @@ import sys
 
 import structlog
 
-from call_bot.logging_config import setup_logging
+from libs.logging_config import setup_logging
 
 
 class TestSetupLogging:
@@ -100,3 +100,7 @@ class TestSetupLogging:
         config = structlog.get_config()
         last = config["processors"][-1]
         assert isinstance(last, structlog.dev.ConsoleRenderer)
+
+    def test_custom_noisy_loggers_suppressed(self) -> None:
+        setup_logging(json_logs=False, noisy_loggers=("my.noisy.lib",))
+        assert logging.getLogger("my.noisy.lib").level == logging.WARNING

@@ -1,6 +1,6 @@
 """OCR error hierarchy."""
 
-from call_bot.errors import InfraError, UserError
+from libs.errors import InfraError, UserError
 
 
 class OcrApiError(InfraError):

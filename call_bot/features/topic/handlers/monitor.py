@@ -7,8 +7,8 @@ from aiogram.types import CallbackQuery, Message
 
 from call_bot.common.active_pollers import get_active_pollers
 from call_bot.features.topic.callbacks import TopicMenuCallback
-from call_bot.features.topic.services.message_tracker import FSMMessageTracker
 from call_bot.features.topic.templates import MonitorTemplates
+from libs.common.message_tracker import FSMMessageTracker
 
 logger = structlog.get_logger(__name__)
 

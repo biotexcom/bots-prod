@@ -14,14 +14,14 @@ from dishka.integrations.aiogram import setup_dishka
 from call_bot.common.bg import set_bg_factory
 from call_bot.config import get_settings
 from call_bot.features import auto_discover
-from call_bot.lifecycle import LifecycleManager
-from call_bot.logging_config import setup_logging
 from call_bot.middleware import get_global_middleware
 from call_bot.prod.hooks import BotInfoHook, MenuMessageHook
 from call_bot.providers import get_all_providers
 from call_bot.services.dev_load import build_manager_seeds
 from call_bot.services.protocols import WebhookResultWriter
 from call_bot.webhook.server import create_webhook_app, run_webhook_server
+from libs.lifecycle import LifecycleManager
+from libs.logging_config import setup_logging
 
 logger = structlog.get_logger(__name__)
 

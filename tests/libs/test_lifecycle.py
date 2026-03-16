@@ -5,7 +5,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from call_bot.lifecycle import LifecycleHook, LifecycleManager
+from libs.lifecycle import LifecycleHook, LifecycleManager
 
 
 class TestLifecycleHook:

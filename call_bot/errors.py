@@ -3,6 +3,27 @@
 from enum import StrEnum
 from typing import Any
 
+from libs.errors import BaseAppError, InfraError, UserError
+
+# Backward-compat alias — existing code uses CallBotError as base
+CallBotError = BaseAppError
+
+# Re-export for existing imports
+__all__ = [
+    "BaseAppError",
+    "BatchExhaustedError",
+    "CallBotError",
+    "CallError",
+    "ContactNotFoundError",
+    "ImportValidationError",
+    "InfraError",
+    "SipNotFoundError",
+    "SipNotReadyError",
+    "UnitalkError",
+    "UserError",
+    "WrongPhoneError",
+]
+
 
 class CallError(StrEnum):
     """SIP call error types for card display."""
@@ -11,22 +32,6 @@ class CallError(StrEnum):
     SIP_BUSY = "sip_busy"
     WRONG_PHONE = "wrong_phone"
     API_DOWN = "api_down"
-
-
-class CallBotError(Exception):
-    """Base exception for call-bot project."""
-
-    def __init__(self, message: str = "") -> None:
-        self.message = message
-        super().__init__(message)
-
-
-class UserError(CallBotError):
-    """User mistake — handler should reply and return."""
-
-
-class InfraError(CallBotError):
-    """External service failure — handler should reply, then raise or notify."""
 
 
 class ContactNotFoundError(CallBotError):

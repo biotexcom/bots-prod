@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from call_bot.common.schedule_delete import schedule_delete
+from libs.common.schedule_delete import schedule_delete
 
 
 class TestScheduleDelete:

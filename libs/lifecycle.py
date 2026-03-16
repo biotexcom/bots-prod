@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import structlog
 
 if TYPE_CHECKING:
     from aiogram import Bot
-
-    from call_bot.config import Settings
 
 logger = structlog.get_logger(__name__)
 
@@ -17,10 +15,10 @@ logger = structlog.get_logger(__name__)
 class LifecycleHook:
     """Base class for startup/shutdown hooks. Override what you need."""
 
-    async def on_startup(self, bot: Bot, settings: Settings) -> None:
+    async def on_startup(self, bot: Bot, settings: Any) -> None:
         """Called during bot startup. No-op by default."""
 
-    async def on_shutdown(self, bot: Bot, settings: Settings) -> None:
+    async def on_shutdown(self, bot: Bot, settings: Any) -> None:
         """Called during bot shutdown. No-op by default."""
 
 
@@ -35,12 +33,12 @@ class LifecycleManager:
     def register(self, hook: LifecycleHook) -> None:
         self._hooks.append(hook)
 
-    async def startup(self, bot: Bot, settings: Settings) -> None:
+    async def startup(self, bot: Bot, settings: Any) -> None:
         for hook in self._hooks:
             logger.info("lifecycle_startup", hook=type(hook).__name__)
             await hook.on_startup(bot, settings)
 
-    async def shutdown(self, bot: Bot, settings: Settings) -> None:
+    async def shutdown(self, bot: Bot, settings: Any) -> None:
         for hook in reversed(self._hooks):
             try:
                 logger.info("lifecycle_shutdown", hook=type(hook).__name__)

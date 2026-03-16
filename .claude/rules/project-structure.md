@@ -3,12 +3,19 @@ File map for the codebase. Update when adding new modules.
 ```
 main.py                          # Entry point: create_dp() + setup_dialogs() + webhook server + polling
 libs/
+  errors.py                      # BaseAppError → UserError / InfraError — shared base hierarchy
+  lifecycle.py                   # LifecycleHook + LifecycleManager — startup/shutdown hooks
+  logging_config.py              # setup_logging(json_logs, noisy_loggers) — structlog config
   i18n.py                        # _t(ru, uz), _plural_ru(), _plural_uz() — ContextVar-based per-user language
   bot_info.py                    # BotDescriptionTemplates + setup_bot_info() — bot profile at startup
+  common/
+    __init__.py
+    schedule_delete.py           # fire-and-forget message deletion
+    message_tracker.py           # FSMMessageTracker — bulk + named message ID tracking
   ocr/                           # OCR pipeline (Phase 30)
     __init__.py
     models.py                    # PassportOcrResult(frozen dataclass) — last_name, first_name, middle_name
-    errors.py                    # OcrApiError(InfraError), OcrExtractionError(UserError)
+    errors.py                    # OcrApiError(InfraError), OcrExtractionError(UserError) — imports from libs.errors
     templates.py                 # OcrTemplates — bilingual OCR error messages
     textract_service.py          # TextractService — AWS Textract API → raw text, @stamina.retry
     gemini_service.py            # GeminiService — Gemini API → PassportOcrResult, lazy client, Semaphore(5)
@@ -18,9 +25,7 @@ libs/
     content_filter.py            # ContentFilterMiddleware + ContentRule — two modes: block-all / FSM-rules
 call_bot/
   config.py                      # Settings(BaseSettings) — redis_url, unitalk_*, gemini_api_key, aws_*
-  errors.py                      # CallBotError → UserError/InfraError hierarchy + CallError(StrEnum)
-  logging_config.py              # setup_logging(json_logs=bool)
-  lifecycle.py                   # LifecycleHook base + LifecycleManager — startup/shutdown hook infrastructure
+  errors.py                      # CallBotError = BaseAppError alias + domain errors (CallError, UnitalkError, etc.)
   prod/
     __init__.py
     hooks.py                     # BotInfoHook (setup_bot_info) + MenuMessageHook (provide_menu + delete)
@@ -31,7 +36,6 @@ call_bot/
   common/bg.py                   # BgManagerFactory module-level getter/setter (set_bg_factory / get_bg_factory)
   common/constants.py            # BATCH_SIZE, DB_SCHEMA
   common/notify_error.py         # notify_error_topic() + format_error_message() — shared error notification
-  common/schedule_delete.py      # Shared schedule_delete() — auto-delete after delay
   models/contact.py              # Contact(BaseModel, frozen)
   models/enums.py                # ManagerRole(StrEnum)
   models/manager.py              # Manager(BaseModel, frozen) — includes email: str | None
@@ -123,8 +127,7 @@ call_bot/
           get_password.py        # Step 5: password validation → upsert manager → done
         monitor.py               # monitor_router: on_pollers (active poller count + elapsed)
         trainee_list.py          # trainee_list_router: list/card/activate/deactivate + FSM cleanup
-      services/message_tracker.py # FSMMessageTracker impl (bulk + named tracking)
-      middleware/topic_access.py # TopicAccessMiddleware (импорт schedule_delete из common/)
+      middleware/topic_access.py # TopicAccessMiddleware (импорт schedule_delete из libs.common)
   templates/                      # (empty — lifecycle texts moved to libs/bot_info.py)
   webhook/
     __init__.py                  # empty
