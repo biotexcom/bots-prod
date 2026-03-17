@@ -1,9 +1,9 @@
 # Development Plan — Status Tracker
 ## Rule: Phase ↔ Rules sync (MANDATORY)
 When adding a new phase, specify which `.claude/rules/*.md` and `CLAUDE.md` sections need updating after implementation. List exact files and what changes. This ensures rules always match the current code.
-## Current Phase: 39 — Models + Repos extraction
+## Current Phase: 40 — Config extraction
 Source: `docs/plans/2026-03-13-monorepo-libs-extraction.md`.
-Full phase history: `git log --oneline`. Completed phases: 17–38.
+Full phase history: `git log --oneline`. Completed phases: 17–39.
 ### Monorepo: libs/ extraction (Phases 38–42)
 Goal: extract shared code from `call_bot/` into `libs/`, fix `libs → call_bot` dependency violations, parameterize middleware. Prepares monorepo for `visa_bot/`.
 - **Phase 38: Foundation** (plan Фаза A) — `libs/errors.py`, `libs/common/schedule_delete.py`, `libs/common/message_tracker.py`, `libs/lifecycle.py`, `libs/logging_config.py`. Fix cyclic deps, move pure utilities. Rules: `error-handling.md`, `project-structure.md`

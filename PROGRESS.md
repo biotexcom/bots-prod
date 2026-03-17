@@ -481,3 +481,41 @@ CallBotError
 - Manual mutation analysis: 3 mutants on `noisy_loggers` param, all killed
 - Radon: all new libs files grade A
 - Commit: 7be2bb0
+
+## Phase 39: Models + Repos Extraction to libs/ (67a2019)
+**Date:** 2026-03-17
+**Goal:** Extract `Manager`, `ManagerRole`, `ManagerRepository`, and 6 Manager ISP protocols from `call_bot/` to `libs/` for monorepo sharing between `call_bot/` and future `visa_bot/`.
+### Created Files
+| File | Purpose |
+|------|---------|
+| `libs/models/__init__.py` | Re-exports `Manager`, `ManagerRole` |
+| `libs/models/enums.py` | `ManagerRole(StrEnum)` — shared roles for all bots |
+| `libs/models/manager.py` | `Manager(BaseModel, frozen)` — shared manager model |
+| `libs/repositories/__init__.py` | Package init |
+| `libs/repositories/protocols.py` | 6 Manager ISP protocols: `ManagerAuthChecker`, `ManagerRoleReader`, `ManagerListReader`, `ManagerActiveWriter`, `ManagerBulkWriter`, `ManagerBulkDeleter` |
+| `libs/repositories/manager_repo.py` | `ManagerRepository(AsyncClient)` — Supabase wrapper for `public.managers` |
+### Deleted Files
+| File | Reason |
+|------|--------|
+| `call_bot/models/manager.py` | Moved to `libs/models/manager.py` — no re-export, all imports updated directly |
+| `call_bot/repositories/manager_repo.py` | Moved to `libs/repositories/manager_repo.py` — no re-export |
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `call_bot/models/enums.py` | Removed `ManagerRole` class — now only contains `BloodType`, `City`, `CesareanCount` (call_bot-specific) |
+| `call_bot/repositories/protocols.py` | Removed 6 Manager protocols — now only contains 5 Contact protocols |
+| `call_bot/services/dev_load.py` | Split import: `ContactBulkDeleter` from `call_bot`, `ManagerBulkDeleter`/`ManagerBulkWriter` from `libs` |
+| `call_bot/providers/manager.py` | Updated imports to `libs.repositories` |
+| `call_bot/providers/dev_load.py` | Updated `ManagerRepository` import to `libs.repositories` |
+| 7 production files | Updated `ManagerRole`/`Manager`/protocol imports from `call_bot.*` → `libs.*` |
+| 16 test files | Updated all Manager-related imports to `libs.*` |
+| `.claude/rules/project-structure.md` | Added `libs/models/`, `libs/repositories/` sections. Updated `call_bot/models/`, `call_bot/repositories/` to reflect removals |
+| `.claude/rules/architecture.md` | Rule #9: Manager protocols canonical in `libs/`, Contact protocols in `call_bot/` |
+### Design Decisions
+- **No re-exports** — all imports point directly to `libs.*`. User preference for clean dependency direction over backward compat safety net
+- **Contact stays in call_bot** — domain-specific (`CesareanCount`, `BloodType`, `call_bot` schema). Only Manager is shared (`public.managers` table)
+- **Zero `libs → call_bot` violations** — verified with `grep -r "from call_bot" libs/` = 0 results
+### Test Results
+- **944 tests pass** (0 new — pure refactoring)
+- Ruff clean (only pre-existing E402 in DB test files), mypy clean
+- Commit: 67a2019
