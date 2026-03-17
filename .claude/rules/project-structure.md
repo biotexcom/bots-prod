@@ -20,6 +20,14 @@ libs/
     textract_service.py          # TextractService — AWS Textract API → raw text, @stamina.retry
     gemini_service.py            # GeminiService — Gemini API → PassportOcrResult, lazy client, Semaphore(5)
     ocr_pipeline.py              # OcrPipeline — download → preprocess (Pillow) → Textract → Gemini
+  models/
+    __init__.py                    # Re-exports Manager, ManagerRole
+    enums.py                       # ManagerRole(StrEnum) — shared roles for all bots
+    manager.py                     # Manager(BaseModel, frozen) — shared manager model
+  repositories/
+    __init__.py
+    protocols.py                   # ManagerAuthChecker, ManagerRoleReader, ManagerListReader, ManagerActiveWriter, ManagerBulkWriter, ManagerBulkDeleter
+    manager_repo.py                # ManagerRepository(AsyncClient) — public.managers
   middleware/                    # Shared middleware
     __init__.py
     content_filter.py            # ContentFilterMiddleware + ContentRule — two modes: block-all / FSM-rules
@@ -37,8 +45,7 @@ call_bot/
   common/constants.py            # BATCH_SIZE, DB_SCHEMA
   common/notify_error.py         # notify_error_topic() + format_error_message() — shared error notification
   models/contact.py              # Contact(BaseModel, frozen)
-  models/enums.py                # ManagerRole(StrEnum)
-  models/manager.py              # Manager(BaseModel, frozen) — includes email: str | None
+  models/enums.py                # BloodType, City, CesareanCount (call_bot-specific domain enums)
   ngrok_tunnel.py                # start_tunnel(), stop_tunnel() — ngrok for dev webhooks
   services/
     protocols.py                 # CallInitiator, BatchFetcher, CsvImporter, WebhookResult*, CallHistoryReader, CallResultPoller, CallPollerEnsurer, PassportRecognizer
@@ -50,9 +57,8 @@ call_bot/
     webhook_result_store.py      # WebhookResultStore(Redis) + CallResult — Redis hash for webhook results
     dev_load.py                  # DevLoadService(ManagerBulkWriter, ManagerBulkDeleter, ContactBulkDeleter) — dev seed/cleanup
   repositories/
-    protocols.py                 # ContactBatchReader, ContactPhoneChecker, ContactByIdReader, ContactBulkWriter, ContactBulkDeleter, ManagerAuthChecker, ManagerRoleReader, ManagerListReader, ManagerActiveWriter, ManagerBulkWriter, ManagerBulkDeleter
+    protocols.py                 # Contact protocols (5): ContactBatchReader, ContactPhoneChecker, ContactByIdReader, ContactBulkWriter, ContactBulkDeleter
     contact_repo.py              # ContactRepository(AsyncClient) — includes delete_all()
-    manager_repo.py              # ManagerRepository(AsyncClient) — includes upsert(), delete_by_telegram_ids()
   providers/
     __init__.py                  # get_all_providers() auto-discovery
     infra.py                     # InfraProvider (APP: Settings, Supabase)

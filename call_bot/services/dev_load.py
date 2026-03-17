@@ -5,11 +5,8 @@ from typing import TYPE_CHECKING, Any
 
 import structlog
 
-from call_bot.repositories.protocols import (
-    ContactBulkDeleter,
-    ManagerBulkDeleter,
-    ManagerBulkWriter,
-)
+from call_bot.repositories.protocols import ContactBulkDeleter
+from libs.repositories.protocols import ManagerBulkDeleter, ManagerBulkWriter
 
 if TYPE_CHECKING:
     from call_bot.config import Settings

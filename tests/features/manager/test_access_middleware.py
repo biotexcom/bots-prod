@@ -10,8 +10,8 @@ from aiogram.types import CallbackQuery, Message
 from dishka.integrations.aiogram import CONTAINER_NAME
 
 from call_bot.features.trainee.middleware.access import ManagerAccessMiddleware
-from call_bot.models.enums import ManagerRole
-from call_bot.models.manager import Manager
+from libs.models.enums import ManagerRole
+from libs.models.manager import Manager
 
 MANAGER_TG_ID = 111
 UNKNOWN_TG_ID = 999

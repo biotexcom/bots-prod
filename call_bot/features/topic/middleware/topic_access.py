@@ -12,9 +12,9 @@ from dishka.integrations.aiogram import CONTAINER_NAME
 
 from call_bot.config import get_settings
 from call_bot.features.topic.templates import MenuTemplates
-from call_bot.models.enums import ManagerRole
-from call_bot.repositories.protocols import ManagerAuthChecker
 from libs.common.schedule_delete import schedule_delete
+from libs.models.enums import ManagerRole
+from libs.repositories.protocols import ManagerAuthChecker
 
 logger = structlog.get_logger(__name__)
 

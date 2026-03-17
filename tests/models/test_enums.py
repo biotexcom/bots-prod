@@ -2,7 +2,8 @@
 
 import pytest
 
-from call_bot.models.enums import BloodType, CesareanCount, City, ManagerRole
+from call_bot.models.enums import BloodType, CesareanCount, City
+from libs.models.enums import ManagerRole
 
 
 class TestManagerRole:

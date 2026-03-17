@@ -15,12 +15,12 @@ from dishka.integrations.aiogram import setup_dishka
 from call_bot.config import get_settings
 from call_bot.errors import ImportValidationError
 from call_bot.features.topic import setup as setup_topic
-from call_bot.models.enums import ManagerRole
-from call_bot.models.manager import Manager
-from call_bot.repositories.protocols import ManagerAuthChecker, ManagerBulkWriter
 from call_bot.services.import_service import ImportService
 from call_bot.services.protocols import CsvImporter, PassportRecognizer
 from call_bot.services.results import ImportResult
+from libs.models.enums import ManagerRole
+from libs.models.manager import Manager
+from libs.repositories.protocols import ManagerAuthChecker, ManagerBulkWriter
 from tests.mock_server import MockTelegramBot
 
 # Use real settings from .env.test for middleware chat_id/thread_id matching

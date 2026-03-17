@@ -5,20 +5,22 @@ from dishka import make_async_container
 
 from call_bot.providers import get_all_providers
 from call_bot.repositories.contact_repo import ContactRepository
-from call_bot.repositories.manager_repo import ManagerRepository
 from call_bot.repositories.protocols import (
     ContactBatchReader,
     ContactBulkWriter,
     ContactByIdReader,
     ContactPhoneChecker,
-    ManagerAuthChecker,
-    ManagerListReader,
-    ManagerRoleReader,
 )
 from call_bot.services.batch_service import BatchService
 from call_bot.services.import_service import ImportService
 from call_bot.services.protocols import BatchFetcher, CsvImporter, WebhookResultConsumer
 from call_bot.services.webhook_result_store import WebhookResultStore
+from libs.repositories.manager_repo import ManagerRepository
+from libs.repositories.protocols import (
+    ManagerAuthChecker,
+    ManagerListReader,
+    ManagerRoleReader,
+)
 
 
 class TestGetAllProviders:

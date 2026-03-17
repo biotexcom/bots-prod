@@ -2,7 +2,7 @@
 
 from unittest.mock import AsyncMock
 
-from call_bot.repositories.protocols import (
+from libs.repositories.protocols import (
     ManagerAuthChecker,
     ManagerListReader,
     ManagerRoleReader,

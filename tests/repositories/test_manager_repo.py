@@ -5,10 +5,10 @@ import pytest_asyncio
 
 pytestmark = pytest.mark.xdist_group("db")
 
-from call_bot.models.enums import ManagerRole
-from call_bot.models.manager import Manager
-from call_bot.repositories.manager_repo import ManagerRepository
-from call_bot.repositories.protocols import (
+from libs.models.enums import ManagerRole
+from libs.models.manager import Manager
+from libs.repositories.manager_repo import ManagerRepository
+from libs.repositories.protocols import (
     ManagerActiveWriter,
     ManagerAuthChecker,
     ManagerListReader,

@@ -14,7 +14,7 @@ For project file map: see `project-structure.md`
 7. **No Telegram types in services** — pass primitives (`int`, `str`), never `Message` / `CallbackQuery` / `User`
 8. **Presentation layer = `features/`** — each feature is a subpackage with `setup() -> Router`. Dialogs (aiogram-dialog) and plain handlers both live in `features/`
 ## MEDIUM
-9. **ISP protocols by use-case** — repository protocols in `repositories/protocols.py` (`<Entity><Action>`: `ContactBatchReader`, `ManagerAuthChecker`), service protocols in `services/protocols.py` (`CallInitiator`, `BatchFetcher`, `CsvImporter`, `WebhookResult*`). Handlers depend on protocols, never concrete classes. See also `patterns.md` #9
+9. **ISP protocols by use-case** — Manager protocols in `libs/repositories/protocols.py`, Contact protocols in `call_bot/repositories/protocols.py` (`<Entity><Action>`: `ContactBatchReader`, `ManagerAuthChecker`), service protocols in `services/protocols.py` (`CallInitiator`, `BatchFetcher`, `CsvImporter`, `WebhookResult*`). Handlers depend on protocols, never concrete classes. Manager model/repo/protocols are canonical in `libs/`, imported directly — no re-exports. See also `patterns.md` #9
 10. **No service-to-service calls** — use coordinator service or domain events for cross-aggregate operations
 11. **Validation placement** — Pydantic for structure/format, Service for business rules, DB for constraints
 12. **`__slots__` on service classes** — `__slots__ = ("_repo",)` on all services. Services are created per-request, slots reduce memory per instance

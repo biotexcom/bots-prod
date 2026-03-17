@@ -15,18 +15,15 @@ from dishka.integrations.aiogram import setup_dishka
 
 from call_bot.config import get_settings
 from call_bot.models.contact import Contact
-from call_bot.models.enums import ManagerRole
-from call_bot.models.manager import Manager
-from call_bot.repositories.protocols import (
-    ContactByIdReader,
-    ManagerAuthChecker,
-    ManagerRoleReader,
-)
+from call_bot.repositories.protocols import ContactByIdReader
 from call_bot.services.batch_service import BatchService
 from call_bot.services.import_service import ImportService
 from call_bot.services.protocols import BatchFetcher, CsvImporter, WebhookResultConsumer
 from call_bot.services.results import ImportResult
 from call_bot.services.webhook_result_store import WebhookResultStore
+from libs.models.enums import ManagerRole
+from libs.models.manager import Manager
+from libs.repositories.protocols import ManagerAuthChecker, ManagerRoleReader
 from main import create_dp
 from tests.mock_server import MockTelegramBot
 

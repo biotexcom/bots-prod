@@ -8,7 +8,7 @@ from aiogram_dialog.widgets.text import Format
 
 from call_bot.features.trainee.states import ManagerSG
 from call_bot.features.trainee.templates import OnboardingTemplates
-from call_bot.models.manager import Manager
+from libs.models.manager import Manager
 
 logger = structlog.get_logger(__name__)
 

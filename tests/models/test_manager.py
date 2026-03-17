@@ -4,8 +4,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from call_bot.models.enums import ManagerRole
-from call_bot.models.manager import Manager
+from libs.models.enums import ManagerRole
+from libs.models.manager import Manager
 
 
 def _now() -> datetime:

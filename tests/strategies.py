@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 
 from hypothesis import strategies as st
 
-from call_bot.models.enums import ManagerRole
+from libs.models.enums import ManagerRole
 
 # Primitives
 error_messages = st.text(min_size=0, max_size=200)

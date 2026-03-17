@@ -4,11 +4,11 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict
 
-from call_bot.models.enums import ManagerRole
+from libs.models.enums import ManagerRole
 
 
 class Manager(BaseModel):
-    """Frozen Pydantic model for a trainee record.
+    """Frozen Pydantic model for a manager record.
 
     Stored in public schema (shared between bots).
     """

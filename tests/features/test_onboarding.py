@@ -6,8 +6,8 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from call_bot.features.trainee.dialog.windows.onboarding import onboarding_getter
-from call_bot.models.enums import ManagerRole
-from call_bot.models.manager import Manager
+from libs.models.enums import ManagerRole
+from libs.models.manager import Manager
 
 
 def _make_manager() -> Manager:

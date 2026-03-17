@@ -4,12 +4,9 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from call_bot.repositories.protocols import (
-    ContactBulkDeleter,
-    ManagerBulkDeleter,
-    ManagerBulkWriter,
-)
+from call_bot.repositories.protocols import ContactBulkDeleter
 from call_bot.services.dev_load import DevLoadService, ManagerSeed
+from libs.repositories.protocols import ManagerBulkDeleter, ManagerBulkWriter
 
 
 def _make_service() -> tuple[DevLoadService, AsyncMock, AsyncMock, AsyncMock]:

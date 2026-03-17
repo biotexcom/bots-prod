@@ -6,8 +6,8 @@ import httpx
 import stamina
 import structlog
 
-from call_bot.models.enums import ManagerRole
-from call_bot.models.manager import Manager
+from libs.models.enums import ManagerRole
+from libs.models.manager import Manager
 from supabase import AsyncClient
 
 logger = structlog.get_logger(__name__)
@@ -29,7 +29,7 @@ class ManagerRepository:
 
     @_RETRY
     async def get_by_telegram_id(self, telegram_id: int) -> Manager | None:
-        """Get trainee by Telegram ID. Returns None if not found."""
+        """Get manager by Telegram ID. Returns None if not found."""
         response = (
             await self._client.table("managers")
             .select("*")

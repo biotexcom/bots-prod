@@ -17,16 +17,13 @@ from dishka.integrations.aiogram import setup_dishka
 from call_bot.features.trainee import setup as setup_manager
 from call_bot.features.trainee.handlers.start import _START_BLOCK_TIMEOUT
 from call_bot.models.contact import Contact
-from call_bot.models.enums import ManagerRole
-from call_bot.models.manager import Manager
-from call_bot.repositories.protocols import (
-    ContactByIdReader,
-    ManagerAuthChecker,
-    ManagerRoleReader,
-)
+from call_bot.repositories.protocols import ContactByIdReader
 from call_bot.services.batch_service import BatchService
 from call_bot.services.protocols import BatchFetcher, WebhookResultConsumer
 from call_bot.services.webhook_result_store import WebhookResultStore
+from libs.models.enums import ManagerRole
+from libs.models.manager import Manager
+from libs.repositories.protocols import ManagerAuthChecker, ManagerRoleReader
 from tests.mock_server import MockTelegramBot
 
 DEFAULT_USER_ID = 123456789

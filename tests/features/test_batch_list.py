@@ -12,9 +12,9 @@ from call_bot.features.trainee.dialog.windows.batch_list import (
 )
 from call_bot.features.trainee.types import BatchEntry
 from call_bot.models.contact import Contact
-from call_bot.models.enums import ManagerRole
-from call_bot.models.manager import Manager
 from call_bot.services.webhook_result_store import CallResult
+from libs.models.enums import ManagerRole
+from libs.models.manager import Manager
 
 
 def _empty_store() -> AsyncMock:

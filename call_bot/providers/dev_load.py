@@ -3,8 +3,8 @@
 from dishka import Provider, Scope, provide
 
 from call_bot.repositories.contact_repo import ContactRepository
-from call_bot.repositories.manager_repo import ManagerRepository
 from call_bot.services.dev_load import DevLoadService
+from libs.repositories.manager_repo import ManagerRepository
 from supabase import AsyncClient
 
 

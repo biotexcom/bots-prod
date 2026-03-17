@@ -21,7 +21,7 @@ from dishka import AsyncContainer
 from dishka.integrations.aiogram import CONTAINER_NAME
 
 from call_bot.features.trainee.templates import AccessTemplates
-from call_bot.repositories.protocols import ManagerAuthChecker
+from libs.repositories.protocols import ManagerAuthChecker
 
 logger = structlog.get_logger(__name__)
 

@@ -21,13 +21,7 @@ from call_bot.errors import (
     WrongPhoneError,
 )
 from call_bot.models.contact import Contact
-from call_bot.models.enums import ManagerRole
-from call_bot.models.manager import Manager
-from call_bot.repositories.protocols import (
-    ContactByIdReader,
-    ManagerAuthChecker,
-    ManagerRoleReader,
-)
+from call_bot.repositories.protocols import ContactByIdReader
 from call_bot.services.batch_service import BatchService
 from call_bot.services.call_poller import CallPollerService
 from call_bot.services.protocols import (
@@ -37,6 +31,9 @@ from call_bot.services.protocols import (
     WebhookResultConsumer,
 )
 from call_bot.services.webhook_result_store import CallResult, WebhookResultStore
+from libs.models.enums import ManagerRole
+from libs.models.manager import Manager
+from libs.repositories.protocols import ManagerAuthChecker, ManagerRoleReader
 from main import create_dp
 from tests.mock_server import MockTelegramBot
 

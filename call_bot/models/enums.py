@@ -1,15 +1,8 @@
-"""Domain enums for access control and contact fields."""
+"""Domain enums for contact fields (call_bot-specific)."""
 
 from enum import StrEnum
 
-
-class ManagerRole(StrEnum):
-    """Manager roles — stored as text in public.managers."""
-
-    OWNER = "owner"
-    MANAGER = "manager"
-    TRAINEE = "trainee"
-    ACCOUNTANT = "accountant"
+__all__ = ["BloodType", "CesareanCount", "City"]
 
 
 class BloodType(StrEnum):

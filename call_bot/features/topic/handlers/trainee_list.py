@@ -19,10 +19,10 @@ from dishka.integrations.aiogram import FromDishka, inject
 
 from call_bot.features.topic.callbacks import ManagerActionCallback, TopicMenuCallback
 from call_bot.features.topic.templates import TraineeListTemplates
-from call_bot.models.enums import ManagerRole
-from call_bot.models.manager import Manager
-from call_bot.repositories.protocols import ManagerActiveWriter, ManagerListReader
 from libs.common.message_tracker import FSMMessageTracker
+from libs.models.enums import ManagerRole
+from libs.models.manager import Manager
+from libs.repositories.protocols import ManagerActiveWriter, ManagerListReader
 
 logger = structlog.get_logger(__name__)
 

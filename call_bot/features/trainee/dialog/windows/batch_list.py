@@ -16,10 +16,10 @@ from call_bot.features.trainee.dialog.windows.helpers import merge_webhook_resul
 from call_bot.features.trainee.states import ManagerSG
 from call_bot.features.trainee.templates import BatchListTemplates
 from call_bot.features.trainee.types import BatchEntry, BatchListData
-from call_bot.models.enums import ManagerRole
-from call_bot.models.manager import Manager
-from call_bot.repositories.protocols import ManagerRoleReader
 from call_bot.services.protocols import BatchFetcher, WebhookResultConsumer
+from libs.models.enums import ManagerRole
+from libs.models.manager import Manager
+from libs.repositories.protocols import ManagerRoleReader
 
 logger = structlog.get_logger(__name__)
 

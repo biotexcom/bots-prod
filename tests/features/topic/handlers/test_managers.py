@@ -21,9 +21,9 @@ from call_bot.features.topic.handlers.trainee_list import (
     build_card_text,
     build_list_page,
 )
-from call_bot.models.enums import ManagerRole
-from call_bot.models.manager import Manager
-from call_bot.repositories.protocols import (
+from libs.models.enums import ManagerRole
+from libs.models.manager import Manager
+from libs.repositories.protocols import (
     ManagerActiveWriter,
     ManagerAuthChecker,
     ManagerListReader,

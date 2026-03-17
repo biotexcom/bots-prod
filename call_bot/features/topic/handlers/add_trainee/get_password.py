@@ -8,8 +8,8 @@ from dishka.integrations.aiogram import FromDishka, inject
 
 from call_bot.features.topic.states import TopicSG
 from call_bot.features.topic.templates import GetPasswordTemplates
-from call_bot.repositories.protocols import ManagerBulkWriter
 from libs.common.message_tracker import FSMMessageTracker
+from libs.repositories.protocols import ManagerBulkWriter
 
 logger = structlog.get_logger(__name__)
 

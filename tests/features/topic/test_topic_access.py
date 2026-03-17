@@ -9,8 +9,8 @@ from aiogram.types import CallbackQuery, Message
 from dishka.integrations.aiogram import CONTAINER_NAME
 
 from call_bot.features.topic.middleware.topic_access import TopicAccessMiddleware
-from call_bot.models.enums import ManagerRole
-from call_bot.models.manager import Manager
+from libs.models.enums import ManagerRole
+from libs.models.manager import Manager
 
 OWNER_GROUP_ID = -1001234567890
 OWNER_THREAD_ID = 42
