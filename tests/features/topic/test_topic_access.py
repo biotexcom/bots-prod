@@ -32,8 +32,8 @@ def _make_owner() -> Manager:
 
 def _make_settings(**overrides: Any) -> MagicMock:
     s = MagicMock()
-    s.owner_group_id = overrides.get("owner_group_id", OWNER_GROUP_ID)
-    s.owner_thread_id = overrides.get("owner_thread_id", OWNER_THREAD_ID)
+    s.call.topic_group_id = overrides.get("topic_group_id", OWNER_GROUP_ID)
+    s.call.topic_thread_id = overrides.get("topic_thread_id", OWNER_THREAD_ID)
     return s
 
 

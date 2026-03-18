@@ -8,8 +8,8 @@ from aiohttp import web
 from pydantic import ValidationError
 
 from call_bot.common.notify_error import notify_error_topic
-from call_bot.config import Settings
 from call_bot.webhook.models import CallEndPayload
+from libs.config import Settings
 
 logger = structlog.get_logger(__name__)
 

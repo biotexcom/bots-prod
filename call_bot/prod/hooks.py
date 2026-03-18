@@ -6,9 +6,9 @@ import structlog
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
 
-from call_bot.config import Settings
 from call_bot.features.topic.provide_menu import provide_menu
 from libs.bot_info import setup_bot_info
+from libs.config import Settings
 from libs.lifecycle import LifecycleHook
 
 logger = structlog.get_logger(__name__)
@@ -33,8 +33,8 @@ class MenuMessageHook(LifecycleHook):
         self._msg_id = await provide_menu(bot)
 
     async def on_shutdown(self, bot: Bot, settings: Settings) -> None:
-        if self._msg_id is None or settings.owner_group_id is None:
+        if self._msg_id is None or settings.call.topic_group_id is None:
             return
         with contextlib.suppress(TelegramAPIError):
-            await bot.delete_message(settings.owner_group_id, self._msg_id)
+            await bot.delete_message(settings.call.topic_group_id, self._msg_id)
         logger.info("menu_message_deleted", msg_id=self._msg_id)

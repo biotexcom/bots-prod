@@ -10,9 +10,9 @@ from cachetools import TTLCache
 from dishka import AsyncContainer
 from dishka.integrations.aiogram import CONTAINER_NAME
 
-from call_bot.config import get_settings
 from call_bot.features.topic.templates import MenuTemplates
 from libs.common.schedule_delete import schedule_delete
+from libs.config import get_settings
 from libs.models.enums import ManagerRole
 from libs.repositories.protocols import ManagerAuthChecker
 
@@ -63,9 +63,9 @@ class TopicAccessMiddleware(BaseMiddleware):
             return None
 
         # Not our topic -> skip silently
-        if chat_id != settings.owner_group_id:
+        if chat_id != settings.call.topic_group_id:
             return None
-        if thread_id != settings.owner_thread_id:
+        if thread_id != settings.call.topic_thread_id:
             return None
 
         # Check owner role via DB (cached denial for non-owners)

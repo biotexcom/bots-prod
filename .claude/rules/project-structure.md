@@ -7,6 +7,7 @@ libs/
   lifecycle.py                   # LifecycleHook + LifecycleManager — startup/shutdown hooks
   logging_config.py              # setup_logging(json_logs, noisy_loggers) — structlog config
   i18n.py                        # _t(ru, uz), _plural_ru(), _plural_uz() — ContextVar-based per-user language
+  config.py                        # Settings(BaseSettings) + CallBotConfig — env_nested_delimiter="__"
   bot_info.py                    # BotDescriptionTemplates + setup_bot_info() — bot profile at startup
   common/
     __init__.py
@@ -32,7 +33,6 @@ libs/
     __init__.py
     content_filter.py            # ContentFilterMiddleware + ContentRule — two modes: block-all / FSM-rules
 call_bot/
-  config.py                      # Settings(BaseSettings) — redis_url, unitalk_*, gemini_api_key, aws_*
   errors.py                      # CallBotError = BaseAppError alias + domain errors (CallError, UnitalkError, etc.)
   prod/
     __init__.py

@@ -5,9 +5,9 @@ from collections.abc import AsyncIterable
 from dishka import AnyOf, Provider, Scope, provide
 from redis.asyncio import Redis
 
-from call_bot.config import Settings
 from call_bot.services.protocols import WebhookResultConsumer, WebhookResultWriter
 from call_bot.services.webhook_result_store import WebhookResultStore
+from libs.config import Settings
 
 
 class WebhookProvider(Provider):

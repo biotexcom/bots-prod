@@ -12,7 +12,6 @@ from aiogram_dialog import setup_dialogs
 from dishka import AnyOf, Provider, Scope, make_async_container, provide
 from dishka.integrations.aiogram import setup_dishka
 
-from call_bot.config import Settings
 from call_bot.errors import (
     BatchExhaustedError,
     ContactNotFoundError,
@@ -31,6 +30,7 @@ from call_bot.services.protocols import (
     WebhookResultConsumer,
 )
 from call_bot.services.webhook_result_store import CallResult, WebhookResultStore
+from libs.config import CallBotConfig, Settings
 from libs.models.enums import ManagerRole
 from libs.models.manager import Manager
 from libs.repositories.protocols import ManagerAuthChecker, ManagerRoleReader
@@ -66,7 +66,7 @@ class MockHolder:
             supabase_url="http://test",
             supabase_key="test",
             debug=True,
-            sip_line="10884",
+            call=CallBotConfig(sip_line="10884"),
         )
         self.manager_auth.get_by_telegram_id.return_value = _make_test_manager()
         self.manager_role.get_active_by_role.return_value = [_make_test_manager()]
@@ -497,7 +497,7 @@ class TestManagerCallErrors:
             supabase_url="http://test",
             supabase_key="test",
             debug=True,
-            sip_line=None,
+            call=CallBotConfig(sip_line=None),
         )
 
         contact = _make_contact(1, "+79001111111", "Anna")

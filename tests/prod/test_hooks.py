@@ -40,7 +40,8 @@ class TestMenuMessageHook:
     @pytest.mark.asyncio
     async def test_shutdown_deletes_menu_message(self) -> None:
         bot = AsyncMock()
-        settings = MagicMock(owner_group_id=-100123)
+        settings = MagicMock()
+        settings.call.topic_group_id = -100123
         hook = MenuMessageHook()
         hook._msg_id = 42
         await hook.on_shutdown(bot, settings)
@@ -57,7 +58,8 @@ class TestMenuMessageHook:
     @pytest.mark.asyncio
     async def test_shutdown_skips_when_no_owner_group(self) -> None:
         bot = AsyncMock()
-        settings = MagicMock(owner_group_id=None)
+        settings = MagicMock()
+        settings.call.topic_group_id = None
         hook = MenuMessageHook()
         hook._msg_id = 42
         await hook.on_shutdown(bot, settings)
@@ -71,7 +73,8 @@ class TestMenuMessageHook:
         bot.delete_message.side_effect = TelegramAPIError(
             method=MagicMock(), message="msg not found"
         )
-        settings = MagicMock(owner_group_id=-100123)
+        settings = MagicMock()
+        settings.call.topic_group_id = -100123
         hook = MenuMessageHook()
         hook._msg_id = 42
         await hook.on_shutdown(bot, settings)  # no error raised

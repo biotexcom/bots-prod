@@ -57,8 +57,8 @@ def mock_deps() -> _MockDeps:
     store = AsyncMock()
     store.has_result.return_value = False  # default: no webhook result yet
     settings = MagicMock()
-    settings.owner_group_id = None
-    settings.error_topic_id = None
+    settings.call.topic_group_id = None
+    settings.call.error_topic_id = None
     bot = MagicMock()
     return history, store, settings, bot
 

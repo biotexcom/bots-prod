@@ -5,9 +5,9 @@ from aiogram import Bot
 from aiogram_dialog.api.protocols.manager import BgManagerFactory
 from aiohttp import web
 
-from call_bot.config import Settings
 from call_bot.services.protocols import WebhookResultWriter
 from call_bot.webhook.unitalk import create_unitalk_routes
+from libs.config import Settings
 
 logger = structlog.get_logger(__name__)
 

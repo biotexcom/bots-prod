@@ -9,8 +9,8 @@ from aiogram.exceptions import (
     TelegramRetryAfter,
 )
 
-from call_bot.config import Settings
 from call_bot.middleware.error_handler import TelegramErrorMiddleware
+from libs.config import CallBotConfig, Settings
 
 
 @pytest.fixture
@@ -163,8 +163,7 @@ class TestErrorNotification:
             supabase_url="http://x",
             supabase_key="k",
             debug=True,
-            owner_group_id=-1001234,
-            error_topic_id=797,
+            call=CallBotConfig(topic_group_id=-1001234, error_topic_id=797),
         )
         container = AsyncMock()
         container.get = AsyncMock(return_value=settings)
@@ -196,8 +195,7 @@ class TestErrorNotification:
             supabase_url="http://x",
             supabase_key="k",
             debug=True,
-            owner_group_id=None,
-            error_topic_id=None,
+            call=CallBotConfig(),
         )
         container = AsyncMock()
         container.get = AsyncMock(return_value=settings)
@@ -225,8 +223,7 @@ class TestErrorNotification:
             supabase_url="http://x",
             supabase_key="k",
             debug=True,
-            owner_group_id=-100,
-            error_topic_id=1,
+            call=CallBotConfig(topic_group_id=-100, error_topic_id=1),
         )
         container = AsyncMock()
         container.get = AsyncMock(return_value=settings)
@@ -254,7 +251,7 @@ class TestErrorNotification:
                 supabase_url="http://x",
                 supabase_key="k",
                 debug=True,
-                owner_group_id=None,
+                call=CallBotConfig(),
             )
         )
         data = {

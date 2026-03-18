@@ -7,7 +7,7 @@ from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 from dishka import Provider, Scope, provide
 
-from call_bot.config import Settings, get_settings
+from libs.config import Settings, get_settings
 from supabase import AsyncClient, acreate_client
 
 

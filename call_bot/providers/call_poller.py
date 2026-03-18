@@ -3,7 +3,6 @@
 from aiogram import Bot
 from dishka import AnyOf, Provider, Scope, provide
 
-from call_bot.config import Settings
 from call_bot.services.call_poller import CallPollerService
 from call_bot.services.protocols import (
     CallHistoryReader,
@@ -11,6 +10,7 @@ from call_bot.services.protocols import (
     CallResultPoller,
     WebhookResultWriter,
 )
+from libs.config import Settings
 
 
 class CallPollerProvider(Provider):

@@ -3,10 +3,10 @@
 import pytest
 from dishka import Provider, Scope, make_async_container, provide
 
-from call_bot.config import Settings
 from call_bot.providers.unitalk import UnitalkProvider
 from call_bot.services.protocols import CallInitiator
 from call_bot.services.unitalk_service import UnitalkService
+from libs.config import Settings
 
 
 class _TestInfra(Provider):
@@ -20,8 +20,6 @@ class _TestInfra(Provider):
             supabase_url="https://test.supabase.co",
             supabase_key="test-key",
             debug=True,
-            owner_group_id=-1001234567890,
-            owner_thread_id=1,
         )  # type: ignore[call-arg]
 
 

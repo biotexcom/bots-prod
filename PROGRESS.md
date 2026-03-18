@@ -1,163 +1,7 @@
 # Progress
 *(Phases 1–24 archived — see git history for details)*
 
-*(Phases 25–31 archived — see git history: 06308af, db769d6, ee5cf38, c19e88e, 8de7379, 83b7563, 36aae96, bced9b0, 79e84eb, d532176, b98c984)*
-
-## Phase 32: Error Handling Audit + Shared Notify + Exception Hierarchy (a50fb05)
-**Date:** 2026-03-07
-**Goal:** Extract shared `notify_error_topic()` to `common/`. Refactor exception hierarchy with `UserError`/`InfraError` intermediate classes. Fix all `except` blocks per error matrix. Add structlog boundary logging to repos/handlers.
-### Created Files
-| File | Purpose |
-|------|---------|
-| `call_bot/common/notify_error.py` | `format_error_message(exc, user_id)` — formats exception with traceback (last 5 frames), truncates to 4000 chars. `notify_error_topic(bot, settings, error_text)` — best-effort send to error topic, never raises (uses `contextlib.suppress(Exception)`), checks `owner_group_id`/`error_topic_id` are set |
-| `tests/common/test_notify_error.py` | 8 tests: sends to error topic, skips on no owner/topic, never raises on failure, truncates to 4000, includes exception type/message, handles None user_id |
-| `docs/plans/2026-03-07-phase32-error-handling-audit.md` | Implementation plan (9 tasks: A–I) |
-### Changed Files
-| File | What changed |
-|------|-------------|
-| `call_bot/errors.py` | Added `UserError(CallBotError)` and `InfraError(CallBotError)` intermediate classes. `BatchExhaustedError`, `ImportValidationError`, `WrongPhoneError` now extend `UserError`. `UnitalkError` now extends `InfraError`. `WrongPhoneError` moved from `UnitalkError` parent to `UserError` parent (bad data, not infra) |
-| `libs/ocr/errors.py` | Removed `OcrError` intermediate class. `OcrApiError(InfraError)` and `OcrExtractionError(UserError)` directly from `call_bot.errors` |
-| `call_bot/middleware/error_handler.py` | Removed local `_format_error_message()` and `_notify_error_topic()`. Imports `format_error_message` and `notify_error_topic` from `common/notify_error.py`. `_notify` static method resolves bot/settings from middleware data |
-| `call_bot/features/topic/handlers/add_trainee/get_passport.py` | Removed local `_notify_error_topic()`, `contextlib`, `traceback`, `Settings` imports. Removed `settings: FromDishka[Settings]` from handler signatures. `OcrApiError`: reply + `raise` (middleware catches). `OcrExtractionError`: reply + `return` (user error) |
-| `call_bot/features/trainee/dialog/windows/contact_card.py` | Added `notify_error_topic()` import. `on_call()`: after writing `call_error`, notifies owner for `SIP_NOT_FOUND` and `API_DOWN` errors. Narrowed `except Exception` → `except (ConnectionError, TimeoutError, RedisError)` for `consume_results` |
-| `call_bot/features/trainee/dialog/windows/batch_list.py` | Narrowed `except Exception` → `except (ConnectionError, TimeoutError, RedisError)` for `consume_results` |
-| `call_bot/webhook/unitalk.py` | Added `notify_error_topic()` call in `except Exception` for `store_result` failure — notifies owner when Redis store fails |
-| `call_bot/webhook/server.py` | Added `settings: Settings` parameter to `create_webhook_app()`, stores `app["settings"]` |
-| `main.py` | Passes `settings=settings` to `create_webhook_app()` |
-| `call_bot/repositories/contact_repo.py` | Added structlog `logger.debug()` at end of each method: `contact_fetched`, `batch_fetched`, `contacts_counted`, `contact_id_at_offset`, `phones_checked`, `contacts_inserted`, `contacts_deleted_all` |
-| `call_bot/repositories/manager_repo.py` | Added structlog `logger.debug()` for: `manager_fetched`, `active_managers_fetched`, `all_managers_fetched`, `manager_by_id_fetched`, `manager_active_updated`, `manager_upserted`, `managers_deleted` |
-| `libs/middleware/content_filter.py` | Added `logger.debug("content_blocked", user_id=..., content_type=...)` |
-| `call_bot/features/topic/handlers/trainee_list.py` | Added `logger.info("trainee_deactivated"/"trainee_activated")` |
-| `call_bot/features/topic/handlers/clear.py` | Added `logger.info("messages_cleared")` |
-| `call_bot/features/trainee/dialog/windows/onboarding.py` | Added `logger.info("onboarding_shown"/"onboarding_completed")` |
-| `tests/test_errors.py` | Added `TestUserErrorHierarchy` (5 tests) and `TestInfraErrorHierarchy` (5 tests). Updated `WrongPhoneError` test to assert `isinstance(err, UserError)` |
-| `tests/webhook/test_unitalk_handler.py` | Updated `_make_app` with `settings` param. Added `test_notifies_error_topic_on_store_failure` |
-| `tests/webhook/test_server.py` | Updated to pass `settings` to `create_webhook_app` |
-| `.claude/rules/error-handling.md` | Documented error matrix, `UserError`/`InfraError`, dialog on_click exception pattern, shared `notify_error_topic()` |
-| `.claude/rules/project-structure.md` | Added `common/notify_error.py`, updated `errors.py` and `ocr/errors.py` descriptions |
-| `.claude/rules/development-plan.md` | Phase 32 marked done, current phase → 33 |
-### How It Works
-**A. Exception hierarchy:**
-```
-CallBotError
-├── UserError (reply → return, no owner notification)
-│   ├── OcrExtractionError, WrongPhoneError, BatchExhaustedError, ImportValidationError
-├── InfraError (reply → raise or notify owner)
-│   ├── OcrApiError, UnitalkError → SipNotFoundError, SipNotReadyError
-└── ContactNotFoundError
-```
-**B. Error matrix in handlers:**
-| Context | User error | Infra error |
-|---------|-----------|-------------|
-| Regular handler | `except: reply → return` | `except: reply → raise` (middleware notifies) |
-| Dialog on_click | `reply → return` | `reply + notify_error_topic() → return` (raise breaks redraw) |
-| Webhook | N/A | `notify_error_topic()` directly (outside aiogram middleware) |
-**C. Shared `notify_error_topic()`:**
-- Single function in `common/notify_error.py` replaces 3 duplicate implementations
-- Used by: `TelegramErrorMiddleware`, `contact_card.on_call()`, `webhook/unitalk.py`
-- Best-effort: never raises, checks settings, truncates to 4000 chars
-**D. Narrowed except blocks:**
-- `batch_list.py` and `contact_card.py`: `except Exception` → `except (ConnectionError, TimeoutError, RedisError)` for Redis graceful degradation
-- Bugs (`TypeError`, `KeyError`) now propagate to middleware → error topic → visible
-### Rules Updated
-- `error-handling.md` — error matrix, hierarchy, dialog on_click pattern, shared notify
-- `project-structure.md` — `common/notify_error.py`, updated `errors.py`/`ocr/errors.py`
-- `development-plan.md` — Phase 32 done, current → 33
-### Test Results
-- **767 tests pass** (10 new error hierarchy + 8 notify + 1 webhook notify = 19 new tests)
-- Ruff clean, mypy clean (pre-existing only), bandit clean
-- Radon average A (2.73), no complexity issues
-- Manual mutation analysis: 14 mutations, 0 survived
-- Commit: a50fb05
-
-## Phase 33: Startup Bug Fix + Production Hardening (d218e91)
-**Date:** 2026-03-08
-**Goal:** 8 point fixes for production hardening: Redis retry, timing-safe webhook secret, CSV size limit, AWS config field names, prod config validation, resilient shutdown, /health removal, pseudonym regex.
-### Created Files
-| File | Purpose |
-|------|---------|
-| `tests/features/topic/test_upload.py` | 2 tests: `UploadTemplates.file_too_large()` returns string, contains "1 МБ" or "1 MB" |
-| `docs/plans/2026-03-08-phase33-startup-bugfix-hardening.md` | Implementation plan (tasks 2–9, task 1 done in Phase 31) |
-### Changed Files
-| File | What changed |
-|------|-------------|
-| `call_bot/providers/storage.py` | Added `redis.backoff.ExponentialBackoff` + `redis.retry.Retry` imports. `RedisStorage.from_url()` now passes `connection_kwargs={"retry": Retry(ExponentialBackoff(), 2), "retry_on_timeout": True}` — automatic retry on transient Redis failures for all FSM operations |
-| `call_bot/webhook/unitalk.py` | Added `import hmac`. Changed `secret != request.app["webhook_secret"]` → `not hmac.compare_digest(secret, request.app["webhook_secret"])` — constant-time comparison prevents timing attacks |
-| `call_bot/features/topic/templates/upload.py` | Added `file_too_large()` static method returning bilingual `_t(ru="⚠️ Файл слишком большой (максимум 1 МБ)", uz="⚠️ Fayl juda katta (maksimum 1 MB)")` |
-| `call_bot/features/topic/handlers/upload.py` | Added size check before `.csv` extension check in `on_csv_received()`: `if message.document.file_size and message.document.file_size > 1_048_576` → track message + send `file_too_large()` template + return. Prevents OOM on large file uploads |
-| `call_bot/config.py` | Renamed `aws_access_key_id` → `aws_textract_access_key_id`, `aws_secret_access_key` → `aws_textract_secret_access_key`, `aws_region` → `aws_textract_region_name` — now matches `.env` vars `AWS_TEXTRACT_*`. Added `from typing import Self` + `from pydantic import model_validator`. Added `@model_validator(mode="after") _check_prod_required()` — when `debug=False`, validates `redis_url`, `unitalk_api_token`, `unitalk_webhook_secret` are non-empty, raises `ValueError` with field names |
-| `call_bot/providers/ocr.py` | Updated `boto3.client("textract")` kwargs: `settings.aws_access_key_id` → `settings.aws_textract_access_key_id`, `settings.aws_secret_access_key` → `settings.aws_textract_secret_access_key`, `settings.aws_region` → `settings.aws_textract_region_name` |
-| `main.py` | Resilient shutdown: replaced bare `await container.close(); await webhook_runner.cleanup(); await bot.session.close()` with loop over `[(coro, label)]` tuples, each wrapped in `try/except Exception: logger.exception("shutdown_error", step=label)` — one failure doesn't block others |
-| `call_bot/webhook/server.py` | Removed `_health()` handler and `app.router.add_get("/health", _health)` route — unused endpoint, no monitoring configured |
-| `call_bot/features/topic/handlers/add_trainee/get_pseudonym.py` | Added `import re`. Added `_PATTERN = re.compile(r"^[a-zA-Zа-яА-ЯёЁ0-9\s\-]{3,50}$")`. Changed validation from `len(text) < _MIN_LENGTH or len(text) > _MAX_LENGTH` → `not _PATTERN.fullmatch(text)` — rejects emoji, RTL overrides, special chars |
-| `call_bot/features/topic/templates/get_pseudonym.py` | Updated `invalid_pseudonym()` text: "Псевдоним должен быть от 3 до 50 символов" → "Псевдоним: 3-50 символов, только буквы, цифры, пробелы и дефис" (bilingual) |
-| `tests/test_config.py` | Added `DEBUG="true"` to `_env_vars()` defaults (tests bypass prod validation). Added `test_aws_textract_field_names` (verifies renamed fields). Added `TestProdConfigValidation` class: 4 tests (rejects empty redis_url, rejects empty unitalk_token, debug skips validation, prod passes with all fields). Fixed `test_debug_defaults_to_false` to supply required prod fields |
-| `tests/test_main.py` | Added `test_storage_has_retry_config` — verifies `StorageProvider` module source contains `Retry`, `retry_on_timeout`, `ExponentialBackoff` |
-| `tests/features/topic/test_add_trainee_get_pseudonym.py` | Added `_PATTERN` import. Added `TestPseudonymRegex` class: 11 tests (accepts latin/cyrillic/digits/hyphen/3-char/50-char, rejects emoji/special/too-short/too-long/RTL-override) |
-| `tests/webhook/test_server.py` | Renamed `test_health_endpoint` → `test_no_health_endpoint` (asserts 404). Added `debug=True` to `_make_settings()` |
-| `tests/webhook/test_unitalk_handler.py` | Added `debug=True` to `_make_settings()` |
-| `tests/common/test_notify_error.py` | Added `debug=True` to `_make_settings()` |
-| `tests/middleware/test_error_handler.py` | Added `debug=True` to all 4 `Settings()` constructions |
-| `tests/scenarios/test_manager_flow.py` | Added `debug=True` to both `Settings()` constructions |
-| `tests/providers/test_unitalk_provider.py` | Added `debug=True` to `Settings()` in test provider |
-### How It Works
-**A. Redis retry (ConnectionPool level):**
-- `Retry(ExponentialBackoff(), 2)` retries up to 2 times with exponential backoff
-- `retry_on_timeout=True` also retries on `TimeoutError`
-- Applied at ConnectionPool level — covers ALL Redis operations (FSM state, dialog state) automatically
-- No per-call `@stamina.retry` needed for FSM operations
-**B. Prod config validation:**
-1. `@model_validator(mode="after")` runs after all fields are set
-2. If `debug=True` → skip (dev mode, anything goes)
-3. If `debug=False` → check `redis_url`, `unitalk_api_token`, `unitalk_webhook_secret` are non-empty
-4. Missing fields → `ValueError` with field names → Pydantic wraps in `ValidationError`
-5. Bot won't start with broken config in production
-**C. Resilient shutdown:**
-- Before: if `container.close()` raises → `webhook_runner.cleanup()` and `bot.session.close()` never run
-- After: each shutdown step in try/except with `logger.exception("shutdown_error", step=label)`
-- All 3 steps always attempt to run regardless of failures
-**D. Pseudonym regex:**
-- `^[a-zA-Zа-яА-ЯёЁ0-9\s\-]{3,50}$` — Latin, Cyrillic, digits, spaces, hyphens only
-- Rejects emoji, RTL override chars, special characters (`@`, `<`, `>`, etc.)
-- Compiled once at module level (`re.compile`) for performance
-### Rules to Update
-- `main.md`: update shutdown pattern (resilient try/except per step)
-- `error-handling.md`: add Redis retry strategy note (ConnectionPool level via `connection_kwargs`)
-- `security.md`: add `hmac.compare_digest()` for webhook secret
-### Test Results
-- **873 tests pass** (17 new: 4 prod config + 1 AWS fields + 1 storage retry + 2 upload template + 11 pseudonym regex - 2 removed health test rewrite)
-- Ruff clean, mypy clean (pre-existing only), bandit clean (0 medium/high)
-- Radon average A (2.03), no complexity issues
-- Manual mutation analysis: 20 mutations, 15 killed, 5 survived (all acceptable: config constants, timing-safe security, defensive shutdown)
-- Commit: d218e91
-
-## Hotfixes: Logging + Retry UX (e3dbe99, d67ad76)
-**Date:** 2026-03-08
-**Goal:** Fix dev logging showing JSON instead of console format. Fix retry button requiring two clicks instead of one.
-### Changed Files
-| File | What changed |
-|------|-------------|
-| `main.py` | **Logging fix:** swapped boot order — `get_settings()` FIRST, then `setup_logging(json_logs=not settings.debug)`. Previously `setup_logging()` used `os.getenv("DEBUG")` which returns `None` for `.env`-only vars → JSON logs in dev. Removed `import os` (no longer needed). **Shutdown:** already resilient from Phase 33, changed `_on_startup`/`_on_shutdown` from lambda to `async def` with `bot: Bot, **_: object` signature — aiogram `Signal` checks `iscoroutinefunction()`, lambda returns coroutine but isn't detected as async |
-| `.claude/rules/main.md` | Updated boot order: `get_settings()` FIRST (was `setup_logging()` first), then `setup_logging(json_logs=not settings.debug)` |
-| `call_bot/features/trainee/dialog/windows/contact_card.py` | **Retry UX fix:** extracted `_handle_call_attempt()` helper (shared by `on_call` and `on_retry`). Old `on_retry`: called `on_retry_impl()` to reset state → `switch_to(contact_card)` → card redraws in INITIAL state → user must click "Перезвонить" again. New `on_retry`: calls `on_retry_impl()` to reset → immediately calls `_handle_call_attempt()` → call initiated in one click. `on_call` simplified to delegate to `_handle_call_attempt()` |
-| `tests/scenarios/test_manager_flow.py` | Updated 3 tests for new retry behavior: `test_noanswer_retry_limit` (consume timing `>=5` → `>=4`, removed double click), `test_processed_count_progression` (consume timing `>=7` → `>=6`, removed intermediate click step), `test_button_text_call_vs_retry` (after retry click asserts CALLING state — no buttons — instead of INITIAL with "Перезвонить" button) |
-| `pyproject.toml` + `uv.lock` | Added `fakeredis>=2.34.1` dev dependency (was missing, caused `ModuleNotFoundError` in `test_webhook_result_store.py`) |
-### How It Works
-**A. Logging fix:**
-- Before: `setup_logging()` called before `get_settings()`, used `os.getenv("DEBUG")` → `None` for `.env`-only vars → `json_logs=True` in dev
-- After: `get_settings()` parses `.env` first → `settings.debug` is correct → `setup_logging(json_logs=not settings.debug)` → console format in dev
-**B. Retry UX (one-click retry):**
-1. User clicks "Перезвонить" → `on_retry()` runs
-2. `on_retry_impl()` resets batch entry: `unitalk_state=None`, `retry_count += 1`
-3. `_handle_call_attempt()` initiates call via `CallInitiator` → sets `call_initiated_at`
-4. Dialog redraws → getter sees `call_initiated_at` set → CALLING state (no buttons, "call in progress" text)
-5. Webhook fires later → `consume_results` returns result → card shows final state
-- Before: retry required 2 clicks (reset → show button → click again → call)
-- After: retry requires 1 click (reset + call in one handler)
-### Test Results
-- **885 tests pass** (3 updated scenario tests, 0 new)
-- Ruff clean, mypy clean
-- Commits: e3dbe99 (logging + fakeredis), d67ad76 (retry UX)
+*(Phases 25–33 archived — see git history: 06308af, db769d6, ee5cf38, c19e88e, 8de7379, 83b7563, 36aae96, bced9b0, 79e84eb, d532176, b98c984, a50fb05, d218e91)*
 
 ## Phase 34: Webhook Polling Fallback + Cancel Button (3bc238c)
 **Date:** 2026-03-08
@@ -519,3 +363,72 @@ CallBotError
 - **944 tests pass** (0 new — pure refactoring)
 - Ruff clean (only pre-existing E402 in DB test files), mypy clean
 - Commit: 67a2019
+
+## Phase 40: Config Extraction to libs/ (Phase 40)
+**Date:** 2026-03-18
+**Goal:** Move `call_bot/config.py` → `libs/config.py`. Introduce nested `CallBotConfig(BaseModel, frozen=True)` inside `Settings(BaseSettings)` with `env_nested_delimiter="__"`. Update `.env`, `.env.test`, all imports, all tests.
+### Created Files
+| File | Purpose |
+|------|---------|
+| `libs/config.py` | `CallBotConfig(BaseModel, frozen=True)` — call-bot domain settings (topic IDs, Unitalk, OCR, ngrok, dev seeds). `Settings(BaseSettings)` — shared settings (bot_token, supabase, redis) + `call: CallBotConfig` nested. `env_nested_delimiter="__"` parses `CALL__*` env vars into nested config. `_check_prod_required()` model_validator checks `redis_url`, `call.unitalk_api_token`, `call.unitalk_webhook_secret` in production. `get_settings()` with `@lru_cache` + `ENV=test` support |
+### Deleted Files
+| File | Reason |
+|------|--------|
+| `call_bot/config.py` | Moved to `libs/config.py` — no re-export, all imports updated directly |
+### Changed Files — Source (18 files)
+| File | What changed |
+|------|-------------|
+| `main.py` | Import: `libs.config.get_settings`. Field access: `settings.unitalk_webhook_secret` → `settings.call.unitalk_webhook_secret`, `settings.ngrok_auth_token` → `settings.call.ngrok_auth_token`, `settings.webhook_port` → `settings.call.webhook_port`, `settings.ngrok_domain` → `settings.call.ngrok_domain` |
+| `call_bot/common/notify_error.py` | Import: `libs.config.Settings`. Field access: `settings.owner_group_id` → `settings.call.topic_group_id`, `settings.error_topic_id` → `settings.call.error_topic_id` |
+| `call_bot/providers/unitalk.py` | Import: `libs.config.Settings`. Field access: `settings.unitalk_api_url` → `settings.call.unitalk_api_url`, `settings.unitalk_api_token` → `settings.call.unitalk_api_token` |
+| `call_bot/providers/ocr.py` | Import: `libs.config.Settings`. Field access: `settings.aws_textract_*` → `settings.call.aws_textract_*`, `settings.gemini_api_key` → `settings.call.gemini_api_key` |
+| `call_bot/features/topic/middleware/topic_access.py` | Import: `libs.config.get_settings`. Field access: `settings.owner_group_id` → `settings.call.topic_group_id`, `settings.owner_thread_id` → `settings.call.topic_thread_id` |
+| `call_bot/features/topic/provide_menu.py` | Import: `libs.config.get_settings`. Same field renames as topic_access |
+| `call_bot/features/trainee/dialog/windows/contact_card_actions.py` | Import: `libs.config.Settings`. Field access: `settings.sip_line` → `settings.call.sip_line` |
+| `call_bot/services/dev_load.py` | Import (TYPE_CHECKING): `libs.config.Settings`. Field access: `settings.owner_telegram_id` → `settings.call.owner_telegram_id`, `settings.trainee_telegram_id` → `settings.call.trainee_telegram_id` |
+| `call_bot/prod/hooks.py` | Import: `libs.config.Settings`. Field access: `settings.owner_group_id` → `settings.call.topic_group_id` |
+| `call_bot/providers/{infra,webhook,storage,call_poller}.py` | Import only: `libs.config.Settings` (no field access changes — use top-level fields) |
+| `call_bot/{middleware/error_handler,services/call_poller,webhook/server,webhook/unitalk,dev/hooks}.py` | Import only: `libs.config.Settings` |
+| `.env` | All call-bot vars renamed with `CALL__` prefix: `OWNER_GROUP_ID` → `CALL__TOPIC_GROUP_ID`, `UNITALK_API_TOKEN` → `CALL__UNITALK_API_TOKEN`, etc. |
+| `.env.test` | Same `CALL__` prefix renaming |
+### Changed Files — Tests (16 files)
+| File | What changed |
+|------|-------------|
+| `tests/conftest.py` | Import: `libs.config` |
+| `tests/test_config.py` | Full rewrite: import `CallBotConfig`. Env vars renamed (`CALL__*`). Assertions use `settings.call.*`. New test: `test_nested_call_config_defaults` (verifies `CallBotConfig()` defaults). New test: `test_prod_rejects_empty_webhook_secret` |
+| `tests/middleware/test_error_handler.py` | `Settings(...)` constructors use `call=CallBotConfig(...)` for domain fields. Explicit `call=CallBotConfig()` where no domain fields needed (prevents env leakage) |
+| `tests/common/test_notify_error.py` | `_make_settings()` uses `call=CallBotConfig(topic_group_id=..., error_topic_id=...)` |
+| `tests/webhook/test_unitalk_handler.py` | `_make_settings()` uses `call=CallBotConfig(topic_group_id=-100, error_topic_id=1)` |
+| `tests/webhook/test_server.py` | `_make_settings()` uses explicit `call=CallBotConfig()` |
+| `tests/scenarios/test_manager_flow.py` | `MockHolder.settings` uses `call=CallBotConfig(sip_line="10884")`. `sip_line=None` test updated |
+| `tests/services/test_call_poller.py` | MagicMock: `settings.call.topic_group_id`, `settings.call.error_topic_id` |
+| `tests/prod/test_hooks.py` | MagicMock: `settings.call.topic_group_id` |
+| `tests/{features/topic/test_handlers,test_integration_smoke,scenarios/test_topic_flow,features/topic/handlers/test_managers}.py` | `_settings.owner_group_id` → `_settings.call.topic_group_id`, `_settings.owner_thread_id` → `_settings.call.topic_thread_id` |
+| `tests/features/topic/{test_provide_menu,test_topic_access}.py` | MagicMock field access updated |
+| `tests/providers/{test_infra_provider,test_unitalk_provider}.py` | Import updated, removed unnecessary `owner_group_id`/`owner_thread_id` from Settings constructor |
+### Field Renaming
+| Old (flat) | New (nested) | Env var |
+|---|---|---|
+| `settings.owner_group_id` | `settings.call.topic_group_id` | `CALL__TOPIC_GROUP_ID` |
+| `settings.owner_thread_id` | `settings.call.topic_thread_id` | `CALL__TOPIC_THREAD_ID` |
+| `settings.error_topic_id` | `settings.call.error_topic_id` | `CALL__ERROR_TOPIC_ID` |
+| `settings.unitalk_*` | `settings.call.unitalk_*` | `CALL__UNITALK_*` |
+| `settings.sip_line` | `settings.call.sip_line` | `CALL__SIP_LINE` |
+| `settings.webhook_port` | `settings.call.webhook_port` | `CALL__WEBHOOK_PORT` |
+| `settings.ngrok_*` | `settings.call.ngrok_*` | `CALL__NGROK_*` |
+| `settings.owner_telegram_id` | `settings.call.owner_telegram_id` | `CALL__OWNER_TELEGRAM_ID` |
+| `settings.trainee_telegram_id` | `settings.call.trainee_telegram_id` | `CALL__TRAINEE_TELEGRAM_ID` |
+| `settings.gemini_api_key` | `settings.call.gemini_api_key` | `CALL__GEMINI_API_KEY` |
+| `settings.aws_textract_*` | `settings.call.aws_textract_*` | `CALL__AWS_TEXTRACT_*` |
+### Bugs Found and Fixed
+- **Env leakage in tests**: `conftest.py` loads `.env.test` via `load_dotenv()`, setting `CALL__*` vars in process env. Tests constructing `Settings(...)` without explicit `call=CallBotConfig()` would pick up env values instead of defaults. Fixed by passing `call=CallBotConfig()` explicitly in tests that expect no domain config
+### Rules Updated
+| File | Change |
+|------|--------|
+| `.claude/rules/project-structure.md` | Added `libs/config.py`, removed `call_bot/config.py` |
+| `.claude/rules/main.md` | Updated `get_settings()` reference to `libs.config.get_settings()` |
+| `.claude/rules/development-plan.md` | Marked Phase 40 done, set current to Phase 41 |
+### Test Results
+- **945 tests pass** (2 new: `test_nested_call_config_defaults`, `test_prod_rejects_empty_webhook_secret`)
+- Ruff clean, mypy clean on all changed files
+- Manual mutation analysis: all 7 mutations killed

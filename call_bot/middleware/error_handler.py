@@ -15,7 +15,7 @@ from aiogram.exceptions import (
 from aiogram.types import TelegramObject
 
 from call_bot.common.notify_error import format_error_message, notify_error_topic
-from call_bot.config import Settings
+from libs.config import Settings
 
 logger = structlog.get_logger(__name__)
 

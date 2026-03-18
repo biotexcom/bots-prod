@@ -20,8 +20,8 @@ class TestProvideMenu:
     @pytest.mark.asyncio
     async def test_sends_menu_message(self, bot: AsyncMock) -> None:
         settings = MagicMock()
-        settings.owner_group_id = -100123
-        settings.owner_thread_id = 42
+        settings.call.topic_group_id = -100123
+        settings.call.topic_thread_id = 42
 
         with patch(
             "call_bot.features.topic.provide_menu.get_settings",
@@ -38,8 +38,8 @@ class TestProvideMenu:
     @pytest.mark.asyncio
     async def test_menu_has_inline_keyboard(self, bot: AsyncMock) -> None:
         settings = MagicMock()
-        settings.owner_group_id = -100123
-        settings.owner_thread_id = 42
+        settings.call.topic_group_id = -100123
+        settings.call.topic_thread_id = 42
 
         with patch(
             "call_bot.features.topic.provide_menu.get_settings",

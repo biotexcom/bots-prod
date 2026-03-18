@@ -16,9 +16,9 @@ from call_bot.common.active_pollers import (
 )
 from call_bot.common.bg import get_bg_factory
 from call_bot.common.notify_error import notify_error_topic
-from call_bot.config import Settings
 from call_bot.errors import UnitalkError
 from call_bot.services.protocols import CallHistoryReader, WebhookResultWriter
+from libs.config import Settings
 from libs.i18n import _lang_var
 
 logger = structlog.get_logger(__name__)

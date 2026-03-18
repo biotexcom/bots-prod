@@ -11,7 +11,6 @@ from dishka.integrations.aiogram_dialog import FromDishka, inject
 
 from call_bot.common.active_pollers import cancel_poller
 from call_bot.common.notify_error import notify_error_topic
-from call_bot.config import Settings
 from call_bot.errors import (
     CallError,
     SipNotFoundError,
@@ -24,6 +23,7 @@ from call_bot.features.trainee.states import ManagerSG
 from call_bot.features.trainee.templates.contact_card import ContactCardTemplates
 from call_bot.features.trainee.types import BatchEntry
 from call_bot.services.protocols import CallInitiator, CallPollerEnsurer
+from libs.config import Settings
 from libs.i18n import _lang_var
 
 logger = structlog.get_logger(__name__)
@@ -90,7 +90,7 @@ async def _handle_call_attempt(
 ) -> None:
     """Initiate call and handle result — shared by on_call and on_retry."""
     error = await on_call_impl(
-        sip_line=settings.sip_line,
+        sip_line=settings.call.sip_line,
         phone=phone,
         contact_id=contact_id,
         telegram_id=callback.from_user.id,

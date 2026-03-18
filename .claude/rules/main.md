@@ -1,6 +1,6 @@
 # main.py Patterns
 ## Boot order (CRITICAL)
-1. `get_settings()` FIRST — Pydantic reads `.env` file, `os.getenv` alone won't find `.env`-only vars
+1. `get_settings()` FIRST — `libs.config.get_settings()` reads `.env` file via Pydantic-settings, `os.getenv` alone won't find `.env`-only vars
 2. `setup_logging(json_logs=not settings.debug)` — uses parsed settings for correct dev/prod mode
 3. `make_async_container()` → resolve `RedisStorage`, `Bot`
 4. `create_dp()` → `setup_dialogs()` → `setup_dishka()` — order critical, create_dp is plain factory NOT in Dishka

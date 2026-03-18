@@ -5,8 +5,8 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
 
-from call_bot.config import Settings
 from call_bot.webhook.server import create_webhook_app
+from libs.config import CallBotConfig, Settings
 
 
 def _make_settings() -> Settings:
@@ -15,6 +15,7 @@ def _make_settings() -> Settings:
         supabase_url="http://x",
         supabase_key="k",
         debug=True,
+        call=CallBotConfig(),
     )
 
 

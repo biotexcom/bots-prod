@@ -14,8 +14,8 @@ if TYPE_CHECKING:
     from aiogram.fsm.storage.redis import RedisStorage
     from dishka import AsyncContainer
 
-    from call_bot.config import Settings
     from call_bot.services.dev_load import DevLoadService, ManagerSeed
+    from libs.config import Settings
 
 logger = structlog.get_logger(__name__)
 

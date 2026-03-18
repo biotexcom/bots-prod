@@ -5,9 +5,9 @@ from collections.abc import AsyncIterable
 import httpx
 from dishka import AnyOf, Provider, Scope, provide
 
-from call_bot.config import Settings
 from call_bot.services.protocols import CallHistoryReader, CallInitiator
 from call_bot.services.unitalk_service import UnitalkService
+from libs.config import Settings
 
 
 class UnitalkProvider(Provider):
@@ -28,6 +28,6 @@ class UnitalkProvider(Provider):
         """UnitalkService exposed as both concrete and protocol type."""
         return UnitalkService(
             client=client,
-            api_url=settings.unitalk_api_url,
-            api_token=settings.unitalk_api_token,
+            api_url=settings.call.unitalk_api_url,
+            api_token=settings.call.unitalk_api_token,
         )

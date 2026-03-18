@@ -5,19 +5,20 @@ from unittest.mock import AsyncMock
 import pytest
 
 from call_bot.common.notify_error import format_error_message, notify_error_topic
-from call_bot.config import Settings
+from libs.config import CallBotConfig, Settings
 
 
 def _make_settings(
-    *, owner_group_id: int | None = -100, error_topic_id: int | None = 1
+    *, topic_group_id: int | None = -100, error_topic_id: int | None = 1
 ) -> Settings:
     return Settings(
         bot_token="t",
         supabase_url="http://x",
         supabase_key="k",
         debug=True,
-        owner_group_id=owner_group_id,
-        error_topic_id=error_topic_id,
+        call=CallBotConfig(
+            topic_group_id=topic_group_id, error_topic_id=error_topic_id
+        ),
     )
 
 
@@ -25,7 +26,7 @@ class TestNotifyErrorTopic:
     @pytest.mark.asyncio
     async def test_sends_to_error_topic(self) -> None:
         bot = AsyncMock()
-        settings = _make_settings(owner_group_id=-1001234, error_topic_id=797)
+        settings = _make_settings(topic_group_id=-1001234, error_topic_id=797)
         await notify_error_topic(bot, settings, "test error")
         bot.send_message.assert_called_once()
         call_kw = bot.send_message.call_args.kwargs
@@ -36,7 +37,7 @@ class TestNotifyErrorTopic:
     @pytest.mark.asyncio
     async def test_skips_when_no_owner_group(self) -> None:
         bot = AsyncMock()
-        settings = _make_settings(owner_group_id=None)
+        settings = _make_settings(topic_group_id=None)
         await notify_error_topic(bot, settings, "err")
         bot.send_message.assert_not_called()
 

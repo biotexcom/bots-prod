@@ -3,8 +3,8 @@
 import pytest
 from dishka import make_async_container
 
-from call_bot.config import Settings
 from call_bot.providers.infra import InfraProvider
+from libs.config import Settings
 from supabase import AsyncClient
 
 

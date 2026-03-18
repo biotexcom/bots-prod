@@ -9,7 +9,7 @@ from call_bot.repositories.protocols import ContactBulkDeleter
 from libs.repositories.protocols import ManagerBulkDeleter, ManagerBulkWriter
 
 if TYPE_CHECKING:
-    from call_bot.config import Settings
+    from libs.config import Settings
 
 logger = structlog.get_logger(__name__)
 
@@ -26,18 +26,18 @@ class ManagerSeed:
 def build_manager_seeds(settings: "Settings") -> list[ManagerSeed]:
     """Build seed list from env variables. Empty if no IDs configured."""
     seeds: list[ManagerSeed] = []
-    if settings.owner_telegram_id:
+    if settings.call.owner_telegram_id:
         seeds.append(
             ManagerSeed(
-                telegram_id=settings.owner_telegram_id,
+                telegram_id=settings.call.owner_telegram_id,
                 name="Owner",
                 role="owner",
             )
         )
-    if settings.trainee_telegram_id:
+    if settings.call.trainee_telegram_id:
         seeds.append(
             ManagerSeed(
-                telegram_id=settings.trainee_telegram_id,
+                telegram_id=settings.call.trainee_telegram_id,
                 name="Trainee",
                 role="trainee",
             )

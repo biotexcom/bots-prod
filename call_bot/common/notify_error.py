@@ -6,7 +6,7 @@ import traceback
 import structlog
 from aiogram import Bot
 
-from call_bot.config import Settings
+from libs.config import Settings
 
 logger = structlog.get_logger(__name__)
 
@@ -33,11 +33,11 @@ def format_error_message(exc: Exception, user_id: int | None) -> str:
 
 async def notify_error_topic(bot: Bot, settings: Settings, error_text: str) -> None:
     """Send error text to error topic. Best-effort, never raises."""
-    if not settings.owner_group_id or not settings.error_topic_id:
+    if not settings.call.topic_group_id or not settings.call.error_topic_id:
         return
     with contextlib.suppress(Exception):
         await bot.send_message(
-            chat_id=settings.owner_group_id,
-            message_thread_id=settings.error_topic_id,
+            chat_id=settings.call.topic_group_id,
+            message_thread_id=settings.call.error_topic_id,
             text=error_text[:_MAX_MSG_LEN],
         )

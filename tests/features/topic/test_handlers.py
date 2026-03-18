@@ -12,12 +12,12 @@ from aiogram.fsm.storage.memory import MemoryStorage
 from dishka import AnyOf, Provider, Scope, make_async_container, provide
 from dishka.integrations.aiogram import setup_dishka
 
-from call_bot.config import get_settings
 from call_bot.errors import ImportValidationError
 from call_bot.features.topic import setup as setup_topic
 from call_bot.services.import_service import ImportService
 from call_bot.services.protocols import CsvImporter, PassportRecognizer
 from call_bot.services.results import ImportResult
+from libs.config import get_settings
 from libs.models.enums import ManagerRole
 from libs.models.manager import Manager
 from libs.repositories.protocols import ManagerAuthChecker, ManagerBulkWriter
@@ -25,8 +25,8 @@ from tests.mock_server import MockTelegramBot
 
 # Use real settings from .env.test for middleware chat_id/thread_id matching
 _settings = get_settings()
-OWNER_GROUP_ID = _settings.owner_group_id
-OWNER_THREAD_ID = _settings.owner_thread_id
+OWNER_GROUP_ID = _settings.call.topic_group_id
+OWNER_THREAD_ID = _settings.call.topic_thread_id
 OWNER_TG_ID = 123456789
 
 
