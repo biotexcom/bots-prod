@@ -432,3 +432,51 @@
 - **945 tests pass** (2 new: `test_nested_call_config_defaults`, `test_prod_rejects_empty_webhook_secret`)
 - Ruff clean, mypy clean on all changed files
 - Manual mutation analysis: all 7 mutations killed
+
+## Phase 41: Providers Extraction to libs/ (eb7f6b3)
+**Date:** 2026-03-19
+**Goal:** Move `InfraProvider` and `ManagerProvider` from `call_bot/providers/` to `libs/providers/`. Add shared Redis provider to `InfraProvider`. Update `WebhookProvider` to inject Redis from libs instead of creating its own. Update `main.py` container assembly to use both `get_libs_providers()` + `get_all_providers()`.
+### Created Files
+| File | Purpose |
+|------|---------|
+| `libs/providers/__init__.py` | `get_libs_providers() -> list[Provider]` — explicit list returning `[InfraProvider(), ManagerProvider()]`. No auto-discovery (only 2 providers — clear API contract) |
+| `libs/providers/infra.py` | `InfraProvider(Provider)` — APP scope: `get_settings() -> Settings`, `get_supabase(settings) -> AsyncIterable[AsyncClient]`, `bot(settings) -> Bot`, `redis(settings) -> AsyncIterable[Redis]`. Redis uses `decode_responses=True` (matches previous WebhookProvider behavior) |
+| `libs/providers/manager.py` | `ManagerProvider(Provider)` — REQUEST scope: `manager_repo(client) -> AnyOf[ManagerRepository, ManagerAuthChecker, ManagerRoleReader, ManagerListReader, ManagerActiveWriter, ManagerBulkWriter, ManagerBulkDeleter]`. Verbatim move from `call_bot/providers/manager.py` |
+| `tests/libs/providers/__init__.py` | Test package init |
+| `tests/libs/providers/test_libs_providers.py` | 4 tests: `test_returns_list` (exactly 2), `test_all_are_provider_instances`, `test_contains_expected_types` (exact order), `test_returns_fresh_instances` |
+### Deleted Files
+| File | Reason |
+|------|--------|
+| `call_bot/providers/infra.py` | Moved to `libs/providers/infra.py` — no re-export |
+| `call_bot/providers/manager.py` | Moved to `libs/providers/manager.py` — no re-export |
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `call_bot/providers/webhook.py` | Removed `redis_client()` method and `Settings` import — Redis now injected from `libs.providers.infra.InfraProvider`. Only `result_store(redis)` method remains |
+| `main.py` | Added `from libs.providers import get_libs_providers`. Container assembly: `make_async_container(*get_all_providers())` → `make_async_container(*get_libs_providers(), *get_all_providers())` |
+| `tests/providers/test_infra_provider.py` | Import: `call_bot.providers.infra` → `libs.providers.infra`. Added 2 new tests: `test_provides_bot`, `test_provides_redis_client` |
+| `tests/providers/test_manager_provider.py` | Import: `call_bot.providers.manager` → `libs.providers.manager` |
+| `tests/providers/test_providers.py` | Removed `InfraProvider`/`ManagerProvider` from `test_contains_expected_provider_types` expected set. All `TestProviderResolution` tests: `make_async_container(*get_all_providers())` → `make_async_container(*get_libs_providers(), *get_all_providers())`. `test_returns_list` assertion: `len >= 5` → `len >= 7` |
+| `.claude/rules/dependency-injection.md` | Rule #6: updated to describe two-level provider assembly (`libs/providers/` + `call_bot/providers/`) |
+| `.claude/rules/project-structure.md` | Added `libs/providers/` section (3 files). Removed `infra.py` and `manager.py` from `call_bot/providers/`. Updated `webhook.py` description |
+### How It Works
+**DI chain:** `libs InfraProvider` provides Settings, Supabase, Bot, Redis (APP scope) → consumed by both `libs ManagerProvider` (REQUEST scope, needs Supabase) and all `call_bot` providers (webhook needs Redis, unitalk needs Settings, etc.).
+**Container assembly in main.py:**
+```python
+container = make_async_container(*get_libs_providers(), *get_all_providers())
+```
+Libs providers listed first — infrastructure available before domain providers resolve.
+**Auto-discovery unchanged:** `call_bot/providers/__init__.py` still uses `pkgutil.iter_modules()` to scan its directory. After deleting `infra.py` and `manager.py`, they're simply not found — no code changes to discovery logic.
+**Redis consolidation:** Previously `WebhookProvider` created its own Redis client. Now a single Redis instance from `InfraProvider` is shared. `StorageProvider` still creates its own `RedisStorage` internally (aiogram-specific key builder) — no type conflict.
+### Rules Updated
+| File | Change |
+|------|--------|
+| `.claude/rules/dependency-injection.md` | Rule #6: two-level provider assembly with `get_libs_providers()` + `get_all_providers()` |
+| `.claude/rules/project-structure.md` | Added `libs/providers/`, updated `call_bot/providers/` |
+### Test Results
+- **952 tests pass** (7 new: 2 infra + 4 libs_providers + 1 pre-existing count change)
+- Ruff clean, mypy clean
+- Radon average A (1.92), bandit clean (0 medium/high)
+- Manual mutation analysis: 6 mutations considered, all meaningful ones caught
+- Zero `libs → call_bot` violations verified
+- Commit: eb7f6b3
