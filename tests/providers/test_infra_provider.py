@@ -1,10 +1,12 @@
 """Tests for InfraProvider — APP scope DI provider."""
 
 import pytest
+from aiogram import Bot
 from dishka import make_async_container
+from redis.asyncio import Redis
 
-from call_bot.providers.infra import InfraProvider
 from libs.config import Settings
+from libs.providers.infra import InfraProvider
 from supabase import AsyncClient
 
 
@@ -33,4 +35,20 @@ class TestInfraProvider:
         s2 = await container.get(Settings)
 
         assert s1 is s2
+        await container.close()
+
+    @pytest.mark.asyncio
+    async def test_provides_bot(self) -> None:
+        container = make_async_container(InfraProvider())
+        bot = await container.get(Bot)
+
+        assert isinstance(bot, Bot)
+        await container.close()
+
+    @pytest.mark.asyncio
+    async def test_provides_redis_client(self) -> None:
+        container = make_async_container(InfraProvider())
+        redis = await container.get(Redis)
+
+        assert isinstance(redis, Redis)
         await container.close()

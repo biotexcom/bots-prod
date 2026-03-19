@@ -15,6 +15,7 @@ from call_bot.services.batch_service import BatchService
 from call_bot.services.import_service import ImportService
 from call_bot.services.protocols import BatchFetcher, CsvImporter, WebhookResultConsumer
 from call_bot.services.webhook_result_store import WebhookResultStore
+from libs.providers import get_libs_providers
 from libs.repositories.manager_repo import ManagerRepository
 from libs.repositories.protocols import (
     ManagerAuthChecker,
@@ -27,7 +28,7 @@ class TestGetAllProviders:
     def test_returns_list(self) -> None:
         providers = get_all_providers()
         assert isinstance(providers, list)
-        assert len(providers) >= 5
+        assert len(providers) >= 7
 
     def test_all_are_provider_instances(self) -> None:
         from dishka import Provider
@@ -48,8 +49,6 @@ class TestGetAllProviders:
         from call_bot.providers.contact import ContactProvider
         from call_bot.providers.dev_load import DevLoadProvider
         from call_bot.providers.import_ import ImportProvider
-        from call_bot.providers.infra import InfraProvider
-        from call_bot.providers.manager import ManagerProvider
         from call_bot.providers.ocr import OcrProvider
         from call_bot.providers.storage import StorageProvider
         from call_bot.providers.unitalk import UnitalkProvider
@@ -58,13 +57,11 @@ class TestGetAllProviders:
         providers = get_all_providers()
         types = {type(p) for p in providers}
         assert types == {
-            InfraProvider,
             ContactProvider,
             BatchProvider,
             CallPollerProvider,
             DevLoadProvider,
             ImportProvider,
-            ManagerProvider,
             OcrProvider,
             StorageProvider,
             UnitalkProvider,
@@ -73,9 +70,11 @@ class TestGetAllProviders:
 
 
 class TestProviderResolution:
+    """Tests that use both libs + call_bot providers for full DI graph."""
+
     @pytest.mark.asyncio
     async def test_provides_contact_repository(self) -> None:
-        container = make_async_container(*get_all_providers())
+        container = make_async_container(*get_libs_providers(), *get_all_providers())
         async with container() as request:
             repo = await request.get(ContactRepository)
             assert isinstance(repo, ContactRepository)
@@ -83,7 +82,7 @@ class TestProviderResolution:
 
     @pytest.mark.asyncio
     async def test_provides_contact_batch_reader_protocol(self) -> None:
-        container = make_async_container(*get_all_providers())
+        container = make_async_container(*get_libs_providers(), *get_all_providers())
         async with container() as request:
             reader = await request.get(ContactBatchReader)
             assert isinstance(reader, ContactRepository)
@@ -91,7 +90,7 @@ class TestProviderResolution:
 
     @pytest.mark.asyncio
     async def test_provides_contact_phone_checker_protocol(self) -> None:
-        container = make_async_container(*get_all_providers())
+        container = make_async_container(*get_libs_providers(), *get_all_providers())
         async with container() as request:
             checker = await request.get(ContactPhoneChecker)
             assert isinstance(checker, ContactRepository)
@@ -99,7 +98,7 @@ class TestProviderResolution:
 
     @pytest.mark.asyncio
     async def test_provides_contact_by_id_reader_protocol(self) -> None:
-        container = make_async_container(*get_all_providers())
+        container = make_async_container(*get_libs_providers(), *get_all_providers())
         async with container() as request:
             reader = await request.get(ContactByIdReader)
             assert isinstance(reader, ContactRepository)
@@ -107,7 +106,7 @@ class TestProviderResolution:
 
     @pytest.mark.asyncio
     async def test_provides_contact_bulk_writer_protocol(self) -> None:
-        container = make_async_container(*get_all_providers())
+        container = make_async_container(*get_libs_providers(), *get_all_providers())
         async with container() as request:
             writer = await request.get(ContactBulkWriter)
             assert isinstance(writer, ContactRepository)
@@ -115,7 +114,7 @@ class TestProviderResolution:
 
     @pytest.mark.asyncio
     async def test_provides_batch_service(self) -> None:
-        container = make_async_container(*get_all_providers())
+        container = make_async_container(*get_libs_providers(), *get_all_providers())
         async with container() as request:
             service = await request.get(BatchService)
             assert isinstance(service, BatchService)
@@ -123,7 +122,7 @@ class TestProviderResolution:
 
     @pytest.mark.asyncio
     async def test_provides_import_service(self) -> None:
-        container = make_async_container(*get_all_providers())
+        container = make_async_container(*get_libs_providers(), *get_all_providers())
         async with container() as request:
             service = await request.get(ImportService)
             assert isinstance(service, ImportService)
@@ -131,7 +130,7 @@ class TestProviderResolution:
 
     @pytest.mark.asyncio
     async def test_provides_batch_fetcher_protocol(self) -> None:
-        container = make_async_container(*get_all_providers())
+        container = make_async_container(*get_libs_providers(), *get_all_providers())
         async with container() as request:
             fetcher = await request.get(BatchFetcher)
             assert isinstance(fetcher, BatchService)
@@ -139,7 +138,7 @@ class TestProviderResolution:
 
     @pytest.mark.asyncio
     async def test_provides_csv_importer_protocol(self) -> None:
-        container = make_async_container(*get_all_providers())
+        container = make_async_container(*get_libs_providers(), *get_all_providers())
         async with container() as request:
             importer = await request.get(CsvImporter)
             assert isinstance(importer, ImportService)
@@ -147,7 +146,7 @@ class TestProviderResolution:
 
     @pytest.mark.asyncio
     async def test_provides_webhook_result_consumer_protocol(self) -> None:
-        container = make_async_container(*get_all_providers())
+        container = make_async_container(*get_libs_providers(), *get_all_providers())
         async with container() as request:
             consumer = await request.get(WebhookResultConsumer)
             assert isinstance(consumer, WebhookResultStore)
@@ -155,7 +154,7 @@ class TestProviderResolution:
 
     @pytest.mark.asyncio
     async def test_provides_manager_repository(self) -> None:
-        container = make_async_container(*get_all_providers())
+        container = make_async_container(*get_libs_providers(), *get_all_providers())
         async with container() as request:
             repo = await request.get(ManagerRepository)
             assert isinstance(repo, ManagerRepository)
@@ -163,7 +162,7 @@ class TestProviderResolution:
 
     @pytest.mark.asyncio
     async def test_provides_manager_auth_checker_protocol(self) -> None:
-        container = make_async_container(*get_all_providers())
+        container = make_async_container(*get_libs_providers(), *get_all_providers())
         async with container() as request:
             checker = await request.get(ManagerAuthChecker)
             assert isinstance(checker, ManagerRepository)
@@ -171,7 +170,7 @@ class TestProviderResolution:
 
     @pytest.mark.asyncio
     async def test_provides_manager_role_reader_protocol(self) -> None:
-        container = make_async_container(*get_all_providers())
+        container = make_async_container(*get_libs_providers(), *get_all_providers())
         async with container() as request:
             reader = await request.get(ManagerRoleReader)
             assert isinstance(reader, ManagerRepository)
@@ -179,7 +178,7 @@ class TestProviderResolution:
 
     @pytest.mark.asyncio
     async def test_provides_manager_list_reader_protocol(self) -> None:
-        container = make_async_container(*get_all_providers())
+        container = make_async_container(*get_libs_providers(), *get_all_providers())
         async with container() as request:
             reader = await request.get(ManagerListReader)
             assert isinstance(reader, ManagerRepository)

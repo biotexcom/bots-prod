@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock
 
 from dishka import Provider
 
-from call_bot.providers.manager import ManagerProvider
+from libs.providers.manager import ManagerProvider
 from libs.repositories.manager_repo import ManagerRepository
 from libs.repositories.protocols import (
     ManagerActiveWriter,

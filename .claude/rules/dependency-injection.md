@@ -8,7 +8,7 @@ For DI patterns (manual, FastAPI, aiogram, Dishka comparison): `~/.claude/skills
 ## HIGH
 4. **`yield` for lifecycle** — ALL APP-scoped resources use `yield` in provider for consistent lifecycle management. Even if cleanup happens elsewhere (e.g. dp.shutdown), `yield` makes the contract explicit
 5. **Never `container.get()` in business code** — only in composition root (startup); use injection everywhere else
-6. **Per-domain providers with auto-discovery** — `InfraProvider` (APP), one provider per domain (REQUEST): `ContactProvider`, `BatchProvider`, `CallResultProvider`, `ImportProvider`. `get_all_providers()` auto-discovers all providers. New provider = new file in `providers/`, zero edits elsewhere
+6. **Two-level provider assembly** — `libs/providers/`: `InfraProvider` (APP: Settings, Supabase, Bot, Redis), `ManagerProvider` (REQUEST: repo + 6 protocols). `call_bot/providers/`: domain providers auto-discovered via `get_all_providers()`. Container: `make_async_container(*get_libs_providers(), *get_all_providers())`. New call_bot provider = new file in `call_bot/providers/`, zero edits elsewhere
 ## MEDIUM
 7. **Test overrides** — create `TestProvider` that replaces real providers with in-memory implementations
 8. **No circular providers** — if A needs B and B needs A, introduce a coordinator or split responsibilities

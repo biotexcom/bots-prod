@@ -29,6 +29,10 @@ libs/
     __init__.py
     protocols.py                   # ManagerAuthChecker, ManagerRoleReader, ManagerListReader, ManagerActiveWriter, ManagerBulkWriter, ManagerBulkDeleter
     manager_repo.py                # ManagerRepository(AsyncClient) — public.managers
+  providers/
+    __init__.py                    # get_libs_providers() → [InfraProvider, ManagerProvider]
+    infra.py                       # InfraProvider (APP: Settings, Supabase AsyncClient, Bot, Redis)
+    manager.py                     # ManagerProvider (REQUEST: repo + ManagerAuthChecker/RoleReader/ListReader/ActiveWriter/BulkWriter/BulkDeleter)
   middleware/                    # Shared middleware
     __init__.py
     content_filter.py            # ContentFilterMiddleware + ContentRule — two modes: block-all / FSM-rules
@@ -61,16 +65,14 @@ call_bot/
     contact_repo.py              # ContactRepository(AsyncClient) — includes delete_all()
   providers/
     __init__.py                  # get_all_providers() auto-discovery
-    infra.py                     # InfraProvider (APP: Settings, Supabase)
     contact.py                   # ContactProvider (REQUEST: repo + ContactBatchReader/PhoneChecker/ByIdReader/BulkWriter/BulkDeleter)
     batch.py                     # BatchProvider (REQUEST: BatchService + BatchFetcher)
     import_.py                   # ImportProvider (REQUEST: ImportService + CsvImporter)
-    manager.py                   # ManagerProvider (REQUEST: repo + ManagerAuthChecker/RoleReader/ListReader/ActiveWriter/BulkWriter/BulkDeleter)
     ocr.py                       # OcrProvider (APP: TextractService, GeminiService, OcrPipeline → PassportRecognizer)
     storage.py                   # StorageProvider (APP: BaseStorage for FSM cleanup)
     unitalk.py                   # UnitalkProvider (APP: httpx.AsyncClient + UnitalkService → CallInitiator, CallHistoryReader)
     call_poller.py               # CallPollerProvider (APP: CallPollerService → CallResultPoller, CallPollerEnsurer)
-    webhook.py                   # WebhookProvider (APP: Redis + WebhookResultStore/Writer/Consumer)
+    webhook.py                   # WebhookProvider (APP: WebhookResultStore/Writer/Consumer — Redis injected from libs)
     dev_load.py                  # DevLoadProvider (APP: DevLoadService)
   middleware/
     __init__.py                  # get_global_middleware() explicit ordered list

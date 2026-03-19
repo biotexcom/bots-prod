@@ -1,0 +1,11 @@
+"""Shared infrastructure providers for all bots."""
+
+from dishka import Provider
+
+from libs.providers.infra import InfraProvider
+from libs.providers.manager import ManagerProvider
+
+
+def get_libs_providers() -> list[Provider]:
+    """Shared infrastructure providers for all bots."""
+    return [InfraProvider(), ManagerProvider()]

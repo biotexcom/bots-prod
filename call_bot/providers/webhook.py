@@ -1,24 +1,14 @@
-"""Webhook DI provider — Redis client + WebhookResultStore."""
-
-from collections.abc import AsyncIterable
+"""Webhook DI provider — WebhookResultStore (Redis injected from libs)."""
 
 from dishka import AnyOf, Provider, Scope, provide
 from redis.asyncio import Redis
 
 from call_bot.services.protocols import WebhookResultConsumer, WebhookResultWriter
 from call_bot.services.webhook_result_store import WebhookResultStore
-from libs.config import Settings
 
 
 class WebhookProvider(Provider):
-    """APP scope: Redis client and WebhookResultStore."""
-
-    @provide(scope=Scope.APP)
-    async def redis_client(self, settings: Settings) -> AsyncIterable[Redis]:
-        """Redis client for webhook result storage."""
-        client: Redis = Redis.from_url(settings.redis_url, decode_responses=True)
-        yield client
-        await client.aclose()
+    """APP scope: WebhookResultStore backed by shared Redis."""
 
     @provide(scope=Scope.APP)
     def result_store(

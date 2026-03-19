@@ -22,6 +22,7 @@ from call_bot.webhook.server import create_webhook_app, run_webhook_server
 from libs.config import get_settings
 from libs.lifecycle import LifecycleManager
 from libs.logging_config import setup_logging
+from libs.providers import get_libs_providers
 
 logger = structlog.get_logger(__name__)
 
@@ -45,7 +46,7 @@ async def main() -> None:
     setup_logging(json_logs=not settings.debug)
     logger.info("bot_starting")
 
-    container = make_async_container(*get_all_providers())
+    container = make_async_container(*get_libs_providers(), *get_all_providers())
 
     storage = await container.get(RedisStorage)
     bot = await container.get(Bot)
