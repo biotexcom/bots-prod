@@ -33,11 +33,11 @@ Every `except` in a handler must follow this matrix:
 - **Infra errors in dialog on_click** (`SipNotFoundError`, `UnitalkError`) — catch, reply, call `notify_error_topic()` directly, **return**. See rule #3
 - **Bugs** (`TypeError`, `KeyError`, etc.) — never catch. Middleware handles automatically
 ### 3. Shared `notify_error_topic()` (CRITICAL)
-`common/notify_error.py` — single reusable function for error topic notification. Used when middleware can't reach:
+`libs/common/notify_error.py` — `notify_error_topic(bot, chat_id, thread_id, error_text)` accepts primitives (no Settings). Used when middleware can't reach:
 - **aiogram-dialog on_click** — `raise` after `switch_to()` breaks dialog redraw (card won't re-render, user sees nothing). Instead: write error to state → `switch_to` → `notify_error_topic()` → `return`
 - **aiohttp webhook handlers** — outside aiogram middleware scope, `TelegramErrorMiddleware` doesn't run. Call `notify_error_topic()` directly from `except` block
 - **`TelegramErrorMiddleware`** itself — uses the same shared function internally
-Never duplicate `_notify_error_topic()` locally in handlers — import from `common/notify_error.py`
+Never duplicate `_notify_error_topic()` locally in handlers — import from `libs.common.notify_error`
 ### 4. Retry with backoff for ALL external I/O (CRITICAL)
 Every call that leaves the process MUST have retry. No exceptions. Three categories:
 - **Supabase (repos)** — `@stamina.retry(on=(httpx.ConnectError, httpx.TimeoutException), attempts=3, timeout=10)` on every repo method

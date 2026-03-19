@@ -10,7 +10,8 @@ For DI patterns (manual, FastAPI, aiogram, Dishka comparison): `~/.claude/skills
 5. **Never `container.get()` in business code** — only in composition root (startup); use injection everywhere else
 6. **Two-level provider assembly** — `libs/providers/`: `InfraProvider` (APP: Settings, Supabase, Bot, Redis), `ManagerProvider` (REQUEST: repo + 6 protocols). `call_bot/providers/`: domain providers auto-discovered via `get_all_providers()`. Container: `make_async_container(*get_libs_providers(), *get_all_providers())`. New call_bot provider = new file in `call_bot/providers/`, zero edits elsewhere
 ## MEDIUM
-7. **Test overrides** — create `TestProvider` that replaces real providers with in-memory implementations
+7. **TelegramErrorMiddleware uses callback, not Dishka** — `TelegramErrorMiddleware(notify=callback)` receives `NotifyCallback` at construction in `main.py`. Callback is a closure over `settings`. Middleware never resolves `Settings` from Dishka
+8. **Test overrides** — create `TestProvider` that replaces real providers with in-memory implementations
 8. **No circular providers** — if A needs B and B needs A, introduce a coordinator or split responsibilities
 9. **`AnyOf` for Protocol aliases** — `ContactProvider` returns `AnyOf[ContactRepository, ContactReader, ContactWriter]` from single `@provide` method
 10. **`StorageProvider` key builder** — `DefaultKeyBuilder(with_destiny=True, with_bot_id=True)` — namespaces Redis keys per bot ID, required for aiogram-dialog

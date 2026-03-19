@@ -11,6 +11,7 @@ libs/
   bot_info.py                    # BotDescriptionTemplates + setup_bot_info() — bot profile at startup
   common/
     __init__.py
+    notify_error.py              # notify_error_topic(bot, chat_id, thread_id, text) + format_error_message() — primitives, no Settings
     schedule_delete.py           # fire-and-forget message deletion
     message_tracker.py           # FSMMessageTracker — bulk + named message ID tracking
   ocr/                           # OCR pipeline (Phase 30)
@@ -33,9 +34,20 @@ libs/
     __init__.py                    # get_libs_providers() → [InfraProvider, ManagerProvider]
     infra.py                       # InfraProvider (APP: Settings, Supabase AsyncClient, Bot, Redis)
     manager.py                     # ManagerProvider (REQUEST: repo + ManagerAuthChecker/RoleReader/ListReader/ActiveWriter/BulkWriter/BulkDeleter)
-  middleware/                    # Shared middleware
-    __init__.py
-    content_filter.py            # ContentFilterMiddleware + ContentRule — two modes: block-all / FSM-rules
+  middleware/                    # Shared middleware library
+    __init__.py                  # get_global_middleware(notify) + re-exports (ContentFilterMiddleware, ContentRule, etc.)
+    dispatcher/
+      __init__.py
+      error_handler.py           # TelegramErrorMiddleware(notify: NotifyCallback) — callback pattern, no Dishka
+      logging_context.py         # LoggingContextMiddleware — binds user_id/update_type to structlog
+      lang.py                    # LangMiddleware(supported, default) — parameterized language detection
+    feature/
+      __init__.py
+      topic_access.py            # TopicAccessMiddleware(group_id, thread_id, allowed_roles, no_access_text)
+      manager_access.py          # ManagerAccessMiddleware(no_access_text, deactivated_text, allowed_roles, data_key)
+    dialog/
+      __init__.py
+      content_filter.py          # ContentFilterMiddleware + ContentRule — two modes: block-all / FSM-rules
 call_bot/
   errors.py                      # CallBotError = BaseAppError alias + domain errors (CallError, UnitalkError, etc.)
   prod/
@@ -47,7 +59,6 @@ call_bot/
   common/active_pollers.py         # PollerInfo(NamedTuple) + register/unregister/cancel/get_active_pollers + poller_done_callback
   common/bg.py                   # BgManagerFactory module-level getter/setter (set_bg_factory / get_bg_factory)
   common/constants.py            # BATCH_SIZE, DB_SCHEMA
-  common/notify_error.py         # notify_error_topic() + format_error_message() — shared error notification
   models/contact.py              # Contact(BaseModel, frozen)
   models/enums.py                # BloodType, City, CesareanCount (call_bot-specific domain enums)
   ngrok_tunnel.py                # start_tunnel(), stop_tunnel() — ngrok for dev webhooks
@@ -74,11 +85,6 @@ call_bot/
     call_poller.py               # CallPollerProvider (APP: CallPollerService → CallResultPoller, CallPollerEnsurer)
     webhook.py                   # WebhookProvider (APP: WebhookResultStore/Writer/Consumer — Redis injected from libs)
     dev_load.py                  # DevLoadProvider (APP: DevLoadService)
-  middleware/
-    __init__.py                  # get_global_middleware() explicit ordered list
-    error_handler.py             # TelegramErrorMiddleware
-    lang.py                      # LangMiddleware — sets language ContextVar from Telegram language_code
-    logging_context.py           # LoggingContextMiddleware
   features/
     __init__.py                  # auto_discover() -> list[Router]
     trainee/                     # Trainee private chat (Phase 14)
@@ -91,9 +97,6 @@ call_bot/
         contact_card.py          # ContactCardTemplates — contact_card, call results, call errors, buttons
         onboarding.py            # OnboardingTemplates — help_instruction, btn_understood
       types.py                   # BatchEntry(TypedDict) — typed FSM batch structure
-      middleware/
-        access.py                # ManagerAccessMiddleware(ManagerAuthChecker) + TTLCache (на родителе)
-        content_filter.py        # Re-export ContentFilterMiddleware from libs.middleware.content_filter
       handlers/
         __init__.py              # register_all(router) — ПОРЯДОК ВАЖЕН: start_router ДО dialog
         start.py                 # /start → dialog_manager.start() + call protection + batch persistence
@@ -135,7 +138,6 @@ call_bot/
           get_password.py        # Step 5: password validation → upsert manager → done
         monitor.py               # monitor_router: on_pollers (active poller count + elapsed)
         trainee_list.py          # trainee_list_router: list/card/activate/deactivate + FSM cleanup
-      middleware/topic_access.py # TopicAccessMiddleware (импорт schedule_delete из libs.common)
   templates/                      # (empty — lifecycle texts moved to libs/bot_info.py)
   webhook/
     __init__.py                  # empty
