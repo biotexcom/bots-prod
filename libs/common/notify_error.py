@@ -6,8 +6,6 @@ import traceback
 import structlog
 from aiogram import Bot
 
-from libs.config import Settings
-
 logger = structlog.get_logger(__name__)
 
 _MAX_TB_FRAMES = 5
@@ -31,13 +29,18 @@ def format_error_message(exc: Exception, user_id: int | None) -> str:
     return text[:_MAX_MSG_LEN]
 
 
-async def notify_error_topic(bot: Bot, settings: Settings, error_text: str) -> None:
+async def notify_error_topic(
+    bot: Bot,
+    chat_id: int | None,
+    thread_id: int | None,
+    error_text: str,
+) -> None:
     """Send error text to error topic. Best-effort, never raises."""
-    if not settings.call.topic_group_id or not settings.call.error_topic_id:
+    if not chat_id or not thread_id:
         return
     with contextlib.suppress(Exception):
         await bot.send_message(
-            chat_id=settings.call.topic_group_id,
-            message_thread_id=settings.call.error_topic_id,
+            chat_id=chat_id,
+            message_thread_id=thread_id,
             text=error_text[:_MAX_MSG_LEN],
         )

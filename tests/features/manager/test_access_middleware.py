@@ -9,7 +9,7 @@ from aiogram.enums import ChatType
 from aiogram.types import CallbackQuery, Message
 from dishka.integrations.aiogram import CONTAINER_NAME
 
-from call_bot.features.trainee.middleware.access import ManagerAccessMiddleware
+from libs.middleware.feature.manager_access import ManagerAccessMiddleware
 from libs.models.enums import ManagerRole
 from libs.models.manager import Manager
 
@@ -31,6 +31,14 @@ def _make_manager(
         role=role,
         is_active=is_active,
         created_at=datetime(2026, 1, 1, tzinfo=UTC),
+    )
+
+
+def _make_mw() -> ManagerAccessMiddleware:
+    return ManagerAccessMiddleware(
+        no_access_text=lambda: "No access",
+        deactivated_text=lambda: "Deactivated",
+        data_key="trainee",
     )
 
 
@@ -89,7 +97,7 @@ class TestManagerAccessMiddleware:
         reader: AsyncMock,
     ) -> None:
         reader.get_by_telegram_id.return_value = _make_manager()
-        mw = ManagerAccessMiddleware()
+        mw = _make_mw()
         msg = _make_message(MANAGER_TG_ID)
         data = _make_data(reader)
 
@@ -105,7 +113,7 @@ class TestManagerAccessMiddleware:
         handler: AsyncMock,
         reader: AsyncMock,
     ) -> None:
-        mw = ManagerAccessMiddleware()
+        mw = _make_mw()
         msg = _make_message(UNKNOWN_TG_ID)
         data = _make_data(reader)
 
@@ -122,7 +130,7 @@ class TestManagerAccessMiddleware:
         reader: AsyncMock,
     ) -> None:
         reader.get_by_telegram_id.return_value = _make_manager(is_active=False)
-        mw = ManagerAccessMiddleware()
+        mw = _make_mw()
         msg = _make_message(MANAGER_TG_ID)
         data = _make_data(reader)
 
@@ -139,7 +147,7 @@ class TestManagerAccessMiddleware:
         reader: AsyncMock,
     ) -> None:
         """Second message from same unknown user -> no reply (TTLCache)."""
-        mw = ManagerAccessMiddleware()
+        mw = _make_mw()
 
         msg1 = _make_message(UNKNOWN_TG_ID)
         data1 = _make_data(reader)
@@ -159,7 +167,7 @@ class TestManagerAccessMiddleware:
         reader: AsyncMock,
     ) -> None:
         """CallbackQuery from user in _denied cache -> popup alert, blocked."""
-        mw = ManagerAccessMiddleware()
+        mw = _make_mw()
 
         # First: deny via Message to populate cache
         msg = _make_message(UNKNOWN_TG_ID)
@@ -185,7 +193,7 @@ class TestManagerAccessMiddleware:
         reader: AsyncMock,
     ) -> None:
         """CallbackQuery from user NOT in _denied cache -> passes through (no DB)."""
-        mw = ManagerAccessMiddleware()
+        mw = _make_mw()
         cb = _make_callback(UNKNOWN_TG_ID)
         data: dict[str, Any] = {}
 
@@ -202,7 +210,7 @@ class TestManagerAccessMiddleware:
         reader: AsyncMock,
     ) -> None:
         """Denied user gets popup alert on every CallbackQuery (not just once)."""
-        mw = ManagerAccessMiddleware()
+        mw = _make_mw()
 
         # Deny via Message first
         msg = _make_message(UNKNOWN_TG_ID)

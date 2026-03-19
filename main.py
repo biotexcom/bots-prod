@@ -13,27 +13,31 @@ from dishka.integrations.aiogram import setup_dishka
 
 from call_bot.common.bg import set_bg_factory
 from call_bot.features import auto_discover
-from call_bot.middleware import get_global_middleware
 from call_bot.prod.hooks import BotInfoHook, MenuMessageHook
 from call_bot.providers import get_all_providers
 from call_bot.services.dev_load import build_manager_seeds
 from call_bot.services.protocols import WebhookResultWriter
 from call_bot.webhook.server import create_webhook_app, run_webhook_server
+from libs.common.notify_error import format_error_message, notify_error_topic
 from libs.config import get_settings
 from libs.lifecycle import LifecycleManager
 from libs.logging_config import setup_logging
+from libs.middleware import NotifyCallback, get_global_middleware
 from libs.providers import get_libs_providers
 
 logger = structlog.get_logger(__name__)
 
 
-def create_dp(storage: BaseStorage) -> Dispatcher:
+def create_dp(
+    storage: BaseStorage,
+    notify: NotifyCallback | None = None,
+) -> Dispatcher:
     """Build Dispatcher with middleware and routers (no dialog setup)."""
     dp = Dispatcher(
         storage=storage,
         fsm_strategy=FSMStrategy.USER_IN_TOPIC,
     )
-    for mw in get_global_middleware():
+    for mw in get_global_middleware(notify=notify):
         dp.update.outer_middleware(mw)
     for router in auto_discover():
         dp.include_router(router)
@@ -52,7 +56,16 @@ async def main() -> None:
     bot = await container.get(Bot)
     logger.info("redis_connected", url=settings.redis_url)
 
-    dp = create_dp(storage=storage)
+    async def _notify_errors(bot: Bot, exc: Exception, user_id: int | None) -> None:
+        text = format_error_message(exc, user_id)
+        await notify_error_topic(
+            bot,
+            settings.call.topic_group_id,
+            settings.call.error_topic_id,
+            text,
+        )
+
+    dp = create_dp(storage=storage, notify=_notify_errors)
     bg_factory = setup_dialogs(dp)
     set_bg_factory(bg_factory)
     setup_dishka(container=container, router=dp, auto_inject=True)

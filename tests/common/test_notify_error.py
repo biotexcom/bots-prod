@@ -4,30 +4,14 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from call_bot.common.notify_error import format_error_message, notify_error_topic
-from libs.config import CallBotConfig, Settings
-
-
-def _make_settings(
-    *, topic_group_id: int | None = -100, error_topic_id: int | None = 1
-) -> Settings:
-    return Settings(
-        bot_token="t",
-        supabase_url="http://x",
-        supabase_key="k",
-        debug=True,
-        call=CallBotConfig(
-            topic_group_id=topic_group_id, error_topic_id=error_topic_id
-        ),
-    )
+from libs.common.notify_error import format_error_message, notify_error_topic
 
 
 class TestNotifyErrorTopic:
     @pytest.mark.asyncio
     async def test_sends_to_error_topic(self) -> None:
         bot = AsyncMock()
-        settings = _make_settings(topic_group_id=-1001234, error_topic_id=797)
-        await notify_error_topic(bot, settings, "test error")
+        await notify_error_topic(bot, -1001234, 797, "test error")
         bot.send_message.assert_called_once()
         call_kw = bot.send_message.call_args.kwargs
         assert call_kw["chat_id"] == -1001234
@@ -35,33 +19,29 @@ class TestNotifyErrorTopic:
         assert "test error" in call_kw["text"]
 
     @pytest.mark.asyncio
-    async def test_skips_when_no_owner_group(self) -> None:
+    async def test_skips_when_no_chat_id(self) -> None:
         bot = AsyncMock()
-        settings = _make_settings(topic_group_id=None)
-        await notify_error_topic(bot, settings, "err")
+        await notify_error_topic(bot, None, 1, "err")
         bot.send_message.assert_not_called()
 
     @pytest.mark.asyncio
-    async def test_skips_when_no_error_topic(self) -> None:
+    async def test_skips_when_no_thread_id(self) -> None:
         bot = AsyncMock()
-        settings = _make_settings(error_topic_id=None)
-        await notify_error_topic(bot, settings, "err")
+        await notify_error_topic(bot, -100, None, "err")
         bot.send_message.assert_not_called()
 
     @pytest.mark.asyncio
     async def test_never_raises_on_send_failure(self) -> None:
         bot = AsyncMock()
         bot.send_message.side_effect = Exception("network down")
-        settings = _make_settings()
         # Must not raise
-        await notify_error_topic(bot, settings, "err")
+        await notify_error_topic(bot, -100, 1, "err")
 
     @pytest.mark.asyncio
     async def test_truncates_long_text(self) -> None:
         bot = AsyncMock()
-        settings = _make_settings()
         long_text = "x" * 5000
-        await notify_error_topic(bot, settings, long_text)
+        await notify_error_topic(bot, -100, 1, long_text)
         sent_text = bot.send_message.call_args.kwargs["text"]
         assert len(sent_text) <= 4000
 

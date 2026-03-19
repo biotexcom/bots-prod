@@ -8,7 +8,7 @@ import pytest
 from aiogram.types import CallbackQuery, Message
 from dishka.integrations.aiogram import CONTAINER_NAME
 
-from call_bot.features.topic.middleware.topic_access import TopicAccessMiddleware
+from libs.middleware.feature.topic_access import TopicAccessMiddleware
 from libs.models.enums import ManagerRole
 from libs.models.manager import Manager
 
@@ -30,11 +30,13 @@ def _make_owner() -> Manager:
     )
 
 
-def _make_settings(**overrides: Any) -> MagicMock:
-    s = MagicMock()
-    s.call.topic_group_id = overrides.get("topic_group_id", OWNER_GROUP_ID)
-    s.call.topic_thread_id = overrides.get("topic_thread_id", OWNER_THREAD_ID)
-    return s
+def _make_mw() -> TopicAccessMiddleware:
+    return TopicAccessMiddleware(
+        group_id=OWNER_GROUP_ID,
+        thread_id=OWNER_THREAD_ID,
+        allowed_roles=frozenset({ManagerRole.OWNER}),
+        no_access_text=lambda: "No access",
+    )
 
 
 def _make_message(chat_id: int, thread_id: int | None, user_id: int) -> MagicMock:
@@ -91,15 +93,11 @@ class TestTopicAccessMiddleware:
         self, handler: AsyncMock, reader: AsyncMock
     ) -> None:
         """Message from different chat -> skip middleware, call handler."""
-        mw = TopicAccessMiddleware()
+        mw = _make_mw()
         msg = _make_message(chat_id=-999, thread_id=1, user_id=OWNER_TG_ID)
         data = _make_data(reader)
 
-        with patch(
-            "call_bot.features.topic.middleware.topic_access.get_settings",
-            return_value=_make_settings(),
-        ):
-            result = await mw(handler, msg, data)
+        result = await mw(handler, msg, data)
 
         handler.assert_not_called()
         assert result is None
@@ -109,15 +107,11 @@ class TestTopicAccessMiddleware:
         self, handler: AsyncMock, reader: AsyncMock
     ) -> None:
         """Message in wrong thread -> skip middleware."""
-        mw = TopicAccessMiddleware()
+        mw = _make_mw()
         msg = _make_message(chat_id=OWNER_GROUP_ID, thread_id=999, user_id=OWNER_TG_ID)
         data = _make_data(reader)
 
-        with patch(
-            "call_bot.features.topic.middleware.topic_access.get_settings",
-            return_value=_make_settings(),
-        ):
-            result = await mw(handler, msg, data)
+        result = await mw(handler, msg, data)
 
         handler.assert_not_called()
         assert result is None
@@ -126,17 +120,13 @@ class TestTopicAccessMiddleware:
     async def test_owner_allowed(self, handler: AsyncMock, reader: AsyncMock) -> None:
         """Owner in correct topic -> handler called."""
         reader.get_by_telegram_id.return_value = _make_owner()
-        mw = TopicAccessMiddleware()
+        mw = _make_mw()
         msg = _make_message(
             chat_id=OWNER_GROUP_ID, thread_id=OWNER_THREAD_ID, user_id=OWNER_TG_ID
         )
         data = _make_data(reader)
 
-        with patch(
-            "call_bot.features.topic.middleware.topic_access.get_settings",
-            return_value=_make_settings(),
-        ):
-            result = await mw(handler, msg, data)
+        result = await mw(handler, msg, data)
 
         handler.assert_called_once()
         assert result == "handler_result"
@@ -146,20 +136,14 @@ class TestTopicAccessMiddleware:
         self, handler: AsyncMock, reader: AsyncMock
     ) -> None:
         """Non-owner sends message -> blocked, handler NOT called."""
-        mw = TopicAccessMiddleware()
+        mw = _make_mw()
         msg = _make_message(
             chat_id=OWNER_GROUP_ID, thread_id=OWNER_THREAD_ID, user_id=NON_OWNER_TG_ID
         )
         data = _make_data(reader)
 
-        with (
-            patch(
-                "call_bot.features.topic.middleware.topic_access.get_settings",
-                return_value=_make_settings(),
-            ),
-            patch(
-                "call_bot.features.topic.middleware.topic_access.schedule_delete",
-            ),
+        with patch(
+            "libs.middleware.feature.topic_access.schedule_delete",
         ):
             await mw(handler, msg, data)
 
@@ -171,7 +155,7 @@ class TestTopicAccessMiddleware:
         self, handler: AsyncMock, reader: AsyncMock
     ) -> None:
         """Non-owner clicks button -> popup alert, handler NOT called."""
-        mw = TopicAccessMiddleware()
+        mw = _make_mw()
         cb = _make_callback(
             chat_id=OWNER_GROUP_ID,
             thread_id=OWNER_THREAD_ID,
@@ -179,11 +163,7 @@ class TestTopicAccessMiddleware:
         )
         data = _make_data(reader)
 
-        with patch(
-            "call_bot.features.topic.middleware.topic_access.get_settings",
-            return_value=_make_settings(),
-        ):
-            await mw(handler, cb, data)
+        await mw(handler, cb, data)
 
         handler.assert_not_called()
         cb.answer.assert_called_once()
@@ -195,17 +175,11 @@ class TestTopicAccessMiddleware:
         self, handler: AsyncMock, reader: AsyncMock
     ) -> None:
         """Second request from denied user skips DB lookup entirely."""
-        mw = TopicAccessMiddleware()
+        mw = _make_mw()
         data = _make_data(reader)
 
-        with (
-            patch(
-                "call_bot.features.topic.middleware.topic_access.get_settings",
-                return_value=_make_settings(),
-            ),
-            patch(
-                "call_bot.features.topic.middleware.topic_access.schedule_delete",
-            ),
+        with patch(
+            "libs.middleware.feature.topic_access.schedule_delete",
         ):
             msg1 = _make_message(
                 chat_id=OWNER_GROUP_ID,
@@ -230,24 +204,20 @@ class TestTopicAccessMiddleware:
     ) -> None:
         """Owner is never added to denied cache."""
         reader.get_by_telegram_id.return_value = _make_owner()
-        mw = TopicAccessMiddleware()
+        mw = _make_mw()
         data = _make_data(reader)
 
-        with patch(
-            "call_bot.features.topic.middleware.topic_access.get_settings",
-            return_value=_make_settings(),
-        ):
-            msg1 = _make_message(
-                chat_id=OWNER_GROUP_ID,
-                thread_id=OWNER_THREAD_ID,
-                user_id=OWNER_TG_ID,
-            )
-            await mw(handler, msg1, data)
-            msg2 = _make_message(
-                chat_id=OWNER_GROUP_ID,
-                thread_id=OWNER_THREAD_ID,
-                user_id=OWNER_TG_ID,
-            )
-            await mw(handler, msg2, data)
-            # Owner always goes to DB
-            assert reader.get_by_telegram_id.call_count == 2
+        msg1 = _make_message(
+            chat_id=OWNER_GROUP_ID,
+            thread_id=OWNER_THREAD_ID,
+            user_id=OWNER_TG_ID,
+        )
+        await mw(handler, msg1, data)
+        msg2 = _make_message(
+            chat_id=OWNER_GROUP_ID,
+            thread_id=OWNER_THREAD_ID,
+            user_id=OWNER_TG_ID,
+        )
+        await mw(handler, msg2, data)
+        # Owner always goes to DB
+        assert reader.get_by_telegram_id.call_count == 2

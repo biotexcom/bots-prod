@@ -37,7 +37,7 @@ class TestContentFilterMiddleware:
         msg = _make_message(ContentType.TEXT)
 
         with patch(
-            "libs.middleware.content_filter.schedule_delete",
+            "libs.middleware.dialog.content_filter.schedule_delete",
         ) as mock_delete:
             result = await mw(handler, msg, {})
 
@@ -67,7 +67,7 @@ class TestContentFilterMiddleware:
         msg = _make_message(content_type)
 
         with patch(
-            "libs.middleware.content_filter.schedule_delete",
+            "libs.middleware.dialog.content_filter.schedule_delete",
         ):
             result = await mw(handler, msg, {})
 

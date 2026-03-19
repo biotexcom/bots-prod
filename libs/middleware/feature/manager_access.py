@@ -2,7 +2,8 @@
 
 - Unknown user    -> reply once (TTLCache 24h), then silent
 - Deactivated     -> reply once (TTLCache 24h), then silent
-- Active trainee  -> data["trainee"], pass to handler
+- Wrong role      -> reply once (TTLCache 24h), then silent
+- Active manager  -> data[data_key], pass to handler
 
 CallbackQuery handling:
 - Denied user (in cache) -> popup alert, block
@@ -20,18 +21,38 @@ from cachetools import TTLCache
 from dishka import AsyncContainer
 from dishka.integrations.aiogram import CONTAINER_NAME
 
-from call_bot.features.trainee.templates import AccessTemplates
+from libs.models.enums import ManagerRole
 from libs.repositories.protocols import ManagerAuthChecker
 
 logger = structlog.get_logger(__name__)
 
 _DAY_SECONDS = 86400
 
+type TextFactory = Callable[[], str]
+
 
 class ManagerAccessMiddleware(BaseMiddleware):
     """Private chat access guard with one-time denial reply."""
 
-    def __init__(self) -> None:
+    __slots__ = (
+        "_allowed_roles",
+        "_data_key",
+        "_deactivated_text",
+        "_denied",
+        "_no_access_text",
+    )
+
+    def __init__(
+        self,
+        no_access_text: TextFactory,
+        deactivated_text: TextFactory,
+        allowed_roles: frozenset[ManagerRole] | None = None,
+        data_key: str = "manager",
+    ) -> None:
+        self._no_access_text = no_access_text
+        self._deactivated_text = deactivated_text
+        self._allowed_roles = allowed_roles
+        self._data_key = data_key
         self._denied: TTLCache[int, None] = TTLCache(
             maxsize=10_000,
             ttl=_DAY_SECONDS,
@@ -67,7 +88,7 @@ class ManagerAccessMiddleware(BaseMiddleware):
             if user is None:
                 return None
             if user.id in self._denied:
-                text = AccessTemplates.no_access()
+                text = self._no_access_text()
                 await self._deny(user.id, event, text, "cached_denial")
                 return None
             return await handler(event, data)
@@ -87,13 +108,16 @@ class ManagerAccessMiddleware(BaseMiddleware):
             manager = await reader.get_by_telegram_id(user_id)
 
         if manager is None:
-            await self._deny(user_id, event, AccessTemplates.no_access(), "not_found")
+            await self._deny(user_id, event, self._no_access_text(), "not_found")
             return None
 
         if not manager.is_active:
-            text = AccessTemplates.deactivated()
-            await self._deny(user_id, event, text, "deactivated")
+            await self._deny(user_id, event, self._deactivated_text(), "deactivated")
             return None
 
-        data["trainee"] = manager
+        if self._allowed_roles is not None and manager.role not in self._allowed_roles:
+            await self._deny(user_id, event, self._no_access_text(), "wrong_role")
+            return None
+
+        data[self._data_key] = manager
         return await handler(event, data)

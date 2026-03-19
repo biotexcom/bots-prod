@@ -5,8 +5,8 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from call_bot.middleware.lang import LangMiddleware
 from libs.i18n import _lang_var, _t
+from libs.middleware.dispatcher.lang import LangMiddleware
 
 
 @pytest.fixture

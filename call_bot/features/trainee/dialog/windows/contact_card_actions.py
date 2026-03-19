@@ -10,7 +10,6 @@ from aiogram_dialog.widgets.kbd import Button
 from dishka.integrations.aiogram_dialog import FromDishka, inject
 
 from call_bot.common.active_pollers import cancel_poller
-from call_bot.common.notify_error import notify_error_topic
 from call_bot.errors import (
     CallError,
     SipNotFoundError,
@@ -23,6 +22,7 @@ from call_bot.features.trainee.states import ManagerSG
 from call_bot.features.trainee.templates.contact_card import ContactCardTemplates
 from call_bot.features.trainee.types import BatchEntry
 from call_bot.services.protocols import CallInitiator, CallPollerEnsurer
+from libs.common.notify_error import notify_error_topic
 from libs.config import Settings
 from libs.i18n import _lang_var
 
@@ -107,7 +107,8 @@ async def _handle_call_attempt(
             assert callback.bot is not None
             await notify_error_topic(
                 callback.bot,
-                settings,
+                settings.call.topic_group_id,
+                settings.call.error_topic_id,
                 f"Call error: {error.value}, contact_id={contact_id}",
             )
 

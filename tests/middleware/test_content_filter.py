@@ -34,7 +34,7 @@ class TestBlockAllMode:
         mw = ContentFilterMiddleware(default_msg="blocked")
         handler = AsyncMock()
         msg = _make_message()
-        with patch("libs.middleware.content_filter.schedule_delete"):
+        with patch("libs.middleware.dialog.content_filter.schedule_delete"):
             result = await mw(handler, msg, {})
         assert result is None
         handler.assert_not_awaited()
@@ -59,7 +59,7 @@ class TestFsmRulesMode:
         handler = AsyncMock()
         msg = _make_message()
         state = _make_state(None)
-        with patch("libs.middleware.content_filter.schedule_delete"):
+        with patch("libs.middleware.dialog.content_filter.schedule_delete"):
             result = await mw(handler, msg, {"state": state})
         assert result is None
         msg.answer.assert_awaited_once_with("use buttons")
@@ -92,7 +92,7 @@ class TestFsmRulesMode:
         handler = AsyncMock()
         msg = _make_message(content_type="text")
         state = _make_state("TopicSG:waiting_csv")
-        with patch("libs.middleware.content_filter.schedule_delete"):
+        with patch("libs.middleware.dialog.content_filter.schedule_delete"):
             result = await mw(handler, msg, {"state": state})
         assert result is None
         msg.answer.assert_awaited_once_with("send csv")

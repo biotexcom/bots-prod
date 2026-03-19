@@ -14,10 +14,9 @@ from aiogram.exceptions import (
 )
 from aiogram.types import TelegramObject
 
-from call_bot.common.notify_error import format_error_message, notify_error_topic
-from libs.config import Settings
-
 logger = structlog.get_logger(__name__)
+
+type NotifyCallback = Callable[[Bot, Exception, int | None], Awaitable[None]]
 
 
 class TelegramErrorMiddleware(BaseMiddleware):
@@ -26,8 +25,13 @@ class TelegramErrorMiddleware(BaseMiddleware):
     - TelegramRetryAfter: sleep + 1 retry, then re-raise.
     - TelegramBadRequest "message is not modified": swallow.
     - TelegramForbiddenError: log warning, swallow.
-    - Any other Exception: log, send to error topic, swallow (user sees no crash).
+    - Any other Exception: log, notify via callback, swallow (user sees no crash).
     """
+
+    __slots__ = ("_notify",)
+
+    def __init__(self, notify: NotifyCallback | None = None) -> None:
+        self._notify = notify
 
     async def __call__(
         self,
@@ -57,21 +61,9 @@ class TelegramErrorMiddleware(BaseMiddleware):
             user = data.get("event_from_user")
             user_id: int | None = user.id if user else None
             logger.exception("unhandled_error", user_id=user_id)
-            await self._notify(exc, user_id, data)
+            if self._notify:
+                bot: Bot | None = data.get("bot")
+                if bot:
+                    with contextlib.suppress(Exception):
+                        await self._notify(bot, exc, user_id)
             return None
-
-    @staticmethod
-    async def _notify(
-        exc: Exception, user_id: int | None, data: dict[str, Any]
-    ) -> None:
-        """Resolve bot/settings from middleware data and notify."""
-        with contextlib.suppress(Exception):
-            container = data.get("dishka_container")
-            if container is None:
-                return
-            settings: Settings = await container.get(Settings)
-            bot: Bot | None = data.get("bot")
-            if bot is None:
-                return
-            text = format_error_message(exc, user_id)
-            await notify_error_topic(bot, settings, text)

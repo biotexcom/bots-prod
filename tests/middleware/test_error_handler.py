@@ -9,13 +9,7 @@ from aiogram.exceptions import (
     TelegramRetryAfter,
 )
 
-from call_bot.middleware.error_handler import TelegramErrorMiddleware
-from libs.config import CallBotConfig, Settings
-
-
-@pytest.fixture
-def middleware() -> TelegramErrorMiddleware:
-    return TelegramErrorMiddleware()
+from libs.middleware.dispatcher.error_handler import TelegramErrorMiddleware
 
 
 @pytest.fixture
@@ -32,10 +26,10 @@ class TestTelegramRetryAfter:
     @pytest.mark.asyncio
     async def test_retries_once_after_sleep(
         self,
-        middleware: TelegramErrorMiddleware,
         event: AsyncMock,
         data: dict[str, object],
     ) -> None:
+        middleware = TelegramErrorMiddleware()
         handler = AsyncMock(
             side_effect=[
                 TelegramRetryAfter(
@@ -47,7 +41,8 @@ class TestTelegramRetryAfter:
             ],
         )
 
-        with patch("call_bot.middleware.error_handler.asyncio.sleep") as mock_sleep:
+        sleep = "libs.middleware.dispatcher.error_handler.asyncio.sleep"
+        with patch(sleep) as mock_sleep:
             result = await middleware(handler, event, data)
 
         mock_sleep.assert_awaited_once_with(5)
@@ -57,10 +52,10 @@ class TestTelegramRetryAfter:
     @pytest.mark.asyncio
     async def test_raises_on_second_retry_after(
         self,
-        middleware: TelegramErrorMiddleware,
         event: AsyncMock,
         data: dict[str, object],
     ) -> None:
+        middleware = TelegramErrorMiddleware()
         exc = TelegramRetryAfter(
             method=None,  # type: ignore[arg-type]
             message="Flood control exceeded. Retry in 5 seconds",
@@ -69,7 +64,7 @@ class TestTelegramRetryAfter:
         handler = AsyncMock(side_effect=exc)
 
         with (
-            patch("call_bot.middleware.error_handler.asyncio.sleep"),
+            patch("libs.middleware.dispatcher.error_handler.asyncio.sleep"),
             pytest.raises(TelegramRetryAfter),
         ):
             await middleware(handler, event, data)
@@ -79,10 +74,10 @@ class TestTelegramBadRequest:
     @pytest.mark.asyncio
     async def test_swallows_message_not_modified(
         self,
-        middleware: TelegramErrorMiddleware,
         event: AsyncMock,
         data: dict[str, object],
     ) -> None:
+        middleware = TelegramErrorMiddleware()
         handler = AsyncMock(
             side_effect=TelegramBadRequest(
                 method=None,  # type: ignore[arg-type]
@@ -97,10 +92,10 @@ class TestTelegramBadRequest:
     @pytest.mark.asyncio
     async def test_raises_other_bad_requests(
         self,
-        middleware: TelegramErrorMiddleware,
         event: AsyncMock,
         data: dict[str, object],
     ) -> None:
+        middleware = TelegramErrorMiddleware()
         handler = AsyncMock(
             side_effect=TelegramBadRequest(
                 method=None,  # type: ignore[arg-type]
@@ -116,10 +111,10 @@ class TestTelegramForbiddenError:
     @pytest.mark.asyncio
     async def test_swallows_forbidden_error(
         self,
-        middleware: TelegramErrorMiddleware,
         event: AsyncMock,
         data: dict[str, object],
     ) -> None:
+        middleware = TelegramErrorMiddleware()
         handler = AsyncMock(
             side_effect=TelegramForbiddenError(
                 method=None,  # type: ignore[arg-type]
@@ -136,10 +131,10 @@ class TestNormalFlow:
     @pytest.mark.asyncio
     async def test_passes_through_on_success(
         self,
-        middleware: TelegramErrorMiddleware,
         event: AsyncMock,
         data: dict[str, object],
     ) -> None:
+        middleware = TelegramErrorMiddleware()
         handler = AsyncMock(return_value="ok")
 
         result = await middleware(handler, event, data)
@@ -149,88 +144,53 @@ class TestNormalFlow:
 
 
 class TestErrorNotification:
-    """Unhandled exceptions send error message to error topic."""
+    """Unhandled exceptions send error message via notify callback."""
 
     @pytest.mark.asyncio
-    async def test_sends_to_error_topic(
+    async def test_sends_to_notify_callback(
         self,
-        middleware: TelegramErrorMiddleware,
         event: AsyncMock,
     ) -> None:
+        notify = AsyncMock()
+        middleware = TelegramErrorMiddleware(notify=notify)
         bot = AsyncMock()
-        settings = Settings(
-            bot_token="test",
-            supabase_url="http://x",
-            supabase_key="k",
-            debug=True,
-            call=CallBotConfig(topic_group_id=-1001234, error_topic_id=797),
-        )
-        container = AsyncMock()
-        container.get = AsyncMock(return_value=settings)
         data = {
             "event_from_user": MagicMock(id=111),
             "bot": bot,
-            "dishka_container": container,
         }
 
-        handler = AsyncMock(side_effect=ValueError("something broke"))
+        exc = ValueError("something broke")
+        handler = AsyncMock(side_effect=exc)
         await middleware(handler, event, data)
 
-        bot.send_message.assert_called_once()
-        call_args = bot.send_message.call_args
-        assert call_args.kwargs["chat_id"] == -1001234
-        assert call_args.kwargs["message_thread_id"] == 797
-        assert "ValueError" in call_args.kwargs["text"]
-        assert "something broke" in call_args.kwargs["text"]
+        notify.assert_awaited_once_with(bot, exc, 111)
 
     @pytest.mark.asyncio
-    async def test_no_error_topic_configured(
+    async def test_no_notify_callback(
         self,
-        middleware: TelegramErrorMiddleware,
         event: AsyncMock,
     ) -> None:
-        bot = AsyncMock()
-        settings = Settings(
-            bot_token="test",
-            supabase_url="http://x",
-            supabase_key="k",
-            debug=True,
-            call=CallBotConfig(),
-        )
-        container = AsyncMock()
-        container.get = AsyncMock(return_value=settings)
+        middleware = TelegramErrorMiddleware()
         data = {
             "event_from_user": MagicMock(id=111),
-            "bot": bot,
-            "dishka_container": container,
+            "bot": AsyncMock(),
         }
 
         handler = AsyncMock(side_effect=ValueError("broke"))
-        await middleware(handler, event, data)
-
-        bot.send_message.assert_not_called()
+        # Should not raise — no notify callback, just swallows
+        result = await middleware(handler, event, data)
+        assert result is None
 
     @pytest.mark.asyncio
     async def test_notification_failure_does_not_crash(
         self,
-        middleware: TelegramErrorMiddleware,
         event: AsyncMock,
     ) -> None:
-        bot = AsyncMock()
-        bot.send_message.side_effect = Exception("send failed")
-        settings = Settings(
-            bot_token="test",
-            supabase_url="http://x",
-            supabase_key="k",
-            debug=True,
-            call=CallBotConfig(topic_group_id=-100, error_topic_id=1),
-        )
-        container = AsyncMock()
-        container.get = AsyncMock(return_value=settings)
+        notify = AsyncMock(side_effect=Exception("notify failed"))
+        middleware = TelegramErrorMiddleware(notify=notify)
         data = {
             "event_from_user": MagicMock(id=111),
-            "bot": bot,
-            "dishka_container": container,
+            "bot": AsyncMock(),
         }
 
         handler = AsyncMock(side_effect=ValueError("original error"))
@@ -240,24 +200,13 @@ class TestErrorNotification:
     @pytest.mark.asyncio
     async def test_swallows_exception_for_user(
         self,
-        middleware: TelegramErrorMiddleware,
         event: AsyncMock,
     ) -> None:
         """Unhandled exception is swallowed -- user sees no crash."""
-        container = AsyncMock()
-        container.get = AsyncMock(
-            return_value=Settings(
-                bot_token="t",
-                supabase_url="http://x",
-                supabase_key="k",
-                debug=True,
-                call=CallBotConfig(),
-            )
-        )
+        middleware = TelegramErrorMiddleware()
         data = {
             "event_from_user": MagicMock(id=111),
             "bot": AsyncMock(),
-            "dishka_container": container,
         }
 
         handler = AsyncMock(side_effect=ValueError("unrelated"))

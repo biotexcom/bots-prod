@@ -5,9 +5,9 @@ from aiogram.enums import ChatType
 
 from call_bot.features.trainee.dialog import create_dialog
 from call_bot.features.trainee.handlers import register_all
-from call_bot.features.trainee.middleware.access import ManagerAccessMiddleware
 from call_bot.features.trainee.templates import AccessTemplates
 from libs.middleware import ContentFilterMiddleware
+from libs.middleware.feature.manager_access import ManagerAccessMiddleware
 
 
 def setup() -> Router:
@@ -27,8 +27,13 @@ def setup() -> Router:
     router.callback_query.filter(F.message.chat.type == ChatType.PRIVATE)
 
     # Access gate: blocks non-managers (message + callback_query)
-    router.message.outer_middleware(ManagerAccessMiddleware())
-    router.callback_query.outer_middleware(ManagerAccessMiddleware())
+    access_mw = ManagerAccessMiddleware(
+        no_access_text=AccessTemplates.no_access,
+        deactivated_text=AccessTemplates.deactivated,
+        data_key="trainee",
+    )
+    router.message.outer_middleware(access_mw)
+    router.callback_query.outer_middleware(access_mw)
 
     # 1. /start handler — MUST be before dialog
     register_all(router)

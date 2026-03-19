@@ -7,8 +7,8 @@ from aiogram import Bot
 from aiohttp import web
 from pydantic import ValidationError
 
-from call_bot.common.notify_error import notify_error_topic
 from call_bot.webhook.models import CallEndPayload
+from libs.common.notify_error import notify_error_topic
 from libs.config import Settings
 
 logger = structlog.get_logger(__name__)
@@ -86,7 +86,8 @@ async def handle_call_end(request: web.Request) -> web.Response:
         settings: Settings = request.app["settings"]
         await notify_error_topic(
             bot,
-            settings,
+            settings.call.topic_group_id,
+            settings.call.error_topic_id,
             f"Webhook store_result failed: contact_id={contact_id}, "
             f"telegram_id={telegram_id}, state={payload.call.state}",
         )

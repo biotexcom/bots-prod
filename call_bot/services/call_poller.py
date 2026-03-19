@@ -15,9 +15,9 @@ from call_bot.common.active_pollers import (
     register_poller,
 )
 from call_bot.common.bg import get_bg_factory
-from call_bot.common.notify_error import notify_error_topic
 from call_bot.errors import UnitalkError
 from call_bot.services.protocols import CallHistoryReader, WebhookResultWriter
+from libs.common.notify_error import notify_error_topic
 from libs.config import Settings
 from libs.i18n import _lang_var
 
@@ -87,7 +87,8 @@ class CallPollerService:
                 )
                 await notify_error_topic(
                     self._bot,
-                    self._settings,
+                    self._settings.call.topic_group_id,
+                    self._settings.call.error_topic_id,
                     f"Poller timeout ({_MAX_POLL_DURATION}s): contact_id={contact_id}",
                 )
                 return
@@ -112,7 +113,8 @@ class CallPollerService:
                 logger.exception("poll_history_error", contact_id=contact_id)
                 await notify_error_topic(
                     self._bot,
-                    self._settings,
+                    self._settings.call.topic_group_id,
+                    self._settings.call.error_topic_id,
                     f"Poller history error: contact_id={contact_id}",
                 )
                 continue

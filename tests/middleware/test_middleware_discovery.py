@@ -1,9 +1,9 @@
 """Tests for get_global_middleware()."""
 
-from call_bot.middleware import get_global_middleware
-from call_bot.middleware.error_handler import TelegramErrorMiddleware
-from call_bot.middleware.lang import LangMiddleware
-from call_bot.middleware.logging_context import LoggingContextMiddleware
+from libs.middleware import get_global_middleware
+from libs.middleware.dispatcher.error_handler import TelegramErrorMiddleware
+from libs.middleware.dispatcher.lang import LangMiddleware
+from libs.middleware.dispatcher.logging_context import LoggingContextMiddleware
 
 
 class TestGetGlobalMiddleware:

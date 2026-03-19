@@ -15,6 +15,16 @@ logger = structlog.get_logger(__name__)
 class LangMiddleware(BaseMiddleware):
     """Set i18n language ContextVar from user's Telegram language_code."""
 
+    __slots__ = ("_default", "_supported")
+
+    def __init__(
+        self,
+        supported: frozenset[str] = frozenset({"uz"}),
+        default: str = "ru",
+    ) -> None:
+        self._supported = supported
+        self._default = default
+
     async def __call__(
         self,
         handler: Callable[[TelegramObject, dict[str, Any]], Awaitable[Any]],
@@ -23,7 +33,11 @@ class LangMiddleware(BaseMiddleware):
     ) -> Any:
         user = data.get("event_from_user")
         code = getattr(user, "language_code", None) or ""
-        lang = "uz" if code.startswith("uz") else "ru"
+        lang = self._default
+        for s in self._supported:
+            if code.startswith(s):
+                lang = s
+                break
         user_id = getattr(user, "id", None)
         logger.info(
             "lang_detected",

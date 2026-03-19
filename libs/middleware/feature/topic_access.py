@@ -1,4 +1,4 @@
-"""TopicAccessMiddleware — restricts forum topic to owner only."""
+"""TopicAccessMiddleware — restricts forum topic to allowed roles only."""
 
 from collections.abc import Awaitable, Callable
 from typing import Any
@@ -10,9 +10,7 @@ from cachetools import TTLCache
 from dishka import AsyncContainer
 from dishka.integrations.aiogram import CONTAINER_NAME
 
-from call_bot.features.topic.templates import MenuTemplates
 from libs.common.schedule_delete import schedule_delete
-from libs.config import get_settings
 from libs.models.enums import ManagerRole
 from libs.repositories.protocols import ManagerAuthChecker
 
@@ -20,17 +18,37 @@ logger = structlog.get_logger(__name__)
 
 _DAY_SECONDS = 86400
 
+type TextFactory = Callable[[], str]
+
 
 class TopicAccessMiddleware(BaseMiddleware):
-    """Restricts handler execution to owner in the configured forum topic.
+    """Restricts handler execution to allowed roles in the configured forum topic.
 
     - Wrong chat/thread -> silently skip (return None, don't call handler)
-    - Non-owner Message -> reply "no access" + schedule_delete both messages
-    - Non-owner CallbackQuery -> popup alert "no access"
-    - Owner -> call handler normally
+    - Denied Message -> reply "no access" + schedule_delete both messages
+    - Denied CallbackQuery -> popup alert "no access"
+    - Allowed -> call handler normally
     """
 
-    def __init__(self) -> None:
+    __slots__ = (
+        "_allowed_roles",
+        "_denied",
+        "_group_id",
+        "_no_access_text",
+        "_thread_id",
+    )
+
+    def __init__(
+        self,
+        group_id: int,
+        thread_id: int,
+        allowed_roles: frozenset[ManagerRole],
+        no_access_text: TextFactory,
+    ) -> None:
+        self._group_id = group_id
+        self._thread_id = thread_id
+        self._allowed_roles = allowed_roles
+        self._no_access_text = no_access_text
         self._denied: TTLCache[int, None] = TTLCache(
             maxsize=10_000,
             ttl=_DAY_SECONDS,
@@ -42,8 +60,6 @@ class TopicAccessMiddleware(BaseMiddleware):
         event: TelegramObject,
         data: dict[str, Any],
     ) -> Any:
-        settings = get_settings()
-
         # Extract chat_id and thread_id depending on event type
         chat_id: int | None
         thread_id: int | None
@@ -63,18 +79,18 @@ class TopicAccessMiddleware(BaseMiddleware):
             return None
 
         # Not our topic -> skip silently
-        if chat_id != settings.call.topic_group_id:
+        if chat_id != self._group_id:
             return None
-        if thread_id != settings.call.topic_thread_id:
+        if thread_id != self._thread_id:
             return None
 
-        # Check owner role via DB (cached denial for non-owners)
+        # Check allowed role via DB (cached denial for non-allowed)
         if user_id is None:
             return None
 
         if user_id in self._denied:
             if isinstance(event, CallbackQuery):
-                await event.answer(MenuTemplates.no_access(), show_alert=True)
+                await event.answer(self._no_access_text(), show_alert=True)
             return None
 
         container: AsyncContainer = data[CONTAINER_NAME]
@@ -82,17 +98,17 @@ class TopicAccessMiddleware(BaseMiddleware):
             reader = await request_container.get(ManagerAuthChecker)
             manager = await reader.get_by_telegram_id(user_id)
 
-        is_owner = (
+        is_allowed = (
             manager is not None
-            and manager.role == ManagerRole.OWNER
+            and manager.role in self._allowed_roles
             and manager.is_active
         )
 
-        if not is_owner:
+        if not is_allowed:
             if isinstance(event, CallbackQuery):
-                await event.answer(MenuTemplates.no_access(), show_alert=True)
+                await event.answer(self._no_access_text(), show_alert=True)
             elif isinstance(event, Message):
-                reply = await event.answer(MenuTemplates.no_access())
+                reply = await event.answer(self._no_access_text())
                 assert event.bot is not None
                 schedule_delete(
                     event.bot,

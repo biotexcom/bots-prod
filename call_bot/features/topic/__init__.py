@@ -3,7 +3,6 @@
 from aiogram import Router
 
 from call_bot.features.topic.handlers import register_all
-from call_bot.features.topic.middleware.topic_access import TopicAccessMiddleware
 from call_bot.features.topic.states import TopicSG
 from call_bot.features.topic.templates import (
     GetEmailTemplates,
@@ -14,14 +13,26 @@ from call_bot.features.topic.templates import (
     MenuTemplates,
     UploadTemplates,
 )
+from libs.config import get_settings
 from libs.middleware import ContentFilterMiddleware, ContentRule
+from libs.middleware.feature.topic_access import TopicAccessMiddleware
+from libs.models.enums import ManagerRole
 
 
 def setup() -> Router:
     """Create router with topic handlers, access + content filter middleware."""
+    settings = get_settings()
+    assert settings.call.topic_group_id is not None
+    assert settings.call.topic_thread_id is not None
     router = Router(name="topic")
-    router.message.outer_middleware(TopicAccessMiddleware())
-    router.callback_query.outer_middleware(TopicAccessMiddleware())
+    topic_mw = TopicAccessMiddleware(
+        group_id=settings.call.topic_group_id,
+        thread_id=settings.call.topic_thread_id,
+        allowed_roles=frozenset({ManagerRole.OWNER}),
+        no_access_text=MenuTemplates.no_access,
+    )
+    router.message.outer_middleware(topic_mw)
+    router.callback_query.outer_middleware(topic_mw)
 
     # Content filter: FSM-based rules for each waiting state
     states = [

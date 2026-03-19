@@ -401,7 +401,7 @@ async def test_poll_notifies_error_topic_on_history_failure(
         )
 
     mock_notify.assert_awaited_once()
-    assert "contact_id=1" in mock_notify.call_args[0][2]
+    assert "contact_id=1" in mock_notify.call_args[0][3]
 
 
 @pytest.mark.asyncio
@@ -546,7 +546,7 @@ async def test_poll_exits_on_timeout(
     history.get_call_history.assert_not_awaited()
     # Should have notified error topic
     mock_notify.assert_awaited_once()
-    assert "timeout" in mock_notify.call_args[0][2].lower()
+    assert "timeout" in mock_notify.call_args[0][3].lower()
 
 
 @pytest.mark.asyncio
