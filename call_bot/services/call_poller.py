@@ -121,51 +121,49 @@ class CallPollerService:
 
             # Find matching call by meta "contact_id:telegram_id"
             expected_meta = f"{contact_id}:{telegram_id}"
-            matching = None
+            found_any = False
             for entry in entries:
-                if entry.meta == expected_meta:
-                    matching = entry
-                    break
+                if entry.meta != expected_meta:
+                    continue
 
-            if matching is None:
-                # No entry — track silence
-                if silence_since is None:
-                    silence_since = time.monotonic()
-                elif time.monotonic() - silence_since >= _SILENCE_TIMEOUT:
-                    # 60s silence → call lost
-                    logger.warning("poll_silence_timeout", contact_id=contact_id)
-                    await self._call_state.set_result(
-                        telegram_id, contact_id, "FAIL", 0,
+                found_any = True
+
+                # Not final yet (ringing or in progress)?
+                if entry.state is None or entry.seconds_full_time <= 0:
+                    logger.debug(
+                        "poll_not_final",
+                        contact_id=contact_id,
+                        state=entry.state,
                     )
-                    await self._render_result(telegram_id, contact_id, lang)
-                    return
-                continue
+                    continue
 
-            # Entry found — reset silence counter
-            silence_since = None
-
-            # Not final yet?
-            if matching.state is None or matching.seconds_full_time <= 0:
-                logger.debug(
-                    "poll_not_final",
+                # Final result!
+                logger.info(
+                    "poll_result_found",
                     contact_id=contact_id,
-                    state=matching.state,
+                    unitalk_state=entry.state,
+                    seconds_talk=entry.seconds_talk,
                 )
-                continue
+                await self._call_state.set_result(
+                    telegram_id, contact_id,
+                    entry.state, entry.seconds_talk,
+                )
+                await self._render_result(telegram_id, contact_id, lang)
+                return
 
-            # Final result!
-            logger.info(
-                "poll_result_found",
-                contact_id=contact_id,
-                unitalk_state=matching.state,
-                seconds_talk=matching.seconds_talk,
-            )
-
-            await self._call_state.set_result(
-                telegram_id, contact_id, matching.state, matching.seconds_talk,
-            )
-            await self._render_result(telegram_id, contact_id, lang)
-            return
+            if found_any:
+                # Entry exists but not final — reset silence
+                silence_since = None
+            elif silence_since is None:
+                silence_since = time.monotonic()
+            elif time.monotonic() - silence_since >= _SILENCE_TIMEOUT:
+                # 60s silence → call lost
+                logger.warning("poll_silence_timeout", contact_id=contact_id)
+                await self._call_state.set_result(
+                    telegram_id, contact_id, "FAIL", 0,
+                )
+                await self._render_result(telegram_id, contact_id, lang)
+                return
 
     async def restore_active_pollers(self) -> None:
         """Scan Redis for trainee:calling:* keys and relaunch pollers.

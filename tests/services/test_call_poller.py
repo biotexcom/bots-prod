@@ -28,7 +28,6 @@ def _clean_pollers() -> Generator[None]:
     """Clean up active pollers between tests."""
     get_active_pollers().clear()
     yield
-    # Cancel any leftover tasks — don't await (avoid hanging on real sleep)
     for info in list(get_active_pollers().values()):
         info.task.cancel()
     get_active_pollers().clear()
@@ -308,51 +307,63 @@ async def test_poll_renders_card_after_result(
 
 
 @pytest.mark.asyncio
-async def test_ensure_polling_launches_task(poller: CallPollerService) -> None:
+async def test_ensure_polling_launches_task(
+    poller: CallPollerService, mock_deps: _MockDeps,
+) -> None:
     """ensure_polling creates a new task."""
-    with patch.object(poller, "poll_until_result", new_callable=AsyncMock):
+    _history, call_state, _reader, _session, _settings, _bot = mock_deps
+    call_state.has_result.return_value = True  # exit immediately
+    with (
+        patch(_SLEEP, new_callable=AsyncMock),
+        patch(_RENDER, new_callable=AsyncMock),
+    ):
         poller.ensure_polling(
-            contact_id=1,
-            phone="+998",
-            telegram_id=100,
-            call_initiated_at=1.0,
-            lang="ru",
+            contact_id=1, phone="+998", telegram_id=100,
+            call_initiated_at=1.0, lang="ru",
         )
         assert 1 in get_active_pollers()
+        task = get_active_pollers()[1].task
+        await asyncio.wait_for(task, timeout=2)
 
 
 @pytest.mark.asyncio
-async def test_ensure_polling_noop_if_exists(poller: CallPollerService) -> None:
+async def test_ensure_polling_noop_if_exists(
+    poller: CallPollerService, mock_deps: _MockDeps,
+) -> None:
     """ensure_polling does nothing if poller already running."""
-    with patch.object(poller, "poll_until_result", new_callable=AsyncMock):
+    _history, call_state, _reader, _session, _settings, _bot = mock_deps
+    call_state.has_result.return_value = True
+    with (
+        patch(_SLEEP, new_callable=AsyncMock),
+        patch(_RENDER, new_callable=AsyncMock),
+    ):
         poller.ensure_polling(
-            contact_id=1,
-            phone="+998",
-            telegram_id=100,
-            call_initiated_at=1.0,
-            lang="ru",
+            contact_id=1, phone="+998", telegram_id=100,
+            call_initiated_at=1.0, lang="ru",
         )
         first_task = get_active_pollers()[1].task
         poller.ensure_polling(
-            contact_id=1,
-            phone="+998",
-            telegram_id=100,
-            call_initiated_at=1.0,
-            lang="ru",
+            contact_id=1, phone="+998", telegram_id=100,
+            call_initiated_at=1.0, lang="ru",
         )
         assert get_active_pollers()[1].task is first_task
+        await asyncio.wait_for(first_task, timeout=2)
 
 
 @pytest.mark.asyncio
-async def test_cancel_poller_removes_task(poller: CallPollerService) -> None:
+async def test_cancel_poller_removes_task(
+    poller: CallPollerService, mock_deps: _MockDeps,
+) -> None:
     """cancel_poller cancels and removes task."""
-    with patch.object(poller, "poll_until_result", new_callable=AsyncMock):
+    _history, call_state, _reader, _session, _settings, _bot = mock_deps
+    call_state.has_result.return_value = True
+    with (
+        patch(_SLEEP, new_callable=AsyncMock),
+        patch(_RENDER, new_callable=AsyncMock),
+    ):
         poller.ensure_polling(
-            contact_id=1,
-            phone="+998",
-            telegram_id=100,
-            call_initiated_at=1.0,
-            lang="ru",
+            contact_id=1, phone="+998", telegram_id=100,
+            call_initiated_at=1.0, lang="ru",
         )
         assert cancel_poller(1) is True
         assert 1 not in get_active_pollers()
@@ -477,23 +488,23 @@ async def test_poll_finds_correct_entry_among_multiple(
 @pytest.mark.asyncio
 async def test_poller_done_callback_removes_from_registry(
     poller: CallPollerService,
+    mock_deps: _MockDeps,
 ) -> None:
     """Done callback removes finished task from registry."""
     from call_bot.common.active_pollers import poller_done_callback
 
-    async def _instant() -> None:
-        pass  # completes immediately
-
-    with patch.object(poller, "poll_until_result", side_effect=_instant):
+    _history, call_state, _reader, _session, _settings, _bot = mock_deps
+    call_state.has_result.return_value = True  # exit immediately
+    with (
+        patch(_SLEEP, new_callable=AsyncMock),
+        patch(_RENDER, new_callable=AsyncMock),
+    ):
         poller.ensure_polling(
-            contact_id=1,
-            phone="+998",
-            telegram_id=100,
-            call_initiated_at=1.0,
-            lang="ru",
+            contact_id=1, phone="+998", telegram_id=100,
+            call_initiated_at=1.0, lang="ru",
         )
         task = get_active_pollers()[1].task
-        await asyncio.wait_for(task, timeout=5)
+        await asyncio.wait_for(task, timeout=2)
         poller_done_callback(task)
         assert 1 not in get_active_pollers()
 
