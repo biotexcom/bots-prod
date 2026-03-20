@@ -5,7 +5,6 @@ from aiogram.enums import ChatType
 
 from call_bot.features.trainee.handlers import register_all
 from call_bot.features.trainee.templates import AccessTemplates
-from libs.middleware import ContentFilterMiddleware
 from libs.middleware.feature.manager_access import ManagerAccessMiddleware
 
 
@@ -33,15 +32,7 @@ def setup() -> Router:
     router.message.outer_middleware(access_mw)
     router.callback_query.outer_middleware(access_mw)
 
-    # 1. Handlers (start, batch, card) — MUST be before content filter
+    # Handlers: start (no content filter), batch + card (with content filter)
     register_all(router)
-
-    # 2. Content filter on a sub-router — blocks all non-command messages
-    # (text, photos, etc.) that weren't caught by handlers above
-    filter_router = Router(name="trainee_content_filter")
-    filter_router.message.outer_middleware(
-        ContentFilterMiddleware(default_msg=AccessTemplates.text_only()),
-    )
-    router.include_router(filter_router)
 
     return router

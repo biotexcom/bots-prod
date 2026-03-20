@@ -5,15 +5,27 @@ from aiogram import Router
 from call_bot.features.trainee.handlers.batch import create_batch_router
 from call_bot.features.trainee.handlers.card import create_card_router
 from call_bot.features.trainee.handlers.start import create_start_router
+from call_bot.features.trainee.templates import AccessTemplates
+from libs.middleware import ContentFilterMiddleware
 
 
 def register_all(router: Router) -> None:
     """Include all handler sub-routers.
 
     Order matters: start_router first (catches /start),
-    then batch (on_understood, on_back, on_new_batch),
-    then card (on_contact, on_call, on_retry).
+    then batch and card with ContentFilterMiddleware
+    (blocks stray text/photo messages).
     """
     router.include_router(create_start_router())
-    router.include_router(create_batch_router())
-    router.include_router(create_card_router())
+
+    content_mw = ContentFilterMiddleware(
+        default_msg=AccessTemplates.text_only(),
+    )
+
+    batch = create_batch_router()
+    batch.message.outer_middleware(content_mw)
+    router.include_router(batch)
+
+    card = create_card_router()
+    card.message.outer_middleware(content_mw)
+    router.include_router(card)
