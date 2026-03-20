@@ -35,7 +35,7 @@ def setup() -> Router:
     router.callback_query.outer_middleware(topic_mw)
 
     # Content filter: FSM-based rules for each waiting state
-    states = [
+    fsm_states = [
         TopicSG.waiting_csv,
         TopicSG.waiting_manager_id,
         TopicSG.waiting_passport_photo,
@@ -46,17 +46,14 @@ def setup() -> Router:
     rules = [
         ContentRule(frozenset({"document"}), UploadTemplates.send_csv_file()),
         ContentRule(frozenset({"text"}), GetIdTemplates.send_text()),
-        ContentRule(
-            frozenset({"photo", "document"}),
-            GetPassportTemplates.send_photo(),
-        ),
+        ContentRule(frozenset({"photo", "document"}), GetPassportTemplates.send_photo()),
         ContentRule(frozenset({"text"}), GetPseudonymTemplates.send_text()),
         ContentRule(frozenset({"text"}), GetEmailTemplates.send_text()),
         ContentRule(frozenset({"text"}), GetPasswordTemplates.send_text()),
     ]
     content_rules: dict[str, ContentRule] = {}
-    for sg_state, rule in zip(states, rules, strict=True):
-        state_str = sg_state.state
+    for fsm_state, rule in zip(fsm_states, rules, strict=True):
+        state_str = fsm_state.state
         assert state_str is not None
         content_rules[state_str] = rule
     content_mw = ContentFilterMiddleware(

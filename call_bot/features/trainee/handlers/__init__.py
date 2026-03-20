@@ -22,10 +22,10 @@ def register_all(router: Router) -> None:
         default_msg=AccessTemplates.text_only(),
     )
 
-    batch = create_batch_router()
-    batch.message.outer_middleware(content_mw)
-    router.include_router(batch)
+    batch_router = create_batch_router()
+    batch_router.message.outer_middleware(content_mw)
+    router.include_router(batch_router)
 
-    card = create_card_router()
-    card.message.outer_middleware(content_mw)
-    router.include_router(card)
+    card_router = create_card_router()
+    card_router.message.outer_middleware(content_mw)
+    router.include_router(card_router)
