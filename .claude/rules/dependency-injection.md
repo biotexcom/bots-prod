@@ -15,3 +15,4 @@ For DI patterns (manual, FastAPI, aiogram, Dishka comparison): `~/.claude/skills
 8. **No circular providers** — if A needs B and B needs A, introduce a coordinator or split responsibilities
 9. **`AnyOf` for Protocol aliases** — `ContactProvider` returns `AnyOf[ContactRepository, ContactReader, ContactWriter]` from single `@provide` method
 10. **`StorageProvider` key builder** — `DefaultKeyBuilder(with_destiny=True, with_bot_id=True)` — namespaces Redis keys per bot ID, required for aiogram-dialog
+11. **RedisTraineeSession + RedisCallState** — both APP scope, injected with shared Redis from `InfraProvider`. `TraineeSessionProvider` provides `RedisTraineeSession`, `CallStateProvider` provides `RedisCallState`. Both are stateless wrappers — one instance shared across all requests

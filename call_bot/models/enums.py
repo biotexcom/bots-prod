@@ -2,7 +2,16 @@
 
 from enum import StrEnum
 
-__all__ = ["BloodType", "CesareanCount", "City"]
+__all__ = ["BloodType", "CallResult", "CesareanCount", "City"]
+
+
+class CallResult(StrEnum):
+    """Call result from Unitalk API."""
+
+    ANSWER = "ANSWER"
+    NOANSWER = "NOANSWER"
+    BUSY = "BUSY"
+    FAIL = "FAIL"
 
 
 class BloodType(StrEnum):

@@ -60,7 +60,8 @@ call_bot/
   common/bg.py                   # BgManagerFactory module-level getter/setter (set_bg_factory / get_bg_factory)
   common/constants.py            # BATCH_SIZE, DB_SCHEMA
   models/contact.py              # Contact(BaseModel, frozen)
-  models/enums.py                # BloodType, City, CesareanCount (call_bot-specific domain enums)
+  models/call_state.py           # ContactState(frozen dataclass) — complete call state per contact
+  models/enums.py                # BloodType, CallResult, City, CesareanCount (call_bot-specific domain enums)
   ngrok_tunnel.py                # start_tunnel(), stop_tunnel() — ngrok for dev webhooks
   services/
     protocols.py                 # CallInitiator, BatchFetcher, CsvImporter, WebhookResult*, CallHistoryReader, CallResultPoller, CallPollerEnsurer, PassportRecognizer
@@ -74,6 +75,8 @@ call_bot/
   repositories/
     protocols.py                 # Contact protocols (5): ContactBatchReader, ContactPhoneChecker, ContactByIdReader, ContactBulkWriter, ContactBulkDeleter
     contact_repo.py              # ContactRepository(AsyncClient) — includes delete_all()
+    redis_session.py             # RedisTraineeSession — Redis hash for batch + UI state (trainee:session:{tid})
+    redis_call_state.py          # RedisCallState — Redis hash for per-contact call lifecycle (trainee:call:{tid})
   providers/
     __init__.py                  # get_all_providers() auto-discovery
     contact.py                   # ContactProvider (REQUEST: repo + ContactBatchReader/PhoneChecker/ByIdReader/BulkWriter/BulkDeleter)
@@ -84,6 +87,8 @@ call_bot/
     unitalk.py                   # UnitalkProvider (APP: httpx.AsyncClient + UnitalkService → CallInitiator, CallHistoryReader)
     call_poller.py               # CallPollerProvider (APP: CallPollerService → CallResultPoller, CallPollerEnsurer)
     webhook.py                   # WebhookProvider (APP: WebhookResultStore/Writer/Consumer — Redis injected from libs)
+    trainee_session.py           # TraineeSessionProvider (APP: RedisTraineeSession)
+    call_state.py                # CallStateProvider (APP: RedisCallState)
     dev_load.py                  # DevLoadProvider (APP: DevLoadService)
   features/
     __init__.py                  # auto_discover() -> list[Router]

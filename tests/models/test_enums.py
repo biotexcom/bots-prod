@@ -2,7 +2,7 @@
 
 import pytest
 
-from call_bot.models.enums import BloodType, CesareanCount, City
+from call_bot.models.enums import BloodType, CallResult, CesareanCount, City
 from libs.models.enums import ManagerRole
 
 
@@ -25,6 +25,27 @@ class TestManagerRole:
 
     def test_has_exactly_four_members(self) -> None:
         assert len(ManagerRole) == 4
+
+
+class TestCallResult:
+    def test_values(self) -> None:
+        assert CallResult.ANSWER.value == "ANSWER"
+        assert CallResult.NOANSWER.value == "NOANSWER"
+        assert CallResult.BUSY.value == "BUSY"
+        assert CallResult.FAIL.value == "FAIL"
+
+    def test_is_str(self) -> None:
+        assert isinstance(CallResult.ANSWER, str)
+
+    def test_from_string(self) -> None:
+        assert CallResult("ANSWER") is CallResult.ANSWER
+
+    def test_invalid_raises(self) -> None:
+        with pytest.raises(ValueError, match="invalid"):
+            CallResult("invalid")
+
+    def test_has_exactly_four_members(self) -> None:
+        assert len(CallResult) == 4
 
 
 class TestBloodType:
