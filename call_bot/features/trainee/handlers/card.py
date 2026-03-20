@@ -221,7 +221,6 @@ def create_card_router() -> Router:
 
         now = time.time()
         await call_state.set_calling(telegram_id, contact_id, phone, now)
-        cancel_poller(contact_id)
         poller_ensurer.ensure_polling(
             contact_id=contact_id, phone=phone, telegram_id=telegram_id,
             call_initiated_at=now, lang=_lang_var.get(),

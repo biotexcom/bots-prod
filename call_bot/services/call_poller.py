@@ -29,6 +29,7 @@ logger = structlog.get_logger(__name__)
 _POLL_INTERVAL = 20  # seconds
 _HISTORY_MARGIN = timedelta(minutes=1)
 _SILENCE_TIMEOUT = 60  # 3 empty polls (60s) → call lost
+_MAX_POLL_DURATION = 600  # 10 min — safety net for stuck API entries
 
 
 class CallPollerService:
@@ -59,13 +60,24 @@ class CallPollerService:
     async def _render_result(
         self, telegram_id: int, contact_id: int, lang: str,
     ) -> None:
-        """Fetch card data and render after result stored."""
-        _lang_var.set(lang)
-        contact = await self._reader.get_by_id(contact_id)
-        state = await self._call_state.get_state(telegram_id, contact_id)
-        msg_id = await self._session.get_msg_id(telegram_id)
-        data = CardData(contact=contact, call_state=state, msg_id=msg_id)
-        await render_card(self._bot, telegram_id, data, self._session)
+        """Fetch card data and render after result stored.
+
+        Best-effort: logs and swallows errors (result is already in Redis,
+        trainee can see it on next interaction).
+        """
+        try:
+            _lang_var.set(lang)
+            contact = await self._reader.get_by_id(contact_id)
+            state = await self._call_state.get_state(telegram_id, contact_id)
+            msg_id = await self._session.get_msg_id(telegram_id)
+            data = CardData(contact=contact, call_state=state, msg_id=msg_id)
+            await render_card(self._bot, telegram_id, data, self._session)
+        except Exception:
+            logger.exception(
+                "poll_render_failed",
+                telegram_id=telegram_id,
+                contact_id=contact_id,
+            )
 
     async def poll_until_result(
         self,
@@ -85,6 +97,7 @@ class CallPollerService:
         date_from = datetime.fromtimestamp(call_initiated_at, tz=UTC) - _HISTORY_MARGIN
         date_from_str = date_from.strftime("%Y-%m-%d %H:%M:%S")
         silence_since: float | None = None
+        started = time.monotonic()
 
         logger.info(
             "poll_started",
@@ -95,10 +108,24 @@ class CallPollerService:
         while True:
             await asyncio.sleep(_POLL_INTERVAL)
 
+            # Safety net: max poll duration (stuck API entries)
+            elapsed = time.monotonic() - started
+            if elapsed >= _MAX_POLL_DURATION:
+                logger.warning(
+                    "poll_timeout",
+                    contact_id=contact_id,
+                    elapsed=elapsed,
+                )
+                await self._call_state.set_result(
+                    telegram_id, contact_id, "FAIL", 0,
+                )
+                await self._render_result(telegram_id, contact_id, lang)
+                return
+
             # Check if webhook already delivered result
             if await self._call_state.has_result(telegram_id, contact_id):
                 logger.info("poll_webhook_delivered", contact_id=contact_id)
-                await self._render_result(telegram_id, contact_id, lang)
+                # No render — webhook already rendered the card
                 return
 
             date_to_str = datetime.now(tz=UTC).strftime("%Y-%m-%d %H:%M:%S")
