@@ -3,229 +3,8 @@
 
 *(Phases 25–37 archived — see git history: 06308af, db769d6, ee5cf38, c19e88e, 8de7379, 83b7563, 36aae96, bced9b0, 79e84eb, d532176, b98c984, a50fb05, d218e91, 3bc238c, 8600980, 0e34b49, 1a5a943)*
 
-## Phase 38: Libs Foundation — Extract Base Errors, Utilities, Lifecycle, Logging (7be2bb0)
-**Date:** 2026-03-16
-**Goal:** Extract 5 pure-utility modules from `call_bot/` into `libs/`, fixing `libs → call_bot` cyclic dependency and preparing monorepo foundation.
-### Created Files
-| File | Purpose |
-|------|---------|
-| `libs/errors.py` | `BaseAppError` → `UserError` / `InfraError` — shared base error hierarchy for all bots |
-| `libs/common/__init__.py` | Package init (empty) |
-| `libs/common/schedule_delete.py` | Fire-and-forget message deletion (moved from `call_bot/common/`) |
-| `libs/common/message_tracker.py` | FSMMessageTracker — bulk + named message ID tracking (moved from `call_bot/features/topic/services/`) |
-| `libs/lifecycle.py` | `LifecycleHook` + `LifecycleManager` — startup/shutdown hooks (moved from `call_bot/`, Settings → Any) |
-| `libs/logging_config.py` | `setup_logging(json_logs, noisy_loggers)` — structlog config (moved from `call_bot/`, added `noisy_loggers` param) |
-| `tests/libs/__init__.py` | Test package init |
-| `tests/libs/test_errors.py` | Merged error hierarchy tests — libs base + call_bot domain (25 tests) |
-| `tests/libs/common/__init__.py` | Test package init |
-| `tests/libs/common/test_schedule_delete.py` | Tests for moved schedule_delete (3 tests) |
-| `tests/libs/common/test_message_tracker.py` | Merged message tracker tests — bulk + named (14 tests) |
-| `tests/libs/test_lifecycle.py` | Tests for moved lifecycle (7 tests) |
-| `tests/libs/test_logging_config.py` | Tests for moved logging_config + new noisy_loggers param (14 tests) |
-### Changed Files
-| File | What changed |
-|------|-------------|
-| `call_bot/errors.py` | Removed `CallBotError`, `UserError`, `InfraError` class definitions. Imports from `libs.errors`, `CallBotError = BaseAppError` alias. `__all__` for re-exports |
-| `libs/ocr/errors.py` | `from call_bot.errors` → `from libs.errors` (fixes cyclic dep) |
-| `libs/middleware/content_filter.py` | `from call_bot.common.schedule_delete` → `from libs.common.schedule_delete` |
-| `call_bot/features/topic/middleware/topic_access.py` | Same schedule_delete import update |
-| 9 handler files in `call_bot/features/topic/handlers/` | `from call_bot.features.topic.services.message_tracker` → `from libs.common.message_tracker` |
-| `main.py` | `from call_bot.lifecycle` → `from libs.lifecycle`; `from call_bot.logging_config` → `from libs.logging_config` |
-| `call_bot/prod/hooks.py` | `from call_bot.lifecycle` → `from libs.lifecycle` |
-| `call_bot/dev/hooks.py` | `from call_bot.lifecycle` → `from libs.lifecycle` |
-| `.claude/rules/error-handling.md` | Updated hierarchy diagram: `BaseAppError` at root with file locations |
-| `.claude/rules/project-structure.md` | Added `libs/errors.py`, `libs/common/`, `libs/lifecycle.py`, `libs/logging_config.py`; removed old paths |
-| `.claude/rules/development-plan.md` | Phase 38 done, current → 39 |
-### Deleted Files
-| File | Reason |
-|------|--------|
-| `call_bot/common/schedule_delete.py` | Moved to `libs/common/` |
-| `call_bot/features/topic/services/message_tracker.py` | Moved to `libs/common/` |
-| `call_bot/features/topic/services/__init__.py` | Directory became empty |
-| `call_bot/lifecycle.py` | Moved to `libs/` |
-| `call_bot/logging_config.py` | Moved to `libs/` |
-| `tests/test_errors.py` | Merged into `tests/libs/test_errors.py` |
-| `tests/common/test_schedule_delete.py` | Moved to `tests/libs/common/` |
-| `tests/features/topic/test_message_tracker.py` | Merged into `tests/libs/common/test_message_tracker.py` |
-| `tests/features/topic/services/test_message_tracker.py` | Merged into `tests/libs/common/test_message_tracker.py` |
-| `tests/test_lifecycle.py` | Moved to `tests/libs/` |
-| `tests/test_logging_config.py` | Moved to `tests/libs/` |
-### How It Works
-**A. Error hierarchy extraction:**
-- `libs/errors.py` defines `BaseAppError` → `UserError` / `InfraError` (zero domain knowledge)
-- `call_bot/errors.py` creates `CallBotError = BaseAppError` alias for backward compat — all 24 files importing from `call_bot.errors` continue to work unchanged
-- `libs/ocr/errors.py` now imports from `libs.errors` instead of `call_bot.errors` — fixes the cyclic `libs → call_bot → libs` dependency
-**B. Utility moves (verbatim):**
-- `schedule_delete`, `message_tracker`, `lifecycle`, `logging_config` — pure moves with zero code changes (except `lifecycle.py`: `Settings` → `Any` to break `libs → call_bot` dep, and `logging_config.py`: added `noisy_loggers` param)
-- All import references updated across 14 source files
-**C. Test consolidation:**
-- Two `test_message_tracker.py` files (bulk + named, 7+6=13 tests) merged into one (14 tests — shared fixture)
-- `test_errors.py` expanded with `BaseAppError`/alias tests (25 total)
-### Rules Updated
-- `error-handling.md` — hierarchy diagram with file locations, `CallBotError = BaseAppError` note
-- `project-structure.md` — libs/ section expanded, old paths removed
-- `development-plan.md` — Phase 38 done, current → 39
-### Test Results
-- **944 tests pass** (1 new test: `test_custom_noisy_loggers_suppressed`)
-- Ruff clean, mypy clean
-- Manual mutation analysis: 3 mutants on `noisy_loggers` param, all killed
-- Radon: all new libs files grade A
-- Commit: 7be2bb0
+*(Phases 38–41 archived — see git history: 7be2bb0, 67a2019, Phase 40, eb7f6b3)*
 
-## Phase 39: Models + Repos Extraction to libs/ (67a2019)
-**Date:** 2026-03-17
-**Goal:** Extract `Manager`, `ManagerRole`, `ManagerRepository`, and 6 Manager ISP protocols from `call_bot/` to `libs/` for monorepo sharing between `call_bot/` and future `visa_bot/`.
-### Created Files
-| File | Purpose |
-|------|---------|
-| `libs/models/__init__.py` | Re-exports `Manager`, `ManagerRole` |
-| `libs/models/enums.py` | `ManagerRole(StrEnum)` — shared roles for all bots |
-| `libs/models/manager.py` | `Manager(BaseModel, frozen)` — shared manager model |
-| `libs/repositories/__init__.py` | Package init |
-| `libs/repositories/protocols.py` | 6 Manager ISP protocols: `ManagerAuthChecker`, `ManagerRoleReader`, `ManagerListReader`, `ManagerActiveWriter`, `ManagerBulkWriter`, `ManagerBulkDeleter` |
-| `libs/repositories/manager_repo.py` | `ManagerRepository(AsyncClient)` — Supabase wrapper for `public.managers` |
-### Deleted Files
-| File | Reason |
-|------|--------|
-| `call_bot/models/manager.py` | Moved to `libs/models/manager.py` — no re-export, all imports updated directly |
-| `call_bot/repositories/manager_repo.py` | Moved to `libs/repositories/manager_repo.py` — no re-export |
-### Changed Files
-| File | What changed |
-|------|-------------|
-| `call_bot/models/enums.py` | Removed `ManagerRole` class — now only contains `BloodType`, `City`, `CesareanCount` (call_bot-specific) |
-| `call_bot/repositories/protocols.py` | Removed 6 Manager protocols — now only contains 5 Contact protocols |
-| `call_bot/services/dev_load.py` | Split import: `ContactBulkDeleter` from `call_bot`, `ManagerBulkDeleter`/`ManagerBulkWriter` from `libs` |
-| `call_bot/providers/manager.py` | Updated imports to `libs.repositories` |
-| `call_bot/providers/dev_load.py` | Updated `ManagerRepository` import to `libs.repositories` |
-| 7 production files | Updated `ManagerRole`/`Manager`/protocol imports from `call_bot.*` → `libs.*` |
-| 16 test files | Updated all Manager-related imports to `libs.*` |
-| `.claude/rules/project-structure.md` | Added `libs/models/`, `libs/repositories/` sections. Updated `call_bot/models/`, `call_bot/repositories/` to reflect removals |
-| `.claude/rules/architecture.md` | Rule #9: Manager protocols canonical in `libs/`, Contact protocols in `call_bot/` |
-### Design Decisions
-- **No re-exports** — all imports point directly to `libs.*`. User preference for clean dependency direction over backward compat safety net
-- **Contact stays in call_bot** — domain-specific (`CesareanCount`, `BloodType`, `call_bot` schema). Only Manager is shared (`public.managers` table)
-- **Zero `libs → call_bot` violations** — verified with `grep -r "from call_bot" libs/` = 0 results
-### Test Results
-- **944 tests pass** (0 new — pure refactoring)
-- Ruff clean (only pre-existing E402 in DB test files), mypy clean
-- Commit: 67a2019
-
-## Phase 40: Config Extraction to libs/ (Phase 40)
-**Date:** 2026-03-18
-**Goal:** Move `call_bot/config.py` → `libs/config.py`. Introduce nested `CallBotConfig(BaseModel, frozen=True)` inside `Settings(BaseSettings)` with `env_nested_delimiter="__"`. Update `.env`, `.env.test`, all imports, all tests.
-### Created Files
-| File | Purpose |
-|------|---------|
-| `libs/config.py` | `CallBotConfig(BaseModel, frozen=True)` — call-bot domain settings (topic IDs, Unitalk, OCR, ngrok, dev seeds). `Settings(BaseSettings)` — shared settings (bot_token, supabase, redis) + `call: CallBotConfig` nested. `env_nested_delimiter="__"` parses `CALL__*` env vars into nested config. `_check_prod_required()` model_validator checks `redis_url`, `call.unitalk_api_token`, `call.unitalk_webhook_secret` in production. `get_settings()` with `@lru_cache` + `ENV=test` support |
-### Deleted Files
-| File | Reason |
-|------|--------|
-| `call_bot/config.py` | Moved to `libs/config.py` — no re-export, all imports updated directly |
-### Changed Files — Source (18 files)
-| File | What changed |
-|------|-------------|
-| `main.py` | Import: `libs.config.get_settings`. Field access: `settings.unitalk_webhook_secret` → `settings.call.unitalk_webhook_secret`, `settings.ngrok_auth_token` → `settings.call.ngrok_auth_token`, `settings.webhook_port` → `settings.call.webhook_port`, `settings.ngrok_domain` → `settings.call.ngrok_domain` |
-| `call_bot/common/notify_error.py` | Import: `libs.config.Settings`. Field access: `settings.owner_group_id` → `settings.call.topic_group_id`, `settings.error_topic_id` → `settings.call.error_topic_id` |
-| `call_bot/providers/unitalk.py` | Import: `libs.config.Settings`. Field access: `settings.unitalk_api_url` → `settings.call.unitalk_api_url`, `settings.unitalk_api_token` → `settings.call.unitalk_api_token` |
-| `call_bot/providers/ocr.py` | Import: `libs.config.Settings`. Field access: `settings.aws_textract_*` → `settings.call.aws_textract_*`, `settings.gemini_api_key` → `settings.call.gemini_api_key` |
-| `call_bot/features/topic/middleware/topic_access.py` | Import: `libs.config.get_settings`. Field access: `settings.owner_group_id` → `settings.call.topic_group_id`, `settings.owner_thread_id` → `settings.call.topic_thread_id` |
-| `call_bot/features/topic/provide_menu.py` | Import: `libs.config.get_settings`. Same field renames as topic_access |
-| `call_bot/features/trainee/dialog/windows/contact_card_actions.py` | Import: `libs.config.Settings`. Field access: `settings.sip_line` → `settings.call.sip_line` |
-| `call_bot/services/dev_load.py` | Import (TYPE_CHECKING): `libs.config.Settings`. Field access: `settings.owner_telegram_id` → `settings.call.owner_telegram_id`, `settings.trainee_telegram_id` → `settings.call.trainee_telegram_id` |
-| `call_bot/prod/hooks.py` | Import: `libs.config.Settings`. Field access: `settings.owner_group_id` → `settings.call.topic_group_id` |
-| `call_bot/providers/{infra,webhook,storage,call_poller}.py` | Import only: `libs.config.Settings` (no field access changes — use top-level fields) |
-| `call_bot/{middleware/error_handler,services/call_poller,webhook/server,webhook/unitalk,dev/hooks}.py` | Import only: `libs.config.Settings` |
-| `.env` | All call-bot vars renamed with `CALL__` prefix: `OWNER_GROUP_ID` → `CALL__TOPIC_GROUP_ID`, `UNITALK_API_TOKEN` → `CALL__UNITALK_API_TOKEN`, etc. |
-| `.env.test` | Same `CALL__` prefix renaming |
-### Changed Files — Tests (16 files)
-| File | What changed |
-|------|-------------|
-| `tests/conftest.py` | Import: `libs.config` |
-| `tests/test_config.py` | Full rewrite: import `CallBotConfig`. Env vars renamed (`CALL__*`). Assertions use `settings.call.*`. New test: `test_nested_call_config_defaults` (verifies `CallBotConfig()` defaults). New test: `test_prod_rejects_empty_webhook_secret` |
-| `tests/middleware/test_error_handler.py` | `Settings(...)` constructors use `call=CallBotConfig(...)` for domain fields. Explicit `call=CallBotConfig()` where no domain fields needed (prevents env leakage) |
-| `tests/common/test_notify_error.py` | `_make_settings()` uses `call=CallBotConfig(topic_group_id=..., error_topic_id=...)` |
-| `tests/webhook/test_unitalk_handler.py` | `_make_settings()` uses `call=CallBotConfig(topic_group_id=-100, error_topic_id=1)` |
-| `tests/webhook/test_server.py` | `_make_settings()` uses explicit `call=CallBotConfig()` |
-| `tests/scenarios/test_manager_flow.py` | `MockHolder.settings` uses `call=CallBotConfig(sip_line="10884")`. `sip_line=None` test updated |
-| `tests/services/test_call_poller.py` | MagicMock: `settings.call.topic_group_id`, `settings.call.error_topic_id` |
-| `tests/prod/test_hooks.py` | MagicMock: `settings.call.topic_group_id` |
-| `tests/{features/topic/test_handlers,test_integration_smoke,scenarios/test_topic_flow,features/topic/handlers/test_managers}.py` | `_settings.owner_group_id` → `_settings.call.topic_group_id`, `_settings.owner_thread_id` → `_settings.call.topic_thread_id` |
-| `tests/features/topic/{test_provide_menu,test_topic_access}.py` | MagicMock field access updated |
-| `tests/providers/{test_infra_provider,test_unitalk_provider}.py` | Import updated, removed unnecessary `owner_group_id`/`owner_thread_id` from Settings constructor |
-### Field Renaming
-| Old (flat) | New (nested) | Env var |
-|---|---|---|
-| `settings.owner_group_id` | `settings.call.topic_group_id` | `CALL__TOPIC_GROUP_ID` |
-| `settings.owner_thread_id` | `settings.call.topic_thread_id` | `CALL__TOPIC_THREAD_ID` |
-| `settings.error_topic_id` | `settings.call.error_topic_id` | `CALL__ERROR_TOPIC_ID` |
-| `settings.unitalk_*` | `settings.call.unitalk_*` | `CALL__UNITALK_*` |
-| `settings.sip_line` | `settings.call.sip_line` | `CALL__SIP_LINE` |
-| `settings.webhook_port` | `settings.call.webhook_port` | `CALL__WEBHOOK_PORT` |
-| `settings.ngrok_*` | `settings.call.ngrok_*` | `CALL__NGROK_*` |
-| `settings.owner_telegram_id` | `settings.call.owner_telegram_id` | `CALL__OWNER_TELEGRAM_ID` |
-| `settings.trainee_telegram_id` | `settings.call.trainee_telegram_id` | `CALL__TRAINEE_TELEGRAM_ID` |
-| `settings.gemini_api_key` | `settings.call.gemini_api_key` | `CALL__GEMINI_API_KEY` |
-| `settings.aws_textract_*` | `settings.call.aws_textract_*` | `CALL__AWS_TEXTRACT_*` |
-### Bugs Found and Fixed
-- **Env leakage in tests**: `conftest.py` loads `.env.test` via `load_dotenv()`, setting `CALL__*` vars in process env. Tests constructing `Settings(...)` without explicit `call=CallBotConfig()` would pick up env values instead of defaults. Fixed by passing `call=CallBotConfig()` explicitly in tests that expect no domain config
-### Rules Updated
-| File | Change |
-|------|--------|
-| `.claude/rules/project-structure.md` | Added `libs/config.py`, removed `call_bot/config.py` |
-| `.claude/rules/main.md` | Updated `get_settings()` reference to `libs.config.get_settings()` |
-| `.claude/rules/development-plan.md` | Marked Phase 40 done, set current to Phase 41 |
-### Test Results
-- **945 tests pass** (2 new: `test_nested_call_config_defaults`, `test_prod_rejects_empty_webhook_secret`)
-- Ruff clean, mypy clean on all changed files
-- Manual mutation analysis: all 7 mutations killed
-
-## Phase 41: Providers Extraction to libs/ (eb7f6b3)
-**Date:** 2026-03-19
-**Goal:** Move `InfraProvider` and `ManagerProvider` from `call_bot/providers/` to `libs/providers/`. Add shared Redis provider to `InfraProvider`. Update `WebhookProvider` to inject Redis from libs instead of creating its own. Update `main.py` container assembly to use both `get_libs_providers()` + `get_all_providers()`.
-### Created Files
-| File | Purpose |
-|------|---------|
-| `libs/providers/__init__.py` | `get_libs_providers() -> list[Provider]` — explicit list returning `[InfraProvider(), ManagerProvider()]`. No auto-discovery (only 2 providers — clear API contract) |
-| `libs/providers/infra.py` | `InfraProvider(Provider)` — APP scope: `get_settings() -> Settings`, `get_supabase(settings) -> AsyncIterable[AsyncClient]`, `bot(settings) -> Bot`, `redis(settings) -> AsyncIterable[Redis]`. Redis uses `decode_responses=True` (matches previous WebhookProvider behavior) |
-| `libs/providers/manager.py` | `ManagerProvider(Provider)` — REQUEST scope: `manager_repo(client) -> AnyOf[ManagerRepository, ManagerAuthChecker, ManagerRoleReader, ManagerListReader, ManagerActiveWriter, ManagerBulkWriter, ManagerBulkDeleter]`. Verbatim move from `call_bot/providers/manager.py` |
-| `tests/libs/providers/__init__.py` | Test package init |
-| `tests/libs/providers/test_libs_providers.py` | 4 tests: `test_returns_list` (exactly 2), `test_all_are_provider_instances`, `test_contains_expected_types` (exact order), `test_returns_fresh_instances` |
-### Deleted Files
-| File | Reason |
-|------|--------|
-| `call_bot/providers/infra.py` | Moved to `libs/providers/infra.py` — no re-export |
-| `call_bot/providers/manager.py` | Moved to `libs/providers/manager.py` — no re-export |
-### Changed Files
-| File | What changed |
-|------|-------------|
-| `call_bot/providers/webhook.py` | Removed `redis_client()` method and `Settings` import — Redis now injected from `libs.providers.infra.InfraProvider`. Only `result_store(redis)` method remains |
-| `main.py` | Added `from libs.providers import get_libs_providers`. Container assembly: `make_async_container(*get_all_providers())` → `make_async_container(*get_libs_providers(), *get_all_providers())` |
-| `tests/providers/test_infra_provider.py` | Import: `call_bot.providers.infra` → `libs.providers.infra`. Added 2 new tests: `test_provides_bot`, `test_provides_redis_client` |
-| `tests/providers/test_manager_provider.py` | Import: `call_bot.providers.manager` → `libs.providers.manager` |
-| `tests/providers/test_providers.py` | Removed `InfraProvider`/`ManagerProvider` from `test_contains_expected_provider_types` expected set. All `TestProviderResolution` tests: `make_async_container(*get_all_providers())` → `make_async_container(*get_libs_providers(), *get_all_providers())`. `test_returns_list` assertion: `len >= 5` → `len >= 7` |
-| `.claude/rules/dependency-injection.md` | Rule #6: updated to describe two-level provider assembly (`libs/providers/` + `call_bot/providers/`) |
-| `.claude/rules/project-structure.md` | Added `libs/providers/` section (3 files). Removed `infra.py` and `manager.py` from `call_bot/providers/`. Updated `webhook.py` description |
-### How It Works
-**DI chain:** `libs InfraProvider` provides Settings, Supabase, Bot, Redis (APP scope) → consumed by both `libs ManagerProvider` (REQUEST scope, needs Supabase) and all `call_bot` providers (webhook needs Redis, unitalk needs Settings, etc.).
-**Container assembly in main.py:**
-```python
-container = make_async_container(*get_libs_providers(), *get_all_providers())
-```
-Libs providers listed first — infrastructure available before domain providers resolve.
-**Auto-discovery unchanged:** `call_bot/providers/__init__.py` still uses `pkgutil.iter_modules()` to scan its directory. After deleting `infra.py` and `manager.py`, they're simply not found — no code changes to discovery logic.
-**Redis consolidation:** Previously `WebhookProvider` created its own Redis client. Now a single Redis instance from `InfraProvider` is shared. `StorageProvider` still creates its own `RedisStorage` internally (aiogram-specific key builder) — no type conflict.
-### Rules Updated
-| File | Change |
-|------|--------|
-| `.claude/rules/dependency-injection.md` | Rule #6: two-level provider assembly with `get_libs_providers()` + `get_all_providers()` |
-| `.claude/rules/project-structure.md` | Added `libs/providers/`, updated `call_bot/providers/` |
-### Test Results
-- **952 tests pass** (7 new: 2 infra + 4 libs_providers + 1 pre-existing count change)
-- Ruff clean, mypy clean
-- Radon average A (1.92), bandit clean (0 medium/high)
-- Manual mutation analysis: 6 mutations considered, all meaningful ones caught
-- Zero `libs → call_bot` violations verified
-- Commit: eb7f6b3
 
 ## Phase 42: Middleware Extraction to libs/ (f3c68f8)
 **Date:** 2026-03-20
@@ -367,3 +146,89 @@ trainee:calling:{telegram_id}     # String "1" — TTL 11min
 - Radon average A (1.42), bandit clean (0 issues), vulture clean (0 dead code)
 - Manual mutation analysis: 25+ mutations checked across all 4 production files, all killed
 - Commit: 4e54e9c
+
+## Phase 44: Trainee Handlers — Dialog → Callback Handlers + Render (0f6c7f9, 019013a)
+**Date:** 2026-03-20
+**Goal:** Replace aiogram-dialog (3 windows + getters + bg.update) with plain callback handlers + render functions, using RedisTraineeSession + RedisCallState (from Phase 43) as the single storage layer.
+### Created Files
+| File | Purpose |
+|------|---------|
+| `call_bot/models/card_data.py` | `CardData(frozen=True, slots=True)` — complete data for card rendering: `contact: Contact`, `call_state: ContactState`, `msg_id: int \| None`. Returned by `TraineeCardService.get_card_data()` |
+| `call_bot/services/trainee_card_service.py` | `TraineeCardService(__slots__)` — collects `CardData` from 3 sources: `ContactByIdReader.get_by_id()`, `RedisCallState.get_state()`, `RedisTraineeSession.get_msg_id()` |
+| `call_bot/providers/trainee_card.py` | `TraineeCardProvider(Provider)` — REQUEST scope: `TraineeCardService` → `CardDataFetcher` via `AnyOf` |
+| `call_bot/features/trainee/callbacks.py` | `TraineeAction(CallbackData, prefix="trainee")` — `action: str` + `contact_id: int \| None`. Actions: understood, contact, call, retry, back, new_batch |
+| `call_bot/features/trainee/render.py` | Pure presentation: `format_card_text()` → `(str, CardFlags)`, `build_card_keyboard()`, `format_batch_text()` → `(str, BatchFlags)`, `build_batch_keyboard()` with colored `style` param, `_edit_or_send()` (edit or send new + update msg_id), `render_card()`, `render_batch_list()`, `contact_button_style()` (primary/success/danger) |
+| `call_bot/features/trainee/handlers/batch.py` | `create_batch_router()` → `on_understood` (load batch via BatchFetcher + ManagerRoleReader, save to session, render), `on_back` (return to batch list), `on_new_batch` (next batch) |
+| `call_bot/features/trainee/handlers/card.py` | `create_card_router()` → `on_contact` (show card via CardDataFetcher), `on_call` (initiate call via on_call_impl, set_calling, ensure_polling, render), `on_retry` (prepare_retry, re-call). `on_call_impl()` — pure function migrated from dialog |
+| `tests/features/trainee/test_render.py` | 30 tests: contact_button_style (10), format_card_text (7), build_card_keyboard (3), build_batch_keyboard (4), format_batch_text (2), _edit_or_send (4) |
+| `tests/features/trainee/test_card_handlers.py` | 6 tests: on_call_impl for all error scenarios (no sip, sip_not_found, sip_not_ready, wrong_phone, generic unitalk, success) |
+| `tests/features/trainee/test_batch_handlers.py` | 6 tests: on_back/on_new_batch/get_batch_states logic |
+| `tests/services/test_trainee_card_service.py` | 3 tests: returns CardData, delegates to correct sources, msg_id None |
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `call_bot/features/trainee/__init__.py` | Removed `create_dialog()` import. ContentFilterMiddleware moved to sub-router AFTER start/batch/card handlers (prevents blocking /start). No more aiogram-dialog setup |
+| `call_bot/features/trainee/handlers/__init__.py` | `register_all()` now includes `create_start_router()` + `create_batch_router()` + `create_card_router()` in order |
+| `call_bot/features/trainee/handlers/start.py` | Full rewrite: removed `dialog_manager.start()`, `FSMContext`, `time` import. Now uses `RedisCallState.has_active_call()` for protection, `session.reset()` + `call_state.reset()`, sends two messages (instruction + "Understood" button), saves `msg_id` |
+| `call_bot/features/trainee/templates/onboarding.py` | New instruction text with sections (List/Card/Problem), added `ready_prompt()` method |
+| `call_bot/features/trainee/templates/contact_card.py` | Added `call_result_exhausted()` — text for retry-exhausted contacts |
+| `call_bot/services/protocols.py` | Added `CardDataFetcher(Protocol)`. Removed `WebhookResultWriter`, `WebhookResultConsumer`, `CallResultPoller` (dead protocols) |
+| `call_bot/services/call_poller.py` | Full rewrite: deps changed from `(history, store, settings, bot)` to `(history, call_state, reader, session, settings, bot)`. `bg.update()` → `_render_result()` → `render_card()`. Silence timeout (60s) replaces general timeout (10min). Added `restore_active_pollers()` via Redis SCAN. Fixed bug: iterates all matching entries instead of `break` on first |
+| `call_bot/providers/call_poller.py` | Updated deps: removed `WebhookResultWriter`, added `RedisCallState`, `ContactByIdReader`, `RedisTraineeSession`. Removed `CallResultPoller` from `AnyOf` |
+| `call_bot/providers/contact.py` | Added APP-scope `contact_reader_app()` → `ContactByIdReader` for poller/webhook (stateless, safe to share) |
+| `call_bot/repositories/redis_call_state.py` | Added `get_batch_states(tid, cids) -> dict[int, ContactState]` — single `hmget` instead of N `hget` calls |
+| `call_bot/webhook/unitalk.py` | `result_store.store_result()` + `bg.update()` → `call_state.set_result()` + `render_card()` (immediate render ~1s) |
+| `call_bot/webhook/server.py` | `create_webhook_app()` params: removed `bg_factory`/`result_store`, added `call_state`/`session`/`reader` |
+| `main.py` | Removed `setup_dialogs()`, `set_bg_factory()`, `WebhookResultWriter`. Added `RedisCallState`/`RedisTraineeSession`/`ContactByIdReader` resolution. Added `restore_active_pollers()` at startup |
+| `call_bot/features/topic/handlers/trainee_list.py` | Added `session.reset()` + `call_state.reset()` in `on_manager_deactivate` (Redis cleanup when owner deactivates trainee) |
+### Deleted Files
+| File | Reason |
+|------|--------|
+| `call_bot/features/trainee/dialog/` | Entire directory (5 files) — replaced by callbacks + render |
+| `call_bot/features/trainee/states.py` | `ManagerSG` no longer needed (no dialog windows) |
+| `call_bot/features/trainee/types.py` | `BatchEntry`/`ContactCardData`/`BatchListData` — replaced by Redis models |
+| `call_bot/common/bg.py` | `BgManagerFactory` accessor — no more `bg.update()` |
+| `call_bot/services/webhook_result_store.py` | Replaced by `RedisCallState` |
+| `call_bot/providers/webhook.py` | `WebhookProvider` — `WebhookResultStore` no longer exists |
+| `tests/features/test_contact_card.py` | Replaced by `tests/features/trainee/test_card_handlers.py` |
+| `tests/features/test_batch_list.py` | Replaced by `tests/features/trainee/test_batch_handlers.py` |
+| `tests/features/test_manager_dialog.py` | Dialog removed |
+| `tests/features/test_onboarding.py` | Dialog removed |
+| `tests/features/test_retry_call.py` | Retry logic moved to card handler |
+| `tests/services/test_webhook_result_store.py` | WebhookResultStore removed |
+| `tests/services/test_webhook_result_store_has_result.py` | WebhookResultStore removed |
+| `tests/services/test_retry_redis.py` | Old retry pattern removed |
+| `tests/states/test_manager.py` | ManagerSG removed |
+### How It Works
+**A. User flow:**
+1. `/start` → reset Redis → send instruction message + "Understood" button (save msg_id)
+2. Click "Understood" → load batch via BatchFetcher → save to RedisTraineeSession → edit message to batch list
+3. Click contact number → CardDataFetcher collects Contact + ContactState + msg_id → render_card edits message
+4. Click "Call" → on_call_impl() → set_calling in Redis → ensure_polling → render calling state
+5. Webhook arrives → call_state.set_result() → render_card immediately (~1s)
+6. Poller fallback → finds result via API or writes FAIL after 60s silence → render_card
+**B. Poller logic (rewritten):**
+- Iterates ALL entries with matching meta (not `break` on first) — fixes bug where non-final entry before final caused infinite loop
+- Silence timeout: 3 empty polls (60s) → writes FAIL (call lost by Unitalk)
+- `restore_active_pollers()` at startup: SCAN `trainee:calling:*` keys → relaunch pollers
+**C. Two messages on /start:**
+- Message 1: instruction (permanent, never edited)
+- Message 2: "Understood" button → edited to batch → card → back to batch. `msg_id` in Redis = message 2 ID
+### Bugs Found and Fixed
+- **Poller `break` on first matching entry** — if non-final entry (state=None) came before final entry (state=ANSWER) in same API response, poller took non-final, saw state=None → continue → infinite loop. Fixed by iterating all entries with matching meta, skipping non-final, returning on first final (019013a)
+### Rules Updated
+| File | Change |
+|------|--------|
+| `.claude/rules/project-structure.md` | Removed dialog/, states.py, types.py, bg.py, webhook_result_store.py, webhook.py. Added callbacks.py, render.py, handlers/batch.py, handlers/card.py, card_data.py, trainee_card_service.py, trainee_card.py |
+| `.claude/rules/handlers.md` | Full rewrite: removed aiogram-dialog rules (#1,4,5,6,17-19), added trainee callback pattern (#3), webhook immediate render (#13), poller lifecycle with render_card (#16), two messages on /start (#17) |
+| `.claude/rules/dependency-injection.md` | Removed WebhookProvider. Added #12 ContactByIdReader at two scopes, #13 TraineeCardProvider |
+| `.claude/rules/development-plan.md` | Phase 44 done, current → 45 |
+### Test Results
+- **60 files changed:** 2111 insertions, 4370 deletions (net -2259 lines)
+- Trainee tests: 49 passed (30 render + 6 card + 6 batch + 3 service + 4 start)
+- Scenario tests: 46 passed (21 manager flow + 25 topic flow)
+- Poller tests: 17 passed (all in 1.5s)
+- Webhook tests: 19 passed
+- Models/repos/libs/middleware: 229 passed
+- Ruff clean, pre-existing TextractClient NameError in OCR (not Phase 44)
+- Commits: 0f6c7f9, 019013a
