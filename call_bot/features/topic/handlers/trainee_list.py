@@ -19,6 +19,8 @@ from dishka.integrations.aiogram import FromDishka, inject
 
 from call_bot.features.topic.callbacks import ManagerActionCallback, TopicMenuCallback
 from call_bot.features.topic.templates import TraineeListTemplates
+from call_bot.repositories.redis_call_state import RedisCallState
+from call_bot.repositories.redis_session import RedisTraineeSession
 from libs.common.message_tracker import FSMMessageTracker
 from libs.models.enums import ManagerRole
 from libs.models.manager import Manager
@@ -356,8 +358,10 @@ def create_router() -> Router:
         manager_reader: FromDishka[ManagerListReader],
         manager_writer: FromDishka[ManagerActiveWriter],
         storage: FromDishka[BaseStorage],
+        trainee_session: FromDishka[RedisTraineeSession],
+        call_state_repo: FromDishka[RedisCallState],
     ) -> None:
-        """Deactivate manager, clear Redis FSM, refresh UI."""
+        """Deactivate manager, clear Redis FSM + session, refresh UI."""
         msg = callback.message
         assert isinstance(msg, Message)
         assert callback.bot is not None
@@ -367,6 +371,8 @@ def create_router() -> Router:
         )
         logger.info("trainee_deactivated", manager_id=callback_data.manager_id)
         await _clear_trainee_fsm(storage, callback.bot.id, updated.telegram_id)
+        await trainee_session.reset(updated.telegram_id)
+        await call_state_repo.reset(updated.telegram_id)
 
         tracker = FSMMessageTracker(state)
         await tracker.delete_named(_CARD, callback.bot, chat_id=msg.chat.id)

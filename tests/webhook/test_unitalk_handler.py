@@ -1,11 +1,12 @@
 """Tests for Unitalk webhook handler."""
 
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
+from call_bot.models.call_state import ContactState
 from call_bot.webhook.unitalk import create_unitalk_routes
 from libs.config import CallBotConfig, Settings
 
@@ -25,6 +26,7 @@ VALID_PAYLOAD = {
 }
 
 SECRET = "test-secret"
+_RENDER = "call_bot.webhook.unitalk.render_card"
 
 
 def _make_settings() -> Settings:
@@ -38,14 +40,18 @@ def _make_settings() -> Settings:
 
 
 def _make_app(
-    result_store: AsyncMock | None = None,
-    bg_factory: MagicMock | None = None,
+    call_state: AsyncMock | None = None,
+    session: AsyncMock | None = None,
+    reader: AsyncMock | None = None,
     bot: MagicMock | None = None,
 ) -> web.Application:
     app = web.Application()
     app["webhook_secret"] = SECRET
-    app["result_store"] = result_store or AsyncMock()
-    app["bg_factory"] = bg_factory or MagicMock()
+    cs = call_state or AsyncMock()
+    cs.get_state.return_value = ContactState()
+    app["call_state"] = cs
+    app["session"] = session or AsyncMock()
+    app["reader"] = reader or AsyncMock()
     app["bot"] = bot or MagicMock()
     app["settings"] = _make_settings()
     create_unitalk_routes(app)
@@ -57,7 +63,9 @@ class TestWebhookSecretVerification:
     async def test_rejects_missing_secret(self) -> None:
         app = _make_app()
         async with TestClient(TestServer(app)) as client:
-            resp = await client.post("/webhook/unitalk", json=VALID_PAYLOAD)
+            resp = await client.post(
+                "/webhook/unitalk", json=VALID_PAYLOAD,
+            )
             assert resp.status == 403
 
     @pytest.mark.asyncio
@@ -75,87 +83,91 @@ class TestWebhookSecretVerification:
     async def test_accepts_correct_secret(self) -> None:
         app = _make_app()
         async with TestClient(TestServer(app)) as client:
-            resp = await client.post(
-                "/webhook/unitalk",
-                json=VALID_PAYLOAD,
-                headers={"X-Webhook-Secret": SECRET},
-            )
+            with patch(_RENDER, new_callable=AsyncMock):
+                resp = await client.post(
+                    "/webhook/unitalk",
+                    json=VALID_PAYLOAD,
+                    headers={"X-Webhook-Secret": SECRET},
+                )
             assert resp.status == 200
 
 
 class TestCallEndProcessing:
     @pytest.mark.asyncio
-    async def test_stores_result_with_unitalk_state(self) -> None:
-        store = AsyncMock()
-        app = _make_app(result_store=store)
+    async def test_stores_result_in_call_state(self) -> None:
+        cs = AsyncMock()
+        cs.get_state.return_value = ContactState()
+        app = _make_app(call_state=cs)
         async with TestClient(TestServer(app)) as client:
-            resp = await client.post(
-                "/webhook/unitalk",
-                json=VALID_PAYLOAD,
-                headers={"X-Webhook-Secret": SECRET},
-            )
+            with patch(_RENDER, new_callable=AsyncMock):
+                resp = await client.post(
+                    "/webhook/unitalk",
+                    json=VALID_PAYLOAD,
+                    headers={"X-Webhook-Secret": SECRET},
+                )
             assert resp.status == 200
-            store.store_result.assert_awaited_once_with(
+            cs.set_result.assert_awaited_once_with(
                 telegram_id=111222,
                 contact_id=42,
-                unitalk_state="ANSWER",
+                result="ANSWER",
                 seconds_talk=9,
             )
 
     @pytest.mark.asyncio
-    async def test_stores_busy_unitalk_state(self) -> None:
-        store = AsyncMock()
-        app = _make_app(result_store=store)
+    async def test_stores_busy_state(self) -> None:
+        cs = AsyncMock()
+        cs.get_state.return_value = ContactState()
+        app = _make_app(call_state=cs)
         payload = {
             **VALID_PAYLOAD,
             "call": {**VALID_PAYLOAD["call"], "state": "BUSY"},
         }
         async with TestClient(TestServer(app)) as client:
-            resp = await client.post(
-                "/webhook/unitalk",
-                json=payload,
-                headers={"X-Webhook-Secret": SECRET},
-            )
+            with patch(_RENDER, new_callable=AsyncMock):
+                resp = await client.post(
+                    "/webhook/unitalk",
+                    json=payload,
+                    headers={"X-Webhook-Secret": SECRET},
+                )
             assert resp.status == 200
-            assert store.store_result.call_args.kwargs["unitalk_state"] == "BUSY"
+            assert cs.set_result.call_args.kwargs["result"] == "BUSY"
 
     @pytest.mark.asyncio
-    async def test_stores_no_answer_unitalk_state(self) -> None:
-        store = AsyncMock()
-        app = _make_app(result_store=store)
+    async def test_stores_noanswer_state(self) -> None:
+        cs = AsyncMock()
+        cs.get_state.return_value = ContactState()
+        app = _make_app(call_state=cs)
         payload = {
             **VALID_PAYLOAD,
             "call": {**VALID_PAYLOAD["call"], "state": "NOANSWER"},
         }
         async with TestClient(TestServer(app)) as client:
-            resp = await client.post(
-                "/webhook/unitalk",
-                json=payload,
-                headers={"X-Webhook-Secret": SECRET},
-            )
+            with patch(_RENDER, new_callable=AsyncMock):
+                resp = await client.post(
+                    "/webhook/unitalk",
+                    json=payload,
+                    headers={"X-Webhook-Secret": SECRET},
+                )
             assert resp.status == 200
-            assert store.store_result.call_args.kwargs["unitalk_state"] == "NOANSWER"
+            assert cs.set_result.call_args.kwargs["result"] == "NOANSWER"
 
     @pytest.mark.asyncio
-    async def test_triggers_bg_update(self) -> None:
-        bg_factory = MagicMock()
-        bg_manager = AsyncMock()
-        bg_factory.bg.return_value = bg_manager
-        app = _make_app(bg_factory=bg_factory)
+    async def test_renders_card_after_result(self) -> None:
+        app = _make_app()
         async with TestClient(TestServer(app)) as client:
-            await client.post(
-                "/webhook/unitalk",
-                json=VALID_PAYLOAD,
-                headers={"X-Webhook-Secret": SECRET},
-            )
-            bg_factory.bg.assert_called_once()
-            bg_manager.update.assert_awaited_once_with({})
+            with patch(_RENDER, new_callable=AsyncMock) as mock_render:
+                await client.post(
+                    "/webhook/unitalk",
+                    json=VALID_PAYLOAD,
+                    headers={"X-Webhook-Secret": SECRET},
+                )
+            mock_render.assert_awaited_once()
 
     @pytest.mark.asyncio
     async def test_ignores_non_call_end_event(self) -> None:
-        store = AsyncMock()
+        cs = AsyncMock()
         payload = {**VALID_PAYLOAD, "event": "OTHER_EVENT"}
-        app = _make_app(result_store=store)
+        app = _make_app(call_state=cs)
         async with TestClient(TestServer(app)) as client:
             resp = await client.post(
                 "/webhook/unitalk",
@@ -163,7 +175,7 @@ class TestCallEndProcessing:
                 headers={"X-Webhook-Secret": SECRET},
             )
             assert resp.status == 200
-            store.store_result.assert_not_awaited()
+            cs.set_result.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_returns_400_for_malformed_json(self) -> None:
@@ -181,12 +193,12 @@ class TestCallEndProcessing:
 
     @pytest.mark.asyncio
     async def test_returns_200_for_invalid_meta_format(self) -> None:
-        store = AsyncMock()
+        cs = AsyncMock()
         payload = {
             **VALID_PAYLOAD,
             "call": {**VALID_PAYLOAD["call"], "meta": "no_colon"},
         }
-        app = _make_app(result_store=store)
+        app = _make_app(call_state=cs)
         async with TestClient(TestServer(app)) as client:
             resp = await client.post(
                 "/webhook/unitalk",
@@ -194,14 +206,14 @@ class TestCallEndProcessing:
                 headers={"X-Webhook-Secret": SECRET},
             )
             assert resp.status == 200
-            store.store_result.assert_not_awaited()
+            cs.set_result.assert_not_awaited()
 
     @pytest.mark.asyncio
-    async def test_returns_200_even_if_store_result_fails(self) -> None:
-        """Redis down: store_result raises -> still return 200."""
-        store = AsyncMock()
-        store.store_result.side_effect = ConnectionError("Redis down")
-        app = _make_app(result_store=store)
+    async def test_returns_200_even_if_store_fails(self) -> None:
+        """Redis down: set_result raises -> still return 200."""
+        cs = AsyncMock()
+        cs.set_result.side_effect = ConnectionError("Redis down")
+        app = _make_app(call_state=cs)
         async with TestClient(TestServer(app)) as client:
             resp = await client.post(
                 "/webhook/unitalk",
@@ -209,15 +221,15 @@ class TestCallEndProcessing:
                 headers={"X-Webhook-Secret": SECRET},
             )
             assert resp.status == 200
-            store.store_result.assert_awaited_once()
+            cs.set_result.assert_awaited_once()
 
     @pytest.mark.asyncio
     async def test_notifies_error_topic_on_store_failure(self) -> None:
-        """Redis down: store_result raises -> notify_error_topic called."""
-        store = AsyncMock()
-        store.store_result.side_effect = ConnectionError("Redis down")
+        """Redis down: set_result raises -> notify_error_topic called."""
+        cs = AsyncMock()
+        cs.set_result.side_effect = ConnectionError("Redis down")
         bot = AsyncMock()
-        app = _make_app(result_store=store, bot=bot)
+        app = _make_app(call_state=cs, bot=bot)
         async with TestClient(TestServer(app)) as client:
             await client.post(
                 "/webhook/unitalk",
@@ -231,16 +243,20 @@ class TestCallEndProcessing:
             assert "store_result failed" in call_kw["text"]
 
     @pytest.mark.asyncio
-    async def test_stores_result_even_if_bg_update_fails(self) -> None:
-        store = AsyncMock()
-        bg_factory = MagicMock()
-        bg_factory.bg.side_effect = RuntimeError("no dialog")
-        app = _make_app(result_store=store, bg_factory=bg_factory)
+    async def test_stores_result_even_if_render_fails(self) -> None:
+        cs = AsyncMock()
+        cs.get_state.return_value = ContactState()
+        app = _make_app(call_state=cs)
         async with TestClient(TestServer(app)) as client:
-            resp = await client.post(
-                "/webhook/unitalk",
-                json=VALID_PAYLOAD,
-                headers={"X-Webhook-Secret": SECRET},
-            )
+            with patch(
+                _RENDER,
+                new_callable=AsyncMock,
+                side_effect=RuntimeError("render failed"),
+            ):
+                resp = await client.post(
+                    "/webhook/unitalk",
+                    json=VALID_PAYLOAD,
+                    headers={"X-Webhook-Secret": SECRET},
+                )
             assert resp.status == 200
-            store.store_result.assert_awaited_once()
+            cs.set_result.assert_awaited_once()

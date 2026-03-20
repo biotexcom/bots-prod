@@ -1,21 +1,12 @@
 # Development Plan — Status Tracker
 ## Rule: Phase ↔ Rules sync (MANDATORY)
 When adding a new phase, specify which `.claude/rules/*.md` and `CLAUDE.md` sections need updating after implementation. List exact files and what changes. This ensures rules always match the current code.
-## Current Phase: 44
-Full phase history: `git log --oneline`. Completed phases: 17–43.
+## Current Phase: 45
+Full phase history: `git log --oneline`. Completed phases: 17–44.
 Monorepo libs/ extraction (Phases 38–42) complete — see `docs/plans/2026-03-13-monorepo-libs-extraction.md`.
 Trainee refactor plan: `docs/refactor-trainee-card.md` (reviewed against all global skills 2026-03-20).
 Phase 43 (Redis storage) complete — see `docs/plans/2026-03-20-phase43-redis-storage.md`.
-## Phase 44: Trainee handlers — dialog → callback handlers + render
-- Create `call_bot/features/trainee/render.py`, `callbacks.py`, `handlers/card.py`, `handlers/batch.py`
-- Create `call_bot/services/trainee_card_service.py` + CardDataFetcher protocol
-- Rewrite `handlers/start.py` — remove dialog_manager, use Redis session (`session.reset()` + `call_state.reset()`)
-- Rewrite `features/trainee/__init__.py` — remove dialog, add callback routers
-- Rewrite `call_poller.py` — bg.update → CardDataFetcher + render_card
-- Add Redis cleanup on trainee deactivation — `trainee_list_router` calls `session.reset()` + `call_state.reset()` when owner deactivates trainee
-- Delete `dialog/`, `states.py`, `types.py`, `common/bg.py`
-- Rewrite tests: contact_card, batch_list, call_poller
-- **Rules to update:** `project-structure.md` (dialog/ removed, render/callbacks/handlers added), `handlers.md` (remove dialog references for trainee)
+Phase 44 (Trainee handlers) complete — see `docs/plans/2026-03-20-phase44-trainee-handlers.md`.
 ## Phase 45: FastAPI webhook service
 - Create `call_bot/api/` — main.py, routes/unitalk.py, routes/sentry_alert.py, routes/health.py, Dockerfile
 - Create `call_bot/models/unitalk.py` — CallEndPayload, CallData, HistoryCallEntry

@@ -9,15 +9,18 @@ import pytest
 
 from call_bot.common.active_pollers import cancel_poller, get_active_pollers
 from call_bot.errors import UnitalkError
+from call_bot.models.call_state import ContactState
+from call_bot.models.contact import Contact
+from call_bot.repositories.redis_call_state import RedisCallState
+from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.call_poller import CallPollerService
 from call_bot.webhook.models import HistoryCallEntry
 
-type _MockDeps = tuple[AsyncMock, AsyncMock, MagicMock, MagicMock]
+type _MockDeps = tuple[AsyncMock, AsyncMock, AsyncMock, AsyncMock, MagicMock, MagicMock]
 
 _SLEEP = "call_bot.services.call_poller.asyncio.sleep"
-_BG = "call_bot.services.call_poller.get_bg_factory"
+_RENDER = "call_bot.services.call_poller.render_card"
 _NOTIFY = "call_bot.services.call_poller.notify_error_topic"
-_MONOTONIC = "call_bot.services.call_poller.time.monotonic"
 
 
 @pytest.fixture(autouse=True)
@@ -25,8 +28,8 @@ def _clean_pollers() -> Generator[None]:
     """Clean up active pollers between tests."""
     get_active_pollers().clear()
     yield
-    # Cancel any leftover tasks
-    for info in get_active_pollers().values():
+    # Cancel any leftover tasks — don't await (avoid hanging on real sleep)
+    for info in list(get_active_pollers().values()):
         info.task.cancel()
     get_active_pollers().clear()
 
@@ -51,26 +54,42 @@ def _make_history_entry(
     )
 
 
+def _make_contact() -> Contact:
+    from datetime import UTC, datetime
+
+    return Contact(
+        id=1, phone="+998901234567", name="Test",
+        created_at=datetime(2026, 1, 1, tzinfo=UTC),
+        updated_at=datetime(2026, 1, 1, tzinfo=UTC),
+    )
+
+
 @pytest.fixture
 def mock_deps() -> _MockDeps:
     history = AsyncMock()
-    store = AsyncMock()
-    store.has_result.return_value = False  # default: no webhook result yet
+    call_state = AsyncMock(spec=RedisCallState)
+    reader = AsyncMock()
+    session = AsyncMock(spec=RedisTraineeSession)
     settings = MagicMock()
     settings.call.topic_group_id = None
     settings.call.error_topic_id = None
     bot = MagicMock()
-    return history, store, settings, bot
+    # Defaults
+    call_state.has_result.return_value = False
+    call_state.get_state.return_value = ContactState()
+    reader.get_by_id.return_value = _make_contact()
+    session.get_msg_id.return_value = 1
+    return history, call_state, reader, session, settings, bot
 
 
 @pytest.fixture
-def poller(
-    mock_deps: _MockDeps,
-) -> CallPollerService:
-    history, store, settings, bot = mock_deps
+def poller(mock_deps: _MockDeps) -> CallPollerService:
+    history, call_state, reader, session, settings, bot = mock_deps
     return CallPollerService(
         history=history,
-        store=store,
+        call_state=call_state,
+        reader=reader,
+        session=session,
         settings=settings,
         bot=bot,
     )
@@ -82,7 +101,7 @@ async def test_poll_finds_final_result(
     mock_deps: _MockDeps,
 ) -> None:
     """Poller finds ANSWER result and stores it."""
-    history, store, _settings, _bot = mock_deps
+    history, call_state, _reader, _session, _settings, _bot = mock_deps
     entry = _make_history_entry(
         state="ANSWER",
         seconds_full_time=30,
@@ -92,10 +111,8 @@ async def test_poll_finds_final_result(
 
     with (
         patch(_SLEEP, new_callable=AsyncMock),
-        patch(_BG) as mock_bg,
-        patch(_MONOTONIC, side_effect=[0.0, 30.0]),
+        patch(_RENDER, new_callable=AsyncMock),
     ):
-        mock_bg.return_value.bg.return_value.update = AsyncMock()
         await poller.poll_until_result(
             phone="+998901234567",
             contact_id=1,
@@ -104,12 +121,7 @@ async def test_poll_finds_final_result(
             lang="ru",
         )
 
-    store.store_result.assert_awaited_once_with(
-        telegram_id=100,
-        contact_id=1,
-        unitalk_state="ANSWER",
-        seconds_talk=20,
-    )
+    call_state.set_result.assert_awaited_once_with(100, 1, "ANSWER", 20)
 
 
 @pytest.mark.asyncio
@@ -118,7 +130,7 @@ async def test_poll_finds_noanswer_result(
     mock_deps: _MockDeps,
 ) -> None:
     """Poller finds NOANSWER result and stores it."""
-    history, store, _settings, _bot = mock_deps
+    history, call_state, _reader, _session, _settings, _bot = mock_deps
     entry = _make_history_entry(
         state="NOANSWER",
         seconds_full_time=15,
@@ -128,10 +140,8 @@ async def test_poll_finds_noanswer_result(
 
     with (
         patch(_SLEEP, new_callable=AsyncMock),
-        patch(_BG) as mock_bg,
-        patch(_MONOTONIC, side_effect=[0.0, 30.0]),
+        patch(_RENDER, new_callable=AsyncMock),
     ):
-        mock_bg.return_value.bg.return_value.update = AsyncMock()
         await poller.poll_until_result(
             phone="+998901234567",
             contact_id=1,
@@ -140,12 +150,7 @@ async def test_poll_finds_noanswer_result(
             lang="ru",
         )
 
-    store.store_result.assert_awaited_once_with(
-        telegram_id=100,
-        contact_id=1,
-        unitalk_state="NOANSWER",
-        seconds_talk=0,
-    )
+    call_state.set_result.assert_awaited_once_with(100, 1, "NOANSWER", 0)
 
 
 @pytest.mark.asyncio
@@ -154,7 +159,7 @@ async def test_poll_skips_non_final(
     mock_deps: _MockDeps,
 ) -> None:
     """Poller skips ringing (state=None) and waits for final."""
-    history, store, _settings, _bot = mock_deps
+    history, call_state, _reader, _session, _settings, _bot = mock_deps
     ringing = _make_history_entry(state=None, seconds_full_time=0)
     final = _make_history_entry(
         state="NOANSWER",
@@ -165,10 +170,8 @@ async def test_poll_skips_non_final(
 
     with (
         patch(_SLEEP, new_callable=AsyncMock),
-        patch(_BG) as mock_bg,
-        patch(_MONOTONIC, side_effect=[0.0, 30.0, 60.0]),
+        patch(_RENDER, new_callable=AsyncMock),
     ):
-        mock_bg.return_value.bg.return_value.update = AsyncMock()
         await poller.poll_until_result(
             phone="+998901234567",
             contact_id=1,
@@ -178,7 +181,7 @@ async def test_poll_skips_non_final(
         )
 
     assert history.get_call_history.await_count == 2
-    store.store_result.assert_awaited_once()
+    call_state.set_result.assert_awaited_once()
 
 
 @pytest.mark.asyncio
@@ -187,7 +190,7 @@ async def test_poll_skips_in_progress_answer(
     mock_deps: _MockDeps,
 ) -> None:
     """Poller skips ANSWER with seconds_full_time=0 (call in progress)."""
-    history, _store, _settings, _bot = mock_deps
+    history, _call_state, _reader, _session, _settings, _bot = mock_deps
     in_progress = _make_history_entry(
         state="ANSWER",
         seconds_full_time=0,
@@ -202,10 +205,8 @@ async def test_poll_skips_in_progress_answer(
 
     with (
         patch(_SLEEP, new_callable=AsyncMock),
-        patch(_BG) as mock_bg,
-        patch(_MONOTONIC, side_effect=[0.0, 30.0, 60.0]),
+        patch(_RENDER, new_callable=AsyncMock),
     ):
-        mock_bg.return_value.bg.return_value.update = AsyncMock()
         await poller.poll_until_result(
             phone="+998901234567",
             contact_id=1,
@@ -223,17 +224,15 @@ async def test_poll_skips_wrong_meta(
     mock_deps: _MockDeps,
 ) -> None:
     """Poller ignores calls with different meta."""
-    history, _store, _settings, _bot = mock_deps
+    history, _call_state, _reader, _session, _settings, _bot = mock_deps
     wrong_meta = _make_history_entry(meta="999:888")
     correct = _make_history_entry(meta="1:100")
     history.get_call_history.side_effect = [[wrong_meta], [correct]]
 
     with (
         patch(_SLEEP, new_callable=AsyncMock),
-        patch(_BG) as mock_bg,
-        patch(_MONOTONIC, side_effect=[0.0, 30.0, 60.0]),
+        patch(_RENDER, new_callable=AsyncMock),
     ):
-        mock_bg.return_value.bg.return_value.update = AsyncMock()
         await poller.poll_until_result(
             phone="+998901234567",
             contact_id=1,
@@ -251,7 +250,7 @@ async def test_poll_continues_on_history_error(
     mock_deps: _MockDeps,
 ) -> None:
     """Poller continues polling after history API error."""
-    history, store, _settings, _bot = mock_deps
+    history, call_state, _reader, _session, _settings, _bot = mock_deps
     final = _make_history_entry(
         state="ANSWER",
         seconds_full_time=30,
@@ -264,11 +263,9 @@ async def test_poll_continues_on_history_error(
 
     with (
         patch(_SLEEP, new_callable=AsyncMock),
-        patch(_BG) as mock_bg,
+        patch(_RENDER, new_callable=AsyncMock),
         patch(_NOTIFY, new_callable=AsyncMock),
-        patch(_MONOTONIC, side_effect=[0.0, 30.0, 60.0]),
     ):
-        mock_bg.return_value.bg.return_value.update = AsyncMock()
         await poller.poll_until_result(
             phone="+998901234567",
             contact_id=1,
@@ -278,16 +275,16 @@ async def test_poll_continues_on_history_error(
         )
 
     assert history.get_call_history.await_count == 2
-    store.store_result.assert_awaited_once()
+    call_state.set_result.assert_awaited_once()
 
 
 @pytest.mark.asyncio
-async def test_poll_triggers_bg_update(
+async def test_poll_renders_card_after_result(
     poller: CallPollerService,
     mock_deps: _MockDeps,
 ) -> None:
-    """Poller triggers bg.update() after storing result."""
-    history, _store, _settings, _bot = mock_deps
+    """Poller renders card after storing result."""
+    history, _call_state, _reader, _session, _settings, _bot = mock_deps
     entry = _make_history_entry(
         state="ANSWER",
         seconds_full_time=30,
@@ -297,11 +294,8 @@ async def test_poll_triggers_bg_update(
 
     with (
         patch(_SLEEP, new_callable=AsyncMock),
-        patch(_BG) as mock_bg,
-        patch(_MONOTONIC, side_effect=[0.0, 30.0]),
+        patch(_RENDER, new_callable=AsyncMock) as mock_render,
     ):
-        mock_update = AsyncMock()
-        mock_bg.return_value.bg.return_value.update = mock_update
         await poller.poll_until_result(
             phone="+998901234567",
             contact_id=1,
@@ -310,57 +304,58 @@ async def test_poll_triggers_bg_update(
             lang="ru",
         )
 
-    mock_update.assert_awaited_once_with({})
+    mock_render.assert_awaited_once()
 
 
 @pytest.mark.asyncio
 async def test_ensure_polling_launches_task(poller: CallPollerService) -> None:
     """ensure_polling creates a new task."""
-    poller.ensure_polling(
-        contact_id=1,
-        phone="+998",
-        telegram_id=100,
-        call_initiated_at=1.0,
-        lang="ru",
-    )
-    assert 1 in get_active_pollers()
-    get_active_pollers()[1].task.cancel()
+    with patch.object(poller, "poll_until_result", new_callable=AsyncMock):
+        poller.ensure_polling(
+            contact_id=1,
+            phone="+998",
+            telegram_id=100,
+            call_initiated_at=1.0,
+            lang="ru",
+        )
+        assert 1 in get_active_pollers()
 
 
 @pytest.mark.asyncio
 async def test_ensure_polling_noop_if_exists(poller: CallPollerService) -> None:
     """ensure_polling does nothing if poller already running."""
-    poller.ensure_polling(
-        contact_id=1,
-        phone="+998",
-        telegram_id=100,
-        call_initiated_at=1.0,
-        lang="ru",
-    )
-    first_task = get_active_pollers()[1].task
-    poller.ensure_polling(
-        contact_id=1,
-        phone="+998",
-        telegram_id=100,
-        call_initiated_at=1.0,
-        lang="ru",
-    )
-    assert get_active_pollers()[1].task is first_task
-    first_task.cancel()
+    with patch.object(poller, "poll_until_result", new_callable=AsyncMock):
+        poller.ensure_polling(
+            contact_id=1,
+            phone="+998",
+            telegram_id=100,
+            call_initiated_at=1.0,
+            lang="ru",
+        )
+        first_task = get_active_pollers()[1].task
+        poller.ensure_polling(
+            contact_id=1,
+            phone="+998",
+            telegram_id=100,
+            call_initiated_at=1.0,
+            lang="ru",
+        )
+        assert get_active_pollers()[1].task is first_task
 
 
 @pytest.mark.asyncio
 async def test_cancel_poller_removes_task(poller: CallPollerService) -> None:
     """cancel_poller cancels and removes task."""
-    poller.ensure_polling(
-        contact_id=1,
-        phone="+998",
-        telegram_id=100,
-        call_initiated_at=1.0,
-        lang="ru",
-    )
-    assert cancel_poller(1) is True
-    assert 1 not in get_active_pollers()
+    with patch.object(poller, "poll_until_result", new_callable=AsyncMock):
+        poller.ensure_polling(
+            contact_id=1,
+            phone="+998",
+            telegram_id=100,
+            call_initiated_at=1.0,
+            lang="ru",
+        )
+        assert cancel_poller(1) is True
+        assert 1 not in get_active_pollers()
 
 
 def test_cancel_poller_nonexistent() -> None:
@@ -374,7 +369,7 @@ async def test_poll_notifies_error_topic_on_history_failure(
     mock_deps: _MockDeps,
 ) -> None:
     """Poller calls notify_error_topic when history API fails."""
-    history, _store, _settings, _bot = mock_deps
+    history, _call_state, _reader, _session, _settings, _bot = mock_deps
     final = _make_history_entry(
         state="ANSWER",
         seconds_full_time=30,
@@ -387,11 +382,9 @@ async def test_poll_notifies_error_topic_on_history_failure(
 
     with (
         patch(_SLEEP, new_callable=AsyncMock),
-        patch(_BG) as mock_bg,
+        patch(_RENDER, new_callable=AsyncMock),
         patch(_NOTIFY, new_callable=AsyncMock) as mock_notify,
-        patch(_MONOTONIC, side_effect=[0.0, 30.0, 60.0]),
     ):
-        mock_bg.return_value.bg.return_value.update = AsyncMock()
         await poller.poll_until_result(
             phone="+998901234567",
             contact_id=1,
@@ -405,12 +398,12 @@ async def test_poll_notifies_error_topic_on_history_failure(
 
 
 @pytest.mark.asyncio
-async def test_poll_stores_before_bg_update(
+async def test_poll_stores_before_render(
     poller: CallPollerService,
     mock_deps: _MockDeps,
 ) -> None:
-    """store_result is called before bg.update (order matters)."""
-    history, store, _settings, _bot = mock_deps
+    """set_result is called before render_card (order matters)."""
+    history, call_state, _reader, _session, _settings, _bot = mock_deps
     entry = _make_history_entry(
         state="ANSWER",
         seconds_full_time=30,
@@ -419,22 +412,18 @@ async def test_poll_stores_before_bg_update(
     history.get_call_history.return_value = [entry]
     call_order: list[str] = []
 
-    async def track_store(**_kwargs: object) -> None:
+    async def track_store(*_args: object, **_kwargs: object) -> None:
         call_order.append("store")
 
-    async def track_update(_data: object) -> None:
-        call_order.append("update")
+    async def track_render(*_args: object, **_kwargs: object) -> None:
+        call_order.append("render")
 
-    store.store_result.side_effect = track_store
+    call_state.set_result.side_effect = track_store
 
     with (
         patch(_SLEEP, new_callable=AsyncMock),
-        patch(_BG) as mock_bg,
-        patch(_MONOTONIC, side_effect=[0.0, 30.0]),
+        patch(_RENDER, new_callable=AsyncMock, side_effect=track_render),
     ):
-        mock_bg.return_value.bg.return_value.update = AsyncMock(
-            side_effect=track_update,
-        )
         await poller.poll_until_result(
             phone="+998901234567",
             contact_id=1,
@@ -443,7 +432,7 @@ async def test_poll_stores_before_bg_update(
             lang="ru",
         )
 
-    assert call_order == ["store", "update"]
+    assert call_order == ["store", "render"]
 
 
 @pytest.mark.asyncio
@@ -452,7 +441,7 @@ async def test_poll_finds_correct_entry_among_multiple(
     mock_deps: _MockDeps,
 ) -> None:
     """Poller finds correct entry when history returns multiple calls."""
-    history, store, _settings, _bot = mock_deps
+    history, call_state, _reader, _session, _settings, _bot = mock_deps
     wrong = _make_history_entry(meta="999:888", state="ANSWER")
     non_final = _make_history_entry(
         meta="1:100",
@@ -470,10 +459,8 @@ async def test_poll_finds_correct_entry_among_multiple(
 
     with (
         patch(_SLEEP, new_callable=AsyncMock),
-        patch(_BG) as mock_bg,
-        patch(_MONOTONIC, side_effect=[0.0, 30.0]),
+        patch(_RENDER, new_callable=AsyncMock),
     ):
-        mock_bg.return_value.bg.return_value.update = AsyncMock()
         await poller.poll_until_result(
             phone="+998901234567",
             contact_id=1,
@@ -482,12 +469,7 @@ async def test_poll_finds_correct_entry_among_multiple(
             lang="ru",
         )
 
-    store.store_result.assert_awaited_once_with(
-        telegram_id=100,
-        contact_id=1,
-        unitalk_state="NOANSWER",
-        seconds_talk=0,
-    )
+    call_state.set_result.assert_awaited_once_with(100, 1, "NOANSWER", 0)
     # Single history call — found result in first batch
     assert history.get_call_history.await_count == 1
 
@@ -499,84 +481,21 @@ async def test_poller_done_callback_removes_from_registry(
     """Done callback removes finished task from registry."""
     from call_bot.common.active_pollers import poller_done_callback
 
-    poller.ensure_polling(
-        contact_id=1,
-        phone="+998",
-        telegram_id=100,
-        call_initiated_at=1.0,
-        lang="ru",
-    )
-    task = get_active_pollers()[1].task
-    task.cancel()
-    # Wait for task to finish
-    with contextlib.suppress(asyncio.CancelledError):
-        await task
-    # Callback should have run and removed from registry
-    poller_done_callback(task)
-    assert 1 not in get_active_pollers()
+    async def _instant() -> None:
+        pass  # completes immediately
 
-
-@pytest.mark.asyncio
-async def test_poll_exits_on_timeout(
-    poller: CallPollerService,
-    mock_deps: _MockDeps,
-) -> None:
-    """Poller exits and notifies after _MAX_POLL_DURATION."""
-    history, _store, _settings, _bot = mock_deps
-    history.get_call_history.return_value = []  # never finds result
-
-    with (
-        patch(_SLEEP, new_callable=AsyncMock),
-        patch(_BG) as mock_bg,
-        patch(_NOTIFY, new_callable=AsyncMock) as mock_notify,
-        patch(_MONOTONIC) as mock_time,
-    ):
-        # First call: start time = 0. After sleep: 601 (exceeds 600).
-        mock_time.side_effect = [0.0, 601.0]
-        mock_bg.return_value.bg.return_value.update = AsyncMock()
-        await poller.poll_until_result(
-            phone="+998901234567",
+    with patch.object(poller, "poll_until_result", side_effect=_instant):
+        poller.ensure_polling(
             contact_id=1,
+            phone="+998",
             telegram_id=100,
-            call_initiated_at=1709900000.0,
+            call_initiated_at=1.0,
             lang="ru",
         )
-
-    # Should NOT have called history (timed out before poll)
-    history.get_call_history.assert_not_awaited()
-    # Should have notified error topic
-    mock_notify.assert_awaited_once()
-    assert "timeout" in mock_notify.call_args[0][3].lower()
-
-
-@pytest.mark.asyncio
-async def test_poll_exits_on_exact_timeout_boundary(
-    poller: CallPollerService,
-    mock_deps: _MockDeps,
-) -> None:
-    """Poller exits at exactly _MAX_POLL_DURATION (>=, not >)."""
-    history, _store, _settings, _bot = mock_deps
-    history.get_call_history.return_value = []
-
-    with (
-        patch(_SLEEP, new_callable=AsyncMock),
-        patch(_BG) as mock_bg,
-        patch(_NOTIFY, new_callable=AsyncMock) as mock_notify,
-        patch(_MONOTONIC) as mock_time,
-    ):
-        # Exactly 600s elapsed — must still trigger timeout
-        mock_time.side_effect = [0.0, 600.0]
-        mock_bg.return_value.bg.return_value.update = AsyncMock()
-        await poller.poll_until_result(
-            phone="+998901234567",
-            contact_id=1,
-            telegram_id=100,
-            call_initiated_at=1709900000.0,
-            lang="ru",
-        )
-
-    history.get_call_history.assert_not_awaited()
-    mock_notify.assert_awaited_once()
+        task = get_active_pollers()[1].task
+        await asyncio.wait_for(task, timeout=5)
+        poller_done_callback(task)
+        assert 1 not in get_active_pollers()
 
 
 @pytest.mark.asyncio
@@ -585,13 +504,12 @@ async def test_poll_exits_when_webhook_delivered(
     mock_deps: _MockDeps,
 ) -> None:
     """Poller exits early when webhook already stored result in Redis."""
-    history, store, _settings, _bot = mock_deps
-    store.has_result.return_value = True  # webhook already delivered
+    history, call_state, _reader, _session, _settings, _bot = mock_deps
+    call_state.has_result.return_value = True  # webhook already delivered
 
     with (
         patch(_SLEEP, new_callable=AsyncMock),
-        patch(_BG),
-        patch(_MONOTONIC, side_effect=[0.0, 30.0]),  # not timed out
+        patch(_RENDER, new_callable=AsyncMock),
     ):
         await poller.poll_until_result(
             phone="+998901234567",
@@ -603,37 +521,33 @@ async def test_poll_exits_when_webhook_delivered(
 
     # Should NOT have called history (webhook delivered first)
     history.get_call_history.assert_not_awaited()
-    store.has_result.assert_awaited_once_with(100, 1)
+    call_state.has_result.assert_awaited_once_with(100, 1)
 
 
 @pytest.mark.asyncio
-async def test_poll_sets_lang_before_bg_update(
+async def test_poll_sets_lang_before_render(
     poller: CallPollerService,
     mock_deps: _MockDeps,
 ) -> None:
-    """Poller sets _lang_var before bg.update() for correct template language."""
-    history, _store, _settings, _bot = mock_deps
+    """Poller sets _lang_var before render_card for correct template language."""
+    history, _call_state, _reader, _session, _settings, _bot = mock_deps
     entry = _make_history_entry(
         state="ANSWER",
         seconds_full_time=30,
         seconds_talk=20,
     )
     history.get_call_history.return_value = [entry]
-    lang_at_update: list[str] = []
+    lang_at_render: list[str] = []
 
-    async def capture_lang(_data: object) -> None:
+    async def capture_lang(*_args: object, **_kwargs: object) -> None:
         from libs.i18n import _lang_var
 
-        lang_at_update.append(_lang_var.get())
+        lang_at_render.append(_lang_var.get())
 
     with (
         patch(_SLEEP, new_callable=AsyncMock),
-        patch(_BG) as mock_bg,
-        patch(_MONOTONIC, side_effect=[0.0, 30.0]),
+        patch(_RENDER, new_callable=AsyncMock, side_effect=capture_lang),
     ):
-        mock_bg.return_value.bg.return_value.update = AsyncMock(
-            side_effect=capture_lang,
-        )
         await poller.poll_until_result(
             phone="+998901234567",
             contact_id=1,
@@ -642,4 +556,4 @@ async def test_poll_sets_lang_before_bg_update(
             lang="uz",
         )
 
-    assert lang_at_update == ["uz"]
+    assert lang_at_render == ["uz"]

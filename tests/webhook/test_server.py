@@ -24,9 +24,10 @@ class TestCreateWebhookApp:
     async def test_app_has_webhook_route(self) -> None:
         app = create_webhook_app(
             webhook_secret="secret",
+            call_state=AsyncMock(),
+            session=AsyncMock(),
+            reader=AsyncMock(),
             bot=MagicMock(),
-            bg_factory=MagicMock(),
-            result_store=AsyncMock(),
             settings=_make_settings(),
         )
         async with TestClient(TestServer(app)) as client:
@@ -41,9 +42,10 @@ class TestCreateWebhookApp:
     async def test_health_endpoint(self) -> None:
         app = create_webhook_app(
             webhook_secret="secret",
+            call_state=AsyncMock(),
+            session=AsyncMock(),
+            reader=AsyncMock(),
             bot=MagicMock(),
-            bg_factory=MagicMock(),
-            result_store=AsyncMock(),
             settings=_make_settings(),
         )
         async with TestClient(TestServer(app)) as client:

@@ -1,0 +1,24 @@
+"""TraineeCard DI provider — REQUEST scope."""
+
+from dishka import AnyOf, Provider, Scope, provide
+
+from call_bot.repositories.protocols import ContactByIdReader
+from call_bot.repositories.redis_call_state import RedisCallState
+from call_bot.repositories.redis_session import RedisTraineeSession
+from call_bot.services.protocols import CardDataFetcher
+from call_bot.services.trainee_card_service import TraineeCardService
+
+
+class TraineeCardProvider(Provider):
+    """REQUEST scope: TraineeCardService -> CardDataFetcher."""
+
+    @provide(scope=Scope.REQUEST)
+    def trainee_card_service(
+        self,
+        session: RedisTraineeSession,
+        call_state: RedisCallState,
+        reader: ContactByIdReader,
+    ) -> AnyOf[TraineeCardService, CardDataFetcher]:
+        return TraineeCardService(
+            session=session, call_state=call_state, reader=reader,
+        )

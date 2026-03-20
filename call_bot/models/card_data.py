@@ -1,0 +1,21 @@
+"""Frozen dataclass for card display data — returned by TraineeCardService."""
+
+from dataclasses import dataclass
+
+from call_bot.models.call_state import ContactState
+from call_bot.models.contact import Contact
+
+
+@dataclass(frozen=True, slots=True)
+class CardData:
+    """Complete data needed to render a contact card.
+
+    Fields:
+        contact: Contact record from DB
+        call_state: Current call state from Redis
+        msg_id: Telegram message_id of the card for edit (None if not sent yet)
+    """
+
+    contact: Contact
+    call_state: ContactState
+    msg_id: int | None

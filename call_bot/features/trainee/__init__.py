@@ -1,9 +1,8 @@
-"""Manager feature — private chat with access control and dialog."""
+"""Trainee feature — private chat with access control and callback handlers."""
 
 from aiogram import F, Router
 from aiogram.enums import ChatType
 
-from call_bot.features.trainee.dialog import create_dialog
 from call_bot.features.trainee.handlers import register_all
 from call_bot.features.trainee.templates import AccessTemplates
 from libs.middleware import ContentFilterMiddleware
@@ -11,16 +10,15 @@ from libs.middleware.feature.manager_access import ManagerAccessMiddleware
 
 
 def setup() -> Router:
-    """Create router with access middleware, content filter, and handlers.
+    """Create router with access middleware and callback handlers.
+
+    Root filter restricts router to private chats only.
 
     Sub-router order is critical:
-      1. start_router — catches /start
-      2. dialog       — ContentFilterMiddleware blocks all other messages
-    If dialog is included before start_router, /start will be deleted as junk.
-
-    Root filter restricts router to private chats only. Without it, middleware
-    returning None for non-private messages would tell aiogram the event was
-    "handled", preventing other routers (topic) from processing it.
+      1. start_router (+ batch/card) — catches /start and callbacks
+      2. content_filter_router — ContentFilterMiddleware blocks all other messages
+    If content filter is on the parent router, /start would be blocked too
+    (outer middleware runs before handler filters).
     """
     router = Router(name="trainee")
     router.message.filter(F.chat.type == ChatType.PRIVATE)
@@ -35,14 +33,15 @@ def setup() -> Router:
     router.message.outer_middleware(access_mw)
     router.callback_query.outer_middleware(access_mw)
 
-    # 1. /start handler — MUST be before dialog
+    # 1. Handlers (start, batch, card) — MUST be before content filter
     register_all(router)
 
-    # 2. Dialog + ContentFilterMiddleware (blocks junk messages)
-    dialog = create_dialog()
-    dialog.message.outer_middleware(
-        ContentFilterMiddleware(default_msg=AccessTemplates.text_only())
+    # 2. Content filter on a sub-router — blocks all non-command messages
+    # (text, photos, etc.) that weren't caught by handlers above
+    filter_router = Router(name="trainee_content_filter")
+    filter_router.message.outer_middleware(
+        ContentFilterMiddleware(default_msg=AccessTemplates.text_only()),
     )
-    router.include_router(dialog)
+    router.include_router(filter_router)
 
     return router

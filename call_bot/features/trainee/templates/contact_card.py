@@ -156,6 +156,13 @@ class ContactCardTemplates:
         )
 
     @staticmethod
+    def call_result_exhausted() -> str:
+        return _t(
+            ru="\U0001f4f5 Не дозвонилась, переходите к следующему",
+            uz="\U0001f4f5 Javob bermadi, keyingisiga o'ting",
+        )
+
+    @staticmethod
     def call_result_text(*, unitalk_state: str, seconds_talk: int) -> str:
         """Format call result for display on contact card."""
         if unitalk_state == "ANSWER":

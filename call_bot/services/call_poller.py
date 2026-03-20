@@ -7,16 +7,19 @@ from datetime import UTC, datetime, timedelta
 import httpx
 import structlog
 from aiogram import Bot
-from aiogram.exceptions import TelegramAPIError
 
 from call_bot.common.active_pollers import (
     get_active_pollers,
     poller_done_callback,
     register_poller,
 )
-from call_bot.common.bg import get_bg_factory
 from call_bot.errors import UnitalkError
-from call_bot.services.protocols import CallHistoryReader, WebhookResultWriter
+from call_bot.features.trainee.render import render_card
+from call_bot.models.card_data import CardData
+from call_bot.repositories.protocols import ContactByIdReader
+from call_bot.repositories.redis_call_state import RedisCallState
+from call_bot.repositories.redis_session import RedisTraineeSession
+from call_bot.services.protocols import CallHistoryReader
 from libs.common.notify_error import notify_error_topic
 from libs.config import Settings
 from libs.i18n import _lang_var
@@ -25,29 +28,44 @@ logger = structlog.get_logger(__name__)
 
 _POLL_INTERVAL = 20  # seconds
 _HISTORY_MARGIN = timedelta(minutes=1)
-_MAX_POLL_DURATION = 600  # 10 minutes
+_SILENCE_TIMEOUT = 60  # 3 empty polls (60s) → call lost
 
 
 class CallPollerService:
     """Polls Unitalk call history until final result found.
 
     Used as webhook fallback — if webhook doesn't arrive,
-    poller finds the result and writes to Redis + triggers card redraw.
+    poller finds the result and writes to Redis + renders card directly.
     """
 
-    __slots__ = ("_bot", "_history", "_settings", "_store")
+    __slots__ = ("_bot", "_call_state", "_history", "_reader", "_session", "_settings")
 
     def __init__(
         self,
         history: CallHistoryReader,
-        store: WebhookResultWriter,
+        call_state: RedisCallState,
+        reader: ContactByIdReader,
+        session: RedisTraineeSession,
         settings: Settings,
         bot: Bot,
     ) -> None:
         self._history = history
-        self._store = store
+        self._call_state = call_state
+        self._reader = reader
+        self._session = session
         self._settings = settings
         self._bot = bot
+
+    async def _render_result(
+        self, telegram_id: int, contact_id: int, lang: str,
+    ) -> None:
+        """Fetch card data and render after result stored."""
+        _lang_var.set(lang)
+        contact = await self._reader.get_by_id(contact_id)
+        state = await self._call_state.get_state(telegram_id, contact_id)
+        msg_id = await self._session.get_msg_id(telegram_id)
+        data = CardData(contact=contact, call_state=state, msg_id=msg_id)
+        await render_card(self._bot, telegram_id, data, self._session)
 
     async def poll_until_result(
         self,
@@ -60,13 +78,13 @@ class CallPollerService:
     ) -> None:
         """Poll Unitalk history in a loop until final call result found.
 
-        Exits when: result found, timeout (10 min), webhook pre-delivered,
-        or task cancelled.
-        Writes result to Redis and triggers dialog redraw via BgManagerFactory.
+        Two edge cases handled:
+        1. Webhook didn't arrive — finds result via API, records + renders
+        2. Call was lost — 60s silence → writes FAIL + renders
         """
         date_from = datetime.fromtimestamp(call_initiated_at, tz=UTC) - _HISTORY_MARGIN
         date_from_str = date_from.strftime("%Y-%m-%d %H:%M:%S")
-        started = time.monotonic()
+        silence_since: float | None = None
 
         logger.info(
             "poll_started",
@@ -77,28 +95,10 @@ class CallPollerService:
         while True:
             await asyncio.sleep(_POLL_INTERVAL)
 
-            # Check timeout
-            elapsed = time.monotonic() - started
-            if elapsed >= _MAX_POLL_DURATION:
-                logger.warning(
-                    "poll_timeout",
-                    contact_id=contact_id,
-                    elapsed=elapsed,
-                )
-                await notify_error_topic(
-                    self._bot,
-                    self._settings.call.topic_group_id,
-                    self._settings.call.error_topic_id,
-                    f"Poller timeout ({_MAX_POLL_DURATION}s): contact_id={contact_id}",
-                )
-                return
-
             # Check if webhook already delivered result
-            if await self._store.has_result(telegram_id, contact_id):
-                logger.info(
-                    "poll_webhook_delivered",
-                    contact_id=contact_id,
-                )
+            if await self._call_state.has_result(telegram_id, contact_id):
+                logger.info("poll_webhook_delivered", contact_id=contact_id)
+                await self._render_result(telegram_id, contact_id, lang)
                 return
 
             date_to_str = datetime.now(tz=UTC).strftime("%Y-%m-%d %H:%M:%S")
@@ -121,52 +121,91 @@ class CallPollerService:
 
             # Find matching call by meta "contact_id:telegram_id"
             expected_meta = f"{contact_id}:{telegram_id}"
+            matching = None
             for entry in entries:
-                if entry.meta != expected_meta:
-                    continue
+                if entry.meta == expected_meta:
+                    matching = entry
+                    break
 
-                # Check final status: state is not None AND seconds_full_time > 0
-                if entry.state is None or entry.seconds_full_time <= 0:
-                    logger.debug(
-                        "poll_not_final",
-                        contact_id=contact_id,
-                        state=entry.state,
-                        seconds_full_time=entry.seconds_full_time,
+            if matching is None:
+                # No entry — track silence
+                if silence_since is None:
+                    silence_since = time.monotonic()
+                elif time.monotonic() - silence_since >= _SILENCE_TIMEOUT:
+                    # 60s silence → call lost
+                    logger.warning("poll_silence_timeout", contact_id=contact_id)
+                    await self._call_state.set_result(
+                        telegram_id, contact_id, "FAIL", 0,
                     )
-                    continue
+                    await self._render_result(telegram_id, contact_id, lang)
+                    return
+                continue
 
-                # Final result found
-                logger.info(
-                    "poll_result_found",
+            # Entry found — reset silence counter
+            silence_since = None
+
+            # Not final yet?
+            if matching.state is None or matching.seconds_full_time <= 0:
+                logger.debug(
+                    "poll_not_final",
                     contact_id=contact_id,
-                    unitalk_state=entry.state,
-                    seconds_talk=entry.seconds_talk,
+                    state=matching.state,
                 )
+                continue
 
-                await self._store.store_result(
-                    telegram_id=telegram_id,
-                    contact_id=contact_id,
-                    unitalk_state=entry.state,
-                    seconds_talk=entry.seconds_talk,
+            # Final result!
+            logger.info(
+                "poll_result_found",
+                contact_id=contact_id,
+                unitalk_state=matching.state,
+                seconds_talk=matching.seconds_talk,
+            )
+
+            await self._call_state.set_result(
+                telegram_id, contact_id, matching.state, matching.seconds_talk,
+            )
+            await self._render_result(telegram_id, contact_id, lang)
+            return
+
+    async def restore_active_pollers(self) -> None:
+        """Scan Redis for trainee:calling:* keys and relaunch pollers.
+
+        Called at bot startup to recover pollers that died during restart.
+        """
+        import json as _json
+
+        cursor: int | bytes = b"0"
+        restored = 0
+        while True:
+            cursor, keys = await self._call_state._redis.scan(
+                cursor, match="trainee:calling:*", count=100,
+            )
+            for key in keys:
+                key_str = key if isinstance(key, str) else key.decode()
+                tid = int(key_str.removeprefix("trainee:calling:"))
+                call_data: dict[str, str] = await self._call_state._redis.hgetall(  # type: ignore[misc]
+                    f"trainee:call:{tid}"
                 )
-
-                # Set language for card redraw
-                _lang_var.set(lang)
-
-                # Trigger dialog redraw
-                try:
-                    bg = get_bg_factory().bg(
-                        bot=self._bot,
-                        user_id=telegram_id,
-                        chat_id=telegram_id,
-                    )
-                    await bg.update({})
-                except (TelegramAPIError, KeyError, AttributeError):
-                    logger.exception("poll_bg_update_failed", telegram_id=telegram_id)
-
-                return
-
-            logger.debug("poll_no_result", contact_id=contact_id)
+                for cid_str, raw in call_data.items():
+                    data = _json.loads(raw)
+                    if data.get("started_at") and not data.get("result"):
+                        self.ensure_polling(
+                            contact_id=int(cid_str),
+                            phone=data["phone"],
+                            telegram_id=tid,
+                            call_initiated_at=data["started_at"],
+                            lang="ru",
+                        )
+                        restored += 1
+                        logger.info(
+                            "poller_restored",
+                            telegram_id=tid,
+                            contact_id=cid_str,
+                        )
+            if cursor == 0 or cursor == b"0":
+                break
+        if restored:
+            logger.info("pollers_restored_total", count=restored)
 
     def ensure_polling(
         self,
@@ -179,7 +218,7 @@ class CallPollerService:
     ) -> None:
         """Ensure a poller task is running for the given contact.
 
-        Called by getter on every render. If poller already exists — noop.
+        If poller already exists — noop.
         If not (first call or bot restart) — launches new poller task.
         """
         if contact_id in get_active_pollers():

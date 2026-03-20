@@ -7,9 +7,9 @@ from typing import TYPE_CHECKING, Protocol, runtime_checkable
 if TYPE_CHECKING:
     from aiogram import Bot
 
+    from call_bot.models.card_data import CardData
     from call_bot.models.contact import Contact
     from call_bot.services.results import ImportResult
-    from call_bot.services.webhook_result_store import CallResult
     from call_bot.webhook.models import HistoryCallEntry
     from libs.ocr.models import PassportOcrResult
 
@@ -39,28 +39,6 @@ class CsvImporter(Protocol):
 
 
 @runtime_checkable
-class WebhookResultWriter(Protocol):
-    """Webhook handler + poller — store and check call results."""
-
-    async def store_result(
-        self,
-        telegram_id: int,
-        contact_id: int,
-        unitalk_state: str,
-        seconds_talk: int,
-    ) -> None: ...
-
-    async def has_result(self, telegram_id: int, contact_id: int) -> bool: ...
-
-
-@runtime_checkable
-class WebhookResultConsumer(Protocol):
-    """Dialog getters — consume pending webhook results."""
-
-    async def consume_results(self, telegram_id: int) -> dict[int, CallResult]: ...
-
-
-@runtime_checkable
 class CallHistoryReader(Protocol):
     """Poller — read call history from Unitalk API."""
 
@@ -70,23 +48,8 @@ class CallHistoryReader(Protocol):
 
 
 @runtime_checkable
-class CallResultPoller(Protocol):
-    """Background poller — poll Unitalk history until result found."""
-
-    async def poll_until_result(
-        self,
-        *,
-        phone: str,
-        contact_id: int,
-        telegram_id: int,
-        call_initiated_at: float,
-        lang: str,
-    ) -> None: ...
-
-
-@runtime_checkable
 class CallPollerEnsurer(Protocol):
-    """Getter — ensure polling is active for a contact."""
+    """Card handler — ensure polling is active for a contact."""
 
     def ensure_polling(
         self,
@@ -97,6 +60,13 @@ class CallPollerEnsurer(Protocol):
         call_initiated_at: float,
         lang: str,
     ) -> None: ...
+
+
+@runtime_checkable
+class CardDataFetcher(Protocol):
+    """Trainee card — fetch all data needed for card rendering."""
+
+    async def get_card_data(self, telegram_id: int, contact_id: int) -> CardData: ...
 
 
 @runtime_checkable

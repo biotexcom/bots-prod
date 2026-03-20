@@ -2,10 +2,11 @@
 
 import structlog
 from aiogram import Bot
-from aiogram_dialog.api.protocols.manager import BgManagerFactory
 from aiohttp import web
 
-from call_bot.services.protocols import WebhookResultWriter
+from call_bot.repositories.protocols import ContactByIdReader
+from call_bot.repositories.redis_call_state import RedisCallState
+from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.webhook.unitalk import create_unitalk_routes
 from libs.config import Settings
 
@@ -15,17 +16,19 @@ logger = structlog.get_logger(__name__)
 def create_webhook_app(
     *,
     webhook_secret: str,
+    call_state: RedisCallState,
+    session: RedisTraineeSession,
+    reader: ContactByIdReader,
     bot: Bot,
-    bg_factory: BgManagerFactory,
-    result_store: WebhookResultWriter,
     settings: Settings,
 ) -> web.Application:
     """Create aiohttp app for webhook endpoints."""
     app = web.Application()
     app["webhook_secret"] = webhook_secret
+    app["call_state"] = call_state
+    app["session"] = session
+    app["reader"] = reader
     app["bot"] = bot
-    app["bg_factory"] = bg_factory
-    app["result_store"] = result_store
     app["settings"] = settings
     create_unitalk_routes(app)
     app.router.add_get("/health", _health_handler)

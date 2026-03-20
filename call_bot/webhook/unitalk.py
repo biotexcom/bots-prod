@@ -7,9 +7,12 @@ from aiogram import Bot
 from aiohttp import web
 from pydantic import ValidationError
 
+from call_bot.features.trainee.render import render_card
+from call_bot.models.card_data import CardData
 from call_bot.webhook.models import CallEndPayload
 from libs.common.notify_error import notify_error_topic
 from libs.config import Settings
+from libs.i18n import _lang_var
 
 logger = structlog.get_logger(__name__)
 
@@ -67,12 +70,13 @@ async def handle_call_end(request: web.Request) -> web.Response:
         meta=payload.call.meta,
     )
 
-    # 6. Store raw unitalk_state (no mapping)
+    # 6. Store result in RedisCallState
+    call_state = request.app["call_state"]
     try:
-        await request.app["result_store"].store_result(
+        await call_state.set_result(
             telegram_id=telegram_id,
             contact_id=contact_id,
-            unitalk_state=payload.call.state,
+            result=payload.call.state,
             seconds_talk=payload.call.seconds_talk,
         )
     except Exception:
@@ -99,14 +103,22 @@ async def handle_call_end(request: web.Request) -> web.Response:
         unitalk_state=payload.call.state,
     )
 
-    # 7. Trigger dialog redraw (best-effort)
+    # 7. Render card immediately (best-effort)
     try:
-        bg_factory = request.app["bg_factory"]
+        reader = request.app["reader"]
+        session = request.app["session"]
         bot = request.app["bot"]
-        bg = bg_factory.bg(bot=bot, user_id=telegram_id, chat_id=telegram_id)
-        await bg.update({})
+
+        # Read lang from call state (stored when trainee clicked "Call")
+        raw_state = await call_state.get_state(telegram_id, contact_id)
+        _lang_var.set("ru")  # default, webhook doesn't have lang context
+
+        contact = await reader.get_by_id(contact_id)
+        msg_id = await session.get_msg_id(telegram_id)
+        data = CardData(contact=contact, call_state=raw_state, msg_id=msg_id)
+        await render_card(bot, telegram_id, data, session)
     except Exception:
-        logger.exception("bg_update_failed", telegram_id=telegram_id)
+        logger.exception("webhook_render_failed", telegram_id=telegram_id)
 
     return web.Response(status=200)
 

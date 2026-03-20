@@ -16,6 +16,8 @@ from dishka.integrations.aiogram import setup_dishka
 from call_bot.errors import ImportValidationError
 from call_bot.features.topic import setup as setup_topic
 from call_bot.services.import_service import ImportService
+from call_bot.repositories.redis_call_state import RedisCallState
+from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.protocols import CsvImporter, PassportRecognizer
 from call_bot.services.results import ImportResult
 from libs.config import Settings, get_settings
@@ -73,6 +75,8 @@ class MockHolder:
         self.manager_writer = AsyncMock(spec=ManagerActiveWriter)
         self.manager_bulk_writer = AsyncMock(spec=ManagerBulkWriter)
         self.ocr = AsyncMock(spec=PassportRecognizer)
+        self.trainee_session = AsyncMock(spec=RedisTraineeSession)
+        self.call_state = AsyncMock(spec=RedisCallState)
         self.settings = get_settings()
         self.storage = storage
 
@@ -115,6 +119,14 @@ class _MockProvider(Provider):
     @provide
     def ocr(self) -> PassportRecognizer:
         return self._holder.ocr
+
+    @provide
+    def trainee_session(self) -> RedisTraineeSession:
+        return self._holder.trainee_session
+
+    @provide
+    def call_state(self) -> RedisCallState:
+        return self._holder.call_state
 
     @provide
     def settings(self) -> Settings:

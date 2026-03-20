@@ -14,5 +14,7 @@ For DI patterns (manual, FastAPI, aiogram, Dishka comparison): `~/.claude/skills
 8. **Test overrides** — create `TestProvider` that replaces real providers with in-memory implementations
 8. **No circular providers** — if A needs B and B needs A, introduce a coordinator or split responsibilities
 9. **`AnyOf` for Protocol aliases** — `ContactProvider` returns `AnyOf[ContactRepository, ContactReader, ContactWriter]` from single `@provide` method
-10. **`StorageProvider` key builder** — `DefaultKeyBuilder(with_destiny=True, with_bot_id=True)` — namespaces Redis keys per bot ID, required for aiogram-dialog
+10. **`StorageProvider` key builder** — `DefaultKeyBuilder(with_destiny=True, with_bot_id=True)` — namespaces Redis keys per bot ID
 11. **RedisTraineeSession + RedisCallState** — both APP scope, injected with shared Redis from `InfraProvider`. `TraineeSessionProvider` provides `RedisTraineeSession`, `CallStateProvider` provides `RedisCallState`. Both are stateless wrappers — one instance shared across all requests
+12. **ContactByIdReader at two scopes** — `ContactProvider` provides `ContactByIdReader` at APP scope (for poller/webhook, stateless) and full `ContactRepository` at REQUEST scope (for handlers). Two `@provide` methods, different scopes
+13. **TraineeCardProvider** — REQUEST scope: `TraineeCardService` → `CardDataFetcher`. Collects `CardData` from 3 sources (Contact repo, RedisCallState, RedisTraineeSession)

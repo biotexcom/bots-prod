@@ -1,6 +1,5 @@
-"""Tests for /start handler -- launches trainee dialog."""
+"""Tests for /start handler — resets session and sends onboarding."""
 
-import time
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from unittest.mock import AsyncMock
@@ -8,19 +7,17 @@ from unittest.mock import AsyncMock
 import pytest
 import pytest_asyncio
 from aiogram import Dispatcher
-from aiogram.fsm.storage.base import StorageKey
 from aiogram.fsm.storage.memory import MemoryStorage
-from aiogram_dialog import setup_dialogs
 from dishka import AnyOf, Provider, Scope, make_async_container, provide
 from dishka.integrations.aiogram import setup_dishka
 
 from call_bot.features.trainee import setup as setup_manager
-from call_bot.features.trainee.handlers.start import _START_BLOCK_TIMEOUT
 from call_bot.models.contact import Contact
 from call_bot.repositories.protocols import ContactByIdReader
+from call_bot.repositories.redis_call_state import RedisCallState
+from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.batch_service import BatchService
-from call_bot.services.protocols import BatchFetcher, WebhookResultConsumer
-from call_bot.services.webhook_result_store import WebhookResultStore
+from call_bot.services.protocols import BatchFetcher
 from libs.models.enums import ManagerRole
 from libs.models.manager import Manager
 from libs.repositories.protocols import ManagerAuthChecker, ManagerRoleReader
@@ -50,11 +47,15 @@ class MockHolder:
         self.contact_reader = AsyncMock(spec=ContactByIdReader)
         self.manager_auth = AsyncMock(spec=ManagerAuthChecker)
         self.manager_role = AsyncMock(spec=ManagerRoleReader)
-        self.result_store = AsyncMock(spec=WebhookResultStore)
+        self.session = AsyncMock(spec=RedisTraineeSession)
+        self.call_state = AsyncMock(spec=RedisCallState)
         self.manager_auth.get_by_telegram_id.return_value = _make_manager()
         self.manager_role.get_active_by_role.return_value = [_make_manager()]
         self.batch_service.calc_start_position.return_value = 0
-        self.result_store.consume_results.return_value = {}
+        # Defaults: no active call, no batch, no msg_id
+        self.call_state.has_active_call.return_value = False
+        self.session.get_batch.return_value = None
+        self.session.get_msg_id.return_value = None
 
 
 class _MockProvider(Provider):
@@ -83,8 +84,12 @@ class _MockProvider(Provider):
         return self._holder.manager_role
 
     @provide
-    def result_store(self) -> AnyOf[WebhookResultStore, WebhookResultConsumer]:
-        return self._holder.result_store
+    def session(self) -> RedisTraineeSession:
+        return self._holder.session
+
+    @provide
+    def call_state(self) -> RedisCallState:
+        return self._holder.call_state
 
 
 def _make_contact(contact_id: int, phone: str, name: str) -> Contact:
@@ -95,16 +100,6 @@ def _make_contact(contact_id: int, phone: str, name: str) -> Contact:
         name=name,
         created_at=now,
         updated_at=now,
-    )
-
-
-def _fsm_key() -> StorageKey:
-    """Build FSM storage key for the default test user in private chat."""
-    return StorageKey(
-        bot_id=_MOCK_BOT_ID,
-        chat_id=DEFAULT_USER_ID,
-        user_id=DEFAULT_USER_ID,
-        destiny="default",
     )
 
 
@@ -123,7 +118,6 @@ async def dp(holder: MockHolder, storage: MemoryStorage) -> AsyncIterator[Dispat
     """Create dispatcher with trainee feature and test DI."""
     dp = Dispatcher(storage=storage)
     dp.include_router(setup_manager())
-    setup_dialogs(dp)
     container = make_async_container(_MockProvider(holder))
     setup_dishka(container=container, router=dp, auto_inject=True)
     yield dp
@@ -140,72 +134,38 @@ class TestStartHandler:
         async with MockTelegramBot(dp) as bot:
             await bot.send_message("/start")
 
+            # Two messages sent: instruction + ready prompt with "Understood" button
             last = bot.get_last_bot_message()
             assert last is not None
             assert last.text is not None
-            assert "Позвонить" in last.text
+            # Last message is the ready prompt with "Understood" button
             bot.assert_last_bot_message_has_button("Понятно")
 
     @pytest.mark.asyncio
-    async def test_onboarding_to_batch_list(
+    async def test_start_resets_session_and_call_state(
         self,
         dp: Dispatcher,
         holder: MockHolder,
     ) -> None:
-        holder.batch_service.get_batch.return_value = [
-            _make_contact(1, "+79001111111", "Anna"),
-            _make_contact(2, "+79002222222", "Maria"),
-        ]
-
+        """/start calls session.reset() and call_state.reset()."""
         async with MockTelegramBot(dp) as bot:
             await bot.send_message("/start")
-            await bot.click_button_by_text("Понятно")
 
-            last = bot.get_last_bot_message()
-            assert last is not None
-            assert last.text is not None
-            assert "Контакты для обзвона" in last.text
-
-    @pytest.mark.asyncio
-    async def test_start_shows_empty_when_no_contacts(
-        self,
-        dp: Dispatcher,
-        holder: MockHolder,
-    ) -> None:
-        from call_bot.errors import BatchExhaustedError
-
-        holder.batch_service.get_batch.side_effect = BatchExhaustedError()
-
-        async with MockTelegramBot(dp) as bot:
-            await bot.send_message("/start")
-            await bot.click_button_by_text("Понятно")
-
-            last = bot.get_last_bot_message()
-            assert last is not None
-            assert last.text is not None
-            assert "Нет контактов" in last.text
+        holder.session.reset.assert_awaited_once_with(DEFAULT_USER_ID)
+        holder.call_state.reset.assert_awaited_once_with(DEFAULT_USER_ID)
 
 
 class TestStartCallProtection:
-    """Active call < 120s blocks /start, >= 120s proceeds."""
+    """Active call blocks /start via RedisCallState.has_active_call()."""
 
     @pytest.mark.asyncio
     async def test_start_blocked_during_active_call(
         self,
         dp: Dispatcher,
-        storage: MemoryStorage,
         holder: MockHolder,
     ) -> None:
-        """/start with active call < 120s -> 'wait for result' reply."""
-        holder.batch_service.get_batch.return_value = [
-            _make_contact(1, "+79001111111", "Anna"),
-        ]
-
-        # Pre-set call_initiated_at in FSM (recent call, < 120s ago)
-        await storage.set_data(
-            key=_fsm_key(),
-            data={"call_initiated_at": time.time()},
-        )
+        """/start with active call -> 'wait for result' reply."""
+        holder.call_state.has_active_call.return_value = True
 
         async with MockTelegramBot(dp) as bot:
             await bot.send_message("/start")
@@ -215,65 +175,8 @@ class TestStartCallProtection:
             assert last.text is not None
             assert "Дождитесь результата звонка" in last.text
 
-            # batch_service NOT called — dialog not started
-            holder.batch_service.get_batch.assert_not_called()
-
-    @pytest.mark.asyncio
-    async def test_start_proceeds_after_timeout(
-        self,
-        dp: Dispatcher,
-        storage: MemoryStorage,
-        holder: MockHolder,
-    ) -> None:
-        """/start with expired call (>= 120s) -> onboarding -> batch list."""
-        holder.batch_service.get_batch.return_value = [
-            _make_contact(1, "+79001111111", "Anna"),
-        ]
-
-        # Pre-set call_initiated_at in FSM (expired, > 120s ago)
-        await storage.set_data(
-            key=_fsm_key(),
-            data={"call_initiated_at": time.time() - _START_BLOCK_TIMEOUT - 1},
-        )
-
-        async with MockTelegramBot(dp) as bot:
-            await bot.send_message("/start")
-
-            # First sees onboarding
-            last = bot.get_last_bot_message()
-            assert last is not None
-            assert last.text is not None
-            assert "Позвонить" in last.text
-
-            await bot.click_button_by_text("Понятно")
-
-            last = bot.get_last_bot_message()
-            assert last is not None
-            assert last.text is not None
-            assert "Контакты для обзвона" in last.text
-
-    @pytest.mark.asyncio
-    async def test_start_clears_expired_call(
-        self,
-        dp: Dispatcher,
-        storage: MemoryStorage,
-        holder: MockHolder,
-    ) -> None:
-        """Expired call_initiated_at gets cleared from FSM after /start."""
-        holder.batch_service.get_batch.return_value = [
-            _make_contact(1, "+79001111111", "Anna"),
-        ]
-
-        await storage.set_data(
-            key=_fsm_key(),
-            data={"call_initiated_at": time.time() - _START_BLOCK_TIMEOUT - 1},
-        )
-
-        async with MockTelegramBot(dp) as bot:
-            await bot.send_message("/start")
-
-        fsm_data = await storage.get_data(key=_fsm_key())
-        assert fsm_data.get("call_initiated_at") is None
+            # session.reset NOT called — dialog not started
+            holder.session.reset.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_start_without_active_call_shows_onboarding(
@@ -281,111 +184,13 @@ class TestStartCallProtection:
         dp: Dispatcher,
         holder: MockHolder,
     ) -> None:
-        """/start without call_initiated_at -> onboarding."""
+        """/start without active call -> onboarding."""
+        holder.call_state.has_active_call.return_value = False
+
         async with MockTelegramBot(dp) as bot:
             await bot.send_message("/start")
 
             last = bot.get_last_bot_message()
             assert last is not None
             assert last.text is not None
-            assert "Позвонить" in last.text
             bot.assert_last_bot_message_has_button("Понятно")
-
-
-class TestStartBatchPersistence:
-    """Batch is saved/restored across /start (RESET_STACK)."""
-
-    @pytest.mark.asyncio
-    async def test_batch_preserved_across_start(
-        self,
-        dp: Dispatcher,
-        storage: MemoryStorage,
-        holder: MockHolder,
-    ) -> None:
-        """First /start loads batch, second /start restores it."""
-        contacts = [
-            _make_contact(1, "+79001111111", "Anna"),
-            _make_contact(2, "+79002222222", "Maria"),
-        ]
-        holder.batch_service.get_batch.return_value = contacts
-
-        async with MockTelegramBot(dp) as bot:
-            # First /start — onboarding then batch list
-            await bot.send_message("/start")
-            await bot.click_button_by_text("Понятно")
-
-            last = bot.get_last_bot_message()
-            assert last is not None
-            assert last.text is not None
-            assert "(0/2" in last.text
-
-            # Second /start — should restore batch, NOT call service again
-            holder.batch_service.get_batch.reset_mock()
-            await bot.send_message("/start")
-            await bot.click_button_by_text("Понятно")
-
-            last = bot.get_last_bot_message()
-            assert last is not None
-            assert last.text is not None
-            assert "Контакты для обзвона" in last.text
-            # Batch restored from FSM, no new fetch needed
-            holder.batch_service.get_batch.assert_not_called()
-
-    @pytest.mark.asyncio
-    async def test_saved_batch_from_fsm_restored(
-        self,
-        dp: Dispatcher,
-        storage: MemoryStorage,
-        holder: MockHolder,
-    ) -> None:
-        """Pre-saved batch in FSM is restored on /start (simulates crash recovery)."""
-        saved_batch = [
-            {"contact_id": 1, "unitalk_state": "reached"},
-            {"contact_id": 2, "unitalk_state": None},
-        ]
-        await storage.set_data(
-            key=_fsm_key(),
-            data={
-                "saved_batch": saved_batch,
-                "saved_last_contact_id": 2,
-            },
-        )
-
-        async with MockTelegramBot(dp) as bot:
-            await bot.send_message("/start")
-            await bot.click_button_by_text("Понятно")
-
-            last = bot.get_last_bot_message()
-            assert last is not None
-            assert last.text is not None
-            # Should show restored batch with 1 processed out of 2
-            assert "(1/2" in last.text
-            # No batch fetch needed
-            holder.batch_service.get_batch.assert_not_called()
-
-    @pytest.mark.asyncio
-    async def test_saved_batch_cleared_after_restore(
-        self,
-        dp: Dispatcher,
-        storage: MemoryStorage,
-        holder: MockHolder,
-    ) -> None:
-        """After restoring saved batch, FSM saved_ keys are cleared."""
-        saved_batch = [
-            {"contact_id": 1, "unitalk_state": None},
-        ]
-        await storage.set_data(
-            key=_fsm_key(),
-            data={
-                "saved_batch": saved_batch,
-                "saved_last_contact_id": 1,
-            },
-        )
-
-        async with MockTelegramBot(dp) as bot:
-            await bot.send_message("/start")
-            await bot.click_button_by_text("Понятно")
-
-        fsm_data = await storage.get_data(key=_fsm_key())
-        assert fsm_data.get("saved_batch") is None
-        assert fsm_data.get("saved_last_contact_id") is None

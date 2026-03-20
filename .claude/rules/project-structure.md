@@ -57,20 +57,20 @@ call_bot/
     __init__.py
     hooks.py                     # DevRedisHook (flushdb) + DevSeedHook (seed/cleanup) + NgrokHook (tunnel)
   common/active_pollers.py         # PollerInfo(NamedTuple) + register/unregister/cancel/get_active_pollers + poller_done_callback
-  common/bg.py                   # BgManagerFactory module-level getter/setter (set_bg_factory / get_bg_factory)
   common/constants.py            # BATCH_SIZE, DB_SCHEMA
   models/contact.py              # Contact(BaseModel, frozen)
   models/call_state.py           # ContactState(frozen dataclass) — complete call state per contact
+  models/card_data.py            # CardData(frozen dataclass) — result of TraineeCardService for card rendering
   models/enums.py                # BloodType, CallResult, City, CesareanCount (call_bot-specific domain enums)
   ngrok_tunnel.py                # start_tunnel(), stop_tunnel() — ngrok for dev webhooks
   services/
-    protocols.py                 # CallInitiator, BatchFetcher, CsvImporter, WebhookResult*, CallHistoryReader, CallResultPoller, CallPollerEnsurer, PassportRecognizer
+    protocols.py                 # CallInitiator, BatchFetcher, CsvImporter, CallHistoryReader, CallPollerEnsurer, CardDataFetcher, PassportRecognizer
     results.py                   # ImportResult (frozen dataclass)
     batch_service.py             # BatchService(ContactBatchReader) — get_batch(last_contact_id), calc_start_position()
     import_service.py            # ImportService(ContactPhoneChecker, ContactBulkWriter)
     unitalk_service.py           # UnitalkService(httpx.AsyncClient) — direct_call() + get_call_history()
-    call_poller.py               # CallPollerService — background Unitalk history poller + ensure_polling
-    webhook_result_store.py      # WebhookResultStore(Redis) + CallResult — Redis hash for webhook results
+    call_poller.py               # CallPollerService — background Unitalk history poller + ensure_polling + restore_active_pollers
+    trainee_card_service.py      # TraineeCardService — collects CardData from Contact repo + RedisCallState + RedisTraineeSession
     dev_load.py                  # DevLoadService(ManagerBulkWriter, ManagerBulkDeleter, ContactBulkDeleter) — dev seed/cleanup
   repositories/
     protocols.py                 # Contact protocols (5): ContactBatchReader, ContactPhoneChecker, ContactByIdReader, ContactBulkWriter, ContactBulkDeleter
@@ -79,40 +79,34 @@ call_bot/
     redis_call_state.py          # RedisCallState — Redis hash for per-contact call lifecycle (trainee:call:{tid})
   providers/
     __init__.py                  # get_all_providers() auto-discovery
-    contact.py                   # ContactProvider (REQUEST: repo + ContactBatchReader/PhoneChecker/ByIdReader/BulkWriter/BulkDeleter)
+    contact.py                   # ContactProvider (REQUEST: repo + BatchReader/PhoneChecker/BulkWriter/BulkDeleter; APP: ContactByIdReader for poller/webhook)
     batch.py                     # BatchProvider (REQUEST: BatchService + BatchFetcher)
     import_.py                   # ImportProvider (REQUEST: ImportService + CsvImporter)
     ocr.py                       # OcrProvider (APP: TextractService, GeminiService, OcrPipeline → PassportRecognizer)
     storage.py                   # StorageProvider (APP: BaseStorage for FSM cleanup)
     unitalk.py                   # UnitalkProvider (APP: httpx.AsyncClient + UnitalkService → CallInitiator, CallHistoryReader)
-    call_poller.py               # CallPollerProvider (APP: CallPollerService → CallResultPoller, CallPollerEnsurer)
-    webhook.py                   # WebhookProvider (APP: WebhookResultStore/Writer/Consumer — Redis injected from libs)
+    call_poller.py               # CallPollerProvider (APP: CallPollerService → CallPollerEnsurer)
     trainee_session.py           # TraineeSessionProvider (APP: RedisTraineeSession)
     call_state.py                # CallStateProvider (APP: RedisCallState)
+    trainee_card.py              # TraineeCardProvider (REQUEST: TraineeCardService → CardDataFetcher)
     dev_load.py                  # DevLoadProvider (APP: DevLoadService)
   features/
     __init__.py                  # auto_discover() -> list[Router]
-    trainee/                     # Trainee private chat (Phase 14)
-      __init__.py                # setup() → Router + F.chat.type==PRIVATE + ManagerAccessMW + Dialog
-      states.py                  # ManagerSG (onboarding, batch_list, contact_card)
+    trainee/                     # Trainee private chat (Phase 44)
+      __init__.py                # setup() → Router + F.chat.type==PRIVATE + ManagerAccessMW + ContentFilter sub-router
+      callbacks.py               # TraineeAction(CallbackData, prefix="trainee") — all inline button actions
+      render.py                  # render_card(), render_batch_list(), _edit_or_send(), format_card_text(), build_card_keyboard()
       templates/
         __init__.py              # Re-exports AccessTemplates, BatchListTemplates, ContactCardTemplates, OnboardingTemplates
         access.py                # AccessTemplates — no_access, deactivated, text_only, start_blocked
-        batch_list.py            # BatchListTemplates — batch_header, batch_empty, status_icon, btn_new_batch
+        batch_list.py            # BatchListTemplates — batch_header, batch_empty, btn_new_batch
         contact_card.py          # ContactCardTemplates — contact_card, call results, call errors, buttons
-        onboarding.py            # OnboardingTemplates — help_instruction, btn_understood
-      types.py                   # BatchEntry(TypedDict) — typed FSM batch structure
+        onboarding.py            # OnboardingTemplates — help_instruction, ready_prompt, btn_understood
       handlers/
-        __init__.py              # register_all(router) — ПОРЯДОК ВАЖЕН: start_router ДО dialog
-        start.py                 # /start → dialog_manager.start() + call protection + batch persistence
-      dialog/
-        __init__.py              # create_dialog() → Dialog (2 windows)
-        windows/
-          onboarding.py          # onboarding window: instruction + "Понятно" button → switch to batch_list
-          batch_list.py          # batch list getter (BatchFetcher, ManagerRoleReader, WebhookResultConsumer) + BatchEntry
-          helpers.py             # find_batch_entry() + merge_webhook_results() — shared by batch_list and contact_card
-          contact_card.py        # contact card getter + _base_card() + widget constants
-          contact_card_actions.py # on_call/on_retry/on_cancel_call handlers (extracted from contact_card.py)
+        __init__.py              # register_all(router) — start → batch → card
+        start.py                 # /start → Redis reset + onboarding (two messages: instruction + "Understood" button)
+        batch.py                 # on_understood, on_back, on_new_batch — batch list callbacks
+        card.py                  # on_contact, on_call, on_retry — card callbacks + on_call_impl
     topic/                       # setup() -> Router with TopicAccessMiddleware + ContentFilterMiddleware(rules) + sub-routers
       states.py                  # TopicSG (waiting_csv, waiting_manager_id, waiting_passport_photo, waiting_pseudonym, waiting_email, waiting_password)
       callbacks.py               # TopicMenuCallback(CallbackData), ManagerActionCallback(CallbackData)

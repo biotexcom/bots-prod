@@ -3,13 +3,11 @@
 from aiogram import Bot
 from dishka import AnyOf, Provider, Scope, provide
 
+from call_bot.repositories.protocols import ContactByIdReader
+from call_bot.repositories.redis_call_state import RedisCallState
+from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.call_poller import CallPollerService
-from call_bot.services.protocols import (
-    CallHistoryReader,
-    CallPollerEnsurer,
-    CallResultPoller,
-    WebhookResultWriter,
-)
+from call_bot.services.protocols import CallHistoryReader, CallPollerEnsurer
 from libs.config import Settings
 
 
@@ -20,13 +18,17 @@ class CallPollerProvider(Provider):
     def call_poller(
         self,
         history: CallHistoryReader,
-        store: WebhookResultWriter,
+        call_state: RedisCallState,
+        reader: ContactByIdReader,
+        session: RedisTraineeSession,
         settings: Settings,
         bot: Bot,
-    ) -> AnyOf[CallPollerService, CallResultPoller, CallPollerEnsurer]:
+    ) -> AnyOf[CallPollerService, CallPollerEnsurer]:
         return CallPollerService(
             history=history,
-            store=store,
+            call_state=call_state,
+            reader=reader,
+            session=session,
             settings=settings,
             bot=bot,
         )

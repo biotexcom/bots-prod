@@ -7,16 +7,16 @@ from aiogram import Bot, Dispatcher
 from aiogram.fsm.storage.base import BaseStorage
 from aiogram.fsm.storage.redis import RedisStorage
 from aiogram.fsm.strategy import FSMStrategy
-from aiogram_dialog import setup_dialogs
 from dishka import make_async_container
 from dishka.integrations.aiogram import setup_dishka
 
-from call_bot.common.bg import set_bg_factory
 from call_bot.features import auto_discover
 from call_bot.prod.hooks import BotInfoHook, MenuMessageHook
 from call_bot.providers import get_all_providers
+from call_bot.repositories.protocols import ContactByIdReader
+from call_bot.repositories.redis_call_state import RedisCallState
+from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.dev_load import build_manager_seeds
-from call_bot.services.protocols import WebhookResultWriter
 from call_bot.webhook.server import create_webhook_app, run_webhook_server
 from libs.common.notify_error import format_error_message, notify_error_topic
 from libs.config import get_settings
@@ -32,7 +32,7 @@ def create_dp(
     storage: BaseStorage,
     notify: NotifyCallback | None = None,
 ) -> Dispatcher:
-    """Build Dispatcher with middleware and routers (no dialog setup)."""
+    """Build Dispatcher with middleware and routers."""
     dp = Dispatcher(
         storage=storage,
         fsm_strategy=FSMStrategy.USER_IN_TOPIC,
@@ -66,16 +66,19 @@ async def main() -> None:
         )
 
     dp = create_dp(storage=storage, notify=_notify_errors)
-    bg_factory = setup_dialogs(dp)
-    set_bg_factory(bg_factory)
     setup_dishka(container=container, router=dp, auto_inject=True)
 
-    result_store = await container.get(WebhookResultWriter)
+    # Get deps for webhook handler
+    call_state = await container.get(RedisCallState)
+    session = await container.get(RedisTraineeSession)
+    reader = await container.get(ContactByIdReader)
+
     webhook_app = create_webhook_app(
         webhook_secret=settings.call.unitalk_webhook_secret,
+        call_state=call_state,
+        session=session,
+        reader=reader,
         bot=bot,
-        bg_factory=bg_factory,
-        result_store=result_store,
         settings=settings,
     )
 
@@ -104,6 +107,11 @@ async def main() -> None:
 
     async def _on_startup(bot: Bot, **_: object) -> None:
         await lifecycle.startup(bot, settings)
+        # Restore pollers for calls that were in progress during restart
+        from call_bot.services.call_poller import CallPollerService
+
+        poller_service = await container.get(CallPollerService)
+        await poller_service.restore_active_pollers()
 
     async def _on_shutdown(bot: Bot, **_: object) -> None:
         await lifecycle.shutdown(bot, settings)

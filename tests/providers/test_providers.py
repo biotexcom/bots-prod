@@ -13,8 +13,7 @@ from call_bot.repositories.protocols import (
 )
 from call_bot.services.batch_service import BatchService
 from call_bot.services.import_service import ImportService
-from call_bot.services.protocols import BatchFetcher, CsvImporter, WebhookResultConsumer
-from call_bot.services.webhook_result_store import WebhookResultStore
+from call_bot.services.protocols import BatchFetcher, CsvImporter
 from libs.providers import get_libs_providers
 from libs.repositories.manager_repo import ManagerRepository
 from libs.repositories.protocols import (
@@ -28,7 +27,7 @@ class TestGetAllProviders:
     def test_returns_list(self) -> None:
         providers = get_all_providers()
         assert isinstance(providers, list)
-        assert len(providers) >= 7
+        assert len(providers) >= 11
 
     def test_all_are_provider_instances(self) -> None:
         from dishka import Provider
@@ -46,13 +45,15 @@ class TestGetAllProviders:
     def test_contains_expected_provider_types(self) -> None:
         from call_bot.providers.batch import BatchProvider
         from call_bot.providers.call_poller import CallPollerProvider
+        from call_bot.providers.call_state import CallStateProvider
         from call_bot.providers.contact import ContactProvider
         from call_bot.providers.dev_load import DevLoadProvider
         from call_bot.providers.import_ import ImportProvider
         from call_bot.providers.ocr import OcrProvider
         from call_bot.providers.storage import StorageProvider
+        from call_bot.providers.trainee_card import TraineeCardProvider
+        from call_bot.providers.trainee_session import TraineeSessionProvider
         from call_bot.providers.unitalk import UnitalkProvider
-        from call_bot.providers.webhook import WebhookProvider
 
         providers = get_all_providers()
         types = {type(p) for p in providers}
@@ -60,12 +61,14 @@ class TestGetAllProviders:
             ContactProvider,
             BatchProvider,
             CallPollerProvider,
+            CallStateProvider,
             DevLoadProvider,
             ImportProvider,
             OcrProvider,
             StorageProvider,
+            TraineeCardProvider,
+            TraineeSessionProvider,
             UnitalkProvider,
-            WebhookProvider,
         }
 
 
@@ -142,14 +145,6 @@ class TestProviderResolution:
         async with container() as request:
             importer = await request.get(CsvImporter)
             assert isinstance(importer, ImportService)
-        await container.close()
-
-    @pytest.mark.asyncio
-    async def test_provides_webhook_result_consumer_protocol(self) -> None:
-        container = make_async_container(*get_libs_providers(), *get_all_providers())
-        async with container() as request:
-            consumer = await request.get(WebhookResultConsumer)
-            assert isinstance(consumer, WebhookResultStore)
         await container.close()
 
     @pytest.mark.asyncio

@@ -165,6 +165,36 @@ class RedisCallState:
         )
 
     @stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)
+    async def get_batch_states(
+        self, telegram_id: int, contact_ids: list[int],
+    ) -> dict[int, ContactState]:
+        """Get call states for multiple contacts in a single hmget call."""
+        if not contact_ids:
+            return {}
+        key = self._call_key(telegram_id)
+        raw_values: list[str | None] = await self._redis.hmget(key, *[str(cid) for cid in contact_ids])  # type: ignore[misc]
+        result: dict[int, ContactState] = {}
+        for cid, raw in zip(contact_ids, raw_values, strict=True):
+            if raw is None:
+                result[cid] = ContactState()
+                continue
+            data = json.loads(raw)
+            result[cid] = ContactState(
+                result=CallResult(data["result"]) if data.get("result") else None,
+                seconds_talk=data.get("seconds_talk", 0),
+                started_at=data.get("started_at"),
+                phone=data.get("phone"),
+                before_call_error=(
+                    CallError(data["before_call_error"])
+                    if data.get("before_call_error")
+                    else None
+                ),
+                retry_count=data.get("retry_count", 0),
+            )
+        await self._redis.expire(key, _CALL_TTL)
+        return result
+
+    @stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)
     async def clear_calling(self, telegram_id: int, contact_id: int) -> None:
         """Clear calling state for a contact (cancel/timeout)."""
         existing = await self._get_raw(telegram_id, contact_id)

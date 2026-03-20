@@ -23,6 +23,8 @@ from call_bot.features.topic.handlers.trainee_list import (
 from libs.config import get_settings
 from libs.models.enums import ManagerRole
 from libs.models.manager import Manager
+from call_bot.repositories.redis_call_state import RedisCallState
+from call_bot.repositories.redis_session import RedisTraineeSession
 from libs.repositories.protocols import (
     ManagerActiveWriter,
     ManagerAuthChecker,
@@ -166,6 +168,8 @@ class MockHolder:
         self.manager_list = AsyncMock(spec=ManagerListReader)
         self.manager_writer = AsyncMock(spec=ManagerActiveWriter)
         self.storage = AsyncMock(spec=BaseStorage)
+        self.trainee_session = AsyncMock(spec=RedisTraineeSession)
+        self.call_state = AsyncMock(spec=RedisCallState)
         self.manager_auth.get_by_telegram_id.side_effect = lambda tid: (
             _make_owner() if tid == OWNER_TG_ID else None
         )
@@ -202,6 +206,14 @@ class _MockProvider(Provider):
     @provide
     def storage(self) -> BaseStorage:
         return self._holder.storage
+
+    @provide
+    def trainee_session(self) -> RedisTraineeSession:
+        return self._holder.trainee_session
+
+    @provide
+    def call_state(self) -> RedisCallState:
+        return self._holder.call_state
 
 
 @pytest.fixture
