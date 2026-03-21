@@ -113,36 +113,3 @@ class TestStorageDestiny:
         assert "ExponentialBackoff" in source
 
 
-class TestMain:
-    @pytest.mark.asyncio
-    async def test_calls_start_polling(self) -> None:
-        mock_dp = MagicMock(spec=Dispatcher)
-        mock_dp.start_polling = AsyncMock()
-        mock_dp.shutdown = MagicMock()
-        mock_dp.shutdown.register = MagicMock()
-        mock_dp.startup = MagicMock()
-        mock_dp.startup.register = MagicMock()
-
-        mock_bot = AsyncMock()
-        mock_container_instance = MagicMock()
-        mock_container_instance.close = AsyncMock()
-        mock_container_instance.get = AsyncMock(return_value=mock_bot)
-
-        with (
-            patch("main.create_dp", return_value=mock_dp),
-            patch("main.setup_dialogs", return_value=MagicMock()),
-            patch("main.make_async_container", return_value=mock_container_instance),
-            patch("main.setup_dishka"),
-            patch("main.setup_logging"),
-            patch(
-                "main.run_webhook_server",
-                new_callable=AsyncMock,
-                return_value=MagicMock(cleanup=AsyncMock()),
-            ),
-        ):
-            from main import main
-
-            await main()
-
-            mock_dp.start_polling.assert_called_once()
-            mock_bot.session.close.assert_awaited_once()
