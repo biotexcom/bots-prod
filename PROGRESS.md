@@ -215,3 +215,53 @@ trainee:calling:{telegram_id}     # String "1" — TTL 11min
 - Radon average A (2.26), bandit clean (0 medium/high), vulture clean (0 dead code)
 - Manual mutation analysis: 16 mutations across 3 files, all killed
 - Commit: 15ff88e
+
+## Phase 46: Sentry + notify_error Removal (626b5ea)
+**Date:** 2026-03-21
+**Goal:** Replace manual `notify_error_topic` error notification mechanism with Sentry SDK. Simplify error middleware, remove notification plumbing.
+### Deleted Files
+| File | Reason |
+|------|--------|
+| `libs/common/notify_error.py` | Sentry replaces manual Telegram notifications |
+| `tests/common/test_notify_error.py` | Tests for deleted file |
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `pyproject.toml` | Added `sentry-sdk>=2.0` dependency |
+| `libs/config.py` | Added `sentry_dsn: str` to `Settings`, `sentry_webhook_secret: str` to `CallBotConfig` |
+| `main.py` | Added `sentry_sdk.init()`, removed `_notify_errors` closure, removed `notify` param from `create_dp()` |
+| `call_bot/api/main.py` | Added `sentry_sdk.init()` in `create_app()` |
+| `libs/middleware/dispatcher/error_handler.py` | Removed `__slots__`, `__init__`, `_notify` field, `NotifyCallback` type. `except Exception` now just logs (Sentry captures) |
+| `libs/middleware/__init__.py` | Removed `NotifyCallback` type alias, removed `notify` param from `get_global_middleware()` |
+| `call_bot/services/call_poller.py` | Removed `_settings` dep (only used for `notify_error_topic`), removed `notify_error_topic` calls |
+| `call_bot/providers/call_poller.py` | Removed `Settings` from provider deps |
+| `call_bot/features/trainee/handlers/card.py` | Upgraded `logger.warning` → `logger.error` for infra errors (SIP_NOT_FOUND, API_DOWN) in `on_call_impl()`. Removed `notify_error_topic` calls from `on_call`/`on_retry` |
+| `call_bot/api/routes/unitalk.py` | Removed `notify_error_topic` import/call, removed `settings` from handler signature |
+| `tests/middleware/test_error_handler.py` | Replaced `TestErrorNotification` with `TestUnhandledError` (3 tests: swallow, log, log-none-user) |
+| `tests/services/test_call_poller.py` | Removed `_NOTIFY` patch, `_settings` from fixtures, renamed notify test |
+| `tests/api/test_unitalk.py` | Renamed notify test, removed `bot.send_message` assertions |
+### How It Works
+**Sentry integration:**
+1. `sentry_sdk.init(dsn=settings.sentry_dsn)` in both processes, guarded by `if settings.sentry_dsn:`
+2. Sentry auto-discovers `LoggingIntegration` (captures ERROR+ as events) and `FastApiIntegration`
+3. All `logger.exception()` calls → Sentry events automatically
+4. Card handler infra errors upgraded to `logger.error()` → also captured by Sentry
+**Error coverage after migration:**
+- TelegramErrorMiddleware: `logger.exception()` → Sentry (was: + notify callback)
+- CallPollerService: `logger.exception()` → Sentry (was: + notify_error_topic)
+- on_call_impl infra errors: `logger.error()` → Sentry (was: `logger.warning()` + notify_error_topic in caller)
+- Webhook store failure: `logger.exception()` → Sentry (was: + notify_error_topic)
+### Rules Updated
+| File | Change |
+|------|--------|
+| `.claude/rules/project-structure.md` | Removed `notify_error.py` entry |
+| `.claude/rules/error-handling.md` | Rules #2, #3, #8 — Sentry replaces notify_error_topic |
+| `.claude/rules/middleware.md` | Rules #11, #12, #13 — no notify callback |
+| `.claude/rules/main.md` | Added sentry_sdk.init() to boot order (step 3) |
+| `.claude/rules/dependency-injection.md` | Removed TelegramErrorMiddleware callback rule (#7) |
+| `.claude/rules/development-plan.md` | Phase 46 done, current → 47 |
+### Test Results
+- **14 files changed:** 87 insertions, 281 deletions (net -194 lines)
+- Affected tests: 179 passed (middleware + poller + API + trainee + models + common)
+- Ruff clean, mypy clean (0 new errors, 1 pre-existing scan arg-type)
+- Commits: 1f0686f → 626b5ea (8 commits)
