@@ -30,18 +30,9 @@ Read each in full. Then re-check the plan: report issues found, fix the plan, th
 - /clear between phases — previous phase context is noise for the next one
 ## Completed Phase Cleanup
 After a phase is done and committed: delete its description from this file. Keep only one-line reference with commit hash. Full details live in PROGRESS.md and `docs/plans/`.
-## Current Phase: 46
-Full phase history: `git log --oneline`. Completed phases: 17–45.
+## Current Phase: 47
+Full phase history: `git log --oneline`. Completed phases: 17–46.
 Phase 43 (Redis storage) complete — see `docs/plans/2026-03-20-phase43-redis-storage.md`.
 Phase 44 (Trainee handlers) complete — see `docs/plans/2026-03-20-phase44-trainee-handlers.md`.
 Phase 45 (FastAPI webhook) complete — see `docs/plans/2026-03-21-phase45-fastapi-webhook.md`.
-## Phase 46: Sentry + notify_error removal
-- Add `sentry_sdk.init()` to bot `main.py` and `call_bot/api/main.py`
-- Add `sentry_dsn` + `sentry_webhook_secret` to `libs/config.py` Settings
-- Simplify `libs/middleware/dispatcher/error_handler.py` — remove notify callback
-- Simplify `libs/middleware/__init__.py` — remove notify param from `get_global_middleware()`
-- Remove `_notify_errors` closure from `main.py`
-- Delete `libs/common/notify_error.py`
-- Remove notify_error_topic calls from `call_poller.py`, `contact_card_actions.py`
-- Delete `tests/common/test_notify_error.py`, update `tests/middleware/test_error_handler.py`
-- **Rules to update:** `project-structure.md` (notify_error removed), `error-handling.md` (Sentry replaces notify_error_topic), `middleware.md` (no notify callback), `main.md` (sentry_sdk.init)
+Phase 46 (Sentry + notify_error removal) complete — see `docs/plans/2026-03-21-phase46-sentry-notify-removal.md`.
