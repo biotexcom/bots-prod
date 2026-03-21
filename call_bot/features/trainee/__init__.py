@@ -1,11 +1,15 @@
 """Trainee feature — private chat with access control and callback handlers."""
 
-from aiogram import F, Router
+import structlog
+from aiogram import Dispatcher, F, Router
 from aiogram.enums import ChatType
+from dishka import AsyncContainer
 
 from call_bot.features.trainee.handlers import register_all
 from call_bot.features.trainee.templates import AccessTemplates
 from libs.middleware.feature.manager_access import ManagerAccessMiddleware
+
+logger = structlog.get_logger(__name__)
 
 
 def setup() -> Router:
@@ -34,5 +38,16 @@ def setup() -> Router:
 
     # Handlers: start (no content filter), batch + card (with content filter)
     register_all(router)
+
+    # --- Lifecycle ---
+    @router.startup()
+    async def on_startup(**kwargs: object) -> None:
+        from call_bot.services.call_poller import CallPollerService
+
+        dispatcher: Dispatcher = kwargs["dispatcher"]  # type: ignore[assignment]
+        container: AsyncContainer = dispatcher["dishka_container"]
+        poller = await container.get(CallPollerService)
+        await poller.restore_active_pollers()
+        logger.info("trainee_startup_complete")
 
     return router
