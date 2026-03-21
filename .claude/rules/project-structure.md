@@ -11,7 +11,6 @@ libs/
   bot_info.py                    # BotDescriptionTemplates + setup_bot_info() — bot profile at startup
   common/
     __init__.py
-    notify_error.py              # notify_error_topic(bot, chat_id, thread_id, text) + format_error_message() — primitives, no Settings
     schedule_delete.py           # fire-and-forget message deletion
     message_tracker.py           # FSMMessageTracker — bulk + named message ID tracking
   ocr/                           # OCR pipeline (Phase 30)

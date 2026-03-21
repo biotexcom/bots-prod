@@ -22,22 +22,19 @@ Each with `message` (human-readable). Add `details` dict for context when needed
 ### 2. Handler error matrix (CRITICAL)
 Every `except` in a handler must follow this matrix:
 
-| Notify owner? | User continues? | Context | Pattern |
-|---|---|---|---|
-| No | Yes | any | `except SpecificError: reply → return` (user error) |
-| Yes | No | any | Don't catch — `TelegramErrorMiddleware` handles |
-| Yes | Yes | regular handler | `except SpecificError: reply → raise` (middleware notifies) |
-| Yes | Yes | dialog on_click / webhook | `reply + notify_error_topic() → return` (see rule #3) |
+| Notify owner? | User continues? | Pattern |
+|---|---|---|
+| No | Yes | `except SpecificError: reply → return` (user error) |
+| Yes | No | Don't catch — `TelegramErrorMiddleware` handles, Sentry captures |
+| Yes | Yes | `except SpecificError: reply → logger.error() → return` |
 - **User errors** (`OcrExtractionError`, `WrongPhoneError`, `BatchExhaustedError`) — catch, reply, return. No re-raise
-- **Infra errors in regular handlers** (`OcrApiError`) — catch, reply, **raise**. Middleware sends traceback to error topic
-- **Infra errors in dialog on_click** (`SipNotFoundError`, `UnitalkError`) — catch, reply, call `notify_error_topic()` directly, **return**. See rule #3
+- **Infra errors** (`OcrApiError`, `SipNotFoundError`, `UnitalkError`) — catch, reply, `logger.error()` (Sentry captures). In regular handlers: also re-raise for middleware
 - **Bugs** (`TypeError`, `KeyError`, etc.) — never catch. Middleware handles automatically
-### 3. Shared `notify_error_topic()` (CRITICAL)
-`libs/common/notify_error.py` — `notify_error_topic(bot, chat_id, thread_id, error_text)` accepts primitives (no Settings). Used when middleware can't reach:
-- **aiogram-dialog on_click** — `raise` after `switch_to()` breaks dialog redraw (card won't re-render, user sees nothing). Instead: write error to state → `switch_to` → `notify_error_topic()` → `return`
-- **aiohttp webhook handlers** — outside aiogram middleware scope, `TelegramErrorMiddleware` doesn't run. Call `notify_error_topic()` directly from `except` block
-- **`TelegramErrorMiddleware`** itself — uses the same shared function internally
-Never duplicate `_notify_error_topic()` locally in handlers — import from `libs.common.notify_error`
+### 3. Sentry error monitoring (CRITICAL)
+`sentry_sdk.init(dsn=settings.sentry_dsn)` in both bot `main.py` and `call_bot/api/main.py`. Sentry auto-discovers `LoggingIntegration` (captures `logger.exception`/`logger.error` as Sentry events) and `FastApiIntegration`. No manual notification needed — just `logger.exception()` for unexpected errors, `logger.error()` for infra errors that should alert.
+- **TelegramErrorMiddleware** — catches unhandled exceptions, `logger.exception()` → Sentry captures
+- **Poller / webhook errors** — `logger.exception()` → Sentry captures
+- **Card handler infra errors** (SIP_NOT_FOUND, API_DOWN) — `logger.error()` in `on_call_impl()` → Sentry captures
 ### 4. Retry with backoff for ALL external I/O (CRITICAL)
 Every call that leaves the process MUST have retry. No exceptions. Three categories:
 - **Supabase (repos)** — `@stamina.retry(on=(httpx.ConnectError, httpx.TimeoutException), attempts=3, timeout=10)` on every repo method
@@ -55,6 +52,6 @@ When a primary data source or service is unavailable, fall back to an alternativ
 ### 7. Async error safety
 Never fire-and-forget `asyncio.create_task()`. Unhandled exceptions in tasks are silently lost. Always `await` the task or attach `add_done_callback` to handle errors.
 ### 8. Background poller error handling
-Poller runs outside middleware scope (like webhook handler). Errors in `get_call_history()` → `notify_error_topic()` + `continue` (keep polling). Errors in `store_result()` → retried by `@stamina.retry`. `CancelledError` → re-raised cleanly (task ends). `bg.update()` errors → logged, not fatal (card redraws on next getter call)
-- Poller exits by timeout after `_MAX_POLL_DURATION` (600s) — logs `poll_timeout`, sends `notify_error_topic()`, returns
+Poller runs outside middleware scope. Errors in `get_call_history()` → `logger.exception()` + `continue` (keep polling, Sentry captures). Errors in `store_result()` → retried by `@stamina.retry`. `CancelledError` → re-raised cleanly (task ends)
+- Poller exits by timeout after `_MAX_POLL_DURATION` (600s) — logs `poll_timeout`, writes FAIL, returns
 - Poller checks Redis (`has_result()`) before each `get_call_history()` call — if webhook delivered, logs `poll_webhook_delivered`, returns
