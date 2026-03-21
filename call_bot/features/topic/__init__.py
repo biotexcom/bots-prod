@@ -1,8 +1,12 @@
 """Topic feature — owner menu in forum topic."""
 
-from aiogram import Router
+import structlog
+from aiogram import Bot, Router
+from aiogram.exceptions import TelegramAPIError
 
 from call_bot.features.topic.handlers import register_all
+from call_bot.features.topic.provide_menu import provide_menu
+from libs.bot_info import setup_bot_info
 from call_bot.features.topic.states import TopicSG
 from call_bot.features.topic.templates import (
     GetEmailTemplates,
@@ -17,6 +21,8 @@ from libs.config import get_settings
 from libs.middleware import ContentFilterMiddleware, ContentRule
 from libs.middleware.feature.topic_access import TopicAccessMiddleware
 from libs.models.enums import ManagerRole
+
+logger = structlog.get_logger(__name__)
 
 
 def setup() -> Router:
@@ -63,4 +69,28 @@ def setup() -> Router:
     router.message.outer_middleware(content_mw)
 
     register_all(router)
+
+    # --- Lifecycle ---
+    menu_msg_id: int | None = None
+
+    @router.startup()
+    async def on_startup(bot: Bot, **_: object) -> None:
+        nonlocal menu_msg_id
+        await setup_bot_info(bot)
+        logger.info("bot_info_set")
+        menu_msg_id = await provide_menu(bot)
+        logger.info("topic_startup_complete", menu_msg_id=menu_msg_id)
+
+    @router.shutdown()
+    async def on_shutdown(bot: Bot, **_: object) -> None:
+        if not menu_msg_id or not settings.call.topic_group_id:
+            return
+        try:
+            await bot.delete_message(settings.call.topic_group_id, menu_msg_id)
+            logger.info("menu_message_deleted", msg_id=menu_msg_id)
+        except TelegramAPIError:
+            logger.debug("menu_message_delete_failed", msg_id=menu_msg_id)
+        except Exception:
+            logger.exception("topic_shutdown_error")
+
     return router
