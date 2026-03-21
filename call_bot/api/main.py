@@ -23,7 +23,20 @@ logger = structlog.get_logger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     logger.info("api_starting")
+    settings = app.state.settings
+    if settings.debug and settings.call.ngrok_auth_token:
+        from call_bot.ngrok_tunnel import start_tunnel
+
+        start_tunnel(
+            port=settings.call.webhook_port,
+            auth_token=settings.call.ngrok_auth_token,
+            domain=settings.call.ngrok_domain,
+        )
     yield
+    if settings.debug and settings.call.ngrok_auth_token:
+        from call_bot.ngrok_tunnel import stop_tunnel
+
+        stop_tunnel()
     await app.state.dishka_container.close()
     logger.info("api_stopped")
 
@@ -34,6 +47,7 @@ def create_app() -> FastAPI:
     setup_logging(json_logs=not settings.debug)
 
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None)
+    app.state.settings = settings
     app.include_router(unitalk.router)
     app.include_router(health.router)
 

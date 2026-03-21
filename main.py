@@ -76,17 +76,6 @@ async def main() -> None:
         lifecycle.register(DevRedisHook(storage))
         lifecycle.register(DevSeedHook(container, seeds))
 
-    if settings.debug and settings.call.ngrok_auth_token:
-        from call_bot.dev.hooks import NgrokHook
-
-        lifecycle.register(
-            NgrokHook(
-                port=settings.call.webhook_port,
-                auth_token=settings.call.ngrok_auth_token,
-                domain=settings.call.ngrok_domain,
-            )
-        )
-
     async def _on_startup(bot: Bot, **_: object) -> None:
         await lifecycle.startup(bot, settings)
         from call_bot.services.call_poller import CallPollerService
