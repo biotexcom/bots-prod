@@ -11,12 +11,7 @@ Full development plan: `call-bot-architecture-plan.md`. Phase tracker: `.claude/
 Implementation plans: `docs/plans/YYYY-MM-DD-<feature-name>.md` — write before each phase.
 
 ## Plan quality checklist (MANDATORY before writing code)
-Before writing any implementation plan (`docs/plans/`), read these global skills FIRST:
-- `~/.claude/skills/python-design-patterns/SKILL.md` — patterns, SOLID, no unnecessary abstractions
-- `~/.claude/skills/python-performance/SKILL.md` — optimal data structures, no O(n²), lazy vs eager, caching
-- `~/.claude/skills/supabase-postgres-best-practices/SKILL.md` — indexes, query patterns, data types, N+1
-
-Then write the plan applying this knowledge. The plan must produce optimized code from the start. Skipping is **not allowed**.
+See `development-plan.md` for full checklist. Read ALL global skills in full (not summaries) before writing the plan. After writing — review plan against remaining skills. 1M context fits everything.
 
 ## Post-work command sequence
 

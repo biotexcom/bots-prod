@@ -1,21 +1,40 @@
 # Development Plan — Status Tracker
 ## Rule: Phase ↔ Rules sync (MANDATORY)
 When adding a new phase, specify which `.claude/rules/*.md` and `CLAUDE.md` sections need updating after implementation. List exact files and what changes. This ensures rules always match the current code.
+## Plan Quality Checklist (MANDATORY)
+Before writing any implementation plan (`docs/plans/`), read these global skills FIRST:
+- `~/.claude/skills/python-design-patterns/SKILL.md` — patterns, SOLID, no God classes, no unnecessary abstractions
+- `~/.claude/skills/python-performance/SKILL.md` — optimal data structures, no O(n²), lazy vs eager, caching
+- `~/.claude/skills/supabase-postgres-best-practices/SKILL.md` — indexes on WHERE/JOIN/FK, data types, N+1, keyset pagination
+- `~/.claude/skills/python-layered-architecture/SKILL.md` — layer violations, wrong imports direction, misplaced logic
+- `~/.claude/skills/python-idioms/SKILL.md` — anti-patterns (mutable defaults, bare except, range(len)), modern syntax
+- `~/.claude/skills/async-python-patterns/SKILL.md` — fire-and-forget tasks, blocking calls in async, missing cancellation
+- `~/.claude/skills/error-handling-patterns/SKILL.md` — bare except, swallowed errors, missing validation at boundaries
+Read each SKILL.md **in full** (including all references/), not just the summary. 1M context allows this. Skipping is **not allowed**.
+Then write the plan applying this knowledge.
+## Plan Review (MANDATORY — after writing plan, before implementation)
+After the plan is written, read ALL remaining global skills and review the plan against them:
+- `~/.claude/skills/structured-logging/SKILL.md` — missing log statements, wrong log levels, PII in logs
+- `~/.claude/skills/tighten-types/SKILL.md` — loose types, missing annotations, Any usage
+- `~/.claude/skills/try-except/SKILL.md` — broad except, by-catch risk, swallowed errors
+- `~/.claude/skills/pre-mortem/SKILL.md` — fragile spots, implicit assumptions, likely failures
+- `~/.claude/skills/python-testing-strategies/SKILL.md` — missing test cases, wrong test type
+- `~/.claude/skills/test-quality/SKILL.md` — untested edge cases, mutation gaps
+Read each in full. Then re-check the plan: report issues found, fix the plan, then proceed to implementation.
+## Workflow
+- One phase = plan + review + implement in same session (1M context fits all)
+- Plan checklist BEFORE writing plan (see above)
+- Plan review AFTER writing plan, BEFORE implementation (see above)
+- Full cycle after phase: /lint → /test → /test-quality → /audit → /commit → /progress
+- Minimal cycle for small fixes: /lint → /test → /commit
+- /clear between phases — previous phase context is noise for the next one
+## Completed Phase Cleanup
+After a phase is done and committed: delete its description from this file. Keep only one-line reference with commit hash. Full details live in PROGRESS.md and `docs/plans/`.
 ## Current Phase: 46
 Full phase history: `git log --oneline`. Completed phases: 17–45.
-Monorepo libs/ extraction (Phases 38–42) complete — see `docs/plans/2026-03-13-monorepo-libs-extraction.md`.
-Trainee refactor plan: `docs/refactor-trainee-card.md` (reviewed against all global skills 2026-03-20).
 Phase 43 (Redis storage) complete — see `docs/plans/2026-03-20-phase43-redis-storage.md`.
 Phase 44 (Trainee handlers) complete — see `docs/plans/2026-03-20-phase44-trainee-handlers.md`.
 Phase 45 (FastAPI webhook) complete — see `docs/plans/2026-03-21-phase45-fastapi-webhook.md`.
-## Phase 45: FastAPI webhook service (DONE)
-- Create `call_bot/api/` — main.py, routes/unitalk.py, routes/sentry_alert.py, routes/health.py, Dockerfile
-- Create `call_bot/models/unitalk.py` — CallEndPayload, CallData, HistoryCallEntry
-- Move `call_bot/models/import_result.py` from `services/results.py`
-- Delete `call_bot/webhook/` (aiohttp server)
-- Update `main.py` — remove webhook server
-- Rewrite webhook tests → FastAPI TestClient
-- **Rules to update:** `project-structure.md` (webhook/ → api/), `main.md` (remove webhook server)
 ## Phase 46: Sentry + notify_error removal
 - Add `sentry_sdk.init()` to bot `main.py` and `call_bot/api/main.py`
 - Add `sentry_dsn` + `sentry_webhook_secret` to `libs/config.py` Settings
@@ -26,19 +45,3 @@ Phase 45 (FastAPI webhook) complete — see `docs/plans/2026-03-21-phase45-fasta
 - Remove notify_error_topic calls from `call_poller.py`, `contact_card_actions.py`
 - Delete `tests/common/test_notify_error.py`, update `tests/middleware/test_error_handler.py`
 - **Rules to update:** `project-structure.md` (notify_error removed), `error-handling.md` (Sentry replaces notify_error_topic), `middleware.md` (no notify callback), `main.md` (sentry_sdk.init)
-## Plan Quality Checklist (MANDATORY)
-Before writing any implementation plan (`docs/plans/`), read these global skills FIRST:
-- `~/.claude/skills/python-design-patterns/SKILL.md` — patterns, SOLID, no God classes, no unnecessary abstractions
-- `~/.claude/skills/python-performance/SKILL.md` — optimal data structures, no O(n²), lazy vs eager, caching
-- `~/.claude/skills/supabase-postgres-best-practices/SKILL.md` — indexes on WHERE/JOIN/FK, data types, N+1, keyset pagination
-- `~/.claude/skills/python-layered-architecture/SKILL.md` — layer violations, wrong imports direction, misplaced logic
-- `~/.claude/skills/python-idioms/SKILL.md` — anti-patterns (mutable defaults, bare except, range(len)), modern syntax
-- `~/.claude/skills/async-python-patterns/SKILL.md` — fire-and-forget tasks, blocking calls in async, missing cancellation
-- `~/.claude/skills/error-handling-patterns/SKILL.md` — bare except, swallowed errors, missing validation at boundaries
-Then write the plan applying this knowledge. Skipping is **not allowed**.
-## Workflow
-- One phase = plan + implement in same session (1M context fits both)
-- Plan checklist BEFORE writing code (see above)
-- Full cycle after phase: /lint → /test → /test-quality → /audit → /commit → /progress
-- Minimal cycle for small fixes: /lint → /test → /commit
-- /clear between phases — previous phase context is noise for the next one
