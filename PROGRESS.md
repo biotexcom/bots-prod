@@ -3,92 +3,7 @@
 
 *(Phases 25–37 archived — see git history: 06308af, db769d6, ee5cf38, c19e88e, 8de7379, 83b7563, 36aae96, bced9b0, 79e84eb, d532176, b98c984, a50fb05, d218e91, 3bc238c, 8600980, 0e34b49, 1a5a943)*
 
-*(Phases 38–41 archived — see git history: 7be2bb0, 67a2019, Phase 40, eb7f6b3)*
-
-
-## Phase 42: Middleware Extraction to libs/ (f3c68f8)
-**Date:** 2026-03-20
-**Goal:** Parameterize and move all middleware to `libs/middleware/` with subdirectories (dispatcher/, feature/, dialog/). Remove all `call_bot/` imports from `libs/`. After this phase, `libs/` is fully self-contained.
-### Created Files
-| File | Purpose |
-|------|---------|
-| `libs/common/notify_error.py` | `format_error_message(exc, user_id) -> str` + `notify_error_topic(bot, chat_id, thread_id, error_text)` — new signature accepts primitives instead of `Settings` object. Eliminates `libs → call_bot` config dependency |
-| `libs/middleware/dispatcher/__init__.py` | Package init |
-| `libs/middleware/dispatcher/error_handler.py` | `TelegramErrorMiddleware(notify: NotifyCallback \| None)` — accepts `NotifyCallback` instead of resolving `Settings` from Dishka container. Handles `TelegramRetryAfter` (sleep+retry), `TelegramBadRequest` ("not modified" → swallow), `TelegramForbiddenError` (swallow), unhandled `Exception` (log + notify callback) |
-| `libs/middleware/dispatcher/lang.py` | `LangMiddleware(supported: frozenset[str], default: str)` — parameterized language detection. Iterates `supported` set matching `code.startswith(s)`, falls back to `default`. Sets `_lang_var` ContextVar, resets in `finally` |
-| `libs/middleware/dispatcher/logging_context.py` | `LoggingContextMiddleware` — pure move from `call_bot/`, binds `user_id`/`update_type` to structlog contextvars |
-| `libs/middleware/dialog/__init__.py` | Package init |
-| `libs/middleware/dialog/content_filter.py` | `ContentFilterMiddleware` — moved from `libs/middleware/content_filter.py` into `dialog/` subdirectory. Zero code changes |
-| `libs/middleware/feature/__init__.py` | Package init |
-| `libs/middleware/feature/topic_access.py` | `TopicAccessMiddleware(group_id: int, thread_id: int, allowed_roles: frozenset[ManagerRole], no_access_text: TextFactory)` — constructor params replace `get_settings()` call and hardcoded `== ManagerRole.OWNER`. Uses `role in self._allowed_roles` for flexible role check. `TextFactory = Callable[[], str]` for bilingual text (evaluated at request time) |
-| `libs/middleware/feature/manager_access.py` | `ManagerAccessMiddleware(no_access_text: TextFactory, deactivated_text: TextFactory, allowed_roles: frozenset \| None, data_key: str)` — `TextFactory` callables for bilingual denial texts, `allowed_roles=None` means any role passes, `data_key` configures where manager is stored in `data[]`. New role check: `if self._allowed_roles is not None and manager.role not in self._allowed_roles` |
-### Deleted Files
-| File | Reason |
-|------|--------|
-| `call_bot/common/notify_error.py` | Moved to `libs/common/notify_error.py` with new signature |
-| `call_bot/middleware/__init__.py` | `get_global_middleware()` moved to `libs/middleware/__init__.py` |
-| `call_bot/middleware/error_handler.py` | Moved to `libs/middleware/dispatcher/` with callback pattern |
-| `call_bot/middleware/lang.py` | Moved to `libs/middleware/dispatcher/` with parameterization |
-| `call_bot/middleware/logging_context.py` | Moved to `libs/middleware/dispatcher/` (pure move) |
-| `call_bot/features/topic/middleware/` | Entire directory deleted — `TopicAccessMiddleware` moved to `libs/middleware/feature/` |
-| `call_bot/features/trainee/middleware/` | Entire directory deleted — `ManagerAccessMiddleware` moved to `libs/middleware/feature/` |
-| `libs/middleware/content_filter.py` | Moved to `libs/middleware/dialog/content_filter.py` |
-### Changed Files
-| File | What changed |
-|------|-------------|
-| `libs/middleware/__init__.py` | Full rewrite: `get_global_middleware(notify: NotifyCallback \| None)` accepts callback param. Re-exports `ContentFilterMiddleware`, `ContentRule`, `TelegramErrorMiddleware`, `LangMiddleware`, `LoggingContextMiddleware`, `NotifyCallback`. `NotifyCallback = Callable[[Bot, Exception, int \| None], Awaitable[None]]` type alias |
-| `main.py` | Added `_notify_errors` closure (captures `settings`): `format_error_message(exc, user_id)` → `notify_error_topic(bot, chat_id, thread_id, text)`. `create_dp()` gains `notify: NotifyCallback \| None` param. Imports from `libs.middleware` instead of `call_bot.middleware` |
-| `call_bot/features/topic/__init__.py` | `setup()` now calls `get_settings()`, asserts `topic_group_id`/`topic_thread_id` not None, constructs `TopicAccessMiddleware(group_id=..., thread_id=..., allowed_roles=frozenset({ManagerRole.OWNER}), no_access_text=MenuTemplates.no_access)`. Same instance shared between message + callback_query |
-| `call_bot/features/trainee/__init__.py` | `setup()` constructs `ManagerAccessMiddleware(no_access_text=AccessTemplates.no_access, deactivated_text=AccessTemplates.deactivated, data_key="trainee")`. Same instance shared |
-| `call_bot/webhook/unitalk.py` | Import: `libs.common.notify_error`. Call: `notify_error_topic(bot, settings.call.topic_group_id, settings.call.error_topic_id, text)` |
-| `call_bot/services/call_poller.py` | Import: `libs.common.notify_error`. Both `notify_error_topic` calls pass `self._settings.call.topic_group_id`/`error_topic_id` as separate args |
-| `call_bot/features/trainee/dialog/windows/contact_card_actions.py` | Import: `libs.common.notify_error`. `notify_error_topic` call passes `settings.call.topic_group_id`/`error_topic_id` |
-### Changed Tests
-| File | What changed |
-|------|-------------|
-| `tests/common/test_notify_error.py` | Removed `Settings`/`CallBotConfig` construction — pass `chat_id`/`thread_id` primitives directly. 5 tests |
-| `tests/middleware/test_error_handler.py` | Removed `Settings`/`CallBotConfig`/`dishka_container`. Middleware constructed with `notify=AsyncMock()`. Assertions check callback invocation. 8 tests |
-| `tests/middleware/test_lang.py` | Import only: `libs.middleware.dispatcher.lang` |
-| `tests/middleware/test_logging_context.py` | Import only: `libs.middleware.dispatcher.logging_context` |
-| `tests/middleware/test_middleware_discovery.py` | All imports from `libs.middleware.*` |
-| `tests/middleware/test_content_filter.py` | Patch path: `libs.middleware.dialog.content_filter.schedule_delete` |
-| `tests/features/manager/test_content_filter.py` | Same patch path update |
-| `tests/features/topic/test_topic_access.py` | Removed all `patch("...get_settings")`. Middleware constructed with params: `_make_mw()` factory. Patch: `libs.middleware.feature.topic_access.schedule_delete`. 7 tests |
-| `tests/features/manager/test_access_middleware.py` | Middleware constructed with `_make_mw()` factory (callables + data_key). 8 tests |
-| `tests/services/test_call_poller.py` | `mock_notify.call_args[0][2]` → `[0][3]` (4th positional arg after adding `chat_id`/`thread_id`) |
-### How It Works
-**A. Error notification decoupling:**
-1. `notify_error_topic(bot, chat_id, thread_id, text)` — accepts primitives, no `Settings` knowledge
-2. In `main.py`: `_notify_errors` closure captures `settings` at startup → passes `settings.call.topic_group_id`/`error_topic_id` to `notify_error_topic`
-3. `TelegramErrorMiddleware(notify=_notify_errors)` — callback injected at construction, no Dishka resolution needed
-**B. Middleware directory structure:**
-```
-libs/middleware/
-├── __init__.py              # get_global_middleware(notify) + re-exports
-├── dispatcher/              # Global middleware (error, logging, lang)
-├── feature/                 # Feature-scoped middleware (topic_access, manager_access)
-└── dialog/                  # Dialog-scoped middleware (content_filter)
-```
-**C. Parameterized feature middleware:**
-- `TopicAccessMiddleware` receives `group_id`/`thread_id`/`allowed_roles`/`no_access_text` at construction in `setup()`
-- `ManagerAccessMiddleware` receives `no_access_text`/`deactivated_text`/`allowed_roles`/`data_key` at construction
-- `TextFactory = Callable[[], str]` enables bilingual texts (evaluated per-request after `LangMiddleware` sets language)
-### Rules to Update
-| File | Change needed |
-|------|---------------|
-| `.claude/rules/middleware.md` | Update import paths to `libs.middleware.*`, add subdirectory structure, `get_global_middleware(notify)` param, LangMiddleware parameterization |
-| `.claude/rules/handlers.md` | Update middleware import paths for TopicAccessMiddleware and ManagerAccessMiddleware |
-| `.claude/rules/project-structure.md` | Update `libs/middleware/` with full subdirectory structure, remove `call_bot/middleware/`, `call_bot/features/*/middleware/`, move `notify_error.py` to `libs/common/` |
-| `.claude/rules/error-handling.md` | Update `notify_error_topic` signature and import path |
-| `.claude/rules/dependency-injection.md` | Note: `TelegramErrorMiddleware` uses callback, not Dishka `Settings` resolution |
-### Test Results
-- **795 tests pass** (0 new — pure refactoring, all existing tests updated for new paths/signatures)
-- Pre-existing `TextractClient` NameError in `libs/ocr/textract_service.py` causes OCR/provider/main tests to error (not related to this phase)
-- Ruff clean, mypy clean (1 assertion added for `int | None` narrowing)
-- Radon average A (4.5), bandit clean (0 medium/high), vulture clean
-- Manual mutation analysis: 14 mutations checked, all killed by existing tests
-- Zero `libs → call_bot` violations verified: `grep -r "from call_bot" libs/` = 0 results
-- Commit: f3c68f8
+*(Phases 38–42 archived — see git history: 7be2bb0, 67a2019, Phase 40, eb7f6b3, f3c68f8)*
 
 ## Phase 43: Redis Storage — RedisTraineeSession + RedisCallState (4e54e9c)
 **Date:** 2026-03-20
@@ -232,3 +147,71 @@ trainee:calling:{telegram_id}     # String "1" — TTL 11min
 - Models/repos/libs/middleware: 229 passed
 - Ruff clean, pre-existing TextractClient NameError in OCR (not Phase 44)
 - Commits: 0f6c7f9, 019013a
+
+## Phase 45: FastAPI Webhook Service (15ff88e)
+**Date:** 2026-03-21
+**Goal:** Replace aiohttp webhook server with FastAPI in a separate process. Move models to canonical locations. Fix webhook lang bug (uzbek trainee got russian card after webhook).
+### Created Files
+| File | Purpose |
+|------|---------|
+| `call_bot/api/__init__.py` | Package init |
+| `call_bot/api/main.py` | `create_app()` factory + `lifespan` context manager. Minimal Dishka container: `InfraProvider` + `CallState/TraineeSession/Contact/TraineeCard` providers + `FastapiProvider`. Run via `uvicorn call_bot.api.main:create_app --factory`. `docs_url=None, redoc_url=None` (internal service) |
+| `call_bot/api/routes/__init__.py` | Package init |
+| `call_bot/api/routes/health.py` | `GET /health` → `{"status": "ok"}` — liveness probe |
+| `call_bot/api/routes/unitalk.py` | `POST /webhook/unitalk` — CALL_END handler. `DishkaRoute` on router for auto-injection. `_verify_secret(request)` resolves `Settings` manually from `request.state.dishka_container` (Dishka only injects endpoints, not `Depends()` functions). `_parse_meta(meta)` → `(contact_id, telegram_id)` pure function. Handler: ignore non-CALL_END → parse meta → `set_result()` → `render_card()` with `lang` from `data.call_state.lang` |
+| `call_bot/models/import_result.py` | `ImportResult(frozen dataclass)` — moved from `services/results.py` |
+| `call_bot/models/unitalk.py` | `CallData`, `CallEndPayload`, `HistoryCallEntry` — moved from `webhook/models.py` |
+| `tests/api/__init__.py` | Package init |
+| `tests/api/test_app.py` | 2 tests: health returns 200, webhook route exists. `_MinimalProvider` with APP-scope mocks |
+| `tests/api/test_unitalk.py` | 17 tests: secret verification (3), call end processing (11), `_parse_meta` (4). `_MockProvider` wires mocked Dishka container. FastAPI `TestClient` (sync, httpx-based) |
+| `tests/models/test_unitalk_models.py` | 4 tests — moved from `tests/webhook/test_models.py`, import updated |
+### Deleted Files
+| File | Reason |
+|------|--------|
+| `call_bot/webhook/__init__.py` | Replaced by `call_bot/api/` |
+| `call_bot/webhook/models.py` | Moved to `call_bot/models/unitalk.py` |
+| `call_bot/webhook/unitalk.py` | Replaced by `call_bot/api/routes/unitalk.py` |
+| `call_bot/webhook/server.py` | Replaced by `call_bot/api/main.py` |
+| `call_bot/services/results.py` | Moved to `call_bot/models/import_result.py` |
+| `tests/webhook/` | Entire directory — replaced by `tests/api/` and `tests/models/test_unitalk_models.py` |
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `call_bot/models/call_state.py` | Added `lang: str = "ru"` field — trainee's language saved when calling, restored by webhook/poller for correct card rendering |
+| `call_bot/repositories/redis_call_state.py` | `set_calling()` gets `lang` param (default `"ru"`), saves to JSON blob. `set_result()`/`set_error()`/`prepare_retry()` preserve `lang` from existing blob via `existing.get("lang", "ru")`. `get_state()`/`get_batch_states()` read `lang` field |
+| `call_bot/features/trainee/handlers/card.py` | `on_call`/`on_retry`: capture `lang = _lang_var.get()` before `set_calling()`, pass `lang=lang` to persist trainee's language |
+| `call_bot/services/import_service.py` | Import: `call_bot.models.import_result` (was `services.results`) |
+| `call_bot/services/protocols.py` | Import: `call_bot.models.import_result` + `call_bot.models.unitalk` (was `services.results` + `webhook.models`) |
+| `call_bot/services/unitalk_service.py` | Import: `call_bot.models.unitalk` (was `webhook.models`) — both TYPE_CHECKING and runtime |
+| `main.py` | Removed: `create_webhook_app`/`run_webhook_server` imports, webhook dep resolution (`call_state`/`session`/`reader`), `webhook_runner` startup/shutdown. Bot now does polling only |
+| `pyproject.toml` | Added `fastapi>=0.115`, `uvicorn[standard]>=0.34` to dependencies |
+### How It Works
+**A. Separate processes:**
+- Bot: `python main.py` → `dp.start_polling(bot)` — handles Telegram updates only
+- API: `uvicorn call_bot.api.main:create_app --factory` — handles Unitalk webhooks
+- Both share Redis + Supabase via separate connections (same env vars)
+**B. Webhook lang fix:**
+1. Trainee clicks "Call" → `on_call` captures `_lang_var.get()` (set by `LangMiddleware`) → passes to `set_calling(lang=lang)` → saved in Redis JSON blob
+2. Webhook arrives → `card_fetcher.get_card_data()` → `get_state()` reads `lang` from blob → `_lang_var.set(data.call_state.lang)` → `render_card()` uses correct language
+3. Poller already had `lang` param via `ensure_polling()` — now `set_calling()` also stores it for webhook path
+**C. Dishka in FastAPI:**
+- `DishkaRoute` on `APIRouter` — auto-injects `FromDishka[Type]` in route handlers (no `@inject`)
+- `_verify_secret` uses `Depends()` — Dishka doesn't inject dependencies, only endpoints. Manual `request.state.dishka_container.get(Settings)` used instead
+- `FastapiProvider()` provides `Request` to Dishka's container middleware
+### Rules Updated
+| File | Change |
+|------|--------|
+| `.claude/rules/project-structure.md` | Removed `webhook/`, added `api/` with main.py + routes. Added `models/import_result.py` + `models/unitalk.py`. Removed `services/results.py` |
+| `.claude/rules/main.md` | Removed webhook server from boot/shutdown. Added "Webhook API (separate process)" section |
+| `.claude/rules/handlers.md` | Rule #13: updated from aiohttp to FastAPI with DishkaRoute, added lang from `data.call_state.lang` |
+| `.claude/rules/dependency-injection.md` | Added rule #14: FastAPI Dishka integration — `DishkaRoute`, `FastapiProvider`, manual container access in `Depends()` |
+| `.claude/rules/development-plan.md` | Phase 45 done, current → 46 |
+### Test Results
+- **37 files changed:** 1223 insertions, 397 deletions (net +826 lines)
+- API tests: 23 passed (17 unitalk handler + 2 app + 4 model)
+- Lang tests: 8 new (7 redis_call_state + 1 call_state model)
+- Full suite: 882 passed (4 pre-existing failures unchanged)
+- Ruff clean, mypy clean (0 new errors)
+- Radon average A (2.26), bandit clean (0 medium/high), vulture clean (0 dead code)
+- Manual mutation analysis: 16 mutations across 3 files, all killed
+- Commit: 15ff88e
