@@ -21,6 +21,9 @@ class CallBotConfig(BaseModel):
     topic_thread_id: int | None = None
     error_topic_id: int | None = None
 
+    # Sentry alert webhook (used by future Sentry → Telegram forwarding route)
+    sentry_webhook_secret: str = ""
+
     # Unitalk telephony API
     unitalk_api_url: str = ""
     unitalk_api_token: str = ""
@@ -68,6 +71,9 @@ class Settings(BaseSettings):
 
     # Redis (FSM storage + webhook results)
     redis_url: str = ""
+
+    # Sentry error monitoring
+    sentry_dsn: str = ""
 
     # Call-bot domain config
     call: CallBotConfig = CallBotConfig()
