@@ -30,9 +30,9 @@ Read each in full. Then re-check the plan: report issues found, fix the plan, th
 - /clear between phases — previous phase context is noise for the next one
 ## Completed Phase Cleanup
 After a phase is done and committed: delete its description from this file. Keep only one-line reference with commit hash. Full details live in PROGRESS.md and `docs/plans/`.
-## Current Phase: 47
-Full phase history: `git log --oneline`. Completed phases: 17–46.
-Phase 43 (Redis storage) complete — see `docs/plans/2026-03-20-phase43-redis-storage.md`.
+## Current Phase: 48
+Full phase history: `git log --oneline`. Completed phases: 17–47.
 Phase 44 (Trainee handlers) complete — see `docs/plans/2026-03-20-phase44-trainee-handlers.md`.
 Phase 45 (FastAPI webhook) complete — see `docs/plans/2026-03-21-phase45-fastapi-webhook.md`.
 Phase 46 (Sentry + notify_error removal) complete — see `docs/plans/2026-03-21-phase46-sentry-notify-removal.md`.
+Phase 47 (Lifecycle → Router Events) complete — see `docs/plans/2026-03-21-phase47-lifecycle-to-router-events.md`.

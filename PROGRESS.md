@@ -265,3 +265,56 @@ trainee:calling:{telegram_id}     # String "1" — TTL 11min
 - Affected tests: 179 passed (middleware + poller + API + trainee + models + common)
 - Ruff clean, mypy clean (0 new errors, 1 pre-existing scan arg-type)
 - Commits: 1f0686f → 626b5ea (8 commits)
+
+## Phase 47: Lifecycle → Router Events (b08c7e7)
+**Date:** 2026-03-21
+**Goal:** Replace `LifecycleManager` + hook classes with aiogram's built-in `router.startup()` / `router.shutdown()`. Each feature owns its lifecycle.
+### Created Files
+| File | Purpose |
+|------|---------|
+| `call_bot/dev_hooks.py` | `register_dev_hooks()` — dev startup/shutdown on dp (debug only) |
+| `tests/call_bot/test_dev_hooks.py` | 7 tests for dev hooks (register, flush, seed, cleanup, error resilience) |
+| `tests/features/topic/test_lifecycle.py` | 5 tests for topic startup/shutdown (bot_info, menu, delete, suppress, skip) |
+| `tests/features/trainee/test_lifecycle.py` | 1 test for trainee startup (restore pollers) |
+### Deleted Files
+| File | Reason |
+|------|--------|
+| `libs/lifecycle.py` | `LifecycleHook` + `LifecycleManager` replaced by router events |
+| `call_bot/prod/` | Entire package — logic moved to topic `router.startup()` |
+| `call_bot/dev/` | Entire package — replaced by `call_bot/dev_hooks.py` |
+| `tests/libs/test_lifecycle.py` | Tests for deleted LifecycleManager |
+| `tests/prod/` | Tests for deleted prod hooks |
+| `tests/dev/` | Tests for deleted dev hooks |
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `main.py` | Removed LifecycleManager, added `dp["dishka_container"]`, removed 7 imports, -33 lines |
+| `call_bot/features/topic/__init__.py` | Added `router.startup()` (setup_bot_info + provide_menu) and `router.shutdown()` (delete menu) |
+| `call_bot/features/trainee/__init__.py` | Added `router.startup()` (restore_active_pollers via dishka container) |
+| `tests/test_main.py` | Removed broken `TestMain` class (patched non-existent functions) |
+### How It Works
+**aiogram router lifecycle:**
+1. `dp.start_polling(bot)` → `emit_startup()` recursively through router tree
+2. Topic router: `setup_bot_info(bot)` + `provide_menu(bot)` → stores `menu_msg_id` via nonlocal
+3. Trainee router: `dispatcher["dishka_container"]` → `container.get(CallPollerService)` → `restore_active_pollers()`
+4. Dev hooks (if debug): `storage.redis.flushdb()` + `seed_managers()`
+5. On shutdown: topic deletes menu message, dev cleans up + flushes Redis
+**Key design decisions:**
+- `dp["dishka_container"] = container` — Dishka middleware only injects during update handling, not startup
+- Shutdown handlers wrap body in try/except — aiogram does not catch per-handler exceptions
+- NgrokHook intentionally not migrated — already in FastAPI lifespan since Phase 45
+- Redis flush now unconditional in debug (was: only if seeds existed)
+### Rules Updated
+| File | Change |
+|------|--------|
+| `.claude/rules/project-structure.md` | Removed `lifecycle.py`, `prod/`, `dev/`. Added `dev_hooks.py` |
+| `.claude/rules/main.md` | New boot order, feature lifecycle section |
+| `.claude/rules/handlers.md` | Feature lifecycle rule |
+| `.claude/rules/dependency-injection.md` | Container in startup handlers rule (#15) |
+| `.claude/rules/development-plan.md` | Phase 47 done, current → 48 |
+### Test Results
+- **12 files changed:** net -442 lines deleted (hooks + lifecycle), +352 lines added (new tests + router events)
+- New tests: 13 (7 dev_hooks + 5 topic lifecycle + 1 trainee lifecycle)
+- Full suite: 501 passed
+- Ruff clean, mypy clean (0 new errors)
+- Commits: 2d97f46 → b08c7e7 (7 commits)
