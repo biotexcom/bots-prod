@@ -3,6 +3,7 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+import sentry_sdk
 import structlog
 from dishka import make_async_container
 from dishka.integrations.fastapi import FastapiProvider, setup_dishka
@@ -45,6 +46,12 @@ def create_app() -> FastAPI:
     """App factory for ``uvicorn call_bot.api.main:create_app --factory``."""
     settings = get_settings()
     setup_logging(json_logs=not settings.debug)
+    if settings.sentry_dsn:
+        sentry_sdk.init(
+            dsn=settings.sentry_dsn,
+            environment="development" if settings.debug else "production",
+            send_default_pii=False,
+        )
 
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None)
     app.state.settings = settings

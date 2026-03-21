@@ -2,6 +2,8 @@
 
 import asyncio
 
+import sentry_sdk
+
 import structlog
 from aiogram import Bot, Dispatcher
 from aiogram.fsm.storage.base import BaseStorage
@@ -44,6 +46,12 @@ async def main() -> None:
     """Initialize and start the bot (polling only, webhook API is separate)."""
     settings = get_settings()
     setup_logging(json_logs=not settings.debug)
+    if settings.sentry_dsn:
+        sentry_sdk.init(
+            dsn=settings.sentry_dsn,
+            environment="development" if settings.debug else "production",
+            send_default_pii=False,
+        )
     logger.info("bot_starting")
 
     container = make_async_container(*get_libs_providers(), *get_all_providers())
