@@ -1,12 +1,11 @@
-"""Telegram error handling middleware — global error catch + notification."""
+"""Telegram error handling middleware — global error catch."""
 
 import asyncio
-import contextlib
 from collections.abc import Awaitable, Callable
 from typing import Any
 
 import structlog
-from aiogram import BaseMiddleware, Bot
+from aiogram import BaseMiddleware
 from aiogram.exceptions import (
     TelegramBadRequest,
     TelegramForbiddenError,
@@ -16,22 +15,15 @@ from aiogram.types import TelegramObject
 
 logger = structlog.get_logger(__name__)
 
-type NotifyCallback = Callable[[Bot, Exception, int | None], Awaitable[None]]
-
 
 class TelegramErrorMiddleware(BaseMiddleware):
-    """Global middleware: Telegram API errors + unhandled exception notification.
+    """Global middleware: Telegram API errors + unhandled exception logging.
 
     - TelegramRetryAfter: sleep + 1 retry, then re-raise.
     - TelegramBadRequest "message is not modified": swallow.
     - TelegramForbiddenError: log warning, swallow.
-    - Any other Exception: log, notify via callback, swallow (user sees no crash).
+    - Any other Exception: log via logger.exception (Sentry captures), swallow.
     """
-
-    __slots__ = ("_notify",)
-
-    def __init__(self, notify: NotifyCallback | None = None) -> None:
-        self._notify = notify
 
     async def __call__(
         self,
@@ -57,13 +49,8 @@ class TelegramErrorMiddleware(BaseMiddleware):
         except TelegramForbiddenError:
             logger.warning("telegram_user_blocked_bot")
             return None
-        except Exception as exc:
+        except Exception:
             user = data.get("event_from_user")
             user_id: int | None = user.id if user else None
             logger.exception("unhandled_error", user_id=user_id)
-            if self._notify:
-                bot: Bot | None = data.get("bot")
-                if bot:
-                    with contextlib.suppress(Exception):
-                        await self._notify(bot, exc, user_id)
             return None

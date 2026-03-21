@@ -143,30 +143,11 @@ class TestNormalFlow:
         handler.assert_awaited_once_with(event, data)
 
 
-class TestErrorNotification:
-    """Unhandled exceptions send error message via notify callback."""
+class TestUnhandledError:
+    """Unhandled exceptions are logged and swallowed (Sentry captures via logging)."""
 
     @pytest.mark.asyncio
-    async def test_sends_to_notify_callback(
-        self,
-        event: AsyncMock,
-    ) -> None:
-        notify = AsyncMock()
-        middleware = TelegramErrorMiddleware(notify=notify)
-        bot = AsyncMock()
-        data = {
-            "event_from_user": MagicMock(id=111),
-            "bot": bot,
-        }
-
-        exc = ValueError("something broke")
-        handler = AsyncMock(side_effect=exc)
-        await middleware(handler, event, data)
-
-        notify.assert_awaited_once_with(bot, exc, 111)
-
-    @pytest.mark.asyncio
-    async def test_no_notify_callback(
+    async def test_swallows_unhandled_exception(
         self,
         event: AsyncMock,
     ) -> None:
@@ -177,39 +158,40 @@ class TestErrorNotification:
         }
 
         handler = AsyncMock(side_effect=ValueError("broke"))
-        # Should not raise — no notify callback, just swallows
         result = await middleware(handler, event, data)
         assert result is None
 
     @pytest.mark.asyncio
-    async def test_notification_failure_does_not_crash(
+    async def test_logs_unhandled_error(
         self,
         event: AsyncMock,
     ) -> None:
-        notify = AsyncMock(side_effect=Exception("notify failed"))
-        middleware = TelegramErrorMiddleware(notify=notify)
-        data = {
-            "event_from_user": MagicMock(id=111),
-            "bot": AsyncMock(),
-        }
-
-        handler = AsyncMock(side_effect=ValueError("original error"))
-        # Should not raise -- notification failure is suppressed
-        await middleware(handler, event, data)
-
-    @pytest.mark.asyncio
-    async def test_swallows_exception_for_user(
-        self,
-        event: AsyncMock,
-    ) -> None:
-        """Unhandled exception is swallowed -- user sees no crash."""
+        """logger.exception is called for unhandled errors (Sentry captures via logging)."""
         middleware = TelegramErrorMiddleware()
         data = {
             "event_from_user": MagicMock(id=111),
             "bot": AsyncMock(),
         }
-
         handler = AsyncMock(side_effect=ValueError("unrelated"))
-        # Does NOT raise -- middleware swallows
-        result = await middleware(handler, event, data)
-        assert result is None
+
+        with patch("libs.middleware.dispatcher.error_handler.logger") as mock_logger:
+            await middleware(handler, event, data)
+            mock_logger.exception.assert_called_once_with(
+                "unhandled_error", user_id=111,
+            )
+
+    @pytest.mark.asyncio
+    async def test_logs_none_user_id_when_no_user(
+        self,
+        event: AsyncMock,
+    ) -> None:
+        """user_id is None when event_from_user is not in data."""
+        middleware = TelegramErrorMiddleware()
+        data: dict[str, object] = {"bot": AsyncMock()}
+        handler = AsyncMock(side_effect=ValueError("err"))
+
+        with patch("libs.middleware.dispatcher.error_handler.logger") as mock_logger:
+            await middleware(handler, event, data)
+            mock_logger.exception.assert_called_once_with(
+                "unhandled_error", user_id=None,
+            )
