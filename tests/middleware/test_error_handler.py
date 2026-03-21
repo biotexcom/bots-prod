@@ -166,7 +166,7 @@ class TestUnhandledError:
         self,
         event: AsyncMock,
     ) -> None:
-        """logger.exception is called for unhandled errors (Sentry captures via logging)."""
+        """logger.exception called for unhandled errors (Sentry captures)."""
         middleware = TelegramErrorMiddleware()
         data = {
             "event_from_user": MagicMock(id=111),
@@ -177,7 +177,8 @@ class TestUnhandledError:
         with patch("libs.middleware.dispatcher.error_handler.logger") as mock_logger:
             await middleware(handler, event, data)
             mock_logger.exception.assert_called_once_with(
-                "unhandled_error", user_id=111,
+                "unhandled_error",
+                user_id=111,
             )
 
     @pytest.mark.asyncio
@@ -193,5 +194,6 @@ class TestUnhandledError:
         with patch("libs.middleware.dispatcher.error_handler.logger") as mock_logger:
             await middleware(handler, event, data)
             mock_logger.exception.assert_called_once_with(
-                "unhandled_error", user_id=None,
+                "unhandled_error",
+                user_id=None,
             )

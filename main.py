@@ -3,7 +3,6 @@
 import asyncio
 
 import sentry_sdk
-
 import structlog
 from aiogram import Bot, Dispatcher
 from aiogram.fsm.storage.base import BaseStorage
