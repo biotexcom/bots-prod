@@ -7,7 +7,7 @@ Every new or changed code MUST have `structlog` logging. No code without logs. S
 Uses **Python 3.13+**. Use modern syntax: `X | None` instead of `Optional[X]`, `list[int]` instead of `List[int]`, PEP 695 generics (`class Foo[T]:`), `TypeIs`, `ReadOnly`, `type` statement.
 
 ## Architecture Plan
-Full development plan: `call-bot-architecture-plan.md`. Phase tracker: `.claude/rules/development-plan.md`.
+Phase tracker: `.claude/rules/development-plan.md`.
 Implementation plans: `docs/plans/YYYY-MM-DD-<feature-name>.md` — write before each phase.
 
 ## Plan quality checklist (MANDATORY before writing code)
