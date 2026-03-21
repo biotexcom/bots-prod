@@ -42,7 +42,9 @@ class RedisCallState:
 
     async def _get_raw(self, telegram_id: int, contact_id: int) -> dict[str, Any]:
         """Read raw JSON blob for a contact. Returns empty dict if missing."""
-        raw: str | None = await self._redis.hget(self._call_key(telegram_id), str(contact_id))  # type: ignore[misc]
+        raw: str | None = await self._redis.hget(
+            self._call_key(telegram_id), str(contact_id)
+        )  # type: ignore[misc]
         if raw is None:
             return {}
         return json.loads(raw)  # type: ignore[no-any-return]
@@ -75,6 +77,7 @@ class RedisCallState:
         contact_id: int,
         phone: str,
         started_at: float,
+        lang: str = "ru",
     ) -> None:
         """Mark a contact as being called. Preserves retry_count."""
         existing = await self._get_raw(telegram_id, contact_id)
@@ -85,6 +88,7 @@ class RedisCallState:
             "seconds_talk": 0,
             "before_call_error": None,
             "retry_count": existing.get("retry_count", 0),
+            "lang": lang,
         }
         await self._save_raw(telegram_id, contact_id, data, set_flag=True)
         logger.debug(
@@ -110,6 +114,7 @@ class RedisCallState:
             "seconds_talk": seconds_talk,
             "before_call_error": existing.get("before_call_error"),
             "retry_count": existing.get("retry_count", 0),
+            "lang": existing.get("lang", "ru"),
         }
         await self._save_raw(telegram_id, contact_id, data, clear_flag=True)
         logger.info(
@@ -135,6 +140,7 @@ class RedisCallState:
             "seconds_talk": 0,
             "before_call_error": error.value,
             "retry_count": existing.get("retry_count", 0),
+            "lang": existing.get("lang", "ru"),
         }
         await self._save_raw(telegram_id, contact_id, data, clear_flag=True)
         logger.info(
@@ -162,17 +168,22 @@ class RedisCallState:
                 else None
             ),
             retry_count=data.get("retry_count", 0),
+            lang=data.get("lang", "ru"),
         )
 
     @stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)
     async def get_batch_states(
-        self, telegram_id: int, contact_ids: list[int],
+        self,
+        telegram_id: int,
+        contact_ids: list[int],
     ) -> dict[int, ContactState]:
         """Get call states for multiple contacts in a single hmget call."""
         if not contact_ids:
             return {}
         key = self._call_key(telegram_id)
-        raw_values: list[str | None] = await self._redis.hmget(key, *[str(cid) for cid in contact_ids])  # type: ignore[misc]
+        raw_values: list[str | None] = await self._redis.hmget(
+            key, *[str(cid) for cid in contact_ids]
+        )  # type: ignore[misc]
         result: dict[int, ContactState] = {}
         for cid, raw in zip(contact_ids, raw_values, strict=True):
             if raw is None:
@@ -190,6 +201,7 @@ class RedisCallState:
                     else None
                 ),
                 retry_count=data.get("retry_count", 0),
+                lang=data.get("lang", "ru"),
             )
         await self._redis.expire(key, _CALL_TTL)
         return result
@@ -233,6 +245,7 @@ class RedisCallState:
             "seconds_talk": 0,
             "before_call_error": None,
             "retry_count": retry_count,
+            "lang": existing.get("lang", "ru"),
         }
         await self._save_raw(telegram_id, contact_id, data, clear_flag=True)
         logger.info(

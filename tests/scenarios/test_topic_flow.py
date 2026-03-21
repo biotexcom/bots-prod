@@ -15,11 +15,11 @@ from dishka.integrations.aiogram import setup_dishka
 
 from call_bot.errors import ImportValidationError
 from call_bot.features.topic import setup as setup_topic
-from call_bot.services.import_service import ImportService
+from call_bot.models.import_result import ImportResult
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
+from call_bot.services.import_service import ImportService
 from call_bot.services.protocols import CsvImporter, PassportRecognizer
-from call_bot.services.results import ImportResult
 from libs.config import Settings, get_settings
 from libs.models.enums import ManagerRole
 from libs.models.manager import Manager

@@ -1,13 +1,14 @@
 # Development Plan — Status Tracker
 ## Rule: Phase ↔ Rules sync (MANDATORY)
 When adding a new phase, specify which `.claude/rules/*.md` and `CLAUDE.md` sections need updating after implementation. List exact files and what changes. This ensures rules always match the current code.
-## Current Phase: 45
-Full phase history: `git log --oneline`. Completed phases: 17–44.
+## Current Phase: 46
+Full phase history: `git log --oneline`. Completed phases: 17–45.
 Monorepo libs/ extraction (Phases 38–42) complete — see `docs/plans/2026-03-13-monorepo-libs-extraction.md`.
 Trainee refactor plan: `docs/refactor-trainee-card.md` (reviewed against all global skills 2026-03-20).
 Phase 43 (Redis storage) complete — see `docs/plans/2026-03-20-phase43-redis-storage.md`.
 Phase 44 (Trainee handlers) complete — see `docs/plans/2026-03-20-phase44-trainee-handlers.md`.
-## Phase 45: FastAPI webhook service
+Phase 45 (FastAPI webhook) complete — see `docs/plans/2026-03-21-phase45-fastapi-webhook.md`.
+## Phase 45: FastAPI webhook service (DONE)
 - Create `call_bot/api/` — main.py, routes/unitalk.py, routes/sentry_alert.py, routes/health.py, Dockerfile
 - Create `call_bot/models/unitalk.py` — CallEndPayload, CallData, HistoryCallEntry
 - Move `call_bot/models/import_result.py` from `services/results.py`

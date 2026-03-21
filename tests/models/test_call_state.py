@@ -16,6 +16,7 @@ class TestContactStateDefaults:
         assert state.phone is None
         assert state.before_call_error is None
         assert state.retry_count == 0
+        assert state.lang == "ru"
 
     def test_with_result(self) -> None:
         state = ContactState(result=CallResult.ANSWER, seconds_talk=42)
@@ -34,6 +35,10 @@ class TestContactStateDefaults:
     def test_with_retry(self) -> None:
         state = ContactState(retry_count=1)
         assert state.retry_count == 1
+
+    def test_with_lang(self) -> None:
+        state = ContactState(lang="uz")
+        assert state.lang == "uz"
 
 
 class TestContactStateImmutability:

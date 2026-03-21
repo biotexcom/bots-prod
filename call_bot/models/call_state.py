@@ -25,3 +25,4 @@ class ContactState:
     phone: str | None = None
     before_call_error: CallError | None = None
     retry_count: int = 0
+    lang: str = "ru"

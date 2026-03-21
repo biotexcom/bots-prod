@@ -232,3 +232,49 @@ class TestTtl:
         ttl_call = await redis.ttl(f"trainee:call:{TID}")
         ttl_flag = await redis.ttl(f"trainee:calling:{TID}")
         assert ttl_flag < ttl_call
+
+
+class TestLangPreservation:
+    @pytest.mark.asyncio
+    async def test_set_calling_stores_lang(self, store: RedisCallState) -> None:
+        await store.set_calling(TID, CID, phone="+79001234567", started_at=1000.0, lang="uz")
+        state = await store.get_state(TID, CID)
+        assert state.lang == "uz"
+
+    @pytest.mark.asyncio
+    async def test_set_calling_defaults_to_ru(self, store: RedisCallState) -> None:
+        await store.set_calling(TID, CID, phone="+79001234567", started_at=1000.0)
+        state = await store.get_state(TID, CID)
+        assert state.lang == "ru"
+
+    @pytest.mark.asyncio
+    async def test_set_result_preserves_lang(self, store: RedisCallState) -> None:
+        await store.set_calling(TID, CID, phone="+79001234567", started_at=1000.0, lang="uz")
+        await store.set_result(TID, CID, result="ANSWER", seconds_talk=10)
+        state = await store.get_state(TID, CID)
+        assert state.lang == "uz"
+
+    @pytest.mark.asyncio
+    async def test_set_error_preserves_lang(self, store: RedisCallState) -> None:
+        await store.set_calling(TID, CID, phone="+79001234567", started_at=1000.0, lang="uz")
+        await store.set_error(TID, CID, error=CallError.SIP_NOT_FOUND)
+        state = await store.get_state(TID, CID)
+        assert state.lang == "uz"
+
+    @pytest.mark.asyncio
+    async def test_prepare_retry_preserves_lang(self, store: RedisCallState) -> None:
+        await store.set_calling(TID, CID, phone="+79001234567", started_at=1000.0, lang="uz")
+        await store.prepare_retry(TID, CID)
+        state = await store.get_state(TID, CID)
+        assert state.lang == "uz"
+
+    @pytest.mark.asyncio
+    async def test_get_state_default_lang(self, store: RedisCallState) -> None:
+        state = await store.get_state(TID, CID)
+        assert state.lang == "ru"
+
+    @pytest.mark.asyncio
+    async def test_get_batch_states_reads_lang(self, store: RedisCallState) -> None:
+        await store.set_calling(TID, CID, phone="+79001234567", started_at=1000.0, lang="uz")
+        states = await store.get_batch_states(TID, [CID])
+        assert states[CID].lang == "uz"

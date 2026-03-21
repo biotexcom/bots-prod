@@ -16,7 +16,7 @@ from call_bot.errors import (
 )
 
 if TYPE_CHECKING:
-    from call_bot.webhook.models import HistoryCallEntry
+    from call_bot.models.unitalk import HistoryCallEntry
 
 logger = structlog.get_logger(__name__)
 
@@ -142,7 +142,7 @@ class UnitalkService:
             UnitalkError: Non-retryable API error.
             httpx.HTTPStatusError: 5xx after retries exhausted.
         """
-        from call_bot.webhook.models import HistoryCallEntry
+        from call_bot.models.unitalk import HistoryCallEntry
 
         logger.info("unitalk_history_request", date_from=date_from)
 

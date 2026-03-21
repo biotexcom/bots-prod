@@ -1,7 +1,7 @@
 # Project Structure
 File map for the codebase. Update when adding new modules.
 ```
-main.py                          # Entry point: create_dp() + setup_dialogs() + webhook server + polling
+main.py                          # Entry point: create_dp() + polling (webhook API is separate process)
 libs/
   errors.py                      # BaseAppError → UserError / InfraError — shared base hierarchy
   lifecycle.py                   # LifecycleHook + LifecycleManager — startup/shutdown hooks
@@ -59,13 +59,14 @@ call_bot/
   common/active_pollers.py         # PollerInfo(NamedTuple) + register/unregister/cancel/get_active_pollers + poller_done_callback
   common/constants.py            # BATCH_SIZE, DB_SCHEMA
   models/contact.py              # Contact(BaseModel, frozen)
-  models/call_state.py           # ContactState(frozen dataclass) — complete call state per contact
+  models/call_state.py           # ContactState(frozen dataclass) — complete call state per contact (incl. lang)
   models/card_data.py            # CardData(frozen dataclass) — result of TraineeCardService for card rendering
   models/enums.py                # BloodType, CallResult, City, CesareanCount (call_bot-specific domain enums)
+  models/import_result.py        # ImportResult(frozen dataclass) — CSV import result
+  models/unitalk.py              # CallData, CallEndPayload, HistoryCallEntry — Unitalk API/webhook models
   ngrok_tunnel.py                # start_tunnel(), stop_tunnel() — ngrok for dev webhooks
   services/
     protocols.py                 # CallInitiator, BatchFetcher, CsvImporter, CallHistoryReader, CallPollerEnsurer, CardDataFetcher, PassportRecognizer
-    results.py                   # ImportResult (frozen dataclass)
     batch_service.py             # BatchService(ContactBatchReader) — get_batch(last_contact_id), calc_start_position()
     import_service.py            # ImportService(ContactPhoneChecker, ContactBulkWriter)
     unitalk_service.py           # UnitalkService(httpx.AsyncClient) — direct_call() + get_call_history()
@@ -138,9 +139,11 @@ call_bot/
         monitor.py               # monitor_router: on_pollers (active poller count + elapsed)
         trainee_list.py          # trainee_list_router: list/card/activate/deactivate + FSM cleanup
   templates/                      # (empty — lifecycle texts moved to libs/bot_info.py)
-  webhook/
-    __init__.py                  # empty
-    models.py                    # CallEndPayload, CallData (Pydantic) — Unitalk webhook JSON
-    unitalk.py                   # handle_call_end() — Unitalk CALL_END handler
-    server.py                    # create_webhook_app() + run_webhook_server() — aiohttp alongside polling
+  api/
+    __init__.py
+    main.py                      # create_app() factory + lifespan + Dishka container — run via uvicorn --factory
+    routes/
+      __init__.py
+      unitalk.py                 # POST /webhook/unitalk — CALL_END handler (DishkaRoute, _verify_secret, _parse_meta)
+      health.py                  # GET /health — liveness probe
 ```

@@ -14,11 +14,11 @@ from dishka import AnyOf, Provider, Scope, make_async_container, provide
 from dishka.integrations.aiogram import setup_dishka
 
 from call_bot.models.contact import Contact
+from call_bot.models.import_result import ImportResult
 from call_bot.repositories.protocols import ContactByIdReader
 from call_bot.services.batch_service import BatchService
 from call_bot.services.import_service import ImportService
 from call_bot.services.protocols import BatchFetcher, CsvImporter
-from call_bot.services.results import ImportResult
 from libs.config import get_settings
 from libs.models.enums import ManagerRole
 from libs.models.manager import Manager

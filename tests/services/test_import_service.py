@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from call_bot.errors import ImportValidationError
+from call_bot.models.import_result import ImportResult
 from call_bot.services.import_service import (
     ImportService,
     _decode,
@@ -12,7 +13,6 @@ from call_bot.services.import_service import (
     _sanitize,
     _validate_rows,
 )
-from call_bot.services.results import ImportResult
 
 
 class TestSanitize:

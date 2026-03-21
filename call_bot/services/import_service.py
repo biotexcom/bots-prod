@@ -8,8 +8,8 @@ import structlog
 
 from call_bot.errors import ImportValidationError
 from call_bot.models.enums import BloodType, CesareanCount, City
+from call_bot.models.import_result import ImportResult
 from call_bot.repositories.protocols import ContactBulkWriter, ContactPhoneChecker
-from call_bot.services.results import ImportResult
 
 logger = structlog.get_logger(__name__)
 

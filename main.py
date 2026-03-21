@@ -13,11 +13,7 @@ from dishka.integrations.aiogram import setup_dishka
 from call_bot.features import auto_discover
 from call_bot.prod.hooks import BotInfoHook, MenuMessageHook
 from call_bot.providers import get_all_providers
-from call_bot.repositories.protocols import ContactByIdReader
-from call_bot.repositories.redis_call_state import RedisCallState
-from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.dev_load import build_manager_seeds
-from call_bot.webhook.server import create_webhook_app, run_webhook_server
 from libs.common.notify_error import format_error_message, notify_error_topic
 from libs.config import get_settings
 from libs.lifecycle import LifecycleManager
@@ -45,7 +41,7 @@ def create_dp(
 
 
 async def main() -> None:
-    """Initialize and start the bot with webhook server."""
+    """Initialize and start the bot (polling only, webhook API is separate)."""
     settings = get_settings()
     setup_logging(json_logs=not settings.debug)
     logger.info("bot_starting")
@@ -67,20 +63,6 @@ async def main() -> None:
 
     dp = create_dp(storage=storage, notify=_notify_errors)
     setup_dishka(container=container, router=dp, auto_inject=True)
-
-    # Get deps for webhook handler
-    call_state = await container.get(RedisCallState)
-    session = await container.get(RedisTraineeSession)
-    reader = await container.get(ContactByIdReader)
-
-    webhook_app = create_webhook_app(
-        webhook_secret=settings.call.unitalk_webhook_secret,
-        call_state=call_state,
-        session=session,
-        reader=reader,
-        bot=bot,
-        settings=settings,
-    )
 
     # --- Lifecycle hooks ---
     lifecycle = LifecycleManager()
@@ -107,7 +89,6 @@ async def main() -> None:
 
     async def _on_startup(bot: Bot, **_: object) -> None:
         await lifecycle.startup(bot, settings)
-        # Restore pollers for calls that were in progress during restart
         from call_bot.services.call_poller import CallPollerService
 
         poller_service = await container.get(CallPollerService)
@@ -119,17 +100,11 @@ async def main() -> None:
     dp.startup.register(_on_startup)
     dp.shutdown.register(_on_shutdown)
 
-    webhook_runner = await run_webhook_server(
-        webhook_app, port=settings.call.webhook_port
-    )
-    logger.info("webhook_server_started", port=settings.call.webhook_port)
-
     try:
         await dp.start_polling(bot)
     finally:
         for coro, label in [
             (container.close(), "container_close"),
-            (webhook_runner.cleanup(), "webhook_cleanup"),
             (bot.session.close(), "bot_session_close"),
         ]:
             try:

@@ -1,0 +1,50 @@
+"""FastAPI webhook service — app factory + lifespan."""
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+import structlog
+from dishka import make_async_container
+from dishka.integrations.fastapi import FastapiProvider, setup_dishka
+from fastapi import FastAPI
+
+from call_bot.api.routes import health, unitalk
+from call_bot.providers.call_state import CallStateProvider
+from call_bot.providers.contact import ContactProvider
+from call_bot.providers.trainee_card import TraineeCardProvider
+from call_bot.providers.trainee_session import TraineeSessionProvider
+from libs.config import get_settings
+from libs.logging_config import setup_logging
+from libs.providers import get_libs_providers
+
+logger = structlog.get_logger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    logger.info("api_starting")
+    yield
+    await app.state.dishka_container.close()
+    logger.info("api_stopped")
+
+
+def create_app() -> FastAPI:
+    """App factory for ``uvicorn call_bot.api.main:create_app --factory``."""
+    settings = get_settings()
+    setup_logging(json_logs=not settings.debug)
+
+    app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None)
+    app.include_router(unitalk.router)
+    app.include_router(health.router)
+
+    container = make_async_container(
+        *get_libs_providers(),
+        CallStateProvider(),
+        TraineeSessionProvider(),
+        ContactProvider(),
+        TraineeCardProvider(),
+        FastapiProvider(),
+    )
+    setup_dishka(container, app)
+
+    return app

@@ -1,7 +1,6 @@
 """Unit tests for CallPollerService."""
 
 import asyncio
-import contextlib
 from collections.abc import Generator
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -11,10 +10,10 @@ from call_bot.common.active_pollers import cancel_poller, get_active_pollers
 from call_bot.errors import UnitalkError
 from call_bot.models.call_state import ContactState
 from call_bot.models.contact import Contact
+from call_bot.models.unitalk import HistoryCallEntry
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.call_poller import CallPollerService
-from call_bot.webhook.models import HistoryCallEntry
 
 type _MockDeps = tuple[AsyncMock, AsyncMock, AsyncMock, AsyncMock, MagicMock, MagicMock]
 

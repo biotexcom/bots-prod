@@ -3,7 +3,7 @@
 import pytest
 from pydantic import ValidationError
 
-from call_bot.webhook.models import CallEndPayload
+from call_bot.models.unitalk import CallEndPayload
 
 VALID_PAYLOAD = {
     "event": "CALL_END",

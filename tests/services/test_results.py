@@ -2,7 +2,7 @@
 
 import pytest
 
-from call_bot.services.results import ImportResult
+from call_bot.models.import_result import ImportResult
 
 
 class TestImportResult:

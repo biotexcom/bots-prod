@@ -50,7 +50,9 @@ async def on_call_impl(
 
     try:
         await call_initiator.direct_call(
-            sip=sip_line, number=phone, meta=f"{contact_id}:{telegram_id}",
+            sip=sip_line,
+            number=phone,
+            meta=f"{contact_id}:{telegram_id}",
         )
     except SipNotFoundError:
         logger.warning("call_error", contact_id=contact_id, reason="sip_not_found")
@@ -138,14 +140,17 @@ def create_card_router() -> Router:
                 retry_count=data.call_state.retry_count,
             )
             await render_card(
-                callback.bot, telegram_id,
-                replace(data, call_state=error_state), session,
+                callback.bot,
+                telegram_id,
+                replace(data, call_state=error_state),
+                session,
             )
             await callback.answer()
             return
 
         now = time.time()
-        await call_state.set_calling(telegram_id, contact_id, phone, now)
+        lang = _lang_var.get()
+        await call_state.set_calling(telegram_id, contact_id, phone, now, lang=lang)
 
         cancel_poller(contact_id)
         poller_ensurer.ensure_polling(
@@ -157,12 +162,15 @@ def create_card_router() -> Router:
         )
 
         calling_state = ContactState(
-            started_at=now, phone=phone,
+            started_at=now,
+            phone=phone,
             retry_count=data.call_state.retry_count,
         )
         await render_card(
-            callback.bot, telegram_id,
-            replace(data, call_state=calling_state), session,
+            callback.bot,
+            telegram_id,
+            replace(data, call_state=calling_state),
+            session,
         )
 
         await callback.answer(ContactCardTemplates.call_initiated())
@@ -213,26 +221,35 @@ def create_card_router() -> Router:
                 retry_count=data.call_state.retry_count,
             )
             await render_card(
-                callback.bot, telegram_id,
-                replace(data, call_state=error_state), session,
+                callback.bot,
+                telegram_id,
+                replace(data, call_state=error_state),
+                session,
             )
             await callback.answer()
             return
 
         now = time.time()
-        await call_state.set_calling(telegram_id, contact_id, phone, now)
+        lang = _lang_var.get()
+        await call_state.set_calling(telegram_id, contact_id, phone, now, lang=lang)
         poller_ensurer.ensure_polling(
-            contact_id=contact_id, phone=phone, telegram_id=telegram_id,
-            call_initiated_at=now, lang=_lang_var.get(),
+            contact_id=contact_id,
+            phone=phone,
+            telegram_id=telegram_id,
+            call_initiated_at=now,
+            lang=_lang_var.get(),
         )
 
         calling_state = ContactState(
-            started_at=now, phone=phone,
+            started_at=now,
+            phone=phone,
             retry_count=data.call_state.retry_count,
         )
         await render_card(
-            callback.bot, telegram_id,
-            replace(data, call_state=calling_state), session,
+            callback.bot,
+            telegram_id,
+            replace(data, call_state=calling_state),
+            session,
         )
         await callback.answer(ContactCardTemplates.call_initiated())
         logger.info("retry_call", contact_id=contact_id, telegram_id=telegram_id)

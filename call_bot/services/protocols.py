@@ -9,8 +9,8 @@ if TYPE_CHECKING:
 
     from call_bot.models.card_data import CardData
     from call_bot.models.contact import Contact
-    from call_bot.services.results import ImportResult
-    from call_bot.webhook.models import HistoryCallEntry
+    from call_bot.models.import_result import ImportResult
+    from call_bot.models.unitalk import HistoryCallEntry
     from libs.ocr.models import PassportOcrResult
 
 
