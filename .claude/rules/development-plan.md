@@ -37,8 +37,8 @@ Before writing any implementation plan (`docs/plans/`), read these global skills
 - `~/.claude/skills/error-handling-patterns/SKILL.md` — bare except, swallowed errors, missing validation at boundaries
 Then write the plan applying this knowledge. Skipping is **not allowed**.
 ## Workflow
-- One phase = one clean session
+- One phase = plan + implement in same session (1M context fits both)
 - Plan checklist BEFORE writing code (see above)
 - Full cycle after phase: /lint → /test → /test-quality → /audit → /commit → /progress
 - Minimal cycle for small fixes: /lint → /test → /commit
-- Do NOT start the next phase without /clear — stale context causes mistakes
+- /clear between phases — previous phase context is noise for the next one
