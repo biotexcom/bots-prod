@@ -20,8 +20,6 @@ from call_bot.repositories.protocols import ContactByIdReader
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.protocols import CallHistoryReader
-from libs.common.notify_error import notify_error_topic
-from libs.config import Settings
 from libs.i18n import _lang_var
 
 logger = structlog.get_logger(__name__)
@@ -39,7 +37,7 @@ class CallPollerService:
     poller finds the result and writes to Redis + renders card directly.
     """
 
-    __slots__ = ("_bot", "_call_state", "_history", "_reader", "_session", "_settings")
+    __slots__ = ("_bot", "_call_state", "_history", "_reader", "_session")
 
     def __init__(
         self,
@@ -47,14 +45,12 @@ class CallPollerService:
         call_state: RedisCallState,
         reader: ContactByIdReader,
         session: RedisTraineeSession,
-        settings: Settings,
         bot: Bot,
     ) -> None:
         self._history = history
         self._call_state = call_state
         self._reader = reader
         self._session = session
-        self._settings = settings
         self._bot = bot
 
     async def _render_result(
@@ -138,12 +134,6 @@ class CallPollerService:
                 )
             except (UnitalkError, httpx.ConnectError, httpx.TimeoutException):
                 logger.exception("poll_history_error", contact_id=contact_id)
-                await notify_error_topic(
-                    self._bot,
-                    self._settings.call.topic_group_id,
-                    self._settings.call.error_topic_id,
-                    f"Poller history error: contact_id={contact_id}",
-                )
                 continue
 
             # Find matching call by meta "contact_id:telegram_id"

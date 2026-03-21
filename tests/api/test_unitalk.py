@@ -271,23 +271,19 @@ class TestCallEndProcessing:
             assert resp.status_code == 200
             cs.set_result.assert_awaited_once()
 
-    def test_notifies_error_topic_on_store_failure(self) -> None:
-        """Redis down: set_result raises -> notify_error_topic called."""
+    def test_logs_error_on_store_failure(self) -> None:
+        """Redis down: set_result raises -> logged (Sentry captures), returns 200."""
         cs = AsyncMock()
         cs.set_result.side_effect = ConnectionError("Redis down")
-        bot = AsyncMock()
-        app = _make_app(call_state=cs, bot=bot)
+        app = _make_app(call_state=cs)
         with TestClient(app, raise_server_exceptions=False) as client:
-            client.post(
+            resp = client.post(
                 "/webhook/unitalk",
                 json=VALID_PAYLOAD,
                 headers={"X-Webhook-Secret": SECRET},
             )
-            bot.send_message.assert_called_once()
-            call_kw = bot.send_message.call_args.kwargs
-            assert call_kw["chat_id"] == -100
-            assert call_kw["message_thread_id"] == 1
-            assert "store_result failed" in call_kw["text"]
+            assert resp.status_code == 200
+            cs.set_result.assert_awaited_once()
 
     def test_stores_result_even_if_render_fails(self) -> None:
         cs = AsyncMock()

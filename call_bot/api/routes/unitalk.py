@@ -12,7 +12,6 @@ from call_bot.models.unitalk import CallEndPayload
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.protocols import CardDataFetcher
-from libs.common.notify_error import notify_error_topic
 from libs.config import Settings
 from libs.i18n import _lang_var
 
@@ -47,7 +46,6 @@ async def handle_call_end(
     session: FromDishka[RedisTraineeSession],
     card_fetcher: FromDishka[CardDataFetcher],
     bot: FromDishka[Bot],
-    settings: FromDishka[Settings],
 ) -> Response:
     """Handle Unitalk CALL_END webhook."""
     # 1. Ignore non-CALL_END events
@@ -85,13 +83,6 @@ async def handle_call_end(
             telegram_id=telegram_id,
             contact_id=contact_id,
             unitalk_state=payload.call.state,
-        )
-        await notify_error_topic(
-            bot,
-            settings.call.topic_group_id,
-            settings.call.error_topic_id,
-            f"Webhook store_result failed: contact_id={contact_id}, "
-            f"telegram_id={telegram_id}, state={payload.call.state}",
         )
         return Response(status_code=200)
 

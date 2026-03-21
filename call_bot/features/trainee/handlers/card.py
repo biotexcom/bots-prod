@@ -28,7 +28,6 @@ from call_bot.services.protocols import (
     CallPollerEnsurer,
     CardDataFetcher,
 )
-from libs.common.notify_error import notify_error_topic
 from libs.config import Settings
 from libs.i18n import _lang_var
 
@@ -55,7 +54,7 @@ async def on_call_impl(
             meta=f"{contact_id}:{telegram_id}",
         )
     except SipNotFoundError:
-        logger.warning("call_error", contact_id=contact_id, reason="sip_not_found")
+        logger.error("call_error", contact_id=contact_id, reason="sip_not_found")
         return CallError.SIP_NOT_FOUND
     except SipNotReadyError:
         logger.warning("call_error", contact_id=contact_id, reason="sip_not_ready")
@@ -64,7 +63,7 @@ async def on_call_impl(
         logger.warning("call_error", contact_id=contact_id, reason="wrong_phone")
         return CallError.WRONG_PHONE
     except UnitalkError as exc:
-        logger.warning("unitalk_call_failed", contact_id=contact_id, error=str(exc))
+        logger.error("unitalk_call_failed", contact_id=contact_id, error=str(exc))
         return CallError.API_DOWN
 
     return None
@@ -128,13 +127,6 @@ def create_card_router() -> Router:
         )
         if error is not None:
             await call_state.set_error(telegram_id, contact_id, error)
-            if error in (CallError.SIP_NOT_FOUND, CallError.API_DOWN):
-                await notify_error_topic(
-                    callback.bot,
-                    settings.call.topic_group_id,
-                    settings.call.error_topic_id,
-                    f"Call error: {error.value}, contact_id={contact_id}",
-                )
             error_state = ContactState(
                 before_call_error=error,
                 retry_count=data.call_state.retry_count,
@@ -209,13 +201,6 @@ def create_card_router() -> Router:
         )
         if error is not None:
             await call_state.set_error(telegram_id, contact_id, error)
-            if error in (CallError.SIP_NOT_FOUND, CallError.API_DOWN):
-                await notify_error_topic(
-                    callback.bot,
-                    settings.call.topic_group_id,
-                    settings.call.error_topic_id,
-                    f"Retry error: {error.value}, contact_id={contact_id}",
-                )
             error_state = ContactState(
                 before_call_error=error,
                 retry_count=data.call_state.retry_count,

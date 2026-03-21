@@ -15,11 +15,10 @@ from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.call_poller import CallPollerService
 
-type _MockDeps = tuple[AsyncMock, AsyncMock, AsyncMock, AsyncMock, MagicMock, MagicMock]
+type _MockDeps = tuple[AsyncMock, AsyncMock, AsyncMock, AsyncMock, MagicMock]
 
 _SLEEP = "call_bot.services.call_poller.asyncio.sleep"
 _RENDER = "call_bot.services.call_poller.render_card"
-_NOTIFY = "call_bot.services.call_poller.notify_error_topic"
 
 
 @pytest.fixture(autouse=True)
@@ -68,27 +67,23 @@ def mock_deps() -> _MockDeps:
     call_state = AsyncMock(spec=RedisCallState)
     reader = AsyncMock()
     session = AsyncMock(spec=RedisTraineeSession)
-    settings = MagicMock()
-    settings.call.topic_group_id = None
-    settings.call.error_topic_id = None
     bot = MagicMock()
     # Defaults
     call_state.has_result.return_value = False
     call_state.get_state.return_value = ContactState()
     reader.get_by_id.return_value = _make_contact()
     session.get_msg_id.return_value = 1
-    return history, call_state, reader, session, settings, bot
+    return history, call_state, reader, session, bot
 
 
 @pytest.fixture
 def poller(mock_deps: _MockDeps) -> CallPollerService:
-    history, call_state, reader, session, settings, bot = mock_deps
+    history, call_state, reader, session, bot = mock_deps
     return CallPollerService(
         history=history,
         call_state=call_state,
         reader=reader,
         session=session,
-        settings=settings,
         bot=bot,
     )
 
@@ -99,7 +94,7 @@ async def test_poll_finds_final_result(
     mock_deps: _MockDeps,
 ) -> None:
     """Poller finds ANSWER result and stores it."""
-    history, call_state, _reader, _session, _settings, _bot = mock_deps
+    history, call_state, _reader, _session, _bot = mock_deps
     entry = _make_history_entry(
         state="ANSWER",
         seconds_full_time=30,
@@ -128,7 +123,7 @@ async def test_poll_finds_noanswer_result(
     mock_deps: _MockDeps,
 ) -> None:
     """Poller finds NOANSWER result and stores it."""
-    history, call_state, _reader, _session, _settings, _bot = mock_deps
+    history, call_state, _reader, _session, _bot = mock_deps
     entry = _make_history_entry(
         state="NOANSWER",
         seconds_full_time=15,
@@ -157,7 +152,7 @@ async def test_poll_skips_non_final(
     mock_deps: _MockDeps,
 ) -> None:
     """Poller skips ringing (state=None) and waits for final."""
-    history, call_state, _reader, _session, _settings, _bot = mock_deps
+    history, call_state, _reader, _session, _bot = mock_deps
     ringing = _make_history_entry(state=None, seconds_full_time=0)
     final = _make_history_entry(
         state="NOANSWER",
@@ -188,7 +183,7 @@ async def test_poll_skips_in_progress_answer(
     mock_deps: _MockDeps,
 ) -> None:
     """Poller skips ANSWER with seconds_full_time=0 (call in progress)."""
-    history, _call_state, _reader, _session, _settings, _bot = mock_deps
+    history, _call_state, _reader, _session, _bot = mock_deps
     in_progress = _make_history_entry(
         state="ANSWER",
         seconds_full_time=0,
@@ -222,7 +217,7 @@ async def test_poll_skips_wrong_meta(
     mock_deps: _MockDeps,
 ) -> None:
     """Poller ignores calls with different meta."""
-    history, _call_state, _reader, _session, _settings, _bot = mock_deps
+    history, _call_state, _reader, _session, _bot = mock_deps
     wrong_meta = _make_history_entry(meta="999:888")
     correct = _make_history_entry(meta="1:100")
     history.get_call_history.side_effect = [[wrong_meta], [correct]]
@@ -248,7 +243,7 @@ async def test_poll_continues_on_history_error(
     mock_deps: _MockDeps,
 ) -> None:
     """Poller continues polling after history API error."""
-    history, call_state, _reader, _session, _settings, _bot = mock_deps
+    history, call_state, _reader, _session, _bot = mock_deps
     final = _make_history_entry(
         state="ANSWER",
         seconds_full_time=30,
@@ -262,7 +257,6 @@ async def test_poll_continues_on_history_error(
     with (
         patch(_SLEEP, new_callable=AsyncMock),
         patch(_RENDER, new_callable=AsyncMock),
-        patch(_NOTIFY, new_callable=AsyncMock),
     ):
         await poller.poll_until_result(
             phone="+998901234567",
@@ -282,7 +276,7 @@ async def test_poll_renders_card_after_result(
     mock_deps: _MockDeps,
 ) -> None:
     """Poller renders card after storing result."""
-    history, _call_state, _reader, _session, _settings, _bot = mock_deps
+    history, _call_state, _reader, _session, _bot = mock_deps
     entry = _make_history_entry(
         state="ANSWER",
         seconds_full_time=30,
@@ -310,7 +304,7 @@ async def test_ensure_polling_launches_task(
     poller: CallPollerService, mock_deps: _MockDeps,
 ) -> None:
     """ensure_polling creates a new task."""
-    _history, call_state, _reader, _session, _settings, _bot = mock_deps
+    _history, call_state, _reader, _session, _bot = mock_deps
     call_state.has_result.return_value = True  # exit immediately
     with (
         patch(_SLEEP, new_callable=AsyncMock),
@@ -330,7 +324,7 @@ async def test_ensure_polling_noop_if_exists(
     poller: CallPollerService, mock_deps: _MockDeps,
 ) -> None:
     """ensure_polling does nothing if poller already running."""
-    _history, call_state, _reader, _session, _settings, _bot = mock_deps
+    _history, call_state, _reader, _session, _bot = mock_deps
     call_state.has_result.return_value = True
     with (
         patch(_SLEEP, new_callable=AsyncMock),
@@ -354,7 +348,7 @@ async def test_cancel_poller_removes_task(
     poller: CallPollerService, mock_deps: _MockDeps,
 ) -> None:
     """cancel_poller cancels and removes task."""
-    _history, call_state, _reader, _session, _settings, _bot = mock_deps
+    _history, call_state, _reader, _session, _bot = mock_deps
     call_state.has_result.return_value = True
     with (
         patch(_SLEEP, new_callable=AsyncMock),
@@ -374,12 +368,12 @@ def test_cancel_poller_nonexistent() -> None:
 
 
 @pytest.mark.asyncio
-async def test_poll_notifies_error_topic_on_history_failure(
+async def test_poll_continues_after_history_error(
     poller: CallPollerService,
     mock_deps: _MockDeps,
 ) -> None:
-    """Poller calls notify_error_topic when history API fails."""
-    history, _call_state, _reader, _session, _settings, _bot = mock_deps
+    """Poller logs and continues when history API fails (Sentry captures)."""
+    history, _call_state, _reader, _session, _bot = mock_deps
     final = _make_history_entry(
         state="ANSWER",
         seconds_full_time=30,
@@ -393,7 +387,6 @@ async def test_poll_notifies_error_topic_on_history_failure(
     with (
         patch(_SLEEP, new_callable=AsyncMock),
         patch(_RENDER, new_callable=AsyncMock),
-        patch(_NOTIFY, new_callable=AsyncMock) as mock_notify,
     ):
         await poller.poll_until_result(
             phone="+998901234567",
@@ -403,8 +396,8 @@ async def test_poll_notifies_error_topic_on_history_failure(
             lang="ru",
         )
 
-    mock_notify.assert_awaited_once()
-    assert "contact_id=1" in mock_notify.call_args[0][3]
+    # Verify poller recovered: found result after error
+    _call_state.set_result.assert_awaited_once()
 
 
 @pytest.mark.asyncio
@@ -413,7 +406,7 @@ async def test_poll_stores_before_render(
     mock_deps: _MockDeps,
 ) -> None:
     """set_result is called before render_card (order matters)."""
-    history, call_state, _reader, _session, _settings, _bot = mock_deps
+    history, call_state, _reader, _session, _bot = mock_deps
     entry = _make_history_entry(
         state="ANSWER",
         seconds_full_time=30,
@@ -451,7 +444,7 @@ async def test_poll_finds_correct_entry_among_multiple(
     mock_deps: _MockDeps,
 ) -> None:
     """Poller finds correct entry when history returns multiple calls."""
-    history, call_state, _reader, _session, _settings, _bot = mock_deps
+    history, call_state, _reader, _session, _bot = mock_deps
     wrong = _make_history_entry(meta="999:888", state="ANSWER")
     non_final = _make_history_entry(
         meta="1:100",
@@ -492,7 +485,7 @@ async def test_poller_done_callback_removes_from_registry(
     """Done callback removes finished task from registry."""
     from call_bot.common.active_pollers import poller_done_callback
 
-    _history, call_state, _reader, _session, _settings, _bot = mock_deps
+    _history, call_state, _reader, _session, _bot = mock_deps
     call_state.has_result.return_value = True  # exit immediately
     with (
         patch(_SLEEP, new_callable=AsyncMock),
@@ -514,7 +507,7 @@ async def test_poll_exits_when_webhook_delivered(
     mock_deps: _MockDeps,
 ) -> None:
     """Poller exits early when webhook already stored result in Redis."""
-    history, call_state, _reader, _session, _settings, _bot = mock_deps
+    history, call_state, _reader, _session, _bot = mock_deps
     call_state.has_result.return_value = True  # webhook already delivered
 
     with (
@@ -540,7 +533,7 @@ async def test_poll_sets_lang_before_render(
     mock_deps: _MockDeps,
 ) -> None:
     """Poller sets _lang_var before render_card for correct template language."""
-    history, _call_state, _reader, _session, _settings, _bot = mock_deps
+    history, _call_state, _reader, _session, _bot = mock_deps
     entry = _make_history_entry(
         state="ANSWER",
         seconds_full_time=30,
