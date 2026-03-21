@@ -6,7 +6,6 @@ from aiogram.exceptions import TelegramAPIError
 
 from call_bot.features.topic.handlers import register_all
 from call_bot.features.topic.provide_menu import provide_menu
-from libs.bot_info import setup_bot_info
 from call_bot.features.topic.states import TopicSG
 from call_bot.features.topic.templates import (
     GetEmailTemplates,
@@ -17,6 +16,7 @@ from call_bot.features.topic.templates import (
     MenuTemplates,
     UploadTemplates,
 )
+from libs.bot_info import setup_bot_info
 from libs.config import get_settings
 from libs.middleware import ContentFilterMiddleware, ContentRule
 from libs.middleware.feature.topic_access import TopicAccessMiddleware
@@ -52,7 +52,9 @@ def setup() -> Router:
     rules = [
         ContentRule(frozenset({"document"}), UploadTemplates.send_csv_file()),
         ContentRule(frozenset({"text"}), GetIdTemplates.send_text()),
-        ContentRule(frozenset({"photo", "document"}), GetPassportTemplates.send_photo()),
+        ContentRule(
+            frozenset({"photo", "document"}), GetPassportTemplates.send_photo(),
+        ),
         ContentRule(frozenset({"text"}), GetPseudonymTemplates.send_text()),
         ContentRule(frozenset({"text"}), GetEmailTemplates.send_text()),
         ContentRule(frozenset({"text"}), GetPasswordTemplates.send_text()),
