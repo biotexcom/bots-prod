@@ -4,7 +4,6 @@ File map for the codebase. Update when adding new modules.
 main.py                          # Entry point: create_dp() + polling (webhook API is separate process)
 libs/
   errors.py                      # BaseAppError → UserError / InfraError — shared base hierarchy
-  lifecycle.py                   # LifecycleHook + LifecycleManager — startup/shutdown hooks
   logging_config.py              # setup_logging(json_logs, noisy_loggers) — structlog config
   i18n.py                        # _t(ru, uz), _plural_ru(), _plural_uz() — ContextVar-based per-user language
   config.py                        # Settings(BaseSettings) + CallBotConfig — env_nested_delimiter="__"
@@ -49,12 +48,7 @@ libs/
       content_filter.py          # ContentFilterMiddleware + ContentRule — two modes: block-all / FSM-rules
 call_bot/
   errors.py                      # CallBotError = BaseAppError alias + domain errors (CallError, UnitalkError, etc.)
-  prod/
-    __init__.py
-    hooks.py                     # BotInfoHook (setup_bot_info) + MenuMessageHook (provide_menu + delete)
-  dev/
-    __init__.py
-    hooks.py                     # DevRedisHook (flushdb) + DevSeedHook (seed/cleanup) + NgrokHook (tunnel)
+  dev_hooks.py                   # register_dev_hooks() — dev startup/shutdown on dp (debug only)
   common/active_pollers.py         # PollerInfo(NamedTuple) + register/unregister/cancel/get_active_pollers + poller_done_callback
   common/constants.py            # BATCH_SIZE, DB_SCHEMA
   models/contact.py              # Contact(BaseModel, frozen)

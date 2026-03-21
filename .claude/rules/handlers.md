@@ -2,6 +2,8 @@
 Before writing handlers, read the skill:
 - `~/.claude/skills/python-layered-architecture/SKILL.md` and relevant `references/`
 For middleware patterns: see `middleware.md` and `~/.claude/skills/python-layered-architecture/references/middleware-patterns.md`
+## Feature lifecycle
+Features register `@router.startup()` / `@router.shutdown()` in `setup()` for init/cleanup. Topic: `setup_bot_info` + `provide_menu` startup, delete menu shutdown. Trainee: `restore_active_pollers` startup. Dev: redis flush + seed (on dp, debug only).
 ## CRITICAL
 1. **Handlers are thin** — parse input → call service → send response; zero business logic
 2. **No Telegram types in services** — pass primitives (`int`, `str`, `list[int]`), never `Message` / `CallbackQuery` / `User`
