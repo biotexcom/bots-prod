@@ -16,26 +16,22 @@ from call_bot.features import auto_discover
 from call_bot.prod.hooks import BotInfoHook, MenuMessageHook
 from call_bot.providers import get_all_providers
 from call_bot.services.dev_load import build_manager_seeds
-from libs.common.notify_error import format_error_message, notify_error_topic
 from libs.config import get_settings
 from libs.lifecycle import LifecycleManager
 from libs.logging_config import setup_logging
-from libs.middleware import NotifyCallback, get_global_middleware
+from libs.middleware import get_global_middleware
 from libs.providers import get_libs_providers
 
 logger = structlog.get_logger(__name__)
 
 
-def create_dp(
-    storage: BaseStorage,
-    notify: NotifyCallback | None = None,
-) -> Dispatcher:
+def create_dp(storage: BaseStorage) -> Dispatcher:
     """Build Dispatcher with middleware and routers."""
     dp = Dispatcher(
         storage=storage,
         fsm_strategy=FSMStrategy.USER_IN_TOPIC,
     )
-    for mw in get_global_middleware(notify=notify):
+    for mw in get_global_middleware():
         dp.update.outer_middleware(mw)
     for router in auto_discover():
         dp.include_router(router)
@@ -60,16 +56,7 @@ async def main() -> None:
     bot = await container.get(Bot)
     logger.info("redis_connected", url=settings.redis_url)
 
-    async def _notify_errors(bot: Bot, exc: Exception, user_id: int | None) -> None:
-        text = format_error_message(exc, user_id)
-        await notify_error_topic(
-            bot,
-            settings.call.topic_group_id,
-            settings.call.error_topic_id,
-            text,
-        )
-
-    dp = create_dp(storage=storage, notify=_notify_errors)
+    dp = create_dp(storage=storage)
     setup_dishka(container=container, router=dp, auto_inject=True)
 
     # --- Lifecycle hooks ---
