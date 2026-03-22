@@ -64,3 +64,13 @@ Phase 49 (Test Reorganization) complete — see `docs/plans/2026-03-22-phase49-t
 **Size:** ~20 строк кода + настройка в UI Sentry
 **Rules to update after:** `error-handling.md` (добавить секцию про Telegram notifications)
 **Depends on:** nothing
+## Phase 52: Docker + Production Setup
+**Goal:** Подготовить проект к деплою на VPS.
+**Changes:**
+1. `Dockerfile` — Python 3.13, multi-stage build, два entrypoint (бот polling + FastAPI webhook)
+2. `docker-compose.yml` — bot + webhook + Redis. Supabase внешний (cloud)
+3. `.env.example` — обновить: добавить `SENTRY_DSN`, `CALL__TOPIC_GROUP_ID`, `CALL__TOPIC_THREAD_ID`, `CALL__ERROR_TOPIC_ID`, `CALL__GEMINI_API_KEY`, `CALL__AWS_TEXTRACT_*`, `CALL__SIP_LINE`, `CALL__SENTRY_WEBHOOK_SECRET`. Удалить устаревшие `OWNER_GROUP_ID`, `OWNER_THREAD_ID`, `TRAINEE_SIP_LINE`
+4. GitHub Secrets — добавить production переменные
+5. Закоммитить `supabase/migrations/` (2 файла)
+**Rules to update after:** `main.md` (Docker entrypoint)
+**Depends on:** nothing
