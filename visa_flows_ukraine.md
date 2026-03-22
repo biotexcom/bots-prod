@@ -225,6 +225,357 @@
 ---
 ---
 
+# Карточки — реализация (Telegram HTML)
+
+Как карточки выглядят в Telegram. Флоу в подзаголовке, HTML-форматирование, компактно для мобильного.
+
+## Украина — все флоу
+
+### Флоу 1: безвиз
+
+```
+📊 <b>Мохинур</b> 🇺🇦
+<i>безвиз</i>
+
+├ Въехала: 03.10.2025
+├ Доступно сегодня: 60 дней
+├ Всего с накоплением: 60 дней
+├ Выехать не позднее:
+  <u>31.12.2025</u> (вкл.)
+
+🇲🇩 Молдова (на сегодня):
+├ Доступно: 45 дней
+├ Всего с накоплением: 90 дней
+```
+
+### Флоу 2: продление ДМС
+
+```
+📊 <b>Мохинур</b> 🇺🇦
+<i>продление ДМС</i>
+
+├ Въехала: 03.10.2025
+├ Продление: +89 дней
+├ Продление до: <u>30.03.2026</u> (вкл.)
+├ Осталось по продлению: <b>30 дней</b>
+
+🇲🇩 Молдова (на сегодня):
+├ Доступно: 0 дней
+├ Первый доступный день:
+  01.04.2026
+```
+
+### Флоу 3: просрочка
+
+```
+📊 <b>Мохинур</b> ⛔️🇺🇦
+<i>просрочка</i>
+
+├ Въехала: 03.10.2025
+├ Безвиз истёк: 31.12.2025
+├ <b>Просрочка: 14 дней</b>
+⛔️ СРОЧНО ВЫЕХАТЬ
+
+🇲🇩 Молдова (на сегодня):
+├ Доступно: 0 дней
+├ Первый доступный день:
+  15.04.2026
+```
+
+### Флоу 4: просрочка + выдворение
+
+```
+📊 <b>Мохинур</b> ⏳🇺🇦
+<i>просрочка + выдворение</i>
+
+├ Въехала: 03.10.2025
+├ Безвиз истёк: 31.12.2025
+├ <b>Просрочка: 14 дней</b>
+├ ⏳ Выдворение: 30 дней на выезд
+├ Выехать до: <u>13.02.2026</u> (вкл.)
+├ <b>Осталось на выезд: 16 дней</b>
+
+🇲🇩 Молдова (на сегодня):
+├ Доступно: 0 дней
+├ Первый доступный день:
+  01.07.2026
+```
+
+### Флоу 5: продление + просрочка
+
+```
+📊 <b>Мохинур</b> ⛔️🇺🇦
+<i>продление + просрочка</i>
+
+├ Въехала: 03.10.2025
+├ Продление истекло: 30.03.2026
+├ <b>Просрочка: 14 дней</b>
+⛔️ СРОЧНО ВЫЕХАТЬ
+
+🇲🇩 Молдова (на сегодня):
+├ Доступно: 0 дней
+├ Первый доступный день:
+  28.09.2026
+```
+
+### Флоу 6: продление + просрочка + выдворение
+
+```
+📊 <b>Мохинур</b> ⏳🇺🇦
+<i>продление + просрочка + выдворение</i>
+
+├ Въехала: 03.10.2025
+├ Продление истекло: 30.03.2026
+├ <b>Просрочка: 14 дней</b>
+├ ⏳ Выдворение: 30 дней на выезд
+├ Выехать до: <u>29.04.2026</u> (вкл.)
+├ <b>Осталось на выезд: 16 дней</b>
+
+🇲🇩 Молдова (на сегодня):
+├ Доступно: 0 дней
+├ Первый доступный день:
+  25.11.2026
+```
+
+## Молдова внутри карточки Украины — состояния
+
+### На сегодня, есть дни
+```
+🇲🇩 Молдова (на сегодня):
+├ Доступно: 45 дней
+├ Всего с накоплением: 90 дней
+```
+
+### На сегодня, нет дней
+```
+🇲🇩 Молдова (на сегодня):
+├ Доступно: 0 дней
+├ Первый доступный день:
+  15.04.2026
+```
+
+### На дату, есть дни
+```
+🇲🇩 Молдова (на 15.06.2026):
+├ Доступно: 45 дней
+├ Всего с накоплением: 90 дней
+```
+
+### На дату, нет дней
+```
+🇲🇩 Молдова (на 15.06.2026):
+├ Доступно: 0 дней
+├ Первый доступный день:
+  28.09.2026
+```
+
+## Молдова — девушка в Молдове (2 флоу)
+
+Молдова — только безвиз 90/180. Без продлений, без выдворений. Из Молдовы видно Украину.
+
+### Флоу 1: безвиз (есть дни)
+
+```
+📊 <b>Мохинур</b> 🇲🇩
+<i>безвиз</i>
+
+├ Въехала: 31.03.2026
+├ Доступно сегодня: 85 дней
+├ Всего с накоплением: 85 дней
+├ Выехать не позднее:
+  <u>28.06.2026</u> (вкл.)
+
+🇺🇦 Украина (на сегодня):
+├ Доступно: 0 дней
+├ Первый доступный день:
+  01.04.2026
+```
+
+### Флоу 2: просрочка
+
+```
+📊 <b>Мохинур</b> ⛔️🇲🇩
+<i>просрочка</i>
+
+├ Въехала: 31.03.2026
+├ Безвиз истёк: 28.06.2026
+├ <b>Просрочка: 5 дней</b>
+⛔️ СРОЧНО ВЫЕХАТЬ
+
+🇺🇦 Украина (на сегодня):
+├ Доступно: 15 дней
+├ Всего с накоплением: 50 дней
+```
+
+### Украина внутри карточки Молдовы — состояния
+
+На сегодня, есть дни:
+```
+🇺🇦 Украина (на сегодня):
+├ Доступно: 15 дней
+├ Всего с накоплением: 50 дней
+```
+
+На сегодня, нет дней:
+```
+🇺🇦 Украина (на сегодня):
+├ Доступно: 0 дней
+├ Первый доступный день:
+  01.04.2026
+```
+
+На дату (кнопка):
+```
+🇺🇦 Украина (на 15.06.2026):
+├ Доступно: 30 дней
+├ Всего с накоплением: 75 дней
+```
+
+## Узбекистан — девушка дома (1 флоу)
+
+Гражданка Узбекистана, ограничений нет. Считаем дни для планирования. Видны обе страны.
+
+### Единственный флоу: дома
+
+```
+📊 <b>Мохинур</b> 🇺🇿
+<i>дома</i>
+
+├ Въехала: 01.04.2026
+├ Дней в Узбекистане: 45
+
+🇺🇦 Украина (на сегодня):
+├ Доступно: 3 дня
+├ Всего с накоплением: 60 дней
+
+🇲🇩 Молдова (на сегодня):
+├ Доступно: 90 дней
+├ Всего с накоплением: 90 дней
+```
+
+### Украина / Молдова внутри карточки Узбекистана
+
+Есть дни:
+```
+🇺🇦 Украина (на сегодня):
+├ Доступно: 3 дня
+├ Всего с накоплением: 60 дней
+```
+
+Нет дней:
+```
+🇺🇦 Украина (на сегодня):
+├ Доступно: 0 дней
+├ Первый доступный день:
+  26.09.2026
+```
+
+На дату (кнопка):
+```
+🇺🇦 Украина (на 15.06.2026):
+├ Доступно: 30 дней
+├ Всего с накоплением: 75 дней
+```
+
+Молдова — те же 3 состояния (есть дни / нет дней / на дату).
+
+## Сводная таблица карточек
+
+| Страна | Флоу | Кол-во |
+|--------|------|--------|
+| 🇺🇦 Украина | безвиз, продление, просрочка, просрочка+выдворение, продление+просрочка, продление+просрочка+выдворение | 6 |
+| 🇲🇩 Молдова | безвиз, просрочка | 2 |
+| 🇺🇿 Узбекистан | дома | 1 |
+| **Итого** | | **9** |
+
+## История въездов/выездов в карточке
+
+Внизу каждой карточки (Украина, Молдова, Узбекистан) — последние 3 пребывания + кнопка "Все даты".
+
+### В карточке — последние 3
+
+```
+📅 Последние:
+🇺🇦 03 Окт 2025 → 30 Мар 2026 (179 дн)
+🇲🇩 30 Мар → 31 Мар 2026 (2 дн)
+🇺🇦 с 01 Июл 2026 (12 дн)
+
+[📋 Все даты]
+```
+
+Правила:
+- Последние 3 stay (любая страна), хронологически
+- Завершённый stay: `🇺🇦 03 Окт 2025 → 30 Мар 2026 (179 дн)`
+- Текущий stay (ещё в стране): `🇺🇦 с 01 Июл 2026 (12 дн)`
+- Год пишется при первом упоминании и когда меняется
+- Дни = полная длительность stay (день въезда + день выезда считаются)
+
+### По кнопке "Все даты" — полная история
+
+```
+📋 История въездов/выездов
+
+🇺🇦 03 Окт 2025 → 30 Мар 2026 (179 дн)
+🇲🇩 30 Мар → 31 Мар 2026 (2 дн)
+🇺🇿 01 Апр → 29 Июн 2026 (90 дн)
+🇲🇩 29 Июн → 30 Июн 2026 (2 дн)
+🇺🇦 с 01 Июл 2026 (12 дн)
+```
+
+Правила:
+- Хронологический список, без группировки по годам
+- Один stay = одна строка (даже если пересекает год)
+- Год пишется при первом упоминании и когда меняется
+- Формат тот же что в карточке
+
+### Полная карточка с историей (пример Флоу 1)
+
+```
+📊 <b>Мохинур</b> 🇺🇦
+<i>безвиз</i>
+
+├ Въехала: 03.10.2025
+├ Доступно сегодня: 60 дней
+├ Всего с накоплением: 60 дней
+├ Выехать не позднее:
+  <u>31.12.2025</u> (вкл.)
+
+🇲🇩 Молдова (на сегодня):
+├ Доступно: 45 дней
+├ Всего с накоплением: 90 дней
+
+📅 Последние:
+🇲🇩 30 Мар → 31 Мар 2025 (2 дн)
+🇺🇿 01 Апр → 29 Июн 2025 (90 дн)
+🇺🇦 с 03 Окт 2025 (60 дн)
+
+[📋 Все даты]
+```
+
+Этот же формат (📅 Последние + кнопка) используется в карточках Молдовы и Узбекистана.
+
+## Значки — справочник
+
+| Значок | Значение |
+|--------|----------|
+| 📊 | Заголовок карточки |
+| 🇺🇦 🇲🇩 🇺🇿 | Текущая страна |
+| ⛔️ | Просрочка — нелегальное нахождение |
+| ⏳ | Выдворение — обратный отсчёт, законный срок |
+| `<b>` | Динамические значения (меняются каждый день) |
+| `<u>` | Даты-дедлайны (включительно) |
+| `<i>` | Название флоу |
+
+## HTML-форматирование — правила
+
+- `<b>жирный</b>` — динамические числа, опасные значения
+- `<u>подчёркнутый</u>` — даты с дедлайном (все включительно)
+- `<i>курсив</i>` — флоу в подзаголовке
+- Обычный текст — статические поля, информационные значения
+
+---
+---
+
 # Узбекистан (Мохинур в Узбекистане)
 
 Мохинур — гражданка Узбекистана. Ограничений на пребывание нет.
@@ -404,12 +755,14 @@
 - 📷 **Загрузить фото**
 - ✏️ **Ввести даты**
 - 🤰 **Беременность**
+- 📋 **Все даты**
 
 ## В Молдове
 
 - 🇺🇦 **Украина на дату**
 - 📷 **Загрузить фото**
 - ✏️ **Ввести даты**
+- 📋 **Все даты**
 
 ## В Узбекистане
 
@@ -417,7 +770,34 @@
 - 🇲🇩 **Молдова на дату**
 - 📷 **Загрузить фото**
 - ✏️ **Ввести даты**
-- ✅ **Программа завершена** (только из Узбекистана)
+- ✅ **Программа завершена**
+- 📋 **Все даты**
+
+## Формат ввода даты
+
+Менеджер пишет текстом, бот парсит. Два формата:
+- `ДД.ММ.ГГГГ` — полный: `15.06.2026`
+- `ДД.ММ.ГГ` — короткий: `15.06.26`
+
+## Поведение кнопок "на дату"
+
+Расчётные даты живут в **сессии карточки** (Redis FSM), не в БД.
+
+**Пример (Узбекистан, обе кнопки):**
+1. Открыл карточку → Украина и Молдова показаны "на сегодня"
+2. Нажал 🇲🇩 → ввёл `15.06.26` → Молдова пересчиталась на 15.06.2026, кнопка 🇲🇩 остаётся
+3. Нажал 🇺🇦 → ввёл `20.07.26` → Украина пересчиталась на 20.07.2026, Молдова **осталась** на 15.06.2026
+4. Видит обе страны на нужные даты → может планировать маршрут
+5. Нажал 🇲🇩 ещё раз → ввёл новую дату → Молдова **перезаписалась**
+6. Закрыл карточку → открыл заново → **всё сброшено на "на сегодня"**
+
+**Пример (Украина, одна кнопка):**
+1. Открыл карточку → Молдова показана "на сегодня"
+2. Нажал 🇲🇩 → ввёл дату → Молдова пересчиталась, кнопка остаётся
+3. Нажал 🇲🇩 → ввёл другую дату → **перезаписалась**
+4. Закрыл → открыл → **сброс на "на сегодня"**
+
+Правило: кнопки "на дату" **никогда не исчезают**. Данные **перезаписываются** при повторном вводе. **Сброс** при закрытии/открытии карточки.
 
 ---
 
@@ -593,14 +973,14 @@ programs
 
 ## Зачем монорепо
 
-Оба бота (call-bot и visa-bot):
-- Работают от **одного Telegram бот-токена** → один процесс, один Bot
-- Используют **одну Supabase базу** (разные схемы: `call_bot`, `visa_bot`, общая `public.managers`)
-- Делят таблицу `public.managers` — один менеджер управляет обоими ботами
-- Используют одинаковые middleware (Error, Logging), модели (Manager), утилиты (schedule_delete)
-- Работают в **разных топиках одной группы** (разные thread_id)
+Оба домена (call_bot и visa_bot) живут в одном процессе:
+- **Один Telegram бот-токен** → один `Bot`, один `Dispatcher`
+- **Одна Supabase база** (разные схемы: `call_bot`, `visa_bot`, общая `public.managers`)
+- **Одна группа с топиками** (`topic_group_id`) — каждый домен слушает СВОЙ `topic_thread_id`
+- Общие middleware (Error, Logging, Lang), модели (Manager), утилиты (schedule_delete)
+- Общий `public.managers` — один менеджер управляет обоими доменами
 
-Один процесс, один Dispatcher, один Bot, один main.py. Два бота не мешают друг другу потому что каждый слушает СВОЙ thread_id.
+Один процесс, один Dispatcher, один Bot, один main.py. Домены не мешают друг другу потому что `TopicAccessMiddleware` фильтрует по `thread_id`.
 
 Архитектурные паттерны собраны из двух проектов:
 - **call-bot** — скелет: auto_discover, Dishka DI, features, providers, middleware chain
@@ -628,242 +1008,152 @@ main.py    — точка входа. Импортирует из всех тр�
 ```
 surrogacy/                               ← корень, один репо, один деплой
 │
-├ main.py                                ← точка входа: два Bot, два Dispatcher, asyncio.gather
+├ main.py                                ← точка входа: один Bot, один Dispatcher, polling
 ├ pyproject.toml                         ← один файл зависимостей
-├ .env                                   ← один файл переменных (два токена: CALL__BOT_TOKEN, VISA__BOT_TOKEN)
+├ .env                                   ← один файл переменных (один BOT_TOKEN)
 │
-├ libs/                                  ← общий код (оба бота импортируют)
+├ libs/                                  ← общий код (оба домена импортируют)
 │  ├ __init__.py
 │  ├ config.py                           ← Settings + CallBotConfig + VisaBotConfig
 │  ├ errors.py                           ← BaseAppError (общий предок ошибок)
 │  ├ logging_config.py                   ← structlog setup
+│  ├ i18n.py                             ← _t(ru, uz), _plural_ru(), _lang_var ContextVar
+│  ├ bot_info.py                         ← setup_bot_info(bot, **texts) — параметризованный
 │  │
 │  ├ common/
 │  │  ├ schedule_delete.py               ← fire-and-forget удаление сообщений
-│  │  └ message_tracker.py               ← track/clear через FSM data (оба бота)
+│  │  └ message_tracker.py               ← track/clear через FSM data (оба домена)
+│  │
+│  ├ ocr/                                ← OCR транспорт (generic, без доменной логики)
+│  │  ├ textract_service.py              ← image → raw text (@stamina.retry)
+│  │  ├ gemini_service.py                ← image + prompt + schema → dict (@stamina.retry)
+│  │  └ errors.py                        ← OcrApiError(InfraError), OcrExtractionError(UserError)
 │  │
 │  ├ middleware/
-│  │  ├ __init__.py                      ← get_global_middleware() → [Error, Logging]
+│  │  ├ __init__.py                      ← get_global_middleware() → [Error, Logging, Lang]
 │  │  │
 │  │  ├ dispatcher/                      ← dp.update.outer_middleware — ВСЕ updates проходят
-│  │  │  ├ error_handler.py              ← TelegramErrorMiddleware (retry, swallow)
-│  │  │  └ logging_context.py            ← LoggingContextMiddleware (structlog contextvars)
+│  │  │  ├ error_handler.py              ← TelegramErrorMiddleware — logger.exception, Sentry captures
+│  │  │  ├ logging_context.py            ← LoggingContextMiddleware (structlog contextvars)
+│  │  │  └ lang.py                       ← LangMiddleware(supported, default) — ContextVar per user
 │  │  │
 │  │  ├ feature/                         ← router.middleware / outer_middleware — после фильтров роутера
 │  │  │  ├ topic_access.py               ← TopicAccessMiddleware(group_id, thread_id, roles) — outer
 │  │  │  └ manager_access.py             ← ManagerAccessMiddleware(texts, roles) — inner (после F.chat.type)
 │  │  │
 │  │  └ dialog/                          ← dialog.message.outer_middleware — на sub-router
-│  │     └ content_filter.py             ← ContentFilterMiddleware(reply_text) — блокирует мусор
+│  │     └ content_filter.py             ← ContentFilterMiddleware(rules) — блокирует мусор
 │  │
 │  ├ models/
-│  │  ├ manager.py                       ← Manager (public.managers — общая таблица)
+│  │  ├ manager.py                       ← Manager(BaseModel, frozen) — public.managers
 │  │  └ enums.py                         ← ManagerRole (owner, trainee, operator)
 │  │
 │  ├ repositories/
-│  │  └ manager_repo.py                  ← ManagerRepository (public schema)
+│  │  ├ protocols.py                     ← ManagerAuthChecker, ManagerRoleReader, etc.
+│  │  └ manager_repo.py                  ← ManagerRepository (public schema, @stamina.retry)
 │  │
 │  └ providers/
 │     ├ __init__.py                      ← get_libs_providers() → [Infra, Manager]
-│     ├ infra.py                         ← APP scope: Settings, Supabase, Redis
-│     └ manager.py                       ← REQUEST: ManagerRepo → AnyOf[Repo, Reader]
+│     ├ infra.py                         ← APP scope: Settings, Supabase, Bot, Redis
+│     └ manager.py                       ← REQUEST: ManagerRepo → AnyOf[Repo, Protocols...]
 │
-├ call_bot/                              ← домен: обзвон контактов
-│  ├ __init__.py
-│  ├ app.py                              ← create_dispatcher() + on_startup() — сборка бота
-│  ├ errors.py                           ← ContactNotFoundError, BatchExhaustedError
-│  ├ common/
-│  │  └ constants.py                     ← BATCH_SIZE, DB_SCHEMA = "call_bot"
-│  │
-│  ├ models/
-│  │  ├ contact.py
-│  │  └ enums.py                         ← BloodType, City, CesareanCount
-│  │
-│  ├ repositories/
-│  │  └ contact_repo.py
-│  │
-│  ├ services/
-│  │  ├ protocols.py                     ← ContactReader, ContactWriter
-│  │  ├ import_service.py
-│  │  ├ batch_service.py
-│  │  ├ call_result_service.py
-│  │  └ results.py
-│  │
-│  ├ providers/
-│  │  ├ __init__.py                      ← get_call_providers()
-│  │  ├ contact.py
-│  │  ├ batch.py
-│  │  ├ call_result.py
-│  │  └ import_.py
-│  │
-│  ├ features/
-│  │  ├ __init__.py                      ← auto_discover() → list[Router]
-│  │  ├ topic/
-│  │  │  ├ __init__.py                   ← setup() + TopicAccessMiddleware(call settings)
-│  │  │  ├ callbacks.py
-│  │  │  ├ menu.py
-│  │  │  ├ provide_menu.py
-│  │  │  ├ states.py
-│  │  │  ├ templates.py
-│  │  │  ├ errors.py
-│  │  │  ├ handlers/
-│  │  │  │  ├ __init__.py               ← register_all()
-│  │  │  │  ├ upload.py
-│  │  │  │  ├ add_manager.py
-│  │  │  │  └ clear.py
-│  │  │
-│  │  └ trainee/                         ← личка стажёра (диалог обзвона)
-│  │     ├ __init__.py                   ← setup() + F.chat.type + ManagerAccess + ContentFilter
-│  │     ├ templates.py
-│  │     ├ handlers/
-│  │     ├ middleware/
-│  │     └ dialog/
-│  │
-│  └ templates/
-│     └ bot_description.py               ← имя, описание, команды call-bot
+├ call_bot/                              ← домен: обзвон контактов (см. .claude/rules/project-structure.md)
 │
 ├ visa_bot/                              ← домен: визовый трекер
 │  ├ __init__.py
-│  ├ app.py                              ← create_dispatcher(redis) + on_startup() — сборка бота
-│  ├ errors.py                           ← OCRServerError
+│  ├ errors.py                           ← VisaBotError(BaseAppError) — domain errors
 │  ├ country_config.py                   ← CountryConfig + UA/MD/UZ конфиги
 │  │
 │  ├ common/
 │  │  ├ constants.py                     ← DB_SCHEMA = "visa_bot"
 │  │  └ date_utils.py                    ← parse_date, format_date_ru, today_for_country
 │  │
-│  ├ middleware/
-│  │  └ girl_context.py                  ← GirlContextMiddleware (Redis кеш)
-│  │
 │  ├ models/
 │  │  ├ enums.py                         ← Country, GirlStatus, ExtensionType, StaySource
-│  │  ├ girl.py
-│  │  ├ passport.py                      ← + file_id (фото паспорта)
-│  │  ├ stay.py                          ← + file_id (фото штампа)
-│  │  ├ extension.py                     ← + file_id (фото продления/выдворения)
-│  │  ├ program.py
-│  │  └ ocr.py                           ← PassportOcrResult, StampOcrResult
+│  │  ├ girl.py                          ← Girl(BaseModel, frozen)
+│  │  ├ passport.py                      ← Passport(BaseModel, frozen)
+│  │  ├ stay.py                          ← Stay(BaseModel, frozen)
+│  │  ├ extension.py                     ← Extension(BaseModel, frozen)
+│  │  ├ program.py                       ← Program(BaseModel, frozen)
+│  │  └ ocr.py                           ← PassportOcrResult, StampOcrResult (frozen dataclass)
 │  │
 │  ├ repositories/
-│  │  ├ girl_repo.py
+│  │  ├ protocols.py                     ← GirlReader, GirlWriter, PassportReader, etc. (ISP)
+│  │  ├ girl_repo.py                     ← GirlRepository (visa_bot schema, @stamina.retry)
 │  │  ├ passport_repo.py
 │  │  ├ stay_repo.py
 │  │  ├ extension_repo.py
 │  │  └ program_repo.py
 │  │
 │  ├ services/
-│  │  ├ protocols.py                     ← GirlReader, PassportProcessor, StampProcessor
-│  │  ├ visa_calculator.py
-│  │  ├ gemini_service.py
-│  │  ├ textract_service.py
-│  │  ├ ocr_service.py
-│  │  ├ alert_service.py
-│  │  └ card_builder.py
+│  │  ├ protocols.py                     ← PassportRecognizer, StampRecognizer, VisaCalculator, CardRenderer
+│  │  ├ visa_calculator.py               ← VisaCalculator — sliding_window / fixed_program
+│  │  ├ passport_ocr.py                  ← промпт + PassportOcrResult (полный: ФИО + номер + даты)
+│  │  ├ stamp_ocr.py                     ← промпт + StampOcrResult (страна + дата + direction)
+│  │  ├ alert_service.py                 ← AlertService — daily alerts per girl
+│  │  └ card_builder.py                  ← CardBuilder — collect data + format card text
 │  │
 │  ├ providers/
-│  │  ├ __init__.py                      ← get_visa_providers()
-│  │  ├ girl.py
-│  │  ├ passport.py
-│  │  ├ stay.py
-│  │  ├ extension.py
-│  │  ├ program.py
+│  │  ├ __init__.py                      ← get_visa_providers() auto-discovery
+│  │  ├ girl.py, passport.py, stay.py, extension.py, program.py
 │  │  └ ocr.py
 │  │
 │  ├ features/
 │  │  ├ __init__.py                      ← auto_discover() → list[Router]
-│  │  ├ topic/
-│  │  │  ├ __init__.py                   ← setup() + TopicAccessMiddleware(visa settings)
-│  │  │  ├ callbacks.py
-│  │  │  ├ keyboards.py
-│  │  │  ├ menu.py
-│  │  │  ├ provide_menu.py
-│  │  │  ├ states.py
-│  │  │  ├ templates.py
-│  │  │  ├ errors.py
-│  │  │  ├ handlers/
-│  │  │  │  ├ __init__.py               ← register_all() + error_handler
-│  │  │  │  ├ add_girl.py
-│  │  │  │  ├ girl_list.py
-│  │  │  │  ├ girl_card.py
-│  │  │  │  ├ upload_stamps.py
-│  │  │  │  ├ manual_dates.py
-│  │  │  │  ├ pregnancy.py
-│  │  │  │  ├ calc_date.py
-│  │  │  │  ├ archive.py
-│  │  │  │  └ clear.py
-│  │  │
-│  │  └ operator/                        ← личка оператора (алерты)
-│  │     ├ __init__.py                   ← setup() + F.chat.type + ManagerAccess
-│  │     ├ templates.py
+│  │  └ topic/                           ← единственная фича — топик визового трекера
+│  │     ├ __init__.py                   ← setup() + TopicAccessMiddleware(visa settings)
+│  │     ├ callbacks.py                  ← TopicMenuCallback, CardActionCallback
+│  │     ├ keyboards.py                  ← card_keyboard(girl_id, config)
+│  │     ├ menu.py                       ← build_menu_keyboard(), MENU_ITEMS
+│  │     ├ provide_menu.py
+│  │     ├ states.py                     ← TopicSG (waiting_passport_photo, waiting_date, etc.)
+│  │     ├ templates/                    ← per-handler templates (Russian, через _t для расширяемости)
 │  │     └ handlers/
+│  │        ├ __init__.py                ← register_all()
+│  │        ├ add_girl.py                ← фото паспорта → OCR → создание девушки
+│  │        ├ girl_list.py               ← список девушек с пагинацией
+│  │        ├ girl_card.py               ← карточка девушки (edit_or_send)
+│  │        ├ upload_stamps.py           ← фото штампов → OCR → stays
+│  │        ├ manual_dates.py            ← ручной ввод дат (кнопки по странам)
+│  │        ├ pregnancy.py               ← ввод дней беременности
+│  │        ├ calc_date.py               ← расчёт на указанную дату
+│  │        ├ archive.py                 ← программа завершена
+│  │        └ clear.py                   ← очистка чата + FSM
 │  │
 │  ├ templates/
-│  │  └ bot_description.py               ← имя, описание visa-bot (БЕЗ команд — нет кнопки меню)
-│  │
-│  ├ utils/
-│  │  ├ message.py                       ← edit_or_send, delete_user_message
-│  │  └ image.py                         ← preprocess_image
+│  │  └ bot_description.py               ← описание visa-bot (setup_bot_info)
 │  │
 │  └ workers/
-│     ├ scheduler.py
-│     ├ dedup.py
+│     ├ scheduler.py                     ← asyncio.create_task + while True + _safe_run
+│     ├ dedup.py                         ← Redis was_sent/mark_sent TTL 24h
 │     └ tasks/
-│        └ daily_digest.py
+│        └ daily_digest.py               ← ежедневная проверка алертов
 │
 ├ db/
 │  └ migrations/
-│     ├ libs/
-│     │  └ 001_managers.sql              ← public.managers (общая таблица)
-│     ├ call_bot/
-│     │  ├ 001_initial.sql               ← call_bot schema + contacts
-│     │  ├ 002_add_status.sql
-│     │  └ 003_cesarean_count.sql
-│     └ visa_bot/
-│        ├ 001_initial.sql               ← visa_bot schema + girls, passports, stays, extensions, programs
-│        ├ 002_managers_chat_id.sql       ← ALTER public.managers ADD chat_id
-│        └ 003_add_file_ids.sql          ← ADD file_id к passports, stays, extensions
+│     ├ libs/                            ← public.managers (общая таблица)
+│     ├ call_bot/                        ← call_bot schema + contacts
+│     └ visa_bot/                        ← visa_bot schema + girls, passports, stays, extensions, programs
 │
 └ tests/
-   ├ conftest.py                         ← общие fixtures (supabase, manager)
-   ├ libs/                               ← тесты общего кода
-   │  ├ middleware/
-   │  ├ models/
-   │  └ repositories/
-   ├ call_bot/                           ← тесты call-bot
-   │  ├ conftest.py                      ← create_test_contact
-   │  ├ features/
-   │  ├ models/
-   │  ├ repositories/
-   │  └ services/
-   └ visa_bot/                           ← тесты visa-bot
+   ├ conftest.py                         ← общие fixtures (env, stamina, supabase, cleanup)
+   ├ strategies.py                       ← Hypothesis strategies
+   ├ mock_server/                        ← FakeTelegramServer + UpdateBuilder + ChatState
+   ├ libs/                               ← тесты libs/ (middleware, models, repos, ocr, providers)
+   ├ call_bot/                           ← тесты call_bot/ (см. project-structure.md)
+   └ visa_bot/                           ← тесты visa_bot/
       ├ conftest.py                      ← create_test_girl
-      ├ features/
-      ├ models/
-      ├ repositories/
-      └ services/
+      ├ features/, models/, repositories/, services/
+      └ scenarios/                       ← multi-step E2E tests
 ```
 
 ---
 
-## 3. Что перенесено в libs (из call_bot)
+## 3. Что в libs (общее)
 
-| Файл в call_bot (было) | Куда (стало) | Почему общее |
-|------------------------|-------------|-------------|
-| `config.py` | `libs/config.py` | Оба бота читают один .env |
-| `logging_config.py` | `libs/logging_config.py` | structlog одинаковый |
-| `middleware/error_handler.py` | `libs/middleware/dispatcher/error_handler.py` | Retry + swallow одинаковые |
-| `middleware/logging_context.py` | `libs/middleware/dispatcher/logging_context.py` | contextvars одинаковые |
-| `features/topic/middleware/topic_access.py` | `libs/middleware/feature/topic_access.py` | Параметризованный — один класс, оба бота |
-| `features/manager/middleware/access.py` | `libs/middleware/feature/manager_access.py` | Параметризованный — тексты и роли из бота |
-| `features/manager/middleware/content_filter.py` | `libs/middleware/dialog/content_filter.py` | Параметризованный — текст из бота |
-| `features/topic/services/message_tracker.py` | `libs/common/message_tracker.py` | Никаких импортов из call_bot, чистый FSM |
-| `models/manager.py` + `ManagerRole` | `libs/models/` | public.managers — общая таблица |
-| `repositories/manager_repo.py` | `libs/repositories/` | public schema — общая |
-| `providers/infra.py` | `libs/providers/infra.py` | Settings + Supabase + Redis |
-| `providers/manager.py` | `libs/providers/manager.py` | Manager — общий |
-| `common/schedule_delete.py` | `libs/common/` | Используют оба |
+Перенос из call_bot в libs УЖЕ СДЕЛАН (Phase 48). libs содержит: config, logging, i18n, errors, middleware (Error, Logging, Lang, TopicAccess, ManagerAccess, ContentFilter), models (Manager, ManagerRole), repositories (ManagerRepository), providers (Infra, Manager), common (schedule_delete, message_tracker), ocr (GeminiService, TextractService).
 
-**Что осталось в call_bot:** models/contact.py, enums.py (BloodType, City), repositories/contact_repo.py, все services, providers (contact, batch, import), features (без middleware — ушли в libs), templates, app.py.
+visa_bot импортирует из libs по тем же правилам что и call_bot. Детали libs — см. `.claude/rules/project-structure.md`.
 
 ---
 
@@ -880,7 +1170,7 @@ surrogacy/                               ← корень, один репо, о
 | `services/` | Бизнес-логика (`visa_calculator.py`) | Расчёты, OCR, алерты |
 | `providers/` | Dishka DI (`infra.py`, `girl.py`) | Связывание зависимостей |
 | `middleware/` | Глобальные middleware | Обработка ДО хендлера |
-| `features/` | Фичи по контексту (`topic/`, `trainee/`, `operator/`) | Хендлеры + настройка middleware |
+| `features/` | Фичи по контексту (`topic/`) | Хендлеры + настройка middleware |
 | `workers/` | Фоновые задачи (scheduler, dedup) | Алерты, дайджесты |
 | `utils/` | Утилиты (`message.py`, `image.py`) | Вспомогательные функции |
 | `common/` | Общий код (`date_utils.py`, `constants.py`) | Разделяемый код |
@@ -926,121 +1216,138 @@ surrogacy/                               ← корень, один репо, о
 
 **Зачем:** Все тексты бота в одном месте на feature. Поменять текст = открыть один файл. Хендлеры не содержат строк.
 
-**Правило:** Каждая фича имеет свой `templates.py`:
-- `visa_bot/features/topic/templates.py` — тексты для топика
-- `visa_bot/features/operator/templates.py` — тексты для лички оператора
-- `call_bot/templates/bot_description.py` — название и описание бота
+**Правило:** Каждая фича имеет свой `templates/` dir с per-handler template files:
+- `visa_bot/features/topic/templates/` — per-handler templates (add_girl, girl_card, etc.)
+- `visa_bot/templates/bot_description.py` — описание бота (setup_bot_info)
+
+**visa_bot шаблоны — русский, через `_t()` для расширяемости:**
 
 ```python
-# visa_bot/features/topic/templates.py
+# visa_bot/features/topic/templates/add_girl.py
 
-class TopicTemplates:
+from dataclasses import dataclass
+
+from libs.i18n import _t
+
+
+@dataclass(frozen=True, slots=True)
+class AddGirlTemplates:
     @staticmethod
     def ask_passport() -> str:
-        return "📸 Отправьте фото загранпаспорта"
+        return _t(
+            ru="📸 Отправьте фото загранпаспорта",
+            uz="📸 Отправьте фото загранпаспорта",  # пока русский, потом заменим
+        )
 
     @staticmethod
-    def calc_result(available: int, used: int, recovery: str | None) -> str:
-        text = f"📊 Доступно: <b>{available}</b> дней\n"
-        text += f"Использовано: {used} из 90\n"
-        if recovery:
-            text += f"Восстановление: {recovery}"
-        return text
-```
-
-```python
-# ✅ Правильно — текст из шаблона
-await edit_or_send(message, state, bot_msg_id, TopicTemplates.ask_passport())
-
-# ❌ Неправильно — текст прямо в хендлере
-await edit_or_send(message, state, bot_msg_id, "📸 Отправьте фото загранпаспорта")
+    def processing() -> str:
+        return _t(ru="⏳ Обрабатываю...", uz="⏳ Обрабатываю...")
 ```
 
 ---
 
 ## 6. Config — один Settings, вложенные модели
 
-**Зачем один:** Оба бота в одном процессе, читают один `.env`. Два BaseSettings — два раза парсят файл, путаница. Один Settings с вложенными моделями — чисто, один кеш.
+**Зачем один:** Один процесс, один `.env`. Один Settings с вложенными моделями — `settings.call.*` vs `settings.visa.*` — сразу ясно чьё.
 
-**Зачем вложенные:** При 15+ полях не видно что чьё. С вложенными — `settings.call.*` vs `settings.visa.*` — сразу ясно.
+**Один бот, одна группа:** `bot_token` и `topic_group_id` — на верхнем уровне. `topic_thread_id` — в каждом домене (разные топики).
 
 ```python
 # libs/config.py
 
 class CallBotConfig(BaseModel):
-    """Настройки call-bot — обычный BaseModel, НЕ BaseSettings."""
-    bot_token: str                  # ← свой токен
-    topic_group_id: int
-    topic_thread_id: int
-    bot_lang: str = "ru"
+    """Call-bot domain settings (env prefix: CALL__)."""
+    model_config = ConfigDict(frozen=True)
+
+    topic_thread_id: int | None = None
+    error_topic_id: int | None = None
+
+    # Unitalk telephony API
+    unitalk_api_url: str = ""
+    unitalk_api_token: str = ""
+    unitalk_webhook_secret: str = ""
+    webhook_port: int = 8080
+    sip_line: str | None = None
+
+    # ngrok dev tunnel
+    ngrok_auth_token: str | None = None
+    ngrok_domain: str | None = None
+
+    # Dev bootstrap
+    owner_telegram_id: int | None = None
+    trainee_telegram_id: int | None = None
+
 
 class VisaBotConfig(BaseModel):
-    """Настройки visa-bot."""
-    bot_token: str                  # ← свой токен
-    topic_group_id: int
-    topic_thread_id: int
+    """Visa-bot domain settings (env prefix: VISA__)."""
+    model_config = ConfigDict(frozen=True)
+
+    topic_thread_id: int | None = None
+
+    # OCR services (shared Gemini + Textract keys)
     gemini_api_key: str = ""
-    aws_access_key: str = ""
-    aws_secret_key: str = ""
-    aws_region: str = "eu-central-1"
+    aws_textract_access_key_id: str = ""
+    aws_textract_secret_access_key: str = ""
+    aws_textract_region_name: str = "us-east-1"
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         frozen=True,
-        env_file=_ENV_FILE,
-        env_nested_delimiter="__",  # CALL__BOT_TOKEN → settings.call.bot_token
+        env_file=BASE_DIR / ".env",
+        env_nested_delimiter="__",
+        case_sensitive=False,
         extra="ignore",
     )
 
-    # Shared — плоские, без prefix
-    supabase_url: str
-    supabase_key: str
-    redis_url: str
+    # App mode
     debug: bool = False
 
-    # Домены — вложенные модели (у каждого свой bot_token)
-    call: CallBotConfig
-    visa: VisaBotConfig
+    # Telegram bot (один на весь проект)
+    bot_token: str
 
-@lru_cache
-def get_settings() -> Settings:
-    return Settings()
+    # Telegram group (одна группа, разные топики)
+    topic_group_id: int
+
+    # Supabase
+    supabase_url: str
+    supabase_key: str
+
+    # Redis (FSM storage + caching)
+    redis_url: str = ""
+
+    # Sentry error monitoring
+    sentry_dsn: str = ""
+
+    # Domains — вложенные модели
+    call: CallBotConfig = CallBotConfig()
+    visa: VisaBotConfig = VisaBotConfig()
 ```
 
 ### .env файл
 
 ```env
-# === Shared (плоские) ===
+# === Shared ===
+BOT_TOKEN=111111:AAA...
+TOPIC_GROUP_ID=-1001234567890
 SUPABASE_URL=https://xxx.supabase.co
 SUPABASE_KEY=eyJ...
 REDIS_URL=redis://localhost:6379/0
 DEBUG=true
+SENTRY_DSN=
 
 # === Call-bot (prefix CALL__) ===
-CALL__BOT_TOKEN=111111:AAA...
-CALL__TOPIC_GROUP_ID=-1001234567890
 CALL__TOPIC_THREAD_ID=42
-CALL__BOT_LANG=ru
+CALL__UNITALK_API_URL=https://api.unitalk.cloud
+CALL__UNITALK_API_TOKEN=...
+CALL__UNITALK_WEBHOOK_SECRET=...
+CALL__SIP_LINE=10884
 
 # === Visa-bot (prefix VISA__) ===
-VISA__BOT_TOKEN=222222:BBB...
-VISA__TOPIC_GROUP_ID=-1001234567890
 VISA__TOPIC_THREAD_ID=99
 VISA__GEMINI_API_KEY=AIza...
-VISA__AWS_ACCESS_KEY=AKIA...
-VISA__AWS_SECRET_KEY=...
-VISA__AWS_REGION=eu-central-1
-```
-
-### Как pydantic парсит
-
-`env_nested_delimiter="__"` — pydantic видит `__` и разбирает:
-
-```
-CALL__BOT_TOKEN      → settings.call.bot_token
-CALL__TOPIC_GROUP_ID → settings.call.topic_group_id
-VISA__GEMINI_API_KEY → settings.visa.gemini_api_key
-SUPABASE_URL         → settings.supabase_url (плоское, без __)
+VISA__AWS_TEXTRACT_ACCESS_KEY_ID=AKIA...
+VISA__AWS_TEXTRACT_SECRET_ACCESS_KEY=...
 ```
 
 ### Использование в коде
@@ -1048,183 +1355,117 @@ SUPABASE_URL         → settings.supabase_url (плоское, без __)
 ```python
 settings = get_settings()
 
-settings.supabase_url                 # общее
-settings.redis_url                    # общее
-settings.call.bot_token               # токен call-bot
-settings.call.topic_thread_id         # call-bot
-settings.visa.bot_token               # токен visa-bot
-settings.visa.gemini_api_key          # visa-bot
+settings.bot_token                    # один токен
+settings.topic_group_id               # одна группа
+settings.call.topic_thread_id         # топик обзвона
+settings.visa.topic_thread_id         # топик виз
+settings.visa.gemini_api_key          # OCR для visa_bot
+settings.call.unitalk_api_token       # телефония для call_bot
 ```
 
 ---
 
-## 7. app.py — каждый бот собирает себя сам
+## 7. main.py — один Dispatcher, оба домена
 
-**Зачем app.py:** main.py не должен знать детали каждого бота (какие middleware, какой storage, какие команды). Каждый бот описывает свою сборку в `app.py`, main.py только запускает.
-
-```python
-# call_bot/app.py
-
-from aiogram import Bot, Dispatcher
-from aiogram.fsm.storage.memory import MemoryStorage
-from aiogram.fsm.strategy import FSMStrategy
-from aiogram.types import BotCommand
-from aiogram_dialog import setup_dialogs
-
-from libs.middleware import get_global_middleware
-from call_bot.features import auto_discover
-from call_bot.features.topic.provide_menu import provide_menu
-from call_bot.templates.bot_description import CallBotTemplates
-
-
-def create_dispatcher() -> Dispatcher:
-    """Собрать Dispatcher для call-bot."""
-    dp = Dispatcher(
-        storage=MemoryStorage(),              # call-bot без Redis FSM
-        fsm_strategy=FSMStrategy.USER_IN_TOPIC,
-    )
-    for mw in get_global_middleware():
-        dp.update.outer_middleware(mw)
-    for router in auto_discover():
-        dp.include_router(router)
-    setup_dialogs(dp)
-    return dp
-
-
-async def on_startup(bot: Bot) -> None:
-    """Настроить call-bot при старте: меню, имя, описание, команды."""
-    await provide_menu(bot)
-    await bot.set_my_name(CallBotTemplates.bot_name())
-    await bot.set_my_description(CallBotTemplates.bot_description())
-    await bot.set_my_short_description(CallBotTemplates.short_description())
-    await bot.set_my_commands([
-        BotCommand(command="start", description=CallBotTemplates.cmd_start()),
-        BotCommand(command="help", description=CallBotTemplates.cmd_help()),
-    ])
-```
-
-```python
-# visa_bot/app.py
-
-from aiogram import Bot, Dispatcher
-from aiogram.fsm.storage.redis import RedisStorage
-from aiogram.fsm.strategy import FSMStrategy
-from redis.asyncio import Redis
-
-from libs.middleware import get_global_middleware
-from visa_bot.features import auto_discover
-from visa_bot.features.topic.provide_menu import provide_menu
-from visa_bot.middleware.girl_context import GirlContextMiddleware
-from visa_bot.templates.bot_description import VisaBotTemplates
-from visa_bot.workers.scheduler import start_scheduler
-
-
-def create_dispatcher(redis: Redis) -> Dispatcher:
-    """Собрать Dispatcher для visa-bot."""
-    dp = Dispatcher(
-        storage=RedisStorage(redis, state_ttl=36000),  # 10 часов
-        fsm_strategy=FSMStrategy.USER_IN_TOPIC,
-    )
-    for mw in get_global_middleware():
-        dp.update.outer_middleware(mw)
-    dp.update.outer_middleware(GirlContextMiddleware())  # только visa-bot
-    for router in auto_discover():
-        dp.include_router(router)
-    return dp
-
-
-async def on_startup(bot: Bot, redis: Redis) -> None:
-    """Настроить visa-bot при старте: меню, имя, описание, scheduler."""
-    await provide_menu(bot)
-    await bot.set_my_name(VisaBotTemplates.bot_name())
-    await bot.set_my_description(VisaBotTemplates.bot_description())
-    await bot.set_my_short_description(VisaBotTemplates.short_description())
-    # У visa-bot НЕТ set_my_commands — нет кнопки меню
-```
-
-### main.py — чистый, только связывание
+**Без app.py.** Как в текущем call_bot: main.py собирает всё. Каждый домен регистрирует startup/shutdown в `setup()` своих features через `@router.startup()`.
 
 ```python
 # main.py
 
 import asyncio
+
+import sentry_sdk
 import structlog
-from aiogram import Bot
-from aiogram.client.default import DefaultBotProperties
-from aiogram.enums import ParseMode
+from aiogram import Bot, Dispatcher
+from aiogram.fsm.storage.base import BaseStorage
+from aiogram.fsm.storage.redis import RedisStorage
+from aiogram.fsm.strategy import FSMStrategy
 from dishka import make_async_container
 from dishka.integrations.aiogram import setup_dishka
-from redis.asyncio import Redis
 
+from call_bot.features import auto_discover as discover_call_features
+from call_bot.providers import get_all_providers as get_call_providers
+from visa_bot.features import auto_discover as discover_visa_features
+from visa_bot.providers import get_all_providers as get_visa_providers
 from libs.config import get_settings
 from libs.logging_config import setup_logging
+from libs.middleware import get_global_middleware
 from libs.providers import get_libs_providers
-from call_bot.providers import get_call_providers
-from visa_bot.providers import get_visa_providers
-
-import call_bot.app as call_app
-import visa_bot.app as visa_app
-from visa_bot.workers.scheduler import start_scheduler
 
 logger = structlog.get_logger(__name__)
 
 
+def create_dp(storage: BaseStorage) -> Dispatcher:
+    """Build Dispatcher with middleware and routers from both domains."""
+    dp = Dispatcher(storage=storage, fsm_strategy=FSMStrategy.USER_IN_TOPIC)
+    for mw in get_global_middleware():
+        dp.update.outer_middleware(mw)
+    for router in discover_call_features():
+        dp.include_router(router)
+    for router in discover_visa_features():
+        dp.include_router(router)
+    return dp
+
+
 async def main() -> None:
+    """Initialize and start the bot (polling only, webhook API is separate)."""
     settings = get_settings()
     setup_logging(json_logs=not settings.debug)
-    redis = Redis.from_url(settings.redis_url)
+    if settings.sentry_dsn:
+        sentry_sdk.init(
+            dsn=settings.sentry_dsn,
+            environment="development" if settings.debug else "production",
+            send_default_pii=False,
+        )
+    logger.info("bot_starting")
 
     # Один контейнер Dishka — providers из ТРЁХ пакетов
     container = make_async_container(
-        *get_libs_providers(),     # Settings, Supabase, Redis, Manager
-        *get_call_providers(),     # Contact, Batch, Import
-        *get_visa_providers(),     # Girl, Passport, Stay, OCR, Calculator
+        *get_libs_providers(),     # Settings, Supabase, Bot, Redis, Manager
+        *get_call_providers(),     # Contact, Batch, Import, Unitalk, Poller, etc.
+        *get_visa_providers(),     # Girl, Passport, Stay, OCR, Calculator, etc.
     )
+    storage = await container.get(RedisStorage)
+    bot = await container.get(Bot)
+    logger.info("redis_connected", url=settings.redis_url)
 
-    # === Call-bot ===
-    call_dp = call_app.create_dispatcher()
-    setup_dishka(container=container, router=call_dp, auto_inject=True)
-    call_bot = Bot(
-        token=settings.call.bot_token,
-        default=DefaultBotProperties(parse_mode=ParseMode.HTML),
-    )
-    call_dp.startup.register(lambda: call_app.on_startup(call_bot))
+    dp = create_dp(storage=storage)
+    dp["dishka_container"] = container
+    setup_dishka(container=container, router=dp, auto_inject=True)
 
-    # === Visa-bot ===
-    visa_dp = visa_app.create_dispatcher(redis)
-    setup_dishka(container=container, router=visa_dp, auto_inject=True)
-    visa_bot = Bot(
-        token=settings.visa.bot_token,
-        default=DefaultBotProperties(parse_mode=ParseMode.HTML),
-    )
+    if settings.debug:
+        from call_bot.dev_hooks import register_dev_hooks
+        register_dev_hooks(dp, storage, container, settings)
 
-    scheduler_task: asyncio.Task[None] | None = None
+    try:
+        await dp.start_polling(bot)
+    finally:
+        for coro, label in [
+            (container.close(), "container_close"),
+            (bot.session.close(), "bot_session_close"),
+        ]:
+            try:
+                await coro
+            except Exception:
+                logger.exception("shutdown_error", step=label)
+        logger.info("bot_stopped")
 
-    async def _visa_startup() -> None:
-        nonlocal scheduler_task
-        await visa_app.on_startup(visa_bot, redis)
-        scheduler_task = asyncio.create_task(start_scheduler(bot=visa_bot, redis=redis))
-
-    visa_dp.startup.register(_visa_startup)
-
-    # === Запуск обоих параллельно ===
-    call_dp.shutdown.register(container.close)
-    await asyncio.gather(
-        call_dp.start_polling(call_bot),
-        visa_dp.start_polling(visa_bot),
-    )
 
 if __name__ == "__main__":
     asyncio.run(main())
 ```
 
+**Ключевые отличия от текущего main.py:** добавлены `discover_visa_features()` и `get_visa_providers()`. Всё остальное — как сейчас.
+
+**Startup/shutdown каждого домена:** регистрируется в `setup()` feature через `@router.startup()` / `@router.shutdown()`. main.py об этом не знает.
+
 ---
 
-## 8. Как два бота не мешают друг другу
+## 8. Как домены не мешают друг другу
 
-**Два бота — два Dispatcher — но одна группа.** Оба бота добавлены в одну Telegram группу с топиками. Telegram шлёт КАЖДОМУ боту ВСЕ сообщения группы. Без фильтрации visa-bot попытается обработать сообщение из топика call-bot и наоборот.
+**Один Dispatcher, одна группа.** Все сообщения группы проходят через один Dispatcher. Без фильтрации visa-bot хендлеры попытаются обработать сообщения из топика call-bot и наоборот.
 
-**Решение:** параметризованный `TopicAccessMiddleware` в libs. Один класс — оба бота подставляют свои значения при создании.
+**Решение:** параметризованный `TopicAccessMiddleware` в libs. Один класс — оба домена подставляют свои `thread_id` при создании.
 
 ```python
 # libs/middleware/topic_access.py
@@ -1255,124 +1496,54 @@ class TopicAccessMiddleware(BaseMiddleware):
         return await handler(event, data)
 ```
 
-**Как каждый бот использует:**
-
-```python
-# call_bot/features/topic/__init__.py
-
-from libs.middleware.topic_access import TopicAccessMiddleware
-
-def setup() -> Router:
-    settings = get_settings()
-    router = Router(name="call_topic")
-    router.message.outer_middleware(
-        TopicAccessMiddleware(
-            group_id=settings.call.topic_group_id,
-            thread_id=settings.call.topic_thread_id,
-            allowed_roles=(ManagerRole.OWNER,),        # только owner
-        )
-    )
-    register_all(router)
-    return router
-```
+**Как visa_bot использует:** `topic_group_id` из shared Settings, `topic_thread_id` из `settings.visa`.
 
 ```python
 # visa_bot/features/topic/__init__.py
 
-from libs.middleware.topic_access import TopicAccessMiddleware
-
 def setup() -> Router:
     settings = get_settings()
     router = Router(name="visa_topic")
-    router.message.outer_middleware(
-        TopicAccessMiddleware(
-            group_id=settings.visa.topic_group_id,
-            thread_id=settings.visa.topic_thread_id,
-            allowed_roles=(ManagerRole.OWNER, ManagerRole.OPERATOR),  # owner + operator
-        )
+    _mw = TopicAccessMiddleware(
+        group_id=settings.topic_group_id,          # ← shared
+        thread_id=settings.visa.topic_thread_id,   # ← visa domain
+        allowed_roles=(ManagerRole.OWNER,),
     )
+    router.message.outer_middleware(_mw)
+    router.callback_query.outer_middleware(_mw)
     register_all(router)
     return router
 ```
+
+call_bot — аналогично, `settings.call.topic_thread_id`. Код уже существует.
 
 **Что происходит при сообщении в группе:**
 
 ```
 Менеджер пишет в топик "Визы" (thread_id=99):
-  call-bot: TopicAccess(thread=42) → 99 != 42 → return None → игнор ✅
-  visa-bot: TopicAccess(thread=99) → 99 == 99 → обрабатывает ✅
+  → Dispatcher → all routers
+  → call_topic: TopicAccess(thread=42) → 99 != 42 → skip ✅
+  → visa_topic: TopicAccess(thread=99) → 99 == 99 → handler ✅
 
 Менеджер пишет в топик "Обзвон" (thread_id=42):
-  call-bot: TopicAccess(thread=42) → 42 == 42 → обрабатывает ✅
-  visa-bot: TopicAccess(thread=99) → 42 != 99 → return None → игнор ✅
-
-Менеджер пишет в "Бухгалтерия" (thread_id=150):
-  call-bot: TopicAccess(thread=42) → 150 != 42 → return None → игнор ✅
-  visa-bot: TopicAccess(thread=99) → 150 != 99 → return None → игнор ✅
+  → call_topic: TopicAccess(thread=42) → handler ✅
+  → visa_topic: TopicAccess(thread=99) → skip ✅
 ```
 
-**Иерархия роутеров — теперь ДВА отдельных дерева (два Dispatcher):**
+**Иерархия роутеров — ОДНО дерево (один Dispatcher):**
 
 ```
-call_dp (Dispatcher для call-bot)
-├── [outer] TelegramErrorMiddleware              ← libs/middleware/dispatcher/
-├── [outer] LoggingContextMiddleware             ← libs/middleware/dispatcher/
+Dispatcher
+├── [outer] TelegramErrorMiddleware, LoggingContextMiddleware, LangMiddleware
 │
-├── call_bot topic Router
-│   ├── [outer] TopicAccessMiddleware(thread=42, roles=[owner])  ← libs/middleware/feature/
-│   ├── topic_upload Router
-│   ├── topic_add_manager Router
-│   └── topic_clear Router
+├── call_topic Router                            ← call_bot (см. project-structure.md)
+├── call_trainee Router                          ← call_bot (private chat)
 │
-└── call_bot trainee Router                      ← features/trainee/
-    ├── [filter] F.chat.type == ChatType.PRIVATE  ← сначала фильтр (бесплатно)
-    ├── [inner] ManagerAccessMiddleware(roles=[owner, trainee])   ← потом DB
-    │
-    ├── trainee_start Router (/start)             ← ловит /start ДО dialog
-    └── trainee_dialog Router (sub-router)
-        └── [outer] ContentFilterMiddleware        ← блокирует мусор в dialog
-
-
-visa_dp (Dispatcher для visa-bot)
-├── [outer] TelegramErrorMiddleware              ← libs/middleware/dispatcher/
-├── [outer] LoggingContextMiddleware             ← libs/middleware/dispatcher/
-├── [outer] GirlContextMiddleware                ← visa_bot/middleware/ (fail-open)
-│
-├── visa_bot topic Router
-│   ├── [outer] TopicAccessMiddleware(thread=99, roles=[owner, operator])
-│   ├── topic_add_girl Router
-│   ├── topic_girl_list Router
-│   ├── topic_upload_stamps Router
-│   └── ...остальные хендлеры
-│
-└── visa_bot operator Router                     ← features/operator/
-    ├── [filter] F.chat.type == ChatType.PRIVATE
-    ├── [inner] ManagerAccessMiddleware(roles=[owner, operator])
-    │
-    └── operator_start Router (/start, алерты)
-```
-
-**Порядок выполнения в trainee/operator router:**
-
-```
-outer middleware → фильтры → inner middleware → handler
-```
-
-```
-Сообщение из группы:
-  filter(ChatType.PRIVATE) → не private → стоп ✅ (без DB запроса)
-
-Сообщение из лички от не-менеджера:
-  filter → private ✅ → inner ManagerAccess → DB → not found → reply + стоп
-
-Сообщение /start от стажёра:
-  filter → private ✅ → inner ManagerAccess → DB → ok → data["manager"]
-  → trainee_start Router → handler ✅
-
-Мусорное сообщение от стажёра (не /start, call_bot):
-  filter → private ✅ → inner ManagerAccess → ok
-  → trainee_start → не ловит → trainee_dialog Router
-  → outer ContentFilter → reply + schedule_delete → стоп ✅
+└── visa_topic Router                            ← visa_bot/features/topic/
+    ├── [outer] TopicAccessMiddleware(thread=99, roles=[owner])
+    ├── add_girl, girl_list, girl_card, upload_stamps
+    ├── manual_dates, pregnancy, calc_date, archive, clear
+    └── ContentFilterMiddleware на sub-router
 ```
 
 ---
@@ -1411,22 +1582,32 @@ def get_libs_providers() -> list[Provider]:
     return [InfraProvider(), ManagerProvider()]
 ```
 
-### visa_bot — использует Settings из libs
+### visa_bot — использует Settings из libs + GeminiService из libs/ocr
 
 ```python
-# visa_bot/providers/ocr.py
+# visa_bot/providers/ocr.py — доменный провайдер, использует generic GeminiService из libs
+
+class VisaOcrProvider(Provider):
+
+    @provide(scope=Scope.APP)
+    def passport_ocr(self, gemini: GeminiService) -> PassportOcr:
+        #                        ↑ Dishka берёт GeminiService из libs OcrProvider
+        return PassportOcr(gemini)
+
+    @provide(scope=Scope.APP)
+    def stamp_ocr(self, gemini: GeminiService) -> StampOcr:
+        return StampOcr(gemini)
+```
+
+```python
+# libs/providers/ocr.py — generic OCR transport
 
 class OcrProvider(Provider):
 
     @provide(scope=Scope.APP)
     def gemini(self, settings: Settings) -> GeminiService:
-        #              ↑ Dishka берёт Settings из InfraProvider (libs)
         return GeminiService(api_key=settings.visa.gemini_api_key)
         #                              ↑ вложенная модель
-
-    @provide(scope=Scope.REQUEST)
-    def passport_processor(self, gemini: GeminiService) -> PassportProcessor:
-        return gemini  # переключить на Textract = одна строка
 ```
 
 ### Цепочка зависимостей (пример)
@@ -1434,11 +1615,11 @@ class OcrProvider(Provider):
 ```
 InfraProvider.settings() → Settings                    (libs, APP scope)
                               ↓
-OcrProvider.gemini(settings) → GeminiService            (visa_bot, APP scope)
+OcrProvider.gemini(settings) → GeminiService            (libs, APP scope)
                                    ↓
-OcrProvider.passport_processor(gemini) → PassportProcessor (visa_bot, REQUEST scope)
-                                             ↓
-visa-bot handler: processor: FromDishka[PassportProcessor]
+VisaOcrProvider.passport_ocr(gemini) → PassportOcr      (visa_bot, APP scope)
+                                           ↓
+visa-bot handler: ocr: FromDishka[PassportOcr]
 ```
 
 Провайдеры не знают друг о друге — они знают только **типы**. Dishka связывает автоматически.
@@ -1446,8 +1627,10 @@ visa-bot handler: processor: FromDishka[PassportProcessor]
 ### Каждый пакет экспортирует свои провайдеры
 
 ```python
-# call_bot/providers/__init__.py — auto_discover БЕЗ infra и trainee (они в libs)
-def get_call_providers() -> list[Provider]:
+# visa_bot/providers/__init__.py — auto_discover, как в call_bot
+
+def get_all_providers() -> list[Provider]:
+    """Auto-discover all Provider subclasses in this package."""
     providers: list[Provider] = []
     for module_info in pkgutil.iter_modules([str(Path(__file__).parent)]):
         module = importlib.import_module(f".{module_info.name}", __package__)
@@ -1455,14 +1638,9 @@ def get_call_providers() -> list[Provider]:
             if issubclass(obj, Provider) and obj is not Provider:
                 providers.append(obj())
     return providers
-
-# visa_bot/providers/__init__.py — то же самое
-def get_visa_providers() -> list[Provider]:
-    # auto_discover по СВОЕЙ папке
-    ...
 ```
 
-**Масштабирование:** Третий бот → `*get_xxx_providers()` в main.py. Существующие провайдеры не трогаем.
+**Масштабирование:** Третий домен → `*get_xxx_providers()` в main.py. Существующие провайдеры не трогаем.
 
 ---
 
@@ -1486,7 +1664,7 @@ def get_visa_providers() -> list[Provider]:
 ### Из koki-bot (конкретные паттерны)
 
 1. **GeminiService** — промпт + JSON schema → `_generate_vision()`, Semaphore(5), lazy client
-2. **OCRService** — пайплайн download → preprocess → processor → dataclass
+2. **PassportOcr / StampOcr** — пайплайн download → preprocess → GeminiService → dataclass
 3. **preprocess_image** — EXIF fix + deskew + CLAHE contrast, `asyncio.to_thread`
 4. **edit_or_send** — edit или send новое + обновить FSM
 5. **delete_user_message** — удалить фото менеджера, игнорировать ошибки
@@ -1715,16 +1893,16 @@ class ProgramWriter(Protocol):
 
 # --- OCR (Gemini ↔ Textract — заменяемые) ---
 @runtime_checkable
-class PassportProcessor(Protocol):
+class PassportRecognizer(Protocol):
     async def process_passport(self, image_bytes: bytes) -> PassportOcrResult: ...
 
 @runtime_checkable
-class StampProcessor(Protocol):
+class StampRecognizer(Protocol):
     async def process_stamps(self, image_bytes: bytes) -> StampOcrResult: ...
 
 # --- Сервисы (ISP — потребитель видит только нужные методы) ---
 @runtime_checkable
-class VisaCalc(Protocol):
+class VisaCalculator(Protocol):
     def calculate(self, config: CountryConfig, stays: list[Stay], extensions: list[Extension], pregnancy_days: int | None, control_date: date) -> CalcResult: ...
 
 @runtime_checkable
@@ -1774,21 +1952,20 @@ class ProgramProvider(Provider):
 # visa_bot/providers/ocr.py
 class OcrProvider(Provider):
     @provide(scope=Scope.APP)
-    def gemini(self, settings: Settings) -> AnyOf[GeminiService, PassportProcessor, StampProcessor]:
+    def gemini(self, settings: Settings) -> AnyOf[GeminiService, PassportRecognizer, StampRecognizer]:
         return GeminiService(api_key=settings.visa.gemini_api_key)
 
     @provide(scope=Scope.REQUEST)
-    def ocr_service(self, passport: PassportProcessor, stamp: StampProcessor, bot: Bot) -> OCRService:
-        return OCRService(passport, stamp, bot)
+    # OCRService убран — хендлеры используют PassportOcr / StampOcr напрямую
 
 # visa_bot/providers/calc.py
 class CalcProvider(Provider):
     @provide(scope=Scope.REQUEST)
-    def calculator(self) -> AnyOf[VisaCalculator, VisaCalc]:
+    def calculator(self) -> AnyOf[VisaCalculator, VisaCalculator]:
         return VisaCalculator()
 
     @provide(scope=Scope.REQUEST)
-    def card_builder(self, calc: VisaCalc, girls: GirlReader, stays: StayReader, passports: PassportReader, extensions: ExtensionReader, programs: ProgramReader) -> AnyOf[CardBuilder, CardRenderer]:
+    def card_builder(self, calc: VisaCalculator, girls: GirlReader, stays: StayReader, passports: PassportReader, extensions: ExtensionReader, programs: ProgramReader) -> AnyOf[CardBuilder, CardRenderer]:
         return CardBuilder(calc, girls, stays, passports, extensions, programs)
 
     @provide(scope=Scope.REQUEST)
@@ -1803,9 +1980,9 @@ class CalcProvider(Provider):
 class VisaCalculator:
     def calculate(self, config, stays: list[Stay], extensions: list[Extension], ...) -> CalcResult: ...
 
-# card_builder — читает всё, считает через VisaCalc
+# card_builder — читает всё, считает через VisaCalculator
 class CardBuilder:
-    def __init__(self, calc: VisaCalc, girls: GirlReader, stays: StayReader,
+    def __init__(self, calc: VisaCalculator, girls: GirlReader, stays: StayReader,
                  passports: PassportReader, extensions: ExtensionReader, programs: ProgramReader) -> None: ...
 
 # хендлер manual_dates — только пишет stay
@@ -1815,7 +1992,7 @@ async def on_date_entered(stays: FromDishka[StayWriter]) -> None: ...
 async def on_girl_selected(card: FromDishka[CardRenderer]) -> None: ...
 
 # хендлер upload_stamps — пишет stay + читает/пишет passport
-async def on_stamp_photo(ocr: FromDishka[OCRService], stays: FromDishka[StayWriter],
+async def on_stamp_photo(ocr: FromDishka[StampOcr], stays: FromDishka[StayWriter],
                          passports_r: FromDishka[PassportReader], passports_w: FromDishka[PassportWriter]) -> None: ...
 ```
 
@@ -1834,9 +2011,9 @@ ExtensionReader     ExtensionRepository visa_calculator, card_builder           
 ExtensionWriter     ExtensionRepository хендлер продления                        REQUEST
 ProgramReader       ProgramRepository   card_builder                             REQUEST
 ProgramWriter       ProgramRepository   pregnancy, archive                       REQUEST
-PassportProcessor   GeminiService       OCRService                               APP
-StampProcessor      GeminiService       OCRService                               APP
-VisaCalc            VisaCalculator      card_builder, calc_date                  REQUEST
+PassportRecognizer   PassportOcr         add_girl handler                         APP
+StampRecognizer      StampOcr            upload_stamps handler                    APP
+VisaCalculator            VisaCalculator      card_builder, calc_date                  REQUEST
 CardRenderer        CardBuilder         girl_card, upload_stamps, manual_dates   REQUEST
 AlertSender         AlertService        scheduler (worker)                       REQUEST
 ```
@@ -1859,7 +2036,7 @@ class VisaCalculator:
                 return self._fixed_program(config, stays, control_date)
 ```
 
-### OCR pipeline (GeminiService → OCRService)
+### OCR pipeline (GeminiService → PassportOcr / StampOcr)
 
 **Зачем три уровня:** AI движок (Gemini/Textract) → пайплайн (скачать/обработать/вызвать) → хендлер. Заменить AI = одна строка в провайдере.
 
@@ -1883,19 +2060,25 @@ class GeminiService:
 ```
 
 ```python
-# visa_bot/services/ocr_service.py
+# visa_bot/services/passport_ocr.py
 
-class OCRService:
-    """Пайплайн: скачать из Telegram → preprocess → AI → результат."""
+class PassportOcr:
+    """Пайплайн: скачать из Telegram → resize → GeminiService → PassportOcrResult."""
 
-    async def process_passport(self, file_id: str) -> PassportOcrResult:
-        image_bytes = await self._download_and_preprocess(file_id)
-        return await self._passport.process_passport(image_bytes)
+    __slots__ = ("_gemini", "_bot")
 
-    async def _download_and_preprocess(self, file_id: str) -> bytes:
-        buffer = io.BytesIO()
-        await self._bot.download(file_id, destination=buffer)
-        return await asyncio.to_thread(preprocess_image, buffer.getvalue())
+    def __init__(self, gemini: GeminiService, bot: Bot) -> None:
+        self._gemini = gemini
+        self._bot = bot
+
+    async def recognize(self, file_id: str) -> PassportOcrResult:
+        image_bytes = await self._download(file_id)
+        data = await self._gemini.process_vision(image_bytes, _PASSPORT_PROMPT, _PASSPORT_SCHEMA)
+        return PassportOcrResult(**data)
+```
+
+```python
+# visa_bot/services/stamp_ocr.py — аналогично, свой промпт и StampOcrResult
 ```
 
 ---
@@ -1906,32 +2089,31 @@ class OCRService:
 
 ```
 libs/middleware/
-├ __init__.py                    ← get_global_middleware() → [Error, Logging]
+├ __init__.py                    ← get_global_middleware() → [Error, Logging, Lang]
 │
 ├ dispatcher/                    ← dp.update.outer_middleware — ВСЕ updates
-│  ├ error_handler.py            ← TelegramErrorMiddleware (retry, swallow)
-│  └ logging_context.py          ← LoggingContextMiddleware (structlog)
+│  ├ error_handler.py            ← TelegramErrorMiddleware — logger.exception, Sentry captures
+│  ├ logging_context.py          ← LoggingContextMiddleware (structlog contextvars)
+│  └ lang.py                     ← LangMiddleware(supported, default) — per-user language ContextVar
 │
 ├ feature/                       ← router.middleware — после фильтров роутера
 │  ├ topic_access.py             ← TopicAccessMiddleware (outer на router)
 │  └ manager_access.py           ← ManagerAccessMiddleware (inner, после F.chat.type)
 │
 └ dialog/                        ← dialog.message.outer_middleware — на sub-router
-   └ content_filter.py           ← ContentFilterMiddleware (блокирует мусор)
+   └ content_filter.py           ← ContentFilterMiddleware(rules) — блокирует мусор
 ```
 
-### dispatcher/ — глобальные (ставятся в app.py)
+### dispatcher/ — глобальные (ставятся в main.py create_dp)
 
 ```python
 # libs/middleware/__init__.py
 
-from libs.middleware.dispatcher.error_handler import TelegramErrorMiddleware
-from libs.middleware.dispatcher.logging_context import LoggingContextMiddleware
-
 def get_global_middleware() -> list[BaseMiddleware]:
     return [
-        TelegramErrorMiddleware(),  # retry + swallow "not modified"
-        LoggingContextMiddleware(), # structlog contextvars
+        TelegramErrorMiddleware(),       # logger.exception → Sentry captures
+        LoggingContextMiddleware(),      # structlog contextvars
+        LangMiddleware(supported=frozenset({"uz"}), default="ru"),
     ]
 ```
 
@@ -2134,11 +2316,11 @@ async def extract_image_file_id(message, state, error_text) -> str | None:
 # visa_bot/features/topic/handlers/upload_stamps.py
 
 @router.message(TopicSG.waiting_stamp_photo, F.photo)
-async def on_stamp_photo(message, state, ocr: FromDishka[OCRService]):
+async def on_stamp_photo(message, state, ocr: FromDishka[StampOcr]):
     await _handle_stamps(message, state, message.photo[-1].file_id, ocr)
 
 @router.message(TopicSG.waiting_stamp_photo, F.document)
-async def on_stamp_document(message, state, ocr: FromDishka[OCRService]):
+async def on_stamp_document(message, state, ocr: FromDishka[StampOcr]):
     file_id = await extract_image_file_id(message, state, TopicTemplates.photo_only())
     if not file_id:
         return
@@ -2180,33 +2362,11 @@ class MessageTracker:
 
 ---
 
-## 17. Feature: operator (visa_bot — личка оператора)
+## 17. Нет отдельной фичи operator
 
-```python
-# visa_bot/features/operator/__init__.py
+visa_bot работает ТОЛЬКО через топик. Нет private chat фичи. Все операции (добавление девушки, список, карточка, загрузка штампов, расчёт дат, алерты) — через кнопки и FSM в топике visa_bot.
 
-from libs.middleware.feature.manager_access import ManagerAccessMiddleware
-from libs.middleware.dialog.content_filter import ContentFilterMiddleware
-
-def setup() -> Router:
-    router = Router(name="visa_operator")
-    router.message.filter(F.chat.type == ChatType.PRIVATE)        # 1. фильтр
-    router.message.middleware(ManagerAccessMiddleware(             # 2. inner
-        no_access_text=OperatorTemplates.no_access(),
-        deactivated_text=OperatorTemplates.deactivated(),
-        allowed_roles=(ManagerRole.OWNER, ManagerRole.OPERATOR),
-    ))
-    router.callback_query.middleware(ManagerAccessMiddleware(...))
-
-    register_all(router)  # /start — ДО content_router
-
-    content_router = Router(name="visa_operator_content_filter")
-    content_router.message.outer_middleware(ContentFilterMiddleware(  # 3. outer на sub-router
-        reply_text=OperatorTemplates.text_only(),
-    ))
-    router.include_router(content_router)
-    return router
-```
+Алерты (daily digest) отправляются scheduler-ом в тот же топик.
 
 ---
 
