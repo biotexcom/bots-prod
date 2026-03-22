@@ -42,3 +42,25 @@ Phase 46 (Sentry + notify_error removal) complete — see `docs/plans/2026-03-21
 Phase 47 (Lifecycle → Router Events) complete — see `docs/plans/2026-03-21-phase47-lifecycle-to-router-events.md`.
 Phase 48 (Monorepo Preparation) complete — see `docs/plans/2026-03-22-phase48-monorepo-prep.md`.
 Phase 49 (Test Reorganization) complete — see `docs/plans/2026-03-22-phase49-test-reorganization.md`.
+## Phase 50: OCR Generic Refactor
+**Goal:** Make `libs/ocr/` generic so both call_bot and visa_bot can use it with their own prompts and models.
+**Changes:**
+1. `libs/ocr/gemini_service.py` — generic `extract[T: BaseModel](prompt, schema) -> T`, Gemini structured output (`response_json_schema`), migrate to `google-genai` SDK
+2. `libs/ocr/ocr_pipeline.py` — becomes `get_raw_text(file_id, bot) -> str` (download→preprocess→textract only). Gemini call moves to domain Recognizers
+3. `libs/ocr/models.py` — delete (each bot defines own models)
+4. `libs/ocr/templates.py` — `unreadable_photo(reason: str)` — pass Gemini error reason, add `⚠️`/`❌` icons, update `service_unavailable` with "попробуйте через 2 минуты". Только русский (`_t(ru="текст")`) — OCR используется только в топиках (русскоязычные менеджеры). call_bot topic тоже русский — убрать узбекский из OCR шаблонов
+5. `call_bot/models/ocr.py` — new `CallPassportResult(BaseModel)` with `error: str | None` field
+6. `call_bot/services/passport_ocr.py` — new `CallPassportRecognizer` with call_bot-specific prompt, uses `pipeline.get_raw_text()` + `gemini.extract()`
+7. `call_bot/providers/ocr.py` — update DI wiring
+8. Update all call_bot OCR tests
+**Rules to update after:** `project-structure.md` (new files), `architecture.md` (OCR section)
+**Depends on:** nothing (can run before visa_bot implementation)
+## Phase 51: Sentry → Telegram error topic
+**Goal:** Ошибки из Sentry приходят в error-топик Telegram.
+**Changes:**
+1. `call_bot/api/routes/sentry_webhook.py` — новый FastAPI route: принимает Sentry webhook → отправляет в error-топик через Telegram Bot API
+2. `libs/config.py` — добавить `error_thread_id: int` в Settings
+3. Настройка в Sentry UI: Alert Rule → webhook → URL FastAPI endpoint
+**Size:** ~20 строк кода + настройка в UI Sentry
+**Rules to update after:** `error-handling.md` (добавить секцию про Telegram notifications)
+**Depends on:** nothing
