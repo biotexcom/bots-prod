@@ -2,7 +2,7 @@
 Before writing tests, read the skill:
 - `~/.claude/skills/python-testing-strategies/SKILL.md` and relevant `references/`
 ## CRITICAL
-1. **pytest-asyncio strict mode + xdist parallel** — `asyncio_mode = "strict"`, `addopts = "-n auto --dist loadgroup"` in pyproject.toml. DB tests: `pytestmark = pytest.mark.xdist_group("db")` at module level to group into one worker. All other tests run in parallel automatically
+1. **pytest-asyncio auto mode + xdist parallel** — `asyncio_mode = "auto"`, `addopts = "-n auto --dist loadgroup"` in pyproject.toml. No `@pytest.mark.asyncio` decorators needed — auto mode detects async tests. DB tests: `pytestmark = pytest.mark.xdist_group("db")` at module level to group into one worker
 2. **Dishka test container** — `TestProvider` overrides real providers with in-memory/mock implementations
 3. **`stamina.set_testing(active=True)`** — autouse fixture in root conftest; disable retries globally
 4. **Testing pyramid** — unit for services/workers, integration for handlers/repos, E2E for multi-step flows; component determines test type

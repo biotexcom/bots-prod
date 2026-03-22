@@ -318,3 +318,33 @@ trainee:calling:{telegram_id}     # String "1" — TTL 11min
 - Full suite: 501 passed
 - Ruff clean, mypy clean (0 new errors)
 - Commits: 2d97f46 → b08c7e7 (7 commits)
+
+## Phase 48: Monorepo Preparation (816a8c6)
+**Date:** 2026-03-22
+**Goal:** Prepare call_bot for coexistence with visa_bot — namespace all identifiers so a second domain can be added without conflicts.
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `call_bot/features/topic/__init__.py` | Router `"topic"` → `"call_topic"`, added `CallBotDescriptionTemplates` import |
+| `call_bot/features/trainee/__init__.py` | Router `"trainee"` → `"call_trainee"` |
+| `call_bot/features/__init__.py` | PRIORITY key `"trainee"` → `"call_trainee"` |
+| `main.py` | `auto_discover` → `discover_call_features`, `get_all_providers` → `get_call_providers` |
+| `call_bot/repositories/redis_session.py` | Key prefix `trainee:session` → `call:session` |
+| `call_bot/repositories/redis_call_state.py` | Keys `trainee:call` → `call:state`, `trainee:calling` → `call:calling` |
+| `call_bot/services/call_poller.py` | SCAN pattern + prefix updated |
+| `libs/bot_info.py` | Parameterized: accepts name + descriptions as kwargs (no hardcoded templates) |
+| `pyproject.toml` | `asyncio_mode = "strict"` → `"auto"` |
+| 45 test files | Removed 363 `@pytest.mark.asyncio` decorators |
+### Created Files
+| File | Purpose |
+|------|---------|
+| `call_bot/templates/__init__.py` | Templates package |
+| `call_bot/templates/bot_description.py` | `CallBotDescriptionTemplates` — domain-specific bot name/descriptions |
+### Reorganized
+| Before | After | Why |
+|--------|-------|-----|
+| `db/migrations/*.sql` (flat) | `db/migrations/libs/` + `db/migrations/call_bot/` | Domain separation for monorepo |
+### Test Results
+- 854 passed (ignoring pre-existing OCR/provider/DB failures)
+- Ruff: 0 new errors
+- Commits: 1847056 → 816a8c6 (5 commits)
