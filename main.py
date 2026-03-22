@@ -11,8 +11,8 @@ from aiogram.fsm.strategy import FSMStrategy
 from dishka import make_async_container
 from dishka.integrations.aiogram import setup_dishka
 
-from call_bot.features import auto_discover
-from call_bot.providers import get_all_providers
+from call_bot.features import auto_discover as discover_call_features
+from call_bot.providers import get_all_providers as get_call_providers
 from libs.config import get_settings
 from libs.logging_config import setup_logging
 from libs.middleware import get_global_middleware
@@ -26,7 +26,7 @@ def create_dp(storage: BaseStorage) -> Dispatcher:
     dp = Dispatcher(storage=storage, fsm_strategy=FSMStrategy.USER_IN_TOPIC)
     for mw in get_global_middleware():
         dp.update.outer_middleware(mw)
-    for router in auto_discover():
+    for router in discover_call_features():
         dp.include_router(router)
     return dp
 
@@ -43,7 +43,7 @@ async def main() -> None:
         )
     logger.info("bot_starting")
 
-    container = make_async_container(*get_libs_providers(), *get_all_providers())
+    container = make_async_container(*get_libs_providers(), *get_call_providers())
     storage = await container.get(RedisStorage)
     bot = await container.get(Bot)
     logger.info("redis_connected", url=settings.redis_url)

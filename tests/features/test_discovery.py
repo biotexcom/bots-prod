@@ -19,8 +19,8 @@ class TestAutoDiscover:
     def test_finds_all_features(self) -> None:
         routers = auto_discover()
         names = [r.name for r in routers]
-        assert "trainee" in names
-        assert "topic" in names
+        assert "call_trainee" in names
+        assert "call_topic" in names
 
     def test_exactly_two_routers(self) -> None:
         routers = auto_discover()
@@ -41,7 +41,7 @@ class TestManagerSetup:
 
     def test_has_name(self) -> None:
         router = setup_manager()
-        assert router.name == "trainee"
+        assert router.name == "call_trainee"
 
     def test_fresh_instance_each_call(self) -> None:
         r1 = setup_manager()

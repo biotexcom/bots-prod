@@ -30,7 +30,7 @@ def setup() -> Router:
     settings = get_settings()
     assert settings.call.topic_group_id is not None
     assert settings.call.topic_thread_id is not None
-    router = Router(name="topic")
+    router = Router(name="call_topic")
     topic_mw = TopicAccessMiddleware(
         group_id=settings.call.topic_group_id,
         thread_id=settings.call.topic_thread_id,

@@ -21,7 +21,7 @@ def setup() -> Router:
       3. Handler filters (CommandStart, TraineeAction) — match handler
       4. Handler — business logic
     """
-    router = Router(name="trainee")
+    router = Router(name="call_trainee")
 
     # 1. Outer middleware (runs first)
     access_mw = ManagerAccessMiddleware(

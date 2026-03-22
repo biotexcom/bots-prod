@@ -21,14 +21,14 @@ class TestCreateDispatcher:
 
         dp = create_dp(storage=MemoryStorage())
         router_names = [r.name for r in dp.chain_tail]
-        assert "trainee" in router_names
+        assert "call_trainee" in router_names
 
     def test_includes_topic_router(self) -> None:
         from main import create_dp
 
         dp = create_dp(storage=MemoryStorage())
         router_names = [r.name for r in dp.chain_tail]
-        assert "topic" in router_names
+        assert "call_topic" in router_names
 
     def test_has_outer_middleware(self) -> None:
         from main import create_dp
