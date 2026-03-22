@@ -219,8 +219,8 @@ class TestTtl:
         self, store: RedisCallState, redis: FakeRedis
     ) -> None:
         await store.set_calling(TID, CID, phone="+79001234567", started_at=1000.0)
-        ttl_call = await redis.ttl(f"trainee:call:{TID}")
-        ttl_flag = await redis.ttl(f"trainee:calling:{TID}")
+        ttl_call = await redis.ttl(f"call:state:{TID}")
+        ttl_flag = await redis.ttl(f"call:calling:{TID}")
         assert ttl_call > 0
         assert ttl_flag > 0
 
@@ -229,8 +229,8 @@ class TestTtl:
         self, store: RedisCallState, redis: FakeRedis
     ) -> None:
         await store.set_calling(TID, CID, phone="+79001234567", started_at=1000.0)
-        ttl_call = await redis.ttl(f"trainee:call:{TID}")
-        ttl_flag = await redis.ttl(f"trainee:calling:{TID}")
+        ttl_call = await redis.ttl(f"call:state:{TID}")
+        ttl_flag = await redis.ttl(f"call:calling:{TID}")
         assert ttl_flag < ttl_call
 
 

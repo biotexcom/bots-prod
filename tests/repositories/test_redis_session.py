@@ -105,7 +105,7 @@ class TestTtl:
         self, session: RedisTraineeSession, redis: FakeRedis
     ) -> None:
         await session.save_batch(TELEGRAM_ID, [1], last_contact_id=1)
-        ttl = await redis.ttl(f"trainee:session:{TELEGRAM_ID}")
+        ttl = await redis.ttl(f"call:session:{TELEGRAM_ID}")
         assert ttl > 0
 
     @pytest.mark.asyncio
@@ -113,5 +113,5 @@ class TestTtl:
         self, session: RedisTraineeSession, redis: FakeRedis
     ) -> None:
         await session.save_msg_id(TELEGRAM_ID, 123)
-        ttl = await redis.ttl(f"trainee:session:{TELEGRAM_ID}")
+        ttl = await redis.ttl(f"call:session:{TELEGRAM_ID}")
         assert ttl > 0

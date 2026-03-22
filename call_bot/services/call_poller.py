@@ -183,7 +183,7 @@ class CallPollerService:
                 return
 
     async def restore_active_pollers(self) -> None:
-        """Scan Redis for trainee:calling:* keys and relaunch pollers.
+        """Scan Redis for call:calling:* keys and relaunch pollers.
 
         Called at bot startup to recover pollers that died during restart.
         """
@@ -193,13 +193,13 @@ class CallPollerService:
         restored = 0
         while True:
             cursor, keys = await self._call_state._redis.scan(
-                cursor, match="trainee:calling:*", count=100,
+                cursor, match="call:calling:*", count=100,
             )
             for key in keys:
                 key_str = key if isinstance(key, str) else key.decode()
-                tid = int(key_str.removeprefix("trainee:calling:"))
+                tid = int(key_str.removeprefix("call:calling:"))
                 call_data: dict[str, str] = await self._call_state._redis.hgetall(  # type: ignore[misc]
-                    f"trainee:call:{tid}"
+                    f"call:state:{tid}"
                 )
                 for cid_str, raw in call_data.items():
                     data = _json.loads(raw)

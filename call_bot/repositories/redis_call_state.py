@@ -13,8 +13,8 @@ from call_bot.models.enums import CallResult
 
 logger = structlog.get_logger(__name__)
 
-_CALL_KEY_PREFIX = "trainee:call"
-_CALLING_KEY_PREFIX = "trainee:calling"
+_CALL_KEY_PREFIX = "call:state"
+_CALLING_KEY_PREFIX = "call:calling"
 _CALL_TTL = 259200  # 72h — matches session TTL
 _CALLING_TTL = 660  # 11 min (slightly > 10min poller timeout)
 

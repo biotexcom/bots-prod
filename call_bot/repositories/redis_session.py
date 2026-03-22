@@ -8,7 +8,7 @@ from redis.asyncio import Redis
 
 logger = structlog.get_logger(__name__)
 
-_KEY_PREFIX = "trainee:session"
+_KEY_PREFIX = "call:session"
 _TTL_SECONDS = 259200  # 72 hours — survives weekends (Fri evening → Mon morning)
 
 
