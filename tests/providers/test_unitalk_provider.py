@@ -1,6 +1,5 @@
 """Tests for UnitalkProvider — DI wiring."""
 
-import pytest
 from dishka import Provider, Scope, make_async_container, provide
 
 from call_bot.providers.unitalk import UnitalkProvider
@@ -23,7 +22,6 @@ class _TestInfra(Provider):
         )  # type: ignore[call-arg]
 
 
-@pytest.mark.asyncio
 async def test_provides_unitalk_service() -> None:
     """UnitalkProvider registers UnitalkService as CallInitiator."""
     container = make_async_container(_TestInfra(), UnitalkProvider())
@@ -34,7 +32,6 @@ async def test_provides_unitalk_service() -> None:
     await container.close()
 
 
-@pytest.mark.asyncio
 async def test_provides_unitalk_service_directly() -> None:
     """Can also resolve as UnitalkService directly."""
     container = make_async_container(_TestInfra(), UnitalkProvider())

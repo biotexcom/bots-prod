@@ -2,7 +2,6 @@
 
 from unittest.mock import AsyncMock, MagicMock
 
-import pytest
 from aiogram import Dispatcher
 from aiogram.fsm.storage.memory import MemoryStorage
 
@@ -26,7 +25,6 @@ class TestRegisterDevHooks:
 
 
 class TestDevStartup:
-    @pytest.mark.asyncio
     async def test_flushes_redis(self) -> None:
         from call_bot.dev_hooks import register_dev_hooks
 
@@ -41,7 +39,6 @@ class TestDevStartup:
         await dp.emit_startup(bot=AsyncMock())
         storage.redis.flushdb.assert_awaited_once()
 
-    @pytest.mark.asyncio
     async def test_flushes_redis_even_without_seeds(self) -> None:
         """Redis is always flushed in debug mode, regardless of seeds."""
         from call_bot.dev_hooks import register_dev_hooks
@@ -57,7 +54,6 @@ class TestDevStartup:
         await dp.emit_startup(bot=AsyncMock())
         storage.redis.flushdb.assert_awaited_once()
 
-    @pytest.mark.asyncio
     async def test_seeds_managers_when_seeds_exist(self) -> None:
         from call_bot.dev_hooks import register_dev_hooks
 
@@ -81,7 +77,6 @@ class TestDevStartup:
 
 
 class TestDevShutdown:
-    @pytest.mark.asyncio
     async def test_cleanup_and_flush(self) -> None:
         from call_bot.dev_hooks import register_dev_hooks
 
@@ -102,7 +97,6 @@ class TestDevShutdown:
         mock_service.cleanup.assert_awaited_once()
         assert storage.redis.flushdb.await_count == 2
 
-    @pytest.mark.asyncio
     async def test_shutdown_does_not_crash_on_error(self) -> None:
         """Shutdown catches exceptions and continues."""
         from call_bot.dev_hooks import register_dev_hooks

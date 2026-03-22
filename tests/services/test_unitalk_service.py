@@ -23,7 +23,6 @@ def _make_service(
 
 
 class TestDirectCall:
-    @pytest.mark.asyncio
     async def test_success(self) -> None:
         client = AsyncMock(spec=httpx.AsyncClient)
         response = httpx.Response(
@@ -50,7 +49,6 @@ class TestDirectCall:
         assert call_args.kwargs["params"]["meta"] == "contact_123"
         assert "Authorization" in call_args.kwargs["headers"]
 
-    @pytest.mark.asyncio
     async def test_sip_not_found(self) -> None:
         client = AsyncMock(spec=httpx.AsyncClient)
         response = httpx.Response(
@@ -68,7 +66,6 @@ class TestDirectCall:
 
         assert exc_info.value.sip == "10001"
 
-    @pytest.mark.asyncio
     async def test_sip_not_ready(self) -> None:
         client = AsyncMock(spec=httpx.AsyncClient)
         response = httpx.Response(
@@ -84,7 +81,6 @@ class TestDirectCall:
         with pytest.raises(SipNotReadyError):
             await service.direct_call(sip="10001", number="+998901234567", meta="c_1")
 
-    @pytest.mark.asyncio
     async def test_wrong_phone(self) -> None:
         client = AsyncMock(spec=httpx.AsyncClient)
         response = httpx.Response(
@@ -102,7 +98,6 @@ class TestDirectCall:
 
         assert exc_info.value.phone == "invalid"
 
-    @pytest.mark.asyncio
     async def test_unknown_error_raises_unitalk_error(self) -> None:
         from call_bot.errors import UnitalkError
 
@@ -124,7 +119,6 @@ class TestDirectCall:
                 meta="x" * 1001,
             )
 
-    @pytest.mark.asyncio
     async def test_5xx_raises_http_status_error(self) -> None:
         client = AsyncMock(spec=httpx.AsyncClient)
         response = httpx.Response(
@@ -140,7 +134,6 @@ class TestDirectCall:
         with pytest.raises(httpx.HTTPStatusError):
             await service.direct_call(sip="10001", number="+998901234567", meta="c_1")
 
-    @pytest.mark.asyncio
     async def test_logs_call_initiation(self) -> None:
         client = AsyncMock(spec=httpx.AsyncClient)
         response = httpx.Response(

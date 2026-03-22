@@ -17,7 +17,6 @@ def bot() -> AsyncMock:
 
 
 class TestProvideMenu:
-    @pytest.mark.asyncio
     async def test_sends_menu_message(self, bot: AsyncMock) -> None:
         settings = MagicMock()
         settings.call.topic_group_id = -100123
@@ -35,7 +34,6 @@ class TestProvideMenu:
             call_kwargs[0][0] == -100123
         )
 
-    @pytest.mark.asyncio
     async def test_menu_has_inline_keyboard(self, bot: AsyncMock) -> None:
         settings = MagicMock()
         settings.call.topic_group_id = -100123

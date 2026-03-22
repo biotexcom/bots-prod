@@ -2,21 +2,17 @@
 Tests for MockBot — lightweight bot wrapper for service tests.
 """
 
-import pytest
-
 from tests.mock_server import MockBot
 
 
 class TestMockBotBasics:
     """Test MockBot lifecycle and basic operations."""
 
-    @pytest.mark.asyncio
     async def test_mock_bot_starts_and_stops(self) -> None:
         """MockBot context trainee works correctly."""
         async with MockBot() as mock:
             assert mock.bot is not None
 
-    @pytest.mark.asyncio
     async def test_mock_bot_send_message(self) -> None:
         """MockBot can send messages through the bot."""
         async with MockBot() as mock:
@@ -24,7 +20,6 @@ class TestMockBotBasics:
             assert result.text == "Hello"
             assert result.message_id > 0
 
-    @pytest.mark.asyncio
     async def test_mock_bot_tracks_requests(self) -> None:
         """MockBot tracks all sent messages."""
         async with MockBot() as mock:
@@ -34,7 +29,6 @@ class TestMockBotBasics:
             messages = mock.get_sent_messages()
             assert len(messages) == 2
 
-    @pytest.mark.asyncio
     async def test_mock_bot_delete_message(self) -> None:
         """MockBot tracks deleted messages."""
         async with MockBot() as mock:
@@ -44,7 +38,6 @@ class TestMockBotBasics:
             deleted = mock.get_deleted_messages()
             assert len(deleted) == 1
 
-    @pytest.mark.asyncio
     async def test_mock_bot_edit_message_text(self) -> None:
         """MockBot tracks edited messages."""
         async with MockBot() as mock:
@@ -59,7 +52,6 @@ class TestMockBotBasics:
             assert len(edits) == 1
             assert edits[0].data.get("text") == "Edited"
 
-    @pytest.mark.asyncio
     async def test_mock_bot_clear(self) -> None:
         """MockBot clear resets all state."""
         async with MockBot() as mock:
@@ -68,7 +60,6 @@ class TestMockBotBasics:
 
             assert len(mock.get_sent_messages()) == 0
 
-    @pytest.mark.asyncio
     async def test_mock_bot_chat_state_stores_messages(self) -> None:
         """MockBot chat_state stores messages for inspection."""
         async with MockBot() as mock:
@@ -82,7 +73,6 @@ class TestMockBotBasics:
 class TestMockBotMedia:
     """Test MockBot media operations."""
 
-    @pytest.mark.asyncio
     async def test_send_video(self) -> None:
         """MockBot can send video."""
         async with MockBot() as mock:
@@ -94,7 +84,6 @@ class TestMockBotMedia:
             assert result.message_id > 0
             assert result.video is not None
 
-    @pytest.mark.asyncio
     async def test_send_video_note(self) -> None:
         """MockBot can send video note (round video)."""
         async with MockBot() as mock:
@@ -105,7 +94,6 @@ class TestMockBotMedia:
             assert result.message_id > 0
             assert result.video_note is not None
 
-    @pytest.mark.asyncio
     async def test_send_photo(self) -> None:
         """MockBot can send photo."""
         async with MockBot() as mock:
@@ -116,7 +104,6 @@ class TestMockBotMedia:
             assert result.message_id > 0
             assert result.photo is not None
 
-    @pytest.mark.asyncio
     async def test_send_document(self) -> None:
         """MockBot can send document."""
         async with MockBot() as mock:
@@ -127,7 +114,6 @@ class TestMockBotMedia:
             assert result.message_id > 0
             assert result.document is not None
 
-    @pytest.mark.asyncio
     async def test_send_message_with_thread_id(self) -> None:
         """MockBot can send message to forum topic."""
         async with MockBot() as mock:
@@ -143,7 +129,6 @@ class TestMockBotMedia:
 class TestMockBotFileDownload:
     """Test file download functionality."""
 
-    @pytest.mark.asyncio
     async def test_get_file(self) -> None:
         """MockBot handles getFile API call."""
         async with MockBot() as mock:
@@ -151,7 +136,6 @@ class TestMockBotFileDownload:
             assert file.file_id == "test_file_id"
             assert file.file_path is not None
 
-    @pytest.mark.asyncio
     async def test_download_file(self) -> None:
         """MockBot can download files (returns fake bytes)."""
         async with MockBot() as mock:

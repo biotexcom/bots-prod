@@ -45,7 +45,6 @@ class TestManagerRepoProtocol:
 # ── get_by_telegram_id ───────────────────────────────────────
 
 
-@pytest.mark.asyncio
 class TestGetByTelegramId:
     async def test_found(
         self, manager_repo: ManagerRepository, supabase: AsyncClient
@@ -88,7 +87,6 @@ class TestGetByTelegramId:
 # ── get_active_by_role ───────────────────────────────────────
 
 
-@pytest.mark.asyncio
 class TestGetActiveByRole:
     async def test_returns_active_managers(
         self, manager_repo: ManagerRepository, supabase: AsyncClient
@@ -125,7 +123,6 @@ class TestGetActiveByRole:
 # ── get_all ────────────────────────────────────────────────────
 
 
-@pytest.mark.asyncio
 class TestGetAll:
     async def test_returns_all_managers(
         self, manager_repo: ManagerRepository, supabase: AsyncClient
@@ -154,7 +151,6 @@ class TestGetAll:
 # ── get_by_id ──────────────────────────────────────────────────
 
 
-@pytest.mark.asyncio
 class TestGetById:
     async def test_found(
         self, manager_repo: ManagerRepository, supabase: AsyncClient
@@ -173,7 +169,6 @@ class TestGetById:
 # ── update_active ──────────────────────────────────────────────
 
 
-@pytest.mark.asyncio
 class TestUpdateActive:
     async def test_deactivate(
         self, manager_repo: ManagerRepository, supabase: AsyncClient

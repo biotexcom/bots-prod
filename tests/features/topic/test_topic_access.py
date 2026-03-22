@@ -88,7 +88,6 @@ def handler() -> AsyncMock:
 
 
 class TestTopicAccessMiddleware:
-    @pytest.mark.asyncio
     async def test_wrong_chat_passes_through(
         self, handler: AsyncMock, reader: AsyncMock
     ) -> None:
@@ -102,7 +101,6 @@ class TestTopicAccessMiddleware:
         handler.assert_not_called()
         assert result is None
 
-    @pytest.mark.asyncio
     async def test_wrong_thread_passes_through(
         self, handler: AsyncMock, reader: AsyncMock
     ) -> None:
@@ -116,7 +114,6 @@ class TestTopicAccessMiddleware:
         handler.assert_not_called()
         assert result is None
 
-    @pytest.mark.asyncio
     async def test_owner_allowed(self, handler: AsyncMock, reader: AsyncMock) -> None:
         """Owner in correct topic -> handler called."""
         reader.get_by_telegram_id.return_value = _make_owner()
@@ -131,7 +128,6 @@ class TestTopicAccessMiddleware:
         handler.assert_called_once()
         assert result == "handler_result"
 
-    @pytest.mark.asyncio
     async def test_non_owner_message_blocked(
         self, handler: AsyncMock, reader: AsyncMock
     ) -> None:
@@ -150,7 +146,6 @@ class TestTopicAccessMiddleware:
         handler.assert_not_called()
         msg.answer.assert_called_once()
 
-    @pytest.mark.asyncio
     async def test_non_owner_callback_blocked_with_alert(
         self, handler: AsyncMock, reader: AsyncMock
     ) -> None:
@@ -170,7 +165,6 @@ class TestTopicAccessMiddleware:
         call_kwargs = cb.answer.call_args
         assert call_kwargs[1].get("show_alert") is True or (len(call_kwargs[0]) > 0)
 
-    @pytest.mark.asyncio
     async def test_denied_user_cached_skips_db(
         self, handler: AsyncMock, reader: AsyncMock
     ) -> None:
@@ -198,7 +192,6 @@ class TestTopicAccessMiddleware:
             # Second call skipped DB — still 1 call total
             assert reader.get_by_telegram_id.call_count == 1
 
-    @pytest.mark.asyncio
     async def test_owner_not_cached(
         self, handler: AsyncMock, reader: AsyncMock
     ) -> None:

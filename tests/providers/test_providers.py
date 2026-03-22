@@ -1,6 +1,5 @@
 """Tests for provider auto-discovery and REQUEST scope providers."""
 
-import pytest
 from dishka import make_async_container
 
 from call_bot.providers import get_all_providers
@@ -75,7 +74,6 @@ class TestGetAllProviders:
 class TestProviderResolution:
     """Tests that use both libs + call_bot providers for full DI graph."""
 
-    @pytest.mark.asyncio
     async def test_provides_contact_repository(self) -> None:
         container = make_async_container(*get_libs_providers(), *get_all_providers())
         async with container() as request:
@@ -83,7 +81,6 @@ class TestProviderResolution:
             assert isinstance(repo, ContactRepository)
         await container.close()
 
-    @pytest.mark.asyncio
     async def test_provides_contact_batch_reader_protocol(self) -> None:
         container = make_async_container(*get_libs_providers(), *get_all_providers())
         async with container() as request:
@@ -91,7 +88,6 @@ class TestProviderResolution:
             assert isinstance(reader, ContactRepository)
         await container.close()
 
-    @pytest.mark.asyncio
     async def test_provides_contact_phone_checker_protocol(self) -> None:
         container = make_async_container(*get_libs_providers(), *get_all_providers())
         async with container() as request:
@@ -99,7 +95,6 @@ class TestProviderResolution:
             assert isinstance(checker, ContactRepository)
         await container.close()
 
-    @pytest.mark.asyncio
     async def test_provides_contact_by_id_reader_protocol(self) -> None:
         container = make_async_container(*get_libs_providers(), *get_all_providers())
         async with container() as request:
@@ -107,7 +102,6 @@ class TestProviderResolution:
             assert isinstance(reader, ContactRepository)
         await container.close()
 
-    @pytest.mark.asyncio
     async def test_provides_contact_bulk_writer_protocol(self) -> None:
         container = make_async_container(*get_libs_providers(), *get_all_providers())
         async with container() as request:
@@ -115,7 +109,6 @@ class TestProviderResolution:
             assert isinstance(writer, ContactRepository)
         await container.close()
 
-    @pytest.mark.asyncio
     async def test_provides_batch_service(self) -> None:
         container = make_async_container(*get_libs_providers(), *get_all_providers())
         async with container() as request:
@@ -123,7 +116,6 @@ class TestProviderResolution:
             assert isinstance(service, BatchService)
         await container.close()
 
-    @pytest.mark.asyncio
     async def test_provides_import_service(self) -> None:
         container = make_async_container(*get_libs_providers(), *get_all_providers())
         async with container() as request:
@@ -131,7 +123,6 @@ class TestProviderResolution:
             assert isinstance(service, ImportService)
         await container.close()
 
-    @pytest.mark.asyncio
     async def test_provides_batch_fetcher_protocol(self) -> None:
         container = make_async_container(*get_libs_providers(), *get_all_providers())
         async with container() as request:
@@ -139,7 +130,6 @@ class TestProviderResolution:
             assert isinstance(fetcher, BatchService)
         await container.close()
 
-    @pytest.mark.asyncio
     async def test_provides_csv_importer_protocol(self) -> None:
         container = make_async_container(*get_libs_providers(), *get_all_providers())
         async with container() as request:
@@ -147,7 +137,6 @@ class TestProviderResolution:
             assert isinstance(importer, ImportService)
         await container.close()
 
-    @pytest.mark.asyncio
     async def test_provides_manager_repository(self) -> None:
         container = make_async_container(*get_libs_providers(), *get_all_providers())
         async with container() as request:
@@ -155,7 +144,6 @@ class TestProviderResolution:
             assert isinstance(repo, ManagerRepository)
         await container.close()
 
-    @pytest.mark.asyncio
     async def test_provides_manager_auth_checker_protocol(self) -> None:
         container = make_async_container(*get_libs_providers(), *get_all_providers())
         async with container() as request:
@@ -163,7 +151,6 @@ class TestProviderResolution:
             assert isinstance(checker, ManagerRepository)
         await container.close()
 
-    @pytest.mark.asyncio
     async def test_provides_manager_role_reader_protocol(self) -> None:
         container = make_async_container(*get_libs_providers(), *get_all_providers())
         async with container() as request:
@@ -171,7 +158,6 @@ class TestProviderResolution:
             assert isinstance(reader, ManagerRepository)
         await container.close()
 
-    @pytest.mark.asyncio
     async def test_provides_manager_list_reader_protocol(self) -> None:
         container = make_async_container(*get_libs_providers(), *get_all_providers())
         async with container() as request:

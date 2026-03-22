@@ -31,7 +31,6 @@ class TestContactRepositoryProtocols:
         assert isinstance(repo, ContactBulkWriter)
 
 
-@pytest.mark.asyncio
 class TestGetById:
     async def test_returns_contact(
         self, repo: ContactRepository, supabase: AsyncClient
@@ -48,7 +47,6 @@ class TestGetById:
         assert exc_info.value.contact_id == 999999
 
 
-@pytest.mark.asyncio
 class TestBulkInsert:
     async def test_inserts_multiple_rows(
         self,

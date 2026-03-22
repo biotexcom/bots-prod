@@ -12,16 +12,16 @@ from call_bot.models.enums import CallResult
 class TestOnBack:
     """Test on_back handler logic — return to batch list."""
 
-    @pytest.mark.asyncio
     async def test_renders_batch_when_data_exists(self) -> None:
-        from call_bot.features.trainee.render import render_batch_list
 
         session = AsyncMock()
         session.get_batch.return_value = [1, 2, 3]
         session.get_msg_id.return_value = 999
         call_state = AsyncMock()
         call_state.get_batch_states.return_value = {
-            1: ContactState(), 2: ContactState(), 3: ContactState(),
+            1: ContactState(),
+            2: ContactState(),
+            3: ContactState(),
         }
 
         # Simulate the handler logic directly
@@ -33,7 +33,6 @@ class TestOnBack:
         states = await call_state.get_batch_states(telegram_id, batch)
         assert len(states) == 3
 
-    @pytest.mark.asyncio
     async def test_no_render_when_no_batch(self) -> None:
         session = AsyncMock()
         session.get_batch.return_value = None
@@ -46,7 +45,6 @@ class TestOnBack:
 class TestOnNewBatch:
     """Test on_new_batch handler logic."""
 
-    @pytest.mark.asyncio
     async def test_batch_exhausted_shows_alert(self) -> None:
         batch_service = AsyncMock()
         batch_service.get_batch.side_effect = BatchExhaustedError()
@@ -54,17 +52,19 @@ class TestOnNewBatch:
         with pytest.raises(BatchExhaustedError):
             await batch_service.get_batch(last_contact_id=100)
 
-    @pytest.mark.asyncio
     async def test_saves_new_batch(self) -> None:
         session = AsyncMock()
         session.get_last_contact_id.return_value = 50
 
         from datetime import UTC, datetime
+
         from call_bot.models.contact import Contact
 
         now = datetime.now(UTC)
         contacts = [
-            Contact.model_validate({"id": i, "phone": f"+7{i}", "created_at": now, "updated_at": now})
+            Contact.model_validate(
+                {"id": i, "phone": f"+7{i}", "created_at": now, "updated_at": now}
+            )
             for i in range(51, 61)
         ]
 
@@ -80,7 +80,6 @@ class TestOnNewBatch:
 class TestGetBatchStates:
     """Test RedisCallState.get_batch_states."""
 
-    @pytest.mark.asyncio
     async def test_empty_list_returns_empty_dict(self) -> None:
         call_state = AsyncMock()
         call_state.get_batch_states.return_value = {}
@@ -88,7 +87,6 @@ class TestGetBatchStates:
         result = await call_state.get_batch_states(100, [])
         assert result == {}
 
-    @pytest.mark.asyncio
     async def test_returns_states_for_all_contacts(self) -> None:
         expected = {
             1: ContactState(),

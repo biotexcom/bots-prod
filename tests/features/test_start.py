@@ -125,7 +125,6 @@ async def dp(holder: MockHolder, storage: MemoryStorage) -> AsyncIterator[Dispat
 
 
 class TestStartHandler:
-    @pytest.mark.asyncio
     async def test_start_shows_onboarding(
         self,
         dp: Dispatcher,
@@ -141,7 +140,6 @@ class TestStartHandler:
             # Last message is the ready prompt with "Understood" button
             bot.assert_last_bot_message_has_button("Понятно")
 
-    @pytest.mark.asyncio
     async def test_start_resets_session_and_call_state(
         self,
         dp: Dispatcher,
@@ -158,7 +156,6 @@ class TestStartHandler:
 class TestStartCallProtection:
     """Active call blocks /start via RedisCallState.has_active_call()."""
 
-    @pytest.mark.asyncio
     async def test_start_blocked_during_active_call(
         self,
         dp: Dispatcher,
@@ -178,7 +175,6 @@ class TestStartCallProtection:
             # session.reset NOT called — dialog not started
             holder.session.reset.assert_not_awaited()
 
-    @pytest.mark.asyncio
     async def test_start_without_active_call_shows_onboarding(
         self,
         dp: Dispatcher,

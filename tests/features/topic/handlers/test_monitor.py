@@ -39,7 +39,6 @@ def dp() -> Dispatcher:
 
 
 class TestOnPollers:
-    @pytest.mark.asyncio
     async def test_no_pollers_shows_alert(self, dp: Dispatcher) -> None:
         async with MockTelegramBot(
             dp,
@@ -54,7 +53,6 @@ class TestOnPollers:
             )
             # callback.answer with show_alert — no message sent to chat
 
-    @pytest.mark.asyncio
     async def test_with_pollers_sends_message(self, dp: Dispatcher) -> None:
         task = asyncio.create_task(asyncio.sleep(3600))
         register_poller(

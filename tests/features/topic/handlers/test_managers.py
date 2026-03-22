@@ -20,11 +20,11 @@ from call_bot.features.topic.handlers.trainee_list import (
     build_card_text,
     build_list_page,
 )
+from call_bot.repositories.redis_call_state import RedisCallState
+from call_bot.repositories.redis_session import RedisTraineeSession
 from libs.config import get_settings
 from libs.models.enums import ManagerRole
 from libs.models.manager import Manager
-from call_bot.repositories.redis_call_state import RedisCallState
-from call_bot.repositories.redis_session import RedisTraineeSession
 from libs.repositories.protocols import (
     ManagerActiveWriter,
     ManagerAuthChecker,
@@ -243,7 +243,6 @@ def _bot_kwargs() -> dict[str, Any]:
 class TestTraineeFiltering:
     """Phase 25.1: get_all() should filter to role=TRAINEE only."""
 
-    @pytest.mark.asyncio
     async def test_owner_excluded_from_list(
         self, dp: Dispatcher, holder: MockHolder
     ) -> None:
@@ -264,7 +263,6 @@ class TestTraineeFiltering:
             assert "Owner" not in last.text
             assert "Иванова А.П." in last.text
 
-    @pytest.mark.asyncio
     async def test_only_trainees_shown(
         self, dp: Dispatcher, holder: MockHolder
     ) -> None:
@@ -293,7 +291,6 @@ class TestTraineeFiltering:
 
 
 class TestManagersMenuButton:
-    @pytest.mark.asyncio
     async def test_managers_button_sends_list(
         self, dp: Dispatcher, holder: MockHolder
     ) -> None:
@@ -308,7 +305,6 @@ class TestManagersMenuButton:
             assert "Менеджеры" in last.text
             holder.manager_list.get_all.assert_called_once()
 
-    @pytest.mark.asyncio
     async def test_managers_button_empty_list(
         self, dp: Dispatcher, holder: MockHolder
     ) -> None:
@@ -325,7 +321,6 @@ class TestManagersMenuButton:
 
 
 class TestManagerDetail:
-    @pytest.mark.asyncio
     async def test_detail_sends_card(self, dp: Dispatcher, holder: MockHolder) -> None:
         """Click manager button -> card message sent."""
         async with MockTelegramBot(dp, **_bot_kwargs()) as bot:
@@ -341,7 +336,6 @@ class TestManagerDetail:
 
 
 class TestManagerDeactivate:
-    @pytest.mark.asyncio
     async def test_deactivate_calls_writer(
         self, dp: Dispatcher, holder: MockHolder
     ) -> None:
@@ -357,7 +351,6 @@ class TestManagerDeactivate:
                 10, is_active=False
             )
 
-    @pytest.mark.asyncio
     async def test_deactivate_clears_fsm(
         self, dp: Dispatcher, holder: MockHolder
     ) -> None:
@@ -375,7 +368,6 @@ class TestManagerDeactivate:
 
 
 class TestManagerActivate:
-    @pytest.mark.asyncio
     async def test_activate_calls_writer(
         self, dp: Dispatcher, holder: MockHolder
     ) -> None:

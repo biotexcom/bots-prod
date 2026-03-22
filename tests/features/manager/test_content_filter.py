@@ -30,7 +30,6 @@ def handler() -> AsyncMock:
 
 
 class TestContentFilterMiddleware:
-    @pytest.mark.asyncio
     async def test_text_message_blocked(self, handler: AsyncMock) -> None:
         """Any message reaching dialog is junk — text included."""
         mw = ContentFilterMiddleware(default_msg="blocked")
@@ -46,7 +45,6 @@ class TestContentFilterMiddleware:
         msg.answer.assert_called_once()
         mock_delete.assert_called_once()
 
-    @pytest.mark.asyncio
     @pytest.mark.parametrize(
         "content_type",
         [
@@ -74,7 +72,6 @@ class TestContentFilterMiddleware:
         handler.assert_not_called()
         assert result is None
 
-    @pytest.mark.asyncio
     async def test_non_message_passes_through(self, handler: AsyncMock) -> None:
         """CallbackQuery (dialog buttons) pass through freely."""
         mw = ContentFilterMiddleware(default_msg="blocked")

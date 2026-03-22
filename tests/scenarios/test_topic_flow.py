@@ -181,7 +181,6 @@ async def dp(holder: MockHolder, storage: MemoryStorage) -> AsyncIterator[Dispat
 class TestTopicUploadFlow:
     """Upload CSV — full multi-step flow."""
 
-    @pytest.mark.asyncio
     async def test_upload_csv_success(
         self,
         dp: Dispatcher,
@@ -212,7 +211,6 @@ class TestTopicUploadFlow:
             assert last.text is not None
             assert "45" in last.text
 
-    @pytest.mark.asyncio
     async def test_upload_non_csv_then_csv(
         self,
         dp: Dispatcher,
@@ -247,7 +245,6 @@ class TestTopicUploadFlow:
             assert last.text is not None
             assert "10" in last.text
 
-    @pytest.mark.asyncio
     async def test_upload_csv_validation_error(
         self,
         dp: Dispatcher,
@@ -271,7 +268,6 @@ class TestTopicUploadFlow:
             assert last.text is not None
             assert "phone" in last.text.lower()
 
-    @pytest.mark.asyncio
     async def test_non_document_message_in_upload_state(
         self,
         dp: Dispatcher,
@@ -297,7 +293,6 @@ class TestTopicUploadFlow:
 class TestTopicClearFlow:
     """Clear button deletes tracked messages."""
 
-    @pytest.mark.asyncio
     async def test_upload_then_clear(
         self,
         dp: Dispatcher,
@@ -334,7 +329,6 @@ class TestTopicClearFlow:
 class TestTopicAddManagerFlow:
     """Add manager — full multi-step flow."""
 
-    @pytest.mark.asyncio
     async def test_add_manager_success(
         self,
         dp: Dispatcher,
@@ -360,7 +354,6 @@ class TestTopicAddManagerFlow:
             assert last.text is not None
             assert "фото" in last.text.lower()
 
-    @pytest.mark.asyncio
     async def test_add_manager_invalid_then_valid(
         self,
         dp: Dispatcher,
@@ -391,7 +384,6 @@ class TestTopicAddManagerFlow:
 class TestTopicManagerListFlow:
     """Manager list — view, detail, activate/deactivate."""
 
-    @pytest.mark.asyncio
     async def test_view_manager_list(
         self,
         dp: Dispatcher,
@@ -417,7 +409,6 @@ class TestTopicManagerListFlow:
             assert "Alice" in last.text
             assert "Bob" in last.text
 
-    @pytest.mark.asyncio
     async def test_manager_list_then_detail(
         self,
         dp: Dispatcher,
@@ -449,7 +440,6 @@ class TestTopicManagerListFlow:
             assert card.text is not None
             assert "Alice" in card.text
 
-    @pytest.mark.asyncio
     async def test_deactivate_manager_from_detail(
         self,
         dp: Dispatcher,
@@ -486,7 +476,6 @@ class TestTopicManagerListFlow:
                 "деактивирован" in a.data.get("text", "").lower() for a in answers
             )
 
-    @pytest.mark.asyncio
     async def test_activate_manager_from_detail(
         self,
         dp: Dispatcher,
@@ -517,7 +506,6 @@ class TestTopicManagerListFlow:
             answers = bot.get_callback_answers()
             assert any("активирован" in a.data.get("text", "").lower() for a in answers)
 
-    @pytest.mark.asyncio
     async def test_empty_manager_list(
         self,
         dp: Dispatcher,
@@ -543,7 +531,6 @@ class TestTopicManagerListFlow:
 class TestTopicAccessDenied:
     """Access middleware blocks non-owners."""
 
-    @pytest.mark.asyncio
     async def test_non_owner_message_blocked(
         self,
         dp: Dispatcher,
@@ -566,7 +553,6 @@ class TestTopicAccessDenied:
             assert last.text is not None
             assert "нет доступа" in last.text.lower()
 
-    @pytest.mark.asyncio
     async def test_non_owner_callback_blocked(
         self,
         dp: Dispatcher,
@@ -595,7 +581,6 @@ class TestTopicAccessDenied:
 class TestTopicContentFilterFlow:
     """Content filter — blocks wrong content type in FSM states."""
 
-    @pytest.mark.asyncio
     async def test_photo_blocked_in_waiting_manager_id(
         self,
         dp: Dispatcher,
@@ -618,7 +603,6 @@ class TestTopicContentFilterFlow:
             texts = [m.text for m in messages if m.text]
             assert not any("фото паспорта" in t.lower() for t in texts)
 
-    @pytest.mark.asyncio
     async def test_random_message_without_fsm_state_blocked(
         self,
         dp: Dispatcher,
@@ -636,7 +620,6 @@ class TestTopicContentFilterFlow:
 class TestTopicAddTraineeFullFlow:
     """Add trainee — full 4-step flow with mocked OCR."""
 
-    @pytest.mark.asyncio
     async def test_full_flow_id_to_pseudonym(
         self,
         dp: Dispatcher,
@@ -674,7 +657,6 @@ class TestTopicAddTraineeFullFlow:
             assert any("Ivanov" in t for t in texts)
             assert any("псевдоним" in t.lower() for t in texts)
 
-    @pytest.mark.asyncio
     async def test_pseudonym_validation_too_short(
         self,
         dp: Dispatcher,
@@ -713,7 +695,6 @@ class TestTopicAddTraineeFullFlow:
             assert last.text is not None
             assert "email" in last.text.lower()
 
-    @pytest.mark.asyncio
     async def test_full_flow_to_completion(
         self,
         dp: Dispatcher,
@@ -773,7 +754,6 @@ class TestTopicAddTraineeFullFlow:
             upsert_data = call_kwargs[0][0]
             assert upsert_data["password"] == "secret123"
 
-    @pytest.mark.asyncio
     async def test_invalid_email_then_valid(
         self,
         dp: Dispatcher,
@@ -823,7 +803,6 @@ class TestTopicAddTraineeFullFlow:
 
             holder.manager_bulk_writer.upsert.assert_awaited_once()
 
-    @pytest.mark.asyncio
     async def test_ocr_extraction_error_allows_retry(
         self,
         dp: Dispatcher,
@@ -867,7 +846,6 @@ class TestTopicAddTraineeFullFlow:
             assert any("Ivanov" in t for t in texts)
             assert any("псевдоним" in t.lower() for t in texts)
 
-    @pytest.mark.asyncio
     async def test_non_image_document_rejected_in_passport_step(
         self,
         dp: Dispatcher,
@@ -894,7 +872,6 @@ class TestTopicAddTraineeFullFlow:
             # Should reject non-image — either "фото" or "image" or similar
             assert not any("псевдоним" in t.lower() for t in texts)
 
-    @pytest.mark.asyncio
     async def test_image_document_accepted_in_passport_step(
         self,
         dp: Dispatcher,
@@ -932,7 +909,6 @@ class TestTopicAddTraineeFullFlow:
 class TestTopicPhase33Hardening:
     """E2E tests for Phase 33 hardening features."""
 
-    @pytest.mark.asyncio
     async def test_upload_csv_too_large_rejected(
         self,
         dp: Dispatcher,
@@ -961,7 +937,6 @@ class TestTopicPhase33Hardening:
             # Import service was NOT called
             holder.import_service.import_csv.assert_not_awaited()
 
-    @pytest.mark.asyncio
     async def test_pseudonym_emoji_rejected(
         self,
         dp: Dispatcher,

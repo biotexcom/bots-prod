@@ -103,7 +103,6 @@ def _bot_kwargs() -> dict[str, Any]:
 
 
 class TestUploadFlow:
-    @pytest.mark.asyncio
     async def test_upload_button_asks_for_csv(self, dp: Dispatcher) -> None:
         """Owner clicks Upload -> bot asks for CSV."""
         async with MockTelegramBot(dp, **_bot_kwargs()) as bot:
@@ -118,7 +117,6 @@ class TestUploadFlow:
             assert last.text is not None
             assert "CSV" in last.text
 
-    @pytest.mark.asyncio
     async def test_csv_upload_success(self, dp: Dispatcher, holder: MockHolder) -> None:
         """Owner uploads CSV after clicking Upload -> import result shown."""
         holder.import_service.import_csv.return_value = ImportResult(
@@ -138,7 +136,6 @@ class TestUploadFlow:
             assert last.text is not None
             assert "45" in last.text
 
-    @pytest.mark.asyncio
     async def test_csv_validation_error(
         self, dp: Dispatcher, holder: MockHolder
     ) -> None:
@@ -162,7 +159,6 @@ class TestUploadFlow:
 
 
 class TestClearFlow:
-    @pytest.mark.asyncio
     async def test_clear_button_answers_callback(self, dp: Dispatcher) -> None:
         """Owner clicks Clear -> callback answered with popup."""
         async with MockTelegramBot(dp, **_bot_kwargs()) as bot:
@@ -177,7 +173,6 @@ class TestClearFlow:
 
 
 class TestAddManagerFlow:
-    @pytest.mark.asyncio
     async def test_add_manager_asks_for_id(self, dp: Dispatcher) -> None:
         """Owner clicks Add Manager -> bot asks for Telegram ID."""
         async with MockTelegramBot(dp, **_bot_kwargs()) as bot:
@@ -191,7 +186,6 @@ class TestAddManagerFlow:
             assert last is not None
             assert last.text is not None
 
-    @pytest.mark.asyncio
     async def test_add_manager_invalid_format(self, dp: Dispatcher) -> None:
         """Owner enters non-numeric text -> format error."""
         async with MockTelegramBot(dp, **_bot_kwargs()) as bot:
@@ -206,7 +200,6 @@ class TestAddManagerFlow:
             assert last is not None
             assert last.text is not None
 
-    @pytest.mark.asyncio
     async def test_add_manager_valid_id_asks_for_passport(self, dp: Dispatcher) -> None:
         """Owner enters valid Telegram ID -> bot asks for passport photo."""
         async with MockTelegramBot(dp, **_bot_kwargs()) as bot:

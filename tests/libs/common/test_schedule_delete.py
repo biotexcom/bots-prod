@@ -3,13 +3,10 @@
 import asyncio
 from unittest.mock import AsyncMock, MagicMock
 
-import pytest
-
 from libs.common.schedule_delete import schedule_delete
 
 
 class TestScheduleDelete:
-    @pytest.mark.asyncio
     async def test_schedules_deletion(self) -> None:
         """Messages are deleted after delay."""
         bot = MagicMock()
@@ -20,7 +17,6 @@ class TestScheduleDelete:
 
         bot.delete_messages.assert_called_once_with(123, [1, 2])
 
-    @pytest.mark.asyncio
     async def test_suppresses_deletion_errors(self) -> None:
         """Errors during deletion are logged, not raised."""
         bot = MagicMock()
@@ -30,7 +26,6 @@ class TestScheduleDelete:
         await asyncio.sleep(0.05)
         # No exception raised — test passes
 
-    @pytest.mark.asyncio
     async def test_empty_message_ids(self) -> None:
         """Empty list — no API call."""
         bot = MagicMock()

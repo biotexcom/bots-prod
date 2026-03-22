@@ -55,7 +55,9 @@ def _make_contact() -> Contact:
     from datetime import UTC, datetime
 
     return Contact(
-        id=1, phone="+998901234567", name="Test",
+        id=1,
+        phone="+998901234567",
+        name="Test",
         created_at=datetime(2026, 1, 1, tzinfo=UTC),
         updated_at=datetime(2026, 1, 1, tzinfo=UTC),
     )
@@ -88,7 +90,6 @@ def poller(mock_deps: _MockDeps) -> CallPollerService:
     )
 
 
-@pytest.mark.asyncio
 async def test_poll_finds_final_result(
     poller: CallPollerService,
     mock_deps: _MockDeps,
@@ -117,7 +118,6 @@ async def test_poll_finds_final_result(
     call_state.set_result.assert_awaited_once_with(100, 1, "ANSWER", 20)
 
 
-@pytest.mark.asyncio
 async def test_poll_finds_noanswer_result(
     poller: CallPollerService,
     mock_deps: _MockDeps,
@@ -146,7 +146,6 @@ async def test_poll_finds_noanswer_result(
     call_state.set_result.assert_awaited_once_with(100, 1, "NOANSWER", 0)
 
 
-@pytest.mark.asyncio
 async def test_poll_skips_non_final(
     poller: CallPollerService,
     mock_deps: _MockDeps,
@@ -177,7 +176,6 @@ async def test_poll_skips_non_final(
     call_state.set_result.assert_awaited_once()
 
 
-@pytest.mark.asyncio
 async def test_poll_skips_in_progress_answer(
     poller: CallPollerService,
     mock_deps: _MockDeps,
@@ -211,7 +209,6 @@ async def test_poll_skips_in_progress_answer(
     assert history.get_call_history.await_count == 2
 
 
-@pytest.mark.asyncio
 async def test_poll_skips_wrong_meta(
     poller: CallPollerService,
     mock_deps: _MockDeps,
@@ -237,7 +234,6 @@ async def test_poll_skips_wrong_meta(
     assert history.get_call_history.await_count == 2
 
 
-@pytest.mark.asyncio
 async def test_poll_continues_on_history_error(
     poller: CallPollerService,
     mock_deps: _MockDeps,
@@ -270,7 +266,6 @@ async def test_poll_continues_on_history_error(
     call_state.set_result.assert_awaited_once()
 
 
-@pytest.mark.asyncio
 async def test_poll_renders_card_after_result(
     poller: CallPollerService,
     mock_deps: _MockDeps,
@@ -299,9 +294,9 @@ async def test_poll_renders_card_after_result(
     mock_render.assert_awaited_once()
 
 
-@pytest.mark.asyncio
 async def test_ensure_polling_launches_task(
-    poller: CallPollerService, mock_deps: _MockDeps,
+    poller: CallPollerService,
+    mock_deps: _MockDeps,
 ) -> None:
     """ensure_polling creates a new task."""
     _history, call_state, _reader, _session, _bot = mock_deps
@@ -311,17 +306,20 @@ async def test_ensure_polling_launches_task(
         patch(_RENDER, new_callable=AsyncMock),
     ):
         poller.ensure_polling(
-            contact_id=1, phone="+998", telegram_id=100,
-            call_initiated_at=1.0, lang="ru",
+            contact_id=1,
+            phone="+998",
+            telegram_id=100,
+            call_initiated_at=1.0,
+            lang="ru",
         )
         assert 1 in get_active_pollers()
         task = get_active_pollers()[1].task
         await asyncio.wait_for(task, timeout=2)
 
 
-@pytest.mark.asyncio
 async def test_ensure_polling_noop_if_exists(
-    poller: CallPollerService, mock_deps: _MockDeps,
+    poller: CallPollerService,
+    mock_deps: _MockDeps,
 ) -> None:
     """ensure_polling does nothing if poller already running."""
     _history, call_state, _reader, _session, _bot = mock_deps
@@ -331,21 +329,27 @@ async def test_ensure_polling_noop_if_exists(
         patch(_RENDER, new_callable=AsyncMock),
     ):
         poller.ensure_polling(
-            contact_id=1, phone="+998", telegram_id=100,
-            call_initiated_at=1.0, lang="ru",
+            contact_id=1,
+            phone="+998",
+            telegram_id=100,
+            call_initiated_at=1.0,
+            lang="ru",
         )
         first_task = get_active_pollers()[1].task
         poller.ensure_polling(
-            contact_id=1, phone="+998", telegram_id=100,
-            call_initiated_at=1.0, lang="ru",
+            contact_id=1,
+            phone="+998",
+            telegram_id=100,
+            call_initiated_at=1.0,
+            lang="ru",
         )
         assert get_active_pollers()[1].task is first_task
         await asyncio.wait_for(first_task, timeout=2)
 
 
-@pytest.mark.asyncio
 async def test_cancel_poller_removes_task(
-    poller: CallPollerService, mock_deps: _MockDeps,
+    poller: CallPollerService,
+    mock_deps: _MockDeps,
 ) -> None:
     """cancel_poller cancels and removes task."""
     _history, call_state, _reader, _session, _bot = mock_deps
@@ -355,8 +359,11 @@ async def test_cancel_poller_removes_task(
         patch(_RENDER, new_callable=AsyncMock),
     ):
         poller.ensure_polling(
-            contact_id=1, phone="+998", telegram_id=100,
-            call_initiated_at=1.0, lang="ru",
+            contact_id=1,
+            phone="+998",
+            telegram_id=100,
+            call_initiated_at=1.0,
+            lang="ru",
         )
         assert cancel_poller(1) is True
         assert 1 not in get_active_pollers()
@@ -367,7 +374,6 @@ def test_cancel_poller_nonexistent() -> None:
     assert cancel_poller(999) is False
 
 
-@pytest.mark.asyncio
 async def test_poll_continues_after_history_error(
     poller: CallPollerService,
     mock_deps: _MockDeps,
@@ -400,7 +406,6 @@ async def test_poll_continues_after_history_error(
     _call_state.set_result.assert_awaited_once()
 
 
-@pytest.mark.asyncio
 async def test_poll_stores_before_render(
     poller: CallPollerService,
     mock_deps: _MockDeps,
@@ -438,7 +443,6 @@ async def test_poll_stores_before_render(
     assert call_order == ["store", "render"]
 
 
-@pytest.mark.asyncio
 async def test_poll_finds_correct_entry_among_multiple(
     poller: CallPollerService,
     mock_deps: _MockDeps,
@@ -477,7 +481,6 @@ async def test_poll_finds_correct_entry_among_multiple(
     assert history.get_call_history.await_count == 1
 
 
-@pytest.mark.asyncio
 async def test_poller_done_callback_removes_from_registry(
     poller: CallPollerService,
     mock_deps: _MockDeps,
@@ -492,8 +495,11 @@ async def test_poller_done_callback_removes_from_registry(
         patch(_RENDER, new_callable=AsyncMock),
     ):
         poller.ensure_polling(
-            contact_id=1, phone="+998", telegram_id=100,
-            call_initiated_at=1.0, lang="ru",
+            contact_id=1,
+            phone="+998",
+            telegram_id=100,
+            call_initiated_at=1.0,
+            lang="ru",
         )
         task = get_active_pollers()[1].task
         await asyncio.wait_for(task, timeout=2)
@@ -501,7 +507,6 @@ async def test_poller_done_callback_removes_from_registry(
         assert 1 not in get_active_pollers()
 
 
-@pytest.mark.asyncio
 async def test_poll_exits_when_webhook_delivered(
     poller: CallPollerService,
     mock_deps: _MockDeps,
@@ -527,7 +532,6 @@ async def test_poll_exits_when_webhook_delivered(
     call_state.has_result.assert_awaited_once_with(100, 1)
 
 
-@pytest.mark.asyncio
 async def test_poll_sets_lang_before_render(
     poller: CallPollerService,
     mock_deps: _MockDeps,

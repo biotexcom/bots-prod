@@ -90,7 +90,6 @@ def handler() -> AsyncMock:
 
 
 class TestManagerAccessMiddleware:
-    @pytest.mark.asyncio
     async def test_active_manager_passes(
         self,
         handler: AsyncMock,
@@ -107,7 +106,6 @@ class TestManagerAccessMiddleware:
         assert result == "handler_result"
         assert data["trainee"].telegram_id == MANAGER_TG_ID
 
-    @pytest.mark.asyncio
     async def test_unknown_user_blocked(
         self,
         handler: AsyncMock,
@@ -123,7 +121,6 @@ class TestManagerAccessMiddleware:
         assert result is None
         msg.answer.assert_called_once()
 
-    @pytest.mark.asyncio
     async def test_deactivated_manager_blocked(
         self,
         handler: AsyncMock,
@@ -140,7 +137,6 @@ class TestManagerAccessMiddleware:
         assert result is None
         msg.answer.assert_called_once()
 
-    @pytest.mark.asyncio
     async def test_unknown_user_replied_only_once(
         self,
         handler: AsyncMock,
@@ -160,7 +156,6 @@ class TestManagerAccessMiddleware:
         msg1.answer.assert_called_once()
         msg2.answer.assert_not_called()
 
-    @pytest.mark.asyncio
     async def test_callback_from_denied_user_gets_popup(
         self,
         handler: AsyncMock,
@@ -186,7 +181,6 @@ class TestManagerAccessMiddleware:
         call_kwargs = cb.answer.call_args
         assert call_kwargs.kwargs.get("show_alert") is True
 
-    @pytest.mark.asyncio
     async def test_callback_from_unknown_user_passes_through(
         self,
         handler: AsyncMock,
@@ -203,7 +197,6 @@ class TestManagerAccessMiddleware:
         assert result == "handler_result"
         cb.answer.assert_not_called()
 
-    @pytest.mark.asyncio
     async def test_callback_denied_user_always_gets_popup(
         self,
         handler: AsyncMock,

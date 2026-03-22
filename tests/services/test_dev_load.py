@@ -22,7 +22,6 @@ def _make_service() -> tuple[DevLoadService, AsyncMock, AsyncMock, AsyncMock]:
 
 
 class TestSeedManagers:
-    @pytest.mark.asyncio
     async def test_upserts_each_manager(self) -> None:
         service, writer, _, _ = _make_service()
         seeds = [
@@ -34,7 +33,6 @@ class TestSeedManagers:
 
         assert writer.upsert.call_count == 2
 
-    @pytest.mark.asyncio
     async def test_upsert_row_contains_required_fields(self) -> None:
         service, writer, _, _ = _make_service()
         seed = ManagerSeed(telegram_id=111, name="A", role="trainee")
@@ -47,7 +45,6 @@ class TestSeedManagers:
         assert row["role"] == "trainee"
         assert row["is_active"] is True
 
-    @pytest.mark.asyncio
     async def test_tracks_seeded_telegram_ids(self) -> None:
         service, _, deleter, _ = _make_service()
         seeds = [
@@ -60,7 +57,6 @@ class TestSeedManagers:
 
         deleter.delete_by_telegram_ids.assert_called_once_with([111, 222])
 
-    @pytest.mark.asyncio
     async def test_empty_seeds_no_upsert(self) -> None:
         service, writer, _, _ = _make_service()
 
@@ -70,7 +66,6 @@ class TestSeedManagers:
 
 
 class TestCleanup:
-    @pytest.mark.asyncio
     async def test_deletes_seeded_managers_and_contacts(self) -> None:
         service, _, deleter, contact_deleter = _make_service()
         await service.seed_managers(
@@ -82,7 +77,6 @@ class TestCleanup:
         deleter.delete_by_telegram_ids.assert_called_once_with([111])
         contact_deleter.delete_all.assert_called_once()
 
-    @pytest.mark.asyncio
     async def test_skips_manager_delete_when_no_seeds(self) -> None:
         service, _, deleter, contact_deleter = _make_service()
 
@@ -91,7 +85,6 @@ class TestCleanup:
         deleter.delete_by_telegram_ids.assert_not_called()
         contact_deleter.delete_all.assert_called_once()
 
-    @pytest.mark.asyncio
     async def test_clears_seeded_ids_after_cleanup(self) -> None:
         service, _, deleter, _ = _make_service()
         await service.seed_managers(
@@ -110,4 +103,3 @@ class TestManagerSeed:
         seed = ManagerSeed(telegram_id=1, name="A", role="trainee")
         with pytest.raises(AttributeError):
             seed.name = "B"  # type: ignore[misc]
-

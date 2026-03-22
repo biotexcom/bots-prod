@@ -16,7 +16,6 @@ def _make_contact(contact_id: int, phone: str) -> Contact:
 
 
 class TestGetBatch:
-    @pytest.mark.asyncio
     async def test_returns_contacts_after_cursor(self) -> None:
         reader = AsyncMock()
         reader.get_batch_after.return_value = [
@@ -31,7 +30,6 @@ class TestGetBatch:
         assert result[0].id == 11
         reader.get_batch_after.assert_awaited_once_with(after_id=10, count=10)
 
-    @pytest.mark.asyncio
     async def test_starts_from_zero_when_no_cursor(self) -> None:
         reader = AsyncMock()
         reader.get_batch_after.return_value = [_make_contact(1, "+79001111111")]
@@ -41,7 +39,6 @@ class TestGetBatch:
 
         reader.get_batch_after.assert_awaited_once_with(after_id=0, count=10)
 
-    @pytest.mark.asyncio
     async def test_wraps_around_when_cursor_at_end(self) -> None:
         reader = AsyncMock()
         reader.get_batch_after.side_effect = [
@@ -56,7 +53,6 @@ class TestGetBatch:
         assert result[0].id == 1
         assert reader.get_batch_after.await_count == 2
 
-    @pytest.mark.asyncio
     async def test_raises_exhausted_when_no_contacts_at_all(self) -> None:
         reader = AsyncMock()
         reader.get_batch_after.return_value = []
@@ -65,7 +61,6 @@ class TestGetBatch:
         with pytest.raises(BatchExhaustedError):
             await service.get_batch(last_contact_id=None)
 
-    @pytest.mark.asyncio
     async def test_raises_exhausted_on_wrap_when_still_empty(self) -> None:
         reader = AsyncMock()
         reader.get_batch_after.return_value = []
@@ -76,7 +71,6 @@ class TestGetBatch:
 
 
 class TestCalcStartPosition:
-    @pytest.mark.asyncio
     async def test_first_manager_starts_at_zero(self) -> None:
         reader = AsyncMock()
         reader.count_all.return_value = 1000
@@ -88,7 +82,6 @@ class TestCalcStartPosition:
         reader.get_id_at_offset.assert_awaited_once_with(0)
         assert result == 1
 
-    @pytest.mark.asyncio
     async def test_second_manager_starts_at_third(self) -> None:
         reader = AsyncMock()
         reader.count_all.return_value = 900
@@ -100,7 +93,6 @@ class TestCalcStartPosition:
         reader.get_id_at_offset.assert_awaited_once_with(300)
         assert result == 301
 
-    @pytest.mark.asyncio
     async def test_returns_zero_when_no_contacts(self) -> None:
         reader = AsyncMock()
         reader.count_all.return_value = 0

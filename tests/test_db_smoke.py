@@ -10,7 +10,6 @@ from supabase import AsyncClient
 from tests.conftest import create_test_contact, delete_all
 
 
-@pytest.mark.asyncio
 class TestDatabaseConnectivity:
     async def test_can_connect_to_test_db(self, supabase: AsyncClient) -> None:
         """Verify we can connect and query the call_bot schema."""

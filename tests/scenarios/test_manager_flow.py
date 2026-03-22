@@ -97,14 +97,18 @@ class MockHolder:
         return self._stored_msg_id
 
     def set_card_contact(
-        self, contact: Contact, call_state: ContactState | None = None,
+        self,
+        contact: Contact,
+        call_state: ContactState | None = None,
     ) -> None:
         """Configure card_fetcher to return CardData with tracked msg_id."""
         state = call_state or ContactState()
 
         async def _get_card_data(_tid: int, _cid: int) -> CardData:
             return CardData(
-                contact=contact, call_state=state, msg_id=self._stored_msg_id,
+                contact=contact,
+                call_state=state,
+                msg_id=self._stored_msg_id,
             )
 
         self.card_fetcher.get_card_data.side_effect = _get_card_data
@@ -191,7 +195,6 @@ async def dp(holder: MockHolder) -> AsyncIterator[Dispatcher]:
 class TestManagerFullFlow:
     """Full trainee flow: /start -> onboarding -> contact -> call -> result."""
 
-    @pytest.mark.asyncio
     async def test_start_shows_onboarding(
         self,
         dp: Dispatcher,
@@ -206,7 +209,6 @@ class TestManagerFullFlow:
             # Last message is the ready prompt with "Understood" button
             bot.assert_last_bot_message_has_button("Понятно")
 
-    @pytest.mark.asyncio
     async def test_onboarding_to_batch_list(
         self,
         dp: Dispatcher,
@@ -225,7 +227,6 @@ class TestManagerFullFlow:
             assert last.text is not None
             assert "Контакты для обзвона" in last.text
 
-    @pytest.mark.asyncio
     async def test_contact_card_initial_state(
         self,
         dp: Dispatcher,
@@ -249,7 +250,6 @@ class TestManagerFullFlow:
             bot.assert_last_bot_message_has_button("Позвонить")
             bot.assert_last_bot_message_has_button("К списку")
 
-    @pytest.mark.asyncio
     async def test_call_button_initiates_call(
         self,
         dp: Dispatcher,
@@ -279,7 +279,6 @@ class TestManagerFullFlow:
             assert last.text is not None
             assert "+79001111111" in last.text
 
-    @pytest.mark.asyncio
     async def test_back_to_list_from_initial_state(
         self,
         dp: Dispatcher,
@@ -309,7 +308,6 @@ class TestManagerFullFlow:
             assert last.text is not None
             assert "Контакты для обзвона" in last.text
 
-    @pytest.mark.asyncio
     async def test_multiple_contacts_in_batch(
         self,
         dp: Dispatcher,
@@ -333,7 +331,6 @@ class TestManagerFullFlow:
             assert last.text is not None
             assert "(0/3" in last.text
 
-    @pytest.mark.asyncio
     async def test_empty_batch_shows_exhausted(
         self,
         dp: Dispatcher,
@@ -356,7 +353,6 @@ class TestManagerFullFlow:
 class TestManagerAccessDenied:
     """Access middleware blocks unauthorized users."""
 
-    @pytest.mark.asyncio
     async def test_unregistered_user_blocked(
         self,
         dp: Dispatcher,
@@ -373,7 +369,6 @@ class TestManagerAccessDenied:
             assert last.text is not None
             assert "нет доступа" in last.text.lower()
 
-    @pytest.mark.asyncio
     async def test_deactivated_manager_blocked(
         self,
         dp: Dispatcher,
@@ -402,7 +397,6 @@ class TestManagerAccessDenied:
 class TestManagerContentFilter:
     """Content filter blocks junk messages in dialog."""
 
-    @pytest.mark.asyncio
     async def test_junk_message_blocked_after_dialog_open(
         self,
         dp: Dispatcher,
@@ -430,7 +424,6 @@ class TestManagerContentFilter:
 class TestManagerNewBatch:
     """New batch button loads fresh contacts after processing all."""
 
-    @pytest.mark.asyncio
     async def test_new_batch_after_all_processed(
         self,
         dp: Dispatcher,
@@ -478,7 +471,6 @@ class TestManagerNewBatch:
 class TestManagerCallErrors:
     """Call error scenarios — SIP missing, SIP errors."""
 
-    @pytest.mark.asyncio
     async def test_call_with_no_sip_line(
         self,
         dp: Dispatcher,
@@ -512,7 +504,6 @@ class TestManagerCallErrors:
             assert last.text is not None
             assert "⚠️" in last.text
 
-    @pytest.mark.asyncio
     async def test_call_sip_not_found_error(
         self,
         dp: Dispatcher,
@@ -536,7 +527,6 @@ class TestManagerCallErrors:
             assert last.text is not None
             assert "⚠️" in last.text
 
-    @pytest.mark.asyncio
     async def test_call_sip_not_ready_error(
         self,
         dp: Dispatcher,
@@ -560,7 +550,6 @@ class TestManagerCallErrors:
             assert last.text is not None
             assert "⚠️" in last.text
 
-    @pytest.mark.asyncio
     async def test_call_error_keeps_call_button(
         self,
         dp: Dispatcher,
@@ -590,7 +579,6 @@ class TestManagerCallErrors:
 class TestManagerEdgeCases:
     """Edge case scenarios — errors during normal flow."""
 
-    @pytest.mark.asyncio
     async def test_contact_not_found_during_card_view(
         self,
         dp: Dispatcher,
@@ -599,7 +587,9 @@ class TestManagerEdgeCases:
         """Contact deleted between batch load and card view -> toast alert."""
         contact = _make_contact(1, "+79001111111", "Anna")
         holder.batch_service.get_batch.return_value = [contact]
-        holder.card_fetcher.get_card_data.side_effect = ContactNotFoundError(contact_id=1)
+        holder.card_fetcher.get_card_data.side_effect = ContactNotFoundError(
+            contact_id=1
+        )
 
         async with MockTelegramBot(dp) as bot:
             await bot.send_message("/start")
@@ -611,7 +601,6 @@ class TestManagerEdgeCases:
             answers = bot.get_callback_answers()
             assert len(answers) >= 1
 
-    @pytest.mark.asyncio
     async def test_new_batch_exhausted_shows_alert(
         self,
         dp: Dispatcher,
@@ -647,7 +636,6 @@ class TestManagerEdgeCases:
 class TestManagerStrictScenarios:
     """Strict scenarios — assert exact text, ALL buttons (present AND absent)."""
 
-    @pytest.mark.asyncio
     async def test_calling_state(
         self,
         dp: Dispatcher,
@@ -673,7 +661,6 @@ class TestManagerStrictScenarios:
             bot.assert_last_bot_message_has_NO_button("Перезвонить")
             bot.assert_last_bot_message_has_NO_button("К списку")
 
-    @pytest.mark.asyncio
     async def test_wrong_phone_scenario(
         self,
         dp: Dispatcher,
@@ -707,7 +694,6 @@ class TestManagerStrictScenarios:
 class TestManagerStartReEntry:
     """Re-entry /start and call protection scenarios."""
 
-    @pytest.mark.asyncio
     async def test_start_reentry_restarts_dialog(
         self,
         dp: Dispatcher,
@@ -735,7 +721,6 @@ class TestManagerStartReEntry:
             assert last.text is not None
             bot.assert_last_bot_message_has_button("Понятно")
 
-    @pytest.mark.asyncio
     async def test_start_blocked_during_active_call(
         self,
         dp: Dispatcher,
@@ -752,5 +737,3 @@ class TestManagerStartReEntry:
             assert last.text is not None
             # Should be blocked
             assert "звонок" in last.text.lower() or "Дождитесь" in last.text
-
-

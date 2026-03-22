@@ -1,8 +1,7 @@
 """Tests for main.py — bot entry point wiring."""
 
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock
 
-import pytest
 from aiogram import Dispatcher
 from aiogram.fsm.storage.memory import MemoryStorage
 
@@ -47,7 +46,6 @@ _BOT_INFO_KWARGS = {
 
 
 class TestSetupBotInfo:
-    @pytest.mark.asyncio
     async def test_sets_bot_name(self) -> None:
         from libs.bot_info import setup_bot_info
 
@@ -55,7 +53,6 @@ class TestSetupBotInfo:
         await setup_bot_info(mock_bot, **_BOT_INFO_KWARGS)
         mock_bot.set_my_name.assert_called_once_with("Test Bot")
 
-    @pytest.mark.asyncio
     async def test_sets_description_both_languages(self) -> None:
         from libs.bot_info import setup_bot_info
 
@@ -65,7 +62,6 @@ class TestSetupBotInfo:
         mock_bot.set_my_description.assert_any_call("desc ru")
         mock_bot.set_my_description.assert_any_call("desc uz", language_code="uz")
 
-    @pytest.mark.asyncio
     async def test_sets_short_description_both_languages(self) -> None:
         from libs.bot_info import setup_bot_info
 
@@ -74,10 +70,10 @@ class TestSetupBotInfo:
         assert mock_bot.set_my_short_description.call_count == 2
         mock_bot.set_my_short_description.assert_any_call("short ru")
         mock_bot.set_my_short_description.assert_any_call(
-            "short uz", language_code="uz",
+            "short uz",
+            language_code="uz",
         )
 
-    @pytest.mark.asyncio
     async def test_deletes_commands(self) -> None:
         from libs.bot_info import setup_bot_info
 
@@ -113,5 +109,3 @@ class TestStorageDestiny:
         assert "Retry" in source
         assert "retry_on_timeout" in source
         assert "ExponentialBackoff" in source
-
-

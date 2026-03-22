@@ -269,7 +269,6 @@ def _csv_bytes(lines: list[str], encoding: str = "utf-8") -> bytes:
 
 
 class TestImportService:
-    @pytest.mark.asyncio
     async def test_full_import(self) -> None:
         reader = AsyncMock()
         writer = AsyncMock()
@@ -287,7 +286,6 @@ class TestImportService:
         assert result.imported == 2
         assert result.skipped == 0
 
-    @pytest.mark.asyncio
     async def test_skips_db_duplicates(self) -> None:
         reader = AsyncMock()
         writer = AsyncMock()
@@ -302,7 +300,6 @@ class TestImportService:
         assert result.imported == 1
         assert result.skipped == 1
 
-    @pytest.mark.asyncio
     async def test_all_duplicates_in_db(self) -> None:
         reader = AsyncMock()
         writer = AsyncMock()
@@ -316,7 +313,6 @@ class TestImportService:
         assert result.skipped == 1
         writer.bulk_insert.assert_not_awaited()
 
-    @pytest.mark.asyncio
     async def test_windows_1251_encoding(self) -> None:
         reader = AsyncMock()
         writer = AsyncMock()
@@ -332,7 +328,6 @@ class TestImportService:
 
         assert result.imported == 1
 
-    @pytest.mark.asyncio
     async def test_semicolon_delimiter(self) -> None:
         reader = AsyncMock()
         writer = AsyncMock()
@@ -345,7 +340,6 @@ class TestImportService:
 
         assert result.imported == 1
 
-    @pytest.mark.asyncio
     async def test_fail_fast_raises_not_collects(self) -> None:
         reader = AsyncMock()
         writer = AsyncMock()

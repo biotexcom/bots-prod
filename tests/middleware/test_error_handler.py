@@ -23,7 +23,6 @@ def data() -> dict[str, object]:
 
 
 class TestTelegramRetryAfter:
-    @pytest.mark.asyncio
     async def test_retries_once_after_sleep(
         self,
         event: AsyncMock,
@@ -49,7 +48,6 @@ class TestTelegramRetryAfter:
         assert result == "ok"
         assert handler.await_count == 2
 
-    @pytest.mark.asyncio
     async def test_raises_on_second_retry_after(
         self,
         event: AsyncMock,
@@ -71,7 +69,6 @@ class TestTelegramRetryAfter:
 
 
 class TestTelegramBadRequest:
-    @pytest.mark.asyncio
     async def test_swallows_message_not_modified(
         self,
         event: AsyncMock,
@@ -89,7 +86,6 @@ class TestTelegramBadRequest:
 
         assert result is None
 
-    @pytest.mark.asyncio
     async def test_raises_other_bad_requests(
         self,
         event: AsyncMock,
@@ -108,7 +104,6 @@ class TestTelegramBadRequest:
 
 
 class TestTelegramForbiddenError:
-    @pytest.mark.asyncio
     async def test_swallows_forbidden_error(
         self,
         event: AsyncMock,
@@ -128,7 +123,6 @@ class TestTelegramForbiddenError:
 
 
 class TestNormalFlow:
-    @pytest.mark.asyncio
     async def test_passes_through_on_success(
         self,
         event: AsyncMock,
@@ -146,7 +140,6 @@ class TestNormalFlow:
 class TestUnhandledError:
     """Unhandled exceptions are logged and swallowed (Sentry captures via logging)."""
 
-    @pytest.mark.asyncio
     async def test_swallows_unhandled_exception(
         self,
         event: AsyncMock,
@@ -161,7 +154,6 @@ class TestUnhandledError:
         result = await middleware(handler, event, data)
         assert result is None
 
-    @pytest.mark.asyncio
     async def test_logs_unhandled_error(
         self,
         event: AsyncMock,
@@ -181,7 +173,6 @@ class TestUnhandledError:
                 user_id=111,
             )
 
-    @pytest.mark.asyncio
     async def test_logs_none_user_id_when_no_user(
         self,
         event: AsyncMock,

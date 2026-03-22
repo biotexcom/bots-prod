@@ -2,13 +2,11 @@
 
 from unittest.mock import AsyncMock
 
-import pytest
 from aiogram import Dispatcher
 from aiogram.fsm.storage.memory import MemoryStorage
 
 
 class TestTraineeStartup:
-    @pytest.mark.asyncio
     async def test_restores_active_pollers(self) -> None:
         mock_poller = AsyncMock()
         mock_container = AsyncMock()

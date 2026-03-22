@@ -22,7 +22,6 @@ def tracker(state: FSMContext) -> FSMMessageTracker:
 
 
 class TestTrack:
-    @pytest.mark.asyncio
     async def test_track_adds_message_id(
         self, tracker: FSMMessageTracker, state: FSMContext
     ) -> None:
@@ -31,7 +30,6 @@ class TestTrack:
         call_arg = state.update_data.call_args[0][0]
         assert 101 in call_arg["tracked_msg_ids"]
 
-    @pytest.mark.asyncio
     async def test_track_appends_to_existing(
         self, tracker: FSMMessageTracker, state: FSMContext
     ) -> None:
@@ -42,7 +40,6 @@ class TestTrack:
 
 
 class TestSendAndTrack:
-    @pytest.mark.asyncio
     async def test_sends_message_and_tracks_id(
         self, tracker: FSMMessageTracker, state: FSMContext
     ) -> None:
@@ -62,7 +59,6 @@ class TestSendAndTrack:
 
 
 class TestClearAll:
-    @pytest.mark.asyncio
     async def test_deletes_tracked_messages(
         self, tracker: FSMMessageTracker, state: FSMContext
     ) -> None:
@@ -74,14 +70,12 @@ class TestClearAll:
         assert count == 3
         bot.delete_messages.assert_called_once_with(123, [10, 20, 30])
 
-    @pytest.mark.asyncio
     async def test_returns_zero_when_no_messages(
         self, tracker: FSMMessageTracker, state: FSMContext
     ) -> None:
         count = await tracker.clear_all(AsyncMock(), chat_id=123)
         assert count == 0
 
-    @pytest.mark.asyncio
     async def test_clears_state_after_delete(
         self, tracker: FSMMessageTracker, state: FSMContext
     ) -> None:
@@ -93,7 +87,6 @@ class TestClearAll:
         call_arg = state.update_data.call_args[0][0]
         assert call_arg["tracked_msg_ids"] == []
 
-    @pytest.mark.asyncio
     async def test_handles_delete_error_gracefully(
         self, tracker: FSMMessageTracker, state: FSMContext
     ) -> None:
@@ -112,7 +105,6 @@ class TestClearAll:
 
 
 class TestTrackNamed:
-    @pytest.mark.asyncio
     async def test_stores_named_key(self, state: FSMContext) -> None:
         tracker = FSMMessageTracker(state)
         await tracker.track_named("list", 100)
@@ -120,7 +112,6 @@ class TestTrackNamed:
         call_kwargs = state.update_data.call_args
         assert call_kwargs is not None
 
-    @pytest.mark.asyncio
     async def test_adds_to_bulk_tracked_ids(self, state: FSMContext) -> None:
         tracker = FSMMessageTracker(state)
         await tracker.track_named("list", 100)
@@ -128,31 +119,26 @@ class TestTrackNamed:
 
 
 class TestGetNamed:
-    @pytest.mark.asyncio
     async def test_returns_stored_id(self, state: FSMContext) -> None:
         state.get_data.return_value = {"named_msg:list": 100}
         assert await FSMMessageTracker(state).get_named("list") == 100
 
-    @pytest.mark.asyncio
     async def test_returns_none_when_missing(self, state: FSMContext) -> None:
         assert await FSMMessageTracker(state).get_named("card") is None
 
 
 class TestDeleteNamed:
-    @pytest.mark.asyncio
     async def test_deletes_and_clears_key(self, state: FSMContext) -> None:
         state.get_data.return_value = {"named_msg:card": 555}
         bot = AsyncMock()
         await FSMMessageTracker(state).delete_named("card", bot, chat_id=123)
         bot.delete_message.assert_called_once_with(123, 555)
 
-    @pytest.mark.asyncio
     async def test_noop_when_missing(self, state: FSMContext) -> None:
         bot = AsyncMock()
         await FSMMessageTracker(state).delete_named("card", bot, chat_id=123)
         bot.delete_message.assert_not_called()
 
-    @pytest.mark.asyncio
     async def test_suppresses_delete_error(self, state: FSMContext) -> None:
         state.get_data.return_value = {"named_msg:card": 555}
         bot = AsyncMock()

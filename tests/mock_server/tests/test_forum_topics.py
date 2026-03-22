@@ -16,7 +16,6 @@ GROUP_CHAT_ID = -1001234567890
 class TestCreateForumTopic:
     """Test createForumTopic API method."""
 
-    @pytest.mark.asyncio
     async def test_create_forum_topic_returns_topic_object(self) -> None:
         """createForumTopic returns ForumTopic with message_thread_id."""
         async with MockBot() as mock:
@@ -29,7 +28,6 @@ class TestCreateForumTopic:
             assert topic.name == "Test Topic"
             assert topic.icon_color > 0
 
-    @pytest.mark.asyncio
     async def test_create_forum_topic_with_icon(self) -> None:
         """createForumTopic with custom emoji icon."""
         async with MockBot() as mock:
@@ -42,7 +40,6 @@ class TestCreateForumTopic:
             assert topic.message_thread_id > 0
             assert topic.name == "With Icon"
 
-    @pytest.mark.asyncio
     async def test_create_forum_topic_tracked_in_chat_state(self) -> None:
         """Created topic is stored in ChatState."""
         async with MockBot() as mock:
@@ -59,7 +56,6 @@ class TestCreateForumTopic:
             assert stored.name == "Tracked Topic"
             assert not stored.is_closed
 
-    @pytest.mark.asyncio
     async def test_create_multiple_topics(self) -> None:
         """Multiple topics get unique thread IDs."""
         async with MockBot() as mock:
@@ -74,7 +70,6 @@ class TestCreateForumTopic:
 
             assert topic1.message_thread_id != topic2.message_thread_id
 
-    @pytest.mark.asyncio
     async def test_create_forum_topic_request_tracked(self) -> None:
         """createForumTopic request is tracked by RequestTracker."""
         async with MockBot() as mock:
@@ -91,7 +86,6 @@ class TestCreateForumTopic:
 class TestEditForumTopic:
     """Test editForumTopic API method."""
 
-    @pytest.mark.asyncio
     async def test_edit_forum_topic_name(self) -> None:
         """editForumTopic changes topic name in ChatState."""
         async with MockBot() as mock:
@@ -113,7 +107,6 @@ class TestEditForumTopic:
             )
             assert stored.name == "Renamed"
 
-    @pytest.mark.asyncio
     async def test_edit_forum_topic_icon(self) -> None:
         """editForumTopic changes topic icon in ChatState."""
         async with MockBot() as mock:
@@ -135,7 +128,6 @@ class TestEditForumTopic:
             )
             assert stored.icon_custom_emoji_id == "5379748062124056162"
 
-    @pytest.mark.asyncio
     async def test_edit_forum_topic_tracked(self) -> None:
         """editForumTopic request is tracked."""
         async with MockBot() as mock:
@@ -157,7 +149,6 @@ class TestEditForumTopic:
 class TestCloseForumTopic:
     """Test closeForumTopic API method."""
 
-    @pytest.mark.asyncio
     async def test_close_forum_topic(self) -> None:
         """closeForumTopic marks topic as closed in ChatState."""
         async with MockBot() as mock:
@@ -178,7 +169,6 @@ class TestCloseForumTopic:
             )
             assert stored.is_closed
 
-    @pytest.mark.asyncio
     async def test_close_forum_topic_tracked(self) -> None:
         """closeForumTopic request is tracked."""
         async with MockBot() as mock:
@@ -199,7 +189,6 @@ class TestCloseForumTopic:
 class TestReopenForumTopic:
     """Test reopenForumTopic API method."""
 
-    @pytest.mark.asyncio
     async def test_reopen_forum_topic(self) -> None:
         """reopenForumTopic marks topic as open in ChatState."""
         async with MockBot() as mock:
@@ -228,7 +217,6 @@ class TestReopenForumTopic:
 class TestPinChatMessage:
     """Test pinChatMessage API method."""
 
-    @pytest.mark.asyncio
     async def test_pin_chat_message(self) -> None:
         """pinChatMessage marks message as pinned in ChatState."""
         async with MockBot() as mock:
@@ -243,7 +231,6 @@ class TestPinChatMessage:
             stored = mock.chat_state.get_message(123, msg.message_id)
             assert stored.is_pinned
 
-    @pytest.mark.asyncio
     async def test_pin_chat_message_tracked(self) -> None:
         """pinChatMessage request is tracked."""
         async with MockBot() as mock:
@@ -261,7 +248,6 @@ class TestPinChatMessage:
 class TestForumTopicAssertions:
     """Test forum topic assertion helpers on MockTelegramBot."""
 
-    @pytest.mark.asyncio
     async def test_assert_forum_topic_created(
         self, simple_dispatcher: Dispatcher
     ) -> None:
@@ -275,7 +261,6 @@ class TestForumTopicAssertions:
             topic = mock_bot.assert_forum_topic_created(GROUP_CHAT_ID, "My Topic")
             assert topic.message_thread_id > 0
 
-    @pytest.mark.asyncio
     async def test_assert_forum_topic_created_fails(
         self, simple_dispatcher: Dispatcher
     ) -> None:
@@ -284,7 +269,6 @@ class TestForumTopicAssertions:
             with pytest.raises(AssertionError, match="not found"):
                 mock_bot.assert_forum_topic_created(GROUP_CHAT_ID, "Missing")
 
-    @pytest.mark.asyncio
     async def test_assert_forum_topic_closed(
         self, simple_dispatcher: Dispatcher
     ) -> None:
@@ -304,7 +288,6 @@ class TestForumTopicAssertions:
                 topic.message_thread_id,
             )
 
-    @pytest.mark.asyncio
     async def test_assert_forum_topic_icon(self, simple_dispatcher: Dispatcher) -> None:
         """Test assert_forum_topic_icon passes."""
         async with MockTelegramBot(simple_dispatcher) as mock_bot:

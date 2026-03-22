@@ -113,7 +113,6 @@ async def dp(holder: MockHolder) -> AsyncIterator[Dispatcher]:
 
 
 class TestManagerFlow:
-    @pytest.mark.asyncio
     async def test_start_shows_contacts(
         self,
         dp: Dispatcher,
@@ -140,7 +139,6 @@ def _topic_bot_kwargs() -> dict[str, Any]:
 
 
 class TestTopicFlow:
-    @pytest.mark.asyncio
     async def test_upload_csv_via_topic(
         self,
         dp: Dispatcher,
@@ -181,7 +179,6 @@ def _make_deactivated_manager() -> Manager:
 
 
 class TestAccessControl:
-    @pytest.mark.asyncio
     async def test_unknown_user_blocked(
         self,
         dp: Dispatcher,
@@ -202,7 +199,6 @@ class TestAccessControl:
             # batch_service should NOT be called
             holder.batch_service.get_batch.assert_not_called()
 
-    @pytest.mark.asyncio
     async def test_deactivated_manager_blocked(
         self,
         dp: Dispatcher,
@@ -222,7 +218,6 @@ class TestAccessControl:
 
             holder.batch_service.get_batch.assert_not_called()
 
-    @pytest.mark.asyncio
     async def test_non_owner_topic_blocked(
         self,
         dp: Dispatcher,
@@ -249,7 +244,6 @@ class TestAccessControl:
 
 
 class TestManagerCommands:
-    @pytest.mark.asyncio
     async def test_start_shows_onboarding(
         self,
         dp: Dispatcher,
@@ -265,7 +259,6 @@ class TestManagerCommands:
             assert "Позвонить" in last.text
             bot.assert_last_bot_message_has_button("Понятно")
 
-    @pytest.mark.asyncio
     async def test_junk_message_after_start(
         self,
         dp: Dispatcher,
@@ -287,7 +280,6 @@ class TestManagerCommands:
 
 
 class TestCrossFlowCoexistence:
-    @pytest.mark.asyncio
     async def test_topic_and_manager_in_same_dispatcher(
         self,
         dp: Dispatcher,

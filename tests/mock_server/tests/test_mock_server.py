@@ -12,7 +12,6 @@ from tests.mock_server import MockTelegramBot
 class TestMockServerBasics:
     """Test basic mock server functionality."""
 
-    @pytest.mark.asyncio
     async def test_mock_server_starts_and_stops(
         self, simple_dispatcher: Dispatcher
     ) -> None:
@@ -21,7 +20,6 @@ class TestMockServerBasics:
             assert mock_bot.bot is not None
             assert mock_bot._test_server is not None
 
-    @pytest.mark.asyncio
     async def test_send_message_tracked(self, simple_dispatcher: Dispatcher) -> None:
         """Test that sending a message is tracked."""
         async with MockTelegramBot(simple_dispatcher) as mock_bot:
@@ -32,7 +30,6 @@ class TestMockServerBasics:
             assert messages[0].data.get("text") == "Hello"
             assert str(messages[0].data.get("chat_id")) == "123"
 
-    @pytest.mark.asyncio
     async def test_multiple_messages_tracked(
         self, simple_dispatcher: Dispatcher
     ) -> None:
@@ -48,7 +45,6 @@ class TestMockServerBasics:
             assert messages[1].data.get("text") == "Second"
             assert messages[2].data.get("text") == "Third"
 
-    @pytest.mark.asyncio
     async def test_get_last_text(self, simple_dispatcher: Dispatcher) -> None:
         """Test get_last_text helper method."""
         async with MockTelegramBot(simple_dispatcher) as mock_bot:
@@ -57,7 +53,6 @@ class TestMockServerBasics:
 
             assert mock_bot.get_last_text() == "Last message"
 
-    @pytest.mark.asyncio
     async def test_clear_resets_tracking(self, simple_dispatcher: Dispatcher) -> None:
         """Test that clear() resets all tracked requests."""
         async with MockTelegramBot(simple_dispatcher) as mock_bot:
@@ -73,7 +68,6 @@ class TestMockServerBasics:
 class TestMockServerErrorHandling:
     """Test error handling in mock server."""
 
-    @pytest.mark.asyncio
     async def test_send_message_without_chat_id_returns_error(
         self, simple_dispatcher: Dispatcher
     ) -> None:
@@ -96,7 +90,6 @@ class TestMockServerErrorHandling:
                 assert data["error_code"] == 400
                 assert "chat_id" in data["description"]
 
-    @pytest.mark.asyncio
     async def test_unknown_method_returns_error(
         self, simple_dispatcher: Dispatcher
     ) -> None:
@@ -123,7 +116,6 @@ class TestMockServerErrorHandling:
 class TestMockServerHttpStatusCodes:
     """Test HTTP status code behavior for aiogram exception mapping."""
 
-    @pytest.mark.asyncio
     async def test_successful_response_returns_http_200(
         self, simple_dispatcher: Dispatcher
     ) -> None:
@@ -145,7 +137,6 @@ class TestMockServerHttpStatusCodes:
                 data = await response.json()
                 assert data["ok"] is True
 
-    @pytest.mark.asyncio
     async def test_edit_deleted_message_raises_telegram_bad_request(
         self, simple_dispatcher: Dispatcher
     ) -> None:
@@ -167,7 +158,6 @@ class TestMockServerHttpStatusCodes:
 class TestSendMediaGroup:
     """Test sendMediaGroup mock implementation."""
 
-    @pytest.mark.asyncio
     async def test_send_media_group_returns_messages(
         self, simple_dispatcher: Dispatcher
     ) -> None:
@@ -189,7 +179,6 @@ class TestSendMediaGroup:
             assert result[0].caption == "Caption text"
             assert result[1].caption is None
 
-    @pytest.mark.asyncio
     async def test_send_media_group_tracked(
         self, simple_dispatcher: Dispatcher
     ) -> None:
@@ -206,7 +195,6 @@ class TestSendMediaGroup:
             tracked = mock_bot._server.tracker.get_send_media_group_requests()
             assert len(tracked) == 1
 
-    @pytest.mark.asyncio
     async def test_send_media_group_has_media_group_id(
         self, simple_dispatcher: Dispatcher
     ) -> None:
@@ -231,7 +219,6 @@ class TestSendMediaGroup:
 class TestBotInfoMethods:
     """Test setMyName, setMyDescription, setMyShortDescription handlers."""
 
-    @pytest.mark.asyncio
     async def test_set_my_name_returns_true(
         self, simple_dispatcher: Dispatcher
     ) -> None:
@@ -240,18 +227,14 @@ class TestBotInfoMethods:
             result = await mock_bot.bot.set_my_name(name="Test Bot")
             assert result is True
 
-    @pytest.mark.asyncio
     async def test_set_my_description_returns_true(
         self, simple_dispatcher: Dispatcher
     ) -> None:
         """setMyDescription returns True on success."""
         async with MockTelegramBot(simple_dispatcher) as mock_bot:
-            result = await mock_bot.bot.set_my_description(
-                description="A test bot"
-            )
+            result = await mock_bot.bot.set_my_description(description="A test bot")
             assert result is True
 
-    @pytest.mark.asyncio
     async def test_set_my_short_description_returns_true(
         self, simple_dispatcher: Dispatcher
     ) -> None:
@@ -266,7 +249,6 @@ class TestBotInfoMethods:
 class TestMockServerAssertions:
     """Test assertion helper methods."""
 
-    @pytest.mark.asyncio
     async def test_assert_message_sent_passes(
         self, simple_dispatcher: Dispatcher
     ) -> None:
@@ -275,7 +257,6 @@ class TestMockServerAssertions:
             await mock_bot.bot.send_message(chat_id=123, text="Hello")
             mock_bot.assert_message_sent()
 
-    @pytest.mark.asyncio
     async def test_assert_message_sent_fails(
         self, simple_dispatcher: Dispatcher
     ) -> None:
@@ -284,14 +265,12 @@ class TestMockServerAssertions:
             with pytest.raises(AssertionError, match="No messages were sent"):
                 mock_bot.assert_message_sent()
 
-    @pytest.mark.asyncio
     async def test_assert_message_contains(self, simple_dispatcher: Dispatcher) -> None:
         """Test assert_message_contains passes when text is present."""
         async with MockTelegramBot(simple_dispatcher) as mock_bot:
             await mock_bot.bot.send_message(chat_id=123, text="Hello World!")
             mock_bot.assert_message_contains("World")
 
-    @pytest.mark.asyncio
     async def test_assert_message_contains_fails(
         self, simple_dispatcher: Dispatcher
     ) -> None:

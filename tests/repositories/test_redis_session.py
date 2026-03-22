@@ -20,28 +20,24 @@ TELEGRAM_ID = 111222333
 
 
 class TestSaveBatch:
-    @pytest.mark.asyncio
     async def test_save_and_get(self, session: RedisTraineeSession) -> None:
         batch = [1, 2, 3]
         await session.save_batch(TELEGRAM_ID, batch, last_contact_id=3)
         result = await session.get_batch(TELEGRAM_ID)
         assert result == batch
 
-    @pytest.mark.asyncio
     async def test_get_returns_none_when_empty(
         self, session: RedisTraineeSession
     ) -> None:
         result = await session.get_batch(TELEGRAM_ID)
         assert result is None
 
-    @pytest.mark.asyncio
     async def test_overwrites_previous(self, session: RedisTraineeSession) -> None:
         await session.save_batch(TELEGRAM_ID, [1], last_contact_id=1)
         await session.save_batch(TELEGRAM_ID, [99], last_contact_id=99)
         result = await session.get_batch(TELEGRAM_ID)
         assert result == [99]
 
-    @pytest.mark.asyncio
     async def test_different_users_isolated(self, session: RedisTraineeSession) -> None:
         await session.save_batch(111, [1], last_contact_id=1)
         await session.save_batch(222, [2], last_contact_id=2)
@@ -50,31 +46,26 @@ class TestSaveBatch:
 
 
 class TestLastContactId:
-    @pytest.mark.asyncio
     async def test_saved_with_batch(self, session: RedisTraineeSession) -> None:
         await session.save_batch(TELEGRAM_ID, [42], last_contact_id=42)
         result = await session.get_last_contact_id(TELEGRAM_ID)
         assert result == 42
 
-    @pytest.mark.asyncio
     async def test_returns_none_when_empty(self, session: RedisTraineeSession) -> None:
         result = await session.get_last_contact_id(TELEGRAM_ID)
         assert result is None
 
 
 class TestMsgId:
-    @pytest.mark.asyncio
     async def test_save_and_get(self, session: RedisTraineeSession) -> None:
         await session.save_msg_id(TELEGRAM_ID, 12345)
         result = await session.get_msg_id(TELEGRAM_ID)
         assert result == 12345
 
-    @pytest.mark.asyncio
     async def test_returns_none_when_empty(self, session: RedisTraineeSession) -> None:
         result = await session.get_msg_id(TELEGRAM_ID)
         assert result is None
 
-    @pytest.mark.asyncio
     async def test_overwrites_previous(self, session: RedisTraineeSession) -> None:
         await session.save_msg_id(TELEGRAM_ID, 100)
         await session.save_msg_id(TELEGRAM_ID, 200)
@@ -83,7 +74,6 @@ class TestMsgId:
 
 
 class TestReset:
-    @pytest.mark.asyncio
     async def test_clears_all_fields(self, session: RedisTraineeSession) -> None:
         await session.save_batch(TELEGRAM_ID, [1], last_contact_id=1)
         await session.save_msg_id(TELEGRAM_ID, 999)
@@ -92,7 +82,6 @@ class TestReset:
         assert await session.get_last_contact_id(TELEGRAM_ID) is None
         assert await session.get_msg_id(TELEGRAM_ID) is None
 
-    @pytest.mark.asyncio
     async def test_reset_nonexistent_is_noop(
         self, session: RedisTraineeSession
     ) -> None:
@@ -100,7 +89,6 @@ class TestReset:
 
 
 class TestTtl:
-    @pytest.mark.asyncio
     async def test_save_batch_sets_ttl(
         self, session: RedisTraineeSession, redis: FakeRedis
     ) -> None:
@@ -108,7 +96,6 @@ class TestTtl:
         ttl = await redis.ttl(f"call:session:{TELEGRAM_ID}")
         assert ttl > 0
 
-    @pytest.mark.asyncio
     async def test_save_msg_id_sets_ttl(
         self, session: RedisTraineeSession, redis: FakeRedis
     ) -> None:

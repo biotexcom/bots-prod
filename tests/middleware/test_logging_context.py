@@ -21,7 +21,6 @@ def _clear_structlog_context() -> None:
 
 
 class TestLoggingContextMiddleware:
-    @pytest.mark.asyncio
     async def test_binds_user_id(self, middleware: LoggingContextMiddleware) -> None:
         user = AsyncMock()
         user.id = 12345
@@ -35,7 +34,6 @@ class TestLoggingContextMiddleware:
         # Verify handler was called
         handler.assert_awaited_once_with(event, data)
 
-    @pytest.mark.asyncio
     async def test_binds_context_during_handler(
         self,
         middleware: LoggingContextMiddleware,
@@ -58,7 +56,6 @@ class TestLoggingContextMiddleware:
         assert captured["user_id"] == 42
         assert captured["update_type"] == "callback_query"
 
-    @pytest.mark.asyncio
     async def test_clears_context_after_handler(
         self,
         middleware: LoggingContextMiddleware,
@@ -76,7 +73,6 @@ class TestLoggingContextMiddleware:
         assert "user_id" not in ctx
         assert "update_type" not in ctx
 
-    @pytest.mark.asyncio
     async def test_clears_context_on_error(
         self,
         middleware: LoggingContextMiddleware,
@@ -94,7 +90,6 @@ class TestLoggingContextMiddleware:
         ctx = structlog.contextvars.get_contextvars()
         assert "user_id" not in ctx
 
-    @pytest.mark.asyncio
     async def test_handles_missing_user(
         self,
         middleware: LoggingContextMiddleware,

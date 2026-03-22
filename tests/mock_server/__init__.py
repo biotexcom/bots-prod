@@ -9,7 +9,6 @@ Includes forum topic support for koki-bot group topic testing.
 Usage:
     from tests.mock_server import MockTelegramBot, MockBot
 
-    @pytest.mark.asyncio
     async def test_bot_sends_message():
         dp = Dispatcher(storage=MemoryStorage())
         dp.include_router(some_router)
@@ -18,7 +17,6 @@ Usage:
             await mock_bot.send_message("/start")
             assert "Добро пожаловать" in mock_bot.get_last_text()
 
-    @pytest.mark.asyncio
     async def test_forum_topics():
         async with MockBot() as mock:
             topic = await mock.bot.create_forum_topic(
