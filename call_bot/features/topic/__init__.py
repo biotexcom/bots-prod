@@ -16,6 +16,7 @@ from call_bot.features.topic.templates import (
     MenuTemplates,
     UploadTemplates,
 )
+from call_bot.templates.bot_description import CallBotDescriptionTemplates
 from libs.bot_info import setup_bot_info
 from libs.config import get_settings
 from libs.middleware import ContentFilterMiddleware, ContentRule
@@ -78,7 +79,15 @@ def setup() -> Router:
     @router.startup()
     async def on_startup(bot: Bot, **_: object) -> None:
         nonlocal menu_msg_id
-        await setup_bot_info(bot)
+        t = CallBotDescriptionTemplates
+        await setup_bot_info(
+            bot,
+            name=t.bot_name(),
+            description_ru=t.description_ru(),
+            description_uz=t.description_uz(),
+            short_description_ru=t.short_description_ru(),
+            short_description_uz=t.short_description_uz(),
+        )
         logger.info("bot_info_set")
         menu_msg_id = await provide_menu(bot)
         logger.info("topic_startup_complete", menu_msg_id=menu_msg_id)

@@ -25,7 +25,8 @@ class TestTopicStartup:
             dp.include_router(router)
             bot = AsyncMock()
             await dp.emit_startup(bot=bot)
-            mock_info.assert_awaited_once_with(bot)
+            mock_info.assert_awaited_once()
+            assert mock_info.call_args[0][0] is bot
 
     @pytest.mark.asyncio
     async def test_calls_provide_menu(self) -> None:

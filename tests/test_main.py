@@ -37,42 +37,44 @@ class TestCreateDispatcher:
         assert len(dp.update.outer_middleware) >= 2
 
 
+_BOT_INFO_KWARGS = {
+    "name": "Test Bot",
+    "description_ru": "desc ru",
+    "description_uz": "desc uz",
+    "short_description_ru": "short ru",
+    "short_description_uz": "short uz",
+}
+
+
 class TestSetupBotInfo:
     @pytest.mark.asyncio
     async def test_sets_bot_name(self) -> None:
         from libs.bot_info import setup_bot_info
 
         mock_bot = AsyncMock()
-        await setup_bot_info(mock_bot)
-        mock_bot.set_my_name.assert_called_once()
-        assert mock_bot.set_my_name.call_args[0][0] == "Call Bot"
+        await setup_bot_info(mock_bot, **_BOT_INFO_KWARGS)
+        mock_bot.set_my_name.assert_called_once_with("Test Bot")
 
     @pytest.mark.asyncio
     async def test_sets_description_both_languages(self) -> None:
-        from libs.bot_info import BotDescriptionTemplates, setup_bot_info
+        from libs.bot_info import setup_bot_info
 
         mock_bot = AsyncMock()
-        await setup_bot_info(mock_bot)
+        await setup_bot_info(mock_bot, **_BOT_INFO_KWARGS)
         assert mock_bot.set_my_description.call_count == 2
-        mock_bot.set_my_description.assert_any_call(
-            BotDescriptionTemplates.bot_description_ru()
-        )
-        mock_bot.set_my_description.assert_any_call(
-            BotDescriptionTemplates.bot_description_uz(), language_code="uz"
-        )
+        mock_bot.set_my_description.assert_any_call("desc ru")
+        mock_bot.set_my_description.assert_any_call("desc uz", language_code="uz")
 
     @pytest.mark.asyncio
     async def test_sets_short_description_both_languages(self) -> None:
-        from libs.bot_info import BotDescriptionTemplates, setup_bot_info
+        from libs.bot_info import setup_bot_info
 
         mock_bot = AsyncMock()
-        await setup_bot_info(mock_bot)
+        await setup_bot_info(mock_bot, **_BOT_INFO_KWARGS)
         assert mock_bot.set_my_short_description.call_count == 2
+        mock_bot.set_my_short_description.assert_any_call("short ru")
         mock_bot.set_my_short_description.assert_any_call(
-            BotDescriptionTemplates.short_description_ru()
-        )
-        mock_bot.set_my_short_description.assert_any_call(
-            BotDescriptionTemplates.short_description_uz(), language_code="uz"
+            "short uz", language_code="uz",
         )
 
     @pytest.mark.asyncio
@@ -80,7 +82,7 @@ class TestSetupBotInfo:
         from libs.bot_info import setup_bot_info
 
         mock_bot = AsyncMock()
-        await setup_bot_info(mock_bot)
+        await setup_bot_info(mock_bot, **_BOT_INFO_KWARGS)
         mock_bot.delete_my_commands.assert_called_once()
 
 
