@@ -10,6 +10,12 @@ Uses **Python 3.13+**. Use modern syntax: `X | None` instead of `Optional[X]`, `
 Phase tracker: `.claude/rules/development-plan.md`.
 Implementation plans: `docs/plans/YYYY-MM-DD-<feature-name>.md` — write before each phase.
 
+## Development workflow (MANDATORY)
+1. **Brainstorm** — when user asks about architecture, new features, or "how to do X": invoke `superpowers:brainstorming` BEFORE answering. Discuss variants, choose approach
+2. **Plan** — invoke `superpowers:writing-plans` to create implementation plan with TDD steps, code review via `superpowers:code-reviewer` agent
+3. **Execute** — invoke `superpowers:executing-plans` or `superpowers:subagent-driven-development`. For new code: use `superpowers:test-driven-development` (test first → fail → implement → pass)
+4. **Verify** — `/lint` → `/test` → `/commit` → `/progress`
+
 ## Plan quality checklist (MANDATORY before writing code)
 See `development-plan.md` for full checklist. Read ALL global skills in full (not summaries) before writing the plan. After writing — review plan against remaining skills. 1M context fits everything.
 

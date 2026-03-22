@@ -21,7 +21,11 @@ After the plan is written, read ALL remaining global skills and review the plan 
 - `~/.claude/skills/python-testing-strategies/SKILL.md` — missing test cases, wrong test type
 - `~/.claude/skills/test-quality/SKILL.md` — untested edge cases, mutation gaps
 Read each in full. Then re-check the plan: report issues found, fix the plan, then proceed to implementation.
-## Workflow
+## Workflow (MANDATORY — superpowers skills)
+- **Brainstorm first** — `superpowers:brainstorming` when task is unclear or involves architecture decisions
+- **Plan** — `superpowers:writing-plans` for implementation plan with TDD steps + `superpowers:code-reviewer` agent review
+- **TDD for new code** — `superpowers:test-driven-development`: write failing test → implement → pass. NOT for renames/refactoring
+- **Execute** — `superpowers:executing-plans` or `superpowers:subagent-driven-development`
 - One phase = plan + review + implement in same session (1M context fits all)
 - Plan checklist BEFORE writing plan (see above)
 - Plan review AFTER writing plan, BEFORE implementation (see above)
