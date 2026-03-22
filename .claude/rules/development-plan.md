@@ -65,11 +65,11 @@ Phase 49 (Test Reorganization) complete — see `docs/plans/2026-03-22-phase49-t
 **Rules to update after:** `error-handling.md` (добавить секцию про Telegram notifications)
 **Depends on:** nothing
 ## Phase 52: Production Prep
-**Goal:** Обновить конфиг для продакшена (Docker/compose уже есть в `deployment/call-bot/`).
+**Goal:** Обновить конфиг для продакшена.
 **Changes:**
-1. `.env.example` — обновить: добавить `SENTRY_DSN`, `CALL__TOPIC_GROUP_ID`, `CALL__TOPIC_THREAD_ID`, `CALL__ERROR_TOPIC_ID`, `CALL__GEMINI_API_KEY`, `CALL__AWS_TEXTRACT_*`, `CALL__SIP_LINE`, `CALL__SENTRY_WEBHOOK_SECRET`. Удалить устаревшие `OWNER_GROUP_ID`, `OWNER_THREAD_ID`, `TRAINEE_SIP_LINE`
-2. GitHub Secrets — добавить production переменные
-3. Закоммитить `supabase/migrations/` (2 файла)
-4. Проверить место на сервере (`df -h`) — Docker images + logs + Redis могут занять много
-**Size:** конфиг только, без кода
+1. `compose.yaml` — разделить на два сервиса: `bot` (CMD python main.py, без healthcheck) + `webhook` (CMD uvicorn, с healthcheck). Caddy проксирует на `webhook:8080`. Один image, разные CMD
+2. `.env.example` — обновить: добавить `SENTRY_DSN`, `CALL__TOPIC_GROUP_ID`, `CALL__TOPIC_THREAD_ID`, `CALL__ERROR_TOPIC_ID`, `CALL__GEMINI_API_KEY`, `CALL__AWS_TEXTRACT_*`, `CALL__SIP_LINE`, `CALL__SENTRY_WEBHOOK_SECRET`. Удалить устаревшие `OWNER_GROUP_ID`, `OWNER_THREAD_ID`, `TRAINEE_SIP_LINE`
+3. GitHub Secrets — добавить production переменные
+4. Закоммитить `supabase/migrations/` (2 файла)
+5. Проверить место на сервере (`df -h`) — Docker images + logs могут занять много
 **Depends on:** nothing
