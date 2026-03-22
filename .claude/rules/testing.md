@@ -19,5 +19,6 @@ Before writing tests, read the skill:
 ## MEDIUM
 14. **Parametrize edge cases** — `@pytest.mark.parametrize` for validation boundaries, error conditions
 15. **No sleep in tests** — use `asyncio.wait_for()` or direct `await`; sleeping makes tests slow and flaky
-16. **conftest layering** — root (shared infra) → services (mocks) → handlers (MockHolder) → repos (real DB) → scenarios (real everything)
+16. **conftest layering** — root (shared infra) → `call_bot/` or `libs/` conftest → per-dir conftest (repos: `_with_clean_db` autouse). Root conftest has shared fixtures (env, stamina, supabase, cleanup, test data helpers)
 17. **freezegun for time** — `frozen_now` fixture via `patch("services.module.get_now")`; never `time.sleep()` or real clock in tests
+18. **Test directory mirrors source** — `tests/call_bot/` for `call_bot/` tests, `tests/libs/` for `libs/` tests. Shared infrastructure at root: `conftest.py`, `strategies.py`, `mock_server/`. New test files go in the matching domain directory

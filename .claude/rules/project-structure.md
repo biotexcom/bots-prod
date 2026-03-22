@@ -139,4 +139,26 @@ call_bot/
       __init__.py
       unitalk.py                 # POST /webhook/unitalk — CALL_END handler (DishkaRoute, _verify_secret, _parse_meta)
       health.py                  # GET /health — liveness probe
+tests/
+  conftest.py                    # shared: env loading, stamina, supabase, cleanup, test data helpers
+  strategies.py                  # shared: Hypothesis strategies for property-based tests
+  mock_server/                   # shared: FakeTelegramServer + UpdateBuilder + ChatState
+  call_bot/                      # tests for call_bot/ source code
+    features/trainee/            # trainee handler + render + template tests
+    features/topic/              # topic handler + template tests (incl. handlers/, services/)
+    services/                    # call_bot service tests
+    repositories/                # contact repo (DB) + Redis session/call_state
+    api/                         # FastAPI webhook tests
+    models/                      # Contact, ContactState, enums, unitalk models
+    providers/                   # call_bot provider tests
+    templates/                   # bot_description, card templates
+    scenarios/                   # multi-step flow E2E tests
+    common/                      # active_pollers
+  libs/                          # tests for libs/ source code
+    middleware/                   # all middleware tests (error, logging, lang, content_filter, manager_access)
+    models/                      # Manager model, enums, protocols
+    repositories/                # manager repo (DB)
+    providers/                   # InfraProvider, ManagerProvider
+    ocr/                         # OCR pipeline tests
+    common/                      # schedule_delete, message_tracker
 ```

@@ -41,11 +41,4 @@ Phase 45 (FastAPI webhook) complete — see `docs/plans/2026-03-21-phase45-fasta
 Phase 46 (Sentry + notify_error removal) complete — see `docs/plans/2026-03-21-phase46-sentry-notify-removal.md`.
 Phase 47 (Lifecycle → Router Events) complete — see `docs/plans/2026-03-21-phase47-lifecycle-to-router-events.md`.
 Phase 48 (Monorepo Preparation) complete — see `docs/plans/2026-03-22-phase48-monorepo-prep.md`.
-## Phase 49: Реорганизация тестов — tests/call_bot/ + tests/libs/
-Цель: разделить тесты по доменам для монорепо. Сейчас плоская структура, нужно `tests/call_bot/` и `tests/libs/`.
-- Переместить тесты call_bot: `tests/features/` → `tests/call_bot/features/`, `tests/services/` → `tests/call_bot/services/`, `tests/repositories/test_contact_*` → `tests/call_bot/repositories/`, `tests/api/` → `tests/call_bot/api/`, `tests/scenarios/` → `tests/call_bot/scenarios/`, `tests/call_bot/` (уже есть test_dev_hooks)
-- Переместить тесты libs: `tests/middleware/` → `tests/libs/middleware/`, `tests/libs/` (уже есть common/), `tests/repositories/test_manager_*` → `tests/libs/repositories/`, `tests/models/` → `tests/libs/models/`
-- Обновить все импорты в тестах (conftest, fixtures, helpers)
-- `tests/conftest.py` — общий (shared fixtures), `tests/call_bot/conftest.py` — call_bot fixtures, `tests/libs/conftest.py` — libs fixtures
-- Проверить что pytest находит все тесты после перемещения
-- **Rules to update:** `project-structure.md` (test structure), `testing.md` (test dirs)
+Phase 49 (Test Reorganization) complete — see `docs/plans/2026-03-22-phase49-test-reorganization.md`.

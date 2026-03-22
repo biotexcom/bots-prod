@@ -348,3 +348,48 @@ trainee:calling:{telegram_id}     # String "1" — TTL 11min
 - 854 passed (ignoring pre-existing OCR/provider/DB failures)
 - Ruff: 0 new errors
 - Commits: 1847056 → 816a8c6 (5 commits)
+
+## Phase 49: Test Reorganization — tests/call_bot/ + tests/libs/ (bcdfe6b)
+**Date:** 2026-03-22
+**Goal:** Split flat `tests/` into `tests/call_bot/` and `tests/libs/` to mirror source structure, preparing for monorepo.
+### Structure After
+```
+tests/
+├── conftest.py              # shared: env, stamina, supabase, cleanup, helpers
+├── strategies.py            # shared: Hypothesis strategies
+├── mock_server/             # shared: FakeTelegramServer (unchanged)
+├── call_bot/                # ~65 test files
+│   ├── features/trainee/    # handlers, render, templates, lifecycle
+│   ├── features/topic/      # handlers, templates, lifecycle
+│   ├── services/            # all call_bot services
+│   ├── repositories/        # contact repo (DB) + Redis session/call_state
+│   ├── api/                 # FastAPI webhook
+│   ├── models/              # Contact, ContactState, enums, unitalk
+│   ├── providers/           # call_bot providers
+│   ├── templates/           # bot_description, card templates
+│   ├── scenarios/           # multi-step E2E
+│   └── common/              # active_pollers
+└── libs/                    # ~25 test files
+    ├── middleware/           # error, logging, lang, content_filter, manager_access
+    ├── models/              # Manager, enums, protocols
+    ├── repositories/        # manager repo (DB)
+    ├── providers/           # InfraProvider, ManagerProvider
+    ├── ocr/                 # OCR pipeline
+    └── common/              # schedule_delete, message_tracker
+```
+### Key Decisions
+- **Shared at root:** `conftest.py`, `strategies.py`, `mock_server/` — too many cross-references to move (15+ files import mock_server, 4 import strategies)
+- **No import updates needed** — all `from tests.*` imports reference root modules that didn't move
+- **`test_enums.py` split** — had both `libs.models.enums.ManagerRole` and `call_bot.models.enums.*` tests → split into two files
+- **`features/manager/` dissolved** — middleware tests → `libs/middleware/`, template tests → `call_bot/features/trainee/`
+- **`_with_clean_db` autouse fixture** preserved in both `call_bot/repositories/conftest.py` and `libs/repositories/conftest.py`
+### Rules Updated
+| File | Change |
+|------|--------|
+| `.claude/rules/project-structure.md` | Added test directory structure section |
+| `.claude/rules/testing.md` | Added rule #18 (test dirs mirror source), updated rule #16 (conftest layering) |
+| `.claude/rules/development-plan.md` | Phase 49 done |
+### Test Results
+- 910 passed (3 pre-existing failures in `test_integration_smoke.py`)
+- No import updates needed — all tests found by pytest auto-discovery
+- Commits: 7e47963 → bcdfe6b (5 commits)
