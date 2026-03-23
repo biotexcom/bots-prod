@@ -15,7 +15,9 @@ class FakeResult(BaseModel):
     error: str | None = None
 
 
-def _make_service(*, response_text: str | None = None, side_effect: Exception | None = None) -> GeminiService:
+def _make_service(
+    *, response_text: str | None = None, side_effect: Exception | None = None,
+) -> GeminiService:
     """Create GeminiService with mocked google-genai client."""
     service = GeminiService(api_key="fake", model_name="gemini-2.0-flash")
     mock_client = MagicMock()
@@ -32,14 +34,20 @@ def _make_service(*, response_text: str | None = None, side_effect: Exception | 
 class TestGeminiExtract:
     async def test_extract_valid_json(self) -> None:
         service = _make_service(response_text='{"name": "Ivan", "error": null}')
-        result = await service.extract(prompt="Extract name", raw_text="IVAN", schema=FakeResult)
+        result = await service.extract(
+            prompt="Extract name", raw_text="IVAN", schema=FakeResult,
+        )
         assert isinstance(result, FakeResult)
         assert result.name == "Ivan"
         assert result.error is None
 
     async def test_extract_with_error_field(self) -> None:
-        service = _make_service(response_text='{"name": null, "error": "unreadable"}')
-        result = await service.extract(prompt="Extract name", raw_text="???", schema=FakeResult)
+        service = _make_service(
+            response_text='{"name": null, "error": "unreadable"}',
+        )
+        result = await service.extract(
+            prompt="Extract name", raw_text="???", schema=FakeResult,
+        )
         assert result.error == "unreadable"
         assert result.name is None
 
@@ -64,7 +72,9 @@ class TestGeminiExtract:
 
     async def test_extract_builds_contents_from_prompt_and_text(self) -> None:
         service = _make_service(response_text='{"name": "X", "error": null}')
-        await service.extract(prompt="My prompt", raw_text="OCR output", schema=FakeResult)
+        await service.extract(
+            prompt="My prompt", raw_text="OCR output", schema=FakeResult,
+        )
         mock_client = service._client  # type: ignore[attr-defined]
         call_kwargs = mock_client.aio.models.generate_content.call_args
         contents = call_kwargs.kwargs["contents"]
