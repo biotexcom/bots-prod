@@ -144,6 +144,9 @@ jobs:
             # Deploy (recreates only changed containers)
             docker compose up -d
 
+            # Restart Caddy to pick up Caddyfile changes (bind mount, not tracked by compose)
+            docker compose restart caddy
+
             # Cleanup old images
             docker image prune -f
 
