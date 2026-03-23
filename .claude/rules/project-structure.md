@@ -12,14 +12,13 @@ libs/
     __init__.py
     schedule_delete.py           # fire-and-forget message deletion
     message_tracker.py           # FSMMessageTracker — bulk + named message ID tracking
-  ocr/                           # OCR pipeline (Phase 30)
+  ocr/                           # OCR toolkit — generic for all bots
     __init__.py
-    models.py                    # PassportOcrResult(frozen dataclass) — last_name, first_name, middle_name
     errors.py                    # OcrApiError(InfraError), OcrExtractionError(UserError) — imports from libs.errors
-    templates.py                 # OcrTemplates — bilingual OCR error messages
+    templates.py                 # OcrTemplates — Russian-only OCR error messages
     textract_service.py          # TextractService — AWS Textract API → raw text, @stamina.retry
-    gemini_service.py            # GeminiService — Gemini API → PassportOcrResult, lazy client, Semaphore(5)
-    ocr_pipeline.py              # OcrPipeline — download → preprocess (Pillow) → Textract → Gemini
+    gemini_service.py            # GeminiService — generic extract[T: BaseModel](prompt, raw_text, schema) → T, google-genai SDK
+    ocr_pipeline.py              # OcrPipeline — download → preprocess (Pillow) → Textract → raw text
   models/
     __init__.py                    # Re-exports Manager, ManagerRole
     enums.py                       # ManagerRole(StrEnum) — shared roles for all bots
@@ -57,6 +56,7 @@ call_bot/
   models/enums.py                # BloodType, CallResult, City, CesareanCount (call_bot-specific domain enums)
   models/import_result.py        # ImportResult(frozen dataclass) — CSV import result
   models/unitalk.py              # CallData, CallEndPayload, HistoryCallEntry — Unitalk API/webhook models
+  models/ocr.py                  # CallPassportResult(BaseModel) — passport extraction result with error field
   ngrok_tunnel.py                # start_tunnel(), stop_tunnel() — ngrok for dev webhooks
   services/
     protocols.py                 # CallInitiator, BatchFetcher, CsvImporter, CallHistoryReader, CallPollerEnsurer, CardDataFetcher, PassportRecognizer
@@ -65,6 +65,7 @@ call_bot/
     unitalk_service.py           # UnitalkService(httpx.AsyncClient) — direct_call() + get_call_history()
     call_poller.py               # CallPollerService — background Unitalk history poller + ensure_polling + restore_active_pollers
     trainee_card_service.py      # TraineeCardService — collects CardData from Contact repo + RedisCallState + RedisTraineeSession
+    passport_ocr.py              # CallPassportRecognizer — call_bot-specific prompt + Gemini structured extraction
     dev_load.py                  # DevLoadService(ManagerBulkWriter, ManagerBulkDeleter, ContactBulkDeleter) — dev seed/cleanup
   repositories/
     protocols.py                 # Contact protocols (5): ContactBatchReader, ContactPhoneChecker, ContactByIdReader, ContactBulkWriter, ContactBulkDeleter
@@ -76,7 +77,7 @@ call_bot/
     contact.py                   # ContactProvider (REQUEST: repo + BatchReader/PhoneChecker/BulkWriter/BulkDeleter; APP: ContactByIdReader for poller/webhook)
     batch.py                     # BatchProvider (REQUEST: BatchService + BatchFetcher)
     import_.py                   # ImportProvider (REQUEST: ImportService + CsvImporter)
-    ocr.py                       # OcrProvider (APP: TextractService, GeminiService, OcrPipeline → PassportRecognizer)
+    ocr.py                       # OcrProvider (APP: TextractService, GeminiService, OcrPipeline, CallPassportRecognizer → PassportRecognizer)
     storage.py                   # StorageProvider (APP: BaseStorage for FSM cleanup)
     unitalk.py                   # UnitalkProvider (APP: httpx.AsyncClient + UnitalkService → CallInitiator, CallHistoryReader)
     call_poller.py               # CallPollerProvider (APP: CallPollerService → CallPollerEnsurer)
@@ -125,7 +126,7 @@ call_bot/
         add_trainee/             # Multi-step add trainee flow (Phase 30)
           __init__.py            # create_router() — assembles 5 step sub-routers
           get_id.py              # Step 1: callback entry + Telegram ID validation (isdigit, ≤15)
-          get_passport.py        # Step 2: photo/document → OcrPipeline → extracted name
+          get_passport.py        # Step 2: photo/document → PassportRecognizer → extracted name
           get_pseudonym.py       # Step 3: pseudonym validation (3–50 chars)
           get_email.py           # Step 4: email validation → transition to password step
           get_password.py        # Step 5: password validation → upsert manager → done
@@ -149,7 +150,7 @@ tests/
     services/                    # call_bot service tests
     repositories/                # contact repo (DB) + Redis session/call_state
     api/                         # FastAPI webhook tests
-    models/                      # Contact, ContactState, enums, unitalk models
+    models/                      # Contact, ContactState, enums, unitalk, OCR models
     providers/                   # call_bot provider tests
     templates/                   # bot_description, card templates
     scenarios/                   # multi-step flow E2E tests

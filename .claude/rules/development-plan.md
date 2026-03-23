@@ -34,8 +34,8 @@ Read each in full. Then re-check the plan: report issues found, fix the plan, th
 - /clear between phases — previous phase context is noise for the next one
 ## Completed Phase Cleanup
 After a phase is done and committed: delete its description from this file. Keep only one-line reference with commit hash. Full details live in PROGRESS.md and `docs/plans/`.
-## Current Phase: 54
-Full phase history: `git log --oneline`. Completed phases: 17–49, 52–53.
+## Current Phase: 50
+Full phase history: `git log --oneline`. Completed phases: 17–49, 50, 52–54.
 Phase 44 (Trainee handlers) complete — see `docs/plans/2026-03-20-phase44-trainee-handlers.md`.
 Phase 45 (FastAPI webhook) complete — see `docs/plans/2026-03-21-phase45-fastapi-webhook.md`.
 Phase 46 (Sentry + notify_error removal) complete — see `docs/plans/2026-03-21-phase46-sentry-notify-removal.md`.
@@ -43,19 +43,7 @@ Phase 47 (Lifecycle → Router Events) complete — see `docs/plans/2026-03-21-p
 Phase 48 (Monorepo Preparation) complete — see `docs/plans/2026-03-22-phase48-monorepo-prep.md`.
 Phase 49 (Test Reorganization) complete — see `docs/plans/2026-03-22-phase49-test-reorganization.md`.
 Phase 52 (Production Deploy) complete — see `docs/plans/2026-03-23-phase52-production-deploy.md`. Commits: 7044755, 6cca1e0.
-## Phase 50: OCR Generic Refactor
-**Goal:** Make `libs/ocr/` generic so both call_bot and visa_bot can use it with their own prompts and models.
-**Changes:**
-1. `libs/ocr/gemini_service.py` — generic `extract[T: BaseModel](prompt, schema) -> T`, Gemini structured output (`response_json_schema`), migrate to `google-genai` SDK
-2. `libs/ocr/ocr_pipeline.py` — becomes `get_raw_text(file_id, bot) -> str` (download→preprocess→textract only). Gemini call moves to domain Recognizers
-3. `libs/ocr/models.py` — delete (each bot defines own models)
-4. `libs/ocr/templates.py` — `unreadable_photo(reason: str)` — pass Gemini error reason, add `⚠️`/`❌` icons, update `service_unavailable` with "попробуйте через 2 минуты". Только русский (`_t(ru="текст")`) — OCR используется только в топиках (русскоязычные менеджеры). call_bot topic тоже русский — убрать узбекский из OCR шаблонов
-5. `call_bot/models/ocr.py` — new `CallPassportResult(BaseModel)` with `error: str | None` field
-6. `call_bot/services/passport_ocr.py` — new `CallPassportRecognizer` with call_bot-specific prompt, uses `pipeline.get_raw_text()` + `gemini.extract()`
-7. `call_bot/providers/ocr.py` — update DI wiring
-8. Update all call_bot OCR tests
-**Rules to update after:** `project-structure.md` (new files), `architecture.md` (OCR section)
-**Depends on:** nothing (can run before visa_bot implementation)
+Phase 50 (OCR Generic Refactor) complete — see `docs/plans/2026-03-23-phase50-ocr-generic-refactor.md`. Commits: 9833df4..a7deca4.
 ## Phase 51: Sentry → Telegram error topic
 **Goal:** Ошибки из Sentry приходят в error-топик Telegram.
 **Changes:**
@@ -66,11 +54,4 @@ Phase 52 (Production Deploy) complete — see `docs/plans/2026-03-23-phase52-pro
 **Rules to update after:** `error-handling.md` (добавить секцию про Telegram notifications)
 **Depends on:** nothing
 Phase 53 (Per-Trainee SIP Line) complete — see `docs/plans/2026-03-23-phase53-per-trainee-sip.md`. Commit: 35df2d4.
-## Phase 54: Unitalk Webhook Payload Fix
-**Goal:** Исправить модель `CallData` чтобы принимала null-поля от Unitalk. Unitalk присылает `state: null`, `meta: null`, `source: null` в некоторых webhook-ах → Pydantic отвергает → 422.
-**Changes:**
-1. `call_bot/models/unitalk.py` — `CallData`: `state: str | None = None`, `meta: str | None = None`, `source: str | None = None`
-2. `call_bot/api/routes/unitalk.py` — добавить проверку `if not payload.call.meta or not payload.call.state` → return 200 (игнорировать webhook без meta/state, не падать)
-3. Обновить тесты `test_unitalk_models.py` — добавить тест с null-полями
-**Size:** ~10 строк
-**Depends on:** nothing
+Phase 54 (Webhook Payload Fix) complete — see `docs/plans/2026-03-23-phase54-webhook-payload-fix.md`. Commit: a99e665.
