@@ -1,24 +1,16 @@
-"""OCR templates — reusable across projects."""
+"""OCR templates — Russian only (used in topic handlers by managers)."""
 
 from dataclasses import dataclass
-
-from libs.i18n import _t
 
 
 @dataclass(frozen=True, slots=True)
 class OcrTemplates:
-    """Bilingual OCR error messages."""
+    """OCR error messages for topic handlers."""
 
     @staticmethod
     def service_unavailable() -> str:
-        return _t(
-            ru="Сервис распознавания временно недоступен, попробуйте позже",
-            uz="Tanib olish xizmati vaqtincha ishlamayapti, keyinroq urinib ko'ring",
-        )
+        return "❌ Сервис распознавания временно недоступен, попробуйте через 2 минуты"
 
     @staticmethod
-    def unreadable_photo() -> str:
-        return _t(
-            ru="Не удалось распознать данные, отправьте фото лучшего качества",
-            uz="Ma'lumotlarni aniqlab bo'lmadi, sifatliroq surat yuboring",
-        )
+    def unreadable_photo(reason: str) -> str:
+        return f"⚠️ Не удалось распознать: {reason}"
