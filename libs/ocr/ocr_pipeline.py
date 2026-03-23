@@ -1,4 +1,4 @@
-"""OcrPipeline — orchestrates download -> preprocess -> Textract -> Gemini."""
+"""OcrPipeline — download → preprocess → Textract raw text."""
 
 from __future__ import annotations
 
@@ -9,8 +9,6 @@ from typing import TYPE_CHECKING
 import structlog
 from PIL import Image
 
-from libs.ocr.gemini_service import GeminiService
-from libs.ocr.models import PassportOcrResult
 from libs.ocr.textract_service import TextractService
 
 if TYPE_CHECKING:
@@ -39,28 +37,21 @@ def _preprocess(image_bytes: bytes) -> bytes:
 
 
 class OcrPipeline:
-    """Download image from Telegram -> preprocess -> Textract -> Gemini."""
+    """Download image from Telegram → preprocess → Textract → raw text."""
 
-    __slots__ = ("_gemini", "_textract")
+    __slots__ = ("_textract",)
 
-    def __init__(self, textract: TextractService, gemini: GeminiService) -> None:
+    def __init__(self, textract: TextractService) -> None:
         self._textract = textract
-        self._gemini = gemini
 
-    async def recognize(self, file_id: str, bot: Bot) -> PassportOcrResult:
-        """Full OCR pipeline: download -> preprocess -> recognize -> extract."""
+    async def get_raw_text(self, file_id: str, bot: Bot) -> str:
+        """Full pipeline: download → preprocess → recognize → raw text."""
         buf = await bot.download(file_id)
         assert buf is not None
         image_bytes = buf.read()
         logger.info("image_downloaded", file_id=file_id, size=len(image_bytes))
 
-        # Preprocess (resize in thread to avoid blocking)
         processed = await asyncio.to_thread(_preprocess, image_bytes)
-
-        # Textract: image -> raw text
         raw_text = await self._textract.recognize(processed)
-
-        # Gemini: raw text -> structured name
-        result = await self._gemini.extract_name(raw_text)
-        logger.info("ocr_pipeline_complete", full_name=result.full_name())
-        return result
+        logger.info("raw_text_extracted", length=len(raw_text))
+        return raw_text
