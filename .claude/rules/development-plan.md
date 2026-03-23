@@ -64,12 +64,21 @@ Phase 49 (Test Reorganization) complete — see `docs/plans/2026-03-22-phase49-t
 **Size:** ~20 строк кода + настройка в UI Sentry
 **Rules to update after:** `error-handling.md` (добавить секцию про Telegram notifications)
 **Depends on:** nothing
-## Phase 52: Production Prep
-**Goal:** Обновить конфиг для продакшена.
-**Changes:**
-1. `compose.yaml` — разделить на два сервиса: `bot` (CMD python main.py, без healthcheck) + `webhook` (CMD uvicorn, с healthcheck). Caddy проксирует на `webhook:8080`. Один image, разные CMD
-2. `.env.example` — обновить: добавить `SENTRY_DSN`, `CALL__TOPIC_GROUP_ID`, `CALL__TOPIC_THREAD_ID`, `CALL__ERROR_TOPIC_ID`, `CALL__GEMINI_API_KEY`, `CALL__AWS_TEXTRACT_*`, `CALL__SIP_LINE`, `CALL__SENTRY_WEBHOOK_SECRET`. Удалить устаревшие `OWNER_GROUP_ID`, `OWNER_THREAD_ID`, `TRAINEE_SIP_LINE`
-3. GitHub Secrets — добавить production переменные
-4. Закоммитить `supabase/migrations/` (2 файла)
-5. Проверить место на сервере (`df -h`) — Docker images + logs могут занять много
+## Phase 52: Production Deploy
+**Goal:** Разделить bot и webhook на два контейнера, обновить конфиг, задеплоить на сервер.
+**Server:** EC2 `bots-prod` (3.66.137.254), 916MB RAM, 4.3GB disk free. Deploy dir: `/opt/bots-prod/`
+**Steps:**
+1. `Dockerfile` — убрать `HEALTHCHECK` (определяем per-service в compose)
+2. `compose.yaml` — два сервиса из одного образа:
+   - `bot`: CMD python main.py, pgrep healthcheck, STOPSIGNAL SIGINT (из Dockerfile)
+   - `webhook`: CMD uvicorn, HTTP healthcheck /health, stop_signal SIGTERM
+   - Caddy: depends_on webhook вместо bot
+3. `Caddyfile` — `reverse_proxy webhook:8080`
+4. `deploy.yml` — обновить генерацию .env с `CALL__` префиксом, pull bot+webhook, health check по webhook. Добавить `SENTRY_DSN`
+5. `.env.example` — обновить под текущий формат Settings: `CALL__TOPIC_GROUP_ID`, `CALL__SIP_LINE`, и т.д. Удалить устаревшие `OWNER_GROUP_ID`, `OWNER_THREAD_ID`, `TRAINEE_SIP_LINE`
+6. GitHub Secrets — добавить `SENTRY_DSN` (user добавляет вручную в GitHub UI)
+7. `supabase/migrations/` — закоммитить 2 untracked файла
+8. Закоммитить всё, push в main → CI деплоит на сервер
+9. Проверить на сервере: `docker compose ps`, `docker compose logs`, healthcheck, webhook доступен через Caddy
+**Rules to update after:** `project-structure.md` (compose split), `main.md` (webhook CMD)
 **Depends on:** nothing

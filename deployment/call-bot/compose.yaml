@@ -4,11 +4,52 @@
 
 services:
   # -----------------------------------------
-  # Bot — Telegram polling + webhook server
+  # Bot — Telegram polling (no HTTP)
   # -----------------------------------------
   bot:
     image: ghcr.io/biotexcom/bots-prod:latest
     restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp:mode=1777,size=64m
+    env_file: .env
+    dns:
+      - 8.8.8.8
+      - 8.8.4.4
+    healthcheck:
+      test: ["CMD", "pgrep", "-f", "python main.py"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 5s
+    stop_grace_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+        reservations:
+          memory: 128M
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    networks:
+      - web
+
+  # -----------------------------------------
+  # Webhook — FastAPI (Unitalk CALL_END)
+  # -----------------------------------------
+  webhook:
+    image: ghcr.io/biotexcom/bots-prod:latest
+    command: ["uvicorn", "call_bot.api.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8080"]
+    restart: unless-stopped
+    stop_signal: SIGTERM
     read_only: true
     security_opt:
       - no-new-privileges:true
@@ -27,7 +68,6 @@ services:
       retries: 3
       start_period: 30s
       start_interval: 5s
-    stop_grace_period: 30s
     deploy:
       resources:
         limits:
@@ -69,7 +109,7 @@ services:
       DOMAIN: ${DOMAIN}
       DUCKDNS_API_TOKEN: ${DUCKDNS_API_TOKEN}
     depends_on:
-      bot:
+      webhook:
         condition: service_healthy
         required: false
     healthcheck:

@@ -9,9 +9,10 @@
 #   EC2_HOST, EC2_USER, EC2_SSH_KEY     — SSH access to EC2
 #   BOT_TOKEN                           — Telegram bot
 #   SUPABASE_URL, SUPABASE_KEY          — database
-#   OWNER_GROUP_ID, OWNER_THREAD_ID     — admin group
-#   ERROR_TOPIC_ID                      — error notifications
+#   OWNER_GROUP_ID, OWNER_THREAD_ID     — admin group (mapped to CALL__TOPIC_*)
+#   ERROR_TOPIC_ID                      — error notifications (mapped to CALL__ERROR_TOPIC_ID)
 #   REDIS_URL                           — Upstash Redis
+#   SENTRY_DSN                          — Sentry error monitoring
 #   UNITALK_API_URL, UNITALK_API_TOKEN  — telephony
 #   UNITALK_WEBHOOK_SECRET, SIP_LINE    — telephony
 #   AWS_TEXTRACT_ACCESS_KEY_ID          — OCR
@@ -110,32 +111,33 @@ jobs:
           script: |
             cd /opt/bots-prod
 
-            # Generate .env from GitHub Secrets
+            # Generate .env from GitHub Secrets (CALL__ prefix for nested config)
             cat > .env << 'ENVEOF'
             DEBUG=False
             BOT_TOKEN=${{ secrets.BOT_TOKEN }}
             SUPABASE_URL=${{ secrets.SUPABASE_URL }}
             SUPABASE_KEY=${{ secrets.SUPABASE_KEY }}
-            OWNER_GROUP_ID=${{ secrets.OWNER_GROUP_ID }}
-            OWNER_THREAD_ID=${{ secrets.OWNER_THREAD_ID }}
-            ERROR_TOPIC_ID=${{ secrets.ERROR_TOPIC_ID }}
             REDIS_URL=${{ secrets.REDIS_URL }}
-            UNITALK_API_URL=${{ secrets.UNITALK_API_URL }}
-            UNITALK_API_TOKEN=${{ secrets.UNITALK_API_TOKEN }}
-            UNITALK_WEBHOOK_SECRET=${{ secrets.UNITALK_WEBHOOK_SECRET }}
-            SIP_LINE=${{ secrets.SIP_LINE }}
-            WEBHOOK_PORT=8080
-            AWS_TEXTRACT_ACCESS_KEY_ID=${{ secrets.AWS_TEXTRACT_ACCESS_KEY_ID }}
-            AWS_TEXTRACT_SECRET_ACCESS_KEY=${{ secrets.AWS_TEXTRACT_SECRET_ACCESS_KEY }}
-            AWS_TEXTRACT_REGION_NAME=eu-central-1
-            GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }}
+            SENTRY_DSN=${{ secrets.SENTRY_DSN }}
+            CALL__TOPIC_GROUP_ID=${{ secrets.OWNER_GROUP_ID }}
+            CALL__TOPIC_THREAD_ID=${{ secrets.OWNER_THREAD_ID }}
+            CALL__ERROR_TOPIC_ID=${{ secrets.ERROR_TOPIC_ID }}
+            CALL__UNITALK_API_URL=${{ secrets.UNITALK_API_URL }}
+            CALL__UNITALK_API_TOKEN=${{ secrets.UNITALK_API_TOKEN }}
+            CALL__UNITALK_WEBHOOK_SECRET=${{ secrets.UNITALK_WEBHOOK_SECRET }}
+            CALL__SIP_LINE=${{ secrets.SIP_LINE }}
+            CALL__WEBHOOK_PORT=8080
+            CALL__AWS_TEXTRACT_ACCESS_KEY_ID=${{ secrets.AWS_TEXTRACT_ACCESS_KEY_ID }}
+            CALL__AWS_TEXTRACT_SECRET_ACCESS_KEY=${{ secrets.AWS_TEXTRACT_SECRET_ACCESS_KEY }}
+            CALL__AWS_TEXTRACT_REGION_NAME=eu-central-1
+            CALL__GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }}
             DOMAIN=${{ secrets.DOMAIN }}
             DUCKDNS_API_TOKEN=${{ secrets.DUCKDNS_API_TOKEN }}
             ENVEOF
 
-            # Login to GHCR and pull bot image (only bot — caddy is public, separate pull)
+            # Login to GHCR and pull images
             echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-            docker compose pull bot
+            docker compose pull bot webhook
             docker logout ghcr.io
             docker compose pull caddy
 
@@ -154,17 +156,17 @@ jobs:
           script: |
             cd /opt/bots-prod
 
-            # Wait for bot container to become healthy (max 60s)
+            # Wait for webhook container to become healthy (max 60s)
             for i in $(seq 1 12); do
-              STATUS=$(docker compose ps bot --format '{{.Health}}' 2>/dev/null || echo "unknown")
+              STATUS=$(docker compose ps webhook --format '{{.Health}}' 2>/dev/null || echo "unknown")
               if [ "$STATUS" = "healthy" ]; then
-                echo "Bot is healthy"
+                echo "Webhook is healthy"
                 exit 0
               fi
-              echo "Waiting for bot... ($i/12, status: $STATUS)"
+              echo "Waiting for webhook... ($i/12, status: $STATUS)"
               sleep 5
             done
 
-            echo "ERROR: Bot did not become healthy within 60s"
-            docker compose logs bot --tail 50
+            echo "ERROR: Webhook did not become healthy within 60s"
+            docker compose logs webhook --tail 50
             exit 1

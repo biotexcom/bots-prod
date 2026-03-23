@@ -41,7 +41,7 @@ ENV PYTHONUNBUFFERED=1
 # Runtime system deps for Pillow (passport OCR)
 RUN <<EOF
 apt-get update
-apt-get install -y --no-install-recommends libjpeg62-turbo libwebp7
+apt-get install -y --no-install-recommends libjpeg62-turbo libwebp7 procps
 rm -rf /var/lib/apt/lists/*
 EOF
 
@@ -58,9 +58,6 @@ USER app
 
 # Smoke test — catch broken imports at build time
 RUN python -V && python -Ic "import call_bot"
-
-HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health')"]
 
 # aiogram handles SIGINT, not SIGTERM
 STOPSIGNAL SIGINT
