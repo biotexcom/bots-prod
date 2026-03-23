@@ -1,73 +1,72 @@
-"""Tests for GeminiService."""
+"""Tests for GeminiService with google-genai SDK."""
 
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from pydantic import BaseModel, ConfigDict
 
-from libs.ocr.errors import OcrApiError, OcrExtractionError
+from libs.ocr.errors import OcrApiError
 from libs.ocr.gemini_service import GeminiService
-from libs.ocr.models import PassportOcrResult
 
 
-def _mock_response(text: str) -> MagicMock:
-    resp = MagicMock()
-    resp.text = text
-    return resp
+class FakeResult(BaseModel):
+    model_config = ConfigDict(frozen=True)
+    name: str | None = None
+    error: str | None = None
 
 
-def _service_with_mock(
-    response: MagicMock | None = None,
-    *,
-    side_effect: Exception | None = None,
-) -> tuple[GeminiService, MagicMock]:
-    """Create service with a pre-configured mock model."""
-    service = GeminiService(api_key="fake")
-    mock_model = MagicMock()
+def _make_service(*, response_text: str | None = None, side_effect: Exception | None = None) -> GeminiService:
+    """Create GeminiService with mocked google-genai client."""
+    service = GeminiService(api_key="fake", model_name="gemini-2.0-flash")
+    mock_client = MagicMock()
+    mock_response = MagicMock()
+    mock_response.text = response_text or ""
     if side_effect:
-        mock_model.generate_content.side_effect = side_effect
+        mock_client.aio.models.generate_content = AsyncMock(side_effect=side_effect)
     else:
-        mock_model.generate_content.return_value = response
-    # Set client directly via object.__setattr__ (bypass __slots__)
-    object.__setattr__(service, "_client", mock_model)
-    return service, mock_model
+        mock_client.aio.models.generate_content = AsyncMock(return_value=mock_response)
+    object.__setattr__(service, "_client", mock_client)
+    return service
 
 
-@pytest.mark.asyncio(loop_scope="session")
-class TestGeminiService:
-    async def test_extract_name_valid_json(self) -> None:
-        response = _mock_response(
-            '{"last_name": "Ivanov", "first_name": "Ivan", "middle_name": "Ivanovich"}'
-        )
-        service, _ = _service_with_mock(response)
-        result = await service.extract_name("IVANOV IVAN")
-        assert result == PassportOcrResult("Ivanov", "Ivan", "Ivanovich")
+class TestGeminiExtract:
+    async def test_extract_valid_json(self) -> None:
+        service = _make_service(response_text='{"name": "Ivan", "error": null}')
+        result = await service.extract(prompt="Extract name", raw_text="IVAN", schema=FakeResult)
+        assert isinstance(result, FakeResult)
+        assert result.name == "Ivan"
+        assert result.error is None
 
-    async def test_extract_name_strips_code_fence(self) -> None:
-        response = _mock_response(
-            '```json\n{"last_name": "Karimov",'
-            ' "first_name": "Ali", "middle_name": null}\n```'
-        )
-        service, _ = _service_with_mock(response)
-        result = await service.extract_name("KARIMOV ALI")
-        assert result == PassportOcrResult("Karimov", "Ali", None)
+    async def test_extract_with_error_field(self) -> None:
+        service = _make_service(response_text='{"name": null, "error": "unreadable"}')
+        result = await service.extract(prompt="Extract name", raw_text="???", schema=FakeResult)
+        assert result.error == "unreadable"
+        assert result.name is None
 
-    async def test_extract_name_invalid_json_raises_extraction_error(
-        self,
-    ) -> None:
-        response = _mock_response("I cannot parse this text")
-        service, _ = _service_with_mock(response)
-        with pytest.raises(OcrExtractionError, match="invalid JSON"):
-            await service.extract_name("garbage")
-
-    async def test_extract_name_all_null_raises_extraction_error(self) -> None:
-        response = _mock_response(
-            '{"last_name": null, "first_name": null, "middle_name": null}'
-        )
-        service, _ = _service_with_mock(response)
-        with pytest.raises(OcrExtractionError, match="No name fields"):
-            await service.extract_name("unreadable")
-
-    async def test_extract_name_api_error_raises_ocr_api_error(self) -> None:
-        service, _ = _service_with_mock(side_effect=RuntimeError("API down"))
+    async def test_extract_api_error_raises_ocr_api_error(self) -> None:
+        service = _make_service(side_effect=RuntimeError("API down"))
         with pytest.raises(OcrApiError, match="Gemini API error"):
-            await service.extract_name("text")
+            await service.extract(prompt="p", raw_text="t", schema=FakeResult)
+
+    async def test_extract_connection_error_propagates(self) -> None:
+        service = _make_service(side_effect=ConnectionError("timeout"))
+        with pytest.raises(ConnectionError):
+            await service.extract(prompt="p", raw_text="t", schema=FakeResult)
+
+    async def test_extract_passes_schema_to_config(self) -> None:
+        service = _make_service(response_text='{"name": "X", "error": null}')
+        await service.extract(prompt="p", raw_text="t", schema=FakeResult)
+        mock_client = service._client  # type: ignore[attr-defined]
+        call_kwargs = mock_client.aio.models.generate_content.call_args
+        config = call_kwargs.kwargs["config"]
+        assert config.response_mime_type == "application/json"
+        assert config.response_json_schema == FakeResult
+
+    async def test_extract_builds_contents_from_prompt_and_text(self) -> None:
+        service = _make_service(response_text='{"name": "X", "error": null}')
+        await service.extract(prompt="My prompt", raw_text="OCR output", schema=FakeResult)
+        mock_client = service._client  # type: ignore[attr-defined]
+        call_kwargs = mock_client.aio.models.generate_content.call_args
+        contents = call_kwargs.kwargs["contents"]
+        assert "My prompt" in contents
+        assert "OCR output" in contents
