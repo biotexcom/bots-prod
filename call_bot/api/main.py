@@ -7,7 +7,9 @@ import sentry_sdk
 import structlog
 from dishka import make_async_container
 from dishka.integrations.fastapi import FastapiProvider, setup_dishka
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 
 from call_bot.api.routes import health, unitalk
 from call_bot.providers.call_state import CallStateProvider
@@ -57,6 +59,13 @@ def create_app() -> FastAPI:
     app.state.settings = settings
     app.include_router(unitalk.router)
     app.include_router(health.router)
+
+    @app.exception_handler(RequestValidationError)
+    async def on_validation_error(
+        request: Request, exc: RequestValidationError,
+    ) -> JSONResponse:
+        logger.error("webhook_validation_error", body=exc.body, errors=exc.errors())
+        return JSONResponse(status_code=200, content={"ok": True})
 
     container = make_async_container(
         *get_libs_providers(),
