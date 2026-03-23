@@ -44,14 +44,23 @@ Phase 48 (Monorepo Preparation) complete — see `docs/plans/2026-03-22-phase48-
 Phase 49 (Test Reorganization) complete — see `docs/plans/2026-03-22-phase49-test-reorganization.md`.
 Phase 52 (Production Deploy) complete — see `docs/plans/2026-03-23-phase52-production-deploy.md`. Commits: 7044755, 6cca1e0.
 Phase 50 (OCR Generic Refactor) complete — see `docs/plans/2026-03-23-phase50-ocr-generic-refactor.md`. Commits: 9833df4..a7deca4.
-## Phase 51: Sentry → Telegram error topic
-**Goal:** Ошибки из Sentry приходят в error-топик Telegram.
+## Phase 51: API refactor + Sentry → Telegram error topic
+**Goal:** Вынести FastAPI app из `call_bot/api/` на корневой уровень (shared API для всех ботов). Добавить Sentry webhook → Telegram error topic.
 **Changes:**
-1. `call_bot/api/routes/sentry_webhook.py` — новый FastAPI route: принимает Sentry webhook → отправляет в error-топик через Telegram Bot API
-2. `libs/config.py` — добавить `error_thread_id: int` в Settings
-3. Настройка в Sentry UI: Alert Rule → webhook → URL FastAPI endpoint
-**Size:** ~20 строк кода + настройка в UI Sentry
-**Rules to update after:** `error-handling.md` (добавить секцию про Telegram notifications)
+1. `api_main.py` (корень) — новый shared FastAPI entry point, перенос из `call_bot/api/main.py` (create_app, lifespan, Dishka, sentry_sdk.init). Запуск: `uvicorn api_main:create_app --factory`
+2. `libs/api/routes/health.py` — перенос из `call_bot/api/routes/health.py`
+3. `libs/api/routes/sentry.py` — **новый**: POST /webhook/sentry → парсит Sentry alert → отправляет в Telegram error-топик
+4. `call_bot/api/routes/unitalk.py` — остаётся (call_bot-specific)
+5. `call_bot/api/main.py` — **удалить** (заменён `api_main.py`)
+6. `call_bot/api/routes/health.py` — **удалить** (перенесён в libs)
+7. `libs/config.py` — добавить `error_topic_group_id: int`, `error_topic_id: int`, `sentry_webhook_secret: str` в shared `Settings`
+8. `call_bot/config.py` — убрать `sentry_webhook_secret` из `CallBotConfig` (перенесён в shared)
+9. `deployment/call-bot/compose.yaml` — переименовать сервис `webhook` → `api`, обновить command на `uvicorn api_main:create_app --factory`
+10. `deployment/call-bot/Caddyfile` — `reverse_proxy api:8080`
+11. `.github/workflows/deploy.yml` — обновить имя сервиса webhook → api
+12. Настройка в Sentry UI: Settings → Integrations → WebHooks → URL, затем Alert Rule (после деплоя)
+**Size:** ~50 строк нового кода + рефакторинг переноса
+**Rules to update after:** `project-structure.md`, `main.md`, `error-handling.md`, `dependency-injection.md` (#14)
 **Depends on:** nothing
 Phase 53 (Per-Trainee SIP Line) complete — see `docs/plans/2026-03-23-phase53-per-trainee-sip.md`. Commit: 35df2d4.
 Phase 54 (Webhook Payload Fix) complete — see `docs/plans/2026-03-23-phase54-webhook-payload-fix.md`. Commit: a99e665.
