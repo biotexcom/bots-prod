@@ -65,3 +65,21 @@ Phase 52 (Production Deploy) complete — see `docs/plans/2026-03-23-phase52-pro
 **Size:** ~20 строк кода + настройка в UI Sentry
 **Rules to update after:** `error-handling.md` (добавить секцию про Telegram notifications)
 **Depends on:** nothing
+## Phase 53: Per-Trainee SIP Line
+**Goal:** Каждый стажёр звонит через свою SIP-линию (вводится менеджером при создании), а не через глобальную `settings.call.sip_line`.
+**Changes:**
+1. Миграция: `ALTER TABLE public.managers ADD COLUMN sip_line text` + CHECK длина 3-10
+2. `libs/models/manager.py` — `Manager` + `sip_line: str | None = None`
+3. `call_bot/models/card_data.py` — `CardData` + `sip_line: str | None`
+4. `call_bot/services/trainee_card_service.py` — прокинуть `manager.sip_line` → `CardData.sip_line`
+5. `call_bot/features/trainee/handlers/card.py` — `on_call_impl`: читать `sip_line` из CardData, fallback на `settings.call.sip_line`
+6. Новый шаг add_trainee (шаг 6, после password):
+   - `call_bot/features/topic/handlers/add_trainee/get_sip.py` — ввод SIP, валидация: только цифры, 3-10 символов
+   - `call_bot/features/topic/templates/get_sip.py` — шаблоны
+   - `TopicSG.waiting_sip` + ContentFilterMiddleware rule
+7. `get_password.py` → после пароля переход на `get_sip` (вместо upsert)
+8. `get_sip.py` → upsert с `sip_line` в конце
+9. Обновить тесты: card handlers, add_trainee flow, scenario tests
+**Fallback:** `settings.call.sip_line` если у стажёра `sip_line is None`
+**Rules to update after:** `project-structure.md`, `handlers.md` (add_trainee 6 шагов), `topic-handlers.md`
+**Depends on:** nothing

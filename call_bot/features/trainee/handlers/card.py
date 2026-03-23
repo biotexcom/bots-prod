@@ -30,6 +30,7 @@ from call_bot.services.protocols import (
 )
 from libs.config import Settings
 from libs.i18n import _lang_var
+from libs.repositories.protocols import ManagerAuthChecker
 
 logger = structlog.get_logger(__name__)
 
@@ -108,6 +109,7 @@ def create_card_router() -> Router:
         session: FromDishka[RedisTraineeSession],
         poller_ensurer: FromDishka[CallPollerEnsurer],
         settings: FromDishka[Settings],
+        manager_reader: FromDishka[ManagerAuthChecker],
     ) -> None:
         """Initiate call for contact."""
         assert callback.bot is not None
@@ -115,11 +117,14 @@ def create_card_router() -> Router:
         telegram_id = callback.from_user.id
         contact_id = callback_data.contact_id
 
+        manager = await manager_reader.get_by_telegram_id(telegram_id)
+        trainee_sip = manager.sip_line if manager else None
+
         data = await card_fetcher.get_card_data(telegram_id, contact_id)
         phone = data.contact.phone
 
         error = await on_call_impl(
-            sip_line=settings.call.sip_line,
+            sip_line=trainee_sip or settings.call.sip_line,
             phone=phone,
             contact_id=contact_id,
             telegram_id=telegram_id,
@@ -179,6 +184,7 @@ def create_card_router() -> Router:
         session: FromDishka[RedisTraineeSession],
         poller_ensurer: FromDishka[CallPollerEnsurer],
         settings: FromDishka[Settings],
+        manager_reader: FromDishka[ManagerAuthChecker],
     ) -> None:
         """Retry call — increment retry_count, clear state, call again."""
         assert callback.bot is not None
@@ -189,11 +195,14 @@ def create_card_router() -> Router:
         await call_state.prepare_retry(telegram_id, contact_id)
         cancel_poller(contact_id)
 
+        manager = await manager_reader.get_by_telegram_id(telegram_id)
+        trainee_sip = manager.sip_line if manager else None
+
         data = await card_fetcher.get_card_data(telegram_id, contact_id)
         phone = data.contact.phone
 
         error = await on_call_impl(
-            sip_line=settings.call.sip_line,
+            sip_line=trainee_sip or settings.call.sip_line,
             phone=phone,
             contact_id=contact_id,
             telegram_id=telegram_id,

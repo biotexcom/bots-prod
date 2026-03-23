@@ -32,7 +32,7 @@ class TestManagerModel:
         assert m.is_active is True
         assert m.created_at == now
 
-    def test_real_name_defaults_to_none(self) -> None:
+    def test_optional_fields_default_to_none(self) -> None:
         m = Manager(
             id=1,
             telegram_id=123456789,
@@ -42,6 +42,9 @@ class TestManagerModel:
             created_at=_now(),
         )
         assert m.real_name is None
+        assert m.email is None
+        assert m.password is None
+        assert m.sip_line is None
 
     def test_role_coerced_from_string(self) -> None:
         m = Manager(

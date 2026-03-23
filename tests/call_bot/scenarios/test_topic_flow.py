@@ -700,7 +700,7 @@ class TestTopicAddTraineeFullFlow:
         dp: Dispatcher,
         holder: MockHolder,
     ) -> None:
-        """Full 5-step flow: ID -> photo -> pseudonym -> email -> password -> saved."""
+        """Full 6-step flow: ID -> photo -> pseudonym -> email -> password -> SIP -> saved."""
         from call_bot.features.topic.callbacks import TopicMenuCallback
         from libs.ocr.models import PassportOcrResult
 
@@ -744,22 +744,31 @@ class TestTopicAddTraineeFullFlow:
             last = bot.get_last_bot_message()
             assert last is not None
             assert last.text is not None
-            # Should show "saved" message
-            assert "сохран" in last.text.lower() or "сақланди" in last.text.lower()
+            # Should show "ask SIP" prompt
+            assert "sip" in last.text.lower()
 
-            # Verify upsert was called with password
+            # Step 7: enter SIP line
+            await bot.send_message("11203")
+            last = bot.get_last_bot_message()
+            assert last is not None
+            assert last.text is not None
+            # Should show "saved" message
+            assert "сохран" in last.text.lower() or "saqlandi" in last.text.lower()
+
+            # Verify upsert was called with password and sip_line
             holder.manager_bulk_writer.upsert.assert_awaited_once()
             call_kwargs = holder.manager_bulk_writer.upsert.call_args
             assert call_kwargs is not None
             upsert_data = call_kwargs[0][0]
             assert upsert_data["password"] == "secret123"
+            assert upsert_data["sip_line"] == "11203"
 
     async def test_invalid_email_then_valid(
         self,
         dp: Dispatcher,
         holder: MockHolder,
     ) -> None:
-        """Invalid email -> error -> valid email -> password -> saved."""
+        """Invalid email -> error -> valid email -> password -> SIP -> saved."""
         from call_bot.features.topic.callbacks import TopicMenuCallback
         from libs.ocr.models import PassportOcrResult
 
@@ -799,7 +808,14 @@ class TestTopicAddTraineeFullFlow:
             last = bot.get_last_bot_message()
             assert last is not None
             assert last.text is not None
-            assert "сохран" in last.text.lower() or "сақланди" in last.text.lower()
+            assert "sip" in last.text.lower()
+
+            # Enter SIP line
+            await bot.send_message("10884")
+            last = bot.get_last_bot_message()
+            assert last is not None
+            assert last.text is not None
+            assert "сохран" in last.text.lower() or "saqlandi" in last.text.lower()
 
             holder.manager_bulk_writer.upsert.assert_awaited_once()
 

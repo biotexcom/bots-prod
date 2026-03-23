@@ -14,11 +14,6 @@ class TestGetPasswordTemplates:
         assert isinstance(result, str)
         assert len(result) > 0
 
-    def test_trainee_saved_returns_string(self) -> None:
-        result = GetPasswordTemplates.trainee_saved()
-        assert isinstance(result, str)
-        assert "✅" in result
-
     def test_send_text_returns_string(self) -> None:
         result = GetPasswordTemplates.send_text()
         assert isinstance(result, str)

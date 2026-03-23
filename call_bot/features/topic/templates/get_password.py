@@ -24,13 +24,6 @@ class GetPasswordTemplates:
         )
 
     @staticmethod
-    def trainee_saved() -> str:
-        return _t(
-            ru="✅ Стажёр сохранён",
-            uz="✅ Stajyor saqlandi",
-        )
-
-    @staticmethod
     def send_text() -> str:
         return _t(
             ru="Введите текст",

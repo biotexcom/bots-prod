@@ -12,3 +12,4 @@ class TopicSG(StatesGroup):
     waiting_pseudonym = State()
     waiting_email = State()
     waiting_password = State()
+    waiting_sip = State()

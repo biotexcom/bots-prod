@@ -137,6 +137,7 @@ async def create_test_manager(
     telegram_id: int = 111222333,
     name: str = "Test Manager",
     real_name: str | None = None,
+    sip_line: str | None = None,
     role: str = "trainee",
     is_active: bool = True,
 ) -> Manager:
@@ -149,5 +150,7 @@ async def create_test_manager(
     }
     if real_name is not None:
         data["real_name"] = real_name
+    if sip_line is not None:
+        data["sip_line"] = sip_line
     response = await supabase.table("managers").insert(data).execute()
     return Manager.model_validate(response.data[0])

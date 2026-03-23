@@ -13,6 +13,7 @@ from call_bot.features.topic.templates import (
     GetPassportTemplates,
     GetPasswordTemplates,
     GetPseudonymTemplates,
+    GetSipTemplates,
     MenuTemplates,
     UploadTemplates,
 )
@@ -49,6 +50,7 @@ def setup() -> Router:
         TopicSG.waiting_pseudonym,
         TopicSG.waiting_email,
         TopicSG.waiting_password,
+        TopicSG.waiting_sip,
     ]
     rules = [
         ContentRule(frozenset({"document"}), UploadTemplates.send_csv_file()),
@@ -59,6 +61,7 @@ def setup() -> Router:
         ContentRule(frozenset({"text"}), GetPseudonymTemplates.send_text()),
         ContentRule(frozenset({"text"}), GetEmailTemplates.send_text()),
         ContentRule(frozenset({"text"}), GetPasswordTemplates.send_text()),
+        ContentRule(frozenset({"text"}), GetSipTemplates.send_text()),
     ]
     content_rules: dict[str, ContentRule] = {}
     for fsm_state, rule in zip(fsm_states, rules, strict=True):

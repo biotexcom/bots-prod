@@ -17,6 +17,9 @@ from call_bot.features.topic.handlers.add_trainee.get_password import (
 from call_bot.features.topic.handlers.add_trainee.get_pseudonym import (
     create_router as create_pseudonym_router,
 )
+from call_bot.features.topic.handlers.add_trainee.get_sip import (
+    create_router as create_sip_router,
+)
 
 
 def create_router() -> Router:
@@ -27,4 +30,5 @@ def create_router() -> Router:
     router.include_router(create_pseudonym_router())
     router.include_router(create_email_router())
     router.include_router(create_password_router())
+    router.include_router(create_sip_router())
     return router
