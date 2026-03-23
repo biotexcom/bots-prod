@@ -34,8 +34,8 @@ Read each in full. Then re-check the plan: report issues found, fix the plan, th
 - /clear between phases — previous phase context is noise for the next one
 ## Completed Phase Cleanup
 After a phase is done and committed: delete its description from this file. Keep only one-line reference with commit hash. Full details live in PROGRESS.md and `docs/plans/`.
-## Current Phase: 50
-Full phase history: `git log --oneline`. Completed phases: 17–49, 52.
+## Current Phase: 54
+Full phase history: `git log --oneline`. Completed phases: 17–49, 52–53.
 Phase 44 (Trainee handlers) complete — see `docs/plans/2026-03-20-phase44-trainee-handlers.md`.
 Phase 45 (FastAPI webhook) complete — see `docs/plans/2026-03-21-phase45-fastapi-webhook.md`.
 Phase 46 (Sentry + notify_error removal) complete — see `docs/plans/2026-03-21-phase46-sentry-notify-removal.md`.
@@ -65,21 +65,12 @@ Phase 52 (Production Deploy) complete — see `docs/plans/2026-03-23-phase52-pro
 **Size:** ~20 строк кода + настройка в UI Sentry
 **Rules to update after:** `error-handling.md` (добавить секцию про Telegram notifications)
 **Depends on:** nothing
-## Phase 53: Per-Trainee SIP Line
-**Goal:** Каждый стажёр звонит через свою SIP-линию (вводится менеджером при создании), а не через глобальную `settings.call.sip_line`.
+Phase 53 (Per-Trainee SIP Line) complete — see `docs/plans/2026-03-23-phase53-per-trainee-sip.md`. Commit: 35df2d4.
+## Phase 54: Unitalk Webhook Payload Fix
+**Goal:** Исправить модель `CallData` чтобы принимала null-поля от Unitalk. Unitalk присылает `state: null`, `meta: null`, `source: null` в некоторых webhook-ах → Pydantic отвергает → 422.
 **Changes:**
-1. Миграция: `ALTER TABLE public.managers ADD COLUMN sip_line text` + CHECK длина 3-10
-2. `libs/models/manager.py` — `Manager` + `sip_line: str | None = None`
-3. `call_bot/models/card_data.py` — `CardData` + `sip_line: str | None`
-4. `call_bot/services/trainee_card_service.py` — прокинуть `manager.sip_line` → `CardData.sip_line`
-5. `call_bot/features/trainee/handlers/card.py` — `on_call_impl`: читать `sip_line` из CardData, fallback на `settings.call.sip_line`
-6. Новый шаг add_trainee (шаг 6, после password):
-   - `call_bot/features/topic/handlers/add_trainee/get_sip.py` — ввод SIP, валидация: только цифры, 3-10 символов
-   - `call_bot/features/topic/templates/get_sip.py` — шаблоны
-   - `TopicSG.waiting_sip` + ContentFilterMiddleware rule
-7. `get_password.py` → после пароля переход на `get_sip` (вместо upsert)
-8. `get_sip.py` → upsert с `sip_line` в конце
-9. Обновить тесты: card handlers, add_trainee flow, scenario tests
-**Fallback:** `settings.call.sip_line` если у стажёра `sip_line is None`
-**Rules to update after:** `project-structure.md`, `handlers.md` (add_trainee 6 шагов), `topic-handlers.md`
+1. `call_bot/models/unitalk.py` — `CallData`: `state: str | None = None`, `meta: str | None = None`, `source: str | None = None`
+2. `call_bot/api/routes/unitalk.py` — добавить проверку `if not payload.call.meta or not payload.call.state` → return 200 (игнорировать webhook без meta/state, не падать)
+3. Обновить тесты `test_unitalk_models.py` — добавить тест с null-полями
+**Size:** ~10 строк
 **Depends on:** nothing
