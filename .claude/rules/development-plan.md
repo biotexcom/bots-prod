@@ -34,14 +34,15 @@ Read each in full. Then re-check the plan: report issues found, fix the plan, th
 - /clear between phases — previous phase context is noise for the next one
 ## Completed Phase Cleanup
 After a phase is done and committed: delete its description from this file. Keep only one-line reference with commit hash. Full details live in PROGRESS.md and `docs/plans/`.
-## Current Phase: 49
-Full phase history: `git log --oneline`. Completed phases: 17–48.
+## Current Phase: 50
+Full phase history: `git log --oneline`. Completed phases: 17–49, 52.
 Phase 44 (Trainee handlers) complete — see `docs/plans/2026-03-20-phase44-trainee-handlers.md`.
 Phase 45 (FastAPI webhook) complete — see `docs/plans/2026-03-21-phase45-fastapi-webhook.md`.
 Phase 46 (Sentry + notify_error removal) complete — see `docs/plans/2026-03-21-phase46-sentry-notify-removal.md`.
 Phase 47 (Lifecycle → Router Events) complete — see `docs/plans/2026-03-21-phase47-lifecycle-to-router-events.md`.
 Phase 48 (Monorepo Preparation) complete — see `docs/plans/2026-03-22-phase48-monorepo-prep.md`.
 Phase 49 (Test Reorganization) complete — see `docs/plans/2026-03-22-phase49-test-reorganization.md`.
+Phase 52 (Production Deploy) complete — see `docs/plans/2026-03-23-phase52-production-deploy.md`. Commits: 7044755, 6cca1e0.
 ## Phase 50: OCR Generic Refactor
 **Goal:** Make `libs/ocr/` generic so both call_bot and visa_bot can use it with their own prompts and models.
 **Changes:**
@@ -63,22 +64,4 @@ Phase 49 (Test Reorganization) complete — see `docs/plans/2026-03-22-phase49-t
 3. Настройка в Sentry UI: Alert Rule → webhook → URL FastAPI endpoint
 **Size:** ~20 строк кода + настройка в UI Sentry
 **Rules to update after:** `error-handling.md` (добавить секцию про Telegram notifications)
-**Depends on:** nothing
-## Phase 52: Production Deploy
-**Goal:** Разделить bot и webhook на два контейнера, обновить конфиг, задеплоить на сервер.
-**Server:** EC2 `bots-prod` (3.66.137.254), 916MB RAM, 4.3GB disk free. Deploy dir: `/opt/bots-prod/`
-**Steps:**
-1. `Dockerfile` — убрать `HEALTHCHECK` (определяем per-service в compose)
-2. `compose.yaml` — два сервиса из одного образа:
-   - `bot`: CMD python main.py, pgrep healthcheck, STOPSIGNAL SIGINT (из Dockerfile)
-   - `webhook`: CMD uvicorn, HTTP healthcheck /health, stop_signal SIGTERM
-   - Caddy: depends_on webhook вместо bot
-3. `Caddyfile` — `reverse_proxy webhook:8080`
-4. `deploy.yml` — обновить генерацию .env с `CALL__` префиксом, pull bot+webhook, health check по webhook. Добавить `SENTRY_DSN`
-5. `.env.example` — обновить под текущий формат Settings: `CALL__TOPIC_GROUP_ID`, `CALL__SIP_LINE`, и т.д. Удалить устаревшие `OWNER_GROUP_ID`, `OWNER_THREAD_ID`, `TRAINEE_SIP_LINE`
-6. GitHub Secrets — добавить `SENTRY_DSN` (user добавляет вручную в GitHub UI)
-7. `supabase/migrations/` — закоммитить 2 untracked файла
-8. Закоммитить всё, push в main → CI деплоит на сервер
-9. Проверить на сервере: `docker compose ps`, `docker compose logs`, healthcheck, webhook доступен через Caddy
-**Rules to update after:** `project-structure.md` (compose split), `main.md` (webhook CMD)
 **Depends on:** nothing
