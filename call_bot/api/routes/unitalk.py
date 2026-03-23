@@ -53,7 +53,16 @@ async def handle_call_end(
     if payload.event != "CALL_END":
         return Response(status_code=200)
 
-    # 2. Parse meta
+    # 2. Guard against null meta/state (Unitalk sends null for some events)
+    if not payload.call.meta or not payload.call.state:
+        logger.warning(
+            "webhook_incomplete",
+            meta=payload.call.meta,
+            state=payload.call.state,
+        )
+        return Response(status_code=200)
+
+    # 3. Parse meta
     ids = _parse_meta(payload.call.meta)
     if not ids:
         logger.warning("invalid_meta", meta=payload.call.meta)
@@ -69,7 +78,7 @@ async def handle_call_end(
         seconds_talk=payload.call.seconds_talk,
     )
 
-    # 3. Store result in RedisCallState
+    # 4. Store result in RedisCallState
     try:
         await call_state.set_result(
             telegram_id=telegram_id,
@@ -92,7 +101,7 @@ async def handle_call_end(
         unitalk_state=payload.call.state,
     )
 
-    # 4. Render card immediately (best-effort)
+    # 5. Render card immediately (best-effort)
     try:
         data = await card_fetcher.get_card_data(telegram_id, contact_id)
         _lang_var.set(data.call_state.lang)

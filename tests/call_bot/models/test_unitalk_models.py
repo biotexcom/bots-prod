@@ -44,8 +44,32 @@ class TestCallEndPayload:
         with pytest.raises(ValidationError):
             CallEndPayload.model_validate(data)
 
-    def test_rejects_missing_meta(self) -> None:
-        data = {**VALID_PAYLOAD, "call": {**VALID_PAYLOAD["call"]}}
-        del data["call"]["meta"]
-        with pytest.raises(ValidationError):
-            CallEndPayload.model_validate(data)
+    def test_accepts_null_state(self) -> None:
+        data = {**VALID_PAYLOAD, "call": {**VALID_PAYLOAD["call"], "state": None}}
+        payload = CallEndPayload.model_validate(data)
+        assert payload.call.state is None
+
+    def test_accepts_null_meta(self) -> None:
+        data = {**VALID_PAYLOAD, "call": {**VALID_PAYLOAD["call"], "meta": None}}
+        payload = CallEndPayload.model_validate(data)
+        assert payload.call.meta is None
+
+    def test_accepts_null_source(self) -> None:
+        data = {**VALID_PAYLOAD, "call": {**VALID_PAYLOAD["call"], "source": None}}
+        payload = CallEndPayload.model_validate(data)
+        assert payload.call.source is None
+
+    def test_accepts_missing_optional_fields(self) -> None:
+        """Fields state, meta, source default to None when absent."""
+        call = {
+            "id": 1,
+            "from": "380000000000",
+            "to": ["10000"],
+            "secondsFullTime": 0,
+            "secondsTalk": 0,
+            "direction": "OUT",
+        }
+        payload = CallEndPayload.model_validate({"event": "CALL_END", "call": call})
+        assert payload.call.state is None
+        assert payload.call.meta is None
+        assert payload.call.source is None

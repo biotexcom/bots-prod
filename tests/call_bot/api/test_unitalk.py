@@ -228,7 +228,7 @@ class TestCallEndProcessing:
             cs.set_result.assert_not_awaited()
 
     def test_returns_422_for_malformed_json(self) -> None:
-        """FastAPI returns 422 for invalid request body (vs aiohttp 400)."""
+        """FastAPI returns 422 for completely unparseable body."""
         app = _make_app()
         with TestClient(app, raise_server_exceptions=False) as client:
             resp = client.post(
@@ -240,6 +240,40 @@ class TestCallEndProcessing:
                 },
             )
             assert resp.status_code == 422
+
+    def test_returns_200_for_null_meta(self) -> None:
+        """Webhook with null meta: return 200, no set_result."""
+        cs = AsyncMock()
+        payload = {
+            **VALID_PAYLOAD,
+            "call": {**VALID_PAYLOAD["call"], "meta": None},
+        }
+        app = _make_app(call_state=cs)
+        with TestClient(app, raise_server_exceptions=False) as client:
+            resp = client.post(
+                "/webhook/unitalk",
+                json=payload,
+                headers={"X-Webhook-Secret": SECRET},
+            )
+            assert resp.status_code == 200
+            cs.set_result.assert_not_awaited()
+
+    def test_returns_200_for_null_state(self) -> None:
+        """Webhook with null state: return 200, no set_result."""
+        cs = AsyncMock()
+        payload = {
+            **VALID_PAYLOAD,
+            "call": {**VALID_PAYLOAD["call"], "state": None},
+        }
+        app = _make_app(call_state=cs)
+        with TestClient(app, raise_server_exceptions=False) as client:
+            resp = client.post(
+                "/webhook/unitalk",
+                json=payload,
+                headers={"X-Webhook-Secret": SECRET},
+            )
+            assert resp.status_code == 200
+            cs.set_result.assert_not_awaited()
 
     def test_returns_200_for_invalid_meta_format(self) -> None:
         cs = AsyncMock()

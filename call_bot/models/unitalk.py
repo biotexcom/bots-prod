@@ -9,13 +9,13 @@ class CallData(BaseModel):
     model_config = ConfigDict(frozen=True, populate_by_name=True)
 
     id: int
-    state: str
-    meta: str
+    state: str | None = None
+    meta: str | None = None
     call_from: str = Field(alias="from")
     to: list[str]
     seconds_full_time: int = Field(alias="secondsFullTime")
     seconds_talk: int = Field(alias="secondsTalk")
-    source: str
+    source: str | None = None
     direction: str
 
 
