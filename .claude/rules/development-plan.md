@@ -59,6 +59,7 @@ Phase 50 (OCR Generic Refactor) complete — see `docs/plans/2026-03-23-phase50-
 10. `deployment/call-bot/Caddyfile` — `reverse_proxy api:8080`
 11. `.github/workflows/deploy.yml` — обновить имя сервиса webhook → api
 12. Настройка в Sentry UI: Settings → Integrations → WebHooks → URL, затем Alert Rule (после деплоя)
+13. `call_bot/services/call_poller.py` — уменьшить `_POLL_INTERVAL` (10 сек?) и/или `_SILENCE_TIMEOUT` (30-40 сек?) — быстрее определяем потерянные звонки. Unitalk теряет ~50% звонков без следа. Нужно протестировать оптимальные значения
 **Size:** ~50 строк нового кода + рефакторинг переноса
 **Rules to update after:** `project-structure.md`, `main.md`, `error-handling.md`, `dependency-injection.md` (#14)
 **Depends on:** nothing
