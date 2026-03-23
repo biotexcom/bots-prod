@@ -1,1 +1,1 @@
-"""OCR pipeline — passport recognition via Textract + Gemini."""
+"""OCR toolkit — Textract raw text extraction + Gemini structured extraction."""

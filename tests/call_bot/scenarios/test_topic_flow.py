@@ -627,12 +627,12 @@ class TestTopicAddTraineeFullFlow:
     ) -> None:
         """ID -> passport photo -> pseudonym prompt (OCR mocked)."""
         from call_bot.features.topic.callbacks import TopicMenuCallback
-        from libs.ocr.models import PassportOcrResult
+        from call_bot.models.ocr import CallPassportResult
 
-        holder.ocr.recognize.return_value = PassportOcrResult(
-            "Ivanov",
-            "Ivan",
-            "Ivanovich",
+        holder.ocr.recognize.return_value = CallPassportResult(
+            last_name="Ivanov",
+            first_name="Ivan",
+            middle_name="Ivanovich",
         )
 
         async with MockTelegramBot(dp, **_bot_kwargs()) as bot:
@@ -664,12 +664,11 @@ class TestTopicAddTraineeFullFlow:
     ) -> None:
         """Pseudonym too short -> error, can retry."""
         from call_bot.features.topic.callbacks import TopicMenuCallback
-        from libs.ocr.models import PassportOcrResult
+        from call_bot.models.ocr import CallPassportResult
 
-        holder.ocr.recognize.return_value = PassportOcrResult(
-            "Ivanov",
-            "Ivan",
-            None,
+        holder.ocr.recognize.return_value = CallPassportResult(
+            last_name="Ivanov",
+            first_name="Ivan",
         )
 
         async with MockTelegramBot(dp, **_bot_kwargs()) as bot:
@@ -700,14 +699,14 @@ class TestTopicAddTraineeFullFlow:
         dp: Dispatcher,
         holder: MockHolder,
     ) -> None:
-        """Full 6-step flow: ID -> photo -> pseudonym -> email -> password -> SIP -> saved."""
+        """Full flow: ID -> photo -> pseudonym -> email -> password -> SIP."""
         from call_bot.features.topic.callbacks import TopicMenuCallback
-        from libs.ocr.models import PassportOcrResult
+        from call_bot.models.ocr import CallPassportResult
 
-        holder.ocr.recognize.return_value = PassportOcrResult(
-            "Ivanov",
-            "Ivan",
-            "Ivanovich",
+        holder.ocr.recognize.return_value = CallPassportResult(
+            last_name="Ivanov",
+            first_name="Ivan",
+            middle_name="Ivanovich",
         )
         holder.manager_bulk_writer.upsert.return_value = None
 
@@ -770,12 +769,11 @@ class TestTopicAddTraineeFullFlow:
     ) -> None:
         """Invalid email -> error -> valid email -> password -> SIP -> saved."""
         from call_bot.features.topic.callbacks import TopicMenuCallback
-        from libs.ocr.models import PassportOcrResult
+        from call_bot.models.ocr import CallPassportResult
 
-        holder.ocr.recognize.return_value = PassportOcrResult(
-            "Ivanov",
-            "Ivan",
-            None,
+        holder.ocr.recognize.return_value = CallPassportResult(
+            last_name="Ivanov",
+            first_name="Ivan",
         )
         holder.manager_bulk_writer.upsert.return_value = None
 
@@ -826,17 +824,17 @@ class TestTopicAddTraineeFullFlow:
     ) -> None:
         """OcrExtractionError -> 'unreadable' message -> retry with another photo."""
         from call_bot.features.topic.callbacks import TopicMenuCallback
+        from call_bot.models.ocr import CallPassportResult
         from libs.ocr.errors import OcrExtractionError
-        from libs.ocr.models import PassportOcrResult
 
         call_count = 0
 
-        async def _ocr_side_effect(*args: Any, **kwargs: Any) -> PassportOcrResult:
+        async def _ocr_side_effect(*args: Any, **kwargs: Any) -> CallPassportResult:
             nonlocal call_count
             call_count += 1
             if call_count == 1:
                 raise OcrExtractionError("Cannot parse")
-            return PassportOcrResult("Ivanov", "Ivan", None)
+            return CallPassportResult(last_name="Ivanov", first_name="Ivan")
 
         holder.ocr.recognize.side_effect = _ocr_side_effect
 
@@ -895,12 +893,11 @@ class TestTopicAddTraineeFullFlow:
     ) -> None:
         """Image document (not compressed photo) in passport step -> accepted."""
         from call_bot.features.topic.callbacks import TopicMenuCallback
-        from libs.ocr.models import PassportOcrResult
+        from call_bot.models.ocr import CallPassportResult
 
-        holder.ocr.recognize.return_value = PassportOcrResult(
-            "Petrov",
-            "Petr",
-            None,
+        holder.ocr.recognize.return_value = CallPassportResult(
+            last_name="Petrov",
+            first_name="Petr",
         )
 
         async with MockTelegramBot(dp, **_bot_kwargs()) as bot:
@@ -960,9 +957,11 @@ class TestTopicPhase33Hardening:
     ) -> None:
         """Pseudonym with emoji -> rejected, can retry with valid."""
         from call_bot.features.topic.callbacks import TopicMenuCallback
-        from libs.ocr.models import PassportOcrResult
+        from call_bot.models.ocr import CallPassportResult
 
-        holder.ocr.recognize.return_value = PassportOcrResult("Ivanov", "Ivan", None)
+        holder.ocr.recognize.return_value = CallPassportResult(
+            last_name="Ivanov", first_name="Ivan"
+        )
 
         async with MockTelegramBot(dp, **_bot_kwargs()) as bot:
             await bot.click_button(

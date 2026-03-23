@@ -93,12 +93,12 @@ async def _process_passport(
             message_thread_id=message.message_thread_id,
         )
         raise
-    except OcrExtractionError:
+    except OcrExtractionError as exc:
         logger.warning("ocr_extraction_failed", file_id=file_id)
         await tracker.send_and_track(
             message.bot,
             message.chat.id,
-            OcrTemplates.unreadable_photo(),
+            OcrTemplates.unreadable_photo(reason=exc.message),
             message_thread_id=message.message_thread_id,
         )
         return

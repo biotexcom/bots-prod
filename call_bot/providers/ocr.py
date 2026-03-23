@@ -3,6 +3,7 @@
 import boto3
 from dishka import AnyOf, Provider, Scope, provide
 
+from call_bot.services.passport_ocr import CallPassportRecognizer
 from call_bot.services.protocols import PassportRecognizer
 from libs.config import Settings
 from libs.ocr.gemini_service import GeminiService
@@ -30,7 +31,11 @@ class OcrProvider(Provider):
         return GeminiService(api_key=settings.call.gemini_api_key)
 
     @provide
-    def ocr_pipeline(
-        self, textract: TextractService, gemini: GeminiService
-    ) -> AnyOf[OcrPipeline, PassportRecognizer]:
-        return OcrPipeline(textract, gemini)
+    def ocr_pipeline(self, textract: TextractService) -> OcrPipeline:
+        return OcrPipeline(textract)
+
+    @provide
+    def passport_recognizer(
+        self, pipeline: OcrPipeline, gemini: GeminiService
+    ) -> AnyOf[CallPassportRecognizer, PassportRecognizer]:
+        return CallPassportRecognizer(pipeline=pipeline, gemini=gemini)

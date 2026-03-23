@@ -10,8 +10,8 @@ if TYPE_CHECKING:
     from call_bot.models.card_data import CardData
     from call_bot.models.contact import Contact
     from call_bot.models.import_result import ImportResult
+    from call_bot.models.ocr import CallPassportResult
     from call_bot.models.unitalk import HistoryCallEntry
-    from libs.ocr.models import PassportOcrResult
 
 
 @runtime_checkable
@@ -73,4 +73,4 @@ class CardDataFetcher(Protocol):
 class PassportRecognizer(Protocol):
     """OCR pipeline — recognize passport photo."""
 
-    async def recognize(self, file_id: str, bot: Bot) -> PassportOcrResult: ...
+    async def recognize(self, file_id: str, bot: Bot) -> CallPassportResult: ...
