@@ -16,7 +16,7 @@ logger = structlog.get_logger(__name__)
 _CALL_KEY_PREFIX = "call:state"
 _CALLING_KEY_PREFIX = "call:calling"
 _CALL_TTL = 259200  # 72h — matches session TTL
-_CALLING_TTL = 660  # 11 min (slightly > 10min poller timeout)
+_CALLING_TTL = 60  # 1 min — safety net for missed webhook (poller removed)
 
 
 class RedisCallState:

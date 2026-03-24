@@ -90,6 +90,16 @@ class RedisTraineeSession:
         return int(raw)
 
     @stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)
+    async def reset_keep_cursor(self, telegram_id: int) -> None:
+        """Reset session but preserve last_contact_id for batch resume."""
+        key = self._key(telegram_id)
+        async with self._redis.pipeline(transaction=False) as pipe:
+            pipe.hdel(key, "batch", "msg_id")
+            pipe.expire(key, _TTL_SECONDS)
+            await pipe.execute()
+        logger.info("session_reset_keep_cursor", telegram_id=telegram_id)
+
+    @stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)
     async def reset(self, telegram_id: int) -> None:
         """Delete all session data for a trainee."""
         await self._redis.delete(self._key(telegram_id))

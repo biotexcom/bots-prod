@@ -6,9 +6,8 @@ from aiogram.filters import CommandStart
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, Message
 from dishka.integrations.aiogram import FromDishka, inject
 
-from call_bot.common.active_pollers import cancel_poller, get_active_pollers
 from call_bot.features.trainee.callbacks import TraineeAction
-from call_bot.features.trainee.templates import AccessTemplates, OnboardingTemplates
+from call_bot.features.trainee.templates import OnboardingTemplates
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
 
@@ -29,19 +28,8 @@ def create_start_router() -> Router:
         assert message.from_user is not None
         telegram_id = message.from_user.id
 
-        # Guard: active call protection
-        if await call_state.has_active_call(telegram_id):
-            logger.info("start_blocked_active_call", telegram_id=telegram_id)
-            await message.answer(AccessTemplates.start_blocked())
-            return
-
-        # Cancel stale pollers for this user
-        for cid, info in list(get_active_pollers().items()):
-            if info.telegram_id == telegram_id:
-                cancel_poller(cid)
-
-        # Full reset
-        await session.reset(telegram_id)
+        # Partial reset — keep last_contact_id for batch resume
+        await session.reset_keep_cursor(telegram_id)
         await call_state.reset(telegram_id)
 
         # Message 1: instruction (stays permanently)

@@ -6,7 +6,6 @@ Run: uvicorn api_main:create_app --factory --host 0.0.0.0 --port 8080
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-import sentry_sdk
 import structlog
 from dishka import make_async_container
 from dishka.integrations.fastapi import FastapiProvider, setup_dishka
@@ -19,7 +18,7 @@ from call_bot.providers.call_state import CallStateProvider
 from call_bot.providers.contact import ContactProvider
 from call_bot.providers.trainee_card import TraineeCardProvider
 from call_bot.providers.trainee_session import TraineeSessionProvider
-from libs.api.routes import health, sentry
+from libs.api.routes import health
 from libs.config import get_settings
 from libs.logging_config import setup_logging
 from libs.providers import get_libs_providers
@@ -31,6 +30,15 @@ logger = structlog.get_logger(__name__)
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     logger.info("api_starting")
     settings = app.state.settings
+
+    from aiogram import Bot as _Bot
+
+    from libs.common.telegram_error_handler import setup_telegram_error_handler
+    bot = await app.state.dishka_container.get(_Bot)
+    setup_telegram_error_handler(
+        bot, settings.error_topic_group_id, settings.error_topic_id,
+    )
+
     if settings.debug and settings.call.ngrok_auth_token:
         from call_bot.ngrok_tunnel import start_tunnel
 
@@ -52,19 +60,12 @@ def create_app() -> FastAPI:
     """App factory for ``uvicorn api_main:create_app --factory``."""
     settings = get_settings()
     setup_logging(json_logs=not settings.debug)
-    if settings.sentry_dsn:
-        sentry_sdk.init(
-            dsn=settings.sentry_dsn,
-            environment="development" if settings.debug else "production",
-            send_default_pii=False,
-        )
 
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None)
     app.state.settings = settings
 
     # Shared routes
     app.include_router(health.router)
-    app.include_router(sentry.router)
 
     # Call-bot domain routes
     app.include_router(unitalk.router)

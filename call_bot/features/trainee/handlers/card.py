@@ -8,7 +8,6 @@ from aiogram import F, Router
 from aiogram.types import CallbackQuery
 from dishka.integrations.aiogram import FromDishka, inject
 
-from call_bot.common.active_pollers import cancel_poller
 from call_bot.errors import (
     CallError,
     ContactNotFoundError,
@@ -23,11 +22,7 @@ from call_bot.features.trainee.templates import ContactCardTemplates
 from call_bot.models.call_state import ContactState
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
-from call_bot.services.protocols import (
-    CallInitiator,
-    CallPollerEnsurer,
-    CardDataFetcher,
-)
+from call_bot.services.protocols import CallInitiator, CardDataFetcher
 from libs.config import Settings
 from libs.i18n import _lang_var
 from libs.repositories.protocols import ManagerAuthChecker
@@ -107,7 +102,6 @@ def create_card_router() -> Router:
         call_state: FromDishka[RedisCallState],
         card_fetcher: FromDishka[CardDataFetcher],
         session: FromDishka[RedisTraineeSession],
-        poller_ensurer: FromDishka[CallPollerEnsurer],
         settings: FromDishka[Settings],
         manager_reader: FromDishka[ManagerAuthChecker],
     ) -> None:
@@ -149,15 +143,6 @@ def create_card_router() -> Router:
         lang = _lang_var.get()
         await call_state.set_calling(telegram_id, contact_id, phone, now, lang=lang)
 
-        cancel_poller(contact_id)
-        poller_ensurer.ensure_polling(
-            contact_id=contact_id,
-            phone=phone,
-            telegram_id=telegram_id,
-            call_initiated_at=now,
-            lang=_lang_var.get(),
-        )
-
         calling_state = ContactState(
             started_at=now,
             phone=phone,
@@ -182,7 +167,6 @@ def create_card_router() -> Router:
         call_state: FromDishka[RedisCallState],
         card_fetcher: FromDishka[CardDataFetcher],
         session: FromDishka[RedisTraineeSession],
-        poller_ensurer: FromDishka[CallPollerEnsurer],
         settings: FromDishka[Settings],
         manager_reader: FromDishka[ManagerAuthChecker],
     ) -> None:
@@ -193,7 +177,6 @@ def create_card_router() -> Router:
         contact_id = callback_data.contact_id
 
         await call_state.prepare_retry(telegram_id, contact_id)
-        cancel_poller(contact_id)
 
         manager = await manager_reader.get_by_telegram_id(telegram_id)
         trainee_sip = manager.sip_line if manager else None
@@ -226,13 +209,6 @@ def create_card_router() -> Router:
         now = time.time()
         lang = _lang_var.get()
         await call_state.set_calling(telegram_id, contact_id, phone, now, lang=lang)
-        poller_ensurer.ensure_polling(
-            contact_id=contact_id,
-            phone=phone,
-            telegram_id=telegram_id,
-            call_initiated_at=now,
-            lang=_lang_var.get(),
-        )
 
         calling_state = ContactState(
             started_at=now,

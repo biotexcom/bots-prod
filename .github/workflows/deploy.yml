@@ -12,8 +12,6 @@
 #   OWNER_GROUP_ID, OWNER_THREAD_ID     — admin group (mapped to CALL__TOPIC_*)
 #   ERROR_TOPIC_ID                      — error notifications (mapped to CALL__ERROR_TOPIC_ID)
 #   REDIS_URL                           — Upstash Redis
-#   SENTRY_DSN                          — Sentry error monitoring
-#   SENTRY_WEBHOOK_SECRET               — Sentry webhook signature
 #   UNITALK_API_URL, UNITALK_API_TOKEN  — telephony
 #   UNITALK_WEBHOOK_SECRET, SIP_LINE    — telephony
 #   AWS_TEXTRACT_ACCESS_KEY_ID          — OCR
@@ -119,8 +117,6 @@ jobs:
             SUPABASE_URL=${{ secrets.SUPABASE_URL }}
             SUPABASE_KEY=${{ secrets.SUPABASE_KEY }}
             REDIS_URL=${{ secrets.REDIS_URL }}
-            SENTRY_DSN=${{ secrets.SENTRY_DSN }}
-            SENTRY_WEBHOOK_SECRET=${{ secrets.SENTRY_WEBHOOK_SECRET }}
             ERROR_TOPIC_GROUP_ID=${{ secrets.OWNER_GROUP_ID }}
             ERROR_TOPIC_ID=${{ secrets.ERROR_TOPIC_ID }}
             CALL__TOPIC_GROUP_ID=${{ secrets.OWNER_GROUP_ID }}

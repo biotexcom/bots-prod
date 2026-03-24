@@ -37,21 +37,28 @@ def create_batch_router() -> Router:
         assert callback.bot is not None
         telegram_id = callback.from_user.id
 
-        managers = await manager_reader.get_active_by_role(ManagerRole.TRAINEE)
-        managers_sorted = sorted(managers, key=attrgetter("id"))
-        manager_index = next(
-            (i for i, m in enumerate(managers_sorted) if m.telegram_id == telegram_id),
-            None,
-        )
-        if manager_index is None:
-            await callback.answer()
-            return
-        start_id = await batch_service.calc_start_position(
-            manager_index=manager_index, manager_count=len(managers_sorted),
-        )
+        # Resume from saved cursor if exists (returning trainee)
+        last_id = await session.get_last_contact_id(telegram_id)
+        if last_id is None:
+            # New trainee — compute start position from spread
+            managers = await manager_reader.get_active_by_role(ManagerRole.TRAINEE)
+            managers_sorted = sorted(managers, key=attrgetter("id"))
+            manager_index = next(
+                (
+                    i for i, m in enumerate(managers_sorted)
+                    if m.telegram_id == telegram_id
+                ),
+                None,
+            )
+            if manager_index is None:
+                await callback.answer()
+                return
+            last_id = await batch_service.calc_start_position(
+                manager_index=manager_index, manager_count=len(managers_sorted),
+            )
 
         try:
-            contacts = await batch_service.get_batch(last_contact_id=start_id)
+            contacts = await batch_service.get_batch(last_contact_id=last_id)
         except BatchExhaustedError:
             msg_id = await session.get_msg_id(telegram_id)
             if msg_id is not None:

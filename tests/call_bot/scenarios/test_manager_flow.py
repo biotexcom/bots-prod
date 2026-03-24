@@ -30,7 +30,6 @@ from call_bot.services.batch_service import BatchService
 from call_bot.services.protocols import (
     BatchFetcher,
     CallInitiator,
-    CallPollerEnsurer,
     CardDataFetcher,
 )
 from libs.config import CallBotConfig, Settings
@@ -62,7 +61,6 @@ class MockHolder:
         self.manager_auth = AsyncMock(spec=ManagerAuthChecker)
         self.manager_role = AsyncMock(spec=ManagerRoleReader)
         self.call_initiator = AsyncMock(spec=CallInitiator)
-        self.poller_ensurer = AsyncMock(spec=CallPollerEnsurer)
         self.session = AsyncMock(spec=RedisTraineeSession)
         self.call_state = AsyncMock(spec=RedisCallState)
         self.card_fetcher = AsyncMock(spec=CardDataFetcher)
@@ -144,10 +142,6 @@ class _MockProvider(Provider):
     @provide
     def call_initiator(self) -> CallInitiator:
         return self._holder.call_initiator
-
-    @provide(scope=Scope.APP)
-    def poller_ensurer(self) -> CallPollerEnsurer:
-        return self._holder.poller_ensurer
 
     @provide
     def session(self) -> RedisTraineeSession:
@@ -721,19 +715,3 @@ class TestManagerStartReEntry:
             assert last.text is not None
             bot.assert_last_bot_message_has_button("Понятно")
 
-    async def test_start_blocked_during_active_call(
-        self,
-        dp: Dispatcher,
-        holder: MockHolder,
-    ) -> None:
-        """/start during active call -> blocked with wait message."""
-        holder.call_state.has_active_call.return_value = True
-
-        async with MockTelegramBot(dp) as bot:
-            await bot.send_message("/start")
-
-            last = bot.get_last_bot_message()
-            assert last is not None
-            assert last.text is not None
-            # Should be blocked
-            assert "звонок" in last.text.lower() or "Дождитесь" in last.text

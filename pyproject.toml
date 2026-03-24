@@ -27,7 +27,6 @@ dependencies = [
     "boto3-stubs~=1.42.63",
     "fastapi>=0.115",
     "uvicorn[standard]>=0.34",
-    "sentry-sdk>=2.0",
 ]
 
 [dependency-groups]

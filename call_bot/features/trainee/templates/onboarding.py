@@ -31,8 +31,10 @@ class OnboardingTemplates:
                 "8. Если не ответили — нажмите «🔄 Перезвонить» (одна попытка)\n"
                 "9. Нажмите «◀️ К списку» чтобы вернуться\n\n"
                 "━━ Если что-то пошло не так ━━\n"
-                "• Подождите 1 минуту — бот обновит карточку сам\n"
-                "• Если ничего не изменилось — нажмите /start"
+                "• Карточка не обновилась — подождите минуту "
+                "и нажмите /start\n"
+                "• Бот даст следующие 10 контактов — "
+                "прогресс не потеряется"
             ),
             uz=(
                 "📞 Bot bilan qanday ishlash kerak\n\n"
@@ -53,8 +55,10 @@ class OnboardingTemplates:
                 "8. Javob bermasa — «🔄 Qayta qo'ng'iroq» bosing (bir marta)\n"
                 "9. «◀️ Ro'yxatga» bosing — orqaga qaytasiz\n\n"
                 "━━ Muammo bo'lsa ━━\n"
-                "• 1 daqiqa kuting — bot kartani o'zi yangilaydi\n"
-                "• Hech narsa o'zgarmasa — /start bosing"
+                "• Karta yangilanmasa — 1 daqiqa kuting "
+                "va /start bosing\n"
+                "• Bot keyingi 10 ta kontaktni beradi — "
+                "progress yo'qolmaydi"
             ),
         )
 

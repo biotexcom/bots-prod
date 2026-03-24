@@ -198,16 +198,6 @@ class TestPhase25Templates:
     """New templates added in Phase 25."""
 
     @pytest.mark.parametrize("lang", ["ru", "uz"])
-    def test_start_blocked(self, lang: str) -> None:
-        token = _lang_var.set(lang)
-        try:
-            result = AccessTemplates.start_blocked()
-        finally:
-            _lang_var.reset(token)
-        assert isinstance(result, str)
-        assert len(result) > 0
-
-    @pytest.mark.parametrize("lang", ["ru", "uz"])
     def test_call_in_progress(self, lang: str) -> None:
         token = _lang_var.set(lang)
         try:

@@ -26,7 +26,7 @@ class TestGetAllProviders:
     def test_returns_list(self) -> None:
         providers = get_all_providers()
         assert isinstance(providers, list)
-        assert len(providers) >= 11
+        assert len(providers) >= 10
 
     def test_all_are_provider_instances(self) -> None:
         from dishka import Provider
@@ -43,7 +43,6 @@ class TestGetAllProviders:
 
     def test_contains_expected_provider_types(self) -> None:
         from call_bot.providers.batch import BatchProvider
-        from call_bot.providers.call_poller import CallPollerProvider
         from call_bot.providers.call_state import CallStateProvider
         from call_bot.providers.contact import ContactProvider
         from call_bot.providers.dev_load import DevLoadProvider
@@ -59,7 +58,6 @@ class TestGetAllProviders:
         assert types == {
             ContactProvider,
             BatchProvider,
-            CallPollerProvider,
             CallStateProvider,
             DevLoadProvider,
             ImportProvider,

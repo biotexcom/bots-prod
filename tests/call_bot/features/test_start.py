@@ -145,48 +145,9 @@ class TestStartHandler:
         dp: Dispatcher,
         holder: MockHolder,
     ) -> None:
-        """/start calls session.reset() and call_state.reset()."""
+        """/start calls session.reset_keep_cursor() and call_state.reset()."""
         async with MockTelegramBot(dp) as bot:
             await bot.send_message("/start")
 
-        holder.session.reset.assert_awaited_once_with(DEFAULT_USER_ID)
+        holder.session.reset_keep_cursor.assert_awaited_once_with(DEFAULT_USER_ID)
         holder.call_state.reset.assert_awaited_once_with(DEFAULT_USER_ID)
-
-
-class TestStartCallProtection:
-    """Active call blocks /start via RedisCallState.has_active_call()."""
-
-    async def test_start_blocked_during_active_call(
-        self,
-        dp: Dispatcher,
-        holder: MockHolder,
-    ) -> None:
-        """/start with active call -> 'wait for result' reply."""
-        holder.call_state.has_active_call.return_value = True
-
-        async with MockTelegramBot(dp) as bot:
-            await bot.send_message("/start")
-
-            last = bot.get_last_bot_message()
-            assert last is not None
-            assert last.text is not None
-            assert "Дождитесь результата звонка" in last.text
-
-            # session.reset NOT called — dialog not started
-            holder.session.reset.assert_not_awaited()
-
-    async def test_start_without_active_call_shows_onboarding(
-        self,
-        dp: Dispatcher,
-        holder: MockHolder,
-    ) -> None:
-        """/start without active call -> onboarding."""
-        holder.call_state.has_active_call.return_value = False
-
-        async with MockTelegramBot(dp) as bot:
-            await bot.send_message("/start")
-
-            last = bot.get_last_bot_message()
-            assert last is not None
-            assert last.text is not None
-            bot.assert_last_bot_message_has_button("Понятно")

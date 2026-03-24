@@ -13,12 +13,12 @@ libs/
     __init__.py
     schedule_delete.py           # fire-and-forget message deletion
     message_tracker.py           # FSMMessageTracker — bulk + named message ID tracking
+    telegram_error_handler.py    # TelegramErrorHandler(logging.Handler) + setup — sends ERROR+ to Telegram topic
   api/                           # Shared API routes (FastAPI)
     __init__.py
     routes/
       __init__.py
       health.py                  # GET /health — liveness probe
-      sentry.py                  # POST /webhook/sentry — Sentry alert → Telegram error topic
   ocr/                           # OCR toolkit — generic for all bots
     __init__.py
     errors.py                    # OcrApiError(InfraError), OcrExtractionError(UserError) — imports from libs.errors
@@ -55,7 +55,6 @@ libs/
 call_bot/
   errors.py                      # CallBotError = BaseAppError alias + domain errors (CallError, UnitalkError, etc.)
   dev_hooks.py                   # register_dev_hooks() — dev startup/shutdown on dp (debug only)
-  common/active_pollers.py         # PollerInfo(NamedTuple) + register/unregister/cancel/get_active_pollers + poller_done_callback
   common/constants.py            # BATCH_SIZE, DB_SCHEMA
   models/contact.py              # Contact(BaseModel, frozen)
   models/call_state.py           # ContactState(frozen dataclass) — complete call state per contact (incl. lang)
@@ -66,11 +65,10 @@ call_bot/
   models/ocr.py                  # CallPassportResult(BaseModel) — passport extraction result with error field
   ngrok_tunnel.py                # start_tunnel(), stop_tunnel() — ngrok for dev webhooks
   services/
-    protocols.py                 # CallInitiator, BatchFetcher, CsvImporter, CallHistoryReader, CallPollerEnsurer, CardDataFetcher, PassportRecognizer
+    protocols.py                 # CallInitiator, BatchFetcher, CsvImporter, CardDataFetcher, PassportRecognizer
     batch_service.py             # BatchService(ContactBatchReader) — get_batch(last_contact_id), calc_start_position()
     import_service.py            # ImportService(ContactPhoneChecker, ContactBulkWriter)
     unitalk_service.py           # UnitalkService(httpx.AsyncClient) — direct_call() + get_call_history()
-    call_poller.py               # CallPollerService — background Unitalk history poller + ensure_polling + restore_active_pollers
     trainee_card_service.py      # TraineeCardService — collects CardData from Contact repo + RedisCallState + RedisTraineeSession
     passport_ocr.py              # CallPassportRecognizer — call_bot-specific prompt + Gemini structured extraction
     dev_load.py                  # DevLoadService(ManagerBulkWriter, ManagerBulkDeleter, ContactBulkDeleter) — dev seed/cleanup
@@ -81,13 +79,12 @@ call_bot/
     redis_call_state.py          # RedisCallState — Redis hash for per-contact call lifecycle (trainee:call:{tid})
   providers/
     __init__.py                  # get_all_providers() auto-discovery
-    contact.py                   # ContactProvider (REQUEST: repo + BatchReader/PhoneChecker/BulkWriter/BulkDeleter; APP: ContactByIdReader for poller/webhook)
+    contact.py                   # ContactProvider (REQUEST: repo + BatchReader/PhoneChecker/BulkWriter/BulkDeleter; APP: ContactByIdReader for webhook)
     batch.py                     # BatchProvider (REQUEST: BatchService + BatchFetcher)
     import_.py                   # ImportProvider (REQUEST: ImportService + CsvImporter)
     ocr.py                       # OcrProvider (APP: TextractService, GeminiService, OcrPipeline, CallPassportRecognizer → PassportRecognizer)
     storage.py                   # StorageProvider (APP: BaseStorage for FSM cleanup)
     unitalk.py                   # UnitalkProvider (APP: httpx.AsyncClient + UnitalkService → CallInitiator, CallHistoryReader)
-    call_poller.py               # CallPollerProvider (APP: CallPollerService → CallPollerEnsurer)
     trainee_session.py           # TraineeSessionProvider (APP: RedisTraineeSession)
     call_state.py                # CallStateProvider (APP: RedisCallState)
     trainee_card.py              # TraineeCardProvider (REQUEST: TraineeCardService → CardDataFetcher)
@@ -117,7 +114,6 @@ call_bot/
       templates/                 # Per-handler bilingual templates (_t(ru, uz))
         __init__.py              # Re-exports all template classes
         menu.py                  # MenuTemplates — header, buttons, no_access, use_menu_buttons
-        monitor.py               # MonitorTemplates — poller_list, no_active_pollers, btn_pollers
         upload.py                # UploadTemplates — request_csv, import_result, invalid_file, processing
         clear.py                 # ClearTemplates — cleared
         get_id.py                # GetIdTemplates — enter_manager_id, invalid_manager_id, send_text
@@ -137,7 +133,6 @@ call_bot/
           get_pseudonym.py       # Step 3: pseudonym validation (3–50 chars)
           get_email.py           # Step 4: email validation → transition to password step
           get_password.py        # Step 5: password validation → upsert manager → done
-        monitor.py               # monitor_router: on_pollers (active poller count + elapsed)
         trainee_list.py          # trainee_list_router: list/card/activate/deactivate + FSM cleanup
   templates/                      # (empty — lifecycle texts moved to libs/bot_info.py)
   api/
@@ -159,13 +154,12 @@ tests/
     providers/                   # call_bot provider tests
     templates/                   # bot_description, card templates
     scenarios/                   # multi-step flow E2E tests
-    common/                      # active_pollers
   libs/                          # tests for libs/ source code
     middleware/                   # all middleware tests (error, logging, lang, content_filter, manager_access)
     models/                      # Manager model, enums, protocols
     repositories/                # manager repo (DB)
     providers/                   # InfraProvider, ManagerProvider
     ocr/                         # OCR pipeline tests
-    common/                      # schedule_delete, message_tracker
-    api/                         # Sentry webhook tests
+    common/                      # schedule_delete, message_tracker, telegram_error_handler
+    api/                         # health endpoint tests
 ```

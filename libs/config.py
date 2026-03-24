@@ -67,11 +67,7 @@ class Settings(BaseSettings):
     # Redis (FSM storage + webhook results)
     redis_url: str = ""
 
-    # Sentry error monitoring
-    sentry_dsn: str = ""
-    sentry_webhook_secret: str = ""
-
-    # Error topic for Sentry alerts → Telegram
+    # Error topic for error alerts → Telegram
     error_topic_group_id: int = 0
     error_topic_id: int = 0
 

@@ -30,9 +30,3 @@ class AccessTemplates:
             uz="Бу ботда ёзиш мумкин эмас",
         )
 
-    @staticmethod
-    def start_blocked() -> str:
-        return _t(
-            ru="\u23f3 Дождитесь результата звонка",
-            uz="\u23f3 Qo'ng'iroq natijasini kuting",
-        )

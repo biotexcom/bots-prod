@@ -25,17 +25,16 @@ Every `except` in a handler must follow this matrix:
 | Notify owner? | User continues? | Pattern |
 |---|---|---|
 | No | Yes | `except SpecificError: reply → return` (user error) |
-| Yes | No | Don't catch — `TelegramErrorMiddleware` handles, Sentry captures |
+| Yes | No | Don't catch — `TelegramErrorMiddleware` handles, TelegramErrorHandler sends to Telegram |
 | Yes | Yes | `except SpecificError: reply → logger.error() → return` |
 - **User errors** (`OcrExtractionError`, `WrongPhoneError`, `BatchExhaustedError`) — catch, reply, return. No re-raise
-- **Infra errors** (`OcrApiError`, `SipNotFoundError`, `UnitalkError`) — catch, reply, `logger.error()` (Sentry captures). In regular handlers: also re-raise for middleware
+- **Infra errors** (`OcrApiError`, `SipNotFoundError`, `UnitalkError`) — catch, reply, `logger.error()` (TelegramErrorHandler sends to Telegram). In regular handlers: also re-raise for middleware
 - **Bugs** (`TypeError`, `KeyError`, etc.) — never catch. Middleware handles automatically
-### 3. Sentry error monitoring (CRITICAL)
-`sentry_sdk.init(dsn=settings.sentry_dsn)` in both bot `main.py` and `api_main.py`. Sentry auto-discovers `LoggingIntegration` (captures `logger.exception`/`logger.error` as Sentry events) and `FastApiIntegration`. No manual notification needed — just `logger.exception()` for unexpected errors, `logger.error()` for infra errors that should alert.
-- **TelegramErrorMiddleware** — catches unhandled exceptions, `logger.exception()` → Sentry captures
-- **Poller / webhook errors** — `logger.exception()` → Sentry captures
-- **Card handler infra errors** (SIP_NOT_FOUND, API_DOWN) — `logger.error()` in `on_call_impl()` → Sentry captures
-- **Sentry webhook → Telegram** — `libs/api/routes/sentry.py`: POST /webhook/sentry receives Sentry alerts (HMAC-SHA256 verified), formats as HTML, forwards to Telegram error topic via `Bot.send_message()`. Best-effort: returns 200 even if send fails
+### 3. TelegramErrorHandler (CRITICAL)
+`setup_telegram_error_handler(bot, chat_id, topic_id)` in both `main.py` and `api_main.py` lifespan. Attaches `TelegramErrorHandler(logging.Handler)` to root logger — captures ERROR+ logs, formats as HTML, sends to Telegram error topic. Duplicate suppression, 4000-char limit, fire-and-forget with `_pending` set tracking.
+- **TelegramErrorMiddleware** — catches unhandled exceptions, `logger.exception()` → TelegramErrorHandler sends to Telegram
+- **Webhook errors** — `logger.exception()` → TelegramErrorHandler sends to Telegram
+- **Card handler infra errors** (SIP_NOT_FOUND, API_DOWN) — `logger.error()` → TelegramErrorHandler sends to Telegram
 ### 4. Retry with backoff for ALL external I/O (CRITICAL)
 Every call that leaves the process MUST have retry. No exceptions. Three categories:
 - **Supabase (repos)** — `@stamina.retry(on=(httpx.ConnectError, httpx.TimeoutException), attempts=3, timeout=10)` on every repo method
@@ -52,7 +51,3 @@ When a primary data source or service is unavailable, fall back to an alternativ
 - **`logger.exception()` for unexpected errors** — includes full traceback automatically
 ### 7. Async error safety
 Never fire-and-forget `asyncio.create_task()`. Unhandled exceptions in tasks are silently lost. Always `await` the task or attach `add_done_callback` to handle errors.
-### 8. Background poller error handling
-Poller runs outside middleware scope. Errors in `get_call_history()` → `logger.exception()` + `continue` (keep polling, Sentry captures). Errors in `store_result()` → retried by `@stamina.retry`. `CancelledError` → re-raised cleanly (task ends)
-- Poller exits by timeout after `_MAX_POLL_DURATION` (600s) — logs `poll_timeout`, writes FAIL, returns
-- Poller checks Redis (`has_result()`) before each `get_call_history()` call — if webhook delivered, logs `poll_webhook_delivered`, returns
