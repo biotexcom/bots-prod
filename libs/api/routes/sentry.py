@@ -78,7 +78,8 @@ async def handle_sentry_alert(
 ) -> Response:
     """Receive Sentry alert and forward to Telegram error topic."""
     resource = request.headers.get("Sentry-Hook-Resource", "")
-    logger.info("sentry_webhook_received", action=alert.action, resource=resource)
+    body = await request.body()
+    logger.info("sentry_webhook_received", action=alert.action, resource=resource, raw_body=body.decode()[:500])
     if alert.action != "triggered":
         return Response(status_code=200)
 
