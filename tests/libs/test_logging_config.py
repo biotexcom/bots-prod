@@ -11,29 +11,31 @@ from libs.logging_config import setup_logging
 class TestSetupLogging:
     """Tests for the setup_logging function."""
 
-    def test_json_mode_configures_json_renderer(self) -> None:
-        setup_logging(json_logs=True)
-        config = structlog.get_config()
-        processor_types = [type(p) for p in config["processors"]]
-        assert structlog.processors.JSONRenderer in processor_types
-
-    def test_dev_mode_configures_console_renderer(self) -> None:
+    def test_routes_through_stdlib(self) -> None:
         setup_logging(json_logs=False)
         config = structlog.get_config()
-        processor_types = [type(p) for p in config["processors"]]
-        assert structlog.dev.ConsoleRenderer in processor_types
+        assert config["logger_factory"].__class__ is structlog.stdlib.LoggerFactory
+        assert config["wrapper_class"] is structlog.stdlib.BoundLogger
 
-    def test_json_mode_excludes_console_renderer(self) -> None:
-        setup_logging(json_logs=True)
-        config = structlog.get_config()
-        processor_types = [type(p) for p in config["processors"]]
-        assert structlog.dev.ConsoleRenderer not in processor_types
-
-    def test_dev_mode_excludes_json_renderer(self) -> None:
+    def test_root_handler_writes_to_stderr(self) -> None:
         setup_logging(json_logs=False)
-        config = structlog.get_config()
-        processor_types = [type(p) for p in config["processors"]]
-        assert structlog.processors.JSONRenderer not in processor_types
+        root = logging.getLogger()
+        stream_handlers = [
+            h for h in root.handlers
+            if isinstance(h, logging.StreamHandler) and h.stream is sys.stderr
+        ]
+        assert len(stream_handlers) >= 1
+
+    def test_root_handler_has_processor_formatter(self) -> None:
+        setup_logging(json_logs=False)
+        root = logging.getLogger()
+        stream_handlers = [
+            h for h in root.handlers if isinstance(h, logging.StreamHandler)
+        ]
+        assert any(
+            isinstance(h.formatter, structlog.stdlib.ProcessorFormatter)
+            for h in stream_handlers
+        )
 
     def test_merge_contextvars_is_first_processor(self) -> None:
         setup_logging(json_logs=False)
@@ -63,6 +65,12 @@ class TestSetupLogging:
         processor_types = [type(p) for p in config["processors"]]
         assert structlog.processors.ExceptionRenderer in processor_types
 
+    def test_last_processor_wraps_for_formatter(self) -> None:
+        setup_logging(json_logs=False)
+        config = structlog.get_config()
+        last = config["processors"][-1]
+        assert last is structlog.stdlib.ProcessorFormatter.wrap_for_formatter
+
     def test_noisy_loggers_suppressed(self) -> None:
         setup_logging(json_logs=False)
         assert logging.getLogger("httpx").level == logging.WARNING
@@ -74,33 +82,10 @@ class TestSetupLogging:
         config = structlog.get_config()
         assert config["cache_logger_on_first_use"] is True
 
-    def test_logger_factory_is_print_logger_to_stderr(self) -> None:
-        setup_logging(json_logs=False)
-        config = structlog.get_config()
-        factory = config["logger_factory"]
-        assert isinstance(factory, structlog.PrintLoggerFactory)
-        logger = factory()
-        assert logger._file is sys.stderr
-
-    def test_wrapper_class_filters_below_info(self) -> None:
-        setup_logging(json_logs=False)
-        config = structlog.get_config()
-        wrapper_class = config["wrapper_class"]
-        # make_filtering_bound_logger(INFO) creates a class that filters DEBUG
-        expected = structlog.make_filtering_bound_logger(logging.INFO)
-        assert wrapper_class is expected
-
-    def test_renderer_is_last_processor(self) -> None:
-        setup_logging(json_logs=True)
-        config = structlog.get_config()
-        last = config["processors"][-1]
-        assert isinstance(last, structlog.processors.JSONRenderer)
-
-        setup_logging(json_logs=False)
-        config = structlog.get_config()
-        last = config["processors"][-1]
-        assert isinstance(last, structlog.dev.ConsoleRenderer)
-
     def test_custom_noisy_loggers_suppressed(self) -> None:
         setup_logging(json_logs=False, noisy_loggers=("my.noisy.lib",))
         assert logging.getLogger("my.noisy.lib").level == logging.WARNING
+
+    def test_root_level_is_info(self) -> None:
+        setup_logging(json_logs=False)
+        assert logging.getLogger().level == logging.INFO

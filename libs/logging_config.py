@@ -1,6 +1,7 @@
 """structlog configuration — shared across all bots."""
 
 import logging
+import logging.config
 import sys
 
 import structlog
@@ -13,12 +14,17 @@ def setup_logging(
     json_logs: bool,
     noisy_loggers: tuple[str, ...] = _DEFAULT_NOISY,
 ) -> None:
-    """Configure structlog and suppress noisy stdlib loggers.
+    """Configure structlog over stdlib logging.
+
+    structlog → stdlib logging → handlers (stderr + TelegramErrorHandler).
+    This ensures any handler on root logger (e.g. TelegramErrorHandler)
+    receives all structlog events.
 
     Args:
         json_logs: True for JSON output (production), False for console (dev).
         noisy_loggers: Logger names to set to WARNING level.
     """
+    # Processors shared between structlog and stdlib formatter
     shared_processors: list[structlog.types.Processor] = [
         structlog.contextvars.merge_contextvars,
         structlog.stdlib.add_log_level,
@@ -32,11 +38,32 @@ def setup_logging(
     else:
         renderer = structlog.dev.ConsoleRenderer()
 
+    # Configure stdlib logging with ProcessorFormatter
+    formatter = structlog.stdlib.ProcessorFormatter(
+        processors=[
+            structlog.stdlib.ProcessorFormatter.remove_processors_meta,
+            renderer,
+        ],
+        foreign_pre_chain=shared_processors,
+    )
+
+    handler = logging.StreamHandler(sys.stderr)
+    handler.setFormatter(formatter)
+
+    root = logging.getLogger()
+    root.handlers.clear()
+    root.addHandler(handler)
+    root.setLevel(logging.INFO)
+
+    # Configure structlog to route through stdlib logging
     structlog.configure(
-        processors=[*shared_processors, renderer],
-        wrapper_class=structlog.make_filtering_bound_logger(logging.INFO),
+        processors=[
+            *shared_processors,
+            structlog.stdlib.ProcessorFormatter.wrap_for_formatter,
+        ],
+        wrapper_class=structlog.stdlib.BoundLogger,
         context_class=dict,
-        logger_factory=structlog.PrintLoggerFactory(file=sys.stderr),
+        logger_factory=structlog.stdlib.LoggerFactory(),
         cache_logger_on_first_use=True,
     )
 
