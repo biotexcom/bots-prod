@@ -3,5 +3,5 @@
         dns duckdns {env.DUCKDNS_API_TOKEN}
     }
 
-    reverse_proxy webhook:8080
+    reverse_proxy api:8080
 }

@@ -42,11 +42,11 @@ services:
       - web
 
   # -----------------------------------------
-  # Webhook — FastAPI (Unitalk CALL_END)
+  # API — FastAPI (shared routes + Unitalk webhook)
   # -----------------------------------------
-  webhook:
+  api:
     image: ghcr.io/biotexcom/bots-prod:latest
-    command: ["uvicorn", "call_bot.api.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8080"]
+    command: ["uvicorn", "api_main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8080"]
     restart: unless-stopped
     stop_signal: SIGTERM
     read_only: true
@@ -107,7 +107,7 @@ services:
       DOMAIN: ${DOMAIN}
       DUCKDNS_API_TOKEN: ${DUCKDNS_API_TOKEN}
     depends_on:
-      webhook:
+      api:
         condition: service_healthy
         required: false
     healthcheck:

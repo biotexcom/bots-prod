@@ -13,6 +13,7 @@
 #   ERROR_TOPIC_ID                      — error notifications (mapped to CALL__ERROR_TOPIC_ID)
 #   REDIS_URL                           — Upstash Redis
 #   SENTRY_DSN                          — Sentry error monitoring
+#   SENTRY_WEBHOOK_SECRET               — Sentry webhook signature
 #   UNITALK_API_URL, UNITALK_API_TOKEN  — telephony
 #   UNITALK_WEBHOOK_SECRET, SIP_LINE    — telephony
 #   AWS_TEXTRACT_ACCESS_KEY_ID          — OCR
@@ -119,9 +120,11 @@ jobs:
             SUPABASE_KEY=${{ secrets.SUPABASE_KEY }}
             REDIS_URL=${{ secrets.REDIS_URL }}
             SENTRY_DSN=${{ secrets.SENTRY_DSN }}
+            SENTRY_WEBHOOK_SECRET=${{ secrets.SENTRY_WEBHOOK_SECRET }}
+            ERROR_TOPIC_GROUP_ID=${{ secrets.OWNER_GROUP_ID }}
+            ERROR_TOPIC_ID=${{ secrets.ERROR_TOPIC_ID }}
             CALL__TOPIC_GROUP_ID=${{ secrets.OWNER_GROUP_ID }}
             CALL__TOPIC_THREAD_ID=${{ secrets.OWNER_THREAD_ID }}
-            CALL__ERROR_TOPIC_ID=${{ secrets.ERROR_TOPIC_ID }}
             CALL__UNITALK_API_URL=${{ secrets.UNITALK_API_URL }}
             CALL__UNITALK_API_TOKEN=${{ secrets.UNITALK_API_TOKEN }}
             CALL__UNITALK_WEBHOOK_SECRET=${{ secrets.UNITALK_WEBHOOK_SECRET }}
@@ -137,7 +140,7 @@ jobs:
 
             # Login to GHCR and pull images
             echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-            docker compose pull bot webhook
+            docker compose pull bot api
             docker logout ghcr.io
             docker compose pull caddy
 
@@ -159,17 +162,17 @@ jobs:
           script: |
             cd /opt/bots-prod
 
-            # Wait for webhook container to become healthy (max 60s)
+            # Wait for api container to become healthy (max 60s)
             for i in $(seq 1 12); do
-              STATUS=$(docker compose ps webhook --format '{{.Health}}' 2>/dev/null || echo "unknown")
+              STATUS=$(docker compose ps api --format '{{.Health}}' 2>/dev/null || echo "unknown")
               if [ "$STATUS" = "healthy" ]; then
-                echo "Webhook is healthy"
+                echo "API is healthy"
                 exit 0
               fi
-              echo "Waiting for webhook... ($i/12, status: $STATUS)"
+              echo "Waiting for api... ($i/12, status: $STATUS)"
               sleep 5
             done
 
-            echo "ERROR: Webhook did not become healthy within 60s"
-            docker compose logs webhook --tail 50
+            echo "ERROR: API did not become healthy within 60s"
+            docker compose logs api --tail 50
             exit 1
