@@ -18,7 +18,9 @@ class _SentryEvent(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     title: str = ""
+    message: str = ""
     web_url: str = ""
+    url: str = ""
     project_name: str = ""
 
 
@@ -39,13 +41,15 @@ class SentryAlert(BaseModel):
 def _format_alert(alert: SentryAlert) -> str:
     """Format Sentry alert as Telegram HTML message."""
     event = alert.data.event
-    parts = [f"<b>{event.title or 'Sentry Alert'}</b>"]
+    heading = event.title or event.message or "Sentry Alert"
+    parts = [f"<b>{heading}</b>"]
     if alert.data.triggered_rule:
         parts.append(f"Rule: {alert.data.triggered_rule}")
     if event.project_name:
         parts.append(f"Project: {event.project_name}")
-    if event.web_url:
-        parts.append(f'<a href="{event.web_url}">Open in Sentry</a>')
+    link = event.web_url or event.url
+    if link:
+        parts.append(f'<a href="{link}">Open in Sentry</a>')
     return "\n".join(parts)
 
 
@@ -78,8 +82,7 @@ async def handle_sentry_alert(
 ) -> Response:
     """Receive Sentry alert and forward to Telegram error topic."""
     resource = request.headers.get("Sentry-Hook-Resource", "")
-    body = await request.body()
-    logger.info("sentry_webhook_received", action=alert.action, resource=resource, raw_body=body.decode()[:500])
+    logger.info("sentry_webhook_received", action=alert.action, resource=resource)
     if alert.action != "triggered":
         return Response(status_code=200)
 
