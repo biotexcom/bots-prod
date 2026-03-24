@@ -1,4 +1,7 @@
-"""FastAPI webhook service — app factory + lifespan."""
+"""Shared API entry point — FastAPI app factory.
+
+Run: uvicorn api_main:create_app --factory --host 0.0.0.0 --port 8080
+"""
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -11,11 +14,12 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from call_bot.api.routes import health, unitalk
+from call_bot.api.routes import unitalk
 from call_bot.providers.call_state import CallStateProvider
 from call_bot.providers.contact import ContactProvider
 from call_bot.providers.trainee_card import TraineeCardProvider
 from call_bot.providers.trainee_session import TraineeSessionProvider
+from libs.api.routes import health, sentry
 from libs.config import get_settings
 from libs.logging_config import setup_logging
 from libs.providers import get_libs_providers
@@ -45,7 +49,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 def create_app() -> FastAPI:
-    """App factory for ``uvicorn call_bot.api.main:create_app --factory``."""
+    """App factory for ``uvicorn api_main:create_app --factory``."""
     settings = get_settings()
     setup_logging(json_logs=not settings.debug)
     if settings.sentry_dsn:
@@ -57,8 +61,13 @@ def create_app() -> FastAPI:
 
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None)
     app.state.settings = settings
-    app.include_router(unitalk.router)
+
+    # Shared routes
     app.include_router(health.router)
+    app.include_router(sentry.router)
+
+    # Call-bot domain routes
+    app.include_router(unitalk.router)
 
     @app.exception_handler(RequestValidationError)
     async def on_validation_error(

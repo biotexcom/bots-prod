@@ -8,7 +8,8 @@ from dishka.integrations.fastapi import setup_dishka
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from call_bot.api.routes import health, unitalk
+from call_bot.api.routes import unitalk
+from libs.api.routes import health
 from call_bot.models.call_state import ContactState
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
