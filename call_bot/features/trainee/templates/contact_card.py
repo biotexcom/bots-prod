@@ -35,7 +35,7 @@ class ContactCardTemplates:
     ) -> str:
         header = _t(ru=_CARD_HEADER_RU, uz=_CARD_HEADER_UZ)
         lines: list[str] = [header]
-        lines.append(f"\U0001f4de {phone}")
+        lines.append(f"\U0001f4de <code>{phone}</code>")
         if name is not None:
             lines.append(f"\U0001f464 {name}")
         if city is not None:
