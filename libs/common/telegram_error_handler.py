@@ -49,18 +49,35 @@ class TelegramErrorHandler(logging.Handler):
     def _format_record(record: logging.LogRecord) -> str:
         ts = datetime.now(tz=UTC).strftime("%H:%M:%S")
         loc = f"{record.filename}:{record.lineno}"
+
+        # structlog via wrap_for_formatter stores event_dict as record.msg
+        if isinstance(record.msg, dict):
+            event_dict: dict[str, object] = record.msg
+            event = str(event_dict.get("event", ""))
+            skip = {"event", "level", "timestamp"}
+            ctx = {k: v for k, v in event_dict.items() if k not in skip}
+            ctx_str = "\n".join(f"{k}={v}" for k, v in ctx.items())
+            body = f"{event}\n{ctx_str}" if ctx_str else event
+        else:
+            body = record.getMessage()
+
         parts = [
             f"<b>{record.levelname}</b> {ts}",
             f"<code>{loc}</code>",
-            f"<code>{record.getMessage()}</code>",
+            f"<code>{_escape_html(body)}</code>",
         ]
         if record.exc_info and record.exc_info[0] is not None:
             tb = "".join(traceback.format_exception(*record.exc_info))
             if len(tb) > 2000:
                 tb = tb[:1000] + "\n...\n" + tb[-1000:]
-            parts.append(f"<pre>{tb}</pre>")
+            parts.append(f"<pre>{_escape_html(tb)}</pre>")
         msg = "\n".join(parts)
         return msg[:4000] if len(msg) > 4000 else msg
+
+
+def _escape_html(text: str) -> str:
+    """Escape HTML special chars for Telegram."""
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
 def setup_telegram_error_handler(
