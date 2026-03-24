@@ -35,10 +35,9 @@ services:
         reservations:
           memory: 128M
     logging:
-      driver: json-file
+      driver: journald
       options:
-        max-size: "10m"
-        max-file: "5"
+        tag: "bots-polling"
     networks:
       - web
 
@@ -75,10 +74,9 @@ services:
         reservations:
           memory: 128M
     logging:
-      driver: json-file
+      driver: journald
       options:
-        max-size: "10m"
-        max-file: "5"
+        tag: "bots-api"
     networks:
       - web
 
@@ -125,10 +123,9 @@ services:
         reservations:
           memory: 32M
     logging:
-      driver: json-file
+      driver: journald
       options:
-        max-size: "5m"
-        max-file: "3"
+        tag: "bots-caddy"
     networks:
       - web
 
