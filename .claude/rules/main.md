@@ -18,8 +18,9 @@
 - Trainee: `restore_active_pollers` at startup
 - Dev: redis flush + seed at startup, cleanup + flush at shutdown (on dp, not sub-router)
 ## Webhook API (separate process)
-- Webhook API is a separate FastAPI process: `call_bot/api/main.py`
-- Run via `uvicorn call_bot.api.main:create_app --factory`
+- Webhook API is a separate FastAPI process: `api_main.py` (root level, shared for all bots)
+- Run via `uvicorn api_main:create_app --factory`
+- Shared routes (health, sentry webhook) in `libs/api/routes/`; domain routes (unitalk) stay in `call_bot/api/routes/`
 - Bot process does polling only — no webhook server
 - Both share Redis + Supabase via separate connections
 ## Non-Dishka components

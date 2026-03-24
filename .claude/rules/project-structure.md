@@ -2,6 +2,7 @@
 File map for the codebase. Update when adding new modules.
 ```
 main.py                          # Entry point: create_dp() + polling (webhook API is separate process)
+api_main.py                      # Shared FastAPI entry point — uvicorn api_main:create_app --factory
 libs/
   errors.py                      # BaseAppError → UserError / InfraError — shared base hierarchy
   logging_config.py              # setup_logging(json_logs, noisy_loggers) — structlog config
@@ -12,6 +13,12 @@ libs/
     __init__.py
     schedule_delete.py           # fire-and-forget message deletion
     message_tracker.py           # FSMMessageTracker — bulk + named message ID tracking
+  api/                           # Shared API routes (FastAPI)
+    __init__.py
+    routes/
+      __init__.py
+      health.py                  # GET /health — liveness probe
+      sentry.py                  # POST /webhook/sentry — Sentry alert → Telegram error topic
   ocr/                           # OCR toolkit — generic for all bots
     __init__.py
     errors.py                    # OcrApiError(InfraError), OcrExtractionError(UserError) — imports from libs.errors
@@ -135,11 +142,9 @@ call_bot/
   templates/                      # (empty — lifecycle texts moved to libs/bot_info.py)
   api/
     __init__.py
-    main.py                      # create_app() factory + lifespan + Dishka container — run via uvicorn --factory
     routes/
       __init__.py
       unitalk.py                 # POST /webhook/unitalk — CALL_END handler (DishkaRoute, _verify_secret, _parse_meta)
-      health.py                  # GET /health — liveness probe
 tests/
   conftest.py                    # shared: env loading, stamina, supabase, cleanup, test data helpers
   strategies.py                  # shared: Hypothesis strategies for property-based tests
@@ -162,4 +167,5 @@ tests/
     providers/                   # InfraProvider, ManagerProvider
     ocr/                         # OCR pipeline tests
     common/                      # schedule_delete, message_tracker
+    api/                         # Sentry webhook tests
 ```

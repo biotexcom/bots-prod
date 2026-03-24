@@ -31,10 +31,11 @@ Every `except` in a handler must follow this matrix:
 - **Infra errors** (`OcrApiError`, `SipNotFoundError`, `UnitalkError`) — catch, reply, `logger.error()` (Sentry captures). In regular handlers: also re-raise for middleware
 - **Bugs** (`TypeError`, `KeyError`, etc.) — never catch. Middleware handles automatically
 ### 3. Sentry error monitoring (CRITICAL)
-`sentry_sdk.init(dsn=settings.sentry_dsn)` in both bot `main.py` and `call_bot/api/main.py`. Sentry auto-discovers `LoggingIntegration` (captures `logger.exception`/`logger.error` as Sentry events) and `FastApiIntegration`. No manual notification needed — just `logger.exception()` for unexpected errors, `logger.error()` for infra errors that should alert.
+`sentry_sdk.init(dsn=settings.sentry_dsn)` in both bot `main.py` and `api_main.py`. Sentry auto-discovers `LoggingIntegration` (captures `logger.exception`/`logger.error` as Sentry events) and `FastApiIntegration`. No manual notification needed — just `logger.exception()` for unexpected errors, `logger.error()` for infra errors that should alert.
 - **TelegramErrorMiddleware** — catches unhandled exceptions, `logger.exception()` → Sentry captures
 - **Poller / webhook errors** — `logger.exception()` → Sentry captures
 - **Card handler infra errors** (SIP_NOT_FOUND, API_DOWN) — `logger.error()` in `on_call_impl()` → Sentry captures
+- **Sentry webhook → Telegram** — `libs/api/routes/sentry.py`: POST /webhook/sentry receives Sentry alerts (HMAC-SHA256 verified), formats as HTML, forwards to Telegram error topic via `Bot.send_message()`. Best-effort: returns 200 even if send fails
 ### 4. Retry with backoff for ALL external I/O (CRITICAL)
 Every call that leaves the process MUST have retry. No exceptions. Three categories:
 - **Supabase (repos)** — `@stamina.retry(on=(httpx.ConnectError, httpx.TimeoutException), attempts=3, timeout=10)` on every repo method
