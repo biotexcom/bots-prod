@@ -19,11 +19,6 @@ class CallBotConfig(BaseModel):
     # Topic (group thread for admin commands)
     topic_group_id: int | None = None
     topic_thread_id: int | None = None
-    error_topic_id: int | None = None
-
-    # Sentry alert webhook (used by future Sentry → Telegram forwarding route)
-    sentry_webhook_secret: str = ""
-
     # Unitalk telephony API
     unitalk_api_url: str = ""
     unitalk_api_token: str = ""
@@ -74,6 +69,11 @@ class Settings(BaseSettings):
 
     # Sentry error monitoring
     sentry_dsn: str = ""
+    sentry_webhook_secret: str = ""
+
+    # Error topic for Sentry alerts → Telegram
+    error_topic_group_id: int = 0
+    error_topic_id: int = 0
 
     # Call-bot domain config
     call: CallBotConfig = CallBotConfig()

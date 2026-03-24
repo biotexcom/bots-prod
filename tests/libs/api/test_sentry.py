@@ -182,7 +182,9 @@ class TestFormatAlert:
     def test_format_fallback_title(self) -> None:
         from libs.api.routes.sentry import SentryAlert, _format_alert
 
-        alert = SentryAlert(action="triggered", data={"event": {}, "triggered_rule": ""})
+        alert = SentryAlert(
+            action="triggered", data={"event": {}, "triggered_rule": ""},
+        )
         text = _format_alert(alert)
         assert "<b>Sentry Alert</b>" in text
 
