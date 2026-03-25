@@ -31,6 +31,16 @@ class TestT:
         # ContextVar default is "ru" — no set() needed
         assert _t(ru="Privet", uz="Salom") == "Privet"
 
+    def test_returns_ru_when_uz_not_provided(self) -> None:
+        assert _t(ru="Привет") == "Привет"
+
+    def test_returns_ru_when_uz_not_provided_and_lang_uz(self) -> None:
+        token = _lang_var.set("uz")
+        try:
+            assert _t(ru="Привет") == "Привет"
+        finally:
+            _lang_var.reset(token)
+
 
 class TestPluralRu:
     @pytest.mark.parametrize(

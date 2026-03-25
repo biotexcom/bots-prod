@@ -5,8 +5,10 @@ from contextvars import ContextVar
 _lang_var: ContextVar[str] = ContextVar("lang", default="ru")
 
 
-def _t(ru: str, uz: str) -> str:
-    """Pick language by current ContextVar value."""
+def _t(ru: str, uz: str | None = None) -> str:
+    """Pick language by current ContextVar value. If uz not provided, returns ru."""
+    if uz is None:
+        return ru
     return ru if _lang_var.get() == "ru" else uz
 
 
