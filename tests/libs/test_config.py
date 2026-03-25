@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from libs.config import CallBotConfig, Settings, get_settings
+from libs.config import CallBotConfig, Settings, VisaBotConfig, get_settings
 
 
 def _env_vars(monkeypatch: pytest.MonkeyPatch, **overrides: str) -> None:
@@ -179,3 +179,30 @@ class TestProdConfigValidation:
         )
         s = Settings(_env_file=None)  # type: ignore[call-arg]
         assert s.redis_url == "redis://localhost"
+
+
+class TestVisaBotConfig:
+    def test_defaults_all_none(self) -> None:
+        cfg = VisaBotConfig()
+        assert cfg.topic_group_id is None
+        assert cfg.topic_thread_id is None
+
+    def test_frozen(self) -> None:
+        cfg = VisaBotConfig()
+        with pytest.raises(ValidationError):
+            cfg.topic_group_id = 123
+
+    def test_settings_visa_nested(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        _env_vars(
+            monkeypatch,
+            **{"VISA__TOPIC_GROUP_ID": "-100999", "VISA__TOPIC_THREAD_ID": "7"},
+        )
+        s = Settings(_env_file=None)  # type: ignore[call-arg]
+        assert s.visa.topic_group_id == -100999
+        assert s.visa.topic_thread_id == 7
+
+    def test_settings_visa_defaults(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        _env_vars(monkeypatch)
+        s = Settings(_env_file=None)  # type: ignore[call-arg]
+        assert s.visa.topic_group_id is None
+        assert s.visa.topic_thread_id is None

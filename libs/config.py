@@ -43,6 +43,15 @@ class CallBotConfig(BaseModel):
     aws_textract_region_name: str = "us-east-1"
 
 
+class VisaBotConfig(BaseModel):
+    """Visa-bot domain settings (env prefix: VISA__)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    topic_group_id: int | None = None
+    topic_thread_id: int | None = None
+
+
 class Settings(BaseSettings):
     """Application settings loaded from environment variables."""
 
@@ -73,6 +82,9 @@ class Settings(BaseSettings):
 
     # Call-bot domain config
     call: CallBotConfig = CallBotConfig()
+
+    # Visa-bot domain config
+    visa: VisaBotConfig = VisaBotConfig()
 
     @model_validator(mode="after")
     def _check_prod_required(self) -> Self:
