@@ -140,6 +140,21 @@ call_bot/
     routes/
       __init__.py
       unitalk.py                 # POST /webhook/unitalk — CALL_END handler (DishkaRoute, _verify_secret, _parse_meta)
+visa_bot/
+  __init__.py                        # Package marker
+  errors.py                          # VisaBotError = BaseAppError alias + GirlNotFoundError
+  common/
+    __init__.py
+    constants.py                     # DB_SCHEMA = "visa_bot"
+    date_utils.py                    # parse_date, format_date_ru, today_for_country
+  models/
+    __init__.py
+    enums.py                         # Country, GirlStatus, FinishReason, ExtensionType, StaySource, ProgramStatus
+    girl.py                          # Girl(BaseModel, frozen) — visa_bot.girls
+    passport.py                      # Passport(BaseModel, frozen) — visa_bot.passports
+    stay.py                          # Stay(BaseModel, frozen) — visa_bot.stays
+    extension.py                     # Extension(BaseModel, frozen) — visa_bot.extensions
+    program.py                       # Program(BaseModel, frozen) — visa_bot.programs
 tests/
   conftest.py                    # shared: env loading, stamina, supabase, cleanup, test data helpers
   strategies.py                  # shared: Hypothesis strategies for property-based tests
@@ -162,4 +177,9 @@ tests/
     ocr/                         # OCR pipeline tests
     common/                      # schedule_delete, message_tracker, telegram_error_handler
     api/                         # health endpoint tests
+  visa_bot/                        # tests for visa_bot/ source code
+    conftest.py                    # visa_bot fixtures
+    test_errors.py                 # error hierarchy tests
+    models/                        # enum + model tests
+    common/                        # date_utils tests
 ```

@@ -2,8 +2,8 @@
 
 from uuid import UUID
 
-from visa_bot.errors import GirlNotFoundError, VisaBotError
 from libs.errors import BaseAppError
+from visa_bot.errors import GirlNotFoundError, VisaBotError
 
 
 class TestVisaBotError:

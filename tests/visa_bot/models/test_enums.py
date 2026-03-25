@@ -25,13 +25,13 @@ class TestCountry:
 
 class TestGirlStatus:
     def test_values_match_db_check(self) -> None:
-        """Enum values must match DB CHECK (status IN ('active', 'archived', 'paused'))."""
+        """DB CHECK (status IN ('active', 'archived', 'paused'))."""
         assert {str(s) for s in GirlStatus} == {"active", "archived", "paused"}
 
 
 class TestFinishReason:
     def test_values_match_db_check(self) -> None:
-        """Enum values must match DB CHECK (finish_reason IN ('completed', 'blacklisted', 'paused'))."""
+        """DB CHECK (finish_reason IN ('completed', 'blacklisted', 'paused'))."""
         assert {str(r) for r in FinishReason} == {"completed", "blacklisted", "paused"}
 
 
