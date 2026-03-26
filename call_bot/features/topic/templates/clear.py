@@ -11,4 +11,4 @@ class ClearTemplates:
 
     @staticmethod
     def cleared() -> str:
-        return _t(ru="✅ Очищено", uz="✅ Tozalandi")
+        return _t(ru="✅ Очищено")

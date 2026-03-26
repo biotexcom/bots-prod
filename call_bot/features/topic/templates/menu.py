@@ -1,4 +1,4 @@
-"""Menu templates — header, buttons, access."""
+"""Menu templates — header and buttons."""
 
 from dataclasses import dataclass
 
@@ -7,35 +7,24 @@ from libs.i18n import _t
 
 @dataclass(frozen=True, slots=True)
 class MenuTemplates:
-    """Menu header, buttons, and access messages."""
+    """Menu header and button labels."""
 
     @staticmethod
     def menu_header() -> str:
-        return _t(ru="Панель управления", uz="Boshqaruv paneli")
-
-    @staticmethod
-    def no_access() -> str:
-        return _t(ru="У вас нет доступа", uz="Sizda ruxsat yo'q")
-
-    @staticmethod
-    def use_menu_buttons() -> str:
-        return _t(
-            ru="Используйте кнопки меню",
-            uz="Menyu tugmalaridan foydalaning",
-        )
+        return _t(ru="Панель управления")
 
     @staticmethod
     def btn_upload() -> str:
-        return _t(ru="📤 Загрузить CSV", uz="📤 CSV yuklash")
+        return _t(ru="📤 Загрузить CSV")
 
     @staticmethod
     def btn_clear() -> str:
-        return _t(ru="🗑 Очистить", uz="🗑 Tozalash")
+        return _t(ru="🗑 Очистить")
 
     @staticmethod
     def btn_add_manager() -> str:
-        return _t(ru="➕ Добавить менеджера", uz="➕ Menejer qo'shish")
+        return _t(ru="➕ Добавить менеджера")
 
     @staticmethod
     def btn_managers() -> str:
-        return _t(ru="👥 Менеджеры", uz="👥 Menejerlar")
+        return _t(ru="👥 Менеджеры")

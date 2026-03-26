@@ -22,12 +22,6 @@ class TestMenuTemplates:
     def test_menu_header(self) -> None:
         assert isinstance(MenuTemplates.menu_header(), str)
 
-    def test_no_access(self) -> None:
-        assert isinstance(MenuTemplates.no_access(), str)
-
-    def test_use_menu_buttons(self) -> None:
-        assert isinstance(MenuTemplates.use_menu_buttons(), str)
-
     def test_btn_upload(self) -> None:
         assert len(MenuTemplates.btn_upload()) > 0
 

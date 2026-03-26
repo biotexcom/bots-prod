@@ -6,31 +6,12 @@ from aiogram import Dispatcher
 from aiogram.exceptions import TelegramAPIError
 from aiogram.fsm.storage.memory import MemoryStorage
 
-_SETUP_BOT_INFO = "call_bot.features.topic.setup_bot_info"
 _PROVIDE_MENU = "call_bot.features.topic.provide_menu"
 
 
 class TestTopicStartup:
-    async def test_calls_setup_bot_info(self) -> None:
-        with (
-            patch(_SETUP_BOT_INFO, new_callable=AsyncMock) as mock_info,
-            patch(_PROVIDE_MENU, new_callable=AsyncMock, return_value=42),
-        ):
-            from call_bot.features.topic import setup
-
-            router = setup()
-            dp = Dispatcher(storage=MemoryStorage())
-            dp.include_router(router)
-            bot = AsyncMock()
-            await dp.emit_startup(bot=bot)
-            mock_info.assert_awaited_once()
-            assert mock_info.call_args[0][0] is bot
-
     async def test_calls_provide_menu(self) -> None:
-        with (
-            patch(_SETUP_BOT_INFO, new_callable=AsyncMock),
-            patch(_PROVIDE_MENU, new_callable=AsyncMock, return_value=42) as mock_menu,
-        ):
+        with patch(_PROVIDE_MENU, new_callable=AsyncMock, return_value=42) as mock_menu:
             from call_bot.features.topic import setup
 
             router = setup()
@@ -45,10 +26,7 @@ class TestTopicShutdown:
         from libs.config import get_settings
 
         settings = get_settings()
-        with (
-            patch(_SETUP_BOT_INFO, new_callable=AsyncMock),
-            patch(_PROVIDE_MENU, new_callable=AsyncMock, return_value=42),
-        ):
+        with patch(_PROVIDE_MENU, new_callable=AsyncMock, return_value=42):
             from call_bot.features.topic import setup
 
             router = setup()
@@ -63,10 +41,7 @@ class TestTopicShutdown:
             )
 
     async def test_shutdown_suppresses_telegram_error(self) -> None:
-        with (
-            patch(_SETUP_BOT_INFO, new_callable=AsyncMock),
-            patch(_PROVIDE_MENU, new_callable=AsyncMock, return_value=42),
-        ):
+        with patch(_PROVIDE_MENU, new_callable=AsyncMock, return_value=42):
             from call_bot.features.topic import setup
 
             router = setup()
@@ -81,10 +56,7 @@ class TestTopicShutdown:
             await dp.emit_shutdown(bot=bot)  # should not raise
 
     async def test_shutdown_skips_when_no_menu(self) -> None:
-        with (
-            patch(_SETUP_BOT_INFO, new_callable=AsyncMock),
-            patch(_PROVIDE_MENU, new_callable=AsyncMock, return_value=None),
-        ):
+        with patch(_PROVIDE_MENU, new_callable=AsyncMock, return_value=None):
             from call_bot.features.topic import setup
 
             router = setup()

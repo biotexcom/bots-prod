@@ -11,28 +11,16 @@ class GetSipTemplates:
 
     @staticmethod
     def ask_sip() -> str:
-        return _t(
-            ru="Введите SIP-номер стажёра (только цифры)",
-            uz="Stajyor SIP raqamini kiriting (faqat raqamlar)",
-        )
+        return _t(ru="Введите SIP-номер стажёра (только цифры)")
 
     @staticmethod
     def invalid_sip() -> str:
-        return _t(
-            ru="⚠️ SIP должен содержать от 3 до 10 цифр",
-            uz="⚠️ SIP 3 dan 10 gacha raqam bo'lishi kerak",
-        )
+        return _t(ru="⚠️ SIP должен содержать от 3 до 10 цифр")
 
     @staticmethod
     def trainee_saved() -> str:
-        return _t(
-            ru="✅ Стажёр сохранён",
-            uz="✅ Stajyor saqlandi",
-        )
+        return _t(ru="✅ Стажёр сохранён")
 
     @staticmethod
     def send_text() -> str:
-        return _t(
-            ru="Введите текст",
-            uz="Matn kiriting",
-        )
+        return _t(ru="Введите текст")

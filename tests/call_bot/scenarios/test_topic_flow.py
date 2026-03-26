@@ -323,7 +323,7 @@ class TestTopicClearFlow:
 
             # Callback answered with popup
             answers = bot.get_callback_answers()
-            assert any("Очищено" in a.data.get("text", "") for a in answers)
+            assert any("Сообщения удалены" in a.data.get("text", "") for a in answers)
 
 
 class TestTopicAddManagerFlow:

@@ -23,11 +23,8 @@ class TraineeListTemplates:
     @staticmethod
     def manager_list_header(*, page: int, total_pages: int) -> str:
         if total_pages <= 1:
-            return _t(ru="📋 Менеджеры:", uz="📋 Menejerlar:")
-        return _t(
-            ru=f"📋 Менеджеры (стр. {page}/{total_pages}):",
-            uz=f"📋 Menejerlar ({page}/{total_pages}-sahifa):",
-        )
+            return _t(ru="📋 Менеджеры:")
+        return _t(ru=f"📋 Менеджеры (стр. {page}/{total_pages}):")
 
     @staticmethod
     def manager_list_item(*, index: int, display_name: str, is_active: bool) -> str:
@@ -36,10 +33,7 @@ class TraineeListTemplates:
 
     @staticmethod
     def manager_list_empty() -> str:
-        return _t(
-            ru="📋 Менеджеры:\n\nСписок пуст",
-            uz="📋 Menejerlar:\n\nRo'yxat bo'sh",
-        )
+        return _t(ru="📋 Менеджеры:\n\nСписок пуст")
 
     @staticmethod
     def manager_card(
@@ -49,46 +43,34 @@ class TraineeListTemplates:
         role: str,
         is_active: bool,
     ) -> str:
-        icon = _t(
-            ru="✅ Активна" if is_active else "❌ Неактивна",
-            uz="✅ Faol" if is_active else "❌ Nofaol",
-        )
+        icon = "✅ Активна" if is_active else "❌ Неактивна"
         return (
             f"👤 {display_name}\n"
             f"Telegram ID: {telegram_id}\n"
-            f"{_t(ru='Роль', uz='Rol')}: {role}\n"
-            f"{_t(ru='Статус', uz='Holat')}: {icon}"
+            f"Роль: {role}\n"
+            f"Статус: {icon}"
         )
 
     @staticmethod
     def manager_not_found() -> str:
-        return _t(
-            ru="❌ Менеджер с таким ID не найден в базе",
-            uz="❌ Bunday ID li menejer bazada topilmadi",
-        )
+        return _t(ru="❌ Менеджер с таким ID не найден в базе")
 
     @staticmethod
     def manager_deactivated() -> str:
-        return _t(
-            ru="Менеджер деактивирован",
-            uz="Menejer o'chirildi",
-        )
+        return _t(ru="Менеджер деактивирован")
 
     @staticmethod
     def manager_activated() -> str:
-        return _t(
-            ru="Менеджер активирован",
-            uz="Menejer faollashtirildi",
-        )
+        return _t(ru="Менеджер активирован")
 
     @staticmethod
     def btn_deactivate() -> str:
-        return _t(ru="❌ Деактивировать", uz="❌ O'chirish")
+        return _t(ru="❌ Деактивировать")
 
     @staticmethod
     def btn_activate() -> str:
-        return _t(ru="✅ Активировать", uz="✅ Faollashtirish")
+        return _t(ru="✅ Активировать")
 
     @staticmethod
     def btn_back_to_list() -> str:
-        return _t(ru="◀️ К списку", uz="◀️ Ro'yxatga")
+        return _t(ru="◀️ К списку")

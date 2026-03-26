@@ -11,21 +11,12 @@ class GetIdTemplates:
 
     @staticmethod
     def enter_manager_id() -> str:
-        return _t(
-            ru="Введите Telegram ID менеджера",
-            uz="Menejerning Telegram ID sini kiriting",
-        )
+        return _t(ru="Введите Telegram ID менеджера")
 
     @staticmethod
     def invalid_manager_id() -> str:
-        return _t(
-            ru="⚠️ Неверный формат, введите число",
-            uz="⚠️ Noto'g'ri format, raqam kiriting",
-        )
+        return _t(ru="⚠️ Неверный формат, введите число")
 
     @staticmethod
     def send_text() -> str:
-        return _t(
-            ru="Введите текст",
-            uz="Matn kiriting",
-        )
+        return _t(ru="Введите текст")

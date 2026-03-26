@@ -5,7 +5,7 @@ from aiogram import Bot, Router
 from aiogram.exceptions import TelegramAPIError
 
 from call_bot.features.topic.handlers import register_all
-from call_bot.features.topic.provide_menu import provide_menu
+from call_bot.features.topic.menu import build_menu_keyboard
 from call_bot.features.topic.states import TopicSG
 from call_bot.features.topic.templates import (
     GetEmailTemplates,
@@ -17,12 +17,12 @@ from call_bot.features.topic.templates import (
     MenuTemplates,
     UploadTemplates,
 )
-from call_bot.templates.bot_description import CallBotDescriptionTemplates
-from libs.bot_info import setup_bot_info
+from libs.common.provide_menu import provide_menu
 from libs.config import get_settings
 from libs.middleware import ContentFilterMiddleware, ContentRule
 from libs.middleware.feature.topic_access import TopicAccessMiddleware
 from libs.models.enums import ManagerRole
+from libs.templates.topic import TopicTemplates
 
 logger = structlog.get_logger(__name__)
 
@@ -37,7 +37,7 @@ def setup() -> Router:
         group_id=settings.call.topic_group_id,
         thread_id=settings.call.topic_thread_id,
         allowed_roles=frozenset({ManagerRole.OWNER}),
-        no_access_text=MenuTemplates.no_access,
+        no_access_text=TopicTemplates.no_access,
     )
     router.message.outer_middleware(topic_mw)
     router.callback_query.outer_middleware(topic_mw)
@@ -69,7 +69,7 @@ def setup() -> Router:
         assert state_str is not None
         content_rules[state_str] = rule
     content_mw = ContentFilterMiddleware(
-        default_msg=MenuTemplates.use_menu_buttons(),
+        default_msg=TopicTemplates.use_menu_buttons(),
         rules=content_rules,
     )
     router.message.outer_middleware(content_mw)
@@ -82,17 +82,14 @@ def setup() -> Router:
     @router.startup()
     async def on_startup(bot: Bot, **_: object) -> None:
         nonlocal menu_msg_id
-        t = CallBotDescriptionTemplates
-        await setup_bot_info(
+        menu_msg_id = await provide_menu(
             bot,
-            name=t.bot_name(),
-            description_ru=t.description_ru(),
-            description_uz=t.description_uz(),
-            short_description_ru=t.short_description_ru(),
-            short_description_uz=t.short_description_uz(),
+            group_id=settings.call.topic_group_id,
+            thread_id=settings.call.topic_thread_id,
+            header=MenuTemplates.menu_header(),
+            keyboard=build_menu_keyboard(),
+            log_prefix="call",
         )
-        logger.info("bot_info_set")
-        menu_msg_id = await provide_menu(bot)
         logger.info("topic_startup_complete", menu_msg_id=menu_msg_id)
 
     @router.shutdown()

@@ -11,46 +11,28 @@ class UploadTemplates:
 
     @staticmethod
     def request_csv_file() -> str:
-        return _t(
-            ru="📎 Отправьте CSV файл с контактами",
-            uz="📎 Kontaktlar bilan CSV fayl yuboring",
-        )
+        return _t(ru="📎 Отправьте CSV файл с контактами")
 
     @staticmethod
     def import_result(*, total: int, imported: int, skipped: int) -> str:
-        return _t(
-            ru=f"✅ Импорт: {imported} из {total} новых, {skipped} уже в базе",
-            uz=f"✅ Import: {imported} ta {total} dan yangi, {skipped} bazada bor",
-        )
+        return _t(ru=f"✅ Импорт: {imported} из {total} новых, {skipped} уже в базе")
 
     @staticmethod
     def import_error(error: str) -> str:
-        return _t(
-            ru=f"❌ Ошибка импорта: {error}",
-            uz=f"❌ Import xatosi: {error}",
-        )
+        return _t(ru=f"❌ Ошибка импорта: {error}")
 
     @staticmethod
     def invalid_file() -> str:
-        return _t(
-            ru="⚠️ Отправьте файл в формате .csv",
-            uz="⚠️ .csv formatdagi fayl yuboring",
-        )
+        return _t(ru="⚠️ Отправьте файл в формате .csv")
 
     @staticmethod
     def processing() -> str:
-        return _t(ru="⏳ Обрабатываю...", uz="⏳ Qayta ishlanmoqda...")
+        return _t(ru="⏳ Обрабатываю...")
 
     @staticmethod
     def file_too_large() -> str:
-        return _t(
-            ru="⚠️ Файл слишком большой (максимум 1 МБ)",
-            uz="⚠️ Fayl juda katta (maksimum 1 MB)",
-        )
+        return _t(ru="⚠️ Файл слишком большой (максимум 1 МБ)")
 
     @staticmethod
     def send_csv_file() -> str:
-        return _t(
-            ru="📎 Отправьте CSV файл",
-            uz="📎 CSV fayl yuboring",
-        )
+        return _t(ru="📎 Отправьте CSV файл")
