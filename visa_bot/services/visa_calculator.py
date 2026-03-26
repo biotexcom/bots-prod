@@ -94,7 +94,7 @@ def _calc_days_in_window(
     stays: list[Stay],
     country: Country,
     control_date: date,
-    extensions: list[Extension] | None = None,
+    trp_periods: list[tuple[date, date]] | None = None,
 ) -> int:
     """Count days spent in country within the 180-day sliding window.
 
@@ -102,7 +102,6 @@ def _calc_days_in_window(
     from the count per spec: TRP days do NOT count toward 180-day window.
     """
     window_start = control_date - timedelta(days=_WINDOW_DAYS - 1)
-    trp_periods = _get_trp_periods(extensions or [])
     total = 0
     for stay in stays:
         if stay.country != country:
@@ -113,7 +112,7 @@ def _calc_days_in_window(
             continue
         days = (exit_ - entry).days + 1
         # Subtract TRP-covered days within this stay period
-        for trp_start, trp_end in trp_periods:
+        for trp_start, trp_end in trp_periods or ():
             ov_start = max(entry, trp_start)
             ov_end = min(exit_, trp_end)
             if ov_start <= ov_end:
@@ -174,18 +173,18 @@ def _calc_first_available(
     stays: list[Stay],
     country: Country,
     control_date: date,
-    extensions: list[Extension] | None = None,
+    trp_periods: list[tuple[date, date]] | None = None,
 ) -> date | None:
     """Find first future date when girl can enter (days_used < 90).
 
     Returns None if she can already enter today.
     """
-    days_used = _calc_days_in_window(stays, country, control_date, extensions)
+    days_used = _calc_days_in_window(stays, country, control_date, trp_periods)
     if days_used < _BEZVIS_LIMIT:
         return None
     for offset in range(1, _WINDOW_DAYS + 1):
         test_date = control_date + timedelta(days=offset)
-        if _calc_days_in_window(stays, country, test_date, extensions) < _BEZVIS_LIMIT:
+        if _calc_days_in_window(stays, country, test_date, trp_periods) < _BEZVIS_LIMIT:
             return test_date
     return control_date + timedelta(days=_WINDOW_DAYS)
 
@@ -203,7 +202,8 @@ def _calc_bezvis(
     control_date: date,
 ) -> VisaResult:
     """Calculate bezvis status (no extension active)."""
-    days_used = _calc_days_in_window(stays, country, control_date, extensions)
+    trp_periods = _get_trp_periods(extensions)
+    days_used = _calc_days_in_window(stays, country, control_date, trp_periods)
     days_available = _BEZVIS_LIMIT - days_used
     deadline = _calc_bezvis_deadline(stays, country, entry)
 
@@ -256,7 +256,8 @@ def _calc_dms(
     control_date: date,
 ) -> VisaResult:
     """Calculate DMS extension status."""
-    days_used = _calc_days_in_window(stays, country, control_date, extensions)
+    trp_periods = _get_trp_periods(extensions)
+    days_used = _calc_days_in_window(stays, country, control_date, trp_periods)
 
     if control_date <= dms.end_date:
         # Extension still active
@@ -370,9 +371,12 @@ def _calc_not_in_country(
     control_date: date,
 ) -> VisaResult:
     """Girl is not currently in this country — provide planning data."""
-    days_used = _calc_days_in_window(stays, country, control_date, extensions)
+    trp_periods = _get_trp_periods(extensions)
+    days_used = _calc_days_in_window(stays, country, control_date, trp_periods)
     days_available = max(0, _BEZVIS_LIMIT - days_used)
-    first_available = _calc_first_available(stays, country, control_date, extensions)
+    first_available = _calc_first_available(
+        stays, country, control_date, trp_periods,
+    )
 
     return VisaResult(
         country=country,
