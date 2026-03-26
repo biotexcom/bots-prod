@@ -203,6 +203,8 @@ class TestVisaBotConfig:
 
     def test_settings_visa_defaults(self, monkeypatch: pytest.MonkeyPatch) -> None:
         _env_vars(monkeypatch)
+        monkeypatch.delenv("VISA__TOPIC_GROUP_ID", raising=False)
+        monkeypatch.delenv("VISA__TOPIC_THREAD_ID", raising=False)
         s = Settings(_env_file=None)  # type: ignore[call-arg]
         assert s.visa.topic_group_id is None
         assert s.visa.topic_thread_id is None
