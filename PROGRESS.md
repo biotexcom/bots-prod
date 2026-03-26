@@ -5,105 +5,7 @@
 
 *(Phases 38–42 archived — see git history: 7be2bb0, 67a2019, Phase 40, eb7f6b3, f3c68f8)*
 
-*(Phases 43–45 archived — see git history: 4e54e9c, 7f8f73c, 2d97f46)*
-
-## Phase 46: Sentry + notify_error Removal (626b5ea)
-**Date:** 2026-03-21
-**Goal:** Replace manual `notify_error_topic` error notification mechanism with Sentry SDK. Simplify error middleware, remove notification plumbing.
-### Deleted Files
-| File | Reason |
-|------|--------|
-| `libs/common/notify_error.py` | Sentry replaces manual Telegram notifications |
-| `tests/common/test_notify_error.py` | Tests for deleted file |
-### Changed Files
-| File | What changed |
-|------|-------------|
-| `pyproject.toml` | Added `sentry-sdk>=2.0` dependency |
-| `libs/config.py` | Added `sentry_dsn: str` to `Settings`, `sentry_webhook_secret: str` to `CallBotConfig` |
-| `main.py` | Added `sentry_sdk.init()`, removed `_notify_errors` closure, removed `notify` param from `create_dp()` |
-| `call_bot/api/main.py` | Added `sentry_sdk.init()` in `create_app()` |
-| `libs/middleware/dispatcher/error_handler.py` | Removed `__slots__`, `__init__`, `_notify` field, `NotifyCallback` type. `except Exception` now just logs (Sentry captures) |
-| `libs/middleware/__init__.py` | Removed `NotifyCallback` type alias, removed `notify` param from `get_global_middleware()` |
-| `call_bot/services/call_poller.py` | Removed `_settings` dep (only used for `notify_error_topic`), removed `notify_error_topic` calls |
-| `call_bot/providers/call_poller.py` | Removed `Settings` from provider deps |
-| `call_bot/features/trainee/handlers/card.py` | Upgraded `logger.warning` → `logger.error` for infra errors (SIP_NOT_FOUND, API_DOWN) in `on_call_impl()`. Removed `notify_error_topic` calls from `on_call`/`on_retry` |
-| `call_bot/api/routes/unitalk.py` | Removed `notify_error_topic` import/call, removed `settings` from handler signature |
-| `tests/middleware/test_error_handler.py` | Replaced `TestErrorNotification` with `TestUnhandledError` (3 tests: swallow, log, log-none-user) |
-| `tests/services/test_call_poller.py` | Removed `_NOTIFY` patch, `_settings` from fixtures, renamed notify test |
-| `tests/api/test_unitalk.py` | Renamed notify test, removed `bot.send_message` assertions |
-### How It Works
-**Sentry integration:**
-1. `sentry_sdk.init(dsn=settings.sentry_dsn)` in both processes, guarded by `if settings.sentry_dsn:`
-2. Sentry auto-discovers `LoggingIntegration` (captures ERROR+ as events) and `FastApiIntegration`
-3. All `logger.exception()` calls → Sentry events automatically
-4. Card handler infra errors upgraded to `logger.error()` → also captured by Sentry
-**Error coverage after migration:**
-- TelegramErrorMiddleware: `logger.exception()` → Sentry (was: + notify callback)
-- CallPollerService: `logger.exception()` → Sentry (was: + notify_error_topic)
-- on_call_impl infra errors: `logger.error()` → Sentry (was: `logger.warning()` + notify_error_topic in caller)
-- Webhook store failure: `logger.exception()` → Sentry (was: + notify_error_topic)
-### Rules Updated
-| File | Change |
-|------|--------|
-| `.claude/rules/project-structure.md` | Removed `notify_error.py` entry |
-| `.claude/rules/error-handling.md` | Rules #2, #3, #8 — Sentry replaces notify_error_topic |
-| `.claude/rules/middleware.md` | Rules #11, #12, #13 — no notify callback |
-| `.claude/rules/main.md` | Added sentry_sdk.init() to boot order (step 3) |
-| `.claude/rules/dependency-injection.md` | Removed TelegramErrorMiddleware callback rule (#7) |
-| `.claude/rules/development-plan.md` | Phase 46 done, current → 47 |
-### Test Results
-- **14 files changed:** 87 insertions, 281 deletions (net -194 lines)
-- Affected tests: 179 passed (middleware + poller + API + trainee + models + common)
-- Ruff clean, mypy clean (0 new errors, 1 pre-existing scan arg-type)
-- Commits: 1f0686f → 626b5ea (8 commits)
-
-## Phase 47: Lifecycle → Router Events (b08c7e7)
-**Date:** 2026-03-21
-**Goal:** Replace `LifecycleManager` + hook classes with aiogram's built-in `router.startup()` / `router.shutdown()`. Each feature owns its lifecycle.
-### Created Files
-| File | Purpose |
-|------|---------|
-| `call_bot/dev_hooks.py` | `register_dev_hooks()` — dev startup/shutdown on dp (debug only) |
-| `tests/call_bot/test_dev_hooks.py` | 7 tests for dev hooks (register, flush, seed, cleanup, error resilience) |
-| `tests/features/topic/test_lifecycle.py` | 5 tests for topic startup/shutdown (bot_info, menu, delete, suppress, skip) |
-| `tests/features/trainee/test_lifecycle.py` | 1 test for trainee startup (restore pollers) |
-### Deleted Files
-| File | Reason |
-|------|--------|
-| `libs/lifecycle.py` | `LifecycleHook` + `LifecycleManager` replaced by router events |
-| `call_bot/prod/` | Entire package — logic moved to topic `router.startup()` |
-| `call_bot/dev/` | Entire package — replaced by `call_bot/dev_hooks.py` |
-| `tests/libs/test_lifecycle.py` | Tests for deleted LifecycleManager |
-| `tests/prod/` | Tests for deleted prod hooks |
-| `tests/dev/` | Tests for deleted dev hooks |
-### Changed Files
-| File | What changed |
-|------|-------------|
-| `main.py` | Removed LifecycleManager, added `dp["dishka_container"]`, removed 7 imports, -33 lines |
-| `call_bot/features/topic/__init__.py` | Added `router.startup()` (setup_bot_info + provide_menu) and `router.shutdown()` (delete menu) |
-| `call_bot/features/trainee/__init__.py` | Added `router.startup()` (restore_active_pollers via dishka container) |
-| `tests/test_main.py` | Removed broken `TestMain` class (patched non-existent functions) |
-### How It Works
-**aiogram router lifecycle:**
-1. `dp.start_polling(bot)` → `emit_startup()` recursively through router tree
-2. Topic router: `setup_bot_info(bot)` + `provide_menu(bot)` → stores `menu_msg_id` via nonlocal
-3. Trainee router: `dispatcher["dishka_container"]` → `container.get(CallPollerService)` → `restore_active_pollers()`
-4. Dev hooks (if debug): `storage.redis.flushdb()` + `seed_managers()`
-5. On shutdown: topic deletes menu message, dev cleans up + flushes Redis
-### Rules Updated
-| File | Change |
-|------|--------|
-| `.claude/rules/project-structure.md` | Removed `lifecycle.py`, `prod/`, `dev/`. Added `dev_hooks.py` |
-| `.claude/rules/main.md` | New boot order, feature lifecycle section |
-| `.claude/rules/handlers.md` | Feature lifecycle rule |
-| `.claude/rules/dependency-injection.md` | Container in startup handlers rule (#15) |
-| `.claude/rules/development-plan.md` | Phase 47 done, current → 48 |
-### Test Results
-- **12 files changed:** net -442 lines deleted (hooks + lifecycle), +352 lines added (new tests + router events)
-- New tests: 13 (7 dev_hooks + 5 topic lifecycle + 1 trainee lifecycle)
-- Full suite: 501 passed
-- Ruff clean, mypy clean (0 new errors)
-- Commits: 2d97f46 → b08c7e7 (7 commits)
+*(Phases 43–47 archived — see git history: 4e54e9c, 7f8f73c, 2d97f46, 626b5ea, b08c7e7)*
 
 ## Phase 48: Monorepo Preparation (816a8c6)
 **Date:** 2026-03-22
@@ -231,3 +133,76 @@ tests/
 - Total RAM: ~536MB used / 916MB total + 931MB swap free
 - Disk: 3.8GB used / 8GB (47%) — no change (shared image layers)
 - Commits: 7044755, 6cca1e0
+
+## Phase V1: visa_bot Foundation (56d48f4..005af0d)
+**Date:** 2026-03-25
+**Goal:** Create visa_bot package foundation — SQL migration (8 tables), Pydantic models, VisaBotConfig, enums, date utilities, error hierarchy.
+### Created Files
+| File | Purpose |
+|------|---------|
+| `db/migrations/visa_bot/001_initial.sql` | Schema + 8 tables (girls, passports, stays, extensions, programs, blacklist, post_birth_records, post_birth_phones) + indexes on all FK columns + grants |
+| `visa_bot/__init__.py` | Package marker |
+| `visa_bot/errors.py` | `VisaBotError = BaseAppError` alias + `GirlNotFoundError(girl_id: UUID)` |
+| `visa_bot/common/constants.py` | `DB_SCHEMA: Final[str] = "visa_bot"` |
+| `visa_bot/common/date_utils.py` | `parse_date("DD.MM.YYYY")`, `format_date_ru(date) → "25 мар"`, `today_for_country(Country) → date` with timezone mapping (Europe/Kyiv, Europe/Chisinau, Asia/Tashkent) |
+| `visa_bot/models/enums.py` | 6 StrEnum classes: `Country(ua/md/uz)`, `GirlStatus(active/archived/paused)`, `FinishReason`, `ExtensionType(dms_extension/deportation/residence_permit)`, `StaySource(photo/manual)`, `ProgramStatus(active/born/miscarriage)` |
+| `visa_bot/models/girl.py` | `Girl(BaseModel, frozen)` — 11 fields matching visa_bot.girls table |
+| `visa_bot/models/passport.py` | `Passport(BaseModel, frozen)` — passport_number, full_name, valid_until, is_current, file_id |
+| `visa_bot/models/stay.py` | `Stay(BaseModel, frozen)` — entry_date, exit_date (nullable = in country), source, file_id |
+| `visa_bot/models/extension.py` | `Extension(BaseModel, frozen)` — country (always ua), type, end_date, file_id |
+| `visa_bot/models/program.py` | `Program(BaseModel, frozen)` — program_number, pregnancy_days, birth_date, status |
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `libs/i18n.py` | `_t(ru, uz)` → `_t(ru, uz=None)`: uz now optional, returns ru when not provided (for visa_bot Russian-only templates) |
+| `libs/config.py` | Added `VisaBotConfig(BaseModel, frozen)` with `topic_group_id`, `topic_thread_id`. Added `visa: VisaBotConfig` to `Settings` |
+| `.env.example` | Added `VISA__` prefix section |
+### Test Results
+- 68 visa_bot tests + all existing call_bot tests pass
+- Ruff clean, mypy strict clean
+- Plan: `docs/plans/2026-03-25-phase-v1-foundation.md`
+- Commits: 56d48f4..005af0d (9 commits)
+
+## Phase V2: Repositories + Visa Calculator (c4f8152..78ebdb3)
+**Date:** 2026-03-26
+**Goal:** Create all 7 visa_bot repositories + visa calculator with 90/180 sliding window algorithm for all UA/MD/UZ visa status flows.
+### Schema Cleanup (before repos)
+Removed `can_return` and `no_return_reason` from `girls` table — duplicated with `post_birth_records` where they belong. Re-add logic (V4b) will query `post_birth_records` directly.
+### Created Files
+| File | Purpose |
+|------|---------|
+| `visa_bot/models/blacklist.py` | `Blacklist(BaseModel, frozen)` — reason, removed_at, remove_reason |
+| `visa_bot/models/post_birth.py` | `PostBirthRecord(BaseModel, frozen)` + `PostBirthPhone(BaseModel, frozen)` |
+| `visa_bot/models/visa_result.py` | `VisaStatusType(StrEnum)` — 9 statuses (bezvis, dms_extension, overstay, deportation, residence_permit, trp_grace, trp_overstay, home, not_in_country). `VisaResult(@dataclass frozen, slots)` — country, status, entry_date, stay_days, days_available, exit_deadline, overstay_days, etc. |
+| `visa_bot/repositories/protocols.py` | 17 ISP protocols: `GirlByIdReader`, `GirlListReader`, `GirlWriter`, `PassportCurrentReader`, `PassportListReader`, `PassportWriter`, `PassportByNumberReader`, `StayListReader`, `StayWriter`, `ExtensionReader`, `ExtensionWriter`, `ProgramReader`, `ProgramListReader`, `ProgramWriter`, `BlacklistReader`, `BlacklistWriter`, `PostBirthReader`, `PostBirthWriter` |
+| `visa_bot/repositories/girl_repo.py` | `GirlRepository` — `get_by_id`, `get_all_active`, `create`, `update`. `@stamina.retry`, `__slots__`, raises `GirlNotFoundError` |
+| `visa_bot/repositories/passport_repo.py` | `PassportRepository` — `get_current`, `get_all`, `create`, `deactivate_all`, `find_by_number` |
+| `visa_bot/repositories/stay_repo.py` | `StayRepository` — `get_by_girl`, `get_recent(limit=3)`, `create`, `close(stay_id, exit_date)` |
+| `visa_bot/repositories/extension_repo.py` | `ExtensionRepository` — `get_all`, `create` |
+| `visa_bot/repositories/program_repo.py` | `ProgramRepository` — `get_active`, `get_all`, `create`, `update` |
+| `visa_bot/repositories/blacklist_repo.py` | `BlacklistRepository` — `get_active`, `create`, `remove(blacklist_id, remove_reason, *, removed_at: date)` |
+| `visa_bot/repositories/post_birth_repo.py` | `PostBirthRepository` — two tables (`_records()`, `_phones()`): `get_by_program`, `get_phones`, `create`, `add_phones` |
+| `visa_bot/services/visa_calculator.py` | `calculate(stays, extensions, country, control_date) → VisaResult`. Pure functions: `_calc_days_in_window` (90/180 sliding window with TRP exclusion), `_calc_bezvis_deadline` (day-by-day simulation), `_calc_bezvis`, `_calc_dms`, `_calc_trp` (active/grace/overstay), `_calc_home`, `_calc_not_in_country`, `_calc_first_available` |
+| `db/migrations/visa_bot/002_add_missing_indexes.sql` | 4 missing indexes: `stays.passport_id`, `extensions.passport_id`, `post_birth_records.program_id`, `passports.passport_number` |
+| `tests/visa_bot/conftest.py` | `delete_all_visa()`, `create_test_girl()`, `create_test_passport()`, `create_test_stay()`, `create_test_extension()`, `create_test_program()` |
+| `tests/visa_bot/repositories/conftest.py` | `cleanup_visa_db` fixture with `xdist_group("db")`, autouse `_with_clean_db` |
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `visa_bot/errors.py` | Added `PassportNotFoundError(girl_id: UUID)` |
+| `db/migrations/visa_bot/001_initial.sql` | Removed `can_return boolean` and `no_return_reason text` from girls table |
+| `visa_bot/models/girl.py` | Removed `can_return: bool | None` and `no_return_reason: str | None` fields |
+### How It Works
+**Calculator algorithm (90/180 sliding window):**
+1. Window: `[control_date - 179 days, control_date]` — 180 days inclusive
+2. Count all stay days in window for the country, excluding TRP-covered days
+3. `days_available = 90 - days_used`
+4. `_calc_bezvis_deadline`: iterates day-by-day from entry to find when total hits 90 (handles old stays falling off the window)
+5. TRP exclusion: `_get_trp_periods(extensions)` extracts `(created_at.date(), end_date)` tuples, subtracted from stay days in window
+6. Priority: TRP → DMS extension → bezvis/overstay → deportation
+### Test Results
+- 151 visa_bot tests pass (77 model/util + 52 repo DB + 22 calculator)
+- Ruff clean, mypy strict clean
+- All repos verified via `isinstance(repo, Protocol)` checks
+- Plan: `docs/plans/2026-03-26-phase-v2-repos-calculator.md`
+- Commits: c4f8152..78ebdb3 (15 commits)
