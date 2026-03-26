@@ -42,8 +42,8 @@ Phase 55 (Remove Poller + /start Resumes + TelegramErrorHandler) complete. Commi
 Каждая фаза: plan + TDD + /lint + /test + /test-quality + /audit + /commit + /progress. /clear между фазами.
 Phase V1 (Фундамент) complete. Commits: 56d48f4..1bde467. Plan: `docs/plans/2026-03-25-phase-v1-foundation.md`.
 Phase V2 (Репозитории + калькулятор) complete. Commits: c4f8152..8e74272. Plan: `docs/plans/2026-03-26-phase-v2-repos-calculator.md`.
-### V3: Скелет + меню + bot description
-Providers (Dishka DI). `features/topic/` скелет (setup, TopicAccessMiddleware, ContentFilter). Меню (provide_menu, callbacks). Общее описание бота (call_bot + visa_bot). Спек: `menu/menu.md`, `architecture.md`.
+Phase V3 (Скелет + меню + bot description) complete. Commits: b3f229c..4780b53. Plan: `docs/plans/2026-03-26-phase-v3-skeleton-menu.md`.
+- `setup_bot_info()` → вызов из `main.py` (не из feature startup), общее описание обоих доменов
 ### V4a: Добавление девушки — основной
 OCR паспорта (Textract → Gemini), создание девушки + паспорта. Основной флоу (нет совпадений). Спек: `girls/add-girl.md`.
 ### V4b: Добавление девушки — дубликаты

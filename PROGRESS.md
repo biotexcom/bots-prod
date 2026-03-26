@@ -206,3 +206,69 @@ Removed `can_return` and `no_return_reason` from `girls` table — duplicated wi
 - All repos verified via `isinstance(repo, Protocol)` checks
 - Plan: `docs/plans/2026-03-26-phase-v2-repos-calculator.md`
 - Commits: c4f8152..78ebdb3 (15 commits)
+
+## Phase V3: Skeleton + Menu + Bot Description (b3f229c..4780b53)
+**Date:** 2026-03-26
+**Goal:** Create visa_bot feature skeleton (Dishka providers, topic setup with middleware, menu, clear handler), extract shared code to libs, migrate call_bot to shared libs, combined bot description.
+### Created Files (libs — shared)
+| File | Purpose |
+|------|---------|
+| `libs/templates/__init__.py` | Package marker |
+| `libs/templates/topic.py` | `TopicTemplates` — `no_access()`, `use_menu_buttons()`, `cleared()`. Shared middleware + handler texts for both domains |
+| `libs/templates/bot_description.py` | `BotDescriptionTemplates` — `bot_name()` ("Bitoexcom Bot"), `description_ru()`, `description_uz()`, `short_description_ru()`, `short_description_uz()`. Set once from main.py |
+| `libs/common/provide_menu.py` | `provide_menu(bot, *, group_id, thread_id, header, keyboard, log_prefix) → int | None` — sends menu message at startup. `delete_menu(bot, *, group_id, msg_id, log_prefix)` — deletes at shutdown. Both parameterized, shared |
+| `libs/common/clear_handler.py` | `create_clear_router(*, name, callback_cls, action_value, log_event) → Router` — generic clear sub-router, uses `FSMMessageTracker.clear_all()` + `TopicTemplates.cleared()` |
+| `libs/common/discovery.py` | `discover_routers(package_path, package_name, priority)` + `discover_providers(package_path, package_name)` — shared auto-discovery via `pkgutil.iter_modules` |
+### Created Files (visa_bot)
+| File | Purpose |
+|------|---------|
+| `visa_bot/features/__init__.py` | `auto_discover()` using `libs.common.discovery.discover_routers`, `PRIORITY` dict |
+| `visa_bot/features/topic/__init__.py` | `setup() → Router` — `TopicAccessMiddleware` (group_id + thread_id, OWNER only) + `ContentFilterMiddleware` (empty rules = block all messages) + lifecycle (provide_menu/delete_menu) |
+| `visa_bot/features/topic/callbacks.py` | `VisaMenuAction(StrEnum)` — ADD_GIRL, GIRL_LIST, CLEAR. `VisaTopicMenuCallback(CallbackData, prefix="visa_menu")` |
+| `visa_bot/features/topic/states.py` | `VisaTopicSG(StatesGroup)` — empty placeholder for future phases |
+| `visa_bot/features/topic/menu.py` | `MenuItem(@dataclass)`, `MENU_ITEMS` (3 buttons), `build_menu_keyboard() → InlineKeyboardMarkup` |
+| `visa_bot/features/topic/templates/menu.py` | `MenuTemplates` — `header()`, `btn_add_girl()`, `btn_girl_list()`, `btn_clear()` (Russian only) |
+| `visa_bot/features/topic/templates/__init__.py` | Re-exports `MenuTemplates` |
+| `visa_bot/features/topic/handlers/__init__.py` | `register_all(router)` — includes clear via `libs.common.clear_handler.create_clear_router` |
+| `visa_bot/providers/__init__.py` | `get_all_providers()` using `libs.common.discovery.discover_providers` |
+| `visa_bot/providers/girl.py` | `GirlProvider` — REQUEST scope, `AnyOf[GirlRepository, GirlByIdReader, GirlListReader, GirlWriter]` |
+| `visa_bot/providers/passport.py` | `PassportProvider` — REQUEST scope, `AnyOf[..., PassportCurrentReader, PassportListReader, PassportWriter, PassportByNumberReader]` |
+| `visa_bot/providers/stay.py` | `StayProvider` — REQUEST scope, `AnyOf[..., StayListReader, StayWriter]` |
+| `visa_bot/providers/extension.py` | `ExtensionProvider` — REQUEST scope, `AnyOf[..., ExtensionReader, ExtensionWriter]` |
+| `visa_bot/providers/program.py` | `ProgramProvider` — REQUEST scope, `AnyOf[..., ProgramReader, ProgramListReader, ProgramWriter]` |
+| `visa_bot/providers/blacklist.py` | `BlacklistProvider` — REQUEST scope, `AnyOf[..., BlacklistReader, BlacklistWriter]` |
+| `visa_bot/providers/post_birth.py` | `PostBirthProvider` — REQUEST scope, `AnyOf[..., PostBirthReader, PostBirthWriter]` |
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `main.py` | Added visa_bot imports (`discover_visa_features`, `get_visa_providers`). `make_async_container` includes `*get_visa_providers()`. `create_dp` includes visa features. `setup_bot_info()` called from main (not feature startup) with `BotDescriptionTemplates as t` |
+| `call_bot/features/topic/__init__.py` | Removed `setup_bot_info` call + `CallBotDescriptionTemplates` import. Uses `TopicTemplates` from libs (not `MenuTemplates`) for middleware texts. Uses `provide_menu`/`delete_menu` from libs |
+| `call_bot/features/topic/templates/menu.py` | Removed `no_access()`, `use_menu_buttons()` (→ libs). Removed all `uz=` translations — Russian only |
+| `call_bot/features/topic/templates/*.py` (9 files) | Removed `uz=` translations from all `_t()` calls — Russian only |
+| `call_bot/features/topic/handlers/__init__.py` | Uses `create_clear_router` from libs instead of local clear.py |
+| `call_bot/features/__init__.py` | Uses `discover_routers` from `libs.common.discovery` |
+| `call_bot/providers/__init__.py` | Uses `discover_providers` from `libs.common.discovery` |
+### Deleted Files
+| File | Reason |
+|------|--------|
+| `call_bot/features/topic/provide_menu.py` | Replaced by `libs/common/provide_menu.py` |
+| `call_bot/features/topic/handlers/clear.py` | Replaced by `libs/common/clear_handler.py` |
+| `call_bot/templates/bot_description.py` | Replaced by `libs/templates/bot_description.py` |
+### How It Works
+**Menu lifecycle (shared):**
+1. `setup()` registers `@router.startup()` → calls `provide_menu(bot, group_id=..., log_prefix="visa")` → sends InlineKeyboardMarkup to forum topic → stores `menu_msg_id`
+2. `setup()` registers `@router.shutdown()` → calls `delete_menu(bot, group_id=..., msg_id=menu_msg_id, log_prefix="visa")` → safe delete with TelegramAPIError catch
+**Feature discovery:**
+1. `main.py` calls `discover_visa_features()` → `discover_routers()` scans `visa_bot/features/` subpackages → finds `topic/` → calls `setup()` → returns Router
+2. `main.py` calls `get_visa_providers()` → `discover_providers()` scans `visa_bot/providers/` → finds 7 Provider subclasses → instantiates
+3. Both added to Dispatcher and Dishka container alongside call_bot equivalents
+**Middleware chain (visa topic):**
+1. TopicAccessMiddleware (outer, msg + cbq) — checks group_id + thread_id + OWNER role
+2. ContentFilterMiddleware (outer, msg only) — blocks ALL messages (empty rules in V3), replies with "Используйте кнопки меню"
+3. Clear callback passes through (callbacks bypass ContentFilter)
+### Test Results
+- 1097 total tests pass (excluding 3 pre-existing smoke test failures)
+- 37 new V3 tests: 6 template, 3 callback/states, 6 menu keyboard, 7 setup/middleware, 9 provider compliance, 2 provide_menu, 2 clear_handler, 2 bot description
+- Ruff clean, mypy clean
+- Plan: `docs/plans/2026-03-26-phase-v3-skeleton-menu.md`
+- Commits: b3f229c..4780b53 (12 commits)
