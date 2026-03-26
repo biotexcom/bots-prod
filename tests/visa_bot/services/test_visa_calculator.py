@@ -118,3 +118,144 @@ class TestNotInCountry:
         stays = [_stay(Country.MD, "2026-03-01")]
         result = calculate(stays, [], Country.UA, date(2026, 3, 15))
         assert result.status == VisaStatusType.NOT_IN_COUNTRY
+
+
+class TestOverstayUA:
+    """UA Flow 3: bezvis expired → overstay."""
+
+    def test_overstay(self) -> None:
+        """Entry 2025-10-03, deadline 2025-12-31, control 2026-01-14 → 14 days overstay."""
+        stays = [_stay(Country.UA, "2025-10-03")]
+        result = calculate(stays, [], Country.UA, date(2026, 1, 14))
+        assert result.status == VisaStatusType.OVERSTAY
+        assert result.overstay_days == 14
+        assert result.expired_date == date(2025, 12, 31)
+
+    def test_overstay_day_91(self) -> None:
+        """Exactly 1 day overstay."""
+        stays = [_stay(Country.UA, "2026-01-01")]
+        # 90th day = Mar 31. Apr 1 = day 91 = 1 day overstay.
+        result = calculate(stays, [], Country.UA, date(2026, 4, 1))
+        assert result.status == VisaStatusType.OVERSTAY
+        assert result.overstay_days == 1
+
+
+class TestDeportationUA:
+    """UA Flow 4: overstay + deportation order."""
+
+    def test_deportation_active(self) -> None:
+        stays = [_stay(Country.UA, "2025-10-03")]
+        exts = [_ext(ExtensionType.DEPORTATION, "2026-02-13")]
+        result = calculate(stays, exts, Country.UA, date(2026, 1, 14))
+        assert result.status == VisaStatusType.DEPORTATION
+        assert result.extension_end == date(2026, 2, 13)
+        assert result.overstay_days > 0
+
+
+class TestDmsExtensionUA:
+    """UA Flow 2: DMS extension active."""
+
+    def test_dms_active(self) -> None:
+        stays = [_stay(Country.UA, "2025-10-03")]
+        exts = [_ext(ExtensionType.DMS_EXTENSION, "2026-03-30")]
+        result = calculate(stays, exts, Country.UA, date(2026, 2, 28))
+        assert result.status == VisaStatusType.DMS_EXTENSION
+        assert result.extension_end == date(2026, 3, 30)
+        assert result.days_available == 30  # (Mar 30 - Feb 28).days
+
+    def test_dms_expired_overstay(self) -> None:
+        """UA Flow 5: DMS expired → overstay."""
+        stays = [_stay(Country.UA, "2025-10-03")]
+        exts = [_ext(ExtensionType.DMS_EXTENSION, "2026-03-30")]
+        result = calculate(stays, exts, Country.UA, date(2026, 4, 13))
+        assert result.status == VisaStatusType.OVERSTAY
+        assert result.expired_date == date(2026, 3, 30)
+        assert result.overstay_days == 14
+
+    def test_dms_expired_with_deportation(self) -> None:
+        """UA Flow 6: DMS expired + deportation."""
+        stays = [_stay(Country.UA, "2025-10-03")]
+        exts = [
+            _ext(ExtensionType.DMS_EXTENSION, "2026-03-30"),
+            _ext(ExtensionType.DEPORTATION, "2026-04-29"),
+        ]
+        result = calculate(stays, exts, Country.UA, date(2026, 4, 13))
+        assert result.status == VisaStatusType.DEPORTATION
+        assert result.extension_end == date(2026, 4, 29)
+
+
+class TestTrpUA:
+    """UA Flows 7-9: Residence permit."""
+
+    def test_trp_active(self) -> None:
+        """Flow 7: TRP valid."""
+        stays = [_stay(Country.UA, "2025-10-03")]
+        exts = [_ext(ExtensionType.RESIDENCE_PERMIT, "2026-12-30")]
+        result = calculate(stays, exts, Country.UA, date(2026, 3, 25))
+        assert result.status == VisaStatusType.RESIDENCE_PERMIT
+        assert result.extension_end == date(2026, 12, 30)
+        assert result.days_available == (date(2026, 12, 30) - date(2026, 3, 25)).days
+
+    def test_trp_grace(self) -> None:
+        """Flow 8: TRP expired, within 7-day grace."""
+        stays = [_stay(Country.UA, "2025-10-03")]
+        exts = [_ext(ExtensionType.RESIDENCE_PERMIT, "2026-12-30")]
+        result = calculate(stays, exts, Country.UA, date(2027, 1, 3))
+        assert result.status == VisaStatusType.TRP_GRACE
+        assert result.expired_date == date(2026, 12, 30)
+        assert result.grace_deadline == date(2027, 1, 6)
+        assert result.days_available == 3
+
+    def test_trp_overstay(self) -> None:
+        """Flow 9: TRP + grace both expired."""
+        stays = [_stay(Country.UA, "2025-10-03")]
+        exts = [_ext(ExtensionType.RESIDENCE_PERMIT, "2026-12-30")]
+        result = calculate(stays, exts, Country.UA, date(2027, 1, 11))
+        assert result.status == VisaStatusType.TRP_OVERSTAY
+        assert result.overstay_days == 5
+
+
+class TestOverstayMD:
+    """MD Flow 2: overstay."""
+
+    def test_md_overstay(self) -> None:
+        stays = [_stay(Country.MD, "2026-03-31")]
+        result = calculate(stays, [], Country.MD, date(2026, 7, 3))
+        assert result.status == VisaStatusType.OVERSTAY
+        assert result.overstay_days > 0
+
+
+class TestHomeUZ:
+    """UZ Flows 1-2: at home."""
+
+    def test_home(self) -> None:
+        stays = [_stay(Country.UZ, "2026-04-01")]
+        result = calculate(stays, [], Country.UZ, date(2026, 5, 16))
+        assert result.status == VisaStatusType.HOME
+        assert result.stay_days == 46
+
+    def test_not_in_uz(self) -> None:
+        stays = [_stay(Country.UA, "2026-03-01")]
+        result = calculate(stays, [], Country.UZ, date(2026, 3, 15))
+        assert result.status == VisaStatusType.NOT_IN_COUNTRY
+
+
+class TestCrossCountry:
+    """Cross-country availability (e.g., girl in UA, check MD availability)."""
+
+    def test_md_available_from_ua(self) -> None:
+        """Girl in UA, no MD stays → full 90 days available in MD."""
+        stays = [_stay(Country.UA, "2026-01-01")]
+        result = calculate(stays, [], Country.MD, date(2026, 3, 1))
+        assert result.status == VisaStatusType.NOT_IN_COUNTRY
+        assert result.days_available == 90
+
+    def test_md_exhausted(self) -> None:
+        """MD days exhausted → first_available_day set."""
+        stays = [
+            _stay(Country.MD, "2026-01-01", "2026-03-31"),  # 90 days
+        ]
+        result = calculate(stays, [], Country.MD, date(2026, 4, 1))
+        assert result.status == VisaStatusType.NOT_IN_COUNTRY
+        assert result.days_available == 0
+        assert result.first_available_day is not None
