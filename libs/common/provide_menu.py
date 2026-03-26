@@ -18,7 +18,7 @@ async def provide_menu(
 ) -> int | None:
     """Send menu to forum topic. Returns sent message_id or None if not configured."""
     if group_id is None or thread_id is None:
-        logger.info(f"{log_prefix}_topic_menu_skipped", reason="topic not configured")
+        logger.info("topic_menu_skipped", domain=log_prefix, reason="topic not configured")
         return None
     sent = await bot.send_message(
         chat_id=group_id,
@@ -27,7 +27,8 @@ async def provide_menu(
         message_thread_id=thread_id,
     )
     logger.info(
-        f"{log_prefix}_topic_menu_sent",
+        "topic_menu_sent",
+        domain=log_prefix,
         group_id=group_id,
         thread_id=thread_id,
         message_id=sent.message_id,
