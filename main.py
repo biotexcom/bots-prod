@@ -44,13 +44,17 @@ async def main() -> None:
     logger.info("bot_starting")
 
     container = make_async_container(
-        *get_libs_providers(), *get_call_providers(), *get_visa_providers(),
+        *get_libs_providers(),
+        *get_call_providers(),
+        *get_visa_providers(),
     )
     storage = await container.get(RedisStorage)
     bot = await container.get(Bot)
 
     setup_telegram_error_handler(
-        bot, settings.error_topic_group_id, settings.error_topic_id,
+        bot,
+        settings.error_topic_group_id,
+        settings.error_topic_id,
     )
 
     await setup_bot_info(

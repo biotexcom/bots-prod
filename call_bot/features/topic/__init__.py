@@ -56,7 +56,8 @@ def setup() -> Router:
         ContentRule(frozenset({"document"}), UploadTemplates.send_csv_file()),
         ContentRule(frozenset({"text"}), GetIdTemplates.send_text()),
         ContentRule(
-            frozenset({"photo", "document"}), GetPassportTemplates.send_photo(),
+            frozenset({"photo", "document"}),
+            GetPassportTemplates.send_photo(),
         ),
         ContentRule(frozenset({"text"}), GetPseudonymTemplates.send_text()),
         ContentRule(frozenset({"text"}), GetEmailTemplates.send_text()),
