@@ -6,8 +6,8 @@ from uuid import UUID
 import httpx
 import stamina
 import structlog
-from supabase import AsyncClient
 
+from supabase import AsyncClient
 from visa_bot.common.constants import DB_SCHEMA
 from visa_bot.models.extension import Extension
 

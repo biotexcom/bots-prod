@@ -4,17 +4,17 @@ from datetime import date
 
 import pytest
 
-pytestmark = pytest.mark.xdist_group("db")
-
-from visa_bot.models.extension import Extension
-from visa_bot.repositories.extension_repo import ExtensionRepository
-from visa_bot.repositories.protocols import ExtensionReader, ExtensionWriter
 from supabase import AsyncClient
 from tests.visa_bot.conftest import (
     create_test_extension,
     create_test_girl,
     create_test_passport,
 )
+from visa_bot.models.extension import Extension
+from visa_bot.repositories.extension_repo import ExtensionRepository
+from visa_bot.repositories.protocols import ExtensionReader, ExtensionWriter
+
+pytestmark = pytest.mark.xdist_group("db")
 
 
 @pytest.fixture
@@ -36,12 +36,19 @@ class TestGetAll:
     ) -> None:
         girl = await create_test_girl(supabase)
         passport = await create_test_passport(supabase, girl.id)
-        await create_test_extension(supabase, girl.id, passport.id, type_="dms_extension")
-        await create_test_extension(supabase, girl.id, passport.id, type_="deportation", end_date=date(2026, 7, 1))
+        await create_test_extension(
+            supabase, girl.id, passport.id, type_="dms_extension",
+        )
+        await create_test_extension(
+            supabase, girl.id, passport.id,
+            type_="deportation", end_date=date(2026, 7, 1),
+        )
         result = await repo.get_all(girl.id)
         assert len(result) == 2
 
-    async def test_empty(self, repo: ExtensionRepository, supabase: AsyncClient) -> None:
+    async def test_empty(
+        self, repo: ExtensionRepository, supabase: AsyncClient,
+    ) -> None:
         girl = await create_test_girl(supabase)
         result = await repo.get_all(girl.id)
         assert result == []

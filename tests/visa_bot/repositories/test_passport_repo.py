@@ -2,13 +2,17 @@
 
 import pytest
 
-pytestmark = pytest.mark.xdist_group("db")
-
-from visa_bot.models.passport import Passport
-from visa_bot.repositories.passport_repo import PassportRepository
-from visa_bot.repositories.protocols import PassportCurrentReader, PassportListReader, PassportWriter
 from supabase import AsyncClient
 from tests.visa_bot.conftest import create_test_girl, create_test_passport
+from visa_bot.models.passport import Passport
+from visa_bot.repositories.passport_repo import PassportRepository
+from visa_bot.repositories.protocols import (
+    PassportCurrentReader,
+    PassportListReader,
+    PassportWriter,
+)
+
+pytestmark = pytest.mark.xdist_group("db")
 
 
 @pytest.fixture
@@ -60,7 +64,9 @@ class TestGetAll:
     ) -> None:
         girl = await create_test_girl(supabase)
         await create_test_passport(supabase, girl.id, passport_number="AA111")
-        await create_test_passport(supabase, girl.id, passport_number="BB222", is_current=False)
+        await create_test_passport(
+            supabase, girl.id, passport_number="BB222", is_current=False,
+        )
         result = await repo.get_all(girl.id)
         assert len(result) == 2
 

@@ -167,7 +167,13 @@ class BlacklistWriter(Protocol):
     """Add-girl, archive handlers — manage blacklist."""
 
     async def create(self, girl_id: UUID, reason: str) -> Blacklist: ...
-    async def remove(self, blacklist_id: UUID, remove_reason: str, *, removed_at: date) -> Blacklist: ...
+    async def remove(
+        self,
+        blacklist_id: UUID,
+        remove_reason: str,
+        *,
+        removed_at: date,
+    ) -> Blacklist: ...
 
 
 # --- PostBirth ---
@@ -186,4 +192,6 @@ class PostBirthWriter(Protocol):
     """Born flow handler — create post-birth data."""
 
     async def create(self, **fields: Any) -> PostBirthRecord: ...
-    async def add_phones(self, post_birth_id: UUID, phones: list[str]) -> list[PostBirthPhone]: ...
+    async def add_phones(
+        self, post_birth_id: UUID, phones: list[str],
+    ) -> list[PostBirthPhone]: ...

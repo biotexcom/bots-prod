@@ -3,12 +3,10 @@
 from datetime import date, datetime
 from uuid import uuid4
 
-import pytest
-
 from visa_bot.models.enums import Country, ExtensionType, StaySource
 from visa_bot.models.extension import Extension
 from visa_bot.models.stay import Stay
-from visa_bot.models.visa_result import VisaResult, VisaStatusType
+from visa_bot.models.visa_result import VisaStatusType
 from visa_bot.services.visa_calculator import calculate
 
 
@@ -124,7 +122,7 @@ class TestOverstayUA:
     """UA Flow 3: bezvis expired → overstay."""
 
     def test_overstay(self) -> None:
-        """Entry 2025-10-03, deadline 2025-12-31, control 2026-01-14 → 14 days overstay."""
+        """Entry 2025-10-03, deadline 2025-12-31, control 2026-01-14."""
         stays = [_stay(Country.UA, "2025-10-03")]
         result = calculate(stays, [], Country.UA, date(2026, 1, 14))
         assert result.status == VisaStatusType.OVERSTAY

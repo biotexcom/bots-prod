@@ -2,12 +2,12 @@
 
 import pytest
 
-pytestmark = pytest.mark.xdist_group("db")
-
-from visa_bot.repositories.post_birth_repo import PostBirthRepository
-from visa_bot.repositories.protocols import PostBirthReader, PostBirthWriter
 from supabase import AsyncClient
 from tests.visa_bot.conftest import create_test_girl, create_test_program
+from visa_bot.repositories.post_birth_repo import PostBirthRepository
+from visa_bot.repositories.protocols import PostBirthReader, PostBirthWriter
+
+pytestmark = pytest.mark.xdist_group("db")
 
 
 @pytest.fixture

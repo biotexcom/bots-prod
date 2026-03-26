@@ -2,13 +2,13 @@
 
 import pytest
 
-pytestmark = pytest.mark.xdist_group("db")
-
+from supabase import AsyncClient
+from tests.visa_bot.conftest import create_test_girl, create_test_program
 from visa_bot.models.program import Program
 from visa_bot.repositories.program_repo import ProgramRepository
 from visa_bot.repositories.protocols import ProgramReader, ProgramWriter
-from supabase import AsyncClient
-from tests.visa_bot.conftest import create_test_girl, create_test_program
+
+pytestmark = pytest.mark.xdist_group("db")
 
 
 @pytest.fixture

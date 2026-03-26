@@ -41,8 +41,7 @@ Phase 55 (Remove Poller + /start Resumes + TelegramErrorHandler) complete. Commi
 Спеки: `docs/visa/`. Архитектура: `docs/visa/architecture.md`. БД: `docs/visa/database.md`.
 Каждая фаза: plan + TDD + /lint + /test + /test-quality + /audit + /commit + /progress. /clear между фазами.
 Phase V1 (Фундамент) complete. Commits: 56d48f4..1bde467. Plan: `docs/plans/2026-03-25-phase-v1-foundation.md`.
-### V2: Репозитории + калькулятор
-Все repos (girl, passport, stay, extension, program, blacklist, post_birth). `visa_calculator.py` — скользящее окно 90/180, все статусы (безвиз, продление, просрочка, выдворение, ВНЖ, грейс). Тест-кейсы из `visa_flows_ukraine.md`. Спек: `database.md`.
+Phase V2 (Репозитории + калькулятор) complete. Commits: c4f8152..8e74272. Plan: `docs/plans/2026-03-26-phase-v2-repos-calculator.md`.
 ### V3: Скелет + меню + bot description
 Providers (Dishka DI). `features/topic/` скелет (setup, TopicAccessMiddleware, ContentFilter). Меню (provide_menu, callbacks). Общее описание бота (call_bot + visa_bot). Спек: `menu/menu.md`, `architecture.md`.
 ### V4a: Добавление девушки — основной

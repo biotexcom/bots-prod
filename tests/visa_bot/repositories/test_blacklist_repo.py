@@ -4,13 +4,12 @@ from datetime import date
 
 import pytest
 
-pytestmark = pytest.mark.xdist_group("db")
-
-from visa_bot.models.blacklist import Blacklist
-from visa_bot.repositories.blacklist_repo import BlacklistRepository
-from visa_bot.repositories.protocols import BlacklistReader, BlacklistWriter
 from supabase import AsyncClient
 from tests.visa_bot.conftest import create_test_girl
+from visa_bot.repositories.blacklist_repo import BlacklistRepository
+from visa_bot.repositories.protocols import BlacklistReader, BlacklistWriter
+
+pytestmark = pytest.mark.xdist_group("db")
 
 
 @pytest.fixture

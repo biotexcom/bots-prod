@@ -4,13 +4,13 @@ from datetime import date
 from typing import Any
 from uuid import UUID
 
+from supabase import AsyncClient
 from visa_bot.common.constants import DB_SCHEMA
 from visa_bot.models.extension import Extension
 from visa_bot.models.girl import Girl
 from visa_bot.models.passport import Passport
 from visa_bot.models.program import Program
 from visa_bot.models.stay import Stay
-from supabase import AsyncClient
 
 
 async def delete_all_visa(supabase: AsyncClient) -> None:
@@ -61,7 +61,9 @@ async def create_test_passport(
         "valid_until": valid_until.isoformat(),
         "is_current": is_current,
     }
-    response = await supabase.schema(DB_SCHEMA).table("passports").insert(data).execute()
+    response = (
+        await supabase.schema(DB_SCHEMA).table("passports").insert(data).execute()
+    )
     return Passport.model_validate(response.data[0])
 
 
@@ -106,7 +108,9 @@ async def create_test_extension(
         "type": type_,
         "end_date": end_date.isoformat(),
     }
-    response = await supabase.schema(DB_SCHEMA).table("extensions").insert(data).execute()
+    response = (
+        await supabase.schema(DB_SCHEMA).table("extensions").insert(data).execute()
+    )
     return Extension.model_validate(response.data[0])
 
 

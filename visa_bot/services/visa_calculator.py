@@ -57,10 +57,16 @@ def calculate(
     # Check DMS extension
     dms = _find_latest_by_type(extensions, ExtensionType.DMS_EXTENSION)
     if dms:
-        return _calc_dms(stays, extensions, country, entry, stay_days, dms, deportation, control_date)
+        return _calc_dms(
+            stays, extensions, country, entry,
+            stay_days, dms, deportation, control_date,
+        )
 
     # Pure bezvis
-    return _calc_bezvis(stays, extensions, country, entry, stay_days, deportation, control_date)
+    return _calc_bezvis(
+        stays, extensions, country, entry,
+        stay_days, deportation, control_date,
+    )
 
 
 # --- Internal helpers ---
@@ -93,7 +99,7 @@ def _calc_days_in_window(
     """Count days spent in country within the 180-day sliding window.
 
     Days covered by an active TRP (residence_permit) are EXCLUDED
-    from the count per spec: "Дни под ВНЖ НЕ входят в 180-дневное окно".
+    from the count per spec: TRP days do NOT count toward 180-day window.
     """
     window_start = control_date - timedelta(days=_WINDOW_DAYS - 1)
     trp_periods = _get_trp_periods(extensions or [])
@@ -119,7 +125,8 @@ def _calc_days_in_window(
 def _get_trp_periods(extensions: list[Extension]) -> list[tuple[date, date]]:
     """Extract TRP active periods from extensions.
 
-    Uses created_at.date() as TRP start (approximation — TRP has no explicit start_date).
+    Uses created_at.date() as TRP start
+    (approximation -- TRP has no explicit start_date).
     """
     return [
         (ext.created_at.date(), ext.end_date)
@@ -148,8 +155,9 @@ def _calc_bezvis_deadline(
 
         total = 0
         for s in closed_same:
+            assert s.exit_date is not None  # filtered above
             e = max(s.entry_date, window_start)
-            x = min(s.exit_date, test_date)  # type: ignore[arg-type]
+            x = min(s.exit_date, test_date)
             if e <= x:
                 total += (x - e).days + 1
 

@@ -2,15 +2,19 @@
 
 import pytest
 
-pytestmark = pytest.mark.xdist_group("db")
-
+from supabase import AsyncClient
+from tests.visa_bot.conftest import create_test_girl
 from visa_bot.errors import GirlNotFoundError
 from visa_bot.models.enums import Country, GirlStatus
 from visa_bot.models.girl import Girl
 from visa_bot.repositories.girl_repo import GirlRepository
-from visa_bot.repositories.protocols import GirlByIdReader, GirlListReader, GirlWriter
-from supabase import AsyncClient
-from tests.visa_bot.conftest import create_test_girl
+from visa_bot.repositories.protocols import (
+    GirlByIdReader,
+    GirlListReader,
+    GirlWriter,
+)
+
+pytestmark = pytest.mark.xdist_group("db")
 
 
 @pytest.fixture

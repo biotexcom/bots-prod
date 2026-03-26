@@ -7,8 +7,8 @@ from uuid import UUID
 import httpx
 import stamina
 import structlog
-from supabase import AsyncClient
 
+from supabase import AsyncClient
 from visa_bot.common.constants import DB_SCHEMA
 from visa_bot.models.stay import Stay
 
@@ -73,5 +73,8 @@ class StayRepository:
             .eq("id", str(stay_id))
             .execute()
         )
-        logger.info("stay_closed", stay_id=str(stay_id), exit_date=exit_date.isoformat())
+        logger.info(
+            "stay_closed", stay_id=str(stay_id),
+            exit_date=exit_date.isoformat(),
+        )
         return Stay.model_validate(response.data[0])

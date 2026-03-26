@@ -142,7 +142,7 @@ call_bot/
       unitalk.py                 # POST /webhook/unitalk — CALL_END handler (DishkaRoute, _verify_secret, _parse_meta)
 visa_bot/
   __init__.py                        # Package marker
-  errors.py                          # VisaBotError = BaseAppError alias + GirlNotFoundError
+  errors.py                          # VisaBotError = BaseAppError alias + GirlNotFoundError + PassportNotFoundError
   common/
     __init__.py
     constants.py                     # DB_SCHEMA = "visa_bot"
@@ -155,6 +155,22 @@ visa_bot/
     stay.py                          # Stay(BaseModel, frozen) — visa_bot.stays
     extension.py                     # Extension(BaseModel, frozen) — visa_bot.extensions
     program.py                       # Program(BaseModel, frozen) — visa_bot.programs
+    blacklist.py                     # Blacklist(BaseModel, frozen) — visa_bot.blacklist
+    post_birth.py                    # PostBirthRecord + PostBirthPhone (BaseModel, frozen)
+    visa_result.py                   # VisaResult(frozen dataclass) + VisaStatusType
+  repositories/
+    __init__.py
+    protocols.py                     # ISP protocols for all repos (17 protocols)
+    girl_repo.py                     # GirlRepository — visa_bot.girls
+    passport_repo.py                 # PassportRepository — visa_bot.passports
+    stay_repo.py                     # StayRepository — visa_bot.stays
+    extension_repo.py                # ExtensionRepository — visa_bot.extensions
+    program_repo.py                  # ProgramRepository — visa_bot.programs
+    blacklist_repo.py                # BlacklistRepository — visa_bot.blacklist
+    post_birth_repo.py               # PostBirthRepository — post_birth_records + phones
+  services/
+    __init__.py
+    visa_calculator.py               # calculate() — 90/180 sliding window, all statuses
 tests/
   conftest.py                    # shared: env loading, stamina, supabase, cleanup, test data helpers
   strategies.py                  # shared: Hypothesis strategies for property-based tests
@@ -178,8 +194,10 @@ tests/
     common/                      # schedule_delete, message_tracker, telegram_error_handler
     api/                         # health endpoint tests
   visa_bot/                        # tests for visa_bot/ source code
-    conftest.py                    # visa_bot fixtures
+    conftest.py                    # visa_bot fixtures + DB test data factories
     test_errors.py                 # error hierarchy tests
-    models/                        # enum + model tests
+    models/                        # enum, model, visa_result tests
     common/                        # date_utils tests
+    repositories/                  # repo integration tests (DB, xdist_group)
+    services/                      # calculator unit tests
 ```

@@ -4,14 +4,18 @@ from datetime import date
 
 import pytest
 
-pytestmark = pytest.mark.xdist_group("db")
-
+from supabase import AsyncClient
+from tests.visa_bot.conftest import (
+    create_test_girl,
+    create_test_passport,
+    create_test_stay,
+)
 from visa_bot.models.enums import Country
 from visa_bot.models.stay import Stay
-from visa_bot.repositories.stay_repo import StayRepository
 from visa_bot.repositories.protocols import StayListReader, StayWriter
-from supabase import AsyncClient
-from tests.visa_bot.conftest import create_test_girl, create_test_passport, create_test_stay
+from visa_bot.repositories.stay_repo import StayRepository
+
+pytestmark = pytest.mark.xdist_group("db")
 
 
 @pytest.fixture
@@ -33,8 +37,14 @@ class TestGetByGirl:
     ) -> None:
         girl = await create_test_girl(supabase)
         passport = await create_test_passport(supabase, girl.id)
-        await create_test_stay(supabase, girl.id, passport.id, entry_date=date(2026, 1, 1), exit_date=date(2026, 1, 10))
-        await create_test_stay(supabase, girl.id, passport.id, entry_date=date(2026, 2, 1))
+        await create_test_stay(
+            supabase, girl.id, passport.id,
+            entry_date=date(2026, 1, 1), exit_date=date(2026, 1, 10),
+        )
+        await create_test_stay(
+            supabase, girl.id, passport.id,
+            entry_date=date(2026, 2, 1),
+        )
         result = await repo.get_by_girl(girl.id)
         assert len(result) == 2
 

@@ -2,6 +2,8 @@
 
 from datetime import date
 
+import pytest
+
 from visa_bot.models.enums import Country
 from visa_bot.models.visa_result import VisaResult, VisaStatusType
 
@@ -44,8 +46,5 @@ class TestVisaResult:
 
     def test_frozen(self) -> None:
         r = VisaResult(country=Country.UA, status=VisaStatusType.BEZVIS)
-        try:
+        with pytest.raises(AttributeError):
             r.status = VisaStatusType.OVERSTAY  # type: ignore[misc]
-            assert False, "Should raise"
-        except AttributeError:
-            pass
