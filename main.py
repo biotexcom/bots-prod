@@ -12,10 +12,15 @@ from dishka.integrations.aiogram import setup_dishka
 
 from call_bot.features import auto_discover as discover_call_features
 from call_bot.providers import get_all_providers as get_call_providers
+from libs.bot_info import setup_bot_info
+from libs.common.telegram_error_handler import setup_telegram_error_handler
 from libs.config import get_settings
 from libs.logging_config import setup_logging
 from libs.middleware import get_global_middleware
 from libs.providers import get_libs_providers
+from libs.templates.bot_description import BotDescriptionTemplates as t
+from visa_bot.features import auto_discover as discover_visa_features
+from visa_bot.providers import get_all_providers as get_visa_providers
 
 logger = structlog.get_logger(__name__)
 
@@ -27,6 +32,8 @@ def create_dp(storage: BaseStorage) -> Dispatcher:
         dp.update.outer_middleware(mw)
     for router in discover_call_features():
         dp.include_router(router)
+    for router in discover_visa_features():
+        dp.include_router(router)
     return dp
 
 
@@ -36,14 +43,25 @@ async def main() -> None:
     setup_logging(json_logs=not settings.debug)
     logger.info("bot_starting")
 
-    container = make_async_container(*get_libs_providers(), *get_call_providers())
+    container = make_async_container(
+        *get_libs_providers(), *get_call_providers(), *get_visa_providers(),
+    )
     storage = await container.get(RedisStorage)
     bot = await container.get(Bot)
 
-    from libs.common.telegram_error_handler import setup_telegram_error_handler
     setup_telegram_error_handler(
         bot, settings.error_topic_group_id, settings.error_topic_id,
     )
+
+    await setup_bot_info(
+        bot,
+        name=t.bot_name(),
+        description_ru=t.description_ru(),
+        description_uz=t.description_uz(),
+        short_description_ru=t.short_description_ru(),
+        short_description_uz=t.short_description_uz(),
+    )
+    logger.info("bot_info_set")
 
     logger.info("redis_connected", url=settings.redis_url)
 

@@ -14,6 +14,12 @@ libs/
     schedule_delete.py           # fire-and-forget message deletion
     message_tracker.py           # FSMMessageTracker — bulk + named message ID tracking
     telegram_error_handler.py    # TelegramErrorHandler(logging.Handler) + setup — sends ERROR+ to Telegram topic
+    provide_menu.py              # provide_menu(bot, group_id, thread_id, header, keyboard, log_prefix) — shared topic menu
+    clear_handler.py             # create_clear_router(name, callback_cls, action_value, log_event) — shared clear handler
+  templates/
+    __init__.py
+    topic.py                     # TopicTemplates — no_access, use_menu_buttons, cleared (shared between domains)
+    bot_description.py           # BotDescriptionTemplates — bot name + description (set from main.py)
   api/                           # Shared API routes (FastAPI)
     __init__.py
     routes/
@@ -171,6 +177,27 @@ visa_bot/
   services/
     __init__.py
     visa_calculator.py               # calculate() — 90/180 sliding window, all statuses
+  providers/
+    __init__.py                      # get_all_providers() auto-discovery
+    girl.py                          # GirlProvider (REQUEST: GirlRepo → 3 protocols)
+    passport.py                      # PassportProvider (REQUEST: PassportRepo → 4 protocols)
+    stay.py                          # StayProvider (REQUEST: StayRepo → 2 protocols)
+    extension.py                     # ExtensionProvider (REQUEST: ExtensionRepo → 2 protocols)
+    program.py                       # ProgramProvider (REQUEST: ProgramRepo → 3 protocols)
+    blacklist.py                     # BlacklistProvider (REQUEST: BlacklistRepo → 2 protocols)
+    post_birth.py                    # PostBirthProvider (REQUEST: PostBirthRepo → 2 protocols)
+  features/
+    __init__.py                      # auto_discover() → list[Router]
+    topic/
+      __init__.py                    # setup() → Router + TopicAccessMW + ContentFilterMW
+      callbacks.py                   # VisaMenuAction(StrEnum) + VisaTopicMenuCallback(prefix="visa_menu")
+      states.py                      # VisaTopicSG (empty, populated in later phases)
+      menu.py                        # build_menu_keyboard(), MENU_ITEMS
+      templates/
+        __init__.py                  # re-exports MenuTemplates
+        menu.py                      # MenuTemplates (header, buttons)
+      handlers/
+        __init__.py                  # register_all(router) — uses libs clear_handler
 tests/
   conftest.py                    # shared: env loading, stamina, supabase, cleanup, test data helpers
   strategies.py                  # shared: Hypothesis strategies for property-based tests
@@ -200,4 +227,11 @@ tests/
     common/                        # date_utils tests
     repositories/                  # repo integration tests (DB, xdist_group)
     services/                      # calculator unit tests
+    providers/                     # provider protocol compliance tests
+    features/
+      topic/
+        conftest.py                # VisaMockHolder, _VisaMockProvider, dp, visa_bot_kwargs
+        test_templates.py          # template + callback + states tests
+        test_menu.py               # keyboard structure tests
+        test_setup.py              # setup() Router + middleware + auto_discover
 ```
