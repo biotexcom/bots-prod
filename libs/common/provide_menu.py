@@ -1,7 +1,8 @@
-"""Send persistent menu message to a forum topic at startup."""
+"""Topic menu lifecycle — send at startup, delete at shutdown."""
 
 import structlog
 from aiogram import Bot
+from aiogram.exceptions import TelegramAPIError
 from aiogram.types import InlineKeyboardMarkup
 
 logger = structlog.get_logger(__name__)
@@ -38,3 +39,22 @@ async def provide_menu(
         message_id=sent.message_id,
     )
     return sent.message_id
+
+
+async def delete_menu(
+    bot: Bot,
+    *,
+    group_id: int | None,
+    msg_id: int | None,
+    log_prefix: str,
+) -> None:
+    """Delete menu message at shutdown. Safe — never raises."""
+    if not msg_id or not group_id:
+        return
+    try:
+        await bot.delete_message(group_id, msg_id)
+        logger.info("topic_menu_deleted", domain=log_prefix, msg_id=msg_id)
+    except TelegramAPIError:
+        logger.debug("topic_menu_delete_failed", domain=log_prefix, msg_id=msg_id)
+    except Exception:
+        logger.exception("topic_menu_shutdown_error", domain=log_prefix)

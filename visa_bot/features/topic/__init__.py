@@ -2,9 +2,8 @@
 
 import structlog
 from aiogram import Bot, Router
-from aiogram.exceptions import TelegramAPIError
 
-from libs.common.provide_menu import provide_menu
+from libs.common.provide_menu import delete_menu, provide_menu
 from libs.config import get_settings
 from libs.middleware import ContentFilterMiddleware
 from libs.middleware.feature.topic_access import TopicAccessMiddleware
@@ -62,14 +61,11 @@ def setup() -> Router:
 
     @router.shutdown()
     async def on_shutdown(bot: Bot, **_: object) -> None:
-        if not menu_msg_id or not settings.visa.topic_group_id:
-            return
-        try:
-            await bot.delete_message(settings.visa.topic_group_id, menu_msg_id)
-            logger.info("visa_menu_message_deleted", msg_id=menu_msg_id)
-        except TelegramAPIError:
-            logger.debug("visa_menu_message_delete_failed", msg_id=menu_msg_id)
-        except Exception:
-            logger.exception("visa_topic_shutdown_error")
+        await delete_menu(
+            bot,
+            group_id=settings.visa.topic_group_id,
+            msg_id=menu_msg_id,
+            log_prefix="visa",
+        )
 
     return router

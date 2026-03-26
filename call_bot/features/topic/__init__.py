@@ -2,7 +2,6 @@
 
 import structlog
 from aiogram import Bot, Router
-from aiogram.exceptions import TelegramAPIError
 
 from call_bot.features.topic.handlers import register_all
 from call_bot.features.topic.menu import build_menu_keyboard
@@ -17,7 +16,7 @@ from call_bot.features.topic.templates import (
     MenuTemplates,
     UploadTemplates,
 )
-from libs.common.provide_menu import provide_menu
+from libs.common.provide_menu import delete_menu, provide_menu
 from libs.config import get_settings
 from libs.middleware import ContentFilterMiddleware, ContentRule
 from libs.middleware.feature.topic_access import TopicAccessMiddleware
@@ -95,14 +94,11 @@ def setup() -> Router:
 
     @router.shutdown()
     async def on_shutdown(bot: Bot, **_: object) -> None:
-        if not menu_msg_id or not settings.call.topic_group_id:
-            return
-        try:
-            await bot.delete_message(settings.call.topic_group_id, menu_msg_id)
-            logger.info("menu_message_deleted", msg_id=menu_msg_id)
-        except TelegramAPIError:
-            logger.debug("menu_message_delete_failed", msg_id=menu_msg_id)
-        except Exception:
-            logger.exception("topic_shutdown_error")
+        await delete_menu(
+            bot,
+            group_id=settings.call.topic_group_id,
+            msg_id=menu_msg_id,
+            log_prefix="call",
+        )
 
     return router
