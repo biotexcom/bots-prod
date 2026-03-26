@@ -23,3 +23,16 @@ class BotDescriptionTemplates:
     @staticmethod
     def short_description_ru() -> str:
         return "Biotexcom — внутренний бот компании"
+
+    @staticmethod
+    def description_uz() -> str:
+        return (
+            "🏥 Biotexcom ga xush kelibsiz!\n\n"
+            "Biotexcom reproduktiv klinikasi sizni kutib oladi.\n"
+            "Ishni boshlash uchun «Start» tugmasini bosing "
+            "va bot ko'rsatmalariga amal qiling."
+        )
+
+    @staticmethod
+    def short_description_uz() -> str:
+        return "Biotexcom — kompaniyaning ichki boti"
