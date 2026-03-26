@@ -43,8 +43,6 @@ class TestGirlCreation:
         assert girl.finish_reason is None
         assert girl.finished_at is None
         assert girl.available_from is None
-        assert girl.can_return is None
-        assert girl.no_return_reason is None
 
     def test_all_fields(self) -> None:
         girl = _make_girl(
@@ -53,8 +51,6 @@ class TestGirlCreation:
             finish_reason=FinishReason.PAUSED,
             finished_at=date(2026, 3, 1),
             available_from=date(2026, 6, 1),
-            can_return=True,
-            no_return_reason=None,
         )
         assert girl.patronymic == "Петровна"
         assert girl.status == GirlStatus.PAUSED

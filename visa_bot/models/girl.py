@@ -23,6 +23,4 @@ class Girl(BaseModel):
     finish_reason: FinishReason | None = None
     finished_at: date | None = None
     available_from: date | None = None
-    can_return: bool | None = None
-    no_return_reason: str | None = None
     created_at: datetime

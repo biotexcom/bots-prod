@@ -14,8 +14,6 @@ CREATE TABLE IF NOT EXISTS visa_bot.girls (
     finish_reason    text CHECK (finish_reason IN ('completed', 'blacklisted', 'paused')),
     finished_at      date,
     available_from   date,
-    can_return       boolean,
-    no_return_reason text,
     created_at      timestamptz NOT NULL DEFAULT now()
 );
 
