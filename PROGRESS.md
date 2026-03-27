@@ -272,3 +272,62 @@ Removed `can_return` and `no_return_reason` from `girls` table — duplicated wi
 - Ruff clean, mypy clean
 - Plan: `docs/plans/2026-03-26-phase-v3-skeleton-menu.md`
 - Commits: b3f229c..4780b53 (12 commits)
+
+## Phase V4a: Add Girl — Main Flow (57504bc..46df6ad)
+**Date:** 2026-03-27
+**Goal:** OCR passport photo (Textract → Gemini), create girl + passport in DB. Happy path only — no duplicate detection (V4b).
+### Created Files
+| File | Purpose |
+|------|---------|
+| `libs/providers/ocr.py` | `OcrInfraProvider` (APP: TextractService, GeminiService, OcrPipeline) — shared between domains |
+| `visa_bot/models/ocr.py` | `PassportOcrResult(BaseModel)` — Gemini structured output for visa passport |
+| `visa_bot/models/add_girl_result.py` | `AddGirlResult(frozen dataclass)` — service result |
+| `visa_bot/services/protocols.py` | `PassportPhotoRecognizer` + `GirlCreator` protocols |
+| `visa_bot/services/passport_ocr.py` | `VisaPassportRecognizer` — visa-specific prompt + validation |
+| `visa_bot/services/add_girl_service.py` | `AddGirlService` — create girl + passport from OCR data |
+| `visa_bot/features/topic/templates/add_girl.py` | `AddGirlTemplates` — passport photo + result texts |
+| `visa_bot/features/topic/handlers/add_girl/__init__.py` | `create_router()` — assembles sub-routers |
+| `visa_bot/features/topic/handlers/add_girl/photo.py` | Callback entry + photo + OCR + create girl + `_safe_edit` |
+| `visa_bot/providers/ocr.py` | `VisaOcrProvider` (APP: VisaPassportRecognizer → PassportPhotoRecognizer) |
+| `visa_bot/providers/add_girl.py` | `AddGirlProvider` (REQUEST: AddGirlService → GirlCreator) |
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `libs/config.py` | Moved OCR config (gemini_api_key, aws_textract_*) from CallBotConfig to root Settings |
+| `libs/providers/__init__.py` | Added `OcrInfraProvider` to `get_libs_providers()` |
+| `call_bot/providers/ocr.py` | Removed TextractService/GeminiService/OcrPipeline provides (now in libs); only CallPassportRecognizer |
+| `visa_bot/common/date_utils.py` | Added `format_date_full_ru(d: date) -> str` ("29 Июл 1990") |
+| `visa_bot/features/topic/states.py` | Added `waiting_passport_photo` FSM state |
+| `visa_bot/features/topic/__init__.py` | Added ContentFilter rule for `waiting_passport_photo` (photo + document) |
+| `visa_bot/features/topic/handlers/__init__.py` | Included add_girl sub-router |
+| `visa_bot/features/topic/templates/__init__.py` | Re-exported `AddGirlTemplates` |
+| `.env.example` | Moved OCR env vars from `CALL__` section to root |
+### How It Works
+**Add girl flow (happy path):**
+1. Manager clicks "➕ Добавить девушку" → `on_add_girl` callback → FSM `waiting_passport_photo`
+2. Bot: "📸 Загрузите фото загранпаспорта"
+3. Manager sends photo (compressed or document image/*)
+4. ContentFilter allows photo/document, blocks other content types
+5. Handler sends "⏳ Обрабатываю фото..." (`_safe_edit` pattern)
+6. OcrPipeline: download → preprocess (PIL, thread) → Textract → raw text
+7. GeminiService: raw text → PassportOcrResult (structured JSON)
+8. VisaPassportRecognizer: validates required fields + date format
+9. AddGirlService: creates girl + passport in DB
+10. `_safe_edit`: edits "⏳" → "✅ Девушка добавлена: ..." (fallback to send if edit fails)
+**Error handling:**
+- `OcrExtractionError` (bad photo): edit "⏳" → "❌ Не удалось распознать:\n{reason}", stay in state (retry)
+- `OcrApiError` (Textract/Gemini down): edit "⏳" → "⚠️ Сервис недоступен", re-raise → middleware
+- `_safe_edit`: catches `TelegramBadRequest`/`TelegramNotFound`, falls back to `send_message`
+**Architecture decisions:**
+- OCR infra (Textract, Gemini, Pipeline) extracted to `libs/providers/ocr.py` — shared between call_bot and visa_bot
+- OCR config moved from `CallBotConfig` to root `Settings` (env vars: `CALL__GEMINI_API_KEY` → `GEMINI_API_KEY`)
+- `PassportPhotoRecognizer` protocol (what it does) vs `VisaPassportRecognizer` class (implementation)
+- `AddGirlResult` in `models/` (follows `CardData`, `ImportResult` pattern)
+- Handler directory `add_girl/` prepared for V4b sub-routers (duplicate_confirm, blacklist_restore, restore_reason)
+- `typing.md` updated: `from __future__ import annotations` preferred over `TYPE_CHECKING`
+### Test Results
+- 1133 passed (2 pre-existing smoke test failures unrelated)
+- 40+ new tests: 8 model, 6 recognizer, 6 service, 6 template, 2 provider compliance, 7 handler, 4 date formatting, 3 config
+- Ruff clean, mypy clean
+- Plan: `docs/plans/2026-03-27-phase-v4a-add-girl-main-flow.md`
+- Commits: 57504bc..46df6ad (12 commits)
