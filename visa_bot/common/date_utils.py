@@ -16,6 +16,11 @@ _MONTHS_RU_SHORT: tuple[str, ...] = (
     "июл", "авг", "сен", "окт", "ноя", "дек",
 )
 
+_MONTHS_RU_SHORT_CAP: tuple[str, ...] = (
+    "Янв", "Фев", "Мар", "Апр", "Май", "Июн",
+    "Июл", "Авг", "Сен", "Окт", "Ноя", "Дек",
+)
+
 
 def parse_date(text: str) -> date:
     """Parse date from DD.MM.YYYY format.
@@ -28,6 +33,11 @@ def parse_date(text: str) -> date:
 def format_date_ru(d: date) -> str:
     """Format date as compact Russian: '25 мар'."""
     return f"{d.day} {_MONTHS_RU_SHORT[d.month - 1]}"
+
+
+def format_date_full_ru(d: date) -> str:
+    """Format date as full Russian with year: '29 Июл 1990'."""
+    return f"{d.day} {_MONTHS_RU_SHORT_CAP[d.month - 1]} {d.year}"
 
 
 def today_for_country(country: Country) -> date:
