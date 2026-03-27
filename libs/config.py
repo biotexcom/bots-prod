@@ -36,12 +36,6 @@ class CallBotConfig(BaseModel):
     owner_telegram_id: int | None = None
     trainee_telegram_id: int | None = None
 
-    # OCR services (AWS Textract + Google Gemini)
-    gemini_api_key: str = ""
-    aws_textract_access_key_id: str = ""
-    aws_textract_secret_access_key: str = ""
-    aws_textract_region_name: str = "us-east-1"
-
 
 class VisaBotConfig(BaseModel):
     """Visa-bot domain settings (env prefix: VISA__)."""
@@ -75,6 +69,12 @@ class Settings(BaseSettings):
 
     # Redis (FSM storage + webhook results)
     redis_url: str = ""
+
+    # OCR services (AWS Textract + Google Gemini) — shared by all bots
+    gemini_api_key: str = ""
+    aws_textract_access_key_id: str = ""
+    aws_textract_secret_access_key: str = ""
+    aws_textract_region_name: str = ""
 
     # Error topic for error alerts → Telegram
     error_topic_group_id: int = 0

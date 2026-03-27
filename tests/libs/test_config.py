@@ -105,14 +105,14 @@ class TestSettings:
     def test_aws_textract_field_names(self, monkeypatch: pytest.MonkeyPatch) -> None:
         _env_vars(
             monkeypatch,
-            CALL__AWS_TEXTRACT_ACCESS_KEY_ID="ak",
-            CALL__AWS_TEXTRACT_SECRET_ACCESS_KEY="sk",
-            CALL__AWS_TEXTRACT_REGION_NAME="eu-west-1",
+            AWS_TEXTRACT_ACCESS_KEY_ID="ak",
+            AWS_TEXTRACT_SECRET_ACCESS_KEY="sk",
+            AWS_TEXTRACT_REGION_NAME="eu-west-1",
         )
         s = Settings(_env_file=None)  # type: ignore[call-arg]
-        assert s.call.aws_textract_access_key_id == "ak"
-        assert s.call.aws_textract_secret_access_key == "sk"
-        assert s.call.aws_textract_region_name == "eu-west-1"
+        assert s.aws_textract_access_key_id == "ak"
+        assert s.aws_textract_secret_access_key == "sk"
+        assert s.aws_textract_region_name == "eu-west-1"
 
     def test_get_settings_uses_test_env_file(
         self,
@@ -128,9 +128,20 @@ class TestSettings:
     def test_nested_call_config_defaults(self) -> None:
         cfg = CallBotConfig()
         assert cfg.webhook_port == 8080
-        assert cfg.aws_textract_region_name == "us-east-1"
         assert cfg.topic_group_id is None
         assert cfg.sip_line is None
+
+    def test_ocr_fields_on_root_settings(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        _env_vars(monkeypatch)
+        monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+        monkeypatch.delenv("AWS_TEXTRACT_ACCESS_KEY_ID", raising=False)
+        monkeypatch.delenv("AWS_TEXTRACT_SECRET_ACCESS_KEY", raising=False)
+        monkeypatch.delenv("AWS_TEXTRACT_REGION_NAME", raising=False)
+        s = Settings(_env_file=None)  # type: ignore[call-arg]
+        assert s.gemini_api_key == ""
+        assert s.aws_textract_access_key_id == ""
+        assert s.aws_textract_secret_access_key == ""
+        assert s.aws_textract_region_name == ""
 
 
 class TestProdConfigValidation:
