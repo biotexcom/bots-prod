@@ -144,10 +144,15 @@ surrogacy/                               ← корень, один репо, о
 │  │        ├ girl_card.py               ← карточка девушки (edit_or_send)
 │  │        ├ upload_stamps.py           ← фото штампов → OCR → stays
 │  │        ├ manual_dates.py            ← ручной ввод дат (кнопки по странам)
-│  │        ├ pregnancy.py               ← ввод дней беременности
+│  │        ├ pregnancy/                 ← папка: большой флоу (7 шагов "Родила")
+│  │        │  ├ __init__.py             ← create_router()
+│  │        │  ├ enter_days.py           ← ввод/обновление дней беременности
+│  │        │  ├ born.py                 ← 7-шаговый флоу Родила (дата, кесарево, телефоны, can_return)
+│  │        │  └ miscarriage.py          ← срыв + подтверждение
 │  │        ├ calc_date.py               ← расчёт на указанную дату
-│  │        ├ archive.py                 ← программа завершена
+│  │        ├ archive.py                 ← завершение программы (🏁)
 │  │        └ clear.py                   ← очистка чата + FSM
+│  │        # Правило: если хендлер > 150 строк — разбить на папку (как pregnancy/)
 │  │
 │  ├ templates/
 │  │  └ bot_description.py               ← описание visa-bot (setup_bot_info)

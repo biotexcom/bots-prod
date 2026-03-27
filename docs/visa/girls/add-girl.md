@@ -3,6 +3,25 @@
 ## Зачем
 Менеджер добавляет новую девушку по фото загранпаспорта. OCR распознаёт данные, бот создаёт девушку + паспорт в БД.
 
+## Поиск дубликатов — два уровня
+
+После OCR бот проверяет БД в два этапа:
+
+**Уровень 1 — по номеру паспорта** (полное совпадение `passport_number`):
+- Паспорт уникален → 100% та же девушка, не спрашиваем
+- Active → "ℹ️ Эта девушка уже в системе" (показать имя + номер паспорта)
+- Archived → восстановить (`status = active`), обновить `file_id` нового фото
+- Бот: "✅ Девушка восстановлена из архива: ..."
+- → FSM: None
+
+**Уровень 2 — по ФИО + дата рождения** (новый паспорт, возможно та же девушка):
+- `passport_number` не совпал → новый паспорт
+- Проверяем: `first_name + middle_name + date_of_birth` (полное совпадение всех трёх)
+- Фамилия **исключена** — могла смениться (развод, замужество)
+- Совпадение → показываем фото старого паспорта + "Это она?" → Да/Нет
+
+**Нет совпадений** → создаём новую девушку + паспорт.
+
 ## Флоу — основной (нет совпадений)
 
 ```
@@ -12,7 +31,7 @@
 3. Менеджер отправляет фото (F.photo или F.document image/*)
 4. Бот: "⏳ Обрабатываю фото..."
 5. Textract → Gemini (structured output, Pydantic модель)
-6. Бот: "✅ Девушка добавлена:
+6. Бот edit сообщения "⏳" → "✅ Девушка добавлена:
    Мирзакаримова Дильноза Азадбековна
    Дата рождения: 29 Июл 1990
    Паспорт: FA9011248
@@ -20,13 +39,31 @@
    → FSM: None (сброс)
 ```
 
-## Флоу — совпадение найдено (active или archived)
+## Флоу — тот же паспорт (уровень 1)
+
+```
+1–5. Как в основном флоу
+6а. passport_number совпал, девушка active:
+   - Бот edit "⏳" → "ℹ️ Эта девушка уже в системе:
+     Мирзакаримова Дильноза Азадбековна
+     Паспорт: FA9011248"
+   → FSM: None
+
+6б. passport_number совпал, девушка archived:
+   - Восстановить: status = active, обновить file_id
+   - Бот edit "⏳" → "✅ Девушка восстановлена из архива:
+     Мирзакаримова Дильноза Азадбековна
+     Паспорт: FA9011248"
+   → FSM: None
+```
+
+## Флоу — новый паспорт, похожая девушка (уровень 2)
 
 Совпадение по: `first_name + middle_name + date_of_birth` (не фамилия — могла смениться).
 
 ```
 1–5. Как в основном флоу
-6. Бот отправляет одно сообщение:
+6. Бот edit "⏳" → удаляет. Отправляет новое сообщение:
    - Фото старого паспорта (по file_id из БД)
    - Caption: "📋 Найдена похожая девушка:
      Мирзакаримова Дильноза Азадбековна
@@ -55,6 +92,41 @@
 7б. "Нет, другая":
    - Создаём новую девушку + паспорт
    - Бот: "✅ Девушка добавлена: ..." (как основной флоу)
+   → FSM: None
+```
+
+## Флоу — дубликат на паузе
+
+Совпадение найдено, `girls.status = paused`:
+```
+1–5. Как в основном флоу
+6. Бот edit "⏳" → "⏸ Девушка на паузе до 15.12.2026.
+   Откройте через список → фильтр ⏸"
+   → FSM: None
+```
+
+## Флоу — дубликат в чёрном списке
+
+Совпадение найдено, blacklist запись без removed_at:
+```
+1–5. Как в основном флоу
+6. Бот edit "⏳" → "🖤 Чёрный список:
+   {причина}
+
+   Восстановить?"
+   - Кнопки: [✅ Да][❌ Нет]
+   → FSM: waiting_blacklist_restore
+
+7а. "Да":
+   - Бот: "Укажите причину восстановления:"
+   - Менеджер пишет причину
+   - UPDATE blacklist SET removed_at = today, remove_reason
+   - girls.status = active, finish_reason = null
+   - Бот: "✅ Девушка восстановлена"
+   → FSM: None
+
+7б. "Нет":
+   - Бот: "❌ Девушка остаётся в чёрном списке"
    → FSM: None
 ```
 
@@ -101,7 +173,7 @@ config = GenerateContentConfig(
 |--------|-----|-------------------|------------|
 | Фото нечитаемое | `OcrExtractionError` (UserError) | `❌ Не удалось распознать паспорт:\n{причина от Gemini}` | Остаётся в `waiting_passport_photo`, может отправить другое фото |
 | Не image/* документ | Валидация в хендлере | `❌ Отправьте фото или изображение` | Остаётся в `waiting_passport_photo` |
-| Textract/Gemini упали | `OcrApiError` (InfraError) | `⚠️ Сервис распознавания временно недоступен.\nПопробуйте через 2 минуты.` | Остаётся в `waiting_passport_photo`. Sentry через re-raise → middleware |
+| Textract/Gemini упали | `OcrApiError` (InfraError) | `⚠️ Сервис распознавания временно недоступен.\nПопробуйте через 2 минуты.` | Остаётся в `waiting_passport_photo`. Re-raise → middleware → TelegramErrorHandler |
 
 Ретраи: `@stamina.retry(attempts=3)` встроены в Textract и Gemini сервисы. Ошибка дойдёт до менеджера только после 3 неудачных попыток.
 
@@ -111,10 +183,9 @@ config = GenerateContentConfig(
 |---|-----------|-----|---------|
 | 1 | 📸 Загрузите фото паспорта | Бот → менеджер | `send_and_track` |
 | 2 | Фото паспорта | Менеджер → бот | `tracker.track(msg_id)` |
-| 3 | ⏳ Обрабатываю фото... | Бот → менеджер | `send_and_track` |
-| 4 | ✅ Девушка добавлена / ошибка | Бот → менеджер | `send_and_track` |
-| 4' | 📋 Найдена похожая (фото+caption+кнопки) | Бот → менеджер (при дубликате) | `send_and_track` |
-| 5' | ✅ результат после кнопки | Бот → менеджер (при дубликате) | `send_and_track` |
+| 3 | ⏳ Обрабатываю → edit → ✅ результат / ℹ️ уже в системе / ❌ ошибка | Бот → менеджер | `send_and_track` |
+| 3' | 📋 Найдена похожая (фото+caption+кнопки) | Бот → менеджер (при дубликате уровня 2) | `send_and_track` (сообщение "⏳" удаляется) |
+| 4' | ✅ результат после кнопки | Бот → менеджер (при дубликате уровня 2) | `send_and_track` |
 
 Все сообщения трекаются через `FSMMessageTracker`. "Очистить" удаляет всё.
 
@@ -129,7 +200,11 @@ config = GenerateContentConfig(
 1. INSERT `visa_bot.girls` (first_name, last_name, patronymic, date_of_birth, status='active', current_country='uz')
 2. INSERT `visa_bot.passports` (girl_id, passport_number, full_name, valid_until, is_current=true, file_id)
 
-**Совпадение + "Да, это она":**
+**Тот же паспорт, archived (уровень 1):**
+1. UPDATE `visa_bot.girls` SET `status = 'active'`
+2. UPDATE `visa_bot.passports` SET `file_id` (новое фото) WHERE passport_number AND is_current
+
+**Новый паспорт + "Да, это она" (уровень 2):**
 1. UPDATE `visa_bot.passports` SET `is_current = false` WHERE girl_id AND is_current
 2. INSERT `visa_bot.passports` (girl_id, ..., is_current=true, file_id)
 3. Если archived: UPDATE `visa_bot.girls` SET `status = 'active'`
@@ -138,10 +213,10 @@ config = GenerateContentConfig(
 ## Код
 
 - `visa_bot/features/topic/handlers/add_girl.py` — хендлеры (callback entry + photo + duplicate confirm)
-- `visa_bot/features/topic/states.py` — `TopicSG.waiting_passport_photo`, `TopicSG.waiting_duplicate_confirm`
+- `visa_bot/features/topic/states.py` — `TopicSG.waiting_passport_photo`, `TopicSG.waiting_duplicate_confirm`, `TopicSG.waiting_blacklist_restore`, `TopicSG.waiting_restore_reason`
 - `visa_bot/features/topic/templates/add_girl.py` — `AddGirlTemplates`
 - `visa_bot/features/topic/callbacks.py` — `DuplicateConfirmCallback(CallbackData)`
 - `visa_bot/models/ocr.py` — `PassportOcrResult(BaseModel)` с полем `error`
 - `visa_bot/services/passport_ocr.py` — промпт + Gemini structured output
 - `visa_bot/repositories/girl_repo.py` — `find_by_name_and_dob()`, `create()`
-- `visa_bot/repositories/passport_repo.py` — `create()`, `deactivate_current()`
+- `visa_bot/repositories/passport_repo.py` — `find_by_number()`, `create()`, `deactivate_current()`

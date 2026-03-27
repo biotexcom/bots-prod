@@ -3,12 +3,14 @@
 Run: uvicorn api_main:create_app --factory --host 0.0.0.0 --port 8080
 """
 
+import structlog
+
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-
-import structlog
+from aiogram import Bot as _Bot
 from dishka import make_async_container
 from dishka.integrations.fastapi import FastapiProvider, setup_dishka
+
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -18,6 +20,8 @@ from call_bot.providers.call_state import CallStateProvider
 from call_bot.providers.contact import ContactProvider
 from call_bot.providers.trainee_card import TraineeCardProvider
 from call_bot.providers.trainee_session import TraineeSessionProvider
+
+from libs.common.telegram_error_handler import setup_telegram_error_handler
 from libs.api.routes import health
 from libs.config import get_settings
 from libs.logging_config import setup_logging
@@ -31,9 +35,6 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     logger.info("api_starting")
     settings = app.state.settings
 
-    from aiogram import Bot as _Bot
-
-    from libs.common.telegram_error_handler import setup_telegram_error_handler
     bot = await app.state.dishka_container.get(_Bot)
     setup_telegram_error_handler(
         bot, settings.error_topic_group_id, settings.error_topic_id,
@@ -41,17 +42,18 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     if settings.debug and settings.call.ngrok_auth_token:
         from call_bot.ngrok_tunnel import start_tunnel
-
         start_tunnel(
             port=settings.call.webhook_port,
             auth_token=settings.call.ngrok_auth_token,
             domain=settings.call.ngrok_domain,
         )
+
     yield
+
     if settings.debug and settings.call.ngrok_auth_token:
         from call_bot.ngrok_tunnel import stop_tunnel
-
         stop_tunnel()
+
     await app.state.dishka_container.close()
     logger.info("api_stopped")
 
