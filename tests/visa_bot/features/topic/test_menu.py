@@ -10,7 +10,10 @@ class TestMenuKeyboard:
 
     def test_menu_item_actions(self) -> None:
         actions = [item.action for item in MENU_ITEMS]
-        assert actions == [VisaMenuAction.ADD_GIRL, VisaMenuAction.GIRL_LIST, VisaMenuAction.CLEAR]
+        expected = [
+            VisaMenuAction.ADD_GIRL, VisaMenuAction.GIRL_LIST, VisaMenuAction.CLEAR,
+        ]
+        assert actions == expected
 
     def test_keyboard_has_3_rows(self) -> None:
         keyboard = build_menu_keyboard()
