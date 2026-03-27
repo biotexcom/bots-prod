@@ -41,9 +41,10 @@ libs/
     protocols.py                   # ManagerAuthChecker, ManagerRoleReader, ManagerListReader, ManagerActiveWriter, ManagerBulkWriter, ManagerBulkDeleter
     manager_repo.py                # ManagerRepository(AsyncClient) — public.managers
   providers/
-    __init__.py                    # get_libs_providers() → [InfraProvider, ManagerProvider]
+    __init__.py                    # get_libs_providers() → [InfraProvider, ManagerProvider, OcrInfraProvider]
     infra.py                       # InfraProvider (APP: Settings, Supabase AsyncClient, Bot, Redis)
     manager.py                     # ManagerProvider (REQUEST: repo + ManagerAuthChecker/RoleReader/ListReader/ActiveWriter/BulkWriter/BulkDeleter)
+    ocr.py                         # OcrInfraProvider (APP: TextractService, GeminiService, OcrPipeline) — shared between domains
   middleware/                    # Shared middleware library
     __init__.py                  # get_global_middleware(notify) + re-exports (ContentFilterMiddleware, ContentRule, etc.)
     dispatcher/
@@ -152,7 +153,7 @@ visa_bot/
   common/
     __init__.py
     constants.py                     # DB_SCHEMA = "visa_bot"
-    date_utils.py                    # parse_date, format_date_ru, today_for_country
+    date_utils.py                    # parse_date, format_date_ru, format_date_full_ru, today_for_country
   models/
     __init__.py
     enums.py                         # Country, GirlStatus, FinishReason, ExtensionType, StaySource, ProgramStatus
@@ -164,6 +165,8 @@ visa_bot/
     blacklist.py                     # Blacklist(BaseModel, frozen) — visa_bot.blacklist
     post_birth.py                    # PostBirthRecord + PostBirthPhone (BaseModel, frozen)
     visa_result.py                   # VisaResult(frozen dataclass) + VisaStatusType
+    ocr.py                           # PassportOcrResult(BaseModel) — Gemini structured output
+    add_girl_result.py               # AddGirlResult(frozen dataclass) — service result
   repositories/
     __init__.py
     protocols.py                     # ISP protocols for all repos (17 protocols)
@@ -176,7 +179,10 @@ visa_bot/
     post_birth_repo.py               # PostBirthRepository — post_birth_records + phones
   services/
     __init__.py
+    protocols.py                     # PassportPhotoRecognizer, GirlCreator — service protocols
     visa_calculator.py               # calculate() — 90/180 sliding window, all statuses
+    passport_ocr.py                  # VisaPassportRecognizer — visa-specific prompt + Gemini extraction
+    add_girl_service.py              # AddGirlService — create girl + passport from OCR data
   providers/
     __init__.py                      # get_all_providers() auto-discovery
     girl.py                          # GirlProvider (REQUEST: GirlRepo → 3 protocols)
@@ -186,18 +192,24 @@ visa_bot/
     program.py                       # ProgramProvider (REQUEST: ProgramRepo → 3 protocols)
     blacklist.py                     # BlacklistProvider (REQUEST: BlacklistRepo → 2 protocols)
     post_birth.py                    # PostBirthProvider (REQUEST: PostBirthRepo → 2 protocols)
+    ocr.py                           # VisaOcrProvider (APP: VisaPassportRecognizer → PassportPhotoRecognizer)
+    add_girl.py                      # AddGirlProvider (REQUEST: AddGirlService → GirlCreator)
   features/
     __init__.py                      # auto_discover() → list[Router]
     topic/
       __init__.py                    # setup() → Router + TopicAccessMW + ContentFilterMW
       callbacks.py                   # VisaMenuAction(StrEnum) + VisaTopicMenuCallback(prefix="visa_menu")
-      states.py                      # VisaTopicSG (empty, populated in later phases)
+      states.py                      # VisaTopicSG (waiting_passport_photo)
       menu.py                        # build_menu_keyboard(), MENU_ITEMS
       templates/
-        __init__.py                  # re-exports MenuTemplates
+        __init__.py                  # re-exports MenuTemplates, AddGirlTemplates
         menu.py                      # MenuTemplates (header, buttons)
+        add_girl.py                  # AddGirlTemplates — passport photo + result texts
       handlers/
-        __init__.py                  # register_all(router) — uses libs clear_handler
+        __init__.py                  # register_all(router) — add_girl + clear
+        add_girl/                    # Add girl flow (V4a: photo, V4b: duplicate_confirm, blacklist_restore, restore_reason)
+          __init__.py                # create_router() — assembles sub-routers
+          photo.py                   # callback entry + photo + OCR + create girl + _safe_edit
 tests/
   conftest.py                    # shared: env loading, stamina, supabase, cleanup, test data helpers
   strategies.py                  # shared: Hypothesis strategies for property-based tests

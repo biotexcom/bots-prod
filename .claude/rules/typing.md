@@ -14,4 +14,5 @@ Before working with types, read the skill:
 8. **@overload** — when return type depends on arguments (bool flag, Literal, input type)
 9. **`warnings.deprecated()`** — mark deprecated code via type system + runtime
 10. **`collections.abc`** — `Sequence`, `Mapping`, `Iterable` in parameters; concrete types in return
-11. **`TYPE_CHECKING` for cycle-breaking** — `if TYPE_CHECKING: from models import Contact` in protocol files. Avoids circular imports while keeping type annotations available for mypy
+11. **`from __future__ import annotations`** — default approach for annotation-only imports. Makes all annotations strings → no runtime resolution → no `NameError`. Use in files where types are only needed for annotations, not runtime code
+12. **`TYPE_CHECKING` only for circular imports** — `if TYPE_CHECKING: from models import Contact` when two modules import each other. Not needed if `from __future__ import annotations` is enough. Never combine both for the same import

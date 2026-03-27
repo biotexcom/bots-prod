@@ -35,12 +35,8 @@ Read each in full. Then re-check the plan: report issues found, fix the plan, th
 ## Completed Phase Cleanup
 After a phase is done and committed: delete its description from this file. Keep only one-line reference with commit hash. Full details live in PROGRESS.md and `docs/plans/`.
 ## call_bot — completed phases
-Full phase history: `git log --oneline`. Completed phases: 17–55.
-Phase 55 (Remove Poller + /start Resumes + TelegramErrorHandler) complete. Commits: 233acf9..a4f6048.
-### Phase 56: Remove Retry + Lifecycle Hooks Refactoring
-Plan: `docs/plans/2026-03-27-phase56-remove-retry-lifecycle-hooks.md`
-Part A: удалить retry (6 файлов кода). Part B: lifecycle hooks рефакторинг (6 файлов). Part C: тесты (12+ файлов). Part D: rules.
-**Rules обновить после:** `handlers.md`, `project-structure.md`, `main.md`
+Full phase history: `git log --oneline`. Completed phases: 17–56.
+Phase 56 (Remove Retry + Lifecycle Hooks Refactoring) complete. Commits: 871d557..a780572. Plan: `docs/plans/2026-03-27-phase56-remove-retry-lifecycle-hooks.md`.
 ## visa_bot — phases
 Спеки: `docs/visa/`. Архитектура: `docs/visa/architecture.md`. БД: `docs/visa/database.md`.
 Каждая фаза: plan + TDD + /lint + /test + /test-quality + /audit + /commit + /progress. /clear между фазами.
@@ -48,8 +44,7 @@ Phase V1 (Фундамент) complete. Commits: 56d48f4..1bde467. Plan: `docs/p
 Phase V2 (Репозитории + калькулятор) complete. Commits: c4f8152..8e74272. Plan: `docs/plans/2026-03-26-phase-v2-repos-calculator.md`.
 Phase V3 (Скелет + меню + bot description) complete. Commits: b3f229c..4780b53. Plan: `docs/plans/2026-03-26-phase-v3-skeleton-menu.md`.
 - `setup_bot_info()` → вызов из `main.py` (не из feature startup), общее описание обоих доменов
-### V4a: Добавление девушки — основной
-OCR паспорта (Textract → Gemini), создание девушки + паспорта. Основной флоу (нет совпадений). Спек: `girls/add-girl.md`.
+Phase V4a (Добавление девушки — основной) complete. Commits: 57504bc..19ca58f. Plan: `docs/plans/2026-03-27-phase-v4a-add-girl-main-flow.md`.
 ### V4b: Добавление девушки — дубликаты
 Уровень 1 (тот же паспорт), уровень 2 (ФИО+ДР, новый паспорт). Флоу паузы, ЧС, восстановление из ЧС. Спек: `girls/add-girl.md`.
 ### V5: Список девушек
