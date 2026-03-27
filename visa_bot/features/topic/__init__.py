@@ -19,9 +19,10 @@ logger = structlog.get_logger(__name__)
 def setup() -> Router:
     """Create router with topic handlers, access + content filter middleware."""
     settings = get_settings()
-    assert settings.visa.topic_group_id is not None
-    assert settings.visa.topic_thread_id is not None
     router = Router(name="visa_topic")
+    if settings.visa.topic_group_id is None or settings.visa.topic_thread_id is None:
+        logger.info("visa_topic_skipped", reason="topic not configured")
+        return router
 
     # 1. TopicAccessMiddleware — filters by group_id + thread_id, checks role
     topic_mw = TopicAccessMiddleware(
