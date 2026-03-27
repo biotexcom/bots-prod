@@ -24,8 +24,8 @@ from visa_bot.repositories.protocols import (
 
 
 class TestGetAllProviders:
-    def test_returns_7_providers(self) -> None:
-        assert len(get_all_providers()) == 7
+    def test_returns_9_providers(self) -> None:
+        assert len(get_all_providers()) == 9
 
     def test_all_are_provider_instances(self) -> None:
         from dishka import Provider
