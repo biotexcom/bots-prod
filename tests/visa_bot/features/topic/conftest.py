@@ -17,6 +17,7 @@ from libs.models.enums import ManagerRole
 from libs.models.manager import Manager
 from libs.repositories.protocols import ManagerAuthChecker
 from visa_bot.features.topic import setup as setup_visa_topic
+from visa_bot.services.protocols import GirlCreator, PassportPhotoRecognizer
 
 _settings = get_settings()
 VISA_GROUP_ID = _settings.visa.topic_group_id
@@ -42,6 +43,8 @@ class VisaMockHolder:
         self.manager_auth.get_by_telegram_id.side_effect = lambda tid: (
             _make_owner() if tid == OWNER_TG_ID else None
         )
+        self.ocr: AsyncMock = AsyncMock(spec=PassportPhotoRecognizer)
+        self.girl_creator: AsyncMock = AsyncMock(spec=GirlCreator)
 
 
 class _VisaMockProvider(Provider):
@@ -54,6 +57,14 @@ class _VisaMockProvider(Provider):
     @provide
     def manager_auth(self) -> ManagerAuthChecker:
         return self._holder.manager_auth
+
+    @provide
+    def ocr(self) -> PassportPhotoRecognizer:
+        return self._holder.ocr
+
+    @provide
+    def girl_creator(self) -> GirlCreator:
+        return self._holder.girl_creator
 
 
 @pytest.fixture
