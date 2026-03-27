@@ -1,7 +1,9 @@
 """FSM states for visa_bot topic handlers."""
 
-from aiogram.fsm.state import StatesGroup
+from aiogram.fsm.state import State, StatesGroup
 
 
 class VisaTopicSG(StatesGroup):
-    """Visa topic FSM states — populated in later phases."""
+    """Visa topic FSM states."""
+
+    waiting_passport_photo = State()

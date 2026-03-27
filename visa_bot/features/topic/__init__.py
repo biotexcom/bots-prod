@@ -5,13 +5,14 @@ from aiogram import Router
 
 from libs.common.provide_menu import register_menu_hooks
 from libs.config import get_settings
-from libs.middleware import ContentFilterMiddleware
+from libs.middleware import ContentFilterMiddleware, ContentRule
 from libs.middleware.feature.topic_access import TopicAccessMiddleware
 from libs.models.enums import ManagerRole
 from libs.templates.topic import TopicTemplates
 from visa_bot.features.topic.handlers import register_all
 from visa_bot.features.topic.menu import build_menu_keyboard
-from visa_bot.features.topic.templates import MenuTemplates
+from visa_bot.features.topic.states import VisaTopicSG
+from visa_bot.features.topic.templates import AddGirlTemplates, MenuTemplates
 
 logger = structlog.get_logger(__name__)
 
@@ -34,10 +35,17 @@ def setup() -> Router:
     router.message.outer_middleware(topic_mw)
     router.callback_query.outer_middleware(topic_mw)
 
-    # 2. ContentFilterMiddleware — block all messages (V3: no FSM rules)
+    # 2. ContentFilterMiddleware — block non-photo in waiting_passport_photo state
+    _passport_state = VisaTopicSG.waiting_passport_photo.state
+    assert _passport_state is not None
     content_mw = ContentFilterMiddleware(
         default_msg=TopicTemplates.use_menu_buttons(),
-        rules={},
+        rules={
+            _passport_state: ContentRule(
+                frozenset({"photo", "document"}),
+                AddGirlTemplates.invalid_document(),
+            ),
+        },
     )
     router.message.outer_middleware(content_mw)
 
