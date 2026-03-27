@@ -6,7 +6,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from visa_bot.common.date_utils import format_date_ru, parse_date, today_for_country
+from visa_bot.common.date_utils import format_date_full_ru, format_date_ru, parse_date, today_for_country
 from visa_bot.models.enums import Country
 
 
@@ -64,6 +64,20 @@ class TestTodayForCountry:
         for country in Country:
             result = today_for_country(country)
             assert isinstance(result, date)
+
+
+class TestFormatDateFullRu:
+    @pytest.mark.parametrize(
+        ("d", "expected"),
+        [
+            (date(1990, 7, 29), "29 Июл 1990"),
+            (date(2034, 1, 16), "16 Янв 2034"),
+            (date(2026, 12, 1), "1 Дек 2026"),
+            (date(2000, 3, 5), "5 Мар 2000"),
+        ],
+    )
+    def test_format_date_full_ru(self, d: date, expected: str) -> None:
+        assert format_date_full_ru(d) == expected
 
 
 class TestHypothesisDateUtils:
