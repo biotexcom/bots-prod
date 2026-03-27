@@ -79,15 +79,13 @@ class RedisCallState:
         started_at: float,
         lang: str = "ru",
     ) -> None:
-        """Mark a contact as being called. Preserves retry_count."""
-        existing = await self._get_raw(telegram_id, contact_id)
+        """Mark a contact as being called."""
         data = {
             "started_at": started_at,
             "phone": phone,
             "result": None,
             "seconds_talk": 0,
             "before_call_error": None,
-            "retry_count": existing.get("retry_count", 0),
             "lang": lang,
         }
         await self._save_raw(telegram_id, contact_id, data, set_flag=True)
@@ -113,7 +111,6 @@ class RedisCallState:
             "result": result,
             "seconds_talk": seconds_talk,
             "before_call_error": existing.get("before_call_error"),
-            "retry_count": existing.get("retry_count", 0),
             "lang": existing.get("lang", "ru"),
         }
         await self._save_raw(telegram_id, contact_id, data, clear_flag=True)
@@ -139,7 +136,6 @@ class RedisCallState:
             "result": None,
             "seconds_talk": 0,
             "before_call_error": error.value,
-            "retry_count": existing.get("retry_count", 0),
             "lang": existing.get("lang", "ru"),
         }
         await self._save_raw(telegram_id, contact_id, data, clear_flag=True)
@@ -167,7 +163,6 @@ class RedisCallState:
                 if data.get("before_call_error")
                 else None
             ),
-            retry_count=data.get("retry_count", 0),
             lang=data.get("lang", "ru"),
         )
 
@@ -200,7 +195,6 @@ class RedisCallState:
                     if data.get("before_call_error")
                     else None
                 ),
-                retry_count=data.get("retry_count", 0),
                 lang=data.get("lang", "ru"),
             )
         await self._redis.expire(key, _CALL_TTL)
@@ -232,28 +226,6 @@ class RedisCallState:
     async def has_active_call(self, telegram_id: int) -> bool:
         """Check if trainee has any active call. O(1) via flag key."""
         return bool(await self._redis.exists(self._calling_flag_key(telegram_id)))
-
-    @stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)
-    async def prepare_retry(self, telegram_id: int, contact_id: int) -> None:
-        """Increment retry_count and clear previous state for re-call."""
-        existing = await self._get_raw(telegram_id, contact_id)
-        retry_count = existing.get("retry_count", 0) + 1
-        data = {
-            "started_at": None,
-            "phone": existing.get("phone"),
-            "result": None,
-            "seconds_talk": 0,
-            "before_call_error": None,
-            "retry_count": retry_count,
-            "lang": existing.get("lang", "ru"),
-        }
-        await self._save_raw(telegram_id, contact_id, data, clear_flag=True)
-        logger.info(
-            "call_state_retry_prepared",
-            telegram_id=telegram_id,
-            contact_id=contact_id,
-            retry_count=retry_count,
-        )
 
     @stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)
     async def reset(self, telegram_id: int) -> None:

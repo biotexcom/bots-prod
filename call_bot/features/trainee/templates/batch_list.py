@@ -30,20 +30,17 @@ class BatchListTemplates:
         )
 
     @staticmethod
-    def status_icon(unitalk_state: str | None, *, retry_count: int = 0) -> str:
-        """Map unitalk_state + retry_count to status emoji.
+    def status_icon(unitalk_state: str | None) -> str:
+        """Map unitalk_state to status emoji.
 
         ⬜ — not called yet (unitalk_state is None)
         ✅ — reached (ANSWER)
-        🔄 — needs retry (NOANSWER/BUSY/FAIL, retry_count=0)
-        📵 — not reached, limit exhausted (retry_count>=1, WRONG_PHONE, unknown)
+        📵 — not reached (NOANSWER/BUSY/FAIL/WRONG_PHONE/unknown)
         """
         if unitalk_state is None:
             return "\u2b1c"
         if unitalk_state == "ANSWER":
             return "\u2705"
-        if unitalk_state in ("NOANSWER", "BUSY", "FAIL") and retry_count == 0:
-            return "\U0001f504"
         return "\U0001f4f5"
 
     @staticmethod

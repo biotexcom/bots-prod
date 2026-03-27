@@ -91,7 +91,7 @@ class TestGetBatchStates:
         expected = {
             1: ContactState(),
             2: ContactState(result=CallResult.ANSWER),
-            3: ContactState(result=CallResult.NOANSWER, retry_count=1),
+            3: ContactState(result=CallResult.NOANSWER),
         }
         call_state = AsyncMock()
         call_state.get_batch_states.return_value = expected

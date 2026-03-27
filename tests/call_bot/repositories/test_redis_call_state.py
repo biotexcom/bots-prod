@@ -35,12 +35,6 @@ class TestSetCalling:
         await store.set_calling(TID, CID, phone="+79001234567", started_at=1000.0)
         assert await store.has_active_call(TID) is True
 
-    async def test_preserves_retry_count(self, store: RedisCallState) -> None:
-        await store.prepare_retry(TID, CID)
-        await store.set_calling(TID, CID, phone="+79001234567", started_at=2000.0)
-        state = await store.get_state(TID, CID)
-        assert state.retry_count == 1
-
     async def test_phone_preserved_in_result(self, store: RedisCallState) -> None:
         await store.set_calling(TID, CID, phone="+79001234567", started_at=1000.0)
         await store.set_result(TID, CID, result="ANSWER", seconds_talk=42)
@@ -60,13 +54,6 @@ class TestSetResult:
         await store.set_calling(TID, CID, phone="+79001234567", started_at=1000.0)
         await store.set_result(TID, CID, result="ANSWER", seconds_talk=42)
         assert await store.has_active_call(TID) is False
-
-    async def test_preserves_retry_count(self, store: RedisCallState) -> None:
-        await store.prepare_retry(TID, CID)
-        await store.set_calling(TID, CID, phone="+79001234567", started_at=1000.0)
-        await store.set_result(TID, CID, result="NOANSWER", seconds_talk=0)
-        state = await store.get_state(TID, CID)
-        assert state.retry_count == 1
 
     async def test_result_without_prior_calling(self, store: RedisCallState) -> None:
         """Webhook can arrive before poller sets calling state."""
@@ -93,12 +80,6 @@ class TestSetError:
         await store.set_calling(TID, CID, phone="+79001234567", started_at=1000.0)
         await store.set_error(TID, CID, CallError.API_DOWN)
         assert await store.has_active_call(TID) is False
-
-    async def test_preserves_retry_count(self, store: RedisCallState) -> None:
-        await store.prepare_retry(TID, CID)
-        await store.set_error(TID, CID, CallError.SIP_BUSY)
-        state = await store.get_state(TID, CID)
-        assert state.retry_count == 1
 
 
 class TestGetState:
@@ -141,28 +122,6 @@ class TestClearCalling:
         await store.clear_calling(TID, CID)
         state = await store.get_state(TID, CID)
         assert state.result is CallResult.ANSWER
-
-
-class TestPrepareRetry:
-    async def test_increments_retry_count(self, store: RedisCallState) -> None:
-        await store.prepare_retry(TID, CID)
-        state = await store.get_state(TID, CID)
-        assert state.retry_count == 1
-
-    async def test_clears_result_and_error(self, store: RedisCallState) -> None:
-        await store.set_result(TID, CID, result="NOANSWER", seconds_talk=0)
-        await store.prepare_retry(TID, CID)
-        state = await store.get_state(TID, CID)
-        assert state.result is None
-        assert state.before_call_error is None
-        assert state.seconds_talk == 0
-        assert state.started_at is None
-
-    async def test_double_retry(self, store: RedisCallState) -> None:
-        await store.prepare_retry(TID, CID)
-        await store.prepare_retry(TID, CID)
-        state = await store.get_state(TID, CID)
-        assert state.retry_count == 2
 
 
 class TestHasActiveCall:
@@ -232,14 +191,6 @@ class TestLangPreservation:
             TID, CID, phone="+79001234567", started_at=1000.0, lang="uz"
         )
         await store.set_error(TID, CID, error=CallError.SIP_NOT_FOUND)
-        state = await store.get_state(TID, CID)
-        assert state.lang == "uz"
-
-    async def test_prepare_retry_preserves_lang(self, store: RedisCallState) -> None:
-        await store.set_calling(
-            TID, CID, phone="+79001234567", started_at=1000.0, lang="uz"
-        )
-        await store.prepare_retry(TID, CID)
         state = await store.get_state(TID, CID)
         assert state.lang == "uz"
 

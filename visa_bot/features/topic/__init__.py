@@ -1,9 +1,9 @@
 """Visa topic feature — menu in forum topic."""
 
 import structlog
-from aiogram import Bot, Router
+from aiogram import Router
 
-from libs.common.provide_menu import delete_menu, provide_menu
+from libs.common.provide_menu import register_menu_hooks
 from libs.config import get_settings
 from libs.middleware import ContentFilterMiddleware
 from libs.middleware.feature.topic_access import TopicAccessMiddleware
@@ -44,28 +44,13 @@ def setup() -> Router:
     register_all(router)
 
     # --- Lifecycle ---
-    menu_msg_id: int | None = None
-
-    @router.startup()
-    async def on_startup(bot: Bot, **_: object) -> None:
-        nonlocal menu_msg_id
-        menu_msg_id = await provide_menu(
-            bot,
-            group_id=settings.visa.topic_group_id,
-            thread_id=settings.visa.topic_thread_id,
-            header=MenuTemplates.header(),
-            keyboard=build_menu_keyboard(),
-            log_prefix="visa",
-        )
-        logger.info("visa_topic_startup_complete", menu_msg_id=menu_msg_id)
-
-    @router.shutdown()
-    async def on_shutdown(bot: Bot, **_: object) -> None:
-        await delete_menu(
-            bot,
-            group_id=settings.visa.topic_group_id,
-            msg_id=menu_msg_id,
-            log_prefix="visa",
-        )
+    register_menu_hooks(
+        router,
+        group_id=settings.visa.topic_group_id,
+        thread_id=settings.visa.topic_thread_id,
+        header=MenuTemplates.header(),
+        keyboard=build_menu_keyboard(),
+        log_prefix="visa",
+    )
 
     return router

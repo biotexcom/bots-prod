@@ -60,7 +60,7 @@ libs/
       content_filter.py          # ContentFilterMiddleware + ContentRule — two modes: block-all / FSM-rules
 call_bot/
   errors.py                      # CallBotError = BaseAppError alias + domain errors (CallError, UnitalkError, etc.)
-  dev_hooks.py                   # register_dev_hooks() — dev startup/shutdown on dp (debug only)
+  dev_hooks.py                   # register_redis_hook_globally() + register_seeds_hook_handler() — dev startup/shutdown (debug only)
   common/constants.py            # BATCH_SIZE, DB_SCHEMA
   models/contact.py              # Contact(BaseModel, frozen)
   models/call_state.py           # ContactState(frozen dataclass) — complete call state per contact (incl. lang)
@@ -111,12 +111,12 @@ call_bot/
         __init__.py              # register_all(router) — start → batch → card
         start.py                 # /start → Redis reset + onboarding (two messages: instruction + "Understood" button)
         batch.py                 # on_understood, on_back, on_new_batch — batch list callbacks
-        card.py                  # on_contact, on_call, on_retry — card callbacks + on_call_impl
+        card.py                  # on_contact, on_call — card callbacks + on_call_impl
     topic/                       # setup() -> Router with TopicAccessMiddleware + ContentFilterMiddleware(rules) + sub-routers
       states.py                  # TopicSG (waiting_csv, waiting_manager_id, waiting_passport_photo, waiting_pseudonym, waiting_email, waiting_password)
       callbacks.py               # TopicMenuCallback(CallbackData), ManagerActionCallback(CallbackData)
       menu.py                    # build_menu_keyboard(), MENU_ITEMS
-      provide_menu.py            # provide_menu(bot) — startup hook
+      provide_menu.py            # provide_menu(bot) + register_menu_hooks() — startup/shutdown hooks
       templates/                 # Per-handler bilingual templates (_t(ru, uz))
         __init__.py              # Re-exports all template classes
         menu.py                  # MenuTemplates — header, buttons, no_access, use_menu_buttons

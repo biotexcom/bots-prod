@@ -28,39 +28,16 @@ class TestContactButtonStyle:
     def test_answer_is_success(self) -> None:
         assert contact_button_style(ContactState(result=CallResult.ANSWER)) == "success"
 
-    def test_noanswer_retry_available_is_primary(self) -> None:
+    def test_noanswer_is_danger(self) -> None:
         assert (
-            contact_button_style(
-                ContactState(result=CallResult.NOANSWER, retry_count=0)
-            )
-            == "primary"
+            contact_button_style(ContactState(result=CallResult.NOANSWER)) == "danger"
         )
 
-    def test_noanswer_retry_exhausted_is_danger(self) -> None:
-        assert (
-            contact_button_style(
-                ContactState(result=CallResult.NOANSWER, retry_count=1)
-            )
-            == "danger"
-        )
+    def test_busy_is_danger(self) -> None:
+        assert contact_button_style(ContactState(result=CallResult.BUSY)) == "danger"
 
-    def test_busy_retry_available_is_primary(self) -> None:
-        assert (
-            contact_button_style(ContactState(result=CallResult.BUSY, retry_count=0))
-            == "primary"
-        )
-
-    def test_busy_retry_exhausted_is_danger(self) -> None:
-        assert (
-            contact_button_style(ContactState(result=CallResult.BUSY, retry_count=1))
-            == "danger"
-        )
-
-    def test_fail_retry_exhausted_is_danger(self) -> None:
-        assert (
-            contact_button_style(ContactState(result=CallResult.FAIL, retry_count=1))
-            == "danger"
-        )
+    def test_fail_is_danger(self) -> None:
+        assert contact_button_style(ContactState(result=CallResult.FAIL)) == "danger"
 
     def test_calling_is_primary(self) -> None:
         assert contact_button_style(ContactState(started_at=123.0)) == "primary"
@@ -126,25 +103,14 @@ class TestFormatCardText:
             state=ContactState(result=CallResult.ANSWER, seconds_talk=30),
         )
         assert flags["has_result"] is True
-        assert flags["show_retry"] is False
 
-    def test_result_noanswer_retry_available(self) -> None:
+    def test_result_noanswer(self) -> None:
         _, flags = format_card_text(
             **_default_card_kwargs(),
-            state=ContactState(result=CallResult.NOANSWER, retry_count=0),
+            state=ContactState(result=CallResult.NOANSWER),
         )
         assert flags["has_result"] is True
-        assert flags["show_retry"] is True
-
-    def test_result_noanswer_retry_exhausted(self) -> None:
-        _, flags = format_card_text(
-            **_default_card_kwargs(),
-            state=ContactState(result=CallResult.NOANSWER, retry_count=1),
-        )
-        assert flags["has_result"] is True
-        assert flags["show_retry"] is False
         assert flags["result_text"] is not None
-        assert "следующему" in flags["result_text"] or "keyingi" in flags["result_text"]
 
     def test_error_wrong_phone_no_call_button(self) -> None:
         _, flags = format_card_text(
@@ -170,7 +136,6 @@ class TestBuildCardKeyboard:
     def test_initial_state_has_call_and_back(self) -> None:
         flags: CardFlags = {
             "show_call": True,
-            "show_retry": False,
             "is_calling": False,
             "show_back": True,
             "has_result": False,
@@ -184,7 +149,6 @@ class TestBuildCardKeyboard:
     def test_calling_state_no_buttons(self) -> None:
         flags: CardFlags = {
             "show_call": False,
-            "show_retry": False,
             "is_calling": True,
             "show_back": False,
             "has_result": False,
@@ -193,20 +157,6 @@ class TestBuildCardKeyboard:
         }
         kb = build_card_keyboard(42, flags)
         assert len(kb.inline_keyboard) == 0
-
-    def test_retry_available_shows_retry(self) -> None:
-        flags: CardFlags = {
-            "show_call": False,
-            "show_retry": True,
-            "is_calling": False,
-            "show_back": True,
-            "has_result": True,
-            "result_text": "...",
-            "calling_text": None,
-        }
-        kb = build_card_keyboard(42, flags)
-        buttons = [btn for row in kb.inline_keyboard for btn in row]
-        assert len(buttons) == 2  # retry + back
 
 
 # --- build_batch_keyboard ---
@@ -270,7 +220,7 @@ class TestFormatBatchText:
         batch = [1, 2]
         states = {
             1: ContactState(result=CallResult.ANSWER),
-            2: ContactState(result=CallResult.NOANSWER, retry_count=1),
+            2: ContactState(result=CallResult.NOANSWER),
         }
         _, flags = format_batch_text(batch, states)
         assert flags["all_processed"] is True

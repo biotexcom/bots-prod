@@ -74,9 +74,9 @@ async def main() -> None:
     setup_dishka(container=container, router=dp, auto_inject=True)
 
     if settings.debug:
-        from call_bot.dev_hooks import register_dev_hooks
+        from call_bot.dev_hooks import register_redis_hook_globally
 
-        register_dev_hooks(dp, storage, container, settings)
+        register_redis_hook_globally(dp, storage)
 
     try:
         await dp.start_polling(bot)

@@ -15,7 +15,6 @@ class TestContactStateDefaults:
         assert state.started_at is None
         assert state.phone is None
         assert state.before_call_error is None
-        assert state.retry_count == 0
         assert state.lang == "ru"
 
     def test_with_result(self) -> None:
@@ -31,10 +30,6 @@ class TestContactStateDefaults:
     def test_with_error(self) -> None:
         state = ContactState(before_call_error=CallError.SIP_NOT_FOUND)
         assert state.before_call_error is CallError.SIP_NOT_FOUND
-
-    def test_with_retry(self) -> None:
-        state = ContactState(retry_count=1)
-        assert state.retry_count == 1
 
     def test_with_lang(self) -> None:
         state = ContactState(lang="uz")
@@ -52,8 +47,8 @@ class TestContactStateImmutability:
         assert not hasattr(state, "__dict__")
 
     def test_equality(self) -> None:
-        a = ContactState(result=CallResult.BUSY, retry_count=1)
-        b = ContactState(result=CallResult.BUSY, retry_count=1)
+        a = ContactState(result=CallResult.BUSY)
+        b = ContactState(result=CallResult.BUSY)
         assert a == b
 
     def test_inequality(self) -> None:

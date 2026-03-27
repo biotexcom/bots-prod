@@ -2,104 +2,53 @@
 
 from unittest.mock import AsyncMock, MagicMock
 
-from aiogram import Dispatcher
+from aiogram import Dispatcher, Router
 from aiogram.fsm.storage.memory import MemoryStorage
 
 
-class TestRegisterDevHooks:
+class TestRegisterRedisHookGlobally:
     def test_registers_startup_on_dp(self) -> None:
-        from call_bot.dev_hooks import register_dev_hooks
+        from call_bot.dev_hooks import register_redis_hook_globally
 
         dp = Dispatcher(storage=MemoryStorage())
         initial_count = len(dp.startup.handlers)
-        register_dev_hooks(dp, MagicMock(), MagicMock(), MagicMock())
+        register_redis_hook_globally(dp, MagicMock())
         assert len(dp.startup.handlers) == initial_count + 1
 
     def test_registers_shutdown_on_dp(self) -> None:
-        from call_bot.dev_hooks import register_dev_hooks
+        from call_bot.dev_hooks import register_redis_hook_globally
 
         dp = Dispatcher(storage=MemoryStorage())
         initial_count = len(dp.shutdown.handlers)
-        register_dev_hooks(dp, MagicMock(), MagicMock(), MagicMock())
+        register_redis_hook_globally(dp, MagicMock())
         assert len(dp.shutdown.handlers) == initial_count + 1
 
-
-class TestDevStartup:
-    async def test_flushes_redis(self) -> None:
-        from call_bot.dev_hooks import register_dev_hooks
+    async def test_startup_flushes_redis(self) -> None:
+        from call_bot.dev_hooks import register_redis_hook_globally
 
         storage = MagicMock()
         storage.redis.flushdb = AsyncMock()
-        settings = MagicMock()
-        settings.call.owner_telegram_id = None
-        settings.call.trainee_telegram_id = None
         dp = Dispatcher(storage=MemoryStorage())
-        register_dev_hooks(dp, storage, AsyncMock(), settings)
+        register_redis_hook_globally(dp, storage)
 
         await dp.emit_startup(bot=AsyncMock())
         storage.redis.flushdb.assert_awaited_once()
 
-    async def test_flushes_redis_even_without_seeds(self) -> None:
-        """Redis is always flushed in debug mode, regardless of seeds."""
-        from call_bot.dev_hooks import register_dev_hooks
+    async def test_shutdown_flushes_redis(self) -> None:
+        from call_bot.dev_hooks import register_redis_hook_globally
 
         storage = MagicMock()
         storage.redis.flushdb = AsyncMock()
-        settings = MagicMock()
-        settings.call.owner_telegram_id = None
-        settings.call.trainee_telegram_id = None
         dp = Dispatcher(storage=MemoryStorage())
-        register_dev_hooks(dp, storage, AsyncMock(), settings)
-
-        await dp.emit_startup(bot=AsyncMock())
-        storage.redis.flushdb.assert_awaited_once()
-
-    async def test_seeds_managers_when_seeds_exist(self) -> None:
-        from call_bot.dev_hooks import register_dev_hooks
-
-        storage = MagicMock()
-        storage.redis.flushdb = AsyncMock()
-        mock_service = AsyncMock()
-        container = AsyncMock()
-        container.get = AsyncMock(return_value=mock_service)
-        settings = MagicMock()
-        settings.call.owner_telegram_id = 123
-        settings.call.trainee_telegram_id = None
-
-        dp = Dispatcher(storage=MemoryStorage())
-        register_dev_hooks(dp, storage, container, settings)
-
-        await dp.emit_startup(bot=AsyncMock())
-        mock_service.seed_managers.assert_awaited_once()
-        seeds = mock_service.seed_managers.call_args[0][0]
-        assert len(seeds) == 1
-        assert seeds[0].telegram_id == 123
-
-
-class TestDevShutdown:
-    async def test_cleanup_and_flush(self) -> None:
-        from call_bot.dev_hooks import register_dev_hooks
-
-        storage = MagicMock()
-        storage.redis.flushdb = AsyncMock()
-        mock_service = AsyncMock()
-        container = AsyncMock()
-        container.get = AsyncMock(return_value=mock_service)
-        settings = MagicMock()
-        settings.call.owner_telegram_id = 123
-        settings.call.trainee_telegram_id = None
-
-        dp = Dispatcher(storage=MemoryStorage())
-        register_dev_hooks(dp, storage, container, settings)
+        register_redis_hook_globally(dp, storage)
 
         await dp.emit_startup(bot=AsyncMock())
         await dp.emit_shutdown(bot=AsyncMock())
-        mock_service.cleanup.assert_awaited_once()
         assert storage.redis.flushdb.await_count == 2
 
     async def test_shutdown_does_not_crash_on_error(self) -> None:
         """Shutdown catches exceptions and continues."""
-        from call_bot.dev_hooks import register_dev_hooks
+        from call_bot.dev_hooks import register_redis_hook_globally
 
         call_count = 0
 
@@ -111,12 +60,91 @@ class TestDevShutdown:
 
         storage = MagicMock()
         storage.redis.flushdb = AsyncMock(side_effect=flushdb_side_effect)
+        dp = Dispatcher(storage=MemoryStorage())
+        register_redis_hook_globally(dp, storage)
+
+        await dp.emit_startup(bot=AsyncMock())
+        await dp.emit_shutdown(bot=AsyncMock())  # should not raise
+
+
+class TestRegisterSeedsHookHandler:
+    async def test_seeds_managers_when_seeds_exist(self) -> None:
+        from call_bot.dev_hooks import register_seeds_hook_handler
+
+        settings = MagicMock()
+        settings.call.owner_telegram_id = 123
+        settings.call.trainee_telegram_id = None
+
+        mock_service = AsyncMock()
+        container = AsyncMock()
+        container.get = AsyncMock(return_value=mock_service)
+
+        router = Router(name="test_seed")
+        register_seeds_hook_handler(router, settings)
+
+        dp = Dispatcher(storage=MemoryStorage())
+        dp["dishka_container"] = container
+        dp.include_router(router)
+
+        await dp.emit_startup(bot=AsyncMock(), dispatcher=dp)
+        mock_service.seed_managers.assert_awaited_once()
+        seeds = mock_service.seed_managers.call_args[0][0]
+        assert len(seeds) == 1
+        assert seeds[0].telegram_id == 123
+
+    async def test_does_not_register_hooks_without_seeds(self) -> None:
+        from call_bot.dev_hooks import register_seeds_hook_handler
+
         settings = MagicMock()
         settings.call.owner_telegram_id = None
         settings.call.trainee_telegram_id = None
 
-        dp = Dispatcher(storage=MemoryStorage())
-        register_dev_hooks(dp, storage, AsyncMock(), settings)
+        router = Router(name="test_no_seed")
+        initial_count = len(router.startup.handlers)
+        register_seeds_hook_handler(router, settings)
+        assert len(router.startup.handlers) == initial_count
 
-        await dp.emit_startup(bot=AsyncMock())
-        await dp.emit_shutdown(bot=AsyncMock())
+    async def test_shutdown_calls_cleanup(self) -> None:
+        from call_bot.dev_hooks import register_seeds_hook_handler
+
+        settings = MagicMock()
+        settings.call.owner_telegram_id = 123
+        settings.call.trainee_telegram_id = None
+
+        mock_service = AsyncMock()
+        container = AsyncMock()
+        container.get = AsyncMock(return_value=mock_service)
+
+        router = Router(name="test_cleanup")
+        register_seeds_hook_handler(router, settings)
+
+        dp = Dispatcher(storage=MemoryStorage())
+        dp["dishka_container"] = container
+        dp.include_router(router)
+
+        await dp.emit_startup(bot=AsyncMock(), dispatcher=dp)
+        await dp.emit_shutdown(bot=AsyncMock(), dispatcher=dp)
+        mock_service.cleanup.assert_awaited_once()
+
+    async def test_shutdown_does_not_crash_on_cleanup_error(self) -> None:
+        """Shutdown cleanup catches exceptions."""
+        from call_bot.dev_hooks import register_seeds_hook_handler
+
+        settings = MagicMock()
+        settings.call.owner_telegram_id = 123
+        settings.call.trainee_telegram_id = None
+
+        mock_service = AsyncMock()
+        mock_service.cleanup.side_effect = ConnectionError("DB down")
+        container = AsyncMock()
+        container.get = AsyncMock(return_value=mock_service)
+
+        router = Router(name="test_cleanup_err")
+        register_seeds_hook_handler(router, settings)
+
+        dp = Dispatcher(storage=MemoryStorage())
+        dp["dishka_container"] = container
+        dp.include_router(router)
+
+        await dp.emit_startup(bot=AsyncMock(), dispatcher=dp)
+        await dp.emit_shutdown(bot=AsyncMock(), dispatcher=dp)  # should not raise

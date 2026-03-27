@@ -549,7 +549,7 @@ class TestManagerCallErrors:
         dp: Dispatcher,
         holder: MockHolder,
     ) -> None:
-        """SIP error -> call button remains visible for retry."""
+        """SIP error -> call button remains visible."""
         contact = _make_contact(1, "+79001111111", "Anna")
         holder.batch_service.get_batch.return_value = [contact]
         holder.set_card_contact(contact)
@@ -660,7 +660,7 @@ class TestManagerStrictScenarios:
         dp: Dispatcher,
         holder: MockHolder,
     ) -> None:
-        """WRONG_PHONE -> error text, no call/retry, back only, 📵 in list."""
+        """WRONG_PHONE -> error text, no call button, back only, 📵 in list."""
         contact = _make_contact(1, "+79001111111", "Anna")
         holder.batch_service.get_batch.return_value = [contact]
         holder.set_card_contact(contact)

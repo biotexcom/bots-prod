@@ -7,47 +7,52 @@ from typing import TYPE_CHECKING
 import structlog
 
 if TYPE_CHECKING:
-    from aiogram import Bot, Dispatcher
+    from aiogram import Dispatcher, Router
     from aiogram.fsm.storage.redis import RedisStorage
-    from dishka import AsyncContainer
 
-    from call_bot.services.dev_load import DevLoadService
     from libs.config import Settings
 
 logger = structlog.get_logger(__name__)
 
 
-def register_dev_hooks(
-    dp: Dispatcher,
-    storage: RedisStorage,
-    container: AsyncContainer,
-    settings: Settings,
-) -> None:
-    """Register dev startup/shutdown on the dispatcher."""
-    from call_bot.services.dev_load import build_manager_seeds
-
-    seeds = build_manager_seeds(settings)
-    svc: DevLoadService | None = None
+def register_redis_hook_globally(dp: Dispatcher, storage: RedisStorage) -> None:
+    """Redis flush on startup/shutdown. Called from main.py."""
 
     @dp.startup()
-    async def dev_startup(bot: Bot, **_: object) -> None:
-        nonlocal svc
+    async def dev_flush_startup(**_: object) -> None:
         await storage.redis.flushdb()
         logger.info("redis_flushed", phase="startup")
-        if seeds:
-            from call_bot.services.dev_load import DevLoadService
-
-            svc = await container.get(DevLoadService)
-            await svc.seed_managers(seeds)
-            logger.info("dev_managers_seeded", count=len(seeds))
 
     @dp.shutdown()
-    async def dev_shutdown(bot: Bot, **_: object) -> None:
+    async def dev_flush_shutdown(**_: object) -> None:
         try:
-            if svc:
-                await svc.cleanup()
-                logger.info("dev_managers_cleaned")
             await storage.redis.flushdb()
             logger.info("redis_flushed", phase="shutdown")
         except Exception:
-            logger.exception("dev_shutdown_error")
+            logger.exception("dev_flush_shutdown_error")
+
+
+def register_seeds_hook_handler(router: Router, settings: Settings) -> None:
+    """Seed/cleanup dev managers. Called from trainee setup()."""
+    from call_bot.services.dev_load import DevLoadService, build_manager_seeds
+
+    seeds = build_manager_seeds(settings)
+    if not seeds:
+        return
+
+    @router.startup()
+    async def dev_seed(**kwargs: object) -> None:
+        container = kwargs["dispatcher"]["dishka_container"]  # type: ignore[index]
+        svc = await container.get(DevLoadService)
+        await svc.seed_managers(seeds)
+        logger.info("dev_managers_seeded", count=len(seeds))
+
+    @router.shutdown()
+    async def dev_cleanup(**kwargs: object) -> None:
+        try:
+            container = kwargs["dispatcher"]["dishka_container"]  # type: ignore[index]
+            svc = await container.get(DevLoadService)
+            await svc.cleanup()
+            logger.info("dev_managers_cleaned")
+        except Exception:
+            logger.exception("dev_cleanup_error")

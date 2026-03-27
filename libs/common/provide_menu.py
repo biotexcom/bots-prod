@@ -1,7 +1,7 @@
 """Topic menu lifecycle — send at startup, delete at shutdown."""
 
 import structlog
-from aiogram import Bot
+from aiogram import Bot, Router
 from aiogram.exceptions import TelegramAPIError
 from aiogram.types import InlineKeyboardMarkup
 
@@ -58,3 +58,42 @@ async def delete_menu(
         logger.debug("topic_menu_delete_failed", domain=log_prefix, msg_id=msg_id)
     except Exception:
         logger.exception("topic_menu_shutdown_error", domain=log_prefix)
+
+
+def register_menu_hooks(
+    router: Router,
+    *,
+    group_id: int | None,
+    thread_id: int | None,
+    header: str,
+    keyboard: InlineKeyboardMarkup,
+    log_prefix: str,
+) -> None:
+    """Register startup/shutdown hooks for topic menu on a router."""
+    menu_msg_id: int | None = None
+
+    @router.startup()
+    async def on_startup(bot: Bot, **_: object) -> None:
+        nonlocal menu_msg_id
+        menu_msg_id = await provide_menu(
+            bot,
+            group_id=group_id,
+            thread_id=thread_id,
+            header=header,
+            keyboard=keyboard,
+            log_prefix=log_prefix,
+        )
+        logger.info(
+            "topic_startup_complete",
+            domain=log_prefix,
+            menu_msg_id=menu_msg_id,
+        )
+
+    @router.shutdown()
+    async def on_shutdown(bot: Bot, **_: object) -> None:
+        await delete_menu(
+            bot,
+            group_id=group_id,
+            msg_id=menu_msg_id,
+            log_prefix=log_prefix,
+        )

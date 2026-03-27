@@ -16,7 +16,6 @@ class ContactState:
         started_at: epoch timestamp when call was initiated (None = not calling)
         phone: phone number being called (stored for poller restart after bot crash)
         before_call_error: SIP/API error before call connected
-        retry_count: number of retry attempts
     """
 
     result: CallResult | None = None
@@ -24,5 +23,4 @@ class ContactState:
     started_at: float | None = None
     phone: str | None = None
     before_call_error: CallError | None = None
-    retry_count: int = 0
     lang: str = "ru"

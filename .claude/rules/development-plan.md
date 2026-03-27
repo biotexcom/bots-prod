@@ -37,6 +37,10 @@ After a phase is done and committed: delete its description from this file. Keep
 ## call_bot — completed phases
 Full phase history: `git log --oneline`. Completed phases: 17–55.
 Phase 55 (Remove Poller + /start Resumes + TelegramErrorHandler) complete. Commits: 233acf9..a4f6048.
+### Phase 56: Remove Retry + Lifecycle Hooks Refactoring
+Plan: `docs/plans/2026-03-27-phase56-remove-retry-lifecycle-hooks.md`
+Part A: удалить retry (6 файлов кода). Part B: lifecycle hooks рефакторинг (6 файлов). Part C: тесты (12+ файлов). Part D: rules.
+**Rules обновить после:** `handlers.md`, `project-structure.md`, `main.md`
 ## visa_bot — phases
 Спеки: `docs/visa/`. Архитектура: `docs/visa/architecture.md`. БД: `docs/visa/database.md`.
 Каждая фаза: plan + TDD + /lint + /test + /test-quality + /audit + /commit + /progress. /clear между фазами.

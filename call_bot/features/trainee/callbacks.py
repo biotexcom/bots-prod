@@ -6,7 +6,7 @@ from aiogram.filters.callback_data import CallbackData
 class TraineeAction(CallbackData, prefix="trainee"):
     """All trainee card/batch inline button actions.
 
-    Actions: understood, contact, call, retry, back, new_batch
+    Actions: understood, contact, call, back, new_batch
     """
 
     action: str

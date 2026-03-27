@@ -20,8 +20,6 @@ from call_bot.repositories.redis_session import RedisTraineeSession
 
 logger = structlog.get_logger(__name__)
 
-_RETRYABLE_STATES = frozenset({CallResult.BUSY, CallResult.NOANSWER, CallResult.FAIL})
-_MAX_RETRIES = 1
 _DEFAULT_STATE = ContactState()  # shared immutable instance
 
 
@@ -29,7 +27,6 @@ class CardFlags(TypedDict):
     """UI flags for contact card rendering."""
 
     show_call: bool
-    show_retry: bool
     is_calling: bool
     show_back: bool
     has_result: bool
@@ -52,13 +49,18 @@ def format_card_text(
 ) -> tuple[str, CardFlags]:
     """Build card text and UI flags from contact fields + call state."""
     card_text = ContactCardTemplates.contact_card(
-        phone=phone, name=name, city=city, age=age,
-        height=height, weight=weight, children_count=children_count,
-        cesarean_count=cesarean_count, blood_type=blood_type,
+        phone=phone,
+        name=name,
+        city=city,
+        age=age,
+        height=height,
+        weight=weight,
+        children_count=children_count,
+        cesarean_count=cesarean_count,
+        blood_type=blood_type,
     )
     flags: CardFlags = {
         "show_call": False,
-        "show_retry": False,
         "is_calling": False,
         "show_back": True,
         "has_result": False,
@@ -69,15 +71,10 @@ def format_card_text(
     # DONE states (result is set)
     if state.result is not None:
         flags["has_result"] = True
-        if state.result in _RETRYABLE_STATES and state.retry_count >= _MAX_RETRIES:
-            flags["result_text"] = ContactCardTemplates.call_result_exhausted()
-        else:
-            flags["result_text"] = ContactCardTemplates.call_result_text(
-                unitalk_state=state.result.value, seconds_talk=state.seconds_talk,
-            )
-            flags["show_retry"] = (
-                state.result in _RETRYABLE_STATES and state.retry_count < _MAX_RETRIES
-            )
+        flags["result_text"] = ContactCardTemplates.call_result_text(
+            unitalk_state=state.result.value,
+            seconds_talk=state.seconds_talk,
+        )
         return card_text, flags
 
     # ERROR state (before_call_error set, no result yet)
@@ -107,20 +104,25 @@ def build_card_keyboard(contact_id: int, flags: CardFlags) -> InlineKeyboardMark
     rows: list[list[InlineKeyboardButton]] = []
 
     if flags.get("show_call"):
-        rows.append([InlineKeyboardButton(
-            text=ContactCardTemplates.btn_call(),
-            callback_data=TraineeAction(action="call", contact_id=contact_id).pack(),
-        )])
-    if flags.get("show_retry"):
-        rows.append([InlineKeyboardButton(
-            text=ContactCardTemplates.btn_retry_call(),
-            callback_data=TraineeAction(action="retry", contact_id=contact_id).pack(),
-        )])
+        rows.append(
+            [
+                InlineKeyboardButton(
+                    text=ContactCardTemplates.btn_call(),
+                    callback_data=TraineeAction(
+                        action="call", contact_id=contact_id
+                    ).pack(),
+                )
+            ]
+        )
     if flags.get("show_back", True):
-        rows.append([InlineKeyboardButton(
-            text=ContactCardTemplates.btn_back(),
-            callback_data=TraineeAction(action="back").pack(),
-        )])
+        rows.append(
+            [
+                InlineKeyboardButton(
+                    text=ContactCardTemplates.btn_back(),
+                    callback_data=TraineeAction(action="back").pack(),
+                )
+            ]
+        )
 
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
@@ -129,26 +131,18 @@ def _is_processed(state: ContactState) -> bool:
     """Contact is processed when no more calls will be made."""
     if state.before_call_error == CallError.WRONG_PHONE:
         return True
-    if state.result is None:
-        return False
-    if state.result in _RETRYABLE_STATES:
-        return state.retry_count >= _MAX_RETRIES
-    return True  # ANSWER or unknown states
+    return state.result is not None
 
 
 def contact_button_style(state: ContactState) -> str:
     """Map ContactState to Telegram button style.
 
-    - "primary" (blue) — not called, calling, or has retry available
+    - "primary" (blue) — not called or calling
     - "success" (green) — reached (ANSWER)
-    - "danger" (red) — closed: retry exhausted or WRONG_PHONE
+    - "danger" (red) — not reached or WRONG_PHONE
     """
     if state.result is not None:
-        if state.result == CallResult.ANSWER:
-            return "success"
-        if state.retry_count >= _MAX_RETRIES:
-            return "danger"
-        return "primary"
+        return "success" if state.result == CallResult.ANSWER else "danger"
     if state.before_call_error == CallError.WRONG_PHONE:
         return "danger"
     return "primary"
@@ -168,8 +162,7 @@ def format_batch_text(
 ) -> tuple[str, BatchFlags]:
     """Build batch list header text and flags."""
     processed = sum(
-        1 for cid in batch
-        if _is_processed(states.get(cid, _DEFAULT_STATE))
+        1 for cid in batch if _is_processed(states.get(cid, _DEFAULT_STATE))
     )
     all_processed = processed == len(batch)
 
@@ -207,10 +200,14 @@ def build_batch_keyboard(
         rows.append(row)
 
     if all_processed:
-        rows.append([InlineKeyboardButton(
-            text=BatchListTemplates.btn_new_batch(),
-            callback_data=TraineeAction(action="new_batch").pack(),
-        )])
+        rows.append(
+            [
+                InlineKeyboardButton(
+                    text=BatchListTemplates.btn_new_batch(),
+                    callback_data=TraineeAction(action="new_batch").pack(),
+                )
+            ]
+        )
 
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
@@ -226,7 +223,10 @@ async def _edit_or_send(
     """Edit existing message. If failed — send new and update msg_id in Redis."""
     try:
         await bot.edit_message_text(
-            text, chat_id=telegram_id, message_id=msg_id, reply_markup=kb,
+            text,
+            chat_id=telegram_id,
+            message_id=msg_id,
+            reply_markup=kb,
         )
         return
     except TelegramBadRequest as e:
@@ -260,7 +260,8 @@ async def render_card(
         children_count=data.contact.children_count,
         cesarean_count=(
             str(data.contact.cesarean_count.value)
-            if data.contact.cesarean_count else None
+            if data.contact.cesarean_count
+            else None
         ),
         blood_type=data.contact.blood_type,
         state=data.call_state,

@@ -1,4 +1,4 @@
-"""Card handlers — on_contact, on_call, on_retry."""
+"""Card handlers — on_contact, on_call."""
 
 import time
 from copy import replace
@@ -126,10 +126,7 @@ def create_card_router() -> Router:
         )
         if error is not None:
             await call_state.set_error(telegram_id, contact_id, error)
-            error_state = ContactState(
-                before_call_error=error,
-                retry_count=data.call_state.retry_count,
-            )
+            error_state = ContactState(before_call_error=error)
             await render_card(
                 callback.bot,
                 telegram_id,
@@ -143,11 +140,7 @@ def create_card_router() -> Router:
         lang = _lang_var.get()
         await call_state.set_calling(telegram_id, contact_id, phone, now, lang=lang)
 
-        calling_state = ContactState(
-            started_at=now,
-            phone=phone,
-            retry_count=data.call_state.retry_count,
-        )
+        calling_state = ContactState(started_at=now, phone=phone)
         await render_card(
             callback.bot,
             telegram_id,
@@ -157,71 +150,5 @@ def create_card_router() -> Router:
 
         await callback.answer(ContactCardTemplates.call_initiated())
         logger.info("call_initiated", contact_id=contact_id, telegram_id=telegram_id)
-
-    @router.callback_query(TraineeAction.filter(F.action == "retry"))
-    @inject
-    async def on_retry(
-        callback: CallbackQuery,
-        callback_data: TraineeAction,
-        call_initiator: FromDishka[CallInitiator],
-        call_state: FromDishka[RedisCallState],
-        card_fetcher: FromDishka[CardDataFetcher],
-        session: FromDishka[RedisTraineeSession],
-        settings: FromDishka[Settings],
-        manager_reader: FromDishka[ManagerAuthChecker],
-    ) -> None:
-        """Retry call — increment retry_count, clear state, call again."""
-        assert callback.bot is not None
-        assert callback_data.contact_id is not None
-        telegram_id = callback.from_user.id
-        contact_id = callback_data.contact_id
-
-        await call_state.prepare_retry(telegram_id, contact_id)
-
-        manager = await manager_reader.get_by_telegram_id(telegram_id)
-        trainee_sip = manager.sip_line if manager else None
-
-        data = await card_fetcher.get_card_data(telegram_id, contact_id)
-        phone = data.contact.phone
-
-        error = await on_call_impl(
-            sip_line=trainee_sip or settings.call.sip_line,
-            phone=phone,
-            contact_id=contact_id,
-            telegram_id=telegram_id,
-            call_initiator=call_initiator,
-        )
-        if error is not None:
-            await call_state.set_error(telegram_id, contact_id, error)
-            error_state = ContactState(
-                before_call_error=error,
-                retry_count=data.call_state.retry_count,
-            )
-            await render_card(
-                callback.bot,
-                telegram_id,
-                replace(data, call_state=error_state),
-                session,
-            )
-            await callback.answer()
-            return
-
-        now = time.time()
-        lang = _lang_var.get()
-        await call_state.set_calling(telegram_id, contact_id, phone, now, lang=lang)
-
-        calling_state = ContactState(
-            started_at=now,
-            phone=phone,
-            retry_count=data.call_state.retry_count,
-        )
-        await render_card(
-            callback.bot,
-            telegram_id,
-            replace(data, call_state=calling_state),
-            session,
-        )
-        await callback.answer(ContactCardTemplates.call_initiated())
-        logger.info("retry_call", contact_id=contact_id, telegram_id=telegram_id)
 
     return router

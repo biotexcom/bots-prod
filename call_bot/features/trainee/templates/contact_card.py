@@ -121,31 +121,22 @@ class ContactCardTemplates:
     @staticmethod
     def call_result_busy() -> str:
         return _t(
-            ru="\U0001f4de Абонент занят, перезвоните через пару минут",
-            uz=(
-                "\U0001f4de Abonent band, bir necha daqiqadan"
-                " so\u2018ng qayta qo\u2018ng\u2018iroq qiling"
-            ),
+            ru="\U0001f4de Абонент занят",
+            uz="\U0001f4de Abonent band",
         )
 
     @staticmethod
     def call_result_no_answer() -> str:
         return _t(
-            ru="\U0001f4f5 Абонент не ответил, можете перезвонить",
-            uz=(
-                "\U0001f4f5 Abonent javob bermadi,"
-                " qayta qo\u2018ng\u2018iroq qilishingiz mumkin"
-            ),
+            ru="\U0001f4f5 Абонент не ответил",
+            uz="\U0001f4f5 Abonent javob bermadi",
         )
 
     @staticmethod
     def call_result_fail() -> str:
         return _t(
-            ru="\U0001f4f5 Соединение не удалось, можете перезвонить",
-            uz=(
-                "\U0001f4f5 Ulanish amalga oshmadi,"
-                " qayta qo\u2018ng\u2018iroq qilishingiz mumkin"
-            ),
+            ru="\U0001f4f5 Соединение не удалось",
+            uz="\U0001f4f5 Ulanish amalga oshmadi",
         )
 
     @staticmethod
@@ -153,13 +144,6 @@ class ContactCardTemplates:
         return _t(
             ru="\U0001f4f5 Не дозвонилась",
             uz="\U0001f4f5 Javob bermadi",
-        )
-
-    @staticmethod
-    def call_result_exhausted() -> str:
-        return _t(
-            ru="\U0001f4f5 Не дозвонилась, переходите к следующему",
-            uz="\U0001f4f5 Javob bermadi, keyingisiga o'ting",
         )
 
     @staticmethod
@@ -186,13 +170,6 @@ class ContactCardTemplates:
     @staticmethod
     def btn_back() -> str:
         return _t(ru="\u25c0\ufe0f К списку", uz="\u25c0\ufe0f Ro'yxatga")
-
-    @staticmethod
-    def btn_retry_call() -> str:
-        return _t(
-            ru="\U0001f504 Перезвонить",
-            uz="\U0001f504 Qayta qo\u2018ng\u2018iroq",
-        )
 
     @staticmethod
     def btn_reset_waiting() -> str:

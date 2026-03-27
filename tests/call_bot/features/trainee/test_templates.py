@@ -146,11 +146,11 @@ class TestStatusIcon:
     def test_answer_returns_check(self) -> None:
         assert BatchListTemplates.status_icon("ANSWER") == "\u2705"
 
-    def test_busy_retry_0_returns_retry(self) -> None:
-        assert BatchListTemplates.status_icon("BUSY", retry_count=0) == "\U0001f504"
+    def test_busy_returns_phone_off(self) -> None:
+        assert BatchListTemplates.status_icon("BUSY") == "\U0001f4f5"
 
-    def test_noanswer_retry_0_returns_retry(self) -> None:
-        assert BatchListTemplates.status_icon("NOANSWER", retry_count=0) == "\U0001f504"
+    def test_noanswer_returns_phone_off(self) -> None:
+        assert BatchListTemplates.status_icon("NOANSWER") == "\U0001f4f5"
 
     def test_unknown_returns_phone_off(self) -> None:
         assert BatchListTemplates.status_icon("something_else") == "\U0001f4f5"
