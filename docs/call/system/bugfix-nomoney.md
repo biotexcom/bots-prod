@@ -50,10 +50,10 @@ except ValueError:
 
 | Ошибка | Когда | Текст RU | Текст UZ |
 |--------|-------|----------|----------|
-| SIP_NOT_FOUND | До звонка: SIP линия не найдена | ⚠️ Сервисная ошибка, починим скоро | ⚠️ Xizmat xatosi, tez orada tuzatamiz |
+| SIP_NOT_FOUND | До звонка: SIP линия не найдена | ⚠️ Ваш SIP номер не работает | ⚠️ Sizning SIP raqamingiz ishlamayapti |
 | SIP_BUSY | До звонка: SIP линия занята | ⚠️ Линия занята, попробуйте через пару минут | ⚠️ Liniya band, bir necha daqiqadan so'ng urinib ko'ring |
 | API_DOWN | До звонка: Unitalk API упал | ⚠️ Проблемы с телефонией, попробуйте через полчаса | ⚠️ Telefoniya muammosi, yarim soatdan keyin urinib ko'ring |
-| NOMONEY | После звонка: нет денег на аккаунте | ⚠️ Телефония временно недоступна | ⚠️ Telefoniya vaqtincha ishlamayapti |
+| NOMONEY | После звонка: нет денег на аккаунте | ⚠️ Деньги закончились, телефония временно недоступна | ⚠️ Pul tugadi, telefoniya vaqtincha ishlamayapti |
 
 Все 4 ошибки показывают кнопку "📞 Позвонить" — девушка может повторить когда проблема решится.
 
@@ -64,8 +64,8 @@ except ValueError:
 @staticmethod
 def call_error_no_sip() -> str:
     return _t(
-        ru="⚠️ Сервисная ошибка, починим скоро",
-        uz="⚠️ Xizmat xatosi, tez orada tuzatamiz",
+        ru="⚠️ Ваш SIP номер не работает",
+        uz="⚠️ Sizning SIP raqamingiz ishlamayapti",
     )
 
 @staticmethod
@@ -86,8 +86,8 @@ def call_error_generic() -> str:
 @staticmethod
 def call_result_nomoney() -> str:
     return _t(
-        ru="⚠️ Телефония временно недоступна",
-        uz="⚠️ Telefoniya vaqtincha ishlamayapti",
+        ru="⚠️ Деньги закончились, телефония временно недоступна",
+        uz="⚠️ Pul tugadi, telefoniya vaqtincha ishlamayapti",
     )
 ```
 
