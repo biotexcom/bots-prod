@@ -94,6 +94,8 @@
 6. `call-status-sheets.md` — выбор статуса звонка + Google Sheets + deep link + sync при редактировании
 7. `telegram-message.md` — автосообщение в Telegram после звонка (Telethon)
 8. `telegram-folders.md` — автоперемещение чата в папку "Biotexcom"
+9. `batch-distribution.md` — распределение контактов между девушками (ЧЕРНОВИК, требует обсуждения)
+10. `contact-funnel.md` — воронка статусов + правила архивации (ЧЕРНОВИК, требует обсуждения)
 
 ### topic/ (топик в группе)
 5. `menu.md` — меню с кнопками (provide_menu)
