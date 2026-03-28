@@ -37,6 +37,16 @@ After a phase is done and committed: delete its description from this file. Keep
 ## call_bot — completed phases
 Full phase history: `git log --oneline`. Completed phases: 17–56.
 Phase 56 (Remove Retry + Lifecycle Hooks Refactoring) complete. Commits: 871d557..a780572. Plan: `docs/plans/2026-03-27-phase56-remove-retry-lifecycle-hooks.md`.
+### Phase 57: Bugfix NOMONEY + обновление текстов ошибок
+Спек: `docs/call/system/bugfix-nomoney.md`. Минимальный цикл: /lint → /test → /commit.
+Изменения:
+- `CallResult` enum: добавить NOMONEY + UNKNOWN
+- `_parse_call_result()` в `redis_call_state.py`: try/except fallback на UNKNOWN + logger.error
+- Тексты ошибок: SIP_NOT_FOUND → "Ваш SIP номер не работает", NOMONEY → "Деньги закончились", UNKNOWN → "Неизвестная ошибка"
+- `render.py`: show_call=True для NOMONEY и UNKNOWN
+- `unitalk.py`: logger.error("unitalk_nomoney") → алерт менеджеру
+- Обновить `docs/call/trainee/call.md` после реализации
+Правила обновить: `.claude/rules/unitalk-api.md` — добавить NOMONEY в таблицу состояний
 ## visa_bot — phases
 Спеки: `docs/visa/`. Архитектура: `docs/visa/architecture.md`. БД: `docs/visa/database.md`.
 Каждая фаза: plan + TDD + /lint + /test + /test-quality + /audit + /commit + /progress. /clear между фазами.
