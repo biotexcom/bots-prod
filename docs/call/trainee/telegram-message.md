@@ -349,3 +349,23 @@ CALL__COMPANY_INSTAGRAM=instagram.com/biotexcom
 ```
 
 Session файл добавить в `.gitignore`.
+
+## Обновление инструкции
+
+Добавить в `OnboardingTemplates.help_instruction()`:
+
+**RU:**
+```
+━━ Сообщение в Telegram ━━
+14. После дозвона нажмите «✈️ Написать в Telegram»
+15. Бот отправит сообщение контакту от вашего имени
+16. Если Telegram недоступен — попросите открыть доступ
+```
+
+**UZ:**
+```
+━━ Telegramga xabar ━━
+14. Qo'ng'iroqdan keyin «✈️ Telegramga yozish» bosing
+15. Bot kontaktga sizning nomingizdan xabar yuboradi
+16. Telegram mavjud bo'lmasa — ruxsat ochishni so'rang
+```

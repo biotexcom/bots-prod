@@ -179,3 +179,23 @@ if flags.get("is_calling"):
 def btn_refresh() -> str:
     return _t(ru="🔄 Обновить", uz="🔄 Yangilash")
 ```
+
+## Обновление инструкции
+
+Обновить существующий блок "Если что-то пошло не так" в `OnboardingTemplates.help_instruction()`:
+
+**RU:**
+```
+━━ Если что-то пошло не так ━━
+• Звонок завис — нажмите «🔄 Обновить»
+• Карточка не обновилась — нажмите /start
+• Бот даст следующие 10 контактов — прогресс не потеряется
+```
+
+**UZ:**
+```
+━━ Muammo bo'lsa ━━
+• Qo'ng'iroq osilib qolsa — «🔄 Yangilash» bosing
+• Karta yangilanmasa — /start bosing
+• Bot keyingi 10 ta kontaktni beradi — progress yo'qolmaydi
+```

@@ -357,3 +357,23 @@ def create_edit_router() -> Router:
 [✈️ Написать в Telegram]          ← после ANSWER
 [◀️ К списку]                    ← всегда
 ```
+
+## Обновление инструкции
+
+Добавить в `OnboardingTemplates.help_instruction()`:
+
+**RU:**
+```
+━━ Редактирование ━━
+9. Нажмите «✏️ Редактировать» — откроется список полей
+10. Выберите поле → введите значение
+11. Нажмите «✅ Готово» — данные сохранятся
+```
+
+**UZ:**
+```
+━━ Tahrirlash ━━
+9. «✏️ Tahrirlash» bosing — maydonlar ro'yxati ochiladi
+10. Maydonni tanlang → qiymat kiriting
+11. «✅ Tayyor» bosing — ma'lumotlar saqlanadi
+```

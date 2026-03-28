@@ -291,3 +291,21 @@ except Exception:
 [✏️ Редактировать]
 [◀️ К списку]
 ```
+
+## Обновление инструкции
+
+Добавить в `OnboardingTemplates.help_instruction()`:
+
+**RU:**
+```
+━━ После звонка ━━
+12. Выберите результат разговора (кнопки статуса)
+13. Данные автоматически сохранятся в вашу таблицу
+```
+
+**UZ:**
+```
+━━ Qo'ng'iroqdan keyin ━━
+12. Suhbat natijasini tanlang (status tugmalari)
+13. Ma'lumotlar avtomatik jadvalga saqlanadi
+```
