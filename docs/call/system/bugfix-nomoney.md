@@ -36,12 +36,41 @@ class CallResult(StrEnum):
 
 В `RedisCallState.get_state()` и `get_batch_states()` — если статус неизвестный, не падать:
 
+Добавить `UNKNOWN` в `CallResult` + вспомогательная функция:
+
 ```python
-try:
-    result = CallResult(data["result"])
-except ValueError:
-    result = CallResult.FAIL  # fallback: показать как "не дозвонилась"
-    logger.warning("unknown_call_result", raw_result=data["result"])
+# call_bot/models/enums.py
+class CallResult(StrEnum):
+    ANSWER = "ANSWER"
+    NOANSWER = "NOANSWER"
+    BUSY = "BUSY"
+    FAIL = "FAIL"
+    NOMONEY = "NOMONEY"
+    UNKNOWN = "UNKNOWN"
+```
+
+```python
+# call_bot/repositories/redis_call_state.py — новая функция
+def _parse_call_result(raw: str | None) -> CallResult | None:
+    if not raw:
+        return None
+    try:
+        return CallResult(raw)
+    except ValueError:
+        logger.error("unknown_call_result", raw_result=raw)
+        return CallResult.UNKNOWN
+```
+
+`logger.error` → TelegramErrorHandler → алерт в Telegram с точным неизвестным статусом.
+
+Текст для UNKNOWN:
+```python
+@staticmethod
+def call_result_unknown_error() -> str:
+    return _t(
+        ru="⚠️ Неизвестная ошибка, попробуйте ещё раз",
+        uz="⚠️ Noma'lum xato, qaytadan urinib ko'ring",
+    )
 ```
 
 ### 3. Обновить тексты ошибок — отдельный текст для каждого типа
