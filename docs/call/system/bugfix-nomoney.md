@@ -44,18 +44,74 @@ except ValueError:
     logger.warning("unknown_call_result", raw_result=data["result"])
 ```
 
-### 3. Текст для девушки
+### 3. Обновить тексты ошибок — отдельный текст для каждого типа
 
-В `ContactCardTemplates.call_result_text()`:
+Сейчас все сервисные ошибки показывают один текст. Обновить на индивидуальные:
+
+| Ошибка | Когда | Текст RU | Текст UZ |
+|--------|-------|----------|----------|
+| SIP_NOT_FOUND | До звонка: SIP линия не найдена | ⚠️ Сервисная ошибка, починим скоро | ⚠️ Xizmat xatosi, tez orada tuzatamiz |
+| SIP_BUSY | До звонка: SIP линия занята | ⚠️ Линия занята, попробуйте через пару минут | ⚠️ Liniya band, bir necha daqiqadan so'ng urinib ko'ring |
+| API_DOWN | До звонка: Unitalk API упал | ⚠️ Проблемы с телефонией, попробуйте через полчаса | ⚠️ Telefoniya muammosi, yarim soatdan keyin urinib ko'ring |
+| NOMONEY | После звонка: нет денег на аккаунте | ⚠️ Телефония временно недоступна | ⚠️ Telefoniya vaqtincha ishlamayapti |
+
+Все 4 ошибки показывают кнопку "📞 Позвонить" — девушка может повторить когда проблема решится.
+
+### 4. Обновить шаблоны в `contact_card.py`
 
 ```python
-if unitalk_state == "NOMONEY":
-    return "⚠️ Сервисная ошибка, починим скоро"
+# Ошибки до звонка (CallError) — уже существуют, обновить тексты
+@staticmethod
+def call_error_no_sip() -> str:
+    return _t(
+        ru="⚠️ Сервисная ошибка, починим скоро",
+        uz="⚠️ Xizmat xatosi, tez orada tuzatamiz",
+    )
+
+@staticmethod
+def call_error_sip_busy() -> str:
+    return _t(
+        ru="⚠️ Линия занята, попробуйте через пару минут",
+        uz="⚠️ Liniya band, bir necha daqiqadan so'ng urinib ko'ring",
+    )
+
+@staticmethod
+def call_error_generic() -> str:
+    return _t(
+        ru="⚠️ Проблемы с телефонией, попробуйте через полчаса",
+        uz="⚠️ Telefoniya muammosi, yarim soatdan keyin urinib ko'ring",
+    )
+
+# Ошибка после звонка (CallResult) — НОВЫЙ метод
+@staticmethod
+def call_result_nomoney() -> str:
+    return _t(
+        ru="⚠️ Телефония временно недоступна",
+        uz="⚠️ Telefoniya vaqtincha ishlamayapti",
+    )
 ```
 
-Девушка видит: сервисная ошибка. Не "Не дозвонилась" — потому что это не её контакт виноват, а наш аккаунт.
+### 5. Маппинг в `call_result_text()`
 
-### 4. Алерт менеджеру
+```python
+@staticmethod
+def call_result_text(*, unitalk_state: str, seconds_talk: int) -> str:
+    if unitalk_state == "ANSWER":
+        return ContactCardTemplates.call_result_reached(seconds_talk=seconds_talk)
+    if unitalk_state == "BUSY":
+        return ContactCardTemplates.call_result_busy()
+    if unitalk_state == "NOANSWER":
+        return ContactCardTemplates.call_result_no_answer()
+    if unitalk_state == "FAIL":
+        return ContactCardTemplates.call_result_fail()
+    if unitalk_state == "NOMONEY":
+        return ContactCardTemplates.call_result_nomoney()
+    if unitalk_state == "WRONG_PHONE":
+        return ContactCardTemplates.call_error_wrong_phone()
+    return ContactCardTemplates.call_result_unknown()
+```
+
+### 6. Алерт менеджеру
 
 В `unitalk.py` webhook handler — после `set_result()`:
 
@@ -65,17 +121,6 @@ if payload.call.state == "NOMONEY":
 ```
 
 `logger.error()` → `TelegramErrorHandler` → сообщение в error-топик → менеджер видит "NOMONEY" → пополняет баланс.
-
-### 5. Шаблон (ru + uz)
-
-```python
-@staticmethod
-def call_result_nomoney() -> str:
-    return _t(
-        ru="⚠️ Сервисная ошибка, починим скоро. Вернитесь через полчаса",
-        uz="⚠️ Xizmat xatosi, tez orada tuzatamiz. Yarim soatdan keyin qayting",
-    )
-```
 
 ## Файлы для изменения
 
