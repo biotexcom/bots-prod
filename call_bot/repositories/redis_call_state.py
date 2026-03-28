@@ -19,6 +19,20 @@ _CALL_TTL = 259200  # 72h — matches session TTL
 _CALLING_TTL = 60  # 1 min — safety net for missed webhook (poller removed)
 
 
+def _parse_call_result(raw: str | None) -> CallResult | None:
+    """Parse raw call result string into CallResult enum.
+
+    Returns UNKNOWN for unrecognized values instead of raising ValueError.
+    """
+    if not raw:
+        return None
+    try:
+        return CallResult(raw)
+    except ValueError:
+        logger.error("unknown_call_result", raw_result=raw)
+        return CallResult.UNKNOWN
+
+
 class RedisCallState:
     """Redis hash store for per-contact call state.
 
@@ -154,7 +168,7 @@ class RedisCallState:
             return ContactState()
         await self._redis.expire(self._call_key(telegram_id), _CALL_TTL)
         return ContactState(
-            result=CallResult(data["result"]) if data.get("result") else None,
+            result=_parse_call_result(data.get("result")),
             seconds_talk=data.get("seconds_talk", 0),
             started_at=data.get("started_at"),
             phone=data.get("phone"),
@@ -186,7 +200,7 @@ class RedisCallState:
                 continue
             data = json.loads(raw)
             result[cid] = ContactState(
-                result=CallResult(data["result"]) if data.get("result") else None,
+                result=_parse_call_result(data.get("result")),
                 seconds_talk=data.get("seconds_talk", 0),
                 started_at=data.get("started_at"),
                 phone=data.get("phone"),

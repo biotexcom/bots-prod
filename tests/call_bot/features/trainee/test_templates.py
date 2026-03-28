@@ -193,6 +193,27 @@ class TestCallResultTemplates:
         )
         assert text
 
+    def test_call_result_nomoney(self) -> None:
+        text = ContactCardTemplates.call_result_nomoney()
+        assert text
+        assert "⚠️" in text
+
+    def test_call_result_text_nomoney(self) -> None:
+        text = ContactCardTemplates.call_result_text(
+            unitalk_state="NOMONEY", seconds_talk=0
+        )
+        assert "⚠️" in text
+
+    def test_call_result_text_unknown(self) -> None:
+        text = ContactCardTemplates.call_result_text(
+            unitalk_state="UNKNOWN", seconds_talk=0
+        )
+        assert "⚠️" in text
+
+    def test_call_error_no_sip_updated(self) -> None:
+        text = ContactCardTemplates.call_error_no_sip()
+        assert "SIP" in text
+
 
 class TestPhase25Templates:
     """New templates added in Phase 25."""

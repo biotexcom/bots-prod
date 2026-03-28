@@ -12,6 +12,8 @@ class CallResult(StrEnum):
     NOANSWER = "NOANSWER"
     BUSY = "BUSY"
     FAIL = "FAIL"
+    NOMONEY = "NOMONEY"
+    UNKNOWN = "UNKNOWN"
 
 
 class BloodType(StrEnum):

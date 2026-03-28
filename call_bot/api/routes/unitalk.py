@@ -101,6 +101,14 @@ async def handle_call_end(
         unitalk_state=payload.call.state,
     )
 
+    # 4.5 Alert on NOMONEY — admin needs to top up balance
+    if payload.call.state == "NOMONEY":
+        logger.error(
+            "unitalk_nomoney",
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+        )
+
     # 5. Render card immediately (best-effort)
     try:
         data = await card_fetcher.get_card_data(telegram_id, contact_id)

@@ -165,6 +165,28 @@ class TestTtl:
         assert ttl_flag < ttl_call
 
 
+class TestParseCallResult:
+    async def test_nomoney_result_parsed(self, store: RedisCallState) -> None:
+        await store.set_result(TID, CID, result="NOMONEY", seconds_talk=0)
+        state = await store.get_state(TID, CID)
+        assert state.result is CallResult.NOMONEY
+
+    async def test_unknown_result_fallback(self, store: RedisCallState) -> None:
+        await store.set_result(TID, CID, result="ANSW_RJCT", seconds_talk=0)
+        state = await store.get_state(TID, CID)
+        assert state.result is CallResult.UNKNOWN
+
+    async def test_unknown_result_does_not_raise(self, store: RedisCallState) -> None:
+        await store.set_result(TID, CID, result="TOTALLY_NEW_STATE", seconds_talk=0)
+        state = await store.get_state(TID, CID)
+        assert state.result is not None
+
+    async def test_batch_states_unknown_fallback(self, store: RedisCallState) -> None:
+        await store.set_result(TID, CID, result="SOME_NEW_STATE", seconds_talk=0)
+        states = await store.get_batch_states(TID, [CID])
+        assert states[CID].result is CallResult.UNKNOWN
+
+
 class TestLangPreservation:
     async def test_set_calling_stores_lang(self, store: RedisCallState) -> None:
         await store.set_calling(

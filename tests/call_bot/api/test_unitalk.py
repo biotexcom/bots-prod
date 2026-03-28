@@ -9,11 +9,11 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from call_bot.api.routes import unitalk
-from libs.api.routes import health
 from call_bot.models.call_state import ContactState
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.protocols import CardDataFetcher
+from libs.api.routes import health
 from libs.config import CallBotConfig, Settings
 
 VALID_PAYLOAD = {
@@ -319,6 +319,48 @@ class TestCallEndProcessing:
             )
             assert resp.status_code == 200
             cs.set_result.assert_awaited_once()
+
+    def test_nomoney_returns_200(self) -> None:
+        cs = AsyncMock()
+        cs.get_state.return_value = ContactState()
+        payload = {
+            **VALID_PAYLOAD,
+            "call": {**VALID_PAYLOAD["call"], "state": "NOMONEY"},
+        }
+        app = _make_app(call_state=cs)
+        with TestClient(app, raise_server_exceptions=False) as client:
+            with patch(_RENDER, new_callable=AsyncMock):
+                resp = client.post(
+                    "/webhook/unitalk",
+                    json=payload,
+                    headers={"X-Webhook-Secret": SECRET},
+                )
+            assert resp.status_code == 200
+            assert cs.set_result.call_args.kwargs["result"] == "NOMONEY"
+
+    def test_nomoney_logs_error(self) -> None:
+        cs = AsyncMock()
+        cs.get_state.return_value = ContactState()
+        payload = {
+            **VALID_PAYLOAD,
+            "call": {**VALID_PAYLOAD["call"], "state": "NOMONEY"},
+        }
+        app = _make_app(call_state=cs)
+        with TestClient(app, raise_server_exceptions=False) as client:
+            with (
+                patch(_RENDER, new_callable=AsyncMock),
+                patch("call_bot.api.routes.unitalk.logger") as mock_logger,
+            ):
+                client.post(
+                    "/webhook/unitalk",
+                    json=payload,
+                    headers={"X-Webhook-Secret": SECRET},
+                )
+            mock_logger.error.assert_called_once_with(
+                "unitalk_nomoney",
+                contact_id=42,
+                telegram_id=111222,
+            )
 
     def test_stores_result_even_if_render_fails(self) -> None:
         cs = AsyncMock()

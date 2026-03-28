@@ -25,8 +25,9 @@ Tested 2026-03-08 with real API calls:
 | `"NOANSWER"` | `>0` | `0` | No answer, call finished | Yes |
 | `"BUSY"` | `>0` | `0` | Line busy (from webhook) | Yes |
 | `"FAIL"` | `>0` | `0` | Connection failed (from webhook) | Yes |
+| `"NOMONEY"` | `>0` | `0` | No money on account (from webhook) | Yes |
 **Final status rule:** `state is not None AND seconds_full_time > 0`
-Unknown states treated as final if `seconds_full_time > 0` — getter shows "Не дозвонилась" for unknown states.
+Unknown states treated as final if `seconds_full_time > 0` — parsed as `CallResult.UNKNOWN`, shows "⚠️ Неизвестная ошибка".
 ## HistoryCallEntry fields (relevant)
 - `id: int` — unique call ID
 - `dbid: int` — sequential ID within account

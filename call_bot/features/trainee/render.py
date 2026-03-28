@@ -75,6 +75,9 @@ def format_card_text(
             unitalk_state=state.result.value,
             seconds_talk=state.seconds_talk,
         )
+        # System errors — allow retry
+        if state.result in (CallResult.NOMONEY, CallResult.UNKNOWN):
+            flags["show_call"] = True
         return card_text, flags
 
     # ERROR state (before_call_error set, no result yet)

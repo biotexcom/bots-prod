@@ -79,8 +79,8 @@ class ContactCardTemplates:
     @staticmethod
     def call_error_no_sip() -> str:
         return _t(
-            ru="⚠️ Сервисная ошибка, починим скоро. Вернитесь через полчаса",
-            uz="⚠️ Xizmat xatosi, tez orada tuzatamiz. Yarim soatdan keyin qayting",
+            ru="⚠️ Ваш SIP номер не работает",
+            uz="⚠️ Sizning SIP raqamingiz ishlamayapti",
         )
 
     @staticmethod
@@ -140,10 +140,17 @@ class ContactCardTemplates:
         )
 
     @staticmethod
+    def call_result_nomoney() -> str:
+        return _t(
+            ru="⚠️ Деньги закончились, телефония временно недоступна",
+            uz="⚠️ Pul tugadi, telefoniya vaqtincha ishlamayapti",
+        )
+
+    @staticmethod
     def call_result_unknown() -> str:
         return _t(
-            ru="\U0001f4f5 Не дозвонилась",
-            uz="\U0001f4f5 Javob bermadi",
+            ru="⚠️ Неизвестная ошибка, попробуйте ещё раз",
+            uz="⚠️ Noma'lum xato, qaytadan urinib ko'ring",
         )
 
     @staticmethod
@@ -157,6 +164,8 @@ class ContactCardTemplates:
             return ContactCardTemplates.call_result_no_answer()
         if unitalk_state == "FAIL":
             return ContactCardTemplates.call_result_fail()
+        if unitalk_state == "NOMONEY":
+            return ContactCardTemplates.call_result_nomoney()
         if unitalk_state == "WRONG_PHONE":
             return ContactCardTemplates.call_error_wrong_phone()
         return ContactCardTemplates.call_result_unknown()

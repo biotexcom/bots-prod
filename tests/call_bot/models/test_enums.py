@@ -11,6 +11,8 @@ class TestCallResult:
         assert CallResult.NOANSWER.value == "NOANSWER"
         assert CallResult.BUSY.value == "BUSY"
         assert CallResult.FAIL.value == "FAIL"
+        assert CallResult.NOMONEY.value == "NOMONEY"
+        assert CallResult.UNKNOWN.value == "UNKNOWN"
 
     def test_is_str(self) -> None:
         assert isinstance(CallResult.ANSWER, str)
@@ -18,12 +20,15 @@ class TestCallResult:
     def test_from_string(self) -> None:
         assert CallResult("ANSWER") is CallResult.ANSWER
 
+    def test_from_string_nomoney(self) -> None:
+        assert CallResult("NOMONEY") is CallResult.NOMONEY
+
     def test_invalid_raises(self) -> None:
         with pytest.raises(ValueError, match="invalid"):
             CallResult("invalid")
 
-    def test_has_exactly_four_members(self) -> None:
-        assert len(CallResult) == 4
+    def test_has_exactly_six_members(self) -> None:
+        assert len(CallResult) == 6
 
 
 class TestBloodType:

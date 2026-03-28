@@ -56,6 +56,12 @@ class TestContactButtonStyle:
             == "primary"
         )
 
+    def test_nomoney_is_danger(self) -> None:
+        assert contact_button_style(ContactState(result=CallResult.NOMONEY)) == "danger"
+
+    def test_unknown_is_danger(self) -> None:
+        assert contact_button_style(ContactState(result=CallResult.UNKNOWN)) == "danger"
+
 
 # --- format_card_text ---
 
@@ -127,6 +133,30 @@ class TestFormatCardText:
         )
         assert flags["has_result"] is True
         assert flags["show_call"] is True
+
+    def test_result_nomoney_shows_call_button(self) -> None:
+        _, flags = format_card_text(
+            **_default_card_kwargs(),
+            state=ContactState(result=CallResult.NOMONEY),
+        )
+        assert flags["has_result"] is True
+        assert flags["show_call"] is True
+
+    def test_result_unknown_shows_call_button(self) -> None:
+        _, flags = format_card_text(
+            **_default_card_kwargs(),
+            state=ContactState(result=CallResult.UNKNOWN),
+        )
+        assert flags["has_result"] is True
+        assert flags["show_call"] is True
+
+    def test_result_answer_no_call_button(self) -> None:
+        _, flags = format_card_text(
+            **_default_card_kwargs(),
+            state=ContactState(result=CallResult.ANSWER, seconds_talk=10),
+        )
+        assert flags["has_result"] is True
+        assert flags["show_call"] is False
 
 
 # --- build_card_keyboard ---
