@@ -29,6 +29,7 @@ CREATE TABLE call_bot.call_log (
     unitalk_state text,                    -- ANSWER/NOANSWER/BUSY/FAIL/NOMONEY/null/...
     seconds_talk int NOT NULL DEFAULT 0,   -- длительность разговора
     seconds_full_time int NOT NULL DEFAULT 0, -- полная длительность (с гудками)
+    sip_cause int,                         -- SIP cause code (404=не существует, 480=не в сети, 486=занято, 487=сброшен, 503=оператор недоступен)
     unitalk_id bigint,                     -- ID звонка в Unitalk (для сверки)
     source text NOT NULL DEFAULT 'webhook', -- webhook / refresh / bot
     created_at timestamptz NOT NULL DEFAULT now()
@@ -52,6 +53,7 @@ await call_log_repo.create(
     unitalk_state=payload.call.state,     # текст как есть
     seconds_talk=payload.call.seconds_talk,
     seconds_full_time=payload.call.seconds_full_time,
+    sip_cause=payload.call.cause,         # SIP cause code
     unitalk_id=payload.call.id,
     source="webhook",
 )
@@ -143,6 +145,47 @@ FROM call_bot.call_log
 WHERE unitalk_state NOT IN ('ANSWER', 'NOANSWER', 'BUSY', 'FAIL', 'NOMONEY', 'WRONG_PHONE')
   AND unitalk_state IS NOT NULL
 GROUP BY unitalk_state;
+```
+
+**Причины FAIL по SIP-кодам:**
+```sql
+SELECT sip_cause, count(*)
+FROM call_bot.call_log
+WHERE unitalk_state = 'FAIL'
+GROUP BY sip_cause
+ORDER BY count DESC;
+```
+
+**Номера не существуют (SIP 404):**
+```sql
+SELECT contact_id, phone
+FROM call_bot.call_log
+WHERE sip_cause = 404;
+```
+
+## SIP cause codes (справочник)
+
+| Код | Значение | Что делать |
+|-----|----------|-----------|
+| 200 | OK (успех) | — |
+| 404 | Номер не существует | Убрать из базы |
+| 480 | Абонент не в сети | Перезвонить позже |
+| 486 | Занято | Перезвонить через 5 мин |
+| 487 | Вызов сброшен | Перезвонить или пропустить |
+| 503 | Оператор недоступен | Подождать, не наша проблема |
+| 603 | Номер не обслуживается | Убрать из базы |
+
+## Изменения в моделях Unitalk
+
+Добавить `cause` в обе модели (`call_bot/models/unitalk.py`):
+```python
+class CallData(BaseModel):
+    # ... существующие поля ...
+    cause: int | None = None        # SIP cause code
+
+class HistoryCallEntry(BaseModel):
+    # ... существующие поля ...
+    cause: int | None = None        # SIP cause code
 ```
 
 ## Архитектура
