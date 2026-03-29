@@ -1,4 +1,6 @@
-# Звонок (📞 Позвонить) — текущее состояние кода
+# Звонок (📞 Позвонить)
+
+> Этот файл описывает только текущий рабочий код. Без планов и TODO.
 
 ## Состояния карточки
 
@@ -30,7 +32,6 @@ Webhook пришёл, результат записан. Кнопки опред
 
 ### 3. CALLING — `state.started_at is not None`
 Звонок идёт, ждём webhook. Кнопок нет — девушка ждёт результата.
-Планируется кнопка 🔄 Обновить (см. `call-refresh.md`).
 ```
 📋 Карточка контакта
 📞 +998901234567
@@ -58,7 +59,7 @@ Webhook пришёл, результат записан. Кнопки опред
 | DONE (остальные) | `True` | `True` | `_show_call_after_result()` — не в `_NO_CALL_COMBOS` |
 | ERROR (SIP_NOT_FOUND, WRONG_PHONE) | `False` | `True` | `before_call_error not in (WRONG_PHONE, SIP_NOT_FOUND)` |
 | ERROR (SIP_BUSY, API_DOWN) | `True` | `True` | Временная проблема, можно перезвонить |
-| CALLING | `False` | `False` | 0 кнопок (🔄 планируется — `call-refresh.md`) |
+| CALLING | `False` | `False` | 0 кнопок |
 | INITIAL | `True` | `True` | Default → `show_call = True` |
 
 ## Результаты ПОСЛЕ звонка — (state, cause)
