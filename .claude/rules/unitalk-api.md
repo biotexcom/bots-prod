@@ -10,10 +10,10 @@ Returns call history. Used by refresh button (🔄) as webhook fallback.
 - Body: `{"dateFrom": "YYYY-MM-DD HH:MM:SS", "dateTo": "YYYY-MM-DD HH:MM:SS", "limit": N, "exactPhone": [phone]}`
 - `dateFrom` inclusive, `dateTo` **exclusive** (невключительно) — из документации Unitalk
 - **Часовой пояс: не указан** в документации. Формат `"yyyy-MM-dd HH:mm:ss"` без TZ. TODO: уточнить у Unitalk (Киев? UTC?)
-- `exactPhone` — не в официальной документации, найден через тестирование API. Принимает string и array, используем `[phone]`
+- **`exactPhone` НЕ фильтрует** — API принимает параметр без ошибки, но игнорирует его. Возвращает ВСЕ звонки за период. Подтверждено тестированием 2026-03-29. `filter.phone` тоже не работает. Фильтрацию по номеру делать **в коде** (проверять `entry.to`)
 - Records returned in **descending** order by `id` (newest first)
 - `limit` range: 1–1000
-- Response: `{"count": N, "calls": [HistoryCallEntry, ...]}` — формат из тестирования, не из документации
+- Response: `{"count": N, "calls": [...], "warning": null}` — подтверждено тестированием. Пустой: `{"count": 0, "calls": [], "warning": null}`
 - `meta` field: задаётся в `directCall`, возвращается в webhook и в history. **Не сохраняется между звонками** — только в рамках одного звонка (подтверждено разработчиком Unitalk, 24.03.2026)
 - `id` (уникальный идентификатор звонка): создаётся после инициации, нельзя передать в directCall
 ### POST webhook `CALL_END`
