@@ -94,7 +94,7 @@ state is not None AND secondsFullTime > 0 → финальный
 
 ```python
 if time.time() - state.started_at < 15:
-    await callback.answer("⏳ Подождите ещё немного", show_alert=True)
+    await callback.answer("📞 Подождите, звонок ещё идёт", show_alert=True)
     return
 ```
 
