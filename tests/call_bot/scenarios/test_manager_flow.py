@@ -492,11 +492,11 @@ class TestManagerCallErrors:
 
             holder.call_initiator.direct_call.assert_not_called()
 
-            # Error text shown on card, not popup
+            # Error text shown on card, not popup (🛑 = requires manager intervention)
             last = bot.get_last_bot_message()
             assert last is not None
             assert last.text is not None
-            assert "⚠️" in last.text
+            assert "🛑" in last.text
 
     async def test_call_sip_not_found_error(
         self,
@@ -519,7 +519,7 @@ class TestManagerCallErrors:
             last = bot.get_last_bot_message()
             assert last is not None
             assert last.text is not None
-            assert "⚠️" in last.text
+            assert "🛑" in last.text
 
     async def test_call_sip_not_ready_error(
         self,
@@ -544,12 +544,12 @@ class TestManagerCallErrors:
             assert last.text is not None
             assert "⚠️" in last.text
 
-    async def test_call_error_keeps_call_button(
+    async def test_call_error_sip_not_found_hides_call_button(
         self,
         dp: Dispatcher,
         holder: MockHolder,
     ) -> None:
-        """SIP error -> call button remains visible."""
+        """SIP_NOT_FOUND error -> call button hidden (requires manager fix)."""
         contact = _make_contact(1, "+79001111111", "Anna")
         holder.batch_service.get_batch.return_value = [contact]
         holder.set_card_contact(contact)
@@ -562,12 +562,13 @@ class TestManagerCallErrors:
             await bot.click_button_by_text("1")
             await bot.click_button_by_text("Позвонить")
 
-            # Card remains in ERROR state — call button still visible
+            # SIP_NOT_FOUND = 🛑 category — call button hidden
             last = bot.get_last_bot_message()
             assert last is not None
             assert last.text is not None
             assert "+79001111111" in last.text
-            bot.assert_last_bot_message_has_button("Позвонить")
+            assert "🛑" in last.text
+            bot.assert_last_bot_message_has_button("К списку")
 
 
 class TestManagerEdgeCases:
