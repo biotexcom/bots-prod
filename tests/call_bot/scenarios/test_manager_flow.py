@@ -544,12 +544,12 @@ class TestManagerCallErrors:
             assert last.text is not None
             assert "⚠️" in last.text
 
-    async def test_call_error_sip_not_found_hides_call_button(
+    async def test_call_error_sip_not_found_shows_call_button(
         self,
         dp: Dispatcher,
         holder: MockHolder,
     ) -> None:
-        """SIP_NOT_FOUND error -> call button hidden (requires manager fix)."""
+        """SIP_NOT_FOUND error -> call button shown (manager can fix SIP and retry)."""
         contact = _make_contact(1, "+79001111111", "Anna")
         holder.batch_service.get_batch.return_value = [contact]
         holder.set_card_contact(contact)
@@ -562,12 +562,13 @@ class TestManagerCallErrors:
             await bot.click_button_by_text("1")
             await bot.click_button_by_text("Позвонить")
 
-            # SIP_NOT_FOUND = 🛑 category — call button hidden
+            # SIP_NOT_FOUND = 🛑 category — call button shown (retry after SIP fix)
             last = bot.get_last_bot_message()
             assert last is not None
             assert last.text is not None
             assert "+79001111111" in last.text
             assert "🛑" in last.text
+            bot.assert_last_bot_message_has_button("Позвонить")
             bot.assert_last_bot_message_has_button("К списку")
 
 

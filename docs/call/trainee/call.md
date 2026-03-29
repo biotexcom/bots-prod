@@ -31,13 +31,15 @@ Webhook пришёл, результат записан. Кнопки опред
 ```
 
 ### 3. CALLING — `state.started_at is not None`
-Звонок идёт, ждём webhook. Кнопок нет — девушка ждёт результата.
+Звонок идёт, ждём webhook. Одна кнопка — 🔄 для ручной проверки если webhook не пришёл.
 ```
 📋 Карточка контакта
 📞 +998901234567
 👤 Мария Иванова
 
 📞 Звонок идёт... Ожидайте ответа
+
+[🔄 Обновить]
 ```
 
 ### 4. INITIAL — ничего не задано
@@ -53,14 +55,14 @@ Webhook пришёл, результат записан. Кнопки опред
 
 ## Кнопки по состояниям
 
-| Состояние | show_call | show_back | Как определяется |
-|-----------|-----------|-----------|------------------|
-| DONE (ANSWER,16 / FAIL,1 / NOMONEY,16) | `False` | `True` | `_NO_CALL_COMBOS` frozenset |
-| DONE (остальные) | `True` | `True` | `_show_call_after_result()` — не в `_NO_CALL_COMBOS` |
-| ERROR (SIP_NOT_FOUND, WRONG_PHONE) | `False` | `True` | `before_call_error not in (WRONG_PHONE, SIP_NOT_FOUND)` |
-| ERROR (SIP_BUSY, API_DOWN) | `True` | `True` | Временная проблема, можно перезвонить |
-| CALLING | `False` | `False` | 0 кнопок |
-| INITIAL | `True` | `True` | Default → `show_call = True` |
+| Состояние | show_call | show_back | Кнопки | Как определяется |
+|-----------|-----------|-----------|--------|------------------|
+| DONE (ANSWER,16 / FAIL,1) | `False` | `True` | ◀️ К списку | `_NO_CALL_COMBOS` frozenset |
+| DONE (остальные, вкл. NOMONEY,16) | `True` | `True` | 📞 + ◀️ | `_show_call_after_result()` — не в `_NO_CALL_COMBOS` |
+| ERROR (WRONG_PHONE) | `False` | `True` | ◀️ К списку | `before_call_error == WRONG_PHONE` |
+| ERROR (SIP_NOT_FOUND, SIP_BUSY, API_DOWN) | `True` | `True` | 📞 + ◀️ | Можно перезвонить после устранения |
+| CALLING | `False` | `False` | 🔄 Обновить | `is_calling=True` → кнопка refresh |
+| INITIAL | `True` | `True` | 📞 + ◀️ | Default → `show_call = True` |
 
 ## Результаты ПОСЛЕ звонка — (state, cause)
 
@@ -73,7 +75,7 @@ Dispatch через `_RESULT_BY_COMBO` dict в `contact_card.py`. 7 извест
 | BUSY | 17 | 📵 | Занято | Да |
 | FAIL | 41 | ⚠️ | Временный сбой сети | Да |
 | FAIL | 1 | ❌ | Номер не существует | Нет |
-| NOMONEY | 16 | 🛑 | Пополните баланс | Нет |
+| NOMONEY | 16 | 🛑 | Пополните баланс | Да |
 | BUSYOUT | 16 | ⚠️ | Неизвестная ошибка | Да |
 | * | * | ⚠️ | Неизвестная ошибка + logger.error | Да |
 
@@ -81,7 +83,7 @@ Dispatch через `_RESULT_BY_COMBO` dict в `contact_card.py`. 7 извест
 
 | Исключение | CallError | Текст | Иконка | 📞 |
 |-----------|-----------|-------|--------|-----|
-| `SipNotFoundError` | SIP_NOT_FOUND | Ваш SIP номер не работает | 🛑 | Нет |
+| `SipNotFoundError` | SIP_NOT_FOUND | Ваш SIP номер не работает | 🛑 | Да |
 | `SipNotReadyError` | SIP_BUSY | Линия занята, попробуйте через пару минут | ⚠️ | Да |
 | `WrongPhoneError` | WRONG_PHONE | Номер неверный, обзванивайте следующих | ⚠️ | Нет |
 | `UnitalkError` | API_DOWN | Проблемы с телефонией, попробуйте через полчаса | ⚠️ | Да |
