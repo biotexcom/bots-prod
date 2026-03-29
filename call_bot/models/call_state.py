@@ -24,3 +24,4 @@ class ContactState:
     phone: str | None = None
     before_call_error: CallError | None = None
     lang: str = "ru"
+    cause: int | None = None  # None only during CALLING (no result yet)

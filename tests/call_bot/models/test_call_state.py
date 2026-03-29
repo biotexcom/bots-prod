@@ -55,3 +55,28 @@ class TestContactStateImmutability:
         a = ContactState(result=CallResult.BUSY)
         b = ContactState(result=CallResult.ANSWER)
         assert a != b
+
+
+class TestContactStateCause:
+    def test_default_is_none(self) -> None:
+        state = ContactState()
+        assert state.cause is None
+
+    def test_with_int_value(self) -> None:
+        state = ContactState(cause=16)
+        assert state.cause == 16
+
+    def test_immutable(self) -> None:
+        state = ContactState(cause=16)
+        with pytest.raises(AttributeError):
+            state.cause = 17  # type: ignore[misc]
+
+    def test_equality_with_cause(self) -> None:
+        a = ContactState(result=CallResult.NOANSWER, cause=16)
+        b = ContactState(result=CallResult.NOANSWER, cause=16)
+        assert a == b
+
+    def test_inequality_different_cause(self) -> None:
+        a = ContactState(result=CallResult.FAIL, cause=41)
+        b = ContactState(result=CallResult.FAIL, cause=1)
+        assert a != b
