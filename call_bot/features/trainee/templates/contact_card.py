@@ -180,6 +180,30 @@ class ContactCardTemplates:
     def btn_back() -> str:
         return _t(ru="\u25c0\ufe0f К списку", uz="\u25c0\ufe0f Ro'yxatga")
 
+    @staticmethod
+    def btn_refresh() -> str:
+        return _t(ru="🔄 Обновить", uz="🔄 Yangilash")
+
+    @staticmethod
+    def refresh_too_early() -> str:
+        return _t(
+            ru="📞 Подождите, звонок ещё идёт",
+            uz="📞 Kuting, qo'ng'iroq davom etmoqda",
+        )
+
+    @staticmethod
+    def refresh_still_calling() -> str:
+        return _t(
+            ru="📞 Звонок ещё идёт",
+            uz="📞 Qo'ng'iroq hali davom etmoqda",
+        )
+
+    @staticmethod
+    def refresh_api_error() -> str:
+        return _t(
+            ru="⚠️ Ошибка на стороне телефонии, попробуйте через минуту",
+            uz="⚠️ Telefoniya xatosi, bir daqiqadan so'ng urinib ko'ring",
+        )
 
 
 _CALL_ERROR_MAP: dict[str, Callable[[], str]] = {

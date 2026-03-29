@@ -334,3 +334,26 @@ class TestIconChanges:
     def test_call_result_busy_uses_muted_icon(self) -> None:
         text = ContactCardTemplates.call_result_busy()
         assert "📵" in text
+
+
+class TestRefreshTemplates:
+    @pytest.mark.parametrize("lang", ["ru", "uz"])
+    def test_btn_refresh(self, lang: str) -> None:
+        token = _lang_var.set(lang)
+        try:
+            result = ContactCardTemplates.btn_refresh()
+        finally:
+            _lang_var.reset(token)
+        assert "🔄" in result
+
+    def test_refresh_too_early(self) -> None:
+        text = ContactCardTemplates.refresh_too_early()
+        assert "📞" in text
+
+    def test_refresh_still_calling(self) -> None:
+        text = ContactCardTemplates.refresh_still_calling()
+        assert "📞" in text
+
+    def test_refresh_api_error(self) -> None:
+        text = ContactCardTemplates.refresh_api_error()
+        assert "⚠️" in text
