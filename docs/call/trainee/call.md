@@ -20,13 +20,14 @@ Webhook пришёл, результат записан. Кнопки опред
 ```
 
 ### 2. ERROR — `state.before_call_error is not None`
-Ошибка до звонка (Unitalk API отклонил). Кнопка "Позвонить" зависит от типа ошибки.
+Ошибка до звонка (Unitalk API отклонил). Кнопка "Позвонить" видна для всех ошибок кроме WRONG_PHONE.
 ```
 📋 Карточка контакта
 📞 +998901234567
 
 🛑 Ваш SIP номер не работает
 
+[📞 Позвонить]
 [◀️ К списку]
 ```
 
@@ -111,11 +112,26 @@ unitalk.py:handle_call_end()
   → card_fetcher.get_card_data() → render_card() → DONE
 ```
 
+### Нажала "🔄 Обновить"
+```
+card.py:on_refresh()
+  → call_state.get_state() — проверить CALLING + не result
+  → < 15 сек → попап "Подождите"
+  → get_call_history(phone, ±1h окно)
+  → фильтр по phone.lstrip("+") in entry.to
+  → финальная запись найдена → set_result() → render_card (DONE)
+  → записи есть, не финальные → попап "Звонок ещё идёт"
+  → записей нет → clear_calling() → render_card (INITIAL)
+  → API ошибка → попап "Сбой телефонии"
+```
+
+Подробнее: `call-refresh.md`
+
 ## Файлы
 
 | Файл | Что делает |
 |------|-----------|
-| `features/trainee/handlers/card.py` | `on_call()`, `on_call_impl()` — Unitalk API |
+| `features/trainee/handlers/card.py` | `on_call()`, `on_call_impl()`, `on_refresh()` — звонок + обновление |
 | `features/trainee/render.py` | `format_card_text()` — состояния + `_show_call_after_result()`, `_NO_CALL_COMBOS` |
 | `features/trainee/templates/contact_card.py` | Тексты + `_RESULT_BY_COMBO` dict (7 комбо), `_CALL_ERROR_MAP` |
 | `repositories/redis_call_state.py` | `set_calling` / `set_result(cause=)` / `set_error` / `get_state` |
