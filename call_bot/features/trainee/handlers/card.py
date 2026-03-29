@@ -1,8 +1,10 @@
-"""Card handlers — on_contact, on_call."""
+"""Card handlers — on_contact, on_call, on_refresh."""
 
 import time
 from copy import replace
+from datetime import datetime, timedelta, timezone
 
+import httpx
 import structlog
 from aiogram import F, Router
 from aiogram.types import CallbackQuery
@@ -22,7 +24,7 @@ from call_bot.features.trainee.templates import ContactCardTemplates
 from call_bot.models.call_state import ContactState
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
-from call_bot.services.protocols import CallInitiator, CardDataFetcher
+from call_bot.services.protocols import CallHistoryReader, CallInitiator, CardDataFetcher
 from libs.config import Settings
 from libs.i18n import _lang_var
 from libs.repositories.protocols import ManagerAuthChecker
@@ -150,5 +152,108 @@ def create_card_router() -> Router:
 
         await callback.answer(ContactCardTemplates.call_initiated())
         logger.info("call_initiated", contact_id=contact_id, telegram_id=telegram_id)
+
+    @router.callback_query(TraineeAction.filter(F.action == "refresh"))
+    @inject
+    async def on_refresh(
+        callback: CallbackQuery,
+        callback_data: TraineeAction,
+        call_state: FromDishka[RedisCallState],
+        call_history: FromDishka[CallHistoryReader],
+        card_fetcher: FromDishka[CardDataFetcher],
+        session: FromDishka[RedisTraineeSession],
+    ) -> None:
+        """Refresh call status — manual History API check."""
+        assert callback.bot is not None
+        assert callback_data.contact_id is not None
+        telegram_id = callback.from_user.id
+        contact_id = callback_data.contact_id
+
+        state = await call_state.get_state(telegram_id, contact_id)
+
+        # Not in CALLING state (or already has result) — ignore
+        if state.started_at is None or state.result is not None:
+            await callback.answer()
+            return
+
+        # Too early — popup
+        now = time.time()
+        if now - state.started_at < 15:
+            await callback.answer(
+                ContactCardTemplates.refresh_too_early(), show_alert=True,
+            )
+            return
+
+        # Query Unitalk History API
+        phone = state.phone
+        if not phone:
+            logger.error("refresh_no_phone", contact_id=contact_id)
+            await callback.answer()
+            return
+
+        # Build time window with +-1h safety margin (Unitalk timezone unknown)
+        started = datetime.fromtimestamp(state.started_at, tz=timezone.utc)
+        date_from = (started - timedelta(hours=1)).strftime("%Y-%m-%d %H:%M:%S")
+        date_to = (datetime.now(tz=timezone.utc) + timedelta(hours=1)).strftime(
+            "%Y-%m-%d %H:%M:%S",
+        )
+
+        try:
+            entries = await call_history.get_call_history(
+                phone=phone, date_from=date_from, date_to=date_to,
+            )
+        except (UnitalkError, httpx.HTTPStatusError):
+            logger.exception("history_check_failed", contact_id=contact_id)
+            await callback.answer(
+                ContactCardTemplates.refresh_api_error(), show_alert=True,
+            )
+            return
+
+        # Filter by phone — exactPhone param does NOT work in Unitalk API
+        # DB stores E.164 (+998...), Unitalk returns without plus (998...)
+        phone_stripped = phone.lstrip("+")
+        my_entries = [e for e in entries if phone_stripped in e.to]
+
+        # Find final entry (newest first — Unitalk returns descending by id)
+        final = None
+        for entry in my_entries:
+            if entry.state is not None and entry.seconds_full_time > 0:
+                final = entry
+                break
+
+        if final is not None:
+            # Result found — store and re-render
+            assert final.state is not None  # guaranteed by finality check
+            await call_state.set_result(
+                telegram_id, contact_id,
+                final.state, final.seconds_talk,
+                cause=final.cause,
+            )
+            logger.info(
+                "refresh_result_found",
+                contact_id=contact_id,
+                state=final.state,
+                cause=final.cause,
+            )
+        elif my_entries:
+            # Call still in progress
+            await callback.answer(
+                ContactCardTemplates.refresh_still_calling(), show_alert=True,
+            )
+            return
+        else:
+            # No entries for this phone — call lost
+            await call_state.clear_calling(telegram_id, contact_id)
+            logger.warning(
+                "call_lost",
+                contact_id=contact_id,
+                phone=phone,
+            )
+
+        # Re-render card
+        data = await card_fetcher.get_card_data(telegram_id, contact_id)
+        _lang_var.set(data.call_state.lang)
+        await render_card(callback.bot, telegram_id, data, session)
+        await callback.answer()
 
     return router
