@@ -49,10 +49,9 @@ class CallHistoryReader(Protocol):
     ) -> list[HistoryCallEntry]: ...
 ```
 
-Add `HistoryCallEntry` to the `TYPE_CHECKING` imports:
+File already has `from __future__ import annotations`. Add import directly (not under `TYPE_CHECKING`):
 ```python
-if TYPE_CHECKING:
-    from call_bot.models.unitalk import HistoryCallEntry
+from call_bot.models.unitalk import HistoryCallEntry
 ```
 
 - [ ] **Step 2: Wire in UnitalkProvider**
