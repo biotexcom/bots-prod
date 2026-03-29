@@ -271,42 +271,49 @@ class TestCallResultTextComposite:
             unitalk_state="NOANSWER", seconds_talk=0, cause=16,
         )
         assert "📵" in text
+        assert "трубку" in text
 
     def test_busy_17(self) -> None:
         text = ContactCardTemplates.call_result_text(
             unitalk_state="BUSY", seconds_talk=0, cause=17,
         )
         assert "📵" in text
+        assert "Занято" in text
 
     def test_fail_41(self) -> None:
         text = ContactCardTemplates.call_result_text(
             unitalk_state="FAIL", seconds_talk=0, cause=41,
         )
         assert "⚠️" in text
+        assert "сбой" in text
 
     def test_fail_1(self) -> None:
         text = ContactCardTemplates.call_result_text(
             unitalk_state="FAIL", seconds_talk=0, cause=1,
         )
         assert "❌" in text
+        assert "не существует" in text
 
     def test_nomoney_16(self) -> None:
         text = ContactCardTemplates.call_result_text(
             unitalk_state="NOMONEY", seconds_talk=0, cause=16,
         )
         assert "🛑" in text
+        assert "баланс" in text
 
     def test_busyout_16(self) -> None:
         text = ContactCardTemplates.call_result_text(
             unitalk_state="BUSYOUT", seconds_talk=0, cause=16,
         )
         assert "⚠️" in text
+        assert "Неизвестная" in text
 
     def test_unknown_combo_fallback(self) -> None:
         text = ContactCardTemplates.call_result_text(
             unitalk_state="XYZZY", seconds_talk=0, cause=999,
         )
         assert "⚠️" in text
+        assert "Неизвестная" in text
 
 
 class TestIconChanges:
