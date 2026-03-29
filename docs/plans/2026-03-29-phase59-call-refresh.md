@@ -339,10 +339,12 @@ async def on_refresh(
         await callback.answer()
         return
 
-    date_from = datetime.fromtimestamp(state.started_at, tz=timezone.utc).strftime(
+    # Build time window with ±1h safety margin (Unitalk timezone unknown)
+    started = datetime.fromtimestamp(state.started_at, tz=timezone.utc)
+    date_from = (started - timedelta(hours=1)).strftime("%Y-%m-%d %H:%M:%S")
+    date_to = (datetime.now(tz=timezone.utc) + timedelta(hours=1)).strftime(
         "%Y-%m-%d %H:%M:%S"
     )
-    date_to = datetime.now(tz=timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
 
     try:
         entries = await call_history.get_call_history(
@@ -355,9 +357,14 @@ async def on_refresh(
         )
         return
 
-    # Find final entry
+    # Filter by phone — exactPhone param does NOT work in Unitalk API
+    # DB stores E.164 (+998...), Unitalk returns without plus (998...)
+    phone_stripped = phone.lstrip("+")
+    my_entries = [e for e in entries if phone_stripped in e.to]
+
+    # Find final entry (newest first — Unitalk returns descending by id)
     final = None
-    for entry in entries:
+    for entry in my_entries:
         if entry.state is not None and entry.seconds_full_time > 0:
             final = entry
             break
@@ -376,14 +383,14 @@ async def on_refresh(
             state=final.state,
             cause=final.cause,
         )
-    elif entries:
+    elif my_entries:
         # Call still in progress
         await callback.answer(
             ContactCardTemplates.refresh_still_calling(), show_alert=True,
         )
         return
     else:
-        # No entries — call lost
+        # No entries for this phone — call lost
         await call_state.clear_calling(telegram_id, contact_id)
         logger.warning(
             "call_lost",
