@@ -22,6 +22,18 @@ logger = structlog.get_logger(__name__)
 
 _DEFAULT_STATE = ContactState()  # shared immutable instance
 
+# Combos where call button should NOT appear (spec: 📞=Нет)
+_NO_CALL_COMBOS: frozenset[tuple[str, int]] = frozenset({
+    ("ANSWER", 16),
+    ("FAIL", 1),
+    ("NOMONEY", 16),
+})
+
+
+def _show_call_after_result(state: str, cause: int) -> bool:
+    """Determine if call button should appear after call result."""
+    return (state, cause) not in _NO_CALL_COMBOS
+
 
 class CardFlags(TypedDict):
     """UI flags for contact card rendering."""
@@ -74,15 +86,17 @@ def format_card_text(
         flags["result_text"] = ContactCardTemplates.call_result_text(
             unitalk_state=state.result.value,
             seconds_talk=state.seconds_talk,
+            cause=state.cause,  # type: ignore[arg-type]
         )
-        # System errors — allow retry
-        if state.result in (CallResult.NOMONEY, CallResult.UNKNOWN):
-            flags["show_call"] = True
+        flags["show_call"] = _show_call_after_result(state.result.value, state.cause)  # type: ignore[arg-type]
         return card_text, flags
 
     # ERROR state (before_call_error set, no result yet)
     if state.before_call_error is not None:
-        show_call = state.before_call_error != CallError.WRONG_PHONE
+        show_call = state.before_call_error not in (
+            CallError.WRONG_PHONE,
+            CallError.SIP_NOT_FOUND,
+        )
         flags["has_result"] = True
         flags["result_text"] = ContactCardTemplates.call_error_text(
             state.before_call_error.value,
@@ -171,11 +185,11 @@ def format_batch_text(
 
     header = BatchListTemplates.batch_header(count=len(batch), processed=processed)
 
-    return header, {
-        "count": len(batch),
-        "is_empty": False,
-        "all_processed": all_processed,
-    }
+    return header, BatchFlags(
+        count=len(batch),
+        is_empty=False,
+        all_processed=all_processed,
+    )
 
 
 def build_batch_keyboard(
@@ -196,7 +210,7 @@ def build_batch_keyboard(
             InlineKeyboardButton(
                 text=str(j),
                 callback_data=TraineeAction(action="contact", contact_id=cid).pack(),
-                style=contact_button_style(states.get(cid, _DEFAULT_STATE)),  # type: ignore[call-arg]
+                style=contact_button_style(states.get(cid, _DEFAULT_STATE)),
             )
             for j, cid in enumerate(batch[i : i + 5], i + 1)
         ]

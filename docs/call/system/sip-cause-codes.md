@@ -1,71 +1,80 @@
-# SIP Cause Codes — автоматизация по результату звонка
+# SIP Cause Codes — шаблоны карточки по результату звонка
 
 ## Зачем
-Unitalk возвращает поле `cause` (SIP cause code, стандарт ITU-T Q.850) в каждом завершённом звонке. По этому коду бот **автоматически** определяет что делать с контактом — без участия девушки. Девушка выбирает статус вручную **только** когда дозвонилась и поговорила.
+Unitalk возвращает поле `cause` (SIP cause code, стандарт ITU-T Q.850) в каждом завершённом звонке. Комбинация `state + cause` определяет какой **текст** показать девушке в карточке контакта.
 
-## Проверено на реальных данных (24 марта 2026)
+## Реальные данные (март 2026, 866 исходящих звонков через бот)
 
-| state | cause | count | Что это |
-|-------|-------|-------|---------|
-| ANSWER | 16 | 14 | Дозвонились, нормальный разговор |
-| NOANSWER | 16 | 68 | Не взяли трубку |
-| BUSY | 17 | 3 | Занято или сбросили |
-| NOMONEY | 16 | 4 | Нет денег на аккаунте Unitalk |
+| state | cause | talk | count | % | Что это |
+|-------|-------|------|-------|---|---------|
+| NOANSWER | 16 | 0 | 565 | 65% | Не взяли трубку |
+| ANSWER | 16 | >0 | 254 | 29% | Дозвонились, поговорили |
+| BUSY | 17 | 0 | 22 | 2.5% | Занято |
+| FAIL | 41 | 0 | 14 | 1.6% | Временный сбой сети |
+| FAIL | 1 | 0 | 5 | 0.6% | Номер не существует |
+| NOMONEY | 16 | 0 | 3 | 0.3% | Нет денег на аккаунте Unitalk |
+| BUSYOUT | 16 | 0 | 3 | 0.3% | ? (уточнить у Unitalk) |
 
-Дополнительные поля из History API (ранее не использовались):
-- `cause: int` — SIP cause code
-- `link: str | null` — URL записи разговора (только для ANSWER)
-- `cost: int | null` — стоимость звонка
+Источник: Unitalk History API, `direction=OUT`, `2026-03-01..2026-03-29`.
+cause=16 ("Normal Clearing" по Q.850) — самый частый код (95%). Означает "звонок завершён штатно" — не говорит, ответили или нет. Только `state` + `secondsTalk` это определяют.
 
-## SIP cause codes — справочник
+## Шаблоны карточки (state + cause → текст девушке)
 
-### Номер рабочий — результат звонка
+| # | state | cause | Текст RU | Текст UZ | 📞 |
+|---|-------|-------|----------|----------|----|
+| 1 | ANSWER | 16 | ✅ Дозвонилась ({sec} сек) | ✅ Javob berdi ({sec} sek) | Нет |
+| 2 | NOANSWER | 16 | 📵 Не берёт трубку | 📵 Telefon ko'tarmayapti | Да |
+| 3 | BUSY | 17 | 📵 Занято | 📵 Band | Да |
+| 4 | FAIL | 41 | ⚠️ Временный сбой сети, попробуйте позже | ⚠️ Vaqtinchalik tarmoq xatosi, keyinroq urinib ko'ring | Да |
+| 5 | FAIL | 1 | ❌ Номер не существует или не обслуживается | ❌ Raqam mavjud emas yoki xizmat ko'rsatilmaydi | Нет |
+| 6 | NOMONEY | 16 | 🛑 Деньги закончились, пополните баланс | 🛑 Pul tugadi, balansni to'ldiring | Нет |
+| 7 | BUSYOUT | 16 | ⚠️ Неизвестная ошибка, попробуйте ещё раз | ⚠️ Noma'lum xato, qaytadan urinib ko'ring | Да |
+| 8 | * | * | ⚠️ Неизвестная ошибка, попробуйте ещё раз + `logger.error` | ⚠️ Noma'lum xato, qaytadan urinib ko'ring | Да |
 
-| Код | Значение | Категория | Действие |
-|-----|----------|-----------|----------|
-| 16 | Нормальное завершение | `OK` | Всё ОК |
-| 17 | Занято | `RETRY` | Перезвонить |
-| 18 | Не отвечает (гудки) | `RETRY` | Перезвонить |
-| 19 | Не отвечает (нет реакции) | `RETRY` | Перезвонить |
-| 21 | Вызов отклонён | `RETRY` | Перезвонить |
+📞 = кнопка "Позвонить": **Нет** для ANSWER, мёртвых номеров (cause=1) и 🛑 ошибок (NOMONEY, SIP_NOT_FOUND). Разблокировка через `/start` или будущий call-refresh (🔄).
+Шаблон #8 (fallback) — для любой неизвестной комбинации state+cause. Обязательно `logger.error("unknown_call_combo")` → попадёт в error-топик Telegram.
 
-### Проблемы с номером
+### Иконки категорий
+| Иконка | Категория | Что делать |
+|--------|-----------|------------|
+| ✅ | дозвонилась | — |
+| 📵 | не дозвонилась (номер рабочий) | перезвони |
+| ⚠️ | системная проблема | подожди |
+| 🛑 | требует вмешательства (деньги, SIP) | исправь |
+| ❌ | номер мёртвый | пропусти |
 
-| Код | Значение | Категория | Действие |
-|-----|----------|-----------|----------|
-| 1 | Номер не существует | `INVALID` | Убрать из базы |
-| 27 | Не обслуживается / вне зоны (один SIP-код, оператор может сказать и то и другое) | `RETRY` | Перезвонить позже |
-| 28 | Неверный формат номера | `INVALID` | Убрать из базы |
+### Изменения иконок в ошибках ДО звонка (CallError)
+Обновить `call_error_no_sip()` — иконку ⚠️ → 🛑 (требует вмешательства менеджера):
+```python
+# Было: ⚠️ Ваш SIP номер не работает
+# Стало: 🛑 Ваш SIP номер не работает
+```
 
-### Проблемы сети/оператора (не связаны с номером)
+## Отлов неизвестных комбинаций
 
-| Код | Значение | Категория | Действие |
-|-----|----------|-----------|----------|
-| 34 | Нет свободных каналов | `NETWORK` | Подождать |
-| 38 | Сеть не работает | `NETWORK` | Подождать |
-| 41 | Временный сбой | `NETWORK` | Подождать |
-| 42 | Перегрузка сети | `NETWORK` | Подождать |
-| 127 | Неизвестная ошибка | `NETWORK` | Подождать |
+В webhook handler (`call_bot/api/routes/unitalk.py`), после `set_result()`:
+```python
+_KNOWN_COMBOS: frozenset[tuple[str, int]] = frozenset({
+    ("ANSWER", 16),
+    ("NOANSWER", 16),
+    ("BUSY", 17),
+    ("FAIL", 41),
+    ("FAIL", 1),
+    ("NOMONEY", 16),
+    ("BUSYOUT", 16),
+})
 
-Источник: [Q.850 Cause Codes — ITU-T Standard](https://www.startelecom.ca/resources/q-850-cause-codes/)
+if (state, cause) not in _KNOWN_COMBOS:
+    logger.error(
+        "unknown_call_combo",
+        state=state,
+        cause=cause,
+        contact_id=contact_id,
+    )
+```
+`logger.error` → `TelegramErrorHandler` → сообщение в error-топик → менеджер видит новую комбинацию → добавляем шаблон.
 
-## Матрица автоматизации: cause + state → действие
-
-| cause | state | Авто-действие | Девушка нажимает? |
-|-------|-------|--------------|-------------------|
-| 16 | ANSWER | — | **Да**, выбирает статус |
-| 16 | NOANSWER | +1 попытка, остаётся в batch | Нет |
-| 17 | BUSY | остаётся в batch | Нет |
-| 18/19 | NOANSWER | +1 попытка, остаётся в batch | Нет |
-| 21 | BUSY | +1 попытка, остаётся в batch | Нет |
-| 1 | FAIL | → `invalid` (убрать из базы) | Нет |
-| 28 | FAIL | → `invalid` (убрать из базы) | Нет |
-| 27 | NOANSWER | остаётся, перезвонить позже | Нет |
-| 38/41/42 | FAIL | ничего не менять, проблема сети | Нет |
-
-**Правило:** девушка выбирает статус **только** при `state == ANSWER`. Всё остальное — автоматика.
-
-## Код — Enums
+## SipCause enum
 
 ```python
 # call_bot/models/enums.py
@@ -91,92 +100,9 @@ class SipCause(IntEnum):
     TEMPORARY_FAILURE = 41
     NETWORK_OVERLOAD = 42
     INTERWORKING = 127
-
-
-class SipCategory(StrEnum):
-    """Категория SIP cause для автоматизации."""
-
-    INVALID = "invalid"     # номер мёртвый → убрать из базы
-    RETRY = "retry"         # временная проблема → перезвонить
-    NETWORK = "network"     # проблема сети → подождать
-    OK = "ok"               # нормальное завершение
 ```
 
-## Код — Маппинг категорий
-
-```python
-# call_bot/models/enums.py
-
-SIP_CAUSE_CATEGORY: dict[int, SipCategory] = {
-    1: SipCategory.INVALID,      # номер не существует
-    28: SipCategory.INVALID,     # неверный формат
-    16: SipCategory.OK,          # нормальное завершение
-    17: SipCategory.RETRY,       # занято
-    18: SipCategory.RETRY,       # не отвечает (гудки)
-    19: SipCategory.RETRY,       # не отвечает (нет реакции)
-    21: SipCategory.RETRY,       # отклонил
-    27: SipCategory.RETRY,       # не обслуживается
-    34: SipCategory.NETWORK,     # нет каналов
-    38: SipCategory.NETWORK,     # сеть не работает
-    41: SipCategory.NETWORK,     # временный сбой
-    42: SipCategory.NETWORK,     # перегрузка
-    127: SipCategory.NETWORK,    # неизвестная ошибка
-}
-
-SIP_CAUSE_DESCRIPTION: dict[int, str] = {
-    1: "Номер не существует",
-    16: "Нормальное завершение",
-    17: "Занято",
-    18: "Не отвечает (гудки)",
-    19: "Не отвечает (нет реакции)",
-    21: "Вызов отклонён",
-    27: "Не обслуживается / вне зоны",
-    28: "Неверный формат номера",
-    34: "Нет свободных каналов",
-    38: "Сеть не работает",
-    41: "Временный сбой",
-    42: "Перегрузка сети",
-    127: "Неизвестная ошибка",
-}
-```
-
-## Код — Автоматизация в webhook handler
-
-```python
-# В unitalk.py или в новом сервисе CallResultProcessor
-
-cause = payload.call.cause
-state = payload.call.state
-category = SIP_CAUSE_CATEGORY.get(cause, SipCategory.RETRY)
-
-if state == "ANSWER":
-    # Дозвонились → показать кнопки статусов девушке
-    # Девушка сама выберет: заинтересована / отказ / перезвонить
-    pass
-
-elif category == SipCategory.INVALID:
-    # cause=1 или cause=28 → номер мёртвый
-    await contact_repo.update_status(contact_id, "invalid")
-    # Контакт больше никому не выдаётся
-
-elif category == SipCategory.RETRY:
-    # cause=17/18/19/21/27 → перезвонить
-    await contact_repo.increment_attempts(contact_id)
-    # Контакт остаётся в batch девушки
-
-elif category == SipCategory.NETWORK:
-    # cause=38/41/42/127 → проблема сети, не наша
-    logger.warning("network_issue", cause=cause, contact_id=contact_id)
-    # Ничего не меняем, контакт остаётся как был
-```
-
-## Неизвестный cause code
-
-Если Unitalk вернул код, которого нет в `SIP_CAUSE_CATEGORY` — fallback на `SipCategory.RETRY`:
-```python
-category = SIP_CAUSE_CATEGORY.get(cause, SipCategory.RETRY)
-```
-Безопасный вариант: перезвонить. Лучше лишний раз позвонить, чем потерять контакт.
+Используется при маппинге шаблонов (через try/except, как `_parse_call_result` — неизвестный код не крашит).
 
 ## Изменения в моделях Unitalk
 
@@ -184,11 +110,67 @@ category = SIP_CAUSE_CATEGORY.get(cause, SipCategory.RETRY)
 ```python
 class CallData(BaseModel):
     # ... существующие поля ...
-    cause: int | None = None
+    cause: int | SipCause | None = None
 
 class HistoryCallEntry(BaseModel):
     # ... существующие поля ...
-    cause: int | None = None
-    link: str | None = None
-    cost: int | None = None
+    cause: int | SipCause | None = None
 ```
+
+Тип `int | SipCause | None` — переходный вариант. Pydantic v2 возвращает `int` (не кастит в `SipCause` при union). Не падает на неизвестных кодах.
+**Правило:** когда все реальные cause коды будут собраны и добавлены в `SipCause` — убрать `int` из union, оставить `SipCause | None`. До этого момента `int` остаётся как safety net.
+
+## Изменения в RedisCallState + ContactState
+
+`cause` должен пройти через Redis до карточки. Паттерн как `lang`:
+
+1. **`set_result()`** — добавить параметр `cause: int | None`, сохранять в Redis JSON blob
+2. **`get_state()` / `get_batch_states()`** — читать `cause` из data, передавать в `ContactState`
+3. **`ContactState`** (`call_bot/models/call_state.py`) — добавить поле `cause: int | None = None`
+
+## Изменения в CallResult enum
+
+Добавить `BUSYOUT` в `CallResult` (`call_bot/models/enums.py`):
+```python
+class CallResult(StrEnum):
+    ANSWER = "ANSWER"
+    NOANSWER = "NOANSWER"
+    BUSY = "BUSY"
+    FAIL = "FAIL"
+    NOMONEY = "NOMONEY"
+    BUSYOUT = "BUSYOUT"
+    UNKNOWN = "UNKNOWN"
+```
+
+## SIP cause codes — справочник Q.850
+
+### Номер рабочий — результат звонка
+
+| Код | Значение | Q.850 |
+|-----|----------|-------|
+| 16 | Нормальное завершение | Normal Clearing |
+| 17 | Занято | User Busy |
+| 18 | Не отвечает (гудки) | No User Responding |
+| 19 | Не отвечает (нет реакции) | No Answer From User |
+| 21 | Вызов отклонён | Call Rejected |
+
+### Проблемы с номером
+
+| Код | Значение | Q.850 |
+|-----|----------|-------|
+| 1 | Номер не существует | Unallocated Number |
+| 27 | Не обслуживается / вне зоны | Destination Out Of Order |
+| 28 | Неверный формат номера | Invalid Number Format |
+
+### Проблемы сети/оператора
+
+| Код | Значение | Q.850 |
+|-----|----------|-------|
+| 34 | Нет свободных каналов | No Circuit/Channel Available |
+| 38 | Сеть не работает | Network Out Of Order |
+| 41 | Временный сбой | Temporary Failure |
+| 42 | Перегрузка сети | Switching Equipment Congestion |
+| 127 | Неизвестная ошибка шлюза | Interworking, Unspecified |
+
+Источник: [Q.850 Cause Codes — ITU-T Standard](https://www.startelecom.ca/resources/q-850-cause-codes/)
+

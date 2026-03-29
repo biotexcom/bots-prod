@@ -2,6 +2,7 @@
 
 from unittest.mock import AsyncMock
 
+import pytest
 from aiogram.exceptions import TelegramBadRequest, TelegramNotFound
 from aiogram.types import InlineKeyboardMarkup
 
@@ -106,14 +107,14 @@ class TestFormatCardText:
     def test_result_answer_state(self) -> None:
         _, flags = format_card_text(
             **_default_card_kwargs(),
-            state=ContactState(result=CallResult.ANSWER, seconds_talk=30),
+            state=ContactState(result=CallResult.ANSWER, seconds_talk=30, cause=16),
         )
         assert flags["has_result"] is True
 
     def test_result_noanswer(self) -> None:
         _, flags = format_card_text(
             **_default_card_kwargs(),
-            state=ContactState(result=CallResult.NOANSWER),
+            state=ContactState(result=CallResult.NOANSWER, cause=16),
         )
         assert flags["has_result"] is True
         assert flags["result_text"] is not None
@@ -126,26 +127,26 @@ class TestFormatCardText:
         assert flags["has_result"] is True
         assert flags["show_call"] is False
 
-    def test_error_sip_shows_call_button(self) -> None:
+    def test_error_sip_not_found_no_call_button(self) -> None:
         _, flags = format_card_text(
             **_default_card_kwargs(),
             state=ContactState(before_call_error=CallError.SIP_NOT_FOUND),
         )
         assert flags["has_result"] is True
-        assert flags["show_call"] is True
+        assert flags["show_call"] is False
 
-    def test_result_nomoney_shows_call_button(self) -> None:
+    def test_result_nomoney_no_call_button(self) -> None:
         _, flags = format_card_text(
             **_default_card_kwargs(),
-            state=ContactState(result=CallResult.NOMONEY),
+            state=ContactState(result=CallResult.NOMONEY, cause=16),
         )
         assert flags["has_result"] is True
-        assert flags["show_call"] is True
+        assert flags["show_call"] is False
 
     def test_result_unknown_shows_call_button(self) -> None:
         _, flags = format_card_text(
             **_default_card_kwargs(),
-            state=ContactState(result=CallResult.UNKNOWN),
+            state=ContactState(result=CallResult.UNKNOWN, cause=99),
         )
         assert flags["has_result"] is True
         assert flags["show_call"] is True
@@ -153,7 +154,7 @@ class TestFormatCardText:
     def test_result_answer_no_call_button(self) -> None:
         _, flags = format_card_text(
             **_default_card_kwargs(),
-            state=ContactState(result=CallResult.ANSWER, seconds_talk=10),
+            state=ContactState(result=CallResult.ANSWER, seconds_talk=10, cause=16),
         )
         assert flags["has_result"] is True
         assert flags["show_call"] is False
@@ -308,3 +309,58 @@ class TestEditOrSend:
         await _edit_or_send(bot, 100, 999, "text", kb, session)
         bot.send_message.assert_awaited_once()
         session.save_msg_id.assert_awaited_once_with(100, 1002)
+
+
+# --- show_call by (state, cause) composite key ---
+
+
+class TestFormatCardTextComposite:
+    """show_call flag determined by (state, cause) composite key."""
+
+    @pytest.mark.parametrize(
+        ("result", "cause", "expected_show_call"),
+        [
+            (CallResult.ANSWER, 16, False),
+            (CallResult.NOANSWER, 16, True),
+            (CallResult.BUSY, 17, True),
+            (CallResult.FAIL, 41, True),
+            (CallResult.FAIL, 1, False),
+            (CallResult.NOMONEY, 16, False),
+            (CallResult.BUSYOUT, 16, True),
+            (CallResult.UNKNOWN, 99, True),
+        ],
+    )
+    def test_show_call_by_composite_key(
+        self, result: CallResult, cause: int, expected_show_call: bool,
+    ) -> None:
+        state = ContactState(result=result, seconds_talk=0, cause=cause)
+        _, flags = format_card_text(
+            phone="+79991234567", name=None, city=None, age=None,
+            height=None, weight=None, children_count=None,
+            cesarean_count=None, blood_type=None, state=state,
+        )
+        assert flags["show_call"] is expected_show_call
+        assert flags["has_result"] is True
+
+
+# --- pre-call error show_call ---
+
+
+class TestPreCallErrorShowCall:
+    def test_sip_not_found_no_call_button(self) -> None:
+        state = ContactState(before_call_error=CallError.SIP_NOT_FOUND)
+        _, flags = format_card_text(
+            phone="+79991234567", name=None, city=None, age=None,
+            height=None, weight=None, children_count=None,
+            cesarean_count=None, blood_type=None, state=state,
+        )
+        assert flags["show_call"] is False
+
+    def test_sip_busy_still_shows_call_button(self) -> None:
+        state = ContactState(before_call_error=CallError.SIP_BUSY)
+        _, flags = format_card_text(
+            phone="+79991234567", name=None, city=None, age=None,
+            height=None, weight=None, children_count=None,
+            cesarean_count=None, blood_type=None, state=state,
+        )
+        assert flags["show_call"] is True

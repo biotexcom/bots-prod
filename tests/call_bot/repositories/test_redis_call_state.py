@@ -226,3 +226,47 @@ class TestLangPreservation:
         )
         states = await store.get_batch_states(TID, [CID])
         assert states[CID].lang == "uz"
+
+
+class TestCauseField:
+    async def test_set_result_stores_cause(self, store: RedisCallState) -> None:
+        await store.set_calling(TID, CID, "+79991234567", 1000.0)
+        await store.set_result(TID, CID, "NOANSWER", 0, cause=16)
+        state = await store.get_state(TID, CID)
+        assert state.cause == 16
+
+    async def test_set_result_null_cause(self, store: RedisCallState) -> None:
+        await store.set_calling(TID, CID, "+79991234567", 1000.0)
+        await store.set_result(TID, CID, "ANSWER", 42)
+        state = await store.get_state(TID, CID)
+        assert state.cause is None
+
+    async def test_cause_in_batch_states(self, store: RedisCallState) -> None:
+        cid2 = 43
+        await store.set_calling(TID, CID, "+79991234567", 1000.0)
+        await store.set_result(TID, CID, "FAIL", 0, cause=41)
+        await store.set_calling(TID, cid2, "+79990000000", 1000.0)
+        await store.set_result(TID, cid2, "FAIL", 0, cause=1)
+        states = await store.get_batch_states(TID, [CID, cid2])
+        assert states[CID].cause == 41
+        assert states[cid2].cause == 1
+
+    async def test_cause_preserved_with_different_results(
+        self, store: RedisCallState
+    ) -> None:
+        await store.set_calling(TID, CID, "+79991234567", 1000.0)
+        await store.set_result(TID, CID, "BUSY", 0, cause=17)
+        state = await store.get_state(TID, CID)
+        assert state.result == CallResult.BUSY
+        assert state.cause == 17
+
+    async def test_legacy_data_without_cause(self, store: RedisCallState) -> None:
+        """Simulate pre-Phase58 Redis data (no cause field)."""
+        import json
+
+        key = f"call:state:{TID}"
+        data = {"result": "ANSWER", "seconds_talk": 42, "lang": "ru"}
+        await store._redis.hset(key, str(CID), json.dumps(data))
+        state = await store.get_state(TID, CID)
+        assert state.result == CallResult.ANSWER
+        assert state.cause is None

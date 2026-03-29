@@ -116,6 +116,8 @@ class RedisCallState:
         contact_id: int,
         result: str,
         seconds_talk: int,
+        *,
+        cause: int | None = None,
     ) -> None:
         """Store call result for a contact. Clears calling flag."""
         existing = await self._get_raw(telegram_id, contact_id)
@@ -126,6 +128,7 @@ class RedisCallState:
             "seconds_talk": seconds_talk,
             "before_call_error": existing.get("before_call_error"),
             "lang": existing.get("lang", "ru"),
+            "cause": cause,
         }
         await self._save_raw(telegram_id, contact_id, data, clear_flag=True)
         logger.info(
@@ -133,6 +136,7 @@ class RedisCallState:
             telegram_id=telegram_id,
             contact_id=contact_id,
             result=result,
+            cause=cause,
         )
 
     @stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)
@@ -178,6 +182,7 @@ class RedisCallState:
                 else None
             ),
             lang=data.get("lang", "ru"),
+            cause=data.get("cause"),
         )
 
     @stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)
@@ -210,6 +215,7 @@ class RedisCallState:
                     else None
                 ),
                 lang=data.get("lang", "ru"),
+                cause=data.get("cause"),
             )
         await self._redis.expire(key, _CALL_TTL)
         return result

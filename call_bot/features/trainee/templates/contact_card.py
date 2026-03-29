@@ -79,8 +79,8 @@ class ContactCardTemplates:
     @staticmethod
     def call_error_no_sip() -> str:
         return _t(
-            ru="⚠️ Ваш SIP номер не работает",
-            uz="⚠️ Sizning SIP raqamingiz ishlamayapti",
+            ru="🛑 Ваш SIP номер не работает",
+            uz="🛑 Sizning SIP raqamingiz ishlamayapti",
         )
 
     @staticmethod
@@ -121,29 +121,36 @@ class ContactCardTemplates:
     @staticmethod
     def call_result_busy() -> str:
         return _t(
-            ru="\U0001f4de Абонент занят",
-            uz="\U0001f4de Abonent band",
+            ru="\U0001f4f5 Занято",
+            uz="\U0001f4f5 Band",
         )
 
     @staticmethod
     def call_result_no_answer() -> str:
         return _t(
-            ru="\U0001f4f5 Абонент не ответил",
-            uz="\U0001f4f5 Abonent javob bermadi",
+            ru="\U0001f4f5 Не берёт трубку",
+            uz="\U0001f4f5 Telefon ko'tarmayapti",
         )
 
     @staticmethod
     def call_result_fail() -> str:
         return _t(
-            ru="\U0001f4f5 Соединение не удалось",
-            uz="\U0001f4f5 Ulanish amalga oshmadi",
+            ru="⚠️ Временный сбой сети, попробуйте позже",
+            uz="⚠️ Vaqtinchalik tarmoq xatosi, keyinroq urinib ko'ring",
         )
 
     @staticmethod
     def call_result_nomoney() -> str:
         return _t(
-            ru="⚠️ Деньги закончились, телефония временно недоступна",
-            uz="⚠️ Pul tugadi, telefoniya vaqtincha ishlamayapti",
+            ru="🛑 Деньги закончились, пополните баланс",
+            uz="🛑 Pul tugadi, balansni to'ldiring",
+        )
+
+    @staticmethod
+    def call_result_dead_number() -> str:
+        return _t(
+            ru="❌ Номер не существует или не обслуживается",
+            uz="❌ Raqam mavjud emas yoki xizmat ko'rsatilmaydi",
         )
 
     @staticmethod
@@ -154,20 +161,13 @@ class ContactCardTemplates:
         )
 
     @staticmethod
-    def call_result_text(*, unitalk_state: str, seconds_talk: int) -> str:
-        """Format call result for display on contact card."""
-        if unitalk_state == "ANSWER":
-            return ContactCardTemplates.call_result_reached(seconds_talk=seconds_talk)
-        if unitalk_state == "BUSY":
-            return ContactCardTemplates.call_result_busy()
-        if unitalk_state == "NOANSWER":
-            return ContactCardTemplates.call_result_no_answer()
-        if unitalk_state == "FAIL":
-            return ContactCardTemplates.call_result_fail()
-        if unitalk_state == "NOMONEY":
-            return ContactCardTemplates.call_result_nomoney()
-        if unitalk_state == "WRONG_PHONE":
-            return ContactCardTemplates.call_error_wrong_phone()
+    def call_result_text(
+        *, unitalk_state: str, seconds_talk: int, cause: int,
+    ) -> str:
+        """Map (state, cause) composite key to result text."""
+        fn = _RESULT_BY_COMBO.get((unitalk_state, cause))
+        if fn:
+            return fn(seconds_talk)
         return ContactCardTemplates.call_result_unknown()
 
     # --- Buttons ---
@@ -193,4 +193,18 @@ _CALL_ERROR_MAP: dict[str, Callable[[], str]] = {
     "sip_busy": ContactCardTemplates.call_error_sip_busy,
     "wrong_phone": ContactCardTemplates.call_error_wrong_phone,
     "api_down": ContactCardTemplates.call_error_generic,
+}
+
+type _ResultFn = Callable[[int], str]
+
+_RESULT_BY_COMBO: dict[tuple[str, int], _ResultFn] = {
+    ("ANSWER", 16): lambda sec: ContactCardTemplates.call_result_reached(
+        seconds_talk=sec,
+    ),
+    ("NOANSWER", 16): lambda _: ContactCardTemplates.call_result_no_answer(),
+    ("BUSY", 17): lambda _: ContactCardTemplates.call_result_busy(),
+    ("FAIL", 41): lambda _: ContactCardTemplates.call_result_fail(),
+    ("FAIL", 1): lambda _: ContactCardTemplates.call_result_dead_number(),
+    ("NOMONEY", 16): lambda _: ContactCardTemplates.call_result_nomoney(),
+    ("BUSYOUT", 16): lambda _: ContactCardTemplates.call_result_unknown(),
 }

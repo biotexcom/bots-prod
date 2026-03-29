@@ -28,6 +28,7 @@ VALID_PAYLOAD = {
         "secondsTalk": 9,
         "source": "API_CALL",
         "direction": "OUT",
+        "cause": 16,
     },
 }
 
@@ -166,6 +167,7 @@ class TestCallEndProcessing:
                 contact_id=42,
                 result="ANSWER",
                 seconds_talk=9,
+                cause=16,
             )
 
     def test_stores_busy_state(self) -> None:
@@ -401,3 +403,119 @@ class TestParseMeta:
         from call_bot.api.routes.unitalk import _parse_meta
 
         assert _parse_meta("") is None
+
+
+class TestCausePassThrough:
+    def test_stores_result_with_cause(self) -> None:
+        cs = AsyncMock()
+        cs.get_state.return_value = ContactState()
+        payload = {
+            **VALID_PAYLOAD,
+            "call": {**VALID_PAYLOAD["call"], "state": "NOANSWER", "cause": 16},
+        }
+        app = _make_app(call_state=cs)
+        with TestClient(app, raise_server_exceptions=False) as client:
+            with patch(_RENDER, new_callable=AsyncMock):
+                resp = client.post(
+                    "/webhook/unitalk",
+                    json=payload,
+                    headers={"X-Webhook-Secret": SECRET},
+                )
+            assert resp.status_code == 200
+            assert cs.set_result.call_args.kwargs["cause"] == 16
+
+    def test_stores_null_cause(self) -> None:
+        cs = AsyncMock()
+        cs.get_state.return_value = ContactState()
+        payload = {
+            **VALID_PAYLOAD,
+            "call": {**VALID_PAYLOAD["call"], "cause": None},
+        }
+        app = _make_app(call_state=cs)
+        with TestClient(app, raise_server_exceptions=False) as client:
+            with patch(_RENDER, new_callable=AsyncMock):
+                resp = client.post(
+                    "/webhook/unitalk",
+                    json=payload,
+                    headers={"X-Webhook-Secret": SECRET},
+                )
+            assert resp.status_code == 200
+            assert cs.set_result.call_args.kwargs.get("cause") is None
+
+
+class TestKnownCombos:
+    def test_known_combo_no_error_log(self) -> None:
+        cs = AsyncMock()
+        cs.get_state.return_value = ContactState()
+        payload = {
+            **VALID_PAYLOAD,
+            "call": {**VALID_PAYLOAD["call"], "state": "NOANSWER", "cause": 16},
+        }
+        app = _make_app(call_state=cs)
+        with TestClient(app, raise_server_exceptions=False) as client:
+            with (
+                patch(_RENDER, new_callable=AsyncMock),
+                patch("call_bot.api.routes.unitalk.logger") as mock_logger,
+            ):
+                client.post(
+                    "/webhook/unitalk",
+                    json=payload,
+                    headers={"X-Webhook-Secret": SECRET},
+                )
+            error_calls = [
+                c
+                for c in mock_logger.error.call_args_list
+                if c.args[0] == "unknown_call_combo"
+            ]
+            assert len(error_calls) == 0
+
+    def test_unknown_combo_logs_error(self) -> None:
+        cs = AsyncMock()
+        cs.get_state.return_value = ContactState()
+        payload = {
+            **VALID_PAYLOAD,
+            "call": {**VALID_PAYLOAD["call"], "state": "XYZZY", "cause": 999},
+        }
+        app = _make_app(call_state=cs)
+        with TestClient(app, raise_server_exceptions=False) as client:
+            with (
+                patch(_RENDER, new_callable=AsyncMock),
+                patch("call_bot.api.routes.unitalk.logger") as mock_logger,
+            ):
+                client.post(
+                    "/webhook/unitalk",
+                    json=payload,
+                    headers={"X-Webhook-Secret": SECRET},
+                )
+            error_calls = [
+                c
+                for c in mock_logger.error.call_args_list
+                if c.args[0] == "unknown_call_combo"
+            ]
+            assert len(error_calls) == 1
+            assert error_calls[0].kwargs["cause"] == 999
+
+    def test_null_cause_skips_combo_check(self) -> None:
+        cs = AsyncMock()
+        cs.get_state.return_value = ContactState()
+        payload = {
+            **VALID_PAYLOAD,
+            "call": {**VALID_PAYLOAD["call"], "cause": None},
+        }
+        app = _make_app(call_state=cs)
+        with TestClient(app, raise_server_exceptions=False) as client:
+            with (
+                patch(_RENDER, new_callable=AsyncMock),
+                patch("call_bot.api.routes.unitalk.logger") as mock_logger,
+            ):
+                client.post(
+                    "/webhook/unitalk",
+                    json=payload,
+                    headers={"X-Webhook-Secret": SECRET},
+                )
+            error_calls = [
+                c
+                for c in mock_logger.error.call_args_list
+                if c.args[0] == "unknown_call_combo"
+            ]
+            assert len(error_calls) == 0

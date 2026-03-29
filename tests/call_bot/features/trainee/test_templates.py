@@ -183,30 +183,30 @@ class TestCallResultTemplates:
 
     def test_call_result_text_answer(self) -> None:
         text = ContactCardTemplates.call_result_text(
-            unitalk_state="ANSWER", seconds_talk=9
+            unitalk_state="ANSWER", seconds_talk=9, cause=16,
         )
         assert "9" in text
 
     def test_call_result_text_busy(self) -> None:
         text = ContactCardTemplates.call_result_text(
-            unitalk_state="BUSY", seconds_talk=0
+            unitalk_state="BUSY", seconds_talk=0, cause=17,
         )
         assert text
 
     def test_call_result_nomoney(self) -> None:
         text = ContactCardTemplates.call_result_nomoney()
         assert text
-        assert "⚠️" in text
+        assert "🛑" in text
 
     def test_call_result_text_nomoney(self) -> None:
         text = ContactCardTemplates.call_result_text(
-            unitalk_state="NOMONEY", seconds_talk=0
+            unitalk_state="NOMONEY", seconds_talk=0, cause=16,
         )
-        assert "⚠️" in text
+        assert "🛑" in text
 
     def test_call_result_text_unknown(self) -> None:
         text = ContactCardTemplates.call_result_text(
-            unitalk_state="UNKNOWN", seconds_talk=0
+            unitalk_state="UNKNOWN", seconds_talk=0, cause=0,
         )
         assert "⚠️" in text
 
@@ -254,3 +254,76 @@ class TestBtnNewBatch:
         result = BatchListTemplates.btn_new_batch()
         assert isinstance(result, str)
         assert len(result) > 0
+
+
+class TestCallResultTextComposite:
+    """call_result_text() with (state, cause) composite key."""
+
+    def test_answer_16(self) -> None:
+        text = ContactCardTemplates.call_result_text(
+            unitalk_state="ANSWER", seconds_talk=9, cause=16,
+        )
+        assert "✅" in text
+        assert "9" in text
+
+    def test_noanswer_16(self) -> None:
+        text = ContactCardTemplates.call_result_text(
+            unitalk_state="NOANSWER", seconds_talk=0, cause=16,
+        )
+        assert "📵" in text
+
+    def test_busy_17(self) -> None:
+        text = ContactCardTemplates.call_result_text(
+            unitalk_state="BUSY", seconds_talk=0, cause=17,
+        )
+        assert "📵" in text
+
+    def test_fail_41(self) -> None:
+        text = ContactCardTemplates.call_result_text(
+            unitalk_state="FAIL", seconds_talk=0, cause=41,
+        )
+        assert "⚠️" in text
+
+    def test_fail_1(self) -> None:
+        text = ContactCardTemplates.call_result_text(
+            unitalk_state="FAIL", seconds_talk=0, cause=1,
+        )
+        assert "❌" in text
+
+    def test_nomoney_16(self) -> None:
+        text = ContactCardTemplates.call_result_text(
+            unitalk_state="NOMONEY", seconds_talk=0, cause=16,
+        )
+        assert "🛑" in text
+
+    def test_busyout_16(self) -> None:
+        text = ContactCardTemplates.call_result_text(
+            unitalk_state="BUSYOUT", seconds_talk=0, cause=16,
+        )
+        assert "⚠️" in text
+
+    def test_unknown_combo_fallback(self) -> None:
+        text = ContactCardTemplates.call_result_text(
+            unitalk_state="XYZZY", seconds_talk=0, cause=999,
+        )
+        assert "⚠️" in text
+
+
+class TestIconChanges:
+    def test_call_error_no_sip_uses_stop_icon(self) -> None:
+        text = ContactCardTemplates.call_error_no_sip()
+        assert "🛑" in text
+        assert "⚠️" not in text
+
+    def test_call_result_nomoney_uses_stop_icon(self) -> None:
+        text = ContactCardTemplates.call_result_nomoney()
+        assert "🛑" in text
+        assert "⚠️" not in text
+
+    def test_call_result_dead_number_uses_x_icon(self) -> None:
+        text = ContactCardTemplates.call_result_dead_number()
+        assert "❌" in text
+
+    def test_call_result_busy_uses_muted_icon(self) -> None:
+        text = ContactCardTemplates.call_result_busy()
+        assert "📵" in text

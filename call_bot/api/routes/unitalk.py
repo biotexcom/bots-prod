@@ -17,6 +17,16 @@ from libs.i18n import _lang_var
 
 logger = structlog.get_logger(__name__)
 
+_KNOWN_COMBOS: frozenset[tuple[str, int]] = frozenset({
+    ("ANSWER", 16),
+    ("NOANSWER", 16),
+    ("BUSY", 17),
+    ("FAIL", 41),
+    ("FAIL", 1),
+    ("NOMONEY", 16),
+    ("BUSYOUT", 16),
+})
+
 router = APIRouter(route_class=DishkaRoute)
 
 
@@ -69,6 +79,8 @@ async def handle_call_end(
         return Response(status_code=200)
     contact_id, telegram_id = ids
 
+    cause = payload.call.cause
+
     logger.info(
         "webhook_call_end",
         contact_id=contact_id,
@@ -76,6 +88,7 @@ async def handle_call_end(
         unitalk_id=payload.call.id,
         unitalk_state=payload.call.state,
         seconds_talk=payload.call.seconds_talk,
+        cause=cause,
     )
 
     # 4. Store result in RedisCallState
@@ -85,6 +98,7 @@ async def handle_call_end(
             contact_id=contact_id,
             result=payload.call.state,
             seconds_talk=payload.call.seconds_talk,
+            cause=cause,
         )
     except Exception:
         logger.exception(
@@ -101,7 +115,16 @@ async def handle_call_end(
         unitalk_state=payload.call.state,
     )
 
-    # 4.5 Alert on NOMONEY — admin needs to top up balance
+    # 4.5 Alert on unknown (state, cause) combos
+    if cause is not None and (payload.call.state, cause) not in _KNOWN_COMBOS:
+        logger.error(
+            "unknown_call_combo",
+            state=payload.call.state,
+            cause=cause,
+            contact_id=contact_id,
+        )
+
+    # 4.6 Alert on NOMONEY — admin needs to top up balance
     if payload.call.state == "NOMONEY":
         logger.error(
             "unitalk_nomoney",
