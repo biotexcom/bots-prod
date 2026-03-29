@@ -5,7 +5,7 @@ from collections.abc import AsyncIterable
 import httpx
 from dishka import AnyOf, Provider, Scope, provide
 
-from call_bot.services.protocols import CallInitiator
+from call_bot.services.protocols import CallHistoryReader, CallInitiator
 from call_bot.services.unitalk_service import UnitalkService
 from libs.config import Settings
 
@@ -24,7 +24,7 @@ class UnitalkProvider(Provider):
         self,
         client: httpx.AsyncClient,
         settings: Settings,
-    ) -> AnyOf[UnitalkService, CallInitiator]:
+    ) -> AnyOf[UnitalkService, CallInitiator, CallHistoryReader]:
         """UnitalkService exposed as both concrete and protocol type."""
         return UnitalkService(
             client=client,

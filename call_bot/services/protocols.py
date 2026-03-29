@@ -11,6 +11,7 @@ if TYPE_CHECKING:
     from call_bot.models.contact import Contact
     from call_bot.models.import_result import ImportResult
     from call_bot.models.ocr import CallPassportResult
+    from call_bot.models.unitalk import HistoryCallEntry
 
 
 @runtime_checkable
@@ -18,6 +19,15 @@ class CallInitiator(Protocol):
     """Contact card — initiate phone call via Unitalk."""
 
     async def direct_call(self, *, sip: str, number: str, meta: str) -> None: ...
+
+
+@runtime_checkable
+class CallHistoryReader(Protocol):
+    """Refresh button — check call status via Unitalk History API."""
+
+    async def get_call_history(
+        self, *, phone: str, date_from: str, date_to: str,
+    ) -> list[HistoryCallEntry]: ...
 
 
 @runtime_checkable
