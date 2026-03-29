@@ -2,7 +2,7 @@
 
 import pytest
 
-from call_bot.models.enums import BloodType, CallResult, CesareanCount, City
+from call_bot.models.enums import BloodType, CallResult, CesareanCount, City, SipCause
 
 
 class TestCallResult:
@@ -27,8 +27,38 @@ class TestCallResult:
         with pytest.raises(ValueError, match="invalid"):
             CallResult("invalid")
 
-    def test_has_exactly_six_members(self) -> None:
-        assert len(CallResult) == 6
+    def test_has_exactly_seven_members(self) -> None:
+        assert len(CallResult) == 7
+
+    def test_busyout_value(self) -> None:
+        assert CallResult.BUSYOUT == "BUSYOUT"
+
+
+class TestSipCause:
+    def test_has_13_members(self) -> None:
+        assert len(SipCause) == 13
+
+    def test_number_not_exists(self) -> None:
+        assert SipCause.NUMBER_NOT_EXISTS == 1
+
+    def test_normal_clearing(self) -> None:
+        assert SipCause.NORMAL_CLEARING == 16
+
+    def test_user_busy(self) -> None:
+        assert SipCause.USER_BUSY == 17
+
+    def test_temporary_failure(self) -> None:
+        assert SipCause.TEMPORARY_FAILURE == 41
+
+    def test_construct_from_int(self) -> None:
+        assert SipCause(16) is SipCause.NORMAL_CLEARING
+
+    def test_unknown_code_raises(self) -> None:
+        with pytest.raises(ValueError):
+            SipCause(999)
+
+    def test_is_int(self) -> None:
+        assert isinstance(SipCause.NORMAL_CLEARING, int)
 
 
 class TestBloodType:

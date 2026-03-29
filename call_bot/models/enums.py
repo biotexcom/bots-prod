@@ -1,8 +1,26 @@
 """Domain enums for contact fields (call_bot-specific)."""
 
-from enum import StrEnum
+from enum import IntEnum, StrEnum
 
-__all__ = ["BloodType", "CallResult", "CesareanCount", "City"]
+__all__ = ["BloodType", "CallResult", "CesareanCount", "City", "SipCause"]
+
+
+class SipCause(IntEnum):
+    """SIP cause codes (Q.850 standard)."""
+
+    NUMBER_NOT_EXISTS = 1
+    NORMAL_CLEARING = 16
+    USER_BUSY = 17
+    NO_ANSWER = 18
+    NO_RESPONSE = 19
+    CALL_REJECTED = 21
+    OUT_OF_SERVICE = 27
+    INVALID_FORMAT = 28
+    NO_CHANNELS = 34
+    NETWORK_DOWN = 38
+    TEMPORARY_FAILURE = 41
+    NETWORK_OVERLOAD = 42
+    INTERWORKING = 127
 
 
 class CallResult(StrEnum):
@@ -13,6 +31,7 @@ class CallResult(StrEnum):
     BUSY = "BUSY"
     FAIL = "FAIL"
     NOMONEY = "NOMONEY"
+    BUSYOUT = "BUSYOUT"
     UNKNOWN = "UNKNOWN"
 
 
