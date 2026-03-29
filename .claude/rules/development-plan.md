@@ -29,7 +29,7 @@ Read each in full. Then re-check the plan: report issues found, fix the plan, th
 - One phase = plan + review + implement in same session (1M context fits all)
 - Plan checklist BEFORE writing plan (see above)
 - Plan review AFTER writing plan, BEFORE implementation (see above)
-- Full cycle after phase: /lint → /test → /test-quality → /audit → /commit → /progress
+- **Post-implementation full cycle (MANDATORY, always last step after plan execution):** /lint → /test → /test-quality → /audit → /commit → /progress. Skipping is **not allowed**. Changing the order is **not allowed**
 - Minimal cycle for small fixes: /lint → /test → /commit
 - /clear between phases — previous phase context is noise for the next one
 ## Completed Phase Cleanup
@@ -37,16 +37,8 @@ After a phase is done and committed: delete its description from this file. Keep
 ## call_bot — completed phases
 Full phase history: `git log --oneline`. Completed phases: 17–56.
 Phase 56 (Remove Retry + Lifecycle Hooks Refactoring) complete. Commits: 871d557..a780572. Plan: `docs/plans/2026-03-27-phase56-remove-retry-lifecycle-hooks.md`.
-### Phase 57: Bugfix NOMONEY + обновление текстов ошибок
-Спек: `docs/call/system/bugfix-nomoney.md`. Минимальный цикл: /lint → /test → /commit.
-Изменения:
-- `CallResult` enum: добавить NOMONEY + UNKNOWN
-- `_parse_call_result()` в `redis_call_state.py`: try/except fallback на UNKNOWN + logger.error
-- Тексты ошибок: SIP_NOT_FOUND → "Ваш SIP номер не работает", NOMONEY → "Деньги закончились", UNKNOWN → "Неизвестная ошибка"
-- `render.py`: show_call=True для NOMONEY и UNKNOWN
-- `unitalk.py`: logger.error("unitalk_nomoney") → алерт менеджеру
-- Обновить `docs/call/trainee/call.md` после реализации
-Правила обновить: `.claude/rules/unitalk-api.md` — добавить NOMONEY в таблицу состояний
+Phase 57 (Bugfix NOMONEY) complete. Commit: db54603. Plan: `docs/plans/2026-03-29-phase57-bugfix-nomoney.md`.
+Phase 58 (SIP Cause Codes) complete. Commits: 79399d9..97f6320. Plan: `docs/plans/2026-03-29-phase58-sip-cause-codes.md`.
 ## visa_bot — phases
 Спеки: `docs/visa/`. Архитектура: `docs/visa/architecture.md`. БД: `docs/visa/database.md`.
 Каждая фаза: plan + TDD + /lint + /test + /test-quality + /audit + /commit + /progress. /clear между фазами.

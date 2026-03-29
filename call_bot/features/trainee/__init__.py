@@ -47,8 +47,4 @@ def setup() -> Router:
 
         register_seeds_hook_handler(router, settings)
 
-    @router.startup()
-    async def on_startup(**kwargs: object) -> None:
-        logger.info("trainee_startup_complete")
-
     return router

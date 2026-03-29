@@ -6,7 +6,12 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from visa_bot.common.date_utils import format_date_full_ru, format_date_ru, parse_date, today_for_country
+from visa_bot.common.date_utils import (
+    format_date_full_ru,
+    format_date_ru,
+    parse_date,
+    today_for_country,
+)
 from visa_bot.models.enums import Country
 
 

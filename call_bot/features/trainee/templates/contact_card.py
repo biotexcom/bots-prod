@@ -180,12 +180,6 @@ class ContactCardTemplates:
     def btn_back() -> str:
         return _t(ru="\u25c0\ufe0f К списку", uz="\u25c0\ufe0f Ro'yxatga")
 
-    @staticmethod
-    def btn_reset_waiting() -> str:
-        return _t(
-            ru="❗❗❗ Сбросить ожидание",
-            uz="❗❗❗ Kutishni bekor qilish",
-        )
 
 
 _CALL_ERROR_MAP: dict[str, Callable[[], str]] = {

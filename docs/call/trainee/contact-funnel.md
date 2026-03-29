@@ -164,6 +164,74 @@ ALTER TABLE call_bot.contacts ADD COLUMN last_call_status text;  -- послед
 - `call-status-sheets.md` — запись в Google Sheets + ручные статусы
 - `batch-distribution.md` — выдача контактов (использует status + assigned_to)
 
+## SIP Cause — автоматизация (из sip-cause-codes.md)
+
+### SipCategory enum (для автоматизации)
+```python
+class SipCategory(StrEnum):
+    INVALID = "invalid"     # номер мёртвый → убрать из базы
+    RETRY = "retry"         # временная проблема → перезвонить
+    NETWORK = "network"     # проблема сети → подождать
+    OK = "ok"               # нормальное завершение
+```
+
+### Маппинг категорий
+```python
+SIP_CAUSE_CATEGORY: dict[int, SipCategory] = {
+    1: SipCategory.INVALID,      # номер не существует
+    28: SipCategory.INVALID,     # неверный формат
+    16: SipCategory.OK,          # нормальное завершение
+    17: SipCategory.RETRY,       # занято
+    18: SipCategory.RETRY,       # не отвечает (гудки)
+    19: SipCategory.RETRY,       # не отвечает (нет реакции)
+    21: SipCategory.RETRY,       # отклонил
+    27: SipCategory.RETRY,       # не обслуживается
+    34: SipCategory.NETWORK,     # нет каналов
+    38: SipCategory.NETWORK,     # сеть не работает
+    41: SipCategory.NETWORK,     # временный сбой
+    42: SipCategory.NETWORK,     # перегрузка
+    127: SipCategory.NETWORK,    # неизвестная ошибка
+}
+```
+
+### Код — Автоматизация в webhook handler
+
+```python
+# В unitalk.py или в новом сервисе CallResultProcessor
+
+cause = payload.call.cause
+state = payload.call.state
+category = SIP_CAUSE_CATEGORY.get(cause, SipCategory.RETRY)
+
+if state == "ANSWER":
+    # Дозвонились → показать кнопки статусов девушке
+    # Девушка сама выберет: заинтересована / отказ / перезвонить
+    pass
+
+elif category == SipCategory.INVALID:
+    # cause=1 или cause=28 → номер мёртвый
+    await contact_repo.update_status(contact_id, "invalid")
+    # Контакт больше никому не выдаётся
+
+elif category == SipCategory.RETRY:
+    # cause=17/18/19/21/27 → перезвонить
+    await contact_repo.increment_attempts(contact_id)
+    # Контакт остаётся в batch девушки
+
+elif category == SipCategory.NETWORK:
+    # cause=38/41/42/127 → проблема сети, не наша
+    logger.warning("network_issue", cause=cause, contact_id=contact_id)
+    # Ничего не меняем, контакт остаётся как был
+```
+
+### Неизвестный cause code
+
+Если Unitalk вернул код, которого нет в `SIP_CAUSE_CATEGORY` — fallback на `SipCategory.RETRY`:
+```python
+category = SIP_CAUSE_CATEGORY.get(cause, SipCategory.RETRY)
+```
+Безопасный вариант: перезвонить. Лучше лишний раз позвонить, чем потерять контакт.
+
 ## Код
 
 > **Обсудить:** архитектура — отдельный `FunnelService` или логика в `BatchService`?
