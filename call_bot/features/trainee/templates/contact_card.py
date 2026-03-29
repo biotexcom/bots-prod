@@ -162,7 +162,10 @@ class ContactCardTemplates:
 
     @staticmethod
     def call_result_text(
-        *, unitalk_state: str, seconds_talk: int, cause: int,
+        *,
+        unitalk_state: str,
+        seconds_talk: int,
+        cause: int,
     ) -> str:
         """Map (state, cause) composite key to result text."""
         fn = _RESULT_BY_COMBO.get((unitalk_state, cause))

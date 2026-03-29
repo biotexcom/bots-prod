@@ -23,11 +23,12 @@ logger = structlog.get_logger(__name__)
 _DEFAULT_STATE = ContactState()  # shared immutable instance
 
 # Combos where call button should NOT appear (spec: 📞=Нет)
-_NO_CALL_COMBOS: frozenset[tuple[str, int]] = frozenset({
-    ("ANSWER", 16),
-    ("FAIL", 1),
-    ("NOMONEY", 16),
-})
+_NO_CALL_COMBOS: frozenset[tuple[str, int]] = frozenset(
+    {
+        ("ANSWER", 16),
+        ("FAIL", 1),
+    }
+)
 
 
 def _show_call_after_result(state: str, cause: int) -> bool:
@@ -93,10 +94,7 @@ def format_card_text(
 
     # ERROR state (before_call_error set, no result yet)
     if state.before_call_error is not None:
-        show_call = state.before_call_error not in (
-            CallError.WRONG_PHONE,
-            CallError.SIP_NOT_FOUND,
-        )
+        show_call = state.before_call_error != CallError.WRONG_PHONE
         flags["has_result"] = True
         flags["result_text"] = ContactCardTemplates.call_error_text(
             state.before_call_error.value,
@@ -127,6 +125,17 @@ def build_card_keyboard(contact_id: int, flags: CardFlags) -> InlineKeyboardMark
                     text=ContactCardTemplates.btn_call(),
                     callback_data=TraineeAction(
                         action="call", contact_id=contact_id
+                    ).pack(),
+                )
+            ]
+        )
+    if flags.get("is_calling"):
+        rows.append(
+            [
+                InlineKeyboardButton(
+                    text=ContactCardTemplates.btn_refresh(),
+                    callback_data=TraineeAction(
+                        action="refresh", contact_id=contact_id
                     ).pack(),
                 )
             ]

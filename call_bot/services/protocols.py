@@ -26,7 +26,11 @@ class CallHistoryReader(Protocol):
     """Refresh button — check call status via Unitalk History API."""
 
     async def get_call_history(
-        self, *, phone: str, date_from: str, date_to: str,
+        self,
+        *,
+        phone: str,
+        date_from: str,
+        date_to: str,
     ) -> list[HistoryCallEntry]: ...
 
 

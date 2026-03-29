@@ -127,21 +127,21 @@ class TestFormatCardText:
         assert flags["has_result"] is True
         assert flags["show_call"] is False
 
-    def test_error_sip_not_found_no_call_button(self) -> None:
+    def test_error_sip_not_found_shows_call_button(self) -> None:
         _, flags = format_card_text(
             **_default_card_kwargs(),
             state=ContactState(before_call_error=CallError.SIP_NOT_FOUND),
         )
         assert flags["has_result"] is True
-        assert flags["show_call"] is False
+        assert flags["show_call"] is True
 
-    def test_result_nomoney_no_call_button(self) -> None:
+    def test_result_nomoney_shows_call_button(self) -> None:
         _, flags = format_card_text(
             **_default_card_kwargs(),
             state=ContactState(result=CallResult.NOMONEY, cause=16),
         )
         assert flags["has_result"] is True
-        assert flags["show_call"] is False
+        assert flags["show_call"] is True
 
     def test_result_unknown_shows_call_button(self) -> None:
         _, flags = format_card_text(
@@ -177,7 +177,7 @@ class TestBuildCardKeyboard:
         buttons = [btn for row in kb.inline_keyboard for btn in row]
         assert len(buttons) == 2  # call + back
 
-    def test_calling_state_no_buttons(self) -> None:
+    def test_calling_state_has_refresh_only(self) -> None:
         flags: CardFlags = {
             "show_call": False,
             "is_calling": True,
@@ -187,7 +187,7 @@ class TestBuildCardKeyboard:
             "calling_text": None,
         }
         kb = build_card_keyboard(42, flags)
-        assert len(kb.inline_keyboard) == 0
+        assert len(kb.inline_keyboard) == 1
 
 
 # --- build_batch_keyboard ---
@@ -325,7 +325,7 @@ class TestFormatCardTextComposite:
             (CallResult.BUSY, 17, True),
             (CallResult.FAIL, 41, True),
             (CallResult.FAIL, 1, False),
-            (CallResult.NOMONEY, 16, False),
+            (CallResult.NOMONEY, 16, True),
             (CallResult.BUSYOUT, 16, True),
             (CallResult.UNKNOWN, 99, True),
         ],
@@ -347,14 +347,14 @@ class TestFormatCardTextComposite:
 
 
 class TestPreCallErrorShowCall:
-    def test_sip_not_found_no_call_button(self) -> None:
+    def test_sip_not_found_shows_call_button(self) -> None:
         state = ContactState(before_call_error=CallError.SIP_NOT_FOUND)
         _, flags = format_card_text(
             phone="+79991234567", name=None, city=None, age=None,
             height=None, weight=None, children_count=None,
             cesarean_count=None, blood_type=None, state=state,
         )
-        assert flags["show_call"] is False
+        assert flags["show_call"] is True
 
     def test_sip_busy_still_shows_call_button(self) -> None:
         state = ContactState(before_call_error=CallError.SIP_BUSY)
@@ -364,3 +364,69 @@ class TestPreCallErrorShowCall:
             cesarean_count=None, blood_type=None, state=state,
         )
         assert flags["show_call"] is True
+
+
+# --- build_card_keyboard refresh button ---
+
+
+class TestBuildCardKeyboardRefresh:
+    def test_calling_state_has_refresh_button(self) -> None:
+        flags: CardFlags = {
+            "show_call": False,
+            "is_calling": True,
+            "show_back": False,
+            "has_result": False,
+            "result_text": None,
+            "calling_text": None,
+        }
+        kb = build_card_keyboard(42, flags)
+        buttons = [btn for row in kb.inline_keyboard for btn in row]
+        assert len(buttons) == 1
+        assert "\U0001f504" in buttons[0].text
+        assert buttons[0].callback_data is not None
+        assert "refresh" in buttons[0].callback_data
+
+    def test_non_calling_state_no_refresh_button(self) -> None:
+        flags: CardFlags = {
+            "show_call": True,
+            "is_calling": False,
+            "show_back": True,
+            "has_result": False,
+            "result_text": None,
+            "calling_text": None,
+        }
+        kb = build_card_keyboard(42, flags)
+        all_texts = [btn.text for row in kb.inline_keyboard for btn in row]
+        assert not any("\U0001f504" in t for t in all_texts)
+
+
+# --- show_call changes (NOMONEY + SIP_NOT_FOUND now allow call) ---
+
+
+class TestShowCallChanges:
+    def test_nomoney_now_shows_call_button(self) -> None:
+        state = ContactState(result=CallResult.NOMONEY, cause=16)
+        _, flags = format_card_text(
+            phone="+79991234567", name=None, city=None, age=None,
+            height=None, weight=None, children_count=None,
+            cesarean_count=None, blood_type=None, state=state,
+        )
+        assert flags["show_call"] is True
+
+    def test_sip_not_found_now_shows_call_button(self) -> None:
+        state = ContactState(before_call_error=CallError.SIP_NOT_FOUND)
+        _, flags = format_card_text(
+            phone="+79991234567", name=None, city=None, age=None,
+            height=None, weight=None, children_count=None,
+            cesarean_count=None, blood_type=None, state=state,
+        )
+        assert flags["show_call"] is True
+
+    def test_fail_1_still_no_call_button(self) -> None:
+        state = ContactState(result=CallResult.FAIL, cause=1)
+        _, flags = format_card_text(
+            phone="+79991234567", name=None, city=None, age=None,
+            height=None, weight=None, children_count=None,
+            cesarean_count=None, blood_type=None, state=state,
+        )
+        assert flags["show_call"] is False

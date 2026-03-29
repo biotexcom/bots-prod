@@ -2,7 +2,7 @@
 
 import time
 from copy import replace
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import httpx
 import structlog
@@ -24,7 +24,11 @@ from call_bot.features.trainee.templates import ContactCardTemplates
 from call_bot.models.call_state import ContactState
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
-from call_bot.services.protocols import CallHistoryReader, CallInitiator, CardDataFetcher
+from call_bot.services.protocols import (
+    CallHistoryReader,
+    CallInitiator,
+    CardDataFetcher,
+)
 from libs.config import Settings
 from libs.i18n import _lang_var
 from libs.repositories.protocols import ManagerAuthChecker
@@ -180,7 +184,8 @@ def create_card_router() -> Router:
         now = time.time()
         if now - state.started_at < 15:
             await callback.answer(
-                ContactCardTemplates.refresh_too_early(), show_alert=True,
+                ContactCardTemplates.refresh_too_early(),
+                show_alert=True,
             )
             return
 
@@ -192,20 +197,23 @@ def create_card_router() -> Router:
             return
 
         # Build time window with +-1h safety margin (Unitalk timezone unknown)
-        started = datetime.fromtimestamp(state.started_at, tz=timezone.utc)
+        started = datetime.fromtimestamp(state.started_at, tz=UTC)
         date_from = (started - timedelta(hours=1)).strftime("%Y-%m-%d %H:%M:%S")
-        date_to = (datetime.now(tz=timezone.utc) + timedelta(hours=1)).strftime(
+        date_to = (datetime.now(tz=UTC) + timedelta(hours=1)).strftime(
             "%Y-%m-%d %H:%M:%S",
         )
 
         try:
             entries = await call_history.get_call_history(
-                phone=phone, date_from=date_from, date_to=date_to,
+                phone=phone,
+                date_from=date_from,
+                date_to=date_to,
             )
         except (UnitalkError, httpx.HTTPStatusError):
             logger.exception("history_check_failed", contact_id=contact_id)
             await callback.answer(
-                ContactCardTemplates.refresh_api_error(), show_alert=True,
+                ContactCardTemplates.refresh_api_error(),
+                show_alert=True,
             )
             return
 
@@ -225,8 +233,10 @@ def create_card_router() -> Router:
             # Result found — store and re-render
             assert final.state is not None  # guaranteed by finality check
             await call_state.set_result(
-                telegram_id, contact_id,
-                final.state, final.seconds_talk,
+                telegram_id,
+                contact_id,
+                final.state,
+                final.seconds_talk,
                 cause=final.cause,
             )
             logger.info(
@@ -238,7 +248,8 @@ def create_card_router() -> Router:
         elif my_entries:
             # Call still in progress
             await callback.answer(
-                ContactCardTemplates.refresh_still_calling(), show_alert=True,
+                ContactCardTemplates.refresh_still_calling(),
+                show_alert=True,
             )
             return
         else:
