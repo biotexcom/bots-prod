@@ -331,3 +331,54 @@ Removed `can_return` and `no_return_reason` from `girls` table — duplicated wi
 - Ruff clean, mypy clean
 - Plan: `docs/plans/2026-03-27-phase-v4a-add-girl-main-flow.md`
 - Commits: 57504bc..46df6ad (12 commits)
+
+## Phase 58: SIP Cause Codes (79399d9..89bfba4)
+**Date:** 2026-03-29
+**Goal:** Map Unitalk `(state, cause)` composite key to card templates and call button visibility, replacing state-only mapping. Based on real data: 866 outbound calls, 7 distinct `(state, cause)` combinations.
+### Created Files
+| File | Purpose |
+|------|---------|
+| `docs/plans/2026-03-29-phase58-sip-cause-codes.md` | Implementation plan — 8 tasks, TDD, subagent-driven |
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `call_bot/models/enums.py` | Added `SipCause(IntEnum)` with 13 Q.850 codes (NUMBER_NOT_EXISTS=1, NORMAL_CLEARING=16, USER_BUSY=17, etc.). Added `BUSYOUT = "BUSYOUT"` to `CallResult` (now 7 members). Import `IntEnum` added |
+| `call_bot/models/unitalk.py` | Added `cause: int \| None = None` to both `CallData` and `HistoryCallEntry` Pydantic models |
+| `call_bot/models/call_state.py` | Added `cause: int \| None = None` to `ContactState` frozen dataclass (None during CALLING, int after result) |
+| `call_bot/repositories/redis_call_state.py` | `set_result()`: added keyword-only `cause: int \| None = None` param, stores in Redis JSON blob, logs cause. `get_state()` and `get_batch_states()`: read `cause` from data dict, pass to `ContactState` constructor |
+| `call_bot/features/trainee/templates/contact_card.py` | **Text changes:** `call_result_no_answer()` → "📵 Не берёт трубку", `call_result_busy()` → "📵 Занято" (was 📞), `call_result_fail()` → "⚠️ Временный сбой сети" (FAIL,41), `call_result_nomoney()` → "🛑 Пополните баланс" (was ⚠️), `call_error_no_sip()` → "🛑" (was ⚠️). **New method:** `call_result_dead_number()` → "❌ Номер не существует" (FAIL,1). **Dispatch refactor:** `call_result_text(state, seconds_talk, cause)` uses `_RESULT_BY_COMBO` dict lookup instead of if-elif chain. `cause: int` is now required. Removed dead `btn_reset_waiting()` |
+| `call_bot/features/trainee/render.py` | Added `_NO_CALL_COMBOS` frozenset: `{("ANSWER",16), ("FAIL",1), ("NOMONEY",16)}`. Added `_show_call_after_result(state, cause)` helper. DONE states section: passes `cause=state.cause` to `call_result_text()`, uses `_show_call_after_result()` for `show_call`. ERROR states: `SIP_NOT_FOUND` now hides call button (added to no-call tuple alongside `WRONG_PHONE`). Removed unused `type: ignore[call-arg]` comment |
+| `call_bot/api/routes/unitalk.py` | Added `_KNOWN_COMBOS` frozenset (7 combos). Extracts `cause = payload.call.cause`, passes to `set_result(cause=cause)`. Logs `unknown_call_combo` error for unknown `(state, cause)` combos (when cause is not None). Added `cause` to `webhook_call_end` log line |
+| `docs/call/system/sip-cause-codes.md` | Updated spec with final implementation details |
+| `docs/call/trainee/call-refresh.md` | Rewritten: 🔄 button only in CALLING state, removed NOMONEY unlock flow (Флоу Е), simplified to 5 flows (A–Д) |
+| `.claude/rules/unitalk-api.md` | Call states table: added `cause` column, split FAIL into two rows (41=network, 1=dead number), added BUSYOUT row |
+| `.claude/rules/project-structure.md` | `enums.py` description: added `SipCause` |
+| `.claude/rules/development-plan.md` | Phase 58 marked complete. Removed "minimal cycle". Post-implementation full cycle made MANDATORY in Workflow |
+| `CLAUDE.md` | Removed "Minimal cycle" section — always full cycle now |
+### How It Works
+**Composite key dispatch (templates):**
+1. Webhook sends `CALL_END` with `state="NOANSWER"`, `cause=16`
+2. `set_result()` stores both in Redis JSON blob
+3. Card renders → `call_result_text("NOANSWER", 0, cause=16)`
+4. Looks up `("NOANSWER", 16)` in `_RESULT_BY_COMBO` → calls `call_result_no_answer()`
+5. Returns "📵 Не берёт трубку"
+6. Unknown combo → fallback `call_result_unknown()` + `logger.error("unknown_call_combo")`
+**show_call logic:**
+1. `_show_call_after_result("NOMONEY", 16)` → checks `_NO_CALL_COMBOS` → `("NOMONEY", 16)` found → `False`
+2. `_show_call_after_result("NOANSWER", 16)` → not in set → `True` (can retry)
+3. Pre-call errors: `SIP_NOT_FOUND` now also hides call button (🛑 category = manager must fix)
+**Icon categories:**
+| Icon | Meaning | show_call |
+|------|---------|-----------|
+| ✅ | Answered | False |
+| 📵 | Not reached, number OK | True |
+| ⚠️ | System problem | True |
+| 🛑 | Requires intervention | False |
+| ❌ | Dead number | False |
+### Test Results
+- 1195 passed (3 pre-existing smoke test failures excluded)
+- New tests: 8 enum (SipCause), 5 unitalk model (cause), 5 ContactState (cause), 5 Redis (cause), 8 template composite dispatch, 4 icon changes, 8 render show_call parametrized, 2 pre-call error, 5 webhook cause/combos
+- Updated: 6 render tests (added cause), 5 template tests (icon + cause), 1 webhook test (cause kwarg), 3 scenario tests (icon + show_call)
+- Ruff clean, mypy clean (3 pre-existing warnings)
+- Manual mutation analysis: all mutations caught except 1 equivalent mutant (BUSYOUT → same function as fallback)
+- Commits: 79399d9..89bfba4 (9 commits)
