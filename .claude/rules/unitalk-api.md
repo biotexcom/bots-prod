@@ -6,10 +6,16 @@ Initiates outbound call from SIP line to phone number.
 - Success: 200
 - Errors: `Sip not found`, `Sip not ready`, `Wrong phone`
 ### POST `api/history/get`
-Returns call history. Used by poller as webhook fallback.
+Returns call history. Used by refresh button (🔄) as webhook fallback.
 - Body: `{"dateFrom": "YYYY-MM-DD HH:MM:SS", "dateTo": "YYYY-MM-DD HH:MM:SS", "limit": N, "exactPhone": [phone]}`
-- `exactPhone` accepts both string and array, use array `[phone]` for consistency
-- Response: `{"count": N, "calls": [HistoryCallEntry, ...]}`
+- `dateFrom` inclusive, `dateTo` **exclusive** (невключительно) — из документации Unitalk
+- **Часовой пояс: не указан** в документации. Формат `"yyyy-MM-dd HH:mm:ss"` без TZ. TODO: уточнить у Unitalk (Киев? UTC?)
+- `exactPhone` — не в официальной документации, найден через тестирование API. Принимает string и array, используем `[phone]`
+- Records returned in **descending** order by `id` (newest first)
+- `limit` range: 1–1000
+- Response: `{"count": N, "calls": [HistoryCallEntry, ...]}` — формат из тестирования, не из документации
+- `meta` field: задаётся в `directCall`, возвращается в webhook и в history. **Не сохраняется между звонками** — только в рамках одного звонка (подтверждено разработчиком Unitalk, 24.03.2026)
+- `id` (уникальный идентификатор звонка): создаётся после инициации, нельзя передать в directCall
 ### POST webhook `CALL_END`
 Unitalk sends webhook when call ends. Primary delivery method, polling is fallback.
 - Payload: `CallEndPayload` in `webhook/models.py`
