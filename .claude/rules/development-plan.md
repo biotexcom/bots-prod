@@ -38,18 +38,7 @@ Full phase history: `git log --oneline`. Completed phases: 17–56.
 Phase 56 (Remove Retry + Lifecycle Hooks Refactoring) complete. Commits: 871d557..a780572. Plan: `docs/plans/2026-03-27-phase56-remove-retry-lifecycle-hooks.md`.
 Phase 57 (Bugfix NOMONEY) complete. Commit: db54603. Plan: `docs/plans/2026-03-29-phase57-bugfix-nomoney.md`.
 Phase 58 (SIP Cause Codes) complete. Commits: 79399d9..89bfba4. Plan: `docs/plans/2026-03-29-phase58-sip-cause-codes.md`.
-### Phase 59: Call Refresh (🔄 Обновить)
-Спек: `docs/call/trainee/call-refresh.md`. Полный цикл.
-Изменения:
-- Кнопка 🔄 в CALLING стейте (единственная кнопка, 0 других)
-- Хендлер `on_refresh` в `card.py`: таймаут 15 сек, запрос Unitalk History API
-- 5 флоу: результат найден → DONE, звонок идёт → попап, потерялся → INITIAL, рано → попап, API сбой → попап
-- Шаблон `btn_refresh()` + попапы (RU/UZ)
-- `render.py`: `build_card_keyboard()` — кнопка 🔄 при `is_calling=True`
-- NOMONEY и SIP_NOT_FOUND: вернуть `show_call=True` (сохранение прогресса батча)
-- FAIL,1: `show_call=False` остаётся (номер мёртвый)
-- Протокол `CallHistoryReader` — уже есть в `services/protocols.py`
-Правила обновить: `call.md` — CALLING стейт + кнопки. `render.py` описание в `project-structure.md`.
+Phase 59 (Call Refresh 🔄) complete. Commits: 72dee2e..378ec3a. Plan: `docs/plans/2026-03-29-phase59-call-refresh.md`.
 ## visa_bot — phases
 Спеки: `docs/visa/`. Архитектура: `docs/visa/architecture.md`. БД: `docs/visa/database.md`.
 Каждая фаза: plan + TDD + /lint + /test + /test-quality + /audit + /commit + /progress. /clear между фазами.

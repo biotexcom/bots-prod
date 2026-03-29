@@ -382,3 +382,40 @@ Removed `can_return` and `no_return_reason` from `girls` table — duplicated wi
 - Ruff clean, mypy clean (3 pre-existing warnings)
 - Manual mutation analysis: all mutations caught except 1 equivalent mutant (BUSYOUT → same function as fallback)
 - Commits: 79399d9..89bfba4 (9 commits)
+
+## Phase 59: Call Refresh 🔄 (72dee2e..378ec3a)
+**Date:** 2026-03-29
+**Goal:** Add 🔄 button in CALLING state for manual call status check when webhook is lost. Return show_call=True for NOMONEY/SIP_NOT_FOUND (preserve batch progress).
+### Created Files
+| File | Purpose |
+|------|---------|
+| `tests/call_bot/features/trainee/test_card_refresh.py` | 5 unit tests for on_refresh handler (too_early, result_found, call_lost, still_calling, api_error) |
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `call_bot/services/protocols.py` | Re-added `CallHistoryReader` protocol (removed in Phase 55, needed for refresh) |
+| `call_bot/providers/unitalk.py` | Added `CallHistoryReader` to `AnyOf[UnitalkService, CallInitiator, CallHistoryReader]` |
+| `call_bot/features/trainee/templates/contact_card.py` | Added 4 templates: `btn_refresh()` "🔄 Обновить", `refresh_too_early()`, `refresh_still_calling()`, `refresh_api_error()` |
+| `call_bot/features/trainee/render.py` | Added 🔄 button in `build_card_keyboard()` when `is_calling=True`. Removed `("NOMONEY", 16)` from `_NO_CALL_COMBOS`. Removed `SIP_NOT_FOUND` from error no-call tuple |
+| `call_bot/features/trainee/handlers/card.py` | Added `on_refresh()` handler: 15sec cooldown, Unitalk History API query, client-side phone filter (`phone.lstrip("+")`), ±1h timezone safety margin, 3 outcomes (set_result/clear_calling/popup) |
+| `call_bot/features/trainee/callbacks.py` | Updated docstring: added "refresh" to action list |
+| `docs/call/trainee/call.md` | CALLING: added 🔄 button. NOMONEY: show_call=True. SIP_NOT_FOUND: show_call=True |
+### How It Works
+1. Trainee clicks 📞 → card enters CALLING with 🔄 button
+2. Webhook arrives → card re-renders with result, 🔄 disappears
+3. Webhook lost → trainee clicks 🔄 after 15 sec
+4. Handler queries Unitalk History API (±1h window, `exactPhone` broken → client-side filter by `phone.lstrip("+") in entry.to`)
+5. Result found → `set_result()` → card re-renders DONE
+6. Still calling → popup "Звонок ещё идёт"
+7. Call lost (empty history) → `clear_calling()` → card re-renders INITIAL
+8. API error → popup "Ошибка на стороне телефонии"
+### Key Discoveries
+- **`exactPhone` does NOT filter** — Unitalk API ignores this parameter, returns all calls. Filtering done in code
+- **Phone format mismatch** — DB stores E.164 (`+998...`), Unitalk returns `998...`. Fixed with `lstrip("+")`
+- **Timezone unknown** — Unitalk docs don't specify. Using ±1h safety margin
+### Test Results
+- 1210 passed (3 pre-existing smoke test failures excluded)
+- New: 5 refresh templates, 2 refresh keyboard, 3 show_call changes, 5 handler unit tests
+- Updated: 5 render tests (NOMONEY/SIP_NOT_FOUND flipped), 1 scenario test (SIP_NOT_FOUND shows call)
+- Ruff clean, mypy clean (3 pre-existing), complexity A (3.5)
+- Commits: 72dee2e..378ec3a
