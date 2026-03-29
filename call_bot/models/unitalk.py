@@ -17,6 +17,7 @@ class CallData(BaseModel):
     seconds_talk: int = Field(alias="secondsTalk")
     source: str | None = None
     direction: str
+    cause: int | None = None
 
 
 class CallEndPayload(BaseModel):
@@ -40,3 +41,4 @@ class HistoryCallEntry(BaseModel):
     seconds_full_time: int = Field(alias="secondsFullTime")
     seconds_talk: int = Field(alias="secondsTalk")
     date: str
+    cause: int | None = None

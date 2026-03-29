@@ -3,7 +3,7 @@
 import pytest
 from pydantic import ValidationError
 
-from call_bot.models.unitalk import CallEndPayload
+from call_bot.models.unitalk import CallData, CallEndPayload, HistoryCallEntry
 
 VALID_PAYLOAD = {
     "event": "CALL_END",
@@ -73,3 +73,47 @@ class TestCallEndPayload:
         assert payload.call.state is None
         assert payload.call.meta is None
         assert payload.call.source is None
+
+
+class TestCallDataCause:
+    def test_cause_from_webhook(self) -> None:
+        data = CallData.model_validate({
+            "id": 1, "from": "10884", "to": ["+79991234567"],
+            "secondsFullTime": 30, "secondsTalk": 10,
+            "direction": "OUT", "state": "ANSWER", "cause": 16,
+        })
+        assert data.cause == 16
+
+    def test_cause_null(self) -> None:
+        data = CallData.model_validate({
+            "id": 1, "from": "10884", "to": ["+79991234567"],
+            "secondsFullTime": 0, "secondsTalk": 0,
+            "direction": "OUT", "state": None, "cause": None,
+        })
+        assert data.cause is None
+
+    def test_cause_missing_defaults_none(self) -> None:
+        data = CallData.model_validate({
+            "id": 1, "from": "10884", "to": ["+79991234567"],
+            "secondsFullTime": 0, "secondsTalk": 0,
+            "direction": "OUT",
+        })
+        assert data.cause is None
+
+
+class TestHistoryCallEntryCause:
+    def test_cause_from_api(self) -> None:
+        entry = HistoryCallEntry.model_validate({
+            "id": 1, "to": ["+79991234567"],
+            "secondsFullTime": 30, "secondsTalk": 10,
+            "date": "2026-03-29 10:00:00", "cause": 41,
+        })
+        assert entry.cause == 41
+
+    def test_cause_missing_defaults_none(self) -> None:
+        entry = HistoryCallEntry.model_validate({
+            "id": 1, "to": ["+79991234567"],
+            "secondsFullTime": 0, "secondsTalk": 0,
+            "date": "2026-03-29 10:00:00",
+        })
+        assert entry.cause is None
