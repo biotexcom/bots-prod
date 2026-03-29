@@ -5,41 +5,43 @@
 4 состояния в `render.py` → `format_card_text()`, проверяются в таком порядке:
 
 ### 1. DONE — `state.result is not None`
-Webhook пришёл, результат записан. Кнопка "Позвонить" **нет** (кроме NOMONEY/UNKNOWN — **да**), кнопка "К списку" **да**.
+Webhook пришёл, результат записан. Кнопки определяются по `(state, cause)` — см. таблицу ниже.
 ```
 📋 Карточка контакта
 📞 +998901234567
 👤 Мария Иванова
 
-✅ Дозвонилась (45 сек)
-
-[◀️ К списку]
-```
-
-### 2. ERROR — `state.before_call_error is not None`
-Ошибка до звонка (Unitalk API отклонил). Кнопка "Позвонить" **да** (кроме WRONG_PHONE). Кнопка "К списку" **да**.
-```
-📋 Карточка контакта
-📞 +998901234567
-
-⚠️ Линия занята, попробуйте через пару минут
+📵 Не берёт трубку
 
 [📞 Позвонить]
 [◀️ К списку]
 ```
 
+### 2. ERROR — `state.before_call_error is not None`
+Ошибка до звонка (Unitalk API отклонил). Кнопка "Позвонить" зависит от типа ошибки.
+```
+📋 Карточка контакта
+📞 +998901234567
+
+🛑 Ваш SIP номер не работает
+
+[◀️ К списку]
+```
+
 ### 3. CALLING — `state.started_at is not None`
-Звонок идёт, ждём webhook. Кнопка "Позвонить" **нет**, кнопка "К списку" **нет**.
+Звонок идёт, ждём webhook. Только кнопка 🔄 (см. `call-refresh.md`).
 ```
 📋 Карточка контакта
 📞 +998901234567
 👤 Мария Иванова
 
 📞 Звонок идёт... Ожидайте ответа
+
+[🔄 Обновить]
 ```
 
 ### 4. INITIAL — ничего не задано
-Контакт ещё не обзванивался. Кнопка "Позвонить" **да**, кнопка "К списку" **да**.
+Контакт ещё не обзванивался.
 ```
 📋 Карточка контакта
 📞 +998901234567
@@ -49,105 +51,46 @@ Webhook пришёл, результат записан. Кнопка "Позв�
 [◀️ К списку]
 ```
 
-## Кнопки — как определяются в коде
+## Кнопки по состояниям
 
-Из `render.py` строки 62-69, начальные значения:
-```python
-flags = {
-    "show_call": False,
-    "is_calling": False,
-    "show_back": True,
-    "has_result": False,
-    "result_text": None,
-    "calling_text": None,
-}
-```
+| Состояние | show_call | show_back | Как определяется |
+|-----------|-----------|-----------|------------------|
+| DONE (ANSWER,16 / FAIL,1 / NOMONEY,16) | `False` | `True` | `_NO_CALL_COMBOS` frozenset |
+| DONE (остальные) | `True` | `True` | `_show_call_after_result()` — не в `_NO_CALL_COMBOS` |
+| ERROR (SIP_NOT_FOUND, WRONG_PHONE) | `False` | `True` | `before_call_error not in (WRONG_PHONE, SIP_NOT_FOUND)` |
+| ERROR (SIP_BUSY, API_DOWN) | `True` | `True` | Временная проблема, можно перезвонить |
+| CALLING | `False` | `False` | Кнопка 🔄 Обновить вместо остальных |
+| INITIAL | `True` | `True` | Default → `show_call = True` |
 
-Из `build_card_keyboard()` строки 102-127:
-- `show_call = True` → кнопка [📞 Позвонить]
-- `show_back = True` → кнопка [◀️ К списку]
+## Результаты ПОСЛЕ звонка — (state, cause)
 
-| Состояние | show_call | show_back | Как задаётся в коде |
-|-----------|-----------|-----------|---------------------|
-| DONE (ANSWER/NOANSWER/BUSY/FAIL) | `False` (default) | `True` (default) | Строки 72-78: ничего не меняет show_call/show_back |
-| DONE (NOMONEY/UNKNOWN) | `True` | `True` (default) | Строки 79-80: `show_call = True` для системных ошибок |
-| ERROR | `before_call_error != WRONG_PHONE` | `True` (default) | Строка 84: `show_call = error != WRONG_PHONE` |
-| CALLING | `False` (default) | `False` | Строка 95: `show_back = False` |
-| INITIAL | `True` | `True` (default) | Строка 100: `show_call = True` |
+Dispatch через `_RESULT_BY_COMBO` dict в `contact_card.py`. 7 известных комбинаций + fallback.
+
+| state | cause | Иконка | Текст RU | 📞 |
+|-------|-------|--------|----------|----|
+| ANSWER | 16 | ✅ | Дозвонилась ({sec} сек) | Нет |
+| NOANSWER | 16 | 📵 | Не берёт трубку | Да |
+| BUSY | 17 | 📵 | Занято | Да |
+| FAIL | 41 | ⚠️ | Временный сбой сети | Да |
+| FAIL | 1 | ❌ | Номер не существует | Нет |
+| NOMONEY | 16 | 🛑 | Пополните баланс | Нет |
+| BUSYOUT | 16 | ⚠️ | Неизвестная ошибка | Да |
+| * | * | ⚠️ | Неизвестная ошибка + logger.error | Да |
 
 ## Ошибки ДО звонка (CallError)
 
-Enum в `call_bot/errors.py`:
-```python
-class CallError(StrEnum):
-    SIP_NOT_FOUND = "sip_not_found"
-    SIP_BUSY = "sip_busy"
-    WRONG_PHONE = "wrong_phone"
-    API_DOWN = "api_down"
-```
+| Исключение | CallError | Текст | Иконка | 📞 |
+|-----------|-----------|-------|--------|-----|
+| `SipNotFoundError` | SIP_NOT_FOUND | Ваш SIP номер не работает | 🛑 | Нет |
+| `SipNotReadyError` | SIP_BUSY | Линия занята, попробуйте через пару минут | ⚠️ | Да |
+| `WrongPhoneError` | WRONG_PHONE | Номер неверный, обзванивайте следующих | ⚠️ | Нет |
+| `UnitalkError` | API_DOWN | Проблемы с телефонией, попробуйте через полчаса | ⚠️ | Да |
 
-Ловятся в `card.py` → `on_call_impl()` строки 42-64:
-
-| Исключение | CallError | Текст RU (сейчас в коде) | Кнопка 📞 |
-|-----------|-----------|--------------------------|-----------|
-| `SipNotFoundError` | SIP_NOT_FOUND | ⚠️ Ваш SIP номер не работает | Да |
-| `SipNotReadyError` | SIP_BUSY | ⚠️ Линия занята, попробуйте через пару минут | Да |
-| `WrongPhoneError` | WRONG_PHONE | ⚠️ Номер неверный, обзванивайте следующих | **Нет** |
-| `UnitalkError` | API_DOWN | ⚠️ Проблемы с телефонией, попробуйте через полчаса | Да |
-
-Маппинг текстов в `contact_card.py` строки 182-187:
-```python
-_CALL_ERROR_MAP: dict[str, Callable[[], str]] = {
-    "sip_not_found": ContactCardTemplates.call_error_no_sip,
-    "sip_busy": ContactCardTemplates.call_error_sip_busy,
-    "wrong_phone": ContactCardTemplates.call_error_wrong_phone,
-    "api_down": ContactCardTemplates.call_error_generic,
-}
-```
-
-Хранятся в: `RedisCallState.before_call_error`.
-
-## Результаты ПОСЛЕ звонка (CallResult)
-
-Enum в `call_bot/models/enums.py`:
-```python
-class CallResult(StrEnum):
-    ANSWER = "ANSWER"
-    NOANSWER = "NOANSWER"
-    BUSY = "BUSY"
-    FAIL = "FAIL"
-    NOMONEY = "NOMONEY"
-    UNKNOWN = "UNKNOWN"
-```
-
-Неизвестные статусы парсятся через `_parse_call_result()` → `CallResult.UNKNOWN` (без ValueError).
-
-Маппинг текстов в `contact_card.py`:
-
-| CallResult | Текст RU (сейчас в коде) | Кнопка 📞 |
-|-----------|--------------------------|-----------|
-| ANSWER | ✅ Дозвонилась ({seconds_talk} сек) | Нет |
-| NOANSWER | 📵 Абонент не ответил | Нет |
-| BUSY | 📞 Абонент занят | Нет |
-| FAIL | 📵 Соединение не удалось | Нет |
-| NOMONEY | ⚠️ Деньги закончились, телефония временно недоступна | **Да** |
-| UNKNOWN | ⚠️ Неизвестная ошибка, попробуйте ещё раз | **Да** |
-
-NOMONEY/UNKNOWN показывают кнопку "Позвонить" — девушка может повторить когда проблема решится. NOMONEY → `logger.error("unitalk_nomoney")` → алерт менеджеру в error-топик.
-
-Хранятся в: `RedisCallState.result`.
-
-## Известные ограничения
-
-### Нет кнопки "Позвонить" после NOANSWER/BUSY/FAIL
-Девушке не дозвонились → кнопки "Позвонить" нет → может только вернуться к списку → нажать на контакт снова → тогда увидит кнопку.
-→ Это не баг, это текущий дизайн. Может быть изменено позже.
-
-## Flow — как работает сейчас
+## Flow
 
 ### Нажала "Позвонить"
 ```
-card.py:on_call() строки 96-153
+card.py:on_call()
   → manager_reader.get_by_telegram_id() — получить SIP линию
   → card_fetcher.get_card_data() — загрузить контакт
   → on_call_impl() — вызвать Unitalk API
@@ -157,23 +100,25 @@ card.py:on_call() строки 96-153
 
 ### Webhook CALL_END пришёл
 ```
-unitalk.py:handle_call_end() строки 42-112
+unitalk.py:handle_call_end()
   → parse meta → contact_id, telegram_id
-  → call_state.set_result() → записать в Redis
-  → card_fetcher.get_card_data() → загрузить контакт
-  → render_card() → перерисовать карточку (DONE)
+  → cause = payload.call.cause
+  → call_state.set_result(cause=cause) → записать в Redis
+  → (state, cause) not in _KNOWN_COMBOS → logger.error("unknown_call_combo")
+  → state == "NOMONEY" → logger.error("unitalk_nomoney")
+  → card_fetcher.get_card_data() → render_card() → DONE
 ```
 
 ## Файлы
 
 | Файл | Что делает |
 |------|-----------|
-| `call_bot/features/trainee/handlers/card.py` | `on_call()` → нажатие "Позвонить", `on_call_impl()` → Unitalk API |
-| `call_bot/features/trainee/render.py` | `format_card_text()` → состояния, `build_card_keyboard()` → кнопки |
-| `call_bot/features/trainee/templates/contact_card.py` | Все тексты: результаты, ошибки, кнопки |
-| `call_bot/repositories/redis_call_state.py` | set_calling / set_result / set_error / get_state |
-| `call_bot/api/routes/unitalk.py` | Webhook handler: CALL_END → set_result → render_card |
-| `call_bot/services/unitalk_service.py` | UnitalkService.direct_call() — HTTP к Unitalk API |
-| `call_bot/models/enums.py` | CallResult enum (6 значений: ANSWER, NOANSWER, BUSY, FAIL, NOMONEY, UNKNOWN) |
-| `call_bot/errors.py` | CallError enum + исключения (SipNotFoundError и др.) |
-| `call_bot/models/call_state.py` | ContactState — frozen dataclass с result/before_call_error/started_at |
+| `features/trainee/handlers/card.py` | `on_call()`, `on_call_impl()` — Unitalk API |
+| `features/trainee/render.py` | `format_card_text()` — состояния + `_show_call_after_result()`, `_NO_CALL_COMBOS` |
+| `features/trainee/templates/contact_card.py` | Тексты + `_RESULT_BY_COMBO` dict (7 комбо), `_CALL_ERROR_MAP` |
+| `repositories/redis_call_state.py` | `set_calling` / `set_result(cause=)` / `set_error` / `get_state` |
+| `api/routes/unitalk.py` | Webhook: CALL_END → `set_result(cause=)` + `_KNOWN_COMBOS` |
+| `services/unitalk_service.py` | `direct_call()` — HTTP к Unitalk API |
+| `models/enums.py` | `CallResult` (7: ANSWER..UNKNOWN), `SipCause` (13 Q.850 кодов) |
+| `models/call_state.py` | `ContactState` — frozen dataclass с result/cause/before_call_error/started_at |
+| `errors.py` | `CallError` enum + исключения (SipNotFoundError и др.) |
