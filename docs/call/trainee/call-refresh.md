@@ -75,7 +75,7 @@
 ```
 1–4. Как в Флоу А
 5. UnitalkService.get_call_history(...) → ошибка (timeout, 5xx)
-6. callback.answer("⚠️ Не удалось проверить, попробуйте ещё раз", show_alert=True)
+6. callback.answer("⚠️ Ошибка на стороне телефонии, попробуйте через минуту", show_alert=True)
 7. Карточка не меняется, 🔄 остаётся
 8. Лог: history_check_failed, contact_id=...
 ```
