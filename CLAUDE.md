@@ -29,11 +29,6 @@ See `development-plan.md` for full checklist. Read ALL global skills in full (no
 5. `/commit` — commit the result
 6. `/progress` — update PROGRESS.md
 
-**Minimal cycle** — for small fixes (typo, template, config):
-1. `/lint` — ruff + mypy + PyCharm diagnostics, fix all issues
-2. `/test` — run tests, fix failures
-3. `/commit` — commit the result
-
 Skipping steps is **not allowed**. Changing the order is **not allowed**.
 
 ## Periodic optimization (after all development phases complete or before production deploy)
