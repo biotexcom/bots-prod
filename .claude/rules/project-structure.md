@@ -66,7 +66,7 @@ call_bot/
   models/contact.py              # Contact(BaseModel, frozen)
   models/call_state.py           # ContactState(frozen dataclass) — complete call state per contact (incl. lang)
   models/card_data.py            # CardData(frozen dataclass) — result of TraineeCardService for card rendering
-  models/enums.py                # BloodType, CallResult, City, CesareanCount (call_bot-specific domain enums)
+  models/enums.py                # BloodType, CallResult, City, CesareanCount, SipCause (call_bot-specific domain enums)
   models/import_result.py        # ImportResult(frozen dataclass) — CSV import result
   models/unitalk.py              # CallData, CallEndPayload, HistoryCallEntry — Unitalk API/webhook models
   models/ocr.py                  # CallPassportResult(BaseModel) — passport extraction result with error field

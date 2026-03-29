@@ -17,15 +17,17 @@ Unitalk sends webhook when call ends. Primary delivery method, polling is fallba
 ## Call states in `api/history/get`
 Tested 2026-03-08 with real API calls:
 
-| `state` | `secondsFullTime` | `secondsTalk` | Meaning | Final? |
-|---|---|---|---|---|
-| `null` | `0` | `0` | Ringing (gudki) | No |
-| `"ANSWER"` | `0` | `0` | Call in progress (talking) | No |
-| `"ANSWER"` | `>0` | `>0` | Answered, call finished | Yes |
-| `"NOANSWER"` | `>0` | `0` | No answer, call finished | Yes |
-| `"BUSY"` | `>0` | `0` | Line busy (from webhook) | Yes |
-| `"FAIL"` | `>0` | `0` | Connection failed (from webhook) | Yes |
-| `"NOMONEY"` | `>0` | `0` | No money on account (from webhook) | Yes |
+| `state` | `cause` | `secondsFullTime` | `secondsTalk` | Meaning | Final? |
+|---|---|---|---|---|---|
+| `null` | - | `0` | `0` | Ringing (gudki) | No |
+| `"ANSWER"` | `16` | `0` | `0` | Call in progress (talking) | No |
+| `"ANSWER"` | `16` | `>0` | `>0` | Answered, call finished | Yes |
+| `"NOANSWER"` | `16` | `>0` | `0` | No answer, call finished | Yes |
+| `"BUSY"` | `17` | `>0` | `0` | Line busy (from webhook) | Yes |
+| `"FAIL"` | `41` | `>0` | `0` | Temporary network failure | Yes |
+| `"FAIL"` | `1` | `>0` | `0` | Number doesn't exist | Yes |
+| `"NOMONEY"` | `16` | `>0` | `0` | No money on account | Yes |
+| `"BUSYOUT"` | `16` | `>0` | `0` | Unknown (ask Unitalk) | Yes |
 **Final status rule:** `state is not None AND seconds_full_time > 0`
 Unknown states treated as final if `seconds_full_time > 0` — parsed as `CallResult.UNKNOWN`, shows "⚠️ Неизвестная ошибка".
 ## HistoryCallEntry fields (relevant)
