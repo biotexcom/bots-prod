@@ -2,7 +2,8 @@
 
 import time
 from copy import replace
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import httpx
 import structlog
@@ -35,6 +36,8 @@ from libs.i18n import _lang_var
 from libs.repositories.protocols import ManagerAuthChecker
 
 logger = structlog.get_logger(__name__)
+
+_KYIV = ZoneInfo("Europe/Kyiv")
 
 
 async def on_call_impl(
@@ -201,12 +204,11 @@ def create_card_router() -> Router:
             await callback.answer()
             return
 
-        # Build time window with +-1h safety margin (Unitalk timezone unknown)
-        started = datetime.fromtimestamp(state.started_at, tz=UTC)
-        date_from = (started - timedelta(hours=1)).strftime("%Y-%m-%d %H:%M:%S")
-        date_to = (datetime.now(tz=UTC) + timedelta(hours=1)).strftime(
-            "%Y-%m-%d %H:%M:%S",
-        )
+        # Convert to Kyiv time — Unitalk API uses Europe/Kyiv timezone
+        started_kyiv = datetime.fromtimestamp(state.started_at, tz=_KYIV)
+        date_from = (started_kyiv - timedelta(minutes=5)).strftime("%Y-%m-%d %H:%M:%S")
+        now_kyiv = datetime.now(tz=_KYIV)
+        date_to = (now_kyiv + timedelta(minutes=5)).strftime("%Y-%m-%d %H:%M:%S")
 
         try:
             entries = await call_history.get_call_history(
