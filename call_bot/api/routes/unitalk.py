@@ -118,8 +118,8 @@ async def handle_call_end(
         unitalk_state=payload.call.state,
     )
 
-    # 4.1 Mark contact as called in DB (skip NOMONEY — system error, not contact result)
-    if payload.call.state != "NOMONEY":
+    # 4.1 Mark contact as called in DB (skip system errors — not contact result)
+    if payload.call.state not in {"NOMONEY", "BUSYOUT"}:
         try:
             await call_marker.mark_called(contact_id, payload.call.state)
         except (ConnectionError, TimeoutError, httpx.ConnectError, httpx.TimeoutException):
@@ -142,6 +142,13 @@ async def handle_call_end(
     if payload.call.state == "NOMONEY":
         logger.error(
             "unitalk_nomoney",
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+        )
+
+    if payload.call.state == "BUSYOUT":
+        logger.warning(
+            "unitalk_busyout",
             contact_id=contact_id,
             telegram_id=telegram_id,
         )

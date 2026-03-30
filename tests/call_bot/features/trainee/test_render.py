@@ -62,6 +62,10 @@ class TestContactButtonStyle:
         """NOMONEY = system error (no money on account), not contact's fault → blue."""
         assert contact_button_style(ContactState(result=CallResult.NOMONEY)) == "primary"
 
+    def test_busyout_is_primary(self) -> None:
+        """BUSYOUT = system error (all lines busy), not contact's fault → blue."""
+        assert contact_button_style(ContactState(result=CallResult.BUSYOUT)) == "primary"
+
     def test_unknown_is_danger(self) -> None:
         assert contact_button_style(ContactState(result=CallResult.UNKNOWN)) == "danger"
 
@@ -325,7 +329,7 @@ class TestFormatCardTextComposite:
             (CallResult.ANSWER, 16, False),
             (CallResult.NOANSWER, 16, True),
             (CallResult.BUSY, 17, True),
-            (CallResult.FAIL, 41, True),
+            (CallResult.FAIL, 41, False),
             (CallResult.FAIL, 1, False),
             (CallResult.NOMONEY, 16, True),
             (CallResult.BUSYOUT, 16, True),
@@ -443,6 +447,11 @@ class TestIsProcessed:
         state = ContactState(result=CallResult.NOMONEY, cause=16)
         assert not _is_processed(state)
 
+    def test_busyout_not_processed(self) -> None:
+        """BUSYOUT = system error (all lines busy), not processed."""
+        state = ContactState(result=CallResult.BUSYOUT, cause=16)
+        assert not _is_processed(state)
+
     def test_answer_is_processed(self) -> None:
         state = ContactState(result=CallResult.ANSWER, cause=16)
         assert _is_processed(state)
@@ -488,5 +497,14 @@ class TestFormatBatchTextNomoney:
     def test_all_processed_excludes_nomoney(self) -> None:
         batch = [1]
         states = {1: ContactState(result=CallResult.NOMONEY, cause=16)}
+        _, flags = format_batch_text(batch, states)
+        assert flags["all_processed"] is False
+
+    def test_busyout_not_counted_as_processed(self) -> None:
+        batch = [1, 2]
+        states = {
+            1: ContactState(result=CallResult.ANSWER, cause=16),
+            2: ContactState(result=CallResult.BUSYOUT, cause=16),
+        }
         _, flags = format_batch_text(batch, states)
         assert flags["all_processed"] is False

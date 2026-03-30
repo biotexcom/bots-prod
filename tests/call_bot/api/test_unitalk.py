@@ -581,6 +581,24 @@ class TestMarkCalled:
             assert resp.status_code == 200
             marker.mark_called.assert_not_awaited()
 
+    def test_mark_called_skipped_for_busyout(self) -> None:
+        """BUSYOUT — system error, mark_called NOT called."""
+        marker = AsyncMock()
+        payload = {
+            **VALID_PAYLOAD,
+            "call": {**VALID_PAYLOAD["call"], "state": "BUSYOUT"},
+        }
+        app = _make_app(call_marker=marker)
+        with TestClient(app, raise_server_exceptions=False) as client:
+            with patch(_RENDER, new_callable=AsyncMock):
+                resp = client.post(
+                    "/webhook/unitalk",
+                    json=payload,
+                    headers={"X-Webhook-Secret": SECRET},
+                )
+            assert resp.status_code == 200
+            marker.mark_called.assert_not_awaited()
+
     def test_mark_called_failure_does_not_break_webhook(self) -> None:
         """mark_called raises — webhook still returns 200 and renders card."""
         marker = AsyncMock()

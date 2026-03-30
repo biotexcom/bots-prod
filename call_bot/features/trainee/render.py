@@ -15,7 +15,7 @@ from call_bot.features.trainee.templates import (
 )
 from call_bot.models.call_state import ContactState
 from call_bot.models.card_data import CardData
-from call_bot.models.enums import CallResult
+from call_bot.models.enums import SYSTEM_ERRORS, CallResult
 from call_bot.repositories.redis_session import RedisTraineeSession
 
 logger = structlog.get_logger(__name__)
@@ -27,6 +27,7 @@ _NO_CALL_COMBOS: frozenset[tuple[str, int]] = frozenset(
     {
         ("ANSWER", 16),
         ("FAIL", 1),
+        ("FAIL", 41),
     }
 )
 
@@ -159,19 +160,18 @@ def _is_processed(state: ContactState) -> bool:
         return True
     if state.result is None:
         return False
-    # NOMONEY = system error (no money on account), not a contact result
-    return state.result != CallResult.NOMONEY
+    return state.result not in SYSTEM_ERRORS
 
 
 def contact_button_style(state: ContactState) -> str:
     """Map ContactState to Telegram button style.
 
-    - "primary" (blue) — not called, calling, or NOMONEY (system error)
+    - "primary" (blue) — not called, calling, or system error (NOMONEY/BUSYOUT)
     - "success" (green) — reached (ANSWER)
     - "danger" (red) — not reached or WRONG_PHONE
     """
     if state.result is not None:
-        if state.result == CallResult.NOMONEY:
+        if state.result in SYSTEM_ERRORS:
             return "primary"  # system error, not contact's fault → blue
         return "success" if state.result == CallResult.ANSWER else "danger"
     if state.before_call_error == CallError.WRONG_PHONE:

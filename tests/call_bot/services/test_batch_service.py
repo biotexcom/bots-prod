@@ -269,6 +269,34 @@ class TestReconcileAndRelease:
         call_marker.mark_called_batch.assert_not_awaited()
         assignment_releaser.release_assigned.assert_awaited_once_with(777)
 
+    async def test_busyout_skips_mark_called(self) -> None:
+        """BUSYOUT = system error, should not be marked as called."""
+        assignment_fetcher = AsyncMock()
+        assignment_fetcher.get_assigned_ids.return_value = [10, 20]
+
+        call_state = AsyncMock()
+        call_state.get_batch_states.return_value = {
+            10: ContactState(result=CallResult.BUSYOUT),
+            20: ContactState(result=CallResult.BUSYOUT),
+        }
+
+        call_marker = AsyncMock()
+        assignment_releaser = AsyncMock()
+        assignment_releaser.release_assigned.return_value = 2
+
+        service = _make_service(
+            call_marker=call_marker,
+            assignment_releaser=assignment_releaser,
+            assignment_fetcher=assignment_fetcher,
+            call_state=call_state,
+        )
+
+        marked = await service.reconcile_and_release(telegram_id=777)
+
+        assert marked == 0
+        call_marker.mark_called_batch.assert_not_awaited()
+        assignment_releaser.release_assigned.assert_awaited_once_with(777)
+
     async def test_all_nomoney_skips_mark_called(self) -> None:
         """All contacts have NOMONEY — none should be marked, only released."""
         assignment_fetcher = AsyncMock()
@@ -303,14 +331,13 @@ class TestReconcileAndRelease:
             (CallResult.NOANSWER, "NOANSWER"),
             (CallResult.BUSY, "BUSY"),
             (CallResult.FAIL, "FAIL"),
-            (CallResult.BUSYOUT, "BUSYOUT"),
             (CallResult.UNKNOWN, "UNKNOWN"),
         ],
     )
-    async def test_non_nomoney_results_are_marked(
+    async def test_non_system_error_results_are_marked(
         self, result: CallResult, expected_value: str,
     ) -> None:
-        """Every CallResult except NOMONEY should be marked as called."""
+        """Every CallResult except system errors (NOMONEY, BUSYOUT) should be marked."""
         assignment_fetcher = AsyncMock()
         assignment_fetcher.get_assigned_ids.return_value = [10]
 

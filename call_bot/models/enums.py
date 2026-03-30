@@ -2,7 +2,7 @@
 
 from enum import IntEnum, StrEnum
 
-__all__ = ["BloodType", "CallResult", "CesareanCount", "City", "ContactStatus", "SipCause"]
+__all__ = ["BloodType", "CallResult", "CesareanCount", "City", "ContactStatus", "SYSTEM_ERRORS", "SipCause"]
 
 
 class SipCause(IntEnum):
@@ -33,6 +33,10 @@ class CallResult(StrEnum):
     NOMONEY = "NOMONEY"
     BUSYOUT = "BUSYOUT"
     UNKNOWN = "UNKNOWN"
+
+
+# System errors: not a contact result (blue button, not called, not processed)
+SYSTEM_ERRORS: frozenset[CallResult] = frozenset({CallResult.NOMONEY, CallResult.BUSYOUT})
 
 
 class BloodType(StrEnum):
