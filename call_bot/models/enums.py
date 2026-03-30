@@ -3,13 +3,21 @@
 from enum import IntEnum, StrEnum
 
 __all__ = [
+    "ANSWER_DISPOSITIONS",
+    "HOT_DISPOSITIONS",
+    "NOT_REACHED_DISPOSITIONS",
+    "STREAK_DISPOSITIONS",
     "SYSTEM_ERRORS",
+    "TRASH_DISPOSITIONS",
+    "WARM_DISPOSITIONS",
     "BloodType",
     "CallResult",
     "CesareanCount",
     "City",
     "ContactStatus",
+    "Disposition",
     "SipCause",
+    "TrashReason",
 ]
 
 
@@ -91,6 +99,79 @@ class ContactStatus(StrEnum):
     NEW = "new"
     ASSIGNED = "assigned"
     CALLED = "called"
+    WARM = "warm"
+    HOT = "hot"
+    ARCHIVED = "archived"
+    BLOCKED = "blocked"
+    IN_PROGRAM = "in_program"
+
+
+class Disposition(StrEnum):
+    """Disposition after a call — trainee's assessment of the contact."""
+
+    # After ANSWER
+    WANTS_PROGRAM = "wants_program"
+    THINKING = "thinking"
+    REJECTED = "rejected"
+    WRONG_GENDER = "wrong_gender"
+    NOT_TALKED = "not_talked"
+    NO_AUDIO = "no_audio"
+    # After not-ANSWER
+    NO_ANSWER = "no_answer"
+    BUSY = "busy"
+    PHONE_OFF = "phone_off"
+    UNAVAILABLE = "unavailable"
+    BLOCKED = "blocked"
+    NOT_EXISTS = "not_exists"
+    WRONG_NUMBER = "wrong_number"
+
+
+class TrashReason(StrEnum):
+    """Reason for moving a contact to trash."""
+
+    REJECTED = "rejected"
+    WRONG_GENDER = "wrong_gender"
+    DEAD_NUMBER = "dead_number"
+    NOT_EXISTS = "not_exists"
+    WRONG_NUMBER = "wrong_number"
+
+
+ANSWER_DISPOSITIONS: frozenset[Disposition] = frozenset({
+    Disposition.WANTS_PROGRAM,
+    Disposition.THINKING,
+    Disposition.REJECTED,
+    Disposition.WRONG_GENDER,
+    Disposition.NOT_TALKED,
+    Disposition.NO_AUDIO,
+})
+
+NOT_REACHED_DISPOSITIONS: frozenset[Disposition] = frozenset({
+    Disposition.NO_ANSWER,
+    Disposition.BUSY,
+    Disposition.PHONE_OFF,
+    Disposition.UNAVAILABLE,
+    Disposition.BLOCKED,
+    Disposition.NOT_EXISTS,
+    Disposition.WRONG_NUMBER,
+})
+
+TRASH_DISPOSITIONS: frozenset[Disposition] = frozenset({
+    Disposition.REJECTED,
+    Disposition.WRONG_GENDER,
+    Disposition.NOT_EXISTS,
+    Disposition.WRONG_NUMBER,
+})
+
+STREAK_DISPOSITIONS: frozenset[Disposition] = frozenset({
+    Disposition.NO_ANSWER,
+    Disposition.BUSY,
+    Disposition.PHONE_OFF,
+    Disposition.UNAVAILABLE,
+})
+
+HOT_DISPOSITIONS: frozenset[Disposition] = frozenset({Disposition.WANTS_PROGRAM})
+
+WARM_DISPOSITIONS: frozenset[Disposition] = frozenset({Disposition.THINKING})
 
 
 class CesareanCount(StrEnum):
