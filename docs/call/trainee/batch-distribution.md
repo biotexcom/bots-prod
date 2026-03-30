@@ -15,10 +15,10 @@
 
 Переходы:
 - `new` → `assigned` — выдача batch через `assign_batch()` RPC
-- `assigned` → `called` — вебхук (ANSWER, NOANSWER, BUSY, FAIL, BUSYOUT) / 🔄 refresh / WRONG_PHONE
+- `assigned` → `called` — вебхук (ANSWER, NOANSWER, BUSY, FAIL) / 🔄 refresh / WRONG_PHONE
 - `assigned` → `new` — /start (reconcile_and_release: обзвоненным ставит called, остальных возвращает в new)
 
-**НЕ переходят в `called`:** NOMONEY, SIP_NOT_FOUND, SIP_BUSY, API_DOWN — системные ошибки, контакт остаётся `assigned`.
+**НЕ переходят в `called`:** NOMONEY, BUSYOUT, SIP_NOT_FOUND, SIP_BUSY, API_DOWN — системные ошибки, контакт остаётся `assigned`.
 
 ## Выдача контактов
 
@@ -32,14 +32,14 @@
 
 ## "Новый список"
 
-Кнопка появляется **только когда все 10 контактов processed** (обработаны). NOMONEY и SIP ошибки НЕ processed → кнопка не появится пока девушка не перезвонит.
+Кнопка появляется **только когда все 10 контактов processed** (обработаны). NOMONEY, BUSYOUT и SIP ошибки НЕ processed → кнопка не появится пока девушка не перезвонит.
 
 ## /start (перезапуск)
 
 1. `reconcile_and_release(telegram_id)`:
    - Получает assigned_ids из БД
    - Проверяет Redis (`get_batch_states`) — у кого есть результат
-   - Обзвоненным (кроме NOMONEY) → `mark_called_batch`
+   - Обзвоненным (кроме NOMONEY и BUSYOUT) → `mark_called_batch`
    - Остальным → `release_assigned` (status → new)
    - `mark_called_batch` и `release_assigned` выполняются параллельно через `TaskGroup`
 2. `reset_keep_cursor` — чистит batch и msg_id, но сохраняет `last_contact_id`
@@ -49,22 +49,23 @@
 
 | Событие | Где в коде | Примеры |
 |---------|------------|---------|
-| Вебхук CALL_END | `unitalk.py` → `mark_called()` | ANSWER, NOANSWER, BUSY, FAIL, BUSYOUT |
+| Вебхук CALL_END | `unitalk.py` → `mark_called()` | ANSWER, NOANSWER, BUSY, FAIL |
 | Кнопка 🔄 | `card.py on_refresh` → `mark_called()` | Те же результаты |
 | WRONG_PHONE | `card.py on_call` → `mark_called()` | Номер битый |
-| /start reconciliation | `batch_service.reconcile_and_release()` → `mark_called_batch()` | Все результаты кроме NOMONEY |
+| /start reconciliation | `batch_service.reconcile_and_release()` → `mark_called_batch()` | Все результаты кроме NOMONEY и BUSYOUT |
 
 **НЕ вызывают `mark_called`:**
 - NOMONEY — системная ошибка (нет денег на Unitalk), контакт остаётся `assigned`
+- BUSYOUT — системная ошибка (все линии заняты на Unitalk), контакт остаётся `assigned`
 - SIP_NOT_FOUND, SIP_BUSY, API_DOWN — ошибки до звонка, контакт остаётся `assigned`
 
 ## Цвет кнопки в batch списке
 
 | Состояние | Цвет | processed? |
 |-----------|------|------------|
-| Не звонила / NOMONEY / SIP ошибки | Синий (primary) | Нет |
+| Не звонила / NOMONEY / BUSYOUT / SIP ошибки | Синий (primary) | Нет |
 | ANSWER | Зелёный (success) | Да |
-| NOANSWER, BUSY, FAIL, BUSYOUT, WRONG_PHONE | Красный (danger) | Да |
+| NOANSWER, BUSY, FAIL, WRONG_PHONE | Красный (danger) | Да |
 
 ## Колонки в БД
 

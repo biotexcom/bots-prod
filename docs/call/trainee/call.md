@@ -58,7 +58,7 @@ Webhook пришёл, результат записан. Кнопки опред
 
 | Состояние | show_call | show_back | Кнопки | Как определяется |
 |-----------|-----------|-----------|--------|------------------|
-| DONE (ANSWER,16 / FAIL,1) | `False` | `True` | ◀️ К списку | `_NO_CALL_COMBOS` frozenset |
+| DONE (ANSWER,16 / FAIL,1 / FAIL,41) | `False` | `True` | ◀️ К списку | `_NO_CALL_COMBOS` frozenset |
 | DONE (остальные, вкл. NOMONEY,16) | `True` | `True` | 📞 + ◀️ | `_show_call_after_result()` — не в `_NO_CALL_COMBOS` |
 | ERROR (WRONG_PHONE) | `False` | `True` | ◀️ К списку | `before_call_error == WRONG_PHONE` |
 | ERROR (SIP_NOT_FOUND, SIP_BUSY, API_DOWN) | `True` | `True` | 📞 + ◀️ | Можно перезвонить после устранения |
@@ -70,12 +70,12 @@ Webhook пришёл, результат записан. Кнопки опред
 | state | cause | Иконка | Текст RU | 📞 | Цвет кнопки | called? |
 |-------|-------|--------|----------|-----|-------------|---------|
 | ANSWER | 16 | ✅ | Дозвонилась ({sec} сек) | Нет | Зелёный | Да |
-| NOANSWER | 16 | 📵 | Не берёт трубку | Да | Красный | Да |
+| NOANSWER | 16 | 📵 | Не берёт трубку или недоступен | Да | Красный | Да |
 | BUSY | 17 | ☎️ | Занято | Да | Красный | Да |
-| FAIL | 41 | ⚠️ | Временный сбой сети | Да | Красный | Да |
+| FAIL | 41 | ❌ | Неверный номер / номер не существует | Нет | Красный | Да |
 | FAIL | 1 | ❌ | Номер не существует | Нет | Красный | Да |
 | NOMONEY | 16 | 🛑 | Пополните баланс | Да | **Синий** | **Нет** |
-| BUSYOUT | 16 | ⚠️ | Неизвестная ошибка | Да | Красный | Да |
+| BUSYOUT | 16 | ⚠️ | Все линии заняты, попробуйте позже | Да | **Синий** | **Нет** |
 | * | * | ⚠️ | Неизвестная ошибка + logger.error | Да | Красный | Да |
 
 ## Ошибки ДО звонка (CallError)
@@ -89,8 +89,8 @@ Webhook пришёл, результат записан. Кнопки опред
 
 ## Batch distribution: что происходит с контактом при звонке
 
-- **Вебхук** (ANSWER, NOANSWER, BUSY, FAIL, BUSYOUT): `mark_called()` → `status=called` в БД
-- **Вебхук NOMONEY**: НЕ mark_called → остаётся `assigned`, кнопка синяя
+- **Вебхук** (ANSWER, NOANSWER, BUSY, FAIL): `mark_called()` → `status=called` в БД (при `state not in {"NOMONEY", "BUSYOUT"}`)
+- **Вебхук NOMONEY / BUSYOUT**: НЕ mark_called → остаётся `assigned`, кнопка синяя
 - **WRONG_PHONE**: `mark_called("WRONG_PHONE")` → `status=called`
 - **SIP ошибки**: НЕ mark_called → остаётся `assigned`, кнопка синяя
 - **🔄 Refresh нашёл результат**: `mark_called()` → `status=called`
@@ -113,9 +113,9 @@ card.py:on_call()
 unitalk.py:handle_call_end()
   → parse meta → contact_id, telegram_id
   → call_state.set_result(cause=cause) → записать в Redis
-  → state != "NOMONEY" → mark_called(contact_id, state) → записать в БД
+  → state not in {"NOMONEY", "BUSYOUT"} → mark_called(contact_id, state) → записать в БД
   → (state, cause) not in _KNOWN_COMBOS → logger.error("unknown_call_combo")
-  → state == "NOMONEY" → logger.error("unitalk_nomoney") — НЕ mark_called
+  → state in {"NOMONEY", "BUSYOUT"} → logger.error("unitalk_system_error") — НЕ mark_called
   → card_fetcher.get_card_data() → render_card() → DONE
 ```
 
