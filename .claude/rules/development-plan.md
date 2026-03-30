@@ -49,7 +49,8 @@ Phase 60 (Batch Distribution) complete. Commits: 515f73d..efc9034. Plan: `docs/p
 - `_DEFAULT_STATE = ContactState()` — shared default в `batch_service.py` вместо создания в цикле
 - Удалить мёртвый код `manager_index is None` в `batch.py:52-55` — middleware гарантирует что trainee активна
 - `CardFlags` + `BatchFlags` TypedDict → `@dataclass(frozen=True, slots=True)` в `call_bot/models/render_flags.py`. Переписать `format_card_text()` (создавать dataclass в каждой ветке вместо мутации dict). Заменить `flags.get("key")` / `flags["key"]` → `flags.key`
-**Rules sync:** `project-structure.md` (render_flags.py)
+- Обновить тексты шаблонов: FAIL/41 → `⚠️ Неверный номер / номер не существует` (было "Временный сбой сети"). NOANSWER/16 → `📵 Не берёт трубку или недоступен` (было "Не берёт трубку"). UZ тоже обновить. Причина: узбекский оператор возвращает cause=41 для несуществующих номеров, cause=16 для недоступных — SIP-код не соответствует голосовому сообщению
+**Rules sync:** `project-structure.md` (render_flags.py), `sip-cause-codes.md` + `call.md` (новые тексты)
 ## visa_bot — phases
 Спеки: `docs/visa/`. Архитектура: `docs/visa/architecture.md`. БД: `docs/visa/database.md`.
 Каждая фаза: plan + TDD + /lint + /test + /test-quality + /audit + /commit + /progress. /clear между фазами.
