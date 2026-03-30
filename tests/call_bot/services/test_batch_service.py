@@ -88,6 +88,33 @@ class TestGetBatch:
         with pytest.raises(BatchExhaustedError):
             await service.get_batch(telegram_id=777, last_contact_id=100)
 
+    async def test_no_wrap_when_cursor_is_zero(self) -> None:
+        """last_contact_id=0 means we already started from beginning — no wrap-around."""
+        reader = AsyncMock()
+        reader.assign_batch.return_value = []
+        service = _make_service(reader=reader)
+
+        with pytest.raises(BatchExhaustedError):
+            await service.get_batch(telegram_id=777, last_contact_id=0)
+
+        # Only one call — no wrap-around since cursor is 0 (already at start)
+        reader.assign_batch.assert_awaited_once_with(777, 10, 0)
+
+    async def test_wrap_around_calls_with_zero(self) -> None:
+        """Wrap-around explicitly passes after_id=0 to start from beginning."""
+        reader = AsyncMock()
+        reader.assign_batch.side_effect = [
+            [],  # first call at cursor
+            [_fake_contact(5)],  # wrap to beginning
+        ]
+        service = _make_service(reader=reader)
+
+        await service.get_batch(telegram_id=777, last_contact_id=50)
+
+        calls = reader.assign_batch.call_args_list
+        assert calls[0].args == (777, 10, 50)
+        assert calls[1].args == (777, 10, 0)
+
 
 class TestCalcStartPosition:
     async def test_first_manager_starts_at_zero(self) -> None:
@@ -128,6 +155,41 @@ class TestCalcStartPosition:
         result = await service.calc_start_position(manager_index=0, manager_count=0)
 
         assert result == 0
+
+    async def test_last_manager_gets_correct_offset(self) -> None:
+        """Third manager (index=2) of 3 gets offset at 2/3 of total."""
+        reader = AsyncMock()
+        reader.count_all.return_value = 900
+        reader.get_id_at_offset.return_value = 601
+        service = _make_service(reader=reader)
+
+        result = await service.calc_start_position(manager_index=2, manager_count=3)
+
+        reader.get_id_at_offset.assert_awaited_once_with(600)
+        assert result == 601
+
+    async def test_single_manager_starts_at_zero(self) -> None:
+        """One manager gets offset 0 (total // 1 * 0 = 0)."""
+        reader = AsyncMock()
+        reader.count_all.return_value = 500
+        reader.get_id_at_offset.return_value = 1
+        service = _make_service(reader=reader)
+
+        result = await service.calc_start_position(manager_index=0, manager_count=1)
+
+        reader.get_id_at_offset.assert_awaited_once_with(0)
+        assert result == 1
+
+    async def test_no_managers_skips_db_calls(self) -> None:
+        """manager_count=0 returns early without any DB calls."""
+        reader = AsyncMock()
+        service = _make_service(reader=reader)
+
+        result = await service.calc_start_position(manager_index=0, manager_count=0)
+
+        assert result == 0
+        reader.count_all.assert_not_awaited()
+        reader.get_id_at_offset.assert_not_awaited()
 
 
 class TestReconcileAndRelease:
@@ -206,3 +268,125 @@ class TestReconcileAndRelease:
         assert marked == 0
         call_marker.mark_called_batch.assert_not_awaited()
         assignment_releaser.release_assigned.assert_awaited_once_with(777)
+
+    async def test_all_nomoney_skips_mark_called(self) -> None:
+        """All contacts have NOMONEY — none should be marked, only released."""
+        assignment_fetcher = AsyncMock()
+        assignment_fetcher.get_assigned_ids.return_value = [10, 20]
+
+        call_state = AsyncMock()
+        call_state.get_batch_states.return_value = {
+            10: ContactState(result=CallResult.NOMONEY),
+            20: ContactState(result=CallResult.NOMONEY),
+        }
+
+        call_marker = AsyncMock()
+        assignment_releaser = AsyncMock()
+        assignment_releaser.release_assigned.return_value = 2
+
+        service = _make_service(
+            call_marker=call_marker,
+            assignment_releaser=assignment_releaser,
+            assignment_fetcher=assignment_fetcher,
+            call_state=call_state,
+        )
+
+        marked = await service.reconcile_and_release(telegram_id=777)
+
+        assert marked == 0
+        call_marker.mark_called_batch.assert_not_awaited()
+        assignment_releaser.release_assigned.assert_awaited_once_with(777)
+
+    @pytest.mark.parametrize(
+        ("result", "expected_value"),
+        [
+            (CallResult.NOANSWER, "NOANSWER"),
+            (CallResult.BUSY, "BUSY"),
+            (CallResult.FAIL, "FAIL"),
+            (CallResult.BUSYOUT, "BUSYOUT"),
+            (CallResult.UNKNOWN, "UNKNOWN"),
+        ],
+    )
+    async def test_non_nomoney_results_are_marked(
+        self, result: CallResult, expected_value: str,
+    ) -> None:
+        """Every CallResult except NOMONEY should be marked as called."""
+        assignment_fetcher = AsyncMock()
+        assignment_fetcher.get_assigned_ids.return_value = [10]
+
+        call_state = AsyncMock()
+        call_state.get_batch_states.return_value = {
+            10: ContactState(result=result),
+        }
+
+        call_marker = AsyncMock()
+        assignment_releaser = AsyncMock()
+        assignment_releaser.release_assigned.return_value = 0
+
+        service = _make_service(
+            call_marker=call_marker,
+            assignment_releaser=assignment_releaser,
+            assignment_fetcher=assignment_fetcher,
+            call_state=call_state,
+        )
+
+        marked = await service.reconcile_and_release(telegram_id=777)
+
+        assert marked == 1
+        updates = call_marker.mark_called_batch.call_args[0][0]
+        assert updates == [(10, expected_value)]
+
+    @pytest.mark.parametrize("error", [CallError.SIP_NOT_FOUND, CallError.SIP_BUSY, CallError.API_DOWN])
+    async def test_non_wrong_phone_errors_not_marked(self, error: CallError) -> None:
+        """Only WRONG_PHONE is marked — other call errors are ignored."""
+        assignment_fetcher = AsyncMock()
+        assignment_fetcher.get_assigned_ids.return_value = [10]
+
+        call_state = AsyncMock()
+        call_state.get_batch_states.return_value = {
+            10: ContactState(before_call_error=error),
+        }
+
+        call_marker = AsyncMock()
+        assignment_releaser = AsyncMock()
+        assignment_releaser.release_assigned.return_value = 1
+
+        service = _make_service(
+            call_marker=call_marker,
+            assignment_releaser=assignment_releaser,
+            assignment_fetcher=assignment_fetcher,
+            call_state=call_state,
+        )
+
+        marked = await service.reconcile_and_release(telegram_id=777)
+
+        assert marked == 0
+        call_marker.mark_called_batch.assert_not_awaited()
+
+    async def test_contact_missing_from_redis_treated_as_no_result(self) -> None:
+        """Contact assigned but not in Redis states dict — default ContactState(), not marked."""
+        assignment_fetcher = AsyncMock()
+        assignment_fetcher.get_assigned_ids.return_value = [10, 20]
+
+        call_state = AsyncMock()
+        # Only contact 10 has state in Redis; contact 20 is missing
+        call_state.get_batch_states.return_value = {
+            10: ContactState(result=CallResult.ANSWER, seconds_talk=10),
+        }
+
+        call_marker = AsyncMock()
+        assignment_releaser = AsyncMock()
+        assignment_releaser.release_assigned.return_value = 1
+
+        service = _make_service(
+            call_marker=call_marker,
+            assignment_releaser=assignment_releaser,
+            assignment_fetcher=assignment_fetcher,
+            call_state=call_state,
+        )
+
+        marked = await service.reconcile_and_release(telegram_id=777)
+
+        assert marked == 1
+        updates = call_marker.mark_called_batch.call_args[0][0]
+        assert updates == [(10, "ANSWER")]
