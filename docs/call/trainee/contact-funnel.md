@@ -415,14 +415,19 @@ class NotReachedDisposition(StrEnum):
     WRONG_NUMBER = "wrong_number"     # ❌ → мусор
 
 
+```
+
+```python
 # Причина мусора (contacts_trash)
 class TrashReason(StrEnum):
-    REJECTED = "rejected"
-    WRONG_GENDER = "wrong_gender"
+    REJECTED = "rejected"             # 👎 Не интересно
+    WRONG_GENDER = "wrong_gender"     # 👨 Мужчина
     DEAD_NUMBER = "dead_number"       # WRONG_PHONE автоматически
-    NOT_EXISTS = "not_exists"
-    WRONG_NUMBER = "wrong_number"
+    NOT_EXISTS = "not_exists"         # 🚫 Номер не существует
+    WRONG_NUMBER = "wrong_number"     # ❌ Неправильно набранный номер
 ```
+
+4 enum-а: `ContactStatus` (8), `AnswerDisposition` (6), `NotReachedDisposition` (7), `TrashReason` (5).
 
 ### Таблица `contacts` — новые колонки
 
