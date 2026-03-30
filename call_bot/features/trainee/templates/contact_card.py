@@ -128,15 +128,15 @@ class ContactCardTemplates:
     @staticmethod
     def call_result_no_answer() -> str:
         return _t(
-            ru="\U0001f4f5 Не берёт трубку",
-            uz="\U0001f4f5 Telefon ko'tarmayapti",
+            ru="📵 Не берёт трубку или недоступен",
+            uz="📵 Telefon ko'tarmayapti yoki mavjud emas",
         )
 
     @staticmethod
     def call_result_fail() -> str:
         return _t(
-            ru="⚠️ Временный сбой сети, попробуйте позже",
-            uz="⚠️ Vaqtinchalik tarmoq xatosi, keyinroq urinib ko'ring",
+            ru="❌ Неверный номер / номер не существует",
+            uz="❌ Noto'g'ri raqam / raqam mavjud emas",
         )
 
     @staticmethod
@@ -144,6 +144,13 @@ class ContactCardTemplates:
         return _t(
             ru="🛑 Деньги закончились, пополните баланс",
             uz="🛑 Pul tugadi, balansni to'ldiring",
+        )
+
+    @staticmethod
+    def call_result_busyout() -> str:
+        return _t(
+            ru="⚠️ Все линии заняты, попробуйте позже",
+            uz="⚠️ Barcha liniyalar band, keyinroq urinib ko'ring",
         )
 
     @staticmethod
@@ -227,5 +234,5 @@ _RESULT_BY_COMBO: dict[tuple[str, int], _ResultFn] = {
     ("FAIL", 41): lambda _: ContactCardTemplates.call_result_fail(),
     ("FAIL", 1): lambda _: ContactCardTemplates.call_result_dead_number(),
     ("NOMONEY", 16): lambda _: ContactCardTemplates.call_result_nomoney(),
-    ("BUSYOUT", 16): lambda _: ContactCardTemplates.call_result_unknown(),
+    ("BUSYOUT", 16): lambda _: ContactCardTemplates.call_result_busyout(),
 }

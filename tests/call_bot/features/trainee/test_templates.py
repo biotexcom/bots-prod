@@ -273,6 +273,11 @@ class TestCallResultTextComposite:
         assert "📵" in text
         assert "трубку" in text
 
+    def test_noanswer_16_expanded_text(self) -> None:
+        text = ContactCardTemplates.call_result_no_answer()
+        assert "📵" in text
+        assert "недоступен" in text
+
     def test_busy_17(self) -> None:
         text = ContactCardTemplates.call_result_text(
             unitalk_state="BUSY", seconds_talk=0, cause=17,
@@ -284,8 +289,8 @@ class TestCallResultTextComposite:
         text = ContactCardTemplates.call_result_text(
             unitalk_state="FAIL", seconds_talk=0, cause=41,
         )
-        assert "⚠️" in text
-        assert "сбой" in text
+        assert "❌" in text
+        assert "Неверный номер" in text
 
     def test_fail_1(self) -> None:
         text = ContactCardTemplates.call_result_text(
@@ -306,7 +311,7 @@ class TestCallResultTextComposite:
             unitalk_state="BUSYOUT", seconds_talk=0, cause=16,
         )
         assert "⚠️" in text
-        assert "Неизвестная" in text
+        assert "линии заняты" in text
 
     def test_unknown_combo_fallback(self) -> None:
         text = ContactCardTemplates.call_result_text(
