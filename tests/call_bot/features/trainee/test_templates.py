@@ -198,6 +198,11 @@ class TestCallResultTemplates:
         assert text
         assert "🛑" in text
 
+    def test_call_result_busyout_direct(self) -> None:
+        text = ContactCardTemplates.call_result_busyout()
+        assert "⚠️" in text
+        assert "линии заняты" in text
+
     def test_call_result_text_nomoney(self) -> None:
         text = ContactCardTemplates.call_result_text(
             unitalk_state="NOMONEY", seconds_talk=0, cause=16,

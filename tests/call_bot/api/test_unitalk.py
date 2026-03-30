@@ -373,6 +373,30 @@ class TestCallEndProcessing:
                 telegram_id=111222,
             )
 
+    def test_busyout_logs_warning(self) -> None:
+        cs = AsyncMock()
+        cs.get_state.return_value = ContactState()
+        payload = {
+            **VALID_PAYLOAD,
+            "call": {**VALID_PAYLOAD["call"], "state": "BUSYOUT"},
+        }
+        app = _make_app(call_state=cs)
+        with TestClient(app, raise_server_exceptions=False) as client:
+            with (
+                patch(_RENDER, new_callable=AsyncMock),
+                patch("call_bot.api.routes.unitalk.logger") as mock_logger,
+            ):
+                client.post(
+                    "/webhook/unitalk",
+                    json=payload,
+                    headers={"X-Webhook-Secret": SECRET},
+                )
+            mock_logger.warning.assert_called_once_with(
+                "unitalk_busyout",
+                contact_id=42,
+                telegram_id=111222,
+            )
+
     def test_stores_result_even_if_render_fails(self) -> None:
         cs = AsyncMock()
         cs.get_state.return_value = ContactState()

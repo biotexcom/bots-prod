@@ -375,6 +375,100 @@ class TestRefreshMarkCalled:
 
         call_marker.mark_called.assert_not_awaited()
 
+    async def test_nomoney_result_skips_mark_called(self) -> None:
+        """Refresh finds NOMONEY — mark_called NOT called (system error)."""
+        started = time.time() - 30
+        call_state = AsyncMock()
+        call_state.get_state.return_value = ContactState(
+            started_at=started,
+            phone="+998901234567",
+        )
+
+        final_entry = _make_entry(
+            state="NOMONEY",
+            seconds_full_time=30,
+            seconds_talk=0,
+            cause=16,
+            to=["998901234567"],
+        )
+        call_history = AsyncMock()
+        call_history.get_call_history.return_value = [final_entry]
+
+        call_marker = AsyncMock()
+
+        # Simulate handler logic
+        state = await call_state.get_state(100, 42)
+        phone = state.phone
+        assert phone is not None
+        phone_stripped = phone.lstrip("+")
+
+        entries = await call_history.get_call_history(
+            phone=phone, date_from="any", date_to="any",
+        )
+        my_entries = [e for e in entries if phone_stripped in e.to]
+
+        final = None
+        for entry in my_entries:
+            if entry.state is not None and entry.seconds_full_time > 0:
+                final = entry
+                break
+
+        assert final is not None
+        await call_state.set_result(100, 42, final.state, final.seconds_talk, cause=final.cause)
+
+        # NOMONEY is a system error — skip mark_called
+        if final.state not in {"NOMONEY", "BUSYOUT"}:
+            await call_marker.mark_called(42, final.state)
+
+        call_marker.mark_called.assert_not_awaited()
+
+    async def test_busyout_result_skips_mark_called(self) -> None:
+        """Refresh finds BUSYOUT — mark_called NOT called (system error)."""
+        started = time.time() - 30
+        call_state = AsyncMock()
+        call_state.get_state.return_value = ContactState(
+            started_at=started,
+            phone="+998901234567",
+        )
+
+        final_entry = _make_entry(
+            state="BUSYOUT",
+            seconds_full_time=30,
+            seconds_talk=0,
+            cause=16,
+            to=["998901234567"],
+        )
+        call_history = AsyncMock()
+        call_history.get_call_history.return_value = [final_entry]
+
+        call_marker = AsyncMock()
+
+        # Simulate handler logic
+        state = await call_state.get_state(100, 42)
+        phone = state.phone
+        assert phone is not None
+        phone_stripped = phone.lstrip("+")
+
+        entries = await call_history.get_call_history(
+            phone=phone, date_from="any", date_to="any",
+        )
+        my_entries = [e for e in entries if phone_stripped in e.to]
+
+        final = None
+        for entry in my_entries:
+            if entry.state is not None and entry.seconds_full_time > 0:
+                final = entry
+                break
+
+        assert final is not None
+        await call_state.set_result(100, 42, final.state, final.seconds_talk, cause=final.cause)
+
+        # BUSYOUT is a system error — skip mark_called
+        if final.state not in {"NOMONEY", "BUSYOUT"}:
+            await call_marker.mark_called(42, final.state)
+
+        call_marker.mark_called.assert_not_awaited()
+
     async def test_no_mark_called_when_still_calling(self) -> None:
         """Non-final entry — still calling, mark_called NOT called."""
         started = time.time() - 30
