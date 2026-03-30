@@ -323,6 +323,60 @@ Dashboard с цифрами по каждой категории:
 
 ---
 
+## Архитектура кода
+
+### Новые файлы
+
+| Файл | Что делает |
+|------|-----------|
+| `call_bot/features/trainee/handlers/disposition.py` | Хендлер: `on_disposition` callback → вызывает сервис → перерисовывает карточку |
+| `call_bot/features/trainee/templates/disposition.py` | Тексты кнопок disposition (RU + UZ) |
+| `call_bot/services/disposition_service.py` | Бизнес-логика: сохранить disposition, перенести в мусор, увеличить streak, уведомить менеджера |
+| `call_bot/repositories/trash_repo.py` | CRUD для `contacts_trash` |
+| `call_bot/providers/disposition.py` | DI: DispositionService |
+| `call_bot/providers/trash.py` | DI: TrashRepository |
+
+### Изменения в существующих файлах
+
+| Файл | Что меняется |
+|------|-------------|
+| `call_bot/models/enums.py` | +4 enum-а (ContactStatus расширить, AnswerDisposition, NotReachedDisposition, TrashReason) |
+| `call_bot/models/contact.py` | +disposition, +disposition_at, +disposition_by, +noanswer_streak |
+| `call_bot/features/trainee/render.py` | +`build_disposition_keyboard()` — все keyboard-билдеры в одном месте. Убрать ◀️ до выбора disposition |
+| `call_bot/features/trainee/handlers/__init__.py` | Подключить disposition sub-router |
+| `call_bot/api/routes/unitalk.py` | Передавать `seconds_full_time` в Redis |
+| `call_bot/services/batch_service.py` | `reconcile_and_release` учитывает новые статусы |
+| `call_bot/services/import_service.py` | Проверять дубли в `contacts_trash` |
+| `call_bot/repositories/contact_repo.py` | +`set_disposition()`, +`move_to_trash()`, +`increment_streak()` |
+| `call_bot/repositories/protocols.py` | +протоколы для новых методов |
+
+### Поток данных
+
+```
+Webhook CALL_END → render_card() → показать карточку + disposition кнопки (без ◀️)
+                                            ↓
+Девушка нажала кнопку → disposition.py:on_disposition()
+                                            ↓
+DispositionService.apply_disposition()
+  → если мусор (rejected/wrong_gender/not_exists/wrong_number):
+      → contact_repo.move_to_trash() → DELETE + INSERT contacts_trash
+  → если warm/hot (thinking/wants_program):
+      → contact_repo.set_disposition() → status=warm/hot, disposition=..., assigned_to сохранить
+      → если wants_program → notify менеджера в топике
+  → если перезвон (no_answer/busy/phone_off/unavailable/blocked):
+      → contact_repo.set_disposition() → status=called, disposition=...
+      → contact_repo.increment_streak() (кроме blocked)
+      → если streak >= 5 → status=archived
+  → если не поговорили (not_talked/no_audio):
+      → contact_repo.set_disposition() → status=called, disposition=...
+  → logger.info("disposition_selected", ...)
+  → если mismatch → logger.error("disposition_mismatch", ...)
+                                            ↓
+render_card() → показать карточку + выбранный disposition + ◀️ К списку
+```
+
+---
+
 ## Код — enums и БД
 
 ### Enums (Python)
