@@ -49,18 +49,75 @@ class ContactRepository:
         return Contact.model_validate(response.data[0])
 
     @_RETRY
-    async def get_batch_after(self, after_id: int, count: int) -> list[Contact]:
-        """Cursor-based batch: contacts with id > after_id, ordered by id."""
-        response = (
-            await self._table()
-            .select("*")
-            .gt("id", after_id)
-            .order("id")
-            .limit(count)
+    async def assign_batch(
+        self, telegram_id: int, count: int, after_id: int = 0
+    ) -> list[Contact]:
+        """Atomically assign N free contacts via RPC. FOR UPDATE SKIP LOCKED."""
+        response = await self._client.schema(DB_SCHEMA).rpc(
+            "assign_batch",
+            {"p_telegram_id": telegram_id, "p_count": count, "p_after_id": after_id},
+        ).execute()
+        logger.info(
+            "batch_assigned",
+            telegram_id=telegram_id,
+            count=len(response.data),
+            after_id=after_id,
+        )
+        return [Contact.model_validate(row) for row in response.data]
+
+    @_RETRY
+    async def mark_called(self, contact_id: int, last_call_status: str) -> None:
+        """Mark single contact as called."""
+        await (
+            self._table()
+            .update({"status": "called", "last_call_status": last_call_status})
+            .eq("id", contact_id)
             .execute()
         )
-        logger.debug("batch_fetched", after_id=after_id, count=len(response.data))
-        return [Contact.model_validate(row) for row in response.data]
+        logger.debug(
+            "contact_marked_called", contact_id=contact_id, status=last_call_status
+        )
+
+    @_RETRY
+    async def mark_called_batch(self, updates: list[tuple[int, str]]) -> None:
+        """Mark multiple contacts as called. Used by reconcile_and_release."""
+        if not updates:
+            return
+        for contact_id, status in updates:
+            await (
+                self._table()
+                .update({"status": "called", "last_call_status": status})
+                .eq("id", contact_id)
+                .execute()
+            )
+        logger.debug("contacts_marked_called_batch", count=len(updates))
+
+    @_RETRY
+    async def get_assigned_ids(self, telegram_id: int) -> list[int]:
+        """Get IDs of contacts currently assigned to a trainee."""
+        response = (
+            await self._table()
+            .select("id")
+            .eq("assigned_to", telegram_id)
+            .eq("status", "assigned")
+            .order("id")
+            .execute()
+        )
+        return [row["id"] for row in response.data]
+
+    @_RETRY
+    async def release_assigned(self, telegram_id: int) -> int:
+        """Release all assigned contacts back to 'new'. Returns count released."""
+        response = (
+            await self._table()
+            .update({"status": "new", "assigned_to": None, "assigned_at": None})
+            .eq("assigned_to", telegram_id)
+            .eq("status", "assigned")
+            .execute()
+        )
+        count = len(response.data)
+        logger.info("contacts_released", telegram_id=telegram_id, count=count)
+        return count
 
     @_RETRY
     async def count_all(self) -> int:

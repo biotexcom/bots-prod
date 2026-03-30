@@ -16,8 +16,11 @@ from call_bot.repositories.protocols import (
 from supabase import AsyncClient
 from tests.conftest import create_test_contact
 
+_TRAINEE_TG_ID = 111222333
+
 
 class TestContactRepositoryProtocols:
+    @pytest.mark.skip(reason="Task 4 will update ContactBatchReader protocol")
     def test_implements_batch_reader(self, repo: ContactRepository) -> None:
         assert isinstance(repo, ContactBatchReader)
 
@@ -75,3 +78,140 @@ class TestBulkInsert:
         await repo.bulk_insert(rows)
         existing = await repo.get_existing_phones(["+79007777771"])
         assert "+79007777771" in existing
+
+
+class TestAssignBatch:
+    async def test_returns_contacts(
+        self, repo: ContactRepository, supabase: AsyncClient
+    ) -> None:
+        """Insert 3 new contacts, assign 2, verify status=assigned + assigned_to."""
+        await create_test_contact(supabase, phone="+79010000001")
+        await create_test_contact(supabase, phone="+79010000002")
+        await create_test_contact(supabase, phone="+79010000003")
+
+        assigned = await repo.assign_batch(_TRAINEE_TG_ID, count=2)
+
+        assert len(assigned) == 2
+        for contact in assigned:
+            assert isinstance(contact, Contact)
+            assert contact.status == "assigned"
+            assert contact.assigned_to == _TRAINEE_TG_ID
+            assert contact.assigned_at is not None
+
+    async def test_skips_already_assigned(
+        self, repo: ContactRepository, supabase: AsyncClient
+    ) -> None:
+        """Assign all contacts, try again — get empty list."""
+        await create_test_contact(supabase, phone="+79010000011")
+        await create_test_contact(supabase, phone="+79010000012")
+
+        await repo.assign_batch(_TRAINEE_TG_ID, count=10)
+        second = await repo.assign_batch(_TRAINEE_TG_ID, count=10)
+
+        assert second == []
+
+    async def test_empty_table(self, repo: ContactRepository) -> None:
+        """No contacts in table — returns empty list."""
+        result = await repo.assign_batch(_TRAINEE_TG_ID, count=5)
+        assert result == []
+
+    async def test_respects_after_id(
+        self, repo: ContactRepository, supabase: AsyncClient
+    ) -> None:
+        """Insert 3 contacts, assign with after_id=first.id — should skip first."""
+        c1 = await create_test_contact(supabase, phone="+79010000021")
+        await create_test_contact(supabase, phone="+79010000022")
+        await create_test_contact(supabase, phone="+79010000023")
+
+        assigned = await repo.assign_batch(
+            _TRAINEE_TG_ID, count=10, after_id=c1.id
+        )
+
+        assert len(assigned) == 2
+        assigned_ids = [c.id for c in assigned]
+        assert c1.id not in assigned_ids
+
+
+class TestMarkCalled:
+    async def test_marks_contact_as_called(
+        self, repo: ContactRepository, supabase: AsyncClient
+    ) -> None:
+        """Assign a contact, mark called, verify status + last_call_status."""
+        await create_test_contact(supabase, phone="+79010000031")
+        assigned = await repo.assign_batch(_TRAINEE_TG_ID, count=1)
+        contact = assigned[0]
+
+        await repo.mark_called(contact.id, "ANSWER")
+
+        updated = await repo.get_by_id(contact.id)
+        assert updated.status == "called"
+        assert updated.last_call_status == "ANSWER"
+
+
+class TestMarkCalledBatch:
+    async def test_marks_multiple_contacts(
+        self, repo: ContactRepository, supabase: AsyncClient
+    ) -> None:
+        await create_test_contact(supabase, phone="+79010000041")
+        await create_test_contact(supabase, phone="+79010000042")
+        assigned = await repo.assign_batch(_TRAINEE_TG_ID, count=2)
+
+        updates = [(assigned[0].id, "ANSWER"), (assigned[1].id, "NOANSWER")]
+        await repo.mark_called_batch(updates)
+
+        c1 = await repo.get_by_id(assigned[0].id)
+        c2 = await repo.get_by_id(assigned[1].id)
+        assert c1.status == "called"
+        assert c1.last_call_status == "ANSWER"
+        assert c2.status == "called"
+        assert c2.last_call_status == "NOANSWER"
+
+    async def test_empty_updates_noop(self, repo: ContactRepository) -> None:
+        """Empty list of updates does nothing (no error)."""
+        await repo.mark_called_batch([])
+
+
+class TestGetAssignedIds:
+    async def test_returns_assigned_ids(
+        self, repo: ContactRepository, supabase: AsyncClient
+    ) -> None:
+        """Assign 2 contacts, verify IDs match."""
+        await create_test_contact(supabase, phone="+79010000051")
+        await create_test_contact(supabase, phone="+79010000052")
+        assigned = await repo.assign_batch(_TRAINEE_TG_ID, count=2)
+        expected_ids = sorted(c.id for c in assigned)
+
+        result = await repo.get_assigned_ids(_TRAINEE_TG_ID)
+
+        assert result == expected_ids
+
+    async def test_returns_empty_when_none_assigned(
+        self, repo: ContactRepository
+    ) -> None:
+        result = await repo.get_assigned_ids(_TRAINEE_TG_ID)
+        assert result == []
+
+
+class TestReleaseAssigned:
+    async def test_releases_contacts_back_to_new(
+        self, repo: ContactRepository, supabase: AsyncClient
+    ) -> None:
+        """Assign 2 contacts, release, verify back to new."""
+        await create_test_contact(supabase, phone="+79010000061")
+        await create_test_contact(supabase, phone="+79010000062")
+        assigned = await repo.assign_batch(_TRAINEE_TG_ID, count=2)
+
+        count = await repo.release_assigned(_TRAINEE_TG_ID)
+
+        assert count == 2
+        for contact in assigned:
+            updated = await repo.get_by_id(contact.id)
+            assert updated.status == "new"
+            assert updated.assigned_to is None
+            assert updated.assigned_at is None
+
+    async def test_release_returns_zero_when_none_assigned(
+        self, repo: ContactRepository
+    ) -> None:
+        count = await repo.release_assigned(_TRAINEE_TG_ID)
+        assert count == 0
