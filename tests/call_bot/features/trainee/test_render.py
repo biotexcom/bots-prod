@@ -10,6 +10,7 @@ from call_bot.errors import CallError
 from call_bot.features.trainee.render import (
     CardFlags,
     _edit_or_send,
+    _is_processed,
     build_batch_keyboard,
     build_card_keyboard,
     contact_button_style,
@@ -57,8 +58,9 @@ class TestContactButtonStyle:
             == "primary"
         )
 
-    def test_nomoney_is_danger(self) -> None:
-        assert contact_button_style(ContactState(result=CallResult.NOMONEY)) == "danger"
+    def test_nomoney_is_primary(self) -> None:
+        """NOMONEY = system error (no money on account), not contact's fault → blue."""
+        assert contact_button_style(ContactState(result=CallResult.NOMONEY)) == "primary"
 
     def test_unknown_is_danger(self) -> None:
         assert contact_button_style(ContactState(result=CallResult.UNKNOWN)) == "danger"
@@ -430,3 +432,61 @@ class TestShowCallChanges:
             cesarean_count=None, blood_type=None, state=state,
         )
         assert flags["show_call"] is False
+
+
+# --- _is_processed ---
+
+
+class TestIsProcessed:
+    def test_nomoney_not_processed(self) -> None:
+        """NOMONEY = system error, contact should remain in batch as unprocessed."""
+        state = ContactState(result=CallResult.NOMONEY, cause=16)
+        assert not _is_processed(state)
+
+    def test_answer_is_processed(self) -> None:
+        state = ContactState(result=CallResult.ANSWER, cause=16)
+        assert _is_processed(state)
+
+    def test_noanswer_is_processed(self) -> None:
+        state = ContactState(result=CallResult.NOANSWER, cause=16)
+        assert _is_processed(state)
+
+    def test_busy_is_processed(self) -> None:
+        state = ContactState(result=CallResult.BUSY, cause=17)
+        assert _is_processed(state)
+
+    def test_fail_is_processed(self) -> None:
+        state = ContactState(result=CallResult.FAIL, cause=1)
+        assert _is_processed(state)
+
+    def test_wrong_phone_is_processed(self) -> None:
+        state = ContactState(before_call_error=CallError.WRONG_PHONE)
+        assert _is_processed(state)
+
+    def test_no_result_not_processed(self) -> None:
+        state = ContactState()
+        assert not _is_processed(state)
+
+    def test_calling_not_processed(self) -> None:
+        state = ContactState(started_at=123.0)
+        assert not _is_processed(state)
+
+
+# --- format_batch_text NOMONEY not counted as processed ---
+
+
+class TestFormatBatchTextNomoney:
+    def test_nomoney_not_counted_as_processed(self) -> None:
+        batch = [1, 2]
+        states = {
+            1: ContactState(result=CallResult.ANSWER, cause=16),
+            2: ContactState(result=CallResult.NOMONEY, cause=16),
+        }
+        _, flags = format_batch_text(batch, states)
+        assert flags["all_processed"] is False
+
+    def test_all_processed_excludes_nomoney(self) -> None:
+        batch = [1]
+        states = {1: ContactState(result=CallResult.NOMONEY, cause=16)}
+        _, flags = format_batch_text(batch, states)
+        assert flags["all_processed"] is False

@@ -157,17 +157,22 @@ def _is_processed(state: ContactState) -> bool:
     """Contact is processed when no more calls will be made."""
     if state.before_call_error == CallError.WRONG_PHONE:
         return True
-    return state.result is not None
+    if state.result is None:
+        return False
+    # NOMONEY = system error (no money on account), not a contact result
+    return state.result != CallResult.NOMONEY
 
 
 def contact_button_style(state: ContactState) -> str:
     """Map ContactState to Telegram button style.
 
-    - "primary" (blue) — not called or calling
+    - "primary" (blue) — not called, calling, or NOMONEY (system error)
     - "success" (green) — reached (ANSWER)
     - "danger" (red) — not reached or WRONG_PHONE
     """
     if state.result is not None:
+        if state.result == CallResult.NOMONEY:
+            return "primary"  # system error, not contact's fault → blue
         return "success" if state.result == CallResult.ANSWER else "danger"
     if state.before_call_error == CallError.WRONG_PHONE:
         return "danger"
