@@ -104,7 +104,12 @@ class TestContactStatus:
         assert ContactStatus.NEW == "new"
         assert ContactStatus.ASSIGNED == "assigned"
         assert ContactStatus.CALLED == "called"
-        assert len(ContactStatus) == 3
+        assert ContactStatus.WARM == "warm"
+        assert ContactStatus.HOT == "hot"
+        assert ContactStatus.ARCHIVED == "archived"
+        assert ContactStatus.BLOCKED == "blocked"
+        assert ContactStatus.IN_PROGRAM == "in_program"
+        assert len(ContactStatus) == 8
 
     def test_is_str(self) -> None:
         assert isinstance(ContactStatus.NEW, str)

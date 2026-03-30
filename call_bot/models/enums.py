@@ -21,6 +21,48 @@ __all__ = [
 ]
 
 
+class BloodType(StrEnum):
+    """Blood type values stored in contacts."""
+
+    I_POS = "I+"
+    I_NEG = "I-"
+    II_POS = "II+"
+    II_NEG = "II-"
+    III_POS = "III+"
+    III_NEG = "III-"
+    IV_POS = "IV+"
+    IV_NEG = "IV-"
+    UNKNOWN = "bilmayman"  # Русский: не знаю
+
+
+class CesareanCount(StrEnum):
+    """Cesarean count values stored in contacts."""
+
+    ZERO = "0"
+    ONE = "1"
+    TWO = "2"
+    MORE = "ko'proq"  # Русский: больше
+
+
+class City(StrEnum):
+    """Uzbekistan regions stored in contacts."""
+
+    TASHKENT = "Toshkent"  # Русский: Ташкент
+    ANDIJAN = "Andijon"  # Русский: Андижанская
+    BUKHARA = "Buxoro"  # Русский: Бухарская
+    JIZZAKH = "Jizzax"  # Русский: Джизакская
+    KASHKADARYA = "Qashqadaryo"  # Русский: Кашкадарьинская
+    NAVOI = "Navoiy"  # Русский: Навоийская
+    NAMANGAN = "Namangan"  # Русский: Наманганская
+    SAMARKAND = "Samarqand"  # Русский: Самаркандская
+    SURKHANDARYA = "Surxondaryo"  # Русский: Сурхандарьинская
+    SYRDARYA = "Sirdaryo"  # Русский: Сырдарьинская
+    TASHKENT_REGION = "Toshkent v."  # Русский: Ташкентская
+    FERGANA = "Farg'ona"  # Русский: Ферганская
+    KHOREZM = "Xorazm"  # Русский: Хорезмская
+    KARAKALPAKSTAN = "Qoraqalpog'iston"  # Русский: Каракалпакстан
+
+
 class SipCause(IntEnum):
     """SIP cause codes (Q.850 standard)."""
 
@@ -58,39 +100,6 @@ SYSTEM_ERRORS: frozenset[CallResult] = frozenset(
         CallResult.BUSYOUT,
     }
 )
-
-
-class BloodType(StrEnum):
-    """Blood type values stored in contacts."""
-
-    I_POS = "I+"
-    I_NEG = "I-"
-    II_POS = "II+"
-    II_NEG = "II-"
-    III_POS = "III+"
-    III_NEG = "III-"
-    IV_POS = "IV+"
-    IV_NEG = "IV-"
-    UNKNOWN = "bilmayman"  # Русский: не знаю
-
-
-class City(StrEnum):
-    """Uzbekistan regions stored in contacts."""
-
-    TASHKENT = "Toshkent"  # Русский: Ташкент
-    ANDIJAN = "Andijon"  # Русский: Андижанская
-    BUKHARA = "Buxoro"  # Русский: Бухарская
-    JIZZAKH = "Jizzax"  # Русский: Джизакская
-    KASHKADARYA = "Qashqadaryo"  # Русский: Кашкадарьинская
-    NAVOI = "Navoiy"  # Русский: Навоийская
-    NAMANGAN = "Namangan"  # Русский: Наманганская
-    SAMARKAND = "Samarqand"  # Русский: Самаркандская
-    SURKHANDARYA = "Surxondaryo"  # Русский: Сурхандарьинская
-    SYRDARYA = "Sirdaryo"  # Русский: Сырдарьинская
-    TASHKENT_REGION = "Toshkent v."  # Русский: Ташкентская
-    FERGANA = "Farg'ona"  # Русский: Ферганская
-    KHOREZM = "Xorazm"  # Русский: Хорезмская
-    KARAKALPAKSTAN = "Qoraqalpog'iston"  # Русский: Каракалпакстан
 
 
 class ContactStatus(StrEnum):
@@ -172,12 +181,3 @@ STREAK_DISPOSITIONS: frozenset[Disposition] = frozenset({
 HOT_DISPOSITIONS: frozenset[Disposition] = frozenset({Disposition.WANTS_PROGRAM})
 
 WARM_DISPOSITIONS: frozenset[Disposition] = frozenset({Disposition.THINKING})
-
-
-class CesareanCount(StrEnum):
-    """Cesarean count values stored in contacts."""
-
-    ZERO = "0"
-    ONE = "1"
-    TWO = "2"
-    MORE = "ko'proq"  # Русский: больше

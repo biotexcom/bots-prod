@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Literal
 
 
 @dataclass(frozen=True, slots=True)
@@ -15,6 +16,9 @@ class CardFlags:
     has_result: bool = False
     result_text: str | None = None
     calling_text: str | None = None
+    show_disposition: bool = False
+    disposition_type: Literal["answer", "not_reached"] | None = None
+    selected_disposition: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
