@@ -4,9 +4,9 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from libs.common.provide_menu import provide_menu
 from call_bot.features.topic.menu import build_menu_keyboard
 from call_bot.features.topic.templates import MenuTemplates
+from libs.common.provide_menu import provide_menu
 
 
 @pytest.fixture

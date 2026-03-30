@@ -1,7 +1,7 @@
 """Tests for on_refresh handler — manual call status check via History API."""
 
 import time
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock
 
 import pytest
 

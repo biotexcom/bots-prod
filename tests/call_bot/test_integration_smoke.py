@@ -13,13 +13,21 @@ from aiogram_dialog import setup_dialogs
 from dishka import AnyOf, Provider, Scope, make_async_container, provide
 from dishka.integrations.aiogram import setup_dishka
 
+from call_bot.models.call_state import ContactState
 from call_bot.models.contact import Contact
 from call_bot.models.import_result import ImportResult
-from call_bot.repositories.protocols import ContactByIdReader
+from call_bot.repositories.protocols import ContactByIdReader, ContactCallMarker
+from call_bot.repositories.redis_call_state import RedisCallState
+from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.batch_service import BatchService
 from call_bot.services.import_service import ImportService
-from call_bot.services.protocols import BatchFetcher, CsvImporter
-from libs.config import get_settings
+from call_bot.services.protocols import (
+    BatchFetcher,
+    CallInitiator,
+    CardDataFetcher,
+    CsvImporter,
+)
+from libs.config import CallBotConfig, Settings, get_settings
 from libs.models.enums import ManagerRole
 from libs.models.manager import Manager
 from libs.repositories.protocols import ManagerAuthChecker, ManagerRoleReader
@@ -53,9 +61,27 @@ class MockHolder:
         self.import_service = AsyncMock(spec=ImportService)
         self.manager_auth = AsyncMock(spec=ManagerAuthChecker)
         self.manager_role = AsyncMock(spec=ManagerRoleReader)
+        self.call_initiator = AsyncMock(spec=CallInitiator)
+        self.session = AsyncMock(spec=RedisTraineeSession)
+        self.call_state = AsyncMock(spec=RedisCallState)
+        self.card_fetcher = AsyncMock(spec=CardDataFetcher)
+        self.call_marker = AsyncMock(spec=ContactCallMarker)
+        self.settings = Settings(
+            bot_token="test",
+            supabase_url="http://test",
+            supabase_key="test",
+            debug=True,
+            call=CallBotConfig(sip_line="10884"),
+        )
         self.manager_auth.get_by_telegram_id.return_value = _make_owner()
         self.manager_role.get_active_by_role.return_value = [_make_owner()]
         self.batch_service.calc_start_position.return_value = 0
+        self.call_state.has_active_call.return_value = False
+        self.call_state.get_batch_states.return_value = {}
+        self.call_state.get_state.return_value = ContactState()
+        self.session.get_batch.return_value = None
+        self.session.get_last_contact_id.return_value = None
+        self.session.get_msg_id.return_value = None
 
 
 class _MockProvider(Provider):
@@ -64,6 +90,10 @@ class _MockProvider(Provider):
     def __init__(self, holder: MockHolder) -> None:
         super().__init__()
         self._holder = holder
+
+    @provide(scope=Scope.APP)
+    def settings(self) -> Settings:
+        return self._holder.settings
 
     @provide
     def batch_service(self) -> AnyOf[BatchService, BatchFetcher]:
@@ -84,6 +114,26 @@ class _MockProvider(Provider):
     @provide
     def manager_role(self) -> ManagerRoleReader:
         return self._holder.manager_role
+
+    @provide
+    def call_initiator(self) -> CallInitiator:
+        return self._holder.call_initiator
+
+    @provide
+    def session(self) -> RedisTraineeSession:
+        return self._holder.session
+
+    @provide
+    def call_state(self) -> RedisCallState:
+        return self._holder.call_state
+
+    @provide
+    def card_fetcher(self) -> CardDataFetcher:
+        return self._holder.card_fetcher
+
+    @provide
+    def call_marker(self) -> ContactCallMarker:
+        return self._holder.call_marker
 
 
 def _make_contact(contact_id: int, phone: str, name: str) -> Contact:
@@ -249,14 +299,19 @@ class TestManagerCommands:
         dp: Dispatcher,
         holder: MockHolder,
     ) -> None:
-        """/start shows onboarding instruction with 'Понятно' button."""
+        """/start shows two messages: instruction + ready prompt with 'Понятно'."""
         async with MockTelegramBot(dp) as bot:
             await bot.send_message("/start")
 
-            last = bot.get_last_bot_message()
-            assert last is not None
-            assert last.text is not None
-            assert "Позвонить" in last.text
+            messages = bot.get_bot_messages()
+            # Message 1: instruction text
+            assert len(messages) >= 2
+            instruction = messages[-2]
+            assert instruction.text is not None
+            assert "Позвонить" in instruction.text
+            # Message 2: ready prompt with "Понятно" button
+            ready = messages[-1]
+            assert ready.text is not None
             bot.assert_last_bot_message_has_button("Понятно")
 
     async def test_junk_message_after_start(
@@ -311,8 +366,9 @@ class TestCrossFlowCoexistence:
         async with MockTelegramBot(dp) as manager_bot:
             await manager_bot.send_message("/start")
 
-            last = manager_bot.get_last_bot_message()
-            assert last is not None
-            assert last.text is not None
-            # Onboarding shown (instruction text contains Позвонить)
-            assert "Позвонить" in last.text
+            messages = manager_bot.get_bot_messages()
+            # Two messages: instruction + ready prompt
+            assert len(messages) >= 2
+            instruction = messages[-2]
+            assert instruction.text is not None
+            assert "Позвонить" in instruction.text

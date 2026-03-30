@@ -23,7 +23,7 @@ from call_bot.models.call_state import ContactState
 from call_bot.models.card_data import CardData
 from call_bot.models.contact import Contact
 from call_bot.models.enums import CallResult
-from call_bot.repositories.protocols import ContactByIdReader
+from call_bot.repositories.protocols import ContactByIdReader, ContactCallMarker
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.batch_service import BatchService
@@ -64,6 +64,7 @@ class MockHolder:
         self.session = AsyncMock(spec=RedisTraineeSession)
         self.call_state = AsyncMock(spec=RedisCallState)
         self.card_fetcher = AsyncMock(spec=CardDataFetcher)
+        self.call_marker = AsyncMock(spec=ContactCallMarker)
         self.settings = Settings(
             bot_token="test",
             supabase_url="http://test",
@@ -154,6 +155,10 @@ class _MockProvider(Provider):
     @provide
     def card_fetcher(self) -> CardDataFetcher:
         return self._holder.card_fetcher
+
+    @provide
+    def call_marker(self) -> ContactCallMarker:
+        return self._holder.call_marker
 
 
 def _make_contact(

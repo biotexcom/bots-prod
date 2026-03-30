@@ -73,21 +73,21 @@ call_bot/
   ngrok_tunnel.py                # start_tunnel(), stop_tunnel() — ngrok for dev webhooks
   services/
     protocols.py                 # CallInitiator, BatchFetcher, CsvImporter, CardDataFetcher, PassportRecognizer
-    batch_service.py             # BatchService(ContactBatchReader) — get_batch(last_contact_id), calc_start_position()
+    batch_service.py             # BatchService(5 deps) — get_batch(telegram_id, last_contact_id), reconcile_and_release(telegram_id), calc_start_position()
     import_service.py            # ImportService(ContactPhoneChecker, ContactBulkWriter)
     unitalk_service.py           # UnitalkService(httpx.AsyncClient) — direct_call() + get_call_history()
     trainee_card_service.py      # TraineeCardService — collects CardData from Contact repo + RedisCallState + RedisTraineeSession
     passport_ocr.py              # CallPassportRecognizer — call_bot-specific prompt + Gemini structured extraction
     dev_load.py                  # DevLoadService(ManagerBulkWriter, ManagerBulkDeleter, ContactBulkDeleter) — dev seed/cleanup
   repositories/
-    protocols.py                 # Contact protocols (5): ContactBatchReader, ContactPhoneChecker, ContactByIdReader, ContactBulkWriter, ContactBulkDeleter
-    contact_repo.py              # ContactRepository(AsyncClient) — includes delete_all()
+    protocols.py                 # Contact protocols (8): ContactBatchReader, ContactCallMarker, ContactAssignmentFetcher, ContactAssignmentReleaser, ContactPhoneChecker, ContactByIdReader, ContactBulkWriter, ContactBulkDeleter
+    contact_repo.py              # ContactRepository(AsyncClient) — assign_batch (RPC), mark_called, mark_called_batch, get_assigned_ids, release_assigned, count_all, get_id_at_offset, delete_all
     redis_session.py             # RedisTraineeSession — Redis hash for batch + UI state (trainee:session:{tid})
     redis_call_state.py          # RedisCallState — Redis hash for per-contact call lifecycle (trainee:call:{tid})
   providers/
     __init__.py                  # get_all_providers() auto-discovery
-    contact.py                   # ContactProvider (REQUEST: repo + BatchReader/PhoneChecker/BulkWriter/BulkDeleter; APP: ContactByIdReader for webhook)
-    batch.py                     # BatchProvider (REQUEST: BatchService + BatchFetcher)
+    contact.py                   # ContactProvider (REQUEST: repo + BatchReader/PhoneChecker/BulkWriter/BulkDeleter/AssignmentFetcher/AssignmentReleaser; APP: ContactByIdReader + ContactCallMarker)
+    batch.py                     # BatchProvider (REQUEST: BatchService(5 deps: reader, call_marker, releaser, fetcher, call_state) + BatchFetcher)
     import_.py                   # ImportProvider (REQUEST: ImportService + CsvImporter)
     ocr.py                       # OcrProvider (APP: TextractService, GeminiService, OcrPipeline, CallPassportRecognizer → PassportRecognizer)
     storage.py                   # StorageProvider (APP: BaseStorage for FSM cleanup)

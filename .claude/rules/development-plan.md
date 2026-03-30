@@ -39,6 +39,23 @@ Phase 56 (Remove Retry + Lifecycle Hooks Refactoring) complete. Commits: 871d557
 Phase 57 (Bugfix NOMONEY) complete. Commit: db54603. Plan: `docs/plans/2026-03-29-phase57-bugfix-nomoney.md`.
 Phase 58 (SIP Cause Codes) complete. Commits: 79399d9..89bfba4. Plan: `docs/plans/2026-03-29-phase58-sip-cause-codes.md`.
 Phase 59 (Call Refresh 🔄) complete. Commits: 72dee2e..378ec3a. Plan: `docs/plans/2026-03-29-phase59-call-refresh.md`.
+### Phase 60: Batch Distribution
+Атомарная выдача контактов через `FOR UPDATE SKIP LOCKED`. Спек: `docs/call/trainee/batch-distribution.md`.
+**Что делаем:**
+- SQL миграция через Supabase CLI (`supabase migration new batch_distribution`): 3 колонки (`assigned_to` bigint, `assigned_at` timestamptz, `last_call_status` text) + 2 индекса (`status`, `assigned_to`) + Postgres function `assign_batch()` через RPC. Применить на test: `supabase db push --db-url $TEST_DB_URL`, на prod: `supabase db push --db-url $PROD_DB_URL`
+- Миграция данных: скрипт запрашивает Unitalk History API → сопоставляет номера → ставит `called` уже обзвоненным контактам. Запустить до деплоя нового кода
+- Contact модель: + `assigned_to`, `assigned_at`, `last_call_status`
+- ContactRepository: новые методы `assign_batch()`, `release_assigned()`, `mark_called()`. Удалить `count_all()`, `get_id_at_offset()`, `get_batch_after()`
+- ContactBatchReader протокол: переписать — `assign_batch(telegram_id, count)`, `release_assigned(telegram_id)`, `mark_called(contact_id, status)`
+- BatchService: удалить `calc_start_position()`, упростить `get_batch()` — вызов `assign_batch(telegram_id)`
+- RedisTraineeSession: удалить `get_last_contact_id()`, `reset_keep_cursor()`, убрать `last_contact_id` из `save_batch()`
+- Хендлер /start: `release_assigned(telegram_id)` вместо `reset_keep_cursor()`. Перед освобождением: проверить Redis на result → `mark_called()` для обзвоненных
+- Batch хендлер: убрать `calc_start_position`, `manager_reader`, `last_contact_id`. Просто `batch_service.get_batch(telegram_id)`
+- Вебхук + on_refresh: после `set_result()` → `mark_called(contact_id, result)`
+- Card хендлер on_call: при WRONG_PHONE → `mark_called(contact_id, "WRONG_PHONE")`
+- Topic trainee_list: при деактивации → `release_assigned(telegram_id)`
+- "Новый список" — только когда все 10 имеют status=`called`
+**Rules sync:** `project-structure.md` (новые методы repo, удалённые методы), `handlers.md` (batch handler без calc_start_position), `database.md` (assign_batch RPC function)
 ## visa_bot — phases
 Спеки: `docs/visa/`. Архитектура: `docs/visa/architecture.md`. БД: `docs/visa/database.md`.
 Каждая фаза: plan + TDD + /lint + /test + /test-quality + /audit + /commit + /progress. /clear между фазами.

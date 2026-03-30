@@ -121,8 +121,8 @@ class ContactCardTemplates:
     @staticmethod
     def call_result_busy() -> str:
         return _t(
-            ru="\U0001f4f5 Занято",
-            uz="\U0001f4f5 Band",
+            ru="☎️ Занято",
+            uz="☎️ Band",
         )
 
     @staticmethod

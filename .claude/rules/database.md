@@ -16,3 +16,14 @@ Before writing SQL, schema, or queries, read the skill:
 10. **Composite indexes** — equality columns first, range columns last
 11. **SKIP LOCKED** — for job/task queues to avoid contention
 12. **snake_case identifiers** — no mixed case, no quoting needed
+## Migrations (Supabase CLI) — CRITICAL
+13. **ALWAYS apply to BOTH test AND prod** — never skip one. Test first, then prod
+14. **Workflow:**
+    - `supabase migration new <name>` — creates timestamped file in `supabase/migrations/`
+    - Write SQL (no `BEGIN`/`COMMIT` — supabase wraps automatically)
+    - Also keep a copy in `db/migrations/call_bot/` or `db/migrations/libs/` for documentation
+    - If `supabase db push --linked` fails with "Remote migration versions not found": run `supabase migration repair --status reverted <ids> --linked` then retry push
+    - Apply to **test**: `supabase link --project-ref plpqbgemyfpusdkcttjp` → `supabase db push --linked`
+    - Apply to **prod**: `supabase link --project-ref fwpjgiqcytjurpjjhdzx` → `supabase db push --linked`
+    - **Re-link to prod** after test: `supabase link --project-ref fwpjgiqcytjurpjjhdzx`
+15. **RPC functions** — add `SET search_path = call_bot, public` to function definition (Supabase pooler uses restricted search_path)
