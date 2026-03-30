@@ -80,16 +80,15 @@ class ContactRepository:
 
     @_RETRY
     async def mark_called_batch(self, updates: list[tuple[int, str]]) -> None:
-        """Mark multiple contacts as called. Used by reconcile_and_release."""
+        """Mark multiple contacts as called via single RPC call."""
         if not updates:
             return
-        for contact_id, status in updates:
-            await (
-                self._table()
-                .update({"status": "called", "last_call_status": status})
-                .eq("id", contact_id)
-                .execute()
-            )
+        ids = [cid for cid, _ in updates]
+        statuses = [status for _, status in updates]
+        await self._client.schema(DB_SCHEMA).rpc(
+            "mark_called_batch",
+            {"p_ids": ids, "p_statuses": statuses},
+        ).execute()
         logger.debug("contacts_marked_called_batch", count=len(updates))
 
     @_RETRY
