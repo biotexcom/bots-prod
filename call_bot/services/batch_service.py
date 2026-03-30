@@ -19,6 +19,8 @@ from call_bot.repositories.redis_call_state import RedisCallState
 
 logger = structlog.get_logger(__name__)
 
+_DEFAULT_STATE = ContactState()  # shared immutable instance
+
 
 class BatchService:
     """Assigns contact batches and reconciles on session reset."""
@@ -104,7 +106,7 @@ class BatchService:
         # Collect contacts with real call results (not system errors)
         updates: list[tuple[int, str]] = []
         for cid in assigned_ids:
-            state = states.get(cid, ContactState())
+            state = states.get(cid, _DEFAULT_STATE)
             if state.result is not None and state.result not in SYSTEM_ERRORS:
                 updates.append((cid, state.result.value))
             elif state.before_call_error == CallError.WRONG_PHONE:

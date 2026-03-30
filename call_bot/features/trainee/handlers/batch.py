@@ -44,15 +44,9 @@ def create_batch_router() -> Router:
             managers = await manager_reader.get_active_by_role(ManagerRole.TRAINEE)
             managers_sorted = sorted(managers, key=attrgetter("id"))
             manager_index = next(
-                (
-                    i for i, m in enumerate(managers_sorted)
-                    if m.telegram_id == telegram_id
-                ),
-                None,
+                i for i, m in enumerate(managers_sorted)
+                if m.telegram_id == telegram_id
             )
-            if manager_index is None:
-                await callback.answer()
-                return
             last_id = await batch_service.calc_start_position(
                 manager_index=manager_index, manager_count=len(managers_sorted),
             )
