@@ -8,7 +8,6 @@ from aiogram.types import InlineKeyboardMarkup
 
 from call_bot.errors import CallError
 from call_bot.features.trainee.render import (
-    CardFlags,
     _edit_or_send,
     _is_processed,
     build_batch_keyboard,
@@ -19,6 +18,7 @@ from call_bot.features.trainee.render import (
 )
 from call_bot.models.call_state import ContactState
 from call_bot.models.enums import CallResult
+from call_bot.models.render_flags import CardFlags
 
 # --- contact_button_style ---
 
@@ -97,73 +97,73 @@ class TestFormatCardText:
         )
         assert "+79001234567" in text
         assert "Anna" in text
-        assert flags["show_call"] is True
-        assert flags["is_calling"] is False
-        assert flags["has_result"] is False
+        assert flags.show_call is True
+        assert flags.is_calling is False
+        assert flags.has_result is False
 
     def test_calling_state(self) -> None:
         _, flags = format_card_text(
             **_default_card_kwargs(),
             state=ContactState(started_at=1234567890.0),
         )
-        assert flags["is_calling"] is True
-        assert flags["show_call"] is False
-        assert flags["show_back"] is False
+        assert flags.is_calling is True
+        assert flags.show_call is False
+        assert flags.show_back is False
 
     def test_result_answer_state(self) -> None:
         _, flags = format_card_text(
             **_default_card_kwargs(),
             state=ContactState(result=CallResult.ANSWER, seconds_talk=30, cause=16),
         )
-        assert flags["has_result"] is True
+        assert flags.has_result is True
 
     def test_result_noanswer(self) -> None:
         _, flags = format_card_text(
             **_default_card_kwargs(),
             state=ContactState(result=CallResult.NOANSWER, cause=16),
         )
-        assert flags["has_result"] is True
-        assert flags["result_text"] is not None
+        assert flags.has_result is True
+        assert flags.result_text is not None
 
     def test_error_wrong_phone_no_call_button(self) -> None:
         _, flags = format_card_text(
             **_default_card_kwargs(),
             state=ContactState(before_call_error=CallError.WRONG_PHONE),
         )
-        assert flags["has_result"] is True
-        assert flags["show_call"] is False
+        assert flags.has_result is True
+        assert flags.show_call is False
 
     def test_error_sip_not_found_shows_call_button(self) -> None:
         _, flags = format_card_text(
             **_default_card_kwargs(),
             state=ContactState(before_call_error=CallError.SIP_NOT_FOUND),
         )
-        assert flags["has_result"] is True
-        assert flags["show_call"] is True
+        assert flags.has_result is True
+        assert flags.show_call is True
 
     def test_result_nomoney_shows_call_button(self) -> None:
         _, flags = format_card_text(
             **_default_card_kwargs(),
             state=ContactState(result=CallResult.NOMONEY, cause=16),
         )
-        assert flags["has_result"] is True
-        assert flags["show_call"] is True
+        assert flags.has_result is True
+        assert flags.show_call is True
 
     def test_result_unknown_shows_call_button(self) -> None:
         _, flags = format_card_text(
             **_default_card_kwargs(),
             state=ContactState(result=CallResult.UNKNOWN, cause=99),
         )
-        assert flags["has_result"] is True
-        assert flags["show_call"] is True
+        assert flags.has_result is True
+        assert flags.show_call is True
 
     def test_result_answer_no_call_button(self) -> None:
         _, flags = format_card_text(
             **_default_card_kwargs(),
             state=ContactState(result=CallResult.ANSWER, seconds_talk=10, cause=16),
         )
-        assert flags["has_result"] is True
-        assert flags["show_call"] is False
+        assert flags.has_result is True
+        assert flags.show_call is False
 
 
 # --- build_card_keyboard ---
@@ -171,27 +171,13 @@ class TestFormatCardText:
 
 class TestBuildCardKeyboard:
     def test_initial_state_has_call_and_back(self) -> None:
-        flags: CardFlags = {
-            "show_call": True,
-            "is_calling": False,
-            "show_back": True,
-            "has_result": False,
-            "result_text": None,
-            "calling_text": None,
-        }
+        flags = CardFlags(show_call=True)
         kb = build_card_keyboard(42, flags)
         buttons = [btn for row in kb.inline_keyboard for btn in row]
         assert len(buttons) == 2  # call + back
 
     def test_calling_state_has_refresh_only(self) -> None:
-        flags: CardFlags = {
-            "show_call": False,
-            "is_calling": True,
-            "show_back": False,
-            "has_result": False,
-            "result_text": None,
-            "calling_text": None,
-        }
+        flags = CardFlags(is_calling=True, show_back=False)
         kb = build_card_keyboard(42, flags)
         assert len(kb.inline_keyboard) == 1
 
@@ -250,8 +236,8 @@ class TestFormatBatchText:
         batch = [1, 2, 3]
         states: dict[int, ContactState] = {}
         _, flags = format_batch_text(batch, states)
-        assert flags["count"] == 3
-        assert flags["all_processed"] is False
+        assert flags.count == 3
+        assert flags.all_processed is False
 
     def test_all_processed(self) -> None:
         batch = [1, 2]
@@ -260,7 +246,7 @@ class TestFormatBatchText:
             2: ContactState(result=CallResult.NOANSWER),
         }
         _, flags = format_batch_text(batch, states)
-        assert flags["all_processed"] is True
+        assert flags.all_processed is True
 
 
 # --- _edit_or_send ---
@@ -345,8 +331,8 @@ class TestFormatCardTextComposite:
             height=None, weight=None, children_count=None,
             cesarean_count=None, blood_type=None, state=state,
         )
-        assert flags["show_call"] is expected_show_call
-        assert flags["has_result"] is True
+        assert flags.show_call is expected_show_call
+        assert flags.has_result is True
 
 
 # --- pre-call error show_call ---
@@ -360,7 +346,7 @@ class TestPreCallErrorShowCall:
             height=None, weight=None, children_count=None,
             cesarean_count=None, blood_type=None, state=state,
         )
-        assert flags["show_call"] is True
+        assert flags.show_call is True
 
     def test_sip_busy_still_shows_call_button(self) -> None:
         state = ContactState(before_call_error=CallError.SIP_BUSY)
@@ -369,7 +355,7 @@ class TestPreCallErrorShowCall:
             height=None, weight=None, children_count=None,
             cesarean_count=None, blood_type=None, state=state,
         )
-        assert flags["show_call"] is True
+        assert flags.show_call is True
 
 
 # --- build_card_keyboard refresh button ---
@@ -377,14 +363,7 @@ class TestPreCallErrorShowCall:
 
 class TestBuildCardKeyboardRefresh:
     def test_calling_state_has_refresh_button(self) -> None:
-        flags: CardFlags = {
-            "show_call": False,
-            "is_calling": True,
-            "show_back": False,
-            "has_result": False,
-            "result_text": None,
-            "calling_text": None,
-        }
+        flags = CardFlags(is_calling=True, show_back=False)
         kb = build_card_keyboard(42, flags)
         buttons = [btn for row in kb.inline_keyboard for btn in row]
         assert len(buttons) == 1
@@ -393,14 +372,7 @@ class TestBuildCardKeyboardRefresh:
         assert "refresh" in buttons[0].callback_data
 
     def test_non_calling_state_no_refresh_button(self) -> None:
-        flags: CardFlags = {
-            "show_call": True,
-            "is_calling": False,
-            "show_back": True,
-            "has_result": False,
-            "result_text": None,
-            "calling_text": None,
-        }
+        flags = CardFlags(show_call=True)
         kb = build_card_keyboard(42, flags)
         all_texts = [btn.text for row in kb.inline_keyboard for btn in row]
         assert not any("\U0001f504" in t for t in all_texts)
@@ -417,7 +389,7 @@ class TestShowCallChanges:
             height=None, weight=None, children_count=None,
             cesarean_count=None, blood_type=None, state=state,
         )
-        assert flags["show_call"] is True
+        assert flags.show_call is True
 
     def test_sip_not_found_now_shows_call_button(self) -> None:
         state = ContactState(before_call_error=CallError.SIP_NOT_FOUND)
@@ -426,7 +398,7 @@ class TestShowCallChanges:
             height=None, weight=None, children_count=None,
             cesarean_count=None, blood_type=None, state=state,
         )
-        assert flags["show_call"] is True
+        assert flags.show_call is True
 
     def test_fail_1_still_no_call_button(self) -> None:
         state = ContactState(result=CallResult.FAIL, cause=1)
@@ -435,7 +407,7 @@ class TestShowCallChanges:
             height=None, weight=None, children_count=None,
             cesarean_count=None, blood_type=None, state=state,
         )
-        assert flags["show_call"] is False
+        assert flags.show_call is False
 
 
 # --- _is_processed ---
@@ -492,13 +464,13 @@ class TestFormatBatchTextNomoney:
             2: ContactState(result=CallResult.NOMONEY, cause=16),
         }
         _, flags = format_batch_text(batch, states)
-        assert flags["all_processed"] is False
+        assert flags.all_processed is False
 
     def test_all_processed_excludes_nomoney(self) -> None:
         batch = [1]
         states = {1: ContactState(result=CallResult.NOMONEY, cause=16)}
         _, flags = format_batch_text(batch, states)
-        assert flags["all_processed"] is False
+        assert flags.all_processed is False
 
     def test_busyout_not_counted_as_processed(self) -> None:
         batch = [1, 2]
@@ -507,4 +479,4 @@ class TestFormatBatchTextNomoney:
             2: ContactState(result=CallResult.BUSYOUT, cause=16),
         }
         _, flags = format_batch_text(batch, states)
-        assert flags["all_processed"] is False
+        assert flags.all_processed is False
