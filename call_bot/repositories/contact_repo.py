@@ -168,6 +168,62 @@ class ContactRepository:
         return len(response.data)
 
     @_RETRY
+    async def apply_disposition(
+        self,
+        contact_id: int,
+        *,
+        status: str,
+        disposition: str,
+        disposition_by: int,
+        increment_streak: bool = False,
+        reset_streak: bool = False,
+    ) -> int:
+        """Apply disposition via RPC. Returns new noanswer_streak value."""
+        response = await self._client.schema(DB_SCHEMA).rpc(
+            "apply_disposition",
+            {
+                "p_contact_id": contact_id,
+                "p_status": status,
+                "p_disposition": disposition,
+                "p_disposition_by": disposition_by,
+                "p_increment_streak": increment_streak,
+                "p_reset_streak": reset_streak,
+            },
+        ).execute()
+        streak = response.data if isinstance(response.data, int) else 0
+        logger.info(
+            "disposition_applied",
+            contact_id=contact_id,
+            status=status,
+            disposition=disposition,
+            streak=streak,
+        )
+        return streak
+
+    @_RETRY
+    async def move_to_trash(
+        self,
+        contact_id: int,
+        *,
+        trash_reason: str,
+        trashed_by: int,
+    ) -> None:
+        """Move contact to trash via atomic RPC."""
+        await self._client.schema(DB_SCHEMA).rpc(
+            "move_to_trash",
+            {
+                "p_contact_id": contact_id,
+                "p_reason": trash_reason,
+                "p_by": trashed_by,
+            },
+        ).execute()
+        logger.info(
+            "contact_trashed",
+            contact_id=contact_id,
+            reason=trash_reason,
+        )
+
+    @_RETRY
     async def delete_all(self) -> None:
         """Delete all contacts. Used by DevLoadService on shutdown."""
         await self._table().delete().neq("id", 0).execute()

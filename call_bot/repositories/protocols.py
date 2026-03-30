@@ -12,6 +12,7 @@ __all__ = [
     "ContactBulkWriter",
     "ContactByIdReader",
     "ContactCallMarker",
+    "ContactDispositionWriter",
     "ContactPhoneChecker",
 ]
 
@@ -66,6 +67,30 @@ class ContactBulkWriter(Protocol):
     """ImportService — bulk insert new contacts."""
 
     async def bulk_insert(self, rows: list[dict[str, Any]]) -> int: ...
+
+
+@runtime_checkable
+class ContactDispositionWriter(Protocol):
+    """DispositionService — set disposition + move to trash."""
+
+    async def apply_disposition(
+        self,
+        contact_id: int,
+        *,
+        status: str,
+        disposition: str,
+        disposition_by: int,
+        increment_streak: bool = False,
+        reset_streak: bool = False,
+    ) -> int: ...
+
+    async def move_to_trash(
+        self,
+        contact_id: int,
+        *,
+        trash_reason: str,
+        trashed_by: int,
+    ) -> None: ...
 
 
 @runtime_checkable
