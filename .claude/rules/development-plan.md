@@ -66,6 +66,13 @@ Disposition кнопки после каждого звонка. 13 disposition 
 - Логирование: disposition_selected (info), disposition_mismatch (error → topic)
 - Правило: ◀️ К списку не показывается до выбора disposition
 **Rules sync:** `project-structure.md`, `handlers.md`, `architecture.md`
+### Phase 63: Cleanup (source field + unknown_call_result spam)
+Мелкие фиксы после Phase 62.
+**Что делаем:**
+- Удалить поле `source` из Contact модели, CSV import (`_VALID_COLUMNS`, `_STR_MAX_LEN`), и колонку из БД (миграция). Поле не используется в бизнес-логике
+- `_parse_call_result()`: `logger.error("unknown_call_result")` → `logger.warning` (спамит при каждом рендере, достаточно одного `error` в webhook `unknown_call_combo`)
+- Миграция: DROP COLUMN source. **Применить к test и prod**
+**Rules sync:** `project-structure.md` (Contact model description)
 ## visa_bot — phases
 Спеки: `docs/visa/`. Архитектура: `docs/visa/architecture.md`. БД: `docs/visa/database.md`.
 Каждая фаза: plan + TDD + /lint + /test + /test-quality + /audit + /commit + /progress. /clear между фазами.
