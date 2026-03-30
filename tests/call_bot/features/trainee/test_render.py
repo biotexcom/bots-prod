@@ -59,12 +59,14 @@ class TestContactButtonStyle:
         )
 
     def test_nomoney_is_primary(self) -> None:
-        """NOMONEY = system error (no money on account), not contact's fault → blue."""
-        assert contact_button_style(ContactState(result=CallResult.NOMONEY)) == "primary"
+        """NOMONEY = system error, not contact's fault → blue."""
+        state = ContactState(result=CallResult.NOMONEY)
+        assert contact_button_style(state) == "primary"
 
     def test_busyout_is_primary(self) -> None:
-        """BUSYOUT = system error (all lines busy), not contact's fault → blue."""
-        assert contact_button_style(ContactState(result=CallResult.BUSYOUT)) == "primary"
+        """BUSYOUT = system error, not contact's fault → blue."""
+        state = ContactState(result=CallResult.BUSYOUT)
+        assert contact_button_style(state) == "primary"
 
     def test_unknown_is_danger(self) -> None:
         assert contact_button_style(ContactState(result=CallResult.UNKNOWN)) == "danger"
@@ -323,13 +325,23 @@ class TestFormatCardTextComposite:
         ],
     )
     def test_show_call_by_composite_key(
-        self, result: CallResult, cause: int, expected_show_call: bool,
+        self,
+        result: CallResult,
+        cause: int,
+        expected_show_call: bool,
     ) -> None:
         state = ContactState(result=result, seconds_talk=0, cause=cause)
         _, flags = format_card_text(
-            phone="+79991234567", name=None, city=None, age=None,
-            height=None, weight=None, children_count=None,
-            cesarean_count=None, blood_type=None, state=state,
+            phone="+79991234567",
+            name=None,
+            city=None,
+            age=None,
+            height=None,
+            weight=None,
+            children_count=None,
+            cesarean_count=None,
+            blood_type=None,
+            state=state,
         )
         assert flags.show_call is expected_show_call
         assert flags.has_result is True
@@ -342,18 +354,32 @@ class TestPreCallErrorShowCall:
     def test_sip_not_found_shows_call_button(self) -> None:
         state = ContactState(before_call_error=CallError.SIP_NOT_FOUND)
         _, flags = format_card_text(
-            phone="+79991234567", name=None, city=None, age=None,
-            height=None, weight=None, children_count=None,
-            cesarean_count=None, blood_type=None, state=state,
+            phone="+79991234567",
+            name=None,
+            city=None,
+            age=None,
+            height=None,
+            weight=None,
+            children_count=None,
+            cesarean_count=None,
+            blood_type=None,
+            state=state,
         )
         assert flags.show_call is True
 
     def test_sip_busy_still_shows_call_button(self) -> None:
         state = ContactState(before_call_error=CallError.SIP_BUSY)
         _, flags = format_card_text(
-            phone="+79991234567", name=None, city=None, age=None,
-            height=None, weight=None, children_count=None,
-            cesarean_count=None, blood_type=None, state=state,
+            phone="+79991234567",
+            name=None,
+            city=None,
+            age=None,
+            height=None,
+            weight=None,
+            children_count=None,
+            cesarean_count=None,
+            blood_type=None,
+            state=state,
         )
         assert flags.show_call is True
 
@@ -385,27 +411,48 @@ class TestShowCallChanges:
     def test_nomoney_now_shows_call_button(self) -> None:
         state = ContactState(result=CallResult.NOMONEY, cause=16)
         _, flags = format_card_text(
-            phone="+79991234567", name=None, city=None, age=None,
-            height=None, weight=None, children_count=None,
-            cesarean_count=None, blood_type=None, state=state,
+            phone="+79991234567",
+            name=None,
+            city=None,
+            age=None,
+            height=None,
+            weight=None,
+            children_count=None,
+            cesarean_count=None,
+            blood_type=None,
+            state=state,
         )
         assert flags.show_call is True
 
     def test_sip_not_found_now_shows_call_button(self) -> None:
         state = ContactState(before_call_error=CallError.SIP_NOT_FOUND)
         _, flags = format_card_text(
-            phone="+79991234567", name=None, city=None, age=None,
-            height=None, weight=None, children_count=None,
-            cesarean_count=None, blood_type=None, state=state,
+            phone="+79991234567",
+            name=None,
+            city=None,
+            age=None,
+            height=None,
+            weight=None,
+            children_count=None,
+            cesarean_count=None,
+            blood_type=None,
+            state=state,
         )
         assert flags.show_call is True
 
     def test_fail_1_still_no_call_button(self) -> None:
         state = ContactState(result=CallResult.FAIL, cause=1)
         _, flags = format_card_text(
-            phone="+79991234567", name=None, city=None, age=None,
-            height=None, weight=None, children_count=None,
-            cesarean_count=None, blood_type=None, state=state,
+            phone="+79991234567",
+            name=None,
+            city=None,
+            age=None,
+            height=None,
+            weight=None,
+            children_count=None,
+            cesarean_count=None,
+            blood_type=None,
+            state=state,
         )
         assert flags.show_call is False
 
