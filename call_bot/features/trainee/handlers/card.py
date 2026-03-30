@@ -66,7 +66,7 @@ async def on_call_impl(
         logger.warning("call_error", contact_id=contact_id, reason="sip_not_ready")
         return CallError.SIP_BUSY
     except WrongPhoneError:
-        logger.warning("call_error", contact_id=contact_id, reason="wrong_phone")
+        logger.error("call_error_wrong_phone", contact_id=contact_id)
         return CallError.WRONG_PHONE
     except UnitalkError as exc:
         logger.error("unitalk_call_failed", contact_id=contact_id, error=str(exc))
