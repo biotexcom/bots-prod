@@ -332,6 +332,7 @@ Dashboard с цифрами по каждой категории:
 | `call_bot/features/trainee/handlers/disposition.py` | Хендлер: `on_disposition` callback → вызывает сервис → перерисовывает карточку |
 | `call_bot/features/trainee/templates/disposition.py` | Тексты кнопок disposition (RU + UZ) |
 | `call_bot/services/disposition_service.py` | Бизнес-логика: сохранить disposition, перенести в мусор, увеличить streak, уведомить менеджера |
+| `call_bot/models/contact_trash.py` | Pydantic модель `ContactTrash` (frozen) |
 | `call_bot/repositories/trash_repo.py` | CRUD для `contacts_trash` |
 | `call_bot/providers/disposition.py` | DI: DispositionService |
 | `call_bot/providers/trash.py` | DI: TrashRepository |
@@ -344,7 +345,6 @@ Dashboard с цифрами по каждой категории:
 | `call_bot/models/contact.py` | +disposition, +disposition_at, +disposition_by, +noanswer_streak |
 | `call_bot/features/trainee/render.py` | +`build_disposition_keyboard()` — все keyboard-билдеры в одном месте. Убрать ◀️ до выбора disposition |
 | `call_bot/features/trainee/handlers/__init__.py` | Подключить disposition sub-router |
-| `call_bot/api/routes/unitalk.py` | Передавать `seconds_full_time` в Redis |
 | `call_bot/services/batch_service.py` | `reconcile_and_release` учитывает новые статусы |
 | `call_bot/services/import_service.py` | Проверять дубли в `contacts_trash` |
 | `call_bot/repositories/contact_repo.py` | +`set_disposition()`, +`move_to_trash()`, +`increment_streak()` |
@@ -447,6 +447,11 @@ class TrashReason(StrEnum):
 | `name` | `text` | Имя |
 | `city` | `text` | Город |
 | `age` | `int` | Возраст |
+| `height` | `int` | Рост |
+| `weight` | `int` | Вес |
+| `children_count` | `int` | Кол-во детей |
+| `cesarean_count` | `text` | Кесарево |
+| `blood_type` | `text` | Группа крови |
 | `trash_reason` | `text NOT NULL` | Причина (`TrashReason`) |
 | `trashed_at` | `timestamptz DEFAULT now()` | Когда выкинули |
 | `trashed_by` | `bigint` | telegram_id девушки (или NULL = автоматически) |
