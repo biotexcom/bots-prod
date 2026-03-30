@@ -51,6 +51,7 @@ Phase 60 (Batch Distribution) complete. Commits: 515f73d..efc9034. Plan: `docs/p
 - `CardFlags` + `BatchFlags` TypedDict → `@dataclass(frozen=True, slots=True)` в `call_bot/models/render_flags.py`. Переписать `format_card_text()` (создавать dataclass в каждой ветке вместо мутации dict). Заменить `flags.get("key")` / `flags["key"]` → `flags.key`
 - Обновить тексты шаблонов: FAIL/41 → `❌ Неверный номер / номер не существует` (было "⚠️ Временный сбой сети"). NOANSWER/16 → `📵 Не берёт трубку или недоступен` (было "Не берёт трубку"). BUSYOUT/16 → `⚠️ Все линии заняты, попробуйте позже` (было "Неизвестная ошибка"). UZ тоже обновить
 - BUSYOUT = системная ошибка (все внешние линии заняты на стороне Unitalk). Как NOMONEY: не called, не processed, кнопка синяя. Обновить: `_is_processed()`, `contact_button_style()`, webhook `mark_called` skip, `reconcile_and_release` skip. Добавить `CallResult.BUSYOUT` в исключения рядом с `CallResult.NOMONEY`
+- FAIL/41 — добавить `("FAIL", 41)` в `_NO_CALL_COMBOS` (кнопка 📞 не показывается — номер мёртвый, перезванивать бессмысленно)
 **Rules sync:** `project-structure.md` (render_flags.py), `sip-cause-codes.md` + `call.md` (новые тексты)
 ## visa_bot — phases
 Спеки: `docs/visa/`. Архитектура: `docs/visa/architecture.md`. БД: `docs/visa/database.md`.
