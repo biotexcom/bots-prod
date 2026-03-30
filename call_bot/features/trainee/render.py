@@ -51,7 +51,7 @@ def format_card_text(
     cesarean_count: str | None,
     blood_type: str | None,
     state: ContactState,
-    disposition: str | None = None,
+    disposition: Disposition | None = None,
 ) -> tuple[str, CardFlags]:
     """Build card text and UI flags from contact fields + call state."""
     card_text = ContactCardTemplates.contact_card(

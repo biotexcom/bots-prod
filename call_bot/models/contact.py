@@ -4,7 +4,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict
 
-from call_bot.models.enums import CesareanCount
+from call_bot.models.enums import CesareanCount, Disposition
 
 
 class Contact(BaseModel):
@@ -33,7 +33,7 @@ class Contact(BaseModel):
     last_call_status: str | None = None
     created_at: datetime
     updated_at: datetime
-    disposition: str | None = None
+    disposition: Disposition | None = None
     disposition_at: datetime | None = None
     disposition_by: int | None = None
     noanswer_streak: int = 0
