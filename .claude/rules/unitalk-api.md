@@ -9,7 +9,7 @@ Initiates outbound call from SIP line to phone number.
 Returns call history. Used by refresh button (🔄) as webhook fallback.
 - Body: `{"dateFrom": "YYYY-MM-DD HH:MM:SS", "dateTo": "YYYY-MM-DD HH:MM:SS", "limit": N}`
 - `dateFrom` inclusive, `dateTo` **exclusive** — from Unitalk official docs
-- **Timezone: unknown.** Format `"yyyy-MM-dd HH:mm:ss"` without TZ indicator. TODO: ask Unitalk (Kyiv? UTC?). Based on real data, likely Kyiv (UTC+2/+3)
+- **Timezone: Europe/Kyiv (UTC+2 winter / UTC+3 summer).** Confirmed 2026-03-30: UTC 14:31 → Unitalk `date` 17:31 (UTC+3 EEST). Format `"yyyy-MM-dd HH:mm:ss"` without TZ indicator
 - **`exactPhone` does NOT filter** — API accepts the parameter without error but ignores it. Returns ALL calls for the period. Confirmed by testing 2026-03-29. `filter.phone` also does not work. Phone filtering must be done **in code** (check `phone in entry.to`)
 - Records returned in **descending** order by `id` (newest first)
 - `limit` range: 1–1000
@@ -33,7 +33,7 @@ Tested 2026-03-08 with real API calls:
 | `"FAIL"` | `41` | `>0` | `0` | Temporary network failure | Yes |
 | `"FAIL"` | `1` | `>0` | `0` | Number doesn't exist | Yes |
 | `"NOMONEY"` | `16` | `>0` | `0` | No money on account | Yes |
-| `"BUSYOUT"` | `16` | `>0` | `0` | Unknown (ask Unitalk) | Yes |
+| `"BUSYOUT"` | `16` | `>0` | `0` | All external lines busy (confirmed by docs) | Yes |
 **Final status rule:** `state is not None AND seconds_full_time > 0`
 Unknown states treated as final if `seconds_full_time > 0` — parsed as `CallResult.UNKNOWN`, shows warning icon.
 ## HistoryCallEntry fields (relevant)
@@ -44,11 +44,28 @@ Unknown states treated as final if `seconds_full_time > 0` — parsed as `CallRe
 - `state: str | None` — call state (null during ringing/in-progress)
 - `secondsFullTime: int` — total duration including ringing
 - `secondsTalk: int` — talk duration only
-- `date: str` — "YYYY-MM-DD HH:MM:SS" format (timezone unknown, likely Kyiv)
+- `date: str` — "YYYY-MM-DD HH:MM:SS" format, timezone Europe/Kyiv (confirmed 2026-03-30)
 - `meta: str | None` — opaque string from `directCall` (null for manual/incoming calls)
 - `link: str | None` — recording URL (only for ANSWER)
 - `direction: str` — "OUT" for outbound
 - `cause: int` — SIP cause code (Q.850 standard)
+## All `state` values (from Unitalk docs, 2026-03-30)
+Relevant to directCall (our use case):
+| state | Docs description | Seen in production? |
+|-------|-----------------|---------------------|
+| ANSWER | Call answered | Yes (29%) |
+| NOANSWER | Call not answered | Yes (65%) |
+| BUSY | Line busy or call rejected | Yes (2.5%) |
+| FAIL | Connection failure | Yes (2.2%) |
+| NOMONEY | Insufficient funds | Yes (0.3%) |
+| BUSYOUT | All external lines busy | Yes (0.3%) |
+| CHANUNAVAIL | Called number unavailable | No |
+| WRONGDIR | Wrong call direction | No |
+| BLOCKED | Blocked by project settings | No |
+| UNREACHABLE | Subscriber unreachable / out of coverage | No |
+| NOT_EXIST | Called number does not exist | No |
+| DIALING | Call in progress (not final) | No |
+States not seen in production fall through to `CallResult.UNKNOWN` → `logger.error("unknown_call_combo")`. We'll know when they appear.
 ## Open questions (asked Unitalk devs)
 - `directCall` succeeded (200 OK), Unitalk started calling, but call broke on their side. Will there be a record in `api/history/get` with FAIL/CANCEL status? Or can the call disappear from history entirely?
-- What timezone does `dateFrom`/`dateTo` use? UTC or Kyiv (UTC+2/+3)?
+- ~~What timezone does `dateFrom`/`dateTo` use?~~ **Resolved:** Europe/Kyiv (confirmed 2026-03-30 by comparing UTC clock vs `date` field)

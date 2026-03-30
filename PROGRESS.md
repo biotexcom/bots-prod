@@ -498,3 +498,64 @@ NOMONEY = system error (no money on Unitalk account), not a contact result. Cont
 - Ruff clean, mypy clean (pre-existing redis warning only)
 - Plan: `docs/plans/2026-03-30-phase60-batch-distribution.md`
 - Commits: 515f73d..efc9034 (9 commits)
+
+## Phase 61: Audit Fixes (Phase 60) (5a9bfc1..f7f3619)
+**Date:** 2026-03-30
+**Goal:** Fix 8 audit issues from Phase 60 — batch SQL optimization, BUSYOUT/FAIL behavior changes, template text corrections, TypedDict→dataclass refactoring, dead code removal, refresh timezone fix.
+### SQL Migration
+`supabase/migrations/20260330200000_mark_called_batch_rpc.sql` + `db/migrations/call_bot/014_mark_called_batch_rpc.sql`:
+- RPC function `call_bot.mark_called_batch(p_ids bigint[], p_statuses text[])` — single `UPDATE ... FROM unnest()` replaces N separate queries
+- Array length validation: `RAISE EXCEPTION` if arrays differ in length
+- `SET search_path = call_bot, public` (Supabase pooler requirement)
+Applied to both test (`plpqbgemyfpusdkcttjp`) and prod (`fwpjgiqcytjurpjjhdzx`) via `supabase db push --linked`
+### Created Files
+| File | Purpose |
+|------|---------|
+| `call_bot/models/render_flags.py` | `CardFlags` + `BatchFlags` frozen dataclass (`@dataclass(frozen=True, slots=True)`) — replaces TypedDict in render.py |
+| `supabase/migrations/20260330200000_mark_called_batch_rpc.sql` | Supabase CLI migration (applied) |
+| `db/migrations/call_bot/014_mark_called_batch_rpc.sql` | Documentation copy |
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `call_bot/models/enums.py` | Added `SYSTEM_ERRORS: frozenset[CallResult]` = `{NOMONEY, BUSYOUT}` — single source of truth for system errors |
+| `call_bot/features/trainee/render.py` | Removed TypedDict `CardFlags`/`BatchFlags`, imported from `render_flags.py`. Refactored `format_card_text()` to create `CardFlags` per branch (no mutation). Added `("FAIL", 41)` to `_NO_CALL_COMBOS`. `_is_processed()` and `contact_button_style()` use `SYSTEM_ERRORS`. All `.get("key")` / `["key"]` → `.key` attribute access |
+| `call_bot/features/trainee/templates/contact_card.py` | FAIL/41: `⚠️ Временный сбой сети` → `❌ Неверный номер / номер не существует`. NOANSWER: `📵 Не берёт трубку` → `📵 Не берёт трубку или недоступен`. Added `call_result_busyout()`: `⚠️ Все линии заняты, попробуйте позже`. Updated `_RESULT_BY_COMBO` |
+| `call_bot/api/routes/unitalk.py` | `mark_called` skip: `!= "NOMONEY"` → `not in {"NOMONEY", "BUSYOUT"}`. Added `logger.warning("unitalk_busyout")` |
+| `call_bot/services/batch_service.py` | `reconcile_and_release`: `!= CallResult.NOMONEY` → `not in SYSTEM_ERRORS`. Added `_DEFAULT_STATE = ContactState()` shared default |
+| `call_bot/features/trainee/handlers/card.py` | Refresh: `!= "NOMONEY"` → `not in {"NOMONEY", "BUSYOUT"}`. Timezone: `UTC` → `ZoneInfo("Europe/Kyiv")`, margin `±1h` → `±5min`. Added `_KYIV` module constant |
+| `call_bot/features/trainee/handlers/batch.py` | Removed dead `manager_index is None` guard — `next()` without default (StopIteration if middleware fails = bug, should surface) |
+| `call_bot/repositories/contact_repo.py` | `mark_called_batch`: N separate UPDATE queries → single RPC call via `unnest()` |
+| `.claude/rules/project-structure.md` | Added `render_flags.py` entry |
+| `docs/call/system/sip-cause-codes.md` | FAIL/41 icon `⚠️`→`❌`, 📞→Нет. BUSYOUT: blue, not called, not processed. Added rules 5-6 |
+| `docs/call/trainee/call.md` | Result table + buttons table + batch section + webhook flow updated |
+| `docs/call/trainee/batch-distribution.md` | BUSYOUT added to system errors alongside NOMONEY everywhere |
+### How It Works
+**BUSYOUT behavior (new — same as NOMONEY):**
+1. Webhook receives BUSYOUT → `set_result()` in Redis
+2. `mark_called` **skipped** (system error, not contact result)
+3. Card renders: `⚠️ Все линии заняты, попробуйте позже`, button 📞 visible (can retry)
+4. Button in batch list: **blue** (primary), not processed
+5. Reconcile on /start: BUSYOUT contacts **released** back to `new` (not marked `called`)
+**FAIL/41 behavior (changed):**
+1. Card renders: `❌ Неверный номер / номер не существует`
+2. Button 📞 **hidden** (in `_NO_CALL_COMBOS`) — dead number, no point retrying
+3. Button in batch list: **red** (danger), processed, `called=True`
+**CardFlags refactoring:**
+- `TypedDict` → `@dataclass(frozen=True, slots=True)` in `render_flags.py`
+- Each branch of `format_card_text()` creates a new `CardFlags` instance with defaults
+- `flags["key"]` → `flags.key` everywhere (30+ lines in tests)
+**Timezone fix:**
+- Unitalk API uses Europe/Kyiv (UTC+3 summer), confirmed empirically 2026-03-30
+- `datetime.fromtimestamp(ts, tz=_KYIV)` + `datetime.now(tz=_KYIV)` + `±5min` margin
+### Key Discoveries
+- **Unitalk timezone = Europe/Kyiv** — not documented, confirmed by comparing UTC clock (14:31) vs API `date` field (17:31)
+- **Unitalk has 12 `state` values** for directCall (from docs): ANSWER, NOANSWER, BUSY, FAIL, NOMONEY, BUSYOUT, CHANUNAVAIL, WRONGDIR, BLOCKED, UNREACHABLE, NOT_EXIST, DIALING. Only first 7 seen in production (866 calls). Unknown states → `CallResult.UNKNOWN` + `logger.error`
+- **BUSYOUT** = "все внешние линии заняты" (confirmed by Unitalk docs)
+### Test Results
+- 1208 passed, 0 failed
+- New: 2 BUSYOUT render, 1 FAIL/41 parametrize update, 1 BUSYOUT batch format, 1 BUSYOUT batch service, 1 BUSYOUT webhook skip, 1 BUSYOUT webhook log, 2 refresh mark_called skip (NOMONEY+BUSYOUT), 1 BUSYOUT template direct, 1 NOANSWER expanded text
+- Updated: 30+ render tests (dict→attribute), 4 CardFlags constructor tests, 2 template assertion updates, 1 batch service parametrize
+- Ruff clean, mypy clean (pre-existing Supabase RPC typing only)
+- Mutation analysis: 26 killed, 5 survived (3 fixed with new tests), 4 equivalent
+- Plan: `docs/plans/2026-03-30-phase61-audit-fixes.md`
+- Commits: 5a9bfc1..f7f3619 (9 commits)
