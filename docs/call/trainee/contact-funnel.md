@@ -385,7 +385,6 @@ DispositionService.apply_disposition()
       → contact_repo.move_to_trash() → DELETE + INSERT contacts_trash
   → если warm/hot (thinking/wants_program):
       → contact_repo.set_disposition() → status=warm/hot, disposition=..., assigned_to сохранить
-      → если wants_program → notify менеджера в топике
   → если перезвон (no_answer/busy/phone_off/unavailable/blocked):
       → contact_repo.set_disposition() → status=called, disposition=...
       → contact_repo.increment_streak() (кроме blocked)
@@ -417,18 +416,16 @@ class ContactStatus(StrEnum):
     IN_PROGRAM = "in_program"  # конечная стадия
 
 
-# Выбор девушки после ANSWER
-class AnswerDisposition(StrEnum):
+# Выбор девушки — один enum для ANSWER и не-ANSWER
+class Disposition(StrEnum):
+    # После ANSWER
     WANTS_PROGRAM = "wants_program"   # 🟢
     THINKING = "thinking"             # 💬
     REJECTED = "rejected"             # 👎 → мусор
     WRONG_GENDER = "wrong_gender"     # 👨 → мусор
     NOT_TALKED = "not_talked"         # 🔁
     NO_AUDIO = "no_audio"             # 🔇
-
-
-# Выбор девушки после не-ANSWER
-class NotReachedDisposition(StrEnum):
+    # После не-ANSWER
     NO_ANSWER = "no_answer"           # 🔔
     BUSY = "busy"                     # ☎️
     PHONE_OFF = "phone_off"           # 📴
@@ -438,9 +435,6 @@ class NotReachedDisposition(StrEnum):
     WRONG_NUMBER = "wrong_number"     # ❌ → мусор
 
 
-```
-
-```python
 # Причина мусора (contacts_trash)
 class TrashReason(StrEnum):
     REJECTED = "rejected"             # 👎 Не интересно
@@ -448,9 +442,46 @@ class TrashReason(StrEnum):
     DEAD_NUMBER = "dead_number"       # WRONG_PHONE автоматически
     NOT_EXISTS = "not_exists"         # 🚫 Номер не существует
     WRONG_NUMBER = "wrong_number"     # ❌ Неправильно набранный номер
+
+
+# Категории — frozenset-ы для бизнес-логики в сервисе
+ANSWER_DISPOSITIONS: frozenset[Disposition] = frozenset({
+    Disposition.WANTS_PROGRAM, Disposition.THINKING,
+    Disposition.REJECTED, Disposition.WRONG_GENDER,
+    Disposition.NOT_TALKED, Disposition.NO_AUDIO,
+})
+
+NOT_REACHED_DISPOSITIONS: frozenset[Disposition] = frozenset({
+    Disposition.NO_ANSWER, Disposition.BUSY,
+    Disposition.PHONE_OFF, Disposition.UNAVAILABLE,
+    Disposition.BLOCKED, Disposition.NOT_EXISTS, Disposition.WRONG_NUMBER,
+})
+
+TRASH_DISPOSITIONS: frozenset[Disposition] = frozenset({
+    Disposition.REJECTED, Disposition.WRONG_GENDER,
+    Disposition.NOT_EXISTS, Disposition.WRONG_NUMBER,
+})
+
+STREAK_DISPOSITIONS: frozenset[Disposition] = frozenset({
+    Disposition.NO_ANSWER, Disposition.BUSY,
+    Disposition.PHONE_OFF, Disposition.UNAVAILABLE,
+})
+
+HOT_DISPOSITIONS: frozenset[Disposition] = frozenset({Disposition.WANTS_PROGRAM})
+WARM_DISPOSITIONS: frozenset[Disposition] = frozenset({Disposition.THINKING})
 ```
 
-4 enum-а: `ContactStatus` (8), `AnswerDisposition` (6), `NotReachedDisposition` (7), `TrashReason` (5).
+3 enum-а: `ContactStatus` (8), `Disposition` (13), `TrashReason` (5).
+6 frozenset-ов для категорий — сервис проверяет `if disposition in TRASH_DISPOSITIONS` вместо if-цепочек.
+
+### Архитектурные решения (из ревью)
+
+- **`move_to_trash` — RPC в Postgres** (INSERT + DELETE атомарно в одной транзакции)
+- **`TraineeAction` — добавить `value: str | None`** для передачи disposition в callback
+- **`CardFlags` — добавить `disposition_type` и `selected_disposition`** для рендера кнопок
+- **Уведомление менеджера при 🟢 — НЕ нужно.** Только логирование (info + error при mismatch)
+- **`contacts_trash` — лог/история**, номер не уникальный, может повторяться
+- **`reconcile_and_release` — менять не надо**, `get_assigned_ids` берёт только `assigned`, контакты `hot`/`warm` не тронет
 
 ### Таблица `contacts` — новые колонки
 
