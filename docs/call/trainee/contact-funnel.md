@@ -460,7 +460,6 @@ class TrashReason(StrEnum):
 | `trash_reason` | `text NOT NULL` | Причина (`TrashReason`) |
 | `trashed_at` | `timestamptz DEFAULT now()` | Когда выкинули |
 | `trashed_by` | `bigint` | telegram_id девушки (или NULL = автоматически) |
-| `original_contact_id` | `bigint` | ID из `contacts` (для истории) |
 | `last_call_status` | `text` | Что вернул Unitalk |
 | `disposition` | `text` | Что выбрала девушка |
 
