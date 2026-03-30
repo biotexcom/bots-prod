@@ -265,7 +265,6 @@ def create_card_router() -> Router:
             logger.warning(
                 "call_lost",
                 contact_id=contact_id,
-                phone=phone,
             )
 
         # Re-render card

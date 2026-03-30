@@ -2,6 +2,7 @@
 
 import hmac
 
+import httpx
 import structlog
 from aiogram import Bot
 from dishka.integrations.fastapi import DishkaRoute, FromDishka
@@ -102,7 +103,7 @@ async def handle_call_end(
             seconds_talk=payload.call.seconds_talk,
             cause=cause,
         )
-    except Exception:
+    except (ConnectionError, TimeoutError):
         logger.exception(
             "webhook_store_failed",
             telegram_id=telegram_id,
@@ -121,7 +122,7 @@ async def handle_call_end(
     if payload.call.state != "NOMONEY":
         try:
             await call_marker.mark_called(contact_id, payload.call.state)
-        except Exception:
+        except (ConnectionError, TimeoutError, httpx.ConnectError, httpx.TimeoutException):
             logger.exception(
                 "webhook_mark_called_failed",
                 contact_id=contact_id,
