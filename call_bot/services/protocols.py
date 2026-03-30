@@ -60,6 +60,21 @@ class CardDataFetcher(Protocol):
 
 
 @runtime_checkable
+class DispositionApplier(Protocol):
+    """Disposition handler — apply disposition after call result."""
+
+    async def apply_disposition(
+        self,
+        contact_id: int,
+        disposition: str,
+        telegram_id: int,
+        unitalk_state: str,
+        seconds_talk: int,
+        cause: int | None,
+    ) -> None: ...
+
+
+@runtime_checkable
 class PassportRecognizer(Protocol):
     """OCR pipeline — recognize passport photo."""
 
