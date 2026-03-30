@@ -42,6 +42,14 @@ Phase 57 (Bugfix NOMONEY) complete. Commit: db54603. Plan: `docs/plans/2026-03-2
 Phase 58 (SIP Cause Codes) complete. Commits: 79399d9..89bfba4. Plan: `docs/plans/2026-03-29-phase58-sip-cause-codes.md`.
 Phase 59 (Call Refresh 🔄) complete. Commits: 72dee2e..378ec3a. Plan: `docs/plans/2026-03-29-phase59-call-refresh.md`.
 Phase 60 (Batch Distribution) complete. Commits: 515f73d..efc9034. Plan: `docs/plans/2026-03-30-phase60-batch-distribution.md`.
+### Phase 61: Audit Fixes (Phase 60)
+Исправления из аудита Phase 60. Без новой бизнес-логики.
+**Что делаем:**
+- `mark_called_batch` → Postgres RPC функция `call_bot.mark_called_batch(p_ids bigint[], p_statuses text[])` — 1 запрос вместо 10. Миграция test + prod. Обновить repo метод, протокол
+- `_DEFAULT_STATE = ContactState()` — shared default в `batch_service.py` вместо создания в цикле
+- Удалить мёртвый код `manager_index is None` в `batch.py:52-55` — middleware гарантирует что trainee активна
+- `CardFlags` + `BatchFlags` TypedDict → `@dataclass(frozen=True, slots=True)` в `call_bot/models/render_flags.py`. Переписать `format_card_text()` (создавать dataclass в каждой ветке вместо мутации dict). Заменить `flags.get("key")` / `flags["key"]` → `flags.key`
+**Rules sync:** `project-structure.md` (render_flags.py)
 ## visa_bot — phases
 Спеки: `docs/visa/`. Архитектура: `docs/visa/architecture.md`. БД: `docs/visa/database.md`.
 Каждая фаза: plan + TDD + /lint + /test + /test-quality + /audit + /commit + /progress. /clear между фазами.
