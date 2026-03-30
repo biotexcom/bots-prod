@@ -8,11 +8,13 @@ from call_bot.repositories.protocols import (
     ContactBatchReader,
     ContactBulkWriter,
     ContactByIdReader,
+    ContactDispositionWriter,
     ContactPhoneChecker,
 )
 from call_bot.services.batch_service import BatchService
+from call_bot.services.disposition_service import DispositionService
 from call_bot.services.import_service import ImportService
-from call_bot.services.protocols import BatchFetcher, CsvImporter
+from call_bot.services.protocols import BatchFetcher, CsvImporter, DispositionApplier
 from libs.providers import get_libs_providers
 from libs.repositories.manager_repo import ManagerRepository
 from libs.repositories.protocols import (
@@ -46,6 +48,7 @@ class TestGetAllProviders:
         from call_bot.providers.call_state import CallStateProvider
         from call_bot.providers.contact import ContactProvider
         from call_bot.providers.dev_load import DevLoadProvider
+        from call_bot.providers.disposition import DispositionProvider
         from call_bot.providers.import_ import ImportProvider
         from call_bot.providers.ocr import OcrProvider
         from call_bot.providers.storage import StorageProvider
@@ -60,6 +63,7 @@ class TestGetAllProviders:
             BatchProvider,
             CallStateProvider,
             DevLoadProvider,
+            DispositionProvider,
             ImportProvider,
             OcrProvider,
             StorageProvider,
@@ -161,4 +165,25 @@ class TestProviderResolution:
         async with container() as request:
             reader = await request.get(ManagerListReader)
             assert isinstance(reader, ManagerRepository)
+        await container.close()
+
+    async def test_provides_contact_disposition_writer_protocol(self) -> None:
+        container = make_async_container(*get_libs_providers(), *get_all_providers())
+        async with container() as request:
+            writer = await request.get(ContactDispositionWriter)
+            assert isinstance(writer, ContactRepository)
+        await container.close()
+
+    async def test_provides_disposition_service(self) -> None:
+        container = make_async_container(*get_libs_providers(), *get_all_providers())
+        async with container() as request:
+            service = await request.get(DispositionService)
+            assert isinstance(service, DispositionService)
+        await container.close()
+
+    async def test_provides_disposition_applier_protocol(self) -> None:
+        container = make_async_container(*get_libs_providers(), *get_all_providers())
+        async with container() as request:
+            applier = await request.get(DispositionApplier)
+            assert isinstance(applier, DispositionService)
         await container.close()
