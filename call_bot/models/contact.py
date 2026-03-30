@@ -4,7 +4,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict
 
-from call_bot.models.enums import CesareanCount, Disposition
+from call_bot.models.enums import CesareanCount, ContactStatus, Disposition
 
 
 class Contact(BaseModel):
@@ -27,7 +27,7 @@ class Contact(BaseModel):
     cesarean_count: CesareanCount | None = None
     blood_type: str | None = None
     source: str | None = None
-    status: str = "new"
+    status: ContactStatus = ContactStatus.NEW
     assigned_to: int | None = None
     assigned_at: datetime | None = None
     last_call_status: str | None = None
