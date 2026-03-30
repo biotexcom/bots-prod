@@ -10,6 +10,7 @@ from call_bot.features.trainee.callbacks import TraineeAction
 from call_bot.features.trainee.templates import OnboardingTemplates
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
+from call_bot.services.protocols import BatchFetcher
 
 logger = structlog.get_logger(__name__)
 
@@ -24,9 +25,13 @@ def create_start_router() -> Router:
         message: Message,
         session: FromDishka[RedisTraineeSession],
         call_state: FromDishka[RedisCallState],
+        batch_service: FromDishka[BatchFetcher],
     ) -> None:
         assert message.from_user is not None
         telegram_id = message.from_user.id
+
+        # Reconcile: mark called contacts from Redis, release rest to pool
+        await batch_service.reconcile_and_release(telegram_id)
 
         # Partial reset — keep last_contact_id for batch resume
         await session.reset_keep_cursor(telegram_id)

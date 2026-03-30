@@ -50,7 +50,7 @@ class TestOnNewBatch:
         batch_service.get_batch.side_effect = BatchExhaustedError()
 
         with pytest.raises(BatchExhaustedError):
-            await batch_service.get_batch(last_contact_id=100)
+            await batch_service.get_batch(telegram_id=100, last_contact_id=100)
 
     async def test_saves_new_batch(self) -> None:
         session = AsyncMock()
@@ -71,10 +71,16 @@ class TestOnNewBatch:
         batch_service = AsyncMock()
         batch_service.get_batch.return_value = contacts
 
-        result = await batch_service.get_batch(last_contact_id=50)
+        telegram_id = 200
+        result = await batch_service.get_batch(
+            telegram_id=telegram_id, last_contact_id=50,
+        )
         batch = [c.id for c in result]
         assert len(batch) == 10
         assert batch[0] == 51
+        batch_service.get_batch.assert_awaited_once_with(
+            telegram_id=telegram_id, last_contact_id=50,
+        )
 
 
 class TestGetBatchStates:

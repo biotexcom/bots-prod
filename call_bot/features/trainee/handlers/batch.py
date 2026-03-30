@@ -58,7 +58,9 @@ def create_batch_router() -> Router:
             )
 
         try:
-            contacts = await batch_service.get_batch(last_contact_id=last_id)
+            contacts = await batch_service.get_batch(
+                telegram_id=telegram_id, last_contact_id=last_id,
+            )
         except BatchExhaustedError:
             msg_id = await session.get_msg_id(telegram_id)
             if msg_id is not None:
@@ -118,7 +120,9 @@ def create_batch_router() -> Router:
 
         last_id = await session.get_last_contact_id(telegram_id)
         try:
-            contacts = await batch_service.get_batch(last_contact_id=last_id)
+            contacts = await batch_service.get_batch(
+                telegram_id=telegram_id, last_contact_id=last_id,
+            )
         except BatchExhaustedError:
             await callback.answer(
                 BatchListTemplates.batch_empty(), show_alert=True,
