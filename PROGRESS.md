@@ -7,7 +7,9 @@
 
 *(Phases 43–47 archived — see git history: 4e54e9c, 7f8f73c, 2d97f46, 626b5ea, b08c7e7)*
 
-## Phase 48: Monorepo Preparation (816a8c6)
+*(Phases 48–52 archived — see git history: 816a8c6, bcdfe6b, 7044755)*
+
+## Phase V1: visa_bot Foundation (56d48f4..005af0d)
 **Date:** 2026-03-22
 **Goal:** Prepare call_bot for coexistence with visa_bot — namespace all identifiers so a second domain can be added without conflicts.
 ### Changed Files
@@ -419,3 +421,80 @@ Removed `can_return` and `no_return_reason` from `girls` table — duplicated wi
 - Updated: 5 render tests (NOMONEY/SIP_NOT_FOUND flipped), 1 scenario test (SIP_NOT_FOUND shows call)
 - Ruff clean, mypy clean (3 pre-existing), complexity A (3.5)
 - Commits: 72dee2e..378ec3a
+
+## Phase 60: Batch Distribution (515f73d..efc9034)
+**Date:** 2026-03-30
+**Goal:** Atomic contact assignment via `FOR UPDATE SKIP LOCKED` — no cross-trainee overlap. Status lifecycle in DB (`new` → `assigned` → `called`). NOMONEY treated as system error (not called, blue button).
+### SQL Migration
+`db/migrations/call_bot/013_batch_distribution.sql` + `supabase/migrations/20260330111717_batch_distribution.sql`:
+- 3 columns: `assigned_to bigint`, `assigned_at timestamptz`, `last_call_status text`
+- CHECK constraint: `status IN ('new', 'assigned', 'called')` (removed `not_reached`)
+- Partial index: `idx_contacts_assigned_to ON (assigned_to) WHERE status = 'assigned'`
+- Composite index: `idx_contacts_status_id ON (status, id)`
+- RPC function: `call_bot.assign_batch(p_telegram_id, p_count, p_after_id)` — `FOR UPDATE SKIP LOCKED` + `SET search_path = call_bot, public`
+Applied to both test (`plpqbgemyfpusdkcttjp`) and prod (`fwpjgiqcytjurpjjhdzx`) via `supabase db push --linked`
+### Created Files
+| File | Purpose |
+|------|---------|
+| `db/migrations/call_bot/013_batch_distribution.sql` | SQL migration (documentation copy) |
+| `supabase/migrations/20260330111717_batch_distribution.sql` | Supabase CLI migration (applied) |
+| `docs/plans/2026-03-30-phase60-batch-distribution.md` | Implementation plan — 10 tasks |
+| `tests/call_bot/features/trainee/test_start_handler.py` | /start handler tests (reconcile_and_release) |
+| `tests/call_bot/features/trainee/test_card_refresh.py` | Refresh handler tests (mark_called + NOMONEY skip) |
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `call_bot/models/enums.py` | Added `ContactStatus(StrEnum)`: NEW, ASSIGNED, CALLED |
+| `call_bot/models/contact.py` | Added `assigned_to: int \| None`, `assigned_at: datetime \| None`, `last_call_status: str \| None` |
+| `call_bot/repositories/contact_repo.py` | Added `assign_batch(telegram_id, count, after_id)` via RPC, `mark_called(contact_id, status)`, `mark_called_batch(updates)`, `get_assigned_ids(telegram_id)`, `release_assigned(telegram_id)`. Removed `get_batch_after()` |
+| `call_bot/repositories/protocols.py` | Updated `ContactBatchReader` (assign_batch replaces get_batch_after). Added `ContactCallMarker` (mark_called + mark_called_batch), `ContactAssignmentFetcher` (get_assigned_ids), `ContactAssignmentReleaser` (release_assigned) |
+| `call_bot/services/batch_service.py` | Rewritten with 5 deps. `get_batch(telegram_id, last_contact_id)` calls RPC with wrap-around. `reconcile_and_release(telegram_id)`: get_batch_states (single hmget) → mark_called_batch (exclude NOMONEY) + release_assigned (parallel via TaskGroup). `calc_start_position()` kept |
+| `call_bot/services/protocols.py` | `BatchFetcher`: added `telegram_id` to `get_batch`, added `reconcile_and_release` |
+| `call_bot/providers/contact.py` | REQUEST: added 3 new protocols to AnyOf. APP: added `ContactCallMarker` alongside `ContactByIdReader` |
+| `call_bot/providers/batch.py` | 5 deps instead of 1 (reader, call_marker, assignment_releaser, assignment_fetcher, call_state) |
+| `call_bot/features/trainee/handlers/start.py` | Added `BatchFetcher` dep. Calls `reconcile_and_release(telegram_id)` before `reset_keep_cursor` |
+| `call_bot/features/trainee/handlers/batch.py` | `get_batch` calls now pass `telegram_id=telegram_id` |
+| `call_bot/features/trainee/handlers/card.py` | `on_call`: WRONG_PHONE → `mark_called("WRONG_PHONE")`. `on_refresh`: result found → `mark_called(contact_id, final.state)`, skip NOMONEY |
+| `call_bot/api/routes/unitalk.py` | Added `ContactCallMarker` dep. After `set_result` → `mark_called(contact_id, state)`, skip NOMONEY |
+| `call_bot/features/trainee/render.py` | `_is_processed()`: NOMONEY → False. `contact_button_style()`: NOMONEY → "primary" (blue) |
+| `call_bot/features/trainee/templates/contact_card.py` | BUSY icon: `📵` → `☎️` |
+| `tests/strategies.py` | `statuses`: `["new", "called", "not_reached"]` → `["new", "assigned", "called"]` |
+| `.claude/rules/database.md` | Added migration rules: Supabase CLI workflow, always test+prod, `SET search_path` |
+| `.claude/rules/development-plan.md` | Added rule: spec files = business logic, update after each phase |
+| `.claude/rules/handlers.md` | Added rules 17-20: reconcile, telegram_id, mark_called, NOMONEY skip |
+| `.claude/rules/project-structure.md` | Updated repo/service/provider/protocol descriptions |
+| `docs/call/system/sip-cause-codes.md` | Rewritten as business logic spec (called/processed/color for each result) |
+| `docs/call/trainee/batch-distribution.md` | Rewritten as business logic spec (implemented, not "planned") |
+| `docs/call/trainee/call.md` | Updated: mark_called flows, NOMONEY blue, BUSY ☎️ icon, batch distribution section |
+### How It Works
+**Batch assignment:**
+1. Trainee clicks "Понятно" / "Новый список"
+2. `BatchService.get_batch(telegram_id, last_contact_id)` → `assign_batch()` RPC
+3. Postgres: `SELECT ... WHERE status='new' AND id > after_id FOR UPDATE SKIP LOCKED` → `UPDATE SET status='assigned'`
+4. Two trainees simultaneously → each gets different 10 (SKIP LOCKED)
+5. `last_contact_id` saved in Redis for next batch cursor
+**Mark called:**
+- Webhook (non-NOMONEY): `mark_called(contact_id, state)` → `status=called` in DB
+- Refresh result (non-NOMONEY): same
+- WRONG_PHONE: `mark_called(contact_id, "WRONG_PHONE")`
+- NOMONEY/SIP errors: NOT mark_called → stays `assigned`, blue button
+**Reconcile on /start:**
+1. `get_assigned_ids(telegram_id)` from DB
+2. `get_batch_states(telegram_id, ids)` from Redis (single hmget)
+3. Contacts with results (except NOMONEY) → `mark_called_batch`
+4. `release_assigned(telegram_id)` → remaining back to `new`
+5. Steps 3+4 run in parallel via `asyncio.TaskGroup`
+### NOMONEY behavior change
+| Before Phase 60 | After Phase 60 |
+|-----------------|----------------|
+| Red button (danger) | **Blue button (primary)** |
+| processed = True | **processed = False** |
+| called = N/A | **called = False** (stays assigned) |
+NOMONEY = system error (no money on Unitalk account), not a contact result. Contact stays `assigned`, button stays blue, "Новый список" won't appear until trainee retries.
+### Test Results
+- 1269 passed, 0 failed
+- New: 12 repo DB tests, 12 batch service unit tests, 3 start handler, 9 refresh handler, 8 _is_processed, 5 webhook mark_called, card mark_called tests, 2 NOMONEY batch format
+- Updated: 20+ existing tests (provider DI, mock setup, smoke tests, template icons)
+- Ruff clean, mypy clean (pre-existing redis warning only)
+- Plan: `docs/plans/2026-03-30-phase60-batch-distribution.md`
+- Commits: 515f73d..efc9034 (9 commits)
