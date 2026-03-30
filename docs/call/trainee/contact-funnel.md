@@ -182,15 +182,38 @@ batch-distribution + contact-funnel вместе (19 статусов):
 | `archived` | автоматически | 5× подряд no_answer/busy/phone_off/unavailable | Нет | 60 дней → менеджер может вернуть |
 | `in_program` | менеджер | В программе | Нет | Навсегда |
 
+## Две таблицы в БД
+
+| Таблица | Что хранит | Статусы |
+|---------|-----------|---------|
+| `contacts` | Рабочие контакты | `new`, `assigned`, `called`, `wants_program`, `thinking`, `not_talked`, `no_audio`, `no_answer`, `busy`, `phone_off`, `unavailable`, `blocked`, `archived`, `in_program` |
+| `contacts_trash` | Мусор (навсегда) | `rejected`, `wrong_gender`, `dead_number`, `not_exists`, `wrong_number` |
+
+**Когда контакт попадает в мусор:**
+1. Удаляется из `contacts`
+2. Добавляется в `contacts_trash` с причиной (`trash_reason`), датой, `contact_id` исходного контакта
+3. `contacts_trash` хранит историю: phone, name, trash_reason, trashed_at, trashed_by (telegram_id девушки)
+
+**При загрузке новой CSV:**
+- Проверяем дубли только в `contacts` — мусор НЕ блокирует
+- Контакт с рекламы добавляется даже если его номер в `contacts_trash` (может другой человек, может передумала)
+
+**При загрузке обычной CSV (купленная база):**
+- Проверяем дубли в `contacts` И в `contacts_trash` — не добавляем если уже отработан
+- Менеджер выбирает при загрузке: "Проверять мусор?" (галочка, по умолчанию да)
+
 ## Категории в таблице контактов (вид менеджера)
 
-| Категория | Статусы | Описание |
-|-----------|---------|----------|
-| 🔵 Холодные | `new` + ожидающие таймер (`no_answer`, `busy`, `phone_off`, `unavailable`, `not_talked`, `no_audio`) | Пул. `new` выдаётся, остальные ждут таймер и вернутся в `new` |
-| 🟢 Потенциальные | `wants_program`, `thinking` | Заинтересованные, закреплены за девушкой |
-| ✅ В программе | `in_program` | Конечная стадия |
-| 📦 Архив | `archived`, `blocked` | Можно вернуть (60 дней / 30 дней) |
-| 🗑 Мусор | `rejected`, `wrong_gender`, `dead_number`, `not_exists`, `wrong_number` | Навсегда |
+Dashboard с цифрами по каждой категории:
+
+| Категория | Таблица | Статусы | Описание |
+|-----------|---------|---------|----------|
+| 🔵 Холодные | `contacts` | `new` + ожидающие таймер | Пул. `new` выдаётся, остальные ждут |
+| 🟡 Тёплые | `contacts` | `thinking` | Думают, закреплены за девушкой |
+| 🟢 Горячие | `contacts` | `wants_program` | Хотят в программу! |
+| ✅ В программе | `contacts` | `in_program` | Конечная стадия |
+| 📦 Архив | `contacts` | `archived`, `blocked` | Можно вернуть |
+| 🗑 Мусор | `contacts_trash` | `rejected`, `wrong_gender`, `dead_number`, `not_exists`, `wrong_number` | Отдельная таблица, навсегда |
 
 ## Возврат в пул
 
