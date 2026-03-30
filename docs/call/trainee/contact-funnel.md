@@ -223,7 +223,30 @@ Dashboard с цифрами по каждой категории:
 | `blocked` | 30 дней | → `new` (автоматически) |
 | `archived` | 60 дней | → `new` (автоматически) |
 
-Реализация: cron раз в день. Менеджер не участвует — всё автоматически. Если после возврата опять 5× не дозвонились — снова `archived` на 60 дней.
+Реализация: **ленивая проверка в `assign_batch()` RPC** — без cron. Postgres сам фильтрует "созревшие" контакты при выдаче batch:
+
+```sql
+-- Обновлённая RPC функция assign_batch
+WHERE id > p_after_id
+AND (
+    -- Обычные new
+    status = 'new'
+    -- Не дозвонились: вернуть через 3 дня
+    OR (disposition IN ('no_answer','busy','phone_off','unavailable')
+        AND disposition_at < now() - interval '3 days')
+    -- Не поговорили: вернуть через 1 день
+    OR (disposition IN ('not_talked','no_audio')
+        AND disposition_at < now() - interval '1 day')
+    -- Заблокирован: вернуть через 30 дней
+    OR (status = 'blocked'
+        AND disposition_at < now() - interval '30 days')
+    -- Архив: вернуть через 60 дней
+    OR (status = 'archived'
+        AND disposition_at < now() - interval '60 days')
+)
+```
+
+Менеджер не участвует — всё автоматически. Контакт "возвращается" в пул в момент когда кто-то запрашивает batch. Если `disposition_at` = NULL (новый контакт) — сравнение вернёт NULL → строка не попадёт через OR с датой, но попадёт через `status = 'new'`. Если после возврата опять 5× не дозвонились — снова `archived` на 60 дней.
 
 ## Счётчик попыток
 
