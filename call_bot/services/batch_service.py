@@ -8,7 +8,7 @@ from call_bot.common.constants import BATCH_SIZE
 from call_bot.errors import BatchExhaustedError, CallError
 from call_bot.models.call_state import ContactState
 from call_bot.models.contact import Contact
-from call_bot.models.enums import SYSTEM_ERRORS, CallResult
+from call_bot.models.enums import SYSTEM_ERRORS
 from call_bot.repositories.protocols import (
     ContactAssignmentFetcher,
     ContactAssignmentReleaser,
