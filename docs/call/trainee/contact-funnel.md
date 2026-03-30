@@ -323,6 +323,99 @@ Dashboard с цифрами по каждой категории:
 
 ---
 
+## Код — enums и БД
+
+### Enums (Python)
+
+```python
+# Механика обзвона — где контакт сейчас
+class ContactStatus(StrEnum):
+    NEW = "new"              # в пуле, можно выдать
+    ASSIGNED = "assigned"    # выдан девушке
+    CALLED = "called"        # обзвонён, ждёт disposition
+    WARM = "warm"            # закреплён за девушкой (thinking)
+    HOT = "hot"              # закреплён за девушкой (wants_program)
+    ARCHIVED = "archived"    # 5× не дозвонились, ждёт 60 дней
+    BLOCKED = "blocked"      # заблокирован оператором, ждёт 30 дней
+    IN_PROGRAM = "in_program"  # конечная стадия
+
+
+# Выбор девушки после ANSWER
+class AnswerDisposition(StrEnum):
+    WANTS_PROGRAM = "wants_program"   # 🟢
+    THINKING = "thinking"             # 💬
+    REJECTED = "rejected"             # 👎 → мусор
+    WRONG_GENDER = "wrong_gender"     # 👨 → мусор
+    NOT_TALKED = "not_talked"         # 🔁
+    NO_AUDIO = "no_audio"             # 🔇
+
+
+# Выбор девушки после не-ANSWER
+class NotReachedDisposition(StrEnum):
+    NO_ANSWER = "no_answer"           # 🔔
+    BUSY = "busy"                     # ☎️
+    PHONE_OFF = "phone_off"           # 📴
+    UNAVAILABLE = "unavailable"       # ⏳
+    BLOCKED = "blocked"               # 🔒
+    NOT_EXISTS = "not_exists"         # 🚫 → мусор
+    WRONG_NUMBER = "wrong_number"     # ❌ → мусор
+
+
+# Причина мусора (contacts_trash)
+class TrashReason(StrEnum):
+    REJECTED = "rejected"
+    WRONG_GENDER = "wrong_gender"
+    DEAD_NUMBER = "dead_number"       # WRONG_PHONE автоматически
+    NOT_EXISTS = "not_exists"
+    WRONG_NUMBER = "wrong_number"
+```
+
+### Таблица `contacts` — новые колонки
+
+| Колонка | Тип | Зачем |
+|---------|-----|-------|
+| `disposition` | `text` | Последний выбор девушки (`wants_program`, `no_answer`, ...). Не перезаписывается при возврате в пул |
+| `disposition_at` | `timestamptz` | Когда выбрала disposition |
+| `disposition_by` | `bigint` | telegram_id девушки которая выбрала |
+| `noanswer_streak` | `int DEFAULT 0` | Счётчик недозвонов подряд |
+
+Существующие колонки **не меняются**:
+- `status` — расширяем CHECK: `new, assigned, called, warm, hot, archived, blocked, in_program`
+- `last_call_status` — что вернул Unitalk (для mismatch сравнения)
+- `assigned_to` — telegram_id девушки (для закрепления warm/hot)
+
+### Таблица `contacts_trash` — новая
+
+| Колонка | Тип | Зачем |
+|---------|-----|-------|
+| `id` | `bigint PK` | Авто |
+| `phone` | `text NOT NULL` | Телефон |
+| `name` | `text` | Имя |
+| `city` | `text` | Город |
+| `age` | `int` | Возраст |
+| `trash_reason` | `text NOT NULL` | Причина (`TrashReason`) |
+| `trashed_at` | `timestamptz DEFAULT now()` | Когда выкинули |
+| `trashed_by` | `bigint` | telegram_id девушки (или NULL = автоматически) |
+| `original_contact_id` | `bigint` | ID из `contacts` (для истории) |
+| `last_call_status` | `text` | Что вернул Unitalk |
+| `disposition` | `text` | Что выбрала девушка |
+
+### Как status и disposition работают вместе
+
+| Событие | status | disposition |
+|---------|--------|------------|
+| Загрузили CSV | `new` | NULL |
+| Выдали девушке | `assigned` | NULL |
+| Webhook пришёл | `called` | NULL (ждёт кнопку) |
+| Девушка: 🔔 Гудки | `called` → cron → `new` | `no_answer` |
+| Девушка: 🟢 Хочет | `hot` | `wants_program` |
+| Девушка: 💬 Думает | `warm` | `thinking` |
+| Девушка: 👎 Не интересно | DELETE → `contacts_trash` | — |
+| 5× no_answer | `archived` | `no_answer` (последний) |
+| Cron 60 дней | `archived` → `new` | `no_answer` (остаётся) |
+
+---
+
 ## TODO — будущие этапы (не реализуем сейчас)
 
 1. **Google Sheets** — лог всех звонков, sync из БД каждые 5 мин (спек: `call-status-sheets.md`)
