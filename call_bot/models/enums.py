@@ -2,7 +2,7 @@
 
 from enum import IntEnum, StrEnum
 
-__all__ = ["BloodType", "CallResult", "CesareanCount", "City", "SipCause"]
+__all__ = ["BloodType", "CallResult", "CesareanCount", "City", "ContactStatus", "SipCause"]
 
 
 class SipCause(IntEnum):
@@ -66,6 +66,14 @@ class City(StrEnum):
     FERGANA = "Farg'ona"  # Русский: Ферганская
     KHOREZM = "Xorazm"  # Русский: Хорезмская
     KARAKALPAKSTAN = "Qoraqalpog'iston"  # Русский: Каракалпакстан
+
+
+class ContactStatus(StrEnum):
+    """Contact distribution status."""
+
+    NEW = "new"
+    ASSIGNED = "assigned"
+    CALLED = "called"
 
 
 class CesareanCount(StrEnum):

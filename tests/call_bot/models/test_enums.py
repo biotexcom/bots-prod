@@ -2,7 +2,14 @@
 
 import pytest
 
-from call_bot.models.enums import BloodType, CallResult, CesareanCount, City, SipCause
+from call_bot.models.enums import (
+    BloodType,
+    CallResult,
+    CesareanCount,
+    City,
+    ContactStatus,
+    SipCause,
+)
 
 
 class TestCallResult:
@@ -90,6 +97,24 @@ class TestCity:
 
     def test_karakalpakstan(self) -> None:
         assert City.KARAKALPAKSTAN.value == "Qoraqalpog'iston"
+
+
+class TestContactStatus:
+    def test_values(self) -> None:
+        assert ContactStatus.NEW == "new"
+        assert ContactStatus.ASSIGNED == "assigned"
+        assert ContactStatus.CALLED == "called"
+        assert len(ContactStatus) == 3
+
+    def test_is_str(self) -> None:
+        assert isinstance(ContactStatus.NEW, str)
+
+    def test_from_string(self) -> None:
+        assert ContactStatus("assigned") is ContactStatus.ASSIGNED
+
+    def test_invalid_raises(self) -> None:
+        with pytest.raises(ValueError, match="invalid"):
+            ContactStatus("invalid")
 
 
 class TestCesareanCount:

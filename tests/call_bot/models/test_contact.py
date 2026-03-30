@@ -75,6 +75,27 @@ class TestContactCreation:
         assert contact.cesarean_count is None
         assert contact.blood_type is None
         assert contact.source is None
+        assert contact.assigned_to is None
+        assert contact.assigned_at is None
+        assert contact.last_call_status is None
+
+
+class TestContactAssignmentFields:
+    def test_assigned_fields_with_values(self) -> None:
+        """Contact accepts assignment fields."""
+        contact = _make_contact(
+            assigned_to=123456789,
+            assigned_at=_NOW,
+            last_call_status="ANSWER",
+        )
+        assert contact.assigned_to == 123456789
+        assert contact.assigned_at == _NOW
+        assert contact.last_call_status == "ANSWER"
+
+    def test_assigned_at_parses_iso_string(self) -> None:
+        """assigned_at parses ISO datetime strings from Supabase."""
+        contact = _make_contact(assigned_at="2026-01-15T12:00:00+00:00")
+        assert contact.assigned_at == _NOW
 
 
 class TestContactFrozen:

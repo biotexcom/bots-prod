@@ -34,7 +34,7 @@ blood_types = (
 sources = (
     st.sampled_from(["manual", "facebook", "whatsapp", "recommendation"]) | st.none()
 )
-statuses = st.sampled_from(["new", "called", "not_reached"])
+statuses = st.sampled_from(["new", "assigned", "called"])
 
 # Manager field strategies
 telegram_ids = st.integers(min_value=1, max_value=2**63 - 1)

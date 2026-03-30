@@ -28,5 +28,8 @@ class Contact(BaseModel):
     blood_type: str | None = None
     source: str | None = None
     status: str = "new"
+    assigned_to: int | None = None
+    assigned_at: datetime | None = None
+    last_call_status: str | None = None
     created_at: datetime
     updated_at: datetime
