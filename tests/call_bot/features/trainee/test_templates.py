@@ -277,7 +277,7 @@ class TestCallResultTextComposite:
         text = ContactCardTemplates.call_result_text(
             unitalk_state="BUSY", seconds_talk=0, cause=17,
         )
-        assert "📵" in text
+        assert "☎️" in text
         assert "Занято" in text
 
     def test_fail_41(self) -> None:
@@ -333,7 +333,7 @@ class TestIconChanges:
 
     def test_call_result_busy_uses_muted_icon(self) -> None:
         text = ContactCardTemplates.call_result_busy()
-        assert "📵" in text
+        assert "☎️" in text
 
 
 class TestRefreshTemplates:
