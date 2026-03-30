@@ -44,7 +44,8 @@ def create_disposition_router() -> Router:
             data = await card_fetcher.get_card_data(telegram_id, contact_id)
         except ContactNotFoundError:
             await callback.answer(
-                ContactCardTemplates.contact_not_found(), show_alert=True,
+                ContactCardTemplates.contact_not_found(),
+                show_alert=True,
             )
             return
 

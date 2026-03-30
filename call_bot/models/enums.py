@@ -145,38 +145,46 @@ class TrashReason(StrEnum):
     WRONG_NUMBER = "wrong_number"
 
 
-ANSWER_DISPOSITIONS: frozenset[Disposition] = frozenset({
-    Disposition.WANTS_PROGRAM,
-    Disposition.THINKING,
-    Disposition.REJECTED,
-    Disposition.WRONG_GENDER,
-    Disposition.NOT_TALKED,
-    Disposition.NO_AUDIO,
-})
+ANSWER_DISPOSITIONS: frozenset[Disposition] = frozenset(
+    {
+        Disposition.WANTS_PROGRAM,
+        Disposition.THINKING,
+        Disposition.REJECTED,
+        Disposition.WRONG_GENDER,
+        Disposition.NOT_TALKED,
+        Disposition.NO_AUDIO,
+    }
+)
 
-NOT_REACHED_DISPOSITIONS: frozenset[Disposition] = frozenset({
-    Disposition.NO_ANSWER,
-    Disposition.BUSY,
-    Disposition.PHONE_OFF,
-    Disposition.UNAVAILABLE,
-    Disposition.BLOCKED,
-    Disposition.NOT_EXISTS,
-    Disposition.WRONG_NUMBER,
-})
+NOT_REACHED_DISPOSITIONS: frozenset[Disposition] = frozenset(
+    {
+        Disposition.NO_ANSWER,
+        Disposition.BUSY,
+        Disposition.PHONE_OFF,
+        Disposition.UNAVAILABLE,
+        Disposition.BLOCKED,
+        Disposition.NOT_EXISTS,
+        Disposition.WRONG_NUMBER,
+    }
+)
 
-TRASH_DISPOSITIONS: frozenset[Disposition] = frozenset({
-    Disposition.REJECTED,
-    Disposition.WRONG_GENDER,
-    Disposition.NOT_EXISTS,
-    Disposition.WRONG_NUMBER,
-})
+TRASH_DISPOSITIONS: frozenset[Disposition] = frozenset(
+    {
+        Disposition.REJECTED,
+        Disposition.WRONG_GENDER,
+        Disposition.NOT_EXISTS,
+        Disposition.WRONG_NUMBER,
+    }
+)
 
-STREAK_DISPOSITIONS: frozenset[Disposition] = frozenset({
-    Disposition.NO_ANSWER,
-    Disposition.BUSY,
-    Disposition.PHONE_OFF,
-    Disposition.UNAVAILABLE,
-})
+STREAK_DISPOSITIONS: frozenset[Disposition] = frozenset(
+    {
+        Disposition.NO_ANSWER,
+        Disposition.BUSY,
+        Disposition.PHONE_OFF,
+        Disposition.UNAVAILABLE,
+    }
+)
 
 HOT_DISPOSITIONS: frozenset[Disposition] = frozenset({Disposition.WANTS_PROGRAM})
 

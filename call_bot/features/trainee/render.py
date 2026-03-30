@@ -193,24 +193,33 @@ def build_disposition_keyboard(
     """Build disposition button keyboard (one button per row)."""
     buttons = _ANSWER_BUTTONS if disposition_type == "answer" else _NOT_REACHED_BUTTONS
     rows = [
-        [InlineKeyboardButton(
-            text=text_fn(),
-            callback_data=TraineeAction(
-                action="disposition", contact_id=contact_id, value=disp,
-            ).pack(),
-        )]
+        [
+            InlineKeyboardButton(
+                text=text_fn(),
+                callback_data=TraineeAction(
+                    action="disposition",
+                    contact_id=contact_id,
+                    value=disp,
+                ).pack(),
+            )
+        ]
         for disp, text_fn in buttons
     ]
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def _is_processed(state: ContactState, disposition: str | None = None) -> bool:
-    """Contact is processed when no more calls will be made."""
+def _is_processed(state: ContactState) -> bool:
+    """Contact is processed when no more calls will be made.
+
+    Disposition enforcement happens at the card level (◀️ hidden until
+    disposition selected). By the time trainee returns to the batch list,
+    the contact already has a disposition. No need to check it here.
+    """
     if state.before_call_error == CallError.WRONG_PHONE:
         return True
     if state.result is None:
         return False
-    return disposition is not None
+    return state.result not in SYSTEM_ERRORS
 
 
 def contact_button_style(state: ContactState) -> str:
@@ -232,15 +241,10 @@ def contact_button_style(state: ContactState) -> str:
 def format_batch_text(
     batch: list[int],
     states: dict[int, ContactState],
-    dispositions: dict[int, str | None] | None = None,
 ) -> tuple[str, BatchFlags]:
     """Build batch list header text and flags."""
     processed = sum(
-        1 for cid in batch
-        if _is_processed(
-            states.get(cid, _DEFAULT_STATE),
-            (dispositions or {}).get(cid),
-        )
+        1 for cid in batch if _is_processed(states.get(cid, _DEFAULT_STATE))
     )
     all_processed = processed == len(batch)
 
@@ -366,14 +370,13 @@ async def render_batch_list(
     states: dict[int, ContactState],
     msg_id: int,
     session: RedisTraineeSession,
-    dispositions: dict[int, str | None] | None = None,
 ) -> None:
     """Render batch list. Requires pre-fetched data."""
     if not batch:
         text = BatchListTemplates.batch_empty()
         kb = InlineKeyboardMarkup(inline_keyboard=[])
     else:
-        text, flags = format_batch_text(batch, states, dispositions)
+        text, flags = format_batch_text(batch, states)
         kb = build_batch_keyboard(batch, states, flags.all_processed)
 
     await _edit_or_send(bot, telegram_id, msg_id, text, kb, session)
