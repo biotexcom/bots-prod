@@ -461,7 +461,6 @@ class TrashReason(StrEnum):
 | `trashed_at` | `timestamptz DEFAULT now()` | Когда выкинули |
 | `trashed_by` | `bigint` | telegram_id девушки (или NULL = автоматически) |
 | `last_call_status` | `text` | Что вернул Unitalk |
-| `disposition` | `text` | Что выбрала девушка |
 
 ### Как status и disposition работают вместе
 
