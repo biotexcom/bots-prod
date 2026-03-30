@@ -1,5 +1,7 @@
 """Trainee card/batch rendering — pure presentation functions."""
 
+from collections.abc import Callable
+
 import structlog
 from aiogram import Bot
 from aiogram.exceptions import TelegramBadRequest, TelegramNotFound
@@ -10,10 +12,11 @@ from call_bot.features.trainee.callbacks import TraineeAction
 from call_bot.features.trainee.templates import (
     BatchListTemplates,
     ContactCardTemplates,
+    DispositionTemplates,
 )
 from call_bot.models.call_state import ContactState
 from call_bot.models.card_data import CardData
-from call_bot.models.enums import SYSTEM_ERRORS, CallResult
+from call_bot.models.enums import SYSTEM_ERRORS, CallResult, Disposition
 from call_bot.models.render_flags import BatchFlags, CardFlags
 from call_bot.repositories.redis_session import RedisTraineeSession
 
@@ -48,6 +51,7 @@ def format_card_text(
     cesarean_count: str | None,
     blood_type: str | None,
     state: ContactState,
+    disposition: str | None = None,
 ) -> tuple[str, CardFlags]:
     """Build card text and UI flags from contact fields + call state."""
     card_text = ContactCardTemplates.contact_card(
@@ -64,13 +68,36 @@ def format_card_text(
 
     # DONE states (result is set)
     if state.result is not None:
+        result_text = ContactCardTemplates.call_result_text(
+            unitalk_state=state.result.value,
+            seconds_talk=state.seconds_talk,
+            cause=state.cause,  # type: ignore[arg-type]
+        )
+
+        # Disposition already selected → show selected + back
+        if disposition is not None:
+            return card_text, CardFlags(
+                has_result=True,
+                result_text=result_text,
+                selected_disposition=DispositionTemplates.selected_text(disposition),
+                show_back=True,
+            )
+
+        # Non-system result, no disposition yet → show disposition buttons
+        if state.result not in SYSTEM_ERRORS:
+            is_answer = state.result == CallResult.ANSWER
+            return card_text, CardFlags(
+                has_result=True,
+                result_text=result_text,
+                show_disposition=True,
+                disposition_type="answer" if is_answer else "not_reached",
+                show_back=False,
+            )
+
+        # System error — show call + back (existing behavior)
         return card_text, CardFlags(
             has_result=True,
-            result_text=ContactCardTemplates.call_result_text(
-                unitalk_state=state.result.value,
-                seconds_talk=state.seconds_talk,
-                cause=state.cause,  # type: ignore[arg-type]
-            ),
+            result_text=result_text,
             show_call=_show_call_after_result(state.result.value, state.cause),  # type: ignore[arg-type]
         )
 
@@ -98,6 +125,9 @@ def format_card_text(
 
 def build_card_keyboard(contact_id: int, flags: CardFlags) -> InlineKeyboardMarkup:
     """Build inline keyboard for contact card based on flags."""
+    if flags.show_disposition and flags.disposition_type:
+        return build_disposition_keyboard(contact_id, flags.disposition_type)
+
     rows: list[list[InlineKeyboardButton]] = []
 
     if flags.show_call:
@@ -135,13 +165,52 @@ def build_card_keyboard(contact_id: int, flags: CardFlags) -> InlineKeyboardMark
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def _is_processed(state: ContactState) -> bool:
+# Ordered button definitions per disposition type
+_ANSWER_BUTTONS: list[tuple[Disposition, Callable[[], str]]] = [
+    (Disposition.WANTS_PROGRAM, DispositionTemplates.btn_wants_program),
+    (Disposition.THINKING, DispositionTemplates.btn_thinking),
+    (Disposition.REJECTED, DispositionTemplates.btn_rejected),
+    (Disposition.WRONG_GENDER, DispositionTemplates.btn_wrong_gender),
+    (Disposition.NOT_TALKED, DispositionTemplates.btn_not_talked),
+    (Disposition.NO_AUDIO, DispositionTemplates.btn_no_audio),
+]
+
+_NOT_REACHED_BUTTONS: list[tuple[Disposition, Callable[[], str]]] = [
+    (Disposition.NO_ANSWER, DispositionTemplates.btn_no_answer),
+    (Disposition.BUSY, DispositionTemplates.btn_busy),
+    (Disposition.PHONE_OFF, DispositionTemplates.btn_phone_off),
+    (Disposition.UNAVAILABLE, DispositionTemplates.btn_unavailable),
+    (Disposition.BLOCKED, DispositionTemplates.btn_blocked),
+    (Disposition.NOT_EXISTS, DispositionTemplates.btn_not_exists),
+    (Disposition.WRONG_NUMBER, DispositionTemplates.btn_wrong_number),
+]
+
+
+def build_disposition_keyboard(
+    contact_id: int,
+    disposition_type: str,
+) -> InlineKeyboardMarkup:
+    """Build disposition button keyboard (one button per row)."""
+    buttons = _ANSWER_BUTTONS if disposition_type == "answer" else _NOT_REACHED_BUTTONS
+    rows = [
+        [InlineKeyboardButton(
+            text=text_fn(),
+            callback_data=TraineeAction(
+                action="disposition", contact_id=contact_id, value=disp,
+            ).pack(),
+        )]
+        for disp, text_fn in buttons
+    ]
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def _is_processed(state: ContactState, disposition: str | None = None) -> bool:
     """Contact is processed when no more calls will be made."""
     if state.before_call_error == CallError.WRONG_PHONE:
         return True
     if state.result is None:
         return False
-    return state.result not in SYSTEM_ERRORS
+    return disposition is not None
 
 
 def contact_button_style(state: ContactState) -> str:
@@ -163,10 +232,15 @@ def contact_button_style(state: ContactState) -> str:
 def format_batch_text(
     batch: list[int],
     states: dict[int, ContactState],
+    dispositions: dict[int, str | None] | None = None,
 ) -> tuple[str, BatchFlags]:
     """Build batch list header text and flags."""
     processed = sum(
-        1 for cid in batch if _is_processed(states.get(cid, _DEFAULT_STATE))
+        1 for cid in batch
+        if _is_processed(
+            states.get(cid, _DEFAULT_STATE),
+            (dispositions or {}).get(cid),
+        )
     )
     all_processed = processed == len(batch)
 
@@ -269,6 +343,7 @@ async def render_card(
         ),
         blood_type=data.contact.blood_type,
         state=data.call_state,
+        disposition=data.contact.disposition,
     )
 
     parts = [text]
@@ -276,6 +351,8 @@ async def render_card(
         parts.append(flags.calling_text)
     if flags.result_text:
         parts.append(flags.result_text)
+    if flags.selected_disposition:
+        parts.append(flags.selected_disposition)
     full_text = "\n\n".join(parts)
 
     kb = build_card_keyboard(data.contact.id, flags)
@@ -289,13 +366,14 @@ async def render_batch_list(
     states: dict[int, ContactState],
     msg_id: int,
     session: RedisTraineeSession,
+    dispositions: dict[int, str | None] | None = None,
 ) -> None:
     """Render batch list. Requires pre-fetched data."""
     if not batch:
         text = BatchListTemplates.batch_empty()
         kb = InlineKeyboardMarkup(inline_keyboard=[])
     else:
-        text, flags = format_batch_text(batch, states)
+        text, flags = format_batch_text(batch, states, dispositions)
         kb = build_batch_keyboard(batch, states, flags.all_processed)
 
     await _edit_or_send(bot, telegram_id, msg_id, text, kb, session)

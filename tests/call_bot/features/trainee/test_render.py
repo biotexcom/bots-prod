@@ -151,20 +151,21 @@ class TestFormatCardText:
         assert flags.has_result is True
         assert flags.show_call is True
 
-    def test_result_unknown_shows_call_button(self) -> None:
+    def test_result_unknown_shows_disposition(self) -> None:
         _, flags = format_card_text(
             **_default_card_kwargs(),
             state=ContactState(result=CallResult.UNKNOWN, cause=99),
         )
         assert flags.has_result is True
-        assert flags.show_call is True
+        assert flags.show_disposition is True
 
-    def test_result_answer_no_call_button(self) -> None:
+    def test_result_answer_shows_disposition(self) -> None:
         _, flags = format_card_text(
             **_default_card_kwargs(),
             state=ContactState(result=CallResult.ANSWER, seconds_talk=10, cause=16),
         )
         assert flags.has_result is True
+        assert flags.show_disposition is True
         assert flags.show_call is False
 
 
@@ -241,14 +242,25 @@ class TestFormatBatchText:
         assert flags.count == 3
         assert flags.all_processed is False
 
-    def test_all_processed(self) -> None:
+    def test_all_processed_with_dispositions(self) -> None:
+        batch = [1, 2]
+        states = {
+            1: ContactState(result=CallResult.ANSWER),
+            2: ContactState(result=CallResult.NOANSWER),
+        }
+        dispositions = {1: "wants_program", 2: "no_answer"}
+        _, flags = format_batch_text(batch, states, dispositions)
+        assert flags.all_processed is True
+
+    def test_not_all_processed_without_dispositions(self) -> None:
+        """Results without dispositions are not counted as processed."""
         batch = [1, 2]
         states = {
             1: ContactState(result=CallResult.ANSWER),
             2: ContactState(result=CallResult.NOANSWER),
         }
         _, flags = format_batch_text(batch, states)
-        assert flags.all_processed is True
+        assert flags.all_processed is False
 
 
 # --- _edit_or_send ---
@@ -309,22 +321,21 @@ class TestEditOrSend:
 
 
 class TestFormatCardTextComposite:
-    """show_call flag determined by (state, cause) composite key."""
+    """show_call flag determined by (state, cause) composite key.
+
+    Non-system results now show disposition buttons instead of show_call.
+    System errors (NOMONEY, BUSYOUT) still use show_call.
+    """
 
     @pytest.mark.parametrize(
         ("result", "cause", "expected_show_call"),
         [
-            (CallResult.ANSWER, 16, False),
-            (CallResult.NOANSWER, 16, True),
-            (CallResult.BUSY, 17, True),
-            (CallResult.FAIL, 41, False),
-            (CallResult.FAIL, 1, False),
+            # System errors — show_call applies
             (CallResult.NOMONEY, 16, True),
             (CallResult.BUSYOUT, 16, True),
-            (CallResult.UNKNOWN, 99, True),
         ],
     )
-    def test_show_call_by_composite_key(
+    def test_show_call_system_errors(
         self,
         result: CallResult,
         cause: int,
@@ -344,6 +355,41 @@ class TestFormatCardTextComposite:
             state=state,
         )
         assert flags.show_call is expected_show_call
+        assert flags.show_disposition is False
+        assert flags.has_result is True
+
+    @pytest.mark.parametrize(
+        ("result", "cause"),
+        [
+            (CallResult.ANSWER, 16),
+            (CallResult.NOANSWER, 16),
+            (CallResult.BUSY, 17),
+            (CallResult.FAIL, 41),
+            (CallResult.FAIL, 1),
+            (CallResult.UNKNOWN, 99),
+        ],
+    )
+    def test_non_system_results_show_disposition(
+        self,
+        result: CallResult,
+        cause: int,
+    ) -> None:
+        """Non-system results show disposition buttons, not call button."""
+        state = ContactState(result=result, seconds_talk=0, cause=cause)
+        _, flags = format_card_text(
+            phone="+79991234567",
+            name=None,
+            city=None,
+            age=None,
+            height=None,
+            weight=None,
+            children_count=None,
+            cesarean_count=None,
+            blood_type=None,
+            state=state,
+        )
+        assert flags.show_disposition is True
+        assert flags.show_call is False
         assert flags.has_result is True
 
 
@@ -440,7 +486,8 @@ class TestShowCallChanges:
         )
         assert flags.show_call is True
 
-    def test_fail_1_still_no_call_button(self) -> None:
+    def test_fail_1_shows_disposition_not_call(self) -> None:
+        """FAIL/1 is non-system → shows disposition buttons, not call button."""
         state = ContactState(result=CallResult.FAIL, cause=1)
         _, flags = format_card_text(
             phone="+79991234567",
@@ -455,6 +502,7 @@ class TestShowCallChanges:
             state=state,
         )
         assert flags.show_call is False
+        assert flags.show_disposition is True
 
 
 # --- _is_processed ---
@@ -471,21 +519,30 @@ class TestIsProcessed:
         state = ContactState(result=CallResult.BUSYOUT, cause=16)
         assert not _is_processed(state)
 
-    def test_answer_is_processed(self) -> None:
+    def test_answer_without_disposition_not_processed(self) -> None:
+        """Result set but no disposition → not processed."""
         state = ContactState(result=CallResult.ANSWER, cause=16)
-        assert _is_processed(state)
+        assert not _is_processed(state)
 
-    def test_noanswer_is_processed(self) -> None:
+    def test_answer_with_disposition_is_processed(self) -> None:
+        state = ContactState(result=CallResult.ANSWER, cause=16)
+        assert _is_processed(state, "wants_program")
+
+    def test_noanswer_without_disposition_not_processed(self) -> None:
         state = ContactState(result=CallResult.NOANSWER, cause=16)
-        assert _is_processed(state)
+        assert not _is_processed(state)
 
-    def test_busy_is_processed(self) -> None:
+    def test_noanswer_with_disposition_is_processed(self) -> None:
+        state = ContactState(result=CallResult.NOANSWER, cause=16)
+        assert _is_processed(state, "no_answer")
+
+    def test_busy_without_disposition_not_processed(self) -> None:
         state = ContactState(result=CallResult.BUSY, cause=17)
-        assert _is_processed(state)
+        assert not _is_processed(state)
 
-    def test_fail_is_processed(self) -> None:
+    def test_fail_without_disposition_not_processed(self) -> None:
         state = ContactState(result=CallResult.FAIL, cause=1)
-        assert _is_processed(state)
+        assert not _is_processed(state)
 
     def test_wrong_phone_is_processed(self) -> None:
         state = ContactState(before_call_error=CallError.WRONG_PHONE)
