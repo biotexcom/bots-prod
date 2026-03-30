@@ -43,6 +43,29 @@ Phase 58 (SIP Cause Codes) complete. Commits: 79399d9..89bfba4. Plan: `docs/plan
 Phase 59 (Call Refresh 🔄) complete. Commits: 72dee2e..378ec3a. Plan: `docs/plans/2026-03-29-phase59-call-refresh.md`.
 Phase 60 (Batch Distribution) complete. Commits: 515f73d..efc9034. Plan: `docs/plans/2026-03-30-phase60-batch-distribution.md`.
 Phase 61 (Audit Fixes) complete. Commits: 5a9bfc1..f7f3619. Plan: `docs/plans/2026-03-30-phase61-audit-fixes.md`.
+### Phase 62: Contact Funnel (Воронка контактов)
+Disposition кнопки после каждого звонка. 13 disposition + 6 frozenset-ов. Две таблицы БД: `contacts` (расширение) + `contacts_trash` (новая). Спек: `docs/call/trainee/contact-funnel.md`.
+**Что делаем:**
+- 3 enum-а: `ContactStatus` (8), `Disposition` (13), `TrashReason` (5)
+- 6 frozenset-ов категорий: ANSWER_, NOT_REACHED_, TRASH_, STREAK_, HOT_, WARM_DISPOSITIONS
+- SQL миграция: `contacts` +4 колонки (disposition, disposition_at, disposition_by, noanswer_streak), расширение CHECK на status (8 значений)
+- SQL миграция: CREATE TABLE `contacts_trash` (все поля контакта + trash_reason + trashed_at + trashed_by + last_call_status)
+- RPC: `move_to_trash(p_contact_id, p_reason, p_by)` — атомарный INSERT+DELETE
+- RPC: обновить `assign_batch()` — ленивый возврат через interval (1/3/30/60 дней)
+- Модель: `ContactTrash(BaseModel, frozen)` в `call_bot/models/contact_trash.py`
+- Модель: расширить `Contact` (+disposition, +disposition_at, +disposition_by, +noanswer_streak)
+- Модель: расширить `CardFlags` (+disposition_type, +selected_disposition)
+- Callback: расширить `TraineeAction` (+value: str | None)
+- Хендлер: `features/trainee/handlers/disposition.py` — on_disposition callback
+- Рендер: `render.py` +`build_disposition_keyboard()` — кнопки disposition в карточке
+- Шаблоны: `features/trainee/templates/disposition.py` — тексты кнопок RU+UZ
+- Сервис: `services/disposition_service.py` — apply_disposition() (мусор/warm/hot/перезвон/streak/mismatch)
+- Репо: `repositories/trash_repo.py` — CRUD для contacts_trash
+- Протоколы: +DispositionApplier, +TrashWriter в protocols.py
+- Провайдеры: `providers/disposition.py`, `providers/trash.py`
+- Логирование: disposition_selected (info), disposition_mismatch (error → topic)
+- Правило: ◀️ К списку не показывается до выбора disposition
+**Rules sync:** `project-structure.md`, `handlers.md`, `architecture.md`
 ## visa_bot — phases
 Спеки: `docs/visa/`. Архитектура: `docs/visa/architecture.md`. БД: `docs/visa/database.md`.
 Каждая фаза: plan + TDD + /lint + /test + /test-quality + /audit + /commit + /progress. /clear между фазами.
