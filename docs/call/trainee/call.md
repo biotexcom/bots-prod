@@ -1,13 +1,13 @@
 # Звонок (📞 Позвонить)
 
-> Этот файл описывает только текущий рабочий код. Без планов и TODO.
+> Этот файл описывает **бизнес-логику** звонка и карточки контакта. Для таблицы результатов (called/processed/цвет) см. `system/sip-cause-codes.md`. Для batch distribution см. `trainee/batch-distribution.md`.
 
 ## Состояния карточки
 
 4 состояния в `render.py` → `format_card_text()`, проверяются в таком порядке:
 
 ### 1. DONE — `state.result is not None`
-Webhook пришёл, результат записан. Кнопки определяются по `(state, cause)` — см. таблицу ниже.
+Webhook пришёл, результат записан. Кнопки определяются по `(state, cause)`.
 ```
 📋 Карточка контакта
 📞 +998901234567
@@ -67,27 +67,33 @@ Webhook пришёл, результат записан. Кнопки опред
 
 ## Результаты ПОСЛЕ звонка — (state, cause)
 
-Dispatch через `_RESULT_BY_COMBO` dict в `contact_card.py`. 7 известных комбинаций + fallback.
-
-| state | cause | Иконка | Текст RU | 📞 |
-|-------|-------|--------|----------|----|
-| ANSWER | 16 | ✅ | Дозвонилась ({sec} сек) | Нет |
-| NOANSWER | 16 | 📵 | Не берёт трубку | Да |
-| BUSY | 17 | 📵 | Занято | Да |
-| FAIL | 41 | ⚠️ | Временный сбой сети | Да |
-| FAIL | 1 | ❌ | Номер не существует | Нет |
-| NOMONEY | 16 | 🛑 | Пополните баланс | Да |
-| BUSYOUT | 16 | ⚠️ | Неизвестная ошибка | Да |
-| * | * | ⚠️ | Неизвестная ошибка + logger.error | Да |
+| state | cause | Иконка | Текст RU | 📞 | Цвет кнопки | called? |
+|-------|-------|--------|----------|-----|-------------|---------|
+| ANSWER | 16 | ✅ | Дозвонилась ({sec} сек) | Нет | Зелёный | Да |
+| NOANSWER | 16 | 📵 | Не берёт трубку | Да | Красный | Да |
+| BUSY | 17 | ☎️ | Занято | Да | Красный | Да |
+| FAIL | 41 | ⚠️ | Временный сбой сети | Да | Красный | Да |
+| FAIL | 1 | ❌ | Номер не существует | Нет | Красный | Да |
+| NOMONEY | 16 | 🛑 | Пополните баланс | Да | **Синий** | **Нет** |
+| BUSYOUT | 16 | ⚠️ | Неизвестная ошибка | Да | Красный | Да |
+| * | * | ⚠️ | Неизвестная ошибка + logger.error | Да | Красный | Да |
 
 ## Ошибки ДО звонка (CallError)
 
-| Исключение | CallError | Текст | Иконка | 📞 |
-|-----------|-----------|-------|--------|-----|
-| `SipNotFoundError` | SIP_NOT_FOUND | Ваш SIP номер не работает | 🛑 | Да |
-| `SipNotReadyError` | SIP_BUSY | Линия занята, попробуйте через пару минут | ⚠️ | Да |
-| `WrongPhoneError` | WRONG_PHONE | Номер неверный, обзванивайте следующих | ⚠️ | Нет |
-| `UnitalkError` | API_DOWN | Проблемы с телефонией, попробуйте через полчаса | ⚠️ | Да |
+| Ошибка | CallError | Текст | 📞 | Цвет кнопки | called? |
+|--------|-----------|-------|-----|-------------|---------|
+| SIP_NOT_FOUND | Ваш SIP номер не работает | 🛑 | Да | **Синий** | **Нет** |
+| SIP_BUSY | Линия занята | ⚠️ | Да | **Синий** | **Нет** |
+| WRONG_PHONE | Номер неверный | ⚠️ | Нет | Красный | **Да** |
+| API_DOWN | Проблемы с телефонией | ⚠️ | Да | **Синий** | **Нет** |
+
+## Batch distribution: что происходит с контактом при звонке
+
+- **Вебхук** (ANSWER, NOANSWER, BUSY, FAIL, BUSYOUT): `mark_called()` → `status=called` в БД
+- **Вебхук NOMONEY**: НЕ mark_called → остаётся `assigned`, кнопка синяя
+- **WRONG_PHONE**: `mark_called("WRONG_PHONE")` → `status=called`
+- **SIP ошибки**: НЕ mark_called → остаётся `assigned`, кнопка синяя
+- **🔄 Refresh нашёл результат**: `mark_called()` → `status=called`
 
 ## Flow
 
@@ -98,17 +104,18 @@ card.py:on_call()
   → card_fetcher.get_card_data() — загрузить контакт
   → on_call_impl() — вызвать Unitalk API
     → OK: call_state.set_calling() → render_card (CALLING)
-    → Error: call_state.set_error() → render_card (ERROR)
+    → WRONG_PHONE: call_state.set_error() + mark_called("WRONG_PHONE") → render_card (ERROR)
+    → SIP ошибка: call_state.set_error() → render_card (ERROR) — НЕ mark_called
 ```
 
 ### Webhook CALL_END пришёл
 ```
 unitalk.py:handle_call_end()
   → parse meta → contact_id, telegram_id
-  → cause = payload.call.cause
   → call_state.set_result(cause=cause) → записать в Redis
+  → state != "NOMONEY" → mark_called(contact_id, state) → записать в БД
   → (state, cause) not in _KNOWN_COMBOS → logger.error("unknown_call_combo")
-  → state == "NOMONEY" → logger.error("unitalk_nomoney")
+  → state == "NOMONEY" → logger.error("unitalk_nomoney") — НЕ mark_called
   → card_fetcher.get_card_data() → render_card() → DONE
 ```
 
@@ -119,7 +126,7 @@ card.py:on_refresh()
   → < 15 сек → попап "Подождите"
   → get_call_history(phone, ±1h окно)
   → фильтр по phone.lstrip("+") in entry.to
-  → финальная запись найдена → set_result() → render_card (DONE)
+  → финальная запись найдена → set_result() + mark_called() → render_card (DONE)
   → записи есть, не финальные → попап "Звонок ещё идёт"
   → записей нет → clear_calling() → render_card (INITIAL)
   → API ошибка → попап "Сбой телефонии"
@@ -131,12 +138,14 @@ card.py:on_refresh()
 
 | Файл | Что делает |
 |------|-----------|
-| `features/trainee/handlers/card.py` | `on_call()`, `on_call_impl()`, `on_refresh()` — звонок + обновление |
-| `features/trainee/render.py` | `format_card_text()` — состояния + `_show_call_after_result()`, `_NO_CALL_COMBOS` |
-| `features/trainee/templates/contact_card.py` | Тексты + `_RESULT_BY_COMBO` dict (7 комбо), `_CALL_ERROR_MAP` |
+| `features/trainee/handlers/card.py` | `on_call()`, `on_call_impl()`, `on_refresh()` + `mark_called` |
+| `features/trainee/render.py` | `format_card_text()`, `_is_processed()`, `contact_button_style()` |
+| `features/trainee/templates/contact_card.py` | Тексты + `_RESULT_BY_COMBO` dict |
 | `repositories/redis_call_state.py` | `set_calling` / `set_result(cause=)` / `set_error` / `get_state` |
-| `api/routes/unitalk.py` | Webhook: CALL_END → `set_result(cause=)` + `_KNOWN_COMBOS` |
+| `repositories/contact_repo.py` | `mark_called()`, `mark_called_batch()` |
+| `api/routes/unitalk.py` | Webhook: CALL_END → `set_result` + `mark_called` (skip NOMONEY) |
+| `services/batch_service.py` | `reconcile_and_release()` — mark_called_batch + release |
 | `services/unitalk_service.py` | `direct_call()` — HTTP к Unitalk API |
-| `models/enums.py` | `CallResult` (7: ANSWER..UNKNOWN), `SipCause` (13 Q.850 кодов) |
-| `models/call_state.py` | `ContactState` — frozen dataclass с result/cause/before_call_error/started_at |
-| `errors.py` | `CallError` enum + исключения (SipNotFoundError и др.) |
+| `models/enums.py` | `CallResult`, `ContactStatus`, `SipCause` |
+| `models/call_state.py` | `ContactState` — frozen dataclass |
+| `errors.py` | `CallError` enum + исключения |

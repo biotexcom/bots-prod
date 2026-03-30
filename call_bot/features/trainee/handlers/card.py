@@ -244,7 +244,8 @@ def create_card_router() -> Router:
                 final.seconds_talk,
                 cause=final.cause,
             )
-            await call_marker.mark_called(contact_id, final.state)
+            if final.state != "NOMONEY":
+                await call_marker.mark_called(contact_id, final.state)
             logger.info(
                 "refresh_result_found",
                 contact_id=contact_id,
