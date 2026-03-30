@@ -33,3 +33,7 @@ class Contact(BaseModel):
     last_call_status: str | None = None
     created_at: datetime
     updated_at: datetime
+    disposition: str | None = None
+    disposition_at: datetime | None = None
+    disposition_by: int | None = None
+    noanswer_streak: int = 0
