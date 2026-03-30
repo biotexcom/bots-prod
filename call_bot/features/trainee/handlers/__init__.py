@@ -4,6 +4,7 @@ from aiogram import Router
 
 from call_bot.features.trainee.handlers.batch import create_batch_router
 from call_bot.features.trainee.handlers.card import create_card_router
+from call_bot.features.trainee.handlers.disposition import create_disposition_router
 from call_bot.features.trainee.handlers.start import create_start_router
 from call_bot.features.trainee.templates import AccessTemplates
 from libs.middleware import ContentFilterMiddleware
@@ -29,3 +30,7 @@ def register_all(router: Router) -> None:
     card_router = create_card_router()
     card_router.message.outer_middleware(content_mw)
     router.include_router(card_router)
+
+    disposition_router = create_disposition_router()
+    disposition_router.message.outer_middleware(content_mw)
+    router.include_router(disposition_router)
