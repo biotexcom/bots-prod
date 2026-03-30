@@ -48,10 +48,10 @@ Disposition кнопки после каждого звонка. 13 disposition 
 **Что делаем:**
 - 3 enum-а: `ContactStatus` (8), `Disposition` (13), `TrashReason` (5)
 - 6 frozenset-ов категорий: ANSWER_, NOT_REACHED_, TRASH_, STREAK_, HOT_, WARM_DISPOSITIONS
-- SQL миграция: `contacts` +4 колонки (disposition, disposition_at, disposition_by, noanswer_streak), расширение CHECK на status (8 значений)
-- SQL миграция: CREATE TABLE `contacts_trash` (все поля контакта + trash_reason + trashed_at + trashed_by + last_call_status)
-- RPC: `move_to_trash(p_contact_id, p_reason, p_by)` — атомарный INSERT+DELETE
-- RPC: обновить `assign_batch()` — ленивый возврат через interval (1/3/30/60 дней)
+- SQL миграция: `contacts` +4 колонки (disposition, disposition_at, disposition_by, noanswer_streak), расширение CHECK на status (8 значений). **Применить к test (`plpqbgemyfpusdkcttjp`) и prod (`fwpjgiqcytjurpjjhdzx`)**
+- SQL миграция: CREATE TABLE `contacts_trash` (все поля контакта + trash_reason + trashed_at + trashed_by + last_call_status). **Применить к test и prod**
+- RPC: `move_to_trash(p_contact_id, p_reason, p_by)` — атомарный INSERT+DELETE. **Применить к test и prod**
+- RPC: обновить `assign_batch()` — ленивый возврат через interval (1/3/30/60 дней). **Применить к test и prod**
 - Модель: `ContactTrash(BaseModel, frozen)` в `call_bot/models/contact_trash.py`
 - Модель: расширить `Contact` (+disposition, +disposition_at, +disposition_by, +noanswer_streak)
 - Модель: расширить `CardFlags` (+disposition_type, +selected_disposition)
