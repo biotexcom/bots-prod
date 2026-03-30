@@ -5,21 +5,46 @@ from typing import Any, Protocol, runtime_checkable
 from call_bot.models.contact import Contact
 
 __all__ = [
+    "ContactAssignmentFetcher",
+    "ContactAssignmentReleaser",
     "ContactBatchReader",
     "ContactBulkDeleter",
     "ContactBulkWriter",
     "ContactByIdReader",
+    "ContactCallMarker",
     "ContactPhoneChecker",
 ]
 
 
 @runtime_checkable
 class ContactBatchReader(Protocol):
-    """BatchService — circular batch fetching."""
+    """BatchService — assign + cursor positioning."""
 
-    async def get_batch_after(self, after_id: int, count: int) -> list[Contact]: ...
+    async def assign_batch(self, telegram_id: int, count: int, after_id: int = 0) -> list[Contact]: ...
     async def count_all(self) -> int: ...
     async def get_id_at_offset(self, offset: int) -> int: ...
+
+
+@runtime_checkable
+class ContactCallMarker(Protocol):
+    """Webhook/card/refresh — mark contact as called."""
+
+    async def mark_called(self, contact_id: int, last_call_status: str) -> None: ...
+    async def mark_called_batch(self, updates: list[tuple[int, str]]) -> None: ...
+
+
+@runtime_checkable
+class ContactAssignmentFetcher(Protocol):
+    """BatchService — get assigned contact IDs for reconciliation."""
+
+    async def get_assigned_ids(self, telegram_id: int) -> list[int]: ...
+
+
+@runtime_checkable
+class ContactAssignmentReleaser(Protocol):
+    """BatchService — release assigned contacts back to pool."""
+
+    async def release_assigned(self, telegram_id: int) -> int: ...
 
 
 @runtime_checkable

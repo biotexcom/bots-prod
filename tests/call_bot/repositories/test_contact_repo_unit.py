@@ -32,35 +32,39 @@ class TestGetExistingPhones:
         assert result == set()
 
 
-class TestGetBatchAfter:
-    async def test_returns_contacts_after_cursor(self) -> None:
+class TestAssignBatch:
+    async def test_returns_contacts(self) -> None:
         client = MagicMock()
-        table = _mock_table(client)
-        table.execute.return_value = MagicMock(
-            data=[
-                {
-                    "id": 11,
-                    "phone": "+79001111111",
-                    "created_at": "2026-01-01T00:00:00+00:00",
-                    "updated_at": "2026-01-01T00:00:00+00:00",
-                }
-            ]
-        )
+        # assign_batch uses client.schema(DB_SCHEMA).rpc(...).execute()
+        rpc_chain = MagicMock()
+        rpc_chain.execute = AsyncMock(return_value=MagicMock(data=[
+            {
+                "id": 11,
+                "phone": "+79001111111",
+                "created_at": "2026-01-01T00:00:00+00:00",
+                "updated_at": "2026-01-01T00:00:00+00:00",
+            },
+        ]))
+        client.schema.return_value.rpc.return_value = rpc_chain
         repo = ContactRepository(client)
 
-        result = await repo.get_batch_after(after_id=10, count=5)
+        result = await repo.assign_batch(telegram_id=777, count=5, after_id=10)
 
         assert len(result) == 1
         assert result[0].id == 11
-        table.gt.assert_called_once_with("id", 10)
+        client.schema.return_value.rpc.assert_called_once_with(
+            "assign_batch",
+            {"p_telegram_id": 777, "p_count": 5, "p_after_id": 10},
+        )
 
-    async def test_returns_empty_list_when_no_more(self) -> None:
+    async def test_returns_empty_list_when_no_contacts(self) -> None:
         client = MagicMock()
-        table = _mock_table(client)
-        table.execute.return_value = MagicMock(data=[])
+        rpc_chain = MagicMock()
+        rpc_chain.execute = AsyncMock(return_value=MagicMock(data=[]))
+        client.schema.return_value.rpc.return_value = rpc_chain
         repo = ContactRepository(client)
 
-        result = await repo.get_batch_after(after_id=99999, count=5)
+        result = await repo.assign_batch(telegram_id=777, count=5, after_id=99999)
 
         assert result == []
 

@@ -23,8 +23,8 @@ class TestCallInitiatorProtocol:
 
 
 class TestContactBatchReaderProtocol:
-    def test_get_batch_after_is_protocol_method(self) -> None:
-        assert hasattr(ContactBatchReader, "get_batch_after")
+    def test_assign_batch_is_protocol_method(self) -> None:
+        assert hasattr(ContactBatchReader, "assign_batch")
 
     def test_count_all_is_protocol_method(self) -> None:
         assert hasattr(ContactBatchReader, "count_all")

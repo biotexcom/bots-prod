@@ -8,9 +8,12 @@ from call_bot.errors import ContactNotFoundError
 from call_bot.models.contact import Contact
 from call_bot.repositories.contact_repo import ContactRepository
 from call_bot.repositories.protocols import (
+    ContactAssignmentFetcher,
+    ContactAssignmentReleaser,
     ContactBatchReader,
     ContactBulkWriter,
     ContactByIdReader,
+    ContactCallMarker,
     ContactPhoneChecker,
 )
 from supabase import AsyncClient
@@ -20,7 +23,6 @@ _TRAINEE_TG_ID = 111222333
 
 
 class TestContactRepositoryProtocols:
-    @pytest.mark.skip(reason="Task 4 will update ContactBatchReader protocol")
     def test_implements_batch_reader(self, repo: ContactRepository) -> None:
         assert isinstance(repo, ContactBatchReader)
 
@@ -32,6 +34,15 @@ class TestContactRepositoryProtocols:
 
     def test_implements_bulk_writer(self, repo: ContactRepository) -> None:
         assert isinstance(repo, ContactBulkWriter)
+
+    def test_implements_call_marker(self, repo: ContactRepository) -> None:
+        assert isinstance(repo, ContactCallMarker)
+
+    def test_implements_assignment_fetcher(self, repo: ContactRepository) -> None:
+        assert isinstance(repo, ContactAssignmentFetcher)
+
+    def test_implements_assignment_releaser(self, repo: ContactRepository) -> None:
+        assert isinstance(repo, ContactAssignmentReleaser)
 
 
 class TestGetById:
