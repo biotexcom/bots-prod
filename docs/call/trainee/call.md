@@ -104,7 +104,7 @@ card.py:on_call()
   → card_fetcher.get_card_data() — загрузить контакт
   → on_call_impl() — вызвать Unitalk API
     → OK: call_state.set_calling() → render_card (CALLING)
-    → WRONG_PHONE: call_state.set_error() + mark_called("WRONG_PHONE") → render_card (ERROR)
+    → WRONG_PHONE: call_state.set_error() + mark_called("WRONG_PHONE") + logger.error("call_error_wrong_phone") → render_card (ERROR)
     → SIP ошибка: call_state.set_error() → render_card (ERROR) — НЕ mark_called
 ```
 
@@ -115,7 +115,9 @@ unitalk.py:handle_call_end()
   → call_state.set_result(cause=cause) → записать в Redis
   → state not in {"NOMONEY", "BUSYOUT"} → mark_called(contact_id, state) → записать в БД
   → (state, cause) not in _KNOWN_COMBOS → logger.error("unknown_call_combo")
-  → state in {"NOMONEY", "BUSYOUT"} → logger.error("unitalk_system_error") — НЕ mark_called
+  → state == "NOMONEY" → logger.error("unitalk_nomoney") — НЕ mark_called
+  → state == "BUSYOUT" → logger.warning("unitalk_busyout") — НЕ mark_called
+  → (state, cause) in {(FAIL,1),(FAIL,41)} → logger.error("dead_number_detected")
   → card_fetcher.get_card_data() → render_card() → DONE
 ```
 
@@ -124,7 +126,7 @@ unitalk.py:handle_call_end()
 card.py:on_refresh()
   → call_state.get_state() — проверить CALLING + не result
   → < 15 сек → попап "Подождите"
-  → get_call_history(phone, ±1h окно)
+  → get_call_history(phone, ±5min Kyiv time)
   → фильтр по phone.lstrip("+") in entry.to
   → финальная запись найдена → set_result() + mark_called() → render_card (DONE)
   → записи есть, не финальные → попап "Звонок ещё идёт"
