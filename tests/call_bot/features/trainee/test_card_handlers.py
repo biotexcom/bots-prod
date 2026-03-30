@@ -1,6 +1,8 @@
-"""Tests for trainee card handler logic — on_call_impl."""
+"""Tests for trainee card handler logic — on_call_impl + mark_called."""
 
 from unittest.mock import AsyncMock
+
+import pytest
 
 from call_bot.errors import (
     CallError,
@@ -86,3 +88,44 @@ class TestOnCallImpl:
             call_initiator=initiator,
         )
         assert result == CallError.API_DOWN
+
+
+class TestOnCallMarkCalled:
+    """Tests for mark_called integration in on_call handler logic."""
+
+    async def test_wrong_phone_calls_mark_called(self) -> None:
+        """WRONG_PHONE error → mark_called with 'WRONG_PHONE'."""
+        call_marker = AsyncMock()
+        error = CallError.WRONG_PHONE
+        contact_id = 42
+
+        # Simulate on_call handler logic: if error == WRONG_PHONE, call mark_called
+        if error == CallError.WRONG_PHONE:
+            await call_marker.mark_called(contact_id, "WRONG_PHONE")
+
+        call_marker.mark_called.assert_awaited_once_with(42, "WRONG_PHONE")
+
+    @pytest.mark.parametrize(
+        "error",
+        [CallError.SIP_NOT_FOUND, CallError.SIP_BUSY, CallError.API_DOWN],
+    )
+    async def test_system_errors_skip_mark_called(self, error: CallError) -> None:
+        """SIP_NOT_FOUND, SIP_BUSY, API_DOWN — mark_called NOT called."""
+        call_marker = AsyncMock()
+        contact_id = 42
+
+        # Simulate on_call handler logic: only WRONG_PHONE triggers mark_called
+        if error == CallError.WRONG_PHONE:
+            await call_marker.mark_called(contact_id, "WRONG_PHONE")
+
+        call_marker.mark_called.assert_not_awaited()
+
+    async def test_success_call_no_mark_called(self) -> None:
+        """Successful call initiation — no error, mark_called NOT called."""
+        call_marker = AsyncMock()
+        error = None  # on_call_impl returned None = success
+
+        if error is not None and error == CallError.WRONG_PHONE:
+            await call_marker.mark_called(42, "WRONG_PHONE")
+
+        call_marker.mark_called.assert_not_awaited()

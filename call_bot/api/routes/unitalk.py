@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
 from call_bot.features.trainee.render import render_card
 from call_bot.models.unitalk import CallEndPayload
+from call_bot.repositories.protocols import ContactCallMarker
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.protocols import CardDataFetcher
@@ -56,6 +57,7 @@ async def handle_call_end(
     session: FromDishka[RedisTraineeSession],
     card_fetcher: FromDishka[CardDataFetcher],
     bot: FromDishka[Bot],
+    call_marker: FromDishka[ContactCallMarker],
 ) -> Response:
     """Handle Unitalk CALL_END webhook."""
     # 1. Ignore non-CALL_END events
@@ -114,6 +116,17 @@ async def handle_call_end(
         contact_id=contact_id,
         unitalk_state=payload.call.state,
     )
+
+    # 4.1 Mark contact as called in DB (skip NOMONEY — system error, not contact result)
+    if payload.call.state != "NOMONEY":
+        try:
+            await call_marker.mark_called(contact_id, payload.call.state)
+        except Exception:
+            logger.exception(
+                "webhook_mark_called_failed",
+                contact_id=contact_id,
+                status=payload.call.state,
+            )
 
     # 4.5 Alert on unknown (state, cause) combos
     if cause is not None and (payload.call.state, cause) not in _KNOWN_COMBOS:

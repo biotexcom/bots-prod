@@ -22,6 +22,7 @@ from call_bot.features.trainee.callbacks import TraineeAction
 from call_bot.features.trainee.render import render_card
 from call_bot.features.trainee.templates import ContactCardTemplates
 from call_bot.models.call_state import ContactState
+from call_bot.repositories.protocols import ContactCallMarker
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.protocols import (
@@ -110,6 +111,7 @@ def create_card_router() -> Router:
         session: FromDishka[RedisTraineeSession],
         settings: FromDishka[Settings],
         manager_reader: FromDishka[ManagerAuthChecker],
+        call_marker: FromDishka[ContactCallMarker],
     ) -> None:
         """Initiate call for contact."""
         assert callback.bot is not None
@@ -131,6 +133,8 @@ def create_card_router() -> Router:
             call_initiator=call_initiator,
         )
         if error is not None:
+            if error == CallError.WRONG_PHONE:
+                await call_marker.mark_called(contact_id, "WRONG_PHONE")
             await call_state.set_error(telegram_id, contact_id, error)
             error_state = ContactState(before_call_error=error)
             await render_card(
@@ -166,6 +170,7 @@ def create_card_router() -> Router:
         call_history: FromDishka[CallHistoryReader],
         card_fetcher: FromDishka[CardDataFetcher],
         session: FromDishka[RedisTraineeSession],
+        call_marker: FromDishka[ContactCallMarker],
     ) -> None:
         """Refresh call status — manual History API check."""
         assert callback.bot is not None
@@ -239,6 +244,7 @@ def create_card_router() -> Router:
                 final.seconds_talk,
                 cause=final.cause,
             )
+            await call_marker.mark_called(contact_id, final.state)
             logger.info(
                 "refresh_result_found",
                 contact_id=contact_id,
