@@ -77,10 +77,14 @@ batch-distribution выдаёт только `WHERE status = 'new'`. Конта�
 logger.info("disposition_selected",
     contact_id=contact_id,
     telegram_id=telegram_id,
+    phone=phone,
+    sip_line=sip_line,
     disposition="no_answer",
     unitalk_state="NOANSWER",
     unitalk_cause=16,
     seconds_talk=0,
+    seconds_full=12,
+    call_date="2026-03-30 17:31",
 )
 ```
 
@@ -89,26 +93,17 @@ logger.info("disposition_selected",
 logger.error("disposition_mismatch",
     contact_id=contact_id,
     telegram_id=telegram_id,
+    phone=phone,
+    sip_line=sip_line,
     unitalk_state="NOANSWER",
     unitalk_cause=16,
     trainee_disposition="not_exists",
+    seconds_talk=0,
+    seconds_full=12,
+    call_date="2026-03-30 17:31",
 )
 ```
 Это помогает калибровать Unitalk: через месяц посмотрим статистику и поймём какие состояния Unitalk неточные.
-
-### Логирование дозвона (ОБЯЗАТЕЛЬНО)
-
-Каждое нажатие кнопки disposition после ANSWER:
-```
-logger.info("disposition_selected",
-    contact_id=contact_id,
-    telegram_id=telegram_id,
-    disposition="wants_program",
-    seconds_talk=42,
-    unitalk_state="ANSWER",
-    cause=16,
-)
-```
 
 ---
 
@@ -335,3 +330,4 @@ Dashboard с цифрами по каждой категории:
 3. **Рекламные лиды** — таблица `contacts_ads`, автозагрузка из рекламы, отдельная логика дубликатов
 4. **Логика возврата тёплых/горячих** — при каких условиях `wants_program`/`thinking` возвращаются в пул
 5. **AI-ассистент для менеджера** — scheduled agent проверяет застрявших, пишет в топик, менеджер отвечает текстом, бот выполняет (продлить, вернуть в пул, в мусор). Claude API + контекст контакта + правила программы
+6. **AI-транскрипция ANSWER** — скачать запись (Unitalk `link`), Whisper → текст, Claude → автоклассификация disposition. Только для ANSWER (не-ANSWER записей нет — ограничение Unitalk). Девушке не нужно нажимать кнопки — бот сам определит
