@@ -70,8 +70,9 @@ class Settings(BaseSettings):
     # Redis (FSM storage + webhook results)
     redis_url: str = ""
 
-    # Google Sheets — shared by all bots
-    google_credentials_path: str = ""
+    # Google Sheets (OAuth2) — shared by all bots
+    google_oauth_credentials_path: str = ""
+    google_authorized_user_path: str = ""
     sheets_manager_email: str = ""
 
     # OCR services (AWS Textract + Google Gemini) — shared by all bots

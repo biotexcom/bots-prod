@@ -20,8 +20,13 @@ class GoogleSheetsClient:
 
     __slots__ = ("_gc",)
 
-    def __init__(self, credentials_path: str) -> None:
-        self._gc = gspread.service_account(filename=credentials_path)
+    def __init__(
+        self, credentials_path: str, authorized_user_path: str,
+    ) -> None:
+        self._gc = gspread.oauth(
+            credentials_filename=credentials_path,
+            authorized_user_filename=authorized_user_path,
+        )
         logger.info("google_sheets_client_initialized")
 
     @stamina.retry(on=_RETRY_ON, attempts=3, timeout=30)

@@ -15,8 +15,8 @@ def mock_gc() -> MagicMock:
 @pytest.fixture
 def client(mock_gc: MagicMock) -> GoogleSheetsClient:
     with patch("libs.google_sheets.client.gspread") as mock_gspread:
-        mock_gspread.service_account.return_value = mock_gc
-        return GoogleSheetsClient("/fake/path.json")
+        mock_gspread.oauth.return_value = mock_gc
+        return GoogleSheetsClient("/fake/creds.json", "/fake/auth.json")
 
 
 class TestGoogleSheetsClient:

@@ -18,7 +18,8 @@ services:
       - /tmp:mode=1777,size=64m
     env_file: .env
     volumes:
-      - ./google-credentials.json:/app/google-credentials.json:ro
+      - ./oauth_credentials.json:/app/oauth_credentials.json:ro
+      - ./authorized_user.json:/app/authorized_user.json:ro
     dns:
       - 8.8.8.8
       - 8.8.4.4
