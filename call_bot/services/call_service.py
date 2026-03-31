@@ -1,0 +1,189 @@
+"""CallService — call initiation + history refresh."""
+
+import time
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
+import httpx
+import structlog
+
+from call_bot.errors import (
+    SipNotFoundError,
+    SipNotReadyError,
+    UnitalkError,
+    WrongPhoneError,
+)
+from call_bot.models.call_state import ContactState
+from call_bot.models.enums import CallError
+from call_bot.models.refresh_result import RefreshResult
+from call_bot.repositories.protocols import ContactCallMarker, ContactDispositionWriter
+from call_bot.repositories.redis_call_state import RedisCallState
+from call_bot.services.protocols import CallHistoryReader, CallInitiator
+from libs.config import Settings
+from libs.i18n import _lang_var
+from libs.repositories.protocols import ManagerAuthChecker
+
+logger = structlog.get_logger(__name__)
+
+_KYIV = ZoneInfo("Europe/Kyiv")
+
+
+class CallService:
+    """Call initiation and history refresh logic."""
+
+    __slots__ = (
+        "_call_history",
+        "_call_initiator",
+        "_call_marker",
+        "_call_state",
+        "_disposition_writer",
+        "_manager_reader",
+        "_settings",
+    )
+
+    def __init__(
+        self,
+        call_initiator: CallInitiator,
+        call_history: CallHistoryReader,
+        call_state: RedisCallState,
+        call_marker: ContactCallMarker,
+        disposition_writer: ContactDispositionWriter,
+        manager_reader: ManagerAuthChecker,
+        settings: Settings,
+    ) -> None:
+        self._call_initiator = call_initiator
+        self._call_history = call_history
+        self._call_state = call_state
+        self._call_marker = call_marker
+        self._disposition_writer = disposition_writer
+        self._manager_reader = manager_reader
+        self._settings = settings
+
+    async def call(
+        self,
+        telegram_id: int,
+        contact_id: int,
+        phone: str,
+    ) -> ContactState:
+        """Initiate call. Returns ContactState (CALLING or ERROR)."""
+        manager = await self._manager_reader.get_by_telegram_id(telegram_id)
+        trainee_sip = manager.sip_line if manager else None
+        sip_line = trainee_sip or self._settings.call.sip_line
+
+        if sip_line is None:
+            logger.warning("call_error", contact_id=contact_id, reason="no_sip_line")
+            await self._call_state.set_error(
+                telegram_id, contact_id, CallError.SIP_NOT_FOUND,
+            )
+            return ContactState(before_call_error=CallError.SIP_NOT_FOUND)
+
+        try:
+            await self._call_initiator.direct_call(
+                sip=sip_line,
+                number=phone,
+                meta=f"{contact_id}:{telegram_id}",
+            )
+        except SipNotFoundError:
+            logger.error("call_error", contact_id=contact_id, reason="sip_not_found")
+            error = CallError.SIP_NOT_FOUND
+        except SipNotReadyError:
+            logger.warning(
+                "call_error", contact_id=contact_id, reason="sip_not_ready",
+            )
+            error = CallError.SIP_BUSY
+        except WrongPhoneError:
+            logger.error("call_error_wrong_phone", contact_id=contact_id)
+            error = CallError.WRONG_PHONE
+        except UnitalkError as exc:
+            logger.error(
+                "unitalk_call_failed", contact_id=contact_id, error=str(exc),
+            )
+            error = CallError.API_DOWN
+        else:
+            error = None
+
+        if error is not None:
+            if error == CallError.WRONG_PHONE:
+                await self._disposition_writer.move_to_trash(
+                    contact_id, trash_reason="dead_number", trashed_by=0,
+                )
+            await self._call_state.set_error(telegram_id, contact_id, error)
+            return ContactState(before_call_error=error)
+
+        now = time.time()
+        lang = _lang_var.get()
+        await self._call_state.set_calling(
+            telegram_id, contact_id, phone, now, lang=lang,
+        )
+        logger.info("call_initiated", contact_id=contact_id, telegram_id=telegram_id)
+        return ContactState(started_at=now, phone=phone)
+
+    async def refresh(
+        self,
+        telegram_id: int,
+        contact_id: int,
+    ) -> RefreshResult:
+        """Check call result via History API. Returns RefreshResult."""
+        state = await self._call_state.get_state(telegram_id, contact_id)
+
+        if state.started_at is None or state.result is not None:
+            return RefreshResult()
+
+        now = time.time()
+        if now - state.started_at < 15:
+            return RefreshResult(too_early=True)
+
+        phone = state.phone
+        if not phone:
+            logger.error("refresh_no_phone", contact_id=contact_id)
+            return RefreshResult()
+
+        started_kyiv = datetime.fromtimestamp(state.started_at, tz=_KYIV)
+        date_from = (started_kyiv - timedelta(minutes=5)).strftime(
+            "%Y-%m-%d %H:%M:%S",
+        )
+        now_kyiv = datetime.now(tz=_KYIV)
+        date_to = (now_kyiv + timedelta(minutes=5)).strftime("%Y-%m-%d %H:%M:%S")
+
+        try:
+            entries = await self._call_history.get_call_history(
+                phone=phone, date_from=date_from, date_to=date_to,
+            )
+        except (UnitalkError, httpx.HTTPStatusError):
+            logger.exception("history_check_failed", contact_id=contact_id)
+            return RefreshResult(api_error=True)
+
+        phone_stripped = phone.lstrip("+")
+        my_entries = [e for e in entries if phone_stripped in e.to]
+
+        final = None
+        for entry in my_entries:
+            if entry.state is not None and entry.seconds_full_time > 0:
+                final = entry
+                break
+
+        if final is not None:
+            assert final.state is not None
+            await self._call_state.set_result(
+                telegram_id,
+                contact_id,
+                final.state,
+                final.seconds_talk,
+                cause=final.cause,
+            )
+            if final.state not in {"NOMONEY", "BUSYOUT"}:
+                await self._call_marker.mark_called(contact_id, final.state)
+            logger.info(
+                "refresh_result_found",
+                contact_id=contact_id,
+                state=final.state,
+                cause=final.cause,
+            )
+            return RefreshResult(state_changed=True)
+
+        if my_entries:
+            return RefreshResult(still_calling=True)
+
+        await self._call_state.clear_calling(telegram_id, contact_id)
+        logger.warning("call_lost", contact_id=contact_id)
+        return RefreshResult(state_changed=True)

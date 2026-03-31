@@ -1,0 +1,215 @@
+"""Tests for CallService — call initiation + history refresh."""
+
+from __future__ import annotations
+
+import time
+from unittest.mock import AsyncMock, patch
+
+import pytest
+
+from call_bot.errors import (
+    SipNotFoundError,
+    SipNotReadyError,
+    UnitalkError,
+    WrongPhoneError,
+)
+from call_bot.models.call_state import ContactState
+from call_bot.models.enums import CallError
+from call_bot.models.refresh_result import RefreshResult
+from call_bot.services.call_service import CallService
+
+
+@pytest.fixture
+def mock_deps():
+    """Create all mock dependencies for CallService."""
+
+    class Deps:
+        call_initiator = AsyncMock()
+        call_history = AsyncMock()
+        call_state = AsyncMock()
+        call_marker = AsyncMock()
+        disposition_writer = AsyncMock()
+        manager_reader = AsyncMock()
+
+    deps = Deps()
+    manager = AsyncMock()
+    manager.sip_line = "10884"
+    deps.manager_reader.get_by_telegram_id.return_value = manager
+    return deps
+
+
+@pytest.fixture
+def settings():
+    """Minimal settings mock with call.sip_line."""
+    s = AsyncMock()
+    s.call.sip_line = "99999"
+    return s
+
+
+@pytest.fixture
+def service(mock_deps, settings):
+    return CallService(
+        call_initiator=mock_deps.call_initiator,
+        call_history=mock_deps.call_history,
+        call_state=mock_deps.call_state,
+        call_marker=mock_deps.call_marker,
+        disposition_writer=mock_deps.disposition_writer,
+        manager_reader=mock_deps.manager_reader,
+        settings=settings,
+    )
+
+
+class TestCallServiceCall:
+    async def test_successful_call(self, service, mock_deps):
+        result = await service.call(
+            telegram_id=123, contact_id=456, phone="+998901234567",
+        )
+        assert result.started_at is not None
+        assert result.phone == "+998901234567"
+        assert result.before_call_error is None
+        mock_deps.call_state.set_calling.assert_awaited_once()
+
+    async def test_uses_manager_sip_line(self, service, mock_deps):
+        await service.call(telegram_id=123, contact_id=456, phone="+998901234567")
+        mock_deps.call_initiator.direct_call.assert_awaited_once()
+        call_kwargs = mock_deps.call_initiator.direct_call.call_args.kwargs
+        assert call_kwargs["sip"] == "10884"
+
+    async def test_fallback_to_settings_sip_line(self, service, mock_deps):
+        manager = AsyncMock()
+        manager.sip_line = None
+        mock_deps.manager_reader.get_by_telegram_id.return_value = manager
+        await service.call(telegram_id=123, contact_id=456, phone="+998901234567")
+        call_kwargs = mock_deps.call_initiator.direct_call.call_args.kwargs
+        assert call_kwargs["sip"] == "99999"
+
+    async def test_no_manager_uses_settings_sip(self, service, mock_deps):
+        mock_deps.manager_reader.get_by_telegram_id.return_value = None
+        await service.call(telegram_id=123, contact_id=456, phone="+998901234567")
+        call_kwargs = mock_deps.call_initiator.direct_call.call_args.kwargs
+        assert call_kwargs["sip"] == "99999"
+
+    async def test_sip_not_found_error(self, service, mock_deps):
+        mock_deps.call_initiator.direct_call.side_effect = SipNotFoundError(sip="10884")
+        result = await service.call(telegram_id=123, contact_id=456, phone="+998901234567")
+        assert result.before_call_error == CallError.SIP_NOT_FOUND
+        mock_deps.call_state.set_error.assert_awaited_once()
+
+    async def test_sip_not_ready_error(self, service, mock_deps):
+        mock_deps.call_initiator.direct_call.side_effect = SipNotReadyError(sip="10884")
+        result = await service.call(telegram_id=123, contact_id=456, phone="+998901234567")
+        assert result.before_call_error == CallError.SIP_BUSY
+
+    async def test_wrong_phone_moves_to_trash(self, service, mock_deps):
+        mock_deps.call_initiator.direct_call.side_effect = WrongPhoneError(phone="+1")
+        result = await service.call(telegram_id=123, contact_id=456, phone="+1")
+        assert result.before_call_error == CallError.WRONG_PHONE
+        mock_deps.disposition_writer.move_to_trash.assert_awaited_once_with(
+            456, trash_reason="dead_number", trashed_by=0,
+        )
+
+    async def test_unitalk_error(self, service, mock_deps):
+        mock_deps.call_initiator.direct_call.side_effect = UnitalkError("down")
+        result = await service.call(telegram_id=123, contact_id=456, phone="+998901234567")
+        assert result.before_call_error == CallError.API_DOWN
+
+    async def test_meta_format(self, service, mock_deps):
+        await service.call(telegram_id=123, contact_id=456, phone="+998901234567")
+        call_kwargs = mock_deps.call_initiator.direct_call.call_args.kwargs
+        assert call_kwargs["meta"] == "456:123"
+
+    async def test_sets_lang_from_contextvar(self, service, mock_deps):
+        with patch("call_bot.services.call_service._lang_var") as mock_lang:
+            mock_lang.get.return_value = "uz"
+            await service.call(telegram_id=123, contact_id=456, phone="+998901234567")
+        call_kwargs = mock_deps.call_state.set_calling.call_args.kwargs
+        assert call_kwargs["lang"] == "uz"
+
+
+class TestCallServiceRefresh:
+    async def test_not_calling_returns_empty(self, service, mock_deps):
+        mock_deps.call_state.get_state.return_value = ContactState()
+        result = await service.refresh(telegram_id=123, contact_id=456)
+        assert result == RefreshResult()
+
+    async def test_already_has_result_returns_empty(self, service, mock_deps):
+        from call_bot.models.enums import CallResult
+        mock_deps.call_state.get_state.return_value = ContactState(
+            started_at=1.0, result=CallResult.ANSWER,
+        )
+        result = await service.refresh(telegram_id=123, contact_id=456)
+        assert result == RefreshResult()
+
+    async def test_too_early(self, service, mock_deps):
+        mock_deps.call_state.get_state.return_value = ContactState(
+            started_at=time.time() - 5, phone="+998901234567",
+        )
+        result = await service.refresh(telegram_id=123, contact_id=456)
+        assert result.too_early is True
+
+    async def test_no_phone(self, service, mock_deps):
+        mock_deps.call_state.get_state.return_value = ContactState(
+            started_at=time.time() - 60,
+        )
+        result = await service.refresh(telegram_id=123, contact_id=456)
+        assert result == RefreshResult()
+
+    async def test_api_error(self, service, mock_deps):
+        mock_deps.call_state.get_state.return_value = ContactState(
+            started_at=time.time() - 60, phone="+998901234567",
+        )
+        mock_deps.call_history.get_call_history.side_effect = UnitalkError("down")
+        result = await service.refresh(telegram_id=123, contact_id=456)
+        assert result.api_error is True
+
+    async def test_result_found(self, service, mock_deps):
+        mock_deps.call_state.get_state.return_value = ContactState(
+            started_at=time.time() - 60, phone="+998901234567",
+        )
+        entry = AsyncMock()
+        entry.state = "ANSWER"
+        entry.seconds_full_time = 30
+        entry.seconds_talk = 15
+        entry.cause = 16
+        entry.to = ["998901234567"]
+        mock_deps.call_history.get_call_history.return_value = [entry]
+        result = await service.refresh(telegram_id=123, contact_id=456)
+        assert result.state_changed is True
+        mock_deps.call_state.set_result.assert_awaited_once()
+        mock_deps.call_marker.mark_called.assert_awaited_once_with(456, "ANSWER")
+
+    async def test_nomoney_skips_mark_called(self, service, mock_deps):
+        mock_deps.call_state.get_state.return_value = ContactState(
+            started_at=time.time() - 60, phone="+998901234567",
+        )
+        entry = AsyncMock()
+        entry.state = "NOMONEY"
+        entry.seconds_full_time = 5
+        entry.seconds_talk = 0
+        entry.cause = 16
+        entry.to = ["998901234567"]
+        mock_deps.call_history.get_call_history.return_value = [entry]
+        result = await service.refresh(telegram_id=123, contact_id=456)
+        assert result.state_changed is True
+        mock_deps.call_marker.mark_called.assert_not_awaited()
+
+    async def test_still_calling(self, service, mock_deps):
+        mock_deps.call_state.get_state.return_value = ContactState(
+            started_at=time.time() - 60, phone="+998901234567",
+        )
+        entry = AsyncMock()
+        entry.state = None
+        entry.seconds_full_time = 0
+        entry.to = ["998901234567"]
+        mock_deps.call_history.get_call_history.return_value = [entry]
+        result = await service.refresh(telegram_id=123, contact_id=456)
+        assert result.still_calling is True
+
+    async def test_call_lost(self, service, mock_deps):
+        mock_deps.call_state.get_state.return_value = ContactState(
+            started_at=time.time() - 60, phone="+998901234567",
+        )
+        mock_deps.call_history.get_call_history.return_value = []
+        result = await service.refresh(telegram_id=123, contact_id=456)
+        assert result.state_changed is True
+        mock_deps.call_state.clear_calling.assert_awaited_once()
