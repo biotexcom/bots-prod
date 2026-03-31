@@ -45,6 +45,21 @@ Phase 60 (Batch Distribution) complete. Commits: 515f73d..efc9034. Plan: `docs/p
 Phase 61 (Audit Fixes) complete. Commits: 5a9bfc1..f7f3619. Plan: `docs/plans/2026-03-30-phase61-audit-fixes.md`.
 Phase 62 (Contact Funnel) complete. Commits: 561687b..7502e66. Plan: `docs/plans/2026-03-30-phase62-contact-funnel.md`.
 Phase 63 (Cleanup) complete. Commits: 9b561a8..9837d01. Plan: `docs/plans/2026-03-31-phase63-cleanup.md`.
+### Phase 64: Google Sheets — disposition → таблица
+После disposition девушки → append row в персональную Google Sheets. Спек: `docs/call/trainee/call-status-sheets.md`.
+**Что делаем:**
+- `libs/google_sheets.py` — GoogleSheetsClient (gspread + to_thread). APP scope
+- `call_bot/services/sheets_service.py` — SheetsSyncService (создать таблицу / append row)
+- `call_bot/providers/google_sheets.py` — DI провайдер
+- Settings: +google_credentials_path, +sheets_manager_email
+- Manager модель: +spreadsheet_id. Миграция managers +spreadsheet_id
+- Manager repo: +update_spreadsheet_id()
+- Disposition handler: +fire-and-forget create_task для sheets sync
+- 15 колонок, freeze row 1, bold header, язык девушки (RU/UZ)
+- Service Account → owner, девушка reader, менеджер reader
+- stamina retry 3 попытки, нет email → popup + error в топик
+**Применить миграцию к test и prod**
+**Rules sync:** `project-structure.md`, `dependency-injection.md`, `handlers.md`
 ## visa_bot — phases
 Спеки: `docs/visa/`. Архитектура: `docs/visa/architecture.md`. БД: `docs/visa/database.md`.
 Каждая фаза: plan + TDD + /lint + /test + /test-quality + /audit + /commit + /progress. /clear между фазами.

@@ -1,311 +1,113 @@
-# Статус звонка + Google Sheets
+# Google Sheets — запись disposition в таблицу
+
+> Phase 64. Зависит от Phase 62 (contact-funnel).
 
 ## Зачем
-После завершения звонка девушка выбирает статус (результат разговора). Данные контакта + статус автоматически записываются в персональную Google Sheets таблицу девушки. Менеджер и девушка видят таблицу в своём Google Drive. Из таблицы можно открыть карточку контакта в боте через deep link.
+После disposition (девушка выбрала результат звонка) — данные контакта + результат автоматически записываются в персональную Google Sheets таблицу девушки. Менеджер и девушка видят таблицу в Google Drive (только чтение).
 
-## Как выглядит
+## Когда записываем
+Только при disposition — девушка нажала одну из 13 кнопок. Системные ошибки (NOMONEY, BUSYOUT, WRONG_PHONE) — не записываем (нет disposition, нет решения девушки).
 
-### Карточка после звонка (ANSWER) — выбор статуса
-```
-📋 Карточка контакта
-📞 +998901234567
-👤 Мария Иванова
-🏙 Ташкент
+## Таблица
 
-✅ Дозвонилась (45 сек)
+**Название:** `"Звонки — {псевдоним}"` (UZ: `"Qo'ng'iroqlar — {псевдоним}"`)
+**Шапка:** freeze row 1, bold. Заголовки на языке девушки (RU или UZ).
 
-Выберите результат:
+### Колонки (15)
 
-[Статус 1] [Статус 2]
-[Статус 3] [Статус 4]
-[...другие статусы...]
-```
+| # | RU заголовок | UZ заголовок | Пример | Откуда |
+|---|-------------|-------------|--------|--------|
+| 1 | Дата | Sana | 31.03.2026 | disposition_at |
+| 2 | Время | Vaqt | 14:32 | disposition_at |
+| 3 | Телефон | Telefon | +998901234567 | contact.phone |
+| 4 | Имя | Ism | Мария Иванова | contact.name |
+| 5 | Город | Shahar | Ташкент | contact.city |
+| 6 | Возраст | Yosh | 28 | contact.age |
+| 7 | Рост | Bo'y | 168 | contact.height |
+| 8 | Вес | Vazn | 55 | contact.weight |
+| 9 | Дети | Bolalar | 1 | contact.children_count |
+| 10 | Кесарево | Kesarevo | 0 | contact.cesarean_count |
+| 11 | Группа крови | Qon guruhi | II+ | contact.blood_type |
+| 12 | Решение | Qaror | 🔔 Гудки, не берёт | DispositionTemplates.selected_text() |
+| 13 | Длительность (сек) | Davomiylik (sek) | 45 | call_state.seconds_talk |
+| 14 | Unitalk код | Unitalk kod | NOANSWER:16 | f"{state}:{cause}" |
+| 15 | Unitalk текст | Unitalk matn | 📵 Не берёт трубку | ContactCardTemplates.call_result_text() |
 
-### После выбора статуса
-```
-📋 Карточка контакта
-📞 +998901234567
-👤 Мария Иванова
-🏙 Ташкент
+Колонки 12-13 — основные для менеджера. Колонки 14-15 — техническая инфа для анализа маппинга Unitalk.
+Язык данных (disposition текст, Unitalk текст) — на языке девушки.
 
-✅ Дозвонилась (45 сек)
-📊 Статус: {выбранный статус}
-📝 Записано в таблицу
+## Доступ
 
-[✏️ Редактировать]
-[✈️ Написать в Telegram]
-[◀️ К списку]
-```
+- **Owner** — Google Service Account (робот). Только он пишет в таблицу.
+- **Девушка** — reader. Видит в своём Google Drive, не может редактировать.
+- **Менеджер** — reader. Видит все таблицы девушек. Email из Settings.
 
-### Карточка после звонка (NOANSWER/BUSY/FAIL)
-```
-📞 +998901234567
-👤 —
+Никто кроме робота не может редактировать — данные защищены от случайных правок.
 
-📵 Абонент не ответил
+## Флоу
 
-[✏️ Редактировать]
-[◀️ К списку]
-```
-Кнопки статусов **не показываются** — если не дозвонилась, статус не нужен. В таблицу пишется автоматически с техническим статусом (NOANSWER/BUSY/FAIL).
+### Первый disposition (таблицы ещё нет)
+1. Девушка нажала disposition кнопку
+2. `apply_disposition()` → БД (основное, ждём)
+3. Проверяем `manager.spreadsheet_id` — пусто
+4. Проверяем `manager.email` — если нет → popup "Нет email" + error в топик → return
+5. `create_spreadsheet("Звонки — {псевдоним}")` → spreadsheet_id
+6. `share(spreadsheet_id, девушка_email, reader)`
+7. `share(spreadsheet_id, менеджер_email, reader)`
+8. Записать шапку (row 1, freeze, bold)
+9. Сохранить spreadsheet_id в `managers.spreadsheet_id`
+10. `append_row(данные)` → строка с контактом
+11. Рендер карточки (не ждём Sheets)
 
-## Статусы звонка
+### Обычный disposition (таблица есть)
+1. Девушка нажала disposition
+2. `apply_disposition()` → БД
+3. `manager.spreadsheet_id` заполнен → `append_row(данные)`
+4. Рендер карточки
 
-> **TODO:** конкретные статусы обсудить отдельно. Ниже — placeholder.
+### Sheets API недоступен
+1. `stamina.retry` — 3 попытки с backoff
+2. Все 3 упали → `logger.warning("sheets_append_failed")` (НЕ error — не критично)
+3. Данные в БД сохранены — не потеряны
+4. Можно восстановить таблицу из БД позже
 
-```python
-class TraineeCallStatus(StrEnum):
-    # Заполнить после обсуждения
-    ...
-```
-
-Статусы показываются inline-кнопками (как кесарево в edit-contact). Нажала — сразу выбрано.
-
-## Google Sheets — персональная таблица
-
-### Структура таблицы
-
-Название: `"Отчёт — {псевдоним}"` (например: "Отчёт — Мария")
-
-| Дата | Время | Телефон | Имя | Город | Возраст | Рост | Вес | Дети | Кесарево | Кровь | Телефон 2 | Telegram | WhatsApp | Статус звонка | Длительность | Ссылка |
-|------|-------|---------|-----|-------|---------|------|-----|------|----------|-------|-----------|----------|----------|---------------|-------------|--------|
-| 28.03.2026 | 14:32 | +998901234567 | Мария Иванова | Ташкент | 28 | 168 | 55 | 1 | нет | 2+ | | @maria | | Заинтересована | 45 сек | [Открыть](https://t.me/Bot?start=c_12345) |
-
-- **Дата/Время** — момент завершения звонка
-- **Поля контакта** — текущие значения из БД на момент записи
-- **Статус** — выбранный девушкой (или технический: "Не ответил", "Занято", "Ошибка")
-- **Длительность** — `seconds_talk` из webhook
-- **Ссылка** — deep link на карточку в боте
-
-### Шапка таблицы (первая строка)
-
-Создаётся автоматически при создании таблицы. **Закреплена** (freeze row 1). Жирный шрифт.
-
-## Флоу А: Первый звонок (таблицы ещё нет)
-
-```
-1. Webhook CALL_END → result = ANSWER
-2. Карточка: результат + кнопки статусов
-3. Девушка выбирает статус
-4. managers.spreadsheet_id пусто?
-   → Да: создать таблицу "Отчёт — {псевдоним}"
-   → Расшарить: девушка@gmail.com (reader), менеджер@gmail.com (editor)
-   → Записать шапку (row 1)
-   → Сохранить spreadsheet_id в managers
-5. Append строку с данными контакта + статус + deep link
-6. Карточка edit: "📊 Статус: ... / 📝 Записано в таблицу"
-```
-
-## Флоу Б: Обычный звонок (таблица есть)
-
-```
-1. Webhook CALL_END → result = ANSWER
-2. Карточка: результат + кнопки статусов
-3. Девушка выбирает статус
-4. managers.spreadsheet_id заполнен → append строку
-5. Карточка edit: "📊 Статус: ... / 📝 Записано в таблицу"
-```
-
-## Флоу В: Не дозвонилась (автоматическая запись)
-
-```
-1. Webhook CALL_END → result = NOANSWER/BUSY/FAIL
-2. Карточка: "📵 Абонент не ответил"
-3. Автоматически append в таблицу: статус = "Не ответил" / "Занято" / "Ошибка"
-   → Без выбора девушки — технический статус
-4. Кнопки статусов не показываются
-```
-
-## Флоу Г: Google Sheets недоступен
-
-```
-1–3. Как в Флоу Б
-4. gspread → ошибка (API down, quota, auth)
-5. logger.error("sheets_append_failed", ...)
-6. Карточка: "📊 Статус: ... / ⚠️ Не удалось записать в таблицу"
-7. Статус сохранён в БД — данные не потеряны
-   → Можно реализовать retry/sync позже (YAGNI на первый релиз)
-```
-
-## Флоу Д: Редактирование контакта → синхронизация с таблицей
-
-```
-1. Девушка открывает карточку (из batch или deep link из таблицы)
-2. Нажимает ✏️ → редактирует поля → Готово
-3. UPDATE call_bot.contacts в БД
-4. Найти строку в Google Sheets по contact_id (колонка "Ссылка" содержит ID)
-5. Обновить изменённые ячейки в этой строке
-6. Карточка re-render
-```
-
-**Поиск строки:** deep link содержит `c_{contact_id}`. Ищем в колонке "Ссылка" по подстроке `c_12345`. Это `O(n)` по строкам, но при 20 записях/день — мгновенно.
-
-**Что обновляется:** только поля, которые изменились в редактировании. Не перезаписываем дату/время/статус/длительность.
-
-**Несколько строк с одним контактом:** если девушка звонила контакту дважды — в таблице две строки. Обновляем **все строки** с этим contact_id (данные контакта одинаковые для всех звонков).
-
-## Deep Link — открытие карточки из таблицы
-
-### URL формат
-```
-https://t.me/{bot_username}?start=c_{contact_id}
-```
-Пример: `https://t.me/BiotexcomBot?start=c_12345`
-
-### Обработка в боте
-```python
-@router.message(CommandStart(deep_link=True))
-async def cmd_start_deep(message: Message, command: CommandObject):
-    if command.args and command.args.startswith("c_"):
-        contact_id = int(command.args[2:])
-        # Показать карточку этого контакта
-        # Кнопки: ✏️ Редактировать, 📞 Позвонить, ✈️ Telegram, ◀️ К списку
-```
-
-### Что видит девушка
-Нажала ссылку в Google Sheets → открылся бот → карточка контакта с полными данными + кнопки действий. Может:
-- ✏️ Редактировать → данные обновятся и в БД, и в таблице
-- 📞 Позвонить → обычный звонок
-- ✈️ Написать в Telegram
-- ◀️ К списку → вернуться к текущему batch
-
-### Безопасность
-- Deep link содержит только `contact_id` (число), не телефон или имя
-- `ManagerAccessMiddleware` проверяет что девушка авторизована
-- Контакт загружается из БД — если удалён, показываем "Не найден"
-
-## Данные
-
-### `public.managers` — новая колонка
-```sql
-ALTER TABLE public.managers ADD COLUMN spreadsheet_id text;
-```
-
-### `call_bot.contacts` — новая колонка
-```sql
-ALTER TABLE call_bot.contacts ADD COLUMN call_status text;
-```
-Хранит последний выбранный статус. При повторном звонке — перезаписывается.
-
-### RedisCallState — новое поле
-```json
-{
-  "started_at": 1711612800.0,
-  "phone": "+998901234567",
-  "result": "ANSWER",
-  "seconds_talk": 45,
-  "call_status": "interested",
-  "sheets_synced": true
-}
-```
-
-### Settings — новые поля
-```python
-class CallBotConfig(BaseModel):
-    # ... существующие ...
-    # Google Sheets
-    google_credentials_path: str = ""
-    sheets_owner_email: str = ""    # email менеджера (editor на все таблицы)
-```
+### Email девушки не заполнен
+1. Девушка нажала disposition → apply в БД (работает)
+2. Sheets sync проверяет email → нет
+3. `callback.answer("Нет email, обратитесь к менеджеру", show_alert=True)`
+4. `logger.error("sheets_no_email")` → в топик менеджеру
+5. Disposition применён, в таблицу не записано
 
 ## Архитектура
 
 ### Новые файлы
+| Файл | Что делает |
+|------|-----------|
+| `libs/google_sheets.py` | `GoogleSheetsClient` — gspread + to_thread. APP scope |
+| `call_bot/services/sheets_service.py` | `SheetsSyncService` — бизнес-логика: создать/найти таблицу, append row |
+| `call_bot/providers/google_sheets.py` | DI: GoogleSheetsClient (APP) + SheetsSyncService (REQUEST) |
+
+### Изменения
+| Файл | Что меняется |
+|------|-------------|
+| `libs/config.py` | Settings: +google_credentials_path, +sheets_manager_email |
+| `libs/models/manager.py` | Manager: +spreadsheet_id |
+| `libs/repositories/manager_repo.py` | +update_spreadsheet_id() |
+| `call_bot/features/trainee/handlers/disposition.py` | +fire-and-forget create_task для sheets sync |
+| `supabase/migrations/...` | managers +spreadsheet_id |
+
+### Async паттерн
+gspread — синхронная. Каждый вызов через `asyncio.to_thread()`. В хендлере — `asyncio.create_task()` (fire-and-forget, не блокируем рендер карточки). `_pending: set[Task]` для GC protection.
+
+## Данные
+
+### `public.managers` — новая колонка
 ```
-libs/
-  google_sheets.py               # GoogleSheetsClient — create/share/append/update_row
-
-call_bot/
-  services/
-    sheets_sync.py               # SheetsSyncService — бизнес-логика записи/обновления
-    protocols.py                 # + SheetsSyncer protocol
-  providers/
-    google_sheets.py             # GoogleSheetsProvider (APP: client, REQUEST: service)
-  features/trainee/
-    handlers/
-      status.py                  # create_status_router() — кнопки статусов
-    templates/
-      call_status.py             # CallStatusTemplates — кнопки, тексты
-```
-
-### Слои
-```
-card.py: webhook → render card + status buttons
-status.py: on_status_select → save status → sheets_sync → re-render
-
-edit.py: on_edit_done → save to DB → sheets_sync.update_row(contact_id, changes) → re-render
-```
-
-### GoogleSheetsClient (libs/)
-```python
-class GoogleSheetsClient:
-    """Async wrapper over gspread. APP scope."""
-
-    __slots__ = ("_gc",)
-
-    async def create_spreadsheet(self, title: str) -> str:
-        """Create spreadsheet, return spreadsheet_id."""
-
-    async def share(self, spreadsheet_id: str, email: str, role: str) -> None:
-        """Share spreadsheet with email (reader/editor)."""
-
-    async def append_row(self, spreadsheet_id: str, row: list[str]) -> None:
-        """Append row to first sheet."""
-
-    async def find_and_update(self, spreadsheet_id: str, contact_id: int, changes: dict) -> None:
-        """Find rows by contact_id in link column, update changed fields."""
+spreadsheet_id text — Google Sheets ID таблицы девушки
 ```
 
-### Интеграция с edit-contact.md
-В `on_edit_done` (edit.py) после UPDATE в БД:
-```python
-# Best-effort: обновить Google Sheets
-try:
-    await sheets_sync.update_row(contact_id, changes, spreadsheet_id)
-except Exception:
-    logger.warning("sheets_update_failed", contact_id=contact_id)
+### Settings — новые поля
 ```
-Ошибка синхронизации с Sheets не блокирует редактирование. Данные в БД — источник правды.
-
-## Порядок кнопок на карточке (обновлённый)
-
-### После ANSWER, статус не выбран
-```
-[Статус 1] [Статус 2]
-[Статус 3] [Статус 4]
-[✏️ Редактировать]
-[✈️ Написать в Telegram]
-[◀️ К списку]
-```
-
-### После ANSWER, статус выбран
-```
-[✏️ Редактировать]
-[✈️ Написать в Telegram]
-[◀️ К списку]
-```
-
-### До звонка / NOANSWER / BUSY
-```
-[📞 Позвонить]                    ← если ещё не звонили
-[✏️ Редактировать]
-[◀️ К списку]
-```
-
-## Обновление инструкции
-
-Добавить в `OnboardingTemplates.help_instruction()`:
-
-**RU:**
-```
-━━ После звонка ━━
-12. Выберите результат разговора (кнопки статуса)
-13. Данные автоматически сохранятся в вашу таблицу
-```
-
-**UZ:**
-```
-━━ Qo'ng'iroqdan keyin ━━
-12. Suhbat natijasini tanlang (status tugmalari)
-13. Ma'lumotlar avtomatik jadvalga saqlanadi
+GOOGLE_CREDENTIALS_PATH — путь к service account JSON
+CALL__SHEETS_MANAGER_EMAIL — email менеджера (reader на все таблицы)
 ```
