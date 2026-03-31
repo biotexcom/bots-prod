@@ -28,6 +28,7 @@ dependencies = [
     "gspread>=6.2.0",
     "fastapi>=0.115",
     "uvicorn[standard]>=0.34",
+    "uvloop>=0.21.0",
 ]
 
 [dependency-groups]
