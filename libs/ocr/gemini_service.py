@@ -7,6 +7,7 @@ import asyncio
 import stamina
 import structlog
 from google import genai
+from google.genai import errors as genai_errors
 from google.genai import types
 from pydantic import BaseModel
 
@@ -42,10 +43,9 @@ class GeminiService:
                     contents=contents,
                     config=config,
                 )
-            except Exception as exc:
-                if isinstance(exc, (ConnectionError, TimeoutError)):
-                    raise
-                logger.error("gemini_api_error", error=str(exc))
+            except (ConnectionError, TimeoutError):
+                raise
+            except genai_errors.APIError as exc:
                 raise OcrApiError(f"Gemini API error: {exc}") from exc
 
         logger.info("gemini_response", length=len(response.text))

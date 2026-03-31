@@ -303,8 +303,8 @@ class TestCallEndProcessing:
             assert resp.status_code == 200
             cs.set_result.assert_not_awaited()
 
-    def test_returns_200_even_if_store_fails(self) -> None:
-        """Redis down: set_result raises -> still return 200."""
+    def test_returns_500_if_store_fails(self) -> None:
+        """Redis down: set_result raises -> return 500 so Unitalk retries."""
         cs = AsyncMock()
         cs.set_result.side_effect = ConnectionError("Redis down")
         app = _make_app(call_state=cs)
@@ -314,11 +314,11 @@ class TestCallEndProcessing:
                 json=VALID_PAYLOAD,
                 headers={"X-Webhook-Secret": SECRET},
             )
-            assert resp.status_code == 200
+            assert resp.status_code == 500
             cs.set_result.assert_awaited_once()
 
     def test_logs_error_on_store_failure(self) -> None:
-        """Redis down: set_result raises -> logged (Sentry captures), returns 200."""
+        """Redis down: set_result raises -> logged (Sentry captures), returns 500."""
         cs = AsyncMock()
         cs.set_result.side_effect = ConnectionError("Redis down")
         app = _make_app(call_state=cs)
@@ -328,7 +328,7 @@ class TestCallEndProcessing:
                 json=VALID_PAYLOAD,
                 headers={"X-Webhook-Secret": SECRET},
             )
-            assert resp.status_code == 200
+            assert resp.status_code == 500
             cs.set_result.assert_awaited_once()
 
     def test_nomoney_returns_200(self) -> None:

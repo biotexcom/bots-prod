@@ -130,4 +130,4 @@ class TestUnitalkErrorHierarchy:
         err = WrongPhoneError(phone="+998901234567")
         assert isinstance(err, UserError)
         assert err.phone == "+998901234567"
-        assert "+998901234567" in err.message
+        assert "Wrong phone format" in err.message

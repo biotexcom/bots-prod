@@ -8,7 +8,7 @@ from aiogram import Bot
 from dishka.integrations.fastapi import DishkaRoute, FromDishka
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
-from call_bot.features.trainee.render import render_card
+from call_bot.features.trainee.render_card import render_card
 from call_bot.models.unitalk import CallEndPayload
 from call_bot.repositories.protocols import ContactCallMarker
 from call_bot.repositories.redis_call_state import RedisCallState
@@ -110,7 +110,7 @@ async def handle_call_end(
             contact_id=contact_id,
             unitalk_state=payload.call.state,
         )
-        return Response(status_code=200)
+        return Response(status_code=500)
 
     logger.info(
         "webhook_result_stored",

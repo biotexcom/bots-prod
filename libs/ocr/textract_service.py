@@ -34,7 +34,6 @@ class TextractService:
                 Document={"Bytes": image_bytes},
             )
         except ClientError as exc:
-            logger.error("textract_api_error", error=str(exc))
             raise OcrApiError(f"Textract API error: {exc}") from exc
 
         blocks: list[dict[str, Any]] = response.get("Blocks", [])

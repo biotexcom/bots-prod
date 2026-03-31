@@ -3,6 +3,7 @@
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from google.genai import errors as genai_errors
 from pydantic import BaseModel, ConfigDict
 
 from libs.ocr.errors import OcrApiError
@@ -52,7 +53,8 @@ class TestGeminiExtract:
         assert result.name is None
 
     async def test_extract_api_error_raises_ocr_api_error(self) -> None:
-        service = _make_service(side_effect=RuntimeError("API down"))
+        api_err = genai_errors.APIError(code=500, response_json={"message": "API down"})
+        service = _make_service(side_effect=api_err)
         with pytest.raises(OcrApiError, match="Gemini API error"):
             await service.extract(prompt="p", raw_text="t", schema=FakeResult)
 
