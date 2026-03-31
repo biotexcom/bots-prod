@@ -58,14 +58,25 @@ def calculate(
     dms = _find_latest_by_type(extensions, ExtensionType.DMS_EXTENSION)
     if dms:
         return _calc_dms(
-            stays, extensions, country, entry,
-            stay_days, dms, deportation, control_date,
+            stays,
+            extensions,
+            country,
+            entry,
+            stay_days,
+            dms,
+            deportation,
+            control_date,
         )
 
     # Pure bezvis
     return _calc_bezvis(
-        stays, extensions, country, entry,
-        stay_days, deportation, control_date,
+        stays,
+        extensions,
+        country,
+        entry,
+        stay_days,
+        deportation,
+        control_date,
     )
 
 
@@ -144,10 +155,7 @@ def _calc_bezvis_deadline(
     Simulates day-by-day sliding window to account for old stays
     falling off the window boundary.
     """
-    closed_same = [
-        s for s in stays
-        if s.country == country and s.exit_date is not None
-    ]
+    closed_same = [s for s in stays if s.country == country and s.exit_date is not None]
     for day_offset in range(_WINDOW_DAYS):
         test_date = current_entry + timedelta(days=day_offset)
         window_start = test_date - timedelta(days=_WINDOW_DAYS - 1)
@@ -375,7 +383,10 @@ def _calc_not_in_country(
     days_used = _calc_days_in_window(stays, country, control_date, trp_periods)
     days_available = max(0, _BEZVIS_LIMIT - days_used)
     first_available = _calc_first_available(
-        stays, country, control_date, trp_periods,
+        stays,
+        country,
+        control_date,
+        trp_periods,
     )
 
     return VisaResult(

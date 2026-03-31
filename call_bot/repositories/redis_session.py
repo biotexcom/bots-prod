@@ -66,7 +66,9 @@ class RedisTraineeSession:
     @stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)
     async def get_last_contact_id(self, telegram_id: int) -> int | None:
         """Get last_contact_id for next batch pagination."""
-        raw: str | None = await self._redis.hget(self._key(telegram_id), "last_contact_id")  # type: ignore[misc]
+        raw: str | None = await self._redis.hget(
+            self._key(telegram_id), "last_contact_id"
+        )  # type: ignore[misc]
         return int(raw) if raw is not None else None
 
     @stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)
@@ -91,7 +93,9 @@ class RedisTraineeSession:
 
     @stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)
     async def save_onboarding_step(
-        self, telegram_id: int, step: int,
+        self,
+        telegram_id: int,
+        step: int,
     ) -> None:
         """Save current onboarding step (1, 2, or 3)."""
         key = self._key(telegram_id)
@@ -104,7 +108,8 @@ class RedisTraineeSession:
     async def get_onboarding_step(self, telegram_id: int) -> int | None:
         """Get current onboarding step. None if not in onboarding."""
         raw: str | None = await self._redis.hget(  # type: ignore[misc]
-            self._key(telegram_id), "onboarding_step",
+            self._key(telegram_id),
+            "onboarding_step",
         )
         return int(raw) if raw is not None else None
 

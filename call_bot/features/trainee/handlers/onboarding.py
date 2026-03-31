@@ -18,25 +18,33 @@ logger = structlog.get_logger(__name__)
 
 
 def _kb_next() -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(inline_keyboard=[[
-        InlineKeyboardButton(
-            text=OnboardingTemplates.btn_next(),
-            callback_data=TraineeAction(
-                action="next_step",
-            ).pack(),
-        ),
-    ]])
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text=OnboardingTemplates.btn_next(),
+                    callback_data=TraineeAction(
+                        action="next_step",
+                    ).pack(),
+                ),
+            ]
+        ]
+    )
 
 
 def _kb_understood() -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(inline_keyboard=[[
-        InlineKeyboardButton(
-            text=OnboardingTemplates.btn_understood(),
-            callback_data=TraineeAction(
-                action="understood",
-            ).pack(),
-        ),
-    ]])
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text=OnboardingTemplates.btn_understood(),
+                    callback_data=TraineeAction(
+                        action="understood",
+                    ).pack(),
+                ),
+            ]
+        ]
+    )
 
 
 async def send_onboarding(

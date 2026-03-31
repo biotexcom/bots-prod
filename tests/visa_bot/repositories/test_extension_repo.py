@@ -37,17 +37,25 @@ class TestGetAll:
         girl = await create_test_girl(supabase)
         passport = await create_test_passport(supabase, girl.id)
         await create_test_extension(
-            supabase, girl.id, passport.id, type_="dms_extension",
+            supabase,
+            girl.id,
+            passport.id,
+            type_="dms_extension",
         )
         await create_test_extension(
-            supabase, girl.id, passport.id,
-            type_="deportation", end_date=date(2026, 7, 1),
+            supabase,
+            girl.id,
+            passport.id,
+            type_="deportation",
+            end_date=date(2026, 7, 1),
         )
         result = await repo.get_all(girl.id)
         assert len(result) == 2
 
     async def test_empty(
-        self, repo: ExtensionRepository, supabase: AsyncClient,
+        self,
+        repo: ExtensionRepository,
+        supabase: AsyncClient,
     ) -> None:
         girl = await create_test_girl(supabase)
         result = await repo.get_all(girl.id)

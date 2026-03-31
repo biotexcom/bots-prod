@@ -64,12 +64,7 @@ class GirlRepository:
     @_RETRY
     async def update(self, girl_id: UUID, **fields: Any) -> Girl:
         """Update girl fields. Returns updated girl."""
-        response = (
-            await self._table()
-            .update(fields)
-            .eq("id", str(girl_id))
-            .execute()
-        )
+        response = await self._table().update(fields).eq("id", str(girl_id)).execute()
         if not response.data:
             raise GirlNotFoundError(girl_id=girl_id)
         logger.info("girl_updated", girl_id=str(girl_id), fields=list(fields))

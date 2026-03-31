@@ -57,9 +57,7 @@ class TestCallPassportRecognizer:
             await recognizer.recognize("file123", bot)
 
     async def test_recognize_empty_name_raises_extraction_error(self) -> None:
-        recognizer = _make_recognizer(
-            extract_result=CallPassportResult()
-        )
+        recognizer = _make_recognizer(extract_result=CallPassportResult())
         bot = AsyncMock()
         with pytest.raises(OcrExtractionError, match="Имя не найдено"):
             await recognizer.recognize("file123", bot)

@@ -54,14 +54,14 @@ class TestOnDisposition:
 
         card_data = _make_card_data(contact_id=contact_id)
         fresh_data = _make_card_data(
-            contact_id=contact_id, disposition=disposition.value,
+            contact_id=contact_id,
+            disposition=disposition.value,
         )
 
         card_fetcher = AsyncMock()
         card_fetcher.get_card_data.side_effect = [card_data, fresh_data]
 
         disposition_service = AsyncMock()
-        session = AsyncMock()
 
         # Simulate handler logic:
         # 1. Fetch card data
@@ -94,7 +94,10 @@ class TestOnDisposition:
         assert result_data.contact.disposition == disposition.value
 
     async def test_trashed_contact_renders_with_patched_data(self) -> None:
-        """Service trashes contact -> ContactNotFoundError on re-fetch -> renders from pre-fetch."""
+        """Service trashes contact -> ContactNotFoundError on re-fetch.
+
+        Handler falls back to pre-fetch data for rendering.
+        """
         telegram_id = 100
         contact_id = 42
         disposition = Disposition.BLOCKED
@@ -113,7 +116,6 @@ class TestOnDisposition:
         ]
 
         disposition_service = AsyncMock()
-        session = AsyncMock()
 
         # Simulate handler logic:
         # 1. Fetch card data
@@ -147,7 +149,6 @@ class TestOnDisposition:
         """Contact already gone at first fetch -> no service call, return early."""
         telegram_id = 100
         contact_id = 42
-        disposition = Disposition.NO_ANSWER
 
         card_fetcher = AsyncMock()
         card_fetcher.get_card_data.side_effect = ContactNotFoundError(
@@ -177,7 +178,10 @@ class TestOnDisposition:
 
         # Card with no call result (e.g. initial state)
         card_data = _make_card_data(
-            contact_id=contact_id, result=None, seconds_talk=0, cause=None,
+            contact_id=contact_id,
+            result=None,
+            seconds_talk=0,
+            cause=None,
         )
 
         card_fetcher = AsyncMock()
@@ -211,7 +215,8 @@ class TestOnDisposition:
         [Disposition.WANTS_PROGRAM, Disposition.NO_ANSWER, Disposition.BLOCKED],
     )
     async def test_disposition_value_passed_correctly(
-        self, disposition: Disposition,
+        self,
+        disposition: Disposition,
     ) -> None:
         """Disposition StrEnum value is passed to service correctly."""
         telegram_id = 100

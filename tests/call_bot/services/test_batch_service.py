@@ -6,16 +6,17 @@ from unittest.mock import AsyncMock
 import pytest
 
 from call_bot.errors import BatchExhaustedError
-from call_bot.models.enums import CallError
 from call_bot.models.call_state import ContactState
 from call_bot.models.contact import Contact
-from call_bot.models.enums import CallResult
+from call_bot.models.enums import CallError, CallResult
 from call_bot.services.batch_service import BatchService
 
 
 def _fake_contact(cid: int) -> Contact:
     now = datetime.now(UTC)
-    return Contact(id=cid, phone=f"+9989000000{cid:02d}", created_at=now, updated_at=now)
+    return Contact(
+        id=cid, phone=f"+9989000000{cid:02d}", created_at=now, updated_at=now
+    )
 
 
 def _make_service(
@@ -207,7 +208,9 @@ class TestReconcileAndRelease:
 
         call_marker = AsyncMock()
         assignment_releaser = AsyncMock()
-        assignment_releaser.release_assigned.return_value = 1  # NOMONEY contact released
+        assignment_releaser.release_assigned.return_value = (
+            1  # NOMONEY contact released
+        )
 
         service = _make_service(
             call_marker=call_marker,
@@ -336,7 +339,9 @@ class TestReconcileAndRelease:
         ],
     )
     async def test_non_system_error_results_are_marked(
-        self, result: CallResult, expected_value: str,
+        self,
+        result: CallResult,
+        expected_value: str,
     ) -> None:
         """Every CallResult except system errors (NOMONEY, BUSYOUT) should be marked."""
         assignment_fetcher = AsyncMock()
@@ -364,7 +369,9 @@ class TestReconcileAndRelease:
         updates = call_marker.mark_called_batch.call_args[0][0]
         assert updates == [(10, expected_value)]
 
-    @pytest.mark.parametrize("error", [CallError.SIP_NOT_FOUND, CallError.SIP_BUSY, CallError.API_DOWN])
+    @pytest.mark.parametrize(
+        "error", [CallError.SIP_NOT_FOUND, CallError.SIP_BUSY, CallError.API_DOWN]
+    )
     async def test_non_wrong_phone_errors_not_marked(self, error: CallError) -> None:
         """Only WRONG_PHONE is marked — other call errors are ignored."""
         assignment_fetcher = AsyncMock()

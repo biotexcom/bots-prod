@@ -19,15 +19,17 @@ from libs.i18n import _lang_var
 
 logger = structlog.get_logger(__name__)
 
-_KNOWN_COMBOS: frozenset[tuple[str, int]] = frozenset({
-    ("ANSWER", 16),
-    ("NOANSWER", 16),
-    ("BUSY", 17),
-    ("FAIL", 41),
-    ("FAIL", 1),
-    ("NOMONEY", 16),
-    ("BUSYOUT", 16),
-})
+_KNOWN_COMBOS: frozenset[tuple[str, int]] = frozenset(
+    {
+        ("ANSWER", 16),
+        ("NOANSWER", 16),
+        ("BUSY", 17),
+        ("FAIL", 41),
+        ("FAIL", 1),
+        ("NOMONEY", 16),
+        ("BUSYOUT", 16),
+    }
+)
 
 router = APIRouter(route_class=DishkaRoute)
 
@@ -122,7 +124,12 @@ async def handle_call_end(
     if payload.call.state not in {"NOMONEY", "BUSYOUT"}:
         try:
             await call_marker.mark_called(contact_id, payload.call.state)
-        except (ConnectionError, TimeoutError, httpx.ConnectError, httpx.TimeoutException):
+        except (
+            ConnectionError,
+            TimeoutError,
+            httpx.ConnectError,
+            httpx.TimeoutException,
+        ):
             logger.exception(
                 "webhook_mark_called_failed",
                 contact_id=contact_id,

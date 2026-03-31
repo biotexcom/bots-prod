@@ -104,14 +104,19 @@ async def _process_passport(
     await tracker.track(message.message_id)
 
     processing_msg_id = await tracker.send_and_track(
-        bot, chat_id, AddGirlTemplates.processing_photo(), message_thread_id=thread_id,
+        bot,
+        chat_id,
+        AddGirlTemplates.processing_photo(),
+        message_thread_id=thread_id,
     )
 
     try:
         ocr_result = await ocr.recognize(file_id, bot)
     except OcrApiError:
         await _safe_edit(
-            bot, chat_id, processing_msg_id,
+            bot,
+            chat_id,
+            processing_msg_id,
             AddGirlTemplates.service_unavailable(),
             message_thread_id=thread_id,
         )
@@ -119,7 +124,9 @@ async def _process_passport(
     except OcrExtractionError as exc:
         logger.warning("visa_ocr_extraction_failed", file_id=file_id)
         await _safe_edit(
-            bot, chat_id, processing_msg_id,
+            bot,
+            chat_id,
+            processing_msg_id,
             AddGirlTemplates.ocr_error(exc.message),
             message_thread_id=thread_id,
         )
@@ -147,7 +154,9 @@ async def _process_passport(
     )
 
     await _safe_edit(
-        bot, chat_id, processing_msg_id,
+        bot,
+        chat_id,
+        processing_msg_id,
         AddGirlTemplates.girl_added(
             full_name=ocr_result.full_name(),
             date_of_birth=date_of_birth,

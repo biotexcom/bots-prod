@@ -134,9 +134,7 @@ class TestAssignBatch:
         await create_test_contact(supabase, phone="+79010000022")
         await create_test_contact(supabase, phone="+79010000023")
 
-        assigned = await repo.assign_batch(
-            _TRAINEE_TG_ID, count=10, after_id=c1.id
-        )
+        assigned = await repo.assign_batch(_TRAINEE_TG_ID, count=10, after_id=c1.id)
 
         assert len(assigned) == 2
         assigned_ids = [c.id for c in assigned]

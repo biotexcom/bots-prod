@@ -17,7 +17,9 @@ class FakeResult(BaseModel):
 
 
 def _make_service(
-    *, response_text: str | None = None, side_effect: Exception | None = None,
+    *,
+    response_text: str | None = None,
+    side_effect: Exception | None = None,
 ) -> GeminiService:
     """Create GeminiService with mocked google-genai client."""
     service = GeminiService(api_key="fake", model_name="gemini-2.0-flash")
@@ -36,7 +38,9 @@ class TestGeminiExtract:
     async def test_extract_valid_json(self) -> None:
         service = _make_service(response_text='{"name": "Ivan", "error": null}')
         result = await service.extract(
-            prompt="Extract name", raw_text="IVAN", schema=FakeResult,
+            prompt="Extract name",
+            raw_text="IVAN",
+            schema=FakeResult,
         )
         assert isinstance(result, FakeResult)
         assert result.name == "Ivan"
@@ -47,7 +51,9 @@ class TestGeminiExtract:
             response_text='{"name": null, "error": "unreadable"}',
         )
         result = await service.extract(
-            prompt="Extract name", raw_text="???", schema=FakeResult,
+            prompt="Extract name",
+            raw_text="???",
+            schema=FakeResult,
         )
         assert result.error == "unreadable"
         assert result.name is None
@@ -75,7 +81,9 @@ class TestGeminiExtract:
     async def test_extract_builds_contents_from_prompt_and_text(self) -> None:
         service = _make_service(response_text='{"name": "X", "error": null}')
         await service.extract(
-            prompt="My prompt", raw_text="OCR output", schema=FakeResult,
+            prompt="My prompt",
+            raw_text="OCR output",
+            schema=FakeResult,
         )
         mock_client = service._client  # type: ignore[attr-defined]
         call_kwargs = mock_client.aio.models.generate_content.call_args

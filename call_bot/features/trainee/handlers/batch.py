@@ -44,22 +44,28 @@ def create_batch_router() -> Router:
             managers = await manager_reader.get_active_by_role(ManagerRole.TRAINEE)
             managers_sorted = sorted(managers, key=attrgetter("id"))
             manager_index = next(
-                i for i, m in enumerate(managers_sorted)
-                if m.telegram_id == telegram_id
+                i for i, m in enumerate(managers_sorted) if m.telegram_id == telegram_id
             )
             last_id = await batch_service.calc_start_position(
-                manager_index=manager_index, manager_count=len(managers_sorted),
+                manager_index=manager_index,
+                manager_count=len(managers_sorted),
             )
 
         try:
             contacts = await batch_service.get_batch(
-                telegram_id=telegram_id, last_contact_id=last_id,
+                telegram_id=telegram_id,
+                last_contact_id=last_id,
             )
         except BatchExhaustedError:
             msg_id = await trainee_session.get_msg_id(telegram_id)
             if msg_id is not None:
                 await render_batch_list(
-                    callback.bot, telegram_id, [], {}, msg_id, trainee_session,
+                    callback.bot,
+                    telegram_id,
+                    [],
+                    {},
+                    msg_id,
+                    trainee_session,
                 )
             await callback.answer()
             return
@@ -68,15 +74,22 @@ def create_batch_router() -> Router:
         last_contact_id = contacts[-1].id
         await trainee_session.save_batch(telegram_id, batch, last_contact_id)
         logger.info(
-            "batch_loaded", telegram_id=telegram_id,
-            batch_size=len(batch), last_contact_id=last_contact_id,
+            "batch_loaded",
+            telegram_id=telegram_id,
+            batch_size=len(batch),
+            last_contact_id=last_contact_id,
         )
 
         msg_id = await trainee_session.get_msg_id(telegram_id)
         if msg_id is not None:
             states = await call_state.get_batch_states(telegram_id, batch)
             await render_batch_list(
-                callback.bot, telegram_id, batch, states, msg_id, trainee_session,
+                callback.bot,
+                telegram_id,
+                batch,
+                states,
+                msg_id,
+                trainee_session,
             )
         await callback.answer()
 
@@ -96,7 +109,12 @@ def create_batch_router() -> Router:
         if batch is not None and msg_id is not None:
             states = await call_state.get_batch_states(telegram_id, batch)
             await render_batch_list(
-                callback.bot, telegram_id, batch, states, msg_id, trainee_session,
+                callback.bot,
+                telegram_id,
+                batch,
+                states,
+                msg_id,
+                trainee_session,
             )
         await callback.answer()
 
@@ -115,11 +133,13 @@ def create_batch_router() -> Router:
         last_id = await trainee_session.get_last_contact_id(telegram_id)
         try:
             contacts = await batch_service.get_batch(
-                telegram_id=telegram_id, last_contact_id=last_id,
+                telegram_id=telegram_id,
+                last_contact_id=last_id,
             )
         except BatchExhaustedError:
             await callback.answer(
-                BatchListTemplates.batch_empty(), show_alert=True,
+                BatchListTemplates.batch_empty(),
+                show_alert=True,
             )
             return
 
@@ -127,15 +147,22 @@ def create_batch_router() -> Router:
         last_contact_id = contacts[-1].id
         await trainee_session.save_batch(telegram_id, batch, last_contact_id)
         logger.info(
-            "new_batch_loaded", telegram_id=telegram_id,
-            batch_size=len(batch), last_contact_id=last_contact_id,
+            "new_batch_loaded",
+            telegram_id=telegram_id,
+            batch_size=len(batch),
+            last_contact_id=last_contact_id,
         )
 
         msg_id = await trainee_session.get_msg_id(telegram_id)
         if msg_id is not None:
             states = await call_state.get_batch_states(telegram_id, batch)
             await render_batch_list(
-                callback.bot, telegram_id, batch, states, msg_id, trainee_session,
+                callback.bot,
+                telegram_id,
+                batch,
+                states,
+                msg_id,
+                trainee_session,
             )
         await callback.answer()
 

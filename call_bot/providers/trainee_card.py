@@ -20,5 +20,7 @@ class TraineeCardProvider(Provider):
         reader: ContactByIdReader,
     ) -> AnyOf[TraineeCardService, CardDataFetcher]:
         return TraineeCardService(
-            session=session, call_state=call_state, reader=reader,
+            session=session,
+            call_state=call_state,
+            reader=reader,
         )

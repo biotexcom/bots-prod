@@ -15,9 +15,13 @@ from visa_bot.models.stay import Stay
 
 async def delete_all_visa(supabase: AsyncClient) -> None:
     """Delete all visa_bot data. Girls CASCADE deletes everything."""
-    await supabase.schema(DB_SCHEMA).table("girls").delete().neq(
-        "id", "00000000-0000-0000-0000-000000000000"
-    ).execute()
+    await (
+        supabase.schema(DB_SCHEMA)
+        .table("girls")
+        .delete()
+        .neq("id", "00000000-0000-0000-0000-000000000000")
+        .execute()
+    )
 
 
 async def create_test_girl(

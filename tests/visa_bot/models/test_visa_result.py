@@ -11,9 +11,15 @@ from visa_bot.models.visa_result import VisaResult, VisaStatusType
 class TestVisaStatusType:
     def test_all_statuses(self) -> None:
         assert {str(s) for s in VisaStatusType} == {
-            "bezvis", "dms_extension", "overstay", "deportation",
-            "residence_permit", "trp_grace", "trp_overstay",
-            "home", "not_in_country",
+            "bezvis",
+            "dms_extension",
+            "overstay",
+            "deportation",
+            "residence_permit",
+            "trp_grace",
+            "trp_overstay",
+            "home",
+            "not_in_country",
         }
 
 

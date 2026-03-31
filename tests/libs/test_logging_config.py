@@ -21,7 +21,8 @@ class TestSetupLogging:
         setup_logging(json_logs=False)
         root = logging.getLogger()
         stream_handlers = [
-            h for h in root.handlers
+            h
+            for h in root.handlers
             if isinstance(h, logging.StreamHandler) and h.stream is sys.stderr
         ]
         assert len(stream_handlers) >= 1

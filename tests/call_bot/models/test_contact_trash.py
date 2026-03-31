@@ -1,6 +1,6 @@
 """Tests for ContactTrash model."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 
@@ -13,7 +13,7 @@ def test_contact_trash_minimal() -> None:
         id=1,
         phone="+998901234567",
         trash_reason="rejected",
-        trashed_at=datetime.now(tz=timezone.utc),
+        trashed_at=datetime.now(tz=UTC),
     )
     assert ct.phone == "+998901234567"
     assert ct.trash_reason == TrashReason.REJECTED
@@ -24,7 +24,7 @@ def test_contact_trash_is_frozen() -> None:
         id=1,
         phone="+998901234567",
         trash_reason="rejected",
-        trashed_at=datetime.now(tz=timezone.utc),
+        trashed_at=datetime.now(tz=UTC),
     )
     with pytest.raises(Exception):
         ct.phone = "other"  # type: ignore[misc]
@@ -36,5 +36,5 @@ def test_contact_trash_validates_trash_reason() -> None:
             id=1,
             phone="+998901234567",
             trash_reason="invalid_reason",
-            trashed_at=datetime.now(tz=timezone.utc),
+            trashed_at=datetime.now(tz=UTC),
         )

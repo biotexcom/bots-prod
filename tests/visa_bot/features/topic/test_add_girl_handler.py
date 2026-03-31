@@ -63,10 +63,14 @@ _ADD_GIRL_CB = f"visa_menu:{VisaMenuAction.ADD_GIRL}"
 
 class TestAddGirlCallback:
     async def test_add_girl_button_asks_for_photo(
-        self, visa_dp: Dispatcher, visa_holder: VisaMockHolder,
+        self,
+        visa_dp: Dispatcher,
+        visa_holder: VisaMockHolder,
     ) -> None:
         async with MockTelegramBot(
-            visa_dp, user_id=OWNER_TG_ID, **visa_bot_kwargs(),
+            visa_dp,
+            user_id=OWNER_TG_ID,
+            **visa_bot_kwargs(),
         ) as bot:
             await bot.click_button(callback_data=_ADD_GIRL_CB, message_id=1)
             last = bot.get_last_bot_message()
@@ -76,13 +80,17 @@ class TestAddGirlCallback:
 
 class TestAddGirlPhoto:
     async def test_photo_success_creates_girl(
-        self, visa_dp: Dispatcher, visa_holder: VisaMockHolder,
+        self,
+        visa_dp: Dispatcher,
+        visa_holder: VisaMockHolder,
     ) -> None:
         visa_holder.ocr.recognize.return_value = _ocr_result()
         visa_holder.girl_creator.create_girl.return_value = _girl_result()
 
         async with MockTelegramBot(
-            visa_dp, user_id=OWNER_TG_ID, **visa_bot_kwargs(),
+            visa_dp,
+            user_id=OWNER_TG_ID,
+            **visa_bot_kwargs(),
         ) as bot:
             await bot.click_button(callback_data=_ADD_GIRL_CB, message_id=1)
             await bot.send_photo()
@@ -94,14 +102,18 @@ class TestAddGirlPhoto:
             visa_holder.girl_creator.create_girl.assert_awaited_once()
 
     async def test_ocr_extraction_error_shows_reason(
-        self, visa_dp: Dispatcher, visa_holder: VisaMockHolder,
+        self,
+        visa_dp: Dispatcher,
+        visa_holder: VisaMockHolder,
     ) -> None:
         visa_holder.ocr.recognize.side_effect = OcrExtractionError(
             "Фото размыто, текст нечитаемый",
         )
 
         async with MockTelegramBot(
-            visa_dp, user_id=OWNER_TG_ID, **visa_bot_kwargs(),
+            visa_dp,
+            user_id=OWNER_TG_ID,
+            **visa_bot_kwargs(),
         ) as bot:
             await bot.click_button(callback_data=_ADD_GIRL_CB, message_id=1)
             await bot.send_photo()
@@ -113,12 +125,16 @@ class TestAddGirlPhoto:
             visa_holder.girl_creator.create_girl.assert_not_awaited()
 
     async def test_ocr_api_error_shows_unavailable(
-        self, visa_dp: Dispatcher, visa_holder: VisaMockHolder,
+        self,
+        visa_dp: Dispatcher,
+        visa_holder: VisaMockHolder,
     ) -> None:
         visa_holder.ocr.recognize.side_effect = OcrApiError("Textract down")
 
         async with MockTelegramBot(
-            visa_dp, user_id=OWNER_TG_ID, **visa_bot_kwargs(),
+            visa_dp,
+            user_id=OWNER_TG_ID,
+            **visa_bot_kwargs(),
         ) as bot:
             await bot.click_button(callback_data=_ADD_GIRL_CB, message_id=1)
             with pytest.raises(OcrApiError):
@@ -129,13 +145,17 @@ class TestAddGirlPhoto:
             assert "⚠️" in last.text
 
     async def test_document_image_success(
-        self, visa_dp: Dispatcher, visa_holder: VisaMockHolder,
+        self,
+        visa_dp: Dispatcher,
+        visa_holder: VisaMockHolder,
     ) -> None:
         visa_holder.ocr.recognize.return_value = _ocr_result()
         visa_holder.girl_creator.create_girl.return_value = _girl_result()
 
         async with MockTelegramBot(
-            visa_dp, user_id=OWNER_TG_ID, **visa_bot_kwargs(),
+            visa_dp,
+            user_id=OWNER_TG_ID,
+            **visa_bot_kwargs(),
         ) as bot:
             await bot.click_button(callback_data=_ADD_GIRL_CB, message_id=1)
             await bot.send_document(mime_type="image/jpeg", file_name="passport.jpg")
@@ -146,10 +166,14 @@ class TestAddGirlPhoto:
             visa_holder.girl_creator.create_girl.assert_awaited_once()
 
     async def test_document_non_image_rejected(
-        self, visa_dp: Dispatcher, visa_holder: VisaMockHolder,
+        self,
+        visa_dp: Dispatcher,
+        visa_holder: VisaMockHolder,
     ) -> None:
         async with MockTelegramBot(
-            visa_dp, user_id=OWNER_TG_ID, **visa_bot_kwargs(),
+            visa_dp,
+            user_id=OWNER_TG_ID,
+            **visa_bot_kwargs(),
         ) as bot:
             await bot.click_button(callback_data=_ADD_GIRL_CB, message_id=1)
             await bot.send_document(mime_type="application/pdf")
@@ -160,7 +184,9 @@ class TestAddGirlPhoto:
             visa_holder.ocr.recognize.assert_not_awaited()
 
     async def test_stays_in_state_after_ocr_error(
-        self, visa_dp: Dispatcher, visa_holder: VisaMockHolder,
+        self,
+        visa_dp: Dispatcher,
+        visa_holder: VisaMockHolder,
     ) -> None:
         """After OCR error, user can send another photo."""
         visa_holder.ocr.recognize.side_effect = [
@@ -170,7 +196,9 @@ class TestAddGirlPhoto:
         visa_holder.girl_creator.create_girl.return_value = _girl_result()
 
         async with MockTelegramBot(
-            visa_dp, user_id=OWNER_TG_ID, **visa_bot_kwargs(),
+            visa_dp,
+            user_id=OWNER_TG_ID,
+            **visa_bot_kwargs(),
         ) as bot:
             await bot.click_button(callback_data=_ADD_GIRL_CB, message_id=1)
             await bot.send_photo()  # first attempt — error

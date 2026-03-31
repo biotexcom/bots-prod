@@ -27,8 +27,13 @@ class TestFormatRecord:
 
     def test_includes_level_and_location(self, handler: TelegramErrorHandler) -> None:
         record = logging.LogRecord(
-            name="test", level=logging.ERROR, pathname="app.py",
-            lineno=42, msg="something broke", args=(), exc_info=None,
+            name="test",
+            level=logging.ERROR,
+            pathname="app.py",
+            lineno=42,
+            msg="something broke",
+            args=(),
+            exc_info=None,
         )
         text = handler._format_record(record)
         assert "<b>ERROR</b>" in text
@@ -37,13 +42,19 @@ class TestFormatRecord:
 
     def test_includes_traceback(self, handler: TelegramErrorHandler) -> None:
         import sys
+
         try:
             raise ValueError("test error")
         except ValueError:
             exc_info = sys.exc_info()
         record = logging.LogRecord(
-            name="test", level=logging.ERROR, pathname="app.py",
-            lineno=10, msg="oops", args=(), exc_info=exc_info,
+            name="test",
+            level=logging.ERROR,
+            pathname="app.py",
+            lineno=10,
+            msg="oops",
+            args=(),
+            exc_info=exc_info,
         )
         text = handler._format_record(record)
         assert "<pre>" in text
@@ -52,29 +63,45 @@ class TestFormatRecord:
 
     def test_truncates_long_traceback(self, handler: TelegramErrorHandler) -> None:
         import sys
+
         try:
             raise ValueError("x" * 3000)
         except ValueError:
             exc_info = sys.exc_info()
         record = logging.LogRecord(
-            name="test", level=logging.ERROR, pathname="app.py",
-            lineno=10, msg="oops", args=(), exc_info=exc_info,
+            name="test",
+            level=logging.ERROR,
+            pathname="app.py",
+            lineno=10,
+            msg="oops",
+            args=(),
+            exc_info=exc_info,
         )
         text = handler._format_record(record)
         assert "..." in text
 
     def test_no_traceback_without_exc_info(self, handler: TelegramErrorHandler) -> None:
         record = logging.LogRecord(
-            name="test", level=logging.ERROR, pathname="app.py",
-            lineno=10, msg="simple error", args=(), exc_info=None,
+            name="test",
+            level=logging.ERROR,
+            pathname="app.py",
+            lineno=10,
+            msg="simple error",
+            args=(),
+            exc_info=None,
         )
         text = handler._format_record(record)
         assert "<pre>" not in text
 
     def test_truncates_at_4000(self, handler: TelegramErrorHandler) -> None:
         record = logging.LogRecord(
-            name="test", level=logging.ERROR, pathname="app.py",
-            lineno=10, msg="x" * 5000, args=(), exc_info=None,
+            name="test",
+            level=logging.ERROR,
+            pathname="app.py",
+            lineno=10,
+            msg="x" * 5000,
+            args=(),
+            exc_info=None,
         )
         text = handler._format_record(record)
         assert len(text) <= 4000
@@ -119,8 +146,13 @@ class TestDuplicateSuppression:
 
     async def test_duplicate_suppressed(self, handler: TelegramErrorHandler) -> None:
         record = logging.LogRecord(
-            name="test", level=logging.ERROR, pathname="app.py",
-            lineno=10, msg="same error", args=(), exc_info=None,
+            name="test",
+            level=logging.ERROR,
+            pathname="app.py",
+            lineno=10,
+            msg="same error",
+            args=(),
+            exc_info=None,
         )
         # First send
         await handler._send(record)

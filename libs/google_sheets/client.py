@@ -21,7 +21,9 @@ class GoogleSheetsClient:
     __slots__ = ("_gc", "_spreadsheets")
 
     def __init__(
-        self, credentials_path: str, authorized_user_path: str,
+        self,
+        credentials_path: str,
+        authorized_user_path: str,
     ) -> None:
         self._gc = gspread.oauth(
             credentials_filename=credentials_path,
@@ -34,13 +36,16 @@ class GoogleSheetsClient:
         """Get spreadsheet, cached by ID."""
         if spreadsheet_id not in self._spreadsheets:
             self._spreadsheets[spreadsheet_id] = await asyncio.to_thread(
-                self._gc.open_by_key, spreadsheet_id,
+                self._gc.open_by_key,
+                spreadsheet_id,
             )
         return self._spreadsheets[spreadsheet_id]
 
     @stamina.retry(on=_RETRY_ON, attempts=3, timeout=30)
     async def create_spreadsheet(
-        self, title: str, folder_id: str = "",
+        self,
+        title: str,
+        folder_id: str = "",
     ) -> str:
         """Create new spreadsheet, return spreadsheet_id."""
         kwargs: dict[str, str] = {}
@@ -83,6 +88,8 @@ class GoogleSheetsClient:
         sh = await self._get_spreadsheet(spreadsheet_id)
         ws = sh.sheet1
         await asyncio.to_thread(
-            ws.append_row, row, value_input_option=ValueInputOption.raw,
+            ws.append_row,
+            row,
+            value_input_option=ValueInputOption.raw,
         )
         logger.debug("spreadsheet_row_appended", spreadsheet_id=spreadsheet_id)

@@ -53,10 +53,18 @@ class ContactRepository:
         self, telegram_id: int, count: int, after_id: int = 0
     ) -> list[Contact]:
         """Atomically assign N free contacts via RPC. FOR UPDATE SKIP LOCKED."""
-        response = await self._client.schema(DB_SCHEMA).rpc(
-            "assign_batch",
-            {"p_telegram_id": telegram_id, "p_count": count, "p_after_id": after_id},
-        ).execute()
+        response = (
+            await self._client.schema(DB_SCHEMA)
+            .rpc(
+                "assign_batch",
+                {
+                    "p_telegram_id": telegram_id,
+                    "p_count": count,
+                    "p_after_id": after_id,
+                },
+            )
+            .execute()
+        )
         logger.info(
             "batch_assigned",
             telegram_id=telegram_id,
@@ -85,10 +93,14 @@ class ContactRepository:
             return
         ids = [cid for cid, _ in updates]
         statuses = [status for _, status in updates]
-        await self._client.schema(DB_SCHEMA).rpc(
-            "mark_called_batch",
-            {"p_ids": ids, "p_statuses": statuses},
-        ).execute()
+        await (
+            self._client.schema(DB_SCHEMA)
+            .rpc(
+                "mark_called_batch",
+                {"p_ids": ids, "p_statuses": statuses},
+            )
+            .execute()
+        )
         logger.debug("contacts_marked_called_batch", count=len(updates))
 
     @_RETRY
@@ -179,17 +191,21 @@ class ContactRepository:
         reset_streak: bool = False,
     ) -> int:
         """Apply disposition via RPC. Returns new noanswer_streak value."""
-        response = await self._client.schema(DB_SCHEMA).rpc(
-            "apply_disposition",
-            {
-                "p_contact_id": contact_id,
-                "p_status": status,
-                "p_disposition": disposition,
-                "p_disposition_by": disposition_by,
-                "p_increment_streak": increment_streak,
-                "p_reset_streak": reset_streak,
-            },
-        ).execute()
+        response = (
+            await self._client.schema(DB_SCHEMA)
+            .rpc(
+                "apply_disposition",
+                {
+                    "p_contact_id": contact_id,
+                    "p_status": status,
+                    "p_disposition": disposition,
+                    "p_disposition_by": disposition_by,
+                    "p_increment_streak": increment_streak,
+                    "p_reset_streak": reset_streak,
+                },
+            )
+            .execute()
+        )
         streak = response.data if isinstance(response.data, int) else 0
         logger.info(
             "disposition_applied",
@@ -209,14 +225,18 @@ class ContactRepository:
         trashed_by: int,
     ) -> None:
         """Move contact to trash via atomic RPC."""
-        await self._client.schema(DB_SCHEMA).rpc(
-            "move_to_trash",
-            {
-                "p_contact_id": contact_id,
-                "p_reason": trash_reason,
-                "p_by": trashed_by,
-            },
-        ).execute()
+        await (
+            self._client.schema(DB_SCHEMA)
+            .rpc(
+                "move_to_trash",
+                {
+                    "p_contact_id": contact_id,
+                    "p_reason": trash_reason,
+                    "p_by": trashed_by,
+                },
+            )
+            .execute()
+        )
         logger.info(
             "contact_trashed",
             contact_id=contact_id,

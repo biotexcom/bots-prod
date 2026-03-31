@@ -1,29 +1,28 @@
 """Tests for disposition-related render functions."""
 
-from call_bot.models.enums import CallError
-from call_bot.features.trainee.render import (
-    _is_processed,
+from datetime import UTC, datetime
+
+from call_bot.features.trainee.render_batch import _is_processed
+from call_bot.features.trainee.render_card import (
     build_card_keyboard,
     build_disposition_keyboard,
     format_card_text,
 )
 from call_bot.models.call_state import ContactState
-from call_bot.models.enums import CallResult
+from call_bot.models.contact import Contact
+from call_bot.models.enums import CallError, CallResult
 from call_bot.models.render_flags import CardFlags
 
+_NOW = datetime.now(tz=UTC)
 
-def _default_card_kwargs() -> dict:
-    return {
-        "phone": "+79001234567",
-        "name": None,
-        "city": None,
-        "age": None,
-        "height": None,
-        "weight": None,
-        "children_count": None,
-        "cesarean_count": None,
-        "blood_type": None,
-    }
+
+def _make_contact(phone: str = "+79001234567") -> Contact:
+    return Contact(
+        id=1,
+        phone=phone,
+        created_at=_NOW,
+        updated_at=_NOW,
+    )
 
 
 # --- format_card_text with disposition ---
@@ -31,11 +30,11 @@ def _default_card_kwargs() -> dict:
 
 class TestFormatCardTextDisposition:
     def test_format_card_text_answer_no_disposition(self) -> None:
-        """ANSWER result, no disposition → show disposition buttons (answer type)."""
+        """ANSWER result, no disposition -> show disposition buttons (answer type)."""
         _, flags = format_card_text(
-            **_default_card_kwargs(),
-            state=ContactState(result=CallResult.ANSWER, seconds_talk=30, cause=16),
-            disposition=None,
+            _make_contact(),
+            ContactState(result=CallResult.ANSWER, seconds_talk=30, cause=16),
+            None,
         )
         assert flags.show_disposition is True
         assert flags.disposition_type == "answer"
@@ -45,11 +44,11 @@ class TestFormatCardTextDisposition:
         assert flags.show_call is False
 
     def test_format_card_text_noanswer_no_disposition(self) -> None:
-        """NOANSWER result, no disposition → show disposition buttons (not_reached type)."""
+        """NOANSWER, no disposition -> show disposition buttons (not_reached type)."""
         _, flags = format_card_text(
-            **_default_card_kwargs(),
-            state=ContactState(result=CallResult.NOANSWER, cause=16),
-            disposition=None,
+            _make_contact(),
+            ContactState(result=CallResult.NOANSWER, cause=16),
+            None,
         )
         assert flags.show_disposition is True
         assert flags.disposition_type == "not_reached"
@@ -59,11 +58,11 @@ class TestFormatCardTextDisposition:
         assert flags.show_call is False
 
     def test_format_card_text_with_disposition(self) -> None:
-        """ANSWER result with disposition → show selected disposition + back button."""
+        """ANSWER result with disposition -> show selected disposition + back button."""
         _, flags = format_card_text(
-            **_default_card_kwargs(),
-            state=ContactState(result=CallResult.ANSWER, seconds_talk=30, cause=16),
-            disposition="wants_program",
+            _make_contact(),
+            ContactState(result=CallResult.ANSWER, seconds_talk=30, cause=16),
+            "wants_program",
         )
         assert flags.selected_disposition is not None
         assert flags.show_back is True
@@ -72,11 +71,11 @@ class TestFormatCardTextDisposition:
         assert flags.show_call is False
 
     def test_format_card_text_system_error(self) -> None:
-        """NOMONEY (system error) → no disposition, show call button."""
+        """NOMONEY (system error) -> no disposition, show call button."""
         _, flags = format_card_text(
-            **_default_card_kwargs(),
-            state=ContactState(result=CallResult.NOMONEY, cause=16),
-            disposition=None,
+            _make_contact(),
+            ContactState(result=CallResult.NOMONEY, cause=16),
+            None,
         )
         assert flags.show_disposition is False
         assert flags.selected_disposition is None
@@ -89,7 +88,7 @@ class TestFormatCardTextDisposition:
 
 class TestBuildDispositionKeyboard:
     def test_build_disposition_keyboard_answer(self) -> None:
-        """Answer type → 6 buttons (one per row)."""
+        """Answer type -> 6 buttons (one per row)."""
         kb = build_disposition_keyboard(42, "answer")
         assert len(kb.inline_keyboard) == 6
         # Each row has exactly 1 button
@@ -101,7 +100,7 @@ class TestBuildDispositionKeyboard:
             assert "disposition" in row[0].callback_data
 
     def test_build_disposition_keyboard_not_reached(self) -> None:
-        """Not-reached type → 7 buttons (one per row)."""
+        """Not-reached type -> 7 buttons (one per row)."""
         kb = build_disposition_keyboard(42, "not_reached")
         assert len(kb.inline_keyboard) == 7
         for row in kb.inline_keyboard:
@@ -115,7 +114,7 @@ class TestBuildDispositionKeyboard:
 
 class TestBuildCardKeyboardDisposition:
     def test_build_card_keyboard_with_disposition(self) -> None:
-        """CardFlags with show_disposition=True → returns disposition keyboard."""
+        """CardFlags with show_disposition=True -> returns disposition keyboard."""
         flags = CardFlags(
             show_disposition=True,
             disposition_type="answer",
@@ -135,26 +134,26 @@ class TestBuildCardKeyboardDisposition:
 
 class TestIsProcessedDisposition:
     def test_is_processed_with_result(self) -> None:
-        """Non-system result → processed (disposition enforced at card level)."""
+        """Non-system result -> processed (disposition enforced at card level)."""
         state = ContactState(result=CallResult.ANSWER, cause=16)
         assert _is_processed(state)
 
     def test_is_processed_noanswer(self) -> None:
-        """NOANSWER → processed."""
+        """NOANSWER -> processed."""
         state = ContactState(result=CallResult.NOANSWER, cause=16)
         assert _is_processed(state)
 
     def test_is_processed_wrong_phone(self) -> None:
-        """WRONG_PHONE error → always processed."""
+        """WRONG_PHONE error -> always processed."""
         state = ContactState(before_call_error=CallError.WRONG_PHONE)
         assert _is_processed(state)
 
     def test_is_processed_system_error(self) -> None:
-        """System error (NOMONEY) → not processed."""
+        """System error (NOMONEY) -> not processed."""
         state = ContactState(result=CallResult.NOMONEY, cause=16)
         assert not _is_processed(state)
 
     def test_is_processed_no_result(self) -> None:
-        """No result → not processed."""
+        """No result -> not processed."""
         state = ContactState()
         assert not _is_processed(state)

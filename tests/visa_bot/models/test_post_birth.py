@@ -48,20 +48,24 @@ class TestPostBirthRecord:
 
 class TestPostBirthPhone:
     def test_creation(self) -> None:
-        phone = PostBirthPhone.model_validate({
-            "id": UUID("11111111-2222-3333-4444-555555555555"),
-            "post_birth_id": UUID("ffffffff-1111-2222-3333-444444444444"),
-            "phone": "+380501234567",
-            "created_at": _NOW,
-        })
+        phone = PostBirthPhone.model_validate(
+            {
+                "id": UUID("11111111-2222-3333-4444-555555555555"),
+                "post_birth_id": UUID("ffffffff-1111-2222-3333-444444444444"),
+                "phone": "+380501234567",
+                "created_at": _NOW,
+            }
+        )
         assert phone.phone == "+380501234567"
 
     def test_frozen(self) -> None:
-        phone = PostBirthPhone.model_validate({
-            "id": UUID("11111111-2222-3333-4444-555555555555"),
-            "post_birth_id": UUID("ffffffff-1111-2222-3333-444444444444"),
-            "phone": "+380501234567",
-            "created_at": _NOW,
-        })
+        phone = PostBirthPhone.model_validate(
+            {
+                "id": UUID("11111111-2222-3333-4444-555555555555"),
+                "post_birth_id": UUID("ffffffff-1111-2222-3333-444444444444"),
+                "phone": "+380501234567",
+                "created_at": _NOW,
+            }
+        )
         with pytest.raises(ValidationError):
             phone.phone = "other"

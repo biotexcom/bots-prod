@@ -29,31 +29,55 @@ class TestSpreadsheetTitle:
 class TestBuildRow:
     def test_returns_15_elements(self) -> None:
         row = build_row(
-            phone="+998901234567", name="Anna", city="Tashkent",
-            age=28, height=168, weight=55, children_count=1,
-            cesarean_count="0", blood_type="II+",
-            disposition_text="🔔 Гудки", seconds_talk=0,
-            unitalk_code="NOANSWER:16", unitalk_text="📵 Не берёт",
+            phone="+998901234567",
+            name="Anna",
+            city="Tashkent",
+            age=28,
+            height=168,
+            weight=55,
+            children_count=1,
+            cesarean_count="0",
+            blood_type="II+",
+            disposition_text="🔔 Гудки",
+            seconds_talk=0,
+            unitalk_code="NOANSWER:16",
+            unitalk_text="📵 Не берёт",
         )
         assert len(row) == 15
 
     def test_phone_in_row(self) -> None:
         row = build_row(
-            phone="+998901234567", name=None, city=None,
-            age=None, height=None, weight=None, children_count=None,
-            cesarean_count=None, blood_type=None,
-            disposition_text="🔔 Гудки", seconds_talk=0,
-            unitalk_code="NOANSWER:16", unitalk_text="📵 Не берёт",
+            phone="+998901234567",
+            name=None,
+            city=None,
+            age=None,
+            height=None,
+            weight=None,
+            children_count=None,
+            cesarean_count=None,
+            blood_type=None,
+            disposition_text="🔔 Гудки",
+            seconds_talk=0,
+            unitalk_code="NOANSWER:16",
+            unitalk_text="📵 Не берёт",
         )
         assert row[2] == "+998901234567"
 
     def test_none_fields_become_empty_string(self) -> None:
         row = build_row(
-            phone="+998901234567", name=None, city=None,
-            age=None, height=None, weight=None, children_count=None,
-            cesarean_count=None, blood_type=None,
-            disposition_text="🔔 Гудки", seconds_talk=0,
-            unitalk_code="NOANSWER:16", unitalk_text="📵 Не берёт",
+            phone="+998901234567",
+            name=None,
+            city=None,
+            age=None,
+            height=None,
+            weight=None,
+            children_count=None,
+            cesarean_count=None,
+            blood_type=None,
+            disposition_text="🔔 Гудки",
+            seconds_talk=0,
+            unitalk_code="NOANSWER:16",
+            unitalk_text="📵 Не берёт",
         )
         assert row[3] == ""  # name
         assert row[4] == ""  # city
@@ -64,24 +88,40 @@ class TestBuildRow:
     def test_zero_age_preserved(self) -> None:
         """age=0 should be '0', not empty string (truthiness bug check)."""
         row = build_row(
-            phone="+998901234567", name=None, city=None,
-            age=0, height=0, weight=0, children_count=0,
-            cesarean_count=None, blood_type=None,
-            disposition_text="🔔 Гудки", seconds_talk=0,
-            unitalk_code="NOANSWER:16", unitalk_text="📵 Не берёт",
+            phone="+998901234567",
+            name=None,
+            city=None,
+            age=0,
+            height=0,
+            weight=0,
+            children_count=0,
+            cesarean_count=None,
+            blood_type=None,
+            disposition_text="🔔 Гудки",
+            seconds_talk=0,
+            unitalk_code="NOANSWER:16",
+            unitalk_text="📵 Не берёт",
         )
-        assert row[5] == "0"   # age
-        assert row[6] == "0"   # height
-        assert row[7] == "0"   # weight
-        assert row[8] == "0"   # children_count
+        assert row[5] == "0"  # age
+        assert row[6] == "0"  # height
+        assert row[7] == "0"  # weight
+        assert row[8] == "0"  # children_count
 
     def test_disposition_text_preserved(self) -> None:
         row = build_row(
-            phone="+998901234567", name=None, city=None,
-            age=None, height=None, weight=None, children_count=None,
-            cesarean_count=None, blood_type=None,
-            disposition_text="🟢 Хочет в программу", seconds_talk=45,
-            unitalk_code="ANSWER:16", unitalk_text="✅ Ответил",
+            phone="+998901234567",
+            name=None,
+            city=None,
+            age=None,
+            height=None,
+            weight=None,
+            children_count=None,
+            cesarean_count=None,
+            blood_type=None,
+            disposition_text="🟢 Хочет в программу",
+            seconds_talk=45,
+            unitalk_code="ANSWER:16",
+            unitalk_text="✅ Ответил",
         )
         assert row[11] == "🟢 Хочет в программу"
         assert row[12] == "45"
@@ -90,11 +130,19 @@ class TestBuildRow:
 
     def test_date_and_time_format(self) -> None:
         row = build_row(
-            phone="+998901234567", name=None, city=None,
-            age=None, height=None, weight=None, children_count=None,
-            cesarean_count=None, blood_type=None,
-            disposition_text="test", seconds_talk=0,
-            unitalk_code="NOANSWER:16", unitalk_text="test",
+            phone="+998901234567",
+            name=None,
+            city=None,
+            age=None,
+            height=None,
+            weight=None,
+            children_count=None,
+            cesarean_count=None,
+            blood_type=None,
+            disposition_text="test",
+            seconds_talk=0,
+            unitalk_code="NOANSWER:16",
+            unitalk_text="test",
         )
         # Date: DD.MM.YYYY
         assert len(row[0]) == 10

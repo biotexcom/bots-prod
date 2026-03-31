@@ -38,11 +38,16 @@ class TestGetByGirl:
         girl = await create_test_girl(supabase)
         passport = await create_test_passport(supabase, girl.id)
         await create_test_stay(
-            supabase, girl.id, passport.id,
-            entry_date=date(2026, 1, 1), exit_date=date(2026, 1, 10),
+            supabase,
+            girl.id,
+            passport.id,
+            entry_date=date(2026, 1, 1),
+            exit_date=date(2026, 1, 10),
         )
         await create_test_stay(
-            supabase, girl.id, passport.id,
+            supabase,
+            girl.id,
+            passport.id,
             entry_date=date(2026, 2, 1),
         )
         result = await repo.get_by_girl(girl.id)
@@ -62,7 +67,9 @@ class TestGetRecent:
         passport = await create_test_passport(supabase, girl.id)
         for i in range(5):
             await create_test_stay(
-                supabase, girl.id, passport.id,
+                supabase,
+                girl.id,
+                passport.id,
                 entry_date=date(2026, 1 + i, 1),
                 exit_date=date(2026, 1 + i, 10),
             )

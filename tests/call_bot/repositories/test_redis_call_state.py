@@ -3,9 +3,8 @@
 import pytest
 from fakeredis.aioredis import FakeRedis
 
-from call_bot.models.enums import CallError
 from call_bot.models.call_state import ContactState
-from call_bot.models.enums import CallResult
+from call_bot.models.enums import CallError, CallResult
 from call_bot.repositories.redis_call_state import RedisCallState
 
 

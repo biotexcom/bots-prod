@@ -7,9 +7,8 @@ import stamina
 import structlog
 from redis.asyncio import Redis
 
-from call_bot.models.enums import CallError
 from call_bot.models.call_state import ContactState
-from call_bot.models.enums import CallResult
+from call_bot.models.enums import CallError, CallResult
 
 logger = structlog.get_logger(__name__)
 

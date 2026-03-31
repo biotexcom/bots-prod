@@ -81,7 +81,9 @@ def _escape_html(text: str) -> str:
 
 
 def setup_telegram_error_handler(
-    bot: Bot, chat_id: int, topic_id: int,
+    bot: Bot,
+    chat_id: int,
+    topic_id: int,
 ) -> None:
     """Attach TelegramErrorHandler to root logger. No-op if chat_id=0."""
     if not chat_id or not topic_id:

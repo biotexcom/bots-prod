@@ -24,8 +24,10 @@ class TestGetLibsProviders:
         providers = get_libs_providers()
         types = [type(p) for p in providers]
         assert types == [
-            InfraProvider, ManagerProvider,
-            OcrInfraProvider, GoogleSheetsProvider,
+            InfraProvider,
+            ManagerProvider,
+            OcrInfraProvider,
+            GoogleSheetsProvider,
         ]
 
     def test_returns_fresh_instances(self) -> None:

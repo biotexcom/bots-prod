@@ -1,0 +1,119 @@
+"""Batch list rendering -- pure presentation functions."""
+
+from aiogram import Bot
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+
+from call_bot.features.trainee.callbacks import TraineeAction
+from call_bot.features.trainee.render_card import _edit_or_send
+from call_bot.features.trainee.templates import BatchListTemplates
+from call_bot.models.call_state import ContactState
+from call_bot.models.enums import SYSTEM_ERRORS, CallError, CallResult
+from call_bot.models.render_flags import BatchFlags
+from call_bot.repositories.redis_session import RedisTraineeSession
+
+_DEFAULT_STATE = ContactState()  # shared immutable instance
+
+
+def _is_processed(state: ContactState) -> bool:
+    """Contact is processed when no more calls will be made.
+
+    Disposition enforcement happens at the card level (back hidden until
+    disposition selected). By the time trainee returns to the batch list,
+    the contact already has a disposition. No need to check it here.
+    """
+    if state.before_call_error == CallError.WRONG_PHONE:
+        return True
+    if state.result is None:
+        return False
+    return state.result not in SYSTEM_ERRORS
+
+
+def contact_button_style(state: ContactState) -> str:
+    """Map ContactState to Telegram button style.
+
+    - "primary" (blue) -- not called, calling, or system error (NOMONEY/BUSYOUT)
+    - "success" (green) -- reached (ANSWER)
+    - "danger" (red) -- not reached or WRONG_PHONE
+    """
+    if state.result is not None:
+        if state.result in SYSTEM_ERRORS:
+            return "primary"  # system error, not contact's fault -> blue
+        return "success" if state.result == CallResult.ANSWER else "danger"
+    if state.before_call_error == CallError.WRONG_PHONE:
+        return "danger"
+    return "primary"
+
+
+def format_batch_text(
+    batch: list[int],
+    states: dict[int, ContactState],
+) -> tuple[str, BatchFlags]:
+    """Build batch list header text and flags."""
+    processed = sum(
+        1 for cid in batch if _is_processed(states.get(cid, _DEFAULT_STATE))
+    )
+    all_processed = processed == len(batch)
+
+    header = BatchListTemplates.batch_header(count=len(batch), processed=processed)
+
+    return header, BatchFlags(
+        count=len(batch),
+        is_empty=False,
+        all_processed=all_processed,
+    )
+
+
+def build_batch_keyboard(
+    batch: list[int],
+    states: dict[int, ContactState],
+    all_processed: bool,
+) -> InlineKeyboardMarkup:
+    """Build inline keyboard for batch list with colored buttons.
+
+    Button text is just the number (1-10), no emoji icons.
+    Colors: primary (blue), success (green), danger (red).
+    """
+    rows: list[list[InlineKeyboardButton]] = []
+
+    # Contact buttons in rows of 5
+    for i in range(0, len(batch), 5):
+        row = [
+            InlineKeyboardButton(
+                text=str(j),
+                callback_data=TraineeAction(action="contact", contact_id=cid).pack(),
+                style=contact_button_style(states.get(cid, _DEFAULT_STATE)),
+            )
+            for j, cid in enumerate(batch[i : i + 5], i + 1)
+        ]
+        rows.append(row)
+
+    if all_processed:
+        rows.append(
+            [
+                InlineKeyboardButton(
+                    text=BatchListTemplates.btn_new_batch(),
+                    callback_data=TraineeAction(action="new_batch").pack(),
+                )
+            ]
+        )
+
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+async def render_batch_list(
+    bot: Bot,
+    telegram_id: int,
+    batch: list[int],
+    states: dict[int, ContactState],
+    msg_id: int,
+    session: RedisTraineeSession,
+) -> None:
+    """Render batch list. Requires pre-fetched data."""
+    if not batch:
+        text = BatchListTemplates.batch_empty()
+        kb = InlineKeyboardMarkup(inline_keyboard=[])
+    else:
+        text, flags = format_batch_text(batch, states)
+        kb = build_batch_keyboard(batch, states, flags.all_processed)
+
+    await _edit_or_send(bot, telegram_id, msg_id, text, kb, session)

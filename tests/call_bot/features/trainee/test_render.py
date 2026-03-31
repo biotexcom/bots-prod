@@ -1,24 +1,58 @@
 """Tests for trainee render functions."""
 
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock
 
 import pytest
 from aiogram.exceptions import TelegramBadRequest, TelegramNotFound
 from aiogram.types import InlineKeyboardMarkup
 
-from call_bot.models.enums import CallError
-from call_bot.features.trainee.render import (
-    _edit_or_send,
+from call_bot.features.trainee.render_batch import (
     _is_processed,
     build_batch_keyboard,
-    build_card_keyboard,
     contact_button_style,
     format_batch_text,
+)
+from call_bot.features.trainee.render_card import (
+    _edit_or_send,
+    build_card_keyboard,
     format_card_text,
 )
 from call_bot.models.call_state import ContactState
-from call_bot.models.enums import CallResult
+from call_bot.models.contact import Contact
+from call_bot.models.enums import CallError, CallResult
 from call_bot.models.render_flags import CardFlags
+
+_NOW = datetime.now(tz=UTC)
+
+
+def _make_contact(
+    *,
+    phone: str = "+79001234567",
+    name: str | None = None,
+    city: str | None = None,
+    age: int | None = None,
+    height: int | None = None,
+    weight: int | None = None,
+    children_count: int | None = None,
+    cesarean_count: None = None,
+    blood_type: str | None = None,
+) -> Contact:
+    return Contact(
+        id=1,
+        phone=phone,
+        name=name,
+        city=city,
+        age=age,
+        height=height,
+        weight=weight,
+        children_count=children_count,
+        cesarean_count=cesarean_count,
+        blood_type=blood_type,
+        created_at=_NOW,
+        updated_at=_NOW,
+    )
+
 
 # --- contact_button_style ---
 
@@ -59,12 +93,12 @@ class TestContactButtonStyle:
         )
 
     def test_nomoney_is_primary(self) -> None:
-        """NOMONEY = system error, not contact's fault → blue."""
+        """NOMONEY = system error, not contact's fault -> blue."""
         state = ContactState(result=CallResult.NOMONEY)
         assert contact_button_style(state) == "primary"
 
     def test_busyout_is_primary(self) -> None:
-        """BUSYOUT = system error, not contact's fault → blue."""
+        """BUSYOUT = system error, not contact's fault -> blue."""
         state = ContactState(result=CallResult.BUSYOUT)
         assert contact_button_style(state) == "primary"
 
@@ -75,28 +109,10 @@ class TestContactButtonStyle:
 # --- format_card_text ---
 
 
-def _default_card_kwargs() -> dict:
-    return {
-        "phone": "+79001234567",
-        "name": None,
-        "city": None,
-        "age": None,
-        "height": None,
-        "weight": None,
-        "children_count": None,
-        "cesarean_count": None,
-        "blood_type": None,
-    }
-
-
 class TestFormatCardText:
     def test_initial_state_shows_call_button(self) -> None:
-        kwargs = _default_card_kwargs()
-        kwargs["name"] = "Anna"
-        text, flags = format_card_text(
-            **kwargs,
-            state=ContactState(),
-        )
+        contact = _make_contact(name="Anna")
+        text, flags = format_card_text(contact, ContactState())
         assert "+79001234567" in text
         assert "Anna" in text
         assert flags.show_call is True
@@ -105,8 +121,8 @@ class TestFormatCardText:
 
     def test_calling_state(self) -> None:
         _, flags = format_card_text(
-            **_default_card_kwargs(),
-            state=ContactState(started_at=1234567890.0),
+            _make_contact(),
+            ContactState(started_at=1234567890.0),
         )
         assert flags.is_calling is True
         assert flags.show_call is False
@@ -114,55 +130,55 @@ class TestFormatCardText:
 
     def test_result_answer_state(self) -> None:
         _, flags = format_card_text(
-            **_default_card_kwargs(),
-            state=ContactState(result=CallResult.ANSWER, seconds_talk=30, cause=16),
+            _make_contact(),
+            ContactState(result=CallResult.ANSWER, seconds_talk=30, cause=16),
         )
         assert flags.has_result is True
 
     def test_result_noanswer(self) -> None:
         _, flags = format_card_text(
-            **_default_card_kwargs(),
-            state=ContactState(result=CallResult.NOANSWER, cause=16),
+            _make_contact(),
+            ContactState(result=CallResult.NOANSWER, cause=16),
         )
         assert flags.has_result is True
         assert flags.result_text is not None
 
     def test_error_wrong_phone_no_call_button(self) -> None:
         _, flags = format_card_text(
-            **_default_card_kwargs(),
-            state=ContactState(before_call_error=CallError.WRONG_PHONE),
+            _make_contact(),
+            ContactState(before_call_error=CallError.WRONG_PHONE),
         )
         assert flags.has_result is True
         assert flags.show_call is False
 
     def test_error_sip_not_found_shows_call_button(self) -> None:
         _, flags = format_card_text(
-            **_default_card_kwargs(),
-            state=ContactState(before_call_error=CallError.SIP_NOT_FOUND),
+            _make_contact(),
+            ContactState(before_call_error=CallError.SIP_NOT_FOUND),
         )
         assert flags.has_result is True
         assert flags.show_call is True
 
     def test_result_nomoney_shows_call_button(self) -> None:
         _, flags = format_card_text(
-            **_default_card_kwargs(),
-            state=ContactState(result=CallResult.NOMONEY, cause=16),
+            _make_contact(),
+            ContactState(result=CallResult.NOMONEY, cause=16),
         )
         assert flags.has_result is True
         assert flags.show_call is True
 
     def test_result_unknown_shows_disposition(self) -> None:
         _, flags = format_card_text(
-            **_default_card_kwargs(),
-            state=ContactState(result=CallResult.UNKNOWN, cause=99),
+            _make_contact(),
+            ContactState(result=CallResult.UNKNOWN, cause=99),
         )
         assert flags.has_result is True
         assert flags.show_disposition is True
 
     def test_result_answer_shows_disposition(self) -> None:
         _, flags = format_card_text(
-            **_default_card_kwargs(),
-            state=ContactState(result=CallResult.ANSWER, seconds_talk=10, cause=16),
+            _make_contact(),
+            ContactState(result=CallResult.ANSWER, seconds_talk=10, cause=16),
         )
         assert flags.has_result is True
         assert flags.show_disposition is True
@@ -243,7 +259,7 @@ class TestFormatBatchText:
         assert flags.all_processed is False
 
     def test_all_processed_with_results(self) -> None:
-        """Non-system results → all processed."""
+        """Non-system results -> all processed."""
         batch = [1, 2]
         states = {
             1: ContactState(result=CallResult.ANSWER),
@@ -320,7 +336,7 @@ class TestFormatCardTextComposite:
     @pytest.mark.parametrize(
         ("result", "cause", "expected_show_call"),
         [
-            # System errors — show_call applies
+            # System errors -- show_call applies
             (CallResult.NOMONEY, 16, True),
             (CallResult.BUSYOUT, 16, True),
         ],
@@ -332,18 +348,7 @@ class TestFormatCardTextComposite:
         expected_show_call: bool,
     ) -> None:
         state = ContactState(result=result, seconds_talk=0, cause=cause)
-        _, flags = format_card_text(
-            phone="+79991234567",
-            name=None,
-            city=None,
-            age=None,
-            height=None,
-            weight=None,
-            children_count=None,
-            cesarean_count=None,
-            blood_type=None,
-            state=state,
-        )
+        _, flags = format_card_text(_make_contact(phone="+79991234567"), state)
         assert flags.show_call is expected_show_call
         assert flags.show_disposition is False
         assert flags.has_result is True
@@ -366,18 +371,7 @@ class TestFormatCardTextComposite:
     ) -> None:
         """Non-system results show disposition buttons, not call button."""
         state = ContactState(result=result, seconds_talk=0, cause=cause)
-        _, flags = format_card_text(
-            phone="+79991234567",
-            name=None,
-            city=None,
-            age=None,
-            height=None,
-            weight=None,
-            children_count=None,
-            cesarean_count=None,
-            blood_type=None,
-            state=state,
-        )
+        _, flags = format_card_text(_make_contact(phone="+79991234567"), state)
         assert flags.show_disposition is True
         assert flags.show_call is False
         assert flags.has_result is True
@@ -389,34 +383,12 @@ class TestFormatCardTextComposite:
 class TestPreCallErrorShowCall:
     def test_sip_not_found_shows_call_button(self) -> None:
         state = ContactState(before_call_error=CallError.SIP_NOT_FOUND)
-        _, flags = format_card_text(
-            phone="+79991234567",
-            name=None,
-            city=None,
-            age=None,
-            height=None,
-            weight=None,
-            children_count=None,
-            cesarean_count=None,
-            blood_type=None,
-            state=state,
-        )
+        _, flags = format_card_text(_make_contact(phone="+79991234567"), state)
         assert flags.show_call is True
 
     def test_sip_busy_still_shows_call_button(self) -> None:
         state = ContactState(before_call_error=CallError.SIP_BUSY)
-        _, flags = format_card_text(
-            phone="+79991234567",
-            name=None,
-            city=None,
-            age=None,
-            height=None,
-            weight=None,
-            children_count=None,
-            cesarean_count=None,
-            blood_type=None,
-            state=state,
-        )
+        _, flags = format_card_text(_make_contact(phone="+79991234567"), state)
         assert flags.show_call is True
 
 
@@ -446,51 +418,18 @@ class TestBuildCardKeyboardRefresh:
 class TestShowCallChanges:
     def test_nomoney_now_shows_call_button(self) -> None:
         state = ContactState(result=CallResult.NOMONEY, cause=16)
-        _, flags = format_card_text(
-            phone="+79991234567",
-            name=None,
-            city=None,
-            age=None,
-            height=None,
-            weight=None,
-            children_count=None,
-            cesarean_count=None,
-            blood_type=None,
-            state=state,
-        )
+        _, flags = format_card_text(_make_contact(phone="+79991234567"), state)
         assert flags.show_call is True
 
     def test_sip_not_found_now_shows_call_button(self) -> None:
         state = ContactState(before_call_error=CallError.SIP_NOT_FOUND)
-        _, flags = format_card_text(
-            phone="+79991234567",
-            name=None,
-            city=None,
-            age=None,
-            height=None,
-            weight=None,
-            children_count=None,
-            cesarean_count=None,
-            blood_type=None,
-            state=state,
-        )
+        _, flags = format_card_text(_make_contact(phone="+79991234567"), state)
         assert flags.show_call is True
 
     def test_fail_1_shows_disposition_not_call(self) -> None:
-        """FAIL/1 is non-system → shows disposition buttons, not call button."""
+        """FAIL/1 is non-system -> shows disposition buttons, not call button."""
         state = ContactState(result=CallResult.FAIL, cause=1)
-        _, flags = format_card_text(
-            phone="+79991234567",
-            name=None,
-            city=None,
-            age=None,
-            height=None,
-            weight=None,
-            children_count=None,
-            cesarean_count=None,
-            blood_type=None,
-            state=state,
-        )
+        _, flags = format_card_text(_make_contact(phone="+79991234567"), state)
         assert flags.show_call is False
         assert flags.show_disposition is True
 
@@ -510,22 +449,22 @@ class TestIsProcessed:
         assert not _is_processed(state)
 
     def test_answer_is_processed(self) -> None:
-        """ANSWER = non-system result → processed."""
+        """ANSWER = non-system result -> processed."""
         state = ContactState(result=CallResult.ANSWER, cause=16)
         assert _is_processed(state)
 
     def test_noanswer_is_processed(self) -> None:
-        """NOANSWER = non-system result → processed."""
+        """NOANSWER = non-system result -> processed."""
         state = ContactState(result=CallResult.NOANSWER, cause=16)
         assert _is_processed(state)
 
     def test_busy_is_processed(self) -> None:
-        """BUSY = non-system result → processed."""
+        """BUSY = non-system result -> processed."""
         state = ContactState(result=CallResult.BUSY, cause=17)
         assert _is_processed(state)
 
     def test_fail_is_processed(self) -> None:
-        """FAIL = non-system result → processed."""
+        """FAIL = non-system result -> processed."""
         state = ContactState(result=CallResult.FAIL, cause=1)
         assert _is_processed(state)
 

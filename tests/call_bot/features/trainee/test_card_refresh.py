@@ -3,11 +3,11 @@
 from datetime import UTC, datetime
 from unittest.mock import AsyncMock
 
+from call_bot.features.trainee.templates import ContactCardTemplates
 from call_bot.models.call_state import ContactState
 from call_bot.models.card_data import CardData
 from call_bot.models.contact import Contact
 from call_bot.models.refresh_result import RefreshResult
-from call_bot.features.trainee.templates import ContactCardTemplates
 
 
 def _make_card_data(
@@ -17,7 +17,12 @@ def _make_card_data(
 ) -> CardData:
     now = datetime.now(UTC)
     contact = Contact.model_validate(
-        {"id": contact_id, "phone": "+998901234567", "created_at": now, "updated_at": now},
+        {
+            "id": contact_id,
+            "phone": "+998901234567",
+            "created_at": now,
+            "updated_at": now,
+        },
     )
     state = ContactState(lang=lang)
     return CardData(contact=contact, call_state=state, msg_id=msg_id)

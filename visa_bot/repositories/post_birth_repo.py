@@ -72,8 +72,7 @@ class PostBirthRepository:
     ) -> list[PostBirthPhone]:
         """Add phone numbers to a post-birth record."""
         rows = [
-            {"post_birth_id": str(post_birth_id), "phone": phone}
-            for phone in phones
+            {"post_birth_id": str(post_birth_id), "phone": phone} for phone in phones
         ]
         response = await self._phones().insert(rows).execute()
         logger.info("post_birth_phones_added", count=len(phones))

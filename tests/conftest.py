@@ -69,7 +69,13 @@ async def supabase(settings: Settings) -> AsyncClient:
 
 async def delete_all(supabase: AsyncClient) -> None:
     """Delete all test data from call_bot schema and public.managers."""
-    await supabase.schema(DB_SCHEMA).table("contacts_trash").delete().neq("id", 0).execute()
+    await (
+        supabase.schema(DB_SCHEMA)
+        .table("contacts_trash")
+        .delete()
+        .neq("id", 0)
+        .execute()
+    )
     await supabase.schema(DB_SCHEMA).table("contacts").delete().neq("id", 0).execute()
     await supabase.table("managers").delete().neq("id", 0).execute()
 

@@ -106,12 +106,8 @@ class MockHolder:
         self.session.get_msg_id.side_effect = self._get_msg_id
         # Track onboarding step
         self._onboarding_step: int | None = None
-        self.session.save_onboarding_step.side_effect = (
-            self._save_onboarding_step
-        )
-        self.session.get_onboarding_step.side_effect = (
-            self._get_onboarding_step
-        )
+        self.session.save_onboarding_step.side_effect = self._save_onboarding_step
+        self.session.get_onboarding_step.side_effect = self._get_onboarding_step
         # Default card_fetcher returns CardData with tracked msg_id
         self._default_contact: Contact | None = None
         self._default_call_state = ContactState()
@@ -123,7 +119,9 @@ class MockHolder:
         return self._stored_msg_id
 
     async def _save_onboarding_step(
-        self, _tid: int, step: int,
+        self,
+        _tid: int,
+        step: int,
     ) -> None:
         self._onboarding_step = step
 
@@ -824,4 +822,3 @@ class TestManagerStartReEntry:
             assert last.text is not None
             # New trainee flow restarts — step 1 with "Далее"
             bot.assert_last_bot_message_has_button("Далее")
-

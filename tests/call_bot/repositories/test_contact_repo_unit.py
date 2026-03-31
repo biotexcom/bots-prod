@@ -37,14 +37,18 @@ class TestAssignBatch:
         client = MagicMock()
         # assign_batch uses client.schema(DB_SCHEMA).rpc(...).execute()
         rpc_chain = MagicMock()
-        rpc_chain.execute = AsyncMock(return_value=MagicMock(data=[
-            {
-                "id": 11,
-                "phone": "+79001111111",
-                "created_at": "2026-01-01T00:00:00+00:00",
-                "updated_at": "2026-01-01T00:00:00+00:00",
-            },
-        ]))
+        rpc_chain.execute = AsyncMock(
+            return_value=MagicMock(
+                data=[
+                    {
+                        "id": 11,
+                        "phone": "+79001111111",
+                        "created_at": "2026-01-01T00:00:00+00:00",
+                        "updated_at": "2026-01-01T00:00:00+00:00",
+                    },
+                ]
+            )
+        )
         client.schema.return_value.rpc.return_value = rpc_chain
         repo = ContactRepository(client)
 

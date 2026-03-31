@@ -9,7 +9,9 @@ from call_bot.models.ocr import CallPassportResult
 class TestCallPassportResult:
     def test_full_name_all_parts(self) -> None:
         result = CallPassportResult(
-            last_name="Ivanov", first_name="Ivan", middle_name="Ivanovich",
+            last_name="Ivanov",
+            first_name="Ivan",
+            middle_name="Ivanovich",
         )
         assert result.full_name() == "Ivanov Ivan Ivanovich"
 

@@ -11,7 +11,9 @@ class TestMenuKeyboard:
     def test_menu_item_actions(self) -> None:
         actions = [item.action for item in MENU_ITEMS]
         expected = [
-            VisaMenuAction.ADD_GIRL, VisaMenuAction.GIRL_LIST, VisaMenuAction.CLEAR,
+            VisaMenuAction.ADD_GIRL,
+            VisaMenuAction.GIRL_LIST,
+            VisaMenuAction.CLEAR,
         ]
         assert actions == expected
 

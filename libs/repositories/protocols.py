@@ -54,5 +54,7 @@ class ManagerSpreadsheetWriter(Protocol):
     """GoogleSheetsClient — save spreadsheet_id after creation."""
 
     async def update_spreadsheet_id(
-        self, manager_id: int, spreadsheet_id: str,
+        self,
+        manager_id: int,
+        spreadsheet_id: str,
     ) -> None: ...

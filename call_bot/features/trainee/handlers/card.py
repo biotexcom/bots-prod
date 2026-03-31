@@ -64,7 +64,9 @@ def create_card_router() -> Router:
 
         data = await card_fetcher.get_card_data(telegram_id, contact_id)
         new_state = await contact_caller.call(
-            telegram_id, contact_id, data.contact.phone,
+            telegram_id,
+            contact_id,
+            data.contact.phone,
         )
 
         await render_card(
@@ -97,17 +99,20 @@ def create_card_router() -> Router:
 
         if result.too_early:
             await callback.answer(
-                ContactCardTemplates.refresh_too_early(), show_alert=True,
+                ContactCardTemplates.refresh_too_early(),
+                show_alert=True,
             )
             return
         if result.still_calling:
             await callback.answer(
-                ContactCardTemplates.refresh_still_calling(), show_alert=True,
+                ContactCardTemplates.refresh_still_calling(),
+                show_alert=True,
             )
             return
         if result.api_error:
             await callback.answer(
-                ContactCardTemplates.refresh_api_error(), show_alert=True,
+                ContactCardTemplates.refresh_api_error(),
+                show_alert=True,
             )
             return
 

@@ -193,5 +193,7 @@ class PostBirthWriter(Protocol):
 
     async def create(self, **fields: Any) -> PostBirthRecord: ...
     async def add_phones(
-        self, post_birth_id: UUID, phones: list[str],
+        self,
+        post_birth_id: UUID,
+        phones: list[str],
     ) -> list[PostBirthPhone]: ...

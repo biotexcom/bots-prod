@@ -73,7 +73,9 @@ class CallService:
         if sip_line is None:
             logger.warning("call_error", contact_id=contact_id, reason="no_sip_line")
             await self._call_state.set_error(
-                telegram_id, contact_id, CallError.SIP_NOT_FOUND,
+                telegram_id,
+                contact_id,
+                CallError.SIP_NOT_FOUND,
             )
             return ContactState(before_call_error=CallError.SIP_NOT_FOUND)
 
@@ -88,7 +90,9 @@ class CallService:
             error = CallError.SIP_NOT_FOUND
         except SipNotReadyError:
             logger.warning(
-                "call_error", contact_id=contact_id, reason="sip_not_ready",
+                "call_error",
+                contact_id=contact_id,
+                reason="sip_not_ready",
             )
             error = CallError.SIP_BUSY
         except WrongPhoneError:
@@ -96,7 +100,9 @@ class CallService:
             error = CallError.WRONG_PHONE
         except UnitalkError as exc:
             logger.error(
-                "unitalk_call_failed", contact_id=contact_id, error=str(exc),
+                "unitalk_call_failed",
+                contact_id=contact_id,
+                error=str(exc),
             )
             error = CallError.API_DOWN
         else:
@@ -105,7 +111,9 @@ class CallService:
         if error is not None:
             if error == CallError.WRONG_PHONE:
                 await self._disposition_writer.move_to_trash(
-                    contact_id, trash_reason="dead_number", trashed_by=0,
+                    contact_id,
+                    trash_reason="dead_number",
+                    trashed_by=0,
                 )
             await self._call_state.set_error(telegram_id, contact_id, error)
             return ContactState(before_call_error=error)
@@ -113,7 +121,11 @@ class CallService:
         now = time.time()
         lang = _lang_var.get()
         await self._call_state.set_calling(
-            telegram_id, contact_id, phone, now, lang=lang,
+            telegram_id,
+            contact_id,
+            phone,
+            now,
+            lang=lang,
         )
         logger.info("call_initiated", contact_id=contact_id, telegram_id=telegram_id)
         return ContactState(started_at=now, phone=phone)
@@ -147,7 +159,9 @@ class CallService:
 
         try:
             entries = await self._call_history.get_call_history(
-                phone=phone, date_from=date_from, date_to=date_to,
+                phone=phone,
+                date_from=date_from,
+                date_to=date_to,
             )
         except (UnitalkError, httpx.HTTPStatusError):
             logger.exception("history_check_failed", contact_id=contact_id)

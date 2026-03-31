@@ -7,13 +7,24 @@ from call_bot.models.enums import Disposition
 
 
 class TestDispositionTemplates:
-    @pytest.mark.parametrize("method", [
-        "btn_wants_program", "btn_thinking", "btn_rejected",
-        "btn_wrong_gender", "btn_not_talked", "btn_no_audio",
-        "btn_no_answer", "btn_busy", "btn_phone_off",
-        "btn_unavailable", "btn_blocked", "btn_not_exists",
-        "btn_wrong_number",
-    ])
+    @pytest.mark.parametrize(
+        "method",
+        [
+            "btn_wants_program",
+            "btn_thinking",
+            "btn_rejected",
+            "btn_wrong_gender",
+            "btn_not_talked",
+            "btn_no_audio",
+            "btn_no_answer",
+            "btn_busy",
+            "btn_phone_off",
+            "btn_unavailable",
+            "btn_blocked",
+            "btn_not_exists",
+            "btn_wrong_number",
+        ],
+    )
     def test_button_text_non_empty(self, method: str) -> None:
         text = getattr(DispositionTemplates, method)()
         assert text

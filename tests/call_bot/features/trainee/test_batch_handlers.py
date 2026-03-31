@@ -73,13 +73,15 @@ class TestOnNewBatch:
 
         telegram_id = 200
         result = await batch_service.get_batch(
-            telegram_id=telegram_id, last_contact_id=50,
+            telegram_id=telegram_id,
+            last_contact_id=50,
         )
         batch = [c.id for c in result]
         assert len(batch) == 10
         assert batch[0] == 51
         batch_service.get_batch.assert_awaited_once_with(
-            telegram_id=telegram_id, last_contact_id=50,
+            telegram_id=telegram_id,
+            last_contact_id=50,
         )
 
 

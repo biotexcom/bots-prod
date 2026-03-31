@@ -10,7 +10,7 @@ from call_bot.errors import ContactNotFoundError
 from call_bot.models.call_state import ContactState
 from call_bot.models.card_data import CardData
 from call_bot.models.contact import Contact
-from call_bot.models.enums import CallError, CallResult
+from call_bot.models.enums import CallError
 
 
 def _make_contact(contact_id: int = 42, phone: str = "+79001234567") -> Contact:
@@ -50,18 +50,22 @@ class TestOnCallThinHandler:
         # Simulate thin handler logic
         data = await card_fetcher.get_card_data(telegram_id, contact_id)
         new_state = await contact_caller.call(
-            telegram_id, contact_id, data.contact.phone,
+            telegram_id,
+            contact_id,
+            data.contact.phone,
         )
 
         contact_caller.call.assert_awaited_once_with(
-            telegram_id, contact_id, "+79001234567",
+            telegram_id,
+            contact_id,
+            "+79001234567",
         )
         expected_data = replace(data, call_state=new_state)
         assert expected_data.call_state.started_at == 1000.0
         assert new_state.started_at is not None  # triggers call_initiated answer
 
     async def test_error_renders_error_state(self) -> None:
-        """ContactCaller.call() returns state with before_call_error → render + plain answer."""
+        """ContactCaller.call() returns error state → render + plain answer."""
         telegram_id = 100
         contact_id = 42
 
@@ -76,7 +80,9 @@ class TestOnCallThinHandler:
 
         data = await card_fetcher.get_card_data(telegram_id, contact_id)
         new_state = await contact_caller.call(
-            telegram_id, contact_id, data.contact.phone,
+            telegram_id,
+            contact_id,
+            data.contact.phone,
         )
 
         expected_data = replace(data, call_state=new_state)

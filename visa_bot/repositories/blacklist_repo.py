@@ -65,10 +65,12 @@ class BlacklistRepository:
         """Remove from blacklist (set removed_at + reason)."""
         response = (
             await self._table()
-            .update({
-                "removed_at": removed_at.isoformat(),
-                "remove_reason": remove_reason,
-            })
+            .update(
+                {
+                    "removed_at": removed_at.isoformat(),
+                    "remove_reason": remove_reason,
+                }
+            )
             .eq("id", str(blacklist_id))
             .execute()
         )

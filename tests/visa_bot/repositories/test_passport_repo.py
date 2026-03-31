@@ -65,7 +65,10 @@ class TestGetAll:
         girl = await create_test_girl(supabase)
         await create_test_passport(supabase, girl.id, passport_number="AA111")
         await create_test_passport(
-            supabase, girl.id, passport_number="BB222", is_current=False,
+            supabase,
+            girl.id,
+            passport_number="BB222",
+            is_current=False,
         )
         result = await repo.get_all(girl.id)
         assert len(result) == 2
@@ -107,8 +110,6 @@ class TestFindByNumber:
         assert result is not None
         assert result.passport_number == "UNIQUE1"
 
-    async def test_returns_none_when_not_found(
-        self, repo: PassportRepository
-    ) -> None:
+    async def test_returns_none_when_not_found(self, repo: PassportRepository) -> None:
         result = await repo.find_by_number("NONEXISTENT")
         assert result is None

@@ -32,8 +32,9 @@ def settings():
 
 @pytest.fixture
 def contact():
+    from datetime import UTC, datetime
+
     from call_bot.models.contact import Contact
-    from datetime import datetime, UTC
 
     return Contact(
         id=1,
@@ -67,14 +68,20 @@ def service(mock_deps, settings):
 
 
 class TestSheetsReportServiceReport:
-    async def test_no_manager_raises_no_email(self, service, mock_deps, contact, call_state):
+    async def test_no_manager_raises_no_email(
+        self, service, mock_deps, contact, call_state
+    ):
         mock_deps.manager_reader.get_by_telegram_id.return_value = None
 
         with pytest.raises(NoEmailError):
             await service.report(123, contact, call_state, "wants_program")
 
     async def test_manager_without_email_raises_no_email(
-        self, service, mock_deps, contact, call_state,
+        self,
+        service,
+        mock_deps,
+        contact,
+        call_state,
     ):
         manager = AsyncMock()
         manager.email = None
@@ -85,7 +92,12 @@ class TestSheetsReportServiceReport:
             await service.report(123, contact, call_state, "wants_program")
 
     async def test_creates_spreadsheet_on_first_call(
-        self, service, mock_deps, contact, call_state, settings,
+        self,
+        service,
+        mock_deps,
+        contact,
+        call_state,
+        settings,
     ):
         manager = AsyncMock()
         manager.email = "trainee@test.com"
@@ -101,11 +113,16 @@ class TestSheetsReportServiceReport:
         mock_deps.sheets.share.assert_awaited()
         mock_deps.sheets.setup_header.assert_awaited_once()
         mock_deps.manager_writer.update_spreadsheet_id.assert_awaited_once_with(
-            5, "sheet_abc",
+            5,
+            "sheet_abc",
         )
 
     async def test_existing_spreadsheet_skips_create(
-        self, service, mock_deps, contact, call_state,
+        self,
+        service,
+        mock_deps,
+        contact,
+        call_state,
     ):
         manager = AsyncMock()
         manager.email = "trainee@test.com"
@@ -119,7 +136,12 @@ class TestSheetsReportServiceReport:
         mock_deps.sheets.create_spreadsheet.assert_not_awaited()
 
     async def test_shares_with_owner_email(
-        self, service, mock_deps, contact, call_state, settings,
+        self,
+        service,
+        mock_deps,
+        contact,
+        call_state,
+        settings,
     ):
         manager = AsyncMock()
         manager.email = "trainee@test.com"

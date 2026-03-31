@@ -39,7 +39,9 @@ class TestExtensionType:
     def test_values_match_db_check(self) -> None:
         """DB CHECK (type IN ('dms_extension', 'deportation', 'residence_permit'))."""
         assert {str(t) for t in ExtensionType} == {
-            "dms_extension", "deportation", "residence_permit",
+            "dms_extension",
+            "deportation",
+            "residence_permit",
         }
 
 
@@ -56,10 +58,17 @@ class TestProgramStatus:
 
 
 class TestAllEnumsAreStrEnum:
-    @pytest.mark.parametrize("enum_cls", [
-        Country, GirlStatus, FinishReason,
-        ExtensionType, StaySource, ProgramStatus,
-    ])
+    @pytest.mark.parametrize(
+        "enum_cls",
+        [
+            Country,
+            GirlStatus,
+            FinishReason,
+            ExtensionType,
+            StaySource,
+            ProgramStatus,
+        ],
+    )
     def test_is_str_subclass(self, enum_cls: type) -> None:
         """All enums are StrEnum — values usable as plain strings."""
         for member in enum_cls:

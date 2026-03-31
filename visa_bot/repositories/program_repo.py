@@ -70,10 +70,7 @@ class ProgramRepository:
     async def update(self, program_id: UUID, **fields: Any) -> Program:
         """Update program fields."""
         response = (
-            await self._table()
-            .update(fields)
-            .eq("id", str(program_id))
-            .execute()
+            await self._table().update(fields).eq("id", str(program_id)).execute()
         )
         logger.info("program_updated", program_id=str(program_id))
         return Program.model_validate(response.data[0])

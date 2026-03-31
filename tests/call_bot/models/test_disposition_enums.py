@@ -18,7 +18,16 @@ class TestContactStatus:
         assert len(ContactStatus) == 8
 
     def test_values(self) -> None:
-        expected = {"new", "assigned", "called", "warm", "hot", "archived", "blocked", "in_program"}
+        expected = {
+            "new",
+            "assigned",
+            "called",
+            "warm",
+            "hot",
+            "archived",
+            "blocked",
+            "in_program",
+        }
         assert {s.value for s in ContactStatus} == expected
 
 
@@ -27,16 +36,16 @@ class TestDisposition:
         assert len(Disposition) == 13
 
     def test_answer_dispositions_are_subset(self) -> None:
-        assert ANSWER_DISPOSITIONS <= set(Disposition)
+        assert set(Disposition) >= ANSWER_DISPOSITIONS
 
     def test_not_reached_dispositions_are_subset(self) -> None:
-        assert NOT_REACHED_DISPOSITIONS <= set(Disposition)
+        assert set(Disposition) >= NOT_REACHED_DISPOSITIONS
 
     def test_answer_and_not_reached_are_disjoint(self) -> None:
-        assert ANSWER_DISPOSITIONS & NOT_REACHED_DISPOSITIONS == frozenset()
+        assert frozenset() == ANSWER_DISPOSITIONS & NOT_REACHED_DISPOSITIONS
 
     def test_answer_plus_not_reached_covers_all(self) -> None:
-        assert ANSWER_DISPOSITIONS | NOT_REACHED_DISPOSITIONS == set(Disposition)
+        assert set(Disposition) == ANSWER_DISPOSITIONS | NOT_REACHED_DISPOSITIONS
 
     def test_trash_dispositions_count(self) -> None:
         assert len(TRASH_DISPOSITIONS) == 4
@@ -45,13 +54,13 @@ class TestDisposition:
         assert len(STREAK_DISPOSITIONS) == 4
 
     def test_hot_dispositions(self) -> None:
-        assert HOT_DISPOSITIONS == frozenset({Disposition.WANTS_PROGRAM})
+        assert frozenset({Disposition.WANTS_PROGRAM}) == HOT_DISPOSITIONS
 
     def test_warm_dispositions(self) -> None:
-        assert WARM_DISPOSITIONS == frozenset({Disposition.THINKING})
+        assert frozenset({Disposition.THINKING}) == WARM_DISPOSITIONS
 
     def test_streak_and_trash_are_disjoint(self) -> None:
-        assert STREAK_DISPOSITIONS & TRASH_DISPOSITIONS == frozenset()
+        assert frozenset() == STREAK_DISPOSITIONS & TRASH_DISPOSITIONS
 
 
 class TestTrashReason:

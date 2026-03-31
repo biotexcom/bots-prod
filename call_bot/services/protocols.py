@@ -40,9 +40,13 @@ class CallHistoryReader(Protocol):
 class BatchFetcher(Protocol):
     """Batch list — fetch contact batch + reconciliation."""
 
-    async def get_batch(self, telegram_id: int, last_contact_id: int | None) -> list[Contact]: ...
+    async def get_batch(
+        self, telegram_id: int, last_contact_id: int | None
+    ) -> list[Contact]: ...
     async def calc_start_position(
-        self, manager_index: int, manager_count: int,
+        self,
+        manager_index: int,
+        manager_count: int,
     ) -> int: ...
     async def reconcile_and_release(self, telegram_id: int) -> int: ...
 
@@ -88,7 +92,10 @@ class ContactCaller(Protocol):
     """Contact card — initiate phone call."""
 
     async def call(
-        self, telegram_id: int, contact_id: int, phone: str,
+        self,
+        telegram_id: int,
+        contact_id: int,
+        phone: str,
     ) -> ContactState: ...
 
 
@@ -97,7 +104,9 @@ class CallHistoryRefresher(Protocol):
     """Contact card — check call result via History API."""
 
     async def refresh(
-        self, telegram_id: int, contact_id: int,
+        self,
+        telegram_id: int,
+        contact_id: int,
     ) -> RefreshResult: ...
 
 

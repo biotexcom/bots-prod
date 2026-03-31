@@ -74,7 +74,8 @@ class StayRepository:
             .execute()
         )
         logger.info(
-            "stay_closed", stay_id=str(stay_id),
+            "stay_closed",
+            stay_id=str(stay_id),
             exit_date=exit_date.isoformat(),
         )
         return Stay.model_validate(response.data[0])
