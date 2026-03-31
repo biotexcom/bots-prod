@@ -65,11 +65,16 @@
 3. `manager.spreadsheet_id` заполнен → `append_row(данные)`
 4. Рендер карточки
 
-### Sheets API недоступен
+### Sheets API недоступен (append)
 1. `stamina.retry` — 3 попытки с backoff
-2. Все 3 упали → `logger.warning("sheets_append_failed")` (НЕ error — не критично)
-3. Данные в БД сохранены — не потеряны
-4. Можно восстановить таблицу из БД позже
+2. Все 3 упали → `logger.warning("sheets_append_failed")` (НЕ error — данные в БД)
+3. При следующем disposition — снова попытается append
+
+### Sheets API недоступен (создание таблицы)
+1. `stamina.retry` — 3 попытки с backoff
+2. Все 3 упали → `logger.error("sheets_create_failed")` → **в топик менеджеру**
+3. `spreadsheet_id` остаётся NULL → при следующем disposition снова попытается создать
+4. Disposition применён в БД — данные не потеряны
 
 ### Email девушки не заполнен
 1. Девушка нажала disposition → apply в БД (работает)
