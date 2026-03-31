@@ -6,7 +6,12 @@ import sys
 
 import structlog
 
-_DEFAULT_NOISY: tuple[str, ...] = ("httpx", "aiogram.event", "aiogram.dispatcher", "hpack")
+_DEFAULT_NOISY: tuple[str, ...] = ("httpx", "aiogram.event", "hpack")
+
+# aiogram.dispatcher logs "Failed to fetch updates" as ERROR on transient
+# network errors (Connection reset by peer). aiogram reconnects automatically,
+# so these are noise. CRITICAL suppresses both ERROR and WARNING from it.
+_SILENCED: tuple[str, ...] = ("aiogram.dispatcher",)
 
 
 def setup_logging(
@@ -69,3 +74,5 @@ def setup_logging(
 
     for name in noisy_loggers:
         logging.getLogger(name).setLevel(logging.WARNING)
+    for name in _SILENCED:
+        logging.getLogger(name).setLevel(logging.CRITICAL)
