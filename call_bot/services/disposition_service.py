@@ -52,21 +52,7 @@ class DispositionService:
             seconds_talk=seconds_talk,
         )
 
-        # 2. Mismatch detection
-        is_answer_result = unitalk_state == "ANSWER"
-        is_answer_disposition = disp in ANSWER_DISPOSITIONS
-        if is_answer_result != is_answer_disposition:
-            logger.error(
-                "disposition_mismatch",
-                contact_id=contact_id,
-                telegram_id=telegram_id,
-                unitalk_state=unitalk_state,
-                unitalk_cause=cause,
-                trainee_disposition=disposition,
-                seconds_talk=seconds_talk,
-            )
-
-        # 3. Apply business logic
+        # 2. Apply business logic
         if disp in TRASH_DISPOSITIONS:
             await self._repo.move_to_trash(
                 contact_id,

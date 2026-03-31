@@ -3,7 +3,6 @@
 from unittest.mock import AsyncMock
 
 import pytest
-from structlog.testing import capture_logs
 
 from call_bot.services.disposition_service import DispositionService
 
@@ -74,28 +73,6 @@ class TestApplyDisposition:
         kwargs = mock_repo.apply_disposition.call_args.kwargs
         assert kwargs["reset_streak"] is True
         assert kwargs["status"] == "called"
-
-    async def test_mismatch_logs_error(self, service: DispositionService, mock_repo: AsyncMock) -> None:
-        """ANSWER result + not-reached disposition = mismatch."""
-        with capture_logs() as cap_logs:
-            await service.apply_disposition(
-                contact_id=1, disposition="no_answer", telegram_id=100,
-                unitalk_state="ANSWER", seconds_talk=42, cause=16,
-            )
-        mismatch_logs = [l for l in cap_logs if l["event"] == "disposition_mismatch"]
-        assert len(mismatch_logs) == 1
-        assert mismatch_logs[0]["log_level"] == "error"
-        assert mismatch_logs[0]["trainee_disposition"] == "no_answer"
-
-    async def test_no_mismatch_for_matching_category(self, service: DispositionService, mock_repo: AsyncMock) -> None:
-        """ANSWER result + answer disposition = no mismatch."""
-        with capture_logs() as cap_logs:
-            await service.apply_disposition(
-                contact_id=1, disposition="wants_program", telegram_id=100,
-                unitalk_state="ANSWER", seconds_talk=42, cause=16,
-            )
-        mismatch_logs = [l for l in cap_logs if l["event"] == "disposition_mismatch"]
-        assert len(mismatch_logs) == 0
 
     @pytest.mark.parametrize("disposition", ["rejected", "wrong_gender", "not_exists", "wrong_number"])
     async def test_all_trash_dispositions_call_move_to_trash(

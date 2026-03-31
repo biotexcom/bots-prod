@@ -29,7 +29,7 @@ def _parse_call_result(raw: str | None) -> CallResult | None:
     try:
         return CallResult(raw)
     except ValueError:
-        logger.error("unknown_call_result", raw_result=raw)
+        logger.warning("unknown_call_result", raw_result=raw)
         return CallResult.UNKNOWN
 
 
