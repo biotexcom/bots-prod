@@ -4,7 +4,7 @@
 
 ## Состояния карточки
 
-4 состояния в `render.py` → `format_card_text()`, проверяются в таком порядке:
+4 состояния в `render_card.py` → `format_card_text()`, проверяются в таком порядке:
 
 ### 1. DONE — `state.result is not None`
 Webhook пришёл, результат записан. Кнопки определяются по `(state, cause)`.
@@ -141,7 +141,8 @@ card.py:on_refresh()
 | Файл | Что делает |
 |------|-----------|
 | `features/trainee/handlers/card.py` | `on_call()`, `on_call_impl()`, `on_refresh()` + `mark_called` |
-| `features/trainee/render.py` | `format_card_text()`, `_is_processed()`, `contact_button_style()` |
+| `services/call_service.py` | `CallService.call()` — orchestrates Unitalk API call + state transitions |
+| `features/trainee/render_card.py` | `format_card_text()`, `_is_processed()`, `contact_button_style()` |
 | `features/trainee/templates/contact_card.py` | Тексты + `_RESULT_BY_COMBO` dict |
 | `repositories/redis_call_state.py` | `set_calling` / `set_result(cause=)` / `set_error` / `get_state` |
 | `repositories/contact_repo.py` | `mark_called()`, `mark_called_batch()` |

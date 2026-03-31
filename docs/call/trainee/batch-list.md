@@ -103,7 +103,7 @@
 |------|-----------|
 | `features/trainee/handlers/batch.py` | `on_understood()`, `on_back()`, `on_new_batch()` |
 | `features/trainee/handlers/start.py` | `cmd_start()` — /start, reset + onboarding |
-| `features/trainee/render.py` | `render_batch_list()`, `format_batch_text()`, `build_batch_keyboard()`, `contact_button_style()`, `_is_processed()` |
+| `features/trainee/render_batch.py` | `render_batch_list()`, `format_batch_text()`, `build_batch_keyboard()`, `contact_button_style()`, `_is_processed()` |
 | `features/trainee/templates/batch_list.py` | `batch_header()`, `batch_empty()`, `status_icon()`, `btn_new_batch()` |
 | `services/batch_service.py` | `get_batch()`, `calc_start_position()` |
 | `repositories/redis_session.py` | `save_batch()`, `get_batch()`, `get_last_contact_id()`, `reset_keep_cursor()` |

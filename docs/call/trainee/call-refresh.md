@@ -92,7 +92,8 @@ Unitalk API не документирует часовой пояс для dateF
 | Файл | Что делает |
 |------|-----------|
 | `features/trainee/handlers/card.py` | `on_refresh()` — хендлер кнопки 🔄 |
-| `features/trainee/render.py` | `build_card_keyboard()` — рендерит 🔄 при is_calling=True |
+| `services/call_service.py` | `CallService.refresh()` — orchestrates history API lookup + state transitions |
+| `features/trainee/render_card.py` | `build_card_keyboard()` — рендерит 🔄 при is_calling=True |
 | `features/trainee/templates/contact_card.py` | `btn_refresh()`, `refresh_too_early()`, `refresh_still_calling()`, `refresh_api_error()` |
 | `services/protocols.py` | `CallHistoryReader` — протокол для History API |
 | `providers/unitalk.py` | Wiring: UnitalkService → CallHistoryReader |

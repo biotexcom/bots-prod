@@ -612,3 +612,57 @@ Applied to both test (plpqbgemyfpusdkcttjp) and prod (fwpjgiqcytjurpjjhdzx).
 - Ruff clean, mypy clean
 - Plan: `docs/plans/2026-03-31-phase64-google-sheets.md`
 - Commit: 91c94fa
+
+## Phase 66: Architecture Refactoring (e3bde91..03d2b44)
+**Date:** 2026-03-31
+**Goal:** Extract business logic from fat handlers into services, split render.py, apply performance and error handling fixes — pure refactoring, no behavior changes.
+### New Files
+| File | Purpose |
+|------|---------|
+| `call_bot/services/call_service.py` | CallService: call() + refresh() — extracted from card.py handlers |
+| `call_bot/services/sheets_report_service.py` | SheetsReportService: report() — extracted from disposition.py |
+| `call_bot/models/refresh_result.py` | RefreshResult frozen dataclass — refresh() return type |
+| `call_bot/providers/call_service.py` | CallServiceProvider (REQUEST: CallService → ContactCaller + CallHistoryRefresher) |
+| `call_bot/providers/sheets_report.py` | SheetsReportProvider (REQUEST: SheetsReportService → DispositionReporter) |
+| `call_bot/features/trainee/render_card.py` | Card rendering (from render.py) |
+| `call_bot/features/trainee/render_batch.py` | Batch rendering (from render.py) |
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `call_bot/features/trainee/handlers/card.py` | on_call 8→3 deps, on_refresh 5→3 deps, deleted on_call_impl(), session→trainee_session |
+| `call_bot/features/trainee/handlers/disposition.py` | 7→4 deps, sheets sync moved to SheetsReportService, session→trainee_session |
+| `call_bot/features/trainee/handlers/batch.py` | session→trainee_session, import render_batch |
+| `call_bot/features/trainee/handlers/start.py` | session→trainee_session |
+| `call_bot/features/trainee/handlers/onboarding.py` | session→trainee_session |
+| `call_bot/models/enums.py` | +CallError (moved from errors.py) |
+| `call_bot/errors.py` | -CallError, +NoEmailError, WrongPhoneError PII removed |
+| `call_bot/models/contact_trash.py` | cesarean_count: str→CesareanCount |
+| `call_bot/services/protocols.py` | +ContactCaller, +CallHistoryRefresher, +DispositionReporter |
+| `call_bot/services/trainee_card_service.py` | 3 sequential awaits → TaskGroup |
+| `libs/google_sheets/client.py` | Spreadsheet cache (_get_spreadsheet) |
+| `libs/middleware/feature/manager_access.py` | +_allowed TTLCache (60s) for Message |
+| `libs/middleware/feature/topic_access.py` | +_allowed TTLCache (60s) |
+| `libs/middleware/dispatcher/lang.py` | logger.info → logger.debug |
+| `libs/common/schedule_delete.py` | name= on create_task |
+| `libs/common/telegram_error_handler.py` | name= on create_task |
+| `libs/ocr/textract_service.py` | Removed log before raise |
+| `libs/ocr/gemini_service.py` | except Exception → except genai_errors.APIError |
+| `call_bot/api/routes/unitalk.py` | Redis fail: 200→500 |
+| `main.py` | uvloop.run() + eager_task_factory |
+### Deleted Files
+| File | Why |
+|------|-----|
+| `call_bot/features/trainee/render.py` | Split into render_card.py + render_batch.py |
+### Key Decisions
+- CallService owns both call() and refresh() — same deps (call_state, call_marker), same aggregate
+- SheetsReportService imports from templates (presentation→service dep) — templates are pure string factories, acceptable tradeoff
+- _allowed TTLCache only for Message in ManagerAccessMiddleware (CBQ already skips DB)
+- Gemini SDK uses google.genai.errors.APIError, not google.api_core.exceptions
+### Migration
+`supabase/migrations/20260331194137_apply_disposition_single_update.sql` — single UPDATE instead of two. NOT YET APPLIED.
+### Test Results
+- 1415 passed, 0 failed
+- New: 19 CallService tests, 5 SheetsReportService tests
+- Ruff clean (Phase 66 files)
+- Plan: `docs/plans/2026-03-31-phase66-implementation-plan.md`
+- Commits: e3bde91..03d2b44
