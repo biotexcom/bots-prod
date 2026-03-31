@@ -1,5 +1,7 @@
 """TraineeCardService — collects card display data from 3 sources."""
 
+import asyncio
+
 from call_bot.models.card_data import CardData
 from call_bot.repositories.protocols import ContactByIdReader
 from call_bot.repositories.redis_call_state import RedisCallState
@@ -22,8 +24,15 @@ class TraineeCardService:
         self._reader = reader
 
     async def get_card_data(self, telegram_id: int, contact_id: int) -> CardData:
-        """Fetch contact, call state, and msg_id from their respective sources."""
-        contact = await self._reader.get_by_id(contact_id)
-        state = await self._call_state.get_state(telegram_id, contact_id)
-        msg_id = await self._session.get_msg_id(telegram_id)
-        return CardData(contact=contact, call_state=state, msg_id=msg_id)
+        """Fetch contact, call state, and msg_id in parallel."""
+        async with asyncio.TaskGroup() as tg:
+            contact_task = tg.create_task(self._reader.get_by_id(contact_id))
+            state_task = tg.create_task(
+                self._call_state.get_state(telegram_id, contact_id),
+            )
+            msg_id_task = tg.create_task(self._session.get_msg_id(telegram_id))
+        return CardData(
+            contact=contact_task.result(),
+            call_state=state_task.result(),
+            msg_id=msg_id_task.result(),
+        )

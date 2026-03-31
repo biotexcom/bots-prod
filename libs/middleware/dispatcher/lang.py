@@ -39,7 +39,7 @@ class LangMiddleware(BaseMiddleware):
                 lang = s
                 break
         user_id = getattr(user, "id", None)
-        logger.info(
+        logger.debug(
             "lang_detected",
             user_id=user_id,
             telegram_lang=code,

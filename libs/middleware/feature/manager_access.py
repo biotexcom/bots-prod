@@ -35,6 +35,7 @@ class ManagerAccessMiddleware(BaseMiddleware):
     """Private chat access guard with one-time denial reply."""
 
     __slots__ = (
+        "_allowed",
         "_allowed_roles",
         "_data_key",
         "_deactivated_text",
@@ -57,6 +58,7 @@ class ManagerAccessMiddleware(BaseMiddleware):
             maxsize=10_000,
             ttl=_DAY_SECONDS,
         )
+        self._allowed: TTLCache[int, Any] = TTLCache(maxsize=1_000, ttl=60)
 
     async def _deny(
         self, user_id: int, event: Message | CallbackQuery, text: str, reason: str
@@ -102,6 +104,10 @@ class ManagerAccessMiddleware(BaseMiddleware):
         assert event.from_user is not None
         user_id = event.from_user.id
 
+        if user_id in self._allowed:
+            data[self._data_key] = self._allowed[user_id]
+            return await handler(event, data)
+
         container: AsyncContainer = data[CONTAINER_NAME]
         async with container() as request_container:
             reader = await request_container.get(ManagerAuthChecker)
@@ -119,5 +125,6 @@ class ManagerAccessMiddleware(BaseMiddleware):
             await self._deny(user_id, event, self._no_access_text(), "wrong_role")
             return None
 
+        self._allowed[user_id] = manager
         data[self._data_key] = manager
         return await handler(event, data)

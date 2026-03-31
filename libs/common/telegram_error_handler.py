@@ -24,7 +24,7 @@ class TelegramErrorHandler(logging.Handler):
 
     def emit(self, record: logging.LogRecord) -> None:
         try:
-            task = asyncio.create_task(self._send(record))
+            task = asyncio.create_task(self._send(record), name="tg-error-send")
             self._pending.add(task)
             task.add_done_callback(self._pending.discard)
         except RuntimeError:

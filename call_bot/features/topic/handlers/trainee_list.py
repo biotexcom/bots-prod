@@ -191,20 +191,19 @@ async def _clear_trainee_fsm(
     await storage.set_data(stack_key, data={})
 
     if intent_ids:
-        await asyncio.gather(
-            *(
-                storage.set_data(
-                    StorageKey(
-                        bot_id=bot_id,
-                        chat_id=telegram_id,
-                        user_id=telegram_id,
-                        destiny=f"aiogd:context:{intent_id}",
-                    ),
-                    data={},
+        async with asyncio.TaskGroup() as tg:
+            for intent_id in intent_ids:
+                tg.create_task(
+                    storage.set_data(
+                        StorageKey(
+                            bot_id=bot_id,
+                            chat_id=telegram_id,
+                            user_id=telegram_id,
+                            destiny=f"aiogd:context:{intent_id}",
+                        ),
+                        data={},
+                    )
                 )
-                for intent_id in intent_ids
-            )
-        )
 
 
 async def _edit_or_send(

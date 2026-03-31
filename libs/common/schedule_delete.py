@@ -39,6 +39,9 @@ def schedule_delete(
     """Schedule message deletion after delay. Fire-and-forget safe."""
     if not message_ids:
         return
-    task = asyncio.create_task(_delete_after(bot, chat_id, message_ids, delay))
+    task = asyncio.create_task(
+        _delete_after(bot, chat_id, message_ids, delay),
+        name=f"delete-{chat_id}",
+    )
     _pending.add(task)
     task.add_done_callback(_pending.discard)

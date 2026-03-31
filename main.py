@@ -39,6 +39,8 @@ def create_dp(storage: BaseStorage) -> Dispatcher:
 
 async def main() -> None:
     """Initialize and start the bot (polling only, webhook API is separate)."""
+    loop = asyncio.get_running_loop()
+    loop.set_task_factory(asyncio.eager_task_factory)
     settings = get_settings()
     setup_logging(json_logs=not settings.debug)
     logger.info("bot_starting")
@@ -93,4 +95,6 @@ async def main() -> None:
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    import uvloop
+
+    uvloop.run(main())

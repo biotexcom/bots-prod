@@ -31,6 +31,7 @@ class TopicAccessMiddleware(BaseMiddleware):
     """
 
     __slots__ = (
+        "_allowed",
         "_allowed_roles",
         "_denied",
         "_group_id",
@@ -53,6 +54,7 @@ class TopicAccessMiddleware(BaseMiddleware):
             maxsize=10_000,
             ttl=_DAY_SECONDS,
         )
+        self._allowed: TTLCache[int, None] = TTLCache(maxsize=1_000, ttl=60)
 
     async def __call__(
         self,
@@ -93,6 +95,9 @@ class TopicAccessMiddleware(BaseMiddleware):
                 await event.answer(self._no_access_text(), show_alert=True)
             return None
 
+        if user_id in self._allowed:
+            return await handler(event, data)
+
         container: AsyncContainer = data[CONTAINER_NAME]
         async with container() as request_container:
             reader = await request_container.get(ManagerAuthChecker)
@@ -119,4 +124,5 @@ class TopicAccessMiddleware(BaseMiddleware):
             logger.info("topic_access_denied", user_id=user_id)
             return None
 
+        self._allowed[user_id] = None
         return await handler(event, data)

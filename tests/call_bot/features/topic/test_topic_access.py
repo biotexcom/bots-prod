@@ -192,10 +192,10 @@ class TestTopicAccessMiddleware:
             # Second call skipped DB — still 1 call total
             assert reader.get_by_telegram_id.call_count == 1
 
-    async def test_owner_not_cached(
+    async def test_owner_cached_on_second_request(
         self, handler: AsyncMock, reader: AsyncMock
     ) -> None:
-        """Owner is never added to denied cache."""
+        """Owner is added to allowed cache — second request skips DB."""
         reader.get_by_telegram_id.return_value = _make_owner()
         mw = _make_mw()
         data = _make_data(reader)
@@ -206,11 +206,14 @@ class TestTopicAccessMiddleware:
             user_id=OWNER_TG_ID,
         )
         await mw(handler, msg1, data)
+        assert reader.get_by_telegram_id.call_count == 1
+
         msg2 = _make_message(
             chat_id=OWNER_GROUP_ID,
             thread_id=OWNER_THREAD_ID,
             user_id=OWNER_TG_ID,
         )
         await mw(handler, msg2, data)
-        # Owner always goes to DB
-        assert reader.get_by_telegram_id.call_count == 2
+        # Second call served from _allowed cache — DB not called again
+        assert reader.get_by_telegram_id.call_count == 1
+        assert handler.call_count == 2

@@ -18,7 +18,7 @@ _RETRY_ON = (ConnectionError, TimeoutError, gspread.exceptions.APIError)
 class GoogleSheetsClient:
     """Async wrapper over sync gspread. APP scope — one instance shared."""
 
-    __slots__ = ("_gc",)
+    __slots__ = ("_gc", "_spreadsheets")
 
     def __init__(
         self, credentials_path: str, authorized_user_path: str,
@@ -27,7 +27,16 @@ class GoogleSheetsClient:
             credentials_filename=credentials_path,
             authorized_user_filename=authorized_user_path,
         )
+        self._spreadsheets: dict[str, gspread.Spreadsheet] = {}
         logger.info("google_sheets_client_initialized")
+
+    async def _get_spreadsheet(self, spreadsheet_id: str) -> gspread.Spreadsheet:
+        """Get spreadsheet, cached by ID."""
+        if spreadsheet_id not in self._spreadsheets:
+            self._spreadsheets[spreadsheet_id] = await asyncio.to_thread(
+                self._gc.open_by_key, spreadsheet_id,
+            )
+        return self._spreadsheets[spreadsheet_id]
 
     @stamina.retry(on=_RETRY_ON, attempts=3, timeout=30)
     async def create_spreadsheet(
@@ -44,7 +53,7 @@ class GoogleSheetsClient:
     @stamina.retry(on=_RETRY_ON, attempts=3, timeout=15)
     async def share(self, spreadsheet_id: str, email: str, role: str) -> None:
         """Share spreadsheet with email (reader/writer/owner)."""
-        sh = await asyncio.to_thread(self._gc.open_by_key, spreadsheet_id)
+        sh = await self._get_spreadsheet(spreadsheet_id)
         await asyncio.to_thread(sh.share, email, perm_type="user", role=role)
         logger.debug(
             "spreadsheet_shared",
@@ -56,7 +65,7 @@ class GoogleSheetsClient:
     @stamina.retry(on=_RETRY_ON, attempts=3, timeout=15)
     async def setup_header(self, spreadsheet_id: str, headers: list[str]) -> None:
         """Write header row, freeze it, bold it, add filter. Single to_thread."""
-        sh = await asyncio.to_thread(self._gc.open_by_key, spreadsheet_id)
+        sh = await self._get_spreadsheet(spreadsheet_id)
         ws = sh.sheet1
 
         def _setup(worksheet: gspread.Worksheet, hdr: list[str]) -> None:
@@ -71,7 +80,7 @@ class GoogleSheetsClient:
     @stamina.retry(on=_RETRY_ON, attempts=3, timeout=15)
     async def append_row(self, spreadsheet_id: str, row: list[str]) -> None:
         """Append data row to first sheet."""
-        sh = await asyncio.to_thread(self._gc.open_by_key, spreadsheet_id)
+        sh = await self._get_spreadsheet(spreadsheet_id)
         ws = sh.sheet1
         await asyncio.to_thread(
             ws.append_row, row, value_input_option=ValueInputOption.raw,
