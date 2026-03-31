@@ -46,6 +46,17 @@ Phase 61 (Audit Fixes) complete. Commits: 5a9bfc1..f7f3619. Plan: `docs/plans/20
 Phase 62 (Contact Funnel) complete. Commits: 561687b..7502e66. Plan: `docs/plans/2026-03-30-phase62-contact-funnel.md`.
 Phase 63 (Cleanup) complete. Commits: 9b561a8..9837d01. Plan: `docs/plans/2026-03-31-phase63-cleanup.md`.
 Phase 64 (Google Sheets Disposition Sync) complete. Commit: 91c94fa. Plan: `docs/plans/2026-03-31-phase64-google-sheets.md`.
+### Phase 65: Онбординг — 3 пошаговых сообщения
+Переделать онбординг: 1 сообщение → 3 пошаговых с кнопкой «Далее →». Спек: `docs/call/trainee/onboarding.md`.
+**Что делаем:**
+- `onboarding.py` (templates): `help_instruction()` → `step_contacts()` + `step_calling()` + `step_disposition()` + `btn_next()`
+- `callbacks.py`: +`action="next_step"` в TraineeAction
+- `start.py`: отправка msg_1 + kb_next (новая девушка), ready_prompt + kb_understood (возвращающаяся)
+- `batch.py`: +`on_next_step()` callback — send следующее сообщение
+- `redis_session.py`: +`save_onboarding_step()` / `get_onboarding_step()` — трекинг шага
+- UZ перевод всех 3 сообщений
+- Тесты: сценарные (3 шага → batch list)
+**Rules sync:** `handlers.md`
 ## visa_bot — phases
 Спеки: `docs/visa/`. Архитектура: `docs/visa/architecture.md`. БД: `docs/visa/database.md`.
 Каждая фаза: plan + TDD + /lint + /test + /test-quality + /audit + /commit + /progress. /clear между фазами.

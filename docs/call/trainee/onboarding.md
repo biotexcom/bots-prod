@@ -1,67 +1,79 @@
 # Онбординг (/start)
 
 ## Зачем
-При первом запуске (или `/start`) девушка получает пошаговую инструкцию — отдельное сообщение на каждую тему. Все сообщения остаются в чате, можно прокрутить вверх и перечитать. Последнее сообщение — рабочее, edit'ится в batch list.
+При первом запуске (или `/start`) девушка получает пошаговую инструкцию — 3 сообщения, каждое с кнопкой «Далее →». Девушка читает по одному, не спеша. Все сообщения остаются в чате, можно прокрутить вверх и перечитать. Последнее сообщение — рабочее, edit'ится в batch list.
 
 ## Как выглядит
 
-### Сообщение 1: Как звонить
+### Сообщение 1: Список контактов + [Далее →]
+```
+━━ 📋 Список контактов ━━
+
+Вам будет выдано 10 контактов для обзвона
+
+Нажмите на номер — откроется карточка
+Цвет кнопки показывает статус:
+   🔵 — ещё не звонили
+   🟢 — дозвонились
+   🔴 — не дозвонились
+
+Когда все обработаны — нажмите «🔄 Новый список»
+
+[Далее →]
+```
+
+### Сообщение 2: Как звонить + [Далее →]
 ```
 ━━ 📞 Как звонить ━━
 
-1. Нажмите «✅ Понятно» — появится список из 10 контактов
-2. Нажмите на номер (1–10) — откроется карточка
-3. Цвет кнопки показывает результат:
-   🔵 синяя — ещё не звонили
-   🟢 зелёная — дозвонились
-   🔴 красная — не дозвонились
-4. Нажмите «📞 Позвонить» — начнётся звонок
-5. Подождите — результат появится сам (до 1 минуты)
-6. ⏱ Говорите по телефону не более 10 минут!
-7. Когда все обработаны — нажмите «🔄 Новый список»
+Откройте карточку контакта и нажмите «📞 Позвонить»
+
+У вас в наушниках пойдут гудки — это значит
+звонок идёт. На экране появится надпись
+«📞 Звонок идёт... Ожидайте ответа»
+
+Когда звонок завершится, на карточке появится
+результат:
+   ✅ — вы поговорили с человеком
+   📵 — трубку не взяли
+   ☎️ — линия была занята
+   📴 — телефон выключен
+
+Если прошло 30 секунд, а результат не появился —
+нажмите 🔄 Обновить
+
+Чтобы вернуться к списку контактов —
+нажмите «◀️ К списку»
+
+[Далее →]
 ```
 
-### Сообщение 2: Как редактировать
+### Сообщение 3: После звонка + [✅ Понятно]
 ```
-━━ ✏️ Как редактировать ━━
+━━ 🎧 После звонка ━━
 
-8. Нажмите «✏️ Редактировать» на карточке
-9. Выберите поле (имя, город, возраст и др.)
-10. Введите значение → нажмите «✅ Готово»
-11. Данные сохранятся автоматически
-```
+Выберите что произошло:
 
-### Сообщение 3: Статусы и таблица
-```
-━━ 📊 Статусы звонка ━━
+Если поговорили:
+🟢 Хочет в программу · 💬 Интересно, думает · 👎 Не интересно
+👨 Мужчина · 🔁 Не поговорили · 🔇 Не слышно
 
-12. После дозвона выберите результат разговора
-13. Данные автоматически сохранятся в вашу таблицу
-14. Таблицу можно открыть в Google Sheets
-```
+Если не дозвонились — что слышали в наушниках:
+🔔 Гудки · ☎️ Занято · 📴 Выключен
+⏳ Недоступен · 🔒 Заблокирован · 🚫 Не существует
 
-### Сообщение 4: Telegram
-```
-━━ ✈️ Сообщение в Telegram ━━
+⚠️ Мы тестируем систему! Внимательно слушайте
+что говорит автоответчик и выбирайте точный статус.
 
-15. После дозвона нажмите «✈️ Написать в Telegram»
-16. Бот отправит сообщение контакту от вашего имени
-17. Если Telegram недоступен — попросите открыть доступ
-```
-
-### Сообщение 5: Проблемы + Понятно
-```
-━━ ❓ Если что-то пошло не так ━━
-
-• Звонок завис — нажмите «🔄 Обновить»
-• Карточка не обновилась — нажмите /start
-• Прогресс не потеряется
+Если подходящего статуса нет в списке —
+запишите себе что слышали, потом покажете
+разработчику.
 
 [✅ Понятно]
 ```
 
 ### После нажатия "Понятно"
-Сообщение 5 edit'ится → batch list (список контактов). Сообщения 1–4 остаются в чате навсегда.
+Сообщение 3 edit'ится → batch list (список контактов). Сообщения 1–2 остаются в чате навсегда.
 
 ## Порядок отправки
 
@@ -69,82 +81,61 @@
 /start
     ↓
 1. reset_keep_cursor() + call_state.reset()
-2. bot.send_message(msg_1)     # Как звонить
-3. bot.send_message(msg_2)     # Как редактировать
-4. bot.send_message(msg_3)     # Статусы и таблица
-5. bot.send_message(msg_4)     # Telegram
-6. msg = bot.send_message(msg_5, reply_markup=kb_understood)
-7. session.save_msg_id(telegram_id, msg.message_id)
+2. msg_1 = bot.send_message(step_contacts, reply_markup=kb_next)
+    ↓ девушка нажимает [Далее →]
+3. msg_2 = bot.send_message(step_calling, reply_markup=kb_next)
+    ↓ девушка нажимает [Далее →]
+4. msg_3 = bot.send_message(step_disposition, reply_markup=kb_understood)
+5. session.save_msg_id(telegram_id, msg_3.message_id)
+    ↓ девушка нажимает [✅ Понятно]
+6. msg_3 edit → batch list
 ```
 
-Только `msg_id` сообщения 5 сохраняется — это рабочее сообщение.
-
-## Повторный /start
-
-При повторном `/start` девушка получает все 5 сообщений заново. Старые остаются в истории чата (Telegram не удаляет чужие сообщения старше 48ч). Это нормально — девушка и так нажимает /start только при проблемах.
+Только `msg_id` сообщения 3 сохраняется — это рабочее сообщение.
 
 ## Возвращающаяся девушка
 
-Если `last_contact_id` есть в Redis (девушка уже работала) — **пропустить сообщения 1–4**, отправить только сообщение 5 с кнопкой "Понятно". Она уже знает правила, не надо повторять.
+Если `last_contact_id` есть в Redis (девушка уже работала) — **пропустить сообщения 1–2**, отправить только сообщение с кнопкой "Понятно". Она уже знает правила, не надо повторять.
 
 ```
 /start (returning)
     ↓
 1. reset_keep_cursor() + call_state.reset()
-2. msg = bot.send_message(msg_5_short, reply_markup=kb_understood)
+2. msg = bot.send_message(ready_prompt, reply_markup=kb_understood)
    → "Готовы продолжить?" + [✅ Понятно]
 3. session.save_msg_id(telegram_id, msg.message_id)
 ```
 
 ## Шаблоны
 
-Каждое сообщение — отдельный `@staticmethod` в `OnboardingTemplates`:
-
 ```python
 @dataclass(frozen=True, slots=True)
 class OnboardingTemplates:
 
     @staticmethod
+    def step_contacts() -> str:
+        """Сообщение 1: Список контактов."""
+
+    @staticmethod
     def step_calling() -> str:
-        """Сообщение 1: Как звонить."""
-        return _t(ru="━━ 📞 Как звонить ━━\n\n...", uz="━━ 📞 Qanday qo'ng'iroq qilish ━━\n\n...")
+        """Сообщение 2: Как звонить."""
 
     @staticmethod
-    def step_editing() -> str:
-        """Сообщение 2: Как редактировать."""
-        return _t(ru="━━ ✏️ Как редактировать ━━\n\n...", uz="━━ ✏️ Qanday tahrirlash ━━\n\n...")
-
-    @staticmethod
-    def step_statuses() -> str:
-        """Сообщение 3: Статусы и таблица."""
-        return _t(ru="━━ 📊 Статусы звонка ━━\n\n...", uz="━━ 📊 Qo'ng'iroq statuslari ━━\n\n...")
-
-    @staticmethod
-    def step_telegram() -> str:
-        """Сообщение 4: Telegram."""
-        return _t(ru="━━ ✈️ Сообщение в Telegram ━━\n\n...", uz="━━ ✈️ Telegramga xabar ━━\n\n...")
-
-    @staticmethod
-    def step_problems() -> str:
-        """Сообщение 5: Проблемы + Понятно."""
-        return _t(ru="━━ ❓ Если что-то пошло не так ━━\n\n...", uz="━━ ❓ Muammo bo'lsa ━━\n\n...")
+    def step_disposition() -> str:
+        """Сообщение 3: После звонка."""
 
     @staticmethod
     def ready_prompt_returning() -> str:
         """Сообщение для возвращающейся девушки."""
-        return _t(ru="Готовы продолжить?", uz="Davom etishga tayyormisiz?")
+
+    @staticmethod
+    def btn_next() -> str:
+        """Кнопка Далее →"""
 
     @staticmethod
     def btn_understood() -> str:
-        return _t(ru="✅ Понятно", uz="✅ Tushunarli")
+        """Кнопка ✅ Понятно"""
 ```
-
-## Обновление при добавлении новой фичи
-
-Когда реализуется новая фича:
-1. Добавить/обновить соответствующий `step_*()` метод
-2. Если фича крупная — добавить новое сообщение (step 6, 7...)
-3. Номера шагов в текстах — сквозные (1–17+), обновить при изменении порядка
 
 ## Код
 
@@ -152,34 +143,11 @@ class OnboardingTemplates:
 ```
 call_bot/features/trainee/
   templates/
-    onboarding.py       # ОБНОВИТЬ: help_instruction() → step_calling() + step_editing() + ...
+    onboarding.py       # ОБНОВИТЬ: help_instruction() → step_contacts() + step_calling() + step_disposition() + btn_next()
+  callbacks.py          # ДОБАВИТЬ: action="next_step" в TraineeAction
   handlers/
-    start.py            # ОБНОВИТЬ: cmd_start() → 5 сообщений вместо 2
-```
-
-### Логика в start.py
-```python
-async def cmd_start(message, session, call_state):
-    telegram_id = message.from_user.id
-    await session.reset_keep_cursor(telegram_id)
-    await call_state.reset(telegram_id)
-
-    last_id = await session.get_last_contact_id(telegram_id)
-    if last_id is None:
-        # Новая девушка — полный онбординг
-        await message.answer(OnboardingTemplates.step_calling())
-        await message.answer(OnboardingTemplates.step_editing())
-        await message.answer(OnboardingTemplates.step_statuses())
-        await message.answer(OnboardingTemplates.step_telegram())
-
-    # Рабочее сообщение (для всех)
-    prompt = (
-        OnboardingTemplates.step_problems()
-        if last_id is None
-        else OnboardingTemplates.ready_prompt_returning()
-    )
-    msg = await message.answer(prompt, reply_markup=kb_understood)
-    await session.save_msg_id(telegram_id, msg.message_id)
+    start.py            # ОБНОВИТЬ: cmd_start() → отправка msg_1 + kb_next (новая), или ready_prompt + kb_understood (возвращающаяся)
+    batch.py            # ДОБАВИТЬ: on_next_step() callback — send следующее сообщение
 ```
 
 ## Ошибки
