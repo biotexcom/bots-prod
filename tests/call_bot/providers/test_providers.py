@@ -45,12 +45,14 @@ class TestGetAllProviders:
 
     def test_contains_expected_provider_types(self) -> None:
         from call_bot.providers.batch import BatchProvider
+        from call_bot.providers.call_service import CallServiceProvider
         from call_bot.providers.call_state import CallStateProvider
         from call_bot.providers.contact import ContactProvider
         from call_bot.providers.dev_load import DevLoadProvider
         from call_bot.providers.disposition import DispositionProvider
         from call_bot.providers.import_ import ImportProvider
         from call_bot.providers.ocr import OcrProvider
+        from call_bot.providers.sheets_report import SheetsReportProvider
         from call_bot.providers.storage import StorageProvider
         from call_bot.providers.trainee_card import TraineeCardProvider
         from call_bot.providers.trainee_session import TraineeSessionProvider
@@ -61,11 +63,13 @@ class TestGetAllProviders:
         assert types == {
             ContactProvider,
             BatchProvider,
+            CallServiceProvider,
             CallStateProvider,
             DevLoadProvider,
             DispositionProvider,
             ImportProvider,
             OcrProvider,
+            SheetsReportProvider,
             StorageProvider,
             TraineeCardProvider,
             TraineeSessionProvider,
