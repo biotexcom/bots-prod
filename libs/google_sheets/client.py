@@ -55,7 +55,7 @@ class GoogleSheetsClient:
 
     @stamina.retry(on=_RETRY_ON, attempts=3, timeout=15)
     async def setup_header(self, spreadsheet_id: str, headers: list[str]) -> None:
-        """Write header row, freeze it, bold it. Single to_thread call."""
+        """Write header row, freeze it, bold it, add filter. Single to_thread."""
         sh = await asyncio.to_thread(self._gc.open_by_key, spreadsheet_id)
         ws = sh.sheet1
 
@@ -63,6 +63,7 @@ class GoogleSheetsClient:
             worksheet.append_row(hdr, value_input_option=ValueInputOption.raw)
             worksheet.freeze(rows=1)
             worksheet.format("1:1", {"textFormat": {"bold": True}})
+            worksheet.set_basic_filter()
 
         await asyncio.to_thread(_setup, ws, headers)
         logger.debug("spreadsheet_header_setup", spreadsheet_id=spreadsheet_id)
