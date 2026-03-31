@@ -74,6 +74,7 @@ class Settings(BaseSettings):
     google_oauth_credentials_path: str = ""
     google_authorized_user_path: str = ""
     sheets_manager_email: str = ""
+    sheets_folder_id: str = ""
 
     # OCR services (AWS Textract + Google Gemini) — shared by all bots
     gemini_api_key: str = ""

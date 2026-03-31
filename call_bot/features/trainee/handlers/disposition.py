@@ -134,6 +134,7 @@ def create_disposition_router() -> Router:
                 try:
                     sid = await sheets.create_spreadsheet(
                         spreadsheet_title(manager.name),
+                        folder_id=settings.sheets_folder_id,
                     )
                     await sheets.share(sid, manager.email, "reader")
                     owner_email = settings.sheets_manager_email

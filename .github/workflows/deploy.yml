@@ -129,6 +129,7 @@ jobs:
             GOOGLE_OAUTH_CREDENTIALS_PATH=/app/oauth_credentials.json
             GOOGLE_AUTHORIZED_USER_PATH=/app/authorized_user.json
             SHEETS_MANAGER_EMAIL=${{ secrets.SHEETS_MANAGER_EMAIL }}
+            SHEETS_FOLDER_ID=${{ secrets.SHEETS_FOLDER_ID }}
             CALL__TOPIC_GROUP_ID=${{ secrets.OWNER_GROUP_ID }}
             CALL__TOPIC_THREAD_ID=${{ secrets.OWNER_THREAD_ID }}
             CALL__UNITALK_API_URL=${{ secrets.UNITALK_API_URL }}

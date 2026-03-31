@@ -30,9 +30,14 @@ class GoogleSheetsClient:
         logger.info("google_sheets_client_initialized")
 
     @stamina.retry(on=_RETRY_ON, attempts=3, timeout=30)
-    async def create_spreadsheet(self, title: str) -> str:
+    async def create_spreadsheet(
+        self, title: str, folder_id: str = "",
+    ) -> str:
         """Create new spreadsheet, return spreadsheet_id."""
-        sh = await asyncio.to_thread(self._gc.create, title)
+        kwargs: dict[str, str] = {}
+        if folder_id:
+            kwargs["folder_id"] = folder_id
+        sh = await asyncio.to_thread(self._gc.create, title, **kwargs)
         logger.info("spreadsheet_created", spreadsheet_id=sh.id, title=title)
         return sh.id
 
