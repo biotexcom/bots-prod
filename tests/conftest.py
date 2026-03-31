@@ -102,7 +102,6 @@ async def create_test_contact(
     children_count: int | None = 1,
     cesarean_count: str | None = "0",
     blood_type: str | None = "II+",
-    source: str | None = "manual",
 ) -> Contact:
     """Create a test contact in call_bot.contacts.
 
@@ -125,8 +124,6 @@ async def create_test_contact(
         data["cesarean_count"] = cesarean_count
     if blood_type is not None:
         data["blood_type"] = blood_type
-    if source is not None:
-        data["source"] = source
 
     response = await supabase.schema(DB_SCHEMA).table("contacts").insert(data).execute()
     return Contact.model_validate(response.data[0])
