@@ -1,11 +1,22 @@
-"""Topic menu lifecycle — send at startup, delete at shutdown."""
+"""Topic menu lifecycle — send at startup, delete at shutdown.
+
+Stores menu message_id in Redis so that after crash/SIGKILL the old menu
+can be deleted on next startup (prevents duplicate menus in topic).
+"""
 
 import structlog
 from aiogram import Bot, Router
 from aiogram.exceptions import TelegramAPIError
 from aiogram.types import InlineKeyboardMarkup
+from redis.asyncio import Redis
 
 logger = structlog.get_logger(__name__)
+
+_REDIS_KEY_PREFIX = "menu"
+
+
+def _redis_key(log_prefix: str) -> str:
+    return f"{_REDIS_KEY_PREFIX}:{log_prefix}"
 
 
 async def provide_menu(
@@ -41,16 +52,14 @@ async def provide_menu(
     return sent.message_id
 
 
-async def delete_menu(
+async def _delete_old_menu(
     bot: Bot,
     *,
-    group_id: int | None,
-    msg_id: int | None,
+    group_id: int,
+    msg_id: int,
     log_prefix: str,
 ) -> None:
-    """Delete menu message at shutdown. Safe — never raises."""
-    if not msg_id or not group_id:
-        return
+    """Delete a menu message. Safe — never raises."""
     try:
         await bot.delete_message(group_id, msg_id)
         logger.info("topic_menu_deleted", domain=log_prefix, msg_id=msg_id)
@@ -70,11 +79,24 @@ def register_menu_hooks(
     log_prefix: str,
 ) -> None:
     """Register startup/shutdown hooks for topic menu on a router."""
-    menu_msg_id: int | None = None
 
     @router.startup()
-    async def on_startup(bot: Bot, **_: object) -> None:
-        nonlocal menu_msg_id
+    async def on_startup(bot: Bot, **kwargs: object) -> None:
+        if group_id is None or thread_id is None:
+            return
+        container = kwargs["dispatcher"]["dishka_container"]  # type: ignore[index]
+        redis: Redis = await container.get(Redis)
+        key = _redis_key(log_prefix)
+
+        # Delete old menu left after crash/SIGKILL
+        old_raw: str | None = await redis.get(key)  # type: ignore[assignment]
+        if old_raw is not None:
+            await _delete_old_menu(
+                bot, group_id=group_id, msg_id=int(old_raw), log_prefix=log_prefix,
+            )
+            logger.info("topic_old_menu_cleaned", domain=log_prefix, old_msg_id=old_raw)
+
+        # Send new menu
         menu_msg_id = await provide_menu(
             bot,
             group_id=group_id,
@@ -83,6 +105,8 @@ def register_menu_hooks(
             keyboard=keyboard,
             log_prefix=log_prefix,
         )
+        if menu_msg_id is not None:
+            await redis.set(key, str(menu_msg_id))
         logger.info(
             "topic_startup_complete",
             domain=log_prefix,
@@ -90,10 +114,16 @@ def register_menu_hooks(
         )
 
     @router.shutdown()
-    async def on_shutdown(bot: Bot, **_: object) -> None:
-        await delete_menu(
-            bot,
-            group_id=group_id,
-            msg_id=menu_msg_id,
-            log_prefix=log_prefix,
-        )
+    async def on_shutdown(bot: Bot, **kwargs: object) -> None:
+        if group_id is None:
+            return
+        container = kwargs["dispatcher"]["dishka_container"]  # type: ignore[index]
+        redis: Redis = await container.get(Redis)
+        key = _redis_key(log_prefix)
+
+        raw: str | None = await redis.get(key)  # type: ignore[assignment]
+        if raw is not None:
+            await _delete_old_menu(
+                bot, group_id=group_id, msg_id=int(raw), log_prefix=log_prefix,
+            )
+            await redis.delete(key)

@@ -6,7 +6,7 @@ import sys
 
 import structlog
 
-_DEFAULT_NOISY: tuple[str, ...] = ("httpx", "aiogram.event", "hpack")
+_DEFAULT_NOISY: tuple[str, ...] = ("httpx", "aiogram.event", "aiogram.dispatcher", "hpack")
 
 
 def setup_logging(

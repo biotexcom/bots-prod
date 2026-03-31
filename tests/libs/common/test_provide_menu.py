@@ -6,8 +6,55 @@ from aiogram import Dispatcher, Router
 from aiogram.exceptions import TelegramAPIError
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import InlineKeyboardMarkup
+from dishka import Provider, Scope, make_async_container, provide
+from redis.asyncio import Redis
 
 from libs.common.provide_menu import provide_menu, register_menu_hooks
+
+
+class _FakeRedisProvider(Provider):
+    """Provide a fake Redis for tests."""
+
+    def __init__(self, redis: AsyncMock) -> None:
+        super().__init__()
+        self._redis = redis
+
+    @provide(scope=Scope.APP)
+    def get_redis(self) -> Redis:
+        return self._redis  # type: ignore[return-value]
+
+
+def _make_fake_redis(get_returns: list[str | None] | str | None = None) -> AsyncMock:
+    """Create a fake Redis with async get/set/delete."""
+    fake = AsyncMock()
+    fake.get = AsyncMock()
+    fake.set = AsyncMock()
+    fake.delete = AsyncMock()
+    if isinstance(get_returns, list):
+        fake.get.side_effect = get_returns
+    else:
+        fake.get.return_value = get_returns
+    return fake
+
+
+def _menu_kwargs() -> dict[str, object]:
+    return {
+        "group_id": -100123,
+        "thread_id": 7,
+        "header": "Hello",
+        "keyboard": InlineKeyboardMarkup(inline_keyboard=[]),
+        "log_prefix": "test",
+    }
+
+
+def _make_dp_with_redis(
+    router: Router, fake_redis: AsyncMock,
+) -> tuple[Dispatcher, object]:
+    container = make_async_container(_FakeRedisProvider(fake_redis))
+    dp = Dispatcher(storage=MemoryStorage())
+    dp.include_router(router)
+    dp["dishka_container"] = container
+    return dp, container
 
 
 class TestProvideMenu:
@@ -49,60 +96,53 @@ class TestRegisterMenuHooks:
         router = Router(name="test_menu")
         initial_startup = len(router.startup.handlers)
         initial_shutdown = len(router.shutdown.handlers)
-        register_menu_hooks(
-            router,
-            group_id=-100123,
-            thread_id=7,
-            header="Test",
-            keyboard=InlineKeyboardMarkup(inline_keyboard=[]),
-            log_prefix="test",
-        )
+        register_menu_hooks(router, **_menu_kwargs())  # type: ignore[arg-type]
         assert len(router.startup.handlers) == initial_startup + 1
         assert len(router.shutdown.handlers) == initial_shutdown + 1
 
-    async def test_startup_calls_provide_menu(self) -> None:
+    async def test_startup_sends_menu_and_saves_to_redis(self) -> None:
         router = Router(name="test_menu_start")
-        keyboard = InlineKeyboardMarkup(inline_keyboard=[])
-        register_menu_hooks(
-            router,
-            group_id=-100123,
-            thread_id=7,
-            header="Hello",
-            keyboard=keyboard,
-            log_prefix="test",
-        )
+        register_menu_hooks(router, **_menu_kwargs())  # type: ignore[arg-type]
 
-        dp = Dispatcher(storage=MemoryStorage())
-        dp.include_router(router)
+        fake_redis = _make_fake_redis(get_returns=None)
+        dp, container = _make_dp_with_redis(router, fake_redis)
         bot = AsyncMock()
         bot.send_message.return_value = AsyncMock(message_id=99)
 
-        await dp.emit_startup(bot=bot)
+        await dp.emit_startup(bot=bot, dispatcher=dp)
         bot.send_message.assert_awaited_once()
-        kw = bot.send_message.call_args.kwargs
-        assert kw["chat_id"] == -100123
-        assert kw["message_thread_id"] == 7
-        assert kw["text"] == "Hello"
+        fake_redis.set.assert_awaited_once_with("menu:test", "99")
+        await container.close()  # type: ignore[union-attr]
 
-    async def test_shutdown_deletes_menu_message(self) -> None:
-        router = Router(name="test_menu_del")
-        register_menu_hooks(
-            router,
-            group_id=-100123,
-            thread_id=7,
-            header="Hello",
-            keyboard=InlineKeyboardMarkup(inline_keyboard=[]),
-            log_prefix="test",
-        )
+    async def test_startup_deletes_old_menu_from_redis(self) -> None:
+        router = Router(name="test_menu_old")
+        register_menu_hooks(router, **_menu_kwargs())  # type: ignore[arg-type]
 
-        dp = Dispatcher(storage=MemoryStorage())
-        dp.include_router(router)
+        fake_redis = _make_fake_redis(get_returns="55")
+        dp, container = _make_dp_with_redis(router, fake_redis)
         bot = AsyncMock()
         bot.send_message.return_value = AsyncMock(message_id=99)
 
-        await dp.emit_startup(bot=bot)
-        await dp.emit_shutdown(bot=bot)
+        await dp.emit_startup(bot=bot, dispatcher=dp)
+        bot.delete_message.assert_awaited_once_with(-100123, 55)
+        bot.send_message.assert_awaited_once()
+        fake_redis.set.assert_awaited_once_with("menu:test", "99")
+        await container.close()  # type: ignore[union-attr]
+
+    async def test_shutdown_deletes_menu_and_redis_key(self) -> None:
+        router = Router(name="test_menu_del")
+        register_menu_hooks(router, **_menu_kwargs())  # type: ignore[arg-type]
+
+        fake_redis = _make_fake_redis(get_returns=[None, "99"])
+        dp, container = _make_dp_with_redis(router, fake_redis)
+        bot = AsyncMock()
+        bot.send_message.return_value = AsyncMock(message_id=99)
+
+        await dp.emit_startup(bot=bot, dispatcher=dp)
+        await dp.emit_shutdown(bot=bot, dispatcher=dp)
         bot.delete_message.assert_awaited_once_with(-100123, 99)
+        fake_redis.delete.assert_awaited_once_with("menu:test")
+        await container.close()  # type: ignore[union-attr]
 
     async def test_shutdown_skips_when_no_menu(self) -> None:
         router = Router(name="test_menu_none")
@@ -119,23 +159,16 @@ class TestRegisterMenuHooks:
         dp.include_router(router)
         bot = AsyncMock()
 
-        await dp.emit_startup(bot=bot)
-        await dp.emit_shutdown(bot=bot)
+        await dp.emit_startup(bot=bot, dispatcher=dp)
+        await dp.emit_shutdown(bot=bot, dispatcher=dp)
         bot.delete_message.assert_not_awaited()
 
     async def test_shutdown_suppresses_telegram_error(self) -> None:
         router = Router(name="test_menu_err")
-        register_menu_hooks(
-            router,
-            group_id=-100123,
-            thread_id=7,
-            header="Hello",
-            keyboard=InlineKeyboardMarkup(inline_keyboard=[]),
-            log_prefix="test",
-        )
+        register_menu_hooks(router, **_menu_kwargs())  # type: ignore[arg-type]
 
-        dp = Dispatcher(storage=MemoryStorage())
-        dp.include_router(router)
+        fake_redis = _make_fake_redis(get_returns=[None, "99"])
+        dp, container = _make_dp_with_redis(router, fake_redis)
         bot = AsyncMock()
         bot.send_message.return_value = AsyncMock(message_id=99)
         bot.delete_message.side_effect = TelegramAPIError(
@@ -143,5 +176,7 @@ class TestRegisterMenuHooks:
             message="msg not found",
         )
 
-        await dp.emit_startup(bot=bot)
-        await dp.emit_shutdown(bot=bot)  # should not raise
+        await dp.emit_startup(bot=bot, dispatcher=dp)
+        await dp.emit_shutdown(bot=bot, dispatcher=dp)  # should not raise
+        fake_redis.delete.assert_awaited_once_with("menu:test")
+        await container.close()  # type: ignore[union-attr]
