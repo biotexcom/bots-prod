@@ -68,7 +68,7 @@ class TestGeminiExtract:
         call_kwargs = mock_client.aio.models.generate_content.call_args
         config = call_kwargs.kwargs["config"]
         assert config.response_mime_type == "application/json"
-        assert config.response_json_schema == FakeResult
+        assert config.response_schema == FakeResult
 
     async def test_extract_builds_contents_from_prompt_and_text(self) -> None:
         service = _make_service(response_text='{"name": "X", "error": null}')

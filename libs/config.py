@@ -28,10 +28,6 @@ class CallBotConfig(BaseModel):
     # SIP line for outbound calls
     sip_line: str | None = None
 
-    # Google Sheets
-    google_credentials_path: str = ""
-    sheets_manager_email: str = ""
-
     # ngrok dev tunnel
     ngrok_auth_token: str | None = None
     ngrok_domain: str | None = None
@@ -73,6 +69,10 @@ class Settings(BaseSettings):
 
     # Redis (FSM storage + webhook results)
     redis_url: str = ""
+
+    # Google Sheets — shared by all bots
+    google_credentials_path: str = ""
+    sheets_manager_email: str = ""
 
     # OCR services (AWS Textract + Google Gemini) — shared by all bots
     gemini_api_key: str = ""
