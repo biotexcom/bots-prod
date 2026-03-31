@@ -44,14 +44,7 @@ Phase 59 (Call Refresh 🔄) complete. Commits: 72dee2e..378ec3a. Plan: `docs/pl
 Phase 60 (Batch Distribution) complete. Commits: 515f73d..efc9034. Plan: `docs/plans/2026-03-30-phase60-batch-distribution.md`.
 Phase 61 (Audit Fixes) complete. Commits: 5a9bfc1..f7f3619. Plan: `docs/plans/2026-03-30-phase61-audit-fixes.md`.
 Phase 62 (Contact Funnel) complete. Commits: 561687b..7502e66. Plan: `docs/plans/2026-03-30-phase62-contact-funnel.md`.
-### Phase 63: Cleanup (source + logging fixes + mismatch removal)
-3 фикса после Phase 62. План: `docs/plans/2026-03-31-phase63-cleanup.md`.
-**Что делаем:**
-- Удалить поле `source` из Contact модели, CSV import, БД (миграция DROP COLUMN)
-- `_parse_call_result()`: `logger.error` → `logger.warning` (спам при каждом рендере)
-- Удалить бесполезный mismatch check из `disposition_service.py`
-- Миграция: DROP COLUMN source. **Применить к test и prod**
-**Rules sync:** `project-structure.md` (Contact model description)
+Phase 63 (Cleanup) complete. Commits: 9b561a8..9837d01. Plan: `docs/plans/2026-03-31-phase63-cleanup.md`.
 ## visa_bot — phases
 Спеки: `docs/visa/`. Архитектура: `docs/visa/architecture.md`. БД: `docs/visa/database.md`.
 Каждая фаза: plan + TDD + /lint + /test + /test-quality + /audit + /commit + /progress. /clear между фазами.
