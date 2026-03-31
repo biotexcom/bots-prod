@@ -33,7 +33,7 @@ class GeminiService:
         contents = f"{prompt}\n\nOCR text:\n{raw_text}"
         config = types.GenerateContentConfig(
             response_mime_type="application/json",
-            response_json_schema=schema,
+            response_schema=schema,
         )
         async with self._semaphore:
             try:
