@@ -559,3 +559,56 @@ Applied to both test (`plpqbgemyfpusdkcttjp`) and prod (`fwpjgiqcytjurpjjhdzx`) 
 - Mutation analysis: 26 killed, 5 survived (3 fixed with new tests), 4 equivalent
 - Plan: `docs/plans/2026-03-30-phase61-audit-fixes.md`
 - Commits: 5a9bfc1..f7f3619 (9 commits)
+
+## Phase 64: Google Sheets Disposition Sync (91c94fa)
+**Date:** 2026-03-31
+**Goal:** After disposition, append a row with contact data + call result to the trainee's personal Google Sheets spreadsheet.
+### Created Files
+| File | Purpose |
+|------|---------|
+| `libs/google_sheets/__init__.py` | Re-export GoogleSheetsClient |
+| `libs/google_sheets/client.py` | GoogleSheetsClient — gspread + asyncio.to_thread, stamina retry on APIError. APP scope |
+| `libs/google_sheets/call_report.py` | `build_row()`, `headers()`, `spreadsheet_title()` — 15-column row from primitives |
+| `libs/providers/google_sheets.py` | GoogleSheetsProvider (APP: GoogleSheetsClient, yield) |
+| `supabase/migrations/20260331113442_managers_spreadsheet_id.sql` | `ALTER TABLE public.managers ADD COLUMN spreadsheet_id text` |
+| `db/migrations/libs/managers_spreadsheet_id.sql` | Documentation copy |
+| `docs/call/trainee/sheets-sync.md` | Business rules spec (renamed from call-status-sheets.md) |
+| `tests/libs/google_sheets/test_client.py` | GoogleSheetsClient unit tests (mocked gspread) |
+| `tests/libs/google_sheets/test_call_report.py` | build_row + headers + spreadsheet_title tests |
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `pyproject.toml` | +gspread dependency |
+| `libs/config.py` | CallBotConfig: +google_credentials_path, +sheets_manager_email |
+| `libs/models/manager.py` | Manager: +spreadsheet_id |
+| `libs/repositories/protocols.py` | +ManagerSpreadsheetWriter protocol |
+| `libs/repositories/manager_repo.py` | +update_spreadsheet_id() method |
+| `libs/providers/manager.py` | +ManagerSpreadsheetWriter to AnyOf |
+| `libs/providers/__init__.py` | +GoogleSheetsProvider in get_libs_providers() |
+| `call_bot/features/trainee/handlers/disposition.py` | +sheets sync: create spreadsheet (await), append row (fire-and-forget) |
+| `tests/call_bot/scenarios/test_manager_flow.py` | +GoogleSheetsClient + ManagerSpreadsheetWriter mocks |
+| `tests/libs/providers/test_libs_providers.py` | Updated provider count 3→4, added GoogleSheetsProvider |
+### How It Works
+**Architecture:** No service layer — `GoogleSheetsClient` (APP scope) + `build_row()` module functions. Handler resolves all data while REQUEST scope alive, passes primitives to task.
+**Key patterns:**
+- **Create = await** — spreadsheet creation + sharing + header setup runs in handler (one-time, needs REQUEST-scoped ManagerSpreadsheetWriter)
+- **Append = fire-and-forget** — `asyncio.create_task(sheets.append_row(...))` with `_pending: set[Task]` for GC protection
+- **Row built from primitives** — handler calls `DispositionTemplates.selected_text()` and `ContactCardTemplates.call_result_text()`, passes ready strings to `build_row()`. `call_report.py` in libs/ never imports call_bot/
+- **gspread sync → async** — every gspread call via `asyncio.to_thread()`. `setup_header` batches 3 calls in single `to_thread`
+- **Specific exceptions** — `(ConnectionError, TimeoutError, gspread.exceptions.APIError)`, never bare Exception
+- **No email → popup** — `callback.answer("Нет email", show_alert=True)` + `logger.error("sheets_no_email")` → TelegramErrorHandler sends to topic
+### Rules Updated
+| File | Change |
+|------|--------|
+| `.claude/rules/project-structure.md` | Added libs/google_sheets/, libs/providers/google_sheets.py, tests/libs/google_sheets/ |
+| `.claude/rules/dependency-injection.md` | Updated provider assembly: 7 protocols, +GoogleSheetsProvider |
+| `.claude/rules/handlers.md` | Added rule #21: disposition sheets sync pattern |
+### Migration
+Applied to both test (plpqbgemyfpusdkcttjp) and prod (fwpjgiqcytjurpjjhdzx).
+### Test Results
+- 1392 passed, 0 failed
+- New: 4 GoogleSheetsClient tests, 8 call_report tests
+- Updated: 2 libs provider tests (count + types), scenario test MockHolder + MockProvider
+- Ruff clean, mypy clean
+- Plan: `docs/plans/2026-03-31-phase64-google-sheets.md`
+- Commit: 91c94fa
