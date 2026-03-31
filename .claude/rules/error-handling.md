@@ -11,6 +11,7 @@ BaseAppError (libs/errors.py)
 │   ├── OcrExtractionError (libs/ocr/errors.py)
 │   ├── WrongPhoneError (call_bot/errors.py)
 │   ├── BatchExhaustedError (call_bot/errors.py)
+│   ├── NoEmailError (call_bot/errors.py)
 │   └── ImportValidationError (call_bot/errors.py)
 ├── InfraError (libs/errors.py) — infra down → reply → raise/notify
 │   ├── OcrApiError (libs/ocr/errors.py)
@@ -46,8 +47,11 @@ Specify exact exception types to retry — never retry on all exceptions. Use `@
 When a primary data source or service is unavailable, fall back to an alternative (cache, default value, secondary provider). Don't crash on a single dependency failure. Narrow the `except` to real infra errors (`ConnectionError`, `TimeoutError`, `RedisError`) — never bare `except Exception` for degradation (hides bugs)
 ### 6. Best practices
 - **Fail fast** — validate inputs at the top of the function, before any logic
-- **`raise X from e`** — always chain exceptions to preserve the original traceback
-- **Log OR raise, not both** — logging and re-raising causes duplicate log entries up the call stack. Log at the level where you handle the error; raise everywhere else
-- **`logger.exception()` for unexpected errors** — includes full traceback automatically
+- **`raise X from e`** — always chain exceptions to preserve the original traceback. Inside `except` blocks: `from e` (preserve cause), `from None` (hide internals), or bare `raise` (re-raise). Never `raise NewError("msg")` without `from`
+- **Log OR raise, not both** — logging and re-raising causes duplicate log entries up the call stack. Log at the level where you **handle** the error (decide what to do); raise everywhere else. Service raises → handler catches and logs once
+- **`logger.exception()` for caught errors** — always use `logger.exception()` (not `logger.error()`) when catching exceptions you want to log. `exception()` auto-includes traceback; `error()` does not. Lost tracebacks = impossible debugging
+- **No PII in exception messages** — no phone numbers, names, emails in `Exception(message)`. Use only IDs. `self.phone` attribute for code access, but `message` must be PII-free. Exception messages may appear in logs, Sentry, Telegram error topic
+- **Narrow except types** — catch specific SDK/library exception types, not `except Exception`. `except Exception` in services wraps bugs as business errors, hiding them from middleware. Catch `google.api_core.exceptions.GoogleAPIError`, not `Exception`
+- **Webhooks: 500 on retryable failure** — if webhook handler can't persist the result (Redis/DB down), return HTTP 500 so the sender retries. Returning 200 on failure = lost data forever. Only return 200 when data is persisted successfully
 ### 7. Async error safety
 Never fire-and-forget `asyncio.create_task()`. Unhandled exceptions in tasks are silently lost. Always `await` the task or attach `add_done_callback` to handle errors.

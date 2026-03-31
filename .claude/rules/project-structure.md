@@ -71,6 +71,7 @@ call_bot/
   models/contact.py              # Contact(BaseModel, frozen)
   models/call_state.py           # ContactState(frozen dataclass) — complete call state per contact (incl. lang)
   models/card_data.py            # CardData(frozen dataclass) — result of TraineeCardService for card rendering
+  models/refresh_result.py       # RefreshResult(frozen dataclass) — refresh() return type
   models/enums.py                # BloodType, CallResult, City, CesareanCount, SipCause (call_bot-specific domain enums)
   models/render_flags.py         # CardFlags + BatchFlags — frozen dataclass for UI rendering
   models/import_result.py        # ImportResult(frozen dataclass) — CSV import result
@@ -78,8 +79,10 @@ call_bot/
   models/ocr.py                  # CallPassportResult(BaseModel) — passport extraction result with error field
   ngrok_tunnel.py                # start_tunnel(), stop_tunnel() — ngrok for dev webhooks
   services/
-    protocols.py                 # CallInitiator, BatchFetcher, CsvImporter, CardDataFetcher, PassportRecognizer
+    protocols.py                 # CallInitiator, BatchFetcher, CsvImporter, CardDataFetcher, PassportRecognizer, ContactCaller, CallHistoryRefresher, DispositionReporter
     batch_service.py             # BatchService(5 deps) — get_batch(telegram_id, last_contact_id), reconcile_and_release(telegram_id), calc_start_position()
+    call_service.py              # CallService: call() + refresh() — extracted from card.py
+    sheets_report_service.py     # SheetsReportService: report() — extracted from disposition.py
     import_service.py            # ImportService(ContactPhoneChecker, ContactBulkWriter)
     unitalk_service.py           # UnitalkService(httpx.AsyncClient) — direct_call() + get_call_history()
     trainee_card_service.py      # TraineeCardService — collects CardData from Contact repo + RedisCallState + RedisTraineeSession
@@ -101,13 +104,16 @@ call_bot/
     trainee_session.py           # TraineeSessionProvider (APP: RedisTraineeSession)
     call_state.py                # CallStateProvider (APP: RedisCallState)
     trainee_card.py              # TraineeCardProvider (REQUEST: TraineeCardService → CardDataFetcher)
+    call_service.py              # CallServiceProvider (REQUEST: CallService → ContactCaller + CallHistoryRefresher)
+    sheets_report.py             # SheetsReportProvider (REQUEST: SheetsReportService → DispositionReporter)
     dev_load.py                  # DevLoadProvider (APP: DevLoadService)
   features/
     __init__.py                  # auto_discover() -> list[Router]
     trainee/                     # Trainee private chat (Phase 44)
       __init__.py                # setup() → Router + F.chat.type==PRIVATE + ManagerAccessMW + ContentFilter sub-router
       callbacks.py               # TraineeAction(CallbackData, prefix="trainee") — all inline button actions
-      render.py                  # render_card(), render_batch_list(), _edit_or_send(), format_card_text(), build_card_keyboard()
+      render_card.py             # Card rendering: format_card_text, build_card_keyboard, render_card, _edit_or_send
+      render_batch.py            # Batch rendering: format_batch_text, build_batch_keyboard, render_batch_list
       templates/
         __init__.py              # Re-exports AccessTemplates, BatchListTemplates, ContactCardTemplates, OnboardingTemplates
         access.py                # AccessTemplates — no_access, deactivated, text_only, start_blocked

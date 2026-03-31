@@ -8,7 +8,7 @@ For patterns (outer/inner, ContextVar, error handling): `~/.claude/skills/python
 ## HIGH
 4. **Access gate pattern** — middleware on parent router checks permissions (DB/cache), injects user data into `data["key"]`. Denied CallbackQuery → `callback.answer(text, show_alert=True)`. Denied Message → reply + `schedule_delete()` (or ignore in private chat)
 5. **Content filter pattern** — middleware on sub-router (message only, NOT callback_query) blocks unwanted messages. Command handlers on earlier sub-router catch valid commands first (sub-router order matters — see `handlers.md` #11)
-6. **TTLCache for denied users** — `cachetools.TTLCache(maxsize=10_000, ttl=86400)` on middleware instance. Cache denied IDs to avoid repeated DB lookups. Active users always go to DB (short path, important to be fresh)
+6. **TTLCache for BOTH denied AND allowed users** — `_denied: TTLCache(maxsize=10_000, ttl=86400)` for denied IDs. `_allowed: TTLCache[int, Manager](maxsize=1_000, ttl=60)` for active users. Without positive cache, every button click from an active trainee = DB query + Dishka container creation. 60s TTL = balance between freshness (deactivation takes effect in ≤60s) and performance (30 clicks/min → 1 DB query instead of 30)
 7. **DI in middleware** — resolve from Dishka container: `container = data["dishka_container"]; service = await container.get(Protocol)`. Never store request-scoped deps on middleware instance
 ## MEDIUM
 8. **Middleware ordering** — outer middleware runs BEFORE handler, wraps inner. Multiple middleware on same router: registration order = execution order (first registered = outermost). Put error handling outermost, logging next, access checks innermost

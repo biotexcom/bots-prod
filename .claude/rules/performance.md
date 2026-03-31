@@ -11,6 +11,10 @@ Before optimizing or choosing data structures, read the skill:
 6. **`@functools.cache`** — for pure functions with hashable args; `lru_cache(maxsize=N)` when memory bounded
 7. **Type-stable hot paths** — consistent types in loops help CPython 3.11+ specializing interpreter auto-optimize
 ## MEDIUM
-8. **`array.array`** — for large homogeneous numeric data (~8-10x less memory than list of ints)
-9. **Eager tasks (3.12+)** — `asyncio.eager_task_factory` for tasks that often complete without await (2-5x faster)
-10. **Profile first** — `cProfile`, `py-spy`, `tracemalloc` before optimizing; measure after; don't optimize cold paths
+8. **Parallel independent I/O** — `asyncio.TaskGroup` for 2+ independent awaits (DB + Redis + Redis = 3 sequential round-trips → 1 parallel). Sequential only when result of call A is input to call B
+9. **TTLCache for repeated lookups** — middleware DB lookups, API metadata fetches. `TTLCache[key, result]` avoids repeating the same query every request. Cache both positive AND negative results
+10. **LRU cache for API objects** — `dict[str, Object]` or `@lru_cache` for expensive-to-create API handles (Google Sheets spreadsheet objects, HTTP session tokens). One API call saved per operation
+11. **`array.array`** — for large homogeneous numeric data (~8-10x less memory than list of ints)
+12. **uvloop + eager_task_factory** — `uvloop.run(main())` for 2-4x faster networking. `loop.set_task_factory(asyncio.eager_task_factory)` for instant sync-path tasks. Both set once in `main.py`
+13. **logger.debug for deterministic data** — per-request data that never changes (language, user role) → `logger.debug`, not `logger.info`. Saves structlog pipeline + JSON serialize on every request
+14. **Profile first** — `cProfile`, `py-spy`, `tracemalloc` before optimizing; measure after; don't optimize cold paths
