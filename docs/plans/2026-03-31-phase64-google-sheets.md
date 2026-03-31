@@ -657,7 +657,34 @@ feat(phase64): apply migration managers +spreadsheet_id
 
 ---
 
-## Task 7: Post-implementation
+## Task 7: Update spec — business logic only
+
+**Files:**
+- Modify: `docs/call/trainee/call-status-sheets.md` — rename to `docs/call/trainee/sheets-sync.md`
+
+- [ ] **Step 1: Rename and rewrite spec**
+
+Rename `call-status-sheets.md` → `sheets-sync.md` (old name was from pre-Phase 62 when "call status" was a separate concept).
+
+Remove all code (Python, SQL, architecture section). Keep only business rules:
+- When we write (only on disposition)
+- What we write (15 columns)
+- Who sees the table (trainee reader, manager reader, robot owner)
+- What happens when Sheets API down (retry, error to topic, data in DB)
+- What happens when no email (popup, error to topic)
+- Spreadsheet title and header language
+
+Verify every business rule in the spec matches the implemented code.
+
+- [ ] **Step 2: Commit**
+
+```
+docs: rename call-status-sheets → sheets-sync, remove code, keep business rules only
+```
+
+---
+
+## Task 8: Post-implementation
 
 - [ ] **Step 1: /lint**
 - [ ] **Step 2: /test**
