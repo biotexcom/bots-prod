@@ -23,7 +23,6 @@ def _make_contact(**overrides: object) -> Contact:
         "children_count": None,
         "cesarean_count": None,
         "blood_type": None,
-        "source": None,
         "created_at": _NOW,
         "updated_at": _NOW,
     }
@@ -51,7 +50,6 @@ class TestContactCreation:
             children_count=1,
             cesarean_count="0",
             blood_type="II+",
-            source="manual",
         )
         assert contact.name == "Ivanova Anna"
         assert contact.city == "Moscow"
@@ -61,7 +59,6 @@ class TestContactCreation:
         assert contact.children_count == 1
         assert contact.cesarean_count == "0"
         assert contact.blood_type == "II+"
-        assert contact.source == "manual"
 
     def test_optional_fields_default_none(self) -> None:
         """All optional fields default to None."""
@@ -74,7 +71,6 @@ class TestContactCreation:
         assert contact.children_count is None
         assert contact.cesarean_count is None
         assert contact.blood_type is None
-        assert contact.source is None
         assert contact.assigned_to is None
         assert contact.assigned_at is None
         assert contact.last_call_status is None

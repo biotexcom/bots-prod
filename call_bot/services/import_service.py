@@ -26,7 +26,6 @@ _VALID_COLUMNS: frozenset[str] = frozenset(
         "children_count",
         "cesarean_count",
         "blood_type",
-        "source",
     },
 )
 
@@ -45,14 +44,13 @@ _ENUM_VALIDATORS: dict[str, frozenset[str]] = {
 
 _STR_MAX_LEN: dict[str, int] = {
     "name": 100,
-    "source": 20,
 }
 
 _CSV_HINT = (
     "\nФормат CSV:\n"
     "- Обязательно: phone\n"
     "- Опционально: name, city, age, height, weight, "
-    "children_count, cesarean_count, blood_type, source"
+    "children_count, cesarean_count, blood_type"
 )
 
 

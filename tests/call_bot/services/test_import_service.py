@@ -121,7 +121,6 @@ class TestValidateRows:
             "children_count",
             "cesarean_count",
             "blood_type",
-            "source",
         ]
         rows = [
             [
@@ -134,7 +133,6 @@ class TestValidateRows:
                 "2",
                 "1",
                 "I+",
-                "web",
             ]
         ]
         result = _validate_rows(headers, rows)
@@ -196,13 +194,6 @@ class TestValidateRows:
             _validate_rows(
                 ["phone", "name"],
                 [["+998901234567", "A" * 101]],
-            )
-
-    def test_source_too_long(self) -> None:
-        with pytest.raises(ImportValidationError, match=r"source.*20"):
-            _validate_rows(
-                ["phone", "source"],
-                [["+998901234567", "x" * 21]],
             )
 
     def test_sanitizes_formula_injection(self) -> None:

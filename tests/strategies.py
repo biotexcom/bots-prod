@@ -31,9 +31,6 @@ blood_types = (
     st.sampled_from(["I+", "I-", "II+", "II-", "III+", "III-", "IV+", "IV-"])
     | st.none()
 )
-sources = (
-    st.sampled_from(["manual", "facebook", "whatsapp", "recommendation"]) | st.none()
-)
 statuses = st.sampled_from(["new", "assigned", "called"])
 
 # Manager field strategies

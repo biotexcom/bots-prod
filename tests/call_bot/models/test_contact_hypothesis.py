@@ -20,7 +20,6 @@ from tests import strategies as st_mod
     children_count=st_mod.children_counts,
     cesarean_count=st_mod.cesarean_counts,
     blood_type=st_mod.blood_types,
-    source=st_mod.sources,
     created_at=st_mod.aware_datetimes,
     updated_at=st_mod.aware_datetimes,
 )
@@ -35,7 +34,6 @@ def test_contact_roundtrip(
     children_count: int | None,
     cesarean_count: str | None,
     blood_type: str | None,
-    source: str | None,
     created_at: datetime,
     updated_at: datetime,
 ) -> None:
@@ -51,7 +49,6 @@ def test_contact_roundtrip(
         children_count=children_count,
         cesarean_count=cesarean_count,
         blood_type=blood_type,
-        source=source,
         created_at=created_at,
         updated_at=updated_at,
     )

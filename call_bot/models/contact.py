@@ -26,7 +26,6 @@ class Contact(BaseModel):
     children_count: int | None = None
     cesarean_count: CesareanCount | None = None
     blood_type: str | None = None
-    source: str | None = None
     status: ContactStatus = ContactStatus.NEW
     assigned_to: int | None = None
     assigned_at: datetime | None = None
