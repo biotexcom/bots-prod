@@ -1,6 +1,5 @@
 """Exception hierarchy for call-bot project."""
 
-from enum import StrEnum
 from typing import Any
 
 from libs.errors import BaseAppError, InfraError, UserError
@@ -13,25 +12,16 @@ __all__ = [
     "BaseAppError",
     "BatchExhaustedError",
     "CallBotError",
-    "CallError",
     "ContactNotFoundError",
     "ImportValidationError",
     "InfraError",
+    "NoEmailError",
     "SipNotFoundError",
     "SipNotReadyError",
     "UnitalkError",
     "UserError",
     "WrongPhoneError",
 ]
-
-
-class CallError(StrEnum):
-    """SIP call error types for card display."""
-
-    SIP_NOT_FOUND = "sip_not_found"
-    SIP_BUSY = "sip_busy"
-    WRONG_PHONE = "wrong_phone"
-    API_DOWN = "api_down"
 
 
 class ContactNotFoundError(CallBotError):
@@ -89,3 +79,11 @@ class WrongPhoneError(UserError):
     def __init__(self, *, phone: str) -> None:
         self.phone = phone
         super().__init__(f"Wrong phone: {phone}")
+
+
+class NoEmailError(UserError):
+    """Manager has no email — cannot sync to Sheets."""
+
+    def __init__(self, *, manager_id: int) -> None:
+        self.manager_id = manager_id
+        super().__init__(f"Manager {manager_id} has no email")

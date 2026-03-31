@@ -5,12 +5,12 @@ from unittest.mock import AsyncMock
 import pytest
 
 from call_bot.errors import (
-    CallError,
     SipNotFoundError,
     SipNotReadyError,
     UnitalkError,
     WrongPhoneError,
 )
+from call_bot.models.enums import CallError
 from call_bot.features.trainee.handlers.card import on_call_impl
 
 

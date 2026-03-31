@@ -2,7 +2,7 @@
 
 import pytest
 
-from call_bot.errors import CallError
+from call_bot.models.enums import CallError
 from call_bot.models.call_state import ContactState
 from call_bot.models.enums import CallResult
 

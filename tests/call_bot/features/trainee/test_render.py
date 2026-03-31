@@ -6,7 +6,7 @@ import pytest
 from aiogram.exceptions import TelegramBadRequest, TelegramNotFound
 from aiogram.types import InlineKeyboardMarkup
 
-from call_bot.errors import CallError
+from call_bot.models.enums import CallError
 from call_bot.features.trainee.render import (
     _edit_or_send,
     _is_processed,

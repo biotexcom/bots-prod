@@ -11,6 +11,7 @@ __all__ = [
     "TRASH_DISPOSITIONS",
     "WARM_DISPOSITIONS",
     "BloodType",
+    "CallError",
     "CallResult",
     "CesareanCount",
     "City",
@@ -79,6 +80,15 @@ class SipCause(IntEnum):
     TEMPORARY_FAILURE = 41
     NETWORK_OVERLOAD = 42
     INTERWORKING = 127
+
+
+class CallError(StrEnum):
+    """SIP call error types for card display."""
+
+    SIP_NOT_FOUND = "sip_not_found"
+    SIP_BUSY = "sip_busy"
+    WRONG_PHONE = "wrong_phone"
+    API_DOWN = "api_down"
 
 
 class CallResult(StrEnum):

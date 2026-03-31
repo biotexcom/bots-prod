@@ -4,7 +4,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict
 
-from call_bot.models.enums import TrashReason
+from call_bot.models.enums import CesareanCount, TrashReason
 
 
 class ContactTrash(BaseModel):
@@ -20,7 +20,7 @@ class ContactTrash(BaseModel):
     height: int | None = None
     weight: int | None = None
     children_count: int | None = None
-    cesarean_count: str | None = None
+    cesarean_count: CesareanCount | None = None
     blood_type: str | None = None
     trash_reason: TrashReason
     trashed_at: datetime

@@ -1,6 +1,6 @@
 """Tests for disposition-related render functions."""
 
-from call_bot.errors import CallError
+from call_bot.models.enums import CallError
 from call_bot.features.trainee.render import (
     _is_processed,
     build_card_keyboard,

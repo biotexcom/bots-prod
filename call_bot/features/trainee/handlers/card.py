@@ -12,13 +12,13 @@ from aiogram.types import CallbackQuery
 from dishka.integrations.aiogram import FromDishka, inject
 
 from call_bot.errors import (
-    CallError,
     ContactNotFoundError,
     SipNotFoundError,
     SipNotReadyError,
     UnitalkError,
     WrongPhoneError,
 )
+from call_bot.models.enums import CallError
 from call_bot.features.trainee.callbacks import TraineeAction
 from call_bot.features.trainee.render import render_card
 from call_bot.features.trainee.templates import ContactCardTemplates

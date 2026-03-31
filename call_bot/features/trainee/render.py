@@ -7,7 +7,7 @@ from aiogram import Bot
 from aiogram.exceptions import TelegramBadRequest, TelegramNotFound
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
-from call_bot.errors import CallError
+from call_bot.models.enums import CallError
 from call_bot.features.trainee.callbacks import TraineeAction
 from call_bot.features.trainee.templates import (
     BatchListTemplates,

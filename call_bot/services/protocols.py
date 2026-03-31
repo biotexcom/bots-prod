@@ -7,10 +7,12 @@ from typing import TYPE_CHECKING, Protocol, runtime_checkable
 if TYPE_CHECKING:
     from aiogram import Bot
 
+    from call_bot.models.call_state import ContactState
     from call_bot.models.card_data import CardData
     from call_bot.models.contact import Contact
     from call_bot.models.import_result import ImportResult
     from call_bot.models.ocr import CallPassportResult
+    from call_bot.models.refresh_result import RefreshResult
     from call_bot.models.unitalk import HistoryCallEntry
 
 
@@ -79,3 +81,34 @@ class PassportRecognizer(Protocol):
     """OCR pipeline — recognize passport photo."""
 
     async def recognize(self, file_id: str, bot: Bot) -> CallPassportResult: ...
+
+
+@runtime_checkable
+class ContactCaller(Protocol):
+    """Contact card — initiate phone call."""
+
+    async def call(
+        self, telegram_id: int, contact_id: int, phone: str,
+    ) -> ContactState: ...
+
+
+@runtime_checkable
+class CallHistoryRefresher(Protocol):
+    """Contact card — check call result via History API."""
+
+    async def refresh(
+        self, telegram_id: int, contact_id: int,
+    ) -> RefreshResult: ...
+
+
+@runtime_checkable
+class DispositionReporter(Protocol):
+    """After disposition — write result row to Google Sheets."""
+
+    async def report(
+        self,
+        telegram_id: int,
+        contact: Contact,
+        call_state: ContactState,
+        disposition: str,
+    ) -> None: ...

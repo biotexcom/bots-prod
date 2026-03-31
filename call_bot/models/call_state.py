@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from call_bot.errors import CallError
+from call_bot.models.enums import CallError
 from call_bot.models.enums import CallResult
 
 

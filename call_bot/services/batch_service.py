@@ -5,7 +5,8 @@ import asyncio
 import structlog
 
 from call_bot.common.constants import BATCH_SIZE
-from call_bot.errors import BatchExhaustedError, CallError
+from call_bot.errors import BatchExhaustedError
+from call_bot.models.enums import CallError
 from call_bot.models.call_state import ContactState
 from call_bot.models.contact import Contact
 from call_bot.models.enums import SYSTEM_ERRORS
