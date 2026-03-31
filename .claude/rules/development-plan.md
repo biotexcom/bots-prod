@@ -66,11 +66,12 @@ Disposition кнопки после каждого звонка. 13 disposition 
 - Логирование: disposition_selected (info), disposition_mismatch (error → topic)
 - Правило: ◀️ К списку не показывается до выбора disposition
 **Rules sync:** `project-structure.md`, `handlers.md`, `architecture.md`
-### Phase 63: Cleanup (source field + unknown_call_result spam)
+### Phase 63: Cleanup (source + logging fixes + mismatch removal)
 Мелкие фиксы после Phase 62.
 **Что делаем:**
 - Удалить поле `source` из Contact модели, CSV import (`_VALID_COLUMNS`, `_STR_MAX_LEN`), и колонку из БД (миграция). Поле не используется в бизнес-логике
 - `_parse_call_result()`: `logger.error("unknown_call_result")` → `logger.warning` (спамит при каждом рендере, достаточно одного `error` в webhook `unknown_call_combo`)
+- Удалить бесполезный mismatch check из `disposition_service.py` (ANSWER vs not-ANSWER невозможен — кнопки фильтруются). Info лог `disposition_selected` уже содержит `unitalk_state` + `unitalk_cause` + `disposition` для ручного сопоставления через месяц
 - Миграция: DROP COLUMN source. **Применить к test и prod**
 **Rules sync:** `project-structure.md` (Contact model description)
 ## visa_bot — phases
