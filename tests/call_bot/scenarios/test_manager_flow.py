@@ -23,7 +23,11 @@ from call_bot.models.call_state import ContactState
 from call_bot.models.card_data import CardData
 from call_bot.models.contact import Contact
 from call_bot.models.enums import CallResult
-from call_bot.repositories.protocols import ContactByIdReader, ContactCallMarker, ContactDispositionWriter
+from call_bot.repositories.protocols import (
+    ContactByIdReader,
+    ContactCallMarker,
+    ContactDispositionWriter,
+)
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.batch_service import BatchService
@@ -33,9 +37,14 @@ from call_bot.services.protocols import (
     CardDataFetcher,
 )
 from libs.config import CallBotConfig, Settings
+from libs.google_sheets import GoogleSheetsClient
 from libs.models.enums import ManagerRole
 from libs.models.manager import Manager
-from libs.repositories.protocols import ManagerAuthChecker, ManagerRoleReader
+from libs.repositories.protocols import (
+    ManagerAuthChecker,
+    ManagerRoleReader,
+    ManagerSpreadsheetWriter,
+)
 from main import create_dp
 from tests.mock_server import MockTelegramBot
 
@@ -66,6 +75,8 @@ class MockHolder:
         self.card_fetcher = AsyncMock(spec=CardDataFetcher)
         self.call_marker = AsyncMock(spec=ContactCallMarker)
         self.disposition_writer = AsyncMock(spec=ContactDispositionWriter)
+        self.sheets = AsyncMock(spec=GoogleSheetsClient)
+        self.manager_writer = AsyncMock(spec=ManagerSpreadsheetWriter)
         self.settings = Settings(
             bot_token="test",
             supabase_url="http://test",
@@ -164,6 +175,14 @@ class _MockProvider(Provider):
     @provide
     def disposition_writer(self) -> ContactDispositionWriter:
         return self._holder.disposition_writer
+
+    @provide(scope=Scope.APP)
+    def sheets(self) -> GoogleSheetsClient:
+        return self._holder.sheets
+
+    @provide
+    def manager_writer(self) -> ManagerSpreadsheetWriter:
+        return self._holder.manager_writer
 
 
 def _make_contact(

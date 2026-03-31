@@ -38,13 +38,18 @@ libs/
     manager.py                     # Manager(BaseModel, frozen) — shared manager model
   repositories/
     __init__.py
-    protocols.py                   # ManagerAuthChecker, ManagerRoleReader, ManagerListReader, ManagerActiveWriter, ManagerBulkWriter, ManagerBulkDeleter
+    protocols.py                   # ManagerAuthChecker, ManagerRoleReader, ManagerListReader, ManagerActiveWriter, ManagerBulkWriter, ManagerBulkDeleter, ManagerSpreadsheetWriter
     manager_repo.py                # ManagerRepository(AsyncClient) — public.managers
+  google_sheets/                   # Google Sheets integration
+    __init__.py                    # Re-export GoogleSheetsClient
+    client.py                      # GoogleSheetsClient — gspread + asyncio.to_thread, stamina retry. APP scope
+    call_report.py                 # build_row(), headers(), spreadsheet_title() — 15-column row builder from primitives
   providers/
-    __init__.py                    # get_libs_providers() → [InfraProvider, ManagerProvider, OcrInfraProvider]
+    __init__.py                    # get_libs_providers() → [InfraProvider, ManagerProvider, OcrInfraProvider, GoogleSheetsProvider]
     infra.py                       # InfraProvider (APP: Settings, Supabase AsyncClient, Bot, Redis)
-    manager.py                     # ManagerProvider (REQUEST: repo + ManagerAuthChecker/RoleReader/ListReader/ActiveWriter/BulkWriter/BulkDeleter)
+    manager.py                     # ManagerProvider (REQUEST: repo + ManagerAuthChecker/RoleReader/ListReader/ActiveWriter/BulkWriter/BulkDeleter/SpreadsheetWriter)
     ocr.py                         # OcrInfraProvider (APP: TextractService, GeminiService, OcrPipeline) — shared between domains
+    google_sheets.py               # GoogleSheetsProvider (APP: GoogleSheetsClient, yield)
   middleware/                    # Shared middleware library
     __init__.py                  # get_global_middleware(notify) + re-exports (ContentFilterMiddleware, ContentRule, etc.)
     dispatcher/
@@ -231,6 +236,7 @@ tests/
     repositories/                # manager repo (DB)
     providers/                   # InfraProvider, ManagerProvider
     ocr/                         # OCR pipeline tests
+    google_sheets/               # GoogleSheetsClient + call_report tests
     common/                      # schedule_delete, message_tracker, telegram_error_handler
     api/                         # health endpoint tests
   visa_bot/                        # tests for visa_bot/ source code

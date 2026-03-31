@@ -10,6 +10,7 @@ from libs.repositories.protocols import (
     ManagerBulkWriter,
     ManagerListReader,
     ManagerRoleReader,
+    ManagerSpreadsheetWriter,
 )
 from supabase import AsyncClient
 
@@ -31,6 +32,7 @@ class ManagerProvider(Provider):
         ManagerActiveWriter,
         ManagerBulkWriter,
         ManagerBulkDeleter,
+        ManagerSpreadsheetWriter,
     ]:
         """Create ManagerRepository, exposed as all protocol types."""
         return ManagerRepository(client)

@@ -47,3 +47,12 @@ class ManagerBulkDeleter(Protocol):
     """DevLoadService — delete managers by telegram_id."""
 
     async def delete_by_telegram_ids(self, telegram_ids: list[int]) -> None: ...
+
+
+@runtime_checkable
+class ManagerSpreadsheetWriter(Protocol):
+    """GoogleSheetsClient — save spreadsheet_id after creation."""
+
+    async def update_spreadsheet_id(
+        self, manager_id: int, spreadsheet_id: str,
+    ) -> None: ...

@@ -112,6 +112,17 @@ class ManagerRepository:
         logger.debug("manager_upserted", telegram_id=row.get("telegram_id"))
 
     @_RETRY
+    async def update_spreadsheet_id(self, manager_id: int, spreadsheet_id: str) -> None:
+        """Save spreadsheet_id for a manager."""
+        await (
+            self._client.table("managers")
+            .update({"spreadsheet_id": spreadsheet_id})
+            .eq("id", manager_id)
+            .execute()
+        )
+        logger.info("manager_spreadsheet_updated", manager_id=manager_id)
+
+    @_RETRY
     async def delete_by_telegram_ids(self, telegram_ids: list[int]) -> None:
         """Delete managers by telegram_id list."""
         if not telegram_ids:

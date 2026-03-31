@@ -28,6 +28,10 @@ class CallBotConfig(BaseModel):
     # SIP line for outbound calls
     sip_line: str | None = None
 
+    # Google Sheets
+    google_credentials_path: str = ""
+    sheets_manager_email: str = ""
+
     # ngrok dev tunnel
     ngrok_auth_token: str | None = None
     ngrok_domain: str | None = None

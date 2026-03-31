@@ -25,3 +25,4 @@ class Manager(BaseModel):
     role: ManagerRole
     is_active: bool
     created_at: datetime
+    spreadsheet_id: str | None = None

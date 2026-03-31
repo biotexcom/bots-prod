@@ -1,0 +1,68 @@
+"""Google Sheets client — gspread + asyncio.to_thread wrapper."""
+
+from __future__ import annotations
+
+import asyncio
+
+import gspread
+import gspread.exceptions
+import stamina
+import structlog
+from gspread.utils import ValueInputOption
+
+logger = structlog.get_logger(__name__)
+
+_RETRY_ON = (ConnectionError, TimeoutError, gspread.exceptions.APIError)
+
+
+class GoogleSheetsClient:
+    """Async wrapper over sync gspread. APP scope — one instance shared."""
+
+    __slots__ = ("_gc",)
+
+    def __init__(self, credentials_path: str) -> None:
+        self._gc = gspread.service_account(filename=credentials_path)
+        logger.info("google_sheets_client_initialized")
+
+    @stamina.retry(on=_RETRY_ON, attempts=3, timeout=30)
+    async def create_spreadsheet(self, title: str) -> str:
+        """Create new spreadsheet, return spreadsheet_id."""
+        sh = await asyncio.to_thread(self._gc.create, title)
+        logger.info("spreadsheet_created", spreadsheet_id=sh.id, title=title)
+        return sh.id
+
+    @stamina.retry(on=_RETRY_ON, attempts=3, timeout=15)
+    async def share(self, spreadsheet_id: str, email: str, role: str) -> None:
+        """Share spreadsheet with email (reader/writer/owner)."""
+        sh = await asyncio.to_thread(self._gc.open_by_key, spreadsheet_id)
+        await asyncio.to_thread(sh.share, email, perm_type="user", role=role)
+        logger.debug(
+            "spreadsheet_shared",
+            spreadsheet_id=spreadsheet_id,
+            email=email,
+            role=role,
+        )
+
+    @stamina.retry(on=_RETRY_ON, attempts=3, timeout=15)
+    async def setup_header(self, spreadsheet_id: str, headers: list[str]) -> None:
+        """Write header row, freeze it, bold it. Single to_thread call."""
+        sh = await asyncio.to_thread(self._gc.open_by_key, spreadsheet_id)
+        ws = sh.sheet1
+
+        def _setup(worksheet: gspread.Worksheet, hdr: list[str]) -> None:
+            worksheet.append_row(hdr, value_input_option=ValueInputOption.raw)
+            worksheet.freeze(rows=1)
+            worksheet.format("1:1", {"textFormat": {"bold": True}})
+
+        await asyncio.to_thread(_setup, ws, headers)
+        logger.debug("spreadsheet_header_setup", spreadsheet_id=spreadsheet_id)
+
+    @stamina.retry(on=_RETRY_ON, attempts=3, timeout=15)
+    async def append_row(self, spreadsheet_id: str, row: list[str]) -> None:
+        """Append data row to first sheet."""
+        sh = await asyncio.to_thread(self._gc.open_by_key, spreadsheet_id)
+        ws = sh.sheet1
+        await asyncio.to_thread(
+            ws.append_row, row, value_input_option=ValueInputOption.raw,
+        )
+        logger.debug("spreadsheet_row_appended", spreadsheet_id=spreadsheet_id)
