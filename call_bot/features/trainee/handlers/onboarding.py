@@ -42,13 +42,13 @@ def _kb_understood() -> InlineKeyboardMarkup:
 async def send_onboarding(
     message: Message,
     telegram_id: int,
-    session: RedisTraineeSession,
+    trainee_session: RedisTraineeSession,
 ) -> None:
     """Determine new/returning trainee and send first message.
 
     Called from start.py after reset.
     """
-    last_id = await session.get_last_contact_id(telegram_id)
+    last_id = await trainee_session.get_last_contact_id(telegram_id)
 
     if last_id is None:
         # New trainee — step 1 with "Далее →"
@@ -56,7 +56,7 @@ async def send_onboarding(
             OnboardingTemplates.step_contacts(),
             reply_markup=_kb_next(),
         )
-        await session.save_onboarding_step(telegram_id, 1)
+        await trainee_session.save_onboarding_step(telegram_id, 1)
     else:
         # Returning trainee — skip to "Понятно"
         msg = await message.answer(
@@ -64,7 +64,7 @@ async def send_onboarding(
             reply_markup=_kb_understood(),
         )
 
-    await session.save_msg_id(telegram_id, msg.message_id)
+    await trainee_session.save_msg_id(telegram_id, msg.message_id)
     logger.info(
         "onboarding_sent",
         telegram_id=telegram_id,
@@ -82,12 +82,12 @@ def create_onboarding_router() -> Router:
     @inject
     async def on_next_step(
         callback: CallbackQuery,
-        session: FromDishka[RedisTraineeSession],
+        trainee_session: FromDishka[RedisTraineeSession],
     ) -> None:
         """Advance onboarding: step 1→msg_2, step 2→msg_3."""
         assert callback.bot is not None
         telegram_id = callback.from_user.id
-        step = await session.get_onboarding_step(telegram_id)
+        step = await trainee_session.get_onboarding_step(telegram_id)
 
         if step == 1:
             # Send message 2 (stays in chat permanently)
@@ -95,15 +95,15 @@ def create_onboarding_router() -> Router:
                 OnboardingTemplates.step_calling(),
                 reply_markup=_kb_next(),
             )
-            await session.save_onboarding_step(telegram_id, 2)
+            await trainee_session.save_onboarding_step(telegram_id, 2)
         elif step == 2:
             # Send message 3 (will be edited into batch list)
             msg = await callback.message.answer(
                 OnboardingTemplates.step_disposition(),
                 reply_markup=_kb_understood(),
             )
-            await session.save_msg_id(telegram_id, msg.message_id)
-            await session.save_onboarding_step(telegram_id, 3)
+            await trainee_session.save_msg_id(telegram_id, msg.message_id)
+            await trainee_session.save_onboarding_step(telegram_id, 3)
 
         await callback.answer()
         logger.info(

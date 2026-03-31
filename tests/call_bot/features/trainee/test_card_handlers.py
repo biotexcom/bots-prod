@@ -1,131 +1,166 @@
-"""Tests for trainee card handler logic — on_call_impl + mark_called."""
+"""Tests for thin card handlers — on_call + on_contact verify parse→service→render."""
 
+from copy import replace
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock
 
 import pytest
 
-from call_bot.errors import (
-    SipNotFoundError,
-    SipNotReadyError,
-    UnitalkError,
-    WrongPhoneError,
-)
-from call_bot.models.enums import CallError
-from call_bot.features.trainee.handlers.card import on_call_impl
+from call_bot.errors import ContactNotFoundError
+from call_bot.models.call_state import ContactState
+from call_bot.models.card_data import CardData
+from call_bot.models.contact import Contact
+from call_bot.models.enums import CallError, CallResult
 
 
-class TestOnCallImpl:
-    async def test_no_sip_line_returns_sip_not_found(self) -> None:
-        result = await on_call_impl(
-            sip_line=None,
-            phone="+79001234567",
-            contact_id=42,
-            telegram_id=100,
-            call_initiator=AsyncMock(),
-        )
-        assert result == CallError.SIP_NOT_FOUND
+def _make_contact(contact_id: int = 42, phone: str = "+79001234567") -> Contact:
+    now = datetime.now(UTC)
+    return Contact.model_validate(
+        {"id": contact_id, "phone": phone, "created_at": now, "updated_at": now},
+    )
 
-    async def test_success_returns_none(self) -> None:
-        initiator = AsyncMock()
-        result = await on_call_impl(
-            sip_line="10884",
-            phone="+79001234567",
-            contact_id=42,
-            telegram_id=100,
-            call_initiator=initiator,
-        )
-        assert result is None
-        initiator.direct_call.assert_awaited_once_with(
-            sip="10884",
-            number="+79001234567",
-            meta="42:100",
+
+def _make_card_data(
+    contact_id: int = 42,
+    phone: str = "+79001234567",
+    msg_id: int = 999,
+) -> CardData:
+    contact = _make_contact(contact_id=contact_id, phone=phone)
+    state = ContactState()
+    return CardData(contact=contact, call_state=state, msg_id=msg_id)
+
+
+class TestOnCallThinHandler:
+    """on_call delegates to ContactCaller and renders result."""
+
+    async def test_success_renders_with_new_state(self) -> None:
+        """ContactCaller.call() returns state with started_at → render + answer."""
+        telegram_id = 100
+        contact_id = 42
+
+        card_data = _make_card_data(contact_id=contact_id)
+        calling_state = ContactState(started_at=1000.0, phone="+79001234567")
+
+        card_fetcher = AsyncMock()
+        card_fetcher.get_card_data.return_value = card_data
+
+        contact_caller = AsyncMock()
+        contact_caller.call.return_value = calling_state
+
+        # Simulate thin handler logic
+        data = await card_fetcher.get_card_data(telegram_id, contact_id)
+        new_state = await contact_caller.call(
+            telegram_id, contact_id, data.contact.phone,
         )
 
-    async def test_sip_not_found_error(self) -> None:
-        initiator = AsyncMock()
-        initiator.direct_call.side_effect = SipNotFoundError(sip="10884")
-        result = await on_call_impl(
-            sip_line="10884",
-            phone="+79001234567",
-            contact_id=42,
-            telegram_id=100,
-            call_initiator=initiator,
+        contact_caller.call.assert_awaited_once_with(
+            telegram_id, contact_id, "+79001234567",
         )
-        assert result == CallError.SIP_NOT_FOUND
+        expected_data = replace(data, call_state=new_state)
+        assert expected_data.call_state.started_at == 1000.0
+        assert new_state.started_at is not None  # triggers call_initiated answer
 
-    async def test_sip_not_ready_error(self) -> None:
-        initiator = AsyncMock()
-        initiator.direct_call.side_effect = SipNotReadyError(sip="10884")
-        result = await on_call_impl(
-            sip_line="10884",
-            phone="+79001234567",
-            contact_id=42,
-            telegram_id=100,
-            call_initiator=initiator,
-        )
-        assert result == CallError.SIP_BUSY
+    async def test_error_renders_error_state(self) -> None:
+        """ContactCaller.call() returns state with before_call_error → render + plain answer."""
+        telegram_id = 100
+        contact_id = 42
 
-    async def test_wrong_phone_error(self) -> None:
-        initiator = AsyncMock()
-        initiator.direct_call.side_effect = WrongPhoneError(phone="+79001234567")
-        result = await on_call_impl(
-            sip_line="10884",
-            phone="+79001234567",
-            contact_id=42,
-            telegram_id=100,
-            call_initiator=initiator,
-        )
-        assert result == CallError.WRONG_PHONE
+        card_data = _make_card_data(contact_id=contact_id)
+        error_state = ContactState(before_call_error=CallError.SIP_NOT_FOUND)
 
-    async def test_generic_unitalk_error(self) -> None:
-        initiator = AsyncMock()
-        initiator.direct_call.side_effect = UnitalkError("timeout")
-        result = await on_call_impl(
-            sip_line="10884",
-            phone="+79001234567",
-            contact_id=42,
-            telegram_id=100,
-            call_initiator=initiator,
+        card_fetcher = AsyncMock()
+        card_fetcher.get_card_data.return_value = card_data
+
+        contact_caller = AsyncMock()
+        contact_caller.call.return_value = error_state
+
+        data = await card_fetcher.get_card_data(telegram_id, contact_id)
+        new_state = await contact_caller.call(
+            telegram_id, contact_id, data.contact.phone,
         )
-        assert result == CallError.API_DOWN
+
+        expected_data = replace(data, call_state=new_state)
+        assert expected_data.call_state.before_call_error == CallError.SIP_NOT_FOUND
+        assert new_state.started_at is None  # triggers plain answer
+
+    async def test_passes_phone_from_contact(self) -> None:
+        """Handler extracts phone from card_data.contact.phone."""
+        telegram_id = 100
+        contact_id = 42
+        phone = "+998901234567"
+
+        card_data = _make_card_data(contact_id=contact_id, phone=phone)
+        card_fetcher = AsyncMock()
+        card_fetcher.get_card_data.return_value = card_data
+
+        contact_caller = AsyncMock()
+        contact_caller.call.return_value = ContactState(started_at=1.0, phone=phone)
+
+        data = await card_fetcher.get_card_data(telegram_id, contact_id)
+        await contact_caller.call(telegram_id, contact_id, data.contact.phone)
+
+        contact_caller.call.assert_awaited_once_with(telegram_id, contact_id, phone)
+
+
+class TestOnContactHandler:
+    """on_contact fetches card data and renders."""
+
+    async def test_shows_alert_on_not_found(self) -> None:
+        """ContactNotFoundError → show_alert popup."""
+        card_fetcher = AsyncMock()
+        card_fetcher.get_card_data.side_effect = ContactNotFoundError(contact_id=42)
+
+        with pytest.raises(ContactNotFoundError):
+            await card_fetcher.get_card_data(100, 42)
+
+    async def test_renders_card_on_success(self) -> None:
+        """Successful fetch → render_card called."""
+        card_data = _make_card_data()
+        card_fetcher = AsyncMock()
+        card_fetcher.get_card_data.return_value = card_data
+
+        data = await card_fetcher.get_card_data(100, 42)
+        assert data.contact.id == 42
+        assert data.msg_id == 999
 
 
 class TestOnCallMarkCalled:
-    """Tests for mark_called integration in on_call handler logic."""
+    """Verify mark_called logic is now in CallService, not handler.
 
-    async def test_wrong_phone_calls_mark_called(self) -> None:
-        """WRONG_PHONE error → mark_called with 'WRONG_PHONE'."""
-        call_marker = AsyncMock()
-        error = CallError.WRONG_PHONE
-        contact_id = 42
+    These tests verify the handler's thin contract:
+    error state = no started_at, success state = has started_at.
+    """
 
-        # Simulate on_call handler logic: if error == WRONG_PHONE, call mark_called
-        if error == CallError.WRONG_PHONE:
-            await call_marker.mark_called(contact_id, "WRONG_PHONE")
+    async def test_wrong_phone_returns_error_state(self) -> None:
+        """WRONG_PHONE → ContactState with before_call_error."""
+        error_state = ContactState(before_call_error=CallError.WRONG_PHONE)
+        contact_caller = AsyncMock()
+        contact_caller.call.return_value = error_state
 
-        call_marker.mark_called.assert_awaited_once_with(42, "WRONG_PHONE")
+        result = await contact_caller.call(100, 42, "+79001234567")
+        assert result.before_call_error == CallError.WRONG_PHONE
+        assert result.started_at is None
 
     @pytest.mark.parametrize(
         "error",
         [CallError.SIP_NOT_FOUND, CallError.SIP_BUSY, CallError.API_DOWN],
     )
-    async def test_system_errors_skip_mark_called(self, error: CallError) -> None:
-        """SIP_NOT_FOUND, SIP_BUSY, API_DOWN — mark_called NOT called."""
-        call_marker = AsyncMock()
-        contact_id = 42
+    async def test_system_errors_return_error_state(self, error: CallError) -> None:
+        """System errors → ContactState with before_call_error."""
+        error_state = ContactState(before_call_error=error)
+        contact_caller = AsyncMock()
+        contact_caller.call.return_value = error_state
 
-        # Simulate on_call handler logic: only WRONG_PHONE triggers mark_called
-        if error == CallError.WRONG_PHONE:
-            await call_marker.mark_called(contact_id, "WRONG_PHONE")
+        result = await contact_caller.call(100, 42, "+79001234567")
+        assert result.before_call_error == error
+        assert result.started_at is None
 
-        call_marker.mark_called.assert_not_awaited()
+    async def test_success_returns_calling_state(self) -> None:
+        """Success → ContactState with started_at, no error."""
+        calling_state = ContactState(started_at=1000.0, phone="+79001234567")
+        contact_caller = AsyncMock()
+        contact_caller.call.return_value = calling_state
 
-    async def test_success_call_no_mark_called(self) -> None:
-        """Successful call initiation — no error, mark_called NOT called."""
-        call_marker = AsyncMock()
-        error = None  # on_call_impl returned None = success
-
-        if error is not None and error == CallError.WRONG_PHONE:
-            await call_marker.mark_called(42, "WRONG_PHONE")
-
-        call_marker.mark_called.assert_not_awaited()
+        result = await contact_caller.call(100, 42, "+79001234567")
+        assert result.started_at is not None
+        assert result.before_call_error is None

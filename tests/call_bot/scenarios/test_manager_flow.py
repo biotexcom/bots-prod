@@ -31,11 +31,17 @@ from call_bot.repositories.protocols import (
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.batch_service import BatchService
+from call_bot.services.call_service import CallService
 from call_bot.services.protocols import (
     BatchFetcher,
+    CallHistoryReader,
+    CallHistoryRefresher,
     CallInitiator,
     CardDataFetcher,
+    ContactCaller,
+    DispositionReporter,
 )
+from call_bot.services.sheets_report_service import SheetsReportService
 from libs.config import CallBotConfig, Settings
 from libs.google_sheets import GoogleSheetsClient
 from libs.models.enums import ManagerRole
@@ -70,6 +76,7 @@ class MockHolder:
         self.manager_auth = AsyncMock(spec=ManagerAuthChecker)
         self.manager_role = AsyncMock(spec=ManagerRoleReader)
         self.call_initiator = AsyncMock(spec=CallInitiator)
+        self.call_history = AsyncMock(spec=CallHistoryReader)
         self.session = AsyncMock(spec=RedisTraineeSession)
         self.call_state = AsyncMock(spec=RedisCallState)
         self.card_fetcher = AsyncMock(spec=CardDataFetcher)
@@ -199,6 +206,27 @@ class _MockProvider(Provider):
     @provide
     def manager_writer(self) -> ManagerSpreadsheetWriter:
         return self._holder.manager_writer
+
+    @provide
+    def call_service(self) -> AnyOf[CallService, ContactCaller, CallHistoryRefresher]:
+        return CallService(
+            call_initiator=self._holder.call_initiator,
+            call_history=self._holder.call_history,
+            call_state=self._holder.call_state,
+            call_marker=self._holder.call_marker,
+            disposition_writer=self._holder.disposition_writer,
+            manager_reader=self._holder.manager_auth,
+            settings=self._holder.settings,
+        )
+
+    @provide
+    def sheets_reporter(self) -> AnyOf[SheetsReportService, DispositionReporter]:
+        return SheetsReportService(
+            sheets=self._holder.sheets,
+            manager_reader=self._holder.manager_auth,
+            manager_writer=self._holder.manager_writer,
+            settings=self._holder.settings,
+        )
 
 
 def _make_contact(

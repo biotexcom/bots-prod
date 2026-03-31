@@ -22,7 +22,7 @@ def create_start_router() -> Router:
     @inject
     async def cmd_start(
         message: Message,
-        session: FromDishka[RedisTraineeSession],
+        trainee_session: FromDishka[RedisTraineeSession],
         call_state: FromDishka[RedisCallState],
         batch_service: FromDishka[BatchFetcher],
     ) -> None:
@@ -33,10 +33,10 @@ def create_start_router() -> Router:
         await batch_service.reconcile_and_release(telegram_id)
 
         # Partial reset — keep last_contact_id for batch resume
-        await session.reset_keep_cursor(telegram_id)
+        await trainee_session.reset_keep_cursor(telegram_id)
         await call_state.reset(telegram_id)
 
         # Delegate to onboarding (determines new/returning)
-        await send_onboarding(message, telegram_id, session)
+        await send_onboarding(message, telegram_id, trainee_session)
 
     return router

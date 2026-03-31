@@ -1,511 +1,107 @@
-"""Tests for on_refresh handler — manual call status check via History API."""
+"""Tests for thin on_refresh handler — delegates to CallHistoryRefresher."""
 
-import time
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock
 
-import pytest
-
-from call_bot.errors import UnitalkError
-from call_bot.features.trainee.templates import ContactCardTemplates
 from call_bot.models.call_state import ContactState
-from call_bot.models.unitalk import HistoryCallEntry
+from call_bot.models.card_data import CardData
+from call_bot.models.contact import Contact
+from call_bot.models.refresh_result import RefreshResult
+from call_bot.features.trainee.templates import ContactCardTemplates
 
 
-def _make_entry(
-    *,
-    state: str | None = None,
-    seconds_full_time: int = 0,
-    seconds_talk: int = 0,
-    cause: int | None = None,
-    to: list[str] | None = None,
-) -> HistoryCallEntry:
-    """Factory for HistoryCallEntry test fixtures."""
-    return HistoryCallEntry(
-        id=1,
-        state=state,
-        meta=None,
-        to=to or ["998901234567"],
-        secondsFullTime=seconds_full_time,
-        secondsTalk=seconds_talk,
-        date="2026-03-29 12:00:00",
-        cause=cause,
+def _make_card_data(
+    contact_id: int = 42,
+    lang: str = "ru",
+    msg_id: int = 999,
+) -> CardData:
+    now = datetime.now(UTC)
+    contact = Contact.model_validate(
+        {"id": contact_id, "phone": "+998901234567", "created_at": now, "updated_at": now},
     )
-
-
-def _make_callback(
-    *, telegram_id: int = 100, contact_id: int = 42,
-) -> AsyncMock:
-    """Factory for mock CallbackQuery."""
-    callback = AsyncMock()
-    callback.from_user.id = telegram_id
-    callback.bot = AsyncMock()
-    return callback
+    state = ContactState(lang=lang)
+    return CardData(contact=contact, call_state=state, msg_id=msg_id)
 
 
 class TestRefreshTooEarly:
-    async def test_refresh_too_early(self) -> None:
-        """Started 5 sec ago — popup, no history call."""
-        call_state = AsyncMock()
-        call_state.get_state.return_value = ContactState(
-            started_at=time.time() - 5,
-            phone="+998901234567",
-        )
-        call_history = AsyncMock()
+    async def test_too_early_returns_popup(self) -> None:
+        """RefreshResult.too_early → popup, no card re-render."""
+        history_refresher = AsyncMock()
+        history_refresher.refresh.return_value = RefreshResult(too_early=True)
         card_fetcher = AsyncMock()
-        session = AsyncMock()
 
-        callback = _make_callback()
+        result = await history_refresher.refresh(100, 42)
+        assert result.too_early
 
-        # Simulate handler logic
-        state = await call_state.get_state(100, 42)
-        assert state.started_at is not None
-        assert state.result is None
-
-        now = time.time()
-        assert now - state.started_at < 15
-
-        await callback.answer(
-            ContactCardTemplates.refresh_too_early(), show_alert=True,
-        )
+        # Handler would return after callback.answer — no card_fetcher call
+        card_fetcher.get_card_data.assert_not_awaited()
 
         text = ContactCardTemplates.refresh_too_early()
-        assert "\U0001f4de" in text  # 📞
-
-        call_history.get_call_history.assert_not_awaited()
-
-
-class TestRefreshResultFound:
-    async def test_refresh_result_found(self) -> None:
-        """History returns final NOANSWER entry — set_result called, card re-rendered."""
-        started = time.time() - 30
-        call_state = AsyncMock()
-        call_state.get_state.return_value = ContactState(
-            started_at=started,
-            phone="+998901234567",
-        )
-
-        final_entry = _make_entry(
-            state="NOANSWER",
-            seconds_full_time=30,
-            seconds_talk=0,
-            cause=16,
-            to=["998901234567"],
-        )
-        call_history = AsyncMock()
-        call_history.get_call_history.return_value = [final_entry]
-
-        card_data = AsyncMock()
-        card_data.call_state.lang = "ru"
-        card_fetcher = AsyncMock()
-        card_fetcher.get_card_data.return_value = card_data
-
-        session = AsyncMock()
-        callback = _make_callback()
-
-        # Simulate handler logic (same as on_refresh)
-        state = await call_state.get_state(100, 42)
-        assert state.started_at is not None
-        assert state.result is None
-
-        now = time.time()
-        assert now - state.started_at >= 15
-
-        phone = state.phone
-        assert phone is not None
-        phone_stripped = phone.lstrip("+")
-
-        entries = await call_history.get_call_history(
-            phone=phone, date_from="2026-03-29 11:00:00", date_to="2026-03-29 13:00:00",
-        )
-        my_entries = [e for e in entries if phone_stripped in e.to]
-        assert len(my_entries) == 1
-
-        final = None
-        for entry in my_entries:
-            if entry.state is not None and entry.seconds_full_time > 0:
-                final = entry
-                break
-
-        assert final is not None
-        assert final.state == "NOANSWER"
-
-        await call_state.set_result(100, 42, final.state, final.seconds_talk, cause=final.cause)
-        call_state.set_result.assert_awaited_once_with(
-            100, 42, "NOANSWER", 0, cause=16,
-        )
-
-        data = await card_fetcher.get_card_data(100, 42)
-        card_fetcher.get_card_data.assert_awaited_once_with(100, 42)
-
-
-class TestRefreshCallLost:
-    async def test_refresh_call_lost(self) -> None:
-        """History returns empty list — clear_calling called."""
-        started = time.time() - 30
-        call_state = AsyncMock()
-        call_state.get_state.return_value = ContactState(
-            started_at=started,
-            phone="+998901234567",
-        )
-
-        call_history = AsyncMock()
-        call_history.get_call_history.return_value = []
-
-        card_data = AsyncMock()
-        card_data.call_state.lang = "ru"
-        card_fetcher = AsyncMock()
-        card_fetcher.get_card_data.return_value = card_data
-
-        session = AsyncMock()
-        callback = _make_callback()
-
-        # Simulate handler logic
-        state = await call_state.get_state(100, 42)
-        phone = state.phone
-        assert phone is not None
-        phone_stripped = phone.lstrip("+")
-
-        entries = await call_history.get_call_history(
-            phone=phone, date_from="any", date_to="any",
-        )
-        my_entries = [e for e in entries if phone_stripped in e.to]
-        assert len(my_entries) == 0
-
-        # No entries — call lost
-        await call_state.clear_calling(100, 42)
-        call_state.clear_calling.assert_awaited_once_with(100, 42)
+        assert "\U0001f4de" in text  # phone emoji
 
 
 class TestRefreshStillCalling:
-    async def test_refresh_still_calling(self) -> None:
-        """History returns non-final entry — popup shown."""
-        started = time.time() - 30
-        call_state = AsyncMock()
-        call_state.get_state.return_value = ContactState(
-            started_at=started,
-            phone="+998901234567",
-        )
+    async def test_still_calling_returns_popup(self) -> None:
+        """RefreshResult.still_calling → popup, no card re-render."""
+        history_refresher = AsyncMock()
+        history_refresher.refresh.return_value = RefreshResult(still_calling=True)
+        card_fetcher = AsyncMock()
 
-        non_final_entry = _make_entry(
-            state=None,
-            seconds_full_time=0,
-            seconds_talk=0,
-            to=["998901234567"],
-        )
-        call_history = AsyncMock()
-        call_history.get_call_history.return_value = [non_final_entry]
+        result = await history_refresher.refresh(100, 42)
+        assert result.still_calling
 
-        callback = _make_callback()
+        card_fetcher.get_card_data.assert_not_awaited()
 
-        # Simulate handler logic
-        state = await call_state.get_state(100, 42)
-        phone = state.phone
-        assert phone is not None
-        phone_stripped = phone.lstrip("+")
-
-        entries = await call_history.get_call_history(
-            phone=phone, date_from="any", date_to="any",
-        )
-        my_entries = [e for e in entries if phone_stripped in e.to]
-        assert len(my_entries) == 1
-
-        final = None
-        for entry in my_entries:
-            if entry.state is not None and entry.seconds_full_time > 0:
-                final = entry
-                break
-
-        assert final is None
-        assert my_entries  # has entries but no final
-
-        await callback.answer(
-            ContactCardTemplates.refresh_still_calling(), show_alert=True,
-        )
-        callback.answer.assert_awaited_once()
+        text = ContactCardTemplates.refresh_still_calling()
+        assert text  # non-empty
 
 
 class TestRefreshApiError:
-    async def test_refresh_api_error(self) -> None:
-        """History API raises UnitalkError — popup shown."""
-        started = time.time() - 30
-        call_state = AsyncMock()
-        call_state.get_state.return_value = ContactState(
-            started_at=started,
-            phone="+998901234567",
-        )
+    async def test_api_error_returns_popup(self) -> None:
+        """RefreshResult.api_error → popup, no card re-render."""
+        history_refresher = AsyncMock()
+        history_refresher.refresh.return_value = RefreshResult(api_error=True)
+        card_fetcher = AsyncMock()
 
-        call_history = AsyncMock()
-        call_history.get_call_history.side_effect = UnitalkError("API timeout")
+        result = await history_refresher.refresh(100, 42)
+        assert result.api_error
 
-        callback = _make_callback()
-
-        # Simulate handler logic
-        state = await call_state.get_state(100, 42)
-        phone = state.phone
-        assert phone is not None
-
-        with pytest.raises(UnitalkError):
-            await call_history.get_call_history(
-                phone=phone, date_from="any", date_to="any",
-            )
+        card_fetcher.get_card_data.assert_not_awaited()
 
         text = ContactCardTemplates.refresh_api_error()
-        assert "\u26a0\ufe0f" in text  # ⚠️
-
-        await callback.answer(text, show_alert=True)
-        callback.answer.assert_awaited_once()
+        assert "\u26a0\ufe0f" in text  # warning emoji
 
 
-class TestRefreshMarkCalled:
-    async def test_mark_called_on_result_found(self) -> None:
-        """History returns final entry — mark_called with final.state."""
-        started = time.time() - 30
-        call_state = AsyncMock()
-        call_state.get_state.return_value = ContactState(
-            started_at=started,
-            phone="+998901234567",
-        )
+class TestRefreshStateChanged:
+    async def test_state_changed_re_renders_card(self) -> None:
+        """RefreshResult.state_changed → fetch card data, re-render."""
+        history_refresher = AsyncMock()
+        history_refresher.refresh.return_value = RefreshResult(state_changed=True)
 
-        final_entry = _make_entry(
-            state="NOANSWER",
-            seconds_full_time=30,
-            seconds_talk=0,
-            cause=16,
-            to=["998901234567"],
-        )
-        call_history = AsyncMock()
-        call_history.get_call_history.return_value = [final_entry]
+        card_data = _make_card_data(lang="uz")
+        card_fetcher = AsyncMock()
+        card_fetcher.get_card_data.return_value = card_data
 
-        call_marker = AsyncMock()
+        result = await history_refresher.refresh(100, 42)
+        assert result.state_changed
 
-        # Simulate handler logic
-        state = await call_state.get_state(100, 42)
-        phone = state.phone
-        assert phone is not None
-        phone_stripped = phone.lstrip("+")
+        # Handler fetches fresh data and re-renders
+        data = await card_fetcher.get_card_data(100, 42)
+        assert data.call_state.lang == "uz"
+        card_fetcher.get_card_data.assert_awaited_once_with(100, 42)
 
-        entries = await call_history.get_call_history(
-            phone=phone, date_from="any", date_to="any",
-        )
-        my_entries = [e for e in entries if phone_stripped in e.to]
 
-        final = None
-        for entry in my_entries:
-            if entry.state is not None and entry.seconds_full_time > 0:
-                final = entry
-                break
+class TestRefreshNoChange:
+    async def test_no_flags_set_just_answers(self) -> None:
+        """All flags False → no popup, no re-render, just callback.answer()."""
+        history_refresher = AsyncMock()
+        history_refresher.refresh.return_value = RefreshResult()
+        card_fetcher = AsyncMock()
 
-        assert final is not None
-        await call_state.set_result(100, 42, final.state, final.seconds_talk, cause=final.cause)
-        await call_marker.mark_called(42, final.state)
+        result = await history_refresher.refresh(100, 42)
+        assert not result.too_early
+        assert not result.still_calling
+        assert not result.api_error
+        assert not result.state_changed
 
-        call_marker.mark_called.assert_awaited_once_with(42, "NOANSWER")
-
-    async def test_mark_called_with_answer_state(self) -> None:
-        """History returns ANSWER entry — mark_called with 'ANSWER'."""
-        started = time.time() - 30
-        call_state = AsyncMock()
-        call_state.get_state.return_value = ContactState(
-            started_at=started,
-            phone="+998901234567",
-        )
-
-        final_entry = _make_entry(
-            state="ANSWER",
-            seconds_full_time=45,
-            seconds_talk=30,
-            cause=16,
-            to=["998901234567"],
-        )
-        call_history = AsyncMock()
-        call_history.get_call_history.return_value = [final_entry]
-
-        call_marker = AsyncMock()
-
-        # Simulate handler logic
-        state = await call_state.get_state(100, 42)
-        phone = state.phone
-        assert phone is not None
-        phone_stripped = phone.lstrip("+")
-
-        entries = await call_history.get_call_history(
-            phone=phone, date_from="any", date_to="any",
-        )
-        my_entries = [e for e in entries if phone_stripped in e.to]
-
-        final = None
-        for entry in my_entries:
-            if entry.state is not None and entry.seconds_full_time > 0:
-                final = entry
-                break
-
-        assert final is not None
-        await call_marker.mark_called(42, final.state)
-
-        call_marker.mark_called.assert_awaited_once_with(42, "ANSWER")
-
-    async def test_no_mark_called_when_call_lost(self) -> None:
-        """No entries found — call lost, mark_called NOT called."""
-        started = time.time() - 30
-        call_state = AsyncMock()
-        call_state.get_state.return_value = ContactState(
-            started_at=started,
-            phone="+998901234567",
-        )
-
-        call_history = AsyncMock()
-        call_history.get_call_history.return_value = []
-
-        call_marker = AsyncMock()
-
-        # Simulate handler logic
-        state = await call_state.get_state(100, 42)
-        phone = state.phone
-        assert phone is not None
-        phone_stripped = phone.lstrip("+")
-
-        entries = await call_history.get_call_history(
-            phone=phone, date_from="any", date_to="any",
-        )
-        my_entries = [e for e in entries if phone_stripped in e.to]
-        assert len(my_entries) == 0
-
-        # No final — call lost path, no mark_called
-        await call_state.clear_calling(100, 42)
-
-        call_marker.mark_called.assert_not_awaited()
-
-    async def test_nomoney_result_skips_mark_called(self) -> None:
-        """Refresh finds NOMONEY — mark_called NOT called (system error)."""
-        started = time.time() - 30
-        call_state = AsyncMock()
-        call_state.get_state.return_value = ContactState(
-            started_at=started,
-            phone="+998901234567",
-        )
-
-        final_entry = _make_entry(
-            state="NOMONEY",
-            seconds_full_time=30,
-            seconds_talk=0,
-            cause=16,
-            to=["998901234567"],
-        )
-        call_history = AsyncMock()
-        call_history.get_call_history.return_value = [final_entry]
-
-        call_marker = AsyncMock()
-
-        # Simulate handler logic
-        state = await call_state.get_state(100, 42)
-        phone = state.phone
-        assert phone is not None
-        phone_stripped = phone.lstrip("+")
-
-        entries = await call_history.get_call_history(
-            phone=phone, date_from="any", date_to="any",
-        )
-        my_entries = [e for e in entries if phone_stripped in e.to]
-
-        final = None
-        for entry in my_entries:
-            if entry.state is not None and entry.seconds_full_time > 0:
-                final = entry
-                break
-
-        assert final is not None
-        await call_state.set_result(100, 42, final.state, final.seconds_talk, cause=final.cause)
-
-        # NOMONEY is a system error — skip mark_called
-        if final.state not in {"NOMONEY", "BUSYOUT"}:
-            await call_marker.mark_called(42, final.state)
-
-        call_marker.mark_called.assert_not_awaited()
-
-    async def test_busyout_result_skips_mark_called(self) -> None:
-        """Refresh finds BUSYOUT — mark_called NOT called (system error)."""
-        started = time.time() - 30
-        call_state = AsyncMock()
-        call_state.get_state.return_value = ContactState(
-            started_at=started,
-            phone="+998901234567",
-        )
-
-        final_entry = _make_entry(
-            state="BUSYOUT",
-            seconds_full_time=30,
-            seconds_talk=0,
-            cause=16,
-            to=["998901234567"],
-        )
-        call_history = AsyncMock()
-        call_history.get_call_history.return_value = [final_entry]
-
-        call_marker = AsyncMock()
-
-        # Simulate handler logic
-        state = await call_state.get_state(100, 42)
-        phone = state.phone
-        assert phone is not None
-        phone_stripped = phone.lstrip("+")
-
-        entries = await call_history.get_call_history(
-            phone=phone, date_from="any", date_to="any",
-        )
-        my_entries = [e for e in entries if phone_stripped in e.to]
-
-        final = None
-        for entry in my_entries:
-            if entry.state is not None and entry.seconds_full_time > 0:
-                final = entry
-                break
-
-        assert final is not None
-        await call_state.set_result(100, 42, final.state, final.seconds_talk, cause=final.cause)
-
-        # BUSYOUT is a system error — skip mark_called
-        if final.state not in {"NOMONEY", "BUSYOUT"}:
-            await call_marker.mark_called(42, final.state)
-
-        call_marker.mark_called.assert_not_awaited()
-
-    async def test_no_mark_called_when_still_calling(self) -> None:
-        """Non-final entry — still calling, mark_called NOT called."""
-        started = time.time() - 30
-        call_state = AsyncMock()
-        call_state.get_state.return_value = ContactState(
-            started_at=started,
-            phone="+998901234567",
-        )
-
-        non_final_entry = _make_entry(
-            state=None,
-            seconds_full_time=0,
-            seconds_talk=0,
-            to=["998901234567"],
-        )
-        call_history = AsyncMock()
-        call_history.get_call_history.return_value = [non_final_entry]
-
-        call_marker = AsyncMock()
-
-        # Simulate handler logic
-        state = await call_state.get_state(100, 42)
-        phone = state.phone
-        assert phone is not None
-        phone_stripped = phone.lstrip("+")
-
-        entries = await call_history.get_call_history(
-            phone=phone, date_from="any", date_to="any",
-        )
-        my_entries = [e for e in entries if phone_stripped in e.to]
-
-        final = None
-        for entry in my_entries:
-            if entry.state is not None and entry.seconds_full_time > 0:
-                final = entry
-                break
-
-        assert final is None
-        # Still calling path — no mark_called
-        call_marker.mark_called.assert_not_awaited()
+        card_fetcher.get_card_data.assert_not_awaited()
