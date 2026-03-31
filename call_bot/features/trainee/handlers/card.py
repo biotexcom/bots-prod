@@ -23,7 +23,7 @@ from call_bot.features.trainee.callbacks import TraineeAction
 from call_bot.features.trainee.render import render_card
 from call_bot.features.trainee.templates import ContactCardTemplates
 from call_bot.models.call_state import ContactState
-from call_bot.repositories.protocols import ContactCallMarker
+from call_bot.repositories.protocols import ContactCallMarker, ContactDispositionWriter
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.protocols import (
@@ -115,6 +115,7 @@ def create_card_router() -> Router:
         settings: FromDishka[Settings],
         manager_reader: FromDishka[ManagerAuthChecker],
         call_marker: FromDishka[ContactCallMarker],
+        disposition_writer: FromDishka[ContactDispositionWriter],
     ) -> None:
         """Initiate call for contact."""
         assert callback.bot is not None
@@ -137,7 +138,9 @@ def create_card_router() -> Router:
         )
         if error is not None:
             if error == CallError.WRONG_PHONE:
-                await call_marker.mark_called(contact_id, "WRONG_PHONE")
+                await disposition_writer.move_to_trash(
+                    contact_id, trash_reason="dead_number", trashed_by=0,
+                )
             await call_state.set_error(telegram_id, contact_id, error)
             error_state = ContactState(before_call_error=error)
             await render_card(
