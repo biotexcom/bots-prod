@@ -128,15 +128,48 @@ class TestContactCardTemplates:
 
 class TestOnboardingTemplates:
     @pytest.mark.parametrize("lang", ["ru", "uz"])
-    def test_help_instruction(self, lang: str) -> None:
+    def test_step_contacts(self, lang: str) -> None:
         token = _lang_var.set(lang)
         try:
-            result = OnboardingTemplates.help_instruction()
+            result = OnboardingTemplates.step_contacts()
         finally:
             _lang_var.reset(token)
         assert isinstance(result, str)
-        assert "1." in result
-        assert "\U0001f4de" in result
+        assert "🔵" in result
+        assert "🟢" in result
+        assert "🔴" in result
+
+    @pytest.mark.parametrize("lang", ["ru", "uz"])
+    def test_step_calling(self, lang: str) -> None:
+        token = _lang_var.set(lang)
+        try:
+            result = OnboardingTemplates.step_calling()
+        finally:
+            _lang_var.reset(token)
+        assert isinstance(result, str)
+        assert "📞" in result
+        assert "🔄" in result
+
+    @pytest.mark.parametrize("lang", ["ru", "uz"])
+    def test_step_disposition(self, lang: str) -> None:
+        token = _lang_var.set(lang)
+        try:
+            result = OnboardingTemplates.step_disposition()
+        finally:
+            _lang_var.reset(token)
+        assert isinstance(result, str)
+        assert "🟢" in result
+        assert "🔔" in result
+
+    @pytest.mark.parametrize("lang", ["ru", "uz"])
+    def test_btn_next(self, lang: str) -> None:
+        token = _lang_var.set(lang)
+        try:
+            result = OnboardingTemplates.btn_next()
+        finally:
+            _lang_var.reset(token)
+        assert isinstance(result, str)
+        assert "→" in result
 
 
 class TestStatusIcon:

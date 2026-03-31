@@ -4,7 +4,12 @@ from aiogram import Router
 
 from call_bot.features.trainee.handlers.batch import create_batch_router
 from call_bot.features.trainee.handlers.card import create_card_router
-from call_bot.features.trainee.handlers.disposition import create_disposition_router
+from call_bot.features.trainee.handlers.disposition import (
+    create_disposition_router,
+)
+from call_bot.features.trainee.handlers.onboarding import (
+    create_onboarding_router,
+)
 from call_bot.features.trainee.handlers.start import create_start_router
 from call_bot.features.trainee.templates import AccessTemplates
 from libs.middleware import ContentFilterMiddleware
@@ -14,10 +19,12 @@ def register_all(router: Router) -> None:
     """Include all handler sub-routers.
 
     Order matters: start_router first (catches /start),
+    then onboarding (catches "Далее →"),
     then batch and card with ContentFilterMiddleware
     (blocks stray text/photo messages).
     """
     router.include_router(create_start_router())
+    router.include_router(create_onboarding_router())
 
     content_mw = ContentFilterMiddleware(
         default_msg=AccessTemplates.text_only(),

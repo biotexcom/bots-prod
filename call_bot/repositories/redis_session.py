@@ -90,11 +90,30 @@ class RedisTraineeSession:
         return int(raw)
 
     @stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)
+    async def save_onboarding_step(
+        self, telegram_id: int, step: int,
+    ) -> None:
+        """Save current onboarding step (1, 2, or 3)."""
+        key = self._key(telegram_id)
+        async with self._redis.pipeline(transaction=False) as pipe:
+            pipe.hset(key, "onboarding_step", str(step))
+            pipe.expire(key, _TTL_SECONDS)
+            await pipe.execute()
+
+    @stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)
+    async def get_onboarding_step(self, telegram_id: int) -> int | None:
+        """Get current onboarding step. None if not in onboarding."""
+        raw: str | None = await self._redis.hget(  # type: ignore[misc]
+            self._key(telegram_id), "onboarding_step",
+        )
+        return int(raw) if raw is not None else None
+
+    @stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)
     async def reset_keep_cursor(self, telegram_id: int) -> None:
         """Reset session but preserve last_contact_id for batch resume."""
         key = self._key(telegram_id)
         async with self._redis.pipeline(transaction=False) as pipe:
-            pipe.hdel(key, "batch", "msg_id")
+            pipe.hdel(key, "batch", "msg_id", "onboarding_step")
             pipe.expire(key, _TTL_SECONDS)
             await pipe.execute()
         logger.info("session_reset_keep_cursor", telegram_id=telegram_id)

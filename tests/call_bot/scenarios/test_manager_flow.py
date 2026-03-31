@@ -97,6 +97,14 @@ class MockHolder:
         self._stored_msg_id: int | None = None
         self.session.save_msg_id.side_effect = self._save_msg_id
         self.session.get_msg_id.side_effect = self._get_msg_id
+        # Track onboarding step
+        self._onboarding_step: int | None = None
+        self.session.save_onboarding_step.side_effect = (
+            self._save_onboarding_step
+        )
+        self.session.get_onboarding_step.side_effect = (
+            self._get_onboarding_step
+        )
         # Default card_fetcher returns CardData with tracked msg_id
         self._default_contact: Contact | None = None
         self._default_call_state = ContactState()
@@ -106,6 +114,14 @@ class MockHolder:
 
     async def _get_msg_id(self, _tid: int) -> int | None:
         return self._stored_msg_id
+
+    async def _save_onboarding_step(
+        self, _tid: int, step: int,
+    ) -> None:
+        self._onboarding_step = step
+
+    async def _get_onboarding_step(self, _tid: int) -> int | None:
+        return self._onboarding_step
 
     def set_card_contact(
         self,
@@ -223,14 +239,14 @@ class TestManagerFullFlow:
         dp: Dispatcher,
         holder: MockHolder,
     ) -> None:
-        """/start -> onboarding with instruction text and 'Понятно' button."""
+        """/start -> step 1 with 'Далее →' button."""
         async with MockTelegramBot(dp) as bot:
             await bot.send_message("/start")
             last = bot.get_last_bot_message()
             assert last is not None
             assert last.text is not None
-            # Last message is the ready prompt with "Understood" button
-            bot.assert_last_bot_message_has_button("Понятно")
+            assert "🔵" in last.text  # contacts step
+            bot.assert_last_bot_message_has_button("Далее")
 
     async def test_onboarding_to_batch_list(
         self,
@@ -244,6 +260,8 @@ class TestManagerFullFlow:
         async with MockTelegramBot(dp) as bot:
             await bot.send_message("/start")
 
+            await bot.click_button_by_text("Далее")
+            await bot.click_button_by_text("Далее")
             await bot.click_button_by_text("Понятно")
             last = bot.get_last_bot_message()
             assert last is not None
@@ -263,6 +281,8 @@ class TestManagerFullFlow:
         async with MockTelegramBot(dp) as bot:
             await bot.send_message("/start")
 
+            await bot.click_button_by_text("Далее")
+            await bot.click_button_by_text("Далее")
             await bot.click_button_by_text("Понятно")
             await bot.click_button_by_text("1")
 
@@ -286,6 +306,8 @@ class TestManagerFullFlow:
         async with MockTelegramBot(dp) as bot:
             await bot.send_message("/start")
 
+            await bot.click_button_by_text("Далее")
+            await bot.click_button_by_text("Далее")
             await bot.click_button_by_text("Понятно")
             await bot.click_button_by_text("1")
             await bot.click_button_by_text("Позвонить")
@@ -316,6 +338,8 @@ class TestManagerFullFlow:
             await bot.send_message("/start")
 
             holder.session.get_batch.return_value = [3]
+            await bot.click_button_by_text("Далее")
+            await bot.click_button_by_text("Далее")
             await bot.click_button_by_text("Понятно")
             await bot.click_button_by_text("1")
 
@@ -347,6 +371,8 @@ class TestManagerFullFlow:
         async with MockTelegramBot(dp) as bot:
             await bot.send_message("/start")
 
+            await bot.click_button_by_text("Далее")
+            await bot.click_button_by_text("Далее")
             await bot.click_button_by_text("Понятно")
 
             last = bot.get_last_bot_message()
@@ -365,6 +391,8 @@ class TestManagerFullFlow:
         async with MockTelegramBot(dp) as bot:
             await bot.send_message("/start")
 
+            await bot.click_button_by_text("Далее")
+            await bot.click_button_by_text("Далее")
             await bot.click_button_by_text("Понятно")
 
             last = bot.get_last_bot_message()
@@ -432,6 +460,8 @@ class TestManagerContentFilter:
         async with MockTelegramBot(dp) as bot:
             await bot.send_message("/start")
 
+            await bot.click_button_by_text("Далее")
+            await bot.click_button_by_text("Далее")
             await bot.click_button_by_text("Понятно")
             bot_messages_before = len(bot.get_bot_messages())
 
@@ -470,6 +500,8 @@ class TestManagerNewBatch:
         async with MockTelegramBot(dp) as bot:
             await bot.send_message("/start")
 
+            await bot.click_button_by_text("Далее")
+            await bot.click_button_by_text("Далее")
             await bot.click_button_by_text("Понятно")
 
             last = bot.get_last_bot_message()
@@ -515,6 +547,8 @@ class TestManagerCallErrors:
         async with MockTelegramBot(dp) as bot:
             await bot.send_message("/start")
 
+            await bot.click_button_by_text("Далее")
+            await bot.click_button_by_text("Далее")
             await bot.click_button_by_text("Понятно")
             await bot.click_button_by_text("1")
             await bot.click_button_by_text("Позвонить")
@@ -541,6 +575,8 @@ class TestManagerCallErrors:
         async with MockTelegramBot(dp) as bot:
             await bot.send_message("/start")
 
+            await bot.click_button_by_text("Далее")
+            await bot.click_button_by_text("Далее")
             await bot.click_button_by_text("Понятно")
             await bot.click_button_by_text("1")
             await bot.click_button_by_text("Позвонить")
@@ -564,6 +600,8 @@ class TestManagerCallErrors:
         async with MockTelegramBot(dp) as bot:
             await bot.send_message("/start")
 
+            await bot.click_button_by_text("Далее")
+            await bot.click_button_by_text("Далее")
             await bot.click_button_by_text("Понятно")
             await bot.click_button_by_text("1")
             await bot.click_button_by_text("Позвонить")
@@ -587,6 +625,8 @@ class TestManagerCallErrors:
         async with MockTelegramBot(dp) as bot:
             await bot.send_message("/start")
 
+            await bot.click_button_by_text("Далее")
+            await bot.click_button_by_text("Далее")
             await bot.click_button_by_text("Понятно")
             await bot.click_button_by_text("1")
             await bot.click_button_by_text("Позвонить")
@@ -619,6 +659,8 @@ class TestManagerEdgeCases:
         async with MockTelegramBot(dp) as bot:
             await bot.send_message("/start")
 
+            await bot.click_button_by_text("Далее")
+            await bot.click_button_by_text("Далее")
             await bot.click_button_by_text("Понятно")
             await bot.click_button_by_text("1")
 
@@ -645,6 +687,8 @@ class TestManagerEdgeCases:
         async with MockTelegramBot(dp) as bot:
             await bot.send_message("/start")
 
+            await bot.click_button_by_text("Далее")
+            await bot.click_button_by_text("Далее")
             await bot.click_button_by_text("Понятно")
 
             # Set session data for new_batch handler
@@ -674,6 +718,8 @@ class TestManagerStrictScenarios:
         async with MockTelegramBot(dp) as bot:
             await bot.send_message("/start")
 
+            await bot.click_button_by_text("Далее")
+            await bot.click_button_by_text("Далее")
             await bot.click_button_by_text("Понятно")
             await bot.click_button_by_text("1")
             await bot.click_button_by_text("Позвонить")
@@ -702,6 +748,8 @@ class TestManagerStrictScenarios:
         async with MockTelegramBot(dp) as bot:
             await bot.send_message("/start")
 
+            await bot.click_button_by_text("Далее")
+            await bot.click_button_by_text("Далее")
             await bot.click_button_by_text("Понятно")
             await bot.click_button_by_text("1")
             await bot.click_button_by_text("Позвонить")
@@ -731,6 +779,8 @@ class TestManagerStartReEntry:
         async with MockTelegramBot(dp) as bot:
             await bot.send_message("/start")
 
+            await bot.click_button_by_text("Далее")
+            await bot.click_button_by_text("Далее")
             await bot.click_button_by_text("Понятно")
 
             # Batch list shown
@@ -738,11 +788,12 @@ class TestManagerStartReEntry:
             assert last is not None
             assert "Контакты для обзвона" in (last.text or "")
 
-            # Send /start again — should restart
+            # Send /start again — should restart onboarding
             await bot.send_message("/start")
 
             last = bot.get_last_bot_message()
             assert last is not None
             assert last.text is not None
-            bot.assert_last_bot_message_has_button("Понятно")
+            # New trainee flow restarts — step 1 with "Далее"
+            bot.assert_last_bot_message_has_button("Далее")
 

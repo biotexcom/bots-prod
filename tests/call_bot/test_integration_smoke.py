@@ -299,20 +299,16 @@ class TestManagerCommands:
         dp: Dispatcher,
         holder: MockHolder,
     ) -> None:
-        """/start shows two messages: instruction + ready prompt with 'Понятно'."""
+        """/start shows step 1 with 'Далее →' button."""
         async with MockTelegramBot(dp) as bot:
             await bot.send_message("/start")
 
             messages = bot.get_bot_messages()
-            # Message 1: instruction text
-            assert len(messages) >= 2
-            instruction = messages[-2]
-            assert instruction.text is not None
-            assert "Позвонить" in instruction.text
-            # Message 2: ready prompt with "Понятно" button
-            ready = messages[-1]
-            assert ready.text is not None
-            bot.assert_last_bot_message_has_button("Понятно")
+            assert len(messages) >= 1
+            step1 = messages[-1]
+            assert step1.text is not None
+            assert "🔵" in step1.text
+            bot.assert_last_bot_message_has_button("Далее")
 
     async def test_junk_message_after_start(
         self,
@@ -367,8 +363,8 @@ class TestCrossFlowCoexistence:
             await manager_bot.send_message("/start")
 
             messages = manager_bot.get_bot_messages()
-            # Two messages: instruction + ready prompt
-            assert len(messages) >= 2
-            instruction = messages[-2]
-            assert instruction.text is not None
-            assert "Позвонить" in instruction.text
+            # Step 1 message with "Далее →"
+            assert len(messages) >= 1
+            step1 = messages[-1]
+            assert step1.text is not None
+            assert "🔵" in step1.text

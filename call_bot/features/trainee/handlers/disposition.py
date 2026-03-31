@@ -90,7 +90,7 @@ def create_disposition_router() -> Router:
         manager = await manager_reader.get_by_telegram_id(telegram_id)
         if manager and not manager.email:
             await callback.answer(
-                "Нет email, обратитесь к менеджеру",
+                DispositionTemplates.no_email_alert(),
                 show_alert=True,
             )
             logger.error(

@@ -66,6 +66,15 @@ class DispositionTemplates:
     def btn_wrong_number() -> str:
         return _t(ru="❌ Неправильно набранный номер", uz="❌ Noto'g'ri raqam")
 
+    # --- Alerts ---
+
+    @staticmethod
+    def no_email_alert() -> str:
+        return _t(
+            ru="Нет email, обратитесь к менеджеру",
+            uz="Email yo'q, menejerga murojaat qiling",
+        )
+
     # --- Selected disposition display text ---
 
     @staticmethod
