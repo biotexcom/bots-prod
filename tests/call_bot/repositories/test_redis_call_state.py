@@ -146,22 +146,19 @@ class TestReset:
 
 
 class TestTtl:
-    async def test_set_calling_sets_ttl(
+    async def test_call_hash_no_ttl(
         self, store: RedisCallState, redis: FakeRedis
     ) -> None:
         await store.set_calling(TID, CID, phone="+79001234567", started_at=1000.0)
         ttl_call = await redis.ttl(f"call:state:{TID}")
-        ttl_flag = await redis.ttl(f"call:calling:{TID}")
-        assert ttl_call > 0
-        assert ttl_flag > 0
+        assert ttl_call == -1  # -1 = no expiry
 
-    async def test_calling_flag_ttl_shorter_than_call_hash(
+    async def test_calling_flag_has_ttl(
         self, store: RedisCallState, redis: FakeRedis
     ) -> None:
         await store.set_calling(TID, CID, phone="+79001234567", started_at=1000.0)
-        ttl_call = await redis.ttl(f"call:state:{TID}")
         ttl_flag = await redis.ttl(f"call:calling:{TID}")
-        assert ttl_flag < ttl_call
+        assert ttl_flag > 0  # safety net TTL (1 min) preserved
 
 
 class TestParseCallResult:

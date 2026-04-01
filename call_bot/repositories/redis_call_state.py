@@ -14,7 +14,6 @@ logger = structlog.get_logger(__name__)
 
 _CALL_KEY_PREFIX = "call:state"
 _CALLING_KEY_PREFIX = "call:calling"
-_CALL_TTL = 259200  # 72h — matches session TTL
 _CALLING_TTL = 60  # 1 min — safety net for missed webhook (poller removed)
 
 
@@ -76,7 +75,6 @@ class RedisCallState:
         flag_key = self._calling_flag_key(telegram_id)
         async with self._redis.pipeline(transaction=False) as pipe:
             pipe.hset(key, str(contact_id), json.dumps(data))
-            pipe.expire(key, _CALL_TTL)
             if set_flag:
                 pipe.set(flag_key, "1", ex=_CALLING_TTL)
             if clear_flag:
@@ -165,11 +163,10 @@ class RedisCallState:
 
     @stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)
     async def get_state(self, telegram_id: int, contact_id: int) -> ContactState:
-        """Get complete call state for a contact. Refreshes TTL on read."""
+        """Get complete call state for a contact."""
         data = await self._get_raw(telegram_id, contact_id)
         if not data:
             return ContactState()
-        await self._redis.expire(self._call_key(telegram_id), _CALL_TTL)
         return ContactState(
             result=_parse_call_result(data.get("result")),
             seconds_talk=data.get("seconds_talk", 0),
@@ -216,7 +213,6 @@ class RedisCallState:
                 lang=data.get("lang", "ru"),
                 cause=data.get("cause"),
             )
-        await self._redis.expire(key, _CALL_TTL)
         return result
 
     @stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)

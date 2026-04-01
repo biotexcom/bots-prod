@@ -9,7 +9,6 @@ from redis.asyncio import Redis
 logger = structlog.get_logger(__name__)
 
 _KEY_PREFIX = "call:session"
-_TTL_SECONDS = 259200  # 72 hours — survives weekends (Fri evening → Mon morning)
 
 
 class RedisTraineeSession:
@@ -44,7 +43,6 @@ class RedisTraineeSession:
                     "last_contact_id": str(last_contact_id),
                 },
             )
-            pipe.expire(key, _TTL_SECONDS)
             await pipe.execute()
         logger.debug(
             "batch_saved",
@@ -60,7 +58,6 @@ class RedisTraineeSession:
         raw: str | None = await self._redis.hget(key, "batch")  # type: ignore[misc]
         if raw is None:
             return None
-        await self._redis.expire(key, _TTL_SECONDS)
         return json.loads(raw)  # type: ignore[no-any-return]
 
     @stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)
@@ -74,11 +71,7 @@ class RedisTraineeSession:
     @stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)
     async def save_msg_id(self, telegram_id: int, msg_id: int) -> None:
         """Save the message_id of the current card for edit."""
-        key = self._key(telegram_id)
-        async with self._redis.pipeline(transaction=False) as pipe:
-            pipe.hset(key, "msg_id", str(msg_id))
-            pipe.expire(key, _TTL_SECONDS)
-            await pipe.execute()
+        await self._redis.hset(self._key(telegram_id), "msg_id", str(msg_id))
         logger.debug("msg_id_saved", telegram_id=telegram_id, msg_id=msg_id)
 
     @stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)
@@ -88,7 +81,6 @@ class RedisTraineeSession:
         raw: str | None = await self._redis.hget(key, "msg_id")  # type: ignore[misc]
         if raw is None:
             return None
-        await self._redis.expire(key, _TTL_SECONDS)
         return int(raw)
 
     @stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)
@@ -98,11 +90,7 @@ class RedisTraineeSession:
         step: int,
     ) -> None:
         """Save current onboarding step (1, 2, or 3)."""
-        key = self._key(telegram_id)
-        async with self._redis.pipeline(transaction=False) as pipe:
-            pipe.hset(key, "onboarding_step", str(step))
-            pipe.expire(key, _TTL_SECONDS)
-            await pipe.execute()
+        await self._redis.hset(self._key(telegram_id), "onboarding_step", str(step))
 
     @stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)
     async def get_onboarding_step(self, telegram_id: int) -> int | None:
@@ -116,11 +104,9 @@ class RedisTraineeSession:
     @stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)
     async def reset_keep_cursor(self, telegram_id: int) -> None:
         """Reset session but preserve last_contact_id for batch resume."""
-        key = self._key(telegram_id)
-        async with self._redis.pipeline(transaction=False) as pipe:
-            pipe.hdel(key, "batch", "msg_id", "onboarding_step")
-            pipe.expire(key, _TTL_SECONDS)
-            await pipe.execute()
+        await self._redis.hdel(
+            self._key(telegram_id), "batch", "msg_id", "onboarding_step"
+        )
         logger.info("session_reset_keep_cursor", telegram_id=telegram_id)
 
     @stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)

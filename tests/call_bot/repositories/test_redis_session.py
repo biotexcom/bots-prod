@@ -89,16 +89,16 @@ class TestReset:
 
 
 class TestTtl:
-    async def test_save_batch_sets_ttl(
+    async def test_save_batch_no_ttl(
         self, session: RedisTraineeSession, redis: FakeRedis
     ) -> None:
         await session.save_batch(TELEGRAM_ID, [1], last_contact_id=1)
         ttl = await redis.ttl(f"call:session:{TELEGRAM_ID}")
-        assert ttl > 0
+        assert ttl == -1  # -1 = no expiry
 
-    async def test_save_msg_id_sets_ttl(
+    async def test_save_msg_id_no_ttl(
         self, session: RedisTraineeSession, redis: FakeRedis
     ) -> None:
         await session.save_msg_id(TELEGRAM_ID, 123)
         ttl = await redis.ttl(f"call:session:{TELEGRAM_ID}")
-        assert ttl > 0
+        assert ttl == -1
