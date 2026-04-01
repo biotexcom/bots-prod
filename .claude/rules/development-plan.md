@@ -71,6 +71,7 @@ Rules to update: `handlers.md` (onboarding edge case), `templates.md` (HTML pars
 5. **Обновить спеки** — `docs/call/trainee/onboarding.md` (удаление старых сообщений), `handlers.md` (убрать 72ч TTL)
 6. **start_id off-by-one** — `calc_start_position` возвращает id контакта → `assign_batch WHERE id > start_id` пропускает этот контакт. Фикс: вернуть `start_id - 1` чтобы `WHERE id > (start_id - 1)` включил сам контакт
 7. **Возвращающаяся трейни — сохранить батч** — при `/start` не освобождать assigned контакты без результата. Reconcile: только `mark_called` для контактов с результатом. Остальные assigned остаются. Показать тот же батч, добить до 10 новыми если нужно
+8. **Ревью нейминга** — пройтись по всем новым/изменённым файлам фазы. Переменные, функции, файлы, классы — название должно быть самоочевидным, не сокращённым. `sid` → `spreadsheet_id`, `mw` → `middleware`, `cid` → `contact_id`. Если название требует комментария чтобы понять — переименовать
 ## visa_bot — phases
 Спеки: `docs/visa/`. Архитектура: `docs/visa/architecture.md`. БД: `docs/visa/database.md`.
 Каждая фаза: plan + TDD + /lint + /test + /test-quality + /audit + /commit + /progress. /clear между фазами.
