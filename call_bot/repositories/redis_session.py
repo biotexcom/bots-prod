@@ -102,6 +102,30 @@ class RedisTraineeSession:
         return int(raw) if raw is not None else None
 
     @stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)
+    async def track_msg_id(self, telegram_id: int, msg_id: int) -> None:
+        """Append a message ID to the tracked list for later cleanup."""
+        key = self._key(telegram_id)
+        raw: str | None = await self._redis.hget(key, "msg_ids")  # type: ignore[misc]
+        ids: list[int] = json.loads(raw) if raw else []
+        ids.append(msg_id)
+        await self._redis.hset(key, "msg_ids", json.dumps(ids))
+        logger.debug("msg_id_tracked", telegram_id=telegram_id, msg_id=msg_id)
+
+    @stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)
+    async def get_msg_ids(self, telegram_id: int) -> list[int]:
+        """Get all tracked message IDs for deletion."""
+        raw: str | None = await self._redis.hget(  # type: ignore[misc]
+            self._key(telegram_id), "msg_ids"
+        )
+        return json.loads(raw) if raw else []  # type: ignore[no-any-return]
+
+    @stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)
+    async def clear_msg_ids(self, telegram_id: int) -> None:
+        """Clear tracked message IDs after deletion."""
+        await self._redis.hdel(self._key(telegram_id), "msg_ids")
+        logger.debug("msg_ids_cleared", telegram_id=telegram_id)
+
+    @stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)
     async def reset_keep_cursor(self, telegram_id: int) -> None:
         """Reset session but preserve last_contact_id for batch resume."""
         await self._redis.hdel(

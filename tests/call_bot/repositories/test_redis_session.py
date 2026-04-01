@@ -88,6 +88,48 @@ class TestReset:
         await session.reset(999)  # should not raise
 
 
+class TestMsgIds:
+    async def test_track_and_get(self, session: RedisTraineeSession) -> None:
+        await session.track_msg_id(TELEGRAM_ID, 100)
+        await session.track_msg_id(TELEGRAM_ID, 200)
+        result = await session.get_msg_ids(TELEGRAM_ID)
+        assert result == [100, 200]
+
+    async def test_get_returns_empty_when_no_tracking(
+        self, session: RedisTraineeSession
+    ) -> None:
+        result = await session.get_msg_ids(TELEGRAM_ID)
+        assert result == []
+
+    async def test_clear_removes_all(self, session: RedisTraineeSession) -> None:
+        await session.track_msg_id(TELEGRAM_ID, 100)
+        await session.track_msg_id(TELEGRAM_ID, 200)
+        await session.clear_msg_ids(TELEGRAM_ID)
+        result = await session.get_msg_ids(TELEGRAM_ID)
+        assert result == []
+
+    async def test_different_users_isolated(
+        self, session: RedisTraineeSession
+    ) -> None:
+        await session.track_msg_id(111, 10)
+        await session.track_msg_id(222, 20)
+        assert await session.get_msg_ids(111) == [10]
+        assert await session.get_msg_ids(222) == [20]
+
+    async def test_reset_clears_msg_ids(self, session: RedisTraineeSession) -> None:
+        await session.track_msg_id(TELEGRAM_ID, 100)
+        await session.reset(TELEGRAM_ID)
+        assert await session.get_msg_ids(TELEGRAM_ID) == []
+
+    async def test_reset_keep_cursor_preserves_msg_ids(
+        self, session: RedisTraineeSession
+    ) -> None:
+        await session.save_batch(TELEGRAM_ID, [1], last_contact_id=1)
+        await session.track_msg_id(TELEGRAM_ID, 100)
+        await session.reset_keep_cursor(TELEGRAM_ID)
+        assert await session.get_msg_ids(TELEGRAM_ID) == [100]
+
+
 class TestTtl:
     async def test_save_batch_no_ttl(
         self, session: RedisTraineeSession, redis: FakeRedis
