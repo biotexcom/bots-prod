@@ -48,6 +48,21 @@ Phase 63 (Cleanup) complete. Commits: 9b561a8..9837d01. Plan: `docs/plans/2026-0
 Phase 64 (Google Sheets Disposition Sync) complete. Commit: 91c94fa. Plan: `docs/plans/2026-03-31-phase64-google-sheets.md`.
 Phase 65 (Onboarding 3 Steps) complete. Commit: e7a5240. Plan: `docs/plans/2026-03-31-phase65-onboarding-steps.md`.
 Phase 66 (Architecture Refactoring) complete. Commits: e3bde91..b406814. Plan: `docs/plans/2026-03-31-phase66-implementation-plan.md`.
+### Phase 67: Onboarding UX Bugfixes
+1. **Пустая база → молчание** — при 0 контактов "Далее →" ничего не делает. Причина: `BatchExhaustedError` ловится, но `msg_id=None` (Redis пуст) → рендер пропускается → пустой `callback.answer()`. Ожидание: показать пустой батч с текстом "Контакты закончились"
+2. **Кнопка "Далее →" не удаляется после нажатия** — онбординг-сообщение (message 1) и батч-сообщение (message 2) сохраняют кнопку после нажатия. Ожидание: после нажатия любой inline-кнопки — убирать клавиатуру с этого сообщения (`edit_message_reply_markup(reply_markup=None)`)
+3. **Онбординг: кнопки не убираются с предыдущих шагов** — `on_next_step` (step 1→2, 2→3) и `on_understood` отправляют новое сообщение, но НЕ убирают inline-кнопку с предыдущего. Причина: `callback.message.answer()` шлёт новое сообщение, но `callback.message.edit_reply_markup(reply_markup=None)` не вызывается. Ожидание: при переходе на следующий шаг — убрать клавиатуру с текущего сообщения (`callback.message.edit_reply_markup(reply_markup=None)`), затем отправить следующее. Все 3 инструкции остаются в чате как текст (без кнопок), message 3 → перезаписывается в батч
+4. **Жирные заголовки в онбординге** — все 3 заголовка (`━━ 📋 Список контактов ━━`, `━━ 📞 Как звонить ━━`, `━━ 🎧 После звонка ━━`) обернуть в `<b>...</b>`. Отправка с `parse_mode=HTML`
+5. **Кнопки в тексте всегда в кавычках** — упоминания кнопок в шаблонах (🔄 Обновить, ◀️ К списку, 📞 Позвонить, 🔄 Новый список) оборачивать в «...». Пройтись по всем `OnboardingTemplates`, `BatchListTemplates`, `ContactCardTemplates`
+6. **Step 2: результаты звонка = как в карточке** — убрать `📴 телефон выключен` (нет в карточке), заменить тексты на точные из `contact_card.py`: `✅ Дозвонилась`, `📵 Не берёт трубку или недоступен`, `☎️ Занято`, `❌ Неверный номер`, `🛑 Пополните баланс`, `⚠️ Все линии заняты`. Девушка должна видеть в инструкции ровно то, что потом увидит на карточке
+7. **Msg 3 не должен перезаписываться в батч** — сейчас `on_understood` делает `edit_message_text` на msg 3 → превращает его в батч-лист. Ожидание: msg 3 ("После звонка") остаётся в чате как текст, кнопка "✅ Понятно" убирается (`edit_reply_markup(reply_markup=None)`), батч = **новое отдельное сообщение** (`bot.send_message`). `save_msg_id` сохраняет ID нового сообщения (батча), не msg 3. Изменение в `on_understood`: не использовать существующий `msg_id` для edit, а всегда слать новое сообщение
+Rules to update: `handlers.md` (onboarding edge case), `templates.md` (HTML parse_mode), `docs/call/` specs if affected.
+### Phase 68: Hardening + UX polish
+1. **ThrottleMiddleware** — in-memory throttle на все callback_query (1 сек дебаунс). `libs/middleware/dispatcher/throttle.py`, регистрация в `get_global_middleware()` на `dp.callback_query`. Защищает все кнопки обоих ботов от двойного клика
+2. **Background spreadsheet creation** — создание Google Sheets при первом disposition блокирует handler ~11 сек. Вынести в `create_task` fire-and-forget. Race condition: `asyncio.Lock` или проверка `spreadsheet_id`. Файлы: `disposition.py`, `sheets_report_service.py`
+3. **provide_menu crash** — startup handler ронит бот если топик недоступен. Обернуть в try/except с `logger.error`. Файл: `libs/common/provide_menu.py`
+4. **bot_info get+compare test** — тест: mock `get_my_name` → `set_my_name` не вызывается если совпадает. Файл: `tests/libs/common/test_bot_info.py`
+5. **Msg 3 не перезаписывается в батч** — `on_understood` шлёт новое сообщение для батча вместо edit msg 3. Msg 3 остаётся как текст без кнопки
 ## visa_bot — phases
 Спеки: `docs/visa/`. Архитектура: `docs/visa/architecture.md`. БД: `docs/visa/database.md`.
 Каждая фаза: plan + TDD + /lint + /test + /test-quality + /audit + /commit + /progress. /clear между фазами.
