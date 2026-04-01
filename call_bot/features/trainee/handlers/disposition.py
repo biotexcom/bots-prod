@@ -22,6 +22,7 @@ from call_bot.services.protocols import (
     DispositionApplier,
     DispositionReporter,
 )
+from libs.common.schedule_delete import schedule_delete
 
 logger = structlog.get_logger(__name__)
 
@@ -76,12 +77,20 @@ def create_disposition_router() -> Router:
             disposition=disposition,
         )
 
+        bot = callback.bot
+
+        async def _notify(text: str) -> None:
+            assert bot is not None
+            msg = await bot.send_message(telegram_id, text)
+            schedule_delete(bot, telegram_id, [msg.message_id], delay=3.0)
+
         try:
             await sheets_reporter.report(
                 telegram_id=telegram_id,
                 contact=data.contact,
                 call_state=data.call_state,
                 disposition=disposition,
+                notify=_notify,
             )
         except NoEmailError:
             await callback.answer(
