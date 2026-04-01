@@ -22,6 +22,7 @@ from libs.repositories.protocols import ManagerAuthChecker, ManagerSpreadsheetWr
 logger = structlog.get_logger(__name__)
 
 _pending: set[asyncio.Task[None]] = set()
+_creation_locks: dict[int, asyncio.Lock] = {}
 _SHEETS_RETRY_ON = (ConnectionError, TimeoutError, gspread.exceptions.APIError)
 
 
@@ -92,17 +93,38 @@ class SheetsReportService:
                     spreadsheet_title(manager.name),
                     folder_id=self._settings.sheets_folder_id,
                 )
-                await self._sheets.share(sid, manager.email, "reader")
-                owner_email = self._settings.sheets_manager_email
-                if owner_email:
-                    await self._sheets.share(sid, owner_email, "reader")
-                await self._sheets.setup_header(sid, headers())
                 await self._manager_writer.update_spreadsheet_id(manager.id, sid)
                 logger.info(
                     "sheets_created_for_manager",
                     manager_id=manager.id,
                     spreadsheet_id=sid,
                 )
+                # Background: share + header (slow, ~8 sec)
+                manager_id = manager.id
+                email = manager.email
+                owner_email = self._settings.sheets_manager_email
+                sheets = self._sheets
+
+                async def _setup_sheets() -> None:
+                    lock = _creation_locks.setdefault(manager_id, asyncio.Lock())
+                    async with lock:
+                        try:
+                            await sheets.share(sid, email, "reader")
+                            if owner_email:
+                                await sheets.share(sid, owner_email, "reader")
+                            await sheets.setup_header(sid, headers())
+                        except _SHEETS_RETRY_ON:
+                            logger.exception(
+                                "sheets_setup_failed", manager_id=manager_id,
+                            )
+                        finally:
+                            _creation_locks.pop(manager_id, None)
+
+                setup_task = asyncio.create_task(
+                    _setup_sheets(), name=f"sheets-setup-{manager.id}",
+                )
+                _pending.add(setup_task)
+                setup_task.add_done_callback(_pending.discard)
             except _SHEETS_RETRY_ON:
                 logger.exception("sheets_create_failed", manager_id=manager.id)
                 sid = None
