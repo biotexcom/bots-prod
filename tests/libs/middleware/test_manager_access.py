@@ -181,21 +181,21 @@ class TestManagerAccessMiddleware:
         call_kwargs = cb.answer.call_args
         assert call_kwargs.kwargs.get("show_alert") is False
 
-    async def test_callback_from_unknown_user_passes_through(
+    async def test_callback_from_unknown_user_blocked_via_db(
         self,
         handler: AsyncMock,
         reader: AsyncMock,
     ) -> None:
-        """CallbackQuery from user NOT in _denied cache -> passes through (no DB)."""
+        """CallbackQuery from unknown user → DB check → denied (no passthrough)."""
+        reader.get_by_telegram_id.return_value = None
         mw = _make_mw()
         cb = _make_callback(UNKNOWN_TG_ID)
-        data: dict[str, Any] = {}
+        data = _make_data(reader)
 
         result = await mw(handler, cb, data)
 
-        handler.assert_called_once()
-        assert result == "handler_result"
-        cb.answer.assert_not_called()
+        handler.assert_not_called()
+        assert result is None
 
     async def test_callback_denied_user_always_gets_popup(
         self,
@@ -212,10 +212,86 @@ class TestManagerAccessMiddleware:
 
         # First CBQ -> popup
         cb1 = _make_callback(UNKNOWN_TG_ID)
-        await mw(handler, cb1, {})
+        await mw(handler, cb1, _make_data(reader))
         cb1.answer.assert_called_once()
 
         # Second CBQ -> popup again (not silent like Message)
         cb2 = _make_callback(UNKNOWN_TG_ID)
-        await mw(handler, cb2, {})
+        await mw(handler, cb2, _make_data(reader))
         cb2.answer.assert_called_once()
+
+
+class TestCallbackQueryDbCheck:
+    """CallbackQuery now uses same DB check as Message (via _allowed cache)."""
+
+    async def test_active_trainee_callback_passes_with_cache(
+        self,
+        handler: AsyncMock,
+        reader: AsyncMock,
+    ) -> None:
+        """First CBQ from active manager → DB check → allowed → cached."""
+        reader.get_by_telegram_id.return_value = _make_manager()
+        mw = _make_mw()
+        cb = _make_callback(MANAGER_TG_ID)
+        data = _make_data(reader)
+
+        result = await mw(handler, cb, data)
+
+        handler.assert_called_once()
+        assert result == "handler_result"
+        assert data["trainee"].telegram_id == MANAGER_TG_ID
+
+    async def test_deactivated_trainee_callback_blocked(
+        self,
+        handler: AsyncMock,
+        reader: AsyncMock,
+    ) -> None:
+        """CBQ from deactivated manager → DB check → denied."""
+        reader.get_by_telegram_id.return_value = _make_manager(is_active=False)
+        mw = _make_mw()
+        cb = _make_callback(MANAGER_TG_ID)
+        data = _make_data(reader)
+
+        result = await mw(handler, cb, data)
+
+        handler.assert_not_called()
+        assert result is None
+        cb.answer.assert_called_once()
+
+    async def test_unknown_callback_blocked(
+        self,
+        handler: AsyncMock,
+        reader: AsyncMock,
+    ) -> None:
+        """CBQ from unknown user → DB check → denied."""
+        reader.get_by_telegram_id.return_value = None
+        mw = _make_mw()
+        cb = _make_callback(UNKNOWN_TG_ID)
+        data = _make_data(reader)
+
+        result = await mw(handler, cb, data)
+
+        handler.assert_not_called()
+        assert result is None
+
+    async def test_cached_allowed_callback_skips_db(
+        self,
+        handler: AsyncMock,
+        reader: AsyncMock,
+    ) -> None:
+        """Second CBQ within 60s hits _allowed cache — no DB."""
+        reader.get_by_telegram_id.return_value = _make_manager()
+        mw = _make_mw()
+
+        cb1 = _make_callback(MANAGER_TG_ID)
+        data1 = _make_data(reader)
+        await mw(handler, cb1, data1)
+
+        handler.reset_mock()
+        reader.get_by_telegram_id.reset_mock()
+        cb2 = _make_callback(MANAGER_TG_ID)
+        data2: dict[str, Any] = {}
+        await mw(handler, cb2, data2)
+
+        handler.assert_called_once()
+        reader.get_by_telegram_id.assert_not_awaited()

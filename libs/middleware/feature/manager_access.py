@@ -5,9 +5,9 @@
 - Wrong role      -> reply once (TTLCache 24h), then silent
 - Active manager  -> data[data_key], pass to handler
 
-CallbackQuery handling:
-- Denied user (in cache) -> popup alert, block
-- Unknown user (not in cache) -> pass through (no DB query per middleware.md #6)
+Both Message and CallbackQuery use the same access path:
+denied cache -> allowed cache -> DB check -> deny/allow.
+Deactivated trainees cannot click buttons indefinitely.
 """
 
 from collections.abc import Awaitable, Callable
@@ -78,35 +78,23 @@ class ManagerAccessMiddleware(BaseMiddleware):
             self._denied[user_id] = None
             logger.info("access_denied", user_id=user_id, reason=reason)
 
-    async def __call__(
+    async def _check_access(
         self,
-        handler: Callable[[TelegramObject, dict[str, Any]], Awaitable[Any]],
-        event: TelegramObject,
+        user_id: int,
+        event: Message | CallbackQuery,
         data: dict[str, Any],
-    ) -> Any:
-        # CallbackQuery: check only _denied cache (no DB), per middleware.md #6
-        if isinstance(event, CallbackQuery):
-            user = event.from_user
-            if user is None:
-                return None
-            if user.id in self._denied:
-                text = self._no_access_text()
-                await self._deny(user.id, event, text, "cached_denial")
-                return None
-            return await handler(event, data)
+    ) -> bool:
+        """Unified access check for both Message and CallbackQuery.
 
-        if not isinstance(event, Message):
-            return await handler(event, data)
-
-        if event.chat.type != ChatType.PRIVATE:
-            return await handler(event, data)
-
-        assert event.from_user is not None
-        user_id = event.from_user.id
+        Returns True if access granted (data[data_key] set), False if denied.
+        """
+        if user_id in self._denied:
+            await self._deny(user_id, event, self._no_access_text(), "cached_denial")
+            return False
 
         if user_id in self._allowed:
             data[self._data_key] = self._allowed[user_id]
-            return await handler(event, data)
+            return True
 
         container: AsyncContainer = data[CONTAINER_NAME]
         async with container() as request_container:
@@ -115,16 +103,41 @@ class ManagerAccessMiddleware(BaseMiddleware):
 
         if manager is None:
             await self._deny(user_id, event, self._no_access_text(), "not_found")
-            return None
+            return False
 
         if not manager.is_active:
             await self._deny(user_id, event, self._deactivated_text(), "deactivated")
-            return None
+            return False
 
         if self._allowed_roles is not None and manager.role not in self._allowed_roles:
             await self._deny(user_id, event, self._no_access_text(), "wrong_role")
-            return None
+            return False
 
         self._allowed[user_id] = manager
         data[self._data_key] = manager
-        return await handler(event, data)
+        return True
+
+    async def __call__(
+        self,
+        handler: Callable[[TelegramObject, dict[str, Any]], Awaitable[Any]],
+        event: TelegramObject,
+        data: dict[str, Any],
+    ) -> Any:
+        if isinstance(event, CallbackQuery):
+            user = event.from_user
+            if user is None:
+                return None
+            if await self._check_access(user.id, event, data):
+                return await handler(event, data)
+            return None
+
+        if not isinstance(event, Message):
+            return await handler(event, data)
+
+        if event.chat.type != ChatType.PRIVATE:
+            return await handler(event, data)
+
+        assert event.from_user is not None
+        if await self._check_access(event.from_user.id, event, data):
+            return await handler(event, data)
+        return None
