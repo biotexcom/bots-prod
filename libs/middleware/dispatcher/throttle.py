@@ -30,7 +30,7 @@ class ThrottleMiddleware(BaseMiddleware):
             maxsize=10_000, ttl=ttl,
         )
 
-    async def __call__(
+    async def __call__(  # type: ignore[override]
         self,
         handler: Callable[[CallbackQuery, dict[str, Any]], Awaitable[Any]],
         event: CallbackQuery,

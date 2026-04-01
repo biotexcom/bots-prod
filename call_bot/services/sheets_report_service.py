@@ -104,15 +104,16 @@ class SheetsReportService:
                 email = manager.email
                 owner_email = self._settings.sheets_manager_email
                 sheets = self._sheets
+                new_sid = sid  # capture for closure (str, not str | None)
 
                 async def _setup_sheets() -> None:
                     lock = _creation_locks.setdefault(manager_id, asyncio.Lock())
                     async with lock:
                         try:
-                            await sheets.share(sid, email, "reader")
+                            await sheets.share(new_sid, email, "reader")
                             if owner_email:
-                                await sheets.share(sid, owner_email, "reader")
-                            await sheets.setup_header(sid, headers())
+                                await sheets.share(new_sid, owner_email, "reader")
+                            await sheets.setup_header(new_sid, headers())
                         except _SHEETS_RETRY_ON:
                             logger.exception(
                                 "sheets_setup_failed", manager_id=manager_id,

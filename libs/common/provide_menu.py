@@ -90,7 +90,7 @@ def register_menu_hooks(
             key = _redis_key(log_prefix)
 
             # Delete old menu left after crash/SIGKILL
-            old_raw: str | None = await redis.get(key)  # type: ignore[assignment]
+            old_raw: str | None = await redis.get(key)
             if old_raw is not None:
                 await _delete_old_menu(
                     bot, group_id=group_id, msg_id=int(old_raw), log_prefix=log_prefix,
@@ -124,7 +124,7 @@ def register_menu_hooks(
         redis: Redis = await container.get(Redis)
         key = _redis_key(log_prefix)
 
-        raw: str | None = await redis.get(key)  # type: ignore[assignment]
+        raw: str | None = await redis.get(key)
         if raw is not None:
             await _delete_old_menu(
                 bot, group_id=group_id, msg_id=int(raw), log_prefix=log_prefix,
