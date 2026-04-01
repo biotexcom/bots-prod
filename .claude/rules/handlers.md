@@ -25,7 +25,7 @@ Features register `@router.startup()` / `@router.shutdown()` in `setup()` for in
 14. **Assert type narrowing** — `assert isinstance(event, Message)`, `assert callback.bot is not None` in handlers for aiogram dynamic types
 15. **Edit-or-send fallback** — `_edit_or_send()` in `render_card.py`: try `edit_message_text()`, catch `TelegramBadRequest`/`TelegramNotFound`, fall back to `send_message()` + update `msg_id` in Redis
 16. **Two messages on /start** — Message 1: instruction (permanent). Message 2: "Understood" button → edited to batch → card → batch. `msg_id` in Redis = message 2 ID
-17. **/start resumes batch** — `reconcile_and_release()` marks called + releases assigned, then `reset_keep_cursor()` preserves `last_contact_id` in Redis. Returning trainee continues from where she left off. New trainees use `calc_start_position()`
+17. **/start preserves batch** — `reconcile()` marks called + keeps assigned contacts (no release). `reset_keep_cursor()` clears batch/msg_id/onboarding. Call states NOT reset — preserved for batch resume. Old bot messages deleted via `delete_messages()` before reset
 18. **Batch handlers pass telegram_id** — `on_understood`/`on_new_batch` pass `telegram_id` to `get_batch(telegram_id, last_contact_id)` for atomic assignment
 19. **Card on_call marks WRONG_PHONE** — `on_call` calls `call_marker.mark_called(contact_id, "WRONG_PHONE")` before rendering error card
 20. **Card on_refresh marks called** — when refresh finds a final result, calls `call_marker.mark_called(contact_id, state)` before re-rendering

@@ -80,7 +80,7 @@ call_bot/
   ngrok_tunnel.py                # start_tunnel(), stop_tunnel() — ngrok for dev webhooks
   services/
     protocols.py                 # CallInitiator, BatchFetcher, CsvImporter, CardDataFetcher, PassportRecognizer, ContactCaller, CallHistoryRefresher, DispositionReporter
-    batch_service.py             # BatchService(5 deps) — get_batch(telegram_id, last_contact_id), reconcile_and_release(telegram_id), calc_start_position()
+    batch_service.py             # BatchService(5 deps) — get_batch, resume_batch, release_and_get_batch, reconcile, calc_start_position
     call_service.py              # CallService: call() + refresh() — extracted from card.py
     sheets_report_service.py     # SheetsReportService: report() — extracted from disposition.py
     import_service.py            # ImportService(ContactPhoneChecker, ContactBulkWriter)
@@ -91,7 +91,7 @@ call_bot/
   repositories/
     protocols.py                 # Contact protocols (8): ContactBatchReader, ContactCallMarker, ContactAssignmentFetcher, ContactAssignmentReleaser, ContactPhoneChecker, ContactByIdReader, ContactBulkWriter, ContactBulkDeleter
     contact_repo.py              # ContactRepository(AsyncClient) — assign_batch (RPC), mark_called, mark_called_batch, get_assigned_ids, release_assigned, count_all, get_id_at_offset, delete_all
-    redis_session.py             # RedisTraineeSession — Redis hash for batch + UI state (trainee:session:{tid})
+    redis_session.py             # RedisTraineeSession — Redis hash for batch + UI state + msg tracking (trainee:session:{tid})
     redis_call_state.py          # RedisCallState — Redis hash for per-contact call lifecycle (trainee:call:{tid})
   providers/
     __init__.py                  # get_all_providers() auto-discovery
