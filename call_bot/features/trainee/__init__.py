@@ -6,7 +6,6 @@ from aiogram.enums import ChatType
 
 from call_bot.features.trainee.handlers import register_all
 from call_bot.features.trainee.templates import AccessTemplates
-from libs.config import get_settings
 from libs.middleware.feature.manager_access import ManagerAccessMiddleware
 
 logger = structlog.get_logger(__name__)
@@ -38,13 +37,5 @@ def setup() -> Router:
 
     # Handlers: start (no content filter), batch + card (with content filter)
     register_all(router)
-
-    # --- Lifecycle ---
-    settings = get_settings()
-
-    if settings.debug:
-        from call_bot.dev_hooks import register_seeds_hook_handler
-
-        register_seeds_hook_handler(router, settings)
 
     return router

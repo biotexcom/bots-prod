@@ -2,7 +2,7 @@
 
 from unittest.mock import AsyncMock, MagicMock
 
-from aiogram import Dispatcher, Router
+from aiogram import Dispatcher
 from aiogram.fsm.storage.memory import MemoryStorage
 
 
@@ -52,7 +52,7 @@ class TestRegisterRedisHookGlobally:
 
         async def _scan_empty(_pattern: str) -> AsyncMock:
             return
-            yield  # noqa: RET504 — make it an async generator
+            yield
 
         storage.redis.scan_iter = _scan_empty
         dp = Dispatcher(storage=MemoryStorage())
@@ -80,7 +80,7 @@ class TestRegisterRedisHookGlobally:
 
         async def _scan_empty(_pattern: str) -> AsyncMock:
             return
-            yield  # noqa: RET504
+            yield
 
         storage.redis.scan_iter = _scan_empty
         dp = Dispatcher(storage=MemoryStorage())
@@ -88,86 +88,3 @@ class TestRegisterRedisHookGlobally:
 
         await dp.emit_startup(bot=AsyncMock())
         await dp.emit_shutdown(bot=AsyncMock())  # should not raise
-
-
-class TestRegisterSeedsHookHandler:
-    async def test_seeds_managers_when_seeds_exist(self) -> None:
-        from call_bot.dev_hooks import register_seeds_hook_handler
-
-        settings = MagicMock()
-        settings.call.owner_telegram_id = 123
-        settings.call.trainee_telegram_id = None
-
-        mock_service = AsyncMock()
-        container = AsyncMock()
-        container.get = AsyncMock(return_value=mock_service)
-
-        router = Router(name="test_seed")
-        register_seeds_hook_handler(router, settings)
-
-        dp = Dispatcher(storage=MemoryStorage())
-        dp["dishka_container"] = container
-        dp.include_router(router)
-
-        await dp.emit_startup(bot=AsyncMock(), dispatcher=dp)
-        mock_service.seed_managers.assert_awaited_once()
-        seeds = mock_service.seed_managers.call_args[0][0]
-        assert len(seeds) == 1
-        assert seeds[0].telegram_id == 123
-
-    async def test_does_not_register_hooks_without_seeds(self) -> None:
-        from call_bot.dev_hooks import register_seeds_hook_handler
-
-        settings = MagicMock()
-        settings.call.owner_telegram_id = None
-        settings.call.trainee_telegram_id = None
-
-        router = Router(name="test_no_seed")
-        initial_count = len(router.startup.handlers)
-        register_seeds_hook_handler(router, settings)
-        assert len(router.startup.handlers) == initial_count
-
-    async def test_shutdown_calls_cleanup(self) -> None:
-        from call_bot.dev_hooks import register_seeds_hook_handler
-
-        settings = MagicMock()
-        settings.call.owner_telegram_id = 123
-        settings.call.trainee_telegram_id = None
-
-        mock_service = AsyncMock()
-        container = AsyncMock()
-        container.get = AsyncMock(return_value=mock_service)
-
-        router = Router(name="test_cleanup")
-        register_seeds_hook_handler(router, settings)
-
-        dp = Dispatcher(storage=MemoryStorage())
-        dp["dishka_container"] = container
-        dp.include_router(router)
-
-        await dp.emit_startup(bot=AsyncMock(), dispatcher=dp)
-        await dp.emit_shutdown(bot=AsyncMock(), dispatcher=dp)
-        mock_service.cleanup.assert_awaited_once()
-
-    async def test_shutdown_does_not_crash_on_cleanup_error(self) -> None:
-        """Shutdown cleanup catches exceptions."""
-        from call_bot.dev_hooks import register_seeds_hook_handler
-
-        settings = MagicMock()
-        settings.call.owner_telegram_id = 123
-        settings.call.trainee_telegram_id = None
-
-        mock_service = AsyncMock()
-        mock_service.cleanup.side_effect = ConnectionError("DB down")
-        container = AsyncMock()
-        container.get = AsyncMock(return_value=mock_service)
-
-        router = Router(name="test_cleanup_err")
-        register_seeds_hook_handler(router, settings)
-
-        dp = Dispatcher(storage=MemoryStorage())
-        dp["dishka_container"] = container
-        dp.include_router(router)
-
-        await dp.emit_startup(bot=AsyncMock(), dispatcher=dp)
-        await dp.emit_shutdown(bot=AsyncMock(), dispatcher=dp)  # should not raise

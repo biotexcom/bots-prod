@@ -32,10 +32,6 @@ class CallBotConfig(BaseModel):
     ngrok_auth_token: str | None = None
     ngrok_domain: str | None = None
 
-    # Dev bootstrap (seed managers on startup)
-    owner_telegram_id: int | None = None
-    trainee_telegram_id: int | None = None
-
 
 class VisaBotConfig(BaseModel):
     """Visa-bot domain settings (env prefix: VISA__)."""
