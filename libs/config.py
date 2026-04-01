@@ -79,12 +79,6 @@ class Settings(BaseSettings):
     aws_textract_secret_access_key: str = ""
     aws_textract_region_name: str = ""
 
-    # Shared test topic — fallback when domain-specific topic is not set
-    # In prod each bot has its own topic (CALL__TOPIC_*, VISA__TOPIC_*)
-    # In test both bots share one topic (TOPIC_GROUP_ID, TOPIC_THREAD_ID)
-    topic_group_id: int | None = None
-    topic_thread_id: int | None = None
-
     # Error topic for error alerts → Telegram
     error_topic_group_id: int = 0
     error_topic_id: int = 0
@@ -94,26 +88,6 @@ class Settings(BaseSettings):
 
     # Visa-bot domain config
     visa: VisaBotConfig = VisaBotConfig()
-
-    @model_validator(mode="after")
-    def _apply_shared_topic(self) -> Self:
-        """Fall back to shared topic_group_id/topic_thread_id when domain-specific not set."""
-        if self.topic_group_id is not None:
-            if self.call.topic_group_id is None:
-                object.__setattr__(
-                    self.call, "topic_group_id", self.topic_group_id,
-                )
-                object.__setattr__(
-                    self.call, "topic_thread_id", self.topic_thread_id,
-                )
-            if self.visa.topic_group_id is None:
-                object.__setattr__(
-                    self.visa, "topic_group_id", self.topic_group_id,
-                )
-                object.__setattr__(
-                    self.visa, "topic_thread_id", self.topic_thread_id,
-                )
-        return self
 
     @model_validator(mode="after")
     def _check_prod_required(self) -> Self:
