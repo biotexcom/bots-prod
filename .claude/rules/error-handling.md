@@ -55,3 +55,5 @@ When a primary data source or service is unavailable, fall back to an alternativ
 - **Webhooks: 500 on retryable failure** — if webhook handler can't persist the result (Redis/DB down), return HTTP 500 so the sender retries. Returning 200 on failure = lost data forever. Only return 200 when data is persisted successfully
 ### 7. Async error safety
 Never fire-and-forget `asyncio.create_task()`. Unhandled exceptions in tasks are silently lost. Always `await` the task or attach `add_done_callback` to handle errors.
+### 8. `except*` for TaskGroup/ExceptionGroup (CRITICAL)
+Errors thrown inside `asyncio.TaskGroup` are wrapped in `ExceptionGroup`. Regular `except SomeError` does NOT catch them — use `except* SomeError`. Cannot mix `except` and `except*` in same try block — use `except*` for all clauses. Example: `get_card_data()` uses TaskGroup → `ContactNotFoundError` inside → must catch with `except* ContactNotFoundError`
