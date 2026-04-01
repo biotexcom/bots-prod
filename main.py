@@ -59,16 +59,15 @@ async def main() -> None:
         settings.error_topic_id,
     )
 
-    if not settings.debug:
-        await setup_bot_info(
-            bot,
-            name=t.bot_name(),
-            description_ru=t.description_ru(),
-            description_uz=t.description_uz(),
-            short_description_ru=t.short_description_ru(),
-            short_description_uz=t.short_description_uz(),
-        )
-        logger.info("bot_info_set")
+    await setup_bot_info(
+        bot,
+        name=t.bot_name(),
+        description_ru=t.description_ru(),
+        description_uz=t.description_uz(),
+        short_description_ru=t.short_description_ru(),
+        short_description_uz=t.short_description_uz(),
+    )
+    logger.info("bot_info_set")
 
     logger.info("redis_connected", url=settings.redis_url)
 
