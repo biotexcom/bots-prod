@@ -8,6 +8,7 @@ from aiogram import Bot
 from dishka.integrations.fastapi import DishkaRoute, FromDishka
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
+from call_bot.errors import ContactNotFoundError
 from call_bot.features.trainee.render_card import render_card
 from call_bot.models.unitalk import CallEndPayload
 from call_bot.repositories.protocols import ContactCallMarker
@@ -175,7 +176,13 @@ async def handle_call_end(
         data = await card_fetcher.get_card_data(telegram_id, contact_id)
         _lang_var.set(data.call_state.lang)
         await render_card(bot, telegram_id, data, session)
-    except Exception:
+    except* ContactNotFoundError:
+        logger.warning(
+            "webhook_contact_not_found",
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+        )
+    except* Exception:
         logger.exception("webhook_render_failed", telegram_id=telegram_id)
 
     return Response(status_code=200)
