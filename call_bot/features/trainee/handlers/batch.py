@@ -37,7 +37,7 @@ def create_batch_router() -> Router:
         batch_service: FromDishka[BatchFetcher],
         manager_reader: FromDishka[ManagerRoleReader],
     ) -> None:
-        """User acknowledged onboarding — load batch and show list."""
+        """User acknowledged onboarding — resume existing or load new batch."""
         assert callback.bot is not None
         assert isinstance(callback.message, Message)
         telegram_id = callback.from_user.id
@@ -45,34 +45,40 @@ def create_batch_router() -> Router:
         # Remove "Понятно" keyboard from current message
         await callback.message.edit_reply_markup(reply_markup=None)
 
-        # Resume from saved cursor if exists (returning trainee)
-        last_id = await trainee_session.get_last_contact_id(telegram_id)
-        if last_id is None:
-            # New trainee — compute start position from spread
-            managers = await manager_reader.get_active_by_role(ManagerRole.TRAINEE)
-            managers_sorted = sorted(managers, key=attrgetter("id"))
-            manager_index = next(
-                i for i, m in enumerate(managers_sorted) if m.telegram_id == telegram_id
-            )
-            last_id = await batch_service.calc_start_position(
-                manager_index=manager_index,
-                manager_count=len(managers_sorted),
-            )
+        # Try to resume existing assigned contacts (returning trainee)
+        contacts = await batch_service.resume_batch(telegram_id)
 
-        try:
-            contacts = await batch_service.get_batch(
-                telegram_id=telegram_id,
-                last_contact_id=last_id,
-            )
-        except BatchExhaustedError:
-            new_msg = await callback.bot.send_message(
-                telegram_id,
-                BatchListTemplates.batch_empty(),
-            )
-            await trainee_session.save_msg_id(telegram_id, new_msg.message_id)
-            await trainee_session.track_msg_id(telegram_id, new_msg.message_id)
-            await callback.answer()
-            return
+        if contacts is None:
+            # No existing assigned — get new batch
+            last_id = await trainee_session.get_last_contact_id(telegram_id)
+            if last_id is None:
+                # New trainee — compute start position from spread
+                managers = await manager_reader.get_active_by_role(ManagerRole.TRAINEE)
+                managers_sorted = sorted(managers, key=attrgetter("id"))
+                manager_index = next(
+                    i
+                    for i, m in enumerate(managers_sorted)
+                    if m.telegram_id == telegram_id
+                )
+                last_id = await batch_service.calc_start_position(
+                    manager_index=manager_index,
+                    manager_count=len(managers_sorted),
+                )
+
+            try:
+                contacts = await batch_service.get_batch(
+                    telegram_id=telegram_id,
+                    last_contact_id=last_id,
+                )
+            except BatchExhaustedError:
+                new_msg = await callback.bot.send_message(
+                    telegram_id,
+                    BatchListTemplates.batch_empty(),
+                )
+                await trainee_session.save_msg_id(telegram_id, new_msg.message_id)
+                await trainee_session.track_msg_id(telegram_id, new_msg.message_id)
+                await callback.answer()
+                return
 
         batch = [c.id for c in contacts]
         last_contact_id = contacts[-1].id
@@ -127,13 +133,13 @@ def create_batch_router() -> Router:
         call_state: FromDishka[RedisCallState],
         batch_service: FromDishka[BatchFetcher],
     ) -> None:
-        """Fetch next batch and render."""
+        """Release old batch, fetch next batch and render."""
         assert callback.bot is not None
         telegram_id = callback.from_user.id
 
         last_id = await trainee_session.get_last_contact_id(telegram_id)
         try:
-            contacts = await batch_service.get_batch(
+            contacts = await batch_service.release_and_get_batch(
                 telegram_id=telegram_id,
                 last_contact_id=last_id,
             )

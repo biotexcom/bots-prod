@@ -41,8 +41,8 @@ def create_start_router() -> Router:
             await trainee_session.clear_msg_ids(telegram_id)
             logger.info("old_messages_deleted", telegram_id=telegram_id, count=len(msg_ids))
 
-        # Reconcile: mark called contacts from Redis, release rest
-        await batch_service.reconcile_and_release(telegram_id)
+        # Reconcile: mark called contacts from Redis (keep assigned)
+        await batch_service.reconcile(telegram_id)
 
         # Partial reset — keep last_contact_id for batch resume
         await trainee_session.reset_keep_cursor(telegram_id)

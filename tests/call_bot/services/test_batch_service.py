@@ -196,8 +196,8 @@ class TestCalcStartPosition:
         reader.get_id_at_offset.assert_not_awaited()
 
 
-class TestReconcileAndRelease:
-    async def test_marks_called_and_releases(self) -> None:
+class TestReconcile:
+    async def test_marks_called_no_release(self) -> None:
         assignment_fetcher = AsyncMock()
         assignment_fetcher.get_assigned_ids.return_value = [10, 20, 30]
 
@@ -209,19 +209,14 @@ class TestReconcileAndRelease:
         }
 
         call_marker = AsyncMock()
-        assignment_releaser = AsyncMock()
-        assignment_releaser.release_assigned.return_value = (
-            1  # NOMONEY contact released
-        )
 
         service = _make_service(
             call_marker=call_marker,
-            assignment_releaser=assignment_releaser,
             assignment_fetcher=assignment_fetcher,
             call_state=call_state,
         )
 
-        marked = await service.reconcile_and_release(telegram_id=777)
+        marked = await service.reconcile(telegram_id=777)
 
         assert marked == 2
         call_marker.mark_called_batch.assert_awaited_once()
@@ -230,7 +225,6 @@ class TestReconcileAndRelease:
         assert (20, "WRONG_PHONE") in updates
         # NOMONEY excluded
         assert all(u[1] != "NOMONEY" for u in updates)
-        assignment_releaser.release_assigned.assert_awaited_once_with(777)
 
     async def test_no_assigned_returns_zero(self) -> None:
         assignment_fetcher = AsyncMock()
@@ -242,13 +236,13 @@ class TestReconcileAndRelease:
             call_state=call_state,
         )
 
-        result = await service.reconcile_and_release(telegram_id=777)
+        result = await service.reconcile(telegram_id=777)
 
         assert result == 0
         call_state.get_batch_states.assert_not_awaited()
 
     async def test_no_results_skips_mark_called(self) -> None:
-        """All assigned contacts have no call results — only release."""
+        """All assigned contacts have no call results — no mark, no release."""
         assignment_fetcher = AsyncMock()
         assignment_fetcher.get_assigned_ids.return_value = [10, 20]
 
@@ -259,21 +253,17 @@ class TestReconcileAndRelease:
         }
 
         call_marker = AsyncMock()
-        assignment_releaser = AsyncMock()
-        assignment_releaser.release_assigned.return_value = 2
 
         service = _make_service(
             call_marker=call_marker,
-            assignment_releaser=assignment_releaser,
             assignment_fetcher=assignment_fetcher,
             call_state=call_state,
         )
 
-        marked = await service.reconcile_and_release(telegram_id=777)
+        marked = await service.reconcile(telegram_id=777)
 
         assert marked == 0
         call_marker.mark_called_batch.assert_not_awaited()
-        assignment_releaser.release_assigned.assert_awaited_once_with(777)
 
     async def test_busyout_skips_mark_called(self) -> None:
         """BUSYOUT = system error, should not be marked as called."""
@@ -287,24 +277,20 @@ class TestReconcileAndRelease:
         }
 
         call_marker = AsyncMock()
-        assignment_releaser = AsyncMock()
-        assignment_releaser.release_assigned.return_value = 2
 
         service = _make_service(
             call_marker=call_marker,
-            assignment_releaser=assignment_releaser,
             assignment_fetcher=assignment_fetcher,
             call_state=call_state,
         )
 
-        marked = await service.reconcile_and_release(telegram_id=777)
+        marked = await service.reconcile(telegram_id=777)
 
         assert marked == 0
         call_marker.mark_called_batch.assert_not_awaited()
-        assignment_releaser.release_assigned.assert_awaited_once_with(777)
 
     async def test_all_nomoney_skips_mark_called(self) -> None:
-        """All contacts have NOMONEY — none should be marked, only released."""
+        """All contacts have NOMONEY — none should be marked."""
         assignment_fetcher = AsyncMock()
         assignment_fetcher.get_assigned_ids.return_value = [10, 20]
 
@@ -315,21 +301,17 @@ class TestReconcileAndRelease:
         }
 
         call_marker = AsyncMock()
-        assignment_releaser = AsyncMock()
-        assignment_releaser.release_assigned.return_value = 2
 
         service = _make_service(
             call_marker=call_marker,
-            assignment_releaser=assignment_releaser,
             assignment_fetcher=assignment_fetcher,
             call_state=call_state,
         )
 
-        marked = await service.reconcile_and_release(telegram_id=777)
+        marked = await service.reconcile(telegram_id=777)
 
         assert marked == 0
         call_marker.mark_called_batch.assert_not_awaited()
-        assignment_releaser.release_assigned.assert_awaited_once_with(777)
 
     @pytest.mark.parametrize(
         ("result", "expected_value"),
@@ -355,17 +337,14 @@ class TestReconcileAndRelease:
         }
 
         call_marker = AsyncMock()
-        assignment_releaser = AsyncMock()
-        assignment_releaser.release_assigned.return_value = 0
 
         service = _make_service(
             call_marker=call_marker,
-            assignment_releaser=assignment_releaser,
             assignment_fetcher=assignment_fetcher,
             call_state=call_state,
         )
 
-        marked = await service.reconcile_and_release(telegram_id=777)
+        marked = await service.reconcile(telegram_id=777)
 
         assert marked == 1
         updates = call_marker.mark_called_batch.call_args[0][0]
@@ -385,17 +364,14 @@ class TestReconcileAndRelease:
         }
 
         call_marker = AsyncMock()
-        assignment_releaser = AsyncMock()
-        assignment_releaser.release_assigned.return_value = 1
 
         service = _make_service(
             call_marker=call_marker,
-            assignment_releaser=assignment_releaser,
             assignment_fetcher=assignment_fetcher,
             call_state=call_state,
         )
 
-        marked = await service.reconcile_and_release(telegram_id=777)
+        marked = await service.reconcile(telegram_id=777)
 
         assert marked == 0
         call_marker.mark_called_batch.assert_not_awaited()
@@ -412,18 +388,108 @@ class TestReconcileAndRelease:
         }
 
         call_marker = AsyncMock()
-        assignment_releaser = AsyncMock()
-        assignment_releaser.release_assigned.return_value = 1
 
         service = _make_service(
             call_marker=call_marker,
-            assignment_releaser=assignment_releaser,
             assignment_fetcher=assignment_fetcher,
             call_state=call_state,
         )
 
-        marked = await service.reconcile_and_release(telegram_id=777)
+        marked = await service.reconcile(telegram_id=777)
 
         assert marked == 1
         updates = call_marker.mark_called_batch.call_args[0][0]
         assert updates == [(10, "ANSWER")]
+
+
+class TestResumeBatch:
+    async def test_returns_existing_assigned(self) -> None:
+        assignment_fetcher = AsyncMock()
+        assignment_fetcher.get_assigned_contacts.return_value = [
+            _fake_contact(1),
+            _fake_contact(2),
+            _fake_contact(3),
+        ]
+        reader = AsyncMock()
+        reader.assign_batch.return_value = [
+            _fake_contact(11),
+            _fake_contact(12),
+            _fake_contact(13),
+            _fake_contact(14),
+            _fake_contact(15),
+            _fake_contact(16),
+            _fake_contact(17),
+        ]
+        service = _make_service(reader=reader, assignment_fetcher=assignment_fetcher)
+
+        result = await service.resume_batch(telegram_id=777)
+
+        assert result is not None
+        assert len(result) == 10
+        assert result[0].id == 1
+        assert result[3].id == 11
+
+    async def test_returns_none_when_no_assigned(self) -> None:
+        assignment_fetcher = AsyncMock()
+        assignment_fetcher.get_assigned_contacts.return_value = []
+        service = _make_service(assignment_fetcher=assignment_fetcher)
+
+        result = await service.resume_batch(telegram_id=777)
+
+        assert result is None
+
+    async def test_no_topup_when_batch_full(self) -> None:
+        assignment_fetcher = AsyncMock()
+        assignment_fetcher.get_assigned_contacts.return_value = [
+            _fake_contact(i) for i in range(1, 11)
+        ]
+        reader = AsyncMock()
+        service = _make_service(reader=reader, assignment_fetcher=assignment_fetcher)
+
+        result = await service.resume_batch(telegram_id=777)
+
+        assert result is not None
+        assert len(result) == 10
+        reader.assign_batch.assert_not_awaited()
+
+    async def test_topup_wraps_around(self) -> None:
+        assignment_fetcher = AsyncMock()
+        assignment_fetcher.get_assigned_contacts.return_value = [_fake_contact(999)]
+        reader = AsyncMock()
+        reader.assign_batch.side_effect = [[], [_fake_contact(1), _fake_contact(2)]]
+        service = _make_service(reader=reader, assignment_fetcher=assignment_fetcher)
+
+        result = await service.resume_batch(telegram_id=777)
+
+        assert result is not None
+        assert len(result) == 3
+
+
+class TestReleaseAndGetBatch:
+    async def test_releases_before_assigning(self) -> None:
+        call_order: list[str] = []
+
+        assignment_releaser = AsyncMock()
+
+        async def mock_release(tid: int) -> int:
+            call_order.append("release")
+            return 3
+
+        assignment_releaser.release_assigned.side_effect = mock_release
+
+        reader = AsyncMock()
+
+        async def mock_assign(tid: int, count: int, after: int) -> list[Contact]:
+            call_order.append("assign")
+            return [_fake_contact(1)]
+
+        reader.assign_batch.side_effect = mock_assign
+
+        service = _make_service(reader=reader, assignment_releaser=assignment_releaser)
+
+        result = await service.release_and_get_batch(
+            telegram_id=777, last_contact_id=50,
+        )
+
+        assert call_order == ["release", "assign"]
+        assert len(result) == 1

@@ -12,7 +12,7 @@ class TestCmdStart:
         session = AsyncMock()
         session.get_msg_ids.return_value = [10, 20, 30]
         batch_service = AsyncMock()
-        batch_service.reconcile_and_release.return_value = 0
+        batch_service.reconcile.return_value = 0
         bot = AsyncMock()
 
         msg_ids = await session.get_msg_ids(telegram_id)
@@ -57,12 +57,12 @@ class TestCmdStart:
         session = AsyncMock()
         session.get_msg_ids.return_value = []
         batch_service = AsyncMock()
-        batch_service.reconcile_and_release.return_value = 3
+        batch_service.reconcile.return_value = 3
 
-        await batch_service.reconcile_and_release(telegram_id)
+        await batch_service.reconcile(telegram_id)
         await session.reset_keep_cursor(telegram_id)
 
-        batch_service.reconcile_and_release.assert_awaited_once_with(telegram_id)
+        batch_service.reconcile.assert_awaited_once_with(telegram_id)
         session.reset_keep_cursor.assert_awaited_once_with(telegram_id)
 
     async def test_no_call_state_reset(self) -> None:

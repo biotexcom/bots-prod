@@ -41,14 +41,22 @@ class BatchFetcher(Protocol):
     """Batch list — fetch contact batch + reconciliation."""
 
     async def get_batch(
-        self, telegram_id: int, last_contact_id: int | None
+        self, telegram_id: int, last_contact_id: int | None,
     ) -> list[Contact]: ...
+
+    async def resume_batch(self, telegram_id: int) -> list[Contact] | None: ...
+
+    async def release_and_get_batch(
+        self, telegram_id: int, last_contact_id: int | None,
+    ) -> list[Contact]: ...
+
+    async def reconcile(self, telegram_id: int) -> int: ...
+
     async def calc_start_position(
         self,
         manager_index: int,
         manager_count: int,
     ) -> int: ...
-    async def reconcile_and_release(self, telegram_id: int) -> int: ...
 
 
 @runtime_checkable

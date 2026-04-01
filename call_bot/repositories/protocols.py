@@ -38,9 +38,10 @@ class ContactCallMarker(Protocol):
 
 @runtime_checkable
 class ContactAssignmentFetcher(Protocol):
-    """BatchService — get assigned contact IDs for reconciliation."""
+    """BatchService — get assigned contact IDs/objects for reconciliation."""
 
     async def get_assigned_ids(self, telegram_id: int) -> list[int]: ...
+    async def get_assigned_contacts(self, telegram_id: int) -> list[Contact]: ...
 
 
 @runtime_checkable

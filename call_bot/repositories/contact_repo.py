@@ -117,6 +117,24 @@ class ContactRepository:
         return [row["id"] for row in response.data]
 
     @_RETRY
+    async def get_assigned_contacts(self, telegram_id: int) -> list[Contact]:
+        """Get all contacts currently assigned to a trainee."""
+        response = await (
+            self._table()
+            .select("*")
+            .eq("assigned_to", telegram_id)
+            .eq("status", "assigned")
+            .order("id")
+            .execute()
+        )
+        logger.debug(
+            "assigned_contacts_fetched",
+            telegram_id=telegram_id,
+            count=len(response.data),
+        )
+        return [Contact.model_validate(row) for row in response.data]
+
+    @_RETRY
     async def release_assigned(self, telegram_id: int) -> int:
         """Release all assigned contacts back to 'new'. Returns count released."""
         response = (

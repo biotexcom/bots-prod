@@ -1,7 +1,5 @@
 """Batch service — atomic contact assignment + reconciliation."""
 
-import asyncio
-
 import structlog
 
 from call_bot.common.constants import BATCH_SIZE
@@ -98,11 +96,11 @@ class BatchService:
         )
         return result
 
-    async def reconcile_and_release(self, telegram_id: int) -> int:
-        """Check Redis for results of assigned contacts, mark called, release rest.
+    async def reconcile(self, telegram_id: int) -> int:
+        """Check Redis for results of assigned contacts, mark called.
 
-        Uses get_batch_states() for single hmget call instead of N get_state() calls.
-        NOMONEY is excluded — system error, not a contact result.
+        Does NOT release remaining — returning trainee keeps her batch.
+        SYSTEM_ERRORS excluded (not a contact result).
         Returns number of contacts marked as called.
         """
         assigned_ids = await self._assignment_fetcher.get_assigned_ids(telegram_id)
@@ -121,19 +119,55 @@ class BatchService:
             elif state.before_call_error == CallError.WRONG_PHONE:
                 updates.append((cid, "WRONG_PHONE"))
 
-        # Mark called (batch) + release remaining — independent, run in parallel
-        async with asyncio.TaskGroup() as tg:
-            if updates:
-                tg.create_task(self._call_marker.mark_called_batch(updates))
-            release_task = tg.create_task(
-                self._assignment_releaser.release_assigned(telegram_id),
-            )
-        released = release_task.result()
-        marked = len(updates)
+        if updates:
+            await self._call_marker.mark_called_batch(updates)
+
         logger.info(
-            "reconciled_and_released",
+            "reconciled",
             telegram_id=telegram_id,
-            marked=marked,
-            released=released,
+            marked=len(updates),
+            remaining=len(assigned_ids) - len(updates),
         )
-        return marked
+        return len(updates)
+
+    async def resume_batch(self, telegram_id: int) -> list[Contact] | None:
+        """Get existing assigned contacts for a returning trainee.
+
+        Returns None if no assigned contacts. Tops up to BATCH_SIZE with new.
+        """
+        existing = await self._assignment_fetcher.get_assigned_contacts(telegram_id)
+        if not existing:
+            return None
+
+        need = BATCH_SIZE - len(existing)
+        added: list[Contact] = []
+        if need > 0:
+            last_id = max(c.id for c in existing)
+            added = await self._reader.assign_batch(telegram_id, need, last_id)
+            if not added:
+                added = await self._reader.assign_batch(telegram_id, need, 0)
+
+        contacts = existing + added
+        logger.info(
+            "batch_resumed",
+            telegram_id=telegram_id,
+            existing=len(existing),
+            added=len(added),
+        )
+        return contacts
+
+    async def release_and_get_batch(
+        self,
+        telegram_id: int,
+        last_contact_id: int | None,
+    ) -> list[Contact]:
+        """Release old assigned contacts, then assign new batch.
+
+        Used by 'Новый список' button — trainee is done with current batch.
+        """
+        released = await self._assignment_releaser.release_assigned(telegram_id)
+        if released:
+            logger.info(
+                "old_batch_released", telegram_id=telegram_id, released=released,
+            )
+        return await self.get_batch(telegram_id, last_contact_id)
