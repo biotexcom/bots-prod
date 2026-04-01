@@ -6,6 +6,7 @@ from libs.middleware.dialog.content_filter import ContentFilterMiddleware, Conte
 from libs.middleware.dispatcher.error_handler import TelegramErrorMiddleware
 from libs.middleware.dispatcher.lang import LangMiddleware
 from libs.middleware.dispatcher.logging_context import LoggingContextMiddleware
+from libs.middleware.dispatcher.throttle import ThrottleMiddleware
 
 __all__ = [
     "ContentFilterMiddleware",
@@ -13,6 +14,7 @@ __all__ = [
     "LangMiddleware",
     "LoggingContextMiddleware",
     "TelegramErrorMiddleware",
+    "ThrottleMiddleware",
     "get_global_middleware",
 ]
 
