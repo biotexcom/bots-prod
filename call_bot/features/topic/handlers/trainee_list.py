@@ -3,6 +3,7 @@
 import asyncio
 import contextlib
 import math
+from itertools import batched
 
 import structlog
 from aiogram import Bot, F, Router
@@ -206,6 +207,33 @@ async def _clear_trainee_fsm(
                 )
 
 
+async def _cleanup_trainee_data(
+    bot: Bot,
+    telegram_id: int,
+    storage: BaseStorage,
+    trainee_session: RedisTraineeSession,
+    call_state_repo: RedisCallState,
+) -> None:
+    """Delete tracked messages + clear all Redis/FSM state for deactivated trainee.
+
+    Presentation-layer helper — needs Bot for delete_messages (can't be a service).
+    """
+    msg_ids = await trainee_session.get_msg_ids(telegram_id)
+    if msg_ids:
+        for chunk in batched(msg_ids, 100):
+            with contextlib.suppress(TelegramAPIError):
+                await bot.delete_messages(telegram_id, list(chunk))
+        logger.info(
+            "trainee_messages_deleted",
+            telegram_id=telegram_id,
+            count=len(msg_ids),
+        )
+
+    await _clear_trainee_fsm(storage, bot.id, telegram_id)
+    await trainee_session.reset(telegram_id)
+    await call_state_repo.reset(telegram_id)
+
+
 async def _edit_or_send(
     tracker: FSMMessageTracker,
     bot: Bot,
@@ -369,9 +397,10 @@ def create_router() -> Router:
             callback_data.manager_id, is_active=False
         )
         logger.info("trainee_deactivated", manager_id=callback_data.manager_id)
-        await _clear_trainee_fsm(storage, callback.bot.id, updated.telegram_id)
-        await trainee_session.reset(updated.telegram_id)
-        await call_state_repo.reset(updated.telegram_id)
+
+        await _cleanup_trainee_data(
+            callback.bot, updated.telegram_id, storage, trainee_session, call_state_repo,
+        )
 
         tracker = FSMMessageTracker(state)
         await tracker.delete_named(_CARD, callback.bot, chat_id=msg.chat.id)
