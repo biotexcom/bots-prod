@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Awaitable, Callable
 
 import gspread.exceptions
 import structlog
@@ -49,8 +50,14 @@ class SheetsReportService:
         contact: Contact,
         call_state: ContactState,
         disposition: str,
+        notify: Callable[[str], Awaitable[None]] | None = None,
     ) -> None:
-        """Write row to Sheets. Raises NoEmailError if email not set."""
+        """Write row to Sheets. Raises NoEmailError if email not set.
+
+        All Sheets API calls run in a background task — handler returns
+        immediately.  First disposition creates the spreadsheet under
+        ``asyncio.Lock`` to prevent double creation.
+        """
         manager = await self._manager_reader.get_by_telegram_id(telegram_id)
 
         if manager is None or not manager.email:
@@ -58,6 +65,7 @@ class SheetsReportService:
                 manager_id=manager.id if manager else 0,
             )
 
+        # Build row while REQUEST scope alive + _lang_var set
         disposition_text = DispositionTemplates.selected_text(disposition)
         unitalk_text = ContactCardTemplates.call_result_text(
             unitalk_state=call_state.result.value if call_state.result else "UNKNOWN",
@@ -88,52 +96,88 @@ class SheetsReportService:
         sid = manager.spreadsheet_id
 
         if not sid:
-            try:
-                sid = await self._sheets.create_spreadsheet(
-                    spreadsheet_title(manager.name),
-                    folder_id=self._settings.sheets_folder_id,
-                )
-                await self._manager_writer.update_spreadsheet_id(manager.id, sid)
-                logger.info(
-                    "sheets_created_for_manager",
-                    manager_id=manager.id,
-                    spreadsheet_id=sid,
-                )
-                # Background: share + header (slow, ~8 sec)
-                manager_id = manager.id
-                email = manager.email
-                owner_email = self._settings.sheets_manager_email
-                sheets = self._sheets
-                new_sid = sid  # capture for closure (str, not str | None)
-
-                async def _setup_sheets() -> None:
-                    lock = _creation_locks.setdefault(manager_id, asyncio.Lock())
-                    async with lock:
-                        try:
-                            await sheets.share(new_sid, email, "reader")
-                            if owner_email:
-                                await sheets.share(new_sid, owner_email, "reader")
-                            await sheets.setup_header(new_sid, headers())
-                        except _SHEETS_RETRY_ON:
-                            logger.exception(
-                                "sheets_setup_failed", manager_id=manager_id,
-                            )
-                        finally:
-                            _creation_locks.pop(manager_id, None)
-
-                setup_task = asyncio.create_task(
-                    _setup_sheets(), name=f"sheets-setup-{manager.id}",
-                )
-                _pending.add(setup_task)
-                setup_task.add_done_callback(_pending.discard)
-            except _SHEETS_RETRY_ON:
-                logger.exception("sheets_create_failed", manager_id=manager.id)
-                sid = None
-
-        if sid:
-            task = asyncio.create_task(
-                self._sheets.append_row(sid, row),
-                name=f"sheets-{contact.id}",
+            self._schedule_create_and_append(
+                telegram_id=telegram_id,
+                manager_id=manager.id,
+                email=manager.email,
+                manager_name=manager.name,
+                row=row,
+                notify=notify,
             )
-            _pending.add(task)
-            task.add_done_callback(_pending.discard)
+        else:
+            self._schedule_append(sid, contact.id, row)
+
+    def _schedule_append(
+        self, sid: str, contact_id: int, row: list[str],
+    ) -> None:
+        """Fire-and-forget: append row to existing spreadsheet."""
+        task = asyncio.create_task(
+            self._sheets.append_row(sid, row),
+            name=f"sheets-{contact_id}",
+        )
+        _pending.add(task)
+        task.add_done_callback(_pending.discard)
+
+    def _schedule_create_and_append(
+        self,
+        *,
+        telegram_id: int,
+        manager_id: int,
+        email: str,
+        manager_name: str,
+        row: list[str],
+        notify: Callable[[str], Awaitable[None]] | None,
+    ) -> None:
+        """Fire-and-forget: create spreadsheet -> share -> header -> append."""
+        sheets = self._sheets
+        mgr_reader = self._manager_reader
+        mgr_writer = self._manager_writer
+        owner_email = self._settings.sheets_manager_email
+        folder_id = self._settings.sheets_folder_id
+        title = spreadsheet_title(manager_name)
+        hdr = headers()
+
+        async def _task() -> None:
+            lock = _creation_locks.setdefault(telegram_id, asyncio.Lock())
+            async with lock:
+                try:
+                    # Re-check: another task may have created while waiting
+                    fresh = await mgr_reader.get_by_telegram_id(telegram_id)
+                    if fresh and fresh.spreadsheet_id:
+                        await sheets.append_row(fresh.spreadsheet_id, row)
+                        return
+
+                    new_sid = await sheets.create_spreadsheet(
+                        title, folder_id=folder_id,
+                    )
+                    await mgr_writer.update_spreadsheet_id(manager_id, new_sid)
+                    logger.info(
+                        "sheets_created_for_manager",
+                        manager_id=manager_id,
+                        spreadsheet_id=new_sid,
+                    )
+                    await sheets.share(new_sid, email, "reader")
+                    if owner_email:
+                        await sheets.share(new_sid, owner_email, "reader")
+                    await sheets.setup_header(new_sid, hdr)
+                    await sheets.append_row(new_sid, row)
+
+                    if notify:
+                        try:
+                            await notify(DispositionTemplates.sheets_created())
+                        except Exception:
+                            logger.warning(
+                                "sheets_notify_failed", manager_id=manager_id,
+                            )
+                except _SHEETS_RETRY_ON:
+                    logger.exception(
+                        "sheets_create_failed", manager_id=manager_id,
+                    )
+                finally:
+                    _creation_locks.pop(telegram_id, None)
+
+        task = asyncio.create_task(
+            _task(), name=f"sheets-create-{telegram_id}",
+        )
+        _pending.add(task)
+        task.add_done_callback(_pending.discard)
