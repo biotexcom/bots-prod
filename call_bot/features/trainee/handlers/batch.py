@@ -65,23 +65,11 @@ def create_batch_router() -> Router:
                 last_contact_id=last_id,
             )
         except BatchExhaustedError:
-            msg_id = await trainee_session.get_msg_id(telegram_id)
-            if msg_id is not None:
-                await render_batch_list(
-                    callback.bot,
-                    telegram_id,
-                    [],
-                    {},
-                    msg_id,
-                    trainee_session,
-                )
-            else:
-                # msg_id=None (first time, Redis empty) — send new message
-                new_msg = await callback.bot.send_message(
-                    telegram_id,
-                    BatchListTemplates.batch_empty(),
-                )
-                await trainee_session.save_msg_id(telegram_id, new_msg.message_id)
+            new_msg = await callback.bot.send_message(
+                telegram_id,
+                BatchListTemplates.batch_empty(),
+            )
+            await trainee_session.save_msg_id(telegram_id, new_msg.message_id)
             await callback.answer()
             return
 
@@ -95,26 +83,13 @@ def create_batch_router() -> Router:
             last_contact_id=last_contact_id,
         )
 
-        msg_id = await trainee_session.get_msg_id(telegram_id)
-        if msg_id is not None:
-            states = await call_state.get_batch_states(telegram_id, batch)
-            await render_batch_list(
-                callback.bot,
-                telegram_id,
-                batch,
-                states,
-                msg_id,
-                trainee_session,
-            )
-        else:
-            # msg_id=None edge case — send new message with batch
-            states = await call_state.get_batch_states(telegram_id, batch)
-            text, flags = format_batch_text(batch, states)
-            kb = build_batch_keyboard(batch, states, flags.all_processed)
-            new_msg = await callback.bot.send_message(
-                telegram_id, text, reply_markup=kb,
-            )
-            await trainee_session.save_msg_id(telegram_id, new_msg.message_id)
+        states = await call_state.get_batch_states(telegram_id, batch)
+        text, flags = format_batch_text(batch, states)
+        kb = build_batch_keyboard(batch, states, flags.all_processed)
+        new_msg = await callback.bot.send_message(
+            telegram_id, text, reply_markup=kb,
+        )
+        await trainee_session.save_msg_id(telegram_id, new_msg.message_id)
         await callback.answer()
 
     @router.callback_query(TraineeAction.filter(F.action == "back"))
