@@ -63,6 +63,7 @@ async def send_onboarding(
         msg = await message.answer(
             OnboardingTemplates.step_contacts(),
             reply_markup=_kb_next(),
+            parse_mode="HTML",
         )
         await trainee_session.save_onboarding_step(telegram_id, 1)
     else:
@@ -97,18 +98,26 @@ def create_onboarding_router() -> Router:
         telegram_id = callback.from_user.id
         step = await trainee_session.get_onboarding_step(telegram_id)
 
+        # Stale click — Redis was flushed, button from old session
+        if step is None:
+            await callback.answer()
+            return
+
+        # Remove keyboard from current message
+        await callback.message.edit_reply_markup(reply_markup=None)
+
         if step == 1:
-            # Send message 2 (stays in chat permanently)
             await callback.message.answer(
                 OnboardingTemplates.step_calling(),
                 reply_markup=_kb_next(),
+                parse_mode="HTML",
             )
             await trainee_session.save_onboarding_step(telegram_id, 2)
         elif step == 2:
-            # Send message 3 (will be edited into batch list)
             msg = await callback.message.answer(
                 OnboardingTemplates.step_disposition(),
                 reply_markup=_kb_understood(),
+                parse_mode="HTML",
             )
             await trainee_session.save_msg_id(telegram_id, msg.message_id)
             await trainee_session.save_onboarding_step(telegram_id, 3)
