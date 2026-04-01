@@ -7,7 +7,7 @@
 
 ### Сообщение 1: Список контактов + [Далее →]
 ```
-━━ 📋 Список контактов ━━
+<b>━━ 📋 Список контактов ━━</b>
 
 Вам будет выдано 10 контактов для обзвона
 
@@ -24,7 +24,7 @@
 
 ### Сообщение 2: Как звонить + [Далее →]
 ```
-━━ 📞 Как звонить ━━
+<b>━━ 📞 Как звонить ━━</b>
 
 Откройте карточку контакта и нажмите «📞 Позвонить»
 
@@ -37,10 +37,12 @@
    ✅ — вы поговорили с человеком
    📵 — трубку не взяли
    ☎️ — линия была занята
-   📴 — телефон выключен
+   ❌ — телефон выключен или не существует
+   🛑 — заблокирован
+   ⚠️ — неизвестная ошибка
 
 Если прошло 30 секунд, а результат не появился —
-нажмите 🔄 Обновить
+нажмите «🔄 Обновить»
 
 Чтобы вернуться к списку контактов —
 нажмите «◀️ К списку»
@@ -50,15 +52,13 @@
 
 ### Сообщение 3: После звонка + [✅ Понятно]
 ```
-━━ 🎧 После звонка ━━
+<b>━━ 🎧 После звонка ━━</b>
 
-Выберите что произошло:
-
-Если поговорили:
+Если увидели ✅ — выберите что произошло:
 🟢 Хочет в программу · 💬 Интересно, думает · 👎 Не интересно
 👨 Мужчина · 🔁 Не поговорили · 🔇 Не слышно
 
-Если не дозвонились — что слышали в наушниках:
+Если увидели 📵 ☎️ ❌ — выберите статус вручную:
 🔔 Гудки · ☎️ Занято · 📴 Выключен
 ⏳ Недоступен · 🔒 Заблокирован · 🚫 Не существует
 
@@ -81,17 +81,21 @@
 /start
     ↓
 1. reset_keep_cursor() + call_state.reset()
-2. msg_1 = bot.send_message(step_contacts, reply_markup=kb_next)
+2. msg_1 = bot.send_message(step_contacts, reply_markup=kb_next, parse_mode="HTML")
     ↓ девушка нажимает [Далее →]
-3. msg_2 = bot.send_message(step_calling, reply_markup=kb_next)
+    → edit_reply_markup(reply_markup=None) на msg_1
+3. msg_2 = bot.send_message(step_calling, reply_markup=kb_next, parse_mode="HTML")
     ↓ девушка нажимает [Далее →]
-4. msg_3 = bot.send_message(step_disposition, reply_markup=kb_understood)
+    → edit_reply_markup(reply_markup=None) на msg_2
+4. msg_3 = bot.send_message(step_disposition, reply_markup=kb_understood, parse_mode="HTML")
 5. session.save_msg_id(telegram_id, msg_3.message_id)
     ↓ девушка нажимает [✅ Понятно]
-6. msg_3 edit → batch list
+    → edit_reply_markup(reply_markup=None) на msg_3
+6. msg_3 edit → batch list (or send new if msg_id=None)
 ```
 
 Только `msg_id` сообщения 3 сохраняется — это рабочее сообщение.
+Кнопки на предыдущих сообщениях убираются сразу при нажатии — чтобы не было двойных кликов.
 
 ## Возвращающаяся девушка
 
@@ -149,6 +153,11 @@ call_bot/features/trainee/
     start.py            # ОБНОВИТЬ: cmd_start() → отправка msg_1 + kb_next (новая), или ready_prompt + kb_understood (возвращающаяся)
     batch.py            # ДОБАВИТЬ: on_next_step() callback — send следующее сообщение
 ```
+
+## Edge cases
+
+1. **Stale click (Redis flushed):** если `get_onboarding_step()` возвращает `None` → `callback.answer()` молча. Кнопка из старой сессии, данных нет, продолжать некуда.
+2. **Empty DB (0 контактов):** `BatchExhaustedError` + `msg_id=None` → отправить новое сообщение с `BatchListTemplates.batch_empty()`. Если `msg_id` есть → `render_batch_list` с пустым списком.
 
 ## Ошибки
 
