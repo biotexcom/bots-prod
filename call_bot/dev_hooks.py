@@ -1,4 +1,8 @@
-"""Dev lifecycle hooks — registered only when settings.debug is True."""
+"""Dev lifecycle hooks — registered only when settings.debug is True.
+
+Redis flush moved to libs/dev/redis_hooks.py (shared between all bots).
+This file keeps only call_bot-specific seed logic.
+"""
 
 from __future__ import annotations
 
@@ -7,29 +11,11 @@ from typing import TYPE_CHECKING
 import structlog
 
 if TYPE_CHECKING:
-    from aiogram import Dispatcher, Router
-    from aiogram.fsm.storage.redis import RedisStorage
+    from aiogram import Router
 
     from libs.config import Settings
 
 logger = structlog.get_logger(__name__)
-
-
-def register_redis_hook_globally(dp: Dispatcher, storage: RedisStorage) -> None:
-    """Redis flush on startup/shutdown. Called from main.py."""
-
-    @dp.startup()
-    async def dev_flush_startup(**_: object) -> None:
-        await storage.redis.flushdb()
-        logger.info("redis_flushed", phase="startup")
-
-    @dp.shutdown()
-    async def dev_flush_shutdown(**_: object) -> None:
-        try:
-            await storage.redis.flushdb()
-            logger.info("redis_flushed", phase="shutdown")
-        except Exception:
-            logger.exception("dev_flush_shutdown_error")
 
 
 def register_seeds_hook_handler(router: Router, settings: Settings) -> None:

@@ -76,7 +76,7 @@ async def main() -> None:
     setup_dishka(container=container, router=dp, auto_inject=True)
 
     if settings.debug:
-        from call_bot.dev_hooks import register_redis_hook_globally
+        from libs.dev.redis_hooks import register_redis_hook_globally
 
         register_redis_hook_globally(dp, storage)
 
