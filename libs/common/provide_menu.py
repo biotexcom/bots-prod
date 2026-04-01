@@ -84,34 +84,37 @@ def register_menu_hooks(
     async def on_startup(bot: Bot, **kwargs: object) -> None:
         if group_id is None or thread_id is None:
             return
-        container = kwargs["dispatcher"]["dishka_container"]  # type: ignore[index]
-        redis: Redis = await container.get(Redis)
-        key = _redis_key(log_prefix)
+        try:
+            container = kwargs["dispatcher"]["dishka_container"]  # type: ignore[index]
+            redis: Redis = await container.get(Redis)
+            key = _redis_key(log_prefix)
 
-        # Delete old menu left after crash/SIGKILL
-        old_raw: str | None = await redis.get(key)  # type: ignore[assignment]
-        if old_raw is not None:
-            await _delete_old_menu(
-                bot, group_id=group_id, msg_id=int(old_raw), log_prefix=log_prefix,
+            # Delete old menu left after crash/SIGKILL
+            old_raw: str | None = await redis.get(key)  # type: ignore[assignment]
+            if old_raw is not None:
+                await _delete_old_menu(
+                    bot, group_id=group_id, msg_id=int(old_raw), log_prefix=log_prefix,
+                )
+                logger.info("topic_old_menu_cleaned", domain=log_prefix, old_msg_id=old_raw)
+
+            # Send new menu
+            menu_msg_id = await provide_menu(
+                bot,
+                group_id=group_id,
+                thread_id=thread_id,
+                header=header,
+                keyboard=keyboard,
+                log_prefix=log_prefix,
             )
-            logger.info("topic_old_menu_cleaned", domain=log_prefix, old_msg_id=old_raw)
-
-        # Send new menu
-        menu_msg_id = await provide_menu(
-            bot,
-            group_id=group_id,
-            thread_id=thread_id,
-            header=header,
-            keyboard=keyboard,
-            log_prefix=log_prefix,
-        )
-        if menu_msg_id is not None:
-            await redis.set(key, str(menu_msg_id))
-        logger.info(
-            "topic_startup_complete",
-            domain=log_prefix,
-            menu_msg_id=menu_msg_id,
-        )
+            if menu_msg_id is not None:
+                await redis.set(key, str(menu_msg_id))
+            logger.info(
+                "topic_startup_complete",
+                domain=log_prefix,
+                menu_msg_id=menu_msg_id,
+            )
+        except Exception:
+            logger.exception("topic_startup_failed", domain=log_prefix)
 
     @router.shutdown()
     async def on_shutdown(bot: Bot, **kwargs: object) -> None:
