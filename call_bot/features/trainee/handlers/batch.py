@@ -4,7 +4,7 @@ from operator import attrgetter
 
 import structlog
 from aiogram import F, Router
-from aiogram.types import CallbackQuery
+from aiogram.types import CallbackQuery, Message
 from dishka.integrations.aiogram import FromDishka, inject
 
 from call_bot.errors import BatchExhaustedError
@@ -39,6 +39,7 @@ def create_batch_router() -> Router:
     ) -> None:
         """User acknowledged onboarding — load batch and show list."""
         assert callback.bot is not None
+        assert isinstance(callback.message, Message)
         telegram_id = callback.from_user.id
 
         # Remove "Понятно" keyboard from current message

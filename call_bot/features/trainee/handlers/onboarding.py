@@ -95,6 +95,7 @@ def create_onboarding_router() -> Router:
     ) -> None:
         """Advance onboarding: step 1→msg_2, step 2→msg_3."""
         assert callback.bot is not None
+        assert isinstance(callback.message, Message)
         telegram_id = callback.from_user.id
         step = await trainee_session.get_onboarding_step(telegram_id)
 
