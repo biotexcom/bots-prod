@@ -179,7 +179,7 @@ class TestManagerAccessMiddleware:
         handler.assert_not_called()
         cb.answer.assert_called_once()
         call_kwargs = cb.answer.call_args
-        assert call_kwargs.kwargs.get("show_alert") is True
+        assert call_kwargs.kwargs.get("show_alert") is False
 
     async def test_callback_from_unknown_user_passes_through(
         self,

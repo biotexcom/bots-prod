@@ -138,7 +138,7 @@ def create_batch_router() -> Router:
         except BatchExhaustedError:
             await callback.answer(
                 BatchListTemplates.batch_empty(),
-                show_alert=True,
+                show_alert=False,
             )
             return
 

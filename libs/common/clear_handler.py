@@ -32,6 +32,6 @@ def create_clear_router(
         await tracker.clear_all(callback.bot, msg.chat.id)
         await state.clear()
         logger.info(log_event, chat_id=msg.chat.id)
-        await callback.answer(TopicTemplates.cleared(), show_alert=True)
+        await callback.answer(TopicTemplates.cleared(), show_alert=False)
 
     return router

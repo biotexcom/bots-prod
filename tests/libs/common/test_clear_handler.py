@@ -45,4 +45,4 @@ class TestClearHandler:
             await bot.click_button(cb_data, message_id=1)
             answers = bot.get_callback_answers()
             # mock server encodes booleans as strings in form data
-            assert answers[-1].data.get("show_alert") in (True, "true")
+            assert answers[-1].data.get("show_alert") in (False, "false")

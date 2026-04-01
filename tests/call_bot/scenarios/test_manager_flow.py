@@ -725,7 +725,7 @@ class TestManagerEdgeCases:
             await bot.click_button_by_text("Новый список")
 
             answers = bot.get_callback_answers()
-            assert any(a.data.get("show_alert") for a in answers)
+            assert any(a.data.get("text") for a in answers)
 
 
 class TestManagerStrictScenarios:

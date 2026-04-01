@@ -54,7 +54,7 @@ def create_disposition_router() -> Router:
         except ContactNotFoundError:
             await callback.answer(
                 ContactCardTemplates.contact_not_found(),
-                show_alert=True,
+                show_alert=False,
             )
             return
 
@@ -86,7 +86,7 @@ def create_disposition_router() -> Router:
         except NoEmailError:
             await callback.answer(
                 DispositionTemplates.no_email_alert(),
-                show_alert=True,
+                show_alert=False,
             )
             logger.error("sheets_no_email", telegram_id=telegram_id)
 

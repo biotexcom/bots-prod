@@ -315,7 +315,7 @@ def create_router() -> Router:
         if manager is None:
             await callback.answer(
                 TraineeListTemplates.manager_not_found(),
-                show_alert=True,
+                show_alert=False,
             )
             return
 
@@ -382,7 +382,7 @@ def create_router() -> Router:
 
         await callback.answer(
             TraineeListTemplates.manager_deactivated(),
-            show_alert=True,
+            show_alert=False,
         )
 
     @router.callback_query(ManagerActionCallback.filter(F.action == "activate"))
@@ -409,6 +409,6 @@ def create_router() -> Router:
         page = callback_data.page
         await _refresh_list(tracker, callback.bot, msg.chat.id, managers, page)
 
-        await callback.answer(TraineeListTemplates.manager_activated(), show_alert=True)
+        await callback.answer(TraineeListTemplates.manager_activated(), show_alert=False)
 
     return router

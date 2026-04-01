@@ -69,7 +69,7 @@ class ManagerAccessMiddleware(BaseMiddleware):
         CallbackQuery: always popup alert (cheap, no message clutter).
         """
         if isinstance(event, CallbackQuery):
-            await event.answer(text, show_alert=True)
+            await event.answer(text, show_alert=False)
             if user_id not in self._denied:
                 self._denied[user_id] = None
                 logger.info("access_denied", user_id=user_id, reason=reason)

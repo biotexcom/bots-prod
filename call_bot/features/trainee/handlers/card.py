@@ -41,7 +41,7 @@ def create_card_router() -> Router:
             data = await card_fetcher.get_card_data(telegram_id, cid)
         except ContactNotFoundError:
             text = ContactCardTemplates.contact_not_found()
-            await callback.answer(text, show_alert=True)
+            await callback.answer(text, show_alert=False)
             return
 
         await render_card(callback.bot, telegram_id, data, trainee_session)
@@ -100,19 +100,19 @@ def create_card_router() -> Router:
         if result.too_early:
             await callback.answer(
                 ContactCardTemplates.refresh_too_early(),
-                show_alert=True,
+                show_alert=False,
             )
             return
         if result.still_calling:
             await callback.answer(
                 ContactCardTemplates.refresh_still_calling(),
-                show_alert=True,
+                show_alert=False,
             )
             return
         if result.api_error:
             await callback.answer(
                 ContactCardTemplates.refresh_api_error(),
-                show_alert=True,
+                show_alert=False,
             )
             return
 
