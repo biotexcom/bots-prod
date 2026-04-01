@@ -9,7 +9,11 @@ from dishka.integrations.aiogram import FromDishka, inject
 
 from call_bot.errors import BatchExhaustedError
 from call_bot.features.trainee.callbacks import TraineeAction
-from call_bot.features.trainee.render_batch import render_batch_list
+from call_bot.features.trainee.render_batch import (
+    build_batch_keyboard,
+    format_batch_text,
+    render_batch_list,
+)
 from call_bot.features.trainee.templates import BatchListTemplates
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
@@ -36,6 +40,9 @@ def create_batch_router() -> Router:
         """User acknowledged onboarding — load batch and show list."""
         assert callback.bot is not None
         telegram_id = callback.from_user.id
+
+        # Remove "Понятно" keyboard from current message
+        await callback.message.edit_reply_markup(reply_markup=None)
 
         # Resume from saved cursor if exists (returning trainee)
         last_id = await trainee_session.get_last_contact_id(telegram_id)
@@ -67,6 +74,13 @@ def create_batch_router() -> Router:
                     msg_id,
                     trainee_session,
                 )
+            else:
+                # msg_id=None (first time, Redis empty) — send new message
+                new_msg = await callback.bot.send_message(
+                    telegram_id,
+                    BatchListTemplates.batch_empty(),
+                )
+                await trainee_session.save_msg_id(telegram_id, new_msg.message_id)
             await callback.answer()
             return
 
@@ -91,6 +105,15 @@ def create_batch_router() -> Router:
                 msg_id,
                 trainee_session,
             )
+        else:
+            # msg_id=None edge case — send new message with batch
+            states = await call_state.get_batch_states(telegram_id, batch)
+            text, flags = format_batch_text(batch, states)
+            kb = build_batch_keyboard(batch, states, flags.all_processed)
+            new_msg = await callback.bot.send_message(
+                telegram_id, text, reply_markup=kb,
+            )
+            await trainee_session.save_msg_id(telegram_id, new_msg.message_id)
         await callback.answer()
 
     @router.callback_query(TraineeAction.filter(F.action == "back"))

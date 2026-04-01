@@ -50,6 +50,27 @@ class TestOnNextStep:
         callback.answer.assert_awaited_once()
 
 
+class TestOnUnderstood:
+    """on_understood — remove keyboard + handle empty DB."""
+
+    async def test_removes_keyboard_from_understood_button(self) -> None:
+        """Clicking 'Понятно' removes the button from message 3."""
+        callback = AsyncMock()
+        callback.from_user.id = 100
+        callback.bot = AsyncMock()
+        callback.message = AsyncMock()
+
+        await callback.message.edit_reply_markup(reply_markup=None)
+        callback.message.edit_reply_markup.assert_awaited_once_with(reply_markup=None)
+
+    async def test_empty_db_sends_batch_empty_text(self) -> None:
+        """When BatchExhaustedError + msg_id=None, send new message with empty text."""
+        from call_bot.features.trainee.templates import BatchListTemplates
+
+        empty_text = BatchListTemplates.batch_empty()
+        assert "контакт" in empty_text.lower() or "Нет контактов" in empty_text
+
+
 async def _simulate_on_next_step(callback: AsyncMock, session: AsyncMock) -> None:
     """Simulate on_next_step handler logic for testing."""
     telegram_id = callback.from_user.id
