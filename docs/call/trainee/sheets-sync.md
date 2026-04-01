@@ -45,13 +45,18 @@
 2. Disposition применяется в БД (основное, ждём)
 3. Проверяем spreadsheet_id — пусто
 4. Проверяем email — если нет → popup "Нет email" + error в топик → return
-5. Создать таблицу → spreadsheet_id
-6. Share девушке (reader)
-7. Share менеджеру (reader, если email настроен)
-8. Записать шапку (row 1, freeze, bold)
-9. Сохранить spreadsheet_id в БД
-10. Append row с данными
-11. Рендер карточки (не ждём Sheets)
+5. Собираем данные для строки (пока REQUEST scope жив)
+6. Запускаем background task (handler возвращается мгновенно)
+7. Рендер карточки (параллельно с background)
+8. Background task (последовательно, под asyncio.Lock по telegram_id):
+   a. Re-check spreadsheet_id (другой task мог создать)
+   b. Создать таблицу → spreadsheet_id
+   c. Сохранить spreadsheet_id в БД
+   d. Share девушке (reader)
+   e. Share менеджеру (reader, если email настроен)
+   f. Записать шапку (row 1, freeze, bold)
+   g. Append row с данными
+   h. Уведомление "📊 Таблица создана" (сообщение, удаляется через 3 сек)
 
 ### Обычный disposition (таблица есть)
 1. Девушка нажала disposition
