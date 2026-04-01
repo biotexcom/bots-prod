@@ -34,8 +34,17 @@ def register_redis_hook_globally(dp: Dispatcher, storage: RedisStorage) -> None:
 
     @dp.shutdown()
     async def dev_flush_shutdown(**_: object) -> None:
+        """Flush Redis but preserve menu keys for next startup."""
+        redis = storage.redis
         try:
-            await storage.redis.flushdb()
-            logger.info("redis_flushed", phase="shutdown")
+            menu_keys = [k async for k in redis.scan_iter("menu:*")]
+            saved = {k: await redis.get(k) for k in menu_keys}
+            await redis.flushdb()
+            for k, v in saved.items():
+                if v is not None:
+                    await redis.set(k, v)
+            logger.info(
+                "redis_flushed", phase="shutdown", preserved_keys=len(saved),
+            )
         except Exception:
             logger.exception("dev_flush_shutdown_error")
