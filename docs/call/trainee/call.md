@@ -125,14 +125,16 @@ unitalk.py:handle_call_end()
 ```
 card.py:on_refresh()
   → call_state.get_state() — проверить CALLING + не result
-  → < 15 сек → попап "Подождите"
+  → < 15 сек → тост "Подождите"
   → get_call_history(phone, ±5min Kyiv time)
   → фильтр по phone.lstrip("+") in entry.to
   → финальная запись найдена → set_result() + mark_called() → render_card (DONE)
-  → записи есть, не финальные → попап "Звонок ещё идёт"
+  → записи есть, не финальные → тост "Звонок ещё идёт"
   → записей нет → clear_calling() → render_card (INITIAL)
-  → API ошибка → попап "Сбой телефонии"
+  → API ошибка → тост "Сбой телефонии"
 ```
+
+Все `callback.answer()` уведомления в карточке — тосты (`show_alert=False`): полоска сверху, исчезает ~5 сек, без кнопки OK.
 
 Подробнее: `call-refresh.md`
 
@@ -147,7 +149,7 @@ card.py:on_refresh()
 | `repositories/redis_call_state.py` | `set_calling` / `set_result(cause=)` / `set_error` / `get_state` |
 | `repositories/contact_repo.py` | `mark_called()`, `mark_called_batch()` |
 | `api/routes/unitalk.py` | Webhook: CALL_END → `set_result` + `mark_called` (skip NOMONEY) |
-| `services/batch_service.py` | `reconcile_and_release()` — mark_called_batch + release |
+| `services/batch_service.py` | `reconcile()` — mark_called_batch (без release), `resume_batch()`, `release_and_get_batch()` |
 | `services/unitalk_service.py` | `direct_call()` — HTTP к Unitalk API |
 | `models/enums.py` | `CallResult`, `ContactStatus`, `SipCause` |
 | `models/call_state.py` | `ContactState` — frozen dataclass |

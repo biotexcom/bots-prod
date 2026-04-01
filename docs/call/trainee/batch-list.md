@@ -68,17 +68,18 @@
 ## Как загружается batch
 
 ### /start (первый вход или перезапуск)
-1. Redis сбрасывается (call_state.reset), но курсор сохраняется (reset_keep_cursor)
-2. Девушка видит инструкцию + кнопку "Понятно"
-3. Нажимает "Понятно" → загружается batch:
-   - Если есть сохранённый курсор (returning trainee) → продолжает с места где остановилась
-   - Если нет курсора (новая девушка) → calc_start_position распределяет по индексу менеджера
-4. 10 контактов сохраняются в Redis (session.save_batch)
-5. Список отображается
+1. Бот удаляет все старые сообщения (онбординг + batch) через `bot.delete_messages()`
+2. `reconcile()` — обзвоненным ставит called, остальные assigned **остаются** за девушкой
+3. Девушка видит инструкцию + кнопку "Понятно"
+4. Нажимает "Понятно" → загружается batch:
+   - Если есть assigned контакты (returning trainee) → `resume_batch()`: берёт существующих + добивает до 10 новыми
+   - Если нет assigned (новая девушка) → `calc_start_position()` + обычный `get_batch()`
+5. 10 контактов сохраняются в Redis (session.save_batch)
+6. Список отображается
 
 ### "Новый список"
-1. Берёт сохранённый курсор из Redis
-2. Загружает следующие 10 контактов после курсора
+1. `release_and_get_batch()` — сначала освобождает все assigned (status → new), затем выдаёт следующие 10
+2. Берёт курсор из Redis, загружает контакты после него
 3. Если достигнут конец базы — wrap around (начинает с начала)
 4. Сохраняет новый batch + курсор в Redis
 5. Список отображается с чистыми синими кнопками
@@ -92,10 +93,13 @@
 
 | Ключ | Что хранит | TTL |
 |------|-----------|-----|
-| `call:session:{telegram_id}` → batch | JSON список contact_id (10 штук) | 72ч |
-| `call:session:{telegram_id}` → last_contact_id | Курсор для следующего batch | 72ч |
-| `call:session:{telegram_id}` → msg_id | ID сообщения для edit | 72ч |
-| `call:state:{telegram_id}` → {contact_id} | JSON с result/cause/started_at/phone | 72ч |
+| `call:session:{telegram_id}` → batch | JSON список contact_id (10 штук) | Бессрочно |
+| `call:session:{telegram_id}` → last_contact_id | Курсор для следующего batch | Бессрочно |
+| `call:session:{telegram_id}` → msg_id | ID сообщения для edit | Бессрочно |
+| `call:session:{telegram_id}` → msg_ids | JSON список всех msg_id бота (для удаления при /start) | Бессрочно |
+| `call:state:{telegram_id}` → {contact_id} | JSON с result/cause/started_at/phone | Бессрочно |
+
+Ключи живут бессрочно. Удаляются: при /start (msg_ids расходуется для delete_messages), при деактивации менеджера (оба ключа чистятся полностью).
 
 ## Файлы
 

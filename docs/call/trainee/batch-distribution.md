@@ -23,7 +23,8 @@
 - `assigned` → `called` — вебхук (ANSWER, NOANSWER, BUSY, FAIL) / 🔄 refresh
 - `called` → `warm`/`hot`/`blocked`/`archived` — disposition девушки (см. contact-funnel.md)
 - `called` → DELETE (contacts_trash) — disposition мусор (rejected, wrong_gender, not_exists, wrong_number)
-- `assigned` → `new` — /start (reconcile: обзвоненным ставит called, остальных возвращает)
+- `assigned` → остаётся `assigned` при /start (reconcile: обзвоненным ставит called, НЕ освобождает остальных)
+- `assigned` → `new` — "Новый список" (`release_and_get_batch`: сначала освобождает всё, потом выдаёт новый batch)
 - `warm`/`hot`/`blocked`/`archived` → `assigned` — ленивый возврат через assign_batch по таймеру
 
 **НЕ переходят в `called`:** NOMONEY, BUSYOUT, SIP_NOT_FOUND, SIP_BUSY, API_DOWN — системные ошибки, контакт остаётся `assigned`.
@@ -43,20 +44,28 @@
 
 Новая девушка: `calc_start_position()` вычисляет стартовый ID (делит базу на число активных).
 
-## "Новый список"
-
-Кнопка появляется **только когда все контакты в batch processed** (имеют результат от Unitalk, не системную ошибку). Disposition обязательна на уровне карточки (◀️ скрыта), но batch list считает processed по результату звонка.
-
 ## /start (перезапуск)
 
-1. `reconcile_and_release(telegram_id)`:
+1. Удаляет старые сообщения бота (онбординг + batch) через `bot.delete_messages()` (batch API, до 100 за вызов). Список msg_id хранится в Redis hash
+2. `reconcile(telegram_id)`:
    - Получает assigned_ids из БД
-   - Проверяет Redis — у кого есть результат
+   - Проверяет Redis — у кого есть результат звонка
    - Обзвоненным (кроме NOMONEY и BUSYOUT) → `mark_called_batch`
-   - Остальным → `release_assigned` (status → new)
+   - **Остальным assigned — ничего не делает**, контакты остаются `assigned` за девушкой
    - Параллельно через `TaskGroup`
-2. Чистит batch и msg_id в Redis, но сохраняет `last_contact_id` (курсор)
-3. Чистит Redis call state
+3. Чистит batch и msg_id в Redis, но сохраняет `last_contact_id` (курсор)
+4. Чистит Redis call state
+
+После reconcile:
+- **Returning trainee** → `resume_batch()`: берёт существующие assigned контакты из БД, добивает до 10 новыми если меньше, сохраняет в Redis — девушка продолжает тот же список
+- **Новая девушка** (нет assigned) → `calc_start_position()` + обычный `get_batch()`
+
+## "Новый список" (release_and_get_batch)
+
+Кнопка появляется когда все контакты в batch processed. При нажатии — `release_and_get_batch(telegram_id)`:
+1. `release_assigned()` — освобождает все assigned контакты (status → new)
+2. `get_batch()` — выдаёт следующие 10 после курсора
+Иначе чем при /start: там assigned сохраняются, здесь явно освобождаются.
 
 ## Цвет кнопки в batch списке
 
