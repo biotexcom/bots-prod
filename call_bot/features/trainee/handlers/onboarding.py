@@ -74,6 +74,7 @@ async def send_onboarding(
         )
 
     await trainee_session.save_msg_id(telegram_id, msg.message_id)
+    await trainee_session.track_msg_id(telegram_id, msg.message_id)
     logger.info(
         "onboarding_sent",
         telegram_id=telegram_id,
@@ -108,19 +109,21 @@ def create_onboarding_router() -> Router:
         await callback.message.edit_reply_markup(reply_markup=None)
 
         if step == 1:
-            await callback.message.answer(
+            msg2 = await callback.message.answer(
                 OnboardingTemplates.step_calling(),
                 reply_markup=_kb_next(),
                 parse_mode="HTML",
             )
+            await trainee_session.track_msg_id(telegram_id, msg2.message_id)
             await trainee_session.save_onboarding_step(telegram_id, 2)
         elif step == 2:
-            msg = await callback.message.answer(
+            msg3 = await callback.message.answer(
                 OnboardingTemplates.step_disposition(),
                 reply_markup=_kb_understood(),
                 parse_mode="HTML",
             )
-            await trainee_session.save_msg_id(telegram_id, msg.message_id)
+            await trainee_session.save_msg_id(telegram_id, msg3.message_id)
+            await trainee_session.track_msg_id(telegram_id, msg3.message_id)
             await trainee_session.save_onboarding_step(telegram_id, 3)
 
         await callback.answer()

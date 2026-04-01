@@ -70,6 +70,7 @@ def create_batch_router() -> Router:
                 BatchListTemplates.batch_empty(),
             )
             await trainee_session.save_msg_id(telegram_id, new_msg.message_id)
+            await trainee_session.track_msg_id(telegram_id, new_msg.message_id)
             await callback.answer()
             return
 
@@ -90,6 +91,7 @@ def create_batch_router() -> Router:
             telegram_id, text, reply_markup=kb,
         )
         await trainee_session.save_msg_id(telegram_id, new_msg.message_id)
+        await trainee_session.track_msg_id(telegram_id, new_msg.message_id)
         await callback.answer()
 
     @router.callback_query(TraineeAction.filter(F.action == "back"))

@@ -226,6 +226,7 @@ async def _edit_or_send(
 
     new_msg = await bot.send_message(telegram_id, text, reply_markup=kb)
     await session.save_msg_id(telegram_id, new_msg.message_id)
+    await session.track_msg_id(telegram_id, new_msg.message_id)
 
 
 async def render_card(

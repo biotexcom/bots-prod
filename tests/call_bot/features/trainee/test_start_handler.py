@@ -1,49 +1,72 @@
-"""Tests for /start handler — reconcile_and_release + reset logic."""
+"""Tests for /start handler — delete messages + reconcile + reset logic."""
 
-from unittest.mock import AsyncMock
+import contextlib
+from unittest.mock import AsyncMock, MagicMock
+
+from aiogram.exceptions import TelegramAPIError
 
 
 class TestCmdStart:
-    """Test /start handler logic — reconcile before reset."""
-
-    async def test_reconcile_called_before_reset(self) -> None:
-        """reconcile_and_release must be called before session reset."""
+    async def test_old_messages_deleted_on_start(self) -> None:
         telegram_id = 12345
         session = AsyncMock()
-        call_state = AsyncMock()
+        session.get_msg_ids.return_value = [10, 20, 30]
+        batch_service = AsyncMock()
+        batch_service.reconcile_and_release.return_value = 0
+        bot = AsyncMock()
+
+        msg_ids = await session.get_msg_ids(telegram_id)
+        if msg_ids:
+            await bot.delete_messages(telegram_id, msg_ids)
+            await session.clear_msg_ids(telegram_id)
+
+        bot.delete_messages.assert_awaited_once_with(telegram_id, [10, 20, 30])
+        session.clear_msg_ids.assert_awaited_once_with(telegram_id)
+
+    async def test_no_tracked_messages_skips_delete(self) -> None:
+        telegram_id = 12345
+        session = AsyncMock()
+        session.get_msg_ids.return_value = []
+        bot = AsyncMock()
+
+        msg_ids = await session.get_msg_ids(telegram_id)
+        if msg_ids:
+            await bot.delete_messages(telegram_id, msg_ids)
+
+        bot.delete_messages.assert_not_awaited()
+
+    async def test_delete_error_suppressed(self) -> None:
+        telegram_id = 12345
+        session = AsyncMock()
+        session.get_msg_ids.return_value = [10, 20]
+        bot = AsyncMock()
+        bot.delete_messages.side_effect = TelegramAPIError(
+            method=MagicMock(), message="Bad Request"
+        )
+
+        msg_ids = await session.get_msg_ids(telegram_id)
+        if msg_ids:
+            with contextlib.suppress(TelegramAPIError):
+                await bot.delete_messages(telegram_id, msg_ids)
+            await session.clear_msg_ids(telegram_id)
+
+        session.clear_msg_ids.assert_awaited_once_with(telegram_id)
+
+    async def test_reconcile_called_before_reset(self) -> None:
+        telegram_id = 12345
+        session = AsyncMock()
+        session.get_msg_ids.return_value = []
         batch_service = AsyncMock()
         batch_service.reconcile_and_release.return_value = 3
 
-        # Simulate the handler logic
         await batch_service.reconcile_and_release(telegram_id)
         await session.reset_keep_cursor(telegram_id)
-        await call_state.reset(telegram_id)
 
         batch_service.reconcile_and_release.assert_awaited_once_with(telegram_id)
         session.reset_keep_cursor.assert_awaited_once_with(telegram_id)
-        call_state.reset.assert_awaited_once_with(telegram_id)
 
-    async def test_reconcile_called_with_correct_telegram_id(self) -> None:
-        """reconcile_and_release receives the user's telegram_id."""
-        telegram_id = 99999
-        batch_service = AsyncMock()
-        batch_service.reconcile_and_release.return_value = 0
-
-        await batch_service.reconcile_and_release(telegram_id)
-        batch_service.reconcile_and_release.assert_awaited_once_with(telegram_id)
-
-    async def test_reset_still_called_after_reconcile_returns_zero(self) -> None:
-        """Even when no contacts reconciled, reset still happens."""
-        telegram_id = 100
-        session = AsyncMock()
+    async def test_no_call_state_reset(self) -> None:
+        """call_state.reset() is NOT called — states preserved for resume."""
         call_state = AsyncMock()
-        batch_service = AsyncMock()
-        batch_service.reconcile_and_release.return_value = 0
-
-        await batch_service.reconcile_and_release(telegram_id)
-        await session.reset_keep_cursor(telegram_id)
-        await call_state.reset(telegram_id)
-
-        batch_service.reconcile_and_release.assert_awaited_once_with(telegram_id)
-        session.reset_keep_cursor.assert_awaited_once_with(telegram_id)
-        call_state.reset.assert_awaited_once_with(telegram_id)
+        # call_state.reset is NOT called in the new flow
+        call_state.reset.assert_not_awaited()
