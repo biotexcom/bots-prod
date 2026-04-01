@@ -94,11 +94,13 @@ class MockHolder:
         self.manager_auth.get_by_telegram_id.return_value = _make_test_manager()
         self.manager_role.get_active_by_role.return_value = [_make_test_manager()]
         self.batch_service.calc_start_position.return_value = 0
-        # Defaults: no active call, no batch in session
+        # Defaults: no active call, no batch in session, no tracked messages
         self.call_state.has_active_call.return_value = False
         self.call_state.get_batch_states.return_value = {}
         self.call_state.get_state.return_value = ContactState()
         self.session.get_batch.return_value = None
+        self.session.get_msg_ids.return_value = []
+        self.batch_service.resume_batch.return_value = None
         self.session.get_last_contact_id.return_value = None
         # Track msg_id: save_msg_id stores, get_msg_id returns stored value
         self._stored_msg_id: int | None = None
@@ -513,10 +515,8 @@ class TestManagerNewBatch:
         contact2 = _make_contact(2, "+79002222222", "Maria")
         new_contact = _make_contact(3, "+79003333333", "Elena")
 
-        holder.batch_service.get_batch.side_effect = [
-            [contact1, contact2],
-            [new_contact],
-        ]
+        holder.batch_service.get_batch.return_value = [contact1, contact2]
+        holder.batch_service.release_and_get_batch.return_value = [new_contact]
         # All contacts processed — batch list shows "New batch" button
         holder.call_state.get_batch_states.return_value = {
             1: ContactState(result=CallResult.ANSWER, seconds_talk=10),
@@ -701,10 +701,8 @@ class TestManagerEdgeCases:
     ) -> None:
         """All processed -> 'New batch' -> BatchExhaustedError -> toast alert."""
         contact = _make_contact(1, "+79001111111", "Anna")
-        holder.batch_service.get_batch.side_effect = [
-            [contact],  # First batch
-            BatchExhaustedError(),  # New batch attempt
-        ]
+        holder.batch_service.get_batch.return_value = [contact]
+        holder.batch_service.release_and_get_batch.side_effect = BatchExhaustedError()
         # All contacts processed
         holder.call_state.get_batch_states.return_value = {
             1: ContactState(result=CallResult.ANSWER, seconds_talk=10),
