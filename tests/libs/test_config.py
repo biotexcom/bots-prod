@@ -212,10 +212,14 @@ class TestVisaBotConfig:
         assert s.visa.topic_group_id == -100999
         assert s.visa.topic_thread_id == 7
 
-    def test_settings_visa_defaults(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_settings_visa_defaults_fallback_to_shared(
+        self, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """When VISA__TOPIC_* not set, falls back to shared TOPIC_*."""
         _env_vars(monkeypatch)
         monkeypatch.delenv("VISA__TOPIC_GROUP_ID", raising=False)
         monkeypatch.delenv("VISA__TOPIC_THREAD_ID", raising=False)
         s = Settings(_env_file=None)  # type: ignore[call-arg]
-        assert s.visa.topic_group_id is None
-        assert s.visa.topic_thread_id is None
+        # Falls back to shared topic
+        assert s.visa.topic_group_id == s.topic_group_id
+        assert s.visa.topic_thread_id == s.topic_thread_id
