@@ -220,7 +220,7 @@ async def _cleanup_trainee_data(
     """
     msg_ids = await trainee_session.get_msg_ids(telegram_id)
     if msg_ids:
-        for chunk in batched(msg_ids, 100):
+        for chunk in batched(msg_ids, 100, strict=False):
             with contextlib.suppress(TelegramAPIError):
                 await bot.delete_messages(telegram_id, list(chunk))
         logger.info(
@@ -399,7 +399,11 @@ def create_router() -> Router:
         logger.info("trainee_deactivated", manager_id=callback_data.manager_id)
 
         await _cleanup_trainee_data(
-            callback.bot, updated.telegram_id, storage, trainee_session, call_state_repo,
+            callback.bot,
+            updated.telegram_id,
+            storage,
+            trainee_session,
+            call_state_repo,
         )
 
         tracker = FSMMessageTracker(state)
@@ -438,6 +442,8 @@ def create_router() -> Router:
         page = callback_data.page
         await _refresh_list(tracker, callback.bot, msg.chat.id, managers, page)
 
-        await callback.answer(TraineeListTemplates.manager_activated(), show_alert=False)
+        await callback.answer(
+            TraineeListTemplates.manager_activated(), show_alert=False,
+        )
 
     return router

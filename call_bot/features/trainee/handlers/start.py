@@ -35,11 +35,15 @@ def create_start_router() -> Router:
         # Delete old bot messages tracked in Redis
         msg_ids = await trainee_session.get_msg_ids(telegram_id)
         if msg_ids:
-            for chunk in batched(msg_ids, 100):
+            for chunk in batched(msg_ids, 100, strict=False):
                 with contextlib.suppress(TelegramAPIError):
                     await message.bot.delete_messages(telegram_id, list(chunk))
             await trainee_session.clear_msg_ids(telegram_id)
-            logger.info("old_messages_deleted", telegram_id=telegram_id, count=len(msg_ids))
+            logger.info(
+                "old_messages_deleted",
+                telegram_id=telegram_id,
+                count=len(msg_ids),
+            )
 
         # Reconcile: mark called contacts from Redis (keep assigned)
         await batch_service.reconcile(telegram_id)
