@@ -69,6 +69,8 @@ Rules to update: `handlers.md` (onboarding edge case), `templates.md` (HTML pars
 3. **Чистить Redis при деактивации** — когда менеджер деактивируется в топике (trainee_list handler) → удалить `call:session:{telegram_id}` и `call:state:{telegram_id}` из Redis
 4. **Создать `docs/call/system/redis-keys.md`** — таблица всех Redis ключей: формат, поля, TTL, когда чистится
 5. **Обновить спеки** — `docs/call/trainee/onboarding.md` (удаление старых сообщений), `handlers.md` (убрать 72ч TTL)
+6. **start_id off-by-one** — `calc_start_position` возвращает id контакта → `assign_batch WHERE id > start_id` пропускает этот контакт. Фикс: вернуть `start_id - 1` чтобы `WHERE id > (start_id - 1)` включил сам контакт
+7. **Возвращающаяся трейни — сохранить батч** — при `/start` не освобождать assigned контакты без результата. Reconcile: только `mark_called` для контактов с результатом. Остальные assigned остаются. Показать тот же батч, добить до 10 новыми если нужно
 ## visa_bot — phases
 Спеки: `docs/visa/`. Архитектура: `docs/visa/architecture.md`. БД: `docs/visa/database.md`.
 Каждая фаза: plan + TDD + /lint + /test + /test-quality + /audit + /commit + /progress. /clear между фазами.
