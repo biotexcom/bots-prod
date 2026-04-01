@@ -75,6 +75,10 @@ class DispositionTemplates:
             uz="Email yo'q, menejerga murojaat qiling",
         )
 
+    @staticmethod
+    def sheets_created() -> str:
+        return _t(ru="📊 Таблица создана", uz="📊 Jadval yaratildi")
+
     # --- Selected disposition display text ---
 
     @staticmethod
