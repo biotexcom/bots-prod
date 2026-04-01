@@ -63,6 +63,12 @@ Rules to update: `handlers.md` (onboarding edge case), `templates.md` (HTML pars
 3. **provide_menu crash** — startup handler ронит бот если топик недоступен. Обернуть в try/except с `logger.error`. Файл: `libs/common/provide_menu.py`
 4. **bot_info get+compare test** — тест: mock `get_my_name` → `set_my_name` не вызывается если совпадает. Файл: `tests/libs/common/test_bot_info.py`
 5. **Msg 3 не перезаписывается в батч** — `on_understood` шлёт новое сообщение для батча вместо edit msg 3. Msg 3 остаётся как текст без кнопки
+### Phase 69: Chat cleanup + Redis lifecycle
+1. **deleteMessages при /start** — удалить все старые сообщения бота (онбординг + батч) через `bot.delete_messages()` (batch API, до 100 за вызов). Хранить `msg_ids` (JSON список) в Redis hash `call:session:{telegram_id}`. При каждом `send_message` — добавлять msg_id в список
+2. **Убрать TTL 72 часа** — `_TTL_SECONDS` в `redis_session.py` → убрать. Redis ключи живут бессрочно. Нет `expire()` вызовов
+3. **Чистить Redis при деактивации** — когда менеджер деактивируется в топике (trainee_list handler) → удалить `call:session:{telegram_id}` и `call:state:{telegram_id}` из Redis
+4. **Создать `docs/call/system/redis-keys.md`** — таблица всех Redis ключей: формат, поля, TTL, когда чистится
+5. **Обновить спеки** — `docs/call/trainee/onboarding.md` (удаление старых сообщений), `handlers.md` (убрать 72ч TTL)
 ## visa_bot — phases
 Спеки: `docs/visa/`. Архитектура: `docs/visa/architecture.md`. БД: `docs/visa/database.md`.
 Каждая фаза: plan + TDD + /lint + /test + /test-quality + /audit + /commit + /progress. /clear между фазами.
