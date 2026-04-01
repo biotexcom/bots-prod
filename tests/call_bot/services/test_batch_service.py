@@ -119,7 +119,8 @@ class TestGetBatch:
 
 
 class TestCalcStartPosition:
-    async def test_first_manager_starts_at_zero(self) -> None:
+    async def test_first_manager_starts_before_first_contact(self) -> None:
+        """First manager (index=0) gets offset 0 — returns start_id - 1 = 0."""
         reader = AsyncMock()
         reader.count_all.return_value = 1000
         reader.get_id_at_offset.return_value = 1
@@ -128,9 +129,10 @@ class TestCalcStartPosition:
         result = await service.calc_start_position(manager_index=0, manager_count=3)
 
         reader.get_id_at_offset.assert_awaited_once_with(0)
-        assert result == 1
+        assert result == 0
 
-    async def test_second_manager_starts_at_third(self) -> None:
+    async def test_second_manager_starts_before_third_hundred(self) -> None:
+        """Second manager (index=1) of 3 gets offset 300 — returns start_id - 1 = 300."""
         reader = AsyncMock()
         reader.count_all.return_value = 900
         reader.get_id_at_offset.return_value = 301
@@ -139,7 +141,7 @@ class TestCalcStartPosition:
         result = await service.calc_start_position(manager_index=1, manager_count=3)
 
         reader.get_id_at_offset.assert_awaited_once_with(300)
-        assert result == 301
+        assert result == 300
 
     async def test_returns_zero_when_no_contacts(self) -> None:
         reader = AsyncMock()
@@ -158,8 +160,8 @@ class TestCalcStartPosition:
 
         assert result == 0
 
-    async def test_last_manager_gets_correct_offset(self) -> None:
-        """Third manager (index=2) of 3 gets offset at 2/3 of total."""
+    async def test_last_manager_starts_before_correct_offset(self) -> None:
+        """Third manager (index=2) of 3 gets offset at 2/3 of total — returns start_id - 1."""
         reader = AsyncMock()
         reader.count_all.return_value = 900
         reader.get_id_at_offset.return_value = 601
@@ -168,10 +170,10 @@ class TestCalcStartPosition:
         result = await service.calc_start_position(manager_index=2, manager_count=3)
 
         reader.get_id_at_offset.assert_awaited_once_with(600)
-        assert result == 601
+        assert result == 600
 
-    async def test_single_manager_starts_at_zero(self) -> None:
-        """One manager gets offset 0 (total // 1 * 0 = 0)."""
+    async def test_single_manager_starts_before_first_contact(self) -> None:
+        """One manager gets offset 0 (total // 1 * 0 = 0) — returns start_id - 1 = 0."""
         reader = AsyncMock()
         reader.count_all.return_value = 500
         reader.get_id_at_offset.return_value = 1
@@ -180,7 +182,7 @@ class TestCalcStartPosition:
         result = await service.calc_start_position(manager_index=0, manager_count=1)
 
         reader.get_id_at_offset.assert_awaited_once_with(0)
-        assert result == 1
+        assert result == 0
 
     async def test_no_managers_skips_db_calls(self) -> None:
         """manager_count=0 returns early without any DB calls."""

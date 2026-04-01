@@ -77,7 +77,11 @@ class BatchService:
         manager_index: int,
         manager_count: int,
     ) -> int:
-        """Calculate starting contact_id for trainee spread."""
+        """Calculate starting contact_id for trainee spread.
+
+        Returns start_id - 1 so that assign_batch(WHERE id > start_id)
+        includes the contact at the computed offset.
+        """
         if manager_count == 0:
             return 0
         total = await self._reader.count_all()
@@ -85,13 +89,14 @@ class BatchService:
             return 0
         offset = (total // manager_count) * manager_index
         start_id = await self._reader.get_id_at_offset(offset)
+        result = max(0, start_id - 1)
         logger.info(
             "start_position_calculated",
             manager_index=manager_index,
             manager_count=manager_count,
-            start_id=start_id,
+            start_id=result,
         )
-        return start_id
+        return result
 
     async def reconcile_and_release(self, telegram_id: int) -> int:
         """Check Redis for results of assigned contacts, mark called, release rest.
