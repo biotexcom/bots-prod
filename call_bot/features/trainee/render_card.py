@@ -217,6 +217,7 @@ async def _edit_or_send(
             chat_id=telegram_id,
             message_id=msg_id,
             reply_markup=kb,
+            parse_mode="HTML",
         )
         return
     except TelegramBadRequest as e:
@@ -226,7 +227,9 @@ async def _edit_or_send(
     except TelegramNotFound:
         logger.warning("message_not_found_sending_new", telegram_id=telegram_id)
 
-    new_msg = await bot.send_message(telegram_id, text, reply_markup=kb)
+    new_msg = await bot.send_message(
+        telegram_id, text, reply_markup=kb, parse_mode="HTML",
+    )
     await session.save_msg_id(telegram_id, new_msg.message_id)
     await session.track_msg_id(telegram_id, new_msg.message_id)
 
