@@ -54,8 +54,10 @@ Phase 69 (Chat cleanup + Redis lifecycle) complete. Commits: 37d35bd..b264451. P
 Phase 70 (Google Sheets Bugfix + UX) complete. Commits: 1f26528..b6bef5f. Plan: `docs/plans/2026-04-02-phase70-sheets-bugfix-ux.md`.
 Phase 71 (Card UX — section headers, button renames, load_batch, /start full onboarding, refresh cooldown 5s) complete. Commits: c2e65f3..c7907d1.
 Phase 72 (Unitalk Webhook Lifecycle + Potential Sheet) complete. Commits: 68dff5c..d81eeb7. Plan: `docs/plans/2026-04-02-phase72-webhook-lifecycle-sheets.md`. Manual step remaining: configure CALL_START/TRANSFER/ANSWER webhooks in Unitalk panel.
-### Phase 73: Кнопка «Перезвонить» после определённых disposition
-После некоторых disposition (not_talked, no_audio, busy, phone_off, unavailable) — на карточке появляется кнопка "📞 Перезвонить" рядом с "◀️ К списку". Девушка может сразу перезвонить не возвращаясь в список. Для disposition rejected, wrong_gender, not_exists, wrong_number, wants_program, thinking — кнопка НЕ появляется (контакт закрыт или удалён).
+### Phase 73: last_call_cause + Кнопка «Перезвонить»
+1. **Добавить `last_call_cause` в БД** — колонка `integer` в `call_bot.contacts` и `call_bot.contacts_trash`. При `mark_called` сохранять cause рядом со state. При `move_to_trash` копировать `last_call_status` + `last_call_cause` в trash. Цель: через 2 недели сделать SQL-аналитику state+cause vs disposition и понять что можно автоматизировать
+2. **Кнопка «Перезвонить»** — после disposition (not_talked, no_audio, busy, phone_off, unavailable) на карточке появляется кнопка "📞 Перезвонить" рядом с "◀️ К списку". Девушка может сразу перезвонить не возвращаясь в список. Для disposition rejected, wrong_gender, not_exists, wrong_number, wants_program, thinking — кнопка НЕ появляется (контакт закрыт или удалён)
+Rules to update: `database.md` (новая колонка), `project-structure.md` (модели), `handlers.md` (кнопка перезвонить)
 ## visa_bot — phases
 Спеки: `docs/visa/`. Архитектура: `docs/visa/architecture.md`. БД: `docs/visa/database.md`.
 Каждая фаза: plan + TDD + /lint + /test + /test-quality + /audit + /commit + /progress. /clear между фазами.
