@@ -38,7 +38,7 @@ Read each in full. Then re-check the plan: report issues found, fix the plan, th
 - One phase = plan + review + implement in same session (1M context fits all)
 - Plan checklist BEFORE writing plan (see above)
 - Plan review AFTER writing plan, BEFORE implementation (see above)
-- **Post-implementation full cycle (MANDATORY, always last step after plan execution):** /lint → /test → /test-quality → /audit → /commit → /progress. Skipping is **not allowed**. Changing the order is **not allowed**
+- **Post-implementation full cycle (MANDATORY, always last step after plan execution):** /lint → /test → /test-quality → /audit → /pr-review-toolkit:review-pr → /commit → /progress. Skipping is **not allowed**. Changing the order is **not allowed**
 - /clear between phases — previous phase context is noise for the next one
 ## Completed Phase Cleanup
 After a phase is done and committed: delete its description from this file. Keep only one-line reference with commit hash. Full details live in PROGRESS.md and `docs/plans/`.

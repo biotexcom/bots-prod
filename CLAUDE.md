@@ -26,8 +26,9 @@ See `development-plan.md` for full checklist. Read ALL global skills in full (no
 2. `/test` — write tests, run them, fix failures
 3. `/test-quality` — hypothesis + manual mutation analysis, verify test quality
 4. `/audit` — audit: complexity, dead code, security, typing, error handling
-5. `/commit` — commit the result
-6. `/progress` — update PROGRESS.md
+5. `/pr-review-toolkit:review-pr` — multi-agent diff review (bugs, types, tests, simplifications)
+6. `/commit` — commit the result
+7. `/progress` — update PROGRESS.md
 
 Skipping steps is **not allowed**. Changing the order is **not allowed**.
 
