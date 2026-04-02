@@ -217,11 +217,11 @@ class ContactCardTemplates:
 
     @staticmethod
     def section_call_result() -> str:
-        return _t(ru="📞 Результат звонка:", uz="📞 Qo'ng'iroq natijasi:")
+        return _t(ru="<b>Результат звонка:</b>", uz="<b>Qo'ng'iroq natijasi:</b>")
 
     @staticmethod
     def section_your_choice() -> str:
-        return _t(ru="📋 Ваш выбор:", uz="📋 Sizning tanlovingiz:")
+        return _t(ru="<b>Выбранный статус:</b>", uz="<b>Tanlangan holat:</b>")
 
 
 _CALL_ERROR_MAP: dict[str, Callable[[], str]] = {
