@@ -18,9 +18,12 @@ from call_bot.models.contact import Contact
 from libs.config import Settings
 from libs.google_sheets import GoogleSheetsClient
 from libs.google_sheets.call_report import (
+    POTENTIAL_SHEET_TITLE,
     RESULTS_SHEET_TITLE,
+    build_potential_row,
     build_row,
     headers,
+    potential_headers,
     spreadsheet_title,
 )
 from libs.repositories.protocols import ManagerAuthChecker, ManagerSpreadsheetWriter
@@ -30,6 +33,7 @@ logger = structlog.get_logger(__name__)
 _pending: set[asyncio.Task[None]] = set()
 _creation_locks: dict[int, asyncio.Lock] = {}
 _SHEETS_RETRY_ON = (ConnectionError, TimeoutError, gspread.exceptions.APIError)
+_POTENTIAL_DISPOSITIONS: frozenset[str] = frozenset({"wants_program", "thinking"})
 
 
 class SheetsReportService:
@@ -98,6 +102,26 @@ class SheetsReportService:
             unitalk_text=unitalk_text,
         )
 
+        # Build potential row if disposition qualifies
+        p_row: list[str] | None = None
+        if disposition in _POTENTIAL_DISPOSITIONS:
+            p_row = build_potential_row(
+                phone=contact.phone,
+                name=contact.name,
+                city=contact.city,
+                age=contact.age,
+                height=contact.height,
+                weight=contact.weight,
+                children_count=contact.children_count,
+                cesarean_count=(
+                    str(contact.cesarean_count.value)
+                    if contact.cesarean_count
+                    else None
+                ),
+                blood_type=contact.blood_type,
+                disposition_text=disposition_text,
+            )
+
         sid = manager.spreadsheet_id
 
         if not sid:
@@ -107,10 +131,13 @@ class SheetsReportService:
                 email=manager.email,
                 manager_name=manager.name,
                 row=row,
+                potential_row=p_row,
                 notify=notify,
             )
         else:
             self._schedule_append(sid, contact.id, row)
+            if p_row:
+                self._schedule_potential_append(sid, contact.id, p_row)
 
     def _schedule_append(
         self, sid: str, contact_id: int, row: list[str],
@@ -127,6 +154,24 @@ class SheetsReportService:
         _pending.add(task)
         task.add_done_callback(_pending.discard)
 
+    def _schedule_potential_append(
+        self, sid: str, contact_id: int, row: list[str],
+    ) -> None:
+        """Fire-and-forget: ensure potential sheet exists + append row."""
+        sheets = self._sheets
+        p_hdr = potential_headers()
+
+        async def _task() -> None:
+            try:
+                await sheets.ensure_sheet(sid, POTENTIAL_SHEET_TITLE, p_hdr)
+                await sheets.append_to_sheet(sid, POTENTIAL_SHEET_TITLE, row)
+            except _SHEETS_RETRY_ON:
+                logger.exception("potential_append_failed", contact_id=contact_id)
+
+        task = asyncio.create_task(_task(), name=f"potential-{contact_id}")
+        _pending.add(task)
+        task.add_done_callback(_pending.discard)
+
     def _schedule_create_and_append(
         self,
         *,
@@ -135,6 +180,7 @@ class SheetsReportService:
         email: str,
         manager_name: str,
         row: list[str],
+        potential_row: list[str] | None,
         notify: Callable[[str], Awaitable[None]] | None,
     ) -> None:
         """Fire-and-forget: create spreadsheet -> share -> header -> append."""
@@ -146,6 +192,12 @@ class SheetsReportService:
         title = spreadsheet_title(manager_name)
         hdr = headers()
 
+        async def _append_potential(sid: str) -> None:
+            if potential_row:
+                p_hdr = potential_headers()
+                await sheets.ensure_sheet(sid, POTENTIAL_SHEET_TITLE, p_hdr)
+                await sheets.append_to_sheet(sid, POTENTIAL_SHEET_TITLE, potential_row)
+
         async def _task() -> None:
             lock = _creation_locks.setdefault(telegram_id, asyncio.Lock())
             async with lock:
@@ -154,6 +206,7 @@ class SheetsReportService:
                     fresh = await mgr_reader.get_by_telegram_id(telegram_id)
                     if fresh and fresh.spreadsheet_id:
                         await sheets.append_row(fresh.spreadsheet_id, row)
+                        await _append_potential(fresh.spreadsheet_id)
                         return
 
                     new_sid = await sheets.create_spreadsheet(
@@ -170,6 +223,7 @@ class SheetsReportService:
                         await sheets.share(new_sid, owner_email, "reader")
                     await sheets.setup_header(new_sid, hdr, sheet_title=RESULTS_SHEET_TITLE)
                     await sheets.append_row(new_sid, row)
+                    await _append_potential(new_sid)
 
                     if notify:
                         try:

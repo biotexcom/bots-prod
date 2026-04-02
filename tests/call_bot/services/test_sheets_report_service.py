@@ -352,3 +352,108 @@ class TestSheetsReportServiceReport:
         assert "header" in call_order
         assert "append" in call_order
         assert call_order.index("header") < call_order.index("append")
+
+
+class TestPotentialSheet:
+    async def test_wants_program_appends_to_potential(
+        self, service, mock_deps, contact, call_state, settings,
+    ):
+        """wants_program disposition -> row appended to 'Потенциальные' sheet."""
+        manager = AsyncMock()
+        manager.email = "trainee@test.com"
+        manager.name = "Trainee"
+        manager.spreadsheet_id = "existing_id"
+        manager.id = 5
+        mock_deps.manager_reader.get_by_telegram_id.return_value = manager
+
+        await service.report(123, contact, call_state, "wants_program")
+        await asyncio.gather(
+            *asyncio.all_tasks() - {asyncio.current_task()},
+            return_exceptions=True,
+        )
+
+        mock_deps.sheets.append_row.assert_awaited_once()
+        mock_deps.sheets.ensure_sheet.assert_awaited_once()
+        mock_deps.sheets.append_to_sheet.assert_awaited_once()
+        assert mock_deps.sheets.append_to_sheet.call_args.args[0] == "existing_id"
+
+    async def test_thinking_appends_to_potential(
+        self, service, mock_deps, contact, call_state, settings,
+    ):
+        manager = AsyncMock()
+        manager.email = "trainee@test.com"
+        manager.name = "Trainee"
+        manager.spreadsheet_id = "existing_id"
+        manager.id = 5
+        mock_deps.manager_reader.get_by_telegram_id.return_value = manager
+
+        await service.report(123, contact, call_state, "thinking")
+        await asyncio.gather(
+            *asyncio.all_tasks() - {asyncio.current_task()},
+            return_exceptions=True,
+        )
+
+        mock_deps.sheets.ensure_sheet.assert_awaited_once()
+        mock_deps.sheets.append_to_sheet.assert_awaited_once()
+
+    async def test_rejected_skips_potential(
+        self, service, mock_deps, contact, call_state, settings,
+    ):
+        manager = AsyncMock()
+        manager.email = "trainee@test.com"
+        manager.name = "Trainee"
+        manager.spreadsheet_id = "existing_id"
+        manager.id = 5
+        mock_deps.manager_reader.get_by_telegram_id.return_value = manager
+
+        await service.report(123, contact, call_state, "rejected")
+        await asyncio.gather(
+            *asyncio.all_tasks() - {asyncio.current_task()},
+            return_exceptions=True,
+        )
+
+        mock_deps.sheets.append_row.assert_awaited_once()
+        mock_deps.sheets.ensure_sheet.assert_not_awaited()
+        mock_deps.sheets.append_to_sheet.assert_not_awaited()
+
+    async def test_first_disposition_potential_created_with_spreadsheet(
+        self, service, mock_deps, contact, call_state, settings,
+    ):
+        manager = AsyncMock()
+        manager.email = "trainee@test.com"
+        manager.name = "Trainee"
+        manager.spreadsheet_id = None
+        manager.id = 5
+        mock_deps.manager_reader.get_by_telegram_id.side_effect = [manager, manager]
+        mock_deps.sheets.create_spreadsheet.return_value = "sheet_new"
+
+        await service.report(123, contact, call_state, "wants_program")
+        await asyncio.gather(
+            *asyncio.all_tasks() - {asyncio.current_task()},
+            return_exceptions=True,
+        )
+
+        mock_deps.sheets.create_spreadsheet.assert_awaited_once()
+        mock_deps.sheets.setup_header.assert_awaited_once()
+        mock_deps.sheets.append_row.assert_awaited_once()
+        mock_deps.sheets.ensure_sheet.assert_awaited_once()
+        mock_deps.sheets.append_to_sheet.assert_awaited_once()
+
+    async def test_potential_row_has_12_columns(
+        self, service, mock_deps, contact, call_state, settings,
+    ):
+        manager = AsyncMock()
+        manager.email = "trainee@test.com"
+        manager.name = "Trainee"
+        manager.spreadsheet_id = "existing_id"
+        manager.id = 5
+        mock_deps.manager_reader.get_by_telegram_id.return_value = manager
+
+        await service.report(123, contact, call_state, "wants_program")
+        await asyncio.gather(
+            *asyncio.all_tasks() - {asyncio.current_task()},
+            return_exceptions=True,
+        )
+
+        potential_row = mock_deps.sheets.append_to_sheet.call_args.args[2]
+        assert len(potential_row) == 12
