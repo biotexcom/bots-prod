@@ -43,7 +43,7 @@ libs/
   google_sheets/                   # Google Sheets integration
     __init__.py                    # Re-export GoogleSheetsClient
     client.py                      # GoogleSheetsClient — gspread + asyncio.to_thread, stamina retry. APP scope
-    call_report.py                 # build_row(), headers(), spreadsheet_title() — 15-column row builder from primitives
+    call_report.py                 # build_row(), build_potential_row(), headers(), potential_headers(), RESULTS_SHEET_TITLE, POTENTIAL_SHEET_TITLE
   providers/
     __init__.py                    # get_libs_providers() → [InfraProvider, ManagerProvider, OcrInfraProvider, GoogleSheetsProvider]
     infra.py                       # InfraProvider (APP: Settings, Supabase AsyncClient, Bot, Redis)
@@ -157,8 +157,8 @@ call_bot/
   api/
     __init__.py
     routes/
-      __init__.py
-      unitalk.py                 # POST /webhook/unitalk — CALL_END handler (DishkaRoute, _verify_secret, _parse_meta)
+      __init__.py              # POST /webhook/unitalk — dispatch by event, _verify_secret, lifecycle logging
+      call_end.py              # handle_call_end() — CALL_END business logic (_parse_meta, _KNOWN_COMBOS)
 visa_bot/
   __init__.py                        # Package marker
   errors.py                          # VisaBotError = BaseAppError alias + GirlNotFoundError + PassportNotFoundError

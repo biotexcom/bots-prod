@@ -82,7 +82,35 @@
 4. Error в топик менеджеру
 5. Disposition применён, в таблицу не записано
 
+## Sheet1 переименован
+При создании таблицы, Sheet1 → "Результаты" через `update_title()` в `setup_header()`.
+
+## Второй лист "Потенциальные"
+Создаётся автоматически при первом disposition `wants_program` или `thinking`.
+
+### Колонки (12)
+
+| # | RU | UZ | Источник |
+|---|----|----|----------|
+| 1 | Дата | Sana | момент disposition |
+| 2 | Время | Vaqt | момент disposition |
+| 3 | Телефон | Telefon | контакт |
+| 4 | Имя | Ism | контакт |
+| 5 | Город | Shahar | контакт |
+| 6 | Возраст | Yosh | контакт |
+| 7 | Рост | Bo'y | контакт |
+| 8 | Вес | Vazn | контакт |
+| 9 | Дети | Bolalar | контакт |
+| 10 | Кесарево | Kesarevo | контакт |
+| 11 | Группа крови | Qon guruhi | контакт |
+| 12 | Решение | Qaror | текст disposition |
+
+### Какие disposition записываются
+- `wants_program` (🟢 Хочет в программу)
+- `thinking` (💬 Интересно, думает)
+Остальные — только в основной лист "Результаты".
+
 ## Настройки
-- `CALL__GOOGLE_CREDENTIALS_PATH` — путь к service account JSON
-- `CALL__SHEETS_MANAGER_EMAIL` — email менеджера (reader на все таблицы)
+- `GOOGLE_OAUTH_CREDENTIALS_PATH` — путь к OAuth credentials JSON
+- `SHEETS_MANAGER_EMAIL` — email менеджера (reader на все таблицы)
 - `public.managers.spreadsheet_id` — Google Sheets ID таблицы девушки (создаётся автоматически)

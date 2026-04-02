@@ -16,10 +16,18 @@ Returns call history. Used by refresh button (🔄) as webhook fallback.
 - Response: `{"count": N, "calls": [...], "warning": null}`. Empty: `{"count": 0, "calls": [], "warning": null}` — confirmed by testing
 - `meta` field: set in `directCall`, returned in webhook and history. **Not persisted between calls** — only within a single call (confirmed by Unitalk dev, 2026-03-24)
 - `id` (unique call identifier): created after call initiation, cannot be passed in directCall
-### POST webhook `CALL_END`
-Unitalk sends webhook when call ends. Primary delivery method.
-- Payload: `CallEndPayload` in `webhook/models.py`
+### POST webhook (all events)
+Single endpoint `POST /webhook/unitalk`, dispatch by `payload.event` in `call_bot/api/routes/__init__.py`.
+- Payload: `CallEndPayload` in `call_bot/models/unitalk.py` (shared model, `extra="allow"`)
 - Header: `X-Webhook-Secret` for verification
+- `CallData` has `extra="allow"` — unknown fields preserved in `model_dump()`
+#### Webhook events
+| Event | When | Handler |
+|-------|------|---------|
+| `CALL_END` | Call finished | `call_end.py` — store result, mark called, render card |
+| `CALL_START` | Call initiated | Logging only (`webhook_lifecycle` event) |
+| `CALL_TRANSFER` | Call transferred | Logging only |
+| `CALL_ANSWER` | Call answered | Logging only |
 ## Call states in `api/history/get`
 Tested 2026-03-08 with real API calls:
 
