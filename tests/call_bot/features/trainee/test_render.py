@@ -186,6 +186,7 @@ class TestFormatCardText:
 
     def test_disposition_selected_shows_section_headers(self) -> None:
         from call_bot.features.trainee.templates import ContactCardTemplates
+
         contact = _make_contact()
         state = ContactState(result=CallResult.BUSY, cause=17)
         _, flags = format_card_text(contact, state, disposition="busy")
@@ -193,17 +194,22 @@ class TestFormatCardText:
         assert flags.selected_disposition is not None
         assert flags.result_text is not None
         assert flags.result_text.startswith(ContactCardTemplates.section_call_result())
-        assert flags.selected_disposition.startswith(ContactCardTemplates.section_your_choice())
+        assert flags.selected_disposition.startswith(
+            ContactCardTemplates.section_your_choice()
+        )
 
     def test_no_headers_when_disposition_not_selected(self) -> None:
         from call_bot.features.trainee.templates import ContactCardTemplates
+
         contact = _make_contact()
         state = ContactState(result=CallResult.BUSY, cause=17)
         _, flags = format_card_text(contact, state)
         assert flags.has_result is True
         assert flags.show_disposition is True
         assert flags.result_text is not None
-        assert not flags.result_text.startswith(ContactCardTemplates.section_call_result())
+        assert not flags.result_text.startswith(
+            ContactCardTemplates.section_call_result()
+        )
 
 
 # --- build_card_keyboard ---
