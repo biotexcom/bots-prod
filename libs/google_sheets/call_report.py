@@ -5,8 +5,7 @@ No imports from call_bot/ — all text rendering done in handler.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
-
+from libs.common.timezone import now_kyiv
 from libs.i18n import _t
 
 
@@ -53,7 +52,7 @@ def build_row(
     unitalk_text: str,
 ) -> list[str]:
     """Build 15-column row from primitives. No call_bot imports."""
-    now = datetime.now(tz=UTC)
+    now = now_kyiv()
     return [
         now.strftime("%d.%m.%Y"),
         now.strftime("%H:%M"),
