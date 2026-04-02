@@ -52,10 +52,12 @@ class MockHolder:
         self.manager_auth.get_by_telegram_id.return_value = _make_manager()
         self.manager_role.get_active_by_role.return_value = [_make_manager()]
         self.batch_service.calc_start_position.return_value = 0
-        # Defaults: no active call, no batch, no msg_id
+        # Defaults: no active call, no batch, no msg_id, no tracked messages
         self.call_state.has_active_call.return_value = False
         self.session.get_batch.return_value = None
         self.session.get_msg_id.return_value = None
+        self.session.get_msg_ids.return_value = []
+        self.batch_service.resume_batch.return_value = None
 
 
 class _MockProvider(Provider):
@@ -140,14 +142,14 @@ class TestStartHandler:
             # Last message is the ready prompt with "Understood" button
             bot.assert_last_bot_message_has_button("Понятно")
 
-    async def test_start_resets_session_and_call_state(
+    async def test_start_resets_session_not_call_state(
         self,
         dp: Dispatcher,
         holder: MockHolder,
     ) -> None:
-        """/start calls session.reset_keep_cursor() and call_state.reset()."""
+        """/start calls session.reset_keep_cursor() but NOT call_state.reset()."""
         async with MockTelegramBot(dp) as bot:
             await bot.send_message("/start")
 
         holder.session.reset_keep_cursor.assert_awaited_once_with(DEFAULT_USER_ID)
-        holder.call_state.reset.assert_awaited_once_with(DEFAULT_USER_ID)
+        holder.call_state.reset.assert_not_awaited()

@@ -16,7 +16,8 @@ from libs.bot_info import setup_bot_info
 from libs.common.telegram_error_handler import setup_telegram_error_handler
 from libs.config import get_settings
 from libs.logging_config import setup_logging
-from libs.middleware import ThrottleMiddleware, get_global_middleware
+from libs.middleware import get_global_middleware
+from libs.middleware.dispatcher.throttle import ThrottleMiddleware
 from libs.providers import get_libs_providers
 from libs.templates.bot_description import BotDescriptionTemplates as t
 from visa_bot.features import auto_discover as discover_visa_features

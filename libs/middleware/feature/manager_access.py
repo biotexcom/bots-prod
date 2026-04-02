@@ -5,9 +5,9 @@
 - Wrong role      -> reply once (TTLCache 24h), then silent
 - Active manager  -> data[data_key], pass to handler
 
-Both Message and CallbackQuery use the same access path:
-denied cache -> allowed cache -> DB check -> deny/allow.
-Deactivated trainees cannot click buttons indefinitely.
+Message: denied cache -> allowed cache -> DB check -> deny/allow.
+CallbackQuery: denied cache only (no DB) -> pass through if not denied.
+Deactivation handler adds user to _denied directly via deny_user().
 """
 
 from collections.abc import Awaitable, Callable

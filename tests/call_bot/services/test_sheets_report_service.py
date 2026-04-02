@@ -256,3 +256,99 @@ class TestSheetsReportServiceReport:
 
         mock_deps.sheets.create_spreadsheet.assert_awaited_once()
         mock_deps.sheets.append_row.assert_not_awaited()
+
+    async def test_race_condition_recheck_uses_existing(
+        self, service, mock_deps, contact, call_state, settings,
+    ):
+        """If another task created the sheet while waiting for lock, just append."""
+        manager_no_sid = AsyncMock()
+        manager_no_sid.email = "trainee@test.com"
+        manager_no_sid.name = "Trainee"
+        manager_no_sid.spreadsheet_id = None
+        manager_no_sid.id = 5
+
+        manager_with_sid = AsyncMock()
+        manager_with_sid.email = "trainee@test.com"
+        manager_with_sid.spreadsheet_id = "already_created"
+        manager_with_sid.id = 5
+
+        mock_deps.manager_reader.get_by_telegram_id.side_effect = [
+            manager_no_sid,   # initial call in report()
+            manager_with_sid,  # re-check inside lock
+        ]
+
+        await service.report(123, contact, call_state, "wants_program")
+        await asyncio.gather(
+            *asyncio.all_tasks() - {asyncio.current_task()},
+            return_exceptions=True,
+        )
+
+        mock_deps.sheets.create_spreadsheet.assert_not_awaited()
+        mock_deps.sheets.append_row.assert_awaited_once_with(
+            "already_created", mock_deps.sheets.append_row.call_args.args[1],
+        )
+
+    async def test_no_owner_email_skips_owner_share(
+        self, service, mock_deps, contact, call_state,
+    ):
+        """When sheets_manager_email is empty, only share with trainee."""
+        settings_no_owner = AsyncMock()
+        settings_no_owner.sheets_folder_id = "folder_123"
+        settings_no_owner.sheets_manager_email = None
+
+        svc = SheetsReportService(
+            sheets=mock_deps.sheets,
+            manager_reader=mock_deps.manager_reader,
+            manager_writer=mock_deps.manager_writer,
+            settings=settings_no_owner,
+        )
+
+        manager = AsyncMock()
+        manager.email = "trainee@test.com"
+        manager.name = "Trainee"
+        manager.spreadsheet_id = None
+        manager.id = 5
+        mock_deps.manager_reader.get_by_telegram_id.side_effect = [manager, manager]
+        mock_deps.sheets.create_spreadsheet.return_value = "sheet_new"
+
+        await svc.report(123, contact, call_state, "wants_program")
+        await asyncio.gather(
+            *asyncio.all_tasks() - {asyncio.current_task()},
+            return_exceptions=True,
+        )
+
+        # Only one share call (trainee), not two
+        assert mock_deps.sheets.share.await_count == 1
+        mock_deps.sheets.share.assert_awaited_once_with(
+            "sheet_new", "trainee@test.com", "reader",
+        )
+
+    async def test_first_disposition_appends_row_after_header(
+        self, service, mock_deps, contact, call_state, settings,
+    ):
+        """First disposition: append_row must be called after header setup."""
+        manager = AsyncMock()
+        manager.email = "trainee@test.com"
+        manager.name = "Trainee"
+        manager.spreadsheet_id = None
+        manager.id = 5
+        mock_deps.manager_reader.get_by_telegram_id.side_effect = [manager, manager]
+        mock_deps.sheets.create_spreadsheet.return_value = "sheet_abc"
+
+        call_order: list[str] = []
+        mock_deps.sheets.setup_header.side_effect = (
+            lambda *a, **kw: call_order.append("header")
+        )
+        mock_deps.sheets.append_row.side_effect = (
+            lambda *a, **kw: call_order.append("append")
+        )
+
+        await service.report(123, contact, call_state, "wants_program")
+        await asyncio.gather(
+            *asyncio.all_tasks() - {asyncio.current_task()},
+            return_exceptions=True,
+        )
+
+        assert "header" in call_order
+        assert "append" in call_order
+        assert call_order.index("header") < call_order.index("append")

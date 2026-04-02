@@ -1,13 +1,12 @@
-"""Tests for provide_menu crash resilience — bot must not crash when topic is unreachable."""
+"""provide_menu crash resilience — bot must not crash when topic is unreachable."""
 
 from unittest.mock import AsyncMock, MagicMock
 
-import pytest
 from aiogram import Dispatcher, Router
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import InlineKeyboardMarkup
-from dishka import Provider, Scope, make_async_container, provide
+from dishka import AsyncContainer, Provider, Scope, make_async_container, provide
 from redis.asyncio import Redis
 
 from libs.common.provide_menu import register_menu_hooks
@@ -20,7 +19,7 @@ class _FakeRedisProvider(Provider):
 
     @provide(scope=Scope.APP)
     def get_redis(self) -> Redis:
-        return self._redis  # type: ignore[return-value]
+        return self._redis
 
 
 def _make_fake_redis(get_returns: str | None = None) -> AsyncMock:
@@ -42,8 +41,9 @@ def _menu_kwargs() -> dict[str, object]:
 
 
 def _make_dp_with_redis(
-    router: Router, fake_redis: AsyncMock,
-) -> tuple[Dispatcher, object]:
+    router: Router,
+    fake_redis: AsyncMock,
+) -> tuple[Dispatcher, AsyncContainer]:
     container = make_async_container(_FakeRedisProvider(fake_redis))
     dp = Dispatcher(storage=MemoryStorage())
     dp.include_router(router)
@@ -73,7 +73,7 @@ class TestStartupCrashResilience:
         bot.send_message.assert_awaited_once()
         # Redis.set must NOT be called since send_message failed
         fake_redis.set.assert_not_awaited()
-        await container.close()  # type: ignore[union-attr]
+        await container.close()
 
     async def test_startup_does_not_crash_when_redis_get_raises(self) -> None:
         """Bot must not crash when Redis is temporarily unavailable on startup."""
@@ -89,7 +89,7 @@ class TestStartupCrashResilience:
         await dp.emit_startup(bot=bot, dispatcher=dp)
 
         bot.send_message.assert_not_awaited()
-        await container.close()  # type: ignore[union-attr]
+        await container.close()
 
     async def test_startup_continues_normally_after_resilience_path(self) -> None:
         """Normal startup still works correctly (regression check)."""
@@ -105,4 +105,4 @@ class TestStartupCrashResilience:
 
         bot.send_message.assert_awaited_once()
         fake_redis.set.assert_awaited_once_with("menu:test_resilience", "77")
-        await container.close()  # type: ignore[union-attr]
+        await container.close()
