@@ -215,6 +215,14 @@ class ContactCardTemplates:
             uz="⚠️ Telefoniya xatosi, bir daqiqadan so'ng urinib ko'ring",
         )
 
+    @staticmethod
+    def section_call_result() -> str:
+        return _t(ru="📞 Результат звонка:", uz="📞 Qo'ng'iroq natijasi:")
+
+    @staticmethod
+    def section_your_choice() -> str:
+        return _t(ru="📋 Ваш выбор:", uz="📋 Sizning tanlovingiz:")
+
 
 _CALL_ERROR_MAP: dict[str, Callable[[], str]] = {
     "sip_not_found": ContactCardTemplates.call_error_no_sip,

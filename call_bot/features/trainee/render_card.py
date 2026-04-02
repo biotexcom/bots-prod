@@ -66,10 +66,12 @@ def format_card_text(
 
         # Disposition already selected -> show selected + back
         if disposition is not None:
+            header_result = ContactCardTemplates.section_call_result()
+            header_choice = ContactCardTemplates.section_your_choice()
             return card_text, CardFlags(
                 has_result=True,
-                result_text=result_text,
-                selected_disposition=DispositionTemplates.selected_text(disposition),
+                result_text=f"{header_result}\n{result_text}",
+                selected_disposition=f"{header_choice}\n{DispositionTemplates.selected_text(disposition)}",
                 show_back=True,
             )
 
