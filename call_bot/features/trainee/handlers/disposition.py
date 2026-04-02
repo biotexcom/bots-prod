@@ -99,11 +99,8 @@ def create_disposition_router() -> Router:
             )
             logger.error("sheets_no_email", telegram_id=telegram_id)
 
-        try:
-            fresh_data = await card_fetcher.get_card_data(telegram_id, contact_id)
-        except ContactNotFoundError:
-            patched_contact = replace(data.contact, disposition=disposition)
-            fresh_data = replace(data, contact=patched_contact)
+        patched_contact = replace(data.contact, disposition=disposition)
+        fresh_data = replace(data, contact=patched_contact)
 
         await render_card(callback.bot, telegram_id, fresh_data, trainee_session)
         await callback.answer()

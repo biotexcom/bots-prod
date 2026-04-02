@@ -157,7 +157,7 @@ class SheetsReportService:
                         spreadsheet_id=new_sid,
                     )
                     await sheets.share(new_sid, email, "reader")
-                    if owner_email:
+                    if owner_email and owner_email != email:
                         await sheets.share(new_sid, owner_email, "reader")
                     await sheets.setup_header(new_sid, hdr)
                     await sheets.append_row(new_sid, row)
