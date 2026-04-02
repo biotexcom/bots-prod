@@ -8,6 +8,7 @@ from call_bot.features.trainee.render_card import (
     build_disposition_keyboard,
     format_card_text,
 )
+from call_bot.features.trainee.templates import DispositionTemplates
 from call_bot.models.call_state import ContactState
 from call_bot.models.contact import Contact
 from call_bot.models.enums import CallError, CallResult
@@ -157,3 +158,20 @@ class TestIsProcessedDisposition:
         """No result -> not processed."""
         state = ContactState()
         assert not _is_processed(state)
+
+
+# --- DispositionTemplates button texts ---
+
+
+class TestDispositionTexts:
+    def test_phone_off_says_abonent(self) -> None:
+        text = DispositionTemplates.btn_phone_off()
+        assert "Абонент" in text or "Abonent" in text
+
+    def test_unavailable_says_abonent(self) -> None:
+        text = DispositionTemplates.btn_unavailable()
+        assert "Абонент" in text or "Abonent" in text
+
+    def test_blocked_says_nomer(self) -> None:
+        text = DispositionTemplates.btn_blocked()
+        assert "Номер" in text or "Raqam" in text

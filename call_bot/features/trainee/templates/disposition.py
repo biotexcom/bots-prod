@@ -48,15 +48,15 @@ class DispositionTemplates:
 
     @staticmethod
     def btn_phone_off() -> str:
-        return _t(ru="📴 Выключен / вне зоны", uz="📴 O'chirilgan / zona tashqarisida")
+        return _t(ru="📴 Абонент выключен", uz="📴 Abonent o'chirilgan")
 
     @staticmethod
     def btn_unavailable() -> str:
-        return _t(ru="⏳ Временно недоступен", uz="⏳ Vaqtincha mavjud emas")
+        return _t(ru="⏳ Абонент недоступен", uz="⏳ Abonent mavjud emas")
 
     @staticmethod
     def btn_blocked() -> str:
-        return _t(ru="🔒 Заблокирован", uz="🔒 Bloklangan")
+        return _t(ru="🔒 Номер заблокирован", uz="🔒 Raqam bloklangan")
 
     @staticmethod
     def btn_not_exists() -> str:
