@@ -67,6 +67,11 @@ async def handle_call_end(
     # 1. Ignore non-CALL_END events
     logger.info("webhook_received", webhook_event=payload.event)
     if payload.event != "CALL_END":
+        logger.info(
+            "webhook_lifecycle",
+            webhook_event=payload.event,
+            **payload.call.model_dump(by_alias=True),
+        )
         return Response(status_code=200)
 
     # 2. Guard against null meta/state (Unitalk sends null for some events)
