@@ -11,13 +11,11 @@ Phase tracker: `.claude/rules/development-plan.md`.
 Implementation plans: `docs/plans/YYYY-MM-DD-<feature-name>.md` — write before each phase.
 
 ## Development workflow (MANDATORY)
-1. **Brainstorm** — when user asks about architecture, new features, or "how to do X": invoke `superpowers:brainstorming` BEFORE answering. Discuss variants, choose approach
-2. **Plan** — invoke `superpowers:writing-plans` to create implementation plan with TDD steps, code review via `superpowers:code-reviewer` agent
-3. **Execute** — invoke `superpowers:executing-plans` or `superpowers:subagent-driven-development`. For new code: use `superpowers:test-driven-development` (test first → fail → implement → pass)
-4. **Verify** — `/lint` → `/test` → `/commit` → `/progress`
-
-## Plan quality checklist (MANDATORY before writing code)
-See `development-plan.md` for full checklist. Read ALL global skills in full (not summaries) before writing the plan. After writing — review plan against remaining skills. 1M context fits everything.
+1. **Brainstorm** — `superpowers:brainstorming` when task is unclear or involves architecture
+2. **Plan** — `superpowers:writing-plans` for implementation plan with TDD steps
+3. **Review plan** — read global skills one by one, check plan against each (see `development-plan.md` section 2)
+4. **Execute** — ALWAYS `superpowers:subagent-driven-development` (one subagent per task, two-stage review)
+5. **Post-work** — mandatory sequence below (section "Post-work command sequence")
 
 ## Post-work command sequence
 
@@ -41,12 +39,6 @@ Skipping steps is **not allowed**. Changing the order is **not allowed**.
 - `/patterns` — design pattern anti-patterns: God classes, unnecessary abstractions, SOLID violations
 - `/idioms` — Python idioms: non-idiomatic code, anti-patterns, missing modern Python 3.13+ features
 - `/mock-sync` — verify mock_server matches current aiogram + Telegram Bot API, fix gaps, write tests
-
-## Upcoming priorities (delete after implementation)
- 5. Воронка
-  - Три статуса: cold → potential → in_program
-  - Менеджер может перевести контакт в "потенциальные" — закрепляется за ним
-  - "В программе" — конечная стадия
 
 ## Parallel test execution (pytest-xdist)
 Tests run in parallel via `pytest-xdist` (`-n auto --dist loadgroup` in pyproject.toml).
