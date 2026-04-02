@@ -53,7 +53,7 @@ Completed: Phases 17–72. See `git log --oneline` + `docs/plans/` + `PROGRESS.m
 2. **Call button after disposition** — same `📞 Позвонить` button as first call, shown next to `◀️ К списку` after disposition:
    - Show: `not_talked`, `no_audio`, `no_answer`, `busy`
    - Hide: `phone_off`, `unavailable`, `blocked`, `rejected`, `wrong_gender`, `not_exists`, `wrong_number`, `wants_program`, `thinking`
-3. **FAIL/41 fix** — remove `("FAIL", 41)` from `_NO_CALL_COMBOS`. Text: `❌ Неверный номер` → `⚠️ Временный сбой сети`. Call button visible. FAIL/1 unchanged (dead number, button hidden)
+3. **FAIL/41 text fix** — separate text for FAIL/41: `📵 Звонок оборвался` (currently shows same `❌ Неверный номер` as FAIL/1). FAIL/1 text unchanged. Call button behavior unchanged for now — wait for data from `last_call_cause`
 Rules to update: `database.md`, `project-structure.md`, `handlers.md`, `sip-cause-codes.md`
 Specs to update:
 - `docs/call/trainee/call.md` — FAIL/41 separate text+button, call button after disposition table
