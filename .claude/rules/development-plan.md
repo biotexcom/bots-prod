@@ -59,6 +59,16 @@ Specs to update:
 - `docs/call/trainee/call.md` — FAIL/41 separate text+button, call button after disposition table
 - `docs/call/trainee/contact-funnel.md` — disposition table: add "call after" column, update FAIL/41 row
 - `docs/call/system/sip-cause-codes.md` — split FAIL/1 vs FAIL/41
+#### Phase 74: Card editing during CALL_ANSWER
+1. **CALL_ANSWER webhook handler** — when `CALL_ANSWER` arrives, update card: show `✏️ Редактировать` button. Parse meta (contact_id, telegram_id) same as CALL_END
+2. **Edit mode** — trainee taps ✏️ → card enters edit mode. Fields editable one by one: name, city, age, height, weight, children_count, cesarean_count, blood_type. Each field: show current value → trainee types new → save to DB → next field or done
+3. **CALL_END during edit** — if CALL_END arrives while editing: show call result status at bottom of card, but DO NOT show disposition buttons until edit is finished. Editing continues uninterrupted
+4. **Edit complete → disposition** — when trainee finishes editing (✅ Done or last field saved), disposition buttons appear (based on call result that arrived earlier)
+5. **Edit without CALL_ANSWER** — ✏️ button also available after disposition (for correcting data post-call). Not only during active call
+Rules to update: `handlers.md` (edit mode, CALL_ANSWER handler), `project-structure.md` (new files)
+Specs to update:
+- `docs/call/trainee/call.md` — CALL_ANSWER state, edit mode flow, CALL_END during edit
+- `docs/call/trainee/contact-funnel.md` — edit mode interaction with disposition
 ### visa_bot
 Completed: V1–V4a. See `docs/plans/` + `PROGRESS.md`.
 #### V4b: Girl duplicates
