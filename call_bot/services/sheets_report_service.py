@@ -6,6 +6,7 @@ import asyncio
 from collections.abc import Awaitable, Callable
 
 import gspread.exceptions
+import requests.exceptions
 import structlog
 
 from call_bot.errors import NoEmailError
@@ -32,7 +33,12 @@ logger = structlog.get_logger(__name__)
 
 _pending: set[asyncio.Task[None]] = set()
 _creation_locks: dict[int, asyncio.Lock] = {}
-_SHEETS_RETRY_ON = (ConnectionError, TimeoutError, gspread.exceptions.APIError)
+_SHEETS_RETRY_ON = (
+    ConnectionError,
+    TimeoutError,
+    gspread.exceptions.APIError,
+    requests.exceptions.ConnectionError,
+)
 _POTENTIAL_DISPOSITIONS: frozenset[str] = frozenset({"wants_program", "thinking"})
 
 

@@ -3,16 +3,23 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Awaitable, Callable
 
 import gspread
 import gspread.exceptions
+import requests.exceptions
 import stamina
 import structlog
 from gspread.utils import ValueInputOption
 
 logger = structlog.get_logger(__name__)
 
-_RETRY_ON = (ConnectionError, TimeoutError, gspread.exceptions.APIError)
+_RETRY_ON = (
+    ConnectionError,
+    TimeoutError,
+    gspread.exceptions.APIError,
+    requests.exceptions.ConnectionError,
+)
 
 
 class GoogleSheetsClient:
@@ -41,6 +48,18 @@ class GoogleSheetsClient:
             )
         return self._spreadsheets[spreadsheet_id]
 
+    async def _with_evict[T](
+        self,
+        spreadsheet_id: str,
+        fn: Callable[..., Awaitable[T]],
+    ) -> T:
+        """Run fn; on _RETRY_ON error evict cache so next retry loads fresh."""
+        try:
+            return await fn()
+        except _RETRY_ON:
+            self._spreadsheets.pop(spreadsheet_id, None)
+            raise
+
     @stamina.retry(on=_RETRY_ON, attempts=5, timeout=75)
     async def create_spreadsheet(
         self,
@@ -59,7 +78,16 @@ class GoogleSheetsClient:
     async def share(self, spreadsheet_id: str, email: str, role: str) -> None:
         """Share spreadsheet with email (reader/writer/owner)."""
         sh = await self._get_spreadsheet(spreadsheet_id)
-        await asyncio.to_thread(sh.share, email, perm_type="user", role=role)
+
+        async def _op() -> None:
+            await asyncio.to_thread(
+                sh.share,
+                email,
+                perm_type="user",
+                role=role,
+            )
+
+        await self._with_evict(spreadsheet_id, _op)
         logger.debug(
             "spreadsheet_shared",
             spreadsheet_id=spreadsheet_id,
@@ -86,7 +114,10 @@ class GoogleSheetsClient:
             worksheet.format("1:1", {"textFormat": {"bold": True}})
             worksheet.set_basic_filter()
 
-        await asyncio.to_thread(_setup, ws, headers, sheet_title)
+        await self._with_evict(
+            spreadsheet_id,
+            lambda: asyncio.to_thread(_setup, ws, headers, sheet_title),
+        )
         logger.debug("spreadsheet_header_setup", spreadsheet_id=spreadsheet_id)
 
     @stamina.retry(on=_RETRY_ON, attempts=5, timeout=75)
@@ -96,7 +127,7 @@ class GoogleSheetsClient:
         sheet_title: str,
         headers: list[str],
     ) -> None:
-        """Create a named sheet with headers if it doesn't exist. Domain-agnostic."""
+        """Create a named sheet with headers if it doesn't exist."""
         sh = await self._get_spreadsheet(spreadsheet_id)
 
         def _setup(title: str, hdr: list[str]) -> None:
@@ -113,7 +144,10 @@ class GoogleSheetsClient:
             ws.format("1:1", {"textFormat": {"bold": True}})
             ws.set_basic_filter()
 
-        await asyncio.to_thread(_setup, sheet_title, headers)
+        await self._with_evict(
+            spreadsheet_id,
+            lambda: asyncio.to_thread(_setup, sheet_title, headers),
+        )
         logger.debug(
             "sheet_ensured",
             spreadsheet_id=spreadsheet_id,
@@ -134,7 +168,10 @@ class GoogleSheetsClient:
             ws = sh.worksheet(title)
             ws.append_row(row, value_input_option=ValueInputOption.raw)
 
-        await asyncio.to_thread(_append, sheet_title)
+        await self._with_evict(
+            spreadsheet_id,
+            lambda: asyncio.to_thread(_append, sheet_title),
+        )
         logger.debug(
             "sheet_row_appended",
             spreadsheet_id=spreadsheet_id,
@@ -146,9 +183,12 @@ class GoogleSheetsClient:
         """Append data row to first sheet."""
         sh = await self._get_spreadsheet(spreadsheet_id)
         ws = sh.sheet1
-        await asyncio.to_thread(
-            ws.append_row,
-            row,
-            value_input_option=ValueInputOption.raw,
+        await self._with_evict(
+            spreadsheet_id,
+            lambda: asyncio.to_thread(
+                ws.append_row,
+                row,
+                value_input_option=ValueInputOption.raw,
+            ),
         )
         logger.debug("spreadsheet_row_appended", spreadsheet_id=spreadsheet_id)
