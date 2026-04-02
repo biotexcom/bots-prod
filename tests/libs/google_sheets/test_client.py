@@ -67,3 +67,79 @@ class TestGoogleSheetsClient:
         mock_sh.sheet1.append_row.assert_called_once()
         mock_sh.sheet1.freeze.assert_called_once_with(rows=1)
         mock_sh.sheet1.format.assert_called_once()
+
+    async def test_setup_header_renames_sheet(
+        self,
+        client: GoogleSheetsClient,
+        mock_gc: MagicMock,
+    ) -> None:
+        """setup_header renames the worksheet to the given title."""
+        mock_sh = MagicMock()
+        mock_gc.open_by_key.return_value = mock_sh
+        await client.setup_header("sheet_123", ["Col1", "Col2"], sheet_title="Результаты")
+        mock_sh.sheet1.update_title.assert_called_once_with("Результаты")
+
+    async def test_setup_header_no_rename_when_empty(
+        self,
+        client: GoogleSheetsClient,
+        mock_gc: MagicMock,
+    ) -> None:
+        """setup_header does NOT rename worksheet when sheet_title is empty (default)."""
+        mock_sh = MagicMock()
+        mock_gc.open_by_key.return_value = mock_sh
+        await client.setup_header("sheet_123", ["Col1", "Col2"])
+        mock_sh.sheet1.update_title.assert_not_called()
+
+
+class TestEnsureSheet:
+    async def test_ensure_sheet_creates_when_missing(
+        self,
+        client: GoogleSheetsClient,
+        mock_gc: MagicMock,
+    ) -> None:
+        mock_sh = MagicMock()
+        mock_gc.open_by_key.return_value = mock_sh
+        mock_ws_results = MagicMock()
+        mock_ws_results.title = "Результаты"
+        mock_sh.worksheets.return_value = [mock_ws_results]
+        mock_new_ws = MagicMock()
+        mock_sh.add_worksheet.return_value = mock_new_ws
+
+        await client.ensure_sheet("sheet_123", "Потенциальные", ["Col1", "Col2"])
+
+        mock_sh.add_worksheet.assert_called_once()
+        assert mock_sh.add_worksheet.call_args.kwargs["title"] == "Потенциальные"
+        mock_new_ws.append_row.assert_called_once()
+        mock_new_ws.freeze.assert_called_once_with(rows=1)
+
+    async def test_ensure_sheet_skips_when_exists(
+        self,
+        client: GoogleSheetsClient,
+        mock_gc: MagicMock,
+    ) -> None:
+        mock_sh = MagicMock()
+        mock_gc.open_by_key.return_value = mock_sh
+        mock_ws_results = MagicMock()
+        mock_ws_results.title = "Результаты"
+        mock_ws_potential = MagicMock()
+        mock_ws_potential.title = "Потенциальные"
+        mock_sh.worksheets.return_value = [mock_ws_results, mock_ws_potential]
+
+        await client.ensure_sheet("sheet_123", "Потенциальные", ["Col1", "Col2"])
+
+        mock_sh.add_worksheet.assert_not_called()
+
+    async def test_append_to_sheet_by_title(
+        self,
+        client: GoogleSheetsClient,
+        mock_gc: MagicMock,
+    ) -> None:
+        mock_sh = MagicMock()
+        mock_gc.open_by_key.return_value = mock_sh
+        mock_ws = MagicMock()
+        mock_sh.worksheet.return_value = mock_ws
+
+        await client.append_to_sheet("sheet_123", "Потенциальные", ["a", "b"])
+
+        mock_sh.worksheet.assert_called_once_with("Потенциальные")
+        mock_ws.append_row.assert_called_once()

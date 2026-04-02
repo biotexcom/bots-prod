@@ -17,7 +17,12 @@ from call_bot.models.call_state import ContactState
 from call_bot.models.contact import Contact
 from libs.config import Settings
 from libs.google_sheets import GoogleSheetsClient
-from libs.google_sheets.call_report import build_row, headers, spreadsheet_title
+from libs.google_sheets.call_report import (
+    RESULTS_SHEET_TITLE,
+    build_row,
+    headers,
+    spreadsheet_title,
+)
 from libs.repositories.protocols import ManagerAuthChecker, ManagerSpreadsheetWriter
 
 logger = structlog.get_logger(__name__)
@@ -163,7 +168,7 @@ class SheetsReportService:
                     await sheets.share(new_sid, email, "reader")
                     if owner_email and owner_email != email:
                         await sheets.share(new_sid, owner_email, "reader")
-                    await sheets.setup_header(new_sid, hdr)
+                    await sheets.setup_header(new_sid, hdr, sheet_title=RESULTS_SHEET_TITLE)
                     await sheets.append_row(new_sid, row)
 
                     if notify:

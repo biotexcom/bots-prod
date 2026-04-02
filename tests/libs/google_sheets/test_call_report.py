@@ -1,6 +1,14 @@
 """Tests for call_report row builder."""
 
-from libs.google_sheets.call_report import build_row, headers, spreadsheet_title
+from libs.google_sheets.call_report import (
+    POTENTIAL_SHEET_TITLE,
+    RESULTS_SHEET_TITLE,
+    build_potential_row,
+    build_row,
+    headers,
+    potential_headers,
+    spreadsheet_title,
+)
 
 
 class TestHeaders:
@@ -143,6 +151,120 @@ class TestBuildRow:
             seconds_talk=0,
             unitalk_code="NOANSWER:16",
             unitalk_text="test",
+        )
+        # Date: DD.MM.YYYY
+        assert len(row[0]) == 10
+        assert row[0][2] == "."
+        assert row[0][5] == "."
+        # Time: HH:MM
+        assert len(row[1]) == 5
+        assert row[1][2] == ":"
+
+
+class TestConstants:
+    def test_results_title(self) -> None:
+        assert RESULTS_SHEET_TITLE == "Результаты"
+
+    def test_potential_title(self) -> None:
+        assert POTENTIAL_SHEET_TITLE == "Потенциальные"
+
+
+class TestPotentialHeaders:
+    def test_returns_12_columns(self) -> None:
+        assert len(potential_headers()) == 12
+
+    def test_first_column_is_date(self) -> None:
+        h = potential_headers()
+        assert h[0] in ("Дата", "Sana")
+
+    def test_last_column_is_disposition(self) -> None:
+        h = potential_headers()
+        assert h[11] in ("Решение", "Qaror")
+
+    def test_no_unitalk_columns(self) -> None:
+        h = potential_headers()
+        assert len(h) == 12
+        for col in h:
+            assert "Unitalk" not in col
+            assert "Длительность" not in col
+            assert "Davomiylik" not in col
+
+
+class TestBuildPotentialRow:
+    def test_returns_12_elements(self) -> None:
+        row = build_potential_row(
+            phone="+998901234567",
+            name="Anna",
+            city="Tashkent",
+            age=28,
+            height=168,
+            weight=55,
+            children_count=1,
+            cesarean_count="0",
+            blood_type="II+",
+            disposition_text="🟢 Хочет в программу",
+        )
+        assert len(row) == 12
+
+    def test_phone_in_row(self) -> None:
+        row = build_potential_row(
+            phone="+998901234567",
+            name=None,
+            city=None,
+            age=None,
+            height=None,
+            weight=None,
+            children_count=None,
+            cesarean_count=None,
+            blood_type=None,
+            disposition_text="🟢 Хочет в программу",
+        )
+        assert row[2] == "+998901234567"
+
+    def test_disposition_is_last(self) -> None:
+        row = build_potential_row(
+            phone="+998901234567",
+            name=None,
+            city=None,
+            age=None,
+            height=None,
+            weight=None,
+            children_count=None,
+            cesarean_count=None,
+            blood_type=None,
+            disposition_text="🟢 Хочет в программу",
+        )
+        assert row[11] == "🟢 Хочет в программу"
+
+    def test_none_fields_become_empty(self) -> None:
+        row = build_potential_row(
+            phone="+998901234567",
+            name=None,
+            city=None,
+            age=None,
+            height=None,
+            weight=None,
+            children_count=None,
+            cesarean_count=None,
+            blood_type=None,
+            disposition_text="test",
+        )
+        assert row[3] == ""  # name
+        assert row[4] == ""  # city
+        assert row[10] == ""  # blood_type
+
+    def test_date_and_time_format(self) -> None:
+        row = build_potential_row(
+            phone="+998901234567",
+            name=None,
+            city=None,
+            age=None,
+            height=None,
+            weight=None,
+            children_count=None,
+            cesarean_count=None,
+            blood_type=None,
+            disposition_text="test",
         )
         # Date: DD.MM.YYYY
         assert len(row[0]) == 10

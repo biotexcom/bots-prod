@@ -68,19 +68,70 @@ class GoogleSheetsClient:
         )
 
     @stamina.retry(on=_RETRY_ON, attempts=5, timeout=75)
-    async def setup_header(self, spreadsheet_id: str, headers: list[str]) -> None:
-        """Write header row, freeze it, bold it, add filter. Single to_thread."""
+    async def setup_header(
+        self,
+        spreadsheet_id: str,
+        headers: list[str],
+        sheet_title: str = "",
+    ) -> None:
+        """Write header row, freeze it, bold it, add filter. Rename sheet if title given."""
         sh = await self._get_spreadsheet(spreadsheet_id)
         ws = sh.sheet1
 
-        def _setup(worksheet: gspread.Worksheet, hdr: list[str]) -> None:
+        def _setup(worksheet: gspread.Worksheet, hdr: list[str], title: str) -> None:
+            if title:
+                worksheet.update_title(title)
             worksheet.append_row(hdr, value_input_option=ValueInputOption.raw)
             worksheet.freeze(rows=1)
             worksheet.format("1:1", {"textFormat": {"bold": True}})
             worksheet.set_basic_filter()
 
-        await asyncio.to_thread(_setup, ws, headers)
+        await asyncio.to_thread(_setup, ws, headers, sheet_title)
         logger.debug("spreadsheet_header_setup", spreadsheet_id=spreadsheet_id)
+
+    @stamina.retry(on=_RETRY_ON, attempts=5, timeout=75)
+    async def ensure_sheet(
+        self,
+        spreadsheet_id: str,
+        sheet_title: str,
+        headers: list[str],
+    ) -> None:
+        """Create a named sheet with headers if it doesn't exist. Domain-agnostic."""
+        sh = await self._get_spreadsheet(spreadsheet_id)
+
+        def _setup(title: str, hdr: list[str]) -> None:
+            existing = [ws.title for ws in sh.worksheets()]
+            if title in existing:
+                return
+            ws = sh.add_worksheet(
+                title=title,
+                rows=100,
+                cols=len(hdr),
+            )
+            ws.append_row(hdr, value_input_option=ValueInputOption.raw)
+            ws.freeze(rows=1)
+            ws.format("1:1", {"textFormat": {"bold": True}})
+            ws.set_basic_filter()
+
+        await asyncio.to_thread(_setup, sheet_title, headers)
+        logger.debug("sheet_ensured", spreadsheet_id=spreadsheet_id, sheet_title=sheet_title)
+
+    @stamina.retry(on=_RETRY_ON, attempts=5, timeout=75)
+    async def append_to_sheet(
+        self,
+        spreadsheet_id: str,
+        sheet_title: str,
+        row: list[str],
+    ) -> None:
+        """Append data row to a named sheet (not sheet1)."""
+        sh = await self._get_spreadsheet(spreadsheet_id)
+
+        def _append(title: str) -> None:
+            ws = sh.worksheet(title)
+            ws.append_row(row, value_input_option=ValueInputOption.raw)
+
+        await asyncio.to_thread(_append, sheet_title)
+        logger.debug("sheet_row_appended", spreadsheet_id=spreadsheet_id, sheet_title=sheet_title)
 
     @stamina.retry(on=_RETRY_ON, attempts=5, timeout=75)
     async def append_row(self, spreadsheet_id: str, row: list[str]) -> None:
