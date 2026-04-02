@@ -12,181 +12,7 @@
 *(Phases V1–V3, 49, 52 archived — see git history: 56d48f4..005af0d, bcdfe6b, 7044755, c4f8152..78ebdb3, b3f229c..4780b53)*
 
 *(Phases V4a, 58 archived — see git history: 57504bc..46df6ad, 79399d9..89bfba4)*
-
-## Phase 59: Call Refresh 🔄 (72dee2e..378ec3a)
-**Date:** 2026-03-29
-**Goal:** Add 🔄 button in CALLING state for manual call status check when webhook is lost. Return show_call=True for NOMONEY/SIP_NOT_FOUND (preserve batch progress).
-### Created Files
-| File | Purpose |
-|------|---------|
-| `tests/call_bot/features/trainee/test_card_refresh.py` | 5 unit tests for on_refresh handler (too_early, result_found, call_lost, still_calling, api_error) |
-### Changed Files
-| File | What changed |
-|------|-------------|
-| `call_bot/services/protocols.py` | Re-added `CallHistoryReader` protocol (removed in Phase 55, needed for refresh) |
-| `call_bot/providers/unitalk.py` | Added `CallHistoryReader` to `AnyOf[UnitalkService, CallInitiator, CallHistoryReader]` |
-| `call_bot/features/trainee/templates/contact_card.py` | Added 4 templates: `btn_refresh()` "🔄 Обновить", `refresh_too_early()`, `refresh_still_calling()`, `refresh_api_error()` |
-| `call_bot/features/trainee/render.py` | Added 🔄 button in `build_card_keyboard()` when `is_calling=True`. Removed `("NOMONEY", 16)` from `_NO_CALL_COMBOS`. Removed `SIP_NOT_FOUND` from error no-call tuple |
-| `call_bot/features/trainee/handlers/card.py` | Added `on_refresh()` handler: 15sec cooldown, Unitalk History API query, client-side phone filter (`phone.lstrip("+")`), ±1h timezone safety margin, 3 outcomes (set_result/clear_calling/popup) |
-| `call_bot/features/trainee/callbacks.py` | Updated docstring: added "refresh" to action list |
-| `docs/call/trainee/call.md` | CALLING: added 🔄 button. NOMONEY: show_call=True. SIP_NOT_FOUND: show_call=True |
-### How It Works
-1. Trainee clicks 📞 → card enters CALLING with 🔄 button
-2. Webhook arrives → card re-renders with result, 🔄 disappears
-3. Webhook lost → trainee clicks 🔄 after 15 sec
-4. Handler queries Unitalk History API (±1h window, `exactPhone` broken → client-side filter by `phone.lstrip("+") in entry.to`)
-5. Result found → `set_result()` → card re-renders DONE
-6. Still calling → popup "Звонок ещё идёт"
-7. Call lost (empty history) → `clear_calling()` → card re-renders INITIAL
-8. API error → popup "Ошибка на стороне телефонии"
-### Key Discoveries
-- **`exactPhone` does NOT filter** — Unitalk API ignores this parameter, returns all calls. Filtering done in code
-- **Phone format mismatch** — DB stores E.164 (`+998...`), Unitalk returns `998...`. Fixed with `lstrip("+")`
-- **Timezone unknown** — Unitalk docs don't specify. Using ±1h safety margin
-### Test Results
-- 1210 passed (3 pre-existing smoke test failures excluded)
-- New: 5 refresh templates, 2 refresh keyboard, 3 show_call changes, 5 handler unit tests
-- Updated: 5 render tests (NOMONEY/SIP_NOT_FOUND flipped), 1 scenario test (SIP_NOT_FOUND shows call)
-- Ruff clean, mypy clean (3 pre-existing), complexity A (3.5)
-- Commits: 72dee2e..378ec3a
-
-## Phase 60: Batch Distribution (515f73d..efc9034)
-**Date:** 2026-03-30
-**Goal:** Atomic contact assignment via `FOR UPDATE SKIP LOCKED` — no cross-trainee overlap. Status lifecycle in DB (`new` → `assigned` → `called`). NOMONEY treated as system error (not called, blue button).
-### SQL Migration
-`db/migrations/call_bot/013_batch_distribution.sql` + `supabase/migrations/20260330111717_batch_distribution.sql`:
-- 3 columns: `assigned_to bigint`, `assigned_at timestamptz`, `last_call_status text`
-- CHECK constraint: `status IN ('new', 'assigned', 'called')` (removed `not_reached`)
-- Partial index: `idx_contacts_assigned_to ON (assigned_to) WHERE status = 'assigned'`
-- Composite index: `idx_contacts_status_id ON (status, id)`
-- RPC function: `call_bot.assign_batch(p_telegram_id, p_count, p_after_id)` — `FOR UPDATE SKIP LOCKED` + `SET search_path = call_bot, public`
-Applied to both test (`plpqbgemyfpusdkcttjp`) and prod (`fwpjgiqcytjurpjjhdzx`) via `supabase db push --linked`
-### Created Files
-| File | Purpose |
-|------|---------|
-| `db/migrations/call_bot/013_batch_distribution.sql` | SQL migration (documentation copy) |
-| `supabase/migrations/20260330111717_batch_distribution.sql` | Supabase CLI migration (applied) |
-| `docs/plans/2026-03-30-phase60-batch-distribution.md` | Implementation plan — 10 tasks |
-| `tests/call_bot/features/trainee/test_start_handler.py` | /start handler tests (reconcile_and_release) |
-| `tests/call_bot/features/trainee/test_card_refresh.py` | Refresh handler tests (mark_called + NOMONEY skip) |
-### Changed Files
-| File | What changed |
-|------|-------------|
-| `call_bot/models/enums.py` | Added `ContactStatus(StrEnum)`: NEW, ASSIGNED, CALLED |
-| `call_bot/models/contact.py` | Added `assigned_to: int \| None`, `assigned_at: datetime \| None`, `last_call_status: str \| None` |
-| `call_bot/repositories/contact_repo.py` | Added `assign_batch(telegram_id, count, after_id)` via RPC, `mark_called(contact_id, status)`, `mark_called_batch(updates)`, `get_assigned_ids(telegram_id)`, `release_assigned(telegram_id)`. Removed `get_batch_after()` |
-| `call_bot/repositories/protocols.py` | Updated `ContactBatchReader` (assign_batch replaces get_batch_after). Added `ContactCallMarker` (mark_called + mark_called_batch), `ContactAssignmentFetcher` (get_assigned_ids), `ContactAssignmentReleaser` (release_assigned) |
-| `call_bot/services/batch_service.py` | Rewritten with 5 deps. `get_batch(telegram_id, last_contact_id)` calls RPC with wrap-around. `reconcile_and_release(telegram_id)`: get_batch_states (single hmget) → mark_called_batch (exclude NOMONEY) + release_assigned (parallel via TaskGroup). `calc_start_position()` kept |
-| `call_bot/services/protocols.py` | `BatchFetcher`: added `telegram_id` to `get_batch`, added `reconcile_and_release` |
-| `call_bot/providers/contact.py` | REQUEST: added 3 new protocols to AnyOf. APP: added `ContactCallMarker` alongside `ContactByIdReader` |
-| `call_bot/providers/batch.py` | 5 deps instead of 1 (reader, call_marker, assignment_releaser, assignment_fetcher, call_state) |
-| `call_bot/features/trainee/handlers/start.py` | Added `BatchFetcher` dep. Calls `reconcile_and_release(telegram_id)` before `reset_keep_cursor` |
-| `call_bot/features/trainee/handlers/batch.py` | `get_batch` calls now pass `telegram_id=telegram_id` |
-| `call_bot/features/trainee/handlers/card.py` | `on_call`: WRONG_PHONE → `mark_called("WRONG_PHONE")`. `on_refresh`: result found → `mark_called(contact_id, final.state)`, skip NOMONEY |
-| `call_bot/api/routes/unitalk.py` | Added `ContactCallMarker` dep. After `set_result` → `mark_called(contact_id, state)`, skip NOMONEY |
-| `call_bot/features/trainee/render.py` | `_is_processed()`: NOMONEY → False. `contact_button_style()`: NOMONEY → "primary" (blue) |
-| `call_bot/features/trainee/templates/contact_card.py` | BUSY icon: `📵` → `☎️` |
-| `tests/strategies.py` | `statuses`: `["new", "called", "not_reached"]` → `["new", "assigned", "called"]` |
-| `.claude/rules/database.md` | Added migration rules: Supabase CLI workflow, always test+prod, `SET search_path` |
-| `.claude/rules/development-plan.md` | Added rule: spec files = business logic, update after each phase |
-| `.claude/rules/handlers.md` | Added rules 17-20: reconcile, telegram_id, mark_called, NOMONEY skip |
-| `.claude/rules/project-structure.md` | Updated repo/service/provider/protocol descriptions |
-| `docs/call/system/sip-cause-codes.md` | Rewritten as business logic spec (called/processed/color for each result) |
-| `docs/call/trainee/batch-distribution.md` | Rewritten as business logic spec (implemented, not "planned") |
-| `docs/call/trainee/call.md` | Updated: mark_called flows, NOMONEY blue, BUSY ☎️ icon, batch distribution section |
-### How It Works
-**Batch assignment:**
-1. Trainee clicks "Понятно" / "Новый список"
-2. `BatchService.get_batch(telegram_id, last_contact_id)` → `assign_batch()` RPC
-3. Postgres: `SELECT ... WHERE status='new' AND id > after_id FOR UPDATE SKIP LOCKED` → `UPDATE SET status='assigned'`
-4. Two trainees simultaneously → each gets different 10 (SKIP LOCKED)
-5. `last_contact_id` saved in Redis for next batch cursor
-**Mark called:**
-- Webhook (non-NOMONEY): `mark_called(contact_id, state)` → `status=called` in DB
-- Refresh result (non-NOMONEY): same
-- WRONG_PHONE: `mark_called(contact_id, "WRONG_PHONE")`
-- NOMONEY/SIP errors: NOT mark_called → stays `assigned`, blue button
-**Reconcile on /start:**
-1. `get_assigned_ids(telegram_id)` from DB
-2. `get_batch_states(telegram_id, ids)` from Redis (single hmget)
-3. Contacts with results (except NOMONEY) → `mark_called_batch`
-4. `release_assigned(telegram_id)` → remaining back to `new`
-5. Steps 3+4 run in parallel via `asyncio.TaskGroup`
-### NOMONEY behavior change
-| Before Phase 60 | After Phase 60 |
-|-----------------|----------------|
-| Red button (danger) | **Blue button (primary)** |
-| processed = True | **processed = False** |
-| called = N/A | **called = False** (stays assigned) |
-NOMONEY = system error (no money on Unitalk account), not a contact result. Contact stays `assigned`, button stays blue, "Новый список" won't appear until trainee retries.
-### Test Results
-- 1269 passed, 0 failed
-- New: 12 repo DB tests, 12 batch service unit tests, 3 start handler, 9 refresh handler, 8 _is_processed, 5 webhook mark_called, card mark_called tests, 2 NOMONEY batch format
-- Updated: 20+ existing tests (provider DI, mock setup, smoke tests, template icons)
-- Ruff clean, mypy clean (pre-existing redis warning only)
-- Plan: `docs/plans/2026-03-30-phase60-batch-distribution.md`
-- Commits: 515f73d..efc9034 (9 commits)
-
-## Phase 61: Audit Fixes (Phase 60) (5a9bfc1..f7f3619)
-**Date:** 2026-03-30
-**Goal:** Fix 8 audit issues from Phase 60 — batch SQL optimization, BUSYOUT/FAIL behavior changes, template text corrections, TypedDict→dataclass refactoring, dead code removal, refresh timezone fix.
-### SQL Migration
-`supabase/migrations/20260330200000_mark_called_batch_rpc.sql` + `db/migrations/call_bot/014_mark_called_batch_rpc.sql`:
-- RPC function `call_bot.mark_called_batch(p_ids bigint[], p_statuses text[])` — single `UPDATE ... FROM unnest()` replaces N separate queries
-- Array length validation: `RAISE EXCEPTION` if arrays differ in length
-- `SET search_path = call_bot, public` (Supabase pooler requirement)
-Applied to both test (`plpqbgemyfpusdkcttjp`) and prod (`fwpjgiqcytjurpjjhdzx`) via `supabase db push --linked`
-### Created Files
-| File | Purpose |
-|------|---------|
-| `call_bot/models/render_flags.py` | `CardFlags` + `BatchFlags` frozen dataclass (`@dataclass(frozen=True, slots=True)`) — replaces TypedDict in render.py |
-| `supabase/migrations/20260330200000_mark_called_batch_rpc.sql` | Supabase CLI migration (applied) |
-| `db/migrations/call_bot/014_mark_called_batch_rpc.sql` | Documentation copy |
-### Changed Files
-| File | What changed |
-|------|-------------|
-| `call_bot/models/enums.py` | Added `SYSTEM_ERRORS: frozenset[CallResult]` = `{NOMONEY, BUSYOUT}` — single source of truth for system errors |
-| `call_bot/features/trainee/render.py` | Removed TypedDict `CardFlags`/`BatchFlags`, imported from `render_flags.py`. Refactored `format_card_text()` to create `CardFlags` per branch (no mutation). Added `("FAIL", 41)` to `_NO_CALL_COMBOS`. `_is_processed()` and `contact_button_style()` use `SYSTEM_ERRORS`. All `.get("key")` / `["key"]` → `.key` attribute access |
-| `call_bot/features/trainee/templates/contact_card.py` | FAIL/41: `⚠️ Временный сбой сети` → `❌ Неверный номер / номер не существует`. NOANSWER: `📵 Не берёт трубку` → `📵 Не берёт трубку или недоступен`. Added `call_result_busyout()`: `⚠️ Все линии заняты, попробуйте позже`. Updated `_RESULT_BY_COMBO` |
-| `call_bot/api/routes/unitalk.py` | `mark_called` skip: `!= "NOMONEY"` → `not in {"NOMONEY", "BUSYOUT"}`. Added `logger.warning("unitalk_busyout")` |
-| `call_bot/services/batch_service.py` | `reconcile_and_release`: `!= CallResult.NOMONEY` → `not in SYSTEM_ERRORS`. Added `_DEFAULT_STATE = ContactState()` shared default |
-| `call_bot/features/trainee/handlers/card.py` | Refresh: `!= "NOMONEY"` → `not in {"NOMONEY", "BUSYOUT"}`. Timezone: `UTC` → `ZoneInfo("Europe/Kyiv")`, margin `±1h` → `±5min`. Added `_KYIV` module constant |
-| `call_bot/features/trainee/handlers/batch.py` | Removed dead `manager_index is None` guard — `next()` without default (StopIteration if middleware fails = bug, should surface) |
-| `call_bot/repositories/contact_repo.py` | `mark_called_batch`: N separate UPDATE queries → single RPC call via `unnest()` |
-| `.claude/rules/project-structure.md` | Added `render_flags.py` entry |
-| `docs/call/system/sip-cause-codes.md` | FAIL/41 icon `⚠️`→`❌`, 📞→Нет. BUSYOUT: blue, not called, not processed. Added rules 5-6 |
-| `docs/call/trainee/call.md` | Result table + buttons table + batch section + webhook flow updated |
-| `docs/call/trainee/batch-distribution.md` | BUSYOUT added to system errors alongside NOMONEY everywhere |
-### How It Works
-**BUSYOUT behavior (new — same as NOMONEY):**
-1. Webhook receives BUSYOUT → `set_result()` in Redis
-2. `mark_called` **skipped** (system error, not contact result)
-3. Card renders: `⚠️ Все линии заняты, попробуйте позже`, button 📞 visible (can retry)
-4. Button in batch list: **blue** (primary), not processed
-5. Reconcile on /start: BUSYOUT contacts **released** back to `new` (not marked `called`)
-**FAIL/41 behavior (changed):**
-1. Card renders: `❌ Неверный номер / номер не существует`
-2. Button 📞 **hidden** (in `_NO_CALL_COMBOS`) — dead number, no point retrying
-3. Button in batch list: **red** (danger), processed, `called=True`
-**CardFlags refactoring:**
-- `TypedDict` → `@dataclass(frozen=True, slots=True)` in `render_flags.py`
-- Each branch of `format_card_text()` creates a new `CardFlags` instance with defaults
-- `flags["key"]` → `flags.key` everywhere (30+ lines in tests)
-**Timezone fix:**
-- Unitalk API uses Europe/Kyiv (UTC+3 summer), confirmed empirically 2026-03-30
-- `datetime.fromtimestamp(ts, tz=_KYIV)` + `datetime.now(tz=_KYIV)` + `±5min` margin
-### Key Discoveries
-- **Unitalk timezone = Europe/Kyiv** — not documented, confirmed by comparing UTC clock (14:31) vs API `date` field (17:31)
-- **Unitalk has 12 `state` values** for directCall (from docs): ANSWER, NOANSWER, BUSY, FAIL, NOMONEY, BUSYOUT, CHANUNAVAIL, WRONGDIR, BLOCKED, UNREACHABLE, NOT_EXIST, DIALING. Only first 7 seen in production (866 calls). Unknown states → `CallResult.UNKNOWN` + `logger.error`
-- **BUSYOUT** = "все внешние линии заняты" (confirmed by Unitalk docs)
-### Test Results
-- 1208 passed, 0 failed
-- New: 2 BUSYOUT render, 1 FAIL/41 parametrize update, 1 BUSYOUT batch format, 1 BUSYOUT batch service, 1 BUSYOUT webhook skip, 1 BUSYOUT webhook log, 2 refresh mark_called skip (NOMONEY+BUSYOUT), 1 BUSYOUT template direct, 1 NOANSWER expanded text
-- Updated: 30+ render tests (dict→attribute), 4 CardFlags constructor tests, 2 template assertion updates, 1 batch service parametrize
-- Ruff clean, mypy clean (pre-existing Supabase RPC typing only)
-- Mutation analysis: 26 killed, 5 survived (3 fixed with new tests), 4 equivalent
-- Plan: `docs/plans/2026-03-30-phase61-audit-fixes.md`
-- Commits: 5a9bfc1..f7f3619 (9 commits)
+*(Phases 59–61 archived — see git history: 72dee2e..378ec3a, 515f73d..efc9034, 5a9bfc1..f7f3619)*
 
 ## Phase 64: Google Sheets Disposition Sync (91c94fa)
 **Date:** 2026-03-31
@@ -362,3 +188,62 @@ Applied to both test (plpqbgemyfpusdkcttjp) and prod (fwpjgiqcytjurpjjhdzx).
 - Ruff clean, mypy clean (3 pre-existing warnings)
 - Plan: `docs/plans/2026-04-02-phase71-card-ux.md`
 - Commits: c2e65f3..c74111c
+
+## Phase 72: Unitalk Webhook Lifecycle Logging + Potential Sheet (68dff5c..d81eeb7)
+**Date:** 2026-04-02
+**Goal:** Split webhook routes into separate files, log full payload for lifecycle events (CALL_START/TRANSFER/ANSWER), rename Sheet1 to "Результаты", add second sheet "Потенциальные" for wants_program/thinking dispositions.
+### Created Files
+| File | Purpose |
+|------|---------|
+| `call_bot/api/routes/call_end.py` | `handle_call_end()` extracted from unitalk.py — all CALL_END business logic (`_parse_meta`, `_KNOWN_COMBOS`, store result, mark called, render card) |
+| `tests/call_bot/models/test_unitalk_extra.py` | 2 tests: extra fields preserved in `model_dump()`, typed fields still work |
+| `docs/plans/2026-04-02-phase72-webhook-lifecycle-sheets.md` | Implementation plan — 7 tasks |
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `call_bot/models/unitalk.py` | `CallData.model_config`: added `extra="allow"` — unknown fields from Unitalk preserved in `model_dump()`. Docstring: "CALL_END" → "all events" |
+| `call_bot/api/routes/__init__.py` | Rewritten from empty package marker to router + dispatcher. `handle_webhook()` dispatches by `payload.event`: CALL_END → `handle_call_end()`, others → `logger.info("webhook_lifecycle", **payload.call.model_dump())`. `_verify_secret()` moved here |
+| `api_main.py` | Import: `from call_bot.api.routes import unitalk` → `from call_bot.api.routes import router as unitalk_router` |
+| `libs/google_sheets/call_report.py` | Added `RESULTS_SHEET_TITLE = "Результаты"`, `POTENTIAL_SHEET_TITLE = "Потенциальные"`, `potential_headers()` (12 bilingual columns), `build_potential_row()` (12-column row without Unitalk tech columns) |
+| `libs/google_sheets/client.py` | `setup_header()`: added `sheet_title: str = ""` param — renames worksheet via `update_title()` when non-empty. Added `ensure_sheet(spreadsheet_id, sheet_title, headers)` — idempotent: checks `worksheets()`, creates if missing, adds header+freeze+bold+filter. Added `append_to_sheet(spreadsheet_id, sheet_title, row)` — appends to named sheet by title |
+| `call_bot/services/sheets_report_service.py` | Added `_POTENTIAL_DISPOSITIONS: frozenset = {"wants_program", "thinking"}`. `report()`: after building main row, builds 12-column `p_row` via `build_potential_row()` when disposition qualifies. Existing spreadsheet: `_schedule_potential_append()` (fire-and-forget: `ensure_sheet` + `append_to_sheet`). New spreadsheet: `_append_potential()` helper inside `_schedule_create_and_append()`. `setup_header` now passes `sheet_title=RESULTS_SHEET_TITLE` |
+| `tests/call_bot/api/test_unitalk.py` | Updated imports (`unitalk_routes`), patch paths (`call_end.render_card`, `call_end.logger`). Added `TestLifecycleEvents` (4 tests: CALL_START/TRANSFER/ANSWER return 200, extra fields logged) |
+| `tests/libs/google_sheets/test_client.py` | Added `test_setup_header_renames_sheet`, `test_setup_header_no_rename_when_empty`, `TestEnsureSheet` (3 tests: creates when missing, skips when exists, append_to_sheet by title) |
+| `tests/libs/google_sheets/test_call_report.py` | Added `TestConstants` (2 tests), `TestPotentialHeaders` (4 tests), `TestBuildPotentialRow` (4 tests) |
+| `tests/call_bot/services/test_sheets_report_service.py` | Added `TestPotentialSheet` (6 tests: wants_program appends, thinking appends, rejected skips, first disposition creates, 12 columns verified, correct sheet title) |
+### Deleted Files
+| File | Why |
+|------|-----|
+| `call_bot/api/routes/unitalk.py` | Split into `__init__.py` (router) + `call_end.py` (handler) |
+### How It Works
+**Webhook dispatch:**
+1. Unitalk sends POST to `/webhook/unitalk` with `X-Webhook-Secret`
+2. `_verify_secret` validates header
+3. `handle_webhook` dispatches by `payload.event`:
+   - `CALL_END` → `handle_call_end()` (full business logic)
+   - Others → `logger.info("webhook_lifecycle", **payload.call.model_dump(by_alias=True))` + 200
+4. `CallData` has `extra="allow"` — fields not in our schema are preserved in dump
+**Potential sheet (existing spreadsheet):**
+1. Disposition handler calls `sheets_reporter.report(disposition="wants_program")`
+2. Service checks `disposition in _POTENTIAL_DISPOSITIONS` → builds 12-column `p_row`
+3. `_schedule_append()` fires main row to "Результаты" (sheet1)
+4. `_schedule_potential_append()` fires background task: `ensure_sheet("Потенциальные")` → `append_to_sheet("Потенциальные", p_row)`
+**Potential sheet (first disposition — new spreadsheet):**
+1. `_schedule_create_and_append()` runs under `asyncio.Lock(telegram_id)`
+2. Creates spreadsheet → saves ID → shares → `setup_header(sheet_title="Результаты")` → append main row
+3. If `potential_row`: `_append_potential()` → `ensure_sheet` + `append_to_sheet`
+### Rules Updated
+| File | Change |
+|------|--------|
+| `.claude/rules/unitalk-api.md` | Added webhook events table (CALL_END/START/TRANSFER/ANSWER), dispatch pattern |
+| `.claude/rules/project-structure.md` | `unitalk.py` → `__init__.py` + `call_end.py`, `call_report.py` new exports |
+| `docs/call/trainee/sheets-sync.md` | Added "Результаты" rename, "Потенциальные" sheet spec (12 columns, disposition filter) |
+### Test Results
+- 1173 passed, 0 failed
+- New: 2 unitalk model, 4 lifecycle events, 5 client methods, 10 call_report, 6 sheets service potential = 27 new tests
+- Updated: 35 tests (import paths, patch paths)
+- Ruff clean, mypy clean
+- Mutation analysis: 11 applied, 11 killed (1 survived → fixed with title assertion test)
+- Audit: complexity A (3.0 avg), 0 dead code, 0 security, 0 type issues
+- Plan: `docs/plans/2026-04-02-phase72-webhook-lifecycle-sheets.md`
+- Commits: 68dff5c..d81eeb7 (8 commits)
