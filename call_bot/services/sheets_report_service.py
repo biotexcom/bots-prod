@@ -111,10 +111,14 @@ class SheetsReportService:
         self, sid: str, contact_id: int, row: list[str],
     ) -> None:
         """Fire-and-forget: append row to existing spreadsheet."""
-        task = asyncio.create_task(
-            self._sheets.append_row(sid, row),
-            name=f"sheets-{contact_id}",
-        )
+
+        async def _task() -> None:
+            try:
+                await self._sheets.append_row(sid, row)
+            except _SHEETS_RETRY_ON:
+                logger.exception("sheets_append_failed", contact_id=contact_id)
+
+        task = asyncio.create_task(_task(), name=f"sheets-{contact_id}")
         _pending.add(task)
         task.add_done_callback(_pending.discard)
 
