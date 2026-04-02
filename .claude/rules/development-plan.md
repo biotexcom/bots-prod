@@ -51,12 +51,7 @@ Phase 66 (Architecture Refactoring) complete. Commits: e3bde91..b406814. Plan: `
 Phase 67 (Onboarding UX Bugfixes) complete. Commits: see git log. Plan: `docs/plans/2026-04-01-phase67-onboarding-ux-bugfixes.md`.
 Phase 68 (Hardening + UX polish) complete. Commits: see git log.
 Phase 69 (Chat cleanup + Redis lifecycle) complete. Commits: 37d35bd..b264451. Plan: `docs/plans/2026-04-01-phase69-chat-cleanup-redis-lifecycle.md`.
-### Phase 70: Google Sheets Bugfix + UX
-1. **Background spreadsheet creation** — создание таблицы при первом disposition блокирует handler ~4 сек. Вынести создание + setup_header + первый append_row в один `create_task` fire-and-forget. Race condition: `asyncio.Lock` по telegram_id или проверка `spreadsheet_id` перед созданием. Файлы: `sheets_report_service.py`
-2. **Race condition header vs data** — `setup_header` и `append_row` выполняются параллельно → данные попадают перед заголовками. Фикс: в background task последовательно: create → setup_header → append_row. Все в одном task
-3. **Notification «Таблица создана»** — после создания таблицы в background → `bot.send_message` или `callback.answer` с тостом "Таблица создана" (`show_alert=False`). Нужен доступ к bot + chat_id в background task
-4. **Notification «Запись добавлена»** — после каждого append_row → тост "Запись добавлена" (`show_alert=False`). Для fire-and-forget append_row: callback уже отвечен, нельзя `callback.answer`. Вариант: `bot.send_message` + `schedule_delete` (послать и удалить через 3 сек). Или просто молчать — запись видна в таблице
-Rules to update: `handlers.md` (sheets background), `docs/call/trainee/sheets-sync.md`
+Phase 70 (Google Sheets Bugfix + UX) complete. Commits: 1f26528..b6bef5f. Plan: `docs/plans/2026-04-02-phase70-sheets-bugfix-ux.md`.
 ## visa_bot — phases
 Спеки: `docs/visa/`. Архитектура: `docs/visa/architecture.md`. БД: `docs/visa/database.md`.
 Каждая фаза: plan + TDD + /lint + /test + /test-quality + /audit + /commit + /progress. /clear между фазами.

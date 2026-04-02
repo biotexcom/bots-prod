@@ -9,271 +9,7 @@
 
 *(Phases 48–52 archived — see git history: 816a8c6, bcdfe6b, 7044755)*
 
-## Phase V1: visa_bot Foundation (56d48f4..005af0d)
-**Date:** 2026-03-22
-**Goal:** Prepare call_bot for coexistence with visa_bot — namespace all identifiers so a second domain can be added without conflicts.
-### Changed Files
-| File | What changed |
-|------|-------------|
-| `call_bot/features/topic/__init__.py` | Router `"topic"` → `"call_topic"`, added `CallBotDescriptionTemplates` import |
-| `call_bot/features/trainee/__init__.py` | Router `"trainee"` → `"call_trainee"` |
-| `call_bot/features/__init__.py` | PRIORITY key `"trainee"` → `"call_trainee"` |
-| `main.py` | `auto_discover` → `discover_call_features`, `get_all_providers` → `get_call_providers` |
-| `call_bot/repositories/redis_session.py` | Key prefix `trainee:session` → `call:session` |
-| `call_bot/repositories/redis_call_state.py` | Keys `trainee:call` → `call:state`, `trainee:calling` → `call:calling` |
-| `call_bot/services/call_poller.py` | SCAN pattern + prefix updated |
-| `libs/bot_info.py` | Parameterized: accepts name + descriptions as kwargs (no hardcoded templates) |
-| `pyproject.toml` | `asyncio_mode = "strict"` → `"auto"` |
-| 45 test files | Removed 363 `@pytest.mark.asyncio` decorators |
-### Created Files
-| File | Purpose |
-|------|---------|
-| `call_bot/templates/__init__.py` | Templates package |
-| `call_bot/templates/bot_description.py` | `CallBotDescriptionTemplates` — domain-specific bot name/descriptions |
-### Reorganized
-| Before | After | Why |
-|--------|-------|-----|
-| `db/migrations/*.sql` (flat) | `db/migrations/libs/` + `db/migrations/call_bot/` | Domain separation for monorepo |
-### Test Results
-- 854 passed (ignoring pre-existing OCR/provider/DB failures)
-- Ruff: 0 new errors
-- Commits: 1847056 → 816a8c6 (5 commits)
-
-## Phase 49: Test Reorganization — tests/call_bot/ + tests/libs/ (bcdfe6b)
-**Date:** 2026-03-22
-**Goal:** Split flat `tests/` into `tests/call_bot/` and `tests/libs/` to mirror source structure, preparing for monorepo.
-### Structure After
-```
-tests/
-├── conftest.py              # shared: env, stamina, supabase, cleanup, helpers
-├── strategies.py            # shared: Hypothesis strategies
-├── mock_server/             # shared: FakeTelegramServer (unchanged)
-├── call_bot/                # ~65 test files
-│   ├── features/trainee/    # handlers, render, templates, lifecycle
-│   ├── features/topic/      # handlers, templates, lifecycle
-│   ├── services/            # all call_bot services
-│   ├── repositories/        # contact repo (DB) + Redis session/call_state
-│   ├── api/                 # FastAPI webhook
-│   ├── models/              # Contact, ContactState, enums, unitalk
-│   ├── providers/           # call_bot providers
-│   ├── templates/           # bot_description, card templates
-│   ├── scenarios/           # multi-step E2E
-│   └── common/              # active_pollers
-└── libs/                    # ~25 test files
-    ├── middleware/           # error, logging, lang, content_filter, manager_access
-    ├── models/              # Manager, enums, protocols
-    ├── repositories/        # manager repo (DB)
-    ├── providers/           # InfraProvider, ManagerProvider
-    ├── ocr/                 # OCR pipeline
-    └── common/              # schedule_delete, message_tracker
-```
-### Key Decisions
-- **Shared at root:** `conftest.py`, `strategies.py`, `mock_server/` — too many cross-references to move (15+ files import mock_server, 4 import strategies)
-- **No import updates needed** — all `from tests.*` imports reference root modules that didn't move
-- **`test_enums.py` split** — had both `libs.models.enums.ManagerRole` and `call_bot.models.enums.*` tests → split into two files
-- **`features/manager/` dissolved** — middleware tests → `libs/middleware/`, template tests → `call_bot/features/trainee/`
-- **`_with_clean_db` autouse fixture** preserved in both `call_bot/repositories/conftest.py` and `libs/repositories/conftest.py`
-### Rules Updated
-| File | Change |
-|------|--------|
-| `.claude/rules/project-structure.md` | Added test directory structure section |
-| `.claude/rules/testing.md` | Added rule #18 (test dirs mirror source), updated rule #16 (conftest layering) |
-| `.claude/rules/development-plan.md` | Phase 49 done |
-### Test Results
-- 910 passed (3 pre-existing failures in `test_integration_smoke.py`)
-- No import updates needed — all tests found by pytest auto-discovery
-- Commits: 7e47963 → bcdfe6b (5 commits)
-
-## Phase 52: Production Deploy (7044755, 6cca1e0)
-**Date:** 2026-03-23
-**Goal:** Split bot and webhook into separate Docker containers, update .env format to `CALL__` prefix, deploy to EC2 server.
-### Changed Files
-| File | What changed |
-|------|-------------|
-| `deployment/call-bot/Dockerfile` | Removed `HEALTHCHECK` directive (now per-service in compose). Added `procps` package (provides `pgrep` for bot healthcheck — not included in `python:3.13-slim`) |
-| `deployment/call-bot/compose.yaml` | Split single `bot` service into two: **bot** (`python main.py`, pgrep healthcheck, SIGINT) + **webhook** (`uvicorn call_bot.api.main:create_app --factory`, HTTP `/health` healthcheck, SIGTERM override). Caddy `depends_on` changed from `bot` to `webhook`. Both services: same image, 512M memory limit, read_only, no-new-privileges |
-| `deployment/call-bot/Caddyfile` | `reverse_proxy bot:8080` → `reverse_proxy webhook:8080` |
-| `.github/workflows/deploy.yml` | Updated .env generation: all domain vars now use `CALL__` prefix (e.g. `OWNER_GROUP_ID` → `CALL__TOPIC_GROUP_ID`). Added `SENTRY_DSN`. `docker compose pull bot webhook`. Health check waits for `webhook` (not `bot`). Added `docker compose restart caddy` after `up -d` (Caddyfile is a bind mount — compose doesn't detect changes) |
-| `.env.example` | Rewritten to match current `Settings` + `CallBotConfig` model. All domain vars use `CALL__` prefix. Removed obsolete `OWNER_GROUP_ID`, `OWNER_THREAD_ID`, `TRAINEE_SIP_LINE`, `BOT_LANG` |
-| `.claude/rules/development-plan.md` | Phase 52 updated with full step list |
-### Created Files
-| File | Purpose |
-|------|---------|
-| `docs/plans/2026-03-23-phase52-production-deploy.md` | Implementation plan — server state, file changes, failure modes, verification checklist |
-| `supabase/migrations/20260304130000_drop_orphaned_status_index.sql` | `DROP INDEX IF EXISTS call_bot.idx_contacts_status_id` — unused composite index |
-| `supabase/migrations/20260308100000_add_email_length_check.sql` | `ALTER TABLE public.managers ADD CONSTRAINT managers_email_length CHECK (email IS NULL OR char_length(email) <= 255)` |
-### How It Works
-**Architecture after:**
-```
-┌──────────────────────────────────────┐
-│  Same Docker image (ghcr.io/...)     │
-│                                      │
-│  bot:     python main.py (polling)   │  ← SIGINT, pgrep healthcheck
-│  webhook: uvicorn ... :8080 (HTTP)   │  ← SIGTERM, /health healthcheck
-└──────────────────────────────────────┘
-         │
-         │ Caddy proxies to webhook:8080
-         ▼
-     ┌────────┐
-     │ Caddy  │ :443 → webhook:8080
-     └────────┘
-```
-**Deploy flow (CI):**
-1. Push to `main` → GitHub Actions builds image → pushes to GHCR
-2. SCP copies compose.yaml + Caddyfile to `/opt/bots-prod/`
-3. SSH generates .env with `CALL__` prefix from GitHub Secrets
-4. `docker compose pull bot webhook` (same image, one pull)
-5. `docker compose up -d` → recreates changed containers
-6. `docker compose restart caddy` → picks up new Caddyfile + DNS
-7. Health check waits for webhook healthy (max 60s)
-**Bug found during deploy:** Caddy returned 502 after `docker compose up -d` — the Caddyfile was updated (bind mount) but Caddy cached old DNS resolution (`bot:8080` → `webhook:8080`). Fixed by adding explicit `docker compose restart caddy` to deploy script (6cca1e0).
-### Server Verification Results
-- **3 containers running:** bot (healthy), webhook (healthy), caddy (healthy)
-- Bot: 147MB RAM, `bot_starting` → `redis_connected` → `topic_menu_sent`
-- Webhook: 143MB RAM, `api_starting` → `Uvicorn running on http://0.0.0.0:8080`
-- `curl https://bots-prod.duckdns.org/health` → `{"status":"ok"}` (200)
-- Total RAM: ~536MB used / 916MB total + 931MB swap free
-- Disk: 3.8GB used / 8GB (47%) — no change (shared image layers)
-- Commits: 7044755, 6cca1e0
-
-## Phase V1: visa_bot Foundation (56d48f4..005af0d)
-**Date:** 2026-03-25
-**Goal:** Create visa_bot package foundation — SQL migration (8 tables), Pydantic models, VisaBotConfig, enums, date utilities, error hierarchy.
-### Created Files
-| File | Purpose |
-|------|---------|
-| `db/migrations/visa_bot/001_initial.sql` | Schema + 8 tables (girls, passports, stays, extensions, programs, blacklist, post_birth_records, post_birth_phones) + indexes on all FK columns + grants |
-| `visa_bot/__init__.py` | Package marker |
-| `visa_bot/errors.py` | `VisaBotError = BaseAppError` alias + `GirlNotFoundError(girl_id: UUID)` |
-| `visa_bot/common/constants.py` | `DB_SCHEMA: Final[str] = "visa_bot"` |
-| `visa_bot/common/date_utils.py` | `parse_date("DD.MM.YYYY")`, `format_date_ru(date) → "25 мар"`, `today_for_country(Country) → date` with timezone mapping (Europe/Kyiv, Europe/Chisinau, Asia/Tashkent) |
-| `visa_bot/models/enums.py` | 6 StrEnum classes: `Country(ua/md/uz)`, `GirlStatus(active/archived/paused)`, `FinishReason`, `ExtensionType(dms_extension/deportation/residence_permit)`, `StaySource(photo/manual)`, `ProgramStatus(active/born/miscarriage)` |
-| `visa_bot/models/girl.py` | `Girl(BaseModel, frozen)` — 11 fields matching visa_bot.girls table |
-| `visa_bot/models/passport.py` | `Passport(BaseModel, frozen)` — passport_number, full_name, valid_until, is_current, file_id |
-| `visa_bot/models/stay.py` | `Stay(BaseModel, frozen)` — entry_date, exit_date (nullable = in country), source, file_id |
-| `visa_bot/models/extension.py` | `Extension(BaseModel, frozen)` — country (always ua), type, end_date, file_id |
-| `visa_bot/models/program.py` | `Program(BaseModel, frozen)` — program_number, pregnancy_days, birth_date, status |
-### Changed Files
-| File | What changed |
-|------|-------------|
-| `libs/i18n.py` | `_t(ru, uz)` → `_t(ru, uz=None)`: uz now optional, returns ru when not provided (for visa_bot Russian-only templates) |
-| `libs/config.py` | Added `VisaBotConfig(BaseModel, frozen)` with `topic_group_id`, `topic_thread_id`. Added `visa: VisaBotConfig` to `Settings` |
-| `.env.example` | Added `VISA__` prefix section |
-### Test Results
-- 68 visa_bot tests + all existing call_bot tests pass
-- Ruff clean, mypy strict clean
-- Plan: `docs/plans/2026-03-25-phase-v1-foundation.md`
-- Commits: 56d48f4..005af0d (9 commits)
-
-## Phase V2: Repositories + Visa Calculator (c4f8152..78ebdb3)
-**Date:** 2026-03-26
-**Goal:** Create all 7 visa_bot repositories + visa calculator with 90/180 sliding window algorithm for all UA/MD/UZ visa status flows.
-### Schema Cleanup (before repos)
-Removed `can_return` and `no_return_reason` from `girls` table — duplicated with `post_birth_records` where they belong. Re-add logic (V4b) will query `post_birth_records` directly.
-### Created Files
-| File | Purpose |
-|------|---------|
-| `visa_bot/models/blacklist.py` | `Blacklist(BaseModel, frozen)` — reason, removed_at, remove_reason |
-| `visa_bot/models/post_birth.py` | `PostBirthRecord(BaseModel, frozen)` + `PostBirthPhone(BaseModel, frozen)` |
-| `visa_bot/models/visa_result.py` | `VisaStatusType(StrEnum)` — 9 statuses (bezvis, dms_extension, overstay, deportation, residence_permit, trp_grace, trp_overstay, home, not_in_country). `VisaResult(@dataclass frozen, slots)` — country, status, entry_date, stay_days, days_available, exit_deadline, overstay_days, etc. |
-| `visa_bot/repositories/protocols.py` | 17 ISP protocols: `GirlByIdReader`, `GirlListReader`, `GirlWriter`, `PassportCurrentReader`, `PassportListReader`, `PassportWriter`, `PassportByNumberReader`, `StayListReader`, `StayWriter`, `ExtensionReader`, `ExtensionWriter`, `ProgramReader`, `ProgramListReader`, `ProgramWriter`, `BlacklistReader`, `BlacklistWriter`, `PostBirthReader`, `PostBirthWriter` |
-| `visa_bot/repositories/girl_repo.py` | `GirlRepository` — `get_by_id`, `get_all_active`, `create`, `update`. `@stamina.retry`, `__slots__`, raises `GirlNotFoundError` |
-| `visa_bot/repositories/passport_repo.py` | `PassportRepository` — `get_current`, `get_all`, `create`, `deactivate_all`, `find_by_number` |
-| `visa_bot/repositories/stay_repo.py` | `StayRepository` — `get_by_girl`, `get_recent(limit=3)`, `create`, `close(stay_id, exit_date)` |
-| `visa_bot/repositories/extension_repo.py` | `ExtensionRepository` — `get_all`, `create` |
-| `visa_bot/repositories/program_repo.py` | `ProgramRepository` — `get_active`, `get_all`, `create`, `update` |
-| `visa_bot/repositories/blacklist_repo.py` | `BlacklistRepository` — `get_active`, `create`, `remove(blacklist_id, remove_reason, *, removed_at: date)` |
-| `visa_bot/repositories/post_birth_repo.py` | `PostBirthRepository` — two tables (`_records()`, `_phones()`): `get_by_program`, `get_phones`, `create`, `add_phones` |
-| `visa_bot/services/visa_calculator.py` | `calculate(stays, extensions, country, control_date) → VisaResult`. Pure functions: `_calc_days_in_window` (90/180 sliding window with TRP exclusion), `_calc_bezvis_deadline` (day-by-day simulation), `_calc_bezvis`, `_calc_dms`, `_calc_trp` (active/grace/overstay), `_calc_home`, `_calc_not_in_country`, `_calc_first_available` |
-| `db/migrations/visa_bot/002_add_missing_indexes.sql` | 4 missing indexes: `stays.passport_id`, `extensions.passport_id`, `post_birth_records.program_id`, `passports.passport_number` |
-| `tests/visa_bot/conftest.py` | `delete_all_visa()`, `create_test_girl()`, `create_test_passport()`, `create_test_stay()`, `create_test_extension()`, `create_test_program()` |
-| `tests/visa_bot/repositories/conftest.py` | `cleanup_visa_db` fixture with `xdist_group("db")`, autouse `_with_clean_db` |
-### Changed Files
-| File | What changed |
-|------|-------------|
-| `visa_bot/errors.py` | Added `PassportNotFoundError(girl_id: UUID)` |
-| `db/migrations/visa_bot/001_initial.sql` | Removed `can_return boolean` and `no_return_reason text` from girls table |
-| `visa_bot/models/girl.py` | Removed `can_return: bool | None` and `no_return_reason: str | None` fields |
-### How It Works
-**Calculator algorithm (90/180 sliding window):**
-1. Window: `[control_date - 179 days, control_date]` — 180 days inclusive
-2. Count all stay days in window for the country, excluding TRP-covered days
-3. `days_available = 90 - days_used`
-4. `_calc_bezvis_deadline`: iterates day-by-day from entry to find when total hits 90 (handles old stays falling off the window)
-5. TRP exclusion: `_get_trp_periods(extensions)` extracts `(created_at.date(), end_date)` tuples, subtracted from stay days in window
-6. Priority: TRP → DMS extension → bezvis/overstay → deportation
-### Test Results
-- 151 visa_bot tests pass (77 model/util + 52 repo DB + 22 calculator)
-- Ruff clean, mypy strict clean
-- All repos verified via `isinstance(repo, Protocol)` checks
-- Plan: `docs/plans/2026-03-26-phase-v2-repos-calculator.md`
-- Commits: c4f8152..78ebdb3 (15 commits)
-
-## Phase V3: Skeleton + Menu + Bot Description (b3f229c..4780b53)
-**Date:** 2026-03-26
-**Goal:** Create visa_bot feature skeleton (Dishka providers, topic setup with middleware, menu, clear handler), extract shared code to libs, migrate call_bot to shared libs, combined bot description.
-### Created Files (libs — shared)
-| File | Purpose |
-|------|---------|
-| `libs/templates/__init__.py` | Package marker |
-| `libs/templates/topic.py` | `TopicTemplates` — `no_access()`, `use_menu_buttons()`, `cleared()`. Shared middleware + handler texts for both domains |
-| `libs/templates/bot_description.py` | `BotDescriptionTemplates` — `bot_name()` ("Bitoexcom Bot"), `description_ru()`, `description_uz()`, `short_description_ru()`, `short_description_uz()`. Set once from main.py |
-| `libs/common/provide_menu.py` | `provide_menu(bot, *, group_id, thread_id, header, keyboard, log_prefix) → int | None` — sends menu message at startup. `delete_menu(bot, *, group_id, msg_id, log_prefix)` — deletes at shutdown. Both parameterized, shared |
-| `libs/common/clear_handler.py` | `create_clear_router(*, name, callback_cls, action_value, log_event) → Router` — generic clear sub-router, uses `FSMMessageTracker.clear_all()` + `TopicTemplates.cleared()` |
-| `libs/common/discovery.py` | `discover_routers(package_path, package_name, priority)` + `discover_providers(package_path, package_name)` — shared auto-discovery via `pkgutil.iter_modules` |
-### Created Files (visa_bot)
-| File | Purpose |
-|------|---------|
-| `visa_bot/features/__init__.py` | `auto_discover()` using `libs.common.discovery.discover_routers`, `PRIORITY` dict |
-| `visa_bot/features/topic/__init__.py` | `setup() → Router` — `TopicAccessMiddleware` (group_id + thread_id, OWNER only) + `ContentFilterMiddleware` (empty rules = block all messages) + lifecycle (provide_menu/delete_menu) |
-| `visa_bot/features/topic/callbacks.py` | `VisaMenuAction(StrEnum)` — ADD_GIRL, GIRL_LIST, CLEAR. `VisaTopicMenuCallback(CallbackData, prefix="visa_menu")` |
-| `visa_bot/features/topic/states.py` | `VisaTopicSG(StatesGroup)` — empty placeholder for future phases |
-| `visa_bot/features/topic/menu.py` | `MenuItem(@dataclass)`, `MENU_ITEMS` (3 buttons), `build_menu_keyboard() → InlineKeyboardMarkup` |
-| `visa_bot/features/topic/templates/menu.py` | `MenuTemplates` — `header()`, `btn_add_girl()`, `btn_girl_list()`, `btn_clear()` (Russian only) |
-| `visa_bot/features/topic/templates/__init__.py` | Re-exports `MenuTemplates` |
-| `visa_bot/features/topic/handlers/__init__.py` | `register_all(router)` — includes clear via `libs.common.clear_handler.create_clear_router` |
-| `visa_bot/providers/__init__.py` | `get_all_providers()` using `libs.common.discovery.discover_providers` |
-| `visa_bot/providers/girl.py` | `GirlProvider` — REQUEST scope, `AnyOf[GirlRepository, GirlByIdReader, GirlListReader, GirlWriter]` |
-| `visa_bot/providers/passport.py` | `PassportProvider` — REQUEST scope, `AnyOf[..., PassportCurrentReader, PassportListReader, PassportWriter, PassportByNumberReader]` |
-| `visa_bot/providers/stay.py` | `StayProvider` — REQUEST scope, `AnyOf[..., StayListReader, StayWriter]` |
-| `visa_bot/providers/extension.py` | `ExtensionProvider` — REQUEST scope, `AnyOf[..., ExtensionReader, ExtensionWriter]` |
-| `visa_bot/providers/program.py` | `ProgramProvider` — REQUEST scope, `AnyOf[..., ProgramReader, ProgramListReader, ProgramWriter]` |
-| `visa_bot/providers/blacklist.py` | `BlacklistProvider` — REQUEST scope, `AnyOf[..., BlacklistReader, BlacklistWriter]` |
-| `visa_bot/providers/post_birth.py` | `PostBirthProvider` — REQUEST scope, `AnyOf[..., PostBirthReader, PostBirthWriter]` |
-### Changed Files
-| File | What changed |
-|------|-------------|
-| `main.py` | Added visa_bot imports (`discover_visa_features`, `get_visa_providers`). `make_async_container` includes `*get_visa_providers()`. `create_dp` includes visa features. `setup_bot_info()` called from main (not feature startup) with `BotDescriptionTemplates as t` |
-| `call_bot/features/topic/__init__.py` | Removed `setup_bot_info` call + `CallBotDescriptionTemplates` import. Uses `TopicTemplates` from libs (not `MenuTemplates`) for middleware texts. Uses `provide_menu`/`delete_menu` from libs |
-| `call_bot/features/topic/templates/menu.py` | Removed `no_access()`, `use_menu_buttons()` (→ libs). Removed all `uz=` translations — Russian only |
-| `call_bot/features/topic/templates/*.py` (9 files) | Removed `uz=` translations from all `_t()` calls — Russian only |
-| `call_bot/features/topic/handlers/__init__.py` | Uses `create_clear_router` from libs instead of local clear.py |
-| `call_bot/features/__init__.py` | Uses `discover_routers` from `libs.common.discovery` |
-| `call_bot/providers/__init__.py` | Uses `discover_providers` from `libs.common.discovery` |
-### Deleted Files
-| File | Reason |
-|------|--------|
-| `call_bot/features/topic/provide_menu.py` | Replaced by `libs/common/provide_menu.py` |
-| `call_bot/features/topic/handlers/clear.py` | Replaced by `libs/common/clear_handler.py` |
-| `call_bot/templates/bot_description.py` | Replaced by `libs/templates/bot_description.py` |
-### How It Works
-**Menu lifecycle (shared):**
-1. `setup()` registers `@router.startup()` → calls `provide_menu(bot, group_id=..., log_prefix="visa")` → sends InlineKeyboardMarkup to forum topic → stores `menu_msg_id`
-2. `setup()` registers `@router.shutdown()` → calls `delete_menu(bot, group_id=..., msg_id=menu_msg_id, log_prefix="visa")` → safe delete with TelegramAPIError catch
-**Feature discovery:**
-1. `main.py` calls `discover_visa_features()` → `discover_routers()` scans `visa_bot/features/` subpackages → finds `topic/` → calls `setup()` → returns Router
-2. `main.py` calls `get_visa_providers()` → `discover_providers()` scans `visa_bot/providers/` → finds 7 Provider subclasses → instantiates
-3. Both added to Dispatcher and Dishka container alongside call_bot equivalents
-**Middleware chain (visa topic):**
-1. TopicAccessMiddleware (outer, msg + cbq) — checks group_id + thread_id + OWNER role
-2. ContentFilterMiddleware (outer, msg only) — blocks ALL messages (empty rules in V3), replies with "Используйте кнопки меню"
-3. Clear callback passes through (callbacks bypass ContentFilter)
-### Test Results
-- 1097 total tests pass (excluding 3 pre-existing smoke test failures)
-- 37 new V3 tests: 6 template, 3 callback/states, 6 menu keyboard, 7 setup/middleware, 9 provider compliance, 2 provide_menu, 2 clear_handler, 2 bot description
-- Ruff clean, mypy clean
-- Plan: `docs/plans/2026-03-26-phase-v3-skeleton-menu.md`
-- Commits: b3f229c..4780b53 (12 commits)
+*(Phases V1–V3, 49, 52 archived — see git history: 56d48f4..005af0d, bcdfe6b, 7044755, c4f8152..78ebdb3, b3f229c..4780b53)*
 
 ## Phase V4a: Add Girl — Main Flow (57504bc..46df6ad)
 **Date:** 2026-03-27
@@ -666,3 +402,34 @@ Applied to both test (plpqbgemyfpusdkcttjp) and prod (fwpjgiqcytjurpjjhdzx).
 - Ruff clean (Phase 66 files)
 - Plan: `docs/plans/2026-03-31-phase66-implementation-plan.md`
 - Commits: e3bde91..03d2b44
+
+## Phase 70: Google Sheets Bugfix + UX (1f26528..b6bef5f)
+**Date:** 2026-04-02
+**Goal:** Move all Google Sheets operations to background tasks so disposition handler returns instantly, fix race condition between header and data rows, add "Таблица создана" notification.
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `call_bot/services/sheets_report_service.py` | Complete rewrite of `report()`: all Sheets API calls (create, share, header, append) moved to background `create_task`. First disposition: `asyncio.Lock` per telegram_id → create → save sid → share → header → append → notify. Subsequent: append only. `_pending: set[Task]` for GC protection. `_creation_locks: dict[int, Lock]` for race prevention |
+| `call_bot/services/protocols.py` | `DispositionReporter.report()` gained `notify: Callable[[str], Awaitable[None]] | None = None` parameter |
+| `call_bot/features/trainee/templates/disposition.py` | Added `sheets_created()` → `_t(ru="📊 Таблица создана", uz="📊 Jadval yaratildi")` |
+| `call_bot/features/trainee/handlers/disposition.py` | Created `_notify()` callback: `bot.send_message` + `schedule_delete(3s)`, passed to `sheets_reporter.report()` |
+| `.claude/rules/handlers.md` | Updated rule #21: documented background sheets sync pattern with Lock, notify callback |
+| `docs/call/trainee/sheets-sync.md` | Updated spec: first disposition flow with background task steps (a–h) |
+| `libs/middleware/feature/manager_access.py` | Docstring updated to reflect actual behavior (CBQ denied cache only, no DB) |
+| `main.py` | Import fix: `ThrottleMiddleware` from direct path instead of re-export |
+### How It Works
+1. Handler calls `sheets_reporter.report(telegram_id, contact, call_state, disposition, notify=_notify)`
+2. `report()` resolves manager, builds row data (while REQUEST scope alive)
+3. If no `spreadsheet_id` → `_schedule_create_and_append()`: captures APP-scoped refs, launches `create_task`
+4. Background task acquires `asyncio.Lock(telegram_id)`, re-checks `spreadsheet_id` (race guard)
+5. Sequential: create → save sid → share trainee → share owner → header → append → notify
+6. `_notify()` sends "📊 Таблица создана" message, auto-deleted after 3 seconds
+7. If `spreadsheet_id` exists → `_schedule_append()`: fire-and-forget `append_row`
+8. Handler returns immediately — no 4-sec blocking
+### Test Results
+- 1451 passed, 0 failed
+- New: 3 mutation-killing tests (race_condition_recheck, no_owner_email, append_after_header)
+- Total sheets tests: 12
+- Ruff clean, mypy clean
+- Plan: `docs/plans/2026-04-02-phase70-sheets-bugfix-ux.md`
+- Commits: 1f26528..b6bef5f
