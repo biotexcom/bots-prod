@@ -13,19 +13,19 @@ class AccessTemplates:
     def no_access() -> str:
         return _t(
             ru="У вас нет доступа",
-            uz="Сизда рухсат йўқ",
+            uz="Sizda ruxsat yo'q",
         )
 
     @staticmethod
     def deactivated() -> str:
         return _t(
             ru="Ваш доступ отключён",
-            uz="Сизнинг рухсатингиз бекор қилинган",
+            uz="Sizning ruxsatingiz bekor qilingan",
         )
 
     @staticmethod
     def text_only() -> str:
         return _t(
             ru="В этом боте нельзя писать",
-            uz="Бу ботда ёзиш мумкин эмас",
+            uz="Bu botda yozish mumkin emas",
         )
