@@ -66,7 +66,6 @@ libs/
       content_filter.py          # ContentFilterMiddleware + ContentRule — two modes: block-all / FSM-rules
 call_bot/
   errors.py                      # CallBotError = BaseAppError alias + domain errors (CallError, UnitalkError, etc.)
-  dev_hooks.py                   # register_redis_hook_globally() + register_seeds_hook_handler() — dev startup/shutdown (debug only)
   common/constants.py            # BATCH_SIZE, DB_SCHEMA
   models/contact.py              # Contact(BaseModel, frozen)
   models/call_state.py           # ContactState(frozen dataclass) — complete call state per contact (incl. lang)
@@ -87,7 +86,6 @@ call_bot/
     unitalk_service.py           # UnitalkService(httpx.AsyncClient) — direct_call() + get_call_history()
     trainee_card_service.py      # TraineeCardService — collects CardData from Contact repo + RedisCallState + RedisTraineeSession
     passport_ocr.py              # CallPassportRecognizer — call_bot-specific prompt + Gemini structured extraction
-    dev_load.py                  # DevLoadService(ManagerBulkWriter, ManagerBulkDeleter, ContactBulkDeleter) — dev seed/cleanup
   repositories/
     protocols.py                 # Contact protocols (8): ContactBatchReader, ContactCallMarker, ContactAssignmentFetcher, ContactAssignmentReleaser, ContactPhoneChecker, ContactByIdReader, ContactBulkWriter, ContactBulkDeleter
     contact_repo.py              # ContactRepository(AsyncClient) — assign_batch (RPC), mark_called, mark_called_batch, get_assigned_ids, release_assigned, count_all, get_id_at_offset, delete_all
@@ -106,7 +104,6 @@ call_bot/
     trainee_card.py              # TraineeCardProvider (REQUEST: TraineeCardService → CardDataFetcher)
     call_service.py              # CallServiceProvider (REQUEST: CallService → ContactCaller + CallHistoryRefresher)
     sheets_report.py             # SheetsReportProvider (REQUEST: SheetsReportService → DispositionReporter)
-    dev_load.py                  # DevLoadProvider (APP: DevLoadService)
   features/
     __init__.py                  # auto_discover() -> list[Router]
     trainee/                     # Trainee private chat (Phase 44)

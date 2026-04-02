@@ -3,7 +3,7 @@ Before writing handlers, read the skill:
 - `~/.claude/skills/python-layered-architecture/SKILL.md` and relevant `references/`
 For middleware patterns: see `middleware.md` and `~/.claude/skills/python-layered-architecture/references/middleware-patterns.md`
 ## Feature lifecycle
-Features register `@router.startup()` / `@router.shutdown()` in `setup()` for init/cleanup. Topic: `setup_bot_info` + `provide_menu` startup, delete menu shutdown. Dev: `register_redis_hook_globally()` on dp, seed hooks in trainee `setup()` (debug only).
+Features register `@router.startup()` / `@router.shutdown()` in `setup()` for init/cleanup. Topic: `setup_bot_info` + `provide_menu` startup, delete menu shutdown.
 ## CRITICAL
 1. **Handlers are thin** — parse input → call service → send response; zero business logic. If handler has 5+ steps of orchestration (get data → call API → handle error → write state → render) — extract a service. Handler should be: parse → call → render
 2. **Max 5 DI deps per handler** — if a handler needs 6+ `FromDishka[...]` parameters, it has too many responsibilities. Extract a service that encapsulates the logic and inject that service instead. Examples: `on_call`: 3 deps (ContactCaller, CardDataFetcher, RedisTraineeSession); `on_refresh`: 3 deps (CallHistoryRefresher, CardDataFetcher, RedisTraineeSession); `on_disposition`: 4 deps (DispositionApplier, DispositionReporter, CardDataFetcher, RedisTraineeSession)
