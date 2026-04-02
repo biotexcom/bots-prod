@@ -140,7 +140,10 @@ class SheetsReportService:
                 self._schedule_potential_append(sid, contact.id, p_row)
 
     def _schedule_append(
-        self, sid: str, contact_id: int, row: list[str],
+        self,
+        sid: str,
+        contact_id: int,
+        row: list[str],
     ) -> None:
         """Fire-and-forget: append row to existing spreadsheet."""
 
@@ -155,7 +158,10 @@ class SheetsReportService:
         task.add_done_callback(_pending.discard)
 
     def _schedule_potential_append(
-        self, sid: str, contact_id: int, row: list[str],
+        self,
+        sid: str,
+        contact_id: int,
+        row: list[str],
     ) -> None:
         """Fire-and-forget: ensure potential sheet exists + append row."""
         sheets = self._sheets
@@ -210,7 +216,8 @@ class SheetsReportService:
                         return
 
                     new_sid = await sheets.create_spreadsheet(
-                        title, folder_id=folder_id,
+                        title,
+                        folder_id=folder_id,
                     )
                     await mgr_writer.update_spreadsheet_id(manager_id, new_sid)
                     logger.info(
@@ -221,7 +228,11 @@ class SheetsReportService:
                     await sheets.share(new_sid, email, "reader")
                     if owner_email and owner_email != email:
                         await sheets.share(new_sid, owner_email, "reader")
-                    await sheets.setup_header(new_sid, hdr, sheet_title=RESULTS_SHEET_TITLE)
+                    await sheets.setup_header(
+                        new_sid,
+                        hdr,
+                        sheet_title=RESULTS_SHEET_TITLE,
+                    )
                     await sheets.append_row(new_sid, row)
                     await _append_potential(new_sid)
 
@@ -230,17 +241,20 @@ class SheetsReportService:
                             await notify(DispositionTemplates.sheets_created())
                         except Exception:
                             logger.warning(
-                                "sheets_notify_failed", manager_id=manager_id,
+                                "sheets_notify_failed",
+                                manager_id=manager_id,
                             )
                 except _SHEETS_RETRY_ON:
                     logger.exception(
-                        "sheets_create_failed", manager_id=manager_id,
+                        "sheets_create_failed",
+                        manager_id=manager_id,
                     )
                 finally:
                     _creation_locks.pop(telegram_id, None)
 
         task = asyncio.create_task(
-            _task(), name=f"sheets-create-{telegram_id}",
+            _task(),
+            name=f"sheets-create-{telegram_id}",
         )
         _pending.add(task)
         task.add_done_callback(_pending.discard)

@@ -74,7 +74,7 @@ class GoogleSheetsClient:
         headers: list[str],
         sheet_title: str = "",
     ) -> None:
-        """Write header row, freeze it, bold it, add filter. Rename sheet if title given."""
+        """Write header row, freeze, bold, filter. Rename if title given."""
         sh = await self._get_spreadsheet(spreadsheet_id)
         ws = sh.sheet1
 
@@ -114,7 +114,11 @@ class GoogleSheetsClient:
             ws.set_basic_filter()
 
         await asyncio.to_thread(_setup, sheet_title, headers)
-        logger.debug("sheet_ensured", spreadsheet_id=spreadsheet_id, sheet_title=sheet_title)
+        logger.debug(
+            "sheet_ensured",
+            spreadsheet_id=spreadsheet_id,
+            sheet_title=sheet_title,
+        )
 
     @stamina.retry(on=_RETRY_ON, attempts=5, timeout=75)
     async def append_to_sheet(
@@ -131,7 +135,11 @@ class GoogleSheetsClient:
             ws.append_row(row, value_input_option=ValueInputOption.raw)
 
         await asyncio.to_thread(_append, sheet_title)
-        logger.debug("sheet_row_appended", spreadsheet_id=spreadsheet_id, sheet_title=sheet_title)
+        logger.debug(
+            "sheet_row_appended",
+            spreadsheet_id=spreadsheet_id,
+            sheet_title=sheet_title,
+        )
 
     @stamina.retry(on=_RETRY_ON, attempts=5, timeout=75)
     async def append_row(self, spreadsheet_id: str, row: list[str]) -> None:

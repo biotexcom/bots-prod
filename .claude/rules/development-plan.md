@@ -57,7 +57,11 @@ Phase 71 (Card UX — section headers, button renames, load_batch, /start full o
 1. **Разделить webhook routes по файлам** — сейчас один `call_bot/api/routes/unitalk.py` для CALL_END. Создать отдельный файл на каждый хук: `call_end.py` (существующий, переименовать), `call_start.py`, `call_transfer.py`, `call_answer.py`. Имя файла = имя события. Общий `__init__.py` собирает все роуты
 2. **3 новых webhook-а (только логирование)** — `call_start.py`, `call_transfer.py`, `call_answer.py`. Каждый: `logger.info("webhook_call_start", **payload.model_dump())` — логировать ВСЕ поля из payload целиком. Никакой бизнес-логики. Цель: видеть полный lifecycle звонка и понимать что приходит от Unitalk
 3. **Настроить webhook-и в Unitalk** — в панели Unitalk включить: "Новый звонок" → CALL_START, "Звонок перенаправлен" → CALL_TRANSFER, "Ответ на звонок" → CALL_ANSWER. URL тот же
+4. **Название листа "Результаты"** — при создании таблицы (`setup_header`) переименовать Sheet1 → "Результаты" через `worksheet.update_title("Результаты")`. Файл: `libs/google_sheets/client.py`
+5. **Второй лист "Потенциальные"** — при первом disposition `wants_program` или `thinking` создать второй лист "Потенциальные" (если ещё нет) в фоне. Шапка: Sana, Vaqt, Telefon, Ism, Shahar, Yosh, Bo'y, Vazn, Bolalar, Kesarevo, Qon guruhi, Qaror. Туда копируются ТОЛЬКО контакты с disposition `wants_program` (🟢 Хочет в программу) и `thinking` (💬 Интересно, думает). Файлы: `sheets_report_service.py`, `libs/google_sheets/client.py` (add_sheet, append_to_sheet methods), `libs/google_sheets/call_report.py` (potential_headers, build_potential_row)
 Rules to update: `unitalk-api.md` (новые webhook events), `project-structure.md` (новые файлы routes)
+### Phase 73: Кнопка «Перезвонить» после определённых disposition
+После некоторых disposition (not_talked, no_audio, busy, phone_off, unavailable) — на карточке появляется кнопка "📞 Перезвонить" рядом с "◀️ К списку". Девушка может сразу перезвонить не возвращаясь в список. Для disposition rejected, wrong_gender, not_exists, wrong_number, wants_program, thinking — кнопка НЕ появляется (контакт закрыт или удалён).
 ## visa_bot — phases
 Спеки: `docs/visa/`. Архитектура: `docs/visa/architecture.md`. БД: `docs/visa/database.md`.
 Каждая фаза: plan + TDD + /lint + /test + /test-quality + /audit + /commit + /progress. /clear между фазами.

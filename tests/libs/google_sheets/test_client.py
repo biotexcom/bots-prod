@@ -76,7 +76,11 @@ class TestGoogleSheetsClient:
         """setup_header renames the worksheet to the given title."""
         mock_sh = MagicMock()
         mock_gc.open_by_key.return_value = mock_sh
-        await client.setup_header("sheet_123", ["Col1", "Col2"], sheet_title="Результаты")
+        await client.setup_header(
+            "sheet_123",
+            ["Col1", "Col2"],
+            sheet_title="Результаты",
+        )
         mock_sh.sheet1.update_title.assert_called_once_with("Результаты")
 
     async def test_setup_header_no_rename_when_empty(
@@ -84,7 +88,7 @@ class TestGoogleSheetsClient:
         client: GoogleSheetsClient,
         mock_gc: MagicMock,
     ) -> None:
-        """setup_header does NOT rename worksheet when sheet_title is empty (default)."""
+        """setup_header skips rename when sheet_title is empty."""
         mock_sh = MagicMock()
         mock_gc.open_by_key.return_value = mock_sh
         await client.setup_header("sheet_123", ["Col1", "Col2"])
