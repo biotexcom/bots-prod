@@ -11,115 +11,7 @@
 
 *(Phases V1–V3, 49, 52 archived — see git history: 56d48f4..005af0d, bcdfe6b, 7044755, c4f8152..78ebdb3, b3f229c..4780b53)*
 
-## Phase V4a: Add Girl — Main Flow (57504bc..46df6ad)
-**Date:** 2026-03-27
-**Goal:** OCR passport photo (Textract → Gemini), create girl + passport in DB. Happy path only — no duplicate detection (V4b).
-### Created Files
-| File | Purpose |
-|------|---------|
-| `libs/providers/ocr.py` | `OcrInfraProvider` (APP: TextractService, GeminiService, OcrPipeline) — shared between domains |
-| `visa_bot/models/ocr.py` | `PassportOcrResult(BaseModel)` — Gemini structured output for visa passport |
-| `visa_bot/models/add_girl_result.py` | `AddGirlResult(frozen dataclass)` — service result |
-| `visa_bot/services/protocols.py` | `PassportPhotoRecognizer` + `GirlCreator` protocols |
-| `visa_bot/services/passport_ocr.py` | `VisaPassportRecognizer` — visa-specific prompt + validation |
-| `visa_bot/services/add_girl_service.py` | `AddGirlService` — create girl + passport from OCR data |
-| `visa_bot/features/topic/templates/add_girl.py` | `AddGirlTemplates` — passport photo + result texts |
-| `visa_bot/features/topic/handlers/add_girl/__init__.py` | `create_router()` — assembles sub-routers |
-| `visa_bot/features/topic/handlers/add_girl/photo.py` | Callback entry + photo + OCR + create girl + `_safe_edit` |
-| `visa_bot/providers/ocr.py` | `VisaOcrProvider` (APP: VisaPassportRecognizer → PassportPhotoRecognizer) |
-| `visa_bot/providers/add_girl.py` | `AddGirlProvider` (REQUEST: AddGirlService → GirlCreator) |
-### Changed Files
-| File | What changed |
-|------|-------------|
-| `libs/config.py` | Moved OCR config (gemini_api_key, aws_textract_*) from CallBotConfig to root Settings |
-| `libs/providers/__init__.py` | Added `OcrInfraProvider` to `get_libs_providers()` |
-| `call_bot/providers/ocr.py` | Removed TextractService/GeminiService/OcrPipeline provides (now in libs); only CallPassportRecognizer |
-| `visa_bot/common/date_utils.py` | Added `format_date_full_ru(d: date) -> str` ("29 Июл 1990") |
-| `visa_bot/features/topic/states.py` | Added `waiting_passport_photo` FSM state |
-| `visa_bot/features/topic/__init__.py` | Added ContentFilter rule for `waiting_passport_photo` (photo + document) |
-| `visa_bot/features/topic/handlers/__init__.py` | Included add_girl sub-router |
-| `visa_bot/features/topic/templates/__init__.py` | Re-exported `AddGirlTemplates` |
-| `.env.example` | Moved OCR env vars from `CALL__` section to root |
-### How It Works
-**Add girl flow (happy path):**
-1. Manager clicks "➕ Добавить девушку" → `on_add_girl` callback → FSM `waiting_passport_photo`
-2. Bot: "📸 Загрузите фото загранпаспорта"
-3. Manager sends photo (compressed or document image/*)
-4. ContentFilter allows photo/document, blocks other content types
-5. Handler sends "⏳ Обрабатываю фото..." (`_safe_edit` pattern)
-6. OcrPipeline: download → preprocess (PIL, thread) → Textract → raw text
-7. GeminiService: raw text → PassportOcrResult (structured JSON)
-8. VisaPassportRecognizer: validates required fields + date format
-9. AddGirlService: creates girl + passport in DB
-10. `_safe_edit`: edits "⏳" → "✅ Девушка добавлена: ..." (fallback to send if edit fails)
-**Error handling:**
-- `OcrExtractionError` (bad photo): edit "⏳" → "❌ Не удалось распознать:\n{reason}", stay in state (retry)
-- `OcrApiError` (Textract/Gemini down): edit "⏳" → "⚠️ Сервис недоступен", re-raise → middleware
-- `_safe_edit`: catches `TelegramBadRequest`/`TelegramNotFound`, falls back to `send_message`
-**Architecture decisions:**
-- OCR infra (Textract, Gemini, Pipeline) extracted to `libs/providers/ocr.py` — shared between call_bot and visa_bot
-- OCR config moved from `CallBotConfig` to root `Settings` (env vars: `CALL__GEMINI_API_KEY` → `GEMINI_API_KEY`)
-- `PassportPhotoRecognizer` protocol (what it does) vs `VisaPassportRecognizer` class (implementation)
-- `AddGirlResult` in `models/` (follows `CardData`, `ImportResult` pattern)
-- Handler directory `add_girl/` prepared for V4b sub-routers (duplicate_confirm, blacklist_restore, restore_reason)
-- `typing.md` updated: `from __future__ import annotations` preferred over `TYPE_CHECKING`
-### Test Results
-- 1133 passed (2 pre-existing smoke test failures unrelated)
-- 40+ new tests: 8 model, 6 recognizer, 6 service, 6 template, 2 provider compliance, 7 handler, 4 date formatting, 3 config
-- Ruff clean, mypy clean
-- Plan: `docs/plans/2026-03-27-phase-v4a-add-girl-main-flow.md`
-- Commits: 57504bc..46df6ad (12 commits)
-
-## Phase 58: SIP Cause Codes (79399d9..89bfba4)
-**Date:** 2026-03-29
-**Goal:** Map Unitalk `(state, cause)` composite key to card templates and call button visibility, replacing state-only mapping. Based on real data: 866 outbound calls, 7 distinct `(state, cause)` combinations.
-### Created Files
-| File | Purpose |
-|------|---------|
-| `docs/plans/2026-03-29-phase58-sip-cause-codes.md` | Implementation plan — 8 tasks, TDD, subagent-driven |
-### Changed Files
-| File | What changed |
-|------|-------------|
-| `call_bot/models/enums.py` | Added `SipCause(IntEnum)` with 13 Q.850 codes (NUMBER_NOT_EXISTS=1, NORMAL_CLEARING=16, USER_BUSY=17, etc.). Added `BUSYOUT = "BUSYOUT"` to `CallResult` (now 7 members). Import `IntEnum` added |
-| `call_bot/models/unitalk.py` | Added `cause: int \| None = None` to both `CallData` and `HistoryCallEntry` Pydantic models |
-| `call_bot/models/call_state.py` | Added `cause: int \| None = None` to `ContactState` frozen dataclass (None during CALLING, int after result) |
-| `call_bot/repositories/redis_call_state.py` | `set_result()`: added keyword-only `cause: int \| None = None` param, stores in Redis JSON blob, logs cause. `get_state()` and `get_batch_states()`: read `cause` from data dict, pass to `ContactState` constructor |
-| `call_bot/features/trainee/templates/contact_card.py` | **Text changes:** `call_result_no_answer()` → "📵 Не берёт трубку", `call_result_busy()` → "📵 Занято" (was 📞), `call_result_fail()` → "⚠️ Временный сбой сети" (FAIL,41), `call_result_nomoney()` → "🛑 Пополните баланс" (was ⚠️), `call_error_no_sip()` → "🛑" (was ⚠️). **New method:** `call_result_dead_number()` → "❌ Номер не существует" (FAIL,1). **Dispatch refactor:** `call_result_text(state, seconds_talk, cause)` uses `_RESULT_BY_COMBO` dict lookup instead of if-elif chain. `cause: int` is now required. Removed dead `btn_reset_waiting()` |
-| `call_bot/features/trainee/render.py` | Added `_NO_CALL_COMBOS` frozenset: `{("ANSWER",16), ("FAIL",1), ("NOMONEY",16)}`. Added `_show_call_after_result(state, cause)` helper. DONE states section: passes `cause=state.cause` to `call_result_text()`, uses `_show_call_after_result()` for `show_call`. ERROR states: `SIP_NOT_FOUND` now hides call button (added to no-call tuple alongside `WRONG_PHONE`). Removed unused `type: ignore[call-arg]` comment |
-| `call_bot/api/routes/unitalk.py` | Added `_KNOWN_COMBOS` frozenset (7 combos). Extracts `cause = payload.call.cause`, passes to `set_result(cause=cause)`. Logs `unknown_call_combo` error for unknown `(state, cause)` combos (when cause is not None). Added `cause` to `webhook_call_end` log line |
-| `docs/call/system/sip-cause-codes.md` | Updated spec with final implementation details |
-| `docs/call/trainee/call-refresh.md` | Rewritten: 🔄 button only in CALLING state, removed NOMONEY unlock flow (Флоу Е), simplified to 5 flows (A–Д) |
-| `.claude/rules/unitalk-api.md` | Call states table: added `cause` column, split FAIL into two rows (41=network, 1=dead number), added BUSYOUT row |
-| `.claude/rules/project-structure.md` | `enums.py` description: added `SipCause` |
-| `.claude/rules/development-plan.md` | Phase 58 marked complete. Removed "minimal cycle". Post-implementation full cycle made MANDATORY in Workflow |
-| `CLAUDE.md` | Removed "Minimal cycle" section — always full cycle now |
-### How It Works
-**Composite key dispatch (templates):**
-1. Webhook sends `CALL_END` with `state="NOANSWER"`, `cause=16`
-2. `set_result()` stores both in Redis JSON blob
-3. Card renders → `call_result_text("NOANSWER", 0, cause=16)`
-4. Looks up `("NOANSWER", 16)` in `_RESULT_BY_COMBO` → calls `call_result_no_answer()`
-5. Returns "📵 Не берёт трубку"
-6. Unknown combo → fallback `call_result_unknown()` + `logger.error("unknown_call_combo")`
-**show_call logic:**
-1. `_show_call_after_result("NOMONEY", 16)` → checks `_NO_CALL_COMBOS` → `("NOMONEY", 16)` found → `False`
-2. `_show_call_after_result("NOANSWER", 16)` → not in set → `True` (can retry)
-3. Pre-call errors: `SIP_NOT_FOUND` now also hides call button (🛑 category = manager must fix)
-**Icon categories:**
-| Icon | Meaning | show_call |
-|------|---------|-----------|
-| ✅ | Answered | False |
-| 📵 | Not reached, number OK | True |
-| ⚠️ | System problem | True |
-| 🛑 | Requires intervention | False |
-| ❌ | Dead number | False |
-### Test Results
-- 1195 passed (3 pre-existing smoke test failures excluded)
-- New tests: 8 enum (SipCause), 5 unitalk model (cause), 5 ContactState (cause), 5 Redis (cause), 8 template composite dispatch, 4 icon changes, 8 render show_call parametrized, 2 pre-call error, 5 webhook cause/combos
-- Updated: 6 render tests (added cause), 5 template tests (icon + cause), 1 webhook test (cause kwarg), 3 scenario tests (icon + show_call)
-- Ruff clean, mypy clean (3 pre-existing warnings)
-- Manual mutation analysis: all mutations caught except 1 equivalent mutant (BUSYOUT → same function as fallback)
-- Commits: 79399d9..89bfba4 (9 commits)
+*(Phases V4a, 58 archived — see git history: 57504bc..46df6ad, 79399d9..89bfba4)*
 
 ## Phase 59: Call Refresh 🔄 (72dee2e..378ec3a)
 **Date:** 2026-03-29
@@ -433,3 +325,40 @@ Applied to both test (plpqbgemyfpusdkcttjp) and prod (fwpjgiqcytjurpjjhdzx).
 - Ruff clean, mypy clean
 - Plan: `docs/plans/2026-04-02-phase70-sheets-bugfix-ux.md`
 - Commits: 1f26528..b6bef5f
+
+## Phase 71: Card UX — Section Headers + Start Flow (c2e65f3..c74111c)
+**Date:** 2026-04-02
+**Goal:** Fix UX issues found during manual testing: add section headers to card after disposition, rename disposition buttons, simplify /start to always show full onboarding, extract load_batch into BatchService, reduce refresh cooldown.
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `call_bot/features/trainee/render_card.py` | Disposition-selected branch prepends "📞 Результат звонка:" before result_text and "📋 Ваш выбор:" before selected_disposition |
+| `call_bot/features/trainee/templates/contact_card.py` | Added `section_call_result()` and `section_your_choice()` bilingual template methods |
+| `call_bot/features/trainee/templates/disposition.py` | Renamed: "Выключен / вне зоны" → "Абонент выключен", "Временно недоступен" → "Абонент недоступен", "Заблокирован" → "Номер заблокирован" |
+| `call_bot/features/trainee/templates/batch_list.py` | Added `batch_no_free_contacts()` and `btn_refresh_batch()` for empty batch state |
+| `call_bot/features/trainee/templates/onboarding.py` | Deleted `ready_prompt_returning()` — no more "Готовы продолжить?" shortcut |
+| `call_bot/features/trainee/handlers/onboarding.py` | `send_onboarding()` always shows step 1 (removed `last_id` check) |
+| `call_bot/features/trainee/handlers/batch.py` | `on_understood`: uses `batch_service.load_batch()` (3 DI deps instead of 4). Added `on_refresh_batch` handler. Empty batch shows "Свободных контактов нет" + 🔄 Обновить |
+| `call_bot/services/batch_service.py` | Added `load_batch(telegram_id, last_contact_id)`: resume → calc_start → get_batch. New dep: `ManagerRoleReader` (6 total) |
+| `call_bot/services/protocols.py` | Added `load_batch` to `BatchFetcher` protocol |
+| `call_bot/providers/batch.py` | Added `ManagerRoleReader` to BatchService constructor |
+| `call_bot/services/call_service.py` | Refresh cooldown: `< 15` → `< 5` |
+| `call_bot/services/sheets_report_service.py` | Share dedup: skip owner share if `owner_email == email` |
+| `call_bot/features/trainee/handlers/disposition.py` | Removed second `get_card_data` call — uses `copy.replace()` with disposition |
+### How It Works
+1. `/start` → delete old messages → always 3-step onboarding (Далее → Далее → Понятно)
+2. After ✅ Понятно → `batch_service.load_batch(tid, last_id)` → resume or fetch new batch
+3. If contacts exist → render batch with numbered buttons
+4. If no contacts → "Свободных контактов нет" + 🔄 Обновить button
+5. Click 🔄 → `on_refresh_batch` → retries `load_batch` → if found, replaces message with batch buttons
+6. After call + disposition selected → card shows headers: "📞 Результат звонка:\n..." + "📋 Ваш выбор:\n..."
+### Key Decisions
+- Variant E for load_batch: `last_contact_id` as parameter (handler reads from Redis session), `ManagerRoleReader` in service (6 deps). No service-to-service calls
+- Notify popup (callback.answer) SKIPPED — callback.answer already consumed by handler, background task can't use it
+### Test Results
+- 1465 passed, 0 failed
+- New: 2 card render tests (headers), 3 disposition text tests, 4 load_batch tests, 2 start handler tests
+- Updated: 16 scenario tests (get_batch → load_batch)
+- Ruff clean, mypy clean (3 pre-existing warnings)
+- Plan: `docs/plans/2026-04-02-phase71-card-ux.md`
+- Commits: c2e65f3..c74111c
