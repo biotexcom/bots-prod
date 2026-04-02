@@ -8,7 +8,7 @@ from dishka.integrations.fastapi import setup_dishka
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from call_bot.api.routes import unitalk
+from call_bot.api import routes as unitalk_routes
 from call_bot.models.call_state import ContactState
 from call_bot.repositories.protocols import ContactCallMarker
 from call_bot.repositories.redis_call_state import RedisCallState
@@ -34,7 +34,7 @@ VALID_PAYLOAD = {
 }
 
 SECRET = "test-secret"
-_RENDER = "call_bot.api.routes.unitalk.render_card"
+_RENDER = "call_bot.api.routes.call_end.render_card"
 
 
 def _make_settings() -> Settings:
@@ -112,7 +112,7 @@ def _make_app(
     settings = _make_settings()
 
     app = FastAPI()
-    app.include_router(unitalk.router)
+    app.include_router(unitalk_routes.router)
     app.include_router(health.router)
 
     container = make_async_container(
@@ -360,7 +360,7 @@ class TestCallEndProcessing:
         with TestClient(app, raise_server_exceptions=False) as client:
             with (
                 patch(_RENDER, new_callable=AsyncMock),
-                patch("call_bot.api.routes.unitalk.logger") as mock_logger,
+                patch("call_bot.api.routes.call_end.logger") as mock_logger,
             ):
                 client.post(
                     "/webhook/unitalk",
@@ -384,7 +384,7 @@ class TestCallEndProcessing:
         with TestClient(app, raise_server_exceptions=False) as client:
             with (
                 patch(_RENDER, new_callable=AsyncMock),
-                patch("call_bot.api.routes.unitalk.logger") as mock_logger,
+                patch("call_bot.api.routes.call_end.logger") as mock_logger,
             ):
                 client.post(
                     "/webhook/unitalk",
@@ -418,22 +418,22 @@ class TestCallEndProcessing:
 
 class TestParseMeta:
     def test_valid_meta(self) -> None:
-        from call_bot.api.routes.unitalk import _parse_meta
+        from call_bot.api.routes.call_end import _parse_meta
 
         assert _parse_meta("42:111222") == (42, 111222)
 
     def test_no_colon(self) -> None:
-        from call_bot.api.routes.unitalk import _parse_meta
+        from call_bot.api.routes.call_end import _parse_meta
 
         assert _parse_meta("no_colon") is None
 
     def test_non_numeric(self) -> None:
-        from call_bot.api.routes.unitalk import _parse_meta
+        from call_bot.api.routes.call_end import _parse_meta
 
         assert _parse_meta("abc:def") is None
 
     def test_empty_string(self) -> None:
-        from call_bot.api.routes.unitalk import _parse_meta
+        from call_bot.api.routes.call_end import _parse_meta
 
         assert _parse_meta("") is None
 
@@ -488,7 +488,7 @@ class TestKnownCombos:
         with TestClient(app, raise_server_exceptions=False) as client:
             with (
                 patch(_RENDER, new_callable=AsyncMock),
-                patch("call_bot.api.routes.unitalk.logger") as mock_logger,
+                patch("call_bot.api.routes.call_end.logger") as mock_logger,
             ):
                 client.post(
                     "/webhook/unitalk",
@@ -513,7 +513,7 @@ class TestKnownCombos:
         with TestClient(app, raise_server_exceptions=False) as client:
             with (
                 patch(_RENDER, new_callable=AsyncMock),
-                patch("call_bot.api.routes.unitalk.logger") as mock_logger,
+                patch("call_bot.api.routes.call_end.logger") as mock_logger,
             ):
                 client.post(
                     "/webhook/unitalk",
@@ -539,7 +539,7 @@ class TestKnownCombos:
         with TestClient(app, raise_server_exceptions=False) as client:
             with (
                 patch(_RENDER, new_callable=AsyncMock),
-                patch("call_bot.api.routes.unitalk.logger") as mock_logger,
+                patch("call_bot.api.routes.call_end.logger") as mock_logger,
             ):
                 client.post(
                     "/webhook/unitalk",
@@ -656,3 +656,101 @@ class TestMarkCalled:
                 )
             assert resp.status_code == 200
             marker.mark_called.assert_awaited_once_with(42, "BUSY")
+
+
+class TestLifecycleEvents:
+    def test_call_start_returns_200(self) -> None:
+        cs = AsyncMock()
+        payload = {
+            "event": "CALL_START",
+            "call": {
+                "id": 999,
+                "from": "10884",
+                "to": ["998901234567"],
+                "secondsFullTime": 0,
+                "secondsTalk": 0,
+                "direction": "OUT",
+            },
+        }
+        app = _make_app(call_state=cs)
+        with TestClient(app, raise_server_exceptions=False) as client:
+            resp = client.post(
+                "/webhook/unitalk",
+                json=payload,
+                headers={"X-Webhook-Secret": SECRET},
+            )
+        assert resp.status_code == 200
+        cs.set_result.assert_not_awaited()
+
+    def test_call_start_extra_fields_logged(self) -> None:
+        """Extra fields from CALL_START payload are preserved (extra='allow')."""
+        payload = {
+            "event": "CALL_START",
+            "call": {
+                "id": 999,
+                "from": "10884",
+                "to": ["998901234567"],
+                "secondsFullTime": 0,
+                "secondsTalk": 0,
+                "direction": "OUT",
+                "customField": "value",
+            },
+        }
+        app = _make_app()
+        with TestClient(app, raise_server_exceptions=False) as client:
+            with patch("call_bot.api.routes.logger") as mock_logger:
+                client.post(
+                    "/webhook/unitalk",
+                    json=payload,
+                    headers={"X-Webhook-Secret": SECRET},
+                )
+            lifecycle_calls = [
+                c
+                for c in mock_logger.info.call_args_list
+                if c.args[0] == "webhook_lifecycle"
+            ]
+            assert len(lifecycle_calls) == 1
+            assert lifecycle_calls[0].kwargs.get("webhook_event") == "CALL_START"
+            assert lifecycle_calls[0].kwargs.get("customField") == "value"
+
+    def test_call_transfer_returns_200(self) -> None:
+        payload = {
+            "event": "CALL_TRANSFER",
+            "call": {
+                "id": 888,
+                "from": "10884",
+                "to": ["998901234567"],
+                "secondsFullTime": 5,
+                "secondsTalk": 0,
+                "direction": "OUT",
+            },
+        }
+        app = _make_app()
+        with TestClient(app, raise_server_exceptions=False) as client:
+            resp = client.post(
+                "/webhook/unitalk",
+                json=payload,
+                headers={"X-Webhook-Secret": SECRET},
+            )
+        assert resp.status_code == 200
+
+    def test_call_answer_returns_200(self) -> None:
+        payload = {
+            "event": "CALL_ANSWER",
+            "call": {
+                "id": 777,
+                "from": "10884",
+                "to": ["998901234567"],
+                "secondsFullTime": 3,
+                "secondsTalk": 0,
+                "direction": "OUT",
+            },
+        }
+        app = _make_app()
+        with TestClient(app, raise_server_exceptions=False) as client:
+            resp = client.post(
+                "/webhook/unitalk",
+                json=payload,
+                headers={"X-Webhook-Secret": SECRET},
+            )
+        assert resp.status_code == 200

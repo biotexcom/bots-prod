@@ -8,7 +8,7 @@ from dishka.integrations.fastapi import setup_dishka
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from call_bot.api.routes import unitalk
+from call_bot.api import routes as unitalk_routes
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.protocols import CardDataFetcher
@@ -52,7 +52,7 @@ class _MinimalProvider(Provider):
 
 def _make_test_app() -> FastAPI:
     app = FastAPI()
-    app.include_router(unitalk.router)
+    app.include_router(unitalk_routes.router)
     app.include_router(health.router)
     container = make_async_container(_MinimalProvider())
     setup_dishka(container, app)

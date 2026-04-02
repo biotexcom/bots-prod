@@ -1,12 +1,11 @@
-"""Unitalk CALL_END webhook handler."""
+"""Unitalk CALL_END webhook handler — business logic."""
 
-import hmac
+from __future__ import annotations
 
 import httpx
 import structlog
 from aiogram import Bot
-from dishka.integrations.fastapi import DishkaRoute, FromDishka
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import Response
 
 from call_bot.errors import ContactNotFoundError
 from call_bot.features.trainee.render_card import render_card
@@ -15,7 +14,6 @@ from call_bot.repositories.protocols import ContactCallMarker
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.protocols import CardDataFetcher
-from libs.config import Settings
 from libs.i18n import _lang_var
 
 logger = structlog.get_logger(__name__)
@@ -32,8 +30,6 @@ _KNOWN_COMBOS: frozenset[tuple[str, int]] = frozenset(
     }
 )
 
-router = APIRouter(route_class=DishkaRoute)
-
 
 def _parse_meta(meta: str) -> tuple[int, int] | None:
     """Parse 'contact_id:telegram_id' from Unitalk meta string."""
@@ -46,34 +42,16 @@ def _parse_meta(meta: str) -> tuple[int, int] | None:
         return None
 
 
-async def _verify_secret(request: Request) -> None:
-    """Dependency: reject requests with wrong/missing webhook secret."""
-    settings: Settings = await request.state.dishka_container.get(Settings)
-    secret = request.headers.get("X-Webhook-Secret", "")
-    if not hmac.compare_digest(secret, settings.call.unitalk_webhook_secret):
-        raise HTTPException(status_code=403)
-
-
-@router.post("/webhook/unitalk", dependencies=[Depends(_verify_secret)])
 async def handle_call_end(
     payload: CallEndPayload,
-    call_state: FromDishka[RedisCallState],
-    session: FromDishka[RedisTraineeSession],
-    card_fetcher: FromDishka[CardDataFetcher],
-    bot: FromDishka[Bot],
-    call_marker: FromDishka[ContactCallMarker],
+    *,
+    call_state: RedisCallState,
+    session: RedisTraineeSession,
+    card_fetcher: CardDataFetcher,
+    bot: Bot,
+    call_marker: ContactCallMarker,
 ) -> Response:
-    """Handle Unitalk CALL_END webhook."""
-    # 1. Ignore non-CALL_END events
-    logger.info("webhook_received", webhook_event=payload.event)
-    if payload.event != "CALL_END":
-        logger.info(
-            "webhook_lifecycle",
-            webhook_event=payload.event,
-            **payload.call.model_dump(by_alias=True),
-        )
-        return Response(status_code=200)
-
+    """Process CALL_END event: store result, mark called, render card."""
     # 2. Guard against null meta/state (Unitalk sends null for some events)
     if not payload.call.meta or not payload.call.state:
         logger.warning(
