@@ -41,7 +41,7 @@ class GoogleSheetsClient:
             )
         return self._spreadsheets[spreadsheet_id]
 
-    @stamina.retry(on=_RETRY_ON, attempts=3, timeout=30)
+    @stamina.retry(on=_RETRY_ON, attempts=5, timeout=75)
     async def create_spreadsheet(
         self,
         title: str,
@@ -55,7 +55,7 @@ class GoogleSheetsClient:
         logger.info("spreadsheet_created", spreadsheet_id=sh.id, title=title)
         return sh.id
 
-    @stamina.retry(on=_RETRY_ON, attempts=3, timeout=15)
+    @stamina.retry(on=_RETRY_ON, attempts=5, timeout=75)
     async def share(self, spreadsheet_id: str, email: str, role: str) -> None:
         """Share spreadsheet with email (reader/writer/owner)."""
         sh = await self._get_spreadsheet(spreadsheet_id)
@@ -67,7 +67,7 @@ class GoogleSheetsClient:
             role=role,
         )
 
-    @stamina.retry(on=_RETRY_ON, attempts=3, timeout=15)
+    @stamina.retry(on=_RETRY_ON, attempts=5, timeout=75)
     async def setup_header(self, spreadsheet_id: str, headers: list[str]) -> None:
         """Write header row, freeze it, bold it, add filter. Single to_thread."""
         sh = await self._get_spreadsheet(spreadsheet_id)
@@ -82,7 +82,7 @@ class GoogleSheetsClient:
         await asyncio.to_thread(_setup, ws, headers)
         logger.debug("spreadsheet_header_setup", spreadsheet_id=spreadsheet_id)
 
-    @stamina.retry(on=_RETRY_ON, attempts=3, timeout=15)
+    @stamina.retry(on=_RETRY_ON, attempts=5, timeout=75)
     async def append_row(self, spreadsheet_id: str, row: list[str]) -> None:
         """Append data row to first sheet."""
         sh = await self._get_spreadsheet(spreadsheet_id)
