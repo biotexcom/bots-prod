@@ -126,14 +126,6 @@ class OnboardingTemplates:
         )
 
     @staticmethod
-    def ready_prompt_returning() -> str:
-        """Short prompt for returning trainee."""
-        return _t(
-            ru="Готовы продолжить?",
-            uz="Davom etishga tayyormisiz?",
-        )
-
-    @staticmethod
     def btn_next() -> str:
         return _t(ru="Далее →", uz="Keyingi →")
 

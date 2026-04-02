@@ -52,34 +52,16 @@ async def send_onboarding(
     telegram_id: int,
     trainee_session: RedisTraineeSession,
 ) -> None:
-    """Determine new/returning trainee and send first message.
-
-    Called from start.py after reset.
-    """
-    last_id = await trainee_session.get_last_contact_id(telegram_id)
-
-    if last_id is None:
-        # New trainee — step 1 with "Далее →"
-        msg = await message.answer(
-            OnboardingTemplates.step_contacts(),
-            reply_markup=_kb_next(),
-            parse_mode="HTML",
-        )
-        await trainee_session.save_onboarding_step(telegram_id, 1)
-    else:
-        # Returning trainee — skip to "Понятно"
-        msg = await message.answer(
-            OnboardingTemplates.ready_prompt_returning(),
-            reply_markup=_kb_understood(),
-        )
-
+    """Send first onboarding step. Always shows full 3-step flow."""
+    msg = await message.answer(
+        OnboardingTemplates.step_contacts(),
+        reply_markup=_kb_next(),
+        parse_mode="HTML",
+    )
+    await trainee_session.save_onboarding_step(telegram_id, 1)
     await trainee_session.save_msg_id(telegram_id, msg.message_id)
     await trainee_session.track_msg_id(telegram_id, msg.message_id)
-    logger.info(
-        "onboarding_sent",
-        telegram_id=telegram_id,
-        new=last_id is None,
-    )
+    logger.info("onboarding_sent", telegram_id=telegram_id)
 
 
 def create_onboarding_router() -> Router:

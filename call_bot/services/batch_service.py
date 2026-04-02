@@ -1,5 +1,7 @@
 """Batch service — atomic contact assignment + reconciliation."""
 
+from operator import attrgetter
+
 import structlog
 
 from call_bot.common.constants import BATCH_SIZE
@@ -14,6 +16,8 @@ from call_bot.repositories.protocols import (
     ContactCallMarker,
 )
 from call_bot.repositories.redis_call_state import RedisCallState
+from libs.models.enums import ManagerRole
+from libs.repositories.protocols import ManagerRoleReader
 
 logger = structlog.get_logger(__name__)
 
@@ -28,6 +32,7 @@ class BatchService:
         "_assignment_releaser",
         "_call_marker",
         "_call_state",
+        "_manager_reader",
         "_reader",
     )
 
@@ -38,12 +43,14 @@ class BatchService:
         assignment_releaser: ContactAssignmentReleaser,
         assignment_fetcher: ContactAssignmentFetcher,
         call_state: RedisCallState,
+        manager_reader: ManagerRoleReader,
     ) -> None:
         self._reader = reader
         self._call_marker = call_marker
         self._assignment_releaser = assignment_releaser
         self._assignment_fetcher = assignment_fetcher
         self._call_state = call_state
+        self._manager_reader = manager_reader
 
     async def get_batch(
         self,
@@ -69,6 +76,34 @@ class BatchService:
             after_id=after_id,
         )
         return contacts
+
+    async def load_batch(
+        self,
+        telegram_id: int,
+        last_contact_id: int | None,
+    ) -> list[Contact]:
+        """Load batch: resume existing or fetch new. Raises BatchExhaustedError."""
+        contacts = await self.resume_batch(telegram_id)
+        if contacts is not None:
+            return contacts
+
+        if last_contact_id is None:
+            managers = await self._manager_reader.get_active_by_role(
+                ManagerRole.TRAINEE,
+            )
+            managers_sorted = sorted(managers, key=attrgetter("id"))
+            manager_index = next(
+                i for i, m in enumerate(managers_sorted) if m.telegram_id == telegram_id
+            )
+            last_contact_id = await self.calc_start_position(
+                manager_index=manager_index,
+                manager_count=len(managers_sorted),
+            )
+
+        return await self.get_batch(
+            telegram_id=telegram_id,
+            last_contact_id=last_contact_id,
+        )
 
     async def calc_start_position(
         self,
@@ -168,6 +203,8 @@ class BatchService:
         released = await self._assignment_releaser.release_assigned(telegram_id)
         if released:
             logger.info(
-                "old_batch_released", telegram_id=telegram_id, released=released,
+                "old_batch_released",
+                telegram_id=telegram_id,
+                released=released,
             )
         return await self.get_batch(telegram_id, last_contact_id)

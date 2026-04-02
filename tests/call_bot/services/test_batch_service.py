@@ -10,6 +10,8 @@ from call_bot.models.call_state import ContactState
 from call_bot.models.contact import Contact
 from call_bot.models.enums import CallError, CallResult
 from call_bot.services.batch_service import BatchService
+from libs.models.enums import ManagerRole
+from libs.models.manager import Manager
 
 
 def _fake_contact(cid: int) -> Contact:
@@ -26,6 +28,7 @@ def _make_service(
     assignment_releaser: AsyncMock | None = None,
     assignment_fetcher: AsyncMock | None = None,
     call_state: AsyncMock | None = None,
+    manager_reader: AsyncMock | None = None,
 ) -> BatchService:
     return BatchService(
         reader=reader or AsyncMock(),
@@ -33,6 +36,7 @@ def _make_service(
         assignment_releaser=assignment_releaser or AsyncMock(),
         assignment_fetcher=assignment_fetcher or AsyncMock(),
         call_state=call_state or AsyncMock(),
+        manager_reader=manager_reader or AsyncMock(),
     )
 
 
@@ -488,8 +492,99 @@ class TestReleaseAndGetBatch:
         service = _make_service(reader=reader, assignment_releaser=assignment_releaser)
 
         result = await service.release_and_get_batch(
-            telegram_id=777, last_contact_id=50,
+            telegram_id=777,
+            last_contact_id=50,
         )
 
         assert call_order == ["release", "assign"]
         assert len(result) == 1
+
+
+def _fake_manager(telegram_id: int, manager_id: int) -> Manager:
+    return Manager(
+        id=manager_id,
+        telegram_id=telegram_id,
+        name=f"Manager {manager_id}",
+        real_name=None,
+        role=ManagerRole.TRAINEE,
+        is_active=True,
+        created_at=datetime.now(UTC),
+    )
+
+
+class TestLoadBatch:
+    async def test_resumes_existing(self) -> None:
+        """resume_batch returns contacts -> returns them without get_batch."""
+        assignment_fetcher = AsyncMock()
+        existing = [_fake_contact(1), _fake_contact(2)]
+        assignment_fetcher.get_assigned_contacts.return_value = existing
+        reader = AsyncMock()
+        reader.assign_batch.return_value = []
+
+        service = _make_service(
+            reader=reader,
+            assignment_fetcher=assignment_fetcher,
+        )
+
+        result = await service.load_batch(telegram_id=777, last_contact_id=50)
+
+        assert len(result) == 2
+        assert result[0].id == 1
+
+    async def test_gets_new_when_no_assigned(self) -> None:
+        """resume_batch returns None, last_contact_id=50 -> calls get_batch(50)."""
+        assignment_fetcher = AsyncMock()
+        assignment_fetcher.get_assigned_contacts.return_value = []
+        reader = AsyncMock()
+        reader.assign_batch.return_value = [_fake_contact(51), _fake_contact(52)]
+
+        service = _make_service(
+            reader=reader,
+            assignment_fetcher=assignment_fetcher,
+        )
+
+        result = await service.load_batch(telegram_id=777, last_contact_id=50)
+
+        assert len(result) == 2
+        reader.assign_batch.assert_awaited_once_with(777, 10, 50)
+
+    async def test_computes_start_position_for_new_trainee(self) -> None:
+        """No assigned, no last_contact_id -> computes start position from managers."""
+        assignment_fetcher = AsyncMock()
+        assignment_fetcher.get_assigned_contacts.return_value = []
+        reader = AsyncMock()
+        reader.count_all.return_value = 100
+        reader.get_id_at_offset.return_value = 1
+        reader.assign_batch.return_value = [_fake_contact(1)]
+        manager_reader = AsyncMock()
+        manager_reader.get_active_by_role.return_value = [
+            _fake_manager(777, 1),
+        ]
+
+        service = _make_service(
+            reader=reader,
+            assignment_fetcher=assignment_fetcher,
+            manager_reader=manager_reader,
+        )
+
+        result = await service.load_batch(telegram_id=777, last_contact_id=None)
+
+        assert len(result) == 1
+        manager_reader.get_active_by_role.assert_awaited_once_with(
+            ManagerRole.TRAINEE,
+        )
+
+    async def test_raises_exhausted_when_no_contacts(self) -> None:
+        """No assigned, get_batch raises -> BatchExhaustedError propagates."""
+        assignment_fetcher = AsyncMock()
+        assignment_fetcher.get_assigned_contacts.return_value = []
+        reader = AsyncMock()
+        reader.assign_batch.return_value = []
+
+        service = _make_service(
+            reader=reader,
+            assignment_fetcher=assignment_fetcher,
+        )
+
+        with pytest.raises(BatchExhaustedError):
+            await service.load_batch(telegram_id=777, last_contact_id=50)

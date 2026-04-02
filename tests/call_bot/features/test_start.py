@@ -135,12 +135,25 @@ class TestStartHandler:
         async with MockTelegramBot(dp) as bot:
             await bot.send_message("/start")
 
-            # Two messages sent: instruction + ready prompt with "Understood" button
             last = bot.get_last_bot_message()
             assert last is not None
             assert last.text is not None
-            # Last message is the ready prompt with "Understood" button
-            bot.assert_last_bot_message_has_button("Понятно")
+            bot.assert_last_bot_message_has_button("Далее")
+
+    async def test_returning_trainee_sees_full_onboarding(
+        self,
+        dp: Dispatcher,
+        holder: MockHolder,
+    ) -> None:
+        """Even with last_contact_id set, /start shows step 1."""
+        holder.session.get_last_contact_id.return_value = 999
+        async with MockTelegramBot(dp) as bot:
+            await bot.send_message("/start")
+            last = bot.get_last_bot_message()
+            assert last is not None
+            assert last.text is not None
+            assert "Готовы продолжить" not in last.text
+            bot.assert_last_bot_message_has_button("Далее")
 
     async def test_start_resets_session_not_call_state(
         self,
