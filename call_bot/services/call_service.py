@@ -142,7 +142,7 @@ class CallService:
             return RefreshResult()
 
         now = time.time()
-        if now - state.started_at < 15:
+        if now - state.started_at < 5:
             return RefreshResult(too_early=True)
 
         phone = state.phone

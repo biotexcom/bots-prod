@@ -154,11 +154,21 @@ class TestCallServiceRefresh:
 
     async def test_too_early(self, service, mock_deps):
         mock_deps.call_state.get_state.return_value = ContactState(
-            started_at=time.time() - 5,
+            started_at=time.time() - 3,
             phone="+998901234567",
         )
         result = await service.refresh(telegram_id=123, contact_id=456)
         assert result.too_early is True
+
+    async def test_refresh_allows_after_5_seconds(self, service, mock_deps):
+        """Refresh should work after 5 seconds, not 15."""
+        mock_deps.call_state.get_state.return_value = ContactState(
+            started_at=time.time() - 6,
+            phone="+998901234567",
+        )
+        mock_deps.call_history.get_call_history.return_value = []
+        result = await service.refresh(telegram_id=123, contact_id=456)
+        assert result.too_early is False
 
     async def test_no_phone(self, service, mock_deps):
         mock_deps.call_state.get_state.return_value = ContactState(
