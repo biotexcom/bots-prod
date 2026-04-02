@@ -4,9 +4,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class CallData(BaseModel):
-    """Call data from Unitalk CALL_END webhook."""
+    """Call data from Unitalk webhook — all events."""
 
-    model_config = ConfigDict(frozen=True, populate_by_name=True)
+    model_config = ConfigDict(frozen=True, populate_by_name=True, extra="allow")
 
     id: int
     state: str | None = None
