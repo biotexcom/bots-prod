@@ -34,7 +34,7 @@ Read each in full. Then re-check the plan: report issues found, fix the plan, th
 - **Brainstorm first** — `superpowers:brainstorming` when task is unclear or involves architecture decisions
 - **Plan** — `superpowers:writing-plans` for implementation plan with TDD steps + `superpowers:code-reviewer` agent review
 - **TDD for new code** — `superpowers:test-driven-development`: write failing test → implement → pass. NOT for renames/refactoring
-- **Execute** — `superpowers:executing-plans` or `superpowers:subagent-driven-development`
+- **Execute** — ALWAYS `superpowers:subagent-driven-development` (one subagent per task from the written plan, two-stage review after each)
 - One phase = plan + review + implement in same session (1M context fits all)
 - Plan checklist BEFORE writing plan (see above)
 - Plan review AFTER writing plan, BEFORE implementation (see above)
