@@ -52,20 +52,7 @@ Phase 67 (Onboarding UX Bugfixes) complete. Commits: see git log. Plan: `docs/pl
 Phase 68 (Hardening + UX polish) complete. Commits: see git log.
 Phase 69 (Chat cleanup + Redis lifecycle) complete. Commits: 37d35bd..b264451. Plan: `docs/plans/2026-04-01-phase69-chat-cleanup-redis-lifecycle.md`.
 Phase 70 (Google Sheets Bugfix + UX) complete. Commits: 1f26528..b6bef5f. Plan: `docs/plans/2026-04-02-phase70-sheets-bugfix-ux.md`.
-### Phase 71: Card UX — заголовки секций + тексты
-1. **Заголовки секций в карточке после выбора disposition** — сейчас результат звонка и выбранный disposition выводятся без разделения (два "☎️ Занято" подряд). Добавить заголовки: `📞 Результат звонка:` перед result_text, `📋 Ваш выбор:` перед selected_disposition. Только когда disposition уже выбран. Файл: `render_card.py` (строки 246-253)
-2. **Тексты disposition — убрать дублирование с результатами** — disposition кнопки NOT_REACHED повторяют результаты звонка (оба "Занято"). Сделать тексты disposition более конкретными — описывать действие девушки, не состояние линии:
-   - 📴 «Выключен / вне зоны» → 📴 «Абонент выключен»
-   - ⏳ «Временно недоступен» → ⏳ «Абонент недоступен»
-   - 🔒 «Заблокирован» → 🔒 «Номер заблокирован»
-   - 🚫 «Номер не существует» → 🚫 «Номер не существует» (убрать скобки если есть)
-   Файл: `disposition.py`
-3. **Дедупликация share при одинаковом email** — если trainee.email == owner_email, share вызывается один раз (уже пофикшено, закоммитить)
-4. **Disposition: убрать второй get_card_data** — после apply_disposition не нужно повторно загружать контакт из БД, достаточно подставить disposition в уже загруженные данные. Экономит ~300-600мс (уже пофикшено, закоммитить). Файл: `disposition.py`
-5. **Уведомление «Таблица создана» — popup вместо сообщения** — сейчас notify шлёт `bot.send_message` + `schedule_delete`. Заменить на `callback.answer("📊 Таблица создана", show_alert=False)` — всплывающая полоска сверху, исчезает сама, без кнопки OK, без мусора в чате. Передавать callback в notify вместо bot+chat_id. Файлы: `disposition.py`, `sheets_report_service.py`
-6. **`/start` всегда показывает полный онбординг** — убрать "Готовы продолжить?" для возвращающейся трейни. `/start` ВСЕГДА: удалить старые сообщения → 3 шага (Список → Как звонить → После звонка) → ✅ Понятно → сразу батч. Если контактов нет — батч с текстом "Свободных контактов нет" + кнопка 🔄 Обновить (проверяет БД, если появились — перерисовать с кнопками). Файлы: `start.py`, `onboarding.py`, `batch.py`, шаблоны
-7. **Кнопка 🔄 Обновить — 5 секунд вместо 15** — уменьшить throttle/cooldown для кнопки обновить результат звонка с 15 до 5 секунд. Файлы: `card.py` или `call_service.py` (где проверяется cooldown)
-Rules to update: `templates.md` (секции карточки), `handlers.md` (#21 notify pattern, #17 /start flow), `docs/call/trainee/onboarding.md`, `docs/call/trainee/batch-list.md`, `docs/call/trainee/call.md`
+Phase 71 (Card UX — section headers, button renames, load_batch, /start full onboarding, refresh cooldown 5s) complete. Commits: c2e65f3..c7907d1.
 ## visa_bot — phases
 Спеки: `docs/visa/`. Архитектура: `docs/visa/architecture.md`. БД: `docs/visa/database.md`.
 Каждая фаза: plan + TDD + /lint + /test + /test-quality + /audit + /commit + /progress. /clear между фазами.

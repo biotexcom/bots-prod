@@ -18,6 +18,20 @@ Webhook пришёл, результат записан. Кнопки опред
 [📞 Позвонить]
 [◀️ К списку]
 ```
+Если disposition уже выбран — карточка показывает секции с заголовками:
+```
+📋 Карточка контакта
+📞 +998901234567
+👤 Мария Иванова
+
+📞 Результат звонка:
+📵 Не берёт трубку
+
+📋 Ваш выбор:
+⏳ Абонент недоступен
+
+[◀️ К списку]
+```
 
 ### 2. ERROR — `state.before_call_error is not None`
 Ошибка до звонка (Unitalk API отклонил). Кнопка "Позвонить" видна для всех ошибок кроме WRONG_PHONE.
@@ -125,7 +139,7 @@ unitalk.py:handle_call_end()
 ```
 card.py:on_refresh()
   → call_state.get_state() — проверить CALLING + не result
-  → < 15 сек → тост "Подождите"
+  → < 5 сек → тост "Подождите"
   → get_call_history(phone, ±5min Kyiv time)
   → фильтр по phone.lstrip("+") in entry.to
   → финальная запись найдена → set_result() + mark_called() → render_card (DONE)

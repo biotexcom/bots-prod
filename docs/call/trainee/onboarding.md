@@ -106,18 +106,10 @@
 - Можно удалить только сообщения младше 48 часов
 - Ошибки удаления подавляются (`TelegramAPIError`)
 
-## Возвращающаяся девушка
+## Поведение /start
 
-Если `last_contact_id` есть в Redis (девушка уже работала) — **пропустить сообщения 1–2**, отправить только сообщение с кнопкой "Понятно". Она уже знает правила, не надо повторять.
+`/start` ВСЕГДА показывает полный трёхшаговый онбординг — независимо от того, работала ли девушка раньше. Сокращённого варианта ("Готовы продолжить?") нет.
 
-```
-/start (returning)
-    ↓
-1. reset_keep_cursor() + call_state.reset()
-2. msg = bot.send_message(ready_prompt, reply_markup=kb_understood)
-   → "Готовы продолжить?" + [✅ Понятно]
-3. session.save_msg_id(telegram_id, msg.message_id)
-```
 Батч сохраняется: контакты без результата остаются assigned, показываются при следующем входе. Новые контакты добиваются до 10 через `resume_batch()`.
 
 ## Шаблоны
@@ -137,10 +129,6 @@ class OnboardingTemplates:
     @staticmethod
     def step_disposition() -> str:
         """Сообщение 3: После звонка."""
-
-    @staticmethod
-    def ready_prompt_returning() -> str:
-        """Сообщение для возвращающейся девушки."""
 
     @staticmethod
     def btn_next() -> str:
