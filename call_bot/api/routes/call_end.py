@@ -146,7 +146,7 @@ async def handle_call_end(
 
     # 4.7 Alert on dead numbers — bad data in DB
     if cause is not None and (payload.call.state, cause) in {("FAIL", 1), ("FAIL", 41)}:
-        logger.error(
+        logger.warning(
             "dead_number_detected",
             contact_id=contact_id,
             telegram_id=telegram_id,
