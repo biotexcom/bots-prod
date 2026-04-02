@@ -1,8 +1,15 @@
 # Development Plan — Status Tracker
 ## Rule: Phase ↔ Rules sync (MANDATORY)
 When adding a new phase, specify which `.claude/rules/*.md` and `CLAUDE.md` sections need updating after implementation. List exact files and what changes. This ensures rules always match the current code.
-## Rule: Spec files = бизнес-логика (MANDATORY)
-Файлы в `docs/call/` описывают **бизнес-логику**, не код. После каждой фазы — обновить спеки чтобы соответствовали реализации. Удалить устаревшее, добавить новое поведение. Спеки = единый источник правды для бизнес-правил (цвета кнопок, called/not called, processed/not processed). Если код и спек расходятся — спек обновляется.
+## Rule: Spec files = business logic (MANDATORY)
+Files in `docs/call/` describe **business logic**, not code. They are the single source of truth for business rules (button colors, called/not called, processed/not processed, disposition effects, timers, streak thresholds).
+**After every phase:** update specs to match the implementation. Delete outdated behavior, add new behavior. If code and spec diverge — update the spec.
+**In every phase plan:** the last task MUST list which `docs/call/` files to create or update, with specific sections. A phase is NOT complete until specs match the code. Examples:
+- New feature (e.g. "potential sheet") → create `docs/call/trainee/sheets-sync.md` section or new file
+- Changed behavior (e.g. "FAIL/41 now shows call button") → update `docs/call/trainee/call.md` result table + `docs/call/system/sip-cause-codes.md`
+- New DB column → update `docs/call/trainee/batch-distribution.md` or relevant spec
+- Changed disposition logic → update `docs/call/trainee/contact-funnel.md` disposition table
+Be thorough — every button text, every timer value, every status transition must be documented in specs. Don't be lazy with docs.
 ## Plan Quality Checklist (MANDATORY)
 Before writing any implementation plan (`docs/plans/`), read these global skills FIRST:
 - `~/.claude/skills/python-design-patterns/SKILL.md` — patterns, SOLID, no God classes, no unnecessary abstractions
@@ -60,7 +67,11 @@ Phase 72 (Unitalk Webhook Lifecycle + Potential Sheet) complete. Commits: 68dff5
    - ✅ Показать: `not_talked`, `no_audio`, `no_answer`, `busy`
    - ❌ Скрыть: `phone_off`, `unavailable`, `blocked`, `rejected`, `wrong_gender`, `not_exists`, `wrong_number`, `wants_program`, `thinking`
 3. **FAIL/41 fix** — убрать `("FAIL", 41)` из `_NO_CALL_COMBOS`. Текст: `❌ Неверный номер` → `⚠️ Временный сбой сети`. Кнопка 📞 видна (можно перезвонить). FAIL/1 — без изменений (номер мёртвый, 📞 скрыта)
-Rules to update: `database.md` (новая колонка), `project-structure.md` (модели), `handlers.md` (📞 после disposition), `sip-cause-codes.md` (FAIL/41 отдельно от FAIL/1)
+Rules to update: `database.md` (new column), `project-structure.md` (models), `handlers.md` (📞 after disposition), `sip-cause-codes.md` (FAIL/41 separate from FAIL/1)
+Specs to update:
+- `docs/call/trainee/call.md` — FAIL/41 separate text+button, 📞 after disposition table
+- `docs/call/trainee/contact-funnel.md` — full disposition table: add "📞 after" column, update FAIL/41 row
+- `docs/call/system/sip-cause-codes.md` — split FAIL/1 vs FAIL/41 (different text, different button visibility, different icon)
 ## visa_bot — phases
 Спеки: `docs/visa/`. Архитектура: `docs/visa/architecture.md`. БД: `docs/visa/database.md`.
 Каждая фаза: plan + TDD + /lint + /test + /test-quality + /audit + /commit + /progress. /clear между фазами.
