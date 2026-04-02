@@ -457,3 +457,25 @@ class TestPotentialSheet:
 
         potential_row = mock_deps.sheets.append_to_sheet.call_args.args[2]
         assert len(potential_row) == 12
+
+    async def test_potential_uses_correct_sheet_title(
+        self, service, mock_deps, contact, call_state, settings,
+    ):
+        """ensure_sheet and append_to_sheet use 'Потенциальные', not 'Результаты'."""
+        manager = AsyncMock()
+        manager.email = "trainee@test.com"
+        manager.name = "Trainee"
+        manager.spreadsheet_id = "existing_id"
+        manager.id = 5
+        mock_deps.manager_reader.get_by_telegram_id.return_value = manager
+
+        await service.report(123, contact, call_state, "wants_program")
+        await asyncio.gather(
+            *asyncio.all_tasks() - {asyncio.current_task()},
+            return_exceptions=True,
+        )
+
+        ensure_title = mock_deps.sheets.ensure_sheet.call_args.args[1]
+        assert ensure_title == "Потенциальные"
+        append_title = mock_deps.sheets.append_to_sheet.call_args.args[1]
+        assert append_title == "Потенциальные"
