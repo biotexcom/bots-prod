@@ -81,9 +81,8 @@ class ContactRepository:
         data: dict[str, object] = {
             "status": "called",
             "last_call_status": last_call_status,
+            "last_call_cause": cause,
         }
-        if cause is not None:
-            data["last_call_cause"] = cause
         await self._table().update(data).eq("id", contact_id).execute()
         logger.debug(
             "contact_marked_called",

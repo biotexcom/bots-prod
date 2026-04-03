@@ -164,6 +164,8 @@ class SheetsReportService:
                 )
             except _SHEETS_RETRY_ON:
                 logger.exception("sheets_append_failed", contact_id=contact_id)
+            except Exception:
+                logger.exception("sheets_append_unexpected", contact_id=contact_id)
 
         task = asyncio.create_task(_task(), name=f"sheets-{contact_id}")
         _pending.add(task)
@@ -186,6 +188,8 @@ class SheetsReportService:
                 await sheets.append_to_sheet(sid, p_title, row)
             except _SHEETS_RETRY_ON:
                 logger.exception("potential_append_failed", contact_id=contact_id)
+            except Exception:
+                logger.exception("potential_append_unexpected", contact_id=contact_id)
 
         task = asyncio.create_task(_task(), name=f"potential-{contact_id}")
         _pending.add(task)
