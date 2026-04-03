@@ -20,7 +20,12 @@ from call_bot.features.trainee.render_card import (
 )
 from call_bot.models.call_state import ContactState
 from call_bot.models.contact import Contact
-from call_bot.models.enums import ANSWER_DISPOSITIONS, CallError, CallResult, Disposition
+from call_bot.models.enums import (
+    ANSWER_DISPOSITIONS,
+    CallError,
+    CallResult,
+    Disposition,
+)
 from call_bot.models.render_flags import CardFlags
 
 _NOW = datetime.now(tz=UTC)
@@ -568,7 +573,9 @@ class TestCallButtonAfterDisposition:
     ) -> None:
         """Call button shown only for retryable dispositions after selecting."""
         result = (
-            CallResult.ANSWER if disposition in ANSWER_DISPOSITIONS else CallResult.NOANSWER
+            CallResult.ANSWER
+            if disposition in ANSWER_DISPOSITIONS
+            else CallResult.NOANSWER
         )
         cause = 17 if disposition == Disposition.BUSY else 16
         state = ContactState(result=result, seconds_talk=0, cause=cause)

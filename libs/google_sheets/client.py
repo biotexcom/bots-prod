@@ -193,7 +193,7 @@ class GoogleSheetsClient:
         ws = sh.sheet1
 
         def _append(worksheet: gspread.Worksheet) -> None:
-            # Auto-migrate: rename "Лист1"/"Sheet1" and trim columns
+            # Auto-migrate: rename default sheet name and trim columns
             if expected_title and worksheet.title in {"Лист1", "Sheet1"}:
                 old_title = worksheet.title
                 worksheet.update_title(expected_title)

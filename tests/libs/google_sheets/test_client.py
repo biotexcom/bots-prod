@@ -166,7 +166,7 @@ class TestAppendRowMigration:
         client: GoogleSheetsClient,
         mock_gc: MagicMock,
     ) -> None:
-        """append_row renames 'Лист1' to expected_title and resizes."""
+        """append_row renames default sheet to expected_title and resizes."""
         mock_sh = MagicMock()
         mock_gc.open_by_key.return_value = mock_sh
         mock_sh.sheet1.title = "Лист1"
@@ -244,7 +244,7 @@ class TestAppendRowMigration:
         client: GoogleSheetsClient,
         mock_gc: MagicMock,
     ) -> None:
-        """append_row with expected_title but no expected_cols renames but skips resize."""
+        """append_row with expected_title but no cols renames, skips resize."""
         mock_sh = MagicMock()
         mock_gc.open_by_key.return_value = mock_sh
         mock_sh.sheet1.title = "Sheet1"

@@ -93,7 +93,9 @@ class ContactRepository:
         )
 
     @_RETRY
-    async def mark_called_batch(self, updates: list[tuple[int, str, int | None]]) -> None:
+    async def mark_called_batch(
+        self, updates: list[tuple[int, str, int | None]]
+    ) -> None:
         """Mark multiple contacts as called via single RPC call."""
         if not updates:
             return

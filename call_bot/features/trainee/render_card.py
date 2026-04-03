@@ -102,8 +102,9 @@ def format_card_text(
             has_result=True,
             result_text=result_text,
             show_call=_show_call_after_result(
-                call_state.result.value, call_state.cause
-            ),  # type: ignore[arg-type]
+                call_state.result.value,
+                call_state.cause,  # type: ignore[arg-type]
+            ),
         )
 
     # ERROR state (before_call_error set, no result yet)
