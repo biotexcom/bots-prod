@@ -206,9 +206,19 @@ class TestCallResultTemplates:
         text = ContactCardTemplates.call_result_no_answer()
         assert text  # non-empty
 
-    def test_call_result_fail(self) -> None:
-        text = ContactCardTemplates.call_result_fail()
-        assert text  # non-empty
+    def test_call_result_dropped(self) -> None:
+        text = ContactCardTemplates.call_result_dropped()
+        assert "💔" in text
+
+    def test_call_result_text_fail_41_shows_dropped(self) -> None:
+        """FAIL/41 should show dropped call text, not invalid number."""
+        text = ContactCardTemplates.call_result_text(
+            unitalk_state="FAIL",
+            seconds_talk=0,
+            cause=41,
+        )
+        assert "оборвался" in text or "uzildi" in text
+        assert "Неверный" not in text
 
     def test_call_result_unknown(self) -> None:
         text = ContactCardTemplates.call_result_unknown()
@@ -343,8 +353,9 @@ class TestCallResultTextComposite:
             seconds_talk=0,
             cause=41,
         )
-        assert "❌" in text
-        assert "Неверный номер" in text
+        assert "💔" in text
+        assert "оборвался" in text
+        assert "Неверный" not in text
 
     def test_fail_1(self) -> None:
         text = ContactCardTemplates.call_result_text(

@@ -30,6 +30,16 @@ _NO_CALL_COMBOS: frozenset[tuple[str, int]] = frozenset(
     }
 )
 
+# Dispositions after which "📞 Позвонить" button should reappear
+_CALL_AFTER_DISPOSITIONS: frozenset[Disposition] = frozenset(
+    {
+        Disposition.NOT_TALKED,
+        Disposition.NO_AUDIO,
+        Disposition.NO_ANSWER,
+        Disposition.BUSY,
+    }
+)
+
 
 def _show_call_after_result(state: str, cause: int) -> bool:
     """Determine if call button should appear after call result."""
@@ -64,7 +74,7 @@ def format_card_text(
             cause=call_state.cause,  # type: ignore[arg-type]
         )
 
-        # Disposition already selected -> show selected + back
+        # Disposition already selected -> show selected + back (+ call for retryable)
         if disposition is not None:
             header_result = ContactCardTemplates.section_call_result()
             header_choice = ContactCardTemplates.section_your_choice()
@@ -73,6 +83,7 @@ def format_card_text(
                 result_text=f"{header_result}\n{result_text}",
                 selected_disposition=f"{header_choice}\n{DispositionTemplates.selected_text(disposition)}",
                 show_back=True,
+                show_call=disposition in _CALL_AFTER_DISPOSITIONS,
             )
 
         # Non-system result, no disposition yet -> show disposition buttons

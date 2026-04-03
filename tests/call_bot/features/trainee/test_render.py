@@ -20,7 +20,7 @@ from call_bot.features.trainee.render_card import (
 )
 from call_bot.models.call_state import ContactState
 from call_bot.models.contact import Contact
-from call_bot.models.enums import CallError, CallResult
+from call_bot.models.enums import ANSWER_DISPOSITIONS, CallError, CallResult, Disposition
 from call_bot.models.render_flags import CardFlags
 
 _NOW = datetime.now(tz=UTC)
@@ -535,3 +535,44 @@ class TestFormatBatchTextNomoney:
         }
         _, flags = format_batch_text(batch, states)
         assert flags.all_processed is False
+
+
+# --- call button visibility after disposition ---
+
+
+class TestCallButtonAfterDisposition:
+    """Verify show_call flag for every disposition after selecting it."""
+
+    @pytest.mark.parametrize(
+        ("disposition", "expect_call"),
+        [
+            (Disposition.NOT_TALKED, True),
+            (Disposition.NO_AUDIO, True),
+            (Disposition.NO_ANSWER, True),
+            (Disposition.BUSY, True),
+            (Disposition.PHONE_OFF, False),
+            (Disposition.UNAVAILABLE, False),
+            (Disposition.BLOCKED, False),
+            (Disposition.REJECTED, False),
+            (Disposition.WRONG_GENDER, False),
+            (Disposition.NOT_EXISTS, False),
+            (Disposition.WRONG_NUMBER, False),
+            (Disposition.WANTS_PROGRAM, False),
+            (Disposition.THINKING, False),
+        ],
+    )
+    def test_call_button_after_disposition(
+        self,
+        disposition: Disposition,
+        expect_call: bool,
+    ) -> None:
+        """Call button shown only for retryable dispositions after selecting."""
+        result = (
+            CallResult.ANSWER if disposition in ANSWER_DISPOSITIONS else CallResult.NOANSWER
+        )
+        cause = 17 if disposition == Disposition.BUSY else 16
+        state = ContactState(result=result, seconds_talk=0, cause=cause)
+        contact = _make_contact()
+        _, flags = format_card_text(contact, state, disposition=disposition)
+        assert flags.show_call is expect_call
+        assert flags.show_back is True
