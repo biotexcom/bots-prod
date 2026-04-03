@@ -111,6 +111,7 @@ class SheetsReportService:
         # Build potential row if disposition qualifies
         p_row: list[str] | None = None
         if disposition in _POTENTIAL_DISPOSITIONS:
+            p_icon = DispositionTemplates.sheets_potential_icon(disposition)
             p_row = build_potential_row(
                 phone=contact.phone,
                 name=contact.name,
@@ -125,7 +126,7 @@ class SheetsReportService:
                     else None
                 ),
                 blood_type=contact.blood_type,
-                disposition_text=disposition_text,
+                disposition_text=p_icon,
             )
 
         sid = manager.spreadsheet_id

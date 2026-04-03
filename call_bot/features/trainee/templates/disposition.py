@@ -87,6 +87,16 @@ class DispositionTemplates:
         fn = _SELECTED_TEXT.get(disposition)
         return fn() if fn else disposition
 
+    @staticmethod
+    def sheets_potential_icon(disposition: str) -> str:
+        """Emoji-only for Google Sheets 'Потенциальные' Qaror column."""
+        return _SHEETS_POTENTIAL_ICON.get(disposition, "❓")
+
+
+_SHEETS_POTENTIAL_ICON: dict[str, str] = {
+    "wants_program": "🟢",
+    "thinking": "💬",
+}
 
 _SELECTED_TEXT: dict[str, Callable[[], str]] = {
     "wants_program": DispositionTemplates.btn_wants_program,

@@ -478,3 +478,48 @@ class TestPotentialSheet:
         assert ensure_title == "Потенциальные"
         append_title = mock_deps.sheets.append_to_sheet.call_args.args[1]
         assert append_title == "Потенциальные"
+
+    async def test_potential_row_disposition_is_emoji_only_wants_program(
+        self, service, mock_deps, contact, call_state, settings,
+    ):
+        """Potential sheet 'Qaror' column must contain emoji icon, not full text."""
+        manager = AsyncMock()
+        manager.email = "trainee@test.com"
+        manager.name = "Trainee"
+        manager.spreadsheet_id = "existing_id"
+        manager.id = 5
+        mock_deps.manager_reader.get_by_telegram_id.return_value = manager
+
+        await service.report(123, contact, call_state, "wants_program")
+        await asyncio.gather(
+            *asyncio.all_tasks() - {asyncio.current_task()},
+            return_exceptions=True,
+        )
+
+        potential_row = mock_deps.sheets.append_to_sheet.call_args.args[2]
+        # disposition column is last — must be the emoji icon, not full text
+        assert "🟢" in potential_row
+        assert "Хочет в программу" not in potential_row
+        assert "Dasturga xohlaydi" not in potential_row
+
+    async def test_potential_row_disposition_is_emoji_only_thinking(
+        self, service, mock_deps, contact, call_state, settings,
+    ):
+        """'thinking' disposition in potential sheet uses emoji only."""
+        manager = AsyncMock()
+        manager.email = "trainee@test.com"
+        manager.name = "Trainee"
+        manager.spreadsheet_id = "existing_id"
+        manager.id = 5
+        mock_deps.manager_reader.get_by_telegram_id.return_value = manager
+
+        await service.report(123, contact, call_state, "thinking")
+        await asyncio.gather(
+            *asyncio.all_tasks() - {asyncio.current_task()},
+            return_exceptions=True,
+        )
+
+        potential_row = mock_deps.sheets.append_to_sheet.call_args.args[2]
+        assert "💬" in potential_row
+        assert "Интересно, думает" not in potential_row
+        assert "Qiziqarli" not in potential_row
