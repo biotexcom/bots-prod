@@ -133,24 +133,24 @@ contact-funnel: бизнес-правила **после** `called` — disposit
 
 ## Сводная таблица disposition
 
-| Disposition | Текст RU | Текст UZ | Возврат | Куда | streak |
-|-------------|----------|----------|---------|------|--------|
-| `wants_program` | 🟢 Хочет в программу | 🟢 Dasturga xohlaydi | никогда | `hot`, закреплён | сброс |
-| `thinking` | 💬 Интересно, думает | 💬 Qiziqarli, o'ylayapti | никогда | `warm`, закреплён | сброс |
-| `rejected` | 👎 Не интересно | 👎 Qiziq emas | никогда | `contacts_trash` | — |
-| `wrong_gender` | 👨 Мужчина | 👨 Erkak | никогда | `contacts_trash` | — |
-| `not_talked` | 🔁 Не поговорили | 🔁 Gaplashmadik | 1 день | пул | — |
-| `no_audio` | 🔇 Ничего не слышно | 🔇 Hech narsa eshitilmaydi | 1 день | пул | — |
-| `no_answer` | 🔔 Гудки, не берёт | 🔔 Javob bermayapti | 3 дня | пул | +1 |
-| `busy` | ☎️ Занято | ☎️ Band | 3 дня | пул | +1 |
-| `phone_off` | 📴 Абонент выключен | 📴 Abonent o'chirilgan | 3 дня | пул | +1 |
-| `unavailable` | ⏳ Абонент недоступен | ⏳ Abonent mavjud emas | 3 дня | пул | +1 |
-| `blocked` | 🔒 Номер заблокирован | 🔒 Raqam bloklangan | 30 дней | пул | нет |
-| `not_exists` | 🚫 Номер не существует | 🚫 Raqam mavjud emas | никогда | `contacts_trash` | — |
-| `wrong_number` | ❌ Неправильно набранный номер | ❌ Noto'g'ri raqam | никогда | `contacts_trash` | — |
-| — (WRONG_PHONE) | ⚠️ Номер неверный | ⚠️ Raqam noto'g'ri | никогда | `contacts_trash` | — |
-| — (NOMONEY) | 🛑 Пополните баланс | 🛑 Balansni to'ldiring | — | без изменений | — |
-| — (BUSYOUT) | ⚠️ Все линии заняты | ⚠️ Barcha liniyalar band | — | без изменений | — |
+| Disposition | Текст RU | Текст UZ | Возврат | Куда | streak | 📞 после |
+|-------------|----------|----------|---------|------|--------|----------|
+| `wants_program` | 🟢 Хочет в программу | 🟢 Dasturga xohlaydi | никогда | `hot`, закреплён | сброс | Нет |
+| `thinking` | 💬 Интересно, думает | 💬 Qiziqarli, o'ylayapti | никогда | `warm`, закреплён | сброс | Нет |
+| `rejected` | 👎 Не интересно | 👎 Qiziq emas | никогда | `contacts_trash` | — | Нет |
+| `wrong_gender` | 👨 Мужчина | 👨 Erkak | никогда | `contacts_trash` | — | Нет |
+| `not_talked` | 🔁 Не поговорили | 🔁 Gaplashmadik | 1 день | пул | — | Да |
+| `no_audio` | 🔇 Ничего не слышно | 🔇 Hech narsa eshitilmaydi | 1 день | пул | — | Да |
+| `no_answer` | 🔔 Гудки, не берёт | 🔔 Javob bermayapti | 3 дня | пул | +1 | Да |
+| `busy` | ☎️ Занято | ☎️ Band | 3 дня | пул | +1 | Да |
+| `phone_off` | 📴 Абонент выключен | 📴 Abonent o'chirilgan | 3 дня | пул | +1 | Нет |
+| `unavailable` | ⏳ Абонент недоступен | ⏳ Abonent mavjud emas | 3 дня | пул | +1 | Нет |
+| `blocked` | 🔒 Номер заблокирован | 🔒 Raqam bloklangan | 30 дней | пул | нет | Нет |
+| `not_exists` | 🚫 Номер не существует | 🚫 Raqam mavjud emas | никогда | `contacts_trash` | — | Нет |
+| `wrong_number` | ❌ Неправильно набранный номер | ❌ Noto'g'ri raqam | никогда | `contacts_trash` | — | Нет |
+| — (WRONG_PHONE) | ⚠️ Номер неверный | ⚠️ Raqam noto'g'ri | никогда | `contacts_trash` | — | — |
+| — (NOMONEY) | 🛑 Пополните баланс | 🛑 Balansni to'ldiring | — | без изменений | — | — |
+| — (BUSYOUT) | ⚠️ Все линии заняты | ⚠️ Barcha liniyalar band | — | без изменений | — | — |
 
 streak >= 5 → автоархив (`archived`), возврат через 60 дней.
 

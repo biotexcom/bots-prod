@@ -5,6 +5,7 @@ Before writing SQL, schema, or queries, read the skill:
 1. **Indexes on all WHERE/JOIN/FK columns** — Postgres does NOT auto-create indexes on foreign keys
 2. **Connection pooling** — use Supabase pooler (transaction/session mode), never direct connections
 3. **Data types** — `bigint` not `int`, `text` not `varchar(n)`, `timestamptz` not `timestamp`, `numeric` not `float`
+- `last_call_cause` (`integer`, nullable) in `contacts` and `contacts_trash` — SIP cause code (Q.850) for analytics. Saved alongside `last_call_status` in `mark_called`. Copied to trash in `move_to_trash`
 ## HIGH
 4. **RLS performance** — wrap in `(select auth.uid())`, not bare `auth.uid()` call
 5. **N+1** — use JOIN or `= ANY(array[])`, never queries in a loop
