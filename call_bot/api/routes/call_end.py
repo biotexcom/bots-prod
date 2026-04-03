@@ -107,7 +107,7 @@ async def handle_call_end(
     # 4.1 Mark contact as called in DB (skip system errors — not contact result)
     if payload.call.state not in {"NOMONEY", "BUSYOUT"}:
         try:
-            await call_marker.mark_called(contact_id, payload.call.state)
+            await call_marker.mark_called(contact_id, payload.call.state, cause=cause)
         except (
             ConnectionError,
             TimeoutError,

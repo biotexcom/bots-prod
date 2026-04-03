@@ -207,7 +207,7 @@ class TestReconcile:
 
         call_state = AsyncMock()
         call_state.get_batch_states.return_value = {
-            10: ContactState(result=CallResult.ANSWER, seconds_talk=15),
+            10: ContactState(result=CallResult.ANSWER, seconds_talk=15, cause=16),
             20: ContactState(before_call_error=CallError.WRONG_PHONE),
             30: ContactState(result=CallResult.NOMONEY),
         }
@@ -225,8 +225,8 @@ class TestReconcile:
         assert marked == 2
         call_marker.mark_called_batch.assert_awaited_once()
         updates = call_marker.mark_called_batch.call_args[0][0]
-        assert (10, "ANSWER") in updates
-        assert (20, "WRONG_PHONE") in updates
+        assert (10, "ANSWER", 16) in updates
+        assert (20, "WRONG_PHONE", None) in updates
         # NOMONEY excluded
         assert all(u[1] != "NOMONEY" for u in updates)
 
@@ -352,7 +352,7 @@ class TestReconcile:
 
         assert marked == 1
         updates = call_marker.mark_called_batch.call_args[0][0]
-        assert updates == [(10, expected_value)]
+        assert updates == [(10, expected_value, None)]
 
     @pytest.mark.parametrize(
         "error", [CallError.SIP_NOT_FOUND, CallError.SIP_BUSY, CallError.API_DOWN]
@@ -403,7 +403,7 @@ class TestReconcile:
 
         assert marked == 1
         updates = call_marker.mark_called_batch.call_args[0][0]
-        assert updates == [(10, "ANSWER")]
+        assert updates == [(10, "ANSWER", None)]
 
 
 class TestResumeBatch:

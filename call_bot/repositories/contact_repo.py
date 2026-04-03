@@ -74,30 +74,37 @@ class ContactRepository:
         return [Contact.model_validate(row) for row in response.data]
 
     @_RETRY
-    async def mark_called(self, contact_id: int, last_call_status: str) -> None:
+    async def mark_called(
+        self, contact_id: int, last_call_status: str, *, cause: int | None = None
+    ) -> None:
         """Mark single contact as called."""
-        await (
-            self._table()
-            .update({"status": "called", "last_call_status": last_call_status})
-            .eq("id", contact_id)
-            .execute()
-        )
+        data: dict[str, object] = {
+            "status": "called",
+            "last_call_status": last_call_status,
+        }
+        if cause is not None:
+            data["last_call_cause"] = cause
+        await self._table().update(data).eq("id", contact_id).execute()
         logger.debug(
-            "contact_marked_called", contact_id=contact_id, status=last_call_status
+            "contact_marked_called",
+            contact_id=contact_id,
+            status=last_call_status,
+            cause=cause,
         )
 
     @_RETRY
-    async def mark_called_batch(self, updates: list[tuple[int, str]]) -> None:
+    async def mark_called_batch(self, updates: list[tuple[int, str, int | None]]) -> None:
         """Mark multiple contacts as called via single RPC call."""
         if not updates:
             return
-        ids = [cid for cid, _ in updates]
-        statuses = [status for _, status in updates]
+        ids = [cid for cid, _, _ in updates]
+        statuses = [status for _, status, _ in updates]
+        causes = [cause for _, _, cause in updates]
         await (
             self._client.schema(DB_SCHEMA)
             .rpc(
                 "mark_called_batch",
-                {"p_ids": ids, "p_statuses": statuses},
+                {"p_ids": ids, "p_statuses": statuses, "p_causes": causes},
             )
             .execute()
         )

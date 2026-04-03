@@ -32,8 +32,12 @@ class ContactBatchReader(Protocol):
 class ContactCallMarker(Protocol):
     """Webhook/card/refresh — mark contact as called."""
 
-    async def mark_called(self, contact_id: int, last_call_status: str) -> None: ...
-    async def mark_called_batch(self, updates: list[tuple[int, str]]) -> None: ...
+    async def mark_called(
+        self, contact_id: int, last_call_status: str, *, cause: int | None = None
+    ) -> None: ...
+    async def mark_called_batch(
+        self, updates: list[tuple[int, str, int | None]]
+    ) -> None: ...
 
 
 @runtime_checkable

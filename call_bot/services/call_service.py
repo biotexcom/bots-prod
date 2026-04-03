@@ -186,7 +186,9 @@ class CallService:
                 cause=final.cause,
             )
             if final.state not in {"NOMONEY", "BUSYOUT"}:
-                await self._call_marker.mark_called(contact_id, final.state)
+                await self._call_marker.mark_called(
+                    contact_id, final.state, cause=final.cause
+                )
             logger.info(
                 "refresh_result_found",
                 contact_id=contact_id,

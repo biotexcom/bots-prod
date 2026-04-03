@@ -567,7 +567,7 @@ class TestMarkCalled:
                     headers={"X-Webhook-Secret": SECRET},
                 )
             assert resp.status_code == 200
-            marker.mark_called.assert_awaited_once_with(42, "ANSWER")
+            marker.mark_called.assert_awaited_once_with(42, "ANSWER", cause=16)
 
     def test_mark_called_for_noanswer(self) -> None:
         """NOANSWER result — mark_called with 'NOANSWER'."""
@@ -585,7 +585,7 @@ class TestMarkCalled:
                     headers={"X-Webhook-Secret": SECRET},
                 )
             assert resp.status_code == 200
-            marker.mark_called.assert_awaited_once_with(42, "NOANSWER")
+            marker.mark_called.assert_awaited_once_with(42, "NOANSWER", cause=16)
 
     def test_mark_called_skipped_for_nomoney(self) -> None:
         """NOMONEY — system error, mark_called NOT called."""
@@ -655,7 +655,7 @@ class TestMarkCalled:
                     headers={"X-Webhook-Secret": SECRET},
                 )
             assert resp.status_code == 200
-            marker.mark_called.assert_awaited_once_with(42, "BUSY")
+            marker.mark_called.assert_awaited_once_with(42, "BUSY", cause=17)
 
 
 class TestLifecycleEvents:

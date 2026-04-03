@@ -146,13 +146,13 @@ class BatchService:
         states = await self._call_state.get_batch_states(telegram_id, assigned_ids)
 
         # Collect contacts with real call results (not system errors)
-        updates: list[tuple[int, str]] = []
+        updates: list[tuple[int, str, int | None]] = []
         for cid in assigned_ids:
             state = states.get(cid, _DEFAULT_STATE)
             if state.result is not None and state.result not in SYSTEM_ERRORS:
-                updates.append((cid, state.result.value))
+                updates.append((cid, state.result.value, state.cause))
             elif state.before_call_error == CallError.WRONG_PHONE:
-                updates.append((cid, "WRONG_PHONE"))
+                updates.append((cid, "WRONG_PHONE", None))
 
         if updates:
             await self._call_marker.mark_called_batch(updates)

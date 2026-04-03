@@ -201,7 +201,9 @@ class TestCallServiceRefresh:
         result = await service.refresh(telegram_id=123, contact_id=456)
         assert result.state_changed is True
         mock_deps.call_state.set_result.assert_awaited_once()
-        mock_deps.call_marker.mark_called.assert_awaited_once_with(456, "ANSWER")
+        mock_deps.call_marker.mark_called.assert_awaited_once_with(
+            456, "ANSWER", cause=16
+        )
 
     async def test_nomoney_skips_mark_called(self, service, mock_deps):
         mock_deps.call_state.get_state.return_value = ContactState(

@@ -165,7 +165,10 @@ class TestMarkCalledBatch:
         await create_test_contact(supabase, phone="+79010000042")
         assigned = await repo.assign_batch(_TRAINEE_TG_ID, count=2)
 
-        updates = [(assigned[0].id, "ANSWER"), (assigned[1].id, "NOANSWER")]
+        updates = [
+            (assigned[0].id, "ANSWER", 16),
+            (assigned[1].id, "NOANSWER", None),
+        ]
         await repo.mark_called_batch(updates)
 
         c1 = await repo.get_by_id(assigned[0].id)
