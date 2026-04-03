@@ -284,9 +284,8 @@ class TestSheetsReportServiceReport:
         )
 
         mock_deps.sheets.create_spreadsheet.assert_not_awaited()
-        mock_deps.sheets.append_row.assert_awaited_once_with(
-            "already_created", mock_deps.sheets.append_row.call_args.args[1],
-        )
+        mock_deps.sheets.append_row.assert_awaited_once()
+        assert mock_deps.sheets.append_row.call_args.args[0] == "already_created"
 
     async def test_no_owner_email_skips_owner_share(
         self, service, mock_deps, contact, call_state,

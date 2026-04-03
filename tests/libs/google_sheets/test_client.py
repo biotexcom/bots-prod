@@ -68,6 +68,17 @@ class TestGoogleSheetsClient:
         mock_sh.sheet1.freeze.assert_called_once_with(rows=1)
         mock_sh.sheet1.format.assert_called_once()
 
+    async def test_setup_header_resizes_columns(
+        self,
+        client: GoogleSheetsClient,
+        mock_gc: MagicMock,
+    ) -> None:
+        """setup_header trims columns to header count."""
+        mock_sh = MagicMock()
+        mock_gc.open_by_key.return_value = mock_sh
+        await client.setup_header("sheet_123", ["A", "B", "C"])
+        mock_sh.sheet1.resize.assert_called_once_with(cols=3)
+
     async def test_setup_header_renames_sheet(
         self,
         client: GoogleSheetsClient,
@@ -147,3 +158,103 @@ class TestEnsureSheet:
 
         mock_sh.worksheet.assert_called_once_with("Потенциальные")
         mock_ws.append_row.assert_called_once()
+
+
+class TestAppendRowMigration:
+    async def test_migrates_sheet1_russian(
+        self,
+        client: GoogleSheetsClient,
+        mock_gc: MagicMock,
+    ) -> None:
+        """append_row renames 'Лист1' to expected_title and resizes."""
+        mock_sh = MagicMock()
+        mock_gc.open_by_key.return_value = mock_sh
+        mock_sh.sheet1.title = "Лист1"
+
+        await client.append_row(
+            "sheet_123",
+            ["a", "b"],
+            expected_title="Результаты",
+            expected_cols=15,
+        )
+
+        mock_sh.sheet1.update_title.assert_called_once_with("Результаты")
+        mock_sh.sheet1.resize.assert_called_once_with(cols=15)
+        mock_sh.sheet1.append_row.assert_called_once()
+
+    async def test_migrates_sheet1_english(
+        self,
+        client: GoogleSheetsClient,
+        mock_gc: MagicMock,
+    ) -> None:
+        """append_row renames 'Sheet1' to expected_title and resizes."""
+        mock_sh = MagicMock()
+        mock_gc.open_by_key.return_value = mock_sh
+        mock_sh.sheet1.title = "Sheet1"
+
+        await client.append_row(
+            "sheet_123",
+            ["a", "b"],
+            expected_title="Результаты",
+            expected_cols=15,
+        )
+
+        mock_sh.sheet1.update_title.assert_called_once_with("Результаты")
+        mock_sh.sheet1.resize.assert_called_once_with(cols=15)
+
+    async def test_no_migration_without_expected_title(
+        self,
+        client: GoogleSheetsClient,
+        mock_gc: MagicMock,
+    ) -> None:
+        """append_row without expected_title does NOT rename (backward compat)."""
+        mock_sh = MagicMock()
+        mock_gc.open_by_key.return_value = mock_sh
+        mock_sh.sheet1.title = "Лист1"
+
+        await client.append_row("sheet_123", ["a", "b"])
+
+        mock_sh.sheet1.update_title.assert_not_called()
+        mock_sh.sheet1.resize.assert_not_called()
+        mock_sh.sheet1.append_row.assert_called_once()
+
+    async def test_no_migration_when_title_already_correct(
+        self,
+        client: GoogleSheetsClient,
+        mock_gc: MagicMock,
+    ) -> None:
+        """append_row with already-correct title does NOT rename."""
+        mock_sh = MagicMock()
+        mock_gc.open_by_key.return_value = mock_sh
+        mock_sh.sheet1.title = "Результаты"
+
+        await client.append_row(
+            "sheet_123",
+            ["a", "b"],
+            expected_title="Результаты",
+            expected_cols=15,
+        )
+
+        mock_sh.sheet1.update_title.assert_not_called()
+        mock_sh.sheet1.resize.assert_not_called()
+        mock_sh.sheet1.append_row.assert_called_once()
+
+    async def test_migration_without_expected_cols_skips_resize(
+        self,
+        client: GoogleSheetsClient,
+        mock_gc: MagicMock,
+    ) -> None:
+        """append_row with expected_title but no expected_cols renames but skips resize."""
+        mock_sh = MagicMock()
+        mock_gc.open_by_key.return_value = mock_sh
+        mock_sh.sheet1.title = "Sheet1"
+
+        await client.append_row(
+            "sheet_123",
+            ["a", "b"],
+            expected_title="Результаты",
+        )
+
+        mock_sh.sheet1.update_title.assert_called_once_with("Результаты")
+        mock_sh.sheet1.resize.assert_not_called()
+        mock_sh.sheet1.append_row.assert_called_once()

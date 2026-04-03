@@ -8,8 +8,15 @@ from __future__ import annotations
 from libs.common.timezone import now_kyiv
 from libs.i18n import _t
 
-RESULTS_SHEET_TITLE = "Результаты"
-POTENTIAL_SHEET_TITLE = "Потенциальные"
+
+def results_sheet_title() -> str:
+    """Bilingual results sheet name."""
+    return _t(ru="Результаты", uz="Natijalar")
+
+
+def potential_sheet_title() -> str:
+    """Bilingual potential sheet name."""
+    return _t(ru="Потенциальные", uz="Potentsial")
 
 
 def spreadsheet_title(pseudonym: str) -> str:

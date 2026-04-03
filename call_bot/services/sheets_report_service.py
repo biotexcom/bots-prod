@@ -19,12 +19,12 @@ from call_bot.models.contact import Contact
 from libs.config import Settings
 from libs.google_sheets import GoogleSheetsClient
 from libs.google_sheets.call_report import (
-    POTENTIAL_SHEET_TITLE,
-    RESULTS_SHEET_TITLE,
     build_potential_row,
     build_row,
     headers,
     potential_headers,
+    potential_sheet_title,
+    results_sheet_title,
     spreadsheet_title,
 )
 from libs.repositories.protocols import ManagerAuthChecker, ManagerSpreadsheetWriter
@@ -155,7 +155,12 @@ class SheetsReportService:
 
         async def _task() -> None:
             try:
-                await self._sheets.append_row(sid, row)
+                await self._sheets.append_row(
+                    sid,
+                    row,
+                    expected_title=results_sheet_title(),
+                    expected_cols=len(headers()),
+                )
             except _SHEETS_RETRY_ON:
                 logger.exception("sheets_append_failed", contact_id=contact_id)
 
@@ -172,11 +177,12 @@ class SheetsReportService:
         """Fire-and-forget: ensure potential sheet exists + append row."""
         sheets = self._sheets
         p_hdr = potential_headers()
+        p_title = potential_sheet_title()
 
         async def _task() -> None:
             try:
-                await sheets.ensure_sheet(sid, POTENTIAL_SHEET_TITLE, p_hdr)
-                await sheets.append_to_sheet(sid, POTENTIAL_SHEET_TITLE, row)
+                await sheets.ensure_sheet(sid, p_title, p_hdr)
+                await sheets.append_to_sheet(sid, p_title, row)
             except _SHEETS_RETRY_ON:
                 logger.exception("potential_append_failed", contact_id=contact_id)
 
@@ -204,11 +210,13 @@ class SheetsReportService:
         title = spreadsheet_title(manager_name)
         hdr = headers()
 
+        p_title = potential_sheet_title()
+
         async def _append_potential(sid: str) -> None:
             if potential_row:
                 p_hdr = potential_headers()
-                await sheets.ensure_sheet(sid, POTENTIAL_SHEET_TITLE, p_hdr)
-                await sheets.append_to_sheet(sid, POTENTIAL_SHEET_TITLE, potential_row)
+                await sheets.ensure_sheet(sid, p_title, p_hdr)
+                await sheets.append_to_sheet(sid, p_title, potential_row)
 
         async def _task() -> None:
             lock = _creation_locks.setdefault(telegram_id, asyncio.Lock())
@@ -217,7 +225,12 @@ class SheetsReportService:
                     # Re-check: another task may have created while waiting
                     fresh = await mgr_reader.get_by_telegram_id(telegram_id)
                     if fresh and fresh.spreadsheet_id:
-                        await sheets.append_row(fresh.spreadsheet_id, row)
+                        await sheets.append_row(
+                            fresh.spreadsheet_id,
+                            row,
+                            expected_title=results_sheet_title(),
+                            expected_cols=len(hdr),
+                        )
                         await _append_potential(fresh.spreadsheet_id)
                         return
 
@@ -237,7 +250,7 @@ class SheetsReportService:
                     await sheets.setup_header(
                         new_sid,
                         hdr,
-                        sheet_title=RESULTS_SHEET_TITLE,
+                        sheet_title=results_sheet_title(),
                     )
                     await sheets.append_row(new_sid, row)
                     await _append_potential(new_sid)

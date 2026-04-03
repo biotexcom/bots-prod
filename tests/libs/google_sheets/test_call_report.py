@@ -1,14 +1,15 @@
 """Tests for call_report row builder."""
 
 from libs.google_sheets.call_report import (
-    POTENTIAL_SHEET_TITLE,
-    RESULTS_SHEET_TITLE,
     build_potential_row,
     build_row,
     headers,
     potential_headers,
+    potential_sheet_title,
+    results_sheet_title,
     spreadsheet_title,
 )
+from libs.i18n import _lang_var
 
 
 class TestHeaders:
@@ -161,12 +162,22 @@ class TestBuildRow:
         assert row[1][2] == ":"
 
 
-class TestConstants:
-    def test_results_title(self) -> None:
-        assert RESULTS_SHEET_TITLE == "Результаты"
+class TestSheetTitleFunctions:
+    def test_results_sheet_title_russian(self) -> None:
+        _lang_var.set("ru")
+        assert results_sheet_title() == "Результаты"
 
-    def test_potential_title(self) -> None:
-        assert POTENTIAL_SHEET_TITLE == "Потенциальные"
+    def test_results_sheet_title_uzbek(self) -> None:
+        _lang_var.set("uz")
+        assert results_sheet_title() == "Natijalar"
+
+    def test_potential_sheet_title_russian(self) -> None:
+        _lang_var.set("ru")
+        assert potential_sheet_title() == "Потенциальные"
+
+    def test_potential_sheet_title_uzbek(self) -> None:
+        _lang_var.set("uz")
+        assert potential_sheet_title() == "Potentsial"
 
 
 class TestPotentialHeaders:

@@ -113,6 +113,7 @@ class GoogleSheetsClient:
             worksheet.freeze(rows=1)
             worksheet.format("1:1", {"textFormat": {"bold": True}})
             worksheet.set_basic_filter()
+            worksheet.resize(cols=len(hdr))
 
         await self._with_evict(
             spreadsheet_id,
@@ -179,16 +180,35 @@ class GoogleSheetsClient:
         )
 
     @stamina.retry(on=_RETRY_ON, attempts=5, timeout=75)
-    async def append_row(self, spreadsheet_id: str, row: list[str]) -> None:
-        """Append data row to first sheet."""
+    async def append_row(
+        self,
+        spreadsheet_id: str,
+        row: list[str],
+        *,
+        expected_title: str = "",
+        expected_cols: int = 0,
+    ) -> None:
+        """Append data row to first sheet. Auto-migrates old sheet names."""
         sh = await self._get_spreadsheet(spreadsheet_id)
         ws = sh.sheet1
+
+        def _append(worksheet: gspread.Worksheet) -> None:
+            # Auto-migrate: rename "Лист1"/"Sheet1" and trim columns
+            if expected_title and worksheet.title in {"Лист1", "Sheet1"}:
+                old_title = worksheet.title
+                worksheet.update_title(expected_title)
+                if expected_cols:
+                    worksheet.resize(cols=expected_cols)
+                logger.info(
+                    "sheet_migrated",
+                    spreadsheet_id=spreadsheet_id,
+                    old_title=old_title,
+                    new_title=expected_title,
+                )
+            worksheet.append_row(row, value_input_option=ValueInputOption.raw)
+
         await self._with_evict(
             spreadsheet_id,
-            lambda: asyncio.to_thread(
-                ws.append_row,
-                row,
-                value_input_option=ValueInputOption.raw,
-            ),
+            lambda: asyncio.to_thread(_append, ws),
         )
         logger.debug("spreadsheet_row_appended", spreadsheet_id=spreadsheet_id)
