@@ -1,4 +1,4 @@
-# Development Plan
+какикак# Development Plan
 All content in this file MUST be in English.
 ## 1. Rules
 ### 1.1 Spec files = business logic (MANDATORY)
@@ -48,12 +48,17 @@ Read remaining skills one by one. After each — re-check the plan, report issue
 ## 4. Pending phases
 ### call_bot
 Completed: Phases 17–72. See `git log --oneline` + `docs/plans/` + `PROGRESS.md`.
-#### Phase 73: last_call_cause + call button after disposition + FAIL/41 fix
+#### Phase 73: last_call_cause + call button after disposition + FAIL/41 fix + Sheets improvements
 1. **Add `last_call_cause` to DB** — `integer` column in `call_bot.contacts` and `call_bot.contacts_trash`. Save cause alongside state in `mark_called`. Copy `last_call_status` + `last_call_cause` to trash in `move_to_trash`. Goal: SQL analytics state+cause vs disposition after 2 weeks
 2. **Call button after disposition** — same `📞 Позвонить` button as first call, shown next to `◀️ К списку` after disposition:
    - Show: `not_talked`, `no_audio`, `no_answer`, `busy`
    - Hide: `phone_off`, `unavailable`, `blocked`, `rejected`, `wrong_gender`, `not_exists`, `wrong_number`, `wants_program`, `thinking`
 3. **FAIL/41 text fix** — separate text for FAIL/41: `💔 Звонок оборвался` (currently shows same `❌ Неверный номер` as FAIL/1). FAIL/1 text unchanged. Call button behavior unchanged for now — wait for data from `last_call_cause`
+4. **Google Sheets improvements**:
+   - Bilingual sheet names via `_t()`: results sheet `_t(ru="Результаты", uz="Natijalar")`, potential sheet `_t(ru="Потенциальные", uz="Potentsial")`. Move to templates, not hardcoded in `call_report.py`
+   - Trim columns on results sheet — `resize(cols=len(hdr))` in `setup_header()`, same as potential sheet
+   - Migrate old spreadsheets: on `append_row`, if sheet1 is still named "Лист1" (default Google name) → rename to "Результаты"/"Natijalar" + trim extra columns. Happens once per spreadsheet, no manual script needed
+   - Potential sheet "Qaror" column: emoji-only (`🟢`, `💬`) instead of full text. Results sheet keeps full text
 Rules to update: `database.md`, `project-structure.md`, `handlers.md`, `sip-cause-codes.md`
 Specs to update:
 - `docs/call/trainee/call.md` — FAIL/41 separate text+button, call button after disposition table

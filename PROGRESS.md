@@ -247,3 +247,70 @@ Applied to both test (plpqbgemyfpusdkcttjp) and prod (fwpjgiqcytjurpjjhdzx).
 - Audit: complexity A (3.0 avg), 0 dead code, 0 security, 0 type issues
 - Plan: `docs/plans/2026-04-02-phase72-webhook-lifecycle-sheets.md`
 - Commits: 68dff5c..d81eeb7 (8 commits)
+
+## Phase 73: last_call_cause + call button after disposition + FAIL/41 fix + Sheets improvements (6c00db1..e1039bb)
+**Date:** 2026-04-03
+**Goal:** Save SIP cause code for SQL analytics, add call button after certain dispositions, fix FAIL/41 display text, improve Google Sheets (bilingual names, column trimming, emoji-only potential).
+### Created Files
+| File | Purpose |
+|------|---------|
+| `supabase/migrations/20260403_last_call_cause.sql` | Migration: `last_call_cause integer` on contacts + contacts_trash, update `mark_called_batch` RPC (accepts `p_causes integer[] DEFAULT NULL`), update `move_to_trash` RPC (copies `last_call_cause`) |
+| `db/migrations/call_bot/last_call_cause.sql` | Documentation copy of migration |
+| `docs/plans/2026-04-03-phase73-cause-button-sheets.md` | Implementation plan — 7 tasks |
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `call_bot/repositories/protocols.py` | `ContactCallMarker.mark_called`: added `*, cause: int \| None = None` keyword param. `mark_called_batch`: tuple type `(int, str)` → `(int, str, int \| None)` |
+| `call_bot/repositories/contact_repo.py` | `mark_called`: always saves `last_call_cause` (including NULL). `mark_called_batch`: unpacks 3-element tuples, passes `p_causes` array to RPC |
+| `call_bot/api/routes/call_end.py` | `mark_called` call: added `cause=cause` |
+| `call_bot/services/call_service.py` | `refresh()`: `mark_called` call: added `cause=final.cause` |
+| `call_bot/services/batch_service.py` | `reconcile()`: tuples changed to `(cid, state.result.value, state.cause)`, WRONG_PHONE: `(cid, "WRONG_PHONE", None)` |
+| `call_bot/features/trainee/templates/contact_card.py` | Replaced `call_result_fail()` with `call_result_dropped()` → "💔 Звонок оборвался" / "💔 Qo'ng'iroq uzildi". `_RESULT_BY_COMBO[("FAIL", 41)]` updated. Old method deleted |
+| `call_bot/features/trainee/render_card.py` | Added `_CALL_AFTER_DISPOSITIONS: frozenset[Disposition]` (not_talked, no_audio, no_answer, busy). Disposition-selected branch: `show_call=disposition in _CALL_AFTER_DISPOSITIONS`. Fixed misplaced `# type: ignore` |
+| `call_bot/features/trainee/templates/disposition.py` | Added `sheets_potential_icon(disposition)` → emoji-only (🟢/💬/❓). Module-level `_SHEETS_POTENTIAL_ICON` dict |
+| `libs/google_sheets/call_report.py` | Constants `RESULTS_SHEET_TITLE`/`POTENTIAL_SHEET_TITLE` → functions `results_sheet_title()`/`potential_sheet_title()` using `_t(ru=..., uz=...)` |
+| `libs/google_sheets/client.py` | `setup_header()`: added `worksheet.resize(cols=len(hdr))`. `append_row()`: added `expected_title`/`expected_cols` keyword params, auto-migrates "Лист1"/"Sheet1" → rename + resize |
+| `call_bot/services/sheets_report_service.py` | All `append_row` calls pass `expected_title=results_sheet_title()` + `expected_cols=len(headers())`. Potential row uses `sheets_potential_icon()` instead of full text. Background tasks: added `except Exception: logger.exception(...)` fallback (review fix) |
+### How It Works
+**last_call_cause flow:**
+1. Webhook CALL_END → `call_state.set_result(cause=cause)` → `call_marker.mark_called(contact_id, state, cause=cause)` → saves both `last_call_status` + `last_call_cause` to DB
+2. Refresh → same flow via `call_service.refresh()` → `mark_called(cause=final.cause)`
+3. Reconcile → `mark_called_batch([(cid, status, cause), ...])` → RPC uses `unnest(p_ids, p_statuses, p_causes)`
+4. `move_to_trash` RPC copies both columns to `contacts_trash`
+**FAIL/41:**
+- `_RESULT_BY_COMBO[("FAIL", 41)]` → `call_result_dropped()` → "💔 Звонок оборвался"
+- FAIL/1 unchanged: `call_result_dead_number()` → "❌ Номер не существует"
+**Call button after disposition:**
+- `_CALL_AFTER_DISPOSITIONS` = {not_talked, no_audio, no_answer, busy}
+- After disposition selected → `CardFlags(show_call=disposition in _CALL_AFTER_DISPOSITIONS)`
+- Other 9 dispositions → only ◀️ К списку
+**Sheets improvements:**
+- New spreadsheets: sheet1 named "Результаты"/"Natijalar" + trimmed to 15 cols
+- Old spreadsheets: `append_row` checks title, if "Лист1"/"Sheet1" → renames + trims
+- Potential sheet: Qaror column shows 🟢/💬 instead of full text
+### Review Fixes
+- `mark_called` always saves `last_call_cause` (including NULL) — consistent with `mark_called_batch`
+- Background Sheets tasks catch `Exception` (not just `_SHEETS_RETRY_ON`) — prevents silent row loss
+### Rules Updated
+| File | Change |
+|------|--------|
+| `.claude/rules/database.md` | Added `last_call_cause` column documentation |
+| `.claude/rules/handlers.md` | Added rule 22: call button after disposition |
+### Specs Updated
+| File | Change |
+|------|--------|
+| `docs/call/system/sip-cause-codes.md` | FAIL/41 → "💔 Звонок оборвался", rule 6 updated |
+| `docs/call/trainee/call.md` | FAIL/41 text, new "Кнопка 📞 после disposition" section |
+| `docs/call/trainee/contact-funnel.md` | Added "📞 после" column to disposition summary table |
+| `docs/call/trainee/sheets-sync.md` | Bilingual sheet names, emoji-only Qaror, auto-migration |
+### Migration
+Applied to test (plpqbgemyfpusdkcttjp). Prod pending.
+### Test Results
+- 1520 passed, 0 failed (1 pre-existing flaky i18n ContextVar test in xdist)
+- New: 13 disposition parametrized, 3 emoji icon, 4 bilingual titles, 5 client migration, 2 potential emoji, 1 mark_called cause = 28 new tests
+- Updated: 9 tests (mock assertions for cause param + tuple shape)
+- Ruff clean, mypy clean
+- Mutation analysis: 20 applied, 20 killed
+- Audit: complexity A (2.3 avg), 0 dead code, 0 security, 0 type issues
+- Plan: `docs/plans/2026-04-03-phase73-cause-button-sheets.md`
+- Commits: 6c00db1..e1039bb (7 commits)
