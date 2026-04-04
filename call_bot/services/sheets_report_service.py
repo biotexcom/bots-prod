@@ -66,6 +66,8 @@ class SheetsReportService:
         contact: Contact,
         call_state: ContactState,
         disposition: str,
+        *,
+        primary_phone: str,
         notify: Callable[[str], Awaitable[None]] | None = None,
     ) -> None:
         """Write row to Sheets. Raises NoEmailError if email not set.
@@ -92,7 +94,7 @@ class SheetsReportService:
         unitalk_code = f"{result_val}:{call_state.cause or ''}"
 
         row = build_row(
-            phone=contact.phone,
+            phone=primary_phone,
             name=contact.name,
             city=_city_display(contact.city),
             age=contact.age,
@@ -116,7 +118,7 @@ class SheetsReportService:
         if disposition in _POTENTIAL_DISPOSITIONS:
             p_icon = DispositionTemplates.sheets_potential_icon(disposition)
             p_row = build_potential_row(
-                phone=contact.phone,
+                phone=primary_phone,
                 name=contact.name,
                 city=_city_display(contact.city),
                 age=contact.age,

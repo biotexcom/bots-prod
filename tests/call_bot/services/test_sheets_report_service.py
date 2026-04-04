@@ -39,7 +39,6 @@ def contact():
 
     return Contact(
         id=1,
-        phone="+998901234567",
         name="Test",
         city="Ташкент",
         age=25,
@@ -75,7 +74,7 @@ class TestSheetsReportServiceReport:
         mock_deps.manager_reader.get_by_telegram_id.return_value = None
 
         with pytest.raises(NoEmailError):
-            await service.report(123, contact, call_state, "wants_program")
+            await service.report(123, contact, call_state, "wants_program", primary_phone="+998901234567")
 
     async def test_manager_without_email_raises_no_email(
         self,
@@ -90,7 +89,7 @@ class TestSheetsReportServiceReport:
         mock_deps.manager_reader.get_by_telegram_id.return_value = manager
 
         with pytest.raises(NoEmailError):
-            await service.report(123, contact, call_state, "wants_program")
+            await service.report(123, contact, call_state, "wants_program", primary_phone="+998901234567")
 
     async def test_creates_spreadsheet_on_first_call(
         self,
@@ -108,7 +107,7 @@ class TestSheetsReportServiceReport:
         mock_deps.manager_reader.get_by_telegram_id.side_effect = [manager, manager]
         mock_deps.sheets.create_spreadsheet.return_value = "sheet_abc"
 
-        await service.report(123, contact, call_state, "wants_program")
+        await service.report(123, contact, call_state, "wants_program", primary_phone="+998901234567")
         # Drain background tasks (create + share + header run in create_task)
         await asyncio.gather(
             *asyncio.all_tasks() - {asyncio.current_task()},
@@ -137,7 +136,7 @@ class TestSheetsReportServiceReport:
         manager.id = 5
         mock_deps.manager_reader.get_by_telegram_id.return_value = manager
 
-        await service.report(123, contact, call_state, "wants_program")
+        await service.report(123, contact, call_state, "wants_program", primary_phone="+998901234567")
         await asyncio.gather(
             *asyncio.all_tasks() - {asyncio.current_task()},
             return_exceptions=True,
@@ -162,7 +161,7 @@ class TestSheetsReportServiceReport:
         mock_deps.manager_reader.get_by_telegram_id.side_effect = [manager, manager]
         mock_deps.sheets.create_spreadsheet.return_value = "sheet_abc"
 
-        await service.report(123, contact, call_state, "wants_program")
+        await service.report(123, contact, call_state, "wants_program", primary_phone="+998901234567")
         # Drain background tasks (share + header run in create_task)
         await asyncio.gather(
             *asyncio.all_tasks() - {asyncio.current_task()},
@@ -186,7 +185,7 @@ class TestSheetsReportServiceReport:
         mock_deps.manager_reader.get_by_telegram_id.return_value = manager
         mock_deps.sheets.create_spreadsheet.return_value = "sheet_abc"
 
-        await service.report(123, contact, call_state, "wants_program")
+        await service.report(123, contact, call_state, "wants_program", primary_phone="+998901234567")
         # create_spreadsheet NOT called yet (runs in background task)
         mock_deps.sheets.create_spreadsheet.assert_not_awaited()
         # Drain background tasks
@@ -209,7 +208,7 @@ class TestSheetsReportServiceReport:
         mock_deps.sheets.create_spreadsheet.return_value = "sheet_abc"
         notify = AsyncMock()
 
-        await service.report(123, contact, call_state, "wants_program", notify=notify)
+        await service.report(123, contact, call_state, "wants_program", primary_phone="+998901234567", notify=notify)
         await asyncio.gather(
             *asyncio.all_tasks() - {asyncio.current_task()},
             return_exceptions=True,
@@ -227,7 +226,7 @@ class TestSheetsReportServiceReport:
         mock_deps.manager_reader.get_by_telegram_id.return_value = manager
         notify = AsyncMock()
 
-        await service.report(123, contact, call_state, "wants_program", notify=notify)
+        await service.report(123, contact, call_state, "wants_program", primary_phone="+998901234567", notify=notify)
         await asyncio.gather(
             *asyncio.all_tasks() - {asyncio.current_task()},
             return_exceptions=True,
@@ -248,7 +247,7 @@ class TestSheetsReportServiceReport:
         mock_deps.sheets.create_spreadsheet.side_effect = ConnectionError("timeout")
 
         # Should NOT raise — error is in background task
-        await service.report(123, contact, call_state, "wants_program")
+        await service.report(123, contact, call_state, "wants_program", primary_phone="+998901234567")
         await asyncio.gather(
             *asyncio.all_tasks() - {asyncio.current_task()},
             return_exceptions=True,
@@ -277,7 +276,7 @@ class TestSheetsReportServiceReport:
             manager_with_sid,  # re-check inside lock
         ]
 
-        await service.report(123, contact, call_state, "wants_program")
+        await service.report(123, contact, call_state, "wants_program", primary_phone="+998901234567")
         await asyncio.gather(
             *asyncio.all_tasks() - {asyncio.current_task()},
             return_exceptions=True,
@@ -310,7 +309,7 @@ class TestSheetsReportServiceReport:
         mock_deps.manager_reader.get_by_telegram_id.side_effect = [manager, manager]
         mock_deps.sheets.create_spreadsheet.return_value = "sheet_new"
 
-        await svc.report(123, contact, call_state, "wants_program")
+        await svc.report(123, contact, call_state, "wants_program", primary_phone="+998901234567")
         await asyncio.gather(
             *asyncio.all_tasks() - {asyncio.current_task()},
             return_exceptions=True,
@@ -342,7 +341,7 @@ class TestSheetsReportServiceReport:
             lambda *a, **kw: call_order.append("append")
         )
 
-        await service.report(123, contact, call_state, "wants_program")
+        await service.report(123, contact, call_state, "wants_program", primary_phone="+998901234567")
         await asyncio.gather(
             *asyncio.all_tasks() - {asyncio.current_task()},
             return_exceptions=True,
@@ -365,7 +364,7 @@ class TestPotentialSheet:
         manager.id = 5
         mock_deps.manager_reader.get_by_telegram_id.return_value = manager
 
-        await service.report(123, contact, call_state, "wants_program")
+        await service.report(123, contact, call_state, "wants_program", primary_phone="+998901234567")
         await asyncio.gather(
             *asyncio.all_tasks() - {asyncio.current_task()},
             return_exceptions=True,
@@ -386,7 +385,7 @@ class TestPotentialSheet:
         manager.id = 5
         mock_deps.manager_reader.get_by_telegram_id.return_value = manager
 
-        await service.report(123, contact, call_state, "thinking")
+        await service.report(123, contact, call_state, "thinking", primary_phone="+998901234567")
         await asyncio.gather(
             *asyncio.all_tasks() - {asyncio.current_task()},
             return_exceptions=True,
@@ -405,7 +404,7 @@ class TestPotentialSheet:
         manager.id = 5
         mock_deps.manager_reader.get_by_telegram_id.return_value = manager
 
-        await service.report(123, contact, call_state, "rejected")
+        await service.report(123, contact, call_state, "rejected", primary_phone="+998901234567")
         await asyncio.gather(
             *asyncio.all_tasks() - {asyncio.current_task()},
             return_exceptions=True,
@@ -426,7 +425,7 @@ class TestPotentialSheet:
         mock_deps.manager_reader.get_by_telegram_id.side_effect = [manager, manager]
         mock_deps.sheets.create_spreadsheet.return_value = "sheet_new"
 
-        await service.report(123, contact, call_state, "wants_program")
+        await service.report(123, contact, call_state, "wants_program", primary_phone="+998901234567")
         await asyncio.gather(
             *asyncio.all_tasks() - {asyncio.current_task()},
             return_exceptions=True,
@@ -448,7 +447,7 @@ class TestPotentialSheet:
         manager.id = 5
         mock_deps.manager_reader.get_by_telegram_id.return_value = manager
 
-        await service.report(123, contact, call_state, "wants_program")
+        await service.report(123, contact, call_state, "wants_program", primary_phone="+998901234567")
         await asyncio.gather(
             *asyncio.all_tasks() - {asyncio.current_task()},
             return_exceptions=True,
@@ -468,7 +467,7 @@ class TestPotentialSheet:
         manager.id = 5
         mock_deps.manager_reader.get_by_telegram_id.return_value = manager
 
-        await service.report(123, contact, call_state, "wants_program")
+        await service.report(123, contact, call_state, "wants_program", primary_phone="+998901234567")
         await asyncio.gather(
             *asyncio.all_tasks() - {asyncio.current_task()},
             return_exceptions=True,
@@ -490,7 +489,7 @@ class TestPotentialSheet:
         manager.id = 5
         mock_deps.manager_reader.get_by_telegram_id.return_value = manager
 
-        await service.report(123, contact, call_state, "wants_program")
+        await service.report(123, contact, call_state, "wants_program", primary_phone="+998901234567")
         await asyncio.gather(
             *asyncio.all_tasks() - {asyncio.current_task()},
             return_exceptions=True,
@@ -513,7 +512,7 @@ class TestPotentialSheet:
         manager.id = 5
         mock_deps.manager_reader.get_by_telegram_id.return_value = manager
 
-        await service.report(123, contact, call_state, "thinking")
+        await service.report(123, contact, call_state, "thinking", primary_phone="+998901234567")
         await asyncio.gather(
             *asyncio.all_tasks() - {asyncio.current_task()},
             return_exceptions=True,

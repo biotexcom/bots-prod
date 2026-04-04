@@ -17,10 +17,9 @@ from call_bot.models.render_flags import CardFlags
 _NOW = datetime.now(tz=UTC)
 
 
-def _make_contact(phone: str = "+79001234567") -> Contact:
+def _make_contact() -> Contact:
     return Contact(
         id=1,
-        phone=phone,
         created_at=_NOW,
         updated_at=_NOW,
     )

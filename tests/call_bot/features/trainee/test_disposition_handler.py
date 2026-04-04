@@ -10,24 +10,37 @@ from call_bot.errors import ContactNotFoundError
 from call_bot.models.call_state import ContactState
 from call_bot.models.card_data import CardData
 from call_bot.models.contact import Contact
+from call_bot.models.contact_phone import ContactPhone
 from call_bot.models.enums import CallResult, Disposition
+
+_PHONE_NOW = datetime.now(UTC)
 
 
 def _make_contact(
     contact_id: int = 42,
-    phone: str = "+79001234567",
     disposition: str | None = None,
 ) -> Contact:
     now = datetime.now(UTC)
     return Contact.model_validate(
         {
             "id": contact_id,
-            "phone": phone,
             "created_at": now,
             "updated_at": now,
             "disposition": disposition,
         },
     )
+
+
+def _make_phones(phone: str = "+79001234567") -> list[ContactPhone]:
+    return [
+        ContactPhone(
+            id=1,
+            contact_id=42,
+            phone=phone,
+            is_primary=True,
+            created_at=_PHONE_NOW,
+        ),
+    ]
 
 
 def _make_card_data(
@@ -37,10 +50,16 @@ def _make_card_data(
     cause: int | None = 16,
     disposition: str | None = None,
     msg_id: int = 999,
+    phone: str = "+79001234567",
 ) -> CardData:
     contact = _make_contact(contact_id=contact_id, disposition=disposition)
     state = ContactState(result=result, seconds_talk=seconds_talk, cause=cause)
-    return CardData(contact=contact, call_state=state, msg_id=msg_id)
+    return CardData(
+        contact=contact,
+        call_state=state,
+        msg_id=msg_id,
+        phones=_make_phones(phone),
+    )
 
 
 class TestOnDisposition:

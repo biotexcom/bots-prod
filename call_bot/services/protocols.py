@@ -142,6 +142,8 @@ class DispositionReporter(Protocol):
         contact: Contact,
         call_state: ContactState,
         disposition: str,
+        *,
+        primary_phone: str,
         notify: Callable[[str], Awaitable[None]] | None = None,
     ) -> None: ...
 

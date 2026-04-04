@@ -16,6 +16,7 @@ from call_bot.features.trainee.templates import (
     ContactCardTemplates,
     DispositionTemplates,
 )
+from call_bot.models.contact_phone import primary_phone
 from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.protocols import (
     CardDataFetcher,
@@ -90,6 +91,7 @@ def create_disposition_router() -> Router:
                 contact=data.contact,
                 call_state=data.call_state,
                 disposition=disposition,
+                primary_phone=primary_phone(data.phones),
                 notify=_notify,
             )
         except NoEmailError:
