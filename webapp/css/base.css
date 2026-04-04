@@ -1,0 +1,80 @@
+/* webapp/css/base.css */
+
+/* Reset */
+*, *::before, *::after {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+/* Telegram theme variables with fallbacks */
+:root {
+  --bg: var(--tg-theme-secondary-bg-color, #efeff3);
+  --section-bg: var(--tg-theme-section-bg-color, #ffffff);
+  --text: var(--tg-theme-text-color, #000000);
+  --hint: var(--tg-theme-hint-color, #8e8e93);
+  --link: var(--tg-theme-link-color, #007aff);
+  --btn-bg: var(--tg-theme-button-color, #007aff);
+  --btn-text: var(--tg-theme-button-text-color, #ffffff);
+  --separator: var(--tg-theme-section-separator-color, #c6c6c8);
+  --destructive: var(--tg-theme-destructive-text-color, #ff3b30);
+  --header-bg: var(--tg-theme-header-bg-color, #f8f8f8);
+
+  /* Spacing system (4px base) */
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+
+  /* Radius */
+  --radius-group: 12px;
+  --radius-input: 10px;
+  --radius-sheet: 16px;
+  --radius-badge: 5px;
+  --radius-toast: 12px;
+}
+
+html {
+  height: var(--tg-viewport-stable-height, 100vh);
+  overflow: hidden;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--text);
+  background: var(--bg);
+  height: var(--tg-viewport-stable-height, 100vh);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  padding-top: var(--tg-content-safe-area-inset-top, 0px);
+  padding-bottom: var(--tg-safe-area-inset-bottom, 0px);
+}
+
+/* Typography */
+input, select, textarea, button {
+  font-family: inherit;
+  font-size: 16px;
+}
+
+/* Prevent iOS zoom on focus */
+input, select, textarea {
+  font-size: 16px;
+}
+
+/* Remove default button styles */
+button {
+  border: none;
+  cursor: pointer;
+  background: none;
+}
+
+/* Hide number spinners */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
