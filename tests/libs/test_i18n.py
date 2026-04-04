@@ -2,7 +2,7 @@
 
 import pytest
 
-from libs.i18n import _lang_var, _plural_ru, _plural_uz, _t
+from libs.i18n import _blood_type_display, _city_display, _lang_var, _plural_ru, _plural_uz, _t
 
 
 class TestT:
@@ -71,3 +71,81 @@ class TestPluralUz:
 
     def test_zero(self) -> None:
         assert _plural_uz(0, one="kontakt", other="kontaktlar") == "kontaktlar"
+
+
+class TestCityDisplay:
+    def test_russian_returns_as_is(self) -> None:
+        token = _lang_var.set("ru")
+        try:
+            assert _city_display("Ташкент") == "Ташкент"
+        finally:
+            _lang_var.reset(token)
+
+    def test_uzbek_translates(self) -> None:
+        token = _lang_var.set("uz")
+        try:
+            assert _city_display("Ташкент") == "Toshkent"
+        finally:
+            _lang_var.reset(token)
+
+    def test_none_returns_none(self) -> None:
+        assert _city_display(None) is None
+
+    def test_unknown_city_returns_as_is(self) -> None:
+        token = _lang_var.set("uz")
+        try:
+            assert _city_display("НеизвестныйГород") == "НеизвестныйГород"
+        finally:
+            _lang_var.reset(token)
+
+    def test_all_14_cities_translate_to_uzbek(self) -> None:
+        expected: dict[str, str] = {
+            "Ташкент": "Toshkent",
+            "Андижанская": "Andijon",
+            "Бухарская": "Buxoro",
+            "Джизакская": "Jizzax",
+            "Кашкадарьинская": "Qashqadaryo",
+            "Навоийская": "Navoiy",
+            "Наманганская": "Namangan",
+            "Самаркандская": "Samarqand",
+            "Сурхандарьинская": "Surxondaryo",
+            "Сырдарьинская": "Sirdaryo",
+            "Ташкентская": "Toshkent v.",
+            "Ферганская": "Farg'ona",
+            "Хорезмская": "Xorazm",
+            "Каракалпакстан": "Qoraqalpog'iston",
+        }
+        token = _lang_var.set("uz")
+        try:
+            for ru, uz in expected.items():
+                assert _city_display(ru) == uz, f"Expected {ru!r} → {uz!r}"
+        finally:
+            _lang_var.reset(token)
+
+
+class TestBloodTypeDisplay:
+    def test_russian_returns_as_is(self) -> None:
+        token = _lang_var.set("ru")
+        try:
+            assert _blood_type_display("Не знаю") == "Не знаю"
+            assert _blood_type_display("II+") == "II+"
+        finally:
+            _lang_var.reset(token)
+
+    def test_uzbek_translates_unknown(self) -> None:
+        token = _lang_var.set("uz")
+        try:
+            assert _blood_type_display("Не знаю") == "Bilmayman"
+        finally:
+            _lang_var.reset(token)
+
+    def test_uzbek_keeps_standard_values(self) -> None:
+        token = _lang_var.set("uz")
+        try:
+            assert _blood_type_display("I+") == "I+"
+            assert _blood_type_display("IV-") == "IV-"
+        finally:
+            _lang_var.reset(token)
+
+    def test_none_returns_none(self) -> None:
+        assert _blood_type_display(None) is None
