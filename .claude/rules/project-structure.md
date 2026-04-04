@@ -68,6 +68,8 @@ call_bot/
   errors.py                      # CallBotError = BaseAppError alias + domain errors (CallError, UnitalkError, etc.)
   common/constants.py            # BATCH_SIZE, DB_SCHEMA
   models/contact.py              # Contact(BaseModel, frozen)
+  models/contact_phone.py        # ContactPhone(BaseModel, frozen) — contact_phones table
+  models/form_data.py            # FormData + PhoneData (frozen dataclasses) — ContactFormService return type
   models/call_state.py           # ContactState(frozen dataclass) — complete call state per contact (incl. lang)
   models/card_data.py            # CardData(frozen dataclass) — result of TraineeCardService for card rendering
   models/refresh_result.py       # RefreshResult(frozen dataclass) — refresh() return type
@@ -78,7 +80,8 @@ call_bot/
   models/ocr.py                  # CallPassportResult(BaseModel) — passport extraction result with error field
   ngrok_tunnel.py                # start_tunnel(), stop_tunnel() — ngrok for dev webhooks
   services/
-    protocols.py                 # CallInitiator, BatchFetcher, CsvImporter, CardDataFetcher, PassportRecognizer, ContactCaller, CallHistoryRefresher, DispositionReporter
+    protocols.py                 # CallInitiator, BatchFetcher, CsvImporter, CardDataFetcher, PassportRecognizer, ContactCaller, CallHistoryRefresher, DispositionReporter, FormReader, FormWriter
+    contact_form_service.py      # ContactFormService — webapp form get_form + update_form
     batch_service.py             # BatchService(5 deps) — get_batch, resume_batch, release_and_get_batch, reconcile, calc_start_position
     call_service.py              # CallService: call() + refresh() — extracted from card.py
     sheets_report_service.py     # SheetsReportService: report() — extracted from disposition.py
@@ -87,8 +90,9 @@ call_bot/
     trainee_card_service.py      # TraineeCardService — collects CardData from Contact repo + RedisCallState + RedisTraineeSession
     passport_ocr.py              # CallPassportRecognizer — call_bot-specific prompt + Gemini structured extraction
   repositories/
-    protocols.py                 # Contact protocols (8): ContactBatchReader, ContactCallMarker, ContactAssignmentFetcher, ContactAssignmentReleaser, ContactPhoneChecker, ContactByIdReader, ContactBulkWriter, ContactBulkDeleter
-    contact_repo.py              # ContactRepository(AsyncClient) — assign_batch (RPC), mark_called, mark_called_batch, get_assigned_ids, release_assigned, count_all, get_id_at_offset, delete_all
+    protocols.py                 # Contact protocols (11): ContactBatchReader, ContactCallMarker, ContactAssignmentFetcher, ContactAssignmentReleaser, ContactPhoneChecker, ContactByIdReader, ContactBulkWriter, ContactBulkDeleter, ContactFieldUpdater, ContactPhoneReader, ContactPhoneWriter
+    contact_repo.py              # ContactRepository(AsyncClient) — assign_batch (RPC), mark_called, mark_called_batch, get_assigned_ids, release_assigned, count_all, get_id_at_offset, delete_all, update_fields
+    contact_phone_repo.py        # ContactPhoneRepository — CRUD for contact_phones (get_by_contact_id, replace_phones via RPC)
     redis_session.py             # RedisTraineeSession — Redis hash for batch + UI state + msg tracking (trainee:session:{tid})
     redis_call_state.py          # RedisCallState — Redis hash for per-contact call lifecycle (trainee:call:{tid})
   providers/
@@ -104,6 +108,8 @@ call_bot/
     trainee_card.py              # TraineeCardProvider (REQUEST: TraineeCardService → CardDataFetcher)
     call_service.py              # CallServiceProvider (REQUEST: CallService → ContactCaller + CallHistoryRefresher)
     sheets_report.py             # SheetsReportProvider (REQUEST: SheetsReportService → DispositionReporter)
+    contact_phone.py             # ContactPhoneProvider (REQUEST: repo → ContactPhoneReader + ContactPhoneWriter)
+    contact_form.py              # ContactFormProvider (REQUEST: service → FormReader + FormWriter)
   features/
     __init__.py                  # auto_discover() -> list[Router]
     trainee/                     # Trainee private chat (Phase 44)
@@ -156,6 +162,11 @@ call_bot/
     routes/
       __init__.py              # POST /webhook/unitalk — dispatch by event, _verify_secret, lifecycle logging
       call_end.py              # handle_call_end() — CALL_END business logic (_parse_meta, _KNOWN_COMBOS)
+      webapp/
+        __init__.py            # Webapp router assembly — prefix /api/webapp
+        auth.py                # validate_init_data() + get_telegram_user dependency
+        schemas.py             # TelegramUser, FormResponse, FormUpdateRequest, PhoneInput, PhoneResponse
+        form.py                # GET + PUT /api/webapp/form/{contact_id}
 visa_bot/
   __init__.py                        # Package marker
   errors.py                          # VisaBotError = BaseAppError alias + GirlNotFoundError + PassportNotFoundError
@@ -226,10 +237,11 @@ tests/
   call_bot/                      # tests for call_bot/ source code
     features/trainee/            # trainee handler + render + template tests
     features/topic/              # topic handler + template tests (incl. handlers/, services/)
-    services/                    # call_bot service tests
-    repositories/                # contact repo (DB) + Redis session/call_state
+    services/                    # call_bot service tests (incl. test_contact_form_service.py)
+    repositories/                # contact repo (DB) + Redis session/call_state + contact_phone_repo
     api/                         # FastAPI webhook tests
-    models/                      # Contact, ContactState, enums, unitalk, OCR models
+      webapp/                    # Webapp endpoint tests (test_auth, test_schemas, test_form)
+    models/                      # Contact, ContactPhone, ContactState, enums, unitalk, OCR models
     providers/                   # call_bot provider tests
     templates/                   # bot_description, card templates
     scenarios/                   # multi-step flow E2E tests
