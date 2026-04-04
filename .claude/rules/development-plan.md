@@ -40,51 +40,15 @@ Read remaining skills one by one. After each — re-check the plan, report issue
 6. **/clear** between phases — previous phase context is noise
 ### 3.2 Post-work sequence (MANDATORY — never skip, never reorder)
 1. `/lint` — ruff + mypy + PyCharm diagnostics, fix all issues
-2. `/test` — run all tests, fix failures
-3. `/test-quality` — hypothesis + manual mutation analysis
-4. `/audit` — complexity, dead code, security, typing, error handling
-5. `/pr-review-toolkit:review-pr` — multi-agent diff review
-6. `/commit` — commit the result
-7. `/progress` — update PROGRESS.md
+2. `/test-quality` — hypothesis + manual mutation analysis
+3. `/audit` — complexity, dead code, security, typing, error handling
+4. `/pr-review-toolkit:review-pr` — multi-agent diff review
+5. `/commit` — commit the result
+6. `/progress` — update PROGRESS.md
 ## 4. Pending phases
 ### call_bot
-Completed: Phases 17–73. See `git log --oneline` + `docs/plans/` + `PROGRESS.md`.
-#### Phase 74: Migrate enums to Russian display values
-Enums currently store Uzbek values (`Toshkent`, `Andijon`, `bilmayman`, `ko'proq`). Migrate to Russian for consistency — Russian is the primary language, Uzbek gets mapping.
-1. **City enum** — `Toshkent` → `Ташкент`, `Andijon` → `Андижан`, etc. All 14 regions
-2. **DB migration** — UPDATE all `city` values in `contacts` and `contacts_trash` tables
-3. **CesareanCount enum** — `ko'proq` → `3+` or Russian equivalent. Evaluate during planning
-4. **BloodType enum** — `bilmayman` → `Не знаю`. Standard values (I+, II-, etc.) stay as-is
-5. **CesareanCount enum → integer** — remove StrEnum, store as integer 0–5. DB migration: `"0"→0, "1"→1, "2"→2, "ko'proq"→3`. Change column type text → integer
-6. **Uzbek mapping** — add ru→uz translation dict in `libs/i18n.py`. Display language depends on Telegram `language_code` (set by LangMiddleware). Used in: bot card (`lang=uz`), Mini App (`language_code=uz`), Google Sheets (always Uzbek)
-7. **Tighten model types** — `contact.py` + `contact_trash.py`: `city: str` → `City | None`, `blood_type: str` → `BloodType | None`, `cesarean_count: CesareanCount` → `int | None`. Update `contact_card.py` templates, `render_card.py`, `sheets_report_service.py` (remove `.value` for cesarean), `import_service.py` (validate int range instead of enum set)
-8. **Normalize names to Title Case** — DB migration: UPDATE `contacts.name` and `contacts_trash.name` to Title Case (each word capitalized: `МУХАББАТХОН` → `Мухаббатхон`, `мухаббатхон абдурахманова` → `Мухаббатхон Абдурахманова`). Also enforce Title Case on save in API (Phase 75) and import (import_service)
-9. **Update all references** — templates, card rendering, sheets report, tests
-Rules to update: `database.md` (enum values), `project-structure.md` (i18n mapping)
-Specs to update:
-- `docs/call/trainee/contact-funnel.md` — enum values in disposition tables
-- `docs/call/trainee/edit-contact.md` — CesareanCount buttons (integer instead of enum), City/BloodType display values
-- `docs/call/trainee/sheets-sync.md` — column examples with new Russian values, Uzbek display note
-- `docs/call/trainee/telegram-message.md` — City display example
-- `docs/call/system/sip-cause-codes.md` — if any enum display values referenced
-New spec to create:
-- `docs/call/system/i18n-mapping.md` — complete ru↔uz mapping table for all enum values (City, BloodType, CesareanCount labels)
-#### Phase 75a: DB migration + API endpoints
-1. **DB migration** — new `contact_phones` table (contact_id FK, phone, country_code, is_primary, has_telegram, telegram_username, has_whatsapp) + `contact_phones_trash` (same schema, FK → contacts_trash). Migrate existing `contacts.phone` → first row in `contact_phones` as primary. Drop `contacts.phone` column. Update `move_to_trash` RPC to copy phones to `contact_phones_trash` before deleting contact
-2. **ContactPhone model** — `call_bot/models/contact_phone.py`: Pydantic model for `contact_phones` table row
-3. **Phone repository** — `call_bot/repositories/contact_phone_repo.py`: CRUD for `contact_phones` (get by contact_id, upsert batch, delete)
-4. **initData auth** — `call_bot/api/routes/webapp/auth.py`: HMAC-SHA-256 validation of Telegram initData (header `Authorization: tma <initData>`). Auth schemas in `schemas.py`: `TelegramUser`, `InitData`. Dependency returns `TelegramUser`
-5. **Access check** — `contact.assigned_to == telegram_id` from initData, otherwise 403. Prevents editing other trainees' contacts
-6. **API file structure** — `call_bot/api/routes/webapp/`: `__init__.py` (router assembly), `form.py` (GET + PUT анкета), `schemas.py` (`FormResponse`, `FormUpdateRequest`, `PhoneData`, `TelegramUser`, `InitData`), `auth.py`
-7. **`GET /api/webapp/form/{contact_id}`** — returns JSON with 8 fields + phones array
-8. **`PUT /api/webapp/form/{contact_id}`** — accepts JSON with fields + phones array, validates all per spec rules, `name.title()` before save. Single submit — MainButton sends everything at once, server resolves phone diff (added/changed/deleted)
-9. **Error responses** — 422 with error codes (e.g. `age_out_of_range`), 404 contact not found, 401 invalid initData, 403 not your contact. No bilingual texts — frontend resolves error codes to user's language
-10. **Tests** — pytest for each endpoint, validation rules, auth, access check, phone diff logic
-Business logic spec: `docs/webapp/edit-form.md`
-Rules to update: `project-structure.md` (webapp/ API, contact_phone model/repo), `database.md` (contact_phones table)
-New spec to create:
-- `docs/call/system/contact-phones.md` — contact_phones table schema, FK, primary logic, migration from contacts.phone
-#### Phase 75b: Bot code migration to contact_phones
+Completed: Phases 17–75a. See `git log --oneline` + `docs/plans/` + `PROGRESS.md`.
+#### Phase 75b: Bot code migration to contact_phones + DROP contacts.phone
 Depends on: Phase 75a (contact_phones table + API ready)
 1. **Contact model** — `contact.py`: remove `phone: str`, add `phones: list[ContactPhone]`. Update all code that reads `contact.phone`
 2. **contact_repo.py** — JOIN with `contact_phones` or separate query in `get_by_id`, `assign_batch`, `get_assigned_contacts`
@@ -92,7 +56,8 @@ Depends on: Phase 75a (contact_phones table + API ready)
 4. **render_card.py** — show primary phone + Telegram/WhatsApp icons from `contact.phones`
 5. **sheets_report_service.py** — primary phone from `contact.phones`
 6. **import_service.py** — insert phone into `contact_phones` instead of `contacts.phone`
-7. **Tests** — update all tests that use `contact.phone`, mock ContactPhone data
+7. **DB migration** — `ALTER TABLE call_bot.contacts DROP COLUMN phone`. Also drop `phone` from `contacts_trash`. Update `move_to_trash` RPC (no longer copies phone column)
+8. **Tests** — update all tests that use `contact.phone`, mock ContactPhone data
 Rules to update: `handlers.md` (card shows multiple phones)
 Specs to update:
 - `docs/call/trainee/edit-contact.md` — phones now multiple, add/edit/delete/primary logic
