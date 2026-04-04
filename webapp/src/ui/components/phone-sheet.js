@@ -148,11 +148,7 @@ function createToggleRow(badgeClass, badgeText, label, initial, controller) {
   const row = el("div", "toggle-row");
 
   const icon = el("span", "toggle-icon");
-  const badge = el("span", badgeClass, badgeText);
-  badge.style.width = "28px";
-  badge.style.height = "28px";
-  badge.style.borderRadius = "7px";
-  badge.style.fontSize = "13px";
+  const badge = el("span", `${badgeClass} toggle-badge-icon`, badgeText);
   icon.appendChild(badge);
   row.appendChild(icon);
 

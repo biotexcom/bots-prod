@@ -1,6 +1,7 @@
 // @ts-check
+
+import { FIELD_ICONS, getLang, LABELS, PLACEHOLDERS } from "../../i18n.js";
 import { el } from "../../utils/dom.js";
-import { FIELD_ICONS, LABELS, PLACEHOLDERS, getLang } from "../../i18n.js";
 
 /**
  * Create a text input field row for grouped form.
@@ -42,7 +43,9 @@ export function createField(name, value, opts = {}) {
 
   // Error slot (hidden by default, used in W2)
   const errorEl = el("div", "field-error");
+  errorEl.id = `${name}-error`;
   errorEl.hidden = true;
+  input.setAttribute("aria-describedby", `${name}-error`);
 
   const wrapper = el("div", "field-wrapper");
   wrapper.appendChild(row);

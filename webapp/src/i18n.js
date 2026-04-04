@@ -66,16 +66,38 @@ export const FIELD_ICONS = {
 
 /** City options — Russian (stored in DB). */
 export const CITIES_RU = [
-  "Ташкент", "Андижанская", "Бухарская", "Джизакская", "Кашкадарьинская",
-  "Навоийская", "Наманганская", "Самаркандская", "Сурхандарьинская",
-  "Сырдарьинская", "Ташкентская", "Ферганская", "Хорезмская", "Каракалпакстан",
+  "Ташкент",
+  "Андижанская",
+  "Бухарская",
+  "Джизакская",
+  "Кашкадарьинская",
+  "Навоийская",
+  "Наманганская",
+  "Самаркандская",
+  "Сурхандарьинская",
+  "Сырдарьинская",
+  "Ташкентская",
+  "Ферганская",
+  "Хорезмская",
+  "Каракалпакстан",
 ];
 
 /** City options — Uzbek (display). */
 export const CITIES_UZ = [
-  "Toshkent", "Andijon", "Buxoro", "Jizzax", "Qashqadaryo",
-  "Navoiy", "Namangan", "Samarqand", "Surxondaryo",
-  "Sirdaryo", "Toshkent v.", "Farg'ona", "Xorazm", "Qoraqalpog'iston",
+  "Toshkent",
+  "Andijon",
+  "Buxoro",
+  "Jizzax",
+  "Qashqadaryo",
+  "Navoiy",
+  "Namangan",
+  "Samarqand",
+  "Surxondaryo",
+  "Sirdaryo",
+  "Toshkent v.",
+  "Farg'ona",
+  "Xorazm",
+  "Qoraqalpog'iston",
 ];
 
 /** Blood type options (same in both languages except last). */

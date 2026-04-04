@@ -60,8 +60,20 @@
   color: #fff;
 }
 
-.phone-badge-tg { background: #2aabee; }
-.phone-badge-wa { background: #25d366; }
+.phone-badge-tg {
+  background: #2aabee;
+}
+.phone-badge-wa {
+  background: #25d366;
+}
+
+/* Badge icon in toggle rows (larger than list badge) */
+.toggle-badge-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  font-size: 13px;
+}
 
 .phone-add {
   padding: 11px var(--space-md);
@@ -219,7 +231,7 @@
   border-radius: 13px;
   position: relative;
   cursor: pointer;
-  transition: background 0.2s;
+  transition: background-color 0.2s;
   flex-shrink: 0;
   border: none;
   padding: 0;
@@ -244,8 +256,12 @@
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
 }
 
-.toggle-switch[aria-checked="true"] .toggle-knob { left: 20px; }
-.toggle-switch[aria-checked="false"] .toggle-knob { left: 2px; }
+.toggle-switch[aria-checked="true"] .toggle-knob {
+  left: 20px;
+}
+.toggle-switch[aria-checked="false"] .toggle-knob {
+  left: 2px;
+}
 
 .username-row {
   display: flex;

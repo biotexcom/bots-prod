@@ -1,8 +1,9 @@
 // webapp/tests/i18n.test.js
 // @ts-check
-import { describe, it } from "node:test";
+
 import assert from "node:assert/strict";
-import { t, LABELS, PLACEHOLDERS, CITIES_RU, CITIES_UZ, BLOOD_TYPES, ERRORS } from "../src/i18n.js";
+import { describe, it } from "node:test";
+import { BLOOD_TYPES, CITIES_RU, CITIES_UZ, ERRORS, LABELS, PLACEHOLDERS, t } from "../src/i18n.js";
 
 describe("i18n", () => {
   it("t() returns ru by default", () => {
@@ -10,7 +11,16 @@ describe("i18n", () => {
   });
 
   it("LABELS has all 8 field keys", () => {
-    const keys = ["name", "city", "age", "height", "weight", "children_count", "cesarean_count", "blood_type"];
+    const keys = [
+      "name",
+      "city",
+      "age",
+      "height",
+      "weight",
+      "children_count",
+      "cesarean_count",
+      "blood_type",
+    ];
     for (const key of keys) {
       assert.ok(key in LABELS, `missing label: ${key}`);
       assert.ok(LABELS[key].ru, `missing ru label for: ${key}`);
@@ -38,9 +48,15 @@ describe("i18n", () => {
 
   it("ERRORS has bilingual messages for all validation rules", () => {
     const keys = [
-      "name_too_short", "name_too_long", "name_forbidden_chars",
-      "name_mixed_alphabets", "name_too_many_words",
-      "age_range", "height_range", "weight_range", "not_integer",
+      "name_too_short",
+      "name_too_long",
+      "name_forbidden_chars",
+      "name_mixed_alphabets",
+      "name_too_many_words",
+      "age_range",
+      "height_range",
+      "weight_range",
+      "not_integer",
     ];
     for (const key of keys) {
       assert.ok(key in ERRORS, `missing error: ${key}`);

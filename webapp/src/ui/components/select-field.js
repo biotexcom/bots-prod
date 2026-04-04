@@ -16,7 +16,6 @@ import { el } from "../../utils/dom.js";
  * @returns {{ el: HTMLElement, destroy: () => void, select: HTMLSelectElement }}
  */
 export function createSelectField(name, value, options) {
-  const controller = new AbortController();
   const lang = getLang();
 
   const row = el("div", "field-row");
@@ -58,8 +57,6 @@ export function createSelectField(name, value, options) {
   return {
     el: row,
     select,
-    destroy() {
-      controller.abort();
-    },
+    destroy() {},
   };
 }
