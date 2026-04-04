@@ -19,7 +19,6 @@ def _make_card_data(
     contact = Contact.model_validate(
         {
             "id": contact_id,
-            "phone": "+998901234567",
             "created_at": now,
             "updated_at": now,
         },

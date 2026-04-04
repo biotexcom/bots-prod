@@ -22,6 +22,7 @@ from call_bot.errors import (
 from call_bot.models.call_state import ContactState
 from call_bot.models.card_data import CardData
 from call_bot.models.contact import Contact
+from call_bot.models.contact_phone import ContactPhone
 from call_bot.models.enums import CallResult
 from call_bot.repositories.protocols import (
     ContactByIdReader,
@@ -134,15 +135,18 @@ class MockHolder:
         self,
         contact: Contact,
         call_state: ContactState | None = None,
+        phones: list[ContactPhone] | None = None,
     ) -> None:
         """Configure card_fetcher to return CardData with tracked msg_id."""
         state = call_state or ContactState()
+        card_phones = phones if phones is not None else _make_phones(contact_id=contact.id)
 
         async def _get_card_data(_tid: int, _cid: int) -> CardData:
             return CardData(
                 contact=contact,
                 call_state=state,
                 msg_id=self._stored_msg_id,
+                phones=card_phones,
             )
 
         self.card_fetcher.get_card_data.side_effect = _get_card_data
@@ -229,19 +233,35 @@ class _MockProvider(Provider):
         )
 
 
+_PHONE_NOW = datetime(2026, 1, 1, tzinfo=UTC)
+
+
 def _make_contact(
     contact_id: int,
-    phone: str,
     name: str | None = None,
 ) -> Contact:
     now = datetime.now(UTC)
     return Contact(
         id=contact_id,
-        phone=phone,
         name=name,
         created_at=now,
         updated_at=now,
     )
+
+
+def _make_phones(
+    phone: str = "+79001111111",
+    contact_id: int = 1,
+) -> list[ContactPhone]:
+    return [
+        ContactPhone(
+            id=1,
+            contact_id=contact_id,
+            phone=phone,
+            is_primary=True,
+            created_at=_PHONE_NOW,
+        ),
+    ]
 
 
 @pytest.fixture
@@ -282,7 +302,7 @@ class TestManagerFullFlow:
         holder: MockHolder,
     ) -> None:
         """/start -> onboarding -> 'Понятно' -> batch list with contacts."""
-        contact = _make_contact(1, "+79001111111", "Anna")
+        contact = _make_contact(1, "Anna")
         holder.batch_service.load_batch.return_value = [contact]
 
         async with MockTelegramBot(dp) as bot:
@@ -302,7 +322,7 @@ class TestManagerFullFlow:
         holder: MockHolder,
     ) -> None:
         """/start -> onboarding -> contact -> INITIAL state with buttons."""
-        contact = _make_contact(1, "+79001111111", "Anna")
+        contact = _make_contact(1, "Anna")
         holder.batch_service.load_batch.return_value = [contact]
         holder.set_card_contact(contact)
 
@@ -327,7 +347,7 @@ class TestManagerFullFlow:
         holder: MockHolder,
     ) -> None:
         """/start -> onboarding -> contact -> Позвонить -> call initiated."""
-        contact = _make_contact(1, "+79001111111", "Anna")
+        contact = _make_contact(1, "Anna")
         holder.batch_service.load_batch.return_value = [contact]
         holder.set_card_contact(contact)
 
@@ -358,7 +378,7 @@ class TestManagerFullFlow:
         holder: MockHolder,
     ) -> None:
         """/start -> onboarding -> contact -> back -> batch list."""
-        contact = _make_contact(3, "+79003333333", "Elena")
+        contact = _make_contact(3, "Elena")
         holder.batch_service.load_batch.return_value = [contact]
         holder.set_card_contact(contact)
 
@@ -374,7 +394,7 @@ class TestManagerFullFlow:
             last = bot.get_last_bot_message()
             assert last is not None
             assert last.text is not None
-            assert "+79003333333" in last.text
+            assert "Elena" in last.text
 
             await bot.click_button_by_text("К списку")
 
@@ -390,9 +410,9 @@ class TestManagerFullFlow:
     ) -> None:
         """/start -> onboarding -> batch with 3 contacts."""
         contacts = [
-            _make_contact(1, "+79001111111", "Anna"),
-            _make_contact(2, "+79002222222", "Maria"),
-            _make_contact(3, "+79003333333", "Elena"),
+            _make_contact(1, "Anna"),
+            _make_contact(2, "Maria"),
+            _make_contact(3, "Elena"),
         ]
         holder.batch_service.load_batch.return_value = contacts
 
@@ -482,7 +502,7 @@ class TestManagerContentFilter:
         holder: MockHolder,
     ) -> None:
         """/start -> onboarding -> 'Понятно' -> junk text -> 'can't write'."""
-        contact = _make_contact(1, "+79001111111", "Anna")
+        contact = _make_contact(1, "Anna")
         holder.batch_service.load_batch.return_value = [contact]
 
         async with MockTelegramBot(dp) as bot:
@@ -511,9 +531,9 @@ class TestManagerNewBatch:
         holder: MockHolder,
     ) -> None:
         """All contacts processed -> 'New batch' -> fresh batch loaded."""
-        contact1 = _make_contact(1, "+79001111111", "Anna")
-        contact2 = _make_contact(2, "+79002222222", "Maria")
-        new_contact = _make_contact(3, "+79003333333", "Elena")
+        contact1 = _make_contact(1, "Anna")
+        contact2 = _make_contact(2, "Maria")
+        new_contact = _make_contact(3, "Elena")
 
         holder.batch_service.load_batch.return_value = [contact1, contact2]
         holder.batch_service.release_and_get_batch.return_value = [new_contact]
@@ -566,7 +586,7 @@ class TestManagerCallErrors:
             call=CallBotConfig(sip_line=None),
         )
 
-        contact = _make_contact(1, "+79001111111", "Anna")
+        contact = _make_contact(1, "Anna")
         holder.batch_service.load_batch.return_value = [contact]
         holder.set_card_contact(contact)
 
@@ -593,7 +613,7 @@ class TestManagerCallErrors:
         holder: MockHolder,
     ) -> None:
         """/start -> onboarding -> contact -> SipNotFoundError -> error on card."""
-        contact = _make_contact(1, "+79001111111", "Anna")
+        contact = _make_contact(1, "Anna")
         holder.batch_service.load_batch.return_value = [contact]
         holder.set_card_contact(contact)
         holder.call_initiator.direct_call.side_effect = SipNotFoundError(sip="10001")
@@ -618,7 +638,7 @@ class TestManagerCallErrors:
         holder: MockHolder,
     ) -> None:
         """/start -> onboarding -> contact -> SipNotReadyError -> error on card."""
-        contact = _make_contact(1, "+79001111111", "Anna")
+        contact = _make_contact(1, "Anna")
         holder.batch_service.load_batch.return_value = [contact]
         holder.set_card_contact(contact)
         holder.call_initiator.direct_call.side_effect = SipNotReadyError(sip="10001")
@@ -643,7 +663,7 @@ class TestManagerCallErrors:
         holder: MockHolder,
     ) -> None:
         """SIP_NOT_FOUND error -> call button shown (manager can fix SIP and retry)."""
-        contact = _make_contact(1, "+79001111111", "Anna")
+        contact = _make_contact(1, "Anna")
         holder.batch_service.load_batch.return_value = [contact]
         holder.set_card_contact(contact)
         holder.call_initiator.direct_call.side_effect = SipNotFoundError(sip="10001")
@@ -676,7 +696,7 @@ class TestManagerEdgeCases:
         holder: MockHolder,
     ) -> None:
         """Contact deleted between batch load and card view -> toast alert."""
-        contact = _make_contact(1, "+79001111111", "Anna")
+        contact = _make_contact(1, "Anna")
         holder.batch_service.load_batch.return_value = [contact]
         holder.card_fetcher.get_card_data.side_effect = ContactNotFoundError(
             contact_id=1
@@ -700,7 +720,7 @@ class TestManagerEdgeCases:
         holder: MockHolder,
     ) -> None:
         """All processed -> 'New batch' -> BatchExhaustedError -> toast alert."""
-        contact = _make_contact(1, "+79001111111", "Anna")
+        contact = _make_contact(1, "Anna")
         holder.batch_service.load_batch.return_value = [contact]
         holder.batch_service.release_and_get_batch.side_effect = BatchExhaustedError()
         # All contacts processed
@@ -735,7 +755,7 @@ class TestManagerStrictScenarios:
         holder: MockHolder,
     ) -> None:
         """After call -> CALLING: 'Звонок идёт', cancel button only."""
-        contact = _make_contact(1, "+79001111111", "Anna")
+        contact = _make_contact(1, "Anna")
         holder.batch_service.load_batch.return_value = [contact]
         holder.set_card_contact(contact)
 
@@ -762,7 +782,7 @@ class TestManagerStrictScenarios:
         holder: MockHolder,
     ) -> None:
         """WRONG_PHONE -> error text, no call button, back only, 📵 in list."""
-        contact = _make_contact(1, "+79001111111", "Anna")
+        contact = _make_contact(1, "Anna")
         holder.batch_service.load_batch.return_value = [contact]
         holder.set_card_contact(contact)
         holder.call_initiator.direct_call.side_effect = WrongPhoneError(
@@ -797,7 +817,7 @@ class TestManagerStartReEntry:
         holder: MockHolder,
     ) -> None:
         """/start -> onboarding -> batch -> /start again -> onboarding again."""
-        contact = _make_contact(1, "+79001111111", "Anna")
+        contact = _make_contact(1, "Anna")
         holder.batch_service.load_batch.return_value = [contact]
 
         async with MockTelegramBot(dp) as bot:

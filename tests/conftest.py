@@ -114,7 +114,6 @@ async def cleanup_db(supabase: AsyncClient):  # type: ignore[no-untyped-def]
 
 async def create_test_contact(
     supabase: AsyncClient,
-    phone: str = "+79001234567",
     name: str | None = "Ivanova Anna",
     city: str | None = "Ташкент",
     age: int | None = 28,
@@ -128,7 +127,7 @@ async def create_test_contact(
 
     Returns validated Contact model from Supabase response.
     """
-    data: dict[str, Any] = {"phone": phone}
+    data: dict[str, Any] = {}
     if name is not None:
         data["name"] = name
     if city is not None:

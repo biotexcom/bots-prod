@@ -1,8 +1,11 @@
 """Property-based tests for ContactCardTemplates."""
 
+from datetime import UTC, datetime
+
 from hypothesis import given, settings
 
 from call_bot.features.trainee.templates import ContactCardTemplates
+from call_bot.models.contact_phone import ContactPhone
 from libs.i18n import _lang_var
 from tests.strategies import (
     ages,
@@ -16,6 +19,16 @@ from tests.strategies import (
     weights,
 )
 
+_NOW = datetime(2026, 1, 1, tzinfo=UTC)
+
+
+def _phone_list(phone: str) -> list[ContactPhone]:
+    return [
+        ContactPhone(
+            id=1, contact_id=1, phone=phone, is_primary=True, created_at=_NOW,
+        ),
+    ]
+
 
 class TestContactCardProperties:
     @given(phone=phones)
@@ -24,7 +37,6 @@ class TestContactCardProperties:
         token = _lang_var.set("ru")
         try:
             result = ContactCardTemplates.contact_card(
-                phone=phone,
                 name=None,
                 city=None,
                 age=None,
@@ -33,6 +45,7 @@ class TestContactCardProperties:
                 children_count=None,
                 cesarean_count=None,
                 blood_type=None,
+                phones=_phone_list(phone),
             )
             assert phone in result
         finally:
@@ -65,7 +78,6 @@ class TestContactCardProperties:
         token = _lang_var.set("ru")
         try:
             result = ContactCardTemplates.contact_card(
-                phone=phone,
                 name=name,
                 city=city,
                 age=age,
@@ -74,6 +86,7 @@ class TestContactCardProperties:
                 children_count=children_count,
                 cesarean_count=cesarean_count,
                 blood_type=blood_type,
+                phones=_phone_list(phone),
             )
             assert isinstance(result, str)
             assert len(result) > 0

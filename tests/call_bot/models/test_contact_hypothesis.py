@@ -12,7 +12,6 @@ from tests import strategies as st_mod
 @settings(max_examples=50)
 @given(
     contact_id=st_mod.contact_ids,
-    phone=st_mod.phones,
     name=st_mod.names,
     city=st_mod.cities,
     age=st_mod.ages,
@@ -26,7 +25,6 @@ from tests import strategies as st_mod
 )
 def test_contact_roundtrip(
     contact_id: int,
-    phone: str,
     name: str | None,
     city: City | None,
     age: int | None,
@@ -41,7 +39,6 @@ def test_contact_roundtrip(
     """Contact survives model_dump -> model_validate roundtrip for any valid input."""
     contact = Contact(
         id=contact_id,
-        phone=phone,
         name=name,
         city=city,
         age=age,
@@ -58,14 +55,13 @@ def test_contact_roundtrip(
 
 
 @settings(max_examples=50)
-@given(phone=st_mod.phones, created_at=st_mod.aware_datetimes)
-def test_contact_minimal_always_valid(phone: str, created_at: datetime) -> None:
+@given(created_at=st_mod.aware_datetimes)
+def test_contact_minimal_always_valid(created_at: datetime) -> None:
     """Contact with only required fields is always valid."""
     contact = Contact(
         id=1,
-        phone=phone,
         created_at=created_at,
         updated_at=created_at,
     )
-    assert contact.phone == phone
+    assert contact.id == 1
     assert contact.name is None

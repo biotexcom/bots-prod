@@ -136,11 +136,10 @@ class _MockProvider(Provider):
         return self._holder.call_marker
 
 
-def _make_contact(contact_id: int, phone: str, name: str) -> Contact:
+def _make_contact(contact_id: int, name: str) -> Contact:
     now = datetime.now(UTC)
     return Contact(
         id=contact_id,
-        phone=phone,
         name=name,
         created_at=now,
         updated_at=now,
@@ -169,7 +168,7 @@ class TestManagerFlow:
         holder: MockHolder,
     ) -> None:
         holder.batch_service.get_batch.return_value = [
-            _make_contact(1, "+79001111111", "Anna"),
+            _make_contact(1, "Anna"),
         ]
 
         async with MockTelegramBot(dp) as bot:
@@ -317,7 +316,7 @@ class TestManagerCommands:
     ) -> None:
         """Manager sends junk text after /start -> ContentFilterMiddleware blocks."""
         holder.batch_service.get_batch.return_value = [
-            _make_contact(1, "+79001111111", "Anna"),
+            _make_contact(1, "Anna"),
         ]
 
         async with MockTelegramBot(dp) as bot:
@@ -342,7 +341,7 @@ class TestCrossFlowCoexistence:
             total=10, imported=10, skipped=0
         )
         holder.batch_service.get_batch.return_value = [
-            _make_contact(1, "+79001111111", "Anna"),
+            _make_contact(1, "Anna"),
         ]
 
         # Flow 1: Owner uses topic

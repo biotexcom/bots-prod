@@ -22,10 +22,9 @@ class TestDatabaseConnectivity:
         """Verify CRUD works on call_bot.contacts."""
         try:
             contact = await create_test_contact(
-                supabase, phone="+70000000001", name="Smoke Test"
+                supabase, name="Smoke Test"
             )
             assert isinstance(contact, Contact)
-            assert contact.phone == "+70000000001"
             assert contact.name == "Smoke Test"
             assert contact.id is not None
         finally:
@@ -33,7 +32,7 @@ class TestDatabaseConnectivity:
 
     async def test_cleanup_works(self, supabase: AsyncClient) -> None:
         """Verify delete_all cleans all contacts."""
-        await create_test_contact(supabase, phone="+70000000002")
+        await create_test_contact(supabase, name="Cleanup Test")
         await delete_all(supabase)
 
         response = await (

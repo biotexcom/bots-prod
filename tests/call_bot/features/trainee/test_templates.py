@@ -71,7 +71,6 @@ class TestContactCardTemplates:
         token = _lang_var.set(lang)
         try:
             result = ContactCardTemplates.contact_card(
-                phone="+998901234567",
                 name=None,
                 city=None,
                 age=None,
@@ -83,14 +82,27 @@ class TestContactCardTemplates:
             )
         finally:
             _lang_var.reset(token)
-        assert "+998901234567" in result
+        assert isinstance(result, str)
+        assert len(result) > 0
 
     @pytest.mark.parametrize("lang", ["ru", "uz"])
     def test_contact_card_full(self, lang: str) -> None:
+        from datetime import UTC, datetime
+
+        from call_bot.models.contact_phone import ContactPhone
+
+        phones = [
+            ContactPhone(
+                id=1,
+                contact_id=1,
+                phone="+998901234567",
+                is_primary=True,
+                created_at=datetime(2026, 1, 1, tzinfo=UTC),
+            ),
+        ]
         token = _lang_var.set(lang)
         try:
             result = ContactCardTemplates.contact_card(
-                phone="+998901234567",
                 name="Anna",
                 city="Tashkent",
                 age=28,
@@ -99,6 +111,7 @@ class TestContactCardTemplates:
                 children_count=2,
                 cesarean_count="1",
                 blood_type="II+",
+                phones=phones,
             )
         finally:
             _lang_var.reset(token)

@@ -24,7 +24,6 @@ def _make_contact(
 ) -> Contact:
     return Contact.model_validate({
         "id": contact_id,
-        "phone": "+998901234567",
         "name": name,
         "city": city,
         "age": age,

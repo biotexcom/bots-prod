@@ -94,11 +94,10 @@ class _MockProvider(Provider):
         return self._holder.call_state
 
 
-def _make_contact(contact_id: int, phone: str, name: str) -> Contact:
+def _make_contact(contact_id: int, name: str) -> Contact:
     now = datetime.now(UTC)
     return Contact(
         id=contact_id,
-        phone=phone,
         name=name,
         created_at=now,
         updated_at=now,

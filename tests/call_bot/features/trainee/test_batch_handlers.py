@@ -63,7 +63,7 @@ class TestOnNewBatch:
         now = datetime.now(UTC)
         contacts = [
             Contact.model_validate(
-                {"id": i, "phone": f"+7{i}", "created_at": now, "updated_at": now}
+                {"id": i, "created_at": now, "updated_at": now}
             )
             for i in range(51, 61)
         ]

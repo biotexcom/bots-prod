@@ -26,7 +26,6 @@ class TestAssignBatch:
                 data=[
                     {
                         "id": 11,
-                        "phone": "+79001111111",
                         "created_at": "2026-01-01T00:00:00+00:00",
                         "updated_at": "2026-01-01T00:00:00+00:00",
                     },

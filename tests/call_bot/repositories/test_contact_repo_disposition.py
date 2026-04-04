@@ -20,7 +20,7 @@ class TestApplyDisposition:
         self, repo: ContactRepository, supabase: AsyncClient
     ) -> None:
         """Insert contact, apply disposition, verify fields."""
-        contact = await create_test_contact(supabase, phone="+79090000001")
+        contact = await create_test_contact(supabase, name="Disposition 1")
         # Mark as called first (status check constraint requires valid transition)
         await repo.mark_called(contact.id, "ANSWER")
 
@@ -42,7 +42,7 @@ class TestApplyDisposition:
         self, repo: ContactRepository, supabase: AsyncClient
     ) -> None:
         """Call twice with increment, verify streak=2."""
-        contact = await create_test_contact(supabase, phone="+79090000002")
+        contact = await create_test_contact(supabase, name="Disposition 2")
         await repo.mark_called(contact.id, "NOANSWER")
 
         streak1 = await repo.apply_disposition(
@@ -70,7 +70,7 @@ class TestApplyDisposition:
         self, repo: ContactRepository, supabase: AsyncClient
     ) -> None:
         """Start at streak=4, increment once (makes 5), verify status='archived'."""
-        contact = await create_test_contact(supabase, phone="+79090000003")
+        contact = await create_test_contact(supabase, name="Disposition 3")
         await repo.mark_called(contact.id, "NOANSWER")
 
         # Set streak to 4 by calling 4 times with increment
@@ -100,7 +100,7 @@ class TestApplyDisposition:
         self, repo: ContactRepository, supabase: AsyncClient
     ) -> None:
         """Set streak to 3, call with reset, verify streak=0."""
-        contact = await create_test_contact(supabase, phone="+79090000004")
+        contact = await create_test_contact(supabase, name="Disposition 4")
         await repo.mark_called(contact.id, "NOANSWER")
 
         # Build up streak to 3
@@ -139,7 +139,6 @@ class TestMoveToTrash:
         """Insert contact, trash it, verify deleted + in trash table."""
         contact = await create_test_contact(
             supabase,
-            phone="+79090000010",
             name="Trash Test",
         )
         await repo.mark_called(contact.id, "ANSWER")
@@ -165,12 +164,11 @@ class TestMoveToTrash:
             await supabase.schema(DB_SCHEMA)
             .table("contacts_trash")
             .select("*")
-            .eq("phone", "+79090000010")
+            .eq("name", "Trash Test")
             .execute()
         )
         assert len(trash_response.data) == 1
         row = trash_response.data[0]
-        assert row["phone"] == "+79090000010"
         assert row["name"] == "Trash Test"
         assert row["trash_reason"] == "rejected"
         assert row["trashed_by"] == 100
