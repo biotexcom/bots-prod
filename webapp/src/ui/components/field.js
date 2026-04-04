@@ -11,7 +11,6 @@ import { el } from "../../utils/dom.js";
  * @returns {{ el: HTMLElement, destroy: () => void, input: HTMLInputElement, showError: (msg: string) => void, clearError: () => void }}
  */
 export function createField(name, value, opts = {}) {
-  const controller = new AbortController();
   const lang = getLang();
 
   const row = el("div", "field-row");
@@ -45,6 +44,7 @@ export function createField(name, value, opts = {}) {
   const errorEl = el("div", "field-error");
   errorEl.id = `${name}-error`;
   errorEl.hidden = true;
+  errorEl.setAttribute("role", "alert");
   input.setAttribute("aria-describedby", `${name}-error`);
 
   const wrapper = el("div", "field-wrapper");
@@ -71,8 +71,6 @@ export function createField(name, value, opts = {}) {
     input,
     showError,
     clearError,
-    destroy() {
-      controller.abort();
-    },
+    destroy() {},
   };
 }

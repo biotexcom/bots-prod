@@ -93,7 +93,7 @@ export function createEditScreen(data) {
 
   const weightField = createField("weight", data.weight, {
     inputmode: "numeric",
-    enterkeyhint: "next",
+    enterkeyhint: "done",
   });
   components.push(weightField);
   fieldsGroup.appendChild(weightField.el);

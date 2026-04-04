@@ -23,6 +23,9 @@ describe("validateField — name", () => {
   it("returns name_too_long for > 100 chars", () => {
     assert.equal(validateField("name", "А".repeat(101)), "name_too_long");
   });
+  it("returns null for exactly 3 chars (boundary)", () => {
+    assert.equal(validateField("name", "Мух"), null);
+  });
   it("returns name_forbidden_chars for digits", () => {
     assert.equal(validateField("name", "Мухаб123"), "name_forbidden_chars");
   });
@@ -77,6 +80,9 @@ describe("validateField — height", () => {
   it("returns null for valid height", () => {
     assert.equal(validateField("height", "165"), null);
   });
+  it("returns null for max boundary 250", () => {
+    assert.equal(validateField("height", "250"), null);
+  });
   it("returns height_range for > 250", () => {
     assert.equal(validateField("height", "251"), "height_range");
   });
@@ -88,6 +94,9 @@ describe("validateField — height", () => {
 describe("validateField — weight", () => {
   it("returns null for valid weight", () => {
     assert.equal(validateField("weight", "55"), null);
+  });
+  it("returns null for max boundary 200", () => {
+    assert.equal(validateField("weight", "200"), null);
   });
   it("returns weight_range for > 200", () => {
     assert.equal(validateField("weight", "201"), "weight_range");
