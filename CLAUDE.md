@@ -21,14 +21,14 @@ Implementation plans: `docs/plans/YYYY-MM-DD-<feature-name>.md` — write before
 
 **Full cycle** — after each development phase:
 1. `/lint` — ruff + mypy + PyCharm diagnostics, fix all issues
-2. `/test` — write tests, run them, fix failures
-3. `/test-quality` — hypothesis + manual mutation analysis, verify test quality
-4. `/audit` — audit: complexity, dead code, security, typing, error handling
-5. `/pr-review-toolkit:review-pr` — multi-agent diff review (bugs, types, tests, simplifications)
-6. `/commit` — commit the result
-7. `/progress` — update PROGRESS.md
+2. `/test-quality` — hypothesis + manual mutation analysis, verify test quality
+3. `/audit` — audit: complexity, dead code, security, typing, error handling
+4. `/pr-review-toolkit:review-pr` — multi-agent diff review (bugs, types, tests, simplifications)
+5. `/commit` — commit the result
+6. `/progress` — update PROGRESS.md
 
 Skipping steps is **not allowed**. Changing the order is **not allowed**.
+Note: `/test` (full suite) is NOT in the post-work chain — subagents run tests per task during execution. Full suite run manually before merge to main.
 
 ## Periodic optimization (after all development phases complete or before production deploy)
 - `/perf` — Python performance: anti-patterns, data structures, caching, materialization

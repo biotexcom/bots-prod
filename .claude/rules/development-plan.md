@@ -47,22 +47,7 @@ Read remaining skills one by one. After each — re-check the plan, report issue
 6. `/progress` — update PROGRESS.md
 ## 4. Pending phases
 ### call_bot
-Completed: Phases 17–75a. See `git log --oneline` + `docs/plans/` + `PROGRESS.md`.
-#### Phase 75b: Bot code migration to contact_phones + DROP contacts.phone
-Depends on: Phase 75a (contact_phones table + API ready)
-1. **Contact model** — `contact.py`: remove `phone: str`, add `phones: list[ContactPhone]`. Update all code that reads `contact.phone`
-2. **contact_repo.py** — JOIN with `contact_phones` or separate query in `get_by_id`, `assign_batch`, `get_assigned_contacts`
-3. **call_service.py** — `directCall` gets primary phone from `contact.phones` instead of `contact.phone`
-4. **render_card.py** — show primary phone + Telegram/WhatsApp icons from `contact.phones`
-5. **sheets_report_service.py** — primary phone from `contact.phones`
-6. **import_service.py** — insert phone into `contact_phones` instead of `contacts.phone`
-7. **DB migration** — `ALTER TABLE call_bot.contacts DROP COLUMN phone`. Also drop `phone` from `contacts_trash`. Update `move_to_trash` RPC (no longer copies phone column)
-8. **Tests** — update all tests that use `contact.phone`, mock ContactPhone data
-Rules to update: `handlers.md` (card shows multiple phones)
-Specs to update:
-- `docs/call/trainee/edit-contact.md` — phones now multiple, add/edit/delete/primary logic
-- `docs/call/trainee/sheets-sync.md` — primary phone from contact_phones table
-- `docs/call/trainee/call.md` — directCall uses primary phone from contact_phones
+Completed: Phases 17–75b. See `git log --oneline` + `docs/plans/` + `PROGRESS.md`.
 #### Phase 76: Bot integration (edit button + webhooks)
 Depends on: Phase 75 (API) + Webapp W1–W3 (form ready)
 1. **✏️ button in card** — `WebAppInfo(url=...)` inline button, appears after CALL_ANSWER and with ANSWER result

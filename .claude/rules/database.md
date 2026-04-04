@@ -7,7 +7,7 @@ Before writing SQL, schema, or queries, read the skill:
 3. **Data types** — `bigint` not `int`, `text` not `varchar(n)`, `timestamptz` not `timestamp`, `numeric` not `float`
 - `last_call_cause` (`integer`, nullable) in `contacts` and `contacts_trash` — SIP cause code (Q.850) for analytics. Saved alongside `last_call_status` in `mark_called`. Copied to trash in `move_to_trash`
 - Enum values stored in Russian. City enum: 14 Russian region names. BloodType: standard values + "Не знаю". CesareanCount: integer 0–5 (no longer StrEnum). Uzbek display via `_city_display()`/`_blood_type_display()` in `libs/i18n.py`
-- `contact_phones` table — multi-phone support for contacts. country_code stores ISO 3166 alpha-2 (UZ, RU, KZ, etc.). Max 5 per contact (trigger). Atomic replace via `replace_contact_phones` RPC. Trash copy via updated `move_to_trash` RPC
+- `contact_phones` table — exclusive phone storage for contacts (no phone column on contacts). country_code stores ISO 3166 alpha-2 (UZ, RU, KZ, etc.). Max 5 per contact (trigger). Atomic replace via `replace_contact_phones` RPC. Trash copy via `move_to_trash` RPC (copies from contact_phones to contact_phones_trash). Index: `idx_contact_phones_phone` on phone for duplicate checking
 ## HIGH
 4. **RLS performance** — wrap in `(select auth.uid())`, not bare `auth.uid()` call
 5. **N+1** — use JOIN or `= ANY(array[])`, never queries in a loop

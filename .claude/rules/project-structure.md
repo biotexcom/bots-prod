@@ -67,11 +67,11 @@ libs/
 call_bot/
   errors.py                      # CallBotError = BaseAppError alias + domain errors (CallError, UnitalkError, etc.)
   common/constants.py            # BATCH_SIZE, DB_SCHEMA
-  models/contact.py              # Contact(BaseModel, frozen)
-  models/contact_phone.py        # ContactPhone(BaseModel, frozen) — contact_phones table
+  models/contact.py              # Contact(BaseModel, frozen) — no phone field (phones in contact_phones)
+  models/contact_phone.py        # ContactPhone(BaseModel, frozen) — contact_phones table + primary_phone() helper
   models/form_data.py            # FormData + PhoneData (frozen dataclasses) — ContactFormService return type
   models/call_state.py           # ContactState(frozen dataclass) — complete call state per contact (incl. lang)
-  models/card_data.py            # CardData(frozen dataclass) — result of TraineeCardService for card rendering
+  models/card_data.py            # CardData(frozen dataclass) — result of TraineeCardService for card rendering, includes phones: list[ContactPhone]
   models/refresh_result.py       # RefreshResult(frozen dataclass) — refresh() return type
   models/enums.py                # BloodType, CallResult, City, CesareanCount, SipCause (call_bot-specific domain enums)
   models/render_flags.py         # CardFlags + BatchFlags — frozen dataclass for UI rendering
@@ -85,30 +85,30 @@ call_bot/
     batch_service.py             # BatchService(5 deps) — get_batch, resume_batch, release_and_get_batch, reconcile, calc_start_position
     call_service.py              # CallService: call() + refresh() — extracted from card.py
     sheets_report_service.py     # SheetsReportService: report() — extracted from disposition.py
-    import_service.py            # ImportService(ContactPhoneChecker, ContactBulkWriter)
+    import_service.py            # ImportService(ContactPhoneChecker, ContactBulkWriter, ContactPhoneBulkWriter) — inserts phones into contact_phones
     unitalk_service.py           # UnitalkService(httpx.AsyncClient) — direct_call() + get_call_history()
     trainee_card_service.py      # TraineeCardService — collects CardData from Contact repo + RedisCallState + RedisTraineeSession
     passport_ocr.py              # CallPassportRecognizer — call_bot-specific prompt + Gemini structured extraction
   repositories/
-    protocols.py                 # Contact protocols (11): ContactBatchReader, ContactCallMarker, ContactAssignmentFetcher, ContactAssignmentReleaser, ContactPhoneChecker, ContactByIdReader, ContactBulkWriter, ContactBulkDeleter, ContactFieldUpdater, ContactPhoneReader, ContactPhoneWriter
+    protocols.py                 # Contact protocols (13): ContactBatchReader, ContactCallMarker, ContactAssignmentFetcher, ContactAssignmentReleaser, ContactByIdReader, ContactBulkWriter, ContactBulkDeleter, ContactDispositionWriter, ContactFieldUpdater, ContactPhoneChecker, ContactPhoneReader, ContactPhoneWriter, ContactPhoneBulkWriter
     contact_repo.py              # ContactRepository(AsyncClient) — assign_batch (RPC), mark_called, mark_called_batch, get_assigned_ids, release_assigned, count_all, get_id_at_offset, delete_all, update_fields
     contact_phone_repo.py        # ContactPhoneRepository — CRUD for contact_phones (get_by_contact_id, replace_phones via RPC)
     redis_session.py             # RedisTraineeSession — Redis hash for batch + UI state + msg tracking (trainee:session:{tid})
     redis_call_state.py          # RedisCallState — Redis hash for per-contact call lifecycle (trainee:call:{tid})
   providers/
     __init__.py                  # get_all_providers() auto-discovery
-    contact.py                   # ContactProvider (REQUEST: repo + BatchReader/PhoneChecker/BulkWriter/BulkDeleter/AssignmentFetcher/AssignmentReleaser; APP: ContactByIdReader + ContactCallMarker)
+    contact.py                   # ContactProvider (REQUEST: repo + BatchReader/BulkWriter/BulkDeleter/AssignmentFetcher/AssignmentReleaser/DispositionWriter/FieldUpdater; APP: ContactByIdReader + ContactCallMarker)
     batch.py                     # BatchProvider (REQUEST: BatchService(5 deps: reader, call_marker, releaser, fetcher, call_state) + BatchFetcher)
-    import_.py                   # ImportProvider (REQUEST: ImportService + CsvImporter)
+    import_.py                   # ImportProvider (REQUEST: ImportService(3 deps: phone_checker, writer, phone_writer) + CsvImporter)
     ocr.py                       # OcrProvider (APP: TextractService, GeminiService, OcrPipeline, CallPassportRecognizer → PassportRecognizer)
     storage.py                   # StorageProvider (APP: BaseStorage for FSM cleanup)
     unitalk.py                   # UnitalkProvider (APP: httpx.AsyncClient + UnitalkService → CallInitiator, CallHistoryReader)
     trainee_session.py           # TraineeSessionProvider (APP: RedisTraineeSession)
     call_state.py                # CallStateProvider (APP: RedisCallState)
-    trainee_card.py              # TraineeCardProvider (REQUEST: TraineeCardService → CardDataFetcher)
+    trainee_card.py              # TraineeCardProvider (REQUEST: TraineeCardService(4 deps: session, call_state, reader, phone_reader) → CardDataFetcher)
     call_service.py              # CallServiceProvider (REQUEST: CallService → ContactCaller + CallHistoryRefresher)
     sheets_report.py             # SheetsReportProvider (REQUEST: SheetsReportService → DispositionReporter)
-    contact_phone.py             # ContactPhoneProvider (REQUEST: repo → ContactPhoneReader + ContactPhoneWriter)
+    contact_phone.py             # ContactPhoneProvider (REQUEST: repo → ContactPhoneReader + ContactPhoneWriter + ContactPhoneChecker + ContactPhoneBulkWriter)
     contact_form.py              # ContactFormProvider (REQUEST: service → FormReader + FormWriter)
   features/
     __init__.py                  # auto_discover() -> list[Router]
