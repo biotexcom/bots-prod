@@ -101,12 +101,12 @@ async def create_test_contact(
     supabase: AsyncClient,
     phone: str = "+79001234567",
     name: str | None = "Ivanova Anna",
-    city: str | None = "Moscow",
+    city: str | None = "Ташкент",
     age: int | None = 28,
     height: int | None = 170,
     weight: int | None = 60,
     children_count: int | None = 1,
-    cesarean_count: str | None = "0",
+    cesarean_count: int | None = 0,
     blood_type: str | None = "II+",
 ) -> Contact:
     """Create a test contact in call_bot.contacts.
