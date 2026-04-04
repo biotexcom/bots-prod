@@ -1,0 +1,69 @@
+---
+paths:
+  - "webapp/**"
+---
+# Webapp (Telegram Mini App)
+Before writing webapp code, read the relevant skills:
+- `~/.claude/skills/webapp-architecture/SKILL.md` — folder structure, component pattern, state, router
+- `~/.claude/skills/webapp-styles/SKILL.md` — Telegram theme CSS vars, safe areas, viewport height
+- `~/.claude/skills/vanilla-js-modern/SKILL.md` — ES2020-2025 patterns, async, ESM modules
+- `~/.claude/skills/telegram-webapp/SKILL.md` — SDK lifecycle, initData auth, MainButton, CloudStorage
+- `~/.claude/skills/mobile-form-ux/SKILL.md` — inputmode, touch targets 44px, keyboard scroll, validation
+- `~/.claude/skills/js-performance/SKILL.md` — layout thrashing, event delegation, composite animations
+- `~/.claude/skills/webapp-testing/SKILL.md` — DevTools setup, Eruda, manual testing checklist
+- `frontend-design` plugin — production-grade UI design, polished components
+## CRITICAL
+1. **No frameworks** — vanilla JS + ESM modules. No React, Vue, Svelte, jQuery, lodash
+2. **No build tools** — no webpack, vite, esbuild. Pure ESM served directly by Caddy
+3. **API → State → UI** — UI never calls fetch() directly. State mediates all data access
+4. **Component pattern** — every screen/component is a factory function returning `{ el, destroy }`. `destroy()` cleans up ALL listeners (AbortController), timers, subscriptions, Telegram SDK handlers
+5. **Telegram lifecycle** — `ready()` before any async work, `expand()`, `disableVerticalSwipes()` with version check
+## HIGH
+6. **textContent not innerHTML** — for any user-provided data (XSS prevention + performance)
+7. **`inputmode="numeric"`** for whole numbers (age, height, weight), NOT `type="number"` (spinner, empty value bug)
+8. **`font-size: 16px`** minimum on inputs — prevents iOS auto-zoom on focus
+9. **Touch targets 44px** minimum height — Apple HIG
+10. **CSS theme vars only** — `var(--tg-theme-*)` for colors, `var(--tg-viewport-stable-height)` not `100vh`, `var(--tg-safe-area-inset-*)` not `env(safe-area-inset-*)`
+11. **Submit via fetch** with `Authorization: tma ${tg.initData}` header, never `<form action="...">`
+12. **Native `<select>`** for dropdowns — opens OS picker, better than custom JS
+## MEDIUM
+13. **File limit: <200 lines** per file. Split when approaching
+14. **Passive scroll listeners** — `{ passive: true }` on scroll/touch handlers
+15. **Animate only transform/opacity** — composite-only properties for 60fps on mobile
+16. **`enterkeyhint="next"/"done"`** — keyboard action button guides user through form
+17. **Test on real phone** — Desktop Telegram hides iOS/Android bugs. Always verify on mobile
+## Project structure
+Update when adding new files.
+```
+webapp/
+├── index.html                   # Entry point — loads SDK + app.js as ESM module
+├── app.js                       # Boot: tg.ready(), expand(), initLang(), mount edit screen
+├── biome.json                   # Biome 2.4.10 linter + formatter config
+├── jsconfig.json                # JSDoc type checking (checkJs + strict)
+├── PROGRESS.md                  # Webapp progress (separate from call-bot)
+├── src/
+│   ├── config.js                # API_URL, IS_DEV detection
+│   ├── mock.js                  # Hardcoded mock contact data for W1
+│   ├── i18n.js                  # Bilingual labels/placeholders/errors (ru/uz), COUNTRY_CODES
+│   ├── ui/
+│   │   ├── screens/
+│   │   │   └── edit.js          # Edit form screen (8 fields + phone list + sheet)
+│   │   └── components/
+│   │       ├── field.js         # Text input field (label + input + error slot)
+│   │       ├── select-field.js  # Native <select> wrapper (label + select + chevron)
+│   │       ├── phone-list.js    # Phone list section (rows + add button + event delegation)
+│   │       ├── phone-sheet.js   # Bottom sheet for phone edit/add (toggles + country select)
+│   │       ├── skeleton.js      # Shimmer loading skeleton (2-section layout)
+│   │       └── toast.js         # Error toast (auto-hide, inline CSS injection)
+│   └── utils/
+│       └── dom.js               # el(tag, className, text) helper
+├── css/
+│   ├── base.css                 # Reset, Telegram theme vars, spacing system, typography
+│   ├── form.css                 # iOS-style grouped sections, field rows, select chevron
+│   ├── phone.css                # Phone list, bottom sheet, toggles, username field
+│   └── skeleton.css             # Shimmer @keyframes animation
+├── assets/                      # Icons, images (future: Telegram/WhatsApp SVGs)
+└── tests/                       # Unit tests (node:test)
+    ├── mock.test.js             # Mock data structure validation
+    └── i18n.test.js             # i18n labels, cities, blood types, errors coverage
+```
