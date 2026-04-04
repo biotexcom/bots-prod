@@ -57,7 +57,8 @@ Enums currently store Uzbek values (`Toshkent`, `Andijon`, `bilmayman`, `ko'proq
 5. **CesareanCount enum → integer** — remove StrEnum, store as integer 0–5. DB migration: `"0"→0, "1"→1, "2"→2, "ko'proq"→3`. Change column type text → integer
 6. **Uzbek mapping** — add ru→uz translation dict in `libs/i18n.py`. Display language depends on Telegram `language_code` (set by LangMiddleware). Used in: bot card (`lang=uz`), Mini App (`language_code=uz`), Google Sheets (always Uzbek)
 7. **Tighten model types** — `contact.py` + `contact_trash.py`: `city: str` → `City | None`, `blood_type: str` → `BloodType | None`, `cesarean_count: CesareanCount` → `int | None`. Update `contact_card.py` templates, `render_card.py`, `sheets_report_service.py` (remove `.value` for cesarean), `import_service.py` (validate int range instead of enum set)
-8. **Update all references** — templates, card rendering, sheets report, tests
+8. **Normalize names to Title Case** — DB migration: UPDATE `contacts.name` and `contacts_trash.name` to Title Case (each word capitalized: `МУХАББАТХОН` → `Мухаббатхон`, `мухаббатхон абдурахманова` → `Мухаббатхон Абдурахманова`). Also enforce Title Case on save in API (Phase 75) and import (import_service)
+9. **Update all references** — templates, card rendering, sheets report, tests
 Rules to update: `database.md` (enum values), `project-structure.md` (i18n mapping)
 Specs to update:
 - `docs/call/trainee/contact-funnel.md` — enum values in disposition tables
