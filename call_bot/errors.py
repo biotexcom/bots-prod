@@ -9,6 +9,7 @@ CallBotError = BaseAppError
 
 # Re-export for existing imports
 __all__ = [
+    "AccessDeniedError",
     "BaseAppError",
     "BatchExhaustedError",
     "CallBotError",
@@ -16,6 +17,7 @@ __all__ = [
     "ImportValidationError",
     "InfraError",
     "NoEmailError",
+    "PhoneValidationError",
     "SipNotFoundError",
     "SipNotReadyError",
     "UnitalkError",
@@ -87,3 +89,15 @@ class NoEmailError(UserError):
     def __init__(self, *, manager_id: int) -> None:
         self.manager_id = manager_id
         super().__init__(f"Manager {manager_id} has no email")
+
+
+class AccessDeniedError(CallBotError):
+    """Trainee tried to access a contact not assigned to them."""
+
+    def __init__(self, *, contact_id: int) -> None:
+        super().__init__(f"Access denied to contact {contact_id}")
+        self.contact_id = contact_id
+
+
+class PhoneValidationError(CallBotError):
+    """Phone validation failed in webapp form."""

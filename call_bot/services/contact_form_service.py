@@ -1,0 +1,164 @@
+"""Contact form service — business logic for webapp form endpoints."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+import phonenumbers
+import structlog
+
+from call_bot.errors import AccessDeniedError, PhoneValidationError
+from call_bot.models.form_data import FormData, PhoneData
+from call_bot.repositories.protocols import (
+    ContactByIdReader,
+    ContactFieldUpdater,
+    ContactPhoneReader,
+    ContactPhoneWriter,
+)
+
+if TYPE_CHECKING:
+    from call_bot.models.contact_phone import ContactPhone
+    from call_bot.models.enums import BloodType, City
+
+logger = structlog.get_logger(__name__)
+
+
+@dataclass(frozen=True, slots=True)
+class PhoneUpdate:
+    """Validated phone data for writing. No API schema dependency."""
+
+    phone: str
+    country_code: str
+    is_primary: bool
+    has_telegram: bool
+    telegram_username: str | None
+    has_whatsapp: bool
+
+
+class ContactFormService:
+    """Webapp form: read + update contact fields and phones."""
+
+    __slots__ = ("_contact_reader", "_field_updater", "_phone_reader", "_phone_writer")
+
+    def __init__(
+        self,
+        *,
+        contact_reader: ContactByIdReader,
+        field_updater: ContactFieldUpdater,
+        phone_reader: ContactPhoneReader,
+        phone_writer: ContactPhoneWriter,
+    ) -> None:
+        self._contact_reader = contact_reader
+        self._field_updater = field_updater
+        self._phone_reader = phone_reader
+        self._phone_writer = phone_writer
+
+    async def get_form(
+        self, contact_id: int, *, telegram_id: int
+    ) -> FormData:
+        """Load contact + phones for the form. Checks access."""
+        contact = await self._contact_reader.get_by_id(contact_id)
+        if contact.assigned_to != telegram_id:
+            raise AccessDeniedError(contact_id=contact_id)
+
+        phones = await self._phone_reader.get_by_contact_id(contact_id)
+
+        return FormData(
+            name=contact.name,
+            city=contact.city.value if contact.city else None,
+            age=contact.age,
+            height=contact.height,
+            weight=contact.weight,
+            children_count=contact.children_count,
+            cesarean_count=contact.cesarean_count,
+            blood_type=contact.blood_type.value if contact.blood_type else None,
+            phones=[_phone_to_data(p) for p in phones],
+        )
+
+    async def update_form(
+        self,
+        contact_id: int,
+        *,
+        telegram_id: int,
+        name: str | None,
+        city: City | None,
+        age: int | None,
+        height: int | None,
+        weight: int | None,
+        children_count: int | None,
+        cesarean_count: int | None,
+        blood_type: BloodType | None,
+        phones: list[PhoneUpdate],
+    ) -> None:
+        """Validate and save form fields + phones. Checks access."""
+        contact = await self._contact_reader.get_by_id(contact_id)
+        if contact.assigned_to != telegram_id:
+            raise AccessDeniedError(contact_id=contact_id)
+
+        # Validate phones
+        _validate_phones(phones)
+
+        # Build field dict — always full replace (all 8 fields)
+        fields: dict[str, object] = {
+            "name": name.title() if name else name,
+            "city": city.value if city else None,
+            "age": age,
+            "height": height,
+            "weight": weight,
+            "children_count": children_count,
+            "cesarean_count": cesarean_count,
+            "blood_type": blood_type.value if blood_type else None,
+        }
+
+        await self._field_updater.update_fields(contact_id, fields)
+        logger.info("form_fields_updated", contact_id=contact_id)
+
+        # Replace phones atomically
+        phone_dicts = [
+            {
+                "phone": p.phone,
+                "country_code": p.country_code,
+                "is_primary": p.is_primary,
+                "has_telegram": p.has_telegram,
+                "telegram_username": p.telegram_username,
+                "has_whatsapp": p.has_whatsapp,
+            }
+            for p in phones
+        ]
+        await self._phone_writer.replace_phones(contact_id, phone_dicts)
+        logger.info("form_phones_replaced", contact_id=contact_id, count=len(phones))
+
+
+def _validate_phones(phones: list[PhoneUpdate]) -> None:
+    """Validate phone list business rules."""
+    if len(phones) > 5:
+        raise PhoneValidationError("too_many_phones")
+
+    primary_count = sum(1 for p in phones if p.is_primary)
+    if primary_count != 1:
+        raise PhoneValidationError("exactly_one_primary")
+
+    for p in phones:
+        try:
+            parsed = phonenumbers.parse(p.phone)
+        except phonenumbers.NumberParseException as e:
+            raise PhoneValidationError(
+                f"invalid_phone_format: {p.phone}"
+            ) from e
+        if not phonenumbers.is_valid_number(parsed):
+            raise PhoneValidationError(
+                f"invalid_phone: {p.phone}"
+            )
+
+
+def _phone_to_data(phone: ContactPhone) -> PhoneData:
+    return PhoneData(
+        id=phone.id,
+        phone=phone.phone,
+        country_code=phone.country_code,
+        is_primary=phone.is_primary,
+        has_telegram=phone.has_telegram,
+        telegram_username=phone.telegram_username,
+        has_whatsapp=phone.has_whatsapp,
+    )

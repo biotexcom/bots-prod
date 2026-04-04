@@ -11,10 +11,13 @@ if TYPE_CHECKING:
     from call_bot.models.call_state import ContactState
     from call_bot.models.card_data import CardData
     from call_bot.models.contact import Contact
+    from call_bot.models.enums import BloodType, City
+    from call_bot.models.form_data import FormData
     from call_bot.models.import_result import ImportResult
     from call_bot.models.ocr import CallPassportResult
     from call_bot.models.refresh_result import RefreshResult
     from call_bot.models.unitalk import HistoryCallEntry
+    from call_bot.services.contact_form_service import PhoneUpdate
 
 
 @runtime_checkable
@@ -140,4 +143,34 @@ class DispositionReporter(Protocol):
         call_state: ContactState,
         disposition: str,
         notify: Callable[[str], Awaitable[None]] | None = None,
+    ) -> None: ...
+
+
+@runtime_checkable
+class FormReader(Protocol):
+    """Webapp form — read form data for a contact."""
+
+    async def get_form(
+        self, contact_id: int, *, telegram_id: int
+    ) -> FormData: ...
+
+
+@runtime_checkable
+class FormWriter(Protocol):
+    """Webapp form — update form data for a contact."""
+
+    async def update_form(
+        self,
+        contact_id: int,
+        *,
+        telegram_id: int,
+        name: str | None,
+        city: City | None,
+        age: int | None,
+        height: int | None,
+        weight: int | None,
+        children_count: int | None,
+        cesarean_count: int | None,
+        blood_type: BloodType | None,
+        phones: list[PhoneUpdate],
     ) -> None: ...
