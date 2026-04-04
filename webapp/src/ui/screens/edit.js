@@ -5,10 +5,12 @@ import {
   BLOOD_TYPES,
   CITIES_RU,
   CITIES_UZ,
+  ERRORS,
   getLang,
   t,
 } from "../../i18n.js";
 import { el } from "../../utils/dom.js";
+import { validateField } from "../../validation.js";
 import { createField } from "../components/field.js";
 import { createPhoneList } from "../components/phone-list.js";
 import { createPhoneSheet } from "../components/phone-sheet.js";
@@ -60,6 +62,7 @@ function cesareanOptions() {
 export function createEditScreen(data) {
   /** @type {Array<{ destroy: () => void }>} */
   const components = [];
+  const controller = new AbortController();
   const container = el("div");
 
   const formBody = el("div", "form-body");
@@ -108,6 +111,9 @@ export function createEditScreen(data) {
 
   formBody.appendChild(fieldsGroup);
 
+  /** @type {Record<string, ReturnType<typeof createField>>} */
+  const textFields = { name: nameField, age: ageField, height: heightField, weight: weightField };
+
   // --- Section 2: Phones ---
   const phoneList = createPhoneList(data.phones, {
     onPhoneTap(phone) {
@@ -121,6 +127,36 @@ export function createEditScreen(data) {
   formBody.appendChild(phoneList.el);
 
   container.appendChild(formBody);
+
+  // Validate on blur — show error when user leaves a text field
+  formBody.addEventListener(
+    "focusout",
+    (e) => {
+      const input = /** @type {HTMLInputElement} */ (e.target);
+      const field = textFields[input.name];
+      if (!field) return;
+      const errorKey = validateField(input.name, input.value);
+      if (errorKey) {
+        field.showError(ERRORS[errorKey]?.[getLang()] ?? errorKey);
+      } else {
+        field.clearError();
+      }
+    },
+    { signal: controller.signal },
+  );
+
+  // Clear error on input — re-validate while user types to clear error
+  formBody.addEventListener(
+    "input",
+    (e) => {
+      const input = /** @type {HTMLInputElement} */ (e.target);
+      const field = textFields[input.name];
+      if (!field || !input.classList.contains("invalid")) return;
+      const errorKey = validateField(input.name, input.value);
+      if (!errorKey) field.clearError();
+    },
+    { signal: controller.signal },
+  );
 
   /** @type {ReturnType<typeof createPhoneSheet> | null} */
   let currentSheet = null;
@@ -154,6 +190,7 @@ export function createEditScreen(data) {
   return {
     el: container,
     destroy() {
+      controller.abort();
       for (const c of components) c.destroy();
       currentSheet?.destroy();
       currentSheet?.el.remove();
