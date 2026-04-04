@@ -1,6 +1,7 @@
 // @ts-check
+
+import { COUNTRY_CODES, t } from "../../i18n.js";
 import { el } from "../../utils/dom.js";
-import { t, COUNTRY_CODES } from "../../i18n.js";
 
 /**
  * @typedef {{

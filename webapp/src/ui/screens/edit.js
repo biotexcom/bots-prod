@@ -1,17 +1,18 @@
 // @ts-check
-import { el } from "../../utils/dom.js";
-import { createField } from "../components/field.js";
-import { createSelectField } from "../components/select-field.js";
-import { createPhoneList } from "../components/phone-list.js";
-import { createPhoneSheet } from "../components/phone-sheet.js";
+
 import {
-  t,
-  getLang,
+  BLOOD_TYPE_DISPLAY_UZ,
+  BLOOD_TYPES,
   CITIES_RU,
   CITIES_UZ,
-  BLOOD_TYPES,
-  BLOOD_TYPE_DISPLAY_UZ,
+  getLang,
+  t,
 } from "../../i18n.js";
+import { el } from "../../utils/dom.js";
+import { createField } from "../components/field.js";
+import { createPhoneList } from "../components/phone-list.js";
+import { createPhoneSheet } from "../components/phone-sheet.js";
+import { createSelectField } from "../components/select-field.js";
 
 /**
  * @typedef {import("../components/phone-list.js").PhoneData} PhoneData
@@ -79,11 +80,17 @@ export function createEditScreen(data) {
   components.push(ageField);
   fieldsGroup.appendChild(ageField.el);
 
-  const heightField = createField("height", data.height, { inputmode: "numeric", enterkeyhint: "next" });
+  const heightField = createField("height", data.height, {
+    inputmode: "numeric",
+    enterkeyhint: "next",
+  });
   components.push(heightField);
   fieldsGroup.appendChild(heightField.el);
 
-  const weightField = createField("weight", data.weight, { inputmode: "numeric", enterkeyhint: "next" });
+  const weightField = createField("weight", data.weight, {
+    inputmode: "numeric",
+    enterkeyhint: "next",
+  });
   components.push(weightField);
   fieldsGroup.appendChild(weightField.el);
 

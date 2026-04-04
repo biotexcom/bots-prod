@@ -1,6 +1,7 @@
 // @ts-check
+
+import { COUNTRY_CODES, t } from "../../i18n.js";
 import { el } from "../../utils/dom.js";
-import { t, COUNTRY_CODES } from "../../i18n.js";
 
 /**
  * @typedef {import("./phone-list.js").PhoneData} PhoneData
@@ -46,7 +47,8 @@ export function createPhoneSheet(opts, callbacks = {}) {
   sheet.appendChild(countryField);
 
   // Phone number field — strip dial code for display
-  const selectedCountry = COUNTRY_CODES.find((c) => c.code === (phone?.country_code ?? "UZ")) ?? COUNTRY_CODES[0];
+  const selectedCountry =
+    COUNTRY_CODES.find((c) => c.code === (phone?.country_code ?? "UZ")) ?? COUNTRY_CODES[0];
   const numberField = el("div", "sheet-field");
   numberField.appendChild(el("span", "sheet-field-label", t("Номер", "Raqam")));
   const numberInput = /** @type {HTMLInputElement} */ (document.createElement("input"));
@@ -100,7 +102,11 @@ export function createPhoneSheet(opts, callbacks = {}) {
   // Action buttons
   const actions = el("div", "sheet-actions");
   if (isEdit) {
-    const starBtn = el("button", "sheet-btn sheet-btn-primary", t("⭐ Сделать основным", "⭐ Asosiy qilish"));
+    const starBtn = el(
+      "button",
+      "sheet-btn sheet-btn-primary",
+      t("⭐ Сделать основным", "⭐ Asosiy qilish"),
+    );
     const deleteBtn = el("button", "sheet-btn sheet-btn-danger", t("Удалить", "O'chirish"));
     actions.append(starBtn, deleteBtn);
   } else {
