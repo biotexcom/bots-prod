@@ -74,6 +74,13 @@ Relevant to directCall (our use case):
 | NOT_EXIST | Called number does not exist | No |
 | DIALING | Call in progress (not final) | No |
 States not seen in production fall through to `CallResult.UNKNOWN` → `logger.error("unknown_call_combo")`. We'll know when they appear.
+## Cause code reliability (confirmed by Unitalk devs, 2026-04-03)
+- **Unitalk passes original Q.850 cause codes from the carrier — no normalization, no aggregation**
+- **CRITICAL: cause=16 is unreliable for classification.** When trainee hears "абонент недоступен" voice prompt and hangs up herself, cause=16 (Normal Clearing) — same as "nobody answered". The carrier doesn't distinguish these cases in the cause code
+- **Q.850 codes are NOT uniform across carriers.** Uzbek carriers may use the same cause for different situations, or different causes for the same situation. Unitalk recommends relying on `state` field, not `cause`
+- **No way to programmatically distinguish "dead number" from "didn't answer"** for NOANSWER/cause=16 (65% of all calls). Only the trainee can tell by listening to the carrier voice prompt — this is why disposition buttons exist
+- **FAIL/1 and FAIL/41** — not 100% reliable either. Carrier may misroute or misclassify
+- **No hidden API fields** for better classification — all available data is in the JSON we already receive
 ## Open questions (asked Unitalk devs)
 - `directCall` succeeded (200 OK), Unitalk started calling, but call broke on their side. Will there be a record in `api/history/get` with FAIL/CANCEL status? Or can the call disappear from history entirely?
 - ~~What timezone does `dateFrom`/`dateTo` use?~~ **Resolved:** Europe/Kyiv (confirmed 2026-03-30 by comparing UTC clock vs `date` field)

@@ -12,7 +12,11 @@ from call_bot.api.routes.webapp.schemas import (
     FormUpdateRequest,
     TelegramUser,
 )
-from call_bot.errors import AccessDeniedError, ContactNotFoundError, PhoneValidationError
+from call_bot.errors import (
+    AccessDeniedError,
+    ContactNotFoundError,
+    PhoneValidationError,
+)
 from call_bot.services.contact_form_service import PhoneUpdate
 from call_bot.services.protocols import FormReader, FormWriter
 
@@ -20,11 +24,13 @@ logger = structlog.get_logger(__name__)
 
 router = APIRouter(route_class=DishkaRoute)
 
+_get_user = Depends(get_telegram_user)
+
 
 @router.get("/form/{contact_id}", response_model=FormResponse)
 async def get_form(
     contact_id: int,
-    user: TelegramUser = Depends(get_telegram_user),
+    user: TelegramUser = _get_user,
     form_reader: FromDishka[FormReader] = ...,  # type: ignore[assignment]
 ):
     """Return contact form data for editing."""
@@ -40,7 +46,7 @@ async def get_form(
 async def update_form(
     contact_id: int,
     body: FormUpdateRequest,
-    user: TelegramUser = Depends(get_telegram_user),
+    user: TelegramUser = _get_user,
     form_writer: FromDishka[FormWriter] = ...,  # type: ignore[assignment]
 ) -> dict[str, bool]:
     """Update contact form data."""

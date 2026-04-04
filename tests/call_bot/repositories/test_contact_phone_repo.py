@@ -3,7 +3,6 @@
 import pytest
 import pytest_asyncio
 
-from call_bot.models.contact_phone import ContactPhone
 from call_bot.repositories.contact_phone_repo import ContactPhoneRepository
 from supabase import AsyncClient
 from tests.conftest import create_test_contact
@@ -40,8 +39,14 @@ class TestGetByContactId:
             "contact_id", contact.id
         ).execute()
         await supabase.schema(DB_SCHEMA).table("contact_phones").insert([
-            {"contact_id": contact.id, "phone": "+998900000003", "country_code": "UZ", "is_primary": False},
-            {"contact_id": contact.id, "phone": "+998900000002", "country_code": "UZ", "is_primary": True},
+            {
+                "contact_id": contact.id, "phone": "+998900000003",
+                "country_code": "UZ", "is_primary": False,
+            },
+            {
+                "contact_id": contact.id, "phone": "+998900000002",
+                "country_code": "UZ", "is_primary": True,
+            },
         ]).execute()
 
         phones = await repo.get_by_contact_id(contact.id)
@@ -57,7 +62,10 @@ class TestReplacePhones:
         contact = await create_test_contact(supabase, phone="+998900000010")
         new_phones = [
             {"phone": "+998900000011", "country_code": "UZ", "is_primary": True},
-            {"phone": "+79001234567", "country_code": "RU", "is_primary": False, "has_whatsapp": True},
+            {
+                "phone": "+79001234567", "country_code": "RU",
+                "is_primary": False, "has_whatsapp": True,
+            },
         ]
         result = await repo.replace_phones(contact.id, new_phones)
         assert len(result) == 2

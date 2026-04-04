@@ -115,7 +115,9 @@ class ContactBulkDeleter(Protocol):
 class ContactFieldUpdater(Protocol):
     """Webapp form — update basic contact fields."""
 
-    async def update_fields(self, contact_id: int, fields: dict[str, object]) -> None: ...
+    async def update_fields(
+        self, contact_id: int, fields: dict[str, object]
+    ) -> None: ...
 
 
 @runtime_checkable

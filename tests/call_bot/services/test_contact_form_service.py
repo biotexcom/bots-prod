@@ -4,7 +4,11 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from call_bot.errors import AccessDeniedError, ContactNotFoundError, PhoneValidationError
+from call_bot.errors import (
+    AccessDeniedError,
+    ContactNotFoundError,
+    PhoneValidationError,
+)
 from call_bot.models.contact import Contact
 from call_bot.models.contact_phone import ContactPhone
 from call_bot.models.form_data import FormData
@@ -113,7 +117,9 @@ class TestUpdateForm:
         defaults = {"name": None, "city": None, "age": None, "height": None,
                     "weight": None, "children_count": None, "cesarean_count": None,
                     "blood_type": None, "phones": [self._phone()]}
-        return service.update_form(contact_id, telegram_id=telegram_id, **(defaults | kw))
+        return service.update_form(
+            contact_id, telegram_id=telegram_id, **(defaults | kw)
+        )
 
     async def test_updates_basic_fields(self) -> None:
         contact = _make_contact()
@@ -147,7 +153,9 @@ class TestUpdateForm:
         service, _, _, phone_repo = _make_service(contact)
         phones = [
             self._phone("+998901234567"),
-            self._phone("+79001234567", country_code="RU", is_primary=False, has_whatsapp=True),
+            self._phone(
+                "+79001234567", country_code="RU", is_primary=False, has_whatsapp=True
+            ),
         ]
 
         await self._call(service, phones=phones)
@@ -176,7 +184,9 @@ class TestUpdateForm:
     async def test_validates_max_five_phones(self) -> None:
         contact = _make_contact()
         service, *_ = _make_service(contact)
-        phones = [self._phone(f"+99890123456{i}", is_primary=(i == 0)) for i in range(6)]
+        phones = [
+            self._phone(f"+99890123456{i}", is_primary=(i == 0)) for i in range(6)
+        ]
 
         with pytest.raises(PhoneValidationError, match="too_many_phones"):
             await self._call(service, phones=phones)

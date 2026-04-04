@@ -14,7 +14,11 @@ from fastapi.testclient import TestClient
 
 from call_bot.api.routes.webapp import router as webapp_router
 from call_bot.api.routes.webapp.schemas import FormResponse, PhoneResponse
-from call_bot.errors import AccessDeniedError, ContactNotFoundError, PhoneValidationError
+from call_bot.errors import (
+    AccessDeniedError,
+    ContactNotFoundError,
+    PhoneValidationError,
+)
 from call_bot.services.protocols import FormReader, FormWriter
 from libs.config import Settings
 
@@ -42,7 +46,9 @@ def _auth_header(user_id: int = 111222) -> dict[str, str]:
 class _MockFormProvider(Provider):
     scope = Scope.REQUEST
 
-    def __init__(self, reader: AsyncMock, writer: AsyncMock, settings: Settings) -> None:
+    def __init__(
+        self, reader: AsyncMock, writer: AsyncMock, settings: Settings
+    ) -> None:
         super().__init__()
         self._reader = reader
         self._writer = writer

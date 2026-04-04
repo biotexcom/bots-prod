@@ -27,7 +27,7 @@ class ContactPhoneRepository:
     def __init__(self, client: AsyncClient) -> None:
         self._client = client
 
-    def _table(self):  # noqa: ANN202
+    def _table(self):
         return self._client.schema(DB_SCHEMA).table("contact_phones")
 
     @_RETRY

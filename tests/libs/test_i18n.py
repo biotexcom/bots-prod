@@ -2,7 +2,14 @@
 
 import pytest
 
-from libs.i18n import _blood_type_display, _city_display, _lang_var, _plural_ru, _plural_uz, _t
+from libs.i18n import (
+    _blood_type_display,
+    _city_display,
+    _lang_var,
+    _plural_ru,
+    _plural_uz,
+    _t,
+)
 
 
 class TestT:

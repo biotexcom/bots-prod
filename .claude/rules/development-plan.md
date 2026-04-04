@@ -21,6 +21,7 @@ Skills to read before writing:
 5. `~/.claude/skills/python-idioms/SKILL.md` — anti-patterns, modern syntax
 6. `~/.claude/skills/async-python-patterns/SKILL.md` — fire-and-forget, blocking, cancellation
 7. `~/.claude/skills/error-handling-patterns/SKILL.md` — bare except, swallowed errors
+8. `~/.claude/skills/fastapi-patterns/SKILL.md` — DishkaRoute, FromDishka, response_model+from_attributes, auth via dishka_container, error codes
 ### 2.2 Plan review AFTER writing, BEFORE implementation
 Read remaining skills one by one. After each — re-check the plan, report issues, fix:
 1. `~/.claude/skills/structured-logging/SKILL.md` — log levels, PII, event names

@@ -37,7 +37,10 @@ class PhoneInput(BaseModel):
 
 
 class PhoneResponse(BaseModel):
-    """Phone data returned to frontend. from_attributes=True for dataclass conversion."""
+    """Phone data returned to frontend.
+
+    from_attributes=True for dataclass conversion.
+    """
 
     model_config = ConfigDict(frozen=True, from_attributes=True)
 
@@ -53,8 +56,9 @@ class PhoneResponse(BaseModel):
 class FormResponse(BaseModel):
     """GET /api/webapp/form/{contact_id} response.
 
-    from_attributes=True: FastAPI converts FormData (frozen dataclass) → FormResponse automatically.
-    Route returns raw dataclass, response_model=FormResponse handles serialization.
+    from_attributes=True: FastAPI converts FormData (frozen dataclass) →
+    FormResponse automatically. Route returns raw dataclass,
+    response_model=FormResponse handles serialization.
     """
 
     model_config = ConfigDict(frozen=True, from_attributes=True)
