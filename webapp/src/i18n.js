@@ -1,0 +1,109 @@
+// webapp/src/i18n.js
+// @ts-check
+
+const tg = globalThis.Telegram?.WebApp;
+
+/** @returns {"ru" | "uz"} */
+function detectLang() {
+  const code = tg?.initDataUnsafe?.user?.language_code ?? "ru";
+  return code === "uz" ? "uz" : "ru";
+}
+
+/** @type {"ru" | "uz"} */
+let currentLang = "ru";
+
+/** Initialize language from Telegram SDK. Call after tg.ready(). */
+export function initLang() {
+  currentLang = detectLang();
+}
+
+/** @returns {"ru" | "uz"} */
+export function getLang() {
+  return currentLang;
+}
+
+/**
+ * Return text for current language.
+ * @param {string} ru
+ * @param {string} uz
+ * @returns {string}
+ */
+export function t(ru, uz) {
+  return currentLang === "uz" ? uz : ru;
+}
+
+/** Field labels. */
+export const LABELS = {
+  name: { ru: "Имя", uz: "Ism" },
+  city: { ru: "Город", uz: "Shahar" },
+  age: { ru: "Возраст", uz: "Yosh" },
+  height: { ru: "Рост", uz: "Bo'y" },
+  weight: { ru: "Вес", uz: "Vazn" },
+  children_count: { ru: "Детей", uz: "Bolalar" },
+  cesarean_count: { ru: "Кесарево", uz: "Kesarevo" },
+  blood_type: { ru: "Группа крови", uz: "Qon guruhi" },
+};
+
+/** Input placeholders. */
+export const PLACEHOLDERS = {
+  name: { ru: "Введите имя", uz: "Ismni kiriting" },
+  age: { ru: "0–100", uz: "0–100" },
+  height: { ru: "см", uz: "sm" },
+  weight: { ru: "кг", uz: "kg" },
+};
+
+/** Field emoji icons (language-independent). */
+export const FIELD_ICONS = {
+  name: "👤",
+  city: "🏙",
+  age: "🎂",
+  height: "📏",
+  weight: "⚖️",
+  children_count: "👶",
+  cesarean_count: "🏥",
+  blood_type: "🩸",
+};
+
+/** City options — Russian (stored in DB). */
+export const CITIES_RU = [
+  "Ташкент", "Андижанская", "Бухарская", "Джизакская", "Кашкадарьинская",
+  "Навоийская", "Наманганская", "Самаркандская", "Сурхандарьинская",
+  "Сырдарьинская", "Ташкентская", "Ферганская", "Хорезмская", "Каракалпакстан",
+];
+
+/** City options — Uzbek (display). */
+export const CITIES_UZ = [
+  "Toshkent", "Andijon", "Buxoro", "Jizzax", "Qashqadaryo",
+  "Navoiy", "Namangan", "Samarqand", "Surxondaryo",
+  "Sirdaryo", "Toshkent v.", "Farg'ona", "Xorazm", "Qoraqalpog'iston",
+];
+
+/** Blood type options (same in both languages except last). */
+export const BLOOD_TYPES = ["I+", "I-", "II+", "II-", "III+", "III-", "IV+", "IV-", "Не знаю"];
+
+/** Blood type display for Uzbek. */
+export const BLOOD_TYPE_DISPLAY_UZ = { "Не знаю": "Bilmayman" };
+
+/** Validation error messages (used in W2, defined here for completeness). */
+export const ERRORS = {
+  name_too_short: { ru: "Минимум 3 символа", uz: "Kamida 3 belgi" },
+  name_too_long: { ru: "Максимум 100 символов", uz: "Ko'pi bilan 100 belgi" },
+  name_forbidden_chars: { ru: "Только буквы", uz: "Faqat harflar" },
+  name_mixed_alphabets: { ru: "Не смешивайте алфавиты", uz: "Alifbolarni aralashtirmang" },
+  name_too_many_words: { ru: "Максимум 3 слова", uz: "Ko'pi bilan 3 so'z" },
+  age_range: { ru: "От 0 до 100", uz: "0 dan 100 gacha" },
+  height_range: { ru: "От 0 до 250", uz: "0 dan 250 gacha" },
+  weight_range: { ru: "От 0 до 200", uz: "0 dan 200 gacha" },
+  not_integer: { ru: "Введите число", uz: "Raqam kiriting" },
+};
+
+/** Country codes for phone dropdown. */
+export const COUNTRY_CODES = [
+  { code: "UZ", dial: "+998", flag: "🇺🇿" },
+  { code: "KZ", dial: "+7", flag: "🇰🇿" },
+  { code: "UA", dial: "+380", flag: "🇺🇦" },
+  { code: "MD", dial: "+373", flag: "🇲🇩" },
+  { code: "RU", dial: "+7", flag: "🇷🇺" },
+  { code: "TR", dial: "+90", flag: "🇹🇷" },
+  { code: "KG", dial: "+996", flag: "🇰🇬" },
+];
