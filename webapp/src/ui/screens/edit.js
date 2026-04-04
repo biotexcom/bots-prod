@@ -1,5 +1,6 @@
 // @ts-check
 
+import { createDirtyTracker } from "../../form-tracker.js";
 import {
   BLOOD_TYPE_DISPLAY_UZ,
   BLOOD_TYPES,
@@ -10,7 +11,7 @@ import {
   t,
 } from "../../i18n.js";
 import { el } from "../../utils/dom.js";
-import { validateField } from "../../validation.js";
+import { validateAll, validateField } from "../../validation.js";
 import { createField } from "../components/field.js";
 import { createPhoneList } from "../components/phone-list.js";
 import { createPhoneSheet } from "../components/phone-sheet.js";
@@ -57,7 +58,7 @@ function cesareanOptions() {
 /**
  * Create the edit form screen.
  * @param {{ name: string | null, city: string | null, age: number | null, height: number | null, weight: number | null, children_count: number | null, cesarean_count: number | null, blood_type: string | null, phones: PhoneData[] }} data
- * @returns {{ el: HTMLElement, destroy: () => void }}
+ * @returns {{ el: HTMLElement, validate: () => boolean, isDirty: () => boolean, getFormData: () => Record<string, string | number | null>, setDisabled: (disabled: boolean) => void, destroy: () => void }}
  */
 export function createEditScreen(data) {
   /** @type {Array<{ destroy: () => void }>} */
@@ -114,6 +115,19 @@ export function createEditScreen(data) {
   /** @type {Record<string, ReturnType<typeof createField>>} */
   const textFields = { name: nameField, age: ageField, height: heightField, weight: weightField };
 
+  /** @type {Record<string, string>} */
+  const initialValues = {
+    name: data.name ?? "",
+    city: data.city ?? "",
+    age: data.age != null ? String(data.age) : "",
+    height: data.height != null ? String(data.height) : "",
+    weight: data.weight != null ? String(data.weight) : "",
+    children_count: data.children_count != null ? String(data.children_count) : "",
+    cesarean_count: data.cesarean_count != null ? String(data.cesarean_count) : "",
+    blood_type: data.blood_type ?? "",
+  };
+  const dirtyTracker = createDirtyTracker(initialValues);
+
   // --- Section 2: Phones ---
   const phoneList = createPhoneList(data.phones, {
     onPhoneTap(phone) {
@@ -158,6 +172,87 @@ export function createEditScreen(data) {
     { signal: controller.signal },
   );
 
+  /** @returns {Record<string, string>} */
+  function getCurrentValues() {
+    return {
+      name: nameField.input.value,
+      city: cityField.select.value,
+      age: ageField.input.value,
+      height: heightField.input.value,
+      weight: weightField.input.value,
+      children_count: childrenField.select.value,
+      cesarean_count: cesareanField.select.value,
+      blood_type: bloodField.select.value,
+    };
+  }
+
+  /**
+   * Validate all text fields. Shows errors, focuses first invalid.
+   * @returns {boolean} — true if all valid
+   */
+  function validate() {
+    /** @type {Record<string, string>} */
+    const values = {};
+    for (const [name, field] of Object.entries(textFields)) {
+      values[name] = field.input.value;
+    }
+    const errors = validateAll(values);
+
+    // Clear all previous errors first
+    for (const field of Object.values(textFields)) {
+      field.clearError();
+    }
+
+    // Show new errors
+    const lang = getLang();
+    for (const { name, errorKey } of errors) {
+      const field = textFields[name];
+      field.showError(ERRORS[errorKey]?.[lang] ?? errorKey);
+    }
+
+    // Focus first invalid field with haptic feedback
+    if (errors.length > 0) {
+      const firstField = textFields[errors[0].name];
+      firstField.input.focus();
+      firstField.input.scrollIntoView({ behavior: "smooth", block: "center" });
+      globalThis.Telegram?.WebApp?.HapticFeedback?.notificationOccurred("error");
+    }
+
+    return errors.length === 0;
+  }
+
+  function isDirty() {
+    return dirtyTracker.isDirty(getCurrentValues());
+  }
+
+  /**
+   * Get form data for API submission (W3).
+   * Converts numeric strings to numbers, empty strings to null.
+   * @returns {Record<string, string | number | null>}
+   */
+  function getFormData() {
+    const v = getCurrentValues();
+    return {
+      name: v.name.trim() || null,
+      city: v.city || null,
+      age: v.age ? Number(v.age) : null,
+      height: v.height ? Number(v.height) : null,
+      weight: v.weight ? Number(v.weight) : null,
+      children_count: v.children_count ? Number(v.children_count) : null,
+      cesarean_count: v.cesarean_count ? Number(v.cesarean_count) : null,
+      blood_type: v.blood_type || null,
+    };
+  }
+
+  /** @param {boolean} disabled */
+  function setDisabled(disabled) {
+    if (disabled) {
+      formBody.classList.add("form-disabled");
+    } else {
+      formBody.classList.remove("form-disabled");
+    }
+  }
+
   /** @type {ReturnType<typeof createPhoneSheet> | null} */
   let currentSheet = null;
 
@@ -189,6 +284,10 @@ export function createEditScreen(data) {
 
   return {
     el: container,
+    validate,
+    isDirty,
+    getFormData,
+    setDisabled,
     destroy() {
       controller.abort();
       for (const c of components) c.destroy();
