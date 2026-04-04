@@ -48,6 +48,8 @@ class TestGetAllProviders:
         from call_bot.providers.call_service import CallServiceProvider
         from call_bot.providers.call_state import CallStateProvider
         from call_bot.providers.contact import ContactProvider
+        from call_bot.providers.contact_form import ContactFormProvider
+        from call_bot.providers.contact_phone import ContactPhoneProvider
         from call_bot.providers.disposition import DispositionProvider
         from call_bot.providers.import_ import ImportProvider
         from call_bot.providers.ocr import OcrProvider
@@ -61,6 +63,8 @@ class TestGetAllProviders:
         types = {type(p) for p in providers}
         assert types == {
             ContactProvider,
+            ContactFormProvider,
+            ContactPhoneProvider,
             BatchProvider,
             CallServiceProvider,
             CallStateProvider,
