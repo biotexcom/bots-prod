@@ -12,6 +12,7 @@ from call_bot.repositories.protocols import (
     ContactByIdReader,
     ContactCallMarker,
     ContactDispositionWriter,
+    ContactFieldUpdater,
     ContactPhoneChecker,
 )
 from supabase import AsyncClient
@@ -40,6 +41,7 @@ class ContactProvider(Provider):
         ContactBulkWriter,
         ContactBulkDeleter,
         ContactDispositionWriter,
+        ContactFieldUpdater,
     ]:
         """Create ContactRepository at REQUEST scope for full CRUD."""
         return ContactRepository(client)

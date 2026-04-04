@@ -270,6 +270,12 @@ class ContactRepository:
         )
 
     @_RETRY
+    async def update_fields(self, contact_id: int, fields: dict[str, object]) -> None:
+        """Update specific fields on a contact. Used by webapp form."""
+        await self._table().update(fields).eq("id", contact_id).execute()
+        logger.debug("contact_fields_updated", contact_id=contact_id, fields=list(fields.keys()))
+
+    @_RETRY
     async def delete_all(self) -> None:
         """Delete all contacts. Used by DevLoadService on shutdown."""
         await self._table().delete().neq("id", 0).execute()

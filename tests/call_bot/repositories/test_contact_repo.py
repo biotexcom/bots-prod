@@ -6,6 +6,7 @@ pytestmark = pytest.mark.xdist_group("db")
 
 from call_bot.errors import ContactNotFoundError
 from call_bot.models.contact import Contact
+from call_bot.models.enums import City
 from call_bot.repositories.contact_repo import ContactRepository
 from call_bot.repositories.protocols import (
     ContactAssignmentFetcher,
@@ -227,3 +228,31 @@ class TestReleaseAssigned:
     ) -> None:
         count = await repo.release_assigned(_TRAINEE_TG_ID)
         assert count == 0
+
+
+class TestUpdateFields:
+    async def test_updates_name(
+        self, repo: ContactRepository, supabase: AsyncClient, cleanup_db: None
+    ) -> None:
+        contact = await create_test_contact(supabase, name="Old Name")
+        await repo.update_fields(contact.id, {"name": "New Name"})
+        updated = await repo.get_by_id(contact.id)
+        assert updated.name == "New Name"
+
+    async def test_updates_multiple_fields(
+        self, repo: ContactRepository, supabase: AsyncClient, cleanup_db: None
+    ) -> None:
+        contact = await create_test_contact(supabase, name="Old", age=20)
+        await repo.update_fields(contact.id, {"name": "New", "age": 30, "city": "Ташкент"})
+        updated = await repo.get_by_id(contact.id)
+        assert updated.name == "New"
+        assert updated.age == 30
+        assert updated.city == City.TASHKENT
+
+    async def test_clears_nullable_field(
+        self, repo: ContactRepository, supabase: AsyncClient, cleanup_db: None
+    ) -> None:
+        contact = await create_test_contact(supabase, age=25)
+        await repo.update_fields(contact.id, {"age": None})
+        updated = await repo.get_by_id(contact.id)
+        assert updated.age is None
