@@ -13,7 +13,6 @@ __all__ = [
     "BloodType",
     "CallError",
     "CallResult",
-    "CesareanCount",
     "City",
     "ContactStatus",
     "Disposition",
@@ -33,35 +32,26 @@ class BloodType(StrEnum):
     III_NEG = "III-"
     IV_POS = "IV+"
     IV_NEG = "IV-"
-    UNKNOWN = "bilmayman"  # Русский: не знаю
-
-
-class CesareanCount(StrEnum):
-    """Cesarean count values stored in contacts."""
-
-    ZERO = "0"
-    ONE = "1"
-    TWO = "2"
-    MORE = "ko'proq"  # Русский: больше
+    UNKNOWN = "Не знаю"
 
 
 class City(StrEnum):
-    """Uzbekistan regions stored in contacts."""
+    """Uzbekistan regions stored in contacts. DB stores Russian values."""
 
-    TASHKENT = "Toshkent"  # Русский: Ташкент
-    ANDIJAN = "Andijon"  # Русский: Андижанская
-    BUKHARA = "Buxoro"  # Русский: Бухарская
-    JIZZAKH = "Jizzax"  # Русский: Джизакская
-    KASHKADARYA = "Qashqadaryo"  # Русский: Кашкадарьинская
-    NAVOI = "Navoiy"  # Русский: Навоийская
-    NAMANGAN = "Namangan"  # Русский: Наманганская
-    SAMARKAND = "Samarqand"  # Русский: Самаркандская
-    SURKHANDARYA = "Surxondaryo"  # Русский: Сурхандарьинская
-    SYRDARYA = "Sirdaryo"  # Русский: Сырдарьинская
-    TASHKENT_REGION = "Toshkent v."  # Русский: Ташкентская
-    FERGANA = "Farg'ona"  # Русский: Ферганская
-    KHOREZM = "Xorazm"  # Русский: Хорезмская
-    KARAKALPAKSTAN = "Qoraqalpog'iston"  # Русский: Каракалпакстан
+    TASHKENT = "Ташкент"
+    ANDIJAN = "Андижанская"
+    BUKHARA = "Бухарская"
+    JIZZAKH = "Джизакская"
+    KASHKADARYA = "Кашкадарьинская"
+    NAVOI = "Навоийская"
+    NAMANGAN = "Наманганская"
+    SAMARKAND = "Самаркандская"
+    SURKHANDARYA = "Сурхандарьинская"
+    SYRDARYA = "Сырдарьинская"
+    TASHKENT_REGION = "Ташкентская"
+    FERGANA = "Ферганская"
+    KHOREZM = "Хорезмская"
+    KARAKALPAKSTAN = "Каракалпакстан"
 
 
 class SipCause(IntEnum):

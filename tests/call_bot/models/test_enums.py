@@ -5,7 +5,6 @@ import pytest
 from call_bot.models.enums import (
     BloodType,
     CallResult,
-    CesareanCount,
     City,
     ContactStatus,
     SipCause,
@@ -80,7 +79,7 @@ class TestBloodType:
             "III-",
             "IV+",
             "IV-",
-            "bilmayman",
+            "Не знаю",
         }
 
     def test_membership(self) -> None:
@@ -93,10 +92,10 @@ class TestCity:
         assert len(City) == 14
 
     def test_tashkent(self) -> None:
-        assert City.TASHKENT.value == "Toshkent"
+        assert City.TASHKENT.value == "Ташкент"
 
     def test_karakalpakstan(self) -> None:
-        assert City.KARAKALPAKSTAN.value == "Qoraqalpog'iston"
+        assert City.KARAKALPAKSTAN.value == "Каракалпакстан"
 
 
 class TestContactStatus:
@@ -122,7 +121,3 @@ class TestContactStatus:
             ContactStatus("invalid")
 
 
-class TestCesareanCount:
-    def test_all_values(self) -> None:
-        values = set(CesareanCount)
-        assert values == {"0", "1", "2", "ko'proq"}
