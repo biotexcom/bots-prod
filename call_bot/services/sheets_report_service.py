@@ -10,7 +10,6 @@ import requests.exceptions
 import structlog
 
 from call_bot.errors import NoEmailError
-from libs.i18n import _blood_type_display, _city_display
 from call_bot.features.trainee.templates import (
     ContactCardTemplates,
     DispositionTemplates,
@@ -28,6 +27,7 @@ from libs.google_sheets.call_report import (
     results_sheet_title,
     spreadsheet_title,
 )
+from libs.i18n import _blood_type_display, _city_display
 from libs.repositories.protocols import ManagerAuthChecker, ManagerSpreadsheetWriter
 
 logger = structlog.get_logger(__name__)
@@ -100,7 +100,9 @@ class SheetsReportService:
             weight=contact.weight,
             children_count=contact.children_count,
             cesarean_count=(
-                str(contact.cesarean_count) if contact.cesarean_count is not None else None
+                str(contact.cesarean_count)
+                if contact.cesarean_count is not None
+                else None
             ),
             blood_type=_blood_type_display(contact.blood_type),
             disposition_text=disposition_text,
@@ -122,7 +124,9 @@ class SheetsReportService:
                 weight=contact.weight,
                 children_count=contact.children_count,
                 cesarean_count=(
-                    str(contact.cesarean_count) if contact.cesarean_count is not None else None
+                    str(contact.cesarean_count)
+                    if contact.cesarean_count is not None
+                    else None
                 ),
                 blood_type=_blood_type_display(contact.blood_type),
                 disposition_text=p_icon,

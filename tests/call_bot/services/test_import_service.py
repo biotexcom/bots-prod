@@ -249,7 +249,8 @@ class TestValidateRows:
 
     def test_name_normalized_to_title_case(self) -> None:
         """Name is auto-Title-Cased during import."""
-        headers, rows = _parse_csv("phone,name\n+998901234567,МУХАББАТХОН АБДУРАХМАНОВА")
+        csv = "phone,name\n+998901234567,МУХАББАТХОН АБДУРАХМАНОВА"
+        headers, rows = _parse_csv(csv)
         result = _validate_rows(headers, rows)
         assert result[0]["name"] == "Мухаббатхон Абдурахманова"
 
