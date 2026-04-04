@@ -1,6 +1,7 @@
 // @ts-check
+
+import { FIELD_ICONS, getLang, LABELS, t } from "../../i18n.js";
 import { el } from "../../utils/dom.js";
-import { FIELD_ICONS, LABELS, getLang, t } from "../../i18n.js";
 
 /**
  * @typedef {{ value: string, label: string }} SelectOption
@@ -14,7 +15,7 @@ import { FIELD_ICONS, LABELS, getLang, t } from "../../i18n.js";
  * @param {{ enterkeyhint?: string }} [opts]
  * @returns {{ el: HTMLElement, destroy: () => void, select: HTMLSelectElement }}
  */
-export function createSelectField(name, value, options, opts = {}) {
+export function createSelectField(name, value, options) {
   const controller = new AbortController();
   const lang = getLang();
 
