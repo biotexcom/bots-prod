@@ -15,8 +15,11 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from call_bot.api.routes import router as unitalk_router
+from call_bot.api.routes.webapp import router as webapp_router
 from call_bot.providers.call_state import CallStateProvider
 from call_bot.providers.contact import ContactProvider
+from call_bot.providers.contact_form import ContactFormProvider
+from call_bot.providers.contact_phone import ContactPhoneProvider
 from call_bot.providers.trainee_card import TraineeCardProvider
 from call_bot.providers.trainee_session import TraineeSessionProvider
 from libs.api.routes import health
@@ -74,6 +77,9 @@ def create_app() -> FastAPI:
     # Call-bot domain routes
     app.include_router(unitalk_router)
 
+    # Webapp API routes (Mini App)
+    app.include_router(webapp_router)
+
     @app.exception_handler(RequestValidationError)
     async def on_validation_error(
         request: Request,
@@ -88,6 +94,8 @@ def create_app() -> FastAPI:
         TraineeSessionProvider(),
         ContactProvider(),
         TraineeCardProvider(),
+        ContactPhoneProvider(),
+        ContactFormProvider(),
         FastapiProvider(),
     )
     setup_dishka(container, app)
