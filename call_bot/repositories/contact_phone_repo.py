@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from itertools import batched
+
 import httpx
 import stamina
 import structlog
@@ -66,3 +68,33 @@ class ContactPhoneRepository:
             count=len(response.data),
         )
         return [ContactPhone.model_validate(row) for row in response.data]
+
+    async def get_existing_phones(self, phones: list[str]) -> set[str]:
+        """Check which phones already exist in contact_phones table."""
+        if not phones:
+            return set()
+        result: set[str] = set()
+        for chunk in batched(phones, 500):
+            result |= await self._get_existing_phones_chunk(list(chunk))
+        logger.debug("phones_checked", requested=len(phones), existing=len(result))
+        return result
+
+    @_RETRY
+    async def _get_existing_phones_chunk(self, phones: list[str]) -> set[str]:
+        response = await self._table().select("phone").in_("phone", phones).execute()
+        return {row["phone"] for row in response.data}
+
+    async def bulk_insert_phones(self, rows: list[dict[str, object]]) -> int:
+        """Insert multiple phone records. Returns count inserted."""
+        if not rows:
+            return 0
+        total = 0
+        for chunk in batched(rows, 500):
+            total += await self._insert_phones_chunk(list(chunk))
+        logger.debug("phones_bulk_inserted", count=total)
+        return total
+
+    @_RETRY
+    async def _insert_phones_chunk(self, rows: list[dict[str, object]]) -> int:
+        response = await self._table().insert(rows).execute()
+        return len(response.data)

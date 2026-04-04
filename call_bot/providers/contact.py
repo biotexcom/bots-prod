@@ -13,7 +13,6 @@ from call_bot.repositories.protocols import (
     ContactCallMarker,
     ContactDispositionWriter,
     ContactFieldUpdater,
-    ContactPhoneChecker,
 )
 from supabase import AsyncClient
 
@@ -21,7 +20,7 @@ from supabase import AsyncClient
 class ContactProvider(Provider):
     """ContactRepository exposed as concrete + protocols at two scopes.
 
-    REQUEST scope: full repo (batch reader, call marker, assignment, phone checker,
+    REQUEST scope: full repo (batch reader, call marker, assignment,
     writer, deleter).
     APP scope: ContactByIdReader + ContactCallMarker — stateless, safe to share.
     Used by webhook handler which runs outside request lifecycle.
@@ -37,7 +36,6 @@ class ContactProvider(Provider):
         ContactCallMarker,
         ContactAssignmentFetcher,
         ContactAssignmentReleaser,
-        ContactPhoneChecker,
         ContactBulkWriter,
         ContactBulkDeleter,
         ContactDispositionWriter,

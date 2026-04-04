@@ -266,13 +266,24 @@ def _csv_bytes(lines: list[str], encoding: str = "utf-8") -> bytes:
     return "\n".join(lines).encode(encoding)
 
 
+def _make_service() -> tuple[ImportService, AsyncMock, AsyncMock, AsyncMock]:
+    """Create ImportService with mocked deps. Returns (service, phone_checker, writer, phone_writer)."""
+    phone_checker = AsyncMock()
+    writer = AsyncMock()
+    phone_writer = AsyncMock()
+    service = ImportService(
+        phone_checker=phone_checker,
+        writer=writer,
+        phone_writer=phone_writer,
+    )
+    return service, phone_checker, writer, phone_writer
+
+
 class TestImportService:
     async def test_full_import(self) -> None:
-        reader = AsyncMock()
-        writer = AsyncMock()
-        reader.get_existing_phones.return_value = set()
-        writer.bulk_insert.return_value = 2
-        service = ImportService(reader=reader, writer=writer)
+        service, phone_checker, writer, phone_writer = _make_service()
+        phone_checker.get_existing_phones.return_value = set()
+        writer.bulk_insert.return_value = [1, 2]
 
         content = _csv_bytes(
             ["phone,name", "+998901234567,Anna", "+998901234568,Maria"],
@@ -283,13 +294,46 @@ class TestImportService:
         assert result.total == 2
         assert result.imported == 2
         assert result.skipped == 0
+        phone_writer.bulk_insert_phones.assert_awaited_once()
+        phone_rows = phone_writer.bulk_insert_phones.call_args[0][0]
+        assert len(phone_rows) == 2
+        assert phone_rows[0]["contact_id"] == 1
+        assert phone_rows[0]["is_primary"] is True
+        assert phone_rows[0]["country_code"] == "UZ"
+        assert phone_rows[1]["contact_id"] == 2
+
+    async def test_contact_rows_exclude_phone_field(self) -> None:
+        service, phone_checker, writer, phone_writer = _make_service()
+        phone_checker.get_existing_phones.return_value = set()
+        writer.bulk_insert.return_value = [10]
+
+        content = _csv_bytes(["phone,name", "+998901234567,Anna"])
+        await service.import_csv(content)
+
+        contact_rows = writer.bulk_insert.call_args[0][0]
+        assert len(contact_rows) == 1
+        assert "phone" not in contact_rows[0]
+        assert contact_rows[0]["name"] == "Anna"
+
+    async def test_phone_rows_linked_to_contact_ids(self) -> None:
+        service, phone_checker, writer, phone_writer = _make_service()
+        phone_checker.get_existing_phones.return_value = set()
+        writer.bulk_insert.return_value = [100, 200, 300]
+
+        content = _csv_bytes(
+            ["phone", "+998901234567", "+998901234568", "+998901234569"],
+        )
+        await service.import_csv(content)
+
+        phone_rows = phone_writer.bulk_insert_phones.call_args[0][0]
+        assert [r["contact_id"] for r in phone_rows] == [100, 200, 300]
+        assert all(r["is_primary"] is True for r in phone_rows)
+        assert all(r["country_code"] == "UZ" for r in phone_rows)
 
     async def test_skips_db_duplicates(self) -> None:
-        reader = AsyncMock()
-        writer = AsyncMock()
-        reader.get_existing_phones.return_value = {"+998901234567"}
-        writer.bulk_insert.return_value = 1
-        service = ImportService(reader=reader, writer=writer)
+        service, phone_checker, writer, phone_writer = _make_service()
+        phone_checker.get_existing_phones.return_value = {"+998901234567"}
+        writer.bulk_insert.return_value = [1]
 
         content = _csv_bytes(["phone", "+998901234567", "+998901234568"])
         result = await service.import_csv(content)
@@ -297,12 +341,11 @@ class TestImportService:
         assert result.total == 2
         assert result.imported == 1
         assert result.skipped == 1
+        phone_writer.bulk_insert_phones.assert_awaited_once()
 
     async def test_all_duplicates_in_db(self) -> None:
-        reader = AsyncMock()
-        writer = AsyncMock()
-        reader.get_existing_phones.return_value = {"+998901234567"}
-        service = ImportService(reader=reader, writer=writer)
+        service, phone_checker, writer, phone_writer = _make_service()
+        phone_checker.get_existing_phones.return_value = {"+998901234567"}
 
         content = _csv_bytes(["phone", "+998901234567"])
         result = await service.import_csv(content)
@@ -310,13 +353,12 @@ class TestImportService:
         assert result.imported == 0
         assert result.skipped == 1
         writer.bulk_insert.assert_not_awaited()
+        phone_writer.bulk_insert_phones.assert_not_awaited()
 
     async def test_windows_1251_encoding(self) -> None:
-        reader = AsyncMock()
-        writer = AsyncMock()
-        reader.get_existing_phones.return_value = set()
-        writer.bulk_insert.return_value = 1
-        service = ImportService(reader=reader, writer=writer)
+        service, phone_checker, writer, phone_writer = _make_service()
+        phone_checker.get_existing_phones.return_value = set()
+        writer.bulk_insert.return_value = [1]
 
         content = _csv_bytes(
             ["phone,name", "+998901234567,Анна"],
@@ -327,11 +369,9 @@ class TestImportService:
         assert result.imported == 1
 
     async def test_semicolon_delimiter(self) -> None:
-        reader = AsyncMock()
-        writer = AsyncMock()
-        reader.get_existing_phones.return_value = set()
-        writer.bulk_insert.return_value = 1
-        service = ImportService(reader=reader, writer=writer)
+        service, phone_checker, writer, phone_writer = _make_service()
+        phone_checker.get_existing_phones.return_value = set()
+        writer.bulk_insert.return_value = [1]
 
         content = _csv_bytes(["phone;name", "+998901234567;Anna"])
         result = await service.import_csv(content)
@@ -339,12 +379,11 @@ class TestImportService:
         assert result.imported == 1
 
     async def test_fail_fast_raises_not_collects(self) -> None:
-        reader = AsyncMock()
-        writer = AsyncMock()
-        service = ImportService(reader=reader, writer=writer)
+        service, phone_checker, writer, phone_writer = _make_service()
 
         content = _csv_bytes(["phone,age", "+998901234567,abc"])
         with pytest.raises(ImportValidationError, match="age"):
             await service.import_csv(content)
 
         writer.bulk_insert.assert_not_awaited()
+        phone_writer.bulk_insert_phones.assert_not_awaited()

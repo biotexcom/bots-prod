@@ -9,7 +9,11 @@ import structlog
 from call_bot.errors import ImportValidationError
 from call_bot.models.enums import BloodType, City
 from call_bot.models.import_result import ImportResult
-from call_bot.repositories.protocols import ContactBulkWriter, ContactPhoneChecker
+from call_bot.repositories.protocols import (
+    ContactBulkWriter,
+    ContactPhoneBulkWriter,
+    ContactPhoneChecker,
+)
 
 logger = structlog.get_logger(__name__)
 
@@ -246,11 +250,17 @@ def _validate_rows(
 class ImportService:
     """Parses CSV, validates, deduplicates, and bulk-inserts contacts."""
 
-    __slots__ = ("_reader", "_writer")
+    __slots__ = ("_phone_checker", "_phone_writer", "_writer")
 
-    def __init__(self, reader: ContactPhoneChecker, writer: ContactBulkWriter) -> None:
-        self._reader = reader
+    def __init__(
+        self,
+        phone_checker: ContactPhoneChecker,
+        writer: ContactBulkWriter,
+        phone_writer: ContactPhoneBulkWriter,
+    ) -> None:
+        self._phone_checker = phone_checker
         self._writer = writer
+        self._phone_writer = phone_writer
 
     async def import_csv(self, content: bytes) -> ImportResult:
         """Parse CSV, validate all rows (fail fast), dedup against DB, insert."""
@@ -265,14 +275,30 @@ class ImportService:
     ) -> ImportResult:
         """Batch-dedup against DB and bulk insert new rows."""
         phones = [str(row["phone"]) for row in rows]
-        existing = await self._reader.get_existing_phones(phones)
+        existing = await self._phone_checker.get_existing_phones(phones)
 
         new_rows = [r for r in rows if r["phone"] not in existing]
         skipped = len(rows) - len(new_rows)
 
         imported = 0
         if new_rows:
-            imported = await self._writer.bulk_insert(new_rows)
+            phones_by_index = [str(r["phone"]) for r in new_rows]
+            contact_rows = [
+                {k: v for k, v in r.items() if k != "phone"} for r in new_rows
+            ]
+            inserted_ids = await self._writer.bulk_insert(contact_rows)
+            imported = len(inserted_ids)
+
+            phone_rows = [
+                {
+                    "contact_id": cid,
+                    "phone": phone,
+                    "is_primary": True,
+                    "country_code": "UZ",
+                }
+                for cid, phone in zip(inserted_ids, phones_by_index, strict=True)
+            ]
+            await self._phone_writer.bulk_insert_phones(phone_rows)
 
         logger.info(
             "csv_imported",

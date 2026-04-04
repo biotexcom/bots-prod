@@ -16,22 +16,6 @@ def _mock_table(client: MagicMock) -> MagicMock:
     return table
 
 
-class TestGetExistingPhones:
-    async def test_returns_matching_phones(self) -> None:
-        client = MagicMock()
-        repo = ContactRepository(client)
-        table = _mock_table(client)
-        table.execute.return_value = MagicMock(data=[{"phone": "+998901111111"}])
-        result = await repo.get_existing_phones(["+998901111111", "+998902222222"])
-        assert result == {"+998901111111"}
-
-    async def test_empty_list_returns_empty_set(self) -> None:
-        client = MagicMock()
-        repo = ContactRepository(client)
-        result = await repo.get_existing_phones([])
-        assert result == set()
-
-
 class TestAssignBatch:
     async def test_returns_contacts(self) -> None:
         client = MagicMock()

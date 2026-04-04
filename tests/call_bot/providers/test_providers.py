@@ -4,6 +4,7 @@ from dishka import make_async_container
 
 from call_bot.providers import get_all_providers
 from call_bot.repositories.contact_repo import ContactRepository
+from call_bot.repositories.contact_phone_repo import ContactPhoneRepository
 from call_bot.repositories.protocols import (
     ContactBatchReader,
     ContactBulkWriter,
@@ -100,7 +101,7 @@ class TestProviderResolution:
         container = make_async_container(*get_libs_providers(), *get_all_providers())
         async with container() as request:
             checker = await request.get(ContactPhoneChecker)
-            assert isinstance(checker, ContactRepository)
+            assert isinstance(checker, ContactPhoneRepository)
         await container.close()
 
     async def test_provides_contact_by_id_reader_protocol(self) -> None:

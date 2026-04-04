@@ -175,35 +175,20 @@ class ContactRepository:
         logger.debug("contact_id_at_offset", offset=offset)
         return int(response.data[0]["id"])
 
-    async def get_existing_phones(self, phones: list[str]) -> set[str]:
-        """Check which phones already exist in DB. Returns set of existing phones."""
-        if not phones:
-            return set()
-        result: set[str] = set()
-        for chunk in batched(phones, 500):
-            result |= await self._get_existing_phones_chunk(list(chunk))
-        logger.debug("phones_checked", requested=len(phones), existing=len(result))
-        return result
-
-    @_RETRY
-    async def _get_existing_phones_chunk(self, phones: list[str]) -> set[str]:
-        response = await self._table().select("phone").in_("phone", phones).execute()
-        return {row["phone"] for row in response.data}
-
-    async def bulk_insert(self, rows: list[dict[str, Any]]) -> int:
-        """Insert multiple contacts in batches. Returns count of inserted rows."""
+    async def bulk_insert(self, rows: list[dict[str, Any]]) -> list[int]:
+        """Insert multiple contacts in batches. Returns list of inserted IDs."""
         if not rows:
-            return 0
-        total = 0
+            return []
+        ids: list[int] = []
         for chunk in batched(rows, 500):
-            total += await self._insert_chunk(list(chunk))
-        logger.debug("contacts_inserted", count=total)
-        return total
+            ids.extend(await self._insert_chunk(list(chunk)))
+        logger.debug("contacts_inserted", count=len(ids))
+        return ids
 
     @_RETRY
-    async def _insert_chunk(self, rows: list[dict[str, Any]]) -> int:
+    async def _insert_chunk(self, rows: list[dict[str, Any]]) -> list[int]:
         response = await self._table().insert(rows).execute()
-        return len(response.data)
+        return [row["id"] for row in response.data]
 
     @_RETRY
     async def apply_disposition(

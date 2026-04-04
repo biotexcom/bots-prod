@@ -15,6 +15,7 @@ __all__ = [
     "ContactCallMarker",
     "ContactDispositionWriter",
     "ContactFieldUpdater",
+    "ContactPhoneBulkWriter",
     "ContactPhoneChecker",
     "ContactPhoneReader",
     "ContactPhoneWriter",
@@ -77,7 +78,7 @@ class ContactByIdReader(Protocol):
 class ContactBulkWriter(Protocol):
     """ImportService — bulk insert new contacts."""
 
-    async def bulk_insert(self, rows: list[dict[str, Any]]) -> int: ...
+    async def bulk_insert(self, rows: list[dict[str, Any]]) -> list[int]: ...
 
 
 @runtime_checkable
@@ -134,3 +135,10 @@ class ContactPhoneWriter(Protocol):
     async def replace_phones(
         self, contact_id: int, phones: list[dict[str, object]]
     ) -> list[ContactPhone]: ...
+
+
+@runtime_checkable
+class ContactPhoneBulkWriter(Protocol):
+    """ImportService — bulk insert phones for new contacts."""
+
+    async def bulk_insert_phones(self, rows: list[dict[str, object]]) -> int: ...

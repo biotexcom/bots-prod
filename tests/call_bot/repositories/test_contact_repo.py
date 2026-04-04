@@ -15,7 +15,6 @@ from call_bot.repositories.protocols import (
     ContactBulkWriter,
     ContactByIdReader,
     ContactCallMarker,
-    ContactPhoneChecker,
 )
 from supabase import AsyncClient
 from tests.conftest import create_test_contact
@@ -26,9 +25,6 @@ _TRAINEE_TG_ID = 111222333
 class TestContactRepositoryProtocols:
     def test_implements_batch_reader(self, repo: ContactRepository) -> None:
         assert isinstance(repo, ContactBatchReader)
-
-    def test_implements_phone_checker(self, repo: ContactRepository) -> None:
-        assert isinstance(repo, ContactPhoneChecker)
 
     def test_implements_by_id_reader(self, repo: ContactRepository) -> None:
         assert isinstance(repo, ContactByIdReader)
@@ -68,28 +64,30 @@ class TestBulkInsert:
         repo: ContactRepository,
     ) -> None:
         rows = [
-            {"phone": "+79005555551", "name": "Anna"},
-            {"phone": "+79005555552", "name": "Maria"},
-            {"phone": "+79005555553"},
+            {"name": "Anna"},
+            {"name": "Maria"},
+            {"name": "Test"},
         ]
-        count = await repo.bulk_insert(rows)
-        assert count == 3
+        ids = await repo.bulk_insert(rows)
+        assert len(ids) == 3
+        assert all(isinstance(i, int) for i in ids)
 
-    async def test_returns_zero_for_empty_list(
+    async def test_returns_empty_for_empty_list(
         self,
         repo: ContactRepository,
     ) -> None:
-        count = await repo.bulk_insert([])
-        assert count == 0
+        ids = await repo.bulk_insert([])
+        assert ids == []
 
     async def test_inserted_data_is_readable(
         self,
         repo: ContactRepository,
     ) -> None:
-        rows = [{"phone": "+79007777771", "name": "Readable"}]
-        await repo.bulk_insert(rows)
-        existing = await repo.get_existing_phones(["+79007777771"])
-        assert "+79007777771" in existing
+        rows = [{"name": "Readable"}]
+        ids = await repo.bulk_insert(rows)
+        assert len(ids) == 1
+        contact = await repo.get_by_id(ids[0])
+        assert contact.name == "Readable"
 
 
 class TestAssignBatch:

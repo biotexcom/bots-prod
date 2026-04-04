@@ -3,7 +3,12 @@
 from dishka import AnyOf, Provider, Scope, provide
 
 from call_bot.repositories.contact_phone_repo import ContactPhoneRepository
-from call_bot.repositories.protocols import ContactPhoneReader, ContactPhoneWriter
+from call_bot.repositories.protocols import (
+    ContactPhoneBulkWriter,
+    ContactPhoneChecker,
+    ContactPhoneReader,
+    ContactPhoneWriter,
+)
 from supabase import AsyncClient
 
 
@@ -13,5 +18,11 @@ class ContactPhoneProvider(Provider):
     @provide(scope=Scope.REQUEST)
     def phone_repo(
         self, client: AsyncClient
-    ) -> AnyOf[ContactPhoneRepository, ContactPhoneReader, ContactPhoneWriter]:
+    ) -> AnyOf[
+        ContactPhoneRepository,
+        ContactPhoneReader,
+        ContactPhoneWriter,
+        ContactPhoneChecker,
+        ContactPhoneBulkWriter,
+    ]:
         return ContactPhoneRepository(client)
