@@ -87,7 +87,7 @@ class TestParseCsv:
 
     def test_missing_phone_column(self) -> None:
         with pytest.raises(ImportValidationError, match="phone"):
-            _parse_csv("name,city\nAnna,Toshkent")
+            _parse_csv("name,city\nAnna,Ташкент")
 
     def test_unknown_column(self) -> None:
         with pytest.raises(ImportValidationError, match=r"[Нн]еизвестн"):
@@ -126,7 +126,7 @@ class TestValidateRows:
             [
                 "+998901234567",
                 "Anna",
-                "Toshkent",
+                "Ташкент",
                 "25",
                 "170",
                 "60",
@@ -138,7 +138,7 @@ class TestValidateRows:
         result = _validate_rows(headers, rows)
         assert result[0]["name"] == "Anna"
         assert result[0]["age"] == 25
-        assert result[0]["city"] == "Toshkent"
+        assert result[0]["city"] == "Ташкент"
 
     def test_wrong_column_count(self) -> None:
         with pytest.raises(ImportValidationError, match="Строка 2"):
@@ -186,7 +186,7 @@ class TestValidateRows:
         with pytest.raises(ImportValidationError, match="cesarean_count"):
             _validate_rows(
                 ["phone", "cesarean_count"],
-                [["+998901234567", "3"]],
+                [["+998901234567", "6"]],
             )
 
     def test_name_too_long(self) -> None:
@@ -243,9 +243,15 @@ class TestValidateRows:
     def test_valid_cesarean_count(self) -> None:
         result = _validate_rows(
             ["phone", "cesarean_count"],
-            [["+998901234567", "ko'proq"]],
+            [["+998901234567", "3"]],
         )
-        assert result[0]["cesarean_count"] == "ko'proq"
+        assert result[0]["cesarean_count"] == 3
+
+    def test_name_normalized_to_title_case(self) -> None:
+        """Name is auto-Title-Cased during import."""
+        headers, rows = _parse_csv("phone,name\n+998901234567,МУХАББАТХОН АБДУРАХМАНОВА")
+        result = _validate_rows(headers, rows)
+        assert result[0]["name"] == "Мухаббатхон Абдурахманова"
 
     def test_multiple_rows_valid(self) -> None:
         result = _validate_rows(

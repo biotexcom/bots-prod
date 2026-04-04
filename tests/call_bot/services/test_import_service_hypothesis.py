@@ -126,7 +126,7 @@ class TestValidateRowsProperties:
 
     @given(
         blood_type=st.sampled_from(
-            ["I+", "I-", "II+", "II-", "III+", "III-", "IV+", "IV-", "bilmayman"],
+            ["I+", "I-", "II+", "II-", "III+", "III-", "IV+", "IV-", "Не знаю"],
         ),
         phone=_valid_uz_phones,
     )

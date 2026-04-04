@@ -7,7 +7,7 @@ import phonenumbers
 import structlog
 
 from call_bot.errors import ImportValidationError
-from call_bot.models.enums import BloodType, CesareanCount, City
+from call_bot.models.enums import BloodType, City
 from call_bot.models.import_result import ImportResult
 from call_bot.repositories.protocols import ContactBulkWriter, ContactPhoneChecker
 
@@ -34,12 +34,12 @@ _INT_RANGES: dict[str, tuple[int, int]] = {
     "height": (0, 250),
     "weight": (0, 300),
     "children_count": (0, 20),
+    "cesarean_count": (0, 5),
 }
 
 _ENUM_VALIDATORS: dict[str, frozenset[str]] = {
     "blood_type": frozenset(BloodType),
     "city": frozenset(City),
-    "cesarean_count": frozenset(CesareanCount),
 }
 
 _STR_MAX_LEN: dict[str, int] = {
@@ -234,6 +234,9 @@ def _validate_rows(
                     )
                 record[col] = value
                 continue
+
+        if "name" in record and isinstance(record["name"], str):
+            record["name"] = record["name"].title()
 
         result.append(record)
 
