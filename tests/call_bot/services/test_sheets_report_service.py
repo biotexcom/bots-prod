@@ -41,7 +41,7 @@ def contact():
         id=1,
         phone="+998901234567",
         name="Test",
-        city="Tashkent",
+        city="Ташкент",
         age=25,
         height=165,
         weight=55,

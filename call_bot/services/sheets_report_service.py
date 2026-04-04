@@ -10,6 +10,7 @@ import requests.exceptions
 import structlog
 
 from call_bot.errors import NoEmailError
+from libs.i18n import _blood_type_display, _city_display
 from call_bot.features.trainee.templates import (
     ContactCardTemplates,
     DispositionTemplates,
@@ -93,15 +94,15 @@ class SheetsReportService:
         row = build_row(
             phone=contact.phone,
             name=contact.name,
-            city=contact.city,
+            city=_city_display(contact.city),
             age=contact.age,
             height=contact.height,
             weight=contact.weight,
             children_count=contact.children_count,
             cesarean_count=(
-                str(contact.cesarean_count.value) if contact.cesarean_count else None
+                str(contact.cesarean_count) if contact.cesarean_count is not None else None
             ),
-            blood_type=contact.blood_type,
+            blood_type=_blood_type_display(contact.blood_type),
             disposition_text=disposition_text,
             seconds_talk=call_state.seconds_talk,
             unitalk_code=unitalk_code,
@@ -115,17 +116,15 @@ class SheetsReportService:
             p_row = build_potential_row(
                 phone=contact.phone,
                 name=contact.name,
-                city=contact.city,
+                city=_city_display(contact.city),
                 age=contact.age,
                 height=contact.height,
                 weight=contact.weight,
                 children_count=contact.children_count,
                 cesarean_count=(
-                    str(contact.cesarean_count.value)
-                    if contact.cesarean_count
-                    else None
+                    str(contact.cesarean_count) if contact.cesarean_count is not None else None
                 ),
-                blood_type=contact.blood_type,
+                blood_type=_blood_type_display(contact.blood_type),
                 disposition_text=p_icon,
             )
 
