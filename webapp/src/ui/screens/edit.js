@@ -235,11 +235,11 @@ export function createEditScreen(data) {
     return {
       name: v.name.trim() ? toTitleCase(v.name) : null,
       city: v.city || null,
-      age: v.age ? Number(v.age) : null,
-      height: v.height ? Number(v.height) : null,
-      weight: v.weight ? Number(v.weight) : null,
-      children_count: v.children_count ? Number(v.children_count) : null,
-      cesarean_count: v.cesarean_count ? Number(v.cesarean_count) : null,
+      age: v.age !== "" ? Number(v.age) : null,
+      height: v.height !== "" ? Number(v.height) : null,
+      weight: v.weight !== "" ? Number(v.weight) : null,
+      children_count: v.children_count !== "" ? Number(v.children_count) : null,
+      cesarean_count: v.cesarean_count !== "" ? Number(v.cesarean_count) : null,
       blood_type: v.blood_type || null,
     };
   }
