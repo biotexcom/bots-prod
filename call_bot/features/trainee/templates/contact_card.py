@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from libs.i18n import _t
+from libs.i18n import _blood_type_display, _city_display, _t
 
 _CARD_HEADER_RU = "\U0001f4cb Карточка контакта"
 _CARD_HEADER_UZ = "\U0001f4cb Kontakt kartasi"
@@ -39,7 +39,7 @@ class ContactCardTemplates:
         if name is not None:
             lines.append(f"\U0001f464 {name}")
         if city is not None:
-            lines.append(f"\U0001f3d9 {city}")
+            lines.append(f"\U0001f3d9 {_city_display(city)}")
         if age is not None:
             label = _t(ru="Возраст", uz="Yosh")
             lines.append(f"\U0001f382 {label}: {age}")
@@ -57,7 +57,7 @@ class ContactCardTemplates:
             lines.append(f"\U0001f3e5 {label}: {cesarean_count}")
         if blood_type is not None:
             label = _t(ru="Группа крови", uz="Qon guruhi")
-            lines.append(f"\U0001fa78 {label}: {blood_type}")
+            lines.append(f"\U0001fa78 {label}: {_blood_type_display(blood_type)}")
         return "\n".join(lines)
 
     # --- Call status ---

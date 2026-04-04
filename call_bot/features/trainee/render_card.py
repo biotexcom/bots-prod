@@ -61,7 +61,7 @@ def format_card_text(
         weight=contact.weight,
         children_count=contact.children_count,
         cesarean_count=(
-            str(contact.cesarean_count.value) if contact.cesarean_count else None
+            str(contact.cesarean_count) if contact.cesarean_count is not None else None
         ),
         blood_type=contact.blood_type,
     )
