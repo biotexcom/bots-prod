@@ -46,6 +46,20 @@ const RULES = {
 };
 
 /**
+ * Title Case: capitalize first letter of each word, collapse spaces.
+ * @param {string} value
+ * @returns {string}
+ */
+export function toTitleCase(value) {
+  return value
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+    .join(" ");
+}
+
+/**
  * Validate a single field.
  * @param {string} name — field name
  * @param {string} value — raw input value

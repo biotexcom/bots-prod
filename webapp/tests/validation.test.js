@@ -2,7 +2,7 @@
 // @ts-check
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { validateAll, validateField } from "../src/validation.js";
+import { toTitleCase, validateAll, validateField } from "../src/validation.js";
 
 describe("validateField — name", () => {
   it("returns null for empty (not required)", () => {
@@ -102,6 +102,27 @@ describe("validateField — unknown field", () => {
     assert.equal(validateField("city", "Ташкент"), null);
     assert.equal(validateField("blood_type", "II+"), null);
     assert.equal(validateField("children_count", "2"), null);
+  });
+});
+
+describe("toTitleCase", () => {
+  it("capitalizes each word", () => {
+    assert.equal(toTitleCase("мухаббатхон абдурахманова"), "Мухаббатхон Абдурахманова");
+  });
+  it("handles single word", () => {
+    assert.equal(toTitleCase("мухаббатхон"), "Мухаббатхон");
+  });
+  it("handles already capitalized", () => {
+    assert.equal(toTitleCase("Мухаббатхон"), "Мухаббатхон");
+  });
+  it("handles Latin", () => {
+    assert.equal(toTitleCase("muhabbatxon abduraxmanova"), "Muhabbatxon Abduraxmanova");
+  });
+  it("handles extra spaces", () => {
+    assert.equal(toTitleCase("  мухаббатхон  абдурахманова  "), "Мухаббатхон Абдурахманова");
+  });
+  it("handles empty string", () => {
+    assert.equal(toTitleCase(""), "");
   });
 });
 

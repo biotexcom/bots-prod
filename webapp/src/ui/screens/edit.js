@@ -11,7 +11,7 @@ import {
   t,
 } from "../../i18n.js";
 import { el } from "../../utils/dom.js";
-import { validateAll, validateField } from "../../validation.js";
+import { toTitleCase, validateAll, validateField } from "../../validation.js";
 import { createField } from "../components/field.js";
 import { createPhoneList } from "../components/phone-list.js";
 import { createPhoneSheet } from "../components/phone-sheet.js";
@@ -233,7 +233,7 @@ export function createEditScreen(data) {
   function getFormData() {
     const v = getCurrentValues();
     return {
-      name: v.name.trim() || null,
+      name: v.name.trim() ? toTitleCase(v.name) : null,
       city: v.city || null,
       age: v.age ? Number(v.age) : null,
       height: v.height ? Number(v.height) : null,
