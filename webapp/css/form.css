@@ -1,1 +1,132 @@
-/* W1 */
+/* webapp/css/form.css — iOS-style grouped form */
+
+.form-body {
+  padding: var(--space-md);
+  padding-bottom: calc(var(--space-xl) + var(--tg-safe-area-inset-bottom, 0px));
+}
+
+.section-label {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--hint);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  padding: 0 var(--space-md) 6px;
+  margin-top: var(--space-lg);
+}
+
+.section-label:first-child {
+  margin-top: var(--space-sm);
+}
+
+.group {
+  background: var(--section-bg);
+  border-radius: var(--radius-group);
+  overflow: hidden;
+}
+
+.field-row {
+  display: flex;
+  align-items: center;
+  padding: 11px var(--space-md);
+  min-height: 44px;
+  position: relative;
+}
+
+.field-row + .field-row::before,
+.field-wrapper + .field-wrapper .field-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: var(--space-md);
+  right: 0;
+  height: 0.5px;
+  background: var(--separator);
+}
+
+.field-wrapper {
+  position: relative;
+}
+
+.field-wrapper + .field-wrapper::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: var(--space-md);
+  right: 0;
+  height: 0.5px;
+  background: var(--separator);
+}
+
+.field-icon {
+  font-size: 17px;
+  width: 28px;
+  flex-shrink: 0;
+  text-align: center;
+}
+
+.field-label {
+  font-size: 15px;
+  color: var(--hint);
+  width: 90px;
+  flex-shrink: 0;
+}
+
+.field-input {
+  font-size: 16px;
+  color: var(--text);
+  background: transparent;
+  border: none;
+  outline: none;
+  flex: 1;
+  text-align: right;
+  padding: 0;
+  min-width: 0;
+}
+
+.field-input::placeholder {
+  color: var(--hint);
+  opacity: 0.5;
+}
+
+.select-wrap {
+  flex: 1;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  position: relative;
+}
+
+.field-select {
+  font-size: 16px;
+  color: var(--text);
+  background: transparent;
+  border: none;
+  outline: none;
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 18px;
+  text-align: right;
+  direction: rtl;
+  cursor: pointer;
+}
+
+.select-wrap::after {
+  content: "›";
+  color: var(--hint);
+  font-size: 16px;
+  position: absolute;
+  right: 0;
+  pointer-events: none;
+}
+
+.field-error {
+  font-size: 13px;
+  color: var(--destructive);
+  padding: 2px var(--space-md) 6px 54px;
+}
+
+.form-disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
