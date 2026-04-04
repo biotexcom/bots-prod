@@ -6,7 +6,7 @@ api_main.py                      # Shared FastAPI entry point — uvicorn api_ma
 libs/
   errors.py                      # BaseAppError → UserError / InfraError — shared base hierarchy
   logging_config.py              # setup_logging(json_logs, noisy_loggers) — structlog config
-  i18n.py                        # _t(ru, uz), _plural_ru(), _plural_uz() — ContextVar-based per-user language
+  i18n.py                        # _t(ru, uz), _plural_ru(), _plural_uz(), _city_display(), _blood_type_display() — ContextVar-based per-user language + enum display
   config.py                        # Settings(BaseSettings) + CallBotConfig — env_nested_delimiter="__"
   bot_info.py                    # BotDescriptionTemplates + setup_bot_info() — bot profile at startup
   common/
