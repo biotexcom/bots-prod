@@ -68,24 +68,35 @@ Specs to update:
 - `docs/call/system/sip-cause-codes.md` — if any enum display values referenced
 New spec to create:
 - `docs/call/system/i18n-mapping.md` — complete ru↔uz mapping table for all enum values (City, BloodType, CesareanCount labels)
-#### Phase 75: API endpoints for card editing
-1. **`GET /api/contact/{id}`** — returns JSON with 8 fields + phones array
-2. **`PUT /api/contact/{id}`** — accepts JSON, validates all fields per spec rules, saves to DB
-3. **Phone CRUD** — `POST /api/contact/{id}/phones`, `PUT /api/contact/{id}/phones/{phone_id}`, `DELETE /api/contact/{id}/phones/{phone_id}`. Validation via `phonenumbers` library
-4. **DB migration** — new `contact_phones` table (contact_id FK, phone, country_code, is_primary, has_telegram, telegram_username, has_whatsapp). Migrate existing `contacts.phone` → first row in `contact_phones` as primary
-5. **initData auth** — HMAC-SHA-256 validation of Telegram initData in every request (header `Authorization: tma <initData>`)
-6. **Pydantic models** — `ContactEditRequest`, `ContactEditResponse`, `PhoneCreate`, `PhoneUpdate` for request/response
-7. **Error responses** — 422 invalid data, 404 contact not found, 401 invalid initData
-8. **Tests** — pytest for each endpoint, validation rules, auth, phone CRUD
-9. **Update bot code** — `contact_repo.py`: JOIN with `contact_phones` or separate query for phones. `call_service.py`: get primary phone from `contact_phones` for directCall. `contact.py` model: add `phones: list[ContactPhone]`. `render_card.py`: show primary phone + icons. `sheets_report_service.py`: primary phone from new table. `import_service.py`: insert phone into `contact_phones` instead of `contacts.phone`
+#### Phase 75a: DB migration + API endpoints
+1. **DB migration** — new `contact_phones` table (contact_id FK, phone, country_code, is_primary, has_telegram, telegram_username, has_whatsapp) + `contact_phones_trash` (same schema, FK → contacts_trash). Migrate existing `contacts.phone` → first row in `contact_phones` as primary. Drop `contacts.phone` column. Update `move_to_trash` RPC to copy phones to `contact_phones_trash` before deleting contact
+2. **ContactPhone model** — `call_bot/models/contact_phone.py`: Pydantic model for `contact_phones` table row
+3. **Phone repository** — `call_bot/repositories/contact_phone_repo.py`: CRUD for `contact_phones` (get by contact_id, upsert batch, delete)
+4. **initData auth** — `call_bot/api/routes/webapp/auth.py`: HMAC-SHA-256 validation of Telegram initData (header `Authorization: tma <initData>`). Auth schemas in `schemas.py`: `TelegramUser`, `InitData`. Dependency returns `TelegramUser`
+5. **Access check** — `contact.assigned_to == telegram_id` from initData, otherwise 403. Prevents editing other trainees' contacts
+6. **API file structure** — `call_bot/api/routes/webapp/`: `__init__.py` (router assembly), `form.py` (GET + PUT анкета), `schemas.py` (`FormResponse`, `FormUpdateRequest`, `PhoneData`, `TelegramUser`, `InitData`), `auth.py`
+7. **`GET /api/webapp/form/{contact_id}`** — returns JSON with 8 fields + phones array
+8. **`PUT /api/webapp/form/{contact_id}`** — accepts JSON with fields + phones array, validates all per spec rules, `name.title()` before save. Single submit — MainButton sends everything at once, server resolves phone diff (added/changed/deleted)
+9. **Error responses** — 422 with error codes (e.g. `age_out_of_range`), 404 contact not found, 401 invalid initData, 403 not your contact. No bilingual texts — frontend resolves error codes to user's language
+10. **Tests** — pytest for each endpoint, validation rules, auth, access check, phone diff logic
 Business logic spec: `docs/webapp/edit-form.md`
-Rules to update: `project-structure.md` (API endpoints, contact_phones repo), `database.md` (contact_phones table), `handlers.md` (card shows multiple phones)
+Rules to update: `project-structure.md` (webapp/ API, contact_phone model/repo), `database.md` (contact_phones table)
+New spec to create:
+- `docs/call/system/contact-phones.md` — contact_phones table schema, FK, primary logic, migration from contacts.phone
+#### Phase 75b: Bot code migration to contact_phones
+Depends on: Phase 75a (contact_phones table + API ready)
+1. **Contact model** — `contact.py`: remove `phone: str`, add `phones: list[ContactPhone]`. Update all code that reads `contact.phone`
+2. **contact_repo.py** — JOIN with `contact_phones` or separate query in `get_by_id`, `assign_batch`, `get_assigned_contacts`
+3. **call_service.py** — `directCall` gets primary phone from `contact.phones` instead of `contact.phone`
+4. **render_card.py** — show primary phone + Telegram/WhatsApp icons from `contact.phones`
+5. **sheets_report_service.py** — primary phone from `contact.phones`
+6. **import_service.py** — insert phone into `contact_phones` instead of `contacts.phone`
+7. **Tests** — update all tests that use `contact.phone`, mock ContactPhone data
+Rules to update: `handlers.md` (card shows multiple phones)
 Specs to update:
 - `docs/call/trainee/edit-contact.md` — phones now multiple, add/edit/delete/primary logic
 - `docs/call/trainee/sheets-sync.md` — primary phone from contact_phones table
 - `docs/call/trainee/call.md` — directCall uses primary phone from contact_phones
-New spec to create:
-- `docs/call/system/contact-phones.md` — contact_phones table schema, FK, primary logic, migration from contacts.phone
 #### Phase 76: Bot integration (edit button + webhooks)
 Depends on: Phase 75 (API) + Webapp W1–W3 (form ready)
 1. **✏️ button in card** — `WebAppInfo(url=...)` inline button, appears after CALL_ANSWER and with ANSWER result
