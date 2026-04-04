@@ -5,6 +5,7 @@ from datetime import datetime
 from hypothesis import given, settings
 
 from call_bot.models.contact import Contact
+from call_bot.models.enums import BloodType, City
 from tests import strategies as st_mod
 
 
@@ -27,13 +28,13 @@ def test_contact_roundtrip(
     contact_id: int,
     phone: str,
     name: str | None,
-    city: str | None,
+    city: City | None,
     age: int | None,
     height: int | None,
     weight: int | None,
     children_count: int | None,
-    cesarean_count: str | None,
-    blood_type: str | None,
+    cesarean_count: int | None,
+    blood_type: BloodType | None,
     created_at: datetime,
     updated_at: datetime,
 ) -> None:

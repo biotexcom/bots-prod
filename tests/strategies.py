@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 
 from hypothesis import strategies as st
 
+from call_bot.models.enums import BloodType, City
 from libs.models.enums import ManagerRole
 
 # Primitives
@@ -21,16 +22,13 @@ error_details = st.dictionaries(keys=detail_keys, values=detail_values, max_size
 # Contact field strategies
 phones = st.from_regex(r"\+7\d{10}", fullmatch=True)
 names = st.text(min_size=1, max_size=100) | st.none()
-cities = st.text(min_size=1, max_size=100) | st.none()
+cities = st.sampled_from(list(City)) | st.none()
 ages = st.integers(min_value=18, max_value=60) | st.none()
 heights = st.integers(min_value=140, max_value=200) | st.none()
 weights = st.integers(min_value=40, max_value=150) | st.none()
 children_counts = st.integers(min_value=0, max_value=20) | st.none()
-cesarean_counts = st.sampled_from(["0", "1", "2", "ko'proq"]) | st.none()
-blood_types = (
-    st.sampled_from(["I+", "I-", "II+", "II-", "III+", "III-", "IV+", "IV-"])
-    | st.none()
-)
+cesarean_counts = st.integers(min_value=0, max_value=5) | st.none()
+blood_types = st.sampled_from(list(BloodType)) | st.none()
 statuses = st.sampled_from(["new", "assigned", "called"])
 
 # Manager field strategies

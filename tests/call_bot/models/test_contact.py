@@ -41,24 +41,26 @@ class TestContactCreation:
 
     def test_all_fields(self) -> None:
         """Contact can hold all optional fields."""
+        from call_bot.models.enums import BloodType, City
+
         contact = _make_contact(
-            name="Ivanova Anna",
-            city="Moscow",
+            name="Иванова Анна",
+            city="Ташкент",
             age=28,
             height=170,
             weight=60,
             children_count=1,
-            cesarean_count="0",
+            cesarean_count=0,
             blood_type="II+",
         )
-        assert contact.name == "Ivanova Anna"
-        assert contact.city == "Moscow"
+        assert contact.name == "Иванова Анна"
+        assert contact.city == City.TASHKENT
         assert contact.age == 28
         assert contact.height == 170
         assert contact.weight == 60
         assert contact.children_count == 1
-        assert contact.cesarean_count == "0"
-        assert contact.blood_type == "II+"
+        assert contact.cesarean_count == 0
+        assert contact.blood_type == BloodType.II_POS
 
     def test_optional_fields_default_none(self) -> None:
         """All optional fields default to None."""
