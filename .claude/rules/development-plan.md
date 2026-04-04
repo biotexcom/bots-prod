@@ -47,33 +47,82 @@ Read remaining skills one by one. After each — re-check the plan, report issue
 7. `/progress` — update PROGRESS.md
 ## 4. Pending phases
 ### call_bot
-Completed: Phases 17–72. See `git log --oneline` + `docs/plans/` + `PROGRESS.md`.
-#### Phase 73: last_call_cause + call button after disposition + FAIL/41 fix + Sheets improvements
-1. **Add `last_call_cause` to DB** — `integer` column in `call_bot.contacts` and `call_bot.contacts_trash`. Save cause alongside state in `mark_called`. Copy `last_call_status` + `last_call_cause` to trash in `move_to_trash`. Goal: SQL analytics state+cause vs disposition after 2 weeks
-2. **Call button after disposition** — same `📞 Позвонить` button as first call, shown next to `◀️ К списку` after disposition:
-   - Show: `not_talked`, `no_audio`, `no_answer`, `busy`
-   - Hide: `phone_off`, `unavailable`, `blocked`, `rejected`, `wrong_gender`, `not_exists`, `wrong_number`, `wants_program`, `thinking`
-3. **FAIL/41 text fix** — separate text for FAIL/41: `💔 Звонок оборвался` (currently shows same `❌ Неверный номер` as FAIL/1). FAIL/1 text unchanged. Call button behavior unchanged for now — wait for data from `last_call_cause`
-4. **Google Sheets improvements**:
-   - Bilingual sheet names via `_t()`: results sheet `_t(ru="Результаты", uz="Natijalar")`, potential sheet `_t(ru="Потенциальные", uz="Potentsial")`. Move to templates, not hardcoded in `call_report.py`
-   - Trim columns on results sheet — `resize(cols=len(hdr))` in `setup_header()`, same as potential sheet
-   - Migrate old spreadsheets: on `append_row`, if sheet1 is still named "Лист1" (default Google name) → rename to "Результаты"/"Natijalar" + trim extra columns. Happens once per spreadsheet, no manual script needed
-   - Potential sheet "Qaror" column: emoji-only (`🟢`, `💬`) instead of full text. Results sheet keeps full text
-Rules to update: `database.md`, `project-structure.md`, `handlers.md`, `sip-cause-codes.md`
+Completed: Phases 17–73. See `git log --oneline` + `docs/plans/` + `PROGRESS.md`.
+#### Phase 74: Migrate enums to Russian display values
+Enums currently store Uzbek values (`Toshkent`, `Andijon`, `bilmayman`, `ko'proq`). Migrate to Russian for consistency — Russian is the primary language, Uzbek gets mapping.
+1. **City enum** — `Toshkent` → `Ташкент`, `Andijon` → `Андижан`, etc. All 14 regions
+2. **DB migration** — UPDATE all `city` values in `contacts` and `contacts_trash` tables
+3. **CesareanCount enum** — `ko'proq` → `3+` or Russian equivalent. Evaluate during planning
+4. **BloodType enum** — `bilmayman` → `Не знаю`. Standard values (I+, II-, etc.) stay as-is
+5. **CesareanCount enum → integer** — remove StrEnum, store as integer 0–5. DB migration: `"0"→0, "1"→1, "2"→2, "ko'proq"→3`. Change column type text → integer
+6. **Uzbek mapping** — add ru→uz translation dict in `libs/i18n.py`. Display language depends on Telegram `language_code` (set by LangMiddleware). Used in: bot card (`lang=uz`), Mini App (`language_code=uz`), Google Sheets (always Uzbek)
+7. **Tighten model types** — `contact.py` + `contact_trash.py`: `city: str` → `City | None`, `blood_type: str` → `BloodType | None`, `cesarean_count: CesareanCount` → `int | None`. Update `contact_card.py` templates, `render_card.py`, `sheets_report_service.py` (remove `.value` for cesarean), `import_service.py` (validate int range instead of enum set)
+8. **Update all references** — templates, card rendering, sheets report, tests
+Rules to update: `database.md` (enum values), `project-structure.md` (i18n mapping)
 Specs to update:
-- `docs/call/trainee/call.md` — FAIL/41 separate text+button, call button after disposition table
-- `docs/call/trainee/contact-funnel.md` — disposition table: add "call after" column, update FAIL/41 row
-- `docs/call/system/sip-cause-codes.md` — split FAIL/1 vs FAIL/41
-#### Phase 74: Card editing during CALL_ANSWER
-1. **CALL_ANSWER webhook handler** — when `CALL_ANSWER` arrives, update card: show `✏️ Редактировать` button. Parse meta (contact_id, telegram_id) same as CALL_END
-2. **Edit mode** — trainee taps ✏️ → card enters edit mode. Fields editable one by one: name, city, age, height, weight, children_count, cesarean_count, blood_type. Each field: show current value → trainee types new → save to DB → next field or done
-3. **CALL_END during edit** — if CALL_END arrives while editing: show call result status at bottom of card, but DO NOT show disposition buttons until edit is finished. Editing continues uninterrupted
-4. **Edit complete → disposition** — when trainee finishes editing (✅ Done or last field saved), disposition buttons appear (based on call result that arrived earlier)
-5. **Edit without CALL_ANSWER** — ✏️ button also available after disposition (for correcting data post-call). Not only during active call
-Rules to update: `handlers.md` (edit mode, CALL_ANSWER handler), `project-structure.md` (new files)
+- `docs/call/trainee/contact-funnel.md` — enum values in disposition tables
+- `docs/call/trainee/edit-contact.md` — CesareanCount buttons (integer instead of enum), City/BloodType display values
+- `docs/call/trainee/sheets-sync.md` — column examples with new Russian values, Uzbek display note
+- `docs/call/trainee/telegram-message.md` — City display example
+- `docs/call/system/sip-cause-codes.md` — if any enum display values referenced
+New spec to create:
+- `docs/call/system/i18n-mapping.md` — complete ru↔uz mapping table for all enum values (City, BloodType, CesareanCount labels)
+#### Phase 75: API endpoints for card editing
+1. **`GET /api/contact/{id}`** — returns JSON with 8 fields + phones array
+2. **`PUT /api/contact/{id}`** — accepts JSON, validates all fields per spec rules, saves to DB
+3. **Phone CRUD** — `POST /api/contact/{id}/phones`, `PUT /api/contact/{id}/phones/{phone_id}`, `DELETE /api/contact/{id}/phones/{phone_id}`. Validation via `phonenumbers` library
+4. **DB migration** — new `contact_phones` table (contact_id FK, phone, country_code, is_primary, has_telegram, telegram_username, has_whatsapp). Migrate existing `contacts.phone` → first row in `contact_phones` as primary
+5. **initData auth** — HMAC-SHA-256 validation of Telegram initData in every request (header `Authorization: tma <initData>`)
+6. **Pydantic models** — `ContactEditRequest`, `ContactEditResponse`, `PhoneCreate`, `PhoneUpdate` for request/response
+7. **Error responses** — 422 invalid data, 404 contact not found, 401 invalid initData
+8. **Tests** — pytest for each endpoint, validation rules, auth, phone CRUD
+Business logic spec: `docs/webapp/edit-form.md`
+Rules to update: `project-structure.md` (API endpoints), `database.md` (contact_phones table)
+#### Phase 76: Bot integration (edit button + webhooks)
+Depends on: Phase 75 (API) + Webapp W1–W3 (form ready)
+1. **✏️ button in card** — `WebAppInfo(url=...)` inline button, appears after CALL_ANSWER and with ANSWER result
+2. **CALL_ANSWER webhook handler** — on CALL_ANSWER event update card, show ✏️ button. Parse meta (contact_id, telegram_id) same as CALL_END
+3. **web_app_data handler** — bot receives data after save → re-renders card with updated data
+4. **CALL_END during editing** — store result, show disposition buttons after Mini App closes
+5. **Tests** — mock_server tests for new handlers
+Rules to update: `handlers.md` (Mini App, CALL_ANSWER handler), `project-structure.md` (webapp/ directory)
 Specs to update:
-- `docs/call/trainee/call.md` — CALL_ANSWER state, edit mode flow, CALL_END during edit
+- `docs/call/trainee/call.md` — CALL_ANSWER state, Mini App flow, CALL_END during edit
 - `docs/call/trainee/contact-funnel.md` — edit mode interaction with disposition
+#### Phase 77: Migrate Postgres to local Docker
+Prerequisite: upgrade AWS t3.micro → t3.small (2GB RAM). Then:
+1. **Add Postgres to docker-compose.yml** — `postgres:17` image, named volume for data persistence, healthcheck
+2. **Migrate data** — `pg_dump` from Supabase prod → `pg_restore` into local Postgres. Recreate schemas (`call_bot`, `visa_bot`, `public`), RPC functions, indexes
+3. **Replace Supabase SDK with asyncpg** — rewrite all repositories (contact_repo, manager_repo, girl_repo, passport_repo, etc.) from `.table().select().eq().execute()` to parameterized SQL. ~15 repo files
+4. **Update InfraProvider** — replace `acreate_client(url, key)` with `asyncpg.create_pool(dsn)`. Change DI type from `AsyncClient` to `asyncpg.Pool`
+5. **Update .env** — replace `SUPABASE_URL`/`SUPABASE_KEY` with `DATABASE_URL=postgresql://user:pass@localhost:5432/bots`
+6. **pg_dump backup cron** — daily backup to `/backups/` volume, keep 7 days
+7. **Remove supabase dependency** — delete `supabase` from `pyproject.toml`, remove Supabase CLI usage
+Rules to update: `database.md` (asyncpg patterns), `dependency-injection.md` (Pool instead of AsyncClient), `project-structure.md`
+#### Phase 78: Migrate Redis to local Docker
+1. **Add Redis to docker-compose.yml** — `redis:7-alpine` image, named volume for AOF persistence
+2. **Update .env** — `REDIS_URL=redis://redis:6379/0` (Docker network, not remote)
+3. **Verify FSM storage + call state + webhook store** — all work on local Redis
+4. **Remove remote Redis dependency** — update connection config
+Rules to update: `main.md` (Redis connection)
+#### Phase 79: Telegram webhook (replace polling)
+1. **Add webhook endpoint** — `POST /webhook/telegram` in `api_main.py`, process updates via `dp.feed_webhook_update()`
+2. **Register webhook** — `bot.set_webhook(url)` at startup, `bot.delete_webhook()` at shutdown
+3. **Caddy route** — add `reverse_proxy /webhook/telegram api:8000` alongside existing Unitalk route
+4. **Remove polling** — delete `dp.start_polling()` from `main.py`, bot process no longer needed as separate container (merge into API)
+5. **Fallback** — keep polling mode for dev (`DEBUG=True` → polling, prod → webhook)
+Rules to update: `main.md` (webhook mode), `project-structure.md`
+#### Phase 80: Merge dead-number dispositions into one button
+Currently 2 buttons for dead numbers: `🚫 Номер не существует` + `❌ Неправильный номер`. Девушки путаются — оба в мусор. Merge into one: `🚫 Номер мёртвый` / `🚫 Raqam ishlamaydi`. Covers: не существует, неправильный, не зарегистрирован.
+1. **Replace 2 dispositions with 1** — remove `NOT_EXISTS` + `WRONG_NUMBER` from `Disposition`, add `DEAD_NUMBER = "dead_number"`. Update `NOT_REACHED_DISPOSITIONS`, `TRASH_DISPOSITIONS`
+2. **Template** — replace `btn_not_exists()` + `btn_wrong_number()` with `btn_dead_number()`: `🚫 Номер мёртвый` / `🚫 Raqam ishlamaydi`
+3. **Render** — replace 2 entries in `_NOT_REACHED_BUTTONS` with 1: `(Disposition.DEAD_NUMBER, DispositionTemplates.btn_dead_number)`
+4. **TrashReason** — replace `NOT_EXISTS` + `WRONG_NUMBER` with `DEAD_NUMBER`. Update `move_to_trash` callers
+5. **Backward compat** — old `not_exists`/`wrong_number` values in DB still work for display (add to `_SELECTED_TEXT` as aliases)
+6. **Sheets** — update `_SELECTED_TEXT` and `_SHEETS_POTENTIAL_ICON` if needed
+7. **No DB migration** — disposition stored as text, old values display fine
+Rules to update: `handlers.md` (disposition count 7→6)
+Specs to update: `docs/call/trainee/contact-funnel.md` (merge rows), `docs/call/system/sip-cause-codes.md`
 ### visa_bot
 Completed: V1–V4a. See `docs/plans/` + `PROGRESS.md`.
 #### V4b: Girl duplicates
