@@ -76,8 +76,15 @@ New spec to create:
 6. **Pydantic models** — `ContactEditRequest`, `ContactEditResponse`, `PhoneCreate`, `PhoneUpdate` for request/response
 7. **Error responses** — 422 invalid data, 404 contact not found, 401 invalid initData
 8. **Tests** — pytest for each endpoint, validation rules, auth, phone CRUD
+9. **Update bot code** — `contact_repo.py`: JOIN with `contact_phones` or separate query for phones. `call_service.py`: get primary phone from `contact_phones` for directCall. `contact.py` model: add `phones: list[ContactPhone]`. `render_card.py`: show primary phone + icons. `sheets_report_service.py`: primary phone from new table. `import_service.py`: insert phone into `contact_phones` instead of `contacts.phone`
 Business logic spec: `docs/webapp/edit-form.md`
-Rules to update: `project-structure.md` (API endpoints), `database.md` (contact_phones table)
+Rules to update: `project-structure.md` (API endpoints, contact_phones repo), `database.md` (contact_phones table), `handlers.md` (card shows multiple phones)
+Specs to update:
+- `docs/call/trainee/edit-contact.md` — phones now multiple, add/edit/delete/primary logic
+- `docs/call/trainee/sheets-sync.md` — primary phone from contact_phones table
+- `docs/call/trainee/call.md` — directCall uses primary phone from contact_phones
+New spec to create:
+- `docs/call/system/contact-phones.md` — contact_phones table schema, FK, primary logic, migration from contacts.phone
 #### Phase 76: Bot integration (edit button + webhooks)
 Depends on: Phase 75 (API) + Webapp W1–W3 (form ready)
 1. **✏️ button in card** — `WebAppInfo(url=...)` inline button, appears after CALL_ANSWER and with ANSWER result

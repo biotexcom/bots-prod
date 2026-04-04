@@ -80,7 +80,7 @@ Depends on: Phase 75 (API endpoints ready)
 6. **Tests** — node:test for API client, state transitions
 After W3: Phase 76 (bot integration) connects everything.
 ### W4: Phone management in Mini App
-Depends on: Phase 75 (API must include phone endpoints)
+Depends on: W3 (API client + SDK ready) + Phase 75 (phone endpoints)
 1. **Phone list** — display all phones with country flag, number, ⭐📱💬 icons below main fields
 2. **Add phone** — country code dropdown (🇺🇿 default, 7 countries) + number input (`inputmode="tel"`) + Telegram/WhatsApp toggles + username field
 3. **Edit phone** — tap to expand inline: edit number, toggles, username, "Make primary", "Delete"
