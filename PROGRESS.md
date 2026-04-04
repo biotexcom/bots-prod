@@ -314,3 +314,44 @@ Applied to test (plpqbgemyfpusdkcttjp). Prod pending.
 - Audit: complexity A (2.3 avg), 0 dead code, 0 security, 0 type issues
 - Plan: `docs/plans/2026-04-03-phase73-cause-button-sheets.md`
 - Commits: 6c00db1..e1039bb (7 commits)
+
+## Phase 74: Enum Migration to Russian + Title Case (dc8653e..ec845d0)
+**Date:** 2026-04-04
+**Goal:** Migrate City/BloodType enums from Uzbek to Russian canonical values, convert CesareanCount from StrEnum to integer 0–5, add ru↔uz i18n display functions, tighten model types, normalize names to Title Case.
+### Created Files
+| File | Purpose |
+|------|---------|
+| `docs/call/system/i18n-mapping.md` | Complete ru↔uz mapping table for City (14 regions), BloodType (9 values), CesareanCount (now integer) |
+| `supabase/migrations/20260404104217_enum_russian_migration.sql` | City Uzbek→Russian (28 UPDATEs), BloodType `bilmayman`→`Не знаю`, cesarean_count `text→integer` with USING CASE, names `initcap()` |
+| `db/migrations/call_bot/enum_russian_migration.sql` | Documentation copy |
+| `tests/libs/test_i18n.py` | 9 tests for `_city_display()` + `_blood_type_display()` — Russian/Uzbek modes, None guard, unknown fallback, all 14 cities |
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `libs/i18n.py` | Added `_CITY_UZ` dict (14 entries), `_BLOOD_TYPE_UZ` dict (1 entry), `_city_display(city: str \| None) -> str \| None`, `_blood_type_display(blood_type: str \| None) -> str \| None` |
+| `call_bot/models/enums.py` | City: 14 values Uzbek→Russian. BloodType: `UNKNOWN = "bilmayman"`→`"Не знаю"`. Deleted `CesareanCount` class |
+| `call_bot/models/contact.py` | `city: str` → `City`, `blood_type: str` → `BloodType`, `cesarean_count: CesareanCount` → `int` |
+| `call_bot/models/contact_trash.py` | Same 3 type changes as contact.py |
+| `call_bot/features/trainee/templates/contact_card.py` | city wraps with `_city_display()`, blood_type wraps with `_blood_type_display()` |
+| `call_bot/features/trainee/render_card.py` | cesarean `str(.value)` → `str()` with `is not None` guard |
+| `call_bot/services/sheets_report_service.py` | `_city_display()`, `_blood_type_display()`, int cesarean `is not None` |
+| `call_bot/services/import_service.py` | cesarean moved to `_INT_RANGES(0,5)`. Added `record["name"].title()` |
+| `db/seeds/dev_data.sql` | Uzbek cities→Russian, ALL CAPS→Title Case |
+### How It Works
+**i18n display:** DB stores Russian. `_lang_var` ContextVar selects display language. `_city_display("Ташкент")` → `"Toshkent"` when `lang=uz`, pass-through when `ru`.
+**CesareanCount:** `StrEnum("0","1","2","ko'proq")` → `int 0–5`. Migration: `ALTER COLUMN TYPE integer USING CASE`.
+**Title Case:** DB `initcap(name)` + import `str.title()`. API enforcement in Phase 75.
+### Rules Updated
+| File | Change |
+|------|--------|
+| `.claude/rules/database.md` | Enum values doc + NEVER apply to prod during development |
+| `.claude/rules/project-structure.md` | `libs/i18n.py`: added display functions |
+### Migration
+Applied to test (plpqbgemyfpusdkcttjp). Prod at merge master→main.
+### Test Results
+- 1529 passed, 0 failed
+- New: 9 i18n display tests, 1 Title Case import test
+- Updated: 15 test files
+- Ruff clean, mypy clean
+- Plan: `docs/plans/2026-04-04-phase74-enum-migration.md`
+- Commits: dc8653e..ec845d0 (11 commits)
