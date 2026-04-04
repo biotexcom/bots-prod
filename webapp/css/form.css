@@ -130,3 +130,7 @@
   opacity: 0.5;
   pointer-events: none;
 }
+
+.field-input.invalid {
+  color: var(--destructive);
+}

@@ -8,7 +8,7 @@ import { el } from "../../utils/dom.js";
  * @param {string} name — field key (e.g. "name", "age")
  * @param {string | number | null} value — initial value
  * @param {{ inputmode?: string, enterkeyhint?: string }} [opts]
- * @returns {{ el: HTMLElement, destroy: () => void, input: HTMLInputElement }}
+ * @returns {{ el: HTMLElement, destroy: () => void, input: HTMLInputElement, showError: (msg: string) => void, clearError: () => void }}
  */
 export function createField(name, value, opts = {}) {
   const controller = new AbortController();
@@ -51,9 +51,26 @@ export function createField(name, value, opts = {}) {
   wrapper.appendChild(row);
   wrapper.appendChild(errorEl);
 
+  /** @param {string} msg */
+  function showError(msg) {
+    errorEl.textContent = msg;
+    errorEl.hidden = false;
+    input.setAttribute("aria-invalid", "true");
+    input.classList.add("invalid");
+  }
+
+  function clearError() {
+    errorEl.textContent = "";
+    errorEl.hidden = true;
+    input.removeAttribute("aria-invalid");
+    input.classList.remove("invalid");
+  }
+
   return {
     el: wrapper,
     input,
+    showError,
+    clearError,
     destroy() {
       controller.abort();
     },
