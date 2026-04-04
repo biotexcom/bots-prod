@@ -45,11 +45,13 @@ webapp/
 │   ├── config.js                # API_URL, IS_DEV detection
 │   ├── mock.js                  # Hardcoded mock contact data for W1
 │   ├── i18n.js                  # Bilingual labels/placeholders/errors (ru/uz), COUNTRY_CODES
+│   ├── validation.js            # Pure validation rules (name, age, height, weight) + toTitleCase
+│   ├── form-tracker.js          # Dirty tracking — compares current vs initial values
 │   ├── ui/
 │   │   ├── screens/
-│   │   │   └── edit.js          # Edit form screen (8 fields + phone list + sheet)
+│   │   │   └── edit.js          # Edit form screen (8 fields + phone list + sheet + validation + dirty tracking)
 │   │   └── components/
-│   │       ├── field.js         # Text input field (label + input + error slot)
+│   │       ├── field.js         # Text input field (label + input + error slot + showError/clearError)
 │   │       ├── select-field.js  # Native <select> wrapper (label + select + chevron)
 │   │       ├── phone-list.js    # Phone list section (rows + add button + event delegation)
 │   │       ├── phone-sheet.js   # Bottom sheet for phone edit/add (toggles + country select)
@@ -65,5 +67,7 @@ webapp/
 ├── assets/                      # Icons, images (future: Telegram/WhatsApp SVGs)
 └── tests/                       # Unit tests (node:test)
     ├── mock.test.js             # Mock data structure validation
-    └── i18n.test.js             # i18n labels, cities, blood types, errors coverage
+    ├── i18n.test.js             # i18n labels, cities, blood types, errors coverage
+    ├── validation.test.js       # Validation rules: name, numeric, validateAll, toTitleCase
+    └── form-state.test.js       # Dirty tracking: isDirty, getChanges
 ```
