@@ -10,14 +10,30 @@ from call_bot.errors import ContactNotFoundError
 from call_bot.models.call_state import ContactState
 from call_bot.models.card_data import CardData
 from call_bot.models.contact import Contact
+from call_bot.models.contact_phone import ContactPhone, primary_phone
 from call_bot.models.enums import CallError
 
+_NOW = datetime.now(UTC)
 
-def _make_contact(contact_id: int = 42, phone: str = "+79001234567") -> Contact:
-    now = datetime.now(UTC)
+
+def _make_contact(contact_id: int = 42) -> Contact:
     return Contact.model_validate(
-        {"id": contact_id, "phone": phone, "created_at": now, "updated_at": now},
+        {"id": contact_id, "created_at": _NOW, "updated_at": _NOW},
     )
+
+
+def _make_phones(
+    phone: str = "+79001234567", contact_id: int = 42
+) -> list[ContactPhone]:
+    return [
+        ContactPhone(
+            id=1,
+            contact_id=contact_id,
+            phone=phone,
+            is_primary=True,
+            created_at=_NOW,
+        ),
+    ]
 
 
 def _make_card_data(
@@ -25,9 +41,10 @@ def _make_card_data(
     phone: str = "+79001234567",
     msg_id: int = 999,
 ) -> CardData:
-    contact = _make_contact(contact_id=contact_id, phone=phone)
+    contact = _make_contact(contact_id=contact_id)
     state = ContactState()
-    return CardData(contact=contact, call_state=state, msg_id=msg_id)
+    phones = _make_phones(phone=phone, contact_id=contact_id)
+    return CardData(contact=contact, call_state=state, msg_id=msg_id, phones=phones)
 
 
 class TestOnCallThinHandler:
@@ -52,7 +69,7 @@ class TestOnCallThinHandler:
         new_state = await contact_caller.call(
             telegram_id,
             contact_id,
-            data.contact.phone,
+            primary_phone(data.phones),
         )
 
         contact_caller.call.assert_awaited_once_with(
@@ -82,15 +99,15 @@ class TestOnCallThinHandler:
         new_state = await contact_caller.call(
             telegram_id,
             contact_id,
-            data.contact.phone,
+            primary_phone(data.phones),
         )
 
         expected_data = replace(data, call_state=new_state)
         assert expected_data.call_state.before_call_error == CallError.SIP_NOT_FOUND
         assert new_state.started_at is None  # triggers plain answer
 
-    async def test_passes_phone_from_contact(self) -> None:
-        """Handler extracts phone from card_data.contact.phone."""
+    async def test_passes_phone_from_phones(self) -> None:
+        """Handler extracts phone from primary_phone(data.phones)."""
         telegram_id = 100
         contact_id = 42
         phone = "+998901234567"
@@ -103,7 +120,7 @@ class TestOnCallThinHandler:
         contact_caller.call.return_value = ContactState(started_at=1.0, phone=phone)
 
         data = await card_fetcher.get_card_data(telegram_id, contact_id)
-        await contact_caller.call(telegram_id, contact_id, data.contact.phone)
+        await contact_caller.call(telegram_id, contact_id, primary_phone(data.phones))
 
         contact_caller.call.assert_awaited_once_with(telegram_id, contact_id, phone)
 

@@ -241,7 +241,10 @@ class TestUpdateFields:
         self, repo: ContactRepository, supabase: AsyncClient, cleanup_db: None
     ) -> None:
         contact = await create_test_contact(supabase, name="Old", age=20)
-        await repo.update_fields(contact.id, {"name": "New", "age": 30, "city": "Ташкент"})
+        await repo.update_fields(
+            contact.id,
+            {"name": "New", "age": 30, "city": "Ташкент"},
+        )
         updated = await repo.get_by_id(contact.id)
         assert updated.name == "New"
         assert updated.age == 30

@@ -13,7 +13,6 @@ class ContactTrash(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     id: int
-    phone: str
     name: str | None = None
     city: City | None = None
     age: int | None = None

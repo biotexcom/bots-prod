@@ -14,7 +14,6 @@ def _make_contact(**overrides: object) -> Contact:
     """Create a Contact with sensible defaults. Override any field."""
     defaults: dict[str, object] = {
         "id": 1,
-        "phone": "+79001234567",
         "name": None,
         "city": None,
         "age": None,
@@ -32,10 +31,9 @@ def _make_contact(**overrides: object) -> Contact:
 
 class TestContactCreation:
     def test_minimal_fields(self) -> None:
-        """Contact requires only id, phone, created_at, updated_at."""
+        """Contact requires only id, created_at, updated_at."""
         contact = _make_contact()
         assert contact.id == 1
-        assert contact.phone == "+79001234567"
         assert contact.created_at == _NOW
         assert contact.updated_at == _NOW
 
@@ -101,7 +99,7 @@ class TestContactFrozen:
         """Frozen model rejects field assignment."""
         contact = _make_contact()
         with pytest.raises(ValidationError):
-            contact.phone = "+70000000000"
+            contact.id = 999
 
     def test_cannot_modify_optional_field(self) -> None:
         """Frozen model rejects optional field assignment too."""
@@ -112,9 +110,9 @@ class TestContactFrozen:
 
 class TestContactValidation:
     def test_missing_required_field_raises(self) -> None:
-        """Missing phone raises ValidationError."""
+        """Missing id raises ValidationError."""
         with pytest.raises(ValidationError):
-            Contact.model_validate({"id": 1, "created_at": _NOW, "updated_at": _NOW})
+            Contact.model_validate({"created_at": _NOW, "updated_at": _NOW})
 
     def test_wrong_type_raises(self) -> None:
         """Wrong type for id raises ValidationError."""

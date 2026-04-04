@@ -139,7 +139,9 @@ class MockHolder:
     ) -> None:
         """Configure card_fetcher to return CardData with tracked msg_id."""
         state = call_state or ContactState()
-        card_phones = phones if phones is not None else _make_phones(contact_id=contact.id)
+        card_phones = (
+            phones if phones is not None else _make_phones(contact_id=contact.id)
+        )
 
         async def _get_card_data(_tid: int, _cid: int) -> CardData:
             return CardData(

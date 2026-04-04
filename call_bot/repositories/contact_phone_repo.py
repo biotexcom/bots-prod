@@ -74,7 +74,7 @@ class ContactPhoneRepository:
         if not phones:
             return set()
         result: set[str] = set()
-        for chunk in batched(phones, 500):
+        for chunk in batched(phones, 500, strict=False):
             result |= await self._get_existing_phones_chunk(list(chunk))
         logger.debug("phones_checked", requested=len(phones), existing=len(result))
         return result
@@ -89,7 +89,7 @@ class ContactPhoneRepository:
         if not rows:
             return 0
         total = 0
-        for chunk in batched(rows, 500):
+        for chunk in batched(rows, 500, strict=False):
             total += await self._insert_phones_chunk(list(chunk))
         logger.debug("phones_bulk_inserted", count=total)
         return total

@@ -3,8 +3,8 @@
 from dishka import make_async_container
 
 from call_bot.providers import get_all_providers
-from call_bot.repositories.contact_repo import ContactRepository
 from call_bot.repositories.contact_phone_repo import ContactPhoneRepository
+from call_bot.repositories.contact_repo import ContactRepository
 from call_bot.repositories.protocols import (
     ContactBatchReader,
     ContactBulkWriter,

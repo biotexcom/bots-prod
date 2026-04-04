@@ -267,7 +267,10 @@ def _csv_bytes(lines: list[str], encoding: str = "utf-8") -> bytes:
 
 
 def _make_service() -> tuple[ImportService, AsyncMock, AsyncMock, AsyncMock]:
-    """Create ImportService with mocked deps. Returns (service, phone_checker, writer, phone_writer)."""
+    """Create ImportService with mocked deps.
+
+    Returns (service, phone_checker, writer, phone_writer).
+    """
     phone_checker = AsyncMock()
     writer = AsyncMock()
     phone_writer = AsyncMock()
@@ -303,7 +306,7 @@ class TestImportService:
         assert phone_rows[1]["contact_id"] == 2
 
     async def test_contact_rows_exclude_phone_field(self) -> None:
-        service, phone_checker, writer, phone_writer = _make_service()
+        service, phone_checker, writer, _phone_writer = _make_service()
         phone_checker.get_existing_phones.return_value = set()
         writer.bulk_insert.return_value = [10]
 
@@ -356,7 +359,7 @@ class TestImportService:
         phone_writer.bulk_insert_phones.assert_not_awaited()
 
     async def test_windows_1251_encoding(self) -> None:
-        service, phone_checker, writer, phone_writer = _make_service()
+        service, phone_checker, writer, _phone_writer = _make_service()
         phone_checker.get_existing_phones.return_value = set()
         writer.bulk_insert.return_value = [1]
 
@@ -369,7 +372,7 @@ class TestImportService:
         assert result.imported == 1
 
     async def test_semicolon_delimiter(self) -> None:
-        service, phone_checker, writer, phone_writer = _make_service()
+        service, phone_checker, writer, _phone_writer = _make_service()
         phone_checker.get_existing_phones.return_value = set()
         writer.bulk_insert.return_value = [1]
 
@@ -379,7 +382,7 @@ class TestImportService:
         assert result.imported == 1
 
     async def test_fail_fast_raises_not_collects(self) -> None:
-        service, phone_checker, writer, phone_writer = _make_service()
+        service, _phone_checker, writer, phone_writer = _make_service()
 
         content = _csv_bytes(["phone,age", "+998901234567,abc"])
         with pytest.raises(ImportValidationError, match="age"):

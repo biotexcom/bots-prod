@@ -1,6 +1,9 @@
 """Contact card rendering -- pure presentation functions."""
 
+from __future__ import annotations
+
 from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 import structlog
 from aiogram import Bot
@@ -18,6 +21,9 @@ from call_bot.models.contact import Contact
 from call_bot.models.enums import SYSTEM_ERRORS, CallError, CallResult, Disposition
 from call_bot.models.render_flags import CardFlags
 from call_bot.repositories.redis_session import RedisTraineeSession
+
+if TYPE_CHECKING:
+    from call_bot.models.contact_phone import ContactPhone
 
 logger = structlog.get_logger(__name__)
 
@@ -50,10 +56,11 @@ def format_card_text(
     contact: Contact,
     call_state: ContactState,
     disposition: Disposition | None = None,
+    *,
+    phones: list[ContactPhone] | None = None,
 ) -> tuple[str, CardFlags]:
     """Build card text and UI flags from contact + call state."""
     card_text = ContactCardTemplates.contact_card(
-        phone=contact.phone,
         name=contact.name,
         city=contact.city,
         age=contact.age,
@@ -64,6 +71,7 @@ def format_card_text(
             str(contact.cesarean_count) if contact.cesarean_count is not None else None
         ),
         blood_type=contact.blood_type,
+        phones=phones,
     )
 
     # DONE states (result is set)
@@ -257,7 +265,8 @@ async def render_card(
         return
 
     text, flags = format_card_text(
-        data.contact, data.call_state, data.contact.disposition
+        data.contact, data.call_state, data.contact.disposition,
+        phones=data.phones,
     )
 
     parts = [text]

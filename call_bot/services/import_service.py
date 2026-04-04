@@ -298,7 +298,23 @@ class ImportService:
                 }
                 for cid, phone in zip(inserted_ids, phones_by_index, strict=True)
             ]
-            await self._phone_writer.bulk_insert_phones(phone_rows)
+            try:
+                phone_count = await self._phone_writer.bulk_insert_phones(
+                    phone_rows,
+                )
+            except Exception:
+                logger.exception(
+                    "phone_insert_failed_orphan_contacts",
+                    orphan_contact_ids=inserted_ids,
+                    phone_count=len(phone_rows),
+                )
+                raise
+            if phone_count != len(phone_rows):
+                logger.error(
+                    "phone_insert_count_mismatch",
+                    expected=len(phone_rows),
+                    actual=phone_count,
+                )
 
         logger.info(
             "csv_imported",

@@ -180,7 +180,7 @@ class ContactRepository:
         if not rows:
             return []
         ids: list[int] = []
-        for chunk in batched(rows, 500):
+        for chunk in batched(rows, 500, strict=False):
             ids.extend(await self._insert_chunk(list(chunk)))
         logger.debug("contacts_inserted", count=len(ids))
         return ids
@@ -258,7 +258,11 @@ class ContactRepository:
     async def update_fields(self, contact_id: int, fields: dict[str, object]) -> None:
         """Update specific fields on a contact. Used by webapp form."""
         await self._table().update(fields).eq("id", contact_id).execute()
-        logger.debug("contact_fields_updated", contact_id=contact_id, fields=list(fields.keys()))
+        logger.debug(
+            "contact_fields_updated",
+            contact_id=contact_id,
+            fields=list(fields.keys()),
+        )
 
     @_RETRY
     async def delete_all(self) -> None:

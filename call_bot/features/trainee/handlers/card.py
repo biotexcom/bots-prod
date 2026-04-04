@@ -10,6 +10,7 @@ from call_bot.errors import ContactNotFoundError
 from call_bot.features.trainee.callbacks import TraineeAction
 from call_bot.features.trainee.render_card import render_card
 from call_bot.features.trainee.templates import ContactCardTemplates
+from call_bot.models.contact_phone import primary_phone
 from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.protocols import (
     CallHistoryRefresher,
@@ -66,7 +67,7 @@ def create_card_router() -> Router:
         new_state = await contact_caller.call(
             telegram_id,
             contact_id,
-            data.contact.phone,
+            primary_phone(data.phones),
         )
 
         await render_card(

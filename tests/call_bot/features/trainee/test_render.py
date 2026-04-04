@@ -20,6 +20,7 @@ from call_bot.features.trainee.render_card import (
 )
 from call_bot.models.call_state import ContactState
 from call_bot.models.contact import Contact
+from call_bot.models.contact_phone import ContactPhone
 from call_bot.models.enums import (
     ANSWER_DISPOSITIONS,
     CallError,
@@ -33,7 +34,6 @@ _NOW = datetime.now(tz=UTC)
 
 def _make_contact(
     *,
-    phone: str = "+79001234567",
     name: str | None = None,
     city: str | None = None,
     age: int | None = None,
@@ -45,7 +45,6 @@ def _make_contact(
 ) -> Contact:
     return Contact(
         id=1,
-        phone=phone,
         name=name,
         city=city,
         age=age,
@@ -57,6 +56,18 @@ def _make_contact(
         created_at=_NOW,
         updated_at=_NOW,
     )
+
+
+def _make_phones(phone: str = "+79001234567") -> list[ContactPhone]:
+    return [
+        ContactPhone(
+            id=1,
+            contact_id=1,
+            phone=phone,
+            is_primary=True,
+            created_at=_NOW,
+        ),
+    ]
 
 
 # --- contact_button_style ---
@@ -117,7 +128,8 @@ class TestContactButtonStyle:
 class TestFormatCardText:
     def test_initial_state_shows_call_button(self) -> None:
         contact = _make_contact(name="Anna")
-        text, flags = format_card_text(contact, ContactState())
+        phones = _make_phones()
+        text, flags = format_card_text(contact, ContactState(), phones=phones)
         assert "+79001234567" in text
         assert "Anna" in text
         assert flags.show_call is True
@@ -380,7 +392,7 @@ class TestFormatCardTextComposite:
         expected_show_call: bool,
     ) -> None:
         state = ContactState(result=result, seconds_talk=0, cause=cause)
-        _, flags = format_card_text(_make_contact(phone="+79991234567"), state)
+        _, flags = format_card_text(_make_contact(), state)
         assert flags.show_call is expected_show_call
         assert flags.show_disposition is False
         assert flags.has_result is True
@@ -403,7 +415,7 @@ class TestFormatCardTextComposite:
     ) -> None:
         """Non-system results show disposition buttons, not call button."""
         state = ContactState(result=result, seconds_talk=0, cause=cause)
-        _, flags = format_card_text(_make_contact(phone="+79991234567"), state)
+        _, flags = format_card_text(_make_contact(), state)
         assert flags.show_disposition is True
         assert flags.show_call is False
         assert flags.has_result is True
@@ -415,12 +427,12 @@ class TestFormatCardTextComposite:
 class TestPreCallErrorShowCall:
     def test_sip_not_found_shows_call_button(self) -> None:
         state = ContactState(before_call_error=CallError.SIP_NOT_FOUND)
-        _, flags = format_card_text(_make_contact(phone="+79991234567"), state)
+        _, flags = format_card_text(_make_contact(), state)
         assert flags.show_call is True
 
     def test_sip_busy_still_shows_call_button(self) -> None:
         state = ContactState(before_call_error=CallError.SIP_BUSY)
-        _, flags = format_card_text(_make_contact(phone="+79991234567"), state)
+        _, flags = format_card_text(_make_contact(), state)
         assert flags.show_call is True
 
 
@@ -450,18 +462,18 @@ class TestBuildCardKeyboardRefresh:
 class TestShowCallChanges:
     def test_nomoney_now_shows_call_button(self) -> None:
         state = ContactState(result=CallResult.NOMONEY, cause=16)
-        _, flags = format_card_text(_make_contact(phone="+79991234567"), state)
+        _, flags = format_card_text(_make_contact(), state)
         assert flags.show_call is True
 
     def test_sip_not_found_now_shows_call_button(self) -> None:
         state = ContactState(before_call_error=CallError.SIP_NOT_FOUND)
-        _, flags = format_card_text(_make_contact(phone="+79991234567"), state)
+        _, flags = format_card_text(_make_contact(), state)
         assert flags.show_call is True
 
     def test_fail_1_shows_disposition_not_call(self) -> None:
         """FAIL/1 is non-system -> shows disposition buttons, not call button."""
         state = ContactState(result=CallResult.FAIL, cause=1)
-        _, flags = format_card_text(_make_contact(phone="+79991234567"), state)
+        _, flags = format_card_text(_make_contact(), state)
         assert flags.show_call is False
         assert flags.show_disposition is True
 
