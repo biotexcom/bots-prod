@@ -3,6 +3,7 @@
 from typing import Any, Protocol, runtime_checkable
 
 from call_bot.models.contact import Contact
+from call_bot.models.contact_phone import ContactPhone
 
 __all__ = [
     "ContactAssignmentFetcher",
@@ -13,7 +14,10 @@ __all__ = [
     "ContactByIdReader",
     "ContactCallMarker",
     "ContactDispositionWriter",
+    "ContactFieldUpdater",
     "ContactPhoneChecker",
+    "ContactPhoneReader",
+    "ContactPhoneWriter",
 ]
 
 
@@ -105,3 +109,26 @@ class ContactBulkDeleter(Protocol):
     """DevLoadService — delete all contacts."""
 
     async def delete_all(self) -> None: ...
+
+
+@runtime_checkable
+class ContactFieldUpdater(Protocol):
+    """Webapp form — update basic contact fields."""
+
+    async def update_fields(self, contact_id: int, fields: dict[str, object]) -> None: ...
+
+
+@runtime_checkable
+class ContactPhoneReader(Protocol):
+    """Webapp form — read phones for a contact."""
+
+    async def get_by_contact_id(self, contact_id: int) -> list[ContactPhone]: ...
+
+
+@runtime_checkable
+class ContactPhoneWriter(Protocol):
+    """Webapp form — replace all phones for a contact (atomic)."""
+
+    async def replace_phones(
+        self, contact_id: int, phones: list[dict[str, object]]
+    ) -> list[ContactPhone]: ...
