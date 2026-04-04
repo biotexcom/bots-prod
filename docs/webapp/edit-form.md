@@ -11,6 +11,7 @@ Mini App form for editing contact fields during active calls.
 - Cannot mix: either all Cyrillic or all Latin
 - Max 3 words (space delimiter)
 - Trim spaces on edges
+- Auto Title Case on save: each word capitalized (`мухаббатхон абдурахманова` → `Мухаббатхон Абдурахманова`)
 - Valid: `Мухаббатхон`, `Мухаббатхон Абдурахманова`, `Мухаббатхон Абдурахманова Ботировна`, `Muhabbatxon Abduraxmanova`
 - Invalid: `Мухаббатхон Abduraxmanova` (mixed), `Мухаббатхон А.` (dot), `Му` (< 3), 4+ words
 
