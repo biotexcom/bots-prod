@@ -91,3 +91,46 @@
 - Biome clean (34 files checked, 0 errors)
 - Plan: docs/plans/2026-04-05-webapp-w3-sdk-api-client.md
 - Commits: ec6e339..0d39f83
+
+## W4: Phone Management (2026-04-05)
+**Goal:** Make phone list fully interactive — add, edit, delete, make primary — with validation, dirty tracking, and API integration.
+### Created Files
+| File | Purpose |
+|------|---------|
+| `src/utils/phone.js` | Shared phone helpers: findCountry, formatPhone, assemblePhone, stripDialCode. Extracted from duplicated code in phone-list + phone-sheet. |
+| `src/phone-validation.js` | Pure validation: `validatePhoneNumber(digits, countryCode)` checks required/digits-only/length per country (7 countries). `validateUsername(value)` checks 5-32 chars, `[a-zA-Z0-9_]`. Returns error keys matching `PHONE_ERRORS`. |
+| `src/phone-manager.js` | `createPhoneManager(phones)` — mutable phone array with business rules: max 5, auto-primary first, can't delete primary/only, isDirty via JSON snapshot comparison, getPayload strips IDs. Temp negative IDs for new phones. |
+| `src/ui/components/toggle-row.js` | Extracted from phone-sheet: iOS-style toggle switch with `isChecked()` getter. |
+| `src/ui/screens/edit-phones.js` | Phone section orchestrator: wires manager + list + sheet. Dispatches `change` event (bubbles) on any mutation for dirty tracking. Returns `{ el, isDirty, getPayload, destroy }`. |
+| `tests/phone-validation.test.js` | 17 tests: phone number (required, digits-only, length per country) + username (chars, boundary 5/32). |
+| `tests/phone-manager.test.js` | 23 tests: add (auto-primary, max 5), remove (primary/only guards), canDelete, makePrimary, update, isDirty (add/remove/primary/update + add-then-remove inversion), getPayload (no id). |
+| `tests/phone-utils.test.js` | 8 tests: findCountry, formatPhone, assemblePhone, stripDialCode. |
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `src/i18n.js` | Added `PHONE_ERRORS` export: 6 bilingual messages (phone_required, phone_digits_only, phone_wrong_length, username_invalid_chars, username_too_short, username_too_long). |
+| `src/ui/components/phone-list.js` | Full rewrite: shared phone utils, `rerender(phones)` method, DocumentFragment for batch DOM insertion, single event delegation for rows + add button. |
+| `src/ui/components/phone-sheet.js` | Full rewrite: callbacks (onSave/onStar/onDelete/onAdd/onClose), inline validation with error display, `getValue()` assembles full phone, input filters (digits-only, valid username chars), canDelete/canMakePrimary control button visibility, `inputmode="numeric"`, `enterkeyhint`, `aria-describedby`. |
+| `src/ui/screens/edit.js` | Replaced inline phone orchestration with `createPhoneSection()`. `isDirty()` includes `phoneSection.isDirty()`. `getFormData()` includes `phones: phoneSection.getPayload()`. Reduced from 301 to 237 lines. |
+| `app.js` | Removed `phonesPayload` passthrough — `getFormData()` now returns phones. Reduced from 217 to 206 lines. |
+| `css/phone.css` | Added `.sheet-error` style for inline validation errors. |
+| `.claude/rules/webapp.md` | Updated project structure with all W4 files. |
+### How It Works
+1. `edit.js` creates `phoneSection = createPhoneSection(data.phones)` which internally wires phone-manager + phone-list + phone-sheet
+2. User taps phone row → sheet opens in edit mode (prefilled). Overlay close validates → saves changes. Star button → make primary. Delete → remove.
+3. User taps "Add" → sheet opens empty. Add button validates → adds phone (auto-primary if first). Cancel → close.
+4. After any phone mutation: manager updates state → phone-list re-renders via DocumentFragment → `change` event dispatched (bubbles to app.js checkDirty) → MainButton shows
+5. On submit: `getFormData()` returns `{ ...fields, phones: manager.getPayload() }` — phones without IDs, ready for API
+6. Validation: digits-only + length per country code (frontend). `phonenumbers` library (backend). Username: 5-32 chars, `[a-zA-Z0-9_]`
+### Audit Findings Fixed
+- `inputmode="numeric"` on phone input (was `"tel"` showing non-digit keys)
+- `enterkeyhint="next"/"done"` on sheet inputs
+- `aria-describedby` linking inputs to error elements
+- DocumentFragment for batch DOM insertion in phone-list rerender
+- Defensive copy in `getPhones()` (prevents external mutation)
+- isDirty add+remove inversion test (state returns to original)
+### Test Results
+- 121 tests passing (48 new + 73 existing)
+- Biome clean (42 files checked, 1 pre-existing CSS warning)
+- Plan: docs/plans/2026-04-05-webapp-w4-phone-management.md
+- Commits: 03d46db..7564104
