@@ -17,12 +17,33 @@ describe("findCountry", () => {
 });
 
 describe("formatPhone", () => {
-  it("formats UZ number", () => {
-    assert.equal(formatPhone("+998901234567"), "+998 90 123 45 67");
+  it("formats UZ number with country code", () => {
+    assert.equal(formatPhone("+998901234567", "UZ"), "+998 90 123-45-67");
   });
 
-  it("returns short numbers unchanged", () => {
-    assert.equal(formatPhone("+998"), "+998");
+  it("formats RU number", () => {
+    assert.equal(formatPhone("+79991234567", "RU"), "+7 999 123-45-67");
+  });
+
+  it("formats UA number", () => {
+    assert.equal(formatPhone("+380939876543", "UA"), "+380 93 987-65-43");
+  });
+
+  it("formats KG number", () => {
+    assert.equal(formatPhone("+996700123456", "KG"), "+996 700 123-456");
+  });
+
+  it("formats MD number", () => {
+    assert.equal(formatPhone("+37369123456", "MD"), "+373 69 123-456");
+  });
+
+  it("returns dial code for short numbers", () => {
+    assert.equal(formatPhone("+998", "UZ"), "+998");
+  });
+
+  it("fallback without country code", () => {
+    const result = formatPhone("+998901234567");
+    assert.ok(result.includes("+998"));
   });
 });
 

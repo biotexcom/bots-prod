@@ -357,9 +357,9 @@ body {
 
 /* Cell chevron */
 .ios-cell__chevron {
-  width: 7px;
-  height: 12px;
-  margin-left: 6px;
+  width: 8px;
+  height: 13px;
+  margin-left: 8px;
   flex-shrink: 0;
   background: var(--ios-chevron) no-repeat center;
   background-size: contain;

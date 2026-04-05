@@ -256,9 +256,7 @@ export function createEditScreen(data, options) {
     const fragment = document.createDocumentFragment();
 
     for (const phone of phones) {
-      const country = findCountry(phone.country_code);
-      const star = phone.is_primary ? "\u2B50 " : "";
-      const label = `${star}${country.flag} ${formatPhone(phone.phone)}`;
+      const label = formatPhone(phone.phone, phone.country_code);
 
       const row = createCell({
         label,
@@ -269,22 +267,28 @@ export function createEditScreen(data, options) {
         },
       });
 
-      // Insert T/W badges before chevron
-      if (phone.has_telegram || phone.has_whatsapp) {
-        const badgesContainer = document.createElement("span");
-        badgesContainer.className = "ios-badges";
-        if (phone.has_telegram) {
-          const tb = document.createElement("span");
-          tb.className = "ios-badge ios-badge--telegram";
-          tb.textContent = "T";
-          badgesContainer.appendChild(tb);
-        }
-        if (phone.has_whatsapp) {
-          const wb = document.createElement("span");
-          wb.className = "ios-badge ios-badge--whatsapp";
-          wb.textContent = "W";
-          badgesContainer.appendChild(wb);
-        }
+      // Insert star + T/W badges before chevron
+      const badgesContainer = document.createElement("span");
+      badgesContainer.className = "ios-badges";
+      if (phone.is_primary) {
+        const star = document.createElement("span");
+        star.textContent = "\u2B50";
+        star.style.fontSize = "14px";
+        badgesContainer.appendChild(star);
+      }
+      if (phone.has_telegram) {
+        const tb = document.createElement("span");
+        tb.className = "ios-badge ios-badge--telegram";
+        tb.textContent = "T";
+        badgesContainer.appendChild(tb);
+      }
+      if (phone.has_whatsapp) {
+        const wb = document.createElement("span");
+        wb.className = "ios-badge ios-badge--whatsapp";
+        wb.textContent = "W";
+        badgesContainer.appendChild(wb);
+      }
+      if (badgesContainer.children.length > 0) {
         // Insert before chevron (last child)
         const chevron = row.el.querySelector(".ios-cell__chevron");
         if (chevron) {
