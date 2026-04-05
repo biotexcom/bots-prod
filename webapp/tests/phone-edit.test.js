@@ -236,8 +236,8 @@ describe("pushPhoneEdit edit mode", () => {
     // Phone input should have digits
     const input = findByClass(lastScreenEl, "ios-cell__input");
     assert.ok(input, "Should have phone input");
-    // stripDialCode("+998901234567", "UZ") = "901234567"
-    assert.equal(input.value, "901234567");
+    // stripDialCode("+998901234567", "UZ") = "901234567", formatted: "90 123-45-67"
+    assert.equal(input.value, "90 123-45-67");
   });
 
   it("shows Make Primary button when canMakePrimary", () => {

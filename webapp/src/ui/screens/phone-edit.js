@@ -1,7 +1,7 @@
 // @ts-check
 import { COUNTRY_CODES, getLang, PHONE_ERRORS, t } from "../../i18n.js";
 import { validatePhoneNumber, validateUsername } from "../../phone-validation.js";
-import { assemblePhone, findCountry, getPhonePlaceholder, stripDialCode } from "../../utils/phone.js";
+import { applyPhoneMask, assemblePhone, findCountry, stripDialCode } from "../../utils/phone.js";
 import { createCell } from "../components/ios-cell.js";
 import { createInputCell } from "../components/ios-input-cell.js";
 import { createNavbar } from "../components/ios-navbar.js";
@@ -65,11 +65,25 @@ export function pushPhoneEdit(nav, options) {
       label: t("Номер", "Raqam"),
       name: "phone",
       value: initialDigits,
-      placeholder: getPhonePlaceholder(currentCountry),
+      placeholder: t("обязательно", "majburiy"),
       inputmode: "tel",
       enterkeyhint: "done",
     });
     components.push(phoneInput);
+
+    // Auto-format phone digits with mask (90 123-45-67)
+    phoneInput.input.addEventListener("input", () => {
+      const raw = phoneInput.input.value.replace(/\D/g, "");
+      const formatted = applyPhoneMask(raw, currentCountry);
+      if (formatted !== phoneInput.input.value) {
+        phoneInput.input.value = formatted;
+      }
+    });
+
+    // Format initial value if editing
+    if (initialDigits) {
+      phoneInput.input.value = applyPhoneMask(initialDigits, currentCountry);
+    }
 
     phoneSection.section.appendChild(countryCell.el);
     phoneSection.section.appendChild(phoneInput.el);
@@ -185,14 +199,16 @@ export function pushPhoneEdit(nav, options) {
           currentCountry = value;
           const c = findCountry(value);
           countryCell.setValue(`${c.flag} ${c.dial}`);
-          phoneInput.input.placeholder = getPhonePlaceholder(value);
+          // Re-format existing digits with new country mask
+          const raw = phoneInput.input.value.replace(/\D/g, "");
+          if (raw) phoneInput.input.value = applyPhoneMask(raw, value);
         },
       });
     }
 
     function onDone() {
-      // Validate phone number
-      const digits = phoneInput.input.value.trim();
+      // Validate phone number (strip formatting)
+      const digits = phoneInput.input.value.replace(/\D/g, "");
       const phoneError = validatePhoneNumber(digits, currentCountry);
       if (phoneError) {
         phoneSection.showError(PHONE_ERRORS[phoneError]?.[lang] ?? phoneError);
@@ -246,7 +262,7 @@ export function pushPhoneEdit(nav, options) {
 
     function onMakePrimary() {
       const digits =
-        phoneInput.input.value.trim() ||
+        phoneInput.input.value.replace(/\D/g, "") ||
         stripDialCode(/** @type {string} */ (phone?.phone), currentCountry);
       const fullPhone = assemblePhone(currentCountry, digits);
       options.onSave({

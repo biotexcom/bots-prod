@@ -66,6 +66,28 @@ export function formatPhone(phone, countryCode) {
 }
 
 /**
+ * Apply phone mask to digits as user types (e.g. "901234567" → "90 123-45-67").
+ * @param {string} digits — raw digits only
+ * @param {string} countryCode
+ * @returns {string}
+ */
+export function applyPhoneMask(digits, countryCode) {
+  const clean = digits.replace(/\D/g, "");
+  if (!clean) return "";
+  const mask = FORMAT_MASKS[countryCode] ?? [2, 3, 2, 2];
+  const parts = [];
+  let pos = 0;
+  for (const len of mask) {
+    if (pos >= clean.length) break;
+    parts.push(clean.slice(pos, pos + len));
+    pos += len;
+  }
+  if (pos < clean.length) parts.push(clean.slice(pos));
+  const [first, ...rest] = parts;
+  return rest.length > 0 ? `${first} ${rest.join("-")}` : first;
+}
+
+/**
  * Get phone placeholder mask for a country (e.g. "XX XXX-XX-XX").
  * @param {string} countryCode
  * @returns {string}
