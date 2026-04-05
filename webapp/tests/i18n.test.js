@@ -3,7 +3,16 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { BLOOD_TYPES, CITIES_RU, CITIES_UZ, ERRORS, LABELS, PLACEHOLDERS, TEXTS, t } from "../src/i18n.js";
+import {
+  BLOOD_TYPES,
+  CITIES_RU,
+  CITIES_UZ,
+  ERRORS,
+  LABELS,
+  PLACEHOLDERS,
+  TEXTS,
+  t,
+} from "../src/i18n.js";
 
 describe("i18n", () => {
   it("t() returns ru by default", () => {
