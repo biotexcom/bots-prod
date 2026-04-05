@@ -37,19 +37,24 @@ Update when adding new files.
 ```
 webapp/
 ├── index.html                   # Entry point — loads SDK + app.js as ESM module
-├── app.js                       # Boot: tg.ready(), expand(), initLang(), mount edit screen
+├── app.js                       # Boot: tg lifecycle, parse contact_id, API fetch or mock fallback, mount form, wire MainButton/BackButton
 ├── biome.json                   # Biome 2.4.10 linter + formatter config
 ├── jsconfig.json                # JSDoc type checking (checkJs + strict)
 ├── PROGRESS.md                  # Webapp progress (separate from call-bot)
 ├── src/
 │   ├── config.js                # API_URL, IS_DEV detection
-│   ├── mock.js                  # Hardcoded mock contact data for W1
-│   ├── i18n.js                  # Bilingual labels/placeholders/errors (ru/uz), COUNTRY_CODES
+│   ├── mock.js                  # Hardcoded mock contact data for dev mode
+│   ├── i18n.js                  # Bilingual labels/placeholders/errors (ru/uz), COUNTRY_CODES, TEXTS (W3 screen texts)
 │   ├── validation.js            # Pure validation rules (name, age, height, weight) + toTitleCase
 │   ├── form-tracker.js          # Dirty tracking — compares current vs initial values
+│   ├── api/
+│   │   ├── client.js            # apiCall(path, opts) — fetch + Authorization tma header, 10s timeout, ApiError class
+│   │   └── form.js              # getForm(id), updateForm(id, data) — typed API calls to /form/{id}
 │   ├── ui/
 │   │   ├── screens/
-│   │   │   └── edit.js          # Edit form screen (8 fields + phone list + sheet + validation + dirty tracking)
+│   │   │   ├── edit.js          # Edit form screen (8 fields + phone list + sheet + validation + dirty tracking)
+│   │   │   ├── load-error.js    # Load error screen (⚠️ icon + message + retry button)
+│   │   │   └── success-overlay.js # Success overlay (green ✓ + text → 0.5s → close)
 │   │   └── components/
 │   │       ├── field.js         # Text input field (label + input + error slot + showError/clearError)
 │   │       ├── select-field.js  # Native <select> wrapper (label + select + chevron)
@@ -61,13 +66,18 @@ webapp/
 │       └── dom.js               # el(tag, className, text) helper
 ├── css/
 │   ├── base.css                 # Reset, Telegram theme vars, spacing system, typography
-│   ├── form.css                 # iOS-style grouped sections, field rows, select chevron
+│   ├── form.css                 # iOS-style grouped sections, field rows, select chevron, form-disabled
 │   ├── phone.css                # Phone list, bottom sheet, toggles, username field
-│   └── skeleton.css             # Shimmer @keyframes animation
+│   ├── skeleton.css             # Shimmer @keyframes animation
+│   └── states.css               # Load-error + success-overlay screen styles
 ├── assets/                      # Icons, images (future: Telegram/WhatsApp SVGs)
 └── tests/                       # Unit tests (node:test)
     ├── mock.test.js             # Mock data structure validation
-    ├── i18n.test.js             # i18n labels, cities, blood types, errors coverage
+    ├── i18n.test.js             # i18n labels, cities, blood types, errors, TEXTS coverage
     ├── validation.test.js       # Validation rules: name, numeric, validateAll, toTitleCase
-    └── form-state.test.js       # Dirty tracking: isDirty, getChanges
+    ├── form-state.test.js       # Dirty tracking: isDirty, getChanges
+    ├── api-client.test.js       # apiCall: auth header, error handling, timeout
+    ├── api-form.test.js         # getForm/updateForm: URL, method, body
+    ├── load-error.test.js       # Load-error screen: structure, retry callback
+    └── success-overlay.test.js  # Success overlay: structure, timer, destroy
 ```
