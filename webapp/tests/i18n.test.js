@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { BLOOD_TYPES, CITIES_RU, CITIES_UZ, ERRORS, LABELS, PLACEHOLDERS, t } from "../src/i18n.js";
+import { BLOOD_TYPES, CITIES_RU, CITIES_UZ, ERRORS, LABELS, PLACEHOLDERS, TEXTS, t } from "../src/i18n.js";
 
 describe("i18n", () => {
   it("t() returns ru by default", () => {
@@ -62,6 +62,24 @@ describe("i18n", () => {
       assert.ok(key in ERRORS, `missing error: ${key}`);
       assert.ok(ERRORS[key].ru, `missing ru error for: ${key}`);
       assert.ok(ERRORS[key].uz, `missing uz error for: ${key}`);
+    }
+  });
+});
+
+describe("TEXTS — W3 screen texts", () => {
+  it("has all required keys", () => {
+    const keys = ["main_button", "load_error", "retry", "save_error", "success"];
+    for (const key of keys) {
+      assert.ok(key in TEXTS, `missing TEXTS.${key}`);
+      assert.ok("ru" in TEXTS[key], `missing TEXTS.${key}.ru`);
+      assert.ok("uz" in TEXTS[key], `missing TEXTS.${key}.uz`);
+    }
+  });
+
+  it("all values are non-empty strings", () => {
+    for (const [key, langs] of Object.entries(TEXTS)) {
+      assert.ok(langs.ru.length > 0, `empty TEXTS.${key}.ru`);
+      assert.ok(langs.uz.length > 0, `empty TEXTS.${key}.uz`);
     }
   });
 });

@@ -129,3 +129,18 @@ export const COUNTRY_CODES = [
   { code: "TR", dial: "+90", flag: "🇹🇷" },
   { code: "KG", dial: "+996", flag: "🇰🇬" },
 ];
+
+/** Screen-level texts (W3). */
+export const TEXTS = {
+  main_button: { ru: "Обновить", uz: "Yangilash" },
+  load_error: {
+    ru: "Не удалось загрузить, попробуйте ещё раз",
+    uz: "Yuklab bo'lmadi, qayta urinib ko'ring",
+  },
+  retry: { ru: "Повторить", uz: "Qayta urinish" },
+  save_error: {
+    ru: "Не удалось сохранить, попробуйте ещё раз",
+    uz: "Saqlab bo'lmadi, qayta urinib ko'ring",
+  },
+  success: { ru: "Сохранено", uz: "Saqlandi" },
+};
