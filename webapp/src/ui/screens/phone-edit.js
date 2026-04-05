@@ -1,0 +1,259 @@
+// @ts-check
+import { COUNTRY_CODES, getLang, PHONE_ERRORS, t } from "../../i18n.js";
+import { validatePhoneNumber, validateUsername } from "../../phone-validation.js";
+import { assemblePhone, findCountry, stripDialCode } from "../../utils/phone.js";
+import { createCell } from "../components/ios-cell.js";
+import { createInputCell } from "../components/ios-input-cell.js";
+import { createNavbar } from "../components/ios-navbar.js";
+import { pushPicker } from "../components/ios-picker.js";
+import { createSection } from "../components/ios-section.js";
+import { createToggle } from "../components/ios-toggle.js";
+import { createIcon } from "../icons.js";
+
+/**
+ * @typedef {{ id: number, phone: string, country_code: string, is_primary: boolean, has_telegram: boolean, telegram_username: string | null, has_whatsapp: boolean }} PhoneData
+ */
+
+const tg = globalThis.Telegram?.WebApp;
+
+/**
+ * Push a phone edit/add screen onto the nav stack.
+ * @param {import("../../nav.js").NavStack} nav
+ * @param {{ phone?: PhoneData, mode: "edit" | "add", canDelete?: boolean, canMakePrimary?: boolean, onSave: (data: object) => void, onDelete?: (id: number) => void, onAdd?: (data: object) => void }} options
+ */
+export function pushPhoneEdit(nav, options) {
+  nav.push("phone-edit", (screenEl) => {
+    const { phone, mode, canDelete = false, canMakePrimary = false } = options;
+    const lang = getLang();
+
+    /** @type {Array<{ destroy: () => void }>} */
+    const components = [];
+
+    let currentCountry = phone?.country_code ?? "UZ";
+
+    // --- Navbar ---
+    const title =
+      mode === "edit" ? t("Редактировать", "Tahrirlash") : t("Новый телефон", "Yangi telefon");
+    const navbar = createNavbar({
+      title,
+      leftText: t("Отмена", "Bekor"),
+      rightText: t("Готово", "Tayyor"),
+      onLeft: () => nav.pop(),
+      onRight: onDone,
+    });
+    components.push(navbar);
+    screenEl.appendChild(navbar.el);
+
+    // --- Scroll container ---
+    const scroll = document.createElement("div");
+    scroll.className = "scroll-container";
+
+    // --- Section: Country + Phone ---
+    const phoneSection = createSection(t("Номер телефона", "Telefon raqami"));
+    components.push(phoneSection);
+
+    const country = findCountry(currentCountry);
+    const countryCell = createCell({
+      label: t("Страна", "Davlat"),
+      value: `${country.flag} ${country.dial}`,
+      icon: createIcon("phone"),
+      chevron: true,
+      onClick: openCountryPicker,
+    });
+    components.push(countryCell);
+
+    const initialDigits = phone ? stripDialCode(phone.phone, phone.country_code) : "";
+    const phoneInput = createInputCell({
+      label: t("Номер", "Raqam"),
+      name: "phone",
+      value: initialDigits,
+      inputmode: "tel",
+      enterkeyhint: "done",
+    });
+    components.push(phoneInput);
+
+    phoneSection.section.appendChild(countryCell.el);
+    phoneSection.section.appendChild(phoneInput.el);
+
+    // --- Section: Messaging ---
+    const messagingSection = createSection(t("Мессенджеры", "Messenjerlar"));
+    components.push(messagingSection);
+
+    const telegramToggle = createToggle({
+      label: "Telegram",
+      checked: phone?.has_telegram ?? false,
+      onChange: onTelegramToggle,
+    });
+    components.push(telegramToggle);
+
+    const usernameInput = createInputCell({
+      label: `@ ${t("Имя пользователя", "Foydalanuvchi nomi")}`,
+      name: "username",
+      value: phone?.telegram_username ?? "",
+      enterkeyhint: "done",
+    });
+    components.push(usernameInput);
+
+    // Hide username initially if Telegram is off
+    if (!telegramToggle.isChecked()) {
+      usernameInput.el.style.display = "none";
+    }
+
+    const whatsappToggle = createToggle({
+      label: "WhatsApp",
+      checked: phone?.has_whatsapp ?? false,
+    });
+    components.push(whatsappToggle);
+
+    messagingSection.section.appendChild(telegramToggle.el);
+    messagingSection.section.appendChild(usernameInput.el);
+    messagingSection.section.appendChild(whatsappToggle.el);
+
+    // --- Section: Actions (edit mode only) ---
+    /** @type {ReturnType<typeof createSection> | null} */
+    let actionsSection = null;
+    if (mode === "edit") {
+      actionsSection = createSection("");
+      components.push(actionsSection);
+      actionsSection.header.style.display = "none";
+
+      if (canMakePrimary) {
+        const primaryCell = createCell({
+          label: t("Сделать основным", "Asosiy qilish"),
+          variant: "centered",
+          onClick: onMakePrimary,
+        });
+        primaryCell.el.querySelector(".ios-cell__label")?.classList.add("ios-cell__label--tint");
+        components.push(primaryCell);
+        actionsSection.section.appendChild(primaryCell.el);
+      }
+
+      if (canDelete) {
+        const deleteCell = createCell({
+          label: t("Удалить телефон", "Telefonni o'chirish"),
+          variant: "centered",
+          onClick: onDeletePhone,
+        });
+        deleteCell.el
+          .querySelector(".ios-cell__label")
+          ?.classList.add("ios-cell__label--destructive");
+        components.push(deleteCell);
+        actionsSection.section.appendChild(deleteCell.el);
+      }
+    }
+
+    // Assemble
+    scroll.appendChild(phoneSection.el);
+    scroll.appendChild(messagingSection.el);
+    if (actionsSection) {
+      scroll.appendChild(actionsSection.el);
+    }
+    screenEl.appendChild(scroll);
+
+    // --- Handlers ---
+
+    /** @param {boolean} checked */
+    function onTelegramToggle(checked) {
+      usernameInput.el.style.display = checked ? "" : "none";
+      if (!checked) {
+        usernameInput.input.value = "";
+        messagingSection.clearError();
+      }
+    }
+
+    function openCountryPicker() {
+      pushPicker(nav, {
+        title: t("Страна", "Davlat"),
+        items: COUNTRY_CODES.map((c) => ({
+          value: c.code,
+          label: `${c.flag} ${c.code} (${c.dial})`,
+        })),
+        selected: currentCountry,
+        onSelect(value) {
+          currentCountry = value;
+          const c = findCountry(value);
+          countryCell.setValue(`${c.flag} ${c.dial}`);
+        },
+      });
+    }
+
+    function onDone() {
+      // Validate phone number
+      const digits = phoneInput.input.value.trim();
+      const phoneError = validatePhoneNumber(digits, currentCountry);
+      if (phoneError) {
+        phoneSection.showError(PHONE_ERRORS[phoneError]?.[lang] ?? phoneError);
+        phoneInput.input.focus();
+        tg?.HapticFeedback?.notificationOccurred("error");
+        return;
+      }
+      phoneSection.clearError();
+
+      // Validate username if Telegram is on
+      if (telegramToggle.isChecked() && usernameInput.input.value.trim()) {
+        const usernameError = validateUsername(usernameInput.input.value.trim());
+        if (usernameError) {
+          messagingSection.showError(PHONE_ERRORS[usernameError]?.[lang] ?? usernameError);
+          usernameInput.input.focus();
+          tg?.HapticFeedback?.notificationOccurred("error");
+          return;
+        }
+      }
+      messagingSection.clearError();
+
+      const fullPhone = assemblePhone(currentCountry, digits);
+      const payload = {
+        id: phone?.id,
+        phone: fullPhone,
+        country_code: currentCountry,
+        is_primary: phone?.is_primary ?? false,
+        has_telegram: telegramToggle.isChecked(),
+        telegram_username: telegramToggle.isChecked()
+          ? usernameInput.input.value.trim() || null
+          : null,
+        has_whatsapp: whatsappToggle.isChecked(),
+      };
+
+      if (mode === "edit") {
+        options.onSave(payload);
+      } else {
+        options.onAdd?.(payload);
+      }
+      nav.pop();
+    }
+
+    function onDeletePhone() {
+      tg?.showConfirm(t("Удалить телефон?", "Telefonni o'chirishmi?"), (confirmed) => {
+        if (!confirmed) return;
+        tg?.HapticFeedback?.impactOccurred("heavy");
+        options.onDelete?.(/** @type {number} */ (phone?.id));
+        nav.pop();
+      });
+    }
+
+    function onMakePrimary() {
+      const digits =
+        phoneInput.input.value.trim() ||
+        stripDialCode(/** @type {string} */ (phone?.phone), currentCountry);
+      const fullPhone = assemblePhone(currentCountry, digits);
+      options.onSave({
+        id: phone?.id,
+        phone: fullPhone,
+        country_code: currentCountry,
+        is_primary: true,
+        has_telegram: telegramToggle.isChecked(),
+        telegram_username: telegramToggle.isChecked()
+          ? usernameInput.input.value.trim() || null
+          : null,
+        has_whatsapp: whatsappToggle.isChecked(),
+      });
+      nav.pop();
+    }
+
+    return {
+      destroy() {
+        for (const c of components) c.destroy();
+      },
+    };
+  });
+}

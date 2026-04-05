@@ -1,19 +1,27 @@
 // @ts-check
 import { getLang, TEXTS } from "../../i18n.js";
-import { el } from "../../utils/dom.js";
 
 /**
- * Create load error screen with retry button.
+ * Create load error screen with retry button (iOS style).
  * @param {() => void} onRetry
  * @returns {{ el: HTMLElement, destroy: () => void }}
  */
 export function createLoadError(onRetry) {
   const lang = getLang();
-  const container = el("div", "load-error");
+  const container = document.createElement("div");
+  container.className = "ios-load-error";
 
-  const icon = el("div", "load-error-icon", "⚠️");
-  const message = el("div", "load-error-message", TEXTS.load_error[lang]);
-  const retry = el("button", "load-error-retry", TEXTS.retry[lang]);
+  const icon = document.createElement("div");
+  icon.className = "ios-load-error__icon";
+  icon.textContent = "\u26A0\uFE0F";
+
+  const message = document.createElement("div");
+  message.className = "ios-load-error__message";
+  message.textContent = TEXTS.load_error[lang];
+
+  const retry = document.createElement("button");
+  retry.className = "ios-load-error__retry";
+  retry.textContent = TEXTS.retry[lang];
   retry.addEventListener("click", onRetry, { once: true });
 
   container.append(icon, message, retry);

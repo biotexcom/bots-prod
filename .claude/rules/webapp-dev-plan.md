@@ -1,4 +1,4 @@
-``---
+---
 paths:
   - "webapp/**"
 ---
@@ -15,8 +15,9 @@ Read each skill ONE BY ONE before writing plan or code:
 6. `~/.claude/skills/js-performance/SKILL.md` — layout thrashing, event delegation, animations
 7. `~/.claude/skills/webapp-testing/SKILL.md` — DevTools, Eruda, testing checklist
 8. `frontend-design` plugin skill — production-grade UI design, polished components
+9. `~/.claude/skills/ios-telegram-style/SKILL.md` — iOS native design system: grouped tables, cells, toggles, drill-down pickers, transitions, gestures, haptics
 ### 1.2 Plan review AFTER writing, BEFORE implementation
-Run `/webapp-audit` on the plan — it reads all 7 skills and checks against each.
+Run `/webapp-audit` on the plan — it reads all 9 skills and checks against each.
 ## 2. Development workflow
 ### 2.1 Development cycle (MANDATORY)
 1. **Brainstorm** — `superpowers:brainstorming` when task is unclear
@@ -88,3 +89,17 @@ Depends on: W3 (API client + SDK ready) + Phase 75 (phone endpoints)
 5. **Primary logic** — first phone auto-primary, can't delete primary, can't delete only phone
 6. **Tests** — node:test for phone validation, primary logic, add/edit/delete states
 Business logic spec: `docs/webapp/edit-form.md` (Phones section)
+### W5: iOS redesign — full UI rewrite
+Full visual redesign to look like native iOS Settings.app. Business logic (validation.js, phone-manager.js, form-tracker.js, api/, i18n.js, phone-validation.js) stays unchanged — only CSS, components, screens, navigation, app.js are rewritten.
+Design spec: `docs/plans/2026-04-05-webapp-ios-redesign-design.md`
+Reference demo: `/tmp/ios-mockup/03-full-demo.html`
+Reference skill: `~/.claude/skills/ios-telegram-style/` (read SKILL.md + all references/)
+1. **css/ios.css** — single CSS file replacing 5 old ones. Full iOS token system (--ios-* vars), Inter font (Google Fonts), 17px body with -0.41px letter-spacing, 10px section radius, 20px inset, 44px cells, 0.33-0.5px Retina separators, dark mode via [data-theme], reduced motion, desktop adaptation (hover:hover — 15px font, 38px cells, 25x25 icons)
+2. **src/nav.js** — `createNavStack(container)` push/pop navigation. 350ms cubic-bezier(0.2,0.9,0.3,1), -30% parallax, 7% dimming overlay, scroll save/restore, BackButton auto-management, edge swipe back (20px zone, 35% threshold)
+3. **src/ui/icons.js** — SVG paths + colors for each field (Heroicons-style). 29x29 colored squares with white SVG inside. Chevron as SVG data URI in CSS. User will replace icon paths later
+4. **8 iOS components** (src/ui/components/) — ios-cell.js (44px, label+value+icon+chevron, pressed states), ios-input-cell.js (inline right-aligned input, em dash placeholder), ios-toggle.js (51x31, squeeze effect, haptic), ios-picker.js (pushPicker — drill-down checkmark list), ios-navbar.js (Cancel/Title/Done), ios-section.js (section+header+error helper), ios-skeleton.js (shimmer), ios-toast.js (backdrop-blur)
+5. **edit.js rewrite** — 3 sections: Personal Info (4 input-cells), Details (4 picker-cells → pushPicker), Phones (phone rows + Add Phone). Validation on blur → section-level errors. Dirty tracking via form-tracker + phone-manager
+6. **phone-edit.js** — new push screen (replaces bottom sheet). Navbar Cancel/Done, country picker (nested push depth 3), phone input, Telegram/WhatsApp toggles with username, Make Primary (tint text) + Delete (destructive text → tg.showConfirm)
+7. **app.js rewrite** — nav stack boot, skeleton → API fetch → mount form, MainButton (hidden until dirty), BackButton via nav stack, haptic integration, theme switching
+8. **Cleanup** — delete old CSS (base/form/phone/skeleton/states.css), old components (field/select-field/phone-list/phone-sheet/toggle-row/skeleton/toast.js), old screens (edit-phones.js). Update index.html, webapp.md rules, edit-form.md spec, PROGRESS.md
+9. **Tests** — nav.js (push/pop/BackButton/scroll), ios-picker.js (selection/auto-pop), phone-edit.js (validate/save/cancel/delete), icons.js (all fields mapped). Existing 121 tests unchanged

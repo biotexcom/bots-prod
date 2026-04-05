@@ -1,5 +1,4 @@
 // @ts-check
-
 import { createDirtyTracker } from "../../form-tracker.js";
 import {
   BLOOD_TYPE_DISPLAY_UZ,
@@ -8,103 +7,273 @@ import {
   CITIES_UZ,
   ERRORS,
   getLang,
+  LABELS,
   t,
 } from "../../i18n.js";
-import { el } from "../../utils/dom.js";
+import { createPhoneManager } from "../../phone-manager.js";
+import { findCountry, formatPhone } from "../../utils/phone.js";
 import { toTitleCase, validateAll, validateField } from "../../validation.js";
-import { createField } from "../components/field.js";
-import { createSelectField } from "../components/select-field.js";
-import { createPhoneSection } from "./edit-phones.js";
+import { createCell } from "../components/ios-cell.js";
+import { createInputCell } from "../components/ios-input-cell.js";
+import { pushPicker } from "../components/ios-picker.js";
+import { createSection } from "../components/ios-section.js";
+import { createAddPhoneIcon, createIcon } from "../icons.js";
 
 /**
- * @typedef {import("../components/phone-list.js").PhoneData} PhoneData
+ * @typedef {import("../../phone-manager.js").PhonePayload} PhonePayload
+ * @typedef {{ id: number, phone: string, country_code: string, is_primary: boolean, has_telegram: boolean, telegram_username: string | null, has_whatsapp: boolean }} PhoneData
  */
 
-/** @returns {import("../components/select-field.js").SelectOption[]} */
-function cityOptions() {
+/**
+ * @param {string | null} value
+ * @returns {string}
+ */
+function displayCity(value) {
+  if (!value) return "";
   const lang = getLang();
-  const labels = lang === "uz" ? CITIES_UZ : CITIES_RU;
-  return CITIES_RU.map((val, i) => ({ value: val, label: labels[i] }));
-}
-
-/** @returns {import("../components/select-field.js").SelectOption[]} */
-function bloodTypeOptions() {
-  const lang = getLang();
-  return BLOOD_TYPES.map((val) => {
-    const label = lang === "uz" ? (BLOOD_TYPE_DISPLAY_UZ[val] ?? val) : val;
-    return { value: val, label };
-  });
-}
-
-/** @returns {import("../components/select-field.js").SelectOption[]} */
-function childrenOptions() {
-  return Array.from({ length: 11 }, (_, i) => ({ value: String(i), label: String(i) }));
-}
-
-/** @returns {import("../components/select-field.js").SelectOption[]} */
-function cesareanOptions() {
-  return Array.from({ length: 6 }, (_, i) => ({ value: String(i), label: String(i) }));
+  if (lang === "uz") {
+    const idx = CITIES_RU.indexOf(value);
+    return idx >= 0 ? CITIES_UZ[idx] : value;
+  }
+  return value;
 }
 
 /**
- * Create the edit form screen.
+ * @param {string | null} value
+ * @returns {string}
+ */
+function displayBloodType(value) {
+  if (!value) return "";
+  const lang = getLang();
+  return lang === "uz" ? (BLOOD_TYPE_DISPLAY_UZ[value] ?? value) : value;
+}
+
+/**
+ * Create the edit form screen (iOS style).
  * @param {{ name: string | null, city: string | null, age: number | null, height: number | null, weight: number | null, children_count: number | null, cesarean_count: number | null, blood_type: string | null, phones: PhoneData[] }} data
- * @returns {{ el: HTMLElement, validate: () => boolean, isDirty: () => boolean, getFormData: () => Record<string, unknown>, setDisabled: (disabled: boolean) => void, destroy: () => void }}
+ * @param {{ nav: import("../../nav.js").NavStack, onPhoneTap?: (phone: PhoneData) => void, onPhoneAdd?: () => void }} options
+ * @returns {{ el: HTMLElement, validate: () => boolean, isDirty: () => boolean, getFormData: () => Record<string, unknown>, setDisabled: (disabled: boolean) => void, phoneManager: ReturnType<typeof createPhoneManager>, rerenderPhones: () => void, destroy: () => void }}
  */
-export function createEditScreen(data) {
+export function createEditScreen(data, options) {
+  const { nav, onPhoneTap, onPhoneAdd } = options;
   /** @type {Array<{ destroy: () => void }>} */
   const components = [];
   const controller = new AbortController();
-  const container = el("div");
-  const formBody = el("div", "form-body");
 
-  // --- Section 1: Contact fields ---
-  formBody.appendChild(el("div", "section-label", t("Контактные данные", "Kontakt ma'lumotlari")));
-  const fieldsGroup = el("div", "group");
+  const container = document.createElement("div");
+  container.className = "scroll-container";
 
-  const nameField = createField("name", data.name, { enterkeyhint: "next" });
-  components.push(nameField);
-  fieldsGroup.appendChild(nameField.el);
+  const lang = getLang();
 
-  const cityField = createSelectField("city", data.city, cityOptions());
-  components.push(cityField);
-  fieldsGroup.appendChild(cityField.el);
+  // --- Mutable state for picker fields ---
+  const currentValues = {
+    city: data.city ?? "",
+    blood_type: data.blood_type ?? "",
+    children_count: data.children_count != null ? String(data.children_count) : "",
+    cesarean_count: data.cesarean_count != null ? String(data.cesarean_count) : "",
+  };
 
-  const ageField = createField("age", data.age, { inputmode: "numeric", enterkeyhint: "next" });
-  components.push(ageField);
-  fieldsGroup.appendChild(ageField.el);
+  // --- Section 1: Personal Info ---
+  const section1 = createSection(t("Личные данные", "Shaxsiy ma'lumotlar"));
+  components.push(section1);
 
-  const heightField = createField("height", data.height, {
+  const nameCell = createInputCell({
+    label: LABELS.name[lang],
+    name: "name",
+    value: data.name,
+    icon: createIcon("name"),
+    enterkeyhint: "next",
+    autocomplete: "name",
+  });
+  const ageCell = createInputCell({
+    label: LABELS.age[lang],
+    name: "age",
+    value: data.age,
+    icon: createIcon("age"),
     inputmode: "numeric",
     enterkeyhint: "next",
   });
-  components.push(heightField);
-  fieldsGroup.appendChild(heightField.el);
-
-  const weightField = createField("weight", data.weight, {
+  const heightCell = createInputCell({
+    label: LABELS.height[lang],
+    name: "height",
+    value: data.height,
+    icon: createIcon("height"),
+    inputmode: "numeric",
+    enterkeyhint: "next",
+  });
+  const weightCell = createInputCell({
+    label: LABELS.weight[lang],
+    name: "weight",
+    value: data.weight,
+    icon: createIcon("weight"),
     inputmode: "numeric",
     enterkeyhint: "done",
   });
-  components.push(weightField);
-  fieldsGroup.appendChild(weightField.el);
 
-  const childrenField = createSelectField("children_count", data.children_count, childrenOptions());
-  components.push(childrenField);
-  fieldsGroup.appendChild(childrenField.el);
+  for (const cell of [nameCell, ageCell, heightCell, weightCell]) {
+    components.push(cell);
+    section1.section.appendChild(cell.el);
+  }
 
-  const cesareanField = createSelectField("cesarean_count", data.cesarean_count, cesareanOptions());
-  components.push(cesareanField);
-  fieldsGroup.appendChild(cesareanField.el);
+  /** @type {Record<string, ReturnType<typeof createInputCell>>} */
+  const textFields = { name: nameCell, age: ageCell, height: heightCell, weight: weightCell };
 
-  const bloodField = createSelectField("blood_type", data.blood_type, bloodTypeOptions());
-  components.push(bloodField);
-  fieldsGroup.appendChild(bloodField.el);
+  // --- Section 2: Details (pickers) ---
+  const section2 = createSection(t("Подробности", "Batafsil"));
+  components.push(section2);
 
-  formBody.appendChild(fieldsGroup);
+  function openCityPicker() {
+    const lang = getLang();
+    const labels = lang === "uz" ? CITIES_UZ : CITIES_RU;
+    pushPicker(nav, {
+      title: LABELS.city[lang],
+      items: CITIES_RU.map((val, i) => ({ value: val, label: labels[i] })),
+      selected: currentValues.city,
+      onSelect(value) {
+        currentValues.city = value;
+        cityCell.setValue(lang === "uz" ? CITIES_UZ[CITIES_RU.indexOf(value)] : value);
+      },
+    });
+  }
 
-  /** @type {Record<string, ReturnType<typeof createField>>} */
-  const textFields = { name: nameField, age: ageField, height: heightField, weight: weightField };
+  function openBloodPicker() {
+    const lang = getLang();
+    pushPicker(nav, {
+      title: LABELS.blood_type[lang],
+      items: BLOOD_TYPES.map((val) => ({
+        value: val,
+        label: lang === "uz" ? (BLOOD_TYPE_DISPLAY_UZ[val] ?? val) : val,
+      })),
+      selected: currentValues.blood_type,
+      onSelect(value) {
+        currentValues.blood_type = value;
+        bloodCell.setValue(lang === "uz" ? (BLOOD_TYPE_DISPLAY_UZ[value] ?? value) : value);
+      },
+    });
+  }
 
+  function openChildrenPicker() {
+    const lang = getLang();
+    pushPicker(nav, {
+      title: LABELS.children_count[lang],
+      items: Array.from({ length: 11 }, (_, i) => ({ value: String(i), label: String(i) })),
+      selected: currentValues.children_count,
+      onSelect(value) {
+        currentValues.children_count = value;
+        childrenCell.setValue(value);
+      },
+    });
+  }
+
+  function openCesareanPicker() {
+    const lang = getLang();
+    pushPicker(nav, {
+      title: LABELS.cesarean_count[lang],
+      items: Array.from({ length: 6 }, (_, i) => ({ value: String(i), label: String(i) })),
+      selected: currentValues.cesarean_count,
+      onSelect(value) {
+        currentValues.cesarean_count = value;
+        cesareanCell.setValue(value);
+      },
+    });
+  }
+
+  const cityCell = createCell({
+    label: LABELS.city[lang],
+    value: displayCity(data.city),
+    icon: createIcon("city"),
+    chevron: true,
+    onClick: openCityPicker,
+  });
+  const bloodCell = createCell({
+    label: LABELS.blood_type[lang],
+    value: displayBloodType(data.blood_type),
+    icon: createIcon("blood_type"),
+    chevron: true,
+    onClick: openBloodPicker,
+  });
+  const childrenCell = createCell({
+    label: LABELS.children_count[lang],
+    value: data.children_count != null ? String(data.children_count) : "",
+    icon: createIcon("children_count"),
+    chevron: true,
+    onClick: openChildrenPicker,
+  });
+  const cesareanCell = createCell({
+    label: LABELS.cesarean_count[lang],
+    value: data.cesarean_count != null ? String(data.cesarean_count) : "",
+    icon: createIcon("cesarean_count"),
+    chevron: true,
+    onClick: openCesareanPicker,
+  });
+
+  for (const cell of [cityCell, bloodCell, childrenCell, cesareanCell]) {
+    components.push(cell);
+    section2.section.appendChild(cell.el);
+  }
+
+  // --- Section 3: Phones ---
+  const section3 = createSection(t("Телефоны", "Telefonlar"));
+  components.push(section3);
+
+  const phoneManager = createPhoneManager(data.phones);
+  /** @type {Array<{ destroy: () => void }>} */
+  let phoneCells = [];
+
+  function rerenderPhones() {
+    for (const c of phoneCells) c.destroy();
+    phoneCells = [];
+    section3.section.textContent = "";
+
+    const phones = phoneManager.getPhones();
+    for (const phone of phones) {
+      const country = findCountry(phone.country_code);
+      const star = phone.is_primary ? "\u2B50 " : "";
+      const label = `${star}${country.flag} ${formatPhone(phone.phone)}`;
+      const badges = [];
+      if (phone.has_telegram) badges.push("T");
+      if (phone.has_whatsapp) badges.push("W");
+
+      const row = createCell({
+        label,
+        value: badges.join(" "),
+        icon: createIcon("phone"),
+        chevron: true,
+        onClick() {
+          onPhoneTap?.(phone);
+        },
+      });
+      phoneCells.push(row);
+      section3.section.appendChild(row.el);
+    }
+
+    if (phoneManager.canAdd()) {
+      const addBtn = createCell({
+        label: t("Добавить телефон", "Telefon qo'shish"),
+        variant: "action",
+        icon: createAddPhoneIcon(),
+        onClick() {
+          onPhoneAdd?.();
+        },
+      });
+      addBtn.el.querySelector(".ios-cell__label")?.classList.add("ios-cell__label--tint");
+      phoneCells.push(addBtn);
+      section3.section.appendChild(addBtn.el);
+    }
+
+    // Footer: phone count
+    const total = phones.length;
+    section3.error.textContent = total > 0 ? `${total} ${t("из", "ta")} 5` : "";
+  }
+
+  rerenderPhones();
+
+  // Assemble sections
+  container.appendChild(section1.el);
+  container.appendChild(section2.el);
+  container.appendChild(section3.el);
+
+  // --- Dirty tracking ---
   /** @type {Record<string, string>} */
   const initialValues = {
     name: data.name ?? "",
@@ -118,15 +287,22 @@ export function createEditScreen(data) {
   };
   const dirtyTracker = createDirtyTracker(initialValues);
 
-  // --- Section 2: Phones ---
-  const phoneSection = createPhoneSection(data.phones);
-  components.push(phoneSection);
-  formBody.appendChild(phoneSection.el);
+  /** @returns {Record<string, string>} */
+  function getCurrentValues() {
+    return {
+      name: nameCell.input.value,
+      age: ageCell.input.value,
+      height: heightCell.input.value,
+      weight: weightCell.input.value,
+      city: currentValues.city,
+      blood_type: currentValues.blood_type,
+      children_count: currentValues.children_count,
+      cesarean_count: currentValues.cesarean_count,
+    };
+  }
 
-  container.appendChild(formBody);
-
-  // --- Validation on blur ---
-  formBody.addEventListener(
+  // --- Validation on blur (delegated) ---
+  container.addEventListener(
     "focusout",
     (e) => {
       const input = /** @type {HTMLInputElement} */ (e.target);
@@ -134,40 +310,28 @@ export function createEditScreen(data) {
       if (!field) return;
       const errorKey = validateField(input.name, input.value);
       if (errorKey) {
-        field.showError(ERRORS[errorKey]?.[getLang()] ?? errorKey);
+        section1.showError(ERRORS[errorKey]?.[getLang()] ?? errorKey);
       } else {
-        field.clearError();
+        section1.clearError();
       }
     },
     { signal: controller.signal },
   );
 
-  // Clear error on input
-  formBody.addEventListener(
+  // Clear section error on input
+  container.addEventListener(
     "input",
     (e) => {
       const input = /** @type {HTMLInputElement} */ (e.target);
-      const field = textFields[input.name];
-      if (!field || !input.classList.contains("invalid")) return;
-      if (!validateField(input.name, input.value)) field.clearError();
+      if (!textFields[input.name]) return;
+      if (!validateField(input.name, input.value)) {
+        section1.clearError();
+      }
     },
     { signal: controller.signal },
   );
 
-  /** @returns {Record<string, string>} */
-  function getCurrentValues() {
-    return {
-      name: nameField.input.value,
-      city: cityField.select.value,
-      age: ageField.input.value,
-      height: heightField.input.value,
-      weight: weightField.input.value,
-      children_count: childrenField.select.value,
-      cesarean_count: cesareanField.select.value,
-      blood_type: bloodField.select.value,
-    };
-  }
-
+  // --- Public API ---
   /** @returns {boolean} */
   function validate() {
     /** @type {Record<string, string>} */
@@ -176,14 +340,11 @@ export function createEditScreen(data) {
       values[name] = field.input.value;
     }
     const errors = validateAll(values);
-    for (const field of Object.values(textFields)) field.clearError();
-
-    const lang = getLang();
-    for (const { name, errorKey } of errors) {
-      textFields[name].showError(ERRORS[errorKey]?.[lang] ?? errorKey);
-    }
+    section1.clearError();
 
     if (errors.length > 0) {
+      const lang = getLang();
+      section1.showError(ERRORS[errors[0].errorKey]?.[lang] ?? errors[0].errorKey);
       const first = textFields[errors[0].name];
       first.input.focus();
       requestAnimationFrame(() => {
@@ -195,7 +356,7 @@ export function createEditScreen(data) {
   }
 
   function isDirty() {
-    return dirtyTracker.isDirty(getCurrentValues()) || phoneSection.isDirty();
+    return dirtyTracker.isDirty(getCurrentValues()) || phoneManager.isDirty();
   }
 
   /** @returns {Record<string, unknown>} */
@@ -210,13 +371,13 @@ export function createEditScreen(data) {
       children_count: v.children_count !== "" ? Number(v.children_count) : null,
       cesarean_count: v.cesarean_count !== "" ? Number(v.cesarean_count) : null,
       blood_type: v.blood_type || null,
-      phones: phoneSection.getPayload(),
+      phones: phoneManager.getPayload(),
     };
   }
 
   /** @param {boolean} disabled */
   function setDisabled(disabled) {
-    formBody.classList.toggle("form-disabled", disabled);
+    container.classList.toggle("form-disabled", disabled);
   }
 
   return {
@@ -225,8 +386,11 @@ export function createEditScreen(data) {
     isDirty,
     getFormData,
     setDisabled,
+    phoneManager,
+    rerenderPhones,
     destroy() {
       controller.abort();
+      for (const c of phoneCells) c.destroy();
       for (const c of components) c.destroy();
     },
   };

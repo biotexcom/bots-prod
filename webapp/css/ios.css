@@ -1,0 +1,851 @@
+/* ==========================================================================
+   ios.css — iOS Design System for Telegram Mini App
+   Replaces: base.css, form.css, phone.css, skeleton.css, states.css
+   ========================================================================== */
+
+/* ==========================================================================
+   1. CSS Custom Properties (Design Tokens)
+   ========================================================================== */
+
+:root {
+  /* Page & Section Colors */
+  --ios-page-bg: var(--tg-theme-secondary-bg-color, #f2f2f7);
+  --ios-section-bg: var(--tg-theme-section-bg-color, #ffffff);
+  --ios-header-bg: var(--tg-theme-header-bg-color, #f2f2f7);
+
+  /* Text Colors */
+  --ios-text-primary: var(--tg-theme-text-color, #000000);
+  --ios-text-secondary: var(--tg-theme-hint-color, #8e8e93);
+  --ios-text-tertiary: var(--tg-theme-hint-color, #8e8e93);
+
+  /* Tint Colors */
+  --ios-tint: var(--tg-theme-link-color, #007aff);
+  --ios-destructive: var(--tg-theme-destructive-text-color, #ff3b30);
+  --ios-green: #34c759;
+
+  /* Separator */
+  --ios-separator: var(--tg-theme-section-separator-color, rgba(60, 60, 67, 0.29));
+  --ios-separator-height: 0.5px;
+
+  /* Spacing */
+  --ios-cell-height: 44px;
+  --ios-cell-height-subtitle: 56px;
+  --ios-cell-padding-h: 16px;
+  --ios-section-radius: 10px;
+  --ios-section-inset: 20px;
+  --ios-section-gap: 35px;
+  --ios-separator-inset: 16px;
+  --ios-separator-inset-icon: 52px;
+  --ios-section-header-padding-bottom: 6px;
+  --ios-section-footer-padding-top: 6px;
+
+  /* Toggle */
+  --ios-toggle-width: 51px;
+  --ios-toggle-height: 31px;
+  --ios-toggle-on: var(--ios-green);
+  --ios-toggle-off: rgba(120, 120, 128, 0.16);
+
+  /* Pressed / Active */
+  --ios-pressed-bg: rgba(0, 0, 0, 0.05);
+  --ios-pressed-duration: 300ms;
+
+  /* Transitions */
+  --ios-push-duration: 350ms;
+  --ios-push-easing: cubic-bezier(0.2, 0.9, 0.3, 1);
+  --ios-spring-easing: cubic-bezier(0.23, 1, 0.32, 1);
+  --ios-fade-duration: 200ms;
+  --ios-toggle-duration: 200ms;
+  --ios-sheet-duration: 300ms;
+
+  /* Overlay */
+  --ios-overlay: rgba(0, 0, 0, 0.4);
+
+  /* Desktop constraint */
+  --ios-max-width: 430px;
+
+  /* Chevron SVG data URI — 8x13 right-pointing, #C7C7CC, stroke-width 2, round caps */
+  --ios-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='13' viewBox='0 0 8 13' fill='none'%3E%3Cpolyline points='1,1 7,6.5 1,12' stroke='%23C7C7CC' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+/* ==========================================================================
+   2. Retina Separator Thickness
+   ========================================================================== */
+
+@media (min-resolution: 3dppx) {
+  :root {
+    --ios-separator-height: 0.33px;
+  }
+}
+
+@media (max-resolution: 1dppx) {
+  :root {
+    --ios-separator-height: 1px;
+  }
+}
+
+/* ==========================================================================
+   3. Base Reset + Page Setup
+   ========================================================================== */
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  margin: 0;
+  overflow: hidden;
+  height: var(--tg-viewport-stable-height, 100vh);
+  background: var(--ios-page-bg);
+  color: var(--ios-text-primary);
+}
+
+body {
+  font-family:
+    "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Roboto", "Helvetica Neue", sans-serif;
+  font-size: 17px;
+  line-height: 22px;
+  letter-spacing: -0.41px;
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: "cv01", "cv02", "cv03", "cv04";
+}
+
+/* ==========================================================================
+   4. App Root + Scroll Container
+   ========================================================================== */
+
+.app-root {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.scroll-container {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  padding-bottom: calc(16px + var(--tg-safe-area-inset-bottom, 0px));
+}
+
+/* Desktop scrollbar — subtle 3px */
+.scroll-container::-webkit-scrollbar {
+  width: 3px;
+}
+
+.scroll-container::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.15);
+  border-radius: 3px;
+}
+
+.scroll-container::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ==========================================================================
+   5. Navigation Screen Classes (Push/Pop)
+   ========================================================================== */
+
+.ios-nav {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.ios-screen {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  background: var(--ios-page-bg);
+}
+
+/* Push enter: slide in from right */
+.ios-screen--push-enter {
+  transform: translateX(100%);
+}
+
+.ios-screen--push-enter-active {
+  transform: translateX(0);
+  transition: transform var(--ios-push-duration) var(--ios-push-easing);
+}
+
+/* Push exit: current screen shifts left */
+.ios-screen--push-exit {
+  transform: translateX(0);
+}
+
+.ios-screen--push-exit-active {
+  transform: translateX(-30%);
+  transition: transform var(--ios-push-duration) var(--ios-push-easing);
+}
+
+/* Pop exit: top screen slides out to right */
+.ios-screen--pop-exit {
+  transform: translateX(0);
+}
+
+.ios-screen--pop-exit-active {
+  transform: translateX(100%);
+  transition: transform var(--ios-push-duration) var(--ios-push-easing);
+}
+
+/* Pop enter: underneath screen slides back from left */
+.ios-screen--pop-enter {
+  transform: translateX(-30%);
+}
+
+.ios-screen--pop-enter-active {
+  transform: translateX(0);
+  transition: transform var(--ios-push-duration) var(--ios-push-easing);
+}
+
+/* Shadow on entering screen (left edge) */
+.ios-screen--push-enter-active::before,
+.ios-screen--pop-exit::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -20px;
+  width: 20px;
+  height: 100%;
+  background: linear-gradient(to right, transparent, rgba(0, 0, 0, 0.05));
+  pointer-events: none;
+}
+
+/* Dimming overlay on pushed-back screen */
+.ios-screen--push-exit-active::after,
+.ios-screen--pop-enter::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.07);
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   6. Section Styles
+   ========================================================================== */
+
+.ios-section {
+  background: var(--ios-section-bg);
+  border-radius: var(--ios-section-radius);
+  margin: 0 var(--ios-section-inset);
+  overflow: hidden;
+}
+
+.ios-section + .ios-section {
+  margin-top: var(--ios-section-gap);
+}
+
+.scroll-container > .ios-section:first-child,
+.ios-screen > .ios-section:first-child {
+  margin-top: var(--ios-section-gap);
+}
+
+/* ==========================================================================
+   7. Section Header / Footer
+   ========================================================================== */
+
+.ios-section-header {
+  font-size: 13px;
+  line-height: 18px;
+  letter-spacing: -0.08px;
+  text-transform: uppercase;
+  color: var(--ios-text-secondary);
+  padding: 0 calc(var(--ios-section-inset) + var(--ios-cell-padding-h));
+  padding-bottom: var(--ios-section-header-padding-bottom);
+}
+
+.ios-section + .ios-section-header {
+  margin-top: var(--ios-section-gap);
+}
+
+.ios-section-footer {
+  font-size: 13px;
+  line-height: 18px;
+  letter-spacing: -0.08px;
+  color: var(--ios-text-secondary);
+  padding: var(--ios-section-footer-padding-top)
+    calc(var(--ios-section-inset) + var(--ios-cell-padding-h)) 0;
+}
+
+/* ==========================================================================
+   8. Cell Row
+   ========================================================================== */
+
+.ios-cell {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: var(--ios-cell-height);
+  padding: 0 var(--ios-cell-padding-h);
+  background: none;
+  border: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  position: relative;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Separator between cells */
+.ios-cell + .ios-cell::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: var(--ios-separator-inset);
+  right: 0;
+  height: var(--ios-separator-height);
+  background: var(--ios-separator);
+}
+
+/* Separator inset when previous cell has icon */
+.ios-cell--has-icon + .ios-cell::before {
+  left: var(--ios-separator-inset-icon);
+}
+
+/* Cell label */
+.ios-cell__label {
+  font-size: 17px;
+  line-height: 22px;
+  letter-spacing: -0.41px;
+  flex: 1;
+  min-width: 0;
+}
+
+/* Cell value (right side) */
+.ios-cell__value {
+  font-size: 17px;
+  line-height: 22px;
+  letter-spacing: -0.41px;
+  color: var(--ios-text-secondary);
+  margin-left: 8px;
+  text-align: right;
+  flex-shrink: 0;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Cell chevron */
+.ios-cell__chevron {
+  width: 7px;
+  height: 12px;
+  margin-left: 6px;
+  flex-shrink: 0;
+  background: var(--ios-chevron) no-repeat center;
+  background-size: contain;
+}
+
+/* Pressed state */
+.ios-cell:active {
+  background: var(--ios-pressed-bg);
+}
+
+/* Pressed fade transition */
+.ios-cell--pressed-fade {
+  transition: background var(--ios-pressed-duration) ease;
+  background: transparent;
+}
+
+/* Static cell — no interaction */
+.ios-cell--static {
+  cursor: default;
+}
+
+.ios-cell--static:active {
+  background: none;
+}
+
+/* Input cell — text cursor */
+.ios-cell--input {
+  cursor: text;
+}
+
+.ios-cell--input:active {
+  background: none;
+}
+
+/* Action cell — opacity flash on press */
+.ios-cell--action:active {
+  opacity: 0.3;
+  background: none;
+}
+
+/* Centered cell */
+.ios-cell--centered {
+  justify-content: center;
+}
+
+/* Tint label */
+.ios-cell__label--tint {
+  color: var(--ios-tint);
+}
+
+/* Destructive label */
+.ios-cell__label--destructive {
+  color: var(--ios-destructive);
+}
+
+/* ==========================================================================
+   9. Cell Icon (29x29 colored square)
+   ========================================================================== */
+
+.ios-cell__icon {
+  width: 29px;
+  height: 29px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-right: 12px;
+}
+
+.ios-cell__icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* ==========================================================================
+   10. Cell Input (inline right-aligned)
+   ========================================================================== */
+
+.ios-cell__input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: none;
+  outline: none;
+  font-size: 17px;
+  line-height: 22px;
+  letter-spacing: -0.41px;
+  color: var(--ios-text-primary);
+  text-align: right;
+  padding: 0;
+  margin-left: 8px;
+  min-height: var(--ios-cell-height);
+  caret-color: var(--ios-tint);
+}
+
+.ios-cell__input::placeholder {
+  color: var(--ios-text-tertiary);
+  opacity: 0.5;
+}
+
+/* ==========================================================================
+   11. Cell Checkmark (for pickers)
+   ========================================================================== */
+
+.ios-cell__check {
+  color: var(--ios-tint);
+  font-size: 17px;
+  font-weight: 600;
+  margin-left: auto;
+  flex-shrink: 0;
+  min-width: 20px;
+  text-align: center;
+}
+
+/* ==========================================================================
+   12. Toggle Switch
+   ========================================================================== */
+
+.ios-toggle {
+  position: relative;
+  width: var(--ios-toggle-width);
+  height: var(--ios-toggle-height);
+  border-radius: calc(var(--ios-toggle-height) / 2);
+  background: var(--ios-toggle-off);
+  border: none;
+  cursor: pointer;
+  flex-shrink: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+  transition: background var(--ios-toggle-duration) ease;
+}
+
+.ios-toggle__knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow:
+    0 3px 8px rgba(0, 0, 0, 0.15),
+    0 1px 1px rgba(0, 0, 0, 0.06);
+  transition:
+    transform var(--ios-toggle-duration) ease,
+    width var(--ios-toggle-duration) ease;
+  pointer-events: none;
+}
+
+/* ON state */
+.ios-toggle--on {
+  background: var(--ios-toggle-on);
+}
+
+.ios-toggle--on .ios-toggle__knob {
+  transform: translateX(20px);
+}
+
+/* Squeeze effect on press */
+.ios-toggle:active .ios-toggle__knob {
+  width: 33px;
+  border-radius: 27px;
+}
+
+.ios-toggle--on:active .ios-toggle__knob {
+  transform: translateX(14px);
+}
+
+/* ==========================================================================
+   13. Navbar
+   ========================================================================== */
+
+.ios-navbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 0 var(--ios-cell-padding-h);
+  background: var(--ios-section-bg);
+  border-bottom: var(--ios-separator-height) solid var(--ios-separator);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.ios-navbar__title {
+  font-size: 17px;
+  line-height: 22px;
+  letter-spacing: -0.41px;
+  font-weight: 600;
+  text-align: center;
+  flex: 1;
+  padding: 0 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ios-navbar__btn {
+  background: none;
+  border: none;
+  color: var(--ios-tint);
+  font-size: 17px;
+  line-height: 22px;
+  letter-spacing: -0.41px;
+  padding: 0;
+  cursor: pointer;
+  white-space: nowrap;
+  min-width: 60px;
+}
+
+.ios-navbar__btn--left {
+  text-align: left;
+}
+
+.ios-navbar__btn--right {
+  text-align: right;
+  font-weight: 600;
+}
+
+.ios-navbar__btn:active {
+  opacity: 0.3;
+}
+
+/* ==========================================================================
+   14. Toast
+   ========================================================================== */
+
+.ios-toast {
+  position: fixed;
+  top: calc(12px + var(--tg-content-safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%) translateY(-100px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  border-radius: 20px;
+  background: rgba(0, 0, 0, 0.7);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  color: #ffffff;
+  font-size: 15px;
+  line-height: 20px;
+  letter-spacing: -0.24px;
+  font-weight: 500;
+  z-index: 1000;
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    transform var(--ios-sheet-duration) var(--ios-push-easing),
+    opacity var(--ios-fade-duration) ease;
+}
+
+.ios-toast--visible {
+  transform: translateX(-50%) translateY(0);
+  opacity: 1;
+}
+
+/* ==========================================================================
+   15. Skeleton Shimmer
+   ========================================================================== */
+
+.ios-skeleton {
+  height: 14px;
+  border-radius: 4px;
+  background: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.06) 25%,
+    rgba(0, 0, 0, 0.1) 50%,
+    rgba(0, 0, 0, 0.06) 75%
+  );
+  background-size: 200% 100%;
+  animation: ios-shimmer 1.5s ease infinite;
+}
+
+@keyframes ios-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.ios-skeleton--circle {
+  width: 29px;
+  height: 29px;
+  border-radius: 6px;
+  flex-shrink: 0;
+  margin-right: 12px;
+}
+
+/* ==========================================================================
+   16. Section Error + Shake Animation
+   ========================================================================== */
+
+.ios-section-error {
+  font-size: 13px;
+  line-height: 18px;
+  letter-spacing: -0.08px;
+  color: var(--ios-destructive);
+  padding: var(--ios-section-footer-padding-top)
+    calc(var(--ios-section-inset) + var(--ios-cell-padding-h)) 0;
+  min-height: 0;
+  overflow: hidden;
+  transition: opacity var(--ios-fade-duration) ease;
+}
+
+.ios-section-error:empty {
+  display: none;
+}
+
+@keyframes ios-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-6px);
+  }
+  40% {
+    transform: translateX(6px);
+  }
+  60% {
+    transform: translateX(-4px);
+  }
+  80% {
+    transform: translateX(4px);
+  }
+}
+
+.ios-cell--shake {
+  animation: ios-shake 0.3s ease-in-out;
+}
+
+/* ==========================================================================
+   17. Load Error + Success Overlay
+   ========================================================================== */
+
+.ios-load-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 32px;
+  text-align: center;
+}
+
+.ios-load-error__icon {
+  font-size: 48px;
+  margin-bottom: 16px;
+  opacity: 0.5;
+}
+
+.ios-load-error__message {
+  font-size: 17px;
+  line-height: 22px;
+  letter-spacing: -0.41px;
+  color: var(--ios-text-secondary);
+  margin-bottom: 24px;
+}
+
+.ios-load-error__retry {
+  background: none;
+  border: none;
+  color: var(--ios-tint);
+  font-size: 17px;
+  line-height: 22px;
+  letter-spacing: -0.41px;
+  font-weight: 500;
+  cursor: pointer;
+  padding: 8px 16px;
+}
+
+.ios-load-error__retry:active {
+  opacity: 0.3;
+}
+
+.ios-success-overlay {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 32px;
+  text-align: center;
+}
+
+.ios-success-overlay__icon {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--ios-green);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 16px;
+}
+
+.ios-success-overlay__icon svg {
+  width: 32px;
+  height: 32px;
+  stroke: #ffffff;
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ios-success-overlay__text {
+  font-size: 17px;
+  line-height: 22px;
+  letter-spacing: -0.41px;
+  color: var(--ios-text-primary);
+  font-weight: 600;
+}
+
+/* ==========================================================================
+   18. Form Disabled State
+   ========================================================================== */
+
+.form-disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   19. Dark Mode
+   ========================================================================== */
+
+[data-theme="dark"] {
+  --ios-pressed-bg: rgba(255, 255, 255, 0.05);
+  --ios-toggle-off: rgba(120, 120, 128, 0.32);
+  --ios-green: #30d158;
+}
+
+[data-theme="dark"] .ios-section {
+  box-shadow: none;
+}
+
+[data-theme="dark"] .ios-skeleton {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.05) 25%,
+    rgba(255, 255, 255, 0.1) 50%,
+    rgba(255, 255, 255, 0.05) 75%
+  );
+  background-size: 200% 100%;
+}
+
+[data-theme="dark"] .scroll-container::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+/* ==========================================================================
+   20. Reduced Motion
+   ========================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --ios-push-duration: 0.01ms;
+    --ios-sheet-duration: 0.01ms;
+    --ios-fade-duration: 150ms;
+    --ios-toggle-duration: 150ms;
+    --ios-pressed-duration: 100ms;
+  }
+
+  .ios-screen {
+    transition: opacity 150ms ease !important;
+    transform: none !important;
+  }
+}
+
+/* ==========================================================================
+   21. Desktop Adaptation
+   ========================================================================== */
+
+@media (hover: hover) and (min-width: 431px) {
+  .app-root {
+    max-width: var(--ios-max-width);
+    margin: 0 auto;
+    box-shadow: 0 0 20px rgba(0, 0, 0, 0.05);
+  }
+
+  :root {
+    --ios-cell-height: 38px;
+  }
+
+  body {
+    font-size: 15px;
+    line-height: 20px;
+  }
+
+  .ios-cell__icon {
+    width: 25px;
+    height: 25px;
+  }
+
+  .ios-cell__icon svg {
+    width: 15px;
+    height: 15px;
+  }
+}

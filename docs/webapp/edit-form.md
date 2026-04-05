@@ -4,59 +4,81 @@ Mini App form for editing contact fields during active calls.
 
 ## Visual design
 
-### Layout
-- **2 sections**: "Контактные данные" (all 8 fields) + "Телефоны" (phone list)
-- iOS-style grouped table: rounded groups (`border-radius: 12px`) on secondary background, rows separated by 0.5px hairline dividers (inset from left edge)
-- Section labels: uppercase, small font, muted color, above each group
-- Colors: Telegram `var(--tg-theme-*)` CSS variables — adapts to user's light/dark theme automatically
-- Touch targets: minimum 44px height per row
-- Font: 16px minimum on inputs (prevents iOS auto-zoom)
+### Layout — iOS grouped table
+- **3 sections** on gray page background (`--ios-bg-grouped`):
+  - "Personal Info" — 4 inline input cells (name, city, age, height, weight — city removed from Details, added here as input)
+  - "Details" — 4 drill-down picker cells (city, children_count, cesarean_count, blood_type)
+  - "Phones" — phone rows + "Add Phone" button
+- White section cards with 10px border-radius, separated by gray gaps
+- Section headers: 13px uppercase muted text above each card
+- Rows separated by 0.33–0.5px Retina hairline dividers (inset 20px from left)
+- Colors: `--ios-*` CSS custom properties mapped from Telegram `var(--tg-theme-*)` — auto dark/light
+- Touch targets: 44px minimum height per row
+- Font: Inter (Google Fonts), 17px body with -0.41px letter-spacing, 16px minimum on inputs (prevents iOS auto-zoom)
+- Desktop adaptation: `@media (hover: hover)` — 15px font, 38px cells, 25x25 icons
 
-### Field rows
-- Each row: emoji icon (left) + label + value/input (right-aligned)
-- Text inputs: transparent background, right-aligned text, placeholder when empty
-- Dropdowns (city, children_count, cesarean_count, blood_type): value + chevron `›`, tap opens native `<select>` (OS picker)
-- Numeric inputs (age, height, weight): `inputmode="numeric"` — numeric keyboard, no spinner
+### Field rows — icons + cells
+- Each row has a 29x29 colored square icon (white SVG on colored background) on the left
+- **Input cells** (name, age, height, weight): right-aligned inline text input, em dash `—` as placeholder when empty
+- **Picker cells** (city, children_count, cesarean_count, blood_type): display current value + chevron (SVG data URI), tap pushes a fullscreen picker screen via nav stack
+- Numeric inputs: `inputmode="numeric"` — numeric keyboard, no spinner
+
+### Drill-down pickers
+- `pushPicker()` pushes a new screen with navigation bar (title + back) and a scrollable list of options
+- Current selection shown with blue checkmark
+- Tapping an option selects it and auto-pops back to the form (350ms transition)
+- Used for: city (14 regions), children_count (0–10), cesarean_count (0–5), blood_type (9 values), country code (7 countries)
+- No native `<select>` elements — all selection via push navigation
+
+### Push navigation
+- `createNavStack(container)` manages screen stack with iOS-style transitions
+- 350ms cubic-bezier(0.2, 0.9, 0.3, 1) slide animation, -30% parallax on background screen, 7% dimming overlay
+- Edge swipe back gesture: 20px trigger zone, 35% threshold to complete
+- Scroll position saved/restored per screen
+- BackButton auto-managed: hidden on root, shown on pushed screens
 
 ### Phone list
-- Each phone row: ⭐ (if primary) + country flag + formatted number + badge icons (T = Telegram blue, W = WhatsApp green)
-- "➕ Добавить номер" / "➕ Raqam qo'shish" button at bottom (hidden when 5 phones reached)
-- Tap phone → **bottom sheet** with overlay (dimmed background)
+- Each phone row: country flag + formatted number + badge icons (T = Telegram blue, W = WhatsApp green) + star if primary
+- "Add Phone" / "Raqam qo'shish" button at bottom (hidden when 5 phones reached)
+- Tap phone → **push navigation** to phone edit screen (replaces old bottom sheet)
 
-### Phone bottom sheet
-- Slide-up panel with drag handle, rounded top corners
-- Title: flag + full number (edit mode) or "Новый номер" / "Yangi raqam" (add mode)
-- Fields:
-  - Country code: label + value with flag + chevron (tap → native select with 7 countries)
-  - Phone number: label + text input (`inputmode="tel"`)
-  - Telegram toggle: badge icon + label + iOS-style switch. When ON → @username input appears below (fixed `@` prefix, placeholder "username")
-  - WhatsApp toggle: badge icon + label + iOS-style switch
-- Buttons (edit mode): "⭐ Сделать основным" / "⭐ Asosiy qilish" + "Удалить" / "O'chirish" (red)
-- Buttons (add mode): "Отмена" / "Bekor qilish" (grey) + "Добавить" / "Qo'shish" (blue)
+### Phone edit screen (push)
+- Navigation bar: "Cancel" (left) / title / "Done" (right, blue tint)
+- Country code: picker cell → nested push (navigation depth 3: form → phone → country)
+- Phone number: input cell with `inputmode="tel"`
+- Telegram toggle: iOS toggle switch (51x31, squeeze animation, haptic). When ON → @username input appears below
+- WhatsApp toggle: iOS toggle switch
+- "Make Primary" (tint color text) — visible in edit mode when not already primary
+- "Delete" (destructive red text) — visible in edit mode, triggers `tg.showConfirm()` before deletion
+
+### iOS toggle switches
+- 51x31px track with 27px circular knob
+- Squeeze animation on press (knob widens slightly)
+- Haptic feedback via `tg.HapticFeedback.impactOccurred("light")`
+- Green track when on, gray when off
 
 ### Loading state
-- Simplified shimmer skeleton: 2 rounded group blocks with 3-4 shimmer bars each
-- Moving gradient animation (like Instagram/Facebook loading)
-- Matches section layout (larger block for fields, smaller for phones)
+- Shimmer skeleton matching section layout (ios-skeleton component)
+- Pulse animation on gray placeholder bars
 - No interaction possible during loading
 
 ### Load error state
-- Centered: ⚠️ icon (large) + error message + "Повторить" / "Qayta urinish" button
+- Centered: icon + error message + "Retry" / "Qayta urinish" button
 - BackButton closes Mini App
 
 ### Saving state
-- Form dimmed + disabled (opacity 0.5, pointer-events none)
-- MainButton shows spinner + "Сохранение..." / "Saqlanmoqda..."
+- Form dimmed + disabled (opacity reduction, pointer-events none)
+- MainButton shows spinner + "Saving..." / "Saqlanmoqda..."
 - BackButton disabled
 - No double-submit possible
 
 ### Save error state
-- Red toast above MainButton: "Не удалось сохранить, попробуйте ещё раз" / "Saqlab bo'lmadi, qayta urinib ko'ring"
+- Toast notification with backdrop-blur: "Could not save, try again" / "Saqlab bo'lmadi, qayta urinib ko'ring"
 - Toast disappears after 3 seconds
 - Form re-enabled, MainButton active for retry
 
 ### Success state
-- Green checkmark circle ✓ + "Сохранено" / "Saqlandi" overlay
+- Green checkmark circle + "Saved" / "Saqlandi" overlay
 - Shown for 0.5s, then `Telegram.WebApp.close()`
 - Bot receives `web_app_data` message
 
@@ -73,12 +95,13 @@ Mini App form for editing contact fields during active calls.
 - Valid: `Мухаббатхон`, `Мухаббатхон Абдурахманова`, `Мухаббатхон Абдурахманова Ботировна`, `Muhabbatxon Abduraxmanova`
 - Invalid: `Мухаббатхон Abduraxmanova` (mixed), `Мухаббатхон А.` (dot), `Му` (< 3), 4+ words
 
-### city (dropdown)
+### city (drill-down picker)
 - Not required (can leave unselected)
 - Fixed list: 14 Uzbekistan regions from `City` enum
 - Display language depends on user's Telegram `language_code` (ru/uz)
 - DB stores Russian value after Phase 74 enum migration
 - Backend validates value is in allowed enum list
+- Frontend: drill-down picker via `pushPicker()` (fullscreen list with checkmark)
 
 ### age (text input, numeric)
 - Not required
@@ -102,36 +125,36 @@ Mini App form for editing contact fields during active calls.
 - Frontend: error if not integer, < 0, > 200
 - Backend: same rules
 
-### children_count (dropdown)
+### children_count (drill-down picker)
 - Not required (can leave unselected)
-- Dropdown: 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10
+- Options: 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10
 - Cannot enter custom value — select from list only
 - Stores exact integer in DB
-- Frontend: native `<select>`, opens OS picker
+- Frontend: drill-down picker via `pushPicker()` (fullscreen list with checkmark)
 - Backend: validates integer in 0–10 range
 
-### cesarean_count (dropdown)
+### cesarean_count (drill-down picker)
 - Not required (can leave unselected)
-- Dropdown: 0, 1, 2, 3, 4, 5
+- Options: 0, 1, 2, 3, 4, 5
 - Cannot enter custom value — select from list only
 - Stores exact integer in DB (replaces current `CesareanCount` enum — Phase 74 migration)
-- Frontend: native `<select>`, opens OS picker
+- Frontend: drill-down picker via `pushPicker()` (fullscreen list with checkmark)
 - Backend: validates integer in 0–5 range
 
-### blood_type (dropdown)
+### blood_type (drill-down picker)
 - Not required (can leave unselected)
-- Dropdown: I+, I-, II+, II-, III+, III-, IV+, IV-, Не знаю
+- Options: I+, I-, II+, II-, III+, III-, IV+, IV-, Не знаю
 - Cannot enter custom value — select from list only
 - Stores enum value in DB
 - Display language: "Не знаю" (ru) / "Bilmayman" (uz) — depends on Telegram language
-- Frontend: native `<select>`, opens OS picker
+- Frontend: drill-down picker via `pushPicker()` (fullscreen list with checkmark)
 - Backend: validates value is in allowed enum list
 
 ## Phones section
 Contact can have multiple phone numbers. Displayed below the main fields.
 
 ### Phone fields
-- **Country code** (dropdown): 🇺🇿 +998 (default), 🇰🇿 +7, 🇺🇦 +380, 🇲🇩 +373, 🇷🇺 +7, 🇹🇷 +90, 🇰🇬 +996
+- **Country code** (drill-down picker): 🇺🇿 +998 (default), 🇰🇿 +7, 🇺🇦 +380, 🇲🇩 +373, 🇷🇺 +7, 🇹🇷 +90, 🇰🇬 +996. Nested push (nav depth 3: form → phone → country)
 - **Phone number** (text input): `inputmode="tel"`, digits only, without country code
 - **Telegram** (toggle): optional, default off
 - **Telegram username** (text input): hidden by default, appears when Telegram toggle ON. Fixed `@` prefix (non-editable), user types only the username. 5–32 chars, Latin + digits + underscore only
@@ -149,12 +172,12 @@ Contact can have multiple phone numbers. Displayed below the main fields.
 - DB stores full international format: `+998901234567`
 
 ### Phone UX in Mini App
-- List of phones below main fields, each showing: number, country flag, ⭐ icon if primary, T/W badge icons
+- List of phones below main fields, each showing: country flag, formatted number, T/W badge icons, star if primary
 - Telegram and WhatsApp badges: small rounded squares (T blue #2AABEE, W green #25D366)
-- "➕ Добавить номер" / "➕ Raqam qo'shish" button (hidden when 5 phones reached)
-- Tap phone → bottom sheet slides up with dimmed overlay
-- Tap overlay or swipe down → closes bottom sheet
-- Add new phone → same bottom sheet, empty fields, focus on number input, buttons: Cancel / Add
+- "Add Phone" / "Raqam qo'shish" button at bottom (hidden when 5 phones reached)
+- Tap phone → push navigation to phone edit screen (iOS-style slide transition)
+- Back via BackButton, edge swipe, or Cancel button on navbar
+- Add new phone → same push screen, empty fields, navbar: Cancel / Done
 
 ## Prefill
 - GET API returns current contact values
@@ -185,7 +208,7 @@ Contact can have multiple phone numbers. Displayed below the main fields.
 **height:** "От 0 до 250" / "0 dan 250 gacha"
 **weight:** "От 0 до 200" / "0 dan 200 gacha"
 **Non-integer input (age/height/weight):** "Введите число" / "Raqam kiriting"
-**Dropdowns:** no validation errors possible — select from list only
+**Pickers:** no validation errors possible — select from list only
 
 ## Form states
 1. **Loading** — shimmer skeleton (2 rounded group blocks with gradient animation). No interaction possible

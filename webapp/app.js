@@ -5,10 +5,12 @@ import { getForm, updateForm } from "./src/api/form.js";
 import { IS_DEV } from "./src/config.js";
 import { getLang, initLang, TEXTS } from "./src/i18n.js";
 import { MOCK_CONTACT } from "./src/mock.js";
-import { createSkeleton } from "./src/ui/components/skeleton.js";
-import { createToast } from "./src/ui/components/toast.js";
+import { createNavStack, enableEdgeSwipe } from "./src/nav.js";
+import { createSkeleton } from "./src/ui/components/ios-skeleton.js";
+import { createToast } from "./src/ui/components/ios-toast.js";
 import { createEditScreen } from "./src/ui/screens/edit.js";
 import { createLoadError } from "./src/ui/screens/load-error.js";
+import { pushPhoneEdit } from "./src/ui/screens/phone-edit.js";
 import { createSuccessOverlay } from "./src/ui/screens/success-overlay.js";
 
 const tg = globalThis.Telegram?.WebApp;
@@ -17,20 +19,34 @@ const tg = globalThis.Telegram?.WebApp;
 if (tg) {
   tg.ready();
   tg.expand();
-  if (tg.isVersionAtLeast("7.7")) {
-    tg.disableVerticalSwipes();
-  }
+  if (tg.isVersionAtLeast("7.7")) tg.disableVerticalSwipes();
 }
 
+// 2. Init language
 initLang();
 
-const app = /** @type {HTMLElement} */ (document.getElementById("app"));
+// 3. Set theme
+if (tg) {
+  document.documentElement.dataset.theme = tg.colorScheme;
+  tg.onEvent("themeChanged", () => {
+    document.documentElement.dataset.theme = tg.colorScheme;
+  });
+}
 
-// 2. Parse contact_id from URL query params
+// 4. Create nav stack
+const appEl = /** @type {HTMLElement} */ (document.getElementById("app"));
+const navContainer = document.createElement("div");
+navContainer.className = "ios-nav";
+appEl.appendChild(navContainer);
+
+const nav = createNavStack(navContainer);
+enableEdgeSwipe(navContainer, () => nav.pop());
+
+// 5. Parse contact_id
 const params = new URLSearchParams(globalThis.location?.search ?? "");
 const contactId = Number(params.get("contact_id")) || 0;
 
-// 3. Boot
+// 6. Boot
 if (contactId) {
   loadAndMount(contactId);
 } else if (IS_DEV) {
@@ -40,28 +56,16 @@ if (contactId) {
   tg?.close();
 }
 
-// --- State management ---
-
-/** @type {(() => void) | null} */
-let currentCleanup = null;
-
-/** Remove current screen and cleanup listeners. */
-function clear() {
-  currentCleanup?.();
-  currentCleanup = null;
-  app.textContent = "";
-}
-
 // --- Loading + error ---
 
 /**
  * Fetch form data from API, then mount form or show error.
+ * Skeleton shown directly in navContainer (outside nav stack).
  * @param {number} id
  */
 async function loadAndMount(id) {
-  clear();
   const skeleton = createSkeleton();
-  app.appendChild(skeleton.el);
+  navContainer.appendChild(skeleton.el);
 
   try {
     const data = await getForm(id);
@@ -69,138 +73,181 @@ async function loadAndMount(id) {
     mountForm(data);
   } catch (err) {
     skeleton.destroy();
-
-    if (err instanceof ApiError && err.status === 401) {
-      tg?.showAlert("Session expired");
-      tg?.close();
-      return;
-    }
-    if (err instanceof ApiError && (err.status === 403 || err.status === 404)) {
-      tg?.showAlert(err.detail);
-      tg?.close();
-      return;
-    }
-
-    clear();
-    const errorScreen = createLoadError(() => loadAndMount(id));
-    app.appendChild(errorScreen.el);
-
-    // BackButton closes Mini App on error screen
-    const onErrorBack = () => tg?.close();
-    showBackButton(onErrorBack);
-
-    currentCleanup = () => {
-      errorScreen.destroy();
-      if (tg) {
-        tg.BackButton.offClick(onErrorBack);
-        tg.BackButton.hide();
-      }
-    };
+    handleLoadError(err, id);
   }
+}
+
+/**
+ * Handle load errors: auth/access → alert+close, network → retry screen.
+ * @param {unknown} err
+ * @param {number} id
+ */
+function handleLoadError(err, id) {
+  if (err instanceof ApiError && err.status === 401) {
+    tg?.showAlert("Session expired");
+    tg?.close();
+    return;
+  }
+  if (err instanceof ApiError && (err.status === 403 || err.status === 404)) {
+    tg?.showAlert(err.detail);
+    tg?.close();
+    return;
+  }
+  showLoadError(id);
+}
+
+/**
+ * Push load error screen with retry onto nav stack.
+ * @param {number} id
+ */
+function showLoadError(id) {
+  nav.push("error", (screenEl) => {
+    const errorScreen = createLoadError(() => {
+      nav.popToRoot();
+      loadAndMount(id);
+    });
+    screenEl.appendChild(errorScreen.el);
+    return { destroy: () => errorScreen.destroy() };
+  });
 }
 
 // --- Form screen ---
 
 /**
- * Mount the edit form with MainButton + BackButton wiring.
+ * Mount the edit form as root nav screen with MainButton + BackButton wiring.
  * @param {import("./src/api/form.js").FormDataResponse} data
  */
 function mountForm(data) {
-  clear();
-  const controller = new AbortController();
-  const screen = createEditScreen(data);
-  app.appendChild(screen.el);
-
-  // --- MainButton: hidden until dirty ---
   const lang = getLang();
-
-  function onMainButtonClick() {
-    if (!screen.validate()) return;
-    save();
-  }
-
-  if (tg) {
-    tg.MainButton.setParams({
-      text: TEXTS.main_button[lang],
-      is_visible: false,
-    });
-    tg.MainButton.onClick(onMainButtonClick);
-  }
-
-  // Dirty tracking via event delegation
-  function checkDirty() {
-    if (!tg) return;
-    if (screen.isDirty()) {
-      tg.MainButton.show();
-    } else {
-      tg.MainButton.hide();
-    }
-  }
-
-  screen.el.addEventListener("input", checkDirty, { signal: controller.signal });
-  screen.el.addEventListener("change", checkDirty, { signal: controller.signal });
-
-  // --- BackButton: close Mini App ---
-  const onBack = () => tg?.close();
-  showBackButton(onBack);
-
-  // --- Save flow ---
   /** @type {ReturnType<typeof createSuccessOverlay> | null} */
   let activeOverlay = null;
   /** @type {ReturnType<typeof createToast> | null} */
   let activeToast = null;
 
-  async function save() {
-    screen.setDisabled(true);
+  nav.push("main", (screenEl) => {
+    const screen = createEditScreen(data, {
+      nav,
+      onPhoneTap(phone) {
+        pushPhoneEdit(nav, {
+          phone,
+          mode: "edit",
+          canDelete: screen.phoneManager.canDelete(phone.id),
+          canMakePrimary: !phone.is_primary,
+          onSave(updated) {
+            screen.phoneManager.update(updated.id, updated);
+            screen.rerenderPhones();
+            checkDirty();
+          },
+          onDelete(id) {
+            screen.phoneManager.remove(id);
+            screen.rerenderPhones();
+            checkDirty();
+          },
+        });
+      },
+      onPhoneAdd() {
+        pushPhoneEdit(nav, {
+          mode: "add",
+          onSave() {},
+          onAdd(newPhone) {
+            screen.phoneManager.add(newPhone);
+            screen.rerenderPhones();
+            checkDirty();
+          },
+        });
+      },
+    });
+
+    screenEl.appendChild(screen.el);
+
+    // --- MainButton: hidden until dirty ---
+    /** @type {() => void} */
+    const onMainButtonClick = () => {
+      if (!screen.validate()) return;
+      save();
+    };
+
     if (tg) {
-      tg.MainButton.showProgress(false);
-      tg.BackButton.hide();
+      tg.MainButton.setParams({ text: TEXTS.main_button[lang], is_visible: false });
+      tg.MainButton.onClick(onMainButtonClick);
     }
 
-    const payload = screen.getFormData();
+    function checkDirty() {
+      if (!tg) return;
+      if (screen.isDirty()) tg.MainButton.show();
+      else tg.MainButton.hide();
+    }
 
-    try {
-      await updateForm(contactId, payload);
-      tg?.HapticFeedback?.notificationOccurred("success");
+    const ac = new AbortController();
+    screenEl.addEventListener("input", checkDirty, { signal: ac.signal });
+    screenEl.addEventListener("change", checkDirty, { signal: ac.signal });
 
-      activeOverlay = createSuccessOverlay(() => tg?.close());
-      document.body.appendChild(activeOverlay.el);
-    } catch {
-      screen.setDisabled(false);
-      if (tg) {
-        tg.MainButton.hideProgress();
-        tg.MainButton.show();
-        tg.BackButton.show();
+    // --- BackButton: root screen → close app ---
+    const onRootBack = () => tg?.close();
+    showRootBackButton();
+
+    /**
+     * Show BackButton with close handler when at root depth.
+     * Nav stack hides BackButton at depth 1 after pop; this re-shows it.
+     */
+    function showRootBackButton() {
+      if (!tg) return;
+      tg.BackButton.show();
+      tg.BackButton.onClick(onRootBack);
+    }
+
+    // Observe nav container for screen removals (pop animation cleanup).
+    // Catches ALL pop completions: phone-edit, pickers, country picker.
+    // When a screen element is removed and we're back at root, re-show BackButton.
+    const navObserver = new MutationObserver((mutations) => {
+      for (const m of mutations) {
+        if (m.removedNodes.length > 0 && nav.depth === 1) {
+          showRootBackButton();
+          break;
+        }
       }
-      activeToast?.destroy();
-      activeToast = createToast(TEXTS.save_error[lang]);
-      document.body.appendChild(activeToast.el);
+    });
+    navObserver.observe(navContainer, { childList: true });
+
+    // --- Save flow ---
+    async function save() {
+      screen.setDisabled(true);
+      if (tg) {
+        tg.MainButton.showProgress(false);
+        tg.BackButton.hide();
+      }
+
+      try {
+        await updateForm(contactId, screen.getFormData());
+        tg?.HapticFeedback?.notificationOccurred("success");
+        activeOverlay = createSuccessOverlay(() => tg?.close());
+        document.body.appendChild(activeOverlay.el);
+      } catch {
+        screen.setDisabled(false);
+        if (tg) {
+          tg.MainButton.hideProgress();
+          tg.MainButton.show();
+          tg.BackButton.show();
+        }
+        activeToast?.destroy();
+        activeToast = createToast(TEXTS.save_error[lang]);
+      }
     }
-  }
 
-  // --- Cleanup ---
-  currentCleanup = () => {
-    controller.abort();
-    screen.destroy();
-    activeOverlay?.destroy();
-    activeToast?.destroy();
-    if (tg) {
-      tg.MainButton.offClick(onMainButtonClick);
-      tg.MainButton.hide();
-      tg.BackButton.offClick(onBack);
-      tg.BackButton.hide();
-    }
-  };
-}
-
-// --- SDK helpers ---
-
-/**
- * Show BackButton with handler. Caller must clean up via clear().
- * @param {() => void} handler
- */
-function showBackButton(handler) {
-  if (!tg) return;
-  tg.BackButton.show();
-  tg.BackButton.onClick(handler);
+    return {
+      destroy() {
+        navObserver.disconnect();
+        ac.abort();
+        screen.destroy();
+        activeOverlay?.destroy();
+        activeToast?.destroy();
+        if (tg) {
+          tg.MainButton.offClick(onMainButtonClick);
+          tg.MainButton.hide();
+          tg.BackButton.offClick(onRootBack);
+          tg.BackButton.hide();
+        }
+      },
+    };
+  });
 }

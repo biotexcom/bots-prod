@@ -12,6 +12,7 @@ Before writing webapp code, read the relevant skills:
 - `~/.claude/skills/js-performance/SKILL.md` — layout thrashing, event delegation, composite animations
 - `~/.claude/skills/webapp-testing/SKILL.md` — DevTools setup, Eruda, manual testing checklist
 - `frontend-design` plugin — production-grade UI design, polished components
+- `~/.claude/skills/ios-telegram-style/SKILL.md` — iOS native design system: grouped tables, cells, toggles, pickers, transitions
 ## CRITICAL
 1. **No frameworks** — vanilla JS + ESM modules. No React, Vue, Svelte, jQuery, lodash
 2. **No build tools** — no webpack, vite, esbuild. Pure ESM served directly by Caddy
@@ -25,7 +26,7 @@ Before writing webapp code, read the relevant skills:
 9. **Touch targets 44px** minimum height — Apple HIG
 10. **CSS theme vars only** — `var(--tg-theme-*)` for colors, `var(--tg-viewport-stable-height)` not `100vh`, `var(--tg-safe-area-inset-*)` not `env(safe-area-inset-*)`
 11. **Submit via fetch** with `Authorization: tma ${tg.initData}` header, never `<form action="...">`
-12. **Native `<select>`** for dropdowns — opens OS picker, better than custom JS
+12. **Drill-down pickers** — `pushPicker()` for all selection fields (city, children_count, cesarean_count, blood_type, country code). Pushes a fullscreen checkmark list via nav stack, auto-pops on selection. No native `<select>`
 ## MEDIUM
 13. **File limit: <200 lines** per file. Split when approaching
 14. **Passive scroll listeners** — `{ passive: true }` on scroll/touch handlers
@@ -36,15 +37,16 @@ Before writing webapp code, read the relevant skills:
 Update when adding new files.
 ```
 webapp/
-├── index.html                   # Entry point — loads SDK + app.js as ESM module
-├── app.js                       # Boot: tg lifecycle, parse contact_id, API fetch or mock fallback, mount form, wire MainButton/BackButton
+├── index.html                   # Entry point — loads SDK + css/ios.css + app.js as ESM module
+├── app.js                       # Boot: nav stack, tg lifecycle, skeleton → API fetch → mount edit screen, MainButton/BackButton via nav
 ├── biome.json                   # Biome 2.4.10 linter + formatter config
 ├── jsconfig.json                # JSDoc type checking (checkJs + strict)
 ├── PROGRESS.md                  # Webapp progress (separate from call-bot)
 ├── src/
 │   ├── config.js                # API_URL, IS_DEV detection
 │   ├── mock.js                  # Hardcoded mock contact data for dev mode
-│   ├── i18n.js                  # Bilingual labels/placeholders/errors (ru/uz), COUNTRY_CODES, TEXTS (W3 screen texts)
+│   ├── nav.js                   # createNavStack(container) — push/pop navigation with 350ms transitions, edge swipe back, scroll save/restore, BackButton management
+│   ├── i18n.js                  # Bilingual labels/placeholders/errors (ru/uz), COUNTRY_CODES, TEXTS
 │   ├── validation.js            # Pure validation rules (name, age, height, weight) + toTitleCase
 │   ├── form-tracker.js          # Dirty tracking — compares current vs initial values
 │   ├── phone-validation.js      # validatePhoneNumber, validateUsername, PHONE_LENGTHS
@@ -53,29 +55,27 @@ webapp/
 │   │   ├── client.js            # apiCall(path, opts) — fetch + Authorization tma header, 10s timeout, ApiError class
 │   │   └── form.js              # getForm(id), updateForm(id, data) — typed API calls to /form/{id}
 │   ├── ui/
+│   │   ├── icons.js             # SVG icon paths + colors per field — 29x29 colored squares with white SVG inside
 │   │   ├── screens/
-│   │   │   ├── edit.js          # Edit form screen — 8 contact fields + phone section + validation + dirty tracking
-│   │   │   ├── edit-phones.js   # Phone section orchestrator — wires manager + list + sheet, dispatches change events
-│   │   │   ├── load-error.js    # Load error screen (⚠️ icon + message + retry button)
-│   │   │   └── success-overlay.js # Success overlay (green ✓ + text → 0.5s → close)
+│   │   │   ├── edit.js          # Edit form screen — 3 sections: Personal Info (input-cells), Details (picker-cells), Phones (phone rows + add)
+│   │   │   ├── phone-edit.js    # Phone edit push screen — navbar Cancel/Done, country picker, phone input, toggles, Make Primary/Delete
+│   │   │   ├── load-error.js    # Load error screen (icon + message + retry button)
+│   │   │   └── success-overlay.js # Success overlay (green checkmark + text → 0.5s → close)
 │   │   └── components/
-│   │       ├── field.js         # Text input field (label + input + error slot + showError/clearError)
-│   │       ├── select-field.js  # Native <select> wrapper (label + select + chevron)
-│   │       ├── phone-list.js    # Phone list section (rows + add button + event delegation + rerender)
-│   │       ├── phone-sheet.js   # Bottom sheet for phone edit/add (validation + callbacks + toggles)
-│   │       ├── toggle-row.js    # iOS-style toggle switch (extracted from phone-sheet)
-│   │       ├── skeleton.js      # Shimmer loading skeleton (2-section layout)
-│   │       └── toast.js         # Error toast (auto-hide, inline CSS injection)
+│   │       ├── ios-cell.js      # 44px cell row — label + value + icon + chevron, pressed state
+│   │       ├── ios-input-cell.js # Inline right-aligned input cell — em dash placeholder, 16px font
+│   │       ├── ios-toggle.js    # iOS toggle switch — 51x31, squeeze animation, haptic feedback
+│   │       ├── ios-picker.js    # pushPicker() — drill-down fullscreen list with checkmark selection, auto-pop
+│   │       ├── ios-navbar.js    # Navigation bar — Cancel/Title/Done buttons
+│   │       ├── ios-section.js   # Grouped table section — white card on gray background, 10px radius, section header + error
+│   │       ├── ios-skeleton.js  # Shimmer loading skeleton with pulse animation
+│   │       └── ios-toast.js     # Toast notification with backdrop-blur
 │   └── utils/
 │       ├── dom.js               # el(tag, className, text) helper
 │       └── phone.js             # findCountry, formatPhone, assemblePhone, stripDialCode
 ├── css/
-│   ├── base.css                 # Reset, Telegram theme vars, spacing system, typography
-│   ├── form.css                 # iOS-style grouped sections, field rows, select chevron, form-disabled
-│   ├── phone.css                # Phone list, bottom sheet, toggles, username field
-│   ├── skeleton.css             # Shimmer @keyframes animation
-│   └── states.css               # Load-error + success-overlay screen styles
-├── assets/                      # Icons, images (future: Telegram/WhatsApp SVGs)
+│   └── ios.css                  # Single CSS file — iOS token system (--ios-* vars), Inter font, dark mode, Retina separators, desktop adaptation
+├── assets/                      # Icons, images
 └── tests/                       # Unit tests (node:test)
     ├── mock.test.js             # Mock data structure validation
     ├── i18n.test.js             # i18n labels, cities, blood types, errors, TEXTS coverage

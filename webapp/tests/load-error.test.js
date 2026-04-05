@@ -5,6 +5,7 @@ import { describe, it, mock } from "node:test";
 // Minimal DOM shim for node:test
 globalThis.document = /** @type {any} */ ({
   createElement(tag) {
+    const listeners = [];
     const el = {
       tagName: tag.toUpperCase(),
       className: "",
@@ -20,7 +21,11 @@ globalThis.document = /** @type {any} */ ({
         this.children.push(...items);
       },
       remove() {},
-      addEventListener: mock.fn(),
+      addEventListener(event, handler, opts) {
+        listeners.push({ event, handler, opts });
+      },
+      removeEventListener() {},
+      _listeners: listeners,
     };
     return el;
   },
@@ -36,12 +41,12 @@ describe("createLoadError", () => {
     const screen = createLoadError(onRetry);
 
     assert.ok(screen.el);
-    assert.equal(screen.el.className, "load-error");
+    assert.equal(screen.el.className, "ios-load-error");
     // 3 children: icon, message, button
     assert.equal(screen.el.children.length, 3);
-    assert.equal(screen.el.children[0].className, "load-error-icon");
-    assert.equal(screen.el.children[1].className, "load-error-message");
-    assert.equal(screen.el.children[2].className, "load-error-retry");
+    assert.equal(screen.el.children[0].className, "ios-load-error__icon");
+    assert.equal(screen.el.children[1].className, "ios-load-error__message");
+    assert.equal(screen.el.children[2].className, "ios-load-error__retry");
   });
 
   it("retry button has click listener", () => {
@@ -49,9 +54,8 @@ describe("createLoadError", () => {
     const screen = createLoadError(onRetry);
     const btn = screen.el.children[2];
 
-    assert.equal(btn.addEventListener.mock.callCount(), 1);
-    const [event] = btn.addEventListener.mock.calls[0].arguments;
-    assert.equal(event, "click");
+    assert.equal(btn._listeners.length, 1);
+    assert.equal(btn._listeners[0].event, "click");
   });
 
   it("has destroy method", () => {

@@ -30,11 +30,11 @@ describe("createSuccessOverlay", () => {
     const overlay = createSuccessOverlay(() => {});
 
     assert.ok(overlay.el);
-    assert.equal(overlay.el.className, "success-overlay");
+    assert.equal(overlay.el.className, "ios-success-overlay");
     assert.equal(overlay.el.children.length, 2);
-    assert.equal(overlay.el.children[0].className, "success-check");
-    assert.equal(overlay.el.children[0].textContent, "✓");
-    assert.equal(overlay.el.children[1].className, "success-text");
+    assert.equal(overlay.el.children[0].className, "ios-success-overlay__icon");
+    assert.equal(overlay.el.children[0].textContent, "\u2713");
+    assert.equal(overlay.el.children[1].className, "ios-success-overlay__text");
   });
 
   it("calls onDone after 500ms", async () => {
