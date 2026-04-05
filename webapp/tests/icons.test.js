@@ -46,6 +46,7 @@ describe("ICONS", () => {
     "children_count",
     "cesarean_count",
     "phone",
+    "star",
   ];
 
   it("has entries for all 9 field types", () => {
@@ -69,7 +70,7 @@ describe("ICONS", () => {
     }
   });
 
-  it("has exactly 9 icon definitions", () => {
+  it("has exactly 10 icon definitions", () => {
     assert.equal(Object.keys(ICONS).length, EXPECTED_FIELDS.length);
   });
 });
