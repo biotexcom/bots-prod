@@ -134,3 +134,47 @@
 - Biome clean (42 files checked, 1 pre-existing CSS warning)
 - Plan: docs/plans/2026-04-05-webapp-w4-phone-management.md
 - Commits: 03d46db..7564104
+
+## W5: iOS Redesign (2026-04-05)
+**Goal:** Full visual redesign to look like native iOS Settings.app. Business logic untouched — only CSS, components, screens, navigation, app.js rewritten.
+### New Files
+| File | Purpose |
+|------|---------|
+| `css/ios.css` | Single CSS file (819 lines) replacing 5 old files. Full iOS token system (`--ios-*` vars), Inter font, 44px cells, 10px radius sections, 0.33-0.5px Retina separators, toggle (51x31), push/pop animations (350ms cubic-bezier), dark mode, reduced motion, desktop adaptation (38px cells at >431px). |
+| `src/nav.js` | `createNavStack(container)` — push/pop with 350ms slide animations, -30% parallax, 7% dimming, scroll save/restore, BackButton integration, `enableEdgeSwipe()` (20px zone, 35% threshold). |
+| `src/ui/icons.js` | SVG paths + colors for 10 fields. 29x29 colored squares with 18x18 white SVGs (Heroicons-style). `createIcon(name)`, `createAddPhoneIcon()`. |
+| `src/ui/components/ios-cell.js` | Base cell row: label + value + icon + chevron, pressed states, variants (static/input/action/centered). |
+| `src/ui/components/ios-input-cell.js` | Inline right-aligned input cell with em dash placeholder, caret tint color. |
+| `src/ui/components/ios-toggle.js` | 51x31 toggle switch with squeeze effect and haptic feedback. |
+| `src/ui/components/ios-picker.js` | `pushPicker()` — drill-down fullscreen checkmark list, 150ms auto-pop, AbortController cleanup. |
+| `src/ui/components/ios-navbar.js` | Cancel/Title/Done navigation bar, sticky positioning. |
+| `src/ui/components/ios-section.js` | Section wrapper with header + error slot, `showError()`/`clearError()`. |
+| `src/ui/components/ios-skeleton.js` | Shimmer skeleton matching 3-section layout (4+4+2 rows). |
+| `src/ui/components/ios-toast.js` | Backdrop-blur pill toast, slide-down animation, auto-hide. |
+| `src/ui/screens/phone-edit.js` | Push screen: navbar Cancel/Done, country picker (nested depth 3), phone input, Telegram/WhatsApp toggles, Make Primary/Delete actions. |
+| `tests/nav.test.js` | 12 tests: push/pop/popToRoot/destroy, depth, BackButton, haptic. |
+| `tests/icons.test.js` | 15 tests: ICONS map, createIcon, createAddPhoneIcon. |
+| `tests/ios-picker.test.js` | 8 tests: selection, checkmark, auto-pop, nav integration. |
+| `tests/phone-edit.test.js` | 12 tests: edit mode (prefill, actions), add mode (defaults). |
+### Rewritten Files
+| File | What changed |
+|------|-------------|
+| `app.js` | Nav stack boot, theme switching (`data-theme` + `themeChanged`), skeleton → API → form, phone-edit wiring (onPhoneTap/onPhoneAdd), MainButton dirty tracking, BackButton via MutationObserver, save flow with success overlay/toast. |
+| `src/ui/screens/edit.js` | 3 iOS sections: Personal Info (4 `createInputCell` with icons), Details (4 `createCell` → `pushPicker`), Phones (phone rows + Add Phone). Section-level validation. |
+| `src/ui/screens/load-error.js` | iOS class names (`ios-load-error`), same API. |
+| `src/ui/screens/success-overlay.js` | iOS class names (`ios-success-overlay`), same API. |
+| `index.html` | Inter font (Google Fonts) + single `css/ios.css`, `class="app-root"` on #app. |
+### Deleted Files (13)
+- CSS: `base.css`, `form.css`, `phone.css`, `skeleton.css`, `states.css`
+- Components: `field.js`, `select-field.js`, `phone-list.js`, `phone-sheet.js`, `toggle-row.js`, `skeleton.js`, `toast.js`
+- Screens: `edit-phones.js`
+### Architecture Changes
+- **Native `<select>` → drill-down pickers**: All 4 dropdowns (city, blood_type, children_count, cesarean_count) now push fullscreen checkmark lists via nav stack
+- **Bottom sheet → push screen**: Phone edit/add is a nav stack push (depth 2-3) instead of overlay sheet
+- **5 CSS files → 1**: All styling in `ios.css` with CSS custom properties
+- **Inter font**: Google Fonts with system-ui fallback (SF Pro on iOS)
+### Test Results
+- 168 tests passing (47 new + 121 existing updated)
+- Biome: 2 intentional CSS `!important` warnings (reduced-motion override)
+- Design spec: docs/plans/2026-04-05-webapp-ios-redesign-design.md
+- Commit: ef2052a
