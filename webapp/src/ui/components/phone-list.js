@@ -1,6 +1,7 @@
 // @ts-check
 
-import { COUNTRY_CODES, t } from "../../i18n.js";
+import { t } from "../../i18n.js";
+import { findCountry, formatPhone } from "../../utils/phone.js";
 import { el } from "../../utils/dom.js";
 
 /**
@@ -14,25 +15,6 @@ import { el } from "../../utils/dom.js";
  *   has_whatsapp: boolean
  * }} PhoneData
  */
-
-/**
- * Format phone for display: +998901234567 → +998 90 123 45 67
- * @param {string} phone
- * @returns {string}
- */
-function formatPhone(phone) {
-  const clean = phone.replace(/\D/g, "");
-  if (clean.length <= 5) return phone;
-  return phone.replace(/(\+\d{1,3})(\d{2})(\d{3})(\d{2})(\d{2})/, "$1 $2 $3 $4 $5");
-}
-
-/**
- * Find country entry by code.
- * @param {string} code
- */
-function findCountry(code) {
-  return COUNTRY_CODES.find((c) => c.code === code) ?? COUNTRY_CODES[0];
-}
 
 /**
  * Create a single phone row.

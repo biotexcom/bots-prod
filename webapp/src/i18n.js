@@ -119,6 +119,16 @@ export const ERRORS = {
   not_integer: { ru: "Введите число", uz: "Raqam kiriting" },
 };
 
+/** Phone validation error messages. */
+export const PHONE_ERRORS = {
+  phone_required: { ru: "Введите номер", uz: "Raqamni kiriting" },
+  phone_digits_only: { ru: "Только цифры", uz: "Faqat raqamlar" },
+  phone_wrong_length: { ru: "Неверная длина номера", uz: "Raqam uzunligi noto'g'ri" },
+  username_invalid_chars: { ru: "Только буквы, цифры и _", uz: "Faqat harflar, raqamlar va _" },
+  username_too_short: { ru: "Минимум 5 символов", uz: "Kamida 5 belgi" },
+  username_too_long: { ru: "Максимум 32 символа", uz: "Ko'pi bilan 32 belgi" },
+};
+
 /** Country codes for phone dropdown. */
 export const COUNTRY_CODES = [
   { code: "UZ", dial: "+998", flag: "🇺🇿" },
