@@ -297,32 +297,26 @@ export function createEditScreen(data, options) {
         badgesContainer.appendChild(starSvg);
       }
       if (phone.has_telegram) {
-        const tb = document.createElement("span");
-        tb.className = "ios-badge ios-badge--telegram";
         const tSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-        tSvg.setAttribute("width", "10");
-        tSvg.setAttribute("height", "10");
+        tSvg.setAttribute("width", "18");
+        tSvg.setAttribute("height", "18");
         tSvg.setAttribute("viewBox", "0 0 256 256");
-        tSvg.setAttribute("fill", "white");
+        tSvg.setAttribute("fill", "#2AABEE");
         const tPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
         tPath.setAttribute("d", "M228.88,26.19a9,9,0,0,0-9.16-1.57L17.06,103.93a14.22,14.22,0,0,0,2.43,27.21L72,141.45V200a15.92,15.92,0,0,0,10,14.83,15.91,15.91,0,0,0,17.51-3.73l25.32-26.26L165,220a15.88,15.88,0,0,0,10.51,4,16.3,16.3,0,0,0,5-.79,15.85,15.85,0,0,0,10.67-11.63L231.77,35A9,9,0,0,0,228.88,26.19ZM175.53,208,92.85,135.5l119-85.29Z");
         tSvg.appendChild(tPath);
-        tb.appendChild(tSvg);
-        badgesContainer.appendChild(tb);
+        badgesContainer.appendChild(tSvg);
       }
       if (phone.has_whatsapp) {
-        const wb = document.createElement("span");
-        wb.className = "ios-badge ios-badge--whatsapp";
         const wSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-        wSvg.setAttribute("width", "10");
-        wSvg.setAttribute("height", "10");
-        wSvg.setAttribute("viewBox", "0 0 256 256");
-        wSvg.setAttribute("fill", "white");
+        wSvg.setAttribute("width", "18");
+        wSvg.setAttribute("height", "18");
+        wSvg.setAttribute("viewBox", "0 0 24 24");
+        wSvg.setAttribute("fill", "#25D366");
         const wPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
-        wPath.setAttribute("d", "M152.58,145.23l23,11.48A24,24,0,0,1,152,176a72.08,72.08,0,0,1-72-72A24,24,0,0,1,99.29,80.46l11.48,23L101,118a8,8,0,0,0-.73,7.51,56.47,56.47,0,0,0,30.15,30.15A8,8,0,0,0,138,155ZM232,128A104,104,0,0,1,79.12,219.82L45.07,231.17a16,16,0,0,1-20.24-20.24l11.35-34.05A104,104,0,1,1,232,128Zm-40,24a8,8,0,0,0-4.42-7.16l-32-16a8,8,0,0,0-8,.5l-14.69,9.8a40.55,40.55,0,0,1-16-16l9.8-14.69a8,8,0,0,0,.5-8l-16-32A8,8,0,0,0,104,64a40,40,0,0,0-40,40,88.1,88.1,0,0,0,88,88A40,40,0,0,0,192,152Z");
+        wPath.setAttribute("d", "M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z");
         wSvg.appendChild(wPath);
-        wb.appendChild(wSvg);
-        badgesContainer.appendChild(wb);
+        badgesContainer.appendChild(wSvg);
       }
       if (badgesContainer.children.length > 0) {
         // Insert before chevron (last child)
