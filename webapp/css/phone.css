@@ -331,3 +331,9 @@
   background: var(--bg);
   color: var(--text);
 }
+
+.sheet-error {
+  color: var(--destructive);
+  font-size: 13px;
+  padding: 2px 0 4px;
+}

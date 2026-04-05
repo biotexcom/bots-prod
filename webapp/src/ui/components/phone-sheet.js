@@ -1,17 +1,27 @@
 // @ts-check
-
-import { COUNTRY_CODES, t } from "../../i18n.js";
+import { COUNTRY_CODES, getLang, PHONE_ERRORS, t } from "../../i18n.js";
+import { validatePhoneNumber, validateUsername } from "../../phone-validation.js";
 import { el } from "../../utils/dom.js";
+import { assemblePhone, findCountry, formatPhone, stripDialCode } from "../../utils/phone.js";
+import { createToggleRow } from "./toggle-row.js";
+
+/** @typedef {import("./phone-list.js").PhoneData} PhoneData */
+/** @typedef {import("../../phone-manager.js").PhonePayload} PhonePayload */
 
 /**
- * @typedef {import("./phone-list.js").PhoneData} PhoneData
+ * @typedef {{
+ *   onSave?: (data: PhoneData) => void,
+ *   onStar?: (data: PhoneData) => void,
+ *   onDelete?: (id: number) => void,
+ *   onAdd?: (data: PhonePayload) => void,
+ *   onClose?: () => void,
+ * }} SheetCallbacks
  */
 
 /**
- * Create bottom sheet for phone editing/adding.
- * @param {{ phone?: PhoneData, mode: "edit" | "add" }} opts
- * @param {{ onClose?: () => void }} [callbacks]
- * @returns {{ el: HTMLElement, overlay: HTMLElement, open: () => void, close: () => void, destroy: () => void }}
+ * @param {{ phone?: PhoneData, mode: "edit" | "add", canDelete?: boolean, canMakePrimary?: boolean }} opts
+ * @param {SheetCallbacks} [callbacks]
+ * @returns {{ el: HTMLElement, overlay: HTMLElement, open: () => void, destroy: () => void }}
  */
 export function createPhoneSheet(opts, callbacks = {}) {
   const controller = new AbortController();
@@ -20,18 +30,19 @@ export function createPhoneSheet(opts, callbacks = {}) {
 
   const overlay = el("div", "sheet-overlay");
   const sheet = el("div", "sheet");
-
   sheet.appendChild(el("div", "sheet-handle"));
 
+  // Title: flag + formatted number (edit) or "New number" (add)
   const title = el("div", "sheet-title");
   if (isEdit && phone) {
-    title.textContent = phone.phone;
+    const c = findCountry(phone.country_code);
+    title.textContent = `${c.flag} ${formatPhone(phone.phone)}`;
   } else {
     title.textContent = t("Новый номер", "Yangi raqam");
   }
   sheet.appendChild(title);
 
-  // Country code field (native select)
+  // Country code select
   const countryField = el("div", "sheet-field");
   countryField.appendChild(el("span", "sheet-field-label", t("Код страны", "Mamlakat kodi")));
   const countrySelect = /** @type {HTMLSelectElement} */ (document.createElement("select"));
@@ -46,9 +57,7 @@ export function createPhoneSheet(opts, callbacks = {}) {
   countryField.appendChild(countrySelect);
   sheet.appendChild(countryField);
 
-  // Phone number field — strip dial code for display
-  const selectedCountry =
-    COUNTRY_CODES.find((c) => c.code === (phone?.country_code ?? "UZ")) ?? COUNTRY_CODES[0];
+  // Phone number input
   const numberField = el("div", "sheet-field");
   numberField.appendChild(el("span", "sheet-field-label", t("Номер", "Raqam")));
   const numberInput = /** @type {HTMLInputElement} */ (document.createElement("input"));
@@ -56,11 +65,26 @@ export function createPhoneSheet(opts, callbacks = {}) {
   numberInput.inputMode = "tel";
   numberInput.placeholder = t("Введите номер", "Raqamni kiriting");
   if (isEdit && phone) {
-    const dial = selectedCountry.dial.replace("+", "");
-    numberInput.value = phone.phone.replace(`+${dial}`, "").trim();
+    numberInput.value = stripDialCode(phone.phone, phone.country_code);
   }
   numberField.appendChild(numberInput);
   sheet.appendChild(numberField);
+
+  const numberError = el("div", "sheet-error");
+  numberError.hidden = true;
+  numberError.setAttribute("role", "alert");
+  sheet.appendChild(numberError);
+
+  // Strip non-digits as user types
+  numberInput.addEventListener(
+    "input",
+    () => {
+      const clean = numberInput.value.replace(/\D/g, "");
+      if (clean !== numberInput.value) numberInput.value = clean;
+      if (!numberError.hidden) clearErrors();
+    },
+    { signal: controller.signal },
+  );
 
   // Telegram toggle
   const tgRow = createToggleRow(
@@ -85,6 +109,22 @@ export function createPhoneSheet(opts, callbacks = {}) {
   usernameRow.appendChild(usernameField);
   sheet.appendChild(usernameRow);
 
+  const usernameError = el("div", "sheet-error");
+  usernameError.hidden = true;
+  usernameError.setAttribute("role", "alert");
+  sheet.appendChild(usernameError);
+
+  // Strip invalid chars from username
+  usernameInput.addEventListener(
+    "input",
+    () => {
+      const clean = usernameInput.value.replace(/[^a-zA-Z0-9_]/g, "");
+      if (clean !== usernameInput.value) usernameInput.value = clean;
+      if (!usernameError.hidden) clearErrors();
+    },
+    { signal: controller.signal },
+  );
+
   tgRow.onChange = (on) => {
     usernameRow.hidden = !on;
   };
@@ -99,88 +139,128 @@ export function createPhoneSheet(opts, callbacks = {}) {
   );
   sheet.appendChild(waRow.el);
 
-  // Action buttons
+  // --- Value reading + validation ---
+
+  function clearErrors() {
+    numberError.hidden = true;
+    numberError.textContent = "";
+    usernameError.hidden = true;
+    usernameError.textContent = "";
+  }
+
+  /** @returns {PhonePayload} */
+  function getValue() {
+    const code = countrySelect.value;
+    const digits = numberInput.value.replace(/\D/g, "");
+    return {
+      phone: assemblePhone(code, digits),
+      country_code: code,
+      is_primary: phone?.is_primary ?? false,
+      has_telegram: tgRow.isChecked(),
+      telegram_username: tgRow.isChecked() ? usernameInput.value.trim() || null : null,
+      has_whatsapp: waRow.isChecked(),
+    };
+  }
+
+  /** @returns {boolean} */
+  function validateCurrent() {
+    clearErrors();
+    const lang = getLang();
+    const digits = numberInput.value.replace(/\D/g, "");
+
+    const phoneErr = validatePhoneNumber(digits, countrySelect.value);
+    if (phoneErr) {
+      numberError.textContent = PHONE_ERRORS[phoneErr]?.[lang] ?? phoneErr;
+      numberError.hidden = false;
+      numberInput.focus();
+      return false;
+    }
+
+    if (tgRow.isChecked() && usernameInput.value.trim()) {
+      const userErr = validateUsername(usernameInput.value.trim());
+      if (userErr) {
+        usernameError.textContent = PHONE_ERRORS[userErr]?.[lang] ?? userErr;
+        usernameError.hidden = false;
+        usernameInput.focus();
+        return false;
+      }
+    }
+    return true;
+  }
+
+  // --- Action buttons ---
   const actions = el("div", "sheet-actions");
-  if (isEdit) {
-    const starBtn = el(
-      "button",
-      "sheet-btn sheet-btn-primary",
-      t("⭐ Сделать основным", "⭐ Asosiy qilish"),
-    );
-    const deleteBtn = el("button", "sheet-btn sheet-btn-danger", t("Удалить", "O'chirish"));
-    actions.append(starBtn, deleteBtn);
+  if (isEdit && phone) {
+    if (opts.canMakePrimary !== false) {
+      const starBtn = el(
+        "button",
+        "sheet-btn sheet-btn-primary",
+        t("⭐ Сделать основным", "⭐ Asosiy qilish"),
+      );
+      starBtn.addEventListener(
+        "click",
+        () => {
+          if (!validateCurrent()) return;
+          callbacks.onStar?.({ ...getValue(), id: phone.id, is_primary: true });
+          doClose();
+        },
+        { signal: controller.signal },
+      );
+      actions.appendChild(starBtn);
+    }
+    if (opts.canDelete !== false) {
+      const deleteBtn = el("button", "sheet-btn sheet-btn-danger", t("Удалить", "O'chirish"));
+      deleteBtn.addEventListener(
+        "click",
+        () => {
+          callbacks.onDelete?.(phone.id);
+          doClose();
+        },
+        { signal: controller.signal },
+      );
+      actions.appendChild(deleteBtn);
+    }
   } else {
     const cancelBtn = el("button", "sheet-btn sheet-btn-cancel", t("Отмена", "Bekor qilish"));
     const addBtn = el("button", "sheet-btn sheet-btn-primary", t("Добавить", "Qo'shish"));
-    cancelBtn.addEventListener("click", () => close(), { signal: controller.signal });
+    cancelBtn.addEventListener("click", () => doClose(), { signal: controller.signal });
+    addBtn.addEventListener(
+      "click",
+      () => {
+        if (!validateCurrent()) return;
+        callbacks.onAdd?.(getValue());
+        doClose();
+      },
+      { signal: controller.signal },
+    );
     actions.append(cancelBtn, addBtn);
   }
   sheet.appendChild(actions);
 
-  overlay.addEventListener("click", () => close(), { signal: controller.signal });
+  // --- Close handling ---
+  overlay.addEventListener(
+    "click",
+    () => {
+      if (isEdit && phone) {
+        if (!validateCurrent()) return;
+        callbacks.onSave?.({ ...getValue(), id: phone.id });
+      }
+      doClose();
+    },
+    { signal: controller.signal },
+  );
 
-  function open() {
-    overlay.classList.add("active");
-    sheet.classList.add("active");
-    if (!isEdit) {
-      requestAnimationFrame(() => numberInput.focus());
-    }
-  }
-
-  function close() {
+  function doClose() {
     overlay.classList.remove("active");
     sheet.classList.remove("active");
     callbacks.onClose?.();
   }
 
-  return { el: sheet, overlay, open, close, destroy: () => controller.abort() };
-}
+  function open() {
+    overlay.classList.add("active");
+    sheet.classList.add("active");
+    if (!isEdit) requestAnimationFrame(() => numberInput.focus());
+  }
 
-/**
- * @param {string} badgeClass
- * @param {string} badgeText
- * @param {string} label
- * @param {boolean} initial
- * @param {AbortController} controller
- * @returns {{ el: HTMLElement, onChange: ((on: boolean) => void) | null }}
- */
-function createToggleRow(badgeClass, badgeText, label, initial, controller) {
-  const row = el("div", "toggle-row");
-
-  const icon = el("span", "toggle-icon");
-  const badge = el("span", `${badgeClass} toggle-badge-icon`, badgeText);
-  icon.appendChild(badge);
-  row.appendChild(icon);
-
-  row.appendChild(el("span", "toggle-label", label));
-
-  const toggle = el("button", "toggle-switch");
-  toggle.setAttribute("role", "switch");
-  toggle.setAttribute("aria-checked", String(initial));
-  const knob = el("span", "toggle-knob");
-  toggle.appendChild(knob);
-  row.appendChild(toggle);
-
-  /** @type {((on: boolean) => void) | null} */
-  let onChange = null;
-
-  toggle.addEventListener(
-    "click",
-    () => {
-      const on = toggle.getAttribute("aria-checked") === "true";
-      toggle.setAttribute("aria-checked", String(!on));
-      onChange?.(!on);
-    },
-    { signal: controller.signal },
-  );
-
-  return {
-    el: row,
-    set onChange(fn) {
-      onChange = fn;
-    },
-    get onChange() {
-      return onChange;
-    },
-  };
+  return { el: sheet, overlay, open, destroy: () => controller.abort() };
 }
