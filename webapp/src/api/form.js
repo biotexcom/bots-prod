@@ -1,0 +1,45 @@
+// @ts-check
+import { apiCall } from "./client.js";
+
+/**
+ * @typedef {import("../ui/components/phone-list.js").PhoneData} PhoneData
+ */
+
+/**
+ * Form data returned by GET /form/{id}.
+ * @typedef {{
+ *   name: string | null,
+ *   city: string | null,
+ *   age: number | null,
+ *   height: number | null,
+ *   weight: number | null,
+ *   children_count: number | null,
+ *   cesarean_count: number | null,
+ *   blood_type: string | null,
+ *   phones: PhoneData[]
+ * }} FormDataResponse
+ */
+
+/**
+ * Fetch contact form data.
+ * @param {number} contactId
+ * @returns {Promise<FormDataResponse>}
+ */
+export function getForm(contactId) {
+  return /** @type {Promise<FormDataResponse>} */ (apiCall(`/form/${contactId}`));
+}
+
+/**
+ * Save contact form data.
+ * @param {number} contactId
+ * @param {Record<string, unknown>} data
+ * @returns {Promise<{ok: boolean}>}
+ */
+export function updateForm(contactId, data) {
+  return /** @type {Promise<{ok: boolean}>} */ (
+    apiCall(`/form/${contactId}`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    })
+  );
+}
