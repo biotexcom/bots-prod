@@ -214,7 +214,9 @@ export function createEditScreen(data) {
     if (errors.length > 0) {
       const firstField = textFields[errors[0].name];
       firstField.input.focus();
-      firstField.input.scrollIntoView({ behavior: "smooth", block: "center" });
+      requestAnimationFrame(() => {
+        firstField.input.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
       globalThis.Telegram?.WebApp?.HapticFeedback?.notificationOccurred("error");
     }
 
