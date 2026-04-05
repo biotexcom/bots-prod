@@ -8,7 +8,6 @@ import { createNavbar } from "../components/ios-navbar.js";
 import { pushPicker } from "../components/ios-picker.js";
 import { createSection } from "../components/ios-section.js";
 import { createToggle } from "../components/ios-toggle.js";
-import { createIcon } from "../icons.js";
 
 /**
  * @typedef {{ id: number, phone: string, country_code: string, is_primary: boolean, has_telegram: boolean, telegram_username: string | null, has_whatsapp: boolean }} PhoneData
@@ -56,7 +55,6 @@ export function pushPhoneEdit(nav, options) {
     const countryCell = createCell({
       label: t("Страна", "Davlat"),
       value: `${country.flag} ${country.dial}`,
-      icon: createIcon("phone"),
       chevron: true,
       onClick: openCountryPicker,
     });
@@ -67,6 +65,7 @@ export function pushPhoneEdit(nav, options) {
       label: t("Номер", "Raqam"),
       name: "phone",
       value: initialDigits,
+      placeholder: t("Номер телефона", "Telefon raqami"),
       inputmode: "tel",
       enterkeyhint: "done",
     });
@@ -87,9 +86,10 @@ export function pushPhoneEdit(nav, options) {
     components.push(telegramToggle);
 
     const usernameInput = createInputCell({
-      label: `@ ${t("Имя пользователя", "Foydalanuvchi nomi")}`,
+      label: "Username",
       name: "username",
       value: phone?.telegram_username ?? "",
+      placeholder: t("@имя пользователя", "@foydalanuvchi nomi"),
       enterkeyhint: "done",
     });
     components.push(usernameInput);
