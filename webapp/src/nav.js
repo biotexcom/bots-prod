@@ -30,11 +30,11 @@ export function createNavStack(container) {
   }
 
   function updateBackButton() {
+    tg?.BackButton?.offClick(onBackButton);
     if (stack.length > 1) {
       tg?.BackButton?.show();
       tg?.BackButton?.onClick(onBackButton);
     } else {
-      tg?.BackButton?.offClick(onBackButton);
       tg?.BackButton?.hide();
     }
   }
@@ -98,10 +98,12 @@ export function createNavStack(container) {
     // Show underlying screen
     underlying.el.style.display = "";
 
-    // Animate underlying back in
+    // Animate underlying back in (double rAF for reliable transition trigger)
     underlying.el.classList.add("ios-screen--pop-enter");
     requestAnimationFrame(() => {
-      underlying.el.classList.add("ios-screen--pop-enter-active");
+      requestAnimationFrame(() => {
+        underlying.el.classList.add("ios-screen--pop-enter-active");
+      });
     });
 
     // Animate top screen out

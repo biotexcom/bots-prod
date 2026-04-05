@@ -64,6 +64,17 @@ globalThis.document = /** @type {any} */ ({
         return el[k] ?? null;
       },
       appendChild(child) {
+        // DocumentFragment: move children into this element (like real DOM)
+        if (child.tagName === "FRAGMENT" && child.children) {
+          for (const c of [...child.children]) {
+            c._parent = el;
+            el.children.push(c);
+            el.childNodes.push(c);
+          }
+          child.children = [];
+          child.childNodes = [];
+          return child;
+        }
         child._parent = el;
         el.children.push(child);
         el.childNodes.push(child);
@@ -107,6 +118,9 @@ globalThis.document = /** @type {any} */ ({
       _parent: null,
     };
     return el;
+  },
+  createDocumentFragment() {
+    return this.createElement("fragment");
   },
 });
 

@@ -26,11 +26,12 @@ if (tg) {
 initLang();
 
 // 3. Set theme
-if (tg) {
+function onThemeChanged() {
   document.documentElement.dataset.theme = tg.colorScheme;
-  tg.onEvent("themeChanged", () => {
-    document.documentElement.dataset.theme = tg.colorScheme;
-  });
+}
+if (tg) {
+  onThemeChanged();
+  tg.onEvent("themeChanged", onThemeChanged);
 }
 
 // 4. Create nav stack
@@ -192,6 +193,7 @@ function mountForm(data) {
      */
     function showRootBackButton() {
       if (!tg) return;
+      tg.BackButton.offClick(onRootBack);
       tg.BackButton.show();
       tg.BackButton.onClick(onRootBack);
     }

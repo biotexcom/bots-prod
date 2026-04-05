@@ -14,10 +14,6 @@ export function pushPicker(nav, { title, items, selected, onSelect }) {
     const controller = new AbortController();
     const { signal } = controller;
 
-    // Scroll container for the picker list
-    const scroll = document.createElement("div");
-    scroll.className = "scroll-container";
-
     // Header
     const header = document.createElement("div");
     header.className = "ios-section-header";
@@ -28,6 +24,7 @@ export function pushPicker(nav, { title, items, selected, onSelect }) {
     const section = document.createElement("div");
     section.className = "ios-section";
 
+    const fragment = document.createDocumentFragment();
     for (const item of items) {
       const cell = document.createElement("button");
       cell.className = "ios-cell";
@@ -43,8 +40,9 @@ export function pushPicker(nav, { title, items, selected, onSelect }) {
 
       cell.appendChild(label);
       cell.appendChild(check);
-      section.appendChild(cell);
+      fragment.appendChild(cell);
     }
+    section.appendChild(fragment);
 
     // Event delegation for selection
     section.addEventListener(
@@ -70,9 +68,8 @@ export function pushPicker(nav, { title, items, selected, onSelect }) {
       { signal },
     );
 
-    scroll.appendChild(header);
-    scroll.appendChild(section);
-    screenEl.appendChild(scroll);
+    screenEl.appendChild(header);
+    screenEl.appendChild(section);
 
     return { destroy: () => controller.abort() };
   });

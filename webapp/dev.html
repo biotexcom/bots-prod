@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Dev Preview</title>
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/form.css">
+  <link rel="stylesheet" href="css/phone.css">
+  <link rel="stylesheet" href="css/skeleton.css">
+  <link rel="stylesheet" href="css/states.css">
+  <script type="module">
+    import { MOCK_CONTACT } from "./src/mock.js";
+    import { createEditScreen } from "./src/ui/screens/edit.js";
+
+    const screen = createEditScreen(MOCK_CONTACT);
+    document.getElementById("app").appendChild(screen.el);
+  </script>
+</head>
+<body>
+  <div id="app"></div>
+</body>
+</html>

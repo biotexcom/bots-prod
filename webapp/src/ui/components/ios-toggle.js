@@ -9,8 +9,9 @@ export function createToggle({ label, checked = false, onChange }) {
   const tg = globalThis.Telegram?.WebApp;
   const controller = new AbortController();
 
-  // Structure: <div class="ios-cell"> <label> <toggle> </div>
-  const cell = document.createElement("div");
+  // Structure: <label class="ios-cell"> text + toggle </label>
+  // Whole cell is a <label> so tapping text also toggles
+  const cell = document.createElement("label");
   cell.className = "ios-cell ios-cell--static";
 
   const labelEl = document.createElement("span");
@@ -18,7 +19,7 @@ export function createToggle({ label, checked = false, onChange }) {
   labelEl.textContent = label;
   cell.appendChild(labelEl);
 
-  const toggle = document.createElement("label");
+  const toggle = document.createElement("span");
   toggle.className = "ios-toggle";
 
   const input = document.createElement("input");

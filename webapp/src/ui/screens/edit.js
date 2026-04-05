@@ -106,7 +106,7 @@ export function createEditScreen(data, options) {
     name: "weight",
     value: data.weight,
     icon: createIcon("weight"),
-    inputmode: "numeric",
+    inputmode: "decimal",
     enterkeyhint: "done",
   });
 
@@ -220,12 +220,18 @@ export function createEditScreen(data, options) {
   /** @type {Array<{ destroy: () => void }>} */
   let phoneCells = [];
 
+  // Phone count footer (separate from section error element)
+  const phoneFooter = document.createElement("div");
+  phoneFooter.className = "ios-section-footer";
+
   function rerenderPhones() {
     for (const c of phoneCells) c.destroy();
     phoneCells = [];
     section3.section.textContent = "";
 
     const phones = phoneManager.getPhones();
+    const fragment = document.createDocumentFragment();
+
     for (const phone of phones) {
       const country = findCountry(phone.country_code);
       const star = phone.is_primary ? "\u2B50 " : "";
@@ -244,7 +250,7 @@ export function createEditScreen(data, options) {
         },
       });
       phoneCells.push(row);
-      section3.section.appendChild(row.el);
+      fragment.appendChild(row.el);
     }
 
     if (phoneManager.canAdd()) {
@@ -258,12 +264,14 @@ export function createEditScreen(data, options) {
       });
       addBtn.el.querySelector(".ios-cell__label")?.classList.add("ios-cell__label--tint");
       phoneCells.push(addBtn);
-      section3.section.appendChild(addBtn.el);
+      fragment.appendChild(addBtn.el);
     }
 
-    // Footer: phone count
+    section3.section.appendChild(fragment);
+
+    // Footer: phone count (neutral color, not error)
     const total = phones.length;
-    section3.error.textContent = total > 0 ? `${total} ${t("из", "ta")} 5` : "";
+    phoneFooter.textContent = total > 0 ? `${total} ${t("из", "ta")} 5` : "";
   }
 
   rerenderPhones();
@@ -272,6 +280,7 @@ export function createEditScreen(data, options) {
   container.appendChild(section1.el);
   container.appendChild(section2.el);
   container.appendChild(section3.el);
+  container.appendChild(phoneFooter);
 
   // --- Dirty tracking ---
   /** @type {Record<string, string>} */
@@ -300,6 +309,34 @@ export function createEditScreen(data, options) {
       cesarean_count: currentValues.cesarean_count,
     };
   }
+
+  // --- iOS keyboard scroll: ensure focused input is visible ---
+  const fieldOrder = ["name", "age", "height", "weight"];
+  container.addEventListener(
+    "focusin",
+    (e) => {
+      const input = /** @type {HTMLInputElement} */ (e.target);
+      if (!textFields[input.name]) return;
+      setTimeout(() => {
+        input.scrollIntoView({ behavior: "smooth", block: "center" });
+      }, 300);
+    },
+    { signal: controller.signal },
+  );
+
+  // --- enterkeyhint "next": move focus to next input ---
+  container.addEventListener(
+    "keydown",
+    (e) => {
+      if (e.key !== "Enter") return;
+      const input = /** @type {HTMLInputElement} */ (e.target);
+      const idx = fieldOrder.indexOf(input.name);
+      if (idx === -1 || idx >= fieldOrder.length - 1) return;
+      e.preventDefault();
+      textFields[fieldOrder[idx + 1]].input.focus();
+    },
+    { signal: controller.signal },
+  );
 
   // --- Validation on blur (delegated) ---
   container.addEventListener(
