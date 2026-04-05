@@ -1,8 +1,26 @@
 // @ts-check
+import { t } from "../../i18n.js";
 
 /**
  * @typedef {{ value: string, label: string }} PickerItem
  */
+
+/** Append Heroicons check SVG to an element. */
+function appendCheckSvg(/** @type {HTMLElement} */ el) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("width", "20");
+  svg.setAttribute("height", "20");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "2.5");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", "m4.5 12.75 6 6 9-13.5");
+  svg.appendChild(path);
+  el.appendChild(svg);
+}
 
 /**
  * Push a drill-down picker screen with checkmark selection.
@@ -19,9 +37,25 @@ export function pushPicker(nav, { title, items, selected, onSelect }) {
     navbar.className = "ios-navbar";
 
     const backBtn = document.createElement("button");
-    backBtn.className = "ios-navbar__btn ios-navbar__btn--left";
+    backBtn.className = "ios-navbar__btn ios-navbar__btn--left ios-navbar__back";
     backBtn.type = "button";
-    backBtn.textContent = "\u2039 Back";
+    // SVG chevron-left + text
+    const backSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    backSvg.setAttribute("width", "20");
+    backSvg.setAttribute("height", "20");
+    backSvg.setAttribute("viewBox", "0 0 24 24");
+    backSvg.setAttribute("fill", "none");
+    backSvg.setAttribute("stroke", "currentColor");
+    backSvg.setAttribute("stroke-width", "2.5");
+    backSvg.setAttribute("stroke-linecap", "round");
+    backSvg.setAttribute("stroke-linejoin", "round");
+    const backPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    backPath.setAttribute("d", "M15.75 19.5 8.25 12l7.5-7.5");
+    backSvg.appendChild(backPath);
+    backBtn.appendChild(backSvg);
+    const backText = document.createElement("span");
+    backText.textContent = t("Назад", "Orqaga");
+    backBtn.appendChild(backText);
     backBtn.addEventListener("click", () => nav.pop(), { signal });
 
     const titleEl = document.createElement("span");
@@ -61,7 +95,7 @@ export function pushPicker(nav, { title, items, selected, onSelect }) {
 
       const check = document.createElement("span");
       check.className = "ios-cell__check";
-      check.textContent = item.value === selected ? "\u2713" : "";
+      if (item.value === selected) appendCheckSvg(check);
 
       cell.appendChild(label);
       cell.appendChild(check);
@@ -81,8 +115,9 @@ export function pushPicker(nav, { title, items, selected, onSelect }) {
         // Update checkmarks
         for (const c of section.querySelectorAll(".ios-cell__check")) {
           c.textContent = "";
+          while (c.firstChild) c.firstChild.remove();
         }
-        /** @type {HTMLElement} */ (cell.querySelector(".ios-cell__check")).textContent = "\u2713";
+        appendCheckSvg(/** @type {HTMLElement} */ (cell.querySelector(".ios-cell__check")));
 
         globalThis.Telegram?.WebApp?.HapticFeedback?.selectionChanged();
         onSelect(value);

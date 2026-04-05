@@ -17,7 +17,7 @@ import { createCell } from "../components/ios-cell.js";
 import { createInputCell } from "../components/ios-input-cell.js";
 import { pushPicker } from "../components/ios-picker.js";
 import { createSection } from "../components/ios-section.js";
-import { createAddPhoneIcon, createIcon } from "../icons.js";
+import { createIcon } from "../icons.js";
 
 /**
  * @typedef {import("../../phone-manager.js").PhonePayload} PhonePayload
@@ -243,9 +243,23 @@ export function createEditScreen(data, options) {
   /** @type {Array<{ destroy: () => void }>} */
   let phoneCells = [];
 
-  // Phone count footer (separate from section error element)
-  const phoneFooter = document.createElement("div");
-  phoneFooter.className = "ios-section-footer";
+  // Phone footer row: "2 из 5" left + "Добавить телефон" right
+  const phoneFooterRow = document.createElement("div");
+  phoneFooterRow.style.cssText =
+    "display:flex;justify-content:space-between;align-items:center;padding:6px calc(var(--ios-section-inset) + var(--ios-cell-padding-h)) 0";
+
+  const phoneCount = document.createElement("span");
+  phoneCount.className = "ios-section-footer";
+  phoneCount.style.padding = "0";
+
+  const addPhoneLink = document.createElement("button");
+  addPhoneLink.type = "button";
+  addPhoneLink.className = "ios-text-btn";
+  addPhoneLink.textContent = t("Добавить телефон", "Telefon qo'shish");
+  addPhoneLink.addEventListener("click", () => onPhoneAdd?.(), { signal: controller.signal });
+
+  phoneFooterRow.appendChild(phoneCount);
+  phoneFooterRow.appendChild(addPhoneLink);
 
   function rerenderPhones() {
     for (const c of phoneCells) c.destroy();
@@ -273,7 +287,7 @@ export function createEditScreen(data, options) {
       if (phone.is_primary) {
         const star = document.createElement("span");
         star.textContent = "\u2B50";
-        star.style.fontSize = "14px";
+        star.style.fontSize = "18px";
         badgesContainer.appendChild(star);
       }
       if (phone.has_telegram) {
@@ -302,25 +316,12 @@ export function createEditScreen(data, options) {
       fragment.appendChild(row.el);
     }
 
-    if (phoneManager.canAdd()) {
-      const addBtn = createCell({
-        label: t("Добавить телефон", "Telefon qo'shish"),
-        variant: "action",
-        icon: createAddPhoneIcon(),
-        onClick() {
-          onPhoneAdd?.();
-        },
-      });
-      addBtn.el.querySelector(".ios-cell__label")?.classList.add("ios-cell__label--tint");
-      phoneCells.push(addBtn);
-      fragment.appendChild(addBtn.el);
-    }
-
     section3.section.appendChild(fragment);
 
-    // Footer: phone count (neutral color, not error)
+    // Footer row: count + add link
+    addPhoneLink.style.display = phoneManager.canAdd() ? "" : "none";
     const total = phones.length;
-    phoneFooter.textContent = total > 0 ? `${total} ${t("из", "ta")} 5` : "";
+    phoneCount.textContent = total > 0 ? `${total} ${t("из", "ta")} 5` : "";
   }
 
   rerenderPhones();
@@ -329,7 +330,7 @@ export function createEditScreen(data, options) {
   section1.appendTo(container);
   section2.appendTo(container);
   section3.appendTo(container);
-  container.appendChild(phoneFooter);
+  container.appendChild(phoneFooterRow);
 
   // --- Dirty tracking ---
   /** @type {Record<string, string>} */

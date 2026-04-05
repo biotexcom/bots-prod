@@ -24,7 +24,7 @@
   --ios-green: #34c759;
 
   /* Separator */
-  --ios-separator: var(--tg-theme-section-separator-color, rgba(60, 60, 67, 0.29));
+  --ios-separator: var(--tg-theme-section-separator-color, rgba(60, 60, 67, 0.12));
   --ios-separator-height: 0.5px;
 
   /* Spacing */
@@ -64,7 +64,7 @@
   --ios-max-width: 430px;
 
   /* Chevron SVG data URI — 8x13 right-pointing, #C7C7CC, stroke-width 2, round caps */
-  --ios-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='13' viewBox='0 0 8 13' fill='none'%3E%3Cpolyline points='1,1 7,6.5 1,12' stroke='%23C7C7CC' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --ios-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke-width='2.5' stroke='%23C7C7CC'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='m8.25 4.5 7.5 7.5-7.5 7.5'/%3E%3C/svg%3E");
 }
 
 /* ==========================================================================
@@ -223,18 +223,6 @@ body {
   pointer-events: none;
 }
 
-/* Dimming overlay on pushed-back screen */
-.ios-screen--push-exit-active::after,
-.ios-screen--pop-enter::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: rgba(0, 0, 0, 0.07);
-  pointer-events: none;
-}
 
 /* ==========================================================================
    6. Section Styles
@@ -357,9 +345,9 @@ body {
 
 /* Cell chevron */
 .ios-cell__chevron {
-  width: 8px;
-  height: 13px;
-  margin-left: 8px;
+  width: 10px;
+  height: 16px;
+  margin-left: 12px;
   flex-shrink: 0;
   background: var(--ios-chevron) no-repeat center;
   background-size: contain;
@@ -489,13 +477,13 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 22px;
-  height: 22px;
-  padding: 0 6px;
-  border-radius: 6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 4px;
   color: #ffffff;
-  font-size: 12px;
-  line-height: 16px;
+  font-size: 11px;
+  line-height: 14px;
   font-weight: 600;
   flex-shrink: 0;
 }
@@ -625,6 +613,12 @@ body {
 
 .ios-navbar__btn--left {
   text-align: left;
+}
+
+.ios-navbar__back {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .ios-navbar__btn--right {
@@ -835,9 +829,25 @@ body {
    18. Form Disabled State
    ========================================================================== */
 
+/* Text button (used outside sections) */
+.ios-text-btn {
+  background: none;
+  border: none;
+  color: var(--ios-tint);
+  font: inherit;
+  cursor: pointer;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ios-text-btn:active {
+  opacity: 0.3;
+}
+
 .form-disabled {
   opacity: 0.5;
   pointer-events: none;
+  transition: opacity var(--ios-fade-duration) ease;
 }
 
 /* ==========================================================================

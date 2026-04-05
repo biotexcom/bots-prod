@@ -122,6 +122,9 @@ globalThis.document = /** @type {any} */ ({
   createDocumentFragment() {
     return this.createElement("fragment");
   },
+  createElementNS(_ns, tag) {
+    return this.createElement(tag);
+  },
 });
 
 globalThis.AbortController = class {
@@ -196,17 +199,17 @@ describe("pushPicker", () => {
     const section = findByClass(lastScreenEl, "ios-section");
     const cells = section.children;
 
-    // Cell 0 (value "a") - not selected
+    // Cell 0 (value "a") - not selected (no SVG child)
     const check0 = findByClass(cells[0], "ios-cell__check");
-    assert.equal(check0.textContent, "");
+    assert.equal(check0.children.length, 0);
 
-    // Cell 1 (value "b") - selected
+    // Cell 1 (value "b") - selected (has SVG child)
     const check1 = findByClass(cells[1], "ios-cell__check");
-    assert.equal(check1.textContent, "\u2713");
+    assert.equal(check1.children.length, 1);
 
     // Cell 2 (value "c") - not selected
     const check2 = findByClass(cells[2], "ios-cell__check");
-    assert.equal(check2.textContent, "");
+    assert.equal(check2.children.length, 0);
   });
 
   it("calls onSelect when item is clicked", () => {
