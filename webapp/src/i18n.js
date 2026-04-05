@@ -131,13 +131,13 @@ export const PHONE_ERRORS = {
 
 /** Country codes for phone dropdown. */
 export const COUNTRY_CODES = [
-  { code: "UZ", dial: "+998", flag: "🇺🇿" },
-  { code: "KZ", dial: "+7", flag: "🇰🇿" },
-  { code: "UA", dial: "+380", flag: "🇺🇦" },
-  { code: "MD", dial: "+373", flag: "🇲🇩" },
-  { code: "RU", dial: "+7", flag: "🇷🇺" },
-  { code: "TR", dial: "+90", flag: "🇹🇷" },
-  { code: "KG", dial: "+996", flag: "🇰🇬" },
+  { code: "UZ", dial: "+998", flag: "🇺🇿", name: { ru: "Узбекистан", uz: "O'zbekiston" } },
+  { code: "KZ", dial: "+7", flag: "🇰🇿", name: { ru: "Казахстан", uz: "Qozog'iston" } },
+  { code: "UA", dial: "+380", flag: "🇺🇦", name: { ru: "Украина", uz: "Ukraina" } },
+  { code: "MD", dial: "+373", flag: "🇲🇩", name: { ru: "Молдова", uz: "Moldova" } },
+  { code: "RU", dial: "+7", flag: "🇷🇺", name: { ru: "Россия", uz: "Rossiya" } },
+  { code: "TR", dial: "+90", flag: "🇹🇷", name: { ru: "Турция", uz: "Turkiya" } },
+  { code: "KG", dial: "+996", flag: "🇰🇬", name: { ru: "Кыргызстан", uz: "Qirg'iziston" } },
 ];
 
 /** Screen-level texts (W3). */

@@ -54,10 +54,18 @@ export function pushPhoneEdit(nav, options) {
     const country = findCountry(currentCountry);
     const countryCell = createCell({
       label: t("Страна", "Davlat"),
-      value: `${country.flag} ${country.dial}`,
+      value: `${country.name[lang]} (${country.dial})`,
       chevron: true,
       onClick: openCountryPicker,
     });
+    // Add circle flag image before value
+    const flagImg = document.createElement("img");
+    flagImg.src = `assets/flags/${currentCountry.toLowerCase()}.svg`;
+    flagImg.width = 20;
+    flagImg.height = 20;
+    flagImg.style.cssText = "border-radius:50%;margin-left:8px;flex-shrink:0";
+    const valueEl = countryCell.el.querySelector(".ios-cell__value");
+    if (valueEl) countryCell.el.insertBefore(flagImg, valueEl);
     components.push(countryCell);
 
     const initialDigits = phone ? stripDialCode(phone.phone, phone.country_code) : "";
@@ -109,7 +117,7 @@ export function pushPhoneEdit(nav, options) {
     usernameField.className = "ios-cell__input";
     usernameField.name = "username";
     usernameField.type = "text";
-    usernameField.placeholder = t("имя пользователя", "foydalanuvchi nomi");
+    usernameField.placeholder = t("имя_пользователя", "foydalanuvchi_nomi");
     usernameField.setAttribute("enterkeyhint", "done");
     usernameField.setAttribute("autocapitalize", "off");
     usernameField.setAttribute("autocorrect", "off");
@@ -192,13 +200,14 @@ export function pushPhoneEdit(nav, options) {
         title: t("Страна", "Davlat"),
         items: COUNTRY_CODES.map((c) => ({
           value: c.code,
-          label: `${c.flag} ${c.code} (${c.dial})`,
+          label: `${c.flag} ${c.name[lang]} (${c.dial})`,
         })),
         selected: currentCountry,
         onSelect(value) {
           currentCountry = value;
           const c = findCountry(value);
-          countryCell.setValue(`${c.flag} ${c.dial}`);
+          countryCell.setValue(`${c.name[lang]} (${c.dial})`);
+          flagImg.src = `assets/flags/${value.toLowerCase()}.svg`;
           // Re-format existing digits with new country mask
           const raw = phoneInput.input.value.replace(/\D/g, "");
           if (raw) phoneInput.input.value = applyPhoneMask(raw, value);

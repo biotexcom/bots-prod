@@ -82,6 +82,18 @@ globalThis.document = /** @type {any} */ ({
         el.childNodes.push(child);
         return child;
       },
+      insertBefore(newChild, refChild) {
+        const idx = el.children.indexOf(refChild);
+        if (idx >= 0) {
+          el.children.splice(idx, 0, newChild);
+          el.childNodes.splice(idx, 0, newChild);
+        } else {
+          el.children.push(newChild);
+          el.childNodes.push(newChild);
+        }
+        if (newChild && typeof newChild === "object") newChild._parent = el;
+        return newChild;
+      },
       append(...items) {
         for (const item of items) {
           if (item && typeof item === "object") item._parent = el;
