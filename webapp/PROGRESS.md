@@ -53,3 +53,41 @@
 - Biome clean (17 files checked)
 - Plan: docs/plans/2026-04-04-webapp-w2-validation.md
 - Commits: 586239a..09b1d16
+
+## W3: Telegram SDK + API Client (2026-04-05)
+**Goal:** Connect edit form to real API with Telegram SDK integration, loading/error/success states.
+### Created Files
+| File | Purpose |
+|------|---------|
+| `src/api/client.js` | `apiCall(path, opts)` — fetch wrapper with `Authorization: tma ${initData}` header, 10s timeout via AbortController, `ApiError` class (extends Error, `status` + `detail`). Reads `initData` at call time (not module load) to avoid stale reference. |
+| `src/api/form.js` | `getForm(contactId)` → GET `/form/{id}`, `updateForm(contactId, data)` → PUT `/form/{id}` with JSON body. JSDoc `FormDataResponse` typedef matches backend `FormResponse`. |
+| `src/ui/screens/load-error.js` | Factory `createLoadError(onRetry)` → `{ el, destroy }`. Centered ⚠️ icon + bilingual error message + retry button (`{ once: true }` click). |
+| `src/ui/screens/success-overlay.js` | Factory `createSuccessOverlay(onDone)` → `{ el, destroy }`. Green ✓ circle + "Сохранено"/"Saqlandi" text. Timer fires `onDone` after 500ms. `destroy()` cancels timer. |
+| `css/states.css` | Load-error + success-overlay styles. Uses TG theme vars, 44px touch targets, composite-only `fade-in` animation. |
+| `tests/api-client.test.js` | 7 tests: auth header, JSON success, 4xx detail, 5xx fallback, timeout/abort, PUT body, ApiError class. |
+| `tests/api-form.test.js` | 2 tests: GET + PUT URL/method/body. |
+| `tests/load-error.test.js` | 3 tests: structure, click listener, destroy. |
+| `tests/success-overlay.test.js` | 3 tests: structure, 500ms callback, destroy cancellation. |
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `app.js` | Full rewrite (22→199 lines). Parse `contact_id` from URL query params. Dev mode: no contact_id + IS_DEV → MOCK_CONTACT fallback. Prod boot: skeleton → `getForm()` → mount form or show error. Error handling: 401 → alert+close, 403/404 → alert+close, network → load-error with retry. MainButton: hidden until `isDirty()` (input/change event delegation), click → validate → save. Save: `setDisabled` + `showProgress` → API call → success overlay (0.5s → close) or toast (3s auto-hide). BackButton: always visible → `tg.close()`. Phones passthrough (strip `id` for PhoneInput schema). Named SDK handlers for cleanup (offClick). Overlay/toast tracked for cleanup in dev mode. |
+| `src/i18n.js` | Added `TEXTS` export with 5 bilingual keys: main_button, load_error, retry, save_error, success. |
+| `index.html` | Added `states.css` link. |
+| `tests/i18n.test.js` | Added 2 tests for TEXTS (key completeness + non-empty strings). |
+| `.claude/rules/webapp.md` | Updated project structure: added api/ dir, new screens, states.css, test files, updated descriptions. |
+### How It Works
+1. `app.js` boots: Telegram lifecycle (ready → expand → disableVerticalSwipes) before any async
+2. Parse `contact_id` from `?contact_id=N` URL param. Dev fallback to mock data
+3. Show shimmer skeleton → `getForm(contactId)` via API client
+4. On success: mount edit screen, wire MainButton (hidden until dirty), BackButton (close)
+5. User edits → `input`/`change` event delegation checks `isDirty()` → show/hide MainButton
+6. MainButton click → `validate()` → save: disable form + progress spinner → `updateForm()` API call
+7. Save success → haptic feedback → green ✓ overlay → 0.5s → `tg.close()`
+8. Save error → re-enable form + red toast (auto-hide 3s) → user can retry
+9. Load error → ⚠️ screen with retry button → re-fetches on click
+### Test Results
+- 73 tests passing (15 new + 58 existing)
+- Biome clean (34 files checked, 0 errors)
+- Plan: docs/plans/2026-04-05-webapp-w3-sdk-api-client.md
+- Commits: ec6e339..0d39f83
