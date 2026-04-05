@@ -546,7 +546,9 @@ body {
   box-shadow:
     0 1px 3px rgba(0, 0, 0, 0.15),
     0 1px 1px rgba(0, 0, 0, 0.06);
-  transition: transform var(--ios-toggle-duration) ease;
+  transition:
+    transform var(--ios-toggle-duration) ease,
+    width var(--ios-toggle-duration) ease;
 }
 
 /* Checked state */
