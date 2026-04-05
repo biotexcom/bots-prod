@@ -111,16 +111,6 @@ function mountForm(data) {
   const screen = createEditScreen(data);
   app.appendChild(screen.el);
 
-  // Phones passthrough — strip `id` for PhoneInput schema
-  const phonesPayload = data.phones.map((p) => ({
-    phone: p.phone,
-    country_code: p.country_code,
-    is_primary: p.is_primary,
-    has_telegram: p.has_telegram,
-    telegram_username: p.telegram_username,
-    has_whatsapp: p.has_whatsapp,
-  }));
-
   // --- MainButton: hidden until dirty ---
   const lang = getLang();
 
@@ -167,7 +157,7 @@ function mountForm(data) {
       tg.BackButton.hide();
     }
 
-    const payload = { ...screen.getFormData(), phones: phonesPayload };
+    const payload = screen.getFormData();
 
     try {
       await updateForm(contactId, payload);

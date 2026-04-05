@@ -13,26 +13,21 @@ import {
 import { el } from "../../utils/dom.js";
 import { toTitleCase, validateAll, validateField } from "../../validation.js";
 import { createField } from "../components/field.js";
-import { createPhoneList } from "../components/phone-list.js";
-import { createPhoneSheet } from "../components/phone-sheet.js";
 import { createSelectField } from "../components/select-field.js";
+import { createPhoneSection } from "./edit-phones.js";
 
 /**
  * @typedef {import("../components/phone-list.js").PhoneData} PhoneData
  */
 
-/**
- * @returns {import("../components/select-field.js").SelectOption[]}
- */
+/** @returns {import("../components/select-field.js").SelectOption[]} */
 function cityOptions() {
   const lang = getLang();
   const labels = lang === "uz" ? CITIES_UZ : CITIES_RU;
   return CITIES_RU.map((val, i) => ({ value: val, label: labels[i] }));
 }
 
-/**
- * @returns {import("../components/select-field.js").SelectOption[]}
- */
+/** @returns {import("../components/select-field.js").SelectOption[]} */
 function bloodTypeOptions() {
   const lang = getLang();
   return BLOOD_TYPES.map((val) => {
@@ -41,16 +36,12 @@ function bloodTypeOptions() {
   });
 }
 
-/**
- * @returns {import("../components/select-field.js").SelectOption[]}
- */
+/** @returns {import("../components/select-field.js").SelectOption[]} */
 function childrenOptions() {
   return Array.from({ length: 11 }, (_, i) => ({ value: String(i), label: String(i) }));
 }
 
-/**
- * @returns {import("../components/select-field.js").SelectOption[]}
- */
+/** @returns {import("../components/select-field.js").SelectOption[]} */
 function cesareanOptions() {
   return Array.from({ length: 6 }, (_, i) => ({ value: String(i), label: String(i) }));
 }
@@ -58,14 +49,13 @@ function cesareanOptions() {
 /**
  * Create the edit form screen.
  * @param {{ name: string | null, city: string | null, age: number | null, height: number | null, weight: number | null, children_count: number | null, cesarean_count: number | null, blood_type: string | null, phones: PhoneData[] }} data
- * @returns {{ el: HTMLElement, validate: () => boolean, isDirty: () => boolean, getFormData: () => Record<string, string | number | null>, setDisabled: (disabled: boolean) => void, destroy: () => void }}
+ * @returns {{ el: HTMLElement, validate: () => boolean, isDirty: () => boolean, getFormData: () => Record<string, unknown>, setDisabled: (disabled: boolean) => void, destroy: () => void }}
  */
 export function createEditScreen(data) {
   /** @type {Array<{ destroy: () => void }>} */
   const components = [];
   const controller = new AbortController();
   const container = el("div");
-
   const formBody = el("div", "form-body");
 
   // --- Section 1: Contact fields ---
@@ -102,7 +92,11 @@ export function createEditScreen(data) {
   components.push(childrenField);
   fieldsGroup.appendChild(childrenField.el);
 
-  const cesareanField = createSelectField("cesarean_count", data.cesarean_count, cesareanOptions());
+  const cesareanField = createSelectField(
+    "cesarean_count",
+    data.cesarean_count,
+    cesareanOptions(),
+  );
   components.push(cesareanField);
   fieldsGroup.appendChild(cesareanField.el);
 
@@ -129,20 +123,13 @@ export function createEditScreen(data) {
   const dirtyTracker = createDirtyTracker(initialValues);
 
   // --- Section 2: Phones ---
-  const phoneList = createPhoneList(data.phones, {
-    onPhoneTap(phone) {
-      openSheet(phone, "edit");
-    },
-    onAddTap() {
-      openSheet(undefined, "add");
-    },
-  });
-  components.push(phoneList);
-  formBody.appendChild(phoneList.el);
+  const phoneSection = createPhoneSection(data.phones);
+  components.push(phoneSection);
+  formBody.appendChild(phoneSection.el);
 
   container.appendChild(formBody);
 
-  // Validate on blur — show error when user leaves a text field
+  // --- Validation on blur ---
   formBody.addEventListener(
     "focusout",
     (e) => {
@@ -159,15 +146,14 @@ export function createEditScreen(data) {
     { signal: controller.signal },
   );
 
-  // Clear error on input — re-validate while user types to clear error
+  // Clear error on input
   formBody.addEventListener(
     "input",
     (e) => {
       const input = /** @type {HTMLInputElement} */ (e.target);
       const field = textFields[input.name];
       if (!field || !input.classList.contains("invalid")) return;
-      const errorKey = validateField(input.name, input.value);
-      if (!errorKey) field.clearError();
+      if (!validateField(input.name, input.value)) field.clearError();
     },
     { signal: controller.signal },
   );
@@ -186,10 +172,7 @@ export function createEditScreen(data) {
     };
   }
 
-  /**
-   * Validate all text fields. Shows errors, focuses first invalid.
-   * @returns {boolean} — true if all valid
-   */
+  /** @returns {boolean} */
   function validate() {
     /** @type {Record<string, string>} */
     const values = {};
@@ -197,41 +180,29 @@ export function createEditScreen(data) {
       values[name] = field.input.value;
     }
     const errors = validateAll(values);
+    for (const field of Object.values(textFields)) field.clearError();
 
-    // Clear all previous errors first
-    for (const field of Object.values(textFields)) {
-      field.clearError();
-    }
-
-    // Show new errors
     const lang = getLang();
     for (const { name, errorKey } of errors) {
-      const field = textFields[name];
-      field.showError(ERRORS[errorKey]?.[lang] ?? errorKey);
+      textFields[name].showError(ERRORS[errorKey]?.[lang] ?? errorKey);
     }
 
-    // Focus first invalid field with haptic feedback
     if (errors.length > 0) {
-      const firstField = textFields[errors[0].name];
-      firstField.input.focus();
+      const first = textFields[errors[0].name];
+      first.input.focus();
       requestAnimationFrame(() => {
-        firstField.input.scrollIntoView({ behavior: "smooth", block: "center" });
+        first.input.scrollIntoView({ behavior: "smooth", block: "center" });
       });
       globalThis.Telegram?.WebApp?.HapticFeedback?.notificationOccurred("error");
     }
-
     return errors.length === 0;
   }
 
   function isDirty() {
-    return dirtyTracker.isDirty(getCurrentValues());
+    return dirtyTracker.isDirty(getCurrentValues()) || phoneSection.isDirty();
   }
 
-  /**
-   * Get form data for API submission (W3).
-   * Converts numeric strings to numbers, empty strings to null.
-   * @returns {Record<string, string | number | null>}
-   */
+  /** @returns {Record<string, unknown>} */
   function getFormData() {
     const v = getCurrentValues();
     return {
@@ -243,45 +214,13 @@ export function createEditScreen(data) {
       children_count: v.children_count !== "" ? Number(v.children_count) : null,
       cesarean_count: v.cesarean_count !== "" ? Number(v.cesarean_count) : null,
       blood_type: v.blood_type || null,
+      phones: phoneSection.getPayload(),
     };
   }
 
   /** @param {boolean} disabled */
   function setDisabled(disabled) {
-    if (disabled) {
-      formBody.classList.add("form-disabled");
-    } else {
-      formBody.classList.remove("form-disabled");
-    }
-  }
-
-  /** @type {ReturnType<typeof createPhoneSheet> | null} */
-  let currentSheet = null;
-
-  /**
-   * @param {PhoneData | undefined} phone
-   * @param {"edit" | "add"} mode
-   */
-  function openSheet(phone, mode) {
-    currentSheet?.destroy();
-    currentSheet?.el.remove();
-    currentSheet?.overlay.remove();
-
-    const sheet = createPhoneSheet(
-      { phone, mode },
-      {
-        onClose() {
-          currentSheet?.el.remove();
-          currentSheet?.overlay.remove();
-          currentSheet = null;
-        },
-      },
-    );
-    currentSheet = sheet;
-    document.body.appendChild(sheet.overlay);
-    document.body.appendChild(sheet.el);
-
-    requestAnimationFrame(() => sheet.open());
+    formBody.classList.toggle("form-disabled", disabled);
   }
 
   return {
@@ -293,9 +232,6 @@ export function createEditScreen(data) {
     destroy() {
       controller.abort();
       for (const c of components) c.destroy();
-      currentSheet?.destroy();
-      currentSheet?.el.remove();
-      currentSheet?.overlay.remove();
     },
   };
 }
