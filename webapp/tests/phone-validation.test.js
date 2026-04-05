@@ -1,11 +1,7 @@
 // @ts-check
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import {
-  PHONE_LENGTHS,
-  validatePhoneNumber,
-  validateUsername,
-} from "../src/phone-validation.js";
+import { PHONE_LENGTHS, validatePhoneNumber, validateUsername } from "../src/phone-validation.js";
 
 describe("validatePhoneNumber", () => {
   it("returns phone_required for empty string", () => {

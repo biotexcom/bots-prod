@@ -92,11 +92,7 @@ export function createEditScreen(data) {
   components.push(childrenField);
   fieldsGroup.appendChild(childrenField.el);
 
-  const cesareanField = createSelectField(
-    "cesarean_count",
-    data.cesarean_count,
-    cesareanOptions(),
-  );
+  const cesareanField = createSelectField("cesarean_count", data.cesarean_count, cesareanOptions());
   components.push(cesareanField);
   fieldsGroup.appendChild(cesareanField.el);
 

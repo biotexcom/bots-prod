@@ -31,8 +31,12 @@ describe("createPhoneManager", () => {
     it("adds a new phone with temp negative id", () => {
       const mgr = createPhoneManager([makePhone()]);
       mgr.add({
-        phone: "+998917654321", country_code: "UZ", is_primary: false,
-        has_telegram: false, telegram_username: null, has_whatsapp: false,
+        phone: "+998917654321",
+        country_code: "UZ",
+        is_primary: false,
+        has_telegram: false,
+        telegram_username: null,
+        has_whatsapp: false,
       });
       assert.equal(mgr.getPhones().length, 2);
       assert.ok(mgr.getPhones()[1].id < 0);
@@ -41,8 +45,12 @@ describe("createPhoneManager", () => {
     it("auto-primary when adding to empty list", () => {
       const mgr = createPhoneManager([]);
       mgr.add({
-        phone: "+998901234567", country_code: "UZ", is_primary: false,
-        has_telegram: false, telegram_username: null, has_whatsapp: false,
+        phone: "+998901234567",
+        country_code: "UZ",
+        is_primary: false,
+        has_telegram: false,
+        telegram_username: null,
+        has_whatsapp: false,
       });
       assert.equal(mgr.getPhones()[0].is_primary, true);
     });
@@ -53,8 +61,12 @@ describe("createPhoneManager", () => {
       );
       const mgr = createPhoneManager(phones);
       mgr.add({
-        phone: "+998909999999", country_code: "UZ", is_primary: false,
-        has_telegram: false, telegram_username: null, has_whatsapp: false,
+        phone: "+998909999999",
+        country_code: "UZ",
+        is_primary: false,
+        has_telegram: false,
+        telegram_username: null,
+        has_whatsapp: false,
       });
       assert.equal(mgr.getPhones().length, 5);
     });
@@ -109,7 +121,10 @@ describe("createPhoneManager", () => {
     });
 
     it("false for only phone", () => {
-      assert.equal(createPhoneManager([makePhone({ id: 1, is_primary: false })]).canDelete(1), false);
+      assert.equal(
+        createPhoneManager([makePhone({ id: 1, is_primary: false })]).canDelete(1),
+        false,
+      );
     });
 
     it("true for non-primary with siblings", () => {
@@ -141,8 +156,12 @@ describe("createPhoneManager", () => {
     it("updates phone fields by id", () => {
       const mgr = createPhoneManager([makePhone({ id: 1 })]);
       mgr.update(1, {
-        phone: "+998999999999", country_code: "UZ", is_primary: true,
-        has_telegram: true, telegram_username: "newuser", has_whatsapp: true,
+        phone: "+998999999999",
+        country_code: "UZ",
+        is_primary: true,
+        has_telegram: true,
+        telegram_username: "newuser",
+        has_whatsapp: true,
       });
       const p = mgr.getPhones()[0];
       assert.equal(p.phone, "+998999999999");
@@ -153,8 +172,12 @@ describe("createPhoneManager", () => {
     it("no-op for unknown id", () => {
       const mgr = createPhoneManager([makePhone()]);
       mgr.update(999, {
-        phone: "+000", country_code: "XX", is_primary: false,
-        has_telegram: false, telegram_username: null, has_whatsapp: false,
+        phone: "+000",
+        country_code: "XX",
+        is_primary: false,
+        has_telegram: false,
+        telegram_username: null,
+        has_whatsapp: false,
       });
       assert.equal(mgr.getPhones()[0].phone, "+998901234567");
     });
@@ -168,8 +191,12 @@ describe("createPhoneManager", () => {
     it("true after add", () => {
       const mgr = createPhoneManager([makePhone()]);
       mgr.add({
-        phone: "+998917654321", country_code: "UZ", is_primary: false,
-        has_telegram: false, telegram_username: null, has_whatsapp: false,
+        phone: "+998917654321",
+        country_code: "UZ",
+        is_primary: false,
+        has_telegram: false,
+        telegram_username: null,
+        has_whatsapp: false,
       });
       assert.equal(mgr.isDirty(), true);
     });
@@ -195,8 +222,12 @@ describe("createPhoneManager", () => {
     it("true after field update", () => {
       const mgr = createPhoneManager([makePhone()]);
       mgr.update(1, {
-        phone: "+998901234567", country_code: "UZ", is_primary: true,
-        has_telegram: true, telegram_username: null, has_whatsapp: false,
+        phone: "+998901234567",
+        country_code: "UZ",
+        is_primary: true,
+        has_telegram: true,
+        telegram_username: null,
+        has_whatsapp: false,
       });
       assert.equal(mgr.isDirty(), true);
     });

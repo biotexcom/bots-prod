@@ -47,23 +47,28 @@ webapp/
 │   ├── i18n.js                  # Bilingual labels/placeholders/errors (ru/uz), COUNTRY_CODES, TEXTS (W3 screen texts)
 │   ├── validation.js            # Pure validation rules (name, age, height, weight) + toTitleCase
 │   ├── form-tracker.js          # Dirty tracking — compares current vs initial values
+│   ├── phone-validation.js      # validatePhoneNumber, validateUsername, PHONE_LENGTHS
+│   ├── phone-manager.js         # createPhoneManager — phone list state + business rules (add/remove/primary/dirty)
 │   ├── api/
 │   │   ├── client.js            # apiCall(path, opts) — fetch + Authorization tma header, 10s timeout, ApiError class
 │   │   └── form.js              # getForm(id), updateForm(id, data) — typed API calls to /form/{id}
 │   ├── ui/
 │   │   ├── screens/
-│   │   │   ├── edit.js          # Edit form screen (8 fields + phone list + sheet + validation + dirty tracking)
+│   │   │   ├── edit.js          # Edit form screen — 8 contact fields + phone section + validation + dirty tracking
+│   │   │   ├── edit-phones.js   # Phone section orchestrator — wires manager + list + sheet, dispatches change events
 │   │   │   ├── load-error.js    # Load error screen (⚠️ icon + message + retry button)
 │   │   │   └── success-overlay.js # Success overlay (green ✓ + text → 0.5s → close)
 │   │   └── components/
 │   │       ├── field.js         # Text input field (label + input + error slot + showError/clearError)
 │   │       ├── select-field.js  # Native <select> wrapper (label + select + chevron)
-│   │       ├── phone-list.js    # Phone list section (rows + add button + event delegation)
-│   │       ├── phone-sheet.js   # Bottom sheet for phone edit/add (toggles + country select)
+│   │       ├── phone-list.js    # Phone list section (rows + add button + event delegation + rerender)
+│   │       ├── phone-sheet.js   # Bottom sheet for phone edit/add (validation + callbacks + toggles)
+│   │       ├── toggle-row.js    # iOS-style toggle switch (extracted from phone-sheet)
 │   │       ├── skeleton.js      # Shimmer loading skeleton (2-section layout)
 │   │       └── toast.js         # Error toast (auto-hide, inline CSS injection)
 │   └── utils/
-│       └── dom.js               # el(tag, className, text) helper
+│       ├── dom.js               # el(tag, className, text) helper
+│       └── phone.js             # findCountry, formatPhone, assemblePhone, stripDialCode
 ├── css/
 │   ├── base.css                 # Reset, Telegram theme vars, spacing system, typography
 │   ├── form.css                 # iOS-style grouped sections, field rows, select chevron, form-disabled
@@ -79,5 +84,8 @@ webapp/
     ├── api-client.test.js       # apiCall: auth header, error handling, timeout
     ├── api-form.test.js         # getForm/updateForm: URL, method, body
     ├── load-error.test.js       # Load-error screen: structure, retry callback
-    └── success-overlay.test.js  # Success overlay: structure, timer, destroy
+    ├── success-overlay.test.js  # Success overlay: structure, timer, destroy
+    ├── phone-validation.test.js # Phone number + username validation rules
+    ├── phone-manager.test.js    # Phone manager state + business rules
+    └── phone-utils.test.js      # Shared phone utility functions
 ```
