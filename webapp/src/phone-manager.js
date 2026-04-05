@@ -47,7 +47,7 @@ export function createPhoneManager(initialPhones) {
   return {
     /** @returns {PhoneData[]} */
     getPhones() {
-      return phones;
+      return phones.map((p) => ({ ...p }));
     },
 
     /** @returns {boolean} */

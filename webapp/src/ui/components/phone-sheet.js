@@ -62,8 +62,10 @@ export function createPhoneSheet(opts, callbacks = {}) {
   numberField.appendChild(el("span", "sheet-field-label", t("Номер", "Raqam")));
   const numberInput = /** @type {HTMLInputElement} */ (document.createElement("input"));
   numberInput.className = "sheet-input";
-  numberInput.inputMode = "tel";
+  numberInput.inputMode = "numeric";
+  numberInput.enterKeyHint = "next";
   numberInput.placeholder = t("Введите номер", "Raqamni kiriting");
+  numberInput.setAttribute("aria-describedby", "phone-number-error");
   if (isEdit && phone) {
     numberInput.value = stripDialCode(phone.phone, phone.country_code);
   }
@@ -71,6 +73,7 @@ export function createPhoneSheet(opts, callbacks = {}) {
   sheet.appendChild(numberField);
 
   const numberError = el("div", "sheet-error");
+  numberError.id = "phone-number-error";
   numberError.hidden = true;
   numberError.setAttribute("role", "alert");
   sheet.appendChild(numberError);
@@ -104,12 +107,16 @@ export function createPhoneSheet(opts, callbacks = {}) {
   const usernameInput = /** @type {HTMLInputElement} */ (document.createElement("input"));
   usernameInput.className = "username-input";
   usernameInput.placeholder = "username";
+  usernameInput.enterKeyHint = "done";
+  usernameInput.autocomplete = "off";
+  usernameInput.setAttribute("aria-describedby", "phone-username-error");
   usernameInput.value = phone?.telegram_username ?? "";
   usernameField.appendChild(usernameInput);
   usernameRow.appendChild(usernameField);
   sheet.appendChild(usernameRow);
 
   const usernameError = el("div", "sheet-error");
+  usernameError.id = "phone-username-error";
   usernameError.hidden = true;
   usernameError.setAttribute("role", "alert");
   sheet.appendChild(usernameError);

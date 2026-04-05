@@ -231,6 +231,25 @@ describe("createPhoneManager", () => {
       });
       assert.equal(mgr.isDirty(), true);
     });
+
+    it("false after add then remove returns to original", () => {
+      const mgr = createPhoneManager([
+        makePhone({ id: 1, is_primary: true }),
+        makePhone({ id: 2, phone: "+998917654321", is_primary: false }),
+      ]);
+      mgr.add({
+        phone: "+998930000000",
+        country_code: "UZ",
+        is_primary: false,
+        has_telegram: false,
+        telegram_username: null,
+        has_whatsapp: false,
+      });
+      assert.equal(mgr.isDirty(), true);
+      const added = mgr.getPhones().find((p) => p.phone === "+998930000000");
+      mgr.remove(/** @type {number} */ (added?.id));
+      assert.equal(mgr.isDirty(), false);
+    });
   });
 
   describe("getPayload", () => {

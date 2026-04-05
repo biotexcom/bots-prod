@@ -58,15 +58,16 @@ export function createPhoneList(initialPhones, callbacks = {}) {
   const group = el("div", "group");
   container.appendChild(group);
 
-  /** Rebuild group contents from current phones. */
+  /** Rebuild group contents from current phones via DocumentFragment. */
   function renderRows() {
-    group.textContent = "";
+    const fragment = document.createDocumentFragment();
     for (const phone of phones) {
-      group.appendChild(createPhoneRow(phone));
+      fragment.appendChild(createPhoneRow(phone));
     }
     if (phones.length < 5) {
-      group.appendChild(el("div", "phone-add", t("➕ Добавить номер", "➕ Raqam qo'shish")));
+      fragment.appendChild(el("div", "phone-add", t("➕ Добавить номер", "➕ Raqam qo'shish")));
     }
+    group.replaceChildren(fragment);
   }
 
   renderRows();
