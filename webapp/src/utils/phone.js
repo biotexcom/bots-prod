@@ -66,6 +66,18 @@ export function formatPhone(phone, countryCode) {
 }
 
 /**
+ * Get phone placeholder mask for a country (e.g. "XX XXX-XX-XX").
+ * @param {string} countryCode
+ * @returns {string}
+ */
+export function getPhonePlaceholder(countryCode) {
+  const mask = FORMAT_MASKS[countryCode] ?? [2, 3, 2, 2];
+  const groups = mask.map((len) => "X".repeat(len));
+  const [first, ...rest] = groups;
+  return rest.length > 0 ? `${first} ${rest.join("-")}` : first;
+}
+
+/**
  * Build full international phone from country code + local digits.
  * @param {string} countryCode
  * @param {string} localDigits

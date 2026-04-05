@@ -1,7 +1,7 @@
 // @ts-check
 import { COUNTRY_CODES, getLang, PHONE_ERRORS, t } from "../../i18n.js";
 import { validatePhoneNumber, validateUsername } from "../../phone-validation.js";
-import { assemblePhone, findCountry, stripDialCode } from "../../utils/phone.js";
+import { assemblePhone, findCountry, getPhonePlaceholder, stripDialCode } from "../../utils/phone.js";
 import { createCell } from "../components/ios-cell.js";
 import { createInputCell } from "../components/ios-input-cell.js";
 import { createNavbar } from "../components/ios-navbar.js";
@@ -65,7 +65,7 @@ export function pushPhoneEdit(nav, options) {
       label: t("Номер", "Raqam"),
       name: "phone",
       value: initialDigits,
-      placeholder: t("Номер телефона", "Telefon raqami"),
+      placeholder: getPhonePlaceholder(currentCountry),
       inputmode: "tel",
       enterkeyhint: "done",
     });
@@ -173,6 +173,7 @@ export function pushPhoneEdit(nav, options) {
           currentCountry = value;
           const c = findCountry(value);
           countryCell.setValue(`${c.flag} ${c.dial}`);
+          phoneInput.input.placeholder = getPhonePlaceholder(value);
         },
       });
     }
