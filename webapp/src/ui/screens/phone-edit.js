@@ -85,13 +85,25 @@ export function pushPhoneEdit(nav, options) {
     });
     components.push(telegramToggle);
 
-    const usernameInput = createInputCell({
-      label: "Username",
-      name: "username",
-      value: phone?.telegram_username ?? "",
-      placeholder: t("@имя пользователя", "@foydalanuvchi nomi"),
-      enterkeyhint: "done",
-    });
+    // Username: full-width input with @ prefix
+    const usernameCell = document.createElement("div");
+    usernameCell.className = "ios-cell ios-cell--input";
+    const atPrefix = document.createElement("span");
+    atPrefix.textContent = "@";
+    atPrefix.style.cssText = "color:var(--ios-text-primary);flex-shrink:0";
+    const usernameField = document.createElement("input");
+    usernameField.className = "ios-cell__input";
+    usernameField.name = "username";
+    usernameField.type = "text";
+    usernameField.placeholder = t("имя пользователя", "foydalanuvchi nomi");
+    usernameField.setAttribute("enterkeyhint", "done");
+    usernameField.setAttribute("autocapitalize", "off");
+    usernameField.setAttribute("autocorrect", "off");
+    usernameField.style.marginLeft = "0";
+    if (phone?.telegram_username) usernameField.value = phone.telegram_username;
+    usernameCell.appendChild(atPrefix);
+    usernameCell.appendChild(usernameField);
+    const usernameInput = { el: usernameCell, input: usernameField, destroy() {} };
     components.push(usernameInput);
 
     // Hide username initially if Telegram is off
