@@ -1,8 +1,7 @@
 // @ts-check
-
 import { t } from "../../i18n.js";
-import { findCountry, formatPhone } from "../../utils/phone.js";
 import { el } from "../../utils/dom.js";
+import { findCountry, formatPhone } from "../../utils/phone.js";
 
 /**
  * @typedef {{
@@ -17,7 +16,7 @@ import { el } from "../../utils/dom.js";
  */
 
 /**
- * Create a single phone row.
+ * Create a single phone row element.
  * @param {PhoneData} phone
  * @returns {HTMLElement}
  */
@@ -31,17 +30,12 @@ function createPhoneRow(phone) {
     row.appendChild(el("span", "phone-primary-spacer"));
   }
 
-  const country = findCountry(phone.country_code);
-  row.appendChild(el("span", "phone-flag", country.flag));
+  row.appendChild(el("span", "phone-flag", findCountry(phone.country_code).flag));
   row.appendChild(el("span", "phone-number", formatPhone(phone.phone)));
 
   const badges = el("span", "phone-badges");
-  if (phone.has_telegram) {
-    badges.appendChild(el("span", "phone-badge phone-badge-tg", "T"));
-  }
-  if (phone.has_whatsapp) {
-    badges.appendChild(el("span", "phone-badge phone-badge-wa", "W"));
-  }
+  if (phone.has_telegram) badges.appendChild(el("span", "phone-badge phone-badge-tg", "T"));
+  if (phone.has_whatsapp) badges.appendChild(el("span", "phone-badge phone-badge-wa", "W"));
   row.appendChild(badges);
 
   return row;
@@ -49,45 +43,60 @@ function createPhoneRow(phone) {
 
 /**
  * Create phone list section.
- * @param {PhoneData[]} phones
+ * @param {PhoneData[]} initialPhones
  * @param {{ onPhoneTap?: (phone: PhoneData) => void, onAddTap?: () => void }} [callbacks]
- * @returns {{ el: HTMLElement, destroy: () => void }}
+ * @returns {{ el: HTMLElement, rerender: (phones: PhoneData[]) => void, destroy: () => void }}
  */
-export function createPhoneList(phones, callbacks = {}) {
+export function createPhoneList(initialPhones, callbacks = {}) {
   const controller = new AbortController();
-  const container = el("div");
+  /** @type {PhoneData[]} */
+  let phones = initialPhones;
 
-  const label = el("div", "section-label", t("Телефоны", "Telefonlar"));
-  container.appendChild(label);
+  const container = el("div");
+  container.appendChild(el("div", "section-label", t("Телефоны", "Telefonlar")));
 
   const group = el("div", "group");
-
-  for (const phone of phones) {
-    group.appendChild(createPhoneRow(phone));
-  }
-
-  if (phones.length < 5) {
-    const addBtn = el("div", "phone-add", t("➕ Добавить номер", "➕ Raqam qo'shish"));
-    group.appendChild(addBtn);
-    addBtn.addEventListener("click", () => callbacks.onAddTap?.(), { signal: controller.signal });
-  }
-
   container.appendChild(group);
 
+  /** Rebuild group contents from current phones. */
+  function renderRows() {
+    group.textContent = "";
+    for (const phone of phones) {
+      group.appendChild(createPhoneRow(phone));
+    }
+    if (phones.length < 5) {
+      group.appendChild(el("div", "phone-add", t("➕ Добавить номер", "➕ Raqam qo'shish")));
+    }
+  }
+
+  renderRows();
+
+  // Single event delegation listener for rows + add button
   group.addEventListener(
     "click",
     (e) => {
-      const row = /** @type {HTMLElement} */ (e.target).closest(".phone-row");
-      if (!row) return;
-      const id = Number(row.dataset.phoneId);
-      const phone = phones.find((p) => p.id === id);
-      if (phone) callbacks.onPhoneTap?.(phone);
+      const target = /** @type {HTMLElement} */ (e.target);
+      const row = target.closest(".phone-row");
+      if (row) {
+        const id = Number(/** @type {HTMLElement} */ (row).dataset.phoneId);
+        const phone = phones.find((p) => p.id === id);
+        if (phone) callbacks.onPhoneTap?.(phone);
+        return;
+      }
+      if (target.closest(".phone-add")) {
+        callbacks.onAddTap?.();
+      }
     },
     { signal: controller.signal },
   );
 
   return {
     el: container,
+    /** @param {PhoneData[]} newPhones */
+    rerender(newPhones) {
+      phones = newPhones;
+      renderRows();
+    },
     destroy() {
       controller.abort();
     },
