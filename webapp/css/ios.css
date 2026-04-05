@@ -103,7 +103,7 @@ body {
 
 body {
   font-family:
-    system-ui, -apple-system, BlinkMacSystemFont, "Inter", "Roboto", "Helvetica Neue", sans-serif;
+    "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Roboto", "Helvetica Neue", sans-serif;
   font-size: 17px;
   line-height: 22px;
   letter-spacing: -0.41px;
@@ -252,8 +252,15 @@ body {
 }
 
 .scroll-container > .ios-section:first-child,
-.ios-screen > .ios-section:first-child {
+.scroll-container > .ios-section-header:first-child,
+.ios-screen > .ios-section:first-child,
+.ios-screen > .ios-section-header:first-child {
   margin-top: var(--ios-section-gap);
+}
+
+.scroll-container > .ios-section:last-child,
+.ios-screen > .ios-section:last-child {
+  margin-bottom: var(--ios-section-gap);
 }
 
 /* ==========================================================================
@@ -270,8 +277,13 @@ body {
   padding-bottom: var(--ios-section-header-padding-bottom);
 }
 
-.ios-section + .ios-section-header {
+.ios-section + .ios-section-header,
+.ios-section-error + .ios-section-header {
   margin-top: var(--ios-section-gap);
+}
+
+.ios-section-header + .ios-section {
+  margin-top: 0;
 }
 
 .ios-section-footer {
@@ -427,6 +439,12 @@ body {
    10. Cell Input (inline right-aligned)
    ========================================================================== */
 
+/* In input cells, label is fixed width, input fills the rest */
+.ios-cell--input .ios-cell__label {
+  flex: none;
+  width: 115px;
+}
+
 .ios-cell__input {
   flex: 1;
   min-width: 0;
@@ -437,16 +455,16 @@ body {
   line-height: 22px;
   letter-spacing: -0.41px;
   color: var(--ios-text-primary);
-  text-align: right;
+  text-align: left;
   padding: 0;
-  margin-left: 8px;
+  margin-left: 0;
   min-height: var(--ios-cell-height);
   caret-color: var(--ios-tint);
 }
 
 .ios-cell__input::placeholder {
-  color: var(--ios-text-tertiary);
-  opacity: 0.5;
+  color: var(--ios-text-secondary);
+  opacity: 1;
 }
 
 /* ==========================================================================
@@ -461,6 +479,40 @@ body {
   flex-shrink: 0;
   min-width: 20px;
   text-align: center;
+}
+
+/* ==========================================================================
+   11b. Badges (T/W pills)
+   ========================================================================== */
+
+.ios-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 6px;
+  color: #ffffff;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.ios-badge--telegram {
+  background: #2aabee;
+}
+
+.ios-badge--whatsapp {
+  background: #25d366;
+}
+
+.ios-badges {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+  flex-shrink: 0;
 }
 
 /* ==========================================================================
@@ -848,20 +900,57 @@ body {
 
   :root {
     --ios-cell-height: 38px;
+    --ios-cell-padding-h: 14px;
+    --ios-section-gap: 28px;
+    --ios-section-inset: 16px;
+    --ios-toggle-width: 42px;
+    --ios-toggle-height: 26px;
+    --ios-section-radius: 8px;
   }
 
   body {
     font-size: 15px;
     line-height: 20px;
+    letter-spacing: -0.3px;
+  }
+
+  .ios-cell__label,
+  .ios-cell__value,
+  .ios-cell__input {
+    font-size: 15px;
+    line-height: 20px;
+    letter-spacing: -0.3px;
+  }
+
+  .ios-section-header {
+    font-size: 12px;
   }
 
   .ios-cell__icon {
     width: 25px;
     height: 25px;
+    border-radius: 5px;
   }
 
   .ios-cell__icon svg {
     width: 15px;
     height: 15px;
+  }
+
+  .ios-toggle__track::after {
+    width: 22px;
+    height: 22px;
+  }
+
+  .ios-toggle__input:checked + .ios-toggle__track::after {
+    transform: translateX(16px);
+  }
+
+  .ios-navbar {
+    min-height: 38px;
+  }
+
+  .ios-navbar__title {
+    font-size: 15px;
   }
 }

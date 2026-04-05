@@ -51,17 +51,38 @@ function displayBloodType(value) {
 /**
  * Create the edit form screen (iOS style).
  * @param {{ name: string | null, city: string | null, age: number | null, height: number | null, weight: number | null, children_count: number | null, cesarean_count: number | null, blood_type: string | null, phones: PhoneData[] }} data
- * @param {{ nav: import("../../nav.js").NavStack, onPhoneTap?: (phone: PhoneData) => void, onPhoneAdd?: () => void }} options
+ * @param {{ nav: import("../../nav.js").NavStack, onPhoneTap?: (phone: PhoneData) => void, onPhoneAdd?: () => void, onSave?: () => void }} options
  * @returns {{ el: HTMLElement, validate: () => boolean, isDirty: () => boolean, getFormData: () => Record<string, unknown>, setDisabled: (disabled: boolean) => void, phoneManager: ReturnType<typeof createPhoneManager>, rerenderPhones: () => void, destroy: () => void }}
  */
 export function createEditScreen(data, options) {
-  const { nav, onPhoneTap, onPhoneAdd } = options;
+  const { nav, onPhoneTap, onPhoneAdd, onSave } = options;
   /** @type {Array<{ destroy: () => void }>} */
   const components = [];
   const controller = new AbortController();
 
+  // Outer wrapper: navbar + scrollable form
+  const wrapper = document.createElement("div");
+  wrapper.style.cssText = "display:flex;flex-direction:column;height:100%";
+
+  // Navbar: "Edit Contact" + Save
+  const navbar = document.createElement("div");
+  navbar.className = "ios-navbar";
+  const navSpacer = document.createElement("span");
+  navSpacer.className = "ios-navbar__btn ios-navbar__btn--left";
+  const navTitle = document.createElement("span");
+  navTitle.className = "ios-navbar__title";
+  navTitle.textContent = t("Редактирование", "Tahrirlash");
+  const saveBtn = document.createElement("button");
+  saveBtn.className = "ios-navbar__btn ios-navbar__btn--right";
+  saveBtn.type = "button";
+  saveBtn.textContent = t("Сохранить", "Saqlash");
+  saveBtn.addEventListener("click", () => onSave?.(), { signal: controller.signal });
+  navbar.append(navSpacer, navTitle, saveBtn);
+  wrapper.appendChild(navbar);
+
   const container = document.createElement("div");
   container.className = "scroll-container";
+  wrapper.appendChild(container);
 
   const lang = getLang();
 
@@ -77,11 +98,13 @@ export function createEditScreen(data, options) {
   const section1 = createSection(t("Личные данные", "Shaxsiy ma'lumotlar"));
   components.push(section1);
 
+  const optional = t("необязательно", "ixtiyoriy");
+
   const nameCell = createInputCell({
     label: LABELS.name[lang],
     name: "name",
     value: data.name,
-    icon: createIcon("name"),
+    placeholder: optional,
     enterkeyhint: "next",
     autocomplete: "name",
   });
@@ -89,7 +112,7 @@ export function createEditScreen(data, options) {
     label: LABELS.age[lang],
     name: "age",
     value: data.age,
-    icon: createIcon("age"),
+    placeholder: optional,
     inputmode: "numeric",
     enterkeyhint: "next",
   });
@@ -97,7 +120,7 @@ export function createEditScreen(data, options) {
     label: LABELS.height[lang],
     name: "height",
     value: data.height,
-    icon: createIcon("height"),
+    placeholder: optional,
     inputmode: "numeric",
     enterkeyhint: "next",
   });
@@ -105,7 +128,7 @@ export function createEditScreen(data, options) {
     label: LABELS.weight[lang],
     name: "weight",
     value: data.weight,
-    icon: createIcon("weight"),
+    placeholder: optional,
     inputmode: "decimal",
     enterkeyhint: "done",
   });
@@ -236,19 +259,41 @@ export function createEditScreen(data, options) {
       const country = findCountry(phone.country_code);
       const star = phone.is_primary ? "\u2B50 " : "";
       const label = `${star}${country.flag} ${formatPhone(phone.phone)}`;
-      const badges = [];
-      if (phone.has_telegram) badges.push("T");
-      if (phone.has_whatsapp) badges.push("W");
 
       const row = createCell({
         label,
-        value: badges.join(" "),
         icon: createIcon("phone"),
         chevron: true,
         onClick() {
           onPhoneTap?.(phone);
         },
       });
+
+      // Insert T/W badges before chevron
+      if (phone.has_telegram || phone.has_whatsapp) {
+        const badgesContainer = document.createElement("span");
+        badgesContainer.className = "ios-badges";
+        if (phone.has_telegram) {
+          const tb = document.createElement("span");
+          tb.className = "ios-badge ios-badge--telegram";
+          tb.textContent = "T";
+          badgesContainer.appendChild(tb);
+        }
+        if (phone.has_whatsapp) {
+          const wb = document.createElement("span");
+          wb.className = "ios-badge ios-badge--whatsapp";
+          wb.textContent = "W";
+          badgesContainer.appendChild(wb);
+        }
+        // Insert before chevron (last child)
+        const chevron = row.el.querySelector(".ios-cell__chevron");
+        if (chevron) {
+          row.el.insertBefore(badgesContainer, chevron);
+        } else {
+          row.el.appendChild(badgesContainer);
+        }
+      }
+
       phoneCells.push(row);
       fragment.appendChild(row.el);
     }
@@ -277,9 +322,9 @@ export function createEditScreen(data, options) {
   rerenderPhones();
 
   // Assemble sections
-  container.appendChild(section1.el);
-  container.appendChild(section2.el);
-  container.appendChild(section3.el);
+  section1.appendTo(container);
+  section2.appendTo(container);
+  section3.appendTo(container);
   container.appendChild(phoneFooter);
 
   // --- Dirty tracking ---
@@ -418,7 +463,7 @@ export function createEditScreen(data, options) {
   }
 
   return {
-    el: container,
+    el: wrapper,
     validate,
     isDirty,
     getFormData,

@@ -128,6 +128,10 @@ function mountForm(data) {
   nav.push("main", (screenEl) => {
     const screen = createEditScreen(data, {
       nav,
+      onSave() {
+        if (!screen.validate()) return;
+        save();
+      },
       onPhoneTap(phone) {
         pushPhoneEdit(nav, {
           phone,

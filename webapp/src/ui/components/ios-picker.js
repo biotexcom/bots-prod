@@ -14,11 +14,36 @@ export function pushPicker(nav, { title, items, selected, onSelect }) {
     const controller = new AbortController();
     const { signal } = controller;
 
-    // Header
+    // Navbar with Back + title
+    const navbar = document.createElement("div");
+    navbar.className = "ios-navbar";
+
+    const backBtn = document.createElement("button");
+    backBtn.className = "ios-navbar__btn ios-navbar__btn--left";
+    backBtn.type = "button";
+    backBtn.textContent = "\u2039 Back";
+    backBtn.addEventListener("click", () => nav.pop(), { signal });
+
+    const titleEl = document.createElement("span");
+    titleEl.className = "ios-navbar__title";
+    titleEl.textContent = title;
+
+    // Empty right spacer for centering
+    const spacer = document.createElement("span");
+    spacer.className = "ios-navbar__btn ios-navbar__btn--right";
+
+    navbar.append(backBtn, titleEl, spacer);
+    screenEl.appendChild(navbar);
+
+    // Scroll area below navbar
+    const scroll = document.createElement("div");
+    scroll.style.cssText = "flex:1;overflow-y:auto;overscroll-behavior-y:contain";
+
+    // Header (margin-top matches section gap for spacing below navbar)
     const header = document.createElement("div");
     header.className = "ios-section-header";
-    header.textContent = title.toUpperCase();
     header.style.marginTop = "var(--ios-section-gap)";
+    header.textContent = title.toUpperCase();
 
     // Section with items
     const section = document.createElement("div");
@@ -68,8 +93,11 @@ export function pushPicker(nav, { title, items, selected, onSelect }) {
       { signal },
     );
 
-    screenEl.appendChild(header);
-    screenEl.appendChild(section);
+    scroll.appendChild(header);
+    scroll.appendChild(section);
+    screenEl.style.display = "flex";
+    screenEl.style.flexDirection = "column";
+    screenEl.appendChild(scroll);
 
     return { destroy: () => controller.abort() };
   });

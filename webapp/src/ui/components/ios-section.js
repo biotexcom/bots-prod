@@ -12,16 +12,20 @@ export function createSection(headerText) {
   const error = el("div", "ios-section-error");
   error.setAttribute("role", "alert");
 
-  const wrapper = el("div");
-  wrapper.appendChild(header);
-  wrapper.appendChild(section);
-  wrapper.appendChild(error);
-
   return {
     header,
     section,
     error,
-    el: wrapper,
+    /**
+     * Append header + section + error as siblings into a parent container.
+     * No wrapper div — CSS sibling selectors (.ios-section + .ios-section-header) need direct siblings.
+     * @param {HTMLElement} parent
+     */
+    appendTo(parent) {
+      parent.appendChild(header);
+      parent.appendChild(section);
+      parent.appendChild(error);
+    },
     showError(msg) {
       error.textContent = msg;
     },

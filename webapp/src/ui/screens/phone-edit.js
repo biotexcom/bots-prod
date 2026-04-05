@@ -143,10 +143,10 @@ export function pushPhoneEdit(nav, options) {
     }
 
     // Assemble
-    scroll.appendChild(phoneSection.el);
-    scroll.appendChild(messagingSection.el);
+    phoneSection.appendTo(scroll);
+    messagingSection.appendTo(scroll);
     if (actionsSection) {
-      scroll.appendChild(actionsSection.el);
+      actionsSection.appendTo(scroll);
     }
     screenEl.appendChild(scroll);
 

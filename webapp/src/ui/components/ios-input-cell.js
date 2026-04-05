@@ -6,6 +6,7 @@
  *   name: string,
  *   value?: string | number | null,
  *   icon?: HTMLElement,
+ *   placeholder?: string,
  *   inputmode?: string,
  *   enterkeyhint?: string,
  *   autocomplete?: string,
@@ -18,7 +19,7 @@
  * @returns {{ el: HTMLElement, input: HTMLInputElement, destroy: () => void }}
  */
 export function createInputCell(options) {
-  const { label, name, value, icon, inputmode, enterkeyhint, autocomplete } = options;
+  const { label, name, value, icon, placeholder, inputmode, enterkeyhint, autocomplete } = options;
 
   const cell = document.createElement("div");
   cell.className = "ios-cell ios-cell--input";
@@ -37,7 +38,7 @@ export function createInputCell(options) {
   input.id = name;
   input.name = name;
   input.type = "text";
-  input.placeholder = "\u2014"; // em dash — iOS convention
+  input.placeholder = placeholder ?? "\u2014";
   if (value != null) input.value = String(value);
   if (inputmode) input.setAttribute("inputmode", inputmode);
   if (enterkeyhint) input.setAttribute("enterkeyhint", enterkeyhint);
