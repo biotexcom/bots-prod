@@ -47,6 +47,8 @@ describe("ICONS", () => {
     "cesarean_count",
     "phone",
     "star",
+    "telegram",
+    "whatsapp",
   ];
 
   it("has entries for all 9 field types", () => {
@@ -70,7 +72,7 @@ describe("ICONS", () => {
     }
   });
 
-  it("has exactly 10 icon definitions", () => {
+  it("has exactly 12 icon definitions", () => {
     assert.equal(Object.keys(ICONS).length, EXPECTED_FIELDS.length);
   });
 });
@@ -93,7 +95,7 @@ describe("createIcon", () => {
     assert.equal(svg.tagName, "SVG");
     assert.equal(svg.width, "18");
     assert.equal(svg.height, "18");
-    assert.equal(svg.viewBox, "0 0 24 24");
+    assert.equal(svg.viewBox, ICONS.name.viewBox ?? "0 0 24 24");
     assert.equal(svg["aria-hidden"], "true");
   });
 
@@ -113,13 +115,12 @@ describe("createIcon", () => {
     assert.equal(svg.stroke, "none");
   });
 
-  it("stroke icon sets fill=none and stroke=white", () => {
-    // height has no fill property (stroke mode)
-    const icon = createIcon("height");
-    const svg = icon.children[0];
-    assert.equal(svg.fill, "none");
-    assert.equal(svg.stroke, "white");
-    assert.equal(svg["stroke-width"], "1.5");
+  it("all icons are fill mode (solid)", () => {
+    for (const name of Object.keys(ICONS)) {
+      const icon = createIcon(name);
+      const svg = icon.children[0];
+      assert.equal(svg.fill, "white", `${name} should have fill=white`);
+    }
   });
 
   it("returns empty span for unknown icon name", () => {

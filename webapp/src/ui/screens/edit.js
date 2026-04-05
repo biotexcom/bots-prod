@@ -288,24 +288,40 @@ export function createEditScreen(data, options) {
         const starSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
         starSvg.setAttribute("width", "18");
         starSvg.setAttribute("height", "18");
-        starSvg.setAttribute("viewBox", "0 0 24 24");
+        starSvg.setAttribute("viewBox", "0 0 256 256");
         starSvg.setAttribute("aria-hidden", "true");
         starSvg.setAttribute("fill", "#FFD60A");
         const starPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
-        starPath.setAttribute("d", "M10.788 3.21c.448-1.077 1.976-1.077 2.424 0l2.082 5.006 5.404.434c1.164.093 1.636 1.545.749 2.305l-4.117 3.527 1.257 5.273c.271 1.136-.964 2.033-1.96 1.425L12 18.354 7.373 21.18c-.996.608-2.231-.29-1.96-1.425l1.257-5.273-4.117-3.527c-.887-.76-.415-2.212.749-2.305l5.404-.434 2.082-5.005Z");
+        starPath.setAttribute("d", "M234.29,114.85l-45,38.83L203,211.75a16.4,16.4,0,0,1-24.5,17.82L128,198.49,77.47,229.57A16.4,16.4,0,0,1,53,211.75l13.76-58.07-45-38.83A16.46,16.46,0,0,1,31.08,86l59-4.76,22.76-55.08a16.36,16.36,0,0,1,30.27,0l22.75,55.08,59,4.76a16.46,16.46,0,0,1,9.37,28.86Z");
         starSvg.appendChild(starPath);
         badgesContainer.appendChild(starSvg);
       }
       if (phone.has_telegram) {
         const tb = document.createElement("span");
         tb.className = "ios-badge ios-badge--telegram";
-        tb.textContent = "T";
+        const tSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        tSvg.setAttribute("width", "10");
+        tSvg.setAttribute("height", "10");
+        tSvg.setAttribute("viewBox", "0 0 256 256");
+        tSvg.setAttribute("fill", "white");
+        const tPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        tPath.setAttribute("d", "M228.88,26.19a9,9,0,0,0-9.16-1.57L17.06,103.93a14.22,14.22,0,0,0,2.43,27.21L72,141.45V200a15.92,15.92,0,0,0,10,14.83,15.91,15.91,0,0,0,17.51-3.73l25.32-26.26L165,220a15.88,15.88,0,0,0,10.51,4,16.3,16.3,0,0,0,5-.79,15.85,15.85,0,0,0,10.67-11.63L231.77,35A9,9,0,0,0,228.88,26.19ZM175.53,208,92.85,135.5l119-85.29Z");
+        tSvg.appendChild(tPath);
+        tb.appendChild(tSvg);
         badgesContainer.appendChild(tb);
       }
       if (phone.has_whatsapp) {
         const wb = document.createElement("span");
         wb.className = "ios-badge ios-badge--whatsapp";
-        wb.textContent = "W";
+        const wSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        wSvg.setAttribute("width", "10");
+        wSvg.setAttribute("height", "10");
+        wSvg.setAttribute("viewBox", "0 0 256 256");
+        wSvg.setAttribute("fill", "white");
+        const wPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        wPath.setAttribute("d", "M152.58,145.23l23,11.48A24,24,0,0,1,152,176a72.08,72.08,0,0,1-72-72A24,24,0,0,1,99.29,80.46l11.48,23L101,118a8,8,0,0,0-.73,7.51,56.47,56.47,0,0,0,30.15,30.15A8,8,0,0,0,138,155ZM232,128A104,104,0,0,1,79.12,219.82L45.07,231.17a16,16,0,0,1-20.24-20.24l11.35-34.05A104,104,0,1,1,232,128Zm-40,24a8,8,0,0,0-4.42-7.16l-32-16a8,8,0,0,0-8,.5l-14.69,9.8a40.55,40.55,0,0,1-16-16l9.8-14.69a8,8,0,0,0,.5-8l-16-32A8,8,0,0,0,104,64a40,40,0,0,0-40,40,88.1,88.1,0,0,0,88,88A40,40,0,0,0,192,152Z");
+        wSvg.appendChild(wPath);
+        wb.appendChild(wSvg);
         badgesContainer.appendChild(wb);
       }
       if (badgesContainer.children.length > 0) {
