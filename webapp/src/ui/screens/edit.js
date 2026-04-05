@@ -285,10 +285,16 @@ export function createEditScreen(data, options) {
       const badgesContainer = document.createElement("span");
       badgesContainer.className = "ios-badges";
       if (phone.is_primary) {
-        const star = document.createElement("span");
-        star.textContent = "\u2B50";
-        star.style.fontSize = "18px";
-        badgesContainer.appendChild(star);
+        const starSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        starSvg.setAttribute("width", "16");
+        starSvg.setAttribute("height", "16");
+        starSvg.setAttribute("viewBox", "0 0 24 24");
+        starSvg.setAttribute("fill", "#FFD60A");
+        starSvg.setAttribute("aria-hidden", "true");
+        const starPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        starPath.setAttribute("d", "M10.788 3.21c.448-1.077 1.976-1.077 2.424 0l2.082 5.006 5.404.434c1.164.093 1.636 1.545.749 2.305l-4.117 3.527 1.257 5.273c.271 1.136-.964 2.033-1.96 1.425L12 18.354 7.373 21.18c-.996.608-2.231-.29-1.96-1.425l1.257-5.273-4.117-3.527c-.887-.76-.415-2.212.749-2.305l5.404-.434 2.082-5.005Z");
+        starSvg.appendChild(starPath);
+        badgesContainer.appendChild(starSvg);
       }
       if (phone.has_telegram) {
         const tb = document.createElement("span");

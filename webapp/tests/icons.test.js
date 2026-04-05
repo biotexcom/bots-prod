@@ -113,8 +113,8 @@ describe("createIcon", () => {
   });
 
   it("stroke icon sets fill=none and stroke=white", () => {
-    // age has no fill property (stroke mode)
-    const icon = createIcon("age");
+    // height has no fill property (stroke mode)
+    const icon = createIcon("height");
     const svg = icon.children[0];
     assert.equal(svg.fill, "none");
     assert.equal(svg.stroke, "white");

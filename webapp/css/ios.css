@@ -64,7 +64,7 @@
   --ios-max-width: 430px;
 
   /* Chevron SVG data URI — 8x13 right-pointing, #C7C7CC, stroke-width 2, round caps */
-  --ios-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke-width='2.5' stroke='%23C7C7CC'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='m8.25 4.5 7.5 7.5-7.5 7.5'/%3E%3C/svg%3E");
+  --ios-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke-width='2.5' stroke='%23AEAEB2'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='m8.25 4.5 7.5 7.5-7.5 7.5'/%3E%3C/svg%3E");
 }
 
 /* ==========================================================================
@@ -345,8 +345,8 @@ body {
 
 /* Cell chevron */
 .ios-cell__chevron {
-  width: 10px;
-  height: 16px;
+  width: 14px;
+  height: 20px;
   margin-left: 12px;
   flex-shrink: 0;
   background: var(--ios-chevron) no-repeat center;
