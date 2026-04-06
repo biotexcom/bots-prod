@@ -48,8 +48,16 @@ Mini App form for editing contact fields during active calls.
 - Phone number: input cell with `inputmode="tel"`
 - Telegram toggle: iOS toggle switch (51x31, squeeze animation, haptic). When ON → @username input appears below
 - WhatsApp toggle: iOS toggle switch
-- "Make Primary" (tint color text) — visible in edit mode when not already primary
-- "Delete" (destructive red text) — visible in edit mode, triggers `tg.showConfirm()` before deletion
+- "Make Primary" + "Delete" — action buttons, always visible in edit mode (hidden in add mode)
+
+#### Action button states
+
+| Button | Enabled | Disabled |
+|---|---|---|
+| Сделать основным | Phone is NOT primary | Phone is already primary |
+| Удалить | Phone is NOT primary AND there are other phones | Phone IS primary OR it's the only phone |
+
+Disabled buttons use `opacity: 0.3`, `pointer-events: none`. "Delete" triggers `tg.showConfirm()` before deletion
 
 ### iOS toggle switches
 - 51x31px track with 27px circular knob
