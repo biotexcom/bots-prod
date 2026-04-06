@@ -98,6 +98,7 @@ class RedisCallState:
             "seconds_talk": 0,
             "before_call_error": None,
             "lang": lang,
+            "answered": False,
         }
         await self._save_raw(telegram_id, contact_id, data, set_flag=True)
         logger.debug(
@@ -162,6 +163,18 @@ class RedisCallState:
         )
 
     @stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)
+    async def set_answered(self, telegram_id: int, contact_id: int) -> None:
+        """Mark that the contact answered the call (CALL_ANSWER received)."""
+        existing = await self._get_raw(telegram_id, contact_id)
+        existing["answered"] = True
+        await self._save_raw(telegram_id, contact_id, existing)
+        logger.info(
+            "call_state_answered",
+            telegram_id=telegram_id,
+            contact_id=contact_id,
+        )
+
+    @stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)
     async def get_state(self, telegram_id: int, contact_id: int) -> ContactState:
         """Get complete call state for a contact."""
         data = await self._get_raw(telegram_id, contact_id)
@@ -179,6 +192,7 @@ class RedisCallState:
             ),
             lang=data.get("lang", "ru"),
             cause=data.get("cause"),
+            answered=data.get("answered", False),
         )
 
     @stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)
@@ -212,6 +226,7 @@ class RedisCallState:
                 ),
                 lang=data.get("lang", "ru"),
                 cause=data.get("cause"),
+                answered=data.get("answered", False),
             )
         return result
 
