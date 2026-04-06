@@ -48,22 +48,28 @@ Read remaining skills one by one. After each — re-check the plan, report issue
 ## 4. Pending phases
 ### call_bot
 Completed: Phases 17–76a. See `git log --oneline` + `docs/plans/` + `PROGRESS.md`.
-#### Phase 76a: Webapp error reporting endpoint
-1. **POST /api/webapp/error endpoint** — `call_bot/api/routes/webapp/error.py`. Accepts `{message: str, stack: str | None, url: str | None, contact_id: int | None}`. Validates Telegram initData auth (same as form). Rate limit: 10 errors/min per user (in-memory TTLCache). `logger.error("webapp_error", message=..., stack=..., user_id=...)` → TelegramErrorHandler sends to error topic automatically
-2. **Register route** — add error router to `webapp/__init__.py`
-3. **Test** — test endpoint accepts valid payload, rejects without auth, rate-limits
-Rules to update: `project-structure.md` (error.py), `handlers.md` (webapp error endpoint)
-Specs to update: `docs/call/system/` (add error-reporting.md or update existing)
-#### Phase 77: Migrate Postgres to local Docker
-Prerequisite: upgrade AWS t3.micro → t3.small (2GB RAM). Then:
-1. **Add Postgres to docker-compose.yml** — `postgres:17` image, named volume for data persistence, healthcheck
-2. **Migrate data** — `pg_dump` from Supabase prod → `pg_restore` into local Postgres. Recreate schemas (`call_bot`, `visa_bot`, `public`), RPC functions, indexes
-3. **Replace Supabase SDK with asyncpg** — rewrite all repositories (contact_repo, manager_repo, girl_repo, passport_repo, etc.) from `.table().select().eq().execute()` to parameterized SQL. ~15 repo files
-4. **Update InfraProvider** — replace `acreate_client(url, key)` with `asyncpg.create_pool(dsn)`. Change DI type from `AsyncClient` to `asyncpg.Pool`
-5. **Update .env** — replace `SUPABASE_URL`/`SUPABASE_KEY` with `DATABASE_URL=postgresql://user:pass@localhost:5432/bots`
-6. **pg_dump backup cron** — daily backup to `/backups/` volume, keep 7 days
-7. **Remove supabase dependency** — delete `supabase` from `pyproject.toml`, remove Supabase CLI usage
-Rules to update: `database.md` (asyncpg patterns), `dependency-injection.md` (Pool instead of AsyncClient), `project-structure.md`
+#### Phase 77a: Rewrite call_bot repositories to asyncpg
+Scope: call_bot only. visa_bot stays on Supabase. Dev/test on local Postgres (already installed).
+1. **Config** — add `DATABASE_URL` to Settings, keep `SUPABASE_URL`/`SUPABASE_KEY` for visa_bot
+2. **InfraProvider** — add `asyncpg.create_pool(dsn)` as `Pool` (APP scope). Keep Supabase `AsyncClient` for visa_bot
+3. **Move manager to call_bot** — `libs/repositories/manager_repo.py` → `call_bot/repositories/manager_repo.py`. Table `call_bot.managers` (trainee only). Move protocols from `libs/repositories/protocols.py` to `call_bot/repositories/protocols.py`. Update `libs/providers/manager.py` → `call_bot/providers/manager.py`
+4. **Rewrite call_bot repos** — `contact_repo.py`, `contact_phone_repo.py`, `manager_repo.py`: `.table().select().eq()` → `pool.fetch("SELECT ... WHERE $1", ...)`. RPC calls → `pool.fetchval("SELECT call_bot.assign_batch($1,$2,$3)", ...)`
+5. **Update call_bot providers** — `AsyncClient` → `Pool` in all call_bot provider signatures
+6. **Remove @stamina.retry** from call_bot repos (localhost, no network failures)
+7. **Migration SQL** — `call_bot.managers` table creation + seed trainee data
+8. **Tests** — replace `supabase` fixture with `asyncpg.Pool` to local test DB for call_bot tests
+Rules to update: `database.md` (asyncpg patterns), `dependency-injection.md` (Pool + AsyncClient coexistence), `project-structure.md` (manager move)
+#### Phase 77b: Docker Postgres + prod deployment + data migration
+Prerequisite: upgrade AWS t3.micro → t3.small (2GB RAM).
+1. **Add Postgres to compose.yaml** — `postgres:17` image, named volume, healthcheck, `depends_on` for bot/api
+2. **`db/migrate.py`** — migration runner: `applied_migrations` table, scan `db/migrations/*.sql`, apply new ones in order
+3. **Migrate data** — `pg_dump` from Supabase prod (call_bot schema + public.managers trainee rows) → `pg_restore` into Docker Postgres
+4. **Switch prod** — update `.env` on server with `DATABASE_URL`, deploy, verify
+5. **Cleanup** — remove `supabase` from `pyproject.toml` (only after visa_bot also migrates)
+Rules to update: `main.md` (Docker Postgres connection)
+#### Phase 77c: Postgres backups
+1. **pg_dump cron** — daily backup to `/backups/` volume, keep 7 days, rotation script
+2. **Verify restore** — test restore from backup to fresh DB
 #### Phase 78: Migrate Redis to local Docker
 1. **Add Redis to docker-compose.yml** — `redis:7-alpine` image, named volume for AOF persistence
 2. **Update .env** — `REDIS_URL=redis://redis:6379/0` (Docker network, not remote)
