@@ -4,10 +4,8 @@ import hashlib
 import hmac
 import json
 import time
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 from urllib.parse import quote
-
-from unittest.mock import MagicMock
 
 from aiogram import Bot
 from dishka import Provider, Scope, make_async_container, provide
@@ -116,11 +114,17 @@ FORM_RESPONSE = FormResponse(
     children_count=1,
     cesarean_count=0,
     blood_type="II+",
-    phones=[PhoneResponse(
-        id=1, phone="+998901234567", country_code="UZ",
-        is_primary=True, has_telegram=False,
-        telegram_username=None, has_whatsapp=False,
-    )],
+    phones=[
+        PhoneResponse(
+            id=1,
+            phone="+998901234567",
+            country_code="UZ",
+            is_primary=True,
+            has_telegram=False,
+            telegram_username=None,
+            has_whatsapp=False,
+        )
+    ],
 )
 
 
@@ -169,13 +173,15 @@ class TestUpdateForm:
             "age": 30,
             "phones": [{"phone": "+998901234567", "is_primary": True}],
         }
-        with TestClient(app, raise_server_exceptions=False) as client:
-            with patch(_RERENDER, new_callable=AsyncMock):
-                resp = client.put(
-                    "/api/webapp/form/42",
-                    json=body,
-                    headers=_auth_header(),
-                )
+        with (
+            TestClient(app, raise_server_exceptions=False) as client,
+            patch(_RERENDER, new_callable=AsyncMock),
+        ):
+            resp = client.put(
+                "/api/webapp/form/42",
+                json=body,
+                headers=_auth_header(),
+            )
         assert resp.status_code == 200
         assert resp.json() == {"ok": True}
         writer.update_form.assert_awaited_once()
@@ -186,13 +192,15 @@ class TestUpdateForm:
             "name": "Му",  # too short
             "phones": [{"phone": "+998901234567", "is_primary": True}],
         }
-        with TestClient(app, raise_server_exceptions=False) as client:
-            with patch(_RERENDER, new_callable=AsyncMock):
-                resp = client.put(
-                    "/api/webapp/form/42",
-                    json=body,
-                    headers=_auth_header(),
-                )
+        with (
+            TestClient(app, raise_server_exceptions=False) as client,
+            patch(_RERENDER, new_callable=AsyncMock),
+        ):
+            resp = client.put(
+                "/api/webapp/form/42",
+                json=body,
+                headers=_auth_header(),
+            )
         assert resp.status_code == 422
 
     def test_422_phone_validation_error(self) -> None:
@@ -205,21 +213,25 @@ class TestUpdateForm:
                 {"phone": "+998901234568", "is_primary": True},
             ],
         }
-        with TestClient(app, raise_server_exceptions=False) as client:
-            with patch(_RERENDER, new_callable=AsyncMock):
-                resp = client.put(
-                    "/api/webapp/form/42",
-                    json=body,
-                    headers=_auth_header(),
-                )
+        with (
+            TestClient(app, raise_server_exceptions=False) as client,
+            patch(_RERENDER, new_callable=AsyncMock),
+        ):
+            resp = client.put(
+                "/api/webapp/form/42",
+                json=body,
+                headers=_auth_header(),
+            )
         assert resp.status_code == 422
 
     def test_401_without_auth(self) -> None:
         app = _make_app()
         body = {"phones": [{"phone": "+998901234567", "is_primary": True}]}
-        with TestClient(app, raise_server_exceptions=False) as client:
-            with patch(_RERENDER, new_callable=AsyncMock):
-                resp = client.put("/api/webapp/form/42", json=body)
+        with (
+            TestClient(app, raise_server_exceptions=False) as client,
+            patch(_RERENDER, new_callable=AsyncMock),
+        ):
+            resp = client.put("/api/webapp/form/42", json=body)
         assert resp.status_code == 401
 
     def test_404_contact_not_found(self) -> None:
@@ -227,13 +239,15 @@ class TestUpdateForm:
         writer.update_form.side_effect = ContactNotFoundError(contact_id=42)
         app = _make_app(writer=writer)
         body = {"phones": [{"phone": "+998901234567", "is_primary": True}]}
-        with TestClient(app, raise_server_exceptions=False) as client:
-            with patch(_RERENDER, new_callable=AsyncMock) as mock_rerender:
-                resp = client.put(
-                    "/api/webapp/form/42",
-                    json=body,
-                    headers=_auth_header(),
-                )
+        with (
+            TestClient(app, raise_server_exceptions=False) as client,
+            patch(_RERENDER, new_callable=AsyncMock) as mock_rerender,
+        ):
+            resp = client.put(
+                "/api/webapp/form/42",
+                json=body,
+                headers=_auth_header(),
+            )
         assert resp.status_code == 404
         mock_rerender.assert_not_awaited()
 
@@ -242,13 +256,15 @@ class TestUpdateForm:
         writer.update_form.side_effect = AccessDeniedError(contact_id=42)
         app = _make_app(writer=writer)
         body = {"phones": [{"phone": "+998901234567", "is_primary": True}]}
-        with TestClient(app, raise_server_exceptions=False) as client:
-            with patch(_RERENDER, new_callable=AsyncMock) as mock_rerender:
-                resp = client.put(
-                    "/api/webapp/form/42",
-                    json=body,
-                    headers=_auth_header(),
-                )
+        with (
+            TestClient(app, raise_server_exceptions=False) as client,
+            patch(_RERENDER, new_callable=AsyncMock) as mock_rerender,
+        ):
+            resp = client.put(
+                "/api/webapp/form/42",
+                json=body,
+                headers=_auth_header(),
+            )
         assert resp.status_code == 403
         mock_rerender.assert_not_awaited()
 
@@ -263,13 +279,15 @@ class TestFormUpdateRerender:
             "age": 30,
             "phones": [{"phone": "+998901234567", "is_primary": True}],
         }
-        with TestClient(app, raise_server_exceptions=False) as client:
-            with patch(_RERENDER, new_callable=AsyncMock) as mock_rerender:
-                resp = client.put(
-                    "/api/webapp/form/42",
-                    json=body,
-                    headers=_auth_header(),
-                )
+        with (
+            TestClient(app, raise_server_exceptions=False) as client,
+            patch(_RERENDER, new_callable=AsyncMock) as mock_rerender,
+        ):
+            resp = client.put(
+                "/api/webapp/form/42",
+                json=body,
+                headers=_auth_header(),
+            )
         assert resp.status_code == 200
         mock_rerender.assert_awaited_once()
         # Check telegram_id and contact_id positional args
@@ -289,13 +307,15 @@ class TestFormUpdateRerender:
             "age": 30,
             "phones": [{"phone": "+998901234567", "is_primary": True}],
         }
-        with TestClient(app, raise_server_exceptions=False) as client:
-            with patch(_RERENDER, new_callable=AsyncMock):
-                resp = client.put(
-                    "/api/webapp/form/42",
-                    json=body,
-                    headers=_auth_header(),
-                )
+        with (
+            TestClient(app, raise_server_exceptions=False) as client,
+            patch(_RERENDER, new_callable=AsyncMock),
+        ):
+            resp = client.put(
+                "/api/webapp/form/42",
+                json=body,
+                headers=_auth_header(),
+            )
         assert resp.status_code == 200
         assert resp.json() == {"ok": True}
 
@@ -305,12 +325,14 @@ class TestFormUpdateRerender:
         writer.update_form.side_effect = ContactNotFoundError(contact_id=42)
         app = _make_app(writer=writer)
         body = {"phones": [{"phone": "+998901234567", "is_primary": True}]}
-        with TestClient(app, raise_server_exceptions=False) as client:
-            with patch(_RERENDER, new_callable=AsyncMock) as mock_rerender:
-                resp = client.put(
-                    "/api/webapp/form/42",
-                    json=body,
-                    headers=_auth_header(),
-                )
+        with (
+            TestClient(app, raise_server_exceptions=False) as client,
+            patch(_RERENDER, new_callable=AsyncMock) as mock_rerender,
+        ):
+            resp = client.put(
+                "/api/webapp/form/42",
+                json=body,
+                headers=_auth_header(),
+            )
         assert resp.status_code == 404
         mock_rerender.assert_not_awaited()

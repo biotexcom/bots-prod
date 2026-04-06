@@ -660,7 +660,12 @@ class TestFormatCardTextShowEdit:
     def test_done_answer_disposition_buttons_no_edit(self) -> None:
         """DONE (ANSWER) + no disposition → disposition buttons, no edit."""
         contact = _make_contact(name="Test")
-        state = ContactState(result=CallResult.ANSWER, seconds_talk=10, cause=16, answered=True)
+        state = ContactState(
+            result=CallResult.ANSWER,
+            seconds_talk=10,
+            cause=16,
+            answered=True,
+        )
         _, flags = format_card_text(contact, state, phones=_make_phones())
         assert flags.show_disposition is True
         assert flags.show_edit is False
@@ -668,16 +673,36 @@ class TestFormatCardTextShowEdit:
     def test_done_answer_retryable_disposition_shows_edit(self) -> None:
         """DONE (ANSWER) + retryable disposition selected → show_edit=True."""
         contact = _make_contact(name="Test")
-        state = ContactState(result=CallResult.ANSWER, seconds_talk=10, cause=16, answered=True)
-        _, flags = format_card_text(contact, state, Disposition.NOT_TALKED, phones=_make_phones())
+        state = ContactState(
+            result=CallResult.ANSWER,
+            seconds_talk=10,
+            cause=16,
+            answered=True,
+        )
+        _, flags = format_card_text(
+            contact,
+            state,
+            Disposition.NOT_TALKED,
+            phones=_make_phones(),
+        )
         assert flags.show_edit is True
         assert flags.show_call is True
 
     def test_done_answer_nonretryable_disposition_shows_edit(self) -> None:
         """DONE (ANSWER) + non-retryable disposition → show_edit=True, no call."""
         contact = _make_contact(name="Test")
-        state = ContactState(result=CallResult.ANSWER, seconds_talk=10, cause=16, answered=True)
-        _, flags = format_card_text(contact, state, Disposition.WANTS_PROGRAM, phones=_make_phones())
+        state = ContactState(
+            result=CallResult.ANSWER,
+            seconds_talk=10,
+            cause=16,
+            answered=True,
+        )
+        _, flags = format_card_text(
+            contact,
+            state,
+            Disposition.WANTS_PROGRAM,
+            phones=_make_phones(),
+        )
         assert flags.show_edit is True
         assert flags.show_call is False
 
@@ -738,7 +763,11 @@ class TestBuildCardKeyboardEdit:
 
     def test_disposition_buttons_no_edit(self) -> None:
         """Disposition mode → no ✏️ even if show_edit."""
-        flags = CardFlags(show_disposition=True, disposition_type="answer", show_edit=True)
+        flags = CardFlags(
+            show_disposition=True,
+            disposition_type="answer",
+            show_edit=True,
+        )
         kb = build_card_keyboard(42, flags, webapp_url="https://example.com/webapp")
         for row in kb.inline_keyboard:
             for btn in row:

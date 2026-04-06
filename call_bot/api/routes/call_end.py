@@ -150,7 +150,13 @@ async def handle_call_end(
     try:
         data = await card_fetcher.get_card_data(telegram_id, contact_id)
         _lang_var.set(data.call_state.lang)
-        await render_card(bot, telegram_id, data, session, webapp_url=settings.call.webapp_url)
+        await render_card(
+            bot,
+            telegram_id,
+            data,
+            session,
+            webapp_url=settings.call.webapp_url,
+        )
     except* ContactNotFoundError:
         logger.warning(
             "webhook_contact_not_found",

@@ -184,23 +184,43 @@ class TestParseCallResult:
 
 
 class TestSetAnswered:
-    async def test_sets_answered_flag(self, store: RedisCallState) -> None:
+    async def test_sets_answered_flag(
+        self,
+        store: RedisCallState,
+    ) -> None:
         """set_answered sets answered=True in existing blob."""
-        await store.set_calling(telegram_id=100, contact_id=1, phone="+7900", started_at=1000.0)
+        await store.set_calling(
+            telegram_id=100,
+            contact_id=1,
+            phone="+7900",
+            started_at=1000.0,
+        )
         await store.set_answered(telegram_id=100, contact_id=1)
         state = await store.get_state(100, 1)
         assert state.answered is True
 
-    async def test_preserves_existing_fields(self, store: RedisCallState) -> None:
-        """set_answered preserves phone, started_at, lang from set_calling."""
-        await store.set_calling(telegram_id=100, contact_id=1, phone="+7900", started_at=1000.0, lang="uz")
+    async def test_preserves_existing_fields(
+        self,
+        store: RedisCallState,
+    ) -> None:
+        """set_answered preserves phone, started_at, lang."""
+        await store.set_calling(
+            telegram_id=100,
+            contact_id=1,
+            phone="+7900",
+            started_at=1000.0,
+            lang="uz",
+        )
         await store.set_answered(telegram_id=100, contact_id=1)
         state = await store.get_state(100, 1)
         assert state.phone == "+7900"
         assert state.started_at == 1000.0
         assert state.lang == "uz"
 
-    async def test_no_existing_state_creates_minimal_blob(self, store: RedisCallState) -> None:
+    async def test_no_existing_state_creates_minimal_blob(
+        self,
+        store: RedisCallState,
+    ) -> None:
         """set_answered on empty state creates blob with answered=True."""
         await store.set_answered(telegram_id=100, contact_id=1)
         state = await store.get_state(100, 1)
@@ -208,10 +228,18 @@ class TestSetAnswered:
 
 
 class TestSetCallingResetsAnswered:
-    async def test_resets_answered_to_false(self, store: RedisCallState) -> None:
+    async def test_resets_answered_to_false(
+        self,
+        store: RedisCallState,
+    ) -> None:
         """set_calling resets answered flag (new call cycle)."""
         await store.set_answered(telegram_id=100, contact_id=1)
-        await store.set_calling(telegram_id=100, contact_id=1, phone="+7900", started_at=2000.0)
+        await store.set_calling(
+            telegram_id=100,
+            contact_id=1,
+            phone="+7900",
+            started_at=2000.0,
+        )
         state = await store.get_state(100, 1)
         assert state.answered is False
 
@@ -226,7 +254,12 @@ class TestGetStateAnswered:
 class TestGetBatchStatesAnswered:
     async def test_reads_answered_flag(self, store: RedisCallState) -> None:
         """get_batch_states reads answered from blob."""
-        await store.set_calling(telegram_id=100, contact_id=1, phone="+7900", started_at=1000.0)
+        await store.set_calling(
+            telegram_id=100,
+            contact_id=1,
+            phone="+7900",
+            started_at=1000.0,
+        )
         await store.set_answered(telegram_id=100, contact_id=1)
         states = await store.get_batch_states(100, [1])
         assert states[1].answered is True

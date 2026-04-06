@@ -258,17 +258,33 @@ async def _edit_or_send(
         return
     except TelegramBadRequest as e:
         if "message is not modified" in str(e):
-            logger.info("message_not_modified_resending", telegram_id=telegram_id, msg_id=msg_id)
+            logger.info(
+                "message_not_modified_resending",
+                telegram_id=telegram_id,
+                msg_id=msg_id,
+            )
         else:
-            logger.error("edit_failed_resending", telegram_id=telegram_id, msg_id=msg_id, error=str(e))
+            logger.error(
+                "edit_failed_resending",
+                telegram_id=telegram_id,
+                msg_id=msg_id,
+                error=str(e),
+            )
     except TelegramNotFound:
-        logger.warning("message_not_found_resending", telegram_id=telegram_id, msg_id=msg_id)
+        logger.warning(
+            "message_not_found_resending",
+            telegram_id=telegram_id,
+            msg_id=msg_id,
+        )
 
     with contextlib.suppress(TelegramAPIError):
         await bot.delete_message(telegram_id, msg_id)
 
     new_msg = await bot.send_message(
-        telegram_id, text, reply_markup=kb, parse_mode="HTML",
+        telegram_id,
+        text,
+        reply_markup=kb,
+        parse_mode="HTML",
     )
     await session.save_msg_id(telegram_id, new_msg.message_id)
     await session.track_msg_id(telegram_id, new_msg.message_id)
@@ -287,7 +303,9 @@ async def render_card(
         return
 
     text, flags = format_card_text(
-        data.contact, data.call_state, data.contact.disposition,
+        data.contact,
+        data.call_state,
+        data.contact.disposition,
         phones=data.phones,
     )
 
