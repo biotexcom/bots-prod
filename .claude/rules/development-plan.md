@@ -1,4 +1,4 @@
-какикак# Development Plan
+тепекакикак# Development Plan
 All content in this file MUST be in English.
 ## 1. Rules
 ### 1.1 Spec files = business logic (MANDATORY)
@@ -47,18 +47,7 @@ Read remaining skills one by one. After each — re-check the plan, report issue
 6. `/progress` — update PROGRESS.md
 ## 4. Pending phases
 ### call_bot
-Completed: Phases 17–75b. See `git log --oneline` + `docs/plans/` + `PROGRESS.md`.
-#### Phase 76: Bot integration (edit button + webhooks)
-Depends on: Phase 75 (API) + Webapp W1–W3 (form ready)
-1. **✏️ button in card** — `WebAppInfo(url=...)` inline button, appears after CALL_ANSWER and with ANSWER result
-2. **CALL_ANSWER webhook handler** — on CALL_ANSWER event update card, show ✏️ button. Parse meta (contact_id, telegram_id) same as CALL_END
-3. **web_app_data handler** — bot receives data after save → re-renders card with updated data
-4. **CALL_END during editing** — store result, show disposition buttons after Mini App closes
-5. **Tests** — mock_server tests for new handlers
-Rules to update: `handlers.md` (Mini App, CALL_ANSWER handler), `project-structure.md` (webapp/ directory)
-Specs to update:
-- `docs/call/trainee/call.md` — CALL_ANSWER state, Mini App flow, CALL_END during edit
-- `docs/call/trainee/contact-funnel.md` — edit mode interaction with disposition
+Completed: Phases 17–76. See `git log --oneline` + `docs/plans/` + `PROGRESS.md`.
 #### Phase 77: Migrate Postgres to local Docker
 Prerequisite: upgrade AWS t3.micro → t3.small (2GB RAM). Then:
 1. **Add Postgres to docker-compose.yml** — `postgres:17` image, named volume for data persistence, healthcheck

@@ -49,3 +49,47 @@ Applied to test (plpqbgemyfpusdkcttjp). Prod at merge master→main.
 - Ruff clean, mypy clean (pre-existing Supabase SDK typing issues only)
 - Plan: `docs/plans/2026-04-04-phase75b-bot-phone-migration.md`
 - Commits: 7a583b0..a2ace38
+
+## Phase 76: Bot–Webapp Integration (82af0e6..c362097)
+**Date:** 2026-04-06
+**Goal:** Enable contact editing during calls via ✏️ inline button that opens the Mini App. CALL_ANSWER webhook triggers the button; PUT /form re-renders card after save.
+### Created Files
+| File | Purpose |
+|------|---------|
+| `call_bot/api/routes/call_answer.py` | `handle_call_answer()` — CALL_ANSWER webhook: parse meta, `set_answered()`, re-render card with ✏️ button. Returns 500 on Redis failure (retry), 200 on render failure (best-effort) |
+| `call_bot/api/routes/webhook_utils.py` | `parse_meta(meta) → (contact_id, telegram_id) | None` — shared between call_end + call_answer |
+| `tests/call_bot/api/test_webhook_utils.py` | 7 tests: 5 unit + 2 hypothesis (roundtrip + never-crashes) |
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `call_bot/models/call_state.py` | Added `answered: bool = False` — tracks CALL_ANSWER received |
+| `call_bot/models/render_flags.py` | Added `show_edit: bool = False` to `CardFlags` |
+| `call_bot/repositories/redis_call_state.py` | Added `set_answered()` method. `set_calling` resets `answered=False`. `set_result`/`set_error` preserve `answered` from existing blob. `get_state`/`get_batch_states` read `answered` field |
+| `call_bot/features/trainee/render_card.py` | `format_card_text`: sets `show_edit=call_state.answered` for CALLING and DONE+disposition states. `build_card_keyboard`: accepts `webapp_url`, adds `WebAppInfo` button when `show_edit=True` and `webapp_url` set. `render_card`: accepts `*, webapp_url=""` kwarg |
+| `call_bot/features/trainee/templates/contact_card.py` | Added `btn_edit()` → `_t(ru="✏️ Изменить", uz="✏️ O'zgartirish")` |
+| `call_bot/features/trainee/handlers/card.py` | `on_contact`, `on_call`, `on_refresh` — added `settings: FromDishka[Settings]`, pass `webapp_url=settings.call.webapp_url` to `render_card` |
+| `call_bot/features/trainee/handlers/disposition.py` | `on_disposition` — added `settings: FromDishka[Settings]`, pass `webapp_url` to `render_card` |
+| `call_bot/api/routes/__init__.py` | Added `settings: FromDishka[Settings]` to `handle_webhook`, CALL_ANSWER dispatch before CALL_END, pass `settings` to both handlers |
+| `call_bot/api/routes/call_end.py` | Removed `_parse_meta` (moved to webhook_utils). Added `settings: Settings` param, pass `webapp_url` to `render_card` |
+| `call_bot/api/routes/webapp/form.py` | `update_form`: added 4 DI deps (card_fetcher, bot, session, settings), calls `_try_rerender_card` after save. `_try_rerender_card`: best-effort re-render with 10s timeout |
+| `libs/config.py` | Added `webapp_url: str = ""` to `CallBotConfig` |
+| `api_main.py` | Added `StaticFiles(directory="webapp", html=True)` mount at `/webapp` |
+### How It Works
+**CALL_ANSWER flow:** Unitalk sends CALL_ANSWER webhook → `handle_call_answer()` parses meta → `call_state.set_answered(telegram_id, contact_id)` stores `answered=True` in Redis → `card_fetcher.get_card_data()` + `render_card(webapp_url=...)` re-renders card with ✏️ button (WebAppInfo inline button).
+**Edit button visibility:** `format_card_text()` sets `show_edit=call_state.answered` in two states: CALLING (during call) and DONE+disposition-selected (after choosing result). Hidden during disposition button selection and for non-ANSWER results.
+**Mini App save flow:** Trainee edits contact → Mini App sends PUT /api/webapp/form/{id} → `update_form` saves → `_try_rerender_card` re-renders card with updated data (best-effort).
+**CALL_END during edit:** Webhook re-renders card (disposition buttons). PUT re-render shows updated data + disposition. Both safe via `_edit_or_send` graceful fallback.
+### Bugs Found and Fixed (PR Review)
+- **CRITICAL:** `set_result()` silently dropped `answered` field — edit button disappeared after CALL_END. Fixed by adding `"answered": existing.get("answered", False)` to `set_result` and `set_error` data dicts
+- **HIGH:** CALL_ANSWER returned 200 on Redis failure — violated webhook retry rule. Fixed: return 500 so Unitalk retries
+- **HIGH:** `on_disposition` didn't pass `webapp_url` to `render_card` — edit button missing after disposition. Fixed: added `settings: FromDishka[Settings]`
+### Key Decisions
+- `answered` flag is informational — CALL_ANSWER store failure returns 500 (retryable), but render failure returns 200 (best-effort)
+- `except*` required because `get_card_data()` uses `asyncio.TaskGroup` internally (wraps exceptions in `ExceptionGroup`)
+- `webapp_url=""` default makes all changes backward compatible — no edit button without config
+### Test Results
+- 191 new/updated tests pass across 7 test files
+- Hypothesis property tests for `parse_meta` (roundtrip + never-crashes)
+- Mutation analysis found 2 gaps (disposition+answered=False, show_edit=False+webapp_url), both fixed
+- Plan: `docs/plans/2026-04-06-phase76-bot-webapp-integration.md`
+- Commits: 82af0e6..c362097
