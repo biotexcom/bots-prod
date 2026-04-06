@@ -534,15 +534,15 @@ body {
   position: relative;
 }
 
-/* Knob */
+/* Knob — sized relative to toggle height */
 .ios-toggle__track::after {
   content: "";
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 27px;
-  height: 27px;
-  border-radius: 50%;
+  width: calc(var(--ios-toggle-height) - 4px);
+  height: calc(var(--ios-toggle-height) - 4px);
+  border-radius: calc(var(--ios-toggle-height) / 2);
   background: #ffffff;
   box-shadow:
     0 1px 3px rgba(0, 0, 0, 0.15),
@@ -552,23 +552,23 @@ body {
     width var(--ios-toggle-duration) ease;
 }
 
-/* Checked state */
+/* Checked state — slide knob to the right */
 .ios-toggle__input:checked + .ios-toggle__track {
   background: var(--ios-toggle-on);
 }
 
 .ios-toggle__input:checked + .ios-toggle__track::after {
-  transform: translateX(20px);
+  transform: translateX(calc(var(--ios-toggle-width) - var(--ios-toggle-height)));
 }
 
-/* Squeeze effect on press */
+/* Squeeze effect on press — knob stretches wider with pill shape */
 .ios-toggle__track:active::after {
-  width: 33px;
+  width: calc(var(--ios-toggle-height) + 2px);
 }
 
 .ios-toggle__input:checked + .ios-toggle__track:active::after {
-  width: 33px;
-  transform: translateX(14px);
+  width: calc(var(--ios-toggle-height) + 2px);
+  transform: translateX(calc(var(--ios-toggle-width) - var(--ios-toggle-height) - 6px));
 }
 
 /* ==========================================================================
@@ -948,15 +948,6 @@ body {
   .ios-cell__icon svg {
     width: 15px;
     height: 15px;
-  }
-
-  .ios-toggle__track::after {
-    width: 22px;
-    height: 22px;
-  }
-
-  .ios-toggle__input:checked + .ios-toggle__track::after {
-    transform: translateX(16px);
   }
 
   .ios-navbar {
