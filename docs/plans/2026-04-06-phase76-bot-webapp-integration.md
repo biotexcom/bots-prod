@@ -830,6 +830,8 @@ Expected: FAIL — `cs.set_answered.assert_awaited_once_with` fails (currently C
 
 from __future__ import annotations
 
+import asyncio
+
 import structlog
 from aiogram import Bot
 from fastapi import Response
@@ -884,21 +886,22 @@ async def handle_call_answer(
         )
         return Response(status_code=200)
 
-    # Re-render card with ✏️ button (best-effort)
+    # Re-render card with ✏️ button (best-effort, with timeout)
     try:
-        data = await card_fetcher.get_card_data(telegram_id, contact_id)
-        _lang_var.set(data.call_state.lang)
-        await render_card(
-            bot, telegram_id, data, session,
-            webapp_url=settings.call.webapp_url,
-        )
+        async with asyncio.timeout(10):
+            data = await card_fetcher.get_card_data(telegram_id, contact_id)
+            _lang_var.set(data.call_state.lang)
+            await render_card(
+                bot, telegram_id, data, session,
+                webapp_url=settings.call.webapp_url,
+            )
     except* ContactNotFoundError:
         logger.warning(
             "call_answer_contact_not_found",
             contact_id=contact_id,
             telegram_id=telegram_id,
         )
-    except* Exception:
+    except* (ConnectionError, TimeoutError, TimeoutError, asyncio.TimeoutError):
         logger.exception("call_answer_render_failed", telegram_id=telegram_id)
 
     return Response(status_code=200)
@@ -1209,7 +1212,10 @@ In `call_bot/api/routes/webapp/form.py`:
 
 Add imports:
 ```python
+import asyncio
+
 from aiogram import Bot
+from call_bot.errors import ContactNotFoundError
 from call_bot.features.trainee.render_card import render_card
 from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.protocols import CardDataFetcher
@@ -1275,17 +1281,22 @@ async def _try_rerender_card(
 ) -> None:
     """Re-render card after form save. Best-effort — errors logged, not raised."""
     try:
-        data = await card_fetcher.get_card_data(telegram_id, contact_id)
-        _lang_var.set(data.call_state.lang)
-        # Skip re-render if manager moved to another contact
-        current_msg_id = data.msg_id
-        if current_msg_id is None:
-            return
-        await render_card(
-            bot, telegram_id, data, session,
-            webapp_url=settings.call.webapp_url,
+        async with asyncio.timeout(10):
+            data = await card_fetcher.get_card_data(telegram_id, contact_id)
+            _lang_var.set(data.call_state.lang)
+            if data.msg_id is None:
+                return
+            await render_card(
+                bot, telegram_id, data, session,
+                webapp_url=settings.call.webapp_url,
+            )
+    except* ContactNotFoundError:
+        logger.warning(
+            "form_rerender_contact_not_found",
+            telegram_id=telegram_id,
+            contact_id=contact_id,
         )
-    except Exception:
+    except* (ConnectionError, TimeoutError, asyncio.TimeoutError):
         logger.exception(
             "form_rerender_failed",
             telegram_id=telegram_id,
