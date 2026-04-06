@@ -220,10 +220,14 @@ git commit -m "feat(redis_call_state): add set_answered + answered flag in get_s
 
 ---
 
-### Task 3: Settings — `webapp_url`
+### Task 3: Settings + StaticFiles + .env
 
 **Files:**
 - Modify: `libs/config.py`
+- Modify: `api_main.py`
+- Modify: `.env` (prod)
+- Modify: `.env.test` (dev)
+- Modify: `.env.example`
 - Test: `tests/libs/test_config.py` (existing — add test)
 
 - [ ] **Step 1: Write test**
@@ -256,16 +260,44 @@ class CallBotConfig(BaseModel):
 
     # ... existing fields ...
 
-    # Mini App URL (served by Caddy)
+    # Mini App URL (served by FastAPI StaticFiles)
     webapp_url: str = ""
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [ ] **Step 4: Add StaticFiles mount to api_main.py**
+
+In `api_main.py`, add import and mount after webapp router:
+```python
+from fastapi.staticfiles import StaticFiles
+
+# In create_app(), after app.include_router(webapp_router):
+app.mount("/webapp", StaticFiles(directory="webapp", html=True), name="webapp")
+```
+
+- [ ] **Step 5: Add CALL__WEBAPP_URL to .env files**
+
+`.env` (prod):
+```
+CALL__WEBAPP_URL=https://bots-prod.duckdns.org/webapp
+```
+
+`.env.test` (dev):
+```
+CALL__WEBAPP_URL=https://harbourless-janel-twitchingly.ngrok-free.dev/webapp
+```
+
+`.env.example`:
+```
+# Mini App URL (webapp served by FastAPI StaticFiles)
+# CALL__WEBAPP_URL=https://your-domain.duckdns.org/webapp
+```
+
+- [ ] **Step 6: Run test to verify it passes**
 
 Run: `python -m pytest tests/libs/test_config.py -v -k "webapp_url"`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [ ] **Step 7: Commit**
 
 ```
 git add libs/config.py tests/libs/test_config.py
