@@ -933,7 +933,7 @@ async def handle_call_answer(
             contact_id=contact_id,
             telegram_id=telegram_id,
         )
-    except* (ConnectionError, TimeoutError, TimeoutError, asyncio.TimeoutError):
+    except* (ConnectionError, TimeoutError, asyncio.TimeoutError):
         logger.exception("call_answer_render_failed", telegram_id=telegram_id)
 
     return Response(status_code=200)
@@ -958,7 +958,7 @@ async def handle_webhook(
     card_fetcher: FromDishka[CardDataFetcher],
     bot: FromDishka[Bot],
     call_marker: FromDishka[ContactCallMarker],
-    settings: FromDishka[Settings],  # <-- ADD
+    settings: FromDishka[Settings],  # <-- ADD (6 deps — acceptable for dispatcher, no business logic)
 ) -> Response:
     """Dispatch Unitalk webhook by event type."""
     logger.info("webhook_received", webhook_event=payload.event)
