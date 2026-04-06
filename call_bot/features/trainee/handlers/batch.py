@@ -13,6 +13,8 @@ from dishka.integrations.aiogram import FromDishka, inject
 from call_bot.errors import BatchExhaustedError
 from call_bot.features.trainee.callbacks import TraineeAction
 from call_bot.features.trainee.render_batch import (
+    _DEFAULT_STATE,
+    _is_processed,
     build_batch_keyboard,
     format_batch_text,
     render_batch_list,
@@ -129,6 +131,15 @@ def create_batch_router() -> Router:
         """Release old batch, fetch next batch and render."""
         assert callback.bot is not None
         telegram_id = callback.from_user.id
+
+        # Server-side guard: block if not all contacts processed
+        batch = await trainee_session.get_batch(telegram_id)
+        if batch:
+            states = await call_state.get_batch_states(telegram_id, batch)
+            if not all(_is_processed(states.get(cid, _DEFAULT_STATE)) for cid in batch):
+                logger.warning("new_batch_blocked", telegram_id=telegram_id)
+                await callback.answer()
+                return
 
         last_id = await trainee_session.get_last_contact_id(telegram_id)
         try:

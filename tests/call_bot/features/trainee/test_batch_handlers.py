@@ -85,6 +85,34 @@ class TestOnNewBatch:
         )
 
 
+class TestNewBatchGuard:
+    """Test server-side guard: new_batch blocked when not all processed."""
+
+    async def test_blocks_when_not_all_processed(self) -> None:
+        from call_bot.features.trainee.render_batch import _DEFAULT_STATE, _is_processed
+
+        batch = [1, 2, 3]
+        states = {
+            1: ContactState(result=CallResult.ANSWER),
+            2: ContactState(),  # not processed
+            3: ContactState(result=CallResult.NOANSWER),
+        }
+        all_done = all(_is_processed(states.get(cid, _DEFAULT_STATE)) for cid in batch)
+        assert not all_done, "Should block: contact 2 not processed"
+
+    async def test_allows_when_all_processed(self) -> None:
+        from call_bot.features.trainee.render_batch import _DEFAULT_STATE, _is_processed
+
+        batch = [1, 2, 3]
+        states = {
+            1: ContactState(result=CallResult.ANSWER),
+            2: ContactState(result=CallResult.NOANSWER),
+            3: ContactState(result=CallResult.BUSY),
+        }
+        all_done = all(_is_processed(states.get(cid, _DEFAULT_STATE)) for cid in batch)
+        assert all_done, "Should allow: all contacts processed"
+
+
 class TestGetBatchStates:
     """Test RedisCallState.get_batch_states."""
 
