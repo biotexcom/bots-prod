@@ -280,3 +280,27 @@
 ### Test Results
 - 175 tests passing (unchanged)
 - Commit: 43a3ed1
+
+## W10: Tests (2026-04-06)
+**Goal:** Cover 11 untested source files + create shared DOM shim.
+### Created Files
+| File | Purpose |
+|------|---------|
+| `tests/helpers/dom-shim.js` | Shared DOM shim: `setupDom()` (createElement, classList, events with AbortSignal, querySelector, DocumentFragment), `setupTelegram()` (mock WebApp with HapticFeedback, BackButton, MainButton), `setupRequestAnimationFrame()`, `setupTimers()` (mock setTimeout with flush), `findByClass()`/`findAllByClass()` helpers. |
+| `tests/ios-cell.test.js` | 17 tests: element type (div vs button), className variants, icon, label/value, chevron, setValue, onClick, destroy. |
+| `tests/ios-input-cell.test.js` | 20 tests: cell classes, label+for, input attributes (name, id, inputmode, enterkeyhint, autocomplete, aria-invalid), placeholder, values, destroy. |
+| `tests/ios-toggle.test.js` | 11 tests: cell classes, isChecked/setChecked, onChange event, haptic feedback, destroy. |
+| `tests/ios-section.test.js` | 12 tests: header/section/error classes, role=alert, showError/clearError, appendTo order, destroy. |
+| `tests/ios-navbar.test.js` | 13 tests: title, left/right buttons, click handlers, setRightEnabled, destroy. |
+| `tests/ios-skeleton.test.js` | 11 tests: 3 sections (4+4+2 rows), cell/shimmer classes, 10 circle elements, destroy. |
+| `tests/ios-toast.test.js` | 8 tests: class, text, role/aria-live, body append, visible class, destroy. |
+| `tests/nav-swipe.test.js` | 11 tests: 3 passive listeners, edge zone filtering, screen count check, swipe complete (35%+), snap-back (<35%), vertical swipe cancel, destroy, finger tracking + parallax. |
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `tests/phone-utils.test.js` | +30 tests: `applyPhoneMask` (22 tests — all 7 countries, progressive partial input, edge cases) + `getPhonePlaceholder` (8 tests — all countries + unknown fallback). |
+| `.claude/rules/webapp-dev-plan.md` | Removed completed W1-W9 phase descriptions, replaced with reference to PROGRESS.md. |
+### Test Results
+- 309 tests passing (175 → 309, +134 new)
+- Biome clean
+- Commit: 32b0998

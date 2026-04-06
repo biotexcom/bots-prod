@@ -50,14 +50,6 @@ These rules apply to ALL webapp projects (call-bot, visa-bot, future apps). Keep
 - **Dev server:** Python `http.server` or Caddy for local dev
 - **Tunnel:** Telegram test environment (HTTP OK) or Cloudflare Tunnel for mobile
 ## 4. Completed phases
-W1–W9: see `webapp/PROGRESS.md` and `git log --oneline`.
+W1–W10: see `webapp/PROGRESS.md` and `git log --oneline`.
 ## 5. Pending phases
 Plans saved to `docs/plans/YYYY-MM-DD-webapp-phaseN-<name>.md`
-### W10: Tests
-Cover 11 untested source files + shared DOM shim.
-1. **Shared DOM shim** (#25) — extract to tests/helpers/dom-shim.js, reuse in all tests
-2. **Component tests** — ios-cell, ios-input-cell, ios-toggle, ios-section, ios-navbar, ios-skeleton, ios-toast
-3. **Screen tests** — edit.js (validate, isDirty, getFormData, blur validation)
-4. **Nav tests** — enableEdgeSwipe (gesture threshold, parallax, snap-back)
-5. **Util tests** — applyPhoneMask, getPhonePlaceholder
-6. **Boot test** — app.js (requires MutationObserver shim)
