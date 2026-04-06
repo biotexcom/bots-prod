@@ -124,16 +124,16 @@ Split large files to stay under 200-line limit.
 3. ✅ **app.js 260→111** — extracted mountForm to mount-form.js
 4. ✅ **phone-edit.js 329→268** — extracted phone-edit-actions.js, phone-edit-messaging.js
 5. ✅ **Deleted src/state/** — empty directory removed
-### W8: Performance / cleanup
+### W8: Performance / cleanup ✅ (49dbf91)
 Fix memory leaks, AbortController, stale imports.
-1. **phone-edit.js AbortController** (#1) — add signal to input + focusout listeners
-2. **phone-manager.js dead typedef** (#3) — define PhoneData inline
-3. **themeChanged offEvent** (#18) — store handler, offEvent in cleanup
-4. **enableEdgeSwipe return** (#19) — store and destroy on cleanup
-5. **AbortSignal.timeout()** (#21) — replace manual setTimeout in api/client.js
-6. **will-change toggle** (#23) — apply only during animation via JS class
-7. **Edge swipe snap-back** (#30) — 350ms → 200ms
-8. **load-error.js AbortController** (#31) — replace { once: true } with signal
+1. ✅ **phone-edit.js AbortController** — signal on input + focusout, abort in destroy
+2. ✅ **phone-manager.js dead typedef** — inline PhoneData replacing deleted phone-list.js import
+3. ✅ **themeChanged** — documented as permanent (page destroyed on close)
+4. ✅ **enableEdgeSwipe return** — captured as `_swipe`
+5. ✅ **AbortSignal.timeout()** — replaced manual setTimeout in api/client.js
+6. ✅ **will-change** — moved to animation classes only (GPU savings)
+7. ✅ **Edge swipe snap-back** — 350ms → 200ms
+8. ✅ **load-error.js AbortController** — signal on retry listener, abort in destroy
 ### W9: UX / accessibility
 Fix UX issues, error logging, accessibility.
 1. **success-overlay SVG** (#5) — replace Unicode ✓ with SVG checkmark

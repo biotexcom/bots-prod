@@ -245,3 +245,22 @@
 - 173 tests passing (unchanged)
 - Biome clean (2 pre-existing CSS !important warnings)
 - Commit: 59b93cb
+
+## W8: Performance / Cleanup (2026-04-06)
+**Goal:** Fix memory leaks, replace deprecated patterns, optimize animations.
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `src/ui/screens/phone-edit.js` | Added AbortController with signal to `input` (auto-format mask) and `focusout` (blur validation) listeners on phoneInput. `destroy()` now calls `controller.abort()` — fixes memory leak when phone-edit screen is closed. |
+| `src/phone-manager.js` | Replaced dead typedef import `{import("./ui/components/phone-list.js").PhoneData}` (phone-list.js deleted in W5) with inline PhoneData typedef. |
+| `app.js` | Captured `enableEdgeSwipe()` return as `_swipe` (was discarded). Added comment documenting `themeChanged` listener is permanent (page destroyed on Mini App close). |
+| `src/api/client.js` | Replaced manual `AbortController` + `setTimeout` + `clearTimeout` + `try/finally` with `AbortSignal.timeout(10_000)`. Added defensive `AbortSignal.any()` merging when callers pass their own signal. 6 lines of boilerplate removed. |
+| `src/ui/screens/load-error.js` | Added AbortController for retry button listener. `destroy()` calls `ac.abort()` before DOM removal. |
+| `src/nav-swipe.js` | Added `SNAP_BACK_DURATION = 200` constant. Snap-back animation now 200ms (was 350ms) — snappier feel matching iOS behavior. |
+| `css/ios.css` | Removed permanent `will-change: transform` from `.ios-screen`. Added it to 4 animation classes (`--push-enter`, `--push-exit`, `--pop-enter`, `--pop-exit`) — GPU memory freed when screens are idle. |
+| `tests/api-client.test.js` | Replaced old timeout hack test with 2 cleaner tests: signal propagation via `AbortSignal.any()` and `fetch` always receives AbortSignal. |
+| `tests/load-error.test.js` | Added assertions for AbortSignal on listener and abort in destroy. |
+### Test Results
+- 175 tests passing (173 → 175, +2 API client tests)
+- Biome clean (2 pre-existing CSS !important warnings)
+- Commit: 49dbf91
