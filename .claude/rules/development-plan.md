@@ -48,11 +48,10 @@ Read remaining skills one by one. After each — re-check the plan, report issue
 ## 4. Pending phases
 ### call_bot
 Completed: Phases 17–76. See `git log --oneline` + `docs/plans/` + `PROGRESS.md`.
-#### Phase 76a: Webapp frontend error reporting to Telegram
+#### Phase 76a: Webapp error reporting endpoint
 1. **POST /api/webapp/error endpoint** — `call_bot/api/routes/webapp/error.py`. Accepts `{message: str, stack: str | None, url: str | None, contact_id: int | None}`. Validates Telegram initData auth (same as form). Rate limit: 10 errors/min per user (in-memory TTLCache). `logger.error("webapp_error", message=..., stack=..., user_id=...)` → TelegramErrorHandler sends to error topic automatically
-2. **Frontend reporter** — in `webapp/app.js`: `reportError(message, stack)` sends POST to `/api/webapp/error`. Connect to existing `window.onerror` + `unhandledrejection`. Deduplicate: skip if same message within 5s. Fire-and-forget (no await, catch silently). Include `contact_id` from URL params
-3. **Register route** — add error router to `webapp/__init__.py`
-4. **Test** — test endpoint accepts valid payload, rejects without auth, rate-limits
+2. **Register route** — add error router to `webapp/__init__.py`
+3. **Test** — test endpoint accepts valid payload, rejects without auth, rate-limits
 Rules to update: `project-structure.md` (error.py), `handlers.md` (webapp error endpoint)
 Specs to update: `docs/call/system/` (add error-reporting.md or update existing)
 #### Phase 77: Migrate Postgres to local Docker
