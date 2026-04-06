@@ -79,3 +79,18 @@ class TestContactStateCause:
         a = ContactState(result=CallResult.FAIL, cause=41)
         b = ContactState(result=CallResult.FAIL, cause=1)
         assert a != b
+
+
+class TestContactStateAnswered:
+    def test_default_false(self) -> None:
+        state = ContactState()
+        assert state.answered is False
+
+    def test_explicit_true(self) -> None:
+        state = ContactState(answered=True)
+        assert state.answered is True
+
+    def test_frozen(self) -> None:
+        state = ContactState(answered=True)
+        with pytest.raises(AttributeError):
+            state.answered = False  # type: ignore[misc]
