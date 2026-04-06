@@ -192,6 +192,21 @@ export function pushPhoneEdit(nav, options) {
     if (deleteSection) scroll.appendChild(deleteSection);
     screenEl.appendChild(scroll);
 
+    // --- Blur validation on phone input ---
+    phoneInput.input.addEventListener("focusout", () => {
+      const digits = phoneInput.input.value.replace(/\D/g, "");
+      if (!digits) {
+        phoneSection.clearError();
+        return;
+      }
+      const phoneError = validatePhoneNumber(digits, currentCountry);
+      if (phoneError) {
+        phoneSection.showError(PHONE_ERRORS[phoneError]?.[lang] ?? phoneError);
+      } else {
+        phoneSection.clearError();
+      }
+    });
+
     // --- Handlers ---
 
     /** @param {boolean} checked */
@@ -271,17 +286,19 @@ export function pushPhoneEdit(nav, options) {
 
     function onDeletePhone() {
       const msg = t("Удалить телефон?", "Telefonni o'chirishmi?");
-      if (tg?.showConfirm) {
+      if (tg?.isVersionAtLeast?.("6.2")) {
         tg.showConfirm(msg, (confirmed) => {
           if (!confirmed) return;
-          tg?.HapticFeedback?.impactOccurred("heavy");
+          tg.HapticFeedback?.impactOccurred("heavy");
           options.onDelete?.(/** @type {number} */ (phone?.id));
           nav.pop();
         });
       } else {
-        // Fallback for localhost (no SDK confirm)
-        options.onDelete?.(/** @type {number} */ (phone?.id));
-        nav.pop();
+        // Fallback for localhost / old SDK
+        if (globalThis.confirm?.(msg) ?? true) {
+          options.onDelete?.(/** @type {number} */ (phone?.id));
+          nav.pop();
+        }
       }
     }
 
