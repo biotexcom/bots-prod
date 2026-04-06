@@ -7,6 +7,7 @@ import structlog
 from aiogram import Bot
 from fastapi import Response
 
+from call_bot.api.routes.webhook_utils import parse_meta
 from call_bot.errors import ContactNotFoundError
 from call_bot.features.trainee.render_card import render_card
 from call_bot.models.unitalk import CallEndPayload
@@ -31,17 +32,6 @@ _KNOWN_COMBOS: frozenset[tuple[str, int]] = frozenset(
 )
 
 
-def _parse_meta(meta: str) -> tuple[int, int] | None:
-    """Parse 'contact_id:telegram_id' from Unitalk meta string."""
-    parts = meta.split(":", 1)
-    if len(parts) != 2:
-        return None
-    try:
-        return int(parts[0]), int(parts[1])
-    except ValueError:
-        return None
-
-
 async def handle_call_end(
     payload: CallEndPayload,
     *,
@@ -62,7 +52,7 @@ async def handle_call_end(
         return Response(status_code=200)
 
     # 3. Parse meta
-    ids = _parse_meta(payload.call.meta)
+    ids = parse_meta(payload.call.meta)
     if not ids:
         logger.warning("invalid_meta", meta=payload.call.meta)
         return Response(status_code=200)

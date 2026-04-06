@@ -418,24 +418,24 @@ class TestCallEndProcessing:
 
 class TestParseMeta:
     def test_valid_meta(self) -> None:
-        from call_bot.api.routes.call_end import _parse_meta
+        from call_bot.api.routes.webhook_utils import parse_meta
 
-        assert _parse_meta("42:111222") == (42, 111222)
+        assert parse_meta("42:111222") == (42, 111222)
 
     def test_no_colon(self) -> None:
-        from call_bot.api.routes.call_end import _parse_meta
+        from call_bot.api.routes.webhook_utils import parse_meta
 
-        assert _parse_meta("no_colon") is None
+        assert parse_meta("no_colon") is None
 
     def test_non_numeric(self) -> None:
-        from call_bot.api.routes.call_end import _parse_meta
+        from call_bot.api.routes.webhook_utils import parse_meta
 
-        assert _parse_meta("abc:def") is None
+        assert parse_meta("abc:def") is None
 
     def test_empty_string(self) -> None:
-        from call_bot.api.routes.call_end import _parse_meta
+        from call_bot.api.routes.webhook_utils import parse_meta
 
-        assert _parse_meta("") is None
+        assert parse_meta("") is None
 
 
 class TestCausePassThrough:
