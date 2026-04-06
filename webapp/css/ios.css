@@ -103,12 +103,11 @@ body {
 
 body {
   font-family:
-    "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Roboto", "Helvetica Neue", sans-serif;
+    system-ui, -apple-system, BlinkMacSystemFont, "Inter", "Roboto", "Helvetica Neue", sans-serif;
   font-size: 17px;
   line-height: 22px;
   letter-spacing: -0.41px;
   -webkit-font-smoothing: antialiased;
-  font-feature-settings: "cv01", "cv02", "cv03", "cv04";
 }
 
 /* ==========================================================================
@@ -282,6 +281,10 @@ body {
   color: var(--ios-text-secondary);
   padding: var(--ios-section-footer-padding-top)
     calc(var(--ios-section-inset) + var(--ios-cell-padding-h)) 0;
+}
+
+.ios-section-footer + .ios-section-header {
+  margin-top: calc(var(--ios-section-gap) - 12px);
 }
 
 /* ==========================================================================
@@ -914,16 +917,16 @@ body {
   }
 
   body {
-    font-size: 15px;
-    line-height: 20px;
+    font-size: 16px;
+    line-height: 21px;
     letter-spacing: -0.3px;
   }
 
   .ios-cell__label,
   .ios-cell__value,
   .ios-cell__input {
-    font-size: 15px;
-    line-height: 20px;
+    font-size: 16px;
+    line-height: 21px;
     letter-spacing: -0.3px;
   }
 
