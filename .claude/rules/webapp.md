@@ -55,7 +55,8 @@ webapp/
 │   ├── phone-manager.js         # createPhoneManager — phone list state + business rules (add/remove/primary/dirty)
 │   ├── api/
 │   │   ├── client.js            # apiCall(path, opts) — fetch + Authorization tma header, 10s timeout, ApiError class
-│   │   └── form.js              # getForm(id), updateForm(id, data) — typed API calls to /form/{id}
+│   │   ├── form.js              # getForm(id), updateForm(id, data) — typed API calls to /form/{id}
+│   │   └── error.js             # reportError(message, stack) — fire-and-forget POST to /api/webapp/error, 5s dedup
 │   ├── ui/
 │   │   ├── icons.js             # SVG icon paths + colors per field — 29x29 colored squares with white SVG inside
 │   │   ├── screens/
@@ -95,5 +96,6 @@ webapp/
     ├── success-overlay.test.js  # Success overlay: structure, timer, destroy
     ├── phone-validation.test.js # Phone number + username validation rules
     ├── phone-manager.test.js    # Phone manager state + business rules
-    └── phone-utils.test.js      # Shared phone utility functions
+    ├── phone-utils.test.js      # Shared phone utility functions
+    └── error-reporter.test.js   # reportError: dedup, payload, fire-and-forget
 ```
