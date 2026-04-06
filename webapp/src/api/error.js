@@ -1,5 +1,6 @@
 // @ts-check
 import { apiCall } from "./client.js";
+import { IS_DEV } from "../config.js";
 
 /** @type {string | null} */
 let _lastMessage = null;
@@ -34,7 +35,9 @@ export function reportError(message, stack = null) {
       url: globalThis.location?.href ?? null,
       contact_id: _contactId || null,
     }),
-  }).catch(() => {});
+  }).catch((err) => {
+    if (IS_DEV) console.warn("[reportError] failed:", err);
+  });
 }
 
 /** Reset dedup state — test only. */

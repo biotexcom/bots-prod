@@ -7,6 +7,8 @@ import time
 from unittest.mock import patch
 from urllib.parse import quote
 
+import pytest
+
 from dishka import Provider, Scope, make_async_container, provide
 from dishka.integrations.fastapi import setup_dishka
 from fastapi import FastAPI
@@ -152,6 +154,12 @@ class TestErrorEndpoint:
 
 
 class TestErrorRateLimit:
+    @pytest.fixture(autouse=True)
+    def _clear_rate_limit(self) -> None:
+        from call_bot.api.routes.webapp.error import _rate_limit
+
+        _rate_limit.clear()
+
     def test_allows_up_to_10_per_minute(self) -> None:
         app = _make_app()
         with TestClient(app, raise_server_exceptions=False) as client:

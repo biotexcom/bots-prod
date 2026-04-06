@@ -5,7 +5,11 @@ from typing import ClassVar
 import pytest
 from pydantic import ValidationError
 
-from call_bot.api.routes.webapp.schemas import ErrorReportRequest, FormUpdateRequest, PhoneInput
+from call_bot.api.routes.webapp.schemas import (
+    ErrorReportRequest,
+    FormUpdateRequest,
+    PhoneInput,
+)
 
 
 class TestPhoneInput:
@@ -70,9 +74,7 @@ class TestFormUpdateRequestName:
 
     def test_three_words_accepted(self) -> None:
         phones = [PhoneInput(phone="+998901234567", is_primary=True)]
-        r = FormUpdateRequest(
-            name="Мухаббатхон Абдурахманова Ботировна", phones=phones
-        )
+        r = FormUpdateRequest(name="Мухаббатхон Абдурахманова Ботировна", phones=phones)
         assert r.name == "Мухаббатхон Абдурахманова Ботировна"
 
 
