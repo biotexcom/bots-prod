@@ -5,7 +5,7 @@ from typing import ClassVar
 import pytest
 from pydantic import ValidationError
 
-from call_bot.api.routes.webapp.schemas import FormUpdateRequest, PhoneInput
+from call_bot.api.routes.webapp.schemas import ErrorReportRequest, FormUpdateRequest, PhoneInput
 
 
 class TestPhoneInput:
@@ -134,3 +134,36 @@ class TestFormUpdateRequestEnums:
     def test_invalid_blood_type_rejected(self) -> None:
         with pytest.raises(ValidationError):
             FormUpdateRequest(blood_type="X+", phones=self._phones)
+
+
+class TestErrorReportRequest:
+    def test_valid_full_payload(self) -> None:
+        data = ErrorReportRequest(
+            message="TypeError: Cannot read property 'x' of null",
+            stack="at Object.<anonymous> (app.js:15:3)",
+            url="https://example.com/webapp",
+            contact_id=42,
+        )
+        assert data.message == "TypeError: Cannot read property 'x' of null"
+        assert data.stack == "at Object.<anonymous> (app.js:15:3)"
+        assert data.url == "https://example.com/webapp"
+        assert data.contact_id == 42
+
+    def test_valid_minimal_payload(self) -> None:
+        data = ErrorReportRequest(message="Some error")
+        assert data.message == "Some error"
+        assert data.stack is None
+        assert data.url is None
+        assert data.contact_id is None
+
+    def test_message_required(self) -> None:
+        with pytest.raises(ValidationError):
+            ErrorReportRequest()
+
+    def test_message_max_length(self) -> None:
+        with pytest.raises(ValidationError):
+            ErrorReportRequest(message="x" * 2001)
+
+    def test_stack_max_length(self) -> None:
+        with pytest.raises(ValidationError):
+            ErrorReportRequest(message="err", stack="x" * 10001)

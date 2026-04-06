@@ -108,3 +108,12 @@ class FormUpdateRequest(BaseModel):
         if len(v.split()) > 3:
             raise ValueError("name_too_many_words")
         return v
+
+
+class ErrorReportRequest(BaseModel):
+    """POST /api/webapp/error request body."""
+
+    message: str = Field(..., max_length=2000)
+    stack: str | None = Field(None, max_length=10000)
+    url: str | None = Field(None, max_length=2000)
+    contact_id: int | None = None
