@@ -15,6 +15,7 @@ from call_bot.repositories.protocols import ContactCallMarker
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.protocols import CardDataFetcher
+from libs.config import Settings
 from libs.i18n import _lang_var
 
 logger = structlog.get_logger(__name__)
@@ -40,6 +41,7 @@ async def handle_call_end(
     card_fetcher: CardDataFetcher,
     bot: Bot,
     call_marker: ContactCallMarker,
+    settings: Settings,
 ) -> Response:
     """Process CALL_END event: store result, mark called, render card."""
     # 2. Guard against null meta/state (Unitalk sends null for some events)
@@ -148,7 +150,7 @@ async def handle_call_end(
     try:
         data = await card_fetcher.get_card_data(telegram_id, contact_id)
         _lang_var.set(data.call_state.lang)
-        await render_card(bot, telegram_id, data, session)
+        await render_card(bot, telegram_id, data, session, webapp_url=settings.call.webapp_url)
     except* ContactNotFoundError:
         logger.warning(
             "webhook_contact_not_found",

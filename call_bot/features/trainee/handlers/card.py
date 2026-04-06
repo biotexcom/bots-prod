@@ -17,6 +17,7 @@ from call_bot.services.protocols import (
     CardDataFetcher,
     ContactCaller,
 )
+from libs.config import Settings
 from libs.i18n import _lang_var
 
 
@@ -31,6 +32,7 @@ def create_card_router() -> Router:
         callback_data: TraineeAction,
         card_fetcher: FromDishka[CardDataFetcher],
         trainee_session: FromDishka[RedisTraineeSession],
+        settings: FromDishka[Settings],
     ) -> None:
         """Show contact card."""
         assert callback.bot is not None
@@ -45,7 +47,10 @@ def create_card_router() -> Router:
             await callback.answer(text, show_alert=False)
             return
 
-        await render_card(callback.bot, telegram_id, data, trainee_session)
+        await render_card(
+            callback.bot, telegram_id, data, trainee_session,
+            webapp_url=settings.call.webapp_url,
+        )
         await callback.answer()
 
     @router.callback_query(TraineeAction.filter(F.action == "call"))
@@ -56,6 +61,7 @@ def create_card_router() -> Router:
         contact_caller: FromDishka[ContactCaller],
         card_fetcher: FromDishka[CardDataFetcher],
         trainee_session: FromDishka[RedisTraineeSession],
+        settings: FromDishka[Settings],
     ) -> None:
         """Initiate call for contact."""
         assert callback.bot is not None
@@ -75,6 +81,7 @@ def create_card_router() -> Router:
             telegram_id,
             replace(data, call_state=new_state),
             trainee_session,
+            webapp_url=settings.call.webapp_url,
         )
         if new_state.started_at is not None:
             await callback.answer(ContactCardTemplates.call_initiated())
@@ -89,6 +96,7 @@ def create_card_router() -> Router:
         history_refresher: FromDishka[CallHistoryRefresher],
         card_fetcher: FromDishka[CardDataFetcher],
         trainee_session: FromDishka[RedisTraineeSession],
+        settings: FromDishka[Settings],
     ) -> None:
         """Refresh call status — manual History API check."""
         assert callback.bot is not None
@@ -120,7 +128,10 @@ def create_card_router() -> Router:
         if result.state_changed:
             data = await card_fetcher.get_card_data(telegram_id, contact_id)
             _lang_var.set(data.call_state.lang)
-            await render_card(callback.bot, telegram_id, data, trainee_session)
+            await render_card(
+                callback.bot, telegram_id, data, trainee_session,
+                webapp_url=settings.call.webapp_url,
+            )
         await callback.answer()
 
     return router
