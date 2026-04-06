@@ -266,7 +266,8 @@ body {
 }
 
 .ios-section + .ios-section-header,
-.ios-section-error + .ios-section-header {
+.ios-section-error + .ios-section-header,
+.ios-section-error + .ios-section {
   margin-top: var(--ios-section-gap);
 }
 

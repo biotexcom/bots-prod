@@ -140,6 +140,7 @@ function mountForm(data) {
           canMakePrimary: !phone.is_primary,
           onSave(updated) {
             screen.phoneManager.update(updated.id, updated);
+            if (updated.is_primary) screen.phoneManager.makePrimary(updated.id);
             screen.rerenderPhones();
             checkDirty();
           },

@@ -270,12 +270,19 @@ export function pushPhoneEdit(nav, options) {
     }
 
     function onDeletePhone() {
-      tg?.showConfirm(t("Удалить телефон?", "Telefonni o'chirishmi?"), (confirmed) => {
-        if (!confirmed) return;
-        tg?.HapticFeedback?.impactOccurred("heavy");
+      const msg = t("Удалить телефон?", "Telefonni o'chirishmi?");
+      if (tg?.showConfirm) {
+        tg.showConfirm(msg, (confirmed) => {
+          if (!confirmed) return;
+          tg?.HapticFeedback?.impactOccurred("heavy");
+          options.onDelete?.(/** @type {number} */ (phone?.id));
+          nav.pop();
+        });
+      } else {
+        // Fallback for localhost (no SDK confirm)
         options.onDelete?.(/** @type {number} */ (phone?.id));
         nav.pop();
-      });
+      }
     }
 
     function onMakePrimary() {
