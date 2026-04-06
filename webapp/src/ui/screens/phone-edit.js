@@ -213,7 +213,6 @@ export function pushPhoneEdit(nav, options) {
     function onTelegramToggle(checked) {
       usernameInput.el.style.display = checked ? "" : "none";
       if (!checked) {
-        usernameInput.input.value = "";
         messagingSection.clearError();
       }
     }

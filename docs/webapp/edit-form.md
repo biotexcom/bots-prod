@@ -46,8 +46,9 @@ Mini App form for editing contact fields during active calls.
 - Navigation bar: "Cancel" (left) / title / "Done" (right, blue tint)
 - Country code: picker cell → nested push (navigation depth 3: form → phone → country)
 - Phone number: input cell with `inputmode="tel"`
-- Telegram toggle: iOS toggle switch (51x31, squeeze animation, haptic). When ON → @username input appears below
+- Telegram toggle: iOS toggle switch (51x31, circular knob, haptic). When ON → @username input appears below. Toggle OFF hides username but preserves value (not cleared)
 - WhatsApp toggle: iOS toggle switch
+- Phone number: blur validation (length per country). Input mask auto-formats digits (e.g. "90 123-45-67")
 - "Make Primary" + "Delete" — action buttons, always visible in edit mode (hidden in add mode)
 
 #### Action button states
@@ -60,10 +61,17 @@ Mini App form for editing contact fields during active calls.
 Disabled buttons use `opacity: 0.3`, `pointer-events: none`. "Delete" triggers `tg.showConfirm()` before deletion
 
 ### iOS toggle switches
-- 51x31px track with 27px circular knob
-- Squeeze animation on press (knob widens slightly)
-- Haptic feedback via `tg.HapticFeedback.impactOccurred("light")`
+- 51x31px track with circular knob (sized via CSS calc, auto-adapts to desktop)
+- No squeeze animation — knob stays circular
+- Haptic feedback via `tg.HapticFeedback.impactOccurred("medium")`
 - Green track when on, gray when off
+- Click only on toggle itself (not text label)
+
+### Input validation
+- **On blur:** error shown below section with field name prefix (e.g. "Имя: минимум 3 символа")
+- **On submit:** same validation as guard before save
+- **Input filtering:** name accepts only letters+spaces, numeric fields accept only digits
+- **City label:** "Область" / "Viloyat" (region, not city)
 
 ### Loading state
 - Shimmer skeleton matching section layout (ios-skeleton component)
