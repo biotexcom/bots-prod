@@ -325,16 +325,21 @@ class TestEditOrSend:
         bot.edit_message_text.assert_awaited_once()
         bot.send_message.assert_not_awaited()
 
-    async def test_not_modified_is_ignored(self) -> None:
+    async def test_not_modified_deletes_old_and_sends_new(self) -> None:
         bot = AsyncMock()
         bot.edit_message_text.side_effect = TelegramBadRequest(
             method="editMessageText",
             message="message is not modified",
         )
+        new_msg = AsyncMock()
+        new_msg.message_id = 1003
+        bot.send_message.return_value = new_msg
         session = AsyncMock()
         kb = InlineKeyboardMarkup(inline_keyboard=[])
         await _edit_or_send(bot, 100, 999, "text", kb, session)
-        bot.send_message.assert_not_awaited()
+        bot.delete_message.assert_awaited_once_with(100, 999)
+        bot.send_message.assert_awaited_once()
+        session.save_msg_id.assert_awaited_once_with(100, 1003)
 
     async def test_message_deleted_sends_new(self) -> None:
         bot = AsyncMock()

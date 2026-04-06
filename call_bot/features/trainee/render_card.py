@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import contextlib
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 import structlog
 from aiogram import Bot
-from aiogram.exceptions import TelegramBadRequest, TelegramNotFound
+from aiogram.exceptions import TelegramAPIError, TelegramBadRequest, TelegramNotFound
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from call_bot.features.trainee.callbacks import TraineeAction
@@ -242,10 +243,14 @@ async def _edit_or_send(
         return
     except TelegramBadRequest as e:
         if "message is not modified" in str(e):
-            return
-        logger.warning("edit_failed_sending_new", telegram_id=telegram_id, error=str(e))
+            logger.info("message_not_modified_resending", telegram_id=telegram_id, msg_id=msg_id)
+        else:
+            logger.error("edit_failed_resending", telegram_id=telegram_id, msg_id=msg_id, error=str(e))
     except TelegramNotFound:
-        logger.warning("message_not_found_sending_new", telegram_id=telegram_id)
+        logger.warning("message_not_found_resending", telegram_id=telegram_id, msg_id=msg_id)
+
+    with contextlib.suppress(TelegramAPIError):
+        await bot.delete_message(telegram_id, msg_id)
 
     new_msg = await bot.send_message(
         telegram_id, text, reply_markup=kb, parse_mode="HTML",
