@@ -7,7 +7,8 @@ import { createInputCell } from "../components/ios-input-cell.js";
 import { createNavbar } from "../components/ios-navbar.js";
 import { pushPicker } from "../components/ios-picker.js";
 import { createSection } from "../components/ios-section.js";
-import { createToggle } from "../components/ios-toggle.js";
+import { createActionButtons } from "./phone-edit-actions.js";
+import { createMessagingSection } from "./phone-edit-messaging.js";
 
 /**
  * @typedef {{ id: number, phone: string, country_code: string, is_primary: boolean, has_telegram: boolean, telegram_username: string | null, has_whatsapp: boolean }} PhoneData
@@ -97,51 +98,16 @@ export function pushPhoneEdit(nav, options) {
     phoneSection.section.appendChild(phoneInput.el);
 
     // --- Section: Messaging ---
-    const messagingSection = createSection(t("Мессенджеры", "Messenjerlar"));
-    components.push(messagingSection);
-
-    const telegramToggle = createToggle({
-      label: "Telegram",
-      checked: phone?.has_telegram ?? false,
-      onChange: onTelegramToggle,
-    });
-    components.push(telegramToggle);
-
-    // Username: full-width input with @ prefix
-    const usernameCell = document.createElement("div");
-    usernameCell.className = "ios-cell ios-cell--input";
-    const atPrefix = document.createElement("span");
-    atPrefix.textContent = "@";
-    atPrefix.style.cssText = "color:var(--ios-text-primary);flex-shrink:0";
-    const usernameField = document.createElement("input");
-    usernameField.className = "ios-cell__input";
-    usernameField.name = "username";
-    usernameField.type = "text";
-    usernameField.placeholder = t("имя_пользователя", "foydalanuvchi_nomi");
-    usernameField.setAttribute("enterkeyhint", "done");
-    usernameField.setAttribute("autocapitalize", "off");
-    usernameField.setAttribute("autocorrect", "off");
-    usernameField.style.marginLeft = "0";
-    if (phone?.telegram_username) usernameField.value = phone.telegram_username;
-    usernameCell.appendChild(atPrefix);
-    usernameCell.appendChild(usernameField);
-    const usernameInput = { el: usernameCell, input: usernameField, destroy() {} };
-    components.push(usernameInput);
-
-    // Hide username initially if Telegram is off
-    if (!telegramToggle.isChecked()) {
-      usernameInput.el.style.display = "none";
-    }
-
-    const whatsappToggle = createToggle({
-      label: "WhatsApp",
-      checked: phone?.has_whatsapp ?? false,
-    });
-    components.push(whatsappToggle);
-
-    messagingSection.section.appendChild(telegramToggle.el);
-    messagingSection.section.appendChild(usernameInput.el);
-    messagingSection.section.appendChild(whatsappToggle.el);
+    const { messagingSection, telegramToggle, whatsappToggle, usernameInput } =
+      createMessagingSection(
+        {
+          has_telegram: phone?.has_telegram,
+          has_whatsapp: phone?.has_whatsapp,
+          telegram_username: phone?.telegram_username,
+          onTelegramToggle,
+        },
+        components,
+      );
 
     // --- Action buttons (edit mode only, always visible, disabled by state) ---
     /** @type {HTMLElement | null} */
@@ -150,39 +116,12 @@ export function pushPhoneEdit(nav, options) {
     let deleteSection = null;
 
     if (mode === "edit") {
-      // "Make Primary" button — disabled when already primary
-      const primaryBtn = document.createElement("div");
-      primaryBtn.className = "ios-section";
-      const primaryCell = createCell({
-        label: t("Сделать основным", "Asosiy qilish"),
-        variant: "centered",
-        onClick: canMakePrimary ? onMakePrimary : undefined,
-      });
-      primaryCell.el.querySelector(".ios-cell__label")?.classList.add("ios-cell__label--tint");
-      if (!canMakePrimary) {
-        primaryCell.el.style.opacity = "0.3";
-        primaryCell.el.style.pointerEvents = "none";
-      }
-      components.push(primaryCell);
-      primaryBtn.appendChild(primaryCell.el);
-      primarySection = primaryBtn;
-
-      // "Delete" button — disabled when primary OR only phone
-      const deleteBtn = document.createElement("div");
-      deleteBtn.className = "ios-section";
-      const deleteCell = createCell({
-        label: t("Удалить телефон", "Telefonni o'chirish"),
-        variant: "centered",
-        onClick: canDelete ? onDeletePhone : undefined,
-      });
-      deleteCell.el.querySelector(".ios-cell__label")?.classList.add("ios-cell__label--destructive");
-      if (!canDelete) {
-        deleteCell.el.style.opacity = "0.3";
-        deleteCell.el.style.pointerEvents = "none";
-      }
-      components.push(deleteCell);
-      deleteBtn.appendChild(deleteCell.el);
-      deleteSection = deleteBtn;
+      const actions = createActionButtons(
+        { canMakePrimary, canDelete, onMakePrimary, onDelete: onDeletePhone },
+        components,
+      );
+      primarySection = actions.primarySection;
+      deleteSection = actions.deleteSection;
     }
 
     // Assemble

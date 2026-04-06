@@ -38,14 +38,16 @@ Update when adding new files.
 ```
 webapp/
 ├── index.html                   # Entry point — loads SDK + css/ios.css + app.js as ESM module
-├── app.js                       # Boot: nav stack, tg lifecycle, skeleton → API fetch → mount edit screen, MainButton/BackButton via nav
+├── app.js                       # Boot: tg lifecycle, nav stack, skeleton → API fetch → mountForm. Loading/error handling
 ├── biome.json                   # Biome 2.4.10 linter + formatter config
 ├── jsconfig.json                # JSDoc type checking (checkJs + strict)
 ├── PROGRESS.md                  # Webapp progress (separate from call-bot)
 ├── src/
 │   ├── config.js                # API_URL, IS_DEV detection
 │   ├── mock.js                  # Hardcoded mock contact data for dev mode
-│   ├── nav.js                   # createNavStack(container) — push/pop navigation with 350ms transitions, edge swipe back, scroll save/restore, BackButton management
+│   ├── nav.js                   # createNavStack(container) — push/pop navigation with 350ms transitions, scroll save/restore, BackButton management
+│   ├── nav-swipe.js             # enableEdgeSwipe() — iOS edge swipe back gesture (20px zone, 35% threshold)
+│   ├── mount-form.js            # mountForm(deps, data) — MainButton/BackButton wiring, save flow, success overlay
 │   ├── i18n.js                  # Bilingual labels/placeholders/errors (ru/uz), COUNTRY_CODES, TEXTS
 │   ├── validation.js            # Pure validation rules (name, age, height, weight) + toTitleCase
 │   ├── form-tracker.js          # Dirty tracking — compares current vs initial values
@@ -57,8 +59,14 @@ webapp/
 │   ├── ui/
 │   │   ├── icons.js             # SVG icon paths + colors per field — 29x29 colored squares with white SVG inside
 │   │   ├── screens/
-│   │   │   ├── edit.js          # Edit form screen — 3 sections: Personal Info (input-cells), Details (picker-cells), Phones (phone rows + add)
-│   │   │   ├── phone-edit.js    # Phone edit push screen — navbar Cancel/Done, country picker, phone input, toggles, Make Primary/Delete
+│   │   │   ├── edit.js          # Edit form screen — orchestrates 3 sections, dirty tracking, public API
+│   │   │   ├── edit-badges.js   # createPhoneBadges() — star/Telegram/WhatsApp SVG badge rendering
+│   │   │   ├── edit-pickers.js  # displayCity/displayBloodType + createPickerOpeners() — 4 drill-down pickers
+│   │   │   ├── edit-phones.js   # createPhoneSection() — phone list rows, badges, footer, rerenderPhones
+│   │   │   ├── edit-events.js   # wireFormEvents() — delegated focusin/keydown/focusout/input handlers
+│   │   │   ├── phone-edit.js    # Phone edit push screen — navbar, country/phone/messaging sections, handlers
+│   │   │   ├── phone-edit-actions.js   # createActionButtons() — Make Primary + Delete buttons
+│   │   │   ├── phone-edit-messaging.js # createMessagingSection() — Telegram/WhatsApp toggles + username
 │   │   │   ├── load-error.js    # Load error screen (icon + message + retry button)
 │   │   │   └── success-overlay.js # Success overlay (green checkmark + text → 0.5s → close)
 │   │   └── components/
