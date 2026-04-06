@@ -1,6 +1,7 @@
 // @ts-check
 
 const DURATION = 350;
+const SNAP_BACK_DURATION = 200;
 const EDGE_ZONE = 20;
 const SWIPE_THRESHOLD = 0.35;
 
@@ -111,10 +112,10 @@ export function enableEdgeSwipe(container, onPop) {
       }, DURATION);
     } else {
       // Snap back
-      topScreen.style.transition = `transform ${DURATION}ms var(--ios-push-easing)`;
+      topScreen.style.transition = `transform ${SNAP_BACK_DURATION}ms var(--ios-push-easing)`;
       topScreen.style.transform = "translateX(0)";
 
-      underlyingScreen.style.transition = `transform ${DURATION}ms var(--ios-push-easing)`;
+      underlyingScreen.style.transition = `transform ${SNAP_BACK_DURATION}ms var(--ios-push-easing)`;
       underlyingScreen.style.transform = "translateX(-30%)";
 
       setTimeout(() => {
@@ -127,7 +128,7 @@ export function enableEdgeSwipe(container, onPop) {
           underlyingScreen.style.transform = "";
           underlyingScreen.style.transition = "";
         }
-      }, DURATION);
+      }, SNAP_BACK_DURATION);
     }
 
     tracking = false;

@@ -49,13 +49,28 @@ describe("createLoadError", () => {
     assert.equal(screen.el.children[2].className, "ios-load-error__retry");
   });
 
-  it("retry button has click listener", () => {
+  it("retry button has click listener with signal", () => {
     const onRetry = mock.fn();
     const screen = createLoadError(onRetry);
     const btn = screen.el.children[2];
 
     assert.equal(btn._listeners.length, 1);
     assert.equal(btn._listeners[0].event, "click");
+    assert.ok(
+      btn._listeners[0].opts.signal instanceof AbortSignal,
+      "listener must use AbortSignal for cleanup",
+    );
+  });
+
+  it("destroy aborts listener signal and removes element", () => {
+    const onRetry = mock.fn();
+    const screen = createLoadError(onRetry);
+    const btn = screen.el.children[2];
+    const { signal } = btn._listeners[0].opts;
+
+    assert.equal(signal.aborted, false);
+    screen.destroy();
+    assert.equal(signal.aborted, true);
   });
 
   it("has destroy method", () => {

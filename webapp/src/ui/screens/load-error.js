@@ -8,6 +8,7 @@ import { getLang, TEXTS } from "../../i18n.js";
  */
 export function createLoadError(onRetry) {
   const lang = getLang();
+  const ac = new AbortController();
   const container = document.createElement("div");
   container.className = "ios-load-error";
 
@@ -22,13 +23,14 @@ export function createLoadError(onRetry) {
   const retry = document.createElement("button");
   retry.className = "ios-load-error__retry";
   retry.textContent = TEXTS.retry[lang];
-  retry.addEventListener("click", onRetry, { once: true });
+  retry.addEventListener("click", onRetry, { once: true, signal: ac.signal });
 
   container.append(icon, message, retry);
 
   return {
     el: container,
     destroy() {
+      ac.abort();
       container.remove();
     },
   };

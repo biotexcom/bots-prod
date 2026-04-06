@@ -22,29 +22,25 @@ export class ApiError extends Error {
  * @returns {Promise<unknown>}
  */
 export async function apiCall(path, options = {}) {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 10_000);
+  const timeoutSignal = AbortSignal.timeout(10_000);
+  const signal = options.signal ? AbortSignal.any([timeoutSignal, options.signal]) : timeoutSignal;
 
-  try {
-    const res = await fetch(`${API_URL}${path}`, {
-      ...options,
-      signal: controller.signal,
-      headers: {
-        "Content-Type": "application/json",
-        ...(globalThis.Telegram?.WebApp?.initData
-          ? { Authorization: `tma ${globalThis.Telegram.WebApp.initData}` }
-          : {}),
-        .../** @type {Record<string, string>} */ (options.headers ?? {}),
-      },
-    });
+  const res = await fetch(`${API_URL}${path}`, {
+    ...options,
+    signal,
+    headers: {
+      "Content-Type": "application/json",
+      ...(globalThis.Telegram?.WebApp?.initData
+        ? { Authorization: `tma ${globalThis.Telegram.WebApp.initData}` }
+        : {}),
+      .../** @type {Record<string, string>} */ (options.headers ?? {}),
+    },
+  });
 
-    if (!res.ok) {
-      const body = await res.json().catch(() => ({}));
-      throw new ApiError(res.status, body.detail ?? `HTTP ${res.status}`);
-    }
-
-    return res.json();
-  } finally {
-    clearTimeout(timeout);
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new ApiError(res.status, body.detail ?? `HTTP ${res.status}`);
   }
+
+  return res.json();
 }

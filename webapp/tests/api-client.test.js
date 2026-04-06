@@ -80,10 +80,10 @@ describe("apiCall", () => {
     );
   });
 
-  it("aborts on timeout", async () => {
+  it("aborts when caller signal fires", async () => {
+    const controller = new AbortController();
     fetchMock.mock.mockImplementation(
       async (/** @type {string} */ _url, /** @type {RequestInit} */ opts) => {
-        // Wait for the signal to abort
         return new Promise((_, reject) => {
           opts.signal?.addEventListener("abort", () => {
             reject(new DOMException("The operation was aborted.", "AbortError"));
@@ -92,20 +92,29 @@ describe("apiCall", () => {
       },
     );
 
-    // Shorten timeout for test — override setTimeout to fire immediately
-    const origSetTimeout = globalThis.setTimeout;
-    globalThis.setTimeout = /** @type {any} */ ((fn, _ms) => origSetTimeout(fn, 0));
-    try {
-      await assert.rejects(
-        () => apiCall("/form/1"),
-        (err) => {
-          assert.equal(err.name, "AbortError");
-          return true;
-        },
-      );
-    } finally {
-      globalThis.setTimeout = origSetTimeout;
-    }
+    const promise = apiCall("/form/1", { signal: controller.signal });
+    controller.abort();
+
+    await assert.rejects(
+      () => promise,
+      (err) => {
+        assert.equal(err.name, "AbortError");
+        return true;
+      },
+    );
+  });
+
+  it("passes AbortSignal to fetch", async () => {
+    fetchMock.mock.mockImplementation(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({}),
+    }));
+
+    await apiCall("/form/1");
+
+    const [, opts] = fetchMock.mock.calls[0].arguments;
+    assert.ok(opts.signal instanceof AbortSignal, "signal must be an AbortSignal");
   });
 
   it("sends PUT with JSON body", async () => {

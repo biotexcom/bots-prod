@@ -1,7 +1,7 @@
 // @ts-check
 
 /**
- * @typedef {import("./ui/components/phone-list.js").PhoneData} PhoneData
+ * @typedef {{ id: number, phone: string, country_code: string, is_primary: boolean, has_telegram: boolean, telegram_username: string | null, has_whatsapp: boolean }} PhoneData
  */
 
 /**

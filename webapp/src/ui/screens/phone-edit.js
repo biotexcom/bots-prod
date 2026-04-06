@@ -28,6 +28,7 @@ export function pushPhoneEdit(nav, options) {
 
     /** @type {Array<{ destroy: () => void }>} */
     const components = [];
+    const controller = new AbortController();
 
     let currentCountry = phone?.country_code ?? "UZ";
 
@@ -81,13 +82,17 @@ export function pushPhoneEdit(nav, options) {
     components.push(phoneInput);
 
     // Auto-format phone digits with mask (90 123-45-67)
-    phoneInput.input.addEventListener("input", () => {
-      const raw = phoneInput.input.value.replace(/\D/g, "");
-      const formatted = applyPhoneMask(raw, currentCountry);
-      if (formatted !== phoneInput.input.value) {
-        phoneInput.input.value = formatted;
-      }
-    });
+    phoneInput.input.addEventListener(
+      "input",
+      () => {
+        const raw = phoneInput.input.value.replace(/\D/g, "");
+        const formatted = applyPhoneMask(raw, currentCountry);
+        if (formatted !== phoneInput.input.value) {
+          phoneInput.input.value = formatted;
+        }
+      },
+      { signal: controller.signal },
+    );
 
     // Format initial value if editing
     if (initialDigits) {
@@ -132,19 +137,23 @@ export function pushPhoneEdit(nav, options) {
     screenEl.appendChild(scroll);
 
     // --- Blur validation on phone input ---
-    phoneInput.input.addEventListener("focusout", () => {
-      const digits = phoneInput.input.value.replace(/\D/g, "");
-      if (!digits) {
-        phoneSection.clearError();
-        return;
-      }
-      const phoneError = validatePhoneNumber(digits, currentCountry);
-      if (phoneError) {
-        phoneSection.showError(PHONE_ERRORS[phoneError]?.[lang] ?? phoneError);
-      } else {
-        phoneSection.clearError();
-      }
-    });
+    phoneInput.input.addEventListener(
+      "focusout",
+      () => {
+        const digits = phoneInput.input.value.replace(/\D/g, "");
+        if (!digits) {
+          phoneSection.clearError();
+          return;
+        }
+        const phoneError = validatePhoneNumber(digits, currentCountry);
+        if (phoneError) {
+          phoneSection.showError(PHONE_ERRORS[phoneError]?.[lang] ?? phoneError);
+        } else {
+          phoneSection.clearError();
+        }
+      },
+      { signal: controller.signal },
+    );
 
     // --- Handlers ---
 
@@ -261,6 +270,7 @@ export function pushPhoneEdit(nav, options) {
 
     return {
       destroy() {
+        controller.abort();
         for (const c of components) c.destroy();
       },
     };

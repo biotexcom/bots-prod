@@ -166,12 +166,12 @@ body {
   overflow-y: auto;
   overscroll-behavior-y: contain;
   background: var(--ios-page-bg);
-  will-change: transform;
 }
 
 /* Push enter: slide in from right */
 .ios-screen--push-enter {
   transform: translateX(100%);
+  will-change: transform;
 }
 
 .ios-screen--push-enter-active {
@@ -182,6 +182,7 @@ body {
 /* Push exit: current screen shifts left */
 .ios-screen--push-exit {
   transform: translateX(0);
+  will-change: transform;
 }
 
 .ios-screen--push-exit-active {
@@ -192,6 +193,7 @@ body {
 /* Pop exit: top screen slides out to right */
 .ios-screen--pop-exit {
   transform: translateX(0);
+  will-change: transform;
 }
 
 .ios-screen--pop-exit-active {
@@ -202,6 +204,7 @@ body {
 /* Pop enter: underneath screen slides back from left */
 .ios-screen--pop-enter {
   transform: translateX(-30%);
+  will-change: transform;
 }
 
 .ios-screen--pop-enter-active {

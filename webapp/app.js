@@ -29,7 +29,7 @@ function onThemeChanged() {
 }
 if (tg) {
   onThemeChanged();
-  tg.onEvent("themeChanged", onThemeChanged);
+  tg.onEvent("themeChanged", onThemeChanged); // Permanent: page destroyed on Mini App close
 }
 
 // 4. Create nav stack
@@ -39,7 +39,7 @@ navContainer.className = "ios-nav";
 appEl.appendChild(navContainer);
 
 const nav = createNavStack(navContainer);
-enableEdgeSwipe(navContainer, () => nav.pop());
+const _swipe = enableEdgeSwipe(navContainer, () => nav.pop());
 
 // 5. Parse contact_id
 const params = new URLSearchParams(globalThis.location?.search ?? "");
