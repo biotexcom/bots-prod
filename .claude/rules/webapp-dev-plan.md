@@ -103,3 +103,50 @@ Reference skill: `~/.claude/skills/ios-telegram-style/` (read SKILL.md + all ref
 7. **app.js rewrite** — nav stack boot, skeleton → API fetch → mount form, MainButton (hidden until dirty), BackButton via nav stack, haptic integration, theme switching
 8. **Cleanup** — delete old CSS (base/form/phone/skeleton/states.css), old components (field/select-field/phone-list/phone-sheet/toggle-row/skeleton/toast.js), old screens (edit-phones.js). Update index.html, webapp.md rules, edit-form.md spec, PROGRESS.md
 9. **Tests** — nav.js (push/pop/BackButton/scroll), ios-picker.js (selection/auto-pop), phone-edit.js (validate/save/cancel/delete), icons.js (all fields mapped). Existing 121 tests unchanged
+### W6: Styles / iOS visual polish
+Fix CSS deviations from iOS spec found in 9-skill audit (2026-04-06).
+Audit: `memory/project_webapp_audit_results.md`
+1. **Font stack** (#7) — move "Inter" after system-ui (SF Pro on iOS, Inter on desktop)
+2. **Separator opacity** (#8) — 0.12 → 0.29 (iOS native). User previously asked for lighter — DISCUSS before changing
+3. **Input text-align** (#10) — left vs right. User chose left (iOS Contacts style) — may KEEP
+4. **Placeholder opacity** (#11) — 1 → 0.5. User chose opaque "необязательно" — may KEEP
+5. **Chevron size** (#12) — 14x20 vs spec 7x12. User tested multiple sizes — may KEEP at 14x20
+6. **Icon SVG size** (#13) — CSS override 20px vs spec 18px. User chose bigger — may KEEP
+7. **Desktop input font** (#14) — 15px → 16px (iOS zoom prevention)
+8. **Missing CSS tokens** (#27) — add keyboard-easing, keyboard-duration, alert-duration
+9. **font-feature-settings** (#28) — remove Inter-specific cv01-cv04 (useless with system-ui first)
+10. **Footer→header gap** (#29) — add `.ios-section-footer + .ios-section-header` rule
+11. **Badge border-radius** (#32) — 4px → 10px (pill shape per iOS spec)
+### W7: Architecture refactor
+Split large files to stay under 200-line limit.
+1. **edit.js 514→split** (#2) — extract phone badge rendering, picker openers, keyboard/validation wiring
+2. **nav.js 332→split** (#15) — extract enableEdgeSwipe to nav-swipe.js
+3. **app.js 260→split** (#16) — extract mountForm save/button wiring
+4. **phone-edit.js 329→split** (#17) — extract handlers, action button builders
+5. **Delete src/state/** (#26) — empty directory, remove
+### W8: Performance / cleanup
+Fix memory leaks, AbortController, stale imports.
+1. **phone-edit.js AbortController** (#1) — add signal to input + focusout listeners
+2. **phone-manager.js dead typedef** (#3) — define PhoneData inline
+3. **themeChanged offEvent** (#18) — store handler, offEvent in cleanup
+4. **enableEdgeSwipe return** (#19) — store and destroy on cleanup
+5. **AbortSignal.timeout()** (#21) — replace manual setTimeout in api/client.js
+6. **will-change toggle** (#23) — apply only during animation via JS class
+7. **Edge swipe snap-back** (#30) — 350ms → 200ms
+8. **load-error.js AbortController** (#31) — replace { once: true } with signal
+### W9: UX / accessibility
+Fix UX issues, error logging, accessibility.
+1. **success-overlay SVG** (#5) — replace Unicode ✓ with SVG checkmark
+2. **window.onerror** (#6) — add error + unhandledrejection logging
+3. **Dimming overlay** (#9) — re-add with proper animation (was removed due to flash)
+4. **confirm() fallback** (#20) — replace with custom modal or silent delete
+5. **aria-describedby / aria-invalid** (#22) — add to input cells
+6. **weight inputmode** (#24) — decimal → numeric (validation is integer-only)
+### W10: Tests
+Cover 11 untested source files + shared DOM shim.
+1. **Shared DOM shim** (#25) — extract to tests/helpers/dom-shim.js, reuse in all tests
+2. **Component tests** — ios-cell, ios-input-cell, ios-toggle, ios-section, ios-navbar, ios-skeleton, ios-toast
+3. **Screen tests** — edit.js (validate, isDirty, getFormData, blur validation)
+4. **Nav tests** — enableEdgeSwipe (gesture threshold, parallax, snap-back)
+5. **Util tests** — applyPhoneMask, getPhonePlaceholder
+6. **Boot test** — app.js (requires MutationObserver shim)
