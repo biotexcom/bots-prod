@@ -200,7 +200,8 @@ export function pushPhoneEdit(nav, options) {
         title: t("Страна", "Davlat"),
         items: COUNTRY_CODES.map((c) => ({
           value: c.code,
-          label: `${c.flag} ${c.name[lang]} (${c.dial})`,
+          label: `${c.name[lang]} (${c.dial})`,
+          icon: `assets/flags/${c.code.toLowerCase()}.svg`,
         })),
         selected: currentCountry,
         onSelect(value) {

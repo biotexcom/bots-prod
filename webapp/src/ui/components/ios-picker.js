@@ -2,7 +2,7 @@
 import { t } from "../../i18n.js";
 
 /**
- * @typedef {{ value: string, label: string }} PickerItem
+ * @typedef {{ value: string, label: string, icon?: string }} PickerItem
  */
 
 /** Append Heroicons check SVG to an element. */
@@ -88,6 +88,16 @@ export function pushPicker(nav, { title, items, selected, onSelect }) {
       const cell = document.createElement("button");
       cell.className = "ios-cell";
       cell.dataset.value = item.value;
+
+      // Circle flag icon (if provided)
+      if (item.icon) {
+        const img = document.createElement("img");
+        img.src = item.icon;
+        img.width = 22;
+        img.height = 22;
+        img.style.cssText = "border-radius:50%;flex-shrink:0;margin-right:10px";
+        cell.appendChild(img);
+      }
 
       const label = document.createElement("span");
       label.className = "ios-cell__label";
