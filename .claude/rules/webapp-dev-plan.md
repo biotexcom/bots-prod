@@ -50,7 +50,7 @@ These rules apply to ALL webapp projects (call-bot, visa-bot, future apps). Keep
 - **Dev server:** Python `http.server` or Caddy for local dev
 - **Tunnel:** Telegram test environment (HTTP OK) or Cloudflare Tunnel for mobile
 ## 4. Completed phases
-W1–W10: see `webapp/PROGRESS.md` and `git log --oneline`.
+W1–W11: see `webapp/PROGRESS.md` and `git log --oneline`.
 ## 5. Pending phases
 Plans saved to `docs/plans/YYYY-MM-DD-webapp-phaseN-<name>.md`
 #### W11: Frontend error reporting

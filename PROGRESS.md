@@ -1,4 +1,49 @@
 
+## Phase 76a + W11: Webapp Error Reporting (869bcfa..0a31fb4)
+**Date:** 2026-04-06
+**Goal:** Add POST /api/webapp/error endpoint for frontend error reporting to Telegram, plus frontend JS reporter with deduplication.
+### Created Files
+| File | Purpose |
+|------|---------|
+| `call_bot/api/routes/webapp/error.py` | POST /api/webapp/error endpoint. Auth via `get_telegram_user`. Rate limit: 10/min per user via `TTLCache[int, int](maxsize=10_000, ttl=60)`. Logs `logger.error("webapp_error", message=..., stack=..., url=..., user_id=..., contact_id=...)` — TelegramErrorHandler auto-forwards to error topic |
+| `webapp/src/api/error.js` | `reportError(message, stack)` — fire-and-forget POST via `apiCall("/error")`. 5-second dedup (same message), `void apiCall(...).catch()` with `console.warn` in dev mode. Parses `contact_id` from URL params at module load. `_resetForTest()` for test isolation |
+| `tests/call_bot/api/webapp/test_error.py` | 8 tests: valid payload, minimal payload, 401 no auth, 422 missing message, logger.error kwargs, None optional fields, rate limit 10/min, per-user rate limit isolation |
+| `webapp/tests/error-reporter.test.js` | 6 tests: POST payload, null stack, dedup, different messages, no-throw on failure, URL inclusion |
+| `docs/call/system/error-reporting.md` | Business spec: backend TelegramErrorHandler, webapp error endpoint, frontend reporter |
+| `docs/plans/2026-04-06-phase76a-webapp-error-endpoint.md` | Backend implementation plan (3 tasks) |
+| `docs/plans/2026-04-06-webapp-w11-error-reporter.md` | Frontend implementation plan (3 tasks) |
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `call_bot/api/routes/webapp/schemas.py` | Added `ErrorReportRequest(BaseModel)`: `message` (str, max 2000), `stack` (str\|None, max 10000), `url` (str\|None, max 2000), `contact_id` (int\|None) |
+| `call_bot/api/routes/webapp/__init__.py` | Registered `error_router` alongside existing `form_router` |
+| `webapp/app.js` | Replaced console-only error listeners with `reportError()` calls. Extracts `message`/`stack` from `ErrorEvent` and `PromiseRejectionEvent` with null-safe fallbacks |
+| `tests/call_bot/api/webapp/test_schemas.py` | Added `TestErrorReportRequest` class (5 tests) |
+| `.claude/rules/project-structure.md` | Added `error.py` and `test_error.py` to file map |
+| `.claude/rules/handlers.md` | Added item #25 documenting webapp error endpoint |
+| `.claude/rules/webapp.md` | Added `error.js` and `error-reporter.test.js` to project structure |
+| `.claude/rules/development-plan.md` | Split Phase 76a (backend only) from W11 (frontend) |
+| `.claude/rules/webapp-dev-plan.md` | Added W11 phase for frontend error reporting |
+### How It Works
+1. Frontend JS error occurs (uncaught exception or unhandled rejection)
+2. `window.onerror`/`unhandledrejection` listener in `app.js` extracts message + stack
+3. Calls `reportError(message, stack)` from `error.js`
+4. `reportError` checks 5-second dedup (same message → skip), then POSTs to `/api/webapp/error` via `apiCall` (includes `tma` auth header automatically)
+5. Backend validates Telegram initData, checks per-user rate limit (TTLCache, 10/min)
+6. `logger.error("webapp_error", ...)` emits structured log
+7. TelegramErrorHandler (attached to root logger) picks up ERROR level, formats HTML, sends to Telegram error forum topic
+### Key Decisions
+- No service layer — endpoint IS a logger, extracting a service for one `logger.error()` call would be unnecessary abstraction
+- `DishkaRoute` on error router for consistency with form.py, even though no `FromDishka` deps
+- No `ConfigDict(frozen=True)` on `ErrorReportRequest` — Pydantic needs mutation during validation
+- `void apiCall(...).catch()` with `console.warn(IS_DEV)` — fire-and-forget but visible in dev
+- `_rate_limit.clear()` autouse fixture in `TestErrorRateLimit` — prevents test state leakage across non-xdist runs
+### Test Results
+- Python: 8 tests pass (with and without xdist)
+- JS: 6 tests pass (node:test), 315 total webapp tests pass
+- Ruff clean, mypy clean (new files only)
+- Plan: `docs/plans/2026-04-06-phase76a-webapp-error-endpoint.md` + `docs/plans/2026-04-06-webapp-w11-error-reporter.md`
+
 ## Phase 75b: Bot Code Migration to contact_phones + DROP contacts.phone (7a583b0..a2ace38)
 **Date:** 2026-04-04
 **Goal:** Migrate all bot code from `Contact.phone` (single string) to `contact_phones` table (multi-phone), then DROP the `phone` column from `contacts` and `contacts_trash`.

@@ -47,7 +47,7 @@ Read remaining skills one by one. After each — re-check the plan, report issue
 6. `/progress` — update PROGRESS.md
 ## 4. Pending phases
 ### call_bot
-Completed: Phases 17–76. See `git log --oneline` + `docs/plans/` + `PROGRESS.md`.
+Completed: Phases 17–76a. See `git log --oneline` + `docs/plans/` + `PROGRESS.md`.
 #### Phase 76a: Webapp error reporting endpoint
 1. **POST /api/webapp/error endpoint** — `call_bot/api/routes/webapp/error.py`. Accepts `{message: str, stack: str | None, url: str | None, contact_id: int | None}`. Validates Telegram initData auth (same as form). Rate limit: 10 errors/min per user (in-memory TTLCache). `logger.error("webapp_error", message=..., stack=..., user_id=...)` → TelegramErrorHandler sends to error topic automatically
 2. **Register route** — add error router to `webapp/__init__.py`
