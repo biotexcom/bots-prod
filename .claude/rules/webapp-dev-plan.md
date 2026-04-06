@@ -117,13 +117,13 @@ Audit: `memory/project_webapp_audit_results.md`
 9. **font-feature-settings** (#28) — remove Inter-specific cv01-cv04 (useless with system-ui first)
 10. **Footer→header gap** (#29) — add `.ios-section-footer + .ios-section-header` rule
 11. **Badge border-radius** (#32) — 4px → 10px (pill shape per iOS spec)
-### W7: Architecture refactor
+### W7: Architecture refactor ✅ (59b93cb)
 Split large files to stay under 200-line limit.
-1. **edit.js 514→split** (#2) — extract phone badge rendering, picker openers, keyboard/validation wiring
-2. **nav.js 332→split** (#15) — extract enableEdgeSwipe to nav-swipe.js
-3. **app.js 260→split** (#16) — extract mountForm save/button wiring
-4. **phone-edit.js 329→split** (#17) — extract handlers, action button builders
-5. **Delete src/state/** (#26) — empty directory, remove
+1. ✅ **edit.js 514→268** — extracted edit-badges.js, edit-pickers.js, edit-phones.js, edit-events.js
+2. ✅ **nav.js 332→186** — extracted enableEdgeSwipe to nav-swipe.js
+3. ✅ **app.js 260→111** — extracted mountForm to mount-form.js
+4. ✅ **phone-edit.js 329→268** — extracted phone-edit-actions.js, phone-edit-messaging.js
+5. ✅ **Deleted src/state/** — empty directory removed
 ### W8: Performance / cleanup
 Fix memory leaks, AbortController, stale imports.
 1. **phone-edit.js AbortController** (#1) — add signal to input + focusout listeners

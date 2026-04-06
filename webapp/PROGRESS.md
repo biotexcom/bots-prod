@@ -216,3 +216,32 @@
 - Biome: 2 intentional CSS !important warnings
 ### Commits
 - ef2052a..0d98312 (20+ commits)
+
+## W7: Architecture Refactor (2026-04-06)
+**Goal:** Split large files to stay under 200-line limit. Pure refactor — no behavior changes, all 173 tests pass.
+### Created Files
+| File | Purpose |
+|------|---------|
+| `src/nav-swipe.js` (150 lines) | `enableEdgeSwipe(container, onPop)` — iOS edge swipe back gesture. Extracted from nav.js with its own `DURATION`, `EDGE_ZONE`, `SWIPE_THRESHOLD` constants. Touch handlers: start (20px zone), move (parallax + finger tracking), end (35% threshold → complete or snap-back). |
+| `src/mount-form.js` (159 lines) | `mountForm(deps, data)` — wires edit screen with MainButton/BackButton/save flow. Receives `{ tg, nav, navContainer, contactId }` deps object. Contains: phone tap/add handlers, MainButton dirty tracking, BackButton root-close via MutationObserver, save flow (disable → API → success overlay or error toast). |
+| `src/ui/screens/edit-badges.js` (59 lines) | `createPhoneBadges(phone)` — creates star/Telegram/WhatsApp SVG badge container. Returns HTMLElement with badges or null if none. |
+| `src/ui/screens/edit-pickers.js` (105 lines) | `displayCity(value)`, `displayBloodType(value)` — i18n display helpers. `createPickerOpeners(nav, currentValues, cells)` — returns 4 picker opener functions that push drill-down lists and update cell values on selection. |
+| `src/ui/screens/edit-phones.js` (102 lines) | `createPhoneSection(phones, callbacks, signal)` — creates phone section with rows, badges, footer (count + add link), `rerenderPhones()`, and `destroyPhoneCells()`. |
+| `src/ui/screens/edit-events.js` (89 lines) | `wireFormEvents(container, textFields, section1, signal)` — 4 delegated event handlers: focusin (keyboard scroll), keydown (enterkeyhint next), focusout (blur validation), input (error clear + character filtering). |
+| `src/ui/screens/phone-edit-actions.js` (47 lines) | `createActionButtons(opts, components)` — Make Primary (tint) + Delete (destructive) section buttons with disabled styling (opacity 0.3 + pointer-events none). |
+| `src/ui/screens/phone-edit-messaging.js` (67 lines) | `createMessagingSection(opts, components)` — Telegram toggle + username input (@ prefix) + WhatsApp toggle. Initial visibility based on Telegram state. |
+### Changed Files
+| File | Before → After | What changed |
+|------|----------------|-------------|
+| `app.js` | 260 → 111 | Extracted `mountForm` to `mount-form.js`. Split imports: `enableEdgeSwipe` from `nav-swipe.js`. Removed 7 imports only used by mountForm. Call sites pass deps object. |
+| `src/nav.js` | 332 → 186 | Removed `enableEdgeSwipe()` function and `EDGE_ZONE`/`SWIPE_THRESHOLD` constants. Only `createNavStack` remains. |
+| `src/ui/screens/edit.js` | 514 → 268 | Imports from 4 new modules. Badge SVG replaced with `createPhoneBadges()`. Pickers delegated to `createPickerOpeners()`. Phone section delegated to `createPhoneSection()`. Events delegated to `wireFormEvents()`. |
+| `src/ui/screens/phone-edit.js` | 329 → 268 | Messaging section delegated to `createMessagingSection()`. Action buttons delegated to `createActionButtons()`. |
+| `css/ios.css` | — | Biome formatting: removed 2 extra blank lines. |
+| `.claude/rules/webapp.md` | — | Updated project structure with all new files and descriptions. |
+### Deleted
+- `src/state/` — empty directory removed.
+### Test Results
+- 173 tests passing (unchanged)
+- Biome clean (2 pre-existing CSS !important warnings)
+- Commit: 59b93cb
