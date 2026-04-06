@@ -688,6 +688,24 @@ class TestFormatCardTextShowEdit:
         assert flags.show_edit is True
         assert flags.show_call is True
 
+    def test_done_disposition_not_answered_no_edit(self) -> None:
+        """DONE + disposition selected + answered=False → no edit."""
+        contact = _make_contact(name="Test")
+        state = ContactState(
+            result=CallResult.ANSWER,
+            seconds_talk=10,
+            cause=16,
+            answered=False,
+        )
+        _, flags = format_card_text(
+            contact,
+            state,
+            Disposition.NOT_TALKED,
+            phones=_make_phones(),
+        )
+        assert flags.show_edit is False
+        assert flags.show_call is True
+
     def test_done_answer_nonretryable_disposition_shows_edit(self) -> None:
         """DONE (ANSWER) + non-retryable disposition → show_edit=True, no call."""
         contact = _make_contact(name="Test")
@@ -757,6 +775,16 @@ class TestBuildCardKeyboardEdit:
         """show_edit=True but no webapp_url → no ✏️ button."""
         flags = CardFlags(show_edit=True)
         kb = build_card_keyboard(42, flags, webapp_url="")
+        for row in kb.inline_keyboard:
+            for btn in row:
+                assert btn.web_app is None
+
+    def test_no_edit_when_show_edit_false(self) -> None:
+        """show_edit=False + webapp_url set → no ✏️ button."""
+        flags = CardFlags(show_call=True, show_edit=False)
+        kb = build_card_keyboard(
+            42, flags, webapp_url="https://example.com/webapp",
+        )
         for row in kb.inline_keyboard:
             for btn in row:
                 assert btn.web_app is None
