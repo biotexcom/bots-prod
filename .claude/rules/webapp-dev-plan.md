@@ -134,14 +134,14 @@ Fix memory leaks, AbortController, stale imports.
 6. ✅ **will-change** — moved to animation classes only (GPU savings)
 7. ✅ **Edge swipe snap-back** — 350ms → 200ms
 8. ✅ **load-error.js AbortController** — signal on retry listener, abort in destroy
-### W9: UX / accessibility
+### W9: UX / accessibility ✅ (43a3ed1)
 Fix UX issues, error logging, accessibility.
-1. **success-overlay SVG** (#5) — replace Unicode ✓ with SVG checkmark
-2. **window.onerror** (#6) — add error + unhandledrejection logging
-3. **Dimming overlay** (#9) — re-add with proper animation (was removed due to flash)
-4. **confirm() fallback** (#20) — replace with custom modal or silent delete
-5. **aria-describedby / aria-invalid** (#22) — add to input cells
-6. **weight inputmode** (#24) — decimal → numeric (validation is integer-only)
+1. ✅ **success-overlay SVG** — SVG path replaces Unicode ✓, CSS stroke applies
+2. ✅ **window.onerror** — error + unhandledrejection → console.error with [webapp] prefix
+3. ⏭️ **Dimming overlay** (#9) — SKIPPED: removed by design decision (docs/webapp/design-decisions.md)
+4. ✅ **confirm() fallback** — silent delete on localhost/old SDK (no blocking dialog)
+5. ✅ **aria-describedby / aria-invalid** — on all text inputs, linked to section error
+6. ✅ **weight inputmode** — decimal → numeric
 ### W10: Tests
 Cover 11 untested source files + shared DOM shim.
 1. **Shared DOM shim** (#25) — extract to tests/helpers/dom-shim.js, reuse in all tests

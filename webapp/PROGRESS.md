@@ -264,3 +264,19 @@
 - 175 tests passing (173 → 175, +2 API client tests)
 - Biome clean (2 pre-existing CSS !important warnings)
 - Commit: 49dbf91
+
+## W9: UX / Accessibility (2026-04-06)
+**Goal:** Fix visible UX bugs and add accessibility attributes.
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `src/ui/screens/success-overlay.js` | Replaced Unicode `\u2713` with SVG `<path d="M5 13l4 4L19 7">`. CSS (`stroke:#fff, fill:none, stroke-width:3`) now applies — white checkmark on green circle renders correctly. |
+| `app.js` | Added `window.addEventListener("error")` and `unhandledrejection` at top of file. Logs to console.error with `[webapp]` prefix — visible in remote DevTools. |
+| `src/ui/screens/phone-edit.js` | Removed blocking `confirm()` fallback in `onDeletePhone`. On localhost / old SDK, delete executes immediately (user already tapped red Delete button). |
+| `src/ui/components/ios-input-cell.js` | Added `aria-invalid="false"` initial attribute on all input elements. |
+| `src/ui/screens/edit-events.js` | In focusout handler: `input.setAttribute("aria-invalid", ...)` toggles on validation. In input handler: resets to `"false"` when error clears. |
+| `src/ui/screens/edit.js` | Set `section1.error.id = "section1-error"`. All 4 text inputs get `aria-describedby="section1-error"` — screen readers link to section error element. Weight inputmode changed from `"decimal"` to `"numeric"`. |
+| `tests/success-overlay.test.js` | Updated: added `createElementNS`/`setAttribute`/`getAttribute` to DOM shim. Asserts SVG child instead of textContent. |
+### Test Results
+- 175 tests passing (unchanged)
+- Commit: 43a3ed1
