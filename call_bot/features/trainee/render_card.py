@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 import structlog
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError, TelegramBadRequest, TelegramNotFound
-from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 
 from call_bot.features.trainee.callbacks import TraineeAction
 from call_bot.features.trainee.templates import (
@@ -93,6 +93,7 @@ def format_card_text(
                 selected_disposition=f"{header_choice}\n{DispositionTemplates.selected_text(disposition)}",
                 show_back=True,
                 show_call=disposition in _CALL_AFTER_DISPOSITIONS,
+                show_edit=call_state.answered,
             )
 
         # Non-system result, no disposition yet -> show disposition buttons
@@ -132,41 +133,55 @@ def format_card_text(
             is_calling=True,
             show_back=False,
             calling_text=ContactCardTemplates.call_in_progress(),
+            show_edit=call_state.answered,
         )
 
     # INITIAL state -- show call button
     return card_text, CardFlags(show_call=True)
 
 
-def build_card_keyboard(contact_id: int, flags: CardFlags) -> InlineKeyboardMarkup:
+def build_card_keyboard(
+    contact_id: int,
+    flags: CardFlags,
+    webapp_url: str = "",
+) -> InlineKeyboardMarkup:
     """Build inline keyboard for contact card based on flags."""
     if flags.show_disposition and flags.disposition_type:
         return build_disposition_keyboard(contact_id, flags.disposition_type)
 
     rows: list[list[InlineKeyboardButton]] = []
 
+    # Row 1: action buttons (call/refresh + edit in same row)
+    row1: list[InlineKeyboardButton] = []
     if flags.show_call:
-        rows.append(
-            [
-                InlineKeyboardButton(
-                    text=ContactCardTemplates.btn_call(),
-                    callback_data=TraineeAction(
-                        action="call", contact_id=contact_id
-                    ).pack(),
-                )
-            ]
+        row1.append(
+            InlineKeyboardButton(
+                text=ContactCardTemplates.btn_call(),
+                callback_data=TraineeAction(
+                    action="call", contact_id=contact_id
+                ).pack(),
+            )
         )
     if flags.is_calling:
-        rows.append(
-            [
-                InlineKeyboardButton(
-                    text=ContactCardTemplates.btn_refresh(),
-                    callback_data=TraineeAction(
-                        action="refresh", contact_id=contact_id
-                    ).pack(),
-                )
-            ]
+        row1.append(
+            InlineKeyboardButton(
+                text=ContactCardTemplates.btn_refresh(),
+                callback_data=TraineeAction(
+                    action="refresh", contact_id=contact_id
+                ).pack(),
+            )
         )
+    if flags.show_edit and webapp_url:
+        row1.append(
+            InlineKeyboardButton(
+                text=ContactCardTemplates.btn_edit(),
+                web_app=WebAppInfo(url=f"{webapp_url}/?contact_id={contact_id}"),
+            )
+        )
+    if row1:
+        rows.append(row1)
+
+    # Row 2: back
     if flags.show_back:
         rows.append(
             [
@@ -264,6 +279,8 @@ async def render_card(
     telegram_id: int,
     data: CardData,
     session: RedisTraineeSession,
+    *,
+    webapp_url: str = "",
 ) -> None:
     """Render contact card. Requires pre-fetched CardData."""
     if data.msg_id is None:
@@ -283,5 +300,5 @@ async def render_card(
         parts.append(flags.selected_disposition)
     full_text = "\n\n".join(parts)
 
-    kb = build_card_keyboard(data.contact.id, flags)
+    kb = build_card_keyboard(data.contact.id, flags, webapp_url=webapp_url)
     await _edit_or_send(bot, telegram_id, data.msg_id, full_text, kb, session)
