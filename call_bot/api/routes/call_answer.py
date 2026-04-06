@@ -56,7 +56,7 @@ async def handle_call_answer(
             telegram_id=telegram_id,
             contact_id=contact_id,
         )
-        return Response(status_code=200)
+        return Response(status_code=500)
 
     # Re-render card with edit button (best-effort, with timeout)
     try:
@@ -76,9 +76,9 @@ async def handle_call_answer(
             contact_id=contact_id,
             telegram_id=telegram_id,
         )
-    except* (ConnectionError, TimeoutError):
+    except* (ConnectionError, TimeoutError, asyncio.TimeoutError):
         logger.exception("call_answer_render_failed", telegram_id=telegram_id)
     except* Exception:
-        logger.exception("call_answer_render_unexpected", telegram_id=telegram_id)
+        logger.exception("call_answer_render_failed", telegram_id=telegram_id)
 
     return Response(status_code=200)

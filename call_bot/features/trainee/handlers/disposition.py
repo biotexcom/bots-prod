@@ -24,6 +24,7 @@ from call_bot.services.protocols import (
     DispositionReporter,
 )
 from libs.common.schedule_delete import schedule_delete
+from libs.config import Settings
 
 logger = structlog.get_logger(__name__)
 
@@ -41,6 +42,7 @@ def create_disposition_router() -> Router:
         sheets_reporter: FromDishka[DispositionReporter],
         card_fetcher: FromDishka[CardDataFetcher],
         trainee_session: FromDishka[RedisTraineeSession],
+        settings: FromDishka[Settings],
     ) -> None:
         """Handle disposition button click."""
         assert callback.bot is not None
@@ -104,7 +106,10 @@ def create_disposition_router() -> Router:
         patched_contact = replace(data.contact, disposition=disposition)
         fresh_data = replace(data, contact=patched_contact)
 
-        await render_card(callback.bot, telegram_id, fresh_data, trainee_session)
+        await render_card(
+            callback.bot, telegram_id, fresh_data, trainee_session,
+            webapp_url=settings.call.webapp_url,
+        )
         await callback.answer()
 
     return router

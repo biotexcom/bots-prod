@@ -63,7 +63,7 @@ async def handle_webhook(
             settings=settings,
         )
 
-    # Lifecycle events (CALL_START, CALL_TRANSFER, CALL_ANSWER, etc.)
+    # Lifecycle events (CALL_START, CALL_TRANSFER, etc.)
     # Log full payload for observability — no business logic
     logger.info(
         "webhook_lifecycle",

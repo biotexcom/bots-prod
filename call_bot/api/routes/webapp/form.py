@@ -125,7 +125,7 @@ async def _try_rerender_card(
             telegram_id=telegram_id,
             contact_id=contact_id,
         )
-    except* (ConnectionError, TimeoutError):
+    except* (ConnectionError, TimeoutError, asyncio.TimeoutError):
         logger.exception(
             "form_rerender_failed",
             telegram_id=telegram_id,
@@ -133,7 +133,7 @@ async def _try_rerender_card(
         )
     except* Exception:
         logger.exception(
-            "form_rerender_unexpected",
+            "form_rerender_failed",
             telegram_id=telegram_id,
             contact_id=contact_id,
         )

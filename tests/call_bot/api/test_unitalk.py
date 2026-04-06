@@ -836,8 +836,8 @@ class TestCallAnswerProcessing:
             )
             assert resp.status_code == 200
 
-    def test_returns_200_on_store_error(self) -> None:
-        """Redis down on set_answered: still return 200 (best-effort)."""
+    def test_returns_500_on_store_error(self) -> None:
+        """Redis down on set_answered → 500 for Unitalk retry."""
         cs = AsyncMock()
         cs.set_answered.side_effect = ConnectionError("Redis down")
         app = _make_app(call_state=cs)
@@ -847,5 +847,5 @@ class TestCallAnswerProcessing:
                 json=CALL_ANSWER_PAYLOAD,
                 headers={"X-Webhook-Secret": SECRET},
             )
-            assert resp.status_code == 200
+            assert resp.status_code == 500
             cs.set_answered.assert_awaited_once()

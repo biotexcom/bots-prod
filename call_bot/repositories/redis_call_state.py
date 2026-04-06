@@ -127,6 +127,7 @@ class RedisCallState:
             "before_call_error": existing.get("before_call_error"),
             "lang": existing.get("lang", "ru"),
             "cause": cause,
+            "answered": existing.get("answered", False),
         }
         await self._save_raw(telegram_id, contact_id, data, clear_flag=True)
         logger.info(
@@ -153,6 +154,7 @@ class RedisCallState:
             "seconds_talk": 0,
             "before_call_error": error.value,
             "lang": existing.get("lang", "ru"),
+            "answered": existing.get("answered", False),
         }
         await self._save_raw(telegram_id, contact_id, data, clear_flag=True)
         logger.info(
