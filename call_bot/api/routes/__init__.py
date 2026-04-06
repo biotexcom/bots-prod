@@ -7,6 +7,7 @@ from aiogram import Bot
 from dishka.integrations.fastapi import DishkaRoute, FromDishka
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
+from call_bot.api.routes.call_answer import handle_call_answer
 from call_bot.api.routes.call_end import handle_call_end
 from call_bot.models.unitalk import CallEndPayload
 from call_bot.repositories.protocols import ContactCallMarker
@@ -36,9 +37,20 @@ async def handle_webhook(
     card_fetcher: FromDishka[CardDataFetcher],
     bot: FromDishka[Bot],
     call_marker: FromDishka[ContactCallMarker],
+    settings: FromDishka[Settings],
 ) -> Response:
     """Dispatch Unitalk webhook by event type."""
     logger.info("webhook_received", webhook_event=payload.event)
+
+    if payload.event == "CALL_ANSWER":
+        return await handle_call_answer(
+            payload,
+            call_state=call_state,
+            session=session,
+            card_fetcher=card_fetcher,
+            bot=bot,
+            settings=settings,
+        )
 
     if payload.event == "CALL_END":
         return await handle_call_end(
@@ -48,6 +60,7 @@ async def handle_webhook(
             card_fetcher=card_fetcher,
             bot=bot,
             call_marker=call_marker,
+            settings=settings,
         )
 
     # Lifecycle events (CALL_START, CALL_TRANSFER, CALL_ANSWER, etc.)
