@@ -1,6 +1,7 @@
 // @ts-check
 
 import { ApiError } from "./src/api/client.js";
+import { reportError } from "./src/api/error.js";
 import { getForm } from "./src/api/form.js";
 import { IS_DEV } from "./src/config.js";
 import { initLang } from "./src/i18n.js";
@@ -11,12 +12,20 @@ import { enableEdgeSwipe } from "./src/nav-swipe.js";
 import { createSkeleton } from "./src/ui/components/ios-skeleton.js";
 import { createLoadError } from "./src/ui/screens/load-error.js";
 
-// 0. Global error logging
+// 0. Global error reporting
 window.addEventListener("error", (e) => {
-  console.error("[webapp] Uncaught error:", e.error ?? e.message);
+  const err = e.error;
+  const message = err?.message ?? e.message ?? "Unknown error";
+  const stack = err?.stack ?? null;
+  console.error("[webapp] Uncaught error:", message);
+  reportError(message, stack);
 });
 window.addEventListener("unhandledrejection", (e) => {
-  console.error("[webapp] Unhandled rejection:", e.reason);
+  const reason = e.reason;
+  const message = reason?.message ?? String(reason);
+  const stack = reason?.stack ?? null;
+  console.error("[webapp] Unhandled rejection:", message);
+  reportError(message, stack);
 });
 
 const tg = globalThis.Telegram?.WebApp;
