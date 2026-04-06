@@ -413,7 +413,8 @@ export function createEditScreen(data, options) {
       if (!field) return;
       const errorKey = validateField(input.name, input.value);
       if (errorKey) {
-        section1.showError(ERRORS[errorKey]?.[getLang()] ?? errorKey);
+        const fieldLabel = LABELS[input.name]?.[getLang()] ?? input.name;
+        section1.showError(`${fieldLabel}: ${ERRORS[errorKey]?.[getLang()] ?? errorKey}`);
       } else {
         section1.clearError();
       }
@@ -421,12 +422,25 @@ export function createEditScreen(data, options) {
     { signal: controller.signal },
   );
 
-  // Clear section error on input
+  // Clear section error on input + filter input characters
   container.addEventListener(
     "input",
     (e) => {
       const input = /** @type {HTMLInputElement} */ (e.target);
       if (!textFields[input.name]) return;
+
+      // Filter: numeric fields — digits only
+      if (input.name === "age" || input.name === "height" || input.name === "weight") {
+        const cleaned = input.value.replace(/[^\d.]/g, "");
+        if (cleaned !== input.value) input.value = cleaned;
+      }
+
+      // Filter: name — letters and spaces only
+      if (input.name === "name") {
+        const cleaned = input.value.replace(/[^a-zA-Zа-яёА-ЯЁ\s]/g, "");
+        if (cleaned !== input.value) input.value = cleaned;
+      }
+
       if (!validateField(input.name, input.value)) {
         section1.clearError();
       }

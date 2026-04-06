@@ -35,7 +35,7 @@ export function t(ru, uz) {
 /** Field labels. */
 export const LABELS = {
   name: { ru: "Имя", uz: "Ism" },
-  city: { ru: "Город", uz: "Shahar" },
+  city: { ru: "Область", uz: "Viloyat" },
   age: { ru: "Возраст", uz: "Yosh" },
   height: { ru: "Рост", uz: "Bo'y" },
   weight: { ru: "Вес", uz: "Vazn" },
