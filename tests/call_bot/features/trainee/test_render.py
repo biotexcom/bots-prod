@@ -18,6 +18,7 @@ from call_bot.features.trainee.render_card import (
     build_card_keyboard,
     format_card_text,
 )
+from call_bot.features.trainee.templates.contact_card import ContactCardTemplates
 from call_bot.models.call_state import ContactState
 from call_bot.models.contact import Contact
 from call_bot.models.contact_phone import ContactPhone
@@ -600,3 +601,36 @@ class TestCallButtonAfterDisposition:
         _, flags = format_card_text(contact, state, disposition=disposition)
         assert flags.show_call is expect_call
         assert flags.show_back is True
+
+
+# --- CardFlags.show_edit ---
+
+
+class TestCardFlagsShowEdit:
+    def test_default_false(self) -> None:
+        flags = CardFlags()
+        assert flags.show_edit is False
+
+    def test_explicit_true(self) -> None:
+        flags = CardFlags(show_edit=True)
+        assert flags.show_edit is True
+
+
+# --- ContactCardTemplates.btn_edit ---
+
+
+class TestBtnEditTemplate:
+    def test_btn_edit_russian(self) -> None:
+        from libs.i18n import _lang_var
+
+        _lang_var.set("ru")
+        text = ContactCardTemplates.btn_edit()
+        assert "Изменить" in text
+        assert "✏️" in text
+
+    def test_btn_edit_uzbek(self) -> None:
+        from libs.i18n import _lang_var
+
+        _lang_var.set("uz")
+        text = ContactCardTemplates.btn_edit()
+        assert "O'zgartirish" in text

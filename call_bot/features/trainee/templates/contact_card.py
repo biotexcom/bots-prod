@@ -206,6 +206,10 @@ class ContactCardTemplates:
         return _t(ru="🔄 Обновить", uz="🔄 Yangilash")
 
     @staticmethod
+    def btn_edit() -> str:
+        return _t(ru="✏️ Изменить", uz="✏️ O'zgartirish")
+
+    @staticmethod
     def refresh_too_early() -> str:
         return _t(
             ru="📞 Подождите, звонок ещё идёт",

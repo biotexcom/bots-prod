@@ -19,6 +19,7 @@ class CardFlags:
     show_disposition: bool = False
     disposition_type: Literal["answer", "not_reached"] | None = None
     selected_disposition: str | None = None
+    show_edit: bool = False
 
 
 @dataclass(frozen=True, slots=True)
