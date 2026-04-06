@@ -57,6 +57,18 @@ Webhook пришёл, результат записан. Кнопки опред
 [🔄 Обновить]
 ```
 
+### 3a. CALLING + ANSWERED — `state.started_at is not None and state.answered`
+Человек поднял трубку (CALL_ANSWER webhook). Кнопка ✏️ открывает Mini App для редактирования.
+```
+📋 Карточка контакта
+📞 +998901234567
+👤 Мария Иванова
+
+📞 Звонок идёт... Ожидайте ответа
+
+[🔄 Обновить] [✏️ Изменить]
+```
+
 ### 4. INITIAL — ничего не задано
 Контакт ещё не обзванивался.
 ```
@@ -77,6 +89,8 @@ Webhook пришёл, результат записан. Кнопки опред
 | ERROR (WRONG_PHONE) | `False` | `True` | ◀️ К списку | `before_call_error == WRONG_PHONE` |
 | ERROR (SIP_NOT_FOUND, SIP_BUSY, API_DOWN) | `True` | `True` | 📞 + ◀️ | Можно перезвонить после устранения |
 | CALLING | `False` | `False` | 🔄 Обновить | `is_calling=True` → кнопка refresh |
+| CALLING + ANSWERED | `False` | `False` | 🔄 + ✏️ | `is_calling=True, show_edit=True` → refresh + WebAppInfo |
+| DONE (ANSWER) + disposition | varies | `True` | 📞/◀️ + ✏️ | `show_edit=call_state.answered` |
 | INITIAL | `True` | `True` | 📞 + ◀️ | Default → `show_call = True` |
 
 ## Кнопка 📞 после disposition
@@ -143,6 +157,28 @@ unitalk.py:handle_call_end()
   → state == "BUSYOUT" → logger.warning("unitalk_busyout") — НЕ mark_called
   → (state, cause) in {(FAIL,1),(FAIL,41)} → logger.error("dead_number_detected")
   → card_fetcher.get_card_data() → render_card() → DONE
+```
+
+### Webhook CALL_ANSWER пришёл
+```
+call_answer.py:handle_call_answer()
+  → parse meta → contact_id, telegram_id
+  → call_state.set_answered() → записать в Redis
+  → card_fetcher.get_card_data() → render_card() → CALLING+ANSWERED (✏️ кнопка)
+```
+
+### Mini App flow (✏️ Изменить)
+```
+1. CALL_ANSWER → ✏️ кнопка (WebAppInfo) в карточке
+2. Менеджер нажимает ✏️ → Mini App открывается
+3. Редактирует данные → "Сохранить" → PUT /api/webapp/form/{id}
+4. API сохраняет + перерисовывает карточку
+5. Mini App закрывается → менеджер видит обновлённую карточку
+
+Если CALL_END пришёл пока Mini App открыта:
+- Webhook перерисовывает карточку (disposition кнопки)
+- PUT re-render показывает обновлённые данные + disposition
+- Оба рендера безопасны — _edit_or_send graceful
 ```
 
 ### Нажала "🔄 Обновить"

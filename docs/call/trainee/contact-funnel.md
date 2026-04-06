@@ -32,6 +32,9 @@ contact-funnel: бизнес-правила **после** `called` — disposit
 
 ---
 
+## ✏️ Изменить — кнопка редактирования (Mini App)
+Появляется когда `call_state.answered=True`. Скрыта пока disposition кнопки показаны, снова видна после выбора. Во всех ANSWER disposition состояниях: рядом с 📞 (retryable) или одна (non-retryable).
+
 ## Кнопки после дозвона (ANSWER, seconds_talk > 0) — 6 штук
 
 | Кнопка | Иконка | Disposition | Действие |
