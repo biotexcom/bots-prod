@@ -178,3 +178,41 @@
 - Biome: 2 intentional CSS `!important` warnings (reduced-motion override)
 - Design spec: docs/plans/2026-04-05-webapp-ios-redesign-design.md
 - Commit: ef2052a
+
+## W5 Polish + Audit (2026-04-06)
+**Goal:** Visual polish to match iOS Contacts + full 9-skill audit + bot fixes.
+### Visual Polish
+- Navbar on main screen (title + Save) and picker screens (Back + title)
+- Section spacing fixed (appendTo instead of wrapper div)
+- Input text left-aligned with fixed 115px label (iOS Contacts style)
+- Icons removed from input cells, kept on pickers/phones
+- Placeholder "необязательно" on empty fields
+- T/W badges: standalone SVG icons (Telegram blue, WhatsApp green)
+- Star: Phosphor Fill SVG gold, no emoji
+- All field icons: Phosphor Fill (solid white on colored squares)
+- Circle flag SVGs for country picker (7 countries)
+- Phone format by country mask (90 123-45-67)
+- Toggle: no squeeze, click only on toggle itself, CSS calc sizing
+- Action buttons (Make Primary / Delete): always visible, disabled by state
+- Phone input: blur validation, auto-format mask, "обязательно" placeholder
+- Username: @ prefix + placeholder, value preserved on toggle off
+- Input filtering: name letters only, numeric fields digits only
+- Error messages with field name prefix
+- Город → Область label
+- Desktop: comprehensive media query (gap, padding, toggle, radius, font 16px)
+- Chevron: Heroicons SVG 14x20, stroke-width 2.5
+- Separators: lighter (opacity 0.12)
+- Dimming overlay removed (was causing flash)
+### Bot Fixes
+- Server-side guard on new_batch: blocks if not all contacts processed
+- _edit_or_send: delete + resend on "message is not modified" (was silent return)
+### 9-Skill Audit
+- 32 issues found: 6 critical, 8 high, 11 medium, 7 low
+- W6 (styles) partially done: font 16px, footer-header gap, removed font-feature-settings
+- W7-W10 phases planned in webapp-dev-plan.md
+- Design decisions documented in docs/webapp/design-decisions.md
+### Test Results
+- 173 tests passing
+- Biome: 2 intentional CSS !important warnings
+### Commits
+- ef2052a..0d98312 (20+ commits)
