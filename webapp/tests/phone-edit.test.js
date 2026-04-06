@@ -277,7 +277,7 @@ describe("pushPhoneEdit edit mode", () => {
     assert.ok(destructiveLabels.length > 0, "Should have Delete button with destructive class");
   });
 
-  it("hides Make Primary and Delete when flags are false", () => {
+  it("disables Make Primary and Delete when flags are false", () => {
     pushPhoneEdit(nav, {
       phone,
       mode: "edit",
@@ -288,8 +288,11 @@ describe("pushPhoneEdit edit mode", () => {
 
     const tintLabels = findAllByClass(lastScreenEl, "ios-cell__label--tint");
     const destructiveLabels = findAllByClass(lastScreenEl, "ios-cell__label--destructive");
-    assert.equal(tintLabels.length, 0, "Should not have Make Primary button");
-    assert.equal(destructiveLabels.length, 0, "Should not have Delete button");
+    assert.equal(tintLabels.length, 1, "Make Primary button should be visible");
+    assert.equal(destructiveLabels.length, 1, "Delete button should be visible");
+    // Both disabled (opacity 0.3, pointerEvents none)
+    assert.equal(tintLabels[0]._parent.style.opacity, "0.3");
+    assert.equal(destructiveLabels[0]._parent.style.opacity, "0.3");
   });
 
   it("renders title for edit mode", () => {

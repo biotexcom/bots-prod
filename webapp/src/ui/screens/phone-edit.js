@@ -143,45 +143,53 @@ export function pushPhoneEdit(nav, options) {
     messagingSection.section.appendChild(usernameInput.el);
     messagingSection.section.appendChild(whatsappToggle.el);
 
-    // --- Section: Actions (edit mode only) ---
-    /** @type {ReturnType<typeof createSection> | null} */
-    let actionsSection = null;
+    // --- Action buttons (edit mode only, always visible, disabled by state) ---
+    /** @type {HTMLElement | null} */
+    let primarySection = null;
+    /** @type {HTMLElement | null} */
+    let deleteSection = null;
+
     if (mode === "edit") {
-      actionsSection = createSection("");
-      components.push(actionsSection);
-      actionsSection.header.style.display = "none";
-
-      if (canMakePrimary) {
-        const primaryCell = createCell({
-          label: t("Сделать основным", "Asosiy qilish"),
-          variant: "centered",
-          onClick: onMakePrimary,
-        });
-        primaryCell.el.querySelector(".ios-cell__label")?.classList.add("ios-cell__label--tint");
-        components.push(primaryCell);
-        actionsSection.section.appendChild(primaryCell.el);
+      // "Make Primary" button — disabled when already primary
+      const primaryBtn = document.createElement("div");
+      primaryBtn.className = "ios-section";
+      const primaryCell = createCell({
+        label: t("Сделать основным", "Asosiy qilish"),
+        variant: "centered",
+        onClick: canMakePrimary ? onMakePrimary : undefined,
+      });
+      primaryCell.el.querySelector(".ios-cell__label")?.classList.add("ios-cell__label--tint");
+      if (!canMakePrimary) {
+        primaryCell.el.style.opacity = "0.3";
+        primaryCell.el.style.pointerEvents = "none";
       }
+      components.push(primaryCell);
+      primaryBtn.appendChild(primaryCell.el);
+      primarySection = primaryBtn;
 
-      if (canDelete) {
-        const deleteCell = createCell({
-          label: t("Удалить телефон", "Telefonni o'chirish"),
-          variant: "centered",
-          onClick: onDeletePhone,
-        });
-        deleteCell.el
-          .querySelector(".ios-cell__label")
-          ?.classList.add("ios-cell__label--destructive");
-        components.push(deleteCell);
-        actionsSection.section.appendChild(deleteCell.el);
+      // "Delete" button — disabled when primary OR only phone
+      const deleteBtn = document.createElement("div");
+      deleteBtn.className = "ios-section";
+      const deleteCell = createCell({
+        label: t("Удалить телефон", "Telefonni o'chirish"),
+        variant: "centered",
+        onClick: canDelete ? onDeletePhone : undefined,
+      });
+      deleteCell.el.querySelector(".ios-cell__label")?.classList.add("ios-cell__label--destructive");
+      if (!canDelete) {
+        deleteCell.el.style.opacity = "0.3";
+        deleteCell.el.style.pointerEvents = "none";
       }
+      components.push(deleteCell);
+      deleteBtn.appendChild(deleteCell.el);
+      deleteSection = deleteBtn;
     }
 
     // Assemble
     phoneSection.appendTo(scroll);
     messagingSection.appendTo(scroll);
-    if (actionsSection) {
-      actionsSection.appendTo(scroll);
-    }
+    if (primarySection) scroll.appendChild(primarySection);
+    if (deleteSection) scroll.appendChild(deleteSection);
     screenEl.appendChild(scroll);
 
     // --- Handlers ---

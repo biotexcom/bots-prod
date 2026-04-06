@@ -561,15 +561,6 @@ body {
   transform: translateX(calc(var(--ios-toggle-width) - var(--ios-toggle-height)));
 }
 
-/* Squeeze effect on press — knob stretches wider with pill shape */
-.ios-toggle__track:active::after {
-  width: calc(var(--ios-toggle-height) + 2px);
-}
-
-.ios-toggle__input:checked + .ios-toggle__track:active::after {
-  width: calc(var(--ios-toggle-height) + 2px);
-  transform: translateX(calc(var(--ios-toggle-width) - var(--ios-toggle-height) - 6px));
-}
 
 /* ==========================================================================
    13. Navbar
