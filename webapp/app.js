@@ -11,6 +11,14 @@ import { enableEdgeSwipe } from "./src/nav-swipe.js";
 import { createSkeleton } from "./src/ui/components/ios-skeleton.js";
 import { createLoadError } from "./src/ui/screens/load-error.js";
 
+// 0. Global error logging
+window.addEventListener("error", (e) => {
+  console.error("[webapp] Uncaught error:", e.error ?? e.message);
+});
+window.addEventListener("unhandledrejection", (e) => {
+  console.error("[webapp] Unhandled rejection:", e.reason);
+});
+
 const tg = globalThis.Telegram?.WebApp;
 
 // 1. Telegram lifecycle — immediately, before any async

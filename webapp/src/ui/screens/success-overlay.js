@@ -12,7 +12,15 @@ export function createSuccessOverlay(onDone) {
 
   const icon = document.createElement("div");
   icon.className = "ios-success-overlay__icon";
-  icon.textContent = "\u2713";
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", "M5 13l4 4L19 7");
+  path.setAttribute("stroke-linecap", "round");
+  path.setAttribute("stroke-linejoin", "round");
+  svg.appendChild(path);
+  icon.appendChild(svg);
 
   const text = document.createElement("div");
   text.className = "ios-success-overlay__text";

@@ -95,12 +95,14 @@ export function createEditScreen(data, options) {
     name: "weight",
     value: data.weight,
     placeholder: optional,
-    inputmode: "decimal",
+    inputmode: "numeric",
     enterkeyhint: "done",
   });
 
+  section1.error.id = "section1-error";
   for (const cell of [nameCell, ageCell, heightCell, weightCell]) {
     components.push(cell);
+    cell.input.setAttribute("aria-describedby", "section1-error");
     section1.section.appendChild(cell.el);
   }
 

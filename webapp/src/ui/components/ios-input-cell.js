@@ -40,6 +40,7 @@ export function createInputCell(options) {
   input.type = "text";
   input.placeholder = placeholder ?? "\u2014";
   if (value != null) input.value = String(value);
+  input.setAttribute("aria-invalid", "false");
   if (inputmode) input.setAttribute("inputmode", inputmode);
   if (enterkeyhint) input.setAttribute("enterkeyhint", enterkeyhint);
   if (autocomplete) input.setAttribute("autocomplete", autocomplete);

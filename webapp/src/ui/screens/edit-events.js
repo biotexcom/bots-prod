@@ -51,6 +51,7 @@ export function wireFormEvents(container, textFields, section1, signal) {
       const field = textFields[input.name];
       if (!field) return;
       const errorKey = validateField(input.name, input.value);
+      input.setAttribute("aria-invalid", errorKey ? "true" : "false");
       if (errorKey) {
         const fieldLabel = LABELS[input.name]?.[getLang()] ?? input.name;
         section1.showError(`${fieldLabel}: ${ERRORS[errorKey]?.[getLang()] ?? errorKey}`);
@@ -81,6 +82,7 @@ export function wireFormEvents(container, textFields, section1, signal) {
       }
 
       if (!validateField(input.name, input.value)) {
+        input.setAttribute("aria-invalid", "false");
         section1.clearError();
       }
     },

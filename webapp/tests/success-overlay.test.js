@@ -9,7 +9,14 @@ globalThis.document = /** @type {any} */ ({
       className: "",
       textContent: "",
       children: [],
+      _attrs: {},
       style: {},
+      setAttribute(k, v) {
+        this._attrs[k] = v;
+      },
+      getAttribute(k) {
+        return this._attrs[k] ?? null;
+      },
       appendChild(child) {
         this.children.push(child);
       },
@@ -18,6 +25,9 @@ globalThis.document = /** @type {any} */ ({
       },
       remove() {},
     };
+  },
+  createElementNS(_ns, tag) {
+    return this.createElement(tag);
   },
 });
 
@@ -33,7 +43,8 @@ describe("createSuccessOverlay", () => {
     assert.equal(overlay.el.className, "ios-success-overlay");
     assert.equal(overlay.el.children.length, 2);
     assert.equal(overlay.el.children[0].className, "ios-success-overlay__icon");
-    assert.equal(overlay.el.children[0].textContent, "\u2713");
+    assert.equal(overlay.el.children[0].children.length, 1);
+    assert.equal(overlay.el.children[0].children[0].tagName, "SVG");
     assert.equal(overlay.el.children[1].className, "ios-success-overlay__text");
   });
 

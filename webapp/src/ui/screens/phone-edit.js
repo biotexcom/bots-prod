@@ -241,11 +241,9 @@ export function pushPhoneEdit(nav, options) {
           nav.pop();
         });
       } else {
-        // Fallback for localhost / old SDK
-        if (globalThis.confirm?.(msg) ?? true) {
-          options.onDelete?.(/** @type {number} */ (phone?.id));
-          nav.pop();
-        }
+        // Localhost / old SDK: delete without confirmation
+        options.onDelete?.(/** @type {number} */ (phone?.id));
+        nav.pop();
       }
     }
 
