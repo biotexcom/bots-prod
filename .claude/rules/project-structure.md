@@ -169,6 +169,7 @@ call_bot/
         auth.py                # validate_init_data() + get_telegram_user dependency
         schemas.py             # TelegramUser, FormResponse, FormUpdateRequest, PhoneInput, PhoneResponse
         form.py                # GET + PUT /api/webapp/form/{contact_id}
+        error.py               # POST /api/webapp/error — frontend error reporting, rate-limited
 visa_bot/
   __init__.py                        # Package marker
   errors.py                          # VisaBotError = BaseAppError alias + GirlNotFoundError + PassportNotFoundError
@@ -242,7 +243,7 @@ tests/
     services/                    # call_bot service tests (incl. test_contact_form_service.py)
     repositories/                # contact repo (DB) + Redis session/call_state + contact_phone_repo
     api/                         # FastAPI webhook tests
-      webapp/                    # Webapp endpoint tests (test_auth, test_schemas, test_form)
+      webapp/                    # Webapp endpoint tests (test_auth, test_schemas, test_form, test_error)
     models/                      # Contact, ContactPhone, ContactState, enums, unitalk, OCR models
     providers/                   # call_bot provider tests
     templates/                   # bot_description, card templates
