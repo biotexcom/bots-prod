@@ -13,6 +13,7 @@ from dishka.integrations.fastapi import FastapiProvider, setup_dishka
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from call_bot.api.routes import router as unitalk_router
 from call_bot.api.routes.webapp import router as webapp_router
@@ -79,6 +80,9 @@ def create_app() -> FastAPI:
 
     # Webapp API routes (Mini App)
     app.include_router(webapp_router)
+
+    # Static files for Mini App (HTML/CSS/JS)
+    app.mount("/webapp", StaticFiles(directory="webapp", html=True), name="webapp")
 
     @app.exception_handler(RequestValidationError)
     async def on_validation_error(

@@ -33,6 +33,9 @@ class CallBotConfig(BaseModel):
     ngrok_auth_token: str | None = None
     ngrok_domain: str | None = None
 
+    # Mini App URL (webapp served by FastAPI StaticFiles)
+    webapp_url: str = ""
+
 
 class VisaBotConfig(BaseModel):
     """Visa-bot domain settings (env prefix: VISA__)."""

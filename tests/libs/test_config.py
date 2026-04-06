@@ -131,6 +131,14 @@ class TestSettings:
         assert cfg.topic_group_id is None
         assert cfg.sip_line is None
 
+    def test_webapp_url_default_empty(self) -> None:
+        cfg = CallBotConfig()
+        assert cfg.webapp_url == ""
+
+    def test_webapp_url_set(self) -> None:
+        cfg = CallBotConfig(webapp_url="https://example.com/webapp")
+        assert cfg.webapp_url == "https://example.com/webapp"
+
     def test_ocr_fields_on_root_settings(self, monkeypatch: pytest.MonkeyPatch) -> None:
         _env_vars(monkeypatch)
         monkeypatch.delenv("GEMINI_API_KEY", raising=False)
