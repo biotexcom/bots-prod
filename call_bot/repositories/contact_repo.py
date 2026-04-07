@@ -177,7 +177,14 @@ class ContactRepository:
             "disposition_applied", contact_id=contact_id,
             status=status, disposition=disposition, streak=streak,
         )
-        return streak if isinstance(streak, int) else 0
+        if not isinstance(streak, int):
+            logger.error(
+                "apply_disposition_unexpected_return",
+                contact_id=contact_id, streak_value=streak,
+                streak_type=type(streak).__name__,
+            )
+            return 0
+        return streak
 
     async def move_to_trash(
         self,
@@ -195,6 +202,7 @@ class ContactRepository:
     async def update_fields(self, contact_id: int, fields: dict[str, object]) -> None:
         bad = fields.keys() - self._ALLOWED_COLUMNS
         if bad:
+            logger.error("forbidden_columns_rejected", bad=bad)
             msg = f"Forbidden columns: {bad}"
             raise ValueError(msg)
         cols = list(fields.keys())

@@ -78,6 +78,7 @@ class ManagerRepository:
     async def upsert(self, row: dict[str, Any]) -> None:
         bad = row.keys() - self._ALLOWED_COLUMNS
         if bad:
+            logger.error("forbidden_columns_rejected", bad=bad)
             msg = f"Forbidden columns: {bad}"
             raise ValueError(msg)
         cols = list(row.keys())

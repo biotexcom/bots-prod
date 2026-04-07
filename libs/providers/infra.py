@@ -42,13 +42,17 @@ class InfraProvider(Provider):
         if not settings.database_url:
             msg = "DATABASE_URL is required for asyncpg pool"
             raise RuntimeError(msg)
-        pool = await asyncpg.create_pool(
-            dsn=settings.database_url,
-            min_size=2,
-            max_size=10,
-            command_timeout=60,
-            init=_init_connection,
-        )
+        try:
+            pool = await asyncpg.create_pool(
+                dsn=settings.database_url,
+                min_size=2,
+                max_size=10,
+                command_timeout=60,
+                init=_init_connection,
+            )
+        except Exception:
+            logger.exception("asyncpg_pool_creation_failed")
+            raise
         logger.info("asyncpg_pool_created", min_size=2, max_size=10)
         yield pool
         await pool.close()

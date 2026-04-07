@@ -86,7 +86,10 @@ async def main() -> None:
 
         from libs.dev.seed import run_seed
 
-        await run_seed(await container.get(asyncpg.Pool))
+        try:
+            await run_seed(await container.get(asyncpg.Pool))
+        except Exception:
+            logger.exception("dev_seed_failed")
 
     try:
         await dp.start_polling(bot)
