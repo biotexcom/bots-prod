@@ -1,4 +1,89 @@
 
+## Phase 77a: Rewrite call_bot repositories to asyncpg (e6d6dd9..35e50da)
+**Date:** 2026-04-07
+**Goal:** Replace Supabase SDK with asyncpg in all call_bot repositories. Dev/test on local Postgres. visa_bot stays on Supabase untouched.
+### Created Files
+| File | Purpose |
+|------|---------|
+| `db/setup_local.sql` | Consolidated call_bot schema for local Postgres (5 tables, 6 indexes, 2 triggers, 5 RPC functions). Idempotent (`IF NOT EXISTS`, `CREATE OR REPLACE`). Includes Phase 77a bug fix: `assign_batch` resets disposition/streak on re-assignment |
+| `db/migrations/call_bot/015_managers_table.sql` | `call_bot.managers` table (13 columns: id, telegram_id, pseudonym, real_name, email, email_password, spreadsheet_id, unitalk_login, unitalk_password, sip_line, role, is_active, created_at) |
+| `call_bot/repositories/manager_repo.py` | asyncpg `ManagerRepository(Pool)` — 8 methods (get_by_telegram_id, get_active_by_role, get_all, get_by_id, update_active, upsert, update_spreadsheet_id, delete_by_telegram_ids). `_ALLOWED_COLUMNS` whitelist for dynamic SQL. None guard in `update_active` |
+| `call_bot/providers/manager.py` | `ManagerProvider(Pool)` — REQUEST scope, auto-discovered. Exposes repo as 7 protocol aliases via `AnyOf` |
+| `tests/call_bot/repositories/test_manager_repo.py` | 25 integration tests for ManagerRepository (protocol compliance, CRUD, upsert conflict, forbidden columns) |
+| `tests/call_bot/providers/test_manager_provider.py` | 6 unit tests for ManagerProvider DI wiring with `AsyncMock(spec=asyncpg.Pool)` |
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `libs/config.py` | Added `database_url: str \| None = None` to Settings (after redis_url) |
+| `libs/models/manager.py` | Renamed: `name→pseudonym`, `password→unitalk_password`. Added: `email_password`, `unitalk_login`. Reordered fields. Docstring: "public schema" → "call_bot schema" |
+| `libs/providers/infra.py` | Added `get_pool()` provider: `asyncpg.create_pool(dsn, min=2, max=10)` with `_init_connection` for JSON/JSONB codecs. APP scope, yield+close lifecycle |
+| `libs/providers/__init__.py` | Removed `ManagerProvider` from `get_libs_providers()` (moved to call_bot/) |
+| `libs/dev/seed.py` | Rewritten from Supabase SDK to asyncpg. `run_seed(pool)` upserts dev manager + 3 test contacts |
+| `main.py` | Debug seed: `await run_seed(await container.get(asyncpg.Pool))` instead of Supabase client |
+| `call_bot/repositories/contact_repo.py` | Complete rewrite: `AsyncClient→Pool`, 14 methods. RPC calls via `SELECT call_bot.func($1)`. `_ALLOWED_COLUMNS` whitelist. `zip(*updates, strict=True)` for mark_called_batch. `UNNEST` for batch insert. Removed `@stamina.retry` |
+| `call_bot/repositories/contact_phone_repo.py` | Complete rewrite: `AsyncClient→Pool`, 5 methods. `json.dumps()` for JSONB params in `replace_phones`. `UNNEST` for `bulk_insert_phones`. Removed `@stamina.retry` |
+| `call_bot/providers/contact.py` | `AsyncClient→Pool` in both REQUEST and APP scope provide methods |
+| `call_bot/providers/contact_phone.py` | `AsyncClient→Pool` in provide method |
+| `call_bot/features/topic/templates/trainee_list.py` | `format_name(name=)` → `format_name(pseudonym=)` |
+| `call_bot/features/topic/handlers/trainee_list.py` | `m.name→m.pseudonym`, `manager.name→manager.pseudonym` in two locations |
+| `call_bot/features/topic/handlers/add_trainee/get_sip.py` | Upsert dict keys: `"name"→"pseudonym"`, `"password"→"unitalk_password"` |
+| `call_bot/services/sheets_report_service.py` | `manager.name→manager.pseudonym` |
+| `tests/conftest.py` | Added: `test_pool` (per-test asyncpg pool), `cleanup_pg`, `delete_call_bot_data`, `create_test_contact_pg`, `create_test_manager_pg`. Unix socket DSN (`postgresql:///bots_test`) |
+| `tests/call_bot/repositories/conftest.py` | Replaced: `supabase→test_pool`, `cleanup_db→cleanup_pg`, `ContactRepository(supabase)→ContactRepository(test_pool)` |
+| `tests/call_bot/repositories/test_contact_repo.py` | Rewritten: `supabase→test_pool`, `create_test_contact→create_test_contact_pg`, asyncpg verification queries |
+| `tests/call_bot/repositories/test_contact_repo_disposition.py` | Same pattern: Supabase→asyncpg for apply_disposition + move_to_trash tests |
+| `tests/call_bot/repositories/test_contact_phone_repo.py` | Rewritten from mock-based unit tests to asyncpg integration tests (protocol, CRUD, bulk) |
+| `tests/call_bot/scenarios/test_topic_flow.py` | `_make_owner`/`_make_trainee`: `name→pseudonym`. Upsert assertion: `password→unitalk_password` |
+| `tests/call_bot/services/test_sheets_report_service.py` | All 17 `manager.name→manager.pseudonym` + 1 `manager_no_sid.name→pseudonym` |
+| `.claude/rules/database.md` | Added "Two backends" section, asyncpg patterns, local Postgres setup docs |
+| `.claude/rules/dependency-injection.md` | Updated InfraProvider description (Pool+AsyncClient), ManagerProvider moved to call_bot |
+| `.claude/rules/project-structure.md` | Added db/ section, manager_repo in call_bot, Pool annotations on repos |
+| `pyproject.toml` + `uv.lock` | Added `asyncpg>=0.31.0` dependency |
+### Deleted Files
+| File | Why |
+|------|-----|
+| `libs/repositories/manager_repo.py` | Replaced by `call_bot/repositories/manager_repo.py` (asyncpg) |
+| `libs/providers/manager.py` | Replaced by `call_bot/providers/manager.py` (auto-discovered) |
+| `tests/libs/repositories/test_manager_repo.py` | Replaced by `tests/call_bot/repositories/test_manager_repo.py` |
+| `tests/libs/repositories/conftest.py` | No more libs repo tests |
+| `tests/libs/providers/test_manager_provider.py` | Replaced by `tests/call_bot/providers/test_manager_provider.py` |
+| `tests/call_bot/repositories/test_contact_repo_unit.py` | MagicMock Supabase unit tests obsolete (integration tests cover all) |
+### How It Works
+1. **Config** — `Settings.database_url` loaded from `DATABASE_URL` env var. Test fixture reads `DATABASE_TEST_URL` directly via `os.environ`
+2. **Pool creation** — `InfraProvider.get_pool()` creates `asyncpg.Pool` at APP scope with JSON/JSONB codec registration via `_init_connection`. Pool shared across all requests. Yields + closes on shutdown
+3. **Repos** — `ContactRepository(pool)`, `ContactPhoneRepository(pool)`, `ManagerRepository(pool)`. All use `pool.fetch/fetchrow/fetchval/execute` with `$1` positional params. RPC calls: `SELECT call_bot.func($1, $2)`. Dynamic SQL protected by `_ALLOWED_COLUMNS` frozenset whitelist
+4. **Providers** — `ContactProvider`, `ContactPhoneProvider`, `ManagerProvider` inject `asyncpg.Pool` from Dishka, create repo instances. Auto-discovered via `get_all_providers()`
+5. **Tests** — `test_pool` fixture creates per-test asyncpg pool to `bots_test` DB (Unix socket, peer auth). `cleanup_pg` deletes all call_bot tables in FK-safe order before/after each test
+### Bug Found and Fixed
+- **assign_batch stale disposition** — contacts returned after 3-day cooldown kept old `disposition/disposition_at/disposition_by` from previous trainee. Fix: `assign_batch` RPC now resets all disposition fields + `noanswer_streak` + `last_call_status` on re-assignment
+- **update_active None crash** — `ManagerRepository.update_active()` would crash with `TypeError` on non-existent manager (fetchrow returns None → dict(None)). Fixed with explicit None guard + ValueError
+### Key Decisions
+- Manager protocols stay in `libs/repositories/protocols.py` (shared by middleware — avoids `libs→call_bot` dependency)
+- Manager model stays in `libs/models/` (shared by both bots + middleware). Field renames in-place
+- Per-test pool fixture (not session-scoped) — avoids event loop mismatch with pytest-asyncio function-scoped loops
+- Unix socket DSN (`postgresql:///bots_test`) — avoids password auth issues with peer auth
+- No `@stamina.retry` on local Postgres repos — asyncpg Pool handles reconnection internally
+### Test Results
+- 129 repo tests pass (25 manager + 20 contact + 12 phone + 72 Redis)
+- 40 provider tests pass
+- 8 Manager model tests pass (including 2 Hypothesis roundtrip)
+- Ruff clean, mypy clean, bandit B608 false positives suppressed
+### Migration (manual steps)
+```bash
+# One-time local setup:
+sudo -u postgres psql -c "CREATE ROLE ruslan SUPERUSER LOGIN"
+sudo -u postgres createdb -O ruslan bots_dev
+sudo -u postgres createdb -O ruslan bots_test
+psql -d bots_dev -f db/setup_local.sql
+psql -d bots_test -f db/setup_local.sql
+# .env.test:
+DATABASE_URL=postgresql:///bots_dev
+DATABASE_TEST_URL=postgresql:///bots_test
+```
+- Plan: `docs/plans/2026-04-07-phase77a-plan.md`
+- Design: `docs/plans/2026-04-06-phase77a-design.md`
+- Commits: e6d6dd9..35e50da
+
 ## Phase 76a + W11: Webapp Error Reporting (869bcfa..0a31fb4)
 **Date:** 2026-04-06
 **Goal:** Add POST /api/webapp/error endpoint for frontend error reporting to Telegram, plus frontend JS reporter with deduplication.
