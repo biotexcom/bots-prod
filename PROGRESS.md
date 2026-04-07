@@ -1,4 +1,67 @@
 
+## Phase 77b: Docker Postgres + Migration Runner + Watchdog (f640a5f)
+**Date:** 2026-04-07
+**Goal:** Add Postgres container to Docker Compose, automatic migration runner at startup, watchdog container for crash alerts. Clean up dead sip_line config and Supabase test fixtures.
+### Created Files
+| File | Purpose |
+|------|---------|
+| `db/__init__.py` | Package marker (enables `from db.migrate import run_migrations`) |
+| `db/migrate.py` | Migration runner: `run_migrations(pool)` — acquires advisory lock (`pg_advisory_lock(77_000_001)`), creates `call_bot.applied_migrations` tracking table, applies unapplied `.sql` files from `db/migrations/call_bot/` in sorted filename order, each in own transaction. Explicit `pg_advisory_unlock` in finally block. Logs failed filename before re-raising |
+| `db/migrations/call_bot/001_init.sql` | Consolidated call_bot schema (from `setup_local.sql`): 5 tables, 6 indexes, 2 triggers, 5 RPC functions. Idempotent (`IF NOT EXISTS`, `CREATE OR REPLACE`) |
+| `deployment/call-bot/watchdog/watchdog.py` | Docker event listener: streams `/events` from Docker socket, filters `die`/`oom` for watched containers, sends HTML alerts to Telegram error topic via `urllib.request`. Auto-reconnects on socket failure. `html.escape()` on container names. Logs JSON parse failures |
+| `deployment/call-bot/watchdog/Dockerfile` | `python:3.13-slim-bookworm`, non-root user (uid 1001), zero pip packages |
+| `tests/libs/test_migrate.py` | 5 integration tests: tracking table creation, 001_init.sql applied, idempotency, filename order, all 5 tables exist |
+| `docs/plans/2026-04-07-phase77b-plan.md` | Implementation plan (8 tasks) |
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `main.py` | Added `run_migrations(pool)` after container creation, before `create_dp()`. Wrapped in try/except for structured `migrations_failed_bot_cannot_start` log. Reused `pool` in debug seed block (removed duplicate `container.get(asyncpg.Pool)`) |
+| `api_main.py` | Added `run_migrations(pool)` in `lifespan()` before bot setup. Wrapped startup in try/except — on failure, closes container before re-raising (prevents resource leak). `container` extracted to local variable for reuse |
+| `deployment/call-bot/compose.yaml` | Added `postgres:17` service (backend network, `pgdata` volume, healthcheck, journald logging, memory tuning: `shared_buffers=128MB`, `effective_cache_size=384MB`, `max_connections=50`). Added `watchdog` service. Bot/API: `depends_on: postgres (service_healthy)`, `init: true`, dual networks (`web` + `backend`). API: `stop_grace_period: 30s`. Network isolation: `backend` is `internal: true`. Postgres caps: `CHOWN`, `SETUID`, `SETGID`, `DAC_OVERRIDE`, `FOWNER`. Watchdog: `group_add: "${DOCKER_GID}"` for socket access |
+| `deployment/call-bot/Dockerfile` | Pinned both stages to `python:${PYTHON_VERSION}-slim-bookworm` |
+| `.dockerignore` | Removed `db` and `supabase` exclusions — migration runner files must be in Docker image |
+| `libs/config.py` | Removed `sip_line: str \| None = None` from `CallBotConfig`. Changed `database_url: str \| None = None` to `database_url: str` (required) |
+| `libs/providers/infra.py` | Removed 3-line `database_url` None check (Pydantic validates required field) |
+| `call_bot/services/call_service.py` | Removed `Settings` dependency. Replaced `trainee_sip or self._settings.call.sip_line` with `manager.sip_line if manager else None`. Removed `_settings` from `__slots__` |
+| `call_bot/providers/call_service.py` | Removed `Settings` import and parameter from `call_service()` provider method |
+| `tests/conftest.py` | Removed: `from typing import Any`, `delete_all()`, `cleanup_db` fixture, `create_test_contact()` (Supabase), `create_test_manager()` (Supabase). Kept: `supabase` fixture (visa_bot), all asyncpg fixtures |
+| `tests/call_bot/services/test_call_service.py` | Removed `settings` fixture. Added `test_no_sip_line_returns_error` and `test_no_manager_returns_sip_error`. Removed `test_fallback_to_settings_sip_line` |
+| `tests/call_bot/scenarios/test_manager_flow.py` | Updated MockHolder: removed `CallBotConfig`, added `database_url`, removed `settings` from CallService. Updated `_make_test_manager(sip_line=)` param. Updated `test_call_with_no_sip_line` |
+| 5 API test files | Added `database_url="postgresql://localhost/test"` to all `Settings(...)` instantiations |
+| `.claude/rules/main.md` | Updated boot order (step 4: run_migrations), added Postgres note to shutdown, updated webhook API section |
+| `.claude/rules/database.md` | Added "Migrations (call_bot)" section, updated local Postgres setup, added Docker Postgres item |
+| `.claude/rules/project-structure.md` | Updated db/ section, added deployment/watchdog, added test_migrate.py |
+| `.claude/rules/development-plan.md` | Marked Phase 77b as completed |
+### Deleted Files
+| File | Why |
+|------|-----|
+| `db/setup_local.sql` | Replaced by `db/migrations/call_bot/001_init.sql` |
+| 16 old migration files (`001_initial.sql` through `last_call_cause.sql`) | Consolidated into single `001_init.sql` |
+| `tests/call_bot/test_db_smoke.py` | Supabase connectivity test, obsolete |
+### How It Works
+1. **Startup** — `main.py`/`api_main.py` resolve `asyncpg.Pool` from Dishka container, call `run_migrations(pool)`
+2. **Migration runner** — acquires advisory lock (prevents bot+API race), creates tracking table if missing, scans `db/migrations/call_bot/*.sql`, applies unapplied files in sorted order, each in own transaction
+3. **Docker Compose** — Postgres starts first (healthcheck: `pg_isready`), bot/API wait via `depends_on: service_healthy`, then connect and run migrations. Watchdog listens to Docker socket for die/oom events
+4. **Network isolation** — Postgres on `backend` (internal, no external access). Bot/API on both `web` + `backend`. Caddy on `web` only. Watchdog on `web` (needs outbound for Telegram API)
+### Bugs Found and Fixed (Docker Smoke Test)
+- **Postgres `read_only: true`** — incompatible with entrypoint `chown`. Removed
+- **Postgres `cap_drop: ALL`** — breaks `chown`. Added 5 required caps
+- **Postgres command format** — YAML list `-c shared_buffers=128MB` passed as single arg with leading space. Split into separate `-c` and value items
+- **Watchdog socket permission** — uid 1001 can't read docker.sock. Added `group_add: "${DOCKER_GID}"`
+### Key Decisions
+- Advisory lock ID `77_000_001` — unique, documented, prevents concurrent migration runs
+- Explicit `pg_advisory_unlock` in finally block (not relying on connection pool return)
+- `database_url` required at Settings level — Pydantic validates, removed manual None check
+- Manager `sip_line` is the only SIP source (removed `settings.call.sip_line` fallback)
+- Container resource leak prevention: `api_main.py` lifespan closes container on startup failure
+### Test Results
+- 1345 tests pass, 0 failures
+- 5 new migration runner tests
+- Ruff clean, mypy clean
+- Docker Compose smoke test: build, start Postgres/bot/API/watchdog, verify migrations, teardown
+- Plan: `docs/plans/2026-04-07-phase77b-plan.md`
+- Commit: f640a5f
+
 ## Phase 77a: Rewrite call_bot repositories to asyncpg (e6d6dd9..35e50da)
 **Date:** 2026-04-07
 **Goal:** Replace Supabase SDK with asyncpg in all call_bot repositories. Dev/test on local Postgres. visa_bot stays on Supabase untouched.
