@@ -342,7 +342,7 @@ class TestSheetsReportServiceReport:
         """If another task created the sheet while waiting for lock, just append."""
         manager_no_sid = AsyncMock()
         manager_no_sid.email = "trainee@test.com"
-        manager_no_sid.name = "Trainee"
+        manager_no_sid.pseudonym = "Trainee"
         manager_no_sid.spreadsheet_id = None
         manager_no_sid.id = 5
 

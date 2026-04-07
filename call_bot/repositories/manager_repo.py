@@ -66,6 +66,9 @@ class ManagerRepository:
             "UPDATE call_bot.managers SET is_active = $1 WHERE id = $2 RETURNING *",
             is_active, manager_id,
         )
+        if row is None:
+            msg = f"Manager {manager_id} not found"
+            raise ValueError(msg)
         logger.debug(
             "manager_active_updated",
             manager_id=manager_id, is_active=is_active,
