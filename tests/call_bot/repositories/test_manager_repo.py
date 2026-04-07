@@ -201,6 +201,13 @@ class TestUpsert:
         assert result.pseudonym == "Updated"
 
 
+    async def test_forbidden_column_raises(
+        self, manager_repo: ManagerRepository,
+    ) -> None:
+        with pytest.raises(ValueError, match="Forbidden columns"):
+            await manager_repo.upsert({"telegram_id": 1, "id": 999})
+
+
 class TestUpdateSpreadsheetId:
     async def test_saves_spreadsheet_id(
         self, manager_repo: ManagerRepository, test_pool: asyncpg.Pool
