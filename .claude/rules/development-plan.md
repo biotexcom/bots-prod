@@ -60,6 +60,7 @@ Prerequisite: upgrade AWS t3.micro → t3.small (2GB RAM).
 4. **Startup integration** — `main.py` and `api_main.py` call `run_migrations(pool)` before polling/serving. First deploy: `001_init.sql` creates all tables. Subsequent deploys: only new migrations applied
 5. **Switch prod** — update `.env` on server with `DATABASE_URL`, deploy, verify. Data starts empty — managers via topic, contacts via CSV import
 6. **Cleanup** — remove dead `sip_line` from `CallBotConfig`. Remove `supabase` from `pyproject.toml` (only after visa_bot also migrates)
+7. **Watchdog container** — Python script listens `docker events` (die/restart/oom), sends alert to Telegram error topic. Separate lightweight container with `docker.sock` mount. Covers all containers (bot, api, postgres, caddy)
 Rules to update: `main.md` (Docker Postgres connection), `database.md` (migration workflow)
 #### Phase 77c: Postgres backups
 1. **pg_dump cron** — daily backup to `/backups/` volume, keep 7 days, rotation script
