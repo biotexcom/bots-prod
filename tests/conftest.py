@@ -17,7 +17,7 @@ _env_test_path = Path(__file__).parent.parent / ".env.test"
 if _env_test_path.exists():
     load_dotenv(_env_test_path, override=True)
 
-from collections.abc import Iterator  # noqa: E402
+from collections.abc import AsyncIterator, Iterator  # noqa: E402
 from typing import Any  # noqa: E402
 
 import pytest  # noqa: E402
@@ -29,6 +29,8 @@ from call_bot.models.contact import Contact  # noqa: E402
 from libs.config import Settings, get_settings  # noqa: E402
 from libs.models.manager import Manager  # noqa: E402
 from supabase import AsyncClient, acreate_client  # noqa: E402
+import asyncpg  # noqa: E402
+import os  # noqa: E402
 
 # =============================================================================
 # BASE FIXTURES
@@ -108,6 +110,40 @@ async def cleanup_db(supabase: AsyncClient):  # type: ignore[no-untyped-def]
 
 
 # =============================================================================
+# ASYNCPG POOL (call_bot — local Postgres)
+# =============================================================================
+
+
+@pytest_asyncio.fixture(scope="session")
+async def test_pool() -> AsyncIterator[asyncpg.Pool]:
+    """Session-wide asyncpg pool for call_bot integration tests."""
+    dsn = os.environ.get("DATABASE_TEST_URL")
+    if not dsn:
+        pytest.skip("DATABASE_TEST_URL not set")
+    pool = await asyncpg.create_pool(dsn=dsn, min_size=1, max_size=5, command_timeout=10)
+    yield pool
+    await pool.close()
+
+
+async def delete_call_bot_data(pool: asyncpg.Pool) -> None:
+    """Delete all call_bot test data in FK-safe order."""
+    async with pool.acquire() as conn:
+        await conn.execute("DELETE FROM call_bot.contact_phones_trash")
+        await conn.execute("DELETE FROM call_bot.contact_phones")
+        await conn.execute("DELETE FROM call_bot.contacts_trash")
+        await conn.execute("DELETE FROM call_bot.contacts")
+        await conn.execute("DELETE FROM call_bot.managers")
+
+
+@pytest_asyncio.fixture
+async def cleanup_pg(test_pool: asyncpg.Pool):
+    """Clean call_bot tables before and after each test (asyncpg)."""
+    await delete_call_bot_data(test_pool)
+    yield
+    await delete_call_bot_data(test_pool)
+
+
+# =============================================================================
 # TEST DATA HELPERS
 # =============================================================================
 
@@ -172,3 +208,51 @@ async def create_test_manager(
         data["sip_line"] = sip_line
     response = await supabase.table("managers").insert(data).execute()
     return Manager.model_validate(response.data[0])
+
+
+# =============================================================================
+# ASYNCPG TEST DATA HELPERS
+# =============================================================================
+
+
+async def create_test_contact_pg(
+    pool: asyncpg.Pool,
+    name: str | None = "Ivanova Anna",
+    city: str | None = "Ташкент",
+    age: int | None = 28,
+    height: int | None = 170,
+    weight: int | None = 60,
+    children_count: int | None = 1,
+    cesarean_count: int | None = 0,
+    blood_type: str | None = "II+",
+) -> Contact:
+    """Create a test contact via asyncpg. Returns Contact model."""
+    row = await pool.fetchrow(
+        """INSERT INTO call_bot.contacts
+           (name, city, age, height, weight, children_count, cesarean_count, blood_type)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+           RETURNING *""",
+        name, city, age, height, weight, children_count, cesarean_count, blood_type,
+    )
+    return Contact.model_validate(dict(row))
+
+
+async def create_test_manager_pg(
+    pool: asyncpg.Pool,
+    *,
+    telegram_id: int = 111222333,
+    pseudonym: str = "Test Manager",
+    real_name: str | None = None,
+    sip_line: str | None = None,
+    role: str = "trainee",
+    is_active: bool = True,
+) -> Manager:
+    """Create a test manager in call_bot.managers via asyncpg."""
+    row = await pool.fetchrow(
+        """INSERT INTO call_bot.managers
+           (telegram_id, pseudonym, real_name, sip_line, role, is_active)
+           VALUES ($1, $2, $3, $4, $5, $6)
+           RETURNING *""",
+        telegram_id, pseudonym, real_name, sip_line, role, is_active,
+    )
+    return Manager.model_validate(dict(row))
