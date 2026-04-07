@@ -1,5 +1,6 @@
 """Contact DI provider — repository + protocol aliases."""
 
+import asyncpg
 from dishka import AnyOf, Provider, Scope, provide
 
 from call_bot.repositories.contact_repo import ContactRepository
@@ -14,22 +15,15 @@ from call_bot.repositories.protocols import (
     ContactDispositionWriter,
     ContactFieldUpdater,
 )
-from supabase import AsyncClient
 
 
 class ContactProvider(Provider):
-    """ContactRepository exposed as concrete + protocols at two scopes.
-
-    REQUEST scope: full repo (batch reader, call marker, assignment,
-    writer, deleter).
-    APP scope: ContactByIdReader + ContactCallMarker — stateless, safe to share.
-    Used by webhook handler which runs outside request lifecycle.
-    """
+    """ContactRepository exposed as concrete + protocols at two scopes."""
 
     @provide(scope=Scope.REQUEST)
     def contact_repo(
         self,
-        client: AsyncClient,
+        pool: asyncpg.Pool,
     ) -> AnyOf[
         ContactRepository,
         ContactBatchReader,
@@ -41,13 +35,11 @@ class ContactProvider(Provider):
         ContactDispositionWriter,
         ContactFieldUpdater,
     ]:
-        """Create ContactRepository at REQUEST scope for full CRUD."""
-        return ContactRepository(client)
+        return ContactRepository(pool)
 
     @provide(scope=Scope.APP)
     def contact_reader_app(
         self,
-        client: AsyncClient,
+        pool: asyncpg.Pool,
     ) -> AnyOf[ContactByIdReader, ContactCallMarker]:
-        """APP-scope for webhook (stateless, wraps APP-scope client)."""
-        return ContactRepository(client)
+        return ContactRepository(pool)

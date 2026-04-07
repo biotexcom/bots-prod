@@ -1,5 +1,6 @@
 """Contact phone DI provider — repository + protocol aliases."""
 
+import asyncpg
 from dishka import AnyOf, Provider, Scope, provide
 
 from call_bot.repositories.contact_phone_repo import ContactPhoneRepository
@@ -9,7 +10,6 @@ from call_bot.repositories.protocols import (
     ContactPhoneReader,
     ContactPhoneWriter,
 )
-from supabase import AsyncClient
 
 
 class ContactPhoneProvider(Provider):
@@ -17,7 +17,7 @@ class ContactPhoneProvider(Provider):
 
     @provide(scope=Scope.REQUEST)
     def phone_repo(
-        self, client: AsyncClient
+        self, pool: asyncpg.Pool,
     ) -> AnyOf[
         ContactPhoneRepository,
         ContactPhoneReader,
@@ -25,4 +25,4 @@ class ContactPhoneProvider(Provider):
         ContactPhoneChecker,
         ContactPhoneBulkWriter,
     ]:
-        return ContactPhoneRepository(client)
+        return ContactPhoneRepository(pool)
