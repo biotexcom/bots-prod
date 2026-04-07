@@ -4,7 +4,10 @@ import asyncpg
 import pytest
 import pytest_asyncio
 
-pytestmark = pytest.mark.xdist_group("db")
+pytestmark = [
+    pytest.mark.xdist_group("call_bot_db"),
+    pytest.mark.asyncio(loop_scope="session"),
+]
 
 from call_bot.repositories.manager_repo import ManagerRepository  # noqa: E402
 from libs.models.enums import ManagerRole  # noqa: E402

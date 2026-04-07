@@ -125,14 +125,14 @@ async def cleanup_db(supabase: Any):  # type: ignore[no-untyped-def]
 # =============================================================================
 
 
-@pytest_asyncio.fixture
+@pytest_asyncio.fixture(scope="session", loop_scope="session")
 async def test_pool() -> AsyncIterator[asyncpg.Pool]:
-    """Per-test asyncpg pool for call_bot integration tests."""
+    """Session-wide asyncpg pool for call_bot DB tests."""
     dsn = os.environ.get("DATABASE_TEST_URL")
     if not dsn:
         pytest.skip("DATABASE_TEST_URL not set")
     pool = await asyncpg.create_pool(
-        dsn=dsn, min_size=1, max_size=3, command_timeout=10,
+        dsn=dsn, min_size=2, max_size=5, command_timeout=10,
     )
     yield pool
     await pool.close()
@@ -148,7 +148,7 @@ async def delete_call_bot_data(pool: asyncpg.Pool) -> None:
         await conn.execute("DELETE FROM call_bot.managers")
 
 
-@pytest_asyncio.fixture
+@pytest_asyncio.fixture(loop_scope="session")
 async def cleanup_pg(test_pool: asyncpg.Pool):
     """Clean call_bot tables before and after each test (asyncpg)."""
     await delete_call_bot_data(test_pool)

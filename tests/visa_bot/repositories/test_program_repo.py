@@ -8,7 +8,7 @@ from visa_bot.models.program import Program
 from visa_bot.repositories.program_repo import ProgramRepository
 from visa_bot.repositories.protocols import ProgramReader, ProgramWriter
 
-pytestmark = pytest.mark.xdist_group("db")
+pytestmark = pytest.mark.xdist_group("visa_bot_db")
 
 
 @pytest.fixture

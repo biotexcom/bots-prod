@@ -4,7 +4,10 @@ import asyncpg
 import pytest
 import pytest_asyncio
 
-pytestmark = pytest.mark.xdist_group("db")
+pytestmark = [
+    pytest.mark.xdist_group("call_bot_db"),
+    pytest.mark.asyncio(loop_scope="session"),
+]
 
 from call_bot.models.contact_phone import ContactPhone  # noqa: E402
 from call_bot.repositories.contact_phone_repo import (  # noqa: E402

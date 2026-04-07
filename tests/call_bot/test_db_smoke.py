@@ -2,7 +2,10 @@
 
 import pytest
 
-pytestmark = pytest.mark.xdist_group("db")
+pytestmark = [
+    pytest.mark.xdist_group("call_bot_db"),
+    pytest.mark.asyncio(loop_scope="session"),
+]
 
 from call_bot.common.constants import DB_SCHEMA
 from call_bot.models.contact import Contact

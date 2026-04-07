@@ -7,7 +7,7 @@ from tests.visa_bot.conftest import create_test_girl, create_test_program
 from visa_bot.repositories.post_birth_repo import PostBirthRepository
 from visa_bot.repositories.protocols import PostBirthReader, PostBirthWriter
 
-pytestmark = pytest.mark.xdist_group("db")
+pytestmark = pytest.mark.xdist_group("visa_bot_db")
 
 
 @pytest.fixture

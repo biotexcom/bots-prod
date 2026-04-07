@@ -14,7 +14,7 @@ from visa_bot.models.extension import Extension
 from visa_bot.repositories.extension_repo import ExtensionRepository
 from visa_bot.repositories.protocols import ExtensionReader, ExtensionWriter
 
-pytestmark = pytest.mark.xdist_group("db")
+pytestmark = pytest.mark.xdist_group("visa_bot_db")
 
 
 @pytest.fixture

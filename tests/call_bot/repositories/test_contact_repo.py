@@ -3,7 +3,10 @@
 import asyncpg
 import pytest
 
-pytestmark = pytest.mark.xdist_group("db")
+pytestmark = [
+    pytest.mark.xdist_group("call_bot_db"),
+    pytest.mark.asyncio(loop_scope="session"),
+]
 
 from call_bot.errors import ContactNotFoundError  # noqa: E402
 from call_bot.models.contact import Contact  # noqa: E402

@@ -6,10 +6,13 @@ import pytest_asyncio
 
 from call_bot.repositories.contact_repo import ContactRepository
 
-pytestmark = pytest.mark.xdist_group("db")
+pytestmark = [
+    pytest.mark.xdist_group("call_bot_db"),
+    pytest.mark.asyncio(loop_scope="session"),
+]
 
 
-@pytest_asyncio.fixture
+@pytest_asyncio.fixture(loop_scope="session")
 async def repo(test_pool: asyncpg.Pool) -> ContactRepository:
     """Create ContactRepository with test asyncpg pool."""
     return ContactRepository(test_pool)

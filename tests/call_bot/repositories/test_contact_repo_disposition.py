@@ -6,7 +6,10 @@ Tests apply_disposition() and move_to_trash() RPCs against real local Postgres.
 import asyncpg
 import pytest
 
-pytestmark = pytest.mark.xdist_group("db")
+pytestmark = [
+    pytest.mark.xdist_group("call_bot_db"),
+    pytest.mark.asyncio(loop_scope="session"),
+]
 
 from call_bot.repositories.contact_repo import ContactRepository  # noqa: E402
 from tests.conftest import create_test_contact_pg  # noqa: E402

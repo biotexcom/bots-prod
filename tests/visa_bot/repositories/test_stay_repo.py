@@ -15,7 +15,7 @@ from visa_bot.models.stay import Stay
 from visa_bot.repositories.protocols import StayListReader, StayWriter
 from visa_bot.repositories.stay_repo import StayRepository
 
-pytestmark = pytest.mark.xdist_group("db")
+pytestmark = pytest.mark.xdist_group("visa_bot_db")
 
 
 @pytest.fixture

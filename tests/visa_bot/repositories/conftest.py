@@ -6,7 +6,7 @@ import pytest_asyncio
 from supabase import AsyncClient
 from tests.visa_bot.conftest import delete_all_visa
 
-pytestmark = pytest.mark.xdist_group("db")
+pytestmark = pytest.mark.xdist_group("visa_bot_db")
 
 
 @pytest_asyncio.fixture

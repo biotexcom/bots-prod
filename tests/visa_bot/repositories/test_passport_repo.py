@@ -12,7 +12,7 @@ from visa_bot.repositories.protocols import (
     PassportWriter,
 )
 
-pytestmark = pytest.mark.xdist_group("db")
+pytestmark = pytest.mark.xdist_group("visa_bot_db")
 
 
 @pytest.fixture
