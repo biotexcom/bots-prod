@@ -60,14 +60,15 @@ Scope: call_bot only. visa_bot stays on Supabase. Dev/test on local Postgres (al
 8. **Rename refactor** — update all `manager.name` → `manager.pseudonym` and `manager.password` → `manager.unitalk_password` across codebase (templates, handlers, tests)
 9. **Tests** — replace `supabase` fixture with `asyncpg.Pool` to local test DB for call_bot tests
 Rules to update: `database.md` (asyncpg patterns), `dependency-injection.md` (Pool + AsyncClient coexistence), `project-structure.md` (manager move)
-#### Phase 77b: Docker Postgres + prod deployment + data migration
+#### Phase 77b: Docker Postgres + prod deployment + migration runner
 Prerequisite: upgrade AWS t3.micro → t3.small (2GB RAM).
-1. **Add Postgres to compose.yaml** — `postgres:17` image, named volume, healthcheck, `depends_on` for bot/api
-2. **`db/migrate.py`** — migration runner: `applied_migrations` table, scan `db/migrations/*.sql`, apply new ones in order
-3. **Migrate data** — `pg_dump` from Supabase prod (call_bot schema + public.managers trainee rows) → `pg_restore` into Docker Postgres
-4. **Switch prod** — update `.env` on server with `DATABASE_URL`, deploy, verify
-5. **Cleanup** — remove `supabase` from `pyproject.toml` (only after visa_bot also migrates)
-Rules to update: `main.md` (Docker Postgres connection)
+1. **Rewrite migrations** — delete all 16 old Supabase migrations (`001_initial.sql`...`drop_contacts_phone.sql`) + delete `setup_local.sql`. Create single `db/migrations/call_bot/001_init.sql` = final schema (clean, no Supabase grants/roles). Future changes: `002_xxx.sql`, `003_xxx.sql` etc.
+2. **`db/migrate.py`** — migration runner: creates `applied_migrations` table, scans `db/migrations/call_bot/*.sql`, applies new ones in order. Runs at bot/API startup before any DB access
+3. **Add Postgres to compose.yaml** — `postgres:17` image, named volume, healthcheck, `depends_on` for bot/api. `DATABASE_URL=postgresql://bots:${POSTGRES_PASSWORD}@postgres:5432/bots`
+4. **Startup integration** — `main.py` and `api_main.py` call `run_migrations(pool)` before polling/serving. First deploy: `001_init.sql` creates all tables. Subsequent deploys: only new migrations applied
+5. **Switch prod** — update `.env` on server with `DATABASE_URL`, deploy, verify. Data starts empty — managers via topic, contacts via CSV import
+6. **Cleanup** — remove dead `sip_line` from `CallBotConfig`. Remove `supabase` from `pyproject.toml` (only after visa_bot also migrates)
+Rules to update: `main.md` (Docker Postgres connection), `database.md` (migration workflow)
 #### Phase 77c: Postgres backups
 1. **pg_dump cron** — daily backup to `/backups/` volume, keep 7 days, rotation script
 2. **Verify restore** — test restore from backup to fresh DB
