@@ -13,14 +13,14 @@ from tests import strategies as st_mod
 @given(
     manager_id=st_mod.contact_ids,
     telegram_id=st_mod.telegram_ids,
-    name=st_mod.manager_names,
+    pseudonym=st_mod.manager_names,
     role=st_mod.manager_roles,
     created_at=st_mod.aware_datetimes,
 )
 def test_manager_roundtrip(
     manager_id: int,
     telegram_id: int,
-    name: str,
+    pseudonym: str,
     role: ManagerRole,
     created_at: datetime,
 ) -> None:
@@ -28,7 +28,7 @@ def test_manager_roundtrip(
     manager = Manager(
         id=manager_id,
         telegram_id=telegram_id,
-        name=name,
+        pseudonym=pseudonym,
         role=role,
         is_active=True,
         created_at=created_at,
@@ -40,13 +40,13 @@ def test_manager_roundtrip(
 @settings(max_examples=50)
 @given(
     telegram_id=st_mod.telegram_ids,
-    name=st_mod.manager_names,
+    pseudonym=st_mod.manager_names,
     role=st_mod.manager_roles,
     created_at=st_mod.aware_datetimes,
 )
 def test_manager_role_preserved(
     telegram_id: int,
-    name: str,
+    pseudonym: str,
     role: ManagerRole,
     created_at: datetime,
 ) -> None:
@@ -54,7 +54,7 @@ def test_manager_role_preserved(
     manager = Manager(
         id=1,
         telegram_id=telegram_id,
-        name=name,
+        pseudonym=pseudonym,
         role=role,
         is_active=True,
         created_at=created_at,

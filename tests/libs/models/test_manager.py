@@ -18,7 +18,7 @@ class TestManagerModel:
         m = Manager(
             id=1,
             telegram_id=123456789,
-            name="Anna",
+            pseudonym="Anna",
             real_name="Anna Ivanova",
             role=ManagerRole.MANAGER,
             is_active=True,
@@ -26,7 +26,7 @@ class TestManagerModel:
         )
         assert m.id == 1
         assert m.telegram_id == 123456789
-        assert m.name == "Anna"
+        assert m.pseudonym == "Anna"
         assert m.real_name == "Anna Ivanova"
         assert m.role is ManagerRole.MANAGER
         assert m.is_active is True
@@ -36,21 +36,24 @@ class TestManagerModel:
         m = Manager(
             id=1,
             telegram_id=123456789,
-            name="Anna",
+            pseudonym="Anna",
             role=ManagerRole.MANAGER,
             is_active=True,
             created_at=_now(),
         )
         assert m.real_name is None
         assert m.email is None
-        assert m.password is None
+        assert m.email_password is None
+        assert m.spreadsheet_id is None
+        assert m.unitalk_login is None
+        assert m.unitalk_password is None
         assert m.sip_line is None
 
     def test_role_coerced_from_string(self) -> None:
         m = Manager(
             id=1,
             telegram_id=123456789,
-            name="Anna",
+            pseudonym="Anna",
             role="owner",  # type: ignore[arg-type]
             is_active=True,
             created_at=_now(),
@@ -62,7 +65,7 @@ class TestManagerModel:
             Manager(  # type: ignore[call-arg]
                 id=1,
                 telegram_id=123456789,
-                # name is missing
+                # pseudonym is missing
                 role=ManagerRole.MANAGER,
                 is_active=True,
                 created_at=_now(),
@@ -73,7 +76,7 @@ class TestManagerModel:
         m = Manager(
             id=1,
             telegram_id=123456789,
-            name="Anna",
+            pseudonym="Anna",
             real_name="Anna Ivanova",
             role=ManagerRole.MANAGER,
             is_active=True,
@@ -87,10 +90,10 @@ class TestManagerModel:
         m = Manager(
             id=1,
             telegram_id=123456789,
-            name="Anna",
+            pseudonym="Anna",
             role=ManagerRole.MANAGER,
             is_active=True,
             created_at=_now(),
         )
         with pytest.raises(Exception):  # noqa: B017
-            m.name = "Changed"
+            m.pseudonym = "Changed"
