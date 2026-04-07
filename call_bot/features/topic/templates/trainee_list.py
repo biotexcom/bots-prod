@@ -10,9 +10,9 @@ class TraineeListTemplates:
     """Manager list and card messages."""
 
     @staticmethod
-    def format_name(*, name: str, real_name: str | None) -> str:
+    def format_name(*, pseudonym: str, real_name: str | None) -> str:
         if not real_name:
-            return name
+            return pseudonym
         parts = real_name.split()
         if len(parts) == 1:
             return parts[0]

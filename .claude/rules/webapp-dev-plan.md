@@ -53,10 +53,3 @@ These rules apply to ALL webapp projects (call-bot, visa-bot, future apps). Keep
 W1–W11: see `webapp/PROGRESS.md` and `git log --oneline`.
 ## 5. Pending phases
 Plans saved to `docs/plans/YYYY-MM-DD-webapp-phaseN-<name>.md`
-#### W11: Frontend error reporting
-Connect to Phase 76a backend endpoint (POST /api/webapp/error).
-1. **reportError function** — `webapp/src/api/error.js`: `reportError(message, stack)` sends POST to `/api/webapp/error`. Deduplicate: skip if same message within 5s. Fire-and-forget (no await, catch silently). Include `contact_id` from URL params
-2. **Connect to global listeners** — in `webapp/app.js`: replace `console.error` in existing `window.onerror` + `unhandledrejection` with `reportError()` call
-3. **Test** — `webapp/tests/error-reporter.test.js`: deduplication, payload structure, fire-and-forget behavior
-Rules to update: `webapp.md` project structure (error.js)
-Specs to update: `docs/call/system/error-reporting.md` (frontend section)

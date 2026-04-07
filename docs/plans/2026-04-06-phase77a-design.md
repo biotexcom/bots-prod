@@ -18,6 +18,46 @@ Replace Supabase SDK with asyncpg in call_bot. Dev/test on local Postgres. visa_
 - Move `libs/repositories/manager_repo.py` → `call_bot/repositories/manager_repo.py`
 - Move manager protocols from `libs/repositories/protocols.py` → `call_bot/repositories/protocols.py`
 - Move `libs/providers/manager.py` → `call_bot/providers/manager.py`
+#### Schema (13 columns)
+| Column | Type | Constraints | Notes |
+|---|---|---|---|
+| `id` | `bigint` | `GENERATED ALWAYS AS IDENTITY PRIMARY KEY` | |
+| `telegram_id` | `bigint` | `NOT NULL UNIQUE` | |
+| `pseudonym` | `text` | `NOT NULL` | renamed from `name` |
+| `real_name` | `text` | | OCR from passport |
+| `email` | `text` | | Google Sheets email |
+| `email_password` | `text` | | **new** — email password |
+| `spreadsheet_id` | `text` | | Google Sheets report ID |
+| `unitalk_login` | `text` | | **new** — Unitalk login |
+| `unitalk_password` | `text` | | renamed from `password` |
+| `sip_line` | `text` | | SIP line for calls |
+| `role` | `text` | `NOT NULL DEFAULT 'trainee'` | |
+| `is_active` | `boolean` | `NOT NULL DEFAULT true` | |
+| `created_at` | `timestamptz` | `NOT NULL DEFAULT now()` | |
+Grouping: identity → person → email block (email, email_password, spreadsheet_id) → unitalk block (login, password, sip_line) → meta (role, is_active, created_at)
+#### Renames and new fields
+- `name` → `pseudonym` — refactor all `manager.name` references across codebase
+- `password` → `unitalk_password` — refactor all `manager.password` references
+- Add `email_password` (nullable text) — new field, no existing references
+- Add `unitalk_login` (nullable text) — new field, no existing references
+#### Model (updated)
+```python
+class Manager(BaseModel):
+    model_config = ConfigDict(frozen=True)
+    id: int
+    telegram_id: int
+    pseudonym: str
+    real_name: str | None = None
+    email: str | None = None
+    email_password: str | None = None
+    spreadsheet_id: str | None = None
+    unitalk_login: str | None = None
+    unitalk_password: str | None = None
+    sip_line: str | None = None
+    role: ManagerRole
+    is_active: bool
+    created_at: datetime
+```
 
 ### RPC functions
 - Stay in Postgres as SQL functions (all 5)

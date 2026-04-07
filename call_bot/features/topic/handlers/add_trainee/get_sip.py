@@ -61,10 +61,10 @@ def create_router() -> Router:
         await manager_writer.upsert(
             {
                 "telegram_id": telegram_id,
-                "name": pseudonym,
+                "pseudonym": pseudonym,
                 "real_name": real_name,
                 "email": email,
-                "password": password,
+                "unitalk_password": password,
                 "sip_line": text,
                 "role": "trainee",
                 "is_active": True,

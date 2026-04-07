@@ -16,7 +16,7 @@ Read each global skill **in full** (SKILL.md + all references/), ONE BY ONE. Aft
 Skills to read before writing:
 1. `~/.claude/skills/python-design-patterns/SKILL.md` — patterns, SOLID, no God classes
 2. `~/.claude/skills/python-performance/SKILL.md` — data structures, no O(n²), caching
-3. `~/.claude/skills/supabase-postgres-best-practices/SKILL.md` — indexes, data types, N+1
+3. `~/.claude/skills/postgres-patterns/SKILL.md` — asyncpg CRUD, Pool DI, indexes, data types, N+1, batch inserts, Docker Postgres, testing
 4. `~/.claude/skills/python-layered-architecture/SKILL.md` — layers, imports direction, placement
 5. `~/.claude/skills/python-idioms/SKILL.md` — anti-patterns, modern syntax
 6. `~/.claude/skills/async-python-patterns/SKILL.md` — fire-and-forget, blocking, cancellation
@@ -49,15 +49,16 @@ Read remaining skills one by one. After each — re-check the plan, report issue
 ### call_bot
 Completed: Phases 17–76a. See `git log --oneline` + `docs/plans/` + `PROGRESS.md`.
 #### Phase 77a: Rewrite call_bot repositories to asyncpg
-Scope: call_bot only. visa_bot stays on Supabase. Dev/test on local Postgres (already installed).
-1. **Config** — add `DATABASE_URL` to Settings, keep `SUPABASE_URL`/`SUPABASE_KEY` for visa_bot
+Scope: call_bot only. visa_bot stays on Supabase. Dev/test on local Postgres (already installed). Design: `docs/plans/2026-04-06-phase77a-design.md`
+1. **Config** — add `database_url: str` to Settings. Keep `SUPABASE_URL`/`SUPABASE_KEY` for visa_bot. Envs: prod `DATABASE_URL=postgresql://bots:PASSWORD@postgres:5432/bots`, local `.env.test` has `DATABASE_URL` (dev bot) + `DATABASE_TEST_URL` (pytest)
 2. **InfraProvider** — add `asyncpg.create_pool(dsn)` as `Pool` (APP scope). Keep Supabase `AsyncClient` for visa_bot
-3. **Move manager to call_bot** — `libs/repositories/manager_repo.py` → `call_bot/repositories/manager_repo.py`. Table `call_bot.managers` (trainee only). Move protocols from `libs/repositories/protocols.py` to `call_bot/repositories/protocols.py`. Update `libs/providers/manager.py` → `call_bot/providers/manager.py`
+3. **Move + refactor manager** — `libs/repositories/manager_repo.py` → `call_bot/repositories/manager_repo.py`. Move protocols from `libs/repositories/protocols.py` → `call_bot/repositories/protocols.py`. Move `libs/providers/manager.py` → `call_bot/providers/manager.py`. Schema changes: `name` → `pseudonym`, `password` → `unitalk_password`, add `email_password`, add `unitalk_login` (13 columns total, see design doc)
 4. **Rewrite call_bot repos** — `contact_repo.py`, `contact_phone_repo.py`, `manager_repo.py`: `.table().select().eq()` → `pool.fetch("SELECT ... WHERE $1", ...)`. RPC calls → `pool.fetchval("SELECT call_bot.assign_batch($1,$2,$3)", ...)`
 5. **Update call_bot providers** — `AsyncClient` → `Pool` in all call_bot provider signatures
 6. **Remove @stamina.retry** from call_bot repos (localhost, no network failures)
-7. **Migration SQL** — `call_bot.managers` table creation + seed trainee data
-8. **Tests** — replace `supabase` fixture with `asyncpg.Pool` to local test DB for call_bot tests
+7. **Migration SQL** — `call_bot.managers` table (13 columns: id, telegram_id, pseudonym, real_name, email, email_password, spreadsheet_id, unitalk_login, unitalk_password, sip_line, role, is_active, created_at) + seed trainee data
+8. **Rename refactor** — update all `manager.name` → `manager.pseudonym` and `manager.password` → `manager.unitalk_password` across codebase (templates, handlers, tests)
+9. **Tests** — replace `supabase` fixture with `asyncpg.Pool` to local test DB for call_bot tests
 Rules to update: `database.md` (asyncpg patterns), `dependency-injection.md` (Pool + AsyncClient coexistence), `project-structure.md` (manager move)
 #### Phase 77b: Docker Postgres + prod deployment + data migration
 Prerequisite: upgrade AWS t3.micro → t3.small (2GB RAM).
@@ -83,8 +84,10 @@ Rules to update: `main.md` (Redis connection)
 4. **Remove polling** — delete `dp.start_polling()` from `main.py`, bot process no longer needed as separate container (merge into API)
 5. **Fallback** — keep polling mode for dev (`DEBUG=True` → polling, prod → webhook)
 Rules to update: `main.md` (webhook mode), `project-structure.md`
-#### Phase 80: Merge dead-number dispositions into one button
-Currently 2 buttons for dead numbers: `🚫 Номер не существует` + `❌ Неправильный номер`. Девушки путаются — оба в мусор. Merge into one: `🚫 Номер мёртвый` / `🚫 Raqam ishlamaydi`. Covers: не существует, неправильный, не зарегистрирован.
+#### Phase 80: Rework disposition buttons — merge dead numbers + add hints
+Two problems: (1) 2 buttons for dead numbers (`🚫 Номер не существует` + `❌ Неправильный номер`) — trainees confused, both go to trash. (2) Trainees don't know which button to press — buttons have short labels without context of what they heard from the carrier.
+**Part A: Merge dead-number buttons**
+Merge into one: `🚫 Номер мёртвый` / `🚫 Raqam ishlamaydi`. Covers: не существует, неправильный, не зарегистрирован.
 1. **Replace 2 dispositions with 1** — remove `NOT_EXISTS` + `WRONG_NUMBER` from `Disposition`, add `DEAD_NUMBER = "dead_number"`. Update `NOT_REACHED_DISPOSITIONS`, `TRASH_DISPOSITIONS`
 2. **Template** — replace `btn_not_exists()` + `btn_wrong_number()` with `btn_dead_number()`: `🚫 Номер мёртвый` / `🚫 Raqam ishlamaydi`
 3. **Render** — replace 2 entries in `_NOT_REACHED_BUTTONS` with 1: `(Disposition.DEAD_NUMBER, DispositionTemplates.btn_dead_number)`
@@ -92,8 +95,14 @@ Currently 2 buttons for dead numbers: `🚫 Номер не существует
 5. **Backward compat** — old `not_exists`/`wrong_number` values in DB still work for display (add to `_SELECTED_TEXT` as aliases)
 6. **Sheets** — update `_SELECTED_TEXT` and `_SHEETS_POTENTIAL_ICON` if needed
 7. **No DB migration** — disposition stored as text, old values display fine
+**Part B: Add descriptions/hints to disposition buttons**
+Trainees hear carrier voice prompts but don't know which button matches. Add short descriptions under each button or in a header message explaining what the trainee heard → which button to press. Examples:
+- `🔔 Гудки, не берёт` → hint: "длинные гудки, никто не отвечает" / "signal ketdi, javob bermayapti"
+- `📴 Абонент выключен` → hint: "голос: абонент выключен или вне зоны" / "abonent o'chirilgan"
+- `🚫 Номер мёртвый` → hint: "голос: номер не существует / другой номер / не зарегистрирован"
+Design decision: hints as subtitle text below buttons (two-line buttons) or as a header message before button grid. Decide during brainstorming.
 Rules to update: `handlers.md` (disposition count 7→6)
-Specs to update: `docs/call/trainee/contact-funnel.md` (merge rows), `docs/call/system/sip-cause-codes.md`
+Specs to update: `docs/call/trainee/contact-funnel.md` (merge rows, add hints), `docs/call/system/sip-cause-codes.md`
 ### visa_bot
 Completed: V1–V4a. See `docs/plans/` + `PROGRESS.md`.
 #### V4b: Girl duplicates

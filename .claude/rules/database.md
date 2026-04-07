@@ -1,6 +1,7 @@
 # Database (Supabase / Postgres)
 Before writing SQL, schema, or queries, read the skill:
-- `~/.claude/skills/supabase-postgres-best-practices/SKILL.md` and relevant `references/`
+- `~/.claude/skills/postgres-patterns/SKILL.md` and relevant `references/` — asyncpg, Pool, indexes, queries, Docker, testing
+- `~/.claude/skills/supabase-postgres-best-practices/SKILL.md` — legacy, visa_bot only (until migrated)
 ## CRITICAL
 1. **Indexes on all WHERE/JOIN/FK columns** — Postgres does NOT auto-create indexes on foreign keys
 2. **Connection pooling** — use Supabase pooler (transaction/session mode), never direct connections

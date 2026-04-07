@@ -42,7 +42,7 @@ def _make_owner() -> Manager:
     return Manager(
         id=1,
         telegram_id=OWNER_TG_ID,
-        name="Owner",
+        pseudonym="Owner",
         real_name=None,
         role=ManagerRole.OWNER,
         is_active=True,
@@ -53,13 +53,13 @@ def _make_owner() -> Manager:
 def _make_trainee(
     manager_id: int = 2,
     telegram_id: int = 7172139170,
-    name: str = "Trainee",
+    pseudonym: str = "Trainee",
     is_active: bool = True,
 ) -> Manager:
     return Manager(
         id=manager_id,
         telegram_id=telegram_id,
-        name=name,
+        pseudonym=pseudonym,
         real_name=None,
         role=ManagerRole.TRAINEE,
         is_active=is_active,
@@ -393,8 +393,8 @@ class TestTopicManagerListFlow:
         from call_bot.features.topic.callbacks import TopicMenuCallback
 
         managers = [
-            _make_trainee(manager_id=2, name="Alice"),
-            _make_trainee(manager_id=3, name="Bob"),
+            _make_trainee(manager_id=2, pseudonym="Alice"),
+            _make_trainee(manager_id=3, pseudonym="Bob"),
         ]
         holder.manager_list.get_all.return_value = managers
 
@@ -419,7 +419,7 @@ class TestTopicManagerListFlow:
             TopicMenuCallback,
         )
 
-        trainee = _make_trainee(manager_id=2, name="Alice")
+        trainee = _make_trainee(manager_id=2, pseudonym="Alice")
         holder.manager_list.get_all.return_value = [trainee]
         holder.manager_list.get_by_id.return_value = trainee
 
@@ -448,8 +448,8 @@ class TestTopicManagerListFlow:
         """Managers -> detail -> deactivate -> popup + list refreshed."""
         from call_bot.features.topic.callbacks import TopicMenuCallback
 
-        trainee = _make_trainee(manager_id=2, name="Alice")
-        deactivated = _make_trainee(manager_id=2, name="Alice", is_active=False)
+        trainee = _make_trainee(manager_id=2, pseudonym="Alice")
+        deactivated = _make_trainee(manager_id=2, pseudonym="Alice", is_active=False)
         holder.manager_list.get_all.return_value = [trainee]
         holder.manager_list.get_by_id.return_value = trainee
         holder.manager_writer.update_active.return_value = deactivated
@@ -484,8 +484,8 @@ class TestTopicManagerListFlow:
         """Managers -> detail (inactive) -> activate -> popup."""
         from call_bot.features.topic.callbacks import TopicMenuCallback
 
-        trainee = _make_trainee(manager_id=2, name="Bob", is_active=False)
-        activated = _make_trainee(manager_id=2, name="Bob", is_active=True)
+        trainee = _make_trainee(manager_id=2, pseudonym="Bob", is_active=False)
+        activated = _make_trainee(manager_id=2, pseudonym="Bob", is_active=True)
         holder.manager_list.get_all.return_value = [trainee]
         holder.manager_list.get_by_id.return_value = trainee
         holder.manager_writer.update_active.return_value = activated
@@ -759,7 +759,7 @@ class TestTopicAddTraineeFullFlow:
             call_kwargs = holder.manager_bulk_writer.upsert.call_args
             assert call_kwargs is not None
             upsert_data = call_kwargs[0][0]
-            assert upsert_data["password"] == "secret123"
+            assert upsert_data["unitalk_password"] == "secret123"
             assert upsert_data["sip_line"] == "11203"
 
     async def test_invalid_email_then_valid(

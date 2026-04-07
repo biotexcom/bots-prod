@@ -141,7 +141,7 @@ class SheetsReportService:
                 telegram_id=telegram_id,
                 manager_id=manager.id,
                 email=manager.email,
-                manager_name=manager.name,
+                manager_name=manager.pseudonym,
                 row=row,
                 potential_row=p_row,
                 notify=notify,

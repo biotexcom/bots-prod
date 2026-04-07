@@ -113,7 +113,7 @@ class TestSheetsReportServiceReport:
     ):
         manager = AsyncMock()
         manager.email = "trainee@test.com"
-        manager.name = "Trainee"
+        manager.pseudonym = "Trainee"
         manager.spreadsheet_id = None
         manager.id = 5
         mock_deps.manager_reader.get_by_telegram_id.side_effect = [manager, manager]
@@ -149,7 +149,7 @@ class TestSheetsReportServiceReport:
     ):
         manager = AsyncMock()
         manager.email = "trainee@test.com"
-        manager.name = "Trainee"
+        manager.pseudonym = "Trainee"
         manager.spreadsheet_id = "existing_id"
         manager.id = 5
         mock_deps.manager_reader.get_by_telegram_id.return_value = manager
@@ -179,7 +179,7 @@ class TestSheetsReportServiceReport:
     ):
         manager = AsyncMock()
         manager.email = "trainee@test.com"
-        manager.name = "Trainee"
+        manager.pseudonym = "Trainee"
         manager.spreadsheet_id = None
         manager.id = 5
         mock_deps.manager_reader.get_by_telegram_id.side_effect = [manager, manager]
@@ -214,7 +214,7 @@ class TestSheetsReportServiceReport:
         """report() returns immediately — create_spreadsheet runs in background."""
         manager = AsyncMock()
         manager.email = "trainee@test.com"
-        manager.name = "Trainee"
+        manager.pseudonym = "Trainee"
         manager.spreadsheet_id = None
         manager.id = 5
         mock_deps.manager_reader.get_by_telegram_id.return_value = manager
@@ -247,7 +247,7 @@ class TestSheetsReportServiceReport:
     ):
         manager = AsyncMock()
         manager.email = "trainee@test.com"
-        manager.name = "Trainee"
+        manager.pseudonym = "Trainee"
         manager.spreadsheet_id = None
         manager.id = 5
         mock_deps.manager_reader.get_by_telegram_id.side_effect = [manager, manager]
@@ -309,7 +309,7 @@ class TestSheetsReportServiceReport:
     ):
         manager = AsyncMock()
         manager.email = "trainee@test.com"
-        manager.name = "Trainee"
+        manager.pseudonym = "Trainee"
         manager.spreadsheet_id = None
         manager.id = 5
         mock_deps.manager_reader.get_by_telegram_id.side_effect = [manager, manager]
@@ -393,7 +393,7 @@ class TestSheetsReportServiceReport:
 
         manager = AsyncMock()
         manager.email = "trainee@test.com"
-        manager.name = "Trainee"
+        manager.pseudonym = "Trainee"
         manager.spreadsheet_id = None
         manager.id = 5
         mock_deps.manager_reader.get_by_telegram_id.side_effect = [manager, manager]
@@ -430,7 +430,7 @@ class TestSheetsReportServiceReport:
         """First disposition: append_row must be called after header setup."""
         manager = AsyncMock()
         manager.email = "trainee@test.com"
-        manager.name = "Trainee"
+        manager.pseudonym = "Trainee"
         manager.spreadsheet_id = None
         manager.id = 5
         mock_deps.manager_reader.get_by_telegram_id.side_effect = [manager, manager]
@@ -473,7 +473,7 @@ class TestPotentialSheet:
         """wants_program disposition -> row appended to 'Потенциальные' sheet."""
         manager = AsyncMock()
         manager.email = "trainee@test.com"
-        manager.name = "Trainee"
+        manager.pseudonym = "Trainee"
         manager.spreadsheet_id = "existing_id"
         manager.id = 5
         mock_deps.manager_reader.get_by_telegram_id.return_value = manager
@@ -505,7 +505,7 @@ class TestPotentialSheet:
     ):
         manager = AsyncMock()
         manager.email = "trainee@test.com"
-        manager.name = "Trainee"
+        manager.pseudonym = "Trainee"
         manager.spreadsheet_id = "existing_id"
         manager.id = 5
         mock_deps.manager_reader.get_by_telegram_id.return_value = manager
@@ -535,7 +535,7 @@ class TestPotentialSheet:
     ):
         manager = AsyncMock()
         manager.email = "trainee@test.com"
-        manager.name = "Trainee"
+        manager.pseudonym = "Trainee"
         manager.spreadsheet_id = "existing_id"
         manager.id = 5
         mock_deps.manager_reader.get_by_telegram_id.return_value = manager
@@ -566,7 +566,7 @@ class TestPotentialSheet:
     ):
         manager = AsyncMock()
         manager.email = "trainee@test.com"
-        manager.name = "Trainee"
+        manager.pseudonym = "Trainee"
         manager.spreadsheet_id = None
         manager.id = 5
         mock_deps.manager_reader.get_by_telegram_id.side_effect = [manager, manager]
@@ -600,7 +600,7 @@ class TestPotentialSheet:
     ):
         manager = AsyncMock()
         manager.email = "trainee@test.com"
-        manager.name = "Trainee"
+        manager.pseudonym = "Trainee"
         manager.spreadsheet_id = "existing_id"
         manager.id = 5
         mock_deps.manager_reader.get_by_telegram_id.return_value = manager
@@ -631,7 +631,7 @@ class TestPotentialSheet:
         """ensure_sheet and append_to_sheet use 'Потенциальные', not 'Результаты'."""
         manager = AsyncMock()
         manager.email = "trainee@test.com"
-        manager.name = "Trainee"
+        manager.pseudonym = "Trainee"
         manager.spreadsheet_id = "existing_id"
         manager.id = 5
         mock_deps.manager_reader.get_by_telegram_id.return_value = manager
@@ -664,7 +664,7 @@ class TestPotentialSheet:
         """Potential sheet 'Qaror' column must contain emoji icon, not full text."""
         manager = AsyncMock()
         manager.email = "trainee@test.com"
-        manager.name = "Trainee"
+        manager.pseudonym = "Trainee"
         manager.spreadsheet_id = "existing_id"
         manager.id = 5
         mock_deps.manager_reader.get_by_telegram_id.return_value = manager
@@ -698,7 +698,7 @@ class TestPotentialSheet:
         """'thinking' disposition in potential sheet uses emoji only."""
         manager = AsyncMock()
         manager.email = "trainee@test.com"
-        manager.name = "Trainee"
+        manager.pseudonym = "Trainee"
         manager.spreadsheet_id = "existing_id"
         manager.id = 5
         mock_deps.manager_reader.get_by_telegram_id.return_value = manager

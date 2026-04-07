@@ -51,7 +51,7 @@ def _page_slice(
     start = page * _PAGE_SIZE
     page_managers = managers[start : start + _PAGE_SIZE]
     items = [
-        (i, m, TraineeListTemplates.format_name(name=m.name, real_name=m.real_name))
+        (i, m, TraineeListTemplates.format_name(pseudonym=m.pseudonym, real_name=m.real_name))
         for i, m in enumerate(page_managers, start=start + 1)
     ]
     return items, total_pages
@@ -125,7 +125,7 @@ def build_list_page(
 def build_card_text(manager: Manager) -> str:
     """Build text for manager card message."""
     display_name = TraineeListTemplates.format_name(
-        name=manager.name, real_name=manager.real_name
+        pseudonym=manager.pseudonym, real_name=manager.real_name
     )
     return TraineeListTemplates.manager_card(
         display_name=display_name,
