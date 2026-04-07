@@ -51,19 +51,7 @@ Read remaining skills one by one. After each — re-check the plan, report issue
 6. `/progress` — update PROGRESS.md
 ## 4. Pending phases
 ### call_bot
-Completed: Phases 17–76a. See `git log --oneline` + `docs/plans/` + `PROGRESS.md`.
-#### Phase 77a: Rewrite call_bot repositories to asyncpg
-Scope: call_bot only. visa_bot stays on Supabase. Dev/test on local Postgres (already installed). Design: `docs/plans/2026-04-06-phase77a-design.md`
-1. **Config** — add `database_url: str` to Settings. Keep `SUPABASE_URL`/`SUPABASE_KEY` for visa_bot. Envs: prod `DATABASE_URL=postgresql://bots:PASSWORD@postgres:5432/bots`, local `.env.test` has `DATABASE_URL` (dev bot) + `DATABASE_TEST_URL` (pytest)
-2. **InfraProvider** — add `asyncpg.create_pool(dsn)` as `Pool` (APP scope). Keep Supabase `AsyncClient` for visa_bot
-3. **Move + refactor manager** — `libs/repositories/manager_repo.py` → `call_bot/repositories/manager_repo.py`. Move protocols from `libs/repositories/protocols.py` → `call_bot/repositories/protocols.py`. Move `libs/providers/manager.py` → `call_bot/providers/manager.py`. Schema changes: `name` → `pseudonym`, `password` → `unitalk_password`, add `email_password`, add `unitalk_login` (13 columns total, see design doc)
-4. **Rewrite call_bot repos** — `contact_repo.py`, `contact_phone_repo.py`, `manager_repo.py`: `.table().select().eq()` → `pool.fetch("SELECT ... WHERE $1", ...)`. RPC calls → `pool.fetchval("SELECT call_bot.assign_batch($1,$2,$3)", ...)`
-5. **Update call_bot providers** — `AsyncClient` → `Pool` in all call_bot provider signatures
-6. **Remove @stamina.retry** from call_bot repos (localhost, no network failures)
-7. **Migration SQL** — `call_bot.managers` table (13 columns: id, telegram_id, pseudonym, real_name, email, email_password, spreadsheet_id, unitalk_login, unitalk_password, sip_line, role, is_active, created_at) + seed trainee data
-8. **Rename refactor** — update all `manager.name` → `manager.pseudonym` and `manager.password` → `manager.unitalk_password` across codebase (templates, handlers, tests)
-9. **Tests** — replace `supabase` fixture with `asyncpg.Pool` to local test DB for call_bot tests
-Rules to update: `database.md` (asyncpg patterns), `dependency-injection.md` (Pool + AsyncClient coexistence), `project-structure.md` (manager move)
+Completed: Phases 17–77a. See `git log --oneline` + `docs/plans/` + `PROGRESS.md`.
 #### Phase 77b: Docker Postgres + prod deployment + migration runner
 Prerequisite: upgrade AWS t3.micro → t3.small (2GB RAM).
 1. **Rewrite migrations** — delete all 16 old Supabase migrations (`001_initial.sql`...`drop_contacts_phone.sql`) + delete `setup_local.sql`. Create single `db/migrations/call_bot/001_init.sql` = final schema (clean, no Supabase grants/roles). Future changes: `002_xxx.sql`, `003_xxx.sql` etc.
