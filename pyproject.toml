@@ -82,3 +82,4 @@ ignore_missing_imports = true
 asyncio_mode = "auto"
 testpaths = ["tests"]
 addopts = "-n auto --dist loadgroup"
+import_mode = "importlib"
