@@ -66,7 +66,10 @@ class ManagerRepository:
             "UPDATE call_bot.managers SET is_active = $1 WHERE id = $2 RETURNING *",
             is_active, manager_id,
         )
-        logger.debug("manager_active_updated", manager_id=manager_id, is_active=is_active)
+        logger.debug(
+            "manager_active_updated",
+            manager_id=manager_id, is_active=is_active,
+        )
         return Manager.model_validate(dict(row))
 
     async def upsert(self, row: dict[str, Any]) -> None:
@@ -78,9 +81,11 @@ class ManagerRepository:
         vals = list(row.values())
         placeholders = ", ".join(f"${i + 1}" for i in range(len(cols)))
         col_names = ", ".join(cols)
-        update_set = ", ".join(f"{c} = EXCLUDED.{c}" for c in cols if c != "telegram_id")
+        update_set = ", ".join(
+            f"{c} = EXCLUDED.{c}" for c in cols if c != "telegram_id"
+        )
         await self._pool.execute(
-            f"INSERT INTO call_bot.managers ({col_names}) VALUES ({placeholders}) "  # noqa: S608
+            f"INSERT INTO call_bot.managers ({col_names}) VALUES ({placeholders}) "
             f"ON CONFLICT (telegram_id) DO UPDATE SET {update_set}",
             *vals,
         )

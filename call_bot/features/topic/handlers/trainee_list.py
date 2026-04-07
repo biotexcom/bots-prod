@@ -51,7 +51,13 @@ def _page_slice(
     start = page * _PAGE_SIZE
     page_managers = managers[start : start + _PAGE_SIZE]
     items = [
-        (i, m, TraineeListTemplates.format_name(pseudonym=m.pseudonym, real_name=m.real_name))
+        (
+            i,
+            m,
+            TraineeListTemplates.format_name(
+                pseudonym=m.pseudonym, real_name=m.real_name,
+            ),
+        )
         for i, m in enumerate(page_managers, start=start + 1)
     ]
     return items, total_pages

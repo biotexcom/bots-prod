@@ -70,9 +70,10 @@ class ContactRepository:
     ) -> None:
         if not updates:
             return
-        ids, statuses, causes = zip(*updates)  # single-pass decomposition
+        ids, statuses, causes = zip(*updates, strict=True)
         await self._pool.execute(
-            "SELECT call_bot.mark_called_batch($1::bigint[], $2::text[], $3::integer[])",
+            "SELECT call_bot.mark_called_batch("
+            "$1::bigint[], $2::text[], $3::integer[])",
             list(ids), list(statuses), list(causes),
         )
         logger.debug("contacts_marked_called_batch", count=len(updates))
@@ -111,7 +112,9 @@ class ContactRepository:
         return count
 
     async def count_all(self) -> int:
-        count = await self._pool.fetchval("SELECT count(*) FROM call_bot.contacts")
+        count: int = await self._pool.fetchval(
+            "SELECT count(*) FROM call_bot.contacts",
+        )
         logger.debug("contacts_counted", count=count)
         return count
 
@@ -137,7 +140,8 @@ class ContactRepository:
     async def _insert_chunk(self, rows: list[dict[str, Any]]) -> list[int]:
         result = await self._pool.fetch(
             """INSERT INTO call_bot.contacts
-               (name, city, age, height, weight, children_count, cesarean_count, blood_type)
+               (name, city, age, height, weight,
+                children_count, cesarean_count, blood_type)
                SELECT * FROM unnest(
                    $1::text[], $2::text[], $3::int[], $4::int[],
                    $5::int[], $6::int[], $7::int[], $8::text[]
@@ -197,7 +201,7 @@ class ContactRepository:
         vals = list(fields.values())
         set_clause = ", ".join(f"{c} = ${i + 1}" for i, c in enumerate(cols))
         await self._pool.execute(
-            f"UPDATE call_bot.contacts SET {set_clause} WHERE id = ${len(cols) + 1}",  # noqa: S608
+            f"UPDATE call_bot.contacts SET {set_clause} WHERE id = ${len(cols) + 1}",
             *vals, contact_id,
         )
         logger.debug("contact_fields_updated", contact_id=contact_id, fields=cols)

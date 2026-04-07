@@ -5,11 +5,11 @@ import pytest
 
 pytestmark = pytest.mark.xdist_group("db")
 
-from call_bot.errors import ContactNotFoundError
-from call_bot.models.contact import Contact
-from call_bot.models.enums import City
-from call_bot.repositories.contact_repo import ContactRepository
-from call_bot.repositories.protocols import (
+from call_bot.errors import ContactNotFoundError  # noqa: E402
+from call_bot.models.contact import Contact  # noqa: E402
+from call_bot.models.enums import City  # noqa: E402
+from call_bot.repositories.contact_repo import ContactRepository  # noqa: E402
+from call_bot.repositories.protocols import (  # noqa: E402
     ContactAssignmentFetcher,
     ContactAssignmentReleaser,
     ContactBatchReader,
@@ -17,7 +17,7 @@ from call_bot.repositories.protocols import (
     ContactByIdReader,
     ContactCallMarker,
 )
-from tests.conftest import create_test_contact_pg
+from tests.conftest import create_test_contact_pg  # noqa: E402
 
 _TRAINEE_TG_ID = 111222333
 

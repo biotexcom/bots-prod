@@ -47,7 +47,8 @@ class ContactPhoneRepository:
         result: set[str] = set()
         for chunk in batched(phones, 500, strict=False):
             rows = await self._pool.fetch(
-                "SELECT phone FROM call_bot.contact_phones WHERE phone = ANY($1::text[])",
+                "SELECT phone FROM call_bot.contact_phones"
+                " WHERE phone = ANY($1::text[])",
                 list(chunk),
             )
             result |= {row["phone"] for row in rows}

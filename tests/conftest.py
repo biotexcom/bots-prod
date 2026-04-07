@@ -17,9 +17,11 @@ _env_test_path = Path(__file__).parent.parent / ".env.test"
 if _env_test_path.exists():
     load_dotenv(_env_test_path, override=True)
 
+import os  # noqa: E402
 from collections.abc import AsyncIterator, Iterator  # noqa: E402
 from typing import Any  # noqa: E402
 
+import asyncpg  # noqa: E402
 import pytest  # noqa: E402
 import pytest_asyncio  # noqa: E402
 import stamina  # noqa: E402
@@ -29,8 +31,6 @@ from call_bot.models.contact import Contact  # noqa: E402
 from libs.config import Settings, get_settings  # noqa: E402
 from libs.models.manager import Manager  # noqa: E402
 from supabase import AsyncClient, acreate_client  # noqa: E402
-import asyncpg  # noqa: E402
-import os  # noqa: E402
 
 # =============================================================================
 # BASE FIXTURES
@@ -120,7 +120,9 @@ async def test_pool() -> AsyncIterator[asyncpg.Pool]:
     dsn = os.environ.get("DATABASE_TEST_URL")
     if not dsn:
         pytest.skip("DATABASE_TEST_URL not set")
-    pool = await asyncpg.create_pool(dsn=dsn, min_size=1, max_size=3, command_timeout=10)
+    pool = await asyncpg.create_pool(
+        dsn=dsn, min_size=1, max_size=3, command_timeout=10,
+    )
     yield pool
     await pool.close()
 

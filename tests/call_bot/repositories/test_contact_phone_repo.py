@@ -6,15 +6,17 @@ import pytest_asyncio
 
 pytestmark = pytest.mark.xdist_group("db")
 
-from call_bot.models.contact_phone import ContactPhone
-from call_bot.repositories.contact_phone_repo import ContactPhoneRepository
-from call_bot.repositories.protocols import (
+from call_bot.models.contact_phone import ContactPhone  # noqa: E402
+from call_bot.repositories.contact_phone_repo import (  # noqa: E402
+    ContactPhoneRepository,
+)
+from call_bot.repositories.protocols import (  # noqa: E402
     ContactPhoneBulkWriter,
     ContactPhoneChecker,
     ContactPhoneReader,
     ContactPhoneWriter,
 )
-from tests.conftest import create_test_contact_pg
+from tests.conftest import create_test_contact_pg  # noqa: E402
 
 
 @pytest_asyncio.fixture
@@ -82,7 +84,9 @@ class TestGetExistingPhones:
             "INSERT INTO call_bot.contact_phones (contact_id, phone) VALUES ($1, $2)",
             contact.id, "+998900001111",
         )
-        result = await phone_repo.get_existing_phones(["+998900001111", "+998900009999"])
+        result = await phone_repo.get_existing_phones(
+            ["+998900001111", "+998900009999"],
+        )
         assert result == {"+998900001111"}
 
     async def test_empty_input(self, phone_repo: ContactPhoneRepository) -> None:

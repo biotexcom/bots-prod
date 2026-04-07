@@ -6,18 +6,17 @@ import pytest_asyncio
 
 pytestmark = pytest.mark.xdist_group("db")
 
-from call_bot.repositories.manager_repo import ManagerRepository
-from libs.models.enums import ManagerRole
-from libs.models.manager import Manager
-from libs.repositories.protocols import (
+from call_bot.repositories.manager_repo import ManagerRepository  # noqa: E402
+from libs.models.enums import ManagerRole  # noqa: E402
+from libs.models.manager import Manager  # noqa: E402
+from libs.repositories.protocols import (  # noqa: E402
     ManagerActiveWriter,
     ManagerAuthChecker,
-    ManagerBulkWriter,
     ManagerListReader,
     ManagerRoleReader,
     ManagerSpreadsheetWriter,
 )
-from tests.conftest import create_test_manager_pg
+from tests.conftest import create_test_manager_pg  # noqa: E402
 
 
 @pytest_asyncio.fixture
@@ -38,7 +37,9 @@ class TestManagerRepoProtocol:
     def test_implements_active_writer(self, manager_repo: ManagerRepository) -> None:
         assert isinstance(manager_repo, ManagerActiveWriter)
 
-    def test_implements_spreadsheet_writer(self, manager_repo: ManagerRepository) -> None:
+    def test_implements_spreadsheet_writer(
+        self, manager_repo: ManagerRepository,
+    ) -> None:
         assert isinstance(manager_repo, ManagerSpreadsheetWriter)
 
 
@@ -83,7 +84,10 @@ class TestGetActiveByRole:
     async def test_returns_active_managers(
         self, manager_repo: ManagerRepository, test_pool: asyncpg.Pool
     ) -> None:
-        await create_test_manager_pg(test_pool, telegram_id=100, pseudonym="Active", role="manager")
+        await create_test_manager_pg(
+            test_pool, telegram_id=100,
+            pseudonym="Active", role="manager",
+        )
         await create_test_manager_pg(
             test_pool, telegram_id=200, pseudonym="Inactive",
             role="manager", is_active=False,
@@ -112,14 +116,20 @@ class TestGetAll:
         self, manager_repo: ManagerRepository, test_pool: asyncpg.Pool
     ) -> None:
         await create_test_manager_pg(test_pool, telegram_id=100, pseudonym="A")
-        await create_test_manager_pg(test_pool, telegram_id=200, pseudonym="B", is_active=False)
+        await create_test_manager_pg(
+            test_pool, telegram_id=200,
+            pseudonym="B", is_active=False,
+        )
         result = await manager_repo.get_all()
         assert len(result) == 2
 
     async def test_active_first_ordering(
         self, manager_repo: ManagerRepository, test_pool: asyncpg.Pool
     ) -> None:
-        await create_test_manager_pg(test_pool, telegram_id=100, pseudonym="Inactive", is_active=False)
+        await create_test_manager_pg(
+            test_pool, telegram_id=100,
+            pseudonym="Inactive", is_active=False,
+        )
         await create_test_manager_pg(test_pool, telegram_id=200, pseudonym="Active")
         result = await manager_repo.get_all()
         assert result[0].is_active is True
@@ -155,7 +165,9 @@ class TestUpdateActive:
     async def test_activate(
         self, manager_repo: ManagerRepository, test_pool: asyncpg.Pool
     ) -> None:
-        created = await create_test_manager_pg(test_pool, telegram_id=200, is_active=False)
+        created = await create_test_manager_pg(
+            test_pool, telegram_id=200, is_active=False,
+        )
         result = await manager_repo.update_active(created.id, is_active=True)
         assert result.is_active is True
 

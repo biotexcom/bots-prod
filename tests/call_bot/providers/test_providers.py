@@ -5,6 +5,7 @@ from dishka import make_async_container
 from call_bot.providers import get_all_providers
 from call_bot.repositories.contact_phone_repo import ContactPhoneRepository
 from call_bot.repositories.contact_repo import ContactRepository
+from call_bot.repositories.manager_repo import ManagerRepository
 from call_bot.repositories.protocols import (
     ContactBatchReader,
     ContactBulkWriter,
@@ -17,7 +18,6 @@ from call_bot.services.disposition_service import DispositionService
 from call_bot.services.import_service import ImportService
 from call_bot.services.protocols import BatchFetcher, CsvImporter, DispositionApplier
 from libs.providers import get_libs_providers
-from call_bot.repositories.manager_repo import ManagerRepository
 from libs.repositories.protocols import (
     ManagerAuthChecker,
     ManagerListReader,
