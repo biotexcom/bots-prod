@@ -114,13 +114,13 @@ async def cleanup_db(supabase: AsyncClient):  # type: ignore[no-untyped-def]
 # =============================================================================
 
 
-@pytest_asyncio.fixture(scope="session")
+@pytest_asyncio.fixture
 async def test_pool() -> AsyncIterator[asyncpg.Pool]:
-    """Session-wide asyncpg pool for call_bot integration tests."""
+    """Per-test asyncpg pool for call_bot integration tests."""
     dsn = os.environ.get("DATABASE_TEST_URL")
     if not dsn:
         pytest.skip("DATABASE_TEST_URL not set")
-    pool = await asyncpg.create_pool(dsn=dsn, min_size=1, max_size=5, command_timeout=10)
+    pool = await asyncpg.create_pool(dsn=dsn, min_size=1, max_size=3, command_timeout=10)
     yield pool
     await pool.close()
 
