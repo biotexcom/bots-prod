@@ -40,11 +40,13 @@ Note: `/test` (full suite) is NOT in the post-work chain — subagents run tests
 - `/idioms` — Python idioms: non-idiomatic code, anti-patterns, missing modern Python 3.13+ features
 - `/mock-sync` — verify mock_server matches current aiogram + Telegram Bot API, fix gaps, write tests
 
-## Parallel test execution (pytest-xdist)
+## Test execution
+**During call_bot development:** `pytest tests/call_bot/ tests/libs/` (~15 sec). Do NOT run visa_bot tests.
+**Full suite (before merge to main):** `pytest tests/` (~50 sec).
 Tests run in parallel via `pytest-xdist` (`-n auto --dist loadgroup` in pyproject.toml).
 - **DB tests** must be marked `pytestmark = pytest.mark.xdist_group("db")` at module level — this groups them into a single worker to avoid cleanup conflicts
 - **All other tests** run in parallel across workers automatically
-- When adding new test files that use real Supabase (`supabase` fixture), always add the `xdist_group("db")` marker
+- When adding new test files that use real asyncpg (`test_pool` fixture), always add the `xdist_group("db")` marker
 - mutmut is NOT used (broken on Python 3.13) — use manual mutation analysis instead
 
 ## Git workflow
