@@ -54,7 +54,7 @@ Read remaining skills one by one. After each — re-check the plan, report issue
 6. `/progress` — update PROGRESS.md
 ## 4. Pending phases
 ### call_bot
-Completed: Phases 17–77b. See `git log --oneline` + `docs/plans/` + `PROGRESS.md`.
+Completed: Phases 17–78. See `git log --oneline` + `docs/plans/` + `PROGRESS.md`.
 #### Phase 77c: Postgres + Redis backups, data migration, prod deploy
 1. **pg_dump cron** — daily backup to `/backups/` volume, keep 7 days, rotation script
 2. **Verify restore** — test restore from backup to fresh DB

@@ -1,4 +1,53 @@
 
+## Phase 78: Docker Redis Service + Connection Hardening (7bfe958)
+**Date:** 2026-04-07
+**Goal:** Add Redis as a Docker Compose service with persistence and security hardening. Harden Redis client connection with timeouts/keepalive. Remove stamina retry from Redis repositories (local Docker Redis doesn't need it). Fix pre-existing bug where webhook handlers caught wrong exception types for Redis errors.
+### Created Files
+| File | Purpose |
+|------|---------|
+| `docs/plans/2026-04-07-phase78-plan.md` | Implementation plan (7 tasks) |
+| `docs/plans/2026-04-07-phase78-redis-docker-design.md` | Design document — Redis Docker architecture, persistence, security decisions |
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `deployment/call-bot/compose.yaml` | Added `redis:7-alpine` service: `user: "999:999"` (avoids cap_drop:ALL issue), `read_only: true`, AOF+RDB hybrid persistence (`aof-use-rdb-preamble`), `maxmemory 256mb`, `noeviction` policy, `tcp-keepalive 300`, healthcheck `redis-cli ping`, 512M memory limit, `backend` network only. Added `redis-data:` volume. Added `depends_on: redis (service_healthy)` to bot and api. Updated watchdog `WATCH_CONTAINERS` to include redis |
+| `libs/providers/infra.py` | Hardened `redis()` provider: added `socket_timeout=5`, `socket_connect_timeout=10`, `socket_keepalive=True`, `health_check_interval=30`. Added `await client.ping()` for startup verification. Added `redis_client_created`/`redis_client_closed` structured logs (matching asyncpg pattern). Updated docstring |
+| `call_bot/repositories/redis_session.py` | Removed `import stamina` and all 11 `@stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)` decorators. Replaced `self._redis.delete()` → `self._redis.unlink()` in `reset()` method (non-blocking for large keys) |
+| `call_bot/repositories/redis_call_state.py` | Removed `import stamina` and all 9 `@stamina.retry` decorators. Replaced `self._redis.delete()` → `self._redis.unlink()` in `reset()` method. Kept `delete()` in `clear_calling` (tiny flag key) and `_save_raw` pipeline (flag management) |
+| `call_bot/api/routes/call_end.py` | **Bug fix:** Changed `except (ConnectionError, TimeoutError)` → `except RedisError` for `set_result` guard. Changed `except (ConnectionError, TimeoutError, httpx.ConnectError, httpx.TimeoutException)` → `except (asyncpg.PostgresError, asyncpg.InterfaceError, RedisError, httpx.ConnectError, httpx.TimeoutException)` for `mark_called` guard. Added `import asyncpg` and `from redis.exceptions import RedisError` |
+| `call_bot/api/routes/call_answer.py` | **Bug fix:** Changed `except (ConnectionError, TimeoutError)` → `except RedisError` for `set_answered` guard. Changed `except* (ConnectionError, TimeoutError, asyncio.TimeoutError)` → `except* (RedisError, asyncio.TimeoutError)` in render guard. Added `from redis.exceptions import RedisError` |
+| `call_bot/api/routes/webapp/form.py` | **Bug fix:** Changed `except* (ConnectionError, TimeoutError, asyncio.TimeoutError)` → `except* (RedisError, asyncio.TimeoutError)` in `_try_rerender_card`. Added `from redis.exceptions import RedisError` |
+| `main.py` | Removed misleading `logger.info("redis_connected")` line — Redis.from_url is lazy (no actual connection). Now `infra.py` does proper `ping()` + log at provider creation |
+| `tests/call_bot/api/test_unitalk.py` | Updated 3 tests: `ConnectionError("Redis down")` → `redis.exceptions.ConnectionError("Redis down")`, `ConnectionError("DB down")` → `asyncpg.InterfaceError("DB down")`. Added `import asyncpg, redis.exceptions` |
+| `.env.example` | Changed `REDIS_URL` default from `redis://localhost:6379/0` to `redis://redis:6379/0` (Docker). Added comment with localhost alternative for dev |
+| `.claude/rules/database.md` | Added item 22: Docker Redis configuration reference |
+| `.claude/rules/error-handling.md` | Replaced two Redis stamina bullet points with single "Redis (local Docker) — no stamina needed" note |
+| `.claude/rules/main.md` | Added "Environment files" section documenting .env/.env.test/.env.example |
+| `.claude/rules/development-plan.md` | Updated Phase 78 description. Added redis-patterns skill to pre-planning checklist |
+| `CLAUDE.md` | Added "Environment files" section |
+### How It Works
+1. **Docker Compose** — Redis starts on `backend` network (internal, no external access). Bot/API wait via `depends_on: redis (service_healthy)`. Healthcheck: `redis-cli ping` every 10s
+2. **Connection** — `InfraProvider.redis()` creates client with timeouts and keepalive. `ping()` verifies connection at startup. Structured logs on create/close
+3. **No retry needed** — Local Docker Redis on bridge network. redis-py handles reconnection. Same rationale as asyncpg in Phase 77a. Webhook handlers keep explicit `try/except RedisError` at HTTP boundary for 500 response
+4. **Persistence** — AOF with `everysec` fsync + RDB preamble. RDB snapshot every 60s if 1000+ changes. Named volume `redis-data`
+5. **Security** — `cap_drop: ALL`, `read_only: true`, `no-new-privileges:true`, `user: "999:999"` (runs as redis user, no root)
+### Bugs Found and Fixed
+- **CRITICAL (pre-existing):** Webhook handlers (`call_end.py`, `call_answer.py`, `form.py`) caught `builtins.ConnectionError`/`TimeoutError` but redis-py raises `redis.exceptions.ConnectionError`/`TimeoutError` — completely different class hierarchy. The `except` guards were dead code for actual Redis failures. Fixed to catch `redis.exceptions.RedisError`
+- **HIGH (pre-existing):** `mark_called` guard in `call_end.py` caught `builtins.ConnectionError` for asyncpg errors. asyncpg raises `asyncpg.PostgresError`/`InterfaceError`. Fixed
+- **Redis `cap_drop: ALL` crash** — Redis Alpine entrypoint uses `gosu` to switch from root to redis user, requires `SETUID`/`SETGID` caps. Fixed with `user: "999:999"` to skip the user switch entirely
+### Key Decisions
+- `user: "999:999"` over `cap_add: SETUID, SETGID` — cleaner than adding caps back. Redis doesn't need root at all. UID 999 is the redis user in Alpine
+- `unlink()` only in `reset()` methods (large session/call-state hashes). `delete()` kept for tiny flag keys in pipeline and `clear_calling`
+- `RedisError` (base class) in webhook guards — catches all redis-py failures, not just connection/timeout
+### Test Results
+- 1345 tests pass, 0 failures
+- 3 webhook tests updated to use correct exception types
+- Ruff clean, mypy clean (pre-existing redis-py stub issues only)
+- Docker Compose smoke test: Redis starts healthy, PONG response, maxmemory-policy=noeviction confirmed
+- Plan: `docs/plans/2026-04-07-phase78-plan.md`
+- Design: `docs/plans/2026-04-07-phase78-redis-docker-design.md`
+- Commit: 7bfe958
+
 ## Phase 77b: Docker Postgres + Migration Runner + Watchdog (f640a5f)
 **Date:** 2026-04-07
 **Goal:** Add Postgres container to Docker Compose, automatic migration runner at startup, watchdog container for crash alerts. Clean up dead sip_line config and Supabase test fixtures.
