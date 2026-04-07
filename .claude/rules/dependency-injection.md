@@ -2,13 +2,13 @@
 For Dishka API details, use Context7: `resolve-library-id` → `query-docs` for `dishka`.
 For DI patterns (manual, FastAPI, aiogram, Dishka comparison): `~/.claude/skills/python-layered-architecture/references/dependency-injection.md`
 ## CRITICAL
-1. **APP scope** — shared long-lived resources: `Settings`, `AsyncClient` (Supabase), HTTP clients
+1. **APP scope** — shared long-lived resources: `Settings`, `asyncpg.Pool`, `AsyncClient` (Supabase, visa_bot only), HTTP clients
 2. **REQUEST scope** — per-request: repositories, services; created and destroyed each request
 3. **`auto_inject=True`** — use `FromDishka[ServiceType]` in handler signatures; never resolve manually
 ## HIGH
 4. **`yield` for lifecycle** — ALL APP-scoped resources use `yield` in provider for consistent lifecycle management. Even if cleanup happens elsewhere (e.g. dp.shutdown), `yield` makes the contract explicit
 5. **Never `container.get()` in business code** — only in composition root (startup); use injection everywhere else
-6. **Two-level provider assembly** — `libs/providers/`: `InfraProvider` (APP: Settings, Supabase, Bot, Redis), `ManagerProvider` (REQUEST: repo + 7 protocols), `GoogleSheetsProvider` (APP: GoogleSheetsClient). `call_bot/providers/`: domain providers auto-discovered via `get_all_providers()`. Container: `make_async_container(*get_libs_providers(), *get_all_providers())`. New call_bot provider = new file in `call_bot/providers/`, zero edits elsewhere
+6. **Two-level provider assembly** — `libs/providers/`: `InfraProvider` (APP: Settings, asyncpg.Pool, Supabase AsyncClient, Bot, Redis), `GoogleSheetsProvider` (APP: GoogleSheetsClient). `call_bot/providers/`: domain providers auto-discovered via `get_all_providers()`, including `ManagerProvider` (REQUEST: repo + 7 protocols). Container: `make_async_container(*get_libs_providers(), *get_all_providers())`. New call_bot provider = new file in `call_bot/providers/`, zero edits elsewhere. call_bot repos receive `Pool`, visa_bot repos receive `AsyncClient`. Manager protocols stay in `libs/repositories/protocols.py` (shared by middleware)
 ## MEDIUM
 7. **Test overrides** — create `TestProvider` that replaces real providers with in-memory implementations
 8. **No circular providers** — if A needs B and B needs A, introduce a coordinator or split responsibilities

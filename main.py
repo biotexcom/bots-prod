@@ -82,10 +82,11 @@ async def main() -> None:
 
         register_redis_hook_globally(dp, storage)
 
-        from libs.dev.seed import run_seed
-        from supabase import AsyncClient as _SB
+        import asyncpg
 
-        await run_seed(await container.get(_SB))
+        from libs.dev.seed import run_seed
+
+        await run_seed(await container.get(asyncpg.Pool))
 
     try:
         await dp.start_polling(bot)

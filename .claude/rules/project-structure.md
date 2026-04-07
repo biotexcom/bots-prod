@@ -3,6 +3,9 @@ File map for the codebase. Update when adding new modules.
 ```
 main.py                          # Entry point: create_dp() + polling (webhook API is separate process)
 api_main.py                      # Shared FastAPI entry point — uvicorn api_main:create_app --factory
+db/
+  setup_local.sql                  # Consolidated call_bot schema for local Postgres (dev/test one-time setup)
+  migrations/call_bot/             # SQL migration files (documentation copies)
 libs/
   errors.py                      # BaseAppError → UserError / InfraError — shared base hierarchy
   logging_config.py              # setup_logging(json_logs, noisy_loggers) — structlog config
@@ -35,19 +38,17 @@ libs/
   models/
     __init__.py                    # Re-exports Manager, ManagerRole
     enums.py                       # ManagerRole(StrEnum) — shared roles for all bots
-    manager.py                     # Manager(BaseModel, frozen) — shared manager model
+    manager.py                     # Manager(BaseModel, frozen) — pseudonym, unitalk_password, email_password, unitalk_login. Shared by both bots + middleware
   repositories/
     __init__.py
     protocols.py                   # ManagerAuthChecker, ManagerRoleReader, ManagerListReader, ManagerActiveWriter, ManagerBulkWriter, ManagerBulkDeleter, ManagerSpreadsheetWriter
-    manager_repo.py                # ManagerRepository(AsyncClient) — public.managers
   google_sheets/                   # Google Sheets integration
     __init__.py                    # Re-export GoogleSheetsClient
     client.py                      # GoogleSheetsClient — gspread + asyncio.to_thread, stamina retry. APP scope
     call_report.py                 # build_row(), build_potential_row(), headers(), potential_headers(), RESULTS_SHEET_TITLE, POTENTIAL_SHEET_TITLE
   providers/
-    __init__.py                    # get_libs_providers() → [InfraProvider, ManagerProvider, OcrInfraProvider, GoogleSheetsProvider]
-    infra.py                       # InfraProvider (APP: Settings, Supabase AsyncClient, Bot, Redis)
-    manager.py                     # ManagerProvider (REQUEST: repo + ManagerAuthChecker/RoleReader/ListReader/ActiveWriter/BulkWriter/BulkDeleter/SpreadsheetWriter)
+    __init__.py                    # get_libs_providers() → [InfraProvider, OcrInfraProvider, GoogleSheetsProvider]
+    infra.py                       # InfraProvider (APP: Settings, asyncpg.Pool, Supabase AsyncClient, Bot, Redis)
     ocr.py                         # OcrInfraProvider (APP: TextractService, GeminiService, OcrPipeline) — shared between domains
     google_sheets.py               # GoogleSheetsProvider (APP: GoogleSheetsClient, yield)
   middleware/                    # Shared middleware library
@@ -91,12 +92,14 @@ call_bot/
     passport_ocr.py              # CallPassportRecognizer — call_bot-specific prompt + Gemini structured extraction
   repositories/
     protocols.py                 # Contact protocols (13): ContactBatchReader, ContactCallMarker, ContactAssignmentFetcher, ContactAssignmentReleaser, ContactByIdReader, ContactBulkWriter, ContactBulkDeleter, ContactDispositionWriter, ContactFieldUpdater, ContactPhoneChecker, ContactPhoneReader, ContactPhoneWriter, ContactPhoneBulkWriter
-    contact_repo.py              # ContactRepository(AsyncClient) — assign_batch (RPC), mark_called, mark_called_batch, get_assigned_ids, release_assigned, count_all, get_id_at_offset, delete_all, update_fields
-    contact_phone_repo.py        # ContactPhoneRepository — CRUD for contact_phones (get_by_contact_id, replace_phones via RPC)
+    manager_repo.py              # ManagerRepository(asyncpg.Pool) — call_bot.managers CRUD (get_by_telegram_id, get_active_by_role, upsert, etc.)
+    contact_repo.py              # ContactRepository(asyncpg.Pool) — assign_batch (RPC), mark_called, mark_called_batch, get_assigned_ids, release_assigned, count_all, get_id_at_offset, delete_all, update_fields
+    contact_phone_repo.py        # ContactPhoneRepository(asyncpg.Pool) — CRUD for contact_phones (get_by_contact_id, replace_phones via RPC)
     redis_session.py             # RedisTraineeSession — Redis hash for batch + UI state + msg tracking (trainee:session:{tid})
     redis_call_state.py          # RedisCallState — Redis hash for per-contact call lifecycle (trainee:call:{tid})
   providers/
     __init__.py                  # get_all_providers() auto-discovery
+    manager.py                   # ManagerProvider (REQUEST: ManagerRepository(Pool) → ManagerAuthChecker/RoleReader/ListReader/ActiveWriter/BulkWriter/BulkDeleter/SpreadsheetWriter)
     contact.py                   # ContactProvider (REQUEST: repo + BatchReader/BulkWriter/BulkDeleter/AssignmentFetcher/AssignmentReleaser/DispositionWriter/FieldUpdater; APP: ContactByIdReader + ContactCallMarker)
     batch.py                     # BatchProvider (REQUEST: BatchService(5 deps: reader, call_marker, releaser, fetcher, call_state) + BatchFetcher)
     import_.py                   # ImportProvider (REQUEST: ImportService(3 deps: phone_checker, writer, phone_writer) + CsvImporter)
