@@ -1,8 +1,9 @@
-"""Manager DI provider — repository + protocol alias."""
+"""Manager DI provider — asyncpg Pool-based, auto-discovered."""
 
+import asyncpg
 from dishka import AnyOf, Provider, Scope, provide
 
-from libs.repositories.manager_repo import ManagerRepository
+from call_bot.repositories.manager_repo import ManagerRepository
 from libs.repositories.protocols import (
     ManagerActiveWriter,
     ManagerAuthChecker,
@@ -12,7 +13,6 @@ from libs.repositories.protocols import (
     ManagerRoleReader,
     ManagerSpreadsheetWriter,
 )
-from supabase import AsyncClient
 
 
 class ManagerProvider(Provider):
@@ -23,7 +23,7 @@ class ManagerProvider(Provider):
     @provide
     def manager_repo(
         self,
-        client: AsyncClient,
+        pool: asyncpg.Pool,
     ) -> AnyOf[
         ManagerRepository,
         ManagerAuthChecker,
@@ -34,5 +34,4 @@ class ManagerProvider(Provider):
         ManagerBulkDeleter,
         ManagerSpreadsheetWriter,
     ]:
-        """Create ManagerRepository, exposed as all protocol types."""
-        return ManagerRepository(client)
+        return ManagerRepository(pool)

@@ -17,7 +17,7 @@ from call_bot.services.disposition_service import DispositionService
 from call_bot.services.import_service import ImportService
 from call_bot.services.protocols import BatchFetcher, CsvImporter, DispositionApplier
 from libs.providers import get_libs_providers
-from libs.repositories.manager_repo import ManagerRepository
+from call_bot.repositories.manager_repo import ManagerRepository
 from libs.repositories.protocols import (
     ManagerAuthChecker,
     ManagerListReader,
@@ -53,6 +53,7 @@ class TestGetAllProviders:
         from call_bot.providers.contact_phone import ContactPhoneProvider
         from call_bot.providers.disposition import DispositionProvider
         from call_bot.providers.import_ import ImportProvider
+        from call_bot.providers.manager import ManagerProvider
         from call_bot.providers.ocr import OcrProvider
         from call_bot.providers.sheets_report import SheetsReportProvider
         from call_bot.providers.storage import StorageProvider
@@ -71,6 +72,7 @@ class TestGetAllProviders:
             CallStateProvider,
             DispositionProvider,
             ImportProvider,
+            ManagerProvider,
             OcrProvider,
             SheetsReportProvider,
             StorageProvider,
