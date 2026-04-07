@@ -78,7 +78,15 @@ Rules to update: `main.md` (Redis connection)
 4. **Remove polling** — delete `dp.start_polling()` from `main.py`, bot process no longer needed as separate container (merge into API)
 5. **Fallback** — keep polling mode for dev (`DEBUG=True` → polling, prod → webhook)
 Rules to update: `main.md` (webhook mode), `project-structure.md`
-#### Phase 80: Rework disposition buttons — merge dead numbers + add hints
+#### Phase 80: Audio recorder — collect carrier auto-reply samples
+Goal: record what trainees hear from carrier auto-replies (IVR) to build accurate disposition button labels.
+1. **Lightweight Python client** — runs on trainee Ubuntu machines. Listens to Redis pub/sub for call events (CALL_START, CALL_ANSWER, CALL_END) from the bot
+2. **Recording logic** — CALL_START → start `parecord` (PulseAudio system audio capture). CALL_ANSWER → stop recording, delete file (answered = not IVR). CALL_END without ANSWER → stop recording, save `call_{contact_id}_{timestamp}.wav`
+3. **File storage** — saved locally on trainee machine in `~/call_recordings/`. Optional: upload to Telegram bot or shared folder
+4. **Bot integration** — publish CALL_START/CALL_ANSWER/CALL_END events to Redis pub/sub channel (already have webhooks, just add publish)
+5. **Deploy** — install script + systemd service on each trainee machine, add to autostart
+Result: collection of real IVR audio samples from Uzbek carriers → use to write accurate Phase 81 button hints
+#### Phase 81: Rework disposition buttons — merge dead numbers + add hints
 Two problems: (1) 2 buttons for dead numbers (`🚫 Номер не существует` + `❌ Неправильный номер`) — trainees confused, both go to trash. (2) Trainees don't know which button to press — buttons have short labels without context of what they heard from the carrier.
 **Part A: Merge dead-number buttons**
 Merge into one: `🚫 Номер мёртвый` / `🚫 Raqam ishlamaydi`. Covers: не существует, неправильный, не зарегистрирован.
