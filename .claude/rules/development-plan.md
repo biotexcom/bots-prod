@@ -38,6 +38,10 @@ Read remaining skills one by one. After each — re-check the plan, report issue
 4. **Execute** — ALWAYS `superpowers:subagent-driven-development` (one subagent per task, two-stage review after each)
 5. **Post-work** — mandatory sequence below
 6. **/clear** between phases — previous phase context is noise
+### 3.1a Test scope (MANDATORY)
+- **call_bot work:** `pytest tests/call_bot/ tests/libs/` (~15s). Never run visa_bot tests during call_bot development
+- **visa_bot work:** `pytest tests/visa_bot/ tests/libs/`
+- **Full suite (before merge to main only):** `pytest tests/`
 ### 3.2 Post-work sequence (MANDATORY — never skip, never reorder)
 1. `/lint` — ruff + mypy + PyCharm diagnostics, fix all issues
 2. `/test-quality` — hypothesis + manual mutation analysis
