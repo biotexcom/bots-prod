@@ -504,7 +504,7 @@ def _fake_manager(telegram_id: int, manager_id: int) -> Manager:
     return Manager(
         id=manager_id,
         telegram_id=telegram_id,
-        name=f"Manager {manager_id}",
+        pseudonym=f"Manager {manager_id}",
         real_name=None,
         role=ManagerRole.TRAINEE,
         is_active=True,

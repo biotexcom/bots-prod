@@ -62,7 +62,7 @@ def _make_test_manager() -> Manager:
     return Manager(
         id=1,
         telegram_id=DEFAULT_USER_ID,
-        name="Test Manager",
+        pseudonym="Test Manager",
         real_name=None,
         role=ManagerRole.TRAINEE,
         is_active=True,
@@ -479,7 +479,7 @@ class TestManagerAccessDenied:
         holder.manager_auth.get_by_telegram_id.return_value = Manager(
             id=1,
             telegram_id=DEFAULT_USER_ID,
-            name="Test Manager",
+            pseudonym="Test Manager",
             real_name=None,
             role=ManagerRole.TRAINEE,
             is_active=False,

@@ -46,7 +46,7 @@ def _make_owner() -> Manager:
     return Manager(
         id=1,
         telegram_id=OWNER_ID,
-        name="Admin",
+        pseudonym="Admin",
         real_name=None,
         role=ManagerRole.OWNER,
         is_active=True,
@@ -219,7 +219,7 @@ def _make_deactivated_manager() -> Manager:
     return Manager(
         id=2,
         telegram_id=UNKNOWN_USER_ID,
-        name="Deactivated",
+        pseudonym="Deactivated",
         real_name=None,
         role=ManagerRole.MANAGER,
         is_active=False,

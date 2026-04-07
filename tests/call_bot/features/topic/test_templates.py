@@ -145,26 +145,26 @@ class TestTraineeListTemplates:
 class TestFormatName:
     def test_full_name_three_parts(self) -> None:
         result = TraineeListTemplates.format_name(
-            name="Камила", real_name="Иванова Анна Петровна"
+            pseudonym="Камила", real_name="Иванова Анна Петровна"
         )
         assert result == "Иванова А.П."
 
     def test_full_name_two_parts(self) -> None:
         result = TraineeListTemplates.format_name(
-            name="Камила", real_name="Петрова Мария"
+            pseudonym="Камила", real_name="Петрова Мария"
         )
         assert result == "Петрова М."
 
     def test_real_name_none_uses_name(self) -> None:
-        result = TraineeListTemplates.format_name(name="Камила", real_name=None)
+        result = TraineeListTemplates.format_name(pseudonym="Камила", real_name=None)
         assert result == "Камила"
 
     def test_real_name_empty_uses_name(self) -> None:
-        result = TraineeListTemplates.format_name(name="Камила", real_name="")
+        result = TraineeListTemplates.format_name(pseudonym="Камила", real_name="")
         assert result == "Камила"
 
     def test_single_word_real_name(self) -> None:
-        result = TraineeListTemplates.format_name(name="X", real_name="Иванова")
+        result = TraineeListTemplates.format_name(pseudonym="X", real_name="Иванова")
         assert result == "Иванова"
 
 

@@ -31,7 +31,7 @@ def _make_manager() -> Manager:
     return Manager(
         id=1,
         telegram_id=DEFAULT_USER_ID,
-        name="Test Manager",
+        pseudonym="Test Manager",
         real_name=None,
         role=ManagerRole.TRAINEE,
         is_active=True,

@@ -43,7 +43,7 @@ def _make_owner() -> Manager:
     return Manager(
         id=1,
         telegram_id=OWNER_TG_ID,
-        name="Owner",
+        pseudonym="Owner",
         real_name=None,
         role=ManagerRole.OWNER,
         is_active=True,
@@ -55,7 +55,7 @@ def _make_manager(
     *,
     manager_id: int = 10,
     telegram_id: int = 111222,
-    name: str = "Test",
+    pseudonym: str = "Test",
     real_name: str | None = "Иванова Анна Петровна",
     is_active: bool = True,
     role: ManagerRole = ManagerRole.TRAINEE,
@@ -63,7 +63,7 @@ def _make_manager(
     return Manager(
         id=manager_id,
         telegram_id=telegram_id,
-        name=name,
+        pseudonym=pseudonym,
         real_name=real_name,
         role=role,
         is_active=is_active,
@@ -174,8 +174,8 @@ class MockHolder:
             _make_owner() if tid == OWNER_TG_ID else None
         )
         self.manager_list.get_all.return_value = [
-            _make_manager(manager_id=10, telegram_id=111, name="M1"),
-            _make_manager(manager_id=20, telegram_id=222, name="M2", is_active=False),
+            _make_manager(manager_id=10, telegram_id=111, pseudonym="M1"),
+            _make_manager(manager_id=20, telegram_id=222, pseudonym="M2", is_active=False),
         ]
         self.manager_list.get_by_id.return_value = _make_manager(manager_id=10)
         self.manager_writer.update_active.return_value = _make_manager(
@@ -249,7 +249,7 @@ class TestTraineeFiltering:
         """Owner role is NOT shown in trainee list."""
         holder.manager_list.get_all.return_value = [
             _make_owner(),  # role=OWNER — should be filtered out
-            _make_manager(manager_id=10, telegram_id=111, name="M1"),
+            _make_manager(manager_id=10, telegram_id=111, pseudonym="M1"),
         ]
         async with MockTelegramBot(dp, **_bot_kwargs()) as bot:
             await bot.click_button(
@@ -272,7 +272,7 @@ class TestTraineeFiltering:
             Manager(
                 id=50,
                 telegram_id=555,
-                name="Accountant",
+                pseudonym="Accountant",
                 real_name=None,
                 role=ManagerRole.ACCOUNTANT,
                 is_active=True,

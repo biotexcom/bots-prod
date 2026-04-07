@@ -43,6 +43,16 @@ def _disable_retries() -> None:
     stamina.set_testing(True)
 
 
+@pytest.fixture(autouse=True)
+def _reset_lang() -> Iterator[None]:
+    """Reset language ContextVar to 'ru' before each test."""
+    from libs.i18n import _lang_var
+
+    token = _lang_var.set("ru")
+    yield
+    _lang_var.reset(token)
+
+
 @pytest.fixture
 def _real_stamina() -> Iterator[None]:
     """Re-enable stamina retries for tests that verify retry behavior."""

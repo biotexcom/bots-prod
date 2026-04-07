@@ -29,7 +29,7 @@ def _make_owner() -> Manager:
     return Manager(
         id=1,
         telegram_id=OWNER_TG_ID,
-        name="Owner",
+        pseudonym="Owner",
         real_name=None,
         role=ManagerRole.OWNER,
         is_active=True,

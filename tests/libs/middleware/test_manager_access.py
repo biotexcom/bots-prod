@@ -26,7 +26,7 @@ def _make_manager(
     return Manager(
         id=1,
         telegram_id=telegram_id,
-        name="Test",
+        pseudonym="Test",
         real_name=None,
         role=role,
         is_active=is_active,
