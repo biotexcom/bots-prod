@@ -11,7 +11,7 @@ FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv
 # ===========================================
 # Stage 1: Builder — install dependencies
 # ===========================================
-FROM python:${PYTHON_VERSION}-slim AS build
+FROM python:${PYTHON_VERSION}-slim-bookworm AS build
 
 COPY --from=uv /uv /uvx /bin/
 
@@ -34,7 +34,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 # ===========================================
 # Stage 2: Runtime — minimal image
 # ===========================================
-FROM python:${PYTHON_VERSION}-slim
+FROM python:${PYTHON_VERSION}-slim-bookworm
 
 ENV PYTHONUNBUFFERED=1
 

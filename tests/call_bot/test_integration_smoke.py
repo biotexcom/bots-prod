@@ -27,7 +27,7 @@ from call_bot.services.protocols import (
     CardDataFetcher,
     CsvImporter,
 )
-from libs.config import CallBotConfig, Settings, get_settings
+from libs.config import Settings, get_settings
 from libs.models.enums import ManagerRole
 from libs.models.manager import Manager
 from libs.repositories.protocols import ManagerAuthChecker, ManagerRoleReader
@@ -70,8 +70,8 @@ class MockHolder:
             bot_token="test",
             supabase_url="http://test",
             supabase_key="test",
+            database_url="postgresql://localhost/test",
             debug=True,
-            call=CallBotConfig(sip_line="10884"),
         )
         self.manager_auth.get_by_telegram_id.return_value = _make_owner()
         self.manager_role.get_active_by_role.return_value = [_make_owner()]

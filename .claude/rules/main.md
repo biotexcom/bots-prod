@@ -2,12 +2,14 @@
 ## Boot order (CRITICAL)
 1. `get_settings()` FIRST — `libs.config.get_settings()` reads `.env` file via Pydantic-settings
 2. `setup_logging(json_logs=not settings.debug)` — uses parsed settings for correct dev/prod mode
-3. `make_async_container()` → resolve `RedisStorage`, `Bot`
-4. `setup_telegram_error_handler(bot, ...)` — attaches ERROR+ logging handler to root logger
-5. `create_dp()` → `dp["dishka_container"] = container` → `setup_dishka()`
-6. `dp.start_polling(bot)` — triggers `emit_startup()` recursively through all routers
+3. `make_async_container()` → resolve `RedisStorage`, `Bot`, `asyncpg.Pool`
+4. `run_migrations(pool)` — applies unapplied SQL migrations from `db/migrations/call_bot/`
+5. `setup_telegram_error_handler(bot, ...)` — attaches ERROR+ logging handler to root logger
+6. `create_dp()` → `dp["dishka_container"] = container` → `setup_dishka()`
+7. `dp.start_polling(bot)` — triggers `emit_startup()` recursively through all routers
 ## Shutdown (CRITICAL)
 - `finally` block: resilient loop — each step (`container.close()`, `bot.session.close()`) in own try/except to ensure all run
+- Postgres container lifecycle managed by Docker Compose, not the bot process
 ## Feature lifecycle (router.startup / router.shutdown)
 - Each feature registers own startup/shutdown in `setup()` via `@router.startup()` / `@router.shutdown()`
 - aiogram calls `emit_startup()` recursively through router tree at `start_polling()`
@@ -19,6 +21,6 @@
 - Run via `uvicorn api_main:create_app --factory`
 - Shared routes (health) in `libs/api/routes/`; domain routes (unitalk) stay in `call_bot/api/routes/`
 - Bot process does polling only — no webhook server
-- Both share Redis + Supabase via separate connections
+- Both share Redis + asyncpg Pool (Postgres) via separate connections. Supabase used by visa_bot only
 ## Non-Dishka components
 - `create_dp()` is plain factory, NOT in Dishka (circular bootstrap)

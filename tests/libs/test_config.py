@@ -10,6 +10,7 @@ def _env_vars(monkeypatch: pytest.MonkeyPatch, **overrides: str) -> None:
         "BOT_TOKEN": "test-token-123",
         "SUPABASE_URL": "https://test.supabase.co",
         "SUPABASE_KEY": "test-key-abc",
+        "DATABASE_URL": "postgresql://localhost/test",
         "CALL__TOPIC_GROUP_ID": "-1001234567890",
         "CALL__TOPIC_THREAD_ID": "42",
         "DEBUG": "true",
@@ -129,7 +130,6 @@ class TestSettings:
         cfg = CallBotConfig()
         assert cfg.webhook_port == 8080
         assert cfg.topic_group_id is None
-        assert cfg.sip_line is None
 
     def test_webapp_url_default_empty(self) -> None:
         cfg = CallBotConfig()
@@ -221,7 +221,8 @@ class TestVisaBotConfig:
         assert s.visa.topic_thread_id == 7
 
     def test_settings_visa_defaults(
-        self, monkeypatch: pytest.MonkeyPatch,
+        self,
+        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         _env_vars(monkeypatch)
         monkeypatch.delenv("VISA__TOPIC_GROUP_ID", raising=False)

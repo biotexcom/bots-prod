@@ -29,6 +29,7 @@ class _MinimalProvider(Provider):
             bot_token="t",
             supabase_url="http://x",
             supabase_key="k",
+            database_url="postgresql://localhost/test",
             debug=True,
             call=CallBotConfig(),
         )

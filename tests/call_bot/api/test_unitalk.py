@@ -42,6 +42,7 @@ def _make_settings() -> Settings:
         bot_token="t",
         supabase_url="http://x",
         supabase_key="k",
+        database_url="postgresql://localhost/test",
         debug=True,
         call=CallBotConfig(
             topic_group_id=-100,

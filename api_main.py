@@ -6,6 +6,7 @@ Run: uvicorn api_main:create_app --factory --host 0.0.0.0 --port 8080
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+import asyncpg
 import structlog
 from aiogram import Bot as _Bot
 from dishka import make_async_container
@@ -23,6 +24,7 @@ from call_bot.providers.contact_form import ContactFormProvider
 from call_bot.providers.contact_phone import ContactPhoneProvider
 from call_bot.providers.trainee_card import TraineeCardProvider
 from call_bot.providers.trainee_session import TraineeSessionProvider
+from db.migrate import run_migrations
 from libs.api.routes import health
 from libs.common.telegram_error_handler import setup_telegram_error_handler
 from libs.config import get_settings
@@ -37,21 +39,30 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     logger.info("api_starting")
     settings = app.state.settings
 
-    bot = await app.state.dishka_container.get(_Bot)
-    setup_telegram_error_handler(
-        bot,
-        settings.error_topic_group_id,
-        settings.error_topic_id,
-    )
+    container = app.state.dishka_container
+    try:
+        pool = await container.get(asyncpg.Pool)
+        await run_migrations(pool)
 
-    if settings.debug and settings.call.ngrok_auth_token:
-        from call_bot.ngrok_tunnel import start_tunnel
-
-        start_tunnel(
-            port=settings.call.webhook_port,
-            auth_token=settings.call.ngrok_auth_token,
-            domain=settings.call.ngrok_domain,
+        bot = await container.get(_Bot)
+        setup_telegram_error_handler(
+            bot,
+            settings.error_topic_group_id,
+            settings.error_topic_id,
         )
+
+        if settings.debug and settings.call.ngrok_auth_token:
+            from call_bot.ngrok_tunnel import start_tunnel
+
+            start_tunnel(
+                port=settings.call.webhook_port,
+                auth_token=settings.call.ngrok_auth_token,
+                domain=settings.call.ngrok_domain,
+            )
+    except Exception:
+        logger.exception("api_startup_failed")
+        await container.close()
+        raise
 
     yield
 
@@ -60,7 +71,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
         stop_tunnel()
 
-    await app.state.dishka_container.close()
+    await container.close()
     logger.info("api_stopped")
 
 

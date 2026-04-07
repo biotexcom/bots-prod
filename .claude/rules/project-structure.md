@@ -4,8 +4,10 @@ File map for the codebase. Update when adding new modules.
 main.py                          # Entry point: create_dp() + polling (webhook API is separate process)
 api_main.py                      # Shared FastAPI entry point — uvicorn api_main:create_app --factory
 db/
-  setup_local.sql                  # Consolidated call_bot schema for local Postgres (dev/test one-time setup)
-  migrations/call_bot/             # SQL migration files (documentation copies)
+  __init__.py                      # Package marker
+  migrate.py                       # run_migrations(pool) — startup migration runner with advisory lock
+  migrations/call_bot/             # SQL migration files (applied in filename order)
+    001_init.sql                   # Consolidated schema: tables, indexes, triggers, RPCs
 libs/
   errors.py                      # BaseAppError → UserError / InfraError — shared base hierarchy
   logging_config.py              # setup_logging(json_logs, noisy_loggers) — structlog config
@@ -236,6 +238,12 @@ visa_bot/
         add_girl/                    # Add girl flow (V4a: photo, V4b: duplicate_confirm, blacklist_restore, restore_reason)
           __init__.py                # create_router() — assembles sub-routers
           photo.py                   # callback entry + photo + OCR + create girl + _safe_edit
+deployment/call-bot/
+  compose.yaml                     # Docker Compose: postgres, bot, api, caddy, watchdog
+  Dockerfile                       # Multi-stage Python build (slim-bookworm)
+  watchdog/
+    watchdog.py                    # Docker event listener → Telegram alerts (die/oom)
+    Dockerfile                     # Minimal Python image for watchdog
 tests/
   conftest.py                    # shared: env loading, stamina, supabase, cleanup, test data helpers
   strategies.py                  # shared: Hypothesis strategies for property-based tests
@@ -252,6 +260,7 @@ tests/
     templates/                   # bot_description, card templates
     scenarios/                   # multi-step flow E2E tests
   libs/                          # tests for libs/ source code
+    test_migrate.py              # Migration runner integration tests (5 tests)
     middleware/                   # all middleware tests (error, logging, lang, content_filter, manager_access)
     models/                      # Manager model, enums, protocols
     repositories/                # manager repo (DB)

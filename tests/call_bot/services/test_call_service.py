@@ -39,15 +39,7 @@ def mock_deps():
 
 
 @pytest.fixture
-def settings():
-    """Minimal settings mock with call.sip_line."""
-    s = AsyncMock()
-    s.call.sip_line = "99999"
-    return s
-
-
-@pytest.fixture
-def service(mock_deps, settings):
+def service(mock_deps):
     return CallService(
         call_initiator=mock_deps.call_initiator,
         call_history=mock_deps.call_history,
@@ -55,7 +47,6 @@ def service(mock_deps, settings):
         call_marker=mock_deps.call_marker,
         disposition_writer=mock_deps.disposition_writer,
         manager_reader=mock_deps.manager_reader,
-        settings=settings,
     )
 
 
@@ -77,19 +68,27 @@ class TestCallServiceCall:
         call_kwargs = mock_deps.call_initiator.direct_call.call_args.kwargs
         assert call_kwargs["sip"] == "10884"
 
-    async def test_fallback_to_settings_sip_line(self, service, mock_deps):
+    async def test_no_sip_line_returns_error(self, service, mock_deps):
         manager = AsyncMock()
         manager.sip_line = None
         mock_deps.manager_reader.get_by_telegram_id.return_value = manager
-        await service.call(telegram_id=123, contact_id=456, phone="+998901234567")
-        call_kwargs = mock_deps.call_initiator.direct_call.call_args.kwargs
-        assert call_kwargs["sip"] == "99999"
+        result = await service.call(
+            telegram_id=123,
+            contact_id=456,
+            phone="+998901234567",
+        )
+        assert result.before_call_error == CallError.SIP_NOT_FOUND
+        mock_deps.call_state.set_error.assert_awaited_once()
 
-    async def test_no_manager_uses_settings_sip(self, service, mock_deps):
+    async def test_no_manager_returns_sip_error(self, service, mock_deps):
         mock_deps.manager_reader.get_by_telegram_id.return_value = None
-        await service.call(telegram_id=123, contact_id=456, phone="+998901234567")
-        call_kwargs = mock_deps.call_initiator.direct_call.call_args.kwargs
-        assert call_kwargs["sip"] == "99999"
+        result = await service.call(
+            telegram_id=123,
+            contact_id=456,
+            phone="+998901234567",
+        )
+        assert result.before_call_error == CallError.SIP_NOT_FOUND
+        mock_deps.call_state.set_error.assert_awaited_once()
 
     async def test_sip_not_found_error(self, service, mock_deps):
         mock_deps.call_initiator.direct_call.side_effect = SipNotFoundError(sip="10884")

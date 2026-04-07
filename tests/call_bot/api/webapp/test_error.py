@@ -8,7 +8,6 @@ from unittest.mock import patch
 from urllib.parse import quote
 
 import pytest
-
 from dishka import Provider, Scope, make_async_container, provide
 from dishka.integrations.fastapi import setup_dishka
 from fastapi import FastAPI
@@ -55,6 +54,7 @@ def _make_app() -> FastAPI:
         bot_token=BOT_TOKEN,
         supabase_url="http://x",
         supabase_key="k",
+        database_url="postgresql://localhost/test",
         debug=True,
     )
     app = FastAPI()

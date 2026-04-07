@@ -40,9 +40,5 @@ docker-compose*
 .ruff_cache
 .mypy_cache
 
-# DB migrations (managed separately)
-db
-supabase
-
 # Dev files
 test_contacts.csv

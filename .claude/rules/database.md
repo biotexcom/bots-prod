@@ -3,7 +3,7 @@ Before writing SQL, schema, or queries, read the skill:
 - `~/.claude/skills/postgres-patterns/SKILL.md` and relevant `references/` — asyncpg, Pool, indexes, queries, Docker, testing
 - `~/.claude/skills/supabase-postgres-best-practices/SKILL.md` — legacy, visa_bot only (until migrated)
 ## Two backends
-- **call_bot** — asyncpg Pool → local Postgres (call_bot schema). `db/setup_local.sql` for fresh setup
+- **call_bot** — asyncpg Pool → local Postgres (call_bot schema). `run_migrations(pool)` at startup applies SQL files from `db/migrations/call_bot/`
 - **visa_bot** — Supabase AsyncClient → remote Postgres (visa_bot schema). Supabase CLI for migrations
 ## asyncpg patterns (call_bot)
 - Pool in Dishka APP scope (`InfraProvider.get_pool`, yield + close)
@@ -37,13 +37,17 @@ Before writing SQL, schema, or queries, read the skill:
 14. **Workflow:**
     - `supabase migration new <name>` — creates timestamped file in `supabase/migrations/`
     - Write SQL (no `BEGIN`/`COMMIT` — supabase wraps automatically)
-    - Also keep a copy in `db/migrations/call_bot/` or `db/migrations/libs/` for documentation
     - If `supabase db push --linked` fails with "Remote migration versions not found": run `supabase migration repair --status reverted <ids> --linked` then retry push
     - Apply to **test**: `supabase link --project-ref plpqbgemyfpusdkcttjp` → `supabase db push --linked`
     - **NEVER apply to prod during development.** Prod migration happens ONLY when merging master → main (deploy). During feature work on master — test DB only
     - Apply to **prod** (at merge to main): `supabase link --project-ref fwpjgiqcytjurpjjhdzx` → `supabase db push --linked`
     - **Re-link to prod** after test: `supabase link --project-ref fwpjgiqcytjurpjjhdzx`
 15. **RPC functions** — add `SET search_path = call_bot, public` to function definition (Supabase pooler uses restricted search_path)
+## Migrations (call_bot — automatic runner)
+16. **`db/migrations/call_bot/`** — SQL files applied in filename order by `db/migrate.py`
+17. **Adding a migration** — create `db/migrations/call_bot/NNN_description.sql`, deploy. Runner applies at startup
+18. **`run_migrations(pool)`** — creates `applied_migrations` tracking table, applies new files in transaction, advisory lock prevents races (bot + API start concurrently)
 ## Local Postgres setup (call_bot)
-16. **`db/setup_local.sql`** — consolidated schema for fresh local dev/test. Run: `psql -d bots_dev -f db/setup_local.sql` + `psql -d bots_test -f db/setup_local.sql`
-17. **call_bot.managers** — 13 columns (id, telegram_id, pseudonym, real_name, email, email_password, spreadsheet_id, unitalk_login, unitalk_password, sip_line, role, is_active, created_at). Migration: `db/migrations/call_bot/015_managers_table.sql`
+19. **Local Postgres setup** — create databases once (`createdb bots_dev`, `createdb bots_test`), then run the bot — `run_migrations` applies `001_init.sql` automatically. No manual SQL needed
+20. **call_bot.managers** — 13 columns (id, telegram_id, pseudonym, real_name, email, email_password, spreadsheet_id, unitalk_login, unitalk_password, sip_line, role, is_active, created_at). Migration: `db/migrations/call_bot/001_init.sql`
+21. **Docker Postgres** — `postgres:17`, named volume `pgdata`, `DATABASE_URL=postgresql://bots:password@postgres:5432/bots`. Bot/API `depends_on: postgres (service_healthy)`. Memory tuned: `shared_buffers=128MB`, `effective_cache_size=384MB`, `max_connections=50`

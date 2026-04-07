@@ -22,6 +22,8 @@ Skills to read before writing:
 6. `~/.claude/skills/async-python-patterns/SKILL.md` — fire-and-forget, blocking, cancellation
 7. `~/.claude/skills/error-handling-patterns/SKILL.md` — bare except, swallowed errors
 8. `~/.claude/skills/fastapi-patterns/SKILL.md` — DishkaRoute, FromDishka, response_model+from_attributes, auth via dishka_container, error codes
+9. `~/.claude/skills/docker-patterns/SKILL.md` — Dockerfile, compose, volumes, lifecycle, logging, security hardening, multi-stage builds
+10. `~/.claude/skills/docker-networking-images/SKILL.md` — bridge/host networks, DNS, healthchecks, ready-to-use compose snippets (postgres, redis, caddy)
 ### 2.2 Plan review AFTER writing, BEFORE implementation
 Read remaining skills one by one. After each — re-check the plan, report issues, fix:
 1. `~/.claude/skills/structured-logging/SKILL.md` — log levels, PII, event names
@@ -51,20 +53,13 @@ Read remaining skills one by one. After each — re-check the plan, report issue
 6. `/progress` — update PROGRESS.md
 ## 4. Pending phases
 ### call_bot
-Completed: Phases 17–77a. See `git log --oneline` + `docs/plans/` + `PROGRESS.md`.
-#### Phase 77b: Docker Postgres + prod deployment + migration runner
-Prerequisite: upgrade AWS t3.micro → t3.small (2GB RAM).
-1. **Rewrite migrations** — delete all 16 old Supabase migrations (`001_initial.sql`...`drop_contacts_phone.sql`) + delete `setup_local.sql`. Create single `db/migrations/call_bot/001_init.sql` = final schema (clean, no Supabase grants/roles). Future changes: `002_xxx.sql`, `003_xxx.sql` etc.
-2. **`db/migrate.py`** — migration runner: creates `applied_migrations` table, scans `db/migrations/call_bot/*.sql`, applies new ones in order. Runs at bot/API startup before any DB access
-3. **Add Postgres to compose.yaml** — `postgres:17` image, named volume, healthcheck, `depends_on` for bot/api, `logging: journald` (tag `bots-postgres`, persistent across restarts like other services). `DATABASE_URL=postgresql://bots:${POSTGRES_PASSWORD}@postgres:5432/bots`
-4. **Startup integration** — `main.py` and `api_main.py` call `run_migrations(pool)` before polling/serving. First deploy: `001_init.sql` creates all tables. Subsequent deploys: only new migrations applied
-5. **Switch prod** — update `.env` on server with `DATABASE_URL`, deploy, verify. Data starts empty — managers via topic, contacts via CSV import
-6. **Cleanup** — remove dead `sip_line` from `CallBotConfig`. Remove `supabase` from `pyproject.toml` (only after visa_bot also migrates)
-7. **Watchdog container** — Python script listens `docker events` (die/restart/oom), sends alert to Telegram error topic. Separate lightweight container with `docker.sock` mount. Covers all containers (bot, api, postgres, caddy)
-Rules to update: `main.md` (Docker Postgres connection), `database.md` (migration workflow)
-#### Phase 77c: Postgres backups
+Completed: Phases 17–77b. See `git log --oneline` + `docs/plans/` + `PROGRESS.md`.
+#### Phase 77c: Postgres backups + data migration + prod deploy
 1. **pg_dump cron** — daily backup to `/backups/` volume, keep 7 days, rotation script
 2. **Verify restore** — test restore from backup to fresh DB
+3. **Migrate data from Supabase** — one-time script: pull contacts, managers, phones from Supabase → insert into local Postgres
+4. **Review CI/CD** — check `deploy.yml` / GitHub Actions: add `--remove-orphans` to `docker compose up`, verify new services (postgres, watchdog) are handled correctly, ensure `.dockerignore` doesn't block `db/`
+5. **Deploy to prod** — upgrade AWS t3.micro → t3.small. Add `POSTGRES_PASSWORD` + `DATABASE_URL` to `.env` on server AND `DATABASE_URL=postgresql:///bots_dev` to local `.env` (currently only in `.env.test`). `docker compose up -d --remove-orphans`. Verify migrations applied, watchdog started, data migrated
 #### Phase 78: Migrate Redis to local Docker
 1. **Add Redis to docker-compose.yml** — `redis:7-alpine` image, named volume for AOF persistence
 2. **Update .env** — `REDIS_URL=redis://redis:6379/0` (Docker network, not remote)

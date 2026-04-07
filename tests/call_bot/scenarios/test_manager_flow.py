@@ -43,7 +43,7 @@ from call_bot.services.protocols import (
     DispositionReporter,
 )
 from call_bot.services.sheets_report_service import SheetsReportService
-from libs.config import CallBotConfig, Settings
+from libs.config import Settings
 from libs.google_sheets import GoogleSheetsClient
 from libs.models.enums import ManagerRole
 from libs.models.manager import Manager
@@ -58,12 +58,13 @@ from tests.mock_server import MockTelegramBot
 DEFAULT_USER_ID = 123456789
 
 
-def _make_test_manager() -> Manager:
+def _make_test_manager(sip_line: str | None = "10884") -> Manager:
     return Manager(
         id=1,
         telegram_id=DEFAULT_USER_ID,
         pseudonym="Test Manager",
         real_name=None,
+        sip_line=sip_line,
         role=ManagerRole.TRAINEE,
         is_active=True,
         created_at=datetime(2026, 1, 1, tzinfo=UTC),
@@ -89,8 +90,8 @@ class MockHolder:
             bot_token="test",
             supabase_url="http://test",
             supabase_key="test",
+            database_url="postgresql://localhost/test",
             debug=True,
-            call=CallBotConfig(sip_line="10884"),
         )
         self.manager_auth.get_by_telegram_id.return_value = _make_test_manager()
         self.manager_role.get_active_by_role.return_value = [_make_test_manager()]
@@ -222,7 +223,6 @@ class _MockProvider(Provider):
             call_marker=self._holder.call_marker,
             disposition_writer=self._holder.disposition_writer,
             manager_reader=self._holder.manager_auth,
-            settings=self._holder.settings,
         )
 
     @provide
@@ -582,15 +582,10 @@ class TestManagerCallErrors:
         dp: Dispatcher,
         holder: MockHolder,
     ) -> None:
-        """/start -> onboarding -> contact -> call -> SIP error on card."""
-        holder.settings = Settings(
-            bot_token="test",
-            supabase_url="http://test",
-            supabase_key="test",
-            debug=True,
-            call=CallBotConfig(sip_line=None),
+        """/start -> onboarding -> contact -> call -> SIP error (no sip_line)."""
+        holder.manager_auth.get_by_telegram_id.return_value = _make_test_manager(
+            sip_line=None,
         )
-
         contact = _make_contact(1, "Anna")
         holder.batch_service.load_batch.return_value = [contact]
         holder.set_card_contact(contact)

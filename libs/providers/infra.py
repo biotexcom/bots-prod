@@ -39,9 +39,6 @@ class InfraProvider(Provider):
     @provide(scope=Scope.APP)
     async def get_pool(self, settings: Settings) -> AsyncIterable[asyncpg.Pool]:
         """asyncpg connection pool for call_bot direct DB access."""
-        if not settings.database_url:
-            msg = "DATABASE_URL is required for asyncpg pool"
-            raise RuntimeError(msg)
         try:
             pool = await asyncpg.create_pool(
                 dsn=settings.database_url,

@@ -11,7 +11,6 @@ from call_bot.services.protocols import (
     CallInitiator,
     ContactCaller,
 )
-from libs.config import Settings
 from libs.repositories.protocols import ManagerAuthChecker
 
 
@@ -29,7 +28,6 @@ class CallServiceProvider(Provider):
         call_marker: ContactCallMarker,
         disposition_writer: ContactDispositionWriter,
         manager_reader: ManagerAuthChecker,
-        settings: Settings,
     ) -> AnyOf[CallService, ContactCaller, CallHistoryRefresher]:
         return CallService(
             call_initiator=call_initiator,
@@ -38,5 +36,4 @@ class CallServiceProvider(Provider):
             call_marker=call_marker,
             disposition_writer=disposition_writer,
             manager_reader=manager_reader,
-            settings=settings,
         )

@@ -26,9 +26,6 @@ class CallBotConfig(BaseModel):
     unitalk_webhook_secret: str = ""
     webhook_port: int = 8080
 
-    # SIP line for outbound calls
-    sip_line: str | None = None
-
     # ngrok dev tunnel
     ngrok_auth_token: str | None = None
     ngrok_domain: str | None = None
@@ -71,7 +68,7 @@ class Settings(BaseSettings):
     redis_url: str = ""
 
     # Postgres (asyncpg) — call_bot direct DB access
-    database_url: str | None = None
+    database_url: str
 
     # Google Sheets (OAuth2) — shared by all bots
     google_oauth_credentials_path: str = ""

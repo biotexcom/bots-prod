@@ -2,6 +2,7 @@
 
 import asyncio
 
+import asyncpg
 import structlog
 from aiogram import Bot, Dispatcher
 from aiogram.fsm.storage.base import BaseStorage
@@ -12,6 +13,7 @@ from dishka.integrations.aiogram import setup_dishka
 
 from call_bot.features import auto_discover as discover_call_features
 from call_bot.providers import get_all_providers as get_call_providers
+from db.migrate import run_migrations
 from libs.bot_info import setup_bot_info
 from libs.common.telegram_error_handler import setup_telegram_error_handler
 from libs.config import get_settings
@@ -73,6 +75,13 @@ async def main() -> None:
 
     logger.info("redis_connected", url=settings.redis_url)
 
+    pool = await container.get(asyncpg.Pool)
+    try:
+        await run_migrations(pool)
+    except Exception:
+        logger.exception("migrations_failed_bot_cannot_start")
+        raise
+
     dp = create_dp(storage=storage)
     dp["dishka_container"] = container
     setup_dishka(container=container, router=dp, auto_inject=True)
@@ -82,12 +91,10 @@ async def main() -> None:
 
         register_redis_hook_globally(dp, storage)
 
-        import asyncpg
-
         from libs.dev.seed import run_seed
 
         try:
-            await run_seed(await container.get(asyncpg.Pool))
+            await run_seed(pool)
         except Exception:
             logger.exception("dev_seed_failed")
 

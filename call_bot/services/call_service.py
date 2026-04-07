@@ -19,7 +19,6 @@ from call_bot.models.refresh_result import RefreshResult
 from call_bot.repositories.protocols import ContactCallMarker, ContactDispositionWriter
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.services.protocols import CallHistoryReader, CallInitiator
-from libs.config import Settings
 from libs.i18n import _lang_var
 from libs.repositories.protocols import ManagerAuthChecker
 
@@ -38,7 +37,6 @@ class CallService:
         "_call_state",
         "_disposition_writer",
         "_manager_reader",
-        "_settings",
     )
 
     def __init__(
@@ -49,7 +47,6 @@ class CallService:
         call_marker: ContactCallMarker,
         disposition_writer: ContactDispositionWriter,
         manager_reader: ManagerAuthChecker,
-        settings: Settings,
     ) -> None:
         self._call_initiator = call_initiator
         self._call_history = call_history
@@ -57,7 +54,6 @@ class CallService:
         self._call_marker = call_marker
         self._disposition_writer = disposition_writer
         self._manager_reader = manager_reader
-        self._settings = settings
 
     async def call(
         self,
@@ -67,8 +63,7 @@ class CallService:
     ) -> ContactState:
         """Initiate call. Returns ContactState (CALLING or ERROR)."""
         manager = await self._manager_reader.get_by_telegram_id(telegram_id)
-        trainee_sip = manager.sip_line if manager else None
-        sip_line = trainee_sip or self._settings.call.sip_line
+        sip_line = manager.sip_line if manager else None
 
         if sip_line is None:
             logger.warning("call_error", contact_id=contact_id, reason="no_sip_line")
@@ -106,7 +101,7 @@ class CallService:
             )
             error = CallError.API_DOWN
         else:
-            error = None
+            error = None  # type: ignore[assignment]
 
         if error is not None:
             if error == CallError.WRONG_PHONE:

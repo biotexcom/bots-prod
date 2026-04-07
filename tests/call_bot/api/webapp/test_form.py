@@ -90,6 +90,7 @@ def _make_app(
         bot_token=BOT_TOKEN,
         supabase_url="http://x",
         supabase_key="k",
+        database_url="postgresql://localhost/test",
         debug=True,
     )
     app = FastAPI()

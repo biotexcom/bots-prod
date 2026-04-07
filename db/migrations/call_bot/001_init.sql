@@ -1,8 +1,6 @@
--- db/setup_local.sql
--- One-time setup for local Postgres (dev + test databases).
--- NOT a migration runner — applies full call_bot schema as final state.
--- Idempotent: uses CREATE ... IF NOT EXISTS and CREATE OR REPLACE.
--- Do NOT include Supabase-specific SQL (GRANT, RLS, anon/authenticated roles).
+-- 001_init.sql
+-- Consolidated call_bot schema — all tables, indexes, triggers, RPC functions.
+-- Idempotent: safe to run on existing databases.
 
 -- ============================================================
 -- 1. Schema
