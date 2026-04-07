@@ -560,8 +560,11 @@ class TestManagerNewBatch:
             # Simulate batch saved in session for new_batch handler
             holder.session.get_batch.return_value = [1, 2]
             holder.session.get_last_contact_id.return_value = 2
-            # Reset batch states for new batch
-            holder.call_state.get_batch_states.return_value = {}
+            # All contacts must be processed for new_batch to unblock
+            holder.call_state.get_batch_states.return_value = {
+                1: ContactState(result=CallResult.ANSWER, seconds_talk=10),
+                2: ContactState(result=CallResult.ANSWER, seconds_talk=5),
+            }
 
             await bot.click_button_by_text("Новый список")
 
