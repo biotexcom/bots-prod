@@ -26,11 +26,12 @@ import pytest  # noqa: E402
 import pytest_asyncio  # noqa: E402
 import stamina  # noqa: E402
 
-from call_bot.common.constants import DB_SCHEMA  # noqa: E402
 from call_bot.models.contact import Contact  # noqa: E402
 from libs.config import Settings, get_settings  # noqa: E402
 from libs.models.manager import Manager  # noqa: E402
-from supabase import AsyncClient, acreate_client  # noqa: E402
+
+# Supabase — lazy import inside fixtures (avoids loading SDK for call_bot-only test runs)
+# Usage: `from supabase import AsyncClient, acreate_client` inside fixture body
 
 # =============================================================================
 # BASE FIXTURES
@@ -69,8 +70,10 @@ def settings() -> Settings:
 
 
 @pytest_asyncio.fixture
-async def supabase(settings: Settings) -> AsyncClient:
-    """Create async Supabase client for tests."""
+async def supabase(settings: Settings):  # type: ignore[no-untyped-def]
+    """Create async Supabase client for tests (visa_bot only)."""
+    from supabase import acreate_client
+
     return await acreate_client(settings.supabase_url, settings.supabase_key)
 
 
@@ -79,26 +82,25 @@ async def supabase(settings: Settings) -> AsyncClient:
 # =============================================================================
 
 
-async def delete_all(supabase: AsyncClient) -> None:
+async def delete_all(supabase: Any) -> None:
     """Delete all test data from call_bot schema and public.managers."""
+    from call_bot.common.constants import DB_SCHEMA
+
     # Delete contact_phones (FK cascade handles most, but clean orphans)
     await (
-        supabase.schema(DB_SCHEMA)
-        .table("contact_phones_trash")
+        supabase.schema(DB_SCHEMA)        .table("contact_phones_trash")
         .delete()
         .neq("id", 0)
         .execute()
     )
     await (
-        supabase.schema(DB_SCHEMA)
-        .table("contact_phones")
+        supabase.schema(DB_SCHEMA)        .table("contact_phones")
         .delete()
         .neq("id", 0)
         .execute()
     )
     await (
-        supabase.schema(DB_SCHEMA)
-        .table("contacts_trash")
+        supabase.schema(DB_SCHEMA)        .table("contacts_trash")
         .delete()
         .neq("id", 0)
         .execute()
@@ -106,9 +108,8 @@ async def delete_all(supabase: AsyncClient) -> None:
     await supabase.schema(DB_SCHEMA).table("contacts").delete().neq("id", 0).execute()
     await supabase.table("managers").delete().neq("id", 0).execute()
 
-
 @pytest_asyncio.fixture
-async def cleanup_db(supabase: AsyncClient):  # type: ignore[no-untyped-def]
+async def cleanup_db(supabase: Any):  # type: ignore[no-untyped-def]
     """Clean all test data before and after each test.
 
     NOT autouse — add to per-directory conftest.py files
@@ -161,7 +162,7 @@ async def cleanup_pg(test_pool: asyncpg.Pool):
 
 
 async def create_test_contact(
-    supabase: AsyncClient,
+    supabase: Any,
     name: str | None = "Ivanova Anna",
     city: str | None = "Ташкент",
     age: int | None = 28,
@@ -193,12 +194,14 @@ async def create_test_contact(
     if blood_type is not None:
         data["blood_type"] = blood_type
 
+    from call_bot.common.constants import DB_SCHEMA
+
     response = await supabase.schema(DB_SCHEMA).table("contacts").insert(data).execute()
     return Contact.model_validate(response.data[0])
 
 
 async def create_test_manager(
-    supabase: AsyncClient,
+    supabase: Any,
     *,
     telegram_id: int = 111222333,
     name: str = "Test Manager",
