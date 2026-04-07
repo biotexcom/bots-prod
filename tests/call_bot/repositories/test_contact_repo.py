@@ -1,5 +1,6 @@
-"""Integration tests for ContactRepository against real test Supabase."""
+"""Integration tests for ContactRepository against real local Postgres."""
 
+import asyncpg
 import pytest
 
 pytestmark = pytest.mark.xdist_group("db")
@@ -16,8 +17,7 @@ from call_bot.repositories.protocols import (
     ContactByIdReader,
     ContactCallMarker,
 )
-from supabase import AsyncClient
-from tests.conftest import create_test_contact
+from tests.conftest import create_test_contact_pg
 
 _TRAINEE_TG_ID = 111222333
 
@@ -44,9 +44,9 @@ class TestContactRepositoryProtocols:
 
 class TestGetById:
     async def test_returns_contact(
-        self, repo: ContactRepository, supabase: AsyncClient
+        self, repo: ContactRepository, test_pool: asyncpg.Pool
     ) -> None:
-        raw = await create_test_contact(supabase, name="TestGetById")
+        raw = await create_test_contact_pg(test_pool, name="TestGetById")
         contact = await repo.get_by_id(raw.id)
         assert isinstance(contact, Contact)
         assert contact.name == "TestGetById"
@@ -92,12 +92,12 @@ class TestBulkInsert:
 
 class TestAssignBatch:
     async def test_returns_contacts(
-        self, repo: ContactRepository, supabase: AsyncClient
+        self, repo: ContactRepository, test_pool: asyncpg.Pool
     ) -> None:
         """Insert 3 new contacts, assign 2, verify status=assigned + assigned_to."""
-        await create_test_contact(supabase, name="Contact 1")
-        await create_test_contact(supabase, name="Contact 2")
-        await create_test_contact(supabase, name="Contact 3")
+        await create_test_contact_pg(test_pool, name="Contact 1")
+        await create_test_contact_pg(test_pool, name="Contact 2")
+        await create_test_contact_pg(test_pool, name="Contact 3")
 
         assigned = await repo.assign_batch(_TRAINEE_TG_ID, count=2)
 
@@ -109,11 +109,11 @@ class TestAssignBatch:
             assert contact.assigned_at is not None
 
     async def test_skips_already_assigned(
-        self, repo: ContactRepository, supabase: AsyncClient
+        self, repo: ContactRepository, test_pool: asyncpg.Pool
     ) -> None:
         """Assign all contacts, try again — get empty list."""
-        await create_test_contact(supabase, name="Skip A")
-        await create_test_contact(supabase, name="Skip B")
+        await create_test_contact_pg(test_pool, name="Skip A")
+        await create_test_contact_pg(test_pool, name="Skip B")
 
         await repo.assign_batch(_TRAINEE_TG_ID, count=10)
         second = await repo.assign_batch(_TRAINEE_TG_ID, count=10)
@@ -126,12 +126,12 @@ class TestAssignBatch:
         assert result == []
 
     async def test_respects_after_id(
-        self, repo: ContactRepository, supabase: AsyncClient
+        self, repo: ContactRepository, test_pool: asyncpg.Pool
     ) -> None:
         """Insert 3 contacts, assign with after_id=first.id — should skip first."""
-        c1 = await create_test_contact(supabase, name="After 1")
-        await create_test_contact(supabase, name="After 2")
-        await create_test_contact(supabase, name="After 3")
+        c1 = await create_test_contact_pg(test_pool, name="After 1")
+        await create_test_contact_pg(test_pool, name="After 2")
+        await create_test_contact_pg(test_pool, name="After 3")
 
         assigned = await repo.assign_batch(_TRAINEE_TG_ID, count=10, after_id=c1.id)
 
@@ -142,10 +142,10 @@ class TestAssignBatch:
 
 class TestMarkCalled:
     async def test_marks_contact_as_called(
-        self, repo: ContactRepository, supabase: AsyncClient
+        self, repo: ContactRepository, test_pool: asyncpg.Pool
     ) -> None:
         """Assign a contact, mark called, verify status + last_call_status."""
-        await create_test_contact(supabase, name="Mark 1")
+        await create_test_contact_pg(test_pool, name="Mark 1")
         assigned = await repo.assign_batch(_TRAINEE_TG_ID, count=1)
         contact = assigned[0]
 
@@ -158,10 +158,10 @@ class TestMarkCalled:
 
 class TestMarkCalledBatch:
     async def test_marks_multiple_contacts(
-        self, repo: ContactRepository, supabase: AsyncClient
+        self, repo: ContactRepository, test_pool: asyncpg.Pool
     ) -> None:
-        await create_test_contact(supabase, name="Batch Mark 1")
-        await create_test_contact(supabase, name="Batch Mark 2")
+        await create_test_contact_pg(test_pool, name="Batch Mark 1")
+        await create_test_contact_pg(test_pool, name="Batch Mark 2")
         assigned = await repo.assign_batch(_TRAINEE_TG_ID, count=2)
 
         updates = [
@@ -184,11 +184,11 @@ class TestMarkCalledBatch:
 
 class TestGetAssignedIds:
     async def test_returns_assigned_ids(
-        self, repo: ContactRepository, supabase: AsyncClient
+        self, repo: ContactRepository, test_pool: asyncpg.Pool
     ) -> None:
         """Assign 2 contacts, verify IDs match."""
-        await create_test_contact(supabase, name="Assigned 1")
-        await create_test_contact(supabase, name="Assigned 2")
+        await create_test_contact_pg(test_pool, name="Assigned 1")
+        await create_test_contact_pg(test_pool, name="Assigned 2")
         assigned = await repo.assign_batch(_TRAINEE_TG_ID, count=2)
         expected_ids = sorted(c.id for c in assigned)
 
@@ -205,11 +205,11 @@ class TestGetAssignedIds:
 
 class TestReleaseAssigned:
     async def test_releases_contacts_back_to_new(
-        self, repo: ContactRepository, supabase: AsyncClient
+        self, repo: ContactRepository, test_pool: asyncpg.Pool
     ) -> None:
         """Assign 2 contacts, release, verify back to new."""
-        await create_test_contact(supabase, name="Release 1")
-        await create_test_contact(supabase, name="Release 2")
+        await create_test_contact_pg(test_pool, name="Release 1")
+        await create_test_contact_pg(test_pool, name="Release 2")
         assigned = await repo.assign_batch(_TRAINEE_TG_ID, count=2)
 
         count = await repo.release_assigned(_TRAINEE_TG_ID)
@@ -230,17 +230,17 @@ class TestReleaseAssigned:
 
 class TestUpdateFields:
     async def test_updates_name(
-        self, repo: ContactRepository, supabase: AsyncClient, cleanup_db: None
+        self, repo: ContactRepository, test_pool: asyncpg.Pool
     ) -> None:
-        contact = await create_test_contact(supabase, name="Old Name")
+        contact = await create_test_contact_pg(test_pool, name="Old Name")
         await repo.update_fields(contact.id, {"name": "New Name"})
         updated = await repo.get_by_id(contact.id)
         assert updated.name == "New Name"
 
     async def test_updates_multiple_fields(
-        self, repo: ContactRepository, supabase: AsyncClient, cleanup_db: None
+        self, repo: ContactRepository, test_pool: asyncpg.Pool
     ) -> None:
-        contact = await create_test_contact(supabase, name="Old", age=20)
+        contact = await create_test_contact_pg(test_pool, name="Old", age=20)
         await repo.update_fields(
             contact.id,
             {"name": "New", "age": 30, "city": "Ташкент"},
@@ -251,9 +251,16 @@ class TestUpdateFields:
         assert updated.city == City.TASHKENT
 
     async def test_clears_nullable_field(
-        self, repo: ContactRepository, supabase: AsyncClient, cleanup_db: None
+        self, repo: ContactRepository, test_pool: asyncpg.Pool
     ) -> None:
-        contact = await create_test_contact(supabase, age=25)
+        contact = await create_test_contact_pg(test_pool, age=25)
         await repo.update_fields(contact.id, {"age": None})
         updated = await repo.get_by_id(contact.id)
         assert updated.age is None
+
+    async def test_forbidden_column_raises(
+        self, repo: ContactRepository, test_pool: asyncpg.Pool
+    ) -> None:
+        contact = await create_test_contact_pg(test_pool)
+        with pytest.raises(ValueError, match="Forbidden columns"):
+            await repo.update_fields(contact.id, {"id": 999})

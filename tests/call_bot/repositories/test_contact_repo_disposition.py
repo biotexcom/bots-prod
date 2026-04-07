@@ -1,14 +1,13 @@
 """DB integration tests for contact disposition repo methods.
 
-Tests apply_disposition() and move_to_trash() RPCs against real test Supabase.
+Tests apply_disposition() and move_to_trash() RPCs against real local Postgres.
 """
 
+import asyncpg
 import pytest
 
-from call_bot.common.constants import DB_SCHEMA
 from call_bot.repositories.contact_repo import ContactRepository
-from supabase import AsyncClient
-from tests.conftest import create_test_contact
+from tests.conftest import create_test_contact_pg
 
 pytestmark = pytest.mark.xdist_group("db")
 
@@ -17,10 +16,10 @@ class TestApplyDisposition:
     """Tests for ContactRepository.apply_disposition() RPC."""
 
     async def test_apply_disposition_sets_fields(
-        self, repo: ContactRepository, supabase: AsyncClient
+        self, repo: ContactRepository, test_pool: asyncpg.Pool
     ) -> None:
         """Insert contact, apply disposition, verify fields."""
-        contact = await create_test_contact(supabase, name="Disposition 1")
+        contact = await create_test_contact_pg(test_pool, name="Disposition 1")
         # Mark as called first (status check constraint requires valid transition)
         await repo.mark_called(contact.id, "ANSWER")
 
@@ -39,10 +38,10 @@ class TestApplyDisposition:
         assert updated.disposition_at is not None
 
     async def test_apply_disposition_increments_streak(
-        self, repo: ContactRepository, supabase: AsyncClient
+        self, repo: ContactRepository, test_pool: asyncpg.Pool
     ) -> None:
         """Call twice with increment, verify streak=2."""
-        contact = await create_test_contact(supabase, name="Disposition 2")
+        contact = await create_test_contact_pg(test_pool, name="Disposition 2")
         await repo.mark_called(contact.id, "NOANSWER")
 
         streak1 = await repo.apply_disposition(
@@ -67,10 +66,10 @@ class TestApplyDisposition:
         assert updated.noanswer_streak == 2
 
     async def test_apply_disposition_auto_archives_at_5(
-        self, repo: ContactRepository, supabase: AsyncClient
+        self, repo: ContactRepository, test_pool: asyncpg.Pool
     ) -> None:
         """Start at streak=4, increment once (makes 5), verify status='archived'."""
-        contact = await create_test_contact(supabase, name="Disposition 3")
+        contact = await create_test_contact_pg(test_pool, name="Disposition 3")
         await repo.mark_called(contact.id, "NOANSWER")
 
         # Set streak to 4 by calling 4 times with increment
@@ -97,10 +96,10 @@ class TestApplyDisposition:
         assert updated.status == "archived"
 
     async def test_apply_disposition_resets_streak(
-        self, repo: ContactRepository, supabase: AsyncClient
+        self, repo: ContactRepository, test_pool: asyncpg.Pool
     ) -> None:
         """Set streak to 3, call with reset, verify streak=0."""
-        contact = await create_test_contact(supabase, name="Disposition 4")
+        contact = await create_test_contact_pg(test_pool, name="Disposition 4")
         await repo.mark_called(contact.id, "NOANSWER")
 
         # Build up streak to 3
@@ -134,11 +133,11 @@ class TestMoveToTrash:
     """Tests for ContactRepository.move_to_trash() RPC."""
 
     async def test_move_to_trash_deletes_and_inserts(
-        self, repo: ContactRepository, supabase: AsyncClient
+        self, repo: ContactRepository, test_pool: asyncpg.Pool
     ) -> None:
         """Insert contact, trash it, verify deleted + in trash table."""
-        contact = await create_test_contact(
-            supabase,
+        contact = await create_test_contact_pg(
+            test_pool,
             name="Trash Test",
         )
         await repo.mark_called(contact.id, "ANSWER")
@@ -150,27 +149,18 @@ class TestMoveToTrash:
         )
 
         # Contact should be deleted from contacts
-        response = (
-            await supabase.schema(DB_SCHEMA)
-            .table("contacts")
-            .select("id")
-            .eq("id", contact.id)
-            .execute()
+        row = await test_pool.fetchrow(
+            "SELECT id FROM call_bot.contacts WHERE id = $1", contact.id
         )
-        assert response.data == []
+        assert row is None
 
         # Should exist in contacts_trash with correct fields
-        trash_response = (
-            await supabase.schema(DB_SCHEMA)
-            .table("contacts_trash")
-            .select("*")
-            .eq("name", "Trash Test")
-            .execute()
+        trash_row = await test_pool.fetchrow(
+            "SELECT * FROM call_bot.contacts_trash WHERE name = $1", "Trash Test"
         )
-        assert len(trash_response.data) == 1
-        row = trash_response.data[0]
-        assert row["name"] == "Trash Test"
-        assert row["trash_reason"] == "rejected"
-        assert row["trashed_by"] == 100
-        assert row["last_call_status"] == "ANSWER"
-        assert row["trashed_at"] is not None
+        assert trash_row is not None
+        assert trash_row["name"] == "Trash Test"
+        assert trash_row["trash_reason"] == "rejected"
+        assert trash_row["trashed_by"] == 100
+        assert trash_row["last_call_status"] == "ANSWER"
+        assert trash_row["trashed_at"] is not None
