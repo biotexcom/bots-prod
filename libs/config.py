@@ -70,6 +70,9 @@ class Settings(BaseSettings):
     # Redis (FSM storage + webhook results)
     redis_url: str = ""
 
+    # Postgres (asyncpg) — call_bot direct DB access
+    database_url: str | None = None
+
     # Google Sheets (OAuth2) — shared by all bots
     google_oauth_credentials_path: str = ""
     google_authorized_user_path: str = ""
