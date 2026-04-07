@@ -6,6 +6,11 @@ Every new or changed code MUST have `structlog` logging. No code without logs. S
 ## Python 3.13+
 Uses **Python 3.13+**. Use modern syntax: `X | None` instead of `Optional[X]`, `list[int]` instead of `List[int]`, PEP 695 generics (`class Foo[T]:`), `TypeIs`, `ReadOnly`, `type` statement.
 
+## Environment files
+- **`.env`** — mirrors production server. Same values as AWS. NOT for local development
+- **`.env.test`** — local dev/test config (local Postgres, local Redis). Loaded when `ENV=test`
+- **`.env.example`** — template committed to git
+
 ## Architecture Plan
 Phase tracker: `.claude/rules/development-plan.md`.
 Implementation plans: `docs/plans/YYYY-MM-DD-<feature-name>.md` — write before each phase.

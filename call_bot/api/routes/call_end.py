@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import asyncpg
 import httpx
 import structlog
+from redis.exceptions import RedisError
 from aiogram import Bot
 from fastapi import Response
 
@@ -81,7 +83,7 @@ async def handle_call_end(
             seconds_talk=payload.call.seconds_talk,
             cause=cause,
         )
-    except (ConnectionError, TimeoutError):
+    except RedisError:
         logger.exception(
             "webhook_store_failed",
             telegram_id=telegram_id,
@@ -101,8 +103,9 @@ async def handle_call_end(
         try:
             await call_marker.mark_called(contact_id, payload.call.state, cause=cause)
         except (
-            ConnectionError,
-            TimeoutError,
+            asyncpg.PostgresError,
+            asyncpg.InterfaceError,
+            RedisError,
             httpx.ConnectError,
             httpx.TimeoutException,
         ):

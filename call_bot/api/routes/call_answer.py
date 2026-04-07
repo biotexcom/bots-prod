@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 
 import structlog
+from redis.exceptions import RedisError
 from aiogram import Bot
 from fastapi import Response
 
@@ -50,7 +51,7 @@ async def handle_call_answer(
 
     try:
         await call_state.set_answered(telegram_id=telegram_id, contact_id=contact_id)
-    except (ConnectionError, TimeoutError):
+    except RedisError:
         logger.exception(
             "call_answer_store_failed",
             telegram_id=telegram_id,
@@ -76,7 +77,7 @@ async def handle_call_answer(
             contact_id=contact_id,
             telegram_id=telegram_id,
         )
-    except* (ConnectionError, TimeoutError, asyncio.TimeoutError):
+    except* (RedisError, asyncio.TimeoutError):
         logger.exception("call_answer_render_failed", telegram_id=telegram_id)
     except* Exception:
         logger.exception("call_answer_render_failed", telegram_id=telegram_id)

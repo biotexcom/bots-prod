@@ -3,7 +3,6 @@
 import json
 from typing import Any
 
-import stamina
 import structlog
 from redis.asyncio import Redis
 
@@ -81,7 +80,6 @@ class RedisCallState:
                 pipe.delete(flag_key)
             await pipe.execute()
 
-    @stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)
     async def set_calling(
         self,
         telegram_id: int,
@@ -107,7 +105,6 @@ class RedisCallState:
             contact_id=contact_id,
         )
 
-    @stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)
     async def set_result(
         self,
         telegram_id: int,
@@ -138,7 +135,6 @@ class RedisCallState:
             cause=cause,
         )
 
-    @stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)
     async def set_error(
         self,
         telegram_id: int,
@@ -164,7 +160,6 @@ class RedisCallState:
             error=error.value,
         )
 
-    @stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)
     async def set_answered(self, telegram_id: int, contact_id: int) -> None:
         """Mark that the contact answered the call (CALL_ANSWER received)."""
         existing = await self._get_raw(telegram_id, contact_id)
@@ -176,7 +171,6 @@ class RedisCallState:
             contact_id=contact_id,
         )
 
-    @stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)
     async def get_state(self, telegram_id: int, contact_id: int) -> ContactState:
         """Get complete call state for a contact."""
         data = await self._get_raw(telegram_id, contact_id)
@@ -197,7 +191,6 @@ class RedisCallState:
             answered=data.get("answered", False),
         )
 
-    @stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)
     async def get_batch_states(
         self,
         telegram_id: int,
@@ -232,7 +225,6 @@ class RedisCallState:
             )
         return result
 
-    @stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)
     async def clear_calling(self, telegram_id: int, contact_id: int) -> None:
         """Clear calling state for a contact (cancel/timeout)."""
         existing = await self._get_raw(telegram_id, contact_id)
@@ -248,21 +240,18 @@ class RedisCallState:
             contact_id=contact_id,
         )
 
-    @stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)
     async def has_result(self, telegram_id: int, contact_id: int) -> bool:
         """Check if a result exists for a contact (non-destructive)."""
         data = await self._get_raw(telegram_id, contact_id)
         return data.get("result") is not None
 
-    @stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)
     async def has_active_call(self, telegram_id: int) -> bool:
         """Check if trainee has any active call. O(1) via flag key."""
         return bool(await self._redis.exists(self._calling_flag_key(telegram_id)))
 
-    @stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)
     async def reset(self, telegram_id: int) -> None:
         """Delete all call state for a trainee."""
-        await self._redis.delete(
+        await self._redis.unlink(
             self._call_key(telegram_id),
             self._calling_flag_key(telegram_id),
         )

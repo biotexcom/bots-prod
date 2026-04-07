@@ -72,7 +72,17 @@ class InfraProvider(Provider):
 
     @provide(scope=Scope.APP)
     async def redis(self, settings: Settings) -> AsyncIterable[Redis]:
-        """Redis client for shared use (webhook store, future consumers)."""
-        client: Redis = Redis.from_url(settings.redis_url, decode_responses=True)
+        """Redis client for shared use (FSM storage, call state, sessions)."""
+        client: Redis = Redis.from_url(
+            settings.redis_url,
+            decode_responses=True,
+            socket_timeout=5,
+            socket_connect_timeout=10,
+            socket_keepalive=True,
+            health_check_interval=30,
+        )
+        await client.ping()
+        logger.info("redis_client_created")
         yield client
         await client.aclose()
+        logger.info("redis_client_closed")

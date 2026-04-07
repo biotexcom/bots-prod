@@ -39,8 +39,7 @@ Every `except` in a handler must follow this matrix:
 ### 4. Retry with backoff for ALL external I/O (CRITICAL)
 Every call that leaves the process MUST have retry. No exceptions. Three categories:
 - **Supabase (repos)** — `@stamina.retry(on=(httpx.ConnectError, httpx.TimeoutException), attempts=3, timeout=10)` on every repo method
-- **Redis (webhook store)** — `@stamina.retry(on=(ConnectionError, TimeoutError), attempts=3, timeout=5)` on `store_result`/`consume_results`
-- **Redis (FSM state)** — `stamina.retry` wrapper on critical `state.update_data()`/`state.set_state()` calls (batch save, call protection). Without retry, transient Redis blip = lost trainee progress
+- **Redis (local Docker)** — no `@stamina.retry` needed (local connection via Docker bridge, redis-py handles reconnection). Webhook handlers keep explicit `try/except (ConnectionError, TimeoutError)` at HTTP boundary for 500 response
 - **External APIs** — `@stamina.retry(on=SpecificError)` on telephony, OCR, etc.
 Specify exact exception types to retry — never retry on all exceptions. Use `@stamina.retry` decorator for methods, `await stamina.retry(func, on=...)` for inline calls
 ### 5. Graceful degradation

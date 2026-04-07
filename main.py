@@ -73,8 +73,6 @@ async def main() -> None:
     )
     logger.info("bot_info_set")
 
-    logger.info("redis_connected", url=settings.redis_url)
-
     pool = await container.get(asyncpg.Pool)
     try:
         await run_migrations(pool)

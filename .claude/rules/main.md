@@ -22,5 +22,10 @@
 - Shared routes (health) in `libs/api/routes/`; domain routes (unitalk) stay in `call_bot/api/routes/`
 - Bot process does polling only — no webhook server
 - Both share Redis + asyncpg Pool (Postgres) via separate connections. Supabase used by visa_bot only
+## Environment files
+- **`.env`** — mirrors production server config. Same values as on AWS. Used by `docker compose` and local `python main.py`
+- **`.env.test`** — development/test config (local Postgres `bots_test`, local Redis `localhost:6379/1`). Loaded when `ENV=test`
+- **`.env.example`** — template with placeholder values, committed to git
+- Local development uses `.env.test` (via `ENV=test` in PyCharm/pytest). `.env` is NOT for local dev — it's the server config copy
 ## Non-Dishka components
 - `create_dp()` is plain factory, NOT in Dishka (circular bootstrap)

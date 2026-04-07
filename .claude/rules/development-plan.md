@@ -24,6 +24,7 @@ Skills to read before writing:
 8. `~/.claude/skills/fastapi-patterns/SKILL.md` — DishkaRoute, FromDishka, response_model+from_attributes, auth via dishka_container, error codes
 9. `~/.claude/skills/docker-patterns/SKILL.md` — Dockerfile, compose, volumes, lifecycle, logging, security hardening, multi-stage builds
 10. `~/.claude/skills/docker-networking-images/SKILL.md` — bridge/host networks, DNS, healthchecks, ready-to-use compose snippets (postgres, redis, caddy)
+11. `~/.claude/skills/redis-patterns/SKILL.md` — redis-py async, data structures, caching, error handling, Docker Redis, testing
 ### 2.2 Plan review AFTER writing, BEFORE implementation
 Read remaining skills one by one. After each — re-check the plan, report issues, fix:
 1. `~/.claude/skills/structured-logging/SKILL.md` — log levels, PII, event names
@@ -54,18 +55,22 @@ Read remaining skills one by one. After each — re-check the plan, report issue
 ## 4. Pending phases
 ### call_bot
 Completed: Phases 17–77b. See `git log --oneline` + `docs/plans/` + `PROGRESS.md`.
-#### Phase 77c: Postgres backups + data migration + prod deploy
+#### Phase 77c: Postgres + Redis backups, data migration, prod deploy
 1. **pg_dump cron** — daily backup to `/backups/` volume, keep 7 days, rotation script
 2. **Verify restore** — test restore from backup to fresh DB
-3. **Migrate data from Supabase** — one-time script: pull contacts, managers, phones from Supabase → insert into local Postgres
-4. **Review CI/CD** — check `deploy.yml` / GitHub Actions: add `--remove-orphans` to `docker compose up`, verify new services (postgres, watchdog) are handled correctly, ensure `.dockerignore` doesn't block `db/`
-5. **Deploy to prod** — upgrade AWS t3.micro → t3.small. Add `POSTGRES_PASSWORD` + `DATABASE_URL` to `.env` on server AND `DATABASE_URL=postgresql:///bots_dev` to local `.env` (currently only in `.env.test`). `docker compose up -d --remove-orphans`. Verify migrations applied, watchdog started, data migrated
-#### Phase 78: Migrate Redis to local Docker
-1. **Add Redis to docker-compose.yml** — `redis:7-alpine` image, named volume for AOF persistence
-2. **Update .env** — `REDIS_URL=redis://redis:6379/0` (Docker network, not remote)
-3. **Verify FSM storage + call state + webhook store** — all work on local Redis
-4. **Remove remote Redis dependency** — update connection config
-Rules to update: `main.md` (Redis connection)
+3. **Migrate data from Supabase → Postgres** — one-time script: pull contacts, managers, phones from Supabase → insert into local Postgres
+3a. **Migrate Redis data** — one-time script: SCAN remote Redis → DUMP/RESTORE to local Docker Redis. All keys (FSM state, call state, session, menu). Run after `docker compose up -d redis` but before switching `REDIS_URL`
+4. **Review CI/CD** — check `deploy.yml` / GitHub Actions: add `--remove-orphans` to `docker compose up`, verify new services (postgres, watchdog, redis) are handled correctly, ensure `.dockerignore` doesn't block `db/`
+5. **Deploy to prod** — upgrade AWS t3.micro → t3.small. Add `POSTGRES_PASSWORD` + `DATABASE_URL` + `REDIS_URL=redis://redis:6379/0` to `.env` on server. Deploy sequence: `docker compose up -d postgres redis` → wait healthcheck → run Supabase migration script → run Redis migration script → `docker compose up -d` (all services). Verify migrations applied, watchdog started, data migrated
+#### Phase 78: Redis Docker service + connection hardening
+1. **Add Redis to docker-compose.yml** — `redis:7-alpine` image, named volume for AOF persistence, hybrid persistence (aof-use-rdb-preamble), maxmemory 256mb, noeviction policy, tcp-keepalive 300, healthcheck redis-cli ping, container memory 512M, backend network only
+2. **Harden InfraProvider.redis()** — add socket_timeout=5, socket_connect_timeout=10, socket_keepalive=True, health_check_interval=30
+3. **Remove stamina from Redis repos** — remove `@stamina.retry` from `redis_session.py` (11 methods) and `redis_call_state.py` (9 methods). Local Docker Redis = no retry needed (same as asyncpg in Phase 77a). Replace `delete()` → `unlink()` in `reset()` methods (large key cleanup)
+4. **Update .env.example** — `REDIS_URL=redis://redis:6379/0` for Docker, comment with localhost alternative for dev
+5. **Add Redis to watchdog** — `WATCH_CONTAINERS: "bot,api,postgres,caddy,redis"`
+6. **bot/api depends_on redis** — `condition: service_healthy` in compose
+7. **Local Docker Compose smoke test** — `docker compose up -d`, verify bot+API start with local Redis
+Rules to update: `main.md` (Redis connection), `database.md` (Docker Redis section), `error-handling.md` (Redis stamina section)
 #### Phase 79: Telegram webhook (replace polling)
 1. **Add webhook endpoint** — `POST /webhook/telegram` in `api_main.py`, process updates via `dp.feed_webhook_update()`
 2. **Register webhook** — `bot.set_webhook(url)` at startup, `bot.delete_webhook()` at shutdown

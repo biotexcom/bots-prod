@@ -2,6 +2,8 @@
 
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import asyncpg
+import redis.exceptions
 from aiogram import Bot
 from dishka import Provider, Scope, make_async_container, provide
 from dishka.integrations.fastapi import setup_dishka
@@ -307,7 +309,7 @@ class TestCallEndProcessing:
     def test_returns_500_if_store_fails(self) -> None:
         """Redis down: set_result raises -> return 500 so Unitalk retries."""
         cs = AsyncMock()
-        cs.set_result.side_effect = ConnectionError("Redis down")
+        cs.set_result.side_effect = redis.exceptions.ConnectionError("Redis down")
         app = _make_app(call_state=cs)
         with TestClient(app, raise_server_exceptions=False) as client:
             resp = client.post(
@@ -321,7 +323,7 @@ class TestCallEndProcessing:
     def test_logs_error_on_store_failure(self) -> None:
         """Redis down: set_result raises -> logged (Sentry captures), returns 500."""
         cs = AsyncMock()
-        cs.set_result.side_effect = ConnectionError("Redis down")
+        cs.set_result.side_effect = redis.exceptions.ConnectionError("Redis down")
         app = _make_app(call_state=cs)
         with TestClient(app, raise_server_exceptions=False) as client:
             resp = client.post(
@@ -627,7 +629,7 @@ class TestMarkCalled:
     def test_mark_called_failure_does_not_break_webhook(self) -> None:
         """mark_called raises — webhook still returns 200 and renders card."""
         marker = AsyncMock()
-        marker.mark_called.side_effect = ConnectionError("DB down")
+        marker.mark_called.side_effect = asyncpg.InterfaceError("DB down")
         app = _make_app(call_marker=marker)
         with TestClient(app, raise_server_exceptions=False) as client:
             with patch(_RENDER, new_callable=AsyncMock) as mock_render:
@@ -840,7 +842,7 @@ class TestCallAnswerProcessing:
     def test_returns_500_on_store_error(self) -> None:
         """Redis down on set_answered → 500 for Unitalk retry."""
         cs = AsyncMock()
-        cs.set_answered.side_effect = ConnectionError("Redis down")
+        cs.set_answered.side_effect = redis.exceptions.ConnectionError("Redis down")
         app = _make_app(call_state=cs)
         with TestClient(app, raise_server_exceptions=False) as client:
             resp = client.post(

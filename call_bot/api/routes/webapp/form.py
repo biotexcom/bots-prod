@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 
 import structlog
+from redis.exceptions import RedisError
 from aiogram import Bot
 from dishka.integrations.fastapi import DishkaRoute, FromDishka
 from fastapi import APIRouter, Depends, HTTPException
@@ -125,7 +126,7 @@ async def _try_rerender_card(
             telegram_id=telegram_id,
             contact_id=contact_id,
         )
-    except* (ConnectionError, TimeoutError, asyncio.TimeoutError):
+    except* (RedisError, asyncio.TimeoutError):
         logger.exception(
             "form_rerender_failed",
             telegram_id=telegram_id,

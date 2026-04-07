@@ -65,6 +65,52 @@ services:
       - backend
 
   # -----------------------------------------
+  # Redis — FSM storage, call state, sessions
+  # -----------------------------------------
+  redis:
+    image: redis:7-alpine
+    user: "999:999"
+    restart: unless-stopped
+    init: true
+    read_only: true
+    stop_grace_period: 10s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    volumes:
+      - redis-data:/data
+    command: >
+      redis-server
+      --appendonly yes
+      --appendfsync everysec
+      --aof-use-rdb-preamble yes
+      --save "60 1000"
+      --maxmemory 256mb
+      --maxmemory-policy noeviction
+      --tcp-keepalive 300
+      --timeout 0
+      --loglevel warning
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+        reservations:
+          memory: 64M
+    logging:
+      driver: journald
+      options:
+        tag: "bots-redis"
+    networks:
+      - backend
+
+  # -----------------------------------------
   # Bot — Telegram polling (no HTTP)
   # -----------------------------------------
   bot:
@@ -87,6 +133,8 @@ services:
       - 8.8.4.4
     depends_on:
       postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "pgrep", "-f", "python main.py"]
@@ -133,6 +181,8 @@ services:
       - 8.8.4.4
     depends_on:
       postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "python -c 'import urllib.request; urllib.request.urlopen(\"http://localhost:8080/health\")'"]
@@ -227,7 +277,7 @@ services:
       BOT_TOKEN: ${BOT_TOKEN}
       ERROR_CHAT_ID: ${ERROR_TOPIC_GROUP_ID}
       ERROR_TOPIC_ID: ${ERROR_TOPIC_ID}
-      WATCH_CONTAINERS: "bot,api,postgres,caddy"
+      WATCH_CONTAINERS: "bot,api,postgres,caddy,redis"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     healthcheck:
@@ -253,6 +303,7 @@ volumes:
   caddy_data:
   caddy_config:
   pgdata:
+  redis-data:
 
 networks:
   web:
