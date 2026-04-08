@@ -67,6 +67,7 @@ class TestSettings:
             TELEGRAM_WEBHOOK_SECRET="s",
             CALL__UNITALK_API_TOKEN="tok",
             CALL__UNITALK_WEBHOOK_SECRET="sec",
+            GOOGLE_SERVICE_ACCOUNT_PATH="/app/sa.json",
         )
         s = Settings(_env_file=None)  # type: ignore[call-arg]
         assert s.debug is False
@@ -240,6 +241,7 @@ class TestProdConfigValidation:
             TELEGRAM_WEBHOOK_SECRET="tg-secret",
             CALL__UNITALK_API_TOKEN="tok",
             CALL__UNITALK_WEBHOOK_SECRET="sec",
+            GOOGLE_SERVICE_ACCOUNT_PATH="/app/sa.json",
         )
         s = Settings(_env_file=None)  # type: ignore[call-arg]
         assert s.redis_url == "redis://localhost"

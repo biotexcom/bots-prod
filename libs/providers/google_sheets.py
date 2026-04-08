@@ -12,7 +12,4 @@ class GoogleSheetsProvider(Provider):
     @provide(scope=Scope.APP)
     def google_sheets_client(self, settings: Settings) -> Iterator[GoogleSheetsClient]:
         """Create GoogleSheetsClient. Yield for APP scope convention."""
-        yield GoogleSheetsClient(
-            settings.google_oauth_credentials_path,
-            settings.google_authorized_user_path,
-        )
+        yield GoogleSheetsClient(settings.google_service_account_path)

@@ -74,9 +74,8 @@ class Settings(BaseSettings):
     domain: str = ""
     telegram_webhook_secret: str = ""
 
-    # Google Sheets (OAuth2) — shared by all bots
-    google_oauth_credentials_path: str = ""
-    google_authorized_user_path: str = ""
+    # Google Sheets (Service Account) — shared by all bots
+    google_service_account_path: str = ""
     sheets_manager_email: str = ""
     sheets_folder_id: str = ""
 
@@ -106,6 +105,7 @@ class Settings(BaseSettings):
             "telegram_webhook_secret": self.telegram_webhook_secret,
             "call.unitalk_api_token": self.call.unitalk_api_token,
             "call.unitalk_webhook_secret": self.call.unitalk_webhook_secret,
+            "google_service_account_path": self.google_service_account_path,
         }
         missing = [name for name, value in required.items() if not value]
         if missing:
