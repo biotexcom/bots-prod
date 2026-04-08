@@ -24,6 +24,7 @@ class StorageProvider(Provider):
             settings.redis_url,
             key_builder=DefaultKeyBuilder(with_destiny=True, with_bot_id=True),
             connection_kwargs={
+                "max_connections": 20,
                 "retry": Retry(ExponentialBackoff(), 2),
                 "retry_on_timeout": True,
             },

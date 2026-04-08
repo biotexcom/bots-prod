@@ -3,7 +3,7 @@
 ## Backend (TelegramErrorHandler)
 - All `logger.error()` and `logger.critical()` calls auto-forwarded to Telegram error forum topic
 - HTML formatting, 4000-char limit, duplicate suppression
-- Setup in both `main.py` (bot process) and `api_main.py` (webhook/API process)
+- Setup in `main.py` lifespan (single process handles both Telegram webhook and API)
 
 ## Webapp Error Endpoint
 - **POST /api/webapp/error** — accepts frontend JS error reports

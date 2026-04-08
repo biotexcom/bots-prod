@@ -46,7 +46,7 @@ Before writing SQL, schema, or queries, read the skill:
 ## Migrations (call_bot — automatic runner)
 16. **`db/migrations/call_bot/`** — SQL files applied in filename order by `db/migrate.py`
 17. **Adding a migration** — create `db/migrations/call_bot/NNN_description.sql`, deploy. Runner applies at startup
-18. **`run_migrations(pool)`** — creates `applied_migrations` tracking table, applies new files in transaction, advisory lock prevents races (bot + API start concurrently)
+18. **`run_migrations(pool)`** — creates `applied_migrations` tracking table, applies new files in transaction, advisory lock kept for safety — single process after Phase 79 webhook merge, but lock prevents races if a second process is ever added
 ## Local Postgres setup (call_bot)
 19. **Local Postgres setup** — create databases once (`createdb bots_dev`, `createdb bots_test`), then run the bot — `run_migrations` applies `001_init.sql` automatically. No manual SQL needed
 20. **call_bot.managers** — 13 columns (id, telegram_id, pseudonym, real_name, email, email_password, spreadsheet_id, unitalk_login, unitalk_password, sip_line, role, is_active, created_at). Migration: `db/migrations/call_bot/001_init.sql`

@@ -1,6 +1,9 @@
-"""Call-bot entry point."""
+"""Bot entry point — FastAPI + aiogram webhook."""
 
 import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from itertools import chain
 
 import asyncpg
 import structlog
@@ -9,11 +12,20 @@ from aiogram.fsm.storage.base import BaseStorage
 from aiogram.fsm.storage.redis import RedisStorage
 from aiogram.fsm.strategy import FSMStrategy
 from dishka import make_async_container
-from dishka.integrations.aiogram import setup_dishka
+from dishka.integrations.aiogram import setup_dishka as setup_dishka_aiogram
+from dishka.integrations.fastapi import FastapiProvider, setup_dishka
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
+from call_bot.api.routes import router as unitalk_router
+from call_bot.api.routes.webapp import router as webapp_router
 from call_bot.features import auto_discover as discover_call_features
 from call_bot.providers import get_all_providers as get_call_providers
 from db.migrate import run_migrations
+from libs.api.routes import health
+from libs.api.routes.telegram import router as telegram_router
 from libs.bot_info import setup_bot_info
 from libs.common.telegram_error_handler import setup_telegram_error_handler
 from libs.config import get_settings
@@ -34,83 +46,156 @@ def create_dp(storage: BaseStorage) -> Dispatcher:
     for mw in get_global_middleware():
         dp.update.outer_middleware(mw)
     dp.callback_query.middleware(ThrottleMiddleware())
-    for router in discover_call_features():
-        dp.include_router(router)
-    for router in discover_visa_features():
-        dp.include_router(router)
+    for feature_router in chain(discover_call_features(), discover_visa_features()):
+        dp.include_router(feature_router)
     return dp
 
 
-async def main() -> None:
-    """Initialize and start the bot (polling only, webhook API is separate)."""
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Startup: migrations, bot info, Dispatcher, webhook. Shutdown: cleanup."""
     loop = asyncio.get_running_loop()
     loop.set_task_factory(asyncio.eager_task_factory)
+    logger.info("app_starting")
+
+    settings = app.state.settings
+    container = app.state.dishka_container
+
+    try:
+        pool = await container.get(asyncpg.Pool)
+        await run_migrations(pool)
+
+        bot = await container.get(Bot)
+        setup_telegram_error_handler(
+            bot, settings.error_topic_group_id, settings.error_topic_id
+        )
+
+        await setup_bot_info(
+            bot,
+            name=t.bot_name(),
+            description_ru=t.description_ru(),
+            description_uz=t.description_uz(),
+            short_description_ru=t.short_description_ru(),
+            short_description_uz=t.short_description_uz(),
+        )
+
+        storage = await container.get(RedisStorage)
+        dp = create_dp(storage=storage)
+        dp["dishka_container"] = container
+        setup_dishka_aiogram(container=container, router=dp, auto_inject=True)
+        app.state.dp = dp
+        app.state.bot = bot
+
+        if settings.debug:
+            from libs.dev.redis_hooks import register_redis_hook_globally
+
+            register_redis_hook_globally(dp, storage)
+
+            from libs.dev.seed import run_seed
+
+            try:
+                await run_seed(pool)
+            except Exception:
+                logger.exception("dev_seed_failed")
+
+        if settings.debug and settings.call.ngrok_auth_token:
+            from call_bot.ngrok_tunnel import start_tunnel
+
+            await asyncio.to_thread(
+                start_tunnel,
+                port=settings.call.webhook_port,
+                auth_token=settings.call.ngrok_auth_token,
+                domain=settings.call.ngrok_domain,
+            )
+
+        # In dev: use ngrok domain for webhook URL (Telegram rejects localhost)
+        # In prod: use settings.domain (e.g. bots-prod.duckdns.org)
+        use_ngrok = settings.debug and settings.call.ngrok_domain
+        domain = settings.call.ngrok_domain if use_ngrok else settings.domain
+        webhook_url = f"https://{domain}/webhook/telegram"
+        # drop_pending_updates=True on initial switch from polling
+        # — safe to remove after first successful deploy
+        async with asyncio.timeout(30):
+            await bot.set_webhook(
+                webhook_url,
+                secret_token=settings.telegram_webhook_secret,
+                drop_pending_updates=True,
+            )
+        logger.info("telegram_webhook_set", url=webhook_url)
+
+        await dp.emit_startup()
+    except Exception:
+        logger.exception("startup_failed")
+        try:
+            await container.close()
+        except Exception:
+            logger.exception("startup_cleanup_failed")
+        raise
+
+    yield
+
+    # Shutdown — each step in own try/except to ensure all run
+    try:
+        await dp.emit_shutdown()
+    except Exception:
+        logger.exception("shutdown_error", step="emit_shutdown")
+    try:
+        async with asyncio.timeout(10):
+            await bot.delete_webhook()
+    except Exception:
+        logger.exception("shutdown_error", step="delete_webhook")
+    try:
+        await bot.session.close()
+    except Exception:
+        logger.exception("shutdown_error", step="bot_session_close")
+    if settings.debug and settings.call.ngrok_auth_token:
+        try:
+            from call_bot.ngrok_tunnel import stop_tunnel
+
+            await asyncio.to_thread(stop_tunnel)
+        except Exception:
+            logger.exception("shutdown_error", step="stop_tunnel")
+    try:
+        await container.close()
+    except Exception:
+        logger.exception("shutdown_error", step="container_close")
+    logger.info("app_stopped")
+
+
+def create_app() -> FastAPI:
+    """App factory for ``uvicorn main:create_app --factory``."""
     settings = get_settings()
     setup_logging(json_logs=not settings.debug)
-    logger.info("bot_starting")
 
+    app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None)
+    app.state.settings = settings
+
+    # Routes
+    app.include_router(health.router)
+    app.include_router(telegram_router)
+    app.include_router(unitalk_router)
+    app.include_router(webapp_router)
+    app.mount("/webapp", StaticFiles(directory="webapp", html=True), name="webapp")
+
+    @app.exception_handler(RequestValidationError)
+    async def on_validation_error(
+        request: Request,
+        exc: RequestValidationError,
+    ) -> JSONResponse:
+        # Webhook endpoints: return 200 to prevent sender retries on permanent errors
+        if request.url.path.startswith("/webhook/"):
+            logger.error("webhook_validation_error", body=exc.body, errors=exc.errors())
+            return JSONResponse(status_code=200, content={"ok": True})
+        # Non-webhook endpoints: standard 422 with validation details
+        return JSONResponse(status_code=422, content={"detail": exc.errors()})
+
+    # Full Dishka container — all providers
     container = make_async_container(
         *get_libs_providers(),
         *get_call_providers(),
         *get_visa_providers(),
+        FastapiProvider(),
     )
-    storage = await container.get(RedisStorage)
-    bot = await container.get(Bot)
+    setup_dishka(container, app)
 
-    setup_telegram_error_handler(
-        bot,
-        settings.error_topic_group_id,
-        settings.error_topic_id,
-    )
-
-    await setup_bot_info(
-        bot,
-        name=t.bot_name(),
-        description_ru=t.description_ru(),
-        description_uz=t.description_uz(),
-        short_description_ru=t.short_description_ru(),
-        short_description_uz=t.short_description_uz(),
-    )
-    logger.info("bot_info_set")
-
-    pool = await container.get(asyncpg.Pool)
-    try:
-        await run_migrations(pool)
-    except Exception:
-        logger.exception("migrations_failed_bot_cannot_start")
-        raise
-
-    dp = create_dp(storage=storage)
-    dp["dishka_container"] = container
-    setup_dishka(container=container, router=dp, auto_inject=True)
-
-    if settings.debug:
-        from libs.dev.redis_hooks import register_redis_hook_globally
-
-        register_redis_hook_globally(dp, storage)
-
-        from libs.dev.seed import run_seed
-
-        try:
-            await run_seed(pool)
-        except Exception:
-            logger.exception("dev_seed_failed")
-
-    try:
-        await dp.start_polling(bot)
-    finally:
-        for coro, label in [
-            (container.close(), "container_close"),
-            (bot.session.close(), "bot_session_close"),
-        ]:
-            try:
-                await coro
-            except Exception:
-                logger.exception("shutdown_error", step=label)
-        logger.info("bot_stopped")
-
-
-if __name__ == "__main__":
-    import uvloop
-
-    uvloop.run(main())
+    return app

@@ -76,6 +76,7 @@ class InfraProvider(Provider):
         client: Redis = Redis.from_url(
             settings.redis_url,
             decode_responses=True,
+            max_connections=20,
             socket_timeout=5,
             socket_connect_timeout=10,
             socket_keepalive=True,

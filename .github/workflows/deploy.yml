@@ -21,6 +21,7 @@
 #   GOOGLE_AUTHORIZED_USER_JSON        — Google Sheets OAuth refresh token JSON
 #   SHEETS_MANAGER_EMAIL                — manager email (reader on all sheets)
 #   DOMAIN, DUCKDNS_API_TOKEN           — SSL / DNS
+#   TELEGRAM_WEBHOOK_SECRET             — webhook endpoint auth token
 
 name: Deploy
 
@@ -138,6 +139,8 @@ jobs:
             CALL__SIP_LINE=${{ secrets.SIP_LINE }}
             CALL__WEBHOOK_PORT=8080
             DOMAIN=${{ secrets.DOMAIN }}
+            TELEGRAM_WEBHOOK_SECRET=${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
+            CALL__WEBAPP_URL=https://${{ secrets.DOMAIN }}/webapp
             DUCKDNS_API_TOKEN=${{ secrets.DUCKDNS_API_TOKEN }}
             ENVEOF
 
@@ -151,12 +154,12 @@ jobs:
 
             # Login to GHCR and pull images
             echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-            docker compose pull bot api
+            docker compose pull api
             docker logout ghcr.io
             docker compose pull caddy
 
             # Deploy (recreates only changed containers)
-            docker compose up -d
+            docker compose up -d --remove-orphans
 
             # Restart Caddy to pick up Caddyfile changes (bind mount, not tracked by compose)
             docker compose restart caddy

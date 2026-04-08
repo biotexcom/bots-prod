@@ -70,6 +70,10 @@ class Settings(BaseSettings):
     # Postgres (asyncpg) — call_bot direct DB access
     database_url: str
 
+    # Telegram webhook
+    domain: str = ""
+    telegram_webhook_secret: str = ""
+
     # Google Sheets (OAuth2) — shared by all bots
     google_oauth_credentials_path: str = ""
     google_authorized_user_path: str = ""
@@ -98,6 +102,8 @@ class Settings(BaseSettings):
             return self
         required = {
             "redis_url": self.redis_url,
+            "domain": self.domain,
+            "telegram_webhook_secret": self.telegram_webhook_secret,
             "call.unitalk_api_token": self.call.unitalk_api_token,
             "call.unitalk_webhook_secret": self.call.unitalk_webhook_secret,
         }

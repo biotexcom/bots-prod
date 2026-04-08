@@ -63,11 +63,39 @@ class TestSettings:
             monkeypatch,
             DEBUG="false",
             REDIS_URL="redis://localhost",
+            DOMAIN="x",
+            TELEGRAM_WEBHOOK_SECRET="s",
             CALL__UNITALK_API_TOKEN="tok",
             CALL__UNITALK_WEBHOOK_SECRET="sec",
         )
         s = Settings(_env_file=None)  # type: ignore[call-arg]
         assert s.debug is False
+
+    def test_domain_default_empty(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        _env_vars(monkeypatch)
+        monkeypatch.delenv("DOMAIN", raising=False)
+        s = Settings(_env_file=None)  # type: ignore[call-arg]
+        assert s.domain == ""
+
+    def test_domain_from_env(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        _env_vars(monkeypatch, DOMAIN="bots.example.org")
+        s = Settings(_env_file=None)  # type: ignore[call-arg]
+        assert s.domain == "bots.example.org"
+
+    def test_telegram_webhook_secret_default_empty(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _env_vars(monkeypatch)
+        monkeypatch.delenv("TELEGRAM_WEBHOOK_SECRET", raising=False)
+        s = Settings(_env_file=None)  # type: ignore[call-arg]
+        assert s.telegram_webhook_secret == ""
+
+    def test_telegram_webhook_secret_from_env(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _env_vars(monkeypatch, TELEGRAM_WEBHOOK_SECRET="my-secret-123")
+        s = Settings(_env_file=None)  # type: ignore[call-arg]
+        assert s.telegram_webhook_secret == "my-secret-123"
 
     def test_debug_true_from_env(self, monkeypatch: pytest.MonkeyPatch) -> None:
         _env_vars(monkeypatch, DEBUG="true")
@@ -156,7 +184,14 @@ class TestProdConfigValidation:
     def test_prod_rejects_empty_redis_url(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        _env_vars(monkeypatch, DEBUG="false")
+        _env_vars(
+            monkeypatch,
+            DEBUG="false",
+            DOMAIN="x",
+            TELEGRAM_WEBHOOK_SECRET="s",
+            CALL__UNITALK_API_TOKEN="tok",
+            CALL__UNITALK_WEBHOOK_SECRET="sec",
+        )
         monkeypatch.delenv("REDIS_URL", raising=False)
         with pytest.raises(ValidationError, match="redis_url"):
             Settings(_env_file=None)  # type: ignore[call-arg]
@@ -164,7 +199,13 @@ class TestProdConfigValidation:
     def test_prod_rejects_empty_unitalk_token(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        _env_vars(monkeypatch, DEBUG="false", REDIS_URL="redis://localhost")
+        _env_vars(
+            monkeypatch,
+            DEBUG="false",
+            REDIS_URL="redis://localhost",
+            DOMAIN="x",
+            TELEGRAM_WEBHOOK_SECRET="s",
+        )
         monkeypatch.delenv("CALL__UNITALK_API_TOKEN", raising=False)
         with pytest.raises(ValidationError, match="unitalk_api_token"):
             Settings(_env_file=None)  # type: ignore[call-arg]
@@ -176,6 +217,8 @@ class TestProdConfigValidation:
             monkeypatch,
             DEBUG="false",
             REDIS_URL="redis://localhost",
+            DOMAIN="x",
+            TELEGRAM_WEBHOOK_SECRET="s",
             CALL__UNITALK_API_TOKEN="tok",
         )
         monkeypatch.delenv("CALL__UNITALK_WEBHOOK_SECRET", raising=False)
@@ -193,11 +236,40 @@ class TestProdConfigValidation:
             monkeypatch,
             DEBUG="false",
             REDIS_URL="redis://localhost",
+            DOMAIN="bots.example.org",
+            TELEGRAM_WEBHOOK_SECRET="tg-secret",
             CALL__UNITALK_API_TOKEN="tok",
             CALL__UNITALK_WEBHOOK_SECRET="sec",
         )
         s = Settings(_env_file=None)  # type: ignore[call-arg]
         assert s.redis_url == "redis://localhost"
+
+    def test_prod_rejects_empty_domain(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        _env_vars(
+            monkeypatch,
+            DEBUG="false",
+            REDIS_URL="redis://localhost",
+            CALL__UNITALK_API_TOKEN="tok",
+            CALL__UNITALK_WEBHOOK_SECRET="sec",
+        )
+        monkeypatch.delenv("DOMAIN", raising=False)
+        with pytest.raises(ValidationError, match="domain"):
+            Settings(_env_file=None)  # type: ignore[call-arg]
+
+    def test_prod_rejects_empty_telegram_webhook_secret(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _env_vars(
+            monkeypatch,
+            DEBUG="false",
+            REDIS_URL="redis://localhost",
+            CALL__UNITALK_API_TOKEN="tok",
+            CALL__UNITALK_WEBHOOK_SECRET="sec",
+            DOMAIN="bots.example.org",
+        )
+        monkeypatch.delenv("TELEGRAM_WEBHOOK_SECRET", raising=False)
+        with pytest.raises(ValidationError, match="telegram_webhook_secret"):
+            Settings(_env_file=None)  # type: ignore[call-arg]
 
 
 class TestVisaBotConfig:

@@ -1,8 +1,7 @@
 # Project Structure
 File map for the codebase. Update when adding new modules.
 ```
-main.py                          # Entry point: create_dp() + polling (webhook API is separate process)
-api_main.py                      # Shared FastAPI entry point — uvicorn api_main:create_app --factory
+main.py                          # Entry point: create_app() FastAPI factory — uvicorn main:create_app --factory
 db/
   __init__.py                      # Package marker
   migrate.py                       # run_migrations(pool) — startup migration runner with advisory lock
@@ -30,6 +29,7 @@ libs/
     routes/
       __init__.py
       health.py                  # GET /health — liveness probe
+      telegram.py                # POST /webhook/telegram — validate secret, feed Update to Dispatcher
   ocr/                           # OCR toolkit — generic for all bots
     __init__.py
     errors.py                    # OcrApiError(InfraError), OcrExtractionError(UserError) — imports from libs.errors

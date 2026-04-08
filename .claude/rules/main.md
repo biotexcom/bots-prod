@@ -1,31 +1,42 @@
 # main.py Patterns
 ## Boot order (CRITICAL)
-1. `get_settings()` FIRST — `libs.config.get_settings()` reads `.env` file via Pydantic-settings
-2. `setup_logging(json_logs=not settings.debug)` — uses parsed settings for correct dev/prod mode
-3. `make_async_container()` → resolve `RedisStorage`, `Bot`, `asyncpg.Pool`
-4. `run_migrations(pool)` — applies unapplied SQL migrations from `db/migrations/call_bot/`
-5. `setup_telegram_error_handler(bot, ...)` — attaches ERROR+ logging handler to root logger
-6. `create_dp()` → `dp["dishka_container"] = container` → `setup_dishka()`
-7. `dp.start_polling(bot)` — triggers `emit_startup()` recursively through all routers
-## Shutdown (CRITICAL)
-- `finally` block: resilient loop — each step (`container.close()`, `bot.session.close()`) in own try/except to ensure all run
-- Postgres container lifecycle managed by Docker Compose, not the bot process
-## Feature lifecycle (router.startup / router.shutdown)
-- Each feature registers own startup/shutdown in `setup()` via `@router.startup()` / `@router.shutdown()`
-- aiogram calls `emit_startup()` recursively through router tree at `start_polling()`
-- Dishka container available via `dispatcher["dishka_container"]` (not auto-injected in startup)
-- Shutdown handlers MUST handle own errors — aiogram does not catch exceptions per-handler
-- Topic: `setup_bot_info` + `provide_menu` at startup, delete menu at shutdown
-## Webhook API (separate process)
-- Webhook API is a separate FastAPI process: `api_main.py` (root level, shared for all bots)
-- Run via `uvicorn api_main:create_app --factory`
-- Shared routes (health) in `libs/api/routes/`; domain routes (unitalk) stay in `call_bot/api/routes/`
-- Bot process does polling only — no webhook server
-- Both share Redis + asyncpg Pool (Postgres) via separate connections. Supabase used by visa_bot only
+1. `create_app()` — app factory called by uvicorn
+2. `get_settings()` FIRST — reads `.env` via Pydantic-settings
+3. `setup_logging(json_logs=not settings.debug)` — uses parsed settings for dev/prod mode
+4. Create FastAPI app with lifespan, include routers, mount static files
+5. `make_async_container()` → `setup_dishka()` — full provider set (libs + call_bot + visa_bot + FastapiProvider)
+## Lifespan startup (CRITICAL)
+1. `eager_task_factory` — set on event loop for sync-path task optimization
+2. `run_migrations(pool)` — applies unapplied SQL from `db/migrations/call_bot/`
+3. `setup_telegram_error_handler(bot, ...)` — ERROR+ logs → Telegram topic
+4. `setup_bot_info(bot, ...)` — bot name, description, commands
+5. `create_dp(storage)` → `dp["dishka_container"] = container` → `setup_dishka_aiogram()`
+6. Dev-only: `register_redis_hook_globally`, `run_seed`, `start_tunnel` (ngrok)
+7. `bot.set_webhook(url, secret_token=...)` — registers webhook with Telegram
+8. `dp.emit_startup()` — fires startup hooks on all routers (bot_info, menus)
+## Lifespan shutdown (CRITICAL)
+Each step in own try/except — ensures all run even if one fails:
+1. `dp.emit_shutdown()` — fires shutdown hooks
+2. `bot.delete_webhook()` — deregisters webhook with `asyncio.timeout(10)`
+3. `bot.session.close()` — close aiohttp session (InfraProvider.bot() is non-yield)
+4. `stop_tunnel()` — if dev ngrok was started, via `asyncio.to_thread`
+5. `container.close()` — Dishka cleanup (Pool, Redis, Supabase)
+## Single process, single worker
+- One uvicorn process with `--loop uvloop`
+- No `--workers N` — Dispatcher holds in-memory state (router tree, middleware, ThrottleMiddleware cache)
+- `docker compose` runs one `api` container (no separate `bot` container)
+## Webhook flow
+- Telegram → HTTPS → Caddy → `POST /webhook/telegram` → validate secret → `dp.feed_webhook_update()`
+- No polling fallback. Dev uses ngrok for webhook delivery
+## Webhook API routes
+- `libs/api/routes/telegram.py` — Telegram webhook
+- `call_bot/api/routes/` — Unitalk webhook (CALL_END, CALL_ANSWER)
+- `call_bot/api/routes/webapp/` — Mini App form + error reporting
+- `libs/api/routes/health.py` — liveness probe
+- `webapp/` — static files (Mini App HTML/CSS/JS)
 ## Environment files
-- **`.env`** — mirrors production server config. Same values as on AWS. Used by `docker compose` and local `python main.py`
-- **`.env.test`** — development/test config (local Postgres `bots_test`, local Redis `localhost:6379/1`). Loaded when `ENV=test`
+- **`.env`** — mirrors production server config. Same values as on AWS
+- **`.env.test`** — development/test config (local Postgres, local Redis). Loaded when `ENV=test`
 - **`.env.example`** — template with placeholder values, committed to git
-- Local development uses `.env.test` (via `ENV=test` in PyCharm/pytest). `.env` is NOT for local dev — it's the server config copy
 ## Non-Dishka components
 - `create_dp()` is plain factory, NOT in Dishka (circular bootstrap)
