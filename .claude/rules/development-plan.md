@@ -64,30 +64,11 @@ Completed: Phases 17–78. See `git log --oneline` + `docs/plans/` + `PROGRESS.m
 5. **Pre-deploy: share spreadsheets** — share 5 existing trainee spreadsheets with service account email `call-bot-sheets@gen-lang-client-0292811484.iam.gserviceaccount.com` (Editor) in Google Sheets UI
 6. **Deploy to prod** — upgrade AWS t3.micro → t3.small. Add `POSTGRES_PASSWORD` + `DATABASE_URL` + `REDIS_URL=redis://redis:6379/0` to `.env` on server. Deploy sequence: `docker compose up -d postgres redis` → wait healthcheck → run Supabase migration script → run Redis migration script → `docker compose up -d` (all services). Verify migrations applied, watchdog started, data migrated
 7. **Post-deploy cleanup** — remove `rm -f oauth_credentials.json authorized_user.json` line from `deploy.yml` (one-time cleanup already executed)
+8. **Remove `drop_pending_updates`** — after first successful webhook deploy, remove `drop_pending_updates=True` from `bot.set_webhook()` in `main.py` lifespan. Without this, updates during restarts are silently dropped
 #### Phase 79: Telegram webhook (replace polling) ✅ (2cc7e89)
 Completed 2026-04-08. Design: `docs/plans/2026-04-08-phase79-webhook-design.md`. Plan: `docs/plans/2026-04-08-phase79-webhook-plan.md`
-#### Phase 80: Google Sheets — switch from OAuth2 to Service Account
-Problem: OAuth2 refresh token expires every 7 days (app in Testing mode). `RefreshError: Token has been expired or revoked` — all Sheets writes fail silently.
-Solution: replace `gspread.oauth()` with `gspread.service_account()`. Service account key never expires, no browser needed.
-**Code changes (commit):**
-1. **`libs/google_sheets/client.py`** — `gspread.oauth(cred, auth)` → `gspread.service_account(filename)`. Constructor takes one path instead of two
-2. **`libs/config.py`** — remove `google_oauth_credentials_path` + `google_authorized_user_path`, add `google_service_account_path`
-3. **`libs/providers/google_sheets.py`** — pass `settings.google_service_account_path`
-4. **`compose.yaml`** — replace two volume mounts (`oauth_credentials.json`, `authorized_user.json`) with one: `./service_account.json:/app/service_account.json:ro`
-5. **`deploy.yml`** — replace two secrets (`GOOGLE_OAUTH_CREDENTIALS_JSON`, `GOOGLE_AUTHORIZED_USER_JSON`) with one `GOOGLE_SERVICE_ACCOUNT_JSON`. Replace two env vars with `GOOGLE_SERVICE_ACCOUNT_PATH=/app/service_account.json`. Add `rm -f oauth_credentials.json authorized_user.json` cleanup
-6. **`.env.example`** — update Google Sheets section
-7. **`.gitignore`** — add `**/service_account.json`
-**Local files (no commit):**
-8. Rename `gen-lang-client-0292811484-dc845029a7de.json` → `service_account.json` in `libs/google_sheets/`
-9. Update `.env` — replace two Google paths with `GOOGLE_SERVICE_ACCOUNT_PATH=<local-path>/service_account.json`
-10. Delete old `oauth_credentials.json` + `authorized_user.json` locally
-**GitHub secrets (CLI):**
-11. `gh secret set GOOGLE_SERVICE_ACCOUNT_JSON` — from `service_account.json` contents
-12. `gh secret delete GOOGLE_OAUTH_CREDENTIALS_JSON` + `GOOGLE_AUTHORIZED_USER_JSON`
-**Manual (user):**
-13. Share 5 existing spreadsheets with `call-bot-sheets@gen-lang-client-0292811484.iam.gserviceaccount.com` (Editor)
-Service account created: `call-bot-sheets@gen-lang-client-0292811484.iam.gserviceaccount.com`. Key file: `gen-lang-client-0292811484-dc845029a7de.json`
-Rules to update: none (no new modules or patterns)
+#### Phase 80: Google Sheets — switch from OAuth2 to Service Account ✅
+Completed 2026-04-08. Plan: `docs/plans/2026-04-08-phase80-service-account.md`
 #### Phase 81: Audio recorder — collect carrier auto-reply samples
 Goal: record what trainees hear from carrier auto-replies (IVR) to build accurate disposition button labels.
 1. **Lightweight Python client** — runs on trainee Ubuntu machines. Listens to Redis pub/sub for call events (CALL_START, CALL_ANSWER, CALL_END) from the bot

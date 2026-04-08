@@ -46,7 +46,7 @@ libs/
     protocols.py                   # ManagerAuthChecker, ManagerRoleReader, ManagerListReader, ManagerActiveWriter, ManagerBulkWriter, ManagerBulkDeleter, ManagerSpreadsheetWriter
   google_sheets/                   # Google Sheets integration
     __init__.py                    # Re-export GoogleSheetsClient
-    client.py                      # GoogleSheetsClient — gspread + asyncio.to_thread, stamina retry. APP scope
+    client.py                      # GoogleSheetsClient — gspread service_account + asyncio.to_thread, stamina retry. APP scope
     call_report.py                 # build_row(), build_potential_row(), headers(), potential_headers(), RESULTS_SHEET_TITLE, POTENTIAL_SHEET_TITLE
   providers/
     __init__.py                    # get_libs_providers() → [InfraProvider, OcrInfraProvider, GoogleSheetsProvider]

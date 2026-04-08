@@ -114,6 +114,6 @@
 Колонка Решение (Qaror) в листе "Потенциальные" / "Potentsial" содержит только иконку (🟢 или 💬) без текста.
 
 ## Настройки
-- `GOOGLE_OAUTH_CREDENTIALS_PATH` — путь к OAuth credentials JSON
+- `GOOGLE_SERVICE_ACCOUNT_PATH` — путь к Service Account JSON ключу
 - `SHEETS_MANAGER_EMAIL` — email менеджера (reader на все таблицы)
 - `public.managers.spreadsheet_id` — Google Sheets ID таблицы девушки (создаётся автоматически)
