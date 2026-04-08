@@ -25,6 +25,14 @@ if [ ! -s "$BACKUP_FILE" ]; then
     exit 1
 fi
 
+# Validate dump is structurally intact (pipe into container)
+if ! cat "$BACKUP_FILE" | docker compose -f "${COMPOSE_DIR}/compose.yaml" exec -T postgres \
+    pg_restore --list /dev/stdin > /dev/null 2>&1; then
+    echo "$(date): ERROR — backup file is corrupt: $BACKUP_FILE" >&2
+    rm -f "$BACKUP_FILE"
+    exit 1
+fi
+
 SIZE=$(du -h "$BACKUP_FILE" | cut -f1)
 echo "$(date): backup created — ${BACKUP_FILE} (${SIZE})"
 

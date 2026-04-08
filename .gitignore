@@ -19,3 +19,4 @@ dist/
 build/
 mutants/
 .superpowers/
+scripts/data/

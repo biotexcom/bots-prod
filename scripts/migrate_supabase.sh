@@ -15,7 +15,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 DATA_DIR="${SCRIPT_DIR}/data"
 COMPOSE_DIR="${COMPOSE_DIR:-/opt/bots-prod}"
 
-PG="docker compose -f ${COMPOSE_DIR}/compose.yaml exec -T postgres psql -U bots -d bots"
+PG="docker compose -f ${COMPOSE_DIR}/compose.yaml exec -T postgres psql -U bots -d bots -v ON_ERROR_STOP=1"
 
 # Verify dump files exist
 for f in call_bot_data.sql public_data.sql; do
@@ -35,18 +35,29 @@ fi
 
 echo "=== Step 1: Prepare schema for source data ==="
 $PG << 'SQL'
+BEGIN;
 -- Source has phone column on contacts (migration to contact_phones not applied to prod)
 ALTER TABLE call_bot.contacts ADD COLUMN IF NOT EXISTS phone text;
 ALTER TABLE call_bot.contacts_trash ADD COLUMN IF NOT EXISTS phone text;
+COMMIT;
 SQL
 echo "  Added temp phone columns"
 
 echo "=== Step 2: Load call_bot data (contacts + contacts_trash) ==="
-cat "${DATA_DIR}/call_bot_data.sql" | $PG
+cat "${DATA_DIR}/call_bot_data.sql" | $PG --single-transaction
 echo "  Loaded call_bot data"
+
+# Verify contacts loaded
+C_COUNT=$($PG -t -c "SELECT count(*) FROM call_bot.contacts;" | tr -d ' ')
+if [ "$C_COUNT" -eq 0 ]; then
+    echo "ERROR: No contacts were loaded. Check call_bot_data.sql" >&2
+    exit 1
+fi
+echo "  Verified: ${C_COUNT} contacts loaded"
 
 echo "=== Step 3: Move phones to contact_phones ==="
 $PG << 'SQL'
+BEGIN;
 -- Extract phones from contacts → contact_phones
 INSERT INTO call_bot.contact_phones (contact_id, phone, is_primary, country_code)
 SELECT id, phone, true, 'UZ'
@@ -62,6 +73,7 @@ WHERE phone IS NOT NULL AND phone != '';
 -- Drop temp phone columns
 ALTER TABLE call_bot.contacts DROP COLUMN IF EXISTS phone;
 ALTER TABLE call_bot.contacts_trash DROP COLUMN IF EXISTS phone;
+COMMIT;
 SQL
 echo "  Phones migrated to contact_phones tables"
 
@@ -72,6 +84,7 @@ echo "=== Step 4: Load managers (public.managers → call_bot.managers) ==="
 #                 spreadsheet_id, unitalk_login, unitalk_password, sip_line, role, is_active, created_at
 # Mapping: name→pseudonym, password→email_password, commands_thread_id→dropped
 $PG << 'SQL'
+BEGIN;
 -- Temp staging table matching source schema
 CREATE TEMP TABLE _managers_src (
     id bigint,
@@ -87,16 +100,18 @@ CREATE TEMP TABLE _managers_src (
     sip_line text,
     spreadsheet_id text
 );
+COMMIT;
 SQL
 
 # Extract and load only the managers INSERT from public dump
 # Replace schema/table reference to use temp table
 sed -n '/Data for Name: managers;/,/^$/p' "${DATA_DIR}/public_data.sql" | \
     sed 's/"public"."managers"/_managers_src/g' | \
-    $PG
+    $PG --single-transaction
 
 # Transform and insert into target
 $PG << 'SQL'
+BEGIN;
 INSERT INTO call_bot.managers (
     id, telegram_id, pseudonym, real_name, email, email_password,
     spreadsheet_id, sip_line, role, is_active, created_at
@@ -106,8 +121,16 @@ SELECT
     id, telegram_id, name, real_name, email, password,
     spreadsheet_id, sip_line, role, is_active, created_at
 FROM _managers_src;
+COMMIT;
 SQL
-echo "  Managers migrated"
+
+# Verify managers loaded
+MGR_COUNT=$($PG -t -c "SELECT count(*) FROM call_bot.managers;" | tr -d ' ')
+if [ "$MGR_COUNT" -eq 0 ]; then
+    echo "ERROR: No managers were migrated. Check public_data.sql format." >&2
+    exit 1
+fi
+echo "  Managers migrated (${MGR_COUNT} rows)"
 
 echo "=== Step 5: Reset sequences ==="
 $PG << 'SQL'

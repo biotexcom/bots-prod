@@ -46,41 +46,56 @@ async def main():
 
     migrated = 0
     skipped = 0
+    errors = 0
 
     async for key in source.scan_iter(match='*', count=100):
-        key_type = await source.type(key)
-        key_type_str = key_type.decode() if isinstance(key_type, bytes) else key_type
-        ttl = await source.ttl(key)
+        key_str = key.decode() if isinstance(key, bytes) else key
+        try:
+            key_type = await source.type(key)
+            key_type_str = key_type.decode() if isinstance(key_type, bytes) else key_type
+            ttl = await source.ttl(key)
 
-        if key_type_str == 'string':
-            value = await source.get(key)
-            if value is not None:
-                await target.set(key, value)
-        elif key_type_str == 'hash':
-            data = await source.hgetall(key)
-            if data:
-                await target.hset(key, mapping=data)
-        elif key_type_str == 'list':
-            values = await source.lrange(key, 0, -1)
-            if values:
-                await target.delete(key)
-                await target.rpush(key, *values)
-        elif key_type_str == 'set':
-            members = await source.smembers(key)
-            if members:
-                await target.delete(key)
-                await target.sadd(key, *members)
-        else:
-            key_str = key.decode() if isinstance(key, bytes) else key
-            print(f'  SKIP unknown type {key_type_str!r} for key: {key_str}')
-            skipped += 1
-            continue
+            if ttl == -2:
+                continue  # key expired between scan and read
 
-        if ttl > 0:
-            await target.expire(key, ttl)
-        migrated += 1
+            if key_type_str == 'string':
+                value = await source.get(key)
+                if value is not None:
+                    await target.set(key, value)
+            elif key_type_str == 'hash':
+                data = await source.hgetall(key)
+                if data:
+                    await target.hset(key, mapping=data)
+            elif key_type_str == 'list':
+                values = await source.lrange(key, 0, -1)
+                if values:
+                    await target.delete(key)
+                    await target.rpush(key, *values)
+            elif key_type_str == 'set':
+                members = await source.smembers(key)
+                if members:
+                    await target.delete(key)
+                    await target.sadd(key, *members)
+            elif key_type_str == 'zset':
+                members = await source.zrange(key, 0, -1, withscores=True)
+                if members:
+                    await target.delete(key)
+                    await target.zadd(key, {m: s for m, s in members})
+            else:
+                print(f'  SKIP unknown type {key_type_str!r}: {key_str}')
+                skipped += 1
+                continue
 
-    print(f'Done: {migrated} keys migrated, {skipped} skipped')
+            if ttl > 0:
+                await target.expire(key, ttl)
+            migrated += 1
+        except Exception as e:
+            print(f'  ERROR migrating {key_str}: {e}')
+            errors += 1
+
+    print(f'Done: {migrated} migrated, {skipped} skipped, {errors} errors')
+    if errors > 0:
+        raise SystemExit(1)
     print()
 
     # Key breakdown
