@@ -127,8 +127,7 @@ services:
       - /tmp:mode=1777,size=64m
     env_file: .env
     volumes:
-      - ./oauth_credentials.json:/app/oauth_credentials.json:ro
-      - ./authorized_user.json:/app/authorized_user.json:ro
+      - ./service_account.json:/app/service_account.json:ro
     dns:
       - 8.8.8.8
       - 8.8.4.4

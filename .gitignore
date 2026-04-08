@@ -5,6 +5,7 @@
 **/authorized_user.json
 **/service_account.json
 **/*-service-account*.json
+**/gen-lang-client*.json
 .venv/
 __pycache__/
 *.pyc

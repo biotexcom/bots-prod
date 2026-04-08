@@ -17,8 +17,7 @@
 #   AWS_TEXTRACT_ACCESS_KEY_ID          — OCR
 #   AWS_TEXTRACT_SECRET_ACCESS_KEY      — OCR
 #   GEMINI_API_KEY                      — AI
-#   GOOGLE_OAUTH_CREDENTIALS_JSON       — Google Sheets OAuth client secret JSON
-#   GOOGLE_AUTHORIZED_USER_JSON        — Google Sheets OAuth refresh token JSON
+#   GOOGLE_SERVICE_ACCOUNT_JSON         — Google Sheets service account key JSON
 #   SHEETS_MANAGER_EMAIL                — manager email (reader on all sheets)
 #   DOMAIN, DUCKDNS_API_TOKEN           — SSL / DNS
 #   TELEGRAM_WEBHOOK_SECRET             — webhook endpoint auth token
@@ -127,8 +126,7 @@ jobs:
             AWS_TEXTRACT_ACCESS_KEY_ID=${{ secrets.AWS_TEXTRACT_ACCESS_KEY_ID }}
             AWS_TEXTRACT_SECRET_ACCESS_KEY=${{ secrets.AWS_TEXTRACT_SECRET_ACCESS_KEY }}
             AWS_TEXTRACT_REGION_NAME=eu-central-1
-            GOOGLE_OAUTH_CREDENTIALS_PATH=/app/oauth_credentials.json
-            GOOGLE_AUTHORIZED_USER_PATH=/app/authorized_user.json
+            GOOGLE_SERVICE_ACCOUNT_PATH=/app/service_account.json
             SHEETS_MANAGER_EMAIL=${{ secrets.SHEETS_MANAGER_EMAIL }}
             SHEETS_FOLDER_ID=${{ secrets.SHEETS_FOLDER_ID }}
             CALL__TOPIC_GROUP_ID=${{ secrets.OWNER_GROUP_ID }}
@@ -144,13 +142,13 @@ jobs:
             DUCKDNS_API_TOKEN=${{ secrets.DUCKDNS_API_TOKEN }}
             ENVEOF
 
-            # Write Google OAuth files
-            cat > oauth_credentials.json << 'CREDEOF'
-            ${{ secrets.GOOGLE_OAUTH_CREDENTIALS_JSON }}
-            CREDEOF
-            cat > authorized_user.json << 'AUTHEOF'
-            ${{ secrets.GOOGLE_AUTHORIZED_USER_JSON }}
-            AUTHEOF
+            # Write Google Sheets service account key
+            cat > service_account.json << 'SAEOF'
+            ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+            SAEOF
+
+            # Remove old OAuth credential files (one-time cleanup)
+            rm -f oauth_credentials.json authorized_user.json
 
             # Login to GHCR and pull images
             echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin

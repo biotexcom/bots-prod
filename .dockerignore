@@ -23,6 +23,10 @@ tests
 # Environment & secrets
 .env
 .env.*
+**/service_account.json
+**/oauth_credentials.json
+**/authorized_user.json
+**/gen-lang-client*.json
 
 # Documentation & plans
 docs
