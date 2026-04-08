@@ -393,3 +393,41 @@ Applied to test (plpqbgemyfpusdkcttjp). Prod at merge master→main.
 - Plan: `docs/plans/2026-04-08-phase79-webhook-plan.md`
 - Design: `docs/plans/2026-04-08-phase79-webhook-design.md`
 - Commit: 2cc7e89
+
+## Phase 80: Google Sheets — Service Account Migration (834244e..05f6fc4)
+**Date:** 2026-04-08
+**Goal:** Replace OAuth2 authentication (`gspread.oauth()`) with service account (`gspread.service_account()`) to eliminate 7-day token expiry. OAuth2 refresh token expired every 7 days (app in Google Testing mode), causing `RefreshError` and silent Sheets write failures.
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `libs/google_sheets/client.py` | Constructor: `__init__(self, credentials_path, authorized_user_path)` → `__init__(self, service_account_path: str)`. Auth call: `gspread.oauth(credentials_filename=..., authorized_user_filename=...)` → `gspread.service_account(filename=...)`. Added `google.auth.exceptions.RefreshError` to `_RETRY_ON` tuple — with service accounts, RefreshError is transient (JWT grant failure) unlike OAuth2 where it was permanent |
+| `libs/config.py` | Removed `google_oauth_credentials_path: str` and `google_authorized_user_path: str`. Added `google_service_account_path: str`. Added `google_service_account_path` to `_check_prod_required()` validator — ensures clear error at startup if path is missing |
+| `libs/providers/google_sheets.py` | `GoogleSheetsClient(settings.google_oauth_credentials_path, settings.google_authorized_user_path)` → `GoogleSheetsClient(settings.google_service_account_path)` |
+| `deployment/call-bot/compose.yaml` | API volumes: replaced `./oauth_credentials.json:/app/oauth_credentials.json:ro` + `./authorized_user.json:/app/authorized_user.json:ro` with single `./service_account.json:/app/service_account.json:ro` |
+| `.github/workflows/deploy.yml` | Replaced `GOOGLE_OAUTH_CREDENTIALS_JSON` + `GOOGLE_AUTHORIZED_USER_JSON` secrets with `GOOGLE_SERVICE_ACCOUNT_JSON`. Replaced two `cat >` heredoc blocks with one. Added `rm -f oauth_credentials.json authorized_user.json` cleanup. Updated `.env` generation: `GOOGLE_SERVICE_ACCOUNT_PATH=/app/service_account.json` |
+| `.env.example` | Updated Google Sheets section: `GOOGLE_SERVICE_ACCOUNT_PATH` instead of two OAuth paths |
+| `.dockerignore` | Added `**/service_account.json`, `**/oauth_credentials.json`, `**/authorized_user.json`, `**/gen-lang-client*.json` — defense-in-depth against credential leaks into Docker build context |
+| `.gitignore` | Added `**/gen-lang-client*.json` — covers original GCP key filename pattern |
+| `tests/libs/google_sheets/test_client.py` | Fixture: `mock_gspread.oauth` → `mock_gspread.service_account`, 2 args → 1. Added `test_constructor_calls_service_account` — asserts `gspread.service_account(filename=...)` called with correct kwarg |
+| `tests/libs/test_config.py` | Added `GOOGLE_SERVICE_ACCOUNT_PATH` to 2 existing prod validation tests. Added `test_prod_rejects_empty_google_service_account_path` — validates the new required field |
+| `.claude/rules/project-structure.md` | Updated `client.py` description: "gspread service_account" |
+| `.claude/rules/development-plan.md` | Phase 80 marked ✅, detailed steps replaced with plan link |
+| `docs/call/trainee/sheets-sync.md` | `GOOGLE_OAUTH_CREDENTIALS_PATH` → `GOOGLE_SERVICE_ACCOUNT_PATH` in settings section |
+### How It Works
+1. **Startup** — Dishka creates `GoogleSheetsClient` at APP scope, calling `gspread.service_account(filename=path)` which reads JSON key file and creates `ServiceAccountCredentials`
+2. **API calls** — Same as before: all gspread ops wrapped in `asyncio.to_thread()` with `@stamina.retry(on=_RETRY_ON)`. Service account tokens auto-refresh via JWT grant (no browser needed)
+3. **Token lifecycle** — Service account signs JWT locally, exchanges for access token with Google. Token refreshes automatically — no 7-day expiry, no `RefreshError` under normal conditions. If Google's token endpoint has a transient failure, `RefreshError` is now retried by stamina (added to `_RETRY_ON`)
+### Bugs Found and Fixed
+- **`RefreshError` not retried** — With OAuth2, `RefreshError` meant "token expired, needs browser re-auth" (permanent). With service accounts, it means "JWT grant to Google token endpoint failed" (transient). Added `google.auth.exceptions.RefreshError` to `_RETRY_ON` tuple so stamina retries these transient failures instead of silently losing Sheets rows
+### Key Decisions
+- `str = ""` for `google_service_account_path` (not `Path | None`) — consistent with all 10+ existing Settings fields that use `str = ""`
+- Added to `_check_prod_required` validator — catches empty path at startup with clear error instead of cryptic `FileNotFoundError` from gspread
+- `rm -f` cleanup in deploy.yml — one-time removal of old OAuth credential files from server
+- Share Drive folder + spreadsheets BEFORE merge to main — documented in plan's pre-deploy checklist
+### Test Results
+- 1363 tests pass, 0 failures
+- 1 new constructor wiring test + 1 new prod validator rejection test + 2 updated config tests
+- Multi-agent review: code-reviewer + silent-failure-hunter — 1 HIGH issue found and fixed (RefreshError retry)
+- Ruff clean, mypy clean
+- Plan: `docs/plans/2026-04-08-phase80-service-account.md`
+- Commits: 834244e, daf5cd6, 05c9d76, b81ec5a, 05f6fc4

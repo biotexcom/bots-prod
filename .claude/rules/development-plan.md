@@ -54,7 +54,7 @@ Read remaining skills one by one. After each — re-check the plan, report issue
 6. `/progress` — update PROGRESS.md
 ## 4. Pending phases
 ### call_bot
-Completed: Phases 17–78. See `git log --oneline` + `docs/plans/` + `PROGRESS.md`.
+Completed: Phases 17–80. See `git log --oneline` + `docs/plans/` + `PROGRESS.md`.
 #### Phase 77c: Postgres + Redis backups, data migration, prod deploy
 1. **pg_dump cron** — daily backup to `/backups/` volume, keep 7 days, rotation script
 2. **Verify restore** — test restore from backup to fresh DB
@@ -65,10 +65,6 @@ Completed: Phases 17–78. See `git log --oneline` + `docs/plans/` + `PROGRESS.m
 6. **Deploy to prod** — upgrade AWS t3.micro → t3.small. Add `POSTGRES_PASSWORD` + `DATABASE_URL` + `REDIS_URL=redis://redis:6379/0` to `.env` on server. Deploy sequence: `docker compose up -d postgres redis` → wait healthcheck → run Supabase migration script → run Redis migration script → `docker compose up -d` (all services). Verify migrations applied, watchdog started, data migrated
 7. **Post-deploy cleanup** — remove `rm -f oauth_credentials.json authorized_user.json` line from `deploy.yml` (one-time cleanup already executed)
 8. **Remove `drop_pending_updates`** — after first successful webhook deploy, remove `drop_pending_updates=True` from `bot.set_webhook()` in `main.py` lifespan. Without this, updates during restarts are silently dropped
-#### Phase 79: Telegram webhook (replace polling) ✅ (2cc7e89)
-Completed 2026-04-08. Design: `docs/plans/2026-04-08-phase79-webhook-design.md`. Plan: `docs/plans/2026-04-08-phase79-webhook-plan.md`
-#### Phase 80: Google Sheets — switch from OAuth2 to Service Account ✅
-Completed 2026-04-08. Plan: `docs/plans/2026-04-08-phase80-service-account.md`
 #### Phase 81: Audio recorder — collect carrier auto-reply samples
 Goal: record what trainees hear from carrier auto-replies (IVR) to build accurate disposition button labels.
 1. **Lightweight Python client** — runs on trainee Ubuntu machines. Listens to Redis pub/sub for call events (CALL_START, CALL_ANSWER, CALL_END) from the bot
