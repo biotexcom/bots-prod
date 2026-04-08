@@ -61,32 +61,51 @@ Completed: Phases 17–78. See `git log --oneline` + `docs/plans/` + `PROGRESS.m
 3. **Migrate data from Supabase → Postgres** — one-time script: pull contacts, managers, phones from Supabase → insert into local Postgres
 3a. **Migrate Redis data** — one-time script: SCAN remote Redis → DUMP/RESTORE to local Docker Redis. All keys (FSM state, call state, session, menu). Run after `docker compose up -d redis` but before switching `REDIS_URL`
 4. **Review CI/CD** — check `deploy.yml` / GitHub Actions: add `--remove-orphans` to `docker compose up`, verify new services (postgres, watchdog, redis) are handled correctly, ensure `.dockerignore` doesn't block `db/`
-5. **Deploy to prod** — upgrade AWS t3.micro → t3.small. Add `POSTGRES_PASSWORD` + `DATABASE_URL` + `REDIS_URL=redis://redis:6379/0` to `.env` on server. Deploy sequence: `docker compose up -d postgres redis` → wait healthcheck → run Supabase migration script → run Redis migration script → `docker compose up -d` (all services). Verify migrations applied, watchdog started, data migrated
-#### Phase 78: Redis Docker service + connection hardening
-1. **Add Redis to docker-compose.yml** — `redis:7-alpine` image, named volume for AOF persistence, hybrid persistence (aof-use-rdb-preamble), maxmemory 256mb, noeviction policy, tcp-keepalive 300, healthcheck redis-cli ping, container memory 512M, backend network only
-2. **Harden InfraProvider.redis()** — add socket_timeout=5, socket_connect_timeout=10, socket_keepalive=True, health_check_interval=30
-3. **Remove stamina from Redis repos** — remove `@stamina.retry` from `redis_session.py` (11 methods) and `redis_call_state.py` (9 methods). Local Docker Redis = no retry needed (same as asyncpg in Phase 77a). Replace `delete()` → `unlink()` in `reset()` methods (large key cleanup)
-4. **Update .env.example** — `REDIS_URL=redis://redis:6379/0` for Docker, comment with localhost alternative for dev
-5. **Add Redis to watchdog** — `WATCH_CONTAINERS: "bot,api,postgres,caddy,redis"`
-6. **bot/api depends_on redis** — `condition: service_healthy` in compose
-7. **Local Docker Compose smoke test** — `docker compose up -d`, verify bot+API start with local Redis
-Rules to update: `main.md` (Redis connection), `database.md` (Docker Redis section), `error-handling.md` (Redis stamina section)
+5. **Pre-deploy: share spreadsheets** — share 5 existing trainee spreadsheets with service account email `call-bot-sheets@gen-lang-client-0292811484.iam.gserviceaccount.com` (Editor) in Google Sheets UI
+6. **Deploy to prod** — upgrade AWS t3.micro → t3.small. Add `POSTGRES_PASSWORD` + `DATABASE_URL` + `REDIS_URL=redis://redis:6379/0` to `.env` on server. Deploy sequence: `docker compose up -d postgres redis` → wait healthcheck → run Supabase migration script → run Redis migration script → `docker compose up -d` (all services). Verify migrations applied, watchdog started, data migrated
+7. **Post-deploy cleanup** — remove `rm -f oauth_credentials.json authorized_user.json` line from `deploy.yml` (one-time cleanup already executed)
 #### Phase 79: Telegram webhook (replace polling)
-1. **Add webhook endpoint** — `POST /webhook/telegram` in `api_main.py`, process updates via `dp.feed_webhook_update()`
-2. **Register webhook** — `bot.set_webhook(url)` at startup, `bot.delete_webhook()` at shutdown
-3. **Caddy route** — add `reverse_proxy /webhook/telegram api:8000` alongside existing Unitalk route
-4. **Remove polling** — delete `dp.start_polling()` from `main.py`, bot process no longer needed as separate container (merge into API)
-5. **Fallback** — keep polling mode for dev (`DEBUG=True` → polling, prod → webhook)
-Rules to update: `main.md` (webhook mode), `project-structure.md`
-#### Phase 80: Audio recorder — collect carrier auto-reply samples
+Replace polling with webhook. Merge two processes (bot + api) into one FastAPI process. Design: `docs/plans/2026-04-08-phase79-webhook-design.md`
+1. **Webhook endpoint** — `POST /webhook/telegram` in `libs/api/routes/telegram.py`, validate `X-Telegram-Bot-Api-Secret-Token` header, feed update to Dispatcher
+2. **Merge main.py + api_main.py** — one `main.py` with FastAPI app factory + lifespan. `api_main.py` deleted. Full Dishka container (libs + call_bot + visa_bot). `dp.emit_startup/shutdown` explicit in lifespan
+3. **Settings** — add `domain: str`, `telegram_webhook_secret: str`. Webhook URL: `f"https://{settings.domain}/webhook/telegram"`
+4. **Docker** — remove `bot` container from compose.yaml. Dockerfile CMD: `uvicorn main:create_app --factory --loop uvloop`. Remove `STOPSIGNAL SIGINT`. Single worker only (Dispatcher not fork-safe)
+5. **deploy.yml** — `gh secret set TELEGRAM_WEBHOOK_SECRET`. Add `DOMAIN` + `TELEGRAM_WEBHOOK_SECRET` to .env generation. Remove `bot` from `docker compose pull` and watchdog `WATCH_CONTAINERS`
+6. **Dev via ngrok** — no polling fallback. Dev uses webhook through ngrok (same as Unitalk). `eager_task_factory` set in lifespan. Dev seed + redis_hooks in lifespan under `if settings.debug`
+7. **Update tests** — imports `api_main` → `main`. New test: `tests/libs/api/test_telegram_webhook.py`
+Rules to update: `main.md`, `project-structure.md`
+Rules to create: `dev-setup.md` (how to run locally with ngrok)
+#### Phase 80: Google Sheets — switch from OAuth2 to Service Account
+Problem: OAuth2 refresh token expires every 7 days (app in Testing mode). `RefreshError: Token has been expired or revoked` — all Sheets writes fail silently.
+Solution: replace `gspread.oauth()` with `gspread.service_account()`. Service account key never expires, no browser needed.
+**Code changes (commit):**
+1. **`libs/google_sheets/client.py`** — `gspread.oauth(cred, auth)` → `gspread.service_account(filename)`. Constructor takes one path instead of two
+2. **`libs/config.py`** — remove `google_oauth_credentials_path` + `google_authorized_user_path`, add `google_service_account_path`
+3. **`libs/providers/google_sheets.py`** — pass `settings.google_service_account_path`
+4. **`compose.yaml`** — replace two volume mounts (`oauth_credentials.json`, `authorized_user.json`) with one: `./service_account.json:/app/service_account.json:ro`
+5. **`deploy.yml`** — replace two secrets (`GOOGLE_OAUTH_CREDENTIALS_JSON`, `GOOGLE_AUTHORIZED_USER_JSON`) with one `GOOGLE_SERVICE_ACCOUNT_JSON`. Replace two env vars with `GOOGLE_SERVICE_ACCOUNT_PATH=/app/service_account.json`. Add `rm -f oauth_credentials.json authorized_user.json` cleanup
+6. **`.env.example`** — update Google Sheets section
+7. **`.gitignore`** — add `**/service_account.json`
+**Local files (no commit):**
+8. Rename `gen-lang-client-0292811484-dc845029a7de.json` → `service_account.json` in `libs/google_sheets/`
+9. Update `.env` — replace two Google paths with `GOOGLE_SERVICE_ACCOUNT_PATH=<local-path>/service_account.json`
+10. Delete old `oauth_credentials.json` + `authorized_user.json` locally
+**GitHub secrets (CLI):**
+11. `gh secret set GOOGLE_SERVICE_ACCOUNT_JSON` — from `service_account.json` contents
+12. `gh secret delete GOOGLE_OAUTH_CREDENTIALS_JSON` + `GOOGLE_AUTHORIZED_USER_JSON`
+**Manual (user):**
+13. Share 5 existing spreadsheets with `call-bot-sheets@gen-lang-client-0292811484.iam.gserviceaccount.com` (Editor)
+Service account created: `call-bot-sheets@gen-lang-client-0292811484.iam.gserviceaccount.com`. Key file: `gen-lang-client-0292811484-dc845029a7de.json`
+Rules to update: none (no new modules or patterns)
+#### Phase 81: Audio recorder — collect carrier auto-reply samples
 Goal: record what trainees hear from carrier auto-replies (IVR) to build accurate disposition button labels.
 1. **Lightweight Python client** — runs on trainee Ubuntu machines. Listens to Redis pub/sub for call events (CALL_START, CALL_ANSWER, CALL_END) from the bot
 2. **Recording logic** — CALL_START → start `parecord` (PulseAudio system audio capture). CALL_ANSWER → stop recording, delete file (answered = not IVR). CALL_END without ANSWER → stop recording, save `call_{contact_id}_{timestamp}.wav`
 3. **File storage** — saved locally on trainee machine in `~/call_recordings/`. Optional: upload to Telegram bot or shared folder
 4. **Bot integration** — publish CALL_START/CALL_ANSWER/CALL_END events to Redis pub/sub channel (already have webhooks, just add publish)
 5. **Deploy** — install script + systemd service on each trainee machine, add to autostart
-Result: collection of real IVR audio samples from Uzbek carriers → use to write accurate Phase 81 button hints
-#### Phase 81: Rework disposition buttons — merge dead numbers + add hints
+Result: collection of real IVR audio samples from Uzbek carriers → use to write accurate Phase 82 button hints
+#### Phase 82: Rework disposition buttons — merge dead numbers + add hints
 Two problems: (1) 2 buttons for dead numbers (`🚫 Номер не существует` + `❌ Неправильный номер`) — trainees confused, both go to trash. (2) Trainees don't know which button to press — buttons have short labels without context of what they heard from the carrier.
 **Part A: Merge dead-number buttons**
 Merge into one: `🚫 Номер мёртвый` / `🚫 Raqam ishlamaydi`. Covers: не существует, неправильный, не зарегистрирован.
