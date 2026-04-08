@@ -44,5 +44,8 @@ docker-compose*
 .ruff_cache
 .mypy_cache
 
+# One-time migration scripts
+scripts
+
 # Dev files
 test_contacts.csv
