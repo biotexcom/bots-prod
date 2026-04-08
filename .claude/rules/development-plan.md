@@ -55,16 +55,8 @@ Read remaining skills one by one. After each — re-check the plan, report issue
 ## 4. Pending phases
 ### call_bot
 Completed: Phases 17–80. See `git log --oneline` + `docs/plans/` + `PROGRESS.md`.
-#### Phase 77c: Postgres + Redis backups, data migration, prod deploy
-1. **pg_dump cron** — daily backup to `/backups/` volume, keep 7 days, rotation script
-2. **Verify restore** — test restore from backup to fresh DB
-3. **Migrate data from Supabase → Postgres** — one-time script: pull contacts, managers, phones from Supabase → insert into local Postgres
-3a. **Migrate Redis data** — one-time script: SCAN remote Redis → DUMP/RESTORE to local Docker Redis. All keys (FSM state, call state, session, menu). Run after `docker compose up -d redis` but before switching `REDIS_URL`
-4. **Review CI/CD** — check `deploy.yml` / GitHub Actions: add `--remove-orphans` to `docker compose up`, verify new services (postgres, watchdog, redis) are handled correctly, ensure `.dockerignore` doesn't block `db/`
-5. **Pre-deploy: share spreadsheets** — share 5 existing trainee spreadsheets with service account email `call-bot-sheets@gen-lang-client-0292811484.iam.gserviceaccount.com` (Editor) in Google Sheets UI
-6. **Deploy to prod** — upgrade AWS t3.micro → t3.small. Add `POSTGRES_PASSWORD` + `DATABASE_URL` + `REDIS_URL=redis://redis:6379/0` to `.env` on server. Deploy sequence: `docker compose up -d postgres redis` → wait healthcheck → run Supabase migration script → run Redis migration script → `docker compose up -d` (all services). Verify migrations applied, watchdog started, data migrated
-7. **Post-deploy cleanup** — remove `rm -f oauth_credentials.json authorized_user.json` line from `deploy.yml` (one-time cleanup already executed)
-8. **Remove `drop_pending_updates`** — after first successful webhook deploy, remove `drop_pending_updates=True` from `bot.set_webhook()` in `main.py` lifespan. Without this, updates during restarts are silently dropped
+#### Phase 77c: Postgres + Redis backups, data migration, prod deploy — DONE (2bb5bac..0dcdd03)
+Code complete. Pending: merge to main → CI/CD deploy → run migration scripts on server → remove `drop_pending_updates` after first successful deploy.
 #### Phase 81: Audio recorder — collect carrier auto-reply samples
 Goal: record what trainees hear from carrier auto-replies (IVR) to build accurate disposition button labels.
 1. **Lightweight Python client** — runs on trainee Ubuntu machines. Listens to Redis pub/sub for call events (CALL_START, CALL_ANSWER, CALL_END) from the bot
