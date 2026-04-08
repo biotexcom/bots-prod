@@ -20,7 +20,10 @@ _RETRY_ON = (
     TimeoutError,
     gspread.exceptions.APIError,
     requests.exceptions.ConnectionError,
+    requests.exceptions.Timeout,
     google.auth.exceptions.RefreshError,
+    google.auth.exceptions.TimeoutError,
+    google.auth.exceptions.TransportError,
 )
 
 

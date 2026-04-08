@@ -25,6 +25,7 @@ from call_bot.features import auto_discover as discover_call_features
 from call_bot.providers import get_all_providers as get_call_providers
 from db.migrate import run_migrations
 from libs.api.routes import health
+from libs.google_sheets import GoogleSheetsClient
 from libs.api.routes.telegram import router as telegram_router
 from libs.bot_info import setup_bot_info
 from libs.common.telegram_error_handler import setup_telegram_error_handler
@@ -64,6 +65,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     try:
         pool = await container.get(asyncpg.Pool)
         await run_migrations(pool)
+
+        await container.get(GoogleSheetsClient)
 
         bot = await container.get(Bot)
         setup_telegram_error_handler(
