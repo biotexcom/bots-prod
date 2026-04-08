@@ -27,15 +27,8 @@ class GoogleSheetsClient:
 
     __slots__ = ("_gc", "_spreadsheets")
 
-    def __init__(
-        self,
-        credentials_path: str,
-        authorized_user_path: str,
-    ) -> None:
-        self._gc = gspread.oauth(
-            credentials_filename=credentials_path,
-            authorized_user_filename=authorized_user_path,
-        )
+    def __init__(self, service_account_path: str) -> None:
+        self._gc = gspread.service_account(filename=service_account_path)
         self._spreadsheets: dict[str, gspread.Spreadsheet] = {}
         logger.info("google_sheets_client_initialized")
 
