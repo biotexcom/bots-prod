@@ -112,6 +112,7 @@ sed -n '/Data for Name: managers;/,/^$/p' "${DATA_DIR}/public_data.sql" | \
 # Transform and insert into target
 $PG << 'SQL'
 BEGIN;
+-- Only trainees — owner/managers added manually via topic UI
 INSERT INTO call_bot.managers (
     id, telegram_id, pseudonym, real_name, email, email_password,
     spreadsheet_id, sip_line, role, is_active, created_at
@@ -120,7 +121,8 @@ OVERRIDING SYSTEM VALUE
 SELECT
     id, telegram_id, name, real_name, email, password,
     spreadsheet_id, sip_line, role, is_active, created_at
-FROM _managers_src;
+FROM _managers_src
+WHERE role = 'trainee';
 COMMIT;
 SQL
 
