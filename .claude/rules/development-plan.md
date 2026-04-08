@@ -64,17 +64,8 @@ Completed: Phases 17–78. See `git log --oneline` + `docs/plans/` + `PROGRESS.m
 5. **Pre-deploy: share spreadsheets** — share 5 existing trainee spreadsheets with service account email `call-bot-sheets@gen-lang-client-0292811484.iam.gserviceaccount.com` (Editor) in Google Sheets UI
 6. **Deploy to prod** — upgrade AWS t3.micro → t3.small. Add `POSTGRES_PASSWORD` + `DATABASE_URL` + `REDIS_URL=redis://redis:6379/0` to `.env` on server. Deploy sequence: `docker compose up -d postgres redis` → wait healthcheck → run Supabase migration script → run Redis migration script → `docker compose up -d` (all services). Verify migrations applied, watchdog started, data migrated
 7. **Post-deploy cleanup** — remove `rm -f oauth_credentials.json authorized_user.json` line from `deploy.yml` (one-time cleanup already executed)
-#### Phase 79: Telegram webhook (replace polling)
-Replace polling with webhook. Merge two processes (bot + api) into one FastAPI process. Design: `docs/plans/2026-04-08-phase79-webhook-design.md`
-1. **Webhook endpoint** — `POST /webhook/telegram` in `libs/api/routes/telegram.py`, validate `X-Telegram-Bot-Api-Secret-Token` header, feed update to Dispatcher
-2. **Merge main.py + api_main.py** — one `main.py` with FastAPI app factory + lifespan. `api_main.py` deleted. Full Dishka container (libs + call_bot + visa_bot). `dp.emit_startup/shutdown` explicit in lifespan
-3. **Settings** — add `domain: str`, `telegram_webhook_secret: str`. Webhook URL: `f"https://{settings.domain}/webhook/telegram"`
-4. **Docker** — remove `bot` container from compose.yaml. Dockerfile CMD: `uvicorn main:create_app --factory --loop uvloop`. Remove `STOPSIGNAL SIGINT`. Single worker only (Dispatcher not fork-safe)
-5. **deploy.yml** — `gh secret set TELEGRAM_WEBHOOK_SECRET`. Add `DOMAIN` + `TELEGRAM_WEBHOOK_SECRET` to .env generation. Remove `bot` from `docker compose pull` and watchdog `WATCH_CONTAINERS`
-6. **Dev via ngrok** — no polling fallback. Dev uses webhook through ngrok (same as Unitalk). `eager_task_factory` set in lifespan. Dev seed + redis_hooks in lifespan under `if settings.debug`
-7. **Update tests** — imports `api_main` → `main`. New test: `tests/libs/api/test_telegram_webhook.py`
-Rules to update: `main.md`, `project-structure.md`
-Rules to create: `dev-setup.md` (how to run locally with ngrok)
+#### Phase 79: Telegram webhook (replace polling) ✅ (2cc7e89)
+Completed 2026-04-08. Design: `docs/plans/2026-04-08-phase79-webhook-design.md`. Plan: `docs/plans/2026-04-08-phase79-webhook-plan.md`
 #### Phase 80: Google Sheets — switch from OAuth2 to Service Account
 Problem: OAuth2 refresh token expires every 7 days (app in Testing mode). `RefreshError: Token has been expired or revoked` — all Sheets writes fail silently.
 Solution: replace `gspread.oauth()` with `gspread.service_account()`. Service account key never expires, no browser needed.

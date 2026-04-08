@@ -335,3 +335,61 @@ Applied to test (plpqbgemyfpusdkcttjp). Prod at merge master→main.
 - Mutation analysis found 2 gaps (disposition+answered=False, show_edit=False+webapp_url), both fixed
 - Plan: `docs/plans/2026-04-06-phase76-bot-webapp-integration.md`
 - Commits: 82af0e6..c362097
+
+## Phase 79: Telegram Webhook Migration (2cc7e89)
+**Date:** 2026-04-08
+**Goal:** Replace Telegram long-polling with webhook delivery. Merge two separate processes (bot polling + API webhook server) into one FastAPI process. Reduces RAM, eliminates provider duplication, simplifies deployment.
+### Created Files
+| File | Purpose |
+|------|---------|
+| `libs/api/routes/telegram.py` | `POST /webhook/telegram` endpoint — validates `X-Telegram-Bot-Api-Secret-Token` via `hmac.compare_digest` (timing-safe), returns 503 before Dispatcher initialized, parses Update via `model_validate`, feeds to `dp.feed_webhook_update()`. Narrow except: `(ValueError, UnicodeDecodeError)` for JSON, `ValidationError` for Update parse, broad `Exception` only for dispatch (HTTP boundary) |
+| `tests/libs/api/test_telegram_webhook.py` | 10 tests: secret validation (missing/wrong/correct), dispatch flow, malformed JSON, empty update, 503 during startup (both partial: dp-only, bot-only, neither) |
+| `.claude/rules/dev-setup.md` | How to run locally with ngrok: prerequisites, uvicorn command, env vars, webhook endpoints |
+| `docs/plans/2026-04-08-phase79-webhook-plan.md` | Implementation plan (8 tasks with TDD steps) |
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `main.py` | **Complete rewrite.** Old: `async def main()` with `dp.start_polling(bot)` + `uvloop.run(main())`. New: `create_app()` FastAPI factory + `lifespan()` context manager. Lifespan: migrations → error handler → bot info → create_dp → Dishka wiring → dev hooks (redis_hooks, seed, ngrok via `asyncio.to_thread`) → `bot.set_webhook()` with `asyncio.timeout(30)` → `dp.emit_startup()`. Shutdown: 5 steps each in own try/except (emit_shutdown, delete_webhook with timeout(10), bot.session.close, stop_tunnel, container.close). `create_app()`: 4 routers (health, telegram, unitalk, webapp) + static files + `RequestValidationError` handler scoped to `/webhook/` paths only (non-webhook gets standard 422). Full Dishka container: libs + call_bot + visa_bot + FastapiProvider. `eager_task_factory` set in lifespan |
+| `libs/config.py` | Added `domain: str = ""` and `telegram_webhook_secret: str = ""` to Settings. Added both to `_check_prod_required` validator (enforced when `debug=False`) |
+| `libs/providers/infra.py` | Added `max_connections=20` to `Redis.from_url()` — explicit connection budget for single-process architecture |
+| `call_bot/providers/storage.py` | Added `"max_connections": 20` to `connection_kwargs` in RedisStorage — matching infra.py |
+| `deployment/call-bot/Dockerfile` | Removed `STOPSIGNAL SIGINT` + `CMD ["python", "main.py"]`. New: `CMD ["uvicorn", "main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8080", "--loop", "uvloop", "--timeout-graceful-shutdown", "25"]` |
+| `deployment/call-bot/compose.yaml` | Removed entire `bot` service (48 lines). `api` service: removed `command:` override (uses Dockerfile CMD), removed `stop_signal: SIGTERM`, added Google Sheets volume mounts (moved from bot), healthcheck timeout 10s→5s. Watchdog: `WATCH_CONTAINERS` removed `bot`. 5 services remain: postgres, redis, api, caddy, watchdog |
+| `.github/workflows/deploy.yml` | Added `TELEGRAM_WEBHOOK_SECRET=${{ secrets.TELEGRAM_WEBHOOK_SECRET }}` + `CALL__WEBAPP_URL` to .env heredoc. Changed `docker compose pull bot api` → `pull api`. Changed `docker compose up -d` → `up -d --remove-orphans` (removes orphaned bot container) |
+| `tests/libs/test_config.py` | Added 6 new tests: domain default/from_env, telegram_webhook_secret default/from_env, prod_rejects_empty_domain, prod_rejects_empty_telegram_webhook_secret. Updated 5 existing prod validation tests to supply new required fields |
+| `.env.example` | Updated Caddy section comment to "Caddy reverse proxy + Telegram webhook URL", added `TELEGRAM_WEBHOOK_SECRET` |
+| `.env.test` | Added `TELEGRAM_WEBHOOK_SECRET=test-secret` and `DOMAIN=localhost` |
+| `.claude/rules/main.md` | Complete rewrite: webhook mode, lifespan boot/shutdown order, single process/worker, webhook flow, route inventory |
+| `.claude/rules/project-structure.md` | `main.py` comment updated, `api_main.py` removed, `telegram.py` added |
+| `.claude/rules/database.md` | Advisory lock note updated for single-process reality |
+| `docs/call/system/error-reporting.md` | Updated from two-process to single-process description |
+### Deleted Files
+| File | Reason |
+|------|--------|
+| `api_main.py` | Merged into `main.py`. All routes, lifespan, Dishka setup consolidated into single process |
+### How It Works
+1. **uvicorn** starts `main:create_app --factory` — creates FastAPI app with all routes + Dishka container
+2. **Lifespan startup** — runs migrations, sets up error handler, bot info, creates Dispatcher with all middleware/routers, wires Dishka, sets Telegram webhook URL
+3. **Telegram sends update** → HTTPS → Caddy reverse proxy → `POST /webhook/telegram` → secret validation (hmac.compare_digest) → `dp.feed_webhook_update(bot, update)` → aiogram handles via middleware chain
+4. **Dev mode** — ngrok tunnel started via `asyncio.to_thread`, webhook URL uses ngrok domain instead of prod domain
+5. **Shutdown** — delete webhook, close bot session, stop ngrok, close Dishka container. Each step isolated with try/except
+### Bugs Found and Fixed
+- **RequestValidationError handler too broad** (pre-existing from `api_main.py`) — returned 200 for ALL endpoints including webapp form. Fixed: scoped to `/webhook/` paths only, non-webhook gets standard 422
+- **Silent 503 responses** — webhook returning 503 before Dispatcher ready had no logging. Fixed: added `logger.warning("telegram_webhook_not_ready")`
+- **Broad except on JSON parse** — `except Exception` hid `MemoryError`, `ClientDisconnect`. Fixed: narrowed to `(ValueError, UnicodeDecodeError)`
+- **Broad except on Update parse** — `except Exception` hid wiring bugs. Fixed: narrowed to `pydantic.ValidationError`
+- **Startup cleanup could mask error** — `container.close()` failure in except block would replace original exception. Fixed: wrapped in own try/except
+### Key Decisions
+- No polling fallback — dev uses ngrok for webhook delivery (same as Unitalk webhooks already)
+- `drop_pending_updates=True` for initial switch from polling — prevents replaying old updates. Remove after first successful deploy
+- Single uvicorn worker — Dispatcher holds in-memory state (ThrottleMiddleware cache, router tree). Multiple workers = separate state
+- `--timeout-graceful-shutdown 25` < `stop_grace_period: 30s` — gives uvicorn 25s to drain before Docker SIGKILL at 30s
+- `--remove-orphans` in deploy.yml — critical to remove old bot container after compose.yaml change
+### Test Results
+- 1361 tests pass, 0 failures
+- 10 new webhook tests + 6 new config tests + 5 updated config tests
+- Multi-agent review: code-reviewer, silent-failure-hunter, test-analyzer — 3 HIGH issues found and fixed
+- Ruff clean, mypy clean (only pre-existing redis-py stub issues)
+- Plan: `docs/plans/2026-04-08-phase79-webhook-plan.md`
+- Design: `docs/plans/2026-04-08-phase79-webhook-design.md`
+- Commit: 2cc7e89
