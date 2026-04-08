@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Awaitable, Callable
 
+import google.auth.exceptions
 import gspread
 import gspread.exceptions
 import requests.exceptions
@@ -19,6 +20,7 @@ _RETRY_ON = (
     TimeoutError,
     gspread.exceptions.APIError,
     requests.exceptions.ConnectionError,
+    google.auth.exceptions.RefreshError,
 )
 
 

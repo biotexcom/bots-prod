@@ -273,6 +273,22 @@ class TestProdConfigValidation:
         with pytest.raises(ValidationError, match="telegram_webhook_secret"):
             Settings(_env_file=None)  # type: ignore[call-arg]
 
+    def test_prod_rejects_empty_google_service_account_path(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _env_vars(
+            monkeypatch,
+            DEBUG="false",
+            REDIS_URL="redis://localhost",
+            DOMAIN="x",
+            TELEGRAM_WEBHOOK_SECRET="s",
+            CALL__UNITALK_API_TOKEN="tok",
+            CALL__UNITALK_WEBHOOK_SECRET="sec",
+        )
+        monkeypatch.delenv("GOOGLE_SERVICE_ACCOUNT_PATH", raising=False)
+        with pytest.raises(ValidationError, match="google_service_account_path"):
+            Settings(_env_file=None)  # type: ignore[call-arg]
+
 
 class TestVisaBotConfig:
     def test_defaults_all_none(self) -> None:
