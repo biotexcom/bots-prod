@@ -47,7 +47,7 @@ def create_card_router() -> Router:
             _not_found = True
         if _not_found:
             await callback.answer(
-                ContactCardTemplates.contact_not_found(), show_alert=True,
+                ContactCardTemplates.contact_not_found(), show_alert=False,
             )
             return
 
