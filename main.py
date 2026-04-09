@@ -116,13 +116,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         use_ngrok = settings.debug and settings.call.ngrok_domain
         domain = settings.call.ngrok_domain if use_ngrok else settings.domain
         webhook_url = f"https://{domain}/webhook/telegram"
-        # drop_pending_updates=True on initial switch from polling
-        # — remove after first successful webhook deploy
         async with asyncio.timeout(30):
             await bot.set_webhook(
                 webhook_url,
                 secret_token=settings.telegram_webhook_secret,
-                drop_pending_updates=True,
             )
         logger.info("telegram_webhook_set", url=webhook_url)
 
