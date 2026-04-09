@@ -19,7 +19,7 @@ from call_bot.features.trainee.templates import (
 from call_bot.models.call_state import ContactState
 from call_bot.models.card_data import CardData
 from call_bot.models.contact import Contact
-from call_bot.models.enums import SYSTEM_ERRORS, CallError, CallResult, Disposition
+from call_bot.models.enums import SYSTEM_ERRORS, TRASH_DISPOSITIONS, CallError, CallResult, Disposition
 from call_bot.models.render_flags import CardFlags
 from call_bot.repositories.redis_session import RedisTraineeSession
 
@@ -93,7 +93,7 @@ def format_card_text(
                 selected_disposition=f"{header_choice}\n{DispositionTemplates.selected_text(disposition)}",
                 show_back=True,
                 show_call=disposition in _CALL_AFTER_DISPOSITIONS,
-                show_edit=call_state.answered,
+                show_edit=call_state.answered and disposition not in TRASH_DISPOSITIONS,
             )
 
         # Non-system result, no disposition yet -> show disposition buttons

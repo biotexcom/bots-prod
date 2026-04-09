@@ -154,6 +154,7 @@ def create_batch_router() -> Router:
             )
             return
 
+        await call_state.reset(telegram_id)
         batch = [c.id for c in contacts]
         last_contact_id = contacts[-1].id
         await trainee_session.save_batch(telegram_id, batch, last_contact_id)

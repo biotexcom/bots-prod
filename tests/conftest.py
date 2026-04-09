@@ -27,6 +27,7 @@ import stamina  # noqa: E402
 
 from call_bot.models.contact import Contact  # noqa: E402
 from libs.config import Settings, get_settings  # noqa: E402
+from libs.providers.infra import _init_connection  # noqa: E402
 from libs.models.manager import Manager  # noqa: E402
 
 # Supabase — lazy import inside fixtures (avoids loading SDK for call_bot-only runs)
@@ -92,6 +93,7 @@ async def test_pool() -> AsyncIterator[asyncpg.Pool]:
         min_size=2,
         max_size=5,
         command_timeout=10,
+        init=_init_connection,
     )
     yield pool
     await pool.close()

@@ -40,11 +40,15 @@ def create_card_router() -> Router:
         telegram_id = callback.from_user.id
 
         cid = callback_data.contact_id
+        _not_found = False
         try:
             data = await card_fetcher.get_card_data(telegram_id, cid)
-        except ContactNotFoundError:
-            text = ContactCardTemplates.contact_not_found()
-            await callback.answer(text, show_alert=False)
+        except* ContactNotFoundError:
+            _not_found = True
+        if _not_found:
+            await callback.answer(
+                ContactCardTemplates.contact_not_found(), show_alert=True,
+            )
             return
 
         await render_card(

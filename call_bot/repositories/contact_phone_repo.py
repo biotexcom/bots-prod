@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from itertools import batched
 
 import asyncpg
@@ -36,7 +35,7 @@ class ContactPhoneRepository:
     ) -> list[ContactPhone]:
         rows = await self._pool.fetch(
             "SELECT * FROM call_bot.replace_contact_phones($1, $2::jsonb)",
-            contact_id, json.dumps(phones),
+            contact_id, phones,
         )
         logger.info("phones_replaced", contact_id=contact_id, count=len(rows))
         return [ContactPhone.model_validate(dict(r)) for r in rows]
