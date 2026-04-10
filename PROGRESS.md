@@ -1,4 +1,38 @@
 
+## Phase 81: Webapp Data Embedding — Dynamic HTML Endpoint (71d11d2)
+**Date:** 2026-04-10
+**Goal:** Eliminate 100-300ms API round-trip by embedding form data as JSON in the HTML response. Server renders `webapp/index.html` with `<script id="__DATA__">` containing contact data — JS uses it instantly instead of fetching via separate API call.
+### Created Files
+| File | Purpose |
+|------|---------|
+| `call_bot/api/routes/webapp/page.py` | `GET /webapp` endpoint — reads HTML template at module level, embeds JSON per request. Graceful degradation on error. XSS-safe `</` escaping |
+| `tests/call_bot/api/webapp/test_page.py` | 11 tests: valid/missing/invalid contact_id, fallback on error, mount order, XSS safety |
+| `docs/plans/2026-04-10-phase81-webapp-data-embedding.md` | Implementation plan (6 tasks) |
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `call_bot/services/protocols.py` | Added `PageDataReader` protocol — `get_page_data(contact_id)` without auth check (ISP: separate from `FormReader` which requires `telegram_id`) |
+| `call_bot/services/contact_form_service.py` | Added `get_page_data()` method — same as `get_form()` minus access check |
+| `call_bot/providers/contact_form.py` | Added `PageDataReader` to `AnyOf` return type |
+| `main.py` | Import + include `webapp_page_router` before `StaticFiles("/webapp")` mount |
+| `.claude/rules/main.md` | Documented mount order (CRITICAL) + page.py route |
+| `.claude/rules/project-structure.md` | Added `page.py`, `PageDataReader` to file map |
+### How It Works
+1. Module-level: read `webapp/index.html` once, validate `<!--__DATA__-->` marker exists
+2. `GET /webapp?contact_id=42` → `PageDataReader.get_page_data(42)` → `FormData`
+3. Serialize via `FormResponse.model_dump_json()` (same schema as API endpoint)
+4. Escape `</` → `<\/` (prevent `</script>` XSS), inject into HTML template
+5. Frontend: `document.getElementById("__DATA__")` → `JSON.parse()` → `mountForm()` directly (skip skeleton + API fetch)
+6. Fallback: missing contact_id, ContactNotFoundError, or any exception → plain HTML → frontend falls back to API fetch
+### Key Decisions
+- `PageDataReader` protocol (not `FormReader`) — `FormReader.get_form()` requires `telegram_id` for access check, page endpoint has no auth
+- `except Exception` with `logger.exception()` for graceful degradation — Mini App page must always load (200), never 500
+- Module-level HTML read — one file read at import, reused for all requests
+- `</` → `<\/` escaping — standard JSON-in-HTML-script-tag safety pattern
+### Test Results
+- 1376 tests pass, 0 failures
+- 4/4 manual mutations killed (negative contact_id, XSS escaping, broad except, template return)
+
 ## Phase 77c: Postgres + Redis Backups, Data Migration, CI/CD (2bb5bac..0dcdd03)
 **Date:** 2026-04-08
 **Goal:** Add automated Postgres backups with rotation, one-time data migration scripts (Supabase → local Postgres, Upstash Redis → local Docker Redis), update CI/CD pipeline for local infrastructure, set up GitHub Secrets.
