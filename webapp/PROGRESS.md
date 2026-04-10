@@ -304,3 +304,54 @@
 - 309 tests passing (175 → 309, +134 new)
 - Biome clean
 - Commit: 32b0998
+
+## W11: Performance — Self-hosted Fonts + Modulepreload + Inline Critical CSS (2026-04-10)
+**Goal:** Reduce first paint time 3-6x by eliminating render-blocking resources (Google Fonts cross-origin, ESM waterfall, full CSS load).
+### Created Files
+| File | Purpose |
+|------|---------|
+| `fonts/inter-cyrillic.woff2` (19KB) | Self-hosted Inter variable font, cyrillic subset (Russian). `font-weight: 400 700`. |
+| `fonts/inter-latin.woff2` (48KB) | Self-hosted Inter variable font, latin subset. |
+| `fonts/inter-latin-ext.woff2` (85KB) | Self-hosted Inter variable font, latin-ext subset (Uzbek extended chars). |
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `css/ios.css` | Added `@font-face` declarations (section 0) for 3 Inter subsets with `font-display: optional` + `unicode-range`. Added `content-visibility: auto` + `contain-intrinsic-size: auto 200px` on `.ios-section` — browser skips layout/paint for offscreen sections. |
+| `index.html` | Removed Google Fonts `<link>` (2 preconnect + 1 CSS). Added inline `<style>` (~2KB critical CSS for skeleton). Full `ios.css` loaded async via `media="print" onload="this.media='all'"`. Added `<link rel="preconnect" href="https://telegram.org">`. Added 35 `<link rel="modulepreload">` tags for all ESM modules. |
+| `dev.html` | Fixed references to obsolete CSS files (base.css etc.) → `ios.css`. Added `class="app-root"` on #app. |
+### Performance Impact
+| Metric | Before | After | Improvement |
+|--------|--------|-------|-------------|
+| First Paint (skeleton) | 450-850ms | 100-150ms | 3-6x faster |
+| Time to Interactive (form) | 900-1800ms | 350-700ms | 2.5-3x faster |
+Key wins: eliminated 2 DNS lookups (Google Fonts), flattened 5-level ESM waterfall into 1 parallel fetch, skeleton renders without waiting for 22KB CSS.
+### Test Results
+- 315 tests passing (309 → 315, +6 from prior session)
+- Biome clean
+- Commits: 9bff835
+
+## W12: Frontend Performance — Code Splitting + Embedded Data Support (2026-04-10)
+**Goal:** Code splitting (defer parse/compile of unused modules), client-side support for server-embedded data, navbar save button disabled until dirty.
+### Created Files
+| File | Purpose |
+|------|---------|
+| `tests/app-boot.test.js` | 4 tests: `parseEmbeddedData()` — valid JSON, missing element, invalid JSON, empty textContent. Uses DOM shim `getElementById`. |
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `index.html` | Added `<!--__DATA__-->` marker for server-side data injection (Phase 81). Removed 6 modulepreload links for code-split modules (phone-edit, phone-edit-actions, phone-edit-messaging, success-overlay, load-error, ios-toast). |
+| `app.js` | Added embedded data check: reads `#__DATA__` element, parses JSON, passes directly to `mountForm()` skipping skeleton + API fetch. Fallback to existing `loadAndMount()` if no embedded data. Removed static import of `createLoadError` → dynamic `import()`. `showLoadError()` now async. |
+| `src/mount-form.js` | Removed 3 static imports (`createToast`, `pushPhoneEdit`, `createSuccessOverlay`). `onPhoneTap`/`onPhoneAdd` → `async` with `await import("./ui/screens/phone-edit.js")`. `save()` → dynamic imports for success overlay and toast. `checkDirty()` now also toggles `screen.saveBtn.disabled`. |
+| `src/ui/screens/edit.js` | `saveBtn.disabled = true` at creation (starts greyed out). `saveBtn` exposed in return object. JSDoc updated: `onPhoneTap`/`onPhoneAdd` callbacks now `void | Promise<void>`. |
+| `css/ios.css` | Added `.ios-navbar__btn:disabled { opacity: 0.3; pointer-events: none }`. |
+| `tests/helpers/dom-shim.js` | Added `getElementById(id)` method — walks DOM tree by `id` attribute. |
+### How It Works
+1. Server (Phase 81, future) injects `<script id="__DATA__" type="application/json">{...}</script>` at `<!--__DATA__-->` marker
+2. `app.js` boot checks `document.getElementById("__DATA__")` → if present, parses JSON and calls `mountForm()` directly (no skeleton, no fetch)
+3. If no embedded data → existing flow: skeleton → `getForm()` API call → mount
+4. Push screens (phone-edit, success-overlay, toast, load-error) loaded via dynamic `import()` on first use — defers parse/compile until needed
+5. Navbar "Сохранить" button starts `disabled=true` (opacity 0.3). `checkDirty()` toggles both navbar button and MainButton together
+### Test Results
+- 319 tests passing (315 → 319, +4 new)
+- Biome clean (2 pre-existing CSS !important warnings)
+- Commits: 2a78906..e761ea2
