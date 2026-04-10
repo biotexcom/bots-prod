@@ -62,8 +62,21 @@ const _swipe = enableEdgeSwipe(navContainer, () => nav.pop());
 const params = new URLSearchParams(globalThis.location?.search ?? "");
 const contactId = Number(params.get("contact_id")) || 0;
 
-// 6. Boot
-if (contactId) {
+// 6. Boot — prefer embedded data over API fetch
+const embeddedEl = document.getElementById("__DATA__");
+/** @type {import("./src/api/form.js").FormDataResponse | null} */
+let embeddedData = null;
+if (embeddedEl) {
+  try {
+    embeddedData = JSON.parse(embeddedEl.textContent ?? "");
+  } catch {
+    embeddedData = null;
+  }
+}
+
+if (embeddedData && contactId) {
+  mountForm({ tg, nav, navContainer, contactId }, embeddedData);
+} else if (contactId) {
   loadAndMount(contactId);
 } else if (IS_DEV) {
   mountForm({ tg, nav, navContainer, contactId: 0 }, MOCK_CONTACT);

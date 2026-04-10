@@ -212,6 +212,19 @@ export function setupDom() {
     createDocumentFragment() {
       return createElement("fragment");
     },
+    /** @param {string} id @returns {any} */
+    getElementById(id) {
+      /** @param {any} node @returns {any} */
+      function walk(node) {
+        if (node.id === id) return node;
+        for (const child of node.children || []) {
+          const found = walk(child);
+          if (found) return found;
+        }
+        return null;
+      }
+      return walk(body);
+    },
     body,
   });
 }
