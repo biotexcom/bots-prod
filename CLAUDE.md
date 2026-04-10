@@ -55,7 +55,10 @@ Tests run in parallel via `pytest-xdist` (`-n auto --dist loadgroup` in pyprojec
 - mutmut is NOT used (broken on Python 3.13) — use manual mutation analysis instead
 
 ## Git workflow
-Always work directly on `master`. No feature branches. Rollback via `git revert` or `git reset` by commit hash.
+- **`master`** — development branch. All work happens here
+- **`main`** — production branch. Deploy via `git merge master` into `main` then push
+- Never commit directly to `main`. Always develop on `master`, merge to `main` when ready to deploy
+- No feature branches. Rollback via `git revert` or `git reset` by commit hash
 
 ## Markdown formatting in rules/progress
 No blank lines between items in `.claude/rules/*.md`, `PROGRESS.md`. Only exception: one blank line before a markdown table (required for rendering) and before new section headers. Every blank line wastes context tokens.

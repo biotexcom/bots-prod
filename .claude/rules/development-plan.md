@@ -41,7 +41,11 @@ Read remaining skills one by one **in the main context** (no subagents). After e
 4. **Execute** — implement tasks from plan directly in main context. No subagents for plan writing or execution — they lose context and skip details. Read the plan, execute step by step, run tests after each task
 5. **Post-work** — mandatory sequence below
 6. **/clear** between phases — previous phase context is noise
-### 3.1a Test scope (MANDATORY)
+### 3.1a Git workflow (MANDATORY)
+- **`master`** — development branch. All work happens here
+- **`main`** — production branch. Deploy via `git merge master` into `main` then push
+- Never commit directly to `main`. Always develop on `master`, merge to `main` when ready to deploy
+### 3.1b Test scope (MANDATORY)
 - **call_bot work:** `pytest tests/call_bot/ tests/libs/` (~15s). Never run visa_bot tests during call_bot development
 - **visa_bot work:** `pytest tests/visa_bot/ tests/libs/`
 - **Full suite (before merge to main only):** `pytest tests/`
@@ -54,9 +58,7 @@ Read remaining skills one by one **in the main context** (no subagents). After e
 6. `/progress` — update PROGRESS.md
 ## 4. Pending phases
 ### call_bot
-Completed: Phases 17–80, 77c. See `git log --oneline` + `docs/plans/` + `PROGRESS.md`.
-#### Phase 81: Webapp data embedding — dynamic HTML endpoint
-Goal: eliminate 100-300ms API round-trip by embedding form data as JSON in HTML response. Server renders HTML with `<script id="__DATA__">` containing contact data — JS uses it instantly instead of fetching via separate API call.
+Completed: Phases 17–81, 77c. See `git log --oneline` + `docs/plans/` + `PROGRESS.md`.
 1. **New endpoint `GET /webapp`** — `call_bot/api/routes/webapp/page.py`. Reads `contact_id` from query params, calls `FormReader.get_form()`, injects JSON into HTML template as `<script id="__DATA__" type="application/json">`. Falls back to plain HTML (no data) on error or missing contact_id
 2. **HTML template** — read `webapp/index.html` once at startup (module-level), replace `<!--__DATA__-->` marker with embedded JSON per request
 3. **Mount order in main.py** — `webapp_page_router` BEFORE `StaticFiles("/webapp")`. Dynamic endpoint catches `/webapp` (with query params), StaticFiles serves `/webapp/css/`, `/webapp/src/`, `/webapp/fonts/`, `/webapp/assets/`
