@@ -10,7 +10,6 @@ import { mountForm } from "./src/mount-form.js";
 import { createNavStack } from "./src/nav.js";
 import { enableEdgeSwipe } from "./src/nav-swipe.js";
 import { createSkeleton } from "./src/ui/components/ios-skeleton.js";
-import { createLoadError } from "./src/ui/screens/load-error.js";
 
 // 0. Global error reporting
 window.addEventListener("error", (e) => {
@@ -129,7 +128,8 @@ function handleLoadError(err, id) {
  * Push load error screen with retry onto nav stack.
  * @param {number} id
  */
-function showLoadError(id) {
+async function showLoadError(id) {
+  const { createLoadError } = await import("./src/ui/screens/load-error.js");
   nav.push("error", (screenEl) => {
     const errorScreen = createLoadError(() => {
       nav.popToRoot();
