@@ -2,10 +2,7 @@
 
 import { updateForm } from "./api/form.js";
 import { getLang, TEXTS } from "./i18n.js";
-import { createToast } from "./ui/components/ios-toast.js";
 import { createEditScreen } from "./ui/screens/edit.js";
-import { pushPhoneEdit } from "./ui/screens/phone-edit.js";
-import { createSuccessOverlay } from "./ui/screens/success-overlay.js";
 
 /**
  * Mount the edit form as root nav screen with MainButton + BackButton wiring.
@@ -31,7 +28,8 @@ export function mountForm(deps, data) {
         if (!screen.validate()) return;
         save();
       },
-      onPhoneTap(phone) {
+      async onPhoneTap(phone) {
+        const { pushPhoneEdit } = await import("./ui/screens/phone-edit.js");
         pushPhoneEdit(nav, {
           phone,
           mode: "edit",
@@ -50,7 +48,8 @@ export function mountForm(deps, data) {
           },
         });
       },
-      onPhoneAdd() {
+      async onPhoneAdd() {
+        const { pushPhoneEdit } = await import("./ui/screens/phone-edit.js");
         pushPhoneEdit(nav, {
           mode: "add",
           onSave() {},
@@ -126,6 +125,7 @@ export function mountForm(deps, data) {
       try {
         await updateForm(contactId, screen.getFormData());
         tg?.HapticFeedback?.notificationOccurred("success");
+        const { createSuccessOverlay } = await import("./ui/screens/success-overlay.js");
         activeOverlay = createSuccessOverlay(() => tg?.close());
         document.body.appendChild(activeOverlay.el);
       } catch {
@@ -136,6 +136,7 @@ export function mountForm(deps, data) {
           tg.BackButton.show();
         }
         activeToast?.destroy();
+        const { createToast } = await import("./ui/components/ios-toast.js");
         activeToast = createToast(TEXTS.save_error[lang]);
       }
     }

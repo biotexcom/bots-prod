@@ -17,7 +17,7 @@ import { createPickerOpeners, displayBloodType, displayCity } from "./edit-picke
 /**
  * Create the edit form screen (iOS style).
  * @param {{ name: string | null, city: string | null, age: number | null, height: number | null, weight: number | null, children_count: number | null, cesarean_count: number | null, blood_type: string | null, phones: PhoneData[] }} data
- * @param {{ nav: import("../../nav.js").NavStack, onPhoneTap?: (phone: PhoneData) => void, onPhoneAdd?: () => void, onSave?: () => void }} options
+ * @param {{ nav: import("../../nav.js").NavStack, onPhoneTap?: (phone: PhoneData) => void | Promise<void>, onPhoneAdd?: () => void | Promise<void>, onSave?: () => void }} options
  * @returns {{ el: HTMLElement, validate: () => boolean, isDirty: () => boolean, getFormData: () => Record<string, unknown>, setDisabled: (disabled: boolean) => void, phoneManager: ReturnType<typeof import("../../phone-manager.js").createPhoneManager>, rerenderPhones: () => void, destroy: () => void }}
  */
 export function createEditScreen(data, options) {
