@@ -18,8 +18,8 @@ Implementation plans: `docs/plans/YYYY-MM-DD-<feature-name>.md` — write before
 ## Development workflow (MANDATORY)
 1. **Brainstorm** — `superpowers:brainstorming` when task is unclear or involves architecture
 2. **Plan** — `superpowers:writing-plans` for implementation plan with TDD steps
-3. **Review plan** — read global skills one by one, check plan against each (see `development-plan.md` section 2)
-4. **Execute** — ALWAYS `superpowers:subagent-driven-development` (one subagent per task, two-stage review)
+3. **Review plan** — read global skills one by one **in main context** (no subagents), check plan against each (see `development-plan.md` section 2)
+4. **Execute** — implement tasks from plan directly in main context. **No subagents for plan writing or execution** — they lose context, summarize instead of reading, and skip details
 5. **Post-work** — mandatory sequence below (section "Post-work command sequence")
 
 ## Post-work command sequence

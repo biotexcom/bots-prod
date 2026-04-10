@@ -12,7 +12,7 @@ When adding a new phase, specify which `.claude/rules/*.md` and `CLAUDE.md` sect
 All rules, plans, phase descriptions, and comments in this file — English only.
 ## 2. Plan writing
 ### 2.1 Skill checklist BEFORE writing plan
-Read each global skill **in full** (SKILL.md + all references/), ONE BY ONE. After reading each — check the plan idea against it. Then move to next skill. 1M context fits everything. Skipping is **not allowed**.
+Read each global skill **in full** (SKILL.md + all references/), ONE BY ONE, **in the main context** using Read tool. After reading each — check the plan idea against it. Then move to next skill. 1M context fits everything. Skipping is **not allowed**. **Never delegate skill reading to subagents** — subagents summarize and lose details. You must read every file yourself.
 Skills to read before writing:
 1. `~/.claude/skills/python-design-patterns/SKILL.md` — patterns, SOLID, no God classes
 2. `~/.claude/skills/python-performance/SKILL.md` — data structures, no O(n²), caching
@@ -26,7 +26,7 @@ Skills to read before writing:
 10. `~/.claude/skills/docker-networking-images/SKILL.md` — bridge/host networks, DNS, healthchecks, ready-to-use compose snippets (postgres, redis, caddy)
 11. `~/.claude/skills/redis-patterns/SKILL.md` — redis-py async, data structures, caching, error handling, Docker Redis, testing
 ### 2.2 Plan review AFTER writing, BEFORE implementation
-Read remaining skills one by one. After each — re-check the plan, report issues, fix:
+Read remaining skills one by one **in the main context** (no subagents). After each — re-check the plan, report issues, fix:
 1. `~/.claude/skills/structured-logging/SKILL.md` — log levels, PII, event names
 2. `~/.claude/skills/tighten-types/SKILL.md` — loose types, missing annotations
 3. `~/.claude/skills/try-except/SKILL.md` — broad except, by-catch risk
@@ -38,7 +38,7 @@ Read remaining skills one by one. After each — re-check the plan, report issue
 1. **Brainstorm** — `superpowers:brainstorming` when task is unclear or involves architecture
 2. **Plan** — `superpowers:writing-plans` for implementation plan with TDD steps
 3. **Review plan** — read skills per 2.1 and 2.2 above
-4. **Execute** — ALWAYS `superpowers:subagent-driven-development` (one subagent per task, two-stage review after each)
+4. **Execute** — implement tasks from plan directly in main context. No subagents for plan writing or execution — they lose context and skip details. Read the plan, execute step by step, run tests after each task
 5. **Post-work** — mandatory sequence below
 6. **/clear** between phases — previous phase context is noise
 ### 3.1a Test scope (MANDATORY)
@@ -54,17 +54,32 @@ Read remaining skills one by one. After each — re-check the plan, report issue
 6. `/progress` — update PROGRESS.md
 ## 4. Pending phases
 ### call_bot
-Completed: Phases 17–80. See `git log --oneline` + `docs/plans/` + `PROGRESS.md`.
-#### Phase 77c: Postgres + Redis backups, data migration, prod deploy — DONE (2bb5bac..0dcdd03)
-Code complete. Pending: merge to main → CI/CD deploy → run migration scripts on server → remove `drop_pending_updates` after first successful deploy.
-#### Phase 81: Audio recorder — collect carrier auto-reply samples
-Goal: record what trainees hear from carrier auto-replies (IVR) to build accurate disposition button labels.
-1. **Lightweight Python client** — runs on trainee Ubuntu machines. Listens to Redis pub/sub for call events (CALL_START, CALL_ANSWER, CALL_END) from the bot
-2. **Recording logic** — CALL_START → start `parecord` (PulseAudio system audio capture). CALL_ANSWER → stop recording, delete file (answered = not IVR). CALL_END without ANSWER → stop recording, save `call_{contact_id}_{timestamp}.wav`
-3. **File storage** — saved locally on trainee machine in `~/call_recordings/`. Optional: upload to Telegram bot or shared folder
-4. **Bot integration** — publish CALL_START/CALL_ANSWER/CALL_END events to Redis pub/sub channel (already have webhooks, just add publish)
-5. **Deploy** — install script + systemd service on each trainee machine, add to autostart
-Result: collection of real IVR audio samples from Uzbek carriers → use to write accurate Phase 82 button hints
+Completed: Phases 17–80, 77c. See `git log --oneline` + `docs/plans/` + `PROGRESS.md`.
+#### Phase 81: Webapp data embedding — dynamic HTML endpoint
+Goal: eliminate 100-300ms API round-trip by embedding form data as JSON in HTML response. Server renders HTML with `<script id="__DATA__">` containing contact data — JS uses it instantly instead of fetching via separate API call.
+1. **New endpoint `GET /webapp`** — `call_bot/api/routes/webapp/page.py`. Reads `contact_id` from query params, calls `FormReader.get_form()`, injects JSON into HTML template as `<script id="__DATA__" type="application/json">`. Falls back to plain HTML (no data) on error or missing contact_id
+2. **HTML template** — read `webapp/index.html` once at startup (module-level), replace `<!--__DATA__-->` marker with embedded JSON per request
+3. **Mount order in main.py** — `webapp_page_router` BEFORE `StaticFiles("/webapp")`. Dynamic endpoint catches `/webapp` (with query params), StaticFiles serves `/webapp/css/`, `/webapp/src/`, `/webapp/fonts/`, `/webapp/assets/`
+4. **No auth on page endpoint** — `contact_id` is numeric (not guessable), URL only accessible via bot inline button. Auth stays on `GET /api/webapp/form/{id}` as fallback
+5. **Tests** — test page endpoint: with valid contact_id (HTML contains `__DATA__` script), without contact_id (plain HTML), with invalid contact_id (fallback HTML). Test mount order (static files still serve css/js/fonts)
+Rules to update: `main.md` (mount order), `project-structure.md` (new page.py)
+Specs to update: none (no business logic change)
+#### Phase 82: Instant callback response + batch from Redis
+1. **`callback.answer()` first** — call at the start of every callback handler BEFORE business logic. Removes Telegram "thinking" spinner instantly
+2. **Batch list from Redis** — "К списку" reads batch IDs from `trainee:session:batch` (Redis) instead of re-querying Postgres
+3. **Remove `drop_pending_updates`** — remove from `main.py` after first successful webhook deploy (Phase 77c prerequisite)
+Rules to update: `handlers.md` (callback.answer pattern)
+4. **Add new SIP cause codes to `_KNOWN_COMBOS`** — FAIL/31 (`normal_unspecified`) and FAIL/65 (`reject_unimplemented`) seen in production. Currently trigger `unknown_call_combo` error log. Both parsed as `CallResult.FAIL` correctly — trainees choose disposition manually. Add to known combos to stop error spam. Test numbers: FAIL/65 → +998936594653 (contact 627), +998779641019 (contact 4620); FAIL/31 → +998904412424 (contact 4432)
+#### Phase 82: Audio recorder — collect carrier auto-reply samples
+Goal: record what trainees hear from carrier auto-replies (IVR) + collect state/cause per call to build mapping: "what trainee hears" → "what Unitalk returns".
+1. **Lightweight Python client** — runs on trainee Ubuntu machines (systemd service). Listens to Redis pub/sub for call events
+2. **Recording logic** — CALL_START → start `parecord` (PulseAudio, browser audio capture). CALL_ANSWER → stop recording, delete file (answered = not IVR). CALL_END without ANSWER → stop recording, save wav
+3. **Metadata collection** — save `state` + `cause` from CALL_END event alongside each recording. Filename: `call_{contact_id}_{state}_{cause}_{timestamp}.wav`. Enables mapping: audio → state/cause pair
+4. **Auto-transcription** — two models in parallel for comparison: ElevenLabs Scribe ($0.0037/min, WER 10-25% for Uzbek — FLEURS benchmark) + Google STT uz-UZ ($0.024/min, no published WER). Operators speak Uzbek first, then Russian. Both transcripts saved next to wav. After comparison: if equal quality → keep ElevenLabs (6x cheaper). Cost: ElevenLabs alone $14/mo, both $104/mo. Start with both, compare on 50 recordings, drop the worse one
+5. **Upload to server** — auto-upload recordings + metadata to bots-prod (scp/rsync) for remote analysis
+6. **Bot integration** — publish CALL_START/CALL_ANSWER/CALL_END events (with state/cause) to Redis pub/sub channel
+7. **Deploy** — install script + systemd service on each trainee machine via SSH
+Result: collection of wav + state/cause pairs → build table: "carrier says X" → Unitalk returns (state=Y, cause=Z) → correct disposition button
 #### Phase 82: Rework disposition buttons — merge dead numbers + add hints
 Two problems: (1) 2 buttons for dead numbers (`🚫 Номер не существует` + `❌ Неправильный номер`) — trainees confused, both go to trash. (2) Trainees don't know which button to press — buttons have short labels without context of what they heard from the carrier.
 **Part A: Merge dead-number buttons**

@@ -23,7 +23,7 @@ Run `/webapp-audit` on the plan — it reads all 9 skills and checks against eac
 1. **Brainstorm** — `superpowers:brainstorming` when task is unclear
 2. **Plan** — `superpowers:writing-plans` for implementation plan
 3. **Review plan** — read skills per section 1 above
-4. **Execute** — `superpowers:subagent-driven-development`
+4. **Execute** — implement tasks from plan directly in main context. No subagents — they lose context and skip details
 5. **Post-work** — mandatory sequence below
 6. **/clear** between phases — previous phase context is noise
 ### 2.2 Spec files = business logic (MANDATORY, same as Python bot)
@@ -53,3 +53,12 @@ These rules apply to ALL webapp projects (call-bot, visa-bot, future apps). Keep
 W1–W11: see `webapp/PROGRESS.md` and `git log --oneline`.
 ## 5. Pending phases
 Plans saved to `docs/plans/YYYY-MM-DD-webapp-phaseN-<name>.md`
+#### W12: Frontend performance — code splitting + embedded data support
+Goal: faster initial render via code splitting (defer parse/compile of unused modules) + client-side support for server-embedded data.
+1. **`app.js` embedded data check** — before `loadAndMount()`, check `document.getElementById("__DATA__")`. If present: `JSON.parse(textContent)` → `mountForm()` directly (skip skeleton + fetch). Else: existing flow (skeleton → fetch → mount)
+2. **`index.html` marker** — add `<!--__DATA__-->` comment in `<head>` for server-side replacement
+3. **Code splitting (dynamic imports)** — convert static imports to dynamic `import()` for push screens not needed at initial render: `phone-edit.js`, `phone-edit-actions.js`, `phone-edit-messaging.js`, `edit-pickers.js` (ios-picker.js), `success-overlay.js`, `load-error.js`. These modules are only used when user taps a cell or saves. Saves ~5-15ms parse/compile time at startup (modulepreload still fetches them, but browser defers parse/compile until `import()` is called). Update `index.html` modulepreload list accordingly — move code-split modules from `modulepreload` to regular `preload` (fetch but don't compile)
+4. **Navbar "Сохранить" disabled until dirty** — `edit.js` navbar "Сохранить"/"Saqlash" button starts `disabled` (grayed out, no pointer events). When form becomes dirty (any field changed or phone added/removed/edited), enable both navbar button AND MainButton. When form returns to clean state — disable both. CSS: `.ios-navbar__btn:disabled { opacity: 0.3; pointer-events: none }`. Wire `checkDirty()` in `mount-form.js` to toggle `saveBtn.disabled` alongside MainButton show/hide
+5. **Tests** — test embedded data path in app.js: when `#__DATA__` element exists, mountForm called directly without fetch. Update edit.js tests to reflect removed save button
+Rules to update: `webapp.md` (project structure)
+Specs to update: none (no business logic change)
