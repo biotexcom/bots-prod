@@ -77,8 +77,10 @@ export function mountForm(deps, data) {
     }
 
     function checkDirty() {
+      const dirty = screen.isDirty();
+      screen.saveBtn.disabled = !dirty;
       if (!tg) return;
-      if (screen.isDirty()) tg.MainButton.show();
+      if (dirty) tg.MainButton.show();
       else tg.MainButton.hide();
     }
 

@@ -42,6 +42,7 @@ export function createEditScreen(data, options) {
   saveBtn.className = "ios-navbar__btn ios-navbar__btn--right";
   saveBtn.type = "button";
   saveBtn.textContent = t("Сохранить", "Saqlash");
+  saveBtn.disabled = true;
   saveBtn.addEventListener("click", () => onSave?.(), { signal: controller.signal });
   navbar.append(navSpacer, navTitle, saveBtn);
   wrapper.appendChild(navbar);
@@ -261,6 +262,7 @@ export function createEditScreen(data, options) {
     setDisabled,
     phoneManager,
     rerenderPhones,
+    saveBtn,
     destroy() {
       controller.abort();
       destroyPhoneCells();
