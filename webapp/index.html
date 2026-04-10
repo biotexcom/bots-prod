@@ -4,11 +4,74 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>Edit Contact</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/ios.css">
+
+  <!-- Preconnect: Telegram SDK (DNS+TLS head start) -->
+  <link rel="preconnect" href="https://telegram.org">
+
+  <!-- Critical CSS: skeleton renders without waiting for ios.css -->
+  <style>
+    *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+    html,body{margin:0;overflow:hidden;height:var(--tg-viewport-stable-height,100vh);background:var(--tg-theme-secondary-bg-color,#f2f2f7);color:var(--tg-theme-text-color,#000)}
+    body{font-family:'Inter',system-ui,-apple-system,BlinkMacSystemFont,'Roboto','Helvetica Neue',sans-serif;font-size:17px;line-height:22px;letter-spacing:-0.41px;-webkit-font-smoothing:antialiased}
+    .app-root{height:100%;display:flex;flex-direction:column;overflow:hidden}
+    .ios-nav{position:relative;width:100%;height:100%;overflow:hidden}
+    .scroll-container{flex:1;overflow-y:auto;overscroll-behavior-y:contain;padding-bottom:calc(16px + var(--tg-safe-area-inset-bottom,0px) + var(--tg-content-safe-area-inset-bottom,0px))}
+    .ios-section{background:var(--tg-theme-section-bg-color,#fff);border-radius:10px;margin:0 20px;overflow:hidden}
+    .ios-section+.ios-section{margin-top:35px}
+    .scroll-container>.ios-section:first-child{margin-top:35px}
+    .ios-cell{display:flex;align-items:center;width:100%;min-height:44px;padding:0 16px;background:none;border:none;font:inherit;color:inherit;text-align:left;position:relative}
+    .ios-cell--static{cursor:default}
+    .ios-skeleton{height:14px;border-radius:4px;background:linear-gradient(90deg,rgba(0,0,0,.06) 25%,rgba(0,0,0,.1) 50%,rgba(0,0,0,.06) 75%);background-size:200% 100%;animation:ios-shimmer 1.5s ease infinite}
+    .ios-skeleton--circle{width:29px;height:29px;border-radius:6px;flex-shrink:0;margin-right:12px}
+    @keyframes ios-shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+    [data-theme="dark"] .ios-skeleton{background:linear-gradient(90deg,rgba(255,255,255,.05) 25%,rgba(255,255,255,.1) 50%,rgba(255,255,255,.05) 75%);background-size:200% 100%}
+  </style>
+
+  <!-- Full CSS: loaded async (non-render-blocking) -->
+  <link rel="stylesheet" href="css/ios.css" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="css/ios.css"></noscript>
+
+  <!-- Telegram SDK -->
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+  <!-- Module preload: flatten ESM waterfall (5 levels → 1 parallel fetch) -->
+  <link rel="modulepreload" href="app.js">
+  <link rel="modulepreload" href="src/api/client.js">
+  <link rel="modulepreload" href="src/api/error.js">
+  <link rel="modulepreload" href="src/api/form.js">
+  <link rel="modulepreload" href="src/config.js">
+  <link rel="modulepreload" href="src/form-tracker.js">
+  <link rel="modulepreload" href="src/i18n.js">
+  <link rel="modulepreload" href="src/mock.js">
+  <link rel="modulepreload" href="src/mount-form.js">
+  <link rel="modulepreload" href="src/nav.js">
+  <link rel="modulepreload" href="src/nav-swipe.js">
+  <link rel="modulepreload" href="src/phone-manager.js">
+  <link rel="modulepreload" href="src/phone-validation.js">
+  <link rel="modulepreload" href="src/validation.js">
+  <link rel="modulepreload" href="src/ui/icons.js">
+  <link rel="modulepreload" href="src/ui/components/ios-cell.js">
+  <link rel="modulepreload" href="src/ui/components/ios-input-cell.js">
+  <link rel="modulepreload" href="src/ui/components/ios-navbar.js">
+  <link rel="modulepreload" href="src/ui/components/ios-picker.js">
+  <link rel="modulepreload" href="src/ui/components/ios-section.js">
+  <link rel="modulepreload" href="src/ui/components/ios-skeleton.js">
+  <link rel="modulepreload" href="src/ui/components/ios-toast.js">
+  <link rel="modulepreload" href="src/ui/components/ios-toggle.js">
+  <link rel="modulepreload" href="src/ui/screens/edit.js">
+  <link rel="modulepreload" href="src/ui/screens/edit-badges.js">
+  <link rel="modulepreload" href="src/ui/screens/edit-events.js">
+  <link rel="modulepreload" href="src/ui/screens/edit-phones.js">
+  <link rel="modulepreload" href="src/ui/screens/edit-pickers.js">
+  <link rel="modulepreload" href="src/ui/screens/load-error.js">
+  <link rel="modulepreload" href="src/ui/screens/phone-edit.js">
+  <link rel="modulepreload" href="src/ui/screens/phone-edit-actions.js">
+  <link rel="modulepreload" href="src/ui/screens/phone-edit-messaging.js">
+  <link rel="modulepreload" href="src/ui/screens/success-overlay.js">
+  <link rel="modulepreload" href="src/utils/dom.js">
+  <link rel="modulepreload" href="src/utils/phone.js">
+
+  <!-- App entry point -->
   <script type="module" src="app.js"></script>
 </head>
 <body>
