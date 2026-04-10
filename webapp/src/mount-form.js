@@ -16,9 +16,9 @@ import { createEditScreen } from "./ui/screens/edit.js";
 export function mountForm(deps, data) {
   const { tg, nav, navContainer, contactId } = deps;
   const lang = getLang();
-  /** @type {ReturnType<typeof createSuccessOverlay> | null} */
+  /** @type {{ el: HTMLElement, destroy: () => void } | null} */
   let activeOverlay = null;
-  /** @type {ReturnType<typeof createToast> | null} */
+  /** @type {{ destroy: () => void } | null} */
   let activeToast = null;
 
   nav.push("main", (screenEl) => {
