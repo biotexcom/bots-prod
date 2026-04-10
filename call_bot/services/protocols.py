@@ -152,9 +152,14 @@ class DispositionReporter(Protocol):
 class FormReader(Protocol):
     """Webapp form — read form data for a contact."""
 
-    async def get_form(
-        self, contact_id: int, *, telegram_id: int
-    ) -> FormData: ...
+    async def get_form(self, contact_id: int, *, telegram_id: int) -> FormData: ...
+
+
+@runtime_checkable
+class PageDataReader(Protocol):
+    """Webapp page — read form data for embedding (no auth check)."""
+
+    async def get_page_data(self, contact_id: int) -> FormData: ...
 
 
 @runtime_checkable

@@ -9,7 +9,7 @@ from call_bot.repositories.protocols import (
     ContactPhoneWriter,
 )
 from call_bot.services.contact_form_service import ContactFormService
-from call_bot.services.protocols import FormReader, FormWriter
+from call_bot.services.protocols import FormReader, FormWriter, PageDataReader
 
 
 class ContactFormProvider(Provider):
@@ -22,7 +22,7 @@ class ContactFormProvider(Provider):
         field_updater: ContactFieldUpdater,
         phone_reader: ContactPhoneReader,
         phone_writer: ContactPhoneWriter,
-    ) -> AnyOf[ContactFormService, FormReader, FormWriter]:
+    ) -> AnyOf[ContactFormService, FormReader, FormWriter, PageDataReader]:
         return ContactFormService(
             contact_reader=contact_reader,
             field_updater=field_updater,

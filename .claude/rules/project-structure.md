@@ -83,7 +83,7 @@ call_bot/
   models/ocr.py                  # CallPassportResult(BaseModel) — passport extraction result with error field
   ngrok_tunnel.py                # start_tunnel(), stop_tunnel() — ngrok for dev webhooks
   services/
-    protocols.py                 # CallInitiator, BatchFetcher, CsvImporter, CardDataFetcher, PassportRecognizer, ContactCaller, CallHistoryRefresher, DispositionReporter, FormReader, FormWriter
+    protocols.py                 # CallInitiator, BatchFetcher, CsvImporter, CardDataFetcher, PassportRecognizer, ContactCaller, CallHistoryRefresher, DispositionReporter, FormReader, FormWriter, PageDataReader
     contact_form_service.py      # ContactFormService — webapp form get_form + update_form
     batch_service.py             # BatchService(5 deps) — get_batch, resume_batch, release_and_get_batch, reconcile, calc_start_position
     call_service.py              # CallService: call() + refresh() — extracted from card.py
@@ -114,7 +114,7 @@ call_bot/
     call_service.py              # CallServiceProvider (REQUEST: CallService → ContactCaller + CallHistoryRefresher)
     sheets_report.py             # SheetsReportProvider (REQUEST: SheetsReportService → DispositionReporter)
     contact_phone.py             # ContactPhoneProvider (REQUEST: repo → ContactPhoneReader + ContactPhoneWriter + ContactPhoneChecker + ContactPhoneBulkWriter)
-    contact_form.py              # ContactFormProvider (REQUEST: service → FormReader + FormWriter)
+    contact_form.py              # ContactFormProvider (REQUEST: service → FormReader + FormWriter + PageDataReader)
   features/
     __init__.py                  # auto_discover() -> list[Router]
     trainee/                     # Trainee private chat (Phase 44)
@@ -175,6 +175,7 @@ call_bot/
         schemas.py             # TelegramUser, FormResponse, FormUpdateRequest, PhoneInput, PhoneResponse
         form.py                # GET + PUT /api/webapp/form/{contact_id}
         error.py               # POST /api/webapp/error — frontend error reporting, rate-limited
+        page.py                # GET /webapp — dynamic HTML with embedded form JSON (no auth)
 visa_bot/
   __init__.py                        # Package marker
   errors.py                          # VisaBotError = BaseAppError alias + GirlNotFoundError + PassportNotFoundError

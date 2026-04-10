@@ -22,16 +22,18 @@ def _make_contact(
     city: str | None = "Ташкент",
     age: int | None = 25,
 ) -> Contact:
-    return Contact.model_validate({
-        "id": contact_id,
-        "name": name,
-        "city": city,
-        "age": age,
-        "status": "assigned",
-        "assigned_to": assigned_to,
-        "created_at": "2026-01-01T00:00:00+00:00",
-        "updated_at": "2026-01-01T00:00:00+00:00",
-    })
+    return Contact.model_validate(
+        {
+            "id": contact_id,
+            "name": name,
+            "city": city,
+            "age": age,
+            "status": "assigned",
+            "assigned_to": assigned_to,
+            "created_at": "2026-01-01T00:00:00+00:00",
+            "updated_at": "2026-01-01T00:00:00+00:00",
+        }
+    )
 
 
 def _make_phone(
@@ -40,17 +42,19 @@ def _make_phone(
     phone: str = "+998901234567",
     is_primary: bool = True,
 ) -> ContactPhone:
-    return ContactPhone.model_validate({
-        "id": phone_id,
-        "contact_id": contact_id,
-        "phone": phone,
-        "country_code": "UZ",
-        "is_primary": is_primary,
-        "has_telegram": False,
-        "telegram_username": None,
-        "has_whatsapp": False,
-        "created_at": "2026-01-01T00:00:00+00:00",
-    })
+    return ContactPhone.model_validate(
+        {
+            "id": phone_id,
+            "contact_id": contact_id,
+            "phone": phone,
+            "country_code": "UZ",
+            "is_primary": is_primary,
+            "has_telegram": False,
+            "telegram_username": None,
+            "has_whatsapp": False,
+            "created_at": "2026-01-01T00:00:00+00:00",
+        }
+    )
 
 
 def _make_service(
@@ -106,16 +110,51 @@ class TestGetForm:
             await service.get_form(42, telegram_id=111222)
 
 
+class TestGetPageData:
+    async def test_returns_form_data_without_auth(self) -> None:
+        contact = _make_contact(assigned_to=999)  # different trainee
+        phones = [_make_phone()]
+        service, contact_reader, *_ = _make_service(contact, phones)
+
+        result = await service.get_page_data(42)
+
+        assert isinstance(result, FormData)
+        assert result.name == "Тест"
+        assert result.city == "Ташкент"
+        assert len(result.phones) == 1
+        # No AccessDeniedError despite assigned_to != caller
+        contact_reader.get_by_id.assert_awaited_once_with(42)
+
+    async def test_raises_contact_not_found(self) -> None:
+        service, *_ = _make_service(contact=None)
+
+        with pytest.raises(ContactNotFoundError):
+            await service.get_page_data(99)
+
+
 class TestUpdateForm:
     def _phone(self, phone: str = "+998901234567", **kw) -> PhoneUpdate:
-        defaults = {"country_code": "UZ", "is_primary": True, "has_telegram": False,
-                    "telegram_username": None, "has_whatsapp": False}
+        defaults = {
+            "country_code": "UZ",
+            "is_primary": True,
+            "has_telegram": False,
+            "telegram_username": None,
+            "has_whatsapp": False,
+        }
         return PhoneUpdate(phone=phone, **(defaults | kw))
 
     def _call(self, service, contact_id=42, telegram_id=111222, **kw):
-        defaults = {"name": None, "city": None, "age": None, "height": None,
-                    "weight": None, "children_count": None, "cesarean_count": None,
-                    "blood_type": None, "phones": [self._phone()]}
+        defaults = {
+            "name": None,
+            "city": None,
+            "age": None,
+            "height": None,
+            "weight": None,
+            "children_count": None,
+            "cesarean_count": None,
+            "blood_type": None,
+            "phones": [self._phone()],
+        }
         return service.update_form(
             contact_id, telegram_id=telegram_id, **(defaults | kw)
         )
@@ -175,10 +214,13 @@ class TestUpdateForm:
         service, *_ = _make_service(contact)
 
         with pytest.raises(PhoneValidationError, match="exactly_one_primary"):
-            await self._call(service, phones=[
-                self._phone("+998901234567"),
-                self._phone("+998901234568"),
-            ])
+            await self._call(
+                service,
+                phones=[
+                    self._phone("+998901234567"),
+                    self._phone("+998901234568"),
+                ],
+            )
 
     async def test_validates_max_five_phones(self) -> None:
         contact = _make_contact()

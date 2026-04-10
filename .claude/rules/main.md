@@ -28,10 +28,13 @@ Each step in own try/except — ensures all run even if one fails:
 ## Webhook flow
 - Telegram → HTTPS → Caddy → `POST /webhook/telegram` → validate secret → `dp.feed_webhook_update()`
 - No polling fallback. Dev uses ngrok for webhook delivery
+## Mount order (CRITICAL)
+- `webapp_page_router` BEFORE `StaticFiles("/webapp")` — dynamic endpoint catches `GET /webapp`, StaticFiles serves `/webapp/css/`, `/webapp/src/`, etc.
 ## Webhook API routes
 - `libs/api/routes/telegram.py` — Telegram webhook
 - `call_bot/api/routes/` — Unitalk webhook (CALL_END, CALL_ANSWER)
-- `call_bot/api/routes/webapp/` — Mini App form + error reporting
+- `call_bot/api/routes/webapp/` — Mini App form + error reporting + dynamic page
+- `call_bot/api/routes/webapp/page.py` — `GET /webapp` dynamic page (embedded form data, no auth)
 - `libs/api/routes/health.py` — liveness probe
 - `webapp/` — static files (Mini App HTML/CSS/JS)
 ## Environment files

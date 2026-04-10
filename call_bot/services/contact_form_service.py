@@ -54,14 +54,29 @@ class ContactFormService:
         self._phone_reader = phone_reader
         self._phone_writer = phone_writer
 
-    async def get_form(
-        self, contact_id: int, *, telegram_id: int
-    ) -> FormData:
+    async def get_form(self, contact_id: int, *, telegram_id: int) -> FormData:
         """Load contact + phones for the form. Checks access."""
         contact = await self._contact_reader.get_by_id(contact_id)
         if contact.assigned_to != telegram_id:
             raise AccessDeniedError(contact_id=contact_id)
 
+        phones = await self._phone_reader.get_by_contact_id(contact_id)
+
+        return FormData(
+            name=contact.name,
+            city=contact.city.value if contact.city else None,
+            age=contact.age,
+            height=contact.height,
+            weight=contact.weight,
+            children_count=contact.children_count,
+            cesarean_count=contact.cesarean_count,
+            blood_type=contact.blood_type.value if contact.blood_type else None,
+            phones=[_phone_to_data(p) for p in phones],
+        )
+
+    async def get_page_data(self, contact_id: int) -> FormData:
+        """Load contact + phones for page embedding. No access check."""
+        contact = await self._contact_reader.get_by_id(contact_id)
         phones = await self._phone_reader.get_by_contact_id(contact_id)
 
         return FormData(
@@ -143,13 +158,9 @@ def _validate_phones(phones: list[PhoneUpdate]) -> None:
         try:
             parsed = phonenumbers.parse(p.phone)
         except phonenumbers.NumberParseException as e:
-            raise PhoneValidationError(
-                f"invalid_phone_format: {p.phone}"
-            ) from e
+            raise PhoneValidationError(f"invalid_phone_format: {p.phone}") from e
         if not phonenumbers.is_valid_number(parsed):
-            raise PhoneValidationError(
-                f"invalid_phone: {p.phone}"
-            )
+            raise PhoneValidationError(f"invalid_phone: {p.phone}")
 
 
 def _phone_to_data(phone: ContactPhone) -> PhoneData:

@@ -21,15 +21,16 @@ from fastapi.staticfiles import StaticFiles
 
 from call_bot.api.routes import router as unitalk_router
 from call_bot.api.routes.webapp import router as webapp_router
+from call_bot.api.routes.webapp.page import router as webapp_page_router
 from call_bot.features import auto_discover as discover_call_features
 from call_bot.providers import get_all_providers as get_call_providers
 from db.migrate import run_migrations
 from libs.api.routes import health
-from libs.google_sheets import GoogleSheetsClient
 from libs.api.routes.telegram import router as telegram_router
 from libs.bot_info import setup_bot_info
 from libs.common.telegram_error_handler import setup_telegram_error_handler
 from libs.config import get_settings
+from libs.google_sheets import GoogleSheetsClient
 from libs.logging_config import setup_logging
 from libs.middleware import get_global_middleware
 from libs.middleware.dispatcher.throttle import ThrottleMiddleware
@@ -175,6 +176,7 @@ def create_app() -> FastAPI:
     app.include_router(telegram_router)
     app.include_router(unitalk_router)
     app.include_router(webapp_router)
+    app.include_router(webapp_page_router)
     app.mount("/webapp", StaticFiles(directory="webapp", html=True), name="webapp")
 
     @app.exception_handler(RequestValidationError)
