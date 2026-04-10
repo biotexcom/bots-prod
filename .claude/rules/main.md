@@ -5,6 +5,7 @@
 3. `setup_logging(json_logs=not settings.debug)` — uses parsed settings for dev/prod mode
 4. Create FastAPI app with lifespan, include routers, mount static files
 5. `make_async_container()` → `setup_dishka()` — full provider set (libs + call_bot + visa_bot + FastapiProvider)
+6. `create_dp()` — registers `CallbackAnswerMiddleware(pre=True)` BEFORE `ThrottleMiddleware` on `dp.callback_query.middleware()`
 ## Lifespan startup (CRITICAL)
 1. `eager_task_factory` — set on event loop for sync-path task optimization
 2. `run_migrations(pool)` — applies unapplied SQL from `db/migrations/call_bot/`

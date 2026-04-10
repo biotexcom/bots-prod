@@ -2,13 +2,14 @@
 
 from copy import replace
 
-from aiogram import F, Router
+from aiogram import F, Router, flags
 from aiogram.types import CallbackQuery
+from aiogram.utils.callback_answer import CallbackAnswer
 from dishka.integrations.aiogram import FromDishka, inject
 
 from call_bot.errors import ContactNotFoundError
 from call_bot.features.trainee.callbacks import TraineeAction
-from call_bot.features.trainee.render_card import render_card
+from call_bot.features.trainee.render_card import fire_and_forget_render
 from call_bot.features.trainee.templates import ContactCardTemplates
 from call_bot.models.contact_phone import primary_phone
 from call_bot.repositories.redis_session import RedisTraineeSession
@@ -26,10 +27,12 @@ def create_card_router() -> Router:
     router = Router(name="trainee_card")
 
     @router.callback_query(TraineeAction.filter(F.action == "contact"))
+    @flags.callback_answer(pre=False)
     @inject
     async def on_contact(
         callback: CallbackQuery,
         callback_data: TraineeAction,
+        callback_answer: CallbackAnswer,
         card_fetcher: FromDishka[CardDataFetcher],
         trainee_session: FromDishka[RedisTraineeSession],
         settings: FromDishka[Settings],
@@ -46,22 +49,24 @@ def create_card_router() -> Router:
         except* ContactNotFoundError:
             _not_found = True
         if _not_found:
-            await callback.answer(
-                ContactCardTemplates.contact_not_found(), show_alert=False,
-            )
+            callback_answer.text = ContactCardTemplates.contact_not_found()
             return
 
-        await render_card(
-            callback.bot, telegram_id, data, trainee_session,
+        fire_and_forget_render(
+            callback.bot,
+            telegram_id,
+            data,
+            trainee_session,
             webapp_url=settings.call.webapp_url,
         )
-        await callback.answer()
 
     @router.callback_query(TraineeAction.filter(F.action == "call"))
+    @flags.callback_answer(pre=False)
     @inject
     async def on_call(
         callback: CallbackQuery,
         callback_data: TraineeAction,
+        callback_answer: CallbackAnswer,
         contact_caller: FromDishka[ContactCaller],
         card_fetcher: FromDishka[CardDataFetcher],
         trainee_session: FromDishka[RedisTraineeSession],
@@ -80,7 +85,7 @@ def create_card_router() -> Router:
             primary_phone(data.phones),
         )
 
-        await render_card(
+        fire_and_forget_render(
             callback.bot,
             telegram_id,
             replace(data, call_state=new_state),
@@ -88,15 +93,15 @@ def create_card_router() -> Router:
             webapp_url=settings.call.webapp_url,
         )
         if new_state.started_at is not None:
-            await callback.answer(ContactCardTemplates.call_initiated())
-        else:
-            await callback.answer()
+            callback_answer.text = ContactCardTemplates.call_initiated()
 
     @router.callback_query(TraineeAction.filter(F.action == "refresh"))
+    @flags.callback_answer(pre=False)
     @inject
     async def on_refresh(
         callback: CallbackQuery,
         callback_data: TraineeAction,
+        callback_answer: CallbackAnswer,
         history_refresher: FromDishka[CallHistoryRefresher],
         card_fetcher: FromDishka[CardDataFetcher],
         trainee_session: FromDishka[RedisTraineeSession],
@@ -111,31 +116,24 @@ def create_card_router() -> Router:
         result = await history_refresher.refresh(telegram_id, contact_id)
 
         if result.too_early:
-            await callback.answer(
-                ContactCardTemplates.refresh_too_early(),
-                show_alert=False,
-            )
+            callback_answer.text = ContactCardTemplates.refresh_too_early()
             return
         if result.still_calling:
-            await callback.answer(
-                ContactCardTemplates.refresh_still_calling(),
-                show_alert=False,
-            )
+            callback_answer.text = ContactCardTemplates.refresh_still_calling()
             return
         if result.api_error:
-            await callback.answer(
-                ContactCardTemplates.refresh_api_error(),
-                show_alert=False,
-            )
+            callback_answer.text = ContactCardTemplates.refresh_api_error()
             return
 
         if result.state_changed:
             data = await card_fetcher.get_card_data(telegram_id, contact_id)
             _lang_var.set(data.call_state.lang)
-            await render_card(
-                callback.bot, telegram_id, data, trainee_session,
+            fire_and_forget_render(
+                callback.bot,
+                telegram_id,
+                data,
+                trainee_session,
                 webapp_url=settings.call.webapp_url,
             )
-        await callback.answer()
 
     return router

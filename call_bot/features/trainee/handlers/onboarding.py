@@ -84,7 +84,6 @@ def create_onboarding_router() -> Router:
 
         # Stale click — Redis was flushed, button from old session
         if step is None:
-            await callback.answer()
             return
 
         # Remove keyboard from current message
@@ -108,7 +107,6 @@ def create_onboarding_router() -> Router:
             await trainee_session.track_msg_id(telegram_id, msg3.message_id)
             await trainee_session.save_onboarding_step(telegram_id, 3)
 
-        await callback.answer()
         logger.info(
             "onboarding_next_step",
             telegram_id=telegram_id,

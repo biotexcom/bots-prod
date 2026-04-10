@@ -1,13 +1,18 @@
 """Batch handlers — on_understood, on_back, on_new_batch, on_refresh_batch."""
 
+import asyncio
+import contextlib
+
 import structlog
-from aiogram import F, Router
+from aiogram import F, Router, flags
+from aiogram.exceptions import TelegramAPIError
 from aiogram.types import (
     CallbackQuery,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
     Message,
 )
+from aiogram.utils.callback_answer import CallbackAnswer
 from dishka.integrations.aiogram import FromDishka, inject
 
 from call_bot.errors import BatchExhaustedError
@@ -16,6 +21,7 @@ from call_bot.features.trainee.render_batch import (
     _DEFAULT_STATE,
     _is_processed,
     build_batch_keyboard,
+    fire_and_forget_batch_render,
     format_batch_text,
     render_batch_list,
 )
@@ -31,6 +37,14 @@ def create_batch_router() -> Router:
     """Create batch list handler router."""
     router = Router(name="trainee_batch")
 
+    async def _safe_remove_keyboard(message: Message) -> None:
+        """Remove keyboard, suppressing ALL Telegram errors.
+
+        Keyboard removal is cosmetic — must never cancel load_batch in TaskGroup.
+        """
+        with contextlib.suppress(TelegramAPIError):
+            await message.edit_reply_markup(reply_markup=None)
+
     @router.callback_query(TraineeAction.filter(F.action == "understood"))
     @inject
     async def on_understood(
@@ -44,13 +58,24 @@ def create_batch_router() -> Router:
         assert isinstance(callback.message, Message)
         telegram_id = callback.from_user.id
 
-        # Remove "Понятно" keyboard from current message
-        await callback.message.edit_reply_markup(reply_markup=None)
-
         last_id = await trainee_session.get_last_contact_id(telegram_id)
+
+        # Parallel: remove keyboard + load batch (independent I/O)
+        batch_exhausted = False
         try:
-            contacts = await batch_service.load_batch(telegram_id, last_id)
-        except BatchExhaustedError:
+            async with asyncio.TaskGroup() as tg:
+                tg.create_task(
+                    _safe_remove_keyboard(callback.message),
+                    name=f"edit-markup-{telegram_id}",
+                )
+                load_task = tg.create_task(
+                    batch_service.load_batch(telegram_id, last_id),
+                    name=f"load-batch-{telegram_id}",
+                )
+        except* BatchExhaustedError:
+            batch_exhausted = True
+
+        if batch_exhausted:
             kb = InlineKeyboardMarkup(
                 inline_keyboard=[
                     [
@@ -70,9 +95,9 @@ def create_batch_router() -> Router:
             )
             await trainee_session.save_msg_id(telegram_id, new_msg.message_id)
             await trainee_session.track_msg_id(telegram_id, new_msg.message_id)
-            await callback.answer()
             return
 
+        contacts = load_task.result()
         batch = [c.id for c in contacts]
         last_contact_id = contacts[-1].id
         await trainee_session.save_batch(telegram_id, batch, last_contact_id)
@@ -93,7 +118,6 @@ def create_batch_router() -> Router:
         )
         await trainee_session.save_msg_id(telegram_id, new_msg.message_id)
         await trainee_session.track_msg_id(telegram_id, new_msg.message_id)
-        await callback.answer()
 
     @router.callback_query(TraineeAction.filter(F.action == "back"))
     @inject
@@ -110,7 +134,7 @@ def create_batch_router() -> Router:
         msg_id = await trainee_session.get_msg_id(telegram_id)
         if batch is not None and msg_id is not None:
             states = await call_state.get_batch_states(telegram_id, batch)
-            await render_batch_list(
+            fire_and_forget_batch_render(
                 callback.bot,
                 telegram_id,
                 batch,
@@ -118,12 +142,13 @@ def create_batch_router() -> Router:
                 msg_id,
                 trainee_session,
             )
-        await callback.answer()
 
     @router.callback_query(TraineeAction.filter(F.action == "new_batch"))
+    @flags.callback_answer(pre=False)
     @inject
     async def on_new_batch(
         callback: CallbackQuery,
+        callback_answer: CallbackAnswer,
         trainee_session: FromDishka[RedisTraineeSession],
         call_state: FromDishka[RedisCallState],
         batch_service: FromDishka[BatchFetcher],
@@ -138,7 +163,6 @@ def create_batch_router() -> Router:
             states = await call_state.get_batch_states(telegram_id, batch)
             if not all(_is_processed(states.get(cid, _DEFAULT_STATE)) for cid in batch):
                 logger.warning("new_batch_blocked", telegram_id=telegram_id)
-                await callback.answer()
                 return
 
         last_id = await trainee_session.get_last_contact_id(telegram_id)
@@ -148,10 +172,7 @@ def create_batch_router() -> Router:
                 last_contact_id=last_id,
             )
         except BatchExhaustedError:
-            await callback.answer(
-                BatchListTemplates.batch_empty(),
-                show_alert=False,
-            )
+            callback_answer.text = BatchListTemplates.batch_empty()
             return
 
         await call_state.reset(telegram_id)
@@ -176,12 +197,13 @@ def create_batch_router() -> Router:
                 msg_id,
                 trainee_session,
             )
-        await callback.answer()
 
     @router.callback_query(TraineeAction.filter(F.action == "refresh_batch"))
+    @flags.callback_answer(pre=False)
     @inject
     async def on_refresh_batch(
         callback: CallbackQuery,
+        callback_answer: CallbackAnswer,
         trainee_session: FromDishka[RedisTraineeSession],
         call_state: FromDishka[RedisCallState],
         batch_service: FromDishka[BatchFetcher],
@@ -194,10 +216,7 @@ def create_batch_router() -> Router:
         try:
             contacts = await batch_service.load_batch(telegram_id, last_id)
         except BatchExhaustedError:
-            await callback.answer(
-                BatchListTemplates.batch_empty(),
-                show_alert=False,
-            )
+            callback_answer.text = BatchListTemplates.batch_empty()
             return
 
         batch = [c.id for c in contacts]
@@ -215,6 +234,5 @@ def create_batch_router() -> Router:
                 msg_id,
                 trainee_session,
             )
-        await callback.answer()
 
     return router

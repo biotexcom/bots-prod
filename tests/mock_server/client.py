@@ -13,6 +13,9 @@ from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.client.telegram import TelegramAPIServer
 from aiohttp.test_utils import TestServer
 
+from call_bot.features.trainee.render_batch import drain_pending_batch_renders
+from call_bot.features.trainee.render_card import drain_pending_renders
+
 from tests.mock_server.chat_state import ChatState, ForumTopic, StoredMessage
 from tests.mock_server.server import FakeTelegramServer
 from tests.mock_server.tracker import TrackedRequest
@@ -319,6 +322,9 @@ class MockTelegramBot:
         )
 
         await self.dispatcher.feed_update(self.bot, update)
+        # Drain fire-and-forget render tasks so assertions see final state
+        await drain_pending_renders()
+        await drain_pending_batch_renders()
         logger.debug("User clicked button: %s on message %d", callback_data, message_id)
 
     async def click_button_by_text(self, button_text: str) -> None:

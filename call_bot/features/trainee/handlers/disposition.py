@@ -5,13 +5,14 @@ from __future__ import annotations
 from copy import replace
 
 import structlog
-from aiogram import F, Router
+from aiogram import F, Router, flags
 from aiogram.types import CallbackQuery
+from aiogram.utils.callback_answer import CallbackAnswer
 from dishka.integrations.aiogram import FromDishka, inject
 
 from call_bot.errors import ContactNotFoundError, NoEmailError
 from call_bot.features.trainee.callbacks import TraineeAction
-from call_bot.features.trainee.render_card import render_card
+from call_bot.features.trainee.render_card import fire_and_forget_render
 from call_bot.features.trainee.templates import (
     ContactCardTemplates,
     DispositionTemplates,
@@ -34,10 +35,12 @@ def create_disposition_router() -> Router:
     router = Router(name="trainee_disposition")
 
     @router.callback_query(TraineeAction.filter(F.action == "disposition"))
+    @flags.callback_answer(pre=False)
     @inject
     async def on_disposition(
         callback: CallbackQuery,
         callback_data: TraineeAction,
+        callback_answer: CallbackAnswer,
         disposition_service: FromDishka[DispositionApplier],
         sheets_reporter: FromDishka[DispositionReporter],
         card_fetcher: FromDishka[CardDataFetcher],
@@ -53,13 +56,13 @@ def create_disposition_router() -> Router:
         contact_id = callback_data.contact_id
         disposition = callback_data.value
 
+        _not_found = False
         try:
             data = await card_fetcher.get_card_data(telegram_id, contact_id)
-        except ContactNotFoundError:
-            await callback.answer(
-                ContactCardTemplates.contact_not_found(),
-                show_alert=False,
-            )
+        except* ContactNotFoundError:
+            _not_found = True
+        if _not_found:
+            callback_answer.text = ContactCardTemplates.contact_not_found()
             return
 
         state = data.call_state
@@ -97,19 +100,18 @@ def create_disposition_router() -> Router:
                 notify=_notify,
             )
         except NoEmailError:
-            await callback.answer(
-                DispositionTemplates.no_email_alert(),
-                show_alert=False,
-            )
+            callback_answer.text = DispositionTemplates.no_email_alert()
             logger.error("sheets_no_email", telegram_id=telegram_id)
 
         patched_contact = replace(data.contact, disposition=disposition)
         fresh_data = replace(data, contact=patched_contact)
 
-        await render_card(
-            callback.bot, telegram_id, fresh_data, trainee_session,
+        fire_and_forget_render(
+            callback.bot,
+            telegram_id,
+            fresh_data,
+            trainee_session,
             webapp_url=settings.call.webapp_url,
         )
-        await callback.answer()
 
     return router

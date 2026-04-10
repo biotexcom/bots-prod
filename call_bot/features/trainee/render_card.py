@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 from collections.abc import Callable
 from typing import TYPE_CHECKING
@@ -19,7 +20,13 @@ from call_bot.features.trainee.templates import (
 from call_bot.models.call_state import ContactState
 from call_bot.models.card_data import CardData
 from call_bot.models.contact import Contact
-from call_bot.models.enums import SYSTEM_ERRORS, TRASH_DISPOSITIONS, CallError, CallResult, Disposition
+from call_bot.models.enums import (
+    SYSTEM_ERRORS,
+    TRASH_DISPOSITIONS,
+    CallError,
+    CallResult,
+    Disposition,
+)
 from call_bot.models.render_flags import CardFlags
 from call_bot.repositories.redis_session import RedisTraineeSession
 
@@ -320,3 +327,40 @@ async def render_card(
 
     kb = build_card_keyboard(data.contact.id, flags, webapp_url=webapp_url)
     await _edit_or_send(bot, telegram_id, data.msg_id, full_text, kb, session)
+
+
+_pending_renders: set[asyncio.Task[None]] = set()
+
+
+def _on_render_done(task: asyncio.Task[None]) -> None:
+    """Remove task from pending set and log exceptions."""
+    _pending_renders.discard(task)
+    if not task.cancelled() and task.exception() is not None:
+        logger.error(
+            "background_render_failed",
+            task_name=task.get_name(),
+            exc_info=task.exception(),
+        )
+
+
+def fire_and_forget_render(
+    bot: Bot,
+    telegram_id: int,
+    data: CardData,
+    session: RedisTraineeSession,
+    *,
+    webapp_url: str = "",
+) -> None:
+    """Fire render_card as a background task. Safe for fire-and-forget."""
+    task = asyncio.create_task(
+        render_card(bot, telegram_id, data, session, webapp_url=webapp_url),
+        name=f"render-{telegram_id}",
+    )
+    _pending_renders.add(task)
+    task.add_done_callback(_on_render_done)
+
+
+async def drain_pending_renders() -> None:
+    """Await all pending background render tasks. For tests only."""
+    if _pending_renders:
+        await asyncio.gather(*_pending_renders, return_exceptions=True)

@@ -1,5 +1,8 @@
 """Batch list rendering -- pure presentation functions."""
 
+import asyncio
+
+import structlog
 from aiogram import Bot
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
@@ -117,3 +120,42 @@ async def render_batch_list(
         kb = build_batch_keyboard(batch, states, flags.all_processed)
 
     await _edit_or_send(bot, telegram_id, msg_id, text, kb, session)
+
+
+logger = structlog.get_logger(__name__)
+
+_pending_batch_renders: set[asyncio.Task[None]] = set()
+
+
+def _on_batch_render_done(task: asyncio.Task[None]) -> None:
+    """Remove task from pending set and log exceptions."""
+    _pending_batch_renders.discard(task)
+    if not task.cancelled() and task.exception() is not None:
+        logger.error(
+            "background_batch_render_failed",
+            task_name=task.get_name(),
+            exc_info=task.exception(),
+        )
+
+
+def fire_and_forget_batch_render(
+    bot: Bot,
+    telegram_id: int,
+    batch: list[int],
+    states: dict[int, ContactState],
+    msg_id: int,
+    session: RedisTraineeSession,
+) -> None:
+    """Fire render_batch_list as a background task. Safe for fire-and-forget."""
+    task = asyncio.create_task(
+        render_batch_list(bot, telegram_id, batch, states, msg_id, session),
+        name=f"batch-render-{telegram_id}",
+    )
+    _pending_batch_renders.add(task)
+    task.add_done_callback(_on_batch_render_done)
+
+
+async def drain_pending_batch_renders() -> None:
+    """Await all pending background batch render tasks. For tests only."""
+    if _pending_batch_renders:
+        await asyncio.gather(*_pending_batch_renders, return_exceptions=True)

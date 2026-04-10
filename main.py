@@ -11,6 +11,7 @@ from aiogram import Bot, Dispatcher
 from aiogram.fsm.storage.base import BaseStorage
 from aiogram.fsm.storage.redis import RedisStorage
 from aiogram.fsm.strategy import FSMStrategy
+from aiogram.utils.callback_answer import CallbackAnswerMiddleware
 from dishka import make_async_container
 from dishka.integrations.aiogram import setup_dishka as setup_dishka_aiogram
 from dishka.integrations.fastapi import FastapiProvider, setup_dishka
@@ -47,6 +48,7 @@ def create_dp(storage: BaseStorage) -> Dispatcher:
     dp = Dispatcher(storage=storage, fsm_strategy=FSMStrategy.USER_IN_TOPIC)
     for mw in get_global_middleware():
         dp.update.outer_middleware(mw)
+    dp.callback_query.middleware(CallbackAnswerMiddleware(pre=True))
     dp.callback_query.middleware(ThrottleMiddleware())
     for feature_router in chain(discover_call_features(), discover_visa_features()):
         dp.include_router(feature_router)
