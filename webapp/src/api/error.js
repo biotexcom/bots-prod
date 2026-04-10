@@ -1,6 +1,7 @@
 // @ts-check
-import { apiCall } from "./client.js";
+
 import { IS_DEV } from "../config.js";
+import { apiCall } from "./client.js";
 
 /** @type {string | null} */
 let _lastMessage = null;
