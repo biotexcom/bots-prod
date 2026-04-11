@@ -1,4 +1,33 @@
 
+## Phase 82b: Webhook Refactoring + Transcriber Retry (44a2eb1)
+**Date:** 2026-04-11
+**Goal:** Extract CALL_START to separate handler, split `call_end.py` complexity (C13→B7), add stamina retry to transcriber.
+### Created Files
+| File | Purpose |
+|------|---------|
+| `call_bot/api/routes/call_start.py` | `handle_call_start()` — logs lifecycle, publishes CALL_START event for recorder via `publish_call_event()` |
+| `docs/plans/2026-04-11-phase82b-webhook-refactor-plan.md` | Implementation plan (4 tasks) |
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `call_bot/api/routes/__init__.py` | Pure dispatcher: CALL_START dispatched to `handle_call_start()` like CALL_ANSWER/CALL_END. Removed `parse_meta`/`publish_call_event` imports |
+| `call_bot/api/routes/call_end.py` | Extracted `_check_alerts(state, cause, contact_id, telegram_id)` — 4 alert checks (unknown combo, NOMONEY, BUSYOUT, dead number). Extracted `_render_card_best_effort(...)` — try/except* render with contact_id in error log. `handle_call_end` now calls both functions |
+| `unitalk_recorder/transcriber.py` | Added `@stamina.retry(on=(httpx.ConnectError, httpx.TimeoutException), attempts=3, timeout=60)` to `transcribe()`. Added `httpx` + `stamina` imports |
+| `unitalk_recorder/requirements.txt` | Added `stamina>=24.2` |
+| `tests/call_bot/api/test_unitalk.py` | Fixed logger patch `call_bot.api.routes.logger` → `call_bot.api.routes.call_start.logger`. Added `test_call_start_with_meta_returns_200` |
+### How It Works
+1. `handle_webhook` in `__init__.py` dispatches by event: CALL_ANSWER → `call_answer.py`, CALL_END → `call_end.py`, CALL_START → `call_start.py`, others → lifecycle log
+2. `call_start.py` logs full payload, parses meta, publishes event for recorder if meta valid
+3. `call_end.py`: `handle_call_end()` → store result → publish → mark called → `_check_alerts()` → `_render_card_best_effort()`
+4. Transcriber retries 3 times with exponential backoff on network errors (1s→2s→4s), 60s total timeout
+### Key Decisions
+- Alerting stays in handler (webhook-specific logging, not business logic) — per python-layered-architecture common-violations #7
+- `_check_alerts` is a plain function, not a class — per python-design-patterns "function before class"
+- `contact_id` added to `webhook_render_failed` log — PR review finding from Phase 82
+### Test Results
+- 1392 tests pass, 0 failures
+- Complexity: `handle_call_end` C(13) → B(7), `_check_alerts` B(7), `_render_card_best_effort` A(1), `handle_webhook` B(6) → A(4)
+
 ## Phase 82: Audio Recorder — Redis Pub/Sub + SSE + Recorder Client (0d423b4)
 **Date:** 2026-04-11
 **Goal:** Record carrier auto-replies on trainee machines to build 3-way mapping (transcription × state/cause × disposition). Server publishes call events via Redis pub/sub, SSE endpoint streams them to external clients, standalone recorder captures Chrome audio.
