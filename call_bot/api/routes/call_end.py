@@ -37,6 +37,79 @@ _KNOWN_COMBOS: frozenset[tuple[str, int]] = frozenset(
 )
 
 
+def _check_alerts(
+    state: str,
+    cause: int | None,
+    contact_id: int,
+    telegram_id: int,
+) -> None:
+    """Log alerts for unusual call outcomes. Observability only."""
+    if cause is not None and (state, cause) not in _KNOWN_COMBOS:
+        logger.error(
+            "unknown_call_combo",
+            state=state,
+            cause=cause,
+            contact_id=contact_id,
+        )
+
+    if state == "NOMONEY":
+        logger.error(
+            "unitalk_nomoney",
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+        )
+
+    if state == "BUSYOUT":
+        logger.warning(
+            "unitalk_busyout",
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+        )
+
+    if cause is not None and (state, cause) in {("FAIL", 1), ("FAIL", 41)}:
+        logger.warning(
+            "dead_number_detected",
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+            unitalk_state=state,
+            cause=cause,
+        )
+
+
+async def _render_card_best_effort(
+    *,
+    card_fetcher: CardDataFetcher,
+    bot: Bot,
+    session: RedisTraineeSession,
+    telegram_id: int,
+    contact_id: int,
+    webapp_url: str,
+) -> None:
+    """Render card after webhook — best-effort, never breaks response."""
+    try:
+        data = await card_fetcher.get_card_data(telegram_id, contact_id)
+        _lang_var.set(data.call_state.lang)
+        await render_card(
+            bot,
+            telegram_id,
+            data,
+            session,
+            webapp_url=webapp_url,
+        )
+    except* ContactNotFoundError:
+        logger.warning(
+            "webhook_contact_not_found",
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+        )
+    except* Exception:
+        logger.exception(
+            "webhook_render_failed",
+            telegram_id=telegram_id,
+            contact_id=contact_id,
+        )
+
+
 async def handle_call_end(
     payload: CallEndPayload,
     *,
@@ -127,58 +200,15 @@ async def handle_call_end(
                 status=payload.call.state,
             )
 
-    # 4.5 Alert on unknown (state, cause) combos
-    if cause is not None and (payload.call.state, cause) not in _KNOWN_COMBOS:
-        logger.error(
-            "unknown_call_combo",
-            state=payload.call.state,
-            cause=cause,
-            contact_id=contact_id,
-        )
+    _check_alerts(payload.call.state, cause, contact_id, telegram_id)
 
-    # 4.6 Alert on NOMONEY — admin needs to top up balance
-    if payload.call.state == "NOMONEY":
-        logger.error(
-            "unitalk_nomoney",
-            contact_id=contact_id,
-            telegram_id=telegram_id,
-        )
-
-    if payload.call.state == "BUSYOUT":
-        logger.warning(
-            "unitalk_busyout",
-            contact_id=contact_id,
-            telegram_id=telegram_id,
-        )
-
-    # 4.7 Alert on dead numbers — bad data in DB
-    if cause is not None and (payload.call.state, cause) in {("FAIL", 1), ("FAIL", 41)}:
-        logger.warning(
-            "dead_number_detected",
-            contact_id=contact_id,
-            telegram_id=telegram_id,
-            unitalk_state=payload.call.state,
-            cause=cause,
-        )
-
-    # 5. Render card immediately (best-effort)
-    try:
-        data = await card_fetcher.get_card_data(telegram_id, contact_id)
-        _lang_var.set(data.call_state.lang)
-        await render_card(
-            bot,
-            telegram_id,
-            data,
-            session,
-            webapp_url=settings.call.webapp_url,
-        )
-    except* ContactNotFoundError:
-        logger.warning(
-            "webhook_contact_not_found",
-            contact_id=contact_id,
-            telegram_id=telegram_id,
-        )
-    except* Exception:
-        logger.exception("webhook_render_failed", telegram_id=telegram_id)
+    await _render_card_best_effort(
+        card_fetcher=card_fetcher,
+        bot=bot,
+        session=session,
+        telegram_id=telegram_id,
+        contact_id=contact_id,
+        webapp_url=settings.call.webapp_url,
+    )
 
     return Response(status_code=200)

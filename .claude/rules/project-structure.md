@@ -169,6 +169,7 @@ call_bot/
       call_end.py              # handle_call_end() — CALL_END business logic (_KNOWN_COMBOS)
       call_answer.py           # handle_call_answer() — CALL_ANSWER: set answered flag, render ✏️
       call_events.py           # publish_call_event() + SSE endpoint GET /api/call-events/{telegram_id}
+      call_start.py            # handle_call_start() — CALL_START: log lifecycle, publish for recorder
       webhook_utils.py         # parse_meta() — shared meta parser for call_end + call_answer
       webapp/
         __init__.py            # Webapp router assembly — prefix /api/webapp

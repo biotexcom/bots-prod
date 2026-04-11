@@ -707,7 +707,7 @@ class TestLifecycleEvents:
         }
         app = _make_app()
         with TestClient(app, raise_server_exceptions=False) as client:
-            with patch("call_bot.api.routes.logger") as mock_logger:
+            with patch("call_bot.api.routes.call_start.logger") as mock_logger:
                 client.post(
                     "/webhook/unitalk",
                     json=payload,
@@ -730,6 +730,29 @@ class TestLifecycleEvents:
                 "from": "10884",
                 "to": ["998901234567"],
                 "secondsFullTime": 5,
+                "secondsTalk": 0,
+                "direction": "OUT",
+            },
+        }
+        app = _make_app()
+        with TestClient(app, raise_server_exceptions=False) as client:
+            resp = client.post(
+                "/webhook/unitalk",
+                json=payload,
+                headers={"X-Webhook-Secret": SECRET},
+            )
+        assert resp.status_code == 200
+
+    def test_call_start_with_meta_returns_200(self) -> None:
+        """CALL_START with valid meta publishes event and returns 200."""
+        payload = {
+            "event": "CALL_START",
+            "call": {
+                "id": 999,
+                "from": "10884",
+                "to": ["998901234567"],
+                "meta": "42:111222",
+                "secondsFullTime": 0,
                 "secondsTalk": 0,
                 "direction": "OUT",
             },

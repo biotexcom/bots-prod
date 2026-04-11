@@ -10,8 +10,7 @@ from redis.asyncio import Redis
 
 from call_bot.api.routes.call_answer import handle_call_answer
 from call_bot.api.routes.call_end import handle_call_end
-from call_bot.api.routes.call_events import publish_call_event
-from call_bot.api.routes.webhook_utils import parse_meta
+from call_bot.api.routes.call_start import handle_call_start
 from call_bot.models.unitalk import CallEndPayload
 from call_bot.repositories.protocols import ContactCallMarker
 from call_bot.repositories.redis_call_state import RedisCallState
@@ -69,24 +68,13 @@ async def handle_webhook(
             redis=redis,
         )
 
-    # Lifecycle events (CALL_START, CALL_TRANSFER, etc.)
-    # Log full payload for observability — no business logic
+    if payload.event == "CALL_START":
+        return await handle_call_start(payload, redis=redis)
+
+    # Other lifecycle events (CALL_TRANSFER, etc.)
     logger.info(
         "webhook_lifecycle",
         webhook_event=payload.event,
         **payload.call.model_dump(by_alias=True),
     )
-
-    # Publish CALL_START for recorder clients
-    if payload.event == "CALL_START" and payload.call.meta:
-        ids = parse_meta(payload.call.meta)
-        if ids:
-            contact_id, telegram_id = ids
-            await publish_call_event(
-                redis,
-                event="CALL_START",
-                contact_id=contact_id,
-                telegram_id=telegram_id,
-            )
-
     return Response(status_code=200)

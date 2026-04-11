@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import httpx
+import stamina
 from elevenlabs.client import AsyncElevenLabs
 
 import config
@@ -16,6 +18,11 @@ def _get_client() -> AsyncElevenLabs:
     return _client
 
 
+@stamina.retry(
+    on=(httpx.ConnectError, httpx.TimeoutException),
+    attempts=3,
+    timeout=60,
+)
 async def transcribe(wav_path: Path) -> str:
     """Transcribe wav file using ElevenLabs Scribe. Returns original text."""
     client = _get_client()
