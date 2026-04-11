@@ -98,13 +98,6 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
             register_redis_hook_globally(dp, storage)
 
-            from libs.dev.seed import run_seed
-
-            try:
-                await run_seed(pool)
-            except Exception:
-                logger.exception("dev_seed_failed")
-
         if settings.debug and settings.call.ngrok_auth_token:
             from call_bot.ngrok_tunnel import start_tunnel
 
