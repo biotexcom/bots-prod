@@ -33,6 +33,9 @@ class CallBotConfig(BaseModel):
     # Mini App URL (webapp served by FastAPI StaticFiles)
     webapp_url: str = ""
 
+    # SSE secret for call event streaming (recorder clients)
+    sse_secret: str = ""
+
 
 class VisaBotConfig(BaseModel):
     """Visa-bot domain settings (env prefix: VISA__)."""
@@ -78,6 +81,10 @@ class Settings(BaseSettings):
     google_service_account_path: str = ""
     sheets_manager_email: str = ""
     sheets_folder_id: str = ""
+    # Google OAuth2 — for creating spreadsheets (service account has quota=0)
+    google_oauth_client_id: str = ""
+    google_oauth_client_secret: str = ""
+    google_oauth_refresh_token: str = ""
 
     # OCR services (AWS Textract + Google Gemini) — shared by all bots
     gemini_api_key: str = ""

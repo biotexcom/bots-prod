@@ -6,9 +6,12 @@ import structlog
 from aiogram import Bot
 from dishka.integrations.fastapi import DishkaRoute, FromDishka
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from redis.asyncio import Redis
 
 from call_bot.api.routes.call_answer import handle_call_answer
 from call_bot.api.routes.call_end import handle_call_end
+from call_bot.api.routes.call_events import publish_call_event
+from call_bot.api.routes.webhook_utils import parse_meta
 from call_bot.models.unitalk import CallEndPayload
 from call_bot.repositories.protocols import ContactCallMarker
 from call_bot.repositories.redis_call_state import RedisCallState
@@ -38,6 +41,7 @@ async def handle_webhook(
     bot: FromDishka[Bot],
     call_marker: FromDishka[ContactCallMarker],
     settings: FromDishka[Settings],
+    redis: FromDishka[Redis],
 ) -> Response:
     """Dispatch Unitalk webhook by event type."""
     logger.info("webhook_received", webhook_event=payload.event)
@@ -50,6 +54,7 @@ async def handle_webhook(
             card_fetcher=card_fetcher,
             bot=bot,
             settings=settings,
+            redis=redis,
         )
 
     if payload.event == "CALL_END":
@@ -61,6 +66,7 @@ async def handle_webhook(
             bot=bot,
             call_marker=call_marker,
             settings=settings,
+            redis=redis,
         )
 
     # Lifecycle events (CALL_START, CALL_TRANSFER, etc.)
@@ -70,4 +76,17 @@ async def handle_webhook(
         webhook_event=payload.event,
         **payload.call.model_dump(by_alias=True),
     )
+
+    # Publish CALL_START for recorder clients
+    if payload.event == "CALL_START" and payload.call.meta:
+        ids = parse_meta(payload.call.meta)
+        if ids:
+            contact_id, telegram_id = ids
+            await publish_call_event(
+                redis,
+                event="CALL_START",
+                contact_id=contact_id,
+                telegram_id=telegram_id,
+            )
+
     return Response(status_code=200)

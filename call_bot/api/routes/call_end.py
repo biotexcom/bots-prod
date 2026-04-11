@@ -5,10 +5,12 @@ from __future__ import annotations
 import asyncpg
 import httpx
 import structlog
-from redis.exceptions import RedisError
 from aiogram import Bot
 from fastapi import Response
+from redis.asyncio import Redis
+from redis.exceptions import RedisError
 
+from call_bot.api.routes.call_events import publish_call_event
 from call_bot.api.routes.webhook_utils import parse_meta
 from call_bot.errors import ContactNotFoundError
 from call_bot.features.trainee.render_card import render_card
@@ -44,6 +46,7 @@ async def handle_call_end(
     bot: Bot,
     call_marker: ContactCallMarker,
     settings: Settings,
+    redis: Redis,
 ) -> Response:
     """Process CALL_END event: store result, mark called, render card."""
     # 2. Guard against null meta/state (Unitalk sends null for some events)
@@ -96,6 +99,15 @@ async def handle_call_end(
         "webhook_result_stored",
         contact_id=contact_id,
         unitalk_state=payload.call.state,
+    )
+
+    await publish_call_event(
+        redis,
+        event="CALL_END",
+        contact_id=contact_id,
+        telegram_id=telegram_id,
+        state=payload.call.state,
+        cause=cause,
     )
 
     # 4.1 Mark contact as called in DB (skip system errors — not contact result)

@@ -168,6 +168,7 @@ call_bot/
       __init__.py              # POST /webhook/unitalk — dispatch by event, _verify_secret, lifecycle logging
       call_end.py              # handle_call_end() — CALL_END business logic (_KNOWN_COMBOS)
       call_answer.py           # handle_call_answer() — CALL_ANSWER: set answered flag, render ✏️
+      call_events.py           # publish_call_event() + SSE endpoint GET /api/call-events/{telegram_id}
       webhook_utils.py         # parse_meta() — shared meta parser for call_end + call_answer
       webapp/
         __init__.py            # Webapp router assembly — prefix /api/webapp
@@ -239,6 +240,14 @@ visa_bot/
         add_girl/                    # Add girl flow (V4a: photo, V4b: duplicate_confirm, blacklist_restore, restore_reason)
           __init__.py                # create_router() — assembles sub-routers
           photo.py                   # callback entry + photo + OCR + create girl + _safe_edit
+unitalk_recorder/                    # Standalone client for trainee machines (not part of main app)
+  recorder.py                        # SSE listener + parecord + main loop
+  transcriber.py                     # ElevenLabs Scribe transcription
+  analyze.py                         # 3-way mapping: transcription × state/cause × disposition
+  config.py                          # Per-machine settings (SERVER_URL, TELEGRAM_ID, SSE_SECRET)
+  install.sh                         # Setup: pip, systemd, config prompts
+  call-recorder.service              # systemd unit file
+  requirements.txt                   # httpx, httpx-sse, elevenlabs
 deployment/call-bot/
   compose.yaml                     # Docker Compose: postgres, bot, api, caddy, watchdog
   Dockerfile                       # Multi-stage Python build (slim-bookworm)
