@@ -58,30 +58,14 @@ Read remaining skills one by one **in the main context** (no subagents). After e
 6. `/progress` — update PROGRESS.md
 ## 4. Pending phases
 ### call_bot
-Completed: Phases 17–81, 77c. See `git log --oneline` + `docs/plans/` + `PROGRESS.md`.
-1. **New endpoint `GET /webapp`** — `call_bot/api/routes/webapp/page.py`. Reads `contact_id` from query params, calls `FormReader.get_form()`, injects JSON into HTML template as `<script id="__DATA__" type="application/json">`. Falls back to plain HTML (no data) on error or missing contact_id
-2. **HTML template** — read `webapp/index.html` once at startup (module-level), replace `<!--__DATA__-->` marker with embedded JSON per request
-3. **Mount order in main.py** — `webapp_page_router` BEFORE `StaticFiles("/webapp")`. Dynamic endpoint catches `/webapp` (with query params), StaticFiles serves `/webapp/css/`, `/webapp/src/`, `/webapp/fonts/`, `/webapp/assets/`
-4. **No auth on page endpoint** — `contact_id` is numeric (not guessable), URL only accessible via bot inline button. Auth stays on `GET /api/webapp/form/{id}` as fallback
-5. **Tests** — test page endpoint: with valid contact_id (HTML contains `__DATA__` script), without contact_id (plain HTML), with invalid contact_id (fallback HTML). Test mount order (static files still serve css/js/fonts)
-Rules to update: `main.md` (mount order), `project-structure.md` (new page.py)
-Specs to update: none (no business logic change)
-#### Phase 82: Instant callback response + batch from Redis
-1. **`callback.answer()` first** — call at the start of every callback handler BEFORE business logic. Removes Telegram "thinking" spinner instantly
-2. **Batch list from Redis** — "К списку" reads batch IDs from `trainee:session:batch` (Redis) instead of re-querying Postgres
-3. **Remove `drop_pending_updates`** — remove from `main.py` after first successful webhook deploy (Phase 77c prerequisite)
-Rules to update: `handlers.md` (callback.answer pattern)
-4. **Add new SIP cause codes to `_KNOWN_COMBOS`** — FAIL/31 (`normal_unspecified`) and FAIL/65 (`reject_unimplemented`) seen in production. Currently trigger `unknown_call_combo` error log. Both parsed as `CallResult.FAIL` correctly — trainees choose disposition manually. Add to known combos to stop error spam. Test numbers: FAIL/65 → +998936594653 (contact 627), +998779641019 (contact 4620); FAIL/31 → +998904412424 (contact 4432)
-#### Phase 82: Audio recorder — collect carrier auto-reply samples
-Goal: record what trainees hear from carrier auto-replies (IVR) + collect state/cause per call to build mapping: "what trainee hears" → "what Unitalk returns".
-1. **Lightweight Python client** — runs on trainee Ubuntu machines (systemd service). Listens to Redis pub/sub for call events
-2. **Recording logic** — CALL_START → start `parecord` (PulseAudio, browser audio capture). CALL_ANSWER → stop recording, delete file (answered = not IVR). CALL_END without ANSWER → stop recording, save wav
-3. **Metadata collection** — save `state` + `cause` from CALL_END event alongside each recording. Filename: `call_{contact_id}_{state}_{cause}_{timestamp}.wav`. Enables mapping: audio → state/cause pair
-4. **Auto-transcription** — two models in parallel for comparison: ElevenLabs Scribe ($0.0037/min, WER 10-25% for Uzbek — FLEURS benchmark) + Google STT uz-UZ ($0.024/min, no published WER). Operators speak Uzbek first, then Russian. Both transcripts saved next to wav. After comparison: if equal quality → keep ElevenLabs (6x cheaper). Cost: ElevenLabs alone $14/mo, both $104/mo. Start with both, compare on 50 recordings, drop the worse one
-5. **Upload to server** — auto-upload recordings + metadata to bots-prod (scp/rsync) for remote analysis
-6. **Bot integration** — publish CALL_START/CALL_ANSWER/CALL_END events (with state/cause) to Redis pub/sub channel
-7. **Deploy** — install script + systemd service on each trainee machine via SSH
-Result: collection of wav + state/cause pairs → build table: "carrier says X" → Unitalk returns (state=Y, cause=Z) → correct disposition button
+Completed: Phases 17–82 (audio recorder), 77c. See `git log --oneline` + `docs/plans/` + `PROGRESS.md`.
+#### Phase 82b: Webhook handler refactoring + transcriber retry
+1. **Extract CALL_START to `call_start.py`** — create `handle_call_start()` by analogy with `call_end.py` and `call_answer.py`. Currently CALL_START is handled inline in `__init__.py` — extract for consistency. `__init__.py` stays as pure dispatcher: `handle_webhook()` routes by `payload.event` → `handle_call_start/answer/end`
+2. **Split `call_end.py` (complexity C(13))** — extract `_check_alerts(state, cause, contact_id, telegram_id)` function for NOMONEY/BUSYOUT/dead/unknown combo alerts. Extract render block. Target: each function A-B complexity. Skills to read: `python-design-patterns` (SRP), `python-layered-architecture` (handler responsibilities), `error-handling-patterns` (try/except scope)
+3. **Add `@stamina.retry` to `transcriber.transcribe()`** — retry on `(httpx.ConnectError, httpx.TimeoutException)`, 3 attempts, timeout=60s. Exponential backoff with jitter (~1s, ~2s, ~4s). Not on `_get_client()` — it's just object creation, no I/O
+Rules to update: `project-structure.md` (add `call_start.py`)
+#### Phase 83: Add new SIP cause codes + disposition rework
+1. **Add new SIP cause codes to `_KNOWN_COMBOS`** — FAIL/31 (`normal_unspecified`) and FAIL/65 (`reject_unimplemented`) seen in production. Currently trigger `unknown_call_combo` error log. Both parsed as `CallResult.FAIL` correctly — trainees choose disposition manually. Add to known combos to stop error spam. Test numbers: FAIL/65 → +998936594653 (contact 627), +998779641019 (contact 4620); FAIL/31 → +998904412424 (contact 4432)
 #### Phase 82: Rework disposition buttons — merge dead numbers + add hints
 Two problems: (1) 2 buttons for dead numbers (`🚫 Номер не существует` + `❌ Неправильный номер`) — trainees confused, both go to trash. (2) Trainees don't know which button to press — buttons have short labels without context of what they heard from the carrier.
 **Part A: Merge dead-number buttons**
