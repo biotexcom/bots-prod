@@ -113,6 +113,8 @@ async def handle_event(event_data: dict, recorder: Recorder) -> None:
     elif event_type == "CALL_END":
         if not recorder.is_recording:
             return
+        # Wait for carrier auto-reply to finish playing
+        await asyncio.sleep(3)
         wav_path = recorder.stop()
         if wav_path and wav_path.exists():
             state = event_data.get("state", "UNKNOWN")

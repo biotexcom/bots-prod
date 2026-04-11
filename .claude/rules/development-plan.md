@@ -64,8 +64,11 @@ Completed: Phases 17–82 (audio recorder), 77c. See `git log --oneline` + `docs
 2. **Split `call_end.py` (complexity C(13))** — extract `_check_alerts(state, cause, contact_id, telegram_id)` function for NOMONEY/BUSYOUT/dead/unknown combo alerts. Extract render block. Target: each function A-B complexity. Skills to read: `python-design-patterns` (SRP), `python-layered-architecture` (handler responsibilities), `error-handling-patterns` (try/except scope)
 3. **Add `@stamina.retry` to `transcriber.transcribe()`** — retry on `(httpx.ConnectError, httpx.TimeoutException)`, 3 attempts, timeout=60s. Exponential backoff with jitter (~1s, ~2s, ~4s). Not on `_get_client()` — it's just object creation, no I/O
 Rules to update: `project-structure.md` (add `call_start.py`)
-#### Phase 83: Add new SIP cause codes + disposition rework
-1. **Add new SIP cause codes to `_KNOWN_COMBOS`** — FAIL/31 (`normal_unspecified`) and FAIL/65 (`reject_unimplemented`) seen in production. Currently trigger `unknown_call_combo` error log. Both parsed as `CallResult.FAIL` correctly — trainees choose disposition manually. Add to known combos to stop error spam. Test numbers: FAIL/65 → +998936594653 (contact 627), +998779641019 (contact 4620); FAIL/31 → +998904412424 (contact 4432)
+#### Phase 83: Add new SIP cause codes + auto-trash
+1. **Add new SIP cause codes to `_KNOWN_COMBOS`** — FAIL/31 (`normal_unspecified`) and FAIL/65 (`reject_unimplemented`) seen in production. Currently trigger `unknown_call_combo` error log. Add to known combos to stop error spam
+2. **FAIL/65 → auto-trash without disposition** — network rejected, unreachable via Unitalk. Card text: "🚫 Номер заблокирован оператором" / "🚫 Raqam bloklangan". Auto `move_to_trash(contact_id, trash_reason="blocked_by_carrier")` in webhook handler (same pattern as WRONG_PHONE in `call_service.py`). No disposition buttons shown
+3. **FAIL/31, FAIL/41 → show retry card** — temporary/unspecified errors. Card text: "⚠️ Ошибка сети, попробуйте позже" / "⚠️ Tarmoq xatosi". Show 📞 Call button to retry. No auto-trash
+4. **FAIL/1 → already handled** — `call_service.py` moves to trash as `dead_number` on WRONG_PHONE error
 #### Phase 82: Rework disposition buttons — merge dead numbers + add hints
 Two problems: (1) 2 buttons for dead numbers (`🚫 Номер не существует` + `❌ Неправильный номер`) — trainees confused, both go to trash. (2) Trainees don't know which button to press — buttons have short labels without context of what they heard from the carrier.
 **Part A: Merge dead-number buttons**
