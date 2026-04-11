@@ -1,4 +1,100 @@
 
+## Phase 82: Audio Recorder — Redis Pub/Sub + SSE + Recorder Client (0d423b4)
+**Date:** 2026-04-11
+**Goal:** Record carrier auto-replies on trainee machines to build 3-way mapping (transcription × state/cause × disposition). Server publishes call events via Redis pub/sub, SSE endpoint streams them to external clients, standalone recorder captures Chrome audio.
+### Created Files
+| File | Purpose |
+|------|---------|
+| `call_bot/api/routes/call_events.py` | `publish_call_event()` — fire-and-forget Redis pub/sub publish for CALL_START/CALL_ANSWER/CALL_END. `_event_stream()` — async generator subscribing to `call_events:{telegram_id}` channel, yields SSE events + 30s heartbeat. `stream_call_events()` — GET `/api/call-events/{telegram_id}` with HMAC auth via `X-SSE-Secret` header |
+| `tests/call_bot/api/test_call_event_publish.py` | 4 tests: pub/sub publish for CALL_END (with state/cause), CALL_START (without), CALL_ANSWER, error swallowing on Redis failure |
+| `tests/call_bot/api/test_call_events.py` | 4 tests: SSE auth rejects missing/wrong/empty secret, rejects when sse_secret unconfigured (empty default guard) |
+| `unitalk_recorder/recorder.py` | Standalone SSE client + `parecord` subprocess manager. `Recorder` class with start/stop/discard/timeout. `handle_event()` dispatches CALL_START→record, CALL_ANSWER→discard, CALL_END→transcribe+save. Auto-reconnect on connection loss |
+| `unitalk_recorder/transcriber.py` | ElevenLabs Scribe API wrapper — `transcribe(wav_path)` returns original language text |
+| `unitalk_recorder/analyze.py` | 3-way mapping analysis — loads JSON recordings, fetches dispositions from Postgres via asyncpg, groups by (state, cause), counts transcription frequencies, outputs mapping table |
+| `unitalk_recorder/config.py` | Per-machine settings: SERVER_URL, SSE_SECRET, TELEGRAM_ID, ELEVENLABS_API_KEY, RECORDINGS_DIR |
+| `unitalk_recorder/install.sh` | Setup script: installs parecord + pip deps, prompts for config values, installs systemd service |
+| `unitalk_recorder/call-recorder.service` | systemd unit with `Restart=on-failure`, template instance `call-recorder@username` |
+| `unitalk_recorder/requirements.txt` | httpx, httpx-sse, elevenlabs |
+| `docs/plans/2026-04-11-phase82-audio-recorder-design.md` | Design spec: architecture (SSE bridge), data flow, storage, analysis approach |
+| `docs/plans/2026-04-11-phase82-audio-recorder-plan.md` | Implementation plan: 9 tasks with TDD steps |
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `call_bot/api/routes/__init__.py` | Added `FromDishka[Redis]` to `handle_webhook`, passes `redis=redis` to `handle_call_end` and `handle_call_answer`. For CALL_START lifecycle events with valid meta: parses meta via `parse_meta()`, publishes `publish_call_event(redis, event="CALL_START", ...)` |
+| `call_bot/api/routes/call_end.py` | Added `redis: Redis` param to `handle_call_end()`. After `set_result()` succeeds: `publish_call_event(redis, event="CALL_END", state=..., cause=...)` |
+| `call_bot/api/routes/call_answer.py` | Added `redis: Redis` param to `handle_call_answer()`. After `set_answered()` succeeds: `publish_call_event(redis, event="CALL_ANSWER", ...)` |
+| `libs/config.py` | Added `sse_secret: str = ""` to `CallBotConfig` |
+| `main.py` | Import + include `call_events_router` after `unitalk_router` |
+| `.env.example` | Added `CALL__SSE_SECRET` |
+| `.github/workflows/deploy.yml` | Added `CALL__SSE_SECRET=${{ secrets.CALL__SSE_SECRET }}` to .env heredoc |
+| `.claude/rules/project-structure.md` | Added `call_events.py` to webhook routes, added `unitalk_recorder/` section |
+| `tests/call_bot/api/test_unitalk.py` | Added `FakeRedis` import, added `redis()` provider method to `_MockProvider` returning `FakeRedis(decode_responses=True)` at APP scope — existing webhook tests now satisfy `FromDishka[Redis]` dependency |
+### How It Works
+1. Unitalk sends webhook (CALL_START/CALL_ANSWER/CALL_END) → FastAPI handler processes normally (RedisCallState, render card)
+2. After processing, handler calls `publish_call_event()` → `redis.publish("call_events:{telegram_id}", json)` — fire-and-forget, failure logged but doesn't break webhook
+3. SSE endpoint `GET /api/call-events/{telegram_id}` subscribes to Redis pub/sub channel, streams events to connected clients with 30s keepalive heartbeat
+4. Recorder client on trainee machine connects to SSE via HTTPS, receives events in real-time
+5. CALL_START → `parecord` starts recording Chrome audio output (monitor sink, 16kHz mono)
+6. CALL_ANSWER → stop recording, delete wav (contact answered — not IVR)
+7. CALL_END without ANSWER → stop recording → ElevenLabs Scribe transcription → save JSON metadata (contact_id, state, cause, transcription) → delete wav
+8. `analyze.py` reads all JSON files, groups by (state, cause), fetches dispositions from Postgres, outputs 3-way mapping table
+### Bugs Found and Fixed
+- **Auth bypass with empty secret:** `hmac.compare_digest("", "")` returns `True`. If `CALL__SSE_SECRET` not set (default `""`), SSE endpoint was completely open. Fixed: guard `if not expected: raise 403` before compare
+- **CancelledError swallowed:** `_event_stream` caught `CancelledError` without re-raising — violated async rule 8. Fixed: added `raise` after logging
+- **Subscribe outside try:** `pubsub.subscribe()` was before `try` block — failure leaked pubsub connection. Fixed: moved inside try
+- **Publish warning missing traceback:** `logger.warning()` without `exc_info=True` — lost tracebacks. Fixed: added `exc_info=True`
+- **Finally block could raise:** Redis cleanup in `finally` could itself fail if Redis is down, hiding original error. Fixed: wrapped in try/except
+### Key Decisions
+- SSE over polling/WebSocket: real-time delivery (<100ms), works through NAT/firewalls, built-in reconnect
+- Redis pub/sub over Streams: fire-and-forget acceptable, no persistence needed, zero storage overhead
+- Standalone `unitalk_recorder/` (not part of main app): runs on trainee machines with own dependencies, deployed via SSH+systemd
+- Delete wav after transcription, keep only JSON (~30 KB/day/machine vs 240 MB/day)
+- Only original language transcription (no translation) — operators speak Uzbek/Russian
+### Test Results
+- 1391 tests pass, 0 failures
+- 8 new tests (4 pub/sub publish, 4 SSE auth)
+- Manual mutation score: 7/8 (87.5%) — 1 survived mutation is defensive broadening (acceptable)
+
+## Phase 82: Instant Callback Response + Background Render (b83dc94)
+**Date:** 2026-04-10
+**Goal:** Make inline buttons feel instant by auto-answering callbacks via `CallbackAnswerMiddleware`, rendering cards/batches as fire-and-forget background tasks, and parallelizing I/O in `on_understood`.
+### Created Files
+| File | Purpose |
+|------|---------|
+| `tests/call_bot/features/trainee/test_callback_answer_middleware.py` | 2 tests: middleware registered in `dp.callback_query`, ordered before `ThrottleMiddleware` |
+| `tests/call_bot/features/trainee/test_background_render.py` | 5 tests: `fire_and_forget_render` tracking in `_pending` set, descriptive task names, exception logging without crash; same for batch variant |
+| `docs/plans/2026-04-10-phase82-instant-callback.md` | Implementation plan (9 tasks) |
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `main.py` | Added `CallbackAnswerMiddleware(pre=True)` to `create_dp()` before `ThrottleMiddleware` — auto-answers all callback queries instantly |
+| `call_bot/features/trainee/handlers/card.py` | Added `@flags.callback_answer(pre=False)` + `CallbackAnswer` param to `on_contact`, `on_call`, `on_refresh`. Replaced `await callback.answer(text)` → `callback_answer.text = text`. Replaced `await render_card()` → `fire_and_forget_render()` |
+| `call_bot/features/trainee/handlers/batch.py` | `on_understood`: parallelized `edit_reply_markup` + `load_batch` via `asyncio.TaskGroup` with `_safe_remove_keyboard` wrapper (`contextlib.suppress(TelegramAPIError)`). `on_back`: replaced `await render_batch_list()` → `fire_and_forget_batch_render()`. `on_new_batch`/`on_refresh_batch`: added `@flags.callback_answer(pre=False)` + `CallbackAnswer`. Removed bare `callback.answer()` from `on_understood`/`on_back` (middleware handles) |
+| `call_bot/features/trainee/handlers/disposition.py` | Added `@flags.callback_answer(pre=False)` + `CallbackAnswer`. Fixed `except ContactNotFoundError` → `except* ContactNotFoundError` (bug: `get_card_data()` uses TaskGroup → wraps in ExceptionGroup). Replaced `await render_card()` → `fire_and_forget_render()` |
+| `call_bot/features/trainee/handlers/onboarding.py` | Removed bare `await callback.answer()` from `on_next_step` (middleware handles) |
+| `call_bot/features/trainee/render_card.py` | Added `_pending_renders: set[Task]`, `_on_render_done()` callback (logs with `exc_info=`), `fire_and_forget_render()`, `drain_pending_renders()` |
+| `call_bot/features/trainee/render_batch.py` | Added `_pending_batch_renders: set[Task]`, `_on_batch_render_done()`, `fire_and_forget_batch_render()`, `drain_pending_batch_renders()` |
+| `tests/mock_server/client.py` | `click_button()` now calls `drain_pending_renders()` + `drain_pending_batch_renders()` after `feed_update` — ensures background renders complete before test assertions |
+| `.claude/rules/handlers.md` | Added rules 12 (callback answer pattern) and 13 (background render pattern) |
+| `.claude/rules/middleware.md` | Added rule 15 documenting `CallbackAnswerMiddleware` |
+| `.claude/rules/main.md` | Added step 6 documenting `CallbackAnswerMiddleware` registration in boot order |
+### How It Works
+1. `CallbackAnswerMiddleware(pre=True)` registered in `create_dp()` — answers ALL callback queries before handler runs (removes Telegram "thinking" spinner)
+2. Handlers with dynamic text (error popups, status messages) use `@flags.callback_answer(pre=False)` — middleware defers answer until handler sets `callback_answer.text`
+3. `fire_and_forget_render()` creates `asyncio.Task` for `render_card()`, tracked in `_pending_renders` set with `add_done_callback` for cleanup + error logging via `exc_info=`
+4. `on_understood` runs `edit_reply_markup` + `load_batch` in parallel via `asyncio.TaskGroup` — saves ~100ms (Telegram API + Postgres overlap)
+5. `_safe_remove_keyboard` wraps `edit_reply_markup` with `suppress(TelegramAPIError)` — keyboard removal is cosmetic, must not cancel `load_batch` in TaskGroup
+### Bugs Found and Fixed
+- `disposition.py` used `except ContactNotFoundError` but `get_card_data()` internally uses `TaskGroup` → exception wrapped in `ExceptionGroup` → bare `except` never caught it. Fixed to `except* ContactNotFoundError`
+### Key Decisions
+- `on_understood` keeps `await` render (not fire-and-forget) because it uses `send_message` and needs `msg_id` back for Redis
+- `on_new_batch`/`on_refresh_batch` keep `await render_batch_list()` — sequential state flow requires completion before handler returns
+- `sheets_reporter.report()` stays awaited in `on_disposition` — may raise `NoEmailError` which sets `callback_answer.text`
+### Test Results
+- 1383 tests pass, 0 failures
+- 7 new tests (2 middleware registration, 5 background render lifecycle)
+- Manual mutation score: 8/10 (80%) — 2 survived mutations are defensive patterns (error logging, error suppression)
+
 ## Phase 81: Webapp Data Embedding — Dynamic HTML Endpoint (71d11d2)
 **Date:** 2026-04-10
 **Goal:** Eliminate 100-300ms API round-trip by embedding form data as JSON in the HTML response. Server renders `webapp/index.html` with `<script id="__DATA__">` containing contact data — JS uses it instantly instead of fetching via separate API call.
