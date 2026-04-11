@@ -104,7 +104,7 @@ async def handle_event(event_data: dict, recorder: Recorder) -> None:
     contact_id = event_data.get("contact_id", 0)
     telegram_id = event_data.get("telegram_id", 0)
 
-    if event_type == "CALL_START":
+    if event_type == "CALL_NEW":
         recorder.start(contact_id, telegram_id)
 
     elif event_type == "CALL_ANSWER":

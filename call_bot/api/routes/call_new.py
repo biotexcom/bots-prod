@@ -1,4 +1,4 @@
-"""Unitalk CALL_START webhook handler — call initiated."""
+"""Unitalk CALL_NEW webhook handler — call initiated."""
 
 from __future__ import annotations
 
@@ -13,12 +13,12 @@ from call_bot.models.unitalk import CallEndPayload
 logger = structlog.get_logger(__name__)
 
 
-async def handle_call_start(
+async def handle_call_new(
     payload: CallEndPayload,
     *,
     redis: Redis,
 ) -> Response:
-    """Process CALL_START event: log lifecycle, publish for recorder."""
+    """Process CALL_NEW event: log lifecycle, publish for recorder."""
     logger.info(
         "webhook_lifecycle",
         webhook_event=payload.event,
@@ -31,7 +31,7 @@ async def handle_call_start(
             contact_id, telegram_id = ids
             await publish_call_event(
                 redis,
-                event="CALL_START",
+                event="CALL_NEW",
                 contact_id=contact_id,
                 telegram_id=telegram_id,
             )

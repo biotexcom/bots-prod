@@ -3,11 +3,10 @@
 - Python 3.13+, uv, Docker (for Postgres + Redis)
 - ngrok account with static domain (for Telegram + Unitalk webhooks)
 ## Running locally
-1. Start infrastructure: `docker compose -f deployment/call-bot/compose.yaml up -d postgres redis`
-2. Set `ENV=test` in PyCharm run config or shell
-3. Run: `ENV=test uvicorn main:create_app --factory --port 8080 --reload`
-4. In another terminal: `ngrok http 8080 --domain=your-static-domain.ngrok-free.dev`
-5. Bot receives Telegram updates via webhook through ngrok
+1. Run: `ENV=test uvicorn main:create_app --factory --port 8080 --reload`
+2. Lifespan auto-starts ngrok tunnel (reads `CALL__NGROK_AUTH_TOKEN` + `CALL__NGROK_DOMAIN` from `.env.test`)
+3. Bot receives Telegram updates via webhook through ngrok
+- Note: Postgres + Redis must be running. If not: `sudo systemctl start postgresql redis-server`
 ## Environment
 - `.env.test` has `DEBUG=True`, local Postgres (`bots_dev`), local Redis (`localhost:6379/1`)
 - ngrok config: `CALL__NGROK_AUTH_TOKEN` and `CALL__NGROK_DOMAIN` in `.env.test`
@@ -19,3 +18,10 @@
 - Telegram: `https://{ngrok-domain}/webhook/telegram`
 - Unitalk: `https://{ngrok-domain}/webhook/unitalk`
 - Mini App: `https://{ngrok-domain}/webapp`
+## Audio recorder (unitalk_recorder/)
+1. Install deps once: `cd unitalk_recorder && pip install -r requirements.txt`
+2. Edit `unitalk_recorder/.env.dev` — set `TELEGRAM_ID` to your Telegram ID
+3. Start (while bot is running): `cd unitalk_recorder && python recorder.py`
+4. Test: click "Call" in Telegram → recorder captures audio → saves JSON to `~/recordings/`
+- Config reads `.env.dev` first (dev), then `.env` (prod). No manual env vars needed
+- `parecord` required: `sudo apt install pulseaudio-utils`

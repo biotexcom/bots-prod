@@ -668,10 +668,10 @@ class TestMarkCalled:
 
 
 class TestLifecycleEvents:
-    def test_call_start_returns_200(self) -> None:
+    def test_call_new_returns_200(self) -> None:
         cs = AsyncMock()
         payload = {
-            "event": "CALL_START",
+            "event": "CALL_NEW",
             "call": {
                 "id": 999,
                 "from": "10884",
@@ -691,10 +691,10 @@ class TestLifecycleEvents:
         assert resp.status_code == 200
         cs.set_result.assert_not_awaited()
 
-    def test_call_start_extra_fields_logged(self) -> None:
-        """Extra fields from CALL_START payload are preserved (extra='allow')."""
+    def test_call_new_extra_fields_logged(self) -> None:
+        """Extra fields from CALL_NEW payload are preserved (extra='allow')."""
         payload = {
-            "event": "CALL_START",
+            "event": "CALL_NEW",
             "call": {
                 "id": 999,
                 "from": "10884",
@@ -707,7 +707,7 @@ class TestLifecycleEvents:
         }
         app = _make_app()
         with TestClient(app, raise_server_exceptions=False) as client:
-            with patch("call_bot.api.routes.call_start.logger") as mock_logger:
+            with patch("call_bot.api.routes.call_new.logger") as mock_logger:
                 client.post(
                     "/webhook/unitalk",
                     json=payload,
@@ -719,7 +719,7 @@ class TestLifecycleEvents:
                 if c.args[0] == "webhook_lifecycle"
             ]
             assert len(lifecycle_calls) == 1
-            assert lifecycle_calls[0].kwargs.get("webhook_event") == "CALL_START"
+            assert lifecycle_calls[0].kwargs.get("webhook_event") == "CALL_NEW"
             assert lifecycle_calls[0].kwargs.get("customField") == "value"
 
     def test_call_transfer_returns_200(self) -> None:
@@ -743,10 +743,10 @@ class TestLifecycleEvents:
             )
         assert resp.status_code == 200
 
-    def test_call_start_with_meta_returns_200(self) -> None:
-        """CALL_START with valid meta publishes event and returns 200."""
+    def test_call_new_with_meta_returns_200(self) -> None:
+        """CALL_NEW with valid meta publishes event and returns 200."""
         payload = {
-            "event": "CALL_START",
+            "event": "CALL_NEW",
             "call": {
                 "id": 999,
                 "from": "10884",

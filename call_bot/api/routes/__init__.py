@@ -10,7 +10,7 @@ from redis.asyncio import Redis
 
 from call_bot.api.routes.call_answer import handle_call_answer
 from call_bot.api.routes.call_end import handle_call_end
-from call_bot.api.routes.call_start import handle_call_start
+from call_bot.api.routes.call_new import handle_call_new
 from call_bot.models.unitalk import CallEndPayload
 from call_bot.repositories.protocols import ContactCallMarker
 from call_bot.repositories.redis_call_state import RedisCallState
@@ -68,8 +68,8 @@ async def handle_webhook(
             redis=redis,
         )
 
-    if payload.event in {"CALL_START", "CALL_NEW"}:
-        return await handle_call_start(payload, redis=redis)
+    if payload.event == "CALL_NEW":
+        return await handle_call_new(payload, redis=redis)
 
     # Other lifecycle events (CALL_TRANSFER, etc.)
     logger.info(

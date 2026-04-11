@@ -34,6 +34,7 @@ contact-funnel: бизнес-правила **после** `called` — disposit
 
 ## ✏️ Изменить — кнопка редактирования (Mini App)
 Появляется когда `call_state.answered=True`. Скрыта пока disposition кнопки показаны, снова видна после выбора. Во всех ANSWER disposition состояниях: рядом с 📞 (retryable) или одна (non-retryable).
+**Скрыта для trash-диспозиций** (`rejected`, `wrong_gender`, `not_exists`, `wrong_number`) — контакт уже в `contacts_trash`, форма вернёт 404.
 
 ## Кнопки после дозвона (ANSWER, seconds_talk > 0) — 6 штук
 
@@ -156,6 +157,13 @@ contact-funnel: бизнес-правила **после** `called` — disposit
 | — (BUSYOUT) | ⚠️ Все линии заняты | ⚠️ Barcha liniyalar band | — | без изменений | — | — |
 
 streak >= 5 → автоархив (`archived`), возврат через 60 дней.
+
+---
+
+## Redis call state — жизненный цикл
+`trainee:call:{telegram_id}` — hash, где каждый `contact_id` → JSON с результатом звонка (result, disposition, seconds_talk, cause, lang).
+**Сброс при новом батче:** `call_state.reset(telegram_id)` вызывается в `on_new_batch` **перед** загрузкой нового батча. Удаляет ВСЕ записи — новый батч начинает с чистого состояния. Без сброса — старые диспозиции от предыдущих батчей показываются на повторно назначенных контактах.
+**Trash-контакты в текущем батче:** после trash-диспозиции контакт удаляется из `contacts`, но ID остаётся в батч-листе Redis (`trainee:session:batch`) до конца батча. Нажатие на такой контакт → попап "Контакт не найден" (автоисчезающий). При загрузке нового батча — trash-контакты не попадают (`assign_batch` читает только из `contacts`).
 
 ---
 

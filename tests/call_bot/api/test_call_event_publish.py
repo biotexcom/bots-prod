@@ -52,19 +52,19 @@ async def test_publish_call_end_event(fake_redis: FakeRedis) -> None:
 
 
 async def test_publish_call_start_event(fake_redis: FakeRedis) -> None:
-    """CALL_START event published without state/cause."""
+    """CALL_NEW event published without state/cause."""
     pubsub = fake_redis.pubsub()
     await pubsub.subscribe(f"{CHANNEL_PREFIX}:111222")
 
     await publish_call_event(
         fake_redis,
-        event="CALL_START",
+        event="CALL_NEW",
         contact_id=42,
         telegram_id=111222,
     )
 
     data = await _get_published_message(pubsub)
-    assert data["event"] == "CALL_START"
+    assert data["event"] == "CALL_NEW"
     assert "state" not in data
     assert "cause" not in data
 

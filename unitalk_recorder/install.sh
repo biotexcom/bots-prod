@@ -1,7 +1,27 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "=== Unitalk Call Recorder — Install ==="
+# Usage: bash install.sh <telegram_id>
+# Example: bash install.sh 123456789
+
+if [ $# -lt 1 ]; then
+    echo "Usage: bash install.sh <telegram_id>"
+    exit 1
+fi
+
+TELEGRAM_ID="$1"
+
+echo "=== Unitalk Call Recorder — Install (telegram_id=${TELEGRAM_ID}) ==="
+
+# Write .env
+cat > .env <<EOF
+SERVER_URL=https://bots-prod.duckdns.org
+SSE_SECRET=Mm7S_dZ6haFkgPBJ36fF9P9TaBEoZe9duvH4NJdakjA
+TELEGRAM_ID=${TELEGRAM_ID}
+ELEVENLABS_API_KEY=sk_d6983781f6e46ef6597bbd20b058aa9e1094b2fd98c2ef65
+RECORDINGS_DIR=~/recordings
+EOF
+echo "Wrote .env"
 
 # Check parecord
 if ! command -v parecord &>/dev/null; then
@@ -12,18 +32,6 @@ fi
 # Install Python dependencies
 echo "Installing Python dependencies..."
 pip3 install --user -r requirements.txt
-
-# Configure
-read -rp "Enter trainee TELEGRAM_ID: " TID
-read -rp "Enter server URL (e.g. https://bots-prod.duckdns.org): " SURL
-read -rp "Enter SSE secret token: " SSECRET
-read -rp "Enter ElevenLabs API key: " EKEY
-
-# Update config.py
-sed -i "s|TELEGRAM_ID = 0|TELEGRAM_ID = ${TID}|" config.py
-sed -i "s|SERVER_URL = \".*\"|SERVER_URL = \"${SURL}\"|" config.py
-sed -i "s|SSE_SECRET = \".*\"|SSE_SECRET = \"${SSECRET}\"|" config.py
-sed -i "s|ELEVENLABS_API_KEY = \".*\"|ELEVENLABS_API_KEY = \"${EKEY}\"|" config.py
 
 # Create recordings dir
 mkdir -p ~/recordings

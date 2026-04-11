@@ -11,6 +11,8 @@ import gspread.exceptions
 import requests.exceptions
 import stamina
 import structlog
+from google.auth.transport.requests import Request
+from google.oauth2.credentials import Credentials
 from gspread.utils import ValueInputOption
 
 logger = structlog.get_logger(__name__)
@@ -28,12 +30,37 @@ _RETRY_ON = (
 
 
 class GoogleSheetsClient:
-    """Async wrapper over sync gspread. APP scope — one instance shared."""
+    """Async wrapper over sync gspread. APP scope — one instance shared.
 
-    __slots__ = ("_gc", "_spreadsheets")
+    Uses two gspread clients:
+    - ``_gc`` (service account) — for all read/write operations
+    - ``_gc_oauth`` (OAuth2 user) — only for ``create_spreadsheet()``
+      because service accounts have Drive quota=0 since 2024
+    """
 
-    def __init__(self, service_account_path: str) -> None:
+    __slots__ = ("_gc", "_gc_oauth", "_spreadsheets")
+
+    def __init__(
+        self,
+        service_account_path: str,
+        *,
+        oauth_client_id: str = "",
+        oauth_client_secret: str = "",
+        oauth_refresh_token: str = "",
+    ) -> None:
         self._gc = gspread.service_account(filename=service_account_path)
+        self._gc_oauth: gspread.Client | None = None
+        if oauth_client_id and oauth_client_secret and oauth_refresh_token:
+            creds = Credentials(
+                token=None,
+                refresh_token=oauth_refresh_token,
+                client_id=oauth_client_id,
+                client_secret=oauth_client_secret,
+                token_uri="https://oauth2.googleapis.com/token",
+            )
+            creds.refresh(Request())
+            self._gc_oauth = gspread.authorize(creds)
+            logger.info("google_sheets_oauth_initialized")
         self._spreadsheets: dict[str, gspread.Spreadsheet] = {}
         logger.info("google_sheets_client_initialized")
 
@@ -64,11 +91,16 @@ class GoogleSheetsClient:
         title: str,
         folder_id: str = "",
     ) -> str:
-        """Create new spreadsheet, return spreadsheet_id."""
+        """Create new spreadsheet, return spreadsheet_id.
+
+        Uses OAuth2 client (user quota) when available,
+        falls back to service account.
+        """
+        gc = self._gc_oauth or self._gc
         kwargs: dict[str, str] = {}
         if folder_id:
             kwargs["folder_id"] = folder_id
-        sh = await asyncio.to_thread(self._gc.create, title, **kwargs)
+        sh = await asyncio.to_thread(gc.create, title, **kwargs)
         logger.info("spreadsheet_created", spreadsheet_id=sh.id, title=title)
         return sh.id
 
