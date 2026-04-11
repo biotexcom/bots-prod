@@ -68,7 +68,7 @@ async def handle_webhook(
             redis=redis,
         )
 
-    if payload.event == "CALL_START":
+    if payload.event in {"CALL_START", "CALL_NEW"}:
         return await handle_call_start(payload, redis=redis)
 
     # Other lifecycle events (CALL_TRANSFER, etc.)

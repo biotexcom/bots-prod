@@ -25,9 +25,10 @@ Single endpoint `POST /webhook/unitalk`, dispatch by `payload.event` in `call_bo
 | Event | When | Handler |
 |-------|------|---------|
 | `CALL_END` | Call finished | `call_end.py` — store result, mark called, render card |
-| `CALL_START` | Call initiated | Logging only (`webhook_lifecycle` event) |
+| `CALL_NEW` | Call initiated (Unitalk calls contact) | `call_start.py` — log lifecycle, publish for recorder |
+| `CALL_START` | Alias for CALL_NEW (docs say CALL_START, real webhook sends CALL_NEW) | Same as CALL_NEW |
 | `CALL_TRANSFER` | Call transferred | Logging only |
-| `CALL_ANSWER` | Call answered | Logging only |
+| `CALL_ANSWER` | Call answered | `call_answer.py` — set answered flag, render edit button |
 ## Call states in `api/history/get`
 Tested 2026-03-08 with real API calls:
 

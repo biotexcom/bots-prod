@@ -2,7 +2,6 @@
 
 import asyncio
 import json
-import signal
 import subprocess
 import time
 from datetime import datetime, timezone
@@ -198,22 +197,10 @@ async def _run() -> None:
 
 def main() -> None:
     """Entry point with graceful shutdown."""
-    loop = asyncio.new_event_loop()
-
-    def _shutdown(sig: int, _frame) -> None:
-        print(f"\n[EXIT] Signal {sig}, shutting down...")
-        loop.stop()
-
-    signal.signal(signal.SIGTERM, _shutdown)
-    signal.signal(signal.SIGINT, _shutdown)
-
     try:
-        loop.run_until_complete(_run())
+        asyncio.run(_run())
     except KeyboardInterrupt:
-        pass
-    finally:
-        loop.close()
-        print("[EXIT] Done")
+        print("\n[EXIT] Done")
 
 
 if __name__ == "__main__":
