@@ -2,21 +2,17 @@
 
 from __future__ import annotations
 
+import asyncio
 from copy import replace
 
 import structlog
-from aiogram import F, Router, flags
+from aiogram import F, Router
 from aiogram.types import CallbackQuery
-from aiogram.utils.callback_answer import CallbackAnswer
 from dishka.integrations.aiogram import FromDishka, inject
 
 from call_bot.errors import ContactNotFoundError, NoEmailError
 from call_bot.features.trainee.callbacks import TraineeAction
 from call_bot.features.trainee.render_card import fire_and_forget_render
-from call_bot.features.trainee.templates import (
-    ContactCardTemplates,
-    DispositionTemplates,
-)
 from call_bot.models.contact_phone import primary_phone
 from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.protocols import (
@@ -29,18 +25,36 @@ from libs.config import Settings
 
 logger = structlog.get_logger(__name__)
 
+_pending_reports: set[asyncio.Task[None]] = set()
+
+
+def _on_report_done(task: asyncio.Task[None]) -> None:
+    """Remove task from pending set and log errors."""
+    _pending_reports.discard(task)
+    if task.cancelled():
+        return
+    exc = task.exception()
+    if exc is None:
+        return
+    if isinstance(exc, NoEmailError):
+        logger.error("sheets_no_email", task_name=task.get_name())
+    else:
+        logger.error(
+            "background_report_failed",
+            task_name=task.get_name(),
+            exc_info=exc,
+        )
+
 
 def create_disposition_router() -> Router:
     """Create disposition handler router."""
     router = Router(name="trainee_disposition")
 
     @router.callback_query(TraineeAction.filter(F.action == "disposition"))
-    @flags.callback_answer(pre=False)
     @inject
     async def on_disposition(
         callback: CallbackQuery,
         callback_data: TraineeAction,
-        callback_answer: CallbackAnswer,
         disposition_service: FromDishka[DispositionApplier],
         sheets_reporter: FromDishka[DispositionReporter],
         card_fetcher: FromDishka[CardDataFetcher],
@@ -62,7 +76,6 @@ def create_disposition_router() -> Router:
         except* ContactNotFoundError:
             _not_found = True
         if _not_found:
-            callback_answer.text = ContactCardTemplates.contact_not_found()
             return
 
         state = data.call_state
@@ -76,13 +89,6 @@ def create_disposition_router() -> Router:
             cause=state.cause,
         )
 
-        logger.info(
-            "disposition_selected",
-            contact_id=contact_id,
-            telegram_id=telegram_id,
-            disposition=disposition,
-        )
-
         bot = callback.bot
 
         async def _notify(text: str) -> None:
@@ -90,18 +96,19 @@ def create_disposition_router() -> Router:
             msg = await bot.send_message(telegram_id, text)
             schedule_delete(bot, telegram_id, [msg.message_id], delay=3.0)
 
-        try:
-            await sheets_reporter.report(
+        task = asyncio.create_task(
+            sheets_reporter.report(
                 telegram_id=telegram_id,
                 contact=data.contact,
                 call_state=data.call_state,
                 disposition=disposition,
                 primary_phone=primary_phone(data.phones),
                 notify=_notify,
-            )
-        except NoEmailError:
-            callback_answer.text = DispositionTemplates.no_email_alert()
-            logger.error("sheets_no_email", telegram_id=telegram_id)
+            ),
+            name=f"report-{telegram_id}",
+        )
+        _pending_reports.add(task)
+        task.add_done_callback(_on_report_done)
 
         patched_contact = replace(data.contact, disposition=disposition)
         fresh_data = replace(data, contact=patched_contact)

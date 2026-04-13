@@ -78,10 +78,9 @@
 
 ### Email девушки не заполнен
 1. Девушка нажала disposition → apply в БД (работает)
-2. Sheets sync проверяет email → нет
-3. Popup "Нет email, обратитесь к менеджеру"
-4. Error в топик менеджеру
-5. Disposition применён, в таблицу не записано
+2. Sheets sync проверяет email в background → нет
+3. Error в топик менеджеру (без popup девушке)
+4. Disposition применён, в таблицу не записано
 
 ## Sheet1 переименован
 При создании таблицы, Sheet1 → "Результаты" через `update_title()` в `setup_header()`.

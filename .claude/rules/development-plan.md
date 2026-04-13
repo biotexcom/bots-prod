@@ -59,35 +59,15 @@ Read remaining skills one by one **in the main context** (no subagents). After e
 ## 4. Pending phases
 ### call_bot
 Completed: Phases 17–82 (audio recorder), 77c. See `git log --oneline` + `docs/plans/` + `PROGRESS.md`.
-#### Phase 82b: Webhook handler refactoring + transcriber retry
-1. **Extract CALL_START to `call_start.py`** — create `handle_call_start()` by analogy with `call_end.py` and `call_answer.py`. Currently CALL_START is handled inline in `__init__.py` — extract for consistency. `__init__.py` stays as pure dispatcher: `handle_webhook()` routes by `payload.event` → `handle_call_start/answer/end`
-2. **Split `call_end.py` (complexity C(13))** — extract `_check_alerts(state, cause, contact_id, telegram_id)` function for NOMONEY/BUSYOUT/dead/unknown combo alerts. Extract render block. Target: each function A-B complexity. Skills to read: `python-design-patterns` (SRP), `python-layered-architecture` (handler responsibilities), `error-handling-patterns` (try/except scope)
-3. **Add `@stamina.retry` to `transcriber.transcribe()`** — retry on `(httpx.ConnectError, httpx.TimeoutException)`, 3 attempts, timeout=60s. Exponential backoff with jitter (~1s, ~2s, ~4s). Not on `_get_client()` — it's just object creation, no I/O
-Rules to update: `project-structure.md` (add `call_start.py`)
+#### Phase 82c: Background Sheets report in disposition handler
+1. **Move `sheets_reporter.report()` to `create_task`** — currently `await`ed in `on_disposition`, blocks callback response ~500ms+. Move to fire-and-forget: `create_task(sheets_reporter.report(...))` with `_pending` set + `add_done_callback` for GC protection + error logging. Handler responds instantly
+2. **Handle errors in background** — `NoEmailError`, Google API errors, gspread exceptions — all caught in `add_done_callback`, logged via `logger.error()` → TelegramErrorHandler → error topic. No popup to user on background failure
+3. **Remove `@flags.callback_answer(pre=False)` from disposition** — no longer needed since Sheets doesn't block the response. `CallbackAnswerMiddleware(pre=True)` handles instant answer
 #### Phase 83: Add new SIP cause codes + auto-trash
 1. **Add new SIP cause codes to `_KNOWN_COMBOS`** — FAIL/31 (`normal_unspecified`) and FAIL/65 (`reject_unimplemented`) seen in production. Currently trigger `unknown_call_combo` error log. Add to known combos to stop error spam
 2. **FAIL/65 → auto-trash without disposition** — network rejected, unreachable via Unitalk. Card text: "🚫 Номер заблокирован оператором" / "🚫 Raqam bloklangan". Auto `move_to_trash(contact_id, trash_reason="blocked_by_carrier")` in webhook handler (same pattern as WRONG_PHONE in `call_service.py`). No disposition buttons shown
 3. **FAIL/31, FAIL/41 → show retry card** — temporary/unspecified errors. Card text: "⚠️ Ошибка сети, попробуйте позже" / "⚠️ Tarmoq xatosi". Show 📞 Call button to retry. No auto-trash
 4. **FAIL/1 → already handled** — `call_service.py` moves to trash as `dead_number` on WRONG_PHONE error
-#### Phase 82: Rework disposition buttons — merge dead numbers + add hints
-Two problems: (1) 2 buttons for dead numbers (`🚫 Номер не существует` + `❌ Неправильный номер`) — trainees confused, both go to trash. (2) Trainees don't know which button to press — buttons have short labels without context of what they heard from the carrier.
-**Part A: Merge dead-number buttons**
-Merge into one: `🚫 Номер мёртвый` / `🚫 Raqam ishlamaydi`. Covers: не существует, неправильный, не зарегистрирован.
-1. **Replace 2 dispositions with 1** — remove `NOT_EXISTS` + `WRONG_NUMBER` from `Disposition`, add `DEAD_NUMBER = "dead_number"`. Update `NOT_REACHED_DISPOSITIONS`, `TRASH_DISPOSITIONS`
-2. **Template** — replace `btn_not_exists()` + `btn_wrong_number()` with `btn_dead_number()`: `🚫 Номер мёртвый` / `🚫 Raqam ishlamaydi`
-3. **Render** — replace 2 entries in `_NOT_REACHED_BUTTONS` with 1: `(Disposition.DEAD_NUMBER, DispositionTemplates.btn_dead_number)`
-4. **TrashReason** — replace `NOT_EXISTS` + `WRONG_NUMBER` with `DEAD_NUMBER`. Update `move_to_trash` callers
-5. **Backward compat** — old `not_exists`/`wrong_number` values in DB still work for display (add to `_SELECTED_TEXT` as aliases)
-6. **Sheets** — update `_SELECTED_TEXT` and `_SHEETS_POTENTIAL_ICON` if needed
-7. **No DB migration** — disposition stored as text, old values display fine
-**Part B: Add descriptions/hints to disposition buttons**
-Trainees hear carrier voice prompts but don't know which button matches. Add short descriptions under each button or in a header message explaining what the trainee heard → which button to press. Examples:
-- `🔔 Гудки, не берёт` → hint: "длинные гудки, никто не отвечает" / "signal ketdi, javob bermayapti"
-- `📴 Абонент выключен` → hint: "голос: абонент выключен или вне зоны" / "abonent o'chirilgan"
-- `🚫 Номер мёртвый` → hint: "голос: номер не существует / другой номер / не зарегистрирован"
-Design decision: hints as subtitle text below buttons (two-line buttons) or as a header message before button grid. Decide during brainstorming.
-Rules to update: `handlers.md` (disposition count 7→6)
-Specs to update: `docs/call/trainee/contact-funnel.md` (merge rows, add hints), `docs/call/system/sip-cause-codes.md`
 ### visa_bot
 Completed: V1–V4a. See `docs/plans/` + `PROGRESS.md`.
 #### V4b: Girl duplicates

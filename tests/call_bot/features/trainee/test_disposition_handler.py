@@ -1,12 +1,15 @@
 """Tests for trainee disposition handler logic — on_disposition callback."""
 
+from __future__ import annotations
+
+import asyncio
 from copy import replace
 from datetime import UTC, datetime
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from call_bot.errors import ContactNotFoundError
+from call_bot.errors import ContactNotFoundError, NoEmailError
 from call_bot.models.call_state import ContactState
 from call_bot.models.card_data import CardData
 from call_bot.models.contact import Contact
@@ -261,3 +264,96 @@ class TestOnDisposition:
 
         call_args = disposition_service.apply_disposition.call_args
         assert call_args.kwargs["disposition"] == disposition
+
+
+def _make_done_task(
+    *,
+    cancelled: bool = False,
+    exception: BaseException | None = None,
+    name: str = "test-task",
+) -> asyncio.Task[None]:
+    """Create a mock Task for _on_report_done tests."""
+    task = MagicMock(spec=asyncio.Task)
+    task.cancelled.return_value = cancelled
+    task.exception.return_value = exception
+    task.get_name.return_value = name
+    return task
+
+
+class TestOnReportDone:
+    """Tests for _on_report_done background callback."""
+
+    def test_discards_task_from_set(self) -> None:
+        """Completed task is removed from _pending_reports."""
+        from call_bot.features.trainee.handlers.disposition import (
+            _on_report_done,
+            _pending_reports,
+        )
+
+        task = _make_done_task()
+        _pending_reports.add(task)
+
+        _on_report_done(task)
+
+        assert task not in _pending_reports
+
+    def test_logs_no_email_error(self) -> None:
+        """NoEmailError → logger.error('sheets_no_email'), no traceback."""
+        from call_bot.features.trainee.handlers.disposition import _on_report_done
+
+        exc = NoEmailError(manager_id=1)
+        task = _make_done_task(exception=exc, name="report-100")
+
+        with patch(
+            "call_bot.features.trainee.handlers.disposition.logger",
+        ) as mock_logger:
+            _on_report_done(task)
+
+        mock_logger.error.assert_called_once_with(
+            "sheets_no_email",
+            task_name="report-100",
+        )
+
+    def test_logs_unexpected_error(self) -> None:
+        """Non-NoEmailError → logger.error with exc_info."""
+        from call_bot.features.trainee.handlers.disposition import _on_report_done
+
+        exc = RuntimeError("sheets API down")
+        task = _make_done_task(exception=exc, name="report-200")
+
+        with patch(
+            "call_bot.features.trainee.handlers.disposition.logger",
+        ) as mock_logger:
+            _on_report_done(task)
+
+        mock_logger.error.assert_called_once_with(
+            "background_report_failed",
+            task_name="report-200",
+            exc_info=exc,
+        )
+
+    def test_ignores_cancelled(self) -> None:
+        """Cancelled task → no log."""
+        from call_bot.features.trainee.handlers.disposition import _on_report_done
+
+        task = _make_done_task(cancelled=True)
+
+        with patch(
+            "call_bot.features.trainee.handlers.disposition.logger",
+        ) as mock_logger:
+            _on_report_done(task)
+
+        mock_logger.error.assert_not_called()
+
+    def test_no_log_on_success(self) -> None:
+        """Successful task (no exception) → no log."""
+        from call_bot.features.trainee.handlers.disposition import _on_report_done
+
+        task = _make_done_task()
+
+        with patch(
+            "call_bot.features.trainee.handlers.disposition.logger",
+        ) as mock_logger:
+            _on_report_done(task)
+
+        mock_logger.error.assert_not_called()
