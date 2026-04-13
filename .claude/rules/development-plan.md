@@ -58,11 +58,7 @@ Read remaining skills one by one **in the main context** (no subagents). After e
 6. `/progress` — update PROGRESS.md
 ## 4. Pending phases
 ### call_bot
-Completed: Phases 17–82 (audio recorder), 77c. See `git log --oneline` + `docs/plans/` + `PROGRESS.md`.
-#### Phase 82c: Background Sheets report in disposition handler
-1. **Move `sheets_reporter.report()` to `create_task`** — currently `await`ed in `on_disposition`, blocks callback response ~500ms+. Move to fire-and-forget: `create_task(sheets_reporter.report(...))` with `_pending` set + `add_done_callback` for GC protection + error logging. Handler responds instantly
-2. **Handle errors in background** — `NoEmailError`, Google API errors, gspread exceptions — all caught in `add_done_callback`, logged via `logger.error()` → TelegramErrorHandler → error topic. No popup to user on background failure
-3. **Remove `@flags.callback_answer(pre=False)` from disposition** — no longer needed since Sheets doesn't block the response. `CallbackAnswerMiddleware(pre=True)` handles instant answer
+Completed: Phases 17–82c (background sheets report), 77c. See `git log --oneline` + `docs/plans/` + `PROGRESS.md`.
 #### Phase 83: Add new SIP cause codes + auto-trash
 1. **Add new SIP cause codes to `_KNOWN_COMBOS`** — FAIL/31 (`normal_unspecified`) and FAIL/65 (`reject_unimplemented`) seen in production. Currently trigger `unknown_call_combo` error log. Add to known combos to stop error spam
 2. **FAIL/65 → auto-trash without disposition** — network rejected, unreachable via Unitalk. Card text: "🚫 Номер заблокирован оператором" / "🚫 Raqam bloklangan". Auto `move_to_trash(contact_id, trash_reason="blocked_by_carrier")` in webhook handler (same pattern as WRONG_PHONE in `call_service.py`). No disposition buttons shown

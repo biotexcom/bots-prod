@@ -1,4 +1,33 @@
 
+## Phase 82c: Background Sheets Report in Disposition Handler (e000aad)
+**Date:** 2026-04-13
+**Goal:** Move `sheets_reporter.report()` from blocking `await` to background `create_task()` in disposition handler. Handler responds instantly (~0ms vs ~500ms+). Errors handled in background done callback.
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `call_bot/features/trainee/handlers/disposition.py` | Removed `@flags.callback_answer(pre=False)` decorator and `callback_answer: CallbackAnswer` parameter. Replaced `await sheets_reporter.report(...)` with `create_task(sheets_reporter.report(...))` + `_pending_reports` set + `_on_report_done` callback. Removed `try/except NoEmailError` block (errors go to background). Removed duplicate `logger.info("disposition_selected")` (service already logs it). Added `_pending_reports: set[asyncio.Task[None]]` module-level set for GC protection. Added `_on_report_done()` callback: discards task, logs `NoEmailError` as `sheets_no_email`, logs unexpected errors with `exc_info` |
+| `tests/call_bot/features/trainee/test_disposition_handler.py` | Added `TestOnReportDone` class with 5 tests: `test_discards_task_from_set`, `test_logs_no_email_error`, `test_logs_unexpected_error`, `test_ignores_cancelled`, `test_no_log_on_success`. Added `_make_done_task()` factory for mock Task objects |
+| `docs/call/trainee/sheets-sync.md` | Updated "Email девушки не заполнен" section: removed popup mention, now error goes only to manager topic |
+| `docs/plans/2026-04-13-phase82c-background-sheets-report.md` | Implementation plan: 3 tasks, Dishka scope safety analysis, ContextVar propagation analysis |
+| `.claude/rules/development-plan.md` | Replaced completed Phase 82b description with Phase 82c. Removed old Phase 82 (disposition buttons rework) from pending |
+### How It Works
+1. Trainee clicks disposition button → `on_disposition` handler fires
+2. Handler fetches card data, applies disposition via `disposition_service.apply_disposition()`
+3. Handler creates background task: `create_task(sheets_reporter.report(...))` with `name=f"report-{telegram_id}"`
+4. Task added to `_pending_reports` set (GC protection), `_on_report_done` attached as done callback
+5. Handler patches contact data locally and fires `fire_and_forget_render()` — returns instantly
+6. Background task runs `report()`: manager lookup → row building (uses `_lang_var` ContextVar, auto-copied by `create_task`) → schedule Sheets API calls
+7. On completion, `_on_report_done` removes task from set. On `NoEmailError` → `logger.error("sheets_no_email")` → TelegramErrorHandler → error topic. On other errors → `logger.error("background_report_failed", exc_info=exc)`
+### Key Decisions
+- Dishka REQUEST scope safety: `SheetsReportService` is non-yield provider — no cleanup on scope close. Service + deps survive via Python reference counting. Pool is APP-scoped
+- `_lang_var` ContextVar: `create_task()` copies context automatically — bilingual row building works without changes
+- No popup for `NoEmailError`: user sees disposition applied + card re-rendered. Manager sees error in topic. Acceptable tradeoff for instant response
+- Removed `ContactCardTemplates.contact_not_found()` popup on `ContactNotFoundError` — `CallbackAnswerMiddleware(pre=True)` auto-answers empty. Rare edge case
+### Test Results
+- 1397 tests pass, 0 failures
+- 5 new tests for `_on_report_done`, 9/9 manual mutations killed
+- Complexity: `_on_report_done` A(4), `on_disposition` A(4), average A(2.5)
+
 ## Phase 82b: Webhook Refactoring + Transcriber Retry (44a2eb1)
 **Date:** 2026-04-11
 **Goal:** Extract CALL_START to separate handler, split `call_end.py` complexity (C13→B7), add stamina retry to transcriber.

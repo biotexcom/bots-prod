@@ -316,9 +316,7 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "bandit" },
-    { name = "elevenlabs" },
     { name = "fakeredis" },
-    { name = "httpx-sse" },
     { name = "hypothesis" },
     { name = "lizard" },
     { name = "mypy" },
@@ -365,9 +363,7 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "bandit", specifier = ">=1.8.3" },
-    { name = "elevenlabs", specifier = ">=2.42.0" },
     { name = "fakeredis", specifier = ">=2.34.1" },
-    { name = "httpx-sse", specifier = ">=0.4.3" },
     { name = "hypothesis", specifier = ">=6.130.0" },
     { name = "lizard", specifier = ">=1.17.13" },
     { name = "mypy", specifier = ">=1.19.1" },
@@ -590,23 +586,6 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/8c/8b/57666417c0f90f08bcafa776861060426765fdb422eb10212086fb811d26/dnspython-2.8.0.tar.gz", hash = "sha256:181d3c6996452cb1189c4046c61599b84a5a86e099562ffde77d26984ff26d0f", size = 368251, upload-time = "2025-09-07T18:58:00.022Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/ba/5a/18ad964b0086c6e62e2e7500f7edc89e3faa45033c71c1893d34eed2b2de/dnspython-2.8.0-py3-none-any.whl", hash = "sha256:01d9bbc4a2d76bf0db7c1f729812ded6d912bd318d3b1cf81d30c0f845dbf3af", size = 331094, upload-time = "2025-09-07T18:57:58.071Z" },
-]
-
-[[package]]
-name = "elevenlabs"
-version = "2.42.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "httpx" },
-    { name = "pydantic" },
-    { name = "pydantic-core" },
-    { name = "requests" },
-    { name = "typing-extensions" },
-    { name = "websockets" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/f5/df/1774d90a3a6db0f990dc25e2830ce1edb7a9951e05b7a357db1ea314e227/elevenlabs-2.42.0.tar.gz", hash = "sha256:eeee74c51724429c06950bad4c4798b66641ac6b220811b05a7ce1c5dfb03026", size = 537572, upload-time = "2026-04-07T17:42:40.645Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/86/27/4fa9ee48d0e9f2ec7efd4d59b0a6ded7807e395e56be57330482a51d7bd7/elevenlabs-2.42.0-py3-none-any.whl", hash = "sha256:d255e64ef406375db8b59264babc944cb295eeffc0786b4f8f82485ac62c49ae", size = 1470209, upload-time = "2026-04-07T17:42:38.876Z" },
 ]
 
 [[package]]
@@ -892,15 +871,6 @@ wheels = [
 [package.optional-dependencies]
 http2 = [
     { name = "h2" },
-]
-
-[[package]]
-name = "httpx-sse"
-version = "0.4.3"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/0f/4c/751061ffa58615a32c31b2d82e8482be8dd4a89154f003147acee90f2be9/httpx_sse-0.4.3.tar.gz", hash = "sha256:9b1ed0127459a66014aec3c56bebd93da3c1bc8bb6618c8082039a44889a755d", size = 15943, upload-time = "2025-10-10T21:48:22.271Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/d2/fd/6668e5aec43ab844de6fc74927e155a3b37bf40d7c3790e49fc0406b6578/httpx_sse-0.4.3-py3-none-any.whl", hash = "sha256:0ac1c9fe3c0afad2e0ebb25a934a59f4c7823b60792691f779fad2c5568830fc", size = 8960, upload-time = "2025-10-10T21:48:21.158Z" },
 ]
 
 [[package]]

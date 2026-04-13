@@ -50,9 +50,7 @@ dev = [
     "pyngrok>=6.2.0",
     "types-boto3>=1.35.0",
     "fakeredis>=2.34.1",
-    "httpx-sse>=0.4.3",
     "stamina>=25.2.0",
-    "elevenlabs>=2.42.0",
 ]
 
 [tool.ruff]
