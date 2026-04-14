@@ -1,5 +1,41 @@
 # Webapp Progress
 
+## W13: Add Contact Form — Create Mode (2026-04-14)
+**Goal:** Mini App supports creating new contacts — trainee opens empty form, fills fields, POSTs to backend.
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `src/i18n.js` | Added `TEXTS.create_button`, `ERRORS.name_required`, `ERRORS.phone_required_create` |
+| `src/api/form.js` | Added `createContact(data)` — `POST /api/webapp/contact` with form data |
+| `app.js` | Added `EMPTY_FORM` constant, `mode=create` URL param detection, create mode branch |
+| `src/mount-form.js` | Accepts `mode` in deps, branches MainButton text (`create_button` vs `main_button`), branches save flow (`createContact` vs `updateForm`) |
+| `src/ui/screens/edit.js` | Accepts `mode` in options, branches navbar title/save button text, adds create-mode validation (name required + at least 1 phone) |
+| `tests/api-form.test.js` | Added `createContact` test (POST /contact with body) |
+| `tests/i18n.test.js` | Updated to assert `create_button`, `name_required`, `phone_required_create` keys |
+### Created Files
+| File | Purpose |
+|------|---------|
+| `docs/webapp/add-contact.md` | Business logic spec for create mode |
+| `docs/plans/2026-04-14-webapp-w13-add-contact-form.md` | Implementation plan (6 tasks) |
+### How It Works
+1. Trainee taps "+" button in batch → opens Mini App with `?mode=create`
+2. `app.js` detects `mode=create`, mounts empty form (no API fetch)
+3. Navbar: "Добавить анкету", save button: "Добавить", MainButton: "Добавить анкету"
+4. User fills form, dirty tracking activates MainButton on first input
+5. Validation: name required + at least one phone (stricter than edit mode)
+6. Save: `POST /api/webapp/contact` → success overlay → close
+### Key Decisions
+- No new screens/components — reuses existing `createEditScreen` with `mode` parameter
+- Validation branches: edit mode (optional name, existing phones) vs create mode (required name + phone)
+- `EMPTY_FORM` constant — all nulls + empty phones array, typed as `FormDataResponse`
+- Backend `POST /api/webapp/contact` is Phase 84 dependency — frontend built independently
+### Test Results
+- 320 tests pass, 0 failures
+- 1 new test (`createContact` API call), 2 updated assertions (i18n keys)
+- Biome: 0 new warnings
+- Plan: `docs/plans/2026-04-14-webapp-w13-add-contact-form.md`
+- Commit: 312ce66
+
 ## Infrastructure (2026-04-04)
 - Biome 2.4.10 installed (~/.local/bin/biome)
 - jsconfig.json — JSDoc type checking enabled (checkJs + strict)
