@@ -86,7 +86,7 @@ def build_batch_keyboard(
             [
                 InlineKeyboardButton(
                     text=BatchListTemplates.btn_add_contact(),
-                    web_app=WebAppInfo(url=f"{webapp_url}?mode=create"),
+                    web_app=WebAppInfo(url=webapp_url),
                 )
             ]
         )

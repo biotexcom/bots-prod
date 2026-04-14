@@ -87,7 +87,8 @@ if (embeddedEl) {
   }
 }
 
-if (mode === "create") {
+if (mode === "create" || (!contactId && !IS_DEV)) {
+  // No contact_id → create mode (opened from ➕ button or ?mode=create)
   mountForm({ tg, nav, navContainer, contactId: 0, mode: "create" }, EMPTY_FORM);
 } else if (embeddedData && contactId) {
   mountForm({ tg, nav, navContainer, contactId, mode: "edit" }, embeddedData);
@@ -95,9 +96,6 @@ if (mode === "create") {
   loadAndMount(contactId);
 } else if (IS_DEV) {
   mountForm({ tg, nav, navContainer, contactId: 0, mode: "edit" }, MOCK_CONTACT);
-} else {
-  tg?.showAlert("Missing contact ID");
-  tg?.close();
 }
 
 // --- Loading + error ---
