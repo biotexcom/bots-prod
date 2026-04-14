@@ -80,6 +80,17 @@ def build_batch_keyboard(
     """
     rows: list[list[InlineKeyboardButton]] = []
 
+    # Add contact button — above the contact list
+    if webapp_url:
+        rows.append(
+            [
+                InlineKeyboardButton(
+                    text=BatchListTemplates.btn_add_contact(),
+                    web_app=WebAppInfo(url=f"{webapp_url}?mode=create"),
+                )
+            ]
+        )
+
     # Contact buttons in rows of 5
     for i in range(0, len(batch), 5):
         row = [
@@ -98,16 +109,6 @@ def build_batch_keyboard(
                 InlineKeyboardButton(
                     text=BatchListTemplates.btn_new_batch(),
                     callback_data=TraineeAction(action="new_batch").pack(),
-                )
-            ]
-        )
-
-    if webapp_url:
-        rows.append(
-            [
-                InlineKeyboardButton(
-                    text=BatchListTemplates.btn_add_contact(),
-                    web_app=WebAppInfo(url=f"{webapp_url}?mode=create"),
                 )
             ]
         )
