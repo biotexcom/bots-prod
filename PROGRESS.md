@@ -1,4 +1,55 @@
 
+## Phase 84: Add Contact via Mini App + Sheets Daily Filter (8c75cd3)
+**Date:** 2026-04-14
+**Goal:** Allow trainees to create new contacts from the Mini App. POST endpoint creates contact with `manually_added` disposition, background task writes to Потенциальные sheet. Batch list gets WebAppInfo button. Google Sheets gains daily Filter View.
+### Created Files
+| File | Purpose |
+|------|---------|
+| `call_bot/api/routes/webapp/contact.py` | POST `/api/webapp/contact` endpoint. Auth via `get_telegram_user`. Creates contact via `ContactCreator` service protocol. Fires background `report_manual_add()` via `DispositionReporter`. `_pending_reports` set + `_on_report_done` callback (distinguishes `NoEmailError` from infra errors) |
+| `tests/call_bot/api/webapp/test_contact.py` | 7 tests: success (200 + contact_id), 401 auth, 422 missing name, 422 empty phones, 422 phone validation, background report fires, primary phone selection |
+| `docs/call/trainee/add-contact.md` | Business spec: flow, POST endpoint, validation, disposition, Sheets sync, batch behavior |
+| `docs/plans/2026-04-14-phase84-add-contact-sheets-filter.md` | Implementation plan: 8 tasks with TDD steps |
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `call_bot/models/enums.py` | Added `MANUALLY_ADDED = "manually_added"` to `Disposition`, `NON_CALL_DISPOSITIONS` frozenset |
+| `call_bot/features/trainee/templates/disposition.py` | Added `"manually_added": "➕"` to `_SHEETS_POTENTIAL_ICON` |
+| `call_bot/services/sheets_report_service.py` | Added `"manually_added"` to `_POTENTIAL_DISPOSITIONS`. Added `report_manual_add()` — writes only to Потенциальные (no Результаты). Added `_last_filter_date`/`_filter_view_ids` module-level caches. Added filter view creation in `_schedule_create_and_append`. Added `_try_update_filter()` for daily date updates. `_schedule_append` gains `telegram_id` kwarg for filter updates |
+| `call_bot/services/protocols.py` | Added `ContactCreator` service protocol. Extended `DispositionReporter` with `report_manual_add()` method |
+| `call_bot/repositories/contact_repo.py` | Added `create_contact()` — INSERT with status=assigned, disposition=manually_added, assigned_to=telegram_id |
+| `call_bot/repositories/protocols.py` | Added `ContactCreator` repo protocol |
+| `call_bot/services/contact_form_service.py` | Added `create_contact()` — validates phones, calls repo, inserts phones. Added `contact_creator` optional dependency. RuntimeError if dependency missing |
+| `call_bot/providers/contact.py` | Added `ContactCreator` to REQUEST-scope AnyOf |
+| `call_bot/providers/contact_form.py` | Added `RepoContactCreator` dep injection, `ServiceContactCreator` to AnyOf output |
+| `call_bot/api/routes/webapp/__init__.py` | Included `contact_router` |
+| `call_bot/api/routes/webapp/schemas.py` | Added `ContactCreateRequest` (name required, phones min_length=1). Extracted `_validate_name_text()` shared helper (DRY) |
+| `call_bot/features/trainee/render_batch.py` | Added `webapp_url` kwarg to `build_batch_keyboard`, `render_batch_list`, `fire_and_forget_batch_render`. WebAppInfo button with `?mode=create` |
+| `call_bot/features/trainee/templates/batch_list.py` | Added `btn_add_contact()` — bilingual "➕ Добавить анкету" / "➕ Anketa qo'shish" |
+| `call_bot/features/trainee/handlers/batch.py` | All 4 handlers (`on_understood`, `on_back`, `on_new_batch`, `on_refresh_batch`) gain `settings: FromDishka[Settings]`, pass `webapp_url` |
+| `libs/google_sheets/client.py` | Added `create_filter_view()` — gspread `batch_update` with `addFilterView` request, returns `filter_view_id`. Added `update_filter_view_date()` — `updateFilterView` with new date criteria. Added `from libs.i18n import _t` for bilingual filter title |
+### How It Works
+1. Trainee taps "➕ Добавить анкету" in batch list → Mini App opens with `?mode=create`
+2. Fills form (name required + at least one phone) → taps MainButton
+3. Frontend calls `POST /api/webapp/contact` with `tma` auth header
+4. Endpoint validates via `ContactCreateRequest` schema → calls `ContactCreator.create_contact()`
+5. Service validates phones → repo INSERTs into contacts (status=assigned, disposition=manually_added) → inserts phones
+6. Endpoint returns `{ "contact_id": N }` immediately (~10ms)
+7. Background task fires `report_manual_add()` → finds manager → builds potential row with ➕ → `ensure_sheet` + `append_to_sheet`
+8. On first spreadsheet creation, `create_filter_view()` sets up "Сегодня"/"Bugun" filter on Date column
+9. On subsequent dispositions, `_try_update_filter()` checks if day changed → updates filter view date
+### Key Decisions
+- Contact does NOT appear in current Redis batch — trainee sees it on next "🔄 Новый список"
+- `report_manual_add()` writes only to Потенциальные — no Результаты row (no call happened)
+- If no spreadsheet exists yet, `report_manual_add()` logs error (not warning) — TelegramErrorHandler sends to error topic
+- Filter view IDs cached in module-level dict, lost on restart — next spreadsheet creation restores
+- Name validation extracted to `_validate_name_text()` shared by `FormUpdateRequest` and `ContactCreateRequest`
+- `assert` replaced with explicit `RuntimeError` for missing `ContactCreator` dependency (survives `-O` flag)
+### Test Results
+- 1418 tests pass, 0 failures
+- 7 new endpoint tests, 4 new service tests, 2 new repo tests, 3 new render tests, 2 new sheets client tests, 1 new enum test
+- Manual mutation: 8/9 killed (1 acceptable: GC protection set.add)
+- Complexity: all new code A-B range, no C+ functions
+
 ## Phase 82c: Background Sheets Report in Disposition Handler (e000aad)
 **Date:** 2026-04-13
 **Goal:** Move `sheets_reporter.report()` from blocking `await` to background `create_task()` in disposition handler. Handler responds instantly (~0ms vs ~500ms+). Errors handled in background done callback.
