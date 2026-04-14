@@ -19,6 +19,7 @@ from call_bot.repositories.protocols import (  # noqa: E402
     ContactBulkWriter,
     ContactByIdReader,
     ContactCallMarker,
+    ContactCreator,
 )
 from tests.conftest import create_test_contact_pg  # noqa: E402
 
@@ -43,6 +44,9 @@ class TestContactRepositoryProtocols:
 
     def test_implements_assignment_releaser(self, repo: ContactRepository) -> None:
         assert isinstance(repo, ContactAssignmentReleaser)
+
+    def test_implements_contact_creator(self, repo: ContactRepository) -> None:
+        assert isinstance(repo, ContactCreator)
 
 
 class TestGetById:
@@ -267,3 +271,44 @@ class TestUpdateFields:
         contact = await create_test_contact_pg(test_pool)
         with pytest.raises(ValueError, match="Forbidden columns"):
             await repo.update_fields(contact.id, {"id": 999})
+
+
+class TestCreateContact:
+    async def test_creates_contact_with_all_fields(
+        self,
+        repo: ContactRepository,
+    ) -> None:
+        contact_id = await repo.create_contact(
+            name="Тестовая",
+            telegram_id=_TRAINEE_TG_ID,
+            city="Ташкент",
+            age=25,
+            height=168,
+            weight=55,
+            children_count=1,
+            cesarean_count=0,
+            blood_type="II+",
+        )
+        assert contact_id > 0
+        contact = await repo.get_by_id(contact_id)
+        assert contact.name == "Тестовая"
+        assert contact.assigned_to == _TRAINEE_TG_ID
+        assert contact.status.value == "assigned"
+        assert contact.disposition is not None
+        assert contact.disposition.value == "manually_added"
+        assert contact.disposition_by == _TRAINEE_TG_ID
+
+    async def test_creates_contact_with_minimal_fields(
+        self,
+        repo: ContactRepository,
+    ) -> None:
+        contact_id = await repo.create_contact(
+            name="Мария",
+            telegram_id=_TRAINEE_TG_ID,
+        )
+        assert contact_id > 0
+        contact = await repo.get_by_id(contact_id)
+        assert contact.name == "Мария"
+        assert contact.assigned_to == _TRAINEE_TG_ID
+        assert contact.city is None
+        assert contact.age is None

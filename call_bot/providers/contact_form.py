@@ -8,8 +8,18 @@ from call_bot.repositories.protocols import (
     ContactPhoneReader,
     ContactPhoneWriter,
 )
+from call_bot.repositories.protocols import (
+    ContactCreator as RepoContactCreator,
+)
 from call_bot.services.contact_form_service import ContactFormService
-from call_bot.services.protocols import FormReader, FormWriter, PageDataReader
+from call_bot.services.protocols import (
+    ContactCreator as ServiceContactCreator,
+)
+from call_bot.services.protocols import (
+    FormReader,
+    FormWriter,
+    PageDataReader,
+)
 
 
 class ContactFormProvider(Provider):
@@ -22,10 +32,18 @@ class ContactFormProvider(Provider):
         field_updater: ContactFieldUpdater,
         phone_reader: ContactPhoneReader,
         phone_writer: ContactPhoneWriter,
-    ) -> AnyOf[ContactFormService, FormReader, FormWriter, PageDataReader]:
+        contact_creator: RepoContactCreator,
+    ) -> AnyOf[
+        ContactFormService,
+        FormReader,
+        FormWriter,
+        PageDataReader,
+        ServiceContactCreator,
+    ]:
         return ContactFormService(
             contact_reader=contact_reader,
             field_updater=field_updater,
             phone_reader=phone_reader,
             phone_writer=phone_writer,
+            contact_creator=contact_creator,
         )

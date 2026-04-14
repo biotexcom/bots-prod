@@ -291,6 +291,33 @@ class TestBuildBatchKeyboard:
         kb = build_batch_keyboard(batch, states, all_processed=False)
         assert len(kb.inline_keyboard) == 3  # 5 + 5 + 1
 
+    def test_add_contact_button_with_webapp_url(self) -> None:
+        """Batch keyboard includes WebAppInfo button when webapp_url set."""
+        kb = build_batch_keyboard(
+            [1, 2],
+            {},
+            all_processed=False,
+            webapp_url="https://example.com/webapp",
+        )
+        buttons = [btn for row in kb.inline_keyboard for btn in row]
+        add_btn = [b for b in buttons if b.web_app is not None]
+        assert len(add_btn) == 1
+        assert "mode=create" in add_btn[0].web_app.url
+
+    def test_no_add_button_without_webapp_url(self) -> None:
+        """No add-contact button when webapp_url is empty."""
+        kb = build_batch_keyboard([1, 2], {}, all_processed=False, webapp_url="")
+        buttons = [btn for row in kb.inline_keyboard for btn in row]
+        add_btn = [b for b in buttons if b.web_app is not None]
+        assert len(add_btn) == 0
+
+    def test_add_button_default_no_webapp_url(self) -> None:
+        """Default (no webapp_url param) — no add button."""
+        kb = build_batch_keyboard([1, 2], {}, all_processed=False)
+        buttons = [btn for row in kb.inline_keyboard for btn in row]
+        add_btn = [b for b in buttons if b.web_app is not None]
+        assert len(add_btn) == 0
+
 
 # --- format_batch_text ---
 
@@ -783,7 +810,9 @@ class TestBuildCardKeyboardEdit:
         """show_edit=False + webapp_url set → no ✏️ button."""
         flags = CardFlags(show_call=True, show_edit=False)
         kb = build_card_keyboard(
-            42, flags, webapp_url="https://example.com/webapp",
+            42,
+            flags,
+            webapp_url="https://example.com/webapp",
         )
         for row in kb.inline_keyboard:
             for btn in row:

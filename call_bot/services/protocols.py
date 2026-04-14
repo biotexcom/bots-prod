@@ -147,6 +147,21 @@ class DispositionReporter(Protocol):
         notify: Callable[[str], Awaitable[None]] | None = None,
     ) -> None: ...
 
+    async def report_manual_add(
+        self,
+        *,
+        telegram_id: int,
+        name: str | None,
+        phone: str,
+        city: str | None = None,
+        age: int | None = None,
+        height: int | None = None,
+        weight: int | None = None,
+        children_count: int | None = None,
+        cesarean_count: int | None = None,
+        blood_type: str | None = None,
+    ) -> None: ...
+
 
 @runtime_checkable
 class FormReader(Protocol):
@@ -181,3 +196,23 @@ class FormWriter(Protocol):
         blood_type: BloodType | None,
         phones: list[PhoneUpdate],
     ) -> None: ...
+
+
+@runtime_checkable
+class ContactCreator(Protocol):
+    """Webapp — create new contact from Mini App form."""
+
+    async def create_contact(
+        self,
+        *,
+        telegram_id: int,
+        name: str,
+        city: City | None = None,
+        age: int | None = None,
+        height: int | None = None,
+        weight: int | None = None,
+        children_count: int | None = None,
+        cesarean_count: int | None = None,
+        blood_type: BloodType | None = None,
+        phones: list[PhoneUpdate],
+    ) -> int: ...

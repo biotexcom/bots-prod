@@ -29,6 +29,7 @@ from call_bot.features.trainee.templates import BatchListTemplates
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.protocols import BatchFetcher
+from libs.config import Settings
 
 logger = structlog.get_logger(__name__)
 
@@ -52,6 +53,7 @@ def create_batch_router() -> Router:
         trainee_session: FromDishka[RedisTraineeSession],
         call_state: FromDishka[RedisCallState],
         batch_service: FromDishka[BatchFetcher],
+        settings: FromDishka[Settings],
     ) -> None:
         """User acknowledged onboarding — resume existing or load new batch."""
         assert callback.bot is not None
@@ -110,7 +112,12 @@ def create_batch_router() -> Router:
 
         states = await call_state.get_batch_states(telegram_id, batch)
         text, flags = format_batch_text(batch, states)
-        kb = build_batch_keyboard(batch, states, flags.all_processed)
+        kb = build_batch_keyboard(
+            batch,
+            states,
+            flags.all_processed,
+            webapp_url=settings.call.webapp_url,
+        )
         new_msg = await callback.bot.send_message(
             telegram_id,
             text,
@@ -125,6 +132,7 @@ def create_batch_router() -> Router:
         callback: CallbackQuery,
         trainee_session: FromDishka[RedisTraineeSession],
         call_state: FromDishka[RedisCallState],
+        settings: FromDishka[Settings],
     ) -> None:
         """Return to batch list from contact card."""
         assert callback.bot is not None
@@ -141,6 +149,7 @@ def create_batch_router() -> Router:
                 states,
                 msg_id,
                 trainee_session,
+                webapp_url=settings.call.webapp_url,
             )
 
     @router.callback_query(TraineeAction.filter(F.action == "new_batch"))
@@ -152,6 +161,7 @@ def create_batch_router() -> Router:
         trainee_session: FromDishka[RedisTraineeSession],
         call_state: FromDishka[RedisCallState],
         batch_service: FromDishka[BatchFetcher],
+        settings: FromDishka[Settings],
     ) -> None:
         """Release old batch, fetch next batch and render."""
         assert callback.bot is not None
@@ -196,6 +206,7 @@ def create_batch_router() -> Router:
                 states,
                 msg_id,
                 trainee_session,
+                webapp_url=settings.call.webapp_url,
             )
 
     @router.callback_query(TraineeAction.filter(F.action == "refresh_batch"))
@@ -207,6 +218,7 @@ def create_batch_router() -> Router:
         trainee_session: FromDishka[RedisTraineeSession],
         call_state: FromDishka[RedisCallState],
         batch_service: FromDishka[BatchFetcher],
+        settings: FromDishka[Settings],
     ) -> None:
         """Retry loading contacts when none were available."""
         assert callback.bot is not None
@@ -233,6 +245,7 @@ def create_batch_router() -> Router:
                 states,
                 msg_id,
                 trainee_session,
+                webapp_url=settings.call.webapp_url,
             )
 
     return router

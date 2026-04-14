@@ -96,6 +96,7 @@ class DispositionTemplates:
 _SHEETS_POTENTIAL_ICON: dict[str, str] = {
     "wants_program": "🟢",
     "thinking": "💬",
+    "manually_added": "➕",
 }
 
 _SELECTED_TEXT: dict[str, Callable[[], str]] = {

@@ -12,6 +12,7 @@ from call_bot.repositories.protocols import (
     ContactBulkWriter,
     ContactByIdReader,
     ContactCallMarker,
+    ContactCreator,
     ContactDispositionWriter,
     ContactFieldUpdater,
 )
@@ -32,6 +33,7 @@ class ContactProvider(Provider):
         ContactAssignmentReleaser,
         ContactBulkWriter,
         ContactBulkDeleter,
+        ContactCreator,
         ContactDispositionWriter,
         ContactFieldUpdater,
     ]:

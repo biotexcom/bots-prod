@@ -174,8 +174,9 @@ call_bot/
       webapp/
         __init__.py            # Webapp router assembly — prefix /api/webapp
         auth.py                # validate_init_data() + get_telegram_user dependency
-        schemas.py             # TelegramUser, FormResponse, FormUpdateRequest, PhoneInput, PhoneResponse
+        schemas.py             # TelegramUser, FormResponse, FormUpdateRequest, PhoneInput, PhoneResponse, ContactCreateRequest
         form.py                # GET + PUT /api/webapp/form/{contact_id}
+        contact.py             # POST /api/webapp/contact — create new contact, background Sheets write
         error.py               # POST /api/webapp/error — frontend error reporting, rate-limited
         page.py                # GET /webapp — dynamic HTML with embedded form JSON (no auth)
 visa_bot/

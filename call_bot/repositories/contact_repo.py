@@ -19,19 +19,35 @@ class ContactRepository:
 
     __slots__ = ("_pool",)
 
-    _ALLOWED_COLUMNS: frozenset[str] = frozenset({
-        "name", "city", "age", "height", "weight", "children_count",
-        "cesarean_count", "blood_type", "status", "disposition",
-        "disposition_at", "disposition_by", "noanswer_streak",
-        "assigned_to", "assigned_at", "last_call_status", "last_call_cause",
-    })
+    _ALLOWED_COLUMNS: frozenset[str] = frozenset(
+        {
+            "name",
+            "city",
+            "age",
+            "height",
+            "weight",
+            "children_count",
+            "cesarean_count",
+            "blood_type",
+            "status",
+            "disposition",
+            "disposition_at",
+            "disposition_by",
+            "noanswer_streak",
+            "assigned_to",
+            "assigned_at",
+            "last_call_status",
+            "last_call_cause",
+        }
+    )
 
     def __init__(self, pool: asyncpg.Pool) -> None:
         self._pool = pool
 
     async def get_by_id(self, contact_id: int) -> Contact:
         row = await self._pool.fetchrow(
-            "SELECT * FROM call_bot.contacts WHERE id = $1", contact_id,
+            "SELECT * FROM call_bot.contacts WHERE id = $1",
+            contact_id,
         )
         if row is None:
             raise ContactNotFoundError(contact_id=contact_id)
@@ -39,34 +55,50 @@ class ContactRepository:
         return Contact.model_validate(dict(row))
 
     async def assign_batch(
-        self, telegram_id: int, count: int, after_id: int = 0,
+        self,
+        telegram_id: int,
+        count: int,
+        after_id: int = 0,
     ) -> list[Contact]:
         rows = await self._pool.fetch(
             "SELECT * FROM call_bot.assign_batch($1, $2, $3)",
-            telegram_id, count, after_id,
+            telegram_id,
+            count,
+            after_id,
         )
         logger.info(
-            "batch_assigned", telegram_id=telegram_id,
-            count=len(rows), after_id=after_id,
+            "batch_assigned",
+            telegram_id=telegram_id,
+            count=len(rows),
+            after_id=after_id,
         )
         return [Contact.model_validate(dict(r)) for r in rows]
 
     async def mark_called(
-        self, contact_id: int, last_call_status: str, *, cause: int | None = None,
+        self,
+        contact_id: int,
+        last_call_status: str,
+        *,
+        cause: int | None = None,
     ) -> None:
         await self._pool.execute(
             """UPDATE call_bot.contacts
                SET status = 'called', last_call_status = $1, last_call_cause = $2
                WHERE id = $3""",
-            last_call_status, cause, contact_id,
+            last_call_status,
+            cause,
+            contact_id,
         )
         logger.debug(
-            "contact_marked_called", contact_id=contact_id,
-            status=last_call_status, cause=cause,
+            "contact_marked_called",
+            contact_id=contact_id,
+            status=last_call_status,
+            cause=cause,
         )
 
     async def mark_called_batch(
-        self, updates: list[tuple[int, str, int | None]],
+        self,
+        updates: list[tuple[int, str, int | None]],
     ) -> None:
         if not updates:
             return
@@ -74,7 +106,9 @@ class ContactRepository:
         await self._pool.execute(
             "SELECT call_bot.mark_called_batch("
             "$1::bigint[], $2::text[], $3::integer[])",
-            list(ids), list(statuses), list(causes),
+            list(ids),
+            list(statuses),
+            list(causes),
         )
         logger.debug("contacts_marked_called_batch", count=len(updates))
 
@@ -95,7 +129,9 @@ class ContactRepository:
             telegram_id,
         )
         logger.debug(
-            "assigned_contacts_fetched", telegram_id=telegram_id, count=len(rows),
+            "assigned_contacts_fetched",
+            telegram_id=telegram_id,
+            count=len(rows),
         )
         return [Contact.model_validate(dict(r)) for r in rows]
 
@@ -170,17 +206,25 @@ class ContactRepository:
     ) -> int:
         streak = await self._pool.fetchval(
             "SELECT call_bot.apply_disposition($1, $2, $3, $4, $5, $6)",
-            contact_id, status, disposition, disposition_by,
-            increment_streak, reset_streak,
+            contact_id,
+            status,
+            disposition,
+            disposition_by,
+            increment_streak,
+            reset_streak,
         )
         logger.info(
-            "disposition_applied", contact_id=contact_id,
-            status=status, disposition=disposition, streak=streak,
+            "disposition_applied",
+            contact_id=contact_id,
+            status=status,
+            disposition=disposition,
+            streak=streak,
         )
         if not isinstance(streak, int):
             logger.error(
                 "apply_disposition_unexpected_return",
-                contact_id=contact_id, streak_value=streak,
+                contact_id=contact_id,
+                streak_value=streak,
                 streak_type=type(streak).__name__,
             )
             return 0
@@ -195,7 +239,9 @@ class ContactRepository:
     ) -> None:
         await self._pool.execute(
             "SELECT call_bot.move_to_trash($1, $2, $3)",
-            contact_id, trash_reason, trashed_by,
+            contact_id,
+            trash_reason,
+            trashed_by,
         )
         logger.info("contact_trashed", contact_id=contact_id, reason=trash_reason)
 
@@ -210,9 +256,48 @@ class ContactRepository:
         set_clause = ", ".join(f"{c} = ${i + 1}" for i, c in enumerate(cols))
         await self._pool.execute(
             f"UPDATE call_bot.contacts SET {set_clause} WHERE id = ${len(cols) + 1}",
-            *vals, contact_id,
+            *vals,
+            contact_id,
         )
         logger.debug("contact_fields_updated", contact_id=contact_id, fields=cols)
+
+    async def create_contact(
+        self,
+        *,
+        name: str,
+        telegram_id: int,
+        city: str | None = None,
+        age: int | None = None,
+        height: int | None = None,
+        weight: int | None = None,
+        children_count: int | None = None,
+        cesarean_count: int | None = None,
+        blood_type: str | None = None,
+    ) -> int:
+        contact_id: int = await self._pool.fetchval(
+            """INSERT INTO call_bot.contacts
+               (name, city, age, height, weight, children_count,
+                cesarean_count, blood_type, status, assigned_to,
+                assigned_at, disposition, disposition_at, disposition_by)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
+                       'assigned', $9, now(), 'manually_added', now(), $9)
+               RETURNING id""",
+            name,
+            city,
+            age,
+            height,
+            weight,
+            children_count,
+            cesarean_count,
+            blood_type,
+            telegram_id,
+        )
+        logger.info(
+            "contact_created",
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+        )
+        return contact_id
 
     async def delete_all(self) -> None:
         await self._pool.execute("DELETE FROM call_bot.contacts")

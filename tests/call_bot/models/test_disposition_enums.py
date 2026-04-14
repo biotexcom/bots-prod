@@ -3,6 +3,7 @@
 from call_bot.models.enums import (
     ANSWER_DISPOSITIONS,
     HOT_DISPOSITIONS,
+    NON_CALL_DISPOSITIONS,
     NOT_REACHED_DISPOSITIONS,
     STREAK_DISPOSITIONS,
     TRASH_DISPOSITIONS,
@@ -32,8 +33,8 @@ class TestContactStatus:
 
 
 class TestDisposition:
-    def test_has_13_values(self) -> None:
-        assert len(Disposition) == 13
+    def test_has_14_values(self) -> None:
+        assert len(Disposition) == 14
 
     def test_answer_dispositions_are_subset(self) -> None:
         assert set(Disposition) >= ANSWER_DISPOSITIONS
@@ -44,8 +45,10 @@ class TestDisposition:
     def test_answer_and_not_reached_are_disjoint(self) -> None:
         assert frozenset() == ANSWER_DISPOSITIONS & NOT_REACHED_DISPOSITIONS
 
-    def test_answer_plus_not_reached_covers_all(self) -> None:
-        assert set(Disposition) == ANSWER_DISPOSITIONS | NOT_REACHED_DISPOSITIONS
+    def test_answer_plus_not_reached_plus_non_call_covers_all(self) -> None:
+        assert set(Disposition) == (
+            ANSWER_DISPOSITIONS | NOT_REACHED_DISPOSITIONS | NON_CALL_DISPOSITIONS
+        )
 
     def test_trash_dispositions_count(self) -> None:
         assert len(TRASH_DISPOSITIONS) == 4

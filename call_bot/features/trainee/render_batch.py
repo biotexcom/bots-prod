@@ -4,7 +4,7 @@ import asyncio
 
 import structlog
 from aiogram import Bot
-from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 
 from call_bot.features.trainee.callbacks import TraineeAction
 from call_bot.features.trainee.render_card import _edit_or_send
@@ -70,6 +70,8 @@ def build_batch_keyboard(
     batch: list[int],
     states: dict[int, ContactState],
     all_processed: bool,
+    *,
+    webapp_url: str = "",
 ) -> InlineKeyboardMarkup:
     """Build inline keyboard for batch list with colored buttons.
 
@@ -100,6 +102,16 @@ def build_batch_keyboard(
             ]
         )
 
+    if webapp_url:
+        rows.append(
+            [
+                InlineKeyboardButton(
+                    text=BatchListTemplates.btn_add_contact(),
+                    web_app=WebAppInfo(url=f"{webapp_url}?mode=create"),
+                )
+            ]
+        )
+
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -110,6 +122,8 @@ async def render_batch_list(
     states: dict[int, ContactState],
     msg_id: int,
     session: RedisTraineeSession,
+    *,
+    webapp_url: str = "",
 ) -> None:
     """Render batch list. Requires pre-fetched data."""
     if not batch:
@@ -117,7 +131,12 @@ async def render_batch_list(
         kb = InlineKeyboardMarkup(inline_keyboard=[])
     else:
         text, flags = format_batch_text(batch, states)
-        kb = build_batch_keyboard(batch, states, flags.all_processed)
+        kb = build_batch_keyboard(
+            batch,
+            states,
+            flags.all_processed,
+            webapp_url=webapp_url,
+        )
 
     await _edit_or_send(bot, telegram_id, msg_id, text, kb, session)
 
@@ -145,10 +164,20 @@ def fire_and_forget_batch_render(
     states: dict[int, ContactState],
     msg_id: int,
     session: RedisTraineeSession,
+    *,
+    webapp_url: str = "",
 ) -> None:
     """Fire render_batch_list as a background task. Safe for fire-and-forget."""
     task = asyncio.create_task(
-        render_batch_list(bot, telegram_id, batch, states, msg_id, session),
+        render_batch_list(
+            bot,
+            telegram_id,
+            batch,
+            states,
+            msg_id,
+            session,
+            webapp_url=webapp_url,
+        ),
         name=f"batch-render-{telegram_id}",
     )
     _pending_batch_renders.add(task)

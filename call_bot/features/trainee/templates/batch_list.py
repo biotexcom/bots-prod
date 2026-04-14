@@ -60,3 +60,7 @@ class BatchListTemplates:
             ru="🔄 Новый список",
             uz="🔄 Yangi ro'yxat",
         )
+
+    @staticmethod
+    def btn_add_contact() -> str:
+        return _t(ru="➕ Добавить анкету", uz="➕ Anketa qo'shish")

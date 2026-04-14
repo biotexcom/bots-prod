@@ -241,3 +241,92 @@ class TestUpdateForm:
 
         fields = field_updater.update_fields.call_args.args[1]
         assert fields["city"] == "Ташкент"
+
+
+class TestCreateContact:
+    @staticmethod
+    def _phone(phone: str = "+998901234567", **kw: object) -> PhoneUpdate:
+        defaults = {
+            "country_code": "UZ",
+            "is_primary": True,
+            "has_telegram": False,
+            "telegram_username": None,
+            "has_whatsapp": False,
+        }
+        return PhoneUpdate(phone=phone, **(defaults | kw))
+
+    async def test_creates_contact_and_inserts_phones(self) -> None:
+        contact_creator = AsyncMock()
+        contact_creator.create_contact.return_value = 42
+        phone_writer = AsyncMock()
+
+        service = ContactFormService(
+            contact_reader=AsyncMock(),
+            field_updater=AsyncMock(),
+            phone_reader=AsyncMock(),
+            phone_writer=phone_writer,
+            contact_creator=contact_creator,
+        )
+
+        result = await service.create_contact(
+            telegram_id=111222,
+            name="Мария",
+            phones=[self._phone()],
+        )
+
+        assert result == 42
+        contact_creator.create_contact.assert_awaited_once()
+        phone_writer.replace_phones.assert_awaited_once()
+        phone_dicts = phone_writer.replace_phones.call_args.args[1]
+        assert len(phone_dicts) == 1
+
+    async def test_validates_phones_before_creating(self) -> None:
+        service = ContactFormService(
+            contact_reader=AsyncMock(),
+            field_updater=AsyncMock(),
+            phone_reader=AsyncMock(),
+            phone_writer=AsyncMock(),
+            contact_creator=AsyncMock(),
+        )
+
+        with pytest.raises(PhoneValidationError, match="exactly_one_primary"):
+            await service.create_contact(
+                telegram_id=111222,
+                name="Мария",
+                phones=[self._phone(is_primary=False)],
+            )
+
+    async def test_applies_title_case_to_name(self) -> None:
+        contact_creator = AsyncMock()
+        contact_creator.create_contact.return_value = 42
+
+        service = ContactFormService(
+            contact_reader=AsyncMock(),
+            field_updater=AsyncMock(),
+            phone_reader=AsyncMock(),
+            phone_writer=AsyncMock(),
+            contact_creator=contact_creator,
+        )
+
+        await service.create_contact(
+            telegram_id=111222,
+            name="мухаббатхон абдурахманова",
+            phones=[self._phone()],
+        )
+
+        call_kwargs = contact_creator.create_contact.call_args.kwargs
+        assert call_kwargs["name"] == "Мухаббатхон Абдурахманова"
+
+    async def test_raises_without_contact_creator(self) -> None:
+        service = ContactFormService(
+            contact_reader=AsyncMock(),
+            field_updater=AsyncMock(),
+            phone_reader=AsyncMock(),
+            phone_writer=AsyncMock(),
+        )
+        with pytest.raises(RuntimeError, match="ContactCreator dependency not provided"):
+            await service.create_contact(
+                telegram_id=111222,
+                name="Мария",
+                phones=[self._phone()],
+            )

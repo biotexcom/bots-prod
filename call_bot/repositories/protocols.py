@@ -13,6 +13,7 @@ __all__ = [
     "ContactBulkWriter",
     "ContactByIdReader",
     "ContactCallMarker",
+    "ContactCreator",
     "ContactDispositionWriter",
     "ContactFieldUpdater",
     "ContactPhoneBulkWriter",
@@ -135,6 +136,25 @@ class ContactPhoneWriter(Protocol):
     async def replace_phones(
         self, contact_id: int, phones: list[dict[str, object]]
     ) -> list[ContactPhone]: ...
+
+
+@runtime_checkable
+class ContactCreator(Protocol):
+    """Webapp — create a new contact assigned to the trainee."""
+
+    async def create_contact(
+        self,
+        *,
+        name: str,
+        telegram_id: int,
+        city: str | None = None,
+        age: int | None = None,
+        height: int | None = None,
+        weight: int | None = None,
+        children_count: int | None = None,
+        cesarean_count: int | None = None,
+        blood_type: str | None = None,
+    ) -> int: ...
 
 
 @runtime_checkable

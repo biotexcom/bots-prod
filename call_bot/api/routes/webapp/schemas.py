@@ -13,6 +13,23 @@ _LATIN_RE = re.compile(r"^[a-zA-Z\s]+$")
 _LETTERS_SPACES_RE = re.compile(r"^[а-яА-ЯёЁa-zA-Z\s]+$")
 
 
+def _validate_name_text(v: str) -> str:
+    """Shared name validation rules (length, charset, word count)."""
+    if len(v) < 3:
+        raise ValueError("name_too_short")
+    if len(v) > 100:
+        raise ValueError("name_too_long")
+    if not _LETTERS_SPACES_RE.match(v):
+        raise ValueError("name_forbidden_chars")
+    has_cyrillic = _CYRILLIC_RE.match(v) is not None
+    has_latin = _LATIN_RE.match(v) is not None
+    if not has_cyrillic and not has_latin:
+        raise ValueError("name_mixed_alphabets")
+    if len(v.split()) > 3:
+        raise ValueError("name_too_many_words")
+    return v
+
+
 class TelegramUser(BaseModel):
     """Telegram user from initData."""
 
@@ -95,19 +112,31 @@ class FormUpdateRequest(BaseModel):
         v = v.strip()
         if not v:
             return None
-        if len(v) < 3:
-            raise ValueError("name_too_short")
-        if len(v) > 100:
-            raise ValueError("name_too_long")
-        if not _LETTERS_SPACES_RE.match(v):
-            raise ValueError("name_forbidden_chars")
-        has_cyrillic = _CYRILLIC_RE.match(v) is not None
-        has_latin = _LATIN_RE.match(v) is not None
-        if not has_cyrillic and not has_latin:
-            raise ValueError("name_mixed_alphabets")
-        if len(v.split()) > 3:
-            raise ValueError("name_too_many_words")
-        return v
+        return _validate_name_text(v)
+
+
+class ContactCreateRequest(BaseModel):
+    """POST /api/webapp/contact request body."""
+
+    name: str
+    city: City | None = None
+    age: int | None = Field(None, ge=0, le=100)
+    height: int | None = Field(None, ge=0, le=250)
+    weight: int | None = Field(None, ge=0, le=200)
+    children_count: int | None = Field(None, ge=0, le=10)
+    cesarean_count: int | None = Field(None, ge=0, le=5)
+    blood_type: BloodType | None = None
+    phones: list[PhoneInput] = Field(..., min_length=1, max_length=5)
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def validate_name(cls, v: str | None) -> str:
+        if v is None:
+            raise ValueError("name_required")
+        v = v.strip()
+        if not v:
+            raise ValueError("name_required")
+        return _validate_name_text(v)
 
 
 class ErrorReportRequest(BaseModel):

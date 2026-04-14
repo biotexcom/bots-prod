@@ -15,6 +15,8 @@ from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from gspread.utils import ValueInputOption
 
+from libs.i18n import _t
+
 logger = structlog.get_logger(__name__)
 
 _RETRY_ON = (
@@ -242,3 +244,104 @@ class GoogleSheetsClient:
             lambda: asyncio.to_thread(_append, ws),
         )
         logger.debug("spreadsheet_row_appended", spreadsheet_id=spreadsheet_id)
+
+    @stamina.retry(on=_RETRY_ON, attempts=5, timeout=75)
+    async def create_filter_view(
+        self,
+        spreadsheet_id: str,
+        *,
+        date: str,
+        filter_title: str = "",
+    ) -> int:
+        """Create a named filter view on the first sheet. Returns filter_view_id."""
+        sh = await self._get_spreadsheet(spreadsheet_id)
+        ws = sh.sheet1
+        title = filter_title or _t(ru="Сегодня", uz="Bugun")
+
+        def _create(spreadsheet: gspread.Spreadsheet, sheet_id: int) -> int:
+            body = {
+                "requests": [
+                    {
+                        "addFilterView": {
+                            "filter": {
+                                "title": title,
+                                "range": {
+                                    "sheetId": sheet_id,
+                                    "startRowIndex": 0,
+                                },
+                                "criteria": {
+                                    "0": {
+                                        "condition": {
+                                            "type": "TEXT_EQ",
+                                            "values": [
+                                                {"userEnteredValue": date},
+                                            ],
+                                        },
+                                    },
+                                },
+                            },
+                        },
+                    }
+                ],
+            }
+            result = spreadsheet.batch_update(body)
+            fv_id: int = result["replies"][0]["addFilterView"]["filter"]["filterViewId"]
+            return fv_id
+
+        view_id = await self._with_evict(
+            spreadsheet_id,
+            lambda: asyncio.to_thread(_create, sh, ws.id),
+        )
+        logger.debug(
+            "filter_view_created",
+            spreadsheet_id=spreadsheet_id,
+            filter_view_id=view_id,
+        )
+        return view_id
+
+    @stamina.retry(on=_RETRY_ON, attempts=5, timeout=75)
+    async def update_filter_view_date(
+        self,
+        spreadsheet_id: str,
+        *,
+        filter_view_id: int,
+        date: str,
+    ) -> None:
+        """Update an existing filter view to show only the given date."""
+        sh = await self._get_spreadsheet(spreadsheet_id)
+
+        def _update(spreadsheet: gspread.Spreadsheet) -> None:
+            body = {
+                "requests": [
+                    {
+                        "updateFilterView": {
+                            "filter": {
+                                "filterViewId": filter_view_id,
+                                "criteria": {
+                                    "0": {
+                                        "condition": {
+                                            "type": "TEXT_EQ",
+                                            "values": [
+                                                {"userEnteredValue": date},
+                                            ],
+                                        },
+                                    },
+                                },
+                            },
+                            "fields": "criteria",
+                        },
+                    }
+                ],
+            }
+            spreadsheet.batch_update(body)
+
+        await self._with_evict(
+            spreadsheet_id,
+            lambda: asyncio.to_thread(_update, sh),
+        )
+        logger.debug(
+            "filter_view_date_updated",
+            spreadsheet_id=spreadsheet_id,
+            filter_view_id=filter_view_id,
+            date=date,
+        )

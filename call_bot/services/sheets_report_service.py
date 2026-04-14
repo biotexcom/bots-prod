@@ -16,6 +16,7 @@ from call_bot.features.trainee.templates import (
 )
 from call_bot.models.call_state import ContactState
 from call_bot.models.contact import Contact
+from libs.common.timezone import now_kyiv
 from libs.config import Settings
 from libs.google_sheets import GoogleSheetsClient
 from libs.google_sheets.call_report import (
@@ -40,7 +41,15 @@ _SHEETS_RETRY_ON = (
     gspread.exceptions.APIError,
     requests.exceptions.ConnectionError,
 )
-_POTENTIAL_DISPOSITIONS: frozenset[str] = frozenset({"wants_program", "thinking"})
+_POTENTIAL_DISPOSITIONS: frozenset[str] = frozenset(
+    {
+        "wants_program",
+        "thinking",
+        "manually_added",
+    }
+)
+_last_filter_date: dict[int, str] = {}
+_filter_view_ids: dict[str, int] = {}
 
 
 class SheetsReportService:
@@ -147,21 +156,76 @@ class SheetsReportService:
                 notify=notify,
             )
         else:
-            self._schedule_append(sid, contact.id, row)
+            self._schedule_append(
+                sid,
+                contact.id,
+                row,
+                telegram_id=telegram_id,
+            )
             if p_row:
                 self._schedule_potential_append(sid, contact.id, p_row)
+
+    async def report_manual_add(
+        self,
+        *,
+        telegram_id: int,
+        name: str | None,
+        phone: str,
+        city: str | None = None,
+        age: int | None = None,
+        height: int | None = None,
+        weight: int | None = None,
+        children_count: int | None = None,
+        cesarean_count: int | None = None,
+        blood_type: str | None = None,
+    ) -> None:
+        """Write manually added contact to Потенциальные sheet.
+
+        Called from POST /api/webapp/contact as background task.
+        No Результаты row — no call happened.
+        """
+        manager = await self._manager_reader.get_by_telegram_id(telegram_id)
+        if manager is None or not manager.email:
+            raise NoEmailError(manager_id=manager.id if manager else 0)
+
+        p_row = build_potential_row(
+            phone=phone,
+            name=name,
+            city=city,
+            age=age,
+            height=height,
+            weight=weight,
+            children_count=children_count,
+            cesarean_count=(
+                str(cesarean_count) if cesarean_count is not None else None
+            ),
+            blood_type=blood_type,
+            disposition_text="➕",
+        )
+
+        sid = manager.spreadsheet_id
+        if sid:
+            self._schedule_potential_append(sid, 0, p_row)
+        else:
+            logger.error(
+                "manual_add_no_spreadsheet",
+                telegram_id=telegram_id,
+            )
 
     def _schedule_append(
         self,
         sid: str,
         contact_id: int,
         row: list[str],
+        *,
+        telegram_id: int = 0,
     ) -> None:
         """Fire-and-forget: append row to existing spreadsheet."""
+        sheets = self._sheets
 
         async def _task() -> None:
             try:
-                await self._sheets.append_row(
+                await sheets.append_row(
                     sid,
                     row,
                     expected_title=results_sheet_title(),
@@ -171,6 +235,9 @@ class SheetsReportService:
                 logger.exception("sheets_append_failed", contact_id=contact_id)
             except Exception:
                 logger.exception("sheets_append_unexpected", contact_id=contact_id)
+            # Update daily filter (best-effort)
+            if telegram_id:
+                await _try_update_filter(sheets, sid, telegram_id)
 
         task = asyncio.create_task(_task(), name=f"sheets-{contact_id}")
         _pending.add(task)
@@ -262,6 +329,20 @@ class SheetsReportService:
                         hdr,
                         sheet_title=results_sheet_title(),
                     )
+                    # Create daily filter view (best-effort)
+                    today = now_kyiv().strftime("%d.%m.%Y")
+                    try:
+                        fv_id = await sheets.create_filter_view(
+                            new_sid,
+                            date=today,
+                        )
+                        _filter_view_ids[new_sid] = fv_id
+                        _last_filter_date[telegram_id] = today
+                    except Exception:
+                        logger.exception(
+                            "filter_view_create_failed",
+                            spreadsheet_id=new_sid,
+                        )
                     await sheets.append_row(new_sid, row)
                     await _append_potential(new_sid)
 
@@ -287,3 +368,36 @@ class SheetsReportService:
         )
         _pending.add(task)
         task.add_done_callback(_pending.discard)
+
+
+async def _try_update_filter(
+    sheets: GoogleSheetsClient,
+    sid: str,
+    telegram_id: int,
+) -> None:
+    """Update filter view date if the day changed. Best-effort."""
+    today = now_kyiv().strftime("%d.%m.%Y")
+    if _last_filter_date.get(telegram_id) == today:
+        return
+    fv_id = _filter_view_ids.get(sid)
+    if fv_id is None:
+        return
+    try:
+        await sheets.update_filter_view_date(
+            sid,
+            filter_view_id=fv_id,
+            date=today,
+        )
+        _last_filter_date[telegram_id] = today
+        logger.info(
+            "filter_view_date_updated",
+            spreadsheet_id=sid,
+            telegram_id=telegram_id,
+            date=today,
+        )
+    except Exception:
+        logger.exception(
+            "filter_view_update_failed",
+            spreadsheet_id=sid,
+            telegram_id=telegram_id,
+        )

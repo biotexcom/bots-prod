@@ -5,6 +5,7 @@ from enum import IntEnum, StrEnum
 __all__ = [
     "ANSWER_DISPOSITIONS",
     "HOT_DISPOSITIONS",
+    "NON_CALL_DISPOSITIONS",
     "NOT_REACHED_DISPOSITIONS",
     "STREAK_DISPOSITIONS",
     "SYSTEM_ERRORS",
@@ -133,6 +134,8 @@ class Disposition(StrEnum):
     BLOCKED = "blocked"
     NOT_EXISTS = "not_exists"
     WRONG_NUMBER = "wrong_number"
+    # Non-call disposition (added via Mini App)
+    MANUALLY_ADDED = "manually_added"
 
 
 class TrashReason(StrEnum):
@@ -187,5 +190,7 @@ STREAK_DISPOSITIONS: frozenset[Disposition] = frozenset(
 )
 
 HOT_DISPOSITIONS: frozenset[Disposition] = frozenset({Disposition.WANTS_PROGRAM})
+
+NON_CALL_DISPOSITIONS: frozenset[Disposition] = frozenset({Disposition.MANUALLY_ADDED})
 
 WARM_DISPOSITIONS: frozenset[Disposition] = frozenset({Disposition.THINKING})

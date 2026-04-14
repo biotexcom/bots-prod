@@ -47,3 +47,6 @@ class TestDispositionTemplates:
 
     def test_sheets_potential_icon_unknown_returns_fallback(self) -> None:
         assert DispositionTemplates.sheets_potential_icon("rejected") == "❓"
+
+    def test_sheets_potential_icon_manually_added(self) -> None:
+        assert DispositionTemplates.sheets_potential_icon("manually_added") == "➕"

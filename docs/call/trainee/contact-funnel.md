@@ -152,6 +152,7 @@ contact-funnel: бизнес-правила **после** `called` — disposit
 | `blocked` | 🔒 Номер заблокирован | 🔒 Raqam bloklangan | 30 дней | пул | нет | Нет |
 | `not_exists` | 🚫 Номер не существует | 🚫 Raqam mavjud emas | никогда | `contacts_trash` | — | Нет |
 | `wrong_number` | ❌ Неправильно набранный номер | ❌ Noto'g'ri raqam | никогда | `contacts_trash` | — | Нет |
+| `manually_added` | ➕ Добавлена вручную | ➕ Qo'lda qo'shildi | — | `assigned`, закреплён | — | Нет |
 | — (WRONG_PHONE) | ⚠️ Номер неверный | ⚠️ Raqam noto'g'ri | никогда | `contacts_trash` | — | — |
 | — (NOMONEY) | 🛑 Пополните баланс | 🛑 Balansni to'ldiring | — | без изменений | — | — |
 | — (BUSYOUT) | ⚠️ Все линии заняты | ⚠️ Barcha liniyalar band | — | без изменений | — | — |

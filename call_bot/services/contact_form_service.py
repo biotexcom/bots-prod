@@ -16,6 +16,9 @@ from call_bot.repositories.protocols import (
     ContactPhoneReader,
     ContactPhoneWriter,
 )
+from call_bot.repositories.protocols import (
+    ContactCreator as RepoContactCreator,
+)
 
 if TYPE_CHECKING:
     from call_bot.models.contact_phone import ContactPhone
@@ -39,7 +42,13 @@ class PhoneUpdate:
 class ContactFormService:
     """Webapp form: read + update contact fields and phones."""
 
-    __slots__ = ("_contact_reader", "_field_updater", "_phone_reader", "_phone_writer")
+    __slots__ = (
+        "_contact_creator",
+        "_contact_reader",
+        "_field_updater",
+        "_phone_reader",
+        "_phone_writer",
+    )
 
     def __init__(
         self,
@@ -48,11 +57,13 @@ class ContactFormService:
         field_updater: ContactFieldUpdater,
         phone_reader: ContactPhoneReader,
         phone_writer: ContactPhoneWriter,
+        contact_creator: RepoContactCreator | None = None,
     ) -> None:
         self._contact_reader = contact_reader
         self._field_updater = field_updater
         self._phone_reader = phone_reader
         self._phone_writer = phone_writer
+        self._contact_creator = contact_creator
 
     async def get_form(self, contact_id: int, *, telegram_id: int) -> FormData:
         """Load contact + phones for the form. Checks access."""
@@ -143,6 +154,59 @@ class ContactFormService:
         ]
         await self._phone_writer.replace_phones(contact_id, phone_dicts)
         logger.info("form_phones_replaced", contact_id=contact_id, count=len(phones))
+
+    async def create_contact(
+        self,
+        *,
+        telegram_id: int,
+        name: str,
+        city: City | None = None,
+        age: int | None = None,
+        height: int | None = None,
+        weight: int | None = None,
+        children_count: int | None = None,
+        cesarean_count: int | None = None,
+        blood_type: BloodType | None = None,
+        phones: list[PhoneUpdate],
+    ) -> int:
+        """Create a new contact assigned to the trainee. Returns contact_id."""
+        if self._contact_creator is None:
+            msg = "ContactCreator dependency not provided"
+            raise RuntimeError(msg)
+        _validate_phones(phones)
+
+        contact_id = await self._contact_creator.create_contact(
+            name=name.title() if name else name,
+            telegram_id=telegram_id,
+            city=city.value if city else None,
+            age=age,
+            height=height,
+            weight=weight,
+            children_count=children_count,
+            cesarean_count=cesarean_count,
+            blood_type=blood_type.value if blood_type else None,
+        )
+        logger.info("contact_created_via_form", contact_id=contact_id)
+
+        phone_dicts = [
+            {
+                "phone": p.phone,
+                "country_code": p.country_code,
+                "is_primary": p.is_primary,
+                "has_telegram": p.has_telegram,
+                "telegram_username": p.telegram_username,
+                "has_whatsapp": p.has_whatsapp,
+            }
+            for p in phones
+        ]
+        await self._phone_writer.replace_phones(contact_id, phone_dicts)
+        logger.info(
+            "contact_phones_created",
+            contact_id=contact_id,
+            count=len(phones),
+        )
+
+        return contact_id
 
 
 def _validate_phones(phones: list[PhoneUpdate]) -> None:
