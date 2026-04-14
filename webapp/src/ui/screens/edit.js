@@ -17,11 +17,12 @@ import { createPickerOpeners, displayBloodType, displayCity } from "./edit-picke
 /**
  * Create the edit form screen (iOS style).
  * @param {{ name: string | null, city: string | null, age: number | null, height: number | null, weight: number | null, children_count: number | null, cesarean_count: number | null, blood_type: string | null, phones: PhoneData[] }} data
- * @param {{ nav: import("../../nav.js").NavStack, onPhoneTap?: (phone: PhoneData) => void | Promise<void>, onPhoneAdd?: () => void | Promise<void>, onSave?: () => void }} options
- * @returns {{ el: HTMLElement, validate: () => boolean, isDirty: () => boolean, getFormData: () => Record<string, unknown>, setDisabled: (disabled: boolean) => void, phoneManager: ReturnType<typeof import("../../phone-manager.js").createPhoneManager>, rerenderPhones: () => void, destroy: () => void }}
+ * @param {{ nav: import("../../nav.js").NavStack, mode?: "edit" | "create", onPhoneTap?: (phone: PhoneData) => void | Promise<void>, onPhoneAdd?: () => void | Promise<void>, onSave?: () => void }} options
+ * @returns {{ el: HTMLElement, validate: () => boolean, isDirty: () => boolean, getFormData: () => Record<string, unknown>, setDisabled: (disabled: boolean) => void, phoneManager: ReturnType<typeof import("../../phone-manager.js").createPhoneManager>, rerenderPhones: () => void, saveBtn: HTMLButtonElement, destroy: () => void }}
  */
 export function createEditScreen(data, options) {
-  const { nav, onPhoneTap, onPhoneAdd, onSave } = options;
+  const { nav, mode = "edit", onPhoneTap, onPhoneAdd, onSave } = options;
+  const isCreate = mode === "create";
   /** @type {Array<{ destroy: () => void }>} */
   const components = [];
   const controller = new AbortController();
@@ -37,11 +38,13 @@ export function createEditScreen(data, options) {
   navSpacer.className = "ios-navbar__btn ios-navbar__btn--left";
   const navTitle = document.createElement("span");
   navTitle.className = "ios-navbar__title";
-  navTitle.textContent = t("Редактирование", "Tahrirlash");
+  navTitle.textContent = isCreate
+    ? t("Добавить анкету", "Anketa qo'shish")
+    : t("Редактирование", "Tahrirlash");
   const saveBtn = document.createElement("button");
   saveBtn.className = "ios-navbar__btn ios-navbar__btn--right";
   saveBtn.type = "button";
-  saveBtn.textContent = t("Сохранить", "Saqlash");
+  saveBtn.textContent = isCreate ? t("Добавить", "Qo'shish") : t("Сохранить", "Saqlash");
   saveBtn.disabled = true;
   saveBtn.addEventListener("click", () => onSave?.(), { signal: controller.signal });
   navbar.append(navSpacer, navTitle, saveBtn);
@@ -214,10 +217,12 @@ export function createEditScreen(data, options) {
       values[name] = field.input.value;
     }
     const errors = validateAll(values);
+    const lang = getLang();
     section1.clearError();
+    section3.clearError();
 
+    // Text field format errors (invalid name, out-of-range numbers)
     if (errors.length > 0) {
-      const lang = getLang();
       section1.showError(ERRORS[errors[0].errorKey]?.[lang] ?? errors[0].errorKey);
       const first = textFields[errors[0].name];
       first.input.focus();
@@ -225,8 +230,28 @@ export function createEditScreen(data, options) {
         first.input.scrollIntoView({ behavior: "smooth", block: "center" });
       });
       globalThis.Telegram?.WebApp?.HapticFeedback?.notificationOccurred("error");
+      return false;
     }
-    return errors.length === 0;
+
+    // Create mode: name is required
+    if (isCreate && !nameCell.input.value.trim()) {
+      section1.showError(ERRORS.name_required[lang]);
+      nameCell.input.focus();
+      requestAnimationFrame(() => {
+        nameCell.input.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
+      globalThis.Telegram?.WebApp?.HapticFeedback?.notificationOccurred("error");
+      return false;
+    }
+
+    // Create mode: at least one phone
+    if (isCreate && phoneManager.getPhones().length === 0) {
+      section3.showError(ERRORS.phone_required_create[lang]);
+      globalThis.Telegram?.WebApp?.HapticFeedback?.notificationOccurred("error");
+      return false;
+    }
+
+    return true;
   }
 
   function isDirty() {

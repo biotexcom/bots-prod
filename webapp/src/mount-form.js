@@ -1,20 +1,22 @@
 // @ts-check
 
-import { updateForm } from "./api/form.js";
+import { createContact, updateForm } from "./api/form.js";
 import { getLang, TEXTS } from "./i18n.js";
 import { createEditScreen } from "./ui/screens/edit.js";
 
 /**
- * Mount the edit form as root nav screen with MainButton + BackButton wiring.
+ * Mount the edit/create form as root nav screen with MainButton + BackButton wiring.
  * @param {object} deps
  * @param {typeof globalThis.Telegram.WebApp | undefined} deps.tg
  * @param {import("./nav.js").NavStack} deps.nav
  * @param {HTMLElement} deps.navContainer
  * @param {number} deps.contactId
+ * @param {"edit" | "create"} [deps.mode]
  * @param {import("./api/form.js").FormDataResponse} data
  */
 export function mountForm(deps, data) {
-  const { tg, nav, navContainer, contactId } = deps;
+  const { tg, nav, navContainer, contactId, mode = "edit" } = deps;
+  const isCreate = mode === "create";
   const lang = getLang();
   /** @type {{ el: HTMLElement, destroy: () => void } | null} */
   let activeOverlay = null;
@@ -24,6 +26,7 @@ export function mountForm(deps, data) {
   nav.push("main", (screenEl) => {
     const screen = createEditScreen(data, {
       nav,
+      mode,
       onSave() {
         if (!screen.validate()) return;
         save();
@@ -72,7 +75,8 @@ export function mountForm(deps, data) {
     };
 
     if (tg) {
-      tg.MainButton.setParams({ text: TEXTS.main_button[lang], is_visible: false });
+      const mainBtnText = isCreate ? TEXTS.create_button[lang] : TEXTS.main_button[lang];
+      tg.MainButton.setParams({ text: mainBtnText, is_visible: false });
       tg.MainButton.onClick(onMainButtonClick);
     }
 
@@ -125,7 +129,11 @@ export function mountForm(deps, data) {
       }
 
       try {
-        await updateForm(contactId, screen.getFormData());
+        if (isCreate) {
+          await createContact(screen.getFormData());
+        } else {
+          await updateForm(contactId, screen.getFormData());
+        }
         tg?.HapticFeedback?.notificationOccurred("success");
         const { createSuccessOverlay } = await import("./ui/screens/success-overlay.js");
         activeOverlay = createSuccessOverlay(() => tg?.close());

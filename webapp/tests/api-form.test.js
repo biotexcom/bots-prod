@@ -10,7 +10,7 @@ globalThis.fetch = mock.fn(async () => ({
 }));
 globalThis.Telegram = { WebApp: { initData: "x" } };
 
-const { getForm, updateForm } = await import("../src/api/form.js");
+const { getForm, updateForm, createContact } = await import("../src/api/form.js");
 
 describe("getForm", () => {
   beforeEach(() => globalThis.fetch.mock.resetCalls());
@@ -49,5 +49,38 @@ describe("updateForm", () => {
     assert.equal(opts.method, "PUT");
     assert.equal(JSON.parse(opts.body).name, "Updated");
     assert.equal(result.ok, true);
+  });
+});
+
+describe("createContact", () => {
+  beforeEach(() => globalThis.fetch.mock.resetCalls());
+
+  it("calls POST /contact with body", async () => {
+    globalThis.fetch.mock.mockImplementation(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ contact_id: 99 }),
+    }));
+
+    const payload = {
+      name: "Test",
+      phones: [
+        {
+          phone: "901234567",
+          country_code: "UZ",
+          is_primary: true,
+          has_telegram: false,
+          telegram_username: null,
+          has_whatsapp: false,
+        },
+      ],
+    };
+    const result = await createContact(payload);
+
+    const [url, opts] = globalThis.fetch.mock.calls[0].arguments;
+    assert.match(url, /\/contact$/);
+    assert.equal(opts.method, "POST");
+    assert.equal(JSON.parse(opts.body).name, "Test");
+    assert.equal(result.contact_id, 99);
   });
 });

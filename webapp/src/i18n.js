@@ -117,6 +117,8 @@ export const ERRORS = {
   height_range: { ru: "От 0 до 250", uz: "0 dan 250 gacha" },
   weight_range: { ru: "От 0 до 200", uz: "0 dan 200 gacha" },
   not_integer: { ru: "Введите число", uz: "Raqam kiriting" },
+  name_required: { ru: "Введите имя", uz: "Ismni kiriting" },
+  phone_required_create: { ru: "Добавьте хотя бы один номер", uz: "Kamida bitta raqam qo'shing" },
 };
 
 /** Phone validation error messages. */
@@ -153,4 +155,5 @@ export const TEXTS = {
     uz: "Saqlab bo'lmadi, qayta urinib ko'ring",
   },
   success: { ru: "Сохранено", uz: "Saqlandi" },
+  create_button: { ru: "Добавить анкету", uz: "Anketa qo'shish" },
 };

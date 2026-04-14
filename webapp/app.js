@@ -27,6 +27,19 @@ window.addEventListener("unhandledrejection", (e) => {
   reportError(message, stack);
 });
 
+/** Empty form data for create mode (no API fetch needed). */
+const EMPTY_FORM = /** @type {import("./src/api/form.js").FormDataResponse} */ ({
+  name: null,
+  city: null,
+  age: null,
+  height: null,
+  weight: null,
+  children_count: null,
+  cesarean_count: null,
+  blood_type: null,
+  phones: [],
+});
+
 const tg = globalThis.Telegram?.WebApp;
 
 // 1. Telegram lifecycle — immediately, before any async
@@ -57,11 +70,12 @@ appEl.appendChild(navContainer);
 const nav = createNavStack(navContainer);
 const _swipe = enableEdgeSwipe(navContainer, () => nav.pop());
 
-// 5. Parse contact_id
+// 5. Parse URL params
 const params = new URLSearchParams(globalThis.location?.search ?? "");
 const contactId = Number(params.get("contact_id")) || 0;
+const mode = params.get("mode");
 
-// 6. Boot — prefer embedded data over API fetch
+// 6. Boot — create mode, embedded data, or API fetch
 const embeddedEl = document.getElementById("__DATA__");
 /** @type {import("./src/api/form.js").FormDataResponse | null} */
 let embeddedData = null;
@@ -73,12 +87,14 @@ if (embeddedEl) {
   }
 }
 
-if (embeddedData && contactId) {
-  mountForm({ tg, nav, navContainer, contactId }, embeddedData);
+if (mode === "create") {
+  mountForm({ tg, nav, navContainer, contactId: 0, mode: "create" }, EMPTY_FORM);
+} else if (embeddedData && contactId) {
+  mountForm({ tg, nav, navContainer, contactId, mode: "edit" }, embeddedData);
 } else if (contactId) {
   loadAndMount(contactId);
 } else if (IS_DEV) {
-  mountForm({ tg, nav, navContainer, contactId: 0 }, MOCK_CONTACT);
+  mountForm({ tg, nav, navContainer, contactId: 0, mode: "edit" }, MOCK_CONTACT);
 } else {
   tg?.showAlert("Missing contact ID");
   tg?.close();
@@ -98,7 +114,7 @@ async function loadAndMount(id) {
   try {
     const data = await getForm(id);
     skeleton.destroy();
-    mountForm({ tg, nav, navContainer, contactId: id }, data);
+    mountForm({ tg, nav, navContainer, contactId: id, mode: "edit" }, data);
   } catch (err) {
     skeleton.destroy();
     handleLoadError(err, id);

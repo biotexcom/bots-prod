@@ -243,6 +243,17 @@ Contact can have multiple phone numbers. Displayed below the main fields.
 - Stays visible after call ends with ANSWER result
 - NOT shown if call was not answered (NOANSWER, BUSY, FAIL, etc.)
 
+## Create mode (W13)
+The same form supports creating new contacts. See `docs/webapp/add-contact.md` for the full spec.
+Key differences from edit mode:
+- URL: `/webapp?mode=create` (no `contact_id`)
+- No API fetch on load — empty form mounted directly
+- Name required (edit mode: optional)
+- At least one phone required (edit mode: phones already exist from DB)
+- Save: `POST /api/webapp/contact` instead of `PUT /api/webapp/form/{id}`
+- Navbar title: "Добавить анкету" instead of "Редактирование"
+- MainButton: "Добавить анкету" instead of "Обновить"
+
 ## Future optimization: SSR pre-render
 Not for Phase 1 — implement if loading feels slow after measuring.
 1. Trainee clicks contact → bot shows card → **server pre-renders HTML with data and caches by contact_id**

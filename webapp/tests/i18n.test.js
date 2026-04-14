@@ -66,6 +66,8 @@ describe("i18n", () => {
       "height_range",
       "weight_range",
       "not_integer",
+      "name_required",
+      "phone_required_create",
     ];
     for (const key of keys) {
       assert.ok(key in ERRORS, `missing error: ${key}`);
@@ -77,7 +79,7 @@ describe("i18n", () => {
 
 describe("TEXTS — W3 screen texts", () => {
   it("has all required keys", () => {
-    const keys = ["main_button", "load_error", "retry", "save_error", "success"];
+    const keys = ["main_button", "load_error", "retry", "save_error", "success", "create_button"];
     for (const key of keys) {
       assert.ok(key in TEXTS, `missing TEXTS.${key}`);
       assert.ok("ru" in TEXTS[key], `missing TEXTS.${key}.ru`);

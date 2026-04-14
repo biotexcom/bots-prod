@@ -43,3 +43,17 @@ export function updateForm(contactId, data) {
     })
   );
 }
+
+/**
+ * Create a new contact with form data.
+ * @param {Record<string, unknown>} data
+ * @returns {Promise<{contact_id: number}>}
+ */
+export function createContact(data) {
+  return /** @type {Promise<{contact_id: number}>} */ (
+    apiCall("/contact", {
+      method: "POST",
+      body: JSON.stringify(data),
+    })
+  );
+}
