@@ -246,6 +246,40 @@ class GoogleSheetsClient:
         logger.debug("spreadsheet_row_appended", spreadsheet_id=spreadsheet_id)
 
     @stamina.retry(on=_RETRY_ON, attempts=5, timeout=75)
+    async def find_filter_view(
+        self,
+        spreadsheet_id: str,
+        *,
+        title: str = "",
+    ) -> int | None:
+        """Find an existing filter view by title. Returns ID or None."""
+        sh = await self._get_spreadsheet(spreadsheet_id)
+        search_titles = (
+            {title} if title
+            else {"Сегодня", "Bugun"}
+        )
+
+        def _find(spreadsheet: gspread.Spreadsheet) -> int | None:
+            metadata = spreadsheet.fetch_sheet_metadata()
+            for sheet in metadata.get("sheets", []):
+                for fv in sheet.get("filterViews", []):
+                    if fv.get("title") in search_titles:
+                        return fv["filterViewId"]
+            return None
+
+        result = await self._with_evict(
+            spreadsheet_id,
+            lambda: asyncio.to_thread(_find, sh),
+        )
+        if result is not None:
+            logger.debug(
+                "filter_view_found",
+                spreadsheet_id=spreadsheet_id,
+                filter_view_id=result,
+            )
+        return result
+
+    @stamina.retry(on=_RETRY_ON, attempts=5, timeout=75)
     async def create_filter_view(
         self,
         spreadsheet_id: str,
