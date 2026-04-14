@@ -32,6 +32,7 @@ export function mountForm(deps, data) {
         save();
       },
       async onPhoneTap(phone) {
+        tg?.MainButton.hide();
         const { pushPhoneEdit } = await import("./ui/screens/phone-edit.js");
         pushPhoneEdit(nav, {
           phone,
@@ -52,6 +53,7 @@ export function mountForm(deps, data) {
         });
       },
       async onPhoneAdd() {
+        tg?.MainButton.hide();
         const { pushPhoneEdit } = await import("./ui/screens/phone-edit.js");
         pushPhoneEdit(nav, {
           mode: "add",
@@ -114,6 +116,8 @@ export function mountForm(deps, data) {
       for (const m of mutations) {
         if (m.removedNodes.length > 0 && nav.depth === 1) {
           showRootBackButton();
+          // Re-show MainButton if form is dirty
+          if (tg && screen.isDirty()) tg.MainButton.show();
           break;
         }
       }
