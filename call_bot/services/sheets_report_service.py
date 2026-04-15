@@ -49,6 +49,7 @@ _POTENTIAL_DISPOSITIONS: frozenset[str] = frozenset(
     }
 )
 _last_filter_date: dict[int, str] = {}
+_POTENTIAL_SHEET_ALIASES: frozenset[str] = frozenset({"Потенциальные", "Potentsial"})
 
 
 class SheetsReportService:
@@ -255,8 +256,14 @@ class SheetsReportService:
 
         async def _task() -> None:
             try:
-                await sheets.ensure_sheet(sid, p_title, p_hdr)
-                await sheets.append_to_sheet(sid, p_title, row)
+                await sheets.ensure_sheet(
+                    sid, p_title, p_hdr,
+                    aliases=_POTENTIAL_SHEET_ALIASES,
+                )
+                await sheets.append_to_sheet(
+                    sid, p_title, row,
+                    aliases=_POTENTIAL_SHEET_ALIASES,
+                )
             except _SHEETS_RETRY_ON:
                 logger.exception("potential_append_failed", contact_id=contact_id)
             except Exception:

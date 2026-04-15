@@ -157,13 +157,20 @@ class GoogleSheetsClient:
         spreadsheet_id: str,
         sheet_title: str,
         headers: list[str],
+        *,
+        aliases: frozenset[str] = frozenset(),
     ) -> None:
-        """Create a named sheet with headers if it doesn't exist."""
+        """Create a named sheet with headers if it doesn't exist.
+
+        If ``aliases`` provided, checks all names before creating.
+        This prevents duplicate sheets in different languages.
+        """
         sh = await self._get_spreadsheet(spreadsheet_id)
+        check_titles = {sheet_title} | aliases
 
         def _setup(title: str, hdr: list[str]) -> None:
             existing = [ws.title for ws in sh.worksheets()]
-            if title in existing:
+            if check_titles & set(existing):
                 return
             ws = sh.add_worksheet(
                 title=title,
@@ -191,17 +198,32 @@ class GoogleSheetsClient:
         spreadsheet_id: str,
         sheet_title: str,
         row: list[str],
+        *,
+        aliases: frozenset[str] = frozenset(),
     ) -> None:
-        """Append data row to a named sheet (not sheet1)."""
-        sh = await self._get_spreadsheet(spreadsheet_id)
+        """Append data row to a named sheet (not sheet1).
 
-        def _append(title: str) -> None:
-            ws = sh.worksheet(title)
-            ws.append_row(row, value_input_option=ValueInputOption.raw)
+        If ``aliases`` provided, tries each name until one matches.
+        """
+        sh = await self._get_spreadsheet(spreadsheet_id)
+        titles_to_try = [sheet_title, *aliases]
+
+        def _append() -> None:
+            for t in titles_to_try:
+                try:
+                    ws = sh.worksheet(t)
+                    ws.append_row(row, value_input_option=ValueInputOption.raw)
+                    return
+                except gspread.exceptions.WorksheetNotFound:
+                    continue
+            # Fallback: use primary title (will raise if not found)
+            sh.worksheet(sheet_title).append_row(
+                row, value_input_option=ValueInputOption.raw,
+            )
 
         await self._with_evict(
             spreadsheet_id,
-            lambda: asyncio.to_thread(_append, sheet_title),
+            lambda: asyncio.to_thread(_append),
         )
         logger.debug(
             "sheet_row_appended",

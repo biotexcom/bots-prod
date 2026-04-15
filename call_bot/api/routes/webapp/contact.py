@@ -16,6 +16,7 @@ from call_bot.api.routes.webapp.schemas import (
 from call_bot.errors import NoEmailError, PhoneValidationError
 from call_bot.services.contact_form_service import PhoneUpdate
 from call_bot.services.protocols import ContactCreator, DispositionReporter
+from libs.i18n import _lang_var
 
 logger = structlog.get_logger(__name__)
 
@@ -80,6 +81,9 @@ async def create_contact(
         raise HTTPException(status_code=422, detail=e.message) from None
 
     logger.info("contact_created", contact_id=contact_id, user_id=user.id)
+
+    # Set language for bilingual sheet names (create_task copies context)
+    _lang_var.set(user.language_code or "ru")
 
     # Background: write to Потенциальные sheet (fire-and-forget)
     primary = next((p for p in body.phones if p.is_primary), body.phones[0])
