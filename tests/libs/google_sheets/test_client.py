@@ -268,44 +268,22 @@ class TestAppendRowMigration:
         mock_sh.sheet1.append_row.assert_called_once()
 
 
-class TestFilterView:
-    async def test_create_filter_view_calls_batch_update(
+class TestBasicFilter:
+    async def test_update_basic_filter_date_calls_batch_update(
         self,
         client: GoogleSheetsClient,
         mock_gc: MagicMock,
     ) -> None:
         mock_sh = MagicMock()
         mock_sh.sheet1.id = 0
-        mock_sh.batch_update.return_value = {
-            "replies": [{"addFilterView": {"filter": {"filterViewId": 123}}}],
-        }
         mock_gc.open_by_key.return_value = mock_sh
 
-        view_id = await client.create_filter_view("sid123", date="14.04.2026")
-
-        assert view_id == 123
-        mock_sh.batch_update.assert_called_once()
-        body = mock_sh.batch_update.call_args[0][0]
-        req = body["requests"][0]["addFilterView"]
-        assert req["filter"]["title"]
-        assert "14.04.2026" in str(req["filter"]["criteria"])
-
-    async def test_update_filter_view_date(
-        self,
-        client: GoogleSheetsClient,
-        mock_gc: MagicMock,
-    ) -> None:
-        mock_sh = MagicMock()
-        mock_gc.open_by_key.return_value = mock_sh
-
-        await client.update_filter_view_date(
-            "sid123",
-            filter_view_id=123,
-            date="15.04.2026",
-        )
+        await client.update_basic_filter_date("sid123", date="15.04.2026")
 
         mock_sh.batch_update.assert_called_once()
         body = mock_sh.batch_update.call_args[0][0]
-        req = body["requests"][0]["updateFilterView"]
-        assert req["filter"]["filterViewId"] == 123
-        assert "15.04.2026" in str(req["filter"]["criteria"])
+        req = body["requests"][0]["setBasicFilter"]
+        assert req["filter"]["range"]["sheetId"] == 0
+        criteria = req["filter"]["criteria"]["0"]
+        assert criteria["condition"]["type"] == "TEXT_EQ"
+        assert criteria["condition"]["values"][0]["userEnteredValue"] == "15.04.2026"

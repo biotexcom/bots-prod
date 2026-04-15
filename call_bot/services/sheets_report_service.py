@@ -49,7 +49,6 @@ _POTENTIAL_DISPOSITIONS: frozenset[str] = frozenset(
     }
 )
 _last_filter_date: dict[int, str] = {}
-_filter_view_ids: dict[str, int] = {}
 
 
 class SheetsReportService:
@@ -329,20 +328,6 @@ class SheetsReportService:
                         hdr,
                         sheet_title=results_sheet_title(),
                     )
-                    # Create daily filter view (best-effort)
-                    today = now_kyiv().strftime("%d.%m.%Y")
-                    try:
-                        fv_id = await sheets.create_filter_view(
-                            new_sid,
-                            date=today,
-                        )
-                        _filter_view_ids[new_sid] = fv_id
-                        _last_filter_date[telegram_id] = today
-                    except Exception:
-                        logger.exception(
-                            "filter_view_create_failed",
-                            spreadsheet_id=new_sid,
-                        )
                     await sheets.append_row(new_sid, row)
                     await _append_potential(new_sid)
 
@@ -375,46 +360,22 @@ async def _try_update_filter(
     sid: str,
     telegram_id: int,
 ) -> None:
-    """Update filter view date if the day changed. Best-effort."""
+    """Update BasicFilter date if the day changed. Best-effort."""
     today = now_kyiv().strftime("%d.%m.%Y")
     if _last_filter_date.get(telegram_id) == today:
         return
-    fv_id = _filter_view_ids.get(sid)
     try:
-        if fv_id is None:
-            # Try to find existing filter view first (survives restarts)
-            fv_id = await sheets.find_filter_view(sid)
-            if fv_id is None:
-                # No existing — create new
-                fv_id = await sheets.create_filter_view(sid, date=today)
-                logger.info(
-                    "filter_view_created_on_first_call",
-                    spreadsheet_id=sid,
-                    telegram_id=telegram_id,
-                    filter_view_id=fv_id,
-                )
-            else:
-                # Found existing — update its date
-                await sheets.update_filter_view_date(
-                    sid, filter_view_id=fv_id, date=today,
-                )
-            _filter_view_ids[sid] = fv_id
-        else:
-            await sheets.update_filter_view_date(
-                sid,
-                filter_view_id=fv_id,
-                date=today,
-            )
-            logger.info(
-                "filter_view_date_updated",
-                spreadsheet_id=sid,
-                telegram_id=telegram_id,
-                date=today,
-            )
+        await sheets.update_basic_filter_date(sid, date=today)
         _last_filter_date[telegram_id] = today
+        logger.info(
+            "basic_filter_date_updated",
+            spreadsheet_id=sid,
+            telegram_id=telegram_id,
+            date=today,
+        )
     except Exception:
         logger.exception(
-            "filter_view_update_failed",
+            "basic_filter_update_failed",
             spreadsheet_id=sid,
             telegram_id=telegram_id,
         )
