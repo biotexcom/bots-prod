@@ -1,4 +1,29 @@
 
+## Phase 85: Sheets Daily BasicFilter by Date (79fbe00)
+**Date:** 2026-04-15
+**Goal:** Replace FilterView with BasicFilter for auto-filtering Результаты sheet by today's date. FilterView required manual selection; BasicFilter applies automatically when spreadsheet is opened.
+### Changed Files
+| File | What changed |
+|------|-------------|
+| `libs/google_sheets/client.py` | Deleted `find_filter_view()`, `create_filter_view()`, `update_filter_view_date()` (3 methods, ~135 lines). Added `update_basic_filter_date()` — uses `setBasicFilter` Sheets API via `batch_update()`, sets criteria on column 0 (Date) to `TEXT_EQ` with date string. Removed `from libs.i18n import _t` import |
+| `call_bot/services/sheets_report_service.py` | Deleted `_filter_view_ids: dict[str, int]` module-level dict. Removed filter view creation block from `_schedule_create_and_append()` (12 lines). Simplified `_try_update_filter()` from 35 to 15 lines — single `update_basic_filter_date()` call, no filter view ID tracking |
+| `docs/call/trainee/sheets-sync.md` | Replaced "Daily Filter View" section with "Daily BasicFilter" |
+### How It Works
+1. `setup_header()` creates BasicFilter on all columns via `set_basic_filter()` (existing, unchanged)
+2. First disposition of the day → `_try_update_filter()` → `_last_filter_date[telegram_id] != today` → calls `update_basic_filter_date(sid, date=today)`
+3. `setBasicFilter` API sets criteria: column A = today's date → spreadsheet auto-filters on open
+4. Subsequent dispositions same day → `_last_filter_date` cache hit → no API call
+5. After restart → cache empty → first disposition recreates filter
+### Key Decisions
+- BasicFilter replaces FilterView — auto-applies (no manual selection needed)
+- `setBasicFilter` creates or replaces the filter (idempotent) — no need to track IDs
+- Removed `_filter_view_ids` dict entirely — no state to lose on restart
+- No duplicate filter views accumulate (BasicFilter is one per sheet, always replaced)
+### Test Results
+- 1417 tests pass, 0 failures
+- 1 new BasicFilter test (replaces 2 deleted FilterView tests)
+- Complexity: all A-rank
+
 ## Phase 84: Add Contact via Mini App + Sheets Daily Filter (8c75cd3)
 **Date:** 2026-04-14
 **Goal:** Allow trainees to create new contacts from the Mini App. POST endpoint creates contact with `manually_added` disposition, background task writes to Потенциальные sheet. Batch list gets WebAppInfo button. Google Sheets gains daily Filter View.
