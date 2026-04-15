@@ -42,8 +42,12 @@ class TelegramErrorMiddleware(BaseMiddleware):
                 logger.error("telegram_retry_after_twice", retry_after=e.retry_after)
                 raise
         except TelegramBadRequest as e:
-            if "message is not modified" in str(e):
+            msg = str(e)
+            if "message is not modified" in msg:
                 logger.debug("telegram_message_not_modified")
+                return None
+            if "query is too old" in msg:
+                logger.debug("stale_callback_query_ignored")
                 return None
             raise
         except TelegramForbiddenError:
