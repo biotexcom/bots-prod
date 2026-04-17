@@ -17,7 +17,6 @@ from call_bot.features.trainee.render_card import render_card
 from call_bot.models.unitalk import CallEndPayload
 from call_bot.repositories.protocols import ContactCallMarker
 from call_bot.repositories.redis_call_state import RedisCallState
-from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.protocols import CardDataFetcher
 from libs.config import Settings
 from libs.i18n import _lang_var
@@ -80,7 +79,6 @@ async def _render_card_best_effort(
     *,
     card_fetcher: CardDataFetcher,
     bot: Bot,
-    session: RedisTraineeSession,
     telegram_id: int,
     contact_id: int,
     webapp_url: str,
@@ -93,7 +91,6 @@ async def _render_card_best_effort(
             bot,
             telegram_id,
             data,
-            session,
             webapp_url=webapp_url,
         )
     except* ContactNotFoundError:
@@ -114,7 +111,6 @@ async def handle_call_end(
     payload: CallEndPayload,
     *,
     call_state: RedisCallState,
-    session: RedisTraineeSession,
     card_fetcher: CardDataFetcher,
     bot: Bot,
     call_marker: ContactCallMarker,
@@ -205,7 +201,6 @@ async def handle_call_end(
     await _render_card_best_effort(
         card_fetcher=card_fetcher,
         bot=bot,
-        session=session,
         telegram_id=telegram_id,
         contact_id=contact_id,
         webapp_url=settings.call.webapp_url,

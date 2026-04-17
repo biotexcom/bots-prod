@@ -16,7 +16,6 @@ from call_bot.api import routes as unitalk_routes
 from call_bot.models.call_state import ContactState
 from call_bot.repositories.protocols import ContactCallMarker
 from call_bot.repositories.redis_call_state import RedisCallState
-from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.protocols import CardDataFetcher
 from libs.api.routes import health
 from libs.config import CallBotConfig, Settings
@@ -64,7 +63,6 @@ class _MockProvider(Provider):
     def __init__(
         self,
         call_state: AsyncMock,
-        session: AsyncMock,
         card_fetcher: AsyncMock,
         bot: MagicMock,
         settings: Settings,
@@ -72,7 +70,6 @@ class _MockProvider(Provider):
     ) -> None:
         super().__init__()
         self._call_state = call_state
-        self._session = session
         self._card_fetcher = card_fetcher
         self._bot = bot
         self._settings = settings
@@ -91,10 +88,6 @@ class _MockProvider(Provider):
         return self._call_state  # type: ignore[return-value]
 
     @provide
-    def session(self) -> RedisTraineeSession:
-        return self._session  # type: ignore[return-value]
-
-    @provide
     def card_fetcher(self) -> CardDataFetcher:
         return self._card_fetcher  # type: ignore[return-value]
 
@@ -109,7 +102,6 @@ class _MockProvider(Provider):
 
 def _make_app(
     call_state: AsyncMock | None = None,
-    session: AsyncMock | None = None,
     card_fetcher: AsyncMock | None = None,
     bot: MagicMock | None = None,
     call_marker: AsyncMock | None = None,
@@ -127,7 +119,6 @@ def _make_app(
     container = make_async_container(
         _MockProvider(
             call_state=cs,
-            session=session or AsyncMock(),
             card_fetcher=cf,
             bot=mock_bot,
             settings=settings,

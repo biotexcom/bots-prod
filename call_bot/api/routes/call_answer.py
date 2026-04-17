@@ -16,7 +16,6 @@ from call_bot.errors import ContactNotFoundError
 from call_bot.features.trainee.render_card import render_card
 from call_bot.models.unitalk import CallEndPayload
 from call_bot.repositories.redis_call_state import RedisCallState
-from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.protocols import CardDataFetcher
 from libs.config import Settings
 from libs.i18n import _lang_var
@@ -28,7 +27,6 @@ async def handle_call_answer(
     payload: CallEndPayload,
     *,
     call_state: RedisCallState,
-    session: RedisTraineeSession,
     card_fetcher: CardDataFetcher,
     bot: Bot,
     settings: Settings,
@@ -78,7 +76,6 @@ async def handle_call_answer(
                 bot,
                 telegram_id,
                 data,
-                session,
                 webapp_url=settings.call.webapp_url,
             )
     except* ContactNotFoundError:

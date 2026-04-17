@@ -14,7 +14,6 @@ from call_bot.api.routes.call_new import handle_call_new
 from call_bot.models.unitalk import CallEndPayload
 from call_bot.repositories.protocols import ContactCallMarker
 from call_bot.repositories.redis_call_state import RedisCallState
-from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.protocols import CardDataFetcher
 from libs.config import Settings
 
@@ -35,7 +34,6 @@ async def _verify_secret(request: Request) -> None:
 async def handle_webhook(
     payload: CallEndPayload,
     call_state: FromDishka[RedisCallState],
-    session: FromDishka[RedisTraineeSession],
     card_fetcher: FromDishka[CardDataFetcher],
     bot: FromDishka[Bot],
     call_marker: FromDishka[ContactCallMarker],
@@ -49,7 +47,6 @@ async def handle_webhook(
         return await handle_call_answer(
             payload,
             call_state=call_state,
-            session=session,
             card_fetcher=card_fetcher,
             bot=bot,
             settings=settings,
@@ -60,7 +57,6 @@ async def handle_webhook(
         return await handle_call_end(
             payload,
             call_state=call_state,
-            session=session,
             card_fetcher=card_fetcher,
             bot=bot,
             call_marker=call_marker,
