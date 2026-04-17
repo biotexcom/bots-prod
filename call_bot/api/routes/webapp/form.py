@@ -22,7 +22,6 @@ from call_bot.errors import (
     PhoneValidationError,
 )
 from call_bot.features.trainee.render_card import render_card
-from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.contact_form_service import PhoneUpdate
 from call_bot.services.protocols import CardDataFetcher, FormReader, FormWriter
 from libs.config import Settings
@@ -58,7 +57,6 @@ async def update_form(
     form_writer: FromDishka[FormWriter] = ...,  # type: ignore[assignment]
     card_fetcher: FromDishka[CardDataFetcher] = ...,  # type: ignore[assignment]
     bot: FromDishka[Bot] = ...,  # type: ignore[assignment]
-    session: FromDishka[RedisTraineeSession] = ...,  # type: ignore[assignment]
     settings: FromDishka[Settings] = ...,  # type: ignore[assignment]
 ) -> dict[str, bool]:
     """Update contact form data and re-render card."""
@@ -95,7 +93,7 @@ async def update_form(
 
     # Re-render card with updated data (best-effort)
     await _try_rerender_card(
-        user.id, contact_id, card_fetcher, bot, session, settings,
+        user.id, contact_id, card_fetcher, bot, settings,
     )
 
     return {"ok": True}
@@ -106,7 +104,6 @@ async def _try_rerender_card(
     contact_id: int,
     card_fetcher: CardDataFetcher,
     bot: Bot,
-    session: RedisTraineeSession,
     settings: Settings,
 ) -> None:
     """Re-render card after form save. Best-effort — errors logged, not raised."""
@@ -117,7 +114,7 @@ async def _try_rerender_card(
             if data.msg_id is None:
                 return
             await render_card(
-                bot, telegram_id, data, session,
+                bot, telegram_id, data,
                 webapp_url=settings.call.webapp_url,
             )
     except* ContactNotFoundError:

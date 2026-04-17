@@ -20,7 +20,6 @@ from call_bot.errors import (
     ContactNotFoundError,
     PhoneValidationError,
 )
-from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.protocols import CardDataFetcher, FormReader, FormWriter
 from libs.config import Settings
 
@@ -76,10 +75,6 @@ class _MockFormProvider(Provider):
     @provide
     def card_fetcher(self) -> CardDataFetcher:
         return AsyncMock(spec=CardDataFetcher)  # type: ignore[return-value]
-
-    @provide(scope=Scope.APP)
-    def redis_trainee_session(self) -> RedisTraineeSession:
-        return MagicMock(spec=RedisTraineeSession)  # type: ignore[return-value]
 
 
 def _make_app(
