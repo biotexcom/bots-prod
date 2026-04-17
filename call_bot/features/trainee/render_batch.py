@@ -12,7 +12,6 @@ from call_bot.features.trainee.templates import BatchListTemplates
 from call_bot.models.call_state import ContactState
 from call_bot.models.enums import SYSTEM_ERRORS, CallError, CallResult
 from call_bot.models.render_flags import BatchFlags
-from call_bot.repositories.redis_session import RedisTraineeSession
 
 _DEFAULT_STATE = ContactState()  # shared immutable instance
 
@@ -122,7 +121,6 @@ async def render_batch_list(
     batch: list[int],
     states: dict[int, ContactState],
     msg_id: int,
-    session: RedisTraineeSession,
     *,
     webapp_url: str = "",
 ) -> None:
@@ -164,7 +162,6 @@ def fire_and_forget_batch_render(
     batch: list[int],
     states: dict[int, ContactState],
     msg_id: int,
-    session: RedisTraineeSession,
     *,
     webapp_url: str = "",
 ) -> None:
@@ -176,7 +173,6 @@ def fire_and_forget_batch_render(
             batch,
             states,
             msg_id,
-            session,
             webapp_url=webapp_url,
         ),
         name=f"batch-render-{telegram_id}",

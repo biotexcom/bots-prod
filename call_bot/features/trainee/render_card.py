@@ -31,7 +31,6 @@ from call_bot.models.enums import (
     Disposition,
 )
 from call_bot.models.render_flags import CardFlags
-from call_bot.repositories.redis_session import RedisTraineeSession
 
 if TYPE_CHECKING:
     from call_bot.models.contact_phone import ContactPhone
@@ -309,7 +308,6 @@ async def render_card(
     bot: Bot,
     telegram_id: int,
     data: CardData,
-    session: RedisTraineeSession,
     *,
     webapp_url: str = "",
 ) -> None:
@@ -355,13 +353,12 @@ def fire_and_forget_render(
     bot: Bot,
     telegram_id: int,
     data: CardData,
-    session: RedisTraineeSession,
     *,
     webapp_url: str = "",
 ) -> None:
     """Fire render_card as a background task. Safe for fire-and-forget."""
     task = asyncio.create_task(
-        render_card(bot, telegram_id, data, session, webapp_url=webapp_url),
+        render_card(bot, telegram_id, data, webapp_url=webapp_url),
         name=f"render-{telegram_id}",
     )
     _pending_renders.add(task)
