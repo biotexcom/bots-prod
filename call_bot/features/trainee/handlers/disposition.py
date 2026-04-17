@@ -14,7 +14,6 @@ from call_bot.errors import ContactNotFoundError, NoEmailError
 from call_bot.features.trainee.callbacks import TraineeAction
 from call_bot.features.trainee.render_card import fire_and_forget_render
 from call_bot.models.contact_phone import primary_phone
-from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.protocols import (
     CardDataFetcher,
     DispositionApplier,
@@ -58,7 +57,6 @@ def create_disposition_router() -> Router:
         disposition_service: FromDishka[DispositionApplier],
         sheets_reporter: FromDishka[DispositionReporter],
         card_fetcher: FromDishka[CardDataFetcher],
-        trainee_session: FromDishka[RedisTraineeSession],
         settings: FromDishka[Settings],
     ) -> None:
         """Handle disposition button click."""
@@ -117,7 +115,6 @@ def create_disposition_router() -> Router:
             callback.bot,
             telegram_id,
             fresh_data,
-            trainee_session,
             webapp_url=settings.call.webapp_url,
         )
 

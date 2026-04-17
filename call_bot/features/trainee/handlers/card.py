@@ -12,7 +12,6 @@ from call_bot.features.trainee.callbacks import TraineeAction
 from call_bot.features.trainee.render_card import fire_and_forget_render
 from call_bot.features.trainee.templates import ContactCardTemplates
 from call_bot.models.contact_phone import primary_phone
-from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.protocols import (
     CallHistoryRefresher,
     CardDataFetcher,
@@ -34,7 +33,6 @@ def create_card_router() -> Router:
         callback_data: TraineeAction,
         callback_answer: CallbackAnswer,
         card_fetcher: FromDishka[CardDataFetcher],
-        trainee_session: FromDishka[RedisTraineeSession],
         settings: FromDishka[Settings],
     ) -> None:
         """Show contact card."""
@@ -56,7 +54,6 @@ def create_card_router() -> Router:
             callback.bot,
             telegram_id,
             data,
-            trainee_session,
             webapp_url=settings.call.webapp_url,
         )
 
@@ -69,7 +66,6 @@ def create_card_router() -> Router:
         callback_answer: CallbackAnswer,
         contact_caller: FromDishka[ContactCaller],
         card_fetcher: FromDishka[CardDataFetcher],
-        trainee_session: FromDishka[RedisTraineeSession],
         settings: FromDishka[Settings],
     ) -> None:
         """Initiate call for contact."""
@@ -89,7 +85,6 @@ def create_card_router() -> Router:
             callback.bot,
             telegram_id,
             replace(data, call_state=new_state),
-            trainee_session,
             webapp_url=settings.call.webapp_url,
         )
         if new_state.started_at is not None:
@@ -104,7 +99,6 @@ def create_card_router() -> Router:
         callback_answer: CallbackAnswer,
         history_refresher: FromDishka[CallHistoryRefresher],
         card_fetcher: FromDishka[CardDataFetcher],
-        trainee_session: FromDishka[RedisTraineeSession],
         settings: FromDishka[Settings],
     ) -> None:
         """Refresh call status — manual History API check."""
@@ -132,7 +126,6 @@ def create_card_router() -> Router:
                 callback.bot,
                 telegram_id,
                 data,
-                trainee_session,
                 webapp_url=settings.call.webapp_url,
             )
 
