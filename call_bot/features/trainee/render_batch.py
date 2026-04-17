@@ -7,7 +7,7 @@ from aiogram import Bot
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 
 from call_bot.features.trainee.callbacks import TraineeAction
-from call_bot.features.trainee.render_card import _edit_or_send
+from call_bot.features.trainee.render_card import _edit_message
 from call_bot.features.trainee.templates import BatchListTemplates
 from call_bot.models.call_state import ContactState
 from call_bot.models.enums import SYSTEM_ERRORS, CallError, CallResult
@@ -139,7 +139,7 @@ async def render_batch_list(
             webapp_url=webapp_url,
         )
 
-    await _edit_or_send(bot, telegram_id, msg_id, text, kb, session)
+    await _edit_message(bot, telegram_id, msg_id, text, kb)
 
 
 logger = structlog.get_logger(__name__)

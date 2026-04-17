@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import asyncio
-import contextlib
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 import structlog
 from aiogram import Bot
-from aiogram.exceptions import TelegramAPIError, TelegramBadRequest, TelegramNotFound
+from aiogram.exceptions import (
+    TelegramBadRequest,
+    TelegramForbiddenError,
+    TelegramNotFound,
+)
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 
 from call_bot.features.trainee.callbacks import TraineeAction
@@ -245,15 +248,22 @@ def build_disposition_keyboard(
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-async def _edit_or_send(
+async def _edit_message(
     bot: Bot,
     telegram_id: int,
     msg_id: int,
     text: str,
     kb: InlineKeyboardMarkup,
-    session: RedisTraineeSession,
 ) -> None:
-    """Edit existing message. If failed -- send new and update msg_id in Redis."""
+    """Edit an existing bot message. If edit fails — log and return.
+
+    No fallback send. If the trainee deleted the message or blocked the bot,
+    the UI recovers on the next /start (which resets session + re-sends
+    onboarding).
+
+    TelegramNetworkError is intentionally NOT caught: transient, and the outer
+    fire-and-forget callback already logs it via exc_info.
+    """
     try:
         await bot.edit_message_text(
             text,
@@ -262,39 +272,37 @@ async def _edit_or_send(
             reply_markup=kb,
             parse_mode="HTML",
         )
-        return
     except TelegramBadRequest as e:
+        # aiogram 3.x does not expose a dedicated subclass for the
+        # "message is not modified" case — it is a routine no-op when
+        # text+keyboard are unchanged (e.g. duplicate refresh clicks),
+        # so we detect it via message substring and log at debug to
+        # avoid spamming TelegramErrorHandler.
         if "message is not modified" in str(e):
-            logger.info(
-                "message_not_modified_resending",
+            logger.debug(
+                "edit_message_not_modified",
                 telegram_id=telegram_id,
                 msg_id=msg_id,
             )
-        else:
-            logger.error(
-                "edit_failed_resending",
-                telegram_id=telegram_id,
-                msg_id=msg_id,
-                error=str(e),
-            )
+            return
+        logger.warning(
+            "edit_message_bad_request",
+            telegram_id=telegram_id,
+            msg_id=msg_id,
+            error=str(e),
+        )
     except TelegramNotFound:
         logger.warning(
-            "message_not_found_resending",
+            "edit_message_not_found",
             telegram_id=telegram_id,
             msg_id=msg_id,
         )
-
-    with contextlib.suppress(TelegramAPIError):
-        await bot.delete_message(telegram_id, msg_id)
-
-    new_msg = await bot.send_message(
-        telegram_id,
-        text,
-        reply_markup=kb,
-        parse_mode="HTML",
-    )
-    await session.save_msg_id(telegram_id, new_msg.message_id)
-    await session.track_msg_id(telegram_id, new_msg.message_id)
+    except TelegramForbiddenError:
+        logger.warning(
+            "edit_message_forbidden",
+            telegram_id=telegram_id,
+            msg_id=msg_id,
+        )
 
 
 async def render_card(
@@ -326,7 +334,7 @@ async def render_card(
     full_text = "\n\n".join(parts)
 
     kb = build_card_keyboard(data.contact.id, flags, webapp_url=webapp_url)
-    await _edit_or_send(bot, telegram_id, data.msg_id, full_text, kb, session)
+    await _edit_message(bot, telegram_id, data.msg_id, full_text, kb)
 
 
 _pending_renders: set[asyncio.Task[None]] = set()

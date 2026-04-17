@@ -1,10 +1,15 @@
 """Tests for trainee render functions."""
 
 from datetime import UTC, datetime
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 import pytest
-from aiogram.exceptions import TelegramBadRequest, TelegramNotFound
+from aiogram.exceptions import (
+    TelegramBadRequest,
+    TelegramForbiddenError,
+    TelegramNetworkError,
+    TelegramNotFound,
+)
 from aiogram.types import InlineKeyboardMarkup
 
 from call_bot.features.trainee.render_batch import (
@@ -14,7 +19,7 @@ from call_bot.features.trainee.render_batch import (
     format_batch_text,
 )
 from call_bot.features.trainee.render_card import (
-    _edit_or_send,
+    _edit_message,
     build_card_keyboard,
     format_card_text,
 )
@@ -341,63 +346,110 @@ class TestFormatBatchText:
         assert flags.all_processed is True
 
 
-# --- _edit_or_send ---
+# --- _edit_message ---
 
 
-class TestEditOrSend:
+_MODULE = "call_bot.features.trainee.render_card"
+
+
+class TestEditMessage:
     async def test_edit_success(self) -> None:
         bot = AsyncMock()
-        session = AsyncMock()
         kb = InlineKeyboardMarkup(inline_keyboard=[])
-        await _edit_or_send(bot, 100, 999, "text", kb, session)
-        bot.edit_message_text.assert_awaited_once()
+        await _edit_message(bot, 100, 999, "text", kb)
+        bot.edit_message_text.assert_awaited_once_with(
+            "text",
+            chat_id=100,
+            message_id=999,
+            reply_markup=kb,
+            parse_mode="HTML",
+        )
         bot.send_message.assert_not_awaited()
+        bot.delete_message.assert_not_awaited()
 
-    async def test_not_modified_deletes_old_and_sends_new(self) -> None:
+    async def test_not_modified_logs_debug_and_returns(self) -> None:
         bot = AsyncMock()
         bot.edit_message_text.side_effect = TelegramBadRequest(
             method="editMessageText",
-            message="message is not modified",
+            message="Bad Request: message is not modified",
         )
-        new_msg = AsyncMock()
-        new_msg.message_id = 1003
-        bot.send_message.return_value = new_msg
-        session = AsyncMock()
         kb = InlineKeyboardMarkup(inline_keyboard=[])
-        await _edit_or_send(bot, 100, 999, "text", kb, session)
-        bot.delete_message.assert_awaited_once_with(100, 999)
-        bot.send_message.assert_awaited_once()
-        session.save_msg_id.assert_awaited_once_with(100, 1003)
 
-    async def test_message_deleted_sends_new(self) -> None:
+        with patch(f"{_MODULE}.logger") as mock_logger:
+            await _edit_message(bot, 100, 999, "text", kb)
+
+        bot.send_message.assert_not_awaited()
+        bot.delete_message.assert_not_awaited()
+        mock_logger.debug.assert_called_once()
+        assert mock_logger.debug.call_args.args[0] == "edit_message_not_modified"
+        mock_logger.warning.assert_not_called()
+
+    async def test_not_found_logs_warning_and_returns(self) -> None:
         bot = AsyncMock()
         bot.edit_message_text.side_effect = TelegramNotFound(
             method="editMessageText",
-            message="message to edit not found",
+            message="Bad Request: message to edit not found",
         )
-        new_msg = AsyncMock()
-        new_msg.message_id = 1001
-        bot.send_message.return_value = new_msg
-        session = AsyncMock()
         kb = InlineKeyboardMarkup(inline_keyboard=[])
-        await _edit_or_send(bot, 100, 999, "text", kb, session)
-        bot.send_message.assert_awaited_once()
-        session.save_msg_id.assert_awaited_once_with(100, 1001)
 
-    async def test_bad_request_other_sends_new(self) -> None:
+        with patch(f"{_MODULE}.logger") as mock_logger:
+            await _edit_message(bot, 100, 999, "text", kb)
+
+        bot.send_message.assert_not_awaited()
+        bot.delete_message.assert_not_awaited()
+        mock_logger.warning.assert_called_once()
+        assert mock_logger.warning.call_args.args[0] == "edit_message_not_found"
+        mock_logger.debug.assert_not_called()
+
+    async def test_bad_request_logs_warning_and_returns(self) -> None:
         bot = AsyncMock()
         bot.edit_message_text.side_effect = TelegramBadRequest(
             method="editMessageText",
-            message="message can't be edited",
+            message="Bad Request: message can't be edited",
         )
-        new_msg = AsyncMock()
-        new_msg.message_id = 1002
-        bot.send_message.return_value = new_msg
-        session = AsyncMock()
         kb = InlineKeyboardMarkup(inline_keyboard=[])
-        await _edit_or_send(bot, 100, 999, "text", kb, session)
-        bot.send_message.assert_awaited_once()
-        session.save_msg_id.assert_awaited_once_with(100, 1002)
+
+        with patch(f"{_MODULE}.logger") as mock_logger:
+            await _edit_message(bot, 100, 999, "text", kb)
+
+        bot.send_message.assert_not_awaited()
+        bot.delete_message.assert_not_awaited()
+        mock_logger.warning.assert_called_once()
+        assert mock_logger.warning.call_args.args[0] == "edit_message_bad_request"
+        mock_logger.debug.assert_not_called()
+
+    async def test_forbidden_logs_warning_and_returns(self) -> None:
+        bot = AsyncMock()
+        bot.edit_message_text.side_effect = TelegramForbiddenError(
+            method="editMessageText",
+            message="Forbidden: bot was blocked by the user",
+        )
+        kb = InlineKeyboardMarkup(inline_keyboard=[])
+
+        with patch(f"{_MODULE}.logger") as mock_logger:
+            await _edit_message(bot, 100, 999, "text", kb)
+
+        bot.send_message.assert_not_awaited()
+        bot.delete_message.assert_not_awaited()
+        mock_logger.warning.assert_called_once()
+        assert mock_logger.warning.call_args.args[0] == "edit_message_forbidden"
+        mock_logger.debug.assert_not_called()
+
+    async def test_network_error_propagates(self) -> None:
+        """TelegramNetworkError is NOT caught — propagates so outer
+        fire-and-forget callback logs via exc_info. Pre-existing behaviour."""
+        bot = AsyncMock()
+        bot.edit_message_text.side_effect = TelegramNetworkError(
+            method="editMessageText",
+            message="Request timeout error",
+        )
+        kb = InlineKeyboardMarkup(inline_keyboard=[])
+
+        with pytest.raises(TelegramNetworkError):
+            await _edit_message(bot, 100, 999, "text", kb)
+
+        bot.send_message.assert_not_awaited()
+        bot.delete_message.assert_not_awaited()
 
 
 # --- show_call by (state, cause) composite key ---
