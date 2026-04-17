@@ -178,7 +178,7 @@ call_answer.py:handle_call_answer()
 Если CALL_END пришёл пока Mini App открыта:
 - Webhook перерисовывает карточку (disposition кнопки)
 - PUT re-render показывает обновлённые данные + disposition
-- Оба рендера безопасны — _edit_or_send graceful
+- Оба рендера безопасны — _edit_message игнорирует ошибки edit (сообщение удалено / бот заблокирован / контент не изменился)
 ```
 
 ### Нажала "🔄 Обновить"

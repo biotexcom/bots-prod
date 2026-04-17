@@ -33,7 +33,7 @@ class TestFireAndForgetRender:
                 bot=AsyncMock(),
                 telegram_id=123,
                 data=AsyncMock(),
-                    webapp_url="",
+                webapp_url="",
             )
             await render_started.wait()
             assert len(_pending_renders) == 1
@@ -52,7 +52,7 @@ class TestFireAndForgetRender:
                 bot=AsyncMock(),
                 telegram_id=42,
                 data=AsyncMock(),
-                    webapp_url="",
+                webapp_url="",
             )
             task = next(iter(_pending_renders))
             assert "render-42" in task.get_name()
@@ -68,7 +68,7 @@ class TestFireAndForgetRender:
                 bot=AsyncMock(),
                 telegram_id=99,
                 data=AsyncMock(),
-                    webapp_url="",
+                webapp_url="",
             )
             await asyncio.sleep(0.01)
             assert len(_pending_renders) == 0
@@ -96,7 +96,7 @@ class TestFireAndForgetBatchRender:
                 batch=[1, 2, 3],
                 states={},
                 msg_id=999,
-                )
+            )
             await render_started.wait()
             assert len(_pending_batch_renders) == 1
 
@@ -116,7 +116,7 @@ class TestFireAndForgetBatchRender:
                 batch=[1],
                 states={},
                 msg_id=999,
-                )
+            )
             task = next(iter(_pending_batch_renders))
             assert "batch-render-77" in task.get_name()
             await task

@@ -120,7 +120,7 @@ call_bot/
     trainee/                     # Trainee private chat (Phase 44)
       __init__.py                # setup() → Router + F.chat.type==PRIVATE + ManagerAccessMW + ContentFilter sub-router
       callbacks.py               # TraineeAction(CallbackData, prefix="trainee") — all inline button actions
-      render_card.py             # Card rendering: format_card_text, build_card_keyboard, render_card, _edit_or_send
+      render_card.py             # Card rendering: format_card_text, build_card_keyboard, render_card, _edit_message
       render_batch.py            # Batch rendering: format_batch_text, build_batch_keyboard, render_batch_list
       templates/
         __init__.py              # Re-exports AccessTemplates, BatchListTemplates, ContactCardTemplates, OnboardingTemplates

@@ -121,3 +121,7 @@
 | `services/batch_service.py` | `get_batch()`, `calc_start_position()` |
 | `repositories/redis_session.py` | `save_batch()`, `get_batch()`, `get_last_contact_id()`, `reset_keep_cursor()` |
 | `repositories/redis_call_state.py` | `get_batch_states()` — состояния для всех 10 контактов одним запросом |
+
+## Восстановление
+
+При удалении пользователем batch-сообщения edit silently fails — batch показывается заново только после `/start`.

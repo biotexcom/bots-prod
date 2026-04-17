@@ -5,10 +5,10 @@ from __future__ import annotations
 import asyncio
 
 import structlog
-from redis.exceptions import RedisError
 from aiogram import Bot
 from dishka.integrations.fastapi import DishkaRoute, FromDishka
 from fastapi import APIRouter, Depends, HTTPException
+from redis.exceptions import RedisError
 
 from call_bot.api.routes.webapp.auth import get_telegram_user
 from call_bot.api.routes.webapp.schemas import (
@@ -62,8 +62,11 @@ async def update_form(
     """Update contact form data and re-render card."""
     phone_updates = [
         PhoneUpdate(
-            phone=p.phone, country_code=p.country_code, is_primary=p.is_primary,
-            has_telegram=p.has_telegram, telegram_username=p.telegram_username,
+            phone=p.phone,
+            country_code=p.country_code,
+            is_primary=p.is_primary,
+            has_telegram=p.has_telegram,
+            telegram_username=p.telegram_username,
             has_whatsapp=p.has_whatsapp,
         )
         for p in body.phones
@@ -93,7 +96,11 @@ async def update_form(
 
     # Re-render card with updated data (best-effort)
     await _try_rerender_card(
-        user.id, contact_id, card_fetcher, bot, settings,
+        user.id,
+        contact_id,
+        card_fetcher,
+        bot,
+        settings,
     )
 
     return {"ok": True}
@@ -114,7 +121,9 @@ async def _try_rerender_card(
             if data.msg_id is None:
                 return
             await render_card(
-                bot, telegram_id, data,
+                bot,
+                telegram_id,
+                data,
                 webapp_url=settings.call.webapp_url,
             )
     except* ContactNotFoundError:
@@ -123,7 +132,7 @@ async def _try_rerender_card(
             telegram_id=telegram_id,
             contact_id=contact_id,
         )
-    except* (RedisError, asyncio.TimeoutError):
+    except* (TimeoutError, RedisError):
         logger.exception(
             "form_rerender_failed",
             telegram_id=telegram_id,
