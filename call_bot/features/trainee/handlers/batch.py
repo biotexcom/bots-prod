@@ -148,7 +148,6 @@ def create_batch_router() -> Router:
                 batch,
                 states,
                 msg_id,
-                trainee_session,
                 webapp_url=settings.call.webapp_url,
             )
 
@@ -205,7 +204,6 @@ def create_batch_router() -> Router:
                 batch,
                 states,
                 msg_id,
-                trainee_session,
                 webapp_url=settings.call.webapp_url,
             )
 
@@ -244,7 +242,6 @@ def create_batch_router() -> Router:
                 batch,
                 states,
                 msg_id,
-                trainee_session,
                 webapp_url=settings.call.webapp_url,
             )
 
