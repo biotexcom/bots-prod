@@ -43,16 +43,11 @@ libs/
     manager.py                     # Manager(BaseModel, frozen) — pseudonym, unitalk_password, email_password, unitalk_login. Shared by both bots + middleware
   repositories/
     __init__.py
-    protocols.py                   # ManagerAuthChecker, ManagerRoleReader, ManagerListReader, ManagerActiveWriter, ManagerBulkWriter, ManagerBulkDeleter, ManagerSpreadsheetWriter
-  google_sheets/                   # Google Sheets integration
-    __init__.py                    # Re-export GoogleSheetsClient
-    client.py                      # GoogleSheetsClient — gspread service_account + asyncio.to_thread, stamina retry. APP scope
-    call_report.py                 # build_row(), build_potential_row(), headers(), potential_headers(), RESULTS_SHEET_TITLE, POTENTIAL_SHEET_TITLE
+    protocols.py                   # ManagerAuthChecker, ManagerRoleReader, ManagerListReader, ManagerActiveWriter, ManagerBulkWriter, ManagerBulkDeleter
   providers/
-    __init__.py                    # get_libs_providers() → [InfraProvider, OcrInfraProvider, GoogleSheetsProvider]
+    __init__.py                    # get_libs_providers() → [InfraProvider, OcrInfraProvider]
     infra.py                       # InfraProvider (APP: Settings, asyncpg.Pool, Supabase AsyncClient, Bot, Redis)
     ocr.py                         # OcrInfraProvider (APP: TextractService, GeminiService, OcrPipeline) — shared between domains
-    google_sheets.py               # GoogleSheetsProvider (APP: GoogleSheetsClient, yield)
   middleware/                    # Shared middleware library
     __init__.py                  # get_global_middleware(notify) + re-exports (ContentFilterMiddleware, ContentRule, etc.)
     dispatcher/
@@ -87,7 +82,6 @@ call_bot/
     contact_form_service.py      # ContactFormService — webapp form get_form + update_form
     batch_service.py             # BatchService(5 deps) — get_batch, resume_batch, release_and_get_batch, reconcile, calc_start_position
     call_service.py              # CallService: call() + refresh() — extracted from card.py
-    sheets_report_service.py     # SheetsReportService: report() — extracted from disposition.py
     import_service.py            # ImportService(ContactPhoneChecker, ContactBulkWriter, ContactPhoneBulkWriter) — inserts phones into contact_phones
     unitalk_service.py           # UnitalkService(httpx.AsyncClient) — direct_call() + get_call_history()
     trainee_card_service.py      # TraineeCardService — collects CardData from Contact repo + RedisCallState + RedisTraineeSession
@@ -101,7 +95,7 @@ call_bot/
     redis_call_state.py          # RedisCallState — Redis hash for per-contact call lifecycle (trainee:call:{tid})
   providers/
     __init__.py                  # get_all_providers() auto-discovery
-    manager.py                   # ManagerProvider (REQUEST: ManagerRepository(Pool) → ManagerAuthChecker/RoleReader/ListReader/ActiveWriter/BulkWriter/BulkDeleter/SpreadsheetWriter)
+    manager.py                   # ManagerProvider (REQUEST: ManagerRepository(Pool) → ManagerAuthChecker/RoleReader/ListReader/ActiveWriter/BulkWriter/BulkDeleter)
     contact.py                   # ContactProvider (REQUEST: repo + BatchReader/BulkWriter/BulkDeleter/AssignmentFetcher/AssignmentReleaser/DispositionWriter/FieldUpdater; APP: ContactByIdReader + ContactCallMarker)
     batch.py                     # BatchProvider (REQUEST: BatchService(5 deps: reader, call_marker, releaser, fetcher, call_state) + BatchFetcher)
     import_.py                   # ImportProvider (REQUEST: ImportService(3 deps: phone_checker, writer, phone_writer) + CsvImporter)
@@ -112,7 +106,6 @@ call_bot/
     call_state.py                # CallStateProvider (APP: RedisCallState)
     trainee_card.py              # TraineeCardProvider (REQUEST: TraineeCardService(4 deps: session, call_state, reader, phone_reader) → CardDataFetcher)
     call_service.py              # CallServiceProvider (REQUEST: CallService → ContactCaller + CallHistoryRefresher)
-    sheets_report.py             # SheetsReportProvider (REQUEST: SheetsReportService → DispositionReporter)
     contact_phone.py             # ContactPhoneProvider (REQUEST: repo → ContactPhoneReader + ContactPhoneWriter + ContactPhoneChecker + ContactPhoneBulkWriter)
     contact_form.py              # ContactFormProvider (REQUEST: service → FormReader + FormWriter + PageDataReader)
   features/
@@ -278,7 +271,6 @@ tests/
     repositories/                # manager repo (DB)
     providers/                   # InfraProvider, ManagerProvider
     ocr/                         # OCR pipeline tests
-    google_sheets/               # GoogleSheetsClient + call_report tests
     common/                      # schedule_delete, message_tracker, telegram_error_handler
     api/                         # health endpoint tests
   visa_bot/                        # tests for visa_bot/ source code

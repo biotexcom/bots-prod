@@ -109,22 +109,26 @@ New pipeline package `selection/` alongside `call_bot/` and `visa_bot/`. Full ar
 - `[DEPLOYABLE]` — merge to `main` after phase completion (user-visible value)
 - `[INTERNAL]` — merge stays on `master` until bundled with next deployable phase (infrastructure without UI)
 
-#### Phase S1a: Call_bot — Google Sheets demontage + add_trainee 5→3 `[DEPLOYABLE]`
-**Context:** Selection replaces Google Sheets completely. Before building selection we remove the Sheets dependency from call_bot so they don't conflict. Also simplify `add_trainee` flow (email + password steps become unnecessary after Sheets goes).
-1. **Delete Google Sheets packages** — `libs/google_sheets/`, `libs/providers/google_sheets.py`, `call_bot/services/sheets_report_service.py`, `call_bot/providers/sheets_report.py`, `DispositionReporter` protocol from `call_bot/services/protocols.py`. Remove imports in `main.py`, `api_main.py`, `call_bot/providers/__init__.py`.
-2. **Remove Sheets calls from handlers** — `call_bot/features/trainee/handlers/disposition.py` drops `sheets_reporter.report(...)` fire-and-forget. `call_bot/api/routes/webapp/contact.py` drops `sheets_reporter.report_manual_add(...)`. No background Sheets writes remain.
-3. **Drop `managers.spreadsheet_id` column** — migration `db/migrations/call_bot/002_remove_sheets.sql` with `ALTER TABLE call_bot.managers DROP COLUMN IF EXISTS spreadsheet_id`. Keep `email` + `email_password` (useful later). Update `libs/models/manager.py` + `libs/repositories/manager_repo.py` + tests.
-4. **Simplify add_trainee flow 5 → 3 steps** — remove `call_bot/features/topic/handlers/add_trainee/get_email.py` + `get_password.py`. Remove `GetEmailTemplates` + `GetPasswordTemplates` in templates/. Remove `TopicSG.waiting_email` + `waiting_password` states. Update `ContentFilterMiddleware` rules in `call_bot/features/topic/__init__.py`. New flow: `get_id → get_passport → get_pseudonym → upsert`.
-5. **Clean `.env` / `libs/config.py`** — drop `GOOGLE_SHEETS_CREDENTIALS_JSON`, `GOOGLE_SA_EMAIL`, any OAuth2 tokens. Remove corresponding Settings fields.
-6. **Update / delete tests** — delete `tests/libs/google_sheets/`, `tests/call_bot/providers/test_sheets_report_provider.py`, `tests/call_bot/services/test_sheets_report_service.py`, `tests/call_bot/features/topic/handlers/add_trainee/test_get_email.py`, `test_get_password.py`. Update `test_disposition_handler.py` + `test_contact.py` to drop Sheets assertions.
-7. **Update specs and rules (MANDATORY)**
-   - **docs/call/**: remove all mentions of "таблица" / "spreadsheet" / "Sheets" / "Результаты" in `trainee/*.md` + `topic/*.md` + `rules.md`. Typically 1 paragraph per file referencing Sheets reporting — replace with "данные в БД, отчёты owner через SQL".
-   - **docs/selection/**: no changes (architecture already written).
-   - **.claude/rules/project-structure.md**: remove `libs/google_sheets/` and related files from the file map; remove `GoogleSheetsProvider` / `SheetsReportProvider` entries; note `add_trainee` is now 3 steps.
-   - **.claude/rules/database.md**: update `call_bot.managers` description (drop `spreadsheet_id`, leave 12 columns).
-   - **.claude/rules/dependency-injection.md**: remove `GoogleSheetsProvider` + `SheetsReportProvider` entries.
-   - **.claude/rules/handlers.md**: remove §21 "Disposition sheets sync" entirely; remove §26 mentions of `manually_added` → Potential sheet — replace with "contact create через Mini App → БД, никаких Sheets".
-   - **CLAUDE.md**: no changes (Sheets not mentioned).
+#### Phase S1a: Call_bot — Google Sheets demontage ✅ DONE
+**Scope (as executed):** removed all Google Sheets integration from call_bot. `add_trainee` flow **unchanged** (6 steps preserved — get_sip is for Unitalk SIP line, unrelated to Sheets). Plan: `docs/plans/2026-04-20-phase-s1a-sheets-demontage.md`.
+
+What was deleted:
+- `libs/google_sheets/` (client, call_report, __init__) + `libs/providers/google_sheets.py`
+- `call_bot/services/sheets_report_service.py` + `call_bot/providers/sheets_report.py`
+- `DispositionReporter` Protocol + `NoEmailError` + `ManagerSpreadsheetWriter` Protocol
+- `spreadsheet_id` column on `call_bot.managers` (migration `002_remove_sheets.sql`)
+- `spreadsheet_id` field from `Manager` model + `update_spreadsheet_id` from `ManagerRepository`
+- `GoogleSheetsProvider` + `SheetsReportProvider` from Dishka container
+- 6 Sheets settings fields + `google_service_account_path` from `_check_prod_required`
+- `gspread`, `google-auth-oauthlib` dependencies from `pyproject.toml`
+- All dedicated Sheets tests + Sheets assertions in disposition/contact tests
+
+What was modified:
+- `on_disposition` and `POST /api/webapp/contact` no longer fire background Sheets tasks
+- `main.py` drops startup warm-up `await container.get(GoogleSheetsClient)`
+- `.env.example` / `.env` / `.env.test`: dropped `GOOGLE_*` and `SHEETS_*` keys
+- Specs updated: `docs/call/trainee/{add-contact,contact-funnel}.md`, `docs/call/system/call-log.md`, `docs/call/rules.md`; `docs/call/trainee/sheets-sync.md` deleted
+- Rules updated: `.claude/rules/project-structure.md`, `database.md`, `dependency-injection.md`, `handlers.md` (§5, §21, §26)
 
 #### Phase S1b: Selection foundation — DB, models, Redis, topic, empty list `[DEPLOYABLE]`
 **Context:** Foundation for `selection/` package. No tracks yet — trainee sees the topic `⭐ Потенциальные` with an empty list (or placeholder message if no candidates). Existing `wants_program`/`thinking`/`manually_added` contacts get `added_to_pipeline` events via data migration so list populates right away.

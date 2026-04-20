@@ -91,7 +91,7 @@
 3. `call.md` — звонок через Unitalk, ожидание, результаты
 4. `edit-contact.md` — редактирование полей контакта (✏️, FSM, валидация, кнопки выбора)
 5. `call-refresh.md` — кнопка 🔄 Обновить (fallback при пропущенном webhook, 15 сек таймаут, History API)
-6. `call-status-sheets.md` — выбор статуса звонка + Google Sheets + deep link + sync при редактировании
+6. `call-status.md` — выбор статуса звонка + deep link + sync при редактировании (ранее `call-status-sheets.md`; интеграция с Google Sheets удалена в Phase S1a)
 7. `telegram-message.md` — автосообщение в Telegram после звонка (Telethon)
 8. `telegram-folders.md` — автоперемещение чата в папку "Biotexcom"
 9. `batch-distribution.md` — распределение контактов между девушками (ЧЕРНОВИК, требует обсуждения)
