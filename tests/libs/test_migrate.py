@@ -90,3 +90,23 @@ class TestRunMigrations:
                 table,
             )
             assert exists is True, f"Table call_bot.{table} missing"
+
+    async def test_002_drops_managers_spreadsheet_id(
+        self,
+        test_pool: asyncpg.Pool,
+    ) -> None:
+        """002_remove_sheets drops managers.spreadsheet_id; idempotent."""
+        await run_migrations(test_pool)
+
+        has_col = await test_pool.fetchval(
+            "SELECT EXISTS ("
+            "  SELECT 1 FROM information_schema.columns "
+            "  WHERE table_schema = 'call_bot' "
+            "    AND table_name = 'managers' "
+            "    AND column_name = 'spreadsheet_id'"
+            ")"
+        )
+        assert has_col is False
+
+        # Idempotent — second run must not raise
+        await run_migrations(test_pool)
