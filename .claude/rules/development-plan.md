@@ -61,30 +61,7 @@ Read remaining skills one by one **in the main context** (no subagents). After e
 6. `/progress` — update PROGRESS.md
 ## 4. Pending phases
 ### call_bot
-Completed: Phases 17–86 (edit-only message updates, commits ccb57e8..dd43fff), 77c. See `git log --oneline` + `docs/plans/` + `PROGRESS.md`.
-#### Phase 86: Remove edit_or_send fallback — edit-only message updates ✅ DONE (dd43fff)
-**Problem:** `_edit_or_send` in `render_card.py` falls back to `delete + send_message` when `edit_message_text` fails. The new message ID replaces the old one in Redis, but the old message may not get deleted. Result: orphan messages accumulate in chat, `/start` can't delete them (ID lost).
-**Solution:** Remove the fallback. Keep only `edit_message_text`. If edit fails — log and return. No new messages created, no IDs lost, `/start` deletes everything reliably. Rename `_edit_or_send` → `_edit_message` (name must match actual behavior after fallback removal). Drop `session` parameter from the entire render chain (`_edit_message`, `render_card`, `render_batch_list`, `fire_and_forget_render`, `fire_and_forget_batch_render`) — it was only used to persist the new message ID after the send fallback.
-**Error handling table** (all cases for `edit_message_text`):
-| Error text | aiogram exception | Log level | When | Action |
-|---|---|---|---|---|
-| `message is not modified` | `TelegramBadRequest` | `debug` | Text + keyboard unchanged | Return silently (no-op, not an error) |
-| `message to edit not found` | `TelegramNotFound` | `warning` | User deleted the message | Return. User presses /start to get new message |
-| `message can't be edited` | `TelegramBadRequest` | `warning` | Message too old or from another bot | Return. User presses /start |
-| `MESSAGE_ID_INVALID` | `TelegramBadRequest` | `warning` | Invalid ID (Redis stale after restart) | Return. User presses /start |
-| `bot was blocked by the user` | `TelegramForbiddenError` | `warning` | User blocked the bot | Return. Nothing to do |
-Rationale for log levels: `debug` is filtered in prod and dev by default — "not modified" is a routine no-op (happens on duplicate refresh clicks) and must not reach the Telegram error topic via `TelegramErrorHandler`. `warning` stays below ERROR so it also does not spam the error topic, but is visible when troubleshooting.
-1. **Rename + simplify `_edit_or_send()` → `_edit_message()` in `render_card.py`** — remove `delete_message` + `send_message` fallback block (~15 lines). New body: `try: await bot.edit_message_text(...)` → `except TelegramBadRequest as e: if "message is not modified" in str(e): logger.debug(...) else: logger.warning(...); return` → `except (TelegramNotFound, TelegramForbiddenError): logger.warning(...); return`. Remove unused imports (`contextlib`, `TelegramAPIError` if no longer used after cleanup).
-2. **Drop `session` parameter from the render chain** — update signatures of `_edit_message` (remove), `render_card` (remove), `render_batch_list` in `call_bot/features/trainee/render_batch.py` (remove), `fire_and_forget_render` (remove), `fire_and_forget_batch_render` (remove). Update the import in `render_batch.py` (`from ... import _edit_or_send` → `from ... import _edit_message`). Update all call sites: trainee handlers in `call_bot/features/trainee/handlers/` (batch.py, card.py, start.py), webhook handlers in `call_bot/api/routes/call_end.py` and `call_answer.py`, any other caller touching these functions. Each call site stops injecting/passing `RedisTraineeSession` into render if it was only there for rendering.
-3. **Update tests in `tests/call_bot/features/trainee/test_render.py`** — remove `test_not_modified_deletes_old_and_sends_new`, `test_message_deleted_sends_new`, `test_bad_request_other_sends_new`. Keep `test_edit_success` (update signature — no `session` arg). Add four new tests: `test_not_modified_returns_silently` (TelegramBadRequest "message is not modified" → debug log, no `send_message`, no `delete_message`), `test_not_found_returns_silently` (TelegramNotFound → warning, no resend), `test_bad_request_returns_silently` (TelegramBadRequest "message can't be edited" → warning, no resend), `test_forbidden_returns_silently` (TelegramForbiddenError → warning, no resend). Update any handler/render tests that constructed mocks with `session` param.
-4. **Update specs and rules (MANDATORY — part of phase completion per rule 1.1)**
-   - `docs/call/rules.md` — update the "Одно сообщение, много состояний" section. Current line: `_edit_or_send()` — edit; если не получилось — send новое, обновить `msg_id` в Redis` → new line describing edit-only behavior: `_edit_message()` — edit; при ошибке лог и return; новое сообщение не создаётся, потерянное msg_id восстанавливается через /start`.
-   - `docs/call/trainee/call.md` — replace `Оба рендера безопасны — _edit_or_send graceful` with `Оба рендера безопасны — _edit_message игнорирует ошибки edit (сообщение удалено / бот заблокирован / контент не изменился)`.
-   - `docs/call/trainee/onboarding.md` — verify /start behavior description still matches (message 3 edit → batch list); add note that if user deleted message 3 between onboarding and first action, `_edit_message` returns silently and user must /start again to recover.
-   - `docs/call/trainee/batch-list.md` — verify no fallback mention; if card→batch edit fails now returns silently, document the recovery path (`/start`).
-   - `.claude/rules/handlers.md` §15 — rewrite the "Edit-or-send fallback" entry: replace with "Edit-only: `_edit_message()` in `render_card.py` tries `edit_message_text()`, catches `TelegramBadRequest`/`TelegramNotFound`/`TelegramForbiddenError`, logs and returns. No fallback send. If msg_id becomes stale (user deleted message), user recovers via /start."
-   - `.claude/rules/handlers.md` §17 — keep the `/start` deletion description; verify it still holds since msg_id stays correct (edit-only can't lose the ID the way the old fallback could).
-   - `.claude/rules/project-structure.md` — update the render_card.py inline comment if it mentions `_edit_or_send`.
+Completed phases: see `docs/plans/` + `PROGRESS.md` + `git log --oneline`.
 #### Phase 83: Add new SIP cause codes + retry card for FAIL/31, FAIL/41 + auto-trash for FAIL/65
 **Context:** current code treats `(FAIL, 41)` as "💔 Звонок оборвался" in `_NO_CALL_COMBOS` — no retry button. In reality the Uzbek carrier's auto-response is "номер временно не может быть вызван" (temporary, may come back). Manager Sevinch (telegram_id=8494534813) repeatedly hit this on phone +998771032392 and asked for a retry. Code needs alignment with actual carrier semantics.
 1. **Add new SIP cause codes to `_KNOWN_COMBOS`** in `call_bot/api/routes/call_end.py` — add `("FAIL", 31)` (`normal_unspecified`) and `("FAIL", 65)` (`reject_unimplemented`) seen in production. Currently trigger `unknown_call_combo` error log. Add to known combos to stop error spam.
@@ -105,32 +82,11 @@ Rationale for log levels: `debug` is filtered in prod and dev by default — "no
 ### selection
 New pipeline package `selection/` alongside `call_bot/` and `visa_bot/`. Full architecture: `docs/selection/architecture.md`. Business specs: `docs/selection/*.md`.
 
-**Deploy strategy:** commit every phase to `master` with full post-work sequence. Merge `master → main` (deploy to prod) per tag:
-- `[DEPLOYABLE]` — merge to `main` after phase completion (user-visible value)
-- `[INTERNAL]` — merge stays on `master` until bundled with next deployable phase (infrastructure without UI)
+**All phases commit to `master` only.** No deploy tags, no `main` merges during development. Production deploy is decided separately, outside this plan.
 
-#### Phase S1a: Call_bot — Google Sheets demontage ✅ DONE
-**Scope (as executed):** removed all Google Sheets integration from call_bot. `add_trainee` flow **unchanged** (6 steps preserved — get_sip is for Unitalk SIP line, unrelated to Sheets). Plan: `docs/plans/2026-04-20-phase-s1a-sheets-demontage.md`.
+**State persistence rule (MANDATORY — all selection phases):** every piece of per-user / per-session state (FSM data, flow-in-progress data, session fields, caches with semantic meaning, locks, counters) lives in Redis. Zero in-memory module-level dicts or sets holding user data. Bot restart must NOT lose any in-progress trainee flow. aiogram FSM uses `RedisStorage`; custom state uses `Redis` Hash/String keys with explicit key schemas. Only truly transient process-local state is allowed in memory: `asyncio.Task` strong-reference sets (`_pending: set[Task]` with `add_done_callback(set.discard)`) and TTLCaches where the cache miss is acceptable post-restart (e.g. denied-user lookup cache).
 
-What was deleted:
-- `libs/google_sheets/` (client, call_report, __init__) + `libs/providers/google_sheets.py`
-- `call_bot/services/sheets_report_service.py` + `call_bot/providers/sheets_report.py`
-- `DispositionReporter` Protocol + `NoEmailError` + `ManagerSpreadsheetWriter` Protocol
-- `spreadsheet_id` column on `call_bot.managers` (migration `002_remove_sheets.sql`)
-- `spreadsheet_id` field from `Manager` model + `update_spreadsheet_id` from `ManagerRepository`
-- `GoogleSheetsProvider` + `SheetsReportProvider` from Dishka container
-- 6 Sheets settings fields + `google_service_account_path` from `_check_prod_required`
-- `gspread`, `google-auth-oauthlib` dependencies from `pyproject.toml`
-- All dedicated Sheets tests + Sheets assertions in disposition/contact tests
-
-What was modified:
-- `on_disposition` and `POST /api/webapp/contact` no longer fire background Sheets tasks
-- `main.py` drops startup warm-up `await container.get(GoogleSheetsClient)`
-- `.env.example` / `.env` / `.env.test`: dropped `GOOGLE_*` and `SHEETS_*` keys
-- Specs updated: `docs/call/trainee/{add-contact,contact-funnel}.md`, `docs/call/system/call-log.md`, `docs/call/rules.md`; `docs/call/trainee/sheets-sync.md` deleted
-- Rules updated: `.claude/rules/project-structure.md`, `database.md`, `dependency-injection.md`, `handlers.md` (§5, §21, §26)
-
-#### Phase S1b: Selection foundation — DB, models, Redis, topic, empty list `[DEPLOYABLE]`
+#### Phase S1b: Selection foundation — DB, models, Redis, topic, empty list
 **Context:** Foundation for `selection/` package. No tracks yet — trainee sees the topic `⭐ Потенциальные` with an empty list (or placeholder message if no candidates). Existing `wants_program`/`thinking`/`manually_added` contacts get `added_to_pipeline` events via data migration so list populates right away.
 1. **Create `selection/` package structure** per `docs/selection/architecture.md` §2.1 — `errors.py`, `common/`, `models/`, `repositories/`, `services/`, `providers/`, `features/potential_pipeline/`. Add `get_all_providers()` auto-discovery.
 2. **Migration `db/migrations/selection/001_init.sql`** — `candidate_events` table + `ALTER TABLE contacts ADD COLUMN pipeline_added_at timestamptz` + indexes (`idx_events_contact_created_desc`, `idx_events_type`, `idx_contacts_pipeline_active` partial). Update `db/migrate.py` with `MIGRATION_NAMESPACES` dict (+ migration on `applied_migrations` to add `namespace` column with PK `(namespace, filename)`).
@@ -164,7 +120,7 @@ What was modified:
    - **.claude/rules/middleware.md**: add event_isolation requirement; mention thread_id filter.
    - **CLAUDE.md**: add "Selection pipeline package" section referencing `docs/selection/architecture.md`.
 
-#### Phase S2: Main card Режим 1 + list + pagination `[DEPLOYABLE]`
+#### Phase S2: Main card Режим 1 + list + pagination
 **Context:** Trainee sees the list of her candidates with real data. Tracks display as "empty" for now (no flows implemented yet). Card opens with 8 buttons visible but most disabled via `popup_if`. All 3 compute functions and card mode dispatcher work.
 1. **`compute_track_a/b/c` — empty-only implementations** — return `TrackState(kind="empty")` always. Real state logic lands in S4/S5/S6.
 2. **`compute_finality` + `compute_card_mode`** — full (per §5.2a/b). Modes NORMAL + IN_PROGRAM active; OTHER_ACTIVE/REJECTED/NOT_JOINED return placeholder rendering until S5/S6.
@@ -184,26 +140,28 @@ What was modified:
    - **.claude/rules/handlers.md**: add selection list/card handlers section; thin handlers rule.
    - **.claude/rules/project-structure.md**: add `selection/features/potential_pipeline/render/` + `handlers/` file tree.
 
-#### Phase S3: LLM infrastructure + 3 FSM constructors `[INTERNAL]`
-**Context:** Pure infrastructure fase — no user-visible changes. Builds the reusable constructors and LLM client that Phases S4–S6 consume. Merge to `master` with full test coverage; `main` deploy bundles with S4.
-1. **`LLMNormalizer`** — `selection/services/llm_normalizer.py`. Gemini Flash-Lite via `google-genai` SDK. `normalize_bilingual(text, source_lang)` → `NormalizedResult` (with `reason_ru`, `reason_uz`, `original_lang`, `normalized_by_llm`, `llm_failed`). Stamina retry + graceful degradation per §3.12. System prompt for medical/casual Russian ↔ Uzbek normalization.
+#### Phase S3: LLM infrastructure + 3 FSM constructors
+**Context:** Pure infrastructure phase — no user-visible changes. Builds the reusable constructors and LLM client that Phases S4–S6 consume.
+
+**State persistence:** every flow built in this phase MUST persist intermediate data through `aiogram` FSM backed by `RedisStorage`. No in-memory accumulators, no module-level dicts keyed by `telegram_id`. All partially-filled flow data (entered text, chosen date, LLM-normalized result, manual-fallback text, suggestion picked) survives bot restart — if the trainee enters reason "плохо себя чувствует", restarts the bot mid-flow, and returns, she continues from the exact same step with the same data. Constructors accept the `FSMContext` from aiogram and only mutate `state.data` via `state.update_data(...)`. Never cache flow state in closure variables or provider-scoped dicts.
+1. **`LLMNormalizer`** — `selection/services/llm_normalizer.py`. Gemini Flash-Lite via `google-genai` SDK. `normalize_bilingual(text, source_lang)` → `NormalizedResult` (with `reason_ru`, `reason_uz`, `original_lang`, `normalized_by_llm`, `llm_failed`). Stamina retry + graceful degradation per §3.12. System prompt for medical/casual Russian ↔ Uzbek normalization. **Stateless service — no per-user caches, no module globals.**
 2. **`NormalizedResult` model** — `selection/models/llm.py`, frozen dataclass slots.
-3. **`libs/flows/text_input_llm.py::TextInputWithLLMFlow`** — constructor per §4.1. `TextInputLLMConfig` dataclass. Handles Step 1 (prompt) → Step 2 (LLM confirm) / Step 2 failed (graceful fallback) → Step 2a (manual) → Step 2b (manual confirm) → save. Returns `Router`.
-4. **`libs/flows/date_picker.py::DatePickerFlow`** — constructor per §4.2. Uses `aiogram-calendar` library. `DatePickerConfig` dataclass.
-5. **`libs/flows/preconfirm.py::PreconfirmTextInputFlow`** — constructor per §4.3. Wraps `TextInputWithLLMFlow`. `PreconfirmConfig` with `suggestion_builder` + `on_suggestion_picked` + `text_input` nested config. `Suggestion` dataclass.
+3. **`libs/flows/text_input_llm.py::TextInputWithLLMFlow`** — constructor per §4.1. `TextInputLLMConfig` dataclass. Handles Step 1 (prompt) → Step 2 (LLM confirm) / Step 2 failed (graceful fallback) → Step 2a (manual) → Step 2b (manual confirm) → save. Returns `Router`. **All step-to-step data (entered text, normalized pair, confirm flag) stored via `state.update_data(...)` in aiogram FSM (RedisStorage).**
+4. **`libs/flows/date_picker.py::DatePickerFlow`** — constructor per §4.2. Uses `aiogram-calendar` library. `DatePickerConfig` dataclass. **Selected date held in FSM until `on_save` callback fires.**
+5. **`libs/flows/preconfirm.py::PreconfirmTextInputFlow`** — constructor per §4.3. Wraps `TextInputWithLLMFlow`. `PreconfirmConfig` with `suggestion_builder` + `on_suggestion_picked` + `text_input` nested config. `Suggestion` dataclass. **Suggestion choice + free-text branch stored in FSM.**
 6. **`selection/common/popup.py::popup_if`** — helper per §3.11.
-7. **`selection/common/hints.py::compute_hint` + `HintTable`** — per §3.10.
+7. **`selection/common/hints.py::compute_hint` + `HintTable`** — per §3.10. Pure functions, no state.
 8. **Dishka provider** — `LLMNormalizerProvider` (APP scope, takes `httpx.AsyncClient` + Settings).
-9. **Parametrized tests** — `tests/libs/flows/test_text_input_llm.py` param over 12 flow-like configs (mocked `on_save`). Same for DatePicker (9 configs) and Preconfirm (2 configs). Property tests for `compute_hint` boundary values (hypothesis). LLMNormalizer tests with mocked httpx — success path, retry path, degradation path, bilingual validation.
+9. **Parametrized tests** — `tests/libs/flows/test_text_input_llm.py` param over 12 flow-like configs (mocked `on_save`). Same for DatePicker (9 configs) and Preconfirm (2 configs). Property tests for `compute_hint` boundary values (hypothesis). LLMNormalizer tests with mocked httpx — success path, retry path, degradation path, bilingual validation. **Restart-resilience test:** simulate bot restart mid-flow (new RedisStorage instance pointing at same fakeredis) — verify flow continues from the correct step with intact `state.data`.
 10. **Update specs and rules (MANDATORY)**
-   - **docs/selection/architecture.md**: §3.12 (LLM) + §4 (constructors) + §3.10/3.11 — verify code matches; update if discrepancies. Mark S3 DONE in §17.
-   - **docs/selection/potential-pipeline.md**: verify "Общий паттерн FSM+LLM" section reflects actual constructor API + manual fallback UX on llm_failed.
+   - **docs/selection/architecture.md**: §3.12 (LLM) + §4 (constructors) + §3.10/3.11 — verify code matches; update if discrepancies. Document explicit "all flow data lives in Redis FSM" guarantee. Mark S3 DONE in §17.
+   - **docs/selection/potential-pipeline.md**: verify "Общий паттерн FSM+LLM" section reflects actual constructor API + manual fallback UX on llm_failed + restart-resilience.
    - **.claude/rules/project-structure.md**: add `libs/flows/` (3 files), `selection/common/` (2 files), `selection/services/llm_normalizer.py`, `selection/models/llm.py`.
    - **.claude/rules/dependency-injection.md**: add `LLMNormalizerProvider`.
    - **pyproject.toml**: add `aiogram-calendar` dependency.
    - **.env.example + settings**: add `GEMINI_API_KEY` field.
 
-#### Phase S4: Track A — period + coke cycle `[DEPLOYABLE]`
+#### Phase S4: Track A — period + coke cycle
 **Context:** First real track. Trainee schedules "waiting menses" → when it arrives starts "coke course" → finishes → cycle closes. Uses `DatePickerFlow` + `TextInputWithLLMFlow` from S3. Multi-event transaction `[💊 Пьёт коки]` (period_started + coke_course_scheduled) validates transactional plumbing.
 1. **`compute_track_a` — full implementation** — all states per `main-card.md` (empty, waiting_period, waiting_period_overdue, coke_day_N, coke_last_day, coke_overdue_unconfirmed, closed_success, closed_negative).
 2. **Handlers `[⏳ Месячные]`** — start DatePickerFlow for `expected_date`; on select → `action_scheduled(kind=period_waiting)`.
@@ -222,7 +180,7 @@ What was modified:
    - **docs/selection/architecture.md**: mark S4 DONE in §17.
    - **.claude/rules/project-structure.md**: add Track A handlers + templates files.
 
-#### Phase S5: Track B — analyses + treatment + retake `[DEPLOYABLE]`
+#### Phase S5: Track B — analyses + treatment + retake
 **Context:** Second track with doctor verdicts (ok / treatment / rejected). Treatment cycle (text input + end date) + retake uses same flows recursively. Режим 3 "Не подходит" on main card after doctor rejection.
 1. **`compute_track_b` — full** — all states per `main-card.md` (empty, appointed, overdue_not_arrived, submitted, overdue_no_result, treating, treating_overdue, retake_appointed, retake_overdue, retake_submitted, retake_overdue_no_result, closed_success, closed_negative, rejected).
 2. **Handlers analyses assignment** — `[🧪 Анализы]` → DatePickerFlow → `action_scheduled(kind=analysis)`. `[📅 Перенести]` → `action_extended`.
@@ -246,7 +204,7 @@ What was modified:
    - **docs/selection/architecture.md**: mark S5 DONE in §17.
    - **.claude/rules/project-structure.md**: add Track B handlers + templates.
 
-#### Phase S6: Track C + finals (programme / not joined / archive / queue) `[DEPLOYABLE]`
+#### Phase S6: Track C + finals (programme / not joined / archive / queue)
 **Context:** All finalization paths. `[💭 Другое]` track with exclusivity rule (blocks А/Б). `[🏁 Финал]` with preconditions. Archive with auto-criteria suggestions. Return to queue with history suggestion. `PreconfirmTextInputFlow` used for archive + callback-flow.
 1. **`compute_track_c` — full** — empty, active, overdue, closed_success, closed_negative.
 2. **Handler `[💭 Другое]` with exclusivity** — `popup_if` when track A/B active ("⚠️ Сначала отмени активные действия"). Otherwise `TextInputWithLLMFlow` (description) + `DatePickerFlow` (end_date) → `action_scheduled(kind=other)` with bilingual.
@@ -269,7 +227,7 @@ What was modified:
    - **docs/selection/architecture.md**: mark S6 DONE in §17.
    - **.claude/rules/project-structure.md**: add Track C + archive + callback + final handlers.
 
-#### Phase S7: History + filters + polish `[DEPLOYABLE]`
+#### Phase S7: History + filters + polish
 **Context:** Final UX polish. `[📜 История]` sub-card with chronological event log + session separators (different trainees). 10 filter categories with live counts + menu UI. Pagination refinement. Any remaining edge cases.
 1. **History sub-card** (`render/history_view.py`) — read all events for contact, render chronologically with emoji per event type. Use `reason_ru` or `reason_uz` based on `_lang_var.get()`. Add session separators: `━━━ Работа trainee {name} ({period}) ━━━` based on `added_to_pipeline` → `contact_returned_to_queue` chain. Current session marked `← ты`.
 2. **Empty-history handling** — disabled `[📜 История]` button with popup when no events besides `added_to_pipeline`.

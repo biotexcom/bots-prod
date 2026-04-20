@@ -104,7 +104,6 @@ CREATE TABLE IF NOT EXISTS call_bot.managers (
     real_name       text,
     email           text,
     email_password  text,
-    spreadsheet_id  text,
     unitalk_login   text,
     unitalk_password text,
     sip_line        text,
