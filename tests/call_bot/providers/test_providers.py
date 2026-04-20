@@ -55,7 +55,6 @@ class TestGetAllProviders:
         from call_bot.providers.import_ import ImportProvider
         from call_bot.providers.manager import ManagerProvider
         from call_bot.providers.ocr import OcrProvider
-        from call_bot.providers.sheets_report import SheetsReportProvider
         from call_bot.providers.storage import StorageProvider
         from call_bot.providers.trainee_card import TraineeCardProvider
         from call_bot.providers.trainee_session import TraineeSessionProvider
@@ -74,7 +73,6 @@ class TestGetAllProviders:
             ImportProvider,
             ManagerProvider,
             OcrProvider,
-            SheetsReportProvider,
             StorageProvider,
             TraineeCardProvider,
             TraineeSessionProvider,

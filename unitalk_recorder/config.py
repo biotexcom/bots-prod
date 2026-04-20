@@ -27,6 +27,12 @@ ELEVENLABS_API_KEY = os.environ.get("ELEVENLABS_API_KEY", "")
 # Local paths
 RECORDINGS_DIR = os.environ.get("RECORDINGS_DIR", "~/recordings")
 
+# PulseAudio device (monitor sink for capturing playback audio)
+PARECORD_DEVICE = os.environ.get("PARECORD_DEVICE", "")
+
+# Keep WAV files alongside JSON (for manual listening)
+KEEP_WAV = os.environ.get("KEEP_WAV", "").lower() in ("1", "true", "yes")
+
 # Recording limits
 MAX_RECORD_SECONDS = 120  # Auto-stop if CALL_END event missed
 PARECORD_FORMAT = "s16le"

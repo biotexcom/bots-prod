@@ -50,15 +50,16 @@ These rules apply to ALL webapp projects (call-bot, visa-bot, future apps). Keep
 - **Dev server:** Python `http.server` or Caddy for local dev
 - **Tunnel:** Telegram test environment (HTTP OK) or Cloudflare Tunnel for mobile
 ## 4. Completed phases
-W1–W11: see `webapp/PROGRESS.md` and `git log --oneline`.
+W1–W12: see `webapp/PROGRESS.md` and `git log --oneline`.
 ## 5. Pending phases
 Plans saved to `docs/plans/YYYY-MM-DD-webapp-phaseN-<name>.md`
-#### W12: Frontend performance — code splitting + embedded data support
-Goal: faster initial render via code splitting (defer parse/compile of unused modules) + client-side support for server-embedded data.
-1. **`app.js` embedded data check** — before `loadAndMount()`, check `document.getElementById("__DATA__")`. If present: `JSON.parse(textContent)` → `mountForm()` directly (skip skeleton + fetch). Else: existing flow (skeleton → fetch → mount)
-2. **`index.html` marker** — add `<!--__DATA__-->` comment in `<head>` for server-side replacement
-3. **Code splitting (dynamic imports)** — convert static imports to dynamic `import()` for push screens not needed at initial render: `phone-edit.js`, `phone-edit-actions.js`, `phone-edit-messaging.js`, `edit-pickers.js` (ios-picker.js), `success-overlay.js`, `load-error.js`. These modules are only used when user taps a cell or saves. Saves ~5-15ms parse/compile time at startup (modulepreload still fetches them, but browser defers parse/compile until `import()` is called). Update `index.html` modulepreload list accordingly — move code-split modules from `modulepreload` to regular `preload` (fetch but don't compile)
-4. **Navbar "Сохранить" disabled until dirty** — `edit.js` navbar "Сохранить"/"Saqlash" button starts `disabled` (grayed out, no pointer events). When form becomes dirty (any field changed or phone added/removed/edited), enable both navbar button AND MainButton. When form returns to clean state — disable both. CSS: `.ios-navbar__btn:disabled { opacity: 0.3; pointer-events: none }`. Wire `checkDirty()` in `mount-form.js` to toggle `saveBtn.disabled` alongside MainButton show/hide
-5. **Tests** — test embedded data path in app.js: when `#__DATA__` element exists, mountForm called directly without fetch. Update edit.js tests to reflect removed save button
-Rules to update: `webapp.md` (project structure)
-Specs to update: none (no business logic change)
+#### W13: Add contact form (create mode)
+Goal: Mini App supports creating new contacts (not just editing). Trainee opens from "➕ Добавить анкету" button in batch → empty form → fills fields → POST → contact created.
+1. **Create mode in `app.js`** — detect URL without `contact_id` (e.g. `/webapp?mode=create`). Skip `getForm()` fetch, mount empty form directly. Show "Добавить анкету" / "Anketa qo'shish" as title and MainButton text instead of "Сохранить"
+2. **`api/form.js` — `createContact(data)`** — new function: `POST /api/webapp/contact` with form data + phones. Returns `{ contact_id }`. Reuse existing `apiCall()`
+3. **`mount-form.js` — create vs edit save flow** — if create mode: call `createContact()` instead of `updateForm()`. On success: show success overlay → close Mini App
+4. **Validation** — same validation rules as edit. At least name + one phone required for create
+5. **Tests** — test create mode detection in app.js, test createContact API call, test mount-form create flow
+Rules to update: `webapp.md` (project structure — add createContact to api/form.js)
+Specs to create: `docs/webapp/add-contact.md` (create mode flow, required fields, validation, success behavior, URL params)
+Specs to update: `docs/webapp/edit-form.md` (add create mode section — shared form, different save flow)

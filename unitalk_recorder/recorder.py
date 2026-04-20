@@ -51,14 +51,18 @@ class Recorder:
         ts = int(self._start_time)
         self._wav_path = Path(f"/tmp/call_{contact_id}_{ts}.wav")
 
+        cmd = [
+            "parecord",
+            f"--format={config.PARECORD_FORMAT}",
+            f"--rate={config.PARECORD_RATE}",
+            f"--channels={config.PARECORD_CHANNELS}",
+        ]
+        if config.PARECORD_DEVICE:
+            cmd.append(f"--device={config.PARECORD_DEVICE}")
+        cmd.append(str(self._wav_path))
+
         self._process = subprocess.Popen(
-            [
-                "parecord",
-                f"--format={config.PARECORD_FORMAT}",
-                f"--rate={config.PARECORD_RATE}",
-                f"--channels={config.PARECORD_CHANNELS}",
-                str(self._wav_path),
-            ],
+            cmd,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
@@ -165,8 +169,13 @@ async def _save_metadata(
     print(f"[SAVE] {out_path}")
 
     if wav_path.exists():
-        wav_path.unlink()
-        print(f"[DEL] {wav_path}")
+        if config.KEEP_WAV:
+            wav_dest = out_path.with_suffix(".wav")
+            wav_path.rename(wav_dest)
+            print(f"[WAV] {wav_dest}")
+        else:
+            wav_path.unlink()
+            print(f"[DEL] {wav_path}")
 
 
 async def _run() -> None:

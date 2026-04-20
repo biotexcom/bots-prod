@@ -1,0 +1,327 @@
+# Схема БД для воронки "Потенциальные"
+
+Единый справочник таблиц, полей и структур событий которые использует воронка. При реализации — этот файл первоисточник; JSON-примеры в флоу-файлах описывают payload'ы, а колоночная схема живёт здесь.
+
+---
+
+## Таблица `contacts` (существующая)
+
+Хранит контакт/девушку. Поля используемые воронкой Потенциальных:
+
+| Поле | Тип | Когда используется |
+|---|---|---|
+| `id` | `bigint` | PK — ссылается отовсюду |
+| `name` | `text` | Верхний блок карточки |
+| `city` | `City` enum | Верхний блок карточки |
+| `age` | `int` | Верхний блок + авто-критерии архива |
+| `height`, `weight` | `int` | BMI на лету |
+| `children_count` | `int` | Верхний блок + авто-критерии архива |
+| `cesarean_count` | `int` | Верхний блок + авто-критерии архива |
+| `blood_type` | `BloodType` enum | Верхний блок |
+| `status` | `ContactStatus` enum | Роль контакта (`new`/`hot`/`warm`/`in_program`/`archived`). Выставляется ботом при переходах |
+| `assigned_to` | `bigint` nullable | `telegram_id` текущего менеджера; `NULL` когда девушка в архиве/обзвоне |
+| `available_from` | `date` nullable | Дата когда обзвонщица может снова позвонить (для `contact_returned_to_queue`) |
+| `in_program_at` | `timestamptz` nullable | Timestamp попадания в программу (при `contact_joined_program`) |
+| `archived_at` | `timestamptz` nullable | Timestamp архивации (при `contact_archived`) |
+| `rejected_at` | `timestamptz` nullable | Timestamp врачебного отказа (при `contact_rejected`) |
+| `created_at`, `updated_at` | `timestamptz` | Стандартные метки |
+
+**Правила жизненного цикла:**
+
+1. **`status`** меняется только через события пайплайна:
+   - `new` → `hot`/`warm` (при попадании в Потенциальные, статус берётся с disposition)
+   - `hot`/`warm` → `in_program` (событие `contact_joined_program`)
+   - `hot`/`warm` → `archived` (событие `contact_archived` + `move_to_trash`)
+   - `in_program`/`archived` → не возвращаются обратно (finality)
+   - Возврат в обзвон не меняет `status` — только обнуляет `assigned_to` и ставит `available_from`
+
+2. **`assigned_to`** очищается при `contact_returned_to_queue` / `contact_archived`. Проставляется когда trainee берёт контакт в работу.
+
+3. **`available_from`** — только при возврате в обзвон (= `now() + 30 дней`). Проверяется обзвонщицами при фетче батча (`WHERE available_from IS NULL OR available_from <= now()`).
+
+4. **`in_program_at` / `archived_at` / `rejected_at`** — ставятся один раз при соответствующем событии, не меняются.
+
+---
+
+## Таблица `candidate_events` (новая — для воронки)
+
+Append-only лог всех действий с девушкой в воронке. Ничего не удаляется, ничего не обновляется — только вставки. См. `history.md` для бизнес-логики.
+
+| Поле | Тип | Описание |
+|---|---|---|
+| `id` | `bigserial` | PK |
+| `contact_id` | `bigint` | FK → `contacts(id)` |
+| `event_type` | `text` | Тип события (см. список ниже) |
+| `payload` | `jsonb` | Данные события (поля зависят от типа) |
+| `created_at` | `timestamptz` | Когда событие произошло |
+| `created_by` | `bigint` | `telegram_id` trainee/менеджера который сделал действие |
+
+**Индексы:**
+
+```sql
+-- Поиск всех событий по контакту (для рендера главной + [📜 История])
+CREATE INDEX idx_candidate_events_contact_created
+  ON candidate_events (contact_id, created_at DESC);
+
+-- Поиск по типу события (для аналитики)
+CREATE INDEX idx_candidate_events_type_created
+  ON candidate_events (event_type, created_at DESC);
+
+-- Поиск по reason_code (для аналитики причин)
+CREATE INDEX idx_candidate_events_reason_code
+  ON candidate_events (event_type, (payload->>'reason_code'));
+
+-- Поиск по created_by (аналитика на trainee)
+CREATE INDEX idx_candidate_events_created_by
+  ON candidate_events (created_by, created_at DESC);
+```
+
+---
+
+## Типы событий (`event_type`)
+
+Все 12 типов событий в системе. Для каждого — какие поля payload обязательны.
+
+### Общее правило для текстовых причин (двуязычность)
+
+Все события, которые содержат **свободный текст trainee** (`action_cancelled`, `action_extended` с описанием, `analysis_result` с doctor_note, `contact_rejected`, `contact_archived`, `contact_returned_to_queue`, `contact_not_joined_program`, `action_scheduled` с kind=treatment/other), хранят этот текст сразу в **двух языковых версиях**:
+
+```json
+{
+  "reason_ru": "бесплодие, 2 недели антибиотиков",
+  "reason_uz": "bepushtlik, 2 hafta antibiotik kursi",
+  "original_lang": "ru" | "uz",        // что ввела trainee
+  "normalized_by_llm": true | false
+}
+```
+
+**Как это работает:** при сохранении LLM (Gemini Flash-Lite structured output) **одним вызовом** возвращает обе версии. Записываем обе в payload события. При рендере trainee с `ru` интерфейсом видит `reason_ru`, с `uz` интерфейсом — `reason_uz`. Никакого lazy-перевода, без таблицы переводов. Архитектурные детали — `architecture.md` §3.12.
+
+**Примеры ниже** (см. секции отдельных event_type) используют **старые имена** `reason` + `lang` для исторической совместимости с обсуждениями, но в **реальных миграциях и коде** — `reason_ru` + `reason_uz` + `original_lang`. При актуализации db-schema поменять все примеры.
+
+**Для позитивных исходов без текста** (`action_completed(period_started/coke_course_finished/done)`, `contact_joined_program`) — поля `reason_ru/uz` не используются.
+
+### 1. `added_to_pipeline`
+
+Девушка попала в воронку.
+
+```json
+{
+  "disposition": "wants_program" | "thinking" | "manually_added",
+  "previous_queue_return_event_id": 55  // nullable — если это повторный цикл после возврата в обзвон
+}
+```
+
+### 2. `action_scheduled`
+
+Назначено действие (одно из 5 видов).
+
+```json
+{
+  "kind": "analysis" | "treatment" | "period_waiting" | "coke_course" | "other",
+  "appointment_date": "2026-04-22",  // для kind=analysis
+  "end_date": "2026-05-02",           // для kind=treatment/other
+  "expected_date": "2026-04-25",      // для kind=period_waiting
+  "start_date": "2026-04-25",         // для kind=coke_course
+  "description": "бесплодие, 2 недели антибиотиков",  // для kind=treatment/other
+  "lang": "ru",                       // для kind=treatment/other (есть текст)
+  "normalized_by_llm": true,          // для kind=treatment/other
+  "is_retake": true,                  // для kind=analysis при пересдаче
+  "previous_treatment_event_id": 12   // для kind=analysis если is_retake=true
+}
+```
+
+### 3. `action_extended`
+
+Перенос даты или продление курса.
+
+```json
+{
+  "previous_event_id": 7,
+  "new_appointment_date": "2026-04-22",  // для kind=analysis
+  "new_end_date": "2026-05-15",          // для kind=treatment/other
+  "new_expected_date": "2026-04-28",     // для kind=period_waiting
+  "added_description": "+ ещё неделя",   // для kind=treatment (продление с текстом)
+  "lang": "ru",                          // если есть added_description
+  "normalized_by_llm": true              // если есть added_description
+}
+```
+
+### 4. `action_completed`
+
+Действие закрылось **успешно**.
+
+```json
+{
+  "previous_event_id": 9,
+  "reason_code": "period_started" | "coke_course_finished" | "done"
+}
+```
+
+- `period_started` — месячные пришли (trainee нажала `[💊 Пьёт коки]`)
+- `coke_course_finished` — коки курс пройден (`[✅ Закончила курс]`)
+- `done` — "Другое" готово (`[✅ Готово]`)
+
+### 5. `action_cancelled`
+
+Действие закрылось **негативно** (отмена / провал).
+
+```json
+{
+  "previous_event_id": 5,
+  "reason_code": "no_show" | "not_treated" | "stopped_coke" | "period_cancelled" | "other_cancelled",
+  "reason": "не отвечает уже неделю",
+  "lang": "ru",
+  "normalized_by_llm": true
+}
+```
+
+### 6. `analysis_submitted`
+
+Trainee нажала `[✅ Пришла]` — анализы сданы, ждём результат.
+
+```json
+{
+  "previous_event_id": 5,
+  "submitted_at": "2026-04-18"
+}
+```
+
+### 7. `analysis_result`
+
+Получен результат анализов от врача.
+
+```json
+{
+  "previous_event_id": 10,
+  "verdict": "ok" | "treatment_needed" | "rejected",
+  "doctor_note": "гонорея, 2 недели антибиотиков",  // для treatment_needed и rejected
+  "lang": "ru",                                       // если есть doctor_note
+  "normalized_by_llm": true                           // если есть doctor_note
+}
+```
+
+Поле `verdict` (а не `reason_code`) — семантически точнее для медицинского вердикта. Только `verdict=ok` закрывает трек Б успехом. `treatment_needed` → следом `action_scheduled(kind=treatment)`. `rejected` → следом `contact_rejected`.
+
+### 8. `contact_rejected`
+
+Врач отказал — девушка получает состояние "🔴 Не подходит".
+
+```json
+{
+  "reason_code": "doctor_reject",
+  "reason": "бесплодие 2 степени",
+  "lang": "ru",
+  "normalized_by_llm": true
+}
+```
+
+Параллельно: `UPDATE contacts SET rejected_at = now()`.
+
+### 9. `contact_archived`
+
+Девушка уходит в архив (`contacts_trash`).
+
+```json
+{
+  "reason_code": "doctor_reject_reused" | "auto_criteria" | "manager_custom",
+  "reason": "бесплодие 2 степени",
+  "criteria_matched": ["age_out_of_range", "cesarean_too_many", "no_children"],  // только для auto_criteria
+  "lang": "ru",                // для manager_custom (если есть свой текст)
+  "normalized_by_llm": true    // для manager_custom
+}
+```
+
+Параллельно: `UPDATE contacts SET status='archived', archived_at=now()` + RPC `move_to_trash(contact_id, trash_reason='archived_by_manager')`.
+
+### 10. `contact_returned_to_queue`
+
+Девушка возвращена в обзвон.
+
+```json
+{
+  "reason_code": "history_last" | "manager_custom",
+  "reason": "побочки, тошнота",
+  "previous_event_id": 9,       // для history_last — ссылка на событие-источник причины
+  "lang": "ru",                  // для manager_custom
+  "normalized_by_llm": true,     // для manager_custom
+  "available_from": "2026-05-21"
+}
+```
+
+Параллельно: `UPDATE contacts SET status = <HOT или WARM по первому added_to_pipeline>, assigned_to=NULL, available_from=today+30`.
+
+### 11. `contact_joined_program`
+
+Девушка попала в программу (финальный успех).
+
+```json
+{
+  "reason_code": "joined",
+  "previous_coke_event_id": 30,      // ссылка на action_completed coke_course_finished
+  "previous_analysis_event_id": 25   // ссылка на analysis_result verdict=ok
+}
+```
+
+Параллельно: `UPDATE contacts SET status='in_program', in_program_at=now()`.
+
+### 12. `contact_not_joined_program`
+
+Девушка не попала в программу (финальный провал, но не архив).
+
+```json
+{
+  "reason_code": "not_joined",
+  "reason": "муж запретил в последний момент",
+  "lang": "ru",
+  "normalized_by_llm": true
+}
+```
+
+`contact.status` **не меняется** (остаётся HOT/WARM). Состояние определяется по последнему `contact_not_joined_program` событию.
+
+---
+
+## Таблица `contacts_trash` (существующая)
+
+Существующая таблица архива. При архивации через `[🗑 В архив]` бот вызывает RPC `move_to_trash(contact_id, trash_reason="archived_by_manager")` — RPC копирует запись из `contacts` в `contacts_trash` (и телефоны аналогично `contact_phones_trash`).
+
+**Воронка Потенциальных не меняет структуру `contacts_trash`** — использует существующий механизм архивации.
+
+---
+
+## Таблица `analytics_translations` (новая — для LLM-переводов)
+
+Кэш переводов свободных текстов для аналитики. См. `potential-pipeline.md` → "Язык свободных текстов".
+
+| Поле | Тип | Описание |
+|---|---|---|
+| `event_id` | `bigint` | FK → `candidate_events(id)` |
+| `source_lang` | `text` | `"ru"` / `"uz"` |
+| `target_lang` | `text` | Язык перевода (обычно `"ru"` для отчётов) |
+| `source_text` | `text` | Оригинал из `payload->>'reason'` |
+| `translated_text` | `text` | Перевод через LLM |
+| `created_at` | `timestamptz` | Timestamp кэша |
+
+**Unique constraint:** `(event_id, target_lang)` — одно событие не переводится дважды в один язык.
+
+---
+
+## Правила append-only
+
+- **Ничего не обновляется** в `candidate_events` — новое состояние = новое событие с ссылкой `previous_event_id`
+- **Ничего не удаляется** — даже если trainee "отменила" действие, это тоже event в логе
+- **Порядок важен** — `created_at DESC` для последних событий, `created_at ASC` для полной истории
+- **Цепочки через `previous_event_id`** — следующее событие трека ссылается на предыдущее (для построения цепочек лечение → пересдача → лечение и т.д.)
+
+---
+
+## Детали реализации (не бизнес-логика)
+
+Следующие вещи **не описаны в бизнес-спеке**, это решения этапа имплементации:
+
+- **Лимит длины `reason`** — рекомендация: max 500 символов на уровне БД (VARCHAR), с проверкой в FSM на 300 символов (чтобы LLM комфортно обрабатывал)
+- **Валидация дат в календаре** — бот запрещает выбрать даты > +1 год вперёд или > -1 год назад (защита от опечаток); даты в прошлом разрешены только для `analysis_submitted` / `action_completed` / `start_date` коки (trainee может отмечать факт задним числом)
+- **Обработка ошибок LLM** — timeout 10 сек, при ошибке показывать оригинальный текст trainee как "проверь и исправь вручную" (Шаг 2 с `Исправил: <оригинал>` — trainee правит)
+- **Concurrent access** — две trainee одновременно редактируют одну девушку (редко). При коллизии — побеждает последнее сохранение; предыдущий UI обновляется при следующем взаимодействии
+- **Удаление сообщения trainee** (после текстового ввода) — try/except, если не получилось — просто логируем предупреждение и идём дальше (не блокируем флоу)
