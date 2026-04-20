@@ -1523,6 +1523,86 @@ WHERE c.disposition IN ('wants_program', 'thinking', 'manually_added')
 
 ---
 
+### 6.10 Redis state lifecycle + cleanup (MANDATORY)
+
+**Проблема которую предотвращаем:** Redis растёт бесконечно, накапливая осиротевшие ключи уволенных trainee, брошенные FSM-флоу, мёртвые `pot:session:{tid}` от девушек которые давно не заходили. Через полгода — 90% ключей мусор, память кончается, `allkeys-lru` начинает эвиктить живые данные.
+
+**Решение — 3 правила, действующие по всему selection-коду:**
+
+#### Правило 1: каждый Redis-ключ имеет объявленный cleanup-триггер
+
+Любой ключ который создаёт selection-код должен быть задокументирован в таблице ниже с явным ответом "когда этот ключ перестаёт существовать". Добавляешь новый ключ — добавляешь строку в таблицу. Нет cleanup-триггера = нет ключа (в PR ревью блокируется).
+
+| Ключ | Тип | Когда создаётся | Когда удаляется |
+|---|---|---|---|
+| `pot:session:{tid}` | Hash | Первое действие trainee в топике ⭐ Потенциальные (`HSET thread_id`) | **TTL 30 дней** (`EXPIRE pot:session:{tid} 2592000` на каждый write). Plus deactivation procedure (§18.1) `UNLINK` при `is_active=false` |
+| `fsm:{bot_id}:{chat_id}:{user_id}:{thread_id}:state` | String | Вход в любой FSM-state (flow-конструктор) | **`await state.clear()` на терминальном переходе** (success OR cancel OR error). aiogram `RedisStorage` сам делает `DEL`. Плюс TTL 7 дней (см. «Правило 2» ниже) как страховка от брошенных флоу |
+| `fsm:{bot_id}:{chat_id}:{user_id}:{thread_id}:data` | String (JSON) | `state.update_data(...)` внутри flow | Same as `state`: `state.clear()` → `DEL`. TTL 7 дней страховка |
+| `fsm:{bot_id}:{chat_id}:{user_id}:{thread_id}:lock` | String | `events_isolation` захватывает handler | Auto-TTL 60 сек (aiogram default). Никакой ручной очистки |
+| `call:session:{tid}` (наследник call_bot) | Hash | Первое действие trainee в топике 📞 Обзвон | TTL 30 дней + deactivation `UNLINK` |
+| `call:state:{tid}` (наследник call_bot) | Hash | Начало звонка по конкретному контакту | `HDEL` при применении disposition (уже существует в коде call_bot) |
+
+Для каждого нового типа ключа добавляешь строку ДО того как пишешь код. Если cleanup непонятен — дизайн плохой, сначала ответь на вопрос "когда удалится".
+
+#### Правило 2: каждый FSM-flow вызывает `state.clear()` на ВСЕХ терминальных путях
+
+aiogram `RedisStorage` удаляет ключи `:state` и `:data` только когда handler вызывает `await state.clear()` или `await state.set_state(None)`. Если flow завершается без этого — ключи висят вечно (storage keeps empty state).
+
+**Обязательный паттерн в каждом `libs/flows/*` конструкторе и каждом selection-handler'е:**
+
+```python
+# Успех
+await save_event(event)
+await state.clear()             # ← ОБЯЗАТЕЛЬНО
+await render_card(...)
+
+# Cancel (кнопка ❌ Отмена)
+await state.clear()             # ← ОБЯЗАТЕЛЬНО
+await render_back_to_card(...)
+
+# Error (domain exception)
+try:
+    await save_event(event)
+except DomainError:
+    await state.clear()         # ← ОБЯЗАТЕЛЬНО даже на ошибке
+    await show_error(...)
+    return
+```
+
+**Страховочный TTL 7 дней** на FSM-ключи (в дополнение к `state.clear()` в handler'ах):
+
+```python
+# main.py — настройка RedisStorage
+from aiogram.fsm.storage.redis import RedisStorage, DefaultKeyBuilder
+
+storage = RedisStorage.from_url(
+    settings.redis_url,
+    key_builder=DefaultKeyBuilder(with_destiny=True, with_bot_id=True),
+    state_ttl=timedelta(days=7),    # ← новое
+    data_ttl=timedelta(days=7),     # ← новое
+)
+```
+
+Если trainee бросила flow на полпути (вышла из Telegram, перезагрузила телефон) — через 7 дней её FSM-ключи испарятся сами. Если вернётся раньше 7 дней — flow продолжится с того же шага (persistence работает). Это защита от "забытых" flow, не замена `state.clear()`.
+
+Тесты на каждый flow-конструктор обязательно проверяют: после `on_save` / `on_cancel` / ошибочного пути `state.get_state() is None` и `state.get_data() == {}`.
+
+#### Правило 3: запрещённые паттерны
+
+- ❌ **Module-level dict/set с данными пользователей** — `_last_filter_date: dict[int, str] = {}` и подобное. Всё на Redis.
+- ❌ **Redis List/Set без ограничения длины** — `LPUSH` без соответствующего `LTRIM` или TTL → растёт бесконечно. Либо фиксированная длина (`LTRIM 0 99`), либо TTL, либо переосмыслить структуру.
+- ❌ **Redis-ключи без TTL и без явного cleanup-триггера** — "забытые" ключи. Добавляя новый ключ, если он не пишется только один раз на всю жизнь trainee (как `pot:session`), ставь TTL.
+- ❌ **Кэш flow-состояния в closure / провайдере / `@lru_cache`** — любая структура в памяти процесса помимо Redis = потеря state при рестарте. Строго `state.update_data(...)` для всего что между шагами.
+- ✅ **Единственное исключение — transient в памяти:** `_pending: set[asyncio.Task]` (держит strong refs на задачи + `task.add_done_callback(set.discard)` само чистит) и `TTLCache` от `cachetools` в middleware (денайнутые пользователи, где промах после рестарта допустим). Всё остальное — Redis.
+
+#### Правило 4: периодическая ревизия ключей
+
+Раз в квартал (или при добавлении новой Phase) — `redis-cli --scan | head -n 10000 | awk -F: '{print $1":"$2}' | sort -u` покажет префиксы. Каждый префикс должен быть в таблице из Правила 1. Если появился неизвестный — найти кто создаёт и либо добавить cleanup, либо удалить код.
+
+Для прод-мониторинга: Grafana panel с `redis_db_keys{db="0"}` — если растёт монотонно без плато, значит что-то копится без cleanup.
+
+---
+
 ## 7. Middleware + Thread Filter
 
 ### 7.0 Event isolation — required для FSM state
@@ -1889,50 +1969,12 @@ DI: добавить `TopicManager(Protocol)` в `DispositionService.__init__`.
 - **Онбординг в `/start`** — 3 сообщения, передавать `message_thread_id=call_topic_thread_id`
 - **Reply на ContentFilterMiddleware** — ошибки формата (удаляются через schedule_delete) — thread_id из события
 
-### 11.6 Google Sheets демонтаж
+### 11.6 Google Sheets демонтаж — выполнен отдельной фазой
 
-**Удалить полностью:**
-- `libs/google_sheets/` — весь пакет
-- `libs/providers/google_sheets.py`
-- `call_bot/services/sheets_report_service.py`
-- `call_bot/providers/sheets_report.py`
-- `DispositionReporter` protocol из `call_bot/services/protocols.py`
+Демонтаж Google Sheets (пакет `libs/google_sheets/`, `SheetsReportService`, `DispositionReporter` protocol, `NoEmailError`, поле `spreadsheet_id`, 6 настроек, зависимости `gspread` / `google-auth-oauthlib`) — **уже сделано**, см. серию коммитов `refactor(s1a):` на `master`. `add_trainee` flow **не трогали** — осталось 6 шагов как было. Далее по тексту архитектуры все упоминания Sheets — исторические.
 
-**Удалить вызовы:**
-- `call_bot/features/trainee/handlers/disposition.py` — фоновая задача `sheets_reporter.report(...)`
-- `call_bot/api/routes/webapp/contact.py` — `sheets_reporter.report_manual_add(...)`
+### 11.7 Тесты для selection (новая инфраструктура)
 
-**Упростить `add_trainee` флоу (5 → 3 шага):**
-
-Сейчас: `id → passport → pseudonym → email → password`
-Станет: `id → passport → pseudonym`
-
-- Удалить файлы: `call_bot/features/topic/handlers/add_trainee/get_email.py`, `get_password.py`
-- Удалить templates: `GetEmailTemplates`, `GetPasswordTemplates`
-- Удалить FSM states: `TopicSG.waiting_email`, `waiting_password`
-- Обновить `ContentFilterMiddleware` rules в `topic/__init__.py`
-
-**БД миграция `managers`:**
-
-```sql
--- db/migrations/call_bot/002_remove_sheets.sql
-ALTER TABLE call_bot.managers DROP COLUMN IF EXISTS spreadsheet_id;
--- email и email_password оставляем (пригодятся для будущих features / notifications)
-```
-
-**`.env` чистка:**
-- Убрать переменные: `GOOGLE_SHEETS_CREDENTIALS_JSON`, `GOOGLE_SA_EMAIL`, OAuth2 токены
-- Убрать из `libs/config.py` соответствующие настройки
-
-### 11.7 Тесты — обновить / удалить
-
-**Удалить:**
-- `tests/libs/google_sheets/` — весь пакет
-- `tests/call_bot/providers/test_sheets_report_provider.py`
-- `tests/call_bot/services/test_sheets_report_service.py`
-- `tests/call_bot/features/topic/handlers/add_trainee/test_get_email.py`, `test_get_password.py`
-
-**Обновить:**
 - `tests/call_bot/features/trainee/` — добавить `message_thread_id` в UpdateBuilder + mock `TopicManager`
 - `tests/call_bot/services/test_disposition_service.py` — проверить вызов `topic_manager.ensure_potential_topic`
 - `tests/call_bot/api/routes/webapp/test_contact.py` — то же для manually_added
@@ -1941,8 +1983,8 @@ ALTER TABLE call_bot.managers DROP COLUMN IF EXISTS spreadsheet_id;
 ### 11.8 Документация / rules
 
 **`.claude/rules/`:**
-- `project-structure.md` — удалить Google Sheets ветку, добавить `libs/telegram/` (topics, filters, edit_message, protocols)
-- `database.md` — обновить описание `managers` таблицы (убрать `spreadsheet_id`)
+- `project-structure.md` — добавить `libs/telegram/` (topics, filters, edit_message, protocols)
+- `database.md` — актуализировать описание `managers` таблицы под 12 колонок (уже сделано в S1a)
 - `dependency-injection.md` — добавить `TopicManager(Protocol)` + его имплементацию
 - `handlers.md` — обновить про `message_thread_id` в send_message + topic filters
 
