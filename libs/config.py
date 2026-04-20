@@ -77,15 +77,6 @@ class Settings(BaseSettings):
     domain: str = ""
     telegram_webhook_secret: str = ""
 
-    # Google Sheets (Service Account) — shared by all bots
-    google_service_account_path: str = ""
-    sheets_manager_email: str = ""
-    sheets_folder_id: str = ""
-    # Google OAuth2 — for creating spreadsheets (service account has quota=0)
-    google_oauth_client_id: str = ""
-    google_oauth_client_secret: str = ""
-    google_oauth_refresh_token: str = ""
-
     # OCR services (AWS Textract + Google Gemini) — shared by all bots
     gemini_api_key: str = ""
     aws_textract_access_key_id: str = ""
@@ -112,7 +103,6 @@ class Settings(BaseSettings):
             "telegram_webhook_secret": self.telegram_webhook_secret,
             "call.unitalk_api_token": self.call.unitalk_api_token,
             "call.unitalk_webhook_secret": self.call.unitalk_webhook_secret,
-            "google_service_account_path": self.google_service_account_path,
         }
         missing = [name for name, value in required.items() if not value]
         if missing:

@@ -67,7 +67,6 @@ class TestSettings:
             TELEGRAM_WEBHOOK_SECRET="s",
             CALL__UNITALK_API_TOKEN="tok",
             CALL__UNITALK_WEBHOOK_SECRET="sec",
-            GOOGLE_SERVICE_ACCOUNT_PATH="/app/sa.json",
         )
         s = Settings(_env_file=None)  # type: ignore[call-arg]
         assert s.debug is False
@@ -241,7 +240,6 @@ class TestProdConfigValidation:
             TELEGRAM_WEBHOOK_SECRET="tg-secret",
             CALL__UNITALK_API_TOKEN="tok",
             CALL__UNITALK_WEBHOOK_SECRET="sec",
-            GOOGLE_SERVICE_ACCOUNT_PATH="/app/sa.json",
         )
         s = Settings(_env_file=None)  # type: ignore[call-arg]
         assert s.redis_url == "redis://localhost"
@@ -271,22 +269,6 @@ class TestProdConfigValidation:
         )
         monkeypatch.delenv("TELEGRAM_WEBHOOK_SECRET", raising=False)
         with pytest.raises(ValidationError, match="telegram_webhook_secret"):
-            Settings(_env_file=None)  # type: ignore[call-arg]
-
-    def test_prod_rejects_empty_google_service_account_path(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        _env_vars(
-            monkeypatch,
-            DEBUG="false",
-            REDIS_URL="redis://localhost",
-            DOMAIN="x",
-            TELEGRAM_WEBHOOK_SECRET="s",
-            CALL__UNITALK_API_TOKEN="tok",
-            CALL__UNITALK_WEBHOOK_SECRET="sec",
-        )
-        monkeypatch.delenv("GOOGLE_SERVICE_ACCOUNT_PATH", raising=False)
-        with pytest.raises(ValidationError, match="google_service_account_path"):
             Settings(_env_file=None)  # type: ignore[call-arg]
 
 
