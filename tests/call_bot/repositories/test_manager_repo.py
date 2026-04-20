@@ -17,7 +17,6 @@ from libs.repositories.protocols import (  # noqa: E402
     ManagerAuthChecker,
     ManagerListReader,
     ManagerRoleReader,
-    ManagerSpreadsheetWriter,
 )
 from tests.conftest import create_test_manager_pg  # noqa: E402
 
@@ -39,11 +38,6 @@ class TestManagerRepoProtocol:
 
     def test_implements_active_writer(self, manager_repo: ManagerRepository) -> None:
         assert isinstance(manager_repo, ManagerActiveWriter)
-
-    def test_implements_spreadsheet_writer(
-        self, manager_repo: ManagerRepository,
-    ) -> None:
-        assert isinstance(manager_repo, ManagerSpreadsheetWriter)
 
 
 class TestGetByTelegramId:
@@ -209,17 +203,6 @@ class TestUpsert:
     ) -> None:
         with pytest.raises(ValueError, match="Forbidden columns"):
             await manager_repo.upsert({"telegram_id": 1, "id": 999})
-
-
-class TestUpdateSpreadsheetId:
-    async def test_saves_spreadsheet_id(
-        self, manager_repo: ManagerRepository, test_pool: asyncpg.Pool
-    ) -> None:
-        created = await create_test_manager_pg(test_pool, telegram_id=100)
-        await manager_repo.update_spreadsheet_id(created.id, "sheet_abc")
-        result = await manager_repo.get_by_id(created.id)
-        assert result is not None
-        assert result.spreadsheet_id == "sheet_abc"
 
 
 class TestDeleteByTelegramIds:

@@ -44,7 +44,6 @@ class TestManagerModel:
         assert m.real_name is None
         assert m.email is None
         assert m.email_password is None
-        assert m.spreadsheet_id is None
         assert m.unitalk_login is None
         assert m.unitalk_password is None
         assert m.sip_line is None

@@ -20,7 +20,7 @@ class ManagerRepository:
 
     _ALLOWED_COLUMNS: frozenset[str] = frozenset({
         "telegram_id", "pseudonym", "real_name", "email", "email_password",
-        "spreadsheet_id", "unitalk_login", "unitalk_password", "sip_line",
+        "unitalk_login", "unitalk_password", "sip_line",
         "role", "is_active",
     })
 
@@ -94,13 +94,6 @@ class ManagerRepository:
             *vals,
         )
         logger.debug("manager_upserted", telegram_id=row.get("telegram_id"))
-
-    async def update_spreadsheet_id(self, manager_id: int, spreadsheet_id: str) -> None:
-        await self._pool.execute(
-            "UPDATE call_bot.managers SET spreadsheet_id = $1 WHERE id = $2",
-            spreadsheet_id, manager_id,
-        )
-        logger.info("manager_spreadsheet_updated", manager_id=manager_id)
 
     async def delete_by_telegram_ids(self, telegram_ids: list[int]) -> None:
         if not telegram_ids:

@@ -11,7 +11,6 @@ from libs.repositories.protocols import (
     ManagerBulkWriter,
     ManagerListReader,
     ManagerRoleReader,
-    ManagerSpreadsheetWriter,
 )
 
 
@@ -32,6 +31,5 @@ class ManagerProvider(Provider):
         ManagerActiveWriter,
         ManagerBulkWriter,
         ManagerBulkDeleter,
-        ManagerSpreadsheetWriter,
     ]:
         return ManagerRepository(pool)

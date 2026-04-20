@@ -21,7 +21,6 @@ class Manager(BaseModel):
     real_name: str | None = None
     email: str | None = None
     email_password: str | None = None
-    spreadsheet_id: str | None = None
     unitalk_login: str | None = None
     unitalk_password: str | None = None
     sip_line: str | None = None
