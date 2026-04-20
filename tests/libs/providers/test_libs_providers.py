@@ -3,7 +3,6 @@
 from dishka import Provider
 
 from libs.providers import get_libs_providers
-from libs.providers.google_sheets import GoogleSheetsProvider
 from libs.providers.infra import InfraProvider
 from libs.providers.ocr import OcrInfraProvider
 
@@ -12,7 +11,7 @@ class TestGetLibsProviders:
     def test_returns_list(self) -> None:
         providers = get_libs_providers()
         assert isinstance(providers, list)
-        assert len(providers) == 3
+        assert len(providers) == 2
 
     def test_all_are_provider_instances(self) -> None:
         providers = get_libs_providers()
@@ -25,7 +24,6 @@ class TestGetLibsProviders:
         assert types == [
             InfraProvider,
             OcrInfraProvider,
-            GoogleSheetsProvider,
         ]
 
     def test_returns_fresh_instances(self) -> None:
