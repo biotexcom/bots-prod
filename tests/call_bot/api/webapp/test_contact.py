@@ -19,7 +19,6 @@ from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.protocols import (
     CardDataFetcher,
     ContactCreator,
-    DispositionReporter,
     FormReader,
     FormWriter,
 )
@@ -52,12 +51,10 @@ class _MockContactProvider(Provider):
     def __init__(
         self,
         creator: AsyncMock,
-        reporter: AsyncMock,
         settings: Settings,
     ) -> None:
         super().__init__()
         self._creator = creator
-        self._reporter = reporter
         self._settings = settings
 
     @provide(scope=Scope.APP)
@@ -67,10 +64,6 @@ class _MockContactProvider(Provider):
     @provide
     def contact_creator(self) -> ContactCreator:
         return self._creator  # type: ignore[return-value]
-
-    @provide
-    def disposition_reporter(self) -> DispositionReporter:
-        return self._reporter  # type: ignore[return-value]
 
     @provide
     def form_reader(self) -> FormReader:
@@ -95,7 +88,6 @@ class _MockContactProvider(Provider):
 
 def _make_app(
     creator: AsyncMock | None = None,
-    reporter: AsyncMock | None = None,
 ) -> FastAPI:
     settings = Settings(
         bot_token=BOT_TOKEN,
@@ -109,7 +101,6 @@ def _make_app(
     container = make_async_container(
         _MockContactProvider(
             creator=creator or AsyncMock(),
-            reporter=reporter or AsyncMock(),
             settings=settings,
         ),
     )
@@ -121,8 +112,7 @@ class TestCreateContact:
     def test_creates_contact_returns_id(self) -> None:
         creator = AsyncMock()
         creator.create_contact.return_value = 42
-        reporter = AsyncMock()
-        app = _make_app(creator=creator, reporter=reporter)
+        app = _make_app(creator=creator)
         body = {
             "name": "Мария Тест",
             "phones": [
@@ -191,50 +181,3 @@ class TestCreateContact:
             )
         assert resp.status_code == 422
 
-    def test_fires_background_sheets_report(self) -> None:
-        creator = AsyncMock()
-        creator.create_contact.return_value = 42
-        reporter = AsyncMock()
-        app = _make_app(creator=creator, reporter=reporter)
-        body = {
-            "name": "Мария Тест",
-            "phones": [
-                {"phone": "+998901234567", "is_primary": True},
-            ],
-        }
-        with TestClient(app, raise_server_exceptions=False) as client:
-            resp = client.post(
-                "/api/webapp/contact",
-                json=body,
-                headers=_auth_header(),
-            )
-        assert resp.status_code == 200
-        # report_manual_add was called as a background task
-        reporter.report_manual_add.assert_called_once()
-        call_kwargs = reporter.report_manual_add.call_args.kwargs
-        assert call_kwargs["telegram_id"] == 111222
-        assert call_kwargs["name"] == "Мария Тест"
-        assert call_kwargs["phone"] == "+998901234567"
-
-    def test_report_uses_primary_phone_not_first(self) -> None:
-        """Background report sends the primary phone, not the first in list."""
-        creator = AsyncMock()
-        creator.create_contact.return_value = 42
-        reporter = AsyncMock()
-        app = _make_app(creator=creator, reporter=reporter)
-        body = {
-            "name": "Мария Тест",
-            "phones": [
-                {"phone": "+998901111111", "is_primary": False},
-                {"phone": "+998902222222", "is_primary": True},
-            ],
-        }
-        with TestClient(app, raise_server_exceptions=False) as client:
-            resp = client.post(
-                "/api/webapp/contact",
-                json=body,
-                headers=_auth_header(),
-            )
-        assert resp.status_code == 200
-        call_kwargs = reporter.report_manual_add.call_args.kwargs
-        assert call_kwargs["phone"] == "+998902222222"
