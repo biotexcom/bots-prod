@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
@@ -130,37 +129,6 @@ class CallHistoryRefresher(Protocol):
         telegram_id: int,
         contact_id: int,
     ) -> RefreshResult: ...
-
-
-@runtime_checkable
-class DispositionReporter(Protocol):
-    """After disposition — write result row to Google Sheets."""
-
-    async def report(
-        self,
-        telegram_id: int,
-        contact: Contact,
-        call_state: ContactState,
-        disposition: str,
-        *,
-        primary_phone: str,
-        notify: Callable[[str], Awaitable[None]] | None = None,
-    ) -> None: ...
-
-    async def report_manual_add(
-        self,
-        *,
-        telegram_id: int,
-        name: str | None,
-        phone: str,
-        city: str | None = None,
-        age: int | None = None,
-        height: int | None = None,
-        weight: int | None = None,
-        children_count: int | None = None,
-        cesarean_count: int | None = None,
-        blood_type: str | None = None,
-    ) -> None: ...
 
 
 @runtime_checkable

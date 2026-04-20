@@ -16,7 +16,6 @@ __all__ = [
     "ContactNotFoundError",
     "ImportValidationError",
     "InfraError",
-    "NoEmailError",
     "PhoneValidationError",
     "SipNotFoundError",
     "SipNotReadyError",
@@ -81,14 +80,6 @@ class WrongPhoneError(UserError):
     def __init__(self, *, phone: str) -> None:
         self.phone = phone
         super().__init__("Wrong phone format")
-
-
-class NoEmailError(UserError):
-    """Manager has no email — cannot sync to Sheets."""
-
-    def __init__(self, *, manager_id: int) -> None:
-        self.manager_id = manager_id
-        super().__init__(f"Manager {manager_id} has no email")
 
 
 class AccessDeniedError(CallBotError):
