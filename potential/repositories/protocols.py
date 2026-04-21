@@ -1,10 +1,15 @@
 """ISP protocols for potential repos. Handlers depend on protocols, not classes."""
 
+from __future__ import annotations
+
 from collections.abc import Sequence
-from typing import Any, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 from potential.models.candidate_event import CandidateEvent
 from potential.models.enums import EventType, FilterCategory
+
+if TYPE_CHECKING:
+    from potential.models.list_page import ContactRow
 
 
 @runtime_checkable
@@ -65,3 +70,19 @@ class ContactPotentialReader(Protocol):
     """Thin reader over call_bot.contacts restricted to potential queries."""
 
     async def has_candidates_in_pipeline(self, telegram_id: int) -> bool: ...
+
+    async def get_page(
+        self,
+        telegram_id: int,
+        *,
+        filter_: FilterCategory | None,
+        offset: int,
+        limit: int,
+    ) -> list[ContactRow]: ...
+
+    async def get_filter_counts(
+        self,
+        telegram_id: int,
+    ) -> dict[FilterCategory, int]: ...
+
+    async def count_active(self, telegram_id: int) -> int: ...
