@@ -24,17 +24,19 @@ _DISPOSITION_TO_STATUS: dict[Disposition, ContactStatus] = {
 
 # Dispositions that put the contact into the "⭐ Потенциальные" pipeline (S1b).
 # Module-level frozenset to avoid re-creating on every call (python-performance §7).
-_PIPELINE_DISPOSITIONS: frozenset[Disposition] = frozenset({
-    Disposition.WANTS_PROGRAM,
-    Disposition.THINKING,
-    Disposition.MANUALLY_ADDED,
-})
+_PIPELINE_DISPOSITIONS: frozenset[Disposition] = frozenset(
+    {
+        Disposition.WANTS_PROGRAM,
+        Disposition.THINKING,
+        Disposition.MANUALLY_ADDED,
+    }
+)
 
 
 class DispositionService:
     """Applies trainee's disposition choice after a call."""
 
-    __slots__ = ("_repo", "_potential_topic")
+    __slots__ = ("_potential_topic", "_repo")
 
     def __init__(
         self,

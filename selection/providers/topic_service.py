@@ -15,7 +15,9 @@ from selection.services.topic_service import PotentialTopicService
 class TopicServiceProvider(Provider):
     @provide(scope=Scope.REQUEST)
     def service(
-        self, bot: Bot, session: RedisPotentialSession,
+        self,
+        bot: Bot,
+        session: RedisPotentialSession,
     ) -> AnyOf[
         PotentialTopicService,
         PotentialTopicEnsurer,

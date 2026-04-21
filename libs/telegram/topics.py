@@ -5,7 +5,7 @@ Requirements:
 - `icon_color` MUST be one of the six allowed constants — any other value is rejected
   by Telegram.
 
-Allowed icon_color values (from telegram-features/references/forum-topics.md):
+Allowed icon_color values (telegram-features/references/forum-topics.md):
     7_322_096   blue
     16_766_590  yellow (= 0xFFD67E)
     13_338,331  purple
@@ -13,10 +13,10 @@ Allowed icon_color values (from telegram-features/references/forum-topics.md):
     16_749_490  pink
     16_478_047  red
 
-Note on "hide_topic": Telegram Bot API does not expose `editForumTopic(hidden=true)` for
-regular topics — that's only for the General topic. For domain "hide_if_empty" semantics we
-use `closeForumTopic`, which prevents new posts and visually marks the topic closed.
-Reopening via `reopenForumTopic` is symmetric.
+Note on "hide_topic": Telegram Bot API has no `editForumTopic(hidden=true)`
+for regular topics — that's only for the General topic. For domain
+"hide_if_empty" semantics we use `closeForumTopic`, which prevents new posts
+and visually marks the topic closed. `reopenForumTopic` is the inverse.
 """
 
 from __future__ import annotations
@@ -25,7 +25,9 @@ from typing import Final
 
 from aiogram import Bot
 
-ICON_COLOR_YELLOW: Final[int] = 16_766_590  # architecture §6 default for ⭐ Потенциальные
+ICON_COLOR_YELLOW: Final[int] = (
+    16_766_590  # architecture §6 default for ⭐ Потенциальные
+)
 DEFAULT_ICON_COLOR: Final[int] = ICON_COLOR_YELLOW
 
 
@@ -42,7 +44,9 @@ async def create_topic(
     `icon_color` is not one of the six allowed values.
     """
     topic = await bot.create_forum_topic(
-        chat_id=chat_id, name=name, icon_color=icon_color,
+        chat_id=chat_id,
+        name=name,
+        icon_color=icon_color,
     )
     return topic.message_thread_id
 

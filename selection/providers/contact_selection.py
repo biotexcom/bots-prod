@@ -10,6 +10,7 @@ from selection.repositories.protocols import ContactSelectionReader
 class ContactSelectionProvider(Provider):
     @provide(scope=Scope.REQUEST)
     def repo(
-        self, pool: asyncpg.Pool,
+        self,
+        pool: asyncpg.Pool,
     ) -> AnyOf[ContactSelectionRepository, ContactSelectionReader]:
         return ContactSelectionRepository(pool)

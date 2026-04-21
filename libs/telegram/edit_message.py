@@ -72,9 +72,7 @@ async def edit_message(
                 message_id=message_id,
             )
             return
-        if session is not None and any(
-            marker in msg for marker in _TOPIC_DEAD_MARKERS
-        ):
+        if session is not None and any(marker in msg for marker in _TOPIC_DEAD_MARKERS):
             logger.warning(
                 "topic_dead",
                 chat_id=chat_id,

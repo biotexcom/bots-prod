@@ -9,7 +9,10 @@ from selection.models.enums import EventType
 
 
 class CandidateEvent(BaseModel):
-    """Immutable projection of one event row. asyncpg Record → `model_validate(dict(row))`."""
+    """Immutable projection of one event row.
+
+    asyncpg Record → `model_validate(dict(row))`.
+    """
 
     model_config = ConfigDict(frozen=True)
 

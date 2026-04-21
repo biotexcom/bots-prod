@@ -29,7 +29,8 @@ logger = structlog.get_logger(__name__)
 #   TelegramServerError  → 5xx, exponential backoff, retry
 #   TelegramNetworkError → transient timeout / SSL, retry
 #   TelegramBadRequest   → some 400s are transient (rare) — retry then give up
-# NOT retryable: TelegramForbiddenError (bot blocked), TelegramUnauthorizedError (token revoked).
+# NOT retryable: TelegramForbiddenError (bot blocked),
+# TelegramUnauthorizedError (token revoked).
 _RETRYABLE_CREATE_ERRORS = (
     TelegramRetryAfter,
     TelegramServerError,
@@ -60,7 +61,8 @@ class PotentialTopicService:
         if existing is not None:
             return existing
 
-        # "Log OR raise, not both" (error-handling §3) — raise with `from e`, caller logs once.
+        # "Log OR raise, not both" (error-handling §3) — raise with `from e`,
+        # caller logs once.
         thread_id: int | None = None
         try:
             async for attempt in stamina.retry_context(
@@ -72,7 +74,9 @@ class PotentialTopicService:
             ):
                 with attempt:
                     thread_id = await self._topics.create_topic(
-                        self._bot, chat_id=telegram_id, name=TOPIC_TITLE_RU,
+                        self._bot,
+                        chat_id=telegram_id,
+                        name=TOPIC_TITLE_RU,
                     )
         except _RETRYABLE_CREATE_ERRORS as e:
             raise TopicCreationError(
@@ -93,10 +97,14 @@ class PotentialTopicService:
         if thread_id is None:
             return
         with suppress(
-            TelegramBadRequest, TelegramNotFound, TelegramForbiddenError,
+            TelegramBadRequest,
+            TelegramNotFound,
+            TelegramForbiddenError,
         ):
             await self._topics.hide_topic(
-                self._bot, chat_id=telegram_id, thread_id=thread_id,
+                self._bot,
+                chat_id=telegram_id,
+                thread_id=thread_id,
             )
         await self._session.clear_msg_id(telegram_id)
         logger.info(
@@ -106,16 +114,20 @@ class PotentialTopicService:
         )
 
     async def refresh_potential_work_message(
-        self, telegram_id: int,
+        self,
+        telegram_id: int,
     ) -> None:
         msg_id = await self._session.get_msg_id(telegram_id)
         if msg_id is None:
             return
         with suppress(
-            TelegramBadRequest, TelegramNotFound, TelegramForbiddenError,
+            TelegramBadRequest,
+            TelegramNotFound,
+            TelegramForbiddenError,
         ):
             await self._bot.delete_message(
-                chat_id=telegram_id, message_id=msg_id,
+                chat_id=telegram_id,
+                message_id=msg_id,
             )
         await self._session.clear_msg_id(telegram_id)
         logger.info(

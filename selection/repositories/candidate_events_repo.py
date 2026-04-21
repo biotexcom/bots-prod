@@ -28,8 +28,8 @@ class CandidateEventsRepository:
         payload: dict[str, Any],
         created_by: int | None,
     ) -> int:
-        # `asyncpg.ForeignKeyViolationError` propagates when contact_id is stale — that's a
-        # programmer bug in the caller, should crash loudly (error-handling skill, "Fail fast").
+        # `asyncpg.ForeignKeyViolationError` propagates when contact_id is
+        # stale — programmer bug in caller; crash loudly ("Fail fast").
         row = await self._pool.fetchrow(
             """
             INSERT INTO call_bot.candidate_events
@@ -53,11 +53,12 @@ class CandidateEventsRepository:
         return row["id"]
 
     async def append_many(
-        self, events: Sequence[dict[str, Any]],
+        self,
+        events: Sequence[dict[str, Any]],
     ) -> list[int]:
         """Atomic batch insert.
 
-        Loop per row is fine at the S1b use-case scale (≤2 rows — complete_and_schedule).
+        Loop per row is fine at S1b scale (≤2 rows — complete_and_schedule).
         If S4+ grows this past ~10 rows per call, switch to UNNEST with
         `copy_records_to_table` (postgres-patterns §8 batch inserts).
         """
@@ -119,7 +120,8 @@ class CandidateEventsRepository:
         return completed_row["id"], scheduled_row["id"]
 
     async def get_for_contact(
-        self, contact_id: int,
+        self,
+        contact_id: int,
     ) -> list[CandidateEvent]:
         rows = await self._pool.fetch(
             """
@@ -133,7 +135,8 @@ class CandidateEventsRepository:
         return [CandidateEvent.model_validate(dict(r)) for r in rows]
 
     async def get_batch_for_contacts(
-        self, contact_ids: Sequence[int],
+        self,
+        contact_ids: Sequence[int],
     ) -> dict[int, list[CandidateEvent]]:
         if not contact_ids:
             return {}
@@ -154,7 +157,8 @@ class CandidateEventsRepository:
         return result
 
     async def get_counts_by_category(
-        self, telegram_id: int,
+        self,
+        telegram_id: int,
     ) -> dict[FilterCategory, int]:
-        """S7 wires real predicates. S1b returns all zeros so callers behave consistently."""
+        """S1b: all zeros (S7 wires real predicates so callers are consistent)."""
         return dict.fromkeys(FilterCategory, 0)

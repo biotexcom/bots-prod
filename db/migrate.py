@@ -62,7 +62,7 @@ async def run_migrations(pool: asyncpg.Pool) -> None:
                     (r["namespace"], r["filename"]) for r in applied_rows
                 }
             else:
-                # Legacy state — no namespace column yet. Treat all prior rows as call_bot.
+                # Legacy state — no namespace column. All prior rows = call_bot.
                 applied_rows = await conn.fetch(
                     "SELECT filename FROM call_bot.applied_migrations"
                 )

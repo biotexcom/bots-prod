@@ -70,7 +70,10 @@ def create_start_router() -> Router:
 
         # Delegate to onboarding inside the topic thread.
         await send_onboarding(
-            message, telegram_id, trainee_session, thread_id=thread_id,
+            message,
+            telegram_id,
+            trainee_session,
+            thread_id=thread_id,
         )
 
         # Phase S1b: recover '⭐ Потенциальные' topic if the trainee has active

@@ -8,7 +8,7 @@ class SelectionError(BaseAppError):
 
 
 class TopicCreationError(InfraError):
-    """createForumTopic / editForumTopic call failed after retries (3× stamina)."""
+    """createForumTopic / editForumTopic call failed after retries (3x stamina)."""
 
 
 class LLMApiError(InfraError):

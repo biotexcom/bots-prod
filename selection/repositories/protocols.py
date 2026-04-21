@@ -1,4 +1,4 @@
-"""ISP protocols for selection repositories. Handlers depend on protocols, not classes."""
+"""ISP protocols for selection repos. Handlers depend on protocols, not classes."""
 
 from collections.abc import Sequence
 from typing import Any, Protocol, runtime_checkable
@@ -26,7 +26,8 @@ class EventBulkWriter(Protocol):
     """Atomic multi-event append (transactional)."""
 
     async def append_many(
-        self, events: Sequence[dict[str, Any]],
+        self,
+        events: Sequence[dict[str, Any]],
     ) -> list[int]: ...
 
     async def complete_and_schedule(
@@ -49,11 +50,13 @@ class EventReader(Protocol):
 @runtime_checkable
 class EventBulkReader(Protocol):
     async def get_batch_for_contacts(
-        self, contact_ids: Sequence[int],
+        self,
+        contact_ids: Sequence[int],
     ) -> dict[int, list[CandidateEvent]]: ...
 
     async def get_counts_by_category(
-        self, telegram_id: int,
+        self,
+        telegram_id: int,
     ) -> dict[FilterCategory, int]: ...
 
 

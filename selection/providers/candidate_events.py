@@ -15,7 +15,8 @@ from selection.repositories.protocols import (
 class CandidateEventsProvider(Provider):
     @provide(scope=Scope.REQUEST)
     def repo(
-        self, pool: asyncpg.Pool,
+        self,
+        pool: asyncpg.Pool,
     ) -> AnyOf[
         CandidateEventsRepository,
         EventReader,

@@ -4,9 +4,10 @@ Key schema: pot:session:{tid}
 Fields: thread_id, msg_id, page, filter, opened_contact_id
 TTL: 30 days, refreshed on every write (architecture §6.10).
 
-No @stamina.retry decorators — per `.claude/rules/error-handling.md #4`, local Docker Redis
-uses redis-py's built-in reconnection; webhook HTTP boundary keeps `try/except (ConnectionError,
-TimeoutError)` for 500 responses. Adding stamina here duplicates retry budget.
+No @stamina.retry — per `.claude/rules/error-handling.md #4`, local Docker
+Redis uses redis-py's built-in reconnection; webhook HTTP boundary keeps
+`try/except (ConnectionError, TimeoutError)` for 500 responses. Stamina
+here would duplicate retry budget.
 """
 
 from __future__ import annotations
@@ -20,7 +21,7 @@ _TTL_SECONDS: Final[int] = 30 * 86400
 
 
 class PotentialUIState(TypedDict):
-    """Tightened return shape for `get_ui_state` — no more `dict[str, int | str | None]`."""
+    """Tightened return shape for `get_ui_state` (no more `dict[str, Any]`)."""
 
     page: int
     filter: str | None
@@ -40,8 +41,8 @@ class RedisPotentialSession:
     async def _set_field(self, tid: int, field: str, value: str) -> None:
         """Non-transactional pipeline: HSET + EXPIRE in one round-trip.
 
-        Per redis-patterns §8 — non-transactional pipeline is the right tool for
-        "set then refresh TTL": no atomicity needed, but one network hop instead of two.
+        Per redis-patterns §8 — non-transactional pipeline is the right tool
+        for "set then refresh TTL": no atomicity needed, one network hop.
         """
         async with self._redis.pipeline(transaction=False) as pipe:
             pipe.hset(_key(tid), field, value)
@@ -89,8 +90,8 @@ class RedisPotentialSession:
             await pipe.execute()
 
     async def get_ui_state(self, tid: int) -> PotentialUIState:
-        # Redis Hash stores strings; empty string sentinel means "unset" (see save_ui_state).
-        # `.get(...) or None` — "missing or empty string → None" (python-idioms §7).
+        # Redis Hash stores strings; empty string means "unset" (see save_ui_state).
+        # `.get(...) or None` — "missing or empty → None" (python-idioms §7).
         raw = await self._redis.hgetall(_key(tid))
         opened = raw.get("opened_contact_id") or None
         return PotentialUIState(

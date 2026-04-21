@@ -57,7 +57,8 @@ class CallTopicService:
         if existing is not None:
             return existing
 
-        # "Log OR raise, not both" (error-handling §3) — raise with `from e`, caller logs once.
+        # "Log OR raise, not both" (error-handling §3) — raise with `from e`,
+        # caller logs once.
         thread_id: int | None = None
         try:
             async for attempt in stamina.retry_context(
@@ -69,7 +70,9 @@ class CallTopicService:
             ):
                 with attempt:
                     thread_id = await self._topics.create_topic(
-                        self._bot, chat_id=telegram_id, name=CALL_TOPIC_TITLE,
+                        self._bot,
+                        chat_id=telegram_id,
+                        name=CALL_TOPIC_TITLE,
                     )
         except _RETRYABLE_CREATE_ERRORS as e:
             raise TopicCreationError(

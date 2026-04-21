@@ -4,12 +4,14 @@ Split by use-case (ISP) so implementations don't have to raise NotImplementedErr
 for methods they don't own. Each consumer depends only on the slice it needs:
 - call_bot disposition service needs PotentialTopicEnsurer.
 - webapp contact endpoint needs PotentialTopicEnsurer.
-- call_bot trainee /start needs CallTopicEnsurer + PotentialTopicEnsurer + ContactSelectionReader.
-- selection /start needs PotentialTopicRefresher (+ PotentialTopicHider when S6 wires final flows).
+- call_bot trainee /start needs CallTopicEnsurer + PotentialTopicEnsurer +
+  ContactSelectionReader.
+- selection /start needs PotentialTopicRefresher (+ PotentialTopicHider
+  when S6 wires final flows).
 
-Also exports `TopicApi` — a Protocol over the four Bot API wrapper coroutines in
-`libs.telegram.topics`. Services depend on the Protocol (not the module) so tests can
-swap in `AsyncMock()` adhering to the same contract.
+Also exports `TopicApi` — a Protocol over the four Bot API wrapper coroutines
+in `libs.telegram.topics`. Services depend on the Protocol (not the module)
+so tests can swap in `AsyncMock()` adhering to the same contract.
 """
 
 from __future__ import annotations
@@ -41,7 +43,7 @@ class PotentialTopicRefresher(Protocol):
 
 @runtime_checkable
 class TopicApi(Protocol):
-    """Interface for `libs.telegram.topics` — lets services accept any implementation."""
+    """Interface for `libs.telegram.topics` — lets services swap implementations."""
 
     async def create_topic(
         self,
@@ -53,13 +55,25 @@ class TopicApi(Protocol):
     ) -> int: ...
 
     async def hide_topic(
-        self, bot: Bot, *, chat_id: int, thread_id: int,
+        self,
+        bot: Bot,
+        *,
+        chat_id: int,
+        thread_id: int,
     ) -> None: ...
 
     async def unhide_topic(
-        self, bot: Bot, *, chat_id: int, thread_id: int,
+        self,
+        bot: Bot,
+        *,
+        chat_id: int,
+        thread_id: int,
     ) -> None: ...
 
     async def delete_topic(
-        self, bot: Bot, *, chat_id: int, thread_id: int,
+        self,
+        bot: Bot,
+        *,
+        chat_id: int,
+        thread_id: int,
     ) -> None: ...

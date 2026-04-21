@@ -7,8 +7,9 @@ class EventType(StrEnum):
     """All event_type values that may appear in candidate_events.
 
     Values are persistent — renaming requires a data migration (PM-1).
-    S1b only writes ADDED_TO_PIPELINE. S2–S6 add the rest.
+    S1b only writes ADDED_TO_PIPELINE. S2-S6 add the rest.
     """
+
     ADDED_TO_PIPELINE = "added_to_pipeline"
     ACTION_SCHEDULED = "action_scheduled"
     ACTION_EXTENDED = "action_extended"
@@ -37,7 +38,11 @@ class TrackStateKind(StrEnum):
 
 
 class FilterCategory(StrEnum):
-    """Values persisted in Redis pot:session:{tid}.filter — renaming needs data migration (PM-1)."""
+    """Values persisted in Redis pot:session:{tid}.filter.
+
+    Renaming requires a data migration (PM-1).
+    """
+
     TODAY = "today"
     OVERDUE = "overdue"
     WAITING_PERIOD = "waiting_period"
@@ -66,5 +71,6 @@ class CardMode(StrEnum):
 
 class ReasonCode(StrEnum):
     """S2+ will add entries. S1b keeps the enum empty-shaped for forward compat."""
+
     # Populated in S4/S5/S6.
     _PLACEHOLDER = "_placeholder"
