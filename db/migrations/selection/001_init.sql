@@ -30,3 +30,35 @@ CREATE INDEX IF NOT EXISTS idx_events_type
 CREATE INDEX IF NOT EXISTS idx_contacts_pipeline_active
     ON call_bot.contacts (assigned_to, pipeline_added_at DESC)
     WHERE status IN ('hot', 'warm');
+
+-- 4. Data migration: existing wants_program / thinking / manually_added
+--    contacts get an added_to_pipeline event so they appear in Потенциальные
+--    immediately after deploy. Idempotent: re-running the file does not
+--    duplicate events.
+INSERT INTO call_bot.candidate_events
+    (contact_id, event_type, payload, created_at, created_by)
+SELECT
+    c.id,
+    'added_to_pipeline',
+    jsonb_build_object(
+        'disposition', c.disposition,
+        'migrated_from_sheets', true
+    ),
+    coalesce(c.disposition_at, now()),
+    c.assigned_to
+FROM call_bot.contacts c
+WHERE c.disposition IN ('wants_program', 'thinking', 'manually_added')
+  AND c.assigned_to IS NOT NULL
+  AND c.status NOT IN ('archived', 'in_program')
+  AND NOT EXISTS (
+      SELECT 1 FROM call_bot.candidate_events e
+      WHERE e.contact_id = c.id AND e.event_type = 'added_to_pipeline'
+  );
+
+-- 5. Backfill contacts.pipeline_added_at for the same population.
+UPDATE call_bot.contacts c
+SET pipeline_added_at = coalesce(c.disposition_at, now())
+WHERE c.disposition IN ('wants_program', 'thinking', 'manually_added')
+  AND c.assigned_to IS NOT NULL
+  AND c.status NOT IN ('archived', 'in_program')
+  AND c.pipeline_added_at IS NULL;
