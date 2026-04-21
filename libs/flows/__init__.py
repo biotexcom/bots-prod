@@ -10,6 +10,11 @@ LLMNormalizer so tests can swap in a stub.
 from __future__ import annotations
 
 from libs.flows.date_picker import DatePickerConfig, create_date_picker_router
+from libs.flows.preconfirm import (
+    PreconfirmConfig,
+    Suggestion,
+    create_preconfirm_router,
+)
 from libs.flows.text_input_llm import (
     FlowStepAction,
     FlowStepCb,
@@ -22,8 +27,11 @@ __all__ = [
     "DatePickerConfig",
     "FlowStepAction",
     "FlowStepCb",
+    "PreconfirmConfig",
     "SaveContext",
+    "Suggestion",
     "TextInputLLMConfig",
     "create_date_picker_router",
+    "create_preconfirm_router",
     "create_text_input_llm_router",
 ]
