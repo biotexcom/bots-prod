@@ -294,6 +294,11 @@ libs/telegram/                   # Generic Telegram helpers (Phase S1b)
   filters.py                     # TopicFilter(reader) — generic thread-id filter
   edit_message.py                # edit_message() — edit-only update + topic-dead session.clear_thread_id
   colored_button.py              # styled_button() — Bot API 9.4+ colored button wrapper (Phase S2)
+libs/flows/                      # Generic FSM flow constructors (Phase S3)
+  __init__.py                    # re-exports + __all__
+  text_input_llm.py              # TextInputWithLLMFlow: FlowStepAction/FlowStepCb, SaveContext, TextInputLLMConfig, create_text_input_llm_router (4 states + LLM confirm + manual fallback + cancel)
+  date_picker.py                 # DatePickerFlow: DatePickerConfig, create_date_picker_router (aiogram_calendar wrapper + graceful locale fallback)
+  preconfirm.py                  # PreconfirmTextInputFlow: Suggestion, _SuggestionDict, SugCb, PreconfirmConfig, create_preconfirm_router (step-0 suggestions + nested text_input_llm)
 libs/common/time.py              # BUSINESS_TZ=Asia/Tashkent + business_today() (Phase S1b)
 potential/                       # Potential pipeline — "⭐ Потенциальные" topic workflow (Phase S1b+)
   __init__.py
@@ -308,16 +313,18 @@ potential/                       # Potential pipeline — "⭐ Потенциа�
     track_state.py               # PeriodTrackState / AnalysisTrackState / OtherTrackState (empty stubs until S4-S6)
     list_page.py                 # ContactRow + CandidateRow + ListPageData (Phase S2)
     card_data.py                 # PotentialCardData — TraineeCardService result (Phase S2)
+    llm.py                       # NormalizedPair (Pydantic) + NormalizedResult (frozen slots dc) (Phase S3)
   repositories/
     protocols.py                 # EventReader/Writer/BulkReader/BulkWriter + ContactPotentialReader (ISP)
     candidate_events_repo.py     # CandidateEventsRepository(Pool) — append, append_many, complete_and_schedule, get_for_contact, get_batch_for_contacts, get_counts_by_category (S1b zeros)
     contact_potential_repo.py    # ContactPotentialRepository(Pool) — has_candidates_in_pipeline, get_page, count_active, get_filter_counts (S2)
     redis_potential_session.py   # RedisPotentialSession (pot:session:{tid}, 30d TTL, pipelined HSET+EXPIRE) + PotentialUIState TypedDict
   services/
-    protocols.py                 # ListPageFetcher, CardFetcher service Protocols (Phase S2)
+    protocols.py                 # ListPageFetcher, CardFetcher, LLMNormalizer service Protocols (Phase S2-S3)
     topic_service.py             # PotentialTopicService (ensure/hide_if_empty/refresh_work_message) — stamina retry
     list_service.py              # ListPageService.fetch_page — 3-parallel TaskGroup + batch events fetch (Phase S2)
     card_service.py              # TraineeCardService.fetch_card — 3-parallel TaskGroup (Phase S2)
+    llm_normalizer.py            # GeminiLLMNormalizer — Gemini 2.5 Flash-Lite, stamina retry_context + graceful degradation + asyncio.Semaphore(5) (Phase S3)
     track_state/
       __init__.py                # Re-exports compute_* + FinalState (Phase S2)
       period.py                  # compute_track_a (S2 empty stub, S4 extends)
@@ -332,6 +339,7 @@ potential/                       # Potential pipeline — "⭐ Потенциа�
     topic_service.py             # REQUEST: PotentialTopicService → PotentialTopic{Ensurer,Hider,Refresher}
     list_service.py              # REQUEST: ListPageService → ListPageFetcher (Phase S2)
     card_service.py              # REQUEST: TraineeCardService → CardFetcher (Phase S2)
+    llm_normalizer.py            # APP: LLMNormalizerProvider → AnyOf[LLMNormalizer, GeminiLLMNormalizer] (Phase S3)
   features/
     __init__.py                  # auto_discover() → [potential_pipeline]
     potential_pipeline/

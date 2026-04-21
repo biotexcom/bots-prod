@@ -1,4 +1,68 @@
 
+## Phase S3: LLM Infrastructure + 3 FSM Flow Constructors (2026-04-21)
+**Date:** 2026-04-21
+**Goal:** Ship reusable FSM flow-constructors (`TextInputWithLLMFlow`, `DatePickerFlow`, `PreconfirmTextInputFlow`) and the `LLMNormalizer` Gemini Flash-Lite client. No user-visible UI changes — S4–S6 consume these. Flow state persisted in `RedisStorage` so a bot restart mid-flow continues from the exact same step.
+**Plan:** `docs/plans/2026-04-21-phase-s3-llm-and-flow-constructors.md` (12 tasks + pre-mortem hardening + async-safety audit)
+### Created files
+| File | Purpose |
+|------|---------|
+| `potential/models/llm.py` | `NormalizedPair` (Pydantic schema for Gemini structured output) + `NormalizedResult` (frozen slots dc with `llm_failed` flag) |
+| `potential/services/llm_normalizer.py` | `GeminiLLMNormalizer` — `gemini-2.5-flash-lite`, `stamina.retry_context` (3×, exponential backoff), `asyncio.Semaphore(5)` concurrency bound, graceful degradation on failure returns `llm_failed=True` |
+| `potential/providers/llm_normalizer.py` | `LLMNormalizerProvider` (APP scope) — `AnyOf[LLMNormalizer, GeminiLLMNormalizer]` |
+| `libs/flows/__init__.py` | Package re-exports + `__all__` |
+| `libs/flows/text_input_llm.py` | `FlowStepAction`, `FlowStepCb`, `SaveContext`, `TextInputLLMConfig`, `create_text_input_llm_router` (4-state FSM) |
+| `libs/flows/date_picker.py` | `DatePickerConfig`, `create_date_picker_router` (wraps `aiogram_calendar.SimpleCalendar`, graceful locale fallback) |
+| `libs/flows/preconfirm.py` | `Suggestion`, `_SuggestionDict`, `SugCb`, `PreconfirmConfig`, `create_preconfirm_router` (step-0 suggestions + nested TextInputWithLLMFlow) |
+| `tests/libs/flows/__init__.py` + `conftest.py` | `FlowStates` group, `llm` AsyncMock (spec=GeminiLLMNormalizer), `make_redis_storage` factory for restart-resilience |
+| `tests/libs/flows/test_text_input_llm.py` | 12 tests — full-cycle save (ru+uz), llm_failed render, manual-save branch, cancel from 3 states, config validation, empty-text, exception propagation, restart-resilience, hypothesis property |
+| `tests/libs/flows/test_date_picker.py` | 5 tests — entry renders calendar, cancel, date select (monkeypatch), month nav, config validation |
+| `tests/libs/flows/test_preconfirm.py` | 6 tests — step0 render, pick fast-save, manual transition, cancel, stale-pick swallow, config validation |
+| `tests/potential/models/test_llm.py` | 7 model tests (NormalizedPair + NormalizedResult invariants) |
+| `tests/potential/services/test_llm_normalizer.py` | 15 tests — success, graceful degradation (retry exhausted / timeout / APIError), edge cases (empty/whitespace), cancellation propagation, bounded concurrency, observability logging, Protocol/concrete parity, hypothesis (source_lang preserved + llm_failed equalizes ru==uz) |
+| `tests/potential/providers/test_llm_normalizer_provider.py` | Provider APP-scope singleton + empty-key ValueError guard |
+### Modified files
+| File | What changed |
+|------|-------------|
+| `pyproject.toml` | Added `aiogram-calendar>=0.6.0,<0.8.0` (PM-S3-5 pinned to guard against breaking API changes) |
+| `potential/services/protocols.py` | Added `LLMNormalizer` Protocol (runtime_checkable, architecture §14.4 swap-provider plan) |
+| `tests/potential/conftest.py` | `PotentialMockHolder.llm_normalizer` + `PotentialTestProvider.llm_normalizer` (AnyOf) |
+| `tests/potential/providers/test_providers.py` | `_StubInfra.settings` for LLMNormalizerProvider resolution |
+| `docs/potential/architecture.md` | §17 Phase S3 marked DONE |
+| `.claude/rules/project-structure.md` | Added libs/flows/ + potential/models/llm.py + potential/services/llm_normalizer.py + potential/providers/llm_normalizer.py |
+| `.claude/rules/dependency-injection.md` | Added §21 LLMNormalizerProvider |
+| `.claude/rules/development-plan.md` | Phase S3 moved out of pending |
+### How It Works
+1. Consumer (S4-S6) builds a `TextInputLLMConfig` with its own `StatesGroup`, entry_filter, and bilingual text callbacks; wires the router via `create_text_input_llm_router(config, llm=...)`.
+2. Entry callback → renders prompt + cancel; user types text → LLM normalizes (`normalize_bilingual(text, source_lang)` → `NormalizedResult`) → confirm card with ✅/✏️/◀.
+3. On `llm_failed=True`, the confirm card switches to the failure template so the trainee keeps her original text.
+4. ✏️ → manual FSM state → repeat save/cancel on the user's own text (`normalized_by_llm=False`).
+5. `state.clear()` BEFORE `on_save` (PM-S3-4) — if the consumer's on_save raises, a retry starts with a fresh FSM.
+6. DatePickerFlow wraps `aiogram_calendar.SimpleCalendar`; `_build_calendar` gracefully falls back to English labels if system locale isn't installed (logs `date_picker_locale_fallback`).
+7. PreconfirmTextInputFlow adds a step-0 suggestion menu before the inner TextInputWithLLMFlow — pick a suggestion → fast save (LLM skipped); click ✏️ → transition to inner `waiting_input`.
+### Key Decisions
+- **LLMNormalizer as Protocol + concrete GeminiLLMNormalizer**: enables `AnyOf[...]` DI swap per architecture §14.4 fallback plan (Flash-Lite → full Flash → Claude Haiku 4.5) without touching consumers.
+- **Bounded concurrency via asyncio.Semaphore(5)**: mirrors `libs/ocr/gemini_service.py`; prevents stampede across 12 flow instances.
+- **`stamina.retry_context` instead of `@stamina.retry`**: gives per-attempt visibility for `llm_call_retried` WARNING log.
+- **Graceful degradation returns `NormalizedResult(llm_failed=True)` instead of raising**: architecture §3.12 mandates UX continuity; the flag IS the contract, not a silent default.
+- **`state.clear()` BEFORE consumer callbacks**: PM-S3-4 — if on_save / on_suggestion_picked / on_selected raises, the next entry starts fresh rather than risking double-save.
+- **`pydantic.ValidationError` added to retryable tuple**: PM-S3-3 — if Gemini SDK drifts from schema-mode, we retry 3× before degrading.
+- **`aiogram-calendar>=0.6.0,<0.8.0` pinned**: PM-S3-5 — narrow range guards against breaking API changes until migration is explicitly validated.
+- **`entity_id` in SaveContext (not `contact_id`)**: keeps `libs/flows/` domain-agnostic; consumer sets FSM data under `config.entity_id_key` before entry.
+### Observability
+- `llm_call_succeeded(text_length, original_lang, latency_ms)` at INFO
+- `llm_call_retried(attempt)` at WARNING (from stamina retry_context)
+- `llm_failed(error, text_length, source_lang)` at ERROR via `logger.exception` (includes traceback → TelegramErrorHandler)
+- `pipeline_flow_started/step/cancelled(flow_type, contact_id, telegram_id)` at INFO
+- `date_picker_flow_started(flow_type, contact_id, telegram_id)` at INFO
+- `date_picker_locale_fallback(requested, error)` at WARNING (safe to ignore in dev; Docker should install ru_RU.UTF-8)
+- `flow_input_delete_failed` / `flow_manual_delete_failed` at DEBUG (best-effort delete)
+- `preconfirm_stale_pick(telegram_id, idx, available)` at WARNING
+### Test Results
+- **1596 tests pass, 2 pre-existing flakes** (`test_backfill_creates_added_to_pipeline_for_existing_hot` + `test_single_candidate_end_to_end` — xdist DB-sharing race, not S3-introduced; pass in isolation). +202 new tests since S2 (1394→1596 on green subset).
+- New property-based: source_lang preserved under random sampled lang, ru==uz equality invariant under forced degradation, reason_ru matches LLM output for arbitrary Unicode input.
+- Restart-resilience test pairs two `Dispatcher` instances against a shared `FakeServer` — state survives teardown.
+- mypy + ruff clean on all S3 files (`libs/flows/`, `potential/models/llm.py`, `potential/services/llm_normalizer.py`, `potential/services/protocols.py`, `potential/providers/llm_normalizer.py`).
+
 ## Phase S2: Main Card Режим 1 + List + Pagination (2026-04-21)
 **Date:** 2026-04-21
 **Goal:** Trainees see the real list of their pipeline candidates (10 rows per page, 5-button pagination) and can open each candidate's main card Режим 1 (Normal). Tracks display as "empty" stubs (S4-S6 add real logic). `compute_finality` + `compute_card_mode` are fully implemented; Режимы 3/4/5 render a banner + minimal keyboards.

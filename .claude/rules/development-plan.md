@@ -88,28 +88,8 @@ New pipeline package `potential/` alongside `call_bot/` and `visa_bot/`. Full ar
 
 **Bilingual UI rule (MANDATORY — all potential phases S1b-S7):** every UI-text the trainee sees — topic titles, message bodies, button labels, placeholders, popups, hints, auto-criteria suggestions — MUST go through `libs.i18n._t(ru, uz)`. The language is picked from `_lang_var` ContextVar (set by `LangMiddleware` from `event.from_user.language_code`, default `ru`). Hardcoded Russian strings in `potential/` are forbidden except: persisted values (event_type, reason_code, FilterCategory — stability rule PM-1), log event names (snake_case), exception messages, code comments/docstrings. Existing enum values (City, BloodType) use the `_city_display()`/`_blood_type_display()` helpers in `libs/i18n.py`. Every templates file MUST have at least one test that asserts the UZ branch via `_lang_var.set("uz")`. See `docs/potential/architecture.md §0` for full details.
 
-#### Phase S3: LLM infrastructure + 3 FSM constructors
-**Context:** Pure infrastructure phase — no user-visible changes. Builds the reusable constructors and LLM client that Phases S4–S6 consume.
-
-**Bilingual UI (MANDATORY):** constructor prompt / confirm / manual / error texts come from `TextInputLLMConfig` / `DatePickerConfig` / `PreconfirmConfig` — each consumer (S4-S6) passes `_t(ru, uz)`-wrapped callbacks. LLM itself returns both `reason_ru` + `reason_uz` in one call (§3.12), render reads `payload[f"reason_{_lang_var.get()}"]`.
-
-**State persistence:** every flow built in this phase MUST persist intermediate data through `aiogram` FSM backed by `RedisStorage`. No in-memory accumulators, no module-level dicts keyed by `telegram_id`. All partially-filled flow data (entered text, chosen date, LLM-normalized result, manual-fallback text, suggestion picked) survives bot restart — if the trainee enters reason "плохо себя чувствует", restarts the bot mid-flow, and returns, she continues from the exact same step with the same data. Constructors accept the `FSMContext` from aiogram and only mutate `state.data` via `state.update_data(...)`. Never cache flow state in closure variables or provider-scoped dicts.
-1. **`LLMNormalizer`** — `potential/services/llm_normalizer.py`. Gemini Flash-Lite via `google-genai` SDK. `normalize_bilingual(text, source_lang)` → `NormalizedResult` (with `reason_ru`, `reason_uz`, `original_lang`, `normalized_by_llm`, `llm_failed`). Stamina retry + graceful degradation per §3.12. System prompt for medical/casual Russian ↔ Uzbek normalization. **Stateless service — no per-user caches, no module globals.**
-2. **`NormalizedResult` model** — `potential/models/llm.py`, frozen dataclass slots.
-3. **`libs/flows/text_input_llm.py::TextInputWithLLMFlow`** — constructor per §4.1. `TextInputLLMConfig` dataclass. Handles Step 1 (prompt) → Step 2 (LLM confirm) / Step 2 failed (graceful fallback) → Step 2a (manual) → Step 2b (manual confirm) → save. Returns `Router`. **All step-to-step data (entered text, normalized pair, confirm flag) stored via `state.update_data(...)` in aiogram FSM (RedisStorage).**
-4. **`libs/flows/date_picker.py::DatePickerFlow`** — constructor per §4.2. Uses `aiogram-calendar` library. `DatePickerConfig` dataclass. **Selected date held in FSM until `on_save` callback fires.**
-5. **`libs/flows/preconfirm.py::PreconfirmTextInputFlow`** — constructor per §4.3. Wraps `TextInputWithLLMFlow`. `PreconfirmConfig` with `suggestion_builder` + `on_suggestion_picked` + `text_input` nested config. `Suggestion` dataclass. **Suggestion choice + free-text branch stored in FSM.**
-6. **`potential/common/popup.py::popup_if`** — helper per §3.11.
-7. **`potential/common/hints.py::compute_hint` + `HintTable`** — per §3.10. Pure functions, no state.
-8. **Dishka provider** — `LLMNormalizerProvider` (APP scope, takes `httpx.AsyncClient` + Settings).
-9. **Parametrized tests** — `tests/libs/flows/test_text_input_llm.py` param over 12 flow-like configs (mocked `on_save`). Same for DatePicker (9 configs) and Preconfirm (2 configs). Property tests for `compute_hint` boundary values (hypothesis). LLMNormalizer tests with mocked httpx — success path, retry path, degradation path, bilingual validation. **Restart-resilience test:** simulate bot restart mid-flow (new RedisStorage instance pointing at same fakeredis) — verify flow continues from the correct step with intact `state.data`.
-10. **Update specs and rules (MANDATORY)**
-   - **docs/potential/architecture.md**: §3.12 (LLM) + §4 (constructors) + §3.10/3.11 — verify code matches; update if discrepancies. Document explicit "all flow data lives in Redis FSM" guarantee. Mark S3 DONE in §17.
-   - **docs/potential/potential-pipeline.md**: verify "Общий паттерн FSM+LLM" section reflects actual constructor API + manual fallback UX on llm_failed + restart-resilience.
-   - **.claude/rules/project-structure.md**: add `libs/flows/` (3 files), `potential/common/` (2 files), `potential/services/llm_normalizer.py`, `potential/models/llm.py`.
-   - **.claude/rules/dependency-injection.md**: add `LLMNormalizerProvider`.
-   - **pyproject.toml**: add `aiogram-calendar` dependency.
-   - **.env.example + settings**: add `GEMINI_API_KEY` field.
+#### Phase S3: LLM infrastructure + 3 FSM constructors — DONE (2026-04-21)
+Completed. See `docs/plans/2026-04-21-phase-s3-llm-and-flow-constructors.md` and `PROGRESS.md`.
 
 #### Phase S4: Track A — period + coke cycle
 **Context:** First real track. Trainee schedules "waiting menses" → when it arrives starts "coke course" → finishes → cycle closes. Uses `DatePickerFlow` + `TextInputWithLLMFlow` from S3. Multi-event transaction `[💊 Пьёт коки]` (period_started + coke_course_scheduled) validates transactional plumbing.
