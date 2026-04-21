@@ -51,17 +51,38 @@ async def send_onboarding(
     message: Message,
     telegram_id: int,
     trainee_session: RedisTraineeSession,
+    *,
+    thread_id: int | None = None,
 ) -> None:
-    """Send first onboarding step. Always shows full 3-step flow."""
-    msg = await message.answer(
-        OnboardingTemplates.step_contacts(),
-        reply_markup=_kb_next(),
-        parse_mode="HTML",
-    )
+    """Send first onboarding step. Always shows full 3-step flow.
+
+    If `thread_id` is provided (Phase S1b: '📞 Обзвон' topic), messages are
+    sent explicitly via `bot.send_message(message_thread_id=...)` so they land
+    in the topic, not the root DM.
+    """
+    assert message.bot is not None
+    if thread_id is not None:
+        msg = await message.bot.send_message(
+            chat_id=telegram_id,
+            text=OnboardingTemplates.step_contacts(),
+            reply_markup=_kb_next(),
+            parse_mode="HTML",
+            message_thread_id=thread_id,
+        )
+    else:
+        msg = await message.answer(
+            OnboardingTemplates.step_contacts(),
+            reply_markup=_kb_next(),
+            parse_mode="HTML",
+        )
     await trainee_session.save_onboarding_step(telegram_id, 1)
     await trainee_session.save_msg_id(telegram_id, msg.message_id)
     await trainee_session.track_msg_id(telegram_id, msg.message_id)
-    logger.info("onboarding_sent", telegram_id=telegram_id)
+    logger.info(
+        "onboarding_sent",
+        telegram_id=telegram_id,
+        thread_id=thread_id,
+    )
 
 
 def create_onboarding_router() -> Router:

@@ -21,6 +21,8 @@ from call_bot.services.protocols import BatchFetcher
 from libs.models.enums import ManagerRole
 from libs.models.manager import Manager
 from libs.repositories.protocols import ManagerAuthChecker, ManagerRoleReader
+from libs.telegram.protocols import CallTopicEnsurer, PotentialTopicEnsurer
+from selection.repositories.protocols import ContactSelectionReader
 from tests.mock_server import MockTelegramBot
 
 DEFAULT_USER_ID = 123456789
@@ -57,7 +59,15 @@ class MockHolder:
         self.session.get_batch.return_value = None
         self.session.get_msg_id.return_value = None
         self.session.get_msg_ids.return_value = []
+        self.session.get_call_topic_thread_id.return_value = None
         self.batch_service.resume_batch.return_value = None
+        # Phase S1b: topic services + selection contact reader
+        self.call_topic = AsyncMock(spec=CallTopicEnsurer)
+        self.call_topic.ensure_call_topic.return_value = 7777  # thread_id
+        self.potential_topic = AsyncMock(spec=PotentialTopicEnsurer)
+        self.potential_topic.ensure_potential_topic.return_value = 8888
+        self.contact_selection = AsyncMock(spec=ContactSelectionReader)
+        self.contact_selection.has_candidates_in_pipeline.return_value = False
 
 
 class _MockProvider(Provider):
@@ -92,6 +102,18 @@ class _MockProvider(Provider):
     @provide
     def call_state(self) -> RedisCallState:
         return self._holder.call_state
+
+    @provide
+    def call_topic(self) -> CallTopicEnsurer:
+        return self._holder.call_topic
+
+    @provide
+    def potential_topic(self) -> PotentialTopicEnsurer:
+        return self._holder.potential_topic
+
+    @provide
+    def contact_selection(self) -> ContactSelectionReader:
+        return self._holder.contact_selection
 
 
 def _make_contact(contact_id: int, name: str) -> Contact:

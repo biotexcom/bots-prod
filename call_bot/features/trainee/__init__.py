@@ -1,4 +1,10 @@
-"""Trainee feature — private chat with access control and callback handlers."""
+"""Trainee feature — private chat with access control and callback handlers.
+
+Phase S1b note: TopicFilter isolation (filter events to the '📞 Обзвон' topic
+only) will land in a later phase once we wire container access to setup().
+For now, the /start handler creates/reuses the topic and sends onboarding
+into it — callback events from within the topic flow back here correctly.
+"""
 
 import structlog
 from aiogram import F, Router

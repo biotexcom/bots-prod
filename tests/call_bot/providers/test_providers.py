@@ -48,6 +48,7 @@ class TestGetAllProviders:
         from call_bot.providers.batch import BatchProvider
         from call_bot.providers.call_service import CallServiceProvider
         from call_bot.providers.call_state import CallStateProvider
+        from call_bot.providers.call_topic_service import CallTopicServiceProvider
         from call_bot.providers.contact import ContactProvider
         from call_bot.providers.contact_form import ContactFormProvider
         from call_bot.providers.contact_phone import ContactPhoneProvider
@@ -69,6 +70,7 @@ class TestGetAllProviders:
             BatchProvider,
             CallServiceProvider,
             CallStateProvider,
+            CallTopicServiceProvider,
             DispositionProvider,
             ImportProvider,
             ManagerProvider,

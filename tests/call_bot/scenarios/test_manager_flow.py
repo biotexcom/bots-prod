@@ -48,7 +48,9 @@ from libs.repositories.protocols import (
     ManagerAuthChecker,
     ManagerRoleReader,
 )
+from libs.telegram.protocols import CallTopicEnsurer, PotentialTopicEnsurer
 from main import create_dp
+from selection.repositories.protocols import ContactSelectionReader
 from tests.mock_server import MockTelegramBot
 
 DEFAULT_USER_ID = 123456789
@@ -106,6 +108,14 @@ class MockHolder:
         self._onboarding_step: int | None = None
         self.session.save_onboarding_step.side_effect = self._save_onboarding_step
         self.session.get_onboarding_step.side_effect = self._get_onboarding_step
+        # Phase S1b: topic ensurers + selection contact reader
+        self.call_topic = AsyncMock(spec=CallTopicEnsurer)
+        self.call_topic.ensure_call_topic.return_value = 7777
+        self.potential_topic = AsyncMock(spec=PotentialTopicEnsurer)
+        self.potential_topic.ensure_potential_topic.return_value = 8888
+        self.contact_selection = AsyncMock(spec=ContactSelectionReader)
+        self.contact_selection.has_candidates_in_pipeline.return_value = False
+        self.session.get_call_topic_thread_id.return_value = None
         # Default card_fetcher returns CardData with tracked msg_id
         self._default_contact: Contact | None = None
         self._default_call_state = ContactState()
@@ -210,6 +220,18 @@ class _MockProvider(Provider):
             disposition_writer=self._holder.disposition_writer,
             manager_reader=self._holder.manager_auth,
         )
+
+    @provide
+    def call_topic(self) -> CallTopicEnsurer:
+        return self._holder.call_topic
+
+    @provide
+    def potential_topic(self) -> PotentialTopicEnsurer:
+        return self._holder.potential_topic
+
+    @provide
+    def contact_selection(self) -> ContactSelectionReader:
+        return self._holder.contact_selection
 
 
 _PHONE_NOW = datetime(2026, 1, 1, tzinfo=UTC)
