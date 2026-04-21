@@ -94,12 +94,14 @@ def create_date_picker_router(config: DatePickerConfig) -> Router:
         title = await config.title_text(cb.from_user.id, entity_id, lang)
         kb = await _build_calendar(lang).start_calendar()
         # Append cancel row.
-        kb.inline_keyboard.append([
-            InlineKeyboardButton(
-                text=config.btn_cancel_label,
-                callback_data=FlowStepCb(step=FlowStepAction.CANCEL).pack(),
-            ),
-        ])
+        kb.inline_keyboard.append(
+            [
+                InlineKeyboardButton(
+                    text=config.btn_cancel_label,
+                    callback_data=FlowStepCb(step=FlowStepAction.CANCEL).pack(),
+                ),
+            ]
+        )
         await state.update_data(
             entry_thread_id=cb.message.message_thread_id or 0,
             entry_msg_id=cb.message.message_id,
@@ -124,7 +126,8 @@ def create_date_picker_router(config: DatePickerConfig) -> Router:
         SimpleCalendarCallback.filter(),
     )
     async def _on_calendar_step(
-        cb: CallbackQuery, callback_data: SimpleCalendarCallback,
+        cb: CallbackQuery,
+        callback_data: SimpleCalendarCallback,
         state: FSMContext,
     ) -> None:
         assert cb.from_user is not None
@@ -141,7 +144,11 @@ def create_date_picker_router(config: DatePickerConfig) -> Router:
         # fails, next entry starts with a clean FSM.
         await state.clear()
         await config.on_selected(
-            cb.bot, cb.from_user.id, thread_id, entry_msg_id, chosen_date,
+            cb.bot,
+            cb.from_user.id,
+            thread_id,
+            entry_msg_id,
+            chosen_date,
         )
 
     @router.callback_query(config.state("waiting_date"), FlowStepCb.filter())

@@ -68,14 +68,18 @@ class GeminiLLMNormalizer:
         self._semaphore = asyncio.Semaphore(max_concurrency)
 
     async def normalize_bilingual(
-        self, text: str, *, source_lang: Literal["ru", "uz"],
+        self,
+        text: str,
+        *,
+        source_lang: Literal["ru", "uz"],
     ) -> NormalizedResult:
         stripped = text.strip()
         if not stripped:
             # Fast-path -- nothing to normalize; UI will show an empty input
             # error to the trainee before ever reaching save.
             return NormalizedResult(
-                reason_ru="", reason_uz="",
+                reason_ru="",
+                reason_uz="",
                 original_lang=source_lang,
                 normalized_by_llm=False,
                 llm_failed=False,
@@ -87,7 +91,9 @@ class GeminiLLMNormalizer:
         except asyncio.CancelledError:
             raise
         except (
-            httpx.HTTPError, TimeoutError, genai_errors.APIError,
+            httpx.HTTPError,
+            TimeoutError,
+            genai_errors.APIError,
             pydantic.ValidationError,
         ) as e:
             # We are the terminal handler for LLM failures -- log with
@@ -105,7 +111,8 @@ class GeminiLLMNormalizer:
                 source_lang=source_lang,
             )
             return NormalizedResult(
-                reason_ru=text, reason_uz=text,
+                reason_ru=text,
+                reason_uz=text,
                 original_lang=source_lang,
                 normalized_by_llm=False,
                 llm_failed=True,
@@ -127,20 +134,30 @@ class GeminiLLMNormalizer:
             )
 
     async def _call_with_retry(
-        self, text: str, *, source_lang: Literal["ru", "uz"],
+        self,
+        text: str,
+        *,
+        source_lang: Literal["ru", "uz"],
     ) -> NormalizedPair:
         # stamina.retry_context gives us per-attempt visibility -- we log each
         # retry at WARNING with attempt number. The last failed attempt
         # re-raises naturally, caught by `normalize_bilingual`.
         retryable = (
-            httpx.ConnectError, httpx.ReadTimeout, httpx.TimeoutException,
-            httpx.HTTPStatusError, TimeoutError, genai_errors.APIError,
+            httpx.ConnectError,
+            httpx.ReadTimeout,
+            httpx.TimeoutException,
+            httpx.HTTPStatusError,
+            TimeoutError,
+            genai_errors.APIError,
             # PM-S3-3: schema-mode failure -> retry (SDK occasional drift).
             pydantic.ValidationError,
         )
         async for attempt in stamina.retry_context(
-            on=retryable, attempts=3, timeout=10,
-            wait_initial=0.5, wait_max=4.0,
+            on=retryable,
+            attempts=3,
+            timeout=10,
+            wait_initial=0.5,
+            wait_max=4.0,
         ):
             with attempt:
                 if attempt.num > 1:

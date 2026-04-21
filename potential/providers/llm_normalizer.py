@@ -18,6 +18,7 @@ class LLMNormalizerProvider(Provider):
 
     @provide
     def llm_normalizer(
-        self, settings: Settings,
+        self,
+        settings: Settings,
     ) -> AnyOf[LLMNormalizer, GeminiLLMNormalizer]:
         return GeminiLLMNormalizer(api_key=settings.gemini_api_key)

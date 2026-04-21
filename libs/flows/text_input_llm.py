@@ -117,7 +117,9 @@ class TextInputLLMConfig:
 
 
 def _kb_confirm(
-    confirm_label: str, edit_label: str, cancel_label: str,
+    confirm_label: str,
+    edit_label: str,
+    cancel_label: str,
 ) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
@@ -155,7 +157,9 @@ def _kb_cancel_only(cancel_label: str) -> InlineKeyboardMarkup:
 
 
 def create_text_input_llm_router(
-    config: TextInputLLMConfig, *, llm: LLMNormalizer,
+    config: TextInputLLMConfig,
+    *,
+    llm: LLMNormalizer,
 ) -> Router:
     """Build the Router for one TextInputWithLLMFlow instance."""
     router = Router(name=f"text_input_llm:{config.states.__full_group_name__}")
@@ -205,7 +209,8 @@ def create_text_input_llm_router(
 
         lang = _lang_var.get()
         result: NormalizedResult = await llm.normalize_bilingual(
-            msg.text or "", source_lang=lang,  # type: ignore[arg-type]
+            msg.text or "",
+            source_lang=lang,  # type: ignore[arg-type]
         )
         await state.update_data(
             original_text=msg.text or "",
@@ -280,7 +285,9 @@ def create_text_input_llm_router(
         data = await state.get_data()
         lang = _lang_var.get()
         prompt = await config.manual_prompt_text(
-            cb.from_user.id, int(data[config.entity_id_key]), lang,
+            cb.from_user.id,
+            int(data[config.entity_id_key]),
+            lang,
         )
         await state.set_state(config.state("waiting_manual"))
         await edit_message(

@@ -102,7 +102,9 @@ class PreconfirmConfig:
 
 
 def create_preconfirm_router(
-    config: PreconfirmConfig, *, llm: LLMNormalizer,
+    config: PreconfirmConfig,
+    *,
+    llm: LLMNormalizer,
 ) -> Router:
     router = Router(name=f"preconfirm:{config.states.__full_group_name__}")
     # Include the inner TextInputWithLLMFlow as a child router -- FSM states
@@ -122,18 +124,22 @@ def create_preconfirm_router(
             ]
             for idx, s in enumerate(suggestions)
         ]
-        rows.append([
-            InlineKeyboardButton(
-                text=config.manual_button_label,
-                callback_data=SugCb(action=_SugAction.MANUAL).pack(),
-            ),
-        ])
-        rows.append([
-            InlineKeyboardButton(
-                text=config.btn_cancel_label,
-                callback_data=FlowStepCb(step=FlowStepAction.CANCEL).pack(),
-            ),
-        ])
+        rows.append(
+            [
+                InlineKeyboardButton(
+                    text=config.manual_button_label,
+                    callback_data=SugCb(action=_SugAction.MANUAL).pack(),
+                ),
+            ]
+        )
+        rows.append(
+            [
+                InlineKeyboardButton(
+                    text=config.btn_cancel_label,
+                    callback_data=FlowStepCb(step=FlowStepAction.CANCEL).pack(),
+                ),
+            ]
+        )
         return InlineKeyboardMarkup(inline_keyboard=rows)
 
     @router.callback_query(config.entry_filter)
@@ -145,7 +151,9 @@ def create_preconfirm_router(
         entity_id = int(data[config.entity_id_key])
         lang = _lang_var.get()
         suggestions = await config.suggestion_builder(
-            cb.from_user.id, entity_id, lang,
+            cb.from_user.id,
+            entity_id,
+            lang,
         )
         text = await config.prompt_text(cb.from_user.id, entity_id, lang)
         # Persist suggestions so PICK callback can look up by index across restarts.
@@ -177,7 +185,9 @@ def create_preconfirm_router(
         SugCb.filter(F.action == _SugAction.PICK),
     )
     async def _on_pick(
-        cb: CallbackQuery, callback_data: SugCb, state: FSMContext,
+        cb: CallbackQuery,
+        callback_data: SugCb,
+        state: FSMContext,
     ) -> None:
         assert cb.from_user is not None
         data = await state.get_data()
@@ -217,7 +227,8 @@ def create_preconfirm_router(
         SugCb.filter(F.action == _SugAction.MANUAL),
     )
     async def _on_manual_fallthrough(
-        cb: CallbackQuery, state: FSMContext,
+        cb: CallbackQuery,
+        state: FSMContext,
     ) -> None:
         # Switch state to inner flow's waiting_input; inner router owns the rest.
         assert cb.from_user is not None
@@ -225,15 +236,19 @@ def create_preconfirm_router(
         data = await state.get_data()
         lang = _lang_var.get()
         text = await config.text_input.prompt_text(
-            cb.from_user.id, int(data[config.entity_id_key]), lang,
+            cb.from_user.id,
+            int(data[config.entity_id_key]),
+            lang,
         )
         kb = InlineKeyboardMarkup(
-            inline_keyboard=[[
-                InlineKeyboardButton(
-                    text=config.btn_cancel_label,
-                    callback_data=FlowStepCb(step=FlowStepAction.CANCEL).pack(),
-                ),
-            ]],
+            inline_keyboard=[
+                [
+                    InlineKeyboardButton(
+                        text=config.btn_cancel_label,
+                        callback_data=FlowStepCb(step=FlowStepAction.CANCEL).pack(),
+                    ),
+                ]
+            ],
         )
         await state.set_state(config.text_input.state("waiting_input"))
         await edit_message(
