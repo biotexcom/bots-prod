@@ -194,3 +194,63 @@ async def test_pot_list_open_stores_contact_id_in_fsm(
     assert await fsm.get_state() == CardSG.viewing.state
     data = await fsm.get_data()
     assert data["contact_id"] == 42
+
+
+async def test_pot_list_open_no_msg_id_returns_early(
+    session: RedisPotentialSession,
+    fake_bot: AsyncMock,
+    fsm: FSMContext,
+):
+    # No save_msg_id -> None.
+    card_fetcher = AsyncMock()
+
+    await handle_pot_list_open(
+        _mk_cq(
+            callback_data=PotListOpen(contact_id=42).pack(),
+            telegram_id=1, bot=fake_bot,
+        ),
+        PotListOpen(contact_id=42),
+        AsyncMock(),
+        fsm,
+        session=session,
+        card_fetcher=card_fetcher,
+    )
+    card_fetcher.fetch_card.assert_not_awaited()
+    assert await fsm.get_state() is None
+
+
+async def test_pot_list_open_contact_not_found_shows_popup(
+    session: RedisPotentialSession,
+    fake_bot: AsyncMock,
+    fsm: FSMContext,
+):
+    from call_bot.errors import ContactNotFoundError
+
+    await session.save_msg_id(1, 123)
+    # card_fetcher raises inside a TaskGroup -> wrapped in ExceptionGroup.
+    card_fetcher = AsyncMock()
+
+    async def raise_missing(*_a, **_kw) -> None:
+        raise ExceptionGroup("miss", [ContactNotFoundError(contact_id=42)])
+
+    card_fetcher.fetch_card.side_effect = raise_missing
+
+    ca = AsyncMock()
+    ca.text = None
+
+    await handle_pot_list_open(
+        _mk_cq(
+            callback_data=PotListOpen(contact_id=42).pack(),
+            telegram_id=1, bot=fake_bot,
+        ),
+        PotListOpen(contact_id=42),
+        ca,
+        fsm,
+        session=session,
+        card_fetcher=card_fetcher,
+    )
+
+    assert ca.text is not None
+    assert "не найдена" in ca.text or "topilmadi" in ca.text
+    # No card render fired.
+    fake_bot.edit_message_text.assert_not_awaited()

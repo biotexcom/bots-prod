@@ -54,6 +54,9 @@ async def handle_pot_list_page(
     page = max(1, callback_data.page)
     ui_state = await session.get_ui_state(telegram_id)
     filter_key = ui_state["filter"]
+    # S2: fetch_page always uses filter_=None (repo ignores filter in S2 anyway,
+    # and filter menu is a popup stub). We keep filter_key so save_ui_state
+    # preserves it across pagination clicks for S7 when filter is wired.
     page_data = await list_fetcher.fetch_page(
         telegram_id, filter_=None, page=page,
     )

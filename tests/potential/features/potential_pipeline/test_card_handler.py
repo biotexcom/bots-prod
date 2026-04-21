@@ -117,6 +117,29 @@ async def test_back_to_list_renders_list(
     await drain_pending_list_renders()
 
 
+async def test_back_to_list_no_msg_id_returns_early(
+    session: RedisPotentialSession, fsm: FSMContext,
+):
+    # Seed UI state with page but NO msg_id.
+    await session.save_ui_state(
+        1, page=2, filter_key=None, opened_contact_id=42,
+    )
+    fake_bot = AsyncMock()
+    list_fetcher = AsyncMock()
+
+    await handle_pot_card_action(
+        _mk_cq(CardAction.BACK_TO_LIST, fake_bot),
+        PotCard(action=CardAction.BACK_TO_LIST),
+        AsyncMock(),
+        fsm,
+        session=session,
+        list_fetcher=list_fetcher,
+    )
+    # State cleared as a side-effect of the early path.
+    assert await fsm.get_state() is None
+    list_fetcher.fetch_page.assert_not_awaited()
+
+
 async def test_filter_stub_pops_dev_popup() -> None:
     cq = CallbackQuery.model_construct(
         id="cb1",
