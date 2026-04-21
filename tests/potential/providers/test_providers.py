@@ -10,6 +10,7 @@ from aiogram import Bot
 from dishka import Provider, Scope, make_async_container, provide
 from redis.asyncio import Redis
 
+from call_bot.repositories.protocols import ContactByIdReader, ContactPhoneReader
 from libs.telegram.protocols import (
     PotentialTopicEnsurer,
     PotentialTopicHider,
@@ -44,6 +45,14 @@ class _StubInfra(Provider):
     @provide(scope=Scope.APP)
     def bot(self) -> Bot:
         return AsyncMock(spec=Bot)
+
+    @provide(scope=Scope.REQUEST)
+    def contact_by_id_reader(self) -> ContactByIdReader:
+        return AsyncMock(spec=ContactByIdReader)
+
+    @provide(scope=Scope.REQUEST)
+    def contact_phone_reader(self) -> ContactPhoneReader:
+        return AsyncMock(spec=ContactPhoneReader)
 
 
 @pytest.fixture

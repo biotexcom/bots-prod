@@ -1,0 +1,130 @@
+"""PotCard handlers -- BACK_TO_LIST wires list render, all others pop dev-alert."""
+
+from __future__ import annotations
+
+from unittest.mock import AsyncMock
+
+import pytest
+from aiogram.fsm.context import FSMContext
+from aiogram.fsm.storage.base import StorageKey
+from aiogram.fsm.storage.memory import MemoryStorage
+from aiogram.types import CallbackQuery, User
+from fakeredis.aioredis import FakeRedis
+
+from potential.features.potential_pipeline.callbacks import CardAction, PotCard, PotFilter, FilterCategory
+from potential.features.potential_pipeline.handlers.card import (
+    handle_pot_card_action,
+    handle_pot_filter_stub,
+)
+from potential.features.potential_pipeline.render.list_view import (
+    drain_pending_list_renders,
+)
+from potential.models.enums import CardMode, TrackStateKind
+from potential.models.list_page import CandidateRow, ListPageData
+from potential.models.track_state import (
+    AnalysisTrackState,
+    OtherTrackState,
+    PeriodTrackState,
+)
+from potential.repositories.redis_potential_session import RedisPotentialSession
+
+
+@pytest.fixture
+async def session() -> RedisPotentialSession:
+    return RedisPotentialSession(FakeRedis(decode_responses=True))
+
+
+@pytest.fixture
+async def fsm() -> FSMContext:
+    storage = MemoryStorage()
+    key = StorageKey(bot_id=1, chat_id=1, user_id=1)
+    return FSMContext(storage=storage, key=key)
+
+
+def _mk_cq(action: CardAction, bot: AsyncMock) -> CallbackQuery:
+    cq = CallbackQuery.model_construct(
+        id="cb1",
+        from_user=User(id=1, is_bot=False, first_name="x"),
+        chat_instance="abc",
+        data=PotCard(action=action).pack(),
+    )
+    cq._bot = bot  # type: ignore[attr-defined]
+    return cq
+
+
+@pytest.mark.parametrize("action", [
+    CardAction.PERIOD, CardAction.ANALYSES, CardAction.OTHER,
+    CardAction.FINAL, CardAction.HISTORY,
+    CardAction.RETURN_TO_QUEUE, CardAction.ARCHIVE,
+])
+async def test_disabled_card_action_shows_dev_popup(
+    action: CardAction, session: RedisPotentialSession, fsm: FSMContext,
+):
+    fake_bot = AsyncMock()
+    ca = AsyncMock()
+    ca.text = None
+
+    await handle_pot_card_action(
+        _mk_cq(action, fake_bot),
+        PotCard(action=action),
+        ca,
+        fsm,
+        session=session,
+        list_fetcher=AsyncMock(),
+    )
+    assert ca.text is not None
+    assert "разработке" in ca.text or "ishlanmoqda" in ca.text
+
+
+async def test_back_to_list_renders_list(
+    session: RedisPotentialSession, fsm: FSMContext,
+):
+    await session.save_msg_id(1, 123)
+    await session.save_ui_state(
+        1, page=2, filter_key=None, opened_contact_id=42,
+    )
+    fake_bot = AsyncMock()
+
+    empty_row = CandidateRow(
+        id=1, name="x",
+        track_a=PeriodTrackState(kind=TrackStateKind.EMPTY),
+        track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
+        track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
+        final=None, card_mode=CardMode.NORMAL,
+    )
+    list_fetcher = AsyncMock()
+    list_fetcher.fetch_page.return_value = ListPageData(
+        rows=(empty_row,), page=2, total_pages=3, total=25,
+        filter=None, counts={},
+    )
+
+    await handle_pot_card_action(
+        _mk_cq(CardAction.BACK_TO_LIST, fake_bot),
+        PotCard(action=CardAction.BACK_TO_LIST),
+        AsyncMock(),
+        fsm,
+        session=session,
+        list_fetcher=list_fetcher,
+    )
+    list_fetcher.fetch_page.assert_awaited_once_with(
+        1, filter_=None, page=2,
+    )
+    await drain_pending_list_renders()
+
+
+async def test_filter_stub_pops_dev_popup() -> None:
+    cq = CallbackQuery.model_construct(
+        id="cb1",
+        from_user=User(id=1, is_bot=False, first_name="x"),
+        chat_instance="abc",
+        data=PotFilter(category=FilterCategory.TODAY).pack(),
+    )
+    ca = AsyncMock()
+    ca.text = None
+
+    await handle_pot_filter_stub(
+        cq,
+        PotFilter(category=FilterCategory.TODAY),
+        ca,
+    )
+    assert "разработке" in ca.text or "ishlanmoqda" in ca.text

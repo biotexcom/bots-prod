@@ -55,6 +55,11 @@ class ListTemplates:
             ),
         )
 
+    # Backwards-compat alias used by S1b `render_empty_list`.
+    @staticmethod
+    def no_candidates_yet() -> str:
+        return ListTemplates.empty_placeholder()
+
     @staticmethod
     def row(*, index: int, name: str | None, state_lines: list[str]) -> str:
         display_name = name or _t(ru="без имени", uz="ismsiz")
