@@ -1,0 +1,80 @@
+"""TraineeCardService -- parallel contact + phones + events fetch, then compute state."""
+
+from __future__ import annotations
+
+import asyncio
+
+import structlog
+
+from call_bot.repositories.protocols import ContactByIdReader, ContactPhoneReader
+from libs.common.time import business_today
+from potential.models.card_data import PotentialCardData
+from potential.repositories.protocols import EventReader
+from potential.services.track_state import (
+    compute_card_mode,
+    compute_finality,
+    compute_track_a,
+    compute_track_b,
+    compute_track_c,
+)
+
+logger = structlog.get_logger(__name__)
+
+
+class TraineeCardService:
+    __slots__ = ("_contacts", "_phones", "_events")
+
+    def __init__(
+        self,
+        *,
+        contacts: ContactByIdReader,
+        phones: ContactPhoneReader,
+        events: EventReader,
+    ) -> None:
+        self._contacts = contacts
+        self._phones = phones
+        self._events = events
+
+    async def fetch_card(
+        self, contact_id: int, telegram_id: int,
+    ) -> PotentialCardData:
+        async with asyncio.TaskGroup() as tg:
+            contact_task = tg.create_task(
+                self._contacts.get_by_id(contact_id),
+                name=f"pot-card-contact-{contact_id}",
+            )
+            phones_task = tg.create_task(
+                self._phones.get_by_contact_id(contact_id),
+                name=f"pot-card-phones-{contact_id}",
+            )
+            events_task = tg.create_task(
+                self._events.get_for_contact(contact_id),
+                name=f"pot-card-events-{contact_id}",
+            )
+
+        now = business_today()
+        events = events_task.result()
+        track_a = compute_track_a(events, now=now)
+        track_b = compute_track_b(events, now=now)
+        track_c = compute_track_c(events, now=now)
+        final = compute_finality(events)
+        mode = compute_card_mode(events, (track_a, track_b, track_c), final)
+
+        logger.debug(
+            "card_fetched",
+            telegram_id=telegram_id,
+            contact_id=contact_id,
+            mode=mode.value,
+            events_count=len(events),
+        )
+
+        return PotentialCardData(
+            contact=contact_task.result(),
+            phones=phones_task.result(),
+            events=events,
+            track_a=track_a,
+            track_b=track_b,
+            track_c=track_c,
+            final=final,
+            mode=mode,
+        )
