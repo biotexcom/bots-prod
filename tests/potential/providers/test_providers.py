@@ -11,6 +11,7 @@ from dishka import Provider, Scope, make_async_container, provide
 from redis.asyncio import Redis
 
 from call_bot.repositories.protocols import ContactByIdReader, ContactPhoneReader
+from libs.config import Settings
 from libs.telegram.protocols import (
     PotentialTopicEnsurer,
     PotentialTopicHider,
@@ -53,6 +54,17 @@ class _StubInfra(Provider):
     @provide(scope=Scope.REQUEST)
     def contact_phone_reader(self) -> ContactPhoneReader:
         return AsyncMock(spec=ContactPhoneReader)
+
+    @provide(scope=Scope.APP)
+    def settings(self) -> Settings:
+        return Settings(
+            debug=True,
+            bot_token="x",
+            supabase_url="https://example.supabase.co",
+            supabase_key="k",
+            database_url="postgresql://bots:password@localhost:5432/bots_dev",
+            gemini_api_key="fake-key",
+        )
 
 
 @pytest.fixture

@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from unittest.mock import AsyncMock
 
 import pytest
-from dishka import Provider, Scope, provide
+from dishka import AnyOf, Provider, Scope, provide
 
 from libs.telegram.protocols import (
     PotentialTopicEnsurer,
@@ -21,6 +21,14 @@ from potential.repositories.protocols import (
     EventWriter,
 )
 from potential.repositories.redis_potential_session import RedisPotentialSession
+from potential.services.llm_normalizer import GeminiLLMNormalizer
+from potential.services.protocols import LLMNormalizer
+
+
+def _spec_llm_mock() -> AsyncMock:
+    # spec=GeminiLLMNormalizer so isinstance(mock, LLMNormalizer) passes via
+    # @runtime_checkable Protocol structural check.
+    return AsyncMock(spec=GeminiLLMNormalizer)
 
 
 @dataclass(slots=True)
@@ -36,6 +44,7 @@ class PotentialMockHolder:
     topic_hider: AsyncMock = field(default_factory=AsyncMock)
     topic_refresher: AsyncMock = field(default_factory=AsyncMock)
     potential_session: AsyncMock = field(default_factory=AsyncMock)
+    llm_normalizer: AsyncMock = field(default_factory=_spec_llm_mock)
 
 
 class PotentialTestProvider(Provider):
@@ -80,6 +89,10 @@ class PotentialTestProvider(Provider):
     @provide(scope=Scope.APP)
     def session(self) -> RedisPotentialSession:
         return self._holder.potential_session
+
+    @provide(scope=Scope.APP)
+    def llm_normalizer(self) -> AnyOf[LLMNormalizer, GeminiLLMNormalizer]:
+        return self._holder.llm_normalizer
 
 
 @pytest.fixture
