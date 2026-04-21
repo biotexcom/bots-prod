@@ -38,10 +38,16 @@ FROM python:${PYTHON_VERSION}-slim-bookworm
 
 ENV PYTHONUNBUFFERED=1
 
-# Runtime system deps for Pillow (passport OCR)
+# Runtime system deps for Pillow (passport OCR) + locales for DatePicker
+# (aiogram_calendar.SimpleCalendar reads month/weekday names via system
+# locale; without ru_RU.UTF-8 / uz_UZ.UTF-8 the calendar falls back to
+# English labels even when the trainee's UI language is ru/uz).
 RUN <<EOF
 apt-get update
-apt-get install -y --no-install-recommends libjpeg62-turbo libwebp7 procps
+apt-get install -y --no-install-recommends libjpeg62-turbo libwebp7 procps locales
+sed -i 's/^# *\(ru_RU.UTF-8 UTF-8\)/\1/' /etc/locale.gen
+sed -i 's/^# *\(uz_UZ.UTF-8 UTF-8\)/\1/' /etc/locale.gen
+locale-gen
 rm -rf /var/lib/apt/lists/*
 EOF
 

@@ -2,6 +2,7 @@
 ## Prerequisites
 - Python 3.13+, uv, Docker (for Postgres + Redis)
 - ngrok account with static domain (for Telegram + Unitalk webhooks)
+- **ru_RU.UTF-8 + uz_UZ.UTF-8 system locales** (Phase S3 DatePicker localization). On Debian/Ubuntu: `sudo sed -i 's/^# *\(ru_RU.UTF-8 UTF-8\)/\1/; s/^# *\(uz_UZ.UTF-8 UTF-8\)/\1/' /etc/locale.gen && sudo locale-gen`. Without these, `aiogram_calendar.SimpleCalendar` falls back to English month/weekday names (functional but not fully bilingual). Title + cancel button stay in uz/ru via `_t(ru, uz)` regardless.
 ## Running locally
 1. Run: `ENV=test uvicorn main:create_app --factory --port 8080 --reload`
 2. Lifespan auto-starts ngrok tunnel (reads `CALL__NGROK_AUTH_TOKEN` + `CALL__NGROK_DOMAIN` from `.env.test`)
