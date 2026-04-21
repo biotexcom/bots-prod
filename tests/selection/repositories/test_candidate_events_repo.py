@@ -6,6 +6,9 @@ import asyncpg
 import pytest
 
 from db.migrate import run_migrations
+from selection.models.enums import EventType, FilterCategory
+from selection.repositories.candidate_events_repo import CandidateEventsRepository
+from tests.conftest import create_test_contact_pg
 
 pytestmark = [
     pytest.mark.xdist_group("db"),
@@ -66,3 +69,134 @@ class TestSchema:
         assert "idx_events_contact_created_desc" in indexes
         assert "idx_events_type" in indexes
         assert "idx_contacts_pipeline_active" in indexes
+
+
+class TestRepository:
+    async def test_append_and_read_back(
+        self, test_pool: asyncpg.Pool, cleanup_pg: None,
+    ) -> None:
+        await run_migrations(test_pool)
+        contact = await create_test_contact_pg(test_pool)
+        repo = CandidateEventsRepository(test_pool)
+
+        event_id = await repo.append(
+            contact_id=contact.id,
+            event_type=EventType.ADDED_TO_PIPELINE,
+            payload={"disposition": "wants_program"},
+            created_by=777,
+        )
+        assert event_id > 0
+
+        events = await repo.get_for_contact(contact.id)
+        assert len(events) == 1
+        ev = events[0]
+        assert ev.contact_id == contact.id
+        assert ev.event_type == EventType.ADDED_TO_PIPELINE
+        assert ev.payload == {"disposition": "wants_program"}
+        assert ev.created_by == 777
+
+    async def test_append_many_is_atomic(
+        self, test_pool: asyncpg.Pool, cleanup_pg: None,
+    ) -> None:
+        await run_migrations(test_pool)
+        contact = await create_test_contact_pg(test_pool)
+        repo = CandidateEventsRepository(test_pool)
+
+        ids = await repo.append_many([
+            {
+                "contact_id": contact.id,
+                "event_type": EventType.ADDED_TO_PIPELINE,
+                "payload": {"d": "wants_program"},
+                "created_by": 1,
+            },
+            {
+                "contact_id": contact.id,
+                "event_type": EventType.ACTION_SCHEDULED,
+                "payload": {"kind": "waiting_period", "expected_date": "2026-05-01"},
+                "created_by": 1,
+            },
+        ])
+        assert len(ids) == 2
+
+        events = await repo.get_for_contact(contact.id)
+        assert len(events) == 2
+        assert events[0].event_type == EventType.ADDED_TO_PIPELINE
+        assert events[1].event_type == EventType.ACTION_SCHEDULED
+
+    async def test_append_many_empty_returns_empty_list(
+        self, test_pool: asyncpg.Pool,
+    ) -> None:
+        await run_migrations(test_pool)
+        repo = CandidateEventsRepository(test_pool)
+        assert await repo.append_many([]) == []
+
+    async def test_get_batch_returns_dict_keyed_by_contact_id(
+        self, test_pool: asyncpg.Pool, cleanup_pg: None,
+    ) -> None:
+        await run_migrations(test_pool)
+        a = await create_test_contact_pg(test_pool, name="A")
+        b = await create_test_contact_pg(test_pool, name="B")
+        repo = CandidateEventsRepository(test_pool)
+
+        await repo.append(
+            contact_id=a.id,
+            event_type=EventType.ADDED_TO_PIPELINE,
+            payload={},
+            created_by=1,
+        )
+        await repo.append(
+            contact_id=b.id,
+            event_type=EventType.ADDED_TO_PIPELINE,
+            payload={},
+            created_by=1,
+        )
+        await repo.append(
+            contact_id=a.id,
+            event_type=EventType.ACTION_SCHEDULED,
+            payload={"kind": "coke"},
+            created_by=1,
+        )
+
+        batch = await repo.get_batch_for_contacts([a.id, b.id])
+        assert len(batch[a.id]) == 2
+        assert len(batch[b.id]) == 1
+
+    async def test_get_batch_empty_returns_empty_dict(
+        self, test_pool: asyncpg.Pool,
+    ) -> None:
+        await run_migrations(test_pool)
+        repo = CandidateEventsRepository(test_pool)
+        assert await repo.get_batch_for_contacts([]) == {}
+
+    async def test_complete_and_schedule_is_atomic(
+        self, test_pool: asyncpg.Pool, cleanup_pg: None,
+    ) -> None:
+        await run_migrations(test_pool)
+        contact = await create_test_contact_pg(test_pool)
+        repo = CandidateEventsRepository(test_pool)
+
+        completed_id, scheduled_id = await repo.complete_and_schedule(
+            contact_id=contact.id,
+            completed_event_type=EventType.ACTION_COMPLETED,
+            completed_payload={"kind": "period_started"},
+            scheduled_event_type=EventType.ACTION_SCHEDULED,
+            scheduled_payload={"kind": "coke_course", "expected_date": "2026-05-22"},
+            created_by=777,
+        )
+        assert completed_id > 0
+        assert scheduled_id > completed_id
+
+        events = await repo.get_for_contact(contact.id)
+        assert [e.event_type for e in events] == [
+            EventType.ACTION_COMPLETED,
+            EventType.ACTION_SCHEDULED,
+        ]
+
+    async def test_get_counts_by_category_returns_all_zeros_in_s1b(
+        self, test_pool: asyncpg.Pool,
+    ) -> None:
+        await run_migrations(test_pool)
+        repo = CandidateEventsRepository(test_pool)
+        counts = await repo.get_counts_by_category(telegram_id=42)
+        assert set(counts.keys()) == set(FilterCategory)
+        assert all(v == 0 for v in counts.values())
