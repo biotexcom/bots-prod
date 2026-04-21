@@ -9,6 +9,7 @@ description = "Add your description here"
 requires-python = ">=3.13"
 dependencies = [
     "aiogram>=3.25.0",
+    "aiogram-calendar>=0.6.0,<0.8.0",
     "aiogram-dialog>=2.5.0",
     "dishka>=1.8.0",
     "httpx>=0.28.0",
