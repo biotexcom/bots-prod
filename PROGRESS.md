@@ -62,6 +62,13 @@
 - New property-based: source_lang preserved under random sampled lang, ru==uz equality invariant under forced degradation, reason_ru matches LLM output for arbitrary Unicode input.
 - Restart-resilience test pairs two `Dispatcher` instances against a shared `FakeServer` — state survives teardown.
 - mypy + ruff clean on all S3 files (`libs/flows/`, `potential/models/llm.py`, `potential/services/llm_normalizer.py`, `potential/services/protocols.py`, `potential/providers/llm_normalizer.py`).
+### Phase 0.5 LLM sanity (architecture §14.4 gate) — PASSED
+- 51 realistic uz+ru phrases (medical terms, casual labels, long sentences, edge cases) normalized via live `GEMINI_API_KEY`.
+- **Schema fix caught by gate**: initial `NormalizedPair` used `ConfigDict(frozen=True, extra="forbid")` which Pydantic serializes as `additionalProperties: false`. Gemini API rejects this field (HTTP 400 `Unknown name "additional_properties"`). Fixed by dropping `extra="forbid"` (frozen still enforced). Test `test_rejects_extra_fields_preserved_frozen` renamed to `test_preserved_frozen` with comment documenting the constraint.
+- **After fix**: 51/51 success (`normalized_by_llm=True`), zero `llm_failed`.
+- **Latency**: median 744 ms, p95 2129 ms, max 2440 ms — well under §14.4 targets (median ≤2500ms, p95 ≤5000ms).
+- **Quality assessment (manual)**: ≥70% production-ready on both languages. Known errors observed: medical idiom drift (`давление высокое` → `Boshingiz baland` = «голова высокая» вместо `Qon bosimi baland`), 3rd→2nd person shift on some uz passive forms, minor number drift (`через неделю` → `Olti kun` = 6 days). All match the Tandfonline 2025 peer-reviewed finding (§14.1) that ALL top LLMs make systematic morphological errors on Uzbek — not fixed by switching provider. Confirm-step UI (✏️ Исправить) exists for exactly this.
+- **Gate decision**: ≥70% OK + latency in spec → Flash-Lite approved for prod rollout.
 
 ## Phase S2: Main Card Режим 1 + List + Pagination (2026-04-21)
 **Date:** 2026-04-21

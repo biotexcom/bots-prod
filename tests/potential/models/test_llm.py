@@ -22,7 +22,9 @@ class TestNormalizedPair:
         with pytest.raises(ValidationError):
             NormalizedPair.model_validate_json('{"ru": 5, "uz": "bir"}')
 
-    def test_rejects_extra_fields_preserved_frozen(self) -> None:
+    def test_preserved_frozen(self) -> None:
+        # NOTE: no extra="forbid" -- Gemini API rejects
+        # additionalProperties: false. Frozen still enforced.
         pair = NormalizedPair(ru="a", uz="b")
         with pytest.raises(ValidationError):
             pair.ru = "c"  # type: ignore[misc]

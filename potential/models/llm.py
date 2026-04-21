@@ -15,9 +15,15 @@ from pydantic import BaseModel, ConfigDict
 
 
 class NormalizedPair(BaseModel):
-    """Gemini response_schema -- ru + uz versions of the same phrase."""
+    """Gemini response_schema -- ru + uz versions of the same phrase.
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    NOTE: no `extra="forbid"` -- Pydantic would emit
+    `additionalProperties: false` which Gemini API rejects (HTTP 400
+    "Unknown name 'additional_properties'"). Frozen still enforced so we
+    can't mutate parsed results domain-side.
+    """
+
+    model_config = ConfigDict(frozen=True)
 
     ru: str
     uz: str
