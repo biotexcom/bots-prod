@@ -2110,9 +2110,10 @@ DI: добавить `TopicManager(Protocol)` в `DispositionService.__init__`.
 ## 17. Следующие шаги
 
 1. ✅ Архитектурная спека записана и согласована пункт за пунктом
-2. 🔜 Исследовать LLM для узбекского (web search по состоянию на 2026)
-3. 🔜 Написать план имплементации в `docs/plans/2026-04-20-selection-phase1.md` — первая фаза с TDD-шагами (миграция БД + базовые модели + команды /start + пустой список)
-4. Далее по фазам: main card (Режим 1) → трек А → трек Б → трек C → финалы → история → фильтры и пагинация → LLM интеграция → topic lifecycle
+2. ✅ **Phase S1b — DONE (2026-04-21).** План: `docs/plans/2026-04-21-phase-s1b-selection-foundation.md`. Реализовано: `selection/` package (models, repositories, services, providers, features), `libs/telegram/` (topics/protocols/filters/edit_message), `libs/common/time.py`, миграции `db/migrations/selection/001_init.sql` + `db/migrations/call_bot/003_applied_migrations_namespace.sql`, `CallTopicService` в call_bot, интеграция disposition + webapp contact + trainee /start. 1439 тестов проходят.
+3. 🔜 Исследовать LLM для узбекского (web search по состоянию на 2026)
+4. 🔜 Phase S2 — main card Режим 1 + list + pagination
+5. Далее по фазам: трек А → трек Б → трек C → финалы → история → фильтры и пагинация → LLM интеграция → topic lifecycle
 
 ---
 

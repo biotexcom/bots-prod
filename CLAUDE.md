@@ -46,13 +46,18 @@ Note: `/test` (full suite) is NOT in the post-work chain — subagents run tests
 - `/mock-sync` — verify mock_server matches current aiogram + Telegram Bot API, fix gaps, write tests
 
 ## Test execution
-**During call_bot development:** `pytest tests/call_bot/ tests/libs/` (~15 sec). Do NOT run visa_bot tests.
+**During call_bot development:** `pytest tests/call_bot/ tests/libs/ tests/selection/` (~15 sec). Do NOT run visa_bot tests.
 **Full suite (before merge to main):** `pytest tests/` (~50 sec).
 Tests run in parallel via `pytest-xdist` (`-n auto --dist loadgroup` in pyproject.toml).
-- **DB tests** must be marked `pytestmark = pytest.mark.xdist_group("db")` at module level — this groups them into a single worker to avoid cleanup conflicts
+- **DB tests** must be marked `pytestmark = pytest.mark.xdist_group("call_bot_db")` at module level (selection/call_bot share the same DB schema — single worker avoids cleanup conflicts)
 - **All other tests** run in parallel across workers automatically
-- When adding new test files that use real asyncpg (`test_pool` fixture), always add the `xdist_group("db")` marker
+- When adding new test files that use real asyncpg (`test_pool` fixture), always add the `xdist_group("call_bot_db")` marker
 - mutmut is NOT used (broken on Python 3.13) — use manual mutation analysis instead
+
+## Selection pipeline package (Phase S1b+)
+Separate top-level package `selection/` alongside `call_bot/` and `visa_bot/`. Handles the "⭐ Потенциальные" Private Chat Topic workflow for trainees. Architecture: `docs/selection/architecture.md`. Business specs: `docs/selection/*.md`.
+- **S1b DONE (2026-04-21):** package scaffold, `candidate_events` table, `contacts.pipeline_added_at`, namespaced migration runner, `libs/telegram/` generics, `libs/common/time.py`, `CallTopicService`, disposition + webapp contact integration, trainee /start creates both topics, selection /start renders empty-list placeholder
+- **Pending S2–S7:** main card, tracks A/B/C, finals, history, filters, LLM integration, topic lifecycle (hide_if_empty, TopicFilter wiring)
 
 ## Git workflow
 - **`master`** — development branch. All work happens here
