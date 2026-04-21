@@ -26,6 +26,7 @@ from call_bot.api.routes.webapp import router as webapp_router
 from call_bot.api.routes.webapp.page import router as webapp_page_router
 from call_bot.features import auto_discover as discover_call_features
 from call_bot.providers import get_all_providers as get_call_providers
+from selection.providers import get_all_providers as get_selection_providers
 from db.migrate import run_migrations
 from libs.api.routes import health
 from libs.api.routes.telegram import router as telegram_router
@@ -44,8 +45,25 @@ logger = structlog.get_logger(__name__)
 
 
 def create_dp(storage: BaseStorage) -> Dispatcher:
-    """Build Dispatcher with middleware and routers."""
-    dp = Dispatcher(storage=storage, fsm_strategy=FSMStrategy.USER_IN_TOPIC)
+    """Build Dispatcher with middleware and routers.
+
+    `events_isolation` (architecture §7.0): prevents parallel handlers for the same
+    FSM key (bot_id, chat_id, user_id, thread_id). Critical for S3+ LLM flows and
+    S1b+ multi-step transactions — second click waits for first to complete.
+
+    Uses `storage.create_isolation()` when the storage exposes it (RedisStorage
+    in prod); falls back to `SimpleEventIsolation` for MemoryStorage in tests.
+    """
+    from aiogram.fsm.storage.memory import SimpleEventIsolation
+
+    create_iso = getattr(storage, "create_isolation", None)
+    isolation = create_iso() if create_iso else SimpleEventIsolation()
+
+    dp = Dispatcher(
+        storage=storage,
+        fsm_strategy=FSMStrategy.USER_IN_TOPIC,
+        events_isolation=isolation,
+    )
     for mw in get_global_middleware():
         dp.update.outer_middleware(mw)
     dp.callback_query.middleware(CallbackAnswerMiddleware(pre=True))
@@ -185,11 +203,12 @@ def create_app() -> FastAPI:
         # Non-webhook endpoints: standard 422 with validation details
         return JSONResponse(status_code=422, content={"detail": exc.errors()})
 
-    # Full Dishka container — all providers
+    # Full Dishka container — all providers (including selection S1b+)
     container = make_async_container(
         *get_libs_providers(),
         *get_call_providers(),
         *get_visa_providers(),
+        *get_selection_providers(),
         FastapiProvider(),
     )
     setup_dishka(container, app)

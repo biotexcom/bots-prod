@@ -11,7 +11,7 @@ from selection.repositories.candidate_events_repo import CandidateEventsReposito
 from tests.conftest import create_test_contact_pg
 
 pytestmark = [
-    pytest.mark.xdist_group("db"),
+    pytest.mark.xdist_group("call_bot_db"),
     pytest.mark.asyncio(loop_scope="session"),
 ]
 

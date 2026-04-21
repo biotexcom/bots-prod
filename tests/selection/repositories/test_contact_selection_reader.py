@@ -10,7 +10,7 @@ from selection.repositories.contact_selection_repo import ContactSelectionReposi
 from tests.conftest import create_test_contact_pg
 
 pytestmark = [
-    pytest.mark.xdist_group("db"),
+    pytest.mark.xdist_group("call_bot_db"),
     pytest.mark.asyncio(loop_scope="session"),
 ]
 
