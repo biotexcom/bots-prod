@@ -1,0 +1,178 @@
+"""Main card renderer -- text + keyboard per mode + fire-and-forget."""
+
+from __future__ import annotations
+
+import asyncio
+
+import structlog
+from aiogram import Bot
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
+
+from libs.telegram.edit_message import edit_message
+from potential.features.potential_pipeline.callbacks import CardAction, PotCard
+from potential.features.potential_pipeline.render.formatting import (
+    format_card_header,
+)
+from potential.features.potential_pipeline.templates.main_card import (
+    MainCardTemplates,
+)
+from potential.models.card_data import PotentialCardData
+from potential.models.enums import CardMode
+
+logger = structlog.get_logger(__name__)
+
+_SEPARATOR = "━━━━━━━━━━━━━━━━━━━━"
+
+
+def build_main_card_text(card: PotentialCardData) -> str:
+    header = format_card_header(card.contact, card.phones)
+    body = _build_mode_body(card)
+    return f"{header}\n\n{_SEPARATOR}\n\n{body}"
+
+
+def _build_mode_body(card: PotentialCardData) -> str:
+    if card.mode == CardMode.IN_PROGRAM and card.final is not None:
+        return MainCardTemplates.mode_in_program_banner(
+            at_iso=card.final.at.isoformat(),
+        )
+    if card.mode == CardMode.REJECTED:
+        at = card.final.at.isoformat() if card.final else ""
+        reason = (card.final.reason if card.final else "") or ""
+        return MainCardTemplates.mode_rejected_banner(at_iso=at, reason=reason)
+    if card.mode == CardMode.NOT_JOINED:
+        at = card.final.at.isoformat() if card.final else ""
+        reason = (card.final.reason if card.final else "") or ""
+        return MainCardTemplates.mode_not_joined_banner(at_iso=at, reason=reason)
+    # Режим 1 (NORMAL) / Режим 2 (OTHER_ACTIVE -- S4+ replaces with real line).
+    return "\n".join(
+        [MainCardTemplates.track_a_empty(), MainCardTemplates.track_b_empty()],
+    )
+
+
+def _btn(text: str, action: CardAction) -> InlineKeyboardButton:
+    return InlineKeyboardButton(
+        text=text, callback_data=PotCard(action=action).pack(),
+    )
+
+
+def _edit_button(
+    contact_id: int, webapp_url: str,
+) -> InlineKeyboardButton | None:
+    """Return the ✏️ Изменить WebApp button, or None when webapp_url is unset.
+
+    Mirrors call_bot's `render_card.build_card_keyboard` `if flags.show_edit
+    and webapp_url:` pattern.
+    """
+    if not webapp_url:
+        return None
+    return InlineKeyboardButton(
+        text=MainCardTemplates.btn_edit(),
+        web_app=WebAppInfo(url=f"{webapp_url}/?contact_id={contact_id}"),
+    )
+
+
+def _row(*buttons: InlineKeyboardButton | None) -> list[InlineKeyboardButton]:
+    """Drop None buttons so the keyboard stays valid when webapp_url is unset."""
+    return [b for b in buttons if b is not None]
+
+
+def build_main_card_keyboard(
+    card: PotentialCardData, *, webapp_url: str = "",
+) -> InlineKeyboardMarkup:
+    edit_btn = _edit_button(card.contact.id, webapp_url)
+    rows: list[list[InlineKeyboardButton]]
+    if card.mode == CardMode.IN_PROGRAM:
+        rows = [
+            _row(edit_btn, _btn(MainCardTemplates.btn_history(), CardAction.HISTORY)),
+            _row(_btn(MainCardTemplates.btn_back_to_list(), CardAction.BACK_TO_LIST)),
+        ]
+    elif card.mode == CardMode.REJECTED:
+        rows = [
+            _row(edit_btn, _btn(MainCardTemplates.btn_archive(), CardAction.ARCHIVE)),
+            _row(_btn(MainCardTemplates.btn_history(), CardAction.HISTORY)),
+            _row(_btn(MainCardTemplates.btn_back_to_list(), CardAction.BACK_TO_LIST)),
+        ]
+    elif card.mode == CardMode.NOT_JOINED:
+        rows = [
+            _row(
+                edit_btn,
+                _btn(MainCardTemplates.btn_return_to_queue(), CardAction.RETURN_TO_QUEUE),
+            ),
+            _row(_btn(MainCardTemplates.btn_history(), CardAction.HISTORY)),
+            _row(_btn(MainCardTemplates.btn_back_to_list(), CardAction.BACK_TO_LIST)),
+        ]
+    else:
+        # NORMAL and OTHER_ACTIVE share the 8-button layout.
+        rows = [
+            _row(
+                _btn(MainCardTemplates.btn_period(), CardAction.PERIOD),
+                _btn(MainCardTemplates.btn_analyses(), CardAction.ANALYSES),
+            ),
+            _row(
+                _btn(MainCardTemplates.btn_other(), CardAction.OTHER),
+                _btn(MainCardTemplates.btn_final(), CardAction.FINAL),
+            ),
+            _row(
+                _btn(MainCardTemplates.btn_history(), CardAction.HISTORY),
+                edit_btn,
+            ),
+            _row(
+                _btn(MainCardTemplates.btn_return_to_queue(), CardAction.RETURN_TO_QUEUE),
+                _btn(MainCardTemplates.btn_archive(), CardAction.ARCHIVE),
+            ),
+        ]
+    # Drop any fully-empty rows (webapp_url unset could leave a solitary empty row).
+    rows = [r for r in rows if r]
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+async def render_main_card(
+    bot: Bot,
+    telegram_id: int,
+    card: PotentialCardData,
+    *,
+    msg_id: int,
+    webapp_url: str = "",
+) -> None:
+    text = build_main_card_text(card)
+    kb = build_main_card_keyboard(card, webapp_url=webapp_url)
+    await edit_message(
+        bot, chat_id=telegram_id, message_id=msg_id, text=text, reply_markup=kb,
+        parse_mode=None,
+    )
+
+
+_pending_card_renders: set[asyncio.Task[None]] = set()
+
+
+def _on_card_render_done(task: asyncio.Task[None]) -> None:
+    _pending_card_renders.discard(task)
+    if not task.cancelled() and task.exception() is not None:
+        logger.error(
+            "background_card_render_failed",
+            task_name=task.get_name(),
+            exc_info=task.exception(),
+        )
+
+
+def fire_and_forget_card_render(
+    bot: Bot,
+    telegram_id: int,
+    card: PotentialCardData,
+    *,
+    msg_id: int,
+    webapp_url: str = "",
+) -> None:
+    task = asyncio.create_task(
+        render_main_card(
+            bot, telegram_id, card, msg_id=msg_id, webapp_url=webapp_url,
+        ),
+        name=f"pot-card-render-{telegram_id}-{card.contact.id}",
+    )
+    _pending_card_renders.add(task)
+    task.add_done_callback(_on_card_render_done)
+
+
+async def drain_pending_card_renders() -> None:
+    if _pending_card_renders:
+        await asyncio.gather(*_pending_card_renders, return_exceptions=True)
