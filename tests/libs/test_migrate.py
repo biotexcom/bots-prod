@@ -57,18 +57,26 @@ class TestRunMigrations:
 
         assert count_after == count_before
 
-    async def test_applies_in_filename_order(
+    async def test_applies_in_filename_order_per_namespace(
         self,
         test_pool: asyncpg.Pool,
     ) -> None:
-        """Migrations are applied in sorted filename order."""
+        """Per-namespace filenames are applied in sorted order.
+
+        After Phase S1b migration 003, the runner iterates multiple namespaces;
+        sort order is per-namespace, not global.
+        """
         await run_migrations(test_pool)
 
         rows = await test_pool.fetch(
-            "SELECT filename FROM call_bot.applied_migrations ORDER BY applied_at"
+            "SELECT namespace, filename FROM call_bot.applied_migrations "
+            "ORDER BY namespace, applied_at"
         )
-        filenames = [r["filename"] for r in rows]
-        assert filenames == sorted(filenames)
+        by_ns: dict[str, list[str]] = {}
+        for r in rows:
+            by_ns.setdefault(r["namespace"], []).append(r["filename"])
+        for ns, files in by_ns.items():
+            assert files == sorted(files), f"namespace {ns} out of order: {files}"
 
     async def test_schema_tables_exist_after_migration(
         self,

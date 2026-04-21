@@ -349,7 +349,9 @@ class TestFormatBatchText:
 # --- _edit_message ---
 
 
-_MODULE = "call_bot.features.trainee.render_card"
+# Phase S1b: _edit_message now delegates to libs.telegram.edit_message.
+# Logger lives in the libs module — patches target it.
+_MODULE = "libs.telegram.edit_message"
 
 
 class TestEditMessage:

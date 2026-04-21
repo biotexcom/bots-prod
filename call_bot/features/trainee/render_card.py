@@ -8,14 +8,10 @@ from typing import TYPE_CHECKING
 
 import structlog
 from aiogram import Bot
-from aiogram.exceptions import (
-    TelegramBadRequest,
-    TelegramForbiddenError,
-    TelegramNotFound,
-)
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 
 from call_bot.features.trainee.callbacks import TraineeAction
+from libs.telegram.edit_message import edit_message
 from call_bot.features.trainee.templates import (
     ContactCardTemplates,
     DispositionTemplates,
@@ -254,54 +250,14 @@ async def _edit_message(
     text: str,
     kb: InlineKeyboardMarkup,
 ) -> None:
-    """Edit an existing bot message. If edit fails — log and return.
-
-    No fallback send. If the trainee deleted the message or blocked the bot,
-    the UI recovers on the next /start (which resets session + re-sends
-    onboarding).
-
-    TelegramNetworkError is intentionally NOT caught: transient, and the outer
-    fire-and-forget callback already logs it via exc_info.
-    """
-    try:
-        await bot.edit_message_text(
-            text,
-            chat_id=telegram_id,
-            message_id=msg_id,
-            reply_markup=kb,
-            parse_mode="HTML",
-        )
-    except TelegramBadRequest as e:
-        # aiogram 3.x does not expose a dedicated subclass for the
-        # "message is not modified" case — it is a routine no-op when
-        # text+keyboard are unchanged (e.g. duplicate refresh clicks),
-        # so we detect it via message substring and log at debug to
-        # avoid spamming TelegramErrorHandler.
-        if "message is not modified" in str(e):
-            logger.debug(
-                "edit_message_not_modified",
-                telegram_id=telegram_id,
-                msg_id=msg_id,
-            )
-            return
-        logger.warning(
-            "edit_message_bad_request",
-            telegram_id=telegram_id,
-            msg_id=msg_id,
-            error=str(e),
-        )
-    except TelegramNotFound:
-        logger.warning(
-            "edit_message_not_found",
-            telegram_id=telegram_id,
-            msg_id=msg_id,
-        )
-    except TelegramForbiddenError:
-        logger.warning(
-            "edit_message_forbidden",
-            telegram_id=telegram_id,
-            msg_id=msg_id,
-        )
+    """Edit an existing bot message. Delegates to libs.telegram.edit_message."""
+    await edit_message(
+        bot,
+        chat_id=telegram_id,
+        message_id=msg_id,
+        text=text,
+        reply_markup=kb,
+    )
 
 
 async def render_card(
