@@ -35,6 +35,21 @@ def test_concrete_satisfies_protocol() -> None:
     assert isinstance(n, LLMNormalizer)
 
 
+def test_protocol_method_surface_matches_concrete() -> None:
+    """PM-S3-6: grow concrete class whenever Protocol grows, or swap fails."""
+    public_proto = {m for m in dir(LLMNormalizer) if not m.startswith("_")}
+    public_concrete = {
+        m for m in dir(GeminiLLMNormalizer) if not m.startswith("_")
+    }
+    # Protocol defines a public surface that concrete MUST implement. If
+    # new methods appear on the Protocol without appearing on the concrete
+    # class, runtime_checkable isinstance silently breaks for TestProviders.
+    assert public_proto <= public_concrete, (
+        f"LLMNormalizer Protocol has methods missing on GeminiLLMNormalizer: "
+        f"{public_proto - public_concrete}"
+    )
+
+
 class TestSuccessPath:
     async def test_source_ru_returns_both_versions(self) -> None:
         client = MagicMock()
