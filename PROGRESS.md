@@ -1,4 +1,68 @@
 
+## Phase S2: Main Card Режим 1 + List + Pagination (2026-04-21)
+**Date:** 2026-04-21
+**Goal:** Trainees see the real list of their pipeline candidates (10 rows per page, 5-button pagination) and can open each candidate's main card Режим 1 (Normal). Tracks display as "empty" stubs (S4-S6 add real logic). `compute_finality` + `compute_card_mode` are fully implemented; Режимы 3/4/5 render a banner + minimal keyboards.
+**Plan:** `docs/plans/2026-04-21-phase-s2-main-card-list.md` (14 tasks, post-work included)
+### Created files (potential)
+| File | Purpose |
+|------|---------|
+| `potential/services/track_state/__init__.py` | Re-exports compute_track_a/b/c + compute_finality + compute_card_mode + FinalState |
+| `potential/services/track_state/period.py` | `compute_track_a(events, *, now)` — EMPTY stub (S4 extends) |
+| `potential/services/track_state/analysis.py` | `compute_track_b(events, *, now)` — EMPTY stub (S5 extends) |
+| `potential/services/track_state/other.py` | `compute_track_c(events, *, now)` — EMPTY stub (S6 extends) |
+| `potential/services/track_state/finality.py` | `FinalState` frozen dc + `compute_finality(events) -> FinalState | None` (full — S2 final) |
+| `potential/services/track_state/card_mode.py` | `compute_card_mode(events, tracks, final) -> CardMode` (full — S2 final) |
+| `potential/services/list_service.py` | `ListPageService.fetch_page` — 3-parallel `TaskGroup` (page rows + counts + count_active), then batch events fetch |
+| `potential/services/card_service.py` | `TraineeCardService.fetch_card` — 3-parallel `TaskGroup` (contact + phones + events), then state compute |
+| `potential/services/protocols.py` | `ListPageFetcher`, `CardFetcher` service Protocols |
+| `potential/providers/list_service.py` | `ListServiceProvider` (REQUEST) |
+| `potential/providers/card_service.py` | `CardServiceProvider` (REQUEST) |
+| `potential/models/card_data.py` | `PotentialCardData` frozen dc (contact + phones + events + 3 tracks + final + mode) |
+| `potential/common/popup.py` | `popup_if(callback_answer, *, condition, text)` — guard for disabled buttons |
+| `potential/common/hints.py` | `HintRule` + `HintTable` type + `compute_hint()` — data-driven hints foundation |
+| `potential/features/potential_pipeline/callbacks.py` | 5 narrow CallbackData (all ≤21 bytes): `PotListPage` / `PotListOpen` / `PotFilter` / `PotCard` / `PotFlow` + `CardAction` / `FlowStep` StrEnums |
+| `potential/features/potential_pipeline/states.py` | `CardSG.viewing` FSM state |
+| `potential/features/potential_pipeline/render/list_view.py` | `build_list_text` + `build_list_keyboard` + `fire_and_forget_list_render` |
+| `potential/features/potential_pipeline/render/main_card.py` | `build_main_card_text` + `build_main_card_keyboard` (5 modes) + `fire_and_forget_card_render` |
+| `potential/features/potential_pipeline/render/formatting.py` | `format_candidate_state_lines`, `format_card_header` — pure helpers |
+| `potential/features/potential_pipeline/handlers/list.py` | `handle_pot_list_page` + `handle_pot_list_open` module-level helpers + router wiring; `except* ContactNotFoundError` + flag pattern for missing-contact popup |
+| `potential/features/potential_pipeline/handlers/card.py` | `handle_pot_card_action` (BACK_TO_LIST + 7 popup stubs) + `handle_pot_filter_stub` |
+| `potential/features/potential_pipeline/templates/main_card.py` | `MainCardTemplates` — bilingual button labels, mode banners, popups |
+| `libs/telegram/colored_button.py` | `styled_button(text, callback_data, *, style="primary")` — Bot API 9.4+ |
+### Changed files
+| File | What changed |
+|------|-------------|
+| `potential/models/enums.py` | `TrackStateKind` extended with S4-S6 states: `WAITING_PERIOD`, `COKE_ACTIVE`, `COKE_CLOSED`, `ANALYSIS_ACTIVE`, `OTHER_ACTIVE`, `CLOSED_SUCCESS`, `CLOSED_NEGATIVE` (S2 stubs still return EMPTY) |
+| `potential/models/list_page.py` | Added `ContactRow` raw SQL projection; `CandidateRow` now carries full state (tracks + final + card_mode); `ListPageData` unchanged shape |
+| `potential/repositories/protocols.py` | `ContactPotentialReader` extended: `get_page`, `get_filter_counts`, `count_active` |
+| `potential/repositories/contact_potential_repo.py` | Implemented `get_page` (ORDER BY pipeline_added_at DESC, OFFSET/LIMIT), `get_filter_counts` (S2 zeros), `count_active` |
+| `potential/features/potential_pipeline/__init__.py` + `handlers/__init__.py` | Register start + list + card sub-routers |
+| `potential/features/potential_pipeline/handlers/start.py` | `/start` now fetches list page 1 when `has_candidates_in_pipeline`, re-renders empty placeholder with real data |
+| `potential/features/potential_pipeline/templates/list.py` | Replaced with full `ListTemplates` (header, empty_placeholder, row, pagination labels, filter label, popup_page_counter); `EmptyListTemplates` alias preserved |
+| `potential/features/potential_pipeline/templates/__init__.py` | Re-exports `ListTemplates` + `MainCardTemplates` |
+| `tests/potential/conftest.py` | Added `list_fetcher` + `card_fetcher` AsyncMocks to PotentialMockHolder + provides (deferred — tests use direct invocation instead) |
+### How It Works
+1. Trainee with pipeline contacts taps `/start` in `⭐ Потенциальные` topic → `on_start` deletes stale placeholder → saves thread_id → `has_candidates_in_pipeline` check → if true: send empty placeholder (gets msg_id) → `ListPageService.fetch_page(tid, filter_=None, page=1)` runs 3-parallel TaskGroup (page rows + counts + total) → fire-and-forget list render edits the placeholder with real data
+2. List row click (PotListOpen) → `on_open` puts `contact_id` in FSM `state.data` + `CardSG.viewing` → fetches card via 3-parallel TaskGroup (contact + phones + events) → renders main card with 8-button layout (Режим 1)
+3. `[◀ К списку]` (PotCard(BACK_TO_LIST)) → reads saved `page`/`filter` from `RedisPotentialSession.get_ui_state()` → clears FSM → fetches list page → fire-and-forget render
+4. Other 7 card actions + filter stub → `popup_if` dev-popup "⚠️ Функция в разработке"
+5. Contact vanished between list snapshot and open → `except* ContactNotFoundError` + flag → bilingual popup "Карточка не найдена"
+### Key Decisions
+- **Handler logic in module-level helpers** (`handle_pot_list_page/open/card_action/filter_stub`): unit tests call them directly with AsyncMock DI, avoiding full Dispatcher + Dishka container setup. Router wiring uses thin `@inject` adapters that delegate
+- **`except* ContactNotFoundError` + flag variable**: TaskGroup wraps errors in ExceptionGroup, and Python forbids `return` inside `except*` — use a `missing: bool` flag and return after the block
+- **`_edit_button` returns `Optional[InlineKeyboardButton]`**: webapp_url may be empty in dev. `_row` helper filters None entries so the keyboard stays valid
+- **Filter button as PotFilter stub in S2**: clicking routes to `on_filter_stub` handler which pops the same dev-popup. S7 replaces with real filter menu
+- **Index verification via pg_indexes lookup**: `test_partial_index_exists` reads `pg_indexes` rather than relying on `EXPLAIN` plan at tiny row counts (Postgres prefers Seq Scan for <10 rows regardless of `enable_seqscan` setting)
+- **CardSG.viewing is the only FSM state S2 introduces**: S3-S7 add per-flow `StatesGroup`s
+### Test Results
+- **1548 tests pass, 0 failures** (was 1442 at S2 start; +106 new tests)
+- Full suite: `pytest tests/potential/ tests/call_bot/ tests/libs/` runs in ~15s with xdist
+- New property-based (hypothesis) tests: `compute_finality` determinism + idempotence + enum-bound invariant, `compute_hint` determinism
+- New E2E scenario: `tests/potential/scenarios/test_list_and_card.py` — seed DB → /start → list → open card → assert Режим 1 render
+- New callback byte-boundary tests: all 5 CallbackData classes ≤64 UTF-8 bytes with worst-case `contact_id=9_999_999_999_999_999`
+- mypy clean on all S2 files, ruff clean on new code (2 pre-existing S1b E501 line-length warnings remain in untouched test files)
+- Complexity: all S2 functions A-B range (average A across 89 blocks); `handle_pot_card_action` = B(6), everything else ≤A(5)
+
 ## Phase S1b: Potential Foundation (2026-04-21)
 **Date:** 2026-04-21
 **Goal:** Stand up `potential/` package skeleton so trainees with `wants_program/thinking/manually_added` contacts see an empty "⭐ Потенциальные" topic and list after `/start`. No tracks, no LLM, no filters — foundation for S2-S7.
