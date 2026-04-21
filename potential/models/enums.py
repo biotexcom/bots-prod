@@ -32,9 +32,13 @@ class TrackKind(StrEnum):
 
 class TrackStateKind(StrEnum):
     EMPTY = "empty"
-    WAITING = "waiting"
-    ACTIVE = "active"
-    CLOSED = "closed"
+    WAITING_PERIOD = "waiting_period"
+    COKE_ACTIVE = "coke_active"
+    COKE_CLOSED = "coke_closed"
+    ANALYSIS_ACTIVE = "analysis_active"
+    OTHER_ACTIVE = "other_active"
+    CLOSED_SUCCESS = "closed_success"
+    CLOSED_NEGATIVE = "closed_negative"
 
 
 class FilterCategory(StrEnum):
