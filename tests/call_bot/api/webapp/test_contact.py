@@ -23,6 +23,7 @@ from call_bot.services.protocols import (
     FormWriter,
 )
 from libs.config import Settings
+from libs.telegram.protocols import PotentialTopicEnsurer
 
 BOT_TOKEN = "123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11"
 
@@ -52,10 +53,15 @@ class _MockContactProvider(Provider):
         self,
         creator: AsyncMock,
         settings: Settings,
+        potential_topic: AsyncMock | None = None,
     ) -> None:
         super().__init__()
         self._creator = creator
         self._settings = settings
+        self._potential_topic = potential_topic or AsyncMock(
+            spec=PotentialTopicEnsurer,
+        )
+        self._potential_topic.ensure_potential_topic.return_value = 9999
 
     @provide(scope=Scope.APP)
     def settings(self) -> Settings:
@@ -85,9 +91,14 @@ class _MockContactProvider(Provider):
     def redis_trainee_session(self) -> RedisTraineeSession:
         return MagicMock(spec=RedisTraineeSession)  # type: ignore[return-value]
 
+    @provide
+    def potential_topic(self) -> PotentialTopicEnsurer:
+        return self._potential_topic  # type: ignore[return-value]
+
 
 def _make_app(
     creator: AsyncMock | None = None,
+    potential_topic: AsyncMock | None = None,
 ) -> FastAPI:
     settings = Settings(
         bot_token=BOT_TOKEN,
@@ -102,6 +113,7 @@ def _make_app(
         _MockContactProvider(
             creator=creator or AsyncMock(),
             settings=settings,
+            potential_topic=potential_topic,
         ),
     )
     setup_dishka(container, app)
@@ -180,4 +192,42 @@ class TestCreateContact:
                 headers=_auth_header(),
             )
         assert resp.status_code == 422
+
+
+class TestCreateContactEnsurePotentialTopic:
+    """Phase S1b: manually_added contact schedules background topic ensure."""
+
+    async def _drain_pending(self) -> None:
+        """Wait for all pending background topic tasks to complete."""
+        import asyncio
+
+        from call_bot.api.routes.webapp.contact import _pending_topic_tasks
+
+        pending = list(_pending_topic_tasks)
+        if pending:
+            await asyncio.gather(*pending, return_exceptions=True)
+
+    def test_create_schedules_ensure_potential_topic(self) -> None:
+        creator = AsyncMock()
+        creator.create_contact.return_value = 42
+        topic = AsyncMock(spec=PotentialTopicEnsurer)
+        topic.ensure_potential_topic.return_value = 8888
+        app = _make_app(creator=creator, potential_topic=topic)
+
+        body = {
+            "name": "Мария Тест",
+            "phones": [{"phone": "+998901234567", "is_primary": True}],
+        }
+        with TestClient(app, raise_server_exceptions=False) as client:
+            resp = client.post(
+                "/api/webapp/contact",
+                json=body,
+                headers=_auth_header(user_id=111222),
+            )
+        assert resp.status_code == 200
+
+        import asyncio
+
+        asyncio.run(self._drain_pending())
+        topic.ensure_potential_topic.assert_awaited_once_with(111222)
 
