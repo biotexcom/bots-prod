@@ -69,6 +69,25 @@ async def test_ensure_call_topic_creates_and_saves(
     assert await session.get_call_topic_thread_id(123) == 555
 
 
+async def test_ensure_call_topic_uses_uzbek_title_when_lang_is_uz(
+    service: CallTopicService,
+    topics_api: AsyncMock,
+    bot: AsyncMock,
+) -> None:
+    from libs.i18n import _lang_var
+
+    topics_api.create_topic.return_value = 555
+    token = _lang_var.set("uz")
+    try:
+        await service.ensure_call_topic(123)
+    finally:
+        _lang_var.reset(token)
+
+    topics_api.create_topic.assert_awaited_once_with(
+        bot, chat_id=123, name="📞 Qo'ng'iroqlar",
+    )
+
+
 async def test_ensure_call_topic_retries_then_raises(
     service: CallTopicService,
     topics_api: AsyncMock,

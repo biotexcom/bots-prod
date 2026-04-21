@@ -13,13 +13,20 @@ from aiogram.exceptions import (
 )
 
 from call_bot.repositories.redis_session import RedisTraineeSession
+from libs.i18n import _t
 from libs.telegram import topics as topic_api
 from libs.telegram.protocols import TopicApi
 from selection.errors import TopicCreationError
 
 logger = structlog.get_logger(__name__)
 
-CALL_TOPIC_TITLE = "📞 Обзвон"
+CALL_TOPIC_TITLE_RU = "📞 Обзвон"
+CALL_TOPIC_TITLE_UZ = "📞 Qo'ng'iroqlar"
+
+
+def _call_topic_title() -> str:
+    """Localized topic title — uses `_lang_var` (set by LangMiddleware)."""
+    return _t(ru=CALL_TOPIC_TITLE_RU, uz=CALL_TOPIC_TITLE_UZ)
 
 _RETRYABLE_CREATE_ERRORS = (
     TelegramRetryAfter,
@@ -72,7 +79,7 @@ class CallTopicService:
                     thread_id = await self._topics.create_topic(
                         self._bot,
                         chat_id=telegram_id,
-                        name=CALL_TOPIC_TITLE,
+                        name=_call_topic_title(),
                     )
         except _RETRYABLE_CREATE_ERRORS as e:
             raise TopicCreationError(

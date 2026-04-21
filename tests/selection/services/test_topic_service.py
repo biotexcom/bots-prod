@@ -65,6 +65,25 @@ async def test_ensure_topic_creates_when_redis_empty(
     assert await session.get_thread_id(42) == 1001
 
 
+async def test_ensure_topic_uses_uzbek_title_when_lang_is_uz(
+    service: PotentialTopicService,
+    topics_api: AsyncMock,
+    bot: AsyncMock,
+) -> None:
+    from libs.i18n import _lang_var
+
+    topics_api.create_topic.return_value = 1001
+    token = _lang_var.set("uz")
+    try:
+        await service.ensure_potential_topic(42)
+    finally:
+        _lang_var.reset(token)
+
+    topics_api.create_topic.assert_awaited_once_with(
+        bot, chat_id=42, name="⭐ Potensial",
+    )
+
+
 async def test_ensure_topic_reuses_cached_thread_id(
     service: PotentialTopicService,
     session: RedisPotentialSession,

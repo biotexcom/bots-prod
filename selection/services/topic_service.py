@@ -18,7 +18,7 @@ from aiogram.exceptions import (
 
 from libs.telegram import topics as topic_api
 from libs.telegram.protocols import TopicApi
-from selection.common.constants import TOPIC_TITLE_RU
+from selection.common.constants import topic_title
 from selection.errors import TopicCreationError
 from selection.repositories.redis_potential_session import RedisPotentialSession
 
@@ -76,7 +76,7 @@ class PotentialTopicService:
                     thread_id = await self._topics.create_topic(
                         self._bot,
                         chat_id=telegram_id,
-                        name=TOPIC_TITLE_RU,
+                        name=topic_title(),
                     )
         except _RETRYABLE_CREATE_ERRORS as e:
             raise TopicCreationError(

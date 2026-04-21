@@ -11,7 +11,6 @@ from fakeredis.aioredis import FakeRedis
 from selection.features.potential_pipeline.handlers.start import (
     create_start_router,
 )
-from selection.features.potential_pipeline.templates import EmptyListTemplates
 from selection.repositories.redis_potential_session import RedisPotentialSession
 
 
@@ -91,10 +90,29 @@ async def test_start_in_potential_topic_renders_empty_list(
     call_kwargs = bot.send_message.call_args.kwargs
     assert call_kwargs["chat_id"] == 42
     assert call_kwargs["message_thread_id"] == 7777
-    assert EmptyListTemplates.no_candidates_yet() in call_kwargs["text"]
+    assert "Пока нет кандидаток" in call_kwargs["text"]
 
     assert await session.get_thread_id(42) == 7777
     assert await session.get_msg_id(42) == 5001
+
+
+async def test_start_renders_uzbek_placeholder_when_lang_is_uz(
+    bot: AsyncMock,
+    refresher: AsyncMock,
+    session: RedisPotentialSession,
+) -> None:
+    from libs.i18n import _lang_var
+
+    message = _make_start_message(telegram_id=42, thread_id=7777)
+    token = _lang_var.set("uz")
+    try:
+        await _invoke_handler(message, bot, refresher, session)
+    finally:
+        _lang_var.reset(token)
+
+    call_kwargs = bot.send_message.call_args.kwargs
+    assert "Hozircha nomzodlar yo'q" in call_kwargs["text"]
+    assert "📋 Potensial" in call_kwargs["text"]
 
 
 def test_start_router_registered() -> None:
