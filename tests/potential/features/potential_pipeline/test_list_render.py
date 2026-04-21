@@ -1,0 +1,109 @@
+"""List view render -- keyboard structure + empty path."""
+
+from datetime import datetime
+
+import pytest
+
+from libs.i18n import _lang_var
+from potential.features.potential_pipeline.render.list_view import (
+    build_list_keyboard,
+    build_list_text,
+)
+from potential.models.enums import CardMode, TrackStateKind
+from potential.models.list_page import CandidateRow, ListPageData
+from potential.models.track_state import (
+    AnalysisTrackState,
+    OtherTrackState,
+    PeriodTrackState,
+)
+
+
+@pytest.fixture(autouse=True)
+def _reset_lang():
+    token = _lang_var.set("ru")
+    yield
+    _lang_var.reset(token)
+
+
+EMPTY_TRACKS = dict(
+    track_a=PeriodTrackState(kind=TrackStateKind.EMPTY),
+    track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
+    track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
+)
+
+
+def _row(i: int) -> CandidateRow:
+    return CandidateRow(
+        id=i,
+        name=f"n{i}",
+        final=None,
+        card_mode=CardMode.NORMAL,
+        **EMPTY_TRACKS,
+    )
+
+
+def _pd(rows: tuple[CandidateRow, ...], **kw) -> ListPageData:
+    kwargs: dict = dict(
+        rows=rows, page=1, total_pages=1, total=len(rows),
+        filter=None, counts={},
+    )
+    kwargs.update(kw)
+    return ListPageData(**kwargs)
+
+
+def test_keyboard_5x2_number_buttons_when_10_rows() -> None:
+    data = _pd(tuple(_row(i) for i in range(1, 11)), total=10)
+    kb = build_list_keyboard(data)
+    # First 2 rows = number buttons (5 each).
+    assert len(kb.inline_keyboard[0]) == 5
+    assert len(kb.inline_keyboard[1]) == 5
+
+
+def test_keyboard_fewer_than_10_rows_shows_only_real_buttons() -> None:
+    data = _pd(tuple(_row(i) for i in range(1, 4)), total=3)
+    kb = build_list_keyboard(data)
+    # Just 3 number buttons in first row.
+    assert len(kb.inline_keyboard[0]) == 3
+
+
+def test_keyboard_pagination_row_has_5_buttons() -> None:
+    data = _pd(
+        tuple(_row(i) for i in range(1, 11)),
+        page=2, total_pages=5, total=47,
+    )
+    kb = build_list_keyboard(data)
+    # Find a row with exactly 5 buttons -- should be the pagination row.
+    pag_rows = [row for row in kb.inline_keyboard if len(row) == 5]
+    assert len(pag_rows) >= 1
+    last5 = pag_rows[-1]
+    assert last5[0].text == "⏮"
+    assert last5[1].text == "◀"
+    assert "2/5" in last5[2].text
+    assert last5[3].text == "▶"
+    assert last5[4].text == "⏭"
+
+
+def test_text_empty_shows_placeholder_only() -> None:
+    data = ListPageData(
+        rows=(), page=1, total_pages=0, total=0, filter=None, counts={},
+    )
+    text = build_list_text(data)
+    assert "Потенциальные" in text
+    assert "Пока нет" in text
+
+
+def test_text_contains_all_row_numbers() -> None:
+    data = _pd(tuple(_row(i) for i in range(1, 4)), total=3)
+    text = build_list_text(data)
+    assert "1. " in text
+    assert "2. " in text
+    assert "3. " in text
+
+
+def test_filter_button_present() -> None:
+    data = _pd(tuple(_row(i) for i in range(1, 4)), total=3)
+    kb = build_list_keyboard(data)
+    # Filter button is the last row (single button).
+    last_row = kb.inline_keyboard[-1]
+    assert len(last_row) == 1
+    assert "Фильтр" in last_row[0].text

@@ -1,4 +1,10 @@
-"""Empty-list placeholder text for the '⭐ Потенциальные' topic."""
+"""Bilingual templates for the potential list view.
+
+Pattern: frozen dataclass + @staticmethod. Every user-visible string goes
+through libs.i18n._t(ru, uz). Test asserts both branches (architecture §0).
+"""
+
+from __future__ import annotations
 
 from dataclasses import dataclass
 
@@ -6,11 +12,36 @@ from libs.i18n import _t
 
 
 @dataclass(frozen=True, slots=True)
-class EmptyListTemplates:
-    """Bilingual (ru/uz) — language picked per trainee via `_lang_var`."""
+class ListTemplates:
+    @staticmethod
+    def header(
+        *,
+        total: int,
+        filter_label: str | None = None,
+        matched: int | None = None,
+    ) -> str:
+        """List header. Without filter: '📋 Потенциальные (N)'.
+        With filter: '📋 Потенциальные (matched/N • Фильтр: label)'.
+        """
+        if filter_label is None:
+            return _t(
+                ru=f"📋 Потенциальные ({total})",
+                uz=f"📋 Potensial ({total})",
+            )
+        matched_display = matched if matched is not None else 0
+        return _t(
+            ru=(
+                f"📋 Потенциальные ({matched_display}/{total} "
+                f"• Фильтр: {filter_label})"
+            ),
+            uz=(
+                f"📋 Potensial ({matched_display}/{total} "
+                f"• Filtr: {filter_label})"
+            ),
+        )
 
     @staticmethod
-    def no_candidates_yet() -> str:
+    def empty_placeholder() -> str:
         return _t(
             ru=(
                 "📋 Потенциальные\n\n"
@@ -23,3 +54,56 @@ class EmptyListTemplates:
                 "Qo'ng'iroqlarni tugating — ular shu yerda paydo bo'ladi."
             ),
         )
+
+    @staticmethod
+    def row(*, index: int, name: str | None, state_lines: list[str]) -> str:
+        display_name = name or _t(ru="без имени", uz="ismsiz")
+        head = f"{index}. {display_name}"
+        if not state_lines:
+            return head
+        # First state on same row as name, rest indented.
+        first, rest = state_lines[0], state_lines[1:]
+        indent = "       "
+        body = f" — {first}"
+        if rest:
+            body += "\n" + "\n".join(f"{indent}{s}" for s in rest)
+        return head + body
+
+    # --- Button labels (locale-independent icons) ---
+    @staticmethod
+    def btn_first() -> str:
+        return "⏮"
+
+    @staticmethod
+    def btn_prev() -> str:
+        return "◀"
+
+    @staticmethod
+    def btn_next() -> str:
+        return "▶"
+
+    @staticmethod
+    def btn_last() -> str:
+        return "⏭"
+
+    @staticmethod
+    def btn_page_counter(*, page: int, total_pages: int) -> str:
+        return _t(
+            ru=f"стр. {page}/{total_pages}",
+            uz=f"sah. {page}/{total_pages}",
+        )
+
+    @staticmethod
+    def btn_filter() -> str:
+        return _t(ru="🎯 Фильтр", uz="🎯 Filtr")
+
+    @staticmethod
+    def popup_page_counter(*, page: int, total_pages: int) -> str:
+        return _t(
+            ru=f"Страница {page} из {total_pages}",
+            uz=f"{total_pages} dan {page}-sahifa",
+        )
+
+
+# Backwards-compat alias for S1b empty-list render.
+EmptyListTemplates = ListTemplates
