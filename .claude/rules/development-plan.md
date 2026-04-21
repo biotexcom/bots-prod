@@ -86,6 +86,8 @@ New pipeline package `selection/` alongside `call_bot/` and `visa_bot/`. Full ar
 
 **State persistence rule (MANDATORY — all selection phases):** every piece of per-user / per-session state (FSM data, flow-in-progress data, session fields, caches with semantic meaning, locks, counters) lives in Redis. Zero in-memory module-level dicts or sets holding user data. Bot restart must NOT lose any in-progress trainee flow. aiogram FSM uses `RedisStorage`; custom state uses `Redis` Hash/String keys with explicit key schemas. Only truly transient process-local state is allowed in memory: `asyncio.Task` strong-reference sets (`_pending: set[Task]` with `add_done_callback(set.discard)`) and TTLCaches where the cache miss is acceptable post-restart (e.g. denied-user lookup cache).
 
+**Bilingual UI rule (MANDATORY — all selection phases S1b-S7):** every UI-text the trainee sees — topic titles, message bodies, button labels, placeholders, popups, hints, auto-criteria suggestions — MUST go through `libs.i18n._t(ru, uz)`. The language is picked from `_lang_var` ContextVar (set by `LangMiddleware` from `event.from_user.language_code`, default `ru`). Hardcoded Russian strings in `selection/` are forbidden except: persisted values (event_type, reason_code, FilterCategory — stability rule PM-1), log event names (snake_case), exception messages, code comments/docstrings. Existing enum values (City, BloodType) use the `_city_display()`/`_blood_type_display()` helpers in `libs/i18n.py`. Every templates file MUST have at least one test that asserts the UZ branch via `_lang_var.set("uz")`. See `docs/selection/architecture.md §0` for full details.
+
 #### Phase S1b: Selection foundation — DB, models, Redis, topic, empty list
 **Context:** Foundation for `selection/` package. No tracks yet — trainee sees the topic `⭐ Потенциальные` with an empty list (or placeholder message if no candidates). Existing `wants_program`/`thinking`/`manually_added` contacts get `added_to_pipeline` events via data migration so list populates right away.
 1. **Create `selection/` package structure** per `docs/selection/architecture.md` §2.1 — `errors.py`, `common/`, `models/`, `repositories/`, `services/`, `providers/`, `features/potential_pipeline/`. Add `get_all_providers()` auto-discovery.
@@ -122,6 +124,7 @@ New pipeline package `selection/` alongside `call_bot/` and `visa_bot/`. Full ar
 
 #### Phase S2: Main card Режим 1 + list + pagination
 **Context:** Trainee sees the list of her candidates with real data. Tracks display as "empty" for now (no flows implemented yet). Card opens with 8 buttons visible but most disabled via `popup_if`. All 3 compute functions and card mode dispatcher work.
+**Bilingual UI (MANDATORY):** all list headers, row labels, card top-block labels, mode banners (Режим 1/2/3/4/5 titles), button texts, popup messages — via `_t(ru, uz)`. Every templates file gets a UZ-branch test.
 1. **`compute_track_a/b/c` — empty-only implementations** — return `TrackState(kind="empty")` always. Real state logic lands in S4/S5/S6.
 2. **`compute_finality` + `compute_card_mode`** — full (per §5.2a/b). Modes NORMAL + IN_PROGRAM active; OTHER_ACTIVE/REJECTED/NOT_JOINED return placeholder rendering until S5/S6.
 3. **`ListPageService.fetch_page`** — full TaskGroup implementation per §5.5 (rows + counts + events batch). `ContactSelectionReader.get_page` + `get_filter_counts` stubs (counts return 0 for all categories until S7).
@@ -143,6 +146,8 @@ New pipeline package `selection/` alongside `call_bot/` and `visa_bot/`. Full ar
 #### Phase S3: LLM infrastructure + 3 FSM constructors
 **Context:** Pure infrastructure phase — no user-visible changes. Builds the reusable constructors and LLM client that Phases S4–S6 consume.
 
+**Bilingual UI (MANDATORY):** constructor prompt / confirm / manual / error texts come from `TextInputLLMConfig` / `DatePickerConfig` / `PreconfirmConfig` — each consumer (S4-S6) passes `_t(ru, uz)`-wrapped callbacks. LLM itself returns both `reason_ru` + `reason_uz` in one call (§3.12), render reads `payload[f"reason_{_lang_var.get()}"]`.
+
 **State persistence:** every flow built in this phase MUST persist intermediate data through `aiogram` FSM backed by `RedisStorage`. No in-memory accumulators, no module-level dicts keyed by `telegram_id`. All partially-filled flow data (entered text, chosen date, LLM-normalized result, manual-fallback text, suggestion picked) survives bot restart — if the trainee enters reason "плохо себя чувствует", restarts the bot mid-flow, and returns, she continues from the exact same step with the same data. Constructors accept the `FSMContext` from aiogram and only mutate `state.data` via `state.update_data(...)`. Never cache flow state in closure variables or provider-scoped dicts.
 1. **`LLMNormalizer`** — `selection/services/llm_normalizer.py`. Gemini Flash-Lite via `google-genai` SDK. `normalize_bilingual(text, source_lang)` → `NormalizedResult` (with `reason_ru`, `reason_uz`, `original_lang`, `normalized_by_llm`, `llm_failed`). Stamina retry + graceful degradation per §3.12. System prompt for medical/casual Russian ↔ Uzbek normalization. **Stateless service — no per-user caches, no module globals.**
 2. **`NormalizedResult` model** — `selection/models/llm.py`, frozen dataclass slots.
@@ -163,6 +168,7 @@ New pipeline package `selection/` alongside `call_bot/` and `visa_bot/`. Full ar
 
 #### Phase S4: Track A — period + coke cycle
 **Context:** First real track. Trainee schedules "waiting menses" → when it arrives starts "coke course" → finishes → cycle closes. Uses `DatePickerFlow` + `TextInputWithLLMFlow` from S3. Multi-event transaction `[💊 Пьёт коки]` (period_started + coke_course_scheduled) validates transactional plumbing.
+**Bilingual UI (MANDATORY):** sub-card headers, all button texts (`[⏳ Месячные]`, `[💊 Пьёт коки]`, `[✅ Закончила курс]`, `[📅 Перенести]`, `[❌ Отменить]`, etc.), HintTable values (`period_templates.py` PERIOD_WAITING_HINTS etc.), prompt/confirm/manual texts for cancel/stopped-coke flows — all via `_t(ru, uz)`. HintTables get UZ-branch test per §0.
 1. **`compute_track_a` — full implementation** — all states per `main-card.md` (empty, waiting_period, waiting_period_overdue, coke_day_N, coke_last_day, coke_overdue_unconfirmed, closed_success, closed_negative).
 2. **Handlers `[⏳ Месячные]`** — start DatePickerFlow for `expected_date`; on select → `action_scheduled(kind=period_waiting)`.
 3. **Handler `[💊 Пьёт коки]`** (from sub-card "Ждём месячные") — DatePickerFlow for `start_date`; on select → transaction `complete_and_schedule` (action_completed(period_started) + action_scheduled(coke_course)).
@@ -182,6 +188,7 @@ New pipeline package `selection/` alongside `call_bot/` and `visa_bot/`. Full ar
 
 #### Phase S5: Track B — analyses + treatment + retake
 **Context:** Second track with doctor verdicts (ok / treatment / rejected). Treatment cycle (text input + end date) + retake uses same flows recursively. Режим 3 "Не подходит" on main card after doctor rejection.
+**Bilingual UI (MANDATORY):** sub-card titles (analyses/treatment), doctor-verdict buttons (`[✅ Всё ок]`, `[🤒 Лечение]`, `[🔴 Не подходит]`), Режим 3 card banner + reason display, "пересдача"/"продлить"/"не лечилась" texts, all HintTables — all via `_t(ru, uz)`.
 1. **`compute_track_b` — full** — all states per `main-card.md` (empty, appointed, overdue_not_arrived, submitted, overdue_no_result, treating, treating_overdue, retake_appointed, retake_overdue, retake_submitted, retake_overdue_no_result, closed_success, closed_negative, rejected).
 2. **Handlers analyses assignment** — `[🧪 Анализы]` → DatePickerFlow → `action_scheduled(kind=analysis)`. `[📅 Перенести]` → `action_extended`.
 3. **Handler `[✅ Пришла]`** — `analysis_submitted` event.
@@ -206,6 +213,7 @@ New pipeline package `selection/` alongside `call_bot/` and `visa_bot/`. Full ar
 
 #### Phase S6: Track C + finals (programme / not joined / archive / queue)
 **Context:** All finalization paths. `[💭 Другое]` track with exclusivity rule (blocks А/Б). `[🏁 Финал]` with preconditions. Archive with auto-criteria suggestions. Return to queue with history suggestion. `PreconfirmTextInputFlow` used for archive + callback-flow.
+**Bilingual UI (MANDATORY):** all mode banners (Режим 2/4/5), exclusivity popups, finale preconditions popup, archive auto-criteria `Suggestion.label` texts, callback-flow history suggestions, confirmation cards — all via `_t(ru, uz)`. The two `PreconfirmTextInputFlow` instances MUST localize both `suggestion_builder` labels AND inner `text_input` prompts.
 1. **`compute_track_c` — full** — empty, active, overdue, closed_success, closed_negative.
 2. **Handler `[💭 Другое]` with exclusivity** — `popup_if` when track A/B active ("⚠️ Сначала отмени активные действия"). Otherwise `TextInputWithLLMFlow` (description) + `DatePickerFlow` (end_date) → `action_scheduled(kind=other)` with bilingual.
 3. **Handlers `[✅ Готово]` / `[📅 Перенести]` / `[❌ Отменить]`** — standard pattern (completed / extended / cancelled).
@@ -229,6 +237,7 @@ New pipeline package `selection/` alongside `call_bot/` and `visa_bot/`. Full ar
 
 #### Phase S7: History + filters + polish
 **Context:** Final UX polish. `[📜 История]` sub-card with chronological event log + session separators (different trainees). 10 filter categories with live counts + menu UI. Pagination refinement. Any remaining edge cases.
+**Bilingual UI (MANDATORY):** session-separator text, event-type emoji+label mapping, 10 filter category names, "Сбросить"/"Назад", filter counts header (`Потенциальные (5/47 • Фильтр: ⏳ Ждут месячные)`), plural forms via `_plural_ru` / `_plural_uz` — all via `_t(ru, uz)`. Final completion check (see architecture §0) MUST pass: zero hardcoded Russian UI strings outside templates/constants.
 1. **History sub-card** (`render/history_view.py`) — read all events for contact, render chronologically with emoji per event type. Use `reason_ru` or `reason_uz` based on `_lang_var.get()`. Add session separators: `━━━ Работа trainee {name} ({period}) ━━━` based on `added_to_pipeline` → `contact_returned_to_queue` chain. Current session marked `← ты`.
 2. **Empty-history handling** — disabled `[📜 История]` button with popup when no events besides `added_to_pipeline`.
 3. **`get_filter_counts` real implementation** — single SQL with `COUNT(*) FILTER (WHERE ...)` for 10 categories. No caching — fresh on every click per `potential-list-ui.md`.

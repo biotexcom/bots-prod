@@ -6,6 +6,73 @@
 
 ---
 
+## 0. Двуязычие UI (MANDATORY для всех фаз S1b-S7)
+
+**Правило:** любой UI-текст, который видит trainee, обязан быть билингвальным `ru/uz` через `libs.i18n._t(ru, uz)`. Язык выбирается автоматически из `_lang_var` ContextVar, которую устанавливает `LangMiddleware` по `event.from_user.language_code` (default `ru`).
+
+**К билингвальным UI-текстам относятся:**
+- Имена топиков (`createForumTopic(name=...)`) — выбор языка на момент создания топика
+- Тексты сообщений (headers, body, placeholders, confirmations, error popups)
+- Тексты кнопок (inline + reply)
+- Заголовки сабкард и шагов флоу
+- Динамические подсказки (hints per `HintTable` в templates)
+- Попапы для disabled-кнопок (§3.11 `popup_if`)
+- Auto-criteria в `PreconfirmTextInputFlow` (`Suggestion.label`)
+
+**Что НЕ билингва:**
+- Имена event_type / reason_code / FilterCategory (persisted в БД/Redis — stability rule PM-1)
+- Log event names (snake_case, машинно-читаемые)
+- Exception messages (идут в логи, не показываются пользователю)
+- Комментарии в коде и docstrings
+- Русские энум-values уже существующих типов (City, BloodType) — для них есть `_city_display()`/`_blood_type_display()` helpers в `libs/i18n.py`
+
+**Паттерн в коде:**
+
+```python
+from dataclasses import dataclass
+from libs.i18n import _t
+
+@dataclass(frozen=True, slots=True)
+class PeriodTemplates:
+    @staticmethod
+    def waiting_header() -> str:
+        return _t(
+            ru="⏳ Ждём месячные",
+            uz="⏳ Oylik kutyapmiz",
+        )
+```
+
+**Константы/топик-имена** — helper функция, которая вызывает `_t(...)`:
+
+```python
+# selection/common/constants.py
+TOPIC_TITLE_RU: Final[str] = "⭐ Потенциальные"
+TOPIC_TITLE_UZ: Final[str] = "⭐ Potensial"
+
+def topic_title() -> str:
+    return _t(ru=TOPIC_TITLE_RU, uz=TOPIC_TITLE_UZ)
+```
+
+**Где LLM сохраняет обе версии сразу** (см. §3.12) — reason_ru + reason_uz в `candidate_events.payload`, отдельный render-слой не нужен: `payload[f"reason_{_lang_var.get()}"]`.
+
+**Где делается перевод enum-значений** (City "Ташкент" → "Toshkent", BloodType) — уже готовые хелперы `_city_display()`/`_blood_type_display()` в `libs/i18n.py`. Используем их в рендере карточек.
+
+**Тесты:** каждый UI-templates файл обязан иметь минимум один тест, который проверяет узбекскую версию через `_lang_var.set("uz")`:
+
+```python
+async def test_header_uses_uzbek_when_lang_is_uz() -> None:
+    from libs.i18n import _lang_var
+    token = _lang_var.set("uz")
+    try:
+        assert "Oylik kutyapmiz" in PeriodTemplates.waiting_header()
+    finally:
+        _lang_var.reset(token)
+```
+
+**Правило completion фазы:** фаза не считается завершённой пока `grep "Потенциал\|Обзвон\|Ждём\|кнопка\|выбери\|нажми\|отмени" selection/ --include="*.py" | grep -v _t` не даёт 0 результатов (кроме test-файлов и constants).
+
+---
+
 ## 1. Размещение в структуре проекта — верхнеуровневый пакет `selection/`
 
 Воронка живёт **рядом** с `call_bot/` и `visa_bot/`, а не внутри `call_bot/features/`. Обоснование:

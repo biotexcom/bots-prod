@@ -56,8 +56,9 @@ Tests run in parallel via `pytest-xdist` (`-n auto --dist loadgroup` in pyprojec
 
 ## Selection pipeline package (Phase S1b+)
 Separate top-level package `selection/` alongside `call_bot/` and `visa_bot/`. Handles the "⭐ Потенциальные" Private Chat Topic workflow for trainees. Architecture: `docs/selection/architecture.md`. Business specs: `docs/selection/*.md`.
-- **S1b DONE (2026-04-21):** package scaffold, `candidate_events` table, `contacts.pipeline_added_at`, namespaced migration runner, `libs/telegram/` generics, `libs/common/time.py`, `CallTopicService`, disposition + webapp contact integration, trainee /start creates both topics, selection /start renders empty-list placeholder
+- **S1b DONE (2026-04-21):** package scaffold, `candidate_events` table, `contacts.pipeline_added_at`, namespaced migration runner, `libs/telegram/` generics, `libs/common/time.py`, `CallTopicService`, disposition + webapp contact integration, trainee /start creates both topics, selection /start renders empty-list placeholder. All UI-texts bilingual ru/uz via `_t(ru, uz)`.
 - **Pending S2–S7:** main card, tracks A/B/C, finals, history, filters, LLM integration, topic lifecycle (hide_if_empty, TopicFilter wiring)
+- **Mandatory for every phase:** bilingual UI via `libs.i18n._t(ru, uz)` for every trainee-facing string. Hardcoded Russian forbidden except persisted enum values (PM-1), log event names, exception messages, code comments. See `docs/selection/architecture.md §0` and `.claude/rules/templates.md §11`.
 
 ## Git workflow
 - **`master`** — development branch. All work happens here
