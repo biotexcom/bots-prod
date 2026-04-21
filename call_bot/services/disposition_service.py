@@ -10,6 +10,8 @@ from call_bot.models.enums import (
     Disposition,
 )
 from call_bot.repositories.protocols import ContactDispositionWriter
+from libs.telegram.protocols import PotentialTopicEnsurer
+from selection.errors import TopicCreationError
 
 logger = structlog.get_logger(__name__)
 
@@ -20,14 +22,27 @@ _DISPOSITION_TO_STATUS: dict[Disposition, ContactStatus] = {
     Disposition.BLOCKED: ContactStatus.BLOCKED,
 }
 
+# Dispositions that put the contact into the "⭐ Потенциальные" pipeline (S1b).
+# Module-level frozenset to avoid re-creating on every call (python-performance §7).
+_PIPELINE_DISPOSITIONS: frozenset[Disposition] = frozenset({
+    Disposition.WANTS_PROGRAM,
+    Disposition.THINKING,
+    Disposition.MANUALLY_ADDED,
+})
+
 
 class DispositionService:
     """Applies trainee's disposition choice after a call."""
 
-    __slots__ = ("_repo",)
+    __slots__ = ("_repo", "_potential_topic")
 
-    def __init__(self, repo: ContactDispositionWriter) -> None:
+    def __init__(
+        self,
+        repo: ContactDispositionWriter,
+        potential_topic: PotentialTopicEnsurer,
+    ) -> None:
         self._repo = repo
+        self._potential_topic = potential_topic
 
     async def apply_disposition(
         self,
@@ -38,7 +53,13 @@ class DispositionService:
         seconds_talk: int,
         cause: int | None,
     ) -> None:
-        """Apply disposition: trash, set status, or update streak."""
+        """Apply disposition: trash, set status, or update streak.
+
+        For pipeline dispositions (wants_program/thinking/manually_added),
+        also ensures the '⭐ Потенциальные' topic exists. Topic creation failure
+        is logged as warning — disposition is already persisted, topic can be
+        created later on the next trainee action.
+        """
         disp = Disposition(disposition)
 
         # 1. Log disposition selected (always)
@@ -73,3 +94,15 @@ class DispositionService:
             increment_streak=increment,
             reset_streak=reset,
         )
+
+        # 3. Phase S1b: ensure '⭐ Потенциальные' topic for pipeline dispositions.
+        if disp in _PIPELINE_DISPOSITIONS:
+            try:
+                await self._potential_topic.ensure_potential_topic(telegram_id)
+            except TopicCreationError as exc:
+                logger.warning(
+                    "topic_create_deferred",
+                    telegram_id=telegram_id,
+                    contact_id=contact_id,
+                    error=str(exc),
+                )
