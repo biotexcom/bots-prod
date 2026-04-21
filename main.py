@@ -26,6 +26,7 @@ from call_bot.api.routes.webapp import router as webapp_router
 from call_bot.api.routes.webapp.page import router as webapp_page_router
 from call_bot.features import auto_discover as discover_call_features
 from call_bot.providers import get_all_providers as get_call_providers
+from selection.features import auto_discover as discover_selection_features
 from selection.providers import get_all_providers as get_selection_providers
 from db.migrate import run_migrations
 from libs.api.routes import health
@@ -68,7 +69,11 @@ def create_dp(storage: BaseStorage) -> Dispatcher:
         dp.update.outer_middleware(mw)
     dp.callback_query.middleware(CallbackAnswerMiddleware(pre=True))
     dp.callback_query.middleware(ThrottleMiddleware())
-    for feature_router in chain(discover_call_features(), discover_visa_features()):
+    for feature_router in chain(
+        discover_call_features(),
+        discover_visa_features(),
+        discover_selection_features(),
+    ):
         dp.include_router(feature_router)
     return dp
 
