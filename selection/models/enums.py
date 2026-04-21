@@ -1,0 +1,70 @@
+"""Selection domain enums — StrEnum members, Russian-only labels live in templates."""
+
+from enum import StrEnum
+
+
+class EventType(StrEnum):
+    """All event_type values that may appear in candidate_events.
+
+    Values are persistent — renaming requires a data migration (PM-1).
+    S1b only writes ADDED_TO_PIPELINE. S2–S6 add the rest.
+    """
+    ADDED_TO_PIPELINE = "added_to_pipeline"
+    ACTION_SCHEDULED = "action_scheduled"
+    ACTION_EXTENDED = "action_extended"
+    ACTION_CANCELLED = "action_cancelled"
+    ACTION_COMPLETED = "action_completed"
+    ANALYSIS_SUBMITTED = "analysis_submitted"
+    ANALYSIS_RESULT = "analysis_result"
+    CONTACT_REJECTED = "contact_rejected"
+    CONTACT_ARCHIVED = "contact_archived"
+    CONTACT_RETURNED_TO_QUEUE = "contact_returned_to_queue"
+    CONTACT_JOINED_PROGRAM = "contact_joined_program"
+    CONTACT_NOT_JOINED_PROGRAM = "contact_not_joined_program"
+
+
+class TrackKind(StrEnum):
+    A = "A"
+    B = "B"
+    C = "C"
+
+
+class TrackStateKind(StrEnum):
+    EMPTY = "empty"
+    WAITING = "waiting"
+    ACTIVE = "active"
+    CLOSED = "closed"
+
+
+class FilterCategory(StrEnum):
+    """Values persisted in Redis pot:session:{tid}.filter — renaming needs data migration (PM-1)."""
+    TODAY = "today"
+    OVERDUE = "overdue"
+    WAITING_PERIOD = "waiting_period"
+    COKE = "coke"
+    ANALYSES = "analyses"
+    OTHER = "other"
+    NEW = "new"
+    IDLE = "idle"
+    REJECTED = "rejected"
+    NOT_JOINED = "not_joined"
+
+
+class FinalStatus(StrEnum):
+    JOINED = "joined"
+    ARCHIVED = "archived"
+    RETURNED_TO_QUEUE = "returned_to_queue"
+
+
+class CardMode(StrEnum):
+    NORMAL = "normal"
+    OTHER_ACTIVE = "other_active"
+    REJECTED = "rejected"
+    IN_PROGRAM = "in_program"
+    NOT_JOINED = "not_joined"
+
+
+class ReasonCode(StrEnum):
+    """S2+ will add entries. S1b keeps the enum empty-shaped for forward compat."""
+    # Populated in S4/S5/S6.
+    _PLACEHOLDER = "_placeholder"
