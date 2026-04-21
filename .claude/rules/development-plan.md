@@ -88,40 +88,6 @@ New pipeline package `potential/` alongside `call_bot/` and `visa_bot/`. Full ar
 
 **Bilingual UI rule (MANDATORY — all potential phases S1b-S7):** every UI-text the trainee sees — topic titles, message bodies, button labels, placeholders, popups, hints, auto-criteria suggestions — MUST go through `libs.i18n._t(ru, uz)`. The language is picked from `_lang_var` ContextVar (set by `LangMiddleware` from `event.from_user.language_code`, default `ru`). Hardcoded Russian strings in `potential/` are forbidden except: persisted values (event_type, reason_code, FilterCategory — stability rule PM-1), log event names (snake_case), exception messages, code comments/docstrings. Existing enum values (City, BloodType) use the `_city_display()`/`_blood_type_display()` helpers in `libs/i18n.py`. Every templates file MUST have at least one test that asserts the UZ branch via `_lang_var.set("uz")`. See `docs/potential/architecture.md §0` for full details.
 
-#### Phase S1b: Potential foundation — DB, models, Redis, topic, empty list
-**Context:** Foundation for `potential/` package. No tracks yet — trainee sees the topic `⭐ Потенциальные` with an empty list (or placeholder message if no candidates). Existing `wants_program`/`thinking`/`manually_added` contacts get `added_to_pipeline` events via data migration so list populates right away.
-1. **Create `potential/` package structure** per `docs/potential/architecture.md` §2.1 — `errors.py`, `common/`, `models/`, `repositories/`, `services/`, `providers/`, `features/potential_pipeline/`. Add `get_all_providers()` auto-discovery.
-2. **Migration `db/migrations/potential/001_init.sql`** — `candidate_events` table + `ALTER TABLE contacts ADD COLUMN pipeline_added_at timestamptz` + indexes (`idx_events_contact_created_desc`, `idx_events_type`, `idx_contacts_pipeline_active` partial). Update `db/migrate.py` with `MIGRATION_NAMESPACES` dict (+ migration on `applied_migrations` to add `namespace` column with PK `(namespace, filename)`).
-3. **Models (frozen dataclass + Pydantic)** — `CandidateEvent` (Pydantic BaseModel), `FinalState`+`FinalStatus`, `CardMode`, `PeriodTrackState`/`AnalysisTrackState`/`OtherTrackState` stubs, `ListPageData`, `CandidateRow`.
-4. **`CandidateEventsRepository`** — generic `append`/`append_many` + read methods per §2.1. JSONB codec already registered in `InfraProvider` (§P1 confirmed).
-5. **`ContactRepository` additions** — new methods for §3.7 transactions: `add_to_pipeline`, `join_program`, `archive`, `return_to_queue`, `reject`. `complete_and_schedule` in `CandidateEventsRepository` for period_started→coke_course transition.
-6. **`RedisPotentialSession`** — Hash CRUD with TTL-free keys (cleanup via deactivation procedure §18). Fields: `thread_id`, `msg_id`, `page`, `filter`, `opened_contact_id`.
-7. **`libs/telegram/topics.py` + `protocols.py`** — generic Bot API wrappers (`create_topic`, `hide_topic`, `unhide_topic`, `delete_topic`) + `TopicManager` Protocol.
-8. **`libs/telegram/edit_message.py`** — extract from `call_bot/features/trainee/render_card.py::_edit_message`. Optional `session` param for topic-dead recovery. Update call_bot `render_card.py` to import from libs.
-9. **`libs/telegram/filters.py::TopicFilter`** — generic `BaseFilter` comparing `message_thread_id` to expected value from reader callback.
-10. **`libs/common/time.py`** — `BUSINESS_TZ = ZoneInfo("Asia/Tashkent")` + `business_today()`.
-11. **`PotentialTopicService`** — `ensure_topic` (with `stamina.retry`), `hide_if_empty`, `refresh_work_message` (full code per §6.5).
-12. **Dishka providers** — `PotentialSessionProvider` (APP), `CandidateEventsProvider` (REQUEST), `ContactSelectionProvider` (REQUEST), `TopicServiceProvider` (REQUEST). Register in `main.py` + `api_main.py`.
-13. **Event isolation in Dispatcher** — `events_isolation=storage.create_isolation()` in `create_dp()` per §7.0.
-14. **`RedisTraineeSession` extension** — add `save_call_topic_thread_id` / `get_call_topic_thread_id` methods for call_bot trainee topic.
-15. **Call_bot `/start` trainee handler** — before onboarding: `ensure_call_topic(tid)` via `TopicManager` Protocol, save thread_id, pass `message_thread_id` to all send_message calls.
-16. **Call_bot disposition service** — after `apply_disposition(wants_program|thinking|manually_added)`: `topic_manager.ensure_potential_topic(tid)` with try/except `TopicCreationError` → log warning, don't rollback disposition.
-17. **Call_bot Mini App `contact` create** — same `ensure_potential_topic(tid)` after insert.
-18. **Potential `/start` handler in Потенциальные topic** — `refresh_work_message` + render empty list "Пока нет кандидаток, закончи обзвон, они здесь появятся" (если нет девушек).
-19. **TopicFilter on trainee router** — `call_bot/features/trainee/__init__.py` filter to Обзвон topic only; potential router filter to Потенциальные topic only.
-20. **Data migration (§6.8)** — existing `wants_program/thinking/manually_added` contacts get `added_to_pipeline` events + `pipeline_added_at` backfill. Idempotent (`NOT EXISTS` guards).
-21. **Tests** — integration tests for `CandidateEventsRepository` (`xdist_group("db")`), `RedisPotentialSession` (fakeredis), `PotentialTopicService` (mock bot), data migration test. Mock tests for topic creation + hide_if_empty + refresh. Update `tests/call_bot/features/trainee/test_start.py` for topic ensure logic.
-22. **Update specs and rules (MANDATORY)**
-   - **docs/potential/**: verify `architecture.md` §2 (file tree) + §3 (patterns) + §6 (Topics Lifecycle) + §10 (migration) match implementation. Mark S1b DONE in §17.
-   - **docs/call/trainee/onboarding.md**: update to mention trainee now works in "📞 Обзвон" topic specifically (not entire DM).
-   - **docs/potential/potential-pipeline.md**: verify language rules (Russian/Uzbek) match implementation.
-   - **.claude/rules/project-structure.md**: add `potential/` full file tree; add `libs/telegram/` (topics, filters, edit_message, protocols); add `libs/common/time.py`; add `libs/flows/` placeholder.
-   - **.claude/rules/dependency-injection.md**: add 4 new providers (`PotentialSessionProvider`, `CandidateEventsProvider`, `ContactSelectionProvider`, `TopicServiceProvider`); add `TopicManager` Protocol.
-   - **.claude/rules/database.md**: add `candidate_events` table schema + `pipeline_added_at` column on contacts + indexes.
-   - **.claude/rules/handlers.md**: add §28 "Thread-aware trainee router — Обзвон + Потенциальные" with TopicFilter pattern.
-   - **.claude/rules/middleware.md**: add event_isolation requirement; mention thread_id filter.
-   - **CLAUDE.md**: add "Potential pipeline package" section referencing `docs/potential/architecture.md`.
-
 #### Phase S2: Main card Режим 1 + list + pagination
 **Context:** Trainee sees the list of her candidates with real data. Tracks display as "empty" for now (no flows implemented yet). Card opens with 8 buttons visible but most disabled via `popup_if`. All 3 compute functions and card mode dispatcher work.
 **Bilingual UI (MANDATORY):** all list headers, row labels, card top-block labels, mode banners (Режим 1/2/3/4/5 titles), button texts, popup messages — via `_t(ru, uz)`. Every templates file gets a UZ-branch test.
