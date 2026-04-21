@@ -46,19 +46,19 @@ Note: `/test` (full suite) is NOT in the post-work chain — subagents run tests
 - `/mock-sync` — verify mock_server matches current aiogram + Telegram Bot API, fix gaps, write tests
 
 ## Test execution
-**During call_bot development:** `pytest tests/call_bot/ tests/libs/ tests/selection/` (~15 sec). Do NOT run visa_bot tests.
+**During call_bot development:** `pytest tests/call_bot/ tests/libs/ tests/potential/` (~15 sec). Do NOT run visa_bot tests.
 **Full suite (before merge to main):** `pytest tests/` (~50 sec).
 Tests run in parallel via `pytest-xdist` (`-n auto --dist loadgroup` in pyproject.toml).
-- **DB tests** must be marked `pytestmark = pytest.mark.xdist_group("call_bot_db")` at module level (selection/call_bot share the same DB schema — single worker avoids cleanup conflicts)
+- **DB tests** must be marked `pytestmark = pytest.mark.xdist_group("call_bot_db")` at module level (potential/call_bot share the same DB schema — single worker avoids cleanup conflicts)
 - **All other tests** run in parallel across workers automatically
 - When adding new test files that use real asyncpg (`test_pool` fixture), always add the `xdist_group("call_bot_db")` marker
 - mutmut is NOT used (broken on Python 3.13) — use manual mutation analysis instead
 
-## Selection pipeline package (Phase S1b+)
-Separate top-level package `selection/` alongside `call_bot/` and `visa_bot/`. Handles the "⭐ Потенциальные" Private Chat Topic workflow for trainees. Architecture: `docs/selection/architecture.md`. Business specs: `docs/selection/*.md`.
-- **S1b DONE (2026-04-21):** package scaffold, `candidate_events` table, `contacts.pipeline_added_at`, namespaced migration runner, `libs/telegram/` generics, `libs/common/time.py`, `CallTopicService`, disposition + webapp contact integration, trainee /start creates both topics, selection /start renders empty-list placeholder. All UI-texts bilingual ru/uz via `_t(ru, uz)`.
+## Potential pipeline package (Phase S1b+)
+Separate top-level package `potential/` alongside `call_bot/` and `visa_bot/`. Handles the "⭐ Потенциальные" Private Chat Topic workflow for trainees. Architecture: `docs/potential/architecture.md`. Business specs: `docs/potential/*.md`.
+- **S1b DONE (2026-04-21):** package scaffold, `candidate_events` table, `contacts.pipeline_added_at`, namespaced migration runner, `libs/telegram/` generics, `libs/common/time.py`, `CallTopicService`, disposition + webapp contact integration, trainee /start creates both topics, potential /start renders empty-list placeholder. All UI-texts bilingual ru/uz via `_t(ru, uz)`.
 - **Pending S2–S7:** main card, tracks A/B/C, finals, history, filters, LLM integration, topic lifecycle (hide_if_empty, TopicFilter wiring)
-- **Mandatory for every phase:** bilingual UI via `libs.i18n._t(ru, uz)` for every trainee-facing string. Hardcoded Russian forbidden except persisted enum values (PM-1), log event names, exception messages, code comments. See `docs/selection/architecture.md §0` and `.claude/rules/templates.md §11`.
+- **Mandatory for every phase:** bilingual UI via `libs.i18n._t(ru, uz)` for every trainee-facing string. Hardcoded Russian forbidden except persisted enum values (PM-1), log event names, exception messages, code comments. See `docs/potential/architecture.md §0` and `.claude/rules/templates.md §11`.
 
 ## Git workflow
 - **`master`** — development branch. All work happens here

@@ -37,8 +37,8 @@ from libs.middleware import get_global_middleware
 from libs.middleware.dispatcher.throttle import ThrottleMiddleware
 from libs.providers import get_libs_providers
 from libs.templates.bot_description import BotDescriptionTemplates as t
-from selection.features import auto_discover as discover_selection_features
-from selection.providers import get_all_providers as get_selection_providers
+from potential.features import auto_discover as discover_potential_features
+from potential.providers import get_all_providers as get_potential_providers
 from visa_bot.features import auto_discover as discover_visa_features
 from visa_bot.providers import get_all_providers as get_visa_providers
 
@@ -72,7 +72,7 @@ def create_dp(storage: BaseStorage) -> Dispatcher:
     for feature_router in chain(
         discover_call_features(),
         discover_visa_features(),
-        discover_selection_features(),
+        discover_potential_features(),
     ):
         dp.include_router(feature_router)
     return dp
@@ -208,12 +208,12 @@ def create_app() -> FastAPI:
         # Non-webhook endpoints: standard 422 with validation details
         return JSONResponse(status_code=422, content={"detail": exc.errors()})
 
-    # Full Dishka container — all providers (including selection S1b+)
+    # Full Dishka container — all providers (including potential S1b+)
     container = make_async_container(
         *get_libs_providers(),
         *get_call_providers(),
         *get_visa_providers(),
-        *get_selection_providers(),
+        *get_potential_providers(),
         FastapiProvider(),
     )
     setup_dishka(container, app)

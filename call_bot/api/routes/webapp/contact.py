@@ -17,7 +17,7 @@ from call_bot.errors import PhoneValidationError
 from call_bot.services.contact_form_service import PhoneUpdate
 from call_bot.services.protocols import ContactCreator
 from libs.telegram.protocols import PotentialTopicEnsurer
-from selection.errors import TopicCreationError
+from potential.errors import TopicCreationError
 
 logger = structlog.get_logger(__name__)
 

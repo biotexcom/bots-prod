@@ -294,7 +294,7 @@ libs/telegram/                   # Generic Telegram helpers (Phase S1b)
   filters.py                     # TopicFilter(reader) — generic thread-id filter
   edit_message.py                # edit_message() — edit-only update + topic-dead session.clear_thread_id
 libs/common/time.py              # BUSINESS_TZ=Asia/Tashkent + business_today() (Phase S1b)
-selection/                       # Selection pipeline — "⭐ Потенциальные" topic workflow (Phase S1b+)
+potential/                       # Potential pipeline — "⭐ Потенциальные" topic workflow (Phase S1b+)
   __init__.py
   errors.py                      # SelectionError, TopicCreationError, LLMApiError, EventNotFoundError
   common/constants.py            # PAGE_SIZE=10, TOPIC_TITLE_RU, TOPIC_ICON_EMOJI
@@ -306,13 +306,13 @@ selection/                       # Selection pipeline — "⭐ Потенциа�
   repositories/
     protocols.py                 # EventReader/Writer/BulkReader/BulkWriter + ContactSelectionReader (ISP)
     candidate_events_repo.py     # CandidateEventsRepository(Pool) — append, append_many, complete_and_schedule, get_for_contact, get_batch_for_contacts, get_counts_by_category (S1b zeros)
-    contact_selection_repo.py    # ContactSelectionRepository(Pool) — has_candidates_in_pipeline
+    contact_potential_repo.py    # ContactSelectionRepository(Pool) — has_candidates_in_pipeline
     redis_potential_session.py   # RedisPotentialSession (pot:session:{tid}, 30d TTL, pipelined HSET+EXPIRE) + PotentialUIState TypedDict
   services/topic_service.py      # PotentialTopicService (ensure/hide_if_empty/refresh_work_message) — stamina retry
   providers/
     potential_session.py         # APP: RedisPotentialSession
     candidate_events.py          # REQUEST: CandidateEventsRepository → Event{Reader,Writer,BulkReader,BulkWriter}
-    contact_selection.py         # REQUEST: ContactSelectionRepository → ContactSelectionReader
+    contact_potential.py         # REQUEST: ContactSelectionRepository → ContactSelectionReader
     topic_service.py             # REQUEST: PotentialTopicService → PotentialTopic{Ensurer,Hider,Refresher}
   features/
     __init__.py                  # auto_discover() → [potential_pipeline]
@@ -323,7 +323,7 @@ selection/                       # Selection pipeline — "⭐ Потенциа�
       templates/list.py          # EmptyListTemplates.no_candidates_yet() — Russian-only placeholder
 call_bot/services/call_topic_service.py  # CallTopicService — implements CallTopicEnsurer, thread_id in RedisTraineeSession
 call_bot/providers/call_topic_service.py # CallTopicServiceProvider (REQUEST)
-db/migrations/selection/001_init.sql     # candidate_events table + contacts.pipeline_added_at + indexes + backfill
+db/migrations/potential/001_init.sql     # candidate_events table + contacts.pipeline_added_at + indexes + backfill
 db/migrations/call_bot/003_applied_migrations_namespace.sql  # namespace column + composite PK
-tests/selection/                         # Mirror of selection/ — conftest.SelectionMockHolder + SelectionTestProvider
+tests/potential/                         # Mirror of potential/ — conftest.SelectionMockHolder + SelectionTestProvider
 ```

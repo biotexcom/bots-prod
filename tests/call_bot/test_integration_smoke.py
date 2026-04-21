@@ -32,7 +32,7 @@ from libs.models.enums import ManagerRole
 from libs.models.manager import Manager
 from libs.repositories.protocols import ManagerAuthChecker, ManagerRoleReader
 from libs.telegram.protocols import CallTopicEnsurer, PotentialTopicEnsurer
-from selection.repositories.protocols import ContactSelectionReader
+from potential.repositories.protocols import ContactPotentialReader
 from main import create_dp
 from tests.mock_server import MockTelegramBot
 
@@ -84,12 +84,12 @@ class MockHolder:
         self.session.get_batch.return_value = None
         self.session.get_last_contact_id.return_value = None
         self.session.get_msg_id.return_value = None
-        # Phase S1b: topic ensurers + selection reader
+        # Phase S1b: topic ensurers + potential reader
         self.call_topic = AsyncMock(spec=CallTopicEnsurer)
         self.call_topic.ensure_call_topic.return_value = 7777
         self.potential_topic = AsyncMock(spec=PotentialTopicEnsurer)
         self.potential_topic.ensure_potential_topic.return_value = 8888
-        self.contact_selection = AsyncMock(spec=ContactSelectionReader)
+        self.contact_selection = AsyncMock(spec=ContactPotentialReader)
         self.contact_selection.has_candidates_in_pipeline.return_value = False
         self.session.get_call_topic_thread_id.return_value = None
 
@@ -154,7 +154,7 @@ class _MockProvider(Provider):
         return self._holder.potential_topic
 
     @provide
-    def contact_selection(self) -> ContactSelectionReader:
+    def contact_selection(self) -> ContactPotentialReader:
         return self._holder.contact_selection
 
 

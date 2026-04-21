@@ -5,8 +5,8 @@ for methods they don't own. Each consumer depends only on the slice it needs:
 - call_bot disposition service needs PotentialTopicEnsurer.
 - webapp contact endpoint needs PotentialTopicEnsurer.
 - call_bot trainee /start needs CallTopicEnsurer + PotentialTopicEnsurer +
-  ContactSelectionReader.
-- selection /start needs PotentialTopicRefresher (+ PotentialTopicHider
+  ContactPotentialReader.
+- potential /start needs PotentialTopicRefresher (+ PotentialTopicHider
   when S6 wires final flows).
 
 Also exports `TopicApi` — a Protocol over the four Bot API wrapper coroutines

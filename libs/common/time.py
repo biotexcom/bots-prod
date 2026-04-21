@@ -1,6 +1,6 @@
 """Business-time helper — Asia/Tashkent is the operator timezone (UTC+5, no DST).
 
-Use `business_today()` instead of `date.today()` in selection code so hints
+Use `business_today()` instead of `date.today()` in potential code so hints
 and day counters are computed in the trainee's actual local day (not server UTC).
 """
 
@@ -11,5 +11,5 @@ BUSINESS_TZ = ZoneInfo("Asia/Tashkent")
 
 
 def business_today() -> date:
-    """Today in BUSINESS_TZ. Use this instead of `date.today()` in selection code."""
+    """Today in BUSINESS_TZ. Use this instead of `date.today()` in potential code."""
     return datetime.now(BUSINESS_TZ).date()

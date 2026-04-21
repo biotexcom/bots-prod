@@ -50,7 +50,7 @@ from libs.repositories.protocols import (
 )
 from libs.telegram.protocols import CallTopicEnsurer, PotentialTopicEnsurer
 from main import create_dp
-from selection.repositories.protocols import ContactSelectionReader
+from potential.repositories.protocols import ContactPotentialReader
 from tests.mock_server import MockTelegramBot
 
 DEFAULT_USER_ID = 123456789
@@ -108,12 +108,12 @@ class MockHolder:
         self._onboarding_step: int | None = None
         self.session.save_onboarding_step.side_effect = self._save_onboarding_step
         self.session.get_onboarding_step.side_effect = self._get_onboarding_step
-        # Phase S1b: topic ensurers + selection contact reader
+        # Phase S1b: topic ensurers + potential contact reader
         self.call_topic = AsyncMock(spec=CallTopicEnsurer)
         self.call_topic.ensure_call_topic.return_value = 7777
         self.potential_topic = AsyncMock(spec=PotentialTopicEnsurer)
         self.potential_topic.ensure_potential_topic.return_value = 8888
-        self.contact_selection = AsyncMock(spec=ContactSelectionReader)
+        self.contact_selection = AsyncMock(spec=ContactPotentialReader)
         self.contact_selection.has_candidates_in_pipeline.return_value = False
         self.session.get_call_topic_thread_id.return_value = None
         # Default card_fetcher returns CardData with tracked msg_id
@@ -230,7 +230,7 @@ class _MockProvider(Provider):
         return self._holder.potential_topic
 
     @provide
-    def contact_selection(self) -> ContactSelectionReader:
+    def contact_selection(self) -> ContactPotentialReader:
         return self._holder.contact_selection
 
 

@@ -23,12 +23,12 @@ from libs.repositories.protocols import (
     ManagerListReader,
     ManagerRoleReader,
 )
-from selection.providers import get_all_providers as get_selection_providers
+from potential.providers import get_all_providers as get_selection_providers
 
 
 def _all_providers() -> tuple:
     """Phase S1b: DispositionProvider + CallTopicServiceProvider now depend on
-    selection providers — include them in every container under test.
+    potential providers — include them in every container under test.
     """
     return (
         *get_libs_providers(),

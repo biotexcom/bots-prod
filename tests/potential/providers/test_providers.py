@@ -1,0 +1,85 @@
+"""Tests that potential providers resolve all expected protocols."""
+
+from __future__ import annotations
+
+from unittest.mock import AsyncMock
+
+import asyncpg
+import pytest
+from aiogram import Bot
+from dishka import Provider, Scope, make_async_container, provide
+from redis.asyncio import Redis
+
+from libs.telegram.protocols import (
+    PotentialTopicEnsurer,
+    PotentialTopicHider,
+    PotentialTopicRefresher,
+)
+from potential.providers import get_all_providers
+from potential.repositories.protocols import (
+    ContactPotentialReader,
+    EventBulkReader,
+    EventBulkWriter,
+    EventReader,
+    EventWriter,
+)
+from potential.repositories.redis_potential_session import RedisPotentialSession
+
+
+class _StubInfra(Provider):
+    """Minimal APP-scope provider to satisfy dependencies in tests."""
+
+    @provide(scope=Scope.APP)
+    def redis(self) -> Redis:
+        from fakeredis.aioredis import FakeRedis
+
+        return FakeRedis(decode_responses=True)
+
+    @provide(scope=Scope.APP)
+    def pool(self) -> asyncpg.Pool:
+        # CandidateEventsRepository / ContactPotentialRepository take `asyncpg.Pool`.
+        # We use AsyncMock typed as Pool — tests only verify DI wiring, not SQL execution.
+        return AsyncMock(spec=asyncpg.Pool)
+
+    @provide(scope=Scope.APP)
+    def bot(self) -> Bot:
+        return AsyncMock(spec=Bot)
+
+
+@pytest.fixture
+async def container():
+    c = make_async_container(_StubInfra(), *get_all_providers())
+    yield c
+    await c.close()
+
+
+async def test_potential_session_resolves_at_app_scope(container) -> None:
+    session = await container.get(RedisPotentialSession)
+    assert isinstance(session, RedisPotentialSession)
+
+
+async def test_event_protocols_resolve_at_request_scope(container) -> None:
+    async with container() as request:
+        assert isinstance(await request.get(EventReader), EventReader)
+        assert isinstance(await request.get(EventWriter), EventWriter)
+        assert isinstance(await request.get(EventBulkReader), EventBulkReader)
+        assert isinstance(await request.get(EventBulkWriter), EventBulkWriter)
+
+
+async def test_contact_potential_resolves(container) -> None:
+    async with container() as request:
+        reader = await request.get(ContactPotentialReader)
+        assert isinstance(reader, ContactPotentialReader)
+
+
+async def test_topic_protocols_resolve(container) -> None:
+    async with container() as request:
+        assert isinstance(
+            await request.get(PotentialTopicEnsurer), PotentialTopicEnsurer,
+        )
+        assert isinstance(
+            await request.get(PotentialTopicHider), PotentialTopicHider,
+        )
+        assert isinstance(
+            await request.get(PotentialTopicRefresher), PotentialTopicRefresher,
+        )

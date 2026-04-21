@@ -20,8 +20,8 @@ from call_bot.features.trainee.handlers.onboarding import send_onboarding
 from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.protocols import BatchFetcher
 from libs.telegram.protocols import CallTopicEnsurer, PotentialTopicEnsurer
-from selection.errors import TopicCreationError
-from selection.repositories.protocols import ContactSelectionReader
+from potential.errors import TopicCreationError
+from potential.repositories.protocols import ContactPotentialReader
 
 logger = structlog.get_logger(__name__)
 
@@ -38,7 +38,7 @@ def create_start_router() -> Router:
         batch_service: FromDishka[BatchFetcher],
         call_topic: FromDishka[CallTopicEnsurer],
         potential_topic: FromDishka[PotentialTopicEnsurer],
-        contact_reader: FromDishka[ContactSelectionReader],
+        contact_reader: FromDishka[ContactPotentialReader],
     ) -> None:
         assert message.from_user is not None
         assert message.bot is not None

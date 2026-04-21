@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from call_bot.services.disposition_service import DispositionService
-from selection.errors import TopicCreationError
+from potential.errors import TopicCreationError
 
 
 @pytest.fixture

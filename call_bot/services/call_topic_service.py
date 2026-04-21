@@ -16,7 +16,7 @@ from call_bot.repositories.redis_session import RedisTraineeSession
 from libs.i18n import _t
 from libs.telegram import topics as topic_api
 from libs.telegram.protocols import TopicApi
-from selection.errors import TopicCreationError
+from potential.errors import TopicCreationError
 
 logger = structlog.get_logger(__name__)
 

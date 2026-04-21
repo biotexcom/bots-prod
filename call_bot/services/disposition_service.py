@@ -11,7 +11,7 @@ from call_bot.models.enums import (
 )
 from call_bot.repositories.protocols import ContactDispositionWriter
 from libs.telegram.protocols import PotentialTopicEnsurer
-from selection.errors import TopicCreationError
+from potential.errors import TopicCreationError
 
 logger = structlog.get_logger(__name__)
 

@@ -11,7 +11,7 @@ from fakeredis.aioredis import FakeRedis
 
 from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.call_topic_service import CallTopicService
-from selection.errors import TopicCreationError
+from potential.errors import TopicCreationError
 
 
 @pytest.fixture(autouse=True)
