@@ -1,4 +1,4 @@
-"""TraineeCardService -- parallel contact + phones + events fetch, then compute state."""
+"""TraineeCardService -- parallel contact+phones+events, then compute state."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ logger = structlog.get_logger(__name__)
 
 
 class TraineeCardService:
-    __slots__ = ("_contacts", "_phones", "_events")
+    __slots__ = ("_contacts", "_events", "_phones")
 
     def __init__(
         self,

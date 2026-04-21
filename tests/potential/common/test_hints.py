@@ -1,6 +1,7 @@
 """compute_hint -- picks the first matching predicate; returns formatted template."""
 
-from hypothesis import given, strategies as st
+from hypothesis import given
+from hypothesis import strategies as st
 
 from potential.common.hints import HintRule, compute_hint
 

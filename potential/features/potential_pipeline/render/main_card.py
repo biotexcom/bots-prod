@@ -96,7 +96,10 @@ def build_main_card_keyboard(
         rows = [
             _row(
                 edit_btn,
-                _btn(MainCardTemplates.btn_return_to_queue(), CardAction.RETURN_TO_QUEUE),
+                _btn(
+                    MainCardTemplates.btn_return_to_queue(),
+                    CardAction.RETURN_TO_QUEUE,
+                ),
             ),
             _row(_btn(MainCardTemplates.btn_history(), CardAction.HISTORY)),
             _row(_btn(MainCardTemplates.btn_back_to_list(), CardAction.BACK_TO_LIST)),
@@ -117,7 +120,10 @@ def build_main_card_keyboard(
                 edit_btn,
             ),
             _row(
-                _btn(MainCardTemplates.btn_return_to_queue(), CardAction.RETURN_TO_QUEUE),
+                _btn(
+                    MainCardTemplates.btn_return_to_queue(),
+                    CardAction.RETURN_TO_QUEUE,
+                ),
                 _btn(MainCardTemplates.btn_archive(), CardAction.ARCHIVE),
             ),
         ]

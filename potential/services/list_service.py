@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import math
+from datetime import date
 
 import structlog
 
@@ -33,7 +34,7 @@ logger = structlog.get_logger(__name__)
 
 
 class ListPageService:
-    __slots__ = ("_reader", "_events")
+    __slots__ = ("_events", "_reader")
 
     def __init__(
         self,
@@ -112,7 +113,7 @@ class ListPageService:
         contact: ContactRow,
         events: list[CandidateEvent],
         *,
-        now,  # type: ignore[no-untyped-def]  -- date
+        now: date,
     ) -> CandidateRow:
         track_a = compute_track_a(events, now=now)
         track_b = compute_track_b(events, now=now)

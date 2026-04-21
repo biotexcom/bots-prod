@@ -68,7 +68,7 @@ async def test_ui_state_with_opened_contact_id(
 
 async def test_ttl_is_30_days(session: RedisPotentialSession) -> None:
     await session.save_thread_id(42, 1001)
-    redis = session._redis  # noqa: SLF001 — test-only introspection
+    redis = session._redis
     ttl = await redis.ttl("pot:session:42")
     assert 29 * 86400 < ttl <= 30 * 86400
 

@@ -36,7 +36,7 @@ class ContactPotentialRepository:
         self,
         telegram_id: int,
         *,
-        filter_: FilterCategory | None,  # noqa: ARG002 -- S7 wires predicates
+        filter_: FilterCategory | None,
         offset: int,
         limit: int,
     ) -> list[ContactRow]:
@@ -70,7 +70,7 @@ class ContactPotentialRepository:
 
     async def get_filter_counts(
         self,
-        telegram_id: int,  # noqa: ARG002 -- S7 wires COUNT FILTER
+        telegram_id: int,
     ) -> dict[FilterCategory, int]:
         """S2 stub: zero per category. S7 implements with COUNT(*) FILTER."""
         return dict.fromkeys(FilterCategory, 0)

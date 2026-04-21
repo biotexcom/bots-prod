@@ -9,7 +9,7 @@ if TYPE_CHECKING:
 
 
 def popup_if(
-    callback_answer: "CallbackAnswer",
+    callback_answer: CallbackAnswer,
     *,
     condition: bool,
     text: str,

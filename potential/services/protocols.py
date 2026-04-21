@@ -16,9 +16,9 @@ class ListPageFetcher(Protocol):
         self,
         telegram_id: int,
         *,
-        filter_: "FilterCategory | None",
+        filter_: FilterCategory | None,
         page: int,
-    ) -> "ListPageData": ...
+    ) -> ListPageData: ...
 
 
 @runtime_checkable
@@ -27,4 +27,4 @@ class CardFetcher(Protocol):
         self,
         contact_id: int,
         telegram_id: int,
-    ) -> "PotentialCardData": ...
+    ) -> PotentialCardData: ...

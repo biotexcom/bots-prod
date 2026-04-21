@@ -38,8 +38,8 @@ class _StubInfra(Provider):
 
     @provide(scope=Scope.APP)
     def pool(self) -> asyncpg.Pool:
-        # CandidateEventsRepository / ContactPotentialRepository take `asyncpg.Pool`.
-        # We use AsyncMock typed as Pool — tests only verify DI wiring, not SQL execution.
+        # Repos take `asyncpg.Pool`; AsyncMock suffices for DI wiring tests
+        # (no SQL is executed here).
         return AsyncMock(spec=asyncpg.Pool)
 
     @provide(scope=Scope.APP)

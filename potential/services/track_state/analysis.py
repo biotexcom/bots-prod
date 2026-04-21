@@ -15,6 +15,6 @@ from potential.models.track_state import AnalysisTrackState
 def compute_track_b(
     events: list[CandidateEvent],
     *,
-    now: date,  # noqa: ARG001 -- S5 uses this for overdue computation
+    now: date,
 ) -> AnalysisTrackState:
     return AnalysisTrackState(kind=TrackStateKind.EMPTY)

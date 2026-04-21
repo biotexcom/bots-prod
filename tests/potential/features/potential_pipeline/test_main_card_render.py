@@ -1,4 +1,4 @@
-"""render_main_card -- builds text + 8-button keyboard; modes 2-5 fall back to banner."""
+"""render_main_card -- text + 8-button keyboard; modes 2-5 -> banner."""
 
 from datetime import date, datetime
 

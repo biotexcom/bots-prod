@@ -1,6 +1,5 @@
 """List view render -- keyboard structure + empty path."""
 
-from datetime import datetime
 
 import pytest
 
@@ -25,11 +24,11 @@ def _reset_lang():
     _lang_var.reset(token)
 
 
-EMPTY_TRACKS = dict(
-    track_a=PeriodTrackState(kind=TrackStateKind.EMPTY),
-    track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
-    track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
-)
+EMPTY_TRACKS = {
+    "track_a": PeriodTrackState(kind=TrackStateKind.EMPTY),
+    "track_b": AnalysisTrackState(kind=TrackStateKind.EMPTY),
+    "track_c": OtherTrackState(kind=TrackStateKind.EMPTY),
+}
 
 
 def _row(i: int) -> CandidateRow:
@@ -43,10 +42,14 @@ def _row(i: int) -> CandidateRow:
 
 
 def _pd(rows: tuple[CandidateRow, ...], **kw) -> ListPageData:
-    kwargs: dict = dict(
-        rows=rows, page=1, total_pages=1, total=len(rows),
-        filter=None, counts={},
-    )
+    kwargs: dict = {
+        "rows": rows,
+        "page": 1,
+        "total_pages": 1,
+        "total": len(rows),
+        "filter": None,
+        "counts": {},
+    }
     kwargs.update(kw)
     return ListPageData(**kwargs)
 

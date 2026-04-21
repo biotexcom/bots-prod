@@ -11,7 +11,12 @@ from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import CallbackQuery, User
 from fakeredis.aioredis import FakeRedis
 
-from potential.features.potential_pipeline.callbacks import CardAction, PotCard, PotFilter, FilterCategory
+from potential.features.potential_pipeline.callbacks import (
+    CardAction,
+    FilterCategory,
+    PotCard,
+    PotFilter,
+)
 from potential.features.potential_pipeline.handlers.card import (
     handle_pot_card_action,
     handle_pot_filter_stub,

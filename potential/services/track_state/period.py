@@ -15,6 +15,6 @@ from potential.models.track_state import PeriodTrackState
 def compute_track_a(
     events: list[CandidateEvent],
     *,
-    now: date,  # noqa: ARG001 -- S4 uses this for overdue computation
+    now: date,
 ) -> PeriodTrackState:
     return PeriodTrackState(kind=TrackStateKind.EMPTY)
