@@ -1,17 +1,12 @@
-"""Selection providers — auto-discovered by main.py."""
+"""Selection provider auto-discovery — mirrors call_bot/providers pattern."""
+
+from pathlib import Path
 
 from dishka import Provider
 
-from selection.providers.candidate_events import CandidateEventsProvider
-from selection.providers.contact_selection import ContactSelectionProvider
-from selection.providers.potential_session import PotentialSessionProvider
-from selection.providers.topic_service import TopicServiceProvider
+from libs.common.discovery import discover_providers
 
 
-def get_all_providers() -> tuple[Provider, ...]:
-    return (
-        PotentialSessionProvider(),
-        CandidateEventsProvider(),
-        ContactSelectionProvider(),
-        TopicServiceProvider(),
-    )
+def get_all_providers() -> list[Provider]:
+    """Auto-discover Provider subclasses from all modules in this package."""
+    return discover_providers(str(Path(__file__).parent), __package__)
