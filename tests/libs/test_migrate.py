@@ -90,3 +90,30 @@ class TestRunMigrations:
                 table,
             )
             assert exists is True, f"Table call_bot.{table} missing"
+
+    async def test_applied_migrations_has_namespace_column(
+        self,
+        test_pool: asyncpg.Pool,
+    ) -> None:
+        """Migration 003 adds namespace column with composite PK."""
+        await run_migrations(test_pool)
+
+        has_namespace = await test_pool.fetchval(
+            """
+            SELECT EXISTS (
+                SELECT 1 FROM information_schema.columns
+                WHERE table_schema = 'call_bot'
+                  AND table_name = 'applied_migrations'
+                  AND column_name = 'namespace'
+                  AND is_nullable = 'NO'
+            )
+            """
+        )
+        assert has_namespace is True
+
+        row = await test_pool.fetchrow(
+            "SELECT namespace FROM call_bot.applied_migrations "
+            "WHERE filename = '001_init.sql'"
+        )
+        assert row is not None
+        assert row["namespace"] == "call_bot"
