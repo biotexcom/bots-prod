@@ -1,4 +1,74 @@
 
+## Phase S1b: Selection Foundation (2026-04-21)
+**Date:** 2026-04-21
+**Goal:** Stand up `selection/` package skeleton so trainees with `wants_program/thinking/manually_added` contacts see an empty "⭐ Потенциальные" topic and list after `/start`. No tracks, no LLM, no filters — foundation for S2-S7.
+**Plan:** `docs/plans/2026-04-21-phase-s1b-selection-foundation.md` (22 tasks)
+### Created packages
+- `selection/` — top-level package alongside `call_bot/` and `visa_bot/`. Subpackages: `common/`, `models/`, `repositories/`, `services/`, `providers/`, `features/potential_pipeline/`. 4 providers auto-discovered via `get_all_providers()`
+- `libs/telegram/` — generic Bot API helpers: `topics.py` (create/hide/unhide/delete via Bot API 9.4+), `protocols.py` (ISP-split CallTopicEnsurer / PotentialTopicEnsurer / PotentialTopicHider / PotentialTopicRefresher / TopicApi), `filters.py` (TopicFilter), `edit_message.py` (extracted from call_bot with topic-dead recovery)
+- `libs/common/time.py` — `BUSINESS_TZ = Asia/Tashkent`, `business_today()`
+### Created migrations
+- `db/migrations/call_bot/003_applied_migrations_namespace.sql` — adds `namespace` column + composite PK `(namespace, filename)` to `applied_migrations`
+- `db/migrations/selection/001_init.sql` — `candidate_events` table (event store, `bigint GENERATED ALWAYS AS IDENTITY`, JSONB payload, timestamptz), `contacts.pipeline_added_at` column, 3 indexes, one-shot idempotent data-migration backfill for existing `wants_program/thinking/manually_added` contacts
+### Created files (selection)
+| File | Purpose |
+|------|---------|
+| `selection/errors.py` | `SelectionError`, `TopicCreationError` (InfraError), `LLMApiError`, `EventNotFoundError` |
+| `selection/common/constants.py` | `PAGE_SIZE=10`, `TOPIC_TITLE_RU="⭐ Потенциальные"` |
+| `selection/models/enums.py` | `EventType`, `TrackKind`, `TrackStateKind`, `FilterCategory`, `FinalStatus`, `CardMode`, `ReasonCode` — value stability documented (PM-1) |
+| `selection/models/candidate_event.py` | `CandidateEvent` Pydantic frozen model |
+| `selection/models/track_state.py` | `PeriodTrackState/AnalysisTrackState/OtherTrackState` — empty-only stubs for S1b, S4-S6 extend |
+| `selection/models/list_page.py` | `CandidateRow`, `ListPageData` — populated by S2+ |
+| `selection/repositories/protocols.py` | ISP protocols: `EventReader/Writer/BulkReader/BulkWriter`, `ContactSelectionReader` |
+| `selection/repositories/candidate_events_repo.py` | `append`, `append_many` (atomic txn), `complete_and_schedule`, `get_for_contact`, `get_batch_for_contacts` (ANY(bigint[])), `get_counts_by_category` (S1b returns zeros) |
+| `selection/repositories/contact_selection_repo.py` | `has_candidates_in_pipeline` — status IN ('hot','warm') + pipeline_added_at NOT NULL |
+| `selection/repositories/redis_potential_session.py` | Hash `pot:session:{tid}` with 30d TTL, pipelined HSET+EXPIRE, `PotentialUIState` TypedDict |
+| `selection/services/topic_service.py` | `PotentialTopicService.ensure_potential_topic / hide_potential_if_empty / refresh_potential_work_message` — stamina retry on TelegramRetryAfter/ServerError/NetworkError/BadRequest |
+| `selection/providers/{potential_session,candidate_events,contact_selection,topic_service}.py` | 4 Dishka providers auto-discovered |
+| `selection/features/potential_pipeline/handlers/start.py` | `/start` handler — refresh_work_message + save_thread_id + render_empty_list |
+| `selection/features/potential_pipeline/render/empty_list.py` | Send Russian placeholder into topic thread, cache msg_id |
+| `selection/features/potential_pipeline/templates/list.py` | `EmptyListTemplates.no_candidates_yet()` |
+### Created files (call_bot)
+| File | Purpose |
+|------|---------|
+| `call_bot/services/call_topic_service.py` | `CallTopicService` implements `CallTopicEnsurer` — stores thread_id in `RedisTraineeSession` |
+| `call_bot/providers/call_topic_service.py` | `CallTopicServiceProvider` (REQUEST) |
+### Modified files
+| File | What changed |
+|------|-------------|
+| `db/migrate.py` | `MIGRATION_NAMESPACES` dict, detects pre-003 state to handle namespace column transition mid-migration |
+| `main.py` | `events_isolation=storage.create_isolation()` on `Dispatcher` (MemoryStorage fallback via `getattr`), selection providers splatted, selection routers included after visa_bot |
+| `call_bot/providers/storage.py` | `state_ttl=timedelta(days=7)`, `data_ttl=timedelta(days=7)` |
+| `call_bot/repositories/redis_session.py` | Added `save_call_topic_thread_id` / `get_call_topic_thread_id` |
+| `call_bot/services/disposition_service.py` | Module-level `_PIPELINE_DISPOSITIONS: frozenset` (perf), `potential_topic: PotentialTopicEnsurer` dep, `ensure_potential_topic` after `wants_program/thinking/manually_added` (TopicCreationError swallowed with warning) |
+| `call_bot/providers/disposition.py` | Wires `PotentialTopicEnsurer` dep |
+| `call_bot/features/trainee/handlers/start.py` | 5 DI deps (exactly at §2 cap). Flow: delete → reconcile → reset_keep_cursor → ensure_call_topic → send_onboarding(thread_id=...) → if has_candidates → ensure_potential_topic |
+| `call_bot/features/trainee/handlers/onboarding.py` | `send_onboarding` gains `thread_id` kwarg — when set uses `bot.send_message(message_thread_id=...)` explicitly |
+| `call_bot/features/trainee/render_card.py` | `_edit_message` now delegates to `libs.telegram.edit_message.edit_message` |
+| `call_bot/api/routes/webapp/contact.py` | POST schedules fire-and-forget `ensure_potential_topic` task with strong-ref set + done callback |
+### Test Results
+- 1439 tests pass, 0 failures (call_bot + libs + selection suite)
+- New tests: 47+ across models, repos, services, providers, features, scenarios. Property-based hypothesis test for RedisPotentialSession round-trip (PM-6 guard)
+- All S1b files pass `ruff check --strict` (line-length 88)
+- All S1b files pass `mypy --strict` (pre-existing errors in call_bot/repositories/redis_session.py not in scope)
+### Key Decisions
+- **ISP-split TopicManager protocols** (not one fat interface) — consumers import only the slice they need, no LSP trap via NotImplementedError
+- **IDENTITY over bigserial** — `candidate_events.id bigint GENERATED ALWAYS AS IDENTITY` (postgres-patterns §4 — modern SQL, no sequence ownership confusion)
+- **xdist_group="call_bot_db"** for selection DB tests — shares schema with call_bot, runs in same worker
+- **TopicFilter deferred to S2+** — wiring requires container access in `setup()`, which needs feature-discovery chain update
+- **hide_topic uses closeForumTopic** — Telegram Bot API has no true "hide" for regular topics
+- **fire-and-forget topic ensure in webapp** — endpoint returns fast, topic errors logged not raised
+- **Data migration idempotent** — `NOT EXISTS` + `IS NULL` guards allow safe re-runs
+### Pre-mortem hardening applied
+- PM-1: enum values stable, renaming requires data migration (documented on EventType, FilterCategory)
+- PM-6: hypothesis round-trip test guards PotentialUIState TypedDict drift
+### Deferred to later phases
+- **TopicFilter** wiring (S2+) — needs container access in `setup()`
+- **Real `get_counts_by_category`** (S7) — currently returns zeros
+- **Track state real logic** (S4-S6) — currently empty-only stubs
+- **List rendering, main card, LLM flows** (S2-S7)
+- **Manual smoke test** (Task 22) — requires live Telegram + deployment, documented as pre-merge gate
+
 ## Phase 85: Sheets Daily BasicFilter by Date (79fbe00)
 **Date:** 2026-04-15
 **Goal:** Replace FilterView with BasicFilter for auto-filtering Результаты sheet by today's date. FilterView required manual selection; BasicFilter applies automatically when spreadsheet is opened.
