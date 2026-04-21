@@ -144,3 +144,23 @@ class TestTtl:
         await session.save_msg_id(TELEGRAM_ID, 123)
         ttl = await redis.ttl(f"call:session:{TELEGRAM_ID}")
         assert ttl == -1
+
+
+class TestCallTopicThreadId:
+    async def test_round_trip(self, session: RedisTraineeSession) -> None:
+        await session.save_call_topic_thread_id(TELEGRAM_ID, 999)
+        assert await session.get_call_topic_thread_id(TELEGRAM_ID) == 999
+
+    async def test_missing_returns_none(
+        self, session: RedisTraineeSession,
+    ) -> None:
+        assert await session.get_call_topic_thread_id(TELEGRAM_ID) is None
+
+    async def test_survives_reset_keep_cursor(
+        self, session: RedisTraineeSession,
+    ) -> None:
+        """Thread ID should not be wiped by mid-flow /start reset."""
+        await session.save_call_topic_thread_id(TELEGRAM_ID, 999)
+        await session.save_batch(TELEGRAM_ID, [1], last_contact_id=1)
+        await session.reset_keep_cursor(TELEGRAM_ID)
+        assert await session.get_call_topic_thread_id(TELEGRAM_ID) == 999
