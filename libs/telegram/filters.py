@@ -35,7 +35,9 @@ class TopicFilter(BaseFilter):
 
 def _extract_thread_id(event: Message | CallbackQuery) -> int | None:
     if isinstance(event, CallbackQuery):
-        if event.message is None:
+        msg = event.message
+        if msg is None or not isinstance(msg, Message):
+            # None or InaccessibleMessage — no thread info available.
             return None
-        return event.message.message_thread_id
+        return msg.message_thread_id
     return event.message_thread_id

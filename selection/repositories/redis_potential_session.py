@@ -53,21 +53,21 @@ class RedisPotentialSession:
         await self._set_field(tid, "thread_id", str(thread_id))
 
     async def get_thread_id(self, tid: int) -> int | None:
-        raw = await self._redis.hget(_key(tid), "thread_id")
+        raw: str | None = await self._redis.hget(_key(tid), "thread_id")  # type: ignore[misc]
         return int(raw) if raw is not None else None
 
     async def clear_thread_id(self, tid: int) -> None:
-        await self._redis.hdel(_key(tid), "thread_id", "msg_id")
+        await self._redis.hdel(_key(tid), "thread_id", "msg_id")  # type: ignore[misc]
 
     async def save_msg_id(self, tid: int, msg_id: int) -> None:
         await self._set_field(tid, "msg_id", str(msg_id))
 
     async def get_msg_id(self, tid: int) -> int | None:
-        raw = await self._redis.hget(_key(tid), "msg_id")
+        raw: str | None = await self._redis.hget(_key(tid), "msg_id")  # type: ignore[misc]
         return int(raw) if raw is not None else None
 
     async def clear_msg_id(self, tid: int) -> None:
-        await self._redis.hdel(_key(tid), "msg_id")
+        await self._redis.hdel(_key(tid), "msg_id")  # type: ignore[misc]
 
     async def save_ui_state(
         self,
@@ -92,7 +92,7 @@ class RedisPotentialSession:
     async def get_ui_state(self, tid: int) -> PotentialUIState:
         # Redis Hash stores strings; empty string means "unset" (see save_ui_state).
         # `.get(...) or None` — "missing or empty → None" (python-idioms §7).
-        raw = await self._redis.hgetall(_key(tid))
+        raw: dict[str, str] = await self._redis.hgetall(_key(tid))  # type: ignore[misc]
         opened = raw.get("opened_contact_id") or None
         return PotentialUIState(
             page=int(raw.get("page") or 0),

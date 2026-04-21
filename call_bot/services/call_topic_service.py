@@ -46,7 +46,7 @@ class CallTopicService:
         *,
         bot: Bot,
         trainee_session: RedisTraineeSession,
-        topics: TopicApi = topic_api,  # type: ignore[assignment]
+        topics: TopicApi = topic_api,
     ) -> None:
         self._bot = bot
         self._session = trainee_session

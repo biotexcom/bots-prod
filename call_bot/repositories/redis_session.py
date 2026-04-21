@@ -134,7 +134,7 @@ class RedisTraineeSession:
         Persists in the same hash as batch/msg_id fields. Used by the trainee
         router's TopicFilter so handlers fire only inside that thread.
         """
-        await self._redis.hset(
+        await self._redis.hset(  # type: ignore[misc]
             self._key(telegram_id), "call_topic_thread_id", str(thread_id),
         )
         logger.debug(

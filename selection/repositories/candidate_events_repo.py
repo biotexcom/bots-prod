@@ -43,14 +43,15 @@ class CandidateEventsRepository:
             created_by,
         )
         assert row is not None
+        event_id: int = row["id"]
         logger.info(
             "event_appended",
             event_type=event_type.value,
-            event_id=row["id"],
+            event_id=event_id,
             contact_id=contact_id,
             created_by=created_by,
         )
-        return row["id"]
+        return event_id
 
     async def append_many(
         self,
