@@ -2178,9 +2178,10 @@ DI: добавить `TopicManager(Protocol)` в `DispositionService.__init__`.
 
 1. ✅ Архитектурная спека записана и согласована пункт за пунктом
 2. ✅ **Phase S1b — DONE (2026-04-21).** План: `docs/plans/2026-04-21-phase-s1b-potential-foundation.md`. Реализовано: `potential/` package (models, repositories, services, providers, features), `libs/telegram/` (topics/protocols/filters/edit_message), `libs/common/time.py`, миграции `db/migrations/potential/001_init.sql` + `db/migrations/call_bot/003_applied_migrations_namespace.sql`, `CallTopicService` в call_bot, интеграция disposition + webapp contact + trainee /start. 1439 тестов проходят.
-3. 🔜 Исследовать LLM для узбекского (web search по состоянию на 2026)
-4. 🔜 Phase S2 — main card Режим 1 + list + pagination
-5. Далее по фазам: трек А → трек Б → трек C → финалы → история → фильтры и пагинация → LLM интеграция → topic lifecycle
+3. ✅ **Phase S2 — DONE (2026-04-21).** План: `docs/plans/2026-04-21-phase-s2-main-card-list.md`. Реализовано: расширен `TrackStateKind` на состояния S4-S6; пакет `potential/services/track_state/` (compute_track_a/b/c — пустые стабы, compute_finality + compute_card_mode полностью); `ListPageService.fetch_page` с 3-параллельным `TaskGroup` (page rows + counts + count_active); `TraineeCardService.fetch_card`; рендер списка (10 строк + 5 кнопок пагинации + кнопка фильтра) + рендер main card Режим 1 (+ баннеры Режимов 3/4/5); 5 `CallbackData` классов (≤21 байт каждый) + `CardSG.viewing` FSM; помощники `libs/telegram/colored_button.styled_button`, `potential/common/popup.popup_if`, `potential/common/hints.HintRule/compute_hint`. Handlers: `PotListPage`, `PotListOpen` (с `except* ContactNotFoundError`), `PotCard` (back_to_list + 7 popup-стабов), `PotFilter` (popup-стаб); обновлён /start (рендерит реальный список, если есть кандидатки). E2E scenario test пройден. 1548 тестов проходят.
+4. 🔜 Исследовать LLM для узбекского (web search по состоянию на 2026)
+5. 🔜 Phase S3 — LLM infrastructure + 3 FSM конструктора
+6. Далее по фазам: трек А → трек Б → трек C → финалы → история → фильтры и пагинация → LLM интеграция → topic lifecycle
 
 ---
 

@@ -293,37 +293,66 @@ libs/telegram/                   # Generic Telegram helpers (Phase S1b)
   protocols.py                   # ISP: CallTopicEnsurer, PotentialTopicEnsurer, PotentialTopicHider, PotentialTopicRefresher, TopicApi
   filters.py                     # TopicFilter(reader) — generic thread-id filter
   edit_message.py                # edit_message() — edit-only update + topic-dead session.clear_thread_id
+  colored_button.py              # styled_button() — Bot API 9.4+ colored button wrapper (Phase S2)
 libs/common/time.py              # BUSINESS_TZ=Asia/Tashkent + business_today() (Phase S1b)
 potential/                       # Potential pipeline — "⭐ Потенциальные" topic workflow (Phase S1b+)
   __init__.py
   errors.py                      # SelectionError, TopicCreationError, LLMApiError, EventNotFoundError
-  common/constants.py            # PAGE_SIZE=10, TOPIC_TITLE_RU, TOPIC_ICON_EMOJI
+  common/
+    constants.py                 # PAGE_SIZE=10, TOPIC_TITLE_RU, TOPIC_ICON_EMOJI
+    popup.py                     # popup_if() — guard for disabled-button handlers (Phase S2)
+    hints.py                     # HintRule + HintTable + compute_hint() — data-driven dynamic hints (Phase S2)
   models/
     enums.py                     # EventType, TrackKind, TrackStateKind, FilterCategory, FinalStatus, CardMode, ReasonCode
     candidate_event.py           # CandidateEvent (Pydantic, frozen)
     track_state.py               # PeriodTrackState / AnalysisTrackState / OtherTrackState (empty stubs until S4-S6)
-    list_page.py                 # CandidateRow + ListPageData (filled by S2+)
+    list_page.py                 # ContactRow + CandidateRow + ListPageData (Phase S2)
+    card_data.py                 # PotentialCardData — TraineeCardService result (Phase S2)
   repositories/
-    protocols.py                 # EventReader/Writer/BulkReader/BulkWriter + ContactSelectionReader (ISP)
+    protocols.py                 # EventReader/Writer/BulkReader/BulkWriter + ContactPotentialReader (ISP)
     candidate_events_repo.py     # CandidateEventsRepository(Pool) — append, append_many, complete_and_schedule, get_for_contact, get_batch_for_contacts, get_counts_by_category (S1b zeros)
-    contact_potential_repo.py    # ContactSelectionRepository(Pool) — has_candidates_in_pipeline
+    contact_potential_repo.py    # ContactPotentialRepository(Pool) — has_candidates_in_pipeline, get_page, count_active, get_filter_counts (S2)
     redis_potential_session.py   # RedisPotentialSession (pot:session:{tid}, 30d TTL, pipelined HSET+EXPIRE) + PotentialUIState TypedDict
-  services/topic_service.py      # PotentialTopicService (ensure/hide_if_empty/refresh_work_message) — stamina retry
+  services/
+    protocols.py                 # ListPageFetcher, CardFetcher service Protocols (Phase S2)
+    topic_service.py             # PotentialTopicService (ensure/hide_if_empty/refresh_work_message) — stamina retry
+    list_service.py              # ListPageService.fetch_page — 3-parallel TaskGroup + batch events fetch (Phase S2)
+    card_service.py              # TraineeCardService.fetch_card — 3-parallel TaskGroup (Phase S2)
+    track_state/
+      __init__.py                # Re-exports compute_* + FinalState (Phase S2)
+      period.py                  # compute_track_a (S2 empty stub, S4 extends)
+      analysis.py                # compute_track_b (S2 empty stub, S5 extends)
+      other.py                   # compute_track_c (S2 empty stub, S6 extends)
+      finality.py                # FinalState + compute_finality (Phase S2 — final)
+      card_mode.py               # compute_card_mode (Phase S2 — final)
   providers/
     potential_session.py         # APP: RedisPotentialSession
     candidate_events.py          # REQUEST: CandidateEventsRepository → Event{Reader,Writer,BulkReader,BulkWriter}
-    contact_potential.py         # REQUEST: ContactSelectionRepository → ContactSelectionReader
+    contact_potential.py         # REQUEST: ContactPotentialRepository → ContactPotentialReader
     topic_service.py             # REQUEST: PotentialTopicService → PotentialTopic{Ensurer,Hider,Refresher}
+    list_service.py              # REQUEST: ListPageService → ListPageFetcher (Phase S2)
+    card_service.py              # REQUEST: TraineeCardService → CardFetcher (Phase S2)
   features/
     __init__.py                  # auto_discover() → [potential_pipeline]
     potential_pipeline/
-      __init__.py                # setup() → Router (no TopicFilter yet — S2+)
-      handlers/start.py          # /start — refresh_work_message + save_thread_id + render_empty_list
-      render/empty_list.py       # render_empty_list(bot, tid, thread_id, session)
-      templates/list.py          # EmptyListTemplates.no_candidates_yet() — Russian-only placeholder
+      __init__.py                # setup() → Router (no TopicFilter yet — wiring deferred)
+      callbacks.py               # 5 narrow CallbackData classes (Phase S2): PotListPage/Open, PotFilter, PotCard, PotFlow + StrEnums
+      states.py                  # CardSG.viewing FSM state (Phase S2)
+      handlers/
+        start.py                 # /start — empty-list OR real-list render depending on has_pipeline
+        list.py                  # PotListPage + PotListOpen handlers (module-level helpers + router wiring)
+        card.py                  # PotCard (BACK_TO_LIST + 7 popup stubs) + PotFilter stub
+      render/
+        empty_list.py            # render_empty_list(bot, tid, thread_id, session) — S1b placeholder
+        list_view.py             # build_list_text/keyboard + fire_and_forget_list_render (Phase S2)
+        main_card.py             # build_main_card_text/keyboard + fire_and_forget_card_render (Phase S2)
+        formatting.py            # format_candidate_state_lines + format_card_header (Phase S2)
+      templates/
+        list.py                  # ListTemplates (+ EmptyListTemplates alias) — bilingual ru/uz
+        main_card.py             # MainCardTemplates — 8 button labels, 3 mode banners, 2 popups (Phase S2)
 call_bot/services/call_topic_service.py  # CallTopicService — implements CallTopicEnsurer, thread_id in RedisTraineeSession
 call_bot/providers/call_topic_service.py # CallTopicServiceProvider (REQUEST)
 db/migrations/potential/001_init.sql     # candidate_events table + contacts.pipeline_added_at + indexes + backfill
 db/migrations/call_bot/003_applied_migrations_namespace.sql  # namespace column + composite PK
-tests/potential/                         # Mirror of potential/ — conftest.SelectionMockHolder + SelectionTestProvider
+tests/potential/                         # Mirror of potential/ — conftest.PotentialMockHolder + PotentialTestProvider
 ```

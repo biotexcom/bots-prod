@@ -88,27 +88,6 @@ New pipeline package `potential/` alongside `call_bot/` and `visa_bot/`. Full ar
 
 **Bilingual UI rule (MANDATORY — all potential phases S1b-S7):** every UI-text the trainee sees — topic titles, message bodies, button labels, placeholders, popups, hints, auto-criteria suggestions — MUST go through `libs.i18n._t(ru, uz)`. The language is picked from `_lang_var` ContextVar (set by `LangMiddleware` from `event.from_user.language_code`, default `ru`). Hardcoded Russian strings in `potential/` are forbidden except: persisted values (event_type, reason_code, FilterCategory — stability rule PM-1), log event names (snake_case), exception messages, code comments/docstrings. Existing enum values (City, BloodType) use the `_city_display()`/`_blood_type_display()` helpers in `libs/i18n.py`. Every templates file MUST have at least one test that asserts the UZ branch via `_lang_var.set("uz")`. See `docs/potential/architecture.md §0` for full details.
 
-#### Phase S2: Main card Режим 1 + list + pagination
-**Context:** Trainee sees the list of her candidates with real data. Tracks display as "empty" for now (no flows implemented yet). Card opens with 8 buttons visible but most disabled via `popup_if`. All 3 compute functions and card mode dispatcher work.
-**Bilingual UI (MANDATORY):** all list headers, row labels, card top-block labels, mode banners (Режим 1/2/3/4/5 titles), button texts, popup messages — via `_t(ru, uz)`. Every templates file gets a UZ-branch test.
-1. **`compute_track_a/b/c` — empty-only implementations** — return `TrackState(kind="empty")` always. Real state logic lands in S4/S5/S6.
-2. **`compute_finality` + `compute_card_mode`** — full (per §5.2a/b). Modes NORMAL + IN_PROGRAM active; OTHER_ACTIVE/REJECTED/NOT_JOINED return placeholder rendering until S5/S6.
-3. **`ListPageService.fetch_page`** — full TaskGroup implementation per §5.5 (rows + counts + events batch). `ContactSelectionReader.get_page` + `get_filter_counts` stubs (counts return 0 for all categories until S7).
-4. **`TraineeCardService.fetch_card`** — reads contact + phones + events.
-5. **Render list** (`potential/features/potential_pipeline/render/list_view.py`) — 10 rows, 5-button pagination (`⏮ ◀ стр.N/M ▶ ⏭`). Empty state text if no candidates.
-6. **Render main card Режим 1** (`render/main_card.py`) — top block (name, age, city, BMI, phones, blood type, children) + middle separator + two empty track lines + 8-button layout per `main-card.md`.
-7. **Callbacks** (`callbacks.py`) — `PotListPage`, `PotListOpen`, `PotCard` (5 classes per §3.6). Handler `on_open_contact` sets `CardSG.viewing` state + `contact_id` in FSM data.
-8. **`styled_button` helper** — `libs/telegram/colored_button.py` per §3.9.
-9. **Disabled buttons via popup_if** — all 8 track buttons (`PERIOD`, `ANALYSES`, `OTHER`, `FINAL`, `HISTORY`, `RETURN_TO_QUEUE`, `ARCHIVE`, `BACK_TO_LIST`) show popup "⚠️ Функция в разработке" via `pre=False` + `popup_if`. Only `BACK_TO_LIST` + `ARCHIVE` + `RETURN_TO_QUEUE` actually work in S2? → confirm: only `BACK_TO_LIST` works. Others disabled until their phase.
-10. **Fire-and-forget render** — integrate existing `_pending_renders` pattern from call_bot trainee.
-11. **Tests** — scenario test "disposition → топик создан → /start → список 1 строка → открыть карточку → Режим 1". List pagination test. Card mode compute tests. Property tests for `compute_finality` (hypothesis). Mock_server for handler tests.
-12. **Update specs and rules (MANDATORY)**
-   - **docs/potential/main-card.md**: verify top block rendering matches. Verify Режим 1 exactly as implemented. Update if discrepancy.
-   - **docs/potential/potential-list-ui.md**: verify 10-row format + 5-button pagination + empty state text.
-   - **docs/potential/architecture.md**: §5.5 verify pagination code matches; §3.6 verify callbacks match. Mark S2 DONE in §17.
-   - **.claude/rules/handlers.md**: add potential list/card handlers section; thin handlers rule.
-   - **.claude/rules/project-structure.md**: add `potential/features/potential_pipeline/render/` + `handlers/` file tree.
-
 #### Phase S3: LLM infrastructure + 3 FSM constructors
 **Context:** Pure infrastructure phase — no user-visible changes. Builds the reusable constructors and LLM client that Phases S4–S6 consume.
 
