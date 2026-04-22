@@ -74,7 +74,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: deployment/call-bot/Dockerfile
+          file: deployment/Dockerfile
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
@@ -96,7 +96,7 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: |
-            deployment/call-bot
+            deployment
 
       - name: Copy deployment files to EC2
         uses: appleboy/scp-action@v0.1.7
@@ -104,9 +104,9 @@ jobs:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
-          source: deployment/call-bot/compose.yaml,deployment/call-bot/Caddyfile,deployment/call-bot/watchdog/watchdog.py,deployment/call-bot/watchdog/Dockerfile,deployment/call-bot/backup/backup.sh,deployment/call-bot/backup/restore-test.sh
+          source: deployment/compose.yaml,deployment/Caddyfile,deployment/watchdog/watchdog.py,deployment/watchdog/Dockerfile,deployment/backup/backup.sh,deployment/backup/restore-test.sh
           target: /opt/bots-prod
-          strip_components: 2
+          strip_components: 1
 
       - name: Deploy
         uses: appleboy/ssh-action@v1.2.0
