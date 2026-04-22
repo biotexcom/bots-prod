@@ -520,7 +520,7 @@ class TestManagerContentFilter:
             assert len(bot_messages_after) > bot_messages_before
             last = bot_messages_after[-1]
             assert last.text is not None
-            assert "нельзя писать" in last.text.lower()
+            assert "кнопки меню" in last.text.lower()
 
 
 class TestManagerNewBatch:
