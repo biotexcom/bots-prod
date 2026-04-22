@@ -11,6 +11,7 @@ from aiogram import Bot, Dispatcher
 from aiogram.fsm.storage.base import BaseStorage
 from aiogram.fsm.storage.redis import RedisStorage
 from aiogram.fsm.strategy import FSMStrategy
+from aiogram.fsm.storage.memory import SimpleEventIsolation
 from aiogram.utils.callback_answer import CallbackAnswerMiddleware
 from dishka import make_async_container
 from dishka.integrations.aiogram import setup_dishka as setup_dishka_aiogram
@@ -46,7 +47,7 @@ logger = structlog.get_logger(__name__)
 
 
 def create_dp(storage: BaseStorage) -> Dispatcher:
-    """Build Dispatcher with middleware and routers.
+    """Build Dispatcher with global middleware ONLY.
 
     `events_isolation` (architecture §7.0): prevents parallel handlers for the same
     FSM key (bot_id, chat_id, user_id, thread_id). Critical for S3+ LLM flows and
@@ -54,8 +55,11 @@ def create_dp(storage: BaseStorage) -> Dispatcher:
 
     Uses `storage.create_isolation()` when the storage exposes it (RedisStorage
     in prod); falls back to `SimpleEventIsolation` for MemoryStorage in tests.
+
+    Feature routers are NOT included here — they're discovered and attached in
+    the lifespan AFTER `setup_dishka_aiogram` so @inject handlers resolve
+    correctly.
     """
-    from aiogram.fsm.storage.memory import SimpleEventIsolation
 
     create_iso = getattr(storage, "create_isolation", None)
     isolation = create_iso() if create_iso else SimpleEventIsolation()
@@ -69,12 +73,6 @@ def create_dp(storage: BaseStorage) -> Dispatcher:
         dp.update.outer_middleware(mw)
     dp.callback_query.middleware(CallbackAnswerMiddleware(pre=True))
     dp.callback_query.middleware(ThrottleMiddleware())
-    for feature_router in chain(
-        discover_call_features(),
-        discover_visa_features(),
-        discover_potential_features(),
-    ):
-        dp.include_router(feature_router)
     return dp
 
 
@@ -111,14 +109,21 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         dp["dishka_container"] = container
         setup_dishka_aiogram(container=container, router=dp, auto_inject=True)
 
-        # Phase S4: wire Track A flow routers (period waiting / coke / cancel /
-        # stop / reschedule + sub-card back+finish). Happens after Dishka is set
-        # up so resolved services see the right scope.
-        from potential.features.potential_pipeline.handlers.track_a.assembly import (
-            wire_track_a,
+        # Feature routers — resolved via async auto_discover. Must happen AFTER
+        # setup_dishka_aiogram so @inject handlers resolve correctly. Sequential
+        # discovery is deliberate: parallel TaskGroup shaves <50 ms off startup
+        # but trades deterministic failure diagnostics (S4b skill.6 review).
+        call_routers = await discover_call_features(container)
+        visa_routers = await discover_visa_features(container)
+        potential_routers = await discover_potential_features(container)
+        logger.info(
+            "features_discovered",
+            call=len(call_routers),
+            visa=len(visa_routers),
+            potential=len(potential_routers),
         )
-
-        await wire_track_a(dp, container)
+        for r in chain(call_routers, visa_routers, potential_routers):
+            dp.include_router(r)
 
         app.state.dp = dp
         app.state.bot = bot

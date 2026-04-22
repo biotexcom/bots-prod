@@ -1,10 +1,25 @@
-"""potential.features — auto-discovered by main.py."""
+"""potential.features — auto-discovered by main.py lifespan."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import TYPE_CHECKING
 
 from aiogram import Router
 
-from potential.features.potential_pipeline import setup as setup_potential
+from libs.common.discovery import discover_routers
+
+if TYPE_CHECKING:
+    from dishka import AsyncContainer
+
+PRIORITY: dict[str, int] = {}
 
 
-def auto_discover() -> list[Router]:
-    """Return every potential feature router."""
-    return [setup_potential()]
+async def auto_discover(
+    container: "AsyncContainer | None" = None,
+) -> list[Router]:
+    """Return every potential feature router (currently: potential_pipeline)."""
+    assert __package__ is not None
+    return await discover_routers(
+        str(Path(__file__).parent), __package__, PRIORITY, container=container,
+    )

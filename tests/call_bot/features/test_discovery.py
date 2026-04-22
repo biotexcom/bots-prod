@@ -7,29 +7,29 @@ from call_bot.features.trainee import setup as setup_manager
 
 
 class TestAutoDiscover:
-    def test_returns_list(self) -> None:
-        routers = auto_discover()
+    async def test_returns_list(self) -> None:
+        routers = await auto_discover()
         assert isinstance(routers, list)
 
-    def test_all_items_are_routers(self) -> None:
-        routers = auto_discover()
+    async def test_all_items_are_routers(self) -> None:
+        routers = await auto_discover()
         for r in routers:
             assert isinstance(r, Router)
 
-    def test_finds_all_features(self) -> None:
-        routers = auto_discover()
+    async def test_finds_all_features(self) -> None:
+        routers = await auto_discover()
         names = [r.name for r in routers]
         assert "call_trainee" in names
         assert "call_topic" in names
 
-    def test_exactly_two_routers(self) -> None:
-        routers = auto_discover()
+    async def test_exactly_two_routers(self) -> None:
+        routers = await auto_discover()
         assert len(routers) == 2
 
-    def test_returns_fresh_instances(self) -> None:
+    async def test_returns_fresh_instances(self) -> None:
         """Each call to auto_discover creates new router instances."""
-        first = auto_discover()
-        second = auto_discover()
+        first = await auto_discover()
+        second = await auto_discover()
         for r1, r2 in zip(first, second, strict=True):
             assert r1 is not r2
 

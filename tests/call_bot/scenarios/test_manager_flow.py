@@ -272,10 +272,15 @@ def holder() -> MockHolder:
 
 @pytest_asyncio.fixture
 async def dp(holder: MockHolder) -> AsyncIterator[Dispatcher]:
+    from call_bot.features import auto_discover as discover_call_features
+
     dp = create_dp(storage=MemoryStorage())
     setup_dialogs(dp)
     container = make_async_container(_MockProvider(holder))
     setup_dishka(container=container, router=dp, auto_inject=True)
+    # S4b: feature discovery moved from create_dp() to lifespan.
+    for r in await discover_call_features(container):
+        dp.include_router(r)
     yield dp
     await container.close()
 

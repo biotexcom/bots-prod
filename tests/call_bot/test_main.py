@@ -7,7 +7,12 @@ from aiogram.fsm.storage.memory import MemoryStorage
 
 
 class TestCreateDispatcher:
-    """Test that create_dp() builds a correctly wired Dispatcher."""
+    """Test that create_dp() builds a correctly wired Dispatcher.
+
+    S4b: create_dp() no longer includes feature routers — they're discovered
+    async in the lifespan after `setup_dishka_aiogram`. create_dp() only sets
+    up the storage, global middleware, callback-answer middleware, and throttle.
+    """
 
     def test_returns_dispatcher(self) -> None:
         from main import create_dp
@@ -15,25 +20,23 @@ class TestCreateDispatcher:
         dp = create_dp(storage=MemoryStorage())
         assert isinstance(dp, Dispatcher)
 
-    def test_includes_manager_router(self) -> None:
-        from main import create_dp
-
-        dp = create_dp(storage=MemoryStorage())
-        router_names = [r.name for r in dp.chain_tail]
-        assert "call_trainee" in router_names
-
-    def test_includes_topic_router(self) -> None:
-        from main import create_dp
-
-        dp = create_dp(storage=MemoryStorage())
-        router_names = [r.name for r in dp.chain_tail]
-        assert "call_topic" in router_names
-
     def test_has_outer_middleware(self) -> None:
         from main import create_dp
 
         dp = create_dp(storage=MemoryStorage())
         assert len(dp.update.outer_middleware) >= 2
+
+    async def test_auto_discover_finds_call_trainee(self) -> None:
+        from call_bot.features import auto_discover
+
+        routers = await auto_discover()
+        assert "call_trainee" in [r.name for r in routers]
+
+    async def test_auto_discover_finds_call_topic(self) -> None:
+        from call_bot.features import auto_discover
+
+        routers = await auto_discover()
+        assert "call_topic" in [r.name for r in routers]
 
 
 _BOT_INFO_KWARGS = {
