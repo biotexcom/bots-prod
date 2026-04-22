@@ -440,13 +440,23 @@ New pipeline package `potential/` alongside `call_bot/` and `visa_bot/`. Full ar
 8. Delete directory `unitalk_recorder/` (7 files: `recorder.py`, `transcriber.py`, `analyze.py`, `config.py`, `install.sh`, `call-recorder.service`, `requirements.txt`).
 9. Delete `call_bot/api/routes/call_events.py` (SSE endpoint + `publish_call_event` — was the recorder feed).
 10. Delete `call_bot/api/routes/call_new.py` (CALL_NEW / CALL_START webhook handler — its sole purpose was publishing to recorder SSE; no business value without the recorder).
-11. Update `call_bot/api/routes/__init__.py` — remove `CALL_NEW` / `CALL_START` dispatch branches from the webhook event router. Log-only events (`CALL_TRANSFER` per `.claude/rules/unitalk-api.md`) stay as logging; CALL_NEW/CALL_START go to the same logging-only branch OR are dropped silently (decide: logging is cheap and helps debugging; recommend log-only).
-12. Update `main.py` — remove `from call_bot.api.routes.call_events import router as call_events_router` import + the corresponding `app.include_router(call_events_router)` call.
-13. Delete tests: `tests/call_bot/api/test_call_events.py`, `tests/call_bot/api/test_call_new.py` if they exist (grep to verify).
-14. `.claude/rules/unitalk-api.md` — delete the CALL_NEW + CALL_START rows from the "Webhook events" table; update note explaining CALL_TRANSFER + others are logging-only.
-15. `.claude/rules/dev-setup.md` — delete the "Audio recorder (unitalk_recorder/)" section entirely.
-16. `.claude/rules/project-structure.md` — delete the `unitalk_recorder/` sub-tree + `call_events.py` + `call_new.py` entries.
-17. Settings: audit `Settings` for any recorder-only fields (SSE secret, recording dir). Remove from `libs/config.py` + `.env.example`. Grep confirms via `grep -rn "sse_secret\|SSE_SECRET\|recording_dir\|TELEGRAM_ID" libs/ call_bot/ --include="*.py"` returning empty.
+11. **Remove `publish_call_event()` calls from still-needed webhook handlers** (recorder is gone but these handlers do real work and stay):
+    - `call_bot/api/routes/call_end.py:13` — delete `from call_bot.api.routes.call_events import publish_call_event` import + the `await publish_call_event(...)` call at line ~173. The rest of `handle_call_end` (disposition, mark_called, card render) stays.
+    - `call_bot/api/routes/call_answer.py:13` — same treatment: delete import + `await publish_call_event(...)` at line ~63. Keep `answered=True` + card re-render logic.
+12. Update `call_bot/api/routes/__init__.py` — remove the `CALL_NEW` dispatch branch (line 67-68: `if payload.event == "CALL_NEW": return await handle_call_new(...)`). Also remove `from call_bot.api.routes.call_new import handle_call_new` import (line 13). Log-only events (`CALL_TRANSFER`) stay in their existing logging branch; CALL_NEW / CALL_START fall through to the same log-only branch.
+13. Update `main.py` — remove `from call_bot.api.routes.call_events import router as call_events_router` import (line 24) + `app.include_router(call_events_router)` call (line 204).
+14. Delete recorder/SSE tests (grep-confirmed to exist):
+    - `tests/call_bot/api/test_call_events.py` — SSE endpoint + auth tests.
+    - `tests/call_bot/api/test_call_event_publish.py` — `publish_call_event` Redis pub/sub tests.
+    - `tests/call_bot/api/test_call_new.py` if it exists.
+    - **Update** (do NOT delete) `tests/call_bot/api/test_call_end.py` + `tests/call_bot/api/test_call_answer.py` — remove assertions that check `publish_call_event` was called; keep the core webhook behaviour tests.
+15. `.claude/rules/unitalk-api.md` — delete CALL_NEW + CALL_START rows from the "Webhook events" table; add note that CALL_TRANSFER + stray events are logging-only.
+16. `.claude/rules/dev-setup.md` — delete the "Audio recorder (unitalk_recorder/)" section entirely.
+17. `.claude/rules/project-structure.md` — delete the `unitalk_recorder/` sub-tree + `call_events.py` + `call_new.py` entries from the `call_bot/api/routes/` listing.
+18. Settings cleanup — `libs/config.py`:
+    - `CallBotConfig.sse_secret: str = ""` (line 37) — **delete**. It's inside `CallBotConfig`, not global `Settings`, but still lives in `libs/config.py`.
+    - `.env`, `.env.test`, `.env.example` — remove `CALL__SSE_SECRET=...` lines.
+    - Verify no other recorder-only fields: `grep -rn "sse_secret\|SSE_SECRET\|recording_dir\|RECORDER_" libs/ call_bot/ --include="*.py"` must return empty after edits.
 
 ##### 3. visa_bot removal
 
