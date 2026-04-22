@@ -28,7 +28,9 @@ def _lang():
 
 
 def _mk_card(
-    mode: CardMode, *, final: FinalState | None = None,
+    mode: CardMode,
+    *,
+    final: FinalState | None = None,
 ) -> PotentialCardData:
     return PotentialCardData(
         contact=Contact(
@@ -61,7 +63,9 @@ def test_in_program_mode_shows_banner() -> None:
 
 def test_rejected_mode_shows_banner_with_reason() -> None:
     final = FinalState(
-        status=FinalStatus.ARCHIVED, at=date(2026, 4, 21), reason="бесплодие",
+        status=FinalStatus.ARCHIVED,
+        at=date(2026, 4, 21),
+        reason="бесплодие",
     )
     text = build_main_card_text(_mk_card(CardMode.REJECTED, final=final))
     assert "Не подходит" in text
@@ -70,7 +74,9 @@ def test_rejected_mode_shows_banner_with_reason() -> None:
 
 def test_not_joined_mode_shows_banner() -> None:
     final = FinalState(
-        status=FinalStatus.ARCHIVED, at=date(2026, 4, 21), reason="custom",
+        status=FinalStatus.ARCHIVED,
+        at=date(2026, 4, 21),
+        reason="custom",
     )
     text = build_main_card_text(_mk_card(CardMode.NOT_JOINED, final=final))
     assert "Не попала" in text
@@ -78,7 +84,8 @@ def test_not_joined_mode_shows_banner() -> None:
 
 def test_keyboard_normal_has_8_buttons_in_4_rows() -> None:
     kb = build_main_card_keyboard(
-        _mk_card(CardMode.NORMAL), webapp_url="https://example.test",
+        _mk_card(CardMode.NORMAL),
+        webapp_url="https://example.test",
     )
     assert len(kb.inline_keyboard) == 4
     for row in kb.inline_keyboard:
@@ -110,7 +117,9 @@ def test_keyboard_in_program_has_edit_history_back() -> None:
 
 def test_keyboard_rejected_has_edit_archive_history_back() -> None:
     final = FinalState(
-        status=FinalStatus.ARCHIVED, at=date(2026, 4, 21), reason="x",
+        status=FinalStatus.ARCHIVED,
+        at=date(2026, 4, 21),
+        reason="x",
     )
     kb = build_main_card_keyboard(
         _mk_card(CardMode.REJECTED, final=final),

@@ -39,8 +39,8 @@ class CandidateRow:
 @dataclass(frozen=True, slots=True)
 class ListPageData:
     rows: tuple[CandidateRow, ...]
-    page: int               # 1-based for display
-    total_pages: int        # >= 0; 0 when list is empty
-    total: int              # total active contacts (unfiltered)
+    page: int  # 1-based for display
+    total_pages: int  # >= 0; 0 when list is empty
+    total: int  # total active contacts (unfiltered)
     filter: FilterCategory | None
     counts: dict[FilterCategory, int]

@@ -50,7 +50,10 @@ async def test_clear_msg_id_only(session: RedisPotentialSession) -> None:
 
 async def test_page_filter_opened_contact_id(session: RedisPotentialSession) -> None:
     await session.save_ui_state(
-        42, page=3, filter_key="waiting_period", opened_contact_id=None,
+        42,
+        page=3,
+        filter_key="waiting_period",
+        opened_contact_id=None,
     )
     state = await session.get_ui_state(42)
     assert state == {"page": 3, "filter": "waiting_period", "opened_contact_id": None}
@@ -60,7 +63,10 @@ async def test_ui_state_with_opened_contact_id(
     session: RedisPotentialSession,
 ) -> None:
     await session.save_ui_state(
-        42, page=0, filter_key=None, opened_contact_id=12345,
+        42,
+        page=0,
+        filter_key=None,
+        opened_contact_id=12345,
     )
     state = await session.get_ui_state(42)
     assert state == {"page": 0, "filter": None, "opened_contact_id": 12345}
@@ -83,10 +89,12 @@ async def test_unlink_removes_key(session: RedisPotentialSession) -> None:
 @given(
     page=st.integers(min_value=0, max_value=10_000),
     filter_key=st.one_of(
-        st.none(), st.sampled_from(["today", "overdue", "waiting_period"]),
+        st.none(),
+        st.sampled_from(["today", "overdue", "waiting_period"]),
     ),
     opened_contact_id=st.one_of(
-        st.none(), st.integers(min_value=1, max_value=10**12),
+        st.none(),
+        st.integers(min_value=1, max_value=10**12),
     ),
 )
 @settings(

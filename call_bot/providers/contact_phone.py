@@ -17,7 +17,8 @@ class ContactPhoneProvider(Provider):
 
     @provide(scope=Scope.REQUEST)
     def phone_repo(
-        self, pool: asyncpg.Pool,
+        self,
+        pool: asyncpg.Pool,
     ) -> AnyOf[
         ContactPhoneRepository,
         ContactPhoneReader,

@@ -73,8 +73,10 @@ def test_mode_banners_present() -> None:
         at_iso="2026-04-21",
     )
     assert "Не подходит" in MainCardTemplates.mode_rejected_banner(
-        at_iso="2026-04-21", reason="x",
+        at_iso="2026-04-21",
+        reason="x",
     )
     assert "Не попала" in MainCardTemplates.mode_not_joined_banner(
-        at_iso="2026-04-21", reason="x",
+        at_iso="2026-04-21",
+        reason="x",
     )

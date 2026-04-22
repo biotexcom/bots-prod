@@ -127,7 +127,9 @@ class RedisTraineeSession:
         logger.info("session_reset", telegram_id=telegram_id)
 
     async def save_call_topic_thread_id(
-        self, telegram_id: int, thread_id: int,
+        self,
+        telegram_id: int,
+        thread_id: int,
     ) -> None:
         """Cache the '📞 Обзвон' topic thread_id (Phase S1b).
 
@@ -135,7 +137,9 @@ class RedisTraineeSession:
         router's TopicFilter so handlers fire only inside that thread.
         """
         await self._redis.hset(  # type: ignore[misc]
-            self._key(telegram_id), "call_topic_thread_id", str(thread_id),
+            self._key(telegram_id),
+            "call_topic_thread_id",
+            str(thread_id),
         )
         logger.debug(
             "call_topic_thread_id_saved",
@@ -144,9 +148,11 @@ class RedisTraineeSession:
         )
 
     async def get_call_topic_thread_id(
-        self, telegram_id: int,
+        self,
+        telegram_id: int,
     ) -> int | None:
         raw = await self._redis.hget(
-            self._key(telegram_id), "call_topic_thread_id",
+            self._key(telegram_id),
+            "call_topic_thread_id",
         )  # type: ignore[misc]
         return int(raw) if raw is not None else None

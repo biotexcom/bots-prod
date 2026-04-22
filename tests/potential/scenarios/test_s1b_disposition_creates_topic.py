@@ -42,7 +42,8 @@ def bot() -> AsyncMock:
 
 
 async def test_full_scenario_disposition_to_empty_list(
-    redis: FakeRedis, bot: AsyncMock,
+    redis: FakeRedis,
+    bot: AsyncMock,
 ) -> None:
     # 1. Session + services wired with fakeredis.
     pot_session = RedisPotentialSession(redis)
@@ -51,16 +52,21 @@ async def test_full_scenario_disposition_to_empty_list(
     topics_api.create_topic.return_value = 8888  # potential thread_id
 
     potential_service = PotentialTopicService(
-        bot=bot, session=pot_session, topics=topics_api,
+        bot=bot,
+        session=pot_session,
+        topics=topics_api,
     )
     call_service = CallTopicService(
-        bot=bot, trainee_session=call_session, topics=topics_api,
+        bot=bot,
+        trainee_session=call_session,
+        topics=topics_api,
     )
 
     # 2. Trainee saves wants_program disposition in 📞 Обзвон.
     repo = AsyncMock()
     disposition_service = DispositionService(
-        repo=repo, potential_topic=potential_service,
+        repo=repo,
+        potential_topic=potential_service,
     )
     await disposition_service.apply_disposition(
         contact_id=1,

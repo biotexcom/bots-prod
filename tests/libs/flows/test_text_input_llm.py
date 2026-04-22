@@ -74,7 +74,8 @@ def test_config_rejects_incomplete_states_group(
 
 
 def test_config_entity_id_key_defaults_to_contact_id(
-    flow_states: type[FlowStates], callbacks: FlowTextCallbacks,
+    flow_states: type[FlowStates],
+    callbacks: FlowTextCallbacks,
 ) -> None:
     cfg = _build_config(flow_states, callbacks)
     assert cfg.entity_id_key == "contact_id"
@@ -84,7 +85,8 @@ def test_config_entity_id_key_defaults_to_contact_id(
 
 
 def test_router_registers_no_save_or_cancel_handlers(
-    flow_states: type[FlowStates], callbacks: FlowTextCallbacks,
+    flow_states: type[FlowStates],
+    callbacks: FlowTextCallbacks,
 ) -> None:
     """S4b contract: libs/flows registers FSM transitions only.
 

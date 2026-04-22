@@ -35,25 +35,15 @@ class MainCardTemplates:
     @staticmethod
     def mode_rejected_banner(*, at_iso: str, reason: str) -> str:
         return _t(
-            ru=(
-                f"🧪🔴 Не подходит по анализам {at_iso}\n"
-                f'   Причина: "{reason}"'
-            ),
-            uz=(
-                f"🧪🔴 Tahlillar bo'yicha mos emas {at_iso}\n"
-                f'   Sababi: "{reason}"'
-            ),
+            ru=(f'🧪🔴 Не подходит по анализам {at_iso}\n   Причина: "{reason}"'),
+            uz=(f'🧪🔴 Tahlillar bo\'yicha mos emas {at_iso}\n   Sababi: "{reason}"'),
         )
 
     @staticmethod
     def mode_not_joined_banner(*, at_iso: str, reason: str) -> str:
         return _t(
-            ru=(
-                f'🏁❌ Не попала в программу\nПричина: "{reason}"\nДата: {at_iso}'
-            ),
-            uz=(
-                f'🏁❌ Dasturga tushmagan\nSababi: "{reason}"\nSana: {at_iso}'
-            ),
+            ru=(f'🏁❌ Не попала в программу\nПричина: "{reason}"\nДата: {at_iso}'),
+            uz=(f'🏁❌ Dasturga tushmagan\nSababi: "{reason}"\nSana: {at_iso}'),
         )
 
     # --- Button labels (all 8 + back) ---

@@ -16,7 +16,9 @@ from libs.templates.manager_access import ManagerAccessTemplates
     ],
 )
 def test_manager_access_templates_bilingual(
-    method: str, ru_expected: str, uz_expected: str,
+    method: str,
+    ru_expected: str,
+    uz_expected: str,
 ) -> None:
     fn = getattr(ManagerAccessTemplates, method)
 

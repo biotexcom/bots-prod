@@ -60,7 +60,9 @@ async def test_ensure_topic_creates_when_redis_empty(
     thread_id = await service.ensure_potential_topic(42)
     assert thread_id == 1001
     topics_api.create_topic.assert_awaited_once_with(
-        bot, chat_id=42, name="⭐ Потенциальные",
+        bot,
+        chat_id=42,
+        name="⭐ Потенциальные",
     )
     assert await session.get_thread_id(42) == 1001
 
@@ -80,7 +82,9 @@ async def test_ensure_topic_uses_uzbek_title_when_lang_is_uz(
         _lang_var.reset(token)
 
     topics_api.create_topic.assert_awaited_once_with(
-        bot, chat_id=42, name="⭐ Potensial",
+        bot,
+        chat_id=42,
+        name="⭐ Potensial",
     )
 
 
@@ -100,7 +104,8 @@ async def test_ensure_topic_raises_after_retries(
     topics_api: AsyncMock,
 ) -> None:
     topics_api.create_topic.side_effect = TelegramBadRequest(
-        method=None, message="quota",  # type: ignore[arg-type]
+        method=None,
+        message="quota",  # type: ignore[arg-type]
     )
     with pytest.raises(TopicCreationError):
         await service.ensure_potential_topic(42)
@@ -129,7 +134,9 @@ async def test_hide_if_empty_calls_bot(
     await session.save_msg_id(42, 100)
     await service.hide_potential_if_empty(42)
     topics_api.hide_topic.assert_awaited_once_with(
-        bot, chat_id=42, thread_id=777,
+        bot,
+        chat_id=42,
+        thread_id=777,
     )
     assert await session.get_thread_id(42) == 777  # thread_id stays
     assert await session.get_msg_id(42) is None  # msg_id cleared
@@ -150,7 +157,8 @@ async def test_hide_if_empty_swallows_expected_errors(
 ) -> None:
     await session.save_thread_id(42, 777)
     topics_api.hide_topic.side_effect = TelegramBadRequest(
-        method=None, message="no topic",  # type: ignore[arg-type]
+        method=None,
+        message="no topic",  # type: ignore[arg-type]
     )
     # Must not raise
     await service.hide_potential_if_empty(42)
@@ -182,7 +190,8 @@ async def test_refresh_work_message_swallows_expected_errors(
 ) -> None:
     await session.save_msg_id(42, 555)
     bot.delete_message.side_effect = TelegramNotFound(
-        method=None, message="gone",  # type: ignore[arg-type]
+        method=None,
+        message="gone",  # type: ignore[arg-type]
     )
     await service.refresh_potential_work_message(42)
     assert await session.get_msg_id(42) is None
@@ -195,7 +204,8 @@ async def test_refresh_work_message_swallows_forbidden(
 ) -> None:
     await session.save_msg_id(42, 555)
     bot.delete_message.side_effect = TelegramForbiddenError(
-        method=None, message="blocked",  # type: ignore[arg-type]
+        method=None,
+        message="blocked",  # type: ignore[arg-type]
     )
     await service.refresh_potential_work_message(42)
     assert await session.get_msg_id(42) is None

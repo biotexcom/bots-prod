@@ -9,7 +9,6 @@ from aiogram.fsm.storage.base import StorageKey
 from aiogram.fsm.storage.memory import MemoryStorage
 
 from potential.features.potential_pipeline.handlers.track_a.period_waiting_picker import (  # noqa: E501
-    PeriodWaitingPickerSG,
     create_period_waiting_router,
     enter_period_picker,
 )

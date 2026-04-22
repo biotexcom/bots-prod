@@ -11,7 +11,6 @@ from aiogram import Bot
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 
 from call_bot.features.trainee.callbacks import TraineeAction
-from libs.telegram.edit_message import edit_message
 from call_bot.features.trainee.templates import (
     ContactCardTemplates,
     DispositionTemplates,
@@ -27,6 +26,7 @@ from call_bot.models.enums import (
     Disposition,
 )
 from call_bot.models.render_flags import CardFlags
+from libs.telegram.edit_message import edit_message
 
 if TYPE_CHECKING:
     from call_bot.models.contact_phone import ContactPhone

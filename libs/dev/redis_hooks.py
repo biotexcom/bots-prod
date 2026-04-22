@@ -29,7 +29,9 @@ def register_redis_hook_globally(dp: Dispatcher, storage: RedisStorage) -> None:
                 await redis.set(k, v)
 
         logger.info(
-            "redis_flushed", phase="startup", preserved_keys=len(saved),
+            "redis_flushed",
+            phase="startup",
+            preserved_keys=len(saved),
         )
 
     @dp.shutdown()
@@ -44,7 +46,9 @@ def register_redis_hook_globally(dp: Dispatcher, storage: RedisStorage) -> None:
                 if v is not None:
                     await redis.set(k, v)
             logger.info(
-                "redis_flushed", phase="shutdown", preserved_keys=len(saved),
+                "redis_flushed",
+                phase="shutdown",
+                preserved_keys=len(saved),
             )
         except Exception:
             logger.exception("dev_flush_shutdown_error")

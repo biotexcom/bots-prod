@@ -49,7 +49,14 @@ async def _prompt(tid: int, cid: int, lang: str) -> str:
     return f"prompt {lang}"
 
 
-async def _confirm(tid: int, cid: int, lang: str, *, original: str, normalized: str) -> str:
+async def _confirm(
+    tid: int,
+    cid: int,
+    lang: str,
+    *,
+    original: str,
+    normalized: str,
+) -> str:
     _ = tid, cid, lang, original, normalized
     return "confirm"
 
@@ -59,7 +66,14 @@ async def _manual(tid: int, cid: int, lang: str) -> str:
     return "manual"
 
 
-async def _failed(tid: int, cid: int, lang: str, *, original: str, normalized: str) -> str:
+async def _failed(
+    tid: int,
+    cid: int,
+    lang: str,
+    *,
+    original: str,
+    normalized: str,
+) -> str:
     _ = tid, cid, lang, original, normalized
     return "failed"
 
@@ -159,7 +173,9 @@ async def test_build_suggestion_context_returns_ctx_and_suggestion(
         data="trigger",
     )
     result = await build_suggestion_context(
-        cb, state, SugCb(action=_SugAction.PICK, idx=0),
+        cb,
+        state,
+        SugCb(action=_SugAction.PICK, idx=0),
     )
     assert result is not None
     ctx, suggestion = result
@@ -194,7 +210,9 @@ async def test_build_suggestion_context_stale_idx_returns_none(
     )
     with capture_logs() as captured:
         result = await build_suggestion_context(
-            cb, state, SugCb(action=_SugAction.PICK, idx=99),
+            cb,
+            state,
+            SugCb(action=_SugAction.PICK, idx=99),
         )
     assert result is None
     events = [e.get("event") for e in captured]
@@ -214,6 +232,8 @@ async def test_build_suggestion_context_empty_fsm_returns_none(
         data="trigger",
     )
     result = await build_suggestion_context(
-        cb, state, SugCb(action=_SugAction.PICK, idx=0),
+        cb,
+        state,
+        SugCb(action=_SugAction.PICK, idx=0),
     )
     assert result is None

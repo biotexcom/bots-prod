@@ -38,9 +38,7 @@ def test_concrete_satisfies_protocol() -> None:
 def test_protocol_method_surface_matches_concrete() -> None:
     """PM-S3-6: grow concrete class whenever Protocol grows, or swap fails."""
     public_proto = {m for m in dir(LLMNormalizer) if not m.startswith("_")}
-    public_concrete = {
-        m for m in dir(GeminiLLMNormalizer) if not m.startswith("_")
-    }
+    public_concrete = {m for m in dir(GeminiLLMNormalizer) if not m.startswith("_")}
     # Protocol defines a public surface that concrete MUST implement. If
     # new methods appear on the Protocol without appearing on the concrete
     # class, runtime_checkable isinstance silently breaks for TestProviders.
@@ -118,7 +116,8 @@ class TestGracefulDegradation:
         client = MagicMock()
         client.aio.models.generate_content = AsyncMock(
             side_effect=genai_errors.APIError(
-                code=500, response_json={"error": {"message": "x", "status": "x"}},
+                code=500,
+                response_json={"error": {"message": "x", "status": "x"}},
             ),
         )
         n = _make_normalizer(client)
@@ -209,7 +208,8 @@ async def test_property_source_lang_preserved(source_lang: str) -> None:
     text=st.text(min_size=1, max_size=200),
 )
 async def test_property_llm_failed_always_equalizes_ru_uz(
-    source_lang: str, text: str,
+    source_lang: str,
+    text: str,
 ) -> None:
     """For any input, degraded NormalizedResult has reason_ru == reason_uz."""
     client = MagicMock()

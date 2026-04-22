@@ -73,11 +73,16 @@ def create_start_router() -> Router:
         )
         msg_id = await session.get_msg_id(telegram_id)
         page = await list_fetcher.fetch_page(
-            telegram_id, filter_=None, page=1,
+            telegram_id,
+            filter_=None,
+            page=1,
         )
         if msg_id is not None:
             fire_and_forget_list_render(
-                message.bot, telegram_id, page, msg_id=msg_id,
+                message.bot,
+                telegram_id,
+                page,
+                msg_id=msg_id,
             )
         await session.save_ui_state(
             telegram_id,

@@ -102,7 +102,9 @@ async def test_build_date_context_reads_fsm_data(dp: Dispatcher) -> None:
     key = StorageKey(bot_id=1, chat_id=42, user_id=42)
     state = FSMContext(storage=dp.storage, key=key)
     await state.update_data(
-        contact_id=11, entry_thread_id=3, entry_msg_id=100,
+        contact_id=11,
+        entry_thread_id=3,
+        entry_msg_id=100,
     )
 
     cb = CallbackQuery.model_construct(
@@ -123,7 +125,9 @@ async def test_build_date_context_custom_entity_id_key(
     key = StorageKey(bot_id=1, chat_id=42, user_id=42)
     state = FSMContext(storage=dp.storage, key=key)
     await state.update_data(
-        girl_id=77, entry_thread_id=0, entry_msg_id=50,
+        girl_id=77,
+        entry_thread_id=0,
+        entry_msg_id=50,
     )
     cb = CallbackQuery.model_construct(
         id="x",

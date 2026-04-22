@@ -1,6 +1,5 @@
 """List view render -- keyboard structure + empty path."""
 
-
 import pytest
 
 from libs.i18n import _lang_var
@@ -72,7 +71,9 @@ def test_keyboard_fewer_than_10_rows_shows_only_real_buttons() -> None:
 def test_keyboard_pagination_row_has_5_buttons() -> None:
     data = _pd(
         tuple(_row(i) for i in range(1, 11)),
-        page=2, total_pages=5, total=47,
+        page=2,
+        total_pages=5,
+        total=47,
     )
     kb = build_list_keyboard(data)
     # Find a row with exactly 5 buttons -- should be the pagination row.
@@ -88,7 +89,12 @@ def test_keyboard_pagination_row_has_5_buttons() -> None:
 
 def test_text_empty_shows_placeholder_only() -> None:
     data = ListPageData(
-        rows=(), page=1, total_pages=0, total=0, filter=None, counts={},
+        rows=(),
+        page=1,
+        total_pages=0,
+        total=0,
+        filter=None,
+        counts={},
     )
     text = build_list_text(data)
     assert "Потенциальные" in text

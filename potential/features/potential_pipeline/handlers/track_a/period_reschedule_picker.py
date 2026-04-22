@@ -74,13 +74,15 @@ def create_period_reschedule_router() -> Router:
             return
         telegram_id, entity_id, entry_msg_id = await build_date_context(cb, state)
         card = await card_fetcher.fetch_card(
-            contact_id=entity_id, telegram_id=telegram_id,
+            contact_id=entity_id,
+            telegram_id=telegram_id,
         )
         prev = card.track_a.waiting_event_id
         if prev is None:
             logger.warning(
                 "reschedule_no_active_waiting",
-                telegram_id=telegram_id, contact_id=entity_id,
+                telegram_id=telegram_id,
+                contact_id=entity_id,
             )
             await state.clear()
             return
@@ -92,11 +94,15 @@ def create_period_reschedule_router() -> Router:
             new_expected_date=chosen,
         )
         card2 = await card_fetcher.fetch_card(
-            contact_id=entity_id, telegram_id=telegram_id,
+            contact_id=entity_id,
+            telegram_id=telegram_id,
         )
         fire_and_forget_sub_period_render(
-            bot, telegram_id,
-            contact=card2.contact, state=card2.track_a, msg_id=entry_msg_id,
+            bot,
+            telegram_id,
+            contact=card2.contact,
+            state=card2.track_a,
+            msg_id=entry_msg_id,
         )
 
     @parent.callback_query(
@@ -113,11 +119,15 @@ def create_period_reschedule_router() -> Router:
         telegram_id, entity_id, entry_msg_id = await build_date_context(cb, state)
         await state.set_state(None)
         card = await card_fetcher.fetch_card(
-            contact_id=entity_id, telegram_id=telegram_id,
+            contact_id=entity_id,
+            telegram_id=telegram_id,
         )
         fire_and_forget_sub_period_render(
-            bot, telegram_id,
-            contact=card.contact, state=card.track_a, msg_id=entry_msg_id,
+            bot,
+            telegram_id,
+            contact=card.contact,
+            state=card.track_a,
+            msg_id=entry_msg_id,
         )
 
     return parent

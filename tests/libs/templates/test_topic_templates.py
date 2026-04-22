@@ -38,7 +38,10 @@ class TestTopicTemplates:
         ],
     )
     def test_bilingual_branches(
-        self, method: str, ru_expected: str, uz_expected: str,
+        self,
+        method: str,
+        ru_expected: str,
+        uz_expected: str,
     ) -> None:
         fn = getattr(TopicTemplates, method)
 

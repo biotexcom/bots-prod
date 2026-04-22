@@ -31,13 +31,9 @@ class ListTemplates:
         matched_display = matched if matched is not None else 0
         return _t(
             ru=(
-                f"📋 Потенциальные ({matched_display}/{total} "
-                f"• Фильтр: {filter_label})"
+                f"📋 Потенциальные ({matched_display}/{total} • Фильтр: {filter_label})"
             ),
-            uz=(
-                f"📋 Potensial ({matched_display}/{total} "
-                f"• Filtr: {filter_label})"
-            ),
+            uz=(f"📋 Potensial ({matched_display}/{total} • Filtr: {filter_label})"),
         )
 
     @staticmethod

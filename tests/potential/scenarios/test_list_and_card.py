@@ -36,7 +36,8 @@ pytestmark = [
 
 
 async def test_single_candidate_end_to_end(
-    test_pool: asyncpg.Pool, cleanup_pg: None,
+    test_pool: asyncpg.Pool,
+    cleanup_pg: None,
 ) -> None:
     """Seed pipeline contact -> fetch list -> open card -> Режим 1."""
     await run_migrations(test_pool)
@@ -84,13 +85,18 @@ async def test_single_candidate_end_to_end(
     assert has is True
 
     await render_empty_list(
-        bot, telegram_id=telegram_id, thread_id=777, session=session,
+        bot,
+        telegram_id=telegram_id,
+        thread_id=777,
+        session=session,
     )
     msg_id = await session.get_msg_id(telegram_id)
     assert msg_id == 9001
 
     page = await list_service.fetch_page(
-        telegram_id, filter_=None, page=1,
+        telegram_id,
+        filter_=None,
+        page=1,
     )
     assert len(page.rows) == 1
     assert page.total == 1

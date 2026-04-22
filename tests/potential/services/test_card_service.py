@@ -41,7 +41,9 @@ async def test_fetch_card_returns_all_fields(
     fake_events.get_for_contact.return_value = []
 
     svc = TraineeCardService(
-        contacts=fake_contacts, phones=fake_phones, events=fake_events,
+        contacts=fake_contacts,
+        phones=fake_phones,
+        events=fake_events,
     )
     card = await svc.fetch_card(contact_id=42, telegram_id=1)
 
@@ -58,13 +60,17 @@ async def test_fetch_card_taskgroup_parallelism(
     fake_events: AsyncMock,
 ) -> None:
     fake_contacts.get_by_id.return_value = Contact(
-        id=1, created_at=datetime(2026, 4, 1), updated_at=datetime(2026, 4, 1),
+        id=1,
+        created_at=datetime(2026, 4, 1),
+        updated_at=datetime(2026, 4, 1),
     )
     fake_phones.get_by_contact_id.return_value = []
     fake_events.get_for_contact.return_value = []
 
     svc = TraineeCardService(
-        contacts=fake_contacts, phones=fake_phones, events=fake_events,
+        contacts=fake_contacts,
+        phones=fake_phones,
+        events=fake_events,
     )
     await svc.fetch_card(contact_id=1, telegram_id=1)
 

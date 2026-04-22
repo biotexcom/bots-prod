@@ -21,7 +21,8 @@ def fake_events() -> AsyncMock:
 
 
 async def test_empty_list_returns_empty_page(
-    fake_reader: AsyncMock, fake_events: AsyncMock,
+    fake_reader: AsyncMock,
+    fake_events: AsyncMock,
 ) -> None:
     fake_reader.get_page.return_value = []
     fake_reader.get_filter_counts.return_value = dict.fromkeys(FilterCategory, 0)
@@ -38,7 +39,8 @@ async def test_empty_list_returns_empty_page(
 
 
 async def test_rows_fully_populated(
-    fake_reader: AsyncMock, fake_events: AsyncMock,
+    fake_reader: AsyncMock,
+    fake_events: AsyncMock,
 ) -> None:
     fake_reader.get_page.return_value = [
         ContactRow(id=42, name="Маша", pipeline_added_at=datetime(2026, 4, 21)),
@@ -59,7 +61,8 @@ async def test_rows_fully_populated(
 
 
 async def test_taskgroup_skips_events_fetch_when_empty(
-    fake_reader: AsyncMock, fake_events: AsyncMock,
+    fake_reader: AsyncMock,
+    fake_events: AsyncMock,
 ) -> None:
     fake_reader.get_page.return_value = []
     fake_reader.get_filter_counts.return_value = dict.fromkeys(FilterCategory, 0)
@@ -77,7 +80,8 @@ async def test_taskgroup_skips_events_fetch_when_empty(
 
 
 async def test_events_batch_fetched_when_rows_present(
-    fake_reader: AsyncMock, fake_events: AsyncMock,
+    fake_reader: AsyncMock,
+    fake_events: AsyncMock,
 ) -> None:
     fake_reader.get_page.return_value = [
         ContactRow(id=1, name="A", pipeline_added_at=datetime(2026, 4, 1)),
@@ -94,7 +98,8 @@ async def test_events_batch_fetched_when_rows_present(
 
 
 async def test_total_pages_computed_correctly(
-    fake_reader: AsyncMock, fake_events: AsyncMock,
+    fake_reader: AsyncMock,
+    fake_events: AsyncMock,
 ) -> None:
     fake_reader.get_page.return_value = []
     fake_reader.get_filter_counts.return_value = dict.fromkeys(FilterCategory, 0)
@@ -109,7 +114,8 @@ async def test_total_pages_computed_correctly(
 
 
 async def test_offset_computed_from_page(
-    fake_reader: AsyncMock, fake_events: AsyncMock,
+    fake_reader: AsyncMock,
+    fake_events: AsyncMock,
 ) -> None:
     fake_reader.get_page.return_value = []
     fake_reader.get_filter_counts.return_value = dict.fromkeys(FilterCategory, 0)

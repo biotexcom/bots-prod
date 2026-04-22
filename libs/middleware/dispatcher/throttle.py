@@ -27,7 +27,8 @@ class ThrottleMiddleware(BaseMiddleware):
 
     def __init__(self, ttl: float = 1.0) -> None:
         self._cache: TTLCache[tuple[int, str], bool] = TTLCache(
-            maxsize=10_000, ttl=ttl,
+            maxsize=10_000,
+            ttl=ttl,
         )
 
     async def __call__(  # type: ignore[override]

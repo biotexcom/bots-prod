@@ -86,17 +86,25 @@ def callbacks() -> FlowTextCallbacks:
         return f"PROMPT lang={lang} cid={cid}"
 
     async def confirm(
-        tid: int, cid: int, lang: str, *, original: str, normalized: str,
+        tid: int,
+        cid: int,
+        lang: str,
+        *,
+        original: str,
+        normalized: str,
     ) -> str:
-        return (
-            f"CONFIRM original={original} normalized={normalized} lang={lang}"
-        )
+        return f"CONFIRM original={original} normalized={normalized} lang={lang}"
 
     async def manual(tid: int, cid: int, lang: str) -> str:
         return f"MANUAL lang={lang}"
 
     async def failed(
-        tid: int, cid: int, lang: str, *, original: str, normalized: str,
+        tid: int,
+        cid: int,
+        lang: str,
+        *,
+        original: str,
+        normalized: str,
     ) -> str:
         return f"FAILED original={original} lang={lang}"
 

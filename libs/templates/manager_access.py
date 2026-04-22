@@ -7,7 +7,7 @@ from libs.i18n import _t
 
 @dataclass(frozen=True, slots=True)
 class ManagerAccessTemplates:
-    """Texts for `libs/middleware/feature/manager_access.py::ManagerAccessMiddleware`."""
+    """Texts for the ManagerAccessMiddleware (libs/middleware/feature)."""
 
     @staticmethod
     def no_access() -> str:

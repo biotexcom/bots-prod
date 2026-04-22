@@ -175,7 +175,9 @@ class MockHolder:
         )
         self.manager_list.get_all.return_value = [
             _make_manager(manager_id=10, telegram_id=111, pseudonym="M1"),
-            _make_manager(manager_id=20, telegram_id=222, pseudonym="M2", is_active=False),
+            _make_manager(
+                manager_id=20, telegram_id=222, pseudonym="M2", is_active=False
+            ),
         ]
         self.manager_list.get_by_id.return_value = _make_manager(manager_id=10)
         self.manager_writer.update_active.return_value = _make_manager(

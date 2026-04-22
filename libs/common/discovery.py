@@ -22,7 +22,7 @@ async def discover_routers(
     package_name: str,
     priority: dict[str, int],
     *,
-    container: "AsyncContainer | None" = None,
+    container: AsyncContainer | None = None,
 ) -> list[Router]:
     """Auto-discover routers from feature subpackages.
 

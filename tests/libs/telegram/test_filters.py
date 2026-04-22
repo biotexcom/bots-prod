@@ -79,7 +79,8 @@ def _private_chat_message(chat_type: ChatType) -> Message:
 def _private_chat_callback(chat_type: ChatType | None) -> CallbackQuery:
     if chat_type is None:
         inaccessible = InaccessibleMessage.model_construct(
-            chat=Chat(id=1, type=ChatType.PRIVATE), message_id=1,
+            chat=Chat(id=1, type=ChatType.PRIVATE),
+            message_id=1,
         )
         return CallbackQuery.model_construct(
             id="x",
@@ -108,7 +109,8 @@ def _private_chat_callback(chat_type: ChatType | None) -> CallbackQuery:
     ],
 )
 async def test_private_chat_filter_message(
-    chat_type: ChatType, expected: bool,
+    chat_type: ChatType,
+    expected: bool,
 ) -> None:
     f = PrivateChatFilter()
     assert await f(_private_chat_message(chat_type)) is expected
@@ -123,7 +125,8 @@ async def test_private_chat_filter_message(
     ],
 )
 async def test_private_chat_filter_callback(
-    chat_type: ChatType, expected: bool,
+    chat_type: ChatType,
+    expected: bool,
 ) -> None:
     f = PrivateChatFilter()
     assert await f(_private_chat_callback(chat_type)) is expected

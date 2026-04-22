@@ -17,7 +17,7 @@ if TYPE_CHECKING:
     from dishka import AsyncContainer
 
 
-async def setup(container: "AsyncContainer") -> Router:
+async def setup(container: AsyncContainer) -> Router:
     """Create the potential-pipeline router with the full security stack."""
     session = await container.get(RedisPotentialSession)
 

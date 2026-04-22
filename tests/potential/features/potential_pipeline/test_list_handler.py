@@ -41,37 +41,50 @@ from potential.repositories.redis_potential_session import RedisPotentialSession
 
 def _empty_page(page: int = 1) -> ListPageData:
     return ListPageData(
-        rows=(), page=page, total_pages=0, total=0,
-        filter=None, counts={},
+        rows=(),
+        page=page,
+        total_pages=0,
+        total=0,
+        filter=None,
+        counts={},
     )
 
 
 def _page_with_one(contact_id: int = 42) -> ListPageData:
     row = CandidateRow(
-        id=contact_id, name="Маша",
+        id=contact_id,
+        name="Маша",
         track_a=PeriodTrackState(kind=TrackStateKind.EMPTY),
         track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
-        final=None, card_mode=CardMode.NORMAL,
+        final=None,
+        card_mode=CardMode.NORMAL,
     )
     return ListPageData(
-        rows=(row,), page=1, total_pages=1, total=1,
-        filter=None, counts={},
+        rows=(row,),
+        page=1,
+        total_pages=1,
+        total=1,
+        filter=None,
+        counts={},
     )
 
 
 def _mk_card(contact_id: int = 42) -> PotentialCardData:
     return PotentialCardData(
         contact=Contact(
-            id=contact_id, name="Маша",
+            id=contact_id,
+            name="Маша",
             created_at=datetime(2026, 4, 1),
             updated_at=datetime(2026, 4, 1),
         ),
-        phones=[], events=[],
+        phones=[],
+        events=[],
         track_a=PeriodTrackState(kind=TrackStateKind.EMPTY),
         track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
-        final=None, mode=CardMode.NORMAL,
+        final=None,
+        mode=CardMode.NORMAL,
     )
 
 
@@ -95,7 +108,10 @@ async def fsm() -> FSMContext:
 
 
 def _mk_cq(
-    *, callback_data: str, telegram_id: int, bot: AsyncMock,
+    *,
+    callback_data: str,
+    telegram_id: int,
+    bot: AsyncMock,
 ) -> CallbackQuery:
     cq = CallbackQuery.model_construct(
         id="cb1",
@@ -108,7 +124,8 @@ def _mk_cq(
 
 
 async def test_pot_list_page_clamps_to_1(
-    session: RedisPotentialSession, fake_bot: AsyncMock,
+    session: RedisPotentialSession,
+    fake_bot: AsyncMock,
 ):
     await session.save_msg_id(1, 123)
     list_fetcher = AsyncMock()
@@ -117,7 +134,8 @@ async def test_pot_list_page_clamps_to_1(
     await handle_pot_list_page(
         _mk_cq(
             callback_data=PotListPage(page=-5).pack(),
-            telegram_id=1, bot=fake_bot,
+            telegram_id=1,
+            bot=fake_bot,
         ),
         PotListPage(page=-5),
         session=session,
@@ -130,7 +148,8 @@ async def test_pot_list_page_clamps_to_1(
 
 
 async def test_pot_list_page_happy_path_fires_render(
-    session: RedisPotentialSession, fake_bot: AsyncMock,
+    session: RedisPotentialSession,
+    fake_bot: AsyncMock,
 ):
     await session.save_msg_id(1, 123)
     list_fetcher = AsyncMock()
@@ -139,7 +158,8 @@ async def test_pot_list_page_happy_path_fires_render(
     await handle_pot_list_page(
         _mk_cq(
             callback_data=PotListPage(page=1).pack(),
-            telegram_id=1, bot=fake_bot,
+            telegram_id=1,
+            bot=fake_bot,
         ),
         PotListPage(page=1),
         session=session,
@@ -150,14 +170,16 @@ async def test_pot_list_page_happy_path_fires_render(
 
 
 async def test_pot_list_page_no_msg_id_returns_early(
-    session: RedisPotentialSession, fake_bot: AsyncMock,
+    session: RedisPotentialSession,
+    fake_bot: AsyncMock,
 ):
     # No save_msg_id call -> None.
     list_fetcher = AsyncMock()
     await handle_pot_list_page(
         _mk_cq(
             callback_data=PotListPage(page=1).pack(),
-            telegram_id=1, bot=fake_bot,
+            telegram_id=1,
+            bot=fake_bot,
         ),
         PotListPage(page=1),
         session=session,
@@ -181,7 +203,8 @@ async def test_pot_list_open_stores_contact_id_in_fsm(
     await handle_pot_list_open(
         _mk_cq(
             callback_data=PotListOpen(contact_id=42).pack(),
-            telegram_id=1, bot=fake_bot,
+            telegram_id=1,
+            bot=fake_bot,
         ),
         PotListOpen(contact_id=42),
         ca,
@@ -207,7 +230,8 @@ async def test_pot_list_open_no_msg_id_returns_early(
     await handle_pot_list_open(
         _mk_cq(
             callback_data=PotListOpen(contact_id=42).pack(),
-            telegram_id=1, bot=fake_bot,
+            telegram_id=1,
+            bot=fake_bot,
         ),
         PotListOpen(contact_id=42),
         AsyncMock(),
@@ -241,7 +265,8 @@ async def test_pot_list_open_contact_not_found_shows_popup(
     await handle_pot_list_open(
         _mk_cq(
             callback_data=PotListOpen(contact_id=42).pack(),
-            telegram_id=1, bot=fake_bot,
+            telegram_id=1,
+            bot=fake_bot,
         ),
         PotListOpen(contact_id=42),
         ca,

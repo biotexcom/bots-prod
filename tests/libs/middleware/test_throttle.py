@@ -5,7 +5,6 @@ from unittest.mock import AsyncMock
 
 
 class TestThrottleMiddleware:
-
     async def test_first_click_passes_through(self) -> None:
         from libs.middleware.dispatcher.throttle import ThrottleMiddleware
 

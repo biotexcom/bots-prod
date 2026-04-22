@@ -57,7 +57,9 @@ class ContactPotentialRepository:
             ORDER BY pipeline_added_at DESC, id DESC
             OFFSET $2 LIMIT $3
             """,
-            telegram_id, offset, limit,
+            telegram_id,
+            offset,
+            limit,
         )
         return [
             ContactRow(

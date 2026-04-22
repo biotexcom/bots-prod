@@ -12,7 +12,9 @@ from potential.services.track_state.finality import compute_finality
 
 
 def _ev(
-    et: EventType, ts: datetime, payload: dict | None = None,
+    et: EventType,
+    ts: datetime,
+    payload: dict | None = None,
 ) -> CandidateEvent:
     return CandidateEvent(
         id=1,
@@ -42,7 +44,8 @@ def test_only_progressive_events_is_not_final() -> None:
     ],
 )
 def test_finalization_events_produce_correct_status(
-    event_type: EventType, expected_status: FinalStatus,
+    event_type: EventType,
+    expected_status: FinalStatus,
 ) -> None:
     events = [
         _ev(EventType.ADDED_TO_PIPELINE, datetime(2026, 4, 1)),
@@ -82,8 +85,7 @@ def test_reason_extracted_when_present() -> None:
 @given(st.lists(st.sampled_from(list(EventType)), max_size=30))
 def test_finality_is_deterministic(event_types: list[EventType]) -> None:
     events = [
-        _ev(et, datetime(2026, 4, 1 + i))
-        for i, et in enumerate(event_types[:28])
+        _ev(et, datetime(2026, 4, 1 + i)) for i, et in enumerate(event_types[:28])
     ]
     a = compute_finality(events)
     b = compute_finality(events)
@@ -95,8 +97,7 @@ def test_finality_idempotent_under_repeated_call(
     event_types: list[EventType],
 ) -> None:
     events = [
-        _ev(et, datetime(2026, 4, 1 + i))
-        for i, et in enumerate(event_types[:28])
+        _ev(et, datetime(2026, 4, 1 + i)) for i, et in enumerate(event_types[:28])
     ]
     first = compute_finality(events)
     second = compute_finality(events)
@@ -109,8 +110,7 @@ def test_final_status_always_within_enum(
     event_types: list[EventType],
 ) -> None:
     events = [
-        _ev(et, datetime(2026, 4, 1 + i))
-        for i, et in enumerate(event_types[:19])
+        _ev(et, datetime(2026, 4, 1 + i)) for i, et in enumerate(event_types[:19])
     ]
     result = compute_finality(events)
     if result is not None:

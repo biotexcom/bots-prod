@@ -36,7 +36,9 @@ class TraineeCardService:
         self._events = events
 
     async def fetch_card(
-        self, contact_id: int, telegram_id: int,
+        self,
+        contact_id: int,
+        telegram_id: int,
     ) -> PotentialCardData:
         async with asyncio.TaskGroup() as tg:
             contact_task = tg.create_task(

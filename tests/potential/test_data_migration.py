@@ -17,7 +17,10 @@ pytestmark = [
 
 _MIGRATION_PATH = (
     Path(__file__).resolve().parents[2]
-    / "db" / "migrations" / "potential" / "001_init.sql"
+    / "db"
+    / "migrations"
+    / "potential"
+    / "001_init.sql"
 )
 
 
@@ -44,7 +47,9 @@ async def _set_disposition(
 
 class TestDataMigration:
     async def test_backfill_creates_added_to_pipeline_for_existing_hot(
-        self, test_pool: asyncpg.Pool, cleanup_pg: None,
+        self,
+        test_pool: asyncpg.Pool,
+        cleanup_pg: None,
     ) -> None:
         await run_migrations(test_pool)
         c = await create_test_contact_pg(test_pool)
@@ -52,7 +57,8 @@ class TestDataMigration:
 
         # Clear any event created by the migration so we can re-run idempotently.
         await test_pool.execute(
-            "DELETE FROM call_bot.candidate_events WHERE contact_id = $1", c.id,
+            "DELETE FROM call_bot.candidate_events WHERE contact_id = $1",
+            c.id,
         )
 
         # Re-apply the migration SQL directly.
@@ -78,13 +84,16 @@ class TestDataMigration:
         assert contact_row["pipeline_added_at"] is not None
 
     async def test_backfill_is_idempotent(
-        self, test_pool: asyncpg.Pool, cleanup_pg: None,
+        self,
+        test_pool: asyncpg.Pool,
+        cleanup_pg: None,
     ) -> None:
         await run_migrations(test_pool)
         c = await create_test_contact_pg(test_pool)
         await _set_disposition(test_pool, c.id, "thinking")
         await test_pool.execute(
-            "DELETE FROM call_bot.candidate_events WHERE contact_id = $1", c.id,
+            "DELETE FROM call_bot.candidate_events WHERE contact_id = $1",
+            c.id,
         )
 
         sql = _MIGRATION_PATH.read_text(encoding="utf-8")
@@ -98,15 +107,21 @@ class TestDataMigration:
         assert count == 1
 
     async def test_backfill_skips_archived(
-        self, test_pool: asyncpg.Pool, cleanup_pg: None,
+        self,
+        test_pool: asyncpg.Pool,
+        cleanup_pg: None,
     ) -> None:
         await run_migrations(test_pool)
         c = await create_test_contact_pg(test_pool)
         await _set_disposition(
-            test_pool, c.id, "wants_program", status="archived",
+            test_pool,
+            c.id,
+            "wants_program",
+            status="archived",
         )
         await test_pool.execute(
-            "DELETE FROM call_bot.candidate_events WHERE contact_id = $1", c.id,
+            "DELETE FROM call_bot.candidate_events WHERE contact_id = $1",
+            c.id,
         )
 
         sql = _MIGRATION_PATH.read_text(encoding="utf-8")
@@ -119,7 +134,9 @@ class TestDataMigration:
         assert count == 0
 
     async def test_backfill_skips_unassigned(
-        self, test_pool: asyncpg.Pool, cleanup_pg: None,
+        self,
+        test_pool: asyncpg.Pool,
+        cleanup_pg: None,
     ) -> None:
         await run_migrations(test_pool)
         c = await create_test_contact_pg(test_pool)
@@ -133,7 +150,8 @@ class TestDataMigration:
             c.id,
         )
         await test_pool.execute(
-            "DELETE FROM call_bot.candidate_events WHERE contact_id = $1", c.id,
+            "DELETE FROM call_bot.candidate_events WHERE contact_id = $1",
+            c.id,
         )
 
         sql = _MIGRATION_PATH.read_text(encoding="utf-8")

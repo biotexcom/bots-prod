@@ -93,9 +93,14 @@ def register_menu_hooks(
             old_raw: str | None = await redis.get(key)
             if old_raw is not None:
                 await _delete_old_menu(
-                    bot, group_id=group_id, msg_id=int(old_raw), log_prefix=log_prefix,
+                    bot,
+                    group_id=group_id,
+                    msg_id=int(old_raw),
+                    log_prefix=log_prefix,
                 )
-                logger.info("topic_old_menu_cleaned", domain=log_prefix, old_msg_id=old_raw)
+                logger.info(
+                    "topic_old_menu_cleaned", domain=log_prefix, old_msg_id=old_raw
+                )
 
             # Send new menu
             menu_msg_id = await provide_menu(
@@ -127,6 +132,9 @@ def register_menu_hooks(
         raw: str | None = await redis.get(key)
         if raw is not None:
             await _delete_old_menu(
-                bot, group_id=group_id, msg_id=int(raw), log_prefix=log_prefix,
+                bot,
+                group_id=group_id,
+                msg_id=int(raw),
+                log_prefix=log_prefix,
             )
             await redis.delete(key)

@@ -30,14 +30,10 @@ def validate_init_data(init_data: str, bot_token: str) -> TelegramUser:
     received_hash = hash_list[0]
 
     # Build data-check-string: sorted key=value pairs joined by \n
-    data_check_string = "\n".join(
-        f"{k}={v[0]}" for k, v in sorted(parsed.items())
-    )
+    data_check_string = "\n".join(f"{k}={v[0]}" for k, v in sorted(parsed.items()))
 
     # Secret key = HMAC-SHA-256(key="WebAppData", msg=bot_token)
-    secret_key = hmac.new(
-        b"WebAppData", bot_token.encode(), hashlib.sha256
-    ).digest()
+    secret_key = hmac.new(b"WebAppData", bot_token.encode(), hashlib.sha256).digest()
 
     # Compute hash
     computed_hash = hmac.new(

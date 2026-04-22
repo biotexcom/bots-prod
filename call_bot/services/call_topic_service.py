@@ -28,6 +28,7 @@ def _call_topic_title() -> str:
     """Localized topic title — uses `_lang_var` (set by LangMiddleware)."""
     return _t(ru=CALL_TOPIC_TITLE_RU, uz=CALL_TOPIC_TITLE_UZ)
 
+
 _RETRYABLE_CREATE_ERRORS = (
     TelegramRetryAfter,
     TelegramServerError,

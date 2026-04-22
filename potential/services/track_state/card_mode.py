@@ -28,9 +28,7 @@ def compute_card_mode(
     # REJECTED/NOT_JOINED are *interim* -- contact stays in the list.
     if any(e.event_type == EventType.CONTACT_REJECTED for e in events):
         return CardMode.REJECTED
-    if any(
-        e.event_type == EventType.CONTACT_NOT_JOINED_PROGRAM for e in events
-    ):
+    if any(e.event_type == EventType.CONTACT_NOT_JOINED_PROGRAM for e in events):
         return CardMode.NOT_JOINED
     if tracks[2].kind != TrackStateKind.EMPTY:
         return CardMode.OTHER_ACTIVE

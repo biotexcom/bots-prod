@@ -49,8 +49,12 @@ async def _prompt(telegram_id: int, entity_id: int, lang: str) -> str:
 
 
 async def _confirm(
-    telegram_id: int, entity_id: int, lang: str,
-    *, original: str, normalized: str,
+    telegram_id: int,
+    entity_id: int,
+    lang: str,
+    *,
+    original: str,
+    normalized: str,
 ) -> str:
     _ = telegram_id, entity_id, lang
     return CokeStopTemplates.confirm(original=original, normalized=normalized)
@@ -62,8 +66,12 @@ async def _manual(telegram_id: int, entity_id: int, lang: str) -> str:
 
 
 async def _llm_failed(
-    telegram_id: int, entity_id: int, lang: str,
-    *, original: str, normalized: str,
+    telegram_id: int,
+    entity_id: int,
+    lang: str,
+    *,
+    original: str,
+    normalized: str,
 ) -> str:
     _ = telegram_id, entity_id, lang, normalized
     return CokeStopTemplates.llm_failed(original=original)
@@ -98,13 +106,15 @@ def create_coke_stop_router() -> Router:
     ) -> None:
         ctx = await build_save_context(cb, state)
         card = await card_fetcher.fetch_card(
-            contact_id=ctx.entity_id, telegram_id=ctx.telegram_id,
+            contact_id=ctx.entity_id,
+            telegram_id=ctx.telegram_id,
         )
         prev = card.track_a.coke_event_id
         if prev is None:
             logger.warning(
                 "coke_stop_no_active_coke",
-                telegram_id=ctx.telegram_id, contact_id=ctx.entity_id,
+                telegram_id=ctx.telegram_id,
+                contact_id=ctx.entity_id,
             )
             await state.clear()
             return
@@ -119,10 +129,14 @@ def create_coke_stop_router() -> Router:
             normalized_by_llm=ctx.normalized_by_llm,
         )
         card2 = await card_fetcher.fetch_card(
-            contact_id=ctx.entity_id, telegram_id=ctx.telegram_id,
+            contact_id=ctx.entity_id,
+            telegram_id=ctx.telegram_id,
         )
         fire_and_forget_card_render(
-            bot, ctx.telegram_id, card2, msg_id=ctx.entry_msg_id,
+            bot,
+            ctx.telegram_id,
+            card2,
+            msg_id=ctx.entry_msg_id,
         )
 
     @parent.callback_query(FlowStepCb.filter(F.step == FlowStepAction.CANCEL))
@@ -140,11 +154,15 @@ def create_coke_stop_router() -> Router:
         telegram_id = cb.from_user.id
         await state.set_state(None)
         card = await card_fetcher.fetch_card(
-            contact_id=entity_id, telegram_id=telegram_id,
+            contact_id=entity_id,
+            telegram_id=telegram_id,
         )
         fire_and_forget_sub_coke_render(
-            bot, telegram_id,
-            contact=card.contact, state=card.track_a, msg_id=entry_msg_id,
+            bot,
+            telegram_id,
+            contact=card.contact,
+            state=card.track_a,
+            msg_id=entry_msg_id,
         )
 
     return parent

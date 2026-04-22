@@ -20,5 +20,7 @@ def styled_button(
     style: ButtonStyle = "primary",
 ) -> InlineKeyboardButton:
     return InlineKeyboardButton(
-        text=text, callback_data=callback_data, style=style,
+        text=text,
+        callback_data=callback_data,
+        style=style,
     )

@@ -136,10 +136,13 @@ def create_period_waiting_router() -> Router:
         # PM-S3-4: clear before business logic.
         await state.clear()
         await saver.save_waiting_period(
-            contact_id=entity_id, telegram_id=telegram_id, expected_date=chosen,
+            contact_id=entity_id,
+            telegram_id=telegram_id,
+            expected_date=chosen,
         )
         card = await card_fetcher.fetch_card(
-            contact_id=entity_id, telegram_id=telegram_id,
+            contact_id=entity_id,
+            telegram_id=telegram_id,
         )
         fire_and_forget_card_render(bot, telegram_id, card, msg_id=entry_msg_id)
 
@@ -158,7 +161,8 @@ def create_period_waiting_router() -> Router:
         # PM-S4-3: preserve FSM data.
         await state.set_state(None)
         card = await card_fetcher.fetch_card(
-            contact_id=entity_id, telegram_id=telegram_id,
+            contact_id=entity_id,
+            telegram_id=telegram_id,
         )
         fire_and_forget_card_render(bot, telegram_id, card, msg_id=entry_msg_id)
 

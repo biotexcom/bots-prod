@@ -24,7 +24,9 @@ from libs.templates.content_filter import ContentFilterTemplates
     ],
 )
 def test_content_filter_templates_bilingual(
-    method: str, ru_expected: str, uz_expected: str,
+    method: str,
+    ru_expected: str,
+    uz_expected: str,
 ) -> None:
     fn = getattr(ContentFilterTemplates, method)
 

@@ -25,7 +25,11 @@ _NOW = datetime(2026, 1, 1, tzinfo=UTC)
 def _phone_list(phone: str) -> list[ContactPhone]:
     return [
         ContactPhone(
-            id=1, contact_id=1, phone=phone, is_primary=True, created_at=_NOW,
+            id=1,
+            contact_id=1,
+            phone=phone,
+            is_primary=True,
+            created_at=_NOW,
         ),
     ]
 

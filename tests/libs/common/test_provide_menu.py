@@ -48,7 +48,8 @@ def _menu_kwargs() -> dict[str, object]:
 
 
 def _make_dp_with_redis(
-    router: Router, fake_redis: AsyncMock,
+    router: Router,
+    fake_redis: AsyncMock,
 ) -> tuple[Dispatcher, object]:
     container = make_async_container(_FakeRedisProvider(fake_redis))
     dp = Dispatcher(storage=MemoryStorage())

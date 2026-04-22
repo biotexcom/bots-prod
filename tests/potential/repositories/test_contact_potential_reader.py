@@ -24,8 +24,11 @@ def _parse_ts(s: str) -> datetime:
 
 
 async def _set_hot_and_assigned(
-    pool: asyncpg.Pool, contact_id: int, telegram_id: int,
-    *, pipeline_added_at: str | None = None,
+    pool: asyncpg.Pool,
+    contact_id: int,
+    telegram_id: int,
+    *,
+    pipeline_added_at: str | None = None,
 ) -> None:
     ts = _parse_ts(pipeline_added_at) if pipeline_added_at else datetime.now(UTC)
     await pool.execute(
@@ -43,14 +46,18 @@ async def _set_hot_and_assigned(
 
 class TestHasCandidatesInPipeline:
     async def test_returns_false_without_rows(
-        self, test_pool: asyncpg.Pool, cleanup_pg: None,
+        self,
+        test_pool: asyncpg.Pool,
+        cleanup_pg: None,
     ) -> None:
         await run_migrations(test_pool)
         repo = ContactPotentialRepository(test_pool)
         assert await repo.has_candidates_in_pipeline(12345) is False
 
     async def test_true_when_hot_contact_assigned(
-        self, test_pool: asyncpg.Pool, cleanup_pg: None,
+        self,
+        test_pool: asyncpg.Pool,
+        cleanup_pg: None,
     ) -> None:
         await run_migrations(test_pool)
         c = await create_test_contact_pg(test_pool)
@@ -60,7 +67,9 @@ class TestHasCandidatesInPipeline:
         assert await repo.has_candidates_in_pipeline(12345) is True
 
     async def test_excludes_contacts_without_pipeline_added_at(
-        self, test_pool: asyncpg.Pool, cleanup_pg: None,
+        self,
+        test_pool: asyncpg.Pool,
+        cleanup_pg: None,
     ) -> None:
         await run_migrations(test_pool)
         c = await create_test_contact_pg(test_pool)
@@ -77,7 +86,9 @@ class TestHasCandidatesInPipeline:
         assert await repo.has_candidates_in_pipeline(12345) is False
 
     async def test_excludes_non_hot_warm_status(
-        self, test_pool: asyncpg.Pool, cleanup_pg: None,
+        self,
+        test_pool: asyncpg.Pool,
+        cleanup_pg: None,
     ) -> None:
         await run_migrations(test_pool)
         c = await create_test_contact_pg(test_pool)
@@ -97,7 +108,9 @@ class TestHasCandidatesInPipeline:
 
 class TestGetPage:
     async def test_returns_only_assigned_active_contacts(
-        self, test_pool: asyncpg.Pool, cleanup_pg: None,
+        self,
+        test_pool: asyncpg.Pool,
+        cleanup_pg: None,
     ) -> None:
         await run_migrations(test_pool)
         tid = 11111
@@ -107,16 +120,22 @@ class TestGetPage:
         c_d = await create_test_contact_pg(test_pool, name="D")
 
         await _set_hot_and_assigned(
-            test_pool, c_a.id, tid,
+            test_pool,
+            c_a.id,
+            tid,
             pipeline_added_at="2026-04-20 10:00:00+00",
         )
         await _set_hot_and_assigned(
-            test_pool, c_b.id, tid,
+            test_pool,
+            c_b.id,
+            tid,
             pipeline_added_at="2026-04-21 10:00:00+00",
         )
         # Different trainee -- should not appear.
         await _set_hot_and_assigned(
-            test_pool, c_d.id, 99,
+            test_pool,
+            c_d.id,
+            99,
             pipeline_added_at="2026-04-21 10:00:00+00",
         )
 
@@ -125,14 +144,18 @@ class TestGetPage:
         assert [r.name for r in rows] == ["B", "A"]
 
     async def test_offset_and_limit(
-        self, test_pool: asyncpg.Pool, cleanup_pg: None,
+        self,
+        test_pool: asyncpg.Pool,
+        cleanup_pg: None,
     ) -> None:
         await run_migrations(test_pool)
         tid = 22222
         for i in range(12):
             c = await create_test_contact_pg(test_pool, name=f"c{i}")
             await _set_hot_and_assigned(
-                test_pool, c.id, tid,
+                test_pool,
+                c.id,
+                tid,
                 pipeline_added_at=f"2026-04-{i + 1:02d} 10:00:00+00",
             )
 
@@ -143,7 +166,9 @@ class TestGetPage:
         assert len(page_2) == 2
 
     async def test_partial_index_exists(
-        self, test_pool: asyncpg.Pool, cleanup_pg: None,
+        self,
+        test_pool: asyncpg.Pool,
+        cleanup_pg: None,
     ) -> None:
         """R4: the partial index `idx_contacts_pipeline_active` MUST exist.
 
@@ -172,14 +197,18 @@ class TestGetPage:
 
 class TestCountActive:
     async def test_zero_for_empty_trainee(
-        self, test_pool: asyncpg.Pool, cleanup_pg: None,
+        self,
+        test_pool: asyncpg.Pool,
+        cleanup_pg: None,
     ) -> None:
         await run_migrations(test_pool)
         repo = ContactPotentialRepository(test_pool)
         assert await repo.count_active(44444) == 0
 
     async def test_counts_only_active(
-        self, test_pool: asyncpg.Pool, cleanup_pg: None,
+        self,
+        test_pool: asyncpg.Pool,
+        cleanup_pg: None,
     ) -> None:
         await run_migrations(test_pool)
         tid = 55555
@@ -194,7 +223,9 @@ class TestCountActive:
         assert await repo.count_active(tid) == 3
 
     async def test_count_active_uses_same_partial_index_predicate(
-        self, test_pool: asyncpg.Pool, cleanup_pg: None,
+        self,
+        test_pool: asyncpg.Pool,
+        cleanup_pg: None,
     ) -> None:
         """The COUNT(*) query filter MUST logically match the partial index
         predicate so Postgres can use it at scale. Smoke-check: the set of
@@ -209,7 +240,9 @@ class TestCountActive:
 
 class TestGetFilterCounts:
     async def test_returns_ten_zeros_in_s2(
-        self, test_pool: asyncpg.Pool, cleanup_pg: None,
+        self,
+        test_pool: asyncpg.Pool,
+        cleanup_pg: None,
     ) -> None:
         repo = ContactPotentialRepository(test_pool)
         counts = await repo.get_filter_counts(1)

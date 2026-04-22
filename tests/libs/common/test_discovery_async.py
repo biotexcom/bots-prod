@@ -42,7 +42,8 @@ def features_pkg(tmp_path: Path) -> Iterator[tuple[str, Path]]:
 async def test_sync_setup_no_args(features_pkg: tuple[str, Path]) -> None:
     pkg_name, pkg_root = features_pkg
     _write_feature(
-        pkg_root, "a",
+        pkg_root,
+        "a",
         """
         from aiogram import Router
         def setup():
@@ -51,7 +52,10 @@ async def test_sync_setup_no_args(features_pkg: tuple[str, Path]) -> None:
     )
     container = MagicMock()
     routers = await discover_routers(
-        str(pkg_root), pkg_name, {"a": 0}, container=container,
+        str(pkg_root),
+        pkg_name,
+        {"a": 0},
+        container=container,
     )
     assert [r.name for r in routers] == ["a"]
 
@@ -59,7 +63,8 @@ async def test_sync_setup_no_args(features_pkg: tuple[str, Path]) -> None:
 async def test_sync_setup_with_container_arg(features_pkg: tuple[str, Path]) -> None:
     pkg_name, pkg_root = features_pkg
     _write_feature(
-        pkg_root, "b",
+        pkg_root,
+        "b",
         """
         from aiogram import Router
         def setup(container):
@@ -70,7 +75,10 @@ async def test_sync_setup_with_container_arg(features_pkg: tuple[str, Path]) -> 
     )
     container = MagicMock()
     routers = await discover_routers(
-        str(pkg_root), pkg_name, {"b": 0}, container=container,
+        str(pkg_root),
+        pkg_name,
+        {"b": 0},
+        container=container,
     )
     assert routers[0]._captured is container  # type: ignore[attr-defined]
 
@@ -78,7 +86,8 @@ async def test_sync_setup_with_container_arg(features_pkg: tuple[str, Path]) -> 
 async def test_async_setup_no_args(features_pkg: tuple[str, Path]) -> None:
     pkg_name, pkg_root = features_pkg
     _write_feature(
-        pkg_root, "c",
+        pkg_root,
+        "c",
         """
         from aiogram import Router
         async def setup():
@@ -87,7 +96,10 @@ async def test_async_setup_no_args(features_pkg: tuple[str, Path]) -> None:
     )
     container = MagicMock()
     routers = await discover_routers(
-        str(pkg_root), pkg_name, {"c": 0}, container=container,
+        str(pkg_root),
+        pkg_name,
+        {"c": 0},
+        container=container,
     )
     assert [r.name for r in routers] == ["c"]
 
@@ -95,7 +107,8 @@ async def test_async_setup_no_args(features_pkg: tuple[str, Path]) -> None:
 async def test_async_setup_with_container_arg(features_pkg: tuple[str, Path]) -> None:
     pkg_name, pkg_root = features_pkg
     _write_feature(
-        pkg_root, "d",
+        pkg_root,
+        "d",
         """
         from aiogram import Router
         async def setup(container):
@@ -106,7 +119,10 @@ async def test_async_setup_with_container_arg(features_pkg: tuple[str, Path]) ->
     )
     container = MagicMock()
     routers = await discover_routers(
-        str(pkg_root), pkg_name, {"d": 0}, container=container,
+        str(pkg_root),
+        pkg_name,
+        {"d": 0},
+        container=container,
     )
     assert routers[0]._captured is container  # type: ignore[attr-defined]
 
@@ -115,7 +131,8 @@ async def test_priority_sorts_ascending(features_pkg: tuple[str, Path]) -> None:
     pkg_name, pkg_root = features_pkg
     for letter in ("x", "y", "z"):
         _write_feature(
-            pkg_root, letter,
+            pkg_root,
+            letter,
             f"""
             from aiogram import Router
             def setup():
@@ -124,7 +141,10 @@ async def test_priority_sorts_ascending(features_pkg: tuple[str, Path]) -> None:
         )
     container = MagicMock()
     routers = await discover_routers(
-        str(pkg_root), pkg_name, {"z": -1, "x": 0, "y": 5}, container=container,
+        str(pkg_root),
+        pkg_name,
+        {"z": -1, "x": 0, "y": 5},
+        container=container,
     )
     assert [r.name for r in routers] == ["z", "x", "y"]
 
@@ -150,7 +170,8 @@ async def test_non_package_module_skipped(features_pkg: tuple[str, Path]) -> Non
         "from aiogram import Router\ndef setup():\n    return Router(name='stray')\n",
     )
     _write_feature(
-        pkg_root, "real",
+        pkg_root,
+        "real",
         """
         from aiogram import Router
         def setup():
@@ -159,7 +180,10 @@ async def test_non_package_module_skipped(features_pkg: tuple[str, Path]) -> Non
     )
     container = MagicMock()
     routers = await discover_routers(
-        str(pkg_root), pkg_name, {"real": 0}, container=container,
+        str(pkg_root),
+        pkg_name,
+        {"real": 0},
+        container=container,
     )
     assert [r.name for r in routers] == ["real"]
 
@@ -172,7 +196,8 @@ async def test_missing_priority_logs_warning(
 
     pkg_name, pkg_root = features_pkg
     _write_feature(
-        pkg_root, "orphan",
+        pkg_root,
+        "orphan",
         """
         from aiogram import Router
         def setup():
@@ -182,7 +207,10 @@ async def test_missing_priority_logs_warning(
     container = MagicMock()
     with capture_logs() as captured:
         await discover_routers(
-            str(pkg_root), pkg_name, {}, container=container,
+            str(pkg_root),
+            pkg_name,
+            {},
+            container=container,
         )
     events = [e.get("event") for e in captured]
     assert "router_missing_priority" in events
@@ -199,7 +227,8 @@ async def test_priority_present_no_warning(
 
     pkg_name, pkg_root = features_pkg
     _write_feature(
-        pkg_root, "happy",
+        pkg_root,
+        "happy",
         """
         from aiogram import Router
         def setup():
@@ -209,7 +238,10 @@ async def test_priority_present_no_warning(
     container = MagicMock()
     with capture_logs() as captured:
         await discover_routers(
-            str(pkg_root), pkg_name, {"happy": 0}, container=container,
+            str(pkg_root),
+            pkg_name,
+            {"happy": 0},
+            container=container,
         )
     events = [e.get("event") for e in captured]
     assert "router_missing_priority" not in events

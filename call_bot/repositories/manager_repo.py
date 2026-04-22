@@ -18,11 +18,20 @@ class ManagerRepository:
 
     __slots__ = ("_pool",)
 
-    _ALLOWED_COLUMNS: frozenset[str] = frozenset({
-        "telegram_id", "pseudonym", "real_name", "email", "email_password",
-        "unitalk_login", "unitalk_password", "sip_line",
-        "role", "is_active",
-    })
+    _ALLOWED_COLUMNS: frozenset[str] = frozenset(
+        {
+            "telegram_id",
+            "pseudonym",
+            "real_name",
+            "email",
+            "email_password",
+            "unitalk_login",
+            "unitalk_password",
+            "sip_line",
+            "role",
+            "is_active",
+        }
+    )
 
     def __init__(self, pool: asyncpg.Pool) -> None:
         self._pool = pool
@@ -54,7 +63,8 @@ class ManagerRepository:
 
     async def get_by_id(self, manager_id: int) -> Manager | None:
         row = await self._pool.fetchrow(
-            "SELECT * FROM call_bot.managers WHERE id = $1", manager_id,
+            "SELECT * FROM call_bot.managers WHERE id = $1",
+            manager_id,
         )
         if row is None:
             return None
@@ -64,14 +74,16 @@ class ManagerRepository:
     async def update_active(self, manager_id: int, *, is_active: bool) -> Manager:
         row = await self._pool.fetchrow(
             "UPDATE call_bot.managers SET is_active = $1 WHERE id = $2 RETURNING *",
-            is_active, manager_id,
+            is_active,
+            manager_id,
         )
         if row is None:
             msg = f"Manager {manager_id} not found"
             raise ValueError(msg)
         logger.debug(
             "manager_active_updated",
-            manager_id=manager_id, is_active=is_active,
+            manager_id=manager_id,
+            is_active=is_active,
         )
         return Manager.model_validate(dict(row))
 

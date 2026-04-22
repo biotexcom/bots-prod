@@ -31,11 +31,14 @@ class ContactPhoneRepository:
         return [ContactPhone.model_validate(dict(r)) for r in rows]
 
     async def replace_phones(
-        self, contact_id: int, phones: list[dict[str, object]],
+        self,
+        contact_id: int,
+        phones: list[dict[str, object]],
     ) -> list[ContactPhone]:
         rows = await self._pool.fetch(
             "SELECT * FROM call_bot.replace_contact_phones($1, $2::jsonb)",
-            contact_id, phones,
+            contact_id,
+            phones,
         )
         logger.info("phones_replaced", contact_id=contact_id, count=len(rows))
         return [ContactPhone.model_validate(dict(r)) for r in rows]

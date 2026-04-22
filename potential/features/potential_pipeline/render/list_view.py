@@ -61,39 +61,44 @@ def build_list_keyboard(data: ListPageData) -> InlineKeyboardMarkup:
     # Pagination row (always 5 buttons; clamps at ends).
     if data.total_pages > 1 or data.rows:
         total_pages = max(1, data.total_pages)
-        rows.append([
-            InlineKeyboardButton(
-                text=ListTemplates.btn_first(),
-                callback_data=PotListPage(page=1).pack(),
-            ),
-            InlineKeyboardButton(
-                text=ListTemplates.btn_prev(),
-                callback_data=PotListPage(page=max(1, data.page - 1)).pack(),
-            ),
-            InlineKeyboardButton(
-                text=ListTemplates.btn_page_counter(
-                    page=data.page, total_pages=total_pages,
+        rows.append(
+            [
+                InlineKeyboardButton(
+                    text=ListTemplates.btn_first(),
+                    callback_data=PotListPage(page=1).pack(),
                 ),
-                callback_data=PotListPage(page=data.page).pack(),
-            ),
-            InlineKeyboardButton(
-                text=ListTemplates.btn_next(),
-                callback_data=PotListPage(
-                    page=min(total_pages, data.page + 1),
-                ).pack(),
-            ),
-            InlineKeyboardButton(
-                text=ListTemplates.btn_last(),
-                callback_data=PotListPage(page=total_pages).pack(),
-            ),
-        ])
+                InlineKeyboardButton(
+                    text=ListTemplates.btn_prev(),
+                    callback_data=PotListPage(page=max(1, data.page - 1)).pack(),
+                ),
+                InlineKeyboardButton(
+                    text=ListTemplates.btn_page_counter(
+                        page=data.page,
+                        total_pages=total_pages,
+                    ),
+                    callback_data=PotListPage(page=data.page).pack(),
+                ),
+                InlineKeyboardButton(
+                    text=ListTemplates.btn_next(),
+                    callback_data=PotListPage(
+                        page=min(total_pages, data.page + 1),
+                    ).pack(),
+                ),
+                InlineKeyboardButton(
+                    text=ListTemplates.btn_last(),
+                    callback_data=PotListPage(page=total_pages).pack(),
+                ),
+            ]
+        )
     # Filter button. S2 stub: fires dev-popup via on_filter_stub handler.
-    rows.append([
-        InlineKeyboardButton(
-            text=ListTemplates.btn_filter(),
-            callback_data=PotFilter(category=FilterCategory.WAITING_PERIOD).pack(),
-        ),
-    ])
+    rows.append(
+        [
+            InlineKeyboardButton(
+                text=ListTemplates.btn_filter(),
+                callback_data=PotFilter(category=FilterCategory.WAITING_PERIOD).pack(),
+            ),
+        ]
+    )
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -107,7 +112,11 @@ async def render_list(
     text = build_list_text(data)
     kb = build_list_keyboard(data)
     await edit_message(
-        bot, chat_id=telegram_id, message_id=msg_id, text=text, reply_markup=kb,
+        bot,
+        chat_id=telegram_id,
+        message_id=msg_id,
+        text=text,
+        reply_markup=kb,
         parse_mode=None,
     )
 

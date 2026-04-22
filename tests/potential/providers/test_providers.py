@@ -96,11 +96,14 @@ async def test_contact_potential_resolves(container) -> None:
 async def test_topic_protocols_resolve(container) -> None:
     async with container() as request:
         assert isinstance(
-            await request.get(PotentialTopicEnsurer), PotentialTopicEnsurer,
+            await request.get(PotentialTopicEnsurer),
+            PotentialTopicEnsurer,
         )
         assert isinstance(
-            await request.get(PotentialTopicHider), PotentialTopicHider,
+            await request.get(PotentialTopicHider),
+            PotentialTopicHider,
         )
         assert isinstance(
-            await request.get(PotentialTopicRefresher), PotentialTopicRefresher,
+            await request.get(PotentialTopicRefresher),
+            PotentialTopicRefresher,
         )

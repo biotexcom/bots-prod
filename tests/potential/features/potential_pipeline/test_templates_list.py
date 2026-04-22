@@ -26,7 +26,9 @@ def test_header_no_filter_uz() -> None:
 def test_header_with_filter_ru() -> None:
     _lang_var.set("ru")
     text = ListTemplates.header(
-        total=47, filter_label="⏳ Ждут месячные", matched=5,
+        total=47,
+        filter_label="⏳ Ждут месячные",
+        matched=5,
     )
     assert "5/47" in text
     assert "Фильтр" in text
@@ -44,7 +46,9 @@ def test_empty_list_placeholder_uz_differs_from_ru() -> None:
 def test_row_format_uses_name_and_state() -> None:
     _lang_var.set("ru")
     line = ListTemplates.row(
-        index=1, name="Маша", state_lines=["⏳ Ждём месячные"],
+        index=1,
+        name="Маша",
+        state_lines=["⏳ Ждём месячные"],
     )
     assert "1." in line
     assert "Маша" in line

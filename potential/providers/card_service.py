@@ -17,5 +17,7 @@ class CardServiceProvider(Provider):
         events: EventReader,
     ) -> AnyOf[TraineeCardService, CardFetcher]:
         return TraineeCardService(
-            contacts=contacts, phones=phones, events=events,
+            contacts=contacts,
+            phones=phones,
+            events=events,
         )

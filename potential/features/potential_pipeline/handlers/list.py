@@ -58,7 +58,9 @@ async def handle_pot_list_page(
     # and filter menu is a popup stub). We keep filter_key so save_ui_state
     # preserves it across pagination clicks for S7 when filter is wired.
     page_data = await list_fetcher.fetch_page(
-        telegram_id, filter_=None, page=page,
+        telegram_id,
+        filter_=None,
+        page=page,
     )
     await session.save_ui_state(
         telegram_id,
@@ -67,7 +69,10 @@ async def handle_pot_list_page(
         opened_contact_id=None,
     )
     fire_and_forget_list_render(
-        callback.bot, telegram_id, page_data, msg_id=msg_id,
+        callback.bot,
+        telegram_id,
+        page_data,
+        msg_id=msg_id,
     )
 
 
@@ -102,7 +107,8 @@ async def handle_pot_list_open(
     missing = False
     try:
         card = await card_fetcher.fetch_card(
-            contact_id=callback_data.contact_id, telegram_id=telegram_id,
+            contact_id=callback_data.contact_id,
+            telegram_id=telegram_id,
         )
     except* ContactNotFoundError:
         missing = True
@@ -116,7 +122,10 @@ async def handle_pot_list_open(
         return
     assert card is not None
     fire_and_forget_card_render(
-        callback.bot, telegram_id, card, msg_id=msg_id,
+        callback.bot,
+        telegram_id,
+        card,
+        msg_id=msg_id,
     )
     logger.info(
         "pot_card_opened",
@@ -137,8 +146,10 @@ def create_list_router() -> Router:
         list_fetcher: FromDishka[ListPageFetcher],
     ) -> None:
         await handle_pot_list_page(
-            callback, callback_data,
-            session=session, list_fetcher=list_fetcher,
+            callback,
+            callback_data,
+            session=session,
+            list_fetcher=list_fetcher,
         )
 
     @router.callback_query(PotListOpen.filter())
@@ -153,8 +164,12 @@ def create_list_router() -> Router:
         card_fetcher: FromDishka[CardFetcher],
     ) -> None:
         await handle_pot_list_open(
-            callback, callback_data, callback_answer, state,
-            session=session, card_fetcher=card_fetcher,
+            callback,
+            callback_data,
+            callback_answer,
+            state,
+            session=session,
+            card_fetcher=card_fetcher,
         )
 
     return router

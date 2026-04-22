@@ -55,7 +55,8 @@ def _page_slice(
             i,
             m,
             TraineeListTemplates.format_name(
-                pseudonym=m.pseudonym, real_name=m.real_name,
+                pseudonym=m.pseudonym,
+                real_name=m.real_name,
             ),
         )
         for i, m in enumerate(page_managers, start=start + 1)
@@ -449,7 +450,8 @@ def create_router() -> Router:
         await _refresh_list(tracker, callback.bot, msg.chat.id, managers, page)
 
         await callback.answer(
-            TraineeListTemplates.manager_activated(), show_alert=False,
+            TraineeListTemplates.manager_activated(),
+            show_alert=False,
         )
 
     return router
