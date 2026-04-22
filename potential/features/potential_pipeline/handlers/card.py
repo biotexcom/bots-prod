@@ -22,12 +22,13 @@ from potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
 )
 from potential.repositories.redis_potential_session import RedisPotentialSession
-from potential.services.protocols import ListPageFetcher
+from potential.services.protocols import CardFetcher, ListPageFetcher
 
 logger = structlog.get_logger(__name__)
 
+# PERIOD removed in S4 -- dispatched via handle_period_entry.
 _DISABLED_ACTIONS: frozenset[CardAction] = frozenset({
-    CardAction.PERIOD, CardAction.ANALYSES, CardAction.OTHER,
+    CardAction.ANALYSES, CardAction.OTHER,
     CardAction.FINAL, CardAction.HISTORY,
     CardAction.RETURN_TO_QUEUE, CardAction.ARCHIVE,
 })
@@ -41,6 +42,7 @@ async def handle_pot_card_action(
     *,
     session: RedisPotentialSession,
     list_fetcher: ListPageFetcher,
+    card_fetcher: CardFetcher,
 ) -> None:
     assert callback.from_user is not None
     assert callback.bot is not None
@@ -64,6 +66,22 @@ async def handle_pot_card_action(
         )
         fire_and_forget_list_render(
             callback.bot, telegram_id, page_data, msg_id=msg_id,
+        )
+        return
+
+    if action == CardAction.PERIOD:
+        # Lazy imports avoid loading Track A flow modules unless PERIOD clicked.
+        from potential.features.potential_pipeline.handlers.track_a.dispatcher import (
+            handle_period_entry,
+        )
+        from potential.features.potential_pipeline.handlers.track_a.period_waiting_picker import (
+            enter_period_picker,
+        )
+
+        await handle_period_entry(
+            callback, state,
+            card_fetcher=card_fetcher,
+            enter_period_picker=enter_period_picker,
         )
         return
 
@@ -97,10 +115,12 @@ def create_card_router() -> Router:
         state: FSMContext,
         session: FromDishka[RedisPotentialSession],
         list_fetcher: FromDishka[ListPageFetcher],
+        card_fetcher: FromDishka[CardFetcher],
     ) -> None:
         await handle_pot_card_action(
             callback, callback_data, callback_answer, state,
             session=session, list_fetcher=list_fetcher,
+            card_fetcher=card_fetcher,
         )
 
     @router.callback_query(PotFilter.filter())

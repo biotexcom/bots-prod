@@ -58,7 +58,7 @@ def _mk_cq(action: CardAction, bot: AsyncMock) -> CallbackQuery:
 
 
 @pytest.mark.parametrize("action", [
-    CardAction.PERIOD, CardAction.ANALYSES, CardAction.OTHER,
+    CardAction.ANALYSES, CardAction.OTHER,
     CardAction.FINAL, CardAction.HISTORY,
     CardAction.RETURN_TO_QUEUE, CardAction.ARCHIVE,
 ])
@@ -76,6 +76,7 @@ async def test_disabled_card_action_shows_dev_popup(
         fsm,
         session=session,
         list_fetcher=AsyncMock(),
+        card_fetcher=AsyncMock(),
     )
     assert ca.text is not None
     assert "разработке" in ca.text or "ishlanmoqda" in ca.text
@@ -110,6 +111,7 @@ async def test_back_to_list_renders_list(
         fsm,
         session=session,
         list_fetcher=list_fetcher,
+        card_fetcher=AsyncMock(),
     )
     list_fetcher.fetch_page.assert_awaited_once_with(
         1, filter_=None, page=2,
@@ -134,6 +136,7 @@ async def test_back_to_list_no_msg_id_returns_early(
         fsm,
         session=session,
         list_fetcher=list_fetcher,
+        card_fetcher=AsyncMock(),
     )
     # State cleared as a side-effect of the early path.
     assert await fsm.get_state() is None
