@@ -473,7 +473,7 @@ New pipeline package `potential/` alongside `call_bot/` and `visa_bot/`. Full ar
 ##### 4. libs/ dead code removal (unlocked by visa_bot deletion + S4c)
 
 21. Delete directories:
-    - `libs/ocr/` (errors.py, textract_service.py, gemini_service.py, ocr_pipeline.py, templates.py, __init__.py).
+    - `libs/ocr/` — ALL 6 files (`errors.py` with `OcrApiError` + `OcrExtractionError`, `textract_service.py` with AWS Textract client, `gemini_service.py` with Gemini SDK wrapper, `ocr_pipeline.py` with Pillow image preprocessing, `templates.py` with `OcrTemplates`, `__init__.py`).
     - `tests/libs/ocr/` (test_textract_service.py, test_gemini_service.py, test_ocr_pipeline.py).
 22. Delete files:
     - `libs/providers/ocr.py::OcrInfraProvider` (provided TextractService, GeminiService, OcrPipeline — all deleted).
@@ -481,12 +481,18 @@ New pipeline package `potential/` alongside `call_bot/` and `visa_bot/`. Full ar
     - `libs/common/clear_handler.py` + `tests/libs/common/test_clear_handler.py`.
     - `libs/middleware/feature/topic_access.py` + `tests/call_bot/features/topic/test_topic_access.py` (already deleted by S4c — verify).
     - `tests/libs/middleware/test_topic_access*` if exists.
+22a. **Update `tests/libs/test_errors.py`** — grep-confirmed has 3 OCR refs: line 16 (`from libs.ocr.errors import OcrApiError, OcrExtractionError`), line 56 (`assert issubclass(OcrExtractionError, UserError)`), line 73 (`assert issubclass(OcrApiError, InfraError)`). Remove the import + both OCR-specific assertions. File still has value (tests for `BaseAppError` / `UserError` / `InfraError` hierarchy in `libs/errors.py`) — keep the file, strip the OCR-only test methods.
 23. Update `libs/providers/__init__.py::get_libs_providers()` — remove `OcrInfraProvider` from returned list. Now returns only `[InfraProvider]`.
 24. Update `libs/providers/infra.py::InfraProvider`:
     - Delete `get_supabase(settings)` provider method (yield-based).
     - Delete `from supabase import AsyncClient, acreate_client` import.
     - `AsyncClient` no longer provided from DI — any remaining consumer will fail to resolve (grep confirms zero call_bot/potential consumers).
-25. Update `libs/config.py::Settings` — delete `supabase_url` + `supabase_key` fields.
+25. Update `libs/config.py::Settings`:
+    - Delete `supabase_url` + `supabase_key` fields (only visa_bot repos consumed them).
+    - Delete `aws_textract_access_key_id` + `aws_textract_secret_access_key` + `aws_textract_region_name` fields (lines 82-84) — only `TextractService` consumed them and it's deleted in §21.
+    - **KEEP** `gemini_api_key` — still consumed by `potential/providers/llm_normalizer.py::LLMNormalizerProvider` (line 24). Verified: after `libs/providers/ocr.py` deletion the only remaining consumer is the potential LLM normalizer.
+    - `.env.example` lines 30-33: keep `GEMINI_API_KEY=...`, remove `AWS_TEXTRACT_ACCESS_KEY_ID`, `AWS_TEXTRACT_SECRET_ACCESS_KEY`, `AWS_TEXTRACT_REGION_NAME`.
+    - `.env`, `.env.test` — same cleanup for `AWS_TEXTRACT_*` env vars.
 26. Update `libs/middleware/__init__.py` — remove `TopicAccessMiddleware` re-export.
 27. Update `pyproject.toml`:
     - Remove `"supabase>=2.28.0"` from `[project.dependencies]`.
