@@ -43,11 +43,10 @@ libs/
     manager.py                     # Manager(BaseModel, frozen) — pseudonym, unitalk_password, email_password, unitalk_login. Shared by both bots + middleware
   repositories/
     __init__.py
-    protocols.py                   # ManagerAuthChecker, ManagerRoleReader, ManagerListReader, ManagerActiveWriter, ManagerBulkWriter, ManagerBulkDeleter
+    protocols.py                   # ManagerAuthChecker, ManagerRoleReader, ManagerListReader
   providers/
-    __init__.py                    # get_libs_providers() → [InfraProvider, OcrInfraProvider]
-    infra.py                       # InfraProvider (APP: Settings, asyncpg.Pool, Supabase AsyncClient, Bot, Redis)
-    ocr.py                         # OcrInfraProvider (APP: TextractService, GeminiService, OcrPipeline) — shared between domains
+    __init__.py                    # get_libs_providers() → [InfraProvider]
+    infra.py                       # InfraProvider (APP: Settings, asyncpg.Pool, Bot, Redis)
   middleware/                    # Shared middleware library
     __init__.py                  # get_global_middleware(notify) + re-exports (ContentFilterMiddleware, ContentRule, etc.)
     dispatcher/
@@ -57,7 +56,6 @@ libs/
       lang.py                    # LangMiddleware(supported, default) — parameterized language detection
     feature/
       __init__.py
-      topic_access.py            # TopicAccessMiddleware(group_id, thread_id, allowed_roles, no_access_text)
       manager_access.py          # ManagerAccessMiddleware(no_access_text, deactivated_text, allowed_roles, data_key)
     dialog/
       __init__.py
@@ -75,38 +73,33 @@ call_bot/
   models/render_flags.py         # CardFlags + BatchFlags — frozen dataclass for UI rendering
   models/import_result.py        # ImportResult(frozen dataclass) — CSV import result
   models/unitalk.py              # CallData, CallEndPayload, HistoryCallEntry — Unitalk API/webhook models
-  models/ocr.py                  # CallPassportResult(BaseModel) — passport extraction result with error field
   ngrok_tunnel.py                # start_tunnel(), stop_tunnel() — ngrok for dev webhooks
   services/
-    protocols.py                 # CallInitiator, BatchFetcher, CsvImporter, CardDataFetcher, PassportRecognizer, ContactCaller, CallHistoryRefresher, DispositionReporter, FormReader, FormWriter, PageDataReader
+    protocols.py                 # CallInitiator, BatchFetcher, CardDataFetcher, ContactCaller, CallHistoryRefresher, DispositionReporter, FormReader, FormWriter, PageDataReader, ContactCreator
     contact_form_service.py      # ContactFormService — webapp form get_form + update_form
     batch_service.py             # BatchService(5 deps) — get_batch, resume_batch, release_and_get_batch, reconcile, calc_start_position
     call_service.py              # CallService: call() + refresh() — extracted from card.py
-    import_service.py            # ImportService(ContactPhoneChecker, ContactBulkWriter, ContactPhoneBulkWriter) — inserts phones into contact_phones
     unitalk_service.py           # UnitalkService(httpx.AsyncClient) — direct_call() + get_call_history()
     trainee_card_service.py      # TraineeCardService — collects CardData from Contact repo + RedisCallState + RedisTraineeSession
-    passport_ocr.py              # CallPassportRecognizer — call_bot-specific prompt + Gemini structured extraction
   repositories/
-    protocols.py                 # Contact protocols (13): ContactBatchReader, ContactCallMarker, ContactAssignmentFetcher, ContactAssignmentReleaser, ContactByIdReader, ContactBulkWriter, ContactBulkDeleter, ContactDispositionWriter, ContactFieldUpdater, ContactPhoneChecker, ContactPhoneReader, ContactPhoneWriter, ContactPhoneBulkWriter
-    manager_repo.py              # ManagerRepository(asyncpg.Pool) — call_bot.managers CRUD (get_by_telegram_id, get_active_by_role, upsert, etc.)
-    contact_repo.py              # ContactRepository(asyncpg.Pool) — assign_batch (RPC), mark_called, mark_called_batch, get_assigned_ids, release_assigned, count_all, get_id_at_offset, delete_all, update_fields
+    protocols.py                 # Contact protocols: ContactBatchReader, ContactCallMarker, ContactAssignmentFetcher, ContactAssignmentReleaser, ContactByIdReader, ContactDispositionWriter, ContactFieldUpdater, ContactPhoneChecker, ContactPhoneReader, ContactPhoneWriter, ContactCreator
+    manager_repo.py              # ManagerRepository(asyncpg.Pool) — call_bot.managers read-only (get_by_telegram_id, get_active_by_role, get_all, get_by_id)
+    contact_repo.py              # ContactRepository(asyncpg.Pool) — assign_batch (RPC), mark_called, mark_called_batch, get_assigned_ids, release_assigned, count_all, get_id_at_offset, update_fields
     contact_phone_repo.py        # ContactPhoneRepository(asyncpg.Pool) — CRUD for contact_phones (get_by_contact_id, replace_phones via RPC)
     redis_session.py             # RedisTraineeSession — Redis hash for batch + UI state + msg tracking (trainee:session:{tid})
     redis_call_state.py          # RedisCallState — Redis hash for per-contact call lifecycle (trainee:call:{tid})
   providers/
     __init__.py                  # get_all_providers() auto-discovery
-    manager.py                   # ManagerProvider (REQUEST: ManagerRepository(Pool) → ManagerAuthChecker/RoleReader/ListReader/ActiveWriter/BulkWriter/BulkDeleter)
-    contact.py                   # ContactProvider (REQUEST: repo + BatchReader/BulkWriter/BulkDeleter/AssignmentFetcher/AssignmentReleaser/DispositionWriter/FieldUpdater; APP: ContactByIdReader + ContactCallMarker)
+    manager.py                   # ManagerProvider (REQUEST: ManagerRepository(Pool) → ManagerAuthChecker/RoleReader/ListReader)
+    contact.py                   # ContactProvider (REQUEST: repo + BatchReader/AssignmentFetcher/AssignmentReleaser/DispositionWriter/FieldUpdater/ContactCreator; APP: ContactByIdReader + ContactCallMarker)
     batch.py                     # BatchProvider (REQUEST: BatchService(5 deps: reader, call_marker, releaser, fetcher, call_state) + BatchFetcher)
-    import_.py                   # ImportProvider (REQUEST: ImportService(3 deps: phone_checker, writer, phone_writer) + CsvImporter)
-    ocr.py                       # OcrProvider (APP: TextractService, GeminiService, OcrPipeline, CallPassportRecognizer → PassportRecognizer)
     storage.py                   # StorageProvider (APP: BaseStorage for FSM cleanup)
     unitalk.py                   # UnitalkProvider (APP: httpx.AsyncClient + UnitalkService → CallInitiator, CallHistoryReader)
     trainee_session.py           # TraineeSessionProvider (APP: RedisTraineeSession)
     call_state.py                # CallStateProvider (APP: RedisCallState)
     trainee_card.py              # TraineeCardProvider (REQUEST: TraineeCardService(4 deps: session, call_state, reader, phone_reader) → CardDataFetcher)
     call_service.py              # CallServiceProvider (REQUEST: CallService → ContactCaller + CallHistoryRefresher)
-    contact_phone.py             # ContactPhoneProvider (REQUEST: repo → ContactPhoneReader + ContactPhoneWriter + ContactPhoneChecker + ContactPhoneBulkWriter)
+    contact_phone.py             # ContactPhoneProvider (REQUEST: repo → ContactPhoneReader + ContactPhoneWriter + ContactPhoneChecker)
     contact_form.py              # ContactFormProvider (REQUEST: service → FormReader + FormWriter + PageDataReader)
   features/
     __init__.py                  # auto_discover() -> list[Router]
@@ -125,34 +118,6 @@ call_bot/
         start.py                 # /start → Redis reset + onboarding (two messages: instruction + "Understood" button)
         batch.py                 # on_understood, on_back, on_new_batch — batch list callbacks
         card.py                  # on_contact, on_call — card callbacks + on_call_impl
-    topic/                       # setup() -> Router with TopicAccessMiddleware + ContentFilterMiddleware(rules) + sub-routers
-      states.py                  # TopicSG (waiting_csv, waiting_manager_id, waiting_passport_photo, waiting_pseudonym, waiting_email, waiting_password)
-      callbacks.py               # TopicMenuCallback(CallbackData), ManagerActionCallback(CallbackData)
-      menu.py                    # build_menu_keyboard(), MENU_ITEMS
-      provide_menu.py            # provide_menu(bot) + register_menu_hooks() — startup/shutdown hooks
-      templates/                 # Per-handler bilingual templates (_t(ru, uz))
-        __init__.py              # Re-exports all template classes
-        menu.py                  # MenuTemplates — header, buttons, no_access, use_menu_buttons
-        upload.py                # UploadTemplates — request_csv, import_result, invalid_file, processing
-        clear.py                 # ClearTemplates — cleared
-        get_id.py                # GetIdTemplates — enter_manager_id, invalid_manager_id, send_text
-        get_passport.py          # GetPassportTemplates — ask_passport_photo, processing_photo, passport_result
-        get_pseudonym.py         # GetPseudonymTemplates — ask_pseudonym, invalid_pseudonym, send_text
-        get_email.py             # GetEmailTemplates — ask_email, invalid_email, send_text
-        get_password.py          # GetPasswordTemplates — ask_password, invalid_password, trainee_saved, send_text
-        trainee_list.py          # TraineeListTemplates — list_header, list_item, manager_card, activate/deactivate
-      handlers/                  # sub-router per flow
-        __init__.py              # register_all(router) — include sub-routers
-        upload.py                # upload_router: on_upload, on_csv_received
-        clear.py                 # clear_router: on_clear
-        add_trainee/             # Multi-step add trainee flow (Phase 30)
-          __init__.py            # create_router() — assembles 5 step sub-routers
-          get_id.py              # Step 1: callback entry + Telegram ID validation (isdigit, ≤15)
-          get_passport.py        # Step 2: photo/document → PassportRecognizer → extracted name
-          get_pseudonym.py       # Step 3: pseudonym validation (3–50 chars)
-          get_email.py           # Step 4: email validation → transition to password step
-          get_password.py        # Step 5: password validation → upsert manager → done
-        trainee_list.py          # trainee_list_router: list/card/activate/deactivate + FSM cleanup
   templates/                      # (empty — lifecycle texts moved to libs/bot_info.py)
   api/
     __init__.py
@@ -160,8 +125,6 @@ call_bot/
       __init__.py              # POST /webhook/unitalk — dispatch by event, _verify_secret, lifecycle logging
       call_end.py              # handle_call_end() — CALL_END business logic (_KNOWN_COMBOS)
       call_answer.py           # handle_call_answer() — CALL_ANSWER: set answered flag, render ✏️
-      call_events.py           # publish_call_event() + SSE endpoint GET /api/call-events/{telegram_id}
-      call_new.py              # handle_call_new() — CALL_NEW: log lifecycle, publish for recorder
       webhook_utils.py         # parse_meta() — shared meta parser for call_end + call_answer
       webapp/
         __init__.py            # Webapp router assembly — prefix /api/webapp
@@ -171,121 +134,37 @@ call_bot/
         contact.py             # POST /api/webapp/contact — create new contact, background Sheets write
         error.py               # POST /api/webapp/error — frontend error reporting, rate-limited
         page.py                # GET /webapp — dynamic HTML with embedded form JSON (no auth)
-visa_bot/
-  __init__.py                        # Package marker
-  errors.py                          # VisaBotError = BaseAppError alias + GirlNotFoundError + PassportNotFoundError
-  common/
-    __init__.py
-    constants.py                     # DB_SCHEMA = "visa_bot"
-    date_utils.py                    # parse_date, format_date_ru, format_date_full_ru, today_for_country
-  models/
-    __init__.py
-    enums.py                         # Country, GirlStatus, FinishReason, ExtensionType, StaySource, ProgramStatus
-    girl.py                          # Girl(BaseModel, frozen) — visa_bot.girls
-    passport.py                      # Passport(BaseModel, frozen) — visa_bot.passports
-    stay.py                          # Stay(BaseModel, frozen) — visa_bot.stays
-    extension.py                     # Extension(BaseModel, frozen) — visa_bot.extensions
-    program.py                       # Program(BaseModel, frozen) — visa_bot.programs
-    blacklist.py                     # Blacklist(BaseModel, frozen) — visa_bot.blacklist
-    post_birth.py                    # PostBirthRecord + PostBirthPhone (BaseModel, frozen)
-    visa_result.py                   # VisaResult(frozen dataclass) + VisaStatusType
-    ocr.py                           # PassportOcrResult(BaseModel) — Gemini structured output
-    add_girl_result.py               # AddGirlResult(frozen dataclass) — service result
-  repositories/
-    __init__.py
-    protocols.py                     # ISP protocols for all repos (17 protocols)
-    girl_repo.py                     # GirlRepository — visa_bot.girls
-    passport_repo.py                 # PassportRepository — visa_bot.passports
-    stay_repo.py                     # StayRepository — visa_bot.stays
-    extension_repo.py                # ExtensionRepository — visa_bot.extensions
-    program_repo.py                  # ProgramRepository — visa_bot.programs
-    blacklist_repo.py                # BlacklistRepository — visa_bot.blacklist
-    post_birth_repo.py               # PostBirthRepository — post_birth_records + phones
-  services/
-    __init__.py
-    protocols.py                     # PassportPhotoRecognizer, GirlCreator — service protocols
-    visa_calculator.py               # calculate() — 90/180 sliding window, all statuses
-    passport_ocr.py                  # VisaPassportRecognizer — visa-specific prompt + Gemini extraction
-    add_girl_service.py              # AddGirlService — create girl + passport from OCR data
-  providers/
-    __init__.py                      # get_all_providers() auto-discovery
-    girl.py                          # GirlProvider (REQUEST: GirlRepo → 3 protocols)
-    passport.py                      # PassportProvider (REQUEST: PassportRepo → 4 protocols)
-    stay.py                          # StayProvider (REQUEST: StayRepo → 2 protocols)
-    extension.py                     # ExtensionProvider (REQUEST: ExtensionRepo → 2 protocols)
-    program.py                       # ProgramProvider (REQUEST: ProgramRepo → 3 protocols)
-    blacklist.py                     # BlacklistProvider (REQUEST: BlacklistRepo → 2 protocols)
-    post_birth.py                    # PostBirthProvider (REQUEST: PostBirthRepo → 2 protocols)
-    ocr.py                           # VisaOcrProvider (APP: VisaPassportRecognizer → PassportPhotoRecognizer)
-    add_girl.py                      # AddGirlProvider (REQUEST: AddGirlService → GirlCreator)
-  features/
-    __init__.py                      # auto_discover() → list[Router]
-    topic/
-      __init__.py                    # setup() → Router + TopicAccessMW + ContentFilterMW
-      callbacks.py                   # VisaMenuAction(StrEnum) + VisaTopicMenuCallback(prefix="visa_menu")
-      states.py                      # VisaTopicSG (waiting_passport_photo)
-      menu.py                        # build_menu_keyboard(), MENU_ITEMS
-      templates/
-        __init__.py                  # re-exports MenuTemplates, AddGirlTemplates
-        menu.py                      # MenuTemplates (header, buttons)
-        add_girl.py                  # AddGirlTemplates — passport photo + result texts
-      handlers/
-        __init__.py                  # register_all(router) — add_girl + clear
-        add_girl/                    # Add girl flow (V4a: photo, V4b: duplicate_confirm, blacklist_restore, restore_reason)
-          __init__.py                # create_router() — assembles sub-routers
-          photo.py                   # callback entry + photo + OCR + create girl + _safe_edit
-unitalk_recorder/                    # Standalone client for trainee machines (not part of main app)
-  recorder.py                        # SSE listener + parecord + main loop
-  transcriber.py                     # ElevenLabs Scribe transcription
-  analyze.py                         # 3-way mapping: transcription × state/cause × disposition
-  config.py                          # Per-machine settings (SERVER_URL, TELEGRAM_ID, SSE_SECRET)
-  install.sh                         # Setup: pip, systemd, config prompts
-  call-recorder.service              # systemd unit file
-  requirements.txt                   # httpx, httpx-sse, elevenlabs
-deployment/call-bot/
-  compose.yaml                     # Docker Compose: postgres, bot, api, caddy, watchdog
+deployment/
+  compose.yaml                     # Docker Compose: postgres, redis, api, caddy, watchdog
   Dockerfile                       # Multi-stage Python build (slim-bookworm)
+  Caddyfile                        # Caddy reverse proxy
   watchdog/
     watchdog.py                    # Docker event listener → Telegram alerts (die/oom)
     Dockerfile                     # Minimal Python image for watchdog
+  backup/
+    backup.sh                      # Daily Postgres backup (cron)
+    restore-test.sh                # Smoke-test backup restore
 tests/
-  conftest.py                    # shared: env loading, stamina, supabase, cleanup, test data helpers
+  conftest.py                    # shared: env loading, stamina, asyncpg cleanup, test data helpers
   strategies.py                  # shared: Hypothesis strategies for property-based tests
   mock_server/                   # shared: FakeTelegramServer + UpdateBuilder + ChatState
   call_bot/                      # tests for call_bot/ source code
     features/trainee/            # trainee handler + render + template tests
-    features/topic/              # topic handler + template tests (incl. handlers/, services/)
     services/                    # call_bot service tests (incl. test_contact_form_service.py)
     repositories/                # contact repo (DB) + Redis session/call_state + contact_phone_repo
     api/                         # FastAPI webhook tests
       webapp/                    # Webapp endpoint tests (test_auth, test_schemas, test_form, test_error)
-    models/                      # Contact, ContactPhone, ContactState, enums, unitalk, OCR models
+    models/                      # Contact, ContactPhone, ContactState, enums, unitalk models
     providers/                   # call_bot provider tests
     templates/                   # bot_description, card templates
-    scenarios/                   # multi-step flow E2E tests
   libs/                          # tests for libs/ source code
     test_migrate.py              # Migration runner integration tests (5 tests)
     middleware/                   # all middleware tests (error, logging, lang, content_filter, manager_access)
     models/                      # Manager model, enums, protocols
     repositories/                # manager repo (DB)
     providers/                   # InfraProvider, ManagerProvider
-    ocr/                         # OCR pipeline tests
     common/                      # schedule_delete, message_tracker, telegram_error_handler
     api/                         # health endpoint tests
-  visa_bot/                        # tests for visa_bot/ source code
-    conftest.py                    # visa_bot fixtures + DB test data factories
-    test_errors.py                 # error hierarchy tests
-    models/                        # enum, model, visa_result tests
-    common/                        # date_utils tests
-    repositories/                  # repo integration tests (DB, xdist_group)
-    services/                      # calculator unit tests
-    providers/                     # provider protocol compliance tests
-    features/
-      topic/
-        conftest.py                # VisaMockHolder, _VisaMockProvider, dp, visa_bot_kwargs
-        test_templates.py          # template + callback + states tests
-        test_menu.py               # keyboard structure tests
-        test_setup.py              # setup() Router + middleware + auto_discover
 libs/telegram/                   # Generic Telegram helpers (Phase S1b)
   __init__.py
   topics.py                      # create/hide/unhide/delete_topic Bot API wrappers; DEFAULT_ICON_COLOR=16_766_590 (yellow)

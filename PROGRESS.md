@@ -1,4 +1,31 @@
 
+## Phase S4c: Major cleanup — owner UI + recorder + visa_bot + dead libs + deployment flatten (2026-04-22)
+**Date:** 2026-04-22
+**Goal:** Collapse codebase to single-bot scope (call_bot + potential + shared libs). Remove owner UI, unitalk_recorder infra, visa_bot, dead libs/ utilities; flatten `deployment/call-bot/` → `deployment/`; prune orphan config fields, deps, rules.
+**Plan:** `docs/plans/2026-04-22-phase-s4c-major-cleanup.md` (7 sub-phases A–G, 20+ TDD tasks, PM-S4c-1..10 pre-mortem items, 18-skill review ledger).
+
+### Sub-phases shipped
+- **A — call_bot owner UI**: deleted `call_bot/features/topic/`, `passport_ocr.py`, `import_service.py`, their providers, `Manager{Bulk,Active}Writer/BulkDeleter` + `Contact{Bulk,PhoneBulk}Writer/BulkDeleter` protocols + `ManagerRepository.{upsert,delete_by_telegram_ids,update_active}` + `ContactRepository.{bulk_insert,delete_all}` + `ContactPhoneRepository.bulk_insert_phones`. Dropped `Settings.call.topic_group_id/topic_thread_id`. Deleted scenario tests (test_manager_flow, test_topic_flow), test_integration_smoke, top-level cruft (test_contacts.csv, visa_flows_ukraine.md, crm-card-navigation.md), empty docs/call/topic/, docs/call/system/auto-transcription.md.
+- **B — deployment flatten**: `deployment/call-bot/*` → `deployment/*`; updated `.github/workflows/deploy.yml` (file path + sparse-checkout + scp source + strip_components=1). `docker compose config` validates.
+- **C — unitalk_recorder + SSE**: deleted `unitalk_recorder/` (7 files), `call_bot/api/routes/{call_events,call_new}.py`, CALL_NEW dispatch branch; stripped `publish_call_event` calls from `call_end.py` + `call_answer.py`; dropped `Settings.call.sse_secret`. CALL_NEW/CALL_START/CALL_TRANSFER now fall through `webhook_lifecycle` branch (HTTP 200).
+- **D — visa_bot**: deleted `visa_bot/` (3835 LoC), `tests/visa_bot/`, `supabase/` (25 CLI migrations + config.toml), `db/migrations/{visa_bot,libs}/` (orphan dirs not in `MIGRATION_NAMESPACES`); scrubbed `main.py` visa discover + providers; deleted `supabase` fixture from `tests/conftest.py`.
+- **E — libs/ dead code**: deleted `libs/ocr/` + `libs/providers/ocr.py` (`OcrInfraProvider`), `libs/common/{provide_menu,clear_handler}.py`, `libs/middleware/feature/topic_access.py`; dropped Supabase AsyncClient from `InfraProvider`; slimmed `tests/libs/test_errors.py` to `BaseAppError/UserError/InfraError` hierarchy only.
+- **F — Settings + deps**: dropped `Settings.supabase_url/key`, `Settings.aws_textract_*`, `VisaBotConfig`; removed 6 dependencies (`supabase`, `boto3`, `Pillow`, `boto3-stubs`, `email-validator`, `aiogram-dialog`) + `types-boto3` dev-dep + supabase DeprecationWarning filter; swept 8+ test Settings(...) constructions. `.env.example` + `.env.test` scrubbed of SUPABASE_*, AWS_TEXTRACT_*, CALL__TOPIC_*, CALL__SSE_SECRET, VISA__*, ELEVENLABS_API_KEY; `deploy.yml` `.env` generator cleaned of Sheets/Supabase/AWS/owner-topic lines. `GEMINI_API_KEY` kept (consumed by `potential/providers/llm_normalizer.py`).
+- **G — specs + rules + PROGRESS**: deleted `.claude/rules/topic-handlers.md`; scrubbed visa/recorder/OCR/Supabase references across 8 rule files (`project-structure.md`, `middleware.md`, `database.md`, `dependency-injection.md`, `testing.md`, `error-handling.md`, `dev-setup.md`, `main.md`, `unitalk-api.md`); collapsed S4c spec in `development-plan.md` to 2-line summary + replaced V4b–V14 visa_bot phases with deleted-marker; added status banner to `docs/visa/architecture.md`; updated CLAUDE.md test-execution + potential-pipeline lines.
+
+### Test results
+1471 tests collected (pre-S4c baseline ~1714; ~243 tests deleted as owner/visa/OCR/recorder code went away). Test suite green (1 known xdist DB-sharing flake inherited from S3 passes in isolation).
+
+### Boundary invariants preserved
+- call_bot trainee runtime: /start, contact call, disposition, webapp form, CALL_END + CALL_ANSWER webhook.
+- potential pipeline S1b–S4b (Track A period+coke, TopicFilter wiring, FSM-only libs/flows).
+- Dishka container: `InfraProvider` + call_bot providers + potential providers + `FastapiProvider()`.
+- libs/flows, libs/i18n, libs/telegram, google-genai + GeminiLLMNormalizer.
+
+### Known follow-up
+- Trainee E2E scenario test: `tests/call_bot/scenarios/` was empty after owner scenario deletion; full trainee-flow E2E coverage should be added in a follow-up phase (flagged per PM-S4c §10.8 guidance; zero-new-abstractions rule prevented adding tests within S4c).
+- `.env` on production server: rotate SUPABASE_*, AWS_TEXTRACT_*, CALL__TOPIC_*, CALL__SSE_SECRET, SHEETS_*, GOOGLE_OAUTH_* secrets out of band (this phase only removed them from templates + deploy.yml, not from live server).
+
 ## Phase S4b: Align potential with call_bot router pattern (2026-04-22)
 **Date:** 2026-04-22
 **Goal:** Close S4 security + isolation gaps in `potential/` by wiring `ManagerAccessMiddleware + PrivateChatFilter + TopicFilter` on the pipeline router, and collapse `libs/flows/` constructors to FSM transitions only so consumers own SAVE/CANCEL/PICK/day-select via `@inject`. Unify `setup()` across features (0/1-arg sync/async via introspection) and move feature discovery from `create_dp()` to lifespan.

@@ -28,7 +28,6 @@ For patterns (outer/inner, ContextVar, error handling): `~/.claude/skills/python
 |---|---|---|---|---|
 | Private DM, no topics (call_bot/trainee) | `ManagerAccessMiddleware` (role check) | `PrivateChatFilter` | — | `ContentFilterMiddleware` on sub-routers with message handlers |
 | Private DM with topics (potential_pipeline, Bot API 9.3+) | `ManagerAccessMiddleware` (role check) | `PrivateChatFilter` | `TopicFilter(reader=session.get_thread_id)` | `ContentFilterMiddleware` with per-state rules for FSM waiting_* |
-| Supergroup forum topic (call_bot/topic, visa_bot/topic) | `TopicAccessMiddleware` (chat+thread+role) | — | already covered by `TopicAccessMiddleware` | `ContentFilterMiddleware` if any waiting_* |
 
 Rules:
 - `ManagerAccessMiddleware` — ONCE on parent router via `router.message.outer_middleware` + `router.callback_query.outer_middleware`; all sub-routers inherit.

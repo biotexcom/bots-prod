@@ -13,16 +13,8 @@
 - ngrok config: `CALL__NGROK_AUTH_TOKEN` and `CALL__NGROK_DOMAIN` in `.env.test`
 - Lifespan auto-starts ngrok tunnel when `settings.debug` and `ngrok_auth_token` set
 ## Testing
-- `pytest tests/call_bot/ tests/libs/` — call_bot test suite (~15s)
-- `pytest tests/` — full suite (~50s, before merge to main only)
+- `pytest tests/call_bot/ tests/libs/ tests/potential/` — test suite (~15s)
 ## Webhook endpoints (all through ngrok)
 - Telegram: `https://{ngrok-domain}/webhook/telegram`
 - Unitalk: `https://{ngrok-domain}/webhook/unitalk`
 - Mini App: `https://{ngrok-domain}/webapp`
-## Audio recorder (unitalk_recorder/)
-1. Install deps once: `cd unitalk_recorder && pip install -r requirements.txt`
-2. Edit `unitalk_recorder/.env.dev` — set `TELEGRAM_ID` to your Telegram ID
-3. Start (while bot is running): `cd unitalk_recorder && python recorder.py`
-4. Test: click "Call" in Telegram → recorder captures audio → saves JSON to `~/recordings/`
-- Config reads `.env.dev` first (dev), then `.env` (prod). No manual env vars needed
-- `parecord` required: `sudo apt install pulseaudio-utils`

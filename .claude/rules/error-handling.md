@@ -8,13 +8,11 @@ Never raise bare `Exception`. Use project-specific hierarchy:
 ```
 BaseAppError (libs/errors.py)
 ├── UserError (libs/errors.py) — user mistake → reply → return
-│   ├── OcrExtractionError (libs/ocr/errors.py)
 │   ├── WrongPhoneError (call_bot/errors.py)
 │   ├── BatchExhaustedError (call_bot/errors.py)
 │   ├── NoEmailError (call_bot/errors.py)
 │   └── ImportValidationError (call_bot/errors.py)
 ├── InfraError (libs/errors.py) — infra down → reply → raise/notify
-│   ├── OcrApiError (libs/ocr/errors.py)
 │   └── UnitalkError (call_bot/errors.py) → SipNotFoundError, SipNotReadyError
 └── ContactNotFoundError (call_bot/errors.py)
 ```
@@ -28,8 +26,8 @@ Every `except` in a handler must follow this matrix:
 | No | Yes | `except SpecificError: reply → return` (user error) |
 | Yes | No | Don't catch — `TelegramErrorMiddleware` handles, TelegramErrorHandler sends to Telegram |
 | Yes | Yes | `except SpecificError: reply → logger.error() → return` |
-- **User errors** (`OcrExtractionError`, `WrongPhoneError`, `BatchExhaustedError`) — catch, reply, return. No re-raise
-- **Infra errors** (`OcrApiError`, `SipNotFoundError`, `UnitalkError`) — catch, reply, `logger.error()` (TelegramErrorHandler sends to Telegram). In regular handlers: also re-raise for middleware
+- **User errors** (`WrongPhoneError`, `BatchExhaustedError`) — catch, reply, return. No re-raise
+- **Infra errors** (`SipNotFoundError`, `UnitalkError`) — catch, reply, `logger.error()` (TelegramErrorHandler sends to Telegram). In regular handlers: also re-raise for middleware
 - **Bugs** (`TypeError`, `KeyError`, etc.) — never catch. Middleware handles automatically
 ### 3. TelegramErrorHandler (CRITICAL)
 `setup_telegram_error_handler(bot, chat_id, topic_id)` in both `main.py` and `api_main.py` lifespan. Attaches `TelegramErrorHandler(logging.Handler)` to root logger — captures ERROR+ logs, formats as HTML, sends to Telegram error topic. Duplicate suppression, 4000-char limit, fire-and-forget with `_pending` set tracking.

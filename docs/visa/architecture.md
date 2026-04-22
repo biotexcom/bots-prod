@@ -1,5 +1,7 @@
 # Архитектура: монорепо surrogacy
 
+**Status (2026-04-22):** rewrite from scratch planned. Current codebase contains no `visa_bot/` implementation — it was removed in Phase S4c. These specs are preserved for the future rewrite.
+
 ## Зачем монорепо
 
 Оба домена (call_bot и visa_bot) живут в одном процессе:
