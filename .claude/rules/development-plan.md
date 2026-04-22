@@ -296,6 +296,104 @@ New pipeline package `potential/` alongside `call_bot/` and `visa_bot/`. Full ar
 17. Update specs + rules + architecture + PROGRESS.md per deliverable #15.
 18. Run full post-work sequence (/lint → /test-quality → /audit → /pr-review-toolkit:review-pr → /commit → /progress).
 
+#### Phase S4c: Remove call_bot owner topic + menu + db/seeds
+**Context:** Business decision (memory `project_trainee_role_google_sheets_removal`, 2026-04-19): trainee is the only role with UI; owner no longer has any bot UI. Everything in `call_bot/features/topic/` exists for owner management (upload CSV, clear contacts, add trainee via passport OCR, list/activate/deactivate trainees). This whole feature package is dead weight going forward — manager rows will be managed directly in the DB (there are only a handful). The `db/seeds/` directory also drops: no longer referenced anywhere in Python code (`dev_data.sql` is the only file; seed runner was removed earlier).
+
+**Verified scope (grep against current code — no assumptions):**
+- `visa_bot` USES `libs.common.provide_menu`, `libs.common.clear_handler`, `libs.middleware.feature.topic_access::TopicAccessMiddleware` — keep these in `libs/`, only call_bot stops using them.
+- `CallPassportRecognizer` is call_bot-only (visa_bot has its own `VisaPassportRecognizer`) → delete with the topic.
+- `libs/ocr/` (TextractService, GeminiService, OcrPipeline) is shared with visa_bot → keep.
+- `db/seeds/dev_data.sql` has zero Python references (`grep -rn "run_seed\|dev_data\|db/seeds\|db\.seeds" --include="*.py"` returns empty) → safe to delete.
+
+**Goal:** Delete all call_bot owner UI + topic menu wiring + dev seeds. No behavioural change for trainee or visa_bot. No DB schema changes.
+
+**Deliverables (target end state):**
+
+1. **Delete directories:**
+   - `call_bot/features/topic/` — entire package (handlers/, templates/, provide_menu.py, menu.py, callbacks.py, states.py, __init__.py).
+   - `db/seeds/` — delete directory + `dev_data.sql`.
+   - `tests/call_bot/features/topic/` — all tests for owner topic.
+
+2. **Delete call_bot files (no longer used anywhere):**
+   - `call_bot/services/passport_ocr.py` (`CallPassportRecognizer` — only add_trainee flow used it).
+   - `call_bot/providers/ocr.py` (`OcrProvider` — only provided `CallPassportRecognizer`). `libs/providers/ocr.py::OcrInfraProvider` stays (visa_bot needs it).
+   - `tests/call_bot/services/test_passport_ocr.py`.
+   - `call_bot/models/ocr.py::CallPassportResult` (Pydantic model used only by `CallPassportRecognizer`).
+
+3. **Clean `call_bot/services/protocols.py`** — remove `PassportRecognizer` protocol (call_bot-only; visa_bot has its own in `visa_bot/services/protocols.py::PassportPhotoRecognizer`). Verify no other importer of `call_bot.services.protocols.PassportRecognizer` remains via `grep "from call_bot.services.protocols import PassportRecognizer"`.
+
+4. **Clean `call_bot/repositories/protocols.py` + `libs/repositories/protocols.py`** — audit `ManagerBulkWriter`, `ManagerBulkDeleter`, `ManagerActiveWriter` (used by owner add_trainee / clear / activate_manager / deactivate_manager). After topic deletion: if ONLY owner handlers import these, delete the protocols + corresponding methods from `call_bot/repositories/manager_repo.py`. Keep `ManagerAuthChecker`, `ManagerRoleReader`, `ManagerListReader` (used by `ManagerAccessMiddleware` + potential phases). Run `grep -rn "ManagerBulkWriter\|ManagerBulkDeleter\|ManagerActiveWriter" --include="*.py" | grep -v test_ | grep -v topic/` to confirm no other consumer.
+
+5. **Clean `call_bot/providers/manager.py::ManagerProvider`** — if ISP protocols for bulk/active writers are dropped per #4, remove them from the `AnyOf[...]` alias. Keep the three read protocols + `ManagerRepository`.
+
+6. **Clean `libs/config.py::Settings`** — audit fields only owner topic read:
+   - `call.topic_group_id` / `call.topic_id` (owner supergroup + thread) — delete if no non-owner consumer. Keep `call.error_topic_group_id` / `call.error_topic_id` (used by `setup_telegram_error_handler` — unrelated to owner UI).
+   - Verify via `grep -rn "topic_group_id\|topic_id" --include="*.py" | grep -v error_topic`.
+
+7. **Clean `main.py`:**
+   - Remove any remaining `run_seed` / seed import references (audit — `grep -n "seed" main.py`). Currently none, but double-check after edit.
+   - Verify no other import from `call_bot.features.topic` or `call_bot.providers.ocr` remains.
+   - `auto_discover(...)` in lifespan automatically skips the deleted package (discovery scans directory; no directory → no router). Nothing else needed.
+   - `setup_bot_info(...)` STAYS — decided: bot profile (name/description) is for trainee-facing UX, not owner UI.
+
+8. **Clean `.claude/rules/main.md`:**
+   - Lifespan step 6 currently says `"register_redis_hook_globally, run_seed, start_tunnel (ngrok)"`. Remove `run_seed` — it's an orphan reference. `register_redis_hook_globally` + `start_tunnel` stay (both dev-only, still used).
+   - "Webhook API routes" section — no changes needed (call_end, call_answer, webapp, health, telegram, call-events are all trainee/webhook/frontend, not owner).
+
+9. **Clean `.claude/rules/project-structure.md`:**
+   - Remove entire `call_bot/features/topic/` sub-tree.
+   - Remove `call_bot/services/passport_ocr.py`, `call_bot/providers/ocr.py`, `call_bot/models/ocr.py`.
+   - Remove `tests/call_bot/features/topic/` sub-tree.
+   - Remove `db/seeds/` if listed.
+   - Update `call_bot/features/__init__.py` note: auto_discover now returns only `[trainee]` (previously `[trainee, topic]`).
+   - Update `call_bot/providers/__init__.py::get_all_providers()` — `OcrProvider` no longer in the set.
+
+10. **Clean `.claude/rules/topic-handlers.md`** — entire file describes owner topic handler patterns. Options:
+    - (a) Delete file entirely — all rules apply only to deleted code.
+    - (b) Keep file but generalize to "topic handlers" (visa_bot/topic still uses same patterns).
+    - Recommended: (b). Rename file conceptually to "supergroup topic handlers" and keep rules; cite visa_bot/topic as the remaining example. No file rename in filesystem needed — just update content.
+
+11. **Clean `.claude/rules/handlers.md` + `architecture.md` + `dependency-injection.md`** — audit for owner-specific rule numbers:
+    - `handlers.md` — any rule mentioning `CallPassportRecognizer`, `ImportService`, `PassportRecognizer`, owner/topic add_trainee flow → remove or narrow to trainee-only.
+    - `architecture.md` — any reference to owner UI layer.
+    - `dependency-injection.md` — audit `OcrProvider`, `PassportRecognizer` provider rules.
+
+12. **Clean `docs/call/`** — specs that describe owner UI flows: `docs/call/rules.md`, any `owner/` subdirectory if it exists. Consolidate into trainee-only documentation per rule 1.1 "Spec files = business logic".
+
+13. **Tests:**
+    - Delete `tests/call_bot/features/topic/*` entirely.
+    - Delete `tests/call_bot/services/test_passport_ocr.py`.
+    - Audit `tests/call_bot/scenarios/test_topic_flow.py` — if it tests owner topic flow → delete. If it tests something else → keep and rename.
+    - Run full test suite after deletion to ensure no cross-references (`pytest tests/call_bot/ tests/libs/ tests/potential/`).
+
+14. **`PROGRESS.md`** — add Phase S4c entry.
+
+**Constraints — MUST NOT break:**
+- visa_bot topic feature — ALL of `libs.common.provide_menu`, `libs.common.clear_handler`, `libs.middleware.feature.topic_access::TopicAccessMiddleware`, `libs/ocr/`, `libs/providers/ocr.py::OcrInfraProvider` stay as-is.
+- `ManagerAccessMiddleware` (libs) + `ManagerAuthChecker` / `RoleReader` / `ListReader` protocols — trainee + potential features depend on them. Only drop `ManagerBulkWriter` / `ManagerBulkDeleter` / `ManagerActiveWriter` after grep confirms zero consumers outside owner topic.
+- `setup_telegram_error_handler` (error topic) — keep. Unrelated to owner UI.
+- `setup_bot_info` (bot name/description) — keep.
+- DB schema (`call_bot.managers`) — unchanged. Manager rows managed directly in SQL going forward.
+
+**Task breakdown (plan writer expands into TDD steps):**
+1. Grep audit: confirm `CallPassportRecognizer`, `call_bot/providers/ocr`, `call_bot/features/topic/*`, `ManagerBulkWriter/BulkDeleter/ActiveWriter`, `call.topic_group_id`/`call.topic_id` consumers — list exact files to touch.
+2. Delete `call_bot/features/topic/` directory + `tests/call_bot/features/topic/` directory.
+3. Delete `call_bot/services/passport_ocr.py` + `tests/call_bot/services/test_passport_ocr.py` + `call_bot/providers/ocr.py` + `call_bot/models/ocr.py`.
+4. Remove `PassportRecognizer` protocol from `call_bot/services/protocols.py`. If `ImportService` / `BatchService` protocols are owner-only → remove; verify via grep.
+5. Audit + drop unused manager protocols / repo methods (per deliverable #4 + #5).
+6. Audit + drop unused `Settings` fields per deliverable #6.
+7. Delete `db/seeds/` directory.
+8. Update `main.py`: verify no imports from deleted modules remain; remove `run_seed` orphan if present.
+9. Update `.claude/rules/project-structure.md` — single big edit removing all dead paths.
+10. Update `.claude/rules/main.md` — drop `run_seed` reference.
+11. Generalize `.claude/rules/topic-handlers.md` to visa_bot's remaining topic (per deliverable #10).
+12. Audit `handlers.md` / `architecture.md` / `dependency-injection.md` for owner references.
+13. Delete or rename `docs/call/` owner-related specs per deliverable #12.
+14. Run `pytest tests/call_bot/ tests/libs/ tests/potential/` — expect drop in test count (owner topic + passport_ocr tests removed); confirm no test failures from cross-imports.
+15. Run full post-work sequence (/lint → /test-quality → /audit → /pr-review-toolkit:review-pr → /commit → /progress).
+
+---
+
 #### Phase S5: Track B — analyses + treatment + retake
 **Context:** Second track with doctor verdicts (ok / treatment / rejected). Treatment cycle (text input + end date) + retake uses same flows recursively. Режим 3 "Не подходит" on main card after doctor rejection.
 **Bilingual UI (MANDATORY):** sub-card titles (analyses/treatment), doctor-verdict buttons (`[✅ Всё ок]`, `[🤒 Лечение]`, `[🔴 Не подходит]`), Режим 3 card banner + reason display, "пересдача"/"продлить"/"не лечилась" texts, all HintTables — all via `_t(ru, uz)`.
