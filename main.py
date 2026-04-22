@@ -110,6 +110,16 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         dp = create_dp(storage=storage)
         dp["dishka_container"] = container
         setup_dishka_aiogram(container=container, router=dp, auto_inject=True)
+
+        # Phase S4: wire Track A flow routers (period waiting / coke / cancel /
+        # stop / reschedule + sub-card back+finish). Happens after Dishka is set
+        # up so resolved services see the right scope.
+        from potential.features.potential_pipeline.handlers.track_a.assembly import (
+            wire_track_a,
+        )
+
+        await wire_track_a(dp, container)
+
         app.state.dp = dp
         app.state.bot = bot
 
