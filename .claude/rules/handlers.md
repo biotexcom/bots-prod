@@ -50,3 +50,55 @@ Features register `@router.startup()` / `@router.shutdown()` in `setup()` for in
 34. **Track A handler patterns (Phase S4)** — `PotCard.PERIOD` click routes INSIDE S2's `handle_pot_card_action` (aiogram "first match wins": a sibling router on `PotCard.filter(F.action == PERIOD)` never fires because S2's `PotCard.filter()` handler consumes the event first). Removed PERIOD from `_DISABLED_ACTIONS`. Added `card_fetcher: CardFetcher` DI to `on_card_action`. The PERIOD branch calls `handle_period_entry(callback, state, card_fetcher=..., enter_period_picker=...)` which dispatches by `track_a.kind`: EMPTY/CLOSED_* → `enter_period_picker` (opens DatePicker for new cycle), WAITING_PERIOD → render sub-period, COKE_ACTIVE → render sub-coke. Sub-card buttons (`PeriodSub` callback, prefix `psub`, 7 actions, ≤22 bytes packed) fire flow routers (coke_start_picker, period_reschedule_picker, period_cancel_flow, coke_stop_flow) or single-event handlers (sub_card_buttons: waiting_back / coke_back / coke_finish). `PeriodService` orchestrates all writes (6 methods, 6 narrow Protocols); handlers never call `CandidateEventsRepository.append` directly.
 35. **Track A flow wiring (Phase S4)** — `potential/features/potential_pipeline/handlers/track_a/assembly.py::wire_track_a(dp, container)` resolves APP-ish singletons (bot, llm, period_service, card_fetcher) once during lifespan startup via `async with container() as request: ...`, then `dp.include_router(build_xxx_router(...))`. Called from `main.py` lifespan after `setup_dishka_aiogram(...)`. Closures capture the resolved services; because repos only hold pool refs (APP-scoped), the instances survive past request scope. Trade-off vs call_bot pattern (per-request `@inject`): call_bot is cleaner, but libs/flows' closure-based `on_save` can't use `@inject` without S3 contract refactor — deferred to S5/S6 as a lib-level improvement.
 36. **Track A flow cancel_to restores FSM data (Phase S4 PM-S4-3)** — `libs/flows/date_picker.py::_on_cancel` and `libs/flows/text_input_llm.py::_on_cancel` both use `state.set_state(None)` instead of `state.clear()`. This preserves FSM data (including `contact_id`) so the consumer's cancel_to callback can re-render a sub-card that reads `contact_id` from FSM. PM-S3-4 (clear BEFORE on_save) is unchanged — only cancel paths preserve data. `OnSelected` and `CancelTo` signatures extended with `entity_id: int` (PM-S4-1) because Track A flows MUST know the contact_id after `state.clear()` consumed the FSM.
+## libs/flows consumer contract
+37. **`libs/flows/` FSM constructors register FSM transitions only; consumer owns SAVE/CANCEL via @inject.** Constructor (`create_text_input_llm_router`, `create_date_picker_router`, `create_preconfirm_router`) registers ONLY FSM transitions (entry → waiting_input / waiting_date → waiting_confirm / waiting_manual / waiting_manual_confirm). `on_save` / `on_selected` / `cancel_to` are NOT in the `*Config` dataclasses. `LLMNormalizer` is resolved via `@inject` + `FromDishka[LLMNormalizer]` INSIDE the `_on_input` handler of `libs/flows/text_input_llm.py` — constructor does not take `llm=` argument.
+
+    Consumer pattern (call_bot-style, call_bot/trainee is the reference):
+    ```python
+    def create_period_cancel_router() -> Router:
+        parent = Router(name="period_cancel")
+
+        # FSM part from libs/flows -- transitions only
+        fsm_config = TextInputLLMConfig(
+            states=PeriodCancelSG, entry_filter=...,
+            prompt_text=..., confirm_text=..., manual_prompt_text=..., llm_failed_text=...,
+            btn_save_label=..., btn_edit_label=..., btn_cancel_label=...,
+        )
+        parent.include_router(create_text_input_llm_router(fsm_config))
+
+        # SAVE — consumer's @inject handler on both confirm states
+        @parent.callback_query(
+            StateFilter(
+                PeriodCancelSG.waiting_confirm,
+                PeriodCancelSG.waiting_manual_confirm,
+            ),
+            FlowStepCb.filter(F.step == FlowStepAction.SAVE),
+        )
+        @inject
+        async def on_save(
+            cb: CallbackQuery,
+            state: FSMContext,
+            canceller: FromDishka[PeriodCanceller],
+            card_fetcher: FromDishka[CardFetcher],
+            bot: FromDishka[Bot],
+        ) -> None:
+            ctx = await build_save_context(cb, state)  # helper from libs/flows
+            await state.clear()  # PM-S3-4 (before business logic, idempotent retries)
+            # ... business: fetch card, find prev_id, call canceller, re-render ...
+
+        # CANCEL — consumer's @inject handler
+        @parent.callback_query(FlowStepCb.filter(F.step == FlowStepAction.CANCEL))
+        @inject
+        async def on_cancel(
+            cb: CallbackQuery,
+            state: FSMContext,
+            card_fetcher: FromDishka[CardFetcher],
+            bot: FromDishka[Bot],
+        ) -> None:
+            await state.set_state(None)  # PM-S4-3 preserves FSM data
+            # ... re-render sub-card / main card ...
+
+        return parent
+    ```
+
+    All `create_xxx_router()` factories take NO arguments (call_bot convention). Middleware + filters go in `setup()` on the parent router. `ManagerAccessMiddleware` attached ONCE on parent; `ContentFilterMiddleware` attached per sub-router where needed (see middleware.md §19).

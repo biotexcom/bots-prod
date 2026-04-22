@@ -13,3 +13,12 @@
 9. **Multiline via `textwrap.dedent`** — for long messages, use dedent to keep code readable
 10. **No HTML/Markdown in templates** — aiogram-dialog widgets handle formatting; templates return plain text
 11. **Bilingual UI via `_t(ru, uz)` (MANDATORY)** — every trainee-facing string (message text, button label, popup, topic name via helper) returns `_t(ru=..., uz=...)` from `libs.i18n`. Default lang is `ru`; `LangMiddleware` flips to `uz` when `event.from_user.language_code` matches. Hardcoded Russian is allowed ONLY for persisted values (DB/Redis enum strings — PM-1), log event names (snake_case), exception messages, code comments/docstrings. Existing enums (City, BloodType) use `_city_display()` / `_blood_type_display()` helpers. Every templates file MUST carry a test asserting the UZ branch via `_lang_var.set("uz")`. Topic names for `bot.create_forum_topic(name=...)` go through a helper (e.g. `topic_title()`) that calls `_t(ru, uz)` — language resolved at creation time per trainee
+12. **`libs/templates/` organization by middleware — MANDATORY, DRY, single source of truth.** Generic access / UX / content-filter strings live in `libs/templates/`, NOT in per-feature `templates/access.py`. Layout:
+
+    | File | Class | For which middleware |
+    |------|-------|----------------------|
+    | `libs/templates/manager_access.py` | `ManagerAccessTemplates` | `ManagerAccessMiddleware` (role check in private DM) — `no_access`, `deactivated` |
+    | `libs/templates/content_filter.py` | `ContentFilterTemplates` | `ContentFilterMiddleware` — `use_menu_buttons` (default_msg), `send_text` (per-state rule reply) |
+    | `libs/templates/topic.py` | `TopicTemplates` | `TopicAccessMiddleware` for supergroup forum topics (call_bot/topic, visa_bot/topic) — `no_access`, `use_menu_buttons`, `cleared` |
+
+    All bilingual via `libs.i18n._t(ru, uz)`. Features import from `libs.templates.<file>`; creating per-feature duplicates is FORBIDDEN — always use shared libs. Default fallback for `ContentFilterMiddleware` is `use_menu_buttons` (softer UX) — don't introduce feature-local `text_only` duplicates.

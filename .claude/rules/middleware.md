@@ -22,3 +22,19 @@ For patterns (outer/inner, ContextVar, error handling): `~/.claude/skills/python
 16. **events_isolation (Phase S1b)** — `Dispatcher(..., events_isolation=storage.create_isolation())` in `create_dp()`. Prevents parallel handlers for the same FSM key `(bot_id, chat_id, user_id, thread_id)`: second click waits for first handler to complete (up to 60s default). Critical for S3+ LLM flows and multi-step transactions. Tests using `MemoryStorage` fall back to `SimpleEventIsolation()` — `create_dp()` resolves via `getattr(storage, "create_isolation", None)`
 17. **RedisStorage 7-day TTL (Phase S1b)** — `call_bot/providers/storage.py` sets `state_ttl=timedelta(days=7)` and `data_ttl=timedelta(days=7)`. Safety net for abandoned FSM flows (architecture §6.10 rule 2) — handlers still MUST call `state.clear()` on all terminal paths, this TTL only catches the forgotten edge cases
 18. **TopicFilter (deferred to S2+)** — `libs/telegram/filters.py::TopicFilter(reader)` exists and is unit-tested, but not yet wired into `call_bot/features/trainee/__init__.py` or `potential/features/potential_pipeline/__init__.py`. Requires passing a `RedisTraineeSession` / `RedisPotentialSession` bound method as reader, which needs container access in `setup()` — wire this in S2 when the feature-discovery chain is extended to accept the container
+19. **Feature router security checklist (MANDATORY)** — every top-level feature router registered via `auto_discover()` MUST install the correct stack or it's a security/UX regression.
+
+| Surface | Access middleware | Chat filter | Topic filter | Content filter |
+|---|---|---|---|---|
+| Private DM, no topics (call_bot/trainee) | `ManagerAccessMiddleware` (role check) | `PrivateChatFilter` | — | `ContentFilterMiddleware` on sub-routers with message handlers |
+| Private DM with topics (potential_pipeline, Bot API 9.3+) | `ManagerAccessMiddleware` (role check) | `PrivateChatFilter` | `TopicFilter(reader=session.get_thread_id)` | `ContentFilterMiddleware` with per-state rules for FSM waiting_* |
+| Supergroup forum topic (call_bot/topic, visa_bot/topic) | `TopicAccessMiddleware` (chat+thread+role) | — | already covered by `TopicAccessMiddleware` | `ContentFilterMiddleware` if any waiting_* |
+
+Rules:
+- `ManagerAccessMiddleware` — ONCE on parent router via `router.message.outer_middleware` + `router.callback_query.outer_middleware`; all sub-routers inherit.
+- Chat/topic filters — on parent router via `router.message.filter(...)` + `router.callback_query.filter(...)` (multiple `.filter()` calls AND together).
+- `ContentFilterMiddleware` — NOT on parent; attach ONLY to sub-routers that accept messages. Leave start/onboarding without it so commands pass through. For sub-routers with FSM waiting_input / waiting_manual states, pass `rules={state.state: ContentRule(frozenset({"text"}), send_text)}`; otherwise `default_msg=use_menu_buttons` blocks all messages.
+- `PrivateChatFilter` and `TopicFilter` live in `libs/telegram/filters.py` (shared across features).
+- Access / filter / content-filter text templates — in `libs/templates/` per middleware (see `.claude/rules/templates.md §12`).
+
+Skipping any layer = real regression (any Telegram user can send callbacks and reach DB writers if `ManagerAccessMiddleware` is missing; events leak across topics if `TopicFilter` is missing).
