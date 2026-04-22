@@ -26,8 +26,6 @@ def debug_settings() -> Settings:
     return Settings(
         debug=True,
         bot_token="x",
-        supabase_url="https://example.supabase.co",
-        supabase_key="k",
         database_url="postgresql://bots:password@localhost:5432/bots_dev",
         gemini_api_key="fake-key",
     )
@@ -55,8 +53,6 @@ async def test_provider_rejects_empty_gemini_key() -> None:
     bad = Settings(
         debug=True,
         bot_token="x",
-        supabase_url="https://example.supabase.co",
-        supabase_key="k",
         database_url="postgresql://bots:password@localhost:5432/bots_dev",
         gemini_api_key="",
     )

@@ -1,15 +1,13 @@
 import pytest
 from pydantic import ValidationError
 
-from libs.config import CallBotConfig, Settings, VisaBotConfig, get_settings
+from libs.config import CallBotConfig, Settings, get_settings
 
 
 def _env_vars(monkeypatch: pytest.MonkeyPatch, **overrides: str) -> None:
     """Set minimal valid env vars, with optional overrides."""
     defaults = {
         "BOT_TOKEN": "test-token-123",
-        "SUPABASE_URL": "https://test.supabase.co",
-        "SUPABASE_KEY": "test-key-abc",
         "DATABASE_URL": "postgresql://localhost/test",
         "DEBUG": "true",
     }
@@ -25,8 +23,6 @@ class TestSettings:
         settings = Settings(_env_file=None)  # type: ignore[call-arg]
 
         assert settings.bot_token == "test-token-123"
-        assert settings.supabase_url == "https://test.supabase.co"
-        assert settings.supabase_key == "test-key-abc"
 
     def test_frozen(self, monkeypatch: pytest.MonkeyPatch) -> None:
         _env_vars(monkeypatch)
@@ -39,8 +35,6 @@ class TestSettings:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         monkeypatch.delenv("BOT_TOKEN", raising=False)
-        monkeypatch.delenv("SUPABASE_URL", raising=False)
-        monkeypatch.delenv("SUPABASE_KEY", raising=False)
 
         with pytest.raises(ValidationError):
             Settings(_env_file=None)  # type: ignore[call-arg]
@@ -121,21 +115,8 @@ class TestSettings:
     def test_loads_from_env_file(self) -> None:
         get_settings.cache_clear()
         settings = get_settings()
-        assert settings.supabase_url != ""
         assert settings.bot_token != ""
         get_settings.cache_clear()
-
-    def test_aws_textract_field_names(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        _env_vars(
-            monkeypatch,
-            AWS_TEXTRACT_ACCESS_KEY_ID="ak",
-            AWS_TEXTRACT_SECRET_ACCESS_KEY="sk",
-            AWS_TEXTRACT_REGION_NAME="eu-west-1",
-        )
-        s = Settings(_env_file=None)  # type: ignore[call-arg]
-        assert s.aws_textract_access_key_id == "ak"
-        assert s.aws_textract_secret_access_key == "sk"
-        assert s.aws_textract_region_name == "eu-west-1"
 
     def test_get_settings_uses_test_env_file(
         self,
@@ -160,17 +141,13 @@ class TestSettings:
         cfg = CallBotConfig(webapp_url="https://example.com/webapp")
         assert cfg.webapp_url == "https://example.com/webapp"
 
-    def test_ocr_fields_on_root_settings(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_gemini_api_key_default_empty(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         _env_vars(monkeypatch)
         monkeypatch.delenv("GEMINI_API_KEY", raising=False)
-        monkeypatch.delenv("AWS_TEXTRACT_ACCESS_KEY_ID", raising=False)
-        monkeypatch.delenv("AWS_TEXTRACT_SECRET_ACCESS_KEY", raising=False)
-        monkeypatch.delenv("AWS_TEXTRACT_REGION_NAME", raising=False)
         s = Settings(_env_file=None)  # type: ignore[call-arg]
         assert s.gemini_api_key == ""
-        assert s.aws_textract_access_key_id == ""
-        assert s.aws_textract_secret_access_key == ""
-        assert s.aws_textract_region_name == ""
 
 
 class TestProdConfigValidation:
@@ -265,33 +242,3 @@ class TestProdConfigValidation:
             Settings(_env_file=None)  # type: ignore[call-arg]
 
 
-class TestVisaBotConfig:
-    def test_defaults_all_none(self) -> None:
-        cfg = VisaBotConfig()
-        assert cfg.topic_group_id is None
-        assert cfg.topic_thread_id is None
-
-    def test_frozen(self) -> None:
-        cfg = VisaBotConfig()
-        with pytest.raises(ValidationError):
-            cfg.topic_group_id = 123
-
-    def test_settings_visa_nested(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        _env_vars(
-            monkeypatch,
-            **{"VISA__TOPIC_GROUP_ID": "-100999", "VISA__TOPIC_THREAD_ID": "7"},
-        )
-        s = Settings(_env_file=None)  # type: ignore[call-arg]
-        assert s.visa.topic_group_id == -100999
-        assert s.visa.topic_thread_id == 7
-
-    def test_settings_visa_defaults(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        _env_vars(monkeypatch)
-        monkeypatch.delenv("VISA__TOPIC_GROUP_ID", raising=False)
-        monkeypatch.delenv("VISA__TOPIC_THREAD_ID", raising=False)
-        s = Settings(_env_file=None)  # type: ignore[call-arg]
-        assert s.visa.topic_group_id is None
-        assert s.visa.topic_thread_id is None

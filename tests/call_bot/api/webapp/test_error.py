@@ -52,8 +52,6 @@ class _SettingsProvider(Provider):
 def _make_app() -> FastAPI:
     settings = Settings(
         bot_token=BOT_TOKEN,
-        supabase_url="http://x",
-        supabase_key="k",
         database_url="postgresql://localhost/test",
         debug=True,
     )

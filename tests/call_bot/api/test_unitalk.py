@@ -41,8 +41,6 @@ _RENDER = "call_bot.api.routes.call_end.render_card"
 def _make_settings() -> Settings:
     return Settings(
         bot_token="t",
-        supabase_url="http://x",
-        supabase_key="k",
         database_url="postgresql://localhost/test",
         debug=True,
         call=CallBotConfig(

@@ -60,8 +60,6 @@ class _StubInfra(Provider):
         return Settings(
             debug=True,
             bot_token="x",
-            supabase_url="https://example.supabase.co",
-            supabase_key="k",
             database_url="postgresql://bots:password@localhost:5432/bots_dev",
             gemini_api_key="fake-key",
         )

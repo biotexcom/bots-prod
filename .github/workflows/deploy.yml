@@ -8,21 +8,11 @@
 # Required GitHub Secrets:
 #   EC2_HOST, EC2_USER, EC2_SSH_KEY     — SSH access to EC2
 #   BOT_TOKEN                           — Telegram bot
-#   SUPABASE_URL, SUPABASE_KEY          — Supabase (visa_bot)
 #   POSTGRES_PASSWORD                   — local Postgres password
-#   OWNER_GROUP_ID, OWNER_THREAD_ID     — admin group (mapped to CALL__TOPIC_*)
-#   ERROR_TOPIC_ID                      — error notifications (mapped to CALL__ERROR_TOPIC_ID)
+#   ERROR_TOPIC_GROUP_ID, ERROR_TOPIC_ID — error topic notifications
 #   UNITALK_API_URL, UNITALK_API_TOKEN  — telephony
 #   UNITALK_WEBHOOK_SECRET              — telephony
-#   AWS_TEXTRACT_ACCESS_KEY_ID          — OCR
-#   AWS_TEXTRACT_SECRET_ACCESS_KEY      — OCR
-#   GEMINI_API_KEY                      — AI
-#   GOOGLE_SERVICE_ACCOUNT_JSON         — Google Sheets service account key JSON
-#   SHEETS_MANAGER_EMAIL                — manager email (reader on all sheets)
-#   SHEETS_FOLDER_ID                    — Google Drive folder for new spreadsheets
-#   GOOGLE_OAUTH_CLIENT_ID              — OAuth2 for creating spreadsheets (SA quota=0)
-#   GOOGLE_OAUTH_CLIENT_SECRET          — OAuth2 client secret
-#   GOOGLE_OAUTH_REFRESH_TOKEN          — OAuth2 refresh token (published app, no expiry)
+#   GEMINI_API_KEY                      — potential LLM normalizer
 #   DOMAIN, DUCKDNS_API_TOKEN           — SSL / DNS
 #   TELEGRAM_WEBHOOK_SECRET             — webhook endpoint auth token
 
@@ -124,25 +114,12 @@ jobs:
             cat > .env << 'ENVEOF'
             DEBUG=False
             BOT_TOKEN=${{ secrets.BOT_TOKEN }}
-            SUPABASE_URL=${{ secrets.SUPABASE_URL }}
-            SUPABASE_KEY=${{ secrets.SUPABASE_KEY }}
             DATABASE_URL=postgresql://bots:${{ secrets.POSTGRES_PASSWORD }}@postgres:5432/bots
             POSTGRES_PASSWORD=${{ secrets.POSTGRES_PASSWORD }}
             REDIS_URL=redis://redis:6379/0
-            ERROR_TOPIC_GROUP_ID=${{ secrets.OWNER_GROUP_ID }}
+            ERROR_TOPIC_GROUP_ID=${{ secrets.ERROR_TOPIC_GROUP_ID }}
             ERROR_TOPIC_ID=${{ secrets.ERROR_TOPIC_ID }}
             GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }}
-            AWS_TEXTRACT_ACCESS_KEY_ID=${{ secrets.AWS_TEXTRACT_ACCESS_KEY_ID }}
-            AWS_TEXTRACT_SECRET_ACCESS_KEY=${{ secrets.AWS_TEXTRACT_SECRET_ACCESS_KEY }}
-            AWS_TEXTRACT_REGION_NAME=eu-central-1
-            GOOGLE_SERVICE_ACCOUNT_PATH=/app/service_account.json
-            SHEETS_MANAGER_EMAIL=${{ secrets.SHEETS_MANAGER_EMAIL }}
-            SHEETS_FOLDER_ID=${{ secrets.SHEETS_FOLDER_ID }}
-            GOOGLE_OAUTH_CLIENT_ID=${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
-            GOOGLE_OAUTH_CLIENT_SECRET=${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
-            GOOGLE_OAUTH_REFRESH_TOKEN=${{ secrets.GOOGLE_OAUTH_REFRESH_TOKEN }}
-            CALL__TOPIC_GROUP_ID=${{ secrets.OWNER_GROUP_ID }}
-            CALL__TOPIC_THREAD_ID=${{ secrets.OWNER_THREAD_ID }}
             CALL__UNITALK_API_URL=${{ secrets.UNITALK_API_URL }}
             CALL__UNITALK_API_TOKEN=${{ secrets.UNITALK_API_TOKEN }}
             CALL__UNITALK_WEBHOOK_SECRET=${{ secrets.UNITALK_WEBHOOK_SECRET }}
@@ -155,11 +132,6 @@ jobs:
 
             # Append runtime-detected values
             echo "DOCKER_GID=${DOCKER_GID}" >> .env
-
-            # Write Google Sheets service account key
-            cat > service_account.json << 'SAEOF'
-            ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
-            SAEOF
 
             # Make backup scripts executable
             chmod +x backup/backup.sh backup/restore-test.sh 2>/dev/null || true

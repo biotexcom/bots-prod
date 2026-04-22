@@ -30,15 +30,6 @@ class CallBotConfig(BaseModel):
     webapp_url: str = ""
 
 
-class VisaBotConfig(BaseModel):
-    """Visa-bot domain settings (env prefix: VISA__)."""
-
-    model_config = ConfigDict(frozen=True)
-
-    topic_group_id: int | None = None
-    topic_thread_id: int | None = None
-
-
 class Settings(BaseSettings):
     """Application settings loaded from environment variables."""
 
@@ -56,10 +47,6 @@ class Settings(BaseSettings):
     # Telegram bot
     bot_token: str
 
-    # Supabase
-    supabase_url: str
-    supabase_key: str
-
     # Redis (FSM storage + webhook results)
     redis_url: str = ""
 
@@ -70,11 +57,8 @@ class Settings(BaseSettings):
     domain: str = ""
     telegram_webhook_secret: str = ""
 
-    # OCR services (AWS Textract + Google Gemini) — shared by all bots
+    # Google Gemini (consumed by potential LLM normalizer)
     gemini_api_key: str = ""
-    aws_textract_access_key_id: str = ""
-    aws_textract_secret_access_key: str = ""
-    aws_textract_region_name: str = ""
 
     # Error topic for error alerts → Telegram
     error_topic_group_id: int = 0
@@ -82,9 +66,6 @@ class Settings(BaseSettings):
 
     # Call-bot domain config
     call: CallBotConfig = CallBotConfig()
-
-    # Visa-bot domain config
-    visa: VisaBotConfig = VisaBotConfig()
 
     @model_validator(mode="after")
     def _check_prod_required(self) -> Self:

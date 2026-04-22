@@ -16,8 +16,6 @@ class _TestInfra(Provider):
         return Settings(
             _env_file=None,
             bot_token="test",
-            supabase_url="https://test.supabase.co",
-            supabase_key="test-key",
             database_url="postgresql://localhost/test",
             debug=True,
         )  # type: ignore[call-arg]
