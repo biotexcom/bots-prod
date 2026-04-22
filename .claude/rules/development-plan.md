@@ -88,8 +88,10 @@ New pipeline package `potential/` alongside `call_bot/` and `visa_bot/`. Full ar
 
 **Bilingual UI rule (MANDATORY — all potential phases S1b-S7):** every UI-text the trainee sees — topic titles, message bodies, button labels, placeholders, popups, hints, auto-criteria suggestions — MUST go through `libs.i18n._t(ru, uz)`. The language is picked from `_lang_var` ContextVar (set by `LangMiddleware` from `event.from_user.language_code`, default `ru`). Hardcoded Russian strings in `potential/` are forbidden except: persisted values (event_type, reason_code, FilterCategory — stability rule PM-1), log event names (snake_case), exception messages, code comments/docstrings. Existing enum values (City, BloodType) use the `_city_display()`/`_blood_type_display()` helpers in `libs/i18n.py`. Every templates file MUST have at least one test that asserts the UZ branch via `_lang_var.set("uz")`. See `docs/potential/architecture.md §0` for full details.
 
-#### Phase S4b: Align potential with call_bot router pattern
-**Context:** Phase S4 shipped Track A handlers using a non-standard wiring pattern. Three concrete problems:
+#### Phase S4b: Align potential with call_bot router pattern — DONE (2026-04-22)
+Implementation plan: `docs/plans/2026-04-22-phase-s4b-align-potential-router-pattern.md`. See PROGRESS.md for summary.
+
+**Context (historical):** Phase S4 shipped Track A handlers using a non-standard wiring pattern. Three concrete problems:
 
 1. **Security gap.** `potential/features/potential_pipeline/__init__.py::setup()` creates a bare router without any access middleware. Any Telegram user can craft a `PotCard` / `PeriodSub` callback and hit DB-writing handlers. `call_bot/features/trainee/__init__.py::setup()` has `ManagerAccessMiddleware`; potential is missing it entirely.
 2. **Isolation gap.** `TopicFilter` exists in `libs/telegram/filters.py` (built in S1b, unit-tested) but is NOT wired in potential. A trainee writing in the "📞 Обзвон" topic leaks events into the potential router. Also no `F.chat.type == PRIVATE` filter — events from supergroups could reach the router.

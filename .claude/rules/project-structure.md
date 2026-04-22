@@ -116,8 +116,7 @@ call_bot/
       render_card.py             # Card rendering: format_card_text, build_card_keyboard, render_card, _edit_message
       render_batch.py            # Batch rendering: format_batch_text, build_batch_keyboard, render_batch_list
       templates/
-        __init__.py              # Re-exports AccessTemplates, BatchListTemplates, ContactCardTemplates, OnboardingTemplates
-        access.py                # AccessTemplates — no_access, deactivated, text_only, start_blocked
+        __init__.py              # Re-exports BatchListTemplates, ContactCardTemplates, OnboardingTemplates (S4b: AccessTemplates moved to libs/templates/manager_access.py)
         batch_list.py            # BatchListTemplates — batch_header, batch_empty, btn_new_batch
         contact_card.py          # ContactCardTemplates — contact_card, call results, call errors, buttons
         onboarding.py            # OnboardingTemplates — help_instruction, ready_prompt, btn_understood
@@ -291,12 +290,18 @@ libs/telegram/                   # Generic Telegram helpers (Phase S1b)
   __init__.py
   topics.py                      # create/hide/unhide/delete_topic Bot API wrappers; DEFAULT_ICON_COLOR=16_766_590 (yellow)
   protocols.py                   # ISP: CallTopicEnsurer, PotentialTopicEnsurer, PotentialTopicHider, PotentialTopicRefresher, TopicApi
-  filters.py                     # TopicFilter(reader) — generic thread-id filter
+  filters.py                     # TopicFilter(reader) + PrivateChatFilter (Phase S4b) — generic thread-id + chat-type filters
   edit_message.py                # edit_message() — edit-only update + topic-dead session.clear_thread_id
   colored_button.py              # styled_button() — Bot API 9.4+ colored button wrapper (Phase S2)
-libs/flows/                      # Generic FSM flow constructors (Phase S3)
-  __init__.py                    # re-exports + __all__
-  text_input_llm.py              # TextInputWithLLMFlow: FlowStepAction/FlowStepCb, SaveContext, TextInputLLMConfig, create_text_input_llm_router (4 states + LLM confirm + manual fallback + cancel)
+libs/templates/                  # Shared UI texts per middleware (Phase S4b: §12 rule)
+  __init__.py
+  bot_description.py             # BotDescriptionTemplates — bot name + description (set from main.py)
+  topic.py                       # TopicTemplates — no_access, use_menu_buttons, cleared (bilingual)
+  manager_access.py              # ManagerAccessTemplates — no_access, deactivated (for ManagerAccessMiddleware)
+  content_filter.py              # ContentFilterTemplates — use_menu_buttons (soft default), send_text (per-rule reply)
+libs/flows/                      # Generic FSM flow constructors (Phase S3; S4b FSM-only contract)
+  __init__.py                    # re-exports + __all__; includes build_save_context / build_date_context / build_suggestion_context / build_calendar
+  text_input_llm.py              # TextInputWithLLMFlow: FlowStepAction/FlowStepCb, SaveContext, TextInputLLMConfig, create_text_input_llm_router (4 states, FSM-only; SAVE/CANCEL moved to consumer @inject after S4b; LLM via @inject)
   date_picker.py                 # DatePickerFlow: DatePickerConfig, create_date_picker_router (aiogram_calendar wrapper + graceful locale fallback)
   preconfirm.py                  # PreconfirmTextInputFlow: Suggestion, _SuggestionDict, SugCb, PreconfirmConfig, create_preconfirm_router (step-0 suggestions + nested text_input_llm)
 libs/common/time.py              # BUSINESS_TZ=Asia/Tashkent + business_today() (Phase S1b)
@@ -361,7 +366,6 @@ potential/                       # Potential pipeline — "⭐ Потенциа�
           period_cancel_flow.py  # TextInputWithLLMFlow on PeriodSub.WAITING_CANCEL → action_cancelled(period_cancelled)
           coke_stop_flow.py      # TextInputWithLLMFlow on PeriodSub.COKE_STOP → action_cancelled(stopped_coke)
           sub_card_buttons.py    # WAITING_BACK / COKE_BACK / COKE_FINISH (@inject + FromDishka)
-          assembly.py            # wire_track_a(dp, container) — called from main.py lifespan
       render/
         empty_list.py            # render_empty_list(bot, tid, thread_id, session) — S1b placeholder
         list_view.py             # build_list_text/keyboard + fire_and_forget_list_render (Phase S2)

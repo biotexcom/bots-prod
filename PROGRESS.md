@@ -1,4 +1,39 @@
 
+## Phase S4b: Align potential with call_bot router pattern (2026-04-22)
+**Date:** 2026-04-22
+**Goal:** Close S4 security + isolation gaps in `potential/` by wiring `ManagerAccessMiddleware + PrivateChatFilter + TopicFilter` on the pipeline router, and collapse `libs/flows/` constructors to FSM transitions only so consumers own SAVE/CANCEL/PICK/day-select via `@inject`. Unify `setup()` across features (0/1-arg sync/async via introspection) and move feature discovery from `create_dp()` to lifespan.
+**Plan:** `docs/plans/2026-04-22-phase-s4b-align-potential-router-pattern.md` (20 tasks + 8 PM-S4b pre-mortem items + 18 skill reviews).
+
+### Key changes
+- **`libs/templates/`** — added `manager_access.py::ManagerAccessTemplates` (no_access, deactivated) + `content_filter.py::ContentFilterTemplates` (use_menu_buttons, send_text). `topic.py::TopicTemplates` got Uzbek translations. All bilingual via `libs.i18n._t(ru, uz)`. `call_bot/features/trainee/templates/access.py` deleted.
+- **`libs/telegram/filters.py::PrivateChatFilter`** — new generic `BaseFilter` unifying Message + CallbackQuery private-chat guard. Handles `InaccessibleMessage` + missing `callback.message` via fail-closed (returns False).
+- **`libs/flows/*` FSM-only contract** — `TextInputLLMConfig`, `DatePickerConfig`, `PreconfirmConfig` dropped `on_save` / `on_selected` / `on_suggestion_picked` / `cancel_to` fields. Constructors no longer take `llm=` kwarg. `LLMNormalizer` resolves via `@inject + FromDishka[...]` inside `_on_input`. Public helpers exposed: `build_save_context`, `build_date_context`, `build_suggestion_context` (returns None on stale idx), `build_calendar`. Deleted `_on_save_llm`, `_on_save_manual`, `_on_cancel`, `_on_calendar_step`, `_on_pick`, `_on_cancel_step0` handlers. Regression guards added: tests assert libs/flows registers only the expected FSM-transition handlers, catching any accidental re-add of SAVE/CANCEL/day-select in the constructor.
+- **`libs/common/discovery.py`** — `discover_routers` is async; introspects `inspect.signature(setup_fn)` + `inspect.iscoroutine(result)` to dispatch across 4 `setup()` combos (sync/async × 0/1 arg). Accepts `container: AsyncContainer | None` kwarg forwarded to setup() when needed. Logs `router_missing_priority` WARNING (PM-S4b-7) when a discovered router name isn't in the priority dict.
+- **`auto_discover(container)` async** — `call_bot/features`, `visa_bot/features`, `potential/features` all wrap `discover_routers` async. Feature discovery moved from `create_dp()` into `main.py` lifespan, called AFTER `setup_dishka_aiogram`. `wire_track_a` + `assembly.py` deleted.
+- **5 Track A flow routers rewritten** as `create_xxx_router() -> Router` (no kwargs): period_waiting_picker, coke_start_picker, period_reschedule_picker, period_cancel_flow, coke_stop_flow. Each includes the libs/flows sub-router + registers `@inject` SAVE/CANCEL/day-select handlers on the SAME parent router. Business logic and PeriodService contract unchanged.
+- **`potential/features/potential_pipeline/__init__.py`** — now `async def setup(container)`. Installs `ManagerAccessMiddleware(allowed_roles={TRAINEE}, data_key="trainee")` on both observers, `PrivateChatFilter()` FIRST + `TopicFilter(reader=session.get_thread_id)` SECOND (PM-S4b-1 short-circuit). Closes the S4 security gap — DB-writing callbacks now require a valid trainee + private chat + correct topic thread.
+- **`register_all`** includes all Track A sub-routers (replacing `wire_track_a`). Text-input routers (`period_cancel_flow`, `coke_stop_flow`) get per-router `ContentFilterMiddleware` with FSM-state rules (`waiting_input` + `waiting_manual` → `allowed=frozenset({"text"})` with `send_text` error; default `use_menu_buttons`).
+
+### Test results
+1714 tests pass (±1 known xdist DB-sharing flake, inherited from S3/S4). Test files adjusted:
+- `test_topic_templates.py`, new `test_manager_access.py`, new `test_content_filter.py` — bilingual coverage.
+- `test_filters.py` — PrivateChatFilter Message + CallbackQuery + InaccessibleMessage matrix (14 assertions including existing TopicFilter).
+- `test_discovery_async.py` (new, 9 tests) — 4 sync/async × 0/1-arg combos, priority sort, empty package, non-package skip, missing-priority WARNING.
+- `test_main.py` — split create_dp tests from auto_discover tests.
+- `test_integration_smoke.py` / `test_manager_flow.py` — `dp` fixture manually includes features via `auto_discover` (lifespan contract).
+- `test_discovery.py` — auto_discover tests made async.
+- 5 Track A handler test files — simplified to router handler-count regression (full SAVE path covered by scenario tests).
+- 3 libs/flows test files — rewritten for FSM-only contract (config validation + handler-count + public helpers).
+
+### Pre-mortem PM-S4b-1..8 hardening
+- **PM-S4b-1** — PrivateChatFilter registered BEFORE TopicFilter on both observers (cheap short-circuit; topic filter hits Redis). Commit comment explicit.
+- **PM-S4b-2** — test_discovery_async.features_pkg fixture cleans sys.modules on exit.
+- **PM-S4b-3** — CANCEL uses `data.get("contact_id", 0)` for resilience vs FSM TTL expiry.
+- **PM-S4b-5** — setup() docstring documents: no blocking I/O in sync setups.
+- **PM-S4b-6** — `events_isolation` set by create_dp (inherited S1b); build_save_context KeyError is benign under isolation.
+- **PM-S4b-7** — discover_routers logs WARNING for routers missing priority.
+- **PM-S4b-8** — TopicFilter None-pass-through preserved for bootstrap race; `edit_message` handles topic-dead recovery.
+
 ## Phase S4: Track A — Period + Coke Cycle (2026-04-22)
 **Date:** 2026-04-22
 **Goal:** Trainees run the full Track A cycle (`⏳ Месячные → 💊 Коки → ✅ Готово / ❌ Отмена / ❌ Перестала пить / 📅 Перенести`) end-to-end. Main card renders all 8 spec states; two sub-cards (`Ждём месячные`, `Пьёт коки`) wire 5 buttons each. Three `DatePickerFlow` instances + two `TextInputWithLLMFlow` instances bolt to S3 constructors via thin per-flow configs.
