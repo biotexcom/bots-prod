@@ -53,20 +53,16 @@ Read remaining skills one by one **in the main context** (no subagents). After e
 - **visa_bot work:** `pytest tests/visa_bot/ tests/libs/`
 - **Full suite (before merge to main only):** `pytest tests/`
 ### 3.2 Post-work sequence — STRICTLY SEQUENTIAL (MANDATORY — never skip, never reorder, never parallel)
-Execute each command in the exact numbered order. Wait for the previous command to finish + fix its findings before starting the next. No parallel execution, no subagent delegation.
-1. `/lint` — ruff + mypy + PyCharm diagnostics, fix all issues — THEN proceed
-2. `/test-quality` — hypothesis + manual mutation analysis — THEN proceed
-3. `/audit` — complexity, dead code, security, typing, error handling — THEN proceed
-4. **Manual diff review (6 sequential passes in main context, NO subagents):**
-    1. Code review — style, patterns, project rules compliance (.claude/rules/*.md)
-    2. Code simplifier — duplication, over-abstraction, YAGNI violations
-    3. Silent-failure hunter — inadequate error handling, swallowed exceptions, fallback behaviors
-    4. Type design — new Protocols / dataclasses / Pydantic models
-    5. Comment analyzer — comment accuracy + long-term rot, WHY vs WHAT
-    6. Test coverage analyzer — gaps, untested branches, missing edge cases
-    Do each pass on the full `main..HEAD` diff yourself, in the main context. Do NOT invoke `/pr-review-toolkit:review-pr` — that skill spawns subagents which violates rule 3.1.4.
-5. `/commit` — commit the result — THEN proceed
-6. `/progress` — update PROGRESS.md
+Execute each command in the exact numbered order. Wait for the previous command to finish + fix its findings before starting the next. No parallel execution of the numbered steps themselves.
+
+**Subagent rule:** steps 1, 2, 3, 5, 6 MUST run in the main context — NO subagent delegation (main context knows project conventions; subagents summarize and lose details). Step 4 is the ONLY exception — subagents are REQUIRED there because review requires independent evaluation, and the main context cannot give a fresh look at code it just wrote (confirmation bias).
+
+1. `/lint` — ruff + mypy + PyCharm diagnostics, fix all issues — main context only — THEN proceed
+2. `/test-quality` — hypothesis + manual mutation analysis — main context only — THEN proceed
+3. `/audit` — complexity, dead code, security, typing, error handling — main context only — THEN proceed
+4. `/pr-review-toolkit:review-pr` — multi-agent diff review (bugs, types, tests, simplifications) — **subagents REQUIRED** (the only step where they're allowed). Runs 6 specialized agents (code-reviewer / simplifier / silent-failure-hunter / type-design / comment-analyzer / pr-test-analyzer) on the full `main..HEAD` diff. Parallel agent execution is fine — they don't share state. Fix every finding, then THEN proceed.
+5. `/commit` — commit the result — main context only — THEN proceed
+6. `/progress` — update PROGRESS.md — main context only
 ## 4. Pending phases
 ### call_bot
 Completed phases: see `docs/plans/` + `PROGRESS.md` + `git log --oneline`.
