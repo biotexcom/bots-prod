@@ -1,18 +1,26 @@
 """DatePickerFlow -- thin wrapper around aiogram_calendar.SimpleCalendar.
 
-One FSM state `waiting_date`. Consumer supplies on_selected(date) +
-cancel_to. Title line + cancel label bilingual via consumer callbacks
-(they read _lang_var themselves).
+One FSM state `waiting_date`. CONSUMER registers the day-select AND cancel
+handlers via @inject on the parent router (see .claude/rules/handlers.md §37).
+
+Calendar handler split rule (CRITICAL): `SimpleCalendarCallback.filter()`
+matches BOTH month-nav AND day-select events. `SimpleCalendar.process_selection`
+returns `(selected: bool, date)` — return False means the event was a nav
+click and the side-effect (calendar edit) has been applied; return True
+means the date was chosen. The consumer's day-select handler MUST register
+ONE handler that handles BOTH cases, returning early on `not selected`.
+libs/flows/date_picker MUST NOT register any `SimpleCalendarCallback.filter()`
+handler after S4b.
 """
 
 from __future__ import annotations
 
+import locale as _locale
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from datetime import date
 
 import structlog
-from aiogram import Bot, Router
+from aiogram import Router
 from aiogram.filters import Filter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
@@ -21,7 +29,7 @@ from aiogram.types import (
     InlineKeyboardButton,
     Message,
 )
-from aiogram_calendar import SimpleCalendar, SimpleCalendarCallback
+from aiogram_calendar import SimpleCalendar
 
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.i18n import _lang_var
@@ -30,10 +38,6 @@ from libs.telegram.edit_message import edit_message
 logger = structlog.get_logger(__name__)
 
 AsyncTitleGetter = Callable[[int, int, str], Awaitable[str]]
-# OnSelected: (bot, telegram_id, thread_id, entity_id, entry_msg_id, chosen_date)
-OnSelected = Callable[[Bot, int, int, int, int, date], Awaitable[None]]
-# CancelTo: (bot, telegram_id, thread_id, entity_id, msg_id)
-CancelTo = Callable[[Bot, int, int, int, int], Awaitable[None]]
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,8 +46,6 @@ class DatePickerConfig:
     entry_filter: Filter
     title_text: AsyncTitleGetter
     btn_cancel_label: str
-    on_selected: OnSelected
-    cancel_to: CancelTo
     # FSM data key the consumer populates on entry.
     entity_id_key: str = "contact_id"
 
@@ -61,7 +63,7 @@ class DatePickerConfig:
         return resolved
 
 
-def _build_calendar(lang: str) -> SimpleCalendar:
+def build_calendar(lang: str) -> SimpleCalendar:
     """Build SimpleCalendar, falling back to English on missing system locale.
 
     Production images MUST `locale-gen ru_RU.UTF-8 uz_UZ.UTF-8` so month
@@ -73,7 +75,7 @@ def _build_calendar(lang: str) -> SimpleCalendar:
     locale_name = "ru_RU" if lang == "ru" else "uz_UZ"
     try:
         return SimpleCalendar(locale=locale_name)
-    except Exception as e:  # calendar.different_locale -> locale.Error
+    except (_locale.Error, OSError) as e:
         logger.warning(
             "date_picker_locale_fallback",
             requested=locale_name,
@@ -82,7 +84,35 @@ def _build_calendar(lang: str) -> SimpleCalendar:
         return SimpleCalendar()
 
 
+async def build_date_context(
+    cb: CallbackQuery,
+    state: FSMContext,
+    entity_id_key: str = "contact_id",
+) -> tuple[int, int, int]:
+    """Public helper: consumer's day-select / CANCEL handler reads context.
+
+    Returns (telegram_id, entity_id, entry_msg_id). Missing FSM keys raise
+    KeyError; consumer guards via `data.get(...)` + early return if needed
+    (the common cancel path uses .get() with 0 default).
+    """
+    assert cb.from_user is not None
+    data = await state.get_data()
+    return (
+        cb.from_user.id,
+        int(data[entity_id_key]),
+        int(data["entry_msg_id"]),
+    )
+
+
 def create_date_picker_router(config: DatePickerConfig) -> Router:
+    """Build the Router with the FSM entry handler ONLY.
+
+    Day-select (SimpleCalendarCallback) and CANCEL (FlowStepCb.filter(CANCEL))
+    are registered by the CONSUMER on the parent router via @inject. Rationale:
+    consumers need Dishka-resolved business services (CardFetcher, PeriodService)
+    to re-render cards after the date is chosen, which closures can't provide
+    cleanly without the old on_selected / cancel_to callback hooks.
+    """
     router = Router(name=f"date_picker:{config.states.__full_group_name__}")
 
     @router.callback_query(config.entry_filter)
@@ -94,7 +124,7 @@ def create_date_picker_router(config: DatePickerConfig) -> Router:
         entity_id = int(data[config.entity_id_key])
         lang = _lang_var.get()
         title = await config.title_text(cb.from_user.id, entity_id, lang)
-        kb = await _build_calendar(lang).start_calendar()
+        kb = await build_calendar(lang).start_calendar()
         # Append cancel row.
         kb.inline_keyboard.append(
             [
@@ -122,50 +152,5 @@ def create_date_picker_router(config: DatePickerConfig) -> Router:
             contact_id=entity_id,
             telegram_id=cb.from_user.id,
         )
-
-    @router.callback_query(
-        config.state("waiting_date"),
-        SimpleCalendarCallback.filter(),
-    )
-    async def _on_calendar_step(
-        cb: CallbackQuery,
-        callback_data: SimpleCalendarCallback,
-        state: FSMContext,
-    ) -> None:
-        assert cb.from_user is not None
-        assert cb.bot is not None
-        lang = _lang_var.get()
-        calendar = _build_calendar(lang)
-        selected, chosen_date = await calendar.process_selection(cb, callback_data)
-        if not selected:
-            return
-        data = await state.get_data()
-        entry_msg_id = int(data["entry_msg_id"])
-        thread_id = int(data["entry_thread_id"])
-        entity_id = int(data[config.entity_id_key])
-        # PM-S3-4: clear BEFORE on_selected -- if the consumer's callback
-        # fails, next entry starts with a clean FSM.
-        await state.clear()
-        await config.on_selected(
-            cb.bot,
-            cb.from_user.id,
-            thread_id,
-            entity_id,
-            entry_msg_id,
-            chosen_date,
-        )
-
-    @router.callback_query(config.state("waiting_date"), FlowStepCb.filter())
-    async def _on_cancel(cb: CallbackQuery, state: FSMContext) -> None:
-        assert cb.from_user is not None
-        assert cb.bot is not None
-        data = await state.get_data()
-        msg_id = int(data.get("entry_msg_id", 0))
-        thread_id = int(data.get("entry_thread_id", 0))
-        entity_id = int(data.get(config.entity_id_key, 0))
-        # PM-S4-3: preserve FSM data on cancel -- consumer's cancel_to may
-        # re-render a sub-card that needs `contact_id` from FSM data.
-        await state.set_state(None)
-        await config.cancel_to(cb.bot, cb.from_user.id, thread_id, entity_id, msg_id)
 
     return router

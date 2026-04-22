@@ -2,14 +2,23 @@
 
 Each constructor returns an `aiogram.Router` that consumers include into
 their feature router. Consumers supply a `*Config` dataclass whose
-StatesGroup + entry_filter + callback functions fully specify the
-concrete flow instance. LLM calls are routed through an injected
-LLMNormalizer so tests can swap in a stub.
+StatesGroup + entry_filter + text-getter functions specify the concrete
+flow instance.
+
+S4b: SAVE / CANCEL / day-select / PICK handlers are registered by the
+CONSUMER via @inject (see .claude/rules/handlers.md §37). LLM calls are
+resolved via @inject FromDishka[LLMNormalizer] inside the flow's
+`_on_input` handler.
 """
 
 from __future__ import annotations
 
-from libs.flows.date_picker import DatePickerConfig, create_date_picker_router
+from libs.flows.date_picker import (
+    DatePickerConfig,
+    build_calendar,
+    build_date_context,
+    create_date_picker_router,
+)
 from libs.flows.preconfirm import (
     PreconfirmConfig,
     Suggestion,
@@ -32,6 +41,8 @@ __all__ = [
     "SaveContext",
     "Suggestion",
     "TextInputLLMConfig",
+    "build_calendar",
+    "build_date_context",
     "build_save_context",
     "create_date_picker_router",
     "create_preconfirm_router",
