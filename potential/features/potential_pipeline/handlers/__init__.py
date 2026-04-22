@@ -32,6 +32,15 @@ from potential.features.potential_pipeline.handlers.track_a.sub_card_buttons imp
 )
 
 
+def _state_key(state_obj: object) -> str:
+    """Assert-and-narrow State.state (aiogram typed as str | None)."""
+    from aiogram.fsm.state import State
+
+    assert isinstance(state_obj, State)
+    assert state_obj.state is not None
+    return state_obj.state
+
+
 def register_all(parent: Router) -> None:
     """Include all sub-routers on the parent `potential_pipeline` router."""
     # S2: start / list / card — callback-only routers. No ContentFilterMiddleware.
@@ -51,11 +60,11 @@ def register_all(parent: Router) -> None:
     period_cancel_mw = ContentFilterMiddleware(
         default_msg=ContentFilterTemplates.use_menu_buttons(),
         rules={
-            PeriodCancelSG.waiting_input.state: ContentRule(
+            _state_key(PeriodCancelSG.waiting_input): ContentRule(
                 allowed=frozenset({"text"}),
                 error_msg=ContentFilterTemplates.send_text(),
             ),
-            PeriodCancelSG.waiting_manual.state: ContentRule(
+            _state_key(PeriodCancelSG.waiting_manual): ContentRule(
                 allowed=frozenset({"text"}),
                 error_msg=ContentFilterTemplates.send_text(),
             ),
@@ -68,11 +77,11 @@ def register_all(parent: Router) -> None:
     coke_stop_mw = ContentFilterMiddleware(
         default_msg=ContentFilterTemplates.use_menu_buttons(),
         rules={
-            CokeStopSG.waiting_input.state: ContentRule(
+            _state_key(CokeStopSG.waiting_input): ContentRule(
                 allowed=frozenset({"text"}),
                 error_msg=ContentFilterTemplates.send_text(),
             ),
-            CokeStopSG.waiting_manual.state: ContentRule(
+            _state_key(CokeStopSG.waiting_manual): ContentRule(
                 allowed=frozenset({"text"}),
                 error_msg=ContentFilterTemplates.send_text(),
             ),
