@@ -20,7 +20,6 @@ libs/
     telegram_error_handler.py    # TelegramErrorHandler(logging.Handler) + setup — sends ERROR+ to Telegram topic
   templates/
     __init__.py
-    topic.py                     # TopicTemplates — no_access, use_menu_buttons, cleared (shared between domains)
     bot_description.py           # BotDescriptionTemplates — bot name + description (set from main.py)
   api/                           # Shared API routes (FastAPI)
     __init__.py
@@ -166,7 +165,6 @@ libs/telegram/                   # Generic Telegram helpers (Phase S1b)
 libs/templates/                  # Shared UI texts per middleware (Phase S4b: §12 rule)
   __init__.py
   bot_description.py             # BotDescriptionTemplates — bot name + description (set from main.py)
-  topic.py                       # TopicTemplates — no_access, use_menu_buttons, cleared (bilingual)
   manager_access.py              # ManagerAccessTemplates — no_access, deactivated (for ManagerAccessMiddleware)
   content_filter.py              # ContentFilterTemplates — use_menu_buttons (soft default), send_text (per-rule reply)
 libs/flows/                      # Generic FSM flow constructors (Phase S3; S4b FSM-only contract)

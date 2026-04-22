@@ -6,7 +6,6 @@ from call_bot.errors import (
     BatchExhaustedError,
     CallBotError,
     ContactNotFoundError,
-    ImportValidationError,
     SipNotFoundError,
     SipNotReadyError,
     UnitalkError,
@@ -48,9 +47,6 @@ class TestUserErrorHierarchy:
     def test_batch_exhausted_is_user_error(self) -> None:
         assert issubclass(BatchExhaustedError, UserError)
 
-    def test_import_validation_is_user_error(self) -> None:
-        assert issubclass(ImportValidationError, UserError)
-
 
 class TestInfraErrorHierarchy:
     def test_infra_error_is_base_app_error(self) -> None:
@@ -85,21 +81,6 @@ class TestBatchExhaustedError:
     def test_is_catchable_as_base(self) -> None:
         with pytest.raises(BaseAppError):
             raise BatchExhaustedError()
-
-
-class TestImportValidationError:
-    def test_stores_details(self) -> None:
-        err = ImportValidationError(
-            message="bad csv", row=5, details={"field": "phone"}
-        )
-        assert err.row == 5
-        assert err.details == {"field": "phone"}
-        assert "bad csv" in str(err)
-
-    def test_defaults(self) -> None:
-        err = ImportValidationError(message="fail")
-        assert err.row is None
-        assert err.details == {}
 
 
 class TestUnitalkErrorHierarchy:

@@ -1,7 +1,5 @@
 """Exception hierarchy for call-bot project."""
 
-from typing import Any
-
 from libs.errors import BaseAppError, InfraError, UserError
 
 # Backward-compat alias — existing code uses CallBotError as base
@@ -14,7 +12,6 @@ __all__ = [
     "BatchExhaustedError",
     "CallBotError",
     "ContactNotFoundError",
-    "ImportValidationError",
     "InfraError",
     "PhoneValidationError",
     "SipNotFoundError",
@@ -38,20 +35,6 @@ class BatchExhaustedError(UserError):
 
     def __init__(self) -> None:
         super().__init__("No contacts available in the pool")
-
-
-class ImportValidationError(UserError):
-    """Error during CSV import validation."""
-
-    def __init__(
-        self,
-        message: str,
-        row: int | None = None,
-        details: dict[str, Any] | None = None,
-    ) -> None:
-        self.row = row
-        self.details = details or {}
-        super().__init__(message)
 
 
 class UnitalkError(InfraError):

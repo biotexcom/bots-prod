@@ -6,7 +6,7 @@
 4. **`i18n.py` for bilingual** — `_t(ru, uz)`, `_plural_ru()`, `_plural_uz()` in `libs/i18n.py`. Language determined per-user via `_lang_var` ContextVar (set by `LangMiddleware`, default `"ru"`). Topic templates (Russian only) don't import it
 ## HIGH
 5. **f-string substitution** — use f-strings, not `.format()` or `%`
-6. **Separation by feature** — `ManagerDialogTemplates` in `features/manager_dialog/templates.py`, `TopicTemplates` in `features/topic/templates.py`, etc.
+6. **Separation by feature** — each feature keeps its own `templates.py` (e.g. `trainee/templates/batch_list.py`). Shared texts live in `libs/templates/` per middleware.
 7. **Emoji in templates only** — if emoji needed, put it in the template method, not in handler code
 8. **Non-feature texts** — `libs/bot_info.py` for lifecycle texts (set_my_description, set_my_commands)
 ## MEDIUM
@@ -19,6 +19,5 @@
     |------|-------|----------------------|
     | `libs/templates/manager_access.py` | `ManagerAccessTemplates` | `ManagerAccessMiddleware` (role check in private DM) — `no_access`, `deactivated` |
     | `libs/templates/content_filter.py` | `ContentFilterTemplates` | `ContentFilterMiddleware` — `use_menu_buttons` (default_msg), `send_text` (per-state rule reply) |
-    | `libs/templates/topic.py` | `TopicTemplates` | Shared topic texts (`use_menu_buttons`, `cleared`, `no_access`) consumed by potential pipeline |
 
     All bilingual via `libs.i18n._t(ru, uz)`. Features import from `libs.templates.<file>`; creating per-feature duplicates is FORBIDDEN — always use shared libs. Default fallback for `ContentFilterMiddleware` is `use_menu_buttons` (softer UX) — don't introduce feature-local `text_only` duplicates.

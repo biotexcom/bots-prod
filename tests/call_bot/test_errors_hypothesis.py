@@ -6,9 +6,8 @@ from call_bot.errors import (
     BatchExhaustedError,
     CallBotError,
     ContactNotFoundError,
-    ImportValidationError,
 )
-from tests.strategies import contact_ids, error_details, error_messages, row_numbers
+from tests.strategies import contact_ids, error_messages
 
 
 class TestCallBotErrorProperties:
@@ -40,25 +39,6 @@ class TestContactNotFoundErrorProperties:
     def test_contact_id_in_message(self, contact_id: int) -> None:
         err = ContactNotFoundError(contact_id=contact_id)
         assert str(contact_id) in str(err)
-
-
-class TestImportValidationErrorProperties:
-    @given(message=error_messages, row=row_numbers, details=error_details)
-    @settings(max_examples=50)
-    def test_attributes_preserved(
-        self, message: str, row: int, details: dict[str, str]
-    ) -> None:
-        err = ImportValidationError(message=message, row=row, details=details)
-        assert err.message == message
-        assert err.row == row
-        assert err.details == details
-
-    @given(message=error_messages)
-    @settings(max_examples=50)
-    def test_defaults(self, message: str) -> None:
-        err = ImportValidationError(message=message)
-        assert err.row is None
-        assert err.details == {}
 
 
 class TestBatchExhaustedProperties:
