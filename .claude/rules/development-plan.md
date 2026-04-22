@@ -371,9 +371,28 @@ A7. **Clean `libs/config.py::CallBotConfig`** — delete `topic_group_id` + `top
 
 A8. **Delete `call_bot/ngrok_tunnel.py`** if ngrok was only used by owner webhook setup (grep). Currently `main.py` dev lifespan uses it — keep if trainee dev still wants ngrok; drop if only owner workflow needed it.
 
-A9. **`scenarios/test_manager_flow.py`** — delete (owner scenario test, 841 lines).
+A9. **`tests/call_bot/scenarios/test_manager_flow.py`** — delete (owner scenario test, 841 lines).
 
-A10. **`tests/call_bot/test_integration_smoke.py`** — audit. If tests owner flow → delete. If tests trainee smoke path → keep and strip any owner-flow-only fixtures/assertions.
+A10. **`tests/call_bot/scenarios/test_topic_flow.py`** — delete (owner topic scenario test).
+
+A11. **`tests/call_bot/services/test_import_service.py` + `test_import_service_hypothesis.py`** — delete (ImportService deleted in A2).
+
+A12. **`tests/call_bot/test_integration_smoke.py`** — audit. If tests owner flow → delete. If tests trainee smoke path → keep and strip any owner-flow-only fixtures/assertions.
+
+A13. **Top-level cruft** — delete unrelated root files:
+   - `test_contacts.csv` — sample CSV for owner upload (owner removed).
+   - `visa_flows_ukraine.md` — visa doc at project root (unused; grep-confirmed zero references in active code).
+   - `crm-card-navigation.md` — stale CRM card design doc (not referenced anywhere).
+
+A14. **`docs/call/topic/`** — empty directory after owner UI removal. Delete.
+
+A15. **`docs/call/system/auto-transcription.md`** — spec for "автотранскрипция автоответчика" feature that depends on `unitalk_recorder` (records audio → Gemini transcribes → auto-picks disposition). With recorder gone, feature is unbuildable. Delete spec.
+
+A16. **KEEP (explicit decisions from planning discussion, do NOT delete):**
+   - `call_bot/models/contact_trash.py` + `tests/call_bot/models/test_contact_trash.py` — Pydantic model is currently orphan (no read-path uses it), but kept as a scaffold for future admin-archive read functionality. Grep confirms zero production consumers.
+   - `call_bot/ngrok_tunnel.py` — dev-only webhook tunnel, still used by `main.py` dev lifespan for local webhook testing.
+   - `contacts/*.csv` directory — production lead data snapshots, not imported from code but kept as historical artifact.
+   - `docs/call/system/call-log.md` — spec for DB call_log table, stays as trainee-facing documentation.
 
 ##### 1. Deployment flatten
 
@@ -421,7 +440,8 @@ A10. **`tests/call_bot/test_integration_smoke.py`** — audit. If tests owner fl
 18. Delete directories:
     - `visa_bot/` (entire package — 3835 lines of code per `wc -l`)
     - `tests/visa_bot/` (entire test tree)
-    - Any `db/migrations/visa_bot/` if it exists (visa_bot used Supabase CLI, so probably none).
+    - `supabase/` — entire top-level directory (Supabase CLI config + 26 SQL migration files, all for visa_bot). Contains `config.toml` + `migrations/2026*_*.sql`. call_bot uses its own `db/migrations/call_bot/` runner — unrelated to Supabase CLI.
+    - Any `db/migrations/visa_bot/` if it exists (visa_bot used Supabase CLI exclusively, so likely none).
 19. Update `main.py`:
     - Delete imports at lines 42-43 (`from visa_bot.features import auto_discover as discover_visa_features` + `from visa_bot.providers import get_all_providers as get_visa_providers`).
     - Delete `discover_visa_features(container)` from the lifespan auto-discover loop (post Phase S4b the loop will iterate call_bot + potential + visa — just remove visa).
