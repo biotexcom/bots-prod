@@ -394,6 +394,163 @@ New pipeline package `potential/` alongside `call_bot/` and `visa_bot/`. Full ar
 
 ---
 
+#### Phase S4d: Flatten deployment + remove unitalk_recorder + remove visa_bot
+**Context:** Three independent cleanups collapsed into one phase — all are "delete code, no behavioural change for the call_bot trainee runtime". Must run AFTER Phase S4c (which removed `call_bot/features/topic/` + the call_bot-specific OCR recognizer) so the libs-level dead-code audits in this phase give clean results.
+
+1. **Deployment restructure — collapse `deployment/call-bot/` into `deployment/`.** There is only one bot now; the `call-bot/` sub-directory is unnecessary nesting.
+2. **`unitalk_recorder/` — delete entirely.** Standalone SSE client that ran on trainee laptops to record Unitalk audio via `parecord`. Not imported anywhere in `call_bot/` or `libs/`. Two API endpoints exist solely to feed the recorder (`GET /api/call-events/{telegram_id}` SSE stream + the `CALL_NEW` webhook branch that publishes to it) — both become orphans and are deleted.
+3. **`visa_bot/` — delete entirely.** Product decision: visa_bot will be rewritten from scratch. Keep `docs/visa/` as specs for the future rewrite.
+
+**Verified cross-references (grep at planning time — re-verify in TDD step 1):**
+- `main.py:42-43` imports `from visa_bot.features import auto_discover as discover_visa_features` + `from visa_bot.providers import get_all_providers as get_visa_providers` — both removed.
+- `call_bot/api/routes/call_new.py:9` imports `publish_call_event` from `call_events.py` — `call_new.py` + `call_events.py` both delete (recorder-only).
+- `libs/ocr/*`, `libs/providers/ocr.py::OcrInfraProvider` — after S4c call_bot has no OCR import; visa_bot is the only remaining user → dead after this phase.
+- `libs.common.provide_menu` — only `visa_bot/features/topic/__init__.py` imports it → dead.
+- `libs.common.clear_handler` — only `visa_bot/features/topic/handlers/__init__.py` imports it → dead.
+- `libs.middleware.feature.topic_access::TopicAccessMiddleware` — only visa_bot uses it (call_bot lost it in S4c) → dead.
+- `libs/providers/infra.py::InfraProvider.get_supabase` + `Settings.supabase_url / supabase_key` + `tests/conftest.py::supabase` fixture + `pyproject.toml::supabase>=2.28.0` dep — Supabase AsyncClient only served visa_bot repos → dead.
+- `tests/libs/ocr/*` — tests for dead OCR code.
+- `tests/libs/common/test_provide_menu*.py` + `test_clear_handler.py` — tests for dead code.
+- `tests/libs/middleware/test_topic_access*` (if exists) — tests for dead code.
+
+**Goal:** Codebase collapsed to single-bot (call_bot + shared potential) + specs-only visa directory. Dead shared code in `libs/` removed. Deployment and CI paths updated.
+
+**Deliverables (target end state):**
+
+##### 1. Deployment flatten
+
+1. Move contents of `deployment/call-bot/*` up one level:
+   - `deployment/call-bot/Dockerfile` → `deployment/Dockerfile`
+   - `deployment/call-bot/compose.yaml` → `deployment/compose.yaml`
+   - `deployment/call-bot/Caddyfile` → `deployment/Caddyfile`
+   - `deployment/call-bot/watchdog/` → `deployment/watchdog/`
+   - `deployment/call-bot/backup/` → `deployment/backup/`
+2. Delete now-empty `deployment/call-bot/` directory.
+3. Update `.github/workflows/deploy.yml` — replace every `deployment/call-bot/<file>` path with `deployment/<file>`. Specific lines to edit (verify with grep before touching):
+   - Line 77: `file: deployment/call-bot/Dockerfile` → `file: deployment/Dockerfile`
+   - Line 99: `deployment/call-bot` → `deployment`
+   - Line 107: `source: deployment/call-bot/compose.yaml,deployment/call-bot/Caddyfile,deployment/call-bot/watchdog/watchdog.py,deployment/call-bot/watchdog/Dockerfile,deployment/call-bot/backup/backup.sh,deployment/call-bot/backup/restore-test.sh` → replace all with `deployment/` prefix.
+4. `deployment/Dockerfile` — verify COPY paths are root-relative (they reference `.` context root at project top); should need zero edits but grep for `call-bot` inside Dockerfile as a safety check.
+5. `deployment/compose.yaml` — grep for `call-bot/` or `./call-bot/` volume/bind paths; update.
+6. `deployment/watchdog/Dockerfile` — same audit.
+7. Verify `deployment/Caddyfile` has no hard-coded `call-bot/` path (Caddyfile is usually just routes, but check).
+
+##### 2. unitalk_recorder removal
+
+8. Delete directory `unitalk_recorder/` (7 files: `recorder.py`, `transcriber.py`, `analyze.py`, `config.py`, `install.sh`, `call-recorder.service`, `requirements.txt`).
+9. Delete `call_bot/api/routes/call_events.py` (SSE endpoint + `publish_call_event` — was the recorder feed).
+10. Delete `call_bot/api/routes/call_new.py` (CALL_NEW / CALL_START webhook handler — its sole purpose was publishing to recorder SSE; no business value without the recorder).
+11. Update `call_bot/api/routes/__init__.py` — remove `CALL_NEW` / `CALL_START` dispatch branches from the webhook event router. Log-only events (`CALL_TRANSFER` per `.claude/rules/unitalk-api.md`) stay as logging; CALL_NEW/CALL_START go to the same logging-only branch OR are dropped silently (decide: logging is cheap and helps debugging; recommend log-only).
+12. Update `main.py` — remove `from call_bot.api.routes.call_events import router as call_events_router` import + the corresponding `app.include_router(call_events_router)` call.
+13. Delete tests: `tests/call_bot/api/test_call_events.py`, `tests/call_bot/api/test_call_new.py` if they exist (grep to verify).
+14. `.claude/rules/unitalk-api.md` — delete the CALL_NEW + CALL_START rows from the "Webhook events" table; update note explaining CALL_TRANSFER + others are logging-only.
+15. `.claude/rules/dev-setup.md` — delete the "Audio recorder (unitalk_recorder/)" section entirely.
+16. `.claude/rules/project-structure.md` — delete the `unitalk_recorder/` sub-tree + `call_events.py` + `call_new.py` entries.
+17. Settings: audit `Settings` for any recorder-only fields (SSE secret, recording dir). Remove from `libs/config.py` + `.env.example`. Grep confirms via `grep -rn "sse_secret\|SSE_SECRET\|recording_dir\|TELEGRAM_ID" libs/ call_bot/ --include="*.py"` returning empty.
+
+##### 3. visa_bot removal
+
+18. Delete directories:
+    - `visa_bot/` (entire package — 3835 lines of code per `wc -l`)
+    - `tests/visa_bot/` (entire test tree)
+    - Any `db/migrations/visa_bot/` if it exists (visa_bot used Supabase CLI, so probably none).
+19. Update `main.py`:
+    - Delete imports at lines 42-43 (`from visa_bot.features import auto_discover as discover_visa_features` + `from visa_bot.providers import get_all_providers as get_visa_providers`).
+    - Delete `discover_visa_features(container)` from the lifespan auto-discover loop (post Phase S4b the loop will iterate call_bot + potential + visa — just remove visa).
+    - Delete `get_visa_providers()` splat from `make_async_container(...)` arguments.
+20. Update `tests/conftest.py` — delete `supabase` fixture + any visa-specific helpers.
+
+##### 4. libs/ dead code removal (unlocked by visa_bot deletion + S4c)
+
+21. Delete directories:
+    - `libs/ocr/` (errors.py, textract_service.py, gemini_service.py, ocr_pipeline.py, templates.py, __init__.py).
+    - `tests/libs/ocr/` (test_textract_service.py, test_gemini_service.py, test_ocr_pipeline.py).
+22. Delete files:
+    - `libs/providers/ocr.py::OcrInfraProvider` (provided TextractService, GeminiService, OcrPipeline — all deleted).
+    - `libs/common/provide_menu.py` + `tests/libs/common/test_provide_menu.py` + `tests/libs/common/test_provide_menu_resilience.py`.
+    - `libs/common/clear_handler.py` + `tests/libs/common/test_clear_handler.py`.
+    - `libs/middleware/feature/topic_access.py` + `tests/call_bot/features/topic/test_topic_access.py` (already deleted by S4c — verify).
+    - `tests/libs/middleware/test_topic_access*` if exists.
+23. Update `libs/providers/__init__.py::get_libs_providers()` — remove `OcrInfraProvider` from returned list. Now returns only `[InfraProvider]`.
+24. Update `libs/providers/infra.py::InfraProvider`:
+    - Delete `get_supabase(settings)` provider method (yield-based).
+    - Delete `from supabase import AsyncClient, acreate_client` import.
+    - `AsyncClient` no longer provided from DI — any remaining consumer will fail to resolve (grep confirms zero call_bot/potential consumers).
+25. Update `libs/config.py::Settings` — delete `supabase_url` + `supabase_key` fields.
+26. Update `libs/middleware/__init__.py` — remove `TopicAccessMiddleware` re-export.
+27. Update `pyproject.toml`:
+    - Remove `"supabase>=2.28.0"` from `[project.dependencies]`.
+    - Remove `"ignore::DeprecationWarning:supabase"` from `filterwarnings`.
+    - Audit `boto3` / `Pillow` — if only used by deleted `libs/ocr/` → remove. Grep: `grep -rn "import boto3\|from PIL\|from botocore" libs/ call_bot/ potential/ --include="*.py"`. If zero hits after deletion → remove deps.
+    - Audit `aiogram_calendar` usage — still used by `libs/flows/date_picker.py`, keep.
+    - Audit `google-genai` — still used by `potential/services/llm_normalizer.py` (GeminiLLMNormalizer). KEEP.
+28. Update `tests/conftest.py` — grep for `supabase` / `SUPABASE_` env references; remove. The `_with_clean_db` fixture used by repo tests stays (asyncpg-based), supabase one deletes.
+29. Update `.env.example` / `.env.test` — remove `SUPABASE_*`, `AWS_*` (if Textract only), any visa/recorder-only vars.
+
+##### 5. Specs + rules cleanup
+
+30. `.claude/rules/project-structure.md` — huge edit:
+    - Delete entire `visa_bot/` sub-tree.
+    - Delete entire `unitalk_recorder/` sub-tree.
+    - Delete entire `libs/ocr/` sub-tree.
+    - Delete `libs/providers/ocr.py` entry.
+    - Delete `libs/common/provide_menu.py` + `clear_handler.py`.
+    - Delete `libs/middleware/feature/topic_access.py`.
+    - Delete `call_bot/api/routes/call_events.py` + `call_new.py` + `webhook_utils.py` if orphan.
+    - Delete `tests/visa_bot/`, `tests/libs/ocr/`, `tests/libs/common/test_provide_menu*` + `test_clear_handler`.
+    - Update `deployment/` paths (no more `call-bot/` nesting).
+31. `.claude/rules/topic-handlers.md` — delete file entirely (no remaining supergroup-topic feature).
+32. `.claude/rules/middleware.md §19` — remove the "Supergroup forum topic (call_bot/topic, visa_bot/topic)" row from the surface table; only "Private DM, no topics" + "Private DM with topics" rows remain. Drop any mention of `TopicAccessMiddleware`.
+33. `.claude/rules/dependency-injection.md` — remove rules mentioning OcrInfraProvider, VisaOcrProvider, AddGirlProvider, GirlProvider, visa_bot providers, Supabase AsyncClient in InfraProvider. Keep potential + call_bot rules.
+34. `.claude/rules/architecture.md` — remove visa_bot-specific rules if any (should be none — architecture.md is generic, verify).
+35. `.claude/rules/database.md` — remove `## visa_bot — Supabase` sections; section #14 (Supabase CLI migrations) deletes entirely. Keep only call_bot asyncpg + migration runner rules.
+36. `.claude/rules/handlers.md` — remove any rule citing visa_bot handlers or topic-handlers-md rules #10 etc.
+37. `.claude/rules/security.md` — audit for Supabase-specific guidance; keep generic rules (SQL param, secrets in .env).
+38. `.claude/rules/testing.md` — remove visa_bot test scope rule; update "call_bot work" section to the only scope.
+39. `.claude/rules/main.md` — Webhook API routes section: remove `CALL_NEW`, `CALL_ANSWER` (stays), `call_events.py`, `call_new.py` rows. Keep `call_end.py` + `call_answer.py` + `webhook_utils.py`.
+40. `.claude/rules/development-plan.md` — delete the entire `### visa_bot` phases section (V4b–V14). Keep the call_bot + potential phase sections.
+41. `CLAUDE.md`:
+    - Update "Test execution" section: `pytest tests/call_bot/ tests/libs/ tests/potential/` becomes the only scope; remove "visa_bot work" line.
+    - Remove `tests/visa_bot/` reference.
+    - Remove `supabase` mentions.
+42. `docs/visa/` — **KEEP AS-IS**. These are specs for the future rewrite. Add a one-line banner at the top of `docs/visa/architecture.md`: `**Status:** rewrite from scratch planned. Current codebase contains no visa_bot implementation.`
+43. `docs/call/` — verify no file references visa_bot by name or cross-imports.
+44. `PROGRESS.md` — add Phase S4d entry summarizing the three cleanups.
+
+##### 6. Post-deletion validation
+
+45. Run `pytest tests/call_bot/ tests/libs/ tests/potential/` — expect substantial test count drop (visa_bot = 3835 LoC of implementation + some ratio of tests; OCR tests + provide_menu tests + clear_handler tests removed too).
+46. Run `mypy --ignore-missing-imports main.py libs/ call_bot/ potential/` — no unresolved imports from deleted modules.
+47. Run `ruff check` + `ruff format` across the whole repo — deleted imports should surface as unused.
+48. Smoke-check: `docker compose -f deployment/compose.yaml config` validates the new deployment path.
+
+**Constraints — MUST NOT break:**
+- call_bot trainee runtime behaviour — `/start`, contact call, disposition, webapp form.
+- potential pipeline runtime behaviour (post S4b).
+- `setup_bot_info` + `setup_telegram_error_handler`.
+- `asyncpg.Pool` (local Postgres for call_bot + potential) — stays.
+- `RedisStorage` — stays.
+- `libs/flows/*` — stays (consumed by potential).
+- `libs/i18n.py`, `libs/telegram/*` (edit_message, filters, topics, colored_button, protocols) — stays.
+- `GeminiLLMNormalizer` + `google-genai` dep — stays (potential S3 LLM).
+- `docs/visa/` specs — stay as documentation for future rewrite.
+
+**Task breakdown (plan writer expands into TDD steps):**
+1. Fresh grep audit: confirm each cross-reference listed above still matches current code; list exact line numbers.
+2. Sub-phase A — deployment flatten: move files, update `.github/workflows/deploy.yml`, smoke `docker compose config`.
+3. Sub-phase B — unitalk_recorder: delete directory + orphan endpoints (`call_events.py`, `call_new.py`) + webhook dispatch update + tests + docs/rules updates.
+4. Sub-phase C — visa_bot: delete `visa_bot/` + `tests/visa_bot/` + main.py imports + providers splat + conftest supabase fixture.
+5. Sub-phase D — libs/ dead code: delete `libs/ocr/`, `libs/providers/ocr.py`, `libs/common/provide_menu.py`, `libs/common/clear_handler.py`, `libs/middleware/feature/topic_access.py` + their tests.
+6. Sub-phase E — config/deps: `Settings` supabase fields, `pyproject.toml` deps (supabase, boto3, Pillow if orphaned), `.env.example`, `tests/conftest.py`.
+7. Sub-phase F — rules + specs consolidation: single pass through all `.claude/rules/*.md` removing references; `CLAUDE.md` test-scope update; `docs/visa/` banner.
+8. Full validation: `pytest tests/`, `mypy`, `ruff`, `docker compose config`.
+9. `PROGRESS.md` entry.
+10. Run full post-work sequence (/lint → /test-quality → /audit → /pr-review-toolkit:review-pr → /commit → /progress).
+
+**Phase ordering note:** S4d depends on S4c (call_bot/features/topic/ deletion) completing first — otherwise call_bot/topic still imports `libs/common/provide_menu` + `libs/common/clear_handler` + `TopicAccessMiddleware` and those deletions in §4 would break the build. Recommended execution order: S4b → S4c → S4d → S5.
+
+---
+
 #### Phase S5: Track B — analyses + treatment + retake
 **Context:** Second track with doctor verdicts (ok / treatment / rejected). Treatment cycle (text input + end date) + retake uses same flows recursively. Режим 3 "Не подходит" on main card after doctor rejection.
 **Bilingual UI (MANDATORY):** sub-card titles (analyses/treatment), doctor-verdict buttons (`[✅ Всё ок]`, `[🤒 Лечение]`, `[🔴 Не подходит]`), Режим 3 card banner + reason display, "пересдача"/"продлить"/"не лечилась" texts, all HintTables — all via `_t(ru, uz)`.
