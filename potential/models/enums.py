@@ -34,7 +34,7 @@ class TrackStateKind(StrEnum):
     EMPTY = "empty"
     WAITING_PERIOD = "waiting_period"
     COKE_ACTIVE = "coke_active"
-    COKE_CLOSED = "coke_closed"
+    # COKE_CLOSED dropped (S4): finished -> CLOSED_SUCCESS, stopped -> CLOSED_NEGATIVE.
     ANALYSIS_ACTIVE = "analysis_active"
     OTHER_ACTIVE = "other_active"
     CLOSED_SUCCESS = "closed_success"
@@ -74,7 +74,12 @@ class CardMode(StrEnum):
 
 
 class ReasonCode(StrEnum):
-    """S2+ will add entries. S1b keeps the enum empty-shaped for forward compat."""
+    """Persisted reason codes -- renaming requires data migration (PM-1).
 
-    # Populated in S4/S5/S6.
-    _PLACEHOLDER = "_placeholder"
+    S4 adds the 4 Track A codes. S5/S6 will extend for Track B/C.
+    """
+
+    PERIOD_STARTED = "period_started"
+    COKE_COURSE_FINISHED = "coke_course_finished"
+    PERIOD_CANCELLED = "period_cancelled"
+    STOPPED_COKE = "stopped_coke"

@@ -1,4 +1,9 @@
-"""Track state frozen dataclasses. Only 'empty' variant is populated in S1b."""
+"""Track state frozen dataclasses.
+
+PeriodTrackState carries every field the renderer or the next handler needs.
+AnalysisTrackState / OtherTrackState stay as S2 EMPTY-only stubs until
+S5 / S6 fill them out the same way PeriodTrackState is here.
+"""
 
 from __future__ import annotations
 
@@ -11,8 +16,24 @@ from potential.models.enums import TrackStateKind
 @dataclass(frozen=True, slots=True)
 class PeriodTrackState:
     kind: TrackStateKind = TrackStateKind.EMPTY
+
+    # WAITING_PERIOD-only fields:
     expected: date | None = None
     overdue_days: int = 0
+    extension_count: int = 0
+    waiting_event_id: int | None = None
+
+    # COKE_ACTIVE-only fields:
+    coke_start: date | None = None
+    coke_day: int = 0  # 1..21+ where 22+ means overdue / unconfirmed
+    coke_event_id: int | None = None
+
+    # CLOSED_* fields (success or negative):
+    closed_at: date | None = None
+    closed_reason_code: str | None = None
+    coke_total_days: int = 0  # only meaningful when closed_reason_code is coke-related
+    closed_reason_ru: str = ""
+    closed_reason_uz: str = ""
 
 
 @dataclass(frozen=True, slots=True)
