@@ -16,10 +16,13 @@ PRIORITY: dict[str, int] = {}
 
 
 async def auto_discover(
-    container: "AsyncContainer | None" = None,
+    container: AsyncContainer | None = None,
 ) -> list[Router]:
     """Auto-discover routers from feature subpackages."""
     assert __package__ is not None
     return await discover_routers(
-        str(Path(__file__).parent), __package__, PRIORITY, container=container,
+        str(Path(__file__).parent),
+        __package__,
+        PRIORITY,
+        container=container,
     )

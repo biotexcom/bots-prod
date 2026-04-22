@@ -32,8 +32,8 @@ from libs.models.enums import ManagerRole
 from libs.models.manager import Manager
 from libs.repositories.protocols import ManagerAuthChecker, ManagerRoleReader
 from libs.telegram.protocols import CallTopicEnsurer, PotentialTopicEnsurer
-from potential.repositories.protocols import ContactPotentialReader
 from main import create_dp
+from potential.repositories.protocols import ContactPotentialReader
 from tests.mock_server import MockTelegramBot
 
 DEFAULT_USER_ID = 123456789
