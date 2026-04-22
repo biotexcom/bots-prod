@@ -150,8 +150,9 @@ async def test_date_selection_invokes_on_selected(
 
     on_selected.assert_awaited_once()
     args = on_selected.call_args.args
-    # (bot, telegram_id, thread_id, entry_msg_id, chosen_date)
-    assert args[4] == chosen_date
+    # (bot, telegram_id, thread_id, entity_id, entry_msg_id, chosen_date)
+    assert args[3] == 42  # entity_id from FSM data (_prime set contact_id=42)
+    assert args[5] == chosen_date
     assert (await _fsm_state(dp, bot)) is None
 
 

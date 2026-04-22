@@ -83,7 +83,8 @@ class TextInputLLMConfig:
     manual_prompt_text: AsyncStrGetter
     llm_failed_text: AsyncConfirmGetter  # kwargs: original
     on_save: Callable[[SaveContext], Awaitable[None]]
-    cancel_to: Callable[[Bot, int, int, int], Awaitable[None]]
+    # cancel_to: (bot, telegram_id, thread_id, entity_id, msg_id)
+    cancel_to: Callable[[Bot, int, int, int, int], Awaitable[None]]
     btn_save_label: str
     btn_edit_label: str
     btn_cancel_label: str
@@ -376,13 +377,18 @@ def create_text_input_llm_router(
         data = await state.get_data()
         thread_id = int(data.get("entry_thread_id", 0))
         msg_id = int(data.get("entry_msg_id", 0))
-        await state.clear()
+        entity_id = int(data.get(config.entity_id_key, 0))
+        # PM-S4-3: preserve FSM data on cancel -- consumer's cancel_to may
+        # re-render a sub-card that needs `contact_id` from FSM data.
+        await state.set_state(None)
         logger.info(
             "pipeline_flow_cancelled",
             flow_type=router.name,
             telegram_id=cb.from_user.id,
-            contact_id=int(data.get(config.entity_id_key, 0)),
+            contact_id=entity_id,
         )
-        await config.cancel_to(cb.bot, cb.from_user.id, thread_id, msg_id)
+        await config.cancel_to(
+            cb.bot, cb.from_user.id, thread_id, entity_id, msg_id,
+        )
 
     return router

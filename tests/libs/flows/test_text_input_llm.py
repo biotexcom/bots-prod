@@ -224,12 +224,14 @@ async def test_cancel_from_waiting_input_calls_cancel_to(
     callbacks.on_save.assert_not_awaited()
 
 
-async def test_cancel_from_waiting_confirm_clears_state(
+async def test_cancel_from_waiting_confirm_preserves_data(
     dp: Dispatcher,
     flow_states: type[FlowStates],
     callbacks: FlowCallbacks,
     llm: AsyncMock,
 ) -> None:
+    """PM-S4-3: cancel path must preserve FSM data (including `contact_id`)
+    so the consumer's cancel_to can re-render a sub-card that reads it."""
     config = _build_config(flow_states, callbacks)
     dp.include_router(create_text_input_llm_router(config, llm=llm))
 
@@ -240,7 +242,9 @@ async def test_cancel_from_waiting_confirm_clears_state(
         await bot.send_message("какой-то текст")
         await bot.click_button_by_text("◀ Отмена")
         assert (await _fsm_state_name(dp, bot)) is None
-        assert (await _fsm_data(dp, bot)) == {}
+        data = await _fsm_data(dp, bot)
+        # contact_id preserved (PM-S4-3); non-empty data kept.
+        assert data.get("contact_id") == 42
 
     callbacks.cancel_to.assert_awaited_once()
     callbacks.on_save.assert_not_awaited()

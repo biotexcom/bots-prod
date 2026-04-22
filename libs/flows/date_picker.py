@@ -30,8 +30,10 @@ from libs.telegram.edit_message import edit_message
 logger = structlog.get_logger(__name__)
 
 AsyncTitleGetter = Callable[[int, int, str], Awaitable[str]]
-OnSelected = Callable[[Bot, int, int, int, date], Awaitable[None]]
-CancelTo = Callable[[Bot, int, int, int], Awaitable[None]]
+# OnSelected: (bot, telegram_id, thread_id, entity_id, entry_msg_id, chosen_date)
+OnSelected = Callable[[Bot, int, int, int, int, date], Awaitable[None]]
+# CancelTo: (bot, telegram_id, thread_id, entity_id, msg_id)
+CancelTo = Callable[[Bot, int, int, int, int], Awaitable[None]]
 
 
 @dataclass(frozen=True, slots=True)
@@ -140,6 +142,7 @@ def create_date_picker_router(config: DatePickerConfig) -> Router:
         data = await state.get_data()
         entry_msg_id = int(data["entry_msg_id"])
         thread_id = int(data["entry_thread_id"])
+        entity_id = int(data[config.entity_id_key])
         # PM-S3-4: clear BEFORE on_selected -- if the consumer's callback
         # fails, next entry starts with a clean FSM.
         await state.clear()
@@ -147,6 +150,7 @@ def create_date_picker_router(config: DatePickerConfig) -> Router:
             cb.bot,
             cb.from_user.id,
             thread_id,
+            entity_id,
             entry_msg_id,
             chosen_date,
         )
@@ -158,7 +162,10 @@ def create_date_picker_router(config: DatePickerConfig) -> Router:
         data = await state.get_data()
         msg_id = int(data.get("entry_msg_id", 0))
         thread_id = int(data.get("entry_thread_id", 0))
-        await state.clear()
-        await config.cancel_to(cb.bot, cb.from_user.id, thread_id, msg_id)
+        entity_id = int(data.get(config.entity_id_key, 0))
+        # PM-S4-3: preserve FSM data on cancel -- consumer's cancel_to may
+        # re-render a sub-card that needs `contact_id` from FSM data.
+        await state.set_state(None)
+        await config.cancel_to(cb.bot, cb.from_user.id, thread_id, entity_id, msg_id)
 
     return router
