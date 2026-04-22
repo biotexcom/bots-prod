@@ -1,8 +1,13 @@
-"""TextInputWithLLMFlow constructor -- 4-state FSM + LLM normalization.
+"""TextInputWithLLMFlow constructor -- FSM transitions only.
 
-Returns a Router that consumers include. All UI text is consumer-supplied;
-this module holds only state machine, button callbacks (prefix 'fls'),
-Redis FSM persistence, LLM orchestration, graceful-degradation branch.
+Returns a Router with the 4-state FSM (waiting_input -> waiting_confirm;
+waiting_confirm/EDIT -> waiting_manual -> waiting_manual_confirm). LLM call
+lives in `_on_input` and resolves via Dishka @inject (REQUEST-scope).
+
+SAVE and CANCEL handlers are registered by the CONSUMER on the parent
+router (see .claude/rules/handlers.md §37). Consumer uses the public
+helper `build_save_context(cb, state, entity_id_key)` to unpack FSM data
+into a SaveContext.
 
 Safety: the flow relies on Dispatcher(events_isolation=...) serializing
 concurrent clicks per FSM key. main.py enables this (S1b). If a future
@@ -15,10 +20,9 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import TYPE_CHECKING
 
 import structlog
-from aiogram import Bot, F, Router
+from aiogram import F, Router
 from aiogram.exceptions import TelegramAPIError
 from aiogram.filters import Filter
 from aiogram.filters.callback_data import CallbackData
@@ -30,13 +34,13 @@ from aiogram.types import (
     InlineKeyboardMarkup,
     Message,
 )
+from dishka import FromDishka
+from dishka.integrations.aiogram import inject
 
 from libs.i18n import _lang_var
 from libs.telegram.edit_message import edit_message
 from potential.models.llm import NormalizedResult
-
-if TYPE_CHECKING:
-    from potential.services.protocols import LLMNormalizer
+from potential.services.protocols import LLMNormalizer
 
 logger = structlog.get_logger(__name__)
 
@@ -53,7 +57,7 @@ class FlowStepCb(CallbackData, prefix="fls"):
 
 @dataclass(frozen=True, slots=True)
 class SaveContext:
-    """Data passed to the consumer's `on_save` callback on final save.
+    """Data passed to the consumer's SAVE handler on final save.
 
     `entity_id` is opaque to `libs/flows/` -- consumer puts whatever it needs
     into FSM data under `config.entity_id_key` on entry, we just pass it
@@ -82,9 +86,6 @@ class TextInputLLMConfig:
     confirm_text: AsyncConfirmGetter
     manual_prompt_text: AsyncStrGetter
     llm_failed_text: AsyncConfirmGetter  # kwargs: original
-    on_save: Callable[[SaveContext], Awaitable[None]]
-    # cancel_to: (bot, telegram_id, thread_id, entity_id, msg_id)
-    cancel_to: Callable[[Bot, int, int, int, int], Awaitable[None]]
     btn_save_label: str
     btn_edit_label: str
     btn_cancel_label: str
@@ -115,6 +116,34 @@ class TextInputLLMConfig:
             msg = f"States group attribute {name!r} is not a State"
             raise TypeError(msg)
         return resolved
+
+
+async def build_save_context(
+    cb: CallbackQuery,
+    state: FSMContext,
+    entity_id_key: str = "contact_id",
+) -> SaveContext:
+    """Public helper: consumer's @inject SAVE handler uses this to build ctx.
+
+    Reads FSM data populated by `_on_input` / `_on_manual_input`. Does NOT
+    call `state.clear()` -- consumer is responsible for clearing before
+    business logic (PM-S3-4). Raises `KeyError` if FSM data is missing
+    (caller should guard with `data.get(...)` early return if it's a
+    recoverable edge case, but by default the missing data indicates a
+    programmer error or FSM TTL expiry -- let it propagate to middleware).
+    """
+    assert cb.from_user is not None
+    data = await state.get_data()
+    return SaveContext(
+        telegram_id=cb.from_user.id,
+        entity_id=int(data[entity_id_key]),
+        thread_id=int(data["entry_thread_id"]),
+        entry_msg_id=int(data["entry_msg_id"]),
+        reason_ru=str(data["normalized_ru"]),
+        reason_uz=str(data["normalized_uz"]),
+        original_lang=str(data["source_lang"]),
+        normalized_by_llm=bool(data["normalized_by_llm"]),
+    )
 
 
 def _kb_confirm(
@@ -157,12 +186,8 @@ def _kb_cancel_only(cancel_label: str) -> InlineKeyboardMarkup:
     )
 
 
-def create_text_input_llm_router(
-    config: TextInputLLMConfig,
-    *,
-    llm: LLMNormalizer,
-) -> Router:
-    """Build the Router for one TextInputWithLLMFlow instance."""
+def create_text_input_llm_router(config: TextInputLLMConfig) -> Router:
+    """Build the Router for one TextInputWithLLMFlow instance (FSM only)."""
     router = Router(name=f"text_input_llm:{config.states.__full_group_name__}")
 
     @router.callback_query(config.entry_filter)
@@ -194,7 +219,12 @@ def create_text_input_llm_router(
         )
 
     @router.message(config.state("waiting_input"), F.text)
-    async def _on_input(msg: Message, state: FSMContext) -> None:
+    @inject
+    async def _on_input(
+        msg: Message,
+        state: FSMContext,
+        llm: FromDishka[LLMNormalizer],
+    ) -> None:
         assert msg.from_user is not None
         assert msg.bot is not None
         # Delete trainee's message immediately per UI rule 3 (potential-pipeline.md).
@@ -252,29 +282,6 @@ def create_text_input_llm_router(
             contact_id=int(data[config.entity_id_key]),
             telegram_id=msg.from_user.id,
         )
-
-    @router.callback_query(
-        config.state("waiting_confirm"),
-        FlowStepCb.filter(F.step == FlowStepAction.SAVE),
-    )
-    async def _on_save_llm(cb: CallbackQuery, state: FSMContext) -> None:
-        assert cb.from_user is not None
-        assert cb.bot is not None
-        data = await state.get_data()
-        ctx = SaveContext(
-            telegram_id=cb.from_user.id,
-            entity_id=int(data[config.entity_id_key]),
-            thread_id=int(data["entry_thread_id"]),
-            entry_msg_id=int(data["entry_msg_id"]),
-            reason_ru=str(data["normalized_ru"]),
-            reason_uz=str(data["normalized_uz"]),
-            original_lang=str(data["source_lang"]),
-            normalized_by_llm=bool(data["normalized_by_llm"]),
-        )
-        # PM-S3-4: clear state BEFORE on_save -- if on_save fails, fresh flow
-        # starts on retry (safe). Reverse order would risk double-save.
-        await state.clear()
-        await config.on_save(ctx)
 
     @router.callback_query(
         config.state("waiting_confirm"),
@@ -343,56 +350,10 @@ def create_text_input_llm_router(
 
     @router.callback_query(
         config.state("waiting_manual_confirm"),
-        FlowStepCb.filter(F.step == FlowStepAction.SAVE),
-    )
-    async def _on_save_manual(cb: CallbackQuery, state: FSMContext) -> None:
-        assert cb.from_user is not None
-        data = await state.get_data()
-        ctx = SaveContext(
-            telegram_id=cb.from_user.id,
-            entity_id=int(data[config.entity_id_key]),
-            thread_id=int(data["entry_thread_id"]),
-            entry_msg_id=int(data["entry_msg_id"]),
-            reason_ru=str(data["normalized_ru"]),
-            reason_uz=str(data["normalized_uz"]),
-            original_lang=str(data["source_lang"]),
-            normalized_by_llm=False,
-        )
-        # PM-S3-4: clear BEFORE on_save.
-        await state.clear()
-        await config.on_save(ctx)
-
-    @router.callback_query(
-        config.state("waiting_manual_confirm"),
         FlowStepCb.filter(F.step == FlowStepAction.EDIT),
     )
     async def _on_manual_edit_back(cb: CallbackQuery, state: FSMContext) -> None:
         # Same as waiting_confirm EDIT -> switch to waiting_manual.
         await _on_edit_to_manual(cb, state)
-
-    @router.callback_query(FlowStepCb.filter(F.step == FlowStepAction.CANCEL))
-    async def _on_cancel(cb: CallbackQuery, state: FSMContext) -> None:
-        assert cb.from_user is not None
-        assert cb.bot is not None
-        data = await state.get_data()
-        thread_id = int(data.get("entry_thread_id", 0))
-        msg_id = int(data.get("entry_msg_id", 0))
-        entity_id = int(data.get(config.entity_id_key, 0))
-        # PM-S4-3: preserve FSM data on cancel -- consumer's cancel_to may
-        # re-render a sub-card that needs `contact_id` from FSM data.
-        await state.set_state(None)
-        logger.info(
-            "pipeline_flow_cancelled",
-            flow_type=router.name,
-            telegram_id=cb.from_user.id,
-            contact_id=entity_id,
-        )
-        await config.cancel_to(
-            cb.bot,
-            cb.from_user.id,
-            thread_id,
-            entity_id,
-            msg_id,
-        )
 
     return router

@@ -1,11 +1,10 @@
-"""Shared fixtures for libs.flows tests."""
+"""Shared fixtures for libs.flows tests (S4b: FSM-only contract)."""
 
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import timedelta
-from typing import TYPE_CHECKING
 from unittest.mock import AsyncMock
 
 import pytest
@@ -20,9 +19,6 @@ from fakeredis.aioredis import FakeRedis
 
 from potential.models.llm import NormalizedResult
 from potential.services.llm_normalizer import GeminiLLMNormalizer
-
-if TYPE_CHECKING:
-    pass
 
 
 class FlowStates(StatesGroup):
@@ -75,9 +71,9 @@ def make_redis_storage(server: FakeServer) -> RedisStorage:
 
 
 @dataclass
-class FlowCallbacks:
-    on_save: AsyncMock
-    cancel_to: AsyncMock
+class FlowTextCallbacks:
+    """S4b: consumer callbacks are gone; only text getters remain."""
+
     prompt_text: Callable[[int, int, str], Awaitable[str]]
     confirm_text: Callable[..., Awaitable[str]]
     manual_prompt_text: Callable[[int, int, str], Awaitable[str]]
@@ -85,7 +81,7 @@ class FlowCallbacks:
 
 
 @pytest.fixture
-def callbacks() -> FlowCallbacks:
+def callbacks() -> FlowTextCallbacks:
     async def prompt(tid: int, cid: int, lang: str) -> str:
         return f"PROMPT lang={lang} cid={cid}"
 
@@ -104,9 +100,7 @@ def callbacks() -> FlowCallbacks:
     ) -> str:
         return f"FAILED original={original} lang={lang}"
 
-    return FlowCallbacks(
-        on_save=AsyncMock(),
-        cancel_to=AsyncMock(),
+    return FlowTextCallbacks(
         prompt_text=prompt,
         confirm_text=confirm,
         manual_prompt_text=manual,

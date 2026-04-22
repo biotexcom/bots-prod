@@ -20,6 +20,7 @@ from libs.flows.text_input_llm import (
     FlowStepCb,
     SaveContext,
     TextInputLLMConfig,
+    build_save_context,
     create_text_input_llm_router,
 )
 
@@ -31,6 +32,7 @@ __all__ = [
     "SaveContext",
     "Suggestion",
     "TextInputLLMConfig",
+    "build_save_context",
     "create_date_picker_router",
     "create_preconfirm_router",
     "create_text_input_llm_router",
