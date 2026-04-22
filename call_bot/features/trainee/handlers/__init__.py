@@ -11,8 +11,8 @@ from call_bot.features.trainee.handlers.onboarding import (
     create_onboarding_router,
 )
 from call_bot.features.trainee.handlers.start import create_start_router
-from call_bot.features.trainee.templates import AccessTemplates
 from libs.middleware import ContentFilterMiddleware
+from libs.templates.content_filter import ContentFilterTemplates
 
 
 def register_all(router: Router) -> None:
@@ -27,7 +27,7 @@ def register_all(router: Router) -> None:
     router.include_router(create_onboarding_router())
 
     content_mw = ContentFilterMiddleware(
-        default_msg=AccessTemplates.text_only(),
+        default_msg=ContentFilterTemplates.use_menu_buttons(),
     )
 
     batch_router = create_batch_router()

@@ -3,44 +3,11 @@
 import pytest
 
 from call_bot.features.trainee.templates import (
-    AccessTemplates,
     BatchListTemplates,
     ContactCardTemplates,
     OnboardingTemplates,
 )
 from libs.i18n import _lang_var
-
-
-class TestAccessTemplates:
-    @pytest.mark.parametrize("lang", ["ru", "uz"])
-    def test_no_access(self, lang: str) -> None:
-        token = _lang_var.set(lang)
-        try:
-            result = AccessTemplates.no_access()
-        finally:
-            _lang_var.reset(token)
-        assert isinstance(result, str)
-        assert len(result) > 0
-
-    @pytest.mark.parametrize("lang", ["ru", "uz"])
-    def test_deactivated(self, lang: str) -> None:
-        token = _lang_var.set(lang)
-        try:
-            result = AccessTemplates.deactivated()
-        finally:
-            _lang_var.reset(token)
-        assert isinstance(result, str)
-        assert len(result) > 0
-
-    @pytest.mark.parametrize("lang", ["ru", "uz"])
-    def test_text_only(self, lang: str) -> None:
-        token = _lang_var.set(lang)
-        try:
-            result = AccessTemplates.text_only()
-        finally:
-            _lang_var.reset(token)
-        assert isinstance(result, str)
-        assert len(result) > 0
 
 
 class TestBatchListTemplates:

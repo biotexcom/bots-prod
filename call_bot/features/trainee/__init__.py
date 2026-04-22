@@ -7,12 +7,12 @@ into it — callback events from within the topic flow back here correctly.
 """
 
 import structlog
-from aiogram import F, Router
-from aiogram.enums import ChatType
+from aiogram import Router
 
 from call_bot.features.trainee.handlers import register_all
-from call_bot.features.trainee.templates import AccessTemplates
 from libs.middleware.feature.manager_access import ManagerAccessMiddleware
+from libs.telegram.filters import PrivateChatFilter
+from libs.templates.manager_access import ManagerAccessTemplates
 
 logger = structlog.get_logger(__name__)
 
@@ -22,7 +22,7 @@ def setup() -> Router:
 
     Execution order per update:
       1. Outer middleware (ManagerAccessMiddleware) — access check
-      2. Router filter (PRIVATE only) — rejects group chats
+      2. Router filter (PrivateChatFilter) — rejects group chats
       3. Handler filters (CommandStart, TraineeAction) — match handler
       4. Handler — business logic
     """
@@ -30,16 +30,17 @@ def setup() -> Router:
 
     # 1. Outer middleware (runs first)
     access_mw = ManagerAccessMiddleware(
-        no_access_text=AccessTemplates.no_access,
-        deactivated_text=AccessTemplates.deactivated,
+        no_access_text=ManagerAccessTemplates.no_access,
+        deactivated_text=ManagerAccessTemplates.deactivated,
         data_key="trainee",
     )
     router.message.outer_middleware(access_mw)
     router.callback_query.outer_middleware(access_mw)
 
     # 2. Router filters (runs after outer middleware)
-    router.message.filter(F.chat.type == ChatType.PRIVATE)
-    router.callback_query.filter(F.message.chat.type == ChatType.PRIVATE)
+    private = PrivateChatFilter()
+    router.message.filter(private)
+    router.callback_query.filter(private)
 
     # Handlers: start (no content filter), batch + card (with content filter)
     register_all(router)
