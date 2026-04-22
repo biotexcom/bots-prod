@@ -123,28 +123,97 @@ New pipeline package `potential/` alongside `call_bot/` and `visa_bot/`. Full ar
 
 4. **`libs/flows/text_input_llm.py`** contract change:
    - Remove `on_save`, `cancel_to` fields from `TextInputLLMConfig`.
-   - Remove constructor `llm=` kwarg; inside `_on_input`, resolve LLM via `@inject` + `FromDishka[LLMNormalizer]`.
-   - Expose public helper `build_save_context(cb, state, entity_id_key="contact_id") -> SaveContext` for consumers.
-   - Constructor registers ONLY: entry → waiting_input, text → waiting_confirm, EDIT → waiting_manual, manual text → waiting_manual_confirm. No SAVE, no CANCEL handlers.
+   - Remove constructor `llm=` kwarg. Add `@inject` decorator to the internal `_on_input` handler and receive `llm: FromDishka[LLMNormalizer]` as a parameter (Dishka aiogram middleware opens REQUEST scope per update; `LLMNormalizer` is APP-scope per `.claude/rules/dependency-injection.md §21`).
+   - Delete existing `_on_save_llm` (lines ~256–277), `_on_save_manual` (lines ~344–363), and `_on_cancel` (lines ~373–396) handlers from `libs/flows/text_input_llm.py`. Keep `_on_entry`, `_on_input`, `_on_edit_to_manual`, `_on_manual_input`, `_on_manual_edit_back`.
+   - Expose `build_save_context(cb: CallbackQuery, state: FSMContext, entity_id_key: str = "contact_id") -> SaveContext` as a public module-level helper for consumers (re-uses the current inline SaveContext construction from `_on_save_llm`/`_on_save_manual`).
+   - Constructor result: FSM transitions only (entry → waiting_input → waiting_confirm; waiting_confirm EDIT → waiting_manual → waiting_manual_confirm). Consumer registers SAVE (both `waiting_confirm` + `waiting_manual_confirm` via `StateFilter(...)` OR — one handler for both) and CANCEL (no state filter — ловит в любом состоянии этого SG; scoping даётся тем что consumer parent router обслуживает только одну `StatesGroup`).
 
 5. **`libs/flows/date_picker.py`** contract change:
    - Remove `on_selected`, `cancel_to` fields from `DatePickerConfig`.
-   - Constructor registers calendar navigation only (month-nav). No DAY-select handler, no CANCEL handler.
-   - Expose `build_date_context(cb, state, entity_id_key) -> tuple[int, int, int]` (telegram_id, entity_id, entry_msg_id) helper.
+   - Delete existing `_on_calendar_step` (lines ~126–156) and `_on_cancel` (lines ~158–169) handlers. Keep `_on_entry` (for filter-based entries like `entry_filter=SomeCb.filter(...)`); handlers that use direct entry like `enter_period_picker(cb, state, contact_id)` bypass `_on_entry` entirely — that's fine.
+   - Rename private `_build_calendar(lang)` → public `build_calendar(lang)` and export it. Consumer's day-select handler needs it to call `process_selection`.
+   - Expose `build_date_context(cb: CallbackQuery, state: FSMContext, entity_id_key: str = "contact_id") -> tuple[int, int, int]` returning `(telegram_id, entity_id, entry_msg_id)`.
+   - **Calendar handler split rule (CRITICAL):** `SimpleCalendarCallback.filter()` matches BOTH month-nav AND day-select events — `SimpleCalendar.process_selection()` distinguishes via the `selected: bool` return. Because aiogram stops propagation on the first matching handler, consumer must register ONE handler that handles BOTH cases (nav: return early after `process_selection`; day-select: run business logic). **libs/flows/date_picker.py must NOT register any `SimpleCalendarCallback.filter()` handler after S4b** — doing so would consume the event before the consumer's handler sees it.
+   - Consumer pattern:
+     ```python
+     @parent.callback_query(
+         StateFilter(XxxPickerSG.waiting_date),
+         SimpleCalendarCallback.filter(),
+     )
+     @inject
+     async def on_day_select(
+         cb: CallbackQuery,
+         callback_data: SimpleCalendarCallback,
+         state: FSMContext,
+         saver: FromDishka[PeriodWaitingSaver],
+         card_fetcher: FromDishka[CardFetcher],
+         bot: FromDishka[Bot],
+     ) -> None:
+         calendar = build_calendar(_lang_var.get())
+         selected, chosen = await calendar.process_selection(cb, callback_data)
+         if not selected:
+             return  # month-nav handled by process_selection side-effects
+         telegram_id, entity_id, entry_msg_id = await build_date_context(cb, state)
+         await state.clear()  # PM-S3-4
+         await saver.save_waiting_period(...)
+         # fetch card + fire_and_forget_card_render
+     ```
+   - CANCEL handler in consumer (one per flow router, mirrors text_input_llm CANCEL):
+     ```python
+     @parent.callback_query(
+         StateFilter(XxxPickerSG.waiting_date),
+         FlowStepCb.filter(F.step == FlowStepAction.CANCEL),
+     )
+     @inject
+     async def on_cancel(cb: CallbackQuery, state: FSMContext, ...) -> None:
+         _telegram_id, entity_id, entry_msg_id = await build_date_context(cb, state)
+         await state.set_state(None)  # PM-S4-3
+         # re-render sub-card or main card
+     ```
 
-6. **`libs/flows/preconfirm.py`** — analogous changes; consumer registers suggestion-pick handler.
+6. **`libs/flows/preconfirm.py`** contract change:
+   - Remove `on_suggestion_picked`, `cancel_to` fields from `PreconfirmConfig`. `text_input: TextInputLLMConfig` stays.
+   - Remove constructor `llm=` kwarg (nested `create_text_input_llm_router(config.text_input)` no longer takes `llm=` either per #4).
+   - Delete `_on_pick` (lines ~183–223) and `_on_cancel_step0` (lines ~262–273) handlers. Keep `_on_entry` and `_on_manual_fallthrough`.
+   - Expose `build_suggestion_context(cb, state, callback_data, entity_id_key="contact_id") -> tuple[SaveContext, Suggestion]` helper (unpacks persisted suggestion list by `callback_data.idx`, builds `SaveContext` + `Suggestion`).
+   - Consumer registers:
+     - `@parent.callback_query(StateFilter(XxxSG.step0_suggestions), SugCb.filter(F.action == _SugAction.PICK)) @inject async def on_pick(cb, callback_data, state, ...)` — uses `build_suggestion_context`, then `state.clear()`, then business logic.
+     - `@parent.callback_query(StateFilter(XxxSG.step0_suggestions), FlowStepCb.filter(F.step == FlowStepAction.CANCEL)) @inject async def on_cancel_step0(...)` — `state.clear()`, re-render parent card.
+   - The inner `text_input_llm` consumer handlers (SAVE on `waiting_confirm` + `waiting_manual_confirm`, CANCEL anywhere) are registered on the SAME parent router per #4 contract — `step0_suggestions` CANCEL is a separate state and must not conflict.
 
 7. **`libs/flows/` tests rewritten** — test only FSM transitions + LLM-via-@inject fixture.
 
-8. **5 Track A flow modules rewritten** as `create_xxx_router() -> Router` (no arguments). Each registers libs/flows FSM constructor + its own `@inject`-decorated SAVE/CANCEL handlers:
-   - `create_period_waiting_router()` — DatePicker FSM + @inject day-select handler → `PeriodWaitingSaver.save_waiting_period` + re-render main card; @inject CANCEL → re-render main card.
+8. **5 Track A flow modules rewritten** as `create_xxx_router() -> Router` (no arguments, replacing current `build_router(...)` with kwargs in `potential/features/potential_pipeline/handlers/track_a/*.py`). Each registers libs/flows FSM constructor + its own `@inject`-decorated SAVE/CANCEL handlers:
+   - `create_period_waiting_router()` — DatePicker FSM + @inject day-select handler → `PeriodWaitingSaver.save_waiting_period` + re-render main card; @inject CANCEL → re-render main card. Public `enter_period_picker(callback, state, contact_id)` (currently in `period_waiting_picker.py`) is PRESERVED — it's called directly by `handle_period_entry` dispatcher for EMPTY/CLOSED_* states (not via `entry_filter`). It sets FSM state to `PeriodWaitingPickerSG.waiting_date` and edits the card message to the calendar keyboard; subsequent `SimpleCalendarCallback` events land in the consumer's day-select handler.
    - `create_coke_start_router()` — DatePicker FSM + @inject day-select → `CokeStartTransition.start_coke_from_waiting` + re-render; @inject CANCEL → re-render sub-period.
    - `create_period_reschedule_router()` — similar → `PeriodReschedule.reschedule_waiting` + re-render sub-period.
    - `create_period_cancel_router()` — TextInputLLM FSM + @inject SAVE (on both `waiting_confirm` + `waiting_manual_confirm` states, `FlowStepCb.filter(F.step == SAVE)`) → `PeriodCanceller.cancel_waiting_period` + re-render main card; @inject CANCEL → re-render sub-period. The @inject handler uses `build_save_context` helper.
    - `create_coke_stop_router()` — analogous → `CokeStopper.stop_coke`.
    All @inject handlers call `state.clear()` before business logic (PM-S3-4) or `state.set_state(None)` on cancel (PM-S4-3 preserves FSM data for subsequent sub-card clicks).
 
-9. **`potential/features/potential_pipeline/handlers/__init__.py::register_all(router)`** — add all 6 Track A sub-routers + `create_sub_card_buttons_router()` (existing back/finish/coke_finish handler, keep as-is). Pattern mirrors `call_bot/features/trainee/handlers/__init__.py`: ContentFilterMiddleware attached per flow sub-router that accepts messages (period_cancel + coke_stop), NOT on parent.
+9. **`potential/features/potential_pipeline/handlers/__init__.py::register_all(router)`** — after refactor includes: existing `create_start_router()` + `create_list_router()` + `create_card_router()` (no change) AND 6 Track A sub-routers (5 flow routers + 1 sub-card buttons). Pattern mirrors `call_bot/features/trainee/handlers/__init__.py`.
+   - ContentFilterMiddleware attached via `.message.outer_middleware(mw)` (message-only, NOT callback) ONLY on routers with message handlers: `create_period_cancel_router()` + `create_coke_stop_router()`. Other Track A routers (period_waiting_picker, coke_start_picker, period_reschedule_picker, sub_card_buttons) are callback-only — no ContentFilterMiddleware.
+   - Rules must cover EVERY FSM state in the sub-router that accepts text input. For `create_period_cancel_router()` (FSM `PeriodCancelSG` with `waiting_input` + `waiting_manual`):
+     ```python
+     content_mw = ContentFilterMiddleware(
+         rules={
+             PeriodCancelSG.waiting_input.state: ContentRule(
+                 frozenset({"text"}),
+                 ContentFilterTemplates.send_text(),
+             ),
+             PeriodCancelSG.waiting_manual.state: ContentRule(
+                 frozenset({"text"}),
+                 ContentFilterTemplates.send_text(),
+             ),
+         },
+         default_msg=ContentFilterTemplates.use_menu_buttons(),
+     )
+     period_cancel_router = create_period_cancel_router()
+     period_cancel_router.message.outer_middleware(content_mw)
+     router.include_router(period_cancel_router)
+     ```
+   - Same pattern for `create_coke_stop_router()` with its own `CokeStopSG` states. Default `use_menu_buttons` catches non-text inputs in non-waiting_* states.
+   - **DO NOT** attach ContentFilterMiddleware on the parent `potential_pipeline` router — callbacks and /start must pass through untouched.
 
 10. **`potential/features/potential_pipeline/__init__.py::setup(container)`** — becomes async, mirrors `call_bot/features/trainee/__init__.py::setup()`:
     - Resolve `session = await container.get(RedisPotentialSession)` once.
@@ -154,15 +223,26 @@ New pipeline package `potential/` alongside `call_bot/` and `visa_bot/`. Full ar
     - Call `register_all(router)`.
 
 11. **`auto_discover` chain becomes async + takes container:**
-    - `call_bot/features/__init__.py::auto_discover(container)` — async.
-    - `visa_bot/features/__init__.py::auto_discover(container)` — async.
-    - `potential/features/__init__.py::auto_discover(container)` — async.
-    - `libs/common/discovery.py::discover_routers(path, package, priority=None, container=None)` — async, introspects `setup()` signature and passes `container` if accepted.
+    - `call_bot/features/__init__.py::auto_discover(container: AsyncContainer)` — async wrapper; call_bot's `setup()` stays sync without params (discovery will just not pass container to it).
+    - `visa_bot/features/__init__.py::auto_discover(container: AsyncContainer)` — same (visa `setup()` stays sync without params).
+    - `potential/features/__init__.py::auto_discover(container: AsyncContainer)` — async; potential's `setup(container)` becomes async with param.
+    - `libs/common/discovery.py::discover_routers(package_path, package_name, priority, container: AsyncContainer | None = None)` — async. Introspection rule: `sig = inspect.signature(setup_fn); result = setup_fn(container) if sig.parameters else setup_fn(); router = await result if inspect.iscoroutine(result) else result`. Supports 4 combinations: `setup()` sync, `setup(c)` sync, `async setup()`, `async setup(c)`.
+    - Tests: `tests/libs/common/test_discovery.py` — add cases covering all 4 combinations + sort-by-priority.
 
-12. **`main.py` lifespan step 5a** (per `.claude/rules/main.md`):
-    - Remove `wire_track_a` import + call.
-    - After `setup_dishka_aiogram(...)`, iterate: `for r in await discover_call_features(container) + await discover_visa_features(container) + await discover_potential_features(container): dp.include_router(r)`.
-    - `create_dp()` no longer calls `auto_discover` internally.
+12. **`main.py` lifespan — remove internal `auto_discover` from `create_dp`:**
+    - `create_dp(storage)` currently calls `discover_call_features() / discover_visa_features() / discover_potential_features()` inside (lines 72-77) — remove that `for ... dp.include_router(...)` block entirely. `create_dp()` returns a Dispatcher with middleware only, no feature routers.
+    - `create_dp()` signature stays `create_dp(storage: BaseStorage) -> Dispatcher` (no container dependency — still called as plain factory, still no Dishka bootstrap).
+    - In `lifespan()` AFTER `setup_dishka_aiogram(container=container, router=dp, auto_inject=True)`:
+      ```python
+      for r in chain(
+          await discover_call_features(container),
+          await discover_visa_features(container),
+          await discover_potential_features(container),
+      ):
+          dp.include_router(r)
+      ```
+    - Remove `from potential.features.potential_pipeline.handlers.track_a.assembly import wire_track_a` import and `await wire_track_a(dp, container)` call (lines 117-121).
+    - Order is significant: `dp.emit_startup(...)` runs AFTER include_router so router `@startup()` hooks fire on fully-wired router tree.
 
 13. **Delete files:**
     - `potential/features/potential_pipeline/handlers/track_a/assembly.py` (wire_track_a no longer needed).
@@ -191,26 +271,30 @@ New pipeline package `potential/` alongside `call_bot/` and `visa_bot/`. Full ar
   - PM-S4-3: cancel paths use `state.set_state(None)`, not `state.clear()` — consumer-registered CANCEL handler does this.
   - PM-S4-5 / PM-S4-6: FK/ContactNotFound races unhandled by design — middleware logs, trainee sees no error.
   - PM-S4-7..10: unchanged (repo-level + service docstrings).
-- Test count ≥ 1697 (current Phase S4 baseline) after refactor.
+- Test count ≥ 1699 (current Phase S4 baseline per `docs/potential/architecture.md §17.6`) after refactor. Expect some delta (libs/flows tests rewrite might drop a few; new `PrivateChatFilter` + discovery tests add a few) — final count may be slightly above or below 1699, but no net loss of behavioural coverage.
 
 **Task breakdown (plan writer expands into TDD steps):**
-1. Create `libs/templates/manager_access.py` + `content_filter.py` (bilingual).
-2. Update `libs/templates/topic.py` (add uz translations).
-3. Add `PrivateChatFilter` to `libs/telegram/filters.py` + unit tests.
-4. Delete `call_bot/features/trainee/templates/access.py`; update imports in call_bot trainee + tests.
-5. Refactor `libs/flows/text_input_llm.py` (remove on_save/cancel_to/llm arg; expose `build_save_context`; @inject LLM).
-6. Refactor `libs/flows/date_picker.py` (remove on_selected/cancel_to; expose `build_date_context`).
-7. Refactor `libs/flows/preconfirm.py` (similar).
-8. Update `libs/flows/` tests for new contract.
-9. Rewrite 5 Track A flow modules as `create_xxx_router()` no-args + @inject SAVE/CANCEL handlers.
-10. Update `potential/features/potential_pipeline/handlers/__init__.py::register_all` to include 6 Track A routers with per-router ContentFilterMiddleware on period_cancel + coke_stop only.
-11. Rewrite `potential/features/potential_pipeline/__init__.py::setup(container)` — async, middleware + filters + register_all.
-12. Make `auto_discover(container)` async chain (call_bot, visa_bot, potential) + update `libs/common/discovery.py`.
-13. Update `main.py` lifespan — remove wire_track_a, add async auto_discover loop.
-14. Delete `potential/features/potential_pipeline/handlers/track_a/assembly.py`.
-15. Update S4 tests for new router shape.
-16. Update specs + rules + architecture + PROGRESS.md.
-17. Run full post-work sequence (/lint → /test-quality → /audit → /commit → /progress).
+1. Create `libs/templates/manager_access.py` (`ManagerAccessTemplates.no_access / deactivated`, bilingual via `_t`) + `libs/templates/content_filter.py` (`ContentFilterTemplates.use_menu_buttons / send_text`, bilingual). Move the texts from current `call_bot/features/trainee/templates/access.py` (ru+uz copies) into libs, keeping them verbatim.
+2. Update `libs/templates/topic.py::TopicTemplates` — add `uz` branch to all 3 methods (`no_access`, `use_menu_buttons`, `cleared`) via `_t(ru=..., uz=...)`; currently Russian-only.
+3. Add `PrivateChatFilter(BaseFilter)` to `libs/telegram/filters.py` (checks `ChatType.PRIVATE` for `Message` and `callback.message.chat.type` for `CallbackQuery`; returns `False` for `InaccessibleMessage` or `callback.message is None`). Unit tests in `tests/libs/telegram/test_private_chat_filter.py`.
+4. Delete `call_bot/features/trainee/templates/access.py`; in `call_bot/features/trainee/templates/__init__.py` remove `AccessTemplates` re-export; update `call_bot/features/trainee/__init__.py` (import `ManagerAccessTemplates` from libs + use `PrivateChatFilter` instead of inline `F.chat.type == PRIVATE`); update `call_bot/features/trainee/handlers/__init__.py` (`ContentFilterTemplates.use_menu_buttons()` instead of `AccessTemplates.text_only()`); remove `TestAccessTemplates` class in `tests/call_bot/features/trainee/test_templates.py` (migrate to `tests/libs/templates/test_manager_access.py` + `test_content_filter.py` + `test_topic.py` with uz branch assertions).
+5. Refactor `libs/flows/text_input_llm.py` per deliverable #4: delete `_on_save_llm` / `_on_save_manual` / `_on_cancel`; remove `on_save` / `cancel_to` from `TextInputLLMConfig`; remove `llm=` kwarg from `create_text_input_llm_router`; add `@inject` + `FromDishka[LLMNormalizer]` param on `_on_input`; export `build_save_context` helper.
+6. Refactor `libs/flows/date_picker.py` per deliverable #5: delete `_on_calendar_step` + `_on_cancel`; remove `on_selected` / `cancel_to` from `DatePickerConfig`; rename `_build_calendar` → `build_calendar` (public); export `build_date_context` helper.
+7. Refactor `libs/flows/preconfirm.py` per deliverable #6: delete `_on_pick` + `_on_cancel_step0`; remove `on_suggestion_picked` / `cancel_to` from `PreconfirmConfig`; remove `llm=` kwarg; export `build_suggestion_context` helper.
+8. Rewrite `tests/libs/flows/*` for new contract — only FSM transitions, LLM as `FromDishka` via test DI; NO on_save/cancel_to/on_selected/on_suggestion_picked fixtures; add tests asserting libs/flows does NOT register SAVE/CANCEL/PICK/day-select handlers (regression guard against accidentally re-adding).
+9. Rewrite 5 Track A flow modules (`period_waiting_picker.py`, `coke_start_picker.py`, `period_reschedule_picker.py`, `period_cancel_flow.py`, `coke_stop_flow.py`) as `create_xxx_router() -> Router` (no args). Each constructs its libs/flows config with FSM-only fields, includes the libs/flows sub-router, then registers `@inject`-decorated SAVE/CANCEL (for text-input flows) or day-select/CANCEL (for date-picker flows) on the parent. PM-S3-4 `state.clear()` before business in SAVE; PM-S4-3 `state.set_state(None)` in CANCEL. Preserve public `enter_period_picker` in `period_waiting_picker.py`.
+10. Update `potential/features/potential_pipeline/handlers/__init__.py::register_all`: include `create_start_router()`, `create_list_router()`, `create_card_router()` (unchanged), plus 5 Track A flow routers + `create_sub_card_buttons_router()`. Build ContentFilterMiddleware per deliverable #9 (rules keyed by `XxxSG.waiting_input.state` / `XxxSG.waiting_manual.state` with `send_text` reply; default `use_menu_buttons`) and attach via `.message.outer_middleware(...)` ONLY on `period_cancel_router` + `coke_stop_router`.
+11. Rewrite `potential/features/potential_pipeline/__init__.py::setup(container: AsyncContainer) -> Router` — async; mirror `call_bot/features/trainee/__init__.py` structure: `session = await container.get(RedisPotentialSession)` → `ManagerAccessMiddleware` on both `router.message.outer_middleware` + `router.callback_query.outer_middleware` with `allowed_roles=frozenset({ManagerRole.TRAINEE})` and `data_key="trainee"` → `PrivateChatFilter()` on both `.filter()` observers → `TopicFilter(reader=session.get_thread_id)` on both → `register_all(router)`.
+12. Make `libs/common/discovery.py::discover_routers` async with optional `container` param; introspect `setup()` signature (zero-arg vs one-arg) AND `inspect.iscoroutine(result)` for sync-vs-async; unit tests for all 4 combinations.
+13. Make `auto_discover(container)` async in `call_bot/features/__init__.py`, `visa_bot/features/__init__.py`, `potential/features/__init__.py` — all delegate to `await discover_routers(..., container=container)`.
+14. Update `main.py`:
+    - Remove `for feature_router in chain(discover_*_features(), ...): dp.include_router(...)` block from `create_dp()`.
+    - Remove `wire_track_a` import + `await wire_track_a(dp, container)` call from lifespan.
+    - After `setup_dishka_aiogram(container=container, router=dp, auto_inject=True)`, add the async discover-and-include loop (see deliverable #12).
+15. Delete files: `potential/features/potential_pipeline/handlers/track_a/assembly.py`.
+16. Update S4 tests for new router shape: `tests/potential/features/potential_pipeline/handlers/track_a/test_*.py` — tests currently call `build_router(saver=mock, card_fetcher=mock, ...)`; rewrite to use `create_xxx_router()` + feed the `MockTelegramBot` + `PotentialMockHolder` (the mock holder already has `period_service` — reuse) + `PotentialTestProvider` to exercise @inject SAVE/CANCEL. Expect to touch all 7 track_a test files (~780 lines total per `wc -l`).
+17. Update specs + rules + architecture + PROGRESS.md per deliverable #15.
+18. Run full post-work sequence (/lint → /test-quality → /audit → /pr-review-toolkit:review-pr → /commit → /progress).
 
 #### Phase S5: Track B — analyses + treatment + retake
 **Context:** Second track with doctor verdicts (ok / treatment / rejected). Treatment cycle (text input + end date) + retake uses same flows recursively. Режим 3 "Не подходит" on main card after doctor rejection.
