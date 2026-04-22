@@ -11,7 +11,6 @@ from dishka import Provider, Scope, provide
 from redis.asyncio import Redis
 
 from libs.config import Settings, get_settings
-from supabase import AsyncClient, acreate_client
 
 logger = structlog.get_logger(__name__)
 
@@ -29,7 +28,7 @@ async def _init_connection(conn: asyncpg.Connection) -> None:
 
 
 class InfraProvider(Provider):
-    """APP scope: Settings, asyncpg Pool, Supabase AsyncClient, Bot, Redis."""
+    """APP scope: Settings, asyncpg Pool, Bot, Redis."""
 
     @provide(scope=Scope.APP)
     def get_settings(self) -> Settings:
@@ -54,13 +53,6 @@ class InfraProvider(Provider):
         yield pool
         await pool.close()
         logger.info("asyncpg_pool_closed")
-
-    @provide(scope=Scope.APP)
-    async def get_supabase(self, settings: Settings) -> AsyncIterable[AsyncClient]:
-        """Create Supabase async client, yield it for the app lifetime."""
-        client = await acreate_client(settings.supabase_url, settings.supabase_key)
-        yield client
-        await client.postgrest.aclose()
 
     @provide(scope=Scope.APP)
     def bot(self, settings: Settings) -> Bot:

@@ -13,7 +13,6 @@ from call_bot.errors import (
     WrongPhoneError,
 )
 from libs.errors import BaseAppError, InfraError, UserError
-from libs.ocr.errors import OcrApiError, OcrExtractionError
 
 
 class TestBaseAppError:
@@ -52,9 +51,6 @@ class TestUserErrorHierarchy:
     def test_import_validation_is_user_error(self) -> None:
         assert issubclass(ImportValidationError, UserError)
 
-    def test_ocr_extraction_is_user_error(self) -> None:
-        assert issubclass(OcrExtractionError, UserError)
-
 
 class TestInfraErrorHierarchy:
     def test_infra_error_is_base_app_error(self) -> None:
@@ -68,9 +64,6 @@ class TestInfraErrorHierarchy:
 
     def test_sip_not_ready_is_infra_error(self) -> None:
         assert issubclass(SipNotReadyError, InfraError)
-
-    def test_ocr_api_is_infra_error(self) -> None:
-        assert issubclass(OcrApiError, InfraError)
 
 
 class TestContactNotFoundError:

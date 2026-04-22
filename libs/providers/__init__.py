@@ -3,12 +3,8 @@
 from dishka import Provider
 
 from libs.providers.infra import InfraProvider
-from libs.providers.ocr import OcrInfraProvider
 
 
 def get_libs_providers() -> list[Provider]:
     """Shared infrastructure providers for all bots."""
-    return [
-        InfraProvider(),
-        OcrInfraProvider(),
-    ]
+    return [InfraProvider()]

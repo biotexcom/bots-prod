@@ -1,6 +1,6 @@
 """Shared schedule_delete — auto-delete messages after a delay.
 
-Used by TopicAccessMiddleware and ContentFilterMiddleware.
+Used by ContentFilterMiddleware and other access-filter replies.
 Fire-and-forget safe: tasks tracked in _pending set.
 """
 

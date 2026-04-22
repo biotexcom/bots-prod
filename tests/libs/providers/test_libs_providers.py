@@ -4,14 +4,13 @@ from dishka import Provider
 
 from libs.providers import get_libs_providers
 from libs.providers.infra import InfraProvider
-from libs.providers.ocr import OcrInfraProvider
 
 
 class TestGetLibsProviders:
     def test_returns_list(self) -> None:
         providers = get_libs_providers()
         assert isinstance(providers, list)
-        assert len(providers) == 2
+        assert len(providers) == 1
 
     def test_all_are_provider_instances(self) -> None:
         providers = get_libs_providers()
@@ -21,10 +20,7 @@ class TestGetLibsProviders:
     def test_contains_expected_types(self) -> None:
         providers = get_libs_providers()
         types = [type(p) for p in providers]
-        assert types == [
-            InfraProvider,
-            OcrInfraProvider,
-        ]
+        assert types == [InfraProvider]
 
     def test_returns_fresh_instances(self) -> None:
         first = get_libs_providers()

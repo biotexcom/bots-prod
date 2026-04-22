@@ -6,7 +6,6 @@ from redis.asyncio import Redis
 
 from libs.config import Settings
 from libs.providers.infra import InfraProvider
-from supabase import AsyncClient
 
 
 class TestInfraProvider:
@@ -16,13 +15,6 @@ class TestInfraProvider:
 
         assert isinstance(settings, Settings)
         assert settings.bot_token  # non-empty
-        await container.close()
-
-    async def test_provides_supabase_client(self) -> None:
-        container = make_async_container(InfraProvider())
-        client = await container.get(AsyncClient)
-
-        assert isinstance(client, AsyncClient)
         await container.close()
 
     async def test_settings_is_singleton(self) -> None:
