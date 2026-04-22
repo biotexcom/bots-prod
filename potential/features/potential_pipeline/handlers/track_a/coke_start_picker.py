@@ -1,34 +1,37 @@
-"""DatePickerFlow for "Начала пить коки" -- sub-period [💊 Пьёт коки] entry.
-
-Entry: PeriodSub.WAITING_START_COKE click from sub-period sub-card.
-On select: complete_and_schedule(period_started + coke_course) -> COKE_ACTIVE.
-Cancel: returns to sub-period (not main card).
-"""
+"""DatePickerFlow for [💊 Начали пить коки] from sub-period."""
 
 from __future__ import annotations
 
-from datetime import date
-
 import structlog
 from aiogram import Bot, F, Router
+from aiogram.filters import StateFilter
+from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
+from aiogram.types import CallbackQuery
+from aiogram_calendar import SimpleCalendarCallback
+from dishka import FromDishka
+from dishka.integrations.aiogram import inject
 
 from libs.flows.date_picker import (
-    CancelTo,
     DatePickerConfig,
-    OnSelected,
+    build_calendar,
+    build_date_context,
     create_date_picker_router,
 )
+from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
+from libs.i18n import _lang_var
 from potential.features.potential_pipeline.callbacks import (
     PeriodSub,
     PeriodSubAction,
+)
+from potential.features.potential_pipeline.render.main_card import (
+    fire_and_forget_card_render,
 )
 from potential.features.potential_pipeline.render.sub_period import (
     fire_and_forget_sub_period_render,
 )
 from potential.features.potential_pipeline.templates.period_templates import (
     CokeActiveTemplates,
-    PeriodWaitingTemplates,
 )
 from potential.services.protocols import (
     CardFetcher,
@@ -42,106 +45,86 @@ class CokeStartPickerSG(StatesGroup):
     waiting_date = State()
 
 
-async def _title_text(
-    telegram_id: int,
-    entity_id: int,
-    lang: str,
-) -> str:
+async def _title_text(telegram_id: int, entity_id: int, lang: str) -> str:
     _ = telegram_id, entity_id, lang
     return CokeActiveTemplates.picker_title()
 
 
-def _make_on_selected(
-    *,
-    transition: CokeStartTransition,
-    card_fetcher: CardFetcher,
-) -> OnSelected:
-    async def on_selected(
-        bot: Bot,
-        telegram_id: int,
-        thread_id: int,
-        entity_id: int,
-        entry_msg_id: int,
-        chosen: date,
-    ) -> None:
-        _ = thread_id
-        # Re-fetch card to grab the active waiting_event_id for the chain.
-        card = await card_fetcher.fetch_card(
-            contact_id=entity_id,
-            telegram_id=telegram_id,
-        )
-        prev_id = card.track_a.waiting_event_id
-        if prev_id is None:
-            logger.warning(
-                "coke_start_no_active_waiting",
-                telegram_id=telegram_id,
-                contact_id=entity_id,
-            )
-            return
-        await transition.start_coke_from_waiting(
-            contact_id=entity_id,
-            telegram_id=telegram_id,
-            previous_waiting_event_id=prev_id,
-            start_date=chosen,
-        )
-        # Re-fetch and render main card with new COKE_ACTIVE state.
-        from potential.features.potential_pipeline.render.main_card import (
-            fire_and_forget_card_render,
-        )
-
-        card2 = await card_fetcher.fetch_card(
-            contact_id=entity_id,
-            telegram_id=telegram_id,
-        )
-        fire_and_forget_card_render(
-            bot,
-            telegram_id,
-            card2,
-            msg_id=entry_msg_id,
-        )
-
-    return on_selected
-
-
-def _make_cancel_to(*, card_fetcher: CardFetcher) -> CancelTo:
-    async def cancel_to(
-        bot: Bot,
-        telegram_id: int,
-        thread_id: int,
-        entity_id: int,
-        msg_id: int,
-    ) -> None:
-        _ = thread_id
-        # Cancel returns to sub-period (waiting) sub-card, not main card.
-        card = await card_fetcher.fetch_card(
-            contact_id=entity_id,
-            telegram_id=telegram_id,
-        )
-        fire_and_forget_sub_period_render(
-            bot,
-            telegram_id,
-            contact=card.contact,
-            state=card.track_a,
-            msg_id=msg_id,
-        )
-
-    return cancel_to
-
-
-def build_router(
-    *,
-    transition: CokeStartTransition,
-    card_fetcher: CardFetcher,
-) -> Router:
+def create_coke_start_router() -> Router:
     config = DatePickerConfig(
         states=CokeStartPickerSG,
         entry_filter=PeriodSub.filter(F.action == PeriodSubAction.WAITING_START_COKE),
         title_text=_title_text,
-        btn_cancel_label=PeriodWaitingTemplates.btn_cancel_step(),
-        on_selected=_make_on_selected(
-            transition=transition,
-            card_fetcher=card_fetcher,
-        ),
-        cancel_to=_make_cancel_to(card_fetcher=card_fetcher),
+        btn_cancel_label=CokeActiveTemplates.btn_back(),
     )
-    return create_date_picker_router(config)
+    parent = Router(name="coke_start_picker")
+    parent.include_router(create_date_picker_router(config))
+
+    @parent.callback_query(
+        StateFilter(CokeStartPickerSG.waiting_date),
+        SimpleCalendarCallback.filter(),
+    )
+    @inject
+    async def on_calendar_step(
+        cb: CallbackQuery,
+        callback_data: SimpleCalendarCallback,
+        state: FSMContext,
+        transition: FromDishka[CokeStartTransition],
+        card_fetcher: FromDishka[CardFetcher],
+        bot: FromDishka[Bot],
+    ) -> None:
+        lang = _lang_var.get()
+        calendar = build_calendar(lang)
+        selected, chosen = await calendar.process_selection(cb, callback_data)
+        if not selected:
+            return
+        telegram_id, entity_id, entry_msg_id = await build_date_context(cb, state)
+        card = await card_fetcher.fetch_card(
+            contact_id=entity_id, telegram_id=telegram_id,
+        )
+        prev = card.track_a.waiting_event_id
+        if prev is None:
+            logger.warning(
+                "coke_start_no_active_waiting",
+                telegram_id=telegram_id, contact_id=entity_id,
+            )
+            await state.clear()
+            return
+        await state.clear()
+        await transition.start_coke_from_waiting(
+            contact_id=entity_id,
+            telegram_id=telegram_id,
+            previous_waiting_event_id=prev,
+            start_date=chosen,
+        )
+        card2 = await card_fetcher.fetch_card(
+            contact_id=entity_id, telegram_id=telegram_id,
+        )
+        fire_and_forget_card_render(bot, telegram_id, card2, msg_id=entry_msg_id)
+
+    @parent.callback_query(
+        StateFilter(CokeStartPickerSG.waiting_date),
+        FlowStepCb.filter(F.step == FlowStepAction.CANCEL),
+    )
+    @inject
+    async def on_cancel(
+        cb: CallbackQuery,
+        state: FSMContext,
+        card_fetcher: FromDishka[CardFetcher],
+        bot: FromDishka[Bot],
+    ) -> None:
+        telegram_id, entity_id, entry_msg_id = await build_date_context(cb, state)
+        await state.set_state(None)
+        # Return to sub-period (waiting sub-card) like S4 cancel_to did.
+        card = await card_fetcher.fetch_card(
+            contact_id=entity_id, telegram_id=telegram_id,
+        )
+        fire_and_forget_sub_period_render(
+            bot, telegram_id,
+            contact=card.contact, state=card.track_a, msg_id=entry_msg_id,
+        )
+
+    return parent
+
+
+__all__ = ["CokeStartPickerSG", "create_coke_start_router"]
