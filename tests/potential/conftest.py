@@ -22,13 +22,26 @@ from potential.repositories.protocols import (
 )
 from potential.repositories.redis_potential_session import RedisPotentialSession
 from potential.services.llm_normalizer import GeminiLLMNormalizer
-from potential.services.protocols import LLMNormalizer
+from potential.services.period_service import PeriodService
+from potential.services.protocols import (
+    CokeFinisher,
+    CokeStartTransition,
+    CokeStopper,
+    LLMNormalizer,
+    PeriodCanceller,
+    PeriodReschedule,
+    PeriodWaitingSaver,
+)
 
 
 def _spec_llm_mock() -> AsyncMock:
     # spec=GeminiLLMNormalizer so isinstance(mock, LLMNormalizer) passes via
     # @runtime_checkable Protocol structural check.
     return AsyncMock(spec=GeminiLLMNormalizer)
+
+
+def _spec_period_service_mock() -> AsyncMock:
+    return AsyncMock(spec=PeriodService)
 
 
 @dataclass(slots=True)
@@ -45,6 +58,7 @@ class PotentialMockHolder:
     topic_refresher: AsyncMock = field(default_factory=AsyncMock)
     potential_session: AsyncMock = field(default_factory=AsyncMock)
     llm_normalizer: AsyncMock = field(default_factory=_spec_llm_mock)
+    period_service: AsyncMock = field(default_factory=_spec_period_service_mock)
 
 
 class PotentialTestProvider(Provider):
@@ -93,6 +107,18 @@ class PotentialTestProvider(Provider):
     @provide(scope=Scope.APP)
     def llm_normalizer(self) -> AnyOf[LLMNormalizer, GeminiLLMNormalizer]:
         return self._holder.llm_normalizer
+
+    @provide(scope=Scope.REQUEST)
+    def period_service(self) -> AnyOf[
+        PeriodService,
+        PeriodWaitingSaver,
+        CokeStartTransition,
+        PeriodReschedule,
+        PeriodCanceller,
+        CokeFinisher,
+        CokeStopper,
+    ]:
+        return self._holder.period_service
 
 
 @pytest.fixture

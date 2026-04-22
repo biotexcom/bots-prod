@@ -1,0 +1,34 @@
+"""PeriodServiceProvider -- REQUEST scope, vends 6 narrow Protocols."""
+
+from __future__ import annotations
+
+from dishka import AnyOf, Provider, Scope, provide
+
+from potential.repositories.protocols import EventBulkWriter, EventWriter
+from potential.services.period_service import PeriodService
+from potential.services.protocols import (
+    CokeFinisher,
+    CokeStartTransition,
+    CokeStopper,
+    PeriodCanceller,
+    PeriodReschedule,
+    PeriodWaitingSaver,
+)
+
+
+class PeriodServiceProvider(Provider):
+    @provide(scope=Scope.REQUEST)
+    def period_service(
+        self,
+        writer: EventWriter,
+        bulk: EventBulkWriter,
+    ) -> AnyOf[
+        PeriodService,
+        PeriodWaitingSaver,
+        CokeStartTransition,
+        PeriodReschedule,
+        PeriodCanceller,
+        CokeFinisher,
+        CokeStopper,
+    ]:
+        return PeriodService(writer=writer, bulk=bulk)
