@@ -12,6 +12,8 @@ __all__ = [
     "CardAction",
     "FilterCategory",
     "FlowStep",
+    "PeriodSub",
+    "PeriodSubAction",
     "PotCard",
     "PotFilter",
     "PotFlow",
@@ -56,3 +58,24 @@ class FlowStep(StrEnum):
 
 class PotFlow(CallbackData, prefix="f"):
     step: FlowStep
+
+
+class PeriodSubAction(StrEnum):
+    """Sub-card actions for Track A (Phase S4).
+
+    Values persisted only in callback_data (no DB implication); safe to rename.
+    """
+
+    WAITING_BACK = "waiting_back"
+    WAITING_RESCHEDULE = "waiting_reschedule"
+    WAITING_CANCEL = "waiting_cancel"
+    WAITING_START_COKE = "waiting_start_coke"
+    COKE_BACK = "coke_back"
+    COKE_FINISH = "coke_finish"
+    COKE_STOP = "coke_stop"
+
+
+class PeriodSub(CallbackData, prefix="psub"):
+    """Click on a Track A sub-card button. contact_id read from FSM data."""
+
+    action: PeriodSubAction

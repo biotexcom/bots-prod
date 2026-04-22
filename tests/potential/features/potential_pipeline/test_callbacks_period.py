@@ -1,0 +1,35 @@
+"""PeriodSub callback data invariants -- packed bytes within 64-byte limit."""
+
+from __future__ import annotations
+
+from potential.features.potential_pipeline.callbacks import (
+    PeriodSub,
+    PeriodSubAction,
+)
+
+
+def test_all_period_sub_actions_pack_under_limit() -> None:
+    for action in PeriodSubAction:
+        packed = PeriodSub(action=action).pack()
+        assert len(packed.encode("utf-8")) <= 64, (action, packed)
+
+
+def test_period_sub_action_members_complete() -> None:
+    expected = {
+        "waiting_back",
+        "waiting_reschedule",
+        "waiting_cancel",
+        "waiting_start_coke",
+        "coke_back",
+        "coke_finish",
+        "coke_stop",
+    }
+    assert {a.value for a in PeriodSubAction} == expected
+
+
+def test_period_sub_roundtrip_pack_unpack() -> None:
+    cb = PeriodSub(action=PeriodSubAction.WAITING_START_COKE)
+    packed = cb.pack()
+    assert packed == "psub:waiting_start_coke"
+    unpacked = PeriodSub.unpack(packed)
+    assert unpacked == cb
