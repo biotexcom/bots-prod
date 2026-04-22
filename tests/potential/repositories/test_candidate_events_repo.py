@@ -200,3 +200,43 @@ class TestRepository:
         counts = await repo.get_counts_by_category(telegram_id=42)
         assert set(counts.keys()) == set(FilterCategory)
         assert all(v == 0 for v in counts.values())
+
+    async def test_get_for_contact_returns_chronological_order(
+        self, test_pool: asyncpg.Pool, cleanup_pg: None,
+    ) -> None:
+        """PM-S4-9: compute_track_a fold requires events in
+        (created_at, id) ascending order. Regression test pins the contract."""
+        await run_migrations(test_pool)
+        contact = await create_test_contact_pg(test_pool)
+        repo = CandidateEventsRepository(test_pool)
+
+        # Insert in reverse of desired order.
+        third = await repo.append(
+            contact_id=contact.id,
+            event_type=EventType.ACTION_SCHEDULED,
+            payload={"kind": "period_waiting", "expected_date": "2026-05-01"},
+            created_by=1,
+        )
+        second = await repo.append(
+            contact_id=contact.id,
+            event_type=EventType.ACTION_EXTENDED,
+            payload={"previous_event_id": 0, "new_expected_date": "2026-05-05"},
+            created_by=1,
+        )
+        first = await repo.append(
+            contact_id=contact.id,
+            event_type=EventType.ACTION_COMPLETED,
+            payload={"previous_event_id": 0, "reason_code": "period_started"},
+            created_by=1,
+        )
+
+        events = await repo.get_for_contact(contact.id)
+        # Events ordered by (created_at, id) -- insertion order since
+        # timestamps happen in the same second or slightly later.
+        ids = [e.id for e in events]
+        assert ids == sorted(ids), (
+            "get_for_contact must return events in (created_at, id) ascending "
+            "order; compute_track_a fold depends on it (PM-S4-9)."
+        )
+        # Also verify the insertion order was preserved despite reverse-semantic names.
+        assert ids == [third, second, first]
