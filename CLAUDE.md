@@ -30,7 +30,7 @@ Implementation plans: `docs/plans/YYYY-MM-DD-<feature-name>.md` — write before
 1. `/lint` — ruff + mypy + PyCharm diagnostics, fix all issues — main context only — THEN proceed to (2)
 2. `/test-quality` — hypothesis + manual mutation analysis, verify test quality — main context only — THEN proceed to (3)
 3. `/audit` — audit: complexity, dead code, security, typing, error handling — main context only — THEN proceed to (4)
-4. `/pr-review-toolkit:review-pr` — multi-agent diff review (bugs, types, tests, simplifications) — **subagents REQUIRED** (the only step where they're allowed). Parallel agent execution OK. Fix every finding — THEN proceed to (5)
+4. `/pr-review-toolkit:review-pr` — **subagents REQUIRED** (the only step where they're allowed). Review needs independent evaluation — fresh context catches the confirmation bias that the author cannot. Each agent does ONE pass (code-review / simplifier / silent-failure / type-design / comment / test-coverage). Parallel OK — they don't share state. If the tool is unavailable, fall back to manual 6-pass review in main context. Fix every finding — THEN proceed to (5)
 5. `/commit` — commit the result — main context only — THEN proceed to (6)
 6. `/progress` — update PROGRESS.md — main context only
 

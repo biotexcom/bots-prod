@@ -60,7 +60,7 @@ Execute each command in the exact numbered order. Wait for the previous command 
 1. `/lint` — ruff + mypy + PyCharm diagnostics, fix all issues — main context only — THEN proceed
 2. `/test-quality` — hypothesis + manual mutation analysis — main context only — THEN proceed
 3. `/audit` — complexity, dead code, security, typing, error handling — main context only — THEN proceed
-4. `/pr-review-toolkit:review-pr` — multi-agent diff review (bugs, types, tests, simplifications) — **subagents REQUIRED** (the only step where they're allowed). Runs 6 specialized agents (code-reviewer / simplifier / silent-failure-hunter / type-design / comment-analyzer / pr-test-analyzer) on the full `main..HEAD` diff. Parallel agent execution is fine — they don't share state. Fix every finding, then THEN proceed.
+4. `/pr-review-toolkit:review-pr` — **subagents REQUIRED** (the only step where they're allowed). Review needs independent evaluation — fresh context catches the confirmation bias that the author cannot. Each agent does ONE pass (code-review / simplifier / silent-failure / type-design / comment / test-coverage) on the full `main..HEAD` diff. Parallel OK — they don't share state. If the tool is unavailable, fall back to manual 6-pass review in main context. Fix every finding — THEN proceed.
 5. `/commit` — commit the result — main context only — THEN proceed
 6. `/progress` — update PROGRESS.md — main context only
 ## 4. Pending phases
