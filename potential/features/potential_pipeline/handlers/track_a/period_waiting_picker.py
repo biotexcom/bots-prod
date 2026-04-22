@@ -68,11 +68,13 @@ async def enter_period_picker(
     assert callback.bot is not None
     assert callback.message is not None
 
+    import locale as _locale
+
     lang = _lang_var.get()
     locale_name = "ru_RU" if lang == "ru" else "uz_UZ"
     try:
         calendar = SimpleCalendar(locale=locale_name)
-    except Exception as e:
+    except (_locale.Error, OSError) as e:
         logger.warning(
             "date_picker_locale_fallback",
             requested=locale_name,

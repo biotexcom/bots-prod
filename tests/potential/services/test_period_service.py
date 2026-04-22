@@ -153,10 +153,13 @@ async def test_finish_coke(
         previous_event_id=9,
     )
     kw = writer.append.await_args.kwargs
+    assert kw["contact_id"] == 42
+    assert kw["event_type"] == EventType.ACTION_COMPLETED
     assert kw["payload"] == {
         "previous_event_id": 9,
         "reason_code": ReasonCode.COKE_COURSE_FINISHED.value,
     }
+    assert kw["created_by"] == 99
 
 
 async def test_stop_coke(
@@ -173,5 +176,14 @@ async def test_stop_coke(
         normalized_by_llm=True,
     )
     kw = writer.append.await_args.kwargs
-    assert kw["payload"]["reason_code"] == ReasonCode.STOPPED_COKE.value
-    assert kw["payload"]["reason_ru"] == "побочки"
+    assert kw["contact_id"] == 42
+    assert kw["event_type"] == EventType.ACTION_CANCELLED
+    assert kw["payload"] == {
+        "previous_event_id": 9,
+        "reason_code": ReasonCode.STOPPED_COKE.value,
+        "reason_ru": "побочки",
+        "reason_uz": "yon ta'sirlar",
+        "original_lang": "ru",
+        "normalized_by_llm": True,
+    }
+    assert kw["created_by"] == 99
