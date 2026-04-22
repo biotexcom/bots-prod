@@ -7,16 +7,25 @@ from libs.i18n import _t
 
 @dataclass(frozen=True, slots=True)
 class TopicTemplates:
-    """Texts shared between all topic features (call_bot + visa_bot)."""
+    """Texts shared between all topic features (call_bot + visa_bot + potential)."""
 
     @staticmethod
     def no_access() -> str:
-        return _t(ru="⛔ Нет доступа к этому топику")
+        return _t(
+            ru="⛔ Нет доступа к этому топику",
+            uz="⛔ Bu topikka ruxsat yo'q",
+        )
 
     @staticmethod
     def use_menu_buttons() -> str:
-        return _t(ru="👆 Используйте кнопки меню")
+        return _t(
+            ru="👆 Используйте кнопки меню",
+            uz="👆 Menyu tugmalaridan foydalaning",
+        )
 
     @staticmethod
     def cleared() -> str:
-        return _t(ru="🗑 Сообщения удалены")
+        return _t(
+            ru="🗑 Сообщения удалены",
+            uz="🗑 Xabarlar o'chirildi",
+        )
