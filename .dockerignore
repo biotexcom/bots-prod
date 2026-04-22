@@ -47,5 +47,3 @@ docker-compose*
 # One-time migration scripts
 scripts
 
-# Dev files
-test_contacts.csv

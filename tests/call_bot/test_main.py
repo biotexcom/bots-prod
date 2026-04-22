@@ -32,12 +32,6 @@ class TestCreateDispatcher:
         routers = await auto_discover()
         assert "call_trainee" in [r.name for r in routers]
 
-    async def test_auto_discover_finds_call_topic(self) -> None:
-        from call_bot.features import auto_discover
-
-        routers = await auto_discover()
-        assert "call_topic" in [r.name for r in routers]
-
 
 _BOT_INFO_KWARGS = {
     "name": "Test Bot",

@@ -2,9 +2,6 @@
 
 from __future__ import annotations
 
-from itertools import batched
-from typing import Any
-
 import asyncpg
 import structlog
 
@@ -164,36 +161,6 @@ class ContactRepository:
         logger.debug("contact_id_at_offset", offset=offset)
         return int(row["id"])
 
-    async def bulk_insert(self, rows: list[dict[str, Any]]) -> list[int]:
-        if not rows:
-            return []
-        ids: list[int] = []
-        for chunk in batched(rows, 500, strict=False):
-            ids.extend(await self._insert_chunk(list(chunk)))
-        logger.debug("contacts_inserted", count=len(ids))
-        return ids
-
-    async def _insert_chunk(self, rows: list[dict[str, Any]]) -> list[int]:
-        result = await self._pool.fetch(
-            """INSERT INTO call_bot.contacts
-               (name, city, age, height, weight,
-                children_count, cesarean_count, blood_type)
-               SELECT * FROM unnest(
-                   $1::text[], $2::text[], $3::int[], $4::int[],
-                   $5::int[], $6::int[], $7::int[], $8::text[]
-               )
-               RETURNING id""",
-            [r.get("name") for r in rows],
-            [r.get("city") for r in rows],
-            [r.get("age") for r in rows],
-            [r.get("height") for r in rows],
-            [r.get("weight") for r in rows],
-            [r.get("children_count") for r in rows],
-            [r.get("cesarean_count") for r in rows],
-            [r.get("blood_type") for r in rows],
-        )
-        return [row["id"] for row in result]
-
     async def apply_disposition(
         self,
         contact_id: int,
@@ -299,6 +266,3 @@ class ContactRepository:
         )
         return contact_id
 
-    async def delete_all(self) -> None:
-        await self._pool.execute("DELETE FROM call_bot.contacts")
-        logger.debug("contacts_deleted_all")

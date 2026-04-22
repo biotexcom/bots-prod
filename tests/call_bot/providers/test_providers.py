@@ -8,15 +8,13 @@ from call_bot.repositories.contact_repo import ContactRepository
 from call_bot.repositories.manager_repo import ManagerRepository
 from call_bot.repositories.protocols import (
     ContactBatchReader,
-    ContactBulkWriter,
     ContactByIdReader,
     ContactDispositionWriter,
     ContactPhoneChecker,
 )
 from call_bot.services.batch_service import BatchService
 from call_bot.services.disposition_service import DispositionService
-from call_bot.services.import_service import ImportService
-from call_bot.services.protocols import BatchFetcher, CsvImporter, DispositionApplier
+from call_bot.services.protocols import BatchFetcher, DispositionApplier
 from libs.providers import get_libs_providers
 from libs.repositories.protocols import (
     ManagerAuthChecker,
@@ -65,9 +63,7 @@ class TestGetAllProviders:
         from call_bot.providers.contact_form import ContactFormProvider
         from call_bot.providers.contact_phone import ContactPhoneProvider
         from call_bot.providers.disposition import DispositionProvider
-        from call_bot.providers.import_ import ImportProvider
         from call_bot.providers.manager import ManagerProvider
-        from call_bot.providers.ocr import OcrProvider
         from call_bot.providers.storage import StorageProvider
         from call_bot.providers.trainee_card import TraineeCardProvider
         from call_bot.providers.trainee_session import TraineeSessionProvider
@@ -84,9 +80,7 @@ class TestGetAllProviders:
             CallStateProvider,
             CallTopicServiceProvider,
             DispositionProvider,
-            ImportProvider,
             ManagerProvider,
-            OcrProvider,
             StorageProvider,
             TraineeCardProvider,
             TraineeSessionProvider,
@@ -125,13 +119,6 @@ class TestProviderResolution:
             assert isinstance(reader, ContactRepository)
         await container.close()
 
-    async def test_provides_contact_bulk_writer_protocol(self) -> None:
-        container = make_async_container(*_all_providers())
-        async with container() as request:
-            writer = await request.get(ContactBulkWriter)
-            assert isinstance(writer, ContactRepository)
-        await container.close()
-
     async def test_provides_batch_service(self) -> None:
         container = make_async_container(*_all_providers())
         async with container() as request:
@@ -139,25 +126,11 @@ class TestProviderResolution:
             assert isinstance(service, BatchService)
         await container.close()
 
-    async def test_provides_import_service(self) -> None:
-        container = make_async_container(*_all_providers())
-        async with container() as request:
-            service = await request.get(ImportService)
-            assert isinstance(service, ImportService)
-        await container.close()
-
     async def test_provides_batch_fetcher_protocol(self) -> None:
         container = make_async_container(*_all_providers())
         async with container() as request:
             fetcher = await request.get(BatchFetcher)
             assert isinstance(fetcher, BatchService)
-        await container.close()
-
-    async def test_provides_csv_importer_protocol(self) -> None:
-        container = make_async_container(*_all_providers())
-        async with container() as request:
-            importer = await request.get(CsvImporter)
-            assert isinstance(importer, ImportService)
         await container.close()
 
     async def test_provides_manager_repository(self) -> None:

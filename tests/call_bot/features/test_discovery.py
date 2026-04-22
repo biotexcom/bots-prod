@@ -20,11 +20,10 @@ class TestAutoDiscover:
         routers = await auto_discover()
         names = [r.name for r in routers]
         assert "call_trainee" in names
-        assert "call_topic" in names
 
-    async def test_exactly_two_routers(self) -> None:
+    async def test_exactly_one_router(self) -> None:
         routers = await auto_discover()
-        assert len(routers) == 2
+        assert len(routers) == 1
 
     async def test_returns_fresh_instances(self) -> None:
         """Each call to auto_discover creates new router instances."""

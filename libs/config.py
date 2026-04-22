@@ -16,10 +16,6 @@ class CallBotConfig(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
-    # Topic (group thread for admin commands)
-    topic_group_id: int | None = None
-    topic_thread_id: int | None = None
-
     # Unitalk telephony API
     unitalk_api_url: str = ""
     unitalk_api_token: str = ""
@@ -33,7 +29,7 @@ class CallBotConfig(BaseModel):
     # Mini App URL (webapp served by FastAPI StaticFiles)
     webapp_url: str = ""
 
-    # SSE secret for call event streaming (recorder clients)
+    # SSE secret for call event streaming (recorder clients) — deleted in sub-phase C
     sse_secret: str = ""
 
 

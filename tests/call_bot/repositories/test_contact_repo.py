@@ -16,7 +16,6 @@ from call_bot.repositories.protocols import (  # noqa: E402
     ContactAssignmentFetcher,
     ContactAssignmentReleaser,
     ContactBatchReader,
-    ContactBulkWriter,
     ContactByIdReader,
     ContactCallMarker,
     ContactCreator,
@@ -32,9 +31,6 @@ class TestContactRepositoryProtocols:
 
     def test_implements_by_id_reader(self, repo: ContactRepository) -> None:
         assert isinstance(repo, ContactByIdReader)
-
-    def test_implements_bulk_writer(self, repo: ContactRepository) -> None:
-        assert isinstance(repo, ContactBulkWriter)
 
     def test_implements_call_marker(self, repo: ContactRepository) -> None:
         assert isinstance(repo, ContactCallMarker)
@@ -63,38 +59,6 @@ class TestGetById:
         with pytest.raises(ContactNotFoundError) as exc_info:
             await repo.get_by_id(999999)
         assert exc_info.value.contact_id == 999999
-
-
-class TestBulkInsert:
-    async def test_inserts_multiple_rows(
-        self,
-        repo: ContactRepository,
-    ) -> None:
-        rows = [
-            {"name": "Anna"},
-            {"name": "Maria"},
-            {"name": "Test"},
-        ]
-        ids = await repo.bulk_insert(rows)
-        assert len(ids) == 3
-        assert all(isinstance(i, int) for i in ids)
-
-    async def test_returns_empty_for_empty_list(
-        self,
-        repo: ContactRepository,
-    ) -> None:
-        ids = await repo.bulk_insert([])
-        assert ids == []
-
-    async def test_inserted_data_is_readable(
-        self,
-        repo: ContactRepository,
-    ) -> None:
-        rows = [{"name": "Readable"}]
-        ids = await repo.bulk_insert(rows)
-        assert len(ids) == 1
-        contact = await repo.get_by_id(ids[0])
-        assert contact.name == "Readable"
 
 
 class TestAssignBatch:

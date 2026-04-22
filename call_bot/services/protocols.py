@@ -5,15 +5,11 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
-    from aiogram import Bot
-
     from call_bot.models.call_state import ContactState
     from call_bot.models.card_data import CardData
     from call_bot.models.contact import Contact
     from call_bot.models.enums import BloodType, City
     from call_bot.models.form_data import FormData
-    from call_bot.models.import_result import ImportResult
-    from call_bot.models.ocr import CallPassportResult
     from call_bot.models.refresh_result import RefreshResult
     from call_bot.models.unitalk import HistoryCallEntry
     from call_bot.services.contact_form_service import PhoneUpdate
@@ -73,13 +69,6 @@ class BatchFetcher(Protocol):
 
 
 @runtime_checkable
-class CsvImporter(Protocol):
-    """Topic upload handler — import CSV file."""
-
-    async def import_csv(self, content: bytes) -> ImportResult: ...
-
-
-@runtime_checkable
 class CardDataFetcher(Protocol):
     """Trainee card — fetch all data needed for card rendering."""
 
@@ -99,13 +88,6 @@ class DispositionApplier(Protocol):
         seconds_talk: int,
         cause: int | None,
     ) -> None: ...
-
-
-@runtime_checkable
-class PassportRecognizer(Protocol):
-    """OCR pipeline — recognize passport photo."""
-
-    async def recognize(self, file_id: str, bot: Bot) -> CallPassportResult: ...
 
 
 @runtime_checkable

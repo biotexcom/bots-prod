@@ -14,7 +14,6 @@ from call_bot.repositories.contact_phone_repo import (  # noqa: E402
     ContactPhoneRepository,
 )
 from call_bot.repositories.protocols import (  # noqa: E402
-    ContactPhoneBulkWriter,
     ContactPhoneChecker,
     ContactPhoneReader,
     ContactPhoneWriter,
@@ -36,10 +35,6 @@ class TestProtocols:
 
     def test_implements_checker(self, phone_repo: ContactPhoneRepository) -> None:
         assert isinstance(phone_repo, ContactPhoneChecker)
-
-    def test_implements_bulk_writer(self, phone_repo: ContactPhoneRepository) -> None:
-        assert isinstance(phone_repo, ContactPhoneBulkWriter)
-
 
 class TestGetByContactId:
     async def test_returns_empty(
@@ -96,17 +91,3 @@ class TestGetExistingPhones:
         assert await phone_repo.get_existing_phones([]) == set()
 
 
-class TestBulkInsertPhones:
-    async def test_inserts_multiple(
-        self, phone_repo: ContactPhoneRepository, test_pool: asyncpg.Pool,
-    ) -> None:
-        contact = await create_test_contact_pg(test_pool)
-        rows = [
-            {"contact_id": contact.id, "phone": "+998900001111", "is_primary": True},
-            {"contact_id": contact.id, "phone": "+998900002222"},
-        ]
-        count = await phone_repo.bulk_insert_phones(rows)
-        assert count == 2
-
-    async def test_empty_noop(self, phone_repo: ContactPhoneRepository) -> None:
-        assert await phone_repo.bulk_insert_phones([]) == 0

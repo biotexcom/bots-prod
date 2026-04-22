@@ -1,6 +1,6 @@
 """Repository protocols — ISP-split by consumer use-case (Contact only)."""
 
-from typing import Any, Protocol, runtime_checkable
+from typing import Protocol, runtime_checkable
 
 from call_bot.models.contact import Contact
 from call_bot.models.contact_phone import ContactPhone
@@ -9,14 +9,11 @@ __all__ = [
     "ContactAssignmentFetcher",
     "ContactAssignmentReleaser",
     "ContactBatchReader",
-    "ContactBulkDeleter",
-    "ContactBulkWriter",
     "ContactByIdReader",
     "ContactCallMarker",
     "ContactCreator",
     "ContactDispositionWriter",
     "ContactFieldUpdater",
-    "ContactPhoneBulkWriter",
     "ContactPhoneChecker",
     "ContactPhoneReader",
     "ContactPhoneWriter",
@@ -76,13 +73,6 @@ class ContactByIdReader(Protocol):
 
 
 @runtime_checkable
-class ContactBulkWriter(Protocol):
-    """ImportService — bulk insert new contacts."""
-
-    async def bulk_insert(self, rows: list[dict[str, Any]]) -> list[int]: ...
-
-
-@runtime_checkable
 class ContactDispositionWriter(Protocol):
     """DispositionService — set disposition + move to trash."""
 
@@ -104,13 +94,6 @@ class ContactDispositionWriter(Protocol):
         trash_reason: str,
         trashed_by: int,
     ) -> None: ...
-
-
-@runtime_checkable
-class ContactBulkDeleter(Protocol):
-    """DevLoadService — delete all contacts."""
-
-    async def delete_all(self) -> None: ...
 
 
 @runtime_checkable
@@ -157,8 +140,3 @@ class ContactCreator(Protocol):
     ) -> int: ...
 
 
-@runtime_checkable
-class ContactPhoneBulkWriter(Protocol):
-    """ImportService — bulk insert phones for new contacts."""
-
-    async def bulk_insert_phones(self, rows: list[dict[str, object]]) -> int: ...

@@ -57,23 +57,3 @@ class ContactPhoneRepository:
         logger.debug("phones_checked", requested=len(phones), existing=len(result))
         return result
 
-    async def bulk_insert_phones(self, rows: list[dict[str, object]]) -> int:
-        if not rows:
-            return 0
-        total = 0
-        for chunk in batched(rows, 500, strict=False):
-            result = await self._pool.fetch(
-                """INSERT INTO call_bot.contact_phones
-                   (contact_id, phone, country_code, is_primary)
-                   SELECT * FROM unnest(
-                       $1::bigint[], $2::text[], $3::text[], $4::boolean[]
-                   )
-                   RETURNING id""",
-                [r["contact_id"] for r in chunk],
-                [r["phone"] for r in chunk],
-                [r.get("country_code", "UZ") for r in chunk],
-                [r.get("is_primary", False) for r in chunk],
-            )
-            total += len(result)
-        logger.debug("phones_bulk_inserted", count=total)
-        return total

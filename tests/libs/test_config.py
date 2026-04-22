@@ -11,8 +11,6 @@ def _env_vars(monkeypatch: pytest.MonkeyPatch, **overrides: str) -> None:
         "SUPABASE_URL": "https://test.supabase.co",
         "SUPABASE_KEY": "test-key-abc",
         "DATABASE_URL": "postgresql://localhost/test",
-        "CALL__TOPIC_GROUP_ID": "-1001234567890",
-        "CALL__TOPIC_THREAD_ID": "42",
         "DEBUG": "true",
     }
     defaults.update(overrides)
@@ -29,8 +27,6 @@ class TestSettings:
         assert settings.bot_token == "test-token-123"
         assert settings.supabase_url == "https://test.supabase.co"
         assert settings.supabase_key == "test-key-abc"
-        assert settings.call.topic_group_id == -1001234567890
-        assert settings.call.topic_thread_id == 42
 
     def test_frozen(self, monkeypatch: pytest.MonkeyPatch) -> None:
         _env_vars(monkeypatch)
@@ -45,8 +41,6 @@ class TestSettings:
         monkeypatch.delenv("BOT_TOKEN", raising=False)
         monkeypatch.delenv("SUPABASE_URL", raising=False)
         monkeypatch.delenv("SUPABASE_KEY", raising=False)
-        monkeypatch.delenv("CALL__TOPIC_GROUP_ID", raising=False)
-        monkeypatch.delenv("CALL__TOPIC_THREAD_ID", raising=False)
 
         with pytest.raises(ValidationError):
             Settings(_env_file=None)  # type: ignore[call-arg]
@@ -157,7 +151,6 @@ class TestSettings:
     def test_nested_call_config_defaults(self) -> None:
         cfg = CallBotConfig()
         assert cfg.webhook_port == 8080
-        assert cfg.topic_group_id is None
 
     def test_webapp_url_default_empty(self) -> None:
         cfg = CallBotConfig()

@@ -13,7 +13,6 @@ from call_bot.repositories.manager_repo import ManagerRepository  # noqa: E402
 from libs.models.enums import ManagerRole  # noqa: E402
 from libs.models.manager import Manager  # noqa: E402
 from libs.repositories.protocols import (  # noqa: E402
-    ManagerActiveWriter,
     ManagerAuthChecker,
     ManagerListReader,
     ManagerRoleReader,
@@ -35,9 +34,6 @@ class TestManagerRepoProtocol:
 
     def test_implements_list_reader(self, manager_repo: ManagerRepository) -> None:
         assert isinstance(manager_repo, ManagerListReader)
-
-    def test_implements_active_writer(self, manager_repo: ManagerRepository) -> None:
-        assert isinstance(manager_repo, ManagerActiveWriter)
 
 
 class TestGetByTelegramId:
@@ -151,69 +147,3 @@ class TestGetById:
         assert result is None
 
 
-class TestUpdateActive:
-    async def test_deactivate(
-        self, manager_repo: ManagerRepository, test_pool: asyncpg.Pool
-    ) -> None:
-        created = await create_test_manager_pg(test_pool, telegram_id=100)
-        result = await manager_repo.update_active(created.id, is_active=False)
-        assert result.is_active is False
-
-    async def test_activate(
-        self, manager_repo: ManagerRepository, test_pool: asyncpg.Pool
-    ) -> None:
-        created = await create_test_manager_pg(
-            test_pool, telegram_id=200, is_active=False,
-        )
-        result = await manager_repo.update_active(created.id, is_active=True)
-        assert result.is_active is True
-
-
-class TestUpsert:
-    async def test_insert_new(
-        self, manager_repo: ManagerRepository, test_pool: asyncpg.Pool
-    ) -> None:
-        await manager_repo.upsert({
-            "telegram_id": 555,
-            "pseudonym": "New",
-            "role": "trainee",
-            "is_active": True,
-        })
-        result = await manager_repo.get_by_telegram_id(555)
-        assert result is not None
-        assert result.pseudonym == "New"
-
-    async def test_update_existing(
-        self, manager_repo: ManagerRepository, test_pool: asyncpg.Pool
-    ) -> None:
-        await create_test_manager_pg(test_pool, telegram_id=555, pseudonym="Old")
-        await manager_repo.upsert({
-            "telegram_id": 555,
-            "pseudonym": "Updated",
-            "role": "trainee",
-            "is_active": True,
-        })
-        result = await manager_repo.get_by_telegram_id(555)
-        assert result is not None
-        assert result.pseudonym == "Updated"
-
-
-    async def test_forbidden_column_raises(
-        self, manager_repo: ManagerRepository,
-    ) -> None:
-        with pytest.raises(ValueError, match="Forbidden columns"):
-            await manager_repo.upsert({"telegram_id": 1, "id": 999})
-
-
-class TestDeleteByTelegramIds:
-    async def test_deletes_specified(
-        self, manager_repo: ManagerRepository, test_pool: asyncpg.Pool
-    ) -> None:
-        await create_test_manager_pg(test_pool, telegram_id=100)
-        await create_test_manager_pg(test_pool, telegram_id=200)
-        await manager_repo.delete_by_telegram_ids([100])
-        assert await manager_repo.get_by_telegram_id(100) is None
-        assert await manager_repo.get_by_telegram_id(200) is not None
-
-    async def test_empty_list_noop(self, manager_repo: ManagerRepository) -> None:
-        await manager_repo.delete_by_telegram_ids([])
