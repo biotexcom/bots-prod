@@ -296,110 +296,36 @@ New pipeline package `potential/` alongside `call_bot/` and `visa_bot/`. Full ar
 17. Update specs + rules + architecture + PROGRESS.md per deliverable #15.
 18. Run full post-work sequence (/lint → /test-quality → /audit → /pr-review-toolkit:review-pr → /commit → /progress).
 
-#### Phase S4c: Remove call_bot owner topic + menu + db/seeds
-**Context:** Business decision (memory `project_trainee_role_google_sheets_removal`, 2026-04-19): trainee is the only role with UI; owner no longer has any bot UI. Everything in `call_bot/features/topic/` exists for owner management (upload CSV, clear contacts, add trainee via passport OCR, list/activate/deactivate trainees). This whole feature package is dead weight going forward — manager rows will be managed directly in the DB (there are only a handful). The `db/seeds/` directory also drops: no longer referenced anywhere in Python code (`dev_data.sql` is the only file; seed runner was removed earlier).
+#### Phase S4c: Major cleanup — owner UI + recorder + visa_bot + dead libs + deployment flatten
+**Context:** Single large cleanup phase (replacing the original split S4c+S4d) covering four independent but related deletions. Grouped together because (a) they're all "delete code, no behavioural change for call_bot trainee or potential runtime", (b) doing them in one pass avoids the intermediate broken-build state where libs/ shared utils are still referenced by about-to-be-deleted consumers, (c) one post-work cycle saves time. Execution is ordered by sub-phase (A → B → C → D → E → F → G) so at each checkpoint the build compiles.
 
-**Verified scope (grep against current code — no assumptions):**
-- `visa_bot` USES `libs.common.provide_menu`, `libs.common.clear_handler`, `libs.middleware.feature.topic_access::TopicAccessMiddleware` — keep these in `libs/`, only call_bot stops using them.
-- `CallPassportRecognizer` is call_bot-only (visa_bot has its own `VisaPassportRecognizer`) → delete with the topic.
-- `libs/ocr/` (TextractService, GeminiService, OcrPipeline) is shared with visa_bot → keep.
-- `db/seeds/dev_data.sql` has zero Python references (`grep -rn "run_seed\|dev_data\|db/seeds\|db\.seeds" --include="*.py"` returns empty) → safe to delete.
+Drivers:
+- Business decision (memory `project_trainee_role_google_sheets_removal`, 2026-04-19): trainee is the only role with bot UI. Owner/manager rows managed directly in DB.
+- Product decision: `visa_bot` will be rewritten from scratch. Keep `docs/visa/` as specs for the future rewrite.
+- Unitalk audio recorder (`unitalk_recorder/`) no longer used on trainee laptops.
+- Single bot now — `deployment/call-bot/` nesting is unnecessary.
 
-**Goal:** Delete all call_bot owner UI + topic menu wiring + dev seeds. No behavioural change for trainee or visa_bot. No DB schema changes.
+**Verified scope (grep at planning time — re-verify in step 1 of TDD):**
+- `visa_bot` USES `libs.common.provide_menu`, `libs.common.clear_handler`, `libs.middleware.feature.topic_access::TopicAccessMiddleware` — after visa deletion these become dead.
+- `CallPassportRecognizer` is call_bot-only (visa_bot has its own `VisaPassportRecognizer`) → deleted with owner topic.
+- `libs/ocr/` (TextractService, GeminiService, OcrPipeline) — after call_bot/topic + visa_bot deletion: zero consumers → dead. Note: `libs/ocr/gemini_service.py` is OCR-specific; `potential/services/llm_normalizer.py::GeminiLLMNormalizer` uses `from google import genai` DIRECTLY, NOT via libs/ocr → keep google-genai dep.
+- `db/seeds/dev_data.sql` has zero Python references (grep empty) → safe to delete.
+- `call_bot/api/routes/call_events.py` + `call_new.py` exist solely to feed `unitalk_recorder` via SSE → delete with recorder. `publish_call_event()` calls in `call_end.py:13,173` + `call_answer.py:13,63` also drop (recorder gone).
+- `call_bot/services/import_service.py` + `call_bot/providers/import_.py` — only consumer is owner CSV upload handler → dead after S4c sub-phase A.
+- `email_validator` dep — only consumer is `call_bot/features/topic/handlers/add_trainee/get_email.py` → orphan after owner removal.
+- `aiogram_dialog` dep — only consumers are `tests/call_bot/scenarios/test_manager_flow.py` (owner scenario, will be deleted) + `tests/call_bot/test_integration_smoke.py` (smoke test, audit: if owner-flow-specific → delete, else strip `aiogram_dialog` usage). After both → orphan dep.
+- `boto3` / `Pillow` / `botocore` — all 3 consumers are in `libs/ocr/` / `libs/providers/ocr.py` → orphan after sub-phase E deletion.
+- `boto3-stubs` + `types-boto3` (dev deps) — orphan after boto3 removal.
+- `supabase` dep + `Settings.supabase_url / supabase_key` + `InfraProvider.get_supabase` + `tests/conftest.py::supabase` fixture — only visa_bot repos consumed → orphan after visa deletion.
+- `aws_textract_access_key_id / secret_access_key / region_name` Settings fields (libs/config.py:82-84) — only `TextractService` consumed them → delete with libs/ocr.
+- `CallBotConfig.sse_secret` (libs/config.py:37) — only consumer is `call_events.py` which is being deleted.
+- `gemini_api_key` Settings field — KEEP (still consumed by `potential/providers/llm_normalizer.py:24`).
+- `call.topic_group_id` / `call.topic_id` — audit in sub-phase A: delete if only owner handlers consumed.
+- `ManagerBulkWriter` / `ManagerBulkDeleter` / `ManagerActiveWriter` protocols — audit in sub-phase A: delete if only owner add_trainee/clear/activate/deactivate handlers consumed.
+
+**Goal:** Single-bot codebase (call_bot + shared potential). All owner UI, recorder infra, visa_bot code, and now-dead libs/ shared utils removed. `deployment/` flattened. `docs/visa/` kept as specs for future rewrite with a status banner.
 
 **Deliverables (target end state):**
-
-1. **Delete directories:**
-   - `call_bot/features/topic/` — entire package (handlers/, templates/, provide_menu.py, menu.py, callbacks.py, states.py, __init__.py).
-   - `db/seeds/` — delete directory + `dev_data.sql`.
-   - `tests/call_bot/features/topic/` — all tests for owner topic.
-
-2. **Delete call_bot files (no longer used anywhere):**
-   - `call_bot/services/passport_ocr.py` (`CallPassportRecognizer` — only add_trainee flow used it).
-   - `call_bot/providers/ocr.py` (`OcrProvider` — only provided `CallPassportRecognizer`). `libs/providers/ocr.py::OcrInfraProvider` stays (visa_bot needs it).
-   - `tests/call_bot/services/test_passport_ocr.py`.
-   - `call_bot/models/ocr.py::CallPassportResult` (Pydantic model used only by `CallPassportRecognizer`).
-
-3. **Clean `call_bot/services/protocols.py`** — remove `PassportRecognizer` protocol (call_bot-only; visa_bot has its own in `visa_bot/services/protocols.py::PassportPhotoRecognizer`). Verify no other importer of `call_bot.services.protocols.PassportRecognizer` remains via `grep "from call_bot.services.protocols import PassportRecognizer"`.
-
-4. **Clean `call_bot/repositories/protocols.py` + `libs/repositories/protocols.py`** — audit `ManagerBulkWriter`, `ManagerBulkDeleter`, `ManagerActiveWriter` (used by owner add_trainee / clear / activate_manager / deactivate_manager). After topic deletion: if ONLY owner handlers import these, delete the protocols + corresponding methods from `call_bot/repositories/manager_repo.py`. Keep `ManagerAuthChecker`, `ManagerRoleReader`, `ManagerListReader` (used by `ManagerAccessMiddleware` + potential phases). Run `grep -rn "ManagerBulkWriter\|ManagerBulkDeleter\|ManagerActiveWriter" --include="*.py" | grep -v test_ | grep -v topic/` to confirm no other consumer.
-
-5. **Clean `call_bot/providers/manager.py::ManagerProvider`** — if ISP protocols for bulk/active writers are dropped per #4, remove them from the `AnyOf[...]` alias. Keep the three read protocols + `ManagerRepository`.
-
-6. **Clean `libs/config.py::Settings`** — audit fields only owner topic read:
-   - `call.topic_group_id` / `call.topic_id` (owner supergroup + thread) — delete if no non-owner consumer. Keep `call.error_topic_group_id` / `call.error_topic_id` (used by `setup_telegram_error_handler` — unrelated to owner UI).
-   - Verify via `grep -rn "topic_group_id\|topic_id" --include="*.py" | grep -v error_topic`.
-
-7. **Clean `main.py`:**
-   - Remove any remaining `run_seed` / seed import references (audit — `grep -n "seed" main.py`). Currently none, but double-check after edit.
-   - Verify no other import from `call_bot.features.topic` or `call_bot.providers.ocr` remains.
-   - `auto_discover(...)` in lifespan automatically skips the deleted package (discovery scans directory; no directory → no router). Nothing else needed.
-   - `setup_bot_info(...)` STAYS — decided: bot profile (name/description) is for trainee-facing UX, not owner UI.
-
-8. **Clean `.claude/rules/main.md`:**
-   - Lifespan step 6 currently says `"register_redis_hook_globally, run_seed, start_tunnel (ngrok)"`. Remove `run_seed` — it's an orphan reference. `register_redis_hook_globally` + `start_tunnel` stay (both dev-only, still used).
-   - "Webhook API routes" section — no changes needed (call_end, call_answer, webapp, health, telegram, call-events are all trainee/webhook/frontend, not owner).
-
-9. **Clean `.claude/rules/project-structure.md`:**
-   - Remove entire `call_bot/features/topic/` sub-tree.
-   - Remove `call_bot/services/passport_ocr.py`, `call_bot/providers/ocr.py`, `call_bot/models/ocr.py`.
-   - Remove `tests/call_bot/features/topic/` sub-tree.
-   - Remove `db/seeds/` if listed.
-   - Update `call_bot/features/__init__.py` note: auto_discover now returns only `[trainee]` (previously `[trainee, topic]`).
-   - Update `call_bot/providers/__init__.py::get_all_providers()` — `OcrProvider` no longer in the set.
-
-10. **Clean `.claude/rules/topic-handlers.md`** — entire file describes owner topic handler patterns. Options:
-    - (a) Delete file entirely — all rules apply only to deleted code.
-    - (b) Keep file but generalize to "topic handlers" (visa_bot/topic still uses same patterns).
-    - Recommended: (b). Rename file conceptually to "supergroup topic handlers" and keep rules; cite visa_bot/topic as the remaining example. No file rename in filesystem needed — just update content.
-
-11. **Clean `.claude/rules/handlers.md` + `architecture.md` + `dependency-injection.md`** — audit for owner-specific rule numbers:
-    - `handlers.md` — any rule mentioning `CallPassportRecognizer`, `ImportService`, `PassportRecognizer`, owner/topic add_trainee flow → remove or narrow to trainee-only.
-    - `architecture.md` — any reference to owner UI layer.
-    - `dependency-injection.md` — audit `OcrProvider`, `PassportRecognizer` provider rules.
-
-12. **Clean `docs/call/`** — specs that describe owner UI flows: `docs/call/rules.md`, any `owner/` subdirectory if it exists. Consolidate into trainee-only documentation per rule 1.1 "Spec files = business logic".
-
-13. **Tests:**
-    - Delete `tests/call_bot/features/topic/*` entirely.
-    - Delete `tests/call_bot/services/test_passport_ocr.py`.
-    - Audit `tests/call_bot/scenarios/test_topic_flow.py` — if it tests owner topic flow → delete. If it tests something else → keep and rename.
-    - Run full test suite after deletion to ensure no cross-references (`pytest tests/call_bot/ tests/libs/ tests/potential/`).
-
-14. **`PROGRESS.md`** — add Phase S4c entry.
-
-**Constraints — MUST NOT break:**
-- visa_bot topic feature — ALL of `libs.common.provide_menu`, `libs.common.clear_handler`, `libs.middleware.feature.topic_access::TopicAccessMiddleware`, `libs/ocr/`, `libs/providers/ocr.py::OcrInfraProvider` stay as-is.
-- `ManagerAccessMiddleware` (libs) + `ManagerAuthChecker` / `RoleReader` / `ListReader` protocols — trainee + potential features depend on them. Only drop `ManagerBulkWriter` / `ManagerBulkDeleter` / `ManagerActiveWriter` after grep confirms zero consumers outside owner topic.
-- `setup_telegram_error_handler` (error topic) — keep. Unrelated to owner UI.
-- `setup_bot_info` (bot name/description) — keep.
-- DB schema (`call_bot.managers`) — unchanged. Manager rows managed directly in SQL going forward.
-
-**Task breakdown (plan writer expands into TDD steps):**
-1. Grep audit: confirm `CallPassportRecognizer`, `call_bot/providers/ocr`, `call_bot/features/topic/*`, `ManagerBulkWriter/BulkDeleter/ActiveWriter`, `call.topic_group_id`/`call.topic_id` consumers — list exact files to touch.
-2. Delete `call_bot/features/topic/` directory + `tests/call_bot/features/topic/` directory.
-3. Delete `call_bot/services/passport_ocr.py` + `tests/call_bot/services/test_passport_ocr.py` + `call_bot/providers/ocr.py` + `call_bot/models/ocr.py`.
-4. Remove `PassportRecognizer` protocol from `call_bot/services/protocols.py`. If `ImportService` / `BatchService` protocols are owner-only → remove; verify via grep.
-5. Audit + drop unused manager protocols / repo methods (per deliverable #4 + #5).
-6. Audit + drop unused `Settings` fields per deliverable #6.
-7. Delete `db/seeds/` directory.
-8. Update `main.py`: verify no imports from deleted modules remain; remove `run_seed` orphan if present.
-9. Update `.claude/rules/project-structure.md` — single big edit removing all dead paths.
-10. Update `.claude/rules/main.md` — drop `run_seed` reference.
-11. Generalize `.claude/rules/topic-handlers.md` to visa_bot's remaining topic (per deliverable #10).
-12. Audit `handlers.md` / `architecture.md` / `dependency-injection.md` for owner references.
-13. Delete or rename `docs/call/` owner-related specs per deliverable #12.
-14. Run `pytest tests/call_bot/ tests/libs/ tests/potential/` — expect drop in test count (owner topic + passport_ocr tests removed); confirm no test failures from cross-imports.
-15. Run full post-work sequence (/lint → /test-quality → /audit → /pr-review-toolkit:review-pr → /commit → /progress).
-
----
-
-#### Phase S4d: Flatten deployment + remove unitalk_recorder + remove visa_bot
-**Context:** Three independent cleanups collapsed into one phase — all are "delete code, no behavioural change for the call_bot trainee runtime". Must run AFTER Phase S4c (which removed `call_bot/features/topic/` + the call_bot-specific OCR recognizer) so the libs-level dead-code audits in this phase give clean results.
-
-1. **Deployment restructure — collapse `deployment/call-bot/` into `deployment/`.** There is only one bot now; the `call-bot/` sub-directory is unnecessary nesting.
-2. **`unitalk_recorder/` — delete entirely.** Standalone SSE client that ran on trainee laptops to record Unitalk audio via `parecord`. Not imported anywhere in `call_bot/` or `libs/`. Two API endpoints exist solely to feed the recorder (`GET /api/call-events/{telegram_id}` SSE stream + the `CALL_NEW` webhook branch that publishes to it) — both become orphans and are deleted.
-3. **`visa_bot/` — delete entirely.** Product decision: visa_bot will be rewritten from scratch. Keep `docs/visa/` as specs for the future rewrite.
 
 **Verified cross-references (grep at planning time — re-verify in TDD step 1):**
 - `main.py:42-43` imports `from visa_bot.features import auto_discover as discover_visa_features` + `from visa_bot.providers import get_all_providers as get_visa_providers` — both removed.
@@ -416,6 +342,38 @@ New pipeline package `potential/` alongside `call_bot/` and `visa_bot/`. Full ar
 **Goal:** Codebase collapsed to single-bot (call_bot + shared potential) + specs-only visa directory. Dead shared code in `libs/` removed. Deployment and CI paths updated.
 
 **Deliverables (target end state):**
+
+##### A. call_bot owner UI removal (MUST run first — other sub-phases depend on it)
+
+A1. **Delete directories:**
+   - `call_bot/features/topic/` — entire package (handlers/, templates/, provide_menu.py, menu.py, callbacks.py, states.py, __init__.py).
+   - `tests/call_bot/features/topic/` — all tests for owner topic.
+   - `db/seeds/` (+ `dev_data.sql`) — zero Python consumers confirmed.
+
+A2. **Delete call_bot files (no consumers outside owner topic):**
+   - `call_bot/services/passport_ocr.py` (`CallPassportRecognizer`).
+   - `call_bot/providers/ocr.py` (`OcrProvider`).
+   - `call_bot/models/ocr.py::CallPassportResult`.
+   - `call_bot/services/import_service.py` (`ImportService` — only consumer is owner CSV upload).
+   - `call_bot/providers/import_.py` (`ImportProvider`).
+   - `tests/call_bot/services/test_passport_ocr.py`.
+   - `tests/call_bot/services/test_import_service.py` if exists (grep to verify).
+
+A3. **Clean `call_bot/services/protocols.py`** — remove `PassportRecognizer` + `CsvImporter` protocols. Verify zero other consumers via `grep "PassportRecognizer\|CsvImporter" --include="*.py"` returning only deleted files.
+
+A4. **Clean `call_bot/repositories/protocols.py` + `libs/repositories/protocols.py`** — audit `ManagerBulkWriter`, `ManagerBulkDeleter`, `ManagerActiveWriter` (used by owner add_trainee / clear / activate / deactivate handlers). Delete protocols + corresponding methods from `call_bot/repositories/manager_repo.py` if grep confirms zero consumers outside owner topic. Keep `ManagerAuthChecker`, `ManagerRoleReader`, `ManagerListReader` (used by `ManagerAccessMiddleware` + potential phases). Grep: `grep -rn "ManagerBulkWriter\|ManagerBulkDeleter\|ManagerActiveWriter" --include="*.py" | grep -v test_ | grep -v topic/`.
+
+A5. **Clean `call_bot/providers/manager.py::ManagerProvider`** — remove dropped protocols from `AnyOf[...]` alias. Keep 3 read protocols + `ManagerRepository`.
+
+A6. **Clean `call_bot/providers/__init__.py::get_all_providers()`** — remove `OcrProvider`, `ImportProvider` from returned set.
+
+A7. **Clean `libs/config.py::CallBotConfig`** — delete `topic_group_id` + `topic_id` fields if grep confirms only owner handlers read them (verify `grep -rn "\.topic_group_id\|\.topic_id" --include="*.py" | grep -v error_topic | grep -v test_ | grep -v topic/`). Keep `error_topic_group_id` + `error_topic_id` (used by `setup_telegram_error_handler`). Update `.env.example` / `.env` / `.env.test` accordingly.
+
+A8. **Delete `call_bot/ngrok_tunnel.py`** if ngrok was only used by owner webhook setup (grep). Currently `main.py` dev lifespan uses it — keep if trainee dev still wants ngrok; drop if only owner workflow needed it.
+
+A9. **`scenarios/test_manager_flow.py`** — delete (owner scenario test, 841 lines).
+
+A10. **`tests/call_bot/test_integration_smoke.py`** — audit. If tests owner flow → delete. If tests trainee smoke path → keep and strip any owner-flow-only fixtures/assertions.
 
 ##### 1. Deployment flatten
 
@@ -495,11 +453,11 @@ New pipeline package `potential/` alongside `call_bot/` and `visa_bot/`. Full ar
     - `.env`, `.env.test` — same cleanup for `AWS_TEXTRACT_*` env vars.
 26. Update `libs/middleware/__init__.py` — remove `TopicAccessMiddleware` re-export.
 27. Update `pyproject.toml`:
-    - Remove `"supabase>=2.28.0"` from `[project.dependencies]`.
-    - Remove `"ignore::DeprecationWarning:supabase"` from `filterwarnings`.
-    - Audit `boto3` / `Pillow` — if only used by deleted `libs/ocr/` → remove. Grep: `grep -rn "import boto3\|from PIL\|from botocore" libs/ call_bot/ potential/ --include="*.py"`. If zero hits after deletion → remove deps.
-    - Audit `aiogram_calendar` usage — still used by `libs/flows/date_picker.py`, keep.
-    - Audit `google-genai` — still used by `potential/services/llm_normalizer.py` (GeminiLLMNormalizer). KEEP.
+    - **Remove from `[project.dependencies]`:** `"supabase>=2.28.0"` (visa only), `"boto3>=1.35.0"` (Textract only), `"Pillow>=11.0.0"` (OCR pipeline only), `"boto3-stubs~=1.42.63"` (after boto3 gone), `"email-validator>=2.0.0"` (only `get_email.py` owner handler used it — gone in sub-phase A).
+    - **Remove from `[dependency-groups].dev`:** `"types-boto3>=1.35.0"` (orphan after boto3 removal), `"aiogram-dialog>=2.5.0"` (only consumers in 2 deleted test files per sub-phase A).
+    - **Remove from `filterwarnings`:** `"ignore::DeprecationWarning:supabase"`.
+    - **KEEP:** `aiogram`, `aiogram-calendar` (libs/flows/date_picker.py), `dishka`, `httpx`, `pydantic`, `phonenumbers` (contact_form_service + import_service — WAIT: import_service deleted in A, so phonenumbers stays only if contact_form_service still uses it — verify grep), `pydantic-settings`, `redis`, `stamina`, `structlog`, `cachetools`, `google-genai` (GeminiLLMNormalizer), `fastapi`, `uvicorn`, `uvloop`, `asyncpg`.
+    - **Final grep audit after deletion (MUST return empty):** `grep -rn "import boto3\|from PIL\|from botocore\|import supabase\|from supabase\|from aiogram_dialog\|import email_validator\|from email_validator" libs/ call_bot/ potential/ tests/ main.py --include="*.py"`.
 28. Update `tests/conftest.py` — grep for `supabase` / `SUPABASE_` env references; remove. The `_with_clean_db` fixture used by repo tests stays (asyncpg-based), supabase one deletes.
 29. Update `.env.example` / `.env.test` — remove `SUPABASE_*`, `AWS_*` (if Textract only), any visa/recorder-only vars.
 
@@ -531,7 +489,7 @@ New pipeline package `potential/` alongside `call_bot/` and `visa_bot/`. Full ar
     - Remove `supabase` mentions.
 42. `docs/visa/` — **KEEP AS-IS**. These are specs for the future rewrite. Add a one-line banner at the top of `docs/visa/architecture.md`: `**Status:** rewrite from scratch planned. Current codebase contains no visa_bot implementation.`
 43. `docs/call/` — verify no file references visa_bot by name or cross-imports.
-44. `PROGRESS.md` — add Phase S4d entry summarizing the three cleanups.
+44. `PROGRESS.md` — add Phase S4c entry summarizing all sub-phases A..G.
 
 ##### 6. Post-deletion validation
 
@@ -552,18 +510,24 @@ New pipeline package `potential/` alongside `call_bot/` and `visa_bot/`. Full ar
 - `docs/visa/` specs — stay as documentation for future rewrite.
 
 **Task breakdown (plan writer expands into TDD steps):**
-1. Fresh grep audit: confirm each cross-reference listed above still matches current code; list exact line numbers.
-2. Sub-phase A — deployment flatten: move files, update `.github/workflows/deploy.yml`, smoke `docker compose config`.
-3. Sub-phase B — unitalk_recorder: delete directory + orphan endpoints (`call_events.py`, `call_new.py`) + webhook dispatch update + tests + docs/rules updates.
-4. Sub-phase C — visa_bot: delete `visa_bot/` + `tests/visa_bot/` + main.py imports + providers splat + conftest supabase fixture.
-5. Sub-phase D — libs/ dead code: delete `libs/ocr/`, `libs/providers/ocr.py`, `libs/common/provide_menu.py`, `libs/common/clear_handler.py`, `libs/middleware/feature/topic_access.py` + their tests.
-6. Sub-phase E — config/deps: `Settings` supabase fields, `pyproject.toml` deps (supabase, boto3, Pillow if orphaned), `.env.example`, `tests/conftest.py`.
-7. Sub-phase F — rules + specs consolidation: single pass through all `.claude/rules/*.md` removing references; `CLAUDE.md` test-scope update; `docs/visa/` banner.
-8. Full validation: `pytest tests/`, `mypy`, `ruff`, `docker compose config`.
-9. `PROGRESS.md` entry.
-10. Run full post-work sequence (/lint → /test-quality → /audit → /pr-review-toolkit:review-pr → /commit → /progress).
+1. Fresh grep audit: re-verify every cross-reference in "Verified scope" list against current code; list exact line numbers. If any consumer appeared since planning time — add to appropriate sub-phase.
+2. **Sub-phase A — call_bot owner UI** (FIRST): delete `call_bot/features/topic/`, passport OCR files, ImportService files, owner scenario tests, grep-gated manager protocols/repo methods + Settings topic fields. After A: run `pytest tests/call_bot/` — expect drops but zero failures from deleted imports.
+3. **Sub-phase B — deployment flatten**: move `deployment/call-bot/*` → `deployment/*`, update `.github/workflows/deploy.yml` (3 path changes), smoke `docker compose config`.
+4. **Sub-phase C — unitalk_recorder**: delete directory + orphan endpoints (`call_events.py`, `call_new.py`) + strip `publish_call_event` calls from call_end/call_answer + webhook dispatch update + tests + docs/rules.
+5. **Sub-phase D — visa_bot**: delete `visa_bot/` + `tests/visa_bot/` + main.py imports + providers splat + `tests/conftest.py::supabase` fixture.
+6. **Sub-phase E — libs/ dead code** (unlocked by A + C + D): delete `libs/ocr/`, `libs/providers/ocr.py`, `libs/common/provide_menu.py`, `libs/common/clear_handler.py`, `libs/middleware/feature/topic_access.py` + their tests + `tests/libs/test_errors.py` OCR refs cleanup.
+7. **Sub-phase F — config/deps**: `Settings` fields (supabase_url/key, aws_textract_*, sse_secret, optional topic_group_id/topic_id), `pyproject.toml` deps (supabase, boto3, Pillow, boto3-stubs, types-boto3, email-validator, aiogram-dialog + filterwarnings entry), `.env.example` / `.env` / `.env.test` env vars. Keep `gemini_api_key`.
+8. **Sub-phase G — rules + specs**: single pass through all `.claude/rules/*.md` removing references (project-structure.md, middleware.md §19 row, topic-handlers.md whole file, handlers.md owner rules, architecture.md visa refs, database.md Supabase section, dependency-injection.md OCR/visa providers, main.md webhook routes, testing.md visa scope, development-plan.md visa_bot phases); `CLAUDE.md` test-scope update; `docs/visa/architecture.md` status banner; audit `docs/call/` for visa refs.
+9. Full validation: `pytest tests/call_bot/ tests/libs/ tests/potential/`, `mypy --ignore-missing-imports main.py libs/ call_bot/ potential/`, `ruff check` + `ruff format`, `docker compose -f deployment/compose.yaml config`.
+10. `PROGRESS.md` entry covering all 4 cleanups.
+11. Run full post-work sequence (/lint → /test-quality → /audit → /pr-review-toolkit:review-pr → /commit → /progress).
 
-**Phase ordering note:** S4d depends on S4c (call_bot/features/topic/ deletion) completing first — otherwise call_bot/topic still imports `libs/common/provide_menu` + `libs/common/clear_handler` + `TopicAccessMiddleware` and those deletions in §4 would break the build. Recommended execution order: S4b → S4c → S4d → S5.
+**Phase ordering note:** Within S4c, sub-phases MUST run in order A → B → C → D → E → F → G — especially:
+- Sub-phase A must be first: it removes `call_bot/features/topic/` which is the last call_bot consumer of `libs/common/provide_menu` + `clear_handler` + `TopicAccessMiddleware`. Without A done, the sub-phase E deletion of those libs modules breaks the build.
+- Sub-phase E must be AFTER A + C + D: `libs/ocr/*` has visa_bot (D) + call_bot owner (A) consumers; `provide_menu` / `clear_handler` / `TopicAccessMiddleware` have visa_bot (D) consumers.
+- Sub-phases B + C can technically swap but keep numerical order for readability.
+
+Overall execution order across phases: **S4b → S4c → S5**.
 
 ---
 
