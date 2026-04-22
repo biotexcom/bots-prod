@@ -21,7 +21,9 @@ from libs.flows.date_picker import (
 )
 from libs.flows.preconfirm import (
     PreconfirmConfig,
+    SugCb,
     Suggestion,
+    build_suggestion_context,
     create_preconfirm_router,
 )
 from libs.flows.text_input_llm import (
@@ -39,11 +41,13 @@ __all__ = [
     "FlowStepCb",
     "PreconfirmConfig",
     "SaveContext",
+    "SugCb",
     "Suggestion",
     "TextInputLLMConfig",
     "build_calendar",
     "build_date_context",
     "build_save_context",
+    "build_suggestion_context",
     "create_date_picker_router",
     "create_preconfirm_router",
     "create_text_input_llm_router",

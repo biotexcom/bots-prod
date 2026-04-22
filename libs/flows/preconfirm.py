@@ -1,9 +1,17 @@
 """PreconfirmTextInputFlow -- step-0 suggestion chooser + nested TextInputWithLLMFlow.
 
-Used by archive-flow and callback-flow. Step 0 lets trainee pick a ready
-reason (auto-criteria for archive, history-last for callback) -- instant
-save. Otherwise `[✏️ Своя причина]` falls through to a standard
-TextInputWithLLMFlow.
+Constructor registers:
+  - `_on_entry`: step0_suggestions FSM transition
+  - `_on_manual_fallthrough`: step0 -> inner.waiting_input transition
+
+CONSUMER registers (on the same parent router, via @inject):
+  - PICK handler (on step0_suggestions state, SugCb with action=PICK)
+  - CANCEL handler (on step0_suggestions state, FlowStepCb with step=CANCEL)
+  - Inner TextInputWithLLMFlow SAVE + CANCEL (see libs/flows/text_input_llm.py).
+
+Consumer uses `build_suggestion_context(cb, state, callback_data)` — returns
+`(SaveContext, Suggestion) | None`. None means stale idx (post-restart);
+consumer short-circuits silently, libs/flows logs the warning once.
 """
 
 from __future__ import annotations
@@ -11,10 +19,10 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import TYPE_CHECKING, TypedDict
+from typing import TypedDict
 
 import structlog
-from aiogram import Bot, F, Router
+from aiogram import F, Router
 from aiogram.filters import Filter
 from aiogram.filters.callback_data import CallbackData
 from aiogram.fsm.context import FSMContext
@@ -35,9 +43,6 @@ from libs.flows.text_input_llm import (
 )
 from libs.i18n import _lang_var
 from libs.telegram.edit_message import edit_message
-
-if TYPE_CHECKING:
-    from potential.services.protocols import LLMNormalizer
 
 logger = structlog.get_logger(__name__)
 
@@ -71,7 +76,6 @@ class SugCb(CallbackData, prefix="sug"):
 
 AsyncSuggestionBuilder = Callable[[int, int, str], Awaitable[list[Suggestion]]]
 AsyncPromptGetter = Callable[[int, int, str], Awaitable[str]]
-OnSuggestionPicked = Callable[[SaveContext, Suggestion], Awaitable[None]]
 
 
 @dataclass(frozen=True, slots=True)
@@ -82,9 +86,7 @@ class PreconfirmConfig:
     suggestion_builder: AsyncSuggestionBuilder
     manual_button_label: str  # "✏️ Своя причина"
     btn_cancel_label: str
-    on_suggestion_picked: OnSuggestionPicked
     text_input: TextInputLLMConfig  # inner config (re-used)
-    cancel_to: Callable[[Bot, int, int, int], Awaitable[None]]
     entity_id_key: str = "contact_id"
 
     def __post_init__(self) -> None:
@@ -101,18 +103,57 @@ class PreconfirmConfig:
         return resolved
 
 
-def create_preconfirm_router(
-    config: PreconfirmConfig,
-    *,
-    llm: LLMNormalizer,
-) -> Router:
+async def build_suggestion_context(
+    cb: CallbackQuery,
+    state: FSMContext,
+    callback_data: SugCb,
+    entity_id_key: str = "contact_id",
+) -> tuple[SaveContext, Suggestion] | None:
+    """Public helper: consumer's PICK handler uses this to unpack suggestion.
+
+    Returns None on stale idx (e.g. user kept an old keyboard around across
+    a bot restart or a second window) — consumer short-circuits silently;
+    libs/flows logs the warning once. Does NOT clear state; consumer clears
+    before business logic (PM-S3-4).
+    """
+    assert cb.from_user is not None
+    data = await state.get_data()
+    raw: list[_SuggestionDict] = data.get("suggestions", [])
+    if callback_data.idx >= len(raw):
+        logger.warning(
+            "preconfirm_stale_pick",
+            telegram_id=cb.from_user.id,
+            idx=callback_data.idx,
+            available=len(raw),
+        )
+        return None
+    s_raw = raw[callback_data.idx]
+    suggestion = Suggestion(
+        code=s_raw["code"],
+        label=s_raw["label"],
+        reason_ru=s_raw["reason_ru"],
+        reason_uz=s_raw["reason_uz"],
+    )
+    lang = str(data.get("source_lang") or _lang_var.get())
+    ctx = SaveContext(
+        telegram_id=cb.from_user.id,
+        entity_id=int(data[entity_id_key]),
+        thread_id=int(data["entry_thread_id"]),
+        entry_msg_id=int(data["entry_msg_id"]),
+        reason_ru=suggestion.reason_ru,
+        reason_uz=suggestion.reason_uz,
+        original_lang=lang,
+        normalized_by_llm=False,
+    )
+    return ctx, suggestion
+
+
+def create_preconfirm_router(config: PreconfirmConfig) -> Router:
     router = Router(name=f"preconfirm:{config.states.__full_group_name__}")
     # Include the inner TextInputWithLLMFlow as a child router -- FSM states
     # must be unique between step-0 and inner states (enforced by the config
     # author using the same StatesGroup with disjoint state names).
-    router.include_router(
-        create_text_input_llm_router(config.text_input, llm=llm),
-    )
+    router.include_router(create_text_input_llm_router(config.text_input))
 
     def _kb(suggestions: list[Suggestion]) -> InlineKeyboardMarkup:
         rows: list[list[InlineKeyboardButton]] = [
@@ -182,48 +223,6 @@ def create_preconfirm_router(
 
     @router.callback_query(
         config.state("step0_suggestions"),
-        SugCb.filter(F.action == _SugAction.PICK),
-    )
-    async def _on_pick(
-        cb: CallbackQuery,
-        callback_data: SugCb,
-        state: FSMContext,
-    ) -> None:
-        assert cb.from_user is not None
-        data = await state.get_data()
-        raw = data["suggestions"]
-        if callback_data.idx >= len(raw):
-            logger.warning(
-                "preconfirm_stale_pick",
-                telegram_id=cb.from_user.id,
-                idx=callback_data.idx,
-                available=len(raw),
-            )
-            return
-        s_raw = raw[callback_data.idx]
-        suggestion = Suggestion(
-            code=s_raw["code"],
-            label=s_raw["label"],
-            reason_ru=s_raw["reason_ru"],
-            reason_uz=s_raw["reason_uz"],
-        )
-        lang = str(data.get("source_lang") or _lang_var.get())
-        ctx = SaveContext(
-            telegram_id=cb.from_user.id,
-            entity_id=int(data[config.entity_id_key]),
-            thread_id=int(data["entry_thread_id"]),
-            entry_msg_id=int(data["entry_msg_id"]),
-            reason_ru=suggestion.reason_ru,
-            reason_uz=suggestion.reason_uz,
-            original_lang=lang,
-            normalized_by_llm=False,
-        )
-        # PM-S3-4: clear BEFORE on_suggestion_picked.
-        await state.clear()
-        await config.on_suggestion_picked(ctx, suggestion)
-
-    @router.callback_query(
-        config.state("step0_suggestions"),
         SugCb.filter(F.action == _SugAction.MANUAL),
     )
     async def _on_manual_fallthrough(
@@ -258,18 +257,5 @@ def create_preconfirm_router(
             text=text,
             reply_markup=kb,
         )
-
-    @router.callback_query(
-        config.state("step0_suggestions"),
-        FlowStepCb.filter(F.step == FlowStepAction.CANCEL),
-    )
-    async def _on_cancel_step0(cb: CallbackQuery, state: FSMContext) -> None:
-        assert cb.from_user is not None
-        assert cb.bot is not None
-        data = await state.get_data()
-        msg_id = int(data.get("entry_msg_id", 0))
-        thread_id = int(data.get("entry_thread_id", 0))
-        await state.clear()
-        await config.cancel_to(cb.bot, cb.from_user.id, thread_id, msg_id)
 
     return router
