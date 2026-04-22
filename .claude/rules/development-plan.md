@@ -91,25 +91,8 @@ New pipeline package `potential/` alongside `call_bot/` and `visa_bot/`. Full ar
 #### Phase S3: LLM infrastructure + 3 FSM constructors — DONE (2026-04-21)
 Completed. See `docs/plans/2026-04-21-phase-s3-llm-and-flow-constructors.md` and `PROGRESS.md`.
 
-#### Phase S4: Track A — period + coke cycle
-**Context:** First real track. Trainee schedules "waiting menses" → when it arrives starts "coke course" → finishes → cycle closes. Uses `DatePickerFlow` + `TextInputWithLLMFlow` from S3. Multi-event transaction `[💊 Пьёт коки]` (period_started + coke_course_scheduled) validates transactional plumbing.
-**Bilingual UI (MANDATORY):** sub-card headers, all button texts (`[⏳ Месячные]`, `[💊 Пьёт коки]`, `[✅ Закончила курс]`, `[📅 Перенести]`, `[❌ Отменить]`, etc.), HintTable values (`period_templates.py` PERIOD_WAITING_HINTS etc.), prompt/confirm/manual texts for cancel/stopped-coke flows — all via `_t(ru, uz)`. HintTables get UZ-branch test per §0.
-1. **`compute_track_a` — full implementation** — all states per `main-card.md` (empty, waiting_period, waiting_period_overdue, coke_day_N, coke_last_day, coke_overdue_unconfirmed, closed_success, closed_negative).
-2. **Handlers `[⏳ Месячные]`** — start DatePickerFlow for `expected_date`; on select → `action_scheduled(kind=period_waiting)`.
-3. **Handler `[💊 Пьёт коки]`** (from sub-card "Ждём месячные") — DatePickerFlow for `start_date`; on select → transaction `complete_and_schedule` (action_completed(period_started) + action_scheduled(coke_course)).
-4. **Handler `[✅ Закончила курс]`** — single-event `action_completed(coke_course_finished)` + render closed state.
-5. **Handler `[📅 Перенести]`** — DatePickerFlow → `action_extended`.
-6. **Handler `[❌ Отменить]` (waiting_period)** — TextInputWithLLMFlow → `action_cancelled(period_cancelled)` with bilingual reason.
-7. **Handler `[❌ Перестала пить]` (coke_course)** — TextInputWithLLMFlow → `action_cancelled(stopped_coke)`.
-8. **Sub-cards render** (`render/sub_period.py`, `render/sub_coke.py`) — minimal (name + status + dynamic hint + buttons + `[◀ Назад]`). `HintTable`s in `templates/period_templates.py`.
-9. **Main card Режим 1 displays real state** — строка трека А changes between empty / waiting / active coke / closed records.
-10. **Tests** — scenario "waiting → coke start → day 21 → finished" + "waiting → cancel with reason" + "coke → stopped with reason" + "перенести". Property tests for `compute_track_a` (hypothesis over event sequences). Render tests for sub-cards + main-card state lines.
-11. **Update specs and rules (MANDATORY)**
-   - **docs/potential/period-flow.md**: verify ALL flows (waiting + coke + cancel + перенести + перестала пить) match implementation exactly. Update text/buttons/icons if discrepancy. Consider merge with `main-card.md` Track A states section if overlap too large — pick clearer structure.
-   - **docs/potential/main-card.md**: verify "Все состояния трека А" table + Track A row rendering.
-   - **docs/potential/db-schema.md**: verify payloads for `action_scheduled(kind=period_waiting|coke_course)` + `action_completed(period_started|coke_course_finished)` + `action_cancelled(period_cancelled|stopped_coke)`.
-   - **docs/potential/architecture.md**: mark S4 DONE in §17.
-   - **.claude/rules/project-structure.md**: add Track A handlers + templates files.
+#### Phase S4: Track A — period + coke cycle — DONE (2026-04-22)
+Completed. See `docs/plans/2026-04-22-phase-s4-track-a-period-coke.md` and `PROGRESS.md`.
 
 #### Phase S5: Track B — analyses + treatment + retake
 **Context:** Second track with doctor verdicts (ok / treatment / rejected). Treatment cycle (text input + end date) + retake uses same flows recursively. Режим 3 "Не подходит" on main card after doctor rejection.

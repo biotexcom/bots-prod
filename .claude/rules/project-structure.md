@@ -340,24 +340,40 @@ potential/                       # Potential pipeline — "⭐ Потенциа�
     list_service.py              # REQUEST: ListPageService → ListPageFetcher (Phase S2)
     card_service.py              # REQUEST: TraineeCardService → CardFetcher (Phase S2)
     llm_normalizer.py            # APP: LLMNormalizerProvider → AnyOf[LLMNormalizer, GeminiLLMNormalizer] (Phase S3)
+    period_service.py            # APP: PeriodServiceProvider → AnyOf[PeriodService + 6 narrow protocols] (Phase S4)
+  services/
+    period_service.py            # PeriodService (6 methods: save_waiting_period, start_coke_from_waiting, reschedule_waiting, cancel_waiting_period, finish_coke, stop_coke) (Phase S4)
   features/
     __init__.py                  # auto_discover() → [potential_pipeline]
     potential_pipeline/
       __init__.py                # setup() → Router (no TopicFilter yet — wiring deferred)
-      callbacks.py               # 5 narrow CallbackData classes (Phase S2): PotListPage/Open, PotFilter, PotCard, PotFlow + StrEnums
+      callbacks.py               # 5 narrow CallbackData classes (Phase S2) + PeriodSub + PeriodSubAction (Phase S4)
       states.py                  # CardSG.viewing FSM state (Phase S2)
       handlers/
         start.py                 # /start — empty-list OR real-list render depending on has_pipeline
         list.py                  # PotListPage + PotListOpen handlers (module-level helpers + router wiring)
-        card.py                  # PotCard (BACK_TO_LIST + 7 popup stubs) + PotFilter stub
+        card.py                  # PotCard (BACK_TO_LIST + PERIOD delegates to Track A dispatcher + 6 popup stubs) + PotFilter stub (Phase S4 modifies)
+        track_a/                 # Phase S4 — Track A (period + coke) handlers
+          dispatcher.py          # handle_period_entry: EMPTY/CLOSED → enter_period_picker, WAITING → sub_period, COKE → sub_coke
+          period_waiting_picker.py  # DatePicker for expected_date; enter_period_picker + build_router
+          coke_start_picker.py   # DatePicker entered on PeriodSub.WAITING_START_COKE → complete_and_schedule
+          period_reschedule_picker.py  # DatePicker entered on PeriodSub.WAITING_RESCHEDULE → action_extended
+          period_cancel_flow.py  # TextInputWithLLMFlow on PeriodSub.WAITING_CANCEL → action_cancelled(period_cancelled)
+          coke_stop_flow.py      # TextInputWithLLMFlow on PeriodSub.COKE_STOP → action_cancelled(stopped_coke)
+          sub_card_buttons.py    # WAITING_BACK / COKE_BACK / COKE_FINISH (@inject + FromDishka)
+          assembly.py            # wire_track_a(dp, container) — called from main.py lifespan
       render/
         empty_list.py            # render_empty_list(bot, tid, thread_id, session) — S1b placeholder
         list_view.py             # build_list_text/keyboard + fire_and_forget_list_render (Phase S2)
-        main_card.py             # build_main_card_text/keyboard + fire_and_forget_card_render (Phase S2)
-        formatting.py            # format_candidate_state_lines + format_card_header (Phase S2)
+        main_card.py             # build_main_card_text/keyboard + fire_and_forget_card_render (Phase S2; S4 wires Track A line)
+        formatting.py            # format_candidate_state_lines + format_card_header (Phase S2; S4 wires Track A line)
+        track_a_line.py          # build_track_a_line(state) — 8 states bilingual (Phase S4)
+        sub_period.py            # "Ждём месячные" sub-card render + fire_and_forget (Phase S4)
+        sub_coke.py              # "Пьёт коки" sub-card render + fire_and_forget (Phase S4)
       templates/
         list.py                  # ListTemplates (+ EmptyListTemplates alias) — bilingual ru/uz
         main_card.py             # MainCardTemplates — 8 button labels, 3 mode banners, 2 popups (Phase S2)
+        period_templates.py      # PeriodMainLineTemplates + PeriodWaitingTemplates + CokeActiveTemplates + PeriodCancelTemplates + CokeStopTemplates + WAITING_HINTS_RU/UZ + COKE_HINTS_RU/UZ (Phase S4)
 call_bot/services/call_topic_service.py  # CallTopicService — implements CallTopicEnsurer, thread_id in RedisTraineeSession
 call_bot/providers/call_topic_service.py # CallTopicServiceProvider (REQUEST)
 db/migrations/potential/001_init.sql     # candidate_events table + contacts.pipeline_added_at + indexes + backfill

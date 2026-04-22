@@ -1,4 +1,96 @@
 
+## Phase S4: Track A — Period + Coke Cycle (2026-04-22)
+**Date:** 2026-04-22
+**Goal:** Trainees run the full Track A cycle (`⏳ Месячные → 💊 Коки → ✅ Готово / ❌ Отмена / ❌ Перестала пить / 📅 Перенести`) end-to-end. Main card renders all 8 spec states; two sub-cards (`Ждём месячные`, `Пьёт коки`) wire 5 buttons each. Three `DatePickerFlow` instances + two `TextInputWithLLMFlow` instances bolt to S3 constructors via thin per-flow configs.
+**Plan:** `docs/plans/2026-04-22-phase-s4-track-a-period-coke.md` (18 tasks + 10 pre-mortem guard-rails PM-S4-1..10)
+### Created files
+| File | Purpose |
+|------|---------|
+| `potential/services/period_service.py` | `PeriodService` -- 6-method orchestrator: `save_waiting_period`, `start_coke_from_waiting` (transactional `complete_and_schedule`), `reschedule_waiting`, `cancel_waiting_period`, `finish_coke`, `stop_coke`. Takes `EventWriter` + `EventBulkWriter` Protocols; `__slots__` on service and all models |
+| `potential/providers/period_service.py` | `PeriodServiceProvider` -- REQUEST scope, `AnyOf[PeriodService, PeriodWaitingSaver, CokeStartTransition, PeriodReschedule, PeriodCanceller, CokeFinisher, CokeStopper]` -- 6 narrow ISP Protocols |
+| `potential/features/potential_pipeline/render/track_a_line.py` | Pure formatter `build_track_a_line(state)` for 8 main-card states (EMPTY/WAITING_PERIOD in-time/overdue/COKE_ACTIVE day N/last/overdue/CLOSED_SUCCESS full-partial/CLOSED_NEGATIVE stopped-cancelled). Bilingual via `_t(ru, uz)` |
+| `potential/features/potential_pipeline/render/sub_period.py` | "Ждём месячные" sub-card: text (header + dynamic hint) + keyboard (4 buttons) + fire-and-forget + `_pending_sub_period_renders` set |
+| `potential/features/potential_pipeline/render/sub_coke.py` | "Пьёт коки" sub-card: text + keyboard (3 buttons) + fire-and-forget |
+| `potential/features/potential_pipeline/templates/period_templates.py` | `PeriodMainLineTemplates` + `PeriodWaitingTemplates` + `CokeActiveTemplates` + `PeriodCancelTemplates` + `CokeStopTemplates` + `WAITING_HINTS_RU/UZ` (5 rules) + `COKE_HINTS_RU/UZ` (3 rules). All bilingual |
+| `potential/features/potential_pipeline/handlers/track_a/dispatcher.py` | `handle_period_entry` -- dispatches `PotCard.PERIOD` by `track_a.kind` (empty/closed → enter_period_picker, waiting → render_sub_period, coke → render_sub_coke) |
+| `potential/features/potential_pipeline/handlers/track_a/period_waiting_picker.py` | `enter_period_picker(callback, state, contact_id)` + `build_router(saver, card_fetcher)` -- DatePicker for `expected_date` on empty/closed track A |
+| `potential/features/potential_pipeline/handlers/track_a/coke_start_picker.py` | DatePicker on `PeriodSub.WAITING_START_COKE` → `complete_and_schedule` 2-event transaction |
+| `potential/features/potential_pipeline/handlers/track_a/period_reschedule_picker.py` | DatePicker on `PeriodSub.WAITING_RESCHEDULE` → `action_extended` event |
+| `potential/features/potential_pipeline/handlers/track_a/period_cancel_flow.py` | TextInputWithLLMFlow on `PeriodSub.WAITING_CANCEL` → `action_cancelled(period_cancelled)` with bilingual reason |
+| `potential/features/potential_pipeline/handlers/track_a/coke_stop_flow.py` | TextInputWithLLMFlow on `PeriodSub.COKE_STOP` → `action_cancelled(stopped_coke)` with bilingual reason |
+| `potential/features/potential_pipeline/handlers/track_a/sub_card_buttons.py` | `WAITING_BACK` / `COKE_BACK` (re-render main card) + `COKE_FINISH` (action_completed + re-render). Uses `@inject` + `FromDishka` directly |
+| `potential/features/potential_pipeline/handlers/track_a/assembly.py` | `wire_track_a(dp, container)` -- registers all Track A sub-routers in lifespan after Dishka setup |
+| `tests/potential/models/test_track_state.py` | PeriodTrackState frozen-dc invariants + default-empty + extended-field coverage |
+| `tests/potential/services/test_period_service.py` | 7 unit tests per method, exact payload dict asserts, PM-S4-10 TZ-consistency test |
+| `tests/potential/scenarios/test_track_a_full_cycle.py` | 4 E2E scenarios via real `PeriodService` + `test_pool`: full cycle / cancel waiting / stop coke / reschedule |
+| `tests/libs/flows/test_date_picker_entity_id.py` | PM-S4-1 regression: `OnSelected` + `cancel_to` both receive `entity_id` |
+| `tests/potential/features/potential_pipeline/handlers/track_a/test_dispatcher.py` | Parametrized over 5 `track_a.kind` values → correct dispatch target |
+| `tests/potential/features/potential_pipeline/test_track_a_line.py` | All 8 states RU + 2 UZ assertions |
+| `tests/potential/features/potential_pipeline/test_templates_period.py` | UZ-branch tests per `templates.md §11` for all 5 template classes |
+| `tests/potential/features/potential_pipeline/test_sub_period_render.py` + `test_sub_coke_render.py` | Text + keyboard + UZ branch per sub-card |
+| `tests/potential/features/potential_pipeline/test_callbacks_period.py` | `PeriodSub` 64-byte limit + pack/unpack roundtrip |
+| `tests/potential/features/potential_pipeline/handlers/track_a/test_*.py` | Per-flow closure tests for on_save / on_selected / cancel_to |
+### Modified files
+| File | What changed |
+|------|-------------|
+| `potential/models/enums.py` | Drop `TrackStateKind.COKE_CLOSED`; populate `ReasonCode` with 4 Track A codes (PERIOD_STARTED, COKE_COURSE_FINISHED, PERIOD_CANCELLED, STOPPED_COKE) |
+| `potential/models/track_state.py` | `PeriodTrackState` expanded to 13 fields: kind/expected/overdue_days/extension_count/waiting_event_id/coke_start/coke_day/coke_event_id/closed_at/closed_reason_code/coke_total_days/closed_reason_ru/closed_reason_uz |
+| `potential/services/track_state/period.py` | Full event-fold implementation (replaces S2 EMPTY stub). Uses `copy.replace()` for post-fold `overdue_days`/`coke_day` update; `Final[frozenset]` module constants for membership; chain-aware ACTION_EXTENDED via `waiting_chain_ids: set[int]` |
+| `potential/services/protocols.py` | Add 6 Track A Protocols: PeriodWaitingSaver / CokeStartTransition / PeriodReschedule / PeriodCanceller / CokeFinisher / CokeStopper (all `@runtime_checkable`) |
+| `potential/features/potential_pipeline/callbacks.py` | Add `PeriodSubAction` StrEnum (7 members) + `PeriodSub(CallbackData, prefix="psub")` (worst-case 22 bytes) |
+| `potential/features/potential_pipeline/render/main_card.py` | `_build_mode_body` calls `build_track_a_line(card.track_a)` instead of `MainCardTemplates.track_a_empty()` placeholder |
+| `potential/features/potential_pipeline/render/formatting.py` | `format_candidate_state_lines` renders Track A line when `track_a.kind != EMPTY` |
+| `potential/features/potential_pipeline/handlers/card.py` | Remove PERIOD from `_DISABLED_ACTIONS`; add PERIOD branch delegating to `handle_period_entry`; add `card_fetcher: CardFetcher` DI |
+| `libs/flows/date_picker.py` | `OnSelected = Callable[[Bot, int, int, int, int, date], Awaitable[None]]` (added `entity_id` as 4th arg) + `CancelTo = Callable[[Bot, int, int, int, int], Awaitable[None]]` (added `entity_id`). `_on_calendar_step` reads entity_id before `state.clear()`. `_on_cancel` uses `state.set_state(None)` instead of `state.clear()` (PM-S4-3 preserves FSM data) |
+| `libs/flows/text_input_llm.py` | `cancel_to` signature extended with `entity_id` arg. `_on_cancel` uses `state.set_state(None)` (PM-S4-3) |
+| `main.py` | Lifespan calls `wire_track_a(dp, container)` after `setup_dishka_aiogram` to register Track A flow routers |
+| `tests/potential/conftest.py` | `PotentialMockHolder.period_service: AsyncMock(spec=PeriodService)` + provide `AnyOf[PeriodService, ...6 protocols]` at REQUEST scope |
+| `tests/potential/repositories/test_candidate_events_repo.py` | PM-S4-9 regression: `test_get_for_contact_returns_chronological_order` |
+| `tests/potential/features/potential_pipeline/test_card_handler.py` | Remove PERIOD from disabled-action parametrize; add `card_fetcher=AsyncMock()` to all `handle_pot_card_action` calls |
+| `tests/libs/flows/test_date_picker.py` + `test_text_input_llm.py` | Updated signatures for `on_selected(entity_id)` + `cancel_to(entity_id)` + cancel preserves FSM data assertion |
+| `docs/potential/architecture.md` | §17 marks S4 DONE with implementation summary |
+| `.claude/rules/development-plan.md` | Phase S4 marked DONE; description moved to completed reference |
+| `.claude/rules/project-structure.md` | Added Track A handlers + templates + period_service files to the tree |
+| `.claude/rules/dependency-injection.md` | New §22 PeriodServiceProvider documentation |
+| `.claude/rules/handlers.md` | New §34-36: Track A handler patterns, flow wiring, cancel_to FSM-preserve |
+### How It Works
+1. **Event sourcing pipeline.** Every Track A trainee action appends to `candidate_events`. `compute_track_a(events, *, now)` folds events in `(created_at, id)` order into a `PeriodTrackState`. Pure function, deterministic, tested via Hypothesis (determinism, kind-in-valid-subset, non-negative counters, presence invariant).
+2. **Main card Режим 1 renders Track A line.** S4 replaces the S2 EMPTY placeholder with `build_track_a_line(card.track_a)` — 8 distinct strings across RU+UZ covering every main-card.md spec state.
+3. **PERIOD click routing.** `PotCard.PERIOD` is delegated INSIDE S2's `handle_pot_card_action` (not a sibling router — aiogram "first match wins" rule). `handle_period_entry` fetches the card, branches on `track_a.kind`: EMPTY/CLOSED_* → `enter_period_picker` opens calendar; WAITING_PERIOD → render sub-period; COKE_ACTIVE → render sub-coke.
+4. **Sub-cards.** `sub_period.py` and `sub_coke.py` are independent render modules mirroring `main_card.py` (text builder + keyboard builder + async render + fire-and-forget with `_pending` set + `add_done_callback`). `HintTable`s drive dynamic hints (`💡 Осталось N дней` / `⏰ Сегодня ожидаем` / `⚠️ Задерживается на N дней` / etc).
+5. **Flow routers.** Each of 5 Track A flows (coke_start, period_reschedule, period_cancel, coke_stop, period_waiting) is built via `build_router(...)` that wraps `libs/flows/` S3 constructors with on_selected / on_save / cancel_to closures. On save, `PeriodService.<method>` is called with primitives; re-fetch card and `fire_and_forget_card_render` with new state.
+6. **Sub-card single-event handlers** (`WAITING_BACK`, `COKE_BACK`, `COKE_FINISH`) use `@inject` + `FromDishka` directly — lightweight, no flow constructor needed.
+7. **Lifespan wiring.** `wire_track_a(dp, container)` resolves APP-ish singletons (bot, llm, period_service, card_fetcher) once at startup via `async with container() as request: service = await request.get(...)`. Instances survive past request scope because they're stateless pool-wrappers.
+### Key Decisions
+- **`copy.replace()` for post-fold state updates** (Python 3.13+) — cleaner than full `PeriodTrackState(...)` reconstruction for the `overdue_days` / `coke_day` post-fill step.
+- **`Final[frozenset]` module constants** for membership-check hot paths (`_TRACK_A_SCHEDULED_KINDS`, `_TRACK_A_REASON_CODES`, `_DD_MM_YYYY`).
+- **6 narrow ISP Protocols on `PeriodService`** despite the skill's "functions for single-method" rule — project convention (`.claude/rules/architecture.md §11`) mandates per-use-case Protocols; consistency wins.
+- **`state.set_state(None)` instead of `state.clear()` on cancel paths** (PM-S4-3) — preserves FSM data so consumer's cancel_to can re-render a sub-card that reads `contact_id` from FSM. PM-S3-4 (clear BEFORE on_save) is unchanged — only cancel paths preserve.
+- **`entity_id` added to `OnSelected` + `cancel_to` signatures** (PM-S4-1) — S4 is first real `DatePickerFlow` consumer; extend contract once now.
+- **PERIOD dispatched INSIDE S2's `handle_pot_card_action`** — a sibling router on `PotCard.filter(F.action == PERIOD)` would be consumed by S2's broader filter first (aiogram "first match wins"). Cleaner to delegate inline.
+- **`wire_track_a` in lifespan** (not in `setup()`) — trade-off documented: call_bot uses per-request `@inject` which is cleaner, but libs/flows' closure-based `on_save` can't use `@inject` without S3 contract refactor. Deferred to S5/S6.
+- **No new migrations** — S1b `candidate_events` + `contacts.pipeline_added_at` + indexes already cover every Track A access path.
+### Observability
+- `period_waiting_saved` / `coke_started_from_waiting` / `period_waiting_rescheduled` / `period_waiting_cancelled` / `coke_finished` / `coke_stopped` at INFO (with `contact_id`, `telegram_id`, `event_id`).
+- `track_a_dispatch_picker` / `track_a_dispatch_sub_period` / `track_a_dispatch_sub_coke` at INFO (with `from_kind`).
+- `track_a_dispatch_no_contact_id` / `track_a_dispatch_unknown_kind` / `coke_start_no_active_waiting` / `reschedule_no_active_waiting` / `period_cancel_no_active_waiting` / `coke_stop_no_active_coke` / `finish_coke_no_active_coke` at WARNING.
+- `background_sub_period_render_failed` / `background_sub_coke_render_failed` at ERROR via `_on_done` callback with `exc_info=task.exception()`.
+- `period_waiting_picker_entered` at INFO.
+- `track_a_routers_wired` at INFO (startup).
+### Pre-mortem hardening (PM-S4-1..10)
+- **PM-S4-1**: `OnSelected` + `cancel_to` take `entity_id` — without it, reading contact_id from FSM post-clear fails.
+- **PM-S4-2**: sub-card cancel restores `CardSG.viewing` (auto-handled by `state.set_state(None)` preserving data).
+- **PM-S4-3**: cancel paths use `state.set_state(None)` not `state.clear()` — preserves FSM data.
+- **PM-S4-4**: `bot` injected via factory closure into TextInputWithLLM `on_save` (via `_make_on_save_with_bot(bot=..., ...)`).
+- **PM-S4-5**: `ForeignKeyViolationError` on archived-contact race — accepted; `TelegramErrorMiddleware` logs, no user-visible error.
+- **PM-S4-6**: `ContactNotFoundError` on card-fetch race — accepted; middleware logs.
+- **PM-S4-7**: `complete_and_schedule` ordering semantic — existing integration test `test_complete_and_schedule_is_atomic` asserts `[completed, scheduled]` order.
+- **PM-S4-8**: scattered JSONB payload keys — unit tests assert EXACT dict equality; future `TypedDict` family deferred.
+- **PM-S4-9**: `get_for_contact` chronological order — added `test_get_for_contact_returns_chronological_order` regression test.
+- **PM-S4-10**: date math TZ consistency — service docstring + unit test patching `business_today` prove service blindly iso-formats arg-provided date (TZ contract is upstream).
+### Test Results
+1699+ tests pass (vs 1596 S3 baseline, +103 new). Known S3 flake (`test_backfill_creates_added_to_pipeline_for_existing_hot`, xdist DB-sharing race) still intermittent; passes in isolation. Track A test breakdown: 19 compute_track_a (15 scenario + 4 Hypothesis), 7 PeriodService, 13 track_a_line, 10 period_templates, 6 sub_period_render, 7 sub_coke_render, 3 callbacks, 6 dispatcher, 4 period_waiting_picker, 4 coke_start_picker, 4 period_reschedule_picker, 4 period_cancel_flow, 4 coke_stop_flow, 5 sub_card_buttons, 4 scenarios E2E, 2 date_picker entity_id regression.
+
 ## Phase S3: LLM Infrastructure + 3 FSM Flow Constructors (2026-04-21)
 **Date:** 2026-04-21
 **Goal:** Ship reusable FSM flow-constructors (`TextInputWithLLMFlow`, `DatePickerFlow`, `PreconfirmTextInputFlow`) and the `LLMNormalizer` Gemini Flash-Lite client. No user-visible UI changes — S4–S6 consume these. Flow state persisted in `RedisStorage` so a bot restart mid-flow continues from the exact same step.
