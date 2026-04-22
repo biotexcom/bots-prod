@@ -20,7 +20,6 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import (
     CallbackQuery,
     InlineKeyboardButton,
-    Message,
 )
 from aiogram_calendar import SimpleCalendar
 
@@ -60,7 +59,7 @@ async def enter_period_picker(
     """
     assert callback.from_user is not None
     assert callback.bot is not None
-    assert isinstance(callback.message, Message)
+    assert callback.message is not None
 
     lang = _lang_var.get()
     locale_name = "ru_RU" if lang == "ru" else "uz_UZ"
@@ -82,9 +81,11 @@ async def enter_period_picker(
             ),
         ],
     )
+    # MaybeInaccessibleMessage doesn't carry message_thread_id; fall back to 0.
+    thread_id = getattr(callback.message, "message_thread_id", None) or 0
     await state.update_data(
         contact_id=contact_id,
-        entry_thread_id=callback.message.message_thread_id or 0,
+        entry_thread_id=thread_id,
         entry_msg_id=callback.message.message_id,
     )
     await state.set_state(PeriodWaitingPickerSG.waiting_date)
