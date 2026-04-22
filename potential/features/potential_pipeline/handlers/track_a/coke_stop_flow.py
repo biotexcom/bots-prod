@@ -1,0 +1,144 @@
+"""TextInputWithLLMFlow for [❌ Перестала пить] from sub-coke (stopped_coke)."""
+
+from __future__ import annotations
+
+import structlog
+from aiogram import Bot, F, Router
+from aiogram.fsm.state import State, StatesGroup
+
+from libs.flows.text_input_llm import (
+    SaveContext,
+    TextInputLLMConfig,
+    create_text_input_llm_router,
+)
+from potential.features.potential_pipeline.callbacks import (
+    PeriodSub,
+    PeriodSubAction,
+)
+from potential.features.potential_pipeline.render.main_card import (
+    fire_and_forget_card_render,
+)
+from potential.features.potential_pipeline.render.sub_coke import (
+    fire_and_forget_sub_coke_render,
+)
+from potential.features.potential_pipeline.templates.period_templates import (
+    CokeStopTemplates,
+)
+from potential.services.protocols import (
+    CardFetcher,
+    CokeStopper,
+    LLMNormalizer,
+)
+
+logger = structlog.get_logger(__name__)
+
+
+class CokeStopSG(StatesGroup):
+    waiting_input = State()
+    waiting_confirm = State()
+    waiting_manual = State()
+    waiting_manual_confirm = State()
+
+
+async def _prompt(telegram_id: int, entity_id: int, lang: str) -> str:
+    _ = telegram_id, entity_id, lang
+    return CokeStopTemplates.prompt()
+
+
+async def _confirm(
+    telegram_id: int, entity_id: int, lang: str, *,
+    original: str, normalized: str,
+) -> str:
+    _ = telegram_id, entity_id, lang
+    return CokeStopTemplates.confirm(original=original, normalized=normalized)
+
+
+async def _manual(telegram_id: int, entity_id: int, lang: str) -> str:
+    _ = telegram_id, entity_id, lang
+    return CokeStopTemplates.manual_prompt()
+
+
+async def _llm_failed(
+    telegram_id: int, entity_id: int, lang: str, *,
+    original: str, normalized: str,
+) -> str:
+    _ = telegram_id, entity_id, lang, normalized
+    return CokeStopTemplates.llm_failed(original=original)
+
+
+def _make_on_save_with_bot(
+    *, bot: Bot, stopper: CokeStopper, card_fetcher: CardFetcher,
+):
+    async def on_save(ctx: SaveContext) -> None:
+        card = await card_fetcher.fetch_card(
+            contact_id=ctx.entity_id, telegram_id=ctx.telegram_id,
+        )
+        prev = card.track_a.coke_event_id
+        if prev is None:
+            logger.warning(
+                "coke_stop_no_active_coke",
+                telegram_id=ctx.telegram_id, contact_id=ctx.entity_id,
+            )
+            return
+        await stopper.stop_coke(
+            contact_id=ctx.entity_id,
+            telegram_id=ctx.telegram_id,
+            previous_event_id=prev,
+            reason_ru=ctx.reason_ru,
+            reason_uz=ctx.reason_uz,
+            original_lang=ctx.original_lang,
+            normalized_by_llm=ctx.normalized_by_llm,
+        )
+        card2 = await card_fetcher.fetch_card(
+            contact_id=ctx.entity_id, telegram_id=ctx.telegram_id,
+        )
+        fire_and_forget_card_render(
+            bot, ctx.telegram_id, card2, msg_id=ctx.entry_msg_id,
+        )
+
+    return on_save
+
+
+def _make_cancel_to(*, card_fetcher: CardFetcher):
+    async def cancel_to(
+        bot: Bot,
+        telegram_id: int,
+        thread_id: int,
+        entity_id: int,
+        msg_id: int,
+    ) -> None:
+        _ = thread_id
+        card = await card_fetcher.fetch_card(
+            contact_id=entity_id, telegram_id=telegram_id,
+        )
+        fire_and_forget_sub_coke_render(
+            bot, telegram_id,
+            contact=card.contact, state=card.track_a, msg_id=msg_id,
+        )
+
+    return cancel_to
+
+
+def build_router(
+    *,
+    bot: Bot,
+    stopper: CokeStopper,
+    card_fetcher: CardFetcher,
+    llm: LLMNormalizer,
+) -> Router:
+    config = TextInputLLMConfig(
+        states=CokeStopSG,
+        entry_filter=PeriodSub.filter(F.action == PeriodSubAction.COKE_STOP),
+        prompt_text=_prompt,
+        confirm_text=_confirm,
+        manual_prompt_text=_manual,
+        llm_failed_text=_llm_failed,
+        on_save=_make_on_save_with_bot(
+            bot=bot, stopper=stopper, card_fetcher=card_fetcher,
+        ),
+        cancel_to=_make_cancel_to(card_fetcher=card_fetcher),
+        btn_save_label=CokeStopTemplates.btn_save(),
+        btn_edit_label=CokeStopTemplates.btn_edit(),
+        btn_cancel_label=CokeStopTemplates.btn_cancel(),
+    )
+    return create_text_input_llm_router(config, llm=llm)
