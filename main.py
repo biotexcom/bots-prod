@@ -22,7 +22,6 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from call_bot.api.routes import router as unitalk_router
-from call_bot.api.routes.call_events import router as call_events_router
 from call_bot.api.routes.webapp import router as webapp_router
 from call_bot.api.routes.webapp.page import router as webapp_page_router
 from call_bot.features import auto_discover as discover_call_features
@@ -206,7 +205,6 @@ def create_app() -> FastAPI:
     app.include_router(health.router)
     app.include_router(telegram_router)
     app.include_router(unitalk_router)
-    app.include_router(call_events_router)
     app.include_router(webapp_router)
     app.include_router(webapp_page_router)
     app.mount("/webapp", StaticFiles(directory="webapp", html=True), name="webapp")

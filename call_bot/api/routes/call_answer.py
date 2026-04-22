@@ -7,10 +7,8 @@ import asyncio
 import structlog
 from aiogram import Bot
 from fastapi import Response
-from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
-from call_bot.api.routes.call_events import publish_call_event
 from call_bot.api.routes.webhook_utils import parse_meta
 from call_bot.errors import ContactNotFoundError
 from call_bot.features.trainee.render_card import render_card
@@ -30,7 +28,6 @@ async def handle_call_answer(
     card_fetcher: CardDataFetcher,
     bot: Bot,
     settings: Settings,
-    redis: Redis,
 ) -> Response:
     """Process CALL_ANSWER event: set answered flag, render card with edit button."""
     if not payload.call.meta:
@@ -59,13 +56,6 @@ async def handle_call_answer(
             contact_id=contact_id,
         )
         return Response(status_code=500)
-
-    await publish_call_event(
-        redis,
-        event="CALL_ANSWER",
-        contact_id=contact_id,
-        telegram_id=telegram_id,
-    )
 
     # Re-render card with edit button (best-effort, with timeout)
     try:

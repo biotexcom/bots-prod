@@ -7,10 +7,8 @@ import redis.exceptions
 from aiogram import Bot
 from dishka import Provider, Scope, make_async_container, provide
 from dishka.integrations.fastapi import setup_dishka
-from fakeredis.aioredis import FakeRedis
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from redis.asyncio import Redis
 
 from call_bot.api import routes as unitalk_routes
 from call_bot.models.call_state import ContactState
@@ -48,8 +46,6 @@ def _make_settings() -> Settings:
         database_url="postgresql://localhost/test",
         debug=True,
         call=CallBotConfig(
-            topic_group_id=-100,
-            error_topic_id=1,
             unitalk_webhook_secret=SECRET,
         ),
     )
@@ -94,10 +90,6 @@ class _MockProvider(Provider):
     @provide
     def call_marker(self) -> ContactCallMarker:
         return self._call_marker  # type: ignore[return-value]
-
-    @provide(scope=Scope.APP)
-    def redis(self) -> Redis:
-        return FakeRedis(decode_responses=True)  # type: ignore[return-value]
 
 
 def _make_app(
@@ -698,7 +690,7 @@ class TestLifecycleEvents:
         }
         app = _make_app()
         with TestClient(app, raise_server_exceptions=False) as client:
-            with patch("call_bot.api.routes.call_new.logger") as mock_logger:
+            with patch("call_bot.api.routes.logger") as mock_logger:
                 client.post(
                     "/webhook/unitalk",
                     json=payload,

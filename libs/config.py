@@ -29,9 +29,6 @@ class CallBotConfig(BaseModel):
     # Mini App URL (webapp served by FastAPI StaticFiles)
     webapp_url: str = ""
 
-    # SSE secret for call event streaming (recorder clients) — deleted in sub-phase C
-    sse_secret: str = ""
-
 
 class VisaBotConfig(BaseModel):
     """Visa-bot domain settings (env prefix: VISA__)."""

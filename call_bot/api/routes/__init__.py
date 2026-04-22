@@ -6,11 +6,9 @@ import structlog
 from aiogram import Bot
 from dishka.integrations.fastapi import DishkaRoute, FromDishka
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from redis.asyncio import Redis
 
 from call_bot.api.routes.call_answer import handle_call_answer
 from call_bot.api.routes.call_end import handle_call_end
-from call_bot.api.routes.call_new import handle_call_new
 from call_bot.models.unitalk import CallEndPayload
 from call_bot.repositories.protocols import ContactCallMarker
 from call_bot.repositories.redis_call_state import RedisCallState
@@ -38,7 +36,6 @@ async def handle_webhook(
     bot: FromDishka[Bot],
     call_marker: FromDishka[ContactCallMarker],
     settings: FromDishka[Settings],
-    redis: FromDishka[Redis],
 ) -> Response:
     """Dispatch Unitalk webhook by event type."""
     logger.info("webhook_received", webhook_event=payload.event)
@@ -50,7 +47,6 @@ async def handle_webhook(
             card_fetcher=card_fetcher,
             bot=bot,
             settings=settings,
-            redis=redis,
         )
 
     if payload.event == "CALL_END":
@@ -61,13 +57,9 @@ async def handle_webhook(
             bot=bot,
             call_marker=call_marker,
             settings=settings,
-            redis=redis,
         )
 
-    if payload.event == "CALL_NEW":
-        return await handle_call_new(payload, redis=redis)
-
-    # Other lifecycle events (CALL_TRANSFER, etc.)
+    # Log-only events (CALL_NEW, CALL_START, CALL_TRANSFER, etc.)
     logger.info(
         "webhook_lifecycle",
         webhook_event=payload.event,
