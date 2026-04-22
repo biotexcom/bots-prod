@@ -39,8 +39,6 @@ from libs.providers import get_libs_providers
 from libs.templates.bot_description import BotDescriptionTemplates as t
 from potential.features import auto_discover as discover_potential_features
 from potential.providers import get_all_providers as get_potential_providers
-from visa_bot.features import auto_discover as discover_visa_features
-from visa_bot.providers import get_all_providers as get_visa_providers
 
 logger = structlog.get_logger(__name__)
 
@@ -113,15 +111,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         # discovery is deliberate: parallel TaskGroup shaves <50 ms off startup
         # but trades deterministic failure diagnostics (S4b skill.6 review).
         call_routers = await discover_call_features(container)
-        visa_routers = await discover_visa_features(container)
         potential_routers = await discover_potential_features(container)
         logger.info(
             "features_discovered",
             call=len(call_routers),
-            visa=len(visa_routers),
             potential=len(potential_routers),
         )
-        for r in chain(call_routers, visa_routers, potential_routers):
+        for r in chain(call_routers, potential_routers):
             dp.include_router(r)
 
         app.state.dp = dp
@@ -225,7 +221,6 @@ def create_app() -> FastAPI:
     container = make_async_container(
         *get_libs_providers(),
         *get_call_providers(),
-        *get_visa_providers(),
         *get_potential_providers(),
         FastapiProvider(),
     )

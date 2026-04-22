@@ -3,8 +3,7 @@
 Provides:
 - .env.test loading
 - Stamina retry disabling
-- Supabase client fixture
-- Database cleanup fixture
+- Database cleanup fixture (asyncpg Pool)
 - Test data creation helpers
 """
 
@@ -29,9 +28,6 @@ from call_bot.models.contact import Contact  # noqa: E402
 from libs.config import Settings, get_settings  # noqa: E402
 from libs.providers.infra import _init_connection  # noqa: E402
 from libs.models.manager import Manager  # noqa: E402
-
-# Supabase — lazy import inside fixtures (avoids loading SDK for call_bot-only runs)
-# Usage: `from supabase import AsyncClient, acreate_client` inside fixture body
 
 # =============================================================================
 # BASE FIXTURES
@@ -67,14 +63,6 @@ def settings() -> Settings:
     """Load settings from .env.test."""
     get_settings.cache_clear()
     return get_settings()
-
-
-@pytest_asyncio.fixture
-async def supabase(settings: Settings):  # type: ignore[no-untyped-def]
-    """Create async Supabase client for tests (visa_bot only)."""
-    from supabase import acreate_client
-
-    return await acreate_client(settings.supabase_url, settings.supabase_key)
 
 
 # =============================================================================
