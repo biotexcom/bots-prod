@@ -89,7 +89,7 @@ class TestContactAssignmentFields:
         assert contact.last_call_status == "ANSWER"
 
     def test_assigned_at_parses_iso_string(self) -> None:
-        """assigned_at parses ISO datetime strings from Supabase."""
+        """assigned_at parses ISO datetime strings from asyncpg rows."""
         contact = _make_contact(assigned_at="2026-01-15T12:00:00+00:00")
         assert contact.assigned_at == _NOW
 
@@ -120,7 +120,7 @@ class TestContactValidation:
             _make_contact(id="not_an_int")
 
     def test_parses_iso_datetime_string(self) -> None:
-        """Pydantic parses ISO datetime strings from Supabase responses."""
+        """Pydantic parses ISO datetime strings from asyncpg rows."""
         contact = _make_contact(
             created_at="2026-01-15T12:00:00+00:00",
             updated_at="2026-01-15T12:00:00+00:00",

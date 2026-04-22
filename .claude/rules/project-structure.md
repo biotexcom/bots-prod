@@ -18,8 +18,6 @@ libs/
     schedule_delete.py           # fire-and-forget message deletion
     message_tracker.py           # FSMMessageTracker — bulk + named message ID tracking
     telegram_error_handler.py    # TelegramErrorHandler(logging.Handler) + setup — sends ERROR+ to Telegram topic
-    provide_menu.py              # provide_menu(bot, group_id, thread_id, header, keyboard, log_prefix) — shared topic menu
-    clear_handler.py             # create_clear_router(name, callback_cls, action_value, log_event) — shared clear handler
   templates/
     __init__.py
     topic.py                     # TopicTemplates — no_access, use_menu_buttons, cleared (shared between domains)
@@ -30,13 +28,6 @@ libs/
       __init__.py
       health.py                  # GET /health — liveness probe
       telegram.py                # POST /webhook/telegram — validate secret, feed Update to Dispatcher
-  ocr/                           # OCR toolkit — generic for all bots
-    __init__.py
-    errors.py                    # OcrApiError(InfraError), OcrExtractionError(UserError) — imports from libs.errors
-    templates.py                 # OcrTemplates — Russian-only OCR error messages
-    textract_service.py          # TextractService — AWS Textract API → raw text, @stamina.retry
-    gemini_service.py            # GeminiService — generic extract[T: BaseModel](prompt, raw_text, schema) → T, google-genai SDK
-    ocr_pipeline.py              # OcrPipeline — download → preprocess (Pillow) → Textract → raw text
   models/
     __init__.py                    # Re-exports Manager, ManagerRole
     enums.py                       # ManagerRole(StrEnum) — shared roles for all bots

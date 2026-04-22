@@ -9,9 +9,7 @@ Never raise bare `Exception`. Use project-specific hierarchy:
 BaseAppError (libs/errors.py)
 ├── UserError (libs/errors.py) — user mistake → reply → return
 │   ├── WrongPhoneError (call_bot/errors.py)
-│   ├── BatchExhaustedError (call_bot/errors.py)
-│   ├── NoEmailError (call_bot/errors.py)
-│   └── ImportValidationError (call_bot/errors.py)
+│   └── BatchExhaustedError (call_bot/errors.py)
 ├── InfraError (libs/errors.py) — infra down → reply → raise/notify
 │   └── UnitalkError (call_bot/errors.py) → SipNotFoundError, SipNotReadyError
 └── ContactNotFoundError (call_bot/errors.py)
@@ -36,7 +34,7 @@ Every `except` in a handler must follow this matrix:
 - **Card handler infra errors** (SIP_NOT_FOUND, API_DOWN) — `logger.error()` → TelegramErrorHandler sends to Telegram
 ### 4. Retry with backoff for ALL external I/O (CRITICAL)
 Every call that leaves the process MUST have retry. No exceptions. Three categories:
-- **Supabase (repos)** — `@stamina.retry(on=(httpx.ConnectError, httpx.TimeoutException), attempts=3, timeout=10)` on every repo method
+- **asyncpg (call_bot + potential repos)** — no `@stamina.retry` (Pool handles reconnection + short-circuit). Webhook handlers keep explicit `except (asyncpg.PostgresError, asyncpg.InterfaceError)` at HTTP boundary for 500 response
 - **Redis (local Docker)** — no `@stamina.retry` needed (local connection via Docker bridge, redis-py handles reconnection). Webhook handlers keep explicit `try/except (ConnectionError, TimeoutError)` at HTTP boundary for 500 response
 - **External APIs** — `@stamina.retry(on=SpecificError)` on telephony, OCR, etc.
 Specify exact exception types to retry — never retry on all exceptions. Use `@stamina.retry` decorator for methods, `await stamina.retry(func, on=...)` for inline calls

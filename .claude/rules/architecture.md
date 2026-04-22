@@ -11,7 +11,7 @@ For project file map: see `project-structure.md`
 4. **Handlers AND dialog getters are thin** — parse input, call service, format output; zero business logic. Dialog getters return `dict` for widgets, `on_click` calls service and switches window
 5. **Extract service when handler orchestrates 5+ steps** — if handler does: get data → call API → handle error → write state → render — it's business logic. Extract a service. Handler becomes: call service → render. Signs: 6+ DI deps, 40+ lines, multiple try/except blocks, Redis/DB writes mixed with API calls
 6. **One service per aggregate** — cross-aggregate logic goes in a coordinator service, not service-to-service calls
-7. **Repository = data access only** — Supabase queries, no business rules; service never touches `AsyncClient` directly
+7. **Repository = data access only** — asyncpg queries, no business rules; service never touches `asyncpg.Pool` directly
 8. **No Telegram types in services** — pass primitives (`int`, `str`), never `Message` / `CallbackQuery` / `User`
 9. **Render functions take models, not primitives** — `format_card_text(contact: Contact, call_state: ContactState)` not `format_card_text(phone, name, city, age, height, weight, ...)`. Unpacking 10+ fields is error-prone and hard to maintain. The model IS the contract
 10. **Presentation layer = `features/`** — each feature is a subpackage with `setup() -> Router`. Dialogs (aiogram-dialog) and plain handlers both live in `features/`

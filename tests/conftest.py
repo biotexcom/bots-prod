@@ -26,8 +26,8 @@ import stamina  # noqa: E402
 
 from call_bot.models.contact import Contact  # noqa: E402
 from libs.config import Settings, get_settings  # noqa: E402
-from libs.providers.infra import _init_connection  # noqa: E402
 from libs.models.manager import Manager  # noqa: E402
+from libs.providers.infra import _init_connection  # noqa: E402
 
 # =============================================================================
 # BASE FIXTURES

@@ -74,8 +74,6 @@ async def handle_call_answer(
             contact_id=contact_id,
             telegram_id=telegram_id,
         )
-    except* (TimeoutError, RedisError):
-        logger.exception("call_answer_render_failed", telegram_id=telegram_id)
     except* Exception:
         logger.exception("call_answer_render_failed", telegram_id=telegram_id)
 

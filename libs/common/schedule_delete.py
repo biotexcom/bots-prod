@@ -1,7 +1,6 @@
 """Shared schedule_delete — auto-delete messages after a delay.
 
-Used by ContentFilterMiddleware and other access-filter replies.
-Fire-and-forget safe: tasks tracked in _pending set.
+Used by ContentFilterMiddleware. Fire-and-forget safe: tasks tracked in _pending set.
 """
 
 import asyncio

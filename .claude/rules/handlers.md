@@ -3,10 +3,10 @@ Before writing handlers, read the skill:
 - `~/.claude/skills/python-layered-architecture/SKILL.md` and relevant `references/`
 For middleware patterns: see `middleware.md` and `~/.claude/skills/python-layered-architecture/references/middleware-patterns.md`
 ## Feature lifecycle
-Features register `@router.startup()` / `@router.shutdown()` in `setup()` for init/cleanup. Topic: `setup_bot_info` + `provide_menu` startup, delete menu shutdown.
+Features register `@router.startup()` / `@router.shutdown()` in `setup()` for init/cleanup.
 ## CRITICAL
 1. **Handlers are thin** — parse input → call service → send response; zero business logic. If handler has 5+ steps of orchestration (get data → call API → handle error → write state → render) — extract a service. Handler should be: parse → call → render
-2. **Max 5 DI deps per handler** — if a handler needs 6+ `FromDishka[...]` parameters, it has too many responsibilities. Extract a service that encapsulates the logic and inject that service instead. Examples: `on_call`: 2 deps (ContactCaller, CardDataFetcher); `on_refresh`: 2 deps (CallHistoryRefresher, CardDataFetcher); `on_disposition`: 4 deps (DispositionApplier, DispositionReporter, CardDataFetcher, Settings)
+2. **Max 5 DI deps per handler** — if a handler needs 6+ `FromDishka[...]` parameters, it has too many responsibilities. Extract a service that encapsulates the logic and inject that service instead. Examples: `on_call`: 2 deps (ContactCaller, CardDataFetcher); `on_refresh`: 2 deps (CallHistoryRefresher, CardDataFetcher); `on_disposition`: 3 deps (DispositionApplier, CardDataFetcher, Settings)
 3. **No Telegram types in services** — pass primitives (`int`, `str`, `list[int]`), never `Message` / `CallbackQuery` / `User`
 4. **Trainee: callback handlers + render** — `TraineeAction(CallbackData)` for all trainee actions. `render_card()` / `render_batch_list()` → `_edit_message()`. No aiogram-dialog. Primary phone from `data.phones` via `primary_phone()` helper
 5. **Descriptive DI parameter names** — `trainee_session` not `session`, `contact_caller` not `caller`, `history_refresher` not `refresher`. Name must tell what the dependency IS and WHERE it comes from without reading the type annotation

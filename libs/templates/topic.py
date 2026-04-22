@@ -7,7 +7,7 @@ from libs.i18n import _t
 
 @dataclass(frozen=True, slots=True)
 class TopicTemplates:
-    """Texts shared between all topic features (call_bot + visa_bot + potential)."""
+    """Shared topic texts consumed by the potential pipeline (and future topic features)."""
 
     @staticmethod
     def no_access() -> str:

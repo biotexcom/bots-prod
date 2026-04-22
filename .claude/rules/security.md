@@ -4,8 +4,8 @@
 2. **CSV sanitization** — strip leading `=`, `+`, `-`, `@`, `\t`, `\r` from cell values (formula injection); enforce row/size limits on export
 3. **Admin/manager verification** — always verify role via service layer, never trust client-provided role data
 ## HIGH
-4. **Secrets in `.env` only** — Supabase keys, bot token, webhook secrets; never hardcode; `.env` in `.gitignore`
-5. **No SQL string interpolation** — use parameterized queries or Supabase client methods; never f-strings in queries
+4. **Secrets in `.env` only** — bot token, webhook secrets, Gemini API key, Unitalk tokens; never hardcode; `.env` in `.gitignore`
+5. **No SQL string interpolation** — use asyncpg parameterized queries (`$1` positional params); never f-strings in queries
 6. **Rate limiting** — Telegram handler level for user-facing commands; middleware for webhook endpoints
 7. **Webhook signature verification** — validate `X-Webhook-Secret` header before processing any webhook payload
 ## MEDIUM
