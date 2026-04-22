@@ -28,11 +28,18 @@ Implementation plans: `docs/plans/YYYY-MM-DD-<feature-name>.md` — write before
 1. `/lint` — ruff + mypy + PyCharm diagnostics, fix all issues — THEN proceed to (2)
 2. `/test-quality` — hypothesis + manual mutation analysis, verify test quality — THEN proceed to (3)
 3. `/audit` — audit: complexity, dead code, security, typing, error handling — THEN proceed to (4)
-4. `/pr-review-toolkit:review-pr` — multi-agent diff review (bugs, types, tests, simplifications) — THEN proceed to (5)
+4. **Manual diff review in main context, 6 sequential passes, NO subagents** — THEN proceed to (5):
+    1. Code review — style, patterns, project rules compliance (.claude/rules/*.md)
+    2. Code simplifier — duplication, over-abstraction, YAGNI violations
+    3. Silent-failure hunter — swallowed exceptions, inadequate fallbacks
+    4. Type design — new Protocols / dataclasses / Pydantic models
+    5. Comment analyzer — comment accuracy + WHY vs WHAT
+    6. Test coverage — gaps, untested branches, missing edge cases
+    Do NOT invoke `/pr-review-toolkit:review-pr` — that skill spawns subagents (violates "no subagents" rule).
 5. `/commit` — commit the result — THEN proceed to (6)
 6. `/progress` — update PROGRESS.md
 
-Skipping steps is **not allowed**. Changing the order is **not allowed**. Running steps in parallel is **not allowed**.
+Skipping steps is **not allowed**. Changing the order is **not allowed**. Running steps in parallel is **not allowed**. Delegating any step to a subagent is **not allowed**.
 Note: `/test` (full suite) is NOT in the post-work chain — subagents run tests per task during execution. Full suite run manually before merge to main.
 
 ## Periodic optimization (after all development phases complete or before production deploy)

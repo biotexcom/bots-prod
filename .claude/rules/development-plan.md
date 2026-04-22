@@ -57,7 +57,14 @@ Execute each command in the exact numbered order. Wait for the previous command 
 1. `/lint` — ruff + mypy + PyCharm diagnostics, fix all issues — THEN proceed
 2. `/test-quality` — hypothesis + manual mutation analysis — THEN proceed
 3. `/audit` — complexity, dead code, security, typing, error handling — THEN proceed
-4. `/pr-review-toolkit:review-pr` — multi-agent diff review — THEN proceed
+4. **Manual diff review (6 sequential passes in main context, NO subagents):**
+    1. Code review — style, patterns, project rules compliance (.claude/rules/*.md)
+    2. Code simplifier — duplication, over-abstraction, YAGNI violations
+    3. Silent-failure hunter — inadequate error handling, swallowed exceptions, fallback behaviors
+    4. Type design — new Protocols / dataclasses / Pydantic models
+    5. Comment analyzer — comment accuracy + long-term rot, WHY vs WHAT
+    6. Test coverage analyzer — gaps, untested branches, missing edge cases
+    Do each pass on the full `main..HEAD` diff yourself, in the main context. Do NOT invoke `/pr-review-toolkit:review-pr` — that skill spawns subagents which violates rule 3.1.4.
 5. `/commit` — commit the result — THEN proceed
 6. `/progress` — update PROGRESS.md
 ## 4. Pending phases
