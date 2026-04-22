@@ -13,6 +13,9 @@ from potential.features.potential_pipeline.callbacks import CardAction, PotCard
 from potential.features.potential_pipeline.render.formatting import (
     format_card_header,
 )
+from potential.features.potential_pipeline.render.track_a_line import (
+    build_track_a_line,
+)
 from potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
 )
@@ -43,9 +46,9 @@ def _build_mode_body(card: PotentialCardData) -> str:
         at = card.final.at.isoformat() if card.final else ""
         reason = (card.final.reason if card.final else "") or ""
         return MainCardTemplates.mode_not_joined_banner(at_iso=at, reason=reason)
-    # Режим 1 (NORMAL) / Режим 2 (OTHER_ACTIVE -- S4+ replaces with real line).
+    # NORMAL / OTHER_ACTIVE: render Track A line + Track B placeholder (S5 swaps).
     return "\n".join(
-        [MainCardTemplates.track_a_empty(), MainCardTemplates.track_b_empty()],
+        [build_track_a_line(card.track_a), MainCardTemplates.track_b_empty()],
     )
 
 

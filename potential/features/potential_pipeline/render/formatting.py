@@ -5,6 +5,9 @@ from __future__ import annotations
 from call_bot.models.contact import Contact
 from call_bot.models.contact_phone import ContactPhone
 from libs.i18n import _blood_type_display, _city_display, _t
+from potential.features.potential_pipeline.render.track_a_line import (
+    build_track_a_line,
+)
 from potential.models.enums import CardMode, TrackStateKind
 from potential.models.list_page import CandidateRow
 
@@ -12,17 +15,15 @@ from potential.models.list_page import CandidateRow
 def format_candidate_state_lines(row: CandidateRow) -> list[str]:
     """One or two state strings per candidate, per potential-list-ui.md.
 
-    S2 covers:
-        - all tracks empty -> '🆕 Новая карточка'
-        - finalized interim modes -> fixed labels
-        - normal/other-active -> empty-track placeholders until S4-S6 fill them.
+    S4 adds Track A: if track_a has a non-EMPTY state, return its main-card line.
+    S5/S6 will extend with track_b / track_c.
     """
     # Final state short-circuits.
     if row.card_mode == CardMode.REJECTED:
         return [_t(ru="🔴 Не подходит по анализам", uz="🔴 Tahlillar mos emas")]
     if row.card_mode == CardMode.NOT_JOINED:
         return [_t(ru="🏁❌ Не попала в программу", uz="🏁❌ Dasturga tushmagan")]
-    # No events (all empty) -> brand new (S2 approximation).
+    # No events (all empty) -> brand new.
     all_empty = (
         row.track_a.kind == TrackStateKind.EMPTY
         and row.track_b.kind == TrackStateKind.EMPTY
@@ -30,7 +31,10 @@ def format_candidate_state_lines(row: CandidateRow) -> list[str]:
     )
     if all_empty:
         return [_t(ru="🆕 Новая карточка", uz="🆕 Yangi karta")]
-    # S4-S6 replace this block with real per-kind lines.
+    # S4: show Track A line when it's active; otherwise fall back to placeholder
+    # (S5/S6 extend with track_b / track_c).
+    if row.track_a.kind != TrackStateKind.EMPTY:
+        return [build_track_a_line(row.track_a)]
     return [_t(ru="💤 Без задач", uz="💤 Vazifalar yo'q")]
 
 
