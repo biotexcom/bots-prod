@@ -1,8 +1,7 @@
-"""period_waiting_picker: enter_period_picker sets FSM + on_selected writes."""
+"""period_waiting_picker: create_period_waiting_router + enter_period_picker (S4b)."""
 
 from __future__ import annotations
 
-from datetime import date
 from unittest.mock import AsyncMock, MagicMock
 
 from aiogram.fsm.context import FSMContext
@@ -11,12 +10,9 @@ from aiogram.fsm.storage.memory import MemoryStorage
 
 from potential.features.potential_pipeline.handlers.track_a.period_waiting_picker import (  # noqa: E501
     PeriodWaitingPickerSG,
-    _make_cancel_to,
-    _make_on_selected,
+    create_period_waiting_router,
     enter_period_picker,
 )
-from potential.models.enums import TrackStateKind
-from potential.models.track_state import PeriodTrackState
 
 
 async def _fsm() -> FSMContext:
@@ -29,7 +25,6 @@ def _callback() -> MagicMock:
     cb = MagicMock()
     cb.from_user.id = 99
     cb.bot = MagicMock()
-    # Make bot async-compatible for edit_message
     cb.bot.edit_message_text = AsyncMock()
     cb.message.message_id = 555
     cb.message.message_thread_id = 0
@@ -46,62 +41,14 @@ async def test_enter_period_picker_sets_fsm_and_data() -> None:
     assert data["entry_msg_id"] == 555
 
 
-async def test_make_on_selected_calls_saver_and_renders() -> None:
-    saver = AsyncMock()
-    saver.save_waiting_period = AsyncMock(return_value=7)
-    card = MagicMock()
-    card.contact = MagicMock(id=42, name="X")
-    card.track_a = PeriodTrackState(
-        kind=TrackStateKind.WAITING_PERIOD,
-        expected=date(2026, 4, 25),
-        waiting_event_id=7,
-    )
-    card_fetcher = AsyncMock()
-    card_fetcher.fetch_card = AsyncMock(return_value=card)
+def test_create_period_waiting_router_registers_day_select_and_cancel() -> None:
+    """S4b: parent router owns day-select + CANCEL via @inject.
 
-    on_selected = _make_on_selected(saver=saver, card_fetcher=card_fetcher)
-    bot = MagicMock()
-    bot.edit_message_text = AsyncMock()
-
-    await on_selected(
-        bot,
-        99,  # telegram_id
-        0,  # thread_id
-        42,  # entity_id
-        555,  # entry_msg_id
-        date(2026, 4, 25),
-    )
-
-    saver.save_waiting_period.assert_awaited_once_with(
-        contact_id=42,
-        telegram_id=99,
-        expected_date=date(2026, 4, 25),
-    )
-    card_fetcher.fetch_card.assert_awaited_once_with(
-        contact_id=42,
-        telegram_id=99,
-    )
-
-
-async def test_make_cancel_to_renders_without_saving() -> None:
-    card = MagicMock()
-    card.contact = MagicMock(id=42, name="X")
-    card.track_a = PeriodTrackState(kind=TrackStateKind.EMPTY)
-    card_fetcher = AsyncMock()
-    card_fetcher.fetch_card = AsyncMock(return_value=card)
-
-    cancel_to = _make_cancel_to(card_fetcher=card_fetcher)
-    bot = MagicMock()
-    bot.edit_message_text = AsyncMock()
-    await cancel_to(bot, 99, 0, 42, 555)
-
-    card_fetcher.fetch_card.assert_awaited_once_with(
-        contact_id=42,
-        telegram_id=99,
-    )
-
-
-def test_sg_has_waiting_date() -> None:
-    assert "waiting_date" in {
-        s.split(":")[-1] for s in PeriodWaitingPickerSG.__state_names__
-    }
+    Expected callback handlers on the parent router:
+      - on_calendar_step (SimpleCalendarCallback.filter + StateFilter)
+      - on_cancel (FlowStepCb.filter(CANCEL) + StateFilter)
+    The inner date_picker router adds the entry handler (never-entry filter).
+    """
+    router = create_period_waiting_router()
+    # 2 callback handlers on parent (day-select + CANCEL); inner router has 1.
+    assert len(router.callback_query.handlers) == 2

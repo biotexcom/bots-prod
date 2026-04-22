@@ -1,32 +1,30 @@
 """DatePickerFlow instance for "Ждём месячные" -- initial scheduling.
 
-Entry: NOT a CallbackData filter -- the dispatcher (Task 8) explicitly
-calls `enter_period_picker(callback, state, contact_id)` for EMPTY and
-CLOSED_* states (per period-flow.md "Точка входа" §1-§2).
-
-build_router(): wraps `create_date_picker_router` with on_selected +
-cancel_to closures that re-render the main card after save/cancel.
+Entry: NOT a CallbackData filter -- the dispatcher explicitly calls
+`enter_period_picker(callback, state, contact_id)` for EMPTY and CLOSED_*
+states (per period-flow.md "Точка входа" §1-§2). The parent router owns
+day-select + CANCEL via @inject.
 """
 
 from __future__ import annotations
 
-from datetime import date
-
 import structlog
 from aiogram import Bot, F, Router
-from aiogram.filters import Filter
+from aiogram.filters import Filter, StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import (
     CallbackQuery,
     InlineKeyboardButton,
 )
-from aiogram_calendar import SimpleCalendar
+from aiogram_calendar import SimpleCalendarCallback
+from dishka import FromDishka
+from dishka.integrations.aiogram import inject
 
 from libs.flows.date_picker import (
-    CancelTo,
     DatePickerConfig,
-    OnSelected,
+    build_calendar,
+    build_date_context,
     create_date_picker_router,
 )
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
@@ -68,19 +66,8 @@ async def enter_period_picker(
     assert callback.bot is not None
     assert callback.message is not None
 
-    import locale as _locale
-
     lang = _lang_var.get()
-    locale_name = "ru_RU" if lang == "ru" else "uz_UZ"
-    try:
-        calendar = SimpleCalendar(locale=locale_name)
-    except (_locale.Error, OSError) as e:
-        logger.warning(
-            "date_picker_locale_fallback",
-            requested=locale_name,
-            error=type(e).__name__,
-        )
-        calendar = SimpleCalendar()
+    calendar = build_calendar(lang)
     kb = await calendar.start_calendar()
     kb.inline_keyboard.append(
         [
@@ -90,7 +77,6 @@ async def enter_period_picker(
             ),
         ],
     )
-    # MaybeInaccessibleMessage doesn't carry message_thread_id; fall back to 0.
     thread_id = getattr(callback.message, "message_thread_id", None) or 0
     await state.update_data(
         contact_id=contact_id,
@@ -98,12 +84,11 @@ async def enter_period_picker(
         entry_msg_id=callback.message.message_id,
     )
     await state.set_state(PeriodWaitingPickerSG.waiting_date)
-    title = PeriodWaitingTemplates.picker_title()
     await edit_message(
         callback.bot,
         chat_id=callback.from_user.id,
         message_id=callback.message.message_id,
-        text=title,
+        text=PeriodWaitingTemplates.picker_title(),
         reply_markup=kb,
     )
     logger.info(
@@ -113,100 +98,76 @@ async def enter_period_picker(
     )
 
 
-async def _title_text(
-    telegram_id: int,
-    entity_id: int,
-    lang: str,
-) -> str:
-    _ = telegram_id, entity_id, lang  # required signature
+async def _title_text(telegram_id: int, entity_id: int, lang: str) -> str:
+    _ = telegram_id, entity_id, lang
     return PeriodWaitingTemplates.picker_title()
 
 
-def _make_on_selected(
-    *,
-    saver: PeriodWaitingSaver,
-    card_fetcher: CardFetcher,
-) -> OnSelected:
-    async def on_selected(
-        bot: Bot,
-        telegram_id: int,
-        thread_id: int,
-        entity_id: int,
-        entry_msg_id: int,
-        chosen: date,
-    ) -> None:
-        _ = thread_id  # reserved for future topic-aware paths
-        await saver.save_waiting_period(
-            contact_id=entity_id,
-            telegram_id=telegram_id,
-            expected_date=chosen,
-        )
-        card = await card_fetcher.fetch_card(
-            contact_id=entity_id,
-            telegram_id=telegram_id,
-        )
-        fire_and_forget_card_render(
-            bot,
-            telegram_id,
-            card,
-            msg_id=entry_msg_id,
-        )
-
-    return on_selected
-
-
-def _make_cancel_to(*, card_fetcher: CardFetcher) -> CancelTo:
-    """Re-render main card on cancel.
-
-    PM-S4-2: sub-card click after cancel needs `contact_id` in FSM. This is
-    handled by `libs/flows/date_picker.py::_on_cancel` which calls
-    `state.set_state(None)` (not `state.clear()`), preserving FSM data.
-    """
-
-    async def cancel_to(
-        bot: Bot,
-        telegram_id: int,
-        thread_id: int,
-        entity_id: int,
-        msg_id: int,
-    ) -> None:
-        _ = thread_id  # reserved for future topic-aware paths
-        card = await card_fetcher.fetch_card(
-            contact_id=entity_id,
-            telegram_id=telegram_id,
-        )
-        fire_and_forget_card_render(
-            bot,
-            telegram_id,
-            card,
-            msg_id=msg_id,
-        )
-
-    return cancel_to
-
-
-def build_router(
-    *,
-    saver: PeriodWaitingSaver,
-    card_fetcher: CardFetcher,
-) -> Router:
-    """Build the DatePickerFlow Router for period_waiting scheduling."""
-    _ = F  # imported for parity with sibling modules
+def create_period_waiting_router() -> Router:
+    """FSM constructor + @inject day-select + @inject CANCEL."""
     config = DatePickerConfig(
         states=PeriodWaitingPickerSG,
         entry_filter=_NeverEntry(),
         title_text=_title_text,
         btn_cancel_label=PeriodWaitingTemplates.btn_cancel_step(),
-        on_selected=_make_on_selected(saver=saver, card_fetcher=card_fetcher),
-        cancel_to=_make_cancel_to(card_fetcher=card_fetcher),
     )
-    return create_date_picker_router(config)
+    parent = Router(name="period_waiting_picker")
+    parent.include_router(create_date_picker_router(config))
+
+    @parent.callback_query(
+        StateFilter(PeriodWaitingPickerSG.waiting_date),
+        SimpleCalendarCallback.filter(),
+    )
+    @inject
+    async def on_calendar_step(
+        cb: CallbackQuery,
+        callback_data: SimpleCalendarCallback,
+        state: FSMContext,
+        saver: FromDishka[PeriodWaitingSaver],
+        card_fetcher: FromDishka[CardFetcher],
+        bot: FromDishka[Bot],
+    ) -> None:
+        lang = _lang_var.get()
+        calendar = build_calendar(lang)
+        selected, chosen = await calendar.process_selection(cb, callback_data)
+        if not selected:
+            return
+        telegram_id, entity_id, entry_msg_id = await build_date_context(cb, state)
+        # PM-S3-4: clear before business logic.
+        await state.clear()
+        await saver.save_waiting_period(
+            contact_id=entity_id, telegram_id=telegram_id, expected_date=chosen,
+        )
+        card = await card_fetcher.fetch_card(
+            contact_id=entity_id, telegram_id=telegram_id,
+        )
+        fire_and_forget_card_render(bot, telegram_id, card, msg_id=entry_msg_id)
+
+    @parent.callback_query(
+        StateFilter(PeriodWaitingPickerSG.waiting_date),
+        FlowStepCb.filter(F.step == FlowStepAction.CANCEL),
+    )
+    @inject
+    async def on_cancel(
+        cb: CallbackQuery,
+        state: FSMContext,
+        card_fetcher: FromDishka[CardFetcher],
+        bot: FromDishka[Bot],
+    ) -> None:
+        telegram_id, entity_id, entry_msg_id = await build_date_context(cb, state)
+        # PM-S4-3: preserve FSM data.
+        await state.set_state(None)
+        card = await card_fetcher.fetch_card(
+            contact_id=entity_id, telegram_id=telegram_id,
+        )
+        fire_and_forget_card_render(bot, telegram_id, card, msg_id=entry_msg_id)
+
+    return parent
 
 
-# CardSG is re-exported so sibling modules can re-set it after cancel.
 __all__ = [
     "CardSG",
     "PeriodWaitingPickerSG",
-    "build_router",
+    "create_period_waiting_router",
     "enter_period_picker",
 ]
