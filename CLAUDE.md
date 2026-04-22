@@ -22,17 +22,17 @@ Implementation plans: `docs/plans/YYYY-MM-DD-<feature-name>.md` — write before
 4. **Execute** — implement tasks from plan directly in main context. **No subagents for plan writing or execution** — they lose context, summarize instead of reading, and skip details
 5. **Post-work** — mandatory sequence below (section "Post-work command sequence")
 
-## Post-work command sequence
+## Post-work command sequence — STRICTLY SEQUENTIAL
 
-**Full cycle** — after each development phase:
-1. `/lint` — ruff + mypy + PyCharm diagnostics, fix all issues
-2. `/test-quality` — hypothesis + manual mutation analysis, verify test quality
-3. `/audit` — audit: complexity, dead code, security, typing, error handling
-4. `/pr-review-toolkit:review-pr` — multi-agent diff review (bugs, types, tests, simplifications)
-5. `/commit` — commit the result
+**Full cycle** — after each development phase. Run each command in the exact numbered order. Finish the previous command + fix its findings BEFORE starting the next one. No parallel execution, no subagent delegation:
+1. `/lint` — ruff + mypy + PyCharm diagnostics, fix all issues — THEN proceed to (2)
+2. `/test-quality` — hypothesis + manual mutation analysis, verify test quality — THEN proceed to (3)
+3. `/audit` — audit: complexity, dead code, security, typing, error handling — THEN proceed to (4)
+4. `/pr-review-toolkit:review-pr` — multi-agent diff review (bugs, types, tests, simplifications) — THEN proceed to (5)
+5. `/commit` — commit the result — THEN proceed to (6)
 6. `/progress` — update PROGRESS.md
 
-Skipping steps is **not allowed**. Changing the order is **not allowed**.
+Skipping steps is **not allowed**. Changing the order is **not allowed**. Running steps in parallel is **not allowed**.
 Note: `/test` (full suite) is NOT in the post-work chain — subagents run tests per task during execution. Full suite run manually before merge to main.
 
 ## Periodic optimization (after all development phases complete or before production deploy)

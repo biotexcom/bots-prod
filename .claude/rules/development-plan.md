@@ -52,12 +52,13 @@ Read remaining skills one by one **in the main context** (no subagents). After e
 - **call_bot work:** `pytest tests/call_bot/ tests/libs/` (~15s). Never run visa_bot tests during call_bot development
 - **visa_bot work:** `pytest tests/visa_bot/ tests/libs/`
 - **Full suite (before merge to main only):** `pytest tests/`
-### 3.2 Post-work sequence (MANDATORY — never skip, never reorder)
-1. `/lint` — ruff + mypy + PyCharm diagnostics, fix all issues
-2. `/test-quality` — hypothesis + manual mutation analysis
-3. `/audit` — complexity, dead code, security, typing, error handling
-4. `/pr-review-toolkit:review-pr` — multi-agent diff review
-5. `/commit` — commit the result
+### 3.2 Post-work sequence — STRICTLY SEQUENTIAL (MANDATORY — never skip, never reorder, never parallel)
+Execute each command in the exact numbered order. Wait for the previous command to finish + fix its findings before starting the next. No parallel execution, no subagent delegation.
+1. `/lint` — ruff + mypy + PyCharm diagnostics, fix all issues — THEN proceed
+2. `/test-quality` — hypothesis + manual mutation analysis — THEN proceed
+3. `/audit` — complexity, dead code, security, typing, error handling — THEN proceed
+4. `/pr-review-toolkit:review-pr` — multi-agent diff review — THEN proceed
+5. `/commit` — commit the result — THEN proceed
 6. `/progress` — update PROGRESS.md
 ## 4. Pending phases
 ### call_bot
