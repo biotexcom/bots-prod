@@ -25,6 +25,15 @@
 ### Known follow-up
 - Trainee E2E scenario test: `tests/call_bot/scenarios/` was empty after owner scenario deletion; full trainee-flow E2E coverage should be added in a follow-up phase (flagged per PM-S4c §10.8 guidance; zero-new-abstractions rule prevented adding tests within S4c).
 - `.env` on production server: rotate SUPABASE_*, AWS_TEXTRACT_*, CALL__TOPIC_*, CALL__SSE_SECRET, SHEETS_*, GOOGLE_OAUTH_* secrets out of band (this phase only removed them from templates + deploy.yml, not from live server).
+- Two dead Protocols retained per documented scaffolding decision: `libs/repositories/protocols.py::ManagerListReader` + `call_bot/repositories/protocols.py::ContactPhoneChecker`. Flagged by type-design review; keep or delete in a follow-up cleanup.
+
+### Post-work review (6 agents, parallel)
+- **code-reviewer**: zero regressions, verdict "meets standards, ready to merge".
+- **silent-failure-hunter**: zero new silent-failure risk; removal of `publish_call_event` net-improves error surface.
+- **simplifier**: duplicate `except*` branches in `call_answer.py` collapsed (fixed in S4c-review commit).
+- **type-design**: two dead protocols flagged (scaffolding — kept per documented decision).
+- **comment-analyzer**: 5 stale rule-file comment blocks fixed (project-structure.md, middleware.md, handlers.md, error-handling.md, security.md + architecture.md).
+- **pr-test-analyzer**: test coverage trimmed surgically, trainee E2E gap flagged as follow-up.
 
 ## Phase S4b: Align potential with call_bot router pattern (2026-04-22)
 **Date:** 2026-04-22
