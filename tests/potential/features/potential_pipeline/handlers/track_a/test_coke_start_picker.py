@@ -29,15 +29,18 @@ async def test_on_selected_calls_transition_when_waiting_active() -> None:
     card_fetcher.fetch_card = AsyncMock(return_value=card)
 
     on_selected = _make_on_selected(
-        transition=transition, card_fetcher=card_fetcher,
+        transition=transition,
+        card_fetcher=card_fetcher,
     )
     bot = MagicMock()
     bot.edit_message_text = AsyncMock()
     await on_selected(bot, 99, 0, 42, 555, date(2026, 4, 25))
 
     transition.start_coke_from_waiting.assert_awaited_once_with(
-        contact_id=42, telegram_id=99,
-        previous_waiting_event_id=7, start_date=date(2026, 4, 25),
+        contact_id=42,
+        telegram_id=99,
+        previous_waiting_event_id=7,
+        start_date=date(2026, 4, 25),
     )
     # fetch_card called twice: before save + after for re-render.
     assert card_fetcher.fetch_card.await_count == 2
@@ -51,7 +54,8 @@ async def test_on_selected_skips_when_no_active_waiting() -> None:
     card_fetcher.fetch_card = AsyncMock(return_value=card)
 
     on_selected = _make_on_selected(
-        transition=transition, card_fetcher=card_fetcher,
+        transition=transition,
+        card_fetcher=card_fetcher,
     )
     bot = MagicMock()
     await on_selected(bot, 99, 0, 42, 555, date(2026, 4, 25))

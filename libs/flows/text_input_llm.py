@@ -388,7 +388,11 @@ def create_text_input_llm_router(
             contact_id=entity_id,
         )
         await config.cancel_to(
-            cb.bot, cb.from_user.id, thread_id, entity_id, msg_id,
+            cb.bot,
+            cb.from_user.id,
+            thread_id,
+            entity_id,
+            msg_id,
         )
 
     return router

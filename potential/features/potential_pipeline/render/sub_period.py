@@ -44,7 +44,10 @@ def _ext_word(count: int) -> str:
 
 
 def build_sub_period_text(
-    *, contact: Contact, state: PeriodTrackState, now: date,
+    *,
+    contact: Contact,
+    state: PeriodTrackState,
+    now: date,
 ) -> str:
     assert state.expected is not None
     expected_iso = state.expected.strftime(_DD_MM_YYYY)
@@ -61,29 +64,38 @@ def build_sub_period_text(
 
 def _btn(text: str, action: PeriodSubAction) -> InlineKeyboardButton:
     return InlineKeyboardButton(
-        text=text, callback_data=PeriodSub(action=action).pack(),
+        text=text,
+        callback_data=PeriodSub(action=action).pack(),
     )
 
 
 def build_sub_period_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [_btn(
-                PeriodWaitingTemplates.btn_start_coke(),
-                PeriodSubAction.WAITING_START_COKE,
-            )],
-            [_btn(
-                PeriodWaitingTemplates.btn_reschedule(),
-                PeriodSubAction.WAITING_RESCHEDULE,
-            )],
-            [_btn(
-                PeriodWaitingTemplates.btn_cancel_action(),
-                PeriodSubAction.WAITING_CANCEL,
-            )],
-            [_btn(
-                PeriodWaitingTemplates.btn_back(),
-                PeriodSubAction.WAITING_BACK,
-            )],
+            [
+                _btn(
+                    PeriodWaitingTemplates.btn_start_coke(),
+                    PeriodSubAction.WAITING_START_COKE,
+                )
+            ],
+            [
+                _btn(
+                    PeriodWaitingTemplates.btn_reschedule(),
+                    PeriodSubAction.WAITING_RESCHEDULE,
+                )
+            ],
+            [
+                _btn(
+                    PeriodWaitingTemplates.btn_cancel_action(),
+                    PeriodSubAction.WAITING_CANCEL,
+                )
+            ],
+            [
+                _btn(
+                    PeriodWaitingTemplates.btn_back(),
+                    PeriodSubAction.WAITING_BACK,
+                )
+            ],
         ],
     )
 
@@ -98,12 +110,18 @@ async def render_sub_period(
     now: date | None = None,
 ) -> None:
     text = build_sub_period_text(
-        contact=contact, state=state, now=now or business_today(),
+        contact=contact,
+        state=state,
+        now=now or business_today(),
     )
     kb = build_sub_period_keyboard()
     await edit_message(
-        bot, chat_id=telegram_id, message_id=msg_id, text=text,
-        reply_markup=kb, parse_mode=None,
+        bot,
+        chat_id=telegram_id,
+        message_id=msg_id,
+        text=text,
+        reply_markup=kb,
+        parse_mode=None,
     )
 
 
@@ -130,7 +148,11 @@ def fire_and_forget_sub_period_render(
 ) -> None:
     task = asyncio.create_task(
         render_sub_period(
-            bot, telegram_id, contact=contact, state=state, msg_id=msg_id,
+            bot,
+            telegram_id,
+            contact=contact,
+            state=state,
+            msg_id=msg_id,
         ),
         name=f"pot-sub-period-{telegram_id}-{contact.id}",
     )

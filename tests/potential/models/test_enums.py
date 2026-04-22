@@ -4,7 +4,10 @@ from potential.models.enums import CardMode, FilterCategory, ReasonCode, TrackSt
 
 
 def test_track_state_kind_has_all_s4_s6_members() -> None:
-    """Phase S4: COKE_CLOSED removed (CLOSED_SUCCESS/NEGATIVE cover both finished and stopped)."""
+    """Phase S4: COKE_CLOSED removed.
+
+    CLOSED_SUCCESS/NEGATIVE cover both finished and stopped.
+    """
     expected = {
         "empty",
         "waiting_period",

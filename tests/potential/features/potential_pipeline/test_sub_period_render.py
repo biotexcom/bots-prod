@@ -75,7 +75,9 @@ def _state_extended() -> PeriodTrackState:
 def test_text_in_time_ru(ru: None) -> None:
     _ = ru
     text = build_sub_period_text(
-        contact=_contact(), state=_state_in_time(), now=date(2026, 4, 18),
+        contact=_contact(),
+        state=_state_in_time(),
+        now=date(2026, 4, 18),
     )
     assert "👩 Мухаббатхон" in text
     assert "⏳ Ждём месячные до 25.04.2026" in text
@@ -85,7 +87,9 @@ def test_text_in_time_ru(ru: None) -> None:
 def test_text_overdue_ru(ru: None) -> None:
     _ = ru
     text = build_sub_period_text(
-        contact=_contact(), state=_state_overdue(), now=date(2026, 4, 28),
+        contact=_contact(),
+        state=_state_overdue(),
+        now=date(2026, 4, 28),
     )
     assert "Задерживается на 3 дней — уточни" in text
 
@@ -93,7 +97,9 @@ def test_text_overdue_ru(ru: None) -> None:
 def test_text_extended_ru(ru: None) -> None:
     _ = ru
     text = build_sub_period_text(
-        contact=_contact(), state=_state_extended(), now=date(2026, 4, 25),
+        contact=_contact(),
+        state=_state_extended(),
+        now=date(2026, 4, 25),
     )
     assert "(перенесено 1 раз)" in text
 
@@ -116,7 +122,9 @@ def test_keyboard_labels_ru(ru: None) -> None:
 def test_text_in_time_uz(uz: None) -> None:
     _ = uz
     text = build_sub_period_text(
-        contact=_contact(), state=_state_in_time(), now=date(2026, 4, 18),
+        contact=_contact(),
+        state=_state_in_time(),
+        now=date(2026, 4, 18),
     )
     assert "Oylik kutilmoqda" in text
     assert "kun qoldi" in text

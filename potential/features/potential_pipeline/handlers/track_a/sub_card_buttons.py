@@ -39,10 +39,14 @@ async def handle_back_to_main(
     contact_id = int(contact_id_raw)
     msg_id = callback.message.message_id
     card = await card_fetcher.fetch_card(
-        contact_id=contact_id, telegram_id=telegram_id,
+        contact_id=contact_id,
+        telegram_id=telegram_id,
     )
     fire_and_forget_card_render(
-        callback.bot, telegram_id, card, msg_id=msg_id,
+        callback.bot,
+        telegram_id,
+        card,
+        msg_id=msg_id,
     )
     logger.info(log_event, telegram_id=telegram_id, contact_id=contact_id)
 
@@ -67,13 +71,15 @@ async def handle_finish_coke(
     msg_id = callback.message.message_id
 
     card = await card_fetcher.fetch_card(
-        contact_id=contact_id, telegram_id=telegram_id,
+        contact_id=contact_id,
+        telegram_id=telegram_id,
     )
     prev = card.track_a.coke_event_id
     if prev is None:
         logger.warning(
             "finish_coke_no_active_coke",
-            telegram_id=telegram_id, contact_id=contact_id,
+            telegram_id=telegram_id,
+            contact_id=contact_id,
         )
         return
     await finisher.finish_coke(
@@ -82,10 +88,14 @@ async def handle_finish_coke(
         previous_event_id=prev,
     )
     card2 = await card_fetcher.fetch_card(
-        contact_id=contact_id, telegram_id=telegram_id,
+        contact_id=contact_id,
+        telegram_id=telegram_id,
     )
     fire_and_forget_card_render(
-        callback.bot, telegram_id, card2, msg_id=msg_id,
+        callback.bot,
+        telegram_id,
+        card2,
+        msg_id=msg_id,
     )
 
 
@@ -100,7 +110,8 @@ def create_period_sub_card_router() -> Router:
         card_fetcher: FromDishka[CardFetcher],
     ) -> None:
         await handle_back_to_main(
-            callback, state,
+            callback,
+            state,
             card_fetcher=card_fetcher,
             log_event="track_a_back_to_main_from_waiting",
         )
@@ -113,7 +124,8 @@ def create_period_sub_card_router() -> Router:
         card_fetcher: FromDishka[CardFetcher],
     ) -> None:
         await handle_back_to_main(
-            callback, state,
+            callback,
+            state,
             card_fetcher=card_fetcher,
             log_event="track_a_back_to_main_from_coke",
         )
@@ -127,8 +139,10 @@ def create_period_sub_card_router() -> Router:
         finisher: FromDishka[CokeFinisher],
     ) -> None:
         await handle_finish_coke(
-            callback, state,
-            card_fetcher=card_fetcher, finisher=finisher,
+            callback,
+            state,
+            card_fetcher=card_fetcher,
+            finisher=finisher,
         )
 
     return router

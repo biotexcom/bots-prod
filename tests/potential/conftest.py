@@ -109,7 +109,9 @@ class PotentialTestProvider(Provider):
         return self._holder.llm_normalizer
 
     @provide(scope=Scope.REQUEST)
-    def period_service(self) -> AnyOf[
+    def period_service(
+        self,
+    ) -> AnyOf[
         PeriodService,
         PeriodWaitingSaver,
         CokeStartTransition,

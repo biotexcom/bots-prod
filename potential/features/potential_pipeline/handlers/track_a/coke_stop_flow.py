@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
+
 import structlog
 from aiogram import Bot, F, Router
 from aiogram.fsm.state import State, StatesGroup
 
+from libs.flows.date_picker import CancelTo
 from libs.flows.text_input_llm import (
     SaveContext,
     TextInputLLMConfig,
@@ -46,8 +49,12 @@ async def _prompt(telegram_id: int, entity_id: int, lang: str) -> str:
 
 
 async def _confirm(
-    telegram_id: int, entity_id: int, lang: str, *,
-    original: str, normalized: str,
+    telegram_id: int,
+    entity_id: int,
+    lang: str,
+    *,
+    original: str,
+    normalized: str,
 ) -> str:
     _ = telegram_id, entity_id, lang
     return CokeStopTemplates.confirm(original=original, normalized=normalized)
@@ -59,25 +66,34 @@ async def _manual(telegram_id: int, entity_id: int, lang: str) -> str:
 
 
 async def _llm_failed(
-    telegram_id: int, entity_id: int, lang: str, *,
-    original: str, normalized: str,
+    telegram_id: int,
+    entity_id: int,
+    lang: str,
+    *,
+    original: str,
+    normalized: str,
 ) -> str:
     _ = telegram_id, entity_id, lang, normalized
     return CokeStopTemplates.llm_failed(original=original)
 
 
 def _make_on_save_with_bot(
-    *, bot: Bot, stopper: CokeStopper, card_fetcher: CardFetcher,
-):
+    *,
+    bot: Bot,
+    stopper: CokeStopper,
+    card_fetcher: CardFetcher,
+) -> Callable[[SaveContext], Awaitable[None]]:
     async def on_save(ctx: SaveContext) -> None:
         card = await card_fetcher.fetch_card(
-            contact_id=ctx.entity_id, telegram_id=ctx.telegram_id,
+            contact_id=ctx.entity_id,
+            telegram_id=ctx.telegram_id,
         )
         prev = card.track_a.coke_event_id
         if prev is None:
             logger.warning(
                 "coke_stop_no_active_coke",
-                telegram_id=ctx.telegram_id, contact_id=ctx.entity_id,
+                telegram_id=ctx.telegram_id,
+                contact_id=ctx.entity_id,
             )
             return
         await stopper.stop_coke(
@@ -90,16 +106,20 @@ def _make_on_save_with_bot(
             normalized_by_llm=ctx.normalized_by_llm,
         )
         card2 = await card_fetcher.fetch_card(
-            contact_id=ctx.entity_id, telegram_id=ctx.telegram_id,
+            contact_id=ctx.entity_id,
+            telegram_id=ctx.telegram_id,
         )
         fire_and_forget_card_render(
-            bot, ctx.telegram_id, card2, msg_id=ctx.entry_msg_id,
+            bot,
+            ctx.telegram_id,
+            card2,
+            msg_id=ctx.entry_msg_id,
         )
 
     return on_save
 
 
-def _make_cancel_to(*, card_fetcher: CardFetcher):
+def _make_cancel_to(*, card_fetcher: CardFetcher) -> CancelTo:
     async def cancel_to(
         bot: Bot,
         telegram_id: int,
@@ -109,11 +129,15 @@ def _make_cancel_to(*, card_fetcher: CardFetcher):
     ) -> None:
         _ = thread_id
         card = await card_fetcher.fetch_card(
-            contact_id=entity_id, telegram_id=telegram_id,
+            contact_id=entity_id,
+            telegram_id=telegram_id,
         )
         fire_and_forget_sub_coke_render(
-            bot, telegram_id,
-            contact=card.contact, state=card.track_a, msg_id=msg_id,
+            bot,
+            telegram_id,
+            contact=card.contact,
+            state=card.track_a,
+            msg_id=msg_id,
         )
 
     return cancel_to
@@ -134,7 +158,9 @@ def build_router(
         manual_prompt_text=_manual,
         llm_failed_text=_llm_failed,
         on_save=_make_on_save_with_bot(
-            bot=bot, stopper=stopper, card_fetcher=card_fetcher,
+            bot=bot,
+            stopper=stopper,
+            card_fetcher=card_fetcher,
         ),
         cancel_to=_make_cancel_to(card_fetcher=card_fetcher),
         btn_save_label=CokeStopTemplates.btn_save(),

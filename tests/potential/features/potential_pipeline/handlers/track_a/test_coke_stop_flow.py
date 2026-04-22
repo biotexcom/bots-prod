@@ -34,19 +34,30 @@ async def test_on_save_calls_stopper() -> None:
     bot.edit_message_text = AsyncMock()
 
     on_save = _make_on_save_with_bot(
-        bot=bot, stopper=stopper, card_fetcher=card_fetcher,
+        bot=bot,
+        stopper=stopper,
+        card_fetcher=card_fetcher,
     )
     ctx = SaveContext(
-        telegram_id=99, entity_id=42, thread_id=0, entry_msg_id=555,
-        reason_ru="побочки", reason_uz="yon ta'sirlar",
-        original_lang="ru", normalized_by_llm=True,
+        telegram_id=99,
+        entity_id=42,
+        thread_id=0,
+        entry_msg_id=555,
+        reason_ru="побочки",
+        reason_uz="yon ta'sirlar",
+        original_lang="ru",
+        normalized_by_llm=True,
     )
     await on_save(ctx)
 
     stopper.stop_coke.assert_awaited_once_with(
-        contact_id=42, telegram_id=99, previous_event_id=9,
-        reason_ru="побочки", reason_uz="yon ta'sirlar",
-        original_lang="ru", normalized_by_llm=True,
+        contact_id=42,
+        telegram_id=99,
+        previous_event_id=9,
+        reason_ru="побочки",
+        reason_uz="yon ta'sirlar",
+        original_lang="ru",
+        normalized_by_llm=True,
     )
 
 
@@ -59,11 +70,18 @@ async def test_on_save_skips_without_active_coke() -> None:
 
     bot = MagicMock()
     on_save = _make_on_save_with_bot(
-        bot=bot, stopper=stopper, card_fetcher=card_fetcher,
+        bot=bot,
+        stopper=stopper,
+        card_fetcher=card_fetcher,
     )
     ctx = SaveContext(
-        telegram_id=99, entity_id=42, thread_id=0, entry_msg_id=555,
-        reason_ru="x", reason_uz="x", original_lang="ru",
+        telegram_id=99,
+        entity_id=42,
+        thread_id=0,
+        entry_msg_id=555,
+        reason_ru="x",
+        reason_uz="x",
+        original_lang="ru",
         normalized_by_llm=True,
     )
     await on_save(ctx)
@@ -95,6 +113,9 @@ def test_build_router() -> None:
     card_fetcher = AsyncMock()
     llm = AsyncMock()
     router = build_router(
-        bot=bot, stopper=stopper, card_fetcher=card_fetcher, llm=llm,
+        bot=bot,
+        stopper=stopper,
+        card_fetcher=card_fetcher,
+        llm=llm,
     )
     assert router is not None

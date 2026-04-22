@@ -68,9 +68,8 @@ def _is_track_a(event: CandidateEvent) -> bool:
         return p.get("kind") in _TRACK_A_SCHEDULED_KINDS
     if et in (EventType.ACTION_COMPLETED, EventType.ACTION_CANCELLED):
         return p.get("reason_code") in _TRACK_A_REASON_CODES
-    if et == EventType.ACTION_EXTENDED:
-        return True  # chain-filtered inside the fold
-    return False
+    # ACTION_EXTENDED -- chain-filtered inside the fold (no kind in payload).
+    return et == EventType.ACTION_EXTENDED
 
 
 def compute_track_a(
@@ -187,7 +186,9 @@ def compute_track_a(
                     closed_reason_uz=reason_uz,
                 )
                 coke_event_id = None
-            elif rc == ReasonCode.PERIOD_CANCELLED.value and waiting_event_id is not None:
+            elif (
+                rc == ReasonCode.PERIOD_CANCELLED.value and waiting_event_id is not None
+            ):
                 state = PeriodTrackState(
                     kind=TrackStateKind.CLOSED_NEGATIVE,
                     expected=expected,

@@ -18,7 +18,8 @@ pytestmark = [
 
 class TestSchema:
     async def test_candidate_events_table_has_expected_columns(
-        self, test_pool: asyncpg.Pool,
+        self,
+        test_pool: asyncpg.Pool,
     ) -> None:
         await run_migrations(test_pool)
         cols = await test_pool.fetch(
@@ -38,7 +39,8 @@ class TestSchema:
         assert colmap["created_by"] == ("bigint", "YES")
 
     async def test_contacts_pipeline_added_at_exists(
-        self, test_pool: asyncpg.Pool,
+        self,
+        test_pool: asyncpg.Pool,
     ) -> None:
         await run_migrations(test_pool)
         row = await test_pool.fetchrow(
@@ -55,7 +57,8 @@ class TestSchema:
         assert row["is_nullable"] == "YES"
 
     async def test_candidate_events_indexes_exist(
-        self, test_pool: asyncpg.Pool,
+        self,
+        test_pool: asyncpg.Pool,
     ) -> None:
         await run_migrations(test_pool)
         rows = await test_pool.fetch(
@@ -73,7 +76,9 @@ class TestSchema:
 
 class TestRepository:
     async def test_append_and_read_back(
-        self, test_pool: asyncpg.Pool, cleanup_pg: None,
+        self,
+        test_pool: asyncpg.Pool,
+        cleanup_pg: None,
     ) -> None:
         await run_migrations(test_pool)
         contact = await create_test_contact_pg(test_pool)
@@ -96,26 +101,33 @@ class TestRepository:
         assert ev.created_by == 777
 
     async def test_append_many_is_atomic(
-        self, test_pool: asyncpg.Pool, cleanup_pg: None,
+        self,
+        test_pool: asyncpg.Pool,
+        cleanup_pg: None,
     ) -> None:
         await run_migrations(test_pool)
         contact = await create_test_contact_pg(test_pool)
         repo = CandidateEventsRepository(test_pool)
 
-        ids = await repo.append_many([
-            {
-                "contact_id": contact.id,
-                "event_type": EventType.ADDED_TO_PIPELINE,
-                "payload": {"d": "wants_program"},
-                "created_by": 1,
-            },
-            {
-                "contact_id": contact.id,
-                "event_type": EventType.ACTION_SCHEDULED,
-                "payload": {"kind": "waiting_period", "expected_date": "2026-05-01"},
-                "created_by": 1,
-            },
-        ])
+        ids = await repo.append_many(
+            [
+                {
+                    "contact_id": contact.id,
+                    "event_type": EventType.ADDED_TO_PIPELINE,
+                    "payload": {"d": "wants_program"},
+                    "created_by": 1,
+                },
+                {
+                    "contact_id": contact.id,
+                    "event_type": EventType.ACTION_SCHEDULED,
+                    "payload": {
+                        "kind": "waiting_period",
+                        "expected_date": "2026-05-01",
+                    },
+                    "created_by": 1,
+                },
+            ]
+        )
         assert len(ids) == 2
 
         events = await repo.get_for_contact(contact.id)
@@ -124,14 +136,17 @@ class TestRepository:
         assert events[1].event_type == EventType.ACTION_SCHEDULED
 
     async def test_append_many_empty_returns_empty_list(
-        self, test_pool: asyncpg.Pool,
+        self,
+        test_pool: asyncpg.Pool,
     ) -> None:
         await run_migrations(test_pool)
         repo = CandidateEventsRepository(test_pool)
         assert await repo.append_many([]) == []
 
     async def test_get_batch_returns_dict_keyed_by_contact_id(
-        self, test_pool: asyncpg.Pool, cleanup_pg: None,
+        self,
+        test_pool: asyncpg.Pool,
+        cleanup_pg: None,
     ) -> None:
         await run_migrations(test_pool)
         a = await create_test_contact_pg(test_pool, name="A")
@@ -162,14 +177,17 @@ class TestRepository:
         assert len(batch[b.id]) == 1
 
     async def test_get_batch_empty_returns_empty_dict(
-        self, test_pool: asyncpg.Pool,
+        self,
+        test_pool: asyncpg.Pool,
     ) -> None:
         await run_migrations(test_pool)
         repo = CandidateEventsRepository(test_pool)
         assert await repo.get_batch_for_contacts([]) == {}
 
     async def test_complete_and_schedule_is_atomic(
-        self, test_pool: asyncpg.Pool, cleanup_pg: None,
+        self,
+        test_pool: asyncpg.Pool,
+        cleanup_pg: None,
     ) -> None:
         await run_migrations(test_pool)
         contact = await create_test_contact_pg(test_pool)
@@ -193,7 +211,8 @@ class TestRepository:
         ]
 
     async def test_get_counts_by_category_returns_all_zeros_in_s1b(
-        self, test_pool: asyncpg.Pool,
+        self,
+        test_pool: asyncpg.Pool,
     ) -> None:
         await run_migrations(test_pool)
         repo = CandidateEventsRepository(test_pool)
@@ -202,7 +221,9 @@ class TestRepository:
         assert all(v == 0 for v in counts.values())
 
     async def test_get_for_contact_returns_chronological_order(
-        self, test_pool: asyncpg.Pool, cleanup_pg: None,
+        self,
+        test_pool: asyncpg.Pool,
+        cleanup_pg: None,
     ) -> None:
         """PM-S4-9: compute_track_a fold requires events in
         (created_at, id) ascending order. Regression test pins the contract."""

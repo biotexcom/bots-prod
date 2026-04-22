@@ -36,7 +36,10 @@ def _hint(state: PeriodTrackState) -> str:
 
 
 def build_sub_coke_text(
-    *, contact: Contact, state: PeriodTrackState, now: date,
+    *,
+    contact: Contact,
+    state: PeriodTrackState,
+    now: date,
 ) -> str:
     _ = now  # rendering uses state.coke_day, which is already filled by compute_track_a
     assert state.coke_start is not None
@@ -48,7 +51,8 @@ def build_sub_coke_text(
 
 def _btn(text: str, action: PeriodSubAction) -> InlineKeyboardButton:
     return InlineKeyboardButton(
-        text=text, callback_data=PeriodSub(action=action).pack(),
+        text=text,
+        callback_data=PeriodSub(action=action).pack(),
     )
 
 
@@ -72,11 +76,17 @@ async def render_sub_coke(
     now: date | None = None,
 ) -> None:
     text = build_sub_coke_text(
-        contact=contact, state=state, now=now or business_today(),
+        contact=contact,
+        state=state,
+        now=now or business_today(),
     )
     await edit_message(
-        bot, chat_id=telegram_id, message_id=msg_id, text=text,
-        reply_markup=build_sub_coke_keyboard(), parse_mode=None,
+        bot,
+        chat_id=telegram_id,
+        message_id=msg_id,
+        text=text,
+        reply_markup=build_sub_coke_keyboard(),
+        parse_mode=None,
     )
 
 
@@ -103,7 +113,11 @@ def fire_and_forget_sub_coke_render(
 ) -> None:
     task = asyncio.create_task(
         render_sub_coke(
-            bot, telegram_id, contact=contact, state=state, msg_id=msg_id,
+            bot,
+            telegram_id,
+            contact=contact,
+            state=state,
+            msg_id=msg_id,
         ),
         name=f"pot-sub-coke-{telegram_id}-{contact.id}",
     )

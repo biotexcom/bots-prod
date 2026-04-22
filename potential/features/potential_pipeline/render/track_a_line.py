@@ -75,10 +75,11 @@ def build_track_a_line(state: PeriodTrackState) -> str:
         if state.closed_reason_code == ReasonCode.STOPPED_COKE.value:
             assert state.coke_start is not None
             assert state.closed_at is not None
+            days = state.coke_total_days
             return PeriodMainLineTemplates.closed_stopped(
                 start_iso=_fmt_date(state.coke_start),
                 end_iso=_fmt_date(state.closed_at),
-                days_word=f"{state.coke_total_days} {_days_word(state.coke_total_days)}",
+                days_word=f"{days} {_days_word(days)}",
                 reason=reason,
             )
         if state.closed_reason_code == ReasonCode.PERIOD_CANCELLED.value:

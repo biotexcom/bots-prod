@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from typing import Any
 
 from hypothesis import given, settings
@@ -12,7 +12,7 @@ from potential.models.candidate_event import CandidateEvent
 from potential.models.enums import EventType, TrackStateKind
 from potential.services.track_state.period import compute_track_a
 
-UTC = timezone.utc
+UTC = UTC
 
 
 def _ev(

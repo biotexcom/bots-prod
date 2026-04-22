@@ -32,7 +32,8 @@ pytestmark = [
 
 
 async def test_full_cycle_waiting_to_coke_to_finished(
-    test_pool: asyncpg.Pool, cleanup_pg: None,
+    test_pool: asyncpg.Pool,
+    cleanup_pg: None,
 ) -> None:
     _ = cleanup_pg
     await run_migrations(test_pool)
@@ -81,7 +82,8 @@ async def test_full_cycle_waiting_to_coke_to_finished(
 
 
 async def test_cancel_waiting_persists_bilingual_reason(
-    test_pool: asyncpg.Pool, cleanup_pg: None,
+    test_pool: asyncpg.Pool,
+    cleanup_pg: None,
 ) -> None:
     _ = cleanup_pg
     await run_migrations(test_pool)
@@ -90,11 +92,13 @@ async def test_cancel_waiting_persists_bilingual_reason(
     service = PeriodService(writer=repo, bulk=repo)
 
     waiting_id = await service.save_waiting_period(
-        contact_id=contact.id, telegram_id=99,
+        contact_id=contact.id,
+        telegram_id=99,
         expected_date=date(2026, 4, 25),
     )
     await service.cancel_waiting_period(
-        contact_id=contact.id, telegram_id=99,
+        contact_id=contact.id,
+        telegram_id=99,
         previous_event_id=waiting_id,
         reason_ru="ошибка цикла",
         reason_uz="siklda xato",
@@ -110,7 +114,8 @@ async def test_cancel_waiting_persists_bilingual_reason(
 
 
 async def test_stop_coke_persists_days_and_reason(
-    test_pool: asyncpg.Pool, cleanup_pg: None,
+    test_pool: asyncpg.Pool,
+    cleanup_pg: None,
 ) -> None:
     _ = cleanup_pg
     await run_migrations(test_pool)
@@ -119,17 +124,20 @@ async def test_stop_coke_persists_days_and_reason(
     service = PeriodService(writer=repo, bulk=repo)
 
     waiting_id = await service.save_waiting_period(
-        contact_id=contact.id, telegram_id=99,
+        contact_id=contact.id,
+        telegram_id=99,
         expected_date=date(2026, 4, 25),
     )
     completed_id, coke_id = await service.start_coke_from_waiting(
-        contact_id=contact.id, telegram_id=99,
+        contact_id=contact.id,
+        telegram_id=99,
         previous_waiting_event_id=waiting_id,
         start_date=date(2024, 1, 1),  # past -> positive day count
     )
     _ = completed_id
     await service.stop_coke(
-        contact_id=contact.id, telegram_id=99,
+        contact_id=contact.id,
+        telegram_id=99,
         previous_event_id=coke_id,
         reason_ru="побочки, тошнота",
         reason_uz="yon ta'sirlar",
@@ -145,7 +153,8 @@ async def test_stop_coke_persists_days_and_reason(
 
 
 async def test_reschedule_grows_extension_count(
-    test_pool: asyncpg.Pool, cleanup_pg: None,
+    test_pool: asyncpg.Pool,
+    cleanup_pg: None,
 ) -> None:
     _ = cleanup_pg
     await run_migrations(test_pool)
@@ -154,12 +163,15 @@ async def test_reschedule_grows_extension_count(
     service = PeriodService(writer=repo, bulk=repo)
 
     waiting_id = await service.save_waiting_period(
-        contact_id=contact.id, telegram_id=99,
+        contact_id=contact.id,
+        telegram_id=99,
         expected_date=date(2026, 4, 25),
     )
     await service.reschedule_waiting(
-        contact_id=contact.id, telegram_id=99,
-        previous_event_id=waiting_id, new_expected_date=date(2026, 4, 28),
+        contact_id=contact.id,
+        telegram_id=99,
+        previous_event_id=waiting_id,
+        new_expected_date=date(2026, 4, 28),
     )
     events = await repo.get_for_contact(contact.id)
     state = compute_track_a(events, now=date(2026, 4, 27))

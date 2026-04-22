@@ -23,7 +23,12 @@ from aiogram.types import (
 )
 from aiogram_calendar import SimpleCalendar
 
-from libs.flows.date_picker import DatePickerConfig, create_date_picker_router
+from libs.flows.date_picker import (
+    CancelTo,
+    DatePickerConfig,
+    OnSelected,
+    create_date_picker_router,
+)
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.i18n import _lang_var
 from libs.telegram.edit_message import edit_message
@@ -51,7 +56,9 @@ class _NeverEntry(Filter):
 
 
 async def enter_period_picker(
-    callback: CallbackQuery, state: FSMContext, contact_id: int,
+    callback: CallbackQuery,
+    state: FSMContext,
+    contact_id: int,
 ) -> None:
     """Switch the card message into the DatePicker calendar for expected_date.
 
@@ -65,7 +72,7 @@ async def enter_period_picker(
     locale_name = "ru_RU" if lang == "ru" else "uz_UZ"
     try:
         calendar = SimpleCalendar(locale=locale_name)
-    except Exception as e:  # noqa: BLE001 -- locale.Error subclass
+    except Exception as e:
         logger.warning(
             "date_picker_locale_fallback",
             requested=locale_name,
@@ -105,15 +112,19 @@ async def enter_period_picker(
 
 
 async def _title_text(
-    telegram_id: int, entity_id: int, lang: str,
+    telegram_id: int,
+    entity_id: int,
+    lang: str,
 ) -> str:
     _ = telegram_id, entity_id, lang  # required signature
     return PeriodWaitingTemplates.picker_title()
 
 
 def _make_on_selected(
-    *, saver: PeriodWaitingSaver, card_fetcher: CardFetcher,
-):
+    *,
+    saver: PeriodWaitingSaver,
+    card_fetcher: CardFetcher,
+) -> OnSelected:
     async def on_selected(
         bot: Bot,
         telegram_id: int,
@@ -129,22 +140,26 @@ def _make_on_selected(
             expected_date=chosen,
         )
         card = await card_fetcher.fetch_card(
-            contact_id=entity_id, telegram_id=telegram_id,
+            contact_id=entity_id,
+            telegram_id=telegram_id,
         )
         fire_and_forget_card_render(
-            bot, telegram_id, card, msg_id=entry_msg_id,
+            bot,
+            telegram_id,
+            card,
+            msg_id=entry_msg_id,
         )
 
     return on_selected
 
 
-def _make_cancel_to(*, card_fetcher: CardFetcher, state: FSMContext | None = None):
-    """Re-render main card on cancel. entity_id restored into FSM data here
-    (PM-S4-2: sub-card click after cancel needs `contact_id` in FSM)."""
-    _ = state  # signature convenience; FSM restore happens via state.update_data
-    # below inside the closure's own state argument? We do NOT get state passed
-    # to cancel_to. The libs/flows cancel handler does `state.set_state(None)`
-    # which preserves data including `contact_id`. So here we only re-render.
+def _make_cancel_to(*, card_fetcher: CardFetcher) -> CancelTo:
+    """Re-render main card on cancel.
+
+    PM-S4-2: sub-card click after cancel needs `contact_id` in FSM. This is
+    handled by `libs/flows/date_picker.py::_on_cancel` which calls
+    `state.set_state(None)` (not `state.clear()`), preserving FSM data.
+    """
 
     async def cancel_to(
         bot: Bot,
@@ -155,10 +170,14 @@ def _make_cancel_to(*, card_fetcher: CardFetcher, state: FSMContext | None = Non
     ) -> None:
         _ = thread_id  # reserved for future topic-aware paths
         card = await card_fetcher.fetch_card(
-            contact_id=entity_id, telegram_id=telegram_id,
+            contact_id=entity_id,
+            telegram_id=telegram_id,
         )
         fire_and_forget_card_render(
-            bot, telegram_id, card, msg_id=msg_id,
+            bot,
+            telegram_id,
+            card,
+            msg_id=msg_id,
         )
 
     return cancel_to

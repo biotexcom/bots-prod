@@ -9,7 +9,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.storage.base import StorageKey
 from aiogram.fsm.storage.memory import MemoryStorage
 
-from potential.features.potential_pipeline.handlers.track_a.period_waiting_picker import (
+from potential.features.potential_pipeline.handlers.track_a.period_waiting_picker import (  # noqa: E501
     PeriodWaitingPickerSG,
     _make_cancel_to,
     _make_on_selected,
@@ -65,18 +65,21 @@ async def test_make_on_selected_calls_saver_and_renders() -> None:
 
     await on_selected(
         bot,
-        99,      # telegram_id
-        0,       # thread_id
-        42,      # entity_id
-        555,     # entry_msg_id
+        99,  # telegram_id
+        0,  # thread_id
+        42,  # entity_id
+        555,  # entry_msg_id
         date(2026, 4, 25),
     )
 
     saver.save_waiting_period.assert_awaited_once_with(
-        contact_id=42, telegram_id=99, expected_date=date(2026, 4, 25),
+        contact_id=42,
+        telegram_id=99,
+        expected_date=date(2026, 4, 25),
     )
     card_fetcher.fetch_card.assert_awaited_once_with(
-        contact_id=42, telegram_id=99,
+        contact_id=42,
+        telegram_id=99,
     )
 
 
@@ -93,7 +96,8 @@ async def test_make_cancel_to_renders_without_saving() -> None:
     await cancel_to(bot, 99, 0, 42, 555)
 
     card_fetcher.fetch_card.assert_awaited_once_with(
-        contact_id=42, telegram_id=99,
+        contact_id=42,
+        telegram_id=99,
     )
 
 

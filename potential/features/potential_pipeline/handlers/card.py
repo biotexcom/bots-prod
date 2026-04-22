@@ -27,11 +27,16 @@ from potential.services.protocols import CardFetcher, ListPageFetcher
 logger = structlog.get_logger(__name__)
 
 # PERIOD removed in S4 -- dispatched via handle_period_entry.
-_DISABLED_ACTIONS: frozenset[CardAction] = frozenset({
-    CardAction.ANALYSES, CardAction.OTHER,
-    CardAction.FINAL, CardAction.HISTORY,
-    CardAction.RETURN_TO_QUEUE, CardAction.ARCHIVE,
-})
+_DISABLED_ACTIONS: frozenset[CardAction] = frozenset(
+    {
+        CardAction.ANALYSES,
+        CardAction.OTHER,
+        CardAction.FINAL,
+        CardAction.HISTORY,
+        CardAction.RETURN_TO_QUEUE,
+        CardAction.ARCHIVE,
+    }
+)
 
 
 async def handle_pot_card_action(
@@ -58,14 +63,21 @@ async def handle_pot_card_action(
             logger.warning("pot_back_no_msg_id", telegram_id=telegram_id)
             return
         page_data = await list_fetcher.fetch_page(
-            telegram_id, filter_=None, page=page,
+            telegram_id,
+            filter_=None,
+            page=page,
         )
         await session.save_ui_state(
-            telegram_id, page=page,
-            filter_key=ui["filter"], opened_contact_id=None,
+            telegram_id,
+            page=page,
+            filter_key=ui["filter"],
+            opened_contact_id=None,
         )
         fire_and_forget_list_render(
-            callback.bot, telegram_id, page_data, msg_id=msg_id,
+            callback.bot,
+            telegram_id,
+            page_data,
+            msg_id=msg_id,
         )
         return
 
@@ -74,12 +86,13 @@ async def handle_pot_card_action(
         from potential.features.potential_pipeline.handlers.track_a.dispatcher import (
             handle_period_entry,
         )
-        from potential.features.potential_pipeline.handlers.track_a.period_waiting_picker import (
+        from potential.features.potential_pipeline.handlers.track_a.period_waiting_picker import (  # noqa: E501
             enter_period_picker,
         )
 
         await handle_period_entry(
-            callback, state,
+            callback,
+            state,
             card_fetcher=card_fetcher,
             enter_period_picker=enter_period_picker,
         )
@@ -118,8 +131,12 @@ def create_card_router() -> Router:
         card_fetcher: FromDishka[CardFetcher],
     ) -> None:
         await handle_pot_card_action(
-            callback, callback_data, callback_answer, state,
-            session=session, list_fetcher=list_fetcher,
+            callback,
+            callback_data,
+            callback_answer,
+            state,
+            session=session,
+            list_fetcher=list_fetcher,
             card_fetcher=card_fetcher,
         )
 

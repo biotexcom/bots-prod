@@ -57,17 +57,23 @@ async def _fsm_state(dp: Dispatcher, bot: MockTelegramBot) -> str | None:
 
 async def _seed_entry(bot: MockTelegramBot) -> None:
     kb = InlineKeyboardMarkup(
-        inline_keyboard=[[
-            InlineKeyboardButton(text="Pick date", callback_data=_ENTRY_CALLBACK),
-        ]],
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(text="Pick date", callback_data=_ENTRY_CALLBACK),
+            ]
+        ],
     )
     await bot.bot.send_message(
-        chat_id=bot.chat_id, text="pre-entry card", reply_markup=kb,
+        chat_id=bot.chat_id,
+        text="pre-entry card",
+        reply_markup=kb,
     )
 
 
 def _build_config(
-    title: AsyncMock, on_selected: AsyncMock, cancel_to: AsyncMock,
+    title: AsyncMock,
+    on_selected: AsyncMock,
+    cancel_to: AsyncMock,
 ) -> DatePickerConfig:
     return DatePickerConfig(
         states=DateStates,
@@ -132,7 +138,9 @@ async def test_date_selection_invokes_on_selected(
     chosen_date = date(2026, 5, 1)
 
     async def fake_process(
-        _self: object, _cb: object, _cd: object,
+        _self: object,
+        _cb: object,
+        _cd: object,
     ) -> tuple[bool, date]:
         return True, chosen_date
 
@@ -167,7 +175,9 @@ async def test_month_navigation_does_not_invoke_on_selected(
     dp.include_router(create_date_picker_router(config))
 
     async def fake_process(
-        _self: object, _cb: object, _cd: object,
+        _self: object,
+        _cb: object,
+        _cd: object,
     ) -> tuple[bool, None]:
         return False, None
 

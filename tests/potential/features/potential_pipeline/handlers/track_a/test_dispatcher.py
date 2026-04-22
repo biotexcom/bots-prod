@@ -50,7 +50,8 @@ def _card(track_a: PeriodTrackState) -> MagicMock:
     ],
 )
 async def test_dispatch_by_track_a_kind(
-    kind: TrackStateKind, target: str,
+    kind: TrackStateKind,
+    target: str,
 ) -> None:
     cb = _callback()
     state = await _fsm()
@@ -61,7 +62,9 @@ async def test_dispatch_by_track_a_kind(
         track_a = PeriodTrackState(kind=kind, expected=date(2026, 4, 25))
     elif kind == TrackStateKind.COKE_ACTIVE:
         track_a = PeriodTrackState(
-            kind=kind, coke_start=date(2026, 4, 25), coke_day=7,
+            kind=kind,
+            coke_start=date(2026, 4, 25),
+            coke_day=7,
         )
     else:
         track_a = PeriodTrackState(kind=kind)
@@ -74,7 +77,8 @@ async def test_dispatch_by_track_a_kind(
     render_coke = AsyncMock()
 
     await handle_period_entry(
-        cb, state,
+        cb,
+        state,
         card_fetcher=card_fetcher,
         enter_period_picker=enter_picker,
         render_sub_period=render_period,
@@ -102,7 +106,8 @@ async def test_dispatch_no_contact_id_returns() -> None:
     render_coke = AsyncMock()
 
     await handle_period_entry(
-        cb, state,
+        cb,
+        state,
         card_fetcher=card_fetcher,
         enter_period_picker=enter_picker,
         render_sub_period=render_period,

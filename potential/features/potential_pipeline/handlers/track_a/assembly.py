@@ -15,10 +15,10 @@ from potential.features.potential_pipeline.handlers.track_a.coke_stop_flow impor
 from potential.features.potential_pipeline.handlers.track_a.period_cancel_flow import (
     build_router as build_period_cancel_router,
 )
-from potential.features.potential_pipeline.handlers.track_a.period_reschedule_picker import (
+from potential.features.potential_pipeline.handlers.track_a.period_reschedule_picker import (  # noqa: E501
     build_router as build_period_reschedule_router,
 )
-from potential.features.potential_pipeline.handlers.track_a.period_waiting_picker import (
+from potential.features.potential_pipeline.handlers.track_a.period_waiting_picker import (  # noqa: E501
     build_router as build_period_waiting_router,
 )
 from potential.features.potential_pipeline.handlers.track_a.sub_card_buttons import (
@@ -49,31 +49,38 @@ async def wire_track_a(dp: Dispatcher, container: AsyncContainer) -> None:
     # Flow routers -- closures capture APP-scope services.
     dp.include_router(
         build_coke_start_router(
-            transition=period_service, card_fetcher=card_fetcher,
+            transition=period_service,
+            card_fetcher=card_fetcher,
         ),
     )
     dp.include_router(
         build_period_reschedule_router(
-            reschedule=period_service, card_fetcher=card_fetcher,
+            reschedule=period_service,
+            card_fetcher=card_fetcher,
         ),
     )
     dp.include_router(
         build_period_cancel_router(
-            bot=bot, canceller=period_service,
-            card_fetcher=card_fetcher, llm=llm,
+            bot=bot,
+            canceller=period_service,
+            card_fetcher=card_fetcher,
+            llm=llm,
         ),
     )
     dp.include_router(
         build_coke_stop_router(
-            bot=bot, stopper=period_service,
-            card_fetcher=card_fetcher, llm=llm,
+            bot=bot,
+            stopper=period_service,
+            card_fetcher=card_fetcher,
+            llm=llm,
         ),
     )
     # period_waiting: entered explicitly via enter_period_picker; still need its
     # router for the calendar/select/cancel handlers.
     dp.include_router(
         build_period_waiting_router(
-            saver=period_service, card_fetcher=card_fetcher,
+            saver=period_service,
+            card_fetcher=card_fetcher,
         ),
     )
     logger.info("track_a_routers_wired")

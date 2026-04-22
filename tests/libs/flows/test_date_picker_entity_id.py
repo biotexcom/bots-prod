@@ -43,12 +43,16 @@ async def _prime(dp: Dispatcher, bot: MockTelegramBot, contact_id: int) -> None:
 
 async def _seed_entry(bot: MockTelegramBot) -> None:
     kb = InlineKeyboardMarkup(
-        inline_keyboard=[[
-            InlineKeyboardButton(text="pick", callback_data=_ENTRY_CALLBACK),
-        ]],
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(text="pick", callback_data=_ENTRY_CALLBACK),
+            ]
+        ],
     )
     await bot.bot.send_message(
-        chat_id=bot.chat_id, text="pre", reply_markup=kb,
+        chat_id=bot.chat_id,
+        text="pre",
+        reply_markup=kb,
     )
 
 
@@ -70,7 +74,9 @@ async def test_on_selected_receives_entity_id(
     dp.include_router(create_date_picker_router(config))
 
     async def fake_process(
-        _self: object, _cb: object, _cd: object,
+        _self: object,
+        _cb: object,
+        _cd: object,
     ) -> tuple[bool, date]:
         return True, date(2026, 5, 1)
 

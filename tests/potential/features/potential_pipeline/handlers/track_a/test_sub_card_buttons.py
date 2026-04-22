@@ -45,10 +45,14 @@ async def test_back_fetches_and_renders_card() -> None:
     card_fetcher.fetch_card = AsyncMock(return_value=card)
 
     await handle_back_to_main(
-        cb, state, card_fetcher=card_fetcher, log_event="x",
+        cb,
+        state,
+        card_fetcher=card_fetcher,
+        log_event="x",
     )
     card_fetcher.fetch_card.assert_awaited_once_with(
-        contact_id=42, telegram_id=99,
+        contact_id=42,
+        telegram_id=99,
     )
 
 
@@ -58,7 +62,10 @@ async def test_back_skips_without_contact_id() -> None:
     card_fetcher = AsyncMock()
 
     await handle_back_to_main(
-        cb, state, card_fetcher=card_fetcher, log_event="x",
+        cb,
+        state,
+        card_fetcher=card_fetcher,
+        log_event="x",
     )
     card_fetcher.fetch_card.assert_not_awaited()
 
@@ -81,10 +88,15 @@ async def test_finish_coke_calls_service() -> None:
     card_fetcher.fetch_card = AsyncMock(return_value=card)
 
     await handle_finish_coke(
-        cb, state, card_fetcher=card_fetcher, finisher=finisher,
+        cb,
+        state,
+        card_fetcher=card_fetcher,
+        finisher=finisher,
     )
     finisher.finish_coke.assert_awaited_once_with(
-        contact_id=42, telegram_id=99, previous_event_id=9,
+        contact_id=42,
+        telegram_id=99,
+        previous_event_id=9,
     )
 
 
@@ -99,7 +111,10 @@ async def test_finish_coke_skips_without_active_coke() -> None:
     card_fetcher.fetch_card = AsyncMock(return_value=card)
 
     await handle_finish_coke(
-        cb, state, card_fetcher=card_fetcher, finisher=finisher,
+        cb,
+        state,
+        card_fetcher=card_fetcher,
+        finisher=finisher,
     )
     finisher.finish_coke.assert_not_awaited()
 
@@ -111,7 +126,10 @@ async def test_finish_coke_skips_without_contact_id() -> None:
     card_fetcher = AsyncMock()
 
     await handle_finish_coke(
-        cb, state, card_fetcher=card_fetcher, finisher=finisher,
+        cb,
+        state,
+        card_fetcher=card_fetcher,
+        finisher=finisher,
     )
     finisher.finish_coke.assert_not_awaited()
     card_fetcher.fetch_card.assert_not_awaited()

@@ -54,12 +54,14 @@ def _build_mode_body(card: PotentialCardData) -> str:
 
 def _btn(text: str, action: CardAction) -> InlineKeyboardButton:
     return InlineKeyboardButton(
-        text=text, callback_data=PotCard(action=action).pack(),
+        text=text,
+        callback_data=PotCard(action=action).pack(),
     )
 
 
 def _edit_button(
-    contact_id: int, webapp_url: str,
+    contact_id: int,
+    webapp_url: str,
 ) -> InlineKeyboardButton | None:
     """Return the ✏️ Изменить WebApp button, or None when webapp_url is unset.
 
@@ -80,7 +82,9 @@ def _row(*buttons: InlineKeyboardButton | None) -> list[InlineKeyboardButton]:
 
 
 def build_main_card_keyboard(
-    card: PotentialCardData, *, webapp_url: str = "",
+    card: PotentialCardData,
+    *,
+    webapp_url: str = "",
 ) -> InlineKeyboardMarkup:
     edit_btn = _edit_button(card.contact.id, webapp_url)
     rows: list[list[InlineKeyboardButton]]
@@ -146,7 +150,11 @@ async def render_main_card(
     text = build_main_card_text(card)
     kb = build_main_card_keyboard(card, webapp_url=webapp_url)
     await edit_message(
-        bot, chat_id=telegram_id, message_id=msg_id, text=text, reply_markup=kb,
+        bot,
+        chat_id=telegram_id,
+        message_id=msg_id,
+        text=text,
+        reply_markup=kb,
         parse_mode=None,
     )
 
@@ -174,7 +182,11 @@ def fire_and_forget_card_render(
 ) -> None:
     task = asyncio.create_task(
         render_main_card(
-            bot, telegram_id, card, msg_id=msg_id, webapp_url=webapp_url,
+            bot,
+            telegram_id,
+            card,
+            msg_id=msg_id,
+            webapp_url=webapp_url,
         ),
         name=f"pot-card-render-{telegram_id}-{card.contact.id}",
     )

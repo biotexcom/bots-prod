@@ -33,7 +33,8 @@ class _EntryFilter(Filter):
 
 
 def _build_config(
-    states: type[FlowStates], cb: FlowCallbacks,
+    states: type[FlowStates],
+    cb: FlowCallbacks,
 ) -> TextInputLLMConfig:
     return TextInputLLMConfig(
         states=states,
@@ -63,13 +64,18 @@ async def _seed_entry_message(bot: MockTelegramBot) -> int:
         ],
     )
     sent = await bot.bot.send_message(
-        chat_id=bot.chat_id, text="pre-entry card", reply_markup=kb,
+        chat_id=bot.chat_id,
+        text="pre-entry card",
+        reply_markup=kb,
     )
     return sent.message_id
 
 
 async def _prime_fsm(
-    dp: Dispatcher, bot: MockTelegramBot, *, contact_id: int = 42,
+    dp: Dispatcher,
+    bot: MockTelegramBot,
+    *,
+    contact_id: int = 42,
 ) -> None:
     from aiogram.fsm.context import FSMContext
     from aiogram.fsm.storage.base import StorageKey
@@ -193,9 +199,7 @@ async def test_edit_then_manual_save_sets_normalized_by_llm_false(
         await bot.click_button_by_text("✏️ Исправить")
         assert (await _fsm_state_name(dp, bot)) == "FlowStates:waiting_manual"
         await bot.send_message("моя ручная версия")
-        assert (
-            await _fsm_state_name(dp, bot)
-        ) == "FlowStates:waiting_manual_confirm"
+        assert (await _fsm_state_name(dp, bot)) == "FlowStates:waiting_manual_confirm"
         await bot.click_button_by_text("✅ Сохранить")
 
     callbacks.on_save.assert_awaited_once()
@@ -345,7 +349,8 @@ async def test_restart_resilience_state_preserved(
     # Dispatcher #1 -- user enters flow, advances to waiting_confirm
     storage_a = make_redis_storage(fake_redis_server)
     dp_a = Dispatcher(
-        storage=storage_a, fsm_strategy=FSMStrategy.USER_IN_TOPIC,
+        storage=storage_a,
+        fsm_strategy=FSMStrategy.USER_IN_TOPIC,
     )
     config = _build_config(flow_states, callbacks)
     dp_a.include_router(create_text_input_llm_router(config, llm=llm))
@@ -355,14 +360,13 @@ async def test_restart_resilience_state_preserved(
         await _seed_entry_message(bot_a)
         await bot_a.click_button(_ENTRY_CALLBACK)
         await bot_a.send_message("persist me")
-        assert (
-            await _fsm_state_name(dp_a, bot_a)
-        ) == "FlowStates:waiting_confirm"
+        assert (await _fsm_state_name(dp_a, bot_a)) == "FlowStates:waiting_confirm"
 
     # Dispatcher #2 -- brand-new storage pointing at the SAME fake server.
     storage_b = make_redis_storage(fake_redis_server)
     dp_b = Dispatcher(
-        storage=storage_b, fsm_strategy=FSMStrategy.USER_IN_TOPIC,
+        storage=storage_b,
+        fsm_strategy=FSMStrategy.USER_IN_TOPIC,
     )
     dp_b.include_router(create_text_input_llm_router(config, llm=llm))
 
@@ -390,11 +394,11 @@ async def test_restart_resilience_state_preserved(
             ],
         )
         await bot_b.bot.send_message(
-            chat_id=bot_b.chat_id, text="confirm?", reply_markup=kb,
+            chat_id=bot_b.chat_id,
+            text="confirm?",
+            reply_markup=kb,
         )
-        assert (
-            await _fsm_state_name(dp_b, bot_b)
-        ) == "FlowStates:waiting_confirm"
+        assert (await _fsm_state_name(dp_b, bot_b)) == "FlowStates:waiting_confirm"
         await bot_b.click_button("fls:save")
 
     callbacks.on_save.assert_awaited_once()
@@ -430,7 +434,8 @@ async def test_property_save_context_reason_ru_matches_llm(
 
     # Separate Dispatcher per hypothesis example (clean FSM state).
     local_dp = Dispatcher(
-        storage=MemoryStorage(), fsm_strategy=FSMStrategy.USER_IN_TOPIC,
+        storage=MemoryStorage(),
+        fsm_strategy=FSMStrategy.USER_IN_TOPIC,
     )
     config = _build_config(flow_states, callbacks)
     local_dp.include_router(create_text_input_llm_router(config, llm=llm))

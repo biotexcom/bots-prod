@@ -57,13 +57,21 @@ def _mk_cq(action: CardAction, bot: AsyncMock) -> CallbackQuery:
     return cq
 
 
-@pytest.mark.parametrize("action", [
-    CardAction.ANALYSES, CardAction.OTHER,
-    CardAction.FINAL, CardAction.HISTORY,
-    CardAction.RETURN_TO_QUEUE, CardAction.ARCHIVE,
-])
+@pytest.mark.parametrize(
+    "action",
+    [
+        CardAction.ANALYSES,
+        CardAction.OTHER,
+        CardAction.FINAL,
+        CardAction.HISTORY,
+        CardAction.RETURN_TO_QUEUE,
+        CardAction.ARCHIVE,
+    ],
+)
 async def test_disabled_card_action_shows_dev_popup(
-    action: CardAction, session: RedisPotentialSession, fsm: FSMContext,
+    action: CardAction,
+    session: RedisPotentialSession,
+    fsm: FSMContext,
 ):
     fake_bot = AsyncMock()
     ca = AsyncMock()
@@ -83,25 +91,35 @@ async def test_disabled_card_action_shows_dev_popup(
 
 
 async def test_back_to_list_renders_list(
-    session: RedisPotentialSession, fsm: FSMContext,
+    session: RedisPotentialSession,
+    fsm: FSMContext,
 ):
     await session.save_msg_id(1, 123)
     await session.save_ui_state(
-        1, page=2, filter_key=None, opened_contact_id=42,
+        1,
+        page=2,
+        filter_key=None,
+        opened_contact_id=42,
     )
     fake_bot = AsyncMock()
 
     empty_row = CandidateRow(
-        id=1, name="x",
+        id=1,
+        name="x",
         track_a=PeriodTrackState(kind=TrackStateKind.EMPTY),
         track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
-        final=None, card_mode=CardMode.NORMAL,
+        final=None,
+        card_mode=CardMode.NORMAL,
     )
     list_fetcher = AsyncMock()
     list_fetcher.fetch_page.return_value = ListPageData(
-        rows=(empty_row,), page=2, total_pages=3, total=25,
-        filter=None, counts={},
+        rows=(empty_row,),
+        page=2,
+        total_pages=3,
+        total=25,
+        filter=None,
+        counts={},
     )
 
     await handle_pot_card_action(
@@ -114,17 +132,23 @@ async def test_back_to_list_renders_list(
         card_fetcher=AsyncMock(),
     )
     list_fetcher.fetch_page.assert_awaited_once_with(
-        1, filter_=None, page=2,
+        1,
+        filter_=None,
+        page=2,
     )
     await drain_pending_list_renders()
 
 
 async def test_back_to_list_no_msg_id_returns_early(
-    session: RedisPotentialSession, fsm: FSMContext,
+    session: RedisPotentialSession,
+    fsm: FSMContext,
 ):
     # Seed UI state with page but NO msg_id.
     await session.save_ui_state(
-        1, page=2, filter_key=None, opened_contact_id=42,
+        1,
+        page=2,
+        filter_key=None,
+        opened_contact_id=42,
     )
     fake_bot = AsyncMock()
     list_fetcher = AsyncMock()

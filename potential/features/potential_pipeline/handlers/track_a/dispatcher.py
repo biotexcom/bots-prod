@@ -51,13 +51,15 @@ async def handle_period_entry(
     contact_id_raw = data.get("contact_id")
     if contact_id_raw is None:
         logger.warning(
-            "track_a_dispatch_no_contact_id", telegram_id=telegram_id,
+            "track_a_dispatch_no_contact_id",
+            telegram_id=telegram_id,
         )
         return
     contact_id = int(contact_id_raw)
 
     card = await card_fetcher.fetch_card(
-        contact_id=contact_id, telegram_id=telegram_id,
+        contact_id=contact_id,
+        telegram_id=telegram_id,
     )
     track_a = card.track_a
     msg_id = callback.message.message_id
@@ -79,27 +81,36 @@ async def handle_period_entry(
     if track_a.kind == TrackStateKind.WAITING_PERIOD:
         logger.info(
             "track_a_dispatch_sub_period",
-            telegram_id=telegram_id, contact_id=contact_id,
+            telegram_id=telegram_id,
+            contact_id=contact_id,
         )
         await render_sub_period(
-            callback.bot, telegram_id,
-            contact=card.contact, state=track_a, msg_id=msg_id,
+            callback.bot,
+            telegram_id,
+            contact=card.contact,
+            state=track_a,
+            msg_id=msg_id,
         )
         return
 
     if track_a.kind == TrackStateKind.COKE_ACTIVE:
         logger.info(
             "track_a_dispatch_sub_coke",
-            telegram_id=telegram_id, contact_id=contact_id,
+            telegram_id=telegram_id,
+            contact_id=contact_id,
         )
         await render_sub_coke(
-            callback.bot, telegram_id,
-            contact=card.contact, state=track_a, msg_id=msg_id,
+            callback.bot,
+            telegram_id,
+            contact=card.contact,
+            state=track_a,
+            msg_id=msg_id,
         )
         return
 
     logger.warning(
         "track_a_dispatch_unknown_kind",
-        telegram_id=telegram_id, contact_id=contact_id,
+        telegram_id=telegram_id,
+        contact_id=contact_id,
         kind=track_a.kind.value,
     )

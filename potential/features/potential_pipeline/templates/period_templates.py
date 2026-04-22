@@ -46,7 +46,10 @@ class PeriodMainLineTemplates:
 
     @staticmethod
     def closed_success(
-        *, start_iso: str, end_iso: str, days_word: str,
+        *,
+        start_iso: str,
+        end_iso: str,
+        days_word: str,
     ) -> str:
         return _t(
             ru=f"💊✅ Пила коки {start_iso}–{end_iso} ({days_word})",
@@ -55,7 +58,11 @@ class PeriodMainLineTemplates:
 
     @staticmethod
     def closed_stopped(
-        *, start_iso: str, end_iso: str, days_word: str, reason: str,
+        *,
+        start_iso: str,
+        end_iso: str,
+        days_word: str,
+        reason: str,
     ) -> str:
         return _t(
             ru=(
@@ -70,7 +77,10 @@ class PeriodMainLineTemplates:
 
     @staticmethod
     def closed_period_cancelled(
-        *, expected_iso: str, cancelled_iso: str, reason: str,
+        *,
+        expected_iso: str,
+        cancelled_iso: str,
+        reason: str,
     ) -> str:
         return _t(
             ru=(
@@ -78,7 +88,8 @@ class PeriodMainLineTemplates:
                 f'   Причина: "{reason}"'
             ),
             uz=(
-                f"⏳❌ Oylik kutilgan edi {expected_iso} gacha — bekor qilindi {cancelled_iso}\n"
+                f"⏳❌ Oylik kutilgan edi {expected_iso} gacha — "
+                f"bekor qilindi {cancelled_iso}\n"
                 f'   Sababi: "{reason}"'
             ),
         )
@@ -95,7 +106,10 @@ WAITING_HINTS_RU: HintTable = (
         predicate=lambda d: -3 <= d <= -1,
         template="⚠️ Задерживается на {n} дней — уточни",
     ),
-    HintRule(predicate=lambda d: d <= -4, template="🔴 Задержка {n} дней — что-то не так"),
+    HintRule(
+        predicate=lambda d: d <= -4,
+        template="🔴 Задержка {n} дней — что-то не так",
+    ),
 )
 
 WAITING_HINTS_UZ: HintTable = (
@@ -139,8 +153,8 @@ class PeriodWaitingTemplates:
     @staticmethod
     def reschedule_title() -> str:
         return _t(
-            ru="⏳ Перенести \"ждём месячные\"\n\nНовая дата:",
-            uz="⏳ \"Oylik kutilmoqda\" ni ko'chirish\n\nYangi sana:",
+            ru='⏳ Перенести "ждём месячные"\n\nНовая дата:',
+            uz='⏳ "Oylik kutilmoqda" ni ko\'chirish\n\nYangi sana:',
         )
 
     @staticmethod
@@ -217,21 +231,21 @@ class PeriodCancelTemplates:
     @staticmethod
     def prompt() -> str:
         return _t(
-            ru="❌ Отменить \"ждём месячные\"\n\nНапиши причину",
-            uz="❌ \"Oylik kutilmoqda\" ni bekor qilish\n\nSababini yozing",
+            ru='❌ Отменить "ждём месячные"\n\nНапиши причину',
+            uz='❌ "Oylik kutilmoqda" ni bekor qilish\n\nSababini yozing',
         )
 
     @staticmethod
     def confirm(*, original: str, normalized: str) -> str:
         return _t(
             ru=(
-                "❌ Отменить \"ждём месячные\"\n\n"
+                '❌ Отменить "ждём месячные"\n\n'
                 f"Ты написала: {original}\n"
                 f"Исправил: {normalized}\n\n"
                 "Так правильно?"
             ),
             uz=(
-                "❌ \"Oylik kutilmoqda\" ni bekor qilish\n\n"
+                '❌ "Oylik kutilmoqda" ni bekor qilish\n\n'
                 f"Yozdingiz: {original}\n"
                 f"To'g'irladim: {normalized}\n\n"
                 "Shunday to'g'rimi?"
@@ -242,12 +256,12 @@ class PeriodCancelTemplates:
     def llm_failed(*, original: str) -> str:
         return _t(
             ru=(
-                "❌ Отменить \"ждём месячные\"\n\n"
+                '❌ Отменить "ждём месячные"\n\n'
                 f'Твой текст: "{original}"\n\n'
                 "⚠️ Не получилось обработать автоматически — проверь и подтверди."
             ),
             uz=(
-                "❌ \"Oylik kutilmoqda\" ni bekor qilish\n\n"
+                '❌ "Oylik kutilmoqda" ni bekor qilish\n\n'
                 f'Matningiz: "{original}"\n\n'
                 "⚠️ Avtomatik qayta ishlab bo'lmadi — tekshiring va tasdiqlang."
             ),
@@ -256,9 +270,9 @@ class PeriodCancelTemplates:
     @staticmethod
     def manual_prompt() -> str:
         return _t(
-            ru="❌ Отменить \"ждём месячные\"\n\nНапиши своими словами как правильно",
+            ru='❌ Отменить "ждём месячные"\n\nНапиши своими словами как правильно',
             uz=(
-                "❌ \"Oylik kutilmoqda\" ni bekor qilish\n\n"
+                '❌ "Oylik kutilmoqda" ni bekor qilish\n\n'
                 "O'z so'zlaringiz bilan to'g'ri yozing"
             ),
         )

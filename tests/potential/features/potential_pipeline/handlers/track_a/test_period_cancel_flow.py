@@ -33,7 +33,9 @@ async def test_on_save_calls_canceller_with_bilingual_reason() -> None:
     bot.edit_message_text = AsyncMock()
 
     on_save = _make_on_save_with_bot(
-        bot=bot, canceller=canceller, card_fetcher=card_fetcher,
+        bot=bot,
+        canceller=canceller,
+        card_fetcher=card_fetcher,
     )
     ctx = SaveContext(
         telegram_id=99,
@@ -48,9 +50,13 @@ async def test_on_save_calls_canceller_with_bilingual_reason() -> None:
     await on_save(ctx)
 
     canceller.cancel_waiting_period.assert_awaited_once_with(
-        contact_id=42, telegram_id=99, previous_event_id=7,
-        reason_ru="ошибка", reason_uz="xato",
-        original_lang="ru", normalized_by_llm=True,
+        contact_id=42,
+        telegram_id=99,
+        previous_event_id=7,
+        reason_ru="ошибка",
+        reason_uz="xato",
+        original_lang="ru",
+        normalized_by_llm=True,
     )
 
 
@@ -63,11 +69,18 @@ async def test_on_save_skips_without_active_waiting() -> None:
 
     bot = MagicMock()
     on_save = _make_on_save_with_bot(
-        bot=bot, canceller=canceller, card_fetcher=card_fetcher,
+        bot=bot,
+        canceller=canceller,
+        card_fetcher=card_fetcher,
     )
     ctx = SaveContext(
-        telegram_id=99, entity_id=42, thread_id=0, entry_msg_id=555,
-        reason_ru="x", reason_uz="x", original_lang="ru",
+        telegram_id=99,
+        entity_id=42,
+        thread_id=0,
+        entry_msg_id=555,
+        reason_ru="x",
+        reason_uz="x",
+        original_lang="ru",
         normalized_by_llm=True,
     )
     await on_save(ctx)
@@ -98,6 +111,9 @@ def test_build_router() -> None:
     card_fetcher = AsyncMock()
     llm = AsyncMock()
     router = build_router(
-        bot=bot, canceller=canceller, card_fetcher=card_fetcher, llm=llm,
+        bot=bot,
+        canceller=canceller,
+        card_fetcher=card_fetcher,
+        llm=llm,
     )
     assert router is not None

@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date
 from unittest.mock import AsyncMock, MagicMock
 
-from potential.features.potential_pipeline.handlers.track_a.period_reschedule_picker import (
+from potential.features.potential_pipeline.handlers.track_a.period_reschedule_picker import (  # noqa: E501
     _make_cancel_to,
     _make_on_selected,
     build_router,
@@ -29,15 +29,18 @@ async def test_on_selected_calls_reschedule() -> None:
     card_fetcher.fetch_card = AsyncMock(return_value=card)
 
     on_selected = _make_on_selected(
-        reschedule=reschedule, card_fetcher=card_fetcher,
+        reschedule=reschedule,
+        card_fetcher=card_fetcher,
     )
     bot = MagicMock()
     bot.edit_message_text = AsyncMock()
     await on_selected(bot, 99, 0, 42, 555, date(2026, 4, 28))
 
     reschedule.reschedule_waiting.assert_awaited_once_with(
-        contact_id=42, telegram_id=99,
-        previous_event_id=7, new_expected_date=date(2026, 4, 28),
+        contact_id=42,
+        telegram_id=99,
+        previous_event_id=7,
+        new_expected_date=date(2026, 4, 28),
     )
 
 
@@ -49,7 +52,8 @@ async def test_on_selected_skips_without_active_waiting() -> None:
     card_fetcher.fetch_card = AsyncMock(return_value=card)
 
     on_selected = _make_on_selected(
-        reschedule=reschedule, card_fetcher=card_fetcher,
+        reschedule=reschedule,
+        card_fetcher=card_fetcher,
     )
     bot = MagicMock()
     await on_selected(bot, 99, 0, 42, 555, date(2026, 4, 28))
