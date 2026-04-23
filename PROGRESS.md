@@ -1,4 +1,129 @@
 
+## Phase S5: Track B — analyses + treatment + retake + Mode 3 (2026-04-23)
+**Date:** 2026-04-23
+**Goal:** Trainees run the full Track B cycle (`🧪 Анализы → ✅ Пришла → verdict(ok|treatment|rejected) → [treatment cycle: 🧪 Пересдача / 📅 Продлить / ❌ Не лечилась]`) end-to-end. Main-card Track B line renders 14 spec states; 3 sub-cards (waiting/result/treatment) wire 3-4 buttons each. 3 `DatePickerFlow` instances + 3 `TextInputWithLLMFlow` instances + 2 NEW compound 2-stage text+date flows. `compute_track_b` upgraded from S2 EMPTY-only stub. `CardMode.REJECTED` (Mode 3) gets first real rendering with restricted keyboard. Mode-guard popups block cached pre-final keyboards (PM-S5-9).
+**Plan:** `docs/plans/2026-04-22-phase-s5-track-b-analyses.md` (23 tasks, 12 PM-S5 pre-mortem items, 18-skill review ledger).
+
+### Created files
+| File | Purpose |
+|------|---------|
+| `potential/services/analysis_service.py` | `AnalysisService` -- 9-method orchestrator: save_analyses_appointment, reschedule_analyses, mark_analysis_submitted, cancel_analyses_no_show, record_verdict_ok, record_verdict_treatment (2-event txn), record_verdict_rejected (2-event txn), prolong_treatment, cancel_treatment_not_treated. Takes EventWriter + EventBulkWriter Protocols; `__slots__` |
+| `potential/providers/analysis_service.py` | `AnalysisServiceProvider` -- REQUEST scope, `AnyOf[AnalysisService, AnalysesAppointmentSaver, AnalysesRescheduler, AnalysisSubmissionMarker, AnalysesNoShowCanceller, AnalysisVerdictRecorder, TreatmentProlonger, TreatmentCanceller]` -- 7 ISP protocols |
+| `potential/features/potential_pipeline/render/track_b_line.py` | Pure formatter `build_track_b_line(state)` for 14 main-card states + 30-char reason truncation |
+| `potential/features/potential_pipeline/render/sub_analyses_waiting.py` | "Анализы назначены, ждём явку" sub-card render (text + 4-button keyboard + fire-and-forget) |
+| `potential/features/potential_pipeline/render/sub_analyses_result.py` | "Сдала, ждём результат" sub-card with 3 verdict buttons |
+| `potential/features/potential_pipeline/render/sub_treatment.py` | "Лечится до N" sub-card with PM-S5-11 description truncation (≤2000 chars) |
+| `potential/features/potential_pipeline/templates/analysis_templates.py` | 10 template classes + 3 HintTables (analyses_waiting / analyses_result / treatment), all bilingual ru/uz |
+| `potential/features/potential_pipeline/handlers/track_b/dispatcher.py` | `handle_analyses_entry` -- routes by track_b.kind (EMPTY/CLOSED → picker, ANALYSIS_ACTIVE+!submitted → sub_waiting, ANALYSIS_ACTIVE+submitted → sub_result, TREATMENT_ACTIVE → sub_treatment) |
+| `potential/features/potential_pipeline/handlers/track_b/analyses_picker.py` | `enter_analyses_picker(callback, state, contact_id, is_retake, previous_treatment_event_id)` + `create_analyses_picker_router()` |
+| `potential/features/potential_pipeline/handlers/track_b/analyses_reschedule_picker.py` | DatePicker on TrackBSub.WAITING_RESCHEDULE → `action_extended` for analysis chain |
+| `potential/features/potential_pipeline/handlers/track_b/analyses_submit.py` | TrackBSub.WAITING_ARRIVED single-event handler → `analysis_submitted` |
+| `potential/features/potential_pipeline/handlers/track_b/analyses_cancel_flow.py` | TextInputWithLLMFlow on WAITING_NO_SHOW → `action_cancelled(no_show)` |
+| `potential/features/potential_pipeline/handlers/track_b/verdict_ok.py` | TrackBSub.VERDICT_OK single-event handler → `analysis_result(verdict=ok)` |
+| `potential/features/potential_pipeline/handlers/track_b/verdict_treatment_flow.py` | NEW compound 2-stage flow: text description → calendar end_date → 2-event txn (analysis_result + action_scheduled treatment) |
+| `potential/features/potential_pipeline/handlers/track_b/verdict_rejected_flow.py` | TextInputWithLLMFlow → 2-event txn (analysis_result + contact_rejected); compute_card_mode flips to Mode 3 |
+| `potential/features/potential_pipeline/handlers/track_b/treatment_retake_picker.py` | TrackBSub.TREATMENT_RETAKE → enter_analyses_picker(is_retake=True) |
+| `potential/features/potential_pipeline/handlers/track_b/treatment_prolong_flow.py` | NEW compound 2-stage flow: addition text → new end_date → `action_extended` |
+| `potential/features/potential_pipeline/handlers/track_b/treatment_cancel_flow.py` | TextInputWithLLMFlow on TREATMENT_CANCEL → `action_cancelled(not_treated)` |
+| `potential/features/potential_pipeline/handlers/track_b/sub_card_buttons.py` | WAITING_BACK / RESULT_BACK / TREATMENT_BACK re-render main card with webapp_url |
+| `tests/potential/scenarios/test_track_b_full_cycle.py` | 6 E2E scenarios via real AnalysisService + test_pool: appointed→submitted→ok / no_show / treatment+prolong+retake+ok / treatment_cancel / rejected→Mode 3 / 3-reschedule chain |
+
+### Modified files
+| File | What changed |
+|------|-------------|
+| `potential/models/enums.py` | Add `TrackStateKind.TREATMENT_ACTIVE`; `ReasonCode` += {NO_SHOW, NOT_TREATED, DOCTOR_REJECT} |
+| `potential/models/track_state.py` | `AnalysisTrackState` expanded to 18 fields (appointment + submitted + verdict + treatment + closed) |
+| `potential/services/track_state/analysis.py` | Full event-fold (replaces S2 EMPTY stub). 5 kinds + chain-aware ACTION_EXTENDED + post-fold overdue/days_since_submit fill-in |
+| `potential/services/protocols.py` | Add 7 Track B Protocols (all `@runtime_checkable`) |
+| `potential/features/potential_pipeline/callbacks.py` | Add `TrackBSubAction` StrEnum (12 actions) + `TrackBSub(CallbackData, prefix="trkb")` (worst-case 22 bytes) |
+| `potential/features/potential_pipeline/render/main_card.py` | `_build_mode_body` calls `build_track_b_line(card.track_b)` instead of `track_b_empty()` placeholder |
+| `potential/features/potential_pipeline/render/formatting.py` | `format_candidate_state_lines` returns Track A + Track B lines together when both active |
+| `potential/features/potential_pipeline/templates/main_card.py` | Add 7 mode-guard popups (rejected/in_program/not_joined/other_active_blocks_ab/ab_active_blocks_other/archive_coming_soon/history_coming_soon) |
+| `potential/features/potential_pipeline/handlers/card.py` | Remove ANALYSES from `_DISABLED_ACTIONS`; add ANALYSES branch (lazy import); add `_TRACK_ACTIONS` + `_mode_guard_popup_text` helper; ARCHIVE/HISTORY use dedicated stub popups |
+| `potential/features/potential_pipeline/handlers/__init__.py` | `register_all` includes 11 new Track B sub-routers; per-text-flow ContentFilterMiddleware (5 instances) |
+| `tests/potential/conftest.py` | `PotentialMockHolder.analysis_service: AsyncMock(spec=AnalysisService)` + provide `AnyOf[AnalysisService, ...7 protocols]` at REQUEST scope |
+| `pyproject.toml` | Ignore RUF002/RUF003 (Cyrillic look-alike chars in docstrings/comments — same false positive as RUF001) |
+| `docs/potential/architecture.md` | §17 marks S5 DONE with comprehensive implementation summary |
+| `docs/potential/analyses-flow.md` | Removed stale `UPDATE contacts.rejected_at` line (status is event-derived) |
+| `docs/potential/db-schema.md` | Removed in_program_at/archived_at/rejected_at column rows; added "NOT ADDED" architectural-decision note |
+| `.claude/rules/development-plan.md` | Phase S5 marked DONE |
+| `.claude/rules/project-structure.md` | Added 11 new track_b/ handler files + 3 sub-card render modules + analysis_templates.py + analysis_service.py + AnalysisServiceProvider |
+| `.claude/rules/dependency-injection.md` | Added §23 AnalysisServiceProvider documentation |
+| `.claude/rules/handlers.md` | Added §38-40: Track B handler patterns + Mode-guard popups + compound 2-stage flow pattern |
+
+### How It Works
+1. **Pure event-sourcing fold.** `compute_track_b(events, *, now) -> AnalysisTrackState` folds the contact's event log left-to-right. Tracks 5 kinds: EMPTY, ANALYSIS_ACTIVE (appointed | submitted, primary | retake), TREATMENT_ACTIVE (in-time | overdue), CLOSED_SUCCESS (verdict=ok), CLOSED_NEGATIVE (no_show | not_treated | doctor_reject). Chain-aware ACTION_EXTENDED via `analysis_chain_ids` / `treatment_chain_ids` sets. PM-S5-7: every fresh `action_scheduled(kind=analysis)` clears chain/counters/treatment-description for clean retake/restart.
+2. **Main-card Mode 1 renders both Track A + Track B lines.** S5 wires `build_track_b_line` into `_build_mode_body`. Track A renders first, Track B second per spec.
+3. **ANALYSES click routing.** `PotCard.ANALYSES` is delegated INSIDE S2's `handle_pot_card_action` (not a sibling router — aiogram "first match wins"). `handle_analyses_entry` fetches the card, branches on `track_b.kind` + `submitted_at`.
+4. **Mode-guard popups (PM-S5-9).** Before dispatching PERIOD/ANALYSES/OTHER/FINAL, the handler re-fetches the card and checks `card.mode`. If REJECTED/IN_PROGRAM/NOT_JOINED, pops a localized popup explaining why tracks are unavailable. Single fetch — no duplicate work.
+5. **Sub-cards.** `sub_analyses_waiting.py`, `sub_analyses_result.py`, `sub_treatment.py` are independent render modules mirroring S4's pattern (text builder + keyboard builder + async render + fire-and-forget with `_pending` set + `add_done_callback`). HintTables drive dynamic hints (`💡 Осталось N дней` / `⏰ Сегодня день сдачи` / `⚠️ N дней без результата` / etc).
+6. **Compound 2-stage flows (NEW pattern).** `verdict_treatment_flow.py` + `treatment_prolong_flow.py` combine TextInputWithLLMFlow (stage 1 -- description text) with manual DatePicker emission (stage 2 -- end_date). Stage 1 SAVE writes ZERO DB events (PM-S5-6: trainee can abandon between stages with no orphan events). Stage 2 calendar pick reads description from FSM data + calls the transactional service method (`record_verdict_treatment` does `append_many` of [analysis_result, action_scheduled] in PM-S5-2 order).
+7. **Mode 3 rendering.** `compute_card_mode` flips to REJECTED on `CONTACT_REJECTED` event detection. `_build_mode_body` renders the rejection banner; `build_main_card_keyboard(mode=REJECTED)` shows only `[✏️ Изменить]` (WebApp), `[🗑 В архив]` (S5 stub popup), `[📜 История]` (S5 stub popup), `[◀ К списку]`. S6/S7 will replace stubs with real archive/history flows.
+8. **Lifespan wiring inherited from S4b.** `register_all(parent)` includes all 11 Track B sub-routers AFTER existing 6 Track A sub-routers. ContentFilterMiddleware attached per text-input flow (5 instances).
+
+### Key Decisions
+- **`AnalysisService` 9 methods on single domain.** At the patterns.md §9 "7+ methods → God class" boundary; justified by single responsibility (Track B event-write orchestration), stateless pool-wrapper, zero shared mutable state. Same trade-off as S4 PeriodService (6 methods); proportional to the larger Track B domain.
+- **`AnalysisVerdictRecorder` Protocol groups 3 verdict methods** — they're invoked from one trainee-facing sub-card with 3 buttons; splitting would force three separate Dishka resolutions in the verdict handlers.
+- **Compound 2-stage flow pattern.** First time a flow combines text + date stages. Stage 1 SAVE stores description in FSM data + manually emits calendar via `build_calendar(lang).start_calendar()` (does NOT include `create_date_picker_router` — would force a `_NeverEntry` filter). Stage 2 handler registered on parent router with `StateFilter(SG.waiting_end_date) + SimpleCalendarCallback.filter()`. PM-S5-6 partial-flow safety: stage 1 SAVE writes zero DB events.
+- **Mode-guard popups, not button hiding.** Cached keyboards from pre-final modes still show track buttons. Re-checking `card.mode` on every track-action click costs one extra fetch (~50ms). The popup is the graceful UX; "next refresh shows correct mode" is the recovery.
+- **No new migration.** S1b's `candidate_events` + indexes + `contacts.pipeline_added_at` cover every Track B query path. `contacts.rejected_at` / `archived_at` / `in_program_at` columns deliberately NOT added (statuses are event-derived per S1b architectural decision).
+- **`append_many` for 2-event txns** instead of `complete_and_schedule`. The latter's parameter names (`completed_event_type` / `scheduled_event_type`) are misleading for our use (`analysis_result` + `action_scheduled` OR `analysis_result` + `contact_rejected`).
+
+### Observability
+- `analyses_appointment_saved` / `analyses_rescheduled` / `analysis_submitted_marked` / `analyses_cancelled_no_show` / `analysis_verdict_ok_recorded` / `analysis_verdict_treatment_recorded` / `analysis_verdict_rejected_recorded` / `treatment_prolonged` / `treatment_cancelled_not_treated` at INFO (with contact_id, telegram_id, event_id).
+- `track_b_dispatch_picker` / `track_b_dispatch_sub_analyses_waiting` / `track_b_dispatch_sub_analyses_result` / `track_b_dispatch_sub_treatment` at INFO.
+- `track_b_dispatch_no_contact_id` / `track_b_dispatch_unknown_kind` at WARNING.
+- `mode_guard_popup` at INFO (with mode, action).
+- Missing-active-event WARNING logs: `analyses_submit_no_active_appointment`, `analyses_reschedule_no_active_appointment`, `analyses_cancel_no_active_appointment`, `verdict_record_no_active_submission`, `treatment_prolong_no_active_treatment`, `treatment_cancel_no_active_treatment`.
+- `verdict_treatment_description_saved` / `treatment_prolong_description_saved` at INFO (audit trail for compound flow stage 1 SAVE — partial completion is by-design per PM-S5-6).
+- Render fire-and-forget failures (ERROR via `_on_done`): `background_sub_analyses_waiting_render_failed`, `background_sub_analyses_result_render_failed`, `background_sub_treatment_render_failed` -- include `task_name` + `exc_info=task.exception()`.
+
+### Pre-mortem hardening (PM-S5-1..12)
+- **PM-S5-1**: Chain-id drift across retake boundaries. Hardening: docstring on compute_track_b's chain reset contract + scenario test.
+- **PM-S5-2**: ANALYSIS_RESULT MUST come BEFORE ACTION_SCHEDULED(treatment) in the event stream. Hardening: 2 dedicated repo tests assert `ids[0] < ids[1]` for both verdict_treatment + verdict_rejected (test_append_many_preserves_order_for_verdict_*).
+- **PM-S5-3**: Stringly-typed JSONB payload keys. Hardening: 12 service unit tests assert EXACT payload-dict equality.
+- **PM-S5-4**: ContactNotFoundError on card-fetch race. Mitigation: middleware catches; no per-handler popup (defer to S7).
+- **PM-S5-5**: ForeignKeyViolationError on archived-contact race. Mitigation: middleware catches; no retry (events_isolation prevents same-trainee race).
+- **PM-S5-6**: Compound flow abandoned between stages. Hardening: stage 1 SAVE writes ZERO DB events; abandon = clean slate. Logged via `verdict_treatment_description_saved` for audit.
+- **PM-S5-7**: Extension-counter display drift on new analysis cycle after closed treatment. Hardening: explicit chain/counter reset in compute_track_b + scenario test `test_new_analyses_cycle_after_closed_treatment_resets_counters`.
+- **PM-S5-8**: Date arithmetic timezone drift. Hardening: service uses caller-provided dates blindly; unit test `test_save_uses_caller_provided_date_not_business_today` verifies.
+- **PM-S5-9**: Mode-guard popup race. Hardening: 8 parametrized tests covering Mode 3/4/5 × PERIOD/ANALYSES.
+- **PM-S5-10**: Retake-after-retake state correctness. Hardening: `retake_depth_property` Hypothesis test (1-5 cycles).
+- **PM-S5-11**: Treatment description concatenation grows unbounded. Hardening: render layer truncates at 2000 chars + adds "show full history" hint; regression test asserts ≤3500-char output for 60-line input.
+- **PM-S5-12**: S6 archive flow regression vector for Mode 3. Hardening: doc note in archive-flow.md + S6 task-list reminder.
+
+### Test Results
+1549 tests pass (vs 1369 S4c baseline, +180 new):
+- **27 compute_track_b tests** (22 scenarios + 6 Hypothesis properties + retake_depth + extension_count_monotonic).
+- **12 AnalysisService unit tests** (exact payload-dict assertions per method, PM-S5-8 TZ-test).
+- **20 track_b_line tests** (RU exact + UZ substring for all 14 spec states).
+- **37 analysis template tests** (UZ branch per class, hint tables, all 10 template classes).
+- **22 sub-card render tests** (3 sub-cards × text + keyboard + RU/UZ + hint boundaries + PM-S5-11 truncation).
+- **8 main-card-mode3 + main-card-tracks tests** (Mode 3 keyboard layout, both-tracks rendering).
+- **15 callback / handler tests** (TrackBSub callback, mode-guard popups, ARCHIVE/HISTORY stubs).
+- **25 Track B handler structure tests** (router handler counts, StatesGroup invariants).
+- **6 E2E scenario tests** (full Track B cycles via real AnalysisService + test_pool).
+- **2 PM-S5-2 regression tests** (append_many preserves order for both 2-event flows).
+- **2 register_all tests** (Track A + Track B routers wired correctly).
+
+Known pre-existing flake (`test_contact_potential_reader.py::TestGetPage::*` — xdist DB-sharing race from S3) still intermittent; passes in isolation.
+
+### Specs and rules updated
+- `docs/potential/architecture.md §17`: Phase S5 marked DONE.
+- `docs/potential/analyses-flow.md`: removed stale `UPDATE contacts.rejected_at` line.
+- `docs/potential/db-schema.md`: explicit "NOT ADDED" note on rejected_at/archived_at/in_program_at columns.
+- `.claude/rules/development-plan.md`: Phase S5 marked DONE.
+- `.claude/rules/project-structure.md`: 11 new track_b/ files + sub-cards + analysis_templates + analysis_service + AnalysisServiceProvider listed.
+- `.claude/rules/dependency-injection.md §23`: AnalysisServiceProvider documentation.
+- `.claude/rules/handlers.md §38-40`: Track B patterns + mode-guard + compound flow.
+
+### Post-work review summary
+- **/lint**: ruff clean (50→0 errors after RUF002/003 ignore + E501 reformatting); mypy clean on production S5 files; only pre-existing libs/providers/infra.py:77 redis-py typing race remains (S4c-baseline).
+- **/test-quality**: 6 Hypothesis properties on compute_track_b; 4 manual mutations verified by reading test code (exact payload-dict, chain reset, is_retake propagation, append_many ordering).
+- **/audit**: zero TODOs/FIXMEs in S5 production code; no bare except / except Exception; PII audit clean (only int IDs in logs).
+- **/pr-review-toolkit**: manual 6-pass review in main context (subagent-disallowed by user instruction). Code-review/simplifier/silent-failure-hunter/type-design/comment/test-coverage all pass. No findings requiring fixes.
+- **/commit**: 23 commits 7c31db9..56d89dc covering all S5 plan tasks 1-23.
+
 ## Phase S4c: Major cleanup — owner UI + recorder + visa_bot + dead libs + deployment flatten (2026-04-22)
 **Date:** 2026-04-22
 **Goal:** Collapse codebase to single-bot scope (call_bot + potential + shared libs). Remove owner UI, unitalk_recorder infra, visa_bot, dead libs/ utilities; flatten `deployment/call-bot/` → `deployment/`; prune orphan config fields, deps, rules.
