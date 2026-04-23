@@ -160,7 +160,7 @@ def create_analyses_picker_router() -> Router:
         data = await state.get_data()
         is_retake = bool(data.get("is_retake", False))
         prev_treatment_id = data.get("previous_treatment_event_id")
-        # PM-S3-4: clear before business logic.
+        # Clear FSM before the write so a retried click doesn't double-save.
         await state.clear()
         await saver.save_analyses_appointment(
             contact_id=entity_id,
@@ -189,7 +189,7 @@ def create_analyses_picker_router() -> Router:
         bot: FromDishka[Bot],
     ) -> None:
         telegram_id, entity_id, entry_msg_id = await build_date_context(cb, state)
-        # PM-S4-3: preserve FSM data on cancel for sub-card re-render.
+        # Preserve FSM data on cancel so the sub-card re-render reads contact_id.
         await state.set_state(None)
         card = await card_fetcher.fetch_card(
             contact_id=entity_id,

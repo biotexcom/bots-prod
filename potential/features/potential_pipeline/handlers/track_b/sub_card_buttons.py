@@ -38,8 +38,9 @@ async def _re_render_main(
     contact_id = int(data.get("contact_id", 0))
     if contact_id == 0:
         logger.warning(
-            f"{log_event}_no_contact_id",
+            "track_b_back_no_contact_id",
             telegram_id=telegram_id,
+            log_event=log_event,
         )
         return
     card = await card_fetcher.fetch_card(

@@ -1,7 +1,9 @@
 """[🔴 Не подходит] TextInputWithLLMFlow -> 2-event txn.
 
 Writes ANALYSIS_RESULT(verdict=rejected) + CONTACT_REJECTED atomically
-via append_many. PM-S5-2 ordering: result MUST come before rejection.
+via append_many. ANALYSIS_RESULT must precede CONTACT_REJECTED so the
+verdict closes the analysis cycle before compute_card_mode observes the
+rejection and flips into Mode 3.
 """
 
 from __future__ import annotations
@@ -128,7 +130,7 @@ def create_verdict_rejected_flow_router() -> Router:
             await state.clear()
             return
         await state.clear()
-        # PM-S5-2: ANALYSIS_RESULT MUST come BEFORE CONTACT_REJECTED.
+        # ANALYSIS_RESULT first, then CONTACT_REJECTED -- see module docstring.
         await recorder.record_verdict_rejected(
             contact_id=ctx.entity_id,
             telegram_id=ctx.telegram_id,

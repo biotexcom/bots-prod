@@ -121,7 +121,7 @@ def create_analyses_cancel_flow_router() -> Router:
             )
             await state.clear()
             return
-        # PM-S3-4: clear before business logic.
+        # Clear FSM before the write so a retried click doesn't double-save.
         await state.clear()
         await canceller.cancel_analyses_no_show(
             contact_id=ctx.entity_id,
@@ -156,7 +156,7 @@ def create_analyses_cancel_flow_router() -> Router:
         entity_id = int(data.get("contact_id", 0))
         entry_msg_id = int(data.get("entry_msg_id", 0))
         telegram_id = cb.from_user.id
-        # PM-S4-3: preserve FSM data so the sub-card re-render reads contact_id.
+        # Preserve FSM data so the sub-card re-render reads contact_id.
         await state.set_state(None)
         card = await card_fetcher.fetch_card(
             contact_id=entity_id,

@@ -117,7 +117,7 @@ def create_analyses_reschedule_router() -> Router:
         bot: FromDishka[Bot],
     ) -> None:
         telegram_id, entity_id, entry_msg_id = await build_date_context(cb, state)
-        # PM-S4-3: preserve FSM data on cancel.
+        # Preserve FSM data on cancel so the sub-card re-render reads contact_id.
         await state.set_state(None)
         card = await card_fetcher.fetch_card(
             contact_id=entity_id,

@@ -419,7 +419,7 @@ class SubTreatmentTemplates:
 
     @staticmethod
     def truncation_hint() -> str:
-        """PM-S5-11: shown when description has been truncated."""
+        """Shown when treatment description has been truncated for display."""
         return _t(
             ru="\n... (полная история в [📜 История])",
             uz="\n... (to'liq tarix [📜 Tarix] da)",

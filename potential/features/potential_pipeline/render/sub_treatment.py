@@ -1,7 +1,8 @@
 """Sub-card "Лечится" -- treatment-active sub-card with 3 buttons.
 
-PM-S5-11: caps the description block at _DESCRIPTION_MAX chars to avoid
-MESSAGE_TOO_LONG when a trainee chains many prolongations.
+Caps the description block at _DESCRIPTION_MAX chars to avoid
+MESSAGE_TOO_LONG when a trainee chains many prolongations -- each prolong
+appends to treatment_description_*, growth is unbounded.
 """
 
 from __future__ import annotations
@@ -33,7 +34,7 @@ from potential.models.track_state import AnalysisTrackState
 logger = structlog.get_logger(__name__)
 
 _DD_MM_YYYY: Final[str] = "%d.%m.%Y"
-_DESCRIPTION_MAX: Final[int] = 2000  # PM-S5-11
+_DESCRIPTION_MAX: Final[int] = 2000
 
 
 def _hint(state: AnalysisTrackState, now: date) -> str:
@@ -50,7 +51,7 @@ def _ext_word(count: int) -> str:
 
 
 def _description_for_lang(state: AnalysisTrackState) -> str:
-    """PM-S5-11: cap description at 2000 chars with a truncation hint appended."""
+    """Cap description at 2000 chars with a truncation hint appended."""
     desc = (
         state.treatment_description_uz
         if _lang_var.get() == "uz"

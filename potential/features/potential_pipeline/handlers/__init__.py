@@ -79,6 +79,29 @@ def _state_key(state_obj: object) -> str:
     return state_obj.state
 
 
+def _text_only_content_filter(*states: object) -> ContentFilterMiddleware:
+    """ContentFilterMiddleware that allows only `text` in the given FSM states.
+
+    Non-listed states use the soft `use_menu_buttons` fallback. Used by every
+    text-input flow router so stray photos/stickers in waiting_* states get a
+    "send text" reply instead of falling through to the handler.
+    """
+    text_rule = ContentRule(
+        allowed=frozenset({"text"}),
+        error_msg=ContentFilterTemplates.send_text(),
+    )
+    return ContentFilterMiddleware(
+        default_msg=ContentFilterTemplates.use_menu_buttons(),
+        rules={_state_key(s): text_rule for s in states},
+    )
+
+
+def _attach_text_flow(parent: Router, router: Router, *states: object) -> None:
+    """Attach text-only ContentFilterMiddleware to `router`, include on `parent`."""
+    router.message.outer_middleware(_text_only_content_filter(*states))
+    parent.include_router(router)
+
+
 def register_all(parent: Router) -> None:
     """Include all sub-routers on the parent `potential_pipeline` router."""
     # S2: start / list / card — callback-only routers. No ContentFilterMiddleware.
@@ -92,44 +115,25 @@ def register_all(parent: Router) -> None:
     parent.include_router(create_period_reschedule_router())
     parent.include_router(create_period_waiting_router())
 
-    # S4 Track A text-input routers — attach ContentFilterMiddleware per-router
-    # so stray photos/stickers in FSM waiting_* states are filtered with the
-    # "send text" reply; non-waiting_* states use the soft menu-buttons fallback.
-    period_cancel_mw = ContentFilterMiddleware(
-        default_msg=ContentFilterTemplates.use_menu_buttons(),
-        rules={
-            _state_key(PeriodCancelSG.waiting_input): ContentRule(
-                allowed=frozenset({"text"}),
-                error_msg=ContentFilterTemplates.send_text(),
-            ),
-            _state_key(PeriodCancelSG.waiting_manual): ContentRule(
-                allowed=frozenset({"text"}),
-                error_msg=ContentFilterTemplates.send_text(),
-            ),
-        },
-    )
-    period_cancel_router = create_period_cancel_router()
-    period_cancel_router.message.outer_middleware(period_cancel_mw)
-    parent.include_router(period_cancel_router)
+    # Text-input flow routers -- ContentFilterMiddleware blocks stray
+    # photos/stickers in waiting_input/waiting_manual states with a "send text"
+    # reply; other states use the soft menu-buttons fallback.
 
-    coke_stop_mw = ContentFilterMiddleware(
-        default_msg=ContentFilterTemplates.use_menu_buttons(),
-        rules={
-            _state_key(CokeStopSG.waiting_input): ContentRule(
-                allowed=frozenset({"text"}),
-                error_msg=ContentFilterTemplates.send_text(),
-            ),
-            _state_key(CokeStopSG.waiting_manual): ContentRule(
-                allowed=frozenset({"text"}),
-                error_msg=ContentFilterTemplates.send_text(),
-            ),
-        },
+    # Track A
+    _attach_text_flow(
+        parent,
+        create_period_cancel_router(),
+        PeriodCancelSG.waiting_input,
+        PeriodCancelSG.waiting_manual,
     )
-    coke_stop_router = create_coke_stop_router()
-    coke_stop_router.message.outer_middleware(coke_stop_mw)
-    parent.include_router(coke_stop_router)
+    _attach_text_flow(
+        parent,
+        create_coke_stop_router(),
+        CokeStopSG.waiting_input,
+        CokeStopSG.waiting_manual,
+    )
 
-    # ===== S5 Track B: callback-only routers =====
+    # Track B -- callback-only routers (no ContentFilter needed)
     parent.include_router(create_sub_card_buttons_track_b_router())
     parent.include_router(create_analyses_submit_router())
     parent.include_router(create_verdict_ok_router())
@@ -137,89 +141,34 @@ def register_all(parent: Router) -> None:
     parent.include_router(create_analyses_reschedule_router())
     parent.include_router(create_treatment_retake_router())
 
-    # ===== S5 Track B: text-input + compound flows -- need ContentFilter =====
-
-    analyses_cancel_mw = ContentFilterMiddleware(
-        default_msg=ContentFilterTemplates.use_menu_buttons(),
-        rules={
-            _state_key(AnalysesCancelSG.waiting_input): ContentRule(
-                allowed=frozenset({"text"}),
-                error_msg=ContentFilterTemplates.send_text(),
-            ),
-            _state_key(AnalysesCancelSG.waiting_manual): ContentRule(
-                allowed=frozenset({"text"}),
-                error_msg=ContentFilterTemplates.send_text(),
-            ),
-        },
+    # Track B -- text-input + compound flows
+    _attach_text_flow(
+        parent,
+        create_analyses_cancel_flow_router(),
+        AnalysesCancelSG.waiting_input,
+        AnalysesCancelSG.waiting_manual,
     )
-    analyses_cancel_router = create_analyses_cancel_flow_router()
-    analyses_cancel_router.message.outer_middleware(analyses_cancel_mw)
-    parent.include_router(analyses_cancel_router)
-
-    verdict_treatment_mw = ContentFilterMiddleware(
-        default_msg=ContentFilterTemplates.use_menu_buttons(),
-        rules={
-            _state_key(VerdictTreatmentSG.waiting_input): ContentRule(
-                allowed=frozenset({"text"}),
-                error_msg=ContentFilterTemplates.send_text(),
-            ),
-            _state_key(VerdictTreatmentSG.waiting_manual): ContentRule(
-                allowed=frozenset({"text"}),
-                error_msg=ContentFilterTemplates.send_text(),
-            ),
-        },
+    _attach_text_flow(
+        parent,
+        create_verdict_treatment_flow_router(),
+        VerdictTreatmentSG.waiting_input,
+        VerdictTreatmentSG.waiting_manual,
     )
-    verdict_treatment_router = create_verdict_treatment_flow_router()
-    verdict_treatment_router.message.outer_middleware(verdict_treatment_mw)
-    parent.include_router(verdict_treatment_router)
-
-    verdict_rejected_mw = ContentFilterMiddleware(
-        default_msg=ContentFilterTemplates.use_menu_buttons(),
-        rules={
-            _state_key(VerdictRejectedSG.waiting_input): ContentRule(
-                allowed=frozenset({"text"}),
-                error_msg=ContentFilterTemplates.send_text(),
-            ),
-            _state_key(VerdictRejectedSG.waiting_manual): ContentRule(
-                allowed=frozenset({"text"}),
-                error_msg=ContentFilterTemplates.send_text(),
-            ),
-        },
+    _attach_text_flow(
+        parent,
+        create_verdict_rejected_flow_router(),
+        VerdictRejectedSG.waiting_input,
+        VerdictRejectedSG.waiting_manual,
     )
-    verdict_rejected_router = create_verdict_rejected_flow_router()
-    verdict_rejected_router.message.outer_middleware(verdict_rejected_mw)
-    parent.include_router(verdict_rejected_router)
-
-    treatment_prolong_mw = ContentFilterMiddleware(
-        default_msg=ContentFilterTemplates.use_menu_buttons(),
-        rules={
-            _state_key(TreatmentProlongSG.waiting_input): ContentRule(
-                allowed=frozenset({"text"}),
-                error_msg=ContentFilterTemplates.send_text(),
-            ),
-            _state_key(TreatmentProlongSG.waiting_manual): ContentRule(
-                allowed=frozenset({"text"}),
-                error_msg=ContentFilterTemplates.send_text(),
-            ),
-        },
+    _attach_text_flow(
+        parent,
+        create_treatment_prolong_flow_router(),
+        TreatmentProlongSG.waiting_input,
+        TreatmentProlongSG.waiting_manual,
     )
-    treatment_prolong_router = create_treatment_prolong_flow_router()
-    treatment_prolong_router.message.outer_middleware(treatment_prolong_mw)
-    parent.include_router(treatment_prolong_router)
-
-    treatment_cancel_mw = ContentFilterMiddleware(
-        default_msg=ContentFilterTemplates.use_menu_buttons(),
-        rules={
-            _state_key(TreatmentCancelSG.waiting_input): ContentRule(
-                allowed=frozenset({"text"}),
-                error_msg=ContentFilterTemplates.send_text(),
-            ),
-            _state_key(TreatmentCancelSG.waiting_manual): ContentRule(
-                allowed=frozenset({"text"}),
-                error_msg=ContentFilterTemplates.send_text(),
-            ),
-        },
+    _attach_text_flow(
+        parent,
+        create_treatment_cancel_flow_router(),
+        TreatmentCancelSG.waiting_input,
+        TreatmentCancelSG.waiting_manual,
     )
-    treatment_cancel_router = create_treatment_cancel_flow_router()
-    treatment_cancel_router.message.outer_middleware(treatment_cancel_mw)
-    parent.include_router(treatment_cancel_router)

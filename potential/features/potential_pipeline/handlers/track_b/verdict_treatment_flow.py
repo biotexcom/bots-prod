@@ -7,12 +7,14 @@ Stage 1: TextInputWithLLMFlow collects doctor_note (description).
 
 Stage 2: SimpleCalendar pick on waiting_end_date state.
   Reads description from FSM data + calls record_verdict_treatment
-  (PM-S5-2 atomic 2-event txn: ANALYSIS_RESULT + ACTION_SCHEDULED treatment).
+  (atomic 2-event txn: ANALYSIS_RESULT + ACTION_SCHEDULED treatment, in that
+  order so the cycle transitions to TREATMENT_ACTIVE).
   Re-renders main card.
   on_cancel restores sub-analyses-result.
 
-PM-S5-6: stage 1 SAVE writes ZERO DB events. Trainee can abandon between
-stages with no partial state created.
+Partial-flow safety: stage 1 SAVE writes ZERO DB events. If the trainee
+closes Telegram between stages or hits CANCEL on the calendar, the FSM
+state is dropped and no orphan events remain in candidate_events.
 """
 
 from __future__ import annotations

@@ -13,12 +13,13 @@ mutable state. Justified above the patterns.md §9 7-method threshold by the
 domain's proportional complexity (analysis + treatment + verdict = 3 sub-
 aggregates; S4 PeriodService had 6 methods for 2 sub-aggregates).
 
-PM-S5-2: record_verdict_treatment + record_verdict_rejected use
+Event ordering: record_verdict_treatment + record_verdict_rejected use
 EventBulkWriter.append_many(events_in_order) -- the list-order MUST be
 preserved by the repository (created_at ties broken by serial id, monotonic
-within one transaction).
+within one transaction). compute_track_b folds in (created_at, id) order,
+so swapping the result and the follow-up event would corrupt state.
 
-PM-S5-8 timezone note: callers MUST pass `business_today()` (or a business-tz
+Timezone contract: callers MUST pass `business_today()` (or a business-tz
 date derived from user input) for date parameters. The service blindly
 isoformats provided dates; passing UTC dates will drift day-count math.
 """
@@ -197,7 +198,8 @@ class AnalysisService:
         normalized_by_llm: bool,
         treatment_end_date: date,
     ) -> tuple[int, int]:
-        # PM-S5-2: ANALYSIS_RESULT MUST come BEFORE ACTION_SCHEDULED(treatment).
+        # ANALYSIS_RESULT MUST come BEFORE ACTION_SCHEDULED(treatment) --
+        # compute_track_b reads result first to enable TREATMENT_ACTIVE transition.
         ids = await self._bulk.append_many(
             [
                 {
@@ -248,7 +250,9 @@ class AnalysisService:
         original_lang: str,
         normalized_by_llm: bool,
     ) -> tuple[int, int]:
-        # PM-S5-2: ANALYSIS_RESULT MUST come BEFORE CONTACT_REJECTED.
+        # ANALYSIS_RESULT MUST come BEFORE CONTACT_REJECTED -- compute_card_mode
+        # observes CONTACT_REJECTED to flip into Mode 3, after the verdict closes
+        # the analysis cycle.
         ids = await self._bulk.append_many(
             [
                 {

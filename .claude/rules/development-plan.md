@@ -91,32 +91,6 @@ New pipeline package `potential/` alongside `call_bot/`. Full architecture: `doc
 
 **Bilingual UI rule (MANDATORY — all potential phases S1b-S7):** every UI-text the trainee sees — topic titles, message bodies, button labels, placeholders, popups, hints, auto-criteria suggestions — MUST go through `libs.i18n._t(ru, uz)`. The language is picked from `_lang_var` ContextVar (set by `LangMiddleware` from `event.from_user.language_code`, default `ru`). Hardcoded Russian strings in `potential/` are forbidden except: persisted values (event_type, reason_code, FilterCategory — stability rule PM-1), log event names (snake_case), exception messages, code comments/docstrings. Existing enum values (City, BloodType) use the `_city_display()`/`_blood_type_display()` helpers in `libs/i18n.py`. Every templates file MUST have at least one test that asserts the UZ branch via `_lang_var.set("uz")`. See `docs/potential/architecture.md §0` for full details.
 
-#### Phase S5: Track B — analyses + treatment + retake — DONE (2026-04-23)
-**Status:** ✅ DONE (2026-04-23). Plan: `docs/plans/2026-04-22-phase-s5-track-b-analyses.md`. See PROGRESS.md for completion summary. The reference text below is preserved as historical context.
-**Context:** Second track with doctor verdicts (ok / treatment / rejected). Treatment cycle (text input + end date) + retake uses same flows recursively. Режим 3 "Не подходит" on main card after doctor rejection.
-**Bilingual UI (MANDATORY):** sub-card titles (analyses/treatment), doctor-verdict buttons (`[✅ Всё ок]`, `[🤒 Лечение]`, `[🔴 Не подходит]`), Режим 3 card banner + reason display, "пересдача"/"продлить"/"не лечилась" texts, all HintTables — all via `_t(ru, uz)`.
-1. **`compute_track_b` — full** — all states per `main-card.md` (empty, appointed, overdue_not_arrived, submitted, overdue_no_result, treating, treating_overdue, retake_appointed, retake_overdue, retake_submitted, retake_overdue_no_result, closed_success, closed_negative, rejected).
-2. **Handlers analyses assignment** — `[🧪 Анализы]` → DatePickerFlow → `action_scheduled(kind=analysis)`. `[📅 Перенести]` → `action_extended`.
-3. **Handler `[✅ Пришла]`** — `analysis_submitted` event.
-4. **Handler `[❌ Не пришла]`** — TextInputWithLLMFlow → `action_cancelled(no_show)` with bilingual.
-5. **Handlers doctor verdict** — `[✅ Всё ок]` / `[🤒 Лечение]` / `[🔴 Не подходит]`.
-   - OK → `analysis_result(verdict=ok)` → cycle closes
-   - Treatment → TextInputWithLLMFlow (description) + DatePickerFlow (end_date) → `analysis_result(verdict=treatment_needed)` + `action_scheduled(kind=treatment)`
-   - Rejected → TextInputWithLLMFlow (doctor reason) → `contact_rejected` + `UPDATE contacts.rejected_at` (multi-event transaction).
-6. **Treatment sub-card** — buttons `[🧪 Пересдача]` / `[📅 Продлить]` / `[❌ Не лечилась]`.
-   - Пересдача → DatePickerFlow → `action_scheduled(kind=analysis, is_retake=True, previous_treatment_event_id)`
-   - Продлить → TextInputWithLLMFlow (added_description) + DatePickerFlow → `action_extended` with bilingual
-   - Не лечилась → TextInputWithLLMFlow → `action_cancelled(not_treated)`.
-7. **Main card Режим 3** — after `contact_rejected`: display `🧪🔴 Не подходит по анализам` + reason + `[🗑 В архив]` / `[◀ К списку]` / `[✏️]` / `[📜]` buttons only.
-8. **Sub-cards** (`render/sub_analyses.py`, `render/sub_treatment.py`) with HintTables.
-9. **Tests** — scenarios "назначила → сдала → всё ок" + "...→ treatment → пересдача → ok" + "→ rejected → Режим 3" + "не пришла с причиной" + "продлить лечение".
-10. **Update specs and rules (MANDATORY)**
-   - **docs/potential/analyses-flow.md**: verify ALL cards + all flows + verdict logic match.
-   - **docs/potential/main-card.md**: verify Track B states table + Режим 3 rendering.
-   - **docs/potential/db-schema.md**: verify `action_scheduled(analysis|treatment)`, `action_extended`, `action_cancelled(no_show|not_treated)`, `analysis_submitted`, `analysis_result(ok|treatment_needed|rejected)`, `contact_rejected`.
-   - **docs/potential/architecture.md**: mark S5 DONE in §17.
-   - **.claude/rules/project-structure.md**: add Track B handlers + templates.
-
 #### Phase S6: Track C + finals (programme / not joined / archive / queue)
 **Context:** All finalization paths. `[💭 Другое]` track with exclusivity rule (blocks А/Б). `[🏁 Финал]` with preconditions. Archive with auto-criteria suggestions. Return to queue with history suggestion. `PreconfirmTextInputFlow` used for archive + callback-flow.
 **Bilingual UI (MANDATORY):** all mode banners (Режим 2/4/5), exclusivity popups, finale preconditions popup, archive auto-criteria `Suggestion.label` texts, callback-flow history suggestions, confirmation cards — all via `_t(ru, uz)`. The two `PreconfirmTextInputFlow` instances MUST localize both `suggestion_builder` labels AND inner `text_input` prompts.

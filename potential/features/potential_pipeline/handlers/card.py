@@ -109,7 +109,7 @@ async def handle_pot_card_action(
 
     # Mode-guard popup -- a cached pre-Mode-3 keyboard could surface track
     # action clicks after the card moved to a final mode. Re-fetch card and
-    # block with a popup (PM-S5-9).
+    # block with a popup.
     if action in _TRACK_ACTIONS:
         data = await state.get_data()
         contact_id_raw = data.get("contact_id")

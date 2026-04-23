@@ -7,8 +7,7 @@ and keeps only Track B events.
 Rules (analyses-flow.md + main-card.md):
 - Track B events:
     * ACTION_SCHEDULED with payload.kind == "analysis" -> opens a fresh analysis
-      cycle (clears prior chain/closed/treatment state per PM-S5-7). is_retake
-      flag preserved.
+      cycle (clears prior chain/closed/treatment state). is_retake flag preserved.
     * ACTION_SCHEDULED with payload.kind == "treatment" -> opens TREATMENT_ACTIVE.
     * ACTION_EXTENDED referencing a Track B analysis event -> extension_count++.
     * ACTION_EXTENDED referencing a Track B treatment event ->
@@ -24,14 +23,15 @@ Rules (analyses-flow.md + main-card.md):
     * ACTION_CANCELLED with reason_code in {no_show, not_treated} -> CLOSED_NEGATIVE.
 - Closed states stay until a new ACTION_SCHEDULED(kind=analysis) resets the cycle.
 
-PM-S5-2: ANALYSIS_RESULT(treatment_needed) MUST arrive BEFORE
+Event ordering: ANALYSIS_RESULT(treatment_needed) MUST arrive BEFORE
 ACTION_SCHEDULED(kind=treatment) in the event stream (append_many preserves
-list order; created_at ties are broken by id, monotonic).
+list order; created_at ties broken by id, monotonic). The fold reads result
+first, then opens TREATMENT_ACTIVE on the follow-up scheduled event.
 
-PM-S5-7: every fresh ACTION_SCHEDULED(kind=analysis) CLEARS chain/counters/
+Cycle reset: every fresh ACTION_SCHEDULED(kind=analysis) clears chain/counters/
 treatment description so the renderer never shows stale prior-cycle data.
 
-PM-S5-8: caller MUST pass `business_today()` as `now` for the time-of-render
+Timezone: caller MUST pass `business_today()` as `now` for the time-of-render
 fields (overdue_days, days_since_submit). The fold blindly diff'es dates from
 payload (TZ-naive ISO strings) against `now`.
 """
@@ -112,7 +112,8 @@ def compute_track_b(
                 is_retake = bool(p.get("is_retake", False))
                 appointment_date = date.fromisoformat(str(p["appointment_date"]))
                 extension_count = 0
-                # PM-S5-7: reset all closed / treatment state for fresh cycle.
+                # Reset all closed / treatment state for fresh cycle so renderer
+                # never shows stale prior-cycle data.
                 treatment_chain_ids = set()
                 treatment_event_id = None
                 treatment_end_date = None
@@ -241,7 +242,7 @@ def compute_track_b(
                 extension_count = 0
             elif verdict == "treatment_needed":
                 # Stays ANALYSIS_ACTIVE; the next ACTION_SCHEDULED(kind=treatment)
-                # installs TREATMENT_ACTIVE in the same transaction (PM-S5-2).
+                # installs TREATMENT_ACTIVE in the same transaction.
                 state = replace(state, verdict="treatment_needed")
 
         elif et == EventType.ACTION_CANCELLED:
