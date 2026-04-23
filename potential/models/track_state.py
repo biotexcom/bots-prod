@@ -40,6 +40,34 @@ class PeriodTrackState:
 class AnalysisTrackState:
     kind: TrackStateKind = TrackStateKind.EMPTY
 
+    # ANALYSIS_ACTIVE -- appointment phase (S5):
+    appointment_date: date | None = None
+    appointment_event_id: int | None = None
+    is_retake: bool = False
+    overdue_days: int = 0
+    extension_count: int = 0
+
+    # ANALYSIS_ACTIVE -- submitted phase (post [✅ Пришла]):
+    submitted_at: date | None = None
+    submitted_event_id: int | None = None
+    days_since_submit: int = 0
+
+    # Verdict from analysis_result event:
+    verdict: str | None = None  # "ok" | "treatment_needed" | "rejected"
+
+    # TREATMENT_ACTIVE fields:
+    treatment_description_ru: str = ""
+    treatment_description_uz: str = ""
+    treatment_end_date: date | None = None
+    treatment_event_id: int | None = None
+    treatment_extension_count: int = 0
+
+    # CLOSED_* fields (success or negative):
+    closed_at: date | None = None
+    closed_reason_code: str | None = None
+    closed_reason_ru: str = ""
+    closed_reason_uz: str = ""
+
 
 @dataclass(frozen=True, slots=True)
 class OtherTrackState:
