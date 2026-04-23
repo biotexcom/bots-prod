@@ -12,14 +12,9 @@ from aiogram.types import InlineKeyboardMarkup, Message
 from dishka.integrations.aiogram import FromDishka, inject
 
 from call_bot.errors import ContactNotFoundError
-from call_bot.features.trainee.render_batch import (
-    build_batch_keyboard,
-    format_batch_text,
-)
-from call_bot.features.trainee.render_card import (
-    build_card_keyboard,
-    format_card_text,
-)
+from call_bot.features.trainee.render_batch import build_batch_content
+from call_bot.features.trainee.render_card import build_card_content
+from call_bot.features.trainee.templates import BatchListTemplates
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.main_message_service import MainMessageService
@@ -38,32 +33,21 @@ async def _render_card_for_tab_switch(
     card_fetcher: CardDataFetcher,
     settings: Settings,
 ) -> tuple[str, InlineKeyboardMarkup] | None:
-    """Fetch card + build content. Returns None if contact is gone."""
+    """Fetch card + build content. Returns None if the contact has vanished."""
     data = None
     try:
         data = await card_fetcher.get_card_data(tid, contact_id)
     except* ContactNotFoundError:
+        logger.warning(
+            "tab_switch_card_vanished",
+            telegram_id=tid,
+            contact_id=contact_id,
+        )
         data = None
     if data is None:
         return None
-
     _lang_var.set(data.call_state.lang)
-    text, flags = format_card_text(
-        data.contact,
-        data.call_state,
-        data.contact.disposition,
-        phones=data.phones,
-    )
-    parts = [text]
-    if flags.calling_text:
-        parts.append(flags.calling_text)
-    if flags.result_text:
-        parts.append(flags.result_text)
-    if flags.selected_disposition:
-        parts.append(flags.selected_disposition)
-    return "\n\n".join(parts), build_card_keyboard(
-        data.contact.id, flags, webapp_url=settings.call.webapp_url
-    )
+    return build_card_content(data, webapp_url=settings.call.webapp_url)
 
 
 async def _render_batch_for_tab_switch(
@@ -72,16 +56,16 @@ async def _render_batch_for_tab_switch(
     trainee_session: RedisTraineeSession,
     call_state: RedisCallState,
     settings: Settings,
-) -> tuple[str, InlineKeyboardMarkup] | None:
+) -> tuple[str, InlineKeyboardMarkup]:
+    """Fetch batch + build content. Falls back to empty-batch placeholder."""
     batch = await trainee_session.get_batch(tid)
     if not batch:
-        return None
+        return (
+            BatchListTemplates.batch_empty(),
+            InlineKeyboardMarkup(inline_keyboard=[]),
+        )
     states = await call_state.get_batch_states(tid, batch)
-    text, flags = format_batch_text(batch, states)
-    kb = build_batch_keyboard(
-        batch, states, flags.all_processed, webapp_url=settings.call.webapp_url
-    )
-    return text, kb
+    return build_batch_content(batch, states, webapp_url=settings.call.webapp_url)
 
 
 def create_tab_switch_to_obzvon_router() -> Router:
@@ -132,9 +116,6 @@ def create_tab_switch_to_obzvon_router() -> Router:
                 call_state=call_state,
                 settings=settings,
             )
-        if content is None:
-            logger.warning("tab_switch_obzvon_no_batch", telegram_id=tid)
-            return
 
         content_text, content_kb = content
         await main_msg.render_main(

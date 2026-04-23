@@ -11,7 +11,6 @@ ReplyKeyboard (it's a chat-level, send-time-only attachment). Hence:
 
 from __future__ import annotations
 
-import contextlib
 from typing import Final
 
 import structlog
@@ -67,8 +66,15 @@ class MainMessageService:
             telegram_id, new_anchor.message_id
         )
         if prev_anchor is not None:
-            with contextlib.suppress(*_MESSAGE_GONE_EXCEPTIONS):
+            try:
                 await self._bot.delete_message(telegram_id, prev_anchor)
+            except _MESSAGE_GONE_EXCEPTIONS as e:
+                logger.debug(
+                    "anchor_delete_suppressed",
+                    telegram_id=telegram_id,
+                    msg_id=prev_anchor,
+                    error=str(e),
+                )
 
     async def render_main(
         self,

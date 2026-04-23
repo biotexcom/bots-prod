@@ -115,6 +115,25 @@ def build_batch_keyboard(
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
+def build_batch_content(
+    batch: list[int],
+    states: dict[int, ContactState],
+    *,
+    webapp_url: str = "",
+) -> tuple[str, InlineKeyboardMarkup]:
+    """Pure: assemble (text, inline_kb) for the batch list. Reused everywhere."""
+    if not batch:
+        return (
+            BatchListTemplates.batch_empty(),
+            InlineKeyboardMarkup(inline_keyboard=[]),
+        )
+    text, flags = format_batch_text(batch, states)
+    kb = build_batch_keyboard(
+        batch, states, flags.all_processed, webapp_url=webapp_url
+    )
+    return text, kb
+
+
 async def render_batch_list(
     bot: Bot,
     telegram_id: int,
@@ -125,18 +144,7 @@ async def render_batch_list(
     webapp_url: str = "",
 ) -> None:
     """Render batch list. Requires pre-fetched data."""
-    if not batch:
-        text = BatchListTemplates.batch_empty()
-        kb = InlineKeyboardMarkup(inline_keyboard=[])
-    else:
-        text, flags = format_batch_text(batch, states)
-        kb = build_batch_keyboard(
-            batch,
-            states,
-            flags.all_processed,
-            webapp_url=webapp_url,
-        )
-
+    text, kb = build_batch_content(batch, states, webapp_url=webapp_url)
     await _edit_message(bot, telegram_id, msg_id, text, kb)
 
 

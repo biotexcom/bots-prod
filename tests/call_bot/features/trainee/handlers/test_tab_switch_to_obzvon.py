@@ -88,7 +88,8 @@ async def test_render_card_returns_text_kb_on_success() -> None:
     assert kb is not None
 
 
-async def test_render_batch_returns_none_when_no_batch() -> None:
+async def test_render_batch_returns_empty_placeholder_when_no_batch() -> None:
+    """S5b: tab-switch to obzvon with no batch shows empty-batch placeholder."""
     trainee_session = AsyncMock(spec=RedisTraineeSession)
     trainee_session.get_batch.return_value = None
 
@@ -98,7 +99,10 @@ async def test_render_batch_returns_none_when_no_batch() -> None:
         call_state=AsyncMock(spec=RedisCallState),
         settings=_make_settings(),
     )
-    assert result is None
+    assert result is not None
+    text, kb = result
+    assert text  # non-empty placeholder text
+    assert kb is not None
 
 
 async def test_render_batch_returns_text_kb_when_batch_present() -> None:

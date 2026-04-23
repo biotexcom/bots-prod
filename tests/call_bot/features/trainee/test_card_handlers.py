@@ -126,25 +126,79 @@ class TestOnCallThinHandler:
 
 
 class TestOnContactHandler:
-    """on_contact fetches card data and renders."""
+    """on_contact fetches card data and tracks current_contact_id."""
 
-    async def test_shows_alert_on_not_found(self) -> None:
-        """ContactNotFoundError → show_alert popup."""
-        card_fetcher = AsyncMock()
-        card_fetcher.get_card_data.side_effect = ContactNotFoundError(contact_id=42)
+    async def test_saves_current_contact_on_success(self) -> None:
+        """S5b: successful open persists current_contact_id for webhook guard."""
+        from unittest.mock import MagicMock
 
-        with pytest.raises(ContactNotFoundError):
-            await card_fetcher.get_card_data(100, 42)
+        from call_bot.features.trainee.handlers.card import handle_on_contact
+        from call_bot.repositories.redis_session import RedisTraineeSession
+        from call_bot.services.protocols import CardDataFetcher
+        from libs.config import CallBotConfig, Settings
 
-    async def test_renders_card_on_success(self) -> None:
-        """Successful fetch → render_card called."""
-        card_data = _make_card_data()
-        card_fetcher = AsyncMock()
-        card_fetcher.get_card_data.return_value = card_data
+        settings = Settings(
+            bot_token="x",
+            database_url="postgresql://x",
+            debug=True,
+            call=CallBotConfig(webapp_url=""),
+        )  # type: ignore[call-arg]
+        card_fetcher = AsyncMock(spec=CardDataFetcher)
+        card_fetcher.get_card_data.return_value = _make_card_data()
+        trainee_session = AsyncMock(spec=RedisTraineeSession)
+        callback_answer = MagicMock()
+        bot = MagicMock()
 
-        data = await card_fetcher.get_card_data(100, 42)
-        assert data.contact.id == 42
-        assert data.msg_id == 999
+        await handle_on_contact(
+            bot=bot,
+            telegram_id=100,
+            contact_id=42,
+            callback_answer=callback_answer,
+            card_fetcher=card_fetcher,
+            trainee_session=trainee_session,
+            settings=settings,
+        )
+        trainee_session.save_current_contact_id.assert_awaited_once_with(100, 42)
+
+    async def test_does_not_save_current_contact_on_not_found(self) -> None:
+        """ContactNotFoundError → no save_current_contact, popup shown."""
+        from unittest.mock import MagicMock
+
+        from call_bot.features.trainee.handlers.card import handle_on_contact
+        from call_bot.repositories.redis_session import RedisTraineeSession
+        from call_bot.services.protocols import CardDataFetcher
+        from libs.config import CallBotConfig, Settings
+
+        settings = Settings(
+            bot_token="x",
+            database_url="postgresql://x",
+            debug=True,
+            call=CallBotConfig(webapp_url=""),
+        )  # type: ignore[call-arg]
+        card_fetcher = AsyncMock(spec=CardDataFetcher)
+
+        async def _raise(*_a: object, **_kw: object) -> None:
+            raise ExceptionGroup("g", [ContactNotFoundError(contact_id=42)])
+
+        card_fetcher.get_card_data.side_effect = _raise
+        trainee_session = AsyncMock(spec=RedisTraineeSession)
+        callback_answer = MagicMock()
+        callback_answer.text = None
+        bot = MagicMock()
+
+        await handle_on_contact(
+            bot=bot,
+            telegram_id=100,
+            contact_id=42,
+            callback_answer=callback_answer,
+            card_fetcher=card_fetcher,
+            trainee_session=trainee_session,
+            settings=settings,
+        )
+        trainee_session.save_current_contact_id.assert_not_awaited()
+        assert callback_answer.text is not None
+        text_lower = callback_answer.text
+        assert "не найден" in text_lower or "topilmadi" in text_lower
 
 
 class TestOnCallMarkCalled:

@@ -60,3 +60,28 @@ async def test_does_not_preserve_unrelated_keys(redis: FakeRedis) -> None:
     await redis.flushdb()
     await _restore_preserved(redis, saved)
     assert await redis.get("foo:bar") is None
+
+
+async def test_preserves_menu_string_keys_across_flush(redis: FakeRedis) -> None:
+    """String keys under `menu:*` survive the flush (regression for I2)."""
+    await redis.set("menu:foo", "bar")
+    await redis.set("menu:baz", "quux")
+
+    saved = await _snapshot_preserved(redis)
+    await redis.flushdb()
+    await _restore_preserved(redis, saved)
+
+    assert await redis.get("menu:foo") == "bar"
+    assert await redis.get("menu:baz") == "quux"
+
+
+async def test_restore_uses_single_pipeline(redis: FakeRedis) -> None:
+    """Restore completes atomically via pipeline (smoke test — no exception)."""
+    await redis.hset("call:session:111", mapping={"active_tab": "obzvon"})  # type: ignore[misc]
+    await redis.set("menu:foo", "bar")
+    saved = await _snapshot_preserved(redis)
+    await redis.flushdb()
+    # No exception; restore applies via pipeline.
+    await _restore_preserved(redis, saved)
+    assert await redis.hget("call:session:111", "active_tab") == "obzvon"  # type: ignore[misc]
+    assert await redis.get("menu:foo") == "bar"

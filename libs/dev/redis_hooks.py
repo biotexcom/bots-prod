@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Final
 
 import structlog
+from redis.exceptions import RedisError
 
 if TYPE_CHECKING:
     from aiogram import Dispatcher
@@ -46,12 +47,16 @@ async def _snapshot_preserved(redis: Redis) -> dict[str, str | dict[str, str]]:
 async def _restore_preserved(
     redis: Redis, saved: dict[str, str | dict[str, str]]
 ) -> None:
-    """Write snapshotted keys back to Redis after flushdb."""
-    for key, value in saved.items():
-        if isinstance(value, dict):
-            await redis.hset(key, mapping=value)  # type: ignore[misc]
-        else:
-            await redis.set(key, value)
+    """Write snapshotted keys back to Redis after flushdb (single pipeline)."""
+    if not saved:
+        return
+    async with redis.pipeline(transaction=False) as pipe:
+        for key, value in saved.items():
+            if isinstance(value, dict):
+                pipe.hset(key, mapping=value)
+            else:
+                pipe.set(key, value)
+        await pipe.execute()
 
 
 def register_redis_hook_globally(dp: Dispatcher, storage: RedisStorage) -> None:
@@ -81,5 +86,5 @@ def register_redis_hook_globally(dp: Dispatcher, storage: RedisStorage) -> None:
                 phase="shutdown",
                 preserved_keys=len(saved),
             )
-        except Exception:
+        except (RedisError, ConnectionError, TimeoutError):
             logger.exception("dev_flush_shutdown_error")

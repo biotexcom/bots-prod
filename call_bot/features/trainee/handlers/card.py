@@ -2,7 +2,7 @@
 
 from copy import replace
 
-from aiogram import F, Router, flags
+from aiogram import Bot, F, Router, flags
 from aiogram.types import CallbackQuery
 from aiogram.utils.callback_answer import CallbackAnswer
 from dishka.integrations.aiogram import FromDishka, inject
@@ -20,6 +20,32 @@ from call_bot.services.protocols import (
 )
 from libs.config import Settings
 from libs.i18n import _lang_var
+
+
+async def handle_on_contact(
+    *,
+    bot: Bot,
+    telegram_id: int,
+    contact_id: int,
+    callback_answer: CallbackAnswer,
+    card_fetcher: CardDataFetcher,
+    trainee_session: RedisTraineeSession,
+    settings: Settings,
+) -> None:
+    """Extracted for direct test invocation. Tracks current_contact_id on success."""
+    data = None
+    try:
+        data = await card_fetcher.get_card_data(telegram_id, contact_id)
+    except* ContactNotFoundError:
+        data = None
+    if data is None:
+        callback_answer.text = ContactCardTemplates.contact_not_found()
+        return
+
+    await trainee_session.save_current_contact_id(telegram_id, contact_id)
+    fire_and_forget_render(
+        bot, telegram_id, data, webapp_url=settings.call.webapp_url
+    )
 
 
 def create_card_router() -> Router:
@@ -40,26 +66,14 @@ def create_card_router() -> Router:
         """Show contact card."""
         assert callback.bot is not None
         assert callback_data.contact_id is not None
-        telegram_id = callback.from_user.id
-
-        cid = callback_data.contact_id
-        data = None
-        try:
-            data = await card_fetcher.get_card_data(telegram_id, cid)
-        except* ContactNotFoundError:
-            data = None
-        if data is None:
-            callback_answer.text = ContactCardTemplates.contact_not_found()
-            return
-
-        # Track the open contact — webhooks render only when this matches.
-        await trainee_session.save_current_contact_id(telegram_id, cid)
-
-        fire_and_forget_render(
-            callback.bot,
-            telegram_id,
-            data,
-            webapp_url=settings.call.webapp_url,
+        await handle_on_contact(
+            bot=callback.bot,
+            telegram_id=callback.from_user.id,
+            contact_id=callback_data.contact_id,
+            callback_answer=callback_answer,
+            card_fetcher=card_fetcher,
+            trainee_session=trainee_session,
+            settings=settings,
         )
 
     @router.callback_query(TraineeAction.filter(F.action == "call"))

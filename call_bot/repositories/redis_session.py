@@ -31,8 +31,7 @@ logger = structlog.get_logger(__name__)
 
 _KEY_PREFIX: Final[str] = "call:session"
 
-# Must stay in sync with ActiveTab Literal from libs.templates.main_keyboard.
-# Drift is locked by test_active_tab_source_of_truth_drift_lock.
+# Locked against ActiveTab Literal by test_active_tab_source_of_truth_drift_lock.
 _VALID_ACTIVE_TABS: Final[frozenset[str]] = frozenset({"obzvon", "potential"})
 
 
@@ -171,11 +170,10 @@ class RedisTraineeSession:
 
     # ---- housekeeping ----
 
-    async def reset_keep_cursor(self, telegram_id: int) -> None:
-        """Reset session but preserve last_contact_id, active_tab, main_msg_id,
-        current_contact_id, keyboard_anchor_msg_id."""
+    async def clear_batch(self, telegram_id: int) -> None:
+        """Clear the `batch` field only. All other session fields are preserved."""
         await self._redis.hdel(self._key(telegram_id), "batch")  # type: ignore[misc]
-        logger.info("session_reset_keep_cursor", telegram_id=telegram_id)
+        logger.info("batch_cleared", telegram_id=telegram_id)
 
     async def reset(self, telegram_id: int) -> None:
         """Delete all session data for a trainee."""

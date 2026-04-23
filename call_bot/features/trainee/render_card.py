@@ -260,6 +260,31 @@ async def _edit_message(
     )
 
 
+def build_card_content(
+    data: CardData,
+    *,
+    webapp_url: str = "",
+) -> tuple[str, InlineKeyboardMarkup]:
+    """Pure: assemble (full_text, inline_kb) from CardData."""
+    text, flags = format_card_text(
+        data.contact,
+        data.call_state,
+        data.contact.disposition,
+        phones=data.phones,
+    )
+    parts = [text]
+    if flags.calling_text:
+        parts.append(flags.calling_text)
+    if flags.result_text:
+        parts.append(flags.result_text)
+    if flags.selected_disposition:
+        parts.append(flags.selected_disposition)
+    return (
+        "\n\n".join(parts),
+        build_card_keyboard(data.contact.id, flags, webapp_url=webapp_url),
+    )
+
+
 async def render_card(
     bot: Bot,
     telegram_id: int,
@@ -270,24 +295,7 @@ async def render_card(
     """Render contact card. Requires pre-fetched CardData."""
     if data.msg_id is None:
         return
-
-    text, flags = format_card_text(
-        data.contact,
-        data.call_state,
-        data.contact.disposition,
-        phones=data.phones,
-    )
-
-    parts = [text]
-    if flags.calling_text:
-        parts.append(flags.calling_text)
-    if flags.result_text:
-        parts.append(flags.result_text)
-    if flags.selected_disposition:
-        parts.append(flags.selected_disposition)
-    full_text = "\n\n".join(parts)
-
-    kb = build_card_keyboard(data.contact.id, flags, webapp_url=webapp_url)
+    full_text, kb = build_card_content(data, webapp_url=webapp_url)
     await _edit_message(bot, telegram_id, data.msg_id, full_text, kb)
 
 
