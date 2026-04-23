@@ -8,6 +8,9 @@ from libs.i18n import _blood_type_display, _city_display, _t
 from potential.features.potential_pipeline.render.track_a_line import (
     build_track_a_line,
 )
+from potential.features.potential_pipeline.render.track_b_line import (
+    build_track_b_line,
+)
 from potential.models.enums import CardMode, TrackStateKind
 from potential.models.list_page import CandidateRow
 
@@ -15,8 +18,8 @@ from potential.models.list_page import CandidateRow
 def format_candidate_state_lines(row: CandidateRow) -> list[str]:
     """One or two state strings per candidate, per potential-list-ui.md.
 
-    S4 adds Track A: if track_a has a non-EMPTY state, return its main-card line.
-    S5/S6 will extend with track_b / track_c.
+    S5 extends: returns Track A + Track B lines when both active; falls back
+    to the single active track's line; shows placeholders for empty/final.
     """
     # Final state short-circuits.
     if row.card_mode == CardMode.REJECTED:
@@ -31,10 +34,14 @@ def format_candidate_state_lines(row: CandidateRow) -> list[str]:
     )
     if all_empty:
         return [_t(ru="🆕 Новая карточка", uz="🆕 Yangi karta")]
-    # S4: show Track A line when it's active; otherwise fall back to placeholder
-    # (S5/S6 extend with track_b / track_c).
+    lines: list[str] = []
     if row.track_a.kind != TrackStateKind.EMPTY:
-        return [build_track_a_line(row.track_a)]
+        lines.append(build_track_a_line(row.track_a))
+    if row.track_b.kind != TrackStateKind.EMPTY:
+        lines.append(build_track_b_line(row.track_b))
+    # S6 extends with track_c when active.
+    if lines:
+        return lines
     return [_t(ru="💤 Без задач", uz="💤 Vazifalar yo'q")]
 
 
