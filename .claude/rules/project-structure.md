@@ -93,13 +93,13 @@ call_bot/
     contact_form.py              # ContactFormProvider (REQUEST: service → FormReader + FormWriter + PageDataReader)
   features/
     __init__.py                  # auto_discover() -> list[Router]
-    trainee/                     # Trainee private chat (Phase 44)
+    trainee/                     # Trainee private chat
       __init__.py                # setup() → Router + F.chat.type==PRIVATE + ManagerAccessMW + ContentFilter sub-router
       callbacks.py               # TraineeAction(CallbackData, prefix="trainee") — all inline button actions
       render_card.py             # Card rendering: format_card_text, build_card_keyboard, render_card, _edit_message
       render_batch.py            # Batch rendering: format_batch_text, build_batch_keyboard, render_batch_list
       templates/
-        __init__.py              # Re-exports BatchListTemplates, ContactCardTemplates, OnboardingTemplates (S4b: AccessTemplates moved to libs/templates/manager_access.py)
+        __init__.py              # Re-exports BatchListTemplates, ContactCardTemplates, OnboardingTemplates
         batch_list.py            # BatchListTemplates — batch_header, batch_empty, btn_new_batch
         contact_card.py          # ContactCardTemplates — contact_card, call results, call errors, buttons
         onboarding.py            # OnboardingTemplates — help_instruction, ready_prompt, btn_understood
@@ -155,78 +155,78 @@ tests/
     providers/                   # InfraProvider, ManagerProvider
     common/                      # schedule_delete, message_tracker, telegram_error_handler
     api/                         # health endpoint tests
-libs/telegram/                   # Generic Telegram helpers (Phase S1b)
+libs/telegram/                   # Generic Telegram helpers
   __init__.py
   topics.py                      # create/hide/unhide/delete_topic Bot API wrappers; DEFAULT_ICON_COLOR=16_766_590 (yellow)
   protocols.py                   # ISP: CallTopicEnsurer, PotentialTopicEnsurer, PotentialTopicHider, PotentialTopicRefresher, TopicApi
-  filters.py                     # TopicFilter(reader) + PrivateChatFilter (Phase S4b) — generic thread-id + chat-type filters
+  filters.py                     # TopicFilter(reader) + PrivateChatFilter — generic thread-id + chat-type filters
   edit_message.py                # edit_message() — edit-only update + topic-dead session.clear_thread_id
-  colored_button.py              # styled_button() — Bot API 9.4+ colored button wrapper (Phase S2)
-libs/templates/                  # Shared UI texts per middleware (Phase S4b: §12 rule)
+  colored_button.py              # styled_button() — Bot API 9.4+ colored button wrapper
+libs/templates/                  # Shared UI texts per middleware
   __init__.py
   bot_description.py             # BotDescriptionTemplates — bot name + description (set from main.py)
   manager_access.py              # ManagerAccessTemplates — no_access, deactivated (for ManagerAccessMiddleware)
   content_filter.py              # ContentFilterTemplates — use_menu_buttons (soft default), send_text (per-rule reply)
-libs/flows/                      # Generic FSM flow constructors (Phase S3; S4b FSM-only contract)
+libs/flows/                      #  # Generic FSM flow constructors
   __init__.py                    # re-exports + __all__; includes build_save_context / build_date_context / build_suggestion_context / build_calendar
-  text_input_llm.py              # TextInputWithLLMFlow: FlowStepAction/FlowStepCb, SaveContext, TextInputLLMConfig, create_text_input_llm_router (4 states, FSM-only; SAVE/CANCEL moved to consumer @inject after S4b; LLM via @inject)
+  text_input_llm.py              # TextInputWithLLMFlow: FlowStepAction/FlowStepCb, SaveContext, TextInputLLMConfig, create_text_input_llm_router (4 states, FSM-only; LLM via @inject)
   date_picker.py                 # DatePickerFlow: DatePickerConfig, create_date_picker_router (aiogram_calendar wrapper + graceful locale fallback)
   preconfirm.py                  # PreconfirmTextInputFlow: Suggestion, _SuggestionDict, SugCb, PreconfirmConfig, create_preconfirm_router (step-0 suggestions + nested text_input_llm)
-libs/common/time.py              # BUSINESS_TZ=Asia/Tashkent + business_today() (Phase S1b)
-potential/                       # Potential pipeline — "⭐ Потенциальные" topic workflow (Phase S1b+)
+libs/common/time.py              # BUSINESS_TZ=Asia/Tashkent + business_today()
+potential/                       # Potential pipeline — "⭐ Потенциальные" topic workflow
   __init__.py
   errors.py                      # SelectionError, TopicCreationError, LLMApiError, EventNotFoundError
   common/
     constants.py                 # PAGE_SIZE=10, TOPIC_TITLE_RU, TOPIC_ICON_EMOJI
-    popup.py                     # popup_if() — guard for disabled-button handlers (Phase S2)
-    hints.py                     # HintRule + HintTable + compute_hint() — data-driven dynamic hints (Phase S2)
+    popup.py                     # popup_if() — guard for disabled-button handlers
+    hints.py                     # HintRule + HintTable + compute_hint() — data-driven dynamic hints
   models/
     enums.py                     # EventType, TrackKind, TrackStateKind, FilterCategory, FinalStatus, CardMode, ReasonCode
     candidate_event.py           # CandidateEvent (Pydantic, frozen)
     track_state.py               # PeriodTrackState / AnalysisTrackState / OtherTrackState (empty stubs until S4-S6)
-    list_page.py                 # ContactRow + CandidateRow + ListPageData (Phase S2)
-    card_data.py                 # PotentialCardData — TraineeCardService result (Phase S2)
-    llm.py                       # NormalizedPair (Pydantic) + NormalizedResult (frozen slots dc) (Phase S3)
+    list_page.py                 # ContactRow + CandidateRow + ListPageData
+    card_data.py                 # PotentialCardData — TraineeCardService result
+    llm.py                       # NormalizedPair (Pydantic) + NormalizedResult (frozen slots dc)
   repositories/
     protocols.py                 # EventReader/Writer/BulkReader/BulkWriter + ContactPotentialReader (ISP)
-    candidate_events_repo.py     # CandidateEventsRepository(Pool) — append, append_many, complete_and_schedule, get_for_contact, get_batch_for_contacts, get_counts_by_category (S1b zeros)
+    candidate_events_repo.py     # CandidateEventsRepository(Pool) — append, append_many, complete_and_schedule, get_for_contact, get_batch_for_contacts, get_counts_by_category
     contact_potential_repo.py    # ContactPotentialRepository(Pool) — has_candidates_in_pipeline, get_page, count_active, get_filter_counts (S2)
     redis_potential_session.py   # RedisPotentialSession (pot:session:{tid}, 30d TTL, pipelined HSET+EXPIRE) + PotentialUIState TypedDict
   services/
-    protocols.py                 # ListPageFetcher, CardFetcher, LLMNormalizer service Protocols (Phase S2-S3)
+    protocols.py                 # ListPageFetcher, CardFetcher, LLMNormalizer service Protocols
     topic_service.py             # PotentialTopicService (ensure/hide_if_empty/refresh_work_message) — stamina retry
-    list_service.py              # ListPageService.fetch_page — 3-parallel TaskGroup + batch events fetch (Phase S2)
-    card_service.py              # TraineeCardService.fetch_card — 3-parallel TaskGroup (Phase S2)
-    llm_normalizer.py            # GeminiLLMNormalizer — Gemini 2.5 Flash-Lite, stamina retry_context + graceful degradation + asyncio.Semaphore(5) (Phase S3)
+    list_service.py              # ListPageService.fetch_page — 3-parallel TaskGroup + batch events fetch
+    card_service.py              # TraineeCardService.fetch_card — 3-parallel TaskGroup
+    llm_normalizer.py            # GeminiLLMNormalizer — Gemini 2.5 Flash-Lite, stamina retry_context + graceful degradation + asyncio.Semaphore(5)
     track_state/
-      __init__.py                # Re-exports compute_* + FinalState (Phase S2)
-      period.py                  # compute_track_a (S2 empty stub, S4 extends)
-      analysis.py                # compute_track_b (S2 empty stub, S5 extends)
-      other.py                   # compute_track_c (S2 empty stub, S6 extends)
-      finality.py                # FinalState + compute_finality (Phase S2 — final)
-      card_mode.py               # compute_card_mode (Phase S2 — final)
+      __init__.py                # Re-exports compute_* + FinalState
+      period.py                  # compute_track_a
+      analysis.py                # compute_track_b
+      other.py                   # compute_track_c
+      finality.py                # FinalState + compute_finality
+      card_mode.py               # compute_card_mode
   providers/
     potential_session.py         # APP: RedisPotentialSession
     candidate_events.py          # REQUEST: CandidateEventsRepository → Event{Reader,Writer,BulkReader,BulkWriter}
     contact_potential.py         # REQUEST: ContactPotentialRepository → ContactPotentialReader
     topic_service.py             # REQUEST: PotentialTopicService → PotentialTopic{Ensurer,Hider,Refresher}
-    list_service.py              # REQUEST: ListPageService → ListPageFetcher (Phase S2)
-    card_service.py              # REQUEST: TraineeCardService → CardFetcher (Phase S2)
-    llm_normalizer.py            # APP: LLMNormalizerProvider → AnyOf[LLMNormalizer, GeminiLLMNormalizer] (Phase S3)
-    period_service.py            # APP: PeriodServiceProvider → AnyOf[PeriodService + 6 narrow protocols] (Phase S4)
+    list_service.py              # REQUEST: ListPageService → ListPageFetcher
+    card_service.py              # REQUEST: TraineeCardService → CardFetcher
+    llm_normalizer.py            # APP: LLMNormalizerProvider → AnyOf[LLMNormalizer, GeminiLLMNormalizer]
+    period_service.py            # APP: PeriodServiceProvider → AnyOf[PeriodService + 6 narrow protocols]
   services/
-    period_service.py            # PeriodService (6 methods: save_waiting_period, start_coke_from_waiting, reschedule_waiting, cancel_waiting_period, finish_coke, stop_coke) (Phase S4)
+    period_service.py            # PeriodService (6 methods: save_waiting_period, start_coke_from_waiting, reschedule_waiting, cancel_waiting_period, finish_coke, stop_coke)
   features/
     __init__.py                  # auto_discover() → [potential_pipeline]
     potential_pipeline/
       __init__.py                # setup() → Router (no TopicFilter yet — wiring deferred)
-      callbacks.py               # 5 narrow CallbackData classes (Phase S2) + PeriodSub + PeriodSubAction (Phase S4)
-      states.py                  # CardSG.viewing FSM state (Phase S2)
+      callbacks.py               # 5 narrow CallbackData classes + PeriodSub + PeriodSubAction
+      states.py                  # CardSG.viewing FSM state
       handlers/
         start.py                 # /start — empty-list OR real-list render depending on has_pipeline
         list.py                  # PotListPage + PotListOpen handlers (module-level helpers + router wiring)
-        card.py                  # PotCard (BACK_TO_LIST + PERIOD delegates to Track A dispatcher + 6 popup stubs) + PotFilter stub (Phase S4 modifies)
-        track_a/                 # Phase S4 — Track A (period + coke) handlers
+        card.py                  # PotCard (BACK_TO_LIST + PERIOD delegates to Track A dispatcher + 6 popup stubs) + PotFilter stub
+        track_a/                 # Track A (period + coke) handlers
           dispatcher.py          # handle_period_entry: EMPTY/CLOSED → enter_period_picker, WAITING → sub_period, COKE → sub_coke
           period_waiting_picker.py  # DatePicker for expected_date; enter_period_picker + build_router
           coke_start_picker.py   # DatePicker entered on PeriodSub.WAITING_START_COKE → complete_and_schedule
@@ -234,7 +234,7 @@ potential/                       # Potential pipeline — "⭐ Потенциа�
           period_cancel_flow.py  # TextInputWithLLMFlow on PeriodSub.WAITING_CANCEL → action_cancelled(period_cancelled)
           coke_stop_flow.py      # TextInputWithLLMFlow on PeriodSub.COKE_STOP → action_cancelled(stopped_coke)
           sub_card_buttons.py    # WAITING_BACK / COKE_BACK / COKE_FINISH (@inject + FromDishka)
-        track_b/                 # Phase S5 — Track B (analyses + treatment + verdict + retake) handlers
+        track_b/                 # Track B (analyses + treatment + verdict + retake) handlers
           dispatcher.py          # handle_analyses_entry: EMPTY/CLOSED → enter_analyses_picker, ANALYSIS_ACTIVE+!submitted → sub_waiting, ANALYSIS_ACTIVE+submitted → sub_result, TREATMENT_ACTIVE → sub_treatment
           analyses_picker.py     # DatePicker for new appointment (initial OR retake via is_retake flag); enter_analyses_picker + create_analyses_picker_router
           analyses_reschedule_picker.py  # DatePicker on WAITING_RESCHEDULE → action_extended for analysis chain
@@ -248,24 +248,24 @@ potential/                       # Potential pipeline — "⭐ Потенциа�
           treatment_cancel_flow.py # TextInputWithLLMFlow on TREATMENT_CANCEL → action_cancelled(not_treated)
           sub_card_buttons.py    # WAITING_BACK / RESULT_BACK / TREATMENT_BACK (@inject + FromDishka)
       render/
-        empty_list.py            # render_empty_list(bot, tid, thread_id, session) — S1b placeholder
-        list_view.py             # build_list_text/keyboard + fire_and_forget_list_render (Phase S2)
-        main_card.py             # build_main_card_text/keyboard + fire_and_forget_card_render (Phase S2; S4 wires Track A line; S5 wires Track B line)
-        formatting.py            # format_candidate_state_lines + format_card_header (Phase S2; S4 wires Track A line; S5 wires Track B line)
-        track_a_line.py          # build_track_a_line(state) — 8 states bilingual (Phase S4)
-        track_b_line.py          # build_track_b_line(state) — 14 states bilingual + 30-char reason truncation (Phase S5)
-        sub_period.py            # "Ждём месячные" sub-card render + fire_and_forget (Phase S4)
-        sub_coke.py              # "Пьёт коки" sub-card render + fire_and_forget (Phase S4)
-        sub_analyses_waiting.py  # "Анализы назначены, ждём явку" sub-card with 4 buttons + dynamic hint (Phase S5)
-        sub_analyses_result.py   # "Сдала анализы, ждём результат" sub-card with 3 verdict buttons (Phase S5)
-        sub_treatment.py         # "Лечится до DD.MM" sub-card with 4 buttons + PM-S5-11 description truncation (Phase S5)
+        empty_list.py            # render_empty_list(bot, tid, thread_id, session)
+        list_view.py             # build_list_text/keyboard + fire_and_forget_list_render
+        main_card.py             # build_main_card_text/keyboard + fire_and_forget_card_render
+        formatting.py            # format_candidate_state_lines + format_card_header
+        track_a_line.py          # build_track_a_line(state) — 8 states bilingual
+        track_b_line.py          # build_track_b_line(state) — 14 states bilingual + 30-char reason truncation
+        sub_period.py            # "Ждём месячные" sub-card render + fire_and_forget
+        sub_coke.py              # "Пьёт коки" sub-card render + fire_and_forget
+        sub_analyses_waiting.py  # "Анализы назначены, ждём явку" sub-card with 4 buttons + dynamic hint
+        sub_analyses_result.py   # "Сдала анализы, ждём результат" sub-card with 3 verdict buttons
+        sub_treatment.py         # "Лечится до DD.MM" sub-card with 4 buttons + PM-S5-11 description truncation
       templates/
         list.py                  # ListTemplates (+ EmptyListTemplates alias) — bilingual ru/uz
         main_card.py             # MainCardTemplates — 8 button labels, 3 mode banners, 9 popups (S2 + S5 mode-guard popups)
-        period_templates.py      # PeriodMainLineTemplates + PeriodWaitingTemplates + CokeActiveTemplates + PeriodCancelTemplates + CokeStopTemplates + WAITING_HINTS_RU/UZ + COKE_HINTS_RU/UZ (Phase S4)
-        analysis_templates.py    # AnalysisMainLineTemplates (14 states) + SubAnalyses{Waiting,Result}Templates + SubTreatmentTemplates + AnalysesCancelTemplates + VerdictTreatmentTemplates + VerdictRejectedTemplates + TreatmentProlongTemplates + TreatmentCancelTemplates + RejectedBannerTemplates + 3 HintTables (Phase S5)
-potential/services/analysis_service.py  # AnalysisService (9 methods: save_analyses_appointment, reschedule_analyses, mark_analysis_submitted, cancel_analyses_no_show, record_verdict_ok, record_verdict_treatment, record_verdict_rejected, prolong_treatment, cancel_treatment_not_treated) (Phase S5)
-potential/providers/analysis_service.py # AnalysisServiceProvider (REQUEST: AnyOf[AnalysisService + 7 narrow ISP protocols]) (Phase S5)
+        period_templates.py      # PeriodMainLineTemplates + PeriodWaitingTemplates + CokeActiveTemplates + PeriodCancelTemplates + CokeStopTemplates + WAITING_HINTS_RU/UZ + COKE_HINTS_RU/UZ
+        analysis_templates.py    # AnalysisMainLineTemplates (14 states) + SubAnalyses{Waiting,Result}Templates + SubTreatmentTemplates + AnalysesCancelTemplates + VerdictTreatmentTemplates + VerdictRejectedTemplates + TreatmentProlongTemplates + TreatmentCancelTemplates + RejectedBannerTemplates + 3 HintTables
+potential/services/analysis_service.py  # AnalysisService (9 methods: save_analyses_appointment, reschedule_analyses, mark_analysis_submitted, cancel_analyses_no_show, record_verdict_ok, record_verdict_treatment, record_verdict_rejected, prolong_treatment, cancel_treatment_not_treated)
+potential/providers/analysis_service.py # AnalysisServiceProvider (REQUEST: AnyOf[AnalysisService + 7 narrow ISP protocols])
 call_bot/services/call_topic_service.py  # CallTopicService — implements CallTopicEnsurer, thread_id in RedisTraineeSession
 call_bot/providers/call_topic_service.py # CallTopicServiceProvider (REQUEST)
 db/migrations/potential/001_init.sql     # candidate_events table + contacts.pipeline_added_at + indexes + backfill
