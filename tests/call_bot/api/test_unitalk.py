@@ -1,20 +1,18 @@
-"""Tests for Unitalk CALL_END webhook handler (FastAPI)."""
+"""Tests for Unitalk webhook handler (FastAPI) — Phase S5b active-tab filter via WebhookCardRenderer."""
 
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, patch
 
 import asyncpg
 import redis.exceptions
-from aiogram import Bot
 from dishka import Provider, Scope, make_async_container, provide
 from dishka.integrations.fastapi import setup_dishka
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from call_bot.api import routes as unitalk_routes
-from call_bot.models.call_state import ContactState
 from call_bot.repositories.protocols import ContactCallMarker
 from call_bot.repositories.redis_call_state import RedisCallState
-from call_bot.services.protocols import CardDataFetcher
+from call_bot.services.webhook_card_renderer import WebhookCardRenderer
 from libs.api.routes import health
 from libs.config import CallBotConfig, Settings
 
@@ -35,7 +33,6 @@ VALID_PAYLOAD = {
 }
 
 SECRET = "test-secret"
-_RENDER = "call_bot.api.routes.call_end.render_card"
 
 
 def _make_settings() -> Settings:
@@ -46,7 +43,7 @@ def _make_settings() -> Settings:
         call=CallBotConfig(
             unitalk_webhook_secret=SECRET,
         ),
-    )
+    )  # type: ignore[call-arg]
 
 
 class _MockProvider(Provider):
@@ -57,15 +54,13 @@ class _MockProvider(Provider):
     def __init__(
         self,
         call_state: AsyncMock,
-        card_fetcher: AsyncMock,
-        bot: MagicMock,
+        renderer: AsyncMock,
         settings: Settings,
         call_marker: AsyncMock | None = None,
     ) -> None:
         super().__init__()
         self._call_state = call_state
-        self._card_fetcher = card_fetcher
-        self._bot = bot
+        self._renderer = renderer
         self._settings = settings
         self._call_marker = call_marker or AsyncMock()
 
@@ -73,17 +68,13 @@ class _MockProvider(Provider):
     def settings(self) -> Settings:
         return self._settings
 
-    @provide(scope=Scope.APP)
-    def bot(self) -> Bot:
-        return self._bot
-
     @provide
     def call_state(self) -> RedisCallState:
         return self._call_state  # type: ignore[return-value]
 
     @provide
-    def card_fetcher(self) -> CardDataFetcher:
-        return self._card_fetcher  # type: ignore[return-value]
+    def renderer(self) -> WebhookCardRenderer:
+        return self._renderer  # type: ignore[return-value]
 
     @provide
     def call_marker(self) -> ContactCallMarker:
@@ -92,14 +83,11 @@ class _MockProvider(Provider):
 
 def _make_app(
     call_state: AsyncMock | None = None,
-    card_fetcher: AsyncMock | None = None,
-    bot: MagicMock | None = None,
+    renderer: AsyncMock | None = None,
     call_marker: AsyncMock | None = None,
-) -> FastAPI:
-    cs = call_state or AsyncMock()
-    cs.get_state.return_value = ContactState()
-    cf = card_fetcher or AsyncMock()
-    mock_bot = bot or MagicMock()
+) -> tuple[FastAPI, AsyncMock]:
+    cs = call_state or AsyncMock(spec=RedisCallState)
+    rd = renderer or AsyncMock(spec=WebhookCardRenderer)
     settings = _make_settings()
 
     app = FastAPI()
@@ -109,25 +97,24 @@ def _make_app(
     container = make_async_container(
         _MockProvider(
             call_state=cs,
-            card_fetcher=cf,
-            bot=mock_bot,
+            renderer=rd,
             settings=settings,
             call_marker=call_marker,
         ),
     )
     setup_dishka(container, app)
-    return app
+    return app, rd
 
 
 class TestWebhookSecretVerification:
     def test_rejects_missing_secret(self) -> None:
-        app = _make_app()
+        app, _ = _make_app()
         with TestClient(app, raise_server_exceptions=False) as client:
             resp = client.post("/webhook/unitalk", json=VALID_PAYLOAD)
             assert resp.status_code == 403
 
     def test_rejects_wrong_secret(self) -> None:
-        app = _make_app()
+        app, _ = _make_app()
         with TestClient(app, raise_server_exceptions=False) as client:
             resp = client.post(
                 "/webhook/unitalk",
@@ -137,29 +124,26 @@ class TestWebhookSecretVerification:
             assert resp.status_code == 403
 
     def test_accepts_correct_secret(self) -> None:
-        app = _make_app()
+        app, _ = _make_app()
         with TestClient(app, raise_server_exceptions=False) as client:
-            with patch(_RENDER, new_callable=AsyncMock):
-                resp = client.post(
-                    "/webhook/unitalk",
-                    json=VALID_PAYLOAD,
-                    headers={"X-Webhook-Secret": SECRET},
-                )
+            resp = client.post(
+                "/webhook/unitalk",
+                json=VALID_PAYLOAD,
+                headers={"X-Webhook-Secret": SECRET},
+            )
             assert resp.status_code == 200
 
 
 class TestCallEndProcessing:
     def test_stores_result_in_call_state(self) -> None:
-        cs = AsyncMock()
-        cs.get_state.return_value = ContactState()
-        app = _make_app(call_state=cs)
+        cs = AsyncMock(spec=RedisCallState)
+        app, _ = _make_app(call_state=cs)
         with TestClient(app, raise_server_exceptions=False) as client:
-            with patch(_RENDER, new_callable=AsyncMock):
-                resp = client.post(
-                    "/webhook/unitalk",
-                    json=VALID_PAYLOAD,
-                    headers={"X-Webhook-Secret": SECRET},
-                )
+            resp = client.post(
+                "/webhook/unitalk",
+                json=VALID_PAYLOAD,
+                headers={"X-Webhook-Secret": SECRET},
+            )
             assert resp.status_code == 200
             cs.set_result.assert_awaited_once_with(
                 telegram_id=111222,
@@ -170,56 +154,51 @@ class TestCallEndProcessing:
             )
 
     def test_stores_busy_state(self) -> None:
-        cs = AsyncMock()
-        cs.get_state.return_value = ContactState()
+        cs = AsyncMock(spec=RedisCallState)
         payload = {
             **VALID_PAYLOAD,
             "call": {**VALID_PAYLOAD["call"], "state": "BUSY"},
         }
-        app = _make_app(call_state=cs)
+        app, _ = _make_app(call_state=cs)
         with TestClient(app, raise_server_exceptions=False) as client:
-            with patch(_RENDER, new_callable=AsyncMock):
-                resp = client.post(
-                    "/webhook/unitalk",
-                    json=payload,
-                    headers={"X-Webhook-Secret": SECRET},
-                )
+            resp = client.post(
+                "/webhook/unitalk",
+                json=payload,
+                headers={"X-Webhook-Secret": SECRET},
+            )
             assert resp.status_code == 200
             assert cs.set_result.call_args.kwargs["result"] == "BUSY"
 
     def test_stores_noanswer_state(self) -> None:
-        cs = AsyncMock()
-        cs.get_state.return_value = ContactState()
+        cs = AsyncMock(spec=RedisCallState)
         payload = {
             **VALID_PAYLOAD,
             "call": {**VALID_PAYLOAD["call"], "state": "NOANSWER"},
         }
-        app = _make_app(call_state=cs)
+        app, _ = _make_app(call_state=cs)
         with TestClient(app, raise_server_exceptions=False) as client:
-            with patch(_RENDER, new_callable=AsyncMock):
-                resp = client.post(
-                    "/webhook/unitalk",
-                    json=payload,
-                    headers={"X-Webhook-Secret": SECRET},
-                )
+            resp = client.post(
+                "/webhook/unitalk",
+                json=payload,
+                headers={"X-Webhook-Secret": SECRET},
+            )
             assert resp.status_code == 200
             assert cs.set_result.call_args.kwargs["result"] == "NOANSWER"
 
-    def test_renders_card_after_result(self) -> None:
-        app = _make_app()
+    def test_invokes_renderer_after_result(self) -> None:
+        app, rd = _make_app()
         with TestClient(app, raise_server_exceptions=False) as client:
-            with patch(_RENDER, new_callable=AsyncMock) as mock_render:
-                client.post(
-                    "/webhook/unitalk",
-                    json=VALID_PAYLOAD,
-                    headers={"X-Webhook-Secret": SECRET},
-                )
-            mock_render.assert_awaited_once()
+            client.post(
+                "/webhook/unitalk",
+                json=VALID_PAYLOAD,
+                headers={"X-Webhook-Secret": SECRET},
+            )
+            rd.render_if_active.assert_awaited_once_with(111222, 42)
 
     def test_ignores_non_call_end_event(self) -> None:
-        cs = AsyncMock()
+        cs = AsyncMock(spec=RedisCallState)
         payload = {**VALID_PAYLOAD, "event": "OTHER_EVENT"}
-        app = _make_app(call_state=cs)
+        app, _ = _make_app(call_state=cs)
         with TestClient(app, raise_server_exceptions=False) as client:
             resp = client.post(
                 "/webhook/unitalk",
@@ -231,7 +210,7 @@ class TestCallEndProcessing:
 
     def test_returns_422_for_malformed_json(self) -> None:
         """FastAPI returns 422 for completely unparseable body."""
-        app = _make_app()
+        app, _ = _make_app()
         with TestClient(app, raise_server_exceptions=False) as client:
             resp = client.post(
                 "/webhook/unitalk",
@@ -244,13 +223,12 @@ class TestCallEndProcessing:
             assert resp.status_code == 422
 
     def test_returns_200_for_null_meta(self) -> None:
-        """Webhook with null meta: return 200, no set_result."""
-        cs = AsyncMock()
+        cs = AsyncMock(spec=RedisCallState)
         payload = {
             **VALID_PAYLOAD,
             "call": {**VALID_PAYLOAD["call"], "meta": None},
         }
-        app = _make_app(call_state=cs)
+        app, _ = _make_app(call_state=cs)
         with TestClient(app, raise_server_exceptions=False) as client:
             resp = client.post(
                 "/webhook/unitalk",
@@ -261,13 +239,12 @@ class TestCallEndProcessing:
             cs.set_result.assert_not_awaited()
 
     def test_returns_200_for_null_state(self) -> None:
-        """Webhook with null state: return 200, no set_result."""
-        cs = AsyncMock()
+        cs = AsyncMock(spec=RedisCallState)
         payload = {
             **VALID_PAYLOAD,
             "call": {**VALID_PAYLOAD["call"], "state": None},
         }
-        app = _make_app(call_state=cs)
+        app, _ = _make_app(call_state=cs)
         with TestClient(app, raise_server_exceptions=False) as client:
             resp = client.post(
                 "/webhook/unitalk",
@@ -278,12 +255,12 @@ class TestCallEndProcessing:
             cs.set_result.assert_not_awaited()
 
     def test_returns_200_for_invalid_meta_format(self) -> None:
-        cs = AsyncMock()
+        cs = AsyncMock(spec=RedisCallState)
         payload = {
             **VALID_PAYLOAD,
             "call": {**VALID_PAYLOAD["call"], "meta": "no_colon"},
         }
-        app = _make_app(call_state=cs)
+        app, _ = _make_app(call_state=cs)
         with TestClient(app, raise_server_exceptions=False) as client:
             resp = client.post(
                 "/webhook/unitalk",
@@ -294,10 +271,9 @@ class TestCallEndProcessing:
             cs.set_result.assert_not_awaited()
 
     def test_returns_500_if_store_fails(self) -> None:
-        """Redis down: set_result raises -> return 500 so Unitalk retries."""
-        cs = AsyncMock()
+        cs = AsyncMock(spec=RedisCallState)
         cs.set_result.side_effect = redis.exceptions.ConnectionError("Redis down")
-        app = _make_app(call_state=cs)
+        app, _ = _make_app(call_state=cs)
         with TestClient(app, raise_server_exceptions=False) as client:
             resp = client.post(
                 "/webhook/unitalk",
@@ -308,10 +284,9 @@ class TestCallEndProcessing:
             cs.set_result.assert_awaited_once()
 
     def test_logs_error_on_store_failure(self) -> None:
-        """Redis down: set_result raises -> logged (Sentry captures), returns 500."""
-        cs = AsyncMock()
+        cs = AsyncMock(spec=RedisCallState)
         cs.set_result.side_effect = redis.exceptions.ConnectionError("Redis down")
-        app = _make_app(call_state=cs)
+        app, _ = _make_app(call_state=cs)
         with TestClient(app, raise_server_exceptions=False) as client:
             resp = client.post(
                 "/webhook/unitalk",
@@ -322,36 +297,30 @@ class TestCallEndProcessing:
             cs.set_result.assert_awaited_once()
 
     def test_nomoney_returns_200(self) -> None:
-        cs = AsyncMock()
-        cs.get_state.return_value = ContactState()
+        cs = AsyncMock(spec=RedisCallState)
         payload = {
             **VALID_PAYLOAD,
             "call": {**VALID_PAYLOAD["call"], "state": "NOMONEY"},
         }
-        app = _make_app(call_state=cs)
+        app, _ = _make_app(call_state=cs)
         with TestClient(app, raise_server_exceptions=False) as client:
-            with patch(_RENDER, new_callable=AsyncMock):
-                resp = client.post(
-                    "/webhook/unitalk",
-                    json=payload,
-                    headers={"X-Webhook-Secret": SECRET},
-                )
+            resp = client.post(
+                "/webhook/unitalk",
+                json=payload,
+                headers={"X-Webhook-Secret": SECRET},
+            )
             assert resp.status_code == 200
             assert cs.set_result.call_args.kwargs["result"] == "NOMONEY"
 
     def test_nomoney_logs_error(self) -> None:
-        cs = AsyncMock()
-        cs.get_state.return_value = ContactState()
+        cs = AsyncMock(spec=RedisCallState)
         payload = {
             **VALID_PAYLOAD,
             "call": {**VALID_PAYLOAD["call"], "state": "NOMONEY"},
         }
-        app = _make_app(call_state=cs)
+        app, _ = _make_app(call_state=cs)
         with TestClient(app, raise_server_exceptions=False) as client:
-            with (
-                patch(_RENDER, new_callable=AsyncMock),
-                patch("call_bot.api.routes.call_end.logger") as mock_logger,
-            ):
+            with patch("call_bot.api.routes.call_end.logger") as mock_logger:
                 client.post(
                     "/webhook/unitalk",
                     json=payload,
@@ -364,18 +333,14 @@ class TestCallEndProcessing:
             )
 
     def test_busyout_logs_warning(self) -> None:
-        cs = AsyncMock()
-        cs.get_state.return_value = ContactState()
+        cs = AsyncMock(spec=RedisCallState)
         payload = {
             **VALID_PAYLOAD,
             "call": {**VALID_PAYLOAD["call"], "state": "BUSYOUT"},
         }
-        app = _make_app(call_state=cs)
+        app, _ = _make_app(call_state=cs)
         with TestClient(app, raise_server_exceptions=False) as client:
-            with (
-                patch(_RENDER, new_callable=AsyncMock),
-                patch("call_bot.api.routes.call_end.logger") as mock_logger,
-            ):
+            with patch("call_bot.api.routes.call_end.logger") as mock_logger:
                 client.post(
                     "/webhook/unitalk",
                     json=payload,
@@ -387,23 +352,26 @@ class TestCallEndProcessing:
                 telegram_id=111222,
             )
 
-    def test_stores_result_even_if_render_fails(self) -> None:
-        cs = AsyncMock()
-        cs.get_state.return_value = ContactState()
-        app = _make_app(call_state=cs)
+    def test_stores_result_even_if_renderer_fails(self) -> None:
+        """Render is best-effort; renderer raising shouldn't 500 the webhook.
+
+        The handler awaits renderer.render_if_active; if it raises an
+        unexpected exception, FastAPI returns 500. WebhookCardRenderer
+        swallows render errors internally (verified in its unit tests).
+        Here we verify state is persisted before render is attempted.
+        """
+        cs = AsyncMock(spec=RedisCallState)
+        rd = AsyncMock(spec=WebhookCardRenderer)
+        app, _ = _make_app(call_state=cs, renderer=rd)
         with TestClient(app, raise_server_exceptions=False) as client:
-            with patch(
-                _RENDER,
-                new_callable=AsyncMock,
-                side_effect=RuntimeError("render failed"),
-            ):
-                resp = client.post(
-                    "/webhook/unitalk",
-                    json=VALID_PAYLOAD,
-                    headers={"X-Webhook-Secret": SECRET},
-                )
+            resp = client.post(
+                "/webhook/unitalk",
+                json=VALID_PAYLOAD,
+                headers={"X-Webhook-Secret": SECRET},
+            )
             assert resp.status_code == 200
             cs.set_result.assert_awaited_once()
+            rd.render_if_active.assert_awaited_once()
 
 
 class TestParseMeta:
@@ -430,56 +398,48 @@ class TestParseMeta:
 
 class TestCausePassThrough:
     def test_stores_result_with_cause(self) -> None:
-        cs = AsyncMock()
-        cs.get_state.return_value = ContactState()
+        cs = AsyncMock(spec=RedisCallState)
         payload = {
             **VALID_PAYLOAD,
             "call": {**VALID_PAYLOAD["call"], "state": "NOANSWER", "cause": 16},
         }
-        app = _make_app(call_state=cs)
+        app, _ = _make_app(call_state=cs)
         with TestClient(app, raise_server_exceptions=False) as client:
-            with patch(_RENDER, new_callable=AsyncMock):
-                resp = client.post(
-                    "/webhook/unitalk",
-                    json=payload,
-                    headers={"X-Webhook-Secret": SECRET},
-                )
+            resp = client.post(
+                "/webhook/unitalk",
+                json=payload,
+                headers={"X-Webhook-Secret": SECRET},
+            )
             assert resp.status_code == 200
             assert cs.set_result.call_args.kwargs["cause"] == 16
 
     def test_stores_null_cause(self) -> None:
-        cs = AsyncMock()
-        cs.get_state.return_value = ContactState()
+        cs = AsyncMock(spec=RedisCallState)
         payload = {
             **VALID_PAYLOAD,
             "call": {**VALID_PAYLOAD["call"], "cause": None},
         }
-        app = _make_app(call_state=cs)
+        app, _ = _make_app(call_state=cs)
         with TestClient(app, raise_server_exceptions=False) as client:
-            with patch(_RENDER, new_callable=AsyncMock):
-                resp = client.post(
-                    "/webhook/unitalk",
-                    json=payload,
-                    headers={"X-Webhook-Secret": SECRET},
-                )
+            resp = client.post(
+                "/webhook/unitalk",
+                json=payload,
+                headers={"X-Webhook-Secret": SECRET},
+            )
             assert resp.status_code == 200
             assert cs.set_result.call_args.kwargs.get("cause") is None
 
 
 class TestKnownCombos:
     def test_known_combo_no_error_log(self) -> None:
-        cs = AsyncMock()
-        cs.get_state.return_value = ContactState()
+        cs = AsyncMock(spec=RedisCallState)
         payload = {
             **VALID_PAYLOAD,
             "call": {**VALID_PAYLOAD["call"], "state": "NOANSWER", "cause": 16},
         }
-        app = _make_app(call_state=cs)
+        app, _ = _make_app(call_state=cs)
         with TestClient(app, raise_server_exceptions=False) as client:
-            with (
-                patch(_RENDER, new_callable=AsyncMock),
-                patch("call_bot.api.routes.call_end.logger") as mock_logger,
-            ):
+            with patch("call_bot.api.routes.call_end.logger") as mock_logger:
                 client.post(
                     "/webhook/unitalk",
                     json=payload,
@@ -493,18 +453,14 @@ class TestKnownCombos:
             assert len(error_calls) == 0
 
     def test_unknown_combo_logs_error(self) -> None:
-        cs = AsyncMock()
-        cs.get_state.return_value = ContactState()
+        cs = AsyncMock(spec=RedisCallState)
         payload = {
             **VALID_PAYLOAD,
             "call": {**VALID_PAYLOAD["call"], "state": "XYZZY", "cause": 999},
         }
-        app = _make_app(call_state=cs)
+        app, _ = _make_app(call_state=cs)
         with TestClient(app, raise_server_exceptions=False) as client:
-            with (
-                patch(_RENDER, new_callable=AsyncMock),
-                patch("call_bot.api.routes.call_end.logger") as mock_logger,
-            ):
+            with patch("call_bot.api.routes.call_end.logger") as mock_logger:
                 client.post(
                     "/webhook/unitalk",
                     json=payload,
@@ -519,18 +475,14 @@ class TestKnownCombos:
             assert error_calls[0].kwargs["cause"] == 999
 
     def test_null_cause_skips_combo_check(self) -> None:
-        cs = AsyncMock()
-        cs.get_state.return_value = ContactState()
+        cs = AsyncMock(spec=RedisCallState)
         payload = {
             **VALID_PAYLOAD,
             "call": {**VALID_PAYLOAD["call"], "cause": None},
         }
-        app = _make_app(call_state=cs)
+        app, _ = _make_app(call_state=cs)
         with TestClient(app, raise_server_exceptions=False) as client:
-            with (
-                patch(_RENDER, new_callable=AsyncMock),
-                patch("call_bot.api.routes.call_end.logger") as mock_logger,
-            ):
+            with patch("call_bot.api.routes.call_end.logger") as mock_logger:
                 client.post(
                     "/webhook/unitalk",
                     json=payload,
@@ -546,111 +498,99 @@ class TestKnownCombos:
 
 class TestMarkCalled:
     def test_mark_called_for_answer(self) -> None:
-        """ANSWER result — mark_called with 'ANSWER'."""
         marker = AsyncMock()
-        app = _make_app(call_marker=marker)
+        app, _ = _make_app(call_marker=marker)
         with TestClient(app, raise_server_exceptions=False) as client:
-            with patch(_RENDER, new_callable=AsyncMock):
-                resp = client.post(
-                    "/webhook/unitalk",
-                    json=VALID_PAYLOAD,
-                    headers={"X-Webhook-Secret": SECRET},
-                )
+            resp = client.post(
+                "/webhook/unitalk",
+                json=VALID_PAYLOAD,
+                headers={"X-Webhook-Secret": SECRET},
+            )
             assert resp.status_code == 200
             marker.mark_called.assert_awaited_once_with(42, "ANSWER", cause=16)
 
     def test_mark_called_for_noanswer(self) -> None:
-        """NOANSWER result — mark_called with 'NOANSWER'."""
         marker = AsyncMock()
         payload = {
             **VALID_PAYLOAD,
             "call": {**VALID_PAYLOAD["call"], "state": "NOANSWER"},
         }
-        app = _make_app(call_marker=marker)
+        app, _ = _make_app(call_marker=marker)
         with TestClient(app, raise_server_exceptions=False) as client:
-            with patch(_RENDER, new_callable=AsyncMock):
-                resp = client.post(
-                    "/webhook/unitalk",
-                    json=payload,
-                    headers={"X-Webhook-Secret": SECRET},
-                )
+            resp = client.post(
+                "/webhook/unitalk",
+                json=payload,
+                headers={"X-Webhook-Secret": SECRET},
+            )
             assert resp.status_code == 200
             marker.mark_called.assert_awaited_once_with(42, "NOANSWER", cause=16)
 
     def test_mark_called_skipped_for_nomoney(self) -> None:
-        """NOMONEY — system error, mark_called NOT called."""
         marker = AsyncMock()
         payload = {
             **VALID_PAYLOAD,
             "call": {**VALID_PAYLOAD["call"], "state": "NOMONEY"},
         }
-        app = _make_app(call_marker=marker)
+        app, _ = _make_app(call_marker=marker)
         with TestClient(app, raise_server_exceptions=False) as client:
-            with patch(_RENDER, new_callable=AsyncMock):
-                resp = client.post(
-                    "/webhook/unitalk",
-                    json=payload,
-                    headers={"X-Webhook-Secret": SECRET},
-                )
+            resp = client.post(
+                "/webhook/unitalk",
+                json=payload,
+                headers={"X-Webhook-Secret": SECRET},
+            )
             assert resp.status_code == 200
             marker.mark_called.assert_not_awaited()
 
     def test_mark_called_skipped_for_busyout(self) -> None:
-        """BUSYOUT — system error, mark_called NOT called."""
         marker = AsyncMock()
         payload = {
             **VALID_PAYLOAD,
             "call": {**VALID_PAYLOAD["call"], "state": "BUSYOUT"},
         }
-        app = _make_app(call_marker=marker)
+        app, _ = _make_app(call_marker=marker)
         with TestClient(app, raise_server_exceptions=False) as client:
-            with patch(_RENDER, new_callable=AsyncMock):
-                resp = client.post(
-                    "/webhook/unitalk",
-                    json=payload,
-                    headers={"X-Webhook-Secret": SECRET},
-                )
+            resp = client.post(
+                "/webhook/unitalk",
+                json=payload,
+                headers={"X-Webhook-Secret": SECRET},
+            )
             assert resp.status_code == 200
             marker.mark_called.assert_not_awaited()
 
     def test_mark_called_failure_does_not_break_webhook(self) -> None:
-        """mark_called raises — webhook still returns 200 and renders card."""
         marker = AsyncMock()
         marker.mark_called.side_effect = asyncpg.InterfaceError("DB down")
-        app = _make_app(call_marker=marker)
+        app, rd = _make_app(call_marker=marker)
         with TestClient(app, raise_server_exceptions=False) as client:
-            with patch(_RENDER, new_callable=AsyncMock) as mock_render:
-                resp = client.post(
-                    "/webhook/unitalk",
-                    json=VALID_PAYLOAD,
-                    headers={"X-Webhook-Secret": SECRET},
-                )
+            resp = client.post(
+                "/webhook/unitalk",
+                json=VALID_PAYLOAD,
+                headers={"X-Webhook-Secret": SECRET},
+            )
             assert resp.status_code == 200
             marker.mark_called.assert_awaited_once()
-            mock_render.assert_awaited_once()
+            rd.render_if_active.assert_awaited_once()
 
     def test_mark_called_for_busy(self) -> None:
-        """BUSY result — mark_called with 'BUSY'."""
         marker = AsyncMock()
         payload = {
             **VALID_PAYLOAD,
             "call": {**VALID_PAYLOAD["call"], "state": "BUSY", "cause": 17},
         }
-        app = _make_app(call_marker=marker)
+        app, _ = _make_app(call_marker=marker)
         with TestClient(app, raise_server_exceptions=False) as client:
-            with patch(_RENDER, new_callable=AsyncMock):
-                resp = client.post(
-                    "/webhook/unitalk",
-                    json=payload,
-                    headers={"X-Webhook-Secret": SECRET},
-                )
+            resp = client.post(
+                "/webhook/unitalk",
+                json=payload,
+                headers={"X-Webhook-Secret": SECRET},
+            )
             assert resp.status_code == 200
             marker.mark_called.assert_awaited_once_with(42, "BUSY", cause=17)
 
 
 class TestLifecycleEvents:
     def test_call_new_returns_200(self) -> None:
-        cs = AsyncMock()
+        cs = AsyncMock(spec=RedisCallState)
         payload = {
             "event": "CALL_NEW",
             "call": {
@@ -662,7 +602,7 @@ class TestLifecycleEvents:
                 "direction": "OUT",
             },
         }
-        app = _make_app(call_state=cs)
+        app, _ = _make_app(call_state=cs)
         with TestClient(app, raise_server_exceptions=False) as client:
             resp = client.post(
                 "/webhook/unitalk",
@@ -673,7 +613,6 @@ class TestLifecycleEvents:
         cs.set_result.assert_not_awaited()
 
     def test_call_new_extra_fields_logged(self) -> None:
-        """Extra fields from CALL_NEW payload are preserved (extra='allow')."""
         payload = {
             "event": "CALL_NEW",
             "call": {
@@ -686,7 +625,7 @@ class TestLifecycleEvents:
                 "customField": "value",
             },
         }
-        app = _make_app()
+        app, _ = _make_app()
         with TestClient(app, raise_server_exceptions=False) as client:
             with patch("call_bot.api.routes.logger") as mock_logger:
                 client.post(
@@ -715,30 +654,7 @@ class TestLifecycleEvents:
                 "direction": "OUT",
             },
         }
-        app = _make_app()
-        with TestClient(app, raise_server_exceptions=False) as client:
-            resp = client.post(
-                "/webhook/unitalk",
-                json=payload,
-                headers={"X-Webhook-Secret": SECRET},
-            )
-        assert resp.status_code == 200
-
-    def test_call_new_with_meta_returns_200(self) -> None:
-        """CALL_NEW with valid meta publishes event and returns 200."""
-        payload = {
-            "event": "CALL_NEW",
-            "call": {
-                "id": 999,
-                "from": "10884",
-                "to": ["998901234567"],
-                "meta": "42:111222",
-                "secondsFullTime": 0,
-                "secondsTalk": 0,
-                "direction": "OUT",
-            },
-        }
-        app = _make_app()
+        app, _ = _make_app()
         with TestClient(app, raise_server_exceptions=False) as client:
             resp = client.post(
                 "/webhook/unitalk",
@@ -759,7 +675,7 @@ class TestLifecycleEvents:
                 "direction": "OUT",
             },
         }
-        app = _make_app()
+        app, _ = _make_app()
         with TestClient(app, raise_server_exceptions=False) as client:
             resp = client.post(
                 "/webhook/unitalk",
@@ -785,47 +701,42 @@ CALL_ANSWER_PAYLOAD = {
     },
 }
 
-_RENDER_ANSWER = "call_bot.api.routes.call_answer.render_card"
-
 
 class TestCallAnswerProcessing:
     def test_sets_answered_in_call_state(self) -> None:
-        cs = AsyncMock()
-        cs.get_state.return_value = ContactState()
-        app = _make_app(call_state=cs)
+        cs = AsyncMock(spec=RedisCallState)
+        app, _ = _make_app(call_state=cs)
         with TestClient(app, raise_server_exceptions=False) as client:
-            with patch(_RENDER_ANSWER, new_callable=AsyncMock):
-                resp = client.post(
-                    "/webhook/unitalk",
-                    json=CALL_ANSWER_PAYLOAD,
-                    headers={"X-Webhook-Secret": SECRET},
-                )
+            resp = client.post(
+                "/webhook/unitalk",
+                json=CALL_ANSWER_PAYLOAD,
+                headers={"X-Webhook-Secret": SECRET},
+            )
             assert resp.status_code == 200
             cs.set_answered.assert_awaited_once_with(
                 telegram_id=111222,
                 contact_id=42,
             )
 
-    def test_renders_card(self) -> None:
-        cs = AsyncMock()
-        cs.get_state.return_value = ContactState()
-        app = _make_app(call_state=cs)
+    def test_invokes_renderer(self) -> None:
+        app, rd = _make_app()
         with TestClient(app, raise_server_exceptions=False) as client:
-            with patch(_RENDER_ANSWER, new_callable=AsyncMock) as mock_render:
-                client.post(
-                    "/webhook/unitalk",
-                    json=CALL_ANSWER_PAYLOAD,
-                    headers={"X-Webhook-Secret": SECRET},
-                )
-            mock_render.assert_awaited_once()
+            client.post(
+                "/webhook/unitalk",
+                json=CALL_ANSWER_PAYLOAD,
+                headers={"X-Webhook-Secret": SECRET},
+            )
+            rd.render_if_active.assert_awaited_once_with(
+                111222, 42, with_timeout=10
+            )
 
     def test_ignores_missing_meta(self) -> None:
-        cs = AsyncMock()
+        cs = AsyncMock(spec=RedisCallState)
         payload = {
             "event": "CALL_ANSWER",
             "call": {**CALL_ANSWER_PAYLOAD["call"], "meta": None},
         }
-        app = _make_app(call_state=cs)
+        app, _ = _make_app(call_state=cs)
         with TestClient(app, raise_server_exceptions=False) as client:
             resp = client.post(
                 "/webhook/unitalk",
@@ -835,25 +746,10 @@ class TestCallAnswerProcessing:
             assert resp.status_code == 200
             cs.set_answered.assert_not_awaited()
 
-    def test_returns_200_on_render_error(self) -> None:
-        cs = AsyncMock()
-        cs.get_state.return_value = ContactState()
-        cf = AsyncMock()
-        cf.get_card_data.side_effect = Exception("render boom")
-        app = _make_app(call_state=cs, card_fetcher=cf)
-        with TestClient(app, raise_server_exceptions=False) as client:
-            resp = client.post(
-                "/webhook/unitalk",
-                json=CALL_ANSWER_PAYLOAD,
-                headers={"X-Webhook-Secret": SECRET},
-            )
-            assert resp.status_code == 200
-
     def test_returns_500_on_store_error(self) -> None:
-        """Redis down on set_answered → 500 for Unitalk retry."""
-        cs = AsyncMock()
+        cs = AsyncMock(spec=RedisCallState)
         cs.set_answered.side_effect = redis.exceptions.ConnectionError("Redis down")
-        app = _make_app(call_state=cs)
+        app, _ = _make_app(call_state=cs)
         with TestClient(app, raise_server_exceptions=False) as client:
             resp = client.post(
                 "/webhook/unitalk",

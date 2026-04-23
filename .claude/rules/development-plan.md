@@ -91,6 +91,142 @@ New pipeline package `potential/` alongside `call_bot/`. Full architecture: `doc
 
 **Bilingual UI rule (MANDATORY — all potential phases S1b-S7):** every UI-text the trainee sees — topic titles, message bodies, button labels, placeholders, popups, hints, auto-criteria suggestions — MUST go through `libs.i18n._t(ru, uz)`. The language is picked from `_lang_var` ContextVar (set by `LangMiddleware` from `event.from_user.language_code`, default `ru`). Hardcoded Russian strings in `potential/` are forbidden except: persisted values (event_type, reason_code, FilterCategory — stability rule PM-1), log event names (snake_case), exception messages, code comments/docstrings. Existing enum values (City, BloodType) use the `_city_display()`/`_blood_type_display()` helpers in `libs/i18n.py`. Every templates file MUST have at least one test that asserts the UZ branch via `_lang_var.set("uz")`. See `docs/potential/architecture.md §0` for full details.
 
+#### Phase S5b: Replace forum-topics with single-chat reply-keyboard tabs
+**Context (why this phase exists):** during S5 testing the topic-based UX produced a cluster of bugs that all share one root cause — Telegram private-chat forum-topics. Issues observed live:
+1. `/start` sent inside the `⭐ Потенциальные` thread is consumed by `call_trainee` router (priority -1) because trainee router has no topic filter. Onboarding lands in `📞 Обзвон` instead of rendering the candidate list.
+2. Topic icon is rendered as the first-letter fallback (`П` on yellow) — `bot.create_forum_topic` ignores emoji inside `name`; we never pass `icon_custom_emoji_id`.
+3. The "Все" feed shows a flood of native topic separators because trainee onboarding sends 4 messages and topic creation injects two service messages.
+4. Every uvicorn restart in dev triggers `redis.flushdb()` (`libs/dev/redis_hooks.py`) which preserves only `menu:*` keys; `trainee:session:*` and `pot:session:*` are lost, so `ensure_*_topic` recreates topics → duplicate `Обзвон`/`Потенциальные` tabs in the chat header.
+5. After the first onboarding "Далее →" click, `callback.message.answer(...)` (`onboarding.py:114, 122`) does NOT inherit `message_thread_id` — steps 2/3 + the batch-list message land in the root DM, visible only in the "Все" feed. Same pattern in `render_batch_list` (edits the root-DM message).
+
+**Decision:** drop forum-topics entirely. One private DM with a persistent ReplyKeyboardMarkup that has exactly ONE button — the inactive tab. Tap → `active_tab` flips in Redis → main message redrawn → reply-keyboard redrawn with the opposite single button. Default tab on `/start` = `obzvon`. The visible button is therefore always "switch to the other tab" (`💎 Потенциальные` while in Обзвон, `📞 Обзвон` while in Потенциальные).
+
+**Onboarding is REMOVED** — no more 3-step "📋 Список контактов / 📞 Как звонить / 💡 После звонка" messages, no "Понял →" button, no `OnboardingTemplates` class, no `trainee_session.save_onboarding_step` state machine. `/start` produces EXACTLY one main message with the batch list (or an empty-state placeholder if no free contacts) + the persistent reply keyboard. The trainee is expected to have been briefed outside of the bot; repeated `/start` just refreshes the main message.
+- Why ReplyKeyboard not InlineKeyboard tabs: reply buttons are anchored above the input bar, never scroll away when webhook/CALL_END renders new content.
+- Why "single button that swaps", not two with active-marker: zero visual ambiguity — the button you see IS the action you can take. Active tab is communicated by the main message content itself.
+
+**Goal:** every trainee-facing surface (onboarding, batch-list, contact card, candidate list, sub-cards, pickers, text-input flows) writes to ONE main message in the root DM, identified by `main_msg_id` in Redis. Tab switching is a `Message`-text handler (`F.text == "📞 Обзвон"` / `F.text == "💎 Потенциальные"`) that re-renders the main message under the new tab.
+
+**Persistence layout (Redis):**
+- `trainee:session:{tid}` Hash gains `active_tab: "obzvon" | "potential"`, `main_msg_id: int` (replaces both `msg_id`s used today), and `current_contact_id: int | None` (which contact the trainee currently has open in the Обзвон card; `None` = batch list).
+- `trainee:session:{tid}.thread_id` and `pot:session:{tid}.thread_id` REMOVED.
+- `pot:session:{tid}` keeps UI state fields (`page`, `filter`, `opened_contact_id`); `msg_id` field deleted (folded into `trainee:session.main_msg_id`). `opened_contact_id` is still used for the in-tab `[◀ К списку]` button INSIDE Потенциальные, but is NOT consulted on tab-switch (see "Tab switch behaviour" below).
+- Consider folding `RedisPotentialSession` into `RedisTraineeSession` as a unified `RedisMainSession` — less duplication, single TTL refresh, one source of truth for the main message id.
+
+**Webhook behaviour (CALL_END / CALL_ANSWER) — "free switching, render-from-state":**
+- Webhook ALWAYS writes into `RedisCallState` (per-contact state: `is_calling`, `answered`, `result`, `cause`, etc.) — exactly as today.
+- If `active_tab == "obzvon"` AND the trainee currently has THIS contact open (`current_contact_id == webhook.contact_id`) → re-render the contact card into `main_msg_id` (`fire_and_forget_card_render`). Same UX as today.
+- Otherwise (active_tab == "potential" OR a different contact is open) → SKIP the render. State is already saved in Redis; the next time the trainee opens this contact card OR taps `📞 Обзвон` while this contact is the current one, `TraineeCardService.fetch_card` reads the live `RedisCallState` and `render_card` paints the up-to-date state.
+- NO notification messages, NO inline-button-with-callback shortcuts, NO lock-flag, NO temporary "please wait" popup. The trainee freely switches tabs whenever; whatever the webhook recorded is what they see when they come back.
+
+**Tab switch behaviour (when trainee taps the visible reply-keyboard button):**
+- `📞 Обзвон` (visible while active_tab == "potential") → flip `active_tab="obzvon"`. Render decision:
+  - `current_contact_id is not None` → render the contact card via `TraineeCardService.fetch_card` + `render_card` (state is whatever `RedisCallState` currently holds, including any kept-while-away webhook updates — e.g. "💔 звонок оборвался" with the `🔄 Обновить` button still attached).
+  - `current_contact_id is None` → render the batch list via `render_batch_list`.
+- `💎 Потенциальные` (visible while active_tab == "obzvon") → flip `active_tab="potential"`. **ALWAYS render the candidate list** (`ListPageService.fetch_page` with stored `page` + `filter`). Do NOT restore an opened candidate card. Rationale: the trainee comes here to scan/work the queue — fresh list lets them see new states, react to new candidates, and pick what to act on. Reopening a stale card every time would force an extra "back to list" tap.
+- Both handlers also re-send the persistent reply-keyboard with the OPPOSITE single-button (`main_reply_keyboard(active_tab)`).
+- Tap-spam protection: existing `ThrottleMiddleware` already debounces callback queries. For `Message`-text taps add a tiny per-user throttle if needed (otherwise rapid double-tap renders twice — harmless but wasteful).
+
+**Reply-keyboard lifecycle (business rules, not code):**
+- Always ONE button visible above the input bar, showing the OPPOSITE tab name.
+- Appears on the very first `/start` together with the first main message. Persists for the whole session.
+- NEVER disappears on its own: not during a call, not while waiting for CALL_END, not when webhook arrives, not when the trainee opens a sub-card, not during text-input/date-picker flows, not while Mini App is open in webview.
+- Button text is locked to the inactive tab: `[💎 Потенциальные]` while in Обзвон, `[📞 Обзвон]` while in Потенциальные. No "active marker" variant — the visible button IS the action.
+- Changes in exactly TWO moments:
+  1. On tab switch — after flipping `active_tab`, the keyboard is re-sent with the opposite single button.
+  2. On the very first /start — keyboard is installed.
+- `ReplyKeyboardRemove` is NEVER used, not even during Mini App. The Mini App opens in a separate webview and does not conflict with the reply-keyboard.
+- Tapping a button never shows a popup, never confirms, never waits. It is the action itself. (Popups exist only for InlineKeyboard via `callback.answer(show_alert=True)` — we don't use inline tabs.)
+- If the trainee types an arbitrary text that is NOT one of the two tab labels → normal ContentFilterMiddleware rules apply (soft "use the buttons" message; in text-input FSM states the typed text is the flow input).
+- i18n: if the UI language is `uz`, button labels are the Uzbek variants via `_t(ru, uz)`. Text-filter handlers must accept BOTH language variants (`F.text.in_({"💎 Потенциальные", "💎 Potensial"})`).
+
+**Edge cases (must be covered by tests / live verification):**
+- Trainee clicks `📞 Позвонить` → switches to `💎 Потенциальные` → call ends in the background → switches back. Card shows the final result + disposition buttons (state was saved by webhook, render-from-state on switch).
+- Webhook lost (Unitalk did not deliver CALL_END) → state stays `is_calling=true`. Switching to Потенциальные and back → card still shows "📞 Звонок идёт". Trainee taps `🔄 Обновить` → existing Unitalk-history fallback fetches the result and updates the card.
+- Trainee opens contact A → tabs to Потенциальные → opens candidate B → tabs back to Обзвон → contact A is shown again (NOT B), because `current_contact_id` was set to A on the original open.
+- uvicorn restart in dev: with `trainee:session:*` added to `redis_hooks.preserved_keys`, `active_tab`, `main_msg_id`, `current_contact_id` survive. No tab/topic duplication, no lost session.
+- Redis fully wiped (manual `flushdb`): on the next text from the trainee, if `active_tab is None` → default to `obzvon` and render batch.
+- Mini App open while `active_tab` switches: Mini App is a separate webview, unaffected. After webview close, `PUT /api/webapp/form/{id}` triggers a card re-render — same `active_tab`-aware logic as the webhook.
+
+**1. Delete (production code):**
+- `libs/telegram/topics.py`
+- `libs/telegram/protocols.py` — `CallTopicEnsurer`, `PotentialTopicEnsurer`, `PotentialTopicHider`, `PotentialTopicRefresher`, `TopicApi`
+- `libs/telegram/filters.py::TopicFilter` (keep `PrivateChatFilter`)
+- `call_bot/services/call_topic_service.py` + `call_bot/providers/call_topic_service.py`
+- `potential/services/topic_service.py` + `potential/providers/topic_service.py`
+- `potential/errors.py::TopicCreationError`
+- `potential/common/constants.py` — `TOPIC_TITLE_RU/UZ`, `TOPIC_ICON_EMOJI`, `topic_title()`
+- `call_bot/features/trainee/handlers/onboarding.py` — entire file (router + `send_onboarding` + `_kb_next` + `_kb_understood` + `on_next_step` + `on_understood` callback branching)
+- `call_bot/features/trainee/templates/onboarding.py` — `OnboardingTemplates` class (`step_contacts`, `step_calling`, `step_disposition`, `btn_next`, `btn_understood`)
+- Onboarding state accessors in `call_bot/repositories/redis_session.py`: `save_onboarding_step`, `get_onboarding_step`, any `track_msg_id` flows used only for onboarding.
+
+**2. Delete (tests):**
+- `tests/libs/telegram/test_topics.py`
+- `tests/call_bot/services/test_call_topic_service.py`
+- `tests/potential/services/test_topic_service.py`
+- `tests/potential/scenarios/test_s1b_disposition_creates_topic.py`
+- `TopicFilter` cases in `tests/libs/telegram/test_filters.py`
+- All onboarding tests (step progression, Понял-button, `send_onboarding(thread_id=...)` assertions) across `tests/call_bot/features/trainee/` and any scenario test that walks through onboarding screens.
+
+**3. Rewrite (production):**
+- `call_bot/features/trainee/__init__.py::setup` — drop topic filters; `setup` becomes sync again, no `container` arg
+- `call_bot/features/trainee/handlers/start.py::cmd_start` — reduced to: `reconcile` → `reset_keep_cursor` → `load_batch` → `render_batch_list` (or empty-state placeholder with `🔄 Обновить`) → set `active_tab="obzvon"`, save `main_msg_id`, send reply keyboard `[💎 Потенциальные]`. No `ensure_*_topic`, no `thread_id`, no `send_onboarding` call. Repeated `/start` does the same — idempotent refresh of the main message.
+- `call_bot/features/trainee/handlers/batch.py` + `render_batch.py` — drop `thread_id`; `render_batch_list` edits `main_msg_id`
+- `call_bot/features/trainee/handlers/card.py` + `render_card.py` — same
+- `call_bot/api/routes/call_end.py` + `call_answer.py` — implement webhook behaviour above (read `active_tab`; either edit main, or send notification message)
+- `call_bot/api/routes/webapp/contact.py` — drop `_pending_topic_tasks` + `ensure_potential_topic`
+- `call_bot/services/disposition_service.py` — drop `_potential_topic.ensure_potential_topic(...)`
+- `call_bot/providers/disposition.py` — drop `PotentialTopicEnsurer` dep
+- `call_bot/repositories/redis_session.py` — remove `save/get/clear_thread_id`; add `save/get_active_tab`, `save/get_main_msg_id`
+- `potential/features/potential_pipeline/__init__.py::setup` — drop `TopicFilter`; router becomes a tab-handler container; `F.text == "💎 Потенциальные"` is the entry that flips active_tab + renders list
+- `potential/features/potential_pipeline/handlers/start.py` — no `assert thread_id`, no `save_thread_id`, no `refresh_potential_work_message`. Becomes the tab-switch handler
+- `potential/features/potential_pipeline/render/empty_list.py` — drop `thread_id`
+- All Track A/B `enter_*_picker` handlers (`period_waiting_picker`, `coke_start_picker`, `period_reschedule_picker`, `period_cancel_flow`, `coke_stop_flow`, `analyses_picker`, `analyses_reschedule_picker`, `analyses_submit`, `analyses_cancel_flow`, `verdict_*`, `treatment_*`) — render into `main_msg_id`, no thread context
+- `potential/repositories/redis_potential_session.py` — remove `save/get/clear_thread_id` + `msg_id` accessors. Strongly consider merging into `RedisTraineeSession` and deleting this file.
+- `libs/dev/redis_hooks.py` — once `thread_id` is gone, the duplicate-topic bug self-resolves; still add `trainee:session:*` to `preserved_keys` so `active_tab` and `main_msg_id` survive dev reloads.
+- `main.py` — drop the `setup_bot_info` topic mention if any; verify `auto_discover` still wires `potential_pipeline` (no longer needs container for topic filter, but it MAY still need container for other APP-scope deps — re-check after edits).
+
+**4. Create (new):**
+- `libs/templates/main_keyboard.py` — `main_reply_keyboard(active_tab: Literal["obzvon","potential"]) -> ReplyKeyboardMarkup`. Returns one-button keyboard with the OPPOSITE tab. `is_persistent=True`, `resize_keyboard=True`.
+- `libs/services/main_message.py` (or per-feature equivalent) — thin coordinator: `render_main(tid, *, active_tab, content_text, content_kb)` → edits `main_msg_id` + sends/refreshes reply keyboard. Single place to keep "main message" semantics consistent across both tabs.
+- 2 tab-switch handlers (text filter, NOT callback): `F.text == "📞 Обзвон"` (in potential router → flip + render Обзвон), `F.text == "💎 Потенциальные"` (in trainee router → flip + render Потенциальные list). They live next to feature roots so each feature owns its tab entry.
+
+**5. Spec / rules updates (MANDATORY per rule 1.1):**
+- `docs/potential/architecture.md` — rewrite §6 "Topics" → "Tabs"; update §17 (mark S5b DONE on completion); remove all `PotentialTopicService` references.
+- `docs/potential/main-card.md`, `potential-list-ui.md`, `period-flow.md`, `analyses-flow.md`, `other-flow.md`, `final-flow.md`, `archive-flow.md`, `callback-flow.md`, `history.md` — replace any "topic" wording with "tab"; verify no flow assumes thread isolation.
+- `docs/potential/db-schema.md` — verify (no topic mention expected).
+- `docs/call/trainee/call.md` — drop "📞 Обзвон topic" mentions; describe the tab.
+- `.claude/rules/middleware.md` — remove §18 (TopicFilter), rewrite §19 security checklist (drop topic-filter row, keep `PrivateChatFilter` + `ManagerAccessMiddleware`).
+- `.claude/rules/handlers.md` — rewrite §28-31 (trainee /start two-topic flow, disposition triggers topic creation, webapp endpoint topic ensure) for the new tab model.
+- `.claude/rules/dependency-injection.md` — drop §17-21 (TopicService providers).
+- `.claude/rules/project-structure.md` — remove `libs/telegram/topics.py`, `*_topic_service.py`, `topic_service.py` providers; add `main_keyboard.py` + main-message coordinator + tab handlers.
+- `.claude/rules/dev-setup.md` — remove "Threaded Mode in BotFather" requirement.
+- `.claude/rules/main.md` — drop potential topic creation in lifespan section.
+- `.claude/rules/templates.md` — drop §11 mention of `topic_title()` if present.
+- `CLAUDE.md` — potential pipeline section: remove topic-related sentences, mention single-chat tab UX.
+- `development-plan.md` — Phases S6 / S7 must be re-read and updated to reference `main_msg_id` and tab handlers instead of topic threads.
+
+**6. Workflow (per rule 3.1):**
+1. `superpowers:brainstorming` if anything in the migration is unclear (especially webhook behaviour for active_tab="potential").
+2. `superpowers:writing-plans` to produce `docs/plans/2026-04-23-phase-s5b-replace-topics-with-tabs.md` with TDD steps.
+3. Read the 18 mandatory skills (rule 2.1 + 2.2) IN MAIN CONTEXT and check the plan against each.
+4. Implement in main context, no subagents.
+5. Post-work sequence (rule 3.2) — `/lint` → `/test-quality` → `/audit` → `/pr-review-toolkit:review-pr` → `/commit` → `/progress`. Step 4 is the only step where subagents are required.
+
+**Validation criteria:**
+- Forum topics never created in the codebase: `git grep create_forum_topic` returns only historical references inside `docs/plans/` (no production code matches).
+- `pytest tests/call_bot/ tests/libs/ tests/potential/` passes.
+- Live test on dev:
+  - `/start` shows EXACTLY ONE main message (the batch list, or an empty-state placeholder if no free contacts) + reply-keyboard `[💎 Потенциальные]`. NO onboarding cascade (no "Список контактов / Как звонить / После звонка"), NO service messages, NO thread separators, NO "Новая тема" placeholder.
+  - Tap `[💎 Потенциальные]` → main message becomes candidate list with sorted candidates; keyboard becomes `[📞 Обзвон]`.
+  - Tap `[📞 Обзвон]` → main message becomes batch list (or current contact card if one was open); keyboard becomes `[💎 Потенциальные]`.
+  - uvicorn reload preserves `active_tab` + `main_msg_id` + `current_contact_id` (no chat duplication, same main message edited).
+- CALL_END while `active_tab == "potential"`:
+  - NO extra notification message is sent.
+  - Main message (candidate list) is NOT touched.
+  - On returning to `📞 Обзвон`, the contact card shows the final result + disposition buttons (state was kept up to date by the webhook).
+- CALL_END while a DIFFERENT contact is open in `obzvon`: same as above (state saved, render skipped, becomes visible only when the trainee opens that specific contact).
+
 #### Phase S6: Track C + finals (programme / not joined / archive / queue)
 **Context:** All finalization paths. `[💭 Другое]` track with exclusivity rule (blocks А/Б). `[🏁 Финал]` with preconditions. Archive with auto-criteria suggestions. Return to queue with history suggestion. `PreconfirmTextInputFlow` used for archive + callback-flow.
 **Bilingual UI (MANDATORY):** all mode banners (Режим 2/4/5), exclusivity popups, finale preconditions popup, archive auto-criteria `Suggestion.label` texts, callback-flow history suggestions, confirmation cards — all via `_t(ru, uz)`. The two `PreconfirmTextInputFlow` instances MUST localize both `suggestion_builder` labels AND inner `text_input` prompts.

@@ -3,7 +3,6 @@
 import hmac
 
 import structlog
-from aiogram import Bot
 from dishka.integrations.fastapi import DishkaRoute, FromDishka
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
@@ -12,7 +11,7 @@ from call_bot.api.routes.call_end import handle_call_end
 from call_bot.models.unitalk import CallEndPayload
 from call_bot.repositories.protocols import ContactCallMarker
 from call_bot.repositories.redis_call_state import RedisCallState
-from call_bot.services.protocols import CardDataFetcher
+from call_bot.services.webhook_card_renderer import WebhookCardRenderer
 from libs.config import Settings
 
 logger = structlog.get_logger(__name__)
@@ -32,10 +31,8 @@ async def _verify_secret(request: Request) -> None:
 async def handle_webhook(
     payload: CallEndPayload,
     call_state: FromDishka[RedisCallState],
-    card_fetcher: FromDishka[CardDataFetcher],
-    bot: FromDishka[Bot],
     call_marker: FromDishka[ContactCallMarker],
-    settings: FromDishka[Settings],
+    renderer: FromDishka[WebhookCardRenderer],
 ) -> Response:
     """Dispatch Unitalk webhook by event type."""
     logger.info("webhook_received", webhook_event=payload.event)
@@ -44,19 +41,15 @@ async def handle_webhook(
         return await handle_call_answer(
             payload,
             call_state=call_state,
-            card_fetcher=card_fetcher,
-            bot=bot,
-            settings=settings,
+            renderer=renderer,
         )
 
     if payload.event == "CALL_END":
         return await handle_call_end(
             payload,
             call_state=call_state,
-            card_fetcher=card_fetcher,
-            bot=bot,
             call_marker=call_marker,
-            settings=settings,
+            renderer=renderer,
         )
 
     # Log-only events (CALL_NEW, CALL_START, CALL_TRANSFER, etc.)

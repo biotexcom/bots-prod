@@ -2,21 +2,14 @@
 
 from __future__ import annotations
 
-import asyncio
-
 import structlog
-from aiogram import Bot
 from fastapi import Response
 from redis.exceptions import RedisError
 
 from call_bot.api.routes.webhook_utils import parse_meta
-from call_bot.errors import ContactNotFoundError
-from call_bot.features.trainee.render_card import render_card
 from call_bot.models.unitalk import CallEndPayload
 from call_bot.repositories.redis_call_state import RedisCallState
-from call_bot.services.protocols import CardDataFetcher
-from libs.config import Settings
-from libs.i18n import _lang_var
+from call_bot.services.webhook_card_renderer import WebhookCardRenderer
 
 logger = structlog.get_logger(__name__)
 
@@ -25,11 +18,9 @@ async def handle_call_answer(
     payload: CallEndPayload,
     *,
     call_state: RedisCallState,
-    card_fetcher: CardDataFetcher,
-    bot: Bot,
-    settings: Settings,
+    renderer: WebhookCardRenderer,
 ) -> Response:
-    """Process CALL_ANSWER event: set answered flag, render card with edit button."""
+    """Process CALL_ANSWER event: set answered flag, render card if active."""
     if not payload.call.meta:
         logger.warning("call_answer_no_meta")
         return Response(status_code=200)
@@ -57,24 +48,6 @@ async def handle_call_answer(
         )
         return Response(status_code=500)
 
-    # Re-render card with edit button (best-effort, with timeout)
-    try:
-        async with asyncio.timeout(10):
-            data = await card_fetcher.get_card_data(telegram_id, contact_id)
-            _lang_var.set(data.call_state.lang)
-            await render_card(
-                bot,
-                telegram_id,
-                data,
-                webapp_url=settings.call.webapp_url,
-            )
-    except* ContactNotFoundError:
-        logger.warning(
-            "call_answer_contact_not_found",
-            contact_id=contact_id,
-            telegram_id=telegram_id,
-        )
-    except* Exception:
-        logger.exception("call_answer_render_failed", telegram_id=telegram_id)
+    await renderer.render_if_active(telegram_id, contact_id, with_timeout=10)
 
     return Response(status_code=200)
