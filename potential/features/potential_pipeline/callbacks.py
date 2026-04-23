@@ -19,6 +19,8 @@ __all__ = [
     "PotFlow",
     "PotListOpen",
     "PotListPage",
+    "TrackBSub",
+    "TrackBSubAction",
 ]
 
 
@@ -79,3 +81,36 @@ class PeriodSub(CallbackData, prefix="psub"):
     """Click on a Track A sub-card button. contact_id read from FSM data."""
 
     action: PeriodSubAction
+
+
+class TrackBSubAction(StrEnum):
+    """Sub-card actions for Track B (Phase S5).
+
+    Values persisted only in callback_data (no DB implication); safe to rename.
+    Worst-case packed length: `trkb:treatment_prolong` = 22 bytes (well under
+    the 64-byte Telegram limit).
+    """
+
+    # Sub-analyses-waiting card (after appointment, before submit):
+    WAITING_ARRIVED = "waiting_arrived"  # [✅ Пришла]
+    WAITING_RESCHEDULE = "waiting_reschedule"  # [📅 Перенести]
+    WAITING_NO_SHOW = "waiting_no_show"  # [❌ Не пришла]
+    WAITING_BACK = "waiting_back"  # [◀ Назад]
+
+    # Sub-analyses-result card (submitted, awaiting verdict):
+    VERDICT_OK = "verdict_ok"  # [✅ Всё ок]
+    VERDICT_TREATMENT = "verdict_treatment"  # [🤒 Лечение]
+    VERDICT_REJECTED = "verdict_rejected"  # [🔴 Не подходит]
+    RESULT_BACK = "result_back"  # [◀ Назад]
+
+    # Sub-treatment card:
+    TREATMENT_RETAKE = "treatment_retake"  # [🧪 Пересдача]
+    TREATMENT_PROLONG = "treatment_prolong"  # [📅 Продлить]
+    TREATMENT_CANCEL = "treatment_cancel"  # [❌ Не лечилась]
+    TREATMENT_BACK = "treatment_back"  # [◀ Назад]
+
+
+class TrackBSub(CallbackData, prefix="trkb"):
+    """Click on a Track B sub-card button. contact_id read from FSM data."""
+
+    action: TrackBSubAction
