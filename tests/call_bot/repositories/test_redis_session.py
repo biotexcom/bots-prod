@@ -8,7 +8,7 @@ from call_bot.repositories.redis_session import RedisTraineeSession
 
 @pytest.fixture
 def redis() -> FakeRedis:
-    return FakeRedis()
+    return FakeRedis(decode_responses=True)
 
 
 @pytest.fixture
@@ -56,78 +56,19 @@ class TestLastContactId:
         assert result is None
 
 
-class TestMsgId:
-    async def test_save_and_get(self, session: RedisTraineeSession) -> None:
-        await session.save_msg_id(TELEGRAM_ID, 12345)
-        result = await session.get_msg_id(TELEGRAM_ID)
-        assert result == 12345
-
-    async def test_returns_none_when_empty(self, session: RedisTraineeSession) -> None:
-        result = await session.get_msg_id(TELEGRAM_ID)
-        assert result is None
-
-    async def test_overwrites_previous(self, session: RedisTraineeSession) -> None:
-        await session.save_msg_id(TELEGRAM_ID, 100)
-        await session.save_msg_id(TELEGRAM_ID, 200)
-        result = await session.get_msg_id(TELEGRAM_ID)
-        assert result == 200
-
-
 class TestReset:
     async def test_clears_all_fields(self, session: RedisTraineeSession) -> None:
         await session.save_batch(TELEGRAM_ID, [1], last_contact_id=1)
-        await session.save_msg_id(TELEGRAM_ID, 999)
+        await session.save_main_msg_id(TELEGRAM_ID, 999)
         await session.reset(TELEGRAM_ID)
         assert await session.get_batch(TELEGRAM_ID) is None
         assert await session.get_last_contact_id(TELEGRAM_ID) is None
-        assert await session.get_msg_id(TELEGRAM_ID) is None
+        assert await session.get_main_msg_id(TELEGRAM_ID) is None
 
     async def test_reset_nonexistent_is_noop(
         self, session: RedisTraineeSession
     ) -> None:
         await session.reset(999)  # should not raise
-
-
-class TestMsgIds:
-    async def test_track_and_get(self, session: RedisTraineeSession) -> None:
-        await session.track_msg_id(TELEGRAM_ID, 100)
-        await session.track_msg_id(TELEGRAM_ID, 200)
-        result = await session.get_msg_ids(TELEGRAM_ID)
-        assert result == [100, 200]
-
-    async def test_get_returns_empty_when_no_tracking(
-        self, session: RedisTraineeSession
-    ) -> None:
-        result = await session.get_msg_ids(TELEGRAM_ID)
-        assert result == []
-
-    async def test_clear_removes_all(self, session: RedisTraineeSession) -> None:
-        await session.track_msg_id(TELEGRAM_ID, 100)
-        await session.track_msg_id(TELEGRAM_ID, 200)
-        await session.clear_msg_ids(TELEGRAM_ID)
-        result = await session.get_msg_ids(TELEGRAM_ID)
-        assert result == []
-
-    async def test_different_users_isolated(
-        self, session: RedisTraineeSession
-    ) -> None:
-        await session.track_msg_id(111, 10)
-        await session.track_msg_id(222, 20)
-        assert await session.get_msg_ids(111) == [10]
-        assert await session.get_msg_ids(222) == [20]
-
-    async def test_reset_clears_msg_ids(self, session: RedisTraineeSession) -> None:
-        await session.track_msg_id(TELEGRAM_ID, 100)
-        await session.reset(TELEGRAM_ID)
-        assert await session.get_msg_ids(TELEGRAM_ID) == []
-
-    async def test_reset_keep_cursor_preserves_msg_ids(
-        self, session: RedisTraineeSession
-    ) -> None:
-        await session.save_batch(TELEGRAM_ID, [1], last_contact_id=1)
-        await session.track_msg_id(TELEGRAM_ID, 100)
-        await session.reset_keep_cursor(TELEGRAM_ID)
-        assert await session.get_msg_ids(TELEGRAM_ID) == [100]
 
 
 class TestTtl:
@@ -138,29 +79,111 @@ class TestTtl:
         ttl = await redis.ttl(f"call:session:{TELEGRAM_ID}")
         assert ttl == -1  # -1 = no expiry
 
-    async def test_save_msg_id_no_ttl(
+    async def test_save_main_msg_id_no_ttl(
         self, session: RedisTraineeSession, redis: FakeRedis
     ) -> None:
-        await session.save_msg_id(TELEGRAM_ID, 123)
+        await session.save_main_msg_id(TELEGRAM_ID, 123)
         ttl = await redis.ttl(f"call:session:{TELEGRAM_ID}")
         assert ttl == -1
 
 
-class TestCallTopicThreadId:
-    async def test_round_trip(self, session: RedisTraineeSession) -> None:
-        await session.save_call_topic_thread_id(TELEGRAM_ID, 999)
-        assert await session.get_call_topic_thread_id(TELEGRAM_ID) == 999
+def test_redis_trainee_session_does_not_expose_legacy_accessors() -> None:
+    """S5b regression: these accessors must be removed."""
+    forbidden = {
+        "save_call_topic_thread_id",
+        "get_call_topic_thread_id",
+        "save_onboarding_step",
+        "get_onboarding_step",
+        "track_msg_id",
+        "get_msg_ids",
+        "clear_msg_ids",
+        "save_msg_id",
+        "get_msg_id",
+    }
+    public = {n for n in dir(RedisTraineeSession) if not n.startswith("_")}
+    leaked = forbidden & public
+    assert not leaked, f"these accessors must be removed in S5b: {leaked}"
+
+
+class TestActiveTab:
+    async def test_save_and_get(self, session: RedisTraineeSession) -> None:
+        await session.save_active_tab(TELEGRAM_ID, "obzvon")
+        assert await session.get_active_tab(TELEGRAM_ID) == "obzvon"
+        await session.save_active_tab(TELEGRAM_ID, "potential")
+        assert await session.get_active_tab(TELEGRAM_ID) == "potential"
 
     async def test_missing_returns_none(
         self, session: RedisTraineeSession,
     ) -> None:
-        assert await session.get_call_topic_thread_id(TELEGRAM_ID) is None
+        assert await session.get_active_tab(TELEGRAM_ID) is None
 
-    async def test_survives_reset_keep_cursor(
+    async def test_invalid_value_returns_none_and_logs_warning(
+        self, session: RedisTraineeSession, redis: FakeRedis
+    ) -> None:
+        await redis.hset(f"call:session:{TELEGRAM_ID}", "active_tab", "wat")  # type: ignore[misc]
+        assert await session.get_active_tab(TELEGRAM_ID) is None
+
+
+class TestMainMsgId:
+    async def test_save_and_get(self, session: RedisTraineeSession) -> None:
+        await session.save_main_msg_id(TELEGRAM_ID, 4242)
+        assert await session.get_main_msg_id(TELEGRAM_ID) == 4242
+
+    async def test_missing_returns_none(
         self, session: RedisTraineeSession,
     ) -> None:
-        """Thread ID should not be wiped by mid-flow /start reset."""
-        await session.save_call_topic_thread_id(TELEGRAM_ID, 999)
-        await session.save_batch(TELEGRAM_ID, [1], last_contact_id=1)
-        await session.reset_keep_cursor(TELEGRAM_ID)
-        assert await session.get_call_topic_thread_id(TELEGRAM_ID) == 999
+        assert await session.get_main_msg_id(TELEGRAM_ID) is None
+
+
+class TestCurrentContactId:
+    async def test_save_and_get(self, session: RedisTraineeSession) -> None:
+        assert await session.get_current_contact_id(TELEGRAM_ID) is None
+        await session.save_current_contact_id(TELEGRAM_ID, 17)
+        assert await session.get_current_contact_id(TELEGRAM_ID) == 17
+
+    async def test_save_none_clears(
+        self, session: RedisTraineeSession,
+    ) -> None:
+        await session.save_current_contact_id(TELEGRAM_ID, 17)
+        await session.save_current_contact_id(TELEGRAM_ID, None)
+        assert await session.get_current_contact_id(TELEGRAM_ID) is None
+
+
+class TestKeyboardAnchor:
+    async def test_save_and_get(self, session: RedisTraineeSession) -> None:
+        await session.save_keyboard_anchor_msg_id(TELEGRAM_ID, 777)
+        assert await session.get_keyboard_anchor_msg_id(TELEGRAM_ID) == 777
+
+    async def test_missing_returns_none(
+        self, session: RedisTraineeSession,
+    ) -> None:
+        assert await session.get_keyboard_anchor_msg_id(TELEGRAM_ID) is None
+
+
+class TestGetActiveTabAndCurrentContactBatched:
+    async def test_both_set(self, session: RedisTraineeSession) -> None:
+        await session.save_active_tab(TELEGRAM_ID, "obzvon")
+        await session.save_current_contact_id(TELEGRAM_ID, 42)
+        tab, contact = await session.get_active_tab_and_current_contact(
+            TELEGRAM_ID
+        )
+        assert tab == "obzvon"
+        assert contact == 42
+
+    async def test_both_unset(self, session: RedisTraineeSession) -> None:
+        tab, contact = await session.get_active_tab_and_current_contact(
+            TELEGRAM_ID
+        )
+        assert tab is None
+        assert contact is None
+
+    async def test_invalid_tab_returns_none(
+        self, session: RedisTraineeSession, redis: FakeRedis
+    ) -> None:
+        await redis.hset(f"call:session:{TELEGRAM_ID}", "active_tab", "wat")  # type: ignore[misc]
+        await session.save_current_contact_id(TELEGRAM_ID, 9)
+        tab, contact = await session.get_active_tab_and_current_contact(
+            TELEGRAM_ID
+        )
+        assert tab is None
+        assert contact == 9
