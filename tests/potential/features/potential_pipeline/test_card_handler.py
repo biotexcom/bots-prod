@@ -60,12 +60,9 @@ def _mk_cq(action: CardAction, bot: AsyncMock) -> CallbackQuery:
 @pytest.mark.parametrize(
     "action",
     [
-        CardAction.ANALYSES,
         CardAction.OTHER,
         CardAction.FINAL,
-        CardAction.HISTORY,
         CardAction.RETURN_TO_QUEUE,
-        CardAction.ARCHIVE,
     ],
 )
 async def test_disabled_card_action_shows_dev_popup(
@@ -77,6 +74,14 @@ async def test_disabled_card_action_shows_dev_popup(
     ca = AsyncMock()
     ca.text = None
 
+    # Mode-guard reads card.mode -- provide a NORMAL-mode card so the guard
+    # does not pre-empt the disabled-action popup.
+    card = AsyncMock()
+    card.mode = CardMode.NORMAL
+    card_fetcher = AsyncMock()
+    card_fetcher.fetch_card = AsyncMock(return_value=card)
+    await fsm.update_data(contact_id=42)
+
     await handle_pot_card_action(
         _mk_cq(action, fake_bot),
         PotCard(action=action),
@@ -84,10 +89,96 @@ async def test_disabled_card_action_shows_dev_popup(
         fsm,
         session=session,
         list_fetcher=AsyncMock(),
-        card_fetcher=AsyncMock(),
+        card_fetcher=card_fetcher,
     )
     assert ca.text is not None
     assert "разработке" in ca.text or "ishlanmoqda" in ca.text
+
+
+async def test_archive_action_shows_coming_soon_popup(
+    session: RedisPotentialSession,
+    fsm: FSMContext,
+):
+    fake_bot = AsyncMock()
+    ca = AsyncMock()
+    ca.text = None
+    # ARCHIVE is NOT in _TRACK_ACTIONS so mode guard skips it; the inline
+    # branch always pops "Архив скоро".
+    await handle_pot_card_action(
+        _mk_cq(CardAction.ARCHIVE, fake_bot),
+        PotCard(action=CardAction.ARCHIVE),
+        ca,
+        fsm,
+        session=session,
+        list_fetcher=AsyncMock(),
+        card_fetcher=AsyncMock(),
+    )
+    assert ca.text is not None
+    assert "Архив" in ca.text or "Arxiv" in ca.text
+
+
+async def test_history_action_shows_coming_soon_popup(
+    session: RedisPotentialSession,
+    fsm: FSMContext,
+):
+    fake_bot = AsyncMock()
+    ca = AsyncMock()
+    ca.text = None
+    await handle_pot_card_action(
+        _mk_cq(CardAction.HISTORY, fake_bot),
+        PotCard(action=CardAction.HISTORY),
+        ca,
+        fsm,
+        session=session,
+        list_fetcher=AsyncMock(),
+        card_fetcher=AsyncMock(),
+    )
+    assert ca.text is not None
+    assert "История" in ca.text or "Tarix" in ca.text
+
+
+@pytest.mark.parametrize(
+    ("mode", "action", "marker"),
+    [
+        (CardMode.REJECTED, CardAction.PERIOD, "не подходит"),
+        (CardMode.REJECTED, CardAction.ANALYSES, "не подходит"),
+        (CardMode.REJECTED, CardAction.OTHER, "не подходит"),
+        (CardMode.REJECTED, CardAction.FINAL, "не подходит"),
+        (CardMode.IN_PROGRAM, CardAction.PERIOD, "программе"),
+        (CardMode.IN_PROGRAM, CardAction.ANALYSES, "программе"),
+        (CardMode.NOT_JOINED, CardAction.PERIOD, "не попала"),
+        (CardMode.NOT_JOINED, CardAction.ANALYSES, "не попала"),
+    ],
+)
+async def test_mode_guard_blocks_track_actions_with_popup(
+    mode: CardMode,
+    action: CardAction,
+    marker: str,
+    session: RedisPotentialSession,
+    fsm: FSMContext,
+):
+    """PM-S5-9: cached-keyboard click after card moved to final mode."""
+    fake_bot = AsyncMock()
+    ca = AsyncMock()
+    ca.text = None
+
+    card = AsyncMock()
+    card.mode = mode
+    card_fetcher = AsyncMock()
+    card_fetcher.fetch_card = AsyncMock(return_value=card)
+    await fsm.update_data(contact_id=42)
+
+    await handle_pot_card_action(
+        _mk_cq(action, fake_bot),
+        PotCard(action=action),
+        ca,
+        fsm,
+        session=session,
+        list_fetcher=AsyncMock(),
+        card_fetcher=card_fetcher,
+    )
+    assert ca.text is not None
+    assert marker in ca.text
 
 
 async def test_back_to_list_renders_list(

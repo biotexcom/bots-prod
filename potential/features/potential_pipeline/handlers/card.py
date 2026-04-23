@@ -21,15 +21,17 @@ from potential.features.potential_pipeline.render.list_view import (
 from potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
 )
+from potential.models.enums import CardMode
 from potential.repositories.redis_potential_session import RedisPotentialSession
 from potential.services.protocols import CardFetcher, ListPageFetcher
 
 logger = structlog.get_logger(__name__)
 
-# PERIOD removed in S4 -- dispatched via handle_period_entry.
+# PERIOD removed in S4, ANALYSES removed in S5 (both dispatched via handlers).
+# ARCHIVE/HISTORY remain stubs in Mode 3; OTHER/FINAL/RETURN_TO_QUEUE stubs
+# until S6/S7.
 _DISABLED_ACTIONS: frozenset[CardAction] = frozenset(
     {
-        CardAction.ANALYSES,
         CardAction.OTHER,
         CardAction.FINAL,
         CardAction.HISTORY,
@@ -37,6 +39,30 @@ _DISABLED_ACTIONS: frozenset[CardAction] = frozenset(
         CardAction.ARCHIVE,
     }
 )
+
+# Track-action callbacks that need a Mode-guard popup when card.mode is final.
+_TRACK_ACTIONS: frozenset[CardAction] = frozenset(
+    {
+        CardAction.PERIOD,
+        CardAction.ANALYSES,
+        CardAction.OTHER,
+        CardAction.FINAL,
+    }
+)
+
+
+def _mode_guard_popup_text(mode: CardMode) -> str | None:
+    """Return popup text if the current card.mode forbids track actions.
+
+    Mode 3 / 4 / 5 all forbid clicks on PERIOD/ANALYSES/OTHER/FINAL.
+    """
+    if mode == CardMode.REJECTED:
+        return MainCardTemplates.popup_rejected_no_tracks()
+    if mode == CardMode.IN_PROGRAM:
+        return MainCardTemplates.popup_in_program()
+    if mode == CardMode.NOT_JOINED:
+        return MainCardTemplates.popup_not_joined()
+    return None
 
 
 async def handle_pot_card_action(
@@ -81,6 +107,29 @@ async def handle_pot_card_action(
         )
         return
 
+    # Mode-guard popup -- a cached pre-Mode-3 keyboard could surface track
+    # action clicks after the card moved to a final mode. Re-fetch card and
+    # block with a popup (PM-S5-9).
+    if action in _TRACK_ACTIONS:
+        data = await state.get_data()
+        contact_id_raw = data.get("contact_id")
+        if contact_id_raw is not None:
+            card = await card_fetcher.fetch_card(
+                contact_id=int(contact_id_raw),
+                telegram_id=telegram_id,
+            )
+            popup_text = _mode_guard_popup_text(card.mode)
+            if popup_text is not None:
+                logger.info(
+                    "mode_guard_popup",
+                    telegram_id=telegram_id,
+                    contact_id=int(contact_id_raw),
+                    mode=card.mode.value,
+                    action=action.value,
+                )
+                callback_answer.text = popup_text
+                return
+
     if action == CardAction.PERIOD:
         # Lazy imports avoid loading Track A flow modules unless PERIOD clicked.
         from potential.features.potential_pipeline.handlers.track_a.dispatcher import (
@@ -96,6 +145,31 @@ async def handle_pot_card_action(
             card_fetcher=card_fetcher,
             enter_period_picker=enter_period_picker,
         )
+        return
+
+    if action == CardAction.ANALYSES:
+        # Lazy imports avoid loading Track B flow modules unless ANALYSES clicked.
+        from potential.features.potential_pipeline.handlers.track_b.analyses_picker import (  # noqa: E501
+            enter_analyses_picker,
+        )
+        from potential.features.potential_pipeline.handlers.track_b.dispatcher import (
+            handle_analyses_entry,
+        )
+
+        await handle_analyses_entry(
+            callback,
+            state,
+            card_fetcher=card_fetcher,
+            enter_analyses_picker=enter_analyses_picker,
+        )
+        return
+
+    # ARCHIVE/HISTORY in Mode 3 use dedicated stub popups (S5).
+    if action == CardAction.ARCHIVE:
+        callback_answer.text = MainCardTemplates.popup_archive_coming_soon()
+        return
+    if action == CardAction.HISTORY:
+        callback_answer.text = MainCardTemplates.popup_history_coming_soon()
         return
 
     # Disabled card action -> dev popup.
