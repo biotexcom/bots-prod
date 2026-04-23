@@ -30,6 +30,44 @@ from potential.features.potential_pipeline.handlers.track_a.period_waiting_picke
 from potential.features.potential_pipeline.handlers.track_a.sub_card_buttons import (
     create_period_sub_card_router,
 )
+from potential.features.potential_pipeline.handlers.track_b.analyses_cancel_flow import (
+    AnalysesCancelSG,
+    create_analyses_cancel_flow_router,
+)
+from potential.features.potential_pipeline.handlers.track_b.analyses_picker import (
+    create_analyses_picker_router,
+)
+from potential.features.potential_pipeline.handlers.track_b.analyses_reschedule_picker import (  # noqa: E501
+    create_analyses_reschedule_router,
+)
+from potential.features.potential_pipeline.handlers.track_b.analyses_submit import (
+    create_analyses_submit_router,
+)
+from potential.features.potential_pipeline.handlers.track_b.sub_card_buttons import (
+    create_sub_card_buttons_track_b_router,
+)
+from potential.features.potential_pipeline.handlers.track_b.treatment_cancel_flow import (
+    TreatmentCancelSG,
+    create_treatment_cancel_flow_router,
+)
+from potential.features.potential_pipeline.handlers.track_b.treatment_prolong_flow import (  # noqa: E501
+    TreatmentProlongSG,
+    create_treatment_prolong_flow_router,
+)
+from potential.features.potential_pipeline.handlers.track_b.treatment_retake_picker import (  # noqa: E501
+    create_treatment_retake_router,
+)
+from potential.features.potential_pipeline.handlers.track_b.verdict_ok import (
+    create_verdict_ok_router,
+)
+from potential.features.potential_pipeline.handlers.track_b.verdict_rejected_flow import (  # noqa: E501
+    VerdictRejectedSG,
+    create_verdict_rejected_flow_router,
+)
+from potential.features.potential_pipeline.handlers.track_b.verdict_treatment_flow import (  # noqa: E501
+    VerdictTreatmentSG,
+    create_verdict_treatment_flow_router,
+)
 
 
 def _state_key(state_obj: object) -> str:
@@ -90,3 +128,98 @@ def register_all(parent: Router) -> None:
     coke_stop_router = create_coke_stop_router()
     coke_stop_router.message.outer_middleware(coke_stop_mw)
     parent.include_router(coke_stop_router)
+
+    # ===== S5 Track B: callback-only routers =====
+    parent.include_router(create_sub_card_buttons_track_b_router())
+    parent.include_router(create_analyses_submit_router())
+    parent.include_router(create_verdict_ok_router())
+    parent.include_router(create_analyses_picker_router())
+    parent.include_router(create_analyses_reschedule_router())
+    parent.include_router(create_treatment_retake_router())
+
+    # ===== S5 Track B: text-input + compound flows -- need ContentFilter =====
+
+    analyses_cancel_mw = ContentFilterMiddleware(
+        default_msg=ContentFilterTemplates.use_menu_buttons(),
+        rules={
+            _state_key(AnalysesCancelSG.waiting_input): ContentRule(
+                allowed=frozenset({"text"}),
+                error_msg=ContentFilterTemplates.send_text(),
+            ),
+            _state_key(AnalysesCancelSG.waiting_manual): ContentRule(
+                allowed=frozenset({"text"}),
+                error_msg=ContentFilterTemplates.send_text(),
+            ),
+        },
+    )
+    analyses_cancel_router = create_analyses_cancel_flow_router()
+    analyses_cancel_router.message.outer_middleware(analyses_cancel_mw)
+    parent.include_router(analyses_cancel_router)
+
+    verdict_treatment_mw = ContentFilterMiddleware(
+        default_msg=ContentFilterTemplates.use_menu_buttons(),
+        rules={
+            _state_key(VerdictTreatmentSG.waiting_input): ContentRule(
+                allowed=frozenset({"text"}),
+                error_msg=ContentFilterTemplates.send_text(),
+            ),
+            _state_key(VerdictTreatmentSG.waiting_manual): ContentRule(
+                allowed=frozenset({"text"}),
+                error_msg=ContentFilterTemplates.send_text(),
+            ),
+        },
+    )
+    verdict_treatment_router = create_verdict_treatment_flow_router()
+    verdict_treatment_router.message.outer_middleware(verdict_treatment_mw)
+    parent.include_router(verdict_treatment_router)
+
+    verdict_rejected_mw = ContentFilterMiddleware(
+        default_msg=ContentFilterTemplates.use_menu_buttons(),
+        rules={
+            _state_key(VerdictRejectedSG.waiting_input): ContentRule(
+                allowed=frozenset({"text"}),
+                error_msg=ContentFilterTemplates.send_text(),
+            ),
+            _state_key(VerdictRejectedSG.waiting_manual): ContentRule(
+                allowed=frozenset({"text"}),
+                error_msg=ContentFilterTemplates.send_text(),
+            ),
+        },
+    )
+    verdict_rejected_router = create_verdict_rejected_flow_router()
+    verdict_rejected_router.message.outer_middleware(verdict_rejected_mw)
+    parent.include_router(verdict_rejected_router)
+
+    treatment_prolong_mw = ContentFilterMiddleware(
+        default_msg=ContentFilterTemplates.use_menu_buttons(),
+        rules={
+            _state_key(TreatmentProlongSG.waiting_input): ContentRule(
+                allowed=frozenset({"text"}),
+                error_msg=ContentFilterTemplates.send_text(),
+            ),
+            _state_key(TreatmentProlongSG.waiting_manual): ContentRule(
+                allowed=frozenset({"text"}),
+                error_msg=ContentFilterTemplates.send_text(),
+            ),
+        },
+    )
+    treatment_prolong_router = create_treatment_prolong_flow_router()
+    treatment_prolong_router.message.outer_middleware(treatment_prolong_mw)
+    parent.include_router(treatment_prolong_router)
+
+    treatment_cancel_mw = ContentFilterMiddleware(
+        default_msg=ContentFilterTemplates.use_menu_buttons(),
+        rules={
+            _state_key(TreatmentCancelSG.waiting_input): ContentRule(
+                allowed=frozenset({"text"}),
+                error_msg=ContentFilterTemplates.send_text(),
+            ),
+            _state_key(TreatmentCancelSG.waiting_manual): ContentRule(
+                allowed=frozenset({"text"}),
+                error_msg=ContentFilterTemplates.send_text(),
+            ),
+        },
+    )
+    treatment_cancel_router = create_treatment_cancel_flow_router()
+    treatment_cancel_router.message.outer_middleware(treatment_cancel_mw)
+    parent.include_router(treatment_cancel_router)
