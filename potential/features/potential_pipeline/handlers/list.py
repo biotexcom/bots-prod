@@ -15,6 +15,7 @@ from aiogram.utils.callback_answer import CallbackAnswer
 from dishka.integrations.aiogram import FromDishka, inject
 
 from call_bot.errors import ContactNotFoundError
+from call_bot.repositories.redis_session import RedisTraineeSession
 from potential.features.potential_pipeline.callbacks import (
     PotListOpen,
     PotListPage,
@@ -40,13 +41,14 @@ async def handle_pot_list_page(
     callback_data: PotListPage,
     *,
     session: RedisPotentialSession,
+    trainee_session: RedisTraineeSession,
     list_fetcher: ListPageFetcher,
 ) -> None:
     assert callback.from_user is not None
     assert callback.bot is not None
     telegram_id = callback.from_user.id
 
-    msg_id = await session.get_msg_id(telegram_id)
+    msg_id = await trainee_session.get_main_msg_id(telegram_id)
     if msg_id is None:
         logger.warning("pot_list_page_no_msg_id", telegram_id=telegram_id)
         return
@@ -83,13 +85,14 @@ async def handle_pot_list_open(
     state: FSMContext,
     *,
     session: RedisPotentialSession,
+    trainee_session: RedisTraineeSession,
     card_fetcher: CardFetcher,
 ) -> None:
     assert callback.from_user is not None
     assert callback.bot is not None
     telegram_id = callback.from_user.id
 
-    msg_id = await session.get_msg_id(telegram_id)
+    msg_id = await trainee_session.get_main_msg_id(telegram_id)
     if msg_id is None:
         logger.warning("pot_open_no_msg_id", telegram_id=telegram_id)
         return
@@ -143,12 +146,14 @@ def create_list_router() -> Router:
         callback: CallbackQuery,
         callback_data: PotListPage,
         session: FromDishka[RedisPotentialSession],
+        trainee_session: FromDishka[RedisTraineeSession],
         list_fetcher: FromDishka[ListPageFetcher],
     ) -> None:
         await handle_pot_list_page(
             callback,
             callback_data,
             session=session,
+            trainee_session=trainee_session,
             list_fetcher=list_fetcher,
         )
 
@@ -161,6 +166,7 @@ def create_list_router() -> Router:
         callback_answer: CallbackAnswer,
         state: FSMContext,
         session: FromDishka[RedisPotentialSession],
+        trainee_session: FromDishka[RedisTraineeSession],
         card_fetcher: FromDishka[CardFetcher],
     ) -> None:
         await handle_pot_list_open(
@@ -169,6 +175,7 @@ def create_list_router() -> Router:
             callback_answer,
             state,
             session=session,
+            trainee_session=trainee_session,
             card_fetcher=card_fetcher,
         )
 

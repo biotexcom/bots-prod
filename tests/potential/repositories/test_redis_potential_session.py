@@ -9,43 +9,11 @@ from hypothesis import strategies as st
 
 from potential.repositories.redis_potential_session import RedisPotentialSession
 
-# pytest-asyncio `auto` mode (pyproject.toml) — no `pytestmark = pytest.mark.asyncio` needed.
-
 
 @pytest.fixture
 async def session() -> RedisPotentialSession:
     redis = FakeRedis(decode_responses=True)
     return RedisPotentialSession(redis)
-
-
-async def test_thread_id_round_trip(session: RedisPotentialSession) -> None:
-    await session.save_thread_id(42, 1001)
-    assert await session.get_thread_id(42) == 1001
-
-
-async def test_missing_thread_id_returns_none(session: RedisPotentialSession) -> None:
-    assert await session.get_thread_id(99) is None
-
-
-async def test_clear_thread_id(session: RedisPotentialSession) -> None:
-    await session.save_thread_id(42, 1001)
-    await session.save_msg_id(42, 500)
-    await session.clear_thread_id(42)
-    assert await session.get_thread_id(42) is None
-    assert await session.get_msg_id(42) is None
-
-
-async def test_msg_id_round_trip(session: RedisPotentialSession) -> None:
-    await session.save_msg_id(42, 555)
-    assert await session.get_msg_id(42) == 555
-
-
-async def test_clear_msg_id_only(session: RedisPotentialSession) -> None:
-    await session.save_thread_id(42, 1001)
-    await session.save_msg_id(42, 555)
-    await session.clear_msg_id(42)
-    assert await session.get_msg_id(42) is None
-    assert await session.get_thread_id(42) == 1001
 
 
 async def test_page_filter_opened_contact_id(session: RedisPotentialSession) -> None:
@@ -73,19 +41,35 @@ async def test_ui_state_with_opened_contact_id(
 
 
 async def test_ttl_is_30_days(session: RedisPotentialSession) -> None:
-    await session.save_thread_id(42, 1001)
+    await session.save_ui_state(42, page=1, filter_key=None, opened_contact_id=None)
     redis = session._redis
     ttl = await redis.ttl("pot:session:42")
     assert 29 * 86400 < ttl <= 30 * 86400
 
 
 async def test_unlink_removes_key(session: RedisPotentialSession) -> None:
-    await session.save_thread_id(42, 1001)
+    await session.save_ui_state(42, page=1, filter_key=None, opened_contact_id=None)
     await session.unlink(42)
-    assert await session.get_thread_id(42) is None
+    state = await session.get_ui_state(42)
+    assert state == {"page": 0, "filter": None, "opened_contact_id": None}
 
 
-# Property-based round-trip — catches TypedDict field drift (PM-6).
+def test_redis_potential_session_does_not_expose_legacy_accessors() -> None:
+    """S5b regression: thread_id / msg_id accessors were folded into RedisTraineeSession."""
+    forbidden = {
+        "save_thread_id",
+        "get_thread_id",
+        "clear_thread_id",
+        "save_msg_id",
+        "get_msg_id",
+        "clear_msg_id",
+    }
+    public = {n for n in dir(RedisPotentialSession) if not n.startswith("_")}
+    leaked = forbidden & public
+    assert not leaked, f"these accessors must be removed in S5b: {leaked}"
+
+
+# Property-based round-trip — catches TypedDict field drift.
 @given(
     page=st.integers(min_value=0, max_value=10_000),
     filter_key=st.one_of(

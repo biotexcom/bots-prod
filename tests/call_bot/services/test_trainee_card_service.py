@@ -41,7 +41,7 @@ def _make_phone(
 class TestGetCardData:
     async def test_returns_card_data_with_all_fields(self) -> None:
         session = AsyncMock()
-        session.get_msg_id.return_value = 999
+        session.get_main_msg_id.return_value = 999
         call_state = AsyncMock()
         call_state.get_state.return_value = ContactState()
         reader = AsyncMock()
@@ -65,7 +65,7 @@ class TestGetCardData:
 
     async def test_delegates_to_correct_sources(self) -> None:
         session = AsyncMock()
-        session.get_msg_id.return_value = 777
+        session.get_main_msg_id.return_value = 777
         call_state = AsyncMock()
         call_state.get_state.return_value = ContactState()
         reader = AsyncMock()
@@ -79,14 +79,14 @@ class TestGetCardData:
         )
         await service.get_card_data(telegram_id=200, contact_id=55)
 
-        session.get_msg_id.assert_awaited_once_with(200)
+        session.get_main_msg_id.assert_awaited_once_with(200)
         call_state.get_state.assert_awaited_once_with(200, 55)
         reader.get_by_id.assert_awaited_once_with(55)
         phone_reader.get_by_contact_id.assert_awaited_once_with(55)
 
     async def test_msg_id_none_when_not_saved(self) -> None:
         session = AsyncMock()
-        session.get_msg_id.return_value = None
+        session.get_main_msg_id.return_value = None
         call_state = AsyncMock()
         call_state.get_state.return_value = ContactState()
         reader = AsyncMock()
@@ -105,7 +105,7 @@ class TestGetCardData:
     async def test_phones_included_in_card_data(self) -> None:
         """Phones from ContactPhoneReader are included in CardData."""
         session = AsyncMock()
-        session.get_msg_id.return_value = 100
+        session.get_main_msg_id.return_value = 100
         call_state = AsyncMock()
         call_state.get_state.return_value = ContactState()
         reader = AsyncMock()

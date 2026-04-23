@@ -8,11 +8,6 @@ from unittest.mock import AsyncMock
 import pytest
 from dishka import AnyOf, Provider, Scope, provide
 
-from libs.telegram.protocols import (
-    PotentialTopicEnsurer,
-    PotentialTopicHider,
-    PotentialTopicRefresher,
-)
 from potential.repositories.protocols import (
     ContactPotentialReader,
     EventBulkReader,
@@ -65,9 +60,6 @@ class PotentialMockHolder:
     event_bulk_reader: AsyncMock = field(default_factory=AsyncMock)
     event_bulk_writer: AsyncMock = field(default_factory=AsyncMock)
     contact_potential: AsyncMock = field(default_factory=AsyncMock)
-    topic_ensurer: AsyncMock = field(default_factory=AsyncMock)
-    topic_hider: AsyncMock = field(default_factory=AsyncMock)
-    topic_refresher: AsyncMock = field(default_factory=AsyncMock)
     potential_session: AsyncMock = field(default_factory=AsyncMock)
     llm_normalizer: AsyncMock = field(default_factory=_spec_llm_mock)
     period_service: AsyncMock = field(default_factory=_spec_period_service_mock)
@@ -100,18 +92,6 @@ class PotentialTestProvider(Provider):
     @provide(scope=Scope.REQUEST)
     def contact_potential(self) -> ContactPotentialReader:
         return self._holder.contact_potential
-
-    @provide(scope=Scope.REQUEST)
-    def topic_ensurer(self) -> PotentialTopicEnsurer:
-        return self._holder.topic_ensurer
-
-    @provide(scope=Scope.REQUEST)
-    def topic_hider(self) -> PotentialTopicHider:
-        return self._holder.topic_hider
-
-    @provide(scope=Scope.REQUEST)
-    def topic_refresher(self) -> PotentialTopicRefresher:
-        return self._holder.topic_refresher
 
     @provide(scope=Scope.APP)
     def session(self) -> RedisPotentialSession:

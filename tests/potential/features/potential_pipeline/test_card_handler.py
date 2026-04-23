@@ -11,6 +11,7 @@ from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import CallbackQuery, User
 from fakeredis.aioredis import FakeRedis
 
+from call_bot.repositories.redis_session import RedisTraineeSession
 from potential.features.potential_pipeline.callbacks import (
     CardAction,
     FilterCategory,
@@ -37,6 +38,11 @@ from potential.repositories.redis_potential_session import RedisPotentialSession
 @pytest.fixture
 async def session() -> RedisPotentialSession:
     return RedisPotentialSession(FakeRedis(decode_responses=True))
+
+
+@pytest.fixture
+async def trainee_session() -> RedisTraineeSession:
+    return RedisTraineeSession(FakeRedis(decode_responses=True))
 
 
 @pytest.fixture
@@ -68,6 +74,7 @@ def _mk_cq(action: CardAction, bot: AsyncMock) -> CallbackQuery:
 async def test_disabled_card_action_shows_dev_popup(
     action: CardAction,
     session: RedisPotentialSession,
+    trainee_session: RedisTraineeSession,
     fsm: FSMContext,
 ) -> None:
     fake_bot = AsyncMock()
@@ -88,6 +95,7 @@ async def test_disabled_card_action_shows_dev_popup(
         ca,
         fsm,
         session=session,
+        trainee_session=trainee_session,
         list_fetcher=AsyncMock(),
         card_fetcher=card_fetcher,
     )
@@ -97,6 +105,7 @@ async def test_disabled_card_action_shows_dev_popup(
 
 async def test_archive_action_shows_coming_soon_popup(
     session: RedisPotentialSession,
+    trainee_session: RedisTraineeSession,
     fsm: FSMContext,
 ) -> None:
     fake_bot = AsyncMock()
@@ -110,6 +119,7 @@ async def test_archive_action_shows_coming_soon_popup(
         ca,
         fsm,
         session=session,
+        trainee_session=trainee_session,
         list_fetcher=AsyncMock(),
         card_fetcher=AsyncMock(),
     )
@@ -119,6 +129,7 @@ async def test_archive_action_shows_coming_soon_popup(
 
 async def test_history_action_shows_coming_soon_popup(
     session: RedisPotentialSession,
+    trainee_session: RedisTraineeSession,
     fsm: FSMContext,
 ) -> None:
     fake_bot = AsyncMock()
@@ -130,6 +141,7 @@ async def test_history_action_shows_coming_soon_popup(
         ca,
         fsm,
         session=session,
+        trainee_session=trainee_session,
         list_fetcher=AsyncMock(),
         card_fetcher=AsyncMock(),
     )
@@ -155,6 +167,7 @@ async def test_mode_guard_blocks_track_actions_with_popup(
     action: CardAction,
     marker: str,
     session: RedisPotentialSession,
+    trainee_session: RedisTraineeSession,
     fsm: FSMContext,
 ) -> None:
     """PM-S5-9: cached-keyboard click after card moved to final mode."""
@@ -174,6 +187,7 @@ async def test_mode_guard_blocks_track_actions_with_popup(
         ca,
         fsm,
         session=session,
+        trainee_session=trainee_session,
         list_fetcher=AsyncMock(),
         card_fetcher=card_fetcher,
     )
@@ -183,9 +197,10 @@ async def test_mode_guard_blocks_track_actions_with_popup(
 
 async def test_back_to_list_renders_list(
     session: RedisPotentialSession,
+    trainee_session: RedisTraineeSession,
     fsm: FSMContext,
 ) -> None:
-    await session.save_msg_id(1, 123)
+    await trainee_session.save_main_msg_id(1, 123)
     await session.save_ui_state(
         1,
         page=2,
@@ -219,6 +234,7 @@ async def test_back_to_list_renders_list(
         AsyncMock(),
         fsm,
         session=session,
+        trainee_session=trainee_session,
         list_fetcher=list_fetcher,
         card_fetcher=AsyncMock(),
     )
@@ -232,6 +248,7 @@ async def test_back_to_list_renders_list(
 
 async def test_back_to_list_no_msg_id_returns_early(
     session: RedisPotentialSession,
+    trainee_session: RedisTraineeSession,
     fsm: FSMContext,
 ) -> None:
     # Seed UI state with page but NO msg_id.
@@ -250,10 +267,10 @@ async def test_back_to_list_no_msg_id_returns_early(
         AsyncMock(),
         fsm,
         session=session,
+        trainee_session=trainee_session,
         list_fetcher=list_fetcher,
         card_fetcher=AsyncMock(),
     )
-    # State cleared as a side-effect of the early path.
     assert await fsm.get_state() is None
     list_fetcher.fetch_page.assert_not_awaited()
 

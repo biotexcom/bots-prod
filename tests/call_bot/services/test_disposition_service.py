@@ -5,7 +5,6 @@ from unittest.mock import AsyncMock
 import pytest
 
 from call_bot.services.disposition_service import DispositionService
-from potential.errors import TopicCreationError
 
 
 @pytest.fixture
@@ -16,17 +15,8 @@ def mock_repo() -> AsyncMock:
 
 
 @pytest.fixture
-def mock_potential_topic() -> AsyncMock:
-    return AsyncMock()
-
-
-@pytest.fixture
-def service(
-    mock_repo: AsyncMock, mock_potential_topic: AsyncMock,
-) -> DispositionService:
-    return DispositionService(
-        repo=mock_repo, potential_topic=mock_potential_topic,
-    )
+def service(mock_repo: AsyncMock) -> DispositionService:
+    return DispositionService(repo=mock_repo)
 
 
 class TestApplyDisposition:
@@ -160,80 +150,3 @@ class TestApplyDisposition:
             cause=16,
         )
         assert mock_repo.apply_disposition.call_args.kwargs["increment_streak"] is True
-
-
-class TestPotentialTopicEnsure:
-    """Phase S1b: pipeline dispositions trigger ensure_potential_topic."""
-
-    @pytest.mark.parametrize(
-        "disposition", ["wants_program", "thinking", "manually_added"],
-    )
-    async def test_pipeline_dispositions_ensure_topic(
-        self,
-        service: DispositionService,
-        mock_potential_topic: AsyncMock,
-        disposition: str,
-    ) -> None:
-        await service.apply_disposition(
-            contact_id=1,
-            disposition=disposition,
-            telegram_id=100,
-            unitalk_state="ANSWER",
-            seconds_talk=42,
-            cause=16,
-        )
-        mock_potential_topic.ensure_potential_topic.assert_awaited_once_with(100)
-
-    @pytest.mark.parametrize(
-        "disposition", ["no_answer", "busy", "phone_off", "unavailable"],
-    )
-    async def test_non_pipeline_dispositions_do_not_ensure(
-        self,
-        service: DispositionService,
-        mock_potential_topic: AsyncMock,
-        disposition: str,
-    ) -> None:
-        await service.apply_disposition(
-            contact_id=1,
-            disposition=disposition,
-            telegram_id=100,
-            unitalk_state="NOANSWER",
-            seconds_talk=0,
-            cause=16,
-        )
-        mock_potential_topic.ensure_potential_topic.assert_not_called()
-
-    async def test_trash_disposition_skips_topic_ensure(
-        self,
-        service: DispositionService,
-        mock_potential_topic: AsyncMock,
-    ) -> None:
-        await service.apply_disposition(
-            contact_id=1,
-            disposition="rejected",
-            telegram_id=100,
-            unitalk_state="ANSWER",
-            seconds_talk=42,
-            cause=16,
-        )
-        mock_potential_topic.ensure_potential_topic.assert_not_called()
-
-    async def test_topic_creation_error_is_swallowed(
-        self,
-        service: DispositionService,
-        mock_repo: AsyncMock,
-        mock_potential_topic: AsyncMock,
-    ) -> None:
-        mock_potential_topic.ensure_potential_topic.side_effect = TopicCreationError(
-            "quota",
-        )
-        # Must not raise — disposition is persisted, topic create is best-effort.
-        await service.apply_disposition(
-            contact_id=1,
-            disposition="wants_program",
-            telegram_id=100,
-            unitalk_state="ANSWER",
-            seconds_talk=42,
-            cause=16,
-        )
-        mock_repo.apply_disposition.assert_called_once()

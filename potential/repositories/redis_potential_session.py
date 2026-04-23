@@ -1,13 +1,14 @@
-"""Redis Hash storage for trainee UI state in the ⭐ Потенциальные topic.
+"""Redis Hash storage for trainee UI state in the Потенциальные tab.
 
 Key schema: pot:session:{tid}
-Fields: thread_id, msg_id, page, filter, opened_contact_id
+Fields: page, filter, opened_contact_id
 TTL: 30 days, refreshed on every write (architecture §6.10).
 
+Phase S5b: thread_id and msg_id fields removed (single main message lives in
+RedisTraineeSession.main_msg_id).
+
 No @stamina.retry — per `.claude/rules/error-handling.md #4`, local Docker
-Redis uses redis-py's built-in reconnection; webhook HTTP boundary keeps
-`try/except (ConnectionError, TimeoutError)` for 500 responses. Stamina
-here would duplicate retry budget.
+Redis uses redis-py's built-in reconnection.
 """
 
 from __future__ import annotations
@@ -21,8 +22,6 @@ _TTL_SECONDS: Final[int] = 30 * 86400
 
 
 class PotentialUIState(TypedDict):
-    """Tightened return shape for `get_ui_state` (no more `dict[str, Any]`)."""
-
     page: int
     filter: str | None
     opened_contact_id: int | None
@@ -37,37 +36,6 @@ class RedisPotentialSession:
 
     def __init__(self, redis: Redis) -> None:
         self._redis = redis
-
-    async def _set_field(self, tid: int, field: str, value: str) -> None:
-        """Non-transactional pipeline: HSET + EXPIRE in one round-trip.
-
-        Per redis-patterns §8 — non-transactional pipeline is the right tool
-        for "set then refresh TTL": no atomicity needed, one network hop.
-        """
-        async with self._redis.pipeline(transaction=False) as pipe:
-            pipe.hset(_key(tid), field, value)
-            pipe.expire(_key(tid), _TTL_SECONDS)
-            await pipe.execute()
-
-    async def save_thread_id(self, tid: int, thread_id: int) -> None:
-        await self._set_field(tid, "thread_id", str(thread_id))
-
-    async def get_thread_id(self, tid: int) -> int | None:
-        raw: str | None = await self._redis.hget(_key(tid), "thread_id")  # type: ignore[misc]
-        return int(raw) if raw is not None else None
-
-    async def clear_thread_id(self, tid: int) -> None:
-        await self._redis.hdel(_key(tid), "thread_id", "msg_id")  # type: ignore[misc]
-
-    async def save_msg_id(self, tid: int, msg_id: int) -> None:
-        await self._set_field(tid, "msg_id", str(msg_id))
-
-    async def get_msg_id(self, tid: int) -> int | None:
-        raw: str | None = await self._redis.hget(_key(tid), "msg_id")  # type: ignore[misc]
-        return int(raw) if raw is not None else None
-
-    async def clear_msg_id(self, tid: int) -> None:
-        await self._redis.hdel(_key(tid), "msg_id")  # type: ignore[misc]
 
     async def save_ui_state(
         self,
@@ -90,8 +58,6 @@ class RedisPotentialSession:
             await pipe.execute()
 
     async def get_ui_state(self, tid: int) -> PotentialUIState:
-        # Redis Hash stores strings; empty string means "unset" (see save_ui_state).
-        # `.get(...) or None` — "missing or empty → None" (python-idioms §7).
         raw: dict[str, str] = await self._redis.hgetall(_key(tid))  # type: ignore[misc]
         opened = raw.get("opened_contact_id") or None
         return PotentialUIState(

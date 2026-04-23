@@ -32,7 +32,7 @@ class TraineeCardService:
             state_task = tg.create_task(
                 self._call_state.get_state(telegram_id, contact_id),
             )
-            msg_id_task = tg.create_task(self._session.get_msg_id(telegram_id))
+            msg_id_task = tg.create_task(self._session.get_main_msg_id(telegram_id))
             phones_task = tg.create_task(
                 self._phone_reader.get_by_contact_id(contact_id),
             )

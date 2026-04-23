@@ -28,9 +28,8 @@ async def discover_routers(
 
     Each subpackage must define a ``setup()`` function (sync or async) that
     returns a ``Router``. If the function declares a single parameter, we pass
-    the Dishka ``container`` so the feature can resolve APP-scope dependencies
-    (e.g. ``RedisPotentialSession`` for a ``TopicFilter``). Routers are sorted
-    by *priority* (lower = first, default = 0).
+    the Dishka ``container`` so the feature can resolve APP-scope dependencies.
+    Routers are sorted by *priority* (lower = first, default = 0).
 
     Supports four combinations::
 

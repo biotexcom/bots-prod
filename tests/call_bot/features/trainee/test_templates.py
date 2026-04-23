@@ -5,7 +5,6 @@ import pytest
 from call_bot.features.trainee.templates import (
     BatchListTemplates,
     ContactCardTemplates,
-    OnboardingTemplates,
 )
 from libs.i18n import _lang_var
 
@@ -104,52 +103,6 @@ class TestContactCardTemplates:
             _lang_var.reset(token)
         assert isinstance(result, str)
         assert len(result) > 0
-
-
-class TestOnboardingTemplates:
-    @pytest.mark.parametrize("lang", ["ru", "uz"])
-    def test_step_contacts(self, lang: str) -> None:
-        token = _lang_var.set(lang)
-        try:
-            result = OnboardingTemplates.step_contacts()
-        finally:
-            _lang_var.reset(token)
-        assert isinstance(result, str)
-        assert "🔵" in result
-        assert "🟢" in result
-        assert "🔴" in result
-
-    @pytest.mark.parametrize("lang", ["ru", "uz"])
-    def test_step_calling(self, lang: str) -> None:
-        token = _lang_var.set(lang)
-        try:
-            result = OnboardingTemplates.step_calling()
-        finally:
-            _lang_var.reset(token)
-        assert isinstance(result, str)
-        assert "📞" in result
-        assert "🔄" in result
-
-    @pytest.mark.parametrize("lang", ["ru", "uz"])
-    def test_step_disposition(self, lang: str) -> None:
-        token = _lang_var.set(lang)
-        try:
-            result = OnboardingTemplates.step_disposition()
-        finally:
-            _lang_var.reset(token)
-        assert isinstance(result, str)
-        assert "🟢" in result
-        assert "🔔" in result
-
-    @pytest.mark.parametrize("lang", ["ru", "uz"])
-    def test_btn_next(self, lang: str) -> None:
-        token = _lang_var.set(lang)
-        try:
-            result = OnboardingTemplates.btn_next()
-        finally:
-            _lang_var.reset(token)
-        assert isinstance(result, str)
-        assert "→" in result
 
 
 class TestStatusIcon:
@@ -273,17 +226,6 @@ class TestPhase25Templates:
             _lang_var.reset(token)
         assert isinstance(result, str)
         assert len(result) > 0
-
-    @pytest.mark.parametrize("lang", ["ru", "uz"])
-    def test_btn_understood(self, lang: str) -> None:
-        token = _lang_var.set(lang)
-        try:
-            result = OnboardingTemplates.btn_understood()
-        finally:
-            _lang_var.reset(token)
-        assert isinstance(result, str)
-        assert len(result) > 0
-
 
 class TestBtnNewBatch:
     def test_returns_string(self) -> None:

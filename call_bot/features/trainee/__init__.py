@@ -1,9 +1,8 @@
 """Trainee feature — private chat with access control and callback handlers.
 
-Phase S1b note: TopicFilter isolation (filter events to the '📞 Обзвон' topic
-only) will land in a later phase once we wire container access to setup().
-For now, the /start handler creates/reuses the topic and sends onboarding
-into it — callback events from within the topic flow back here correctly.
+Phase S5b: forum-topic isolation removed. All trainee interaction happens in
+the root DM with a single main message + persistent reply-keyboard. Tab-switch
+handlers route between obzvon (this feature) and potential (separate feature).
 """
 
 import structlog

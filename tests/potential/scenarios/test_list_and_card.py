@@ -1,4 +1,4 @@
-"""E2E: disposition creates pipeline, /start renders list, tap opens card."""
+"""E2E: fetch list page + render card via the potential services (Phase S5b)."""
 
 from __future__ import annotations
 
@@ -10,10 +10,8 @@ from fakeredis.aioredis import FakeRedis
 
 from call_bot.repositories.contact_phone_repo import ContactPhoneRepository
 from call_bot.repositories.contact_repo import ContactRepository
+from call_bot.repositories.redis_session import RedisTraineeSession
 from db.migrate import run_migrations
-from potential.features.potential_pipeline.render.empty_list import (
-    render_empty_list,
-)
 from potential.features.potential_pipeline.render.list_view import (
     drain_pending_list_renders,
     fire_and_forget_list_render,
@@ -65,7 +63,8 @@ async def test_single_candidate_end_to_end(
         created_by=telegram_id,
     )
 
-    session = RedisPotentialSession(FakeRedis(decode_responses=True))
+    pot_session = RedisPotentialSession(FakeRedis(decode_responses=True))
+    trainee_session = RedisTraineeSession(FakeRedis(decode_responses=True))
     contact_reader = ContactPotentialRepository(test_pool)
     list_service = ListPageService(reader=contact_reader, events=events_repo)
     card_service = TraineeCardService(
@@ -80,18 +79,13 @@ async def test_single_candidate_end_to_end(
     sent.message_id = 9001
     bot.send_message.return_value = sent
 
-    # /start path -- send placeholder + save msg_id.
+    # S5b: /start installs the main message; simulate that by seeding main_msg_id.
+    await trainee_session.save_main_msg_id(telegram_id, 9001)
+    msg_id = await trainee_session.get_main_msg_id(telegram_id)
+    assert msg_id == 9001
+
     has = await contact_reader.has_candidates_in_pipeline(telegram_id)
     assert has is True
-
-    await render_empty_list(
-        bot,
-        telegram_id=telegram_id,
-        thread_id=777,
-        session=session,
-    )
-    msg_id = await session.get_msg_id(telegram_id)
-    assert msg_id == 9001
 
     page = await list_service.fetch_page(
         telegram_id,
@@ -100,6 +94,10 @@ async def test_single_candidate_end_to_end(
     )
     assert len(page.rows) == 1
     assert page.total == 1
+
+    await pot_session.save_ui_state(
+        telegram_id, page=1, filter_key=None, opened_contact_id=None
+    )
 
     # Render list (edit).
     fire_and_forget_list_render(bot, telegram_id, page, msg_id=msg_id)
@@ -119,6 +117,4 @@ async def test_single_candidate_end_to_end(
     assert "Цикл/Коки — не назначено" in card_edit_text
     assert "Анализы — не назначено" in card_edit_text
     card_kb = card_call.kwargs["reply_markup"]
-    # 8 buttons in 4 rows when webapp_url is unset: history row loses edit button,
-    # so 3 full rows + 1 1-button row. Validate 4 rows exist.
     assert len(card_kb.inline_keyboard) == 4

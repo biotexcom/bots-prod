@@ -9,6 +9,7 @@ from aiogram.types import CallbackQuery
 from aiogram.utils.callback_answer import CallbackAnswer
 from dishka.integrations.aiogram import FromDishka, inject
 
+from call_bot.repositories.redis_session import RedisTraineeSession
 from potential.common.popup import popup_if
 from potential.features.potential_pipeline.callbacks import (
     CardAction,
@@ -72,6 +73,7 @@ async def handle_pot_card_action(
     state: FSMContext,
     *,
     session: RedisPotentialSession,
+    trainee_session: RedisTraineeSession,
     list_fetcher: ListPageFetcher,
     card_fetcher: CardFetcher,
 ) -> None:
@@ -84,7 +86,7 @@ async def handle_pot_card_action(
         ui = await session.get_ui_state(telegram_id)
         page = ui["page"] or 1
         await state.clear()
-        msg_id = await session.get_msg_id(telegram_id)
+        msg_id = await trainee_session.get_main_msg_id(telegram_id)
         if msg_id is None:
             logger.warning("pot_back_no_msg_id", telegram_id=telegram_id)
             return
@@ -201,6 +203,7 @@ def create_card_router() -> Router:
         callback_answer: CallbackAnswer,
         state: FSMContext,
         session: FromDishka[RedisPotentialSession],
+        trainee_session: FromDishka[RedisTraineeSession],
         list_fetcher: FromDishka[ListPageFetcher],
         card_fetcher: FromDishka[CardFetcher],
     ) -> None:
@@ -210,6 +213,7 @@ def create_card_router() -> Router:
             callback_answer,
             state,
             session=session,
+            trainee_session=trainee_session,
             list_fetcher=list_fetcher,
             card_fetcher=card_fetcher,
         )

@@ -58,16 +58,19 @@ class TestGetAllProviders:
         from call_bot.providers.batch import BatchProvider
         from call_bot.providers.call_service import CallServiceProvider
         from call_bot.providers.call_state import CallStateProvider
-        from call_bot.providers.call_topic_service import CallTopicServiceProvider
         from call_bot.providers.contact import ContactProvider
         from call_bot.providers.contact_form import ContactFormProvider
         from call_bot.providers.contact_phone import ContactPhoneProvider
         from call_bot.providers.disposition import DispositionProvider
+        from call_bot.providers.main_message import MainMessageServiceProvider
         from call_bot.providers.manager import ManagerProvider
         from call_bot.providers.storage import StorageProvider
         from call_bot.providers.trainee_card import TraineeCardProvider
         from call_bot.providers.trainee_session import TraineeSessionProvider
         from call_bot.providers.unitalk import UnitalkProvider
+        from call_bot.providers.webhook_card_renderer import (
+            WebhookCardRendererProvider,
+        )
 
         providers = get_all_providers()
         types = {type(p) for p in providers}
@@ -78,8 +81,9 @@ class TestGetAllProviders:
             BatchProvider,
             CallServiceProvider,
             CallStateProvider,
-            CallTopicServiceProvider,
             DispositionProvider,
+            MainMessageServiceProvider,
+            WebhookCardRendererProvider,
             ManagerProvider,
             StorageProvider,
             TraineeCardProvider,

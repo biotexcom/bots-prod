@@ -12,6 +12,7 @@ from call_bot.features.trainee.callbacks import TraineeAction
 from call_bot.features.trainee.render_card import fire_and_forget_render
 from call_bot.features.trainee.templates import ContactCardTemplates
 from call_bot.models.contact_phone import primary_phone
+from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.protocols import (
     CallHistoryRefresher,
     CardDataFetcher,
@@ -33,6 +34,7 @@ def create_card_router() -> Router:
         callback_data: TraineeAction,
         callback_answer: CallbackAnswer,
         card_fetcher: FromDishka[CardDataFetcher],
+        trainee_session: FromDishka[RedisTraineeSession],
         settings: FromDishka[Settings],
     ) -> None:
         """Show contact card."""
@@ -41,14 +43,17 @@ def create_card_router() -> Router:
         telegram_id = callback.from_user.id
 
         cid = callback_data.contact_id
-        _not_found = False
+        data = None
         try:
             data = await card_fetcher.get_card_data(telegram_id, cid)
         except* ContactNotFoundError:
-            _not_found = True
-        if _not_found:
+            data = None
+        if data is None:
             callback_answer.text = ContactCardTemplates.contact_not_found()
             return
+
+        # Track the open contact — webhooks render only when this matches.
+        await trainee_session.save_current_contact_id(telegram_id, cid)
 
         fire_and_forget_render(
             callback.bot,

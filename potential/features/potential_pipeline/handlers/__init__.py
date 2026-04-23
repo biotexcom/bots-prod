@@ -7,8 +7,8 @@ from libs.middleware.dialog.content_filter import ContentRule
 from libs.templates.content_filter import ContentFilterTemplates
 from potential.features.potential_pipeline.handlers.card import create_card_router
 from potential.features.potential_pipeline.handlers.list import create_list_router
-from potential.features.potential_pipeline.handlers.start import (
-    create_start_router,
+from potential.features.potential_pipeline.handlers.tab_switch_to_potential import (
+    create_tab_switch_to_potential_router,
 )
 from potential.features.potential_pipeline.handlers.track_a.coke_start_picker import (
     create_coke_start_router,
@@ -103,9 +103,15 @@ def _attach_text_flow(parent: Router, router: Router, *states: object) -> None:
 
 
 def register_all(parent: Router) -> None:
-    """Include all sub-routers on the parent `potential_pipeline` router."""
-    # S2: start / list / card — callback-only routers. No ContentFilterMiddleware.
-    parent.include_router(create_start_router())
+    """Include all sub-routers on the parent `potential_pipeline` router.
+
+    S5b order (CRITICAL per handlers.md + PM-S5b-4):
+      1. tab_switch_to_potential — catches `💎 Потенциальные` text tap BEFORE
+         any content-filter sub-router could block it.
+      2. list / card — callback-only routers.
+      3. Track A/B sub-routers (some with ContentFilterMiddleware).
+    """
+    parent.include_router(create_tab_switch_to_potential_router())
     parent.include_router(create_list_router())
     parent.include_router(create_card_router())
 

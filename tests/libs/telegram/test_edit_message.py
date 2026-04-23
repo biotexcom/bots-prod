@@ -12,7 +12,6 @@ from aiogram.exceptions import (
     TelegramNotFound,
 )
 
-from libs.telegram import edit_message as edit_module
 from libs.telegram.edit_message import edit_message
 
 _MODULE = "libs.telegram.edit_message"
@@ -122,51 +121,3 @@ async def test_network_error_propagates(bot: AsyncMock) -> None:
             text="x",
             reply_markup=None,
         )
-
-
-async def test_topic_dead_clears_thread_id_when_session_provided(
-    bot: AsyncMock,
-) -> None:
-    bot.edit_message_text.side_effect = TelegramBadRequest(
-        method=None,
-        message="Bad Request: TOPIC_DELETED",  # type: ignore[arg-type]
-    )
-    session = AsyncMock()
-    with patch(f"{_MODULE}.logger") as mock_logger:
-        await edit_message(
-            bot,
-            chat_id=42,
-            message_id=100,
-            text="x",
-            reply_markup=None,
-            session=session,
-        )
-    session.clear_thread_id.assert_awaited_once_with(42)
-    mock_logger.warning.assert_called_once()
-    assert mock_logger.warning.call_args.args[0] == "topic_dead"
-
-
-async def test_topic_dead_without_session_falls_through_to_generic_bad_request(
-    bot: AsyncMock,
-) -> None:
-    bot.edit_message_text.side_effect = TelegramBadRequest(
-        method=None,
-        message="Bad Request: MESSAGE_THREAD_INVALID",  # type: ignore[arg-type]
-    )
-    with patch(f"{_MODULE}.logger") as mock_logger:
-        await edit_message(
-            bot,
-            chat_id=42,
-            message_id=100,
-            text="x",
-            reply_markup=None,
-        )
-    mock_logger.warning.assert_called_once()
-    assert mock_logger.warning.call_args.args[0] == "edit_message_bad_request"
-
-
-def test_module_has_topic_dead_markers() -> None:
-    assert "TOPIC_CLOSED" in edit_module._TOPIC_DEAD_MARKERS
-    assert "TOPIC_DELETED" in edit_module._TOPIC_DEAD_MARKERS
-    assert "MESSAGE_THREAD_INVALID" in edit_module._TOPIC_DEAD_MARKERS
-    assert "THREAD_NOT_FOUND" in edit_module._TOPIC_DEAD_MARKERS

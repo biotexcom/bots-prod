@@ -14,11 +14,6 @@ from redis.asyncio import Redis
 
 from call_bot.repositories.protocols import ContactByIdReader, ContactPhoneReader
 from libs.config import Settings
-from libs.telegram.protocols import (
-    PotentialTopicEnsurer,
-    PotentialTopicHider,
-    PotentialTopicRefresher,
-)
 from potential.providers import get_all_providers
 from potential.repositories.protocols import (
     ContactPotentialReader,
@@ -91,22 +86,6 @@ async def test_contact_potential_resolves(container: AsyncContainer) -> None:
     async with container() as request:
         reader = await request.get(ContactPotentialReader)
         assert isinstance(reader, ContactPotentialReader)
-
-
-async def test_topic_protocols_resolve(container: AsyncContainer) -> None:
-    async with container() as request:
-        assert isinstance(
-            await request.get(PotentialTopicEnsurer),
-            PotentialTopicEnsurer,
-        )
-        assert isinstance(
-            await request.get(PotentialTopicHider),
-            PotentialTopicHider,
-        )
-        assert isinstance(
-            await request.get(PotentialTopicRefresher),
-            PotentialTopicRefresher,
-        )
 
 
 async def test_analysis_service_protocols_resolve_at_request_scope(container: AsyncContainer) -> None:

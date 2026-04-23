@@ -13,6 +13,7 @@ from aiogram.types import CallbackQuery, User
 from fakeredis.aioredis import FakeRedis
 
 from call_bot.models.contact import Contact
+from call_bot.repositories.redis_session import RedisTraineeSession
 from potential.features.potential_pipeline.callbacks import (
     PotListOpen,
     PotListPage,
@@ -94,6 +95,11 @@ async def session() -> RedisPotentialSession:
 
 
 @pytest.fixture
+async def trainee_session() -> RedisTraineeSession:
+    return RedisTraineeSession(FakeRedis(decode_responses=True))
+
+
+@pytest.fixture
 def fake_bot() -> AsyncMock:
     m = AsyncMock()
     m.edit_message_text.return_value = None
@@ -125,9 +131,10 @@ def _mk_cq(
 
 async def test_pot_list_page_clamps_to_1(
     session: RedisPotentialSession,
+    trainee_session: RedisTraineeSession,
     fake_bot: AsyncMock,
 ):
-    await session.save_msg_id(1, 123)
+    await trainee_session.save_main_msg_id(1, 123)
     list_fetcher = AsyncMock()
     list_fetcher.fetch_page.return_value = _empty_page()
 
@@ -139,6 +146,7 @@ async def test_pot_list_page_clamps_to_1(
         ),
         PotListPage(page=-5),
         session=session,
+        trainee_session=trainee_session,
         list_fetcher=list_fetcher,
     )
 
@@ -149,9 +157,10 @@ async def test_pot_list_page_clamps_to_1(
 
 async def test_pot_list_page_happy_path_fires_render(
     session: RedisPotentialSession,
+    trainee_session: RedisTraineeSession,
     fake_bot: AsyncMock,
 ):
-    await session.save_msg_id(1, 123)
+    await trainee_session.save_main_msg_id(1, 123)
     list_fetcher = AsyncMock()
     list_fetcher.fetch_page.return_value = _page_with_one()
 
@@ -163,6 +172,7 @@ async def test_pot_list_page_happy_path_fires_render(
         ),
         PotListPage(page=1),
         session=session,
+        trainee_session=trainee_session,
         list_fetcher=list_fetcher,
     )
     await drain_pending_list_renders()
@@ -171,9 +181,10 @@ async def test_pot_list_page_happy_path_fires_render(
 
 async def test_pot_list_page_no_msg_id_returns_early(
     session: RedisPotentialSession,
+    trainee_session: RedisTraineeSession,
     fake_bot: AsyncMock,
 ):
-    # No save_msg_id call -> None.
+    # No save_main_msg_id call -> None.
     list_fetcher = AsyncMock()
     await handle_pot_list_page(
         _mk_cq(
@@ -183,6 +194,7 @@ async def test_pot_list_page_no_msg_id_returns_early(
         ),
         PotListPage(page=1),
         session=session,
+        trainee_session=trainee_session,
         list_fetcher=list_fetcher,
     )
     list_fetcher.fetch_page.assert_not_awaited()
@@ -190,10 +202,11 @@ async def test_pot_list_page_no_msg_id_returns_early(
 
 async def test_pot_list_open_stores_contact_id_in_fsm(
     session: RedisPotentialSession,
+    trainee_session: RedisTraineeSession,
     fake_bot: AsyncMock,
     fsm: FSMContext,
 ):
-    await session.save_msg_id(1, 123)
+    await trainee_session.save_main_msg_id(1, 123)
     card_fetcher = AsyncMock()
     card_fetcher.fetch_card.return_value = _mk_card(contact_id=42)
 
@@ -210,6 +223,7 @@ async def test_pot_list_open_stores_contact_id_in_fsm(
         ca,
         fsm,
         session=session,
+        trainee_session=trainee_session,
         card_fetcher=card_fetcher,
     )
     await drain_pending_card_renders()
@@ -221,10 +235,11 @@ async def test_pot_list_open_stores_contact_id_in_fsm(
 
 async def test_pot_list_open_no_msg_id_returns_early(
     session: RedisPotentialSession,
+    trainee_session: RedisTraineeSession,
     fake_bot: AsyncMock,
     fsm: FSMContext,
 ):
-    # No save_msg_id -> None.
+    # No save_main_msg_id -> None.
     card_fetcher = AsyncMock()
 
     await handle_pot_list_open(
@@ -237,6 +252,7 @@ async def test_pot_list_open_no_msg_id_returns_early(
         AsyncMock(),
         fsm,
         session=session,
+        trainee_session=trainee_session,
         card_fetcher=card_fetcher,
     )
     card_fetcher.fetch_card.assert_not_awaited()
@@ -245,13 +261,13 @@ async def test_pot_list_open_no_msg_id_returns_early(
 
 async def test_pot_list_open_contact_not_found_shows_popup(
     session: RedisPotentialSession,
+    trainee_session: RedisTraineeSession,
     fake_bot: AsyncMock,
     fsm: FSMContext,
 ):
     from call_bot.errors import ContactNotFoundError
 
-    await session.save_msg_id(1, 123)
-    # card_fetcher raises inside a TaskGroup -> wrapped in ExceptionGroup.
+    await trainee_session.save_main_msg_id(1, 123)
     card_fetcher = AsyncMock()
 
     async def raise_missing(*_a, **_kw) -> None:
@@ -272,10 +288,10 @@ async def test_pot_list_open_contact_not_found_shows_popup(
         ca,
         fsm,
         session=session,
+        trainee_session=trainee_session,
         card_fetcher=card_fetcher,
     )
 
     assert ca.text is not None
     assert "не найдена" in ca.text or "topilmadi" in ca.text
-    # No card render fired.
     fake_bot.edit_message_text.assert_not_awaited()
