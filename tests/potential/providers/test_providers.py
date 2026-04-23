@@ -105,3 +105,29 @@ async def test_topic_protocols_resolve(container) -> None:
             await request.get(PotentialTopicRefresher),
             PotentialTopicRefresher,
         )
+
+
+async def test_analysis_service_protocols_resolve_at_request_scope(container) -> None:
+    """S5: AnalysisServiceProvider vends 7 ISP protocols, all from one instance."""
+    from potential.services.analysis_service import AnalysisService
+    from potential.services.protocols import (
+        AnalysesAppointmentSaver,
+        AnalysesNoShowCanceller,
+        AnalysesRescheduler,
+        AnalysisSubmissionMarker,
+        AnalysisVerdictRecorder,
+        TreatmentCanceller,
+        TreatmentProlonger,
+    )
+
+    async with container() as request:
+        svc = await request.get(AnalysisService)
+        assert isinstance(svc, AnalysisService)
+        # All Protocol slices resolve to the same instance.
+        assert await request.get(AnalysesAppointmentSaver) is svc
+        assert await request.get(AnalysesRescheduler) is svc
+        assert await request.get(AnalysisSubmissionMarker) is svc
+        assert await request.get(AnalysesNoShowCanceller) is svc
+        assert await request.get(AnalysisVerdictRecorder) is svc
+        assert await request.get(TreatmentProlonger) is svc
+        assert await request.get(TreatmentCanceller) is svc

@@ -127,3 +127,130 @@ class CokeStopper(Protocol):
         original_lang: str,
         normalized_by_llm: bool,
     ) -> int: ...
+
+
+# ---- Phase S5 Track B service Protocols (one per use-case, ISP) ----
+
+
+@runtime_checkable
+class AnalysesAppointmentSaver(Protocol):
+    async def save_analyses_appointment(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        appointment_date: date,
+        is_retake: bool,
+        previous_treatment_event_id: int | None = None,
+    ) -> int: ...
+
+
+@runtime_checkable
+class AnalysesRescheduler(Protocol):
+    async def reschedule_analyses(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        previous_event_id: int,
+        new_appointment_date: date,
+    ) -> int: ...
+
+
+@runtime_checkable
+class AnalysisSubmissionMarker(Protocol):
+    async def mark_analysis_submitted(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        previous_event_id: int,
+        submitted_at: date,
+    ) -> int: ...
+
+
+@runtime_checkable
+class AnalysesNoShowCanceller(Protocol):
+    async def cancel_analyses_no_show(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        previous_event_id: int,
+        reason_ru: str,
+        reason_uz: str,
+        original_lang: str,
+        normalized_by_llm: bool,
+    ) -> int: ...
+
+
+@runtime_checkable
+class AnalysisVerdictRecorder(Protocol):
+    """Three verdict methods on one Protocol -- trainee's verdict screen has
+    three coupled buttons ([✅ Всё ок], [🤒 Лечение], [🔴 Не подходит]);
+    handlers for those three buttons share one DI resolver.
+    """
+
+    async def record_verdict_ok(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        previous_event_id: int,
+    ) -> int: ...
+
+    async def record_verdict_treatment(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        previous_analysis_event_id: int,
+        doctor_note_ru: str,
+        doctor_note_uz: str,
+        original_lang: str,
+        normalized_by_llm: bool,
+        treatment_end_date: date,
+    ) -> tuple[int, int]: ...
+
+    async def record_verdict_rejected(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        previous_event_id: int,
+        doctor_reason_ru: str,
+        doctor_reason_uz: str,
+        original_lang: str,
+        normalized_by_llm: bool,
+    ) -> tuple[int, int]: ...
+
+
+@runtime_checkable
+class TreatmentProlonger(Protocol):
+    async def prolong_treatment(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        previous_event_id: int,
+        added_description_ru: str,
+        added_description_uz: str,
+        original_lang: str,
+        normalized_by_llm: bool,
+        new_end_date: date,
+    ) -> int: ...
+
+
+@runtime_checkable
+class TreatmentCanceller(Protocol):
+    async def cancel_treatment_not_treated(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        previous_event_id: int,
+        reason_ru: str,
+        reason_uz: str,
+        original_lang: str,
+        normalized_by_llm: bool,
+    ) -> int: ...

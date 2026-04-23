@@ -21,9 +21,15 @@ from potential.repositories.protocols import (
     EventWriter,
 )
 from potential.repositories.redis_potential_session import RedisPotentialSession
+from potential.services.analysis_service import AnalysisService
 from potential.services.llm_normalizer import GeminiLLMNormalizer
 from potential.services.period_service import PeriodService
 from potential.services.protocols import (
+    AnalysesAppointmentSaver,
+    AnalysesNoShowCanceller,
+    AnalysesRescheduler,
+    AnalysisSubmissionMarker,
+    AnalysisVerdictRecorder,
     CokeFinisher,
     CokeStartTransition,
     CokeStopper,
@@ -31,6 +37,8 @@ from potential.services.protocols import (
     PeriodCanceller,
     PeriodReschedule,
     PeriodWaitingSaver,
+    TreatmentCanceller,
+    TreatmentProlonger,
 )
 
 
@@ -42,6 +50,10 @@ def _spec_llm_mock() -> AsyncMock:
 
 def _spec_period_service_mock() -> AsyncMock:
     return AsyncMock(spec=PeriodService)
+
+
+def _spec_analysis_service_mock() -> AsyncMock:
+    return AsyncMock(spec=AnalysisService)
 
 
 @dataclass(slots=True)
@@ -59,6 +71,7 @@ class PotentialMockHolder:
     potential_session: AsyncMock = field(default_factory=AsyncMock)
     llm_normalizer: AsyncMock = field(default_factory=_spec_llm_mock)
     period_service: AsyncMock = field(default_factory=_spec_period_service_mock)
+    analysis_service: AsyncMock = field(default_factory=_spec_analysis_service_mock)
 
 
 class PotentialTestProvider(Provider):
@@ -121,6 +134,21 @@ class PotentialTestProvider(Provider):
         CokeStopper,
     ]:
         return self._holder.period_service
+
+    @provide(scope=Scope.REQUEST)
+    def analysis_service(
+        self,
+    ) -> AnyOf[
+        AnalysisService,
+        AnalysesAppointmentSaver,
+        AnalysesRescheduler,
+        AnalysisSubmissionMarker,
+        AnalysesNoShowCanceller,
+        AnalysisVerdictRecorder,
+        TreatmentProlonger,
+        TreatmentCanceller,
+    ]:
+        return self._holder.analysis_service
 
 
 @pytest.fixture

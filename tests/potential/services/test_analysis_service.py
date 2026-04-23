@@ -1,0 +1,363 @@
+"""AnalysisService unit tests -- exact payload-shape assertions per method."""
+
+from __future__ import annotations
+
+from datetime import date
+from unittest.mock import AsyncMock
+
+import pytest
+
+from potential.models.enums import EventType, ReasonCode
+from potential.services.analysis_service import AnalysisService
+
+
+@pytest.fixture
+def writer() -> AsyncMock:
+    m = AsyncMock()
+    m.append = AsyncMock(return_value=42)
+    return m
+
+
+@pytest.fixture
+def bulk() -> AsyncMock:
+    m = AsyncMock()
+    m.append_many = AsyncMock(return_value=[42, 43])
+    return m
+
+
+@pytest.fixture
+def service(writer: AsyncMock, bulk: AsyncMock) -> AnalysisService:
+    return AnalysisService(writer=writer, bulk=bulk)
+
+
+async def test_save_analyses_appointment_initial(
+    service: AnalysisService,
+    writer: AsyncMock,
+) -> None:
+    eid = await service.save_analyses_appointment(
+        contact_id=1,
+        telegram_id=100,
+        appointment_date=date(2026, 4, 22),
+        is_retake=False,
+    )
+    assert eid == 42
+    writer.append.assert_awaited_once_with(
+        contact_id=1,
+        event_type=EventType.ACTION_SCHEDULED,
+        payload={
+            "kind": "analysis",
+            "appointment_date": "2026-04-22",
+            "is_retake": False,
+        },
+        created_by=100,
+    )
+
+
+async def test_save_analyses_appointment_retake_with_treatment_ref(
+    service: AnalysisService,
+    writer: AsyncMock,
+) -> None:
+    eid = await service.save_analyses_appointment(
+        contact_id=1,
+        telegram_id=100,
+        appointment_date=date(2026, 5, 5),
+        is_retake=True,
+        previous_treatment_event_id=12,
+    )
+    assert eid == 42
+    writer.append.assert_awaited_once_with(
+        contact_id=1,
+        event_type=EventType.ACTION_SCHEDULED,
+        payload={
+            "kind": "analysis",
+            "appointment_date": "2026-05-05",
+            "is_retake": True,
+            "previous_treatment_event_id": 12,
+        },
+        created_by=100,
+    )
+
+
+async def test_save_retake_without_previous_treatment_event_id_omits_field(
+    service: AnalysisService,
+    writer: AsyncMock,
+) -> None:
+    await service.save_analyses_appointment(
+        contact_id=1,
+        telegram_id=100,
+        appointment_date=date(2026, 5, 5),
+        is_retake=True,
+    )
+    payload = writer.append.await_args.kwargs["payload"]
+    assert "previous_treatment_event_id" not in payload
+
+
+async def test_reschedule_analyses(
+    service: AnalysisService,
+    writer: AsyncMock,
+) -> None:
+    eid = await service.reschedule_analyses(
+        contact_id=1,
+        telegram_id=100,
+        previous_event_id=7,
+        new_appointment_date=date(2026, 4, 25),
+    )
+    assert eid == 42
+    writer.append.assert_awaited_once_with(
+        contact_id=1,
+        event_type=EventType.ACTION_EXTENDED,
+        payload={
+            "previous_event_id": 7,
+            "new_appointment_date": "2026-04-25",
+        },
+        created_by=100,
+    )
+
+
+async def test_mark_analysis_submitted(
+    service: AnalysisService,
+    writer: AsyncMock,
+) -> None:
+    eid = await service.mark_analysis_submitted(
+        contact_id=1,
+        telegram_id=100,
+        previous_event_id=7,
+        submitted_at=date(2026, 4, 18),
+    )
+    assert eid == 42
+    writer.append.assert_awaited_once_with(
+        contact_id=1,
+        event_type=EventType.ANALYSIS_SUBMITTED,
+        payload={
+            "previous_event_id": 7,
+            "submitted_at": "2026-04-18",
+        },
+        created_by=100,
+    )
+
+
+async def test_cancel_analyses_no_show(
+    service: AnalysisService,
+    writer: AsyncMock,
+) -> None:
+    eid = await service.cancel_analyses_no_show(
+        contact_id=1,
+        telegram_id=100,
+        previous_event_id=7,
+        reason_ru="не отвечает",
+        reason_uz="javob bermayapti",
+        original_lang="uz",
+        normalized_by_llm=True,
+    )
+    assert eid == 42
+    writer.append.assert_awaited_once_with(
+        contact_id=1,
+        event_type=EventType.ACTION_CANCELLED,
+        payload={
+            "previous_event_id": 7,
+            "reason_code": ReasonCode.NO_SHOW.value,
+            "reason_ru": "не отвечает",
+            "reason_uz": "javob bermayapti",
+            "original_lang": "uz",
+            "normalized_by_llm": True,
+        },
+        created_by=100,
+    )
+
+
+async def test_record_verdict_ok(
+    service: AnalysisService,
+    writer: AsyncMock,
+) -> None:
+    eid = await service.record_verdict_ok(
+        contact_id=1,
+        telegram_id=100,
+        previous_event_id=8,
+    )
+    assert eid == 42
+    writer.append.assert_awaited_once_with(
+        contact_id=1,
+        event_type=EventType.ANALYSIS_RESULT,
+        payload={
+            "previous_event_id": 8,
+            "verdict": "ok",
+        },
+        created_by=100,
+    )
+
+
+async def test_record_verdict_treatment_writes_two_events_in_order(
+    service: AnalysisService,
+    bulk: AsyncMock,
+) -> None:
+    """PM-S5-2: ANALYSIS_RESULT MUST come BEFORE ACTION_SCHEDULED(treatment)."""
+    ids = await service.record_verdict_treatment(
+        contact_id=1,
+        telegram_id=100,
+        previous_analysis_event_id=8,
+        doctor_note_ru="гонорея",
+        doctor_note_uz="gonoreya",
+        original_lang="ru",
+        normalized_by_llm=True,
+        treatment_end_date=date(2026, 5, 2),
+    )
+    assert ids == (42, 43)
+    bulk.append_many.assert_awaited_once_with(
+        [
+            {
+                "contact_id": 1,
+                "event_type": EventType.ANALYSIS_RESULT.value,
+                "payload": {
+                    "previous_event_id": 8,
+                    "verdict": "treatment_needed",
+                    "doctor_note_ru": "гонорея",
+                    "doctor_note_uz": "gonoreya",
+                    "original_lang": "ru",
+                    "normalized_by_llm": True,
+                },
+                "created_by": 100,
+            },
+            {
+                "contact_id": 1,
+                "event_type": EventType.ACTION_SCHEDULED.value,
+                "payload": {
+                    "kind": "treatment",
+                    "description_ru": "гонорея",
+                    "description_uz": "gonoreya",
+                    "end_date": "2026-05-02",
+                    "original_lang": "ru",
+                    "normalized_by_llm": True,
+                },
+                "created_by": 100,
+            },
+        ],
+    )
+
+
+async def test_record_verdict_rejected_writes_two_events_in_order(
+    service: AnalysisService,
+    bulk: AsyncMock,
+) -> None:
+    """PM-S5-2: ANALYSIS_RESULT MUST come BEFORE CONTACT_REJECTED."""
+    ids = await service.record_verdict_rejected(
+        contact_id=1,
+        telegram_id=100,
+        previous_event_id=8,
+        doctor_reason_ru="бесплодие 2 степени",
+        doctor_reason_uz="bepushtlik 2-darajasi",
+        original_lang="ru",
+        normalized_by_llm=True,
+    )
+    assert ids == (42, 43)
+    bulk.append_many.assert_awaited_once_with(
+        [
+            {
+                "contact_id": 1,
+                "event_type": EventType.ANALYSIS_RESULT.value,
+                "payload": {
+                    "previous_event_id": 8,
+                    "verdict": "rejected",
+                    "doctor_note_ru": "бесплодие 2 степени",
+                    "doctor_note_uz": "bepushtlik 2-darajasi",
+                    "original_lang": "ru",
+                    "normalized_by_llm": True,
+                },
+                "created_by": 100,
+            },
+            {
+                "contact_id": 1,
+                "event_type": EventType.CONTACT_REJECTED.value,
+                "payload": {
+                    "reason_code": ReasonCode.DOCTOR_REJECT.value,
+                    "reason_ru": "бесплодие 2 степени",
+                    "reason_uz": "bepushtlik 2-darajasi",
+                    "original_lang": "ru",
+                    "normalized_by_llm": True,
+                },
+                "created_by": 100,
+            },
+        ],
+    )
+
+
+async def test_prolong_treatment(
+    service: AnalysisService,
+    writer: AsyncMock,
+) -> None:
+    eid = await service.prolong_treatment(
+        contact_id=1,
+        telegram_id=100,
+        previous_event_id=10,
+        added_description_ru="ещё неделя",
+        added_description_uz="yana 1 hafta",
+        original_lang="uz",
+        normalized_by_llm=True,
+        new_end_date=date(2026, 5, 15),
+    )
+    assert eid == 42
+    writer.append.assert_awaited_once_with(
+        contact_id=1,
+        event_type=EventType.ACTION_EXTENDED,
+        payload={
+            "previous_event_id": 10,
+            "new_end_date": "2026-05-15",
+            "added_description_ru": "ещё неделя",
+            "added_description_uz": "yana 1 hafta",
+            "original_lang": "uz",
+            "normalized_by_llm": True,
+        },
+        created_by=100,
+    )
+
+
+async def test_cancel_treatment_not_treated(
+    service: AnalysisService,
+    writer: AsyncMock,
+) -> None:
+    eid = await service.cancel_treatment_not_treated(
+        contact_id=1,
+        telegram_id=100,
+        previous_event_id=10,
+        reason_ru="не пошла в аптеку",
+        reason_uz="dorixonaga bormagan",
+        original_lang="ru",
+        normalized_by_llm=False,
+    )
+    assert eid == 42
+    writer.append.assert_awaited_once_with(
+        contact_id=1,
+        event_type=EventType.ACTION_CANCELLED,
+        payload={
+            "previous_event_id": 10,
+            "reason_code": ReasonCode.NOT_TREATED.value,
+            "reason_ru": "не пошла в аптеку",
+            "reason_uz": "dorixonaga bormagan",
+            "original_lang": "ru",
+            "normalized_by_llm": False,
+        },
+        created_by=100,
+    )
+
+
+async def test_save_uses_caller_provided_date_not_business_today(
+    service: AnalysisService,
+    writer: AsyncMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """PM-S5-8: service blindly isoformats the arg-provided date.
+
+    The TZ contract is the caller's responsibility (must pass business_today()
+    for "today" defaults). Service does not derive dates from business_today.
+    """
+    import libs.common.time
+
+    monkeypatch.setattr(libs.common.time, "business_today", lambda: date(2026, 1, 1))
+    await service.save_analyses_appointment(
+        contact_id=1,
+        telegram_id=100,
+        appointment_date=date(2026, 7, 15),
+        is_retake=False,
+    )
+    payload = writer.append.await_args.kwargs["payload"]
+    # Stored value matches arg, ignoring patched business_today.
+    assert payload["appointment_date"] == "2026-07-15"

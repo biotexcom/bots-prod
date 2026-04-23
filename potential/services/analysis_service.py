@@ -1,0 +1,353 @@
+"""AnalysisService -- Track B event-write orchestration.
+
+Each method takes primitives (no Telegram types). Builds the event payload
+per `db-schema.md` + `analyses-flow.md`, calls `EventWriter` (single append)
+or `EventBulkWriter.append_many` (atomic 2-event transaction).
+
+Card refresh is the handler's job -- the service stays Telegram-free so it
+can be unit-tested with two AsyncMocks (writer + bulk).
+
+The class deliberately groups 9 methods on one domain (Track B event-write
+orchestration). Single responsibility, stateless pool-wrapper, zero shared
+mutable state. Justified above the patterns.md §9 7-method threshold by the
+domain's proportional complexity (analysis + treatment + verdict = 3 sub-
+aggregates; S4 PeriodService had 6 methods for 2 sub-aggregates).
+
+PM-S5-2: record_verdict_treatment + record_verdict_rejected use
+EventBulkWriter.append_many(events_in_order) -- the list-order MUST be
+preserved by the repository (created_at ties broken by serial id, monotonic
+within one transaction).
+
+PM-S5-8 timezone note: callers MUST pass `business_today()` (or a business-tz
+date derived from user input) for date parameters. The service blindly
+isoformats provided dates; passing UTC dates will drift day-count math.
+"""
+
+from __future__ import annotations
+
+from datetime import date
+from typing import Any
+
+import structlog
+
+from potential.models.enums import EventType, ReasonCode
+from potential.repositories.protocols import EventBulkWriter, EventWriter
+
+logger = structlog.get_logger(__name__)
+
+
+class AnalysisService:
+    __slots__ = ("_bulk", "_writer")
+
+    def __init__(
+        self,
+        *,
+        writer: EventWriter,
+        bulk: EventBulkWriter,
+    ) -> None:
+        self._writer = writer
+        self._bulk = bulk
+
+    async def save_analyses_appointment(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        appointment_date: date,
+        is_retake: bool,
+        previous_treatment_event_id: int | None = None,
+    ) -> int:
+        payload: dict[str, Any] = {
+            "kind": "analysis",
+            "appointment_date": appointment_date.isoformat(),
+            "is_retake": is_retake,
+        }
+        if is_retake and previous_treatment_event_id is not None:
+            payload["previous_treatment_event_id"] = previous_treatment_event_id
+        eid = await self._writer.append(
+            contact_id=contact_id,
+            event_type=EventType.ACTION_SCHEDULED,
+            payload=payload,
+            created_by=telegram_id,
+        )
+        logger.info(
+            "analyses_appointment_saved",
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+            event_id=eid,
+            is_retake=is_retake,
+        )
+        return eid
+
+    async def reschedule_analyses(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        previous_event_id: int,
+        new_appointment_date: date,
+    ) -> int:
+        eid = await self._writer.append(
+            contact_id=contact_id,
+            event_type=EventType.ACTION_EXTENDED,
+            payload={
+                "previous_event_id": previous_event_id,
+                "new_appointment_date": new_appointment_date.isoformat(),
+            },
+            created_by=telegram_id,
+        )
+        logger.info(
+            "analyses_rescheduled",
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+            event_id=eid,
+        )
+        return eid
+
+    async def mark_analysis_submitted(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        previous_event_id: int,
+        submitted_at: date,
+    ) -> int:
+        eid = await self._writer.append(
+            contact_id=contact_id,
+            event_type=EventType.ANALYSIS_SUBMITTED,
+            payload={
+                "previous_event_id": previous_event_id,
+                "submitted_at": submitted_at.isoformat(),
+            },
+            created_by=telegram_id,
+        )
+        logger.info(
+            "analysis_submitted_marked",
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+            event_id=eid,
+        )
+        return eid
+
+    async def cancel_analyses_no_show(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        previous_event_id: int,
+        reason_ru: str,
+        reason_uz: str,
+        original_lang: str,
+        normalized_by_llm: bool,
+    ) -> int:
+        eid = await self._writer.append(
+            contact_id=contact_id,
+            event_type=EventType.ACTION_CANCELLED,
+            payload={
+                "previous_event_id": previous_event_id,
+                "reason_code": ReasonCode.NO_SHOW.value,
+                "reason_ru": reason_ru,
+                "reason_uz": reason_uz,
+                "original_lang": original_lang,
+                "normalized_by_llm": normalized_by_llm,
+            },
+            created_by=telegram_id,
+        )
+        logger.info(
+            "analyses_cancelled_no_show",
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+            event_id=eid,
+        )
+        return eid
+
+    async def record_verdict_ok(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        previous_event_id: int,
+    ) -> int:
+        eid = await self._writer.append(
+            contact_id=contact_id,
+            event_type=EventType.ANALYSIS_RESULT,
+            payload={
+                "previous_event_id": previous_event_id,
+                "verdict": "ok",
+            },
+            created_by=telegram_id,
+        )
+        logger.info(
+            "analysis_verdict_ok_recorded",
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+            event_id=eid,
+        )
+        return eid
+
+    async def record_verdict_treatment(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        previous_analysis_event_id: int,
+        doctor_note_ru: str,
+        doctor_note_uz: str,
+        original_lang: str,
+        normalized_by_llm: bool,
+        treatment_end_date: date,
+    ) -> tuple[int, int]:
+        # PM-S5-2: ANALYSIS_RESULT MUST come BEFORE ACTION_SCHEDULED(treatment).
+        ids = await self._bulk.append_many(
+            [
+                {
+                    "contact_id": contact_id,
+                    "event_type": EventType.ANALYSIS_RESULT.value,
+                    "payload": {
+                        "previous_event_id": previous_analysis_event_id,
+                        "verdict": "treatment_needed",
+                        "doctor_note_ru": doctor_note_ru,
+                        "doctor_note_uz": doctor_note_uz,
+                        "original_lang": original_lang,
+                        "normalized_by_llm": normalized_by_llm,
+                    },
+                    "created_by": telegram_id,
+                },
+                {
+                    "contact_id": contact_id,
+                    "event_type": EventType.ACTION_SCHEDULED.value,
+                    "payload": {
+                        "kind": "treatment",
+                        "description_ru": doctor_note_ru,
+                        "description_uz": doctor_note_uz,
+                        "end_date": treatment_end_date.isoformat(),
+                        "original_lang": original_lang,
+                        "normalized_by_llm": normalized_by_llm,
+                    },
+                    "created_by": telegram_id,
+                },
+            ],
+        )
+        logger.info(
+            "analysis_verdict_treatment_recorded",
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+            result_id=ids[0],
+            scheduled_id=ids[1],
+        )
+        return ids[0], ids[1]
+
+    async def record_verdict_rejected(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        previous_event_id: int,
+        doctor_reason_ru: str,
+        doctor_reason_uz: str,
+        original_lang: str,
+        normalized_by_llm: bool,
+    ) -> tuple[int, int]:
+        # PM-S5-2: ANALYSIS_RESULT MUST come BEFORE CONTACT_REJECTED.
+        ids = await self._bulk.append_many(
+            [
+                {
+                    "contact_id": contact_id,
+                    "event_type": EventType.ANALYSIS_RESULT.value,
+                    "payload": {
+                        "previous_event_id": previous_event_id,
+                        "verdict": "rejected",
+                        "doctor_note_ru": doctor_reason_ru,
+                        "doctor_note_uz": doctor_reason_uz,
+                        "original_lang": original_lang,
+                        "normalized_by_llm": normalized_by_llm,
+                    },
+                    "created_by": telegram_id,
+                },
+                {
+                    "contact_id": contact_id,
+                    "event_type": EventType.CONTACT_REJECTED.value,
+                    "payload": {
+                        "reason_code": ReasonCode.DOCTOR_REJECT.value,
+                        "reason_ru": doctor_reason_ru,
+                        "reason_uz": doctor_reason_uz,
+                        "original_lang": original_lang,
+                        "normalized_by_llm": normalized_by_llm,
+                    },
+                    "created_by": telegram_id,
+                },
+            ],
+        )
+        logger.info(
+            "analysis_verdict_rejected_recorded",
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+            result_id=ids[0],
+            rejection_id=ids[1],
+        )
+        return ids[0], ids[1]
+
+    async def prolong_treatment(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        previous_event_id: int,
+        added_description_ru: str,
+        added_description_uz: str,
+        original_lang: str,
+        normalized_by_llm: bool,
+        new_end_date: date,
+    ) -> int:
+        eid = await self._writer.append(
+            contact_id=contact_id,
+            event_type=EventType.ACTION_EXTENDED,
+            payload={
+                "previous_event_id": previous_event_id,
+                "new_end_date": new_end_date.isoformat(),
+                "added_description_ru": added_description_ru,
+                "added_description_uz": added_description_uz,
+                "original_lang": original_lang,
+                "normalized_by_llm": normalized_by_llm,
+            },
+            created_by=telegram_id,
+        )
+        logger.info(
+            "treatment_prolonged",
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+            event_id=eid,
+        )
+        return eid
+
+    async def cancel_treatment_not_treated(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        previous_event_id: int,
+        reason_ru: str,
+        reason_uz: str,
+        original_lang: str,
+        normalized_by_llm: bool,
+    ) -> int:
+        eid = await self._writer.append(
+            contact_id=contact_id,
+            event_type=EventType.ACTION_CANCELLED,
+            payload={
+                "previous_event_id": previous_event_id,
+                "reason_code": ReasonCode.NOT_TREATED.value,
+                "reason_ru": reason_ru,
+                "reason_uz": reason_uz,
+                "original_lang": original_lang,
+                "normalized_by_llm": normalized_by_llm,
+            },
+            created_by=telegram_id,
+        )
+        logger.info(
+            "treatment_cancelled_not_treated",
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+            event_id=eid,
+        )
+        return eid
