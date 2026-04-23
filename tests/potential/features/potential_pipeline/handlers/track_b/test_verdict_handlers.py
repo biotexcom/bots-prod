@@ -5,11 +5,11 @@ from __future__ import annotations
 from potential.features.potential_pipeline.handlers.track_b.verdict_ok import (
     create_verdict_ok_router,
 )
-from potential.features.potential_pipeline.handlers.track_b.verdict_rejected_flow import (
+from potential.features.potential_pipeline.handlers.track_b.verdict_rejected_flow import (  # noqa: E501
     VerdictRejectedSG,
     create_verdict_rejected_flow_router,
 )
-from potential.features.potential_pipeline.handlers.track_b.verdict_treatment_flow import (
+from potential.features.potential_pipeline.handlers.track_b.verdict_treatment_flow import (  # noqa: E501
     VerdictTreatmentSG,
     create_verdict_treatment_flow_router,
 )
@@ -27,7 +27,7 @@ def test_verdict_treatment_flow_has_4_handlers() -> None:
     assert len(own) == 4
 
 
-def test_verdict_treatment_states_group_has_5_states_including_waiting_end_date() -> None:
+def test_verdict_treatment_states_group_has_5_states_inc_waiting_end_date() -> None:
     names = {s.split(":")[-1] for s in VerdictTreatmentSG.__state_names__}
     assert names == {
         "waiting_input",

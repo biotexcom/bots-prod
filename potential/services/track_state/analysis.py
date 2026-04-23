@@ -11,8 +11,9 @@ Rules (analyses-flow.md + main-card.md):
       flag preserved.
     * ACTION_SCHEDULED with payload.kind == "treatment" -> opens TREATMENT_ACTIVE.
     * ACTION_EXTENDED referencing a Track B analysis event -> extension_count++.
-    * ACTION_EXTENDED referencing a Track B treatment event -> treatment_extension_count++,
-      added_description_ru/uz appended to treatment_description_ru/uz via "+".
+    * ACTION_EXTENDED referencing a Track B treatment event ->
+      treatment_extension_count++; added_description_ru/uz appended to
+      treatment_description_ru/uz via "+".
     * ANALYSIS_SUBMITTED referencing the active appointment -> moves to submitted-
       awaiting-result phase.
     * ANALYSIS_RESULT (verdict in {ok, treatment_needed, rejected}):

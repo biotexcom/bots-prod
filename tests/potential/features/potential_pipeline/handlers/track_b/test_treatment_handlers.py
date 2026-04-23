@@ -2,15 +2,15 @@
 
 from __future__ import annotations
 
-from potential.features.potential_pipeline.handlers.track_b.treatment_cancel_flow import (
+from potential.features.potential_pipeline.handlers.track_b.treatment_cancel_flow import (  # noqa: E501
     TreatmentCancelSG,
     create_treatment_cancel_flow_router,
 )
-from potential.features.potential_pipeline.handlers.track_b.treatment_prolong_flow import (
+from potential.features.potential_pipeline.handlers.track_b.treatment_prolong_flow import (  # noqa: E501
     TreatmentProlongSG,
     create_treatment_prolong_flow_router,
 )
-from potential.features.potential_pipeline.handlers.track_b.treatment_retake_picker import (
+from potential.features.potential_pipeline.handlers.track_b.treatment_retake_picker import (  # noqa: E501
     create_treatment_retake_router,
 )
 

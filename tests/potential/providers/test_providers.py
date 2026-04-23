@@ -4,10 +4,12 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock
 
+from collections.abc import AsyncIterator
+
 import asyncpg
 import pytest
 from aiogram import Bot
-from dishka import Provider, Scope, make_async_container, provide
+from dishka import AsyncContainer, Provider, Scope, make_async_container, provide
 from redis.asyncio import Redis
 
 from call_bot.repositories.protocols import ContactByIdReader, ContactPhoneReader
@@ -66,18 +68,18 @@ class _StubInfra(Provider):
 
 
 @pytest.fixture
-async def container():
+async def container() -> AsyncIterator[AsyncContainer]:
     c = make_async_container(_StubInfra(), *get_all_providers())
     yield c
     await c.close()
 
 
-async def test_potential_session_resolves_at_app_scope(container) -> None:
+async def test_potential_session_resolves_at_app_scope(container: AsyncContainer) -> None:
     session = await container.get(RedisPotentialSession)
     assert isinstance(session, RedisPotentialSession)
 
 
-async def test_event_protocols_resolve_at_request_scope(container) -> None:
+async def test_event_protocols_resolve_at_request_scope(container: AsyncContainer) -> None:
     async with container() as request:
         assert isinstance(await request.get(EventReader), EventReader)
         assert isinstance(await request.get(EventWriter), EventWriter)
@@ -85,13 +87,13 @@ async def test_event_protocols_resolve_at_request_scope(container) -> None:
         assert isinstance(await request.get(EventBulkWriter), EventBulkWriter)
 
 
-async def test_contact_potential_resolves(container) -> None:
+async def test_contact_potential_resolves(container: AsyncContainer) -> None:
     async with container() as request:
         reader = await request.get(ContactPotentialReader)
         assert isinstance(reader, ContactPotentialReader)
 
 
-async def test_topic_protocols_resolve(container) -> None:
+async def test_topic_protocols_resolve(container: AsyncContainer) -> None:
     async with container() as request:
         assert isinstance(
             await request.get(PotentialTopicEnsurer),
@@ -107,7 +109,7 @@ async def test_topic_protocols_resolve(container) -> None:
         )
 
 
-async def test_analysis_service_protocols_resolve_at_request_scope(container) -> None:
+async def test_analysis_service_protocols_resolve_at_request_scope(container: AsyncContainer) -> None:
     """S5: AnalysisServiceProvider vends 7 ISP protocols, all from one instance."""
     from potential.services.analysis_service import AnalysisService
     from potential.services.protocols import (

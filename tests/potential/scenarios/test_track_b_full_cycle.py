@@ -22,12 +22,12 @@ import pytest
 
 from db.migrate import run_migrations
 from potential.models.enums import CardMode, EventType, TrackStateKind
+from potential.models.track_state import OtherTrackState, PeriodTrackState
 from potential.repositories.candidate_events_repo import CandidateEventsRepository
 from potential.services.analysis_service import AnalysisService
 from potential.services.track_state.analysis import compute_track_b
 from potential.services.track_state.card_mode import compute_card_mode
 from potential.services.track_state.finality import compute_finality
-from potential.models.track_state import OtherTrackState, PeriodTrackState
 from tests.conftest import create_test_contact_pg
 
 pytestmark = [

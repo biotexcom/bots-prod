@@ -19,7 +19,7 @@ def _card(
     mode: CardMode,
     track_a: PeriodTrackState,
     track_b: AnalysisTrackState,
-):
+) -> MagicMock:
     card = MagicMock()
     card.mode = mode
     card.track_a = track_a

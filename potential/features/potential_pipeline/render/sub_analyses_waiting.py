@@ -82,12 +82,13 @@ def _btn(text: str, action: TrackBSubAction) -> InlineKeyboardButton:
 
 
 def build_sub_analyses_waiting_keyboard() -> InlineKeyboardMarkup:
+    t = SubAnalysesWaitingTemplates
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [_btn(SubAnalysesWaitingTemplates.btn_arrived(), TrackBSubAction.WAITING_ARRIVED)],
-            [_btn(SubAnalysesWaitingTemplates.btn_reschedule(), TrackBSubAction.WAITING_RESCHEDULE)],
-            [_btn(SubAnalysesWaitingTemplates.btn_no_show(), TrackBSubAction.WAITING_NO_SHOW)],
-            [_btn(SubAnalysesWaitingTemplates.btn_back(), TrackBSubAction.WAITING_BACK)],
+            [_btn(t.btn_arrived(), TrackBSubAction.WAITING_ARRIVED)],
+            [_btn(t.btn_reschedule(), TrackBSubAction.WAITING_RESCHEDULE)],
+            [_btn(t.btn_no_show(), TrackBSubAction.WAITING_NO_SHOW)],
+            [_btn(t.btn_back(), TrackBSubAction.WAITING_BACK)],
         ],
     )
 

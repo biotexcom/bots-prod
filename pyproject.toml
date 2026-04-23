@@ -65,6 +65,8 @@ select = [
 ]
 ignore = [
     "RUF001", # ambiguous unicode — false positive for Cyrillic (Russian UI texts)
+    "RUF002", # ambiguous unicode in docstrings — same Cyrillic false positive
+    "RUF003", # ambiguous unicode in comments — same Cyrillic false positive
 ]
 
 [tool.mypy]

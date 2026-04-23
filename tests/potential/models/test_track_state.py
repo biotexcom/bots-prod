@@ -1,4 +1,4 @@
-"""Frozen-dataclass invariants for the rich PeriodTrackState (S4) + AnalysisTrackState (S5)."""
+"""Frozen-dataclass invariants for PeriodTrackState (S4) + AnalysisTrackState (S5)."""
 
 from __future__ import annotations
 

@@ -97,6 +97,7 @@ async def test_dispatch_by_track_b_kind_and_submit_state(
         enter_picker.assert_awaited_once()
         # is_retake should be False for entry from main card
         args = enter_picker.await_args
+        assert args is not None
         assert args.args[3] is False
     else:
         enter_picker.assert_not_awaited()

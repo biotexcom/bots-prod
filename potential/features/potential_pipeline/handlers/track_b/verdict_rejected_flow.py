@@ -1,4 +1,8 @@
-"""[🔴 Не подходит] TextInputWithLLMFlow -> 2-event txn (analysis_result + contact_rejected)."""
+"""[🔴 Не подходит] TextInputWithLLMFlow -> 2-event txn.
+
+Writes ANALYSIS_RESULT(verdict=rejected) + CONTACT_REJECTED atomically
+via append_many. PM-S5-2 ordering: result MUST come before rejection.
+"""
 
 from __future__ import annotations
 

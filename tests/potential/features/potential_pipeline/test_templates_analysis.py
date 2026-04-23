@@ -47,12 +47,14 @@ def test_main_line_empty_ru_uz() -> None:
 
 def test_main_line_appointed_in_time_ru_uz() -> None:
     _lang_var.set("ru")
-    assert "Придёт" in AnalysisMainLineTemplates.analyses_appointed_in_time("22.04.2026")
+    line_ru = AnalysisMainLineTemplates.analyses_appointed_in_time("22.04.2026")
+    assert "Придёт" in line_ru
     assert "22.04.2026" in AnalysisMainLineTemplates.analyses_appointed_in_time(
         "22.04.2026",
     )
     _lang_var.set("uz")
-    assert "keladi" in AnalysisMainLineTemplates.analyses_appointed_in_time("22.04.2026")
+    line_uz = AnalysisMainLineTemplates.analyses_appointed_in_time("22.04.2026")
+    assert "keladi" in line_uz
 
 
 def test_main_line_appointed_overdue_ru_uz() -> None:
@@ -82,9 +84,8 @@ def test_main_line_submitted_wait_result_ru_uz() -> None:
         "18.04",
     )
     _lang_var.set("uz")
-    assert "natija kutilmoqda" in AnalysisMainLineTemplates.analyses_submitted_wait_result(
-        "18.04",
-    )
+    text_uz = AnalysisMainLineTemplates.analyses_submitted_wait_result("18.04")
+    assert "natija kutilmoqda" in text_uz
 
 
 def test_main_line_submitted_overdue_ru_uz() -> None:
@@ -121,7 +122,10 @@ def test_main_line_closed_analyses_ok_ru_uz() -> None:
 
 def test_main_line_closed_no_show_ru_uz() -> None:
     _lang_var.set("ru")
-    text = AnalysisMainLineTemplates.closed_analyses_no_show("22.04.2026", "не отвечает")
+    text = AnalysisMainLineTemplates.closed_analyses_no_show(
+        "22.04.2026",
+        "не отвечает",
+    )
     assert "Не пришла" in text
     assert "не отвечает" in text
     _lang_var.set("uz")

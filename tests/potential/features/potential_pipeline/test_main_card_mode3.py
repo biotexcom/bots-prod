@@ -14,7 +14,12 @@ from potential.models.enums import CardMode, FinalStatus
 from potential.services.track_state.finality import FinalState
 
 
-def _card(mode: CardMode, *, contact_id: int = 42, final: FinalState | None = None):
+def _card(
+    mode: CardMode,
+    *,
+    contact_id: int = 42,
+    final: FinalState | None = None,
+) -> MagicMock:
     """Lightweight stub PotentialCardData for keyboard-build assertions."""
     card = MagicMock()
     card.mode = mode

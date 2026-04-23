@@ -30,7 +30,7 @@ from potential.features.potential_pipeline.handlers.track_a.period_waiting_picke
 from potential.features.potential_pipeline.handlers.track_a.sub_card_buttons import (
     create_period_sub_card_router,
 )
-from potential.features.potential_pipeline.handlers.track_b.analyses_cancel_flow import (
+from potential.features.potential_pipeline.handlers.track_b.analyses_cancel_flow import (  # noqa: E501
     AnalysesCancelSG,
     create_analyses_cancel_flow_router,
 )
@@ -46,7 +46,7 @@ from potential.features.potential_pipeline.handlers.track_b.analyses_submit impo
 from potential.features.potential_pipeline.handlers.track_b.sub_card_buttons import (
     create_sub_card_buttons_track_b_router,
 )
-from potential.features.potential_pipeline.handlers.track_b.treatment_cancel_flow import (
+from potential.features.potential_pipeline.handlers.track_b.treatment_cancel_flow import (  # noqa: E501
     TreatmentCancelSG,
     create_treatment_cancel_flow_router,
 )

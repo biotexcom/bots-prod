@@ -44,7 +44,11 @@ def _contact() -> Contact:
     )
 
 
-def _state(days_since_submit: int = 1, *, is_retake: bool = False) -> AnalysisTrackState:
+def _state(
+    days_since_submit: int = 1,
+    *,
+    is_retake: bool = False,
+) -> AnalysisTrackState:
     return AnalysisTrackState(
         kind=TrackStateKind.ANALYSIS_ACTIVE,
         submitted_at=date(2026, 4, 18),

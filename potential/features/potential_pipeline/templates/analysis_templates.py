@@ -7,7 +7,6 @@ from dataclasses import dataclass
 from libs.i18n import _t
 from potential.common.hints import HintRule, HintTable
 
-
 # -----------------------------------------------------------------------------
 # Main-card Track B status lines (main-card.md "Все состояния трека Б")
 # -----------------------------------------------------------------------------

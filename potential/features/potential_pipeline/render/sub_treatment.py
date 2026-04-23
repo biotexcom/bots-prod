@@ -92,12 +92,13 @@ def _btn(text: str, action: TrackBSubAction) -> InlineKeyboardButton:
 
 
 def build_sub_treatment_keyboard() -> InlineKeyboardMarkup:
+    t = SubTreatmentTemplates
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [_btn(SubTreatmentTemplates.btn_retake(), TrackBSubAction.TREATMENT_RETAKE)],
-            [_btn(SubTreatmentTemplates.btn_prolong(), TrackBSubAction.TREATMENT_PROLONG)],
-            [_btn(SubTreatmentTemplates.btn_cancel(), TrackBSubAction.TREATMENT_CANCEL)],
-            [_btn(SubTreatmentTemplates.btn_back(), TrackBSubAction.TREATMENT_BACK)],
+            [_btn(t.btn_retake(), TrackBSubAction.TREATMENT_RETAKE)],
+            [_btn(t.btn_prolong(), TrackBSubAction.TREATMENT_PROLONG)],
+            [_btn(t.btn_cancel(), TrackBSubAction.TREATMENT_CANCEL)],
+            [_btn(t.btn_back(), TrackBSubAction.TREATMENT_BACK)],
         ],
     )
 

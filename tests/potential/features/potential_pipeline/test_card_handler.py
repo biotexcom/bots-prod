@@ -53,7 +53,7 @@ def _mk_cq(action: CardAction, bot: AsyncMock) -> CallbackQuery:
         chat_instance="abc",
         data=PotCard(action=action).pack(),
     )
-    cq._bot = bot  # type: ignore[attr-defined]
+    cq._bot = bot
     return cq
 
 
@@ -69,7 +69,7 @@ async def test_disabled_card_action_shows_dev_popup(
     action: CardAction,
     session: RedisPotentialSession,
     fsm: FSMContext,
-):
+) -> None:
     fake_bot = AsyncMock()
     ca = AsyncMock()
     ca.text = None
@@ -98,7 +98,7 @@ async def test_disabled_card_action_shows_dev_popup(
 async def test_archive_action_shows_coming_soon_popup(
     session: RedisPotentialSession,
     fsm: FSMContext,
-):
+) -> None:
     fake_bot = AsyncMock()
     ca = AsyncMock()
     ca.text = None
@@ -120,7 +120,7 @@ async def test_archive_action_shows_coming_soon_popup(
 async def test_history_action_shows_coming_soon_popup(
     session: RedisPotentialSession,
     fsm: FSMContext,
-):
+) -> None:
     fake_bot = AsyncMock()
     ca = AsyncMock()
     ca.text = None
@@ -156,7 +156,7 @@ async def test_mode_guard_blocks_track_actions_with_popup(
     marker: str,
     session: RedisPotentialSession,
     fsm: FSMContext,
-):
+) -> None:
     """PM-S5-9: cached-keyboard click after card moved to final mode."""
     fake_bot = AsyncMock()
     ca = AsyncMock()
@@ -184,7 +184,7 @@ async def test_mode_guard_blocks_track_actions_with_popup(
 async def test_back_to_list_renders_list(
     session: RedisPotentialSession,
     fsm: FSMContext,
-):
+) -> None:
     await session.save_msg_id(1, 123)
     await session.save_ui_state(
         1,
@@ -233,7 +233,7 @@ async def test_back_to_list_renders_list(
 async def test_back_to_list_no_msg_id_returns_early(
     session: RedisPotentialSession,
     fsm: FSMContext,
-):
+) -> None:
     # Seed UI state with page but NO msg_id.
     await session.save_ui_state(
         1,

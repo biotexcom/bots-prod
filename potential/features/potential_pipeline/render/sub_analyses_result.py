@@ -68,12 +68,13 @@ def _btn(text: str, action: TrackBSubAction) -> InlineKeyboardButton:
 
 
 def build_sub_analyses_result_keyboard() -> InlineKeyboardMarkup:
+    t = SubAnalysesResultTemplates
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [_btn(SubAnalysesResultTemplates.btn_verdict_ok(), TrackBSubAction.VERDICT_OK)],
-            [_btn(SubAnalysesResultTemplates.btn_verdict_treatment(), TrackBSubAction.VERDICT_TREATMENT)],
-            [_btn(SubAnalysesResultTemplates.btn_verdict_rejected(), TrackBSubAction.VERDICT_REJECTED)],
-            [_btn(SubAnalysesResultTemplates.btn_back(), TrackBSubAction.RESULT_BACK)],
+            [_btn(t.btn_verdict_ok(), TrackBSubAction.VERDICT_OK)],
+            [_btn(t.btn_verdict_treatment(), TrackBSubAction.VERDICT_TREATMENT)],
+            [_btn(t.btn_verdict_rejected(), TrackBSubAction.VERDICT_REJECTED)],
+            [_btn(t.btn_back(), TrackBSubAction.RESULT_BACK)],
         ],
     )
 

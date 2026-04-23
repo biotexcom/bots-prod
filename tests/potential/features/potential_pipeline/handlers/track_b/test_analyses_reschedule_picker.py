@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from potential.features.potential_pipeline.handlers.track_b.analyses_reschedule_picker import (
+from potential.features.potential_pipeline.handlers.track_b.analyses_reschedule_picker import (  # noqa: E501
     AnalysesReschedulePickerSG,
     create_analyses_reschedule_router,
 )
