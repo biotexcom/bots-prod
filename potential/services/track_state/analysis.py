@@ -1,20 +1,296 @@
-"""compute_track_b -- pure event-sourcing function.
+"""compute_track_b -- pure event-sourcing fold for Track B (analyses + treatment).
 
-S2 stub: always EMPTY. S5 extends with analysis_active/closed states.
+The fold processes events chronologically (the order
+`CandidateEventsRepository.get_for_contact` returns -- ORDER BY created_at, id)
+and keeps only Track B events.
+
+Rules (analyses-flow.md + main-card.md):
+- Track B events:
+    * ACTION_SCHEDULED with payload.kind == "analysis" -> opens a fresh analysis
+      cycle (clears prior chain/closed/treatment state per PM-S5-7). is_retake
+      flag preserved.
+    * ACTION_SCHEDULED with payload.kind == "treatment" -> opens TREATMENT_ACTIVE.
+    * ACTION_EXTENDED referencing a Track B analysis event -> extension_count++.
+    * ACTION_EXTENDED referencing a Track B treatment event -> treatment_extension_count++,
+      added_description_ru/uz appended to treatment_description_ru/uz via "+".
+    * ANALYSIS_SUBMITTED referencing the active appointment -> moves to submitted-
+      awaiting-result phase.
+    * ANALYSIS_RESULT (verdict in {ok, treatment_needed, rejected}):
+        ok -> CLOSED_SUCCESS.
+        treatment_needed -> stays ANALYSIS_ACTIVE; the next ACTION_SCHEDULED
+          (kind=treatment) installs TREATMENT_ACTIVE.
+        rejected -> CLOSED_NEGATIVE, closed_reason_code='doctor_reject'.
+    * ACTION_CANCELLED with reason_code in {no_show, not_treated} -> CLOSED_NEGATIVE.
+- Closed states stay until a new ACTION_SCHEDULED(kind=analysis) resets the cycle.
+
+PM-S5-2: ANALYSIS_RESULT(treatment_needed) MUST arrive BEFORE
+ACTION_SCHEDULED(kind=treatment) in the event stream (append_many preserves
+list order; created_at ties are broken by id, monotonic).
+
+PM-S5-7: every fresh ACTION_SCHEDULED(kind=analysis) CLEARS chain/counters/
+treatment description so the renderer never shows stale prior-cycle data.
+
+PM-S5-8: caller MUST pass `business_today()` as `now` for the time-of-render
+fields (overdue_days, days_since_submit). The fold blindly diff'es dates from
+payload (TZ-naive ISO strings) against `now`.
 """
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+from copy import replace
 from datetime import date
+from typing import Any, Final
+
+import structlog
 
 from potential.models.candidate_event import CandidateEvent
-from potential.models.enums import TrackStateKind
+from potential.models.enums import EventType, ReasonCode, TrackStateKind
 from potential.models.track_state import AnalysisTrackState
+
+logger = structlog.get_logger(__name__)
+
+_TRACK_B_SCHEDULED_KINDS: Final[frozenset[str]] = frozenset({"analysis", "treatment"})
+_TRACK_B_CANCEL_REASONS: Final[frozenset[str]] = frozenset(
+    {ReasonCode.NO_SHOW.value, ReasonCode.NOT_TREATED.value},
+)
+
+
+def _is_track_b(event: CandidateEvent) -> bool:
+    """Return True if `event` is a Track B event worth folding.
+
+    ACTION_EXTENDED events have no kind/reason_code -- they're included
+    unconditionally and post-filtered inside the fold via chain membership.
+    """
+    p: dict[str, Any] = event.payload
+    et = event.event_type
+    if et == EventType.ACTION_SCHEDULED:
+        return p.get("kind") in _TRACK_B_SCHEDULED_KINDS
+    if et == EventType.ACTION_CANCELLED:
+        return p.get("reason_code") in _TRACK_B_CANCEL_REASONS
+    if et in (EventType.ANALYSIS_SUBMITTED, EventType.ANALYSIS_RESULT):
+        return True
+    # ACTION_EXTENDED -- chain-filtered inside the fold.
+    return et == EventType.ACTION_EXTENDED
 
 
 def compute_track_b(
-    events: list[CandidateEvent],
+    events: Iterable[CandidateEvent],
     *,
     now: date,
 ) -> AnalysisTrackState:
-    return AnalysisTrackState(kind=TrackStateKind.EMPTY)
+    track_events = [e for e in events if _is_track_b(e)]
+    if not track_events:
+        return AnalysisTrackState()
+
+    state = AnalysisTrackState()
+    analysis_chain_ids: set[int] = set()
+    appointment_event_id: int | None = None
+    submitted_event_id: int | None = None
+    is_retake = False
+    appointment_date: date | None = None
+    extension_count = 0
+
+    treatment_chain_ids: set[int] = set()
+    treatment_event_id: int | None = None
+    treatment_end_date: date | None = None
+    treatment_description_ru = ""
+    treatment_description_uz = ""
+    treatment_extension_count = 0
+
+    for ev in track_events:
+        et = ev.event_type
+        p = ev.payload
+
+        if et == EventType.ACTION_SCHEDULED:
+            kind = p.get("kind")
+            if kind == "analysis":
+                appointment_event_id = ev.id
+                analysis_chain_ids = {ev.id}
+                submitted_event_id = None
+                is_retake = bool(p.get("is_retake", False))
+                appointment_date = date.fromisoformat(str(p["appointment_date"]))
+                extension_count = 0
+                # PM-S5-7: reset all closed / treatment state for fresh cycle.
+                treatment_chain_ids = set()
+                treatment_event_id = None
+                treatment_end_date = None
+                treatment_description_ru = ""
+                treatment_description_uz = ""
+                treatment_extension_count = 0
+                state = AnalysisTrackState(
+                    kind=TrackStateKind.ANALYSIS_ACTIVE,
+                    appointment_date=appointment_date,
+                    appointment_event_id=appointment_event_id,
+                    is_retake=is_retake,
+                    extension_count=0,
+                )
+            elif kind == "treatment":
+                treatment_event_id = ev.id
+                treatment_chain_ids = {ev.id}
+                treatment_end_date = date.fromisoformat(str(p["end_date"]))
+                treatment_description_ru = str(
+                    p.get("description_ru", p.get("description", "")),
+                )
+                treatment_description_uz = str(
+                    p.get("description_uz", p.get("description", "")),
+                )
+                treatment_extension_count = 0
+                state = AnalysisTrackState(
+                    kind=TrackStateKind.TREATMENT_ACTIVE,
+                    treatment_end_date=treatment_end_date,
+                    treatment_event_id=treatment_event_id,
+                    treatment_description_ru=treatment_description_ru,
+                    treatment_description_uz=treatment_description_uz,
+                    treatment_extension_count=0,
+                )
+
+        elif et == EventType.ACTION_EXTENDED:
+            prev = p.get("previous_event_id")
+            if prev in analysis_chain_ids and appointment_date is not None:
+                extension_count += 1
+                analysis_chain_ids.add(ev.id)
+                appointment_date = date.fromisoformat(str(p["new_appointment_date"]))
+                state = AnalysisTrackState(
+                    kind=TrackStateKind.ANALYSIS_ACTIVE,
+                    appointment_date=appointment_date,
+                    appointment_event_id=appointment_event_id,
+                    is_retake=is_retake,
+                    extension_count=extension_count,
+                    submitted_at=state.submitted_at,
+                    submitted_event_id=submitted_event_id,
+                )
+            elif prev in treatment_chain_ids and treatment_end_date is not None:
+                treatment_extension_count += 1
+                treatment_chain_ids.add(ev.id)
+                treatment_end_date = date.fromisoformat(str(p["new_end_date"]))
+                added_ru = str(
+                    p.get("added_description_ru", p.get("added_description", "")),
+                )
+                added_uz = str(
+                    p.get("added_description_uz", p.get("added_description", "")),
+                )
+                if added_ru:
+                    treatment_description_ru = (
+                        f"{treatment_description_ru}\n+ {added_ru}"
+                    )
+                if added_uz:
+                    treatment_description_uz = (
+                        f"{treatment_description_uz}\n+ {added_uz}"
+                    )
+                state = AnalysisTrackState(
+                    kind=TrackStateKind.TREATMENT_ACTIVE,
+                    treatment_end_date=treatment_end_date,
+                    treatment_event_id=treatment_event_id,
+                    treatment_description_ru=treatment_description_ru,
+                    treatment_description_uz=treatment_description_uz,
+                    treatment_extension_count=treatment_extension_count,
+                )
+            # ACTION_EXTENDED outside both chains -> silently ignored (Track A event).
+
+        elif et == EventType.ANALYSIS_SUBMITTED:
+            prev = p.get("previous_event_id")
+            if prev in analysis_chain_ids:
+                submitted_event_id = ev.id
+                analysis_chain_ids.add(ev.id)
+                submitted_at = date.fromisoformat(str(p["submitted_at"]))
+                state = AnalysisTrackState(
+                    kind=TrackStateKind.ANALYSIS_ACTIVE,
+                    appointment_date=appointment_date,
+                    appointment_event_id=appointment_event_id,
+                    is_retake=is_retake,
+                    extension_count=extension_count,
+                    submitted_at=submitted_at,
+                    submitted_event_id=submitted_event_id,
+                )
+
+        elif et == EventType.ANALYSIS_RESULT:
+            prev = p.get("previous_event_id")
+            if prev not in analysis_chain_ids:
+                continue
+            verdict = p.get("verdict")
+            closed_at = ev.created_at.date()
+            doctor_ru = str(p.get("doctor_note_ru", p.get("doctor_note", "")))
+            doctor_uz = str(p.get("doctor_note_uz", p.get("doctor_note", "")))
+            if verdict == "ok":
+                state = AnalysisTrackState(
+                    kind=TrackStateKind.CLOSED_SUCCESS,
+                    closed_at=closed_at,
+                    verdict="ok",
+                    submitted_at=state.submitted_at,
+                )
+                analysis_chain_ids = set()
+                appointment_event_id = None
+                submitted_event_id = None
+                appointment_date = None
+                extension_count = 0
+            elif verdict == "rejected":
+                state = AnalysisTrackState(
+                    kind=TrackStateKind.CLOSED_NEGATIVE,
+                    closed_at=closed_at,
+                    verdict="rejected",
+                    closed_reason_code=ReasonCode.DOCTOR_REJECT.value,
+                    closed_reason_ru=doctor_ru,
+                    closed_reason_uz=doctor_uz,
+                )
+                analysis_chain_ids = set()
+                appointment_event_id = None
+                submitted_event_id = None
+                appointment_date = None
+                extension_count = 0
+            elif verdict == "treatment_needed":
+                # Stays ANALYSIS_ACTIVE; the next ACTION_SCHEDULED(kind=treatment)
+                # installs TREATMENT_ACTIVE in the same transaction (PM-S5-2).
+                state = replace(state, verdict="treatment_needed")
+
+        elif et == EventType.ACTION_CANCELLED:
+            rc = p.get("reason_code")
+            reason_ru = str(p.get("reason_ru", p.get("reason", "")))
+            reason_uz = str(p.get("reason_uz", p.get("reason", "")))
+            if rc == ReasonCode.NO_SHOW.value and appointment_event_id is not None:
+                state = AnalysisTrackState(
+                    kind=TrackStateKind.CLOSED_NEGATIVE,
+                    closed_at=ev.created_at.date(),
+                    closed_reason_code=rc,
+                    closed_reason_ru=reason_ru,
+                    closed_reason_uz=reason_uz,
+                    appointment_date=appointment_date,
+                    is_retake=is_retake,
+                )
+                analysis_chain_ids = set()
+                appointment_event_id = None
+                submitted_event_id = None
+                extension_count = 0
+            elif rc == ReasonCode.NOT_TREATED.value and treatment_event_id is not None:
+                state = AnalysisTrackState(
+                    kind=TrackStateKind.CLOSED_NEGATIVE,
+                    closed_at=ev.created_at.date(),
+                    closed_reason_code=rc,
+                    closed_reason_ru=reason_ru,
+                    closed_reason_uz=reason_uz,
+                    treatment_end_date=treatment_end_date,
+                    treatment_description_ru=treatment_description_ru,
+                    treatment_description_uz=treatment_description_uz,
+                )
+                treatment_chain_ids = set()
+                treatment_event_id = None
+
+    # Post-fold: fill overdue_days / days_since_submit for active kinds.
+    if state.kind == TrackStateKind.ANALYSIS_ACTIVE:
+        if state.submitted_at is not None:
+            days = max(0, (now - state.submitted_at).days)
+            if days != state.days_since_submit:
+                state = replace(state, days_since_submit=days)
+        elif state.appointment_date is not None:
+            overdue = max(0, (now - state.appointment_date).days)
+            if overdue != state.overdue_days:
+                state = replace(state, overdue_days=overdue)
+    elif (
+        state.kind == TrackStateKind.TREATMENT_ACTIVE
+        and state.treatment_end_date is not None
+    ):
+        overdue = max(0, (now - state.treatment_end_date).days)
+        if overdue != state.overdue_days:
+            state = replace(state, overdue_days=overdue)
+
+    return state
