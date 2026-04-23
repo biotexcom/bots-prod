@@ -143,6 +143,79 @@ class TestRepository:
         repo = CandidateEventsRepository(test_pool)
         assert await repo.append_many([]) == []
 
+    async def test_append_many_preserves_order_for_verdict_treatment_pm_s5_2(
+        self,
+        test_pool: asyncpg.Pool,
+        cleanup_pg: None,
+    ) -> None:
+        """PM-S5-2: ANALYSIS_RESULT MUST come BEFORE ACTION_SCHEDULED(treatment).
+
+        Order is encoded by list position; serial id breaks created_at ties.
+        Future refactors of append_many MUST NOT parallelize / reorder.
+        """
+        _ = cleanup_pg
+        await run_migrations(test_pool)
+        contact = await create_test_contact_pg(test_pool)
+        repo = CandidateEventsRepository(test_pool)
+
+        ids = await repo.append_many(
+            [
+                {
+                    "contact_id": contact.id,
+                    "event_type": EventType.ANALYSIS_RESULT,
+                    "payload": {"verdict": "treatment_needed"},
+                    "created_by": 1,
+                },
+                {
+                    "contact_id": contact.id,
+                    "event_type": EventType.ACTION_SCHEDULED,
+                    "payload": {
+                        "kind": "treatment",
+                        "end_date": "2026-05-02",
+                    },
+                    "created_by": 1,
+                },
+            ]
+        )
+        # Result id MUST be strictly less than scheduled id.
+        assert ids[0] < ids[1]
+        # Read-back order matches insertion order.
+        events = await repo.get_for_contact(contact.id)
+        assert events[0].event_type == EventType.ANALYSIS_RESULT
+        assert events[1].event_type == EventType.ACTION_SCHEDULED
+
+    async def test_append_many_preserves_order_for_verdict_rejected_pm_s5_2(
+        self,
+        test_pool: asyncpg.Pool,
+        cleanup_pg: None,
+    ) -> None:
+        """PM-S5-2: ANALYSIS_RESULT MUST come BEFORE CONTACT_REJECTED."""
+        _ = cleanup_pg
+        await run_migrations(test_pool)
+        contact = await create_test_contact_pg(test_pool)
+        repo = CandidateEventsRepository(test_pool)
+
+        ids = await repo.append_many(
+            [
+                {
+                    "contact_id": contact.id,
+                    "event_type": EventType.ANALYSIS_RESULT,
+                    "payload": {"verdict": "rejected"},
+                    "created_by": 1,
+                },
+                {
+                    "contact_id": contact.id,
+                    "event_type": EventType.CONTACT_REJECTED,
+                    "payload": {"reason_code": "doctor_reject"},
+                    "created_by": 1,
+                },
+            ]
+        )
+        assert ids[0] < ids[1]
+        events = await repo.get_for_contact(contact.id)
+        assert events[0].event_type == EventType.ANALYSIS_RESULT
+        assert events[1].event_type == EventType.CONTACT_REJECTED
+
     async def test_get_batch_returns_dict_keyed_by_contact_id(
         self,
         test_pool: asyncpg.Pool,
