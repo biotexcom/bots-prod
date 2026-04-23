@@ -23,36 +23,32 @@ class TestRegisterRedisHookGlobally:
         register_redis_hook_globally(dp, MagicMock())
         assert len(dp.shutdown.handlers) == initial_count + 1
 
-    async def test_startup_flushes_redis_and_preserves_menu(self) -> None:
+    async def test_startup_flushes_redis(self) -> None:
         from libs.dev.redis_hooks import register_redis_hook_globally
 
         storage = MagicMock()
         storage.redis.flushdb = AsyncMock()
-        storage.redis.get = AsyncMock(return_value=b"123")
-        storage.redis.set = AsyncMock()
 
-        async def _scan_iter(_pattern: str) -> AsyncMock:
-            for key in [b"menu:call", b"menu:visa"]:
-                yield key
+        async def _scan_empty(_pattern: str):  # type: ignore[no-untyped-def]
+            return
+            yield  # type: ignore[unreachable]
 
-        storage.redis.scan_iter = _scan_iter
+        storage.redis.scan_iter = _scan_empty
         dp = Dispatcher(storage=MemoryStorage())
         register_redis_hook_globally(dp, storage)
 
         await dp.emit_startup(bot=AsyncMock())
         storage.redis.flushdb.assert_awaited_once()
-        assert storage.redis.set.await_count == 2
 
     async def test_shutdown_flushes_redis(self) -> None:
         from libs.dev.redis_hooks import register_redis_hook_globally
 
         storage = MagicMock()
         storage.redis.flushdb = AsyncMock()
-        storage.redis.get = AsyncMock(return_value=None)
 
-        async def _scan_empty(_pattern: str) -> AsyncMock:
+        async def _scan_empty(_pattern: str):  # type: ignore[no-untyped-def]
             return
-            yield
+            yield  # type: ignore[unreachable]
 
         storage.redis.scan_iter = _scan_empty
         dp = Dispatcher(storage=MemoryStorage())
@@ -76,11 +72,10 @@ class TestRegisterRedisHookGlobally:
 
         storage = MagicMock()
         storage.redis.flushdb = AsyncMock(side_effect=flushdb_side_effect)
-        storage.redis.get = AsyncMock(return_value=None)
 
-        async def _scan_empty(_pattern: str) -> AsyncMock:
+        async def _scan_empty(_pattern: str):  # type: ignore[no-untyped-def]
             return
-            yield
+            yield  # type: ignore[unreachable]
 
         storage.redis.scan_iter = _scan_empty
         dp = Dispatcher(storage=MemoryStorage())

@@ -99,15 +99,15 @@ call_bot/
       render_card.py             # Card rendering: format_card_text, build_card_keyboard, render_card, _edit_message
       render_batch.py            # Batch rendering: format_batch_text, build_batch_keyboard, render_batch_list
       templates/
-        __init__.py              # Re-exports BatchListTemplates, ContactCardTemplates, OnboardingTemplates
+        __init__.py              # Re-exports BatchListTemplates, ContactCardTemplates, DispositionTemplates
         batch_list.py            # BatchListTemplates — batch_header, batch_empty, btn_new_batch
         contact_card.py          # ContactCardTemplates — contact_card, call results, call errors, buttons
-        onboarding.py            # OnboardingTemplates — help_instruction, ready_prompt, btn_understood
       handlers/
-        __init__.py              # register_all(router) — start → batch → card
-        start.py                 # /start → Redis reset + onboarding (two messages: instruction + "Understood" button)
-        batch.py                 # on_understood, on_back, on_new_batch — batch list callbacks
-        card.py                  # on_contact, on_call — card callbacks + on_call_impl
+        __init__.py              # register_all(router) — start → tab_switch_to_obzvon → batch → card (S5b order)
+        start.py                 # /start → reconcile + reset + load_batch + install_initial_keyboard (MainMessageService)
+        tab_switch_to_obzvon.py  # F.text.in_(OBZVON_LABELS) → flip active_tab + render card-or-batch (S5b)
+        batch.py                 # on_back, on_new_batch, on_refresh_batch — batch list callbacks
+        card.py                  # on_contact, on_call, on_refresh — card callbacks + current_contact_id tracking
   templates/                      # (empty — lifecycle texts moved to libs/bot_info.py)
   api/
     __init__.py
@@ -157,27 +157,26 @@ tests/
     api/                         # health endpoint tests
 libs/telegram/                   # Generic Telegram helpers
   __init__.py
-  topics.py                      # create/hide/unhide/delete_topic Bot API wrappers; DEFAULT_ICON_COLOR=16_766_590 (yellow)
-  protocols.py                   # ISP: CallTopicEnsurer, PotentialTopicEnsurer, PotentialTopicHider, PotentialTopicRefresher, TopicApi
-  filters.py                     # TopicFilter(reader) + PrivateChatFilter — generic thread-id + chat-type filters
-  edit_message.py                # edit_message() — edit-only update + topic-dead session.clear_thread_id
+  filters.py                     # PrivateChatFilter — chat-type filter
+  edit_message.py                # edit_message() — edit-only update with safe error swallowing
   colored_button.py              # styled_button() — Bot API 9.4+ colored button wrapper
 libs/templates/                  # Shared UI texts per middleware
   __init__.py
   bot_description.py             # BotDescriptionTemplates — bot name + description (set from main.py)
   manager_access.py              # ManagerAccessTemplates — no_access, deactivated (for ManagerAccessMiddleware)
   content_filter.py              # ContentFilterTemplates — use_menu_buttons (soft default), send_text (per-rule reply)
+  main_keyboard.py               # main_reply_keyboard(active_tab) + ALL_TAB_LABELS / OBZVON_LABELS / POTENTIAL_LABELS (S5b)
 libs/flows/                      #  # Generic FSM flow constructors
   __init__.py                    # re-exports + __all__; includes build_save_context / build_date_context / build_suggestion_context / build_calendar
   text_input_llm.py              # TextInputWithLLMFlow: FlowStepAction/FlowStepCb, SaveContext, TextInputLLMConfig, create_text_input_llm_router (4 states, FSM-only; LLM via @inject)
   date_picker.py                 # DatePickerFlow: DatePickerConfig, create_date_picker_router (aiogram_calendar wrapper + graceful locale fallback)
   preconfirm.py                  # PreconfirmTextInputFlow: Suggestion, _SuggestionDict, SugCb, PreconfirmConfig, create_preconfirm_router (step-0 suggestions + nested text_input_llm)
 libs/common/time.py              # BUSINESS_TZ=Asia/Tashkent + business_today()
-potential/                       # Potential pipeline — "⭐ Потенциальные" topic workflow
+potential/                       # Potential pipeline — Потенциальные tab workflow (single-chat after S5b)
   __init__.py
-  errors.py                      # SelectionError, TopicCreationError, LLMApiError, EventNotFoundError
+  errors.py                      # PotentialError, LLMApiError, EventNotFoundError
   common/
-    constants.py                 # PAGE_SIZE=10, TOPIC_TITLE_RU, TOPIC_ICON_EMOJI
+    constants.py                 # PAGE_SIZE=10
     popup.py                     # popup_if() — guard for disabled-button handlers
     hints.py                     # HintRule + HintTable + compute_hint() — data-driven dynamic hints
   models/
@@ -219,11 +218,11 @@ potential/                       # Potential pipeline — "⭐ Потенциа�
   features/
     __init__.py                  # auto_discover() → [potential_pipeline]
     potential_pipeline/
-      __init__.py                # setup() → Router (no TopicFilter yet — wiring deferred)
+      __init__.py                # setup() → Router with ManagerAccessMiddleware + PrivateChatFilter (no TopicFilter; S5b)
       callbacks.py               # 5 narrow CallbackData classes + PeriodSub + PeriodSubAction
       states.py                  # CardSG.viewing FSM state
       handlers/
-        start.py                 # /start — empty-list OR real-list render depending on has_pipeline
+        tab_switch_to_potential.py # F.text.in_(POTENTIAL_LABELS) → flip active_tab + render candidate list (S5b)
         list.py                  # PotListPage + PotListOpen handlers (module-level helpers + router wiring)
         card.py                  # PotCard (BACK_TO_LIST + PERIOD delegates to Track A dispatcher + 6 popup stubs) + PotFilter stub
         track_a/                 # Track A (period + coke) handlers
@@ -248,7 +247,6 @@ potential/                       # Potential pipeline — "⭐ Потенциа�
           treatment_cancel_flow.py # TextInputWithLLMFlow on TREATMENT_CANCEL → action_cancelled(not_treated)
           sub_card_buttons.py    # WAITING_BACK / RESULT_BACK / TREATMENT_BACK (@inject + FromDishka)
       render/
-        empty_list.py            # render_empty_list(bot, tid, thread_id, session)
         list_view.py             # build_list_text/keyboard + fire_and_forget_list_render
         main_card.py             # build_main_card_text/keyboard + fire_and_forget_card_render
         formatting.py            # format_candidate_state_lines + format_card_header
@@ -266,8 +264,10 @@ potential/                       # Potential pipeline — "⭐ Потенциа�
         analysis_templates.py    # AnalysisMainLineTemplates (14 states) + SubAnalyses{Waiting,Result}Templates + SubTreatmentTemplates + AnalysesCancelTemplates + VerdictTreatmentTemplates + VerdictRejectedTemplates + TreatmentProlongTemplates + TreatmentCancelTemplates + RejectedBannerTemplates + 3 HintTables
 potential/services/analysis_service.py  # AnalysisService (9 methods: save_analyses_appointment, reschedule_analyses, mark_analysis_submitted, cancel_analyses_no_show, record_verdict_ok, record_verdict_treatment, record_verdict_rejected, prolong_treatment, cancel_treatment_not_treated)
 potential/providers/analysis_service.py # AnalysisServiceProvider (REQUEST: AnyOf[AnalysisService + 7 narrow ISP protocols])
-call_bot/services/call_topic_service.py  # CallTopicService — implements CallTopicEnsurer, thread_id in RedisTraineeSession
-call_bot/providers/call_topic_service.py # CallTopicServiceProvider (REQUEST)
+call_bot/services/main_message_service.py  # MainMessageService — main-message + keyboard-anchor coordinator (S5b)
+call_bot/providers/main_message.py       # MainMessageServiceProvider (REQUEST: MainMessageService)
+call_bot/services/webhook_card_renderer.py # WebhookCardRenderer — active-tab+current-contact filter before render (S5b)
+call_bot/providers/webhook_card_renderer.py # WebhookCardRendererProvider (REQUEST)
 db/migrations/potential/001_init.sql     # candidate_events table + contacts.pipeline_added_at + indexes + backfill
 db/migrations/call_bot/003_applied_migrations_namespace.sql  # namespace column + composite PK
 tests/potential/                         # Mirror of potential/ — conftest.PotentialMockHolder + PotentialTestProvider

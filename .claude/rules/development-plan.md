@@ -91,8 +91,10 @@ New pipeline package `potential/` alongside `call_bot/`. Full architecture: `doc
 
 **Bilingual UI rule (MANDATORY — all potential phases S1b-S7):** every UI-text the trainee sees — topic titles, message bodies, button labels, placeholders, popups, hints, auto-criteria suggestions — MUST go through `libs.i18n._t(ru, uz)`. The language is picked from `_lang_var` ContextVar (set by `LangMiddleware` from `event.from_user.language_code`, default `ru`). Hardcoded Russian strings in `potential/` are forbidden except: persisted values (event_type, reason_code, FilterCategory — stability rule PM-1), log event names (snake_case), exception messages, code comments/docstrings. Existing enum values (City, BloodType) use the `_city_display()`/`_blood_type_display()` helpers in `libs/i18n.py`. Every templates file MUST have at least one test that asserts the UZ branch via `_lang_var.set("uz")`. See `docs/potential/architecture.md §0` for full details.
 
-#### Phase S5b: Replace forum-topics with single-chat reply-keyboard tabs
-**Context (why this phase exists):** during S5 testing the topic-based UX produced a cluster of bugs that all share one root cause — Telegram private-chat forum-topics. Issues observed live:
+#### Phase S5b: Replace forum-topics with single-chat reply-keyboard tabs — DONE (2026-04-23)
+See `docs/plans/2026-04-23-phase-s5b-replace-topics-with-tabs.md` and PROGRESS.md for the full implementation summary. Historical context preserved below.
+
+**Context (why this phase existed):** during S5 testing the topic-based UX produced a cluster of bugs that all share one root cause — Telegram private-chat forum-topics. Issues observed live:
 1. `/start` sent inside the `⭐ Потенциальные` thread is consumed by `call_trainee` router (priority -1) because trainee router has no topic filter. Onboarding lands in `📞 Обзвон` instead of rendering the candidate list.
 2. Topic icon is rendered as the first-letter fallback (`П` on yellow) — `bot.create_forum_topic` ignores emoji inside `name`; we never pass `icon_custom_emoji_id`.
 3. The "Все" feed shows a flood of native topic separators because trainee onboarding sends 4 messages and topic creation injects two service messages.

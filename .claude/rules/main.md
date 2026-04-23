@@ -12,7 +12,7 @@
 3. `setup_telegram_error_handler(bot, ...)` — ERROR+ logs → Telegram topic
 4. `setup_bot_info(bot, ...)` — bot name, description, commands
 5. `create_dp(storage)` → `dp["dishka_container"] = container` → `setup_dishka_aiogram()`
-5a. `for r in await auto_discover_X(container): dp.include_router(r)` for every feature package (call_bot, potential). `auto_discover` is ASYNC because feature `setup(container)` may resolve APP-scope deps (e.g. `RedisPotentialSession` for `TopicFilter`). Features that don't need container ignore the argument. MUST happen AFTER `setup_dishka_aiogram` so middleware/filters inside `setup()` can use `container` + Dishka context is ready for `@inject` handlers.
+5a. `for r in await auto_discover_X(container): dp.include_router(r)` for every feature package (call_bot, potential). `auto_discover` stays ASYNC for forward-compatibility (APP-scope deps may be resolved inside `setup(container)`). Phase S5b: both call_bot and potential `setup()` are sync 0-arg (no TopicFilter, no container resolution). MUST happen AFTER `setup_dishka_aiogram` so Dishka context is ready for `@inject` handlers.
 6. Dev-only: `register_redis_hook_globally`, `run_seed`, `start_tunnel` (ngrok)
 7. `bot.set_webhook(url, secret_token=...)` — registers webhook with Telegram
 8. `dp.emit_startup()` — fires startup hooks on all routers (bot_info, menus)

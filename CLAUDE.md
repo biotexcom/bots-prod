@@ -56,9 +56,9 @@ Tests run in parallel via `pytest-xdist` (`-n auto --dist loadgroup` in pyprojec
 - mutmut is NOT used (broken on Python 3.13) — use manual mutation analysis instead
 
 ## Potential pipeline package (Phase S1b+)
-Separate top-level package `potential/` alongside `call_bot/`. Handles the "⭐ Потенциальные" Private Chat Topic workflow for trainees. Architecture: `docs/potential/architecture.md`. Business specs: `docs/potential/*.md`.
-- **S1b DONE (2026-04-21):** package scaffold, `candidate_events` table, `contacts.pipeline_added_at`, namespaced migration runner, `libs/telegram/` generics, `libs/common/time.py`, `CallTopicService`, disposition + webapp contact integration, trainee /start creates both topics, potential /start renders empty-list placeholder. All UI-texts bilingual ru/uz via `_t(ru, uz)`.
-- **Pending S2–S7:** main card, tracks A/B/C, finals, history, filters, LLM integration, topic lifecycle (hide_if_empty, TopicFilter wiring)
+Separate top-level package `potential/` alongside `call_bot/`. Handles the Потенциальные workflow for trainees. Architecture: `docs/potential/architecture.md`. Business specs: `docs/potential/*.md`.
+- **S5b DONE (2026-04-23):** forum-topics removed; single private DM with a persistent `ReplyKeyboardMarkup` tab (📞 Обзвон / 💎 Потенциальные). One main message per chat identified by `main_msg_id` on `RedisTraineeSession`. Webhooks write `RedisCallState` unconditionally and render only when `active_tab == "obzvon"` AND `current_contact_id == webhook.contact_id`. Onboarding cascade removed; `/start` renders the batch list directly.
+- **Pending S6–S7:** Track C + finals (other/program/not-joined/archive/queue), history + filters + polish.
 - **Mandatory for every phase:** bilingual UI via `libs.i18n._t(ru, uz)` for every trainee-facing string. Hardcoded Russian forbidden except persisted enum values (PM-1), log event names, exception messages, code comments. See `docs/potential/architecture.md §0` and `.claude/rules/templates.md §11`.
 
 ## Git workflow
