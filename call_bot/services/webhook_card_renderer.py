@@ -1,17 +1,21 @@
-"""Coordinator for webhook-triggered card re-render (Phase S5b).
+"""Render the trainee's contact card after a Unitalk webhook.
 
-Renders the contact card after CALL_END / CALL_ANSWER, but ONLY when the trainee
-is actively viewing this contact's card (active_tab == "obzvon" AND
-current_contact_id == webhook.contact_id). Otherwise: skip — state has been
-persisted to RedisCallState; the next card fetch will pick it up.
+Skip render when the trainee is in the potential tab or viewing a different
+contact (`active_tab == "obzvon" AND current_contact_id == webhook.contact_id`).
+State has been persisted to RedisCallState by the caller; the next card fetch
+will pick it up.
 """
 
 from __future__ import annotations
 
 import asyncio
 
+import asyncpg
+import httpx
 import structlog
 from aiogram import Bot
+from aiogram.exceptions import TelegramAPIError
+from redis.exceptions import RedisError
 
 from call_bot.errors import ContactNotFoundError
 from call_bot.features.trainee.render_card import render_card
@@ -24,11 +28,12 @@ logger = structlog.get_logger(__name__)
 
 
 class WebhookCardRenderer:
+    __slots__ = ("_bot", "_card_fetcher", "_session", "_settings")
+
     _bot: Bot
     _card_fetcher: CardDataFetcher
     _session: RedisTraineeSession
     _settings: Settings
-    __slots__ = ("_bot", "_card_fetcher", "_session", "_settings")
 
     def __init__(
         self,
@@ -45,7 +50,7 @@ class WebhookCardRenderer:
     async def render_if_active(
         self, telegram_id: int, contact_id: int, *, with_timeout: float | None = None
     ) -> None:
-        """No-op when trainee is in the potential tab or viewing a different contact."""
+        """No-op unless the trainee currently has this contact's card open."""
         active_tab, current = await self._session.get_active_tab_and_current_contact(
             telegram_id
         )
@@ -59,14 +64,24 @@ class WebhookCardRenderer:
             )
             return
 
-        if with_timeout is not None:
-            async with asyncio.timeout(with_timeout):
+        try:
+            if with_timeout is not None:
+                async with asyncio.timeout(with_timeout):
+                    await self._render(telegram_id, contact_id)
+            else:
                 await self._render(telegram_id, contact_id)
-        else:
-            await self._render(telegram_id, contact_id)
+        except TimeoutError:
+            logger.warning(
+                "webhook_render_timeout",
+                telegram_id=telegram_id,
+                contact_id=contact_id,
+                timeout=with_timeout,
+            )
 
     async def _render(self, telegram_id: int, contact_id: int) -> None:
-        # `return` not allowed in except* — use a flag instead.
+        # `return` not allowed in except* — use a flag. Narrow to infra-level
+        # exception types; TypeError/KeyError/AttributeError are programmer
+        # bugs and must propagate to the FastAPI/TelegramErrorHandler boundary.
         data = None
         fetch_failed = False
         try:
@@ -78,9 +93,9 @@ class WebhookCardRenderer:
                 telegram_id=telegram_id,
             )
             fetch_failed = True
-        except* Exception:
+        except* (asyncpg.PostgresError, asyncpg.InterfaceError, RedisError):
             logger.exception(
-                "webhook_card_fetch_failed",
+                "webhook_card_fetch_infra_error",
                 telegram_id=telegram_id,
                 contact_id=contact_id,
             )
@@ -90,6 +105,9 @@ class WebhookCardRenderer:
             return
 
         _lang_var.set(data.call_state.lang)
+        # Render is best-effort: webhook state is already persisted, so we
+        # don't want a transient Telegram error to trigger a retry storm.
+        # Programmer bugs propagate.
         try:
             await render_card(
                 self._bot,
@@ -97,9 +115,7 @@ class WebhookCardRenderer:
                 data,
                 webapp_url=self._settings.call.webapp_url,
             )
-        except Exception:
-            # Render is best-effort; webhook is idempotent for state, so we
-            # don't want a render bug to trigger a webhook retry storm.
+        except (TelegramAPIError, httpx.HTTPError, RedisError):
             logger.exception(
                 "webhook_render_failed",
                 telegram_id=telegram_id,

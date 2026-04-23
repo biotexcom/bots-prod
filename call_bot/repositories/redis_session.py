@@ -20,17 +20,30 @@ No TTL on the session key — the session lives as long as the trainee is active
 """
 
 import json
-from typing import Final, Literal, cast
+from typing import Final, cast
 
 import structlog
 from redis.asyncio import Redis
 
+from libs.templates.main_keyboard import ActiveTab
+
 logger = structlog.get_logger(__name__)
 
-_KEY_PREFIX = "call:session"
+_KEY_PREFIX: Final[str] = "call:session"
 
-# Keep in sync with libs.templates.main_keyboard.ActiveTab.
+# Must stay in sync with ActiveTab Literal from libs.templates.main_keyboard.
+# Drift is locked by test_active_tab_source_of_truth_drift_lock.
 _VALID_ACTIVE_TABS: Final[frozenset[str]] = frozenset({"obzvon", "potential"})
+
+
+def _parse_tab(raw: str | None, telegram_id: int) -> ActiveTab | None:
+    """Validate Redis-stored tab value; warn + return None on corruption."""
+    if raw is None:
+        return None
+    if raw not in _VALID_ACTIVE_TABS:
+        logger.warning("active_tab_invalid", telegram_id=telegram_id, raw=raw)
+        return None
+    return cast(ActiveTab, raw)
 
 
 class RedisTraineeSession:
@@ -86,23 +99,16 @@ class RedisTraineeSession:
     # ---- S5b: active-tab + main-message + current-contact + keyboard anchor ----
 
     async def save_active_tab(
-        self, telegram_id: int, tab: Literal["obzvon", "potential"]
+        self, telegram_id: int, tab: ActiveTab
     ) -> None:
         await self._redis.hset(self._key(telegram_id), "active_tab", tab)  # type: ignore[misc]
         logger.debug("active_tab_saved", telegram_id=telegram_id, tab=tab)
 
-    async def get_active_tab(
-        self, telegram_id: int
-    ) -> Literal["obzvon", "potential"] | None:
+    async def get_active_tab(self, telegram_id: int) -> ActiveTab | None:
         raw: str | None = await self._redis.hget(
             self._key(telegram_id), "active_tab"
         )  # type: ignore[misc]
-        if raw is None:
-            return None
-        if raw not in _VALID_ACTIVE_TABS:
-            logger.warning("active_tab_invalid", telegram_id=telegram_id, raw=raw)
-            return None
-        return cast(Literal["obzvon", "potential"], raw)
+        return _parse_tab(raw, telegram_id)
 
     async def save_main_msg_id(self, telegram_id: int, msg_id: int) -> None:
         """Save the message_id of THE main editable message (S5b)."""
@@ -153,17 +159,13 @@ class RedisTraineeSession:
 
     async def get_active_tab_and_current_contact(
         self, telegram_id: int
-    ) -> tuple[Literal["obzvon", "potential"] | None, int | None]:
+    ) -> tuple[ActiveTab | None, int | None]:
         """Single HMGET used by webhook to decide whether to render."""
         raw = await self._redis.hmget(  # type: ignore[misc]
             self._key(telegram_id), ["active_tab", "current_contact_id"]
         )
         tab_raw, contact_raw = raw[0], raw[1]
-        tab: Literal["obzvon", "potential"] | None
-        if tab_raw is None or tab_raw not in _VALID_ACTIVE_TABS:
-            tab = None
-        else:
-            tab = cast(Literal["obzvon", "potential"], tab_raw)
+        tab = _parse_tab(tab_raw, telegram_id)
         contact_id = int(contact_raw) if contact_raw is not None else None
         return tab, contact_id
 

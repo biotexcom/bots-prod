@@ -1,7 +1,6 @@
-"""Tab-switch handler: trainee taps 📞 Обзвон → switch to obzvon surface (Phase S5b).
+"""Tab-switch: trainee taps 📞 Обзвон → render contact card or batch list.
 
-Registered in the TRAINEE router because the user lands on the obzvon surface
-(contact card or batch list). Zero cross-imports to `potential/`.
+Owned by the TRAINEE router (zero cross-imports to `potential/`).
 """
 
 from __future__ import annotations
@@ -107,7 +106,7 @@ def create_tab_switch_to_obzvon_router() -> Router:
             logger.warning("tab_switch_no_main_msg", telegram_id=tid)
             return
 
-        # Abandon any mid-FSM flow — tab-switch is decisive (PM-S5b-5).
+        # Tab switch abandons any half-finished FSM flow — fresh surface.
         await state.clear()
 
         current = await trainee_session.get_current_contact_id(tid)

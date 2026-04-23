@@ -1,10 +1,7 @@
-"""Reply-keyboard factory for the single-chat tab UX (Phase S5b).
+"""Reply-keyboard factory for the single-chat tab UX.
 
-One persistent keyboard above the input bar, with ONE button — the OPPOSITE tab.
-Tapping it switches active_tab in Redis and redraws the main message.
-
-Bilingual labels via `libs.i18n._t`. The stored value in Redis is language-neutral
-(`"obzvon"` / `"potential"`); the displayed label is picked at render time.
+One persistent keyboard with ONE button — the OPPOSITE tab. Redis stores the
+language-neutral identifier; the button label is picked at render time via `_t`.
 """
 
 from __future__ import annotations
@@ -15,11 +12,8 @@ from aiogram.types import KeyboardButton, ReplyKeyboardMarkup
 
 from libs.i18n import _t
 
-# Stored in Redis as language-neutral identifiers.
 type ActiveTab = Literal["obzvon", "potential"]
 
-# Button label pairs — module-level so F.text.in_(...) filters capture the
-# frozenset at module load, not per event.
 _OBZVON_RU: Final[str] = "📞 Обзвон"
 _OBZVON_UZ: Final[str] = "📞 Qo'ng'iroqlar"
 _POTENTIAL_RU: Final[str] = "💎 Потенциальные"

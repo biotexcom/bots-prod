@@ -1,9 +1,7 @@
-"""Tab-switch: trainee taps 💎 Потенциальные → switch to potential (Phase S5b).
+"""Tab-switch: trainee taps 💎 Потенциальные → render the candidate list.
 
-Registered in the POTENTIAL router because the user lands on the potential
-surface (candidate list). Cross-imports from `call_bot/` are required because
-RedisTraineeSession + MainMessageService are call_bot-owned (the canonical
-trainee-session store; flagged for promotion to libs/ in Follow-up F4).
+RedisTraineeSession + MainMessageService live in call_bot/ (canonical trainee
+store), so this handler crosses packages.
 """
 
 from __future__ import annotations
@@ -48,7 +46,7 @@ def create_tab_switch_to_potential_router() -> Router:
             logger.warning("tab_switch_no_main_msg", telegram_id=tid)
             return
 
-        # Abandon any mid-FSM flow — tab-switch is decisive (PM-S5b-5).
+        # Tab switch abandons any half-finished FSM flow — fresh surface.
         await state.clear()
 
         ui = await pot_session.get_ui_state(tid)

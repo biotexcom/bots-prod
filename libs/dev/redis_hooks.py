@@ -1,9 +1,7 @@
 """Dev Redis lifecycle hooks — flush on startup/shutdown, preserve session keys.
 
-Phase S5b: preserve both `call:session:*` (trainee session, including active_tab
-and main_msg_id) and `pot:session:*` (potential UI state) across dev uvicorn
-reloads. Previously only `menu:*` string keys were preserved; the session
-hashes were wiped, causing the "duplicate topic after reload" bug.
+Preserves `menu:*` strings, and `call:session:*` + `pot:session:*` hashes so
+uvicorn reloads don't wipe trainee state between edits.
 """
 
 from __future__ import annotations

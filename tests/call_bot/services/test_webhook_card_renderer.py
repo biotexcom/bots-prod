@@ -119,7 +119,7 @@ async def test_contact_not_found_logged_and_swallowed(
 ) -> None:
     async def raises_inside_taskgroup(*_args: object, **_kwargs: object) -> None:
         # Wrapped in ExceptionGroup as if a TaskGroup raised it.
-        raise ExceptionGroup("g", [ContactNotFoundError(99)])
+        raise ExceptionGroup("g", [ContactNotFoundError(contact_id=99)])
 
     card_fetcher_mock.get_card_data = AsyncMock(side_effect=raises_inside_taskgroup)
     svc = WebhookCardRenderer(card_fetcher_mock, bot_mock, session_mock, settings_obj)

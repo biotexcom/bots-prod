@@ -2,6 +2,8 @@
 
 import pytest
 from fakeredis.aioredis import FakeRedis
+from hypothesis import HealthCheck, given, settings
+from hypothesis import strategies as st
 
 from call_bot.repositories.redis_session import RedisTraineeSession
 
@@ -85,6 +87,39 @@ class TestTtl:
         await session.save_main_msg_id(TELEGRAM_ID, 123)
         ttl = await redis.ttl(f"call:session:{TELEGRAM_ID}")
         assert ttl == -1
+
+
+# Hypothesis property-based tests (plan §Test-quality decisions)
+
+
+@given(tab=st.sampled_from(["obzvon", "potential"]))
+@settings(
+    max_examples=30,
+    suppress_health_check=[HealthCheck.function_scoped_fixture],
+)
+async def test_active_tab_roundtrip_property(
+    session: RedisTraineeSession, tab: str
+) -> None:
+    await session.save_active_tab(TELEGRAM_ID, tab)  # type: ignore[arg-type]
+    assert await session.get_active_tab(TELEGRAM_ID) == tab
+
+
+@given(
+    invalid=st.text(min_size=1, max_size=50).filter(
+        lambda s: s not in {"obzvon", "potential"}
+    )
+)
+@settings(
+    max_examples=30,
+    suppress_health_check=[HealthCheck.function_scoped_fixture],
+)
+async def test_active_tab_invalid_returns_none_property(
+    session: RedisTraineeSession, redis: FakeRedis, invalid: str
+) -> None:
+    await redis.hset(  # type: ignore[misc]
+        f"call:session:{TELEGRAM_ID}", "active_tab", invalid
+    )
+    assert await session.get_active_tab(TELEGRAM_ID) is None
 
 
 def test_redis_trainee_session_does_not_expose_legacy_accessors() -> None:

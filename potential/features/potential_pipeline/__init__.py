@@ -1,8 +1,7 @@
-"""Potential pipeline feature — renders candidate list + cards in the Потенциальные tab.
+"""Potential pipeline feature — candidate list + cards in the Потенциальные tab.
 
-Phase S5b: TopicFilter removed. The feature now reacts to `💎 Потенциальные`
-text taps (tab-switch handler in this package) to render the candidate list
-into the single main message (main_msg_id on RedisTraineeSession).
+Reacts to `💎 Потенциальные` reply-keyboard taps (tab_switch_to_potential.py)
+to render the candidate list into the chat's single main message.
 """
 
 from __future__ import annotations
