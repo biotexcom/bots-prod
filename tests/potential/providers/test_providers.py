@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from unittest.mock import AsyncMock
-
 from collections.abc import AsyncIterator
+from unittest.mock import AsyncMock
 
 import asyncpg
 import pytest

@@ -1,4 +1,4 @@
-"""Handler: /start — deletes old main message, reconciles, installs main message + reply keyboard.
+"""/start — delete old main message, reconcile, install main message + reply kb.
 
 Phase S5b: onboarding cascade removed. `/start` renders the batch list directly
 (or an empty-state placeholder with a 🔄 Обновить button).

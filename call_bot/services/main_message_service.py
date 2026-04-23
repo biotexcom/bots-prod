@@ -55,7 +55,7 @@ class MainMessageService:
     async def _install_anchor(
         self, telegram_id: int, active_tab: ActiveTab
     ) -> None:
-        """Send anchor message carrying the new reply-keyboard; delete previous anchor."""
+        """Send anchor with the new reply-keyboard; delete previous anchor."""
         new_anchor = await self._bot.send_message(
             chat_id=telegram_id,
             text=_ANCHOR_TEXT,
@@ -64,7 +64,7 @@ class MainMessageService:
         prev_anchor = await self._session.get_keyboard_anchor_msg_id(telegram_id)
         if prev_anchor is not None:
             # Narrow suppression: only "message already gone" states.
-            # TelegramNetworkError / TelegramServerError propagate — they're real transients.
+            # NetworkError / ServerError propagate — they're real transients.
             with contextlib.suppress(
                 TelegramBadRequest, TelegramNotFound, TelegramForbiddenError
             ):

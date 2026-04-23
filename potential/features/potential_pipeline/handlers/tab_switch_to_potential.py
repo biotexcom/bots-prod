@@ -1,4 +1,4 @@
-"""Tab-switch handler: trainee taps 💎 Потенциальные → switch to potential surface (Phase S5b).
+"""Tab-switch: trainee taps 💎 Потенциальные → switch to potential (Phase S5b).
 
 Registered in the POTENTIAL router because the user lands on the potential
 surface (candidate list). Cross-imports from `call_bot/` are required because

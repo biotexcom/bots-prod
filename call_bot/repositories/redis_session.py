@@ -29,7 +29,7 @@ logger = structlog.get_logger(__name__)
 
 _KEY_PREFIX = "call:session"
 
-# Stored in Redis as plain strings. Keep in sync with libs.templates.main_keyboard.ActiveTab.
+# Keep in sync with libs.templates.main_keyboard.ActiveTab.
 _VALID_ACTIVE_TABS: Final[frozenset[str]] = frozenset({"obzvon", "potential"})
 
 
@@ -139,7 +139,7 @@ class RedisTraineeSession:
     async def save_keyboard_anchor_msg_id(
         self, telegram_id: int, msg_id: int
     ) -> None:
-        """Track the last keyboard-anchor message so the next tab-switch can delete it."""
+        """Track the last keyboard-anchor msg so next tab-switch can delete it."""
         await self._redis.hset(  # type: ignore[misc]
             self._key(telegram_id), "keyboard_anchor_msg_id", str(msg_id)
         )
@@ -172,7 +172,7 @@ class RedisTraineeSession:
     async def reset_keep_cursor(self, telegram_id: int) -> None:
         """Reset session but preserve last_contact_id, active_tab, main_msg_id,
         current_contact_id, keyboard_anchor_msg_id."""
-        await self._redis.hdel(self._key(telegram_id), "batch")  # type: ignore[misc,no-untyped-call]
+        await self._redis.hdel(self._key(telegram_id), "batch")  # type: ignore[misc]
         logger.info("session_reset_keep_cursor", telegram_id=telegram_id)
 
     async def reset(self, telegram_id: int) -> None:

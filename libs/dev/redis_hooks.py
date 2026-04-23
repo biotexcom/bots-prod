@@ -33,7 +33,7 @@ async def _snapshot_preserved(redis: Redis) -> dict[str, str | dict[str, str]]:
     saved: dict[str, str | dict[str, str]] = {}
     for pattern in _PRESERVED_PATTERNS:
         async for key in redis.scan_iter(pattern):
-            key_type = await redis.type(key)  # type: ignore[misc]
+            key_type = await redis.type(key)
             if key_type == "string":
                 value = await redis.get(key)
                 if value is not None:

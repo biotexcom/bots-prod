@@ -10,7 +10,7 @@ from libs.config import Settings
 
 
 class WebhookCardRendererProvider(Provider):
-    """REQUEST scope: WebhookCardRenderer wraps card_fetcher + bot + session + settings."""
+    """REQUEST scope: WebhookCardRenderer(card_fetcher, bot, session, settings)."""
 
     @provide(scope=Scope.REQUEST)
     def webhook_card_renderer(

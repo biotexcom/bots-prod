@@ -55,7 +55,7 @@ async def test_unlink_removes_key(session: RedisPotentialSession) -> None:
 
 
 def test_redis_potential_session_does_not_expose_legacy_accessors() -> None:
-    """S5b regression: thread_id / msg_id accessors were folded into RedisTraineeSession."""
+    """S5b regression: thread_id / msg_id moved to RedisTraineeSession."""
     forbidden = {
         "save_thread_id",
         "get_thread_id",

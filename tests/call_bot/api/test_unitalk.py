@@ -1,4 +1,4 @@
-"""Tests for Unitalk webhook handler (FastAPI) — Phase S5b active-tab filter via WebhookCardRenderer."""
+"""Unitalk webhook handler tests — S5b active-tab filter via WebhookCardRenderer."""
 
 from unittest.mock import AsyncMock, patch
 

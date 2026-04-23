@@ -69,10 +69,10 @@ def test_label_sets_are_frozen() -> None:
 
 
 def test_label_sets_cover_both_languages() -> None:
-    assert OBZVON_LABELS == frozenset({"📞 Обзвон", "📞 Qo'ng'iroqlar"})
-    assert POTENTIAL_LABELS == frozenset(
+    assert frozenset({"📞 Обзвон", "📞 Qo'ng'iroqlar"}) == OBZVON_LABELS
+    assert frozenset(
         {"💎 Потенциальные", "💎 Potensial"}
-    )
+    ) == POTENTIAL_LABELS
     assert ALL_TAB_LABELS == OBZVON_LABELS | POTENTIAL_LABELS
 
 
