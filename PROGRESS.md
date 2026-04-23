@@ -1,4 +1,122 @@
 
+## Phase S5b: Replace forum-topics with single-chat reply-keyboard tabs (2026-04-23)
+**Date:** 2026-04-23
+**Goal:** Eliminate Telegram forum-topics from the trainee UX. Single private DM, single main message identified by `main_msg_id`, persistent one-button `ReplyKeyboardMarkup` that swaps between `📞 Обзвон` and `💎 Потенциальные`. Webhooks write state unconditionally but render only when the trainee is actively viewing this contact's card. Onboarding cascade removed; `/start` renders the batch list directly.
+**Plan:** `docs/plans/2026-04-23-phase-s5b-replace-topics-with-tabs.md` (19 tasks + 12 PM-S5b pre-mortem items + 18-skill review ledger).
+
+### Created files
+| File | Purpose |
+|------|---------|
+| `libs/templates/main_keyboard.py` | `main_reply_keyboard(active_tab)` factory + `OBZVON_LABELS`/`POTENTIAL_LABELS`/`ALL_TAB_LABELS` frozensets for `F.text.in_(...)` filters. `type ActiveTab = Literal["obzvon", "potential"]` alias lives here. Pure presentation. |
+| `call_bot/services/main_message_service.py` | `MainMessageService` — 2-method coordinator owning the main-message + keyboard-anchor contract. Handles the Telegram constraint that ReplyKeyboard and InlineKeyboard can't coexist on one message via an anchor-message pattern. Deletes previous anchor on every new anchor send. |
+| `call_bot/providers/main_message.py` | `MainMessageServiceProvider` (REQUEST) |
+| `call_bot/services/webhook_card_renderer.py` | `WebhookCardRenderer.render_if_active` — reads `active_tab` + `current_contact_id` via single HMGET; renders card only when trainee is viewing this contact's card. Keeps webhook handlers at 4 DI deps. |
+| `call_bot/providers/webhook_card_renderer.py` | `WebhookCardRendererProvider` (REQUEST) |
+| `call_bot/features/trainee/handlers/tab_switch_to_obzvon.py` | `F.text.in_(OBZVON_LABELS)` → clear FSM → render contact card (if current_contact_id) or batch list → render_main with `active_tab="obzvon"`. Zero cross-imports to `potential/`. |
+| `potential/features/potential_pipeline/handlers/tab_switch_to_potential.py` | `F.text.in_(POTENTIAL_LABELS)` → clear FSM → fetch list page → render_main with `active_tab="potential"`. |
+| `tests/call_bot/services/test_main_message_service.py` | 6 unit tests — anchor re-send only on tab flip, delete previous anchor, install_initial_keyboard sequence, narrow TelegramBadRequest suppression |
+| `tests/call_bot/services/test_webhook_card_renderer.py` | 5 unit tests — skip when potential tab / different contact; happy path; ContactNotFoundError swallowed |
+| `tests/libs/templates/test_main_keyboard.py` | 11 tests — RU + UZ × both tabs, label sets disjoint, exactly one button |
+| `tests/libs/dev/test_redis_hooks.py` | 3 tests — `call:session:*` + `pot:session:*` survive dev flushdb; unrelated keys don't |
+
+### Deleted files
+| File | Reason |
+|------|--------|
+| `libs/telegram/topics.py` | Forum-topic Bot API wrappers no longer needed |
+| `libs/telegram/protocols.py` | CallTopicEnsurer / PotentialTopicEnsurer / PotentialTopicHider / PotentialTopicRefresher / TopicApi all obsolete |
+| `call_bot/services/call_topic_service.py` + `call_bot/providers/call_topic_service.py` | CallTopicService obsolete |
+| `potential/services/topic_service.py` + `potential/providers/topic_service.py` | PotentialTopicService obsolete |
+| `potential/features/potential_pipeline/handlers/start.py` | `/start` is trainee-only (potential surfaces via tab-switch) |
+| `potential/features/potential_pipeline/render/empty_list.py` | Empty-state now rendered by trainee `/start` into `main_msg_id` |
+| `call_bot/features/trainee/handlers/onboarding.py` + `call_bot/features/trainee/templates/onboarding.py` | 3-step onboarding removed |
+| `tests/libs/telegram/test_topics.py`, `tests/call_bot/services/test_call_topic_service.py`, `tests/potential/services/test_topic_service.py`, `tests/potential/scenarios/test_s1b_disposition_creates_topic.py`, `tests/call_bot/features/test_start.py`, `tests/call_bot/features/trainee/test_onboarding_*.py`, `tests/potential/features/potential_pipeline/test_start.py` | Obsolete test files |
+
+### Modified files (key changes)
+| File | Change |
+|------|--------|
+| `call_bot/repositories/redis_session.py` | Removed `save/get_msg_id`, `track_msg_id`, `get/clear_msg_ids`, `save/get_onboarding_step`, `save/get_call_topic_thread_id`. Added `save/get_active_tab` (with graceful-degradation on unknown values), `save/get_main_msg_id`, `save/get_current_contact_id`, `save/get_keyboard_anchor_msg_id`, `get_active_tab_and_current_contact` (single HMGET). |
+| `potential/repositories/redis_potential_session.py` | Removed `save/get/clear_thread_id`, `save/get/clear_msg_id`. Keeps `save/get_ui_state` (page, filter, opened_contact_id). |
+| `call_bot/features/trainee/handlers/start.py` | Rewrite: delete old main message → reconcile → reset_keep_cursor → `save_current_contact_id(None)` → load_batch → `install_initial_keyboard` (sends anchor + main). No onboarding, no topic. |
+| `call_bot/features/trainee/handlers/batch.py` | Dropped `on_understood` handler (no "Понял" button). `on_back` clears `current_contact_id` + reads `main_msg_id`. `on_new_batch` / `on_refresh_batch` use `main_msg_id`. |
+| `call_bot/features/trainee/handlers/card.py` | `on_contact` saves `current_contact_id` on successful card fetch. Injects `RedisTraineeSession` (6 DI deps → acceptable, was 5 without tracking). |
+| `call_bot/features/trainee/handlers/__init__.py` | Register order: start → tab_switch_to_obzvon → batch/card/disposition (content-filter routers LAST per handlers.md §10 + PM-S5b-4). |
+| `call_bot/features/trainee/__init__.py` | Drop topic-era comment; sync `setup()` (no container arg). |
+| `call_bot/services/trainee_card_service.py` | `get_msg_id` → `get_main_msg_id`. |
+| `call_bot/services/disposition_service.py` | Dropped `PotentialTopicEnsurer` dep and topic-ensure side-effect. Service reduced to 1 repo dep. |
+| `call_bot/providers/disposition.py` | Dropped `PotentialTopicEnsurer` param. |
+| `call_bot/api/routes/call_end.py` + `call_answer.py` | Use `WebhookCardRenderer.render_if_active` instead of inline `_render_card_best_effort`. Webhook deps: 4 (call_state, call_marker, renderer) instead of 5-6. |
+| `call_bot/api/routes/__init__.py` | Dispatch reads `WebhookCardRenderer` from Dishka; drops `card_fetcher`/`bot`/`settings` from handler signature (moved into renderer). |
+| `call_bot/api/routes/webapp/contact.py` | Dropped `_pending_topic_tasks`, `_on_topic_task_done`, `ensure_potential_topic` background task. Endpoint reduced to: create contact → return id. |
+| `potential/features/potential_pipeline/__init__.py` | Dropped `TopicFilter`; `setup()` is sync 0-arg. |
+| `potential/features/potential_pipeline/handlers/__init__.py` | `register_all` now: `tab_switch_to_potential` → `list` → `card` → Track A/B sub-routers. |
+| `potential/features/potential_pipeline/handlers/list.py` + `card.py` | Inject `RedisTraineeSession`; `msg_id` reads from trainee session instead of potential session. |
+| `potential/errors.py` | `TopicCreationError` removed. |
+| `potential/common/constants.py` | `TOPIC_TITLE_RU/UZ`, `TOPIC_ICON_EMOJI`, `topic_title()` removed. |
+| `libs/telegram/filters.py` | `TopicFilter` + `_extract_thread_id` + `ThreadIdReader` type removed. |
+| `libs/telegram/edit_message.py` | `ThreadCleaner` Protocol + `_TOPIC_DEAD_MARKERS` + topic-dead-session-clear logic removed. Simplified to edit + narrow error suppress. |
+| `libs/dev/redis_hooks.py` | `_PRESERVED_PATTERNS` now includes `call:session:*` + `pot:session:*` in addition to `menu:*`. Snapshot handles both string and hash key types. |
+
+### How It Works
+1. **Single-chat tab UX.** Trainee has ONE private DM with the bot. A persistent `ReplyKeyboardMarkup(is_persistent=True, resize_keyboard=True)` above the input bar shows ONE button — the OPPOSITE tab. Tap → active_tab flips in Redis → main message redrawn under new tab → keyboard re-sent with opposite label.
+2. **Two-message install (first `/start`).** Telegram's Bot API does not allow ReplyKeyboardMarkup + InlineKeyboardMarkup on the same message. `MainMessageService.install_initial_keyboard` sends keyboard-anchor ("☰" + reply-kb) then sends main message (batch list + inline-kb). `main_msg_id` tracks the editable one; `keyboard_anchor_msg_id` tracks the anchor (deleted on next tab switch).
+3. **Tab-switch flow.** `tab_switch_to_obzvon.py` in trainee router catches `F.text.in_(OBZVON_LABELS)` (RU + UZ variants); `tab_switch_to_potential.py` in potential router catches the inverse. Both: clear FSM state (PM-S5b-5), render the target surface, call `main_msg.render_main` which edits main + re-installs anchor only if tab actually flipped.
+4. **Webhook render-skip via `WebhookCardRenderer.render_if_active`.** CALL_END writes `RedisCallState` unconditionally. Render is skipped when `active_tab != "obzvon"` OR `current_contact_id != webhook.contact_id`. On next tab-switch-to-obzvon, `TraineeCardService.fetch_card` reads live RedisCallState and `render_card` paints the up-to-date state. No "notification" message sent to the trainee.
+5. **Label sets as `Final[frozenset]`.** `OBZVON_LABELS` / `POTENTIAL_LABELS` computed once at module import; `F.text.in_(...)` filters capture them at filter-creation time. Disjoint sets → tab-switch routing cannot collide.
+6. **Dev Redis preservation.** `libs/dev/redis_hooks.py` now snapshots + restores both `call:session:*` (trainee session hash — active_tab, main_msg_id, current_contact_id, keyboard_anchor_msg_id, batch, last_contact_id) and `pot:session:*` (potential UI state) across startup/shutdown flushdb. Fixes the specific bug where dev uvicorn reload was wiping session and causing "duplicate topic" UX.
+
+### Key Decisions
+- **Tab-switch handlers live in the OWNER feature, not cross-feature.** `tab_switch_to_obzvon` in `call_bot/trainee`, `tab_switch_to_potential` in `potential/pipeline`. Eliminates the bidirectional `call_bot` ↔ `potential` circular import. Shared label-set constants live in `libs/templates/main_keyboard.py` (one-way imports only).
+- **Render-from-state on tab-switch, not notification.** Per user spec — no "please wait" popups, no background message; the trainee freely switches tabs whenever. State in RedisCallState is the single source of truth.
+- **`WebhookCardRenderer` extracted to keep webhook handlers ≤5 DI deps** per `handlers.md §2`. Renderer owns `card_fetcher + bot + trainee_session + settings` internally.
+- **FSM state cleared on tab-switch (PM-S5b-5).** Abandons typed input — acceptable trade-off for unambiguous UX. Alternative (preserve across tabs) flagged as F5 follow-up.
+- **Two-message install is a Telegram constraint, not a design choice.** Documented in MainMessageService docstring. F2 follow-up evaluates only if Telegram ships dual-keyboard attachment.
+- **Onboarding removal is intentional business decision.** Trainees are briefed outside the bot; repeated `/start` is just a refresh. Documented in CLAUDE.md.
+- **No new migrations.** S5b is purely Redis-layer + presentation. DB schema unchanged.
+
+### Pre-mortem hardening (PM-S5b-1..12)
+- **PM-S5b-1**: `current_contact_id` reset forgotten on "back to batch". Mitigation: `on_back` explicitly calls `save_current_contact_id(tid, None)`; documented invariant.
+- **PM-S5b-2**: Webhook + tab-switch render race. Accepted — Telegram serializes `editMessageText` per chat; worst case is brief stale state, manually refreshable via `🔄 Обновить`.
+- **PM-S5b-3**: Stringly-typed `active_tab` drift. Mitigation: `type ActiveTab = Literal[...]` in one file; consider StrEnum in future phase.
+- **PM-S5b-4**: Sub-router order regression. Mitigation: tab-switch registered before content-filter routers; comment at top of `handlers/__init__.py`.
+- **PM-S5b-5**: Tab-switch mid-FSM loses typed text. Mitigation: `await state.clear()` + doc; F5 follow-up.
+- **PM-S5b-6**: Anchor accumulation when delete suppressed. Mitigation: accepted as cosmetic.
+- **PM-S5b-7**: /start race. Mitigation: `events_isolation` serializes same-key updates.
+- **PM-S5b-8**: Telegram chat-level reply-kb drift from Redis. Mitigation: `/start` re-installs, self-heals.
+- **PM-S5b-9**: Old Telegram client ignoring `is_persistent`. Mitigation: n/a — aiogram 3.27 / Bot API 9.6 supports it in all current clients.
+- **PM-S5b-10**: Redis hook preserved patterns drift. Mitigation: documented + future-phase test recommended.
+- **PM-S5b-11**: RedisTraineeSession cross-package dep from potential. Mitigation: flagged as F4 follow-up (promote to libs/).
+- **PM-S5b-12**: get_active_tab invalid-value masks seed-data bug. Mitigation: WARN log with telegram_id + raw value.
+
+### Test Results
+1497 of 1499 pass. 2 failures are known xdist DB-sharing flakes (pass in isolation; inherited from S3/S4):
+- `test_candidate_events_repo.py::test_append_and_read_back` — passes in isolation.
+- `test_manager_repo.py::test_active_first_ordering` — passes in isolation.
+
+New tests added (this phase):
+- 4 `RedisTraineeSession` accessor tests (TestActiveTab, TestMainMsgId, TestCurrentContactId, TestKeyboardAnchor, TestGetActiveTabAndCurrentContactBatched).
+- 11 `main_reply_keyboard` tests (RU+UZ, disjoint sets, persistent flags).
+- 6 `MainMessageService` tests (tab-unchanged no-op, tab-flip re-send, previous-anchor delete, install sequence, active_tab save, suppress TelegramBadRequest).
+- 5 `WebhookCardRenderer` tests (skip when potential/different-contact, happy path, ContactNotFoundError swallowed).
+- 3 `redis_hooks` preservation tests (call:session, pot:session, unrelated not preserved).
+- `RedisPotentialSession` regression test asserts legacy accessors removed.
+- `RedisTraineeSession` regression test asserts legacy accessors removed.
+
+### Specs and rules updated
+- `docs/potential/architecture.md §17`: Phase S5b marked DONE with comprehensive summary.
+- `.claude/rules/development-plan.md`: Phase S5b marked DONE; historical context preserved.
+- `.claude/rules/project-structure.md`: drop topics.py, protocols.py, call_topic_service.py; add main_keyboard.py, MainMessageService, WebhookCardRenderer; tab_switch handlers listed.
+- `.claude/rules/middleware.md §18`: drop TopicFilter section; simplified security checklist.
+- `.claude/rules/handlers.md §28-32`: rewrite Trainee /start + potential handler sections for tab model.
+- `.claude/rules/dependency-injection.md §17-20`: drop TopicService providers; add MainMessageServiceProvider + WebhookCardRendererProvider.
+- `.claude/rules/templates.md §11`: drop topic_title() reference; mention main_keyboard.py.
+- `.claude/rules/main.md lifespan 5a`: drop TopicFilter mention.
+- `CLAUDE.md`: update Potential pipeline package status — S5b DONE; S6/S7 pending.
+
+### Post-work review summary
+- **/lint**: ruff clean on S5b-introduced code (10 remaining E501 are pre-existing from prior phases); mypy clean on S5b changes (5 remaining errors all pre-existing).
+- **Manual 6-pass review in main context** (subagent-disallowed by user instruction): no silent failures (the single `except Exception` in `WebhookCardRenderer._render` is commented as deliberate best-effort for webhook idempotence), narrow suppression everywhere else; no new type-ignore except the inherited redis-py pattern; documentation added for tab-switch business rules; test coverage matches plan's §"Test-quality decisions".
+- **Commits**: 5 commits (7b46dc0 → 8a38ed2) covering all S5b plan tasks 1-19 + lint cleanup.
+
 ## Phase S5: Track B — analyses + treatment + retake + Mode 3 (2026-04-23)
 **Date:** 2026-04-23
 **Goal:** Trainees run the full Track B cycle (`🧪 Анализы → ✅ Пришла → verdict(ok|treatment|rejected) → [treatment cycle: 🧪 Пересдача / 📅 Продлить / ❌ Не лечилась]`) end-to-end. Main-card Track B line renders 14 spec states; 3 sub-cards (waiting/result/treatment) wire 3-4 buttons each. 3 `DatePickerFlow` instances + 3 `TextInputWithLLMFlow` instances + 2 NEW compound 2-stage text+date flows. `compute_track_b` upgraded from S2 EMPTY-only stub. `CardMode.REJECTED` (Mode 3) gets first real rendering with restricted keyboard. Mode-guard popups block cached pre-final keyboards (PM-S5-9).
