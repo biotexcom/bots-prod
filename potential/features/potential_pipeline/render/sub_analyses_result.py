@@ -1,0 +1,145 @@
+"""Sub-card "Ждём результат анализов" -- 3-verdict buttons.
+
+Shown when Track B is ANALYSIS_ACTIVE with `submitted_at is not None`
+(the trainee marked ✅ Пришла; now waiting for the lab verdict).
+"""
+
+from __future__ import annotations
+
+import asyncio
+from datetime import date
+from typing import Final
+
+import structlog
+from aiogram import Bot
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+
+from call_bot.models.contact import Contact
+from libs.common.time import business_today
+from libs.i18n import _lang_var
+from libs.telegram.edit_message import edit_message
+from potential.common.hints import compute_hint
+from potential.features.potential_pipeline.callbacks import (
+    TrackBSub,
+    TrackBSubAction,
+)
+from potential.features.potential_pipeline.templates.analysis_templates import (
+    ANALYSES_RESULT_HINTS_RU,
+    ANALYSES_RESULT_HINTS_UZ,
+    SubAnalysesResultTemplates,
+)
+from potential.models.track_state import AnalysisTrackState
+
+logger = structlog.get_logger(__name__)
+
+_DD_MM_YYYY: Final[str] = "%d.%m.%Y"
+
+
+def _hint(state: AnalysisTrackState, now: date) -> str:
+    assert state.submitted_at is not None
+    days = (now - state.submitted_at).days
+    table = (
+        ANALYSES_RESULT_HINTS_UZ
+        if _lang_var.get() == "uz"
+        else ANALYSES_RESULT_HINTS_RU
+    )
+    return compute_hint(days, table)
+
+
+def build_sub_analyses_result_text(
+    *,
+    contact: Contact,
+    state: AnalysisTrackState,
+    now: date,
+) -> str:
+    assert state.submitted_at is not None
+    header = SubAnalysesResultTemplates.header_submitted(
+        submitted_iso=state.submitted_at.strftime(_DD_MM_YYYY),
+        is_retake=state.is_retake,
+    )
+    return f"👩 {contact.name}\n\n{header}\n\n{_hint(state, now)}"
+
+
+def _btn(text: str, action: TrackBSubAction) -> InlineKeyboardButton:
+    return InlineKeyboardButton(
+        text=text,
+        callback_data=TrackBSub(action=action).pack(),
+    )
+
+
+def build_sub_analyses_result_keyboard() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [_btn(SubAnalysesResultTemplates.btn_verdict_ok(), TrackBSubAction.VERDICT_OK)],
+            [_btn(SubAnalysesResultTemplates.btn_verdict_treatment(), TrackBSubAction.VERDICT_TREATMENT)],
+            [_btn(SubAnalysesResultTemplates.btn_verdict_rejected(), TrackBSubAction.VERDICT_REJECTED)],
+            [_btn(SubAnalysesResultTemplates.btn_back(), TrackBSubAction.RESULT_BACK)],
+        ],
+    )
+
+
+async def render_sub_analyses_result(
+    bot: Bot,
+    telegram_id: int,
+    *,
+    contact: Contact,
+    state: AnalysisTrackState,
+    msg_id: int,
+    now: date | None = None,
+) -> None:
+    text = build_sub_analyses_result_text(
+        contact=contact,
+        state=state,
+        now=now or business_today(),
+    )
+    await edit_message(
+        bot,
+        chat_id=telegram_id,
+        message_id=msg_id,
+        text=text,
+        reply_markup=build_sub_analyses_result_keyboard(),
+        parse_mode=None,
+    )
+
+
+_pending_sub_analyses_result_renders: set[asyncio.Task[None]] = set()
+
+
+def _on_render_done(task: asyncio.Task[None]) -> None:
+    _pending_sub_analyses_result_renders.discard(task)
+    if not task.cancelled() and task.exception() is not None:
+        logger.error(
+            "background_sub_analyses_result_render_failed",
+            task_name=task.get_name(),
+            exc_info=task.exception(),
+        )
+
+
+def fire_and_forget_sub_analyses_result_render(
+    bot: Bot,
+    telegram_id: int,
+    *,
+    contact: Contact,
+    state: AnalysisTrackState,
+    msg_id: int,
+) -> None:
+    task = asyncio.create_task(
+        render_sub_analyses_result(
+            bot,
+            telegram_id,
+            contact=contact,
+            state=state,
+            msg_id=msg_id,
+        ),
+        name=f"pot-sub-analyses-result-{telegram_id}-{contact.id}",
+    )
+    _pending_sub_analyses_result_renders.add(task)
+    task.add_done_callback(_on_render_done)
+
+
+async def drain_pending_sub_analyses_result_renders() -> None:
+    if _pending_sub_analyses_result_renders:
+        await asyncio.gather(
+            *_pending_sub_analyses_result_renders,
+            return_exceptions=True,
+        )

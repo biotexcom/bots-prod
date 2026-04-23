@@ -1,0 +1,169 @@
+"""Sub-card "Лечится" -- treatment-active sub-card with 3 buttons.
+
+PM-S5-11: caps the description block at _DESCRIPTION_MAX chars to avoid
+MESSAGE_TOO_LONG when a trainee chains many prolongations.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from datetime import date
+from typing import Final
+
+import structlog
+from aiogram import Bot
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+
+from call_bot.models.contact import Contact
+from libs.common.time import business_today
+from libs.i18n import _lang_var, _plural_ru
+from libs.telegram.edit_message import edit_message
+from potential.common.hints import compute_hint
+from potential.features.potential_pipeline.callbacks import (
+    TrackBSub,
+    TrackBSubAction,
+)
+from potential.features.potential_pipeline.templates.analysis_templates import (
+    TREATMENT_HINTS_RU,
+    TREATMENT_HINTS_UZ,
+    SubTreatmentTemplates,
+)
+from potential.models.track_state import AnalysisTrackState
+
+logger = structlog.get_logger(__name__)
+
+_DD_MM_YYYY: Final[str] = "%d.%m.%Y"
+_DESCRIPTION_MAX: Final[int] = 2000  # PM-S5-11
+
+
+def _hint(state: AnalysisTrackState, now: date) -> str:
+    assert state.treatment_end_date is not None
+    days = (state.treatment_end_date - now).days
+    table = TREATMENT_HINTS_UZ if _lang_var.get() == "uz" else TREATMENT_HINTS_RU
+    return compute_hint(days, table)
+
+
+def _ext_word(count: int) -> str:
+    if _lang_var.get() == "uz":
+        return f"{count} marta"
+    return f"{count} {_plural_ru(count, 'раз', 'раза', 'раз')}"
+
+
+def _description_for_lang(state: AnalysisTrackState) -> str:
+    """PM-S5-11: cap description at 2000 chars with a truncation hint appended."""
+    desc = (
+        state.treatment_description_uz
+        if _lang_var.get() == "uz"
+        else state.treatment_description_ru
+    )
+    if len(desc) <= _DESCRIPTION_MAX:
+        return desc
+    return desc[:_DESCRIPTION_MAX] + SubTreatmentTemplates.truncation_hint()
+
+
+def build_sub_treatment_text(
+    *,
+    contact: Contact,
+    state: AnalysisTrackState,
+    now: date,
+) -> str:
+    assert state.treatment_end_date is not None
+    end_iso = state.treatment_end_date.strftime(_DD_MM_YYYY)
+    description = _description_for_lang(state)
+    if state.treatment_extension_count > 0:
+        header = SubTreatmentTemplates.header_with_extension(
+            end_iso=end_iso,
+            description=description,
+            count_word=_ext_word(state.treatment_extension_count),
+        )
+    else:
+        header = SubTreatmentTemplates.header(
+            end_iso=end_iso,
+            description=description,
+        )
+    return f"👩 {contact.name}\n\n{header}\n\n{_hint(state, now)}"
+
+
+def _btn(text: str, action: TrackBSubAction) -> InlineKeyboardButton:
+    return InlineKeyboardButton(
+        text=text,
+        callback_data=TrackBSub(action=action).pack(),
+    )
+
+
+def build_sub_treatment_keyboard() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [_btn(SubTreatmentTemplates.btn_retake(), TrackBSubAction.TREATMENT_RETAKE)],
+            [_btn(SubTreatmentTemplates.btn_prolong(), TrackBSubAction.TREATMENT_PROLONG)],
+            [_btn(SubTreatmentTemplates.btn_cancel(), TrackBSubAction.TREATMENT_CANCEL)],
+            [_btn(SubTreatmentTemplates.btn_back(), TrackBSubAction.TREATMENT_BACK)],
+        ],
+    )
+
+
+async def render_sub_treatment(
+    bot: Bot,
+    telegram_id: int,
+    *,
+    contact: Contact,
+    state: AnalysisTrackState,
+    msg_id: int,
+    now: date | None = None,
+) -> None:
+    text = build_sub_treatment_text(
+        contact=contact,
+        state=state,
+        now=now or business_today(),
+    )
+    await edit_message(
+        bot,
+        chat_id=telegram_id,
+        message_id=msg_id,
+        text=text,
+        reply_markup=build_sub_treatment_keyboard(),
+        parse_mode=None,
+    )
+
+
+_pending_sub_treatment_renders: set[asyncio.Task[None]] = set()
+
+
+def _on_render_done(task: asyncio.Task[None]) -> None:
+    _pending_sub_treatment_renders.discard(task)
+    if not task.cancelled() and task.exception() is not None:
+        logger.error(
+            "background_sub_treatment_render_failed",
+            task_name=task.get_name(),
+            exc_info=task.exception(),
+        )
+
+
+def fire_and_forget_sub_treatment_render(
+    bot: Bot,
+    telegram_id: int,
+    *,
+    contact: Contact,
+    state: AnalysisTrackState,
+    msg_id: int,
+) -> None:
+    task = asyncio.create_task(
+        render_sub_treatment(
+            bot,
+            telegram_id,
+            contact=contact,
+            state=state,
+            msg_id=msg_id,
+        ),
+        name=f"pot-sub-treatment-{telegram_id}-{contact.id}",
+    )
+    _pending_sub_treatment_renders.add(task)
+    task.add_done_callback(_on_render_done)
+
+
+async def drain_pending_sub_treatment_renders() -> None:
+    if _pending_sub_treatment_renders:
+        await asyncio.gather(
+            *_pending_sub_treatment_renders,
+            return_exceptions=True,
+        )
