@@ -36,6 +36,7 @@ class TrackStateKind(StrEnum):
     COKE_ACTIVE = "coke_active"
     # COKE_CLOSED dropped (S4): finished -> CLOSED_SUCCESS, stopped -> CLOSED_NEGATIVE.
     ANALYSIS_ACTIVE = "analysis_active"
+    TREATMENT_ACTIVE = "treatment_active"  # S5: doctor verdict -> active treatment
     OTHER_ACTIVE = "other_active"
     CLOSED_SUCCESS = "closed_success"
     CLOSED_NEGATIVE = "closed_negative"
@@ -76,10 +77,14 @@ class CardMode(StrEnum):
 class ReasonCode(StrEnum):
     """Persisted reason codes -- renaming requires data migration (PM-1).
 
-    S4 adds the 4 Track A codes. S5/S6 will extend for Track B/C.
+    S4 added the 4 Track A codes. S5 adds the 3 Track B codes.
     """
 
     PERIOD_STARTED = "period_started"
     COKE_COURSE_FINISHED = "coke_course_finished"
     PERIOD_CANCELLED = "period_cancelled"
     STOPPED_COKE = "stopped_coke"
+    # S5 -- Track B (analyses + treatment + doctor verdict):
+    NO_SHOW = "no_show"
+    NOT_TREATED = "not_treated"
+    DOCTOR_REJECT = "doctor_reject"
