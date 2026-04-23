@@ -21,10 +21,9 @@
 | `status` | `ContactStatus` enum | Роль контакта (`new`/`hot`/`warm`/`in_program`/`archived`). Выставляется ботом при переходах |
 | `assigned_to` | `bigint` nullable | `telegram_id` текущего менеджера; `NULL` когда девушка в архиве/обзвоне |
 | `available_from` | `date` nullable | Дата когда обзвонщица может снова позвонить (для `contact_returned_to_queue`) |
-| `in_program_at` | `timestamptz` nullable | Timestamp попадания в программу (при `contact_joined_program`) |
-| `archived_at` | `timestamptz` nullable | Timestamp архивации (при `contact_archived`) |
-| `rejected_at` | `timestamptz` nullable | Timestamp врачебного отказа (при `contact_rejected`) |
 | `created_at`, `updated_at` | `timestamptz` | Стандартные метки |
+
+**Phase S1b architectural decision:** колонки `in_program_at` / `archived_at` / `rejected_at` **НЕ ДОБАВЛЕНЫ**. Все finalization-timestamps вычисляются из `candidate_events` через `compute_finality` / `compute_card_mode`. Только `pipeline_added_at` денормализован (для быстрого list-sort без JOIN). Если в будущем понадобится partial-index на rejected/archived (для S7 filter counts), добавить выделенным миграционным шагом с явным rationale.
 
 **Правила жизненного цикла:**
 

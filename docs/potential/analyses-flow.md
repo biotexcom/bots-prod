@@ -997,7 +997,7 @@ LLM нормализует **в том же языке** (uz→uz, ru→ru), н�
 }
 ```
 
-На контакте также ставится `contact.rejected_at = "2026-04-21 11:00:00"` (timestamp врачебного отказа). Контакт **остаётся в `contacts`** (не в `contacts_trash`) — переход в архив происходит отдельным действием через кнопку `[🗑 В архив]` (см. `archive-flow.md`).
+Контакт **остаётся в `contacts`** (не в `contacts_trash`) — переход в архив происходит отдельным действием через кнопку `[🗑 В архив]` (см. `archive-flow.md`). Статус "отказан врачом" вычисляется из последнего `contact_rejected` события через `compute_card_mode` (см. `db-schema.md` — denormalized timestamps НЕ хранятся per S1b architectural decision).
 
 **Для аналитики:**
 - `COUNT WHERE event_type='contact_rejected' AND payload->>'reason_code'='doctor_reject'` — сколько отказано по мед. показаниям

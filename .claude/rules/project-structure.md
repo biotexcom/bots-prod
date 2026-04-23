@@ -234,18 +234,38 @@ potential/                       # Potential pipeline — "⭐ Потенциа�
           period_cancel_flow.py  # TextInputWithLLMFlow on PeriodSub.WAITING_CANCEL → action_cancelled(period_cancelled)
           coke_stop_flow.py      # TextInputWithLLMFlow on PeriodSub.COKE_STOP → action_cancelled(stopped_coke)
           sub_card_buttons.py    # WAITING_BACK / COKE_BACK / COKE_FINISH (@inject + FromDishka)
+        track_b/                 # Phase S5 — Track B (analyses + treatment + verdict + retake) handlers
+          dispatcher.py          # handle_analyses_entry: EMPTY/CLOSED → enter_analyses_picker, ANALYSIS_ACTIVE+!submitted → sub_waiting, ANALYSIS_ACTIVE+submitted → sub_result, TREATMENT_ACTIVE → sub_treatment
+          analyses_picker.py     # DatePicker for new appointment (initial OR retake via is_retake flag); enter_analyses_picker + create_analyses_picker_router
+          analyses_reschedule_picker.py  # DatePicker on WAITING_RESCHEDULE → action_extended for analysis chain
+          analyses_submit.py     # WAITING_ARRIVED single-event handler → analysis_submitted
+          analyses_cancel_flow.py # TextInputWithLLMFlow on WAITING_NO_SHOW → action_cancelled(no_show)
+          verdict_ok.py          # VERDICT_OK single-event handler → analysis_result(verdict=ok)
+          verdict_treatment_flow.py # COMPOUND 2-stage flow: text description → calendar end_date → 2-event txn (analysis_result + action_scheduled treatment)
+          verdict_rejected_flow.py # TextInputWithLLMFlow → 2-event txn (analysis_result + contact_rejected); compute_card_mode flips to REJECTED
+          treatment_retake_picker.py # TREATMENT_RETAKE → enter_analyses_picker(is_retake=True)
+          treatment_prolong_flow.py # COMPOUND 2-stage flow: addition text → new end_date → action_extended for treatment chain
+          treatment_cancel_flow.py # TextInputWithLLMFlow on TREATMENT_CANCEL → action_cancelled(not_treated)
+          sub_card_buttons.py    # WAITING_BACK / RESULT_BACK / TREATMENT_BACK (@inject + FromDishka)
       render/
         empty_list.py            # render_empty_list(bot, tid, thread_id, session) — S1b placeholder
         list_view.py             # build_list_text/keyboard + fire_and_forget_list_render (Phase S2)
-        main_card.py             # build_main_card_text/keyboard + fire_and_forget_card_render (Phase S2; S4 wires Track A line)
-        formatting.py            # format_candidate_state_lines + format_card_header (Phase S2; S4 wires Track A line)
+        main_card.py             # build_main_card_text/keyboard + fire_and_forget_card_render (Phase S2; S4 wires Track A line; S5 wires Track B line)
+        formatting.py            # format_candidate_state_lines + format_card_header (Phase S2; S4 wires Track A line; S5 wires Track B line)
         track_a_line.py          # build_track_a_line(state) — 8 states bilingual (Phase S4)
+        track_b_line.py          # build_track_b_line(state) — 14 states bilingual + 30-char reason truncation (Phase S5)
         sub_period.py            # "Ждём месячные" sub-card render + fire_and_forget (Phase S4)
         sub_coke.py              # "Пьёт коки" sub-card render + fire_and_forget (Phase S4)
+        sub_analyses_waiting.py  # "Анализы назначены, ждём явку" sub-card with 4 buttons + dynamic hint (Phase S5)
+        sub_analyses_result.py   # "Сдала анализы, ждём результат" sub-card with 3 verdict buttons (Phase S5)
+        sub_treatment.py         # "Лечится до DD.MM" sub-card with 4 buttons + PM-S5-11 description truncation (Phase S5)
       templates/
         list.py                  # ListTemplates (+ EmptyListTemplates alias) — bilingual ru/uz
-        main_card.py             # MainCardTemplates — 8 button labels, 3 mode banners, 2 popups (Phase S2)
+        main_card.py             # MainCardTemplates — 8 button labels, 3 mode banners, 9 popups (S2 + S5 mode-guard popups)
         period_templates.py      # PeriodMainLineTemplates + PeriodWaitingTemplates + CokeActiveTemplates + PeriodCancelTemplates + CokeStopTemplates + WAITING_HINTS_RU/UZ + COKE_HINTS_RU/UZ (Phase S4)
+        analysis_templates.py    # AnalysisMainLineTemplates (14 states) + SubAnalyses{Waiting,Result}Templates + SubTreatmentTemplates + AnalysesCancelTemplates + VerdictTreatmentTemplates + VerdictRejectedTemplates + TreatmentProlongTemplates + TreatmentCancelTemplates + RejectedBannerTemplates + 3 HintTables (Phase S5)
+potential/services/analysis_service.py  # AnalysisService (9 methods: save_analyses_appointment, reschedule_analyses, mark_analysis_submitted, cancel_analyses_no_show, record_verdict_ok, record_verdict_treatment, record_verdict_rejected, prolong_treatment, cancel_treatment_not_treated) (Phase S5)
+potential/providers/analysis_service.py # AnalysisServiceProvider (REQUEST: AnyOf[AnalysisService + 7 narrow ISP protocols]) (Phase S5)
 call_bot/services/call_topic_service.py  # CallTopicService — implements CallTopicEnsurer, thread_id in RedisTraineeSession
 call_bot/providers/call_topic_service.py # CallTopicServiceProvider (REQUEST)
 db/migrations/potential/001_init.sql     # candidate_events table + contacts.pipeline_added_at + indexes + backfill
