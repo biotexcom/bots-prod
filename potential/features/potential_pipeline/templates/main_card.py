@@ -97,3 +97,54 @@ class MainCardTemplates:
             ru="⚠️ Карточка не найдена — список обновлён",
             uz="⚠️ Karta topilmadi — ro'yxat yangilangan",
         )
+
+    # --- Phase S5 mode-guard popups (cached-keyboard race protection) ---
+
+    @staticmethod
+    def popup_rejected_no_tracks() -> str:
+        return _t(
+            ru="⚠️ Девушка уже не подходит — треки недоступны",
+            uz="⚠️ Qiz endi mos emas — treklar mavjud emas",
+        )
+
+    @staticmethod
+    def popup_in_program() -> str:
+        return _t(
+            ru="⚠️ Девушка уже в программе — треки недоступны",
+            uz="⚠️ Qiz dasturda — treklar mavjud emas",
+        )
+
+    @staticmethod
+    def popup_not_joined() -> str:
+        return _t(
+            ru="⚠️ Девушка не попала в программу — треки недоступны",
+            uz="⚠️ Qiz dasturga tushmagan — treklar mavjud emas",
+        )
+
+    @staticmethod
+    def popup_other_active_blocks_ab() -> str:
+        return _t(
+            ru='⚠️ Сначала закрой "Другое"',
+            uz='⚠️ Avval "Boshqa" ni yoping',
+        )
+
+    @staticmethod
+    def popup_ab_active_blocks_other() -> str:
+        return _t(
+            ru="⚠️ Сначала отмени активные действия",
+            uz="⚠️ Avval faol harakatlarni bekor qiling",
+        )
+
+    @staticmethod
+    def popup_archive_coming_soon() -> str:
+        return _t(
+            ru="🛠 Архив — скоро",
+            uz="🛠 Arxiv — tez orada",
+        )
+
+    @staticmethod
+    def popup_history_coming_soon() -> str:
+        return _t(
+            ru="🛠 История — скоро",
+            uz="🛠 Tarix — tez orada",
+        )
