@@ -26,7 +26,7 @@ def _make_settings() -> Settings:
         database_url="postgresql://x",
         debug=True,
         call=CallBotConfig(webapp_url=""),
-    )  # type: ignore[call-arg]
+    )
 
 
 def _make_contact(cid: int = 1) -> Contact:
@@ -85,7 +85,9 @@ def _service(
 
 
 async def _run(
-    *, bot: MagicMock, tid: int,
+    *,
+    bot: MagicMock,
+    tid: int,
     session: RedisTraineeSession,
     call_state: RedisCallState,
     contacts: list[Contact] | type[BatchExhaustedError] | None = None,
@@ -183,7 +185,8 @@ async def test_batch_delete_suppresses_telegram_bad_request(
     await session.track_cleanup_msg_id(tid, 1)
     bot = _make_bot_for_install_only()
     bot.delete_messages.side_effect = TelegramBadRequest(
-        method=MagicMock(), message="message can't be deleted",
+        method=MagicMock(),
+        message="message can't be deleted",
     )
 
     # Must NOT raise.
@@ -198,7 +201,8 @@ async def test_batch_delete_suppresses_telegram_not_found(
     await session.track_cleanup_msg_id(tid, 1)
     bot = _make_bot_for_install_only()
     bot.delete_messages.side_effect = TelegramNotFound(
-        method=MagicMock(), message="not found",
+        method=MagicMock(),
+        message="not found",
     )
 
     await _run(bot=bot, tid=tid, session=session, call_state=call_state)
@@ -214,7 +218,9 @@ async def test_drain_legacy_when_present_deletes_anchor_and_sends_remove(
     tid = 111
     # Simulate S5b leftover: legacy anchor field is set in Redis directly.
     await session._redis.hset(  # type: ignore[misc]
-        f"call:session:{tid}", "keyboard_anchor_msg_id", "555",
+        f"call:session:{tid}",
+        "keyboard_anchor_msg_id",
+        "555",
     )
 
     bot = _make_bot_with_legacy_wipe(wipe_id=777)
@@ -225,9 +231,7 @@ async def test_drain_legacy_when_present_deletes_anchor_and_sends_remove(
     assert bot.send_message.await_count == 3
     # First call is the ReplyKeyboardRemove wipe.
     first_call = bot.send_message.await_args_list[0]
-    assert isinstance(
-        first_call.kwargs.get("reply_markup"), ReplyKeyboardRemove
-    )
+    assert isinstance(first_call.kwargs.get("reply_markup"), ReplyKeyboardRemove)
     # Wipe id tracked for next /start (along with anchor + main).
     assert await session.get_cleanup_msg_ids(tid) == [777, 888, 999]
 
@@ -247,11 +251,14 @@ async def test_drain_legacy_delete_message_failure_suppressed(
 ) -> None:
     tid = 111
     await session._redis.hset(  # type: ignore[misc]
-        f"call:session:{tid}", "keyboard_anchor_msg_id", "555",
+        f"call:session:{tid}",
+        "keyboard_anchor_msg_id",
+        "555",
     )
     bot = _make_bot_with_legacy_wipe()
     bot.delete_message.side_effect = TelegramBadRequest(
-        method=MagicMock(), message="message to delete not found",
+        method=MagicMock(),
+        message="message to delete not found",
     )
 
     # Must NOT raise; wipe + install still runs.
@@ -268,7 +275,9 @@ async def test_drain_legacy_and_cleanup_combined(
     tid = 111
     # Both legacy field AND cleanup_msg_ids set.
     await session._redis.hset(  # type: ignore[misc]
-        f"call:session:{tid}", "keyboard_anchor_msg_id", "555",
+        f"call:session:{tid}",
+        "keyboard_anchor_msg_id",
+        "555",
     )
     for mid in [10, 20, 30]:
         await session.track_cleanup_msg_id(tid, mid)

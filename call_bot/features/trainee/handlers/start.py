@@ -68,14 +68,16 @@ def _empty_batch_content() -> tuple[str, InlineKeyboardMarkup]:
 
 
 async def _batch_delete(
-    bot: Bot, telegram_id: int, ids: list[int],
+    bot: Bot,
+    telegram_id: int,
+    ids: list[int],
 ) -> None:
     """Chunked deletion of tracked bot messages.
 
     PM-S5c-5: TelegramForbiddenError NOT caught — propagates to global
     @dp.errors handler so the trainee can be marked inactive.
     """
-    for chunk in batched(ids, _CLEANUP_CHUNK):
+    for chunk in batched(ids, _CLEANUP_CHUNK, strict=False):
         try:
             await bot.delete_messages(telegram_id, list(chunk))
         except (TelegramBadRequest, TelegramNotFound) as e:
@@ -101,9 +103,7 @@ async def handle_cmd_start(
     # 1. Drain S5b → S5c legacy anchor field (one-shot migration). The legacy
     # message id is processed AFTER batch-delete so the wipe-keyboard message
     # we send below is not erased in the same /start cycle.
-    legacy_anchor = await trainee_session.drain_legacy_keyboard_anchor(
-        telegram_id
-    )
+    legacy_anchor = await trainee_session.drain_legacy_keyboard_anchor(telegram_id)
 
     # 2. Batch-delete every tracked bot message from the PREVIOUS /start cycle.
     cleanup_ids = await trainee_session.get_cleanup_msg_ids(telegram_id)
@@ -129,9 +129,7 @@ async def handle_cmd_start(
             " ",
             reply_markup=ReplyKeyboardRemove(remove_keyboard=True),
         )
-        await trainee_session.track_cleanup_msg_id(
-            telegram_id, wipe.message_id
-        )
+        await trainee_session.track_cleanup_msg_id(telegram_id, wipe.message_id)
 
     # 4. Reconcile + reset cursor + clear current contact (S5b semantics).
     await batch_service.reconcile(telegram_id)
@@ -145,7 +143,9 @@ async def handle_cmd_start(
     except BatchExhaustedError:
         text, kb = _empty_batch_content()
         await main_msg.install_main(
-            telegram_id, content_text=text, content_kb=kb,
+            telegram_id,
+            content_text=text,
+            content_kb=kb,
         )
         logger.info("trainee_started_empty", telegram_id=telegram_id)
         return
@@ -156,11 +156,15 @@ async def handle_cmd_start(
     states = await call_state.get_batch_states(telegram_id, batch)
     text, flags_ = format_batch_text(batch, states)
     kb = build_batch_keyboard(
-        batch, states, flags_.all_processed,
+        batch,
+        states,
+        flags_.all_processed,
         webapp_url=settings.call.webapp_url,
     )
     anchor_id, main_id = await main_msg.install_main(
-        telegram_id, content_text=text, content_kb=kb,
+        telegram_id,
+        content_text=text,
+        content_kb=kb,
     )
     logger.info(
         "trainee_started",

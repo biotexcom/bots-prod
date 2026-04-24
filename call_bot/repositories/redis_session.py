@@ -107,16 +107,12 @@ class RedisTraineeSession:
 
     # ---- S5b: active-tab + main-message + current-contact + keyboard anchor ----
 
-    async def save_active_tab(
-        self, telegram_id: int, tab: ActiveTab
-    ) -> None:
+    async def save_active_tab(self, telegram_id: int, tab: ActiveTab) -> None:
         await self._redis.hset(self._key(telegram_id), "active_tab", tab)  # type: ignore[misc]
         logger.debug("active_tab_saved", telegram_id=telegram_id, tab=tab)
 
     async def get_active_tab(self, telegram_id: int) -> ActiveTab | None:
-        raw: str | None = await self._redis.hget(
-            self._key(telegram_id), "active_tab"
-        )  # type: ignore[misc]
+        raw: str | None = await self._redis.hget(self._key(telegram_id), "active_tab")  # type: ignore[misc]
         return _parse_tab(raw, telegram_id)
 
     async def save_main_msg_id(self, telegram_id: int, msg_id: int) -> None:
@@ -125,9 +121,7 @@ class RedisTraineeSession:
         logger.debug("main_msg_id_saved", telegram_id=telegram_id, msg_id=msg_id)
 
     async def get_main_msg_id(self, telegram_id: int) -> int | None:
-        raw: str | None = await self._redis.hget(
-            self._key(telegram_id), "main_msg_id"
-        )  # type: ignore[misc]
+        raw: str | None = await self._redis.hget(self._key(telegram_id), "main_msg_id")  # type: ignore[misc]
         return int(raw) if raw is not None else None
 
     async def save_current_contact_id(
@@ -151,9 +145,7 @@ class RedisTraineeSession:
         )  # type: ignore[misc]
         return int(raw) if raw is not None else None
 
-    async def save_anchor_msg_id(
-        self, telegram_id: int, msg_id: int
-    ) -> None:
+    async def save_anchor_msg_id(self, telegram_id: int, msg_id: int) -> None:
         """Track the inline-tab anchor message id (S5c)."""
         await self._redis.hset(  # type: ignore[misc]
             self._key(telegram_id), _ANCHOR_FIELD, str(msg_id)
@@ -161,23 +153,23 @@ class RedisTraineeSession:
         logger.debug("anchor_msg_id_saved", telegram_id=telegram_id, msg_id=msg_id)
 
     async def get_anchor_msg_id(self, telegram_id: int) -> int | None:
-        raw: str | None = await self._redis.hget(
-            self._key(telegram_id), _ANCHOR_FIELD
-        )  # type: ignore[misc]
+        raw: str | None = await self._redis.hget(self._key(telegram_id), _ANCHOR_FIELD)  # type: ignore[misc]
         return int(raw) if raw is not None else None
 
-    async def track_cleanup_msg_id(
-        self, telegram_id: int, msg_id: int
-    ) -> None:
+    async def track_cleanup_msg_id(self, telegram_id: int, msg_id: int) -> None:
         """Append a bot-sent message id for /start batch-delete (S5c)."""
         await self._redis.rpush(self._cleanup_key(telegram_id), msg_id)  # type: ignore[misc]
         logger.debug(
-            "cleanup_msg_id_tracked", telegram_id=telegram_id, msg_id=msg_id,
+            "cleanup_msg_id_tracked",
+            telegram_id=telegram_id,
+            msg_id=msg_id,
         )
 
     async def get_cleanup_msg_ids(self, telegram_id: int) -> list[int]:
         raw: list[str] = await self._redis.lrange(  # type: ignore[misc]
-            self._cleanup_key(telegram_id), 0, -1,
+            self._cleanup_key(telegram_id),
+            0,
+            -1,
         )
         return [int(v) for v in raw]
 
@@ -185,10 +177,8 @@ class RedisTraineeSession:
         await self._redis.unlink(self._cleanup_key(telegram_id))
         logger.debug("cleanup_msg_ids_cleared", telegram_id=telegram_id)
 
-    async def drain_legacy_keyboard_anchor(
-        self, telegram_id: int
-    ) -> int | None:
-        """One-shot S5b → S5c migration: read the old anchor id and delete atomically."""
+    async def drain_legacy_keyboard_anchor(self, telegram_id: int) -> int | None:
+        """One-shot S5b → S5c migration: read old anchor id and delete atomically."""
         key = self._key(telegram_id)
         async with self._redis.pipeline(transaction=True) as pipe:
             pipe.hget(key, _LEGACY_ANCHOR_FIELD)

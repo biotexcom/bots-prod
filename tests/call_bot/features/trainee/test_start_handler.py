@@ -24,7 +24,7 @@ def _make_settings() -> Settings:
         database_url="postgresql://x",
         debug=True,
         call=CallBotConfig(webapp_url=""),
-    )  # type: ignore[call-arg]
+    )
 
 
 def _make_contact(cid: int = 42) -> Contact:

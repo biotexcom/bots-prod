@@ -24,7 +24,8 @@ def _make_callback_answer() -> CallbackAnswer:
 async def test_already_active_sets_popup_text() -> None:
     coord = AsyncMock(spec=TabRenderCoordinator)
     coord.switch_tab.return_value = SwitchResult(
-        already_active=True, popup_text="Эта вкладка уже активна",
+        already_active=True,
+        popup_text="Эта вкладка уже активна",
     )
     answer = _make_callback_answer()
 
@@ -42,7 +43,8 @@ async def test_already_active_sets_popup_text() -> None:
 async def test_inactive_tap_calls_switch_no_popup() -> None:
     coord = AsyncMock(spec=TabRenderCoordinator)
     coord.switch_tab.return_value = SwitchResult(
-        already_active=False, popup_text=None,
+        already_active=False,
+        popup_text=None,
     )
     answer = _make_callback_answer()
 

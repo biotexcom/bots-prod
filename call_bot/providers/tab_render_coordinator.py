@@ -15,7 +15,7 @@ from potential.services.protocols import ListPageFetcher
 
 
 class TabRenderCoordinatorProvider(Provider):
-    """REQUEST scope: TabRenderCoordinator with 7 deps (Facade — see S5c plan §Layered)."""
+    """REQUEST scope: TabRenderCoordinator with 7 deps (Facade — see S5c plan)."""
 
     @provide(scope=Scope.REQUEST)
     def coordinator(

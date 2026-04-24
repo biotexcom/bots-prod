@@ -163,7 +163,8 @@ async def test_update_anchor_tab_swallows_not_modified_and_persists_tab(
 ) -> None:
     session_mock.get_anchor_msg_id = AsyncMock(return_value=1001)
     bot_mock.edit_message_reply_markup.side_effect = TelegramBadRequest(
-        method=MagicMock(), message="Bad Request: message is not modified",
+        method=MagicMock(),
+        message="Bad Request: message is not modified",
     )
     svc = MainMessageService(session_mock, bot_mock)
 
@@ -177,7 +178,8 @@ async def test_update_anchor_tab_other_bad_request_does_not_persist_tab(
 ) -> None:
     session_mock.get_anchor_msg_id = AsyncMock(return_value=1001)
     bot_mock.edit_message_reply_markup.side_effect = TelegramBadRequest(
-        method=MagicMock(), message="BUTTON_DATA_INVALID",
+        method=MagicMock(),
+        message="BUTTON_DATA_INVALID",
     )
     svc = MainMessageService(session_mock, bot_mock)
 
@@ -190,7 +192,8 @@ async def test_update_anchor_tab_not_found_does_not_persist_tab(
 ) -> None:
     session_mock.get_anchor_msg_id = AsyncMock(return_value=1001)
     bot_mock.edit_message_reply_markup.side_effect = TelegramNotFound(
-        method=MagicMock(), message="not found",
+        method=MagicMock(),
+        message="not found",
     )
     svc = MainMessageService(session_mock, bot_mock)
 
@@ -204,7 +207,8 @@ async def test_update_anchor_tab_propagates_forbidden_error(
     """PM-S5c-5: TelegramForbiddenError MUST propagate (not be swallowed)."""
     session_mock.get_anchor_msg_id = AsyncMock(return_value=1001)
     bot_mock.edit_message_reply_markup.side_effect = TelegramForbiddenError(
-        method=MagicMock(), message="bot was blocked by the user",
+        method=MagicMock(),
+        message="bot was blocked by the user",
     )
     svc = MainMessageService(session_mock, bot_mock)
 

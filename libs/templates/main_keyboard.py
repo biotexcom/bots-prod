@@ -27,9 +27,7 @@ _POTENTIAL_RU: Final[str] = "💎 Потенциальные"
 _POTENTIAL_UZ: Final[str] = "💎 Potensial"
 
 OBZVON_LABELS: Final[frozenset[str]] = frozenset({_OBZVON_RU, _OBZVON_UZ})
-POTENTIAL_LABELS: Final[frozenset[str]] = frozenset(
-    {_POTENTIAL_RU, _POTENTIAL_UZ}
-)
+POTENTIAL_LABELS: Final[frozenset[str]] = frozenset({_POTENTIAL_RU, _POTENTIAL_UZ})
 ALL_TAB_LABELS: Final[frozenset[str]] = OBZVON_LABELS | POTENTIAL_LABELS
 
 

@@ -27,7 +27,8 @@ async def handle_tab_switch(
 ) -> None:
     """Extracted for direct test invocation (no Dishka @inject)."""
     result = await coordinator.switch_tab(
-        telegram_id, target=callback_data.to,
+        telegram_id,
+        target=callback_data.to,
     )
     if result.already_active and result.popup_text is not None:
         callback_answer.text = result.popup_text

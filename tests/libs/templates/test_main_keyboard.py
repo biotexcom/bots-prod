@@ -110,9 +110,7 @@ def test_label_sets_are_frozen() -> None:
 
 def test_label_sets_cover_both_languages() -> None:
     assert frozenset({"📞 Обзвон", "📞 Qo'ng'iroqlar"}) == OBZVON_LABELS
-    assert frozenset(
-        {"💎 Потенциальные", "💎 Potensial"}
-    ) == POTENTIAL_LABELS
+    assert frozenset({"💎 Потенциальные", "💎 Potensial"}) == POTENTIAL_LABELS
     assert ALL_TAB_LABELS == OBZVON_LABELS | POTENTIAL_LABELS
 
 
@@ -128,7 +126,7 @@ def test_active_tab_source_of_truth_drift_lock() -> None:
     from libs.templates.main_keyboard import ActiveTab
 
     # PEP 695 type-alias: unwrap via __value__
-    literal_args = frozenset(get_args(ActiveTab.__value__))  # type: ignore[attr-defined]
+    literal_args = frozenset(get_args(ActiveTab.__value__))
     assert literal_args == _VALID_ACTIVE_TABS, (
         "ActiveTab Literal and _VALID_ACTIVE_TABS frozenset have drifted apart"
     )
@@ -137,6 +135,7 @@ def test_active_tab_source_of_truth_drift_lock() -> None:
 def test_legacy_helpers_removed() -> None:
     """S5b's reply-keyboard helpers MUST be gone."""
     from libs.templates import main_keyboard as mk
+
     assert not hasattr(mk, "main_reply_keyboard")
     assert not hasattr(mk, "opposite_tab_label")
 

@@ -39,9 +39,7 @@ _NOT_MODIFIED: Final[str] = "message is not modified"
 
 
 def _tab_markup(active_tab: ActiveTab) -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(
-        inline_keyboard=[build_tab_row(active_tab=active_tab)]
-    )
+    return InlineKeyboardMarkup(inline_keyboard=[build_tab_row(active_tab=active_tab)])
 
 
 class MainMessageService:
@@ -72,9 +70,7 @@ class MainMessageService:
             reply_markup=_tab_markup(active_tab),
         )
         await self._session.save_anchor_msg_id(telegram_id, anchor.message_id)
-        await self._session.track_cleanup_msg_id(
-            telegram_id, anchor.message_id
-        )
+        await self._session.track_cleanup_msg_id(telegram_id, anchor.message_id)
 
         main = await self._bot.send_message(
             chat_id=telegram_id,
@@ -94,7 +90,10 @@ class MainMessageService:
         return anchor.message_id, main.message_id
 
     async def update_anchor_tab(
-        self, telegram_id: int, *, active_tab: ActiveTab,
+        self,
+        telegram_id: int,
+        *,
+        active_tab: ActiveTab,
     ) -> None:
         """Swap colours on the anchor inline-tab row (text unchanged).
 
@@ -104,7 +103,8 @@ class MainMessageService:
         anchor_id = await self._session.get_anchor_msg_id(telegram_id)
         if anchor_id is None:
             logger.warning(
-                "anchor_missing_skip_update", telegram_id=telegram_id,
+                "anchor_missing_skip_update",
+                telegram_id=telegram_id,
             )
             return
         try:
@@ -117,7 +117,8 @@ class MainMessageService:
             if _NOT_MODIFIED in str(e):
                 logger.debug(
                     "anchor_not_modified",
-                    telegram_id=telegram_id, anchor_id=anchor_id,
+                    telegram_id=telegram_id,
+                    anchor_id=anchor_id,
                 )
                 # idempotent re-tap — anchor IS already in the requested colour
                 await self._session.save_active_tab(telegram_id, active_tab)

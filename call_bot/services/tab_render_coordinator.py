@@ -52,12 +52,12 @@ class SwitchResult:
 
 class TabRenderCoordinator:
     __slots__ = (
+        "_call_state",
         "_card_fetcher",
         "_list_fetcher",
         "_main_msg",
-        "_session",
         "_pot_session",
-        "_call_state",
+        "_session",
         "_settings",
     )
 
@@ -81,7 +81,10 @@ class TabRenderCoordinator:
         self._settings = settings
 
     async def switch_tab(
-        self, telegram_id: int, *, target: ActiveTab,
+        self,
+        telegram_id: int,
+        *,
+        target: ActiveTab,
     ) -> SwitchResult:
         current = await self._session.get_active_tab(telegram_id)
         if current == target:
@@ -120,7 +123,8 @@ class TabRenderCoordinator:
         return SwitchResult(already_active=False, popup_text=None)
 
     async def _render_obzvon(
-        self, telegram_id: int,
+        self,
+        telegram_id: int,
     ) -> tuple[str, InlineKeyboardMarkup]:
         current = await self._session.get_current_contact_id(telegram_id)
         if current is not None:
@@ -132,16 +136,16 @@ class TabRenderCoordinator:
         return await self._fetch_batch(telegram_id)
 
     async def _fetch_card(
-        self, telegram_id: int, contact_id: int,
+        self,
+        telegram_id: int,
+        contact_id: int,
     ) -> tuple[str, InlineKeyboardMarkup] | None:
         # `return` is not allowed inside `except*` — use a flag + None sentinel.
         from call_bot.models.card_data import CardData
 
         data: CardData | None = None
         try:
-            data = await self._card_fetcher.get_card_data(
-                telegram_id, contact_id
-            )
+            data = await self._card_fetcher.get_card_data(telegram_id, contact_id)
         except* ContactNotFoundError:
             data = None
         if data is None:
@@ -153,11 +157,13 @@ class TabRenderCoordinator:
             return None
         _lang_var.set(data.call_state.lang)
         return build_card_content(
-            data, webapp_url=self._settings.call.webapp_url,
+            data,
+            webapp_url=self._settings.call.webapp_url,
         )
 
     async def _fetch_batch(
-        self, telegram_id: int,
+        self,
+        telegram_id: int,
     ) -> tuple[str, InlineKeyboardMarkup]:
         batch = await self._session.get_batch(telegram_id)
         if not batch:
@@ -167,18 +173,22 @@ class TabRenderCoordinator:
             )
         states = await self._call_state.get_batch_states(telegram_id, batch)
         return build_batch_content(
-            batch, states,
+            batch,
+            states,
             webapp_url=self._settings.call.webapp_url,
         )
 
     async def _render_potential(
-        self, telegram_id: int,
+        self,
+        telegram_id: int,
     ) -> tuple[str, InlineKeyboardMarkup]:
         ui = await self._pot_session.get_ui_state(telegram_id)
         page = max(ui["page"], 1)
         # S2 contract: fetch_page ignores filter; filter wiring lands in S7.
         page_data = await self._list_fetcher.fetch_page(
-            telegram_id, filter_=None, page=page,
+            telegram_id,
+            filter_=None,
+            page=page,
         )
         # Tab switch always shows LIST — clear opened_contact_id.
         await self._pot_session.save_ui_state(

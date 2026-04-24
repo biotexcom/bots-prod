@@ -1,6 +1,6 @@
 """Tests for provider auto-discovery and REQUEST scope providers."""
 
-from dishka import make_async_container
+from dishka import Provider, make_async_container
 
 from call_bot.providers import get_all_providers
 from call_bot.repositories.contact_phone_repo import ContactPhoneRepository
@@ -24,7 +24,7 @@ from libs.repositories.protocols import (
 from potential.providers import get_all_providers as get_selection_providers
 
 
-def _all_providers() -> tuple:
+def _all_providers() -> tuple[Provider, ...]:
     """Phase S1b: DispositionProvider + CallTopicServiceProvider now depend on
     potential providers — include them in every container under test.
     """
