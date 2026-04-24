@@ -1,7 +1,9 @@
 """Potential pipeline feature — candidate list + cards in the Потенциальные tab.
 
-Reacts to `💎 Потенциальные` reply-keyboard taps (tab_switch_to_potential.py)
-to render the candidate list into the chat's single main message.
+S5c removed the per-feature tab-switch text handler. Tab switches arrive as
+TabSwitch CallbackData on the trainee router; the TabRenderCoordinator
+fetches a list page from this feature's services and writes it into the
+chat's single main message.
 """
 
 from __future__ import annotations

@@ -65,6 +65,9 @@ class TestGetAllProviders:
         from call_bot.providers.main_message import MainMessageServiceProvider
         from call_bot.providers.manager import ManagerProvider
         from call_bot.providers.storage import StorageProvider
+        from call_bot.providers.tab_render_coordinator import (
+            TabRenderCoordinatorProvider,
+        )
         from call_bot.providers.trainee_card import TraineeCardProvider
         from call_bot.providers.trainee_session import TraineeSessionProvider
         from call_bot.providers.unitalk import UnitalkProvider
@@ -86,6 +89,7 @@ class TestGetAllProviders:
             WebhookCardRendererProvider,
             ManagerProvider,
             StorageProvider,
+            TabRenderCoordinatorProvider,
             TraineeCardProvider,
             TraineeSessionProvider,
             UnitalkProvider,

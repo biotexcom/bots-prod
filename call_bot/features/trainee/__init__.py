@@ -8,7 +8,6 @@ handlers route between obzvon (this feature) and potential (separate feature).
 import structlog
 from aiogram import Router
 
-from call_bot.features.trainee.handlers import register_all
 from libs.middleware.feature.manager_access import ManagerAccessMiddleware
 from libs.telegram.filters import PrivateChatFilter
 from libs.templates.manager_access import ManagerAccessTemplates
@@ -41,7 +40,11 @@ def setup() -> Router:
     router.message.filter(private)
     router.callback_query.filter(private)
 
-    # Handlers: start (no content filter), batch + card (with content filter)
+    # Lazy import of handlers — avoids a circular import where TabRenderCoordinator
+    # (in services/) imports features/trainee/render_batch which would otherwise
+    # trigger handlers/__init__.py → tab_switch_callback → coordinator.
+    from call_bot.features.trainee.handlers import register_all
+
     register_all(router)
 
     return router

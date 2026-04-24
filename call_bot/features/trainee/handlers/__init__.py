@@ -1,12 +1,16 @@
 """Trainee handlers — register all sub-routers.
 
-Phase S5b order (CRITICAL — see handlers.md + PM-S5b-4):
-  1. start_router — catches /start
-  2. tab_switch_to_obzvon — catches F.text in {📞 Обзвон, 📞 Qo'ng'iroqlar}
-     BEFORE ContentFilterMiddleware can block the tap.
+Phase S5c order (CRITICAL):
+  1. start_router — catches /start (must precede ContentFilter so /start
+     is not blocked).
+  2. tab_switch_callback — inline-tab callback (TabSwitch.filter()).
+     Order is irrelevant for callback handlers (no filter conflict with
+     content-filter, which only inspects messages), but registering it
+     near the top mirrors S5b precedent.
   3. batch/card/disposition routers with ContentFilterMiddleware.
 
-Onboarding router was dropped in S5b (direct batch render on /start).
+S5c removed the F.text-based tab_switch_to_{obzvon,potential} routers —
+the inline anchor delivers a CallbackQuery instead of a chat message.
 """
 
 from aiogram import Router
@@ -17,8 +21,8 @@ from call_bot.features.trainee.handlers.disposition import (
     create_disposition_router,
 )
 from call_bot.features.trainee.handlers.start import create_start_router
-from call_bot.features.trainee.handlers.tab_switch_to_obzvon import (
-    create_tab_switch_to_obzvon_router,
+from call_bot.features.trainee.handlers.tab_switch_callback import (
+    create_tab_switch_callback_router,
 )
 from libs.middleware import ContentFilterMiddleware
 from libs.templates.content_filter import ContentFilterTemplates
@@ -26,7 +30,7 @@ from libs.templates.content_filter import ContentFilterTemplates
 
 def register_all(router: Router) -> None:
     router.include_router(create_start_router())
-    router.include_router(create_tab_switch_to_obzvon_router())
+    router.include_router(create_tab_switch_callback_router())
 
     content_mw = ContentFilterMiddleware(
         default_msg=ContentFilterTemplates.use_menu_buttons(),
