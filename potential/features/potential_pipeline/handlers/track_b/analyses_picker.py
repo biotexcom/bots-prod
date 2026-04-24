@@ -165,7 +165,7 @@ def create_analyses_picker_router() -> Router:
         await saver.save_analyses_appointment(
             contact_id=entity_id,
             telegram_id=telegram_id,
-            appointment_date=chosen,
+            appointment_date=chosen.date(),
             is_retake=is_retake,
             previous_treatment_event_id=(
                 int(prev_treatment_id) if prev_treatment_id is not None else None

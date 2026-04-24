@@ -51,6 +51,17 @@ from potential.models.track_state import AnalysisTrackState
 
 logger = structlog.get_logger(__name__)
 
+
+def _parse_iso_date(raw: str) -> date:
+    """Tolerant parser for payload date strings.
+
+    Accepts both pure date ISO ('2026-04-02') and full datetime ISO
+    ('2026-04-02T00:00:00') because earlier versions of the analyses_picker
+    handler stored aiogram_calendar's `datetime` return as `.isoformat()`
+    without coercing to date — corrupt payloads are still in production DB.
+    """
+    return date.fromisoformat(raw.split("T", 1)[0])
+
 _TRACK_B_SCHEDULED_KINDS: Final[frozenset[str]] = frozenset({"analysis", "treatment"})
 _TRACK_B_CANCEL_REASONS: Final[frozenset[str]] = frozenset(
     {ReasonCode.NO_SHOW.value, ReasonCode.NOT_TREATED.value},
@@ -110,7 +121,7 @@ def compute_track_b(
                 analysis_chain_ids = {ev.id}
                 submitted_event_id = None
                 is_retake = bool(p.get("is_retake", False))
-                appointment_date = date.fromisoformat(str(p["appointment_date"]))
+                appointment_date = _parse_iso_date(str(p["appointment_date"]))
                 extension_count = 0
                 # Reset all closed / treatment state for fresh cycle so renderer
                 # never shows stale prior-cycle data.
@@ -130,7 +141,7 @@ def compute_track_b(
             elif kind == "treatment":
                 treatment_event_id = ev.id
                 treatment_chain_ids = {ev.id}
-                treatment_end_date = date.fromisoformat(str(p["end_date"]))
+                treatment_end_date = _parse_iso_date(str(p["end_date"]))
                 treatment_description_ru = str(
                     p.get("description_ru", p.get("description", "")),
                 )
@@ -152,7 +163,7 @@ def compute_track_b(
             if prev in analysis_chain_ids and appointment_date is not None:
                 extension_count += 1
                 analysis_chain_ids.add(ev.id)
-                appointment_date = date.fromisoformat(str(p["new_appointment_date"]))
+                appointment_date = _parse_iso_date(str(p["new_appointment_date"]))
                 state = AnalysisTrackState(
                     kind=TrackStateKind.ANALYSIS_ACTIVE,
                     appointment_date=appointment_date,
@@ -165,7 +176,7 @@ def compute_track_b(
             elif prev in treatment_chain_ids and treatment_end_date is not None:
                 treatment_extension_count += 1
                 treatment_chain_ids.add(ev.id)
-                treatment_end_date = date.fromisoformat(str(p["new_end_date"]))
+                treatment_end_date = _parse_iso_date(str(p["new_end_date"]))
                 added_ru = str(
                     p.get("added_description_ru", p.get("added_description", "")),
                 )
@@ -195,7 +206,7 @@ def compute_track_b(
             if prev in analysis_chain_ids:
                 submitted_event_id = ev.id
                 analysis_chain_ids.add(ev.id)
-                submitted_at = date.fromisoformat(str(p["submitted_at"]))
+                submitted_at = _parse_iso_date(str(p["submitted_at"]))
                 state = AnalysisTrackState(
                     kind=TrackStateKind.ANALYSIS_ACTIVE,
                     appointment_date=appointment_date,

@@ -97,7 +97,7 @@ def create_coke_start_router() -> Router:
             contact_id=entity_id,
             telegram_id=telegram_id,
             previous_waiting_event_id=prev,
-            start_date=chosen,
+            start_date=chosen.date(),
         )
         card2 = await card_fetcher.fetch_card(
             contact_id=entity_id,

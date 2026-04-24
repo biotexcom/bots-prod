@@ -231,7 +231,7 @@ def create_treatment_prolong_flow_router() -> Router:
             added_description_uz=addition_uz,
             original_lang=addition_lang,
             normalized_by_llm=addition_normalized,
-            new_end_date=chosen,
+            new_end_date=chosen.date(),
         )
         card2 = await card_fetcher.fetch_card(
             contact_id=entity_id,

@@ -257,7 +257,7 @@ def create_verdict_treatment_flow_router() -> Router:
             doctor_note_uz=description_uz,
             original_lang=description_lang,
             normalized_by_llm=description_normalized,
-            treatment_end_date=chosen,
+            treatment_end_date=chosen.date(),
         )
         card2 = await card_fetcher.fetch_card(
             contact_id=entity_id,

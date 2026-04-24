@@ -138,7 +138,7 @@ def create_period_waiting_router() -> Router:
         await saver.save_waiting_period(
             contact_id=entity_id,
             telegram_id=telegram_id,
-            expected_date=chosen,
+            expected_date=chosen.date(),
         )
         card = await card_fetcher.fetch_card(
             contact_id=entity_id,

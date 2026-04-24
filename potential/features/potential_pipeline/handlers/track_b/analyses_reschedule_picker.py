@@ -91,7 +91,7 @@ def create_analyses_reschedule_router() -> Router:
             contact_id=entity_id,
             telegram_id=telegram_id,
             previous_event_id=prev,
-            new_appointment_date=chosen,
+            new_appointment_date=chosen.date(),
         )
         card2 = await card_fetcher.fetch_card(
             contact_id=entity_id,
