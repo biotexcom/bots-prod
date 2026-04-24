@@ -1,0 +1,39 @@
+"""DI provider for TabRenderCoordinator (Phase S5c)."""
+
+from __future__ import annotations
+
+from dishka import Provider, Scope, provide
+
+from call_bot.repositories.redis_call_state import RedisCallState
+from call_bot.repositories.redis_session import RedisTraineeSession
+from call_bot.services.main_message_service import MainMessageService
+from call_bot.services.protocols import CardDataFetcher
+from call_bot.services.tab_render_coordinator import TabRenderCoordinator
+from libs.config import Settings
+from potential.repositories.redis_potential_session import RedisPotentialSession
+from potential.services.protocols import ListPageFetcher
+
+
+class TabRenderCoordinatorProvider(Provider):
+    """REQUEST scope: TabRenderCoordinator with 7 deps (Facade — see S5c plan §Layered)."""
+
+    @provide(scope=Scope.REQUEST)
+    def coordinator(
+        self,
+        card_fetcher: CardDataFetcher,
+        list_fetcher: ListPageFetcher,
+        main_msg: MainMessageService,
+        session: RedisTraineeSession,
+        pot_session: RedisPotentialSession,
+        call_state: RedisCallState,
+        settings: Settings,
+    ) -> TabRenderCoordinator:
+        return TabRenderCoordinator(
+            card_fetcher=card_fetcher,
+            list_fetcher=list_fetcher,
+            main_msg=main_msg,
+            session=session,
+            pot_session=pot_session,
+            call_state=call_state,
+            settings=settings,
+        )
