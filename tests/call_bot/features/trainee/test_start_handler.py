@@ -1,4 +1,4 @@
-"""Integration tests for /start handler (Phase S5b)."""
+"""Integration tests for /start handler — happy path + batch-delete (Phase S5c)."""
 
 from __future__ import annotations
 
@@ -6,7 +6,6 @@ from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-from aiogram.exceptions import TelegramBadRequest
 from fakeredis.aioredis import FakeRedis
 
 from call_bot.errors import BatchExhaustedError
@@ -41,6 +40,7 @@ def _make_bot() -> MagicMock:
     main_msg = MagicMock(message_id=999)
     bot.send_message = AsyncMock(side_effect=[anchor_msg, main_msg])
     bot.delete_message = AsyncMock()
+    bot.delete_messages = AsyncMock()
     bot.edit_message_text = AsyncMock()
     return bot
 
@@ -79,10 +79,13 @@ async def test_start_happy_path_installs_main_message(
 
     assert await session.get_batch(tid) == [1, 2]
     assert await session.get_main_msg_id(tid) == 999
+    assert await session.get_anchor_msg_id(tid) == 888
     assert await session.get_active_tab(tid) == "obzvon"
     assert await session.get_current_contact_id(tid) is None
     batch_service.reconcile.assert_awaited_once_with(tid)
     batch_service.load_batch.assert_awaited_once()
+    # both ids tracked for next /start cleanup
+    assert await session.get_cleanup_msg_ids(tid) == [888, 999]
 
 
 async def test_start_empty_batch_renders_refresh_placeholder(
@@ -107,58 +110,6 @@ async def test_start_empty_batch_renders_refresh_placeholder(
 
     assert await session.get_active_tab(tid) == "obzvon"
     assert await session.get_main_msg_id(tid) == 999
-
-
-async def test_start_deletes_old_main_message_best_effort(
-    session: RedisTraineeSession, call_state: RedisCallState
-) -> None:
-    tid = 111
-    await session.save_main_msg_id(tid, 555)
-
-    bot = _make_bot()
-    batch_service = AsyncMock(spec=BatchFetcher)
-    batch_service.reconcile = AsyncMock(return_value=0)
-    batch_service.load_batch = AsyncMock(return_value=[_make_contact(1)])
-    main_msg = MainMessageService(session, bot)
-
-    await handle_cmd_start(
-        bot=bot,
-        telegram_id=tid,
-        trainee_session=session,
-        call_state=call_state,
-        batch_service=batch_service,
-        main_msg=main_msg,
-        settings=_make_settings(),
-    )
-
-    bot.delete_message.assert_awaited_once_with(tid, 555)
-
-
-async def test_start_suppresses_stale_delete_error(
-    session: RedisTraineeSession, call_state: RedisCallState
-) -> None:
-    tid = 111
-    await session.save_main_msg_id(tid, 555)
-    bot = _make_bot()
-    bot.delete_message.side_effect = TelegramBadRequest(
-        method=None,  # type: ignore[arg-type]
-        message="message to delete not found",
-    )
-    batch_service = AsyncMock(spec=BatchFetcher)
-    batch_service.reconcile = AsyncMock(return_value=0)
-    batch_service.load_batch = AsyncMock(return_value=[_make_contact(1)])
-    main_msg = MainMessageService(session, bot)
-
-    # Must NOT raise
-    await handle_cmd_start(
-        bot=bot,
-        telegram_id=tid,
-        trainee_session=session,
-        call_state=call_state,
-        batch_service=batch_service,
-        main_msg=main_msg,
-        settings=_make_settings(),
-    )
 
 
 async def test_start_clears_current_contact_id(
