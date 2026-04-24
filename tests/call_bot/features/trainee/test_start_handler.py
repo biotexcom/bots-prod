@@ -110,6 +110,10 @@ async def test_start_empty_batch_renders_refresh_placeholder(
 
     assert await session.get_active_tab(tid) == "obzvon"
     assert await session.get_main_msg_id(tid) == 999
+    # PM-S5c-2: install_main must track ids in cleanup_msg_ids on the empty
+    # branch too — otherwise a /start that hits BatchExhausted leaks anchor +
+    # main forever.
+    assert await session.get_cleanup_msg_ids(tid) == [888, 999]
 
 
 async def test_start_clears_current_contact_id(

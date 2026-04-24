@@ -115,6 +115,26 @@ def build_batch_keyboard(
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
+def empty_batch_content() -> tuple[str, InlineKeyboardMarkup]:
+    """Empty-batch placeholder with a 🔄 Обновить button.
+
+    Used by both /start (when load_batch raises BatchExhaustedError) and the
+    tab-switch coordinator (when the trainee taps obzvon and the saved batch
+    is empty) so the trainee always has a way to retry without a fresh /start.
+    """
+    kb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text=BatchListTemplates.btn_refresh_batch(),
+                    callback_data=TraineeAction(action="refresh_batch").pack(),
+                ),
+            ],
+        ],
+    )
+    return BatchListTemplates.batch_no_free_contacts(), kb
+
+
 def build_batch_content(
     batch: list[int],
     states: dict[int, ContactState],
@@ -123,10 +143,7 @@ def build_batch_content(
 ) -> tuple[str, InlineKeyboardMarkup]:
     """Pure: assemble (text, inline_kb) for the batch list. Reused everywhere."""
     if not batch:
-        return (
-            BatchListTemplates.batch_empty(),
-            InlineKeyboardMarkup(inline_keyboard=[]),
-        )
+        return empty_batch_content()
     text, flags = format_batch_text(batch, states)
     kb = build_batch_keyboard(
         batch, states, flags.all_processed, webapp_url=webapp_url

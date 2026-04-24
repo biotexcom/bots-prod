@@ -2,6 +2,10 @@
 
 `TelegramNetworkError` is intentionally NOT caught: transient, propagates to
 the outer fire-and-forget callback which logs via exc_info.
+
+`TelegramForbiddenError` is intentionally NOT caught either — bot was blocked
+by the user, surface to upstream so the global error path can mark the
+trainee inactive and stop further sends.
 """
 
 from __future__ import annotations
@@ -10,7 +14,6 @@ import structlog
 from aiogram import Bot
 from aiogram.exceptions import (
     TelegramBadRequest,
-    TelegramForbiddenError,
     TelegramNotFound,
 )
 from aiogram.types import InlineKeyboardMarkup
@@ -27,11 +30,12 @@ async def edit_message(
     reply_markup: InlineKeyboardMarkup | None,
     parse_mode: str | None = "HTML",
 ) -> None:
-    """Edit an existing bot message. If edit fails — log and return.
+    """Edit an existing bot message. Log+return on recoverable errors.
 
-    No fallback send. If the trainee deleted the message or blocked the bot,
-    the UI recovers on the next /start (which resets session + installs a
-    fresh main message).
+    No fallback send. If the trainee deleted the message, the UI recovers on
+    the next /start (which resets session + installs a fresh main message).
+    Bot-blocked surfaces as TelegramForbiddenError to the caller — do not
+    swallow it here, otherwise the trainee stays "active" forever.
     """
     try:
         await bot.edit_message_text(
@@ -59,13 +63,6 @@ async def edit_message(
     except TelegramNotFound as e:
         logger.warning(
             "edit_message_not_found",
-            chat_id=chat_id,
-            message_id=message_id,
-            error=str(e),
-        )
-    except TelegramForbiddenError as e:
-        logger.warning(
-            "edit_message_forbidden",
             chat_id=chat_id,
             message_id=message_id,
             error=str(e),

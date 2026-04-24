@@ -91,12 +91,13 @@ async def test_bad_request_other_logs_warning(bot: AsyncMock) -> None:
     assert mock_logger.warning.call_args.args[0] == "edit_message_bad_request"
 
 
-async def test_forbidden_logs_warning(bot: AsyncMock) -> None:
+async def test_forbidden_propagates_for_global_handler(bot: AsyncMock) -> None:
+    """PM-S5c-5: bot-blocked must surface — do NOT swallow at edit_message."""
     bot.edit_message_text.side_effect = TelegramForbiddenError(
         method=None,
         message="forbidden",  # type: ignore[arg-type]
     )
-    with patch(f"{_MODULE}.logger") as mock_logger:
+    with pytest.raises(TelegramForbiddenError):
         await edit_message(
             bot,
             chat_id=42,
@@ -104,8 +105,6 @@ async def test_forbidden_logs_warning(bot: AsyncMock) -> None:
             text="x",
             reply_markup=None,
         )
-    mock_logger.warning.assert_called_once()
-    assert mock_logger.warning.call_args.args[0] == "edit_message_forbidden"
 
 
 async def test_network_error_propagates(bot: AsyncMock) -> None:

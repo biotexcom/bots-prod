@@ -268,3 +268,29 @@ async def test_render_main_on_tab_flip_also_updates_anchor(
     bot_mock.edit_message_text.assert_awaited_once()
     bot_mock.edit_message_reply_markup.assert_awaited_once()
     session_mock.save_active_tab.assert_awaited_with(42, "potential")
+
+
+async def test_render_main_network_error_does_not_flip_anchor_or_persist_tab(
+    session_mock: AsyncMock, bot_mock: MagicMock
+) -> None:
+    """Transient network error during the main edit must NOT flip the anchor
+    nor persist active_tab — Redis must mirror what the trainee actually sees."""
+    from aiogram.exceptions import TelegramNetworkError
+
+    session_mock.get_active_tab = AsyncMock(return_value="obzvon")
+    session_mock.get_anchor_msg_id = AsyncMock(return_value=1001)
+    bot_mock.edit_message_text.side_effect = TelegramNetworkError(
+        method=MagicMock(), message="timeout",
+    )
+    svc = MainMessageService(session_mock, bot_mock)
+
+    await svc.render_main(
+        42,
+        active_tab="potential",
+        main_msg_id=4242,
+        content_text="x",
+        content_kb=None,
+    )
+
+    bot_mock.edit_message_reply_markup.assert_not_awaited()
+    session_mock.save_active_tab.assert_not_awaited()

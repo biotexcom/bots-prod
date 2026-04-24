@@ -24,20 +24,17 @@ from aiogram.exceptions import (
 )
 from aiogram.filters import CommandStart
 from aiogram.types import (
-    InlineKeyboardButton,
-    InlineKeyboardMarkup,
     Message,
     ReplyKeyboardRemove,
 )
 from dishka.integrations.aiogram import FromDishka, inject
 
 from call_bot.errors import BatchExhaustedError
-from call_bot.features.trainee.callbacks import TraineeAction
 from call_bot.features.trainee.render_batch import (
     build_batch_keyboard,
+    empty_batch_content,
     format_batch_text,
 )
-from call_bot.features.trainee.templates import BatchListTemplates
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.main_message_service import MainMessageService
@@ -50,23 +47,6 @@ logger = structlog.get_logger(__name__)
 _CLEANUP_CHUNK: Final[int] = 100
 
 
-def _empty_batch_content() -> tuple[str, InlineKeyboardMarkup]:
-    """Text + inline keyboard for the 'no free contacts' state."""
-    kb = InlineKeyboardMarkup(
-        inline_keyboard=[
-            [
-                InlineKeyboardButton(
-                    text=BatchListTemplates.btn_refresh_batch(),
-                    callback_data=TraineeAction(
-                        action="refresh_batch",
-                    ).pack(),
-                ),
-            ],
-        ],
-    )
-    return BatchListTemplates.batch_no_free_contacts(), kb
-
-
 async def _batch_delete(
     bot: Bot,
     telegram_id: int,
@@ -74,8 +54,10 @@ async def _batch_delete(
 ) -> None:
     """Chunked deletion of tracked bot messages.
 
-    PM-S5c-5: TelegramForbiddenError NOT caught — propagates to global
-    @dp.errors handler so the trainee can be marked inactive.
+    TelegramForbiddenError is NOT caught — bot-blocked surfaces to
+    TelegramErrorMiddleware (logged to the telegram error topic). A future
+    F3 follow-up may add a global `@dp.errors` handler to mark the trainee
+    inactive automatically.
     """
     for chunk in batched(ids, _CLEANUP_CHUNK, strict=False):
         try:
@@ -100,20 +82,17 @@ async def handle_cmd_start(
     settings: Settings,
 ) -> None:
     """Extracted for direct test invocation (no Dishka @inject)."""
-    # 1. Drain S5b → S5c legacy anchor field (one-shot migration). The legacy
-    # message id is processed AFTER batch-delete so the wipe-keyboard message
-    # we send below is not erased in the same /start cycle.
+    # Drain legacy anchor FIRST but act on it last — the wipe-keyboard message
+    # we send below must not be erased by the batch-delete of the same cycle.
     legacy_anchor = await trainee_session.drain_legacy_keyboard_anchor(telegram_id)
 
-    # 2. Batch-delete every tracked bot message from the PREVIOUS /start cycle.
     cleanup_ids = await trainee_session.get_cleanup_msg_ids(telegram_id)
     if cleanup_ids:
         await _batch_delete(bot, telegram_id, cleanup_ids)
     await trainee_session.clear_cleanup_msg_ids(telegram_id)
 
-    # 3. PM-S5c-3: if the trainee had S5b reply-keyboard, wipe it now (after
-    # cleanup) so the wipe message survives this /start cycle and is removed
-    # by the NEXT /start.
+    # PM-S5c-3: wipe S5b reply-keyboard AFTER cleanup so the wipe message
+    # survives this /start and is removed by the NEXT /start.
     if legacy_anchor is not None:
         try:
             await bot.delete_message(telegram_id, legacy_anchor)
@@ -131,17 +110,15 @@ async def handle_cmd_start(
         )
         await trainee_session.track_cleanup_msg_id(telegram_id, wipe.message_id)
 
-    # 4. Reconcile + reset cursor + clear current contact (S5b semantics).
     await batch_service.reconcile(telegram_id)
     await trainee_session.clear_batch(telegram_id)
     await trainee_session.save_current_contact_id(telegram_id, None)
 
-    # 5. Load batch + render either content or empty placeholder.
     last_id = await trainee_session.get_last_contact_id(telegram_id)
     try:
         contacts = await batch_service.load_batch(telegram_id, last_id)
     except BatchExhaustedError:
-        text, kb = _empty_batch_content()
+        text, kb = empty_batch_content()
         await main_msg.install_main(
             telegram_id,
             content_text=text,

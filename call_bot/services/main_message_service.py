@@ -45,9 +45,6 @@ def _tab_markup(active_tab: ActiveTab) -> InlineKeyboardMarkup:
 class MainMessageService:
     __slots__ = ("_bot", "_session")
 
-    _bot: Bot
-    _session: RedisTraineeSession
-
     def __init__(self, session: RedisTraineeSession, bot: Bot) -> None:
         self._session = session
         self._bot = bot
@@ -97,8 +94,9 @@ class MainMessageService:
     ) -> None:
         """Swap colours on the anchor inline-tab row (text unchanged).
 
-        PM-S5c-5: TelegramForbiddenError MUST propagate (not be swallowed) so
-        the global `@dp.errors` handler can mark the user inactive.
+        TelegramForbiddenError is NOT caught here — bot-blocked must surface so
+        TelegramErrorMiddleware logs it to the telegram error topic. Swallowing
+        it would leave the trainee marked active forever after they block.
         """
         anchor_id = await self._session.get_anchor_msg_id(telegram_id)
         if anchor_id is None:
@@ -138,7 +136,7 @@ class MainMessageService:
                 error=str(e),
             )
             return
-        # PM-S5c-5: TelegramForbiddenError NOT caught here — propagates.
+        # TelegramForbiddenError NOT caught — bot-blocked surfaces upstream.
         await self._session.save_active_tab(telegram_id, active_tab)
 
     async def render_main(

@@ -289,3 +289,37 @@ async def test_switch_to_obzvon_with_open_contact_renders_card(
 
     card_fetcher_mock.get_card_data.assert_awaited_once_with(TID, 555)
     main_msg_mock.render_main.assert_awaited_once()
+
+
+async def test_switch_to_obzvon_non_empty_batch_fetches_states(
+    coord: TabRenderCoordinator,
+    session_mock: AsyncMock,
+    call_state_mock: AsyncMock,
+    main_msg_mock: AsyncMock,
+) -> None:
+    """Coverage gap from PR review: non-empty batch path of _fetch_batch."""
+    session_mock.get_active_tab = AsyncMock(return_value="potential")
+    session_mock.get_current_contact_id = AsyncMock(return_value=None)
+    session_mock.get_batch = AsyncMock(return_value=[1, 2, 3])
+
+    await coord.switch_tab(TID, target="obzvon")
+
+    call_state_mock.get_batch_states.assert_awaited_once_with(TID, [1, 2, 3])
+    main_msg_mock.render_main.assert_awaited_once()
+
+
+async def test_switch_to_obzvon_first_ever_tab_proceeds_to_render(
+    coord: TabRenderCoordinator,
+    session_mock: AsyncMock,
+    main_msg_mock: AsyncMock,
+) -> None:
+    """get_active_tab returns None on a fresh session — must NOT short-circuit
+    the already-active branch (None != 'obzvon')."""
+    session_mock.get_active_tab = AsyncMock(return_value=None)
+    session_mock.get_current_contact_id = AsyncMock(return_value=None)
+    session_mock.get_batch = AsyncMock(return_value=[])
+
+    result = await coord.switch_tab(TID, target="obzvon")
+
+    assert result == SwitchResult(already_active=False, popup_text=None)
+    main_msg_mock.render_main.assert_awaited_once()

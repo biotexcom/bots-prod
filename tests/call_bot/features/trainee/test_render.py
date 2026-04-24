@@ -420,7 +420,8 @@ class TestEditMessage:
         assert mock_logger.warning.call_args.args[0] == "edit_message_bad_request"
         mock_logger.debug.assert_not_called()
 
-    async def test_forbidden_logs_warning_and_returns(self) -> None:
+    async def test_forbidden_propagates_for_global_handler(self) -> None:
+        """PM-S5c-5: bot-blocked surfaces — must NOT be swallowed."""
         bot = AsyncMock()
         bot.edit_message_text.side_effect = TelegramForbiddenError(
             method="editMessageText",
@@ -428,14 +429,11 @@ class TestEditMessage:
         )
         kb = InlineKeyboardMarkup(inline_keyboard=[])
 
-        with patch(f"{_MODULE}.logger") as mock_logger:
+        with pytest.raises(TelegramForbiddenError):
             await _edit_message(bot, 100, 999, "text", kb)
 
         bot.send_message.assert_not_awaited()
         bot.delete_message.assert_not_awaited()
-        mock_logger.warning.assert_called_once()
-        assert mock_logger.warning.call_args.args[0] == "edit_message_forbidden"
-        mock_logger.debug.assert_not_called()
 
     async def test_network_error_propagates(self) -> None:
         """TelegramNetworkError is NOT caught — propagates so outer

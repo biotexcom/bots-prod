@@ -17,14 +17,17 @@ require 7 DI deps on the handler — exceeds the project's 5-deps cap
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 import structlog
 from aiogram.types import InlineKeyboardMarkup
 
 from call_bot.errors import ContactNotFoundError
-from call_bot.features.trainee.render_batch import build_batch_content
+from call_bot.features.trainee.render_batch import (
+    build_batch_content,
+    empty_batch_content,
+)
 from call_bot.features.trainee.render_card import build_card_content
-from call_bot.features.trainee.templates import BatchListTemplates
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.main_message_service import MainMessageService
@@ -38,6 +41,9 @@ from potential.features.potential_pipeline.render.list_view import (
 )
 from potential.repositories.redis_potential_session import RedisPotentialSession
 from potential.services.protocols import ListPageFetcher
+
+if TYPE_CHECKING:
+    from call_bot.models.card_data import CardData
 
 logger = structlog.get_logger(__name__)
 
@@ -140,9 +146,8 @@ class TabRenderCoordinator:
         telegram_id: int,
         contact_id: int,
     ) -> tuple[str, InlineKeyboardMarkup] | None:
-        # `return` is not allowed inside `except*` — use a flag + None sentinel.
-        from call_bot.models.card_data import CardData
-
+        # `except*` unwraps ExceptionGroup from CardDataFetcher's TaskGroup.
+        # `return` is forbidden inside `except*` — use a sentinel and return below.
         data: CardData | None = None
         try:
             data = await self._card_fetcher.get_card_data(telegram_id, contact_id)
@@ -167,10 +172,9 @@ class TabRenderCoordinator:
     ) -> tuple[str, InlineKeyboardMarkup]:
         batch = await self._session.get_batch(telegram_id)
         if not batch:
-            return (
-                BatchListTemplates.batch_empty(),
-                InlineKeyboardMarkup(inline_keyboard=[]),
-            )
+            # Same placeholder + 🔄 Обновить button as /start uses on
+            # BatchExhaustedError — trainee always has a way to retry.
+            return empty_batch_content()
         states = await self._call_state.get_batch_states(telegram_id, batch)
         return build_batch_content(
             batch,
