@@ -40,6 +40,7 @@ _VALID_ACTIVE_TABS: Final[frozenset[str]] = frozenset({"obzvon", "potential"})
 # S5c field constants — using Final[str] makes the field-name contract explicit.
 _ANCHOR_FIELD: Final[str] = "anchor_msg_id"
 _LEGACY_ANCHOR_FIELD: Final[str] = "keyboard_anchor_msg_id"  # one-shot drain
+_LAST_START_FIELD: Final[str] = "last_start_msg_id"  # /start user-message id
 
 
 def _parse_tab(raw: str | None, telegram_id: int) -> ActiveTab | None:
@@ -176,6 +177,21 @@ class RedisTraineeSession:
     async def clear_cleanup_msg_ids(self, telegram_id: int) -> None:
         await self._redis.unlink(self._cleanup_key(telegram_id))
         logger.debug("cleanup_msg_ids_cleared", telegram_id=telegram_id)
+
+    async def save_last_start_msg_id(
+        self, telegram_id: int, msg_id: int
+    ) -> None:
+        """Track the trainee's most recent /start message id so the NEXT /start
+        can delete it from the chat (single field — overwrite, no accumulation)."""
+        await self._redis.hset(  # type: ignore[misc]
+            self._key(telegram_id), _LAST_START_FIELD, str(msg_id)
+        )
+
+    async def get_last_start_msg_id(self, telegram_id: int) -> int | None:
+        raw: str | None = await self._redis.hget(  # type: ignore[misc]
+            self._key(telegram_id), _LAST_START_FIELD
+        )
+        return int(raw) if raw is not None else None
 
     async def drain_legacy_keyboard_anchor(self, telegram_id: int) -> int | None:
         """One-shot S5b → S5c migration: read old anchor id and delete atomically."""

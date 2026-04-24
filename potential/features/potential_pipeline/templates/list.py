@@ -59,7 +59,8 @@ class ListTemplates:
     @staticmethod
     def row(*, index: int, name: str | None, state_lines: list[str]) -> str:
         display_name = name or _t(ru="без имени", uz="ismsiz")
-        head = f"{index}. {display_name}"
+        # Bold via HTML parse_mode (project default — see DefaultBotProperties).
+        head = f"{index}. <b>{display_name}</b>"
         if not state_lines:
             return head
         # First state on same row as name, rest indented.

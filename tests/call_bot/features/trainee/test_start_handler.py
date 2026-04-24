@@ -70,6 +70,7 @@ async def test_start_happy_path_installs_main_message(
     await handle_cmd_start(
         bot=bot,
         telegram_id=tid,
+        start_msg_id=10000,
         trainee_session=session,
         call_state=call_state,
         batch_service=batch_service,
@@ -101,6 +102,7 @@ async def test_start_empty_batch_renders_refresh_placeholder(
     await handle_cmd_start(
         bot=bot,
         telegram_id=tid,
+        start_msg_id=10000,
         trainee_session=session,
         call_state=call_state,
         batch_service=batch_service,
@@ -130,6 +132,7 @@ async def test_start_clears_current_contact_id(
     await handle_cmd_start(
         bot=bot,
         telegram_id=tid,
+        start_msg_id=10000,
         trainee_session=session,
         call_state=call_state,
         batch_service=batch_service,
@@ -137,6 +140,93 @@ async def test_start_clears_current_contact_id(
         settings=_make_settings(),
     )
     assert await session.get_current_contact_id(tid) is None
+
+
+async def test_start_deletes_previous_start_user_message(
+    session: RedisTraineeSession, call_state: RedisCallState
+) -> None:
+    """Trainee re-runs /start: bot deletes the previous /start user message and
+    overwrites the saved id with the current one (no accumulation)."""
+    tid = 111
+    await session.save_last_start_msg_id(tid, 555)  # previous /start
+    bot = _make_bot()
+    batch_service = AsyncMock(spec=BatchFetcher)
+    batch_service.reconcile = AsyncMock(return_value=0)
+    batch_service.load_batch = AsyncMock(return_value=[_make_contact(1)])
+    main_msg = MainMessageService(session, bot)
+
+    await handle_cmd_start(
+        bot=bot,
+        telegram_id=tid,
+        start_msg_id=666,  # current /start
+        trainee_session=session,
+        call_state=call_state,
+        batch_service=batch_service,
+        main_msg=main_msg,
+        settings=_make_settings(),
+    )
+
+    bot.delete_message.assert_any_await(tid, 555)
+    # current id overwrites previous — no accumulation possible.
+    assert await session.get_last_start_msg_id(tid) == 666
+
+
+async def test_start_first_ever_no_previous_start_to_delete(
+    session: RedisTraineeSession, call_state: RedisCallState
+) -> None:
+    """Fresh trainee: no previous /start id → no delete_message call."""
+    tid = 111
+    bot = _make_bot()
+    batch_service = AsyncMock(spec=BatchFetcher)
+    batch_service.reconcile = AsyncMock(return_value=0)
+    batch_service.load_batch = AsyncMock(return_value=[_make_contact(1)])
+    main_msg = MainMessageService(session, bot)
+
+    await handle_cmd_start(
+        bot=bot,
+        telegram_id=tid,
+        start_msg_id=666,
+        trainee_session=session,
+        call_state=call_state,
+        batch_service=batch_service,
+        main_msg=main_msg,
+        settings=_make_settings(),
+    )
+
+    bot.delete_message.assert_not_awaited()
+    assert await session.get_last_start_msg_id(tid) == 666
+
+
+async def test_start_suppresses_telegram_error_on_old_start_delete(
+    session: RedisTraineeSession, call_state: RedisCallState
+) -> None:
+    """If previous /start is older than 48h Telegram returns BadRequest;
+    handler must not crash."""
+    from aiogram.exceptions import TelegramBadRequest
+
+    tid = 111
+    await session.save_last_start_msg_id(tid, 555)
+    bot = _make_bot()
+    bot.delete_message.side_effect = TelegramBadRequest(
+        method=MagicMock(), message="message can't be deleted"
+    )
+    batch_service = AsyncMock(spec=BatchFetcher)
+    batch_service.reconcile = AsyncMock(return_value=0)
+    batch_service.load_batch = AsyncMock(return_value=[_make_contact(1)])
+    main_msg = MainMessageService(session, bot)
+
+    # Must NOT raise.
+    await handle_cmd_start(
+        bot=bot,
+        telegram_id=tid,
+        start_msg_id=666,
+        trainee_session=session,
+        call_state=call_state,
+        batch_service=batch_service,
+        main_msg=main_msg,
+        settings=_make_settings(),
+    )
+    assert await session.get_last_start_msg_id(tid) == 666
 
 
 async def test_start_preserves_last_contact_id_cursor(
@@ -154,6 +244,7 @@ async def test_start_preserves_last_contact_id_cursor(
     await handle_cmd_start(
         bot=bot,
         telegram_id=tid,
+        start_msg_id=10000,
         trainee_session=session,
         call_state=call_state,
         batch_service=batch_service,

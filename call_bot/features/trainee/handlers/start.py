@@ -75,6 +75,7 @@ async def handle_cmd_start(
     *,
     bot: Bot,
     telegram_id: int,
+    start_msg_id: int,
     trainee_session: RedisTraineeSession,
     call_state: RedisCallState,
     batch_service: BatchFetcher,
@@ -82,6 +83,23 @@ async def handle_cmd_start(
     settings: Settings,
 ) -> None:
     """Extracted for direct test invocation (no Dishka @inject)."""
+    # Delete the PREVIOUS /start user message (single id stored in Redis —
+    # overwritten each /start, so no accumulation). Then save THIS /start id
+    # for the next cycle. Bot can delete user messages in private chats
+    # within 48h (Bot API). Older messages → suppress the error.
+    prev_start = await trainee_session.get_last_start_msg_id(telegram_id)
+    if prev_start is not None:
+        try:
+            await bot.delete_message(telegram_id, prev_start)
+        except (TelegramBadRequest, TelegramNotFound) as e:
+            logger.debug(
+                "prev_start_delete_suppressed",
+                telegram_id=telegram_id,
+                msg_id=prev_start,
+                error=str(e),
+            )
+    await trainee_session.save_last_start_msg_id(telegram_id, start_msg_id)
+
     # Drain legacy anchor FIRST but act on it last — the wipe-keyboard message
     # we send below must not be erased by the batch-delete of the same cycle.
     legacy_anchor = await trainee_session.drain_legacy_keyboard_anchor(telegram_id)
@@ -171,6 +189,7 @@ def create_start_router() -> Router:
         await handle_cmd_start(
             bot=message.bot,
             telegram_id=message.from_user.id,
+            start_msg_id=message.message_id,
             trainee_session=trainee_session,
             call_state=call_state,
             batch_service=batch_service,

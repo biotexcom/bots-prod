@@ -104,6 +104,7 @@ async def _run(
     await handle_cmd_start(
         bot=bot,
         telegram_id=tid,
+        start_msg_id=10000,
         trainee_session=session,
         call_state=call_state,
         batch_service=bs,
