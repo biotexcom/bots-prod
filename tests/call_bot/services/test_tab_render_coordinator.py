@@ -1,0 +1,280 @@
+"""Tests for TabRenderCoordinator (Phase S5c)."""
+
+from __future__ import annotations
+
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+
+from call_bot.errors import ContactNotFoundError
+from call_bot.repositories.redis_call_state import RedisCallState
+from call_bot.repositories.redis_session import RedisTraineeSession
+from call_bot.services.main_message_service import MainMessageService
+from call_bot.services.protocols import CardDataFetcher
+from call_bot.services.tab_render_coordinator import (
+    SwitchResult,
+    TabRenderCoordinator,
+)
+from libs.config import CallBotConfig, Settings
+from libs.templates.main_keyboard import tab_already_active_popup
+from potential.models.list_page import ListPageData
+from potential.repositories.redis_potential_session import RedisPotentialSession
+from potential.services.protocols import ListPageFetcher
+
+TID = 42
+
+
+def _empty_list_page() -> ListPageData:
+    return ListPageData(
+        rows=(),
+        page=1,
+        total_pages=0,
+        total=0,
+        filter=None,
+        counts={},
+    )
+
+
+def _settings() -> Settings:
+    s = MagicMock(spec=Settings)
+    s.call = MagicMock(spec=CallBotConfig)
+    s.call.webapp_url = "https://example.test/webapp"
+    return s
+
+
+@pytest.fixture
+def session_mock() -> AsyncMock:
+    s = AsyncMock(spec=RedisTraineeSession)
+    s.get_active_tab = AsyncMock(return_value="obzvon")
+    s.get_main_msg_id = AsyncMock(return_value=1002)
+    s.get_current_contact_id = AsyncMock(return_value=None)
+    s.get_batch = AsyncMock(return_value=[])
+    s.save_current_contact_id = AsyncMock()
+    return s
+
+
+@pytest.fixture
+def pot_session_mock() -> AsyncMock:
+    p = AsyncMock(spec=RedisPotentialSession)
+    p.get_ui_state = AsyncMock(
+        return_value={"page": 1, "filter": None, "opened_contact_id": None}
+    )
+    p.save_ui_state = AsyncMock()
+    return p
+
+
+@pytest.fixture
+def call_state_mock() -> AsyncMock:
+    cs = AsyncMock(spec=RedisCallState)
+    cs.get_batch_states = AsyncMock(return_value={})
+    return cs
+
+
+@pytest.fixture
+def card_fetcher_mock() -> AsyncMock:
+    cf = AsyncMock(spec=CardDataFetcher)
+    return cf
+
+
+@pytest.fixture
+def list_fetcher_mock() -> AsyncMock:
+    lf = AsyncMock(spec=ListPageFetcher)
+    lf.fetch_page = AsyncMock(return_value=_empty_list_page())
+    return lf
+
+
+@pytest.fixture
+def main_msg_mock() -> AsyncMock:
+    m = AsyncMock(spec=MainMessageService)
+    return m
+
+
+@pytest.fixture
+def coord(
+    session_mock: AsyncMock,
+    pot_session_mock: AsyncMock,
+    call_state_mock: AsyncMock,
+    card_fetcher_mock: AsyncMock,
+    list_fetcher_mock: AsyncMock,
+    main_msg_mock: AsyncMock,
+) -> TabRenderCoordinator:
+    return TabRenderCoordinator(
+        card_fetcher=card_fetcher_mock,
+        list_fetcher=list_fetcher_mock,
+        main_msg=main_msg_mock,
+        session=session_mock,
+        pot_session=pot_session_mock,
+        call_state=call_state_mock,
+        settings=_settings(),
+    )
+
+
+# ---------- already-active path ----------
+
+
+async def test_switch_tab_already_active_returns_popup(
+    coord: TabRenderCoordinator, session_mock: AsyncMock,
+) -> None:
+    session_mock.get_active_tab = AsyncMock(return_value="obzvon")
+    result = await coord.switch_tab(TID, target="obzvon")
+    assert result == SwitchResult(
+        already_active=True, popup_text=tab_already_active_popup(),
+    )
+
+
+async def test_switch_tab_already_active_does_not_render(
+    coord: TabRenderCoordinator,
+    session_mock: AsyncMock,
+    main_msg_mock: AsyncMock,
+) -> None:
+    session_mock.get_active_tab = AsyncMock(return_value="obzvon")
+    await coord.switch_tab(TID, target="obzvon")
+    main_msg_mock.render_main.assert_not_awaited()
+
+
+# ---------- obzvon target ----------
+
+
+async def test_switch_to_obzvon_no_open_contact_renders_batch(
+    coord: TabRenderCoordinator,
+    session_mock: AsyncMock,
+    main_msg_mock: AsyncMock,
+) -> None:
+    session_mock.get_active_tab = AsyncMock(return_value="potential")
+    session_mock.get_current_contact_id = AsyncMock(return_value=None)
+    session_mock.get_batch = AsyncMock(return_value=[])
+
+    result = await coord.switch_tab(TID, target="obzvon")
+
+    assert result == SwitchResult(already_active=False, popup_text=None)
+    main_msg_mock.render_main.assert_awaited_once()
+    kwargs = main_msg_mock.render_main.await_args.kwargs
+    assert kwargs["active_tab"] == "obzvon"
+    assert kwargs["main_msg_id"] == 1002
+
+
+async def test_switch_to_obzvon_card_vanished_falls_back_to_batch(
+    coord: TabRenderCoordinator,
+    session_mock: AsyncMock,
+    card_fetcher_mock: AsyncMock,
+    main_msg_mock: AsyncMock,
+) -> None:
+    session_mock.get_active_tab = AsyncMock(return_value="potential")
+    session_mock.get_current_contact_id = AsyncMock(return_value=555)
+    session_mock.get_batch = AsyncMock(return_value=[])
+    # ExceptionGroup wraps ContactNotFoundError because the underlying
+    # CardDataFetcher uses an asyncio.TaskGroup internally.
+    card_fetcher_mock.get_card_data = AsyncMock(
+        side_effect=ExceptionGroup(
+            "tg", [ContactNotFoundError(contact_id=555)]
+        )
+    )
+
+    result = await coord.switch_tab(TID, target="obzvon")
+
+    assert result.already_active is False
+    session_mock.save_current_contact_id.assert_awaited_with(TID, None)
+    main_msg_mock.render_main.assert_awaited_once()
+
+
+# ---------- potential target ----------
+
+
+async def test_switch_to_potential_renders_list_and_clears_opened(
+    coord: TabRenderCoordinator,
+    session_mock: AsyncMock,
+    pot_session_mock: AsyncMock,
+    list_fetcher_mock: AsyncMock,
+    main_msg_mock: AsyncMock,
+) -> None:
+    session_mock.get_active_tab = AsyncMock(return_value="obzvon")
+    pot_session_mock.get_ui_state = AsyncMock(
+        return_value={
+            "page": 1, "filter": None, "opened_contact_id": 777,
+        }
+    )
+
+    await coord.switch_tab(TID, target="potential")
+
+    list_fetcher_mock.fetch_page.assert_awaited_once_with(
+        TID, filter_=None, page=1,
+    )
+    pot_session_mock.save_ui_state.assert_awaited_with(
+        TID, page=1, filter_key=None, opened_contact_id=None,
+    )
+
+
+async def test_switch_to_potential_keeps_session_filter_value(
+    coord: TabRenderCoordinator,
+    session_mock: AsyncMock,
+    pot_session_mock: AsyncMock,
+    list_fetcher_mock: AsyncMock,
+) -> None:
+    """S2 contract: fetch_page ignores filter (lands in S7); session filter preserved."""
+    session_mock.get_active_tab = AsyncMock(return_value="obzvon")
+    pot_session_mock.get_ui_state = AsyncMock(
+        return_value={
+            "page": 2, "filter": "OVERDUE", "opened_contact_id": None,
+        }
+    )
+
+    await coord.switch_tab(TID, target="potential")
+
+    list_fetcher_mock.fetch_page.assert_awaited_once_with(
+        TID, filter_=None, page=2,
+    )
+    # session filter value is preserved (not erased) for future S7 use
+    pot_session_mock.save_ui_state.assert_awaited_with(
+        TID, page=2, filter_key="OVERDUE", opened_contact_id=None,
+    )
+
+
+# ---------- defensive paths ----------
+
+
+async def test_switch_no_main_msg_id_returns_without_render(
+    coord: TabRenderCoordinator,
+    session_mock: AsyncMock,
+    main_msg_mock: AsyncMock,
+) -> None:
+    session_mock.get_active_tab = AsyncMock(return_value="potential")
+    session_mock.get_main_msg_id = AsyncMock(return_value=None)
+
+    result = await coord.switch_tab(TID, target="obzvon")
+
+    main_msg_mock.render_main.assert_not_awaited()
+    assert result.already_active is False
+    assert result.popup_text is None
+
+
+async def test_switch_to_obzvon_with_open_contact_renders_card(
+    coord: TabRenderCoordinator,
+    session_mock: AsyncMock,
+    card_fetcher_mock: AsyncMock,
+    main_msg_mock: AsyncMock,
+) -> None:
+    session_mock.get_active_tab = AsyncMock(return_value="potential")
+    session_mock.get_current_contact_id = AsyncMock(return_value=555)
+    card_data = MagicMock()
+    card_data.call_state = MagicMock(lang="ru")
+    card_data.contact = MagicMock(id=555, disposition=None)
+    card_data.contact.id = 555
+    card_data.phones = []
+    card_fetcher_mock.get_card_data = AsyncMock(return_value=card_data)
+
+    # Note: the fetcher returns a CardData whose render path needs a real
+    # CardData shape. We patch `build_card_content` instead to keep the
+    # test focused on the coordinator's branching logic.
+    from call_bot.services import tab_render_coordinator as trc
+
+    original = trc.build_card_content
+    trc.build_card_content = MagicMock(  # type: ignore[assignment]
+        return_value=("CARD_TEXT", MagicMock())
+    )
+    try:
+        await coord.switch_tab(TID, target="obzvon")
+    finally:
+        trc.build_card_content = original  # type: ignore[assignment]
+
+    card_fetcher_mock.get_card_data.assert_awaited_once_with(TID, 555)
+    main_msg_mock.render_main.assert_awaited_once()
