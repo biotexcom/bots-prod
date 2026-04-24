@@ -72,7 +72,10 @@ def build_calendar(lang: str) -> SimpleCalendar:
     month/weekday abbreviations are affected; our own title + cancel
     caption come from `DatePickerConfig` and are always bilingual.
     """
-    locale_name = "ru_RU" if lang == "ru" else "uz_UZ"
+    # Glibc requires the .UTF-8 suffix in setlocale(LC_TIME, ...) — bare
+    # 'ru_RU' is rejected as "unsupported locale setting" even when
+    # `locale -a` lists it. aiogram_calendar passes our string directly.
+    locale_name = "ru_RU.UTF-8" if lang == "ru" else "uz_UZ.UTF-8"
     try:
         return SimpleCalendar(locale=locale_name)
     except (_locale.Error, OSError) as e:

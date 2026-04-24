@@ -111,13 +111,14 @@ async def render_list(
 ) -> None:
     text = build_list_text(data)
     kb = build_list_keyboard(data)
+    # parse_mode defaults to "HTML" in edit_message — required for the
+    # <b>name</b> markup in ListTemplates.row.
     await edit_message(
         bot,
         chat_id=telegram_id,
         message_id=msg_id,
         text=text,
         reply_markup=kb,
-        parse_mode=None,
     )
 
 

@@ -58,9 +58,12 @@ class ListTemplates:
 
     @staticmethod
     def row(*, index: int, name: str | None, state_lines: list[str]) -> str:
+        from html import escape
+
         display_name = name or _t(ru="без имени", uz="ismsiz")
-        # Bold via HTML parse_mode (project default — see DefaultBotProperties).
-        head = f"{index}. <b>{display_name}</b>"
+        # Bold via HTML parse_mode (project default). Escape user-provided
+        # name to prevent stray '<', '>', '&' from breaking the HTML parser.
+        head = f"{index}. <b>{escape(display_name)}</b>"
         if not state_lines:
             return head
         # First state on same row as name, rest indented.
