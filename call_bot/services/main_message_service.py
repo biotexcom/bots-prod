@@ -31,8 +31,8 @@ from libs.templates.main_keyboard import ActiveTab, build_tab_row
 
 logger = structlog.get_logger(__name__)
 
-# Discreet middle-dot — Telegram requires non-empty text on sendMessage.
-_ANCHOR_TEXT: Final[str] = "·"
+# Hamburger marker — Telegram requires non-empty text on sendMessage.
+_ANCHOR_TEXT: Final[str] = "☰"
 
 # Substring used by Telegram for "edit produced no change" — routine no-op.
 _NOT_MODIFIED: Final[str] = "message is not modified"
