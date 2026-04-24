@@ -65,6 +65,45 @@ Execute each command in the exact numbered order. Wait for the previous command 
 ## 4. Pending phases
 ### call_bot
 Completed phases: see `docs/plans/` + `PROGRESS.md` + `git log --oneline`.
+#### Phase S5c: Replace reply-keyboard tabs with inline-tabs on anchor message + /start batch-delete
+**Context:** Phase S5b shipped `ReplyKeyboardMarkup` with two labels (`📞 Обзвон` / `💎 Потенциальные`) that the trainee taps to switch tabs. Dev-server test revealed it can't work in production: a tap sends a regular text message that is intercepted by `ContentFilterMiddleware` on the first sub-router (trainee `batch_router` / potential `list_router`) BEFORE aiogram reaches `tab_switch_to_*` handlers. Reordering doesn't help — the middleware applies globally to messages. Also: every tap creates a new trainee DM message ("phantom echo"), which is noise. Solution — drop reply-keyboard entirely; put **inline tab buttons on a persistent anchor message**.
+**Target UX:**
+- One persistent anchor message above the main message. On it — a single row of two inline buttons: `📞 Обзвон` and `💎 Потенциальные`.
+- Active tab — green (`style="success"`, Bot API 9.4+). Inactive — blue (`style="primary"`). No checkmarks in text.
+- Tap inactive → edit anchor row (swap colors) + edit main message to new tab content. Zero new messages in chat.
+- Tap already-active → toast popup `"Эта вкладка уже активна"` / `"Bu tab allaqachon faol"` via `callback.answer(show_alert=False)`. No edits.
+- `/start` does NOT accumulate chat history anymore. It batch-deletes every bot message sent since the last `/start` (anchor + main + any sub-card edits + onboarding leftovers) via `bot.delete_messages(chat_id, [...])` (Bot API 6.7+, max 100 per call), then re-installs fresh anchor + main.
+**Scope — delete:**
+- `libs/templates/main_keyboard.py::main_reply_keyboard` / `opposite_tab_label` and all `ReplyKeyboardMarkup` imports.
+- `call_bot/features/trainee/handlers/tab_switch_to_obzvon.py` (text handler).
+- `potential/features/potential_pipeline/handlers/tab_switch_to_potential.py` (text handler).
+- `RedisTraineeSession.{save,get}_keyboard_anchor_msg_id` (replaced by `anchor_msg_id`).
+**Scope — add / change:**
+- `libs/templates/main_keyboard.py` — keep constants `OBZVON_LABELS` / `POTENTIAL_LABELS` / `ALL_TAB_LABELS` / `ActiveTab`. Add `build_tab_row(active_tab) -> list[InlineKeyboardButton]` (two colored buttons, `callback_data=TabSwitch(to=...).pack()`) and `tab_already_active_popup() -> str` (bilingual).
+- `call_bot/features/trainee/callbacks.py` — add `TabSwitch(CallbackData, prefix="tab")` with `to: Literal["obzvon","potential"]`.
+- `call_bot/services/main_message_service.py` — replace anchor `"☰"` with inline-tab anchor. Add `update_anchor_tab(tid, active_tab)` (uses `editMessageReplyMarkup`). `install_initial_keyboard` → `install_main` (sends anchor + main, saves both ids).
+- `RedisTraineeSession` — rename `keyboard_anchor_msg_id` → `anchor_msg_id`. Add `cleanup_msg_ids: list[int]` ({track, get, clear}) for /start batch-delete. Add one-shot `drain_legacy_keyboard_anchor` to migrate existing users.
+- One new handler `tab_switch_callback.py` in trainee router (handles both `to=obzvon` and `to=potential` via `TabSwitch.filter()`). Coordinator service `TabRenderCoordinator` keeps DI ≤5: fetches list/card via existing `CardDataFetcher` / `ListPageFetcher`, calls `MainMessageService.render_main` + `update_anchor_tab`. Potential router no longer needs its own tab-switch handler.
+- `/start` in `call_bot/features/trainee/handlers/start.py` — before sending fresh anchor/main, read `cleanup_msg_ids` from Redis, `bot.delete_messages` in chunks of 100 (suppress `TelegramBadRequest`/`TelegramNotFound`/`TelegramForbiddenError`), clear the list. Track every subsequent bot-sent message id into `cleanup_msg_ids` (MainMessageService + sub-card renders).
+**Tests:**
+- `libs/templates/main_keyboard.py` property tests (colors, labels, callback_data round-trip, popup bilingual via `_lang_var`).
+- `MainMessageService.update_anchor_tab` — asserts `editMessageReplyMarkup` called, text untouched.
+- `TabRenderCoordinator` — active-tap returns popup text (no edits); inactive-tap edits both anchor + main; `ContactNotFoundError` from card fetch renders list fallback.
+- `RedisTraineeSession` — `cleanup_msg_ids` track/get/clear round-trip (fakeredis); `drain_legacy_keyboard_anchor` returns + deletes key once.
+- `/start` handler — batch-delete path when `cleanup_msg_ids` present; silent pass when empty; `TelegramBadRequest("message can't be deleted")` suppressed.
+- Scenario test: two `/start` in a row → first leaves 2 msgs, second deletes them first and installs fresh pair.
+**Validation:**
+- `git grep "main_reply_keyboard\|opposite_tab_label\|keyboard_anchor_msg_id\|tab_switch_to_obzvon\|tab_switch_to_potential"` → zero hits.
+- Live dev test: tap inactive tab → only edits, no new messages; tap active → toast appears; `/start` after 5 taps → chat shrinks to exactly 2 messages (anchor + main).
+**Update specs and rules (MANDATORY):**
+- `.claude/rules/handlers.md` §28–31 — rewrite around inline tabs; drop `tab_switch_to_*` sections; document `cleanup_msg_ids` + batch-delete in /start.
+- `.claude/rules/middleware.md` §18 — drop the "tab-switch sub-routers must register BEFORE content-filter" note (no longer relevant — callback-based).
+- `.claude/rules/templates.md` §11 — replace reply-keyboard note with inline-tab note (colored buttons + popup via `_t`).
+- `.claude/rules/project-structure.md` — remove `tab_switch_to_{obzvon,potential}.py`, add `tab_switch_callback.py` + `TabRenderCoordinator`.
+- `CLAUDE.md` "Potential pipeline package" — replace "persistent `ReplyKeyboardMarkup`" wording with "persistent inline-tab anchor message".
+- `docs/potential/architecture.md` §0 — update UX description.
+- `development-plan.md` §4 — mark S5c DONE (this section).
+**Post-work (MANDATORY):** `/lint` → `/test-quality` → `/audit` → `/pr-review-toolkit:review-pr` (6 subagents) → `/commit` → `/progress`.
 #### Phase 83: Add new SIP cause codes + retry card for FAIL/31, FAIL/41 + auto-trash for FAIL/65
 **Context:** current code treats `(FAIL, 41)` as "💔 Звонок оборвался" in `_NO_CALL_COMBOS` — no retry button. In reality the Uzbek carrier's auto-response is "номер временно не может быть вызван" (temporary, may come back). Manager Sevinch (telegram_id=8494534813) repeatedly hit this on phone +998771032392 and asked for a retry. Code needs alignment with actual carrier semantics.
 1. **Add new SIP cause codes to `_KNOWN_COMBOS`** in `call_bot/api/routes/call_end.py` — add `("FAIL", 31)` (`normal_unspecified`) and `("FAIL", 65)` (`reject_unimplemented`) seen in production. Currently trigger `unknown_call_combo` error log. Add to known combos to stop error spam.
