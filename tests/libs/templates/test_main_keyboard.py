@@ -1,9 +1,9 @@
-"""Tests for main_reply_keyboard factory (Phase S5b)."""
+"""Tests for inline-tab anchor row + already-active popup (Phase S5c)."""
 
 from __future__ import annotations
 
 import pytest
-from aiogram.types import ReplyKeyboardMarkup
+from aiogram.types import InlineKeyboardButton
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -12,8 +12,9 @@ from libs.templates.main_keyboard import (
     ALL_TAB_LABELS,
     OBZVON_LABELS,
     POTENTIAL_LABELS,
-    main_reply_keyboard,
-    opposite_tab_label,
+    TabSwitch,
+    build_tab_row,
+    tab_already_active_popup,
 )
 
 
@@ -22,46 +23,83 @@ def _reset_lang() -> None:
     _lang_var.set("ru")
 
 
-def test_obzvon_active_shows_potentialnye_button_ru() -> None:
-    kb = main_reply_keyboard("obzvon")
-    assert isinstance(kb, ReplyKeyboardMarkup)
-    assert kb.is_persistent is True
-    assert kb.resize_keyboard is True
-    assert len(kb.keyboard) == 1
-    assert len(kb.keyboard[0]) == 1
-    assert kb.keyboard[0][0].text == "💎 Потенциальные"
+# ---------- TabSwitch CallbackData ----------
 
 
-def test_potential_active_shows_obzvon_button_ru() -> None:
-    kb = main_reply_keyboard("potential")
-    assert kb.keyboard[0][0].text == "📞 Обзвон"
+@pytest.mark.parametrize("target", ["obzvon", "potential"])
+def test_tab_switch_round_trip(target: str) -> None:
+    raw = TabSwitch(to=target).pack()  # type: ignore[arg-type]
+    parsed = TabSwitch.unpack(raw)
+    assert parsed.to == target
 
 
-def test_uz_branch_obzvon() -> None:
+def test_tab_switch_under_64_bytes() -> None:
+    # Telegram callback_data limit is 64 bytes.
+    payload = TabSwitch(to="potential").pack()
+    assert len(payload.encode("utf-8")) <= 64
+
+
+# ---------- build_tab_row ----------
+
+
+def test_build_tab_row_returns_two_buttons() -> None:
+    row = build_tab_row(active_tab="obzvon")
+    assert len(row) == 2
+    assert all(isinstance(b, InlineKeyboardButton) for b in row)
+
+
+def test_build_tab_row_active_obzvon_styles() -> None:
+    row = build_tab_row(active_tab="obzvon")
+    assert row[0].style == "success"
+    assert row[1].style == "primary"
+
+
+def test_build_tab_row_active_potential_styles() -> None:
+    row = build_tab_row(active_tab="potential")
+    assert row[0].style == "primary"
+    assert row[1].style == "success"
+
+
+def test_build_tab_row_callback_data_round_trip() -> None:
+    row = build_tab_row(active_tab="obzvon")
+    assert row[0].callback_data is not None
+    assert row[1].callback_data is not None
+    assert TabSwitch.unpack(row[0].callback_data).to == "obzvon"
+    assert TabSwitch.unpack(row[1].callback_data).to == "potential"
+
+
+def test_build_tab_row_labels_match_constants_ru() -> None:
+    row = build_tab_row(active_tab="obzvon")
+    assert row[0].text == "📞 Обзвон"
+    assert row[1].text == "💎 Потенциальные"
+
+
+def test_build_tab_row_labels_match_constants_uz() -> None:
     _lang_var.set("uz")
-    kb = main_reply_keyboard("obzvon")
-    assert kb.keyboard[0][0].text == "💎 Potensial"
+    row = build_tab_row(active_tab="obzvon")
+    assert row[0].text == "📞 Qo'ng'iroqlar"
+    assert row[1].text == "💎 Potensial"
 
 
-def test_uz_branch_potential() -> None:
+def test_build_tab_row_labels_in_label_sets() -> None:
+    row = build_tab_row(active_tab="potential")
+    assert row[0].text in OBZVON_LABELS
+    assert row[1].text in POTENTIAL_LABELS
+
+
+# ---------- tab_already_active_popup ----------
+
+
+def test_tab_already_active_popup_ru_default() -> None:
+    assert tab_already_active_popup() == "Эта вкладка уже активна"
+
+
+def test_tab_already_active_popup_uz() -> None:
     _lang_var.set("uz")
-    kb = main_reply_keyboard("potential")
-    assert kb.keyboard[0][0].text == "📞 Qo'ng'iroqlar"
+    assert tab_already_active_popup() == "Bu tab allaqachon faol"
 
 
-@pytest.mark.parametrize("active_tab", ["obzvon", "potential"])
-def test_keyboard_has_exactly_one_button(active_tab: str) -> None:
-    kb = main_reply_keyboard(active_tab)  # type: ignore[arg-type]
-    assert len(kb.keyboard) == 1
-    assert len(kb.keyboard[0]) == 1
-
-
-def test_opposite_label_obzvon_is_potential_ru() -> None:
-    assert opposite_tab_label("obzvon") == "💎 Потенциальные"
-
-
-def test_opposite_label_potential_is_obzvon_ru() -> None:
-    assert opposite_tab_label("potential") == "📞 Обзвон"
+# ---------- label-set invariants (preserved from S5b) ----------
 
 
 def test_label_sets_are_frozen() -> None:
@@ -79,7 +117,6 @@ def test_label_sets_cover_both_languages() -> None:
 
 
 def test_label_sets_disjoint() -> None:
-    """Tab-switch handler registration relies on OBZVON ∩ POTENTIAL == ∅."""
     assert OBZVON_LABELS.isdisjoint(POTENTIAL_LABELS)
 
 
@@ -97,27 +134,32 @@ def test_active_tab_source_of_truth_drift_lock() -> None:
     )
 
 
-# Hypothesis property-based tests
+def test_legacy_helpers_removed() -> None:
+    """S5b's reply-keyboard helpers MUST be gone."""
+    from libs.templates import main_keyboard as mk
+    assert not hasattr(mk, "main_reply_keyboard")
+    assert not hasattr(mk, "opposite_tab_label")
+
+
+# ---------- property-based ----------
 
 
 @given(active_tab=st.sampled_from(["obzvon", "potential"]))
 @settings(max_examples=50)
-def test_keyboard_one_button_property(active_tab: str) -> None:
-    """For any valid tab, the keyboard has exactly one button."""
+def test_build_tab_row_exactly_one_success_one_primary(
+    active_tab: str,
+) -> None:
+    """For any valid tab, exactly one button is success and one is primary."""
     _lang_var.set("ru")
-    kb = main_reply_keyboard(active_tab)  # type: ignore[arg-type]
-    assert len(kb.keyboard) == 1
-    assert len(kb.keyboard[0]) == 1
+    row = build_tab_row(active_tab=active_tab)  # type: ignore[arg-type]
+    styles = [b.style for b in row]
+    assert styles.count("success") == 1
+    assert styles.count("primary") == 1
 
 
-@given(active_tab=st.sampled_from(["obzvon", "potential"]))
+@given(target=st.sampled_from(["obzvon", "potential"]))
 @settings(max_examples=50)
-def test_opposite_tab_stable_property(active_tab: str) -> None:
-    """opposite(opposite(x)) is a stable RU label pair."""
-    _lang_var.set("ru")
-    label1 = opposite_tab_label(active_tab)  # type: ignore[arg-type]
-    other: str = "potential" if active_tab == "obzvon" else "obzvon"
-    label2 = opposite_tab_label(other)  # type: ignore[arg-type]
-    # opposite of opposite returns to the original direction's label
-    assert label1 != label2
-    assert {label1, label2} <= ALL_TAB_LABELS
+def test_tab_switch_round_trip_property(target: str) -> None:
+    raw = TabSwitch(to=target).pack()  # type: ignore[arg-type]
+    assert TabSwitch.unpack(raw).to == target
+    assert len(raw.encode("utf-8")) <= 64
