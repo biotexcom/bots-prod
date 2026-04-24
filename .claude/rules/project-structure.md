@@ -103,9 +103,9 @@ call_bot/
         batch_list.py            # BatchListTemplates — batch_header, batch_empty, btn_new_batch
         contact_card.py          # ContactCardTemplates — contact_card, call results, call errors, buttons
       handlers/
-        __init__.py              # register_all(router) — start → tab_switch_to_obzvon → batch → card (S5b order)
-        start.py                 # /start → reconcile + reset + load_batch + install_initial_keyboard (MainMessageService)
-        tab_switch_to_obzvon.py  # F.text.in_(OBZVON_LABELS) → flip active_tab + render card-or-batch (S5b)
+        __init__.py              # register_all(router) — start → tab_switch_callback → batch → card (S5c order)
+        start.py                 # /start → drain_legacy + batch_delete cleanup_msg_ids + ReplyKeyboardRemove wipe + install_main (MainMessageService)
+        tab_switch_callback.py   # @router.callback_query(TabSwitch.filter()) → TabRenderCoordinator.switch_tab (S5c)
         batch.py                 # on_back, on_new_batch, on_refresh_batch — batch list callbacks
         card.py                  # on_contact, on_call, on_refresh — card callbacks + current_contact_id tracking
   templates/                      # (empty — lifecycle texts moved to libs/bot_info.py)
@@ -165,7 +165,7 @@ libs/templates/                  # Shared UI texts per middleware
   bot_description.py             # BotDescriptionTemplates — bot name + description (set from main.py)
   manager_access.py              # ManagerAccessTemplates — no_access, deactivated (for ManagerAccessMiddleware)
   content_filter.py              # ContentFilterTemplates — use_menu_buttons (soft default), send_text (per-rule reply)
-  main_keyboard.py               # main_reply_keyboard(active_tab) + ALL_TAB_LABELS / OBZVON_LABELS / POTENTIAL_LABELS (S5b)
+  main_keyboard.py               # build_tab_row(active_tab) + tab_already_active_popup() + TabSwitch CallbackData (prefix="tab") + ALL_TAB_LABELS / OBZVON_LABELS / POTENTIAL_LABELS (S5c — inline-tab anchor)
 libs/flows/                      #  # Generic FSM flow constructors
   __init__.py                    # re-exports + __all__; includes build_save_context / build_date_context / build_suggestion_context / build_calendar
   text_input_llm.py              # TextInputWithLLMFlow: FlowStepAction/FlowStepCb, SaveContext, TextInputLLMConfig, create_text_input_llm_router (4 states, FSM-only; LLM via @inject)
@@ -222,7 +222,6 @@ potential/                       # Potential pipeline — Потенциальн
       callbacks.py               # 5 narrow CallbackData classes + PeriodSub + PeriodSubAction
       states.py                  # CardSG.viewing FSM state
       handlers/
-        tab_switch_to_potential.py # F.text.in_(POTENTIAL_LABELS) → flip active_tab + render candidate list (S5b)
         list.py                  # PotListPage + PotListOpen handlers (module-level helpers + router wiring)
         card.py                  # PotCard (BACK_TO_LIST + PERIOD delegates to Track A dispatcher + 6 popup stubs) + PotFilter stub
         track_a/                 # Track A (period + coke) handlers
@@ -264,8 +263,10 @@ potential/                       # Potential pipeline — Потенциальн
         analysis_templates.py    # AnalysisMainLineTemplates (14 states) + SubAnalyses{Waiting,Result}Templates + SubTreatmentTemplates + AnalysesCancelTemplates + VerdictTreatmentTemplates + VerdictRejectedTemplates + TreatmentProlongTemplates + TreatmentCancelTemplates + RejectedBannerTemplates + 3 HintTables
 potential/services/analysis_service.py  # AnalysisService (9 methods: save_analyses_appointment, reschedule_analyses, mark_analysis_submitted, cancel_analyses_no_show, record_verdict_ok, record_verdict_treatment, record_verdict_rejected, prolong_treatment, cancel_treatment_not_treated)
 potential/providers/analysis_service.py # AnalysisServiceProvider (REQUEST: AnyOf[AnalysisService + 7 narrow ISP protocols])
-call_bot/services/main_message_service.py  # MainMessageService — main-message + keyboard-anchor coordinator (S5b)
+call_bot/services/main_message_service.py  # MainMessageService — install_main + update_anchor_tab + render_main (S5c — inline-tab anchor)
 call_bot/providers/main_message.py       # MainMessageServiceProvider (REQUEST: MainMessageService)
+call_bot/services/tab_render_coordinator.py # TabRenderCoordinator — switch_tab Facade over CardFetcher + ListPageFetcher + MainMessageService + 4 deps (S5c)
+call_bot/providers/tab_render_coordinator.py # TabRenderCoordinatorProvider (REQUEST: TabRenderCoordinator, 7 deps)
 call_bot/services/webhook_card_renderer.py # WebhookCardRenderer — active-tab+current-contact filter before render (S5b)
 call_bot/providers/webhook_card_renderer.py # WebhookCardRendererProvider (REQUEST)
 db/migrations/potential/001_init.sql     # candidate_events table + contacts.pipeline_added_at + indexes + backfill

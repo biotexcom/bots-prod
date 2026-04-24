@@ -25,12 +25,12 @@ For patterns (outer/inner, ContextVar, error handling): `~/.claude/skills/python
 
 | Surface | Access middleware | Chat filter | Content filter |
 |---|---|---|---|
-| Private DM (call_bot/trainee + potential_pipeline, S5b) | `ManagerAccessMiddleware` (role check) | `PrivateChatFilter` | `ContentFilterMiddleware` on sub-routers with message handlers |
+| Private DM (call_bot/trainee + potential_pipeline, S5c) | `ManagerAccessMiddleware` (role check) | `PrivateChatFilter` | `ContentFilterMiddleware` on sub-routers with message handlers |
 
 Rules:
 - `ManagerAccessMiddleware` — ONCE on parent router via `router.message.outer_middleware` + `router.callback_query.outer_middleware`; all sub-routers inherit.
 - Chat filter — on parent router via `router.message.filter(...)` + `router.callback_query.filter(...)`.
-- `ContentFilterMiddleware` — NOT on parent; attach ONLY to sub-routers that accept messages. The tab-switch sub-routers (`tab_switch_to_obzvon` in trainee router, `tab_switch_to_potential` in potential router) must register BEFORE any content-filter sub-router (order preserves the text tap). For FSM waiting_input / waiting_manual states, pass `rules={state.state: ContentRule(frozenset({"text"}), send_text)}`; otherwise `default_msg=use_menu_buttons` blocks all messages.
+- `ContentFilterMiddleware` — NOT on parent; attach ONLY to sub-routers that accept messages. S5c uses an inline-tab CallbackQuery (`TabSwitch.filter()`) for tab switches, so `ContentFilterMiddleware` (which only inspects messages, not callback queries) cannot block them — sub-router order is no longer a concern for tab switching. For FSM waiting_input / waiting_manual states, pass `rules={state.state: ContentRule(frozenset({"text"}), send_text)}`; otherwise `default_msg=use_menu_buttons` blocks all messages.
 - `PrivateChatFilter` lives in `libs/telegram/filters.py` (shared across features). No TopicFilter (removed in S5b — single-chat tab UX).
 - Access / filter / content-filter text templates — in `libs/templates/` per middleware (see `.claude/rules/templates.md §12`).
 

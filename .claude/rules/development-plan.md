@@ -65,7 +65,7 @@ Execute each command in the exact numbered order. Wait for the previous command 
 ## 4. Pending phases
 ### call_bot
 Completed phases: see `docs/plans/` + `PROGRESS.md` + `git log --oneline`.
-#### Phase S5c: Replace reply-keyboard tabs with inline-tabs on anchor message + /start batch-delete
+#### Phase S5c: Replace reply-keyboard tabs with inline-tabs on anchor message + /start batch-delete — DONE (2026-04-24)
 **Context:** Phase S5b shipped `ReplyKeyboardMarkup` with two labels (`📞 Обзвон` / `💎 Потенциальные`) that the trainee taps to switch tabs. Dev-server test revealed it can't work in production: a tap sends a regular text message that is intercepted by `ContentFilterMiddleware` on the first sub-router (trainee `batch_router` / potential `list_router`) BEFORE aiogram reaches `tab_switch_to_*` handlers. Reordering doesn't help — the middleware applies globally to messages. Also: every tap creates a new trainee DM message ("phantom echo"), which is noise. Solution — drop reply-keyboard entirely; put **inline tab buttons on a persistent anchor message**.
 **Target UX:**
 - One persistent anchor message above the main message. On it — a single row of two inline buttons: `📞 Обзвон` and `💎 Потенциальные`.
