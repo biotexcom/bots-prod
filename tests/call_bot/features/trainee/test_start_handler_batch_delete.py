@@ -9,6 +9,8 @@ import pytest
 from aiogram.exceptions import TelegramBadRequest, TelegramNotFound
 from aiogram.types import ReplyKeyboardRemove
 from fakeredis.aioredis import FakeRedis
+from hypothesis import HealthCheck, given, settings
+from hypothesis import strategies as st
 
 from call_bot.errors import BatchExhaustedError
 from call_bot.features.trainee.handlers.start import handle_cmd_start
@@ -293,3 +295,38 @@ async def test_drain_legacy_and_cleanup_combined(
     assert bot.send_message.await_count == 3
     # 4) final cleanup list contains exactly wipe, anchor, main
     assert await session.get_cleanup_msg_ids(tid) == [777, 888, 999]
+
+
+# ---------- property-based: chunking invariants ----------
+
+
+@given(
+    n=st.integers(min_value=1, max_value=300),
+)
+@settings(
+    max_examples=30,
+    suppress_health_check=[HealthCheck.function_scoped_fixture, HealthCheck.too_slow],
+    deadline=None,
+)
+async def test_batch_delete_chunks_at_most_100_property(
+    session: RedisTraineeSession,
+    call_state: RedisCallState,
+    n: int,
+) -> None:
+    """For ANY n in [1, 300]: each delete_messages call has ≤100 ids,
+    every tracked id appears in exactly one chunk, total chunks = ceil(n/100)."""
+    tid = 999_000 + n
+    for mid in range(1, n + 1):
+        await session.track_cleanup_msg_id(tid, mid)
+
+    bot = _make_bot_for_install_only()
+    await _run(bot=bot, tid=tid, session=session, call_state=call_state)
+
+    expected_chunks = -(-n // 100)  # ceil division
+    assert bot.delete_messages.await_count == expected_chunks
+    seen: list[int] = []
+    for call_ in bot.delete_messages.await_args_list:
+        chunk = call_.args[1]
+        assert len(chunk) <= 100
+        seen.extend(chunk)
+    assert seen == list(range(1, n + 1))
