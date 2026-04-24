@@ -1,14 +1,23 @@
-"""Tests for MainMessageService (Phase S5b)."""
+"""Tests for MainMessageService — anchor + main coordinator (Phase S5c)."""
 
 from __future__ import annotations
 
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, call
 
 import pytest
 from aiogram import Bot
+from aiogram.exceptions import (
+    TelegramBadRequest,
+    TelegramForbiddenError,
+    TelegramNotFound,
+)
+from aiogram.types import InlineKeyboardMarkup
 
 from call_bot.repositories.redis_session import RedisTraineeSession
-from call_bot.services.main_message_service import MainMessageService
+from call_bot.services.main_message_service import (
+    _ANCHOR_TEXT,
+    MainMessageService,
+)
 
 
 @pytest.fixture
@@ -17,30 +26,215 @@ def session_mock() -> AsyncMock:
     s.get_active_tab = AsyncMock(return_value="obzvon")
     s.save_active_tab = AsyncMock()
     s.save_main_msg_id = AsyncMock()
-    s.save_keyboard_anchor_msg_id = AsyncMock()
-    s.get_keyboard_anchor_msg_id = AsyncMock(return_value=None)
+    s.save_anchor_msg_id = AsyncMock()
+    s.get_anchor_msg_id = AsyncMock(return_value=None)
+    s.track_cleanup_msg_id = AsyncMock()
     return s
 
 
 @pytest.fixture
 def bot_mock() -> MagicMock:
     b = MagicMock(spec=Bot)
-    b.send_message = AsyncMock(
-        return_value=MagicMock(message_id=999),
-    )
+    b.send_message = AsyncMock()
     b.edit_message_text = AsyncMock()
+    b.edit_message_reply_markup = AsyncMock()
     b.delete_message = AsyncMock()
     return b
 
 
-async def test_render_main_when_tab_unchanged_does_not_resend_keyboard(
+def _msg(message_id: int) -> MagicMock:
+    m = MagicMock()
+    m.message_id = message_id
+    return m
+
+
+# ---------- install_main ----------
+
+
+async def test_install_main_sends_anchor_then_main(
+    session_mock: AsyncMock, bot_mock: MagicMock
+) -> None:
+    bot_mock.send_message.side_effect = [_msg(1001), _msg(1002)]
+    svc = MainMessageService(session_mock, bot_mock)
+
+    anchor_id, main_id = await svc.install_main(
+        42, content_text="HELLO", content_kb=None
+    )
+
+    assert (anchor_id, main_id) == (1001, 1002)
+    assert bot_mock.send_message.await_count == 2
+    # anchor first, with the anchor text
+    first_call = bot_mock.send_message.await_args_list[0]
+    assert first_call.kwargs["text"] == _ANCHOR_TEXT
+    # main second, with content text
+    second_call = bot_mock.send_message.await_args_list[1]
+    assert second_call.kwargs["text"] == "HELLO"
+
+
+async def test_install_main_tracks_both_ids_in_cleanup_list(
+    session_mock: AsyncMock, bot_mock: MagicMock
+) -> None:
+    bot_mock.send_message.side_effect = [_msg(1001), _msg(1002)]
+    svc = MainMessageService(session_mock, bot_mock)
+
+    await svc.install_main(42, content_text="x", content_kb=None)
+
+    assert session_mock.track_cleanup_msg_id.await_args_list == [
+        call(42, 1001),
+        call(42, 1002),
+    ]
+
+
+async def test_install_main_persists_anchor_main_active_tab(
+    session_mock: AsyncMock, bot_mock: MagicMock
+) -> None:
+    bot_mock.send_message.side_effect = [_msg(1001), _msg(1002)]
+    svc = MainMessageService(session_mock, bot_mock)
+
+    await svc.install_main(42, content_text="x", content_kb=None)
+
+    session_mock.save_anchor_msg_id.assert_awaited_once_with(42, 1001)
+    session_mock.save_main_msg_id.assert_awaited_once_with(42, 1002)
+    session_mock.save_active_tab.assert_awaited_once_with(42, "obzvon")
+
+
+async def test_install_main_uses_provided_active_tab(
+    session_mock: AsyncMock, bot_mock: MagicMock
+) -> None:
+    bot_mock.send_message.side_effect = [_msg(1001), _msg(1002)]
+    svc = MainMessageService(session_mock, bot_mock)
+
+    await svc.install_main(
+        42, active_tab="potential", content_text="x", content_kb=None
+    )
+
+    session_mock.save_active_tab.assert_awaited_once_with(42, "potential")
+
+
+async def test_install_main_anchor_uses_inline_keyboard(
+    session_mock: AsyncMock, bot_mock: MagicMock
+) -> None:
+    bot_mock.send_message.side_effect = [_msg(1001), _msg(1002)]
+    svc = MainMessageService(session_mock, bot_mock)
+
+    await svc.install_main(42, content_text="x", content_kb=None)
+
+    anchor_kwargs = bot_mock.send_message.await_args_list[0].kwargs
+    markup = anchor_kwargs["reply_markup"]
+    assert isinstance(markup, InlineKeyboardMarkup)
+    assert len(markup.inline_keyboard) == 1
+    assert len(markup.inline_keyboard[0]) == 2
+
+
+# ---------- update_anchor_tab ----------
+
+
+async def test_update_anchor_tab_calls_edit_reply_markup(
+    session_mock: AsyncMock, bot_mock: MagicMock
+) -> None:
+    session_mock.get_anchor_msg_id = AsyncMock(return_value=1001)
+    svc = MainMessageService(session_mock, bot_mock)
+
+    await svc.update_anchor_tab(42, active_tab="potential")
+
+    bot_mock.edit_message_reply_markup.assert_awaited_once()
+    kwargs = bot_mock.edit_message_reply_markup.await_args.kwargs
+    assert kwargs["chat_id"] == 42
+    assert kwargs["message_id"] == 1001
+    markup = kwargs["reply_markup"]
+    assert isinstance(markup, InlineKeyboardMarkup)
+    assert len(markup.inline_keyboard) == 1
+    assert len(markup.inline_keyboard[0]) == 2
+
+
+async def test_update_anchor_tab_persists_active_tab(
+    session_mock: AsyncMock, bot_mock: MagicMock
+) -> None:
+    session_mock.get_anchor_msg_id = AsyncMock(return_value=1001)
+    svc = MainMessageService(session_mock, bot_mock)
+
+    await svc.update_anchor_tab(42, active_tab="potential")
+
+    session_mock.save_active_tab.assert_awaited_once_with(42, "potential")
+
+
+async def test_update_anchor_tab_swallows_not_modified_and_persists_tab(
+    session_mock: AsyncMock, bot_mock: MagicMock
+) -> None:
+    session_mock.get_anchor_msg_id = AsyncMock(return_value=1001)
+    bot_mock.edit_message_reply_markup.side_effect = TelegramBadRequest(
+        method=MagicMock(), message="Bad Request: message is not modified",
+    )
+    svc = MainMessageService(session_mock, bot_mock)
+
+    await svc.update_anchor_tab(42, active_tab="obzvon")
+    # idempotent re-tap — active_tab still persisted
+    session_mock.save_active_tab.assert_awaited_once_with(42, "obzvon")
+
+
+async def test_update_anchor_tab_other_bad_request_does_not_persist_tab(
+    session_mock: AsyncMock, bot_mock: MagicMock
+) -> None:
+    session_mock.get_anchor_msg_id = AsyncMock(return_value=1001)
+    bot_mock.edit_message_reply_markup.side_effect = TelegramBadRequest(
+        method=MagicMock(), message="BUTTON_DATA_INVALID",
+    )
+    svc = MainMessageService(session_mock, bot_mock)
+
+    await svc.update_anchor_tab(42, active_tab="potential")
+    session_mock.save_active_tab.assert_not_awaited()
+
+
+async def test_update_anchor_tab_not_found_does_not_persist_tab(
+    session_mock: AsyncMock, bot_mock: MagicMock
+) -> None:
+    session_mock.get_anchor_msg_id = AsyncMock(return_value=1001)
+    bot_mock.edit_message_reply_markup.side_effect = TelegramNotFound(
+        method=MagicMock(), message="not found",
+    )
+    svc = MainMessageService(session_mock, bot_mock)
+
+    await svc.update_anchor_tab(42, active_tab="potential")
+    session_mock.save_active_tab.assert_not_awaited()
+
+
+async def test_update_anchor_tab_propagates_forbidden_error(
+    session_mock: AsyncMock, bot_mock: MagicMock
+) -> None:
+    """PM-S5c-5: TelegramForbiddenError MUST propagate (not be swallowed)."""
+    session_mock.get_anchor_msg_id = AsyncMock(return_value=1001)
+    bot_mock.edit_message_reply_markup.side_effect = TelegramForbiddenError(
+        method=MagicMock(), message="bot was blocked by the user",
+    )
+    svc = MainMessageService(session_mock, bot_mock)
+
+    with pytest.raises(TelegramForbiddenError):
+        await svc.update_anchor_tab(42, active_tab="potential")
+
+
+async def test_update_anchor_tab_no_anchor_id_logs_and_returns(
+    session_mock: AsyncMock, bot_mock: MagicMock
+) -> None:
+    session_mock.get_anchor_msg_id = AsyncMock(return_value=None)
+    svc = MainMessageService(session_mock, bot_mock)
+
+    await svc.update_anchor_tab(42, active_tab="potential")
+
+    bot_mock.edit_message_reply_markup.assert_not_awaited()
+    session_mock.save_active_tab.assert_not_awaited()
+
+
+# ---------- render_main ----------
+
+
+async def test_render_main_when_tab_unchanged_only_edits_main(
     session_mock: AsyncMock, bot_mock: MagicMock
 ) -> None:
     session_mock.get_active_tab = AsyncMock(return_value="obzvon")
     svc = MainMessageService(session_mock, bot_mock)
 
     await svc.render_main(
-        123,
+        42,
         active_tab="obzvon",
         main_msg_id=4242,
         content_text="x",
@@ -48,18 +242,19 @@ async def test_render_main_when_tab_unchanged_does_not_resend_keyboard(
     )
 
     bot_mock.edit_message_text.assert_awaited_once()
-    bot_mock.send_message.assert_not_awaited()
+    bot_mock.edit_message_reply_markup.assert_not_awaited()
     session_mock.save_active_tab.assert_not_awaited()
 
 
-async def test_render_main_when_tab_changed_resends_anchor(
+async def test_render_main_on_tab_flip_also_updates_anchor(
     session_mock: AsyncMock, bot_mock: MagicMock
 ) -> None:
     session_mock.get_active_tab = AsyncMock(return_value="obzvon")
+    session_mock.get_anchor_msg_id = AsyncMock(return_value=1001)
     svc = MainMessageService(session_mock, bot_mock)
 
     await svc.render_main(
-        123,
+        42,
         active_tab="potential",
         main_msg_id=4242,
         content_text="x",
@@ -67,85 +262,5 @@ async def test_render_main_when_tab_changed_resends_anchor(
     )
 
     bot_mock.edit_message_text.assert_awaited_once()
-    bot_mock.send_message.assert_awaited_once()
-    session_mock.save_active_tab.assert_awaited_once_with(123, "potential")
-    session_mock.save_keyboard_anchor_msg_id.assert_awaited_once_with(123, 999)
-
-
-async def test_render_main_tab_change_deletes_previous_anchor(
-    session_mock: AsyncMock, bot_mock: MagicMock
-) -> None:
-    session_mock.get_active_tab = AsyncMock(return_value="obzvon")
-    session_mock.get_keyboard_anchor_msg_id = AsyncMock(return_value=555)
-    svc = MainMessageService(session_mock, bot_mock)
-
-    await svc.render_main(
-        123,
-        active_tab="potential",
-        main_msg_id=4242,
-        content_text="x",
-        content_kb=None,
-    )
-
-    bot_mock.delete_message.assert_awaited_once_with(123, 555)
-
-
-async def test_install_initial_keyboard_sends_anchor_then_main(
-    session_mock: AsyncMock, bot_mock: MagicMock
-) -> None:
-    session_mock.get_active_tab = AsyncMock(return_value=None)
-    bot_mock.send_message.side_effect = [
-        MagicMock(message_id=888),  # anchor
-        MagicMock(message_id=999),  # main
-    ]
-    svc = MainMessageService(session_mock, bot_mock)
-
-    msg_id = await svc.install_initial_keyboard(
-        123, content_text="hello", content_kb=None
-    )
-
-    assert msg_id == 999
-    assert bot_mock.send_message.await_count == 2
-    session_mock.save_main_msg_id.assert_awaited_once_with(123, 999)
-    session_mock.save_active_tab.assert_awaited_once_with(123, "obzvon")
-    session_mock.save_keyboard_anchor_msg_id.assert_awaited_once_with(123, 888)
-
-
-async def test_render_main_saves_new_active_tab(
-    session_mock: AsyncMock, bot_mock: MagicMock
-) -> None:
-    session_mock.get_active_tab = AsyncMock(return_value=None)
-    svc = MainMessageService(session_mock, bot_mock)
-
-    await svc.render_main(
-        123,
-        active_tab="potential",
-        main_msg_id=1,
-        content_text="x",
-        content_kb=None,
-    )
-
-    session_mock.save_active_tab.assert_awaited_once_with(123, "potential")
-
-
-async def test_anchor_delete_suppresses_telegram_badrequest(
-    session_mock: AsyncMock, bot_mock: MagicMock
-) -> None:
-    from aiogram.exceptions import TelegramBadRequest
-
-    session_mock.get_active_tab = AsyncMock(return_value="obzvon")
-    session_mock.get_keyboard_anchor_msg_id = AsyncMock(return_value=555)
-    bot_mock.delete_message.side_effect = TelegramBadRequest(
-        method=MagicMock(), message="message to delete not found"
-    )
-    svc = MainMessageService(session_mock, bot_mock)
-
-    await svc.render_main(
-        123,
-        active_tab="potential",
-        main_msg_id=1,
-        content_text="x",
-        content_kb=None,
-    )
-    # Did not raise. New anchor still saved.
-    session_mock.save_keyboard_anchor_msg_id.assert_awaited()
+    bot_mock.edit_message_reply_markup.assert_awaited_once()
+    session_mock.save_active_tab.assert_awaited_with(42, "potential")

@@ -1,12 +1,15 @@
-"""Main-message + persistent reply-keyboard coordinator.
+"""Anchor message + main message coordinator (Phase S5c).
 
 Telegram constraint: a message can attach EITHER `InlineKeyboardMarkup` OR
-`ReplyKeyboardMarkup`, never both. `editMessageReplyMarkup` cannot set a
-ReplyKeyboard (it's a chat-level, send-time-only attachment). Hence:
-- Main message carries `InlineKeyboardMarkup` (batch/card/list buttons);
-  the service edits it via `edit_message_text`.
-- Keyboard anchor is a separate message carrying `ReplyKeyboardMarkup`;
-  a new anchor is sent on every tab flip and the previous anchor is deleted.
+`ReplyKeyboardMarkup`, never both. This service uses an `InlineKeyboardMarkup`
+on a dedicated 'anchor' message above the main message, so the trainee can
+flip tabs without sending a chat message.
+
+`install_main` sends both anchor + main on /start, persists their ids,
+and tracks them in the cleanup list for the next /start batch-delete.
+`update_anchor_tab` swaps the inline-tab colours via `editMessageReplyMarkup`.
+`render_main` edits the main message text and, on tab flip, also flips the
+anchor colours.
 """
 
 from __future__ import annotations
@@ -17,7 +20,6 @@ import structlog
 from aiogram import Bot
 from aiogram.exceptions import (
     TelegramBadRequest,
-    TelegramForbiddenError,
     TelegramNetworkError,
     TelegramNotFound,
 )
@@ -25,19 +27,21 @@ from aiogram.types import InlineKeyboardMarkup
 
 from call_bot.repositories.redis_session import RedisTraineeSession
 from libs.telegram.edit_message import edit_message
-from libs.templates.main_keyboard import ActiveTab, main_reply_keyboard
+from libs.templates.main_keyboard import ActiveTab, build_tab_row
 
 logger = structlog.get_logger(__name__)
 
-_ANCHOR_TEXT: Final[str] = "☰"
+# Discreet middle-dot — Telegram requires non-empty text on sendMessage.
+_ANCHOR_TEXT: Final[str] = "·"
 
-# Narrow "message already gone" exceptions — shared between delete_message
-# call sites so we suppress the same set everywhere.
-_MESSAGE_GONE_EXCEPTIONS: Final[tuple[type[Exception], ...]] = (
-    TelegramBadRequest,
-    TelegramNotFound,
-    TelegramForbiddenError,
-)
+# Substring used by Telegram for "edit produced no change" — routine no-op.
+_NOT_MODIFIED: Final[str] = "message is not modified"
+
+
+def _tab_markup(active_tab: ActiveTab) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[build_tab_row(active_tab=active_tab)]
+    )
 
 
 class MainMessageService:
@@ -50,31 +54,91 @@ class MainMessageService:
         self._session = session
         self._bot = bot
 
-    async def _install_anchor(
-        self, telegram_id: int, active_tab: ActiveTab
-    ) -> None:
-        """Send anchor carrying the new reply-keyboard; delete previous anchor."""
-        new_anchor = await self._bot.send_message(
+    async def install_main(
+        self,
+        telegram_id: int,
+        *,
+        active_tab: ActiveTab = "obzvon",
+        content_text: str,
+        content_kb: InlineKeyboardMarkup | None,
+    ) -> tuple[int, int]:
+        """Send anchor + main, persist ids, track for /start cleanup.
+
+        Returns ``(anchor_msg_id, main_msg_id)``.
+        """
+        anchor = await self._bot.send_message(
             chat_id=telegram_id,
             text=_ANCHOR_TEXT,
-            reply_markup=main_reply_keyboard(active_tab),
+            reply_markup=_tab_markup(active_tab),
         )
-        prev_anchor = await self._session.get_keyboard_anchor_msg_id(telegram_id)
-        # Save new id BEFORE deleting old — if delete fails we still track the
-        # live anchor (prevents orphan accumulation if the save step ever races).
-        await self._session.save_keyboard_anchor_msg_id(
-            telegram_id, new_anchor.message_id
+        await self._session.save_anchor_msg_id(telegram_id, anchor.message_id)
+        await self._session.track_cleanup_msg_id(
+            telegram_id, anchor.message_id
         )
-        if prev_anchor is not None:
-            try:
-                await self._bot.delete_message(telegram_id, prev_anchor)
-            except _MESSAGE_GONE_EXCEPTIONS as e:
+
+        main = await self._bot.send_message(
+            chat_id=telegram_id,
+            text=content_text,
+            reply_markup=content_kb,
+        )
+        await self._session.save_main_msg_id(telegram_id, main.message_id)
+        await self._session.track_cleanup_msg_id(telegram_id, main.message_id)
+        await self._session.save_active_tab(telegram_id, active_tab)
+        logger.info(
+            "main_installed",
+            telegram_id=telegram_id,
+            anchor_msg_id=anchor.message_id,
+            main_msg_id=main.message_id,
+            active_tab=active_tab,
+        )
+        return anchor.message_id, main.message_id
+
+    async def update_anchor_tab(
+        self, telegram_id: int, *, active_tab: ActiveTab,
+    ) -> None:
+        """Swap colours on the anchor inline-tab row (text unchanged).
+
+        PM-S5c-5: TelegramForbiddenError MUST propagate (not be swallowed) so
+        the global `@dp.errors` handler can mark the user inactive.
+        """
+        anchor_id = await self._session.get_anchor_msg_id(telegram_id)
+        if anchor_id is None:
+            logger.warning(
+                "anchor_missing_skip_update", telegram_id=telegram_id,
+            )
+            return
+        try:
+            await self._bot.edit_message_reply_markup(
+                chat_id=telegram_id,
+                message_id=anchor_id,
+                reply_markup=_tab_markup(active_tab),
+            )
+        except TelegramBadRequest as e:
+            if _NOT_MODIFIED in str(e):
                 logger.debug(
-                    "anchor_delete_suppressed",
-                    telegram_id=telegram_id,
-                    msg_id=prev_anchor,
-                    error=str(e),
+                    "anchor_not_modified",
+                    telegram_id=telegram_id, anchor_id=anchor_id,
                 )
+                # idempotent re-tap — anchor IS already in the requested colour
+                await self._session.save_active_tab(telegram_id, active_tab)
+                return
+            logger.warning(
+                "anchor_update_bad_request",
+                telegram_id=telegram_id,
+                anchor_id=anchor_id,
+                error=str(e),
+            )
+            return
+        except TelegramNotFound as e:
+            logger.warning(
+                "anchor_update_not_found",
+                telegram_id=telegram_id,
+                anchor_id=anchor_id,
+                error=str(e),
+            )
+            return
+        # PM-S5c-5: TelegramForbiddenError NOT caught here — propagates.
+        await self._session.save_active_tab(telegram_id, active_tab)
 
     async def render_main(
         self,
@@ -85,13 +149,12 @@ class MainMessageService:
         content_text: str,
         content_kb: InlineKeyboardMarkup | None,
     ) -> None:
-        """Edit the main message and, on tab flip, re-install the anchor.
+        """Edit the main message and, on tab flip, also flip anchor colours.
 
-        Reads `prev_tab` BEFORE the edit so that an edit failure does not
-        leave Redis claiming a tab that is not visible to the user.
+        Reads `prev_tab` BEFORE the edit so an edit failure doesn't leave
+        Redis claiming a tab the user can't see.
         """
         prev_tab = await self._session.get_active_tab(telegram_id)
-
         try:
             await edit_message(
                 self._bot,
@@ -107,38 +170,13 @@ class MainMessageService:
                 main_msg_id=main_msg_id,
             )
             return
-
         if prev_tab == active_tab:
             return
-
-        await self._install_anchor(telegram_id, active_tab)
-        await self._session.save_active_tab(telegram_id, active_tab)
+        # Tab flipped — also update the anchor (and persist active_tab inside).
+        await self.update_anchor_tab(telegram_id, active_tab=active_tab)
         logger.info(
             "active_tab_flipped",
             telegram_id=telegram_id,
             from_tab=prev_tab,
             to_tab=active_tab,
         )
-
-    async def install_initial_keyboard(
-        self,
-        telegram_id: int,
-        *,
-        content_text: str,
-        content_kb: InlineKeyboardMarkup | None,
-    ) -> int:
-        """First-/start: anchor + main message, save ids, active_tab=obzvon."""
-        await self._install_anchor(telegram_id, "obzvon")
-        main_msg = await self._bot.send_message(
-            chat_id=telegram_id,
-            text=content_text,
-            reply_markup=content_kb,
-        )
-        await self._session.save_main_msg_id(telegram_id, main_msg.message_id)
-        await self._session.save_active_tab(telegram_id, "obzvon")
-        logger.info(
-            "main_message_installed",
-            telegram_id=telegram_id,
-            main_msg_id=main_msg.message_id,
-        )
-        return main_msg.message_id
