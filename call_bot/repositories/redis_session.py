@@ -9,8 +9,11 @@ Fields:
 - main_msg_id — int, id of THE main message the bot keeps editing
 - current_contact_id — int, contact id the trainee currently has open in obzvon
     (None = batch list is shown instead of a card)
-- keyboard_anchor_msg_id — int, id of the last ReplyKeyboard-carrying message,
-    so the next tab-switch can delete it.
+- anchor_msg_id — int, id of the inline-tab anchor message above main_msg (S5c)
+
+Companion key `call:session:{telegram_id}:cleanup` (LIST):
+- cleanup_msg_ids — append-only list of every bot-sent message id, drained
+    and batch-deleted on each /start (S5c).
 
 Invariants (S5b):
 - `current_contact_id is None` iff the main message shows the batch list.
@@ -34,6 +37,10 @@ _KEY_PREFIX: Final[str] = "call:session"
 # Locked against ActiveTab Literal by test_active_tab_source_of_truth_drift_lock.
 _VALID_ACTIVE_TABS: Final[frozenset[str]] = frozenset({"obzvon", "potential"})
 
+# S5c field constants — using Final[str] makes the field-name contract explicit.
+_ANCHOR_FIELD: Final[str] = "anchor_msg_id"
+_LEGACY_ANCHOR_FIELD: Final[str] = "keyboard_anchor_msg_id"  # one-shot drain
+
 
 def _parse_tab(raw: str | None, telegram_id: int) -> ActiveTab | None:
     """Validate Redis-stored tab value; warn + return None on corruption."""
@@ -55,6 +62,9 @@ class RedisTraineeSession:
 
     def _key(self, telegram_id: int) -> str:
         return f"{_KEY_PREFIX}:{telegram_id}"
+
+    def _cleanup_key(self, telegram_id: int) -> str:
+        return f"{_KEY_PREFIX}:{telegram_id}:cleanup"
 
     async def save_batch(
         self,
@@ -141,19 +151,49 @@ class RedisTraineeSession:
         )  # type: ignore[misc]
         return int(raw) if raw is not None else None
 
-    async def save_keyboard_anchor_msg_id(
+    async def save_anchor_msg_id(
         self, telegram_id: int, msg_id: int
     ) -> None:
-        """Track the last keyboard-anchor msg so next tab-switch can delete it."""
+        """Track the inline-tab anchor message id (S5c)."""
         await self._redis.hset(  # type: ignore[misc]
-            self._key(telegram_id), "keyboard_anchor_msg_id", str(msg_id)
+            self._key(telegram_id), _ANCHOR_FIELD, str(msg_id)
         )
-        logger.debug("keyboard_anchor_saved", telegram_id=telegram_id, msg_id=msg_id)
+        logger.debug("anchor_msg_id_saved", telegram_id=telegram_id, msg_id=msg_id)
 
-    async def get_keyboard_anchor_msg_id(self, telegram_id: int) -> int | None:
+    async def get_anchor_msg_id(self, telegram_id: int) -> int | None:
         raw: str | None = await self._redis.hget(
-            self._key(telegram_id), "keyboard_anchor_msg_id"
+            self._key(telegram_id), _ANCHOR_FIELD
         )  # type: ignore[misc]
+        return int(raw) if raw is not None else None
+
+    async def track_cleanup_msg_id(
+        self, telegram_id: int, msg_id: int
+    ) -> None:
+        """Append a bot-sent message id for /start batch-delete (S5c)."""
+        await self._redis.rpush(self._cleanup_key(telegram_id), msg_id)  # type: ignore[misc]
+        logger.debug(
+            "cleanup_msg_id_tracked", telegram_id=telegram_id, msg_id=msg_id,
+        )
+
+    async def get_cleanup_msg_ids(self, telegram_id: int) -> list[int]:
+        raw: list[str] = await self._redis.lrange(  # type: ignore[misc]
+            self._cleanup_key(telegram_id), 0, -1,
+        )
+        return [int(v) for v in raw]
+
+    async def clear_cleanup_msg_ids(self, telegram_id: int) -> None:
+        await self._redis.unlink(self._cleanup_key(telegram_id))
+        logger.debug("cleanup_msg_ids_cleared", telegram_id=telegram_id)
+
+    async def drain_legacy_keyboard_anchor(
+        self, telegram_id: int
+    ) -> int | None:
+        """One-shot S5b → S5c migration: read the old anchor id and delete atomically."""
+        key = self._key(telegram_id)
+        async with self._redis.pipeline(transaction=True) as pipe:
+            pipe.hget(key, _LEGACY_ANCHOR_FIELD)
+            pipe.hdel(key, _LEGACY_ANCHOR_FIELD)
+            raw, _deleted = await pipe.execute()
         return int(raw) if raw is not None else None
 
     async def get_active_tab_and_current_contact(

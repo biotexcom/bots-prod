@@ -184,15 +184,82 @@ class TestCurrentContactId:
         assert await session.get_current_contact_id(TELEGRAM_ID) is None
 
 
-class TestKeyboardAnchor:
+class TestAnchorMsgId:
     async def test_save_and_get(self, session: RedisTraineeSession) -> None:
-        await session.save_keyboard_anchor_msg_id(TELEGRAM_ID, 777)
-        assert await session.get_keyboard_anchor_msg_id(TELEGRAM_ID) == 777
+        await session.save_anchor_msg_id(TELEGRAM_ID, 12345)
+        assert await session.get_anchor_msg_id(TELEGRAM_ID) == 12345
 
     async def test_missing_returns_none(
         self, session: RedisTraineeSession,
     ) -> None:
-        assert await session.get_keyboard_anchor_msg_id(TELEGRAM_ID) is None
+        assert await session.get_anchor_msg_id(TELEGRAM_ID) is None
+
+
+class TestCleanupMsgIds:
+    async def test_track_and_get_preserves_order(
+        self, session: RedisTraineeSession,
+    ) -> None:
+        await session.track_cleanup_msg_id(TELEGRAM_ID, 100)
+        await session.track_cleanup_msg_id(TELEGRAM_ID, 200)
+        await session.track_cleanup_msg_id(TELEGRAM_ID, 300)
+        assert await session.get_cleanup_msg_ids(TELEGRAM_ID) == [100, 200, 300]
+
+    async def test_get_returns_empty_when_unset(
+        self, session: RedisTraineeSession,
+    ) -> None:
+        assert await session.get_cleanup_msg_ids(TELEGRAM_ID) == []
+
+    async def test_clear_removes_all(self, session: RedisTraineeSession) -> None:
+        await session.track_cleanup_msg_id(TELEGRAM_ID, 100)
+        await session.track_cleanup_msg_id(TELEGRAM_ID, 200)
+        await session.clear_cleanup_msg_ids(TELEGRAM_ID)
+        assert await session.get_cleanup_msg_ids(TELEGRAM_ID) == []
+
+    async def test_different_users_isolated(
+        self, session: RedisTraineeSession,
+    ) -> None:
+        await session.track_cleanup_msg_id(111, 1)
+        await session.track_cleanup_msg_id(222, 2)
+        assert await session.get_cleanup_msg_ids(111) == [1]
+        assert await session.get_cleanup_msg_ids(222) == [2]
+
+
+class TestDrainLegacyKeyboardAnchor:
+    async def test_returns_value_and_deletes_field(
+        self, session: RedisTraineeSession, redis: FakeRedis,
+    ) -> None:
+        await redis.hset(  # type: ignore[misc]
+            f"call:session:{TELEGRAM_ID}", "keyboard_anchor_msg_id", "999",
+        )
+        first = await session.drain_legacy_keyboard_anchor(TELEGRAM_ID)
+        second = await session.drain_legacy_keyboard_anchor(TELEGRAM_ID)
+        assert first == 999
+        assert second is None
+
+    async def test_noop_when_field_absent(
+        self, session: RedisTraineeSession,
+    ) -> None:
+        assert await session.drain_legacy_keyboard_anchor(TELEGRAM_ID) is None
+
+    async def test_uses_atomic_pipeline(
+        self,
+        session: RedisTraineeSession,
+        redis: FakeRedis,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        await redis.hset(  # type: ignore[misc]
+            f"call:session:{TELEGRAM_ID}", "keyboard_anchor_msg_id", "888",
+        )
+        seen: dict[str, bool] = {"transaction": False}
+        orig_pipeline = redis.pipeline
+
+        def spy(*args: object, **kwargs: object) -> object:
+            seen["transaction"] = bool(kwargs.get("transaction", False))
+            return orig_pipeline(*args, **kwargs)  # type: ignore[arg-type]
+
+        monkeypatch.setattr(redis, "pipeline", spy)
+        await session.drain_legacy_keyboard_anchor(TELEGRAM_ID)
+        assert seen["transaction"] is True
 
 
 class TestGetActiveTabAndCurrentContactBatched:
