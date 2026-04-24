@@ -476,443 +476,85 @@ Known pre-existing flake (`test_contact_potential_reader.py::TestGetPage::*` —
 - **Quality assessment (manual)**: ≥70% production-ready on both languages. Known errors observed: medical idiom drift (`давление высокое` → `Boshingiz baland` = «голова высокая» вместо `Qon bosimi baland`), 3rd→2nd person shift on some uz passive forms, minor number drift (`через неделю` → `Olti kun` = 6 days). All match the Tandfonline 2025 peer-reviewed finding (§14.1) that ALL top LLMs make systematic morphological errors on Uzbek — not fixed by switching provider. Confirm-step UI (✏️ Исправить) exists for exactly this.
 - **Gate decision**: ≥70% OK + latency in spec → Flash-Lite approved for prod rollout.
 
-## Phase S2: Main Card Режим 1 + List + Pagination (2026-04-21)
-**Date:** 2026-04-21
-**Goal:** Trainees see the real list of their pipeline candidates (10 rows per page, 5-button pagination) and can open each candidate's main card Режим 1 (Normal). Tracks display as "empty" stubs (S4-S6 add real logic). `compute_finality` + `compute_card_mode` are fully implemented; Режимы 3/4/5 render a banner + minimal keyboards.
-**Plan:** `docs/plans/2026-04-21-phase-s2-main-card-list.md` (14 tasks, post-work included)
-### Created files (potential)
+## Phase S5c: Inline-tab anchor + /start batch-delete (2026-04-24)
+**Date:** 2026-04-24
+**Goal:** Replace S5b's `ReplyKeyboardMarkup` (intercepted by `ContentFilterMiddleware` before `tab_switch_to_*` handlers; also emitted "phantom echo" DMs on every tap) with an **inline-tab anchor message** carrying two coloured `InlineKeyboardButton`s. Convert `/start` from "send + accumulate" to "batch-delete previously-tracked bot messages, then install fresh anchor + main" — a trainee chat never grows beyond `anchor + main + sub-cards-since-last-/start`.
+**Plan:** `docs/plans/2026-04-24-phase-s5c-inline-tabs-batch-delete.md` (12 tasks + 6 PM-S5c pre-mortem items + 18-skill review ledger).
+
+### Created files
 | File | Purpose |
 |------|---------|
-| `potential/services/track_state/__init__.py` | Re-exports compute_track_a/b/c + compute_finality + compute_card_mode + FinalState |
-| `potential/services/track_state/period.py` | `compute_track_a(events, *, now)` — EMPTY stub (S4 extends) |
-| `potential/services/track_state/analysis.py` | `compute_track_b(events, *, now)` — EMPTY stub (S5 extends) |
-| `potential/services/track_state/other.py` | `compute_track_c(events, *, now)` — EMPTY stub (S6 extends) |
-| `potential/services/track_state/finality.py` | `FinalState` frozen dc + `compute_finality(events) -> FinalState | None` (full — S2 final) |
-| `potential/services/track_state/card_mode.py` | `compute_card_mode(events, tracks, final) -> CardMode` (full — S2 final) |
-| `potential/services/list_service.py` | `ListPageService.fetch_page` — 3-parallel `TaskGroup` (page rows + counts + count_active), then batch events fetch |
-| `potential/services/card_service.py` | `TraineeCardService.fetch_card` — 3-parallel `TaskGroup` (contact + phones + events), then state compute |
-| `potential/services/protocols.py` | `ListPageFetcher`, `CardFetcher` service Protocols |
-| `potential/providers/list_service.py` | `ListServiceProvider` (REQUEST) |
-| `potential/providers/card_service.py` | `CardServiceProvider` (REQUEST) |
-| `potential/models/card_data.py` | `PotentialCardData` frozen dc (contact + phones + events + 3 tracks + final + mode) |
-| `potential/common/popup.py` | `popup_if(callback_answer, *, condition, text)` — guard for disabled buttons |
-| `potential/common/hints.py` | `HintRule` + `HintTable` type + `compute_hint()` — data-driven hints foundation |
-| `potential/features/potential_pipeline/callbacks.py` | 5 narrow CallbackData (all ≤21 bytes): `PotListPage` / `PotListOpen` / `PotFilter` / `PotCard` / `PotFlow` + `CardAction` / `FlowStep` StrEnums |
-| `potential/features/potential_pipeline/states.py` | `CardSG.viewing` FSM state |
-| `potential/features/potential_pipeline/render/list_view.py` | `build_list_text` + `build_list_keyboard` + `fire_and_forget_list_render` |
-| `potential/features/potential_pipeline/render/main_card.py` | `build_main_card_text` + `build_main_card_keyboard` (5 modes) + `fire_and_forget_card_render` |
-| `potential/features/potential_pipeline/render/formatting.py` | `format_candidate_state_lines`, `format_card_header` — pure helpers |
-| `potential/features/potential_pipeline/handlers/list.py` | `handle_pot_list_page` + `handle_pot_list_open` module-level helpers + router wiring; `except* ContactNotFoundError` + flag pattern for missing-contact popup |
-| `potential/features/potential_pipeline/handlers/card.py` | `handle_pot_card_action` (BACK_TO_LIST + 7 popup stubs) + `handle_pot_filter_stub` |
-| `potential/features/potential_pipeline/templates/main_card.py` | `MainCardTemplates` — bilingual button labels, mode banners, popups |
-| `libs/telegram/colored_button.py` | `styled_button(text, callback_data, *, style="primary")` — Bot API 9.4+ |
+| `call_bot/services/tab_render_coordinator.py` | `TabRenderCoordinator` (REQUEST scope, 7 deps — Facade) with single public `switch_tab(tid, *, target: ActiveTab) -> SwitchResult`. Branches: `current == target` → popup; else fetch obzvon (card or batch) or potential (list page) → delegate to `MainMessageService.render_main`. `_fetch_card` uses `except* ContactNotFoundError` with sentinel pattern (`return` is illegal inside `except*`). `SwitchResult` is `@dataclass(frozen=True, slots=True)`. |
+| `call_bot/providers/tab_render_coordinator.py` | `TabRenderCoordinatorProvider` (REQUEST). Auto-discovered. Composes 7 deps: CardDataFetcher, ListPageFetcher, MainMessageService, RedisTraineeSession, RedisPotentialSession, RedisCallState, Settings. |
+| `call_bot/features/trainee/handlers/tab_switch_callback.py` | `@router.callback_query(TabSwitch.filter())` handler, single DI dep `coordinator: FromDishka[TabRenderCoordinator]`. `@flags.callback_answer(pre=False)` lets handler set `callback_answer.text` on already-active path. Module-level `handle_tab_switch(...)` extracted for direct test invocation. |
+| `tests/call_bot/services/test_tab_render_coordinator.py` | 10 unit tests — already-active popup, no-render, obzvon batch path, obzvon card vanished → batch fallback, potential list page, filter preservation, no-main-msg defensive return, with-open-contact card render, non-empty batch fetches states, fresh-session (active_tab=None) proceeds. |
+| `tests/call_bot/features/trainee/handlers/test_tab_switch_callback.py` | 4 handler tests — already-active sets popup; inactive tap calls switch_tab; coordinator RuntimeError propagates; router-registration smoke. |
+| `tests/call_bot/features/trainee/test_start_handler_batch_delete.py` | 13 tests — chunking edge cases (1, 50, exactly-100, 250 spread over 3 chunks), legacy drain + ReplyKeyboardRemove wipe + cleanup combination, suppress TelegramBadRequest/NotFound, hypothesis property `n in [1,300]` chunks-≤100 invariant. |
+
 ### Changed files
 | File | What changed |
 |------|-------------|
-| `potential/models/enums.py` | `TrackStateKind` extended with S4-S6 states: `WAITING_PERIOD`, `COKE_ACTIVE`, `COKE_CLOSED`, `ANALYSIS_ACTIVE`, `OTHER_ACTIVE`, `CLOSED_SUCCESS`, `CLOSED_NEGATIVE` (S2 stubs still return EMPTY) |
-| `potential/models/list_page.py` | Added `ContactRow` raw SQL projection; `CandidateRow` now carries full state (tracks + final + card_mode); `ListPageData` unchanged shape |
-| `potential/repositories/protocols.py` | `ContactPotentialReader` extended: `get_page`, `get_filter_counts`, `count_active` |
-| `potential/repositories/contact_potential_repo.py` | Implemented `get_page` (ORDER BY pipeline_added_at DESC, OFFSET/LIMIT), `get_filter_counts` (S2 zeros), `count_active` |
-| `potential/features/potential_pipeline/__init__.py` + `handlers/__init__.py` | Register start + list + card sub-routers |
-| `potential/features/potential_pipeline/handlers/start.py` | `/start` now fetches list page 1 when `has_candidates_in_pipeline`, re-renders empty placeholder with real data |
-| `potential/features/potential_pipeline/templates/list.py` | Replaced with full `ListTemplates` (header, empty_placeholder, row, pagination labels, filter label, popup_page_counter); `EmptyListTemplates` alias preserved |
-| `potential/features/potential_pipeline/templates/__init__.py` | Re-exports `ListTemplates` + `MainCardTemplates` |
-| `tests/potential/conftest.py` | Added `list_fetcher` + `card_fetcher` AsyncMocks to PotentialMockHolder + provides (deferred — tests use direct invocation instead) |
+| `call_bot/services/main_message_service.py` | Full rewrite. New API: `install_main(tid, *, active_tab="obzvon", content_text, content_kb) -> tuple[anchor_id, main_id]` sends anchor + main, persists both ids, AND tracks both in `cleanup_msg_ids` LIST. New `update_anchor_tab(tid, *, active_tab)` calls `bot.edit_message_reply_markup`; substring-checks `"message is not modified"` for idempotent re-tap (DEBUG); `TelegramForbiddenError` deliberately NOT caught (PM-S5c-5 — bot-blocked surfaces upstream). `render_main` reads `prev_tab` BEFORE the edit; on tab flip, also calls `update_anchor_tab`. Anchor text constant `_ANCHOR_TEXT = "·"` (Telegram requires non-empty text). |
+| `call_bot/repositories/redis_session.py` | Renamed `keyboard_anchor_msg_id` field → `anchor_msg_id`. Added `track_cleanup_msg_id` (RPUSH on `call:session:{tid}:cleanup`), `get_cleanup_msg_ids` (LRANGE 0 -1, parses to `list[int]`), `clear_cleanup_msg_ids` (UNLINK). Added one-shot `drain_legacy_keyboard_anchor` using `pipeline(transaction=True)` for atomic HGET+HDEL of the legacy field. |
+| `libs/templates/main_keyboard.py` | Removed `main_reply_keyboard` and `opposite_tab_label`. Added `class TabSwitch(CallbackData, prefix="tab")` with `to: ActiveTab` (Literal). Added `build_tab_row(*, active_tab) -> list[InlineKeyboardButton]` — two coloured buttons via `styled_button`, active=`style="success"`, inactive=`style="primary"`, callback_data via `TabSwitch(to=...).pack()` (≤16 bytes — well under 64-byte limit). Added `tab_already_active_popup() -> str` returning `_t(ru, uz)`. `OBZVON_LABELS`/`POTENTIAL_LABELS`/`ALL_TAB_LABELS` constants kept as stability lock. |
+| `call_bot/features/trainee/handlers/start.py` | Drains legacy anchor first (`drain_legacy_keyboard_anchor`), batch-deletes every tracked id via `bot.delete_messages` chunked by `itertools.batched(ids, 100, strict=False)` (Bot API ≤100/call), clears cleanup list, then if legacy was present sends `ReplyKeyboardRemove` wipe (PM-S5c-3) and tracks the wipe id. Then standard reconcile + reset cursor + load_batch + `install_main`. Uses shared `empty_batch_content()` helper from `render_batch.py`. `TelegramForbiddenError` NOT caught in `_batch_delete` (PM-S5c-5). |
+| `call_bot/features/trainee/render_batch.py` | New `empty_batch_content()` helper returns `(BatchListTemplates.batch_no_free_contacts(), 🔄 Обновить kb)` — used by both `/start` empty branch and `TabRenderCoordinator._fetch_batch` empty branch (consistent UX, code-review #2 finding). |
+| `libs/telegram/edit_message.py` | **CRITICAL silent-failure fix:** `TelegramForbiddenError` removed from the swallow list — propagates to caller. Was masking bot-blocked across every render path that uses this helper. Updated module docstring to document the deliberate non-catch. |
+| `call_bot/features/trainee/__init__.py` | Lazy import of `register_all` inside `setup()` to break circular import: `TabRenderCoordinator` imports `features/trainee/render_*`, which would otherwise re-trigger `handlers/__init__.py` → `tab_switch_callback` → coordinator. |
+| `call_bot/features/trainee/handlers/__init__.py` | Replaced `tab_switch_to_obzvon_router` with `tab_switch_callback_router`. |
+| `potential/features/potential_pipeline/handlers/__init__.py` | Dropped `tab_switch_to_potential_router` registration. |
+| `tests/call_bot/services/test_main_message_service.py` | Full rewrite — 15 tests (was 6). Covers all 4 branches of `update_anchor_tab` (anchor_missing, not_modified idempotent, BadRequest other, NotFound, Forbidden propagation), install_main sequence + cleanup tracking + active_tab persistence, render_main TelegramNetworkError swallow path (anchor NOT flipped, active_tab NOT persisted). |
+| `tests/call_bot/repositories/test_redis_session.py` | Replaced `TestKeyboardAnchor` class with `TestAnchorMsgId`, `TestCleanupMsgIds`, `TestDrainLegacyKeyboardAnchor`. The drain class includes `test_uses_atomic_pipeline` spy that asserts `redis.pipeline(transaction=True)` was used. |
+| `tests/libs/templates/test_main_keyboard.py` | Full rewrite — 19 tests + 2 hypothesis properties. Covers `TabSwitch` round-trip + 64-byte budget, `build_tab_row` colours per active_tab, RU + UZ labels via `_lang_var`, `tab_already_active_popup` both branches, `test_legacy_helpers_removed` regression-guard. |
+| `tests/call_bot/features/trainee/test_start_handler.py` | Updated to assert `cleanup_msg_ids == [888, 999]` after every install (regression-guard for PM-S5c-2 — including the empty-batch BatchExhausted branch). |
+| `tests/call_bot/providers/test_providers.py` | Added `TabRenderCoordinatorProvider` to the auto-discovery drift-lock assertion. |
+| `tests/libs/telegram/test_edit_message.py` | Renamed `test_forbidden_logs_warning` → `test_forbidden_propagates_for_global_handler`; `pytest.raises(TelegramForbiddenError)` now expected. |
+| `tests/call_bot/features/trainee/test_render.py` | Same propagation-expected rename in the `TestEditMessage` class. |
+
+### Deleted files
+- `call_bot/features/trainee/handlers/tab_switch_to_obzvon.py` — text-handler replaced by single inline-tab callback.
+- `potential/features/potential_pipeline/handlers/tab_switch_to_potential.py` — same.
+- `tests/call_bot/features/trainee/handlers/test_tab_switch_to_obzvon.py` — tests for deleted handler.
+
 ### How It Works
-1. Trainee with pipeline contacts taps `/start` in `⭐ Потенциальные` topic → `on_start` deletes stale placeholder → saves thread_id → `has_candidates_in_pipeline` check → if true: send empty placeholder (gets msg_id) → `ListPageService.fetch_page(tid, filter_=None, page=1)` runs 3-parallel TaskGroup (page rows + counts + total) → fire-and-forget list render edits the placeholder with real data
-2. List row click (PotListOpen) → `on_open` puts `contact_id` in FSM `state.data` + `CardSG.viewing` → fetches card via 3-parallel TaskGroup (contact + phones + events) → renders main card with 8-button layout (Режим 1)
-3. `[◀ К списку]` (PotCard(BACK_TO_LIST)) → reads saved `page`/`filter` from `RedisPotentialSession.get_ui_state()` → clears FSM → fetches list page → fire-and-forget render
-4. Other 7 card actions + filter stub → `popup_if` dev-popup "⚠️ Функция в разработке"
-5. Contact vanished between list snapshot and open → `except* ContactNotFoundError` + flag → bilingual popup "Карточка не найдена"
-### Key Decisions
-- **Handler logic in module-level helpers** (`handle_pot_list_page/open/card_action/filter_stub`): unit tests call them directly with AsyncMock DI, avoiding full Dispatcher + Dishka container setup. Router wiring uses thin `@inject` adapters that delegate
-- **`except* ContactNotFoundError` + flag variable**: TaskGroup wraps errors in ExceptionGroup, and Python forbids `return` inside `except*` — use a `missing: bool` flag and return after the block
-- **`_edit_button` returns `Optional[InlineKeyboardButton]`**: webapp_url may be empty in dev. `_row` helper filters None entries so the keyboard stays valid
-- **Filter button as PotFilter stub in S2**: clicking routes to `on_filter_stub` handler which pops the same dev-popup. S7 replaces with real filter menu
-- **Index verification via pg_indexes lookup**: `test_partial_index_exists` reads `pg_indexes` rather than relying on `EXPLAIN` plan at tiny row counts (Postgres prefers Seq Scan for <10 rows regardless of `enable_seqscan` setting)
-- **CardSG.viewing is the only FSM state S2 introduces**: S3-S7 add per-flow `StatesGroup`s
-### Test Results
-- **1548 tests pass, 0 failures** (was 1442 at S2 start; +106 new tests)
-- Full suite: `pytest tests/potential/ tests/call_bot/ tests/libs/` runs in ~15s with xdist
-- New property-based (hypothesis) tests: `compute_finality` determinism + idempotence + enum-bound invariant, `compute_hint` determinism
-- New E2E scenario: `tests/potential/scenarios/test_list_and_card.py` — seed DB → /start → list → open card → assert Режим 1 render
-- New callback byte-boundary tests: all 5 CallbackData classes ≤64 UTF-8 bytes with worst-case `contact_id=9_999_999_999_999_999`
-- mypy clean on all S2 files, ruff clean on new code (2 pre-existing S1b E501 line-length warnings remain in untouched test files)
-- Complexity: all S2 functions A-B range (average A across 89 blocks); `handle_pot_card_action` = B(6), everything else ≤A(5)
+1. **/start (drain + cleanup + install)**:
+   1. `drain_legacy_keyboard_anchor(tid)` — atomic HGET+HDEL of `keyboard_anchor_msg_id` from S5b.
+   2. `get_cleanup_msg_ids(tid)` → `bot.delete_messages` chunked at 100 (Bot API cap) → `clear_cleanup_msg_ids`.
+   3. If a legacy anchor existed: delete its message + send `ReplyKeyboardRemove` wipe + track wipe id.
+   4. Reconcile + reset cursor + `save_current_contact_id(None)`.
+   5. Load batch; on `BatchExhaustedError` use shared `empty_batch_content()`.
+   6. `install_main` sends anchor (with two coloured tab buttons) + main, persists both ids, tracks both in `cleanup_msg_ids`.
+2. **Tab tap (inline button)**:
+   1. aiogram routes the `CallbackQuery` matching `TabSwitch.filter()` to `tab_switch_callback`.
+   2. Handler calls `TabRenderCoordinator.switch_tab(tid, target=callback_data.to)`.
+   3. Coordinator: if `current_tab == target` → returns `SwitchResult(already_active=True, popup_text=tab_already_active_popup())`; handler sets `callback_answer.text` so trainee sees a toast.
+   4. Else: read `main_msg_id`; fetch card OR batch (obzvon) OR list page (potential); delegate to `MainMessageService.render_main` which `editMessageText`s the main and on tab flip also `editMessageReplyMarkup`s the anchor (swap green/blue).
+3. **Webhook (CALL_END / CALL_ANSWER)**: unchanged — `WebhookCardRenderer` still uses `active_tab` + `current_contact_id` guard from S5b. `edit_message` no longer swallows `TelegramForbiddenError`, so a blocked user surfaces to `TelegramErrorMiddleware`.
 
-## Phase S1b: Potential Foundation (2026-04-21)
-**Date:** 2026-04-21
-**Goal:** Stand up `potential/` package skeleton so trainees with `wants_program/thinking/manually_added` contacts see an empty "⭐ Потенциальные" topic and list after `/start`. No tracks, no LLM, no filters — foundation for S2-S7.
-**Plan:** `docs/plans/2026-04-21-phase-s1b-potential-foundation.md` (22 tasks)
-### Created packages
-- `potential/` — top-level package alongside `call_bot/` and `visa_bot/`. Subpackages: `common/`, `models/`, `repositories/`, `services/`, `providers/`, `features/potential_pipeline/`. 4 providers auto-discovered via `get_all_providers()`
-- `libs/telegram/` — generic Bot API helpers: `topics.py` (create/hide/unhide/delete via Bot API 9.4+), `protocols.py` (ISP-split CallTopicEnsurer / PotentialTopicEnsurer / PotentialTopicHider / PotentialTopicRefresher / TopicApi), `filters.py` (TopicFilter), `edit_message.py` (extracted from call_bot with topic-dead recovery)
-- `libs/common/time.py` — `BUSINESS_TZ = Asia/Tashkent`, `business_today()`
-### Created migrations
-- `db/migrations/call_bot/003_applied_migrations_namespace.sql` — adds `namespace` column + composite PK `(namespace, filename)` to `applied_migrations`
-- `db/migrations/potential/001_init.sql` — `candidate_events` table (event store, `bigint GENERATED ALWAYS AS IDENTITY`, JSONB payload, timestamptz), `contacts.pipeline_added_at` column, 3 indexes, one-shot idempotent data-migration backfill for existing `wants_program/thinking/manually_added` contacts
-### Created files (potential)
-| File | Purpose |
-|------|---------|
-| `potential/errors.py` | `SelectionError`, `TopicCreationError` (InfraError), `LLMApiError`, `EventNotFoundError` |
-| `potential/common/constants.py` | `PAGE_SIZE=10`, `TOPIC_TITLE_RU="⭐ Потенциальные"` |
-| `potential/models/enums.py` | `EventType`, `TrackKind`, `TrackStateKind`, `FilterCategory`, `FinalStatus`, `CardMode`, `ReasonCode` — value stability documented (PM-1) |
-| `potential/models/candidate_event.py` | `CandidateEvent` Pydantic frozen model |
-| `potential/models/track_state.py` | `PeriodTrackState/AnalysisTrackState/OtherTrackState` — empty-only stubs for S1b, S4-S6 extend |
-| `potential/models/list_page.py` | `CandidateRow`, `ListPageData` — populated by S2+ |
-| `potential/repositories/protocols.py` | ISP protocols: `EventReader/Writer/BulkReader/BulkWriter`, `ContactSelectionReader` |
-| `potential/repositories/candidate_events_repo.py` | `append`, `append_many` (atomic txn), `complete_and_schedule`, `get_for_contact`, `get_batch_for_contacts` (ANY(bigint[])), `get_counts_by_category` (S1b returns zeros) |
-| `potential/repositories/contact_selection_repo.py` | `has_candidates_in_pipeline` — status IN ('hot','warm') + pipeline_added_at NOT NULL |
-| `potential/repositories/redis_potential_session.py` | Hash `pot:session:{tid}` with 30d TTL, pipelined HSET+EXPIRE, `PotentialUIState` TypedDict |
-| `potential/services/topic_service.py` | `PotentialTopicService.ensure_potential_topic / hide_potential_if_empty / refresh_potential_work_message` — stamina retry on TelegramRetryAfter/ServerError/NetworkError/BadRequest |
-| `potential/providers/{potential_session,candidate_events,contact_selection,topic_service}.py` | 4 Dishka providers auto-discovered |
-| `potential/features/potential_pipeline/handlers/start.py` | `/start` handler — refresh_work_message + save_thread_id + render_empty_list |
-| `potential/features/potential_pipeline/render/empty_list.py` | Send Russian placeholder into topic thread, cache msg_id |
-| `potential/features/potential_pipeline/templates/list.py` | `EmptyListTemplates.no_candidates_yet()` |
-### Created files (call_bot)
-| File | Purpose |
-|------|---------|
-| `call_bot/services/call_topic_service.py` | `CallTopicService` implements `CallTopicEnsurer` — stores thread_id in `RedisTraineeSession` |
-| `call_bot/providers/call_topic_service.py` | `CallTopicServiceProvider` (REQUEST) |
-### Modified files
-| File | What changed |
-|------|-------------|
-| `db/migrate.py` | `MIGRATION_NAMESPACES` dict, detects pre-003 state to handle namespace column transition mid-migration |
-| `main.py` | `events_isolation=storage.create_isolation()` on `Dispatcher` (MemoryStorage fallback via `getattr`), potential providers splatted, potential routers included after visa_bot |
-| `call_bot/providers/storage.py` | `state_ttl=timedelta(days=7)`, `data_ttl=timedelta(days=7)` |
-| `call_bot/repositories/redis_session.py` | Added `save_call_topic_thread_id` / `get_call_topic_thread_id` |
-| `call_bot/services/disposition_service.py` | Module-level `_PIPELINE_DISPOSITIONS: frozenset` (perf), `potential_topic: PotentialTopicEnsurer` dep, `ensure_potential_topic` after `wants_program/thinking/manually_added` (TopicCreationError swallowed with warning) |
-| `call_bot/providers/disposition.py` | Wires `PotentialTopicEnsurer` dep |
-| `call_bot/features/trainee/handlers/start.py` | 5 DI deps (exactly at §2 cap). Flow: delete → reconcile → reset_keep_cursor → ensure_call_topic → send_onboarding(thread_id=...) → if has_candidates → ensure_potential_topic |
-| `call_bot/features/trainee/handlers/onboarding.py` | `send_onboarding` gains `thread_id` kwarg — when set uses `bot.send_message(message_thread_id=...)` explicitly |
-| `call_bot/features/trainee/render_card.py` | `_edit_message` now delegates to `libs.telegram.edit_message.edit_message` |
-| `call_bot/api/routes/webapp/contact.py` | POST schedules fire-and-forget `ensure_potential_topic` task with strong-ref set + done callback |
-### Test Results
-- 1439 tests pass, 0 failures (call_bot + libs + potential suite)
-- New tests: 47+ across models, repos, services, providers, features, scenarios. Property-based hypothesis test for RedisPotentialSession round-trip (PM-6 guard)
-- All S1b files pass `ruff check --strict` (line-length 88)
-- All S1b files pass `mypy --strict` (pre-existing errors in call_bot/repositories/redis_session.py not in scope)
-### Key Decisions
-- **ISP-split TopicManager protocols** (not one fat interface) — consumers import only the slice they need, no LSP trap via NotImplementedError
-- **IDENTITY over bigserial** — `candidate_events.id bigint GENERATED ALWAYS AS IDENTITY` (postgres-patterns §4 — modern SQL, no sequence ownership confusion)
-- **xdist_group="call_bot_db"** for potential DB tests — shares schema with call_bot, runs in same worker
-- **TopicFilter deferred to S2+** — wiring requires container access in `setup()`, which needs feature-discovery chain update
-- **hide_topic uses closeForumTopic** — Telegram Bot API has no true "hide" for regular topics
-- **fire-and-forget topic ensure in webapp** — endpoint returns fast, topic errors logged not raised
-- **Data migration idempotent** — `NOT EXISTS` + `IS NULL` guards allow safe re-runs
-### Pre-mortem hardening applied
-- PM-1: enum values stable, renaming requires data migration (documented on EventType, FilterCategory)
-- PM-6: hypothesis round-trip test guards PotentialUIState TypedDict drift
-### Deferred to later phases
-- **TopicFilter** wiring (S2+) — needs container access in `setup()`
-- **Real `get_counts_by_category`** (S7) — currently returns zeros
-- **Track state real logic** (S4-S6) — currently empty-only stubs
-- **List rendering, main card, LLM flows** (S2-S7)
-- **Manual smoke test** (Task 22) — requires live Telegram + deployment, documented as pre-merge gate
+### Bugs Found and Fixed (during PR-review post-work)
+- **Critical (silent-failure agent):** `libs/telegram/edit_message.py` was swallowing `TelegramForbiddenError` for every render path. After S5c made it the single main-render entry point, blocked users would stay "active" forever. Fix: removed `except TelegramForbiddenError` — propagates to `TelegramErrorMiddleware` (until F3 follow-up adds a `@dp.errors` handler).
+- **Important (code-review agent):** `TabRenderCoordinator._fetch_batch` empty-branch returned a bare placeholder with NO refresh button — trainee taps obzvon when batch is exhausted, sees text but no recovery, must `/start`. Fix: extract `empty_batch_content()` to `render_batch.py` and reuse from both `/start` and the coordinator.
+- **Bug found mid-execution:** simplifier agent's refactor of `_fetch_card` accidentally introduced `return` inside `except*` (Python syntax error). Restored sentinel pattern + `if data is None: return None` after the `except*` block.
 
-## Phase 85: Sheets Daily BasicFilter by Date (79fbe00)
-**Date:** 2026-04-15
-**Goal:** Replace FilterView with BasicFilter for auto-filtering Результаты sheet by today's date. FilterView required manual selection; BasicFilter applies automatically when spreadsheet is opened.
-### Changed Files
-| File | What changed |
-|------|-------------|
-| `libs/google_sheets/client.py` | Deleted `find_filter_view()`, `create_filter_view()`, `update_filter_view_date()` (3 methods, ~135 lines). Added `update_basic_filter_date()` — uses `setBasicFilter` Sheets API via `batch_update()`, sets criteria on column 0 (Date) to `TEXT_EQ` with date string. Removed `from libs.i18n import _t` import |
-| `call_bot/services/sheets_report_service.py` | Deleted `_filter_view_ids: dict[str, int]` module-level dict. Removed filter view creation block from `_schedule_create_and_append()` (12 lines). Simplified `_try_update_filter()` from 35 to 15 lines — single `update_basic_filter_date()` call, no filter view ID tracking |
-| `docs/call/trainee/sheets-sync.md` | Replaced "Daily Filter View" section with "Daily BasicFilter" |
-### How It Works
-1. `setup_header()` creates BasicFilter on all columns via `set_basic_filter()` (existing, unchanged)
-2. First disposition of the day → `_try_update_filter()` → `_last_filter_date[telegram_id] != today` → calls `update_basic_filter_date(sid, date=today)`
-3. `setBasicFilter` API sets criteria: column A = today's date → spreadsheet auto-filters on open
-4. Subsequent dispositions same day → `_last_filter_date` cache hit → no API call
-5. After restart → cache empty → first disposition recreates filter
-### Key Decisions
-- BasicFilter replaces FilterView — auto-applies (no manual selection needed)
-- `setBasicFilter` creates or replaces the filter (idempotent) — no need to track IDs
-- Removed `_filter_view_ids` dict entirely — no state to lose on restart
-- No duplicate filter views accumulate (BasicFilter is one per sheet, always replaced)
-### Test Results
-- 1417 tests pass, 0 failures
-- 1 new BasicFilter test (replaces 2 deleted FilterView tests)
-- Complexity: all A-rank
+### Compliance Verification (per project mandatory rules)
+- **State persistence (potential phases):** all new state in Redis (`anchor_msg_id` hash field, `cleanup_msg_ids` LIST), zero in-memory module-level dicts/sets holding user data. REQUEST-scoped services GC'd after each callback. Bot restart loses zero trainee state.
+- **Bilingual UI:** new `tab_already_active_popup()` uses `_t(ru, uz)`; tab labels via existing `_t` constants; `test_tab_already_active_popup_uz` asserts UZ branch via `_lang_var.set("uz")`.
+- **Layering:** `TabSwitch` co-located with `build_tab_row` in `libs/templates/main_keyboard.py` to preserve `libs/`-purity (libs MUST NOT depend on call_bot — verified by Skill #4 review).
 
-## Phase 84: Add Contact via Mini App + Sheets Daily Filter (8c75cd3)
-**Date:** 2026-04-14
-**Goal:** Allow trainees to create new contacts from the Mini App. POST endpoint creates contact with `manually_added` disposition, background task writes to Потенциальные sheet. Batch list gets WebAppInfo button. Google Sheets gains daily Filter View.
-### Created Files
-| File | Purpose |
-|------|---------|
-| `call_bot/api/routes/webapp/contact.py` | POST `/api/webapp/contact` endpoint. Auth via `get_telegram_user`. Creates contact via `ContactCreator` service protocol. Fires background `report_manual_add()` via `DispositionReporter`. `_pending_reports` set + `_on_report_done` callback (distinguishes `NoEmailError` from infra errors) |
-| `tests/call_bot/api/webapp/test_contact.py` | 7 tests: success (200 + contact_id), 401 auth, 422 missing name, 422 empty phones, 422 phone validation, background report fires, primary phone potential |
-| `docs/call/trainee/add-contact.md` | Business spec: flow, POST endpoint, validation, disposition, Sheets sync, batch behavior |
-| `docs/plans/2026-04-14-phase84-add-contact-sheets-filter.md` | Implementation plan: 8 tasks with TDD steps |
-### Changed Files
-| File | What changed |
-|------|-------------|
-| `call_bot/models/enums.py` | Added `MANUALLY_ADDED = "manually_added"` to `Disposition`, `NON_CALL_DISPOSITIONS` frozenset |
-| `call_bot/features/trainee/templates/disposition.py` | Added `"manually_added": "➕"` to `_SHEETS_POTENTIAL_ICON` |
-| `call_bot/services/sheets_report_service.py` | Added `"manually_added"` to `_POTENTIAL_DISPOSITIONS`. Added `report_manual_add()` — writes only to Потенциальные (no Результаты). Added `_last_filter_date`/`_filter_view_ids` module-level caches. Added filter view creation in `_schedule_create_and_append`. Added `_try_update_filter()` for daily date updates. `_schedule_append` gains `telegram_id` kwarg for filter updates |
-| `call_bot/services/protocols.py` | Added `ContactCreator` service protocol. Extended `DispositionReporter` with `report_manual_add()` method |
-| `call_bot/repositories/contact_repo.py` | Added `create_contact()` — INSERT with status=assigned, disposition=manually_added, assigned_to=telegram_id |
-| `call_bot/repositories/protocols.py` | Added `ContactCreator` repo protocol |
-| `call_bot/services/contact_form_service.py` | Added `create_contact()` — validates phones, calls repo, inserts phones. Added `contact_creator` optional dependency. RuntimeError if dependency missing |
-| `call_bot/providers/contact.py` | Added `ContactCreator` to REQUEST-scope AnyOf |
-| `call_bot/providers/contact_form.py` | Added `RepoContactCreator` dep injection, `ServiceContactCreator` to AnyOf output |
-| `call_bot/api/routes/webapp/__init__.py` | Included `contact_router` |
-| `call_bot/api/routes/webapp/schemas.py` | Added `ContactCreateRequest` (name required, phones min_length=1). Extracted `_validate_name_text()` shared helper (DRY) |
-| `call_bot/features/trainee/render_batch.py` | Added `webapp_url` kwarg to `build_batch_keyboard`, `render_batch_list`, `fire_and_forget_batch_render`. WebAppInfo button with `?mode=create` |
-| `call_bot/features/trainee/templates/batch_list.py` | Added `btn_add_contact()` — bilingual "➕ Добавить анкету" / "➕ Anketa qo'shish" |
-| `call_bot/features/trainee/handlers/batch.py` | All 4 handlers (`on_understood`, `on_back`, `on_new_batch`, `on_refresh_batch`) gain `settings: FromDishka[Settings]`, pass `webapp_url` |
-| `libs/google_sheets/client.py` | Added `create_filter_view()` — gspread `batch_update` with `addFilterView` request, returns `filter_view_id`. Added `update_filter_view_date()` — `updateFilterView` with new date criteria. Added `from libs.i18n import _t` for bilingual filter title |
-### How It Works
-1. Trainee taps "➕ Добавить анкету" in batch list → Mini App opens with `?mode=create`
-2. Fills form (name required + at least one phone) → taps MainButton
-3. Frontend calls `POST /api/webapp/contact` with `tma` auth header
-4. Endpoint validates via `ContactCreateRequest` schema → calls `ContactCreator.create_contact()`
-5. Service validates phones → repo INSERTs into contacts (status=assigned, disposition=manually_added) → inserts phones
-6. Endpoint returns `{ "contact_id": N }` immediately (~10ms)
-7. Background task fires `report_manual_add()` → finds manager → builds potential row with ➕ → `ensure_sheet` + `append_to_sheet`
-8. On first spreadsheet creation, `create_filter_view()` sets up "Сегодня"/"Bugun" filter on Date column
-9. On subsequent dispositions, `_try_update_filter()` checks if day changed → updates filter view date
-### Key Decisions
-- Contact does NOT appear in current Redis batch — trainee sees it on next "🔄 Новый список"
-- `report_manual_add()` writes only to Потенциальные — no Результаты row (no call happened)
-- If no spreadsheet exists yet, `report_manual_add()` logs error (not warning) — TelegramErrorHandler sends to error topic
-- Filter view IDs cached in module-level dict, lost on restart — next spreadsheet creation restores
-- Name validation extracted to `_validate_name_text()` shared by `FormUpdateRequest` and `ContactCreateRequest`
-- `assert` replaced with explicit `RuntimeError` for missing `ContactCreator` dependency (survives `-O` flag)
 ### Test Results
-- 1418 tests pass, 0 failures
-- 7 new endpoint tests, 4 new service tests, 2 new repo tests, 3 new render tests, 2 new sheets client tests, 1 new enum test
-- Manual mutation: 8/9 killed (1 acceptable: GC protection set.add)
-- Complexity: all new code A-B range, no C+ functions
+- **1551 tests pass** (was 1547 before S5c; +47 new tests, -3 obsolete tab_switch_to_obzvon tests). 1 known flaky DB test (`test_candidate_events_repo`) passes in isolation — concurrency artefact of xdist sharing the same DB schema with the potential package.
+- **Hypothesis property tests:** 3 new (build_tab_row colours, TabSwitch round-trip, _batch_delete chunking ≤100 with exact id coverage). Plus 2 manual mutation kills verified: `_CLEANUP_CHUNK 100→50` killed by 3 tests; `current == target` → `!=` killed by 8 coordinator tests.
+- **Lint:** ruff clean on all S5c files; mypy clean on S5c files (4 pre-existing errors in `redis_call_state.py`, `contact_form_service.py`, `infra.py` — unrelated to S5c).
+- **Audit:** radon avg complexity A (1.85); highest `handle_cmd_start` B(6) acceptable for ordered 5-phase orchestrator. Vulture: 0 dead code. Bandit: 3 Low/B101 (asserts for type narrowing — project pattern).
+- **6-agent PR review (the only step where subagents are allowed):** code-reviewer, simplifier (applied changes), silent-failure-hunter, type-design-analyzer, comment-analyzer, pr-test-analyzer ran in parallel. All Critical + Important findings applied.
 
-## Phase 82c: Background Sheets Report in Disposition Handler (e000aad)
-**Date:** 2026-04-13
-**Goal:** Move `sheets_reporter.report()` from blocking `await` to background `create_task()` in disposition handler. Handler responds instantly (~0ms vs ~500ms+). Errors handled in background done callback.
-### Changed Files
-| File | What changed |
-|------|-------------|
-| `call_bot/features/trainee/handlers/disposition.py` | Removed `@flags.callback_answer(pre=False)` decorator and `callback_answer: CallbackAnswer` parameter. Replaced `await sheets_reporter.report(...)` with `create_task(sheets_reporter.report(...))` + `_pending_reports` set + `_on_report_done` callback. Removed `try/except NoEmailError` block (errors go to background). Removed duplicate `logger.info("disposition_selected")` (service already logs it). Added `_pending_reports: set[asyncio.Task[None]]` module-level set for GC protection. Added `_on_report_done()` callback: discards task, logs `NoEmailError` as `sheets_no_email`, logs unexpected errors with `exc_info` |
-| `tests/call_bot/features/trainee/test_disposition_handler.py` | Added `TestOnReportDone` class with 5 tests: `test_discards_task_from_set`, `test_logs_no_email_error`, `test_logs_unexpected_error`, `test_ignores_cancelled`, `test_no_log_on_success`. Added `_make_done_task()` factory for mock Task objects |
-| `docs/call/trainee/sheets-sync.md` | Updated "Email девушки не заполнен" section: removed popup mention, now error goes only to manager topic |
-| `docs/plans/2026-04-13-phase82c-background-sheets-report.md` | Implementation plan: 3 tasks, Dishka scope safety analysis, ContextVar propagation analysis |
-| `.claude/rules/development-plan.md` | Replaced completed Phase 82b description with Phase 82c. Removed old Phase 82 (disposition buttons rework) from pending |
-### How It Works
-1. Trainee clicks disposition button → `on_disposition` handler fires
-2. Handler fetches card data, applies disposition via `disposition_service.apply_disposition()`
-3. Handler creates background task: `create_task(sheets_reporter.report(...))` with `name=f"report-{telegram_id}"`
-4. Task added to `_pending_reports` set (GC protection), `_on_report_done` attached as done callback
-5. Handler patches contact data locally and fires `fire_and_forget_render()` — returns instantly
-6. Background task runs `report()`: manager lookup → row building (uses `_lang_var` ContextVar, auto-copied by `create_task`) → schedule Sheets API calls
-7. On completion, `_on_report_done` removes task from set. On `NoEmailError` → `logger.error("sheets_no_email")` → TelegramErrorHandler → error topic. On other errors → `logger.error("background_report_failed", exc_info=exc)`
-### Key Decisions
-- Dishka REQUEST scope safety: `SheetsReportService` is non-yield provider — no cleanup on scope close. Service + deps survive via Python reference counting. Pool is APP-scoped
-- `_lang_var` ContextVar: `create_task()` copies context automatically — bilingual row building works without changes
-- No popup for `NoEmailError`: user sees disposition applied + card re-rendered. Manager sees error in topic. Acceptable tradeoff for instant response
-- Removed `ContactCardTemplates.contact_not_found()` popup on `ContactNotFoundError` — `CallbackAnswerMiddleware(pre=True)` auto-answers empty. Rare edge case
-### Test Results
-- 1397 tests pass, 0 failures
-- 5 new tests for `_on_report_done`, 9/9 manual mutations killed
-- Complexity: `_on_report_done` A(4), `on_disposition` A(4), average A(2.5)
+### Open Follow-Ups (deferred from S5c, documented in plan §F)
+- **F1.** TTL on `_cleanup_key` (PM-S5c-1 — accumulation guard for inactive trainees).
+- **F2.** `pot:session` Redis key consolidation (carried from S5b §F).
+- **F3.** Centralised `@dp.errors(ExceptionTypeFilter(TelegramForbiddenError))` to mark inactive trainees automatically (PM-S5c-5 long-term mitigation; current code propagates to TelegramErrorMiddleware).
+- **F4.** Anchor scroll mitigation (PM-S5c-2 — pin or re-send below sub-cards).
+- **F5.** Shared coordinator package between `call_bot/` and `potential/` (long-term layering).
+- **F6.** Startup-time `CallbackData` prefix uniqueness assertion (PM-S5c-6).
 
-## Phase 82b: Webhook Refactoring + Transcriber Retry (44a2eb1)
-**Date:** 2026-04-11
-**Goal:** Extract CALL_START to separate handler, split `call_end.py` complexity (C13→B7), add stamina retry to transcriber.
-### Created Files
-| File | Purpose |
-|------|---------|
-| `call_bot/api/routes/call_start.py` | `handle_call_start()` — logs lifecycle, publishes CALL_START event for recorder via `publish_call_event()` |
-| `docs/plans/2026-04-11-phase82b-webhook-refactor-plan.md` | Implementation plan (4 tasks) |
-### Changed Files
-| File | What changed |
-|------|-------------|
-| `call_bot/api/routes/__init__.py` | Pure dispatcher: CALL_START dispatched to `handle_call_start()` like CALL_ANSWER/CALL_END. Removed `parse_meta`/`publish_call_event` imports |
-| `call_bot/api/routes/call_end.py` | Extracted `_check_alerts(state, cause, contact_id, telegram_id)` — 4 alert checks (unknown combo, NOMONEY, BUSYOUT, dead number). Extracted `_render_card_best_effort(...)` — try/except* render with contact_id in error log. `handle_call_end` now calls both functions |
-| `unitalk_recorder/transcriber.py` | Added `@stamina.retry(on=(httpx.ConnectError, httpx.TimeoutException), attempts=3, timeout=60)` to `transcribe()`. Added `httpx` + `stamina` imports |
-| `unitalk_recorder/requirements.txt` | Added `stamina>=24.2` |
-| `tests/call_bot/api/test_unitalk.py` | Fixed logger patch `call_bot.api.routes.logger` → `call_bot.api.routes.call_start.logger`. Added `test_call_start_with_meta_returns_200` |
-### How It Works
-1. `handle_webhook` in `__init__.py` dispatches by event: CALL_ANSWER → `call_answer.py`, CALL_END → `call_end.py`, CALL_START → `call_start.py`, others → lifecycle log
-2. `call_start.py` logs full payload, parses meta, publishes event for recorder if meta valid
-3. `call_end.py`: `handle_call_end()` → store result → publish → mark called → `_check_alerts()` → `_render_card_best_effort()`
-4. Transcriber retries 3 times with exponential backoff on network errors (1s→2s→4s), 60s total timeout
-### Key Decisions
-- Alerting stays in handler (webhook-specific logging, not business logic) — per python-layered-architecture common-violations #7
-- `_check_alerts` is a plain function, not a class — per python-design-patterns "function before class"
-- `contact_id` added to `webhook_render_failed` log — PR review finding from Phase 82
-### Test Results
-- 1392 tests pass, 0 failures
-- Complexity: `handle_call_end` C(13) → B(7), `_check_alerts` B(7), `_render_card_best_effort` A(1), `handle_webhook` B(6) → A(4)
-
-## Phase 82: Audio Recorder — Redis Pub/Sub + SSE + Recorder Client (0d423b4)
-**Date:** 2026-04-11
-**Goal:** Record carrier auto-replies on trainee machines to build 3-way mapping (transcription × state/cause × disposition). Server publishes call events via Redis pub/sub, SSE endpoint streams them to external clients, standalone recorder captures Chrome audio.
-### Created Files
-| File | Purpose |
-|------|---------|
-| `call_bot/api/routes/call_events.py` | `publish_call_event()` — fire-and-forget Redis pub/sub publish for CALL_START/CALL_ANSWER/CALL_END. `_event_stream()` — async generator subscribing to `call_events:{telegram_id}` channel, yields SSE events + 30s heartbeat. `stream_call_events()` — GET `/api/call-events/{telegram_id}` with HMAC auth via `X-SSE-Secret` header |
-| `tests/call_bot/api/test_call_event_publish.py` | 4 tests: pub/sub publish for CALL_END (with state/cause), CALL_START (without), CALL_ANSWER, error swallowing on Redis failure |
-| `tests/call_bot/api/test_call_events.py` | 4 tests: SSE auth rejects missing/wrong/empty secret, rejects when sse_secret unconfigured (empty default guard) |
-| `unitalk_recorder/recorder.py` | Standalone SSE client + `parecord` subprocess manager. `Recorder` class with start/stop/discard/timeout. `handle_event()` dispatches CALL_START→record, CALL_ANSWER→discard, CALL_END→transcribe+save. Auto-reconnect on connection loss |
-| `unitalk_recorder/transcriber.py` | ElevenLabs Scribe API wrapper — `transcribe(wav_path)` returns original language text |
-| `unitalk_recorder/analyze.py` | 3-way mapping analysis — loads JSON recordings, fetches dispositions from Postgres via asyncpg, groups by (state, cause), counts transcription frequencies, outputs mapping table |
-| `unitalk_recorder/config.py` | Per-machine settings: SERVER_URL, SSE_SECRET, TELEGRAM_ID, ELEVENLABS_API_KEY, RECORDINGS_DIR |
-| `unitalk_recorder/install.sh` | Setup script: installs parecord + pip deps, prompts for config values, installs systemd service |
-| `unitalk_recorder/call-recorder.service` | systemd unit with `Restart=on-failure`, template instance `call-recorder@username` |
-| `unitalk_recorder/requirements.txt` | httpx, httpx-sse, elevenlabs |
-| `docs/plans/2026-04-11-phase82-audio-recorder-design.md` | Design spec: architecture (SSE bridge), data flow, storage, analysis approach |
-| `docs/plans/2026-04-11-phase82-audio-recorder-plan.md` | Implementation plan: 9 tasks with TDD steps |
-### Changed Files
-| File | What changed |
-|------|-------------|
-| `call_bot/api/routes/__init__.py` | Added `FromDishka[Redis]` to `handle_webhook`, passes `redis=redis` to `handle_call_end` and `handle_call_answer`. For CALL_START lifecycle events with valid meta: parses meta via `parse_meta()`, publishes `publish_call_event(redis, event="CALL_START", ...)` |
-| `call_bot/api/routes/call_end.py` | Added `redis: Redis` param to `handle_call_end()`. After `set_result()` succeeds: `publish_call_event(redis, event="CALL_END", state=..., cause=...)` |
-| `call_bot/api/routes/call_answer.py` | Added `redis: Redis` param to `handle_call_answer()`. After `set_answered()` succeeds: `publish_call_event(redis, event="CALL_ANSWER", ...)` |
-| `libs/config.py` | Added `sse_secret: str = ""` to `CallBotConfig` |
-| `main.py` | Import + include `call_events_router` after `unitalk_router` |
-| `.env.example` | Added `CALL__SSE_SECRET` |
-| `.github/workflows/deploy.yml` | Added `CALL__SSE_SECRET=${{ secrets.CALL__SSE_SECRET }}` to .env heredoc |
-| `.claude/rules/project-structure.md` | Added `call_events.py` to webhook routes, added `unitalk_recorder/` section |
-| `tests/call_bot/api/test_unitalk.py` | Added `FakeRedis` import, added `redis()` provider method to `_MockProvider` returning `FakeRedis(decode_responses=True)` at APP scope — existing webhook tests now satisfy `FromDishka[Redis]` dependency |
-### How It Works
-1. Unitalk sends webhook (CALL_START/CALL_ANSWER/CALL_END) → FastAPI handler processes normally (RedisCallState, render card)
-2. After processing, handler calls `publish_call_event()` → `redis.publish("call_events:{telegram_id}", json)` — fire-and-forget, failure logged but doesn't break webhook
-3. SSE endpoint `GET /api/call-events/{telegram_id}` subscribes to Redis pub/sub channel, streams events to connected clients with 30s keepalive heartbeat
-4. Recorder client on trainee machine connects to SSE via HTTPS, receives events in real-time
-5. CALL_START → `parecord` starts recording Chrome audio output (monitor sink, 16kHz mono)
-6. CALL_ANSWER → stop recording, delete wav (contact answered — not IVR)
-7. CALL_END without ANSWER → stop recording → ElevenLabs Scribe transcription → save JSON metadata (contact_id, state, cause, transcription) → delete wav
-8. `analyze.py` reads all JSON files, groups by (state, cause), fetches dispositions from Postgres, outputs 3-way mapping table
-### Bugs Found and Fixed
-- **Auth bypass with empty secret:** `hmac.compare_digest("", "")` returns `True`. If `CALL__SSE_SECRET` not set (default `""`), SSE endpoint was completely open. Fixed: guard `if not expected: raise 403` before compare
-- **CancelledError swallowed:** `_event_stream` caught `CancelledError` without re-raising — violated async rule 8. Fixed: added `raise` after logging
-- **Subscribe outside try:** `pubsub.subscribe()` was before `try` block — failure leaked pubsub connection. Fixed: moved inside try
-- **Publish warning missing traceback:** `logger.warning()` without `exc_info=True` — lost tracebacks. Fixed: added `exc_info=True`
-- **Finally block could raise:** Redis cleanup in `finally` could itself fail if Redis is down, hiding original error. Fixed: wrapped in try/except
-### Key Decisions
-- SSE over polling/WebSocket: real-time delivery (<100ms), works through NAT/firewalls, built-in reconnect
-- Redis pub/sub over Streams: fire-and-forget acceptable, no persistence needed, zero storage overhead
-- Standalone `unitalk_recorder/` (not part of main app): runs on trainee machines with own dependencies, deployed via SSH+systemd
-- Delete wav after transcription, keep only JSON (~30 KB/day/machine vs 240 MB/day)
-- Only original language transcription (no translation) — operators speak Uzbek/Russian
-### Test Results
-- 1391 tests pass, 0 failures
-- 8 new tests (4 pub/sub publish, 4 SSE auth)
-- Manual mutation score: 7/8 (87.5%) — 1 survived mutation is defensive broadening (acceptable)
-
-## Phase 82: Instant Callback Response + Background Render (b83dc94)
-**Date:** 2026-04-10
-**Goal:** Make inline buttons feel instant by auto-answering callbacks via `CallbackAnswerMiddleware`, rendering cards/batches as fire-and-forget background tasks, and parallelizing I/O in `on_understood`.
-### Created Files
-| File | Purpose |
-|------|---------|
-| `tests/call_bot/features/trainee/test_callback_answer_middleware.py` | 2 tests: middleware registered in `dp.callback_query`, ordered before `ThrottleMiddleware` |
-| `tests/call_bot/features/trainee/test_background_render.py` | 5 tests: `fire_and_forget_render` tracking in `_pending` set, descriptive task names, exception logging without crash; same for batch variant |
-| `docs/plans/2026-04-10-phase82-instant-callback.md` | Implementation plan (9 tasks) |
-### Changed Files
-| File | What changed |
-|------|-------------|
-| `main.py` | Added `CallbackAnswerMiddleware(pre=True)` to `create_dp()` before `ThrottleMiddleware` — auto-answers all callback queries instantly |
-| `call_bot/features/trainee/handlers/card.py` | Added `@flags.callback_answer(pre=False)` + `CallbackAnswer` param to `on_contact`, `on_call`, `on_refresh`. Replaced `await callback.answer(text)` → `callback_answer.text = text`. Replaced `await render_card()` → `fire_and_forget_render()` |
-| `call_bot/features/trainee/handlers/batch.py` | `on_understood`: parallelized `edit_reply_markup` + `load_batch` via `asyncio.TaskGroup` with `_safe_remove_keyboard` wrapper (`contextlib.suppress(TelegramAPIError)`). `on_back`: replaced `await render_batch_list()` → `fire_and_forget_batch_render()`. `on_new_batch`/`on_refresh_batch`: added `@flags.callback_answer(pre=False)` + `CallbackAnswer`. Removed bare `callback.answer()` from `on_understood`/`on_back` (middleware handles) |
-| `call_bot/features/trainee/handlers/disposition.py` | Added `@flags.callback_answer(pre=False)` + `CallbackAnswer`. Fixed `except ContactNotFoundError` → `except* ContactNotFoundError` (bug: `get_card_data()` uses TaskGroup → wraps in ExceptionGroup). Replaced `await render_card()` → `fire_and_forget_render()` |
-| `call_bot/features/trainee/handlers/onboarding.py` | Removed bare `await callback.answer()` from `on_next_step` (middleware handles) |
-| `call_bot/features/trainee/render_card.py` | Added `_pending_renders: set[Task]`, `_on_render_done()` callback (logs with `exc_info=`), `fire_and_forget_render()`, `drain_pending_renders()` |
-| `call_bot/features/trainee/render_batch.py` | Added `_pending_batch_renders: set[Task]`, `_on_batch_render_done()`, `fire_and_forget_batch_render()`, `drain_pending_batch_renders()` |
-| `tests/mock_server/client.py` | `click_button()` now calls `drain_pending_renders()` + `drain_pending_batch_renders()` after `feed_update` — ensures background renders complete before test assertions |
-| `.claude/rules/handlers.md` | Added rules 12 (callback answer pattern) and 13 (background render pattern) |
-| `.claude/rules/middleware.md` | Added rule 15 documenting `CallbackAnswerMiddleware` |
-| `.claude/rules/main.md` | Added step 6 documenting `CallbackAnswerMiddleware` registration in boot order |
-### How It Works
-1. `CallbackAnswerMiddleware(pre=True)` registered in `create_dp()` — answers ALL callback queries before handler runs (removes Telegram "thinking" spinner)
-2. Handlers with dynamic text (error popups, status messages) use `@flags.callback_answer(pre=False)` — middleware defers answer until handler sets `callback_answer.text`
-3. `fire_and_forget_render()` creates `asyncio.Task` for `render_card()`, tracked in `_pending_renders` set with `add_done_callback` for cleanup + error logging via `exc_info=`
-4. `on_understood` runs `edit_reply_markup` + `load_batch` in parallel via `asyncio.TaskGroup` — saves ~100ms (Telegram API + Postgres overlap)
-5. `_safe_remove_keyboard` wraps `edit_reply_markup` with `suppress(TelegramAPIError)` — keyboard removal is cosmetic, must not cancel `load_batch` in TaskGroup
-### Bugs Found and Fixed
-- `disposition.py` used `except ContactNotFoundError` but `get_card_data()` internally uses `TaskGroup` → exception wrapped in `ExceptionGroup` → bare `except` never caught it. Fixed to `except* ContactNotFoundError`
-### Key Decisions
-- `on_understood` keeps `await` render (not fire-and-forget) because it uses `send_message` and needs `msg_id` back for Redis
-- `on_new_batch`/`on_refresh_batch` keep `await render_batch_list()` — sequential state flow requires completion before handler returns
-- `sheets_reporter.report()` stays awaited in `on_disposition` — may raise `NoEmailError` which sets `callback_answer.text`
-### Test Results
-- 1383 tests pass, 0 failures
-- 7 new tests (2 middleware registration, 5 background render lifecycle)
-- Manual mutation score: 8/10 (80%) — 2 survived mutations are defensive patterns (error logging, error suppression)
-
-## Phase 81: Webapp Data Embedding — Dynamic HTML Endpoint (71d11d2)
-**Date:** 2026-04-10
-**Goal:** Eliminate 100-300ms API round-trip by embedding form data as JSON in the HTML response. Server renders `webapp/index.html` with `<script id="__DATA__">` containing contact data — JS uses it instantly instead of fetching via separate API call.
-### Created Files
-| File | Purpose |
-|------|---------|
-| `call_bot/api/routes/webapp/page.py` | `GET /webapp` endpoint — reads HTML template at module level, embeds JSON per request. Graceful degradation on error. XSS-safe `</` escaping |
-| `tests/call_bot/api/webapp/test_page.py` | 11 tests: valid/missing/invalid contact_id, fallback on error, mount order, XSS safety |
-| `docs/plans/2026-04-10-phase81-webapp-data-embedding.md` | Implementation plan (6 tasks) |
-### Changed Files
-| File | What changed |
-|------|-------------|
-| `call_bot/services/protocols.py` | Added `PageDataReader` protocol — `get_page_data(contact_id)` without auth check (ISP: separate from `FormReader` which requires `telegram_id`) |
-| `call_bot/services/contact_form_service.py` | Added `get_page_data()` method — same as `get_form()` minus access check |
-| `call_bot/providers/contact_form.py` | Added `PageDataReader` to `AnyOf` return type |
-| `main.py` | Import + include `webapp_page_router` before `StaticFiles("/webapp")` mount |
-| `.claude/rules/main.md` | Documented mount order (CRITICAL) + page.py route |
-| `.claude/rules/project-structure.md` | Added `page.py`, `PageDataReader` to file map |
-### How It Works
-1. Module-level: read `webapp/index.html` once, validate `<!--__DATA__-->` marker exists
-2. `GET /webapp?contact_id=42` → `PageDataReader.get_page_data(42)` → `FormData`
-3. Serialize via `FormResponse.model_dump_json()` (same schema as API endpoint)
-4. Escape `</` → `<\/` (prevent `</script>` XSS), inject into HTML template
-5. Frontend: `document.getElementById("__DATA__")` → `JSON.parse()` → `mountForm()` directly (skip skeleton + API fetch)
-6. Fallback: missing contact_id, ContactNotFoundError, or any exception → plain HTML → frontend falls back to API fetch
-### Key Decisions
-- `PageDataReader` protocol (not `FormReader`) — `FormReader.get_form()` requires `telegram_id` for access check, page endpoint has no auth
-- `except Exception` with `logger.exception()` for graceful degradation — Mini App page must always load (200), never 500
-- Module-level HTML read — one file read at import, reused for all requests
-- `</` → `<\/` escaping — standard JSON-in-HTML-script-tag safety pattern
-### Test Results
-- 1376 tests pass, 0 failures
-- 4/4 manual mutations killed (negative contact_id, XSS escaping, broad except, template return)
-
-
-## Phase 86: Edit-Only Message Updates (ccb57e8..dd43fff)
-**Date:** 2026-04-17
-**Goal:** Remove the `delete + send_message` fallback from the trainee card/batch render chain. Rename `_edit_or_send` → `_edit_message`, make it edit-only, and drop the now-unused `session` parameter from five functions + all call sites. Recovery from a lost message is always via `/start`.
-### Changed Files
-| File | What changed |
-|------|-------------|
-| `call_bot/features/trainee/render_card.py` | Renamed `_edit_or_send()` → `_edit_message()`. Removed `delete_message + send_message` fallback block (~15 lines). New body: try `edit_message_text`, catch `TelegramBadRequest` / `TelegramNotFound` / `TelegramForbiddenError`, log and return. `"message is not modified"` branch logs at `debug` (routine no-op, doesn't spam `TelegramErrorHandler`); others log at `warning`. `TelegramNetworkError` intentionally NOT caught — propagates to fire-and-forget callback. Dropped `session: RedisTraineeSession` from `_edit_message`, `render_card`, `fire_and_forget_render`. Removed imports: `contextlib`, `TelegramAPIError`, `RedisTraineeSession` |
-| `call_bot/features/trainee/render_batch.py` | Import `_edit_or_send` → `_edit_message`. Dropped `session` from `render_batch_list`, `fire_and_forget_batch_render`. Removed `RedisTraineeSession` import |
-| `call_bot/features/trainee/handlers/card.py` | Dropped `trainee_session: FromDishka[RedisTraineeSession]` DI + call-site arg from `on_contact`, `on_call`, `on_refresh`. Removed import |
-| `call_bot/features/trainee/handlers/disposition.py` | Dropped `trainee_session` DI + call-site arg from `on_disposition`. Removed import |
-| `call_bot/features/trainee/handlers/batch.py` | Kept `trainee_session` DI (still used for `save_batch` / `get_msg_id`). Dropped only the pass-through arg in `fire_and_forget_batch_render` / `render_batch_list` calls (3 call sites) |
-| `call_bot/api/routes/call_end.py` | Dropped `session: RedisTraineeSession` from `_render_card_best_effort` and `handle_call_end`. Removed import |
-| `call_bot/api/routes/call_answer.py` | Dropped `session: RedisTraineeSession` from `handle_call_answer`. Removed import |
-| `call_bot/api/routes/__init__.py` | Dropped `session: FromDishka[RedisTraineeSession]` from `handle_webhook`. Removed pass-through to `handle_call_end` / `handle_call_answer`. Removed import |
-| `call_bot/api/routes/webapp/form.py` | Dropped `session: FromDishka[RedisTraineeSession]` from `update_form`. Dropped `session` from `_try_rerender_card` signature. Removed import |
-| `tests/call_bot/features/trainee/test_render.py` | Removed 3 old fallback tests (`test_not_modified_deletes_old_and_sends_new`, `test_message_deleted_sends_new`, `test_bad_request_other_sends_new`). Updated `test_edit_success` with `assert_awaited_once_with(...)` to pin call shape. Added 5 new tests: `test_not_modified_logs_debug_and_returns`, `test_not_found_logs_warning_and_returns`, `test_bad_request_logs_warning_and_returns`, `test_forbidden_logs_warning_and_returns`, `test_network_error_propagates`. Log-level assertions via `patch(f"{_MODULE}.logger")` (not `capture_logs()` — incompatible with `cache_logger_on_first_use=True` under pytest-xdist) |
-| `tests/call_bot/features/trainee/test_background_render.py` | Removed `session=AsyncMock()` kwarg from 4 `fire_and_forget_render` / `fire_and_forget_batch_render` calls |
-| `tests/call_bot/api/test_unitalk.py` | Removed `session` parameter from `_MockProvider.__init__` + helper signature. Removed `session` property. Removed `RedisTraineeSession` import |
-| `tests/call_bot/api/webapp/test_form.py` | Removed `redis_trainee_session` provider from `_MockProvider`. Removed `RedisTraineeSession` import |
-| `docs/call/rules.md` | Replaced `_edit_or_send()` line in "Одно сообщение, много состояний" section with `_edit_message()` edit-only description |
-| `docs/call/trainee/call.md` | Replaced `_edit_or_send graceful` mention with `_edit_message` edit-only description |
-| `docs/call/trainee/onboarding.md` | Added "Восстановление потерянного сообщения" section — documents /start recovery path |
-| `docs/call/trainee/batch-list.md` | Added "Восстановление" section — edit silently fails, user presses /start |
-| `.claude/rules/handlers.md` | §2 — updated DI dep counts after removing `RedisTraineeSession`. §4 — `_edit_or_send()` → `_edit_message()`. §15 — rewrote "Edit-or-send fallback" as "Edit-only message updates" |
-| `.claude/rules/project-structure.md` | Inline comment `_edit_or_send` → `_edit_message` |
-### How It Works
-1. **Happy path** — `render_card` / `render_batch_list` calls `_edit_message(bot, telegram_id, msg_id, text, kb)` → `bot.edit_message_text(...)` succeeds → nothing else happens.
-2. **"Not modified" no-op** — Telegram raises `TelegramBadRequest` with "message is not modified" (duplicate refresh, content unchanged). `_edit_message` detects via substring match, logs `edit_message_not_modified` at `debug`, returns. `TelegramErrorHandler` filters ERROR+ so this never lands in Telegram error topic.
-3. **Edit fails (user deleted message / bot blocked / other BadRequest)** — Logs at `warning` level with event name (`edit_message_not_found` / `edit_message_bad_request` / `edit_message_forbidden`) + telegram_id + msg_id + error text. Returns silently. No new message created, no Redis mutation. User recovers via `/start`, which deletes tracked messages and re-sends onboarding.
-4. **Network error** — `TelegramNetworkError` propagates to `_on_render_done` (fire-and-forget callback) which logs at ERROR via `exc_info=...`. Same pre-Phase-86 behaviour. Pinned by `test_network_error_propagates`.
-### Key Decisions
-- **String match on "message is not modified"** — aiogram 3.x has no dedicated subclass for this case. Substring check + `logger.debug` is the idiomatic workaround; inline comment documents why.
-- **`TelegramNetworkError` not caught** — transient failures belong at the ERROR logging level via fire-and-forget callback. Catching here would hide real infrastructure problems.
-- **Dropped `RedisTraineeSession` from entire render chain** — the param was only used by the old fallback to persist new msg_id. After fallback removal, param is dead weight. Dropped from 5 function signatures + 10 call sites.
-- **Log-level tests use `patch(f"{_MODULE}.logger")` not `capture_logs()`** — discovered during audit that project config has `cache_logger_on_first_use=True` and `test_logging_config.py` calls `setup_logging()`, which freezes loggers under pytest-xdist shared workers. Patching the module-level `logger` is immune to cache state.
-### Test Results
-- 1419 tests pass, 0 failures (was 1420: net -1 since 3 old tests removed, 2 added; 5 new tests overall for `_edit_message`).
-- New assertions: `assert_awaited_once_with(...)` pins call shape; each exception test checks `mock_logger.<level>.assert_called_once()` + `.call_args.args[0] == "<event>"` + other-level `assert_not_called()`.
-- Ruff clean, mypy clean on Phase 86 files (24 pre-existing dict-unpacking errors in `test_unitalk.py` unchanged).
-- Plan: `docs/plans/2026-04-17-phase86-edit-only-messages.md`
-- Commits: ccb57e8, ec3ce1d, 40c1c3e, 4ebd33a, cc0ec8c, d5db96f, dd43fff
+### Commits
+e11cc26, c8b5916, de5f869, c9fb9bc, a3d920c, 3784071, ee5a22a, 1fbf826, f5713dd, 3511fb0, 0b285d9, d75fdb6
