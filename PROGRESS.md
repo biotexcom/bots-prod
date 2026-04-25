@@ -405,77 +405,6 @@ Known pre-existing flake (`test_contact_potential_reader.py::TestGetPage::*` —
 ### Test Results
 1699+ tests pass (vs 1596 S3 baseline, +103 new). Known S3 flake (`test_backfill_creates_added_to_pipeline_for_existing_hot`, xdist DB-sharing race) still intermittent; passes in isolation. Track A test breakdown: 19 compute_track_a (15 scenario + 4 Hypothesis), 7 PeriodService, 13 track_a_line, 10 period_templates, 6 sub_period_render, 7 sub_coke_render, 3 callbacks, 6 dispatcher, 4 period_waiting_picker, 4 coke_start_picker, 4 period_reschedule_picker, 4 period_cancel_flow, 4 coke_stop_flow, 5 sub_card_buttons, 4 scenarios E2E, 2 date_picker entity_id regression.
 
-## Phase S3: LLM Infrastructure + 3 FSM Flow Constructors (2026-04-21)
-**Date:** 2026-04-21
-**Goal:** Ship reusable FSM flow-constructors (`TextInputWithLLMFlow`, `DatePickerFlow`, `PreconfirmTextInputFlow`) and the `LLMNormalizer` Gemini Flash-Lite client. No user-visible UI changes — S4–S6 consume these. Flow state persisted in `RedisStorage` so a bot restart mid-flow continues from the exact same step.
-**Plan:** `docs/plans/2026-04-21-phase-s3-llm-and-flow-constructors.md` (12 tasks + pre-mortem hardening + async-safety audit)
-### Created files
-| File | Purpose |
-|------|---------|
-| `potential/models/llm.py` | `NormalizedPair` (Pydantic schema for Gemini structured output) + `NormalizedResult` (frozen slots dc with `llm_failed` flag) |
-| `potential/services/llm_normalizer.py` | `GeminiLLMNormalizer` — `gemini-2.5-flash-lite`, `stamina.retry_context` (3×, exponential backoff), `asyncio.Semaphore(5)` concurrency bound, graceful degradation on failure returns `llm_failed=True` |
-| `potential/providers/llm_normalizer.py` | `LLMNormalizerProvider` (APP scope) — `AnyOf[LLMNormalizer, GeminiLLMNormalizer]` |
-| `libs/flows/__init__.py` | Package re-exports + `__all__` |
-| `libs/flows/text_input_llm.py` | `FlowStepAction`, `FlowStepCb`, `SaveContext`, `TextInputLLMConfig`, `create_text_input_llm_router` (4-state FSM) |
-| `libs/flows/date_picker.py` | `DatePickerConfig`, `create_date_picker_router` (wraps `aiogram_calendar.SimpleCalendar`, graceful locale fallback) |
-| `libs/flows/preconfirm.py` | `Suggestion`, `_SuggestionDict`, `SugCb`, `PreconfirmConfig`, `create_preconfirm_router` (step-0 suggestions + nested TextInputWithLLMFlow) |
-| `tests/libs/flows/__init__.py` + `conftest.py` | `FlowStates` group, `llm` AsyncMock (spec=GeminiLLMNormalizer), `make_redis_storage` factory for restart-resilience |
-| `tests/libs/flows/test_text_input_llm.py` | 12 tests — full-cycle save (ru+uz), llm_failed render, manual-save branch, cancel from 3 states, config validation, empty-text, exception propagation, restart-resilience, hypothesis property |
-| `tests/libs/flows/test_date_picker.py` | 5 tests — entry renders calendar, cancel, date select (monkeypatch), month nav, config validation |
-| `tests/libs/flows/test_preconfirm.py` | 6 tests — step0 render, pick fast-save, manual transition, cancel, stale-pick swallow, config validation |
-| `tests/potential/models/test_llm.py` | 7 model tests (NormalizedPair + NormalizedResult invariants) |
-| `tests/potential/services/test_llm_normalizer.py` | 15 tests — success, graceful degradation (retry exhausted / timeout / APIError), edge cases (empty/whitespace), cancellation propagation, bounded concurrency, observability logging, Protocol/concrete parity, hypothesis (source_lang preserved + llm_failed equalizes ru==uz) |
-| `tests/potential/providers/test_llm_normalizer_provider.py` | Provider APP-scope singleton + empty-key ValueError guard |
-### Modified files
-| File | What changed |
-|------|-------------|
-| `pyproject.toml` | Added `aiogram-calendar>=0.6.0,<0.8.0` (PM-S3-5 pinned to guard against breaking API changes) |
-| `potential/services/protocols.py` | Added `LLMNormalizer` Protocol (runtime_checkable, architecture §14.4 swap-provider plan) |
-| `tests/potential/conftest.py` | `PotentialMockHolder.llm_normalizer` + `PotentialTestProvider.llm_normalizer` (AnyOf) |
-| `tests/potential/providers/test_providers.py` | `_StubInfra.settings` for LLMNormalizerProvider resolution |
-| `docs/potential/architecture.md` | §17 Phase S3 marked DONE |
-| `.claude/rules/project-structure.md` | Added libs/flows/ + potential/models/llm.py + potential/services/llm_normalizer.py + potential/providers/llm_normalizer.py |
-| `.claude/rules/dependency-injection.md` | Added §21 LLMNormalizerProvider |
-| `.claude/rules/development-plan.md` | Phase S3 moved out of pending |
-### How It Works
-1. Consumer (S4-S6) builds a `TextInputLLMConfig` with its own `StatesGroup`, entry_filter, and bilingual text callbacks; wires the router via `create_text_input_llm_router(config, llm=...)`.
-2. Entry callback → renders prompt + cancel; user types text → LLM normalizes (`normalize_bilingual(text, source_lang)` → `NormalizedResult`) → confirm card with ✅/✏️/◀.
-3. On `llm_failed=True`, the confirm card switches to the failure template so the trainee keeps her original text.
-4. ✏️ → manual FSM state → repeat save/cancel on the user's own text (`normalized_by_llm=False`).
-5. `state.clear()` BEFORE `on_save` (PM-S3-4) — if the consumer's on_save raises, a retry starts with a fresh FSM.
-6. DatePickerFlow wraps `aiogram_calendar.SimpleCalendar`; `_build_calendar` gracefully falls back to English labels if system locale isn't installed (logs `date_picker_locale_fallback`).
-7. PreconfirmTextInputFlow adds a step-0 suggestion menu before the inner TextInputWithLLMFlow — pick a suggestion → fast save (LLM skipped); click ✏️ → transition to inner `waiting_input`.
-### Key Decisions
-- **LLMNormalizer as Protocol + concrete GeminiLLMNormalizer**: enables `AnyOf[...]` DI swap per architecture §14.4 fallback plan (Flash-Lite → full Flash → Claude Haiku 4.5) without touching consumers.
-- **Bounded concurrency via asyncio.Semaphore(5)**: mirrors `libs/ocr/gemini_service.py`; prevents stampede across 12 flow instances.
-- **`stamina.retry_context` instead of `@stamina.retry`**: gives per-attempt visibility for `llm_call_retried` WARNING log.
-- **Graceful degradation returns `NormalizedResult(llm_failed=True)` instead of raising**: architecture §3.12 mandates UX continuity; the flag IS the contract, not a silent default.
-- **`state.clear()` BEFORE consumer callbacks**: PM-S3-4 — if on_save / on_suggestion_picked / on_selected raises, the next entry starts fresh rather than risking double-save.
-- **`pydantic.ValidationError` added to retryable tuple**: PM-S3-3 — if Gemini SDK drifts from schema-mode, we retry 3× before degrading.
-- **`aiogram-calendar>=0.6.0,<0.8.0` pinned**: PM-S3-5 — narrow range guards against breaking API changes until migration is explicitly validated.
-- **`entity_id` in SaveContext (not `contact_id`)**: keeps `libs/flows/` domain-agnostic; consumer sets FSM data under `config.entity_id_key` before entry.
-### Observability
-- `llm_call_succeeded(text_length, original_lang, latency_ms)` at INFO
-- `llm_call_retried(attempt)` at WARNING (from stamina retry_context)
-- `llm_failed(error, text_length, source_lang)` at ERROR via `logger.exception` (includes traceback → TelegramErrorHandler)
-- `pipeline_flow_started/step/cancelled(flow_type, contact_id, telegram_id)` at INFO
-- `date_picker_flow_started(flow_type, contact_id, telegram_id)` at INFO
-- `date_picker_locale_fallback(requested, error)` at WARNING (safe to ignore in dev; Docker should install ru_RU.UTF-8)
-- `flow_input_delete_failed` / `flow_manual_delete_failed` at DEBUG (best-effort delete)
-- `preconfirm_stale_pick(telegram_id, idx, available)` at WARNING
-### Test Results
-- **1596 tests pass, 2 pre-existing flakes** (`test_backfill_creates_added_to_pipeline_for_existing_hot` + `test_single_candidate_end_to_end` — xdist DB-sharing race, not S3-introduced; pass in isolation). +202 new tests since S2 (1394→1596 on green subset).
-- New property-based: source_lang preserved under random sampled lang, ru==uz equality invariant under forced degradation, reason_ru matches LLM output for arbitrary Unicode input.
-- Restart-resilience test pairs two `Dispatcher` instances against a shared `FakeServer` — state survives teardown.
-- mypy + ruff clean on all S3 files (`libs/flows/`, `potential/models/llm.py`, `potential/services/llm_normalizer.py`, `potential/services/protocols.py`, `potential/providers/llm_normalizer.py`).
-### Phase 0.5 LLM sanity (architecture §14.4 gate) — PASSED
-- 51 realistic uz+ru phrases (medical terms, casual labels, long sentences, edge cases) normalized via live `GEMINI_API_KEY`.
-- **Schema fix caught by gate**: initial `NormalizedPair` used `ConfigDict(frozen=True, extra="forbid")` which Pydantic serializes as `additionalProperties: false`. Gemini API rejects this field (HTTP 400 `Unknown name "additional_properties"`). Fixed by dropping `extra="forbid"` (frozen still enforced). Test `test_rejects_extra_fields_preserved_frozen` renamed to `test_preserved_frozen` with comment documenting the constraint.
-- **After fix**: 51/51 success (`normalized_by_llm=True`), zero `llm_failed`.
-- **Latency**: median 744 ms, p95 2129 ms, max 2440 ms — well under §14.4 targets (median ≤2500ms, p95 ≤5000ms).
-- **Quality assessment (manual)**: ≥70% production-ready on both languages. Known errors observed: medical idiom drift (`давление высокое` → `Boshingiz baland` = «голова высокая» вместо `Qon bosimi baland`), 3rd→2nd person shift on some uz passive forms, minor number drift (`через неделю` → `Olti kun` = 6 days). All match the Tandfonline 2025 peer-reviewed finding (§14.1) that ALL top LLMs make systematic morphological errors on Uzbek — not fixed by switching provider. Confirm-step UI (✏️ Исправить) exists for exactly this.
-- **Gate decision**: ≥70% OK + latency in spec → Flash-Lite approved for prod rollout.
-
 ## Phase S5c: Inline-tab anchor + /start batch-delete (2026-04-24)
 **Date:** 2026-04-24
 **Goal:** Replace S5b's `ReplyKeyboardMarkup` (intercepted by `ContentFilterMiddleware` before `tab_switch_to_*` handlers; also emitted "phantom echo" DMs on every tap) with an **inline-tab anchor message** carrying two coloured `InlineKeyboardButton`s. Convert `/start` from "send + accumulate" to "batch-delete previously-tracked bot messages, then install fresh anchor + main" — a trainee chat never grows beyond `anchor + main + sub-cards-since-last-/start`.
@@ -558,3 +487,125 @@ Known pre-existing flake (`test_contact_potential_reader.py::TestGetPage::*` —
 
 ### Commits
 e11cc26, c8b5916, de5f869, c9fb9bc, a3d920c, 3784071, ee5a22a, 1fbf826, f5713dd, 3511fb0, 0b285d9, d75fdb6
+
+## Phase S6: Track C + finalization (program / not-joined / archive / return-to-queue) (2026-04-25)
+**Date:** 2026-04-25
+**Goal:** Ship the entire finalization surface for the potential pipeline — `[💭 Другое]` (Track C, exclusive vs A/B), `[🏁 Финал]` (preconditions = coke finished + analyses(ok); two outcomes), `[🗑 В архив]` (auto-criteria + doctor-reject reuse), `[↩️ В обзвон]` (history-last suggestion + 30d available_from). Plus 3 S5c-discovered blockers: `_NoExtrasCalendar` strips library `Cancel`/`Today` buttons, `contact_id` encoded in every sub-card CallbackData (fixes `KeyError` after fresh SAVE), `[◀ К списку]` row added to NORMAL+OTHER_ACTIVE main card.
+**Plan:** `docs/plans/2026-04-24-phase-s6.md` — reviewed by 18 skill subagents (`python-design-patterns` / `python-performance` / `postgres-patterns` / `python-layered-architecture` / `python-idioms` / `async-python-patterns` / `error-handling-patterns` / `redis-patterns` / `telegram-features` / `structured-logging` / `tighten-types` / `try-except` / `pre-mortem` / `python-testing-strategies` / `test-quality` + 3 n/a) BEFORE coding; executed by 11 parallel implementation subagents in 4 batches.
+
+### Architectural decision — archive lifecycle (resolved during planning by reading `db/migrations/call_bot/001_init.sql`)
+- **Same `id` lives in `contacts` ↔ `contacts_trash`.** Old `move_to_trash` deleted from `contacts` and `contacts_trash.id` had its own auto-sequence — combined with `candidate_events.contact_id ON DELETE CASCADE`, a naive archive would wipe the entire history. Decision: drop CASCADE, drop IDENTITY on `contacts_trash.id`, change `move_to_trash` to copy with `INSERT INTO contacts_trash (id, ...) VALUES (v_contact.id, ...)` so the trash row keeps the original id forever.
+- **`assign_batch` filters by NOT EXISTS finalization events** instead of the old `status='archived' AND disposition_at < now()-60d` branch (which would have re-recycled archived contacts).
+
+### Created files
+
+| File | Purpose |
+|------|---------|
+| `db/migrations/call_bot/005_archive_preserve_id.sql` | Drops the FK constraint on `candidate_events.contact_id`; `ALTER TABLE contacts_trash ALTER COLUMN id DROP IDENTITY`; replaces `move_to_trash` to insert `id=v_contact.id`; replaces `assign_batch` with the `NOT EXISTS finalization-events` filter; creates partial index `idx_events_finalized` for the lookup. Single transaction, idempotent (`IF NOT EXISTS`). |
+| `db/migrations/call_bot/006_callback_recycle.sql` | Added during PR-review post-work — fixes 2 critical defects the code-reviewer agent caught: (a) `ALTER TABLE contacts ADD COLUMN IF NOT EXISTS available_from date` (return-to-queue UPDATE was crashing with `UndefinedColumnError`), (b) extends `assign_batch` WHERE clause with `OR (status IN ('hot','warm') AND assigned_to IS NULL AND (available_from IS NULL OR available_from <= CURRENT_DATE))` (returned contacts were leaking from both list AND batch forever). |
+| `db/migrations/potential/002_unique_finalization.sql` | `ALTER TABLE contacts ADD COLUMN IF NOT EXISTS in_program_at timestamptz`. Two partial UNIQUE indexes — `idx_unique_contact_joined_program` and `idx_unique_contact_archived` on `candidate_events (contact_id) WHERE event_type = ...` — DB-level dedup that translates to `FinalePreconditionsNotMet`/`ArchiveWriteError` on double-tap. Plain `CREATE INDEX IF NOT EXISTS` (not CONCURRENTLY — migration runner wraps in transaction). |
+| `potential/services/track_state/finale_preconditions.py` | `compute_finale_preconditions(events) -> FinalePreconditions` — pure function. Single backward pass with `analysis_seen` flag (most recent `analysis_result` decides supersession — earlier `verdict=ok` followed by `treatment_needed`/`rejected` returns `met=False`). Bails with `_NOT_MET` sentinel on ANY `CONTACT_{ARCHIVED,RETURNED_TO_QUEUE,JOINED_PROGRAM,NOT_JOINED_PROGRAM,REJECTED}` event in the chain — defends cross-trainee race. |
+| `potential/models/finale.py` | `FinalePreconditions` `@dataclass(frozen=True, slots=True)` with `met: bool`, `previous_coke_event_id: int \| None`, `previous_analysis_event_id: int \| None`. Module-level `_NOT_MET` singleton enforces the "ids non-None iff met=True" invariant by construction. |
+| `potential/services/other_service.py` | `OtherService.{save_waiting_other, complete_other, reschedule_other, cancel_other}`. `__slots__ = ("_writer",)`. Each method emits one event; payload uses `{...}` literal; ru/uz pair preserved on cancel. |
+| `potential/services/finale_service.py` | `FinaleService.mark_joined_program` opens `pool.acquire() + conn.transaction()`, calls `events.append_on_conn(CONTACT_JOINED_PROGRAM, ...)` then `contacts.mark_in_program_on_conn`. Re-checks preconditions inside; translates `UniqueViolationError` → `FinalePreconditionsNotMet` (stale-keyboard double-tap), other `asyncpg.PostgresError` → `FinaleWriteError`. `mark_not_joined_program` is a single `events.append` (no contacts UPDATE per `final-flow.md` Ветка B). |
+| `potential/services/archive_service.py` | `ArchiveService.archive_contact` — single transaction: `events.append_on_conn(CONTACT_ARCHIVED, ...)` + `contacts.mark_archived_on_conn` + `contacts.move_to_trash_on_conn`. Translates `UniqueViolationError` → `ArchiveWriteError("contact already archived")`. `criteria_matched: Sequence[str]` per ISP. |
+| `potential/services/callback_service.py` | `ReturnToQueueService.return_to_queue` — reads LAST `ADDED_TO_PIPELINE` event for status mapping (`wants_program/manually_added → hot`, `thinking → warm`); computes `available_from = business_today() + 30d`; transactional event + UPDATE contacts; status/assigned_to/assigned_at/available_from set together. |
+| `potential/services/history_suggestion.py` | `build_history_suggestion(events) -> Suggestion \| None` — `for ev in reversed(events)` early-return on first match. Frozenset `_CALLBACK_REASON_CODES = {'no_show','not_treated','stopped_coke','period_cancelled','other_cancelled','not_joined'}` — `doctor_reject` deliberately excluded (archive-only path per spec). |
+| `potential/services/batch_cleanup.py` | `remove_contact_from_all_batches(redis, contact_id) -> int` — SCANs `pot:session:*` and `call:session:*` keyspaces; decodes the `batch` JSON in each session hash, filters out `contact_id`, writes back. Wraps in `try/except (ConnectionError, TimeoutError, OSError)` + warn-log + return 0 (Redis errors must NOT propagate post-commit). |
+| `potential/features/potential_pipeline/handlers/track_c/` (8 files) | `dispatcher.py` (EMPTY/CLOSED → enter flow, OTHER_ACTIVE → render sub-card), `states.py` (`OtherFlowSG` 5 states + `OtherCancelSG` 4 states), `other_text_flow.py` (stage-1 text+LLM, ZERO DB writes — partial-flow safety), `other_end_date_picker.py` (stage-2 calendar with mode-stale guard + FSM validation + `state.clear()` before service), `sub_card_buttons.py` (BACK reads `contact_id` from CallbackData), `other_complete.py`, `other_reschedule_picker.py`, `other_cancel_flow.py`. |
+| `potential/features/potential_pipeline/handlers/finale/` (3 files) | `dispatcher.py` (precondition guard via `card.finale_preconditions.met`), `joined_handler.py` (TaskGroup-wrapped `except* ContactNotFoundError`, `state.clear()` at top), `not_joined_flow.py` (TextInputWithLLMFlow consumer). |
+| `potential/features/potential_pipeline/handlers/archive/` (3 files) | `auto_criteria.py` (`_ARCHIVE_RULES` table over `_AGE_MIN=18`/`_AGE_MAX=38`/`_CESAREAN_CAP=2` constants; comprehension over append-loop; doctor-reject reuse appended only when `card_mode == REJECTED` — copies SOURCE event's `reason_ru`/`reason_uz` separately, NOT duplicating `final.reason`), `archive_flow.py` (PreconfirmTextInputFlow consumer with `_NeverEntry` filter — entry via explicit `enter_archive_flow` call from `card.py`). |
+| `potential/features/potential_pipeline/handlers/callback/return_flow.py` | PreconfirmTextInputFlow for return-to-queue. `enter_return_flow` builds optional history suggestion; PICK / inner SAVE handlers call `QueueReturner.return_to_queue` then `remove_contact_from_all_batches` (post-commit Redis cleanup, errors swallowed). REJECTED-mode guard surfaces `popup_blocked_by_rejected()` toast in the card.py dispatcher. |
+| `potential/features/potential_pipeline/render/{sub_other,sub_finale,archive_confirm,callback_confirm}.py` | 4 new render modules; each `build_*_text(card)` (NOT primitives — accepts `PotentialCardData`), `build_*_keyboard(*, contact_id)`, `render_*`, `fire_and_forget_*`. `sub_other` has 5-bucket dynamic hint via `_plural_ru`/`_plural_uz`. |
+| `potential/features/potential_pipeline/templates/{track_c,finale_not_joined,archive_flow,callback_flow}.py` | 4 new templates modules — every method returns `_t(ru, uz)`. UZ ≠ RU snapshot tests added per file. |
+| Test files (~15 new) | `test_compute_track_c.py` + `test_compute_finale_preconditions.py` + `test_history_suggestion.py` + `test_batch_cleanup.py` + 4 service unit-test files + 5 handler-integration test directories + 5 bilingual snapshot test files + 4 regression files (calendar-no-extras, sub-card-button-after-save, callback-budget, prefix-uniqueness). 100+ new tests including ~15 Hypothesis property tests. |
+
+### Changed files
+
+| File | What changed |
+|------|-------------|
+| `potential/models/enums.py` | Added `ReasonCode.{DONE, OTHER_CANCELLED}` (PM-1 stable values for Track C). Added `FinalStatus.{REJECTED, NOT_JOINED}` — interim-final states (contact stays in list with limited buttons but compute_finality must surface them so renderers see the bilingual reason from the same FinalState shape). |
+| `potential/models/track_state.py::OtherTrackState` | Stub replaced with full S6 fields (description_ru/uz, end_date, overdue_days, extension_count, other_event_id, closed_at, closed_reason_code, closed_reason_ru/uz). Empty-string sentinels match existing `PeriodTrackState` convention. |
+| `potential/models/card_data.py::PotentialCardData` | Added `finale_preconditions: FinalePreconditions = field(default=_NOT_FINALIZABLE)` — non-Optional with sentinel default so handlers/renderers never see `None`. `TraineeCardService.fetch_card` populates it via `compute_finale_preconditions(events)` inside the existing TaskGroup (single fetch per click rule preserved). |
+| `potential/services/track_state/finality.py` | Extended `_FINALIZATION_MAP` with `CONTACT_REJECTED → REJECTED` and `CONTACT_NOT_JOINED_PROGRAM → NOT_JOINED`. Replaced `FinalState.reason: str \| None` with `reason_ru` + `reason_uz` (production previously had `card.final is None` for REJECTED/NOT_JOINED → empty banner; tests passed because they artificially constructed FinalState — caught by code-reviewer agent post-implementation). Added `@property reason` returning `reason_ru` for backward compat. |
+| `potential/services/track_state/other.py::compute_track_c` | Stub replaced with full single-pass fold. Module constants `_CLOSED_KINDS`/`_TRACK_C_REASON_CODES` (Final frozenset). Uses `copy.replace` for transitions. Reopen-after-close: a new `ACTION_SCHEDULED(kind=other)` after CLOSED_* opens fresh OTHER_ACTIVE (last-event-wins, per spec). `compute_finale_preconditions` follow-up fix: removed the early-break (Hypothesis caught a falsifying example where finalization at t1 is followed by coke+analysis at t2/t3 — with break, the function returned met=True; without, the finalization-bail hits correctly). |
+| `potential/repositories/candidate_events_repo.py` | Added `append_on_conn(conn, ...) -> int` — service-with-transaction enabler (caller owns the connection + transaction lifecycle). Mirrors existing `append` body but uses caller's `conn.fetchrow`. |
+| `potential/repositories/protocols.py` | Added `EventWriterOnConn` `@runtime_checkable Protocol` with single method. `CandidateEventsProvider` extends `AnyOf[..., EventWriterOnConn]`. |
+| `call_bot/repositories/contact_repo.py` | Added 4 `_on_conn` methods (`mark_in_program_on_conn`, `mark_archived_on_conn`, `move_to_trash_on_conn`, `return_to_queue_fields_on_conn`) and `get_by_id_any` (reads `contacts`, falls back to `contacts_trash` — used by history view + finalization renderers). All `_on_conn` methods accept caller-supplied `asyncpg.Connection`. |
+| `call_bot/repositories/protocols.py` | Added 4 narrow Protocols (`ContactByIdAnyReader`, `ContactInProgramWriter`, `ContactArchiveWriter`, `ContactReturnToQueueWriter`). All `@runtime_checkable`. |
+| `call_bot/providers/contact.py` | Appended 4 new Protocols to the REQUEST-scope `AnyOf[...]` union. |
+| `potential/features/potential_pipeline/handlers/card.py` | Removed PERIOD/ANALYSES/ARCHIVE/RETURN_TO_QUEUE/OTHER/FINAL from `_DISABLED_ACTIONS` (HISTORY remains stub until S7). Added exclusivity-popup logic with `_is_track_active(track)` helper — Other ↔ A/B mutual exclusion. Added inline lazy-import dispatch for OTHER → `enter_other_flow`, FINAL → `handle_finale_entry`, ARCHIVE → `enter_archive_flow`, RETURN_TO_QUEUE → `enter_return_flow` (with REJECTED-mode red-button popup). |
+| `potential/features/potential_pipeline/templates/main_card.py` | Added `mode_other_active_banner(*, description, end_date_iso, overdue_days)` — Mode 2 renderer (`💭 ... до DD.MM.YYYY` / `💭⚠️ ... — срок прошёл`). Added 6 new finale popups + sub_finale buttons + 2 exclusivity popups. |
+| `potential/features/potential_pipeline/render/main_card.py::_build_mode_body` | Added Mode 2 (`OTHER_ACTIVE`) branch — reads `card.track_c.description_ru/uz` via `_lang_var.get()`, calls `mode_other_active_banner`. Hides A/B per `other-flow.md`. Added `_final_reason(final)` helper for bilingual REJECTED/NOT_JOINED banner reasons. |
+| `potential/features/potential_pipeline/render/main_card.py::build_main_card_keyboard` | NORMAL+OTHER_ACTIVE branch now appends `[◀ К списку]` as a 5th row (S5c-discovered fix 0c — was 8 buttons, now 9). |
+| `potential/features/potential_pipeline/callbacks.py` | Added `contact_id: int` field to `PeriodSub` and `TrackBSub` (S5c fix 0b — fixes `KeyError` after fresh SAVE). New `TrackCSub` (prefix `trkc`) and `FinalSub` (prefix `fin`) classes — each with `action: <enum>` first, `contact_id: int` last (PM-1 stability). |
+| All 14+ sub-card render + handler files | Render: every `PeriodSub/TrackBSub(action=...).pack()` now passes `contact_id=card.contact.id`. Handlers: every entry handler reads `cb.callback_data.contact_id` and writes to FSM via `state.update_data(...)` BEFORE delegating to libs/flows entry. BACK handlers read `contact_id` directly from `callback_data`, no FSM dependency. |
+| `libs/flows/date_picker.py` | New `_NoExtrasCalendar(SimpleCalendar)` subclass overriding `start_calendar` to strip the library's `Cancel`+`Today` row (whitelist guard checks last row's first button text ∈ {"Cancel", "Today"} — defensive against library upgrades). `build_calendar(lang)` instantiates this subclass. New `_extract_contact_id(callback_data)` helper + `_on_entry` writes `contact_id` to FSM from callback_data when present. |
+| `libs/flows/text_input_llm.py` | Same `_extract_contact_id` + FSM-population pattern as date_picker (S5c fix 0b). |
+| `tests/conftest.py` | `delete_call_bot_data` cleanup explicitly deletes `candidate_events` (the CASCADE that previously cleaned them is gone after migration 005). Guarded with `to_regclass` check so tests in packages where the potential migration hasn't applied don't blow up. |
+
+### How It Works
+
+1. **`[💭 Другое]` (Track C entry)**:
+   1. Card dispatcher checks exclusivity: if Track A or B has `kind != EMPTY` and `kind not in _CLOSED_KINDS` → `popup_other_blocked_by_active_tracks()` toast, return.
+   2. Else lazy-import `enter_other_flow(callback, state, contact_id)` — writes `contact_id` to FSM, transitions to `OtherFlowSG.waiting_input`, edits message to text prompt with `[◀ Отмена]`.
+   3. Trainee types description → `TextInputWithLLMFlow._on_input` calls Gemini `LLMNormalizer.normalize_bilingual` → renders confirm card.
+   4. SAVE on stage 1 — `state.update_data({description_ru, description_uz, source_lang, normalized_by_llm, entry_msg_id})` + `state.set_state(OtherFlowSG.waiting_end_date)` + emits calendar via `build_calendar(lang).start_calendar()` with `[◀ Отмена]` row appended. **Zero DB events written here** (partial-flow safety).
+   5. SAVE on stage 2 — calendar handler re-fetches card, aborts to `popup_state_changed_refresh()` if `card.mode != NORMAL`; validates required FSM keys, pops to `popup_session_expired()` if missing; `state.clear()` BEFORE `OtherSaver.save_waiting_other(...)` (PM-S3-4 idempotent retries); re-fetches and renders sub-card.
+
+2. **`[🏁 Финал]` (Finale)**:
+   1. Card dispatcher reads `card.finale_preconditions.met`. False → `popup_finale_preconditions_not_met()` toast.
+   2. True → render `sub_finale` (3 buttons: ✅ Попала / 🏁❌ Не попала / ◀ Назад).
+   3. `[✅ Попала]` → `joined_handler` calls `FinaleService.mark_joined_program`. Service re-runs `compute_finale_preconditions` (stale-keyboard defence); on `met=False` raises `FinalePreconditionsNotMet`; opens `pool.acquire() + conn.transaction()`; `events.append_on_conn(CONTACT_JOINED_PROGRAM, payload={reason_code: "joined", previous_coke_event_id, previous_analysis_event_id})` + `contacts.mark_in_program_on_conn(conn, contact_id)`. UniqueViolation → `FinalePreconditionsNotMet`. Handler renders Mode 4.
+   4. `[🏁❌ Не попала]` → `not_joined_flow` (TextInputWithLLMFlow). SAVE → `mark_not_joined_program` (single event, no contacts update). Renders Mode 5 banner.
+
+3. **`[🗑 В архив]`**:
+   1. `enter_archive_flow` builds `Suggestion` list via `build_archive_suggestions(contact, lang, card_mode, final_reason_ru, final_reason_uz)`. Auto-criteria from `_ARCHIVE_RULES` table (age out of 18-38, cesarean ≥ 2, no children); doctor-reject reuse appended only when `card_mode == REJECTED` (copies source event's bilingual pair separately).
+   2. PreconfirmTextInputFlow renders step-0 chooser. PICK → reason_code = "auto_criteria"/"doctor_reject_reused"; MANUAL fallthrough → text+LLM → reason_code = "manager_custom".
+   3. SAVE → `ArchiveService.archive_contact` opens transaction: `events.append_on_conn(CONTACT_ARCHIVED, ...)` + `contacts.mark_archived_on_conn` + `contacts.move_to_trash_on_conn` (RPC copies row to `contacts_trash` with same id, then DELETEs from `contacts`). UniqueViolation → `ArchiveWriteError("already archived")`. Renders archive-confirm card.
+
+4. **`[↩️ В обзвон]`**:
+   1. Card dispatcher REJECTED guard: `popup_blocked_by_rejected()` toast + return (only doctor-reject path → archive).
+   2. Else `enter_return_flow(callback, state, contact_id, history_events, lang)` — calls `build_history_suggestion(events)` (`reversed()` early-return; doctor_reject excluded). If suggestion exists, transitions to `step0_suggestions` and renders the choice keyboard; else jumps to `waiting_input`.
+   3. PICK history → reason_code = "history_last"; MANUAL → "manager_custom".
+   4. SAVE → `ReturnToQueueService.return_to_queue` reads LAST `ADDED_TO_PIPELINE` for status mapping; transaction: event + UPDATE contacts (`status='hot'/'warm'`, `assigned_to=NULL`, `assigned_at=NULL`, `available_from = business_today() + 30d`). After commit: `remove_contact_from_all_batches(redis, contact_id)` (Redis errors swallowed). Renders confirmation card.
+   5. **`assign_batch` recycle path**: 30d later (or sooner if the trainee's call_bot batch is refreshed manually), `assign_batch` matches `status IN ('hot','warm') AND assigned_to IS NULL AND (available_from IS NULL OR available_from <= CURRENT_DATE)` AND `NOT EXISTS finalization events` — contact reappears in obzvon batch.
+
+### Bugs Found and Fixed (during PR-review post-work, code-reviewer agent)
+
+- **CRITICAL #1 — runtime crash on `[↩️ В обзвон]`.** `ReturnToQueueService` UPDATE referenced `contacts.available_from`, but no migration added the column. Tests passed because `test_callback_service.py` mocked the repo. Fix: migration 006 added the column + integration test gap noted as Open Follow-Up F-Tests.
+- **CRITICAL #2 — return-to-queue contacts permanently leaked.** Original migration 005 `assign_batch` had no branch matching `status IN ('hot','warm')` — returned contacts disappeared from both potential list (status flip) and obzvon batch (no matching predicate). Fix: migration 006 extended `assign_batch` WHERE clause.
+- **CRITICAL #3 — empty REJECTED/NOT_JOINED banners + broken doctor-reject reuse.** `compute_finality._FINALIZATION_MAP` only mapped 3 event types; `CONTACT_REJECTED` + `CONTACT_NOT_JOINED_PROGRAM` produced `card.final = None` in production. Banners rendered with empty `at` and empty `reason`; archive auto-criteria couldn't surface doctor-reject reason. Tests passed because they artificially constructed `FinalState`. Fix: extended `_FINALIZATION_MAP`, added `FinalStatus.{REJECTED, NOT_JOINED}` + bilingual `reason_ru`/`reason_uz` on `FinalState`, updated callers.
+- **Bug found mid-execution (Phase 5 subagent + Hypothesis):** `compute_finale_preconditions` had an early-`break` after both event ids found that returned `met=True` even when a finalization event was earlier in the chain. Property-test `test_property_finalization_forces_met_false` produced a falsifying example. Fix: removed the early-break — function now scans the entire reverse iteration for finalization events.
+- **Library-API correction (Phase 0a subagent):** Plan said override `SimpleCalendar._get_month`, but the pinned `aiogram_calendar` version exposes the tail-row injection through `start_calendar` instead. Subagent verified the actual library API and overrode `start_calendar` with the same intent.
+
+### Compliance Verification (per project mandatory rules)
+
+- **State persistence (potential):** all FSM via `RedisStorage` with 7d `state_ttl` + `data_ttl`. Compound 2-stage flow (text+calendar) survives bot restart between stages — stage-2 handler re-validates FSM data and bails to `popup_session_expired` if any required key is missing.
+- **Bilingual UI:** every new template module has a `test_<module>_uz_differs_from_ru.py` snapshot file. New popups assert `≤ 200 chars` for both languages.
+- **Layering:** new `_on_conn` repo methods accept caller-supplied connection; services own transactions, never repos. Handlers stay ≤5 DI deps via narrow Protocols (`OtherSaver`, `ProgramJoinedMarker`, `ContactArchiver`, `QueueReturner`).
+- **DB:** `chk_status` constraint NOT added (deferred to S7 — current `contacts.status` text is informally constrained at the service layer). Two partial UNIQUE indexes added (`contact_joined_program`, `contact_archived`) — `contact_not_joined_program` + `contact_returned_to_queue` partial-uniques flagged as Open Follow-Up.
+- **PII:** auto-criteria builder logs `criteria_codes` only — never the underlying age/cesarean/children values.
+
+### Test Results
+
+- **1942 tests pass** (was 1551 after S5c, +391 net new tests from S6). Known pre-existing flakes in `test_contact_repo*` xdist DB-races persist (4-5 fail/run, all pass in isolation — same xdist DB-sharing issue noted in S5c).
+- **Hypothesis property tests:** ~15 new (property invariants for compute_track_c, compute_finale_preconditions, build_history_suggestion, auto_criteria builder, callback budget). 200-example CI profile.
+- **Lint:** ruff clean on all S6 files; mypy strict clean on all 127 changed source files (1 pre-existing E501 in `protocols.py:64` ContactPhoneChecker docstring untouched; 1 pre-existing mypy issue in `libs/providers/infra.py:77`).
+- **Audit:** 0 `TODO`/`FIXME` in S6 changes, 0 `except Exception`, all `logger.error` calls in fire-and-forget callbacks (correct pattern). 14 `logger.error` sites verified.
+- **6-agent PR review:** code-reviewer (3 critical fixed), pr-test-analyzer (gap report + fixes), silent-failure-hunter (10+ findings + 4 critical for follow-up), type-design-analyzer (recommendations for follow-up), comment-analyzer (~35 phase-tag noise items for follow-up cleanup), code-simplifier (~10 safe simplifications for follow-up).
+
+### Open Follow-Ups (deferred from S6, documented in plan and review reports)
+
+- **F-Silent.** Add `@flags.callback_answer(pre=False)` + `popup_save_failed_retry()` toast to `_archive_and_render`, `_return_and_render`, `not_joined_flow.on_save` (silent-failure agent CRITICAL #1/#2/#3) — currently infra failure logs but trainee sees no feedback.
+- **F-Comments.** Strip ~35 phase-tag noise comments (`# Phase S6 Phase N:`, `# PM-S6-0b:`, migration filename cites, plan-section back-refs) per comment-analyzer audit. Substantive WHY-comments stay.
+- **F-Types.** `ContactReturnToQueueWriter.return_to_queue_fields_on_conn.status: str` → `Literal["hot", "warm"]`. `ProgramJoinedMarker.mark_joined_program` accepts `preconditions: FinalePreconditions` instead of two `int` event ids (encodes invariant in parameter). `original_lang: str` → `Literal["ru", "uz"]` across 4 new service Protocols. `reason_code: str` → `ReasonCode` on archive/return-to-queue Protocols.
+- **F-Dedup-uniques.** Add partial unique indexes for `contact_not_joined_program` and `contact_returned_to_queue` to migration sequence.
+- **F-ExceptStar.** ~14 sites missing `except* ContactNotFoundError` for TaskGroup-wrapped `card_fetcher.fetch_card` calls (silent-failure agent HIGH #11-#25). Wrap or extract a `safe_fetch_card` helper.
+- **F-Tests.** DB integration tests missing for `return_to_queue_fields_on_conn`, `append_on_conn` real-DB. Track C button-handler bodies and finale dispatcher only shape-tested. DI provider tests for FinaleServiceProvider/ArchiveServiceProvider/CallbackServiceProvider missing. Render-test files missing for `archive_confirm.py` + `sub_finale.py`.
+- **F-Simplifications.** Extract `_resolve_contact_and_card` helper for ARCHIVE+RETURN_TO_QUEUE dispatch, fold `OtherTrackState` CLOSED branches into `_close_other` helper, drop unused `_CLOSED_KINDS` in `other.py`, drop unused `popup_archive_coming_soon`, drop duplicate exclusivity-popup pair (`popup_other_active_blocks_ab`/`popup_ab_active_blocks_other`).
+- **F-Pre-deploy.** Production has 4 legacy `contacts_trash` rows from old IDENTITY sequence (ids 1-4); on dev they don't collide with live `contacts.id` (max 77). Before production deploy: `SELECT id FROM call_bot.contacts WHERE id IN (SELECT id FROM call_bot.contacts_trash)` — if non-empty, manual cleanup before applying migration 005.
+
+### Commits
+
+`4f10103`
