@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import structlog
 from aiogram import Bot, F, Router
-from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
@@ -31,7 +30,7 @@ def create_verdict_ok_router() -> Router:
     @inject
     async def on_verdict_ok(
         cb: CallbackQuery,
-        state: FSMContext,
+        callback_data: TrackBSub,
         recorder: FromDishka[AnalysisVerdictRecorder],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
@@ -40,14 +39,9 @@ def create_verdict_ok_router() -> Router:
         assert cb.from_user is not None
         assert cb.message is not None
         telegram_id = cb.from_user.id
-        data = await state.get_data()
-        contact_id = int(data.get("contact_id", 0))
-        if contact_id == 0:
-            logger.warning(
-                "verdict_ok_no_contact_id",
-                telegram_id=telegram_id,
-            )
-            return
+        # PM-S6-0b: contact_id comes from callback_data (FSM may be cleared
+        # by a prior SAVE flow on the same card).
+        contact_id = callback_data.contact_id
         card = await card_fetcher.fetch_card(
             contact_id=contact_id,
             telegram_id=telegram_id,

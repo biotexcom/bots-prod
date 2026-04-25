@@ -16,6 +16,11 @@ _FINALIZATION_MAP: dict[EventType, FinalStatus] = {
     EventType.CONTACT_JOINED_PROGRAM: FinalStatus.JOINED,
     EventType.CONTACT_ARCHIVED: FinalStatus.ARCHIVED,
     EventType.CONTACT_RETURNED_TO_QUEUE: FinalStatus.RETURNED_TO_QUEUE,
+    # REJECTED and NOT_JOINED are interim-final per main-card.md (Mode 3 / 5):
+    # contact stays in the list with limited buttons. Surfacing them here lets
+    # renderers and archive_flow read the bilingual reason from the same shape.
+    EventType.CONTACT_REJECTED: FinalStatus.REJECTED,
+    EventType.CONTACT_NOT_JOINED_PROGRAM: FinalStatus.NOT_JOINED,
 }
 
 
@@ -23,7 +28,13 @@ _FINALIZATION_MAP: dict[EventType, FinalStatus] = {
 class FinalState:
     status: FinalStatus
     at: date
-    reason: str | None = None
+    reason_ru: str | None = None
+    reason_uz: str | None = None
+
+    @property
+    def reason(self) -> str | None:
+        """Backward-compat: render layer picks via _lang_var; this returns ru."""
+        return self.reason_ru
 
 
 def compute_finality(events: list[CandidateEvent]) -> FinalState | None:
@@ -32,10 +43,13 @@ def compute_finality(events: list[CandidateEvent]) -> FinalState | None:
         status = _FINALIZATION_MAP.get(ev.event_type)
         if status is None:
             continue
+        # Bilingual reason: prefer typed _ru/_uz fields written by services
+        # since S5; legacy events (pre-S5) used a single `reason` field.
+        legacy_reason = ev.payload.get("reason")
         return FinalState(
             status=status,
             at=ev.created_at.date(),
-            # ru is the canonical key; render layer picks language.
-            reason=ev.payload.get("reason_ru") or ev.payload.get("reason"),
+            reason_ru=ev.payload.get("reason_ru") or legacy_reason,
+            reason_uz=ev.payload.get("reason_uz") or legacy_reason,
         )
     return None

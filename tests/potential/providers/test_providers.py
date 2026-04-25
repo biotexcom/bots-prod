@@ -11,7 +11,13 @@ from aiogram import Bot
 from dishka import AsyncContainer, Provider, Scope, make_async_container, provide
 from redis.asyncio import Redis
 
-from call_bot.repositories.protocols import ContactByIdReader, ContactPhoneReader
+from call_bot.repositories.protocols import (
+    ContactArchiveWriter,
+    ContactByIdReader,
+    ContactInProgramWriter,
+    ContactPhoneReader,
+    ContactReturnToQueueWriter,
+)
 from libs.config import Settings
 from potential.providers import get_all_providers
 from potential.repositories.protocols import (
@@ -51,6 +57,18 @@ class _StubInfra(Provider):
     def contact_phone_reader(self) -> ContactPhoneReader:
         return AsyncMock(spec=ContactPhoneReader)
 
+    @provide(scope=Scope.REQUEST)
+    def contact_return_to_queue_writer(self) -> ContactReturnToQueueWriter:
+        return AsyncMock(spec=ContactReturnToQueueWriter)
+
+    @provide(scope=Scope.REQUEST)
+    def contact_in_program_writer(self) -> ContactInProgramWriter:
+        return AsyncMock(spec=ContactInProgramWriter)
+
+    @provide(scope=Scope.REQUEST)
+    def contact_archive_writer(self) -> ContactArchiveWriter:
+        return AsyncMock(spec=ContactArchiveWriter)
+
     @provide(scope=Scope.APP)
     def settings(self) -> Settings:
         return Settings(
@@ -68,12 +86,16 @@ async def container() -> AsyncIterator[AsyncContainer]:
     await c.close()
 
 
-async def test_potential_session_resolves_at_app_scope(container: AsyncContainer) -> None:
+async def test_potential_session_resolves_at_app_scope(
+    container: AsyncContainer,
+) -> None:
     session = await container.get(RedisPotentialSession)
     assert isinstance(session, RedisPotentialSession)
 
 
-async def test_event_protocols_resolve_at_request_scope(container: AsyncContainer) -> None:
+async def test_event_protocols_resolve_at_request_scope(
+    container: AsyncContainer,
+) -> None:
     async with container() as request:
         assert isinstance(await request.get(EventReader), EventReader)
         assert isinstance(await request.get(EventWriter), EventWriter)
@@ -87,7 +109,9 @@ async def test_contact_potential_resolves(container: AsyncContainer) -> None:
         assert isinstance(reader, ContactPotentialReader)
 
 
-async def test_analysis_service_protocols_resolve_at_request_scope(container: AsyncContainer) -> None:
+async def test_analysis_service_protocols_resolve_at_request_scope(
+    container: AsyncContainer,
+) -> None:
     """S5: AnalysisServiceProvider vends 7 ISP protocols, all from one instance."""
     from potential.services.analysis_service import AnalysisService
     from potential.services.protocols import (

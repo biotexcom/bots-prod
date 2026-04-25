@@ -85,21 +85,25 @@ def build_sub_treatment_text(
     return f"👩 {contact.name}\n\n{header}\n\n{_hint(state, now)}"
 
 
-def _btn(text: str, action: TrackBSubAction) -> InlineKeyboardButton:
+def _btn(
+    text: str, action: TrackBSubAction, *, contact_id: int
+) -> InlineKeyboardButton:
     return InlineKeyboardButton(
         text=text,
-        callback_data=TrackBSub(action=action).pack(),
+        callback_data=TrackBSub(action=action, contact_id=contact_id).pack(),
     )
 
 
-def build_sub_treatment_keyboard() -> InlineKeyboardMarkup:
+def build_sub_treatment_keyboard(*, contact_id: int) -> InlineKeyboardMarkup:
     t = SubTreatmentTemplates
+    cid = contact_id
+    A = TrackBSubAction
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [_btn(t.btn_retake(), TrackBSubAction.TREATMENT_RETAKE)],
-            [_btn(t.btn_prolong(), TrackBSubAction.TREATMENT_PROLONG)],
-            [_btn(t.btn_cancel(), TrackBSubAction.TREATMENT_CANCEL)],
-            [_btn(t.btn_back(), TrackBSubAction.TREATMENT_BACK)],
+            [_btn(t.btn_retake(), A.TREATMENT_RETAKE, contact_id=cid)],
+            [_btn(t.btn_prolong(), A.TREATMENT_PROLONG, contact_id=cid)],
+            [_btn(t.btn_cancel(), A.TREATMENT_CANCEL, contact_id=cid)],
+            [_btn(t.btn_back(), A.TREATMENT_BACK, contact_id=cid)],
         ],
     )
 
@@ -123,7 +127,7 @@ async def render_sub_treatment(
         chat_id=telegram_id,
         message_id=msg_id,
         text=text,
-        reply_markup=build_sub_treatment_keyboard(),
+        reply_markup=build_sub_treatment_keyboard(contact_id=contact.id),
         parse_mode=None,
     )
 

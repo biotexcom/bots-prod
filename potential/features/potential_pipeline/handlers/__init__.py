@@ -5,7 +5,25 @@ from aiogram import Router
 from libs.middleware import ContentFilterMiddleware
 from libs.middleware.dialog.content_filter import ContentRule
 from libs.templates.content_filter import ContentFilterTemplates
+from potential.features.potential_pipeline.handlers.archive.archive_flow import (
+    ArchiveFlowSG,
+    create_archive_flow_router,
+)
+from potential.features.potential_pipeline.handlers.callback.return_flow import (
+    CallbackFlowSG,
+    create_callback_flow_router,
+)
 from potential.features.potential_pipeline.handlers.card import create_card_router
+from potential.features.potential_pipeline.handlers.finale.dispatcher import (
+    create_finale_back_router,
+)
+from potential.features.potential_pipeline.handlers.finale.joined_handler import (
+    create_finale_joined_router,
+)
+from potential.features.potential_pipeline.handlers.finale.not_joined_flow import (
+    FinaleNotJoinedSG,
+    create_finale_not_joined_router,
+)
 from potential.features.potential_pipeline.handlers.list import create_list_router
 from potential.features.potential_pipeline.handlers.track_a.coke_start_picker import (
     create_coke_start_router,
@@ -64,6 +82,27 @@ from potential.features.potential_pipeline.handlers.track_b.verdict_rejected_flo
 from potential.features.potential_pipeline.handlers.track_b.verdict_treatment_flow import (  # noqa: E501
     VerdictTreatmentSG,
     create_verdict_treatment_flow_router,
+)
+from potential.features.potential_pipeline.handlers.track_c.other_cancel_flow import (
+    create_other_cancel_flow_router,
+)
+from potential.features.potential_pipeline.handlers.track_c.other_complete import (
+    create_other_complete_router,
+)
+from potential.features.potential_pipeline.handlers.track_c.other_end_date_picker import (  # noqa: E501
+    create_other_end_date_picker_router,
+)
+from potential.features.potential_pipeline.handlers.track_c.other_reschedule_picker import (  # noqa: E501
+    create_other_reschedule_router,
+)
+from potential.features.potential_pipeline.handlers.track_c.other_text_flow import (
+    create_other_text_flow_router,
+)
+from potential.features.potential_pipeline.handlers.track_c.states import (
+    OtherCancelSG,
+)
+from potential.features.potential_pipeline.handlers.track_c.sub_card_buttons import (
+    create_sub_card_buttons_track_c_router,
 )
 
 
@@ -171,4 +210,68 @@ def register_all(parent: Router) -> None:
         create_treatment_cancel_flow_router(),
         TreatmentCancelSG.waiting_input,
         TreatmentCancelSG.waiting_manual,
+    )
+
+    # Finale (Phase S6 Phase 6) -- callback-only routers for the [✅ Попала] +
+    # [◀ Назад] buttons. Joined router writes the terminal event in a single
+    # transaction; back router re-renders the main card.
+    parent.include_router(create_finale_joined_router())
+    parent.include_router(create_finale_back_router())
+
+    # Finale (Phase S6 Phase 7) -- text-input flow for [🏁❌ Не попала в программу].
+    _attach_text_flow(
+        parent,
+        create_finale_not_joined_router(),
+        FinaleNotJoinedSG.waiting_input,
+        FinaleNotJoinedSG.waiting_manual,
+    )
+
+    # Archive (Phase S6 Phase 8) -- preconfirm + nested text-input flow for
+    # [🗑 В архив]. The manual fallback path uses the inner text_input states;
+    # only those need ContentFilterMiddleware to block stray photos/stickers.
+    _attach_text_flow(
+        parent,
+        create_archive_flow_router(),
+        ArchiveFlowSG.waiting_input,
+        ArchiveFlowSG.waiting_manual,
+    )
+
+    # Callback flow (Phase S6 Phase 9) -- preconfirm + nested text-input flow
+    # for [↩️ В обзвон]. Same pattern as archive: only the inner text_input
+    # states need ContentFilterMiddleware.
+    _attach_text_flow(
+        parent,
+        create_callback_flow_router(),
+        CallbackFlowSG.waiting_input,
+        CallbackFlowSG.waiting_manual,
+    )
+
+    # Track C ("Другое") -- Phase S6 Phase 3 + 4. Compound entry flow
+    # (text + LLM + calendar) -- stage 1 needs ContentFilter for the inner
+    # text_input states; stage 2 (calendar) is callback-only. Sub-card
+    # back / done / reschedule are callback-only. Cancel is text-input.
+    parent.include_router(create_sub_card_buttons_track_c_router())
+    parent.include_router(create_other_complete_router())
+    parent.include_router(create_other_reschedule_router())
+    parent.include_router(create_other_end_date_picker_router())
+
+    # Compound 2-stage flow text-input portion (uses OtherFlowSG.waiting_input
+    # / waiting_manual states for the LLM step).
+    from potential.features.potential_pipeline.handlers.track_c.states import (
+        OtherFlowSG,
+    )
+
+    _attach_text_flow(
+        parent,
+        create_other_text_flow_router(),
+        OtherFlowSG.waiting_input,
+        OtherFlowSG.waiting_manual,
+    )
+
+    # Cancel-reason text-input flow.
+    _attach_text_flow(
+        parent,
+        create_other_cancel_flow_router(),
+        OtherCancelSG.waiting_input,
+        OtherCancelSG.waiting_manual,
     )

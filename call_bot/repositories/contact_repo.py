@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import date
+
 import asyncpg
 import structlog
 
@@ -50,6 +52,56 @@ class ContactRepository:
             raise ContactNotFoundError(contact_id=contact_id)
         logger.debug("contact_fetched", contact_id=contact_id)
         return Contact.model_validate(dict(row))
+
+    async def get_by_id_any(self, contact_id: int) -> Contact | None:
+        """Fetch a contact from `contacts` first, fall back to `contacts_trash`.
+
+        Phase S6 Phase 0: ids are preserved across the trash boundary, so a
+        single id resolves a contact in either table. The trash table has
+        fewer columns than `contacts` — missing fields are filled with safe
+        defaults that match the post-archive intent (status='archived',
+        no assignment, no streak, timestamps fall back to `trashed_at`).
+        Returns None when the id exists in neither table.
+        """
+        live_row = await self._pool.fetchrow(
+            "SELECT * FROM call_bot.contacts WHERE id = $1",
+            contact_id,
+        )
+        if live_row is not None:
+            logger.debug("contact_fetched_live", contact_id=contact_id)
+            return Contact.model_validate(dict(live_row))
+
+        trash_row = await self._pool.fetchrow(
+            """SELECT
+                   id, name, city, age, height, weight,
+                   children_count, cesarean_count, blood_type,
+                   last_call_status, trashed_at
+               FROM call_bot.contacts_trash
+               WHERE id = $1""",
+            contact_id,
+        )
+        if trash_row is None:
+            logger.debug("contact_fetched_missing", contact_id=contact_id)
+            return None
+
+        data = dict(trash_row)
+        trashed_at = data.pop("trashed_at")
+        # Fill the columns Contact requires but contacts_trash doesn't store.
+        # `created_at`/`updated_at` are NOT NULL on the model — fall back to
+        # `trashed_at`, which is the closest meaningful timestamp we have.
+        data.update(
+            status="archived",
+            assigned_to=None,
+            assigned_at=None,
+            disposition=None,
+            disposition_at=None,
+            disposition_by=None,
+            noanswer_streak=0,
+            created_at=trashed_at,
+            updated_at=trashed_at,
+        )
+        logger.debug("contact_fetched_trash", contact_id=contact_id)
+        return Contact.model_validate(data)
 
     async def assign_batch(
         self,
@@ -228,6 +280,134 @@ class ContactRepository:
         )
         logger.debug("contact_fields_updated", contact_id=contact_id, fields=cols)
 
+    async def mark_in_program_on_conn(
+        self,
+        conn: asyncpg.Connection,
+        contact_id: int,
+    ) -> None:
+        """Set status='in_program' + in_program_at=now() inside an open txn.
+
+        Phase S6 Phase 6: services pass the live connection so the UPDATE runs
+        atomically with the `contact_joined_program` event INSERT. The caller
+        owns transaction lifecycle; this helper does NOT manage it.
+
+        Errors propagate (`asyncpg.PostgresError`) so the enclosing
+        `conn.transaction()` rolls back. The service translates to
+        `FinaleWriteError` at the outer boundary (try-except finding H3 —
+        services NEVER catch `asyncpg.PostgresError` inside the txn body).
+        """
+        await conn.execute(
+            """UPDATE call_bot.contacts
+               SET status = 'in_program',
+                   in_program_at = now()
+               WHERE id = $1""",
+            contact_id,
+        )
+        logger.debug(
+            "contact_marked_in_program",
+            contact_id=contact_id,
+        )
+
+    async def mark_archived_on_conn(
+        self,
+        conn: asyncpg.Connection,
+        contact_id: int,
+    ) -> None:
+        """Set status='archived' inside an open txn.
+
+        Phase S6 Phase 8: ArchiveService runs the event INSERT, this status
+        flip, and the trash-table copy atomically. No `archived_at` column on
+        `contacts` (per plan §0 NO-list — finalization timestamp is derived
+        from `candidate_events.created_at` via `compute_finality`); the row
+        is then deleted by `move_to_trash_on_conn` in the same transaction.
+
+        Errors propagate (`asyncpg.PostgresError`) so the enclosing
+        `conn.transaction()` rolls back. The service translates to
+        `ArchiveWriteError` at the outer boundary.
+        """
+        await conn.execute(
+            """UPDATE call_bot.contacts
+               SET status = 'archived'
+               WHERE id = $1""",
+            contact_id,
+        )
+        logger.debug(
+            "contact_marked_archived_on_conn",
+            contact_id=contact_id,
+        )
+
+    async def move_to_trash_on_conn(
+        self,
+        conn: asyncpg.Connection,
+        contact_id: int,
+        *,
+        reason: str,
+        by: int,
+    ) -> None:
+        """Invoke `call_bot.move_to_trash` RPC on a caller-supplied connection.
+
+        Phase S6 Phase 8: ArchiveService composes this with the event INSERT
+        and `mark_archived_on_conn` inside one transaction so the candidate
+        history (preserved id per migration 005, no CASCADE on
+        `candidate_events.contact_id`) and the trash-table copy commit
+        together.
+
+        Errors propagate (`asyncpg.PostgresError`) so the enclosing
+        `conn.transaction()` rolls back. The service translates to
+        `ArchiveWriteError` at the outer boundary.
+        """
+        await conn.execute(
+            "SELECT call_bot.move_to_trash($1, $2, $3)",
+            contact_id,
+            reason,
+            by,
+        )
+        logger.info(
+            "contact_trashed_on_conn",
+            contact_id=contact_id,
+            reason=reason,
+        )
+
+    async def return_to_queue_fields_on_conn(
+        self,
+        conn: asyncpg.Connection,
+        contact_id: int,
+        *,
+        status: str,
+        available_from: date,
+    ) -> None:
+        """Reset assignment + status + available_from inside an open transaction.
+
+        Phase S6 Phase 9: services pass the live connection so the UPDATE runs
+        atomically with the `contact_returned_to_queue` event INSERT. The
+        caller owns transaction lifecycle; this helper does NOT manage it.
+
+        Resets `assigned_at` to NULL alongside `assigned_to` (postgres finding
+        CRITICAL#3 — leaving assigned_at populated would leak stale ownership
+        timestamps after the contact is back in the obzvon queue).
+
+        Errors propagate (`asyncpg.PostgresError`) so the enclosing
+        `conn.transaction()` rolls back. The service translates to
+        `CallbackQueueWriteError` at the outer boundary.
+        """
+        await conn.execute(
+            """UPDATE call_bot.contacts
+               SET status = $2,
+                   assigned_to = NULL,
+                   assigned_at = NULL,
+                   available_from = $3
+               WHERE id = $1""",
+            contact_id,
+            status,
+            available_from,
+        )
+        logger.debug(
+            "contact_return_to_queue_fields_set",
+            contact_id=contact_id,
+            new_status=status,
+            available_from_iso=available_from.isoformat(),
+        )
+
     async def create_contact(
         self,
         *,
@@ -265,4 +445,3 @@ class ContactRepository:
             telegram_id=telegram_id,
         )
         return contact_id
-

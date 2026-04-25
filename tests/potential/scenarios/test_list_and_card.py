@@ -117,4 +117,5 @@ async def test_single_candidate_end_to_end(
     assert "Цикл/Коки — не назначено" in card_edit_text
     assert "Анализы — не назначено" in card_edit_text
     card_kb = card_call.kwargs["reply_markup"]
-    assert len(card_kb.inline_keyboard) == 4
+    # 4 pair-rows + BACK_TO_LIST row
+    assert len(card_kb.inline_keyboard) == 5

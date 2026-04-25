@@ -1,8 +1,7 @@
 """Track state frozen dataclasses.
 
-PeriodTrackState carries every field the renderer or the next handler needs.
-AnalysisTrackState / OtherTrackState stay as S2 EMPTY-only stubs until
-S5 / S6 fill them out the same way PeriodTrackState is here.
+PeriodTrackState (S4), AnalysisTrackState (S5), OtherTrackState (S6) each carry
+every field the renderer or the next handler needs.
 """
 
 from __future__ import annotations
@@ -72,3 +71,17 @@ class AnalysisTrackState:
 @dataclass(frozen=True, slots=True)
 class OtherTrackState:
     kind: TrackStateKind = TrackStateKind.EMPTY
+
+    # OTHER_ACTIVE-only fields:
+    description_ru: str = ""
+    description_uz: str = ""
+    end_date: date | None = None
+    overdue_days: int = 0
+    extension_count: int = 0
+    other_event_id: int | None = None
+
+    # CLOSED_* fields (success or negative):
+    closed_at: date | None = None
+    closed_reason_code: str | None = None
+    closed_reason_ru: str = ""
+    closed_reason_uz: str = ""

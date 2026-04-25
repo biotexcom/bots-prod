@@ -271,5 +271,31 @@ call_bot/services/webhook_card_renderer.py # WebhookCardRenderer — active-tab+
 call_bot/providers/webhook_card_renderer.py # WebhookCardRendererProvider (REQUEST)
 db/migrations/potential/001_init.sql     # candidate_events table + contacts.pipeline_added_at + indexes + backfill
 db/migrations/call_bot/003_applied_migrations_namespace.sql  # namespace column + composite PK
+db/migrations/call_bot/005_archive_preserve_id.sql  # drop CASCADE FK + contacts_trash.id preserve + assign_batch NOT EXISTS + idx_events_finalized
+db/migrations/potential/002_unique_finalization.sql  # contacts.in_program_at + 2 partial unique indexes (joined_program, archived)
+potential/services/other_service.py     # OtherService — Track C event-write
+potential/providers/other_service.py    # OtherServiceProvider (REQUEST: AnyOf[Service, OtherSaver, OtherCompleter, OtherRescheduler, OtherCanceller])
+potential/services/finale_service.py    # FinaleService (mark_joined_program transactional, mark_not_joined_program single-event)
+potential/providers/finale_service.py   # FinaleServiceProvider (REQUEST: AnyOf[Service, ProgramJoinedMarker, NotJoinedMarker])
+potential/services/archive_service.py   # ArchiveService (event + status + move_to_trash in one transaction)
+potential/providers/archive_service.py  # ArchiveServiceProvider (REQUEST: AnyOf[Service, ContactArchiver])
+potential/services/callback_service.py  # ReturnToQueueService (event + UPDATE contacts)
+potential/providers/callback_service.py # CallbackServiceProvider (REQUEST: AnyOf[Service, QueueReturner])
+potential/services/history_suggestion.py  # build_history_suggestion — pure helper for return-to-queue PreconfirmFlow
+potential/services/batch_cleanup.py     # remove_contact_from_all_batches — Redis cleanup across pot:session:*/call:session:*
+potential/services/track_state/finale_preconditions.py  # compute_finale_preconditions (pure)
+potential/models/finale.py              # FinalePreconditions frozen dataclass
+potential/features/potential_pipeline/handlers/track_c/  # Track C handlers (dispatcher, states, text_flow, end_date_picker, sub_card_buttons, complete, reschedule_picker, cancel_flow)
+potential/features/potential_pipeline/handlers/finale/   # Finale handlers (dispatcher, joined_handler, not_joined_flow)
+potential/features/potential_pipeline/handlers/archive/  # Archive handlers (auto_criteria, archive_flow — PreconfirmTextInputFlow consumer)
+potential/features/potential_pipeline/handlers/callback/ # Return-to-queue handlers (return_flow — PreconfirmTextInputFlow consumer)
+potential/features/potential_pipeline/render/sub_other.py        # Track C sub-card render
+potential/features/potential_pipeline/render/sub_finale.py       # Finale sub-card render
+potential/features/potential_pipeline/render/archive_confirm.py  # Archive confirmation card
+potential/features/potential_pipeline/render/callback_confirm.py # Return-to-queue confirmation card
+potential/features/potential_pipeline/templates/track_c.py       # SubOtherTemplates + OtherFlowTemplates + OtherCancelTemplates
+potential/features/potential_pipeline/templates/finale_not_joined.py  # FinaleNotJoinedTemplates
+potential/features/potential_pipeline/templates/archive_flow.py  # ArchiveFlowTemplates
+potential/features/potential_pipeline/templates/callback_flow.py # CallbackFlowTemplates
 tests/potential/                         # Mirror of potential/ — conftest.PotentialMockHolder + PotentialTestProvider
 ```

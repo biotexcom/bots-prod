@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Literal, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
     from datetime import date
 
     from potential.models.card_data import PotentialCardData
@@ -251,6 +252,158 @@ class TreatmentCanceller(Protocol):
         previous_event_id: int,
         reason_ru: str,
         reason_uz: str,
+        original_lang: str,
+        normalized_by_llm: bool,
+    ) -> int: ...
+
+
+# ---- Phase S6 Phase 2 Track C service Protocols (one per use-case, ISP) ----
+
+
+@runtime_checkable
+class OtherSaver(Protocol):
+    async def save_waiting_other(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        description_ru: str,
+        description_uz: str,
+        original_lang: str,
+        normalized_by_llm: bool,
+        end_date: date,
+    ) -> int: ...
+
+
+@runtime_checkable
+class OtherCompleter(Protocol):
+    async def complete_other(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        previous_event_id: int,
+    ) -> int: ...
+
+
+@runtime_checkable
+class OtherRescheduler(Protocol):
+    async def reschedule_other(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        previous_event_id: int,
+        new_end_date: date,
+    ) -> int: ...
+
+
+@runtime_checkable
+class OtherCanceller(Protocol):
+    async def cancel_other(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        previous_event_id: int,
+        reason_ru: str,
+        reason_uz: str,
+        original_lang: str,
+        normalized_by_llm: bool,
+    ) -> int: ...
+
+
+# ---- Phase S6 Phase 6 finale (Ветка A — joined-program branch) ----
+
+
+@runtime_checkable
+class ProgramJoinedMarker(Protocol):
+    """FinaleService.mark_joined_program — atomic event + status='in_program' write.
+
+    Phase S6 Phase 6: handlers depend on this Protocol slice (NOT the concrete
+    `FinaleService`) so the call site stays framework-free and the test mocks
+    stay narrow. The single method covers the [✅ Попала в программу] click.
+    """
+
+    async def mark_joined_program(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        previous_coke_event_id: int,
+        previous_analysis_event_id: int,
+    ) -> int: ...
+
+
+# ---- Phase S6 Phase 9 callback flow ----
+
+
+@runtime_checkable
+class QueueReturner(Protocol):
+    """ReturnToQueueService — atomic event + contact-fields write."""
+
+    async def return_to_queue(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        reason_code: str,
+        reason_ru: str,
+        reason_uz: str,
+        original_lang: str,
+        normalized_by_llm: bool,
+        previous_event_id: int | None,
+    ) -> int: ...
+
+
+# ---- Phase S6 Phase 7 finale (not-joined branch) ----
+
+
+@runtime_checkable
+class NotJoinedMarker(Protocol):
+    """FinaleService.mark_not_joined_program — single-event write.
+
+    `contacts.status` is NOT modified (per `final-flow.md` Ветка B): only the
+    `CONTACT_NOT_JOINED_PROGRAM` event is appended; `compute_card_mode` flips
+    the card to Mode 5 on the next render.
+    """
+
+    async def mark_not_joined_program(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        reason_ru: str,
+        reason_uz: str,
+        original_lang: str,
+        normalized_by_llm: bool,
+    ) -> int: ...
+
+
+# ---- Phase S6 Phase 8 archive flow ----
+
+
+@runtime_checkable
+class ContactArchiver(Protocol):
+    """ArchiveService.archive_contact — atomic event + status flip + trash copy.
+
+    Phase S6 Phase 8: handlers depend on this Protocol slice (NOT the concrete
+    `ArchiveService`) so the call site stays framework-free and tests stay
+    narrow. The single method covers every entry point of the
+    `[🗑 В архив]` flow (auto-criteria, doctor-reject reuse, manager-custom).
+    `criteria_matched` typed as `Sequence[str]` (read-only contract; the
+    service materializes it via `list(...)` for JSONB persistence).
+    """
+
+    async def archive_contact(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        reason_code: str,
+        reason_ru: str,
+        reason_uz: str,
+        criteria_matched: Sequence[str],
         original_lang: str,
         normalized_by_llm: bool,
     ) -> int: ...

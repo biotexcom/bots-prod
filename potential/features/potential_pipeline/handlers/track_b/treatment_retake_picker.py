@@ -28,22 +28,15 @@ def create_treatment_retake_router() -> Router:
     @inject
     async def on_retake(
         cb: CallbackQuery,
+        callback_data: TrackBSub,
         state: FSMContext,
     ) -> None:
         assert cb.from_user is not None
+        # PM-S6-0b: contact_id comes from callback_data (FSM may be cleared
+        # by a prior SAVE flow on the same card). previous_treatment_event_id
+        # is still pulled from FSM when present (optional analytics link).
+        contact_id = callback_data.contact_id
         data = await state.get_data()
-        contact_id = int(data.get("contact_id", 0))
-        if contact_id == 0:
-            logger.warning(
-                "treatment_retake_no_contact_id",
-                telegram_id=cb.from_user.id,
-            )
-            return
-        # The sub-treatment card was rendered from a card with
-        # track_b.treatment_event_id; we read it from FSM if it was stashed,
-        # otherwise the picker accepts None (the saved retake event will
-        # still mark is_retake=True without a previous_treatment_event_id
-        # link -- spec says the link is optional analytics metadata).
         prev_treatment_id_raw = data.get("previous_treatment_event_id")
         prev_treatment_id = (
             int(prev_treatment_id_raw) if prev_treatment_id_raw is not None else None

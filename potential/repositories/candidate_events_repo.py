@@ -53,6 +53,46 @@ class CandidateEventsRepository:
         )
         return event_id
 
+    async def append_on_conn(
+        self,
+        conn: asyncpg.Connection,
+        *,
+        contact_id: int,
+        event_type: EventType,
+        payload: dict[str, Any],
+        created_by: int | None,
+    ) -> int:
+        """Append an event using a caller-supplied connection.
+
+        Phase S6 enabler: services running multi-statement transactions
+        (FinaleService / ArchiveService / ReturnToQueueService) open
+        their own `pool.acquire() + conn.transaction()` and pass `conn`
+        down so the event row is committed atomically with the
+        `contacts` UPDATE / `move_to_trash` RPC.
+        """
+        row = await conn.fetchrow(
+            """
+            INSERT INTO call_bot.candidate_events
+                (contact_id, event_type, payload, created_by)
+            VALUES ($1, $2, $3, $4)
+            RETURNING id
+            """,
+            contact_id,
+            event_type.value,
+            payload,
+            created_by,
+        )
+        assert row is not None
+        event_id: int = row["id"]
+        logger.info(
+            "event_appended_on_conn",
+            event_type=event_type.value,
+            event_id=event_id,
+            contact_id=contact_id,
+            created_by=created_by,
+        )
+        return event_id
+
     async def append_many(
         self,
         events: Sequence[dict[str, Any]],

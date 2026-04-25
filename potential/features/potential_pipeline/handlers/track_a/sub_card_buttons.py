@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import structlog
 from aiogram import F, Router
-from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery
 from dishka.integrations.aiogram import FromDishka, inject
 
@@ -22,7 +21,7 @@ logger = structlog.get_logger(__name__)
 
 async def handle_back_to_main(
     callback: CallbackQuery,
-    state: FSMContext,
+    callback_data: PeriodSub,
     *,
     card_fetcher: CardFetcher,
     log_event: str,
@@ -31,12 +30,9 @@ async def handle_back_to_main(
     assert callback.bot is not None
     assert callback.message is not None
     telegram_id = callback.from_user.id
-    data = await state.get_data()
-    contact_id_raw = data.get("contact_id")
-    if contact_id_raw is None:
-        logger.warning("track_a_back_no_contact_id", telegram_id=telegram_id)
-        return
-    contact_id = int(contact_id_raw)
+    # PM-S6-0b: contact_id comes from callback_data (FSM may be cleared by a
+    # prior SAVE flow on the same card).
+    contact_id = callback_data.contact_id
     msg_id = callback.message.message_id
     card = await card_fetcher.fetch_card(
         contact_id=contact_id,
@@ -53,7 +49,7 @@ async def handle_back_to_main(
 
 async def handle_finish_coke(
     callback: CallbackQuery,
-    state: FSMContext,
+    callback_data: PeriodSub,
     *,
     card_fetcher: CardFetcher,
     finisher: CokeFinisher,
@@ -62,12 +58,7 @@ async def handle_finish_coke(
     assert callback.bot is not None
     assert callback.message is not None
     telegram_id = callback.from_user.id
-    data = await state.get_data()
-    contact_id_raw = data.get("contact_id")
-    if contact_id_raw is None:
-        logger.warning("finish_coke_no_contact_id", telegram_id=telegram_id)
-        return
-    contact_id = int(contact_id_raw)
+    contact_id = callback_data.contact_id
     msg_id = callback.message.message_id
 
     card = await card_fetcher.fetch_card(
@@ -106,12 +97,12 @@ def create_period_sub_card_router() -> Router:
     @inject
     async def _waiting_back(
         callback: CallbackQuery,
-        state: FSMContext,
+        callback_data: PeriodSub,
         card_fetcher: FromDishka[CardFetcher],
     ) -> None:
         await handle_back_to_main(
             callback,
-            state,
+            callback_data,
             card_fetcher=card_fetcher,
             log_event="track_a_back_to_main_from_waiting",
         )
@@ -120,12 +111,12 @@ def create_period_sub_card_router() -> Router:
     @inject
     async def _coke_back(
         callback: CallbackQuery,
-        state: FSMContext,
+        callback_data: PeriodSub,
         card_fetcher: FromDishka[CardFetcher],
     ) -> None:
         await handle_back_to_main(
             callback,
-            state,
+            callback_data,
             card_fetcher=card_fetcher,
             log_event="track_a_back_to_main_from_coke",
         )
@@ -134,13 +125,13 @@ def create_period_sub_card_router() -> Router:
     @inject
     async def _coke_finish(
         callback: CallbackQuery,
-        state: FSMContext,
+        callback_data: PeriodSub,
         card_fetcher: FromDishka[CardFetcher],
         finisher: FromDishka[CokeFinisher],
     ) -> None:
         await handle_finish_coke(
             callback,
-            state,
+            callback_data,
             card_fetcher=card_fetcher,
             finisher=finisher,
         )

@@ -5,14 +5,18 @@ from dishka import AnyOf, Provider, Scope, provide
 
 from call_bot.repositories.contact_repo import ContactRepository
 from call_bot.repositories.protocols import (
+    ContactArchiveWriter,
     ContactAssignmentFetcher,
     ContactAssignmentReleaser,
     ContactBatchReader,
+    ContactByIdAnyReader,
     ContactByIdReader,
     ContactCallMarker,
     ContactCreator,
     ContactDispositionWriter,
     ContactFieldUpdater,
+    ContactInProgramWriter,
+    ContactReturnToQueueWriter,
 )
 
 
@@ -29,9 +33,13 @@ class ContactProvider(Provider):
         ContactCallMarker,
         ContactAssignmentFetcher,
         ContactAssignmentReleaser,
+        ContactByIdAnyReader,
         ContactCreator,
         ContactDispositionWriter,
         ContactFieldUpdater,
+        ContactInProgramWriter,
+        ContactReturnToQueueWriter,
+        ContactArchiveWriter,
     ]:
         return ContactRepository(pool)
 

@@ -63,56 +63,51 @@ def _mk_cq(action: CardAction, bot: AsyncMock) -> CallbackQuery:
     return cq
 
 
-@pytest.mark.parametrize(
-    "action",
-    [
-        CardAction.OTHER,
-        CardAction.FINAL,
-        CardAction.RETURN_TO_QUEUE,
-    ],
-)
-async def test_disabled_card_action_shows_dev_popup(
-    action: CardAction,
+async def test_return_to_queue_no_fsm_contact_id_warns_and_returns(
     session: RedisPotentialSession,
     trainee_session: RedisTraineeSession,
     fsm: FSMContext,
 ) -> None:
+    """S6 Phase 9: RETURN_TO_QUEUE removed from _DISABLED_ACTIONS.
+
+    Missing `contact_id` -> handler logs a warning and returns silently
+    (mirrors the ARCHIVE branch). The happy path lives in
+    `tests/potential/features/potential_pipeline/handlers/callback/`.
+    """
     fake_bot = AsyncMock()
     ca = AsyncMock()
     ca.text = None
-
-    # Mode-guard reads card.mode -- provide a NORMAL-mode card so the guard
-    # does not pre-empt the disabled-action popup.
-    card = AsyncMock()
-    card.mode = CardMode.NORMAL
-    card_fetcher = AsyncMock()
-    card_fetcher.fetch_card = AsyncMock(return_value=card)
-    await fsm.update_data(contact_id=42)
-
+    # No `contact_id` in FSM -> warning + early return.
     await handle_pot_card_action(
-        _mk_cq(action, fake_bot),
-        PotCard(action=action),
+        _mk_cq(CardAction.RETURN_TO_QUEUE, fake_bot),
+        PotCard(action=CardAction.RETURN_TO_QUEUE),
         ca,
         fsm,
         session=session,
         trainee_session=trainee_session,
         list_fetcher=AsyncMock(),
-        card_fetcher=card_fetcher,
+        card_fetcher=AsyncMock(),
     )
-    assert ca.text is not None
-    assert "разработке" in ca.text or "ishlanmoqda" in ca.text
+    # No popup, no edit.
+    assert ca.text is None
 
 
-async def test_archive_action_shows_coming_soon_popup(
+async def test_archive_action_with_no_fsm_contact_id_warns_and_returns(
     session: RedisPotentialSession,
     trainee_session: RedisTraineeSession,
     fsm: FSMContext,
 ) -> None:
+    """S6 Phase 8: ARCHIVE no longer surfaces a 'coming soon' popup.
+
+    When `contact_id` is absent from FSM the handler logs a warning and
+    returns without invoking enter_archive_flow / setting popup text. The
+    happy path (with FSM contact_id) is covered in
+    `tests/potential/features/potential_pipeline/handlers/archive/`.
+    """
     fake_bot = AsyncMock()
     ca = AsyncMock()
     ca.text = None
-    # ARCHIVE is NOT in _TRACK_ACTIONS so mode guard skips it; the inline
-    # branch always pops "Архив скоро".
+    # No `contact_id` in FSM -> warning + early return.
     await handle_pot_card_action(
         _mk_cq(CardAction.ARCHIVE, fake_bot),
         PotCard(action=CardAction.ARCHIVE),
@@ -123,8 +118,8 @@ async def test_archive_action_shows_coming_soon_popup(
         list_fetcher=AsyncMock(),
         card_fetcher=AsyncMock(),
     )
-    assert ca.text is not None
-    assert "Архив" in ca.text or "Arxiv" in ca.text
+    # No popup, no edit.
+    assert ca.text is None
 
 
 async def test_history_action_shows_coming_soon_popup(

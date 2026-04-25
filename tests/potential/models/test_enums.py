@@ -31,8 +31,8 @@ def test_treatment_active_kind_exists() -> None:
     assert TrackStateKind.TREATMENT_ACTIVE.value == "treatment_active"
 
 
-def test_reason_code_has_track_a_and_b_codes() -> None:
-    """Phase S4: 4 Track A codes. Phase S5: 3 Track B codes added."""
+def test_reason_code_has_track_a_b_c_codes() -> None:
+    """Phase S4: 4 Track A codes. Phase S5: 3 Track B. Phase S6: 2 Track C."""
     assert {c.value for c in ReasonCode} == {
         "period_started",
         "coke_course_finished",
@@ -41,7 +41,19 @@ def test_reason_code_has_track_a_and_b_codes() -> None:
         "no_show",
         "not_treated",
         "doctor_reject",
+        "done",
+        "other_cancelled",
     }
+
+
+def test_done_reason_code_exists() -> None:
+    """Phase S6: DONE for Track C completion."""
+    assert ReasonCode.DONE.value == "done"
+
+
+def test_other_cancelled_reason_code_exists() -> None:
+    """Phase S6: OTHER_CANCELLED for Track C cancellation."""
+    assert ReasonCode.OTHER_CANCELLED.value == "other_cancelled"
 
 
 def test_no_show_reason_code_exists() -> None:

@@ -30,7 +30,7 @@ def _card(
 
 
 def test_mode_3_keyboard_has_4_buttons() -> None:
-    final = FinalState(status=FinalStatus.ARCHIVED, at=date(2026, 4, 21), reason="x")
+    final = FinalState(status=FinalStatus.ARCHIVED, at=date(2026, 4, 21), reason_ru="x", reason_uz="x")
     kb = build_main_card_keyboard(_card(CardMode.REJECTED, final=final), webapp_url="https://example/webapp")
     flat = [b for row in kb.inline_keyboard for b in row]
     texts = [b.text for b in flat]
@@ -43,7 +43,7 @@ def test_mode_3_keyboard_has_4_buttons() -> None:
 
 
 def test_mode_3_keyboard_omits_edit_when_webapp_url_empty() -> None:
-    final = FinalState(status=FinalStatus.ARCHIVED, at=date(2026, 4, 21), reason="x")
+    final = FinalState(status=FinalStatus.ARCHIVED, at=date(2026, 4, 21), reason_ru="x", reason_uz="x")
     kb = build_main_card_keyboard(_card(CardMode.REJECTED, final=final), webapp_url="")
     flat = [b for row in kb.inline_keyboard for b in row]
     # No edit button (webapp_url is empty), but archive/history/back still present.

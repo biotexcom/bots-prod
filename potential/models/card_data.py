@@ -2,18 +2,31 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import Final
 
 from call_bot.models.contact import Contact
 from call_bot.models.contact_phone import ContactPhone
 from potential.models.candidate_event import CandidateEvent
 from potential.models.enums import CardMode
+from potential.models.finale import FinalePreconditions
 from potential.models.track_state import (
     AnalysisTrackState,
     OtherTrackState,
     PeriodTrackState,
 )
 from potential.services.track_state.finality import FinalState
+
+# Phase S6 Phase 6 default — "not finalizable" sentinel used when callers
+# build `PotentialCardData` without an explicit precondition fold (mostly
+# pre-S6 unit tests). Production builds always go through
+# `TraineeCardService.fetch_card`, which calls `compute_finale_preconditions`
+# and threads the live result here.
+_NOT_FINALIZABLE: Final[FinalePreconditions] = FinalePreconditions(
+    met=False,
+    previous_coke_event_id=None,
+    previous_analysis_event_id=None,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -26,3 +39,8 @@ class PotentialCardData:
     track_c: OtherTrackState
     final: FinalState | None
     mode: CardMode
+    # Phase S6 Phase 6 — populated by `TraineeCardService.fetch_card`.
+    # Defaults to a `met=False` sentinel for backward compatibility with
+    # pre-S6 test factories that don't compute preconditions; handlers and
+    # renderers must read `met` and treat False as "no finalize button".
+    finale_preconditions: FinalePreconditions = field(default=_NOT_FINALIZABLE)

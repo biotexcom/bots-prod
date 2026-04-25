@@ -60,21 +60,25 @@ def build_sub_analyses_result_text(
     return f"👩 {contact.name}\n\n{header}\n\n{_hint(state, now)}"
 
 
-def _btn(text: str, action: TrackBSubAction) -> InlineKeyboardButton:
+def _btn(
+    text: str, action: TrackBSubAction, *, contact_id: int
+) -> InlineKeyboardButton:
     return InlineKeyboardButton(
         text=text,
-        callback_data=TrackBSub(action=action).pack(),
+        callback_data=TrackBSub(action=action, contact_id=contact_id).pack(),
     )
 
 
-def build_sub_analyses_result_keyboard() -> InlineKeyboardMarkup:
+def build_sub_analyses_result_keyboard(*, contact_id: int) -> InlineKeyboardMarkup:
     t = SubAnalysesResultTemplates
+    cid = contact_id
+    A = TrackBSubAction
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [_btn(t.btn_verdict_ok(), TrackBSubAction.VERDICT_OK)],
-            [_btn(t.btn_verdict_treatment(), TrackBSubAction.VERDICT_TREATMENT)],
-            [_btn(t.btn_verdict_rejected(), TrackBSubAction.VERDICT_REJECTED)],
-            [_btn(t.btn_back(), TrackBSubAction.RESULT_BACK)],
+            [_btn(t.btn_verdict_ok(), A.VERDICT_OK, contact_id=cid)],
+            [_btn(t.btn_verdict_treatment(), A.VERDICT_TREATMENT, contact_id=cid)],
+            [_btn(t.btn_verdict_rejected(), A.VERDICT_REJECTED, contact_id=cid)],
+            [_btn(t.btn_back(), A.RESULT_BACK, contact_id=cid)],
         ],
     )
 
@@ -98,7 +102,7 @@ async def render_sub_analyses_result(
         chat_id=telegram_id,
         message_id=msg_id,
         text=text,
-        reply_markup=build_sub_analyses_result_keyboard(),
+        reply_markup=build_sub_analyses_result_keyboard(contact_id=contact.id),
         parse_mode=None,
     )
 

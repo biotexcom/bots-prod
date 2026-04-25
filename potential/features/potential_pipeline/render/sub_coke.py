@@ -49,19 +49,39 @@ def build_sub_coke_text(
     return f"👩 {contact.name}\n\n{header}\n{_hint(state)}"
 
 
-def _btn(text: str, action: PeriodSubAction) -> InlineKeyboardButton:
+def _btn(
+    text: str, action: PeriodSubAction, *, contact_id: int
+) -> InlineKeyboardButton:
     return InlineKeyboardButton(
         text=text,
-        callback_data=PeriodSub(action=action).pack(),
+        callback_data=PeriodSub(action=action, contact_id=contact_id).pack(),
     )
 
 
-def build_sub_coke_keyboard() -> InlineKeyboardMarkup:
+def build_sub_coke_keyboard(*, contact_id: int) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [_btn(CokeActiveTemplates.btn_finish(), PeriodSubAction.COKE_FINISH)],
-            [_btn(CokeActiveTemplates.btn_stop(), PeriodSubAction.COKE_STOP)],
-            [_btn(CokeActiveTemplates.btn_back(), PeriodSubAction.COKE_BACK)],
+            [
+                _btn(
+                    CokeActiveTemplates.btn_finish(),
+                    PeriodSubAction.COKE_FINISH,
+                    contact_id=contact_id,
+                )
+            ],
+            [
+                _btn(
+                    CokeActiveTemplates.btn_stop(),
+                    PeriodSubAction.COKE_STOP,
+                    contact_id=contact_id,
+                )
+            ],
+            [
+                _btn(
+                    CokeActiveTemplates.btn_back(),
+                    PeriodSubAction.COKE_BACK,
+                    contact_id=contact_id,
+                )
+            ],
         ],
     )
 
@@ -85,7 +105,7 @@ async def render_sub_coke(
         chat_id=telegram_id,
         message_id=msg_id,
         text=text,
-        reply_markup=build_sub_coke_keyboard(),
+        reply_markup=build_sub_coke_keyboard(contact_id=contact.id),
         parse_mode=None,
     )
 

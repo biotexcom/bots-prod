@@ -9,8 +9,10 @@ from potential.features.potential_pipeline.callbacks import (
 
 
 def test_all_period_sub_actions_pack_under_limit() -> None:
+    # Worst-case contact_id is int64 max (Telegram user_id range).
+    cid = 9_223_372_036_854_775_807
     for action in PeriodSubAction:
-        packed = PeriodSub(action=action).pack()
+        packed = PeriodSub(action=action, contact_id=cid).pack()
         assert len(packed.encode("utf-8")) <= 64, (action, packed)
 
 
@@ -28,8 +30,8 @@ def test_period_sub_action_members_complete() -> None:
 
 
 def test_period_sub_roundtrip_pack_unpack() -> None:
-    cb = PeriodSub(action=PeriodSubAction.WAITING_START_COKE)
+    cb = PeriodSub(action=PeriodSubAction.WAITING_START_COKE, contact_id=42)
     packed = cb.pack()
-    assert packed == "psub:waiting_start_coke"
+    assert packed == "psub:waiting_start_coke:42"
     unpacked = PeriodSub.unpack(packed)
     assert unpacked == cb

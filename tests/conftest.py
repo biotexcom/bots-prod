@@ -90,6 +90,16 @@ async def test_pool() -> AsyncIterator[asyncpg.Pool]:
 async def delete_call_bot_data(pool: asyncpg.Pool) -> None:
     """Delete all call_bot test data in FK-safe order."""
     async with pool.acquire() as conn:
+        # candidate_events first — Phase S6 Phase 0 dropped its CASCADE FK, so
+        # cleanup must be explicit (orphans would otherwise leak between tests).
+        # Guard with EXISTS — tests that run before any migration applied the
+        # potential namespace would otherwise blow up here.
+        events_exist = await conn.fetchval(
+            "SELECT EXISTS (SELECT 1 FROM information_schema.tables "
+            "WHERE table_schema = 'call_bot' AND table_name = 'candidate_events')"
+        )
+        if events_exist:
+            await conn.execute("DELETE FROM call_bot.candidate_events")
         await conn.execute("DELETE FROM call_bot.contact_phones_trash")
         await conn.execute("DELETE FROM call_bot.contact_phones")
         await conn.execute("DELETE FROM call_bot.contacts_trash")

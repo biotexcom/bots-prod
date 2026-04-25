@@ -1,6 +1,17 @@
 """Potential domain errors."""
 
-from libs.errors import BaseAppError, InfraError
+from libs.errors import BaseAppError, InfraError, UserError
+
+__all__ = [
+    "ArchiveWriteError",
+    "CallbackQueueWriteError",
+    "EventNotFoundError",
+    "FinalePreconditionsNotMet",
+    "FinaleWriteError",
+    "FinalizationError",
+    "LLMApiError",
+    "PotentialError",
+]
 
 
 class PotentialError(BaseAppError):
@@ -13,3 +24,41 @@ class LLMApiError(InfraError):
 
 class EventNotFoundError(PotentialError):
     """CandidateEvent not found by id — lookup during flow finalization (S4+)."""
+
+
+class FinalizationError(InfraError):
+    """Base for finalization transactional errors (Phase S6)."""
+
+
+class CallbackQueueWriteError(FinalizationError):
+    """Failed to write contact_returned_to_queue + UPDATE contacts (Phase 9)."""
+
+
+class FinaleWriteError(FinalizationError):
+    """Failed to write contact_joined_program / contact_not_joined_program +
+    UPDATE contacts (Phase 6/7)."""
+
+
+class ArchiveWriteError(FinalizationError):
+    """Failed to write contact_archived event + UPDATE contacts.status='archived'
+    + move_to_trash RPC (Phase 8).
+
+    The transaction is wrapped in `async with conn.transaction():` so any
+    `asyncpg.PostgresError` (or `InterfaceError`) inside auto-rolls back; the
+    service catches at the OUTER boundary and translates to this error so
+    handlers can show a bilingual toast without coupling to asyncpg specifics.
+    """
+
+
+class FinalePreconditionsNotMet(UserError):
+    """Finale-write blocked by stale-keyboard re-check.
+
+    Raised by `FinaleService.mark_joined_program` when `compute_finale_preconditions`
+    returns `met=False` (e.g. an analysis verdict flipped to `treatment_needed`
+    after the trainee opened the sub-card, OR the contact already has a
+    finalization event in the log — caught via DB-level partial unique index
+    `idx_unique_contact_joined_program`).
+
+    Handler maps this to a bilingual toast via `popup_finale_already_done()` /
+    `popup_finale_preconditions_not_met()` and re-renders the card.
+    """

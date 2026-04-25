@@ -115,7 +115,7 @@ def test_text_retake_ru(ru: None) -> None:
 
 
 def test_keyboard_has_4_buttons(ru: None) -> None:
-    kb = build_sub_analyses_waiting_keyboard()
+    kb = build_sub_analyses_waiting_keyboard(contact_id=42)
     flat = [b for row in kb.inline_keyboard for b in row]
     assert len(flat) == 4
     texts = [b.text for b in flat]
@@ -126,7 +126,7 @@ def test_keyboard_has_4_buttons(ru: None) -> None:
 
 
 def test_keyboard_callback_data_prefix(ru: None) -> None:
-    kb = build_sub_analyses_waiting_keyboard()
+    kb = build_sub_analyses_waiting_keyboard(contact_id=42)
     flat = [b for row in kb.inline_keyboard for b in row]
     for b in flat:
         assert b.callback_data is not None

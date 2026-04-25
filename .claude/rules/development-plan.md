@@ -131,49 +131,35 @@ New pipeline package `potential/` alongside `call_bot/`. Full architecture: `doc
 **Bilingual UI rule (MANDATORY — all potential phases S1b-S7):** every UI-text the trainee sees — topic titles, message bodies, button labels, placeholders, popups, hints, auto-criteria suggestions — MUST go through `libs.i18n._t(ru, uz)`. The language is picked from `_lang_var` ContextVar (set by `LangMiddleware` from `event.from_user.language_code`, default `ru`). Hardcoded Russian strings in `potential/` are forbidden except: persisted values (event_type, reason_code, FilterCategory — stability rule PM-1), log event names (snake_case), exception messages, code comments/docstrings. Existing enum values (City, BloodType) use the `_city_display()`/`_blood_type_display()` helpers in `libs/i18n.py`. Every templates file MUST have at least one test that asserts the UZ branch via `_lang_var.set("uz")`. See `docs/potential/architecture.md §0` for full details.
 
 
-#### Phase S6: Track C + finals (programme / not joined / archive / queue) + S5c-discovered fixes
-**Context:** All finalization paths. `[💭 Другое]` track with exclusivity rule (blocks А/Б). `[🏁 Финал]` with preconditions. Archive with auto-criteria suggestions. Return to queue with history suggestion. `PreconfirmTextInputFlow` used for archive + callback-flow. **Plus 3 S5c-discovered fixes folded into this phase before the Track C work begins** (they are blockers for QA on the same trainee surface).
-**Bilingual UI (MANDATORY):** all mode banners (Режим 2/4/5), exclusivity popups, finale preconditions popup, archive auto-criteria `Suggestion.label` texts, callback-flow history suggestions, confirmation cards — all via `_t(ru, uz)`. The two `PreconfirmTextInputFlow` instances MUST localize both `suggestion_builder` labels AND inner `text_input` prompts.
+#### Phase S6: Track C + finals (programme / not joined / archive / queue) + S5c-discovered fixes — DONE (2026-04-25)
+**Detailed implementation plan:** `docs/plans/2026-04-24-phase-s6.md` (reviewed by 18 skill subagents 2026-04-24, executed by parallel subagents 2026-04-25).
+**Scope summary:** All finalization paths. `[💭 Другое]` track (exclusivity vs A/B). `[🏁 Финал]` with preconditions. Archive with auto-criteria + doctor-reject reuse. Return to queue with history-last suggestion. **Plus 3 S5c-discovered blocker fixes (0a calendar, 0b FSM contact_id, 0c back-to-list) MUST land first.**
+**Bilingual UI (MANDATORY):** mode banners (Режим 2/4/5), exclusivity popups, finale precondition popup, archive auto-criteria labels, callback history suggestions, confirmation cards — all via `_t(ru, uz)`. Both `PreconfirmTextInputFlow` instances localize labels AND inner prompts.
 
-**S5c-discovered fixes (MUST land FIRST in S6 — block QA of new flows):**
+**Pre-flight (MUST resolve before Phase 8 implementation):** audit `call_bot.move_to_trash` RPC body — does it DELETE the `contacts` row? If yes, `candidate_events.contact_id ON DELETE CASCADE` will wipe history on archive. Pick option (a) FK SET NULL + `contact_id_snapshot`, or (b) keep contact row with `status='archived'` (RPC copies phones only). Decision lands in detailed plan §Phase 0 BEFORE coding starts.
 
-0a. **Calendar — remove built-in English `Cancel` + `Today` buttons.** `aiogram_calendar.SimpleCalendar._get_month` always appends a `cancel_row` with `cancel_caption` + `today_caption` (hardcoded; no `disable=True` flag). Two duplicates appear today: library-`Cancel` (English, useless because we have our own bilingual `◀ Отмена` row from `DatePickerFlow`) and library-`Today` (English, no localization). Fix: subclass `SimpleCalendar` in `libs/flows/date_picker.py` (e.g. `_NoExtrasCalendar`), override `_get_month` to drop the last row before returning the markup, and use it inside `build_calendar(lang)` instead of `SimpleCalendar(...)`. **Spec update:** `.claude/rules/dev-setup.md` — note the `_NoExtrasCalendar` decision + invariant "calendar markup last row is ALWAYS day-grid, never library buttons".
+**Phase outline (12 numbered steps + 4 cross-cut concerns):**
+- **0a/0b/0c — S5c blockers:** `_NoExtrasCalendar` subclass; encode `contact_id` in `PeriodSub`/`TrackBSub`/`TrackCSub`/`FinalSub`/archive/callback CallbackData; add `[◀ К списку]` to NORMAL + OTHER_ACTIVE main card.
+- **1 — `compute_track_c`:** full pure fold matching `compute_track_a` shape; `OtherTrackState` extended; `ReasonCode.{DONE, OTHER_CANCELLED}` added (PM-1).
+- **2 — `OtherService` + popups:** REQUEST-scope service with narrow Protocols; exclusivity popups for Other ↔ A/B in `card.py`.
+- **3 — Track C entry (compound 2-stage flow):** text → LLM → calendar; stage-2 re-fetches card + mode-stale guard + FSM-data validation.
+- **4 — Track C sub-card buttons:** Готово / Перенести / Отменить / Назад via `TrackCSub` (prefix `trkc`).
+- **5 — `compute_finale_preconditions`:** returns `FinalePreconditions` frozen dataclass; `met=False` if any finalization event present (defends cross-trainee race); field added to `PotentialCardData`.
+- **6 — `[✅ Попала в программу]`:** `FinaleService.mark_joined_program` with single `conn.transaction()` using new `_on_conn` repo methods; partial UNIQUE index on `candidate_events (contact_id) WHERE event_type='contact_joined_program'` for DB-level dedup.
+- **7 — `[🏁❌ Не попала в программу]`:** `TextInputWithLLMFlow` → `mark_not_joined_program`; `contacts.status` unchanged.
+- **8 — `[🗑 В архив]`:** auto-criteria via `_ARCHIVE_RULES` table; doctor-reject reuse copies SOURCE event's `reason_ru`/`reason_uz` separately (NOT duplicated `final.reason`); transaction wraps event + UPDATE + `move_to_trash`.
+- **9 — `[↩️ В обзвон]`:** history-last suggestion via `reversed(events)` early-exit; status from LAST `added_to_pipeline` (NOT first); `available_from` only on `contacts` (not in event payload); cross-trainee batch cleanup (`remove_contact_from_all_batches`).
+- **10 — Rendering Mode 2/4/5 + `hide_if_empty`:** message edit moves to handler-side coordinator (Redis repo only does `count_active`); sequentialized after finalization render (NOT fire-and-forget); swallow `message is not modified` at DEBUG.
+- **11 — Tests (5-layer cake):** unit + repository integration + handler integration (MockHolder + MockTelegramBot) + scenarios + regressions. Hypothesis composites in `tests/strategies.py`. Bilingual snapshots per template. Log-assertion via `capture_logs`.
+- **12 — Spec + rule updates (MANDATORY per §1.1):** `docs/potential/{other,final,archive,callback,main-card,db-schema,architecture}.md`; `.claude/rules/{handlers,dependency-injection,project-structure,dev-setup,testing,error-handling,logging,database}.md`; `CLAUDE.md`; `pyproject.toml` (`aiogram >= 3.25.0`, `aiogram_calendar==<exact>`).
 
-0b. **EVERY sub-card button reads FSM `contact_id` after `state.clear()` was called by a flow SAVE handler — broken by design.** Sites:
-   - `potential/features/potential_pipeline/handlers/track_b/sub_card_buttons.py::_re_render_main` (`◀ Назад` → `track_b_back_no_contact_id` warning, silent no-op).
-   - `libs/flows/text_input_llm.py::_on_entry` line 199 (`KeyError: 'contact_id'` when trainee clicks `❌ Не пришла` after a calendar SAVE — entry into `analyses_cancel_flow`).
-   - `libs/flows/date_picker.py::_on_entry` line 127 (`KeyError: 'contact_id'` when trainee clicks `📅 Перенести` after SAVE — entry into `analyses_reschedule_picker`).
-   - `analyses_submit.py` (`✅ Пришла` button) — same pattern.
-   - All Track A analogous buttons (period reschedule, period cancel, coke stop, sub-card BACK).
-   Triggered by: any sub-card button reached via a fresh SAVE flow that called `state.clear()` (per `handlers.md §38` consumer contract). FSM data is wiped → `data["contact_id"]` is missing → `KeyError` (in flow entries) or silent fallthrough (in BACK handlers).
-   **Fix:** stop relying on FSM for `contact_id`. Encode it directly in EVERY sub-card button's `CallbackData`:
-   - `TrackBSub`, `TrackASub`, `TrackCSub` (S6) gain a `contact_id: int` field — already within 64-byte payload budget (`trkb:WAITING_BACK:123` ~ 23 bytes).
-   - All flow entry handlers read `contact_id` from the unpacked callback_data, then `state.update_data(contact_id=...)` BEFORE handing off to the flow's `_on_entry`. (libs/flows still reads FSM — that's the contract for the inner steps; only the entry must populate it.)
-   - Drop the FSM-read in BACK handlers; read from `cb.callback_data` instead.
-   **Mandatory regression scenarios** (Track B): `BACK after SAVE`, `Не пришла after SAVE`, `Перенести after SAVE`, `Пришла after SAVE` — all four buttons must work without FSM contact_id. Same set for Track A + Track C in S6.
-
-0c. **Main card has no `◀ К списку` button — trainee cannot return to the candidate list from the card view.** Site: `potential/features/potential_pipeline/render/main_card.py::build_main_card_keyboard`. Currently the card shows the 6 action buttons (Месячные / Анализы / Другое / Финал / История / В обзвон / В архив) but no row for "back to list". Fix: add `◀ К списку` button (bilingual via `_t`) that fires `PotCard.BACK_TO_LIST` callback (already exists at line for the list-render path — add it at the bottom of the card keyboard too). Reuses `RedisPotentialSession.get_ui_state` to restore the saved `page` + `filter` so trainee returns to the exact same list state. **Spec update:** `docs/potential/main-card.md` — add the BACK button to the keyboard layout diagram. **Test:** scenario `card → click ◀ К списку → list rendered with previous page/filter`.
-
-1. **`compute_track_c` — full** — empty, active, overdue, closed_success, closed_negative.
-2. **Handler `[💭 Другое]` with exclusivity** — `popup_if` when track A/B active ("⚠️ Сначала отмени активные действия"). Otherwise `TextInputWithLLMFlow` (description) + `DatePickerFlow` (end_date) → `action_scheduled(kind=other)` with bilingual.
-3. **Handlers `[✅ Готово]` / `[📅 Перенести]` / `[❌ Отменить]`** — standard pattern (completed / extended / cancelled).
-4. **Handler `[⏳ Месячные]` / `[🧪 Анализы]` when C active** — popup "⚠️ Сначала закрой Другое".
-5. **Handler `[🏁 Финал]`** — check preconditions (`coke_course_finished` + `analysis_result(ok)` events exist). If not met → popup "⚠️ Доступно после коки + анализы ok". Otherwise render sub-card with 2 buttons.
-6. **`[✅ Попала в программу]`** — single-step save. Transaction: `contact_joined_program` event + `UPDATE contacts.status='in_program', in_program_at=now()`. Render Режим 4. Fire-and-forget `hide_if_empty` if last candidate.
-7. **`[🏁❌ Не попала]`** — `TextInputWithLLMFlow` → `contact_not_joined_program` with bilingual. Render Режим 5.
-8. **`[🗑 В архив]`** — `PreconfirmTextInputFlow` with auto-criteria (age out of range / cesarean ≥2 / no children / doctor rejection). Save → transaction `contact_archived` event + `UPDATE contacts.archived_at` + RPC `move_to_trash`. Confirmation card with `[◀ К списку]`.
-9. **`[↩️ В обзвон]`** — `PreconfirmTextInputFlow` with history last-cancellation suggestions. Save → transaction `contact_returned_to_queue` event + `UPDATE contacts.status=HOT/WARM, assigned_to=NULL, available_from=now()+30d`. Confirmation card.
-10. **Finalization cards rendering** — Режим 2 (C active, hides A/B), Режим 4 (in_program), Режим 5 (not_joined), Режим 3 already in S5.
-11. **Tests** — scenarios "другое → готово", "другое → попытка месячные → popup", "финал недоступен → popup", "→ попала в программу", "→ не попала + возврат в обзвон", "архив с авто-критерием", "возврат в обзвон с history suggestion".
-12. **Update specs and rules (MANDATORY)**
-   - **docs/potential/other-flow.md**: verify all flows + exclusivity.
-   - **docs/potential/final-flow.md**: verify conditions + two buttons + Mode 4/5.
-   - **docs/potential/archive-flow.md**: verify auto-criteria + doctor-reject reuse + manual fallback via Preconfirm.
-   - **docs/potential/callback-flow.md**: verify history suggestion + 30-day available_from.
-   - **docs/potential/main-card.md**: verify Modes 2/4/5.
-   - **docs/potential/db-schema.md**: verify `action_scheduled(other)`, `contact_joined_program`, `contact_not_joined_program`, `contact_archived`, `contact_returned_to_queue` payloads.
-   - **docs/potential/architecture.md**: mark S6 DONE in §17.
-   - **.claude/rules/project-structure.md**: add Track C + archive + callback + final handlers.
+**Cross-cut concerns codified in detailed plan §Phase 0:**
+- New error taxonomy: `FinalePreconditionsNotMet (UserError)`, `FinalizationError (InfraError)` + 3 subtypes, `InvalidStateTransitionError`.
+- New `_on_conn` repo methods: `CandidateEventsRepository.append_on_conn`, `ContactRepository.{mark_in_program,mark_archived,return_to_queue_fields,move_to_trash}_on_conn`.
+- New migrations: `db/migrations/call_bot/004_contacts_status_check.sql` (CHECK on status), `db/migrations/potential/002_unique_joined_program.sql` (partial unique).
+- Logging contract: 17 named structured-log events with PII-free fields.
+- Anti-patterns expanded list (no `state.clear()` in CANCEL, no `events[::-1]`, no `dict()` in payloads, no PII in logs, no `except asyncpg.PostgresError` in service body).
+- Test factories: `make_candidate_event`, `st_candidate_event`, `st_track_c_event_chain` with Hypothesis CI profile (200 examples).
 
 #### Phase S7: History + filters + polish
 **Context:** Final UX polish. `[📜 История]` sub-card with chronological event log + session separators (different trainees). 10 filter categories with live counts + menu UI. Pagination refinement. Any remaining edge cases.

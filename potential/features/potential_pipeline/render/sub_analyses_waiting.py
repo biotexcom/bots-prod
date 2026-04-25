@@ -74,21 +74,25 @@ def build_sub_analyses_waiting_text(
     return f"👩 {contact.name}\n\n{header}\n\n{_hint(state, now)}"
 
 
-def _btn(text: str, action: TrackBSubAction) -> InlineKeyboardButton:
+def _btn(
+    text: str, action: TrackBSubAction, *, contact_id: int
+) -> InlineKeyboardButton:
     return InlineKeyboardButton(
         text=text,
-        callback_data=TrackBSub(action=action).pack(),
+        callback_data=TrackBSub(action=action, contact_id=contact_id).pack(),
     )
 
 
-def build_sub_analyses_waiting_keyboard() -> InlineKeyboardMarkup:
+def build_sub_analyses_waiting_keyboard(*, contact_id: int) -> InlineKeyboardMarkup:
     t = SubAnalysesWaitingTemplates
+    cid = contact_id
+    A = TrackBSubAction
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [_btn(t.btn_arrived(), TrackBSubAction.WAITING_ARRIVED)],
-            [_btn(t.btn_reschedule(), TrackBSubAction.WAITING_RESCHEDULE)],
-            [_btn(t.btn_no_show(), TrackBSubAction.WAITING_NO_SHOW)],
-            [_btn(t.btn_back(), TrackBSubAction.WAITING_BACK)],
+            [_btn(t.btn_arrived(), A.WAITING_ARRIVED, contact_id=cid)],
+            [_btn(t.btn_reschedule(), A.WAITING_RESCHEDULE, contact_id=cid)],
+            [_btn(t.btn_no_show(), A.WAITING_NO_SHOW, contact_id=cid)],
+            [_btn(t.btn_back(), A.WAITING_BACK, contact_id=cid)],
         ],
     )
 
@@ -112,7 +116,7 @@ async def render_sub_analyses_waiting(
         chat_id=telegram_id,
         message_id=msg_id,
         text=text,
-        reply_markup=build_sub_analyses_waiting_keyboard(),
+        reply_markup=build_sub_analyses_waiting_keyboard(contact_id=contact.id),
         parse_mode=None,
     )
 

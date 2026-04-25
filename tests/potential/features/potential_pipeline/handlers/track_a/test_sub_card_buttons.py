@@ -1,29 +1,20 @@
-"""sub_card_buttons: back handlers + finish_coke."""
+"""sub_card_buttons: back handlers + finish_coke (Phase S6-0b: contact_id in cb)."""
 
 from __future__ import annotations
 
 from datetime import date
 from unittest.mock import AsyncMock, MagicMock
 
-from aiogram.fsm.context import FSMContext
-from aiogram.fsm.storage.base import StorageKey
-from aiogram.fsm.storage.memory import MemoryStorage
-
+from potential.features.potential_pipeline.callbacks import (
+    PeriodSub,
+    PeriodSubAction,
+)
 from potential.features.potential_pipeline.handlers.track_a.sub_card_buttons import (
     handle_back_to_main,
     handle_finish_coke,
 )
 from potential.models.enums import TrackStateKind
 from potential.models.track_state import PeriodTrackState
-
-
-async def _fsm(with_contact: bool = True) -> FSMContext:
-    storage = MemoryStorage()
-    key = StorageKey(bot_id=1, chat_id=99, user_id=99, thread_id=0)
-    fsm = FSMContext(storage=storage, key=key)
-    if with_contact:
-        await fsm.update_data(contact_id=42)
-    return fsm
 
 
 def _callback() -> MagicMock:
@@ -36,17 +27,17 @@ def _callback() -> MagicMock:
 
 
 async def test_back_fetches_and_renders_card() -> None:
-    state = await _fsm()
     cb = _callback()
     card = MagicMock()
     card.contact = MagicMock(id=42, name="X")
     card.track_a = PeriodTrackState(kind=TrackStateKind.EMPTY)
     card_fetcher = AsyncMock()
     card_fetcher.fetch_card = AsyncMock(return_value=card)
+    callback_data = PeriodSub(action=PeriodSubAction.WAITING_BACK, contact_id=42)
 
     await handle_back_to_main(
         cb,
-        state,
+        callback_data,
         card_fetcher=card_fetcher,
         log_event="x",
     )
@@ -56,22 +47,31 @@ async def test_back_fetches_and_renders_card() -> None:
     )
 
 
-async def test_back_skips_without_contact_id() -> None:
-    state = await _fsm(with_contact=False)
+async def test_back_uses_callback_data_contact_id_not_fsm() -> None:
+    """Regression PM-S6-0b: BACK reads contact_id from callback_data, not FSM."""
     cb = _callback()
+    card = MagicMock()
+    card.contact = MagicMock(id=777, name="X")
+    card.track_a = PeriodTrackState(kind=TrackStateKind.EMPTY)
     card_fetcher = AsyncMock()
+    card_fetcher.fetch_card = AsyncMock(return_value=card)
+    # callback_data contact_id is the source of truth (FSM is irrelevant
+    # to this handler now -- a previous SAVE may have called state.clear()).
+    callback_data = PeriodSub(action=PeriodSubAction.COKE_BACK, contact_id=777)
 
     await handle_back_to_main(
         cb,
-        state,
+        callback_data,
         card_fetcher=card_fetcher,
         log_event="x",
     )
-    card_fetcher.fetch_card.assert_not_awaited()
+    card_fetcher.fetch_card.assert_awaited_once_with(
+        contact_id=777,
+        telegram_id=99,
+    )
 
 
 async def test_finish_coke_calls_service() -> None:
-    state = await _fsm()
     cb = _callback()
     finisher = AsyncMock()
     finisher.finish_coke = AsyncMock(return_value=30)
@@ -86,10 +86,11 @@ async def test_finish_coke_calls_service() -> None:
     )
     card_fetcher = AsyncMock()
     card_fetcher.fetch_card = AsyncMock(return_value=card)
+    callback_data = PeriodSub(action=PeriodSubAction.COKE_FINISH, contact_id=42)
 
     await handle_finish_coke(
         cb,
-        state,
+        callback_data,
         card_fetcher=card_fetcher,
         finisher=finisher,
     )
@@ -101,7 +102,6 @@ async def test_finish_coke_calls_service() -> None:
 
 
 async def test_finish_coke_skips_without_active_coke() -> None:
-    state = await _fsm()
     cb = _callback()
     finisher = AsyncMock()
 
@@ -109,27 +109,12 @@ async def test_finish_coke_skips_without_active_coke() -> None:
     card.track_a = PeriodTrackState(kind=TrackStateKind.EMPTY)
     card_fetcher = AsyncMock()
     card_fetcher.fetch_card = AsyncMock(return_value=card)
+    callback_data = PeriodSub(action=PeriodSubAction.COKE_FINISH, contact_id=42)
 
     await handle_finish_coke(
         cb,
-        state,
+        callback_data,
         card_fetcher=card_fetcher,
         finisher=finisher,
     )
     finisher.finish_coke.assert_not_awaited()
-
-
-async def test_finish_coke_skips_without_contact_id() -> None:
-    state = await _fsm(with_contact=False)
-    cb = _callback()
-    finisher = AsyncMock()
-    card_fetcher = AsyncMock()
-
-    await handle_finish_coke(
-        cb,
-        state,
-        card_fetcher=card_fetcher,
-        finisher=finisher,
-    )
-    finisher.finish_coke.assert_not_awaited()
-    card_fetcher.fetch_card.assert_not_awaited()

@@ -95,13 +95,13 @@ def test_day_22_overdue_ru(ru: None) -> None:
 
 
 def test_keyboard_has_three_rows() -> None:
-    kb = build_sub_coke_keyboard()
+    kb = build_sub_coke_keyboard(contact_id=42)
     assert len(kb.inline_keyboard) == 3
 
 
 def test_keyboard_labels_ru(ru: None) -> None:
     _ = ru
-    kb = build_sub_coke_keyboard()
+    kb = build_sub_coke_keyboard(contact_id=42)
     labels = [b.text for row in kb.inline_keyboard for b in row]
     assert "✅ Закончила курс" in labels
     assert "❌ Перестала пить" in labels

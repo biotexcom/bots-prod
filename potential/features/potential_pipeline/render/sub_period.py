@@ -62,38 +62,44 @@ def build_sub_period_text(
     return f"👩 {contact.name}\n\n{header}\n\n{hint}"
 
 
-def _btn(text: str, action: PeriodSubAction) -> InlineKeyboardButton:
+def _btn(
+    text: str, action: PeriodSubAction, *, contact_id: int
+) -> InlineKeyboardButton:
     return InlineKeyboardButton(
         text=text,
-        callback_data=PeriodSub(action=action).pack(),
+        callback_data=PeriodSub(action=action, contact_id=contact_id).pack(),
     )
 
 
-def build_sub_period_keyboard() -> InlineKeyboardMarkup:
+def build_sub_period_keyboard(*, contact_id: int) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
                 _btn(
                     PeriodWaitingTemplates.btn_start_coke(),
                     PeriodSubAction.WAITING_START_COKE,
+                    contact_id=contact_id,
                 )
             ],
             [
                 _btn(
                     PeriodWaitingTemplates.btn_reschedule(),
                     PeriodSubAction.WAITING_RESCHEDULE,
+                    contact_id=contact_id,
                 )
             ],
             [
                 _btn(
                     PeriodWaitingTemplates.btn_cancel_action(),
                     PeriodSubAction.WAITING_CANCEL,
+                    contact_id=contact_id,
                 )
             ],
             [
                 _btn(
                     PeriodWaitingTemplates.btn_back(),
                     PeriodSubAction.WAITING_BACK,
+                    contact_id=contact_id,
                 )
             ],
         ],
@@ -114,7 +120,7 @@ async def render_sub_period(
         state=state,
         now=now or business_today(),
     )
-    kb = build_sub_period_keyboard()
+    kb = build_sub_period_keyboard(contact_id=contact.id)
     await edit_message(
         bot,
         chat_id=telegram_id,

@@ -64,6 +64,11 @@ class FinalStatus(StrEnum):
     JOINED = "joined"
     ARCHIVED = "archived"
     RETURNED_TO_QUEUE = "returned_to_queue"
+    # Interim-final states: contact stays in the list with limited buttons,
+    # but compute_finality surfaces them so renderers see the bilingual
+    # reason + date in the same FinalState shape.
+    REJECTED = "rejected"
+    NOT_JOINED = "not_joined"
 
 
 class CardMode(StrEnum):
@@ -88,3 +93,6 @@ class ReasonCode(StrEnum):
     NO_SHOW = "no_show"
     NOT_TREATED = "not_treated"
     DOCTOR_REJECT = "doctor_reject"
+    # S6 -- Track C (other):
+    DONE = "done"
+    OTHER_CANCELLED = "other_cancelled"

@@ -9,6 +9,7 @@ from potential.repositories.protocols import (
     EventBulkWriter,
     EventReader,
     EventWriter,
+    EventWriterOnConn,
 )
 
 
@@ -21,6 +22,7 @@ class CandidateEventsProvider(Provider):
         CandidateEventsRepository,
         EventReader,
         EventWriter,
+        EventWriterOnConn,
         EventBulkReader,
         EventBulkWriter,
     ]:

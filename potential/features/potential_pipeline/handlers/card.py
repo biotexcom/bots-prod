@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Final
+
 import structlog
 from aiogram import Router, flags
 from aiogram.fsm.context import FSMContext
@@ -10,6 +12,7 @@ from aiogram.utils.callback_answer import CallbackAnswer
 from dishka.integrations.aiogram import FromDishka, inject
 
 from call_bot.repositories.redis_session import RedisTraineeSession
+from libs.i18n import _lang_var
 from potential.common.popup import popup_if
 from potential.features.potential_pipeline.callbacks import (
     CardAction,
@@ -19,25 +22,30 @@ from potential.features.potential_pipeline.callbacks import (
 from potential.features.potential_pipeline.render.list_view import (
     fire_and_forget_list_render,
 )
+from potential.features.potential_pipeline.templates.callback_flow import (
+    CallbackFlowTemplates,
+)
 from potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
 )
-from potential.models.enums import CardMode
+from potential.models.enums import CardMode, TrackStateKind
+from potential.models.track_state import (
+    AnalysisTrackState,
+    OtherTrackState,
+    PeriodTrackState,
+)
 from potential.repositories.redis_potential_session import RedisPotentialSession
 from potential.services.protocols import CardFetcher, ListPageFetcher
 
 logger = structlog.get_logger(__name__)
 
-# PERIOD removed in S4, ANALYSES removed in S5 (both dispatched via handlers).
-# ARCHIVE/HISTORY remain stubs in Mode 3; OTHER/FINAL/RETURN_TO_QUEUE stubs
-# until S6/S7.
+# PERIOD removed in S4, ANALYSES removed in S5, FINAL removed in S6.6,
+# ARCHIVE removed in S6.8, OTHER removed in S6.3-4, RETURN_TO_QUEUE removed
+# in S6.9 (all dispatched via handlers below). HISTORY remains a stub
+# until S7.
 _DISABLED_ACTIONS: frozenset[CardAction] = frozenset(
     {
-        CardAction.OTHER,
-        CardAction.FINAL,
         CardAction.HISTORY,
-        CardAction.RETURN_TO_QUEUE,
-        CardAction.ARCHIVE,
     }
 )
 
@@ -50,6 +58,27 @@ _TRACK_ACTIONS: frozenset[CardAction] = frozenset(
         CardAction.FINAL,
     }
 )
+
+# S6 Phase 2: Track-state kinds that mean "track is finished, no longer active".
+# `_is_track_active` returns False for EMPTY and any closed kind.
+_CLOSED_KINDS: Final[frozenset[TrackStateKind]] = frozenset(
+    {
+        TrackStateKind.CLOSED_SUCCESS,
+        TrackStateKind.CLOSED_NEGATIVE,
+    }
+)
+
+
+def _is_track_active(
+    track: PeriodTrackState | AnalysisTrackState | OtherTrackState,
+) -> bool:
+    """True iff the track is in an in-progress (non-empty, non-closed) state.
+
+    Used by the exclusivity popups: if either Track A or Track B is active,
+    Track C [💭 Другое] is blocked; if Track C is OTHER_ACTIVE, Tracks A/B
+    are blocked.
+    """
+    return track.kind != TrackStateKind.EMPTY and track.kind not in _CLOSED_KINDS
 
 
 def _mode_guard_popup_text(mode: CardMode) -> str | None:
@@ -109,15 +138,17 @@ async def handle_pot_card_action(
         )
         return
 
-    # Mode-guard popup -- a cached pre-Mode-3 keyboard could surface track
-    # action clicks after the card moved to a final mode. Re-fetch card and
-    # block with a popup.
+    # Mode-guard + exclusivity popups -- a cached pre-Mode-3 keyboard could
+    # surface track-action clicks after the card moved to a final mode (mode
+    # guard); the same fetched card is reused for the Track C exclusivity
+    # rules (OTHER vs A/B). Single fetch per click per handlers.md §35.
     if action in _TRACK_ACTIONS:
         data = await state.get_data()
         contact_id_raw = data.get("contact_id")
         if contact_id_raw is not None:
+            contact_id = int(contact_id_raw)
             card = await card_fetcher.fetch_card(
-                contact_id=int(contact_id_raw),
+                contact_id=contact_id,
                 telegram_id=telegram_id,
             )
             popup_text = _mode_guard_popup_text(card.mode)
@@ -125,11 +156,114 @@ async def handle_pot_card_action(
                 logger.info(
                     "mode_guard_popup",
                     telegram_id=telegram_id,
-                    contact_id=int(contact_id_raw),
+                    contact_id=contact_id,
                     mode=card.mode.value,
                     action=action.value,
                 )
                 callback_answer.text = popup_text
+                return
+
+            # S6 Phase 2 exclusivity: clicking [💭 Другое] while Track A or
+            # Track B is active blocks with a popup. Trainee must close the
+            # active track first.
+            if action == CardAction.OTHER and (
+                _is_track_active(card.track_a) or _is_track_active(card.track_b)
+            ):
+                logger.info(
+                    "other_blocked_popup_shown",
+                    telegram_id=telegram_id,
+                    contact_id=contact_id,
+                    track_a_kind=card.track_a.kind.value,
+                    track_b_kind=card.track_b.kind.value,
+                )
+                callback_answer.text = (
+                    MainCardTemplates.popup_other_blocked_by_active_tracks()
+                )
+                return
+
+            # S6 Phase 2 exclusivity: clicking [⏳ Месячные] or [🧪 Анализы]
+            # while Track C is OTHER_ACTIVE blocks with a popup. Trainee must
+            # close "Другое" first.
+            if (
+                action in {CardAction.PERIOD, CardAction.ANALYSES}
+                and card.track_c.kind == TrackStateKind.OTHER_ACTIVE
+            ):
+                logger.info(
+                    "track_blocked_by_other_popup_shown",
+                    telegram_id=telegram_id,
+                    contact_id=contact_id,
+                    clicked_action=action.value,
+                )
+                callback_answer.text = MainCardTemplates.popup_track_blocked_by_other()
+                return
+
+            # S6 Phase 3-4: OTHER passed mode + exclusivity guards -> real
+            # dispatch into Track C compound flow / sub-card. Lazy imports
+            # avoid loading Track C modules unless OTHER clicked.
+            if action == CardAction.OTHER:
+                from potential.features.potential_pipeline.handlers.track_c.dispatcher import (  # noqa: E501
+                    handle_other_entry,
+                )
+                from potential.features.potential_pipeline.handlers.track_c.other_text_flow import (  # noqa: E501
+                    enter_other_flow,
+                )
+
+                await handle_other_entry(
+                    callback,
+                    state,
+                    card_fetcher=card_fetcher,
+                    enter_other_flow=enter_other_flow,
+                )
+                return
+
+            # S6 Phase 6: FINAL dispatcher. Branch on
+            # `card.finale_preconditions.met`:
+            #   - met=False -> bilingual popup, no edit.
+            #   - met=True  -> render the finale sub-card (3 buttons).
+            # We reuse the already-fetched `card` (handlers.md §35 — single
+            # fetch per click) instead of calling card_fetcher again.
+            if action == CardAction.FINAL:
+                msg_id = callback.message.message_id if callback.message else None
+                if msg_id is None:
+                    logger.warning(
+                        "finale_dispatch_no_message",
+                        telegram_id=telegram_id,
+                        contact_id=contact_id,
+                    )
+                    return
+                if not card.finale_preconditions.met:
+                    callback_answer.text = (
+                        MainCardTemplates.popup_finale_preconditions_not_met()
+                    )
+                    logger.info(
+                        "finale_preconditions_not_met_popup_shown",
+                        telegram_id=telegram_id,
+                        contact_id=contact_id,
+                        has_coke=(
+                            card.finale_preconditions.previous_coke_event_id is not None
+                        ),
+                        has_analysis_ok=(
+                            card.finale_preconditions.previous_analysis_event_id
+                            is not None
+                        ),
+                    )
+                    return
+                # Lazy import: keeps card.py module-import cheap for non-FINAL clicks.
+                from potential.features.potential_pipeline.render.sub_finale import (
+                    fire_and_forget_sub_finale_render,
+                )
+
+                fire_and_forget_sub_finale_render(
+                    callback.bot,
+                    telegram_id,
+                    card,
+                    msg_id=msg_id,
+                )
+                logger.info(
+                    "finale_sub_card_rendered",
+                    telegram_id=telegram_id,
+                    contact_id=contact_id,
+                )
                 return
 
     if action == CardAction.PERIOD:
@@ -166,10 +300,74 @@ async def handle_pot_card_action(
         )
         return
 
-    # ARCHIVE/HISTORY in Mode 3 use dedicated stub popups (S5).
     if action == CardAction.ARCHIVE:
-        callback_answer.text = MainCardTemplates.popup_archive_coming_soon()
+        # S6 Phase 8: ARCHIVE is allowed in NORMAL, OTHER_ACTIVE AND REJECTED
+        # modes -- it is NOT in `_TRACK_ACTIONS` so it bypasses the
+        # mode-guard popup. We fetch the card here (separate fetch from the
+        # _TRACK_ACTIONS block above) so `enter_archive_flow` can build
+        # auto-criteria suggestions + doctor-reject reuse from the same
+        # snapshot the trainee is currently looking at.
+        data = await state.get_data()
+        contact_id_raw = data.get("contact_id")
+        if contact_id_raw is None:
+            logger.warning(
+                "archive_dispatch_no_contact_id_in_fsm",
+                telegram_id=telegram_id,
+            )
+            return
+        contact_id = int(contact_id_raw)
+        card = await card_fetcher.fetch_card(
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+        )
+        # Lazy import: keeps card.py module-import cheap when ARCHIVE not clicked.
+        from potential.features.potential_pipeline.handlers.archive.archive_flow import (  # noqa: E501
+            enter_archive_flow,
+        )
+
+        await enter_archive_flow(callback, state, card=card)
         return
+
+    if action == CardAction.RETURN_TO_QUEUE:
+        # S6 Phase 9: [↩️ В обзвон] is allowed in NORMAL, OTHER_ACTIVE,
+        # IN_PROGRAM, NOT_JOINED modes. REJECTED is the ONE forbidden mode
+        # per `callback-flow.md` §"Правила" -- if the doctor rejected the
+        # candidate, return-to-queue is blocked (archive-only path).
+        data = await state.get_data()
+        contact_id_raw = data.get("contact_id")
+        if contact_id_raw is None:
+            logger.warning(
+                "return_to_queue_dispatch_no_contact_id_in_fsm",
+                telegram_id=telegram_id,
+            )
+            return
+        contact_id = int(contact_id_raw)
+        card = await card_fetcher.fetch_card(
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+        )
+        if card.mode == CardMode.REJECTED:
+            callback_answer.text = CallbackFlowTemplates.popup_blocked_by_rejected()
+            logger.info(
+                "return_to_queue_blocked_by_rejected_mode",
+                telegram_id=telegram_id,
+                contact_id=contact_id,
+            )
+            return
+        # Lazy import: keeps card.py module-import cheap when RETURN not clicked.
+        from potential.features.potential_pipeline.handlers.callback.return_flow import (  # noqa: E501
+            enter_return_flow,
+        )
+
+        await enter_return_flow(
+            callback,
+            state,
+            contact_id,
+            history_events=card.events,
+            lang=_lang_var.get(),
+        )
+        return
+
     if action == CardAction.HISTORY:
         callback_answer.text = MainCardTemplates.popup_history_coming_soon()
         return

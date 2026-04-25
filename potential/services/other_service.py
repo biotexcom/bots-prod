@@ -1,0 +1,147 @@
+"""OtherService -- Track C event-write orchestration (Phase S6).
+
+Each method takes primitives (no Telegram types). Builds the event payload
+per `db-schema.md` + `other-flow.md`, calls `EventWriter` (single append).
+Track C uses single-event writes only (no compound transitions like the
+WAITING_PERIOD -> COKE_ACTIVE handover that needs `complete_and_schedule`).
+
+Card refresh is the handler's job -- the service stays Telegram-free so it
+can be unit-tested with a single AsyncMock.
+
+Timezone contract (mirrors PeriodService PM-S4-10): callers MUST pass
+`business_today()` (or a business-tz date derived from user input) for the
+`end_date` / `new_end_date` parameters. The service blindly `.isoformat()`s
+what it's given; passing UTC dates will drift day-count math on the render
+side.
+"""
+
+from __future__ import annotations
+
+from datetime import date
+
+import structlog
+
+from potential.models.enums import EventType, ReasonCode
+from potential.repositories.protocols import EventWriter
+
+logger = structlog.get_logger(__name__)
+
+
+class OtherService:
+    __slots__ = ("_writer",)
+
+    def __init__(self, *, writer: EventWriter) -> None:
+        self._writer = writer
+
+    async def save_waiting_other(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        description_ru: str,
+        description_uz: str,
+        original_lang: str,
+        normalized_by_llm: bool,
+        end_date: date,
+    ) -> int:
+        eid = await self._writer.append(
+            contact_id=contact_id,
+            event_type=EventType.ACTION_SCHEDULED,
+            payload={
+                "kind": "other",
+                "description_ru": description_ru,
+                "description_uz": description_uz,
+                "original_lang": original_lang,
+                "normalized_by_llm": normalized_by_llm,
+                "end_date": end_date.isoformat(),
+            },
+            created_by=telegram_id,
+        )
+        logger.info(
+            "other_scheduled",
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+            event_id=eid,
+        )
+        return eid
+
+    async def complete_other(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        previous_event_id: int,
+    ) -> int:
+        eid = await self._writer.append(
+            contact_id=contact_id,
+            event_type=EventType.ACTION_COMPLETED,
+            payload={
+                "previous_event_id": previous_event_id,
+                "reason_code": ReasonCode.DONE.value,
+            },
+            created_by=telegram_id,
+        )
+        logger.info(
+            "other_completed",
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+            event_id=eid,
+        )
+        return eid
+
+    async def reschedule_other(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        previous_event_id: int,
+        new_end_date: date,
+    ) -> int:
+        eid = await self._writer.append(
+            contact_id=contact_id,
+            event_type=EventType.ACTION_EXTENDED,
+            payload={
+                "previous_event_id": previous_event_id,
+                "new_end_date": new_end_date.isoformat(),
+            },
+            created_by=telegram_id,
+        )
+        logger.info(
+            "other_rescheduled",
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+            event_id=eid,
+        )
+        return eid
+
+    async def cancel_other(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        previous_event_id: int,
+        reason_ru: str,
+        reason_uz: str,
+        original_lang: str,
+        normalized_by_llm: bool,
+    ) -> int:
+        eid = await self._writer.append(
+            contact_id=contact_id,
+            event_type=EventType.ACTION_CANCELLED,
+            payload={
+                "previous_event_id": previous_event_id,
+                "reason_code": ReasonCode.OTHER_CANCELLED.value,
+                "reason_ru": reason_ru,
+                "reason_uz": reason_uz,
+                "original_lang": original_lang,
+                "normalized_by_llm": normalized_by_llm,
+            },
+            created_by=telegram_id,
+        )
+        logger.info(
+            "other_cancelled",
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+            event_id=eid,
+        )
+        return eid

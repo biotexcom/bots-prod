@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
+import asyncpg
+
 from potential.models.candidate_event import CandidateEvent
 from potential.models.enums import EventType, FilterCategory
 
@@ -18,6 +20,21 @@ class EventWriter(Protocol):
 
     async def append(
         self,
+        *,
+        contact_id: int,
+        event_type: EventType,
+        payload: dict[str, Any],
+        created_by: int | None,
+    ) -> int: ...
+
+
+@runtime_checkable
+class EventWriterOnConn(Protocol):
+    """Write a single event on a caller-supplied connection (transactional)."""
+
+    async def append_on_conn(
+        self,
+        conn: asyncpg.Connection,
         *,
         contact_id: int,
         event_type: EventType,

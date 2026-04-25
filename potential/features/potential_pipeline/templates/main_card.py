@@ -46,6 +46,29 @@ class MainCardTemplates:
             uz=(f'🏁❌ Dasturga tushmagan\nSababi: "{reason}"\nSana: {at_iso}'),
         )
 
+    @staticmethod
+    def mode_other_active_banner(
+        *,
+        description: str,
+        end_date_iso: str,
+        overdue_days: int,
+    ) -> str:
+        """Mode 2 — `[💭 Другое]` track active. Hides Track A/B per spec.
+
+        Renders one of:
+          - in srok: `💭 {description} до DD.MM.YYYY`
+          - overdue: `💭⚠️ {description} до DD.MM.YYYY — срок прошёл`
+        """
+        if overdue_days > 0:
+            return _t(
+                ru=f"💭⚠️ {description} до {end_date_iso} — срок прошёл",
+                uz=f"💭⚠️ {description} {end_date_iso} gacha — muddat o'tdi",
+            )
+        return _t(
+            ru=f"💭 {description} до {end_date_iso}",
+            uz=f"💭 {description} {end_date_iso} gacha",
+        )
+
     # --- Button labels (all 8 + back) ---
     @staticmethod
     def btn_period() -> str:
@@ -135,6 +158,22 @@ class MainCardTemplates:
             uz="⚠️ Avval faol harakatlarni bekor qiling",
         )
 
+    # --- Phase S6 Phase 2 exclusivity popups (Track C vs A/B) ---
+
+    @staticmethod
+    def popup_other_blocked_by_active_tracks() -> str:
+        return _t(
+            ru="⚠️ Сначала отмени активные действия",
+            uz="⚠️ Avval faol harakatlarni bekor qil",
+        )
+
+    @staticmethod
+    def popup_track_blocked_by_other() -> str:
+        return _t(
+            ru="⚠️ Сначала закрой 'Другое'",
+            uz="⚠️ Avval 'Boshqa'-ni yoping",
+        )
+
     @staticmethod
     def popup_archive_coming_soon() -> str:
         return _t(
@@ -147,4 +186,90 @@ class MainCardTemplates:
         return _t(
             ru="🛠 История — скоро",
             uz="🛠 Tarix — tez orada",
+        )
+
+    # --- Phase S6 Phase 6 finale popups (Ветка A — joined-program branch) ---
+
+    @staticmethod
+    def popup_finale_preconditions_not_met() -> str:
+        """Shown when [🏁 Финал] tapped before coke + analyses(ok) preconditions.
+
+        Both branches strictly bilingual; ≤200 chars per Telegram callback toast
+        limit (Bot API §answerCallbackQuery).
+        """
+        return _t(
+            ru="⚠️ Доступно после курса коки + успешных анализов",
+            uz="⚠️ Koks kursi + muvaffaqiyatli tahlillardan keyin",
+        )
+
+    @staticmethod
+    def popup_finale_already_done() -> str:
+        """Shown when the finale-write race trips DB unique index.
+
+        Indicates a stale-keyboard double-tap or cross-device race. Telegram
+        callback-answer limit is 200 chars; both branches well under.
+        """
+        return _t(
+            ru="⚠️ Уже зафиксировано — обнови карточку",
+            uz="⚠️ Allaqachon yozildi — kartani yangila",
+        )
+
+    @staticmethod
+    def popup_save_failed_retry() -> str:
+        """Shown when an infra error (`FinaleWriteError`) blocks the write."""
+        return _t(
+            ru="⚠️ Сохранение не удалось, повтори",
+            uz="⚠️ Saqlash bo'lmadi, qayta urin",
+        )
+
+    # --- Phase S6 Phase 6 finale sub-card text + button labels ---
+
+    @staticmethod
+    def sub_finale_prompt() -> str:
+        return _t(
+            ru="🏁 Финал — Чем закончилось?",
+            uz="🏁 Yakun — Nima bilan tugadi?",
+        )
+
+    @staticmethod
+    def btn_finale_joined() -> str:
+        return _t(
+            ru="✅ Попала в программу",
+            uz="✅ Dasturga tushdi",
+        )
+
+    @staticmethod
+    def btn_finale_not_joined() -> str:
+        return _t(
+            ru="🏁❌ Не попала в программу",
+            uz="🏁❌ Dasturga tushmagan",
+        )
+
+    @staticmethod
+    def btn_finale_back() -> str:
+        return _t(ru="◀ Назад", uz="◀ Orqaga")
+
+    # --- Phase S6 Phase 3 stale-guard popups (Track C compound flow) ---
+
+    @staticmethod
+    def popup_state_changed_refresh() -> str:
+        """Card.mode flipped to a final mode while the trainee was mid-flow.
+
+        Shown when stage 2 (calendar pick) detects `card.mode != NORMAL`.
+        Bot API answerCallbackQuery limit: 200 chars.
+        """
+        return _t(
+            ru="⚠️ Статус изменился, начни заново",
+            uz="⚠️ Holat o'zgardi, qaytadan boshla",
+        )
+
+    @staticmethod
+    def popup_session_expired() -> str:
+        """FSM data evicted (Redis TTL / restart) while the trainee was mid-flow.
+
+        Shown when stage 2 (calendar pick) detects required FSM keys missing.
+        """
+        return _t(
+            ru="⚠️ Сессия истекла, начни заново",
+            uz="⚠️ Sessiya tugadi, qaytadan boshla",
         )

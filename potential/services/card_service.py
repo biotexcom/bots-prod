@@ -17,6 +17,9 @@ from potential.services.track_state import (
     compute_track_b,
     compute_track_c,
 )
+from potential.services.track_state.finale_preconditions import (
+    compute_finale_preconditions,
+)
 
 logger = structlog.get_logger(__name__)
 
@@ -61,6 +64,7 @@ class TraineeCardService:
         track_c = compute_track_c(events, now=now)
         final = compute_finality(events)
         mode = compute_card_mode(events, (track_a, track_b, track_c), final)
+        finale_preconditions = compute_finale_preconditions(events)
 
         logger.debug(
             "card_fetched",
@@ -68,6 +72,7 @@ class TraineeCardService:
             contact_id=contact_id,
             mode=mode.value,
             events_count=len(events),
+            finale_met=finale_preconditions.met,
         )
 
         return PotentialCardData(
@@ -79,4 +84,5 @@ class TraineeCardService:
             track_c=track_c,
             final=final,
             mode=mode,
+            finale_preconditions=finale_preconditions,
         )

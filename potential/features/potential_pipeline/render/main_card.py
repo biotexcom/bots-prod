@@ -36,6 +36,18 @@ def build_main_card_text(card: PotentialCardData) -> str:
     return f"{header}\n\n{_SEPARATOR}\n\n{body}"
 
 
+def _final_reason(final: object) -> str:
+    """Pick the bilingual reason from a FinalState, defaulting to ''."""
+    if final is None:
+        return ""
+    from libs.i18n import _lang_var
+
+    lang = _lang_var.get()
+    if lang == "uz":
+        return getattr(final, "reason_uz", None) or ""
+    return getattr(final, "reason_ru", None) or ""
+
+
 def _build_mode_body(card: PotentialCardData) -> str:
     if card.mode == CardMode.IN_PROGRAM and card.final is not None:
         return MainCardTemplates.mode_in_program_banner(
@@ -43,13 +55,29 @@ def _build_mode_body(card: PotentialCardData) -> str:
         )
     if card.mode == CardMode.REJECTED:
         at = card.final.at.isoformat() if card.final else ""
-        reason = (card.final.reason if card.final else "") or ""
+        reason = _final_reason(card.final)
         return MainCardTemplates.mode_rejected_banner(at_iso=at, reason=reason)
     if card.mode == CardMode.NOT_JOINED:
         at = card.final.at.isoformat() if card.final else ""
-        reason = (card.final.reason if card.final else "") or ""
+        reason = _final_reason(card.final)
         return MainCardTemplates.mode_not_joined_banner(at_iso=at, reason=reason)
-    # NORMAL / OTHER_ACTIVE: render Track A + Track B lines (S5 wires real B).
+    if card.mode == CardMode.OTHER_ACTIVE:
+        # S6 Phase 10: track C active hides A/B per other-flow.md "Главная
+        # карточка когда 'Другое' активно". Show only the C line.
+        from libs.i18n import _lang_var
+
+        track_c = card.track_c
+        lang = _lang_var.get()
+        description = track_c.description_uz if lang == "uz" else track_c.description_ru
+        end_date_iso = (
+            track_c.end_date.isoformat() if track_c.end_date is not None else ""
+        )
+        return MainCardTemplates.mode_other_active_banner(
+            description=description or "",
+            end_date_iso=end_date_iso,
+            overdue_days=track_c.overdue_days,
+        )
+    # NORMAL: render Track A + Track B lines.
     return "\n".join(
         [build_track_a_line(card.track_a), build_track_b_line(card.track_b)],
     )
@@ -115,7 +143,7 @@ def build_main_card_keyboard(
             _row(_btn(MainCardTemplates.btn_back_to_list(), CardAction.BACK_TO_LIST)),
         ]
     else:
-        # NORMAL and OTHER_ACTIVE share the 8-button layout.
+        # NORMAL and OTHER_ACTIVE share the 8-button layout + BACK_TO_LIST row.
         rows = [
             _row(
                 _btn(MainCardTemplates.btn_period(), CardAction.PERIOD),
@@ -135,6 +163,9 @@ def build_main_card_keyboard(
                     CardAction.RETURN_TO_QUEUE,
                 ),
                 _btn(MainCardTemplates.btn_archive(), CardAction.ARCHIVE),
+            ),
+            _row(
+                _btn(MainCardTemplates.btn_back_to_list(), CardAction.BACK_TO_LIST),
             ),
         ]
     # Drop any fully-empty rows (webapp_url unset could leave a solitary empty row).

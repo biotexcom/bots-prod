@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import structlog
 from aiogram import Bot, F, Router
-from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
@@ -24,7 +23,7 @@ logger = structlog.get_logger(__name__)
 
 async def _re_render_main(
     cb: CallbackQuery,
-    state: FSMContext,
+    callback_data: TrackBSub,
     card_fetcher: CardFetcher,
     bot: Bot,
     settings: Settings,
@@ -34,15 +33,9 @@ async def _re_render_main(
     assert cb.from_user is not None
     assert cb.message is not None
     telegram_id = cb.from_user.id
-    data = await state.get_data()
-    contact_id = int(data.get("contact_id", 0))
-    if contact_id == 0:
-        logger.warning(
-            "track_b_back_no_contact_id",
-            telegram_id=telegram_id,
-            log_event=log_event,
-        )
-        return
+    # PM-S6-0b: contact_id comes from callback_data (FSM may be cleared by a
+    # prior SAVE flow on the same card).
+    contact_id = callback_data.contact_id
     card = await card_fetcher.fetch_card(
         contact_id=contact_id,
         telegram_id=telegram_id,
@@ -66,14 +59,14 @@ def create_sub_card_buttons_track_b_router() -> Router:
     @inject
     async def waiting_back(
         cb: CallbackQuery,
-        state: FSMContext,
+        callback_data: TrackBSub,
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
         settings: FromDishka[Settings],
     ) -> None:
         await _re_render_main(
             cb,
-            state,
+            callback_data,
             card_fetcher,
             bot,
             settings,
@@ -86,14 +79,14 @@ def create_sub_card_buttons_track_b_router() -> Router:
     @inject
     async def result_back(
         cb: CallbackQuery,
-        state: FSMContext,
+        callback_data: TrackBSub,
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
         settings: FromDishka[Settings],
     ) -> None:
         await _re_render_main(
             cb,
-            state,
+            callback_data,
             card_fetcher,
             bot,
             settings,
@@ -106,14 +99,14 @@ def create_sub_card_buttons_track_b_router() -> Router:
     @inject
     async def treatment_back(
         cb: CallbackQuery,
-        state: FSMContext,
+        callback_data: TrackBSub,
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
         settings: FromDishka[Settings],
     ) -> None:
         await _re_render_main(
             cb,
-            state,
+            callback_data,
             card_fetcher,
             bot,
             settings,

@@ -20,6 +20,7 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import Any
 
 import structlog
 from aiogram import F, Router
@@ -43,6 +44,22 @@ from potential.models.llm import NormalizedResult
 from potential.services.protocols import LLMNormalizer
 
 logger = structlog.get_logger(__name__)
+
+
+def _extract_contact_id(callback_data: CallbackData | None) -> int | None:
+    """Read `contact_id` from the unpacked callback_data, if present.
+
+    Phase S6-0b: sub-card CallbackData carries `contact_id` directly so a
+    fresh entry after `state.clear()` does not depend on FSM data. Returns
+    None when the field is absent (e.g. legacy callbacks without it) -- the
+    flow then falls back to reading FSM as before.
+    """
+    if callback_data is None:
+        return None
+    raw = getattr(callback_data, "contact_id", None)
+    if raw is None:
+        return None
+    return int(raw)
 
 
 class FlowStepAction(StrEnum):
@@ -191,10 +208,22 @@ def create_text_input_llm_router(config: TextInputLLMConfig) -> Router:
     router = Router(name=f"text_input_llm:{config.states.__full_group_name__}")
 
     @router.callback_query(config.entry_filter)
-    async def _on_entry(cb: CallbackQuery, state: FSMContext) -> None:
+    async def _on_entry(
+        cb: CallbackQuery,
+        state: FSMContext,
+        callback_data: CallbackData | None = None,
+    ) -> None:
         assert cb.from_user is not None
         assert cb.bot is not None
         assert isinstance(cb.message, Message)
+        # PM-S6-0b: read contact_id from the unpacked callback_data so a fresh
+        # SAVE that called `state.clear()` does not break entry. Inner steps
+        # (waiting_input -> waiting_confirm) keep reading FSM (the flow
+        # contract is unchanged after entry).
+        contact_id_from_cb = _extract_contact_id(callback_data)
+        if contact_id_from_cb is not None:
+            entry_data: dict[str, Any] = {config.entity_id_key: contact_id_from_cb}
+            await state.update_data(entry_data)
         data = await state.get_data()
         entity_id = int(data[config.entity_id_key])
         lang = _lang_var.get()
