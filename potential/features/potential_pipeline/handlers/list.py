@@ -30,6 +30,7 @@ from potential.features.potential_pipeline.states import CardSG
 from potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
 )
+from potential.models.enums import FilterCategory
 from potential.repositories.redis_potential_session import RedisPotentialSession
 from potential.services.protocols import CardFetcher, ListPageFetcher
 
@@ -56,17 +57,15 @@ async def handle_pot_list_page(
     page = max(1, callback_data.page)
     ui_state = await session.get_ui_state(telegram_id)
     filter_key = ui_state["filter"]
-    # S2: fetch_page always uses filter_=None (repo ignores filter in S2 anyway,
-    # and filter menu is a popup stub). We keep filter_key so save_ui_state
-    # preserves it across pagination clicks for S7 when filter is wired.
+    active = FilterCategory(filter_key) if filter_key else None
     page_data = await list_fetcher.fetch_page(
         telegram_id,
-        filter_=None,
+        filter_=active,
         page=page,
     )
     await session.save_ui_state(
         telegram_id,
-        page=page,
+        page=page_data.page,
         filter_key=filter_key,
         opened_contact_id=None,
     )

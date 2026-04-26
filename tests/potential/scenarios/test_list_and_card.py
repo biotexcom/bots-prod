@@ -68,7 +68,8 @@ async def test_single_candidate_end_to_end(
     trainee_session = RedisTraineeSession(FakeRedis(decode_responses=True))
     contact_reader = ContactPotentialRepository(test_pool)
     counts_service = FilterCountsService(
-        reader=contact_reader, events=events_repo,
+        reader=contact_reader,
+        events=events_repo,
     )
     list_service = ListPageService(
         reader=contact_reader,

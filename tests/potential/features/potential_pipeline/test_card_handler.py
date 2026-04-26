@@ -123,19 +123,19 @@ async def test_archive_action_with_no_fsm_contact_id_warns_and_returns(
     assert ca.text is None
 
 
-async def test_history_action_with_no_main_msg_id_returns_silently(
+async def test_history_action_with_no_main_msg_id_pops_session_expired(
     session: RedisPotentialSession,
     trainee_session: RedisTraineeSession,
     fsm: FSMContext,
 ) -> None:
-    """S7: HISTORY now wires the real handler. With no main_msg_id in the
-    trainee session, handle_pot_history_open logs a warning and returns
-    silently (no popup, no edit). Happy path is covered by test_history_handler.
+    """S7: HISTORY wires the real handler. No main_msg_id -> session_expired
+    popup (S7-review-fix: silent returns are bad UX; surface the issue).
     """
     fake_bot = AsyncMock()
     ca = AsyncMock()
     ca.text = None
     history_fetcher = AsyncMock()
+    await fsm.update_data(contact_id=42)
     await handle_pot_card_action(
         _mk_cq(CardAction.HISTORY, fake_bot),
         PotCard(action=CardAction.HISTORY),
@@ -148,10 +148,8 @@ async def test_history_action_with_no_main_msg_id_returns_silently(
         history_fetcher=history_fetcher,
         settings=MagicMock(),
     )
-    # No popup; history_fetcher.fetch_history was NOT called (early return on
-    # missing main_msg_id).
-    assert ca.text is None
     history_fetcher.fetch_history.assert_not_awaited()
+    assert ca.text is not None
 
 
 @pytest.mark.parametrize(

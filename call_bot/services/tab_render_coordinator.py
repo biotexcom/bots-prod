@@ -39,6 +39,7 @@ from potential.features.potential_pipeline.render.list_view import (
     build_list_keyboard,
     build_list_text,
 )
+from potential.models.enums import FilterCategory
 from potential.repositories.redis_potential_session import RedisPotentialSession
 from potential.services.protocols import ListPageFetcher
 
@@ -188,17 +189,18 @@ class TabRenderCoordinator:
     ) -> tuple[str, InlineKeyboardMarkup]:
         ui = await self._pot_session.get_ui_state(telegram_id)
         page = max(ui["page"], 1)
-        # S2 contract: fetch_page ignores filter; filter wiring lands in S7.
+        filter_key = ui["filter"]
+        active = FilterCategory(filter_key) if filter_key else None
         page_data = await self._list_fetcher.fetch_page(
             telegram_id,
-            filter_=None,
+            filter_=active,
             page=page,
         )
         # Tab switch always shows LIST — clear opened_contact_id.
         await self._pot_session.save_ui_state(
             telegram_id,
-            page=page,
-            filter_key=ui["filter"],
+            page=page_data.page,
+            filter_key=filter_key,
             opened_contact_id=None,
         )
         return build_list_text(page_data), build_list_keyboard(page_data)

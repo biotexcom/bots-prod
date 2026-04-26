@@ -7,17 +7,31 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Literal
+from html import escape
+from typing import Any, Final, Literal
+
+import structlog
 
 from libs.i18n import _t
 from potential.models.candidate_event import CandidateEvent
 from potential.models.enums import EventType
 
-_DD_MM_YYYY = "%d.%m.%Y"
+logger = structlog.get_logger(__name__)
+
+_DD_MM_YYYY: Final[str] = "%d.%m.%Y"
+
+
+def _e(value: object) -> str:
+    """Escape user-supplied text for inclusion in HTML-parsed Telegram messages.
+
+    The render path uses parse_mode=HTML; raw `<`, `>`, `&` in reasons /
+    descriptions / notes / pseudonyms break editMessageText.
+    """
+    return escape(str(value))
 
 
 def _date_iso(s: str | None) -> str:
-    """ '2026-01-25' -> '25.01.2026' (ISO -> DD.MM.YYYY). Returns '?' on None."""
+    """'2026-01-25' -> '25.01.2026' (ISO -> DD.MM.YYYY). Returns '?' on None."""
     if not s:
         return "?"
     try:
@@ -38,12 +52,17 @@ class HistoryTemplates:
 
     @staticmethod
     def session_separator(
-        *, name: str, start: str, end: str, you: bool,
+        *,
+        name: str,
+        start: str,
+        end: str,
+        you: bool,
     ) -> str:
         suffix_text = _t(ru=" ← ты", uz=" ← sen") if you else ""
+        safe_name = _e(name)
         return _t(
-            ru=f"━━━ Работа trainee {name} ({start} – {end}){suffix_text} ━━━",
-            uz=f"━━━ Trainee {name} ishi ({start} – {end}){suffix_text} ━━━",
+            ru=f"━━━ Работа trainee {safe_name} ({start} – {end}){suffix_text} ━━━",
+            uz=f"━━━ Trainee {safe_name} ishi ({start} – {end}){suffix_text} ━━━",
         )
 
     @staticmethod
@@ -68,14 +87,16 @@ class HistoryTemplates:
 
 
 def _format_body(
-    event: CandidateEvent, *, lang: Literal["ru", "uz"],
+    event: CandidateEvent,
+    *,
+    lang: Literal["ru", "uz"],
 ) -> str:
     et = event.event_type
     p = event.payload
     is_uz = lang == "uz"
 
     if et == EventType.ADDED_TO_PIPELINE:
-        disp = p.get("disposition", "?")
+        disp = _e(p.get("disposition", "?"))
         return _t(
             ru=f"добавлена в Потенциальные (disposition: {disp})",
             uz=f"Potensialga qo'shildi (disposition: {disp})",
@@ -112,7 +133,7 @@ def _format_body(
         avail = _date_iso(p.get("available_from"))
         return _t(
             ru=f'↩️ вернули в обзвон (после {avail})\n   "{reason}"',
-            uz=f'↩️ qayta qo\'ng\'iroqqa qaytarildi ({avail} dan keyin)\n   "{reason}"',
+            uz=f"↩️ qayta qo'ng'iroqqa qaytarildi ({avail} dan keyin)\n   \"{reason}\"",
         )
     if et == EventType.CONTACT_JOINED_PROGRAM:
         return _t(ru="💉 попала в программу", uz="💉 dasturga kirdi")
@@ -122,6 +143,12 @@ def _format_body(
             ru=f'🏁❌ не попала в программу\n   "{reason}"',
             uz=f'🏁❌ dasturga kirmadi\n   "{reason}"',
         )
+    logger.warning(
+        "history_unknown_event_type",
+        event_id=event.id,
+        contact_id=event.contact_id,
+        event_type=et.value,
+    )
     return _t(
         ru=f"⚠️ неизвестное событие: {et.value}",
         uz=f"⚠️ noma'lum voqea: {et.value}",
@@ -129,12 +156,16 @@ def _format_body(
 
 
 def _bilingual_field(p: dict[str, Any], stem: str, *, is_uz: bool) -> str:
-    """Pick `stem_uz` if uz else `stem_ru`. Falls back to legacy `stem`."""
+    """Pick `stem_uz` if uz else `stem_ru`. Falls back to legacy `stem`.
+
+    Returns HTML-escaped text — every consumer concatenates the result into
+    the parse_mode=HTML message body.
+    """
     key = f"{stem}_uz" if is_uz else f"{stem}_ru"
     val = p.get(key)
     if val:
-        return str(val)
-    return str(p.get(stem) or "")
+        return _e(val)
+    return _e(p.get(stem) or "")
 
 
 def _scheduled(p: dict[str, Any], *, is_uz: bool) -> str:
@@ -174,6 +205,7 @@ def _scheduled(p: dict[str, Any], *, is_uz: bool) -> str:
             ru=f'💭 другое: "{descr}" до {date}',
             uz=f'💭 boshqa: "{descr}" {date} gacha',
         )
+    logger.warning("history_unknown_scheduled_kind", kind=kind)
     return _t(
         ru=f"⚠️ неизвестный kind: {kind}",
         uz=f"⚠️ noma'lum kind: {kind}",
@@ -214,6 +246,7 @@ def _completed(p: dict[str, Any]) -> str:
         return _t(ru="✅ закончила курс коки", uz="✅ koki kursini tugatdi")
     if code == "done":
         return _t(ru='✅ "Другое" — готово', uz='✅ "Boshqa" — tayyor')
+    logger.warning("history_unknown_completed_reason_code", reason_code=code)
     return f"✅ {code}"
 
 
@@ -232,10 +265,15 @@ def _cancelled(p: dict[str, Any], *, is_uz: bool) -> str:
             uz="❌ oylikni kutish bekor qilindi",
         ),
         "other_cancelled": _t(
-            ru='❌ отменено "Другое"', uz='❌ "Boshqa" bekor qilindi',
+            ru='❌ отменено "Другое"',
+            uz='❌ "Boshqa" bekor qilindi',
         ),
     }
-    label = label_map.get(str(code) if code else "", f"❌ {code}")
+    str_code = str(code) if code else ""
+    label = label_map.get(str_code)
+    if label is None:
+        logger.warning("history_unknown_cancelled_reason_code", reason_code=code)
+        label = f"❌ {code}"
     if reason:
         return f'{label}\n   "{reason}"'
     return label
@@ -256,4 +294,5 @@ def _verdict(p: dict[str, Any], *, is_uz: bool) -> str:
         if note:
             return f'{body}\n   "{note}"'
         return body
+    logger.warning("history_unknown_verdict", verdict=verdict)
     return f"⚠️ {verdict}"

@@ -44,7 +44,7 @@ telegram_id / reason_code are logged.
 
 from __future__ import annotations
 
-from typing import Any, Final
+from typing import Any, Final, Literal
 
 import structlog
 from aiogram import Bot, F, Router, flags
@@ -78,7 +78,7 @@ from libs.flows.text_input_llm import (
 )
 from libs.i18n import _lang_var
 from libs.telegram.edit_message import edit_message
-from potential.errors import CallbackQueueWriteError
+from potential.errors import CallbackAlreadyReturned, CallbackQueueWriteError
 from potential.features.potential_pipeline.render.callback_confirm import (
     fire_and_forget_callback_confirm_render,
 )
@@ -437,7 +437,7 @@ def create_callback_flow_router() -> Router:
             reason_code=_HISTORY_REASON_CODE,
             reason_ru=ctx.reason_ru,
             reason_uz=ctx.reason_uz,
-            original_lang=ctx.original_lang,
+            original_lang="uz" if ctx.original_lang == "uz" else "ru",
             normalized_by_llm=ctx.normalized_by_llm,
             previous_event_id=previous_event_id,
         )
@@ -477,7 +477,7 @@ def create_callback_flow_router() -> Router:
             reason_code=_MANUAL_REASON_CODE,
             reason_ru=ctx.reason_ru,
             reason_uz=ctx.reason_uz,
-            original_lang=ctx.original_lang,
+            original_lang="uz" if ctx.original_lang == "uz" else "ru",
             normalized_by_llm=ctx.normalized_by_llm,
             previous_event_id=None,
         )
@@ -550,7 +550,7 @@ async def _return_and_render(
     reason_code: str,
     reason_ru: str,
     reason_uz: str,
-    original_lang: str,
+    original_lang: Literal["ru", "uz"],
     normalized_by_llm: bool,
     previous_event_id: int | None,
 ) -> None:
@@ -570,6 +570,7 @@ async def _return_and_render(
     `ContactNotFoundError` from the post-commit `fetch_card` is wrapped by
     `TaskGroup` inside `TraineeCardService.fetch_card`, hence `except*`.
     """
+    eid: int | None = None
     try:
         eid = await queue_returner.return_to_queue(
             contact_id=contact_id,
@@ -581,6 +582,15 @@ async def _return_and_render(
             normalized_by_llm=normalized_by_llm,
             previous_event_id=previous_event_id,
         )
+    except CallbackAlreadyReturned:
+        # Stale-keyboard double-tap: terminal event already written.
+        # Treat as success — re-render the card so trainee sees the result.
+        logger.info(
+            "callback_return_to_queue_already_returned",
+            telegram_id=telegram_id,
+            contact_id=contact_id,
+        )
+        # Fall through to confirmation render; eid stays None (already-done path).
     except CallbackQueueWriteError:
         logger.exception(
             "callback_return_to_queue_failed",

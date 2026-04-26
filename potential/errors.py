@@ -4,6 +4,7 @@ from libs.errors import BaseAppError, InfraError, UserError
 
 __all__ = [
     "ArchiveWriteError",
+    "CallbackAlreadyReturned",
     "CallbackQueueWriteError",
     "EventNotFoundError",
     "FinalePreconditionsNotMet",
@@ -61,4 +62,13 @@ class FinalePreconditionsNotMet(UserError):
 
     Handler maps this to a bilingual toast via `popup_finale_already_done()` /
     `popup_finale_preconditions_not_met()` and re-renders the card.
+    """
+
+
+class CallbackAlreadyReturned(UserError):
+    """Return-to-queue blocked by partial UNIQUE index — already returned.
+
+    Raised by `ReturnToQueueService.return_to_queue` when
+    `idx_unique_contact_returned_to_queue` trips on a stale-keyboard double-tap.
+    Handler shows a bilingual "already returned" toast (no retry).
     """

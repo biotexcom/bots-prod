@@ -62,6 +62,7 @@ def _parse_iso_date(raw: str) -> date:
     """
     return date.fromisoformat(raw.split("T", 1)[0])
 
+
 _TRACK_B_SCHEDULED_KINDS: Final[frozenset[str]] = frozenset({"analysis", "treatment"})
 _TRACK_B_CANCEL_REASONS: Final[frozenset[str]] = frozenset(
     {ReasonCode.NO_SHOW.value, ReasonCode.NOT_TREATED.value},

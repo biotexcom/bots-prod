@@ -391,12 +391,12 @@ class SubTreatmentTemplates:
         return _t(
             ru=(
                 f"🤒 Продлить лечение\n"
-                f"Текущее: \"{description_preview}\"\n\n"
+                f'Текущее: "{description_preview}"\n\n'
                 f"До какой новой даты?"
             ),
             uz=(
                 f"🤒 Davolanishni uzaytirish\n"
-                f"Hozir: \"{description_preview}\"\n\n"
+                f'Hozir: "{description_preview}"\n\n'
                 f"Yangi qaysi kungacha?"
             ),
         )
@@ -800,13 +800,7 @@ class RejectedBannerTemplates:
     def banner(*, rejection_date: str, reason_truncated: str) -> str:
         return _t(
             ru=(
-                "🔴 Не подходит\n"
-                f'Причина: "{reason_truncated}"\n'
-                f"Дата: {rejection_date}"
+                f'🔴 Не подходит\nПричина: "{reason_truncated}"\nДата: {rejection_date}'
             ),
-            uz=(
-                "🔴 Mos emas\n"
-                f'Sababi: "{reason_truncated}"\n'
-                f"Sana: {rejection_date}"
-            ),
+            uz=(f'🔴 Mos emas\nSababi: "{reason_truncated}"\nSana: {rejection_date}'),
         )

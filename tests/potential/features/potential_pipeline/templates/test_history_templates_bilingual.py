@@ -56,11 +56,17 @@ def test_btn_back_differs() -> None:
 def test_session_separator_differs_with_you_marker() -> None:
     _lang_var.set("ru")
     ru = HistoryTemplates.session_separator(
-        name="Аня", start="10.04.2026", end="12.08.2026", you=True,
+        name="Аня",
+        start="10.04.2026",
+        end="12.08.2026",
+        you=True,
     )
     _lang_var.set("uz")
     uz = HistoryTemplates.session_separator(
-        name="Anya", start="10.04.2026", end="12.08.2026", you=True,
+        name="Anya",
+        start="10.04.2026",
+        end="12.08.2026",
+        you=True,
     )
     assert ru != uz
     assert "ты" in ru
@@ -70,7 +76,10 @@ def test_session_separator_differs_with_you_marker() -> None:
 def test_session_separator_no_you_marker() -> None:
     _lang_var.set("ru")
     s = HistoryTemplates.session_separator(
-        name="Аня", start="10.04", end="12.08.2026", you=False,
+        name="Аня",
+        start="10.04",
+        end="12.08.2026",
+        you=False,
     )
     assert "ты" not in s
     assert "Работа" in s
@@ -230,11 +239,16 @@ def test_pm_s7_13_no_unknown_event_warnings_for_real_event_types() -> None:
     payloads_by_type = {
         EventType.ADDED_TO_PIPELINE: {"disposition": "thinking"},
         EventType.ACTION_SCHEDULED: {
-            "kind": "period_waiting", "expected_date": "2026-04-25",
+            "kind": "period_waiting",
+            "expected_date": "2026-04-25",
         },
         EventType.ACTION_EXTENDED: {"new_expected_date": "2026-04-30"},
         EventType.ACTION_COMPLETED: {"reason_code": "period_started"},
-        EventType.ACTION_CANCELLED: {"reason_code": "no_show", "reason_ru": "x", "reason_uz": "y"},
+        EventType.ACTION_CANCELLED: {
+            "reason_code": "no_show",
+            "reason_ru": "x",
+            "reason_uz": "y",
+        },
         EventType.ANALYSIS_SUBMITTED: {"submitted_at": "2026-04-18"},
         EventType.ANALYSIS_RESULT: {"verdict": "ok"},
         EventType.CONTACT_REJECTED: {"reason_ru": "x", "reason_uz": "y"},

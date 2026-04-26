@@ -53,6 +53,7 @@ def _make_card_with_events(creators: list[int]) -> PotentialCardData:
         for i, tid in enumerate(creators)
     ]
     from call_bot.models.contact import Contact
+
     contact = Contact.model_construct(id=42, name="Test")
     return PotentialCardData(
         contact=contact,
@@ -102,7 +103,8 @@ async def test_fetch_history_returns_none_on_contact_deleted(
     from call_bot.errors import ContactNotFoundError
 
     card_fetcher.fetch_card.side_effect = ExceptionGroup(
-        "tg", [ContactNotFoundError(contact_id=42)],
+        "tg",
+        [ContactNotFoundError(contact_id=42)],
     )
     svc = HistoryService(card=card_fetcher, managers=manager_reader)
 

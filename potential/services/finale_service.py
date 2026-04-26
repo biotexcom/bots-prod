@@ -197,13 +197,17 @@ class FinaleService:
                 created_by=telegram_id,
             )
         except asyncpg.UniqueViolationError as e:
+            # Partial UNIQUE index trip: another tap already wrote the
+            # terminal event. Treat as user-error (stale keyboard) — handler
+            # surfaces "already done" toast, no retry. Mirrors
+            # mark_joined_program's UniqueViolation handling.
             logger.info(
-                "contact_not_joined_program_duplicate_blocked",
+                "contact_not_joined_program_already_finalized",
                 contact_id=contact_id,
                 telegram_id=telegram_id,
             )
-            raise FinaleWriteError(
-                f"contact_id={contact_id} already not_joined_program (dedup)",
+            raise FinalePreconditionsNotMet(
+                f"contact_id={contact_id} already not_joined_program",
             ) from e
         except (asyncpg.PostgresError, asyncpg.InterfaceError) as e:
             raise FinaleWriteError(

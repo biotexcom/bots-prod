@@ -108,13 +108,6 @@ class MainCardTemplates:
 
     # --- Popups ---
     @staticmethod
-    def popup_feature_in_development() -> str:
-        return _t(
-            ru="⚠️ Функция в разработке",
-            uz="⚠️ Funksiya ishlanmoqda",
-        )
-
-    @staticmethod
     def popup_contact_not_found() -> str:
         return _t(
             ru="⚠️ Карточка не найдена — список обновлён",

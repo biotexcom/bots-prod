@@ -19,6 +19,8 @@ state is dropped and no orphan events remain in candidate_events.
 
 from __future__ import annotations
 
+from typing import Literal
+
 import structlog
 from aiogram import Bot, F, Router
 from aiogram.filters import StateFilter
@@ -152,9 +154,7 @@ def create_verdict_treatment_flow_router() -> Router:
                 ),
             ],
         )
-        description_preview = (
-            ctx.reason_uz if lang == "uz" else ctx.reason_ru
-        )
+        description_preview = ctx.reason_uz if lang == "uz" else ctx.reason_ru
         await edit_message(
             bot,
             chat_id=ctx.telegram_id,
@@ -232,7 +232,10 @@ def create_verdict_treatment_flow_router() -> Router:
         entry_msg_id = int(data.get("entry_msg_id", 0))
         description_ru = str(data.get("description_ru", ""))
         description_uz = str(data.get("description_uz", ""))
-        description_lang = str(data.get("description_lang", "ru"))
+        description_lang_raw = str(data.get("description_lang", "ru"))
+        description_lang: Literal["ru", "uz"] = (
+            "uz" if description_lang_raw == "uz" else "ru"
+        )
         description_normalized = bool(data.get("description_normalized", False))
 
         card = await card_fetcher.fetch_card(

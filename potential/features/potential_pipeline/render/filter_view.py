@@ -56,12 +56,15 @@ def _label(cat: FilterCategory, n: int) -> str:
 
 
 def _style_for(
-    cat: FilterCategory, *, active: FilterCategory | None, n: int,
+    cat: FilterCategory,
+    *,
+    active: FilterCategory | None,
+    n: int,
 ) -> ButtonStyle:
-    if cat == active:
-        return "success"
     if n == 0:
         return "danger"
+    if cat == active:
+        return "success"
     return "primary"
 
 
@@ -81,32 +84,36 @@ def build_filter_keyboard(
 ) -> InlineKeyboardMarkup:
     rows: list[list[InlineKeyboardButton]] = []
     for left, right in _ROWS:
-        rows.append([
-            styled_button(
-                text=_label(left, counts.get(left, 0)),
-                callback_data=PotFilterPick(category=left).pack(),
-                style=_style_for(left, active=active, n=counts.get(left, 0)),
-            ),
-            styled_button(
-                text=_label(right, counts.get(right, 0)),
-                callback_data=PotFilterPick(category=right).pack(),
-                style=_style_for(right, active=active, n=counts.get(right, 0)),
-            ),
-        ])
+        rows.append(
+            [
+                styled_button(
+                    text=_label(left, counts.get(left, 0)),
+                    callback_data=PotFilterPick(category=left).pack(),
+                    style=_style_for(left, active=active, n=counts.get(left, 0)),
+                ),
+                styled_button(
+                    text=_label(right, counts.get(right, 0)),
+                    callback_data=PotFilterPick(category=right).pack(),
+                    style=_style_for(right, active=active, n=counts.get(right, 0)),
+                ),
+            ]
+        )
     # Reset / Back row.
     reset_style: ButtonStyle = "danger" if active is None else "primary"
-    rows.append([
-        styled_button(
-            text=FilterMenuTemplates.btn_reset(),
-            callback_data=PotFilterMeta(action=PotFilterAction.RESET).pack(),
-            style=reset_style,
-        ),
-        styled_button(
-            text=FilterMenuTemplates.btn_back(),
-            callback_data=PotFilterMeta(action=PotFilterAction.BACK_TO_LIST).pack(),
-            style="primary",
-        ),
-    ])
+    rows.append(
+        [
+            styled_button(
+                text=FilterMenuTemplates.btn_reset(),
+                callback_data=PotFilterMeta(action=PotFilterAction.RESET).pack(),
+                style=reset_style,
+            ),
+            styled_button(
+                text=FilterMenuTemplates.btn_back(),
+                callback_data=PotFilterMeta(action=PotFilterAction.BACK_TO_LIST).pack(),
+                style="primary",
+            ),
+        ]
+    )
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -131,6 +138,8 @@ async def render_filter_menu(
 
 def _on_render_done(task: asyncio.Task[None]) -> None:
     _pending_renders.discard(task)
+    if task.cancelled():
+        return
     if (exc := task.exception()) is not None:
         logger.error("filter_render_failed", exc_info=exc)
 

@@ -27,7 +27,6 @@ from potential.models.enums import FilterCategory, PotFilterAction
 from potential.models.list_page import ListPageData
 from potential.repositories.redis_potential_session import RedisPotentialSession
 
-
 # ---- fixtures -------------------------------------------------------------
 
 
@@ -94,7 +93,10 @@ async def test_pick_already_active_pops_alert(
     trainee_session: RedisTraineeSession,
 ) -> None:
     await session.save_ui_state(
-        42, page=1, filter_key="waiting_period", opened_contact_id=None,
+        42,
+        page=1,
+        filter_key="waiting_period",
+        opened_contact_id=None,
     )
     cb_data = PotFilterPick(category=FilterCategory.WAITING_PERIOD)
     ca = AsyncMock()
@@ -142,7 +144,10 @@ async def test_pick_persists_filter_resets_page(
 ) -> None:
     await trainee_session.save_main_msg_id(42, 999)
     await session.save_ui_state(
-        42, page=5, filter_key=None, opened_contact_id=None,
+        42,
+        page=5,
+        filter_key=None,
+        opened_contact_id=None,
     )
     cb_data = PotFilterPick(category=FilterCategory.NEW)
     ca = AsyncMock()
@@ -194,7 +199,10 @@ async def test_reset_clears_filter(
 ) -> None:
     await trainee_session.save_main_msg_id(42, 999)
     await session.save_ui_state(
-        42, page=2, filter_key="waiting_period", opened_contact_id=None,
+        42,
+        page=2,
+        filter_key="waiting_period",
+        opened_contact_id=None,
     )
     ca = AsyncMock()
     ca.text = None
@@ -222,7 +230,10 @@ async def test_back_to_list_re_renders_with_active_filter(
 ) -> None:
     await trainee_session.save_main_msg_id(42, 999)
     await session.save_ui_state(
-        42, page=2, filter_key="new", opened_contact_id=None,
+        42,
+        page=2,
+        filter_key="new",
+        opened_contact_id=None,
     )
     list_fetcher = AsyncMock()
     list_fetcher.fetch_page.return_value = ListPageData(
@@ -260,3 +271,28 @@ def test_pot_filter_meta_open_round_trip() -> None:
     packed = PotFilterMeta(action=PotFilterAction.OPEN).pack()
     parsed = PotFilterMeta.unpack(packed)
     assert parsed.action == PotFilterAction.OPEN
+
+
+def test_pot_filter_action_drift_lock() -> None:
+    """PM-S7-14: every PotFilterAction member must be referenced by name in
+    `create_filter_menu_router`. Adding a new enum member without wiring up
+    a handler would leak a CallbackData prefix that silently fails in prod.
+
+    Source-level grep: robust to aiogram filter-internals changes, and the
+    drift it catches is exactly the human mistake (added member, forgot to
+    register handler).
+    """
+    import inspect
+
+    from potential.features.potential_pipeline.handlers import filter_menu
+
+    src = inspect.getsource(filter_menu.create_filter_menu_router)
+    missing = {
+        member.name
+        for member in PotFilterAction
+        if f"PotFilterAction.{member.name}" not in src
+    }
+    assert not missing, (
+        f"PotFilterAction members without registered handler in "
+        f"create_filter_menu_router: {missing}"
+    )

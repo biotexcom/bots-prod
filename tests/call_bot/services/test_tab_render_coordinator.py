@@ -211,34 +211,44 @@ async def test_switch_to_potential_renders_list_and_clears_opened(
     )
 
 
-async def test_switch_to_potential_keeps_session_filter_value(
+async def test_switch_to_potential_applies_session_filter(
     coord: TabRenderCoordinator,
     session_mock: AsyncMock,
     pot_session_mock: AsyncMock,
     list_fetcher_mock: AsyncMock,
 ) -> None:
-    """S2: fetch_page ignores filter (S7 wires it); session filter preserved."""
+    """S7-review-fix C2: tab switch must apply the persisted filter, not None."""
+    from potential.models.enums import FilterCategory
+
     session_mock.get_active_tab = AsyncMock(return_value="obzvon")
     pot_session_mock.get_ui_state = AsyncMock(
         return_value={
             "page": 2,
-            "filter": "OVERDUE",
+            "filter": "overdue",
             "opened_contact_id": None,
         }
+    )
+    list_fetcher_mock.fetch_page.return_value = ListPageData(
+        rows=(),
+        page=2,
+        total_pages=2,
+        total=15,
+        filter=FilterCategory.OVERDUE,
+        counts={FilterCategory.OVERDUE: 15},
+        total_unfiltered=47,
     )
 
     await coord.switch_tab(TID, target="potential")
 
     list_fetcher_mock.fetch_page.assert_awaited_once_with(
         TID,
-        filter_=None,
+        filter_=FilterCategory.OVERDUE,
         page=2,
     )
-    # session filter value is preserved (not erased) for future S7 use
     pot_session_mock.save_ui_state.assert_awaited_with(
         TID,
         page=2,
-        filter_key="OVERDUE",
+        filter_key="overdue",
         opened_contact_id=None,
     )
 

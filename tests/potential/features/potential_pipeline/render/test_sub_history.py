@@ -34,7 +34,10 @@ def _lang() -> Iterator[None]:
 
 
 def _ev(
-    eid: int, etype: EventType, ts: datetime, by: int = 1,
+    eid: int,
+    etype: EventType,
+    ts: datetime,
+    by: int = 1,
     payload: dict[str, Any] | None = None,
 ) -> CandidateEvent:
     return CandidateEvent(
@@ -67,10 +70,20 @@ def _card_with(events: list[CandidateEvent]) -> PotentialCardData:
 
 def test_text_includes_session_separator() -> None:
     events = [
-        _ev(1, EventType.ADDED_TO_PIPELINE, datetime(2026, 1, 1), by=10,
-            payload={"disposition": "wants_program"}),
-        _ev(2, EventType.ACTION_SCHEDULED, datetime(2026, 1, 5), by=10,
-            payload={"kind": "period_waiting", "expected_date": "2026-01-25"}),
+        _ev(
+            1,
+            EventType.ADDED_TO_PIPELINE,
+            datetime(2026, 1, 1),
+            by=10,
+            payload={"disposition": "wants_program"},
+        ),
+        _ev(
+            2,
+            EventType.ACTION_SCHEDULED,
+            datetime(2026, 1, 5),
+            by=10,
+            payload={"kind": "period_waiting", "expected_date": "2026-01-25"},
+        ),
     ]
     card = _card_with(events)
     text = build_history_text(
@@ -137,16 +150,23 @@ def test_text_truncates_when_over_budget() -> None:
     eid = 1
     for s in range(100):
         events.append(
-            _ev(eid, EventType.ADDED_TO_PIPELINE,
-                datetime(2026, 1, (s % 27) + 1), by=10),
+            _ev(
+                eid, EventType.ADDED_TO_PIPELINE, datetime(2026, 1, (s % 27) + 1), by=10
+            ),
         )
         eid += 1
         events.append(
-            _ev(eid, EventType.CONTACT_RETURNED_TO_QUEUE,
-                datetime(2026, 2, (s % 27) + 1), by=10,
-                payload={"reason_ru": "тест",
-                         "reason_uz": "test",
-                         "available_from": "2026-05-21"}),
+            _ev(
+                eid,
+                EventType.CONTACT_RETURNED_TO_QUEUE,
+                datetime(2026, 2, (s % 27) + 1),
+                by=10,
+                payload={
+                    "reason_ru": "тест",
+                    "reason_uz": "test",
+                    "available_from": "2026-05-21",
+                },
+            ),
         )
         eid += 1
     card = _card_with(events)

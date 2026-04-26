@@ -19,5 +19,7 @@ class ListServiceProvider(Provider):
         counts_reader: FilterCountsReader,
     ) -> AnyOf[ListPageService, ListPageFetcher]:
         return ListPageService(
-            reader=reader, events=events, counts_reader=counts_reader,
+            reader=reader,
+            events=events,
+            counts_reader=counts_reader,
         )

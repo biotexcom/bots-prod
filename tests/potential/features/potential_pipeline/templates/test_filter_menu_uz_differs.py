@@ -127,14 +127,6 @@ def test_btn_back_differs() -> None:
     assert ru != uz
 
 
-def test_btn_filter_open_differs() -> None:
-    _lang_var.set("ru")
-    ru = FilterMenuTemplates.btn_filter_open()
-    _lang_var.set("uz")
-    uz = FilterMenuTemplates.btn_filter_open()
-    assert ru != uz
-
-
 def test_popup_already_active_differs_and_under_limit() -> None:
     _lang_var.set("ru")
     ru = FilterMenuTemplates.popup_already_active()
@@ -163,30 +155,3 @@ def test_popup_empty_in_category_differs_and_under_limit() -> None:
     assert ru != uz
     assert _utf16_len(ru) <= 200
     assert _utf16_len(uz) <= 200
-
-
-def test_header_format() -> None:
-    _lang_var.set("ru")
-    s = FilterMenuTemplates.header(total=47)
-    assert "47" in s
-    assert "Потенциальные" in s
-
-
-def test_header_with_filter_format() -> None:
-    _lang_var.set("ru")
-    s = FilterMenuTemplates.header_with_filter(
-        matched=5, total=47, filter_label="⏳ Ждут месячные",
-    )
-    assert "5/47" in s
-    assert "Ждут месячные" in s
-
-
-def test_header_with_filter_truncates_long_label() -> None:
-    _lang_var.set("ru")
-    very_long = "x" * 50
-    s = FilterMenuTemplates.header_with_filter(
-        matched=1, total=10, filter_label=very_long,
-    )
-    # Label was truncated to 30 chars total (27 + "...").
-    assert "..." in s
-    assert "x" * 50 not in s

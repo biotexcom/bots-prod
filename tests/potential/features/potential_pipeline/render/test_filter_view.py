@@ -49,8 +49,7 @@ def test_active_category_button_is_success_style() -> None:
     counts[FilterCategory.WAITING_PERIOD] = 5
     kb = build_filter_keyboard(active=FilterCategory.WAITING_PERIOD, counts=counts)
     waiting_btn = next(
-        b for row in kb.inline_keyboard for b in row
-        if "Ждут месячные" in b.text
+        b for row in kb.inline_keyboard for b in row if "Ждут месячные" in b.text
     )
     assert waiting_btn.style == "success"
 
@@ -59,8 +58,7 @@ def test_inactive_category_with_count_zero_is_danger_style() -> None:
     counts = _zero_counts()
     kb = build_filter_keyboard(active=None, counts=counts)
     today_btn = next(
-        b for row in kb.inline_keyboard for b in row
-        if "Сегодня" in b.text
+        b for row in kb.inline_keyboard for b in row if "Сегодня" in b.text
     )
     assert today_btn.style == "danger"
 
@@ -70,8 +68,7 @@ def test_inactive_category_with_count_nonzero_is_primary_style() -> None:
     counts[FilterCategory.TODAY] = 3
     kb = build_filter_keyboard(active=None, counts=counts)
     today_btn = next(
-        b for row in kb.inline_keyboard for b in row
-        if "Сегодня" in b.text
+        b for row in kb.inline_keyboard for b in row if "Сегодня" in b.text
     )
     assert today_btn.style == "primary"
 
@@ -79,8 +76,7 @@ def test_inactive_category_with_count_nonzero_is_primary_style() -> None:
 def test_reset_button_is_danger_when_no_filter_active() -> None:
     kb = build_filter_keyboard(active=None, counts=_zero_counts())
     reset_btn = next(
-        b for row in kb.inline_keyboard for b in row
-        if "Сбросить" in b.text
+        b for row in kb.inline_keyboard for b in row if "Сбросить" in b.text
     )
     assert reset_btn.style == "danger"
 
@@ -90,18 +86,14 @@ def test_reset_button_is_primary_when_filter_active() -> None:
     counts[FilterCategory.NEW] = 1
     kb = build_filter_keyboard(active=FilterCategory.NEW, counts=counts)
     reset_btn = next(
-        b for row in kb.inline_keyboard for b in row
-        if "Сбросить" in b.text
+        b for row in kb.inline_keyboard for b in row if "Сбросить" in b.text
     )
     assert reset_btn.style == "primary"
 
 
 def test_back_button_callback_data_uses_back_to_list_action() -> None:
     kb = build_filter_keyboard(active=None, counts=_zero_counts())
-    back_btn = next(
-        b for row in kb.inline_keyboard for b in row
-        if "Назад" in b.text
-    )
+    back_btn = next(b for row in kb.inline_keyboard for b in row if "Назад" in b.text)
     assert back_btn.callback_data is not None
     assert back_btn.callback_data.startswith("flm:")
     assert PotFilterAction.BACK_TO_LIST.value in back_btn.callback_data
@@ -110,8 +102,7 @@ def test_back_button_callback_data_uses_back_to_list_action() -> None:
 def test_category_buttons_use_pot_filter_pick_prefix() -> None:
     kb = build_filter_keyboard(active=None, counts=_zero_counts())
     today_btn = next(
-        b for row in kb.inline_keyboard for b in row
-        if "Сегодня" in b.text
+        b for row in kb.inline_keyboard for b in row if "Сегодня" in b.text
     )
     assert today_btn.callback_data is not None
     assert today_btn.callback_data.startswith("flt:")
@@ -122,8 +113,5 @@ def test_count_displayed_in_label() -> None:
     counts = _zero_counts()
     counts[FilterCategory.NEW] = 7
     kb = build_filter_keyboard(active=None, counts=counts)
-    new_btn = next(
-        b for row in kb.inline_keyboard for b in row
-        if "Новые" in b.text
-    )
+    new_btn = next(b for row in kb.inline_keyboard for b in row if "Новые" in b.text)
     assert "(7)" in new_btn.text

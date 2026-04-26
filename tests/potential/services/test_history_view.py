@@ -5,7 +5,8 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from hypothesis import given, strategies as st
+from hypothesis import given
+from hypothesis import strategies as st
 
 from potential.models.candidate_event import CandidateEvent
 from potential.models.enums import EventType
@@ -16,7 +17,10 @@ from potential.services.history_view import (
 
 
 def _ev(
-    eid: int, etype: EventType, ts: datetime, by: int = 1,
+    eid: int,
+    etype: EventType,
+    ts: datetime,
+    by: int = 1,
     payload: dict[str, Any] | None = None,
 ) -> CandidateEvent:
     return CandidateEvent(
@@ -138,8 +142,7 @@ def test_property_every_event_belongs_to_exactly_one_session(
 ) -> None:
     """Every event must belong to exactly one session — partition invariant."""
     events = [
-        _ev(i + 1, t, datetime(2026, 1, i + 1), by=10)
-        for i, t in enumerate(types)
+        _ev(i + 1, t, datetime(2026, 1, i + 1), by=10) for i, t in enumerate(types)
     ]
     segs = build_session_segments(events, current_telegram_id=10)
     flat_event_ids = [e.id for s in segs for e in s.events]

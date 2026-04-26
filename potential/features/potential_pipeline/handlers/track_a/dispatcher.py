@@ -57,9 +57,8 @@ async def handle_period_entry(
         return
     contact_id = int(contact_id_raw)
 
-    from potential.features.potential_pipeline.handlers._safe_fetch import (
-        safe_fetch_card,
-    )
+    from potential.services.safe_fetch import safe_fetch_card
+
     card = await safe_fetch_card(
         card_fetcher,
         contact_id=contact_id,

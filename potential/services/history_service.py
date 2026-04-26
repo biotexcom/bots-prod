@@ -15,8 +15,8 @@ from typing import TYPE_CHECKING
 
 import structlog
 
-from potential.features.potential_pipeline.handlers._safe_fetch import safe_fetch_card
 from potential.models.history import HistoryViewData
+from potential.services.safe_fetch import safe_fetch_card
 
 if TYPE_CHECKING:
     from libs.repositories.protocols import ManagerListReader
@@ -38,22 +38,26 @@ class HistoryService:
         self._managers = managers
 
     async def fetch_history(
-        self, *, contact_id: int, telegram_id: int,
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
     ) -> HistoryViewData | None:
         """Returns None if the contact was deleted between clicks (race)."""
         card = await safe_fetch_card(
-            self._card, contact_id=contact_id, telegram_id=telegram_id,
+            self._card,
+            contact_id=contact_id,
+            telegram_id=telegram_id,
         )
         if card is None:
             return None
-        trainee_ids = {
-            ev.created_by for ev in card.events if ev.created_by is not None
-        }
+        trainee_ids = {ev.created_by for ev in card.events if ev.created_by is not None}
         trainee_names = await self._resolve_trainee_names(trainee_ids)
         return HistoryViewData(card=card, trainee_names=trainee_names)
 
     async def _resolve_trainee_names(
-        self, telegram_ids: set[int],
+        self,
+        telegram_ids: set[int],
     ) -> dict[int, str]:
         """Bulk-fetch pseudonyms from call_bot.managers (single SQL).
 

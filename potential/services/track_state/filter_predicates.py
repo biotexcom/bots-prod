@@ -24,23 +24,22 @@ from potential.models.track_state import (
 from potential.services.track_state.finality import FinalState
 
 # Closed kinds — finished work, NOT active.
-_CLOSED_KINDS: Final[frozenset[TrackStateKind]] = frozenset({
-    TrackStateKind.CLOSED_SUCCESS,
-    TrackStateKind.CLOSED_NEGATIVE,
-})
+_CLOSED_KINDS: Final[frozenset[TrackStateKind]] = frozenset(
+    {
+        TrackStateKind.CLOSED_SUCCESS,
+        TrackStateKind.CLOSED_NEGATIVE,
+    }
+)
 
 
 def _today_period(a: PeriodTrackState, now: date) -> bool:
-    return (
-        a.kind == TrackStateKind.WAITING_PERIOD
-        and a.expected == now
-    ) or (a.kind == TrackStateKind.COKE_ACTIVE and a.coke_day == 21)
+    return (a.kind == TrackStateKind.WAITING_PERIOD and a.expected == now) or (
+        a.kind == TrackStateKind.COKE_ACTIVE and a.coke_day == 21
+    )
 
 
 def _today_analyses(b: AnalysisTrackState, now: date) -> bool:
-    return (
-        b.kind == TrackStateKind.ANALYSIS_ACTIVE and b.appointment_date == now
-    ) or (
+    return (b.kind == TrackStateKind.ANALYSIS_ACTIVE and b.appointment_date == now) or (
         b.kind == TrackStateKind.TREATMENT_ACTIVE and b.treatment_end_date == now
     )
 
@@ -70,9 +69,7 @@ def _overdue(
     track_c: OtherTrackState,
 ) -> bool:
     return (
-        track_a.overdue_days > 0
-        or track_b.overdue_days > 0
-        or track_c.overdue_days > 0
+        track_a.overdue_days > 0 or track_b.overdue_days > 0 or track_c.overdue_days > 0
     )
 
 
@@ -119,23 +116,21 @@ _PREDICATES: Final[dict[FilterCategory, Callable[..., bool]]] = {
         and _overdue(track_a=track_a, track_b=track_b, track_c=track_c)
     ),
     FilterCategory.WAITING_PERIOD: lambda *, track_a, mode, **_: (
-        mode == CardMode.NORMAL
-        and track_a.kind == TrackStateKind.WAITING_PERIOD
+        mode == CardMode.NORMAL and track_a.kind == TrackStateKind.WAITING_PERIOD
     ),
     FilterCategory.COKE: lambda *, track_a, mode, **_: (
-        mode == CardMode.NORMAL
-        and track_a.kind == TrackStateKind.COKE_ACTIVE
+        mode == CardMode.NORMAL and track_a.kind == TrackStateKind.COKE_ACTIVE
     ),
     FilterCategory.ANALYSES: lambda *, track_b, mode, **_: (
         mode == CardMode.NORMAL
-        and track_b.kind in {
+        and track_b.kind
+        in {
             TrackStateKind.ANALYSIS_ACTIVE,
             TrackStateKind.TREATMENT_ACTIVE,
         }
     ),
     FilterCategory.OTHER: lambda *, track_c, mode, **_: (
-        mode == CardMode.OTHER_ACTIVE
-        and track_c.kind == TrackStateKind.OTHER_ACTIVE
+        mode == CardMode.OTHER_ACTIVE and track_c.kind == TrackStateKind.OTHER_ACTIVE
     ),
     FilterCategory.NEW: lambda *, track_a, track_b, track_c, mode, **_: (
         mode == CardMode.NORMAL

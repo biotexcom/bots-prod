@@ -145,18 +145,23 @@ async def test_postgres_error_translated_to_finale_write_error(
     assert isinstance(exc_info.value.__cause__, asyncpg.PostgresError)
 
 
-async def test_unique_violation_translated_with_dedup_message(
+async def test_unique_violation_translated_to_preconditions_not_met(
     service: FinaleService,
     events: AsyncMock,
 ) -> None:
     """Partial UNIQUE index from migration 003 trips on duplicate write.
 
-    The dedicated `except UniqueViolationError` branch (Phase S7 Task 0)
-    translates to `FinaleWriteError` with a discriminating message so logs +
-    F-Silent retry handler can tell duplicates apart from real infra errors.
+    Translates to `FinalePreconditionsNotMet` (UserError) — handler treats as
+    "already done", falls through to re-render the main card. Mirrors
+    `mark_joined_program`'s UniqueViolation handling.
     """
+    from potential.errors import FinalePreconditionsNotMet
+
     events.append.side_effect = asyncpg.UniqueViolationError("dup")
-    with pytest.raises(FinaleWriteError, match="already not_joined_program") as exc_info:
+    with pytest.raises(
+        FinalePreconditionsNotMet,
+        match="already not_joined_program",
+    ) as exc_info:
         await service.mark_not_joined_program(
             contact_id=42,
             telegram_id=99,

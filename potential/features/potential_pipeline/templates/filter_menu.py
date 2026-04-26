@@ -6,9 +6,6 @@ from dataclasses import dataclass
 
 from libs.i18n import _t
 
-# Per main-card.md reason-truncation rule, also applied to filter labels in header.
-_FILTER_LABEL_MAX_CHARS = 30
-
 
 @dataclass(frozen=True, slots=True)
 class FilterMenuTemplates:
@@ -91,10 +88,6 @@ class FilterMenuTemplates:
         return _t(ru="◀ Назад", uz="◀ Orqaga")
 
     @staticmethod
-    def btn_filter_open() -> str:
-        return _t(ru="🎯 Фильтр", uz="🎯 Filtr")
-
-    @staticmethod
     def popup_already_active() -> str:
         return _t(
             ru="⚠️ Этот фильтр уже выбран",
@@ -116,13 +109,6 @@ class FilterMenuTemplates:
         )
 
     @staticmethod
-    def header(*, total: int) -> str:
-        return _t(
-            ru=f"📋 Потенциальные ({total})",
-            uz=f"📋 Potensial ({total})",
-        )
-
-    @staticmethod
     def category_label_for_header(category: str) -> str:
         """Bare bilingual label per FilterCategory value (no count) — used by
         ListTemplates.header when a filter is active.
@@ -140,13 +126,3 @@ class FilterMenuTemplates:
             "not_joined": _t(ru="🏁❌ Не дошла", uz="🏁❌ Yetib bormadi"),
         }
         return labels.get(category, category)
-
-    @staticmethod
-    def header_with_filter(*, matched: int, total: int, filter_label: str) -> str:
-        # Truncate filter_label to keep header under 70 chars (Telegram-safe).
-        if len(filter_label) > _FILTER_LABEL_MAX_CHARS:
-            filter_label = filter_label[: _FILTER_LABEL_MAX_CHARS - 3] + "..."
-        return _t(
-            ru=f"📋 Потенциальные ({matched}/{total} • Фильтр: {filter_label})",
-            uz=f"📋 Potensial ({matched}/{total} • Filtr: {filter_label})",
-        )

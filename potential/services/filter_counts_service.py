@@ -53,7 +53,8 @@ class FilterCountsService:
         self._events = events
 
     async def compute_counts(
-        self, telegram_id: int,
+        self,
+        telegram_id: int,
     ) -> dict[FilterCategory, int]:
         ids = await self._reader.get_active_ids(telegram_id)
         if not ids:

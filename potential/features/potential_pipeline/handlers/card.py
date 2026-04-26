@@ -1,4 +1,4 @@
-"""Card handlers -- BACK_TO_LIST wires list render, 7 disabled actions popup."""
+"""Card handlers -- dispatch every CardAction to its sub-flow / picker."""
 
 from __future__ import annotations
 
@@ -14,12 +14,10 @@ from dishka.integrations.aiogram import FromDishka, inject
 from call_bot.repositories.redis_session import RedisTraineeSession
 from libs.config import Settings
 from libs.i18n import _lang_var
-from potential.common.popup import popup_if
 from potential.features.potential_pipeline.callbacks import (
     CardAction,
     PotCard,
 )
-from potential.features.potential_pipeline.handlers._safe_fetch import safe_fetch_card
 from potential.features.potential_pipeline.render.list_view import (
     fire_and_forget_list_render,
 )
@@ -29,7 +27,7 @@ from potential.features.potential_pipeline.templates.callback_flow import (
 from potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
 )
-from potential.models.enums import CardMode, TrackStateKind
+from potential.models.enums import CardMode, FilterCategory, TrackStateKind
 from potential.models.track_state import (
     AnalysisTrackState,
     OtherTrackState,
@@ -41,18 +39,9 @@ from potential.services.protocols import (
     HistoryFetcher,
     ListPageFetcher,
 )
+from potential.services.safe_fetch import safe_fetch_card
 
 logger = structlog.get_logger(__name__)
-
-# PERIOD removed in S4, ANALYSES removed in S5, FINAL removed in S6.6,
-# ARCHIVE removed in S6.8, OTHER removed in S6.3-4, RETURN_TO_QUEUE removed
-# in S6.9 (all dispatched via handlers below). HISTORY remains a stub
-# until S7.
-_DISABLED_ACTIONS: frozenset[CardAction] = frozenset(
-    {
-        CardAction.HISTORY,
-    }
-)
 
 # Track-action callbacks that need a Mode-guard popup when card.mode is final.
 _TRACK_ACTIONS: frozenset[CardAction] = frozenset(
@@ -121,6 +110,8 @@ async def handle_pot_card_action(
     if action == CardAction.BACK_TO_LIST:
         ui = await session.get_ui_state(telegram_id)
         page = ui["page"] or 1
+        filter_key = ui["filter"]
+        active_filter = FilterCategory(filter_key) if filter_key else None
         await state.clear()
         msg_id = await trainee_session.get_main_msg_id(telegram_id)
         if msg_id is None:
@@ -128,13 +119,13 @@ async def handle_pot_card_action(
             return
         page_data = await list_fetcher.fetch_page(
             telegram_id,
-            filter_=None,
+            filter_=active_filter,
             page=page,
         )
         await session.save_ui_state(
             telegram_id,
-            page=page,
-            filter_key=ui["filter"],
+            page=page_data.page,
+            filter_key=filter_key,
             opened_contact_id=None,
         )
         fire_and_forget_list_render(
@@ -388,7 +379,6 @@ async def handle_pot_card_action(
         return
 
     if action == CardAction.HISTORY:
-        # Lazy import to keep card.py module-import cheap when HISTORY not clicked.
         from potential.features.potential_pipeline.handlers.history import (
             handle_pot_history_open,
         )
@@ -396,6 +386,7 @@ async def handle_pot_card_action(
         await handle_pot_history_open(
             callback,
             callback_answer,
+            state,
             trainee_session=trainee_session,
             history_fetcher=history_fetcher,
         )
@@ -408,18 +399,13 @@ async def handle_pot_card_action(
 
         await handle_pot_history_back(
             callback,
+            callback_answer,
+            state,
             trainee_session=trainee_session,
             card_fetcher=card_fetcher,
             settings=settings,
         )
         return
-
-    # Disabled card action -> dev popup.
-    popup_if(
-        callback_answer,
-        condition=action in _DISABLED_ACTIONS,
-        text=MainCardTemplates.popup_feature_in_development(),
-    )
 
 
 def create_card_router() -> Router:

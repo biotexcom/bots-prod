@@ -21,7 +21,10 @@ from potential.models.enums import PotFilterAction
     [
         (PotListPage(page=999), "max pagination page"),
         (PotListOpen(contact_id=9_999_999_999_999_999), "worst-case contact id"),
-        (PotFilterPick(category=FilterCategory.WAITING_PERIOD), "longest filter category"),
+        (
+            PotFilterPick(category=FilterCategory.WAITING_PERIOD),
+            "longest filter category",
+        ),
         (PotFilterMeta(action=PotFilterAction.BACK_TO_LIST), "longest filter meta"),
         (PotCard(action=CardAction.RETURN_TO_QUEUE), "longest card action"),
         (PotFlow(step=FlowStep.SAVE_MANUAL), "longest flow step"),

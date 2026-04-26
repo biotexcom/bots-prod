@@ -133,5 +133,3 @@ New pipeline package `potential/` alongside `call_bot/`. Full architecture: `doc
 
 **Post-work:** standard cycle (/lint → /test-quality → /audit → /pr-review-toolkit → /commit → /progress).
 
-### visa_bot — deleted in Phase S4c (2026-04-22)
-Codebase no longer contains `visa_bot/`. Specs preserved in `docs/visa/` for the future rewrite (status banner in `docs/visa/architecture.md`).

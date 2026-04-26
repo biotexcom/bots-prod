@@ -8,7 +8,8 @@ PM-S7-6: at most one `← ты` marker (last session containing current_telegram
 from __future__ import annotations
 
 import asyncio
-from typing import Final
+from html import escape
+from typing import Final, Literal
 
 import structlog
 from aiogram import Bot
@@ -36,6 +37,7 @@ _DD_MM_YYYY = "%d.%m.%Y"
 def _now_label() -> str:
     """Bilingual 'now' label for an open session (no end_at)."""
     from libs.i18n import _t
+
     return _t(ru="сейчас", uz="hozir")
 
 
@@ -44,12 +46,10 @@ def _render_session(
     *,
     name: str,
     you: bool,
-    lang: str,
+    lang: Literal["ru", "uz"],
 ) -> list[str]:
     """Returns list of lines for one session: separator + events."""
-    end_label = (
-        sess.end_at.strftime(_DD_MM_YYYY) if sess.end_at else _now_label()
-    )
+    end_label = sess.end_at.strftime(_DD_MM_YYYY) if sess.end_at else _now_label()
     lines: list[str] = [
         HistoryTemplates.session_separator(
             name=name,
@@ -60,7 +60,7 @@ def _render_session(
         "",
     ]
     for ev in sess.events:
-        lines.append(format_event_line(ev, lang=lang))  # type: ignore[arg-type]
+        lines.append(format_event_line(ev, lang=lang))
     return lines
 
 
@@ -70,14 +70,15 @@ def _build_text_from_segments(
     you_idx: int | None,
     trainee_names: dict[int, str],
     contact_name: str,
-    lang: str,
+    lang: Literal["ru", "uz"],
 ) -> tuple[str, int]:
     """Build full history text. Returns (text, length)."""
     blocks: list[str] = [HistoryTemplates.title(), "", contact_name, ""]
     for idx, sess in enumerate(sessions):
         you = idx == you_idx
         name = trainee_names.get(
-            sess.trainee_telegram_id, f"#{sess.trainee_telegram_id}",
+            sess.trainee_telegram_id,
+            f"#{sess.trainee_telegram_id}",
         )
         blocks.extend(_render_session(sess, name=name, you=you, lang=lang))
         blocks.append("")
@@ -97,9 +98,11 @@ def build_history_text(
     block is replaced with `truncated_older_hint(hidden=...)`.
     PM-S7-6: at most one `← ты` marker (LAST session containing current_tid).
     """
-    lang = _lang_var.get()
+    lang_raw = _lang_var.get()
+    lang: Literal["ru", "uz"] = "uz" if lang_raw == "uz" else "ru"
     sessions = build_session_segments(
-        list(card.events), current_telegram_id=current_telegram_id,
+        list(card.events),
+        current_telegram_id=current_telegram_id,
     )
 
     # Find LAST session matching current_telegram_id (PM-S7-6).
@@ -108,7 +111,9 @@ def build_history_text(
         if s.trainee_telegram_id == current_telegram_id:
             you_idx = idx
 
-    contact_name = card.contact.name or ""
+    # parse_mode=HTML — escape user-controlled contact name to prevent
+    # editMessageText "can't parse entities" failures.
+    contact_name = escape(card.contact.name or "")
     text, length = _build_text_from_segments(
         sessions,
         you_idx=you_idx,
@@ -139,7 +144,8 @@ def build_history_text(
         for idx, sess in enumerate(sessions):
             you = idx == you_idx
             name = trainee_names.get(
-                sess.trainee_telegram_id, f"#{sess.trainee_telegram_id}",
+                sess.trainee_telegram_id,
+                f"#{sess.trainee_telegram_id}",
             )
             prelude.extend(_render_session(sess, name=name, you=you, lang=lang))
             prelude.append("")
@@ -173,6 +179,8 @@ _pending_renders: set[asyncio.Task[None]] = set()
 
 def _on_render_done(task: asyncio.Task[None]) -> None:
     _pending_renders.discard(task)
+    if task.cancelled():
+        return
     if (exc := task.exception()) is not None:
         logger.error("history_render_failed", exc_info=exc)
 

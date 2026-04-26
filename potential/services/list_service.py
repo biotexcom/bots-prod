@@ -110,7 +110,8 @@ class ListPageService:
         # 4. Apply filter predicate post-fold.
         if filter_ is not None:
             filtered = [
-                r for r in all_rows
+                r
+                for r in all_rows
                 if matches_filter(
                     filter_,
                     track_a=r.track_a,
@@ -129,7 +130,7 @@ class ListPageService:
         total_pages = math.ceil(total_filtered / PAGE_SIZE) if total_filtered else 0
         clamped_page = max(1, min(page, total_pages or 1))
         offset = (clamped_page - 1) * PAGE_SIZE
-        page_rows = tuple(filtered[offset:offset + PAGE_SIZE])
+        page_rows = tuple(filtered[offset : offset + PAGE_SIZE])
 
         if clamped_page != page:
             logger.info(
@@ -157,7 +158,7 @@ class ListPageService:
             total=total_filtered,
             filter=filter_,
             counts=counts,
-            total_unfiltered=total_unfiltered if filter_ is not None else 0,
+            total_unfiltered=total_unfiltered if filter_ is not None else None,
         )
 
     @staticmethod

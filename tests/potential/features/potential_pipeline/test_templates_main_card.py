@@ -53,13 +53,6 @@ def test_back_to_list_button_bilingual() -> None:
     assert "Ro'yxat" in MainCardTemplates.btn_back_to_list()
 
 
-def test_popup_feature_in_development_bilingual() -> None:
-    _lang_var.set("ru")
-    assert "разработке" in MainCardTemplates.popup_feature_in_development()
-    _lang_var.set("uz")
-    assert "ishlanmoqda" in MainCardTemplates.popup_feature_in_development()
-
-
 def test_popup_contact_not_found_bilingual() -> None:
     _lang_var.set("ru")
     assert "не найдена" in MainCardTemplates.popup_contact_not_found()

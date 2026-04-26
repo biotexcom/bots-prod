@@ -118,3 +118,35 @@ async def test_dispatch_no_contact_id_returns() -> None:
     enter_picker.assert_not_awaited()
     render_period.assert_not_awaited()
     render_coke.assert_not_awaited()
+
+
+async def test_dispatch_contact_deleted_race_returns_silently() -> None:
+    """TG-1: ContactNotFoundError inside TaskGroup -> safe_fetch_card returns
+    None -> dispatcher logs + returns without invoking any render branch.
+    """
+    from call_bot.errors import ContactNotFoundError
+
+    cb = _callback()
+    state = await _fsm()
+    await state.update_data(contact_id=42)
+
+    card_fetcher = AsyncMock()
+    card_fetcher.fetch_card = AsyncMock(
+        side_effect=ExceptionGroup("tg", [ContactNotFoundError(contact_id=42)]),
+    )
+    enter_picker = AsyncMock()
+    render_period = AsyncMock()
+    render_coke = AsyncMock()
+
+    await handle_period_entry(
+        cb,
+        state,
+        card_fetcher=card_fetcher,
+        enter_period_picker=enter_picker,
+        render_sub_period=render_period,
+        render_sub_coke=render_coke,
+    )
+
+    enter_picker.assert_not_awaited()
+    render_period.assert_not_awaited()
+    render_coke.assert_not_awaited()

@@ -9,7 +9,8 @@ from __future__ import annotations
 
 from datetime import date
 
-from hypothesis import given, strategies as st
+from hypothesis import given
+from hypothesis import strategies as st
 
 from potential.models.enums import CardMode, FilterCategory, TrackStateKind
 from potential.models.track_state import (

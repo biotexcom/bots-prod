@@ -23,7 +23,7 @@ from potential.services.track_state.finality import FinalState
 
 
 @pytest.fixture(autouse=True)
-def _lang() -> Generator[None, None, None]:
+def _lang() -> Generator[None]:
     token = _lang_var.set("ru")
     yield
     _lang_var.reset(token)

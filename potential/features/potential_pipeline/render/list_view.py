@@ -30,10 +30,12 @@ logger = structlog.get_logger(__name__)
 
 def build_list_text(data: ListPageData) -> str:
     if data.filter is not None:
-        # Filter active: header shows matched/total + label.
         label = FilterMenuTemplates.category_label_for_header(data.filter.value)
+        # When filter is active, total_unfiltered is populated by the service.
+        # Defensive fallback to 0 if a future caller forgets — better than crash.
+        unfiltered = data.total_unfiltered or 0
         header = ListTemplates.header(
-            total=data.total_unfiltered,
+            total=unfiltered,
             filter_label=label,
             matched=data.total,
         )

@@ -37,7 +37,7 @@ import asyncpg
 import structlog
 
 from libs.common.time import business_today
-from potential.errors import CallbackQueueWriteError
+from potential.errors import CallbackAlreadyReturned, CallbackQueueWriteError
 from potential.models.enums import EventType
 from potential.repositories.protocols import EventReader
 
@@ -119,13 +119,17 @@ class ReturnToQueueService:
                     available_from=available_from,
                 )
         except asyncpg.UniqueViolationError as e:
+            # Partial UNIQUE index trip: another tap already wrote the
+            # terminal event. Treat as user-error (stale keyboard) — handler
+            # surfaces "already returned" toast, no retry. INFO log, NOT
+            # exception, so Sentry stays clean of expected dedup races.
             logger.info(
-                "contact_returned_to_queue_duplicate_blocked",
+                "contact_returned_to_queue_already_returned",
                 contact_id=contact_id,
                 telegram_id=telegram_id,
             )
-            raise CallbackQueueWriteError(
-                f"contact_id={contact_id} already returned_to_queue (dedup)",
+            raise CallbackAlreadyReturned(
+                f"contact_id={contact_id} already returned_to_queue",
             ) from e
         except (asyncpg.PostgresError, asyncpg.InterfaceError) as e:
             # Outer-boundary translation; rollback already happened inside the

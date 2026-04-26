@@ -26,12 +26,14 @@ from potential.models.history import HistorySession
 logger = structlog.get_logger(__name__)
 
 
-_SESSION_END_TYPES: Final[frozenset[EventType]] = frozenset({
-    EventType.CONTACT_RETURNED_TO_QUEUE,
-    EventType.CONTACT_ARCHIVED,
-    EventType.CONTACT_JOINED_PROGRAM,
-    EventType.CONTACT_NOT_JOINED_PROGRAM,
-})
+_SESSION_END_TYPES: Final[frozenset[EventType]] = frozenset(
+    {
+        EventType.CONTACT_RETURNED_TO_QUEUE,
+        EventType.CONTACT_ARCHIVED,
+        EventType.CONTACT_JOINED_PROGRAM,
+        EventType.CONTACT_NOT_JOINED_PROGRAM,
+    }
+)
 
 
 def is_history_visible(events: Iterable[CandidateEvent]) -> bool:
@@ -126,7 +128,9 @@ def build_session_segments(
 
 
 def format_event_line(
-    event: CandidateEvent, *, lang: Literal["ru", "uz"],
+    event: CandidateEvent,
+    *,
+    lang: Literal["ru", "uz"],
 ) -> str:
     """Format ONE event into one line of bilingual history.
 
@@ -137,4 +141,5 @@ def format_event_line(
     from potential.features.potential_pipeline.templates.history import (
         HistoryTemplates,
     )
+
     return HistoryTemplates.format(event=event, lang=lang)

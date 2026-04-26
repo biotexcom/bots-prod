@@ -26,7 +26,9 @@ pytestmark = [
 
 
 async def _seed_active_contact(
-    pool: asyncpg.Pool, *, telegram_id: int,
+    pool: asyncpg.Pool,
+    *,
+    telegram_id: int,
 ) -> int:
     contact = await create_test_contact_pg(pool)
     await pool.execute(
@@ -43,8 +45,11 @@ async def _seed_active_contact(
 
 
 async def _emit(
-    pool: asyncpg.Pool, *,
-    contact_id: int, event_type: EventType, payload: dict,
+    pool: asyncpg.Pool,
+    *,
+    contact_id: int,
+    event_type: EventType,
+    payload: dict,
     created_by: int,
 ) -> int:
     row = await pool.fetchrow(
@@ -54,7 +59,10 @@ async def _emit(
         VALUES ($1, $2, $3, $4)
         RETURNING id
         """,
-        contact_id, event_type.value, payload, created_by,
+        contact_id,
+        event_type.value,
+        payload,
+        created_by,
     )
     assert row is not None
     return int(row["id"])
@@ -139,8 +147,10 @@ async def test_compute_counts_real_db_mixed_states(
         payload={
             "previous_event_id": period_eid,
             "reason_code": "period_cancelled",
-            "reason_ru": "test", "reason_uz": "test",
-            "original_lang": "ru", "normalized_by_llm": False,
+            "reason_ru": "test",
+            "reason_uz": "test",
+            "original_lang": "ru",
+            "normalized_by_llm": False,
         },
         created_by=tid,
     )

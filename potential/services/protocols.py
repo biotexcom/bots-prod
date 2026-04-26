@@ -44,7 +44,10 @@ class HistoryFetcher(Protocol):
     """
 
     async def fetch_history(
-        self, *, contact_id: int, telegram_id: int,
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
     ) -> HistoryViewData | None: ...
 
 
@@ -58,7 +61,8 @@ class FilterCountsReader(Protocol):
     """
 
     async def compute_counts(
-        self, telegram_id: int,
+        self,
+        telegram_id: int,
     ) -> dict[FilterCategory, int]: ...
 
 

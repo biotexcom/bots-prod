@@ -19,6 +19,8 @@ the sub-period card.
 
 from __future__ import annotations
 
+from typing import Literal
+
 import structlog
 from aiogram import Bot, F, Router, flags
 from aiogram.filters import StateFilter
@@ -37,7 +39,7 @@ from libs.flows.text_input_llm import (
     build_save_context,
     create_text_input_llm_router,
 )
-from potential.errors import FinaleWriteError
+from potential.errors import FinalePreconditionsNotMet, FinaleWriteError
 from potential.features.potential_pipeline.callbacks import (
     FinalSub,
     FinalSubAction,
@@ -139,15 +141,28 @@ def create_finale_not_joined_router() -> Router:
         # the SAVE click doesn't double-write the event. Single-append below
         # has no transactional rollback to worry about.
         await state.clear()
+        narrowed_lang: Literal["ru", "uz"] = (
+            "uz" if ctx.original_lang == "uz" else "ru"
+        )
         try:
             await service.mark_not_joined_program(
                 contact_id=ctx.entity_id,
                 telegram_id=ctx.telegram_id,
                 reason_ru=ctx.reason_ru,
                 reason_uz=ctx.reason_uz,
-                original_lang=ctx.original_lang,
+                original_lang=narrowed_lang,
                 normalized_by_llm=ctx.normalized_by_llm,
             )
+        except FinalePreconditionsNotMet:
+            # Stale-keyboard double-tap: terminal event already written.
+            # Treat as success — no toast needed; just re-render the card so
+            # the trainee sees Mode 5 (NOT_JOINED).
+            logger.info(
+                "contact_not_joined_program_already_finalized",
+                contact_id=ctx.entity_id,
+                telegram_id=ctx.telegram_id,
+            )
+            # Fall through to re-fetch + render below (bypass the early return).
         except FinaleWriteError as e:
             logger.exception(
                 "contact_not_joined_program_save_failed",

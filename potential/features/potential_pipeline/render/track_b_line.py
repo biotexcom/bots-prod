@@ -39,11 +39,7 @@ def _truncate(reason: str) -> str:
 
 
 def _localized_reason(state: AnalysisTrackState) -> str:
-    return (
-        state.closed_reason_uz
-        if _lang_var.get() == "uz"
-        else state.closed_reason_ru
-    )
+    return state.closed_reason_uz if _lang_var.get() == "uz" else state.closed_reason_ru
 
 
 def build_track_b_line(state: AnalysisTrackState) -> str:
@@ -135,9 +131,7 @@ def _build_closed_negative_line(state: AnalysisTrackState) -> str:
         # Mode 3 normally replaces tracks with the rejection banner (compute_card_mode).
         # If we render here it's the safety fallback (e.g. a card_mode test that uses
         # only track state without finalization).
-        date_iso = (
-            _fmt_date(state.closed_at) if state.closed_at is not None else ""
-        )
+        date_iso = _fmt_date(state.closed_at) if state.closed_at is not None else ""
         return AnalysisMainLineTemplates.rejected_by_doctor(
             date_iso=date_iso,
             reason_truncated=reason,
