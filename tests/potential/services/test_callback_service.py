@@ -436,6 +436,40 @@ async def test_interface_error_wrapped_in_callback_queue_write_error(
         )
 
 
+async def test_unique_violation_translated_with_dedup_message(
+    events: AsyncMock,
+    contacts: AsyncMock,
+    frozen_today: date,
+) -> None:
+    """Partial UNIQUE index from migration 003 trips on duplicate write.
+
+    The dedicated `except UniqueViolationError` branch (Phase S7 Task 0)
+    translates to `CallbackQueueWriteError` with a discriminating message
+    so the F-Silent retry handler can tell duplicates apart from real infra.
+    """
+    events.get_for_contact.return_value = [
+        _ev(EventType.ADDED_TO_PIPELINE, payload={"disposition": "wants_program"}),
+    ]
+    failing_conn = _ConnStub(
+        raise_on_fetchrow=asyncpg.UniqueViolationError("dup"),
+    )
+    pool = _make_pool(failing_conn)
+    service = ReturnToQueueService(pool=pool, events=events, contacts=contacts)
+
+    with pytest.raises(CallbackQueueWriteError, match="already returned_to_queue") as exc_info:
+        await service.return_to_queue(
+            contact_id=42,
+            telegram_id=7,
+            reason_code="manager_custom",
+            reason_ru="x",
+            reason_uz="y",
+            original_lang="ru",
+            normalized_by_llm=False,
+            previous_event_id=None,
+        )
+    assert isinstance(exc_info.value.__cause__, asyncpg.UniqueViolationError)
+
+
 # ---- assigned_at reset (via repository contract) ----
 
 

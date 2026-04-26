@@ -118,6 +118,15 @@ class ReturnToQueueService:
                     status=status,
                     available_from=available_from,
                 )
+        except asyncpg.UniqueViolationError as e:
+            logger.info(
+                "contact_returned_to_queue_duplicate_blocked",
+                contact_id=contact_id,
+                telegram_id=telegram_id,
+            )
+            raise CallbackQueueWriteError(
+                f"contact_id={contact_id} already returned_to_queue (dedup)",
+            ) from e
         except (asyncpg.PostgresError, asyncpg.InterfaceError) as e:
             # Outer-boundary translation; rollback already happened inside the
             # transaction context manager.

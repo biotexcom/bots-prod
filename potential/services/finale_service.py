@@ -196,6 +196,15 @@ class FinaleService:
                 },
                 created_by=telegram_id,
             )
+        except asyncpg.UniqueViolationError as e:
+            logger.info(
+                "contact_not_joined_program_duplicate_blocked",
+                contact_id=contact_id,
+                telegram_id=telegram_id,
+            )
+            raise FinaleWriteError(
+                f"contact_id={contact_id} already not_joined_program (dedup)",
+            ) from e
         except (asyncpg.PostgresError, asyncpg.InterfaceError) as e:
             raise FinaleWriteError(
                 f"contact_not_joined_program write failed: {e!s}",
