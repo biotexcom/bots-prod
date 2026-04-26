@@ -182,10 +182,10 @@ class MainCardTemplates:
         )
 
     @staticmethod
-    def popup_history_coming_soon() -> str:
+    def popup_history_empty() -> str:
         return _t(
-            ru="🛠 История — скоро",
-            uz="🛠 Tarix — tez orada",
+            ru="⚠️ История пустая — нет событий для показа",
+            uz="⚠️ Tarix bo'sh — ko'rsatish uchun voqealar yo'q",
         )
 
     # --- Phase S6 Phase 6 finale popups (Ветка A — joined-program branch) ---

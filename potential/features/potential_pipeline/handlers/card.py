@@ -34,8 +34,13 @@ from potential.models.track_state import (
     OtherTrackState,
     PeriodTrackState,
 )
+from libs.config import Settings
 from potential.repositories.redis_potential_session import RedisPotentialSession
-from potential.services.protocols import CardFetcher, ListPageFetcher
+from potential.services.protocols import (
+    CardFetcher,
+    HistoryFetcher,
+    ListPageFetcher,
+)
 
 logger = structlog.get_logger(__name__)
 
@@ -105,6 +110,8 @@ async def handle_pot_card_action(
     trainee_session: RedisTraineeSession,
     list_fetcher: ListPageFetcher,
     card_fetcher: CardFetcher,
+    history_fetcher: HistoryFetcher,
+    settings: Settings,
 ) -> None:
     assert callback.from_user is not None
     assert callback.bot is not None
@@ -381,7 +388,30 @@ async def handle_pot_card_action(
         return
 
     if action == CardAction.HISTORY:
-        callback_answer.text = MainCardTemplates.popup_history_coming_soon()
+        # Lazy import to keep card.py module-import cheap when HISTORY not clicked.
+        from potential.features.potential_pipeline.handlers.history import (
+            handle_pot_history_open,
+        )
+
+        await handle_pot_history_open(
+            callback,
+            callback_answer,
+            trainee_session=trainee_session,
+            history_fetcher=history_fetcher,
+        )
+        return
+
+    if action == CardAction.HISTORY_BACK:
+        from potential.features.potential_pipeline.handlers.history import (
+            handle_pot_history_back,
+        )
+
+        await handle_pot_history_back(
+            callback,
+            trainee_session=trainee_session,
+            card_fetcher=card_fetcher,
+            settings=settings,
+        )
         return
 
     # Disabled card action -> dev popup.
@@ -407,6 +437,8 @@ def create_card_router() -> Router:
         trainee_session: FromDishka[RedisTraineeSession],
         list_fetcher: FromDishka[ListPageFetcher],
         card_fetcher: FromDishka[CardFetcher],
+        history_fetcher: FromDishka[HistoryFetcher],
+        settings: FromDishka[Settings],
     ) -> None:
         await handle_pot_card_action(
             callback,
@@ -417,6 +449,8 @@ def create_card_router() -> Router:
             trainee_session=trainee_session,
             list_fetcher=list_fetcher,
             card_fetcher=card_fetcher,
+            history_fetcher=history_fetcher,
+            settings=settings,
         )
 
     return router

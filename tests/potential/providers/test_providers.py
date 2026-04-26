@@ -19,6 +19,7 @@ from call_bot.repositories.protocols import (
     ContactReturnToQueueWriter,
 )
 from libs.config import Settings
+from libs.repositories.protocols import ManagerListReader
 from potential.providers import get_all_providers
 from potential.repositories.protocols import (
     ContactPotentialReader,
@@ -68,6 +69,10 @@ class _StubInfra(Provider):
     @provide(scope=Scope.REQUEST)
     def contact_archive_writer(self) -> ContactArchiveWriter:
         return AsyncMock(spec=ContactArchiveWriter)
+
+    @provide(scope=Scope.REQUEST)
+    def manager_list_reader(self) -> ManagerListReader:
+        return AsyncMock(spec=ManagerListReader)
 
     @provide(scope=Scope.APP)
     def settings(self) -> Settings:

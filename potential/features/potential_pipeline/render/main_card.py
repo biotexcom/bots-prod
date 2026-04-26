@@ -90,6 +90,25 @@ def _btn(text: str, action: CardAction) -> InlineKeyboardButton:
     )
 
 
+def _history_btn(card: PotentialCardData) -> InlineKeyboardButton:
+    """[📜 История] button — coloured red (style="danger") when history is empty.
+
+    Per `docs/potential/main-card.md` §"Кнопки главной карточки": empty
+    history -> button red; click -> popup_history_empty (handled inline in
+    handle_pot_card_action via real handle_pot_history_open which checks
+    is_history_visible and pops the toast).
+    """
+    from libs.telegram.colored_button import styled_button
+    from potential.services.history_view import is_history_visible
+
+    style = "primary" if is_history_visible(card.events) else "danger"
+    return styled_button(
+        text=MainCardTemplates.btn_history(),
+        callback_data=PotCard(action=CardAction.HISTORY).pack(),
+        style=style,
+    )
+
+
 def _edit_button(
     contact_id: int,
     webapp_url: str,
@@ -121,13 +140,13 @@ def build_main_card_keyboard(
     rows: list[list[InlineKeyboardButton]]
     if card.mode == CardMode.IN_PROGRAM:
         rows = [
-            _row(edit_btn, _btn(MainCardTemplates.btn_history(), CardAction.HISTORY)),
+            _row(edit_btn, _history_btn(card)),
             _row(_btn(MainCardTemplates.btn_back_to_list(), CardAction.BACK_TO_LIST)),
         ]
     elif card.mode == CardMode.REJECTED:
         rows = [
             _row(edit_btn, _btn(MainCardTemplates.btn_archive(), CardAction.ARCHIVE)),
-            _row(_btn(MainCardTemplates.btn_history(), CardAction.HISTORY)),
+            _row(_history_btn(card)),
             _row(_btn(MainCardTemplates.btn_back_to_list(), CardAction.BACK_TO_LIST)),
         ]
     elif card.mode == CardMode.NOT_JOINED:
@@ -139,7 +158,7 @@ def build_main_card_keyboard(
                     CardAction.RETURN_TO_QUEUE,
                 ),
             ),
-            _row(_btn(MainCardTemplates.btn_history(), CardAction.HISTORY)),
+            _row(_history_btn(card)),
             _row(_btn(MainCardTemplates.btn_back_to_list(), CardAction.BACK_TO_LIST)),
         ]
     else:
@@ -154,7 +173,7 @@ def build_main_card_keyboard(
                 _btn(MainCardTemplates.btn_final(), CardAction.FINAL),
             ),
             _row(
-                _btn(MainCardTemplates.btn_history(), CardAction.HISTORY),
+                _history_btn(card),
                 edit_btn,
             ),
             _row(

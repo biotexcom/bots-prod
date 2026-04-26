@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from aiogram.fsm.context import FSMContext
@@ -84,6 +84,8 @@ async def test_return_to_queue_no_fsm_contact_id_warns_and_returns(
         trainee_session=trainee_session,
         list_fetcher=AsyncMock(),
         card_fetcher=AsyncMock(),
+        history_fetcher=AsyncMock(),
+        settings=MagicMock(),
     )
     # No popup, no edit.
     assert ca.text is None
@@ -114,19 +116,26 @@ async def test_archive_action_with_no_fsm_contact_id_warns_and_returns(
         trainee_session=trainee_session,
         list_fetcher=AsyncMock(),
         card_fetcher=AsyncMock(),
+        history_fetcher=AsyncMock(),
+        settings=MagicMock(),
     )
     # No popup, no edit.
     assert ca.text is None
 
 
-async def test_history_action_shows_coming_soon_popup(
+async def test_history_action_with_no_main_msg_id_returns_silently(
     session: RedisPotentialSession,
     trainee_session: RedisTraineeSession,
     fsm: FSMContext,
 ) -> None:
+    """S7: HISTORY now wires the real handler. With no main_msg_id in the
+    trainee session, handle_pot_history_open logs a warning and returns
+    silently (no popup, no edit). Happy path is covered by test_history_handler.
+    """
     fake_bot = AsyncMock()
     ca = AsyncMock()
     ca.text = None
+    history_fetcher = AsyncMock()
     await handle_pot_card_action(
         _mk_cq(CardAction.HISTORY, fake_bot),
         PotCard(action=CardAction.HISTORY),
@@ -136,9 +145,13 @@ async def test_history_action_shows_coming_soon_popup(
         trainee_session=trainee_session,
         list_fetcher=AsyncMock(),
         card_fetcher=AsyncMock(),
+        history_fetcher=history_fetcher,
+        settings=MagicMock(),
     )
-    assert ca.text is not None
-    assert "История" in ca.text or "Tarix" in ca.text
+    # No popup; history_fetcher.fetch_history was NOT called (early return on
+    # missing main_msg_id).
+    assert ca.text is None
+    history_fetcher.fetch_history.assert_not_awaited()
 
 
 @pytest.mark.parametrize(
@@ -182,6 +195,8 @@ async def test_mode_guard_blocks_track_actions_with_popup(
         trainee_session=trainee_session,
         list_fetcher=AsyncMock(),
         card_fetcher=card_fetcher,
+        history_fetcher=AsyncMock(),
+        settings=MagicMock(),
     )
     assert ca.text is not None
     assert marker in ca.text
@@ -229,6 +244,8 @@ async def test_back_to_list_renders_list(
         trainee_session=trainee_session,
         list_fetcher=list_fetcher,
         card_fetcher=AsyncMock(),
+        history_fetcher=AsyncMock(),
+        settings=MagicMock(),
     )
     list_fetcher.fetch_page.assert_awaited_once_with(
         1,
@@ -262,6 +279,8 @@ async def test_back_to_list_no_msg_id_returns_early(
         trainee_session=trainee_session,
         list_fetcher=list_fetcher,
         card_fetcher=AsyncMock(),
+        history_fetcher=AsyncMock(),
+        settings=MagicMock(),
     )
     assert await fsm.get_state() is None
     list_fetcher.fetch_page.assert_not_awaited()
