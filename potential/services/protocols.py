@@ -10,6 +10,7 @@ if TYPE_CHECKING:
 
     from potential.models.card_data import PotentialCardData
     from potential.models.enums import FilterCategory
+    from potential.models.history import HistoryViewData
     from potential.models.list_page import ListPageData
     from potential.models.llm import NormalizedResult
 
@@ -32,6 +33,19 @@ class CardFetcher(Protocol):
         contact_id: int,
         telegram_id: int,
     ) -> PotentialCardData: ...
+
+
+@runtime_checkable
+class HistoryFetcher(Protocol):
+    """Service Protocol — implemented by HistoryService (Phase S7).
+
+    Returns None if the contact was deleted between the click and the fetch
+    (race window via ContactNotFoundError, swallowed by safe_fetch_card).
+    """
+
+    async def fetch_history(
+        self, *, contact_id: int, telegram_id: int,
+    ) -> HistoryViewData | None: ...
 
 
 @runtime_checkable
