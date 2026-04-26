@@ -103,3 +103,14 @@ class ContactPotentialReader(Protocol):
     ) -> dict[FilterCategory, int]: ...
 
     async def count_active(self, telegram_id: int) -> int: ...
+
+
+@runtime_checkable
+class ContactActiveIdsReader(Protocol):
+    """Bulk fetch of active (hot/warm) contact ids for a trainee.
+
+    Phase S7: input for `FilterCountsService.compute_counts` — folds events
+    in-process for every active contact to count per filter category.
+    """
+
+    async def get_active_ids(self, telegram_id: int) -> list[int]: ...

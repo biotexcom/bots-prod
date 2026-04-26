@@ -91,3 +91,21 @@ class ContactPotentialRepository:
         )
         assert row is not None
         return int(row["n"])
+
+    async def get_active_ids(self, telegram_id: int) -> list[int]:
+        """Active (hot/warm) contact ids for the trainee.
+
+        Phase S7: consumed by `FilterCountsService.compute_counts` as the
+        first of two queries (the other is `EventBulkReader.get_batch_for_contacts`).
+        Uses partial index `idx_contacts_pipeline_active`.
+        """
+        rows = await self._pool.fetch(
+            """
+            SELECT id FROM call_bot.contacts
+            WHERE assigned_to = $1
+              AND status IN ('hot', 'warm')
+              AND pipeline_added_at IS NOT NULL
+            """,
+            telegram_id,
+        )
+        return [r["id"] for r in rows]

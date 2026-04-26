@@ -238,6 +238,38 @@ class TestCountActive:
         assert await repo.count_active(66666) == 0
 
 
+class TestGetActiveIds:
+    async def test_returns_empty_for_unknown_trainee(
+        self,
+        test_pool: asyncpg.Pool,
+        cleanup_pg: None,
+    ) -> None:
+        await run_migrations(test_pool)
+        repo = ContactPotentialRepository(test_pool)
+        assert await repo.get_active_ids(77770) == []
+
+    async def test_returns_only_assigned_hot_warm(
+        self,
+        test_pool: asyncpg.Pool,
+        cleanup_pg: None,
+    ) -> None:
+        await run_migrations(test_pool)
+        tid = 77771
+        seeded: list[int] = []
+        for _ in range(2):
+            c = await create_test_contact_pg(test_pool)
+            await _set_hot_and_assigned(test_pool, c.id, tid)
+            seeded.append(c.id)
+        # Different trainee -- excluded.
+        c_other = await create_test_contact_pg(test_pool)
+        await _set_hot_and_assigned(test_pool, c_other.id, 88888)
+
+        repo = ContactPotentialRepository(test_pool)
+        ids = await repo.get_active_ids(tid)
+        assert sorted(ids) == sorted(seeded)
+        assert all(isinstance(i, int) for i in ids)
+
+
 class TestGetFilterCounts:
     async def test_returns_ten_zeros_in_s2(
         self,
