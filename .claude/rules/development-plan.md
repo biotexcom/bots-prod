@@ -1,4 +1,4 @@
-тепекакикак# Development Plan
+# Development Plan
 All content in this file MUST be in English.
 ## 1. Rules
 ### 1.1 Spec files = business logic (MANDATORY)
@@ -65,45 +65,6 @@ Execute each command in the exact numbered order. Wait for the previous command 
 ## 4. Pending phases
 ### call_bot
 Completed phases: see `docs/plans/` + `PROGRESS.md` + `git log --oneline`.
-#### Phase S5c: Replace reply-keyboard tabs with inline-tabs on anchor message + /start batch-delete — DONE (2026-04-24)
-**Context:** Phase S5b shipped `ReplyKeyboardMarkup` with two labels (`📞 Обзвон` / `💎 Потенциальные`) that the trainee taps to switch tabs. Dev-server test revealed it can't work in production: a tap sends a regular text message that is intercepted by `ContentFilterMiddleware` on the first sub-router (trainee `batch_router` / potential `list_router`) BEFORE aiogram reaches `tab_switch_to_*` handlers. Reordering doesn't help — the middleware applies globally to messages. Also: every tap creates a new trainee DM message ("phantom echo"), which is noise. Solution — drop reply-keyboard entirely; put **inline tab buttons on a persistent anchor message**.
-**Target UX:**
-- One persistent anchor message above the main message. On it — a single row of two inline buttons: `📞 Обзвон` and `💎 Потенциальные`.
-- Active tab — green (`style="success"`, Bot API 9.4+). Inactive — blue (`style="primary"`). No checkmarks in text.
-- Tap inactive → edit anchor row (swap colors) + edit main message to new tab content. Zero new messages in chat.
-- Tap already-active → toast popup `"Эта вкладка уже активна"` / `"Bu tab allaqachon faol"` via `callback.answer(show_alert=False)`. No edits.
-- `/start` does NOT accumulate chat history anymore. It batch-deletes every bot message sent since the last `/start` (anchor + main + any sub-card edits + onboarding leftovers) via `bot.delete_messages(chat_id, [...])` (Bot API 6.7+, max 100 per call), then re-installs fresh anchor + main.
-**Scope — delete:**
-- `libs/templates/main_keyboard.py::main_reply_keyboard` / `opposite_tab_label` and all `ReplyKeyboardMarkup` imports.
-- `call_bot/features/trainee/handlers/tab_switch_to_obzvon.py` (text handler).
-- `potential/features/potential_pipeline/handlers/tab_switch_to_potential.py` (text handler).
-- `RedisTraineeSession.{save,get}_keyboard_anchor_msg_id` (replaced by `anchor_msg_id`).
-**Scope — add / change:**
-- `libs/templates/main_keyboard.py` — keep constants `OBZVON_LABELS` / `POTENTIAL_LABELS` / `ALL_TAB_LABELS` / `ActiveTab`. Add `build_tab_row(active_tab) -> list[InlineKeyboardButton]` (two colored buttons, `callback_data=TabSwitch(to=...).pack()`) and `tab_already_active_popup() -> str` (bilingual).
-- `call_bot/features/trainee/callbacks.py` — add `TabSwitch(CallbackData, prefix="tab")` with `to: Literal["obzvon","potential"]`.
-- `call_bot/services/main_message_service.py` — replace anchor `"☰"` with inline-tab anchor. Add `update_anchor_tab(tid, active_tab)` (uses `editMessageReplyMarkup`). `install_initial_keyboard` → `install_main` (sends anchor + main, saves both ids).
-- `RedisTraineeSession` — rename `keyboard_anchor_msg_id` → `anchor_msg_id`. Add `cleanup_msg_ids: list[int]` ({track, get, clear}) for /start batch-delete. Add one-shot `drain_legacy_keyboard_anchor` to migrate existing users.
-- One new handler `tab_switch_callback.py` in trainee router (handles both `to=obzvon` and `to=potential` via `TabSwitch.filter()`). Coordinator service `TabRenderCoordinator` keeps DI ≤5: fetches list/card via existing `CardDataFetcher` / `ListPageFetcher`, calls `MainMessageService.render_main` + `update_anchor_tab`. Potential router no longer needs its own tab-switch handler.
-- `/start` in `call_bot/features/trainee/handlers/start.py` — before sending fresh anchor/main, read `cleanup_msg_ids` from Redis, `bot.delete_messages` in chunks of 100 (suppress `TelegramBadRequest`/`TelegramNotFound`/`TelegramForbiddenError`), clear the list. Track every subsequent bot-sent message id into `cleanup_msg_ids` (MainMessageService + sub-card renders).
-**Tests:**
-- `libs/templates/main_keyboard.py` property tests (colors, labels, callback_data round-trip, popup bilingual via `_lang_var`).
-- `MainMessageService.update_anchor_tab` — asserts `editMessageReplyMarkup` called, text untouched.
-- `TabRenderCoordinator` — active-tap returns popup text (no edits); inactive-tap edits both anchor + main; `ContactNotFoundError` from card fetch renders list fallback.
-- `RedisTraineeSession` — `cleanup_msg_ids` track/get/clear round-trip (fakeredis); `drain_legacy_keyboard_anchor` returns + deletes key once.
-- `/start` handler — batch-delete path when `cleanup_msg_ids` present; silent pass when empty; `TelegramBadRequest("message can't be deleted")` suppressed.
-- Scenario test: two `/start` in a row → first leaves 2 msgs, second deletes them first and installs fresh pair.
-**Validation:**
-- `git grep "main_reply_keyboard\|opposite_tab_label\|keyboard_anchor_msg_id\|tab_switch_to_obzvon\|tab_switch_to_potential"` → zero hits.
-- Live dev test: tap inactive tab → only edits, no new messages; tap active → toast appears; `/start` after 5 taps → chat shrinks to exactly 2 messages (anchor + main).
-**Update specs and rules (MANDATORY):**
-- `.claude/rules/handlers.md` §28–31 — rewrite around inline tabs; drop `tab_switch_to_*` sections; document `cleanup_msg_ids` + batch-delete in /start.
-- `.claude/rules/middleware.md` §18 — drop the "tab-switch sub-routers must register BEFORE content-filter" note (no longer relevant — callback-based).
-- `.claude/rules/templates.md` §11 — replace reply-keyboard note with inline-tab note (colored buttons + popup via `_t`).
-- `.claude/rules/project-structure.md` — remove `tab_switch_to_{obzvon,potential}.py`, add `tab_switch_callback.py` + `TabRenderCoordinator`.
-- `CLAUDE.md` "Potential pipeline package" — replace "persistent `ReplyKeyboardMarkup`" wording with "persistent inline-tab anchor message".
-- `docs/potential/architecture.md` §0 — update UX description.
-- `development-plan.md` §4 — mark S5c DONE (this section).
-**Post-work (MANDATORY):** `/lint` → `/test-quality` → `/audit` → `/pr-review-toolkit:review-pr` (6 subagents) → `/commit` → `/progress`.
 #### Phase 83: Add new SIP cause codes + retry card for FAIL/31, FAIL/41 + auto-trash for FAIL/65
 **Context:** current code treats `(FAIL, 41)` as "💔 Звонок оборвался" in `_NO_CALL_COMBOS` — no retry button. In reality the Uzbek carrier's auto-response is "номер временно не может быть вызван" (temporary, may come back). Manager Sevinch (telegram_id=8494534813) repeatedly hit this on phone +998771032392 and asked for a retry. Code needs alignment with actual carrier semantics.
 1. **Add new SIP cause codes to `_KNOWN_COMBOS`** in `call_bot/api/routes/call_end.py` — add `("FAIL", 31)` (`normal_unspecified`) and `("FAIL", 65)` (`reject_unimplemented`) seen in production. Currently trigger `unknown_call_combo` error log. Add to known combos to stop error spam.
@@ -130,58 +91,6 @@ New pipeline package `potential/` alongside `call_bot/`. Full architecture: `doc
 
 **Bilingual UI rule (MANDATORY — all potential phases S1b-S7):** every UI-text the trainee sees — topic titles, message bodies, button labels, placeholders, popups, hints, auto-criteria suggestions — MUST go through `libs.i18n._t(ru, uz)`. The language is picked from `_lang_var` ContextVar (set by `LangMiddleware` from `event.from_user.language_code`, default `ru`). Hardcoded Russian strings in `potential/` are forbidden except: persisted values (event_type, reason_code, FilterCategory — stability rule PM-1), log event names (snake_case), exception messages, code comments/docstrings. Existing enum values (City, BloodType) use the `_city_display()`/`_blood_type_display()` helpers in `libs/i18n.py`. Every templates file MUST have at least one test that asserts the UZ branch via `_lang_var.set("uz")`. See `docs/potential/architecture.md §0` for full details.
 
-
-#### Phase S6: Track C + finals (programme / not joined / archive / queue) + S5c-discovered fixes — DONE (2026-04-25)
-**Detailed implementation plan:** `docs/plans/2026-04-24-phase-s6.md` (reviewed by 18 skill subagents 2026-04-24, executed by parallel subagents 2026-04-25).
-**Scope summary:** All finalization paths. `[💭 Другое]` track (exclusivity vs A/B). `[🏁 Финал]` with preconditions. Archive with auto-criteria + doctor-reject reuse. Return to queue with history-last suggestion. **Plus 3 S5c-discovered blocker fixes (0a calendar, 0b FSM contact_id, 0c back-to-list) MUST land first.**
-**Bilingual UI (MANDATORY):** mode banners (Режим 2/4/5), exclusivity popups, finale precondition popup, archive auto-criteria labels, callback history suggestions, confirmation cards — all via `_t(ru, uz)`. Both `PreconfirmTextInputFlow` instances localize labels AND inner prompts.
-
-**Pre-flight (MUST resolve before Phase 8 implementation):** audit `call_bot.move_to_trash` RPC body — does it DELETE the `contacts` row? If yes, `candidate_events.contact_id ON DELETE CASCADE` will wipe history on archive. Pick option (a) FK SET NULL + `contact_id_snapshot`, or (b) keep contact row with `status='archived'` (RPC copies phones only). Decision lands in detailed plan §Phase 0 BEFORE coding starts.
-
-**Phase outline (12 numbered steps + 4 cross-cut concerns):**
-- **0a/0b/0c — S5c blockers:** `_NoExtrasCalendar` subclass; encode `contact_id` in `PeriodSub`/`TrackBSub`/`TrackCSub`/`FinalSub`/archive/callback CallbackData; add `[◀ К списку]` to NORMAL + OTHER_ACTIVE main card.
-- **1 — `compute_track_c`:** full pure fold matching `compute_track_a` shape; `OtherTrackState` extended; `ReasonCode.{DONE, OTHER_CANCELLED}` added (PM-1).
-- **2 — `OtherService` + popups:** REQUEST-scope service with narrow Protocols; exclusivity popups for Other ↔ A/B in `card.py`.
-- **3 — Track C entry (compound 2-stage flow):** text → LLM → calendar; stage-2 re-fetches card + mode-stale guard + FSM-data validation.
-- **4 — Track C sub-card buttons:** Готово / Перенести / Отменить / Назад via `TrackCSub` (prefix `trkc`).
-- **5 — `compute_finale_preconditions`:** returns `FinalePreconditions` frozen dataclass; `met=False` if any finalization event present (defends cross-trainee race); field added to `PotentialCardData`.
-- **6 — `[✅ Попала в программу]`:** `FinaleService.mark_joined_program` with single `conn.transaction()` using new `_on_conn` repo methods; partial UNIQUE index on `candidate_events (contact_id) WHERE event_type='contact_joined_program'` for DB-level dedup.
-- **7 — `[🏁❌ Не попала в программу]`:** `TextInputWithLLMFlow` → `mark_not_joined_program`; `contacts.status` unchanged.
-- **8 — `[🗑 В архив]`:** auto-criteria via `_ARCHIVE_RULES` table; doctor-reject reuse copies SOURCE event's `reason_ru`/`reason_uz` separately (NOT duplicated `final.reason`); transaction wraps event + UPDATE + `move_to_trash`.
-- **9 — `[↩️ В обзвон]`:** history-last suggestion via `reversed(events)` early-exit; status from LAST `added_to_pipeline` (NOT first); `available_from` only on `contacts` (not in event payload); cross-trainee batch cleanup (`remove_contact_from_all_batches`).
-- **10 — Rendering Mode 2/4/5 + `hide_if_empty`:** message edit moves to handler-side coordinator (Redis repo only does `count_active`); sequentialized after finalization render (NOT fire-and-forget); swallow `message is not modified` at DEBUG.
-- **11 — Tests (5-layer cake):** unit + repository integration + handler integration (MockHolder + MockTelegramBot) + scenarios + regressions. Hypothesis composites in `tests/strategies.py`. Bilingual snapshots per template. Log-assertion via `capture_logs`.
-- **12 — Spec + rule updates (MANDATORY per §1.1):** `docs/potential/{other,final,archive,callback,main-card,db-schema,architecture}.md`; `.claude/rules/{handlers,dependency-injection,project-structure,dev-setup,testing,error-handling,logging,database}.md`; `CLAUDE.md`; `pyproject.toml` (`aiogram >= 3.25.0`, `aiogram_calendar==<exact>`).
-
-**Cross-cut concerns codified in detailed plan §Phase 0:**
-- New error taxonomy: `FinalePreconditionsNotMet (UserError)`, `FinalizationError (InfraError)` + 3 subtypes, `InvalidStateTransitionError`.
-- New `_on_conn` repo methods: `CandidateEventsRepository.append_on_conn`, `ContactRepository.{mark_in_program,mark_archived,return_to_queue_fields,move_to_trash}_on_conn`.
-- New migrations: `db/migrations/call_bot/004_contacts_status_check.sql` (CHECK on status), `db/migrations/potential/002_unique_joined_program.sql` (partial unique).
-- Logging contract: 17 named structured-log events with PII-free fields.
-- Anti-patterns expanded list (no `state.clear()` in CANCEL, no `events[::-1]`, no `dict()` in payloads, no PII in logs, no `except asyncpg.PostgresError` in service body).
-- Test factories: `make_candidate_event`, `st_candidate_event`, `st_track_c_event_chain` with Hypothesis CI profile (200 examples).
-
-#### Phase S7: History + filters + polish — DONE (2026-04-26)
-**Plan:** `docs/plans/2026-04-26-phase-s7.md`. **Context:** Final UX polish. `[📜 История]` sub-card with chronological event log + session separators (different trainees). 10 filter categories with live counts + menu UI. Pagination refinement. Any remaining edge cases.
-**Bilingual UI (MANDATORY):** session-separator text, event-type emoji+label mapping, 10 filter category names, "Сбросить"/"Назад", filter counts header (`Потенциальные (5/47 • Фильтр: ⏳ Ждут месячные)`), plural forms via `_plural_ru` / `_plural_uz` — all via `_t(ru, uz)`. Final completion check (see architecture §0) MUST pass: zero hardcoded Russian UI strings outside templates/constants.
-1. **History sub-card** (`render/history_view.py`) — read all events for contact, render chronologically with emoji per event type. Use `reason_ru` or `reason_uz` based on `_lang_var.get()`. Add session separators: `━━━ Работа trainee {name} ({period}) ━━━` based on `added_to_pipeline` → `contact_returned_to_queue` chain. Current session marked `← ты`.
-2. **Empty-history handling** — disabled `[📜 История]` button with popup when no events besides `added_to_pipeline`.
-3. **`get_filter_counts` real implementation** — single SQL with `COUNT(*) FILTER (WHERE ...)` for 10 categories. No caching — fresh on every click per `potential-list-ui.md`.
-4. **Filter category predicates** — 10 functions mapping `FilterCategory` to SQL `WHERE` fragment (joined with events or on contacts). Example: `OVERDUE` = any active track with past date.
-5. **Filter menu UI** — `render/filter_view.py`, 10 buttons + `[🗑 Сбросить]` + `[◀ Назад]`. Active category `style="success"`, count=0 categories `style="danger"` (disabled).
-6. **Header update** — `📋 Потенциальные (5/47 • Фильтр: ⏳ Ждут месячные)` when filter active.
-7. **`return_to` state** — when opening card: store current `page` + `filter` in FSM data; `[◀ К списку]` restores exact page+filter.
-8. **`PotFilter` callback handlers** — select category, reset, back.
-9. **Polish edge cases** — name truncation in list (first + last only), phone icons (⭐📱💬), BMI zones, hint plural forms ("1 день / 2 дня / 5 дней"), translation cache-miss behavior (fallback show original text with warning emoji).
-10. **Tests** — scenario "history chronology with 2 trainee sessions", "filter → counts correct", "filter → empty result", "polish: long name truncation", "BMI zones", "plural forms via `_plural_ru`".
-11. **Update specs and rules (MANDATORY)**
-   - **docs/potential/history.md**: verify chronology rendering + session separators + visibility rules.
-   - **docs/potential/potential-list-ui.md**: verify filter menu + counts + header + all 10 categories.
-   - **docs/potential/main-card.md**: verify top block polish (BMI, phone icons, truncation).
-   - **docs/potential/architecture.md**: mark S7 DONE in §17. Celebrate completion.
-   - **.claude/rules/project-structure.md**: add history + filter handlers/templates.
-   - **.claude/rules/testing.md**: add potential scenario tests + property tests for `compute_*`.
-   - **CLAUDE.md**: update potential section to note all 7 phases shipped.
 
 #### Phase S8: E2E QA automation via mock_server (LAST phase)
 **Context:** After S7 ships all features, lock them in with end-to-end automated tests that drive the full trainee surface through `MockTelegramBot` (`tests/mock_server/`). Goal — replace ~80% of manual click-testing with `pytest`-runnable scenarios so future regressions surface instantly. Addresses the gap discovered during S5c testing: project has `mock_server` infrastructure (FakeTelegramServer + ChatState + tracker + client) but only 6 handler-tests use it; potential `scenarios/` package goes through services directly, not via Telegram updates.
