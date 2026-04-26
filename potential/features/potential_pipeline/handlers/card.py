@@ -17,7 +17,7 @@ from potential.common.popup import popup_if
 from potential.features.potential_pipeline.callbacks import (
     CardAction,
     PotCard,
-    PotFilter,
+    PotFilterPick,
 )
 from potential.features.potential_pipeline.handlers._safe_fetch import safe_fetch_card
 from potential.features.potential_pipeline.render.list_view import (
@@ -395,7 +395,7 @@ async def handle_pot_card_action(
 
 async def handle_pot_filter_stub(
     callback: CallbackQuery,
-    callback_data: PotFilter,
+    callback_data: PotFilterPick,
     callback_answer: CallbackAnswer,
 ) -> None:
     # S2 stub: any PotFilter click pops dev popup. S7 wires real menu.
@@ -429,11 +429,11 @@ def create_card_router() -> Router:
             card_fetcher=card_fetcher,
         )
 
-    @router.callback_query(PotFilter.filter())
+    @router.callback_query(PotFilterPick.filter())
     @flags.callback_answer(pre=False)
     async def on_filter_stub(
         callback: CallbackQuery,
-        callback_data: PotFilter,
+        callback_data: PotFilterPick,
         callback_answer: CallbackAnswer,
     ) -> None:
         await handle_pot_filter_stub(callback, callback_data, callback_answer)

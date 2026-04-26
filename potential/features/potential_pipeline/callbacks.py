@@ -6,7 +6,7 @@ from enum import StrEnum
 
 from aiogram.filters.callback_data import CallbackData
 
-from potential.models.enums import FilterCategory
+from potential.models.enums import FilterCategory, PotFilterAction
 
 __all__ = [
     "CardAction",
@@ -17,7 +17,8 @@ __all__ = [
     "PeriodSub",
     "PeriodSubAction",
     "PotCard",
-    "PotFilter",
+    "PotFilterMeta",
+    "PotFilterPick",
     "PotFlow",
     "PotListOpen",
     "PotListPage",
@@ -36,8 +37,24 @@ class PotListOpen(CallbackData, prefix="lo"):
     contact_id: int
 
 
-class PotFilter(CallbackData, prefix="flt"):
+class PotFilterPick(CallbackData, prefix="flt"):
+    """Tap on a category button inside the filter menu.
+
+    Worst-case packed length: `flt:waiting_period` = 18 bytes (well under 64).
+    """
+
     category: FilterCategory
+
+
+class PotFilterMeta(CallbackData, prefix="flm"):
+    """Meta actions on the filter menu — open / reset / back-to-list (S7).
+
+    Disjoint prefix from `PotCard` (prefix `c`) so the filter-menu sibling
+    router catches it without `card_router` interception. Worst-case packed
+    length: `flm:back_to_list` = 16 bytes.
+    """
+
+    action: PotFilterAction
 
 
 class CardAction(StrEnum):

@@ -60,6 +60,18 @@ class FilterCategory(StrEnum):
     NOT_JOINED = "not_joined"
 
 
+class PotFilterAction(StrEnum):
+    """Filter-menu meta actions (Phase S7).
+
+    Values persisted only in callback_data — safe to rename. Worst-case
+    packed length: `flm:back_to_list` = 16 bytes; well under 64-byte cap.
+    """
+
+    OPEN = "open"  # [🎯 Фильтр] on list footer — opens the menu
+    RESET = "reset"  # [🗑 Сбросить] inside menu — clears active filter
+    BACK_TO_LIST = "back_to_list"  # [◀ Назад] inside menu — re-renders list
+
+
 class FinalStatus(StrEnum):
     JOINED = "joined"
     ARCHIVED = "archived"

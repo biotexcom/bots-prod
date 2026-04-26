@@ -11,11 +11,11 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from libs.telegram.edit_message import edit_message
 from potential.common.constants import PAGE_SIZE
 from potential.features.potential_pipeline.callbacks import (
-    FilterCategory,
-    PotFilter,
+    PotFilterMeta,
     PotListOpen,
     PotListPage,
 )
+from potential.models.enums import PotFilterAction
 from potential.features.potential_pipeline.render.formatting import (
     format_candidate_state_lines,
 )
@@ -90,12 +90,13 @@ def build_list_keyboard(data: ListPageData) -> InlineKeyboardMarkup:
                 ),
             ]
         )
-    # Filter button. S2 stub: fires dev-popup via on_filter_stub handler.
+    # Filter button — opens the menu. Disjoint `flm:open` prefix → caught
+    # by the filter-menu sibling router (NOT card_router).
     rows.append(
         [
             InlineKeyboardButton(
                 text=ListTemplates.btn_filter(),
-                callback_data=PotFilter(category=FilterCategory.WAITING_PERIOD).pack(),
+                callback_data=PotFilterMeta(action=PotFilterAction.OPEN).pack(),
             ),
         ]
     )
