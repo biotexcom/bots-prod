@@ -31,9 +31,11 @@ async def test_regression_text_not_blocked_in_waiting_input(  # type: ignore[no-
     """Pre-seed FSM in VerdictTreatmentSG.waiting_input → send text →
     assert no `use_menu_buttons` block fired."""
     del seeded_trainee
-    from potential.features.potential_pipeline.handlers.track_b.verdict_treatment_flow import (
-        VerdictTreatmentSG,
+    from potential.features.potential_pipeline.handlers.track_b import (
+        verdict_treatment_flow,
     )
+
+    VerdictTreatmentSG = verdict_treatment_flow.VerdictTreatmentSG
     from tests.mock_server.helpers import seed_fsm_state
 
     await seed_fsm_state(

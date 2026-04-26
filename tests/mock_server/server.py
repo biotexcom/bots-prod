@@ -250,11 +250,10 @@ class FakeTelegramServer:
             ) is not None:
                 return make_error_response(err.description, error_code=err.error_code)
 
-        if method in markup_methods:
-            if (
-                err := validate_callback_data_size(data.get("reply_markup"))
-            ) is not None:
-                return make_error_response(err.description, error_code=err.error_code)
+        if method in markup_methods and (
+            err := validate_callback_data_size(data.get("reply_markup"))
+        ) is not None:
+            return make_error_response(err.description, error_code=err.error_code)
 
         return None
 

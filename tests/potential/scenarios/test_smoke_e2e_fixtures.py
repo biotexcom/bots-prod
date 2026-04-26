@@ -16,8 +16,10 @@ pytestmark = [
 ]
 
 
-async def test_e2e_bot_fixture_boots_and_handles_unknown_callback(e2e_bot, seeded_trainee) -> None:  # type: ignore[no-untyped-def]
-    """Smoke: fixture should accept a click without raising even with no handler match."""
+async def test_e2e_bot_boots_and_handles_unknown_callback(  # type: ignore[no-untyped-def]
+    e2e_bot, seeded_trainee
+) -> None:
+    """Smoke: fixture should accept /start without raising."""
     del seeded_trainee
     # No assertion on output — the only point is "did not raise".
     # MockTelegramBot.click_button needs a prior bot message to anchor on,

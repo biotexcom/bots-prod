@@ -25,6 +25,7 @@ from unittest.mock import AsyncMock
 
 import asyncpg
 import httpx
+import pytest
 import pytest_asyncio
 from aiogram import Bot
 from aiogram.fsm.storage.base import BaseStorage, DefaultKeyBuilder
@@ -64,7 +65,10 @@ _OVERRIDDEN_PROVIDER_CLASSES = frozenset(
 
 def _filter_providers(providers: list[Provider]) -> list[Provider]:
     """Drop providers we override in the test container."""
-    return [p for p in providers if type(p).__name__ not in _OVERRIDDEN_PROVIDER_CLASSES]
+    return [
+        p for p in providers
+        if type(p).__name__ not in _OVERRIDDEN_PROVIDER_CLASSES
+    ]
 
 
 class _S8TestProvider(Provider):
@@ -231,17 +235,16 @@ async def seeded_trainee(test_pool: asyncpg.Pool, cleanup_pg: None):  # type: ig
 
 
 @pytest_asyncio.fixture(loop_scope="session")
-async def seeded_contacts_factory(test_pool: asyncpg.Pool):  # type: ignore[no-untyped-def]
-    """Factory: `await seeded_contacts_factory(count=N, **overrides) -> list[Contact]`."""
+async def seeded_contacts_factory(  # type: ignore[no-untyped-def]
+    test_pool: asyncpg.Pool,
+):
+    """Factory: `await seeded_contacts_factory(count=N, **overrides)`."""
     async def _make(count: int = 1, **overrides: Any) -> list[Any]:
         return [
             await create_test_contact_pg(test_pool, **overrides) for _ in range(count)
         ]
 
     return _make
-
-
-import pytest
 
 
 @pytest.fixture

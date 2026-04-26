@@ -134,7 +134,9 @@ async def test_e2e_filter_menu_open(  # type: ignore[no-untyped-def]
     rm = last.reply_markup or {}
     rows = rm.get("inline_keyboard") or []
     btn_count = sum(len(r) for r in rows)
-    assert btn_count >= 10, f"expected at least 10 buttons in filter menu, got {btn_count}"
+    assert btn_count >= 10, (
+        f"expected at least 10 buttons in filter menu, got {btn_count}"
+    )
 
 
 # =============================================================================

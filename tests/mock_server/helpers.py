@@ -172,7 +172,7 @@ def assert_last_edit_parse_mode(
 
 
 def assert_callback_answered_with_text(mock_bot: Any, expected_text: str) -> None:
-    """Assert the most recent answerCallbackQuery had text containing `expected_text`."""
+    """Assert most recent answerCallbackQuery had text containing `expected_text`."""
     answers = mock_bot._server.tracker.get_answer_callback_query_requests()
     assert answers, "no callback queries were answered"
     actual = answers[-1].data.get("text", "") or ""

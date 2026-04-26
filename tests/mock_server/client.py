@@ -15,6 +15,10 @@ from aiohttp.test_utils import TestServer
 
 from call_bot.features.trainee.render_batch import drain_pending_batch_renders
 from call_bot.features.trainee.render_card import drain_pending_renders
+from tests.mock_server.chat_state import ChatState, ForumTopic, StoredMessage
+from tests.mock_server.server import FakeTelegramServer
+from tests.mock_server.tracker import TrackedRequest
+from tests.mock_server.updates import UpdateBuilder
 
 
 async def _drain_all_renders() -> None:
@@ -82,10 +86,7 @@ async def _drain_all_renders() -> None:
     await drain_pending_sub_finale_renders()
     await drain_pending_archive_confirm_renders()
     await drain_pending_callback_confirm_renders()
-from tests.mock_server.chat_state import ChatState, ForumTopic, StoredMessage
-from tests.mock_server.server import FakeTelegramServer
-from tests.mock_server.tracker import TrackedRequest
-from tests.mock_server.updates import UpdateBuilder
+
 
 logger = logging.getLogger("mock_server.client")
 

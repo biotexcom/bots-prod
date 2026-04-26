@@ -25,12 +25,13 @@ pytestmark = [
 async def test_e2e_start_with_seeded_contacts_renders_batch_list(  # type: ignore[no-untyped-def]
     e2e_bot, seeded_trainee, seeded_contacts_factory, test_pool: asyncpg.Pool
 ) -> None:
-    # Arrange: seed 2 contacts with 'new' status (per Contact defaults), assigned to trainee
+    # Arrange: seed 2 contacts assigned to trainee with status='new'
     del seeded_trainee
     contacts = await seeded_contacts_factory(count=2, name="Иванова Анна")
     for c in contacts:
         await test_pool.execute(
-            "UPDATE call_bot.contacts SET assigned_to = $1, status = 'new' WHERE id = $2",
+            "UPDATE call_bot.contacts SET assigned_to = $1, status = 'new' "
+            "WHERE id = $2",
             70_007,
             c.id,
         )

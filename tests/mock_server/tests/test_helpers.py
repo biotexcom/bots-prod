@@ -29,7 +29,9 @@ def _msg(*buttons: dict[str, Any]) -> dict[str, Any]:
     return {"reply_markup": {"inline_keyboard": [list(buttons)]}}
 
 
-def _btn(text: str, *, callback_data: str = "x", style: str | None = None) -> dict[str, Any]:
+def _btn(
+    text: str, *, callback_data: str = "x", style: str | None = None
+) -> dict[str, Any]:
     btn: dict[str, Any] = {"text": text, "callback_data": callback_data}
     if style is not None:
         btn["style"] = style

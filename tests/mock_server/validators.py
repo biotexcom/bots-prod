@@ -43,7 +43,9 @@ _ALLOWED_TAGS: Final[frozenset[str]] = frozenset(
         "blockquote",
     }
 )
-_KNOWN_ENTITIES: Final[frozenset[str]] = frozenset({"lt", "gt", "amp", "quot"})
+_KNOWN_ENTITIES: Final[frozenset[str]] = frozenset(
+    {"lt", "gt", "amp", "quot"}
+)
 _NUMERIC_CHARREF = re.compile(r"^x?[0-9a-fA-F]+$")
 
 
@@ -53,8 +55,10 @@ class ValidationError:
     description: str
 
 
-def validate_callback_data_size(reply_markup: dict[str, Any] | None) -> ValidationError | None:
-    """Reject any inline-keyboard button whose `callback_data` exceeds 64 UTF-8 bytes."""
+def validate_callback_data_size(
+    reply_markup: dict[str, Any] | None,
+) -> ValidationError | None:
+    """Reject any inline-keyboard button whose callback_data > 64 UTF-8 bytes."""
     if reply_markup is None:
         return None
     rows = reply_markup.get("inline_keyboard")
