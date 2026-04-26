@@ -87,17 +87,6 @@ def test_popup_ab_active_blocks_other_ru_uz() -> None:
     assert "faol harakatlarni" in MainCardTemplates.popup_ab_active_blocks_other()
 
 
-def test_popup_archive_stub_ru_uz() -> None:
-    """popup_archive_coming_soon retained for any remaining dev-popup paths.
-    popup_history_coming_soon was removed in S7 (replaced by popup_history_empty
-    + real history sub-card).
-    """
-    _lang_var.set("ru")
-    assert "Архив" in MainCardTemplates.popup_archive_coming_soon()
-    _lang_var.set("uz")
-    assert "Arxiv" in MainCardTemplates.popup_archive_coming_soon()
-
-
 def test_popup_history_empty_ru_uz() -> None:
     """S7 replacement for popup_history_coming_soon — shown when card has no
     events besides added_to_pipeline."""

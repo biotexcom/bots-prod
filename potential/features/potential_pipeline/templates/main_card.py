@@ -175,13 +175,6 @@ class MainCardTemplates:
         )
 
     @staticmethod
-    def popup_archive_coming_soon() -> str:
-        return _t(
-            ru="🛠 Архив — скоро",
-            uz="🛠 Arxiv — tez orada",
-        )
-
-    @staticmethod
     def popup_history_empty() -> str:
         return _t(
             ru="⚠️ История пустая — нет событий для показа",
