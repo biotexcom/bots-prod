@@ -14,6 +14,9 @@ from potential.features.potential_pipeline.handlers.callback.return_flow import 
     create_callback_flow_router,
 )
 from potential.features.potential_pipeline.handlers.card import create_card_router
+from potential.features.potential_pipeline.handlers.filter_menu import (
+    create_filter_menu_router,
+)
 from potential.features.potential_pipeline.handlers.finale.dispatcher import (
     create_finale_back_router,
 )
@@ -147,6 +150,7 @@ def register_all(parent: Router) -> None:
     """
     parent.include_router(create_list_router())
     parent.include_router(create_card_router())
+    parent.include_router(create_filter_menu_router())
 
     # S4 Track A: 3 DatePicker routers + 1 sub-card buttons — callback-only.
     parent.include_router(create_period_sub_card_router())

@@ -42,7 +42,7 @@ def test_prefix_inventory_matches_handlers_md() -> None:
     Catches drift if someone removes a class without updating handlers.md.
     Maps to the prefixes referenced by the handlers.md PM-S5c-6 inventory.
     """
-    documented = {"lp", "lo", "flt", "c", "f", "psub", "trkb"}
+    documented = {"lp", "lo", "flt", "flm", "c", "f", "psub", "trkb"}
     actual = {cls.__prefix__ for cls in _iter_callback_data_classes()}
     missing = documented - actual
     assert not missing, f"prefixes documented in handlers.md but missing: {missing}"

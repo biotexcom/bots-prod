@@ -7,11 +7,13 @@ from potential.features.potential_pipeline.callbacks import (
     FilterCategory,
     FlowStep,
     PotCard,
-    PotFilter,
+    PotFilterMeta,
+    PotFilterPick,
     PotFlow,
     PotListOpen,
     PotListPage,
 )
+from potential.models.enums import PotFilterAction
 
 
 @pytest.mark.parametrize(
@@ -19,7 +21,8 @@ from potential.features.potential_pipeline.callbacks import (
     [
         (PotListPage(page=999), "max pagination page"),
         (PotListOpen(contact_id=9_999_999_999_999_999), "worst-case contact id"),
-        (PotFilter(category=FilterCategory.WAITING_PERIOD), "longest filter category"),
+        (PotFilterPick(category=FilterCategory.WAITING_PERIOD), "longest filter category"),
+        (PotFilterMeta(action=PotFilterAction.BACK_TO_LIST), "longest filter meta"),
         (PotCard(action=CardAction.RETURN_TO_QUEUE), "longest card action"),
         (PotFlow(step=FlowStep.SAVE_MANUAL), "longest flow step"),
     ],
@@ -49,7 +52,13 @@ def test_pot_list_open_round_trip() -> None:
     assert unpacked.contact_id == 42
 
 
-def test_pot_filter_round_trip() -> None:
-    packed = PotFilter(category=FilterCategory.TODAY).pack()
-    unpacked = PotFilter.unpack(packed)
+def test_pot_filter_pick_round_trip() -> None:
+    packed = PotFilterPick(category=FilterCategory.TODAY).pack()
+    unpacked = PotFilterPick.unpack(packed)
     assert unpacked.category == FilterCategory.TODAY
+
+
+def test_pot_filter_meta_round_trip() -> None:
+    packed = PotFilterMeta(action=PotFilterAction.OPEN).pack()
+    unpacked = PotFilterMeta.unpack(packed)
+    assert unpacked.action == PotFilterAction.OPEN

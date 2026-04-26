@@ -14,13 +14,10 @@ from fakeredis.aioredis import FakeRedis
 from call_bot.repositories.redis_session import RedisTraineeSession
 from potential.features.potential_pipeline.callbacks import (
     CardAction,
-    FilterCategory,
     PotCard,
-    PotFilter,
 )
 from potential.features.potential_pipeline.handlers.card import (
     handle_pot_card_action,
-    handle_pot_filter_stub,
 )
 from potential.features.potential_pipeline.render.list_view import (
     drain_pending_list_renders,
@@ -270,19 +267,6 @@ async def test_back_to_list_no_msg_id_returns_early(
     list_fetcher.fetch_page.assert_not_awaited()
 
 
-async def test_filter_stub_pops_dev_popup() -> None:
-    cq = CallbackQuery.model_construct(
-        id="cb1",
-        from_user=User(id=1, is_bot=False, first_name="x"),
-        chat_instance="abc",
-        data=PotFilter(category=FilterCategory.TODAY).pack(),
-    )
-    ca = AsyncMock()
-    ca.text = None
-
-    await handle_pot_filter_stub(
-        cq,
-        PotFilter(category=FilterCategory.TODAY),
-        ca,
-    )
-    assert "разработке" in ca.text or "ishlanmoqda" in ca.text
+# S7: handle_pot_filter_stub removed -- filter menu is now wired via
+# create_filter_menu_router (Task 7). See test_filter_menu_handlers.py for
+# coverage of the open-menu / pick / reset / back-to-list handlers.
