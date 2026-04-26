@@ -7,7 +7,7 @@ from potential.repositories.protocols import (
     EventBulkReader,
 )
 from potential.services.list_service import ListPageService
-from potential.services.protocols import ListPageFetcher
+from potential.services.protocols import FilterCountsReader, ListPageFetcher
 
 
 class ListServiceProvider(Provider):
@@ -16,5 +16,8 @@ class ListServiceProvider(Provider):
         self,
         reader: ContactPotentialReader,
         events: EventBulkReader,
+        counts_reader: FilterCountsReader,
     ) -> AnyOf[ListPageService, ListPageFetcher]:
-        return ListPageService(reader=reader, events=events)
+        return ListPageService(
+            reader=reader, events=events, counts_reader=counts_reader,
+        )

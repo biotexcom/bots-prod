@@ -1,8 +1,16 @@
-"""ListPageService -- parallel page + counts + batch events fetch.
+"""ListPageService -- post-fold filter + paginated rows.
 
-Architecture §5.5. Never cache (counts stay fresh), 3 queries max parallelized:
-page rows + counts + total via asyncio.TaskGroup, then 1 follow-up (events batch)
-only if rows is non-empty.
+Phase S7: filter is applied AFTER folding tracks (not in SQL — predicates
+are event-fold derived, not column-comparable). Plan:
+  1. fetch ALL active rows (bounded ~100 per trainee per spec).
+  2. fetch counts via FilterCountsReader (live-on-click, no cache).
+  3. fetch total via count_active.
+  4. fold tracks for every row.
+  5. apply filter predicate post-fold.
+  6. paginate filtered list (PAGE_SIZE).
+
+Page clamping (PM-S7-3): if requested page exceeds total_pages after filter
+shrinks the set, clamp to the last available page and log INFO.
 """
 
 from __future__ import annotations
@@ -22,6 +30,7 @@ from potential.repositories.protocols import (
     ContactPotentialReader,
     EventBulkReader,
 )
+from potential.services.protocols import FilterCountsReader
 from potential.services.track_state import (
     compute_card_mode,
     compute_finality,
@@ -29,21 +38,29 @@ from potential.services.track_state import (
     compute_track_b,
     compute_track_c,
 )
+from potential.services.track_state.filter_predicates import matches_filter
 
 logger = structlog.get_logger(__name__)
 
+# Upper bound for the unfiltered SQL pull. Per potential-list-ui.md ≤ 100
+# active contacts per trainee. 10000 leaves headroom and still matches a
+# plain LIMIT clause; the partial index covers the predicate.
+_UNFILTERED_LIMIT = 10_000
+
 
 class ListPageService:
-    __slots__ = ("_events", "_reader")
+    __slots__ = ("_counts_reader", "_events", "_reader")
 
     def __init__(
         self,
         *,
         reader: ContactPotentialReader,
         events: EventBulkReader,
+        counts_reader: FilterCountsReader,
     ) -> None:
         self._reader = reader
         self._events = events
+        self._counts_reader = counts_reader
 
     async def fetch_page(
         self,
@@ -52,19 +69,19 @@ class ListPageService:
         filter_: FilterCategory | None,
         page: int,
     ) -> ListPageData:
-        offset = (page - 1) * PAGE_SIZE
+        # 1. Parallel: full unfiltered rows + per-category counts + total.
         async with asyncio.TaskGroup() as tg:
             rows_task = tg.create_task(
                 self._reader.get_page(
                     telegram_id,
-                    filter_=filter_,
-                    offset=offset,
-                    limit=PAGE_SIZE,
+                    filter_=None,
+                    offset=0,
+                    limit=_UNFILTERED_LIMIT,
                 ),
                 name=f"pot-list-rows-{telegram_id}",
             )
             counts_task = tg.create_task(
-                self._reader.get_filter_counts(telegram_id),
+                self._counts_reader.compute_counts(telegram_id),
                 name=f"pot-list-counts-{telegram_id}",
             )
             total_task = tg.create_task(
@@ -72,40 +89,75 @@ class ListPageService:
                 name=f"pot-list-total-{telegram_id}",
             )
 
-        contact_rows: list[ContactRow] = rows_task.result()
+        all_contact_rows: list[ContactRow] = rows_task.result()
         counts = counts_task.result()
-        total = total_task.result()
+        total_unfiltered = total_task.result()
 
+        # 2. Bulk-fetch events once (post-fold filter needs them all).
         events_by_id: dict[int, list[CandidateEvent]] = {}
-        if contact_rows:
+        if all_contact_rows:
             events_by_id = await self._events.get_batch_for_contacts(
-                [r.id for r in contact_rows],
+                [r.id for r in all_contact_rows],
             )
 
-        now = business_today()
-        rows = tuple(
+        # 3. Fold every row.
+        now: date = business_today()
+        all_rows: list[CandidateRow] = [
             self._build_candidate_row(cr, events_by_id.get(cr.id, []), now=now)
-            for cr in contact_rows
-        )
+            for cr in all_contact_rows
+        ]
 
-        total_pages = math.ceil(total / PAGE_SIZE) if total else 0
+        # 4. Apply filter predicate post-fold.
+        if filter_ is not None:
+            filtered = [
+                r for r in all_rows
+                if matches_filter(
+                    filter_,
+                    track_a=r.track_a,
+                    track_b=r.track_b,
+                    track_c=r.track_c,
+                    final=r.final,
+                    mode=r.card_mode,
+                    now=now,
+                )
+            ]
+        else:
+            filtered = all_rows
+
+        # 5. Paginate filtered rows. Clamp page to a valid range.
+        total_filtered = len(filtered)
+        total_pages = math.ceil(total_filtered / PAGE_SIZE) if total_filtered else 0
+        clamped_page = max(1, min(page, total_pages or 1))
+        offset = (clamped_page - 1) * PAGE_SIZE
+        page_rows = tuple(filtered[offset:offset + PAGE_SIZE])
+
+        if clamped_page != page:
+            logger.info(
+                "list_page_clamped",
+                telegram_id=telegram_id,
+                requested=page,
+                clamped_to=clamped_page,
+                filter=filter_.value if filter_ else None,
+            )
 
         logger.debug(
             "list_rendered",
             telegram_id=telegram_id,
-            page=page,
+            page=clamped_page,
             filter=filter_.value if filter_ else None,
-            total=total,
-            rows_count=len(contact_rows),
+            total_filtered=total_filtered,
+            total_unfiltered=total_unfiltered,
+            rows_count=len(page_rows),
         )
 
         return ListPageData(
-            rows=rows,
-            page=page,
+            rows=page_rows,
+            page=clamped_page,
             total_pages=total_pages,
-            total=total,
+            total=total_filtered,
             filter=filter_,
             counts=counts,
+            total_unfiltered=total_unfiltered if filter_ is not None else 0,
         )
 
     @staticmethod

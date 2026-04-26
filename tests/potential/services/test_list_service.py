@@ -1,4 +1,4 @@
-"""ListPageService contract tests -- mocks the reader + events repo."""
+"""ListPageService contract tests -- post-fold filter + counts via FilterCountsReader."""
 
 from datetime import datetime
 from unittest.mock import AsyncMock
@@ -20,112 +20,176 @@ def fake_events() -> AsyncMock:
     return AsyncMock()
 
 
+@pytest.fixture
+def fake_counts() -> AsyncMock:
+    return AsyncMock()
+
+
+def _zero_counts() -> dict[FilterCategory, int]:
+    return dict.fromkeys(FilterCategory, 0)
+
+
 async def test_empty_list_returns_empty_page(
     fake_reader: AsyncMock,
     fake_events: AsyncMock,
+    fake_counts: AsyncMock,
 ) -> None:
     fake_reader.get_page.return_value = []
-    fake_reader.get_filter_counts.return_value = dict.fromkeys(FilterCategory, 0)
+    fake_counts.compute_counts.return_value = _zero_counts()
     fake_reader.count_active.return_value = 0
     fake_events.get_batch_for_contacts.return_value = {}
 
-    svc = ListPageService(reader=fake_reader, events=fake_events)
+    svc = ListPageService(
+        reader=fake_reader, events=fake_events, counts_reader=fake_counts,
+    )
     page = await svc.fetch_page(telegram_id=1, filter_=None, page=1)
 
     assert page.rows == ()
     assert page.page == 1
     assert page.total_pages == 0
     assert page.total == 0
+    assert page.total_unfiltered == 0
 
 
 async def test_rows_fully_populated(
     fake_reader: AsyncMock,
     fake_events: AsyncMock,
+    fake_counts: AsyncMock,
 ) -> None:
     fake_reader.get_page.return_value = [
         ContactRow(id=42, name="Маша", pipeline_added_at=datetime(2026, 4, 21)),
     ]
-    fake_reader.get_filter_counts.return_value = dict.fromkeys(FilterCategory, 0)
+    fake_counts.compute_counts.return_value = _zero_counts()
     fake_reader.count_active.return_value = 1
     fake_events.get_batch_for_contacts.return_value = {42: []}
 
-    svc = ListPageService(reader=fake_reader, events=fake_events)
+    svc = ListPageService(
+        reader=fake_reader, events=fake_events, counts_reader=fake_counts,
+    )
     page = await svc.fetch_page(telegram_id=1, filter_=None, page=1)
 
     assert len(page.rows) == 1
     row = page.rows[0]
     assert row.id == 42
     assert row.name == "Маша"
-    assert row.track_a.kind == TrackStateKind.EMPTY  # S2 stub
+    assert row.track_a.kind == TrackStateKind.EMPTY
     assert row.card_mode == CardMode.NORMAL
 
 
 async def test_taskgroup_skips_events_fetch_when_empty(
     fake_reader: AsyncMock,
     fake_events: AsyncMock,
+    fake_counts: AsyncMock,
 ) -> None:
     fake_reader.get_page.return_value = []
-    fake_reader.get_filter_counts.return_value = dict.fromkeys(FilterCategory, 0)
+    fake_counts.compute_counts.return_value = _zero_counts()
     fake_reader.count_active.return_value = 0
     fake_events.get_batch_for_contacts.return_value = {}
 
-    svc = ListPageService(reader=fake_reader, events=fake_events)
+    svc = ListPageService(
+        reader=fake_reader, events=fake_events, counts_reader=fake_counts,
+    )
     await svc.fetch_page(telegram_id=1, filter_=None, page=1)
 
     fake_reader.get_page.assert_awaited_once()
-    fake_reader.get_filter_counts.assert_awaited_once()
+    fake_counts.compute_counts.assert_awaited_once()
     fake_reader.count_active.assert_awaited_once()
-    # Batch events fetch only needed when rows are non-empty.
     fake_events.get_batch_for_contacts.assert_not_awaited()
 
 
 async def test_events_batch_fetched_when_rows_present(
     fake_reader: AsyncMock,
     fake_events: AsyncMock,
+    fake_counts: AsyncMock,
 ) -> None:
     fake_reader.get_page.return_value = [
         ContactRow(id=1, name="A", pipeline_added_at=datetime(2026, 4, 1)),
         ContactRow(id=2, name="B", pipeline_added_at=datetime(2026, 4, 2)),
     ]
-    fake_reader.get_filter_counts.return_value = dict.fromkeys(FilterCategory, 0)
+    fake_counts.compute_counts.return_value = _zero_counts()
     fake_reader.count_active.return_value = 2
     fake_events.get_batch_for_contacts.return_value = {1: [], 2: []}
 
-    svc = ListPageService(reader=fake_reader, events=fake_events)
+    svc = ListPageService(
+        reader=fake_reader, events=fake_events, counts_reader=fake_counts,
+    )
     await svc.fetch_page(telegram_id=1, filter_=None, page=1)
 
     fake_events.get_batch_for_contacts.assert_awaited_once_with([1, 2])
 
 
-async def test_total_pages_computed_correctly(
+async def test_total_unfiltered_populated_when_filter_active(
     fake_reader: AsyncMock,
     fake_events: AsyncMock,
+    fake_counts: AsyncMock,
 ) -> None:
-    fake_reader.get_page.return_value = []
-    fake_reader.get_filter_counts.return_value = dict.fromkeys(FilterCategory, 0)
-    fake_reader.count_active.return_value = 25  # 3 pages of 10
-    fake_events.get_batch_for_contacts.return_value = {}
+    """PM-S7-11: total_unfiltered must reflect count_active when filter set."""
+    fake_reader.get_page.return_value = [
+        ContactRow(id=i, name=f"C{i}", pipeline_added_at=datetime(2026, 4, 1))
+        for i in range(1, 8)
+    ]
+    fake_counts.compute_counts.return_value = _zero_counts()
+    fake_reader.count_active.return_value = 47  # full active set
+    fake_events.get_batch_for_contacts.return_value = {i: [] for i in range(1, 8)}
 
-    svc = ListPageService(reader=fake_reader, events=fake_events)
-    page = await svc.fetch_page(telegram_id=1, filter_=None, page=1)
+    svc = ListPageService(
+        reader=fake_reader, events=fake_events, counts_reader=fake_counts,
+    )
+    # All rows are EMPTY tracks -> NEW filter category will match all 7.
+    page = await svc.fetch_page(
+        telegram_id=1, filter_=FilterCategory.NEW, page=1,
+    )
 
-    assert page.total == 25
-    assert page.total_pages == 3
+    assert page.filter == FilterCategory.NEW
+    assert page.total_unfiltered == 47
+    assert page.total == 7
+    assert len(page.rows) == 7
 
 
-async def test_offset_computed_from_page(
+async def test_filter_excludes_non_matching_rows(
     fake_reader: AsyncMock,
     fake_events: AsyncMock,
+    fake_counts: AsyncMock,
 ) -> None:
-    fake_reader.get_page.return_value = []
-    fake_reader.get_filter_counts.return_value = dict.fromkeys(FilterCategory, 0)
-    fake_reader.count_active.return_value = 0
-    fake_events.get_batch_for_contacts.return_value = {}
+    """WAITING_PERIOD filter: a NEW row (all-empty tracks) must NOT match."""
+    fake_reader.get_page.return_value = [
+        ContactRow(id=1, name="A", pipeline_added_at=datetime(2026, 4, 1)),
+    ]
+    fake_counts.compute_counts.return_value = _zero_counts()
+    fake_reader.count_active.return_value = 1
+    fake_events.get_batch_for_contacts.return_value = {1: []}
 
-    svc = ListPageService(reader=fake_reader, events=fake_events)
-    await svc.fetch_page(telegram_id=1, filter_=None, page=3)
+    svc = ListPageService(
+        reader=fake_reader, events=fake_events, counts_reader=fake_counts,
+    )
+    page = await svc.fetch_page(
+        telegram_id=1, filter_=FilterCategory.WAITING_PERIOD, page=1,
+    )
 
-    # page=3 -> offset=20 (2 pages of 10 preceding)
-    kwargs = fake_reader.get_page.call_args.kwargs
-    assert kwargs["offset"] == 20
-    assert kwargs["limit"] == 10
+    assert page.rows == ()
+    assert page.total == 0
+    assert page.total_unfiltered == 1
+
+
+async def test_page_clamped_when_filter_shrinks_set(
+    fake_reader: AsyncMock,
+    fake_events: AsyncMock,
+    fake_counts: AsyncMock,
+) -> None:
+    """PM-S7-3: page=99 with 1 matching row -> clamped to page=1."""
+    fake_reader.get_page.return_value = [
+        ContactRow(id=1, name="A", pipeline_added_at=datetime(2026, 4, 1)),
+    ]
+    fake_counts.compute_counts.return_value = _zero_counts()
+    fake_reader.count_active.return_value = 1
+    fake_events.get_batch_for_contacts.return_value = {1: []}
+
+    svc = ListPageService(
+        reader=fake_reader, events=fake_events, counts_reader=fake_counts,
+    )
+    page = await svc.fetch_page(
+        telegram_id=1, filter_=FilterCategory.NEW, page=99,
+    )
+
+    assert page.page == 1  # clamped
+    assert len(page.rows) == 1

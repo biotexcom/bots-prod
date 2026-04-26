@@ -41,6 +41,10 @@ class ListPageData:
     rows: tuple[CandidateRow, ...]
     page: int  # 1-based for display
     total_pages: int  # >= 0; 0 when list is empty
-    total: int  # total active contacts (unfiltered)
+    total: int  # matched-after-filter count (== total_unfiltered if no filter)
     filter: FilterCategory | None
     counts: dict[FilterCategory, int]
+    # Total active contacts BEFORE filter is applied (for "5/47" header).
+    # Populated only when `filter is not None`; defaults to 0 to keep the
+    # S2 contract for callers that haven't been migrated. PM-S7-11.
+    total_unfiltered: int = 0
