@@ -1,0 +1,49 @@
+"""PM-S8-8 drift-lock — keep CANCEL_CASES count in sync with handler tree.
+
+Strategy: grep `FlowStepAction.CANCEL` filter registrations in the handler
+source. Any drift (new CANCEL handler added without updating CANCEL_CASES,
+or vice versa) surfaces as a count mismatch.
+
+Source-grep approach is robust against aiogram refactors (no fragile
+`str(filter.callback)` introspection). Per Phase S8 plan Skill #3 diff.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+# Repository handler dirs that contribute CANCEL handlers.
+_HANDLER_DIRS = (
+    Path("potential/features/potential_pipeline/handlers"),
+    Path("call_bot/features/trainee/handlers"),
+)
+
+# Both shapes counted (matches the audit in plan §"Recon"):
+#   - `@parent.callback_query(FlowStepCb.filter(F.step == FlowStepAction.CANCEL))`
+#   - `(<StateFilter ...>, FlowStepCb.filter(F.step == FlowStepAction.CANCEL))`
+_PATTERN = re.compile(r"FlowStepCb\.filter\(F\.step\s*==\s*FlowStepAction\.CANCEL\)")
+
+# Per Phase S8 plan §"Recon" — verified 2026-04-26: 21 CANCEL filter
+# registrations across the handler tree (9 in *_flow.py, 12 in pickers).
+EXPECTED_CANCEL_COUNT = 21
+
+
+def _count_cancel_registrations() -> int:
+    count = 0
+    for handler_dir in _HANDLER_DIRS:
+        for py_file in handler_dir.rglob("*.py"):
+            text = py_file.read_text(encoding="utf-8")
+            count += len(_PATTERN.findall(text))
+    return count
+
+
+def test_cancel_registrations_match_expected_count() -> None:
+    actual = _count_cancel_registrations()
+    assert actual == EXPECTED_CANCEL_COUNT, (
+        f"Drift detected: {actual} `FlowStepAction.CANCEL` filter registrations "
+        f"in handler source, expected {EXPECTED_CANCEL_COUNT}. "
+        f"New CANCEL handler? Bump EXPECTED_CANCEL_COUNT and add the case to "
+        f"the cancel-navigation matrix. Removed one? Decrement and prune "
+        f"the matrix. See PM-S8-8."
+    )

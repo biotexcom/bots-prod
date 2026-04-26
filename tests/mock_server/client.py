@@ -15,6 +15,73 @@ from aiohttp.test_utils import TestServer
 
 from call_bot.features.trainee.render_batch import drain_pending_batch_renders
 from call_bot.features.trainee.render_card import drain_pending_renders
+
+
+async def _drain_all_renders() -> None:
+    """Drain every fire-and-forget render queue in the codebase.
+
+    Phase S8: pagination + filter clicks trigger potential-side renders that
+    aren't covered by the call_bot drains. Without this drain, fire-and-forget
+    renders complete after MockTelegramBot teardown → ServerDisconnectedError.
+    """
+    await drain_pending_renders()
+    await drain_pending_batch_renders()
+
+    # potential/ renders — import lazily so test suites that don't load
+    # potential (call_bot-only) don't pull these modules.
+    from potential.features.potential_pipeline.render.archive_confirm import (
+        drain_pending_archive_confirm_renders,
+    )
+    from potential.features.potential_pipeline.render.callback_confirm import (
+        drain_pending_callback_confirm_renders,
+    )
+    from potential.features.potential_pipeline.render.filter_view import (
+        drain_pending_filter_renders,
+    )
+    from potential.features.potential_pipeline.render.list_view import (
+        drain_pending_list_renders,
+    )
+    from potential.features.potential_pipeline.render.main_card import (
+        drain_pending_card_renders,
+    )
+    from potential.features.potential_pipeline.render.sub_analyses_result import (
+        drain_pending_sub_analyses_result_renders,
+    )
+    from potential.features.potential_pipeline.render.sub_analyses_waiting import (
+        drain_pending_sub_analyses_waiting_renders,
+    )
+    from potential.features.potential_pipeline.render.sub_coke import (
+        drain_pending_sub_coke_renders,
+    )
+    from potential.features.potential_pipeline.render.sub_finale import (
+        drain_pending_sub_finale_renders,
+    )
+    from potential.features.potential_pipeline.render.sub_history import (
+        drain_pending_history_renders,
+    )
+    from potential.features.potential_pipeline.render.sub_other import (
+        drain_pending_sub_other_renders,
+    )
+    from potential.features.potential_pipeline.render.sub_period import (
+        drain_pending_sub_period_renders,
+    )
+    from potential.features.potential_pipeline.render.sub_treatment import (
+        drain_pending_sub_treatment_renders,
+    )
+
+    await drain_pending_list_renders()
+    await drain_pending_card_renders()
+    await drain_pending_filter_renders()
+    await drain_pending_history_renders()
+    await drain_pending_sub_period_renders()
+    await drain_pending_sub_coke_renders()
+    await drain_pending_sub_analyses_waiting_renders()
+    await drain_pending_sub_analyses_result_renders()
+    await drain_pending_sub_treatment_renders()
+    await drain_pending_sub_other_renders()
+    await drain_pending_sub_finale_renders()
+    await drain_pending_archive_confirm_renders()
+    await drain_pending_callback_confirm_renders()
 from tests.mock_server.chat_state import ChatState, ForumTopic, StoredMessage
 from tests.mock_server.server import FakeTelegramServer
 from tests.mock_server.tracker import TrackedRequest
@@ -197,6 +264,8 @@ class MockTelegramBot:
         )
 
         await self.dispatcher.feed_update(self.bot, update)
+        # Drain fire-and-forget renders triggered by handlers (e.g. /start re-renders).
+        await _drain_all_renders()
         logger.debug("User sent message: %s", text[:50] if text else "(empty)")
 
     async def send_video(
@@ -322,8 +391,7 @@ class MockTelegramBot:
 
         await self.dispatcher.feed_update(self.bot, update)
         # Drain fire-and-forget render tasks so assertions see final state
-        await drain_pending_renders()
-        await drain_pending_batch_renders()
+        await _drain_all_renders()
         logger.debug("User clicked button: %s on message %d", callback_data, message_id)
 
     async def click_button_by_text(self, button_text: str) -> None:
