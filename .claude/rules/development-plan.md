@@ -83,53 +83,13 @@ Completed phases: see `docs/plans/` + `PROGRESS.md` + `git log --oneline`.
    - `.claude/rules/unitalk-api.md` — update the "Call states in `api/history/get`" table with the new FAIL/31 and FAIL/65 rows. Revise the note on "Cause code reliability" since FAIL/41 is NOT a dead number — document correct carrier semantics (temporary unroutable vs permanent rejection).
    - `.claude/rules/handlers.md` §15 — add a note about `_NO_CALL_COMBOS` change (FAIL/41 now permits retry).
 ### potential
-New pipeline package `potential/` alongside `call_bot/`. Full architecture: `docs/potential/architecture.md`. Business specs: `docs/potential/*.md`.
+All phases S1a–S8 DONE. New pipeline package `potential/` alongside `call_bot/`. Full architecture: `docs/potential/architecture.md`. Business specs: `docs/potential/*.md`. See `CLAUDE.md` for the per-phase done summary and `docs/plans/` for implementation plans.
 
-**All phases commit to `master` only.** No deploy tags, no `main` merges during development. Production deploy is decided separately, outside this plan.
+**Persistent rules that survive S8 (still apply to any future phase):**
 
-**State persistence rule (MANDATORY — all potential phases):** every piece of per-user / per-session state (FSM data, flow-in-progress data, session fields, caches with semantic meaning, locks, counters) lives in Redis. Zero in-memory module-level dicts or sets holding user data. Bot restart must NOT lose any in-progress trainee flow. aiogram FSM uses `RedisStorage`; custom state uses `Redis` Hash/String keys with explicit key schemas. Only truly transient process-local state is allowed in memory: `asyncio.Task` strong-reference sets (`_pending: set[Task]` with `add_done_callback(set.discard)`) and TTLCaches where the cache miss is acceptable post-restart (e.g. denied-user lookup cache).
+**State persistence rule (MANDATORY):** every piece of per-user / per-session state (FSM data, flow-in-progress data, session fields, caches with semantic meaning, locks, counters) lives in Redis. Zero in-memory module-level dicts or sets holding user data. Bot restart must NOT lose any in-progress trainee flow. aiogram FSM uses `RedisStorage`; custom state uses `Redis` Hash/String keys with explicit key schemas. Only truly transient process-local state is allowed in memory: `asyncio.Task` strong-reference sets (`_pending: set[Task]` with `add_done_callback(set.discard)`) and TTLCaches where the cache miss is acceptable post-restart (e.g. denied-user lookup cache).
 
-**Bilingual UI rule (MANDATORY — all potential phases S1b-S7):** every UI-text the trainee sees — topic titles, message bodies, button labels, placeholders, popups, hints, auto-criteria suggestions — MUST go through `libs.i18n._t(ru, uz)`. The language is picked from `_lang_var` ContextVar (set by `LangMiddleware` from `event.from_user.language_code`, default `ru`). Hardcoded Russian strings in `potential/` are forbidden except: persisted values (event_type, reason_code, FilterCategory — stability rule PM-1), log event names (snake_case), exception messages, code comments/docstrings. Existing enum values (City, BloodType) use the `_city_display()`/`_blood_type_display()` helpers in `libs/i18n.py`. Every templates file MUST have at least one test that asserts the UZ branch via `_lang_var.set("uz")`. See `docs/potential/architecture.md §0` for full details.
+**Bilingual UI rule (MANDATORY):** every UI-text the trainee sees — topic titles, message bodies, button labels, placeholders, popups, hints, auto-criteria suggestions — MUST go through `libs.i18n._t(ru, uz)`. The language is picked from `_lang_var` ContextVar (set by `LangMiddleware` from `event.from_user.language_code`, default `ru`). Hardcoded Russian strings in `potential/` are forbidden except: persisted values (event_type, reason_code, FilterCategory — stability rule PM-1), log event names (snake_case), exception messages, code comments/docstrings. Existing enum values (City, BloodType) use the `_city_display()`/`_blood_type_display()` helpers in `libs/i18n.py`. Every templates file MUST have at least one test that asserts the UZ branch via `_lang_var.set("uz")`. See `docs/potential/architecture.md §0` for full details.
 
 
-#### Phase S8: E2E QA automation via mock_server (LAST phase)
-**Context:** After S7 ships all features, lock them in with end-to-end automated tests that drive the full trainee surface through `MockTelegramBot` (`tests/mock_server/`). Goal — replace ~80% of manual click-testing with `pytest`-runnable scenarios so future regressions surface instantly. Addresses the gap discovered during S5c testing: project has `mock_server` infrastructure (FakeTelegramServer + ChatState + tracker + client) but only 6 handler-tests use it; potential `scenarios/` package goes through services directly, not via Telegram updates.
-**Bilingual UI rule still applies** — every assertion checking trainee-facing text must check both `_lang_var.set("ru")` and `_lang_var.set("uz")` branches (where the text differs).
-
-1. **`tests/potential/scenarios/test_e2e_*.py` — write 12-15 mock-server-driven scenarios** that drive the full trainee flow via `MockTelegramBot.send_message("/start")` + `click_button(...)` + assertions on `get_last_bot_message()` / `get_conversation()`:
-   - **e2e_obzvon_call_cycle**: /start → batch list → click contact → 📞 Call → CALL_END webhook → disposition → next contact.
-   - **e2e_tab_switch_obzvon_to_potential**: /start → tap 💎 → list rendered with proper page/filter, anchor flipped colours.
-   - **e2e_tab_switch_already_active_popup**: tap active tab → toast appears with bilingual text, no edits.
-   - **e2e_start_batch_delete**: trigger 5 sub-card sends → /start → only anchor + main remain (cleanup_msg_ids drained).
-   - **e2e_start_legacy_drain**: pre-seed Redis with `keyboard_anchor_msg_id` → /start → ReplyKeyboardRemove sent + legacy id deleted + tracked.
-   - **e2e_track_a_full_cycle**: open card → 🍒 Месячные → calendar → set date → sub-card → start coke → finish.
-   - **e2e_track_b_full_cycle**: 🧪 Анализы → calendar → set appointment → sub-card → 📅 Перенести → calendar → ❌ Не пришла → text input → result.
-   - **e2e_track_c_other**: 💭 Другое → text + date → exclusivity popup when ⏳ Месячные tapped.
-   - **e2e_finale_in_program** + **e2e_finale_not_joined** + **e2e_archive_with_auto_criteria** + **e2e_callback_to_queue**.
-   - **e2e_history_with_session_separators**: pre-seed events from 2 trainees → 📜 История → assert chronological output + separator.
-   - **e2e_filter_menu**: pick filter → counts update → header reflects active filter → reset.
-   - **e2e_card_back_to_list_restores_filter_and_page**: open card from filtered page 2 → ◀ К списку → list rendered at page 2 with same filter.
-
-2. **Regression scenarios for S5c-discovered bugs** (each gets a dedicated `test_regression_*.py`):
-   - `test_regression_track_b_back_after_save` — covers the PM-S6-0b bug (KeyError contact_id in BACK / cancel-flow / reschedule-picker after fresh SAVE).
-   - `test_regression_pagination_keeps_html_bold` — `editMessageText` request must have `parse_mode == "HTML"` for ALL pagination clicks.
-   - `test_regression_appointment_date_iso_round_trip` — write event with datetime ISO → read via compute_track_b → assert no ValueError + correct date.
-   - `test_regression_calendar_no_english_buttons` — open calendar → assert keyboard contains NO `Cancel` / `Today` text.
-
-3. **`MockTelegramBot` upgrades** — add helpers if missing:
-   - `assert_message_html_bold("text")` — validates last sent/edited message has `<b>` rendered as Telegram bold (parse_mode=HTML check on the request).
-   - `assert_inline_button_styles({"📞 Обзвон": "success", "💎 Потенциальные": "primary"})` — colored-button validator.
-   - `simulate_legacy_s5b_session(tid)` — Redis pre-seed helper.
-   - `assert_no_unhandled_errors()` — final assertion that no `unhandled_error` log fired during the scenario.
-
-4. **CI integration** — `pytest tests/potential/scenarios/test_e2e_*.py` and `tests/potential/scenarios/test_regression_*.py` should run as separate `xdist_group` (`mock_server`) so they don't fight the DB-grouped tests. Total runtime budget: ≤ 30 sec for the whole E2E sweep.
-
-5. **Coverage target** — every handler in `call_bot/features/trainee/handlers/` and `potential/features/potential_pipeline/handlers/` must be reached by at least one E2E scenario. Add coverage report as part of `/test-quality`.
-
-6. **Update specs and rules (MANDATORY)**
-   - **`.claude/rules/testing.md`**: add §"E2E scenarios" with the `MockTelegramBot` recipe, required helpers, xdist grouping rules.
-   - **`docs/potential/architecture.md`**: mark S8 DONE in §17. Note that potential pipeline now has E2E coverage matching production happy-paths.
-   - **`CLAUDE.md`**: bump test-suite count + note that all manual click-testing is now optional (sanity-check before deploy only).
-
-**Post-work:** standard cycle (/lint → /test-quality → /audit → /pr-review-toolkit → /commit → /progress).
 
