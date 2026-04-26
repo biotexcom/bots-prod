@@ -33,6 +33,21 @@ from tests.mock_server.client import (
     MockTelegramBot,
     NoMessagesError,
 )
+from tests.mock_server.helpers import (
+    ButtonStyle,
+    assert_button_style,
+    assert_callback_answered_with_text,
+    assert_callback_data_under_limit,
+    assert_inline_button_styles,
+    assert_inline_keyboard_grid,
+    assert_last_edit_parse_mode,
+    assert_message_html_bold,
+    assert_no_button_styles_red_unless_zero,
+    assert_no_unhandled_errors,
+    last_edit_message,
+    seed_fsm_state,
+    simulate_legacy_s5b_session,
+)
 from tests.mock_server.profile_state import BotProfile
 from tests.mock_server.server import FakeTelegramServer
 from tests.mock_server.tracker import RequestTracker, TrackedRequest
@@ -48,6 +63,7 @@ from tests.mock_server.validators import (
 __all__ = [
     "BotProfile",
     "ButtonNotFoundError",
+    "ButtonStyle",
     "ChatState",
     "FakeTelegramServer",
     "ForumTopic",
@@ -59,6 +75,18 @@ __all__ = [
     "TrackedRequest",
     "UpdateBuilder",
     "ValidationError",
+    "assert_button_style",
+    "assert_callback_answered_with_text",
+    "assert_callback_data_under_limit",
+    "assert_inline_button_styles",
+    "assert_inline_keyboard_grid",
+    "assert_last_edit_parse_mode",
+    "assert_message_html_bold",
+    "assert_no_button_styles_red_unless_zero",
+    "assert_no_unhandled_errors",
+    "last_edit_message",
+    "seed_fsm_state",
+    "simulate_legacy_s5b_session",
     "validate_callback_data_size",
     "validate_caption_length",
     "validate_html_parse_mode",

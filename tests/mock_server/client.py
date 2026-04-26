@@ -594,3 +594,79 @@ class MockTelegramBot:
     def clear_requests_only(self) -> None:
         """Clear only tracked requests, keep chat state."""
         self._server.tracker.clear_requests_only()
+
+    # =========================================================================
+    # Phase S8 helpers (delegate to tests.mock_server.helpers free functions)
+    # =========================================================================
+
+    def assert_button_style(self, *, button_text: str, expected: Any) -> None:
+        from tests.mock_server import helpers as _h
+
+        last = self.get_last_bot_message()
+        assert last is not None, "no bot messages in chat"
+        _h.assert_button_style(
+            {"reply_markup": last.reply_markup},
+            button_text=button_text,
+            expected=expected,
+        )
+
+    def assert_inline_button_styles(self, mapping: dict[str, Any]) -> None:
+        from tests.mock_server import helpers as _h
+
+        last = self.get_last_bot_message()
+        assert last is not None, "no bot messages in chat"
+        _h.assert_inline_button_styles(
+            {"reply_markup": last.reply_markup}, mapping
+        )
+
+    def assert_inline_keyboard_grid(self, *, rows: int, cols: int) -> None:
+        from tests.mock_server import helpers as _h
+
+        last = self.get_last_bot_message()
+        assert last is not None, "no bot messages in chat"
+        _h.assert_inline_keyboard_grid(
+            {"reply_markup": last.reply_markup}, rows=rows, cols=cols
+        )
+
+    def assert_no_button_styles_red_unless_zero(
+        self, expected: dict[str, dict[str, Any]]
+    ) -> None:
+        from tests.mock_server import helpers as _h
+
+        last = self.get_last_bot_message()
+        assert last is not None, "no bot messages in chat"
+        _h.assert_no_button_styles_red_unless_zero(
+            {"reply_markup": last.reply_markup}, expected=expected
+        )
+
+    def assert_callback_data_under_limit(self) -> None:
+        from tests.mock_server import helpers as _h
+
+        last = self.get_last_bot_message()
+        assert last is not None, "no bot messages in chat"
+        _h.assert_callback_data_under_limit({"reply_markup": last.reply_markup})
+
+    def assert_message_html_bold(self, text: str) -> None:
+        from tests.mock_server import helpers as _h
+
+        edits = self._server.tracker.get_edit_message_text_requests()
+        sends = self._server.tracker.get_send_message_requests()
+        all_payloads = [r.data for r in (edits + sends)]
+        last_payload = all_payloads[-1] if all_payloads else None
+        assert last_payload is not None, "no message sent or edited"
+        _h.assert_message_html_bold(last_payload, text)
+
+    def assert_last_edit_parse_mode(self, expected: str = "HTML") -> None:
+        from tests.mock_server import helpers as _h
+
+        _h.assert_last_edit_parse_mode(self, expected=expected)
+
+    def assert_callback_answered_with_text(self, expected_text: str) -> None:
+        from tests.mock_server import helpers as _h
+
+        _h.assert_callback_answered_with_text(self, expected_text)
+
+    def last_edit_message(self) -> dict[str, Any] | None:
+        from tests.mock_server import helpers as _h
+
+        return _h.last_edit_message(self)
