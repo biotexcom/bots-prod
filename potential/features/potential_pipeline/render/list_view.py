@@ -15,21 +15,37 @@ from potential.features.potential_pipeline.callbacks import (
     PotListOpen,
     PotListPage,
 )
-from potential.models.enums import PotFilterAction
 from potential.features.potential_pipeline.render.formatting import (
     format_candidate_state_lines,
 )
+from potential.features.potential_pipeline.templates.filter_menu import (
+    FilterMenuTemplates,
+)
 from potential.features.potential_pipeline.templates.list import ListTemplates
+from potential.models.enums import PotFilterAction
 from potential.models.list_page import ListPageData
 
 logger = structlog.get_logger(__name__)
 
 
 def build_list_text(data: ListPageData) -> str:
+    if data.filter is not None:
+        # Filter active: header shows matched/total + label.
+        label = FilterMenuTemplates.category_label_for_header(data.filter.value)
+        header = ListTemplates.header(
+            total=data.total_unfiltered,
+            filter_label=label,
+            matched=data.total,
+        )
+    else:
+        header = ListTemplates.header(total=data.total)
+
     if not data.rows:
+        # If a filter narrowed the set to zero, show the header + empty hint.
+        if data.filter is not None:
+            return header
         return ListTemplates.empty_placeholder()
-    # Filter label computation moves to S7; header uses total only in S2.
-    header = ListTemplates.header(total=data.total)
+
     lines: list[str] = []
     offset = (data.page - 1) * PAGE_SIZE
     for i, row in enumerate(data.rows, start=offset + 1):

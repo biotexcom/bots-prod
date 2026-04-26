@@ -123,6 +123,25 @@ class FilterMenuTemplates:
         )
 
     @staticmethod
+    def category_label_for_header(category: str) -> str:
+        """Bare bilingual label per FilterCategory value (no count) — used by
+        ListTemplates.header when a filter is active.
+        """
+        labels = {
+            "today": _t(ru="📅 Сегодня", uz="📅 Bugun"),
+            "overdue": _t(ru="⚠️ С просрочкой", uz="⚠️ Muddati o'tgan"),
+            "waiting_period": _t(ru="⏳ Ждут месячные", uz="⏳ Oylik kutilmoqda"),
+            "coke": _t(ru="💊 Пьют коки", uz="💊 Koki ichmoqda"),
+            "analyses": _t(ru="🧪 На анализах", uz="🧪 Analizda"),
+            "other": _t(ru="💭 Другое", uz="💭 Boshqa"),
+            "new": _t(ru="🆕 Новые", uz="🆕 Yangi"),
+            "idle": _t(ru="💤 Простаивают", uz="💤 Bo'sh turibdi"),
+            "rejected": _t(ru="🔴 Не подходит", uz="🔴 Mos kelmaydi"),
+            "not_joined": _t(ru="🏁❌ Не дошла", uz="🏁❌ Yetib bormadi"),
+        }
+        return labels.get(category, category)
+
+    @staticmethod
     def header_with_filter(*, matched: int, total: int, filter_label: str) -> str:
         # Truncate filter_label to keep header under 70 chars (Telegram-safe).
         if len(filter_label) > _FILTER_LABEL_MAX_CHARS:

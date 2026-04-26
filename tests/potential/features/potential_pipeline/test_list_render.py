@@ -116,3 +116,51 @@ def test_filter_button_present() -> None:
     last_row = kb.inline_keyboard[-1]
     assert len(last_row) == 1
     assert "Фильтр" in last_row[0].text
+
+
+def test_filter_button_uses_pot_filter_meta_open() -> None:
+    """S7: [🎯 Фильтр] uses PotFilterMeta(action=OPEN) (prefix flm) — disjoint
+    from PotCard so the filter-menu sibling router catches it."""
+    data = _pd(tuple(_row(i) for i in range(1, 4)), total=3)
+    kb = build_list_keyboard(data)
+    last_row = kb.inline_keyboard[-1]
+    assert last_row[0].callback_data is not None
+    assert last_row[0].callback_data.startswith("flm:")
+    assert "open" in last_row[0].callback_data
+
+
+def test_header_with_filter_shows_matched_over_total() -> None:
+    """S7: when filter is active, header shows 'matched/total' format."""
+    from potential.models.enums import FilterCategory
+
+    data = ListPageData(
+        rows=(_row(1),),
+        page=1,
+        total_pages=1,
+        total=1,
+        filter=FilterCategory.WAITING_PERIOD,
+        counts={FilterCategory.WAITING_PERIOD: 1},
+        total_unfiltered=47,
+    )
+    text = build_list_text(data)
+    assert "1/47" in text
+    assert "Ждут месячные" in text
+
+
+def test_filter_with_zero_matches_shows_header_only() -> None:
+    """S7: filter active + 0 matches -> header only (no 'empty placeholder')."""
+    from potential.models.enums import FilterCategory
+
+    data = ListPageData(
+        rows=(),
+        page=1,
+        total_pages=0,
+        total=0,
+        filter=FilterCategory.OVERDUE,
+        counts=dict.fromkeys(FilterCategory, 0),
+        total_unfiltered=10,
+    )
+    text = build_list_text(data)
+    assert "С просрочкой" in text
+    assert "Пока нет кандидаток" not in text
+    assert "0/10" in text
