@@ -33,11 +33,20 @@ from tests.mock_server.client import (
     MockTelegramBot,
     NoMessagesError,
 )
+from tests.mock_server.profile_state import BotProfile
 from tests.mock_server.server import FakeTelegramServer
 from tests.mock_server.tracker import RequestTracker, TrackedRequest
 from tests.mock_server.updates import UpdateBuilder
+from tests.mock_server.validators import (
+    ValidationError,
+    validate_callback_data_size,
+    validate_caption_length,
+    validate_html_parse_mode,
+    validate_text_length,
+)
 
 __all__ = [
+    "BotProfile",
     "ButtonNotFoundError",
     "ChatState",
     "FakeTelegramServer",
@@ -49,4 +58,9 @@ __all__ = [
     "StoredMessage",
     "TrackedRequest",
     "UpdateBuilder",
+    "ValidationError",
+    "validate_callback_data_size",
+    "validate_caption_length",
+    "validate_html_parse_mode",
+    "validate_text_length",
 ]

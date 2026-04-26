@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from tests.mock_server.chat_state import ChatState
+from tests.mock_server.profile_state import BotProfile
 
 logger = logging.getLogger("mock_server.tracker")
 
@@ -27,11 +28,13 @@ class RequestTracker:
     """
     Tracks all requests made to the mock server.
 
-    Integrates with ChatState for stateful message storage.
+    Integrates with ChatState for stateful message storage and BotProfile
+    for setMyName/Description/ShortDescription per-language storage.
     """
 
     requests: list[TrackedRequest] = field(default_factory=list)
     chat_state: ChatState = field(default_factory=ChatState)
+    bot_profile: BotProfile = field(default_factory=BotProfile)
 
     def add_request(self, method: str, data: dict[str, Any]) -> None:
         """Add a request to the tracker."""
@@ -95,10 +98,11 @@ class RequestTracker:
         return self.get_requests_by_method("pinChatMessage")
 
     def clear(self) -> None:
-        """Clear all tracked requests and chat state."""
+        """Clear all tracked requests, chat state, and bot profile."""
         self.requests.clear()
         self.chat_state.clear()
-        logger.debug("Cleared tracker and chat state")
+        self.bot_profile.reset()
+        logger.debug("Cleared tracker, chat state, and bot profile")
 
     def clear_requests_only(self) -> None:
         """Clear only tracked requests, keep chat state."""

@@ -25,14 +25,21 @@ from tests.mock_server.methods import (
     handle_edit_message_reply_markup,
     handle_edit_message_text,
     handle_get_file,
+    handle_get_my_description,
+    handle_get_my_name,
+    handle_get_my_short_description,
     handle_pin_chat_message,
     handle_reopen_forum_topic,
+    handle_send_chat_action,
     handle_send_document,
     handle_send_media_group,
     handle_send_message,
     handle_send_photo,
     handle_send_video,
     handle_send_video_note,
+    handle_set_my_description,
+    handle_set_my_name,
+    handle_set_my_short_description,
 )
 from tests.mock_server.tracker import RequestTracker
 
@@ -121,8 +128,18 @@ class FakeTelegramServer:
             return {}
 
     def _route_method(self, method: str, data: dict[str, Any]) -> dict[str, Any]:
-        """Route API method to appropriate handler."""
+        """Route API method to appropriate handler.
+
+        Phase S8: every send/edit method passes through the validator chain
+        before mutating state — text length, callback_data byte length,
+        caption length, and parse_mode HTML allowlist (matches real Telegram).
+        """
+        # PM-S8-1: validate before mutating state.
+        if (validation_response := self._validate_send(method, data)) is not None:
+            return validation_response
+
         chat_state = self.tracker.chat_state
+        bot_profile = self.tracker.bot_profile
 
         # Methods that use ChatState
         stateful_handlers: dict[str, Any] = {
@@ -147,6 +164,17 @@ class FakeTelegramServer:
             "reopenForumTopic": lambda d: handle_reopen_forum_topic(d, chat_state),
             # Chat operations
             "pinChatMessage": lambda d: handle_pin_chat_message(d, chat_state),
+            # Bot profile (Phase S8) — set + get pairs share BotProfile state
+            "setMyName": lambda d: handle_set_my_name(d, bot_profile),
+            "setMyDescription": lambda d: handle_set_my_description(d, bot_profile),
+            "setMyShortDescription": lambda d: handle_set_my_short_description(
+                d, bot_profile
+            ),
+            "getMyName": lambda d: handle_get_my_name(d, bot_profile),
+            "getMyDescription": lambda d: handle_get_my_description(d, bot_profile),
+            "getMyShortDescription": lambda d: handle_get_my_short_description(
+                d, bot_profile
+            ),
         }
 
         # Methods without state
@@ -158,9 +186,7 @@ class FakeTelegramServer:
             "deleteMyCommands": self._handle_delete_my_commands,
             "deleteWebhook": self._handle_delete_webhook,
             "getUpdates": self._handle_get_updates,
-            "setMyName": self._handle_set_my_name,
-            "setMyDescription": self._handle_set_my_description,
-            "setMyShortDescription": self._handle_set_my_short_description,
+            "sendChatAction": handle_send_chat_action,
         }
 
         handler = stateful_handlers.get(method)
@@ -175,14 +201,62 @@ class FakeTelegramServer:
                 "deleteMyCommands",
                 "deleteWebhook",
                 "getUpdates",
-                "setMyName",
-                "setMyDescription",
-                "setMyShortDescription",
             ):
                 return handler()
             return handler(data)
 
         return self._handle_unknown_method(method)
+
+    @staticmethod
+    def _validate_send(method: str, data: dict[str, Any]) -> dict[str, Any] | None:
+        """Run the validator chain for send/edit methods (Phase S8 PM-S8-1).
+
+        Each validator returns `ValidationError | None`. The first non-None
+        result is converted to a 400 response in the same shape as
+        `make_error_response` and short-circuits the route.
+        """
+        from tests.mock_server.responses import make_error_response
+        from tests.mock_server.validators import (
+            validate_callback_data_size,
+            validate_caption_length,
+            validate_html_parse_mode,
+            validate_text_length,
+        )
+
+        text_methods = {"sendMessage", "editMessageText"}
+        caption_methods = {
+            "sendPhoto",
+            "sendVideo",
+            "sendVideoNote",
+            "sendDocument",
+            "sendMediaGroup",
+            "editMessageCaption",
+        }
+        markup_methods = text_methods | caption_methods | {"editMessageReplyMarkup"}
+
+        if method in text_methods:
+            if (err := validate_text_length(data.get("text"))) is not None:
+                return make_error_response(err.description, error_code=err.error_code)
+            if data.get("parse_mode") == "HTML" and (
+                err := validate_html_parse_mode(data.get("text"))
+            ) is not None:
+                return make_error_response(err.description, error_code=err.error_code)
+
+        if method in caption_methods:
+            if (err := validate_caption_length(data.get("caption"))) is not None:
+                return make_error_response(err.description, error_code=err.error_code)
+            if data.get("parse_mode") == "HTML" and (
+                err := validate_html_parse_mode(data.get("caption"))
+            ) is not None:
+                return make_error_response(err.description, error_code=err.error_code)
+
+        if method in markup_methods:
+            if (
+                err := validate_callback_data_size(data.get("reply_markup"))
+            ) is not None:
+                return make_error_response(err.description, error_code=err.error_code)
+
+        return None
 
     @staticmethod
     def _handle_get_me() -> dict[str, Any]:
@@ -219,21 +293,6 @@ class FakeTelegramServer:
     def _handle_get_updates() -> dict[str, Any]:
         """Handle getUpdates API call (returns empty list)."""
         return {"ok": True, "result": []}
-
-    @staticmethod
-    def _handle_set_my_name() -> dict[str, Any]:
-        """Handle setMyName API call."""
-        return {"ok": True, "result": True}
-
-    @staticmethod
-    def _handle_set_my_description() -> dict[str, Any]:
-        """Handle setMyDescription API call."""
-        return {"ok": True, "result": True}
-
-    @staticmethod
-    def _handle_set_my_short_description() -> dict[str, Any]:
-        """Handle setMyShortDescription API call."""
-        return {"ok": True, "result": True}
 
     @staticmethod
     def _handle_unknown_method(method: str) -> dict[str, Any]:
