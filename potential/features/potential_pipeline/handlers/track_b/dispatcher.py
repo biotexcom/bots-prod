@@ -69,10 +69,21 @@ async def handle_analyses_entry(
         return
     contact_id = int(contact_id_raw)
 
-    card = await card_fetcher.fetch_card(
+    from potential.features.potential_pipeline.handlers._safe_fetch import (
+        safe_fetch_card,
+    )
+    card = await safe_fetch_card(
+        card_fetcher,
         contact_id=contact_id,
         telegram_id=telegram_id,
     )
+    if card is None:
+        logger.info(
+            "track_b_dispatch_contact_deleted_race",
+            telegram_id=telegram_id,
+            contact_id=contact_id,
+        )
+        return
     track_b = card.track_b
     msg_id = callback.message.message_id
 
