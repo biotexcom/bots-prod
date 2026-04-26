@@ -19,6 +19,7 @@ from potential.features.potential_pipeline.callbacks import (
     PotCard,
     PotFilter,
 )
+from potential.features.potential_pipeline.handlers._safe_fetch import safe_fetch_card
 from potential.features.potential_pipeline.render.list_view import (
     fire_and_forget_list_render,
 )
@@ -147,10 +148,14 @@ async def handle_pot_card_action(
         contact_id_raw = data.get("contact_id")
         if contact_id_raw is not None:
             contact_id = int(contact_id_raw)
-            card = await card_fetcher.fetch_card(
+            card = await safe_fetch_card(
+                card_fetcher,
                 contact_id=contact_id,
                 telegram_id=telegram_id,
             )
+            if card is None:
+                callback_answer.text = MainCardTemplates.popup_contact_not_found()
+                return
             popup_text = _mode_guard_popup_text(card.mode)
             if popup_text is not None:
                 logger.info(
@@ -316,10 +321,14 @@ async def handle_pot_card_action(
             )
             return
         contact_id = int(contact_id_raw)
-        card = await card_fetcher.fetch_card(
+        card = await safe_fetch_card(
+            card_fetcher,
             contact_id=contact_id,
             telegram_id=telegram_id,
         )
+        if card is None:
+            callback_answer.text = MainCardTemplates.popup_contact_not_found()
+            return
         # Lazy import: keeps card.py module-import cheap when ARCHIVE not clicked.
         from potential.features.potential_pipeline.handlers.archive.archive_flow import (  # noqa: E501
             enter_archive_flow,
@@ -342,10 +351,14 @@ async def handle_pot_card_action(
             )
             return
         contact_id = int(contact_id_raw)
-        card = await card_fetcher.fetch_card(
+        card = await safe_fetch_card(
+            card_fetcher,
             contact_id=contact_id,
             telegram_id=telegram_id,
         )
+        if card is None:
+            callback_answer.text = MainCardTemplates.popup_contact_not_found()
+            return
         if card.mode == CardMode.REJECTED:
             callback_answer.text = CallbackFlowTemplates.popup_blocked_by_rejected()
             logger.info(

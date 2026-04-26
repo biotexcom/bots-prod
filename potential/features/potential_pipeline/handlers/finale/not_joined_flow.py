@@ -20,11 +20,12 @@ the sub-period card.
 from __future__ import annotations
 
 import structlog
-from aiogram import Bot, F, Router
+from aiogram import Bot, F, Router, flags
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery
+from aiogram.utils.callback_answer import CallbackAnswer
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
@@ -49,6 +50,9 @@ from potential.features.potential_pipeline.render.sub_finale import (
 )
 from potential.features.potential_pipeline.templates.finale_not_joined import (
     FinaleNotJoinedTemplates,
+)
+from potential.features.potential_pipeline.templates.main_card import (
+    MainCardTemplates,
 )
 from potential.services.protocols import CardFetcher, NotJoinedMarker
 
@@ -119,10 +123,12 @@ def create_finale_not_joined_router() -> Router:
         ),
         FlowStepCb.filter(F.step == FlowStepAction.SAVE),
     )
+    @flags.callback_answer(pre=False)
     @inject
     async def on_save(
         cb: CallbackQuery,
         state: FSMContext,
+        callback_answer: CallbackAnswer,
         service: FromDishka[NotJoinedMarker],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
@@ -143,19 +149,13 @@ def create_finale_not_joined_router() -> Router:
                 normalized_by_llm=ctx.normalized_by_llm,
             )
         except FinaleWriteError as e:
-            # User-recoverable: write failure → log + show the toast via the
-            # default CallbackAnswerMiddleware (we don't set a custom answer
-            # here because @flags.callback_answer is not enabled — the safer
-            # default is to log and let the trainee retry via the same button.
-            # Re-raising would surface the error to the trainee as a generic
-            # error toast from TelegramErrorMiddleware which is fine for an
-            # infra error per error-handling.md §2 row "Yes/Yes").
             logger.exception(
                 "contact_not_joined_program_save_failed",
                 contact_id=ctx.entity_id,
                 telegram_id=ctx.telegram_id,
                 error=type(e).__name__,
             )
+            callback_answer.text = MainCardTemplates.popup_save_failed_retry()
             return
         # Re-fetch card -- compute_card_mode now flips to NOT_JOINED.
         card = await card_fetcher.fetch_card(

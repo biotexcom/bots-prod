@@ -47,7 +47,7 @@ from __future__ import annotations
 from typing import Any, Final
 
 import structlog
-from aiogram import Bot, F, Router
+from aiogram import Bot, F, Router, flags
 from aiogram.filters import Filter, StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
@@ -56,6 +56,7 @@ from aiogram.types import (
     InlineKeyboardButton,
     InlineKeyboardMarkup,
 )
+from aiogram.utils.callback_answer import CallbackAnswer
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 from redis.asyncio import Redis
@@ -86,6 +87,9 @@ from potential.features.potential_pipeline.render.main_card import (
 )
 from potential.features.potential_pipeline.templates.callback_flow import (
     CallbackFlowTemplates,
+)
+from potential.features.potential_pipeline.templates.main_card import (
+    MainCardTemplates,
 )
 from potential.models.candidate_event import CandidateEvent
 from potential.models.enums import EventType
@@ -387,11 +391,13 @@ def create_callback_flow_router() -> Router:
         StateFilter(CallbackFlowSG.step0_suggestions),
         SugCb.filter(F.action == _SugAction.PICK),
     )
+    @flags.callback_answer(pre=False)
     @inject
     async def on_pick(
         cb: CallbackQuery,
         state: FSMContext,
         callback_data: SugCb,
+        callback_answer: CallbackAnswer,
         queue_returner: FromDishka[QueueReturner],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
@@ -399,7 +405,14 @@ def create_callback_flow_router() -> Router:
     ) -> None:
         result = await build_suggestion_context(cb, state, callback_data)
         if result is None:
-            # Stale idx (kept keyboard across restart) -- silent return.
+            # Stale idx (kept keyboard across restart) -- toast + return.
+            assert cb.from_user is not None
+            logger.info(
+                "callback_pick_stale_idx",
+                telegram_id=cb.from_user.id,
+                idx=callback_data.idx,
+            )
+            callback_answer.text = MainCardTemplates.popup_session_expired()
             return
         ctx, _suggestion = result
         # Pull previous_event_id BEFORE clearing FSM (ctx already snapshot'd
@@ -417,6 +430,7 @@ def create_callback_flow_router() -> Router:
             redis=redis,
             queue_returner=queue_returner,
             card_fetcher=card_fetcher,
+            callback_answer=callback_answer,
             telegram_id=ctx.telegram_id,
             contact_id=ctx.entity_id,
             entry_msg_id=ctx.entry_msg_id,
@@ -437,10 +451,12 @@ def create_callback_flow_router() -> Router:
         ),
         FlowStepCb.filter(F.step == FlowStepAction.SAVE),
     )
+    @flags.callback_answer(pre=False)
     @inject
     async def on_save(
         cb: CallbackQuery,
         state: FSMContext,
+        callback_answer: CallbackAnswer,
         queue_returner: FromDishka[QueueReturner],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
@@ -454,6 +470,7 @@ def create_callback_flow_router() -> Router:
             redis=redis,
             queue_returner=queue_returner,
             card_fetcher=card_fetcher,
+            callback_answer=callback_answer,
             telegram_id=ctx.telegram_id,
             contact_id=ctx.entity_id,
             entry_msg_id=ctx.entry_msg_id,
@@ -526,6 +543,7 @@ async def _return_and_render(
     redis: Redis,
     queue_returner: QueueReturner,
     card_fetcher: CardFetcher,
+    callback_answer: CallbackAnswer,
     telegram_id: int,
     contact_id: int,
     entry_msg_id: int,
@@ -570,6 +588,7 @@ async def _return_and_render(
             contact_id=contact_id,
             reason_code=reason_code,
         )
+        callback_answer.text = MainCardTemplates.popup_save_failed_retry()
         return
 
     # Best-effort cross-trainee Redis cleanup -- swallowed inside the helper.

@@ -221,6 +221,7 @@ async def test_archive_and_render_writes_then_renders_confirm() -> None:
     )
 
     await _archive_and_render(
+        callback_answer=MagicMock(),
         bot=bot,
         archiver=archiver,
         card_fetcher=card_fetcher,
@@ -271,6 +272,7 @@ async def test_archive_and_render_on_archive_write_error_reverts_main_render() -
     card_fetcher.fetch_card.return_value = _card(mode=CardMode.NORMAL)
 
     await _archive_and_render(
+        callback_answer=MagicMock(),
         bot=bot,
         archiver=archiver,
         card_fetcher=card_fetcher,
@@ -311,6 +313,7 @@ async def test_archive_and_render_post_commit_contact_missing_no_render() -> Non
     )
 
     await _archive_and_render(
+        callback_answer=MagicMock(),
         bot=bot,
         archiver=archiver,
         card_fetcher=card_fetcher,

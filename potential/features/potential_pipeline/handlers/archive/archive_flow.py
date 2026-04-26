@@ -40,7 +40,7 @@ telegram_id / reason_code / criteria_codes are logged.
 from __future__ import annotations
 
 import structlog
-from aiogram import Bot, F, Router
+from aiogram import Bot, F, Router, flags
 from aiogram.filters import Filter, StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
@@ -49,6 +49,7 @@ from aiogram.types import (
     InlineKeyboardButton,
     InlineKeyboardMarkup,
 )
+from aiogram.utils.callback_answer import CallbackAnswer
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
@@ -332,18 +333,27 @@ def create_archive_flow_router() -> Router:
         StateFilter(ArchiveFlowSG.step0_suggestions),
         SugCb.filter(F.action == _SugAction.PICK),
     )
+    @flags.callback_answer(pre=False)
     @inject
     async def on_pick(
         cb: CallbackQuery,
         state: FSMContext,
         callback_data: SugCb,
+        callback_answer: CallbackAnswer,
         archiver: FromDishka[ContactArchiver],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
     ) -> None:
         result = await build_suggestion_context(cb, state, callback_data)
         if result is None:
-            # Stale idx (kept keyboard across restart) -- silent return.
+            # Stale idx (kept keyboard across restart) -- toast + return.
+            assert cb.from_user is not None
+            logger.info(
+                "archive_pick_stale_idx",
+                telegram_id=cb.from_user.id,
+                idx=callback_data.idx,
+            )
+            callback_answer.text = MainCardTemplates.popup_session_expired()
             return
         ctx, suggestion = result
         if suggestion.code == "doctor_reject_reused":
@@ -359,6 +369,7 @@ def create_archive_flow_router() -> Router:
             bot=bot,
             archiver=archiver,
             card_fetcher=card_fetcher,
+            callback_answer=callback_answer,
             telegram_id=ctx.telegram_id,
             contact_id=ctx.entity_id,
             entry_msg_id=ctx.entry_msg_id,
@@ -379,10 +390,12 @@ def create_archive_flow_router() -> Router:
         ),
         FlowStepCb.filter(F.step == FlowStepAction.SAVE),
     )
+    @flags.callback_answer(pre=False)
     @inject
     async def on_save(
         cb: CallbackQuery,
         state: FSMContext,
+        callback_answer: CallbackAnswer,
         archiver: FromDishka[ContactArchiver],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
@@ -394,6 +407,7 @@ def create_archive_flow_router() -> Router:
             bot=bot,
             archiver=archiver,
             card_fetcher=card_fetcher,
+            callback_answer=callback_answer,
             telegram_id=ctx.telegram_id,
             contact_id=ctx.entity_id,
             entry_msg_id=ctx.entry_msg_id,
@@ -459,6 +473,7 @@ async def _archive_and_render(
     bot: Bot,
     archiver: ContactArchiver,
     card_fetcher: CardFetcher,
+    callback_answer: CallbackAnswer,
     telegram_id: int,
     contact_id: int,
     entry_msg_id: int,
@@ -497,6 +512,7 @@ async def _archive_and_render(
             contact_id=contact_id,
             reason_code=reason_code,
         )
+        callback_answer.text = MainCardTemplates.popup_save_failed_retry()
         # Best-effort: re-render the original main card so the trainee can
         # retry. Status didn't flip (txn rolled back), so the card mode is
         # still NORMAL/REJECTED/OTHER_ACTIVE.

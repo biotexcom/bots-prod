@@ -212,6 +212,7 @@ async def test_return_and_render_writes_then_renders_confirm() -> None:
         ) as fnf,
     ):
         await _return_and_render(
+        callback_answer=MagicMock(),
             bot=bot,
             redis=redis,
             queue_returner=queue_returner,
@@ -264,6 +265,7 @@ async def test_return_and_render_save_failed_skips_confirm() -> None:
         ) as fnf,
     ):
         await _return_and_render(
+        callback_answer=MagicMock(),
             bot=bot,
             redis=redis,
             queue_returner=queue_returner,
@@ -316,6 +318,7 @@ async def test_return_and_render_cleanup_called_after_txn_only() -> None:
         ),
     ):
         await _return_and_render(
+        callback_answer=MagicMock(),
             bot=bot,
             redis=redis,
             queue_returner=queue_returner,
