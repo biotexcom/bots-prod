@@ -85,8 +85,16 @@ All 19 PM-S8 entries from the plan are addressed by the implementation:
 - **bug-S8-01** must be fixed in next phase — see `docs/plans/BUGS-FOUND-IN-S8.md`.
 - E2E scenario coverage is REPRESENTATIVE (~30 scenarios across 8 blocks), not exhaustive. The plan's full 50-scenario inventory in `docs/plans/2026-04-26-phase-s8.md` §"Tasks 4–11" remains valid; remaining ones can be added as regressions surface or proactively when a phase touches a covered handler.
 
+### Post-work (Task 14)
+1. **`/lint`** — ruff E501 + E402 fixed across 10 files; 4 manual mutations killed on validators + helpers (per plan §Task 14 Step 2 — mutmut broken on 3.13, manual analysis instead). lizard max CCN = 4 (well under 15 budget). vulture clean. bandit no high/medium severity findings.
+2. **`/test-quality`** — Hypothesis property tests on validator boundaries already in place; manual mutations confirm tests catch each: `>` → `>=` on callback_data + text length boundaries, `not in` → `in` on HTML allowlist, `==` → `!=` on assert_button_style — all flipped tests RED, all restored.
+3. **`/audit`** — complexity, dead-code, security, typing all clean for new files. One pre-existing mypy error in `call_bot/repositories/redis_call_state.py:204` (asyncpg hmget signature drift) NOT introduced by S8.
+4. **Manual 6-pass review (no sub-agents per user instruction)** — code-review / simplifier / silent-failure / type-design / comment / test-coverage all clean.
+5. **`/commit`** — Tasks 0–14 across 7 commits, all on master.
+6. **`/progress`** — this entry.
+
 ### Commits
-09fd088 (Task 0), cab0264 (Task 1), 96352d3 (Task 2), dcafb51 (Task 3), ac0c1fe (Tasks 4–11). This commit (Tasks 12–13) appended last.
+09fd088 (Task 0), cab0264 (Task 1), 96352d3 (Task 2), dcafb51 (Task 3), ac0c1fe (Tasks 4–11), ed36faf (Tasks 12–13), a3fdca2 (Task 14 lint).
 
 ## Phase S7: History sub-card + filter system + S6 follow-ups (2026-04-26)
 **Date:** 2026-04-26
