@@ -1,4 +1,97 @@
 
+## Phase S7: History sub-card + filter system + S6 follow-ups (2026-04-26)
+**Date:** 2026-04-26
+**Goal:** Ship the final UX polish for the potential pipeline — `[📜 История]` sub-card with chronological event log + per-trainee session separators (← ты marker), real 10-category filter system with live counts + colored menu, and the residual S6 follow-up backlog (F-Dedup-uniques service-side translation, F-Types Literal tightening, F-ExceptStar dispatcher wraps, F-Simplifications dead-code removal).
+**Plan:** `docs/plans/2026-04-26-phase-s7.md` (17 tasks + 14 PM-S7 pre-mortem items + 18-skill review ledger).
+
+### Created files
+| File | Purpose |
+|------|---------|
+| `potential/services/track_state/filter_predicates.py` | Pure 10-category dispatch over already-folded track states. `_PREDICATES: Final[dict[FilterCategory, Callable]]` + `matches_filter` (zero I/O, O(1) per call). |
+| `potential/services/filter_counts_service.py` | `FilterCountsService.compute_counts(telegram_id) -> dict[FilterCategory, int]`. Two queries (`get_active_ids` + `get_batch_for_contacts`), in-process fold via reused `compute_track_a/b/c` + `compute_finality` + `compute_card_mode`. REQUEST scope. PM-S7-8 spy-tested 2-query budget. |
+| `potential/providers/filter_counts_service.py` | `FilterCountsServiceProvider` (REQUEST). `AnyOf[FilterCountsService, FilterCountsReader]`. |
+| `potential/models/history.py` | `HistorySession` + `HistoryViewData` frozen dataclasses. |
+| `potential/services/history_view.py` | Pure helpers: `is_history_visible`, `build_session_segments`, `format_event_line`. PM-S7-5 synthetic-head detection + WARN log. |
+| `potential/services/history_service.py` | `HistoryService.fetch_history(contact_id, telegram_id) -> HistoryViewData \| None`. Facade over `safe_fetch_card` + `ManagerListReader.get_all` (PM-S7-12: history outlives `is_active=false`). REQUEST scope. |
+| `potential/providers/history_service.py` | `HistoryServiceProvider` (REQUEST). `AnyOf[HistoryService, HistoryFetcher]`. |
+| `potential/features/potential_pipeline/templates/history.py` | Bilingual `HistoryTemplates` — `title`, `btn_back`, `session_separator(name, start, end, you)`, `truncated_older_hint`, `empty_placeholder`, `format(event, lang)` dispatching all 12 EventType members. PM-S7-13 guard test. |
+| `potential/features/potential_pipeline/templates/filter_menu.py` | Bilingual `FilterMenuTemplates` — 10 category labels + reset/back/open + 3 popups + `header_with_filter` (truncate at 30 chars per main-card.md) + `category_label_for_header`. |
+| `potential/features/potential_pipeline/render/sub_history.py` | History sub-card — `build_history_text(card, *, current_telegram_id, trainee_names)` (PM-S7-4 truncation @3500 chars, oldest-first), `build_history_keyboard` (single `[◀ Назад]`), `fire_and_forget_history_render` with module-local `_pending_renders` set. PM-S7-6: at most one `← ты` marker. |
+| `potential/features/potential_pipeline/render/filter_view.py` | Filter menu — `build_filter_text` + `build_filter_keyboard` (2x5 colored buttons via `styled_button` Bot API 9.4: active=`success`, count=0=`danger`, default=`primary`; reset red when no filter). `fire_and_forget_filter_render` with module-local set. |
+| `potential/features/potential_pipeline/handlers/history.py` | `handle_pot_history_open` + `handle_pot_history_back` plain async functions. **No router** — dispatched inline in `handle_pot_card_action` via lazy import (telegram-features SKILL §"Sub-router order"). |
+| `potential/features/potential_pipeline/handlers/filter_menu.py` | 4 handlers (`handle_open_filter_menu`/`handle_pot_filter_pick`/`handle_pot_filter_reset`/`handle_pot_filter_back_to_list`) + `create_filter_menu_router`. Disjoint `flt:`/`flm:` prefixes from `PotCard` `c:`. |
+| 4 test files (`test_filter_predicates.py`, `test_filter_counts_service.py`, `test_history_view.py`, `test_history_service.py`) | Unit + DB-integration. ~50 new tests. |
+| 4 render test files (`test_filter_view.py`, `test_sub_history.py`, `test_history_templates_bilingual.py`, `test_filter_menu_uz_differs.py`) | Keyboard layout + bilingual snapshots. |
+| 2 handler test files (`test_filter_menu_handlers.py`, `test_history_handler.py`) | Handler-level unit tests. |
+
+### Modified files (key changes)
+| File | What changed |
+|------|-------------|
+| `potential/repositories/contact_potential_repo.py` | New `get_active_ids(telegram_id) -> list[int]` method — small SELECT over partial index `idx_contacts_pipeline_active`. Phase S7 input for `FilterCountsService`. |
+| `potential/repositories/protocols.py` | New `ContactActiveIdsReader` Protocol (repo Protocol). |
+| `potential/services/protocols.py` | New `FilterCountsReader` + `HistoryFetcher` Protocols (service Protocols, per Skill #4 layered placement). 12 `original_lang: str → Literal["ru", "uz"]` tightenings. |
+| `potential/providers/contact_potential.py` | `ContactPotentialProvider` extends `AnyOf[..., ContactActiveIdsReader]`. |
+| `potential/providers/list_service.py` | `ListServiceProvider` gains `FilterCountsReader` dep. |
+| `potential/services/list_service.py` | `ListPageService.fetch_page` rewrite — fetches ALL active rows (LIMIT 10000 — bounded ~100/trainee per spec), folds, applies filter post-fold, paginates filtered list. Page clamping (PM-S7-3) with INFO log. Returns `total_unfiltered` only when filter set (PM-S7-11). |
+| `potential/models/list_page.py` | `ListPageData` adds `total_unfiltered: int = 0` field. |
+| `potential/models/enums.py` | New `PotFilterAction(StrEnum)` — OPEN/RESET/BACK_TO_LIST. |
+| `potential/features/potential_pipeline/callbacks.py` | `PotFilter` renamed → `PotFilterPick` (same `flt:` prefix, wire-compat). New `PotFilterMeta` (prefix `flm:`). New `CardAction.HISTORY_BACK`. |
+| `potential/features/potential_pipeline/render/list_view.py` | `[🎯 Фильтр]` button now `PotFilterMeta(action=OPEN)` (was `PotFilter(category=WAITING_PERIOD)` sentinel). `build_list_text` uses `header_with_filter` when filter active. |
+| `potential/features/potential_pipeline/render/main_card.py` | `[📜 История]` button via `_history_btn(card)` helper — `style="danger"` when `is_history_visible(card.events)` is False, else `"primary"`. |
+| `potential/features/potential_pipeline/handlers/card.py` | HISTORY / HISTORY_BACK actions dispatched **inline** via lazy import (NOT a sibling router — would be matched by `card_router.PotCard.filter()` first per telegram-features SKILL §"Sub-router order"). `on_card_action` + `handle_pot_card_action` gain `history_fetcher: HistoryFetcher` + `settings: Settings` deps. Old `PotFilterPick.filter()` stub deleted. |
+| `potential/features/potential_pipeline/handlers/__init__.py` | `register_all` includes `create_filter_menu_router()`. |
+| `potential/features/potential_pipeline/templates/main_card.py` | `popup_history_coming_soon` → `popup_history_empty`. `popup_archive_coming_soon` removed (S6 F-Simplifications). |
+| `potential/services/finale_service.py` | `mark_not_joined_program`: dedicated `except UniqueViolationError` BEFORE generic catch — translates to `FinaleWriteError("already not_joined_program (dedup)")` for diagnostics + INFO log `contact_not_joined_program_duplicate_blocked`. |
+| `potential/services/callback_service.py` | `return_to_queue`: same dedicated UniqueViolation branch — `CallbackQueueWriteError("already returned_to_queue (dedup)")` + INFO log `contact_returned_to_queue_duplicate_blocked`. |
+| `potential/features/potential_pipeline/handlers/track_a/dispatcher.py` + `track_b/dispatcher.py` + `track_c/dispatcher.py` | Entry-point `card_fetcher.fetch_card` wrapped in `safe_fetch_card`; `if card is None: return` with INFO log `track_*_dispatch_contact_deleted_race` (S7-13 / F-ExceptStar). |
+| `tests/potential/providers/test_providers.py` + `test_other_service_provider.py` | `_StubInfra` adds `manager_list_reader: ManagerListReader` REQUEST-scope mock (HistoryServiceProvider needs it). New `test_filter_counts_service_resolves_at_request_scope`. |
+| `tests/potential/scenarios/test_list_and_card.py` | Updated for new `ListPageService(reader=, events=, counts_reader=)` signature. |
+| 5 card-handler test files | All `handle_pot_card_action` call sites get `history_fetcher=AsyncMock(), settings=MagicMock()` kwargs. |
+| `tests/potential/features/potential_pipeline/test_callback_data_prefix_uniqueness.py` | ALLOWED_PREFIXES adds `flm`. |
+
+### How It Works
+1. **History sub-card click**: `[📜 История]` on main card → `PotCard(action=HISTORY)` → caught by `card_router.PotCard.filter()` → `handle_pot_card_action` dispatches inline via lazy `from .handlers.history import handle_pot_history_open` → calls `HistoryFetcher.fetch_history` (facade over `CardFetcher + ManagerListReader`) → `is_history_visible` check → if empty: `popup_history_empty()` toast, no edit; else: `fire_and_forget_history_render` builds bilingual session-segmented text with `← ты` on current trainee's last session and edits the main message.
+2. **History `[◀ Назад]`**: `PotCard(action=HISTORY_BACK)` → `handle_pot_history_back` → re-renders main card via `fire_and_forget_card_render`.
+3. **Filter menu open**: list footer `[🎯 Фильтр]` button now `PotFilterMeta(action=OPEN)` (prefix `flm:` — disjoint from `PotCard`). Caught by `filter_menu_router` (sibling) → `handle_open_filter_menu` → fetches counts via `FilterCountsReader` → renders 2x5 colored keyboard.
+4. **Filter pick**: `PotFilterPick(category=...)` → `handle_pot_filter_pick`. Already-active → toast. count=0 → toast. Else: `save_ui_state(filter, page=1)` + re-render menu (stays open per spec).
+5. **Filter reset / back-to-list**: `PotFilterMeta(action=RESET/BACK_TO_LIST)` → handler clears filter / closes menu by `fetch_page` + render list.
+6. **2-query budget (PM-S7-8)**: `FilterCountsService.compute_counts` does exactly two SQL fetches — `get_active_ids` + `get_batch_for_contacts` — then folds 10 categories × N contacts in-process. PM-S7-1: at ~100 active contacts this is 1000 predicate calls / click, well under 50ms.
+7. **Page-clamp on filter shrink (PM-S7-3)**: when the filter narrows the set such that the requested page exceeds total_pages, `ListPageService.fetch_page` clamps to last available page and emits INFO `list_page_clamped`.
+
+### Bugs Found and Fixed (during execution)
+- **`build_session_segments` head-fields not updated post-end-event**: when a session-end event closed `current` and the next event was `ADDED_TO_PIPELINE`, the head fields stayed at the post-end placeholders → second session got `trainee_telegram_id=0`. Fix: split the branches — `ADDED_TO_PIPELINE` always opens a new session, regardless of whether `current` is empty (only emits "open session" closure if `current` is non-empty).
+- **HistoryTemplates lang param vs `_lang_var` mismatch**: `format(event, lang="uz")` was passed but `_t(ru, uz)` reads `_lang_var.get()` — tests had to set `_lang_var` to match. Documented in template tests.
+- **Pyright cache out of sync**: many `reportMissingImports` false positives during execution. All resolved at runtime; tests pass.
+
+### Pre-mortem hardening (PM-S7-1..14)
+14 PM-S7 entries from the plan all addressed:
+- **PM-S7-1** O(n) compute_counts — bounded by `count_active`; 2-query budget.
+- **PM-S7-2** Counts go stale during typing — fresh-on-click documented.
+- **PM-S7-3** Page out of range when filter shrinks — clamp + INFO log.
+- **PM-S7-4** History grows unboundedly — truncate oldest @3500 chars.
+- **PM-S7-5** Missing `added_to_pipeline` — synthetic head + WARN log.
+- **PM-S7-6** Multiple `← ты` markers — only LAST session matching `current_tid`.
+- **PM-S7-7** Filter buttons across tab switch — `events_isolation` (existing).
+- **PM-S7-8** N+1 in compute_counts — spy test (2 SQL fetches).
+- **PM-S7-9** safe_fetch_card non-ContactNotFoundError — narrow catch only.
+- **PM-S7-10** Dedup blocks legitimate retries — finalization markers idempotent.
+- **PM-S7-11** total_unfiltered default leaks — kept as `int = 0`, populated only when filter set.
+- **PM-S7-12** get_active_active masks deactivated trainees — uses `get_all()` instead.
+- **PM-S7-13** Unknown EventType warning leaks — guard test for every member.
+- **PM-S7-14** Silent dead route on new PotFilterAction — drift-lock test.
+
+### Test Results
+- **2063 passed, 31 warnings** (was 1942 after S6; +121 net new tests counting prior incremental commits + 16 added by S7).
+- 1 known DB-sharing flake (`test_migration_005::test_unrelated_event_does_not_block_assignment`) — passes in isolation.
+
+### Open Follow-Ups
+- **F-ExceptStar-Deep-Sites:** ~70 raw `card_fetcher.fetch_card` calls inside FSM-flow internals (not entry-point dispatchers). Each is reached AFTER a fresh dispatcher entry, so race window is sub-millisecond inside transactions. Wrap when next bug surfaces.
+- **F-Types-Status:** `ContactReturnToQueueWriter.return_to_queue_fields_on_conn.status: str` → `Literal["hot", "warm"]`. Cross-file plumbing — deferred.
+- **F-Types-Preconditions:** `ProgramJoinedMarker.mark_joined_program(*, preconditions: FinalePreconditions)` instead of two `int` event ids — encodes invariant in parameter.
+
+### Commits
+e67034c, 4708c85, bbe104e, 14a2f51, 8f4daf7, 75b5dad, c43d427, 11d5672, 1e49414, 843ecd9, 772b6f0, fdb1e3e, 9af7c23, a64e907, 58ff892, 8e346d4 (this commit appended last).
+
 ## Phase S5b: Replace forum-topics with single-chat reply-keyboard tabs (2026-04-23)
 **Date:** 2026-04-23
 **Goal:** Eliminate Telegram forum-topics from the trainee UX. Single private DM, single main message identified by `main_msg_id`, persistent one-button `ReplyKeyboardMarkup` that swaps between `📞 Обзвон` and `💎 Потенциальные`. Webhooks write state unconditionally but render only when the trainee is actively viewing this contact's card. Onboarding cascade removed; `/start` renders the batch list directly.

@@ -12,6 +12,7 @@ from aiogram.utils.callback_answer import CallbackAnswer
 from dishka.integrations.aiogram import FromDishka, inject
 
 from call_bot.repositories.redis_session import RedisTraineeSession
+from libs.config import Settings
 from libs.i18n import _lang_var
 from potential.common.popup import popup_if
 from potential.features.potential_pipeline.callbacks import (
@@ -34,7 +35,6 @@ from potential.models.track_state import (
     OtherTrackState,
     PeriodTrackState,
 )
-from libs.config import Settings
 from potential.repositories.redis_potential_session import RedisPotentialSession
 from potential.services.protocols import (
     CardFetcher,

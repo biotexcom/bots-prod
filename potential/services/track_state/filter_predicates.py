@@ -38,11 +38,11 @@ def _today_period(a: PeriodTrackState, now: date) -> bool:
 
 
 def _today_analyses(b: AnalysisTrackState, now: date) -> bool:
-    if b.kind == TrackStateKind.ANALYSIS_ACTIVE and b.appointment_date == now:
-        return True
-    if b.kind == TrackStateKind.TREATMENT_ACTIVE and b.treatment_end_date == now:
-        return True
-    return False
+    return (
+        b.kind == TrackStateKind.ANALYSIS_ACTIVE and b.appointment_date == now
+    ) or (
+        b.kind == TrackStateKind.TREATMENT_ACTIVE and b.treatment_end_date == now
+    )
 
 
 def _today_other(c: OtherTrackState, now: date) -> bool:
@@ -109,7 +109,7 @@ def _idle(
     )
 
 
-_PREDICATES: Final[dict[FilterCategory, Callable[..., bool]]] = {  # noqa: RUF012
+_PREDICATES: Final[dict[FilterCategory, Callable[..., bool]]] = {
     FilterCategory.TODAY: lambda *, track_a, track_b, track_c, mode, now, **_: (
         mode == CardMode.NORMAL
         and _today(track_a=track_a, track_b=track_b, track_c=track_c, now=now)

@@ -46,7 +46,7 @@ def is_history_visible(events: Iterable[CandidateEvent]) -> bool:
 def build_session_segments(
     events: list[CandidateEvent],
     *,
-    current_telegram_id: int,  # noqa: ARG001 — kept for signature stability; renderer applies the marker
+    current_telegram_id: int,
 ) -> list[HistorySession]:
     """Walk events ASC, partition into HistorySession chunks. Pure."""
     if not events:

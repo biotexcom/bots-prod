@@ -37,7 +37,7 @@ def build_filter_text() -> str:
     return FilterMenuTemplates.menu_title()
 
 
-_LABEL_FNS: Final[dict[FilterCategory, Callable[..., str]]] = {  # noqa: RUF012
+_LABEL_FNS: Final[dict[FilterCategory, Callable[..., str]]] = {
     FilterCategory.TODAY: FilterMenuTemplates.label_today,
     FilterCategory.OVERDUE: FilterMenuTemplates.label_overdue,
     FilterCategory.WAITING_PERIOD: FilterMenuTemplates.label_waiting_period,

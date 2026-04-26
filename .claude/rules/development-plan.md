@@ -161,8 +161,8 @@ New pipeline package `potential/` alongside `call_bot/`. Full architecture: `doc
 - Anti-patterns expanded list (no `state.clear()` in CANCEL, no `events[::-1]`, no `dict()` in payloads, no PII in logs, no `except asyncpg.PostgresError` in service body).
 - Test factories: `make_candidate_event`, `st_candidate_event`, `st_track_c_event_chain` with Hypothesis CI profile (200 examples).
 
-#### Phase S7: History + filters + polish
-**Context:** Final UX polish. `[📜 История]` sub-card with chronological event log + session separators (different trainees). 10 filter categories with live counts + menu UI. Pagination refinement. Any remaining edge cases.
+#### Phase S7: History + filters + polish — DONE (2026-04-26)
+**Plan:** `docs/plans/2026-04-26-phase-s7.md`. **Context:** Final UX polish. `[📜 История]` sub-card with chronological event log + session separators (different trainees). 10 filter categories with live counts + menu UI. Pagination refinement. Any remaining edge cases.
 **Bilingual UI (MANDATORY):** session-separator text, event-type emoji+label mapping, 10 filter category names, "Сбросить"/"Назад", filter counts header (`Потенциальные (5/47 • Фильтр: ⏳ Ждут месячные)`), plural forms via `_plural_ru` / `_plural_uz` — all via `_t(ru, uz)`. Final completion check (see architecture §0) MUST pass: zero hardcoded Russian UI strings outside templates/constants.
 1. **History sub-card** (`render/history_view.py`) — read all events for contact, render chronologically with emoji per event type. Use `reason_ru` or `reason_uz` based on `_lang_var.get()`. Add session separators: `━━━ Работа trainee {name} ({period}) ━━━` based on `added_to_pipeline` → `contact_returned_to_queue` chain. Current session marked `← ты`.
 2. **Empty-history handling** — disabled `[📜 История]` button with popup when no events besides `added_to_pipeline`.
