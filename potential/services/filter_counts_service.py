@@ -1,0 +1,91 @@
+"""FilterCountsService — fold all active contacts' events once, count per category.
+
+Phase S7. Two queries total (PM-S7-8):
+  1. ContactActiveIdsReader.get_active_ids — small SELECT.
+  2. EventBulkReader.get_batch_for_contacts — single bulk fetch (= ANY).
+
+Then folds in-process via compute_track_a/b/c + compute_finality + compute_card_mode
+(reused S2/S4/S5/S6 pure functions) and dispatches to filter_predicates.matches_filter.
+
+No caching — `potential-list-ui.md` § "Пересчёт счётчиков фильтра" mandates
+fresh-on-click (PM-S7-2).
+
+Architectural note (Skill #4 layered): reader-style service — pure data
+aggregation, no business rules, no side effects. Sits between repository
+(single-table SQL) and orchestration service (transactional writes).
+Consumed by both ListPageService and filter-menu handlers.
+"""
+
+from __future__ import annotations
+
+from datetime import date
+
+import structlog
+
+from libs.common.time import business_today
+from potential.models.enums import FilterCategory
+from potential.repositories.protocols import (
+    ContactActiveIdsReader,
+    EventBulkReader,
+)
+from potential.services.track_state import (
+    compute_card_mode,
+    compute_finality,
+    compute_track_a,
+    compute_track_b,
+    compute_track_c,
+)
+from potential.services.track_state.filter_predicates import matches_filter
+
+logger = structlog.get_logger(__name__)
+
+
+class FilterCountsService:
+    __slots__ = ("_events", "_reader")
+
+    def __init__(
+        self,
+        *,
+        reader: ContactActiveIdsReader,
+        events: EventBulkReader,
+    ) -> None:
+        self._reader = reader
+        self._events = events
+
+    async def compute_counts(
+        self, telegram_id: int,
+    ) -> dict[FilterCategory, int]:
+        ids = await self._reader.get_active_ids(telegram_id)
+        if not ids:
+            return dict.fromkeys(FilterCategory, 0)
+
+        events_by_id = await self._events.get_batch_for_contacts(ids)
+        now: date = business_today()
+        counts: dict[FilterCategory, int] = dict.fromkeys(FilterCategory, 0)
+
+        for cid in ids:
+            events = events_by_id.get(cid, [])
+            track_a = compute_track_a(events, now=now)
+            track_b = compute_track_b(events, now=now)
+            track_c = compute_track_c(events, now=now)
+            final = compute_finality(events)
+            mode = compute_card_mode(events, (track_a, track_b, track_c), final)
+            for cat in FilterCategory:
+                if matches_filter(
+                    cat,
+                    track_a=track_a,
+                    track_b=track_b,
+                    track_c=track_c,
+                    final=final,
+                    mode=mode,
+                    now=now,
+                ):
+                    counts[cat] += 1
+
+        logger.debug(
+            "filter_counts_computed",
+            telegram_id=telegram_id,
+            active=len(ids),
+            counts={c.value: n for c, n in counts.items() if n > 0},
+        )
+        return counts

@@ -35,6 +35,20 @@ class CardFetcher(Protocol):
 
 
 @runtime_checkable
+class FilterCountsReader(Protocol):
+    """Service Protocol — implemented by FilterCountsService (Phase S7).
+
+    Lives in services/protocols.py per layered-architecture SKILL §"Protocol
+    placement rule": Protocol lives with the consumer. Both ListPageService
+    and the filter-menu handlers consume this.
+    """
+
+    async def compute_counts(
+        self, telegram_id: int,
+    ) -> dict[FilterCategory, int]: ...
+
+
+@runtime_checkable
 class LLMNormalizer(Protocol):
     """Bilingual phrase normalizer -- structural interface per architecture §14.4.
 

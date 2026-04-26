@@ -135,3 +135,16 @@ async def test_analysis_service_protocols_resolve_at_request_scope(
         assert await request.get(AnalysisVerdictRecorder) is svc
         assert await request.get(TreatmentProlonger) is svc
         assert await request.get(TreatmentCanceller) is svc
+
+
+async def test_filter_counts_service_resolves_at_request_scope(
+    container: AsyncContainer,
+) -> None:
+    """S7: FilterCountsServiceProvider vends Service + FilterCountsReader Protocol."""
+    from potential.services.filter_counts_service import FilterCountsService
+    from potential.services.protocols import FilterCountsReader
+
+    async with container() as request:
+        svc = await request.get(FilterCountsService)
+        assert isinstance(svc, FilterCountsService)
+        assert await request.get(FilterCountsReader) is svc
