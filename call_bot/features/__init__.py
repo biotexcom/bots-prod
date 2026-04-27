@@ -12,11 +12,14 @@ from libs.common.discovery import discover_routers
 if TYPE_CHECKING:
     from dishka import AsyncContainer
 
+    from libs.middleware import ContentFilterMiddleware
+
 PRIORITY: dict[str, int] = {"call_trainee": -1}
 
 
 async def auto_discover(
     container: AsyncContainer | None = None,
+    content_mw: ContentFilterMiddleware | None = None,
 ) -> list[Router]:
     """Auto-discover routers from feature subpackages."""
     assert __package__ is not None
@@ -25,4 +28,5 @@ async def auto_discover(
         __package__,
         PRIORITY,
         container=container,
+        content_mw=content_mw,
     )
