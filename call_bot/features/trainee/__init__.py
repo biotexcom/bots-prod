@@ -1,9 +1,18 @@
 """Trainee feature — private chat with access control and callback handlers.
 
+Phase S9: setup() accepts the global ContentFilterMiddleware so register_all
+can register any text-input states the trainee feature owns. Today the
+trainee surface is callback-only (no FSM text states) -- register_all does
+nothing with content_mw. Documented in PM-S9-3.
+
 Phase S5b: forum-topic isolation removed. All trainee interaction happens in
 the root DM with a single main message + persistent reply-keyboard. Tab-switch
 handlers route between obzvon (this feature) and potential (separate feature).
 """
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
 
 import structlog
 from aiogram import Router
@@ -12,10 +21,13 @@ from libs.middleware.feature.manager_access import ManagerAccessMiddleware
 from libs.telegram.filters import PrivateChatFilter
 from libs.templates.manager_access import ManagerAccessTemplates
 
+if TYPE_CHECKING:
+    from libs.middleware import ContentFilterMiddleware
+
 logger = structlog.get_logger(__name__)
 
 
-def setup() -> Router:
+def setup(content_mw: ContentFilterMiddleware | None = None) -> Router:
     """Create router with access middleware and callback handlers.
 
     Execution order per update:
@@ -45,6 +57,6 @@ def setup() -> Router:
     # trigger handlers/__init__.py → tab_switch_callback → coordinator.
     from call_bot.features.trainee.handlers import register_all
 
-    register_all(router)
+    register_all(router, content_mw)
 
     return router
