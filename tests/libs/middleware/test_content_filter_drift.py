@@ -1,0 +1,131 @@
+"""Drift-lock for Phase S9 ContentFilterMiddleware state registrations.
+
+Three assertions:
+1. Source-grep: count waiting_(input|manual) State definitions across the
+   potential pipeline handlers tree -- must be exactly 24.
+2. Live container: bootstrap create_dp(MemoryStorage()) + run auto_discover
+   for both features with content_mw=dp["content_filter_mw"]; walk every
+   StatesGroup subclass under potential.features.potential_pipeline.handlers
+   and assert each waiting_input/waiting_manual State is in
+   content_mw._rules.
+3. Cross-check: the live-container registered_count must be at least the
+   source_grep count (catches a silently-skipped flow's register_all).
+
+Per .claude/rules/testing.md §29: source-grep counterpart is more robust
+than aiogram introspection, which can break on internal refactors.
+"""
+
+from __future__ import annotations
+
+import importlib
+import inspect
+import pkgutil
+import re
+from pathlib import Path
+
+import pytest
+from aiogram.fsm.state import State, StatesGroup
+from aiogram.fsm.storage.memory import MemoryStorage
+
+import potential.features.potential_pipeline.handlers as handlers_pkg
+from call_bot.features import auto_discover as discover_call_features
+from libs.middleware import ContentFilterMiddleware
+from main import create_dp
+from potential.features import auto_discover as discover_potential_features
+
+pytestmark = [pytest.mark.timeout(30)]
+
+
+EXPECTED_WAITING_STATE_COUNT = 24
+
+
+from types import ModuleType
+
+
+def _iter_states_groups(package: ModuleType) -> list[type[StatesGroup]]:
+    """Walk every submodule, return every StatesGroup subclass exported.
+
+    No broad try/except: importlib returns cached modules. If any module
+    fails to import, the test failure is the correct signal (broken handler).
+    """
+    seen: set[type[StatesGroup]] = set()
+    assert package.__file__ is not None
+    pkg_path = Path(package.__file__).parent
+    for module_info in pkgutil.walk_packages(
+        [str(pkg_path)], prefix=package.__name__ + "."
+    ):
+        module = importlib.import_module(module_info.name)
+        for _, obj in inspect.getmembers(module, inspect.isclass):
+            if issubclass(obj, StatesGroup) and obj is not StatesGroup:
+                seen.add(obj)
+    return sorted(seen, key=lambda c: c.__name__)
+
+
+def test_source_grep_count_of_waiting_states_is_24() -> None:
+    """If a new flow lands without updating _TEXT_INPUT_GROUPS, this fails."""
+    handlers_root = Path(handlers_pkg.__file__).parent
+    pattern = re.compile(r"waiting_(input|manual)\s*=\s*State\(\)")
+    count = 0
+    for path in handlers_root.rglob("*.py"):
+        count += len(pattern.findall(path.read_text(encoding="utf-8")))
+    assert count == EXPECTED_WAITING_STATE_COUNT, (
+        f"Expected {EXPECTED_WAITING_STATE_COUNT} waiting_(input|manual) State "
+        f"definitions in {handlers_root}, found {count}. If a new text-input "
+        f"flow was added, update _TEXT_INPUT_GROUPS in handlers/__init__.py "
+        f"AND bump EXPECTED_WAITING_STATE_COUNT here."
+    )
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_every_waiting_state_is_registered_in_global_content_filter() -> None:
+    """Live-container drift lock — catches a missing register() call.
+
+    No DB / Redis required: feature setup() functions are sync 0-arg + content_mw
+    (per .claude/rules/main.md step 5a + Phase S5b). auto_discover with
+    container=None passes only content_mw to setup, which calls register_all
+    which populates content_mw._rules.
+    """
+    # Arrange + Act
+    dp = create_dp(storage=MemoryStorage())
+    content_mw = dp["content_filter_mw"]
+    assert isinstance(content_mw, ContentFilterMiddleware)
+    await discover_call_features(content_mw=content_mw)
+    await discover_potential_features(content_mw=content_mw)
+    rules = content_mw._rules
+
+    # Assert
+    missing: list[str] = []
+    for sg in _iter_states_groups(handlers_pkg):
+        for attr_name in ("waiting_input", "waiting_manual"):
+            state = getattr(sg, attr_name, None)
+            if isinstance(state, State) and state.state is not None:
+                if state.state not in rules:
+                    missing.append(state.state)
+
+    assert not missing, (
+        f"ContentFilterMiddleware missing rules for: {missing}. "
+        f"Add to _TEXT_INPUT_GROUPS in "
+        f"potential/features/potential_pipeline/handlers/__init__.py."
+    )
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_total_registration_count_matches_source_grep() -> None:
+    """Cross-check the live-container count against the source-grep count.
+
+    Catches the case where the live container has FEWER registrations than the
+    source has waiting_* states (something silently skipped), without raising
+    on extra registrations from future features that legitimately register more.
+    """
+    # Arrange + Act
+    dp = create_dp(storage=MemoryStorage())
+    content_mw = dp["content_filter_mw"]
+    await discover_call_features(content_mw=content_mw)
+    await discover_potential_features(content_mw=content_mw)
+
+    # Assert
+    assert len(content_mw._rules) >= EXPECTED_WAITING_STATE_COUNT, (
+        f"Live container registered {len(content_mw._rules)} rules but "
+        f"source has {EXPECTED_WAITING_STATE_COUNT} waiting_* states. "
+        f"Some flow's register_all is skipping a state."
+    )
