@@ -1,6 +1,7 @@
 """Tests for ThrottleMiddleware — callback_query double-click protection."""
 
 import asyncio
+from contextlib import suppress
 from unittest.mock import AsyncMock
 
 
@@ -187,10 +188,8 @@ class TestThrottleMiddleware:
         event.answer = AsyncMock()
 
         # First click — handler raises
-        try:
+        with suppress(ValueError):
             await mw(failing_handler, event, {})
-        except ValueError:
-            pass
 
         # Second click — must pass through (key was cleaned up in finally)
         await mw(good_handler, event, {})

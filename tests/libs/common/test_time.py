@@ -13,7 +13,7 @@ def test_constant_is_tashkent() -> None:
 
 
 def _patched_datetime(fake_utc: datetime) -> MagicMock:
-    """Build a `datetime` mock whose `.now(tz)` returns the UTC moment converted into tz."""
+    """Build a `datetime` mock; `.now(tz)` returns the UTC moment converted into tz."""
     mock = MagicMock(wraps=datetime)
     mock.now.side_effect = lambda tz=None: (
         fake_utc.astimezone(tz) if tz else fake_utc.replace(tzinfo=None)

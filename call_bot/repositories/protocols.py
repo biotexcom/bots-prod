@@ -70,7 +70,7 @@ class ContactAssignmentReleaser(Protocol):
 
 @runtime_checkable
 class ContactPhoneChecker(Protocol):
-    """Phone duplicate check (retained after ImportService removal for future import surfaces)."""
+    """Phone duplicate check (kept after ImportService removal for future imports)."""
 
     async def get_existing_phones(self, phones: list[str]) -> set[str]: ...
 
