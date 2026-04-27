@@ -1,17 +1,20 @@
 """Trainee handlers — register all sub-routers.
 
-Phase S5c order (CRITICAL):
-  1. start_router — catches /start (must precede ContentFilter so /start
-     is not blocked).
-  2. tab_switch_callback — inline-tab callback (TabSwitch.filter()).
-     Order is irrelevant for callback handlers (no filter conflict with
-     content-filter, which only inspects messages), but registering it
-     near the top mirrors S5b precedent.
-  3. batch/card/disposition routers with ContentFilterMiddleware.
+Phase S9: ContentFilterMiddleware is now a single global instance (created in
+main.py::create_dp). The trainee surface is callback-only -- no waiting_input
+states, so register_all does NOT register any rules with content_mw. The
+parameter is accepted to keep a uniform feature signature for future trainee
+text-input flows.
 
-S5c removed the F.text-based tab_switch_to_{obzvon,potential} routers —
-the inline anchor delivers a CallbackQuery instead of a chat message.
+Phase S5c order (CRITICAL):
+  1. start_router -- catches /start
+  2. tab_switch_callback -- inline-tab callback
+  3. batch / card / disposition routers -- callback-only
 """
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
 
 from aiogram import Router
 
@@ -24,26 +27,18 @@ from call_bot.features.trainee.handlers.start import create_start_router
 from call_bot.features.trainee.handlers.tab_switch_callback import (
     create_tab_switch_callback_router,
 )
-from libs.middleware import ContentFilterMiddleware
-from libs.templates.content_filter import ContentFilterTemplates
+
+if TYPE_CHECKING:
+    from libs.middleware import ContentFilterMiddleware
 
 
-def register_all(router: Router) -> None:
+def register_all(
+    router: Router, content_mw: ContentFilterMiddleware | None = None
+) -> None:
+    # content_mw intentionally unused — trainee is callback-only (PM-S9-3).
+    del content_mw
     router.include_router(create_start_router())
     router.include_router(create_tab_switch_callback_router())
-
-    content_mw = ContentFilterMiddleware(
-        default_msg=ContentFilterTemplates.use_menu_buttons(),
-    )
-
-    batch_router = create_batch_router()
-    batch_router.message.outer_middleware(content_mw)
-    router.include_router(batch_router)
-
-    card_router = create_card_router()
-    card_router.message.outer_middleware(content_mw)
-    router.include_router(card_router)
-
-    disposition_router = create_disposition_router()
-    disposition_router.message.outer_middleware(content_mw)
-    router.include_router(disposition_router)
+    router.include_router(create_batch_router())
+    router.include_router(create_card_router())
+    router.include_router(create_disposition_router())
