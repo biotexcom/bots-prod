@@ -102,4 +102,4 @@ Features register `@router.startup()` / `@router.shutdown()` in `setup()` for in
         return parent
     ```
 
-    All `create_xxx_router()` factories take NO arguments (call_bot convention). Middleware + filters go in `setup()` on the parent router. `ManagerAccessMiddleware` attached ONCE on parent; `ContentFilterMiddleware` attached per sub-router where needed (see middleware.md §19).
+    All `create_xxx_router()` factories take NO arguments (call_bot convention). Middleware + filters go in `setup()` on the parent router. `ManagerAccessMiddleware` attached ONCE on parent. **Phase S9: `ContentFilterMiddleware` is GLOBAL** — single instance attached to `dp.message.outer_middleware` in `main.py::create_dp`; sub-routers no longer carry per-router instances. Each feature's `register_all(parent, content_mw)` walks its `StatesGroup`s and calls `content_mw.register(state.state, rule)` for each `waiting_input` / `waiting_manual` state. See `.claude/rules/middleware.md §15` for the recipe and `tests/libs/middleware/test_content_filter_drift.py` for the drift-lock contract that fails CI when a new flow forgets to register.

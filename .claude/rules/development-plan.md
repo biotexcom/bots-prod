@@ -83,65 +83,12 @@ Completed phases: see `docs/plans/` + `PROGRESS.md` + `git log --oneline`.
    - `.claude/rules/unitalk-api.md` — update the "Call states in `api/history/get`" table with the new FAIL/31 and FAIL/65 rows. Revise the note on "Cause code reliability" since FAIL/41 is NOT a dead number — document correct carrier semantics (temporary unroutable vs permanent rejection).
    - `.claude/rules/handlers.md` §15 — add a note about `_NO_CALL_COMBOS` change (FAIL/41 now permits retry).
 ### potential
-All phases S1a–S8 DONE. New pipeline package `potential/` alongside `call_bot/`. Full architecture: `docs/potential/architecture.md`. Business specs: `docs/potential/*.md`. See `CLAUDE.md` for the per-phase done summary and `docs/plans/` for implementation plans.
+All phases S1a–S9 DONE. New pipeline package `potential/` alongside `call_bot/`. Full architecture: `docs/potential/architecture.md`. Business specs: `docs/potential/*.md`. See `CLAUDE.md` for the per-phase done summary and `docs/plans/` for implementation plans.
 
-**Persistent rules that survive S8 (still apply to any future phase):**
+**Persistent rules that survive S9 (still apply to any future phase):**
 
 **State persistence rule (MANDATORY):** every piece of per-user / per-session state (FSM data, flow-in-progress data, session fields, caches with semantic meaning, locks, counters) lives in Redis. Zero in-memory module-level dicts or sets holding user data. Bot restart must NOT lose any in-progress trainee flow. aiogram FSM uses `RedisStorage`; custom state uses `Redis` Hash/String keys with explicit key schemas. Only truly transient process-local state is allowed in memory: `asyncio.Task` strong-reference sets (`_pending: set[Task]` with `add_done_callback(set.discard)`) and TTLCaches where the cache miss is acceptable post-restart (e.g. denied-user lookup cache).
 
 **Bilingual UI rule (MANDATORY):** every UI-text the trainee sees — topic titles, message bodies, button labels, placeholders, popups, hints, auto-criteria suggestions — MUST go through `libs.i18n._t(ru, uz)`. The language is picked from `_lang_var` ContextVar (set by `LangMiddleware` from `event.from_user.language_code`, default `ru`). Hardcoded Russian strings in `potential/` are forbidden except: persisted values (event_type, reason_code, FilterCategory — stability rule PM-1), log event names (snake_case), exception messages, code comments/docstrings. Existing enum values (City, BloodType) use the `_city_display()`/`_blood_type_display()` helpers in `libs/i18n.py`. Every templates file MUST have at least one test that asserts the UZ branch via `_lang_var.set("uz")`. See `docs/potential/architecture.md §0` for full details.
 
-#### Phase S9: ContentFilterMiddleware refactor — single global instance with feature registration
-
-**Workflow BEFORE writing code (MANDATORY per `CLAUDE.md` §"Development workflow" + this file §3.1):**
-1. **Brainstorm** (use `superpowers:brainstorming` if scope changes from below).
-2. **Write implementation plan** at `docs/plans/2026-04-27-phase-s9.md` using `superpowers:writing-plans` skill format. The high-level spec below is the INPUT to the plan, not the plan itself.
-3. **Read 16 skills in main context** per §2.1 + §2.2 below — same set as S8 (skip `fastapi-patterns`, `docker-patterns`, `docker-networking-images`; this phase is also test+infrastructure-heavy). Update plan in-place after each skill read.
-4. **Pre-mortem (PM-S9-N entries)** — at minimum cover: feature forgets to register (drift-lock test handles it), same state registered twice (Task 1 raises `ValueError`), call_bot trainee surface that previously blocked ALL text now passes through if state is set (verify no production regression by running existing call_bot trainee tests), `LangMiddleware` order vs new global ContentFilter (LangMiddleware MUST run first — it sets `_lang_var` which `ContentFilterTemplates` reads).
-5. **Execute** — main context only, no subagents per `CLAUDE.md` post-work rule.
-6. **Post-work cycle** — standard sequence at the end of this entry.
-
-**Closes:** `bug-S8-01` (`docs/plans/BUGS-FOUND-IN-S8.md`) — `ContentFilterMiddleware` blocks text in `VerdictTreatmentSG.waiting_input` (and ~10 other text-input states across potential pipeline). After S5b/S5c collapsed forum topics into a single private DM, the call_bot trainee `rules=None` block-all middleware fires BEFORE the potential-pipeline per-state middleware, swallowing valid text-input messages with the "Используйте кнопки меню" fallback.
-
-**Problem (today's architecture):** 13 separate `ContentFilterMiddleware` instances are attached across feature sub-routers:
-- 1 instance in `call_bot/features/trainee/handlers/__init__.py:35-37` with `rules=None` (block-all), attached to `batch_router` + `card_router` + `disposition_router`.
-- 12 instances created by `_text_only_content_filter()` in `potential/features/potential_pipeline/handlers/__init__.py:121-141`, each attached to one text-input flow router (`period_cancel_router`, `coke_stop_router`, `analyses_cancel_router`, `verdict_treatment_router`, `verdict_rejected_router`, `treatment_prolong_router`, `treatment_cancel_router`, `other_text_router`, `other_reschedule_router`, `archive_flow_router`, `return_to_queue_router`, `not_joined_router`).
-
-aiogram dispatches messages through sub-routers in `include_router` order. The `call_bot` trainee router is included BEFORE the `potential_pipeline` router → block-all middleware fires first → text never reaches the potential-pipeline state-specific rules.
-
-**Goal:** ONE `ContentFilterMiddleware` instance attached to `dp.update.outer_middleware` with a single shared rules dict that every feature registers into at startup. Removes the "first sub-router wins" trap.
-
-**Architectural decision (DOCUMENT in `docs/potential/architecture.md §19` + `.claude/rules/middleware.md` §15):** we deliberately deviate from the canonical aiogram pattern (per-router `outer_middleware` with local rules) for two reasons:
-1. **Per-router middleware isolation broke after S5b.** Before S5b each feature lived in its own forum topic — different chats meant per-router middleware never collided. After S5b/S5c topics were removed (UX call documented in `docs/potential/architecture.md §17 row 9-10`), trainee + potential pipeline + future features all live in the SAME private DM. The first sub-router's `rules=None` block-all middleware now eats messages destined for the next sub-router's per-state rules — exactly the bug-S8-01 mechanism.
-2. **The fallback message "Используйте кнопки меню" is a product UX requirement.** Trainees are first-time bot users; silent dispatcher-fallback ("not handled" log) is unacceptable. We need an active reply when the user types in a callback-only context. This rules out the alternative aiogram-canonical approach (`router.message.filter(F.text)` with no middleware + dispatcher fallback).
-
-A single global middleware that knows ALL feature rules is the application-specific solution. Community references for the canonical pattern (which we deviate from): [aiogram official middleware docs](https://docs.aiogram.dev/en/latest/dispatcher/middlewares.html), [MasterGroosha aiogram-3-guide §filters-and-middlewares](https://mastergroosha.github.io/aiogram-3-guide/filters-and-middlewares/). The deviation is justified BUT must be explicitly documented so future maintainers don't "fix" it back to per-router pattern and re-introduce bug-S8-01.
-
-**Scope:** infrastructure refactor only. NO behavior change for the happy path; trainee callback-only surfaces still get `use_menu_buttons` reply for stray text when no FSM state is active.
-
-1. **Modify `libs/middleware/dialog/content_filter.py`** — make `ContentFilterMiddleware._rules` mutable + add `register(state: str, rule: ContentRule) -> None`. Validation: `register` raises `ValueError` if a state is registered twice with conflicting rules (drift safety — surfaces as a startup error, never silently). Logic in `__call__` becomes uniform across both legacy modes (rules empty / rules populated):
-   - `state is None` → block with `default_msg`
-   - `state is set` and rule found → check `event.content_type in rule.allowed`
-   - `state is set` and no rule → pass through (let dispatcher route to whoever owns this state)
-2. **Wire ONE instance in `main.py::create_dp`** — construct once with `default_msg=ContentFilterTemplates.use_menu_buttons()`, attach to `dp.update.outer_middleware(content_mw)` immediately after `LangMiddleware`. Stash on `dp["content_filter_mw"]` so feature `register_all` calls can access it.
-3. **Refactor `call_bot/features/trainee/handlers/__init__.py`** — remove the local `ContentFilterMiddleware` instance and the 3 `outer_middleware(content_mw)` attachments on batch/card/disposition. The global instance covers them. No state registrations needed (call_bot trainee surface is callback-only, no text-input flows).
-4. **Refactor `potential/features/potential_pipeline/handlers/__init__.py`** — remove `_text_only_content_filter()` + `_attach_text_flow()` helpers. `register_all(parent: Router, content_mw: ContentFilterMiddleware) -> None` accepts the shared middleware and registers ~22 state→`ContentRule({"text"}, send_text)` pairs (one per `waiting_input` / `waiting_manual` state across 12 text-input flows). **AUDIT first** — collect the exact list via `grep -rn "waiting_input\|waiting_manual" potential/features/potential_pipeline/handlers/` and `grep -rn "class .*SG(StatesGroup)" potential/features/potential_pipeline/handlers/`. Pin the count in the plan + drift-lock test. Each `parent.include_router(create_*_router())` line stays — the routers themselves no longer carry middleware.
-5. **Update `auto_discover` signature** — VERIFY first via `grep -n "def auto_discover" call_bot/features/__init__.py potential/features/__init__.py` that both already accept `container: AsyncContainer | None = None` (claim from this plan written 2026-04-27 — may have drifted). Add a second optional kwarg `content_mw: ContentFilterMiddleware | None = None`. The shared `register_all` of each feature uses it to register its rules. main.py lifespan passes the global instance.
-6. **Drift-lock test (`tests/libs/middleware/test_content_filter_drift.py`)** — boot the production container + dispatcher, walk every `StatesGroup` subclass exported under `potential.features.potential_pipeline.handlers.*` looking for `waiting_input` / `waiting_manual` states, assert each is registered in the global `ContentFilterMiddleware._rules` dict. Catches "added a new flow but forgot to register its state".
-7. **Tests (MANDATORY)**:
-   - **Update existing handler tests** in `tests/potential/features/potential_pipeline/handlers/track_*/` that boot per-flow Dispatchers — they now need to inject the shared middleware (or skip ContentFilter entirely if the test exercises a callback-only path).
-   - **Update `tests/call_bot/features/trainee/handlers/test_*`** that asserted middleware count on batch/card/disposition routers — count drops from 1 to 0 (now global).
-   - **New unit tests** `tests/libs/middleware/test_content_filter_global.py` — pos+neg per scenario: state=None blocks, state with allow-text rule passes text, state with allow-text rule blocks photo, state with no rule passes through (dispatcher decides).
-   - **Remove `@pytest.mark.xfail`** from `tests/potential/scenarios/test_regression_S7uat.py::test_regression_text_not_blocked_in_waiting_input`. Test must turn green.
-   - **Mark `bug-S8-01` resolved** in `docs/plans/BUGS-FOUND-IN-S8.md` (move from "Active xfails" to "Resolved" table with a one-line note + closing commit hash).
-8. **Update specs and rules (MANDATORY — part of phase completion per rule 1.1)**
-   - `.claude/rules/middleware.md` §15 — replace per-router `ContentFilterMiddleware` examples with the global-instance + `register(state, rule)` recipe.
-   - `.claude/rules/templates.md` §12 — table for `libs/templates/content_filter.py` stays as-is (templates didn't change), but add a note that `ContentRule` registration now happens in feature `register_all`.
-   - `.claude/rules/handlers.md` §32 (potential pipeline handlers) — replace the `_attach_text_flow` description with the global-registration pattern.
-   - `docs/potential/architecture.md` — add §19 "ContentFilterMiddleware (Phase S9)" with the registration recipe + drift-lock contract.
-   - `CLAUDE.md` — add S9 DONE bullet next to S8.
-
-**Post-work:** standard cycle (`/lint` → `/test-quality` → `/audit` → `/pr-review-toolkit:review-pr` (or manual 6-pass) → `/commit` → `/progress`).
-
-
-
+**ContentFilterMiddleware rule (Phase S9, MANDATORY for any new text-input flow):** the global `ContentFilterMiddleware` instance is constructed in `main.py::create_dp` and attached to `dp.message.outer_middleware`. New text-input flows MUST register their `waiting_input` / `waiting_manual` states via `content_mw.register(state.state, ContentRule(allowed, error_msg))` inside the feature's `register_all`. Add the SG to `_TEXT_INPUT_GROUPS` in `potential/features/potential_pipeline/handlers/__init__.py` AND bump `EXPECTED_WAITING_STATE_COUNT` in `tests/libs/middleware/test_content_filter_drift.py`. See `docs/potential/architecture.md §19`.

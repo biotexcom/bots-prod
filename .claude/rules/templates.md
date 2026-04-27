@@ -21,3 +21,5 @@
     | `libs/templates/content_filter.py` | `ContentFilterTemplates` | `ContentFilterMiddleware` — `use_menu_buttons` (default_msg), `send_text` (per-state rule reply) |
 
     All bilingual via `libs.i18n._t(ru, uz)`. Features import from `libs.templates.<file>`; creating per-feature duplicates is FORBIDDEN — always use shared libs. Default fallback for `ContentFilterMiddleware` is `use_menu_buttons` (softer UX) — don't introduce feature-local `text_only` duplicates.
+
+    **Phase S9 — `ContentRule` registration moves to `register_all`.** The `ContentFilterTemplates.use_menu_buttons()` and `send_text()` strings still live in `libs/templates/content_filter.py` — features no longer construct their own `ContentFilterMiddleware` instances. Each feature's `register_all(parent, content_mw)` registers its rules via `content_mw.register(state.state, ContentRule(frozenset({"text"}), ContentFilterTemplates.send_text()))`. The `_lang_var` ContextVar is request-scoped, so the bilingual reply text resolves at fire time per the user's language; the registered rule object captures the SAME rule for every language (rule equality is structural).

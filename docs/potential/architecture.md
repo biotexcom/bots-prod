@@ -2253,3 +2253,57 @@ DI: добавить `TopicManager(Protocol)` в `DispositionService.__init__`.
 **Не сейчас.** Phase 1 = базовый potential MVP. Deactivation procedure — отдельная задача после того как potential стабилизируется в проде. Оценка: 1-2 дня работы + тесты.
 
 **Пока — workaround:** owner делает все 4 шага выше **через SQL руками**. В `README` или `docs/ops/deactivation.md` написать SQL-скрипт для owner'а как памятка.
+
+## §19. ContentFilterMiddleware (Phase S9 — single global instance)
+
+Phase S9 collapsed 13 per-router `ContentFilterMiddleware` instances (1 block-all on the trainee router + 12 text-only filters on potential text-input flows) into ONE global instance attached to `dp.message.outer_middleware`. `LangMiddleware` (which sets `_lang_var`) and aiogram's built-in `FSMContextMiddleware` (which populates `data["state"]`) both live on `dp.update.outer_middleware` and run before event-type dispatch, so by the time our middleware fires both ContextVars are ready.
+
+### Registration recipe
+
+```python
+# 1. main.py::create_dp constructs the instance and attaches to dp.message.outer_middleware:
+#    (NOT dp.update.outer_middleware -- event would be Update, not Message)
+content_mw = ContentFilterMiddleware(default_msg=ContentFilterTemplates.use_menu_buttons())
+dp["content_filter_mw"] = content_mw
+dp.message.outer_middleware(content_mw)
+# data["state"] is populated by aiogram's built-in FSMContextMiddleware
+# (registered on dp.update.outer_middleware before event-type dispatch).
+
+# 2. Lifespan forwards it to auto_discover:
+content_mw = dp["content_filter_mw"]
+call_routers = await discover_call_features(container, content_mw)
+potential_routers = await discover_potential_features(container, content_mw)
+
+# 3. Feature setup() forwards to register_all:
+def setup(content_mw):
+    register_all(router, content_mw)
+
+# 4. register_all registers each text-input state:
+def register_all(parent, content_mw):
+    text_rule = ContentRule(frozenset({"text"}), ContentFilterTemplates.send_text())
+    content_mw.register(VerdictTreatmentSG.waiting_input.state, text_rule)
+    content_mw.register(VerdictTreatmentSG.waiting_manual.state, text_rule)
+    # ... 22 more for 12 SGs total
+```
+
+### Command bypass
+
+Messages whose `text` or `caption` starts with `/` bypass content filtering entirely (commands always reach handlers). This preserves `/start` onboarding and any future command surface, mimicking the OLD per-router design where `start_router` was a sibling without middleware.
+
+### Architectural deviation rationale
+
+Canonical aiogram (per [official docs](https://docs.aiogram.dev/en/latest/dispatcher/middlewares.html) and [MasterGroosha guide](https://mastergroosha.github.io/aiogram-3-guide/filters-and-middlewares/)) recommends per-router `outer_middleware` with local rules. We deviate for two reasons:
+
+1. **Per-router isolation broke after S5b.** Before S5b each feature lived in its own forum topic, so per-router middleware never collided. After S5b/S5c removed topics (UX call documented in §17 row 9-10), trainee + potential pipeline live in the SAME private DM. The first sub-router's `rules=None` block-all middleware ate messages destined for the next sub-router's per-state rules — exactly the bug-S8-01 mechanism documented in `docs/plans/BUGS-FOUND-IN-S8.md`.
+
+2. **The fallback message "Используйте кнопки меню" is a product UX requirement.** Trainees are first-time bot users; silent dispatcher-fallback is unacceptable. We need an active reply when a user types in a callback-only context. This rules out the alternative aiogram-canonical approach (`router.message.filter(F.text)` with no middleware + dispatcher fallback).
+
+A single global middleware that knows ALL feature rules is the application-specific solution. The deviation is justified BUT must remain explicitly documented so future maintainers don't "fix" it back to the per-router pattern and re-introduce bug-S8-01.
+
+### Drift-lock contract
+
+`tests/libs/middleware/test_content_filter_drift.py` enforces three invariants on every CI run:
+
+1. **Source-grep:** `re.compile(r"waiting_(input|manual)\s*=\s*State\(\)")` over `potential/features/potential_pipeline/handlers/` returns exactly 24 matches. New text-input flow lands → bump `EXPECTED_WAITING_STATE_COUNT` and `_TEXT_INPUT_GROUPS`.
+2. **Live container:** boot the production Dispatcher via `create_dp(MemoryStorage())` + `auto_discover(content_mw=...)`, walk every `StatesGroup` subclass exported from `potential.features.potential_pipeline.handlers.*`, assert each `waiting_input` / `waiting_manual` State is in `dp["content_filter_mw"]._rules`.
+3. **Cross-check:** live-container `len(_rules) >= EXPECTED_WAITING_STATE_COUNT` (catches a silently-skipped flow's `register_all`).
