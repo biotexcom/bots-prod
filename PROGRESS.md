@@ -89,8 +89,15 @@ All 9 PM-S9 entries from the plan are addressed:
 6. **`/progress`** — this entry.
 
 ### Commits
-1f03164 (Task 2), bdc3033 (Task 3), 8921150 (Task 4), e98c4b8 (Task 5), 7195fe7 (Task 6), 7871e39 (Task 7 + command bypass), c206128 (Task 8), 3c6330a (Task 9), cb22811 (Task 10 — bug-S8-01 fixed), 42fa491 (Task 12 docs), 73d6658 (Task 13 lint).
+1f03164 (Task 2), bdc3033 (Task 3), 8921150 (Task 4), e98c4b8 (Task 5), 7195fe7 (Task 6), 7871e39 (Task 7 + command bypass), c206128 (Task 8), 3c6330a (Task 9), cb22811 (Task 10 — bug-S8-01 fixed), 42fa491 (Task 12 docs), 73d6658 (Task 13 lint pass 1), d1747f3 (PROGRESS.md), 3bb783c (Task 13 lint pass 2 — pre-existing ruff cleanup).
 Plus: ff7bc6e (Task 1 — register() API), 5b73f07 (plan).
+
+### Post-work pass 2 (final clean state)
+- `/lint`: ALL ruff checks pass (3 pre-existing E501/SIM105 errors fixed in `call_bot/repositories/protocols.py`, `tests/libs/common/test_time.py`, `tests/libs/middleware/test_throttle.py`). Mypy: S9-introduced files clean; 11 transitive errors are pre-existing (S7 `Literal["ru","uz"]` plumbing + S8-noted `redis_call_state.py:204` asyncpg drift + `libs/providers/infra.py:77` await-bool drift).
+- `/test-quality`: 6/6 manual mutations killed (verified again after lint pass 2).
+- `/audit`: Lizard 0 warnings on S9 files; vulture clean; bandit no high/medium findings.
+- `/pr-review-toolkit:review-pr`: manual 6-pass (per user "no subagents" instruction) — code-review, simplifier, silent-failure, type-design, comment, test-coverage all clean.
+- Test count: 2098 passed, 1 known DB-cleanup flake (varies test name across runs — pre-existing, not S9).
 
 ## Phase S8: E2E QA automation via mock_server (2026-04-26)
 **Date:** 2026-04-26
