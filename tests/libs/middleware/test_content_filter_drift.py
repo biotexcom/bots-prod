@@ -22,6 +22,7 @@ import inspect
 import pkgutil
 import re
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 from aiogram.fsm.state import State, StatesGroup
@@ -37,9 +38,6 @@ pytestmark = [pytest.mark.timeout(30)]
 
 
 EXPECTED_WAITING_STATE_COUNT = 24
-
-
-from types import ModuleType
 
 
 def _iter_states_groups(package: ModuleType) -> list[type[StatesGroup]]:
@@ -98,9 +96,12 @@ async def test_every_waiting_state_is_registered_in_global_content_filter() -> N
     for sg in _iter_states_groups(handlers_pkg):
         for attr_name in ("waiting_input", "waiting_manual"):
             state = getattr(sg, attr_name, None)
-            if isinstance(state, State) and state.state is not None:
-                if state.state not in rules:
-                    missing.append(state.state)
+            if (
+                isinstance(state, State)
+                and state.state is not None
+                and state.state not in rules
+            ):
+                missing.append(state.state)
 
     assert not missing, (
         f"ContentFilterMiddleware missing rules for: {missing}. "

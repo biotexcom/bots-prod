@@ -252,7 +252,7 @@ async def test_priority_present_no_warning(
 
 @pytest.mark.asyncio(loop_scope="session")
 class TestDiscoverRoutersKwargs:
-    """Phase S9: discover_routers passes only kwargs whose names appear in setup signature."""
+    """Phase S9: discover_routers passes only kwargs whose name appears in setup."""
 
     async def test_passes_content_mw_when_setup_declares_it(
         self,

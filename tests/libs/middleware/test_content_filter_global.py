@@ -21,7 +21,10 @@ def _make_message(content_type: str = "text", text: str | None = None) -> MagicM
     msg.__class__ = Message  # type: ignore[assignment]
     msg.content_type = content_type
     # Default to plain non-command text so command bypass doesn't kick in.
-    msg.text = text if text is not None else ("hello" if content_type == "text" else None)
+    if text is not None:
+        msg.text = text
+    else:
+        msg.text = "hello" if content_type == "text" else None
     msg.caption = None
     msg.chat.id = 123
     msg.message_id = 100
@@ -60,7 +63,8 @@ class TestGlobalContentFilterBehaviour:
     async def test_state_with_text_rule_passes_text(self) -> None:
         # Arrange
         mw = ContentFilterMiddleware(default_msg="use buttons")
-        mw.register("FlowSG:waiting_input", ContentRule(frozenset({"text"}), "send text"))
+        rule = ContentRule(frozenset({"text"}), "send text")
+        mw.register("FlowSG:waiting_input", rule)
         handler = AsyncMock(return_value="dispatched")
         msg = _make_message("text", text="some user input")
         state = _make_state("FlowSG:waiting_input")
@@ -75,7 +79,8 @@ class TestGlobalContentFilterBehaviour:
     async def test_state_with_text_rule_blocks_photo(self) -> None:
         # Arrange
         mw = ContentFilterMiddleware(default_msg="use buttons")
-        mw.register("FlowSG:waiting_input", ContentRule(frozenset({"text"}), "send text"))
+        rule = ContentRule(frozenset({"text"}), "send text")
+        mw.register("FlowSG:waiting_input", rule)
         handler = AsyncMock()
         msg = _make_message("photo")
         state = _make_state("FlowSG:waiting_input")
@@ -93,7 +98,8 @@ class TestGlobalContentFilterBehaviour:
         """When a state is set but no rule is registered, the dispatcher decides."""
         # Arrange
         mw = ContentFilterMiddleware(default_msg="use buttons")
-        mw.register("FlowSG:waiting_input", ContentRule(frozenset({"text"}), "send text"))
+        rule = ContentRule(frozenset({"text"}), "send text")
+        mw.register("FlowSG:waiting_input", rule)
         handler = AsyncMock(return_value="dispatched")
         msg = _make_message("text", text="random text")
         state = _make_state("UnregisteredSG:somewhere")
@@ -123,7 +129,8 @@ class TestPositiveLockOnSharedRule:
             PeriodCancelSG,
         )
 
-        mw = ContentFilterMiddleware(default_msg=ContentFilterTemplates.use_menu_buttons())
+        default_msg = ContentFilterTemplates.use_menu_buttons()
+        mw = ContentFilterMiddleware(default_msg=default_msg)
         text_rule = ContentRule(
             allowed=frozenset({"text"}),
             error_msg=ContentFilterTemplates.send_text(),

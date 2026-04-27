@@ -87,7 +87,7 @@ class TestCommandBypass:
         msg.answer.assert_not_awaited()
 
     async def test_slash_command_passes_through_with_arbitrary_state(self) -> None:
-        """Even mid-FSM, /commands take priority -- aiogram routes them by Command filter."""
+        """Mid-FSM /commands take priority -- aiogram routes by Command filter."""
         # Arrange
         mw = ContentFilterMiddleware(default_msg="blocked")
         handler = AsyncMock(return_value="dispatched")

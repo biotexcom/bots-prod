@@ -35,7 +35,10 @@ async def test_dp_update_outer_chain_unchanged() -> None:
     ], f"unexpected update outer-middleware chain: {update_types}"
     assert all(
         not isinstance(mw, ContentFilterMiddleware) for mw in update_chain
-    ), "ContentFilterMiddleware must NOT be on dp.update (event would be Update, not Message)"
+    ), (
+        "ContentFilterMiddleware must NOT be on dp.update "
+        "(event would be Update, not Message)"
+    )
 
 
 @pytest.mark.asyncio(loop_scope="session")

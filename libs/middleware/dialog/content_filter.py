@@ -22,7 +22,7 @@ logger = structlog.get_logger(__name__)
 
 @dataclass(frozen=True, slots=True)
 class ContentRule:
-    """Rule for a specific FSM state. `allowed` is checked against `event.content_type`."""
+    """Rule for an FSM state. `allowed` is checked against `event.content_type`."""
 
     allowed: frozenset[str]
     error_msg: str

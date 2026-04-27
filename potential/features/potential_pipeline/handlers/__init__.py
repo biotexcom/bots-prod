@@ -165,8 +165,8 @@ def _register_text_states(content_mw: ContentFilterMiddleware) -> None:
         error_msg=ContentFilterTemplates.send_text(),
     )
     for sg in _TEXT_INPUT_GROUPS:
-        content_mw.register(_state_key(getattr(sg, "waiting_input")), text_rule)
-        content_mw.register(_state_key(getattr(sg, "waiting_manual")), text_rule)
+        content_mw.register(_state_key(sg.waiting_input), text_rule)  # type: ignore[attr-defined]
+        content_mw.register(_state_key(sg.waiting_manual), text_rule)  # type: ignore[attr-defined]
 
 
 def register_all(
