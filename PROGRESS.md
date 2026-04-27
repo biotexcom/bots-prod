@@ -1,4 +1,97 @@
 
+## Phase S9: ContentFilterMiddleware refactor — single global instance with feature registration (2026-04-27)
+**Date:** 2026-04-27
+**Goal:** Replace 13 per-router `ContentFilterMiddleware` instances with ONE global instance attached to `dp.message.outer_middleware`. Each feature registers its `<state, ContentRule>` pairs at startup. Closes `bug-S8-01` (text in `VerdictTreatmentSG.waiting_input` was swallowed by the trainee block-all middleware after S5b/S5c collapsed forum-topics into a single private DM).
+**Plan:** `docs/plans/2026-04-27-phase-s9.md` (14 tasks + 9 PM-S9 pre-mortem items + 14-skill review ledger).
+
+### Created files
+| File | Purpose |
+|------|---------|
+| `tests/libs/middleware/test_content_filter_register.py` | 4 unit tests for `register(state, rule)` API: add, idempotent on identical rule, raises ValueError on conflict, accumulates distinct states. |
+| `tests/libs/middleware/test_content_filter_no_state.py` | Replaces deleted `test_content_filter_block_all.py`. 7 tests for `state=None` behaviour: parametrized "blocks every content type" + 3 command-bypass tests (slash command passes through with state=None, with arbitrary state, photo with `/`-caption). |
+| `tests/libs/middleware/test_content_filter_global.py` | 5 behaviour tests for the rewritten `__call__` (state=None blocks, state-with-text-rule passes text, state-with-text-rule blocks photo, state-without-rule passes through to dispatcher) + 1 PM-S9-9 positive-lock test (`PeriodCancelSG.waiting_input` rejects photo). |
+| `tests/libs/middleware/test_content_filter_chain_order.py` | 4 contract tests: `dp.update.outer_middleware` keeps the 6-mw chain (3 aiogram built-ins + 3 user); `dp.message.outer_middleware` has exactly one ContentFilter; `dp["content_filter_mw"]` is reachable for register_all; stashed instance IS the attached one (identity). |
+| `tests/libs/middleware/test_content_filter_drift.py` | Drift-lock: source-grep `waiting_(input\|manual) = State()` count == 24; live container walks every SG subclass under `potential.features.potential_pipeline.handlers.*` and asserts each `waiting_*` State is registered; cross-check `len(_rules) >= 24`. No DB / Redis required — uses `create_dp(MemoryStorage())` + `auto_discover(content_mw=...)`. |
+| `docs/plans/2026-04-27-phase-s9.md` | The plan. |
+
+### Deleted files
+| File | Reason |
+|------|--------|
+| `tests/libs/middleware/test_content_filter_block_all.py` | Block-all mode (rules=None sentinel) removed; replaced by `test_content_filter_no_state.py` covering the equivalent state=None behaviour. |
+
+### Modified files (key changes)
+| File | What changed |
+|------|-------------|
+| `libs/middleware/dialog/content_filter.py` | `__init__(default_msg)` only — drop `rules` kwarg + block-all sentinel. New `register(state, rule)` with conflict detection (raises `ValueError`) + idempotent re-register (DEBUG log). `__call__` runs uniform logic: command bypass for `text`/`caption` starting with `/`; state=None blocks with default_msg; state+rule found checks `event.content_type in rule.allowed`; state without rule passes through. |
+| `libs/common/discovery.py` | `discover_routers` introspects `setup` signature by parameter NAME (not just count). Supports `setup()`, `setup(container)`, `setup(content_mw)`, `setup(container, content_mw)`. Backwards-compatible. |
+| `call_bot/features/__init__.py` + `potential/features/__init__.py` | `auto_discover(container, content_mw)` — both kwargs optional; forwarded to `discover_routers`. |
+| `call_bot/features/trainee/__init__.py` + `potential/features/potential_pipeline/__init__.py` | `setup(content_mw)` — forwards to `register_all(router, content_mw)`. |
+| `call_bot/features/trainee/handlers/__init__.py` | `register_all(router, content_mw)` — content_mw intentionally unused (trainee callback-only per PM-S9-3). Drop the local `ContentFilterMiddleware` instance and 3 `outer_middleware(content_mw)` attachments on batch/card/disposition routers. |
+| `potential/features/potential_pipeline/handlers/__init__.py` | `register_all(parent, content_mw)`. Drop `_text_only_content_filter()` + `_attach_text_flow()` helpers. New `_TEXT_INPUT_GROUPS` tuple lists 12 text-input SGs; `_register_text_states` walks the tuple, registers `(waiting_input, text_rule)` + `(waiting_manual, text_rule)` for each (24 registrations). Sub-routers carry NO middleware. |
+| `main.py::create_dp` | Construct `ContentFilterMiddleware` with `use_menu_buttons` default; stash on `dp["content_filter_mw"]`; attach to `dp.message.outer_middleware` (NOT `dp.update.outer_middleware` — that level sees `event=Update`, not `Message`). Lifespan: pass `dp["content_filter_mw"]` to `discover_call_features` and `discover_potential_features`. |
+| `tests/call_bot/test_main.py` | `test_has_outer_middleware`: assert `len(dp.update.outer_middleware._middlewares) == 6` (3 aiogram built-ins + 3 user middlewares); assert ContentFilter is on `dp.message.outer_middleware` instead. |
+| `tests/libs/common/test_discovery_async.py` | New `TestDiscoverRoutersKwargs` class: 3 tests (passes content_mw when setup declares it, skips when setup doesn't, passes both container+content_mw when both declared). Uses module-level `CAPTURED` dict to assert kwargs (Router doesn't support `__setitem__`). |
+| `tests/libs/middleware/test_content_filter.py` | Rewrite to use `register()` API; drop `rules=` kwarg; provide `data["state"]` always; test `text` field on messages so command bypass doesn't kick in. |
+| `tests/potential/scenarios/test_regression_S7uat.py` | Remove `@pytest.mark.xfail(strict=True)` — bug-S8-01 fixed, test now passes. |
+| `docs/plans/BUGS-FOUND-IN-S8.md` | Move bug-S8-01 from "Active xfails" to "Resolved" with closing-commit hash 97d53c2. |
+| `.claude/rules/middleware.md` §15 + §18 | Replace per-router `ContentFilterMiddleware` examples with global-instance + `register(state, rule)` recipe. Note `dp.message.outer_middleware` placement and command bypass. |
+| `.claude/rules/templates.md` §12 | Add Phase S9 note: `ContentRule` registration moves to feature `register_all`. |
+| `.claude/rules/handlers.md` | Drop `_attach_text_flow` description; point at middleware.md §15 + drift-lock test. |
+| `docs/potential/architecture.md` | New §19 "ContentFilterMiddleware (Phase S9)" — registration recipe (4-step pseudo-code), command bypass, architectural-deviation rationale, drift-lock contract. |
+| `CLAUDE.md` | S9 DONE bullet next to S8. |
+| `.claude/rules/development-plan.md` §4 | Remove S9 from pending; bump done range to "S1a–S9 DONE"; add `ContentFilterMiddleware persistent rule` for future text-input flows. |
+
+### How It Works
+1. **`main.py::create_dp` constructs ONE `ContentFilterMiddleware`** with `default_msg=ContentFilterTemplates.use_menu_buttons()`. Stashes on `dp["content_filter_mw"]` and attaches to `dp.message.outer_middleware`.
+2. **Why `dp.message` not `dp.update`:** at `dp.update.outer_middleware`, `event` is `Update`, not `Message` — our `isinstance(event, Message)` guard would always pass through. At `dp.message.outer_middleware`, `event` IS `Message` AND `data["state"]: FSMContext` is populated by aiogram's built-in `FSMContextMiddleware` (which runs at `dp.update.outer_middleware` BEFORE event-type dispatch). `LangMiddleware` runs at the same earlier level, so `_lang_var` is set when `ContentFilterTemplates` resolve.
+3. **Lifespan forwards `dp["content_filter_mw"]` to `auto_discover`** for both call_bot and potential. `discover_routers` introspects each feature's `setup` signature by parameter name and passes only the kwargs whose names appear (`container`, `content_mw`, both, or neither).
+4. **Feature `setup(content_mw)` calls `register_all(router, content_mw)`.** call_bot trainee `register_all` does NOT register any rules — trainee is callback-only. potential pipeline `register_all` walks `_TEXT_INPUT_GROUPS` (12 SGs) and calls `content_mw.register(SG.waiting_input.state, text_rule)` + `content_mw.register(SG.waiting_manual.state, text_rule)` for each (24 registrations).
+5. **`__call__` dispatch:** non-Message events pass through. Text/caption starting with `/` passes through (commands like `/start` bypass FSM-state filtering). `state is None` blocks with `default_msg`. `state` set + rule found checks `event.content_type in rule.allowed`. `state` set + no rule passes through to dispatcher.
+6. **`register()` invariants:** idempotent on identical rule (DEBUG log). Raises `ValueError` on conflict (same state, different rule) — surfaces at startup as lifespan-failure.
+7. **Drift-lock (`tests/libs/middleware/test_content_filter_drift.py`)** boots a lightweight `Dispatcher(MemoryStorage())`, calls both `auto_discover(content_mw=...)`, then asserts: source-grep count of `waiting_(input|manual) = State()` matches `EXPECTED_WAITING_STATE_COUNT = 24`; every State subclass exported under `potential.features.potential_pipeline.handlers.*` has its waiting_* states in `_rules`; live `len(_rules) >= 24`.
+
+### Bugs Found and Fixed (during execution)
+- **Initial draft attached middleware to `dp.update.outer_middleware`** (per spec text). Caught during skill-7 (telegram-features) validation: at update level, `event` is `Update`, not `Message`. Fix: attach to `dp.message.outer_middleware`. Documented as a deliberate spec deviation in plan + CLAUDE.md S9 entry.
+- **`/start` blocked by global middleware on first user interaction.** Caught during Task 7 test run: ContentFilter on `dp.message.outer_middleware` fires for ALL message events, including `/start`. State is `None` on first message → `_block` reply "Используйте кнопки меню" → onboarding broken. Fix: command bypass — messages whose `text` or `caption` starts with `/` pass through unconditionally. Mimics OLD per-router design where `start_router` was a sibling without ContentFilter.
+- **Pyright `B009` getattr-with-constant-string** in `_register_text_states`. Replaced `getattr(sg, "waiting_input")` with direct attribute access + `# type: ignore[attr-defined]` (StatesGroup statically doesn't expose subclass-defined State attrs).
+- **`Router` does not support `__setitem__`** — initial Task 3 test wrote `r['captured'] = content_mw` to capture kwargs. Fixed by using module-level `CAPTURED` dict and reading via `sys.modules`.
+
+### Pre-mortem hardening (PM-S9-1..9)
+All 9 PM-S9 entries from the plan are addressed:
+- **PM-S9-1** Feature forgets to register a `waiting_*` state — Task 8 drift-lock test catches it.
+- **PM-S9-2** Same state registered twice with conflicting rules — Task 1 unit-tests both cases (`register()` raises `ValueError`).
+- **PM-S9-3** call_bot trainee regression — verified trainee surface is callback-only (`grep -rn "waiting_" call_bot/features/trainee/` returns 0). Future trainee text flows must extend the drift-lock scan.
+- **PM-S9-4** `LangMiddleware` runs BEFORE `ContentFilterMiddleware` — Task 2 chain-order tests lock the placements; Lang on `dp.update.outer_middleware`, ContentFilter on `dp.message.outer_middleware` (Lang runs first per aiogram dispatch order).
+- **PM-S9-5** `data["state"]` available on `dp.message.outer_middleware` — verified against telegram-features SKILL §"Built-in FSMContextMiddleware is outer on dp.update". Task 9 behaviour tests pass `data["state"]` explicitly to lock the contract.
+- **PM-S9-6** `ContentRule` frozenset hashing is insertion-order-independent — verified by Python language guarantee.
+- **PM-S9-7** Existing per-flow handler tests with old per-router middleware presence — Task 11 audit found NO references to `_text_only_content_filter` / `_attach_text_flow` outside the deleted block-all test. `test_discovery.py` `> 0` assertions still pass (parent trainee router still has `ManagerAccessMiddleware`).
+- **PM-S9-8** aiogram changes `State.state` format — drift-lock test compares runtime `State.state` to registered key; mismatch causes the test to fail loudly.
+- **PM-S9-9** Single shared `text_rule` doesn't scale per-state — Task 9 added positive-lock test (`test_period_cancel_waiting_input_rejects_photo`) — guards against accidental rule-broadening.
+
+### Test Results
+- **2098 passed, 1 known DB-cleanup flake** (was 2077 baseline; +21 net new tests).
+  - 4 register tests + 7 no-state tests + 5 global behaviour tests + 4 chain-order tests + 3 drift-lock tests + 3 discover_routers kwargs tests = 26 NEW; minus the deleted 4 block-all tests = +22 new; minus a few helper consolidations = +21 net.
+- bug-S8-01 xfail → pass (test now exercises the fixed path; turns red the moment ContentFilter regresses).
+- 1 known DB-cleanup flake (`test_apply_disposition_increments_streak` / `test_apply_disposition_resets_streak` / similar — passes in isolation; pre-existing).
+- 6/6 manual mutations killed (full coverage of `register()` and `__call__` branches).
+
+### Open Follow-Ups
+- **F-PerStateRules:** if a future feature needs a non-text rule (e.g. allow `text + photo` for archive reasons), refactor `_TEXT_INPUT_GROUPS` from `tuple[type[StatesGroup], ...]` to `tuple[tuple[type[StatesGroup], ContentRule], ...]` so each SG can carry its own rule. Keep the positive-lock test in `test_content_filter_global.py` as a regression guard.
+- **F-CommandBypassExpand:** the `/`-prefix bypass is a heuristic. If a non-command flow ever needs `/`-prefixed text in `waiting_input`, this will conflict. Today no such flow exists; drift-lock + handler tests will catch it.
+- **F-ContentFilterProtocol:** `register_all` depends on the concrete `ContentFilterMiddleware` class. If a second implementation is ever needed (unlikely), add a `ContentRuleRegistrar(Protocol)`.
+
+### Post-work
+1. **`/lint`** — fixed 13 ruff errors introduced by S9 (E501 line-length / E402 import order / B009 getattr-constant / SIM102 nested-if). Remaining 3 are pre-existing in unrelated files. Mypy: all S9-modified files clean; transitive errors are pre-existing S7 `Literal["ru","uz"]` plumbing.
+2. **`/test-quality`** — 6 manual mutations applied to `register()` and `__call__`; all 6 turned tests RED, all restored. No hypothesis tests added (categorical content_type doesn't benefit; deterministic unit tests cover all branches).
+3. **`/audit`** — Lizard CCN warning on `lifespan@main.py` is cumulative drift from prior phases (CCN=16, was already near limit pre-S9; my changes added no branches). Vulture clean. Bandit: 2 LOW B101 (`assert event.bot is not None` for type narrowing — intentional).
+4. **Manual 6-pass review (no subagents per user instruction)** — code-review / simplifier / silent-failure / type-design / comment / test-coverage all clean.
+5. **`/commit`** — Tasks 0–13 across 11 commits, all on master.
+6. **`/progress`** — this entry.
+
+### Commits
+1f03164 (Task 2), bdc3033 (Task 3), 8921150 (Task 4), e98c4b8 (Task 5), 7195fe7 (Task 6), 7871e39 (Task 7 + command bypass), c206128 (Task 8), 3c6330a (Task 9), cb22811 (Task 10 — bug-S8-01 fixed), 42fa491 (Task 12 docs), 73d6658 (Task 13 lint).
+Plus: ff7bc6e (Task 1 — register() API), 5b73f07 (plan).
+
 ## Phase S8: E2E QA automation via mock_server (2026-04-26)
 **Date:** 2026-04-26
 **Goal:** Lock in every shipped feature (S1b–S7) with end-to-end automated tests that drive the full trainee surface through the real `aiogram` dispatcher + middleware chain + `MockTelegramBot`. Replace ~80% of manual click-testing with `pytest`-runnable scenarios.
