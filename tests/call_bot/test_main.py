@@ -21,10 +21,24 @@ class TestCreateDispatcher:
         assert isinstance(dp, Dispatcher)
 
     def test_has_outer_middleware(self) -> None:
+        from libs.middleware import ContentFilterMiddleware
         from main import create_dp
 
         dp = create_dp(storage=MemoryStorage())
-        assert len(dp.update.outer_middleware) >= 2
+        # Phase S9: dp.update.outer_middleware = 3 aiogram built-ins
+        # (ErrorsMiddleware + UserContextMiddleware + FSMContextMiddleware) +
+        # 3 user middlewares (TelegramError + LoggingContext + Lang) = 6 total.
+        # ContentFilter lives on dp.message.outer_middleware so event=Message
+        # and data["state"] are both available.
+        assert len(dp.update.outer_middleware._middlewares) == 6
+        assert not any(
+            isinstance(mw, ContentFilterMiddleware)
+            for mw in dp.update.outer_middleware._middlewares
+        )
+        assert any(
+            isinstance(mw, ContentFilterMiddleware)
+            for mw in dp.message.outer_middleware._middlewares
+        )
 
     async def test_auto_discover_finds_call_trainee(self) -> None:
         from call_bot.features import auto_discover

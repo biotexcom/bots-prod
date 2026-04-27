@@ -44,19 +44,30 @@ logger = structlog.get_logger(__name__)
 
 
 def create_dp(storage: BaseStorage) -> Dispatcher:
-    """Build Dispatcher with global middleware ONLY.
+    """Build Dispatcher with global middleware + content filter (Phase S9).
 
     `events_isolation` (architecture §7.0): prevents parallel handlers for the same
-    FSM key (bot_id, chat_id, user_id, thread_id). Critical for S3+ LLM flows and
-    S1b+ multi-step transactions — second click waits for first to complete.
+    FSM key. Critical for S3+ LLM flows and S1b+ multi-step transactions.
 
-    Uses `storage.create_isolation()` when the storage exposes it (RedisStorage
-    in prod); falls back to `SimpleEventIsolation` for MemoryStorage in tests.
+    `ContentFilterMiddleware` (Phase S9): single global instance attached to
+    `dp.message.outer_middleware`. NOT `dp.update.outer_middleware` -- that level
+    sees `event=Update`, not `Message`, so the middleware's
+    `isinstance(event, Message)` guard would always pass through.
+    `data["state"]: FSMContext` is still populated when our middleware runs
+    because aiogram's built-in `FSMContextMiddleware` (registered on
+    `dp.update.outer_middleware` in `Dispatcher.__init__`) fires before
+    event-type dispatch reaches `dp.message`. `_lang_var` is set by our
+    `LangMiddleware` (also on `dp.update.outer_middleware`) for the same reason.
+    Features register their <state, rule> pairs via `content_mw.register()`
+    during startup; the instance is stashed on `dp["content_filter_mw"]` so
+    `register_all` can access it.
 
     Feature routers are NOT included here — they're discovered and attached in
     the lifespan AFTER `setup_dishka_aiogram` so @inject handlers resolve
     correctly.
     """
+    from libs.middleware import ContentFilterMiddleware
+    from libs.templates.content_filter import ContentFilterTemplates
 
     create_iso = getattr(storage, "create_isolation", None)
     isolation = create_iso() if create_iso else SimpleEventIsolation()
@@ -66,8 +77,16 @@ def create_dp(storage: BaseStorage) -> Dispatcher:
         fsm_strategy=FSMStrategy.USER_IN_TOPIC,
         events_isolation=isolation,
     )
+
+    content_mw = ContentFilterMiddleware(
+        default_msg=ContentFilterTemplates.use_menu_buttons(),
+    )
+    dp["content_filter_mw"] = content_mw
+
     for mw in get_global_middleware():
         dp.update.outer_middleware(mw)
+    dp.message.outer_middleware(content_mw)
+
     dp.callback_query.middleware(CallbackAnswerMiddleware(pre=True))
     dp.callback_query.middleware(ThrottleMiddleware())
     return dp
@@ -110,8 +129,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         # setup_dishka_aiogram so @inject handlers resolve correctly. Sequential
         # discovery is deliberate: parallel TaskGroup shaves <50 ms off startup
         # but trades deterministic failure diagnostics (S4b skill.6 review).
-        call_routers = await discover_call_features(container)
-        potential_routers = await discover_potential_features(container)
+        # Phase S9: pass the global ContentFilterMiddleware so features can
+        # register their <state, ContentRule> pairs during startup.
+        content_mw = dp["content_filter_mw"]
+        call_routers = await discover_call_features(container, content_mw)
+        potential_routers = await discover_potential_features(container, content_mw)
         logger.info(
             "features_discovered",
             call=len(call_routers),
