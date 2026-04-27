@@ -1,4 +1,4 @@
-"""Tests for universal ContentFilterMiddleware."""
+"""Tests for universal ContentFilterMiddleware (Phase S9 API)."""
 
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -9,7 +9,6 @@ from libs.middleware import ContentFilterMiddleware, ContentRule
 
 
 def _make_message(content_type: str = "text") -> MagicMock:
-    """Create a MagicMock that passes isinstance(event, Message)."""
     msg = MagicMock()
     msg.__class__ = Message  # type: ignore[assignment]
     msg.content_type = content_type
@@ -27,85 +26,102 @@ def _make_state(state_value: str | None = None) -> MagicMock:
 
 
 @pytest.mark.asyncio(loop_scope="session")
-class TestBlockAllMode:
-    """rules=None -> block every message."""
-
-    async def test_blocks_message(self) -> None:
-        mw = ContentFilterMiddleware(default_msg="blocked")
-        handler = AsyncMock()
-        msg = _make_message()
-        with patch("libs.middleware.dialog.content_filter.schedule_delete"):
-            result = await mw(handler, msg, {})
-        assert result is None
-        handler.assert_not_awaited()
-        msg.answer.assert_awaited_once_with("blocked")
-
-    async def test_passes_callback_query(self) -> None:
-        mw = ContentFilterMiddleware(default_msg="blocked")
-        handler = AsyncMock(return_value="ok")
-        cbq = MagicMock(spec=[])  # Not a Message
-        result = await mw(handler, cbq, {})
-        assert result == "ok"
-        handler.assert_awaited_once()
-
-
-@pytest.mark.asyncio(loop_scope="session")
 class TestFsmRulesMode:
-    """rules={...} -> FSM-based filtering."""
+    """state=None blocks; rules apply by FSM state; pass-through otherwise."""
 
     async def test_no_state_blocks_with_default(self) -> None:
-        rules = {"SomeState:step": ContentRule(frozenset({"text"}), "wrong")}
-        mw = ContentFilterMiddleware(default_msg="use buttons", rules=rules)
+        # Arrange
+        mw = ContentFilterMiddleware(default_msg="use buttons")
+        mw.register("SomeState:step", ContentRule(frozenset({"text"}), "wrong"))
         handler = AsyncMock()
         msg = _make_message()
         state = _make_state(None)
+
+        # Act
         with patch("libs.middleware.dialog.content_filter.schedule_delete"):
             result = await mw(handler, msg, {"state": state})
+
+        # Assert
         assert result is None
+        handler.assert_not_awaited()
         msg.answer.assert_awaited_once_with("use buttons")
 
     async def test_state_with_no_rule_passes_through(self) -> None:
-        rules = {"SomeState:step": ContentRule(frozenset({"text"}), "wrong")}
-        mw = ContentFilterMiddleware(default_msg="use buttons", rules=rules)
+        # Arrange
+        mw = ContentFilterMiddleware(default_msg="use buttons")
+        mw.register("SomeState:step", ContentRule(frozenset({"text"}), "wrong"))
         handler = AsyncMock(return_value="ok")
         msg = _make_message()
         state = _make_state("OtherState:step")
+
+        # Act
         result = await mw(handler, msg, {"state": state})
+
+        # Assert
         assert result == "ok"
 
     async def test_allowed_content_type_passes(self) -> None:
-        rules = {
-            "TopicSG:waiting_csv": ContentRule(frozenset({"document"}), "send csv")
-        }
-        mw = ContentFilterMiddleware(default_msg="use buttons", rules=rules)
+        # Arrange
+        mw = ContentFilterMiddleware(default_msg="use buttons")
+        mw.register(
+            "TopicSG:waiting_csv",
+            ContentRule(frozenset({"document"}), "send csv"),
+        )
         handler = AsyncMock(return_value="ok")
         msg = _make_message(content_type="document")
         state = _make_state("TopicSG:waiting_csv")
+
+        # Act
         result = await mw(handler, msg, {"state": state})
+
+        # Assert
         assert result == "ok"
 
     async def test_wrong_content_type_blocks(self) -> None:
-        rules = {
-            "TopicSG:waiting_csv": ContentRule(frozenset({"document"}), "send csv")
-        }
-        mw = ContentFilterMiddleware(default_msg="use buttons", rules=rules)
+        # Arrange
+        mw = ContentFilterMiddleware(default_msg="use buttons")
+        mw.register(
+            "TopicSG:waiting_csv",
+            ContentRule(frozenset({"document"}), "send csv"),
+        )
         handler = AsyncMock()
         msg = _make_message(content_type="text")
         state = _make_state("TopicSG:waiting_csv")
+
+        # Act
         with patch("libs.middleware.dialog.content_filter.schedule_delete"):
             result = await mw(handler, msg, {"state": state})
+
+        # Assert
         assert result is None
         msg.answer.assert_awaited_once_with("send csv")
 
     async def test_photo_allowed_in_passport_state(self) -> None:
-        rules = {
-            "TopicSG:waiting_passport_photo": ContentRule(
-                frozenset({"photo", "document"}), "send photo"
-            )
-        }
-        mw = ContentFilterMiddleware(default_msg="use buttons", rules=rules)
+        # Arrange
+        mw = ContentFilterMiddleware(default_msg="use buttons")
+        mw.register(
+            "TopicSG:waiting_passport_photo",
+            ContentRule(frozenset({"photo", "document"}), "send photo"),
+        )
         handler = AsyncMock(return_value="ok")
         msg = _make_message(content_type="photo")
         state = _make_state("TopicSG:waiting_passport_photo")
+
+        # Act
         result = await mw(handler, msg, {"state": state})
+
+        # Assert
         assert result == "ok"
+
+    async def test_callback_query_passes_through(self) -> None:
+        # Arrange
+        mw = ContentFilterMiddleware(default_msg="use buttons")
+        handler = AsyncMock(return_value="ok")
+        cbq = MagicMock(spec=[])  # not a Message
+
+        # Act
+        result = await mw(handler, cbq, {})
+
+        # Assert
+        assert result == "ok"
+        handler.assert_awaited_once()

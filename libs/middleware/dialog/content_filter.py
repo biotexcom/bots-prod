@@ -1,8 +1,9 @@
-"""ContentFilterMiddleware — universal two-mode content filter.
+"""ContentFilterMiddleware — single global instance with feature-registered rules.
 
-Two modes:
-- Block ALL (rules=None): blocks every message (trainee dialog sub-router)
-- FSM rules (rules={...}): checks FSM state, applies matching content rule
+Phase S9: replaced the per-router instances + `rules=None` block-all sentinel
+with one update-level instance that all features register their FSM-state
+content rules into at startup. See docs/potential/architecture.md §19 for
+the architectural-deviation rationale.
 """
 
 from collections.abc import Awaitable, Callable
@@ -21,29 +22,49 @@ logger = structlog.get_logger(__name__)
 
 @dataclass(frozen=True, slots=True)
 class ContentRule:
-    """Rule for a specific FSM state."""
+    """Rule for a specific FSM state. `allowed` is checked against `event.content_type`."""
 
     allowed: frozenset[str]
     error_msg: str
 
 
 class ContentFilterMiddleware(BaseMiddleware):
-    """Block messages based on content type.
+    """Block message-events whose content type is not allowed for the current FSM state.
 
-    - rules=None -> block ALL messages (trainee mode)
-    - rules={state: ContentRule} -> FSM-based filtering (topic mode)
+    Logic:
+      - state is None  -> block with `default_msg`
+      - state is set, rule found -> check `event.content_type in rule.allowed`
+      - state is set, no rule    -> pass through (let dispatcher route normally)
+
+    Features register their <state, rule> pairs via `register()` during startup.
     """
 
     __slots__ = ("_default_msg", "_rules")
 
-    def __init__(
-        self,
-        default_msg: str,
-        rules: dict[str, ContentRule] | None = None,
-    ) -> None:
+    def __init__(self, default_msg: str) -> None:
         self._default_msg = default_msg
-        self._rules = rules
+        self._rules: dict[str, ContentRule] = {}
         super().__init__()
+
+    def register(self, state: str, rule: ContentRule) -> None:
+        """Register a content rule for an FSM state.
+
+        Idempotent on identical re-register. Raises ValueError on conflict
+        (same state, different rule) so duplicate-but-divergent registrations
+        surface at startup, not at runtime.
+        """
+        existing = self._rules.get(state)
+        if existing is None:
+            self._rules[state] = rule
+            logger.debug("content_filter_rule_registered", state=state)
+            return
+        if existing == rule:
+            logger.debug("content_filter_rule_already_registered", state=state)
+            return
+        raise ValueError(
+            f"ContentFilterMiddleware: conflicting rule for state {state!r}: "
+            f"existing={existing!r}, new={rule!r}"
+        )
 
     async def __call__(
         self,
@@ -54,36 +75,26 @@ class ContentFilterMiddleware(BaseMiddleware):
         if not isinstance(event, Message):
             return await handler(event, data)
 
-        # Block ALL mode
-        if self._rules is None:
-            await self._block(event, self._default_msg)
-            return None
-
-        # FSM rules mode
         state: FSMContext = data["state"]
         current_state = await state.get_state()
 
-        # No FSM state -> block with default message
         if current_state is None:
             await self._block(event, self._default_msg)
             return None
 
-        # No rule for this state -> pass through
         rule = self._rules.get(current_state)
         if rule is None:
             return await handler(event, data)
 
-        # Check content type
         if event.content_type in rule.allowed:
             return await handler(event, data)
 
-        # Wrong content type -> block with rule's error message
         await self._block(event, rule.error_msg)
         return None
 
     @staticmethod
     async def _block(event: Message, msg: str) -> None:
-        """Reply with error and schedule_delete both messages."""
+        """Reply with `msg` and schedule_delete both messages."""
         user_id = event.from_user.id if event.from_user else None
         logger.debug(
             "content_blocked",
