@@ -75,6 +75,14 @@ class ContentFilterMiddleware(BaseMiddleware):
         if not isinstance(event, Message):
             return await handler(event, data)
 
+        # Commands bypass FSM-state content filtering. /start, /help etc. are
+        # how users initiate or reset interaction; they're handler-routed by
+        # aiogram's Command filter regardless of FSM state. Blocking them here
+        # would break /start onboarding and any future /command surface.
+        text = event.text or event.caption or ""
+        if text.startswith("/"):
+            return await handler(event, data)
+
         state: FSMContext = data["state"]
         current_state = await state.get_state()
 

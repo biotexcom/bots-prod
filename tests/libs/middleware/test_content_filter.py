@@ -12,6 +12,9 @@ def _make_message(content_type: str = "text") -> MagicMock:
     msg = MagicMock()
     msg.__class__ = Message  # type: ignore[assignment]
     msg.content_type = content_type
+    # Plain non-command payload -- subject to FSM-state content filtering.
+    msg.text = "hello" if content_type == "text" else None
+    msg.caption = None
     msg.chat.id = 123
     msg.message_id = 456
     msg.bot = MagicMock()
