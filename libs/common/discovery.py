@@ -14,6 +14,8 @@ from dishka import Provider
 if TYPE_CHECKING:
     from dishka import AsyncContainer
 
+    from libs.middleware import ContentFilterMiddleware
+
 logger = structlog.get_logger(__name__)
 
 
@@ -23,26 +25,32 @@ async def discover_routers(
     priority: dict[str, int],
     *,
     container: AsyncContainer | None = None,
+    content_mw: ContentFilterMiddleware | None = None,
 ) -> list[Router]:
     """Auto-discover routers from feature subpackages.
 
     Each subpackage must define a ``setup()`` function (sync or async) that
-    returns a ``Router``. If the function declares a single parameter, we pass
-    the Dishka ``container`` so the feature can resolve APP-scope dependencies.
+    returns a ``Router``. We pass kwargs by parameter NAME — only the kwargs
+    whose names appear in setup's signature are forwarded:
+
+        def setup(): ...                              # nothing forwarded
+        def setup(container): ...                     # container only
+        def setup(content_mw): ...                    # content_mw only
+        def setup(container, content_mw): ...         # both
+        async def setup(container): ...               # async, container only
+        async def setup(container, content_mw): ...   # async, both
+
     Routers are sorted by *priority* (lower = first, default = 0).
 
-    Supports four combinations::
-
-        def setup(): ...
-        def setup(container): ...
-        async def setup(): ...
-        async def setup(container): ...
-
     Note: ``setup_fn`` MUST not do blocking I/O. If a feature needs to
-    resolve APP-scope async services (e.g. a Redis-backed session) it
-    MUST declare ``async def setup(container)`` and await container.get().
-    Sync I/O inside setup() blocks the event loop during startup.
+    resolve APP-scope async services (e.g. a Redis-backed session) it MUST
+    declare ``async def setup(container)`` and await container.get().
     """
+    available_kwargs: dict[str, Any] = {
+        "container": container,
+        "content_mw": content_mw,
+    }
+
     routers: list[Router] = []
     for module_info in pkgutil.iter_modules([package_path]):
         if not module_info.ispkg:
@@ -52,11 +60,17 @@ async def discover_routers(
         if not callable(setup_fn):
             continue
         sig = inspect.signature(setup_fn)
-        result: Any = setup_fn(container) if sig.parameters else setup_fn()
+        kwargs = {
+            name: value
+            for name, value in available_kwargs.items()
+            if name in sig.parameters
+        }
+        result: Any = setup_fn(**kwargs)
         if inspect.iscoroutine(result):
             result = await result
         if isinstance(result, Router):
             routers.append(result)
+
     # PM-S4b-7: warn if discovered routers have no explicit priority —
     # arbitrary ordering can mask handler-order bugs.
     for r in routers:

@@ -245,3 +245,115 @@ async def test_priority_present_no_warning(
         )
     events = [e.get("event") for e in captured]
     assert "router_missing_priority" not in events
+
+
+# Phase S9: discover_routers passes kwargs by parameter name
+
+
+@pytest.mark.asyncio(loop_scope="session")
+class TestDiscoverRoutersKwargs:
+    """Phase S9: discover_routers passes only kwargs whose names appear in setup signature."""
+
+    async def test_passes_content_mw_when_setup_declares_it(
+        self,
+        features_pkg: tuple[str, Path],
+    ) -> None:
+        from libs.middleware import ContentFilterMiddleware
+
+        # Arrange
+        pkg_name, pkg_root = features_pkg
+        _write_feature(
+            pkg_root,
+            "feature_a",
+            """
+            from aiogram import Router
+            CAPTURED = {}
+            def setup(content_mw):
+                CAPTURED['content_mw'] = content_mw
+                return Router(name='feature_a')
+            """,
+        )
+        content_mw = ContentFilterMiddleware(default_msg="x")
+
+        # Act
+        routers = await discover_routers(
+            str(pkg_root),
+            pkg_name,
+            priority={},
+            container=None,
+            content_mw=content_mw,
+        )
+
+        # Assert
+        assert len(routers) == 1
+        feature_module = sys.modules[f"{pkg_name}.feature_a"]
+        assert feature_module.CAPTURED["content_mw"] is content_mw
+
+    async def test_skips_content_mw_when_setup_does_not_declare_it(
+        self,
+        features_pkg: tuple[str, Path],
+    ) -> None:
+        from libs.middleware import ContentFilterMiddleware
+
+        # Arrange
+        pkg_name, pkg_root = features_pkg
+        _write_feature(
+            pkg_root,
+            "feature_b",
+            """
+            from aiogram import Router
+            def setup():
+                return Router(name='feature_b')
+            """,
+        )
+
+        # Act — pass content_mw, but the setup() doesn't declare it; must not raise.
+        routers = await discover_routers(
+            str(pkg_root),
+            pkg_name,
+            priority={},
+            container=None,
+            content_mw=ContentFilterMiddleware(default_msg="x"),
+        )
+
+        # Assert
+        assert len(routers) == 1
+
+    async def test_passes_both_container_and_content_mw_when_both_declared(
+        self,
+        features_pkg: tuple[str, Path],
+    ) -> None:
+        from unittest.mock import AsyncMock
+
+        from libs.middleware import ContentFilterMiddleware
+
+        # Arrange
+        pkg_name, pkg_root = features_pkg
+        _write_feature(
+            pkg_root,
+            "feature_c",
+            """
+            from aiogram import Router
+            CAPTURED = {}
+            def setup(container, content_mw):
+                CAPTURED['container'] = container
+                CAPTURED['content_mw'] = content_mw
+                return Router(name='feature_c')
+            """,
+        )
+        container = AsyncMock()
+        content_mw = ContentFilterMiddleware(default_msg="x")
+
+        # Act
+        await discover_routers(
+            str(pkg_root),
+            pkg_name,
+            priority={},
+            container=container,
+            content_mw=content_mw,
+        )
+
+        # Assert
+        feature_module = sys.modules[f"{pkg_name}.feature_c"]
+        assert feature_module.CAPTURED["container"] is container
+        assert feature_module.CAPTURED["content_mw"] is content_mw
