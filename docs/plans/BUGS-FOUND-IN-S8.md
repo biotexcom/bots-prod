@@ -6,11 +6,13 @@
 
 | Bug ID | Test path | Observed | Expected | Root-cause hypothesis | Effort | Affected files |
 |---|---|---|---|---|---|---|
-| **bug-S8-01** | `tests/potential/scenarios/test_regression_S7uat.py::test_regression_text_not_blocked_in_waiting_input` | `ContentFilterMiddleware` returns the "Используйте кнопки меню" fallback when text is sent inside `VerdictTreatmentSG.waiting_input` | Handler reachable; LLM/manual prompt path engaged with the typed text | `ContentFilterMiddleware` rules dict probably doesn't include `VerdictTreatmentSG.waiting_input` in the allow-text set, OR the verdict_treatment router doesn't pass per-state rules. Discovered during S7 UAT 2026-04-26. | M | `libs/middleware/dialog/content_filter.py`, `potential/features/potential_pipeline/handlers/track_b/verdict_treatment_flow.py`, possibly `text_input_llm.py` flow constructor wiring |
+| _(none)_ |  |  |  |  |  |  |
 
 ## Resolved
 
-(none yet)
+| Bug ID | Closed by | Phase | Notes |
+|---|---|---|---|
+| **bug-S8-01** | 97d53c2 | S9 | ContentFilterMiddleware refactored to single global instance with feature-registered rules. Test `test_regression_text_not_blocked_in_waiting_input` flipped from xfail to pass in Task 10 of `docs/plans/2026-04-27-phase-s9.md`. |
 
 ---
 

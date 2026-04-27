@@ -20,11 +20,6 @@ pytestmark = [
 ]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="bug-S8-01: ContentFilterMiddleware blocks text in waiting_input — "
-    "see docs/plans/BUGS-FOUND-IN-S8.md",
-)
 async def test_regression_text_not_blocked_in_waiting_input(  # type: ignore[no-untyped-def]
     e2e_bot, seeded_trainee
 ) -> None:
