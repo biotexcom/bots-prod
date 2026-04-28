@@ -1,0 +1,35 @@
+"""Phase S11 — bilingual weekday short names + header date phrase.
+
+Avoids `locale.setlocale` (process-wide global state) — uses two static maps.
+"""
+
+from __future__ import annotations
+
+from datetime import date
+from typing import Final
+
+from libs.i18n import _lang_var, _t
+
+_DOW_RU: Final[tuple[str, ...]] = ("пн", "вт", "ср", "чт", "пт", "сб", "вс")
+_DOW_UZ: Final[tuple[str, ...]] = ("dush", "sesh", "chor", "pay", "juma", "shan", "yak")
+_MONTH_RU: Final[tuple[str, ...]] = (
+    "", "января", "февраля", "марта", "апреля", "мая", "июня",
+    "июля", "августа", "сентября", "октября", "ноября", "декабря",
+)
+_MONTH_UZ: Final[tuple[str, ...]] = (
+    "", "yanvar", "fevral", "mart", "aprel", "may", "iyun",
+    "iyul", "avgust", "sentyabr", "oktyabr", "noyabr", "dekabr",
+)
+
+
+def weekday_short(d: date) -> str:
+    idx = d.weekday()
+    return _DOW_UZ[idx] if _lang_var.get() == "uz" else _DOW_RU[idx]
+
+
+def header_date_phrase(today: date) -> str:
+    dow = weekday_short(today)
+    return _t(
+        ru=f"🗓 {dow}, {today.day} {_MONTH_RU[today.month]}",
+        uz=f"🗓 {dow}, {today.day} {_MONTH_UZ[today.month]}",
+    )
