@@ -187,6 +187,9 @@ async def test_switch_to_potential_renders_list_and_clears_opened(
     list_fetcher_mock: AsyncMock,
     main_msg_mock: AsyncMock,
 ) -> None:
+    """Phase S11 (spec §3.2): no persisted filter → default TODAY_INBOX."""
+    from potential.models.enums import FilterCategory
+
     session_mock.get_active_tab = AsyncMock(return_value="obzvon")
     pot_session_mock.get_ui_state = AsyncMock(
         return_value={
@@ -200,13 +203,13 @@ async def test_switch_to_potential_renders_list_and_clears_opened(
 
     list_fetcher_mock.fetch_page.assert_awaited_once_with(
         TID,
-        filter_=None,
+        filter_=FilterCategory.TODAY_INBOX,
         page=1,
     )
     pot_session_mock.save_ui_state.assert_awaited_with(
         TID,
         page=1,
-        filter_key=None,
+        filter_key="today_inbox",
         opened_contact_id=None,
     )
 

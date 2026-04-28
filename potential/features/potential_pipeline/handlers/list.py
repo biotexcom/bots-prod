@@ -1,4 +1,4 @@
-"""List handlers -- page navigation + open card.
+"""List handlers -- page navigation + open card + refresh + dead-end popups.
 
 Handler logic is extracted into module-level async functions so tests can
 call them directly with AsyncMock DI. `create_list_router` only wires the
@@ -19,6 +19,7 @@ from call_bot.repositories.redis_session import RedisTraineeSession
 from potential.features.potential_pipeline.callbacks import (
     PotListOpen,
     PotListPage,
+    PotRefresh,
 )
 from potential.features.potential_pipeline.render.list_view import (
     fire_and_forget_list_render,
@@ -27,6 +28,7 @@ from potential.features.potential_pipeline.render.main_card import (
     fire_and_forget_card_render,
 )
 from potential.features.potential_pipeline.states import CardSG
+from potential.features.potential_pipeline.templates.list import ListTemplates
 from potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
 )
@@ -40,21 +42,34 @@ logger = structlog.get_logger(__name__)
 async def handle_pot_list_page(
     callback: CallbackQuery,
     callback_data: PotListPage,
+    callback_answer: CallbackAnswer,
     *,
     session: RedisPotentialSession,
     trainee_session: RedisTraineeSession,
     list_fetcher: ListPageFetcher,
 ) -> None:
+    """Page navigation + dead-end sentinel popups (PM-S11-3 / spec §2.2).
+
+    page sentinels:
+      0  → ⏮ dead-end ("Вы на первой странице")
+      -1 → ◀ dead-end ("Назад нет")
+      -2 → ▶ dead-end ("Дальше нет")
+      -3 → ⏭ dead-end ("Вы на последней странице")
+    """
     assert callback.from_user is not None
     assert callback.bot is not None
     telegram_id = callback.from_user.id
+
+    if callback_data.page <= 0:
+        callback_answer.text = _DEAD_END_POPUP[callback_data.page]()
+        return
 
     msg_id = await trainee_session.get_main_msg_id(telegram_id)
     if msg_id is None:
         logger.warning("pot_list_page_no_msg_id", telegram_id=telegram_id)
         return
 
-    page = max(1, callback_data.page)
+    page = callback_data.page
     ui_state = await session.get_ui_state(telegram_id)
     filter_key = ui_state["filter"]
     active = parse_filter_or_default(filter_key)
@@ -74,6 +89,61 @@ async def handle_pot_list_page(
         telegram_id,
         page_data,
         msg_id=msg_id,
+    )
+
+
+_DEAD_END_POPUP = {
+    0: ListTemplates.popup_already_first_page,
+    -1: ListTemplates.popup_no_prev_page,
+    -2: ListTemplates.popup_no_next_page,
+    -3: ListTemplates.popup_already_last_page,
+}
+
+
+async def handle_pot_refresh(
+    callback: CallbackQuery,
+    *,
+    session: RedisPotentialSession,
+    trainee_session: RedisTraineeSession,
+    list_fetcher: ListPageFetcher,
+) -> None:
+    """Phase S11 — re-render list preserving filter + page (subject to clamp)."""
+    assert callback.from_user is not None
+    assert callback.bot is not None
+    telegram_id = callback.from_user.id
+
+    msg_id = await trainee_session.get_main_msg_id(telegram_id)
+    if msg_id is None:
+        logger.warning("pot_refresh_no_msg_id", telegram_id=telegram_id)
+        return
+
+    ui_state = await session.get_ui_state(telegram_id)
+    filter_key = ui_state["filter"]
+    active = parse_filter_or_default(filter_key)
+    page = ui_state["page"] or 1
+    page_data = await list_fetcher.fetch_page(
+        telegram_id,
+        filter_=active,
+        page=page,
+    )
+    # Persist clamped page (the service may have clamped down).
+    await session.save_ui_state(
+        telegram_id,
+        page=page_data.page,
+        filter_key=filter_key,
+        opened_contact_id=None,
+    )
+    fire_and_forget_list_render(
+        callback.bot,
+        telegram_id,
+        page_data,
+        msg_id=msg_id,
+    )
+    logger.info(
+        "pot_list_refreshed",
+        telegram_id=telegram_id,
+        page=page_data.page,
+        filter=filter_key,
     )
 
 
@@ -140,10 +210,12 @@ def create_list_router() -> Router:
     router = Router(name="potential_pipeline_list")
 
     @router.callback_query(PotListPage.filter())
+    @flags.callback_answer(pre=False)
     @inject
     async def on_page(
         callback: CallbackQuery,
         callback_data: PotListPage,
+        callback_answer: CallbackAnswer,
         session: FromDishka[RedisPotentialSession],
         trainee_session: FromDishka[RedisTraineeSession],
         list_fetcher: FromDishka[ListPageFetcher],
@@ -151,6 +223,22 @@ def create_list_router() -> Router:
         await handle_pot_list_page(
             callback,
             callback_data,
+            callback_answer,
+            session=session,
+            trainee_session=trainee_session,
+            list_fetcher=list_fetcher,
+        )
+
+    @router.callback_query(PotRefresh.filter())
+    @inject
+    async def on_refresh(
+        callback: CallbackQuery,
+        session: FromDishka[RedisPotentialSession],
+        trainee_session: FromDishka[RedisTraineeSession],
+        list_fetcher: FromDishka[ListPageFetcher],
+    ) -> None:
+        await handle_pot_refresh(
+            callback,
             session=session,
             trainee_session=trainee_session,
             list_fetcher=list_fetcher,

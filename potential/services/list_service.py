@@ -138,6 +138,11 @@ class ListPageService:
         clamped_page = max(1, min(page, total_pages or 1))
         offset = (clamped_page - 1) * PAGE_SIZE
         page_rows = tuple(filtered[offset : offset + PAGE_SIZE])
+        # PM-S11-3: pagination neighbour rows for icon hint on ◀ / ▶.
+        prev_idx = offset - 1
+        next_idx = offset + PAGE_SIZE
+        prev_neighbour = filtered[prev_idx] if 0 <= prev_idx < total_filtered else None
+        next_neighbour = filtered[next_idx] if 0 <= next_idx < total_filtered else None
 
         if clamped_page != page:
             logger.info(
@@ -166,6 +171,8 @@ class ListPageService:
             filter=filter_,
             counts=counts,
             total_unfiltered=total_unfiltered if filter_ is not None else None,
+            prev_neighbour_row=prev_neighbour,
+            next_neighbour_row=next_neighbour,
         )
 
     @staticmethod

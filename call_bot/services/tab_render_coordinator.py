@@ -190,7 +190,16 @@ class TabRenderCoordinator:
         ui = await self._pot_session.get_ui_state(telegram_id)
         page = max(ui["page"], 1)
         filter_key = ui["filter"]
-        active = parse_filter_or_default(filter_key)
+        # Phase S11 (spec §3.2): default to TODAY_INBOX on first render
+        # (no persisted filter yet). Existing filter values pass through
+        # parse_filter_or_default for migration.
+        if filter_key is None:
+            from potential.models.enums import FilterCategory
+
+            active = FilterCategory.TODAY_INBOX
+            filter_key = active.value
+        else:
+            active = parse_filter_or_default(filter_key)
         page_data = await self._list_fetcher.fetch_page(
             telegram_id,
             filter_=active,

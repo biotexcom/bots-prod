@@ -57,3 +57,8 @@ class ListPageData:
     # is None (no header "M/N" shown). Distinct sentinel — not 0 — so a
     # consumer never confuses "no filter active" with "filter narrowed to 0".
     total_unfiltered: int | None = None
+    # Phase S11 (PM-S11-3, spec §6.3) — neighbour rows let the renderer
+    # decorate ◀ / ▶ pagination buttons with the priority-group icon of
+    # the adjacent page's boundary card. None at the ends of the list.
+    prev_neighbour_row: CandidateRow | None = None
+    next_neighbour_row: CandidateRow | None = None

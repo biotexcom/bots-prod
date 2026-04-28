@@ -114,7 +114,7 @@ async def test_single_candidate_end_to_end(
     assert bot.edit_message_text.await_count >= 1
     list_call = bot.edit_message_text.call_args
     first_edit_text = list_call.args[0] if list_call.args else list_call.kwargs["text"]
-    assert "📋 Потенциальные (1)" in first_edit_text
+    assert "1 в работе" in first_edit_text
     assert "Маша" in first_edit_text
 
     # Open the card.

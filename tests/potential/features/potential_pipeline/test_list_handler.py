@@ -132,30 +132,32 @@ def _mk_cq(
     return cq
 
 
-async def test_pot_list_page_clamps_to_1(
+async def test_pot_list_page_dead_end_sentinel_pops_alert(
     session: RedisPotentialSession,
     trainee_session: RedisTraineeSession,
     fake_bot: AsyncMock,
 ):
+    """Phase S11: page<=0 → dead-end popup, no fetch."""
     await trainee_session.save_main_msg_id(1, 123)
     list_fetcher = AsyncMock()
-    list_fetcher.fetch_page.return_value = _empty_page()
+    ca = AsyncMock()
+    ca.text = None
 
     await handle_pot_list_page(
         _mk_cq(
-            callback_data=PotListPage(page=-5).pack(),
+            callback_data=PotListPage(page=0).pack(),
             telegram_id=1,
             bot=fake_bot,
         ),
-        PotListPage(page=-5),
+        PotListPage(page=0),
+        ca,
         session=session,
         trainee_session=trainee_session,
         list_fetcher=list_fetcher,
     )
 
-    list_fetcher.fetch_page.assert_awaited_once()
-    args = list_fetcher.fetch_page.call_args
-    assert args.kwargs["page"] == 1
+    list_fetcher.fetch_page.assert_not_awaited()
+    assert ca.text is not None
 
 
 async def test_pot_list_page_happy_path_fires_render(
@@ -174,6 +176,7 @@ async def test_pot_list_page_happy_path_fires_render(
             bot=fake_bot,
         ),
         PotListPage(page=1),
+        AsyncMock(),
         session=session,
         trainee_session=trainee_session,
         list_fetcher=list_fetcher,
@@ -196,6 +199,7 @@ async def test_pot_list_page_no_msg_id_returns_early(
             bot=fake_bot,
         ),
         PotListPage(page=1),
+        AsyncMock(),
         session=session,
         trainee_session=trainee_session,
         list_fetcher=list_fetcher,

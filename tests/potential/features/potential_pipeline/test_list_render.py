@@ -117,10 +117,11 @@ def test_text_contains_all_row_numbers() -> None:
 def test_filter_button_present() -> None:
     data = _pd(tuple(_row(i) for i in range(1, 4)), total=3)
     kb = build_list_keyboard(data)
-    # Filter button is the last row (single button).
+    # Phase S11: filter row pairs [🎯 Фильтр] with [🔄] (refresh).
     last_row = kb.inline_keyboard[-1]
-    assert len(last_row) == 1
+    assert len(last_row) == 2
     assert "Фильтр" in last_row[0].text
+    assert last_row[1].text == "🔄"
 
 
 def test_filter_button_uses_pot_filter_meta_open() -> None:
