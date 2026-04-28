@@ -81,7 +81,7 @@ async def test_history_click_after_simulated_save_does_not_show_session_expired(
     await e2e_bot.click_button(PotListOpen(contact_id=contact.id).pack())
 
     # Sanity: opened_contact_id is now persisted.
-    raw_open = await e2e_bot._redis.hget(  # type: ignore[attr-defined]
+    raw_open = await e2e_bot._redis.hget(
         f"pot:session:{tid}",
         "opened_contact_id",
     )
@@ -97,13 +97,13 @@ async def test_history_click_after_simulated_save_does_not_show_session_expired(
     #    rather than reverse-engineering the schema we just scan and
     #    delete every "fsm:*" key whose value-set contains the trainee.
     fsm_keys = []
-    async for key in e2e_bot._redis.scan_iter(match="fsm:*"):  # type: ignore[attr-defined]
+    async for key in e2e_bot._redis.scan_iter(match="fsm:*"):
         fsm_keys.append(key)
     if fsm_keys:
-        await e2e_bot._redis.delete(*fsm_keys)  # type: ignore[attr-defined]
+        await e2e_bot._redis.delete(*fsm_keys)
 
     # opened_contact_id is unaffected by the FSM clear.
-    raw_open_after_clear = await e2e_bot._redis.hget(  # type: ignore[attr-defined]
+    raw_open_after_clear = await e2e_bot._redis.hget(
         f"pot:session:{tid}",
         "opened_contact_id",
     )
@@ -121,11 +121,8 @@ async def test_history_click_after_simulated_save_does_not_show_session_expired(
     expired_substring = "Сессия истекла"
     expired_substring_uz = "Sessiya tugadi"
     for ans in answers:
-        text = (ans.data.get("text", "") or "")
+        text = ans.data.get("text", "") or ""
         assert expired_substring not in text, (
-            f"S10 regression: popup_session_expired surfaced after FSM clear: "
-            f"{text!r}"
+            f"S10 regression: popup_session_expired surfaced after FSM clear: {text!r}"
         )
-        assert expired_substring_uz not in text, (
-            f"S10 regression (UZ): {text!r}"
-        )
+        assert expired_substring_uz not in text, f"S10 regression (UZ): {text!r}"

@@ -113,18 +113,14 @@ async def test_opened_contact_id_lifecycle(
     tid = 1
 
     # 1. PotListOpen writes opened_contact_id.
-    await session.save_ui_state(
-        tid, page=1, filter_key=None, opened_contact_id=42
-    )
+    await session.save_ui_state(tid, page=1, filter_key=None, opened_contact_id=42)
 
     # 2. PotCard reads (the new code path).
     state = await session.get_ui_state(tid)
     assert state["opened_contact_id"] == 42
 
     # 3. BACK_TO_LIST clears.
-    await session.save_ui_state(
-        tid, page=1, filter_key=None, opened_contact_id=None
-    )
+    await session.save_ui_state(tid, page=1, filter_key=None, opened_contact_id=None)
     state = await session.get_ui_state(tid)
     assert state["opened_contact_id"] is None
 
@@ -133,12 +129,8 @@ async def test_opened_contact_id_per_trainee_isolation(
     session: RedisPotentialSession,
 ) -> None:
     """S10 PM-S10-4: opened_contact_id key includes tid; no cross-leak."""
-    await session.save_ui_state(
-        1, page=1, filter_key=None, opened_contact_id=10
-    )
-    await session.save_ui_state(
-        2, page=1, filter_key=None, opened_contact_id=20
-    )
+    await session.save_ui_state(1, page=1, filter_key=None, opened_contact_id=10)
+    await session.save_ui_state(2, page=1, filter_key=None, opened_contact_id=20)
 
     s1 = await session.get_ui_state(1)
     s2 = await session.get_ui_state(2)

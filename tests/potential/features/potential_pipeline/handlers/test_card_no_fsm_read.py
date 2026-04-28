@@ -26,16 +26,11 @@ import pytest
 _REPO_ROOT = Path(__file__).resolve().parents[5]
 
 _SCOPE: tuple[Path, ...] = (
-    _REPO_ROOT
-    / "potential/features/potential_pipeline/handlers/card.py",
-    _REPO_ROOT
-    / "potential/features/potential_pipeline/handlers/history.py",
-    _REPO_ROOT
-    / "potential/features/potential_pipeline/handlers/track_a/dispatcher.py",
-    _REPO_ROOT
-    / "potential/features/potential_pipeline/handlers/track_b/dispatcher.py",
-    _REPO_ROOT
-    / "potential/features/potential_pipeline/handlers/track_c/dispatcher.py",
+    _REPO_ROOT / "potential/features/potential_pipeline/handlers/card.py",
+    _REPO_ROOT / "potential/features/potential_pipeline/handlers/history.py",
+    _REPO_ROOT / "potential/features/potential_pipeline/handlers/track_a/dispatcher.py",
+    _REPO_ROOT / "potential/features/potential_pipeline/handlers/track_b/dispatcher.py",
+    _REPO_ROOT / "potential/features/potential_pipeline/handlers/track_c/dispatcher.py",
 )
 
 # Per-line patterns. Three independent alternatives. Each pattern is
@@ -46,7 +41,7 @@ _SCOPE: tuple[Path, ...] = (
 #       `fsm_data.get("contact_id")` / etc.
 #   3. `["contact_id"]` -- catches `data["contact_id"]` style subscripts.
 _PATTERN = re.compile(
-    r'state\.get_data\(\)'
+    r"state\.get_data\(\)"
     r'|\.get\(["\']contact_id["\']\)'
     r'|\[["\']contact_id["\']\]',
 )

@@ -307,9 +307,7 @@ async def test_card_action_reads_contact_id_from_session_after_fsm_clear(
     tid = 1
 
     # 1. Simulate `PotListOpen` having persisted opened_contact_id=42.
-    await session.save_ui_state(
-        tid, page=1, filter_key=None, opened_contact_id=42
-    )
+    await session.save_ui_state(tid, page=1, filter_key=None, opened_contact_id=42)
     # 2. Simulate compound flow's `state.clear()` -- FSM is empty.
     await fsm.clear()
     # 3. main_msg_id seeded so history handler proceeds past its msg_id guard.

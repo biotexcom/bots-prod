@@ -258,8 +258,7 @@ async def handle_pot_card_action(
                         card.finale_preconditions.previous_coke_event_id is not None
                     ),
                     has_analysis_ok=(
-                        card.finale_preconditions.previous_analysis_event_id
-                        is not None
+                        card.finale_preconditions.previous_analysis_event_id is not None
                     ),
                 )
                 return
