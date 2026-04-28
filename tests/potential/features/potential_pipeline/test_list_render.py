@@ -135,7 +135,7 @@ def test_filter_button_uses_pot_filter_meta_open() -> None:
 
 
 def test_header_with_filter_shows_matched_over_total() -> None:
-    """S7: when filter is active, header shows 'matched/total' format."""
+    """S11: when filter is active, header shows 'matched/total' format."""
     from potential.models.enums import FilterCategory
 
     data = ListPageData(
@@ -143,17 +143,17 @@ def test_header_with_filter_shows_matched_over_total() -> None:
         page=1,
         total_pages=1,
         total=1,
-        filter=FilterCategory.WAITING_PERIOD,
-        counts={FilterCategory.WAITING_PERIOD: 1},
+        filter=FilterCategory.PERIOD,
+        counts={FilterCategory.PERIOD: 1},
         total_unfiltered=47,
     )
     text = build_list_text(data)
     assert "1/47" in text
-    assert "Ждут месячные" in text
+    assert "Месячные" in text
 
 
 def test_filter_with_zero_matches_shows_header_only() -> None:
-    """S7: filter active + 0 matches -> header only (no 'empty placeholder')."""
+    """S11: filter active + 0 matches -> header only (no 'empty placeholder')."""
     from potential.models.enums import FilterCategory
 
     data = ListPageData(
@@ -161,11 +161,11 @@ def test_filter_with_zero_matches_shows_header_only() -> None:
         page=1,
         total_pages=0,
         total=0,
-        filter=FilterCategory.OVERDUE,
+        filter=FilterCategory.TODAY_INBOX,
         counts=dict.fromkeys(FilterCategory, 0),
         total_unfiltered=10,
     )
     text = build_list_text(data)
-    assert "С просрочкой" in text
+    assert "На сегодня" in text
     assert "Пока нет кандидаток" not in text
     assert "0/10" in text

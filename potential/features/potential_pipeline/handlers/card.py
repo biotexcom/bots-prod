@@ -27,7 +27,8 @@ from potential.features.potential_pipeline.templates.callback_flow import (
 from potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
 )
-from potential.models.enums import CardMode, FilterCategory, TrackStateKind
+from potential.models.enums import CardMode, TrackStateKind
+from potential.services.track_state.filter_migration import parse_filter_or_default
 from potential.models.track_state import (
     AnalysisTrackState,
     OtherTrackState,
@@ -111,7 +112,7 @@ async def handle_pot_card_action(
         ui = await session.get_ui_state(telegram_id)
         page = ui["page"] or 1
         filter_key = ui["filter"]
-        active_filter = FilterCategory(filter_key) if filter_key else None
+        active_filter = parse_filter_or_default(filter_key)
         await state.clear()
         msg_id = await trainee_session.get_main_msg_id(telegram_id)
         if msg_id is None:

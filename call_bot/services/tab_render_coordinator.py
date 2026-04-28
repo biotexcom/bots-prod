@@ -39,7 +39,7 @@ from potential.features.potential_pipeline.render.list_view import (
     build_list_keyboard,
     build_list_text,
 )
-from potential.models.enums import FilterCategory
+from potential.services.track_state.filter_migration import parse_filter_or_default
 from potential.repositories.redis_potential_session import RedisPotentialSession
 from potential.services.protocols import ListPageFetcher
 
@@ -190,7 +190,7 @@ class TabRenderCoordinator:
         ui = await self._pot_session.get_ui_state(telegram_id)
         page = max(ui["page"], 1)
         filter_key = ui["filter"]
-        active = FilterCategory(filter_key) if filter_key else None
+        active = parse_filter_or_default(filter_key)
         page_data = await self._list_fetcher.fetch_page(
             telegram_id,
             filter_=active,

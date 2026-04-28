@@ -148,11 +148,11 @@ async def test_total_unfiltered_populated_when_filter_active(
     # All rows are EMPTY tracks -> NEW filter category will match all 7.
     page = await svc.fetch_page(
         telegram_id=1,
-        filter_=FilterCategory.NEW,
+        filter_=FilterCategory.TODAY_INBOX,
         page=1,
     )
 
-    assert page.filter == FilterCategory.NEW
+    assert page.filter == FilterCategory.TODAY_INBOX
     assert page.total_unfiltered == 47
     assert page.total == 7
     assert len(page.rows) == 7
@@ -163,7 +163,7 @@ async def test_filter_excludes_non_matching_rows(
     fake_events: AsyncMock,
     fake_counts: AsyncMock,
 ) -> None:
-    """WAITING_PERIOD filter: a NEW row (all-empty tracks) must NOT match."""
+    """PERIOD filter: a NEW row (all-empty tracks) must NOT match."""
     fake_reader.get_page.return_value = [
         ContactRow(id=1, name="A", pipeline_added_at=datetime(2026, 4, 1)),
     ]
@@ -178,7 +178,7 @@ async def test_filter_excludes_non_matching_rows(
     )
     page = await svc.fetch_page(
         telegram_id=1,
-        filter_=FilterCategory.WAITING_PERIOD,
+        filter_=FilterCategory.PERIOD,
         page=1,
     )
 
@@ -207,7 +207,7 @@ async def test_page_clamped_when_filter_shrinks_set(
     )
     page = await svc.fetch_page(
         telegram_id=1,
-        filter_=FilterCategory.NEW,
+        filter_=FilterCategory.TODAY_INBOX,
         page=99,
     )
 

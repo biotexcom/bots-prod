@@ -27,9 +27,10 @@ from potential.features.potential_pipeline.render.list_view import (
 from potential.features.potential_pipeline.templates.filter_menu import (
     FilterMenuTemplates,
 )
-from potential.models.enums import FilterCategory, PotFilterAction
+from potential.models.enums import PotFilterAction
 from potential.repositories.redis_potential_session import RedisPotentialSession
 from potential.services.protocols import FilterCountsReader, ListPageFetcher
+from potential.services.track_state.filter_migration import parse_filter_or_default
 
 logger = structlog.get_logger(__name__)
 
@@ -50,7 +51,7 @@ async def handle_open_filter_menu(
         return
     ui = await session.get_ui_state(tid)
     raw_filter = ui["filter"]
-    active = FilterCategory(raw_filter) if raw_filter else None
+    active = parse_filter_or_default(raw_filter)
     counts = await counts_reader.compute_counts(tid)
     fire_and_forget_filter_render(
         bot=callback.bot,
@@ -75,7 +76,7 @@ async def handle_pot_filter_pick(
     tid = callback.from_user.id
     ui = await session.get_ui_state(tid)
     raw_filter = ui["filter"]
-    active = FilterCategory(raw_filter) if raw_filter else None
+    active = parse_filter_or_default(raw_filter)
     chosen = callback_data.category
 
     # Already active -> popup, no-op.
@@ -156,7 +157,7 @@ async def handle_pot_filter_back_to_list(
     tid = callback.from_user.id
     ui = await session.get_ui_state(tid)
     raw_filter = ui["filter"]
-    active = FilterCategory(raw_filter) if raw_filter else None
+    active = parse_filter_or_default(raw_filter)
     page_data = await list_fetcher.fetch_page(
         tid,
         filter_=active,

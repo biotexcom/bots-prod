@@ -30,9 +30,9 @@ from potential.features.potential_pipeline.states import CardSG
 from potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
 )
-from potential.models.enums import FilterCategory
 from potential.repositories.redis_potential_session import RedisPotentialSession
 from potential.services.protocols import CardFetcher, ListPageFetcher
+from potential.services.track_state.filter_migration import parse_filter_or_default
 
 logger = structlog.get_logger(__name__)
 
@@ -57,7 +57,7 @@ async def handle_pot_list_page(
     page = max(1, callback_data.page)
     ui_state = await session.get_ui_state(telegram_id)
     filter_key = ui_state["filter"]
-    active = FilterCategory(filter_key) if filter_key else None
+    active = parse_filter_or_default(filter_key)
     page_data = await list_fetcher.fetch_page(
         telegram_id,
         filter_=active,

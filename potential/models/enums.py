@@ -45,19 +45,17 @@ class TrackStateKind(StrEnum):
 class FilterCategory(StrEnum):
     """Values persisted in Redis pot:session:{tid}.filter.
 
-    Renaming requires a data migration (PM-1).
+    Phase S11: reduced 10 → 5 per `docs/potential/potential-list-ui.md` §3.1.
+    Migration of old persisted values handled by
+    `potential.services.track_state.filter_migration.parse_filter_or_default`
+    (PM-S11-9). Renaming requires a data migration (PM-1).
     """
 
-    TODAY = "today"
-    OVERDUE = "overdue"
-    WAITING_PERIOD = "waiting_period"
-    COKE = "coke"
+    TODAY_INBOX = "today_inbox"
+    PERIOD = "period"
     ANALYSES = "analyses"
-    OTHER = "other"
-    NEW = "new"
     IDLE = "idle"
-    REJECTED = "rejected"
-    NOT_JOINED = "not_joined"
+    FINALS = "finals"
 
 
 class PotFilterAction(StrEnum):

@@ -161,14 +161,14 @@ async def test_compute_counts_real_db_mixed_states(
 
     counts = await svc.compute_counts(telegram_id=tid)
 
-    assert counts[FilterCategory.NEW] == 1
+    assert counts[FilterCategory.TODAY_INBOX] == 1
     assert counts[FilterCategory.ANALYSES] == 1
     assert counts[FilterCategory.IDLE] == 1
-    # No active period -> WAITING_PERIOD = 0.
-    assert counts[FilterCategory.WAITING_PERIOD] == 0
-    # No overdue (today is 2026-04-26, all dates in future or events have no date).
-    assert counts[FilterCategory.OVERDUE] == 0
-    # All 10 keys present.
+    # No active period -> PERIOD = 0.
+    assert counts[FilterCategory.PERIOD] == 0
+    # No FINALS in this fixture.
+    assert counts[FilterCategory.FINALS] == 0
+    # All 5 keys present.
     assert set(counts.keys()) == set(FilterCategory)
 
 

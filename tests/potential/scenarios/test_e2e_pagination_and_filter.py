@@ -106,7 +106,7 @@ async def test_e2e_pagination_preserves_html_parse_mode(  # type: ignore[no-unty
 
 
 # =============================================================================
-# 1.C.1 — Open filter menu shows the menu (10 categories)
+# 1.C.1 — Open filter menu shows the S11 menu (5 categories + reset/back)
 # =============================================================================
 
 
@@ -128,14 +128,14 @@ async def test_e2e_filter_menu_open(  # type: ignore[no-untyped-def]
 
     await e2e_bot.click_button(PotFilterMeta(action=PotFilterAction.OPEN).pack())
 
-    # Menu should have at least 10 category buttons + reset/back
+    # S11 menu: 5 category buttons + reset/back row = 7 buttons total
     last = e2e_bot.get_last_bot_message()
     assert last is not None
     rm = last.reply_markup or {}
     rows = rm.get("inline_keyboard") or []
     btn_count = sum(len(r) for r in rows)
-    assert btn_count >= 10, (
-        f"expected at least 10 buttons in filter menu, got {btn_count}"
+    assert btn_count == 7, (
+        f"expected 7 buttons (5 category + reset + back) in S11 filter menu, got {btn_count}"
     )
 
 

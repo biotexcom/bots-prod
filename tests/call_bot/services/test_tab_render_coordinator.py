@@ -224,7 +224,7 @@ async def test_switch_to_potential_applies_session_filter(
     pot_session_mock.get_ui_state = AsyncMock(
         return_value={
             "page": 2,
-            "filter": "overdue",
+            "filter": "today_inbox",
             "opened_contact_id": None,
         }
     )
@@ -233,8 +233,8 @@ async def test_switch_to_potential_applies_session_filter(
         page=2,
         total_pages=2,
         total=15,
-        filter=FilterCategory.OVERDUE,
-        counts={FilterCategory.OVERDUE: 15},
+        filter=FilterCategory.TODAY_INBOX,
+        counts={FilterCategory.TODAY_INBOX: 15},
         total_unfiltered=47,
     )
 
@@ -242,13 +242,13 @@ async def test_switch_to_potential_applies_session_filter(
 
     list_fetcher_mock.fetch_page.assert_awaited_once_with(
         TID,
-        filter_=FilterCategory.OVERDUE,
+        filter_=FilterCategory.TODAY_INBOX,
         page=2,
     )
     pot_session_mock.save_ui_state.assert_awaited_with(
         TID,
         page=2,
-        filter_key="overdue",
+        filter_key="today_inbox",
         opened_contact_id=None,
     )
 

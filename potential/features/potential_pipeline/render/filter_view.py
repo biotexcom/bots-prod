@@ -38,16 +38,11 @@ def build_filter_text() -> str:
 
 
 _LABEL_FNS: Final[dict[FilterCategory, Callable[..., str]]] = {
-    FilterCategory.TODAY: FilterMenuTemplates.label_today,
-    FilterCategory.OVERDUE: FilterMenuTemplates.label_overdue,
-    FilterCategory.WAITING_PERIOD: FilterMenuTemplates.label_waiting_period,
-    FilterCategory.COKE: FilterMenuTemplates.label_coke,
+    FilterCategory.TODAY_INBOX: FilterMenuTemplates.label_today_inbox,
+    FilterCategory.PERIOD: FilterMenuTemplates.label_period,
     FilterCategory.ANALYSES: FilterMenuTemplates.label_analyses,
-    FilterCategory.OTHER: FilterMenuTemplates.label_other,
-    FilterCategory.NEW: FilterMenuTemplates.label_new,
     FilterCategory.IDLE: FilterMenuTemplates.label_idle,
-    FilterCategory.REJECTED: FilterMenuTemplates.label_rejected,
-    FilterCategory.NOT_JOINED: FilterMenuTemplates.label_not_joined,
+    FilterCategory.FINALS: FilterMenuTemplates.label_finals,
 }
 
 
@@ -68,12 +63,15 @@ def _style_for(
     return "primary"
 
 
-_ROWS: Final[tuple[tuple[FilterCategory, FilterCategory], ...]] = (
-    (FilterCategory.TODAY, FilterCategory.OVERDUE),
-    (FilterCategory.WAITING_PERIOD, FilterCategory.COKE),
-    (FilterCategory.ANALYSES, FilterCategory.OTHER),
-    (FilterCategory.NEW, FilterCategory.IDLE),
-    (FilterCategory.REJECTED, FilterCategory.NOT_JOINED),
+# Phase S11 spec §3.3 layout:
+#   Row 1: 📌 На сегодня (full width — solo)
+#   Row 2: 🌙 Месячные | 🧪 Анализы
+#   Row 3: 💤 Простаивают | 🔴 Отказы
+#   Row 4: 🗑 Сбросить | ◀ Назад
+_SOLO: Final[FilterCategory] = FilterCategory.TODAY_INBOX
+_PAIRED_ROWS: Final[tuple[tuple[FilterCategory, FilterCategory], ...]] = (
+    (FilterCategory.PERIOD, FilterCategory.ANALYSES),
+    (FilterCategory.IDLE, FilterCategory.FINALS),
 )
 
 
@@ -83,7 +81,17 @@ def build_filter_keyboard(
     counts: dict[FilterCategory, int],
 ) -> InlineKeyboardMarkup:
     rows: list[list[InlineKeyboardButton]] = []
-    for left, right in _ROWS:
+    # Solo row.
+    rows.append(
+        [
+            styled_button(
+                text=_label(_SOLO, counts.get(_SOLO, 0)),
+                callback_data=PotFilterPick(category=_SOLO).pack(),
+                style=_style_for(_SOLO, active=active, n=counts.get(_SOLO, 0)),
+            ),
+        ]
+    )
+    for left, right in _PAIRED_ROWS:
         rows.append(
             [
                 styled_button(

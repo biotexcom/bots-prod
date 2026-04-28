@@ -22,7 +22,7 @@ from potential.models.enums import PotFilterAction
         (PotListPage(page=999), "max pagination page"),
         (PotListOpen(contact_id=9_999_999_999_999_999), "worst-case contact id"),
         (
-            PotFilterPick(category=FilterCategory.WAITING_PERIOD),
+            PotFilterPick(category=FilterCategory.TODAY_INBOX),
             "longest filter category",
         ),
         (PotFilterMeta(action=PotFilterAction.BACK_TO_LIST), "longest filter meta"),
@@ -56,9 +56,9 @@ def test_pot_list_open_round_trip() -> None:
 
 
 def test_pot_filter_pick_round_trip() -> None:
-    packed = PotFilterPick(category=FilterCategory.TODAY).pack()
+    packed = PotFilterPick(category=FilterCategory.TODAY_INBOX).pack()
     unpacked = PotFilterPick.unpack(packed)
-    assert unpacked.category == FilterCategory.TODAY
+    assert unpacked.category == FilterCategory.TODAY_INBOX
 
 
 def test_pot_filter_meta_round_trip() -> None:

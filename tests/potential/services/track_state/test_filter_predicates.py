@@ -1,9 +1,4 @@
-"""Unit tests for matches_filter — 10-category predicate dispatch.
-
-Pure tests, zero DB / Redis. Pure-function tests for each category + Hypothesis
-property test for total coverage (every track-mode tuple matches at least one
-category OR matches none for IN_PROGRAM).
-"""
+"""Phase S11 — 5-category filter predicate dispatch."""
 
 from __future__ import annotations
 
@@ -35,14 +30,13 @@ def _empty_c() -> OtherTrackState:
     return OtherTrackState(kind=TrackStateKind.EMPTY)
 
 
-# ------------------- TODAY ----------------------------------------------------
+# ------------------- TODAY_INBOX (new + overdue + today events) --------------
 
 
-def test_today_matches_period_expected_today() -> None:
-    a = PeriodTrackState(kind=TrackStateKind.WAITING_PERIOD, expected=NOW)
+def test_today_inbox_matches_brand_new_all_empty() -> None:
     assert matches_filter(
-        FilterCategory.TODAY,
-        track_a=a,
+        FilterCategory.TODAY_INBOX,
+        track_a=_empty_a(),
         track_b=_empty_b(),
         track_c=_empty_c(),
         final=None,
@@ -51,13 +45,14 @@ def test_today_matches_period_expected_today() -> None:
     )
 
 
-def test_today_does_not_match_period_expected_tomorrow() -> None:
+def test_today_inbox_matches_overdue_period() -> None:
     a = PeriodTrackState(
         kind=TrackStateKind.WAITING_PERIOD,
-        expected=date(2026, 4, 27),
+        expected=date(2026, 4, 20),
+        overdue_days=6,
     )
-    assert not matches_filter(
-        FilterCategory.TODAY,
+    assert matches_filter(
+        FilterCategory.TODAY_INBOX,
         track_a=a,
         track_b=_empty_b(),
         track_c=_empty_c(),
@@ -67,10 +62,23 @@ def test_today_does_not_match_period_expected_tomorrow() -> None:
     )
 
 
-def test_today_matches_coke_day_21() -> None:
+def test_today_inbox_matches_period_expected_today() -> None:
+    a = PeriodTrackState(kind=TrackStateKind.WAITING_PERIOD, expected=NOW)
+    assert matches_filter(
+        FilterCategory.TODAY_INBOX,
+        track_a=a,
+        track_b=_empty_b(),
+        track_c=_empty_c(),
+        final=None,
+        mode=CardMode.NORMAL,
+        now=NOW,
+    )
+
+
+def test_today_inbox_matches_coke_day_21() -> None:
     a = PeriodTrackState(kind=TrackStateKind.COKE_ACTIVE, coke_day=21)
     assert matches_filter(
-        FilterCategory.TODAY,
+        FilterCategory.TODAY_INBOX,
         track_a=a,
         track_b=_empty_b(),
         track_c=_empty_c(),
@@ -80,13 +88,13 @@ def test_today_matches_coke_day_21() -> None:
     )
 
 
-def test_today_matches_analyses_appointment_today() -> None:
+def test_today_inbox_matches_analyses_appointment_today() -> None:
     b = AnalysisTrackState(
         kind=TrackStateKind.ANALYSIS_ACTIVE,
         appointment_date=NOW,
     )
     assert matches_filter(
-        FilterCategory.TODAY,
+        FilterCategory.TODAY_INBOX,
         track_a=_empty_a(),
         track_b=b,
         track_c=_empty_c(),
@@ -96,30 +104,13 @@ def test_today_matches_analyses_appointment_today() -> None:
     )
 
 
-# ------------------- OVERDUE -------------------------------------------------
-
-
-def test_overdue_matches_period_overdue_days_positive() -> None:
+def test_today_inbox_does_not_match_period_in_future_no_overdue() -> None:
     a = PeriodTrackState(
         kind=TrackStateKind.WAITING_PERIOD,
-        expected=date(2026, 4, 20),
-        overdue_days=6,
+        expected=date(2026, 5, 5),
     )
-    assert matches_filter(
-        FilterCategory.OVERDUE,
-        track_a=a,
-        track_b=_empty_b(),
-        track_c=_empty_c(),
-        final=None,
-        mode=CardMode.NORMAL,
-        now=NOW,
-    )
-
-
-def test_overdue_does_not_match_zero_overdue_days() -> None:
-    a = PeriodTrackState(kind=TrackStateKind.WAITING_PERIOD, expected=NOW)
     assert not matches_filter(
-        FilterCategory.OVERDUE,
+        FilterCategory.TODAY_INBOX,
         track_a=a,
         track_b=_empty_b(),
         track_c=_empty_c(),
@@ -129,13 +120,13 @@ def test_overdue_does_not_match_zero_overdue_days() -> None:
     )
 
 
-# ------------------- WAITING_PERIOD / COKE / ANALYSES / OTHER ---------------
+# ------------------- PERIOD --------------------------------------------------
 
 
-def test_waiting_period_matches_only_when_track_a_kind_waiting_period() -> None:
+def test_period_matches_waiting_period() -> None:
     a = PeriodTrackState(kind=TrackStateKind.WAITING_PERIOD)
     assert matches_filter(
-        FilterCategory.WAITING_PERIOD,
+        FilterCategory.PERIOD,
         track_a=a,
         track_b=_empty_b(),
         track_c=_empty_c(),
@@ -143,22 +134,12 @@ def test_waiting_period_matches_only_when_track_a_kind_waiting_period() -> None:
         mode=CardMode.NORMAL,
         now=NOW,
     )
-    a2 = PeriodTrackState(kind=TrackStateKind.COKE_ACTIVE)
-    assert not matches_filter(
-        FilterCategory.WAITING_PERIOD,
-        track_a=a2,
-        track_b=_empty_b(),
-        track_c=_empty_c(),
-        final=None,
-        mode=CardMode.NORMAL,
-        now=NOW,
-    )
 
 
-def test_coke_matches_only_when_track_a_kind_coke_active() -> None:
+def test_period_matches_coke_active() -> None:
     a = PeriodTrackState(kind=TrackStateKind.COKE_ACTIVE)
     assert matches_filter(
-        FilterCategory.COKE,
+        FilterCategory.PERIOD,
         track_a=a,
         track_b=_empty_b(),
         track_c=_empty_c(),
@@ -166,6 +147,22 @@ def test_coke_matches_only_when_track_a_kind_coke_active() -> None:
         mode=CardMode.NORMAL,
         now=NOW,
     )
+
+
+def test_period_does_not_match_only_analyses_active() -> None:
+    b = AnalysisTrackState(kind=TrackStateKind.ANALYSIS_ACTIVE)
+    assert not matches_filter(
+        FilterCategory.PERIOD,
+        track_a=_empty_a(),
+        track_b=b,
+        track_c=_empty_c(),
+        final=None,
+        mode=CardMode.NORMAL,
+        now=NOW,
+    )
+
+
+# ------------------- ANALYSES ------------------------------------------------
 
 
 def test_analyses_matches_active_or_treatment() -> None:
@@ -183,48 +180,10 @@ def test_analyses_matches_active_or_treatment() -> None:
         )
 
 
-def test_other_matches_only_when_mode_other_active() -> None:
-    c = OtherTrackState(kind=TrackStateKind.OTHER_ACTIVE)
-    assert matches_filter(
-        FilterCategory.OTHER,
-        track_a=_empty_a(),
-        track_b=_empty_b(),
-        track_c=c,
-        final=None,
-        mode=CardMode.OTHER_ACTIVE,
-        now=NOW,
-    )
-    # NORMAL mode + active C: still excluded (Mode 1 hides C lines per main-card.md).
-    assert not matches_filter(
-        FilterCategory.OTHER,
-        track_a=_empty_a(),
-        track_b=_empty_b(),
-        track_c=c,
-        final=None,
-        mode=CardMode.NORMAL,
-        now=NOW,
-    )
-
-
-# ------------------- NEW / IDLE / REJECTED / NOT_JOINED ---------------------
-
-
-def test_new_matches_when_all_tracks_empty() -> None:
-    assert matches_filter(
-        FilterCategory.NEW,
-        track_a=_empty_a(),
-        track_b=_empty_b(),
-        track_c=_empty_c(),
-        final=None,
-        mode=CardMode.NORMAL,
-        now=NOW,
-    )
-
-
-def test_new_does_not_match_when_any_track_active() -> None:
+def test_analyses_does_not_match_period_only() -> None:
     a = PeriodTrackState(kind=TrackStateKind.WAITING_PERIOD)
     assert not matches_filter(
-        FilterCategory.NEW,
+        FilterCategory.ANALYSES,
         track_a=a,
         track_b=_empty_b(),
         track_c=_empty_c(),
@@ -232,6 +191,9 @@ def test_new_does_not_match_when_any_track_active() -> None:
         mode=CardMode.NORMAL,
         now=NOW,
     )
+
+
+# ------------------- IDLE ----------------------------------------------------
 
 
 def test_idle_matches_when_all_tracks_closed() -> None:
@@ -249,7 +211,7 @@ def test_idle_matches_when_all_tracks_closed() -> None:
 
 
 def test_idle_does_not_match_when_all_empty() -> None:
-    """NEW and IDLE are mutually exclusive (PM-S7-14 contract)."""
+    """NEW (all empty) is captured by TODAY_INBOX, not IDLE."""
     assert not matches_filter(
         FilterCategory.IDLE,
         track_a=_empty_a(),
@@ -261,9 +223,12 @@ def test_idle_does_not_match_when_all_empty() -> None:
     )
 
 
-def test_rejected_matches_only_in_rejected_mode() -> None:
+# ------------------- FINALS (rejected + not_joined merged) ------------------
+
+
+def test_finals_matches_rejected_mode() -> None:
     assert matches_filter(
-        FilterCategory.REJECTED,
+        FilterCategory.FINALS,
         track_a=_empty_a(),
         track_b=_empty_b(),
         track_c=_empty_c(),
@@ -271,8 +236,23 @@ def test_rejected_matches_only_in_rejected_mode() -> None:
         mode=CardMode.REJECTED,
         now=NOW,
     )
+
+
+def test_finals_matches_not_joined_mode() -> None:
+    assert matches_filter(
+        FilterCategory.FINALS,
+        track_a=_empty_a(),
+        track_b=_empty_b(),
+        track_c=_empty_c(),
+        final=None,
+        mode=CardMode.NOT_JOINED,
+        now=NOW,
+    )
+
+
+def test_finals_does_not_match_normal_mode() -> None:
     assert not matches_filter(
-        FilterCategory.REJECTED,
+        FilterCategory.FINALS,
         track_a=_empty_a(),
         track_b=_empty_b(),
         track_c=_empty_c(),
@@ -282,16 +262,7 @@ def test_rejected_matches_only_in_rejected_mode() -> None:
     )
 
 
-def test_not_joined_matches_only_in_not_joined_mode() -> None:
-    assert matches_filter(
-        FilterCategory.NOT_JOINED,
-        track_a=_empty_a(),
-        track_b=_empty_b(),
-        track_c=_empty_c(),
-        final=None,
-        mode=CardMode.NOT_JOINED,
-        now=NOW,
-    )
+# ------------------- IN_PROGRAM exclusion -----------------------------------
 
 
 def test_in_program_state_never_matches_any_filter() -> None:
@@ -308,7 +279,7 @@ def test_in_program_state_never_matches_any_filter() -> None:
         )
 
 
-# ------------------- Hypothesis: total-coverage property --------------------
+# ------------------- Hypothesis: smoke property -----------------------------
 
 
 @given(
@@ -317,20 +288,20 @@ def test_in_program_state_never_matches_any_filter() -> None:
     st.sampled_from(list(TrackStateKind)),
     st.sampled_from(list(CardMode)),
 )
-def test_matches_filter_total_coverage(
+def test_matches_filter_in_program_excluded(
     kind_a: TrackStateKind,
     kind_b: TrackStateKind,
     kind_c: TrackStateKind,
     mode: CardMode,
 ) -> None:
-    """Property: every (track, mode) tuple matches at least one filter category
-    OR matches none if mode is IN_PROGRAM (those are excluded from the list).
-    """
+    """IN_PROGRAM never matches any category — strict invariant."""
     a = PeriodTrackState(kind=kind_a)
     b = AnalysisTrackState(kind=kind_b)
     c = OtherTrackState(kind=kind_c)
-    matches_any = any(
-        matches_filter(
+    if mode != CardMode.IN_PROGRAM:
+        return
+    for cat in FilterCategory:
+        assert not matches_filter(
             cat,
             track_a=a,
             track_b=b,
@@ -339,18 +310,3 @@ def test_matches_filter_total_coverage(
             mode=mode,
             now=NOW,
         )
-        for cat in FilterCategory
-    )
-    if mode == CardMode.IN_PROGRAM:
-        assert matches_any is False
-        return
-    # NEW (all empty) and IDLE (all closed) are catch-all NORMAL buckets;
-    # REJECTED + NOT_JOINED handle the final modes; OTHER catches OTHER_ACTIVE
-    # mode. Other combinations may not match — but track activity is captured
-    # in TODAY/OVERDUE/WAITING_PERIOD/COKE/ANALYSES at least when mode is NORMAL
-    # AND a relevant active kind appears. The property is satisfied when at
-    # least one category matches OR when the (mode, kinds) combination is
-    # genuinely unrepresented (e.g. mode=OTHER_ACTIVE with all empty tracks
-    # — impossible in practice, no list bucket needed).
-    # We do NOT assert matches_any unconditionally here; that would over-
-    # constrain. The IN_PROGRAM negative is the strict invariant.

@@ -1,11 +1,11 @@
-"""Pure 10-category filter predicates over already-folded track states.
+"""Pure 5-category filter predicates over already-folded track states (Phase S11).
 
-Per `docs/potential/potential-list-ui.md` § "Категории фильтра". Reuses
+Per `docs/potential/potential-list-ui.md` §3.1 (post-S11). Reuses
 `compute_track_*` results — no event walking, no I/O. Each category is one
 function in a `_PREDICATES` dispatch table.
 
 PM-S7-1: every predicate is O(1) — just attribute reads + enum compares.
-At PM-S7-1 budget (~100 active contacts × 10 categories = 1000 calls/click)
+At PM-S7-1 budget (~100 active contacts × 5 categories = 500 calls/click)
 this stays well under 50 ms p95.
 """
 
@@ -106,42 +106,66 @@ def _idle(
     )
 
 
+def _today_inbox(
+    *,
+    track_a: PeriodTrackState,
+    track_b: AnalysisTrackState,
+    track_c: OtherTrackState,
+    mode: CardMode,
+    now: date,
+    **_: object,
+) -> bool:
+    if mode not in {CardMode.NORMAL, CardMode.OTHER_ACTIVE}:
+        return False
+    return (
+        _new(track_a=track_a, track_b=track_b, track_c=track_c)
+        or _overdue(track_a=track_a, track_b=track_b, track_c=track_c)
+        or _today(track_a=track_a, track_b=track_b, track_c=track_c, now=now)
+    )
+
+
+def _period(*, track_a: PeriodTrackState, mode: CardMode, **_: object) -> bool:
+    return mode == CardMode.NORMAL and track_a.kind in {
+        TrackStateKind.WAITING_PERIOD,
+        TrackStateKind.COKE_ACTIVE,
+    }
+
+
+def _analyses_or_treatment(
+    *,
+    track_b: AnalysisTrackState,
+    mode: CardMode,
+    **_: object,
+) -> bool:
+    return mode == CardMode.NORMAL and track_b.kind in {
+        TrackStateKind.ANALYSIS_ACTIVE,
+        TrackStateKind.TREATMENT_ACTIVE,
+    }
+
+
+def _idle_dispatch(
+    *,
+    track_a: PeriodTrackState,
+    track_b: AnalysisTrackState,
+    track_c: OtherTrackState,
+    mode: CardMode,
+    **_: object,
+) -> bool:
+    return mode == CardMode.NORMAL and _idle(
+        track_a=track_a, track_b=track_b, track_c=track_c
+    )
+
+
+def _finals(*, mode: CardMode, **_: object) -> bool:
+    return mode in {CardMode.REJECTED, CardMode.NOT_JOINED}
+
+
 _PREDICATES: Final[dict[FilterCategory, Callable[..., bool]]] = {
-    FilterCategory.TODAY: lambda *, track_a, track_b, track_c, mode, now, **_: (
-        mode == CardMode.NORMAL
-        and _today(track_a=track_a, track_b=track_b, track_c=track_c, now=now)
-    ),
-    FilterCategory.OVERDUE: lambda *, track_a, track_b, track_c, mode, **_: (
-        mode == CardMode.NORMAL
-        and _overdue(track_a=track_a, track_b=track_b, track_c=track_c)
-    ),
-    FilterCategory.WAITING_PERIOD: lambda *, track_a, mode, **_: (
-        mode == CardMode.NORMAL and track_a.kind == TrackStateKind.WAITING_PERIOD
-    ),
-    FilterCategory.COKE: lambda *, track_a, mode, **_: (
-        mode == CardMode.NORMAL and track_a.kind == TrackStateKind.COKE_ACTIVE
-    ),
-    FilterCategory.ANALYSES: lambda *, track_b, mode, **_: (
-        mode == CardMode.NORMAL
-        and track_b.kind
-        in {
-            TrackStateKind.ANALYSIS_ACTIVE,
-            TrackStateKind.TREATMENT_ACTIVE,
-        }
-    ),
-    FilterCategory.OTHER: lambda *, track_c, mode, **_: (
-        mode == CardMode.OTHER_ACTIVE and track_c.kind == TrackStateKind.OTHER_ACTIVE
-    ),
-    FilterCategory.NEW: lambda *, track_a, track_b, track_c, mode, **_: (
-        mode == CardMode.NORMAL
-        and _new(track_a=track_a, track_b=track_b, track_c=track_c)
-    ),
-    FilterCategory.IDLE: lambda *, track_a, track_b, track_c, mode, **_: (
-        mode == CardMode.NORMAL
-        and _idle(track_a=track_a, track_b=track_b, track_c=track_c)
-    ),
-    FilterCategory.REJECTED: lambda *, mode, **_: mode == CardMode.REJECTED,
-    FilterCategory.NOT_JOINED: lambda *, mode, **_: mode == CardMode.NOT_JOINED,
+    FilterCategory.TODAY_INBOX: _today_inbox,
+    FilterCategory.PERIOD: _period,
+    FilterCategory.ANALYSES: _analyses_or_treatment,
+    FilterCategory.IDLE: _idle_dispatch,
+    FilterCategory.FINALS: _finals,
 }
 
 

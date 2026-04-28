@@ -1,4 +1,4 @@
-"""S7: bilingual filter-menu templates — UZ ≠ RU snapshots."""
+"""Phase S11: bilingual filter-menu templates — UZ ≠ RU snapshots."""
 
 from __future__ import annotations
 
@@ -31,35 +31,19 @@ def test_menu_title_differs() -> None:
     assert ru != uz
 
 
-def test_label_today_differs() -> None:
+def test_label_today_inbox_differs() -> None:
     _lang_var.set("ru")
-    ru = FilterMenuTemplates.label_today(count=5)
+    ru = FilterMenuTemplates.label_today_inbox(count=5)
     _lang_var.set("uz")
-    uz = FilterMenuTemplates.label_today(count=5)
+    uz = FilterMenuTemplates.label_today_inbox(count=5)
     assert ru != uz
 
 
-def test_label_overdue_differs() -> None:
+def test_label_period_differs() -> None:
     _lang_var.set("ru")
-    ru = FilterMenuTemplates.label_overdue(count=2)
+    ru = FilterMenuTemplates.label_period(count=2)
     _lang_var.set("uz")
-    uz = FilterMenuTemplates.label_overdue(count=2)
-    assert ru != uz
-
-
-def test_label_waiting_period_differs() -> None:
-    _lang_var.set("ru")
-    ru = FilterMenuTemplates.label_waiting_period(count=1)
-    _lang_var.set("uz")
-    uz = FilterMenuTemplates.label_waiting_period(count=1)
-    assert ru != uz
-
-
-def test_label_coke_differs() -> None:
-    _lang_var.set("ru")
-    ru = FilterMenuTemplates.label_coke(count=3)
-    _lang_var.set("uz")
-    uz = FilterMenuTemplates.label_coke(count=3)
+    uz = FilterMenuTemplates.label_period(count=2)
     assert ru != uz
 
 
@@ -71,22 +55,6 @@ def test_label_analyses_differs() -> None:
     assert ru != uz
 
 
-def test_label_other_differs() -> None:
-    _lang_var.set("ru")
-    ru = FilterMenuTemplates.label_other(count=2)
-    _lang_var.set("uz")
-    uz = FilterMenuTemplates.label_other(count=2)
-    assert ru != uz
-
-
-def test_label_new_differs() -> None:
-    _lang_var.set("ru")
-    ru = FilterMenuTemplates.label_new(count=2)
-    _lang_var.set("uz")
-    uz = FilterMenuTemplates.label_new(count=2)
-    assert ru != uz
-
-
 def test_label_idle_differs() -> None:
     _lang_var.set("ru")
     ru = FilterMenuTemplates.label_idle(count=3)
@@ -95,19 +63,11 @@ def test_label_idle_differs() -> None:
     assert ru != uz
 
 
-def test_label_rejected_differs() -> None:
+def test_label_finals_differs() -> None:
     _lang_var.set("ru")
-    ru = FilterMenuTemplates.label_rejected(count=1)
+    ru = FilterMenuTemplates.label_finals(count=1)
     _lang_var.set("uz")
-    uz = FilterMenuTemplates.label_rejected(count=1)
-    assert ru != uz
-
-
-def test_label_not_joined_differs() -> None:
-    _lang_var.set("ru")
-    ru = FilterMenuTemplates.label_not_joined(count=0)
-    _lang_var.set("uz")
-    uz = FilterMenuTemplates.label_not_joined(count=0)
+    uz = FilterMenuTemplates.label_finals(count=1)
     assert ru != uz
 
 
@@ -155,3 +115,11 @@ def test_popup_empty_in_category_differs_and_under_limit() -> None:
     assert ru != uz
     assert _utf16_len(ru) <= 200
     assert _utf16_len(uz) <= 200
+
+
+def test_popup_pipeline_empty_differs() -> None:
+    _lang_var.set("ru")
+    ru = FilterMenuTemplates.popup_pipeline_empty()
+    _lang_var.set("uz")
+    uz = FilterMenuTemplates.popup_pipeline_empty()
+    assert ru != uz

@@ -95,10 +95,10 @@ async def test_pick_already_active_pops_alert(
     await session.save_ui_state(
         42,
         page=1,
-        filter_key="waiting_period",
+        filter_key="period",
         opened_contact_id=None,
     )
-    cb_data = PotFilterPick(category=FilterCategory.WAITING_PERIOD)
+    cb_data = PotFilterPick(category=FilterCategory.PERIOD)
     ca = AsyncMock()
     ca.text = None
     counts = AsyncMock()
@@ -120,7 +120,7 @@ async def test_pick_count_zero_pops_alert(
     session: RedisPotentialSession,
     trainee_session: RedisTraineeSession,
 ) -> None:
-    cb_data = PotFilterPick(category=FilterCategory.NEW)
+    cb_data = PotFilterPick(category=FilterCategory.TODAY_INBOX)
     ca = AsyncMock()
     ca.text = None
     counts = AsyncMock()
@@ -149,13 +149,13 @@ async def test_pick_persists_filter_resets_page(
         filter_key=None,
         opened_contact_id=None,
     )
-    cb_data = PotFilterPick(category=FilterCategory.NEW)
+    cb_data = PotFilterPick(category=FilterCategory.TODAY_INBOX)
     ca = AsyncMock()
     ca.text = None
     counts = AsyncMock()
     counts.compute_counts.return_value = {
         **dict.fromkeys(FilterCategory, 0),
-        FilterCategory.NEW: 3,
+        FilterCategory.TODAY_INBOX: 3,
     }
 
     await handle_pot_filter_pick(
@@ -167,7 +167,7 @@ async def test_pick_persists_filter_resets_page(
         counts_reader=counts,
     )
     ui = await session.get_ui_state(42)
-    assert ui["filter"] == "new"
+    assert ui["filter"] == "today_inbox"
     assert ui["page"] == 1
 
 
@@ -201,7 +201,7 @@ async def test_reset_clears_filter(
     await session.save_ui_state(
         42,
         page=2,
-        filter_key="waiting_period",
+        filter_key="period",
         opened_contact_id=None,
     )
     ca = AsyncMock()
@@ -232,7 +232,7 @@ async def test_back_to_list_re_renders_with_active_filter(
     await session.save_ui_state(
         42,
         page=2,
-        filter_key="new",
+        filter_key="today_inbox",
         opened_contact_id=None,
     )
     list_fetcher = AsyncMock()
@@ -241,7 +241,7 @@ async def test_back_to_list_re_renders_with_active_filter(
         page=1,
         total_pages=0,
         total=0,
-        filter=FilterCategory.NEW,
+        filter=FilterCategory.TODAY_INBOX,
         counts=dict.fromkeys(FilterCategory, 0),
         total_unfiltered=10,
     )
@@ -254,7 +254,7 @@ async def test_back_to_list_re_renders_with_active_filter(
     )
     list_fetcher.fetch_page.assert_awaited_once()
     kwargs = list_fetcher.fetch_page.await_args.kwargs
-    assert kwargs["filter_"] == FilterCategory.NEW
+    assert kwargs["filter_"] == FilterCategory.TODAY_INBOX
     assert kwargs["page"] == 2
 
 

@@ -1,4 +1,4 @@
-"""Bilingual templates for the filter menu (potential-list-ui.md §"Фильтр")."""
+"""Bilingual templates for the filter menu (potential-list-ui.md §3 — Phase S11)."""
 
 from __future__ import annotations
 
@@ -19,44 +19,16 @@ class FilterMenuTemplates:
         )
 
     @staticmethod
-    def label_today(*, count: int) -> str:
-        return _t(ru=f"📅 Сегодня ({count})", uz=f"📅 Bugun ({count})")
+    def label_today_inbox(*, count: int) -> str:
+        return _t(ru=f"📌 На сегодня ({count})", uz=f"📌 Bugunga ({count})")
 
     @staticmethod
-    def label_overdue(*, count: int) -> str:
-        return _t(
-            ru=f"⚠️ С просрочкой ({count})",
-            uz=f"⚠️ Muddati o'tgan ({count})",
-        )
-
-    @staticmethod
-    def label_waiting_period(*, count: int) -> str:
-        return _t(
-            ru=f"⏳ Ждут месячные ({count})",
-            uz=f"⏳ Oylik kutilmoqda ({count})",
-        )
-
-    @staticmethod
-    def label_coke(*, count: int) -> str:
-        return _t(
-            ru=f"💊 Пьют коки ({count})",
-            uz=f"💊 Koki ichmoqda ({count})",
-        )
+    def label_period(*, count: int) -> str:
+        return _t(ru=f"🌙 Месячные ({count})", uz=f"🌙 Oylik ({count})")
 
     @staticmethod
     def label_analyses(*, count: int) -> str:
-        return _t(
-            ru=f"🧪 На анализах ({count})",
-            uz=f"🧪 Analizda ({count})",
-        )
-
-    @staticmethod
-    def label_other(*, count: int) -> str:
-        return _t(ru=f"💭 Другое ({count})", uz=f"💭 Boshqa ({count})")
-
-    @staticmethod
-    def label_new(*, count: int) -> str:
-        return _t(ru=f"🆕 Новые ({count})", uz=f"🆕 Yangi ({count})")
+        return _t(ru=f"🧪 Анализы ({count})", uz=f"🧪 Analizlar ({count})")
 
     @staticmethod
     def label_idle(*, count: int) -> str:
@@ -66,18 +38,8 @@ class FilterMenuTemplates:
         )
 
     @staticmethod
-    def label_rejected(*, count: int) -> str:
-        return _t(
-            ru=f"🔴 Не подходит ({count})",
-            uz=f"🔴 Mos kelmaydi ({count})",
-        )
-
-    @staticmethod
-    def label_not_joined(*, count: int) -> str:
-        return _t(
-            ru=f"🏁❌ Не дошла ({count})",
-            uz=f"🏁❌ Yetib bormadi ({count})",
-        )
+    def label_finals(*, count: int) -> str:
+        return _t(ru=f"🔴 Отказы ({count})", uz=f"🔴 Rad etilgan ({count})")
 
     @staticmethod
     def btn_reset() -> str:
@@ -90,22 +52,30 @@ class FilterMenuTemplates:
     @staticmethod
     def popup_already_active() -> str:
         return _t(
-            ru="⚠️ Этот фильтр уже выбран",
-            uz="⚠️ Bu filtr allaqachon tanlangan",
+            ru="Этот фильтр уже выбран",
+            uz="Bu filtr allaqachon tanlangan",
         )
 
     @staticmethod
     def popup_nothing_to_reset() -> str:
         return _t(
-            ru="⚠️ Нечего сбрасывать",
-            uz="⚠️ Tashlab yuborish uchun hech narsa yo'q",
+            ru="Нечего сбрасывать",
+            uz="Tashlab yuborish uchun hech narsa yo'q",
         )
 
     @staticmethod
     def popup_empty_in_category() -> str:
         return _t(
-            ru="⚠️ Нет кандидаток в этой категории",
-            uz="⚠️ Bu kategoriyada nomzod yo'q",
+            ru="Нет кандидаток в этой категории",
+            uz="Bu kategoriyada nomzod yo'q",
+        )
+
+    @staticmethod
+    def popup_pipeline_empty() -> str:
+        """When the trainee's pipeline is wholly empty (no contacts at all)."""
+        return _t(
+            ru="Список пуст — пока нет ни одного контакта",
+            uz="Ro'yxat bo'sh — hali kontakt yo'q",
         )
 
     @staticmethod
@@ -114,15 +84,10 @@ class FilterMenuTemplates:
         ListTemplates.header when a filter is active.
         """
         labels = {
-            "today": _t(ru="📅 Сегодня", uz="📅 Bugun"),
-            "overdue": _t(ru="⚠️ С просрочкой", uz="⚠️ Muddati o'tgan"),
-            "waiting_period": _t(ru="⏳ Ждут месячные", uz="⏳ Oylik kutilmoqda"),
-            "coke": _t(ru="💊 Пьют коки", uz="💊 Koki ichmoqda"),
-            "analyses": _t(ru="🧪 На анализах", uz="🧪 Analizda"),
-            "other": _t(ru="💭 Другое", uz="💭 Boshqa"),
-            "new": _t(ru="🆕 Новые", uz="🆕 Yangi"),
+            "today_inbox": _t(ru="📌 На сегодня", uz="📌 Bugunga"),
+            "period": _t(ru="🌙 Месячные", uz="🌙 Oylik"),
+            "analyses": _t(ru="🧪 Анализы", uz="🧪 Analizlar"),
             "idle": _t(ru="💤 Простаивают", uz="💤 Bo'sh turibdi"),
-            "rejected": _t(ru="🔴 Не подходит", uz="🔴 Mos kelmaydi"),
-            "not_joined": _t(ru="🏁❌ Не дошла", uz="🏁❌ Yetib bormadi"),
+            "finals": _t(ru="🔴 Отказы", uz="🔴 Rad etilgan"),
         }
         return labels.get(category, category)
