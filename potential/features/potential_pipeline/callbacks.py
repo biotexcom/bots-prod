@@ -22,6 +22,7 @@ __all__ = [
     "PotFlow",
     "PotListOpen",
     "PotListPage",
+    "PotRefresh",
     "TrackBSub",
     "TrackBSubAction",
     "TrackCSub",
@@ -30,11 +31,30 @@ __all__ = [
 
 
 class PotListPage(CallbackData, prefix="lp"):
+    """List pagination + dead-end sentinels (spec §2.2 + PM-S11-3).
+
+    page values:
+      >0  : navigate to that page (1-based).
+      0   : "already at last page" sentinel.
+      -1  : "already at first page" sentinel.
+      -2  : "no next page" sentinel (red ▶).
+      -3  : "no previous page" sentinel (red ◀).
+    """
+
     page: int
 
 
 class PotListOpen(CallbackData, prefix="lo"):
     contact_id: int
+
+
+class PotRefresh(CallbackData, prefix="r"):
+    """Phase S11 — refresh button on the list view (spec §6).
+
+    Re-fetches + re-renders the list preserving filter + page (subject to
+    page-clamp by ListPageService.fetch_page). Single-character prefix
+    saves callback-data budget per `.claude/rules/handlers.md` §11.
+    """
 
 
 class PotFilterPick(CallbackData, prefix="flt"):

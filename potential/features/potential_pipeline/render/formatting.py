@@ -2,44 +2,71 @@
 
 from __future__ import annotations
 
+from datetime import date
+
 from call_bot.models.contact import Contact
 from call_bot.models.contact_phone import ContactPhone
+from libs.common.time import business_today
 from libs.i18n import _blood_type_display, _city_display, _t
+from potential.features.potential_pipeline.render.final_line import build_final_line
+from potential.features.potential_pipeline.render.idle_line import build_idle_line
 from potential.features.potential_pipeline.render.track_a_line import (
     build_track_a_line,
+)
+from potential.features.potential_pipeline.render.track_a_list_line import (
+    build_track_a_list_line,
 )
 from potential.features.potential_pipeline.render.track_b_line import (
     build_track_b_line,
 )
-from potential.models.enums import CardMode, TrackStateKind
+from potential.features.potential_pipeline.render.track_b_list_line import (
+    build_track_b_list_line,
+)
+from potential.features.potential_pipeline.render.track_c_list_line import (
+    build_track_c_list_line,
+)
+from potential.models.enums import PriorityGroup, TrackStateKind
 from potential.models.list_page import CandidateRow
 
 
-def format_candidate_state_lines(row: CandidateRow) -> list[str]:
-    """One or two state strings per candidate, per potential-list-ui.md.
+def format_candidate_state_lines(
+    row: CandidateRow, today: date | None = None
+) -> list[str]:
+    """Phase S11: dispatch by priority_group, use relative-date list lines.
 
-    S5 extends: returns Track A + Track B lines when both active; falls back
-    to the single active track's line; shows placeholders for empty/final.
+    Returns one or two state strings per candidate (spec §1.4 + §1.5).
+    Multi-track rows render with `↳` continuation marker handled by
+    `ListTemplates.row` — this function returns the raw state strings only.
     """
-    # Final state short-circuits.
-    if row.card_mode == CardMode.REJECTED:
-        return [_t(ru="🔴 Не подходит по анализам", uz="🔴 Tahlillar mos emas")]
-    if row.card_mode == CardMode.NOT_JOINED:
-        return [_t(ru="🏁❌ Не попала в программу", uz="🏁❌ Dasturga tushmagan")]
-    # No events (all empty) -> brand new.
-    all_empty = (
-        row.track_a.kind == TrackStateKind.EMPTY
-        and row.track_b.kind == TrackStateKind.EMPTY
-        and row.track_c.kind == TrackStateKind.EMPTY
-    )
-    if all_empty:
+    if today is None:
+        today = business_today()
+
+    group = row.priority_group
+
+    if group in (PriorityGroup.REJECTED, PriorityGroup.NOT_JOINED):
+        return [build_final_line(row, today)]
+
+    if group == PriorityGroup.NEW:
         return [_t(ru="🆕 Новая карточка", uz="🆕 Yangi karta")]
+
+    if group == PriorityGroup.IDLE:
+        return [build_idle_line(row, today)]
+
     lines: list[str] = []
     if row.track_a.kind != TrackStateKind.EMPTY:
-        lines.append(build_track_a_line(row.track_a))
+        line = build_track_a_list_line(row.track_a, today)
+        if not line:
+            line = build_track_a_line(row.track_a)
+        lines.append(line)
     if row.track_b.kind != TrackStateKind.EMPTY:
-        lines.append(build_track_b_line(row.track_b))
-    # S6 extends with track_c when active.
+        line = build_track_b_list_line(row.track_b, today)
+        if not line:
+            line = build_track_b_line(row.track_b)
+        lines.append(line)
+    if row.track_c.kind != TrackStateKind.EMPTY:
+        line = build_track_c_list_line(row.track_c, today)
+        if line:
+            lines.append(line)
     if lines:
         return lines
     return [_t(ru="💤 Без задач", uz="💤 Vazifalar yo'q")]
