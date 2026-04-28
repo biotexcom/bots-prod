@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 
-from potential.models.enums import CardMode, FilterCategory
+from potential.models.enums import CardMode, FilterCategory, PriorityGroup
 from potential.models.track_state import (
     AnalysisTrackState,
     OtherTrackState,
@@ -25,15 +25,24 @@ class ContactRow:
 
 @dataclass(frozen=True, slots=True)
 class CandidateRow:
-    """Fully computed row for list rendering."""
+    """Fully computed row for list rendering.
+
+    Phase S11: `priority_group` + `sort_key` precomputed in
+    `_build_candidate_row` so renderers / sorters never recompute (PM-S11-10).
+    `pipeline_added_at` lifted from `ContactRow` so `compute_sort_key` has the
+    timestamp tie-breaker without a separate fetch.
+    """
 
     id: int
     name: str | None
+    pipeline_added_at: datetime
     track_a: PeriodTrackState
     track_b: AnalysisTrackState
     track_c: OtherTrackState
     final: FinalState | None
     card_mode: CardMode
+    priority_group: PriorityGroup
+    sort_key: tuple[int, int, float, int]
 
 
 @dataclass(frozen=True, slots=True)

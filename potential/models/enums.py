@@ -1,6 +1,6 @@
 """Potential domain enums — StrEnum members, Russian-only labels live in templates."""
 
-from enum import StrEnum
+from enum import IntEnum, StrEnum
 
 
 class EventType(StrEnum):
@@ -108,3 +108,22 @@ class ReasonCode(StrEnum):
     # S6 -- Track C (other):
     DONE = "done"
     OTHER_CANCELLED = "other_cancelled"
+
+
+class PriorityGroup(IntEnum):
+    """Phase S11 — list grouping order (spec §1.6).
+
+    IntEnum ordering = position in the rendered list (NEW first, NOT_JOINED last).
+    Stored on `CandidateRow.priority_group`. Compute logic lives in
+    `potential.services.track_state.priority::compute_priority_group`.
+    """
+
+    NEW = 0
+    WAITING_PERIOD = 1
+    ANALYSES = 2
+    TREATMENT = 3
+    COKE = 4
+    OTHER = 5
+    IDLE = 6
+    REJECTED = 7
+    NOT_JOINED = 8

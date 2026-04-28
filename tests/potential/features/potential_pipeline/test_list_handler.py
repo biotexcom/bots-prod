@@ -30,7 +30,7 @@ from potential.features.potential_pipeline.render.main_card import (
 )
 from potential.features.potential_pipeline.states import CardSG
 from potential.models.card_data import PotentialCardData
-from potential.models.enums import CardMode, TrackStateKind
+from potential.models.enums import CardMode, PriorityGroup, TrackStateKind
 from potential.models.list_page import CandidateRow, ListPageData
 from potential.models.track_state import (
     AnalysisTrackState,
@@ -55,11 +55,14 @@ def _page_with_one(contact_id: int = 42) -> ListPageData:
     row = CandidateRow(
         id=contact_id,
         name="Маша",
+        pipeline_added_at=datetime(2026, 4, 1),
         track_a=PeriodTrackState(kind=TrackStateKind.EMPTY),
         track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,
         card_mode=CardMode.NORMAL,
+        priority_group=PriorityGroup.NEW,
+        sort_key=(0, 0, 0.0, -contact_id),
     )
     return ListPageData(
         rows=(row,),

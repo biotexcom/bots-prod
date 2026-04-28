@@ -16,6 +16,7 @@ shrinks the set, clamp to the last available page and log INFO.
 from __future__ import annotations
 
 import asyncio
+import copy
 import math
 from datetime import date
 
@@ -24,7 +25,7 @@ import structlog
 from libs.common.time import business_today
 from potential.common.constants import PAGE_SIZE
 from potential.models.candidate_event import CandidateEvent
-from potential.models.enums import FilterCategory
+from potential.models.enums import FilterCategory, PriorityGroup
 from potential.models.list_page import CandidateRow, ContactRow, ListPageData
 from potential.repositories.protocols import (
     ContactPotentialReader,
@@ -39,6 +40,8 @@ from potential.services.track_state import (
     compute_track_c,
 )
 from potential.services.track_state.filter_predicates import matches_filter
+from potential.services.track_state.priority import compute_priority_group
+from potential.services.track_state.sort_key import compute_sort_key
 
 logger = structlog.get_logger(__name__)
 
@@ -107,6 +110,10 @@ class ListPageService:
             for cr in all_contact_rows
         ]
 
+        # PM-S11-5 + spec §1.6: stable group-then-priority sort BEFORE filter.
+        # Filter narrows the slice but never reorders within group.
+        all_rows.sort(key=lambda r: r.sort_key)
+
         # 4. Apply filter predicate post-fold.
         if filter_ is not None:
             filtered = [
@@ -168,17 +175,27 @@ class ListPageService:
         *,
         now: date,
     ) -> CandidateRow:
+        # Order matters: compute_priority_group reads card_mode + tracks;
+        # compute_sort_key reads priority_group. Do NOT collapse into a single
+        # CandidateRow(...) call (PM-S11-24).
         track_a = compute_track_a(events, now=now)
         track_b = compute_track_b(events, now=now)
         track_c = compute_track_c(events, now=now)
         final = compute_finality(events)
         mode = compute_card_mode(events, (track_a, track_b, track_c), final)
-        return CandidateRow(
+        base = CandidateRow(
             id=contact.id,
             name=contact.name,
+            pipeline_added_at=contact.pipeline_added_at,
             track_a=track_a,
             track_b=track_b,
             track_c=track_c,
             final=final,
             card_mode=mode,
+            priority_group=PriorityGroup.NEW,
+            sort_key=(0, 0, 0.0, 0),
         )
+        group = compute_priority_group(base, now)
+        with_group = copy.replace(base, priority_group=group)
+        sk = compute_sort_key(with_group, now)
+        return copy.replace(with_group, sort_key=sk)

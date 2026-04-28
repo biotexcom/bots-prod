@@ -1,5 +1,7 @@
 """List view render -- keyboard structure + empty path."""
 
+from datetime import datetime
+
 import pytest
 
 from libs.i18n import _lang_var
@@ -7,7 +9,7 @@ from potential.features.potential_pipeline.render.list_view import (
     build_list_keyboard,
     build_list_text,
 )
-from potential.models.enums import CardMode, TrackStateKind
+from potential.models.enums import CardMode, PriorityGroup, TrackStateKind
 from potential.models.list_page import CandidateRow, ListPageData
 from potential.models.track_state import (
     AnalysisTrackState,
@@ -34,8 +36,11 @@ def _row(i: int) -> CandidateRow:
     return CandidateRow(
         id=i,
         name=f"n{i}",
+        pipeline_added_at=datetime(2026, 4, 1),
         final=None,
         card_mode=CardMode.NORMAL,
+        priority_group=PriorityGroup.NEW,
+        sort_key=(0, 0, 0.0, -i),
         **EMPTY_TRACKS,
     )
 
