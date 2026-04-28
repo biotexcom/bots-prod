@@ -1,5 +1,56 @@
 
-## Phase S9: ContentFilterMiddleware refactor — single global instance with feature registration (2026-04-27)
+## Phase S10: Restore card-context after compound-flow SAVE (2026-04-28)
+**Date:** 2026-04-28
+**Goal:** Close the pre-existing "Сессия истекла, начни заново" cliff that fired on every PotCard main-card action button (📜 История / 🌙 Месячные / 🧪 Анализы / 💭 Другое / 🏁 Финал / 🗑 Архив / ↩️ Возврат + 6 date pickers) AFTER a successful compound-flow SAVE. Bug repro: open contact → run treatment_cancel/verdict_treatment/etc. compound flow → SAVE clears FSM via `state.clear()` (39 call sites) → next PotCard click reads FSM-empty → popup_session_expired or silent failure.
+**Plan:** `docs/plans/2026-04-27-phase-s10.md` (13 tasks + 12 PM-S10 pre-mortem items + 17-skill validation pass).
+
+### Discovery during plan-write
+S10 spec assumed `RedisPotentialSession.opened_contact_id` did not exist. Verification showed it was already added in S2 (set on `PotListOpen`, cleared on `BACK_TO_LIST`, refreshed on filter ops). The fix collapsed from "infrastructure-build" to "pure read-side migration" — 7 reader sites swap `state.get_data()["contact_id"]` for `session.get_ui_state(tid)["opened_contact_id"]`. Spec's proposed dedicated accessor methods (`get_/set_/clear_current_contact_id`) DROPPED per YAGNI.
+
+### Created files
+| File | Purpose |
+|------|---------|
+| `docs/plans/2026-04-27-phase-s10.md` | The plan (1461 lines, 13 tasks, 64 TDD steps, 12 PM-S10 entries). |
+| `tests/potential/features/potential_pipeline/handlers/test_card_no_fsm_read.py` | Drift-lock: source-grep the 5 dispatch files for `state.get_data()` / `*.get("contact_id")` / `*["contact_id"]`. Parametrized over 5 paths. |
+| `tests/potential/scenarios/test_card_actions_after_save.py` | E2E regression: real aiogram dispatcher via `e2e_bot`. Seeds contact + ADDED_TO_PIPELINE event, drives `/start → tab switch → PotListOpen`, simulates `state.clear()` via Redis `fsm:*` delete, asserts `📜 История` click does NOT surface popup_session_expired. |
+
+### Modified files
+| File | Change |
+|------|--------|
+| `potential/features/potential_pipeline/handlers/card.py` | Top-of-`handle_pot_card_action`: read `opened_contact_id` from session, popup_session_expired on None. Pass `contact_id` to all 3 track dispatchers + 2 history handlers as kw-only param. Removed 3 redundant FSM reads (mode-guard / ARCHIVE / RETURN_TO_QUEUE branches). Net -3 lines. |
+| `potential/features/potential_pipeline/handlers/track_a/dispatcher.py` | `handle_period_entry`: accept `contact_id: int` kw-only; drop FSM read + dead `*_dispatch_no_contact_id` warning branch. |
+| `potential/features/potential_pipeline/handlers/track_b/dispatcher.py` | `handle_analyses_entry`: same shape as track_a. |
+| `potential/features/potential_pipeline/handlers/track_c/dispatcher.py` | `handle_other_entry`: same shape. |
+| `potential/features/potential_pipeline/handlers/history.py` | `handle_pot_history_open` / `handle_pot_history_back`: accept `contact_id: int` kw-only; drop `state: FSMContext` param; delete `_resolve_contact_id` helper. |
+| `tests/potential/features/potential_pipeline/test_card_handler.py` | +1 regression test (HISTORY after FSM clear). Updated `test_archive_action_with_no_session_contact_id_pops_session_expired` + `test_return_to_queue_no_session_contact_id_pops_session_expired` (renamed from `_no_fsm_contact_id_warns_and_returns` — assertion flipped from "silent return" to "popup fires"). Mode-guard tests updated to seed session instead of FSM. |
+| `tests/potential/features/potential_pipeline/handlers/test_history_handler.py` | Rewritten: dropped `fsm_with_contact` / `fsm_empty` fixtures; all calls pass `contact_id=1` kw-only. Deleted obsolete FSM-empty path tests (covered by the new top-level guard test). |
+| `tests/potential/features/potential_pipeline/handlers/track_{a,b,c}/test_dispatcher.py` | Pass `contact_id=42` kw-only; deleted obsolete `test_dispatch_no_contact_id_*` tests (the dispatchers no longer read FSM). |
+| `tests/potential/features/potential_pipeline/handlers/test_card_exclusivity_popups.py` | 4 callsites: `fsm.update_data(contact_id=42)` → `session.save_ui_state(opened_contact_id=42)`. |
+| `tests/potential/features/potential_pipeline/handlers/callback/test_card_dispatch_rejected.py` | Same: 2 callsites session-seed. |
+| `tests/potential/repositories/test_redis_potential_session.py` | +3 tests: lifecycle (set → get → clear), per-trainee isolation (PM-S10-4), TTL constant assertion (PM-S10-2: 30 days, well above 7-day floor). |
+| `docs/potential/architecture.md` | New §20 "Card-context persistence (Phase S10)" — two-store split table, tab-switch behaviour, drift-lock pointer. |
+| `.claude/rules/handlers.md` | New §38 — PotCard dispatch reads from session; lists FSM-vs-session lifecycle; PR-review must add new dispatchers to drift-lock `_SCOPE`. |
+| `.claude/rules/development-plan.md` | Bumped done range "S1a–S9 DONE" → "S1a–S10 DONE". Removed 61-line S10 phase block. |
+| `CLAUDE.md` | Appended S10 DONE bullet. |
+
+### Tests
+- 940 → 949 potential tests (+9 net).
+- Total: 2103 passing (1 flaky pre-existing DB test in `test_contact_repo_disposition.py` — passes in isolation, fails sporadically in full-suite parallel runs; NOT introduced by S10).
+
+### Post-work outcomes
+| Step | Outcome |
+|------|---------|
+| `/lint` (ruff + mypy) | Clean on all 5 S10 production files. 9 pre-existing mypy `Literal["ru","uz"]` errors in transitive imports are out-of-scope. |
+| `/test-quality` (manual mutation analysis) | All 6 mutation targets from the plan's table killed by either Task 2 regression (`assert_awaited_once_with` strict) or Task 9 drift-lock. |
+| `/audit` (complexity, dead code, security, typing, error handling) | Net -3 lines in card.py. Dead code REDUCED (deleted `_resolve_contact_id`, 3 redundant FSM reads, 3 dead warning branches). No security impact. mypy clean. |
+| Manual 6-pass review (subagents forbidden — main context) | Code-review / simplifier / silent-failure / type-design / comment / test-coverage all green. |
+| `/commit` | `7089fd7 fix(s10): close pre-existing 'Сессия истекла' bug across all PotCard actions` (20 files, +2086 / -419). |
+| `/progress` | This entry. |
+
+### Manual UAT (mandatory before merge to main)
+Manual UAT cannot be executed in this session (requires live bot + Telegram client). The E2E regression test in `tests/potential/scenarios/test_card_actions_after_save.py` covers the automated equivalent (real aiogram dispatcher, real Redis, simulated FSM clear). The plan's Task 12 documents the manual UAT checklist for pre-merge verification — see `docs/plans/2026-04-27-phase-s10.md` Steps 12.1-12.5.
+
+
 **Date:** 2026-04-27
 **Goal:** Replace 13 per-router `ContentFilterMiddleware` instances with ONE global instance attached to `dp.message.outer_middleware`. Each feature registers its `<state, ContentRule>` pairs at startup. Closes `bug-S8-01` (text in `VerdictTreatmentSG.waiting_input` was swallowed by the trainee block-all middleware after S5b/S5c collapsed forum-topics into a single private DM).
 **Plan:** `docs/plans/2026-04-27-phase-s9.md` (14 tasks + 9 PM-S9 pre-mortem items + 14-skill review ledger).
