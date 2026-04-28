@@ -82,6 +82,15 @@ class LLMNormalizer(Protocol):
         source_lang: Literal["ru", "uz"],
     ) -> NormalizedResult: ...
 
+    async def normalize_short(
+        self,
+        text: str,
+        *,
+        source_lang: Literal["ru", "uz"],
+    ) -> NormalizedResult:
+        """Phase S11 — list-mode summary normalizer (≤20 chars per language)."""
+        ...
+
 
 # ---- Phase S4 Track A service Protocols (one per use-case, ISP) ----
 

@@ -167,6 +167,9 @@ def create_other_text_flow_router() -> Router:
         btn_save_label=OtherFlowTemplates.btn_save(),
         btn_edit_label=OtherFlowTemplates.btn_edit(),
         btn_cancel_label=OtherFlowTemplates.btn_cancel(),
+        # Phase S11 — Track C ENTRY uses the ≤20-char short variant so
+        # list rendering shows compact summaries (PM-S11-2).
+        llm_method="short",
     )
     parent = Router(name="other_text_flow")
     parent.include_router(create_text_input_llm_router(config))

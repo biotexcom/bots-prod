@@ -38,6 +38,23 @@ Do not add extra commentary. If the input is gibberish, return the cleanest
 interpretation you can produce.
 """
 
+_SHORT_SYSTEM_PROMPT = """\
+You compress a short medical/everyday phrase to a maximum of 20 characters
+(letters / digits / spaces only — no quotes, no punctuation chains). Return
+JSON with two fields:
+  - "ru": Russian variant, 20 chars or less, lowercase noun phrase
+  - "uz": Uzbek variant, 20 chars or less, lowercase noun phrase
+
+Examples:
+  IN: "ходит на курсы массажа"  → {"ru": "массаж", "uz": "massaj"}
+  IN: "лежит в больнице"        → {"ru": "в больнице", "uz": "kasalxonada"}
+  IN: "у нас гости из Самарканда" → {"ru": "гости", "uz": "mehmonlar"}
+
+Do not add commentary. Hard cap: 20 chars per field.
+"""
+
+_SHORT_MAX = 20
+
 
 class GeminiLLMNormalizer:
     """Gemini Flash-Lite adapter implementing `LLMNormalizer` Protocol.
@@ -133,11 +150,80 @@ class GeminiLLMNormalizer:
                 llm_failed=False,
             )
 
+    async def normalize_short(
+        self,
+        text: str,
+        *,
+        source_lang: Literal["ru", "uz"],
+    ) -> NormalizedResult:
+        """Phase S11 — Track C list-summary normalizer.
+
+        Returns ru/uz variants both ≤ 20 chars (post-LLM clamp + rstrip
+        protects against PM-S11-2 hallucinations). Same graceful-fallback
+        contract as `normalize_bilingual`: on failure, returns
+        `original[:20]` for both languages with `llm_failed=True`.
+        """
+        stripped = text.strip()
+        if not stripped:
+            return NormalizedResult(
+                reason_ru="",
+                reason_uz="",
+                original_lang=source_lang,
+                normalized_by_llm=False,
+                llm_failed=False,
+            )
+
+        started = asyncio.get_running_loop().time()
+        try:
+            pair = await self._call_with_retry(
+                stripped,
+                source_lang=source_lang,
+                system_prompt=_SHORT_SYSTEM_PROMPT,
+            )
+        except asyncio.CancelledError:
+            raise
+        except (
+            httpx.HTTPError,
+            TimeoutError,
+            genai_errors.APIError,
+            pydantic.ValidationError,
+        ) as e:
+            logger.exception(
+                "llm_short_failed",
+                error=type(e).__name__,
+                text_length=len(stripped),
+                source_lang=source_lang,
+            )
+            fallback = stripped[:_SHORT_MAX].rstrip()
+            return NormalizedResult(
+                reason_ru=fallback,
+                reason_uz=fallback,
+                original_lang=source_lang,
+                normalized_by_llm=False,
+                llm_failed=True,
+            )
+        else:
+            latency_ms = int((asyncio.get_running_loop().time() - started) * 1000)
+            logger.info(
+                "llm_short_call_succeeded",
+                text_length=len(stripped),
+                original_lang=source_lang,
+                latency_ms=latency_ms,
+            )
+            return NormalizedResult(
+                reason_ru=pair.ru[:_SHORT_MAX].rstrip(),
+                reason_uz=pair.uz[:_SHORT_MAX].rstrip(),
+                original_lang=source_lang,
+                normalized_by_llm=True,
+                llm_failed=False,
+            )
+
     async def _call_with_retry(
         self,
         text: str,
         *,
         source_lang: Literal["ru", "uz"],
+        system_prompt: str | None = None,
     ) -> NormalizedPair:
         # stamina.retry_context gives us per-attempt visibility -- we log each
         # retry at WARNING with attempt number. The last failed attempt
@@ -168,7 +254,7 @@ class GeminiLLMNormalizer:
                 config = types.GenerateContentConfig(
                     response_mime_type="application/json",
                     response_schema=NormalizedPair,
-                    system_instruction=_SYSTEM_PROMPT,
+                    system_instruction=system_prompt or _SYSTEM_PROMPT,
                 )
                 contents = f"source_lang={source_lang}\n---\n{text}"
                 async with self._semaphore:

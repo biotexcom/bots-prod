@@ -20,7 +20,7 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Any
+from typing import Any, Literal
 
 import structlog
 from aiogram import F, Router
@@ -108,6 +108,9 @@ class TextInputLLMConfig:
     btn_cancel_label: str
     # FSM data key the consumer populates on entry (potential uses "contact_id").
     entity_id_key: str = "contact_id"
+    # Phase S11 — pick between "bilingual" (full normalization) and "short"
+    # (≤20-char list summary for Track C). Default preserves existing flows.
+    llm_method: Literal["bilingual", "short"] = "bilingual"
 
     def __post_init__(self) -> None:
         required = {
@@ -268,10 +271,16 @@ def create_text_input_llm_router(config: TextInputLLMConfig) -> Router:
             )
 
         lang = _lang_var.get()
-        result: NormalizedResult = await llm.normalize_bilingual(
-            msg.text or "",
-            source_lang=lang,  # type: ignore[arg-type]
-        )
+        if config.llm_method == "short":
+            result: NormalizedResult = await llm.normalize_short(
+                msg.text or "",
+                source_lang=lang,  # type: ignore[arg-type]
+            )
+        else:
+            result = await llm.normalize_bilingual(
+                msg.text or "",
+                source_lang=lang,  # type: ignore[arg-type]
+            )
         await state.update_data(
             original_text=msg.text or "",
             source_lang=lang,

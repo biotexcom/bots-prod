@@ -40,7 +40,19 @@ from potential.services.protocols import (
 def _spec_llm_mock() -> AsyncMock:
     # spec=GeminiLLMNormalizer so isinstance(mock, LLMNormalizer) passes via
     # @runtime_checkable Protocol structural check.
-    return AsyncMock(spec=GeminiLLMNormalizer)
+    # PM-S11-18: pre-fill normalize_short with a sane default so tests that
+    # don't override it still get a NormalizedResult (not a bare MagicMock).
+    from potential.models.llm import NormalizedResult
+
+    mock = AsyncMock(spec=GeminiLLMNormalizer)
+    mock.normalize_short.return_value = NormalizedResult(
+        reason_ru="x",
+        reason_uz="x",
+        original_lang="ru",
+        normalized_by_llm=False,
+        llm_failed=False,
+    )
+    return mock
 
 
 def _spec_period_service_mock() -> AsyncMock:
