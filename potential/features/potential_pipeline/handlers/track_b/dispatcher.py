@@ -42,6 +42,7 @@ async def handle_analyses_entry(
     callback: CallbackQuery,
     state: FSMContext,
     *,
+    contact_id: int,
     card_fetcher: CardFetcher,
     enter_analyses_picker: EnterAnalysesPicker,
     render_sub_analyses_waiting: Callable[
@@ -57,17 +58,16 @@ async def handle_analyses_entry(
         Awaitable[None],
     ] = _render_sub_treatment_default,
 ) -> None:
-    """Pure business-free dispatch: fetch card, branch on track_b.kind."""
+    """Pure business-free dispatch: fetch card, branch on track_b.kind.
+
+    `contact_id` is resolved by the caller (`handle_pot_card_action`) from
+    `RedisPotentialSession.opened_contact_id`. Phase S10 dropped the local
+    FSM read here — see `docs/potential/architecture.md §20`.
+    """
     assert callback.from_user is not None
     assert callback.bot is not None
     assert callback.message is not None
     telegram_id = callback.from_user.id
-    data = await state.get_data()
-    contact_id_raw = data.get("contact_id")
-    if contact_id_raw is None:
-        logger.warning("track_b_dispatch_no_contact_id", telegram_id=telegram_id)
-        return
-    contact_id = int(contact_id_raw)
 
     from potential.services.safe_fetch import safe_fetch_card
 

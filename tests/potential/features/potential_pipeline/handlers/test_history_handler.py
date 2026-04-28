@@ -1,4 +1,12 @@
-"""S7: history handler tests — open + back."""
+"""S7 + S10: history handler tests — open + back.
+
+Phase S10: handle_pot_history_open / handle_pot_history_back receive
+`contact_id: int` as a kw-only parameter (resolved by the caller from
+`RedisPotentialSession.opened_contact_id`). FSM is no longer consulted —
+former FSM-empty tests are obsolete and have been deleted (the new
+top-level guard in `handle_pot_card_action` covers that path; see
+`tests/potential/features/potential_pipeline/test_card_handler.py::test_card_action_reads_contact_id_from_session_after_fsm_clear`).
+"""
 
 from __future__ import annotations
 
@@ -6,9 +14,6 @@ from datetime import datetime
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-from aiogram.fsm.context import FSMContext
-from aiogram.fsm.storage.base import StorageKey
-from aiogram.fsm.storage.memory import MemoryStorage
 from fakeredis.aioredis import FakeRedis
 
 from call_bot.models.contact import Contact
@@ -60,22 +65,6 @@ async def trainee_session() -> RedisTraineeSession:
     return RedisTraineeSession(FakeRedis(decode_responses=True))
 
 
-@pytest.fixture
-async def fsm_with_contact() -> FSMContext:
-    storage = MemoryStorage()
-    key = StorageKey(bot_id=1, chat_id=42, user_id=42)
-    state = FSMContext(storage=storage, key=key)
-    await state.update_data(contact_id=1)
-    return state
-
-
-@pytest.fixture
-async def fsm_empty() -> FSMContext:
-    storage = MemoryStorage()
-    key = StorageKey(bot_id=1, chat_id=42, user_id=42)
-    return FSMContext(storage=storage, key=key)
-
-
 def _cb() -> MagicMock:
     user = MagicMock(id=42)
     cb = MagicMock(from_user=user)
@@ -88,7 +77,6 @@ def _cb() -> MagicMock:
 
 async def test_history_open_no_main_msg_id_pops_session_expired(
     trainee_session: RedisTraineeSession,
-    fsm_with_contact: FSMContext,
 ) -> None:
     history_fetcher = AsyncMock()
     ca = AsyncMock()
@@ -96,7 +84,7 @@ async def test_history_open_no_main_msg_id_pops_session_expired(
     await handle_pot_history_open(
         _cb(),
         ca,
-        fsm_with_contact,
+        contact_id=1,
         trainee_session=trainee_session,
         history_fetcher=history_fetcher,
     )
@@ -105,33 +93,8 @@ async def test_history_open_no_main_msg_id_pops_session_expired(
     assert "Сессия" in ca.text or "Sessiya" in ca.text
 
 
-async def test_history_open_no_fsm_contact_id_pops_session_expired(
-    trainee_session: RedisTraineeSession,
-    fsm_empty: FSMContext,
-) -> None:
-    """C1 fix: contact_id read from FSM (not RedisTraineeSession.current_contact_id).
-
-    PII safety: prevents leaking obzvon-tab's last-opened contact's history
-    into the потенциальные tab.
-    """
-    await trainee_session.save_main_msg_id(42, 999)
-    history_fetcher = AsyncMock()
-    ca = AsyncMock()
-    ca.text = None
-    await handle_pot_history_open(
-        _cb(),
-        ca,
-        fsm_empty,
-        trainee_session=trainee_session,
-        history_fetcher=history_fetcher,
-    )
-    history_fetcher.fetch_history.assert_not_awaited()
-    assert ca.text is not None
-
-
 async def test_history_open_empty_history_pops_alert(
     trainee_session: RedisTraineeSession,
-    fsm_with_contact: FSMContext,
 ) -> None:
     await trainee_session.save_main_msg_id(42, 999)
     card = _card([_ev(1, EventType.ADDED_TO_PIPELINE)])
@@ -145,7 +108,7 @@ async def test_history_open_empty_history_pops_alert(
     await handle_pot_history_open(
         _cb(),
         ca,
-        fsm_with_contact,
+        contact_id=1,
         trainee_session=trainee_session,
         history_fetcher=history_fetcher,
     )
@@ -155,7 +118,6 @@ async def test_history_open_empty_history_pops_alert(
 
 async def test_history_open_real_events_renders_sub_history(
     trainee_session: RedisTraineeSession,
-    fsm_with_contact: FSMContext,
 ) -> None:
     await trainee_session.save_main_msg_id(42, 999)
     card = _card(
@@ -175,7 +137,7 @@ async def test_history_open_real_events_renders_sub_history(
     await handle_pot_history_open(
         _cb(),
         ca,
-        fsm_with_contact,
+        contact_id=1,
         trainee_session=trainee_session,
         history_fetcher=history_fetcher,
     )
@@ -187,7 +149,6 @@ async def test_history_open_real_events_renders_sub_history(
 
 async def test_history_open_returns_none_pops_contact_not_found(
     trainee_session: RedisTraineeSession,
-    fsm_with_contact: FSMContext,
 ) -> None:
     """fetch_history returns None on race -> popup_contact_not_found."""
     await trainee_session.save_main_msg_id(42, 999)
@@ -198,7 +159,7 @@ async def test_history_open_returns_none_pops_contact_not_found(
     await handle_pot_history_open(
         _cb(),
         ca,
-        fsm_with_contact,
+        contact_id=1,
         trainee_session=trainee_session,
         history_fetcher=history_fetcher,
     )
@@ -210,7 +171,6 @@ async def test_history_open_returns_none_pops_contact_not_found(
 
 async def test_history_back_no_main_msg_id_pops_session_expired(
     trainee_session: RedisTraineeSession,
-    fsm_with_contact: FSMContext,
 ) -> None:
     card_fetcher = AsyncMock()
     settings = MagicMock()
@@ -219,28 +179,7 @@ async def test_history_back_no_main_msg_id_pops_session_expired(
     await handle_pot_history_back(
         _cb(),
         ca,
-        fsm_with_contact,
-        trainee_session=trainee_session,
-        card_fetcher=card_fetcher,
-        settings=settings,
-    )
-    card_fetcher.fetch_card.assert_not_awaited()
-    assert ca.text is not None
-
-
-async def test_history_back_no_fsm_contact_id_pops_session_expired(
-    trainee_session: RedisTraineeSession,
-    fsm_empty: FSMContext,
-) -> None:
-    await trainee_session.save_main_msg_id(42, 999)
-    card_fetcher = AsyncMock()
-    settings = MagicMock()
-    ca = AsyncMock()
-    ca.text = None
-    await handle_pot_history_back(
-        _cb(),
-        ca,
-        fsm_empty,
+        contact_id=1,
         trainee_session=trainee_session,
         card_fetcher=card_fetcher,
         settings=settings,
@@ -251,7 +190,6 @@ async def test_history_back_no_fsm_contact_id_pops_session_expired(
 
 async def test_history_back_card_deleted_race_pops_contact_not_found(
     trainee_session: RedisTraineeSession,
-    fsm_with_contact: FSMContext,
 ) -> None:
     """safe_fetch_card returns None on ContactNotFoundError -> popup."""
     from call_bot.errors import ContactNotFoundError
@@ -268,7 +206,7 @@ async def test_history_back_card_deleted_race_pops_contact_not_found(
     await handle_pot_history_back(
         _cb(),
         ca,
-        fsm_with_contact,
+        contact_id=1,
         trainee_session=trainee_session,
         card_fetcher=card_fetcher,
         settings=settings,
@@ -278,7 +216,6 @@ async def test_history_back_card_deleted_race_pops_contact_not_found(
 
 async def test_history_back_happy_path_renders_main_card(
     trainee_session: RedisTraineeSession,
-    fsm_with_contact: FSMContext,
 ) -> None:
     await trainee_session.save_main_msg_id(42, 999)
     card = _card([_ev(1, EventType.ADDED_TO_PIPELINE)])
@@ -291,7 +228,7 @@ async def test_history_back_happy_path_renders_main_card(
     await handle_pot_history_back(
         _cb(),
         ca,
-        fsm_with_contact,
+        contact_id=1,
         trainee_session=trainee_session,
         card_fetcher=card_fetcher,
         settings=settings,

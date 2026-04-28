@@ -57,7 +57,6 @@ async def test_dispatch_by_track_b_kind_and_submit_state(
 ) -> None:
     cb = _callback()
     state = await _fsm()
-    await state.update_data(contact_id=42)
 
     if kind == TrackStateKind.ANALYSIS_ACTIVE:
         track_b = AnalysisTrackState(
@@ -83,9 +82,11 @@ async def test_dispatch_by_track_b_kind_and_submit_state(
     render_result = AsyncMock()
     render_treatment = AsyncMock()
 
+    # S10: contact_id is now a kw-only arg supplied by the caller.
     await handle_analyses_entry(
         cb,
         state,
+        contact_id=42,
         card_fetcher=card_fetcher,
         enter_analyses_picker=enter_picker,
         render_sub_analyses_waiting=render_waiting,
@@ -118,25 +119,6 @@ async def test_dispatch_by_track_b_kind_and_submit_state(
         render_treatment.assert_not_awaited()
 
 
-async def test_dispatch_no_contact_id_warns_and_returns() -> None:
-    cb = _callback()
-    state = await _fsm()
-    # No contact_id in FSM data.
-
-    card_fetcher = AsyncMock()
-    enter_picker = AsyncMock()
-
-    await handle_analyses_entry(
-        cb,
-        state,
-        card_fetcher=card_fetcher,
-        enter_analyses_picker=enter_picker,
-    )
-
-    card_fetcher.fetch_card.assert_not_called()
-    enter_picker.assert_not_called()
-
-
 async def test_dispatch_contact_deleted_race_returns_silently() -> None:
     """TG-1: ContactNotFoundError inside TaskGroup -> safe_fetch_card returns
     None -> dispatcher logs + returns without invoking any render branch.
@@ -145,7 +127,6 @@ async def test_dispatch_contact_deleted_race_returns_silently() -> None:
 
     cb = _callback()
     state = await _fsm()
-    await state.update_data(contact_id=42)
 
     card_fetcher = AsyncMock()
     card_fetcher.fetch_card = AsyncMock(
@@ -159,6 +140,7 @@ async def test_dispatch_contact_deleted_race_returns_silently() -> None:
     await handle_analyses_entry(
         cb,
         state,
+        contact_id=42,
         card_fetcher=card_fetcher,
         enter_analyses_picker=enter_picker,
         render_sub_analyses_waiting=render_waiting,

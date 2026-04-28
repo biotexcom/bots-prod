@@ -2,10 +2,9 @@
 
 No router. HISTORY / HISTORY_BACK are PotCard actions caught by card_router
 first; both helpers are called inline from handle_pot_card_action via lazy
-import. contact_id is read from FSM state (matches the rest of the
-PotCard dispatch) — NOT from RedisTraineeSession (that field is set only
-by the obzvon tab and would leak the obzvon contact's history into the
-potential tab).
+import. Phase S10: `contact_id` is supplied by the caller (resolved from
+`RedisPotentialSession.opened_contact_id`) instead of being read from FSM —
+see `docs/potential/architecture.md §20`.
 """
 
 from __future__ import annotations
@@ -13,7 +12,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import structlog
-from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery
 from aiogram.utils.callback_answer import CallbackAnswer
 
@@ -37,26 +35,20 @@ if TYPE_CHECKING:
 logger = structlog.get_logger(__name__)
 
 
-def _resolve_contact_id(state_data: dict[str, object]) -> int | None:
-    raw = state_data.get("contact_id")
-    if raw is None:
-        return None
-    if isinstance(raw, int):
-        return raw
-    if isinstance(raw, str):
-        return int(raw)
-    return None
-
-
 async def handle_pot_history_open(
     callback: CallbackQuery,
     callback_answer: CallbackAnswer,
-    state: FSMContext,
     *,
+    contact_id: int,
     trainee_session: RedisTraineeSession,
     history_fetcher: HistoryFetcher,
 ) -> None:
-    """[📜 История] click — render history sub-card."""
+    """[📜 История] click — render history sub-card.
+
+    `contact_id` is resolved by `handle_pot_card_action` from
+    `RedisPotentialSession.opened_contact_id`; FSM `state` is no longer
+    consulted here (Phase S10).
+    """
     assert callback.from_user is not None
     assert callback.bot is not None
     tid = callback.from_user.id
@@ -64,12 +56,6 @@ async def handle_pot_history_open(
     msg_id = await trainee_session.get_main_msg_id(tid)
     if msg_id is None:
         logger.warning("history_open_no_main_msg_id", telegram_id=tid)
-        callback_answer.text = MainCardTemplates.popup_session_expired()
-        return
-
-    contact_id = _resolve_contact_id(await state.get_data())
-    if contact_id is None:
-        logger.warning("history_open_no_current_contact", telegram_id=tid)
         callback_answer.text = MainCardTemplates.popup_session_expired()
         return
 
@@ -98,8 +84,8 @@ async def handle_pot_history_open(
 async def handle_pot_history_back(
     callback: CallbackQuery,
     callback_answer: CallbackAnswer,
-    state: FSMContext,
     *,
+    contact_id: int,
     trainee_session: RedisTraineeSession,
     card_fetcher: CardFetcher,
     settings: Settings,
@@ -112,12 +98,6 @@ async def handle_pot_history_back(
     msg_id = await trainee_session.get_main_msg_id(tid)
     if msg_id is None:
         logger.warning("history_back_no_main_msg_id", telegram_id=tid)
-        callback_answer.text = MainCardTemplates.popup_session_expired()
-        return
-
-    contact_id = _resolve_contact_id(await state.get_data())
-    if contact_id is None:
-        logger.warning("history_back_no_current_contact", telegram_id=tid)
         callback_answer.text = MainCardTemplates.popup_session_expired()
         return
 

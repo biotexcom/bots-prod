@@ -162,7 +162,8 @@ async def test_card_exclusivity_popup_matrix(
     )
     card_fetcher = AsyncMock()
     card_fetcher.fetch_card = AsyncMock(return_value=card)
-    await fsm.update_data(contact_id=42)
+    # S10: contact_id sourced from session.opened_contact_id, not FSM.
+    await session.save_ui_state(1, page=1, filter_key=None, opened_contact_id=42)
 
     await handle_pot_card_action(
         _mk_cq(click_action, fake_bot),
@@ -207,7 +208,8 @@ async def test_card_fetcher_called_exactly_once_per_action(
     )
     card_fetcher = AsyncMock()
     card_fetcher.fetch_card = AsyncMock(return_value=card)
-    await fsm.update_data(contact_id=42)
+    # S10: contact_id sourced from session.opened_contact_id, not FSM.
+    await session.save_ui_state(1, page=1, filter_key=None, opened_contact_id=42)
 
     await handle_pot_card_action(
         _mk_cq(CardAction.PERIOD, fake_bot),
@@ -241,7 +243,8 @@ async def test_other_click_with_track_a_coke_active_blocks(
     )
     card_fetcher = AsyncMock()
     card_fetcher.fetch_card = AsyncMock(return_value=card)
-    await fsm.update_data(contact_id=42)
+    # S10: contact_id sourced from session.opened_contact_id, not FSM.
+    await session.save_ui_state(1, page=1, filter_key=None, opened_contact_id=42)
 
     await handle_pot_card_action(
         _mk_cq(CardAction.OTHER, fake_bot),
@@ -276,7 +279,8 @@ async def test_other_click_with_track_b_treatment_active_blocks(
     )
     card_fetcher = AsyncMock()
     card_fetcher.fetch_card = AsyncMock(return_value=card)
-    await fsm.update_data(contact_id=42)
+    # S10: contact_id sourced from session.opened_contact_id, not FSM.
+    await session.save_ui_state(1, page=1, filter_key=None, opened_contact_id=42)
 
     await handle_pot_card_action(
         _mk_cq(CardAction.OTHER, fake_bot),

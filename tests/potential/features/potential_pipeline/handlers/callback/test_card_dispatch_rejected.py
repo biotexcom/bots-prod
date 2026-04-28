@@ -85,7 +85,8 @@ async def test_return_to_queue_in_rejected_mode_shows_popup(
     card = _mk_card(mode=CardMode.REJECTED)
     card_fetcher = AsyncMock()
     card_fetcher.fetch_card = AsyncMock(return_value=card)
-    await fsm.update_data(contact_id=42)
+    # S10: contact_id sourced from session.opened_contact_id, not FSM.
+    await session.save_ui_state(1, page=1, filter_key=None, opened_contact_id=42)
 
     await handle_pot_card_action(
         _mk_cq(CardAction.RETURN_TO_QUEUE, fake_bot),
@@ -123,7 +124,8 @@ async def test_return_to_queue_in_normal_mode_does_not_show_blocked_popup(
     card = _mk_card(mode=CardMode.NORMAL)
     card_fetcher = AsyncMock()
     card_fetcher.fetch_card = AsyncMock(return_value=card)
-    await fsm.update_data(contact_id=42)
+    # S10: contact_id sourced from session.opened_contact_id, not FSM.
+    await session.save_ui_state(1, page=1, filter_key=None, opened_contact_id=42)
 
     enter_called: dict[str, bool] = {"called": False}
 

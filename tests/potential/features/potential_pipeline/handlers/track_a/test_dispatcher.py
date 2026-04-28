@@ -55,7 +55,6 @@ async def test_dispatch_by_track_a_kind(
 ) -> None:
     cb = _callback()
     state = await _fsm()
-    await state.update_data(contact_id=42)
 
     # Build a minimally-populated state so the render fns don't blow up.
     if kind == TrackStateKind.WAITING_PERIOD:
@@ -76,9 +75,11 @@ async def test_dispatch_by_track_a_kind(
     render_period = AsyncMock()
     render_coke = AsyncMock()
 
+    # S10: contact_id is now a kw-only arg supplied by the caller.
     await handle_period_entry(
         cb,
         state,
+        contact_id=42,
         card_fetcher=card_fetcher,
         enter_period_picker=enter_picker,
         render_sub_period=render_period,
@@ -96,30 +97,6 @@ async def test_dispatch_by_track_a_kind(
             mock.assert_not_awaited()
 
 
-async def test_dispatch_no_contact_id_returns() -> None:
-    cb = _callback()
-    state = await _fsm()  # no contact_id set
-
-    card_fetcher = AsyncMock()
-    enter_picker = AsyncMock()
-    render_period = AsyncMock()
-    render_coke = AsyncMock()
-
-    await handle_period_entry(
-        cb,
-        state,
-        card_fetcher=card_fetcher,
-        enter_period_picker=enter_picker,
-        render_sub_period=render_period,
-        render_sub_coke=render_coke,
-    )
-
-    card_fetcher.fetch_card.assert_not_awaited()
-    enter_picker.assert_not_awaited()
-    render_period.assert_not_awaited()
-    render_coke.assert_not_awaited()
-
-
 async def test_dispatch_contact_deleted_race_returns_silently() -> None:
     """TG-1: ContactNotFoundError inside TaskGroup -> safe_fetch_card returns
     None -> dispatcher logs + returns without invoking any render branch.
@@ -128,7 +105,6 @@ async def test_dispatch_contact_deleted_race_returns_silently() -> None:
 
     cb = _callback()
     state = await _fsm()
-    await state.update_data(contact_id=42)
 
     card_fetcher = AsyncMock()
     card_fetcher.fetch_card = AsyncMock(
@@ -141,6 +117,7 @@ async def test_dispatch_contact_deleted_race_returns_silently() -> None:
     await handle_period_entry(
         cb,
         state,
+        contact_id=42,
         card_fetcher=card_fetcher,
         enter_period_picker=enter_picker,
         render_sub_period=render_period,

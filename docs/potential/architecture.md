@@ -2307,3 +2307,27 @@ A single global middleware that knows ALL feature rules is the application-speci
 1. **Source-grep:** `re.compile(r"waiting_(input|manual)\s*=\s*State\(\)")` over `potential/features/potential_pipeline/handlers/` returns exactly 24 matches. New text-input flow lands → bump `EXPECTED_WAITING_STATE_COUNT` and `_TEXT_INPUT_GROUPS`.
 2. **Live container:** boot the production Dispatcher via `create_dp(MemoryStorage())` + `auto_discover(content_mw=...)`, walk every `StatesGroup` subclass exported from `potential.features.potential_pipeline.handlers.*`, assert each `waiting_input` / `waiting_manual` State is in `dp["content_filter_mw"]._rules`.
 3. **Cross-check:** live-container `len(_rules) >= EXPECTED_WAITING_STATE_COUNT` (catches a silently-skipped flow's `register_all`).
+
+
+## §20 Card-context persistence (Phase S10)
+
+Two stores hold per-trainee state across a card-view session:
+
+| Store | Field | Lifecycle | Reader |
+|-------|-------|-----------|--------|
+| `RedisPotentialSession` | `opened_contact_id: int \| None` | set on `PotListOpen`; cleared on `BACK_TO_LIST`, on filter pick / reset (preserved through page navigation), and on `unlink` (deactivation cleanup) | `handle_pot_card_action` and every dispatch path that needs to know which contact the trainee is viewing |
+| FSM `state.data` | `contact_id: int` | written by flow ENTRY handlers (`enter_period_picker`, `enter_analyses_picker`, `enter_other_flow`, `enter_archive_flow`, `enter_return_flow`); cleared by every flow's SAVE/CANCEL via `state.clear()` (39 call sites across `handlers/`) | flow internals only — date-picker SAVE, text-input LLM SAVE, picker confirm; NEVER the dispatch layer |
+
+Rule: **the dispatch layer (`handle_pot_card_action`, all three track dispatchers, the two history handlers) reads `contact_id` from `RedisPotentialSession.opened_contact_id` only**. FSM is per-flow scratch and is gone the instant a SAVE fires. Adding a new `CardAction` does not require any FSM read at all — the resolved `contact_id` is passed down as a kw-only parameter from `handle_pot_card_action` into the dispatcher of choice.
+
+### Tab-switch behaviour
+
+`tab_render_coordinator._render_potential` clears `opened_contact_id` on switch INTO potential (it always renders the LIST, never a previously-open card). This is intentional: tab switch = navigation reset. `popup_contact_not_found` already covers a stale-card click on the obzvon side. The S10 spec text (`.claude/rules/development-plan.md`) initially proposed preserving the open card across tab switches; that idea was rejected in favour of the simpler "always render list" semantics — the bug repro never involved tab switching.
+
+### Why the spec's proposed dedicated accessors were dropped
+
+The S10 spec in `.claude/rules/development-plan.md` proposed adding `get_/set_/clear_current_contact_id` accessor methods to `RedisPotentialSession`. They were dropped per YAGNI: the field already existed (added in S2 as `opened_contact_id`) and `save_ui_state(...)` is the only writer in every callsite (each writer also touches `page` or `filter`, so dedicated accessors wouldn't simplify any callsite). The dispatch layer reads via `session.get_ui_state(tid)["opened_contact_id"]` — TypedDict access narrows correctly to `int | None`.
+
+### Drift-lock test
+
+`tests/potential/features/potential_pipeline/handlers/test_card_no_fsm_read.py` source-greps the 5 dispatch files for `state.get_data()` / `*.get("contact_id")` / `*["contact_id"]` and fails CI if any of them re-introduces the bug class. **Adding a new dispatcher** (e.g. hypothetical `track_d/dispatcher.py`) → add it to the `_SCOPE` tuple. Auto-discovery would mask the maintenance signal.

@@ -83,66 +83,75 @@ Completed phases: see `docs/plans/` + `PROGRESS.md` + `git log --oneline`.
    - `.claude/rules/unitalk-api.md` — update the "Call states in `api/history/get`" table with the new FAIL/31 and FAIL/65 rows. Revise the note on "Cause code reliability" since FAIL/41 is NOT a dead number — document correct carrier semantics (temporary unroutable vs permanent rejection).
    - `.claude/rules/handlers.md` §15 — add a note about `_NO_CALL_COMBOS` change (FAIL/41 now permits retry).
 ### potential
-All phases S1a–S9 DONE. New pipeline package `potential/` alongside `call_bot/`. Full architecture: `docs/potential/architecture.md`. Business specs: `docs/potential/*.md`. See `CLAUDE.md` for the per-phase done summary and `docs/plans/` for implementation plans.
+All phases S1a–S10 DONE. New pipeline package `potential/` alongside `call_bot/`. Full architecture: `docs/potential/architecture.md`. Business specs: `docs/potential/*.md`. See `CLAUDE.md` for the per-phase done summary and `docs/plans/` for implementation plans.
 
-#### Phase S10: Restore card-context after compound-flow SAVE — close pre-existing "Сессия истекла" bug across all PotCard actions
+#### Phase S11: List UI overhaul — readability pass per `docs/potential/potential-list-ui.md`
+
+**Source of truth:** `docs/potential/potential-list-ui.md` — the spec describes EVERY detail (header format, name shortening rules, all state texts, sorting, filter presets, button colors, popups, empty states, pre-mortem). The implementation plan = HOW to ship the spec, not WHAT to ship. Read the spec first, then write the plan.
 
 **Workflow BEFORE writing code (MANDATORY per `CLAUDE.md` §"Development workflow" + this file §3.1):**
-1. **Brainstorm** if scope changes from below (`superpowers:brainstorming`).
-2. **Write implementation plan** at `docs/plans/2026-04-27-phase-s10.md` using `superpowers:writing-plans` skill format. The high-level spec below is the INPUT to the plan, not the plan itself.
-3. **Read 14 skills in main context** per §2.1 + §2.2 below — same skip set as S9 (skip `fastapi-patterns`, `docker-patterns`, `docker-networking-images`; this phase is also test+infrastructure-heavy). Update plan in-place after each skill read.
-4. **Pre-mortem (PM-S10-N entries)** — at minimum cover: (a) FSM-clear race vs background render — the SAVE re-renders the main card via `fire_and_forget_card_render` AFTER `state.clear()`; if subsequent click arrives before the render finishes, contact_id source must already be consistent; (b) tests-doubles drift — `RedisPotentialSession` mock in `tests/potential/conftest.py` must expose the new field; (c) bot restart between SAVE and next click — Redis state must survive (TTL ≥ 7 days like FSM); (d) tab switch obzvon ↔ potential during compound flow — switching to obzvon must NOT clobber the potential's `current_contact_id`; (e) cross-trainee leakage — current_contact_id is per-trainee (key includes `tid`).
+1. **Skip brainstorm** — scope is fully defined by `docs/potential/potential-list-ui.md`. No design decisions left.
+2. **Write implementation plan** at `docs/plans/2026-04-XX-phase-s11.md` using `superpowers:writing-plans` skill format. Plan covers task breakdown + TDD steps + file list. Reference the spec for any "what should this look like" question.
+3. **Read 14 skills in main context** per §2.1 + §2.2 — same skip set as S9/S10 (skip `fastapi-patterns`, `docker-patterns`, `docker-networking-images`; rendering + Redis + tests-heavy phase). Update plan in-place after each skill read.
+4. **Pre-mortem (PM-S11-N entries)** — already enumerated in spec §10 (PM-S11-1 through PM-S11-14). Plan must reference each by ID with concrete mitigation step. Don't re-derive.
 5. **Execute** — main context only, no subagents per `CLAUDE.md` post-work rule.
-6. **Post-work cycle** — standard sequence at the end of this entry.
+6. **Post-work cycle** — standard sequence at the end.
 
-**Closes:** pre-existing bug found during S9 manual UAT 2026-04-27 — clicking ANY `PotCard` action button (`📜 История`, `🌙 Месячные`, `🔬 Анализы`, `💭 Другое`, `🏁 Финал`, `🗑 В архив`, `↩️ Возврат в обзвон`) AFTER a successful compound-flow SAVE shows the popup `⚠ Сессия истекла, начни заново` instead of dispatching the click. Reproduction:
-1. Open contact «Б Анализы сданы (вердикт)» (id=79) in 💎 Потенциальные.
-2. Click `📋 Анализы` → click `💊 Назначено лечение` → type description → ✅ → pick end date → save.
-3. Card re-renders showing `Лечится до DD.MM.YYYY`.
-4. Click `📜 История` (or any other main-card action button).
-5. **Bug:** popup `⚠ Сессия истекла`, no navigation. **Expected:** history sub-card opens.
+**Scope:** rewrite list rendering + filter UX per spec. No new business logic, no DB schema changes, no new event types. Pure UX/rendering refactor + filter consolidation. Closes the readability gap surfaced during S9 manual UAT (long absolute dates, 10-button filter overload, no priority signal).
 
-**Root cause:** `PotCard` callback (`prefix="c"`, `callbacks.py:72`) carries ONLY the `action: CardAction` field — no `contact_id`. Every `PotCard` handler reads `contact_id` from `await state.get_data()`. After 21 SAVE / cancel / picker handlers across `potential/features/potential_pipeline/handlers/**` call `await state.clear()` (verified `grep -rn "state.clear()" potential/features/potential_pipeline/handlers/ | wc -l` → 21), the FSM data is wiped → next `PotCard` click finds `contact_id=None` → `popup_session_expired()`. Affected flows: verdict_treatment, verdict_rejected, treatment_prolong, treatment_cancel, analyses_cancel, period_cancel, coke_stop, archive_flow, return_flow (callback), finale_not_joined, finale_joined, other_text, other_cancel, other_complete, plus 6 date pickers (period_waiting / period_reschedule / coke_start / analyses_picker / analyses_reschedule / treatment_retake / other_end_date / other_reschedule).
+**Key changes (each detailed in spec):**
+1. **Header** — `🗓 пн, 27 апреля · N в работе` (day-of-week + relative count). With active filter: `· фильтр: 📌 На сегодня (9)`. No category counters in header (they live in filter menu).
+2. **Name shortening** — one word as-is, two+ words → `Имя Ф.` / `Имя Ф. О.`. Bold name via `<b>`.
+3. **Relative dates everywhere** — `М через 3 дня`, `задержка 7 дней`, `закончилось 5 дней назад`, `ещё 8 дней`. Absolute `DD.MM.YYYY` only in open card (precision matters there).
+4. **Remove `⚠️`** — words `задержка` / `не пришла` / `закончилось` / `просрочено` carry overdue meaning. Existing templates `⏳⚠️ Задержка...` / `🧪⚠️ Должна была...` / `🤒⚠️ Лечение...` get the icon stripped.
+5. **Track-based grouping (no visual headers)** — order: 🆕 → 🌙 → 🧪 → 🤒 → 💊 → 💭 → 💤 → 🔴 → 🏁❌. Within group: overdue first (DESC by days), then upcoming (by closeness). Category visible per-row by emoji prefix; no `━━━ HEADER ━━━` dividers.
+6. **Two-track cards** — variant Б from spec: name on its own line, each active track with `↳` indent below.
+7. **Filter reduced 10 → 5** — `📌 На сегодня` (new + overdue + today events, computed) + `🌙 Месячные` (full Track A) + `🧪 Анализы` (full Track B) + `💤 Простаивают` + `🔴 Отказы` (`REJECTED` + `NOT_JOINED` merged). Default view = `📌 На сегодня` on `/start`.
+8. **Active filter on main keyboard** — `[🎯 Фильтр]` blue without filter, `[🎯 На сегодня]` green with active filter name. Same `style="success"` semantic as the inline-tab anchor.
+9. **Pagination icons** — `[◀]` / `[▶]` show category emoji of last/first card on adjacent page. `⏮` / `⏭` no icon. Colors: green (live), red (dead-end). Popup texts on red — see spec §2.2.
+10. **Refresh button `🔄`** — blue, beside filter. Re-renders with fresh data, **preserves** filter + page.
+11. **LLM-shrink Track C description ≤20 chars** at save time — `GeminiLLMNormalizer` prompt update + hard `[:20]` clamp post-LLM. Removes truncate `…` from list rendering.
+12. **Finals 🔴 / 🏁❌ in main list (bottom)** — `🔴 N дней назад` / `🏁❌ N дней назад`. Newest at top within finals block. NOT in filter `📌 На сегодня`.
+13. **Empty state per filter** — `✨ Все на сегодня разобраны!` etc. (see spec §4). When list is empty: only filter button + 🔄 button visible, no number row, no pagination.
+14. **Filter persistence** — `RedisPotentialSession.PotentialUIState.current_filter` migrated from old 10-value enum to new 5-value enum (mapping in spec §9.4). Fallback on unknown old value → default.
 
-**Architectural decision (DOCUMENT in `docs/potential/architecture.md` §20 + `.claude/rules/handlers.md` §32):** persist `current_contact_id` in `RedisPotentialSession` (per-trainee Redis hash) instead of FSM data. Aligns with the **State persistence rule** below — "every piece of per-user / per-session state lives in Redis... Bot restart must NOT lose any in-progress trainee flow." Today `contact_id` lives in FSM, which IS Redis-backed via `RedisStorage` with `state_ttl=7d`, but is wiped by `state.clear()` — semantically a flow boundary, NOT a card-view boundary. `current_contact_id` is a card-view boundary, set on `PotListOpen` and cleared only on `PotCard.BACK_TO_LIST` or tab switch away from potential. FSM `state.data["contact_id"]` is kept as the per-flow scratch (write on `PotListOpen`, read by flow ENTRY handlers, cleared by `state.clear()` at SAVE boundary). The two-store pattern matches the existing `RedisTraineeSession.current_contact_id` for the obzvon tab — same name, same semantics, different Redis hash.
+**Files under impact** — see spec §9.3 for the full file list. High-level:
+- `potential/services/track_state/` — new pure functions: `priority.py`, `sort_key.py`, `formatting.py` (relative dates).
+- `potential/features/potential_pipeline/templates/` — modified: `list.py`, `period_templates.py`, `analysis_templates.py`, `track_c.py`, `filter_menu.py`.
+- `potential/features/potential_pipeline/render/` — modified: `list_view.py`, `formatting.py`, `track_a_line.py`, `track_b_line.py`.
+- `potential/features/potential_pipeline/callbacks.py` — new `PotRefresh` callback.
+- `potential/features/potential_pipeline/handlers/list.py` — refresh handler, popups for red pagination buttons.
+- `potential/services/llm_normalizer.py` — Track C prompt update + post-LLM clamp.
+- `potential/repositories/redis_potential_session.py` — `current_filter` migration logic.
+- `potential/models/enums.py` — `FilterCategory` reduced to 5 values; old values get a migration map.
+- New tests in `tests/potential/features/potential_pipeline/render/` and `tests/potential/services/track_state/`.
 
-**Alternative considered + rejected:** add `contact_id: int` to `PotCard` callback_data. **Why rejected:** would require updating 14+ render call sites (`build_main_card_keyboard`, `build_history_keyboard`, every sub-card with `[◀ Назад]`), every test that asserts on serialized callback_data, and forces a 64-byte budget audit per `telegram-features` SKILL §"Rate limits". Redis-backed `current_contact_id` keeps `PotCard.pack()` at its current ~10-byte size and reuses the existing `RedisPotentialSession` infrastructure (already APP-scope, already 30-day TTL).
+**Drift-locks (MANDATORY tests, per spec §10):**
+- Walk every `TrackStateKind` enum value → assert there's a relative-date template for it.
+- Walk every `FilterCategory` enum value → assert there's an empty-state text + label for it.
+- Source-grep for `⚠️` in `potential/features/potential_pipeline/templates/` → must return 0 matches (spec §11).
+- Hypothesis test for name shortening: 1-word, 2-word, 3-word, 4-word RU + UZ names.
 
-**Scope:** infrastructure refactor only. NO new features; closes a "Сессия истекла" cliff that affects every compound flow + every picker.
+**Manual UAT after fix (mandatory before merge to main):**
+1. `/start` → list opens with `📌 На сегодня` filter active by default. New contacts (🆕) at top, then overdue, then today events.
+2. Open contact «Б Анализы сданы (вердикт)» → close back to list → SAME filter + SAME page restored.
+3. Switch filter to `🌙 Месячные` → list re-rendered, only Track A active. Counter in filter button shows correct number.
+4. Pagination: navigate to page 2 → `[◀]` shows last category from page 1, `[▶]` shows first category from page 3 (or red if no page 3).
+5. Click red `[⏮]` on page 1 → popup `Вы на первой странице`. RU + UZ both verified (`_lang_var.set("uz")`).
+6. Two-track contact (e.g. «Д Лечится» with both 💊 and 🤒) → rendered with `↳` marker on two rows.
+7. Track C contact → description ≤20 chars (LLM normalized).
+8. Empty state: clear filter to `📌 На сегодня`, finish all today's contacts → `✨ Все на сегодня разобраны!` shown, no number buttons, no pagination.
+9. `🔄` button → re-renders preserving filter + page. New webhook event mid-session → next 🔄 surfaces it.
+10. Bilingual: every popup, header, empty state checked in UZ via `_lang_var.set("uz")`.
 
-1. **Modify `potential/repositories/redis_potential_session.py`** — VERIFY first via `grep -n "PotentialUIState\|current_contact_id\|class RedisPotentialSession" potential/repositories/redis_potential_session.py` that `current_contact_id` does NOT already exist. Add new typed-dict field + accessor methods:
-   - `async def get_current_contact_id(telegram_id: int) -> int | None` — read from `pot:session:{tid}` hash.
-   - `async def set_current_contact_id(telegram_id: int, contact_id: int) -> None` — pipelined `HSET` + `EXPIRE` (existing pattern).
-   - `async def clear_current_contact_id(telegram_id: int) -> None` — `HDEL`.
-   - `PotentialUIState` TypedDict gains `current_contact_id: int | None`.
-2. **Modify `potential/features/potential_pipeline/handlers/list.py`** — `handle_pot_list_open`:
-   - After `state.set_state(CardSG.viewing) + state.update_data(contact_id=cid)`: ALSO `await session.set_current_contact_id(tid, cid)`.
-   - On `PotListOpen` failure path (contact not found): `await session.clear_current_contact_id(tid)`.
-3. **Refactor every `PotCard` handler in `potential/features/potential_pipeline/handlers/card.py`** — replace the `contact_id_raw = data.get("contact_id")` pattern with:
-   ```python
-   contact_id = await session.get_current_contact_id(tid)
-   if contact_id is None:
-       callback_answer.text = MainCardTemplates.popup_session_expired()
-       return
-   ```
-   Audit: lines 144-145, 312-314, 342-344, plus the `_resolve_contact_id` helper in `handlers/history.py`. After this refactor `state.get_data()` is no longer required for the card-action dispatch path. Flow ENTRY handlers (e.g. `handle_period_entry`) still use `state.update_data(contact_id=cid)` for the duration of the flow — kept as-is so flow internals don't change.
-4. **`PotCard.BACK_TO_LIST` clears the session field** — `handlers/card.py` action=BACK_TO_LIST handler: `await session.clear_current_contact_id(tid)` after rendering the list.
-5. **Tab switch handler clears the session field** — `call_bot/services/tab_render_coordinator.py::switch_tab` already calls `RedisPotentialSession.save_ui_state` when switching tabs. Add `clear_current_contact_id(tid)` ONLY when switching AWAY from potential (target=obzvon). PM-S10-d: do NOT clear on switch INTO potential (would lose the user's open card).
-6. **`PotListPage` (page navigation) keeps the field** — pagination doesn't change which card is open; if the user navigates away from a card via paging, the next click on a NEW contact's `PotListOpen` overwrites the field. No edit needed.
-7. **Update DI providers** — `potential/providers/potential_session.py` already provides `RedisPotentialSession` at APP scope; no change. Card handlers in `card.py` already inject `session: RedisPotentialSession` (verify via `grep -n "session: RedisPotentialSession\|session: FromDishka\[RedisPotentialSession\]" potential/features/potential_pipeline/handlers/card.py`). If absent on `handle_pot_history_open` / `handle_pot_history_back`, add it.
-8. **Drop FSM dependency from `_resolve_contact_id`** — once card.py reads from session, the helper in `handlers/history.py:_resolve_contact_id` becomes unused. Delete it. Update history handlers to read from session directly.
-9. **Tests (MANDATORY)**:
-   - **New unit tests** `tests/potential/repositories/test_redis_potential_session.py::TestCurrentContactId` — 4 tests (get returns None when unset, set then get round-trip, clear removes, set survives 7-day TTL via faketime).
-   - **New regression test** `tests/potential/scenarios/test_e2e_card_action_after_save.py` — full E2E: seed a treatment_active contact, click 📜 История BEFORE save (works, baseline), then trigger a compound SAVE (verdict_treatment OR archive — pick the one with smallest fixture overhead), then click 📜 История AGAIN. Assert handler dispatched (NOT `popup_session_expired`). Strict regression for the manual UAT bug.
-   - **Update existing handler tests** in `tests/potential/features/potential_pipeline/handlers/track_*/` and `tests/potential/features/potential_pipeline/test_card_handlers.py` — every test that mocked FSM `state.update_data(contact_id=…)` must ALSO seed `mock_session.get_current_contact_id.return_value = cid`. Audit via `grep -rn "update_data.*contact_id\|state\.get_data" tests/potential/`. Drift-lock NOT required (tests will fail loudly if a handler still reads from FSM).
-   - **Source-grep test** `tests/libs/middleware/test_card_action_no_fsm_read.py` (or similar location) — `re.compile(r'state\.get_data\(\).*contact_id')` over `potential/features/potential_pipeline/handlers/card.py` and `handlers/history.py` returns 0 matches. Catches "added a new PotCard action that read FSM" regression.
-10. **Manual UAT after fix (mandatory before merge to main)** — re-run the original repro: open контакт «Б Анализы сданы (вердикт)», click verdict_treatment flow with text+date, after SAVE click 📜 История → MUST show history sub-card, NOT `Сессия истекла`. Then click ◀ Назад → main card re-renders. Then click 🌙 Месячные → must dispatch (state line: "Цикл не назначен"). Then ◀ К списку → must clear session (verify: open same contact again, click 📜 История before any flow → should still work).
-11. **Update specs and rules (MANDATORY — part of phase completion per rule 1.1)**
-    - `docs/potential/architecture.md` — add §20 "Card-context persistence (Phase S10)" — recipe + diagram + rationale (FSM = per-flow scratch, Redis session = per-card-view).
-    - `.claude/rules/handlers.md` §32 — add: PotCard handlers MUST read `contact_id` from `RedisPotentialSession.get_current_contact_id`, NOT from FSM. Future PotCard actions added to `CardAction` enum require ZERO FSM reads.
-    - `.claude/rules/dependency-injection.md` — note that `PotentialSessionProvider` is consumed by both list/card handlers and the card-action dispatch path.
-    - `CLAUDE.md` — append S10 DONE bullet next to S9.
-    - This file (development-plan.md) — remove S10 from pending; bump done range to "S1a–S10 DONE".
+**Update specs and rules (MANDATORY — part of phase completion per rule 1.1)**
+- `docs/potential/potential-list-ui.md` — already rewritten as part of S11 (this file IS the spec). Mark as "Phase S11" applied.
+- `docs/potential/architecture.md` — add §21 "List view (Phase S11)" — pointer to `potential-list-ui.md`. Brief summary of architectural changes (track-based grouping, computed filter `today_inbox`, filter consolidation 10→5).
+- `.claude/rules/templates.md §11` — note that `⚠️` icon is FORBIDDEN in track-state templates (spec §11). Words carry the meaning.
+- `.claude/rules/handlers.md` — add `PotRefresh` callback prefix to the prefix uniqueness inventory (currently 12 prefixes). New prefix proposal: `r` (single char to save callback_data budget).
+- `.claude/rules/dependency-injection.md` — no change (no new providers).
+- `CLAUDE.md` — append S11 DONE bullet next to S10.
+- This file (development-plan.md) — remove S11 from pending; bump done range to "S1a–S11 DONE".
 
 **Post-work:** standard cycle (`/lint` → `/test-quality` → `/audit` → `/pr-review-toolkit:review-pr` (or manual 6-pass) → `/commit` → `/progress`).
 

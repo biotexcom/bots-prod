@@ -101,3 +101,60 @@ async def test_ui_state_round_trip(
     assert state["page"] == page
     assert state["filter"] == filter_key
     assert state["opened_contact_id"] == opened_contact_id
+
+
+# ---- S10 PM-S10-2/4/6: lifecycle + isolation + TTL ------------------------
+
+
+async def test_opened_contact_id_lifecycle(
+    session: RedisPotentialSession,
+) -> None:
+    """S10 PM-S10-6: PotListOpen sets -> PotCard reads -> BACK clears."""
+    tid = 1
+
+    # 1. PotListOpen writes opened_contact_id.
+    await session.save_ui_state(
+        tid, page=1, filter_key=None, opened_contact_id=42
+    )
+
+    # 2. PotCard reads (the new code path).
+    state = await session.get_ui_state(tid)
+    assert state["opened_contact_id"] == 42
+
+    # 3. BACK_TO_LIST clears.
+    await session.save_ui_state(
+        tid, page=1, filter_key=None, opened_contact_id=None
+    )
+    state = await session.get_ui_state(tid)
+    assert state["opened_contact_id"] is None
+
+
+async def test_opened_contact_id_per_trainee_isolation(
+    session: RedisPotentialSession,
+) -> None:
+    """S10 PM-S10-4: opened_contact_id key includes tid; no cross-leak."""
+    await session.save_ui_state(
+        1, page=1, filter_key=None, opened_contact_id=10
+    )
+    await session.save_ui_state(
+        2, page=1, filter_key=None, opened_contact_id=20
+    )
+
+    s1 = await session.get_ui_state(1)
+    s2 = await session.get_ui_state(2)
+
+    assert s1["opened_contact_id"] == 10
+    assert s2["opened_contact_id"] == 20
+
+
+def test_opened_contact_id_ttl_constant_is_30_days() -> None:
+    """S10 PM-S10-2: TTL constant is 30 days -- well above the 7-day
+    minimum required by the State persistence rule (CLAUDE.md / S9
+    persistent rule). Asserts the constant directly, not via Redis EXPIRE
+    (existing `test_ttl_is_30_days` already covers the EXPIRE side).
+    """
+    from potential.repositories.redis_potential_session import _TTL_SECONDS
+
+    assert _TTL_SECONDS == 30 * 86400, (
+        "opened_contact_id must outlive any plausible compound flow"
+    )

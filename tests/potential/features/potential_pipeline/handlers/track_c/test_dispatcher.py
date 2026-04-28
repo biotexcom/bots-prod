@@ -54,7 +54,6 @@ async def test_dispatch_by_track_c_kind(
 ) -> None:
     cb = _callback()
     state = await _fsm()
-    await state.update_data(contact_id=42)
 
     if kind == TrackStateKind.OTHER_ACTIVE:
         track_c = OtherTrackState(
@@ -73,9 +72,11 @@ async def test_dispatch_by_track_c_kind(
     enter_other_flow = AsyncMock()
     render_sub_other = AsyncMock()
 
+    # S10: contact_id is now a kw-only arg supplied by the caller.
     await handle_other_entry(
         cb,
         state,
+        contact_id=42,
         card_fetcher=card_fetcher,
         enter_other_flow=enter_other_flow,
         render_sub_other=render_sub_other,
@@ -96,30 +97,10 @@ async def test_dispatch_by_track_c_kind(
         render_sub_other.assert_not_awaited()
 
 
-async def test_dispatch_no_contact_id_warns_and_returns() -> None:
-    cb = _callback()
-    state = await _fsm()
-    # No contact_id in FSM data.
-
-    card_fetcher = AsyncMock()
-    enter_other_flow = AsyncMock()
-
-    await handle_other_entry(
-        cb,
-        state,
-        card_fetcher=card_fetcher,
-        enter_other_flow=enter_other_flow,
-    )
-
-    card_fetcher.fetch_card.assert_not_called()
-    enter_other_flow.assert_not_called()
-
-
 async def test_dispatch_unknown_kind_logs_warning() -> None:
     """Defensive: track_c.kind not in any of the documented states."""
     cb = _callback()
     state = await _fsm()
-    await state.update_data(contact_id=42)
 
     # Use an unrelated kind to simulate "unknown" branch.
     track_c = OtherTrackState(kind=TrackStateKind.WAITING_PERIOD)
@@ -132,6 +113,7 @@ async def test_dispatch_unknown_kind_logs_warning() -> None:
     await handle_other_entry(
         cb,
         state,
+        contact_id=42,
         card_fetcher=card_fetcher,
         enter_other_flow=enter_other_flow,
         render_sub_other=render_sub_other,
@@ -149,7 +131,6 @@ async def test_dispatch_contact_deleted_race_returns_silently() -> None:
 
     cb = _callback()
     state = await _fsm()
-    await state.update_data(contact_id=42)
 
     card_fetcher = AsyncMock()
     card_fetcher.fetch_card = AsyncMock(
@@ -161,6 +142,7 @@ async def test_dispatch_contact_deleted_race_returns_silently() -> None:
     await handle_other_entry(
         cb,
         state,
+        contact_id=42,
         card_fetcher=card_fetcher,
         enter_other_flow=enter_other_flow,
         render_sub_other=render_sub_other,
