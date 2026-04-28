@@ -61,7 +61,6 @@ def test_main_line_appointed_overdue_ru_uz() -> None:
     _lang_var.set("ru")
     text = AnalysisMainLineTemplates.analyses_appointed_overdue("22.04.2026")
     assert "не пришла" in text
-    assert "⚠️" in text
     _lang_var.set("uz")
     text_uz = AnalysisMainLineTemplates.analyses_appointed_overdue("22.04.2026")
     assert "kelmadimi" in text_uz
@@ -108,7 +107,6 @@ def test_main_line_treatment_overdue_ru_uz() -> None:
     _lang_var.set("ru")
     text = AnalysisMainLineTemplates.treatment_overdue("02.05.2026")
     assert "срок прошёл" in text
-    assert "⚠️" in text
     _lang_var.set("uz")
     assert "muddat o'tgan" in AnalysisMainLineTemplates.treatment_overdue("02.05.2026")
 

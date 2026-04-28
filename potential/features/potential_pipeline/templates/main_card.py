@@ -57,12 +57,12 @@ class MainCardTemplates:
 
         Renders one of:
           - in srok: `💭 {description} до DD.MM.YYYY`
-          - overdue: `💭⚠️ {description} до DD.MM.YYYY — срок прошёл`
+          - overdue: `💭 {description} до DD.MM.YYYY — срок прошёл`
         """
         if overdue_days > 0:
             return _t(
-                ru=f"💭⚠️ {description} до {end_date_iso} — срок прошёл",
-                uz=f"💭⚠️ {description} {end_date_iso} gacha — muddat o'tdi",
+                ru=f"💭 {description} до {end_date_iso} — срок прошёл",
+                uz=f"💭 {description} {end_date_iso} gacha — muddat o'tdi",
             )
         return _t(
             ru=f"💭 {description} до {end_date_iso}",

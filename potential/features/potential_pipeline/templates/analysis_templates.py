@@ -30,8 +30,8 @@ class AnalysisMainLineTemplates:
     @staticmethod
     def analyses_appointed_overdue(appointment_iso: str) -> str:
         return _t(
-            ru=f"🧪⚠️ Должна была прийти {appointment_iso} — не пришла?",
-            uz=f"🧪⚠️ {appointment_iso} kelishi kerak edi — kelmadimi?",
+            ru=f"🧪 Должна была прийти {appointment_iso} — не пришла?",
+            uz=f"🧪 {appointment_iso} kelishi kerak edi — kelmadimi?",
         )
 
     @staticmethod
@@ -44,8 +44,8 @@ class AnalysisMainLineTemplates:
     @staticmethod
     def retake_appointed_overdue(appointment_iso: str) -> str:
         return _t(
-            ru=f"🧪⚠️ Должна была пересдать {appointment_iso} — не пришла?",
-            uz=f"🧪⚠️ {appointment_iso} qayta topshirishi kerak edi — kelmadimi?",
+            ru=f"🧪 Должна была пересдать {appointment_iso} — не пришла?",
+            uz=f"🧪 {appointment_iso} qayta topshirishi kerak edi — kelmadimi?",
         )
 
     @staticmethod
@@ -58,8 +58,8 @@ class AnalysisMainLineTemplates:
     @staticmethod
     def analyses_submitted_overdue(submitted_iso: str, days: int) -> str:
         return _t(
-            ru=f"🧪⚠️ Сдала {submitted_iso}, {days} дней без результата",
-            uz=f"🧪⚠️ Topshirgan {submitted_iso}, {days} kun natija yo'q",
+            ru=f"🧪 Сдала {submitted_iso}, {days} дней без результата",
+            uz=f"🧪 Topshirgan {submitted_iso}, {days} kun natija yo'q",
         )
 
     @staticmethod
@@ -72,8 +72,8 @@ class AnalysisMainLineTemplates:
     @staticmethod
     def retake_submitted_overdue(submitted_iso: str, days: int) -> str:
         return _t(
-            ru=f"🧪⚠️ Пересдала {submitted_iso}, {days} дней без результата",
-            uz=f"🧪⚠️ Qayta topshirgan {submitted_iso}, {days} kun natija yo'q",
+            ru=f"🧪 Пересдала {submitted_iso}, {days} дней без результата",
+            uz=f"🧪 Qayta topshirgan {submitted_iso}, {days} kun natija yo'q",
         )
 
     @staticmethod
@@ -86,8 +86,8 @@ class AnalysisMainLineTemplates:
     @staticmethod
     def treatment_overdue(end_iso: str) -> str:
         return _t(
-            ru=f"🤒⚠️ Лечение до {end_iso} — срок прошёл",
-            uz=f"🤒⚠️ Davolanish {end_iso} gacha — muddat o'tgan",
+            ru=f"🤒 Лечение до {end_iso} — срок прошёл",
+            uz=f"🤒 Davolanish {end_iso} gacha — muddat o'tgan",
         )
 
     # Closed states (1-2 lines, ❌ / ✅ / 🔴 markers per main-card.md)

@@ -59,7 +59,7 @@ def test_waiting_overdue_ru(ru_lang: None) -> None:
         expected=date(2026, 4, 25),
         overdue_days=3,
     )
-    assert "⏳⚠️ Задержка 3 дня" in build_track_a_line(state)
+    assert "⏳ Задержка 3 дня" in build_track_a_line(state)
 
 
 def test_coke_day_7_ru(ru_lang: None) -> None:
@@ -89,7 +89,7 @@ def test_coke_overdue_ru(ru_lang: None) -> None:
         coke_start=date(2026, 4, 25),
         coke_day=23,
     )
-    assert "💊⚠️ Курс окончен 15.05.2026" in build_track_a_line(state)
+    assert "💊 Курс окончен 15.05.2026" in build_track_a_line(state)
 
 
 def test_closed_success_full_ru(ru_lang: None) -> None:

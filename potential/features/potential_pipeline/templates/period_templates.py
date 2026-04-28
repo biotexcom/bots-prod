@@ -26,8 +26,8 @@ class PeriodMainLineTemplates:
     @staticmethod
     def waiting_overdue(*, overdue_days_word: str, expected_iso: str) -> str:
         return _t(
-            ru=f"⏳⚠️ Задержка {overdue_days_word} (ждали к {expected_iso})",
-            uz=f"⏳⚠️ Kechikish {overdue_days_word} ({expected_iso} kutilgan)",
+            ru=f"⏳ Задержка {overdue_days_word} (ждали к {expected_iso})",
+            uz=f"⏳ Kechikish {overdue_days_word} ({expected_iso} kutilgan)",
         )
 
     @staticmethod
@@ -40,8 +40,8 @@ class PeriodMainLineTemplates:
     @staticmethod
     def coke_overdue(*, expected_end_iso: str) -> str:
         return _t(
-            ru=f"💊⚠️ Курс окончен {expected_end_iso} — подтверди",
-            uz=f"💊⚠️ Kurs {expected_end_iso} da tugagan — tasdiqlang",
+            ru=f"💊 Курс окончен {expected_end_iso} — подтверди",
+            uz=f"💊 Kurs {expected_end_iso} da tugagan — tasdiqlang",
         )
 
     @staticmethod

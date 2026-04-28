@@ -60,7 +60,6 @@ def test_analyses_appointed_overdue_ru() -> None:
     )
     line = build_track_b_line(state)
     assert "Должна была прийти 22.04.2026" in line
-    assert "⚠️" in line
 
 
 def test_retake_appointed_in_time_ru() -> None:
@@ -84,7 +83,6 @@ def test_retake_appointed_overdue_ru() -> None:
     )
     line = build_track_b_line(state)
     assert "Должна была пересдать 05.05.2026" in line
-    assert "⚠️" in line
 
 
 # ===== ANALYSIS_ACTIVE: submitted (in-time / overdue) =====
@@ -162,7 +160,6 @@ def test_treatment_overdue_ru() -> None:
     )
     line = build_track_b_line(state)
     assert "Лечение до 02.05.2026 — срок прошёл" in line
-    assert "⚠️" in line
 
 
 # ===== CLOSED_SUCCESS =====
