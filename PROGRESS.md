@@ -1,4 +1,83 @@
 
+## Phase S11: Potential list UI overhaul — readability pass (2026-04-28)
+**Date:** 2026-04-28
+**Goal:** Rewrite the trainee `💎 Потенциальные` list UI per `docs/potential/potential-list-ui.md` — relative dates, name shortening, track-based grouping, 5-preset filter (down from 10), category icons on pagination, refresh button, LLM-shrunk Track C summaries — without touching DB schema or business logic.
+**Plan:** `docs/plans/2026-04-28-phase-s11.md` (4156 lines, 24 tasks, 26 PM-S11 pre-mortem entries).
+
+### Created files
+| File | Purpose |
+|------|---------|
+| `potential/services/track_state/priority.py` | `PriorityGroup` (re-exported from `models/enums.py`) + `compute_priority_group` + `pick_hottest_track` + `days_to_event_zero`. PM-S11-13 tie-breaker A > B > C codified. |
+| `potential/services/track_state/sort_key.py` | `compute_sort_key(row, today) -> tuple[int, int, float, int]`. PM-S11-5 stability via `-row.id` final breaker. |
+| `potential/services/track_state/filter_migration.py` | `parse_filter_or_default(raw)` — maps stale 10-value Redis values per spec §9.4 (PM-S11-9); WARN-logs unknown values (PM-S11-16). |
+| `potential/features/potential_pipeline/render/relative_date.py` | `relative_date_phrase(days_offset)` + `days_word(n)` — bilingual via `_lang_var`. |
+| `potential/features/potential_pipeline/render/weekday.py` | `weekday_short(d)` + `header_date_phrase(today)` — static maps, no `locale.setlocale`. |
+| `potential/features/potential_pipeline/render/name_format.py` | `shorten_name("Имя Ф.")` per spec §1.3, hyphen-aware. PM-S11-7 hypothesis cover. |
+| `potential/features/potential_pipeline/render/track_a_list_line.py` | `build_track_a_list_line(state, today)` — relative-date variants per spec §1.4. |
+| `potential/features/potential_pipeline/render/track_b_list_line.py` | `build_track_b_list_line(state, today)`. |
+| `potential/features/potential_pipeline/render/track_c_list_line.py` | `build_track_c_list_line(state, today)` — uses LLM-shrunk ≤20-char descriptions. |
+| `potential/features/potential_pipeline/render/idle_line.py` | `build_idle_line(row, today)` — `💤 [icon] N дней назад`, picks last-closed track icon. |
+| `potential/features/potential_pipeline/render/final_line.py` | `build_final_line(row, today)` — REJECTED / NOT_JOINED with relative date. |
+| `tests/potential/services/track_state/test_priority.py` | 11 tests including hypothesis tie-breaker. |
+| `tests/potential/services/track_state/test_sort_key.py` | 6 tests including stability hypothesis property. |
+| `tests/potential/services/track_state/test_filter_migration.py` | Legacy 10→5 mapping coverage + unknown→None + log assertion. |
+| `tests/potential/features/potential_pipeline/render/test_relative_date.py` | RU + UZ + hypothesis. |
+| `tests/potential/features/potential_pipeline/render/test_weekday.py` | RU + UZ + month names. |
+| `tests/potential/features/potential_pipeline/render/test_name_format.py` | Examples + hypothesis. |
+| `tests/potential/features/potential_pipeline/test_drift_locks_s11.py` | PM-S11-1, -6, -9, -19, -25 (7 tests). |
+| `tests/potential/scenarios/test_s11_list_overhaul.py` | E2E: TODAY_INBOX default, 🔄 refresh, dead-end pagination. |
+
+### Modified files
+| File | Change |
+|------|--------|
+| `potential/models/enums.py` | `FilterCategory` reduced 10→5 (`today_inbox` / `period` / `analyses` / `idle` / `finals`). New `PriorityGroup(IntEnum)` with 9 values. |
+| `potential/models/list_page.py` | `CandidateRow` gains `pipeline_added_at` + `priority_group` + `sort_key`. `ListPageData` gains `prev_neighbour_row` + `next_neighbour_row` for pagination icons. |
+| `potential/services/list_service.py` | `_build_candidate_row` populates new fields via `compute_priority_group` + `compute_sort_key`. `fetch_page` sorts BEFORE filter slice (PM-S11-5) and computes neighbour rows from boundary indices. |
+| `potential/services/track_state/filter_predicates.py` | 10 predicates → 5 (`_today_inbox` / `_period` / `_analyses_or_treatment` / `_idle_dispatch` / `_finals`). |
+| `potential/services/llm_normalizer.py` | New `normalize_short` method (≤20-char clamp + post-LLM `rstrip()`, PM-S11-2). New `_SHORT_SYSTEM_PROMPT`. `_call_with_retry` accepts `system_prompt` override. |
+| `potential/services/protocols.py` | `LLMNormalizer.normalize_short` added to Protocol. |
+| `libs/flows/text_input_llm.py` | `TextInputLLMConfig.llm_method: Literal["bilingual", "short"]` (default `"bilingual"`). `_on_input` dispatches to the configured method. |
+| `potential/features/potential_pipeline/handlers/track_c/other_text_flow.py` | Sets `llm_method="short"` for the Track C ENTRY flow (PM-S11-19). |
+| `potential/features/potential_pipeline/callbacks.py` | New `PotRefresh` (prefix `r`, single char). |
+| `potential/features/potential_pipeline/handlers/list.py` | `handle_pot_list_page` handles dead-end sentinel `page≤0` → 4 distinct popups. New `handle_pot_refresh`. Router wires `PotRefresh.filter()`. |
+| `potential/features/potential_pipeline/handlers/card.py` | `parse_filter_or_default` replaces `FilterCategory(filter_key)`. |
+| `potential/features/potential_pipeline/handlers/filter_menu.py` | All 4 callsites use `parse_filter_or_default`. |
+| `call_bot/services/tab_render_coordinator.py` | `_render_potential` defaults to TODAY_INBOX on first render (spec §3.2 Inbox Zero); legacy unknown filter values fall back to TODAY_INBOX. |
+| `potential/features/potential_pipeline/render/list_view.py` | New keyboard with colored pagination (green=live, red=dead-end), neighbour-icon hints on ◀/▶, `[🎯 …]` filter button (green when active), `[🔄]` refresh button. New `_GROUP_ICON: dict[PriorityGroup, str]` map. `build_list_text` uses weekday-aware header + `shorten_name` + `↳` continuation marker. |
+| `potential/features/potential_pipeline/render/filter_view.py` | 5-key layout per spec §3.3: solo `📌 На сегодня` + paired `🌙`/`🧪` + paired `💤`/`🔴`. |
+| `potential/features/potential_pipeline/render/formatting.py` | `format_candidate_state_lines` dispatches by `priority_group`. |
+| `potential/features/potential_pipeline/templates/list.py` | New `header_today` / `header_with_filter` / `empty_state_for(category)` / `popup_already_first_page` / `popup_already_last_page` / `popup_no_next_page` / `popup_no_prev_page` / `btn_refresh` / `btn_filter_active`. |
+| `potential/features/potential_pipeline/templates/filter_menu.py` | 5-label set + `popup_pipeline_empty` (spec §4.1). |
+| `potential/features/potential_pipeline/templates/period_templates.py` | `⚠️` stripped from `waiting_overdue` + `coke_overdue`. |
+| `potential/features/potential_pipeline/templates/analysis_templates.py` | `⚠️` stripped from all 5 `*_overdue` templates. |
+| `potential/features/potential_pipeline/templates/main_card.py` | `⚠️` stripped from Track C `OtherActiveLineTemplates.line_with_overdue`. |
+| `tests/potential/conftest.py` | `_spec_llm_mock` pre-fills `normalize_short` with a sane `NormalizedResult` default (PM-S11-18). |
+| `docs/potential/architecture.md` | New §21 "List view (Phase S11)" — track-based grouping, filter 10→5, neighbour icons, refresh, Track C ≤20-char summaries. |
+| `docs/potential/potential-list-ui.md` | Footer "Phase S11 — applied 2026-04-28". |
+| `.claude/rules/templates.md` §11 | `⚠️` FORBIDDEN in track-state list templates. |
+| `.claude/rules/handlers.md` §11 | `r` (PotRefresh — S11) added to prefix uniqueness inventory. |
+| `.claude/rules/development-plan.md` | Bumped done range "S1a–S10 DONE" → "S1a–S11 DONE". Marked phase as DONE. |
+| `CLAUDE.md` | Appended S11 DONE bullet. |
+| Multiple test files | Updated `CandidateRow` constructions to include new fields. Replaced old enum references with new ones. New drift-lock + E2E + helper tests. |
+
+### Tests
+- 2104 → 2179 (+75 tests).
+- Drift-locks (PM-S11-1, -6, -9, -19, -25) catch future regressions on enum additions, bare `FilterCategory(raw)`, missing icons, and Track C ENTRY flow drift.
+- Hypothesis property tests cover sort stability, name shortening, relative-date phrase non-emptiness.
+
+### Post-work outcomes
+| Step | Outcome |
+|------|---------|
+| `/lint` (ruff + mypy) | `ruff format` applied (43 files reformatted). 2 S11-introduced mypy errors fixed (`ButtonStyle` Literal typing in `list_view.py`; `parse_filter_or_default` None handling in `tab_render_coordinator.py`). 14 pre-existing mypy errors in unrelated files are out of scope. 3 pre-existing ruff `B017` warnings in `test_contact_phone.py` / `test_contact_trash.py` unchanged. |
+| `/test-quality` | Hypothesis property tests for sort stability, hottest-track tie-breaker, name shortening, relative-date phrase. Drift-locks walk every enum value to catch missing dispatch entries on future enum extensions. |
+| `/audit` | Pure-function modules (no I/O, no mutation) for compute_priority_group, compute_sort_key, relative_date, weekday, name_format. ≤20-char post-LLM clamp + rstrip protects against PM-S11-2 hallucinations. PM-S11-9 swallows ValueError on stale Redis filter values; PM-S11-16 logs unknown values WARN so silent enum drift is visible. |
+| `/commit` | 9 commits across S11: PriorityGroup foundation (69dadf2), helpers (56a7b5a), enum trim (c03438c), strip ⚠️ (1a9785d), list-line formatters (40a40b8), normalize_short (770c127), keyboard overhaul (c48a0ca), drift-locks + E2E (f0fc8f2), docs (b3a9bd3), lint (d767e67). |
+| `/progress` | This entry. |
+
+### Manual UAT (mandatory before merge to main)
+Per spec §10 — checklist documented in `.claude/rules/development-plan.md` Phase S11 section. Covers: default TODAY_INBOX, switching filters, pagination icon hints, dead-end popups (RU + UZ), two-track `↳` rendering, Track C ≤20-char summary, empty states per filter, `🔄` refresh preserves filter+page, bilingual UZ verification.
+
+
 ## Phase S10: Restore card-context after compound-flow SAVE (2026-04-28)
 **Date:** 2026-04-28
 **Goal:** Close the pre-existing "Сессия истекла, начни заново" cliff that fired on every PotCard main-card action button (📜 История / 🌙 Месячные / 🧪 Анализы / 💭 Другое / 🏁 Финал / 🗑 Архив / ↩️ Возврат + 6 date pickers) AFTER a successful compound-flow SAVE. Bug repro: open contact → run treatment_cancel/verdict_treatment/etc. compound flow → SAVE clears FSM via `state.clear()` (39 call sites) → next PotCard click reads FSM-empty → popup_session_expired or silent failure.
