@@ -32,11 +32,36 @@ from potential.features.potential_pipeline.templates.list import ListTemplates
 from potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
 )
+from potential.models.enums import FilterCategory
 from potential.repositories.redis_potential_session import RedisPotentialSession
 from potential.services.protocols import CardFetcher, ListPageFetcher
 from potential.services.track_state.filter_migration import parse_filter_or_default
 
 logger = structlog.get_logger(__name__)
+
+
+_DEAD_END_POPUP = {
+    0: ListTemplates.popup_already_first_page,
+    -1: ListTemplates.popup_no_prev_page,
+    -2: ListTemplates.popup_no_next_page,
+    -3: ListTemplates.popup_already_last_page,
+}
+
+
+def _resolve_active_filter(
+    filter_key: str | None,
+) -> tuple[FilterCategory | None, str | None]:
+    """Convert persisted filter_key → (active enum, canonical string).
+
+    PM-S11-9: stale legacy values get migrated. PM-S11-16: unknown values
+    log WARN and are normalised to None (no filter applied) so the next
+    save_ui_state replaces the stale string with a valid one — preventing
+    repeat WARN logs on every refresh/page click.
+    """
+    active = parse_filter_or_default(filter_key)
+    if active is None:
+        return None, None
+    return active, active.value
 
 
 async def handle_pot_list_page(
@@ -50,11 +75,12 @@ async def handle_pot_list_page(
 ) -> None:
     """Page navigation + dead-end sentinel popups (PM-S11-3 / spec §2.2).
 
-    page sentinels:
-      0  → ⏮ dead-end ("Вы на первой странице")
-      -1 → ◀ dead-end ("Назад нет")
-      -2 → ▶ dead-end ("Дальше нет")
-      -3 → ⏭ dead-end ("Вы на последней странице")
+    page sentinels (must stay in sync with `PotListPage` docstring +
+    `build_list_keyboard`):
+      0  → ⏮ pressed on first page  → popup_already_first_page
+      -1 → ◀ pressed on first page  → popup_no_prev_page
+      -2 → ▶ pressed on last page   → popup_no_next_page
+      -3 → ⏭ pressed on last page  → popup_already_last_page
     """
     assert callback.from_user is not None
     assert callback.bot is not None
@@ -67,21 +93,20 @@ async def handle_pot_list_page(
     msg_id = await trainee_session.get_main_msg_id(telegram_id)
     if msg_id is None:
         logger.warning("pot_list_page_no_msg_id", telegram_id=telegram_id)
+        callback_answer.text = MainCardTemplates.popup_session_expired()
         return
 
-    page = callback_data.page
     ui_state = await session.get_ui_state(telegram_id)
-    filter_key = ui_state["filter"]
-    active = parse_filter_or_default(filter_key)
+    active, canonical_filter_key = _resolve_active_filter(ui_state["filter"])
     page_data = await list_fetcher.fetch_page(
         telegram_id,
         filter_=active,
-        page=page,
+        page=callback_data.page,
     )
     await session.save_ui_state(
         telegram_id,
         page=page_data.page,
-        filter_key=filter_key,
+        filter_key=canonical_filter_key,
         opened_contact_id=None,
     )
     fire_and_forget_list_render(
@@ -92,16 +117,9 @@ async def handle_pot_list_page(
     )
 
 
-_DEAD_END_POPUP = {
-    0: ListTemplates.popup_already_first_page,
-    -1: ListTemplates.popup_no_prev_page,
-    -2: ListTemplates.popup_no_next_page,
-    -3: ListTemplates.popup_already_last_page,
-}
-
-
 async def handle_pot_refresh(
     callback: CallbackQuery,
+    callback_answer: CallbackAnswer,
     *,
     session: RedisPotentialSession,
     trainee_session: RedisTraineeSession,
@@ -115,11 +133,11 @@ async def handle_pot_refresh(
     msg_id = await trainee_session.get_main_msg_id(telegram_id)
     if msg_id is None:
         logger.warning("pot_refresh_no_msg_id", telegram_id=telegram_id)
+        callback_answer.text = MainCardTemplates.popup_session_expired()
         return
 
     ui_state = await session.get_ui_state(telegram_id)
-    filter_key = ui_state["filter"]
-    active = parse_filter_or_default(filter_key)
+    active, canonical_filter_key = _resolve_active_filter(ui_state["filter"])
     page = ui_state["page"] or 1
     page_data = await list_fetcher.fetch_page(
         telegram_id,
@@ -130,7 +148,7 @@ async def handle_pot_refresh(
     await session.save_ui_state(
         telegram_id,
         page=page_data.page,
-        filter_key=filter_key,
+        filter_key=canonical_filter_key,
         opened_contact_id=None,
     )
     fire_and_forget_list_render(
@@ -143,7 +161,7 @@ async def handle_pot_refresh(
         "pot_list_refreshed",
         telegram_id=telegram_id,
         page=page_data.page,
-        filter=filter_key,
+        filter=canonical_filter_key,
     )
 
 
@@ -164,6 +182,7 @@ async def handle_pot_list_open(
     msg_id = await trainee_session.get_main_msg_id(telegram_id)
     if msg_id is None:
         logger.warning("pot_open_no_msg_id", telegram_id=telegram_id)
+        callback_answer.text = MainCardTemplates.popup_session_expired()
         return
 
     await state.update_data(contact_id=callback_data.contact_id)
@@ -230,15 +249,18 @@ def create_list_router() -> Router:
         )
 
     @router.callback_query(PotRefresh.filter())
+    @flags.callback_answer(pre=False)
     @inject
     async def on_refresh(
         callback: CallbackQuery,
+        callback_answer: CallbackAnswer,
         session: FromDishka[RedisPotentialSession],
         trainee_session: FromDishka[RedisTraineeSession],
         list_fetcher: FromDishka[ListPageFetcher],
     ) -> None:
         await handle_pot_refresh(
             callback,
+            callback_answer,
             session=session,
             trainee_session=trainee_session,
             list_fetcher=list_fetcher,

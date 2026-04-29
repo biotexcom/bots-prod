@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from libs.i18n import _plural_ru, _plural_uz, _t
+from libs.i18n import _plural_ru, _t
 from potential.models.enums import FilterCategory
 
 
@@ -170,10 +170,6 @@ class ListTemplates:
         return _t(ru="🎯 Фильтр", uz="🎯 Filtr")
 
     @staticmethod
-    def btn_filter_active(*, filter_label: str) -> str:
-        return _t(ru=f"🎯 {filter_label}", uz=f"🎯 {filter_label}")
-
-    @staticmethod
     def btn_refresh() -> str:
         return "🔄"
 
@@ -203,13 +199,3 @@ class ListTemplates:
 
 # Backwards-compat alias for S1b empty-list render.
 EmptyListTemplates = ListTemplates
-
-
-# Pluralization helpers used by header_today / similar — exposed for tests.
-def _plural_for(
-    n: int, ru_one: str, ru_few: str, ru_many: str, uz_one: str, uz_other: str
-) -> str:
-    """Tiny helper if a caller needs plural-aware text outside the template."""
-    return _t(
-        ru=_plural_ru(n, ru_one, ru_few, ru_many), uz=_plural_uz(n, uz_one, uz_other)
-    )

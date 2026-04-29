@@ -21,6 +21,7 @@ from potential.features.potential_pipeline.callbacks import (
 from potential.features.potential_pipeline.handlers.list import (
     handle_pot_list_open,
     handle_pot_list_page,
+    handle_pot_refresh,
 )
 from potential.features.potential_pipeline.render.list_view import (
     drain_pending_list_renders,
@@ -302,3 +303,126 @@ async def test_pot_list_open_contact_not_found_shows_popup(
     assert ca.text is not None
     assert "не найдена" in ca.text or "topilmadi" in ca.text
     fake_bot.edit_message_text.assert_not_awaited()
+
+
+# ============ Phase S11: dead-end pagination per-sentinel ==================
+
+
+@pytest.mark.parametrize(
+    ("sentinel", "marker_ru"),
+    [
+        (0, "первой"),
+        (-1, "Назад нет"),
+        (-2, "Дальше нет"),
+        (-3, "последней"),
+    ],
+)
+async def test_each_dead_end_sentinel_pops_distinct_text(
+    session: RedisPotentialSession,
+    trainee_session: RedisTraineeSession,
+    fake_bot: AsyncMock,
+    sentinel: int,
+    marker_ru: str,
+) -> None:
+    """PM-S11-3 / spec §2.2: each of the 4 sentinels has a distinct popup."""
+    await trainee_session.save_main_msg_id(1, 123)
+    list_fetcher = AsyncMock()
+    ca = AsyncMock()
+    ca.text = None
+
+    await handle_pot_list_page(
+        _mk_cq(
+            callback_data=PotListPage(page=sentinel).pack(),
+            telegram_id=1,
+            bot=fake_bot,
+        ),
+        PotListPage(page=sentinel),
+        ca,
+        session=session,
+        trainee_session=trainee_session,
+        list_fetcher=list_fetcher,
+    )
+
+    list_fetcher.fetch_page.assert_not_awaited()
+    assert ca.text is not None
+    assert marker_ru in ca.text
+
+
+# ============ Phase S11: handle_pot_refresh ================================
+
+
+async def test_pot_refresh_no_msg_id_pops_session_expired(
+    session: RedisPotentialSession,
+    trainee_session: RedisTraineeSession,
+    fake_bot: AsyncMock,
+) -> None:
+    """Silent-failure fix: missing main_msg_id surfaces popup, not silent."""
+    list_fetcher = AsyncMock()
+    ca = AsyncMock()
+    ca.text = None
+
+    await handle_pot_refresh(
+        _mk_cq(callback_data="r", telegram_id=1, bot=fake_bot),
+        ca,
+        session=session,
+        trainee_session=trainee_session,
+        list_fetcher=list_fetcher,
+    )
+
+    list_fetcher.fetch_page.assert_not_awaited()
+    assert ca.text is not None
+
+
+async def test_pot_refresh_persists_clamped_page_from_service(
+    session: RedisPotentialSession,
+    trainee_session: RedisTraineeSession,
+    fake_bot: AsyncMock,
+) -> None:
+    """PM-S11-21: refresh re-fetches via fetch_page; whatever clamp the
+    service applies must land back in Redis."""
+    await trainee_session.save_main_msg_id(1, 123)
+    await session.save_ui_state(1, page=99, filter_key=None, opened_contact_id=None)
+    list_fetcher = AsyncMock()
+    list_fetcher.fetch_page.return_value = _page_with_one()  # page=1 in fixture
+
+    await handle_pot_refresh(
+        _mk_cq(callback_data="r", telegram_id=1, bot=fake_bot),
+        AsyncMock(),
+        session=session,
+        trainee_session=trainee_session,
+        list_fetcher=list_fetcher,
+    )
+    await drain_pending_list_renders()
+
+    ui = await session.get_ui_state(1)
+    assert ui["page"] == 1  # clamped
+    assert ui["opened_contact_id"] is None
+
+
+async def test_pot_refresh_legacy_filter_canonicalised(
+    session: RedisPotentialSession,
+    trainee_session: RedisTraineeSession,
+    fake_bot: AsyncMock,
+) -> None:
+    """PM-S11-9 / silent-failure fix #2: legacy filter values get rewritten
+    to canonical or None on the next save_ui_state — preventing repeat
+    WARN logs on every refresh click."""
+    await trainee_session.save_main_msg_id(1, 123)
+    # Persist a value that parse_filter_or_default returns None for
+    # ("other" → None per filter_migration._LEGACY_TO_NEW).
+    await session.save_ui_state(1, page=1, filter_key="other", opened_contact_id=None)
+    list_fetcher = AsyncMock()
+    list_fetcher.fetch_page.return_value = _page_with_one()
+
+    await handle_pot_refresh(
+        _mk_cq(callback_data="r", telegram_id=1, bot=fake_bot),
+        AsyncMock(),
+        session=session,
+        trainee_session=trainee_session,
+        list_fetcher=list_fetcher,
+    )
+    await drain_pending_list_renders()
+
+    ui = await session.get_ui_state(1)
+    # Stale "other" replaced with None (active=None). Next click won't WARN.
+    assert ui["filter"] is None

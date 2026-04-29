@@ -33,12 +33,13 @@ __all__ = [
 class PotListPage(CallbackData, prefix="lp"):
     """List pagination + dead-end sentinels (spec §2.2 + PM-S11-3).
 
-    page values:
+    page values (must stay in sync with `_DEAD_END_POPUP` in handlers/list.py
+    and the keyboard wiring in render/list_view.py::build_list_keyboard):
       >0  : navigate to that page (1-based).
-      0   : "already at last page" sentinel.
-      -1  : "already at first page" sentinel.
-      -2  : "no next page" sentinel (red ▶).
-      -3  : "no previous page" sentinel (red ◀).
+      0   : ⏮ pressed on first page → popup_already_first_page.
+      -1  : ◀ pressed on first page → popup_no_prev_page.
+      -2  : ▶ pressed on last page → popup_no_next_page.
+      -3  : ⏭ pressed on last page → popup_already_last_page.
     """
 
     page: int
@@ -60,7 +61,8 @@ class PotRefresh(CallbackData, prefix="r"):
 class PotFilterPick(CallbackData, prefix="flt"):
     """Tap on a category button inside the filter menu.
 
-    Worst-case packed length: `flt:waiting_period` = 18 bytes (well under 64).
+    Phase S11: enum trimmed 10→5; worst-case packed length is now
+    `flt:today_inbox` = 15 bytes (well under 64).
     """
 
     category: FilterCategory

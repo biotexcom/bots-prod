@@ -1,6 +1,6 @@
 """Potential domain enums — StrEnum members, Russian-only labels live in templates."""
 
-from enum import IntEnum, StrEnum
+from enum import IntEnum, StrEnum, unique
 
 
 class EventType(StrEnum):
@@ -42,6 +42,7 @@ class TrackStateKind(StrEnum):
     CLOSED_NEGATIVE = "closed_negative"
 
 
+@unique
 class FilterCategory(StrEnum):
     """Values persisted in Redis pot:session:{tid}.filter.
 
@@ -108,6 +109,7 @@ class ReasonCode(StrEnum):
     OTHER_CANCELLED = "other_cancelled"
 
 
+@unique
 class PriorityGroup(IntEnum):
     """Phase S11 — list grouping order (spec §1.6).
 

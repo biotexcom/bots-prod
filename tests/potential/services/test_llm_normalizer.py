@@ -257,3 +257,89 @@ async def test_logs_llm_failed_with_exception_info() -> None:
     assert call.args[0] == "llm_failed"
     assert call.kwargs["error"] == "ConnectError"
     assert call.kwargs["source_lang"] == "ru"
+
+
+# ============ Phase S11: normalize_short ==================================
+
+
+class TestNormalizeShortSuccessPath:
+    async def test_returns_clamped_to_20_chars(self) -> None:
+        long_ru = "массаж по понедельникам"  # >20 chars
+        long_uz = "dushanba kunlari massaj qilish"  # >20 chars
+        client = MagicMock()
+        client.aio.models.generate_content = AsyncMock(
+            return_value=_make_response(long_ru, long_uz),
+        )
+        n = _make_normalizer(client)
+
+        result = await n.normalize_short("ходит на массаж", source_lang="ru")
+
+        # PM-S11-2: hard 20-char clamp + rstrip applied.
+        assert len(result.reason_ru) <= 20
+        assert len(result.reason_uz) <= 20
+        assert not result.reason_ru.endswith(" ")
+        assert not result.reason_uz.endswith(" ")
+        assert result.normalized_by_llm is True
+        assert result.llm_failed is False
+        assert result.original_lang == "ru"
+
+    async def test_short_response_passes_through_unchanged(self) -> None:
+        client = MagicMock()
+        client.aio.models.generate_content = AsyncMock(
+            return_value=_make_response("массаж", "massaj"),
+        )
+        n = _make_normalizer(client)
+
+        result = await n.normalize_short("ходит на массаж", source_lang="ru")
+
+        assert result.reason_ru == "массаж"
+        assert result.reason_uz == "massaj"
+        assert result.normalized_by_llm is True
+
+    async def test_trailing_space_at_clamp_boundary_stripped(self) -> None:
+        """`abcdefghijklmnopqrs ` → [:20] keeps trailing space → rstrip removes."""
+        ru = "a" * 19 + " "  # 20 chars total, trailing space
+        uz = "b" * 19 + " "
+        client = MagicMock()
+        client.aio.models.generate_content = AsyncMock(
+            return_value=_make_response(ru, uz),
+        )
+        n = _make_normalizer(client)
+
+        result = await n.normalize_short("x", source_lang="ru")
+        assert result.reason_ru == "a" * 19
+        assert result.reason_uz == "b" * 19
+
+
+class TestNormalizeShortDegradation:
+    async def test_api_error_returns_clamped_original(self) -> None:
+        client = MagicMock()
+        client.aio.models.generate_content = AsyncMock(
+            side_effect=httpx.ConnectError("network down"),
+        )
+        n = _make_normalizer(client)
+        long_input = "очень длинная фраза описывающая ситуацию пациента"  # >20 chars
+
+        result = await n.normalize_short(long_input, source_lang="ru")
+
+        assert result.llm_failed is True
+        assert result.normalized_by_llm is False
+        # Fallback: original[:20].rstrip() applied to BOTH languages.
+        assert result.reason_ru == long_input[:20].rstrip()
+        assert result.reason_uz == long_input[:20].rstrip()
+        assert len(result.reason_ru) <= 20
+
+    async def test_empty_input_returns_empty_no_llm_call(self) -> None:
+        client = MagicMock()
+        client.aio.models.generate_content = AsyncMock(
+            return_value=_make_response("x", "x"),
+        )
+        n = _make_normalizer(client)
+
+        result = await n.normalize_short("   ", source_lang="ru")
+
+        assert result.reason_ru == ""
+        assert result.reason_uz == ""
+        assert result.llm_failed is False
+        assert result.normalized_by_llm is False
+        client.aio.models.generate_content.assert_not_awaited()

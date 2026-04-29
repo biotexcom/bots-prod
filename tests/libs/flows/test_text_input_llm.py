@@ -182,3 +182,33 @@ async def test_build_save_context_custom_entity_id_key(dp: Dispatcher) -> None:
     )
     ctx = await build_save_context(cb, state, entity_id_key="girl_id")
     assert ctx.entity_id == 99
+
+
+# --- Phase S11: llm_method strategy + manual-edit clamp -------------------
+
+
+def test_config_default_llm_method_is_bilingual(
+    flow_states: type[FlowStates],
+    callbacks: FlowTextCallbacks,
+) -> None:
+    cfg = _build_config(flow_states, callbacks)
+    assert cfg.llm_method == "bilingual"
+
+
+def test_config_accepts_llm_method_short(
+    flow_states: type[FlowStates],
+    callbacks: FlowTextCallbacks,
+) -> None:
+    cfg = TextInputLLMConfig(
+        states=flow_states,
+        entry_filter=_EntryFilter(),
+        prompt_text=callbacks.prompt_text,
+        confirm_text=callbacks.confirm_text,
+        manual_prompt_text=callbacks.manual_prompt_text,
+        llm_failed_text=callbacks.llm_failed_text,
+        btn_save_label="",
+        btn_edit_label="",
+        btn_cancel_label="",
+        llm_method="short",
+    )
+    assert cfg.llm_method == "short"

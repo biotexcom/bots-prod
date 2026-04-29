@@ -20,7 +20,7 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Any, Literal
+from typing import Any, Final, Literal
 
 import structlog
 from aiogram import F, Router
@@ -44,6 +44,10 @@ from potential.models.llm import NormalizedResult
 from potential.services.protocols import LLMNormalizer
 
 logger = structlog.get_logger(__name__)
+
+# Phase S11 PM-S11-2: matches `_SHORT_MAX` in `potential.services.llm_normalizer`.
+# Kept duplicated here to avoid `libs/` → `potential/` cross-layer import.
+_MANUAL_SHORT_MAX: Final[int] = 20
 
 
 def _extract_contact_id(callback_data: CallbackData | None) -> int | None:
@@ -358,6 +362,12 @@ def create_text_input_llm_router(config: TextInputLLMConfig) -> Router:
             )
         lang = _lang_var.get()
         text_raw = msg.text or ""
+        # Phase S11 PM-S11-2: when the flow is configured for the ≤20-char
+        # short summary (Track C ENTRY), apply the same clamp on the manual
+        # path that the LLM path enforces — otherwise a trainee who clicks
+        # "Edit" can persist any-length text and break list rendering width.
+        if config.llm_method == "short":
+            text_raw = text_raw[:_MANUAL_SHORT_MAX].rstrip()
         await state.update_data(
             normalized_ru=text_raw,
             normalized_uz=text_raw,

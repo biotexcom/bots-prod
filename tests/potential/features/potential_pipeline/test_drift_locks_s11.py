@@ -93,26 +93,69 @@ def test_pm_s11_9_no_bare_filtercategory_construction_in_handlers() -> None:
 
 
 def test_pm_s11_1_all_track_state_kinds_have_list_handling() -> None:
-    """Every TrackStateKind must produce a non-crashing list render via
-    format_candidate_state_lines (the dispatch happens by priority_group +
-    track kind). EMPTY → caller-handled (NEW group); CLOSED_* → IDLE group;
-    active states → corresponding active group."""
-    # Smoke: walk the enum and assert every value is one of:
-    #   EMPTY (handled by NEW path) or CLOSED_* (IDLE path) or active.
-    handled_via_dispatch = {
-        TrackStateKind.EMPTY,
-        TrackStateKind.WAITING_PERIOD,
-        TrackStateKind.COKE_ACTIVE,
-        TrackStateKind.ANALYSIS_ACTIVE,
-        TrackStateKind.TREATMENT_ACTIVE,
-        TrackStateKind.OTHER_ACTIVE,
-        TrackStateKind.CLOSED_SUCCESS,
-        TrackStateKind.CLOSED_NEGATIVE,
-    }
-    missing = set(TrackStateKind) - handled_via_dispatch
-    assert not missing, (
-        f"new TrackStateKind member without list-line dispatch: {missing}"
+    """Every TrackStateKind, when used as a Track-A row, must drive
+    `format_candidate_state_lines` to non-empty bilingual output for both
+    languages. Walks the enum at runtime — adding a new member without
+    extending the dispatch will produce empty/falsy output and fail here.
+    """
+    from datetime import date, datetime, timedelta
+
+    from potential.features.potential_pipeline.render.formatting import (
+        format_candidate_state_lines,
     )
+    from potential.models.enums import CardMode
+    from potential.models.list_page import CandidateRow
+    from potential.models.track_state import (
+        AnalysisTrackState,
+        OtherTrackState,
+        PeriodTrackState,
+    )
+    from potential.services.track_state.priority import (
+        compute_priority_group,
+    )
+    from potential.services.track_state.sort_key import compute_sort_key
+
+    today = date(2026, 4, 27)
+    for kind in TrackStateKind:
+        # Use a Period row for every kind (most have meaningful Period
+        # fields). For the non-Period-only kinds we still get _some_
+        # bilingual output via the IDLE/NEW fallbacks.
+        track_a = PeriodTrackState(
+            kind=kind,
+            expected=today + timedelta(days=3)
+            if "WAITING" in kind.value.upper()
+            else None,
+            coke_day=10 if "COKE" in kind.value.upper() else 0,
+            closed_at=today - timedelta(days=5)
+            if "CLOSED" in kind.value.upper()
+            else None,
+        )
+        base = CandidateRow(
+            id=1,
+            name="X",
+            pipeline_added_at=datetime(2026, 4, 1),
+            track_a=track_a,
+            track_b=AnalysisTrackState(),
+            track_c=OtherTrackState(),
+            final=None,
+            card_mode=CardMode.NORMAL,
+            priority_group=PriorityGroup.NEW,
+            sort_key=(0, 0, 0.0, 0),
+        )
+        # Mirror _build_candidate_row precompute order.
+        import copy as _copy
+
+        with_group = _copy.replace(
+            base, priority_group=compute_priority_group(base, today)
+        )
+        row = _copy.replace(with_group, sort_key=compute_sort_key(with_group, today))
+        for lang in ("ru", "uz"):
+            _lang_var.set(lang)
+            lines = format_candidate_state_lines(row, today=today)
+            assert lines and all(lines), (
+                f"format_candidate_state_lines returned falsy for "
+                f"kind={kind.value} lang={lang}: {lines!r}"
+            )
 
 
 # ---------- PM-S11-19: Track C ENTRY flow uses llm_method='short' ----------
@@ -120,13 +163,35 @@ def test_pm_s11_1_all_track_state_kinds_have_list_handling() -> None:
 
 def test_pm_s11_19_track_c_entry_uses_short_normalizer() -> None:
     """The ENTRY flow for [💭 Другое] MUST set llm_method='short' so list
-    summaries are ≤20 chars."""
+    summaries are ≤20 chars. Source-grep tolerates either quote style."""
     repo_root = Path(__file__).resolve().parents[4]
     src = (
         repo_root
         / "potential/features/potential_pipeline/handlers/track_c/other_text_flow.py"
     )
     text = src.read_text(encoding="utf-8")
-    assert 'llm_method="short"' in text, (
+    pattern = re.compile(r"""llm_method\s*=\s*["']short["']""")
+    assert pattern.search(text), (
         'Track C ENTRY flow missing `llm_method="short"` in TextInputLLMConfig'
     )
+
+
+# ---------- Bilingual popups (architecture §0 — UZ ≠ RU) ------------------
+
+
+def test_pm_s11_dead_end_popups_have_uz_translations() -> None:
+    """Every dead-end popup must return distinct text for ru vs uz —
+    otherwise an Uzbek-language trainee sees Russian and the bilingual
+    contract per architecture §0 is silently violated."""
+    popups = (
+        ListTemplates.popup_already_first_page,
+        ListTemplates.popup_already_last_page,
+        ListTemplates.popup_no_next_page,
+        ListTemplates.popup_no_prev_page,
+    )
+    for fn in popups:
+        _lang_var.set("ru")
+        ru = fn()
+        _lang_var.set("uz")
+        uz = fn()
+        assert ru != uz, f"{fn.__name__}: RU and UZ popup texts must differ"

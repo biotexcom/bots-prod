@@ -38,8 +38,10 @@ def build_idle_line(row: CandidateRow, today: date) -> str:
     # "Days idle" approximated by gap between today and the most-recent close.
     last_close: date | None = None
     for state in (row.track_a, row.track_b, row.track_c):
-        if state.kind in _CLOSED and state.closed_at is not None and (
-            last_close is None or state.closed_at > last_close
+        if (
+            state.kind in _CLOSED
+            and state.closed_at is not None
+            and (last_close is None or state.closed_at > last_close)
         ):
             last_close = state.closed_at
     if last_close is None:
