@@ -34,9 +34,7 @@ def settings_obj() -> Settings:
 @pytest.fixture
 def session_mock() -> AsyncMock:
     s = AsyncMock(spec=RedisTraineeSession)
-    s.get_active_tab_and_current_contact = AsyncMock(
-        return_value=("obzvon", 42)
-    )
+    s.get_active_tab_and_current_contact = AsyncMock(return_value=("obzvon", 42))
     return s
 
 

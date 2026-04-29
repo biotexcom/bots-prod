@@ -43,9 +43,7 @@ async def handle_on_contact(
         return
 
     await trainee_session.save_current_contact_id(telegram_id, contact_id)
-    fire_and_forget_render(
-        bot, telegram_id, data, webapp_url=settings.call.webapp_url
-    )
+    fire_and_forget_render(bot, telegram_id, data, webapp_url=settings.call.webapp_url)
 
 
 def create_card_router() -> Router:

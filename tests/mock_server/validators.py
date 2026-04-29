@@ -43,9 +43,7 @@ _ALLOWED_TAGS: Final[frozenset[str]] = frozenset(
         "blockquote",
     }
 )
-_KNOWN_ENTITIES: Final[frozenset[str]] = frozenset(
-    {"lt", "gt", "amp", "quot"}
-)
+_KNOWN_ENTITIES: Final[frozenset[str]] = frozenset({"lt", "gt", "amp", "quot"})
 _NUMERIC_CHARREF = re.compile(r"^x?[0-9a-fA-F]+$")
 
 

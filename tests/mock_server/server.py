@@ -237,22 +237,26 @@ class FakeTelegramServer:
         if method in text_methods:
             if (err := validate_text_length(data.get("text"))) is not None:
                 return make_error_response(err.description, error_code=err.error_code)
-            if data.get("parse_mode") == "HTML" and (
-                err := validate_html_parse_mode(data.get("text"))
-            ) is not None:
+            if (
+                data.get("parse_mode") == "HTML"
+                and (err := validate_html_parse_mode(data.get("text"))) is not None
+            ):
                 return make_error_response(err.description, error_code=err.error_code)
 
         if method in caption_methods:
             if (err := validate_caption_length(data.get("caption"))) is not None:
                 return make_error_response(err.description, error_code=err.error_code)
-            if data.get("parse_mode") == "HTML" and (
-                err := validate_html_parse_mode(data.get("caption"))
-            ) is not None:
+            if (
+                data.get("parse_mode") == "HTML"
+                and (err := validate_html_parse_mode(data.get("caption"))) is not None
+            ):
                 return make_error_response(err.description, error_code=err.error_code)
 
-        if method in markup_methods and (
-            err := validate_callback_data_size(data.get("reply_markup"))
-        ) is not None:
+        if (
+            method in markup_methods
+            and (err := validate_callback_data_size(data.get("reply_markup")))
+            is not None
+        ):
             return make_error_response(err.description, error_code=err.error_code)
 
         return None

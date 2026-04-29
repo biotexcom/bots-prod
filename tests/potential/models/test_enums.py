@@ -82,7 +82,10 @@ def test_card_mode_has_all_five_modes() -> None:
 
 
 def test_filter_category_has_five_s11_categories() -> None:
-    """Phase S11: enum trimmed 10 → 5 (today_inbox / period / analyses / idle / finals)."""
+    """Phase S11: enum trimmed 10 → 5.
+
+    Members: today_inbox / period / analyses / idle / finals.
+    """
     assert {c.value for c in FilterCategory} == {
         "today_inbox",
         "period",

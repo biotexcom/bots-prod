@@ -21,7 +21,7 @@ from aiogram import Bot
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from libs.common.time import business_today
-from libs.telegram.colored_button import styled_button
+from libs.telegram.colored_button import ButtonStyle, styled_button
 from libs.telegram.edit_message import edit_message
 from potential.common.constants import PAGE_SIZE
 from potential.features.potential_pipeline.callbacks import (
@@ -70,7 +70,9 @@ def build_list_text(data: ListPageData, *, today: date | None = None) -> str:
 
     if data.filter is not None:
         label = FilterMenuTemplates.category_label_for_header(data.filter.value)
-        unfiltered = data.total_unfiltered if data.total_unfiltered is not None else data.total
+        unfiltered = (
+            data.total_unfiltered if data.total_unfiltered is not None else data.total
+        )
         header = ListTemplates.header_with_filter(
             header_date=header_date_phrase(today),
             filter_label=label,
@@ -78,7 +80,9 @@ def build_list_text(data: ListPageData, *, today: date | None = None) -> str:
             total_unfiltered=unfiltered,
         )
     else:
-        unfiltered = data.total_unfiltered if data.total_unfiltered is not None else data.total
+        unfiltered = (
+            data.total_unfiltered if data.total_unfiltered is not None else data.total
+        )
         header = ListTemplates.header_today(
             header_date=header_date_phrase(today),
             total=unfiltered,
@@ -187,6 +191,8 @@ def build_list_keyboard(data: ListPageData) -> InlineKeyboardMarkup:
         )
 
     # Filter + refresh row.
+    filter_label: str
+    filter_style: ButtonStyle
     if data.filter is None:
         filter_label = ListTemplates.btn_filter()
         filter_style = "primary"

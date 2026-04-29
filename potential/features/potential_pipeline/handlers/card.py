@@ -28,7 +28,6 @@ from potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
 )
 from potential.models.enums import CardMode, TrackStateKind
-from potential.services.track_state.filter_migration import parse_filter_or_default
 from potential.models.track_state import (
     AnalysisTrackState,
     OtherTrackState,
@@ -41,6 +40,7 @@ from potential.services.protocols import (
     ListPageFetcher,
 )
 from potential.services.safe_fetch import safe_fetch_card
+from potential.services.track_state.filter_migration import parse_filter_or_default
 
 logger = structlog.get_logger(__name__)
 

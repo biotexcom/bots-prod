@@ -280,7 +280,8 @@ async def test_render_main_network_error_does_not_flip_anchor_or_persist_tab(
     session_mock.get_active_tab = AsyncMock(return_value="obzvon")
     session_mock.get_anchor_msg_id = AsyncMock(return_value=1001)
     bot_mock.edit_message_text.side_effect = TelegramNetworkError(
-        method=MagicMock(), message="timeout",
+        method=MagicMock(),
+        message="timeout",
     )
     svc = MainMessageService(session_mock, bot_mock)
 

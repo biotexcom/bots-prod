@@ -17,9 +17,7 @@ from tests.mock_server import MockBot
 async def test_send_message_with_unclosed_html_tag_returns_400() -> None:
     async with MockBot() as mock:
         with pytest.raises(TelegramBadRequest, match="can't parse entities"):
-            await mock.bot.send_message(
-                chat_id=1, text="<b>oops", parse_mode="HTML"
-            )
+            await mock.bot.send_message(chat_id=1, text="<b>oops", parse_mode="HTML")
 
 
 @pytest.mark.asyncio

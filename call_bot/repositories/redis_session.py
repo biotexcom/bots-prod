@@ -178,9 +178,7 @@ class RedisTraineeSession:
         await self._redis.unlink(self._cleanup_key(telegram_id))
         logger.debug("cleanup_msg_ids_cleared", telegram_id=telegram_id)
 
-    async def save_last_start_msg_id(
-        self, telegram_id: int, msg_id: int
-    ) -> None:
+    async def save_last_start_msg_id(self, telegram_id: int, msg_id: int) -> None:
         """Track the trainee's most recent /start message id so the NEXT /start
         can delete it from the chat (single field — overwrite, no accumulation)."""
         await self._redis.hset(  # type: ignore[misc]

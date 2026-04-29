@@ -97,9 +97,7 @@ def assert_inline_keyboard_grid(
     grid = rm.get("inline_keyboard") or []
     assert len(grid) >= rows, f"expected at least {rows} rows, got {len(grid)}"
     for i, row in enumerate(grid[:rows]):
-        assert len(row) == cols, (
-            f"row {i}: expected {cols} cols, got {len(row)} cols"
-        )
+        assert len(row) == cols, f"row {i}: expected {cols} cols, got {len(row)} cols"
 
 
 def assert_no_button_styles_red_unless_zero(
@@ -144,9 +142,7 @@ def assert_message_html_bold(message_payload: dict[str, Any], text: str) -> None
         f"<b>{text}</b> not found in message body: {body[:200]!r}"
     )
     parse_mode = message_payload.get("parse_mode")
-    assert parse_mode == "HTML", (
-        f"expected parse_mode='HTML', got {parse_mode!r}"
-    )
+    assert parse_mode == "HTML", f"expected parse_mode='HTML', got {parse_mode!r}"
 
 
 # =============================================================================
@@ -160,9 +156,7 @@ def last_edit_message(mock_bot: Any) -> dict[str, Any] | None:
     return edits[-1].data if edits else None
 
 
-def assert_last_edit_parse_mode(
-    mock_bot: Any, expected: str = "HTML"
-) -> None:
+def assert_last_edit_parse_mode(mock_bot: Any, expected: str = "HTML") -> None:
     last = last_edit_message(mock_bot)
     assert last is not None, "no editMessageText calls were made"
     actual = last.get("parse_mode")

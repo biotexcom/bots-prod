@@ -684,9 +684,7 @@ class MockTelegramBot:
 
         last = self.get_last_bot_message()
         assert last is not None, "no bot messages in chat"
-        _h.assert_inline_button_styles(
-            {"reply_markup": last.reply_markup}, mapping
-        )
+        _h.assert_inline_button_styles({"reply_markup": last.reply_markup}, mapping)
 
     def assert_inline_keyboard_grid(self, *, rows: int, cols: int) -> None:
         from tests.mock_server import helpers as _h

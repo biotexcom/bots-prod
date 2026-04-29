@@ -135,7 +135,8 @@ async def test_e2e_filter_menu_open(  # type: ignore[no-untyped-def]
     rows = rm.get("inline_keyboard") or []
     btn_count = sum(len(r) for r in rows)
     assert btn_count == 7, (
-        f"expected 7 buttons (5 category + reset + back) in S11 filter menu, got {btn_count}"
+        "expected 7 buttons (5 category + reset + back) in S11 filter menu, "
+        f"got {btn_count}"
     )
 
 

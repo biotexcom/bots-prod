@@ -55,10 +55,10 @@ from tests.mock_server import MockTelegramBot
 # Filtering happens by class name to avoid heavy imports just for `is`-checks.
 _OVERRIDDEN_PROVIDER_CLASSES = frozenset(
     {
-        "InfraProvider",         # Settings, Pool, Bot, Redis
-        "StorageProvider",       # RedisStorage / BaseStorage
-        "UnitalkProvider",       # httpx.AsyncClient, UnitalkService
-        "LLMNormalizerProvider", # LLMNormalizer / GeminiLLMNormalizer
+        "InfraProvider",  # Settings, Pool, Bot, Redis
+        "StorageProvider",  # RedisStorage / BaseStorage
+        "UnitalkProvider",  # httpx.AsyncClient, UnitalkService
+        "LLMNormalizerProvider",  # LLMNormalizer / GeminiLLMNormalizer
     }
 )
 
@@ -66,8 +66,7 @@ _OVERRIDDEN_PROVIDER_CLASSES = frozenset(
 def _filter_providers(providers: list[Provider]) -> list[Provider]:
     """Drop providers we override in the test container."""
     return [
-        p for p in providers
-        if type(p).__name__ not in _OVERRIDDEN_PROVIDER_CLASSES
+        p for p in providers if type(p).__name__ not in _OVERRIDDEN_PROVIDER_CLASSES
     ]
 
 
@@ -239,6 +238,7 @@ async def seeded_contacts_factory(  # type: ignore[no-untyped-def]
     test_pool: asyncpg.Pool,
 ):
     """Factory: `await seeded_contacts_factory(count=N, **overrides)`."""
+
     async def _make(count: int = 1, **overrides: Any) -> list[Any]:
         return [
             await create_test_contact_pg(test_pool, **overrides) for _ in range(count)

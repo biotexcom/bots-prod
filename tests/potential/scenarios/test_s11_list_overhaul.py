@@ -16,36 +16,35 @@ async def _seed_potential_contact(
     pool: asyncpg.Pool, *, telegram_id: int, name: str
 ) -> int:
     """Insert one contact + ADDED_TO_PIPELINE event. Returns contact_id."""
-    async with pool.acquire() as conn:
-        async with conn.transaction():
-            cid = await conn.fetchval(
-                """
+    async with pool.acquire() as conn, conn.transaction():
+        cid = await conn.fetchval(
+            """
                 INSERT INTO call_bot.contacts (
                     name, status, assigned_to, pipeline_added_at
                 )
                 VALUES ($1, 'hot', $2, now())
                 RETURNING id
                 """,
-                name,
-                telegram_id,
-            )
-            await conn.execute(
-                """
+            name,
+            telegram_id,
+        )
+        await conn.execute(
+            """
                 INSERT INTO call_bot.candidate_events (
                     contact_id, event_type, payload, created_by
                 )
                 VALUES ($1, 'added_to_pipeline', '{}'::jsonb, $2)
                 """,
-                cid,
-                telegram_id,
-            )
+            cid,
+            telegram_id,
+        )
     return cid
 
 
 async def test_e2e_default_filter_today_inbox_on_first_render(  # type: ignore[no-untyped-def]
     e2e_bot, seeded_trainee, test_pool: asyncpg.Pool
 ) -> None:
-    """Spec §3.2 — first list render with no persisted filter defaults to TODAY_INBOX."""
+    """Spec §3.2 — first render defaults to TODAY_INBOX (no persisted filter)."""
     del seeded_trainee
     await _seed_potential_contact(test_pool, telegram_id=70_007, name="Анна")
 
@@ -57,7 +56,12 @@ async def test_e2e_default_filter_today_inbox_on_first_render(  # type: ignore[n
     last = e2e_bot.get_last_bot_message()
     assert last is not None
     text = last.text or ""
-    assert "На сегодня" in text or "Bugunga" in text or "🆕" in text or "1 в работе" in text
+    assert (
+        "На сегодня" in text
+        or "Bugunga" in text
+        or "🆕" in text
+        or "1 в работе" in text
+    )
 
 
 async def test_e2e_refresh_button_re_renders_list(  # type: ignore[no-untyped-def]

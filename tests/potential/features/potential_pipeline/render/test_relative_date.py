@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import pytest
-from hypothesis import given, strategies as st
+from hypothesis import given
+from hypothesis import strategies as st
 
 from libs.i18n import _lang_var
 from potential.features.potential_pipeline.render.relative_date import (
@@ -55,7 +56,9 @@ def test_days_word_ru_grammar() -> None:
 
 
 @given(offset=st.integers(min_value=-365, max_value=365))
-def test_relative_date_phrase_property_non_empty_and_includes_count(offset: int) -> None:
+def test_relative_date_phrase_property_non_empty_and_includes_count(
+    offset: int,
+) -> None:
     """Any int days_offset → non-empty bilingual string. For |offset| > 1
     the absolute count appears in the phrase (off-by-one guard)."""
     out = relative_date_phrase(offset)

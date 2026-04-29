@@ -240,5 +240,3 @@ class TestProdConfigValidation:
         monkeypatch.delenv("TELEGRAM_WEBHOOK_SECRET", raising=False)
         with pytest.raises(ValidationError, match="telegram_webhook_secret"):
             Settings(_env_file=None)  # type: ignore[call-arg]
-
-

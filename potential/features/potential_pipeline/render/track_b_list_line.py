@@ -34,7 +34,10 @@ def build_track_b_list_line(state: AnalysisTrackState, today: date) -> str:
                 uz=f"🧪 {n} {days_word(n)} oldin kelmagan",
             )
 
-    if state.kind == TrackStateKind.TREATMENT_ACTIVE and state.treatment_end_date is not None:
+    if (
+        state.kind == TrackStateKind.TREATMENT_ACTIVE
+        and state.treatment_end_date is not None
+    ):
         offset = (state.treatment_end_date - today).days
         if offset >= 0:
             n = offset

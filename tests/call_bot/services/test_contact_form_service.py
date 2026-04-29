@@ -324,7 +324,9 @@ class TestCreateContact:
             phone_reader=AsyncMock(),
             phone_writer=AsyncMock(),
         )
-        with pytest.raises(RuntimeError, match="ContactCreator dependency not provided"):
+        with pytest.raises(
+            RuntimeError, match="ContactCreator dependency not provided"
+        ):
             await service.create_contact(
                 telegram_id=111222,
                 name="Мария",

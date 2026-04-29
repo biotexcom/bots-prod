@@ -41,4 +41,3 @@ class TestManagerProvider:
         pool = AsyncMock(spec=asyncpg.Pool)
         result = provider.manager_repo(pool)
         assert isinstance(result, ManagerListReader)
-

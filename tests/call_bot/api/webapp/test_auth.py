@@ -24,9 +24,7 @@ def _make_init_data(bot_token: str, user: dict | None = None, **extra: str) -> s
         **extra,
     }
     data_check_string = "\n".join(f"{k}={v}" for k, v in sorted(params.items()))
-    secret_key = hmac.new(
-        b"WebAppData", bot_token.encode(), hashlib.sha256
-    ).digest()
+    secret_key = hmac.new(b"WebAppData", bot_token.encode(), hashlib.sha256).digest()
     hash_value = hmac.new(
         secret_key, data_check_string.encode(), hashlib.sha256
     ).hexdigest()

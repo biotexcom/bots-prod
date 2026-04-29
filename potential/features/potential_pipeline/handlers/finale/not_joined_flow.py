@@ -141,9 +141,7 @@ def create_finale_not_joined_router() -> Router:
         # the SAVE click doesn't double-write the event. Single-append below
         # has no transactional rollback to worry about.
         await state.clear()
-        narrowed_lang: Literal["ru", "uz"] = (
-            "uz" if ctx.original_lang == "uz" else "ru"
-        )
+        narrowed_lang: Literal["ru", "uz"] = "uz" if ctx.original_lang == "uz" else "ru"
         try:
             await service.mark_not_joined_program(
                 contact_id=ctx.entity_id,

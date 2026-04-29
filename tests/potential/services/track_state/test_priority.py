@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from datetime import date, datetime, timedelta
 
-from hypothesis import given, strategies as st
+from hypothesis import given
+from hypothesis import strategies as st
 
 from potential.models.enums import CardMode, PriorityGroup, TrackStateKind
 from potential.models.list_page import CandidateRow
@@ -61,8 +62,12 @@ def test_all_empty_is_new() -> None:
 
 def test_all_closed_is_idle() -> None:
     row = _row(
-        track_a=PeriodTrackState(kind=TrackStateKind.CLOSED_SUCCESS, closed_at=TODAY - timedelta(days=10)),
-        track_b=AnalysisTrackState(kind=TrackStateKind.CLOSED_NEGATIVE, closed_at=TODAY - timedelta(days=5)),
+        track_a=PeriodTrackState(
+            kind=TrackStateKind.CLOSED_SUCCESS, closed_at=TODAY - timedelta(days=10)
+        ),
+        track_b=AnalysisTrackState(
+            kind=TrackStateKind.CLOSED_NEGATIVE, closed_at=TODAY - timedelta(days=5)
+        ),
     )
     assert compute_priority_group(row, TODAY) == PriorityGroup.IDLE
 
@@ -111,7 +116,9 @@ def test_treatment_active_groups_to_treatment() -> None:
 
 def test_other_active_groups_to_other() -> None:
     row = _row(
-        track_c=OtherTrackState(kind=TrackStateKind.OTHER_ACTIVE, end_date=TODAY + timedelta(days=10)),
+        track_c=OtherTrackState(
+            kind=TrackStateKind.OTHER_ACTIVE, end_date=TODAY + timedelta(days=10)
+        ),
         mode=CardMode.OTHER_ACTIVE,
     )
     assert compute_priority_group(row, TODAY) == PriorityGroup.OTHER
@@ -168,7 +175,9 @@ def test_tie_breaker_period_wins_over_analyses_at_same_offset() -> None:
     offset_a=st.integers(min_value=-30, max_value=30),
     offset_b=st.integers(min_value=-30, max_value=30),
 )
-def test_pick_hottest_property_smallest_offset_wins(offset_a: int, offset_b: int) -> None:
+def test_pick_hottest_property_smallest_offset_wins(
+    offset_a: int, offset_b: int
+) -> None:
     """Hottest = smallest days_to_event_zero. Tie-break: A > B (PM-S11-13)."""
     row = _row(
         track_a=PeriodTrackState(

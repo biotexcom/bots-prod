@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import pytest
-from hypothesis import given, strategies as st
+from hypothesis import given
+from hypothesis import strategies as st
 
 from libs.i18n import _lang_var
 from potential.features.potential_pipeline.render.name_format import shorten_name
@@ -43,9 +44,17 @@ def test_shorten_name_empty_returns_fallback_uz() -> None:
 
 
 @given(
-    first=st.text(alphabet=st.characters(whitelist_categories=("Lu", "Ll")), min_size=1, max_size=20),
+    first=st.text(
+        alphabet=st.characters(whitelist_categories=("Lu", "Ll")),
+        min_size=1,
+        max_size=20,
+    ),
     rest=st.lists(
-        st.text(alphabet=st.characters(whitelist_categories=("Lu", "Ll")), min_size=1, max_size=20),
+        st.text(
+            alphabet=st.characters(whitelist_categories=("Lu", "Ll")),
+            min_size=1,
+            max_size=20,
+        ),
         min_size=0,
         max_size=4,
     ),

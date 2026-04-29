@@ -52,7 +52,9 @@ class TestGetCardData:
         phone_reader.get_by_contact_id.return_value = phones
 
         service = TraineeCardService(
-            session=session, call_state=call_state, reader=reader,
+            session=session,
+            call_state=call_state,
+            reader=reader,
             phone_reader=phone_reader,
         )
         result = await service.get_card_data(telegram_id=100, contact_id=42)
@@ -74,7 +76,9 @@ class TestGetCardData:
         phone_reader.get_by_contact_id.return_value = []
 
         service = TraineeCardService(
-            session=session, call_state=call_state, reader=reader,
+            session=session,
+            call_state=call_state,
+            reader=reader,
             phone_reader=phone_reader,
         )
         await service.get_card_data(telegram_id=200, contact_id=55)
@@ -95,7 +99,9 @@ class TestGetCardData:
         phone_reader.get_by_contact_id.return_value = []
 
         service = TraineeCardService(
-            session=session, call_state=call_state, reader=reader,
+            session=session,
+            call_state=call_state,
+            reader=reader,
             phone_reader=phone_reader,
         )
         result = await service.get_card_data(telegram_id=100, contact_id=42)
@@ -118,7 +124,9 @@ class TestGetCardData:
         phone_reader.get_by_contact_id.return_value = phones
 
         service = TraineeCardService(
-            session=session, call_state=call_state, reader=reader,
+            session=session,
+            call_state=call_state,
+            reader=reader,
             phone_reader=phone_reader,
         )
         result = await service.get_card_data(telegram_id=100, contact_id=42)

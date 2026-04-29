@@ -13,12 +13,34 @@ from libs.i18n import _lang_var, _t
 _DOW_RU: Final[tuple[str, ...]] = ("пн", "вт", "ср", "чт", "пт", "сб", "вс")
 _DOW_UZ: Final[tuple[str, ...]] = ("dush", "sesh", "chor", "pay", "juma", "shan", "yak")
 _MONTH_RU: Final[tuple[str, ...]] = (
-    "", "января", "февраля", "марта", "апреля", "мая", "июня",
-    "июля", "августа", "сентября", "октября", "ноября", "декабря",
+    "",
+    "января",
+    "февраля",
+    "марта",
+    "апреля",
+    "мая",
+    "июня",
+    "июля",
+    "августа",
+    "сентября",
+    "октября",
+    "ноября",
+    "декабря",
 )
 _MONTH_UZ: Final[tuple[str, ...]] = (
-    "", "yanvar", "fevral", "mart", "aprel", "may", "iyun",
-    "iyul", "avgust", "sentyabr", "oktyabr", "noyabr", "dekabr",
+    "",
+    "yanvar",
+    "fevral",
+    "mart",
+    "aprel",
+    "may",
+    "iyun",
+    "iyul",
+    "avgust",
+    "sentyabr",
+    "oktyabr",
+    "noyabr",
+    "dekabr",
 )
 
 

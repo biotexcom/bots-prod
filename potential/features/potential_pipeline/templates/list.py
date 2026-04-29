@@ -206,6 +206,10 @@ EmptyListTemplates = ListTemplates
 
 
 # Pluralization helpers used by header_today / similar — exposed for tests.
-def _plural_for(n: int, ru_one: str, ru_few: str, ru_many: str, uz_one: str, uz_other: str) -> str:
+def _plural_for(
+    n: int, ru_one: str, ru_few: str, ru_many: str, uz_one: str, uz_other: str
+) -> str:
     """Tiny helper if a caller needs plural-aware text outside the template."""
-    return _t(ru=_plural_ru(n, ru_one, ru_few, ru_many), uz=_plural_uz(n, uz_one, uz_other))
+    return _t(
+        ru=_plural_ru(n, ru_one, ru_few, ru_many), uz=_plural_uz(n, uz_one, uz_other)
+    )

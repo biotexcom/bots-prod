@@ -55,7 +55,5 @@ def handle_get_my_short_description(
 ) -> dict[str, Any]:
     return {
         "ok": True,
-        "result": {
-            "short_description": profile.short_description.get(_lang(data), "")
-        },
+        "result": {"short_description": profile.short_description.get(_lang(data), "")},
     }

@@ -39,9 +39,9 @@ from potential.features.potential_pipeline.render.list_view import (
     build_list_keyboard,
     build_list_text,
 )
-from potential.services.track_state.filter_migration import parse_filter_or_default
 from potential.repositories.redis_potential_session import RedisPotentialSession
 from potential.services.protocols import ListPageFetcher
+from potential.services.track_state.filter_migration import parse_filter_or_default
 
 if TYPE_CHECKING:
     from call_bot.models.card_data import CardData
@@ -187,19 +187,23 @@ class TabRenderCoordinator:
         self,
         telegram_id: int,
     ) -> tuple[str, InlineKeyboardMarkup]:
+        from potential.models.enums import FilterCategory
+
         ui = await self._pot_session.get_ui_state(telegram_id)
         page = max(ui["page"], 1)
         filter_key = ui["filter"]
         # Phase S11 (spec §3.2): default to TODAY_INBOX on first render
         # (no persisted filter yet). Existing filter values pass through
         # parse_filter_or_default for migration.
+        active: FilterCategory | None
         if filter_key is None:
-            from potential.models.enums import FilterCategory
-
             active = FilterCategory.TODAY_INBOX
             filter_key = active.value
         else:
             active = parse_filter_or_default(filter_key)
+            if active is None:
+                active = FilterCategory.TODAY_INBOX
+                filter_key = active.value
         page_data = await self._list_fetcher.fetch_page(
             telegram_id,
             filter_=active,

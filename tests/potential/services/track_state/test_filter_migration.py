@@ -30,7 +30,9 @@ from potential.services.track_state.filter_migration import parse_filter_or_defa
         ("garbage_xxx", None),
     ],
 )
-def test_parse_filter_or_default(raw: str | None, expected: FilterCategory | None) -> None:
+def test_parse_filter_or_default(
+    raw: str | None, expected: FilterCategory | None
+) -> None:
     assert parse_filter_or_default(raw) == expected
 
 

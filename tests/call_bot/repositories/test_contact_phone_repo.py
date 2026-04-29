@@ -36,22 +36,29 @@ class TestProtocols:
     def test_implements_checker(self, phone_repo: ContactPhoneRepository) -> None:
         assert isinstance(phone_repo, ContactPhoneChecker)
 
+
 class TestGetByContactId:
     async def test_returns_empty(
-        self, phone_repo: ContactPhoneRepository, test_pool: asyncpg.Pool,
+        self,
+        phone_repo: ContactPhoneRepository,
+        test_pool: asyncpg.Pool,
     ) -> None:
         contact = await create_test_contact_pg(test_pool)
         result = await phone_repo.get_by_contact_id(contact.id)
         assert result == []
 
     async def test_returns_phones(
-        self, phone_repo: ContactPhoneRepository, test_pool: asyncpg.Pool,
+        self,
+        phone_repo: ContactPhoneRepository,
+        test_pool: asyncpg.Pool,
     ) -> None:
         contact = await create_test_contact_pg(test_pool)
         await test_pool.execute(
             """INSERT INTO call_bot.contact_phones (contact_id, phone, is_primary)
                VALUES ($1, $2, true), ($1, $3, false)""",
-            contact.id, "+998900001111", "+998900002222",
+            contact.id,
+            "+998900001111",
+            "+998900002222",
         )
         result = await phone_repo.get_by_contact_id(contact.id)
         assert len(result) == 2
@@ -61,7 +68,9 @@ class TestGetByContactId:
 
 class TestReplacePhones:
     async def test_replaces_and_returns(
-        self, phone_repo: ContactPhoneRepository, test_pool: asyncpg.Pool,
+        self,
+        phone_repo: ContactPhoneRepository,
+        test_pool: asyncpg.Pool,
     ) -> None:
         contact = await create_test_contact_pg(test_pool)
         phones = [
@@ -75,12 +84,15 @@ class TestReplacePhones:
 
 class TestGetExistingPhones:
     async def test_finds_existing(
-        self, phone_repo: ContactPhoneRepository, test_pool: asyncpg.Pool,
+        self,
+        phone_repo: ContactPhoneRepository,
+        test_pool: asyncpg.Pool,
     ) -> None:
         contact = await create_test_contact_pg(test_pool)
         await test_pool.execute(
             "INSERT INTO call_bot.contact_phones (contact_id, phone) VALUES ($1, $2)",
-            contact.id, "+998900001111",
+            contact.id,
+            "+998900001111",
         )
         result = await phone_repo.get_existing_phones(
             ["+998900001111", "+998900009999"],
@@ -89,5 +101,3 @@ class TestGetExistingPhones:
 
     async def test_empty_input(self, phone_repo: ContactPhoneRepository) -> None:
         assert await phone_repo.get_existing_phones([]) == set()
-
-

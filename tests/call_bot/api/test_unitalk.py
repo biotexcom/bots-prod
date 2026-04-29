@@ -726,9 +726,7 @@ class TestCallAnswerProcessing:
                 json=CALL_ANSWER_PAYLOAD,
                 headers={"X-Webhook-Secret": SECRET},
             )
-            rd.render_if_active.assert_awaited_once_with(
-                111222, 42, with_timeout=10
-            )
+            rd.render_if_active.assert_awaited_once_with(111222, 42, with_timeout=10)
 
     def test_ignores_missing_meta(self) -> None:
         cs = AsyncMock(spec=RedisCallState)

@@ -89,9 +89,7 @@ def test_assert_inline_button_styles_passes_when_all_match() -> None:
         _btn("B", style="danger"),
         _btn("C", style="primary"),
     )
-    assert_inline_button_styles(
-        msg, {"A": "success", "B": "danger", "C": "primary"}
-    )
+    assert_inline_button_styles(msg, {"A": "success", "B": "danger", "C": "primary"})
 
 
 def test_assert_inline_button_styles_fails_on_mismatch() -> None:
@@ -125,9 +123,7 @@ def test_assert_inline_keyboard_grid_passes_5x2() -> None:
 
 
 def test_assert_inline_keyboard_grid_fails_wrong_cols() -> None:
-    payload = {
-        "reply_markup": {"inline_keyboard": [[_btn("a"), _btn("b"), _btn("c")]]}
-    }
+    payload = {"reply_markup": {"inline_keyboard": [[_btn("a"), _btn("b"), _btn("c")]]}}
     with pytest.raises(AssertionError, match="expected 2 cols, got 3 cols"):
         assert_inline_keyboard_grid(payload, rows=1, cols=2)
 

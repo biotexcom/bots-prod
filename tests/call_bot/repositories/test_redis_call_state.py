@@ -234,13 +234,18 @@ class TestSetResultPreservesAnswered:
     ) -> None:
         """set_result preserves answered=True from CALL_ANSWER."""
         await store.set_calling(
-            telegram_id=100, contact_id=1,
-            phone="+7900", started_at=1000.0,
+            telegram_id=100,
+            contact_id=1,
+            phone="+7900",
+            started_at=1000.0,
         )
         await store.set_answered(telegram_id=100, contact_id=1)
         await store.set_result(
-            telegram_id=100, contact_id=1,
-            result="ANSWER", seconds_talk=10, cause=16,
+            telegram_id=100,
+            contact_id=1,
+            result="ANSWER",
+            seconds_talk=10,
+            cause=16,
         )
         state = await store.get_state(100, 1)
         assert state.answered is True

@@ -56,4 +56,3 @@ class ContactPhoneRepository:
             result |= {row["phone"] for row in rows}
         logger.debug("phones_checked", requested=len(phones), existing=len(result))
         return result
-

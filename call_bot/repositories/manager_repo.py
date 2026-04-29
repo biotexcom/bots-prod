@@ -53,4 +53,3 @@ class ManagerRepository:
             return None
         logger.debug("manager_by_id_fetched", manager_id=manager_id)
         return Manager.model_validate(dict(row))
-

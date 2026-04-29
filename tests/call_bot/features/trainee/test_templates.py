@@ -227,6 +227,7 @@ class TestPhase25Templates:
         assert isinstance(result, str)
         assert len(result) > 0
 
+
 class TestBtnNewBatch:
     def test_returns_string(self) -> None:
         result = BatchListTemplates.btn_new_batch()

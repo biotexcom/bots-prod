@@ -64,8 +64,10 @@ class TestGetByTelegramId:
         self, manager_repo: ManagerRepository, test_pool: asyncpg.Pool
     ) -> None:
         await create_test_manager_pg(
-            test_pool, telegram_id=999000333,
-            pseudonym="Display", real_name="Real Name",
+            test_pool,
+            telegram_id=999000333,
+            pseudonym="Display",
+            real_name="Real Name",
         )
         result = await manager_repo.get_by_telegram_id(999000333)
         assert result is not None
@@ -78,12 +80,17 @@ class TestGetActiveByRole:
         self, manager_repo: ManagerRepository, test_pool: asyncpg.Pool
     ) -> None:
         await create_test_manager_pg(
-            test_pool, telegram_id=100,
-            pseudonym="Active", role="manager",
+            test_pool,
+            telegram_id=100,
+            pseudonym="Active",
+            role="manager",
         )
         await create_test_manager_pg(
-            test_pool, telegram_id=200, pseudonym="Inactive",
-            role="manager", is_active=False,
+            test_pool,
+            telegram_id=200,
+            pseudonym="Inactive",
+            role="manager",
+            is_active=False,
         )
         result = await manager_repo.get_active_by_role(ManagerRole.MANAGER)
         assert len(result) == 1
@@ -110,8 +117,10 @@ class TestGetAll:
     ) -> None:
         await create_test_manager_pg(test_pool, telegram_id=100, pseudonym="A")
         await create_test_manager_pg(
-            test_pool, telegram_id=200,
-            pseudonym="B", is_active=False,
+            test_pool,
+            telegram_id=200,
+            pseudonym="B",
+            is_active=False,
         )
         result = await manager_repo.get_all()
         assert len(result) == 2
@@ -120,8 +129,10 @@ class TestGetAll:
         self, manager_repo: ManagerRepository, test_pool: asyncpg.Pool
     ) -> None:
         await create_test_manager_pg(
-            test_pool, telegram_id=100,
-            pseudonym="Inactive", is_active=False,
+            test_pool,
+            telegram_id=100,
+            pseudonym="Inactive",
+            is_active=False,
         )
         await create_test_manager_pg(test_pool, telegram_id=200, pseudonym="Active")
         result = await manager_repo.get_all()
@@ -145,5 +156,3 @@ class TestGetById:
     async def test_not_found(self, manager_repo: ManagerRepository) -> None:
         result = await manager_repo.get_by_id(999999)
         assert result is None
-
-

@@ -29,7 +29,9 @@ class _TrackOrder(IntEnum):
     C = 2
 
 
-_FAR_FUTURE: Final[int] = 999  # CLOSED / EMPTY tracks return this from days_to_event_zero
+_FAR_FUTURE: Final[int] = (
+    999  # CLOSED / EMPTY tracks return this from days_to_event_zero
+)
 
 
 def days_to_event_zero(
@@ -57,7 +59,10 @@ def days_to_event_zero(
             if state.appointment_date is not None:
                 return (state.appointment_date - today).days
             return _FAR_FUTURE
-        if state.kind == TrackStateKind.TREATMENT_ACTIVE and state.treatment_end_date is not None:
+        if (
+            state.kind == TrackStateKind.TREATMENT_ACTIVE
+            and state.treatment_end_date is not None
+        ):
             return (state.treatment_end_date - today).days
         return _FAR_FUTURE
 
@@ -67,14 +72,18 @@ def days_to_event_zero(
     return _FAR_FUTURE
 
 
-_ACTIVE_A: Final[frozenset[TrackStateKind]] = frozenset({
-    TrackStateKind.WAITING_PERIOD,
-    TrackStateKind.COKE_ACTIVE,
-})
-_ACTIVE_B: Final[frozenset[TrackStateKind]] = frozenset({
-    TrackStateKind.ANALYSIS_ACTIVE,
-    TrackStateKind.TREATMENT_ACTIVE,
-})
+_ACTIVE_A: Final[frozenset[TrackStateKind]] = frozenset(
+    {
+        TrackStateKind.WAITING_PERIOD,
+        TrackStateKind.COKE_ACTIVE,
+    }
+)
+_ACTIVE_B: Final[frozenset[TrackStateKind]] = frozenset(
+    {
+        TrackStateKind.ANALYSIS_ACTIVE,
+        TrackStateKind.TREATMENT_ACTIVE,
+    }
+)
 
 
 def pick_hottest_track(row: CandidateRow, today: date) -> _TrackOrder | None:

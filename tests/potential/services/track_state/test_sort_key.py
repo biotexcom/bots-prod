@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from datetime import date, datetime, timedelta
 
-from hypothesis import given, strategies as st
+from hypothesis import given
+from hypothesis import strategies as st
 
 from potential.models.enums import CardMode, PriorityGroup, TrackStateKind
 from potential.models.list_page import CandidateRow
@@ -15,7 +16,6 @@ from potential.models.track_state import (
 )
 from potential.services.track_state.priority import compute_priority_group
 from potential.services.track_state.sort_key import compute_sort_key
-
 
 TODAY = date(2026, 4, 27)
 
@@ -40,6 +40,7 @@ def _row(
         sort_key=(0, 0, 0.0, 0),
     )
     import copy as _copy
+
     group = compute_priority_group(base, TODAY)
     with_group = _copy.replace(base, priority_group=group)
     sk = compute_sort_key(with_group, TODAY)
@@ -108,7 +109,11 @@ def test_idle_and_new_have_different_sort_keys_at_same_pipeline_age() -> None:
     assert new_row.sort_key[0] != idle.sort_key[0]
 
 
-@given(rids=st.lists(st.integers(min_value=1, max_value=10_000), min_size=2, max_size=20, unique=True))
+@given(
+    rids=st.lists(
+        st.integers(min_value=1, max_value=10_000), min_size=2, max_size=20, unique=True
+    )
+)
 def test_sort_key_stable_across_invocations(rids: list[int]) -> None:
     """Same input → same key both times. Sort is total → no swap on re-render."""
     rows = [_row(rid) for rid in rids]

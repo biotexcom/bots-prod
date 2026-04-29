@@ -19,7 +19,6 @@ from potential.features.potential_pipeline.templates.list import ListTemplates
 from potential.models.enums import FilterCategory, PriorityGroup, TrackStateKind
 from potential.services.track_state.filter_predicates import _PREDICATES
 
-
 # ---------- PM-S11-25: every PriorityGroup has a renderer icon ----------
 
 
@@ -57,7 +56,7 @@ def test_pm_s11_6_filter_category_has_header_label() -> None:
             )
 
 
-# ---------- PM-S11-9: no bare FilterCategory(raw) outside parse_filter_or_default ----------
+# ---------- PM-S11-9: no bare FilterCategory(raw) outside the parser ----------
 
 
 def test_pm_s11_9_no_bare_filtercategory_construction_in_handlers() -> None:
@@ -76,7 +75,9 @@ def test_pm_s11_9_no_bare_filtercategory_construction_in_handlers() -> None:
     for path in locked_paths:
         if not path.is_file():
             continue
-        for i, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+        for i, line in enumerate(
+            path.read_text(encoding="utf-8").splitlines(), start=1
+        ):
             stripped = line.strip()
             if stripped.startswith("#"):
                 continue
@@ -127,5 +128,5 @@ def test_pm_s11_19_track_c_entry_uses_short_normalizer() -> None:
     )
     text = src.read_text(encoding="utf-8")
     assert 'llm_method="short"' in text, (
-        "Track C ENTRY flow missing `llm_method=\"short\"` in TextInputLLMConfig"
+        'Track C ENTRY flow missing `llm_method="short"` in TextInputLLMConfig'
     )

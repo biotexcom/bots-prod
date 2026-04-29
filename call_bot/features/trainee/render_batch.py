@@ -145,9 +145,7 @@ def build_batch_content(
     if not batch:
         return empty_batch_content()
     text, flags = format_batch_text(batch, states)
-    kb = build_batch_keyboard(
-        batch, states, flags.all_processed, webapp_url=webapp_url
-    )
+    kb = build_batch_keyboard(batch, states, flags.all_processed, webapp_url=webapp_url)
     return text, kb
 
 

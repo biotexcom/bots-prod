@@ -33,9 +33,7 @@ async def test_dp_update_outer_chain_unchanged() -> None:
         "LoggingContextMiddleware",
         "LangMiddleware",
     ], f"unexpected update outer-middleware chain: {update_types}"
-    assert all(
-        not isinstance(mw, ContentFilterMiddleware) for mw in update_chain
-    ), (
+    assert all(not isinstance(mw, ContentFilterMiddleware) for mw in update_chain), (
         "ContentFilterMiddleware must NOT be on dp.update "
         "(event would be Update, not Message)"
     )
@@ -73,7 +71,8 @@ async def test_stashed_instance_is_the_same_as_attached() -> None:
     dp = create_dp(storage=MemoryStorage())
     stashed = dp["content_filter_mw"]
     attached = next(
-        mw for mw in dp.message.outer_middleware._middlewares
+        mw
+        for mw in dp.message.outer_middleware._middlewares
         if isinstance(mw, ContentFilterMiddleware)
     )
 
