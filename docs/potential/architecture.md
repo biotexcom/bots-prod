@@ -2331,3 +2331,37 @@ The S10 spec in `.claude/rules/development-plan.md` proposed adding `get_/set_/c
 ### Drift-lock test
 
 `tests/potential/features/potential_pipeline/handlers/test_card_no_fsm_read.py` source-greps the 5 dispatch files for `state.get_data()` / `*.get("contact_id")` / `*["contact_id"]` and fails CI if any of them re-introduces the bug class. **Adding a new dispatcher** (e.g. hypothetical `track_d/dispatcher.py`) → add it to the `_SCOPE` tuple. Auto-discovery would mask the maintenance signal.
+
+## §21 List view (Phase S11)
+
+The trainee list (`💎 Потенциальные`) was overhauled per `docs/potential/potential-list-ui.md`. Pure UX/rendering refactor + filter consolidation; no DB schema changes, no new event types.
+
+### Track-based grouping
+
+`PriorityGroup` (potential/models/enums.py — 9-value IntEnum: NEW < WAITING_PERIOD < ANALYSES < TREATMENT < COKE < OTHER < IDLE < REJECTED < NOT_JOINED) drives both the visual order and the within-group sort. `compute_priority_group(row, today)` (potential/services/track_state/priority.py) short-circuits final modes (REJECTED, NOT_JOINED) before track inspection; otherwise dispatches by hottest active track via `pick_hottest_track` with tie-breaker A > B > C (PM-S11-13).
+
+`compute_sort_key(row, today)` returns a 4-tuple `(group, within_group_key, -pipeline_ts, -id)`. The final `-id` element guarantees total ordering — sort is stable across re-renders even when every other field ties (PM-S11-5).
+
+Both fields are precomputed once in `_build_candidate_row` and stored on `CandidateRow.priority_group` / `CandidateRow.sort_key`; renderers read the precomputed values (PM-S11-10). `ListPageService.fetch_page` sorts the full filtered list by `sort_key` BEFORE the filter slice, so within-group order stays stable across filter switches.
+
+### Filter consolidation 10 → 5
+
+`FilterCategory` was trimmed to `today_inbox` (NEW + overdue + today events) / `period` (Track A: WAITING_PERIOD + COKE_ACTIVE) / `analyses` (Track B: ANALYSIS_ACTIVE + TREATMENT_ACTIVE) / `idle` (all tracks CLOSED_*) / `finals` (REJECTED + NOT_JOINED merged). Default view = `today_inbox` on first render (spec §3.2 Inbox Zero).
+
+Legacy 10-value Redis values are migrated by `parse_filter_or_default(raw)` (potential/services/track_state/filter_migration.py). Bare `FilterCategory(raw)` is FORBIDDEN in handler/coordinator code (drift-lock in `tests/potential/features/potential_pipeline/test_drift_locks_s11.py`).
+
+### Pagination + refresh
+
+Pagination buttons gain neighbour-icon hints: `◀` shows the priority-group icon of the last card on the previous page, `▶` shows the first card of the next page. `ListPageData` carries `prev_neighbour_row` / `next_neighbour_row` (PM-S11-3 spec §6.3) populated by `ListPageService.fetch_page` from the boundary indices.
+
+Dead-end pagination uses sentinel callback values `page=0/-1/-2/-3` (each maps to a distinct bilingual popup). `handle_pot_list_page` short-circuits to `_DEAD_END_POPUP[page]()` when the value is non-positive; no fetch, no render.
+
+`PotRefresh` (callback prefix `r`) re-renders preserving filter + page (subject to `fetch_page` page-clamp, so a shrunken set displays the last available page rather than empty).
+
+### Track C ≤20-char list summary
+
+`LLMNormalizer.normalize_short` (potential/services/llm_normalizer.py) compresses Track C descriptions to ≤20 chars per language. Hard `[:_SHORT_MAX].rstrip()` post-LLM clamp protects against PM-S11-2 hallucinations. `TextInputLLMConfig.llm_method: Literal["bilingual", "short"]` strategy lets each flow pick; Track C ENTRY (`other_text_flow.py`) sets `"short"`; all other flows default to `"bilingual"`. Drift-lock test asserts the Track C ENTRY config carries the new value.
+
+### Presentation helpers
+
+`relative_date.py`, `weekday.py`, `name_format.py` are pure presentation modules under `potential/features/potential_pipeline/render/` — no I/O, only `_lang_var` reads. `weekday.py` avoids `locale.setlocale` (process-wide global) by maintaining static RU/UZ maps. `name_format.shorten_name` handles 1-word (as-is), N-word (first + initials), hyphenated (one word), apostrophe-separated names; hypothesis-tested for PM-S11-7.

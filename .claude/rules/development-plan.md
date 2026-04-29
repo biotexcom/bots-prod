@@ -83,9 +83,10 @@ Completed phases: see `docs/plans/` + `PROGRESS.md` + `git log --oneline`.
    - `.claude/rules/unitalk-api.md` — update the "Call states in `api/history/get`" table with the new FAIL/31 and FAIL/65 rows. Revise the note on "Cause code reliability" since FAIL/41 is NOT a dead number — document correct carrier semantics (temporary unroutable vs permanent rejection).
    - `.claude/rules/handlers.md` §15 — add a note about `_NO_CALL_COMBOS` change (FAIL/41 now permits retry).
 ### potential
-All phases S1a–S10 DONE. New pipeline package `potential/` alongside `call_bot/`. Full architecture: `docs/potential/architecture.md`. Business specs: `docs/potential/*.md`. See `CLAUDE.md` for the per-phase done summary and `docs/plans/` for implementation plans.
+All phases S1a–S11 DONE. New pipeline package `potential/` alongside `call_bot/`. Full architecture: `docs/potential/architecture.md`. Business specs: `docs/potential/*.md`. See `CLAUDE.md` for the per-phase done summary and `docs/plans/` for implementation plans.
 
-#### Phase S11: List UI overhaul — readability pass per `docs/potential/potential-list-ui.md`
+<!-- Phase S11 DONE 2026-04-28 -->
+#### Phase S11 (DONE 2026-04-28): List UI overhaul — readability pass per `docs/potential/potential-list-ui.md`
 
 **Source of truth:** `docs/potential/potential-list-ui.md` — the spec describes EVERY detail (header format, name shortening rules, all state texts, sorting, filter presets, button colors, popups, empty states, pre-mortem). The implementation plan = HOW to ship the spec, not WHAT to ship. Read the spec first, then write the plan.
 
