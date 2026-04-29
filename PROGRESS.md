@@ -77,6 +77,31 @@
 ### Manual UAT (mandatory before merge to main)
 Per spec §10 — checklist documented in `.claude/rules/development-plan.md` Phase S11 section. Covers: default TODAY_INBOX, switching filters, pagination icon hints, dead-end popups (RU + UZ), two-track `↳` rendering, Track C ≤20-char summary, empty states per filter, `🔄` refresh preserves filter+page, bilingual UZ verification.
 
+### Review-pr findings + fixes (commit 643bd11)
+Six parallel review agents (code-review / simplifier / silent-failure / type-design / comment-analyzer / test-coverage) ran on the full S11 diff. Findings applied:
+
+| Severity | Finding | Fix |
+|---|---|---|
+| HIGH | `handle_pot_list_page` / `handle_pot_refresh` / `handle_pot_list_open` silently returned on missing `main_msg_id` (same UX cliff S10 was supposed to fix, just relocated to S11 surfaces) | Set `callback_answer.text = MainCardTemplates.popup_session_expired()` on every silent-return path. Refresh handler gained a `callback_answer` dep. |
+| HIGH | Stale legacy filter values (`'other'` → `None` per `_LEGACY_TO_NEW`) re-persisted on every refresh/page click — repeat WARN logs forever, never converging | New `_resolve_active_filter` helper rewrites canonical filter_key (or `None`) on next save_ui_state. |
+| HIGH | `_on_manual_input` (`text_input_llm.py`) bypassed PM-S11-2 20-char cap when trainee clicked "✏️ Edit" — could persist any-length Track C description | Apply `text_raw[:_MANUAL_SHORT_MAX].rstrip()` when `config.llm_method == "short"`. |
+| HIGH | `PotListPage` docstring inverted/swapped 3 of 4 sentinel meanings vs runtime mapping in `_DEAD_END_POPUP` | Rewrote docstring to mirror handler/keyboard mapping verbatim. |
+| MED | `PriorityGroup` and `FilterCategory` lacked `@unique` defense | Added `@unique` to both. |
+| MED | `PotFilterPick` worst-case packed example referenced removed `waiting_period` value | Updated to `flt:today_inbox` (15 bytes). |
+| MED | Dead `ListTemplates.btn_filter_active` (zero callers; `list_view` inlines the label) | Removed. |
+| LOW | PM-S11-1 drift-lock was a tautology (compared enum to a hardcoded set) | Rewrote to walk every `TrackStateKind` through `format_candidate_state_lines` for both languages, asserting non-empty bilingual output. |
+| LOW | PM-S11-19 drift-lock fragile to quote-style refactor | Switched to regex `r"""llm_method\s*=\s*["']short["']"""`. |
+| LOW | Bilingual contract not enforced for new dead-end popups | New drift-lock asserts UZ ≠ RU for `popup_already_first_page` / `popup_already_last_page` / `popup_no_next_page` / `popup_no_prev_page`. |
+
+Tests added: +15 (`normalize_short` 5 cases, dead-end sentinels parametrized 4, `handle_pot_refresh` 3, `TextInputLLMConfig.llm_method` 2, drift-lock UZ popup 1). Total: 2179 → 2193 (+14 net after one consolidation).
+
+Skipped (over-engineering / pre-existing / out-of-scope):
+- `SortKey` NewType / NamedTuple (type-design suggestion). Keeps tuple interop with `sorted()`; skipped to avoid touching every CandidateRow constructor in tests.
+- `ListPageData.__post_init__` page-bound enforcement. Acceptable per existing service-side clamp.
+- Refactoring `normalize_bilingual` + `normalize_short` to share scaffolding. Simplifier flagged but explicitly noted "user said don't add abstractions".
+- Pre-existing 14 mypy `Literal["ru","uz"]` errors in unrelated handlers (S6/S7 carry-over).
+- Pre-existing `B017 Do not assert blind Exception` in `tests/call_bot/models/test_contact_phone.py:43`.
+
 
 ## Phase S10: Restore card-context after compound-flow SAVE (2026-04-28)
 **Date:** 2026-04-28
