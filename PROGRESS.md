@@ -55,6 +55,19 @@ The plan's remaining tasks all touch the trainee UI and are unfinished:
 | `/commit` | 3 commits across the partial S12 ship: T1-T6 LLM provider swap (f61fd65), T7 service-layer 4-field migration (9ba41a8), T35 partial + lint cleanup (5f2ec08). |
 | `/progress` | This entry. |
 
+### Phase S13 added on the same day (2026-04-30)
+After delivering T1-T7 the user asked when the S12-introduced legacy bilingual payload keys (`reason_ru/reason_uz`, `description_ru/description_uz`, `doctor_note_ru/doctor_note_uz`, `added_description_ru/added_description_uz`) would actually be removed. The original answer pointed at "S13" without a defined plan — that was a placeholder, not a real phase. Phase S13 was promoted to a concrete pending entry in `.claude/rules/development-plan.md` covering:
+1. Migrate ~30 reader sites to a `payload_field(payload, "ru")` graceful fallback chain.
+2. Drop the legacy bilingual keys from the 6 service payload writes.
+3. Drop the `@deprecated` `reason_ru`/`reason_uz` properties from `NormalizedResult`.
+4. Rename service Protocol parameters to canonical `short_*` / `full_*`.
+5. Update the 12 consumer flow callsites.
+6. Drop `SaveContext.reason_ru`/`reason_uz` aliases from `libs/flows/text_input_llm.py`.
+Hard ordering constraint recorded: S13 cannot run before S12 T8-T34 completes — until consumers pass real LLM `full_*`, the legacy mapping is the only thing populating the new `full_*` keys for new events.
+
+### T8 attempted + reverted in-session (2026-04-30)
+A subsequent session pass attempted T8 (one-step save FSM collapse — drop `waiting_confirm`/`waiting_manual`/`waiting_manual_confirm` + drop `_kb_confirm`/`_on_edit_to_manual`/`_on_manual_input`/`_on_manual_edit_back` + replace with one-step `normalize_text_input(...)` helper). The refactor cascade-broke 12 consumer files + ~12 test files at import time (every consumer references `FlowStepAction.SAVE`/`EDIT` and the dropped `confirm_text`/`manual_prompt_text`/`btn_save_label`/`btn_edit_label` config fields). The change was reverted via `git checkout libs/flows/text_input_llm.py` to preserve the green-test state for T1-T7. T8 remains pending and should be approached with all 12 consumers updated in the same commit so the test suite stays compilable end-to-end.
+
 ### Pre-mortem mitigations applied (T1-T7 scope)
 - **PM-S12-3** — Legacy payload graceful fallback chain enforced in service writes (`full_ru = full_ru or reason_ru` etc.) so existing events render without crash. Drift-lock test deferred to T33.
 - **PM-S12-5** — System prompt sized 8759 chars / ~2500 tokens to clear Sonnet 4.6 cache floor of 2048 with margin. 12 worked examples cover all consumer flows.
