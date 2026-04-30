@@ -19,9 +19,9 @@ from pydantic import BaseModel, ConfigDict
 
 
 class NormalizedPair(BaseModel):
-    """Legacy Gemini response_schema — removed in S12 once Anthropic SDK swap is complete.
+    """Legacy Gemini response_schema — kept until S13 Gemini cleanup.
 
-    Kept for one cycle for the existing Gemini code path; deleted with the
+    Held one cycle for the existing Gemini code path; deleted with the
     Gemini implementation in `potential/services/llm_normalizer.py`.
     """
 

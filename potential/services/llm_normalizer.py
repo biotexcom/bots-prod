@@ -54,6 +54,11 @@ _OUTER_TIMEOUT_SECS: Final[float] = 25.0
 # the user message, not the system prompt — see `_call_normalizer()`.
 # ---------------------------------------------------------------------------
 
+# ruff: noqa: E501
+# The system-prompt body intentionally exceeds the 88-char line cap on
+# example lines (Uzbek translations of the worked-example outputs run long).
+# Wrapping them mid-sentence would change the prompt content the model sees
+# and inflate the token count outside the cache-eligible prefix.
 _SYSTEM_PROMPT_FULL: Final[str] = """\
 You are a bilingual (Russian / Uzbek) text normalizer for a medical assistant
 chatbot used by Russian and Uzbek speaking trainees who track women in a

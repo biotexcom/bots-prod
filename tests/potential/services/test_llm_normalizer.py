@@ -19,7 +19,6 @@ from potential.services.llm_normalizer import (
 )
 from potential.services.protocols import LLMNormalizer
 
-
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------

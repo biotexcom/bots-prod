@@ -158,9 +158,7 @@ class TestSettings:
         s = Settings(_env_file=None)  # type: ignore[call-arg]
         assert s.anthropic_api_key == ""
 
-    def test_anthropic_api_key_from_env(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_anthropic_api_key_from_env(self, monkeypatch: pytest.MonkeyPatch) -> None:
         _env_vars(monkeypatch, ANTHROPIC_API_KEY="sk-ant-xxx")
         s = Settings(_env_file=None)  # type: ignore[call-arg]
         assert s.anthropic_api_key == "sk-ant-xxx"
