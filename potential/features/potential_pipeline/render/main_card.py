@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import asyncio
+import html as _html
 from typing import Literal
 
 import structlog
 from aiogram import Bot
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 
+from libs.i18n import _lang_var
 from libs.telegram.edit_message import edit_message
 from potential.features.potential_pipeline.callbacks import (
     CardAction,
@@ -33,6 +35,7 @@ from potential.models.enums import CardMode
 
 logger = structlog.get_logger(__name__)
 
+
 def build_main_card_text(card: PotentialCardData) -> str:
     """Phase S12 §1 — header + per-track <blockquote> bodies.
 
@@ -53,8 +56,6 @@ def _final_reason(final: object) -> str:
     """Pick the bilingual reason from a FinalState, defaulting to ''."""
     if final is None:
         return ""
-    from libs.i18n import _lang_var
-
     lang = _lang_var.get()
     if lang == "uz":
         return getattr(final, "reason_uz", None) or ""
@@ -62,23 +63,25 @@ def _final_reason(final: object) -> str:
 
 
 def _build_mode_body(card: PotentialCardData) -> str:
+    """Phase S12 §1.3 — render the per-mode body with HTML-escape on every
+    untrusted (LLM-derived or trainee-derived) string before embedding into
+    `parse_mode="HTML"` text (review-pr finding C1).
+    """
     if card.mode == CardMode.IN_PROGRAM and card.final is not None:
         return MainCardTemplates.mode_in_program_banner(
             at_iso=card.final.at.isoformat(),
         )
     if card.mode == CardMode.REJECTED:
         at = card.final.at.isoformat() if card.final else ""
-        reason = _final_reason(card.final)
+        reason = _html.escape(_final_reason(card.final))
         return MainCardTemplates.mode_rejected_banner(at_iso=at, reason=reason)
     if card.mode == CardMode.NOT_JOINED:
         at = card.final.at.isoformat() if card.final else ""
-        reason = _final_reason(card.final)
+        reason = _html.escape(_final_reason(card.final))
         return MainCardTemplates.mode_not_joined_banner(at_iso=at, reason=reason)
     if card.mode == CardMode.OTHER_ACTIVE:
         # S6 Phase 10: track C active hides A/B per other-flow.md "Главная
         # карточка когда 'Другое' активно". Show only the C line.
-        from libs.i18n import _lang_var
-
         track_c = card.track_c
         lang = _lang_var.get()
         description = track_c.description_uz if lang == "uz" else track_c.description_ru
@@ -86,15 +89,16 @@ def _build_mode_body(card: PotentialCardData) -> str:
             track_c.end_date.isoformat() if track_c.end_date is not None else ""
         )
         return MainCardTemplates.mode_other_active_banner(
-            description=description or "",
+            description=_html.escape(description or ""),
             end_date_iso=end_date_iso,
             overdue_days=track_c.overdue_days,
         )
     # NORMAL: render Track A + Track B lines, each wrapped in
-    # `<blockquote>` per Phase S12 §1.3. Inactive states still render
-    # their placeholder line; only the wrapping changes vs S11.
-    line_a = build_track_a_line(card.track_a)
-    line_b = build_track_b_line(card.track_b)
+    # `<blockquote>` per Phase S12 §1.3. Track lines internally call
+    # bilingual templates that interpolate trainee/LLM-derived strings;
+    # we escape them HERE at the embedding boundary.
+    line_a = _html.escape(build_track_a_line(card.track_a))
+    line_b = _html.escape(build_track_b_line(card.track_b))
     return "\n".join(
         [
             f"<blockquote>{line_a}</blockquote>",

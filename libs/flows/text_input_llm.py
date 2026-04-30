@@ -27,7 +27,11 @@ from typing import Any, Final, Literal
 
 import structlog
 from aiogram import Router
-from aiogram.exceptions import TelegramAPIError
+from aiogram.exceptions import (
+    TelegramBadRequest,
+    TelegramForbiddenError,
+    TelegramNotFound,
+)
 from aiogram.filters import Filter
 from aiogram.filters.callback_data import CallbackData
 from aiogram.fsm.context import FSMContext
@@ -139,7 +143,11 @@ async def normalize_text_input(
 
     try:
         await msg.delete()
-    except TelegramAPIError as e:
+    except (TelegramBadRequest, TelegramNotFound, TelegramForbiddenError) as e:
+        # Review-pr F1: narrow catch — TelegramRetryAfter / TelegramServerError
+        # propagate to middleware so 429 floods + transient 5xx surface in the
+        # error topic. The benign cases (already-deleted / no-rights / not-found)
+        # still log at DEBUG.
         logger.debug(
             "flow_input_delete_failed",
             telegram_id=msg.from_user.id,
@@ -178,12 +186,20 @@ async def normalize_text_input(
     )
 
     data = await state.get_data()
-    logger.info(
+    log_method = logger.warning if result.llm_failed else logger.info
+    # Review-pr F3 + F4 — when LLM degrades, the bilingual fields are both
+    # the raw trainee text (UZ user sees RU, vice-versa). Log at WARNING so
+    # the data-quality issue is visible in TelegramErrorHandler aggregates.
+    # Consumer SAVE proceeds (graceful degradation per architecture §3.12);
+    # render layer should treat `normalized_by_llm=False` as an untranslated
+    # fallback (S13 follow-up). PII-safe: only contact_id + length logged.
+    log_method(
         "pipeline_flow_one_step_save",
         contact_id=int(data[entity_id_key]),
         telegram_id=msg.from_user.id,
         normalized_by_llm=result.normalized_by_llm,
         llm_failed=result.llm_failed,
+        text_length=len(text_raw),
     )
 
     return SaveContext(

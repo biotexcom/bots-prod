@@ -1,4 +1,5 @@
 #!/usr/bin/env python
+# ruff: noqa: T201
 """Wipe dev DB and seed it with a comprehensive Phase S11 list-view fixture.
 
 After running, the trainee Trainee (telegram_id=7172139170) sees ~30 contacts
@@ -34,9 +35,7 @@ async def _wipe(conn: asyncpg.Connection) -> None:
     await conn.execute("DELETE FROM call_bot.contacts_trash;")
     await conn.execute("DELETE FROM call_bot.contact_phones;")
     await conn.execute("DELETE FROM call_bot.contacts;")
-    await conn.execute(
-        "ALTER TABLE call_bot.contacts ALTER COLUMN id RESTART WITH 1;"
-    )
+    await conn.execute("ALTER TABLE call_bot.contacts ALTER COLUMN id RESTART WITH 1;")
     await conn.execute(
         "ALTER TABLE call_bot.candidate_events ALTER COLUMN id RESTART WITH 1;"
     )
@@ -135,12 +134,18 @@ async def main() -> None:
                 conn, name="Дилнора", pipeline_offset_days=-1, age=24, city="Ташкент"
             )
             await _add_contact(
-                conn, name="Гульнара Каримова", pipeline_offset_days=-2, age=27,
+                conn,
+                name="Гульнара Каримова",
+                pipeline_offset_days=-2,
+                age=27,
                 city="Самаркандская",
             )
             await _add_contact(
-                conn, name="Камила Исраилова Болатовна", pipeline_offset_days=-3,
-                age=31, city="Бухарская",
+                conn,
+                name="Камила Исраилова Болатовна",
+                pipeline_offset_days=-3,
+                age=31,
+                city="Бухарская",
             )
             # Edge cases:
             await _add_contact(conn, name=None, pipeline_offset_days=-4)
@@ -155,7 +160,9 @@ async def main() -> None:
                 conn, name="Анора М.", pipeline_offset_days=-7, age=26
             )
             await _emit(
-                conn, contact_id=cid, event_type="action_scheduled",
+                conn,
+                contact_id=cid,
+                event_type="action_scheduled",
                 payload={
                     "kind": "period_waiting",
                     "expected_date": (TODAY + timedelta(days=3)).isoformat(),
@@ -167,7 +174,9 @@ async def main() -> None:
                 conn, name="Зарина Усманова", pipeline_offset_days=-8
             )
             await _emit(
-                conn, contact_id=cid, event_type="action_scheduled",
+                conn,
+                contact_id=cid,
+                event_type="action_scheduled",
                 payload={
                     "kind": "period_waiting",
                     "expected_date": (TODAY + timedelta(days=1)).isoformat(),
@@ -177,7 +186,9 @@ async def main() -> None:
             # Expected today
             cid = await _add_contact(conn, name="Шахноза", pipeline_offset_days=-9)
             await _emit(
-                conn, contact_id=cid, event_type="action_scheduled",
+                conn,
+                contact_id=cid,
+                event_type="action_scheduled",
                 payload={
                     "kind": "period_waiting",
                     "expected_date": TODAY.isoformat(),
@@ -189,7 +200,9 @@ async def main() -> None:
                 conn, name="Мадина Ходжаева", pipeline_offset_days=-10
             )
             await _emit(
-                conn, contact_id=cid, event_type="action_scheduled",
+                conn,
+                contact_id=cid,
+                event_type="action_scheduled",
                 payload={
                     "kind": "period_waiting",
                     "expected_date": (TODAY - timedelta(days=7)).isoformat(),
@@ -201,7 +214,9 @@ async def main() -> None:
                 conn, name="Лола Турсунова Икромовна", pipeline_offset_days=-40
             )
             await _emit(
-                conn, contact_id=cid, event_type="action_scheduled",
+                conn,
+                contact_id=cid,
+                event_type="action_scheduled",
                 payload={
                     "kind": "period_waiting",
                     "expected_date": (TODAY - timedelta(days=30)).isoformat(),
@@ -213,32 +228,43 @@ async def main() -> None:
             # Day 7
             cid = await _add_contact(conn, name="Севара", pipeline_offset_days=-15)
             await _emit(
-                conn, contact_id=cid, event_type="action_scheduled",
+                conn,
+                contact_id=cid,
+                event_type="action_scheduled",
                 payload={
                     "kind": "period_waiting",
                     "expected_date": (TODAY - timedelta(days=10)).isoformat(),
                 },
-                when_offset_days=-15, hour=10,
+                when_offset_days=-15,
+                hour=10,
             )
             await _emit(
-                conn, contact_id=cid, event_type="action_completed",
+                conn,
+                contact_id=cid,
+                event_type="action_completed",
                 payload={"reason_code": "period_started"},
-                when_offset_days=-7, hour=10,
+                when_offset_days=-7,
+                hour=10,
             )
             await _emit(
-                conn, contact_id=cid, event_type="action_scheduled",
+                conn,
+                contact_id=cid,
+                event_type="action_scheduled",
                 payload={
                     "kind": "coke_course",
                     "start_date": (TODAY - timedelta(days=6)).isoformat(),
                 },
-                when_offset_days=-7, hour=11,
+                when_offset_days=-7,
+                hour=11,
             )
             # Day 21 — today flag
             cid = await _add_contact(
                 conn, name="Феруза Алимова", pipeline_offset_days=-30
             )
             await _emit(
-                conn, contact_id=cid, event_type="action_scheduled",
+                conn,
+                contact_id=cid,
+                event_type="action_scheduled",
                 payload={
                     "kind": "coke_course",
                     "start_date": (TODAY - timedelta(days=20)).isoformat(),
@@ -246,11 +272,11 @@ async def main() -> None:
                 when_offset_days=-21,
             )
             # Day 24 — overdue
-            cid = await _add_contact(
-                conn, name="Нилуфар", pipeline_offset_days=-30
-            )
+            cid = await _add_contact(conn, name="Нилуфар", pipeline_offset_days=-30)
             await _emit(
-                conn, contact_id=cid, event_type="action_scheduled",
+                conn,
+                contact_id=cid,
+                event_type="action_scheduled",
                 payload={
                     "kind": "coke_course",
                     "start_date": (TODAY - timedelta(days=23)).isoformat(),
@@ -264,7 +290,9 @@ async def main() -> None:
                 conn, name="Дильноза Каримова", pipeline_offset_days=-5
             )
             await _emit(
-                conn, contact_id=cid, event_type="action_scheduled",
+                conn,
+                contact_id=cid,
+                event_type="action_scheduled",
                 payload={
                     "kind": "analysis",
                     "appointment_date": (TODAY + timedelta(days=5)).isoformat(),
@@ -273,11 +301,11 @@ async def main() -> None:
                 when_offset_days=-5,
             )
             # Appointed today
-            cid = await _add_contact(
-                conn, name="Сабина", pipeline_offset_days=-6
-            )
+            cid = await _add_contact(conn, name="Сабина", pipeline_offset_days=-6)
             await _emit(
-                conn, contact_id=cid, event_type="action_scheduled",
+                conn,
+                contact_id=cid,
+                event_type="action_scheduled",
                 payload={
                     "kind": "analysis",
                     "appointment_date": TODAY.isoformat(),
@@ -290,7 +318,9 @@ async def main() -> None:
                 conn, name="Малика Юсупова", pipeline_offset_days=-15
             )
             await _emit(
-                conn, contact_id=cid, event_type="action_scheduled",
+                conn,
+                contact_id=cid,
+                event_type="action_scheduled",
                 payload={
                     "kind": "analysis",
                     "appointment_date": (TODAY - timedelta(days=7)).isoformat(),
@@ -299,11 +329,11 @@ async def main() -> None:
                 when_offset_days=-15,
             )
             # Submitted yesterday — waiting result
-            cid = await _add_contact(
-                conn, name="Гузаль", pipeline_offset_days=-10
-            )
+            cid = await _add_contact(conn, name="Гузаль", pipeline_offset_days=-10)
             apt_id = await _emit(
-                conn, contact_id=cid, event_type="action_scheduled",
+                conn,
+                contact_id=cid,
+                event_type="action_scheduled",
                 payload={
                     "kind": "analysis",
                     "appointment_date": (TODAY - timedelta(days=1)).isoformat(),
@@ -312,7 +342,9 @@ async def main() -> None:
                 when_offset_days=-10,
             )
             await _emit(
-                conn, contact_id=cid, event_type="analysis_submitted",
+                conn,
+                contact_id=cid,
+                event_type="analysis_submitted",
                 payload={
                     "previous_event_id": apt_id,
                     "submitted_at": (TODAY - timedelta(days=1)).isoformat(),
@@ -324,7 +356,9 @@ async def main() -> None:
                 conn, name="Шахзода Мирзоева", pipeline_offset_days=-15
             )
             apt_id = await _emit(
-                conn, contact_id=cid, event_type="action_scheduled",
+                conn,
+                contact_id=cid,
+                event_type="action_scheduled",
                 payload={
                     "kind": "analysis",
                     "appointment_date": (TODAY - timedelta(days=8)).isoformat(),
@@ -333,7 +367,9 @@ async def main() -> None:
                 when_offset_days=-15,
             )
             await _emit(
-                conn, contact_id=cid, event_type="analysis_submitted",
+                conn,
+                contact_id=cid,
+                event_type="analysis_submitted",
                 payload={
                     "previous_event_id": apt_id,
                     "submitted_at": (TODAY - timedelta(days=7)).isoformat(),
@@ -343,11 +379,11 @@ async def main() -> None:
 
             # ============ TREATMENT — group 3, 3 contacts ==================
             # Ends in 5 days
-            cid = await _add_contact(
-                conn, name="Зебо", pipeline_offset_days=-25
-            )
+            cid = await _add_contact(conn, name="Зебо", pipeline_offset_days=-25)
             apt_id = await _emit(
-                conn, contact_id=cid, event_type="action_scheduled",
+                conn,
+                contact_id=cid,
+                event_type="action_scheduled",
                 payload={
                     "kind": "analysis",
                     "appointment_date": (TODAY - timedelta(days=20)).isoformat(),
@@ -355,8 +391,10 @@ async def main() -> None:
                 },
                 when_offset_days=-25,
             )
-            sub_id = await _emit(
-                conn, contact_id=cid, event_type="analysis_submitted",
+            await _emit(
+                conn,
+                contact_id=cid,
+                event_type="analysis_submitted",
                 payload={
                     "previous_event_id": apt_id,
                     "submitted_at": (TODAY - timedelta(days=20)).isoformat(),
@@ -364,7 +402,9 @@ async def main() -> None:
                 when_offset_days=-20,
             )
             await _emit(
-                conn, contact_id=cid, event_type="analysis_result",
+                conn,
+                contact_id=cid,
+                event_type="analysis_result",
                 payload={
                     "previous_event_id": apt_id,
                     "verdict": "treatment_needed",
@@ -372,21 +412,26 @@ async def main() -> None:
                 when_offset_days=-19,
             )
             await _emit(
-                conn, contact_id=cid, event_type="action_scheduled",
+                conn,
+                contact_id=cid,
+                event_type="action_scheduled",
                 payload={
                     "kind": "treatment",
                     "end_date": (TODAY + timedelta(days=5)).isoformat(),
                     "description_ru": "пьёт антибиотики",
                     "description_uz": "antibiotik ichmoqda",
                 },
-                when_offset_days=-19, hour=14,
+                when_offset_days=-19,
+                hour=14,
             )
             # Ends today
             cid = await _add_contact(
                 conn, name="Озода Шарипова", pipeline_offset_days=-30
             )
             apt_id = await _emit(
-                conn, contact_id=cid, event_type="action_scheduled",
+                conn,
+                contact_id=cid,
+                event_type="action_scheduled",
                 payload={
                     "kind": "analysis",
                     "appointment_date": (TODAY - timedelta(days=25)).isoformat(),
@@ -395,24 +440,31 @@ async def main() -> None:
                 when_offset_days=-30,
             )
             await _emit(
-                conn, contact_id=cid, event_type="analysis_result",
+                conn,
+                contact_id=cid,
+                event_type="analysis_result",
                 payload={"previous_event_id": apt_id, "verdict": "treatment_needed"},
                 when_offset_days=-22,
             )
             await _emit(
-                conn, contact_id=cid, event_type="action_scheduled",
+                conn,
+                contact_id=cid,
+                event_type="action_scheduled",
                 payload={
                     "kind": "treatment",
                     "end_date": TODAY.isoformat(),
                     "description_ru": "лечится",
                     "description_uz": "davolanmoqda",
                 },
-                when_offset_days=-22, hour=14,
+                when_offset_days=-22,
+                hour=14,
             )
             # Ended 3 days ago — overdue
             cid = await _add_contact(conn, name="Камила", pipeline_offset_days=-30)
             apt_id = await _emit(
-                conn, contact_id=cid, event_type="action_scheduled",
+                conn,
+                contact_id=cid,
+                event_type="action_scheduled",
                 payload={
                     "kind": "analysis",
                     "appointment_date": (TODAY - timedelta(days=28)).isoformat(),
@@ -421,26 +473,33 @@ async def main() -> None:
                 when_offset_days=-30,
             )
             await _emit(
-                conn, contact_id=cid, event_type="analysis_result",
+                conn,
+                contact_id=cid,
+                event_type="analysis_result",
                 payload={"previous_event_id": apt_id, "verdict": "treatment_needed"},
                 when_offset_days=-25,
             )
             await _emit(
-                conn, contact_id=cid, event_type="action_scheduled",
+                conn,
+                contact_id=cid,
+                event_type="action_scheduled",
                 payload={
                     "kind": "treatment",
                     "end_date": (TODAY - timedelta(days=3)).isoformat(),
                     "description_ru": "капельницы",
                     "description_uz": "tomchi davolanish",
                 },
-                when_offset_days=-25, hour=14,
+                when_offset_days=-25,
+                hour=14,
             )
 
             # ============ OTHER (Track C) — group 5, 3 contacts ============
             # Short description, ends +10
             cid = await _add_contact(conn, name="Айгуль", pipeline_offset_days=-10)
             await _emit(
-                conn, contact_id=cid, event_type="action_scheduled",
+                conn,
+                contact_id=cid,
+                event_type="action_scheduled",
                 payload={
                     "kind": "other",
                     "end_date": (TODAY + timedelta(days=10)).isoformat(),
@@ -454,7 +513,9 @@ async def main() -> None:
                 conn, name="Лазиза Ибрагимова", pipeline_offset_days=-12
             )
             await _emit(
-                conn, contact_id=cid, event_type="action_scheduled",
+                conn,
+                contact_id=cid,
+                event_type="action_scheduled",
                 payload={
                     "kind": "other",
                     "end_date": (TODAY + timedelta(days=30)).isoformat(),
@@ -466,7 +527,9 @@ async def main() -> None:
             # Overdue 5 days
             cid = await _add_contact(conn, name="Маржона", pipeline_offset_days=-15)
             await _emit(
-                conn, contact_id=cid, event_type="action_scheduled",
+                conn,
+                contact_id=cid,
+                event_type="action_scheduled",
                 payload={
                     "kind": "other",
                     "end_date": (TODAY - timedelta(days=5)).isoformat(),
@@ -480,7 +543,9 @@ async def main() -> None:
             # All Track A closed_success 30 days ago
             cid = await _add_contact(conn, name="Нозима", pipeline_offset_days=-60)
             await _emit(
-                conn, contact_id=cid, event_type="action_scheduled",
+                conn,
+                contact_id=cid,
+                event_type="action_scheduled",
                 payload={
                     "kind": "coke_course",
                     "start_date": (TODAY - timedelta(days=51)).isoformat(),
@@ -488,7 +553,9 @@ async def main() -> None:
                 when_offset_days=-51,
             )
             await _emit(
-                conn, contact_id=cid, event_type="action_completed",
+                conn,
+                contact_id=cid,
+                event_type="action_completed",
                 payload={"reason_code": "coke_course_finished"},
                 when_offset_days=-30,
             )
@@ -497,7 +564,9 @@ async def main() -> None:
                 conn, name="Заррина Маматова", pipeline_offset_days=-30
             )
             apt_id = await _emit(
-                conn, contact_id=cid, event_type="action_scheduled",
+                conn,
+                contact_id=cid,
+                event_type="action_scheduled",
                 payload={
                     "kind": "analysis",
                     "appointment_date": (TODAY - timedelta(days=20)).isoformat(),
@@ -506,7 +575,9 @@ async def main() -> None:
                 when_offset_days=-30,
             )
             await _emit(
-                conn, contact_id=cid, event_type="action_cancelled",
+                conn,
+                contact_id=cid,
+                event_type="action_cancelled",
                 payload={
                     "previous_event_id": apt_id,
                     "reason_code": "no_show",
@@ -517,11 +588,11 @@ async def main() -> None:
             )
 
             # ============ REJECTED — group 7, 2 contacts ===================
-            cid = await _add_contact(
-                conn, name="Дилфуза", pipeline_offset_days=-20
-            )
+            cid = await _add_contact(conn, name="Дилфуза", pipeline_offset_days=-20)
             apt_id = await _emit(
-                conn, contact_id=cid, event_type="action_scheduled",
+                conn,
+                contact_id=cid,
+                event_type="action_scheduled",
                 payload={
                     "kind": "analysis",
                     "appointment_date": (TODAY - timedelta(days=10)).isoformat(),
@@ -530,7 +601,9 @@ async def main() -> None:
                 when_offset_days=-20,
             )
             await _emit(
-                conn, contact_id=cid, event_type="analysis_result",
+                conn,
+                contact_id=cid,
+                event_type="analysis_result",
                 payload={
                     "previous_event_id": apt_id,
                     "verdict": "rejected",
@@ -540,25 +613,34 @@ async def main() -> None:
                 when_offset_days=-1,
             )
             await _emit(
-                conn, contact_id=cid, event_type="contact_rejected",
+                conn,
+                contact_id=cid,
+                event_type="contact_rejected",
                 payload={"reason_code": "doctor_reject"},
-                when_offset_days=-1, hour=15,
+                when_offset_days=-1,
+                hour=15,
             )
             cid = await _add_contact(
                 conn, name="Адиба Нурматова", pipeline_offset_days=-60
             )
             await _emit(
-                conn, contact_id=cid, event_type="contact_rejected",
-                payload={"reason_code": "doctor_reject", "reason_ru": "анемия", "reason_uz": "kamqonlik"},
+                conn,
+                contact_id=cid,
+                event_type="contact_rejected",
+                payload={
+                    "reason_code": "doctor_reject",
+                    "reason_ru": "анемия",
+                    "reason_uz": "kamqonlik",
+                },
                 when_offset_days=-30,
             )
 
             # ============ NOT_JOINED — group 8, 2 contacts =================
-            cid = await _add_contact(
-                conn, name="Гулноза", pipeline_offset_days=-30
-            )
+            cid = await _add_contact(conn, name="Гулноза", pipeline_offset_days=-30)
             await _emit(
-                conn, contact_id=cid, event_type="contact_not_joined_program",
+                conn,
+                contact_id=cid,
+                event_type="contact_not_joined_program",
                 payload={"reason_ru": "передумала", "reason_uz": "fikrini o'zgartirdi"},
                 when_offset_days=-2,
             )
@@ -566,40 +648,49 @@ async def main() -> None:
                 conn, name="Камила Бахтиёровна", pipeline_offset_days=-90
             )
             await _emit(
-                conn, contact_id=cid, event_type="contact_not_joined_program",
+                conn,
+                contact_id=cid,
+                event_type="contact_not_joined_program",
                 payload={"reason_ru": "передумала", "reason_uz": "fikrini o'zgartirdi"},
                 when_offset_days=-14,
             )
 
             # ============ Multi-track — both Period + Analyses =============
-            cid = await _add_contact(
-                conn, name="Зебинисо", pipeline_offset_days=-15
-            )
+            cid = await _add_contact(conn, name="Зебинисо", pipeline_offset_days=-15)
             await _emit(
-                conn, contact_id=cid, event_type="action_scheduled",
+                conn,
+                contact_id=cid,
+                event_type="action_scheduled",
                 payload={
                     "kind": "period_waiting",
                     "expected_date": (TODAY - timedelta(days=5)).isoformat(),
                 },
-                when_offset_days=-15, hour=10,
+                when_offset_days=-15,
+                hour=10,
             )
             await _emit(
-                conn, contact_id=cid, event_type="action_scheduled",
+                conn,
+                contact_id=cid,
+                event_type="action_scheduled",
                 payload={
                     "kind": "analysis",
                     "appointment_date": TODAY.isoformat(),
                     "is_retake": False,
                 },
-                when_offset_days=-10, hour=11,
+                when_offset_days=-10,
+                hour=11,
             )
 
             # ============ Multi-track — Treatment + Period waiting =========
             cid = await _add_contact(
-                conn, name="Шохиста Каримова Бахтиёровна",
+                conn,
+                name="Шохиста Каримова Бахтиёровна",
                 pipeline_offset_days=-30,
             )
             apt_id = await _emit(
-                conn, contact_id=cid, event_type="action_scheduled",
+                conn,
+                contact_id=cid,
+                event_type="action_scheduled",
                 payload={
                     "kind": "analysis",
                     "appointment_date": (TODAY - timedelta(days=25)).isoformat(),
@@ -608,7 +699,9 @@ async def main() -> None:
                 when_offset_days=-30,
             )
             await _emit(
-                conn, contact_id=cid, event_type="analysis_result",
+                conn,
+                contact_id=cid,
+                event_type="analysis_result",
                 payload={
                     "previous_event_id": apt_id,
                     "verdict": "treatment_needed",
@@ -616,22 +709,28 @@ async def main() -> None:
                 when_offset_days=-22,
             )
             await _emit(
-                conn, contact_id=cid, event_type="action_scheduled",
+                conn,
+                contact_id=cid,
+                event_type="action_scheduled",
                 payload={
                     "kind": "treatment",
                     "end_date": (TODAY + timedelta(days=3)).isoformat(),
                     "description_ru": "лечится",
                     "description_uz": "davolanmoqda",
                 },
-                when_offset_days=-22, hour=14,
+                when_offset_days=-22,
+                hour=14,
             )
             await _emit(
-                conn, contact_id=cid, event_type="action_scheduled",
+                conn,
+                contact_id=cid,
+                event_type="action_scheduled",
                 payload={
                     "kind": "period_waiting",
                     "expected_date": (TODAY + timedelta(days=10)).isoformat(),
                 },
-                when_offset_days=-10, hour=10,
+                when_offset_days=-10,
+                hour=10,
             )
 
         # End transaction. Now report counts.

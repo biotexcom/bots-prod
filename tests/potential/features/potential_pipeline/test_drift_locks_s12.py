@@ -194,3 +194,152 @@ def test_flow_prompts_module_exists() -> None:
 
     assert callable(FlowPrompts.text_input)
     assert callable(FlowPrompts.date_picker)
+
+
+# ---------------------------------------------------------------------------
+# T16 mutation killer — render_main_card uses parse_mode="HTML"
+# ---------------------------------------------------------------------------
+
+
+def test_render_main_card_calls_edit_with_html_parse_mode() -> None:
+    """Mutation killer for `parse_mode="HTML"` → `None` (Phase S12 §1.3).
+
+    `<blockquote>` tags ONLY render when parse_mode is HTML; if the
+    constant flips to None the tags will be shown as literal text. We
+    assert the source still pins HTML.
+    """
+    import potential.features.potential_pipeline.render.main_card as mc_module
+
+    src = Path(mc_module.__file__).read_text(encoding="utf-8")
+    assert 'parse_mode="HTML"' in src, (
+        'render_main_card must keep parse_mode="HTML" so <blockquote> renders.'
+    )
+
+
+# ---------------------------------------------------------------------------
+# T16 — main card body wraps tracks in <blockquote>
+# ---------------------------------------------------------------------------
+
+
+def test_main_card_body_wraps_tracks_in_blockquote() -> None:
+    """The NORMAL-mode body MUST wrap each track line in `<blockquote>`."""
+    from datetime import UTC, datetime
+
+    from call_bot.models.contact import Contact
+    from potential.features.potential_pipeline.render.main_card import (
+        build_main_card_text,
+    )
+    from potential.models.card_data import PotentialCardData
+    from potential.models.enums import CardMode
+    from potential.models.track_state import (
+        AnalysisTrackState,
+        OtherTrackState,
+        PeriodTrackState,
+    )
+
+    now = datetime.now(UTC)
+    card = PotentialCardData(
+        contact=Contact(id=42, created_at=now, updated_at=now),
+        phones=[],
+        events=[],
+        track_a=PeriodTrackState(),
+        track_b=AnalysisTrackState(),
+        track_c=OtherTrackState(),
+        final=None,
+        mode=CardMode.NORMAL,
+    )
+    text = build_main_card_text(card)
+    # Two tracks in NORMAL mode → exactly 2 <blockquote> tags.
+    assert text.count("<blockquote>") == 2
+    assert text.count("</blockquote>") == 2
+
+
+# ---------------------------------------------------------------------------
+# G1 — Review-pr C1 HTML safety: untrusted strings escape at boundary
+# ---------------------------------------------------------------------------
+
+
+def test_main_card_escapes_html_metachars_in_contact_name() -> None:
+    """Trainee-supplied `contact.name` with `<`/`>`/`&` must be HTML-escaped."""
+    from datetime import UTC, datetime
+
+    from call_bot.models.contact import Contact
+    from potential.features.potential_pipeline.render.main_card import (
+        build_main_card_text,
+    )
+    from potential.models.card_data import PotentialCardData
+    from potential.models.enums import CardMode
+    from potential.models.track_state import (
+        AnalysisTrackState,
+        OtherTrackState,
+        PeriodTrackState,
+    )
+
+    now = datetime.now(UTC)
+    card = PotentialCardData(
+        contact=Contact(
+            id=42,
+            name="<script>&Анна",
+            created_at=now,
+            updated_at=now,
+        ),
+        phones=[],
+        events=[],
+        track_a=PeriodTrackState(),
+        track_b=AnalysisTrackState(),
+        track_c=OtherTrackState(),
+        final=None,
+        mode=CardMode.NORMAL,
+    )
+    text = build_main_card_text(card)
+    # The raw `<script>` tag MUST NOT survive into the rendered text;
+    # `&amp;` must replace `&`. Both are critical for parse_mode="HTML".
+    assert "<script>" not in text
+    assert "&lt;script&gt;" in text
+    assert "&amp;Анна" in text
+
+
+# ---------------------------------------------------------------------------
+# G6 — render_main_card functionally passes parse_mode="HTML" to the bot
+# ---------------------------------------------------------------------------
+
+
+def test_render_main_card_passes_html_parse_mode_to_edit_message() -> None:
+    """Functional check (vs source-grep): the edit_message helper receives
+    `parse_mode="HTML"` so `<blockquote>` actually renders.
+    """
+    import asyncio
+    from datetime import UTC, datetime
+    from unittest.mock import AsyncMock, MagicMock, patch
+
+    from call_bot.models.contact import Contact
+    from potential.features.potential_pipeline.render.main_card import (
+        render_main_card,
+    )
+    from potential.models.card_data import PotentialCardData
+    from potential.models.enums import CardMode
+    from potential.models.track_state import (
+        AnalysisTrackState,
+        OtherTrackState,
+        PeriodTrackState,
+    )
+
+    now = datetime.now(UTC)
+    card = PotentialCardData(
+        contact=Contact(id=42, created_at=now, updated_at=now),
+        phones=[],
+        events=[],
+        track_a=PeriodTrackState(),
+        track_b=AnalysisTrackState(),
+        track_c=OtherTrackState(),
+        final=None,
+        mode=CardMode.NORMAL,
+    )
+    bot = MagicMock()
+    with patch(
+        "potential.features.potential_pipeline.render.main_card.edit_message",
+        new_callable=AsyncMock,
+    ) as edit_mock:
+        asyncio.run(render_main_card(bot, telegram_id=99, card=card, msg_id=123))
+    edit_mock.assert_awaited_once()
+    assert edit_mock.await_args.kwargs.get("parse_mode") == "HTML"

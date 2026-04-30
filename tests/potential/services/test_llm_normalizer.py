@@ -439,14 +439,18 @@ class TestLogging:
         assert call.kwargs["error"] == "APIConnectionError"
         assert call.kwargs["source_lang"] == "ru"
 
-    async def test_refusal_logs_warning(self) -> None:
+    async def test_refusal_logs_at_error_for_topic_visibility(self) -> None:
+        """Review-pr F4 — refusal logs at ERROR (not WARNING) so the signal
+        escalates through TelegramErrorHandler to the error topic.
+        """
         parse = AsyncMock(return_value=_make_response(stop_reason="refusal"))
         n = _make_normalizer(parse)
         with patch("potential.services.llm_normalizer.logger") as mock_logger:
             await n.normalize_bilingual("x", source_lang="ru")
-        mock_logger.warning.assert_called_once()
-        call = mock_logger.warning.call_args
-        assert call.args[0] == "llm_call_refusal"
+        mock_logger.error.assert_called_once()
+        call = mock_logger.error.call_args
+        assert call.args[0] == "llm_call_safety_refusal"
+        assert call.kwargs["log_event_prefix"] == "llm_call"
 
 
 # ---------------------------------------------------------------------------

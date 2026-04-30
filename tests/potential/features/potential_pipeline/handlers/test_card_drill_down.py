@@ -152,6 +152,39 @@ async def test_handle_pot_drill_down_open_swaps_keyboard_only() -> None:
 
 
 @pytest.mark.asyncio(loop_scope="session")
+async def test_handle_pot_drill_down_returns_silently_on_missing_session() -> None:
+    """Review-pr G3 — stale `opened_contact_id` MUST short-circuit, not fetch
+    card 0. Without this guard a regression flipping the `is None` check would
+    silently fetch a non-existent contact and crash the rendering path.
+    """
+    bot = MagicMock()
+    bot.edit_message_reply_markup = AsyncMock()
+
+    cb = MagicMock()
+    cb.from_user.id = 99
+    cb.bot = bot
+    from aiogram.types import Message as TgMessage
+
+    cb.message = MagicMock(spec=TgMessage)
+    cb.message.message_id = 123
+
+    session = AsyncMock()
+    session.get_ui_state.return_value = {}  # No opened_contact_id key.
+    card_fetcher = AsyncMock()
+
+    await handle_pot_drill_down(
+        cb,
+        CardDrillDown(action=DrillAction.OPEN),
+        session=session,
+        card_fetcher=card_fetcher,
+        settings=_settings(),
+    )
+    # Critical: NO fetch_card and NO edit_message_reply_markup must run.
+    card_fetcher.fetch_card.assert_not_awaited()
+    bot.edit_message_reply_markup.assert_not_awaited()
+
+
+@pytest.mark.asyncio(loop_scope="session")
 async def test_handle_pot_drill_down_swallows_message_not_modified() -> None:
     """Double-click toggle: second click logs at DEBUG, doesn't raise."""
     from aiogram.exceptions import TelegramBadRequest

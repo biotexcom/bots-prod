@@ -81,6 +81,12 @@ def _bmi_icon(bmi: float) -> str:
 
 
 def _format_phone_row(p: ContactPhone, index: int) -> list[str]:
+    """Phase S12: HTML-escape `telegram_username` (trainee-supplied) — main
+    card uses `parse_mode="HTML"`. `phone` is digits-only by Pydantic validator
+    so it's safe; we still escape to be defensive (zero cost on digit strings).
+    """
+    import html as _html
+
     marks: list[str] = []
     if p.is_primary:
         marks.append("⭐")
@@ -89,18 +95,26 @@ def _format_phone_row(p: ContactPhone, index: int) -> list[str]:
     if p.has_whatsapp:
         marks.append("💬")
     suffix = f" {''.join(marks)}" if marks else ""
-    lines = [f"  {index}. {p.phone}{suffix}"]
+    lines = [f"  {index}. {_html.escape(p.phone)}{suffix}"]
     if p.has_telegram and p.telegram_username:
-        lines.append(f"     TG: @{p.telegram_username}")
+        lines.append(f"     TG: @{_html.escape(p.telegram_username)}")
     return lines
 
 
 def format_card_header(contact: Contact, phones: list[ContactPhone]) -> str:
-    """Multi-line top block per main-card.md. Hides empty fields."""
+    """Multi-line top block per main-card.md. Hides empty fields.
+
+    Phase S12 — main card uses `parse_mode="HTML"`. Trainee-supplied strings
+    (`contact.name`, phone usernames) are HTML-escaped at this boundary so
+    `<`/`>`/`&` in user data never break the parse (review-pr finding C1).
+    """
+    import html as _html
+
     lines: list[str] = []
 
-    # Name + age
-    name = contact.name or _t(ru="без имени", uz="ismsiz")
+    # Name + age (escape user-supplied name).
+    raw_name = contact.name or _t(ru="без имени", uz="ismsiz")
+    name = _html.escape(raw_name)
     if contact.age:
         lines.append(f"👩 {name}, {contact.age} лет")
     else:

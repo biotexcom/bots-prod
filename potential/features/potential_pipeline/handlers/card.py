@@ -468,11 +468,22 @@ async def handle_pot_drill_down(
             reply_markup=kb,
         )
     except TelegramBadRequest as e:
-        if "message is not modified" in str(e):
-            logger.debug(
-                "drill_down_no_op_double_click",
+        # Review-pr H2 — recognise the full benign-error set so a stale
+        # double-click never floods the error topic. The error topic is
+        # ERROR-level only; we deliberately log INFO/DEBUG here.
+        msg_text = str(e).lower()
+        benign_markers = (
+            "message is not modified",
+            "message to edit not found",
+            "message_id_invalid",
+            "message can't be edited",
+        )
+        if any(marker in msg_text for marker in benign_markers):
+            logger.info(
+                "drill_down_benign_edit_skipped",
                 telegram_id=telegram_id,
                 action=callback_data.action.value,
+                reason=type(e).__name__,
             )
         else:
             raise

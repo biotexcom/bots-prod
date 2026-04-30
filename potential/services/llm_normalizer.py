@@ -21,7 +21,6 @@ keep working through the S12 migration window. Removed in S13.
 from __future__ import annotations
 
 import asyncio
-import html
 from typing import Final, Literal
 
 import anthropic
@@ -270,15 +269,15 @@ Hard cap: 20 chars per short_* field. No commentary.
 
 # ---------------------------------------------------------------------------
 # Caught exception tuple — kept module-level so unit tests can parametrize
-# over it. PM-S12-14: APITimeoutError is a subclass of APIError, NOT
-# TimeoutError, so it MUST be in the tuple explicitly.
+# over it. `anthropic.APIError` is the single SDK root: it covers every
+# HTTP-status subclass (BadRequestError, InternalServerError, RateLimitError,
+# AuthenticationError, etc.) AND APIConnectionError + APITimeoutError. The
+# stdlib `TimeoutError` is listed separately because PM-S12-14 caught that
+# `anthropic.APITimeoutError` does NOT subclass `TimeoutError` — so explicit
+# `TimeoutError` here covers the asyncio.timeout() outer cap.
 # ---------------------------------------------------------------------------
 _RETRYABLE_SDK_EXCEPTIONS: Final[tuple[type[BaseException], ...]] = (
-    anthropic.APIStatusError,
-    anthropic.APIConnectionError,
-    anthropic.APITimeoutError,
-    anthropic.RateLimitError,
-    anthropic.AuthenticationError,
+    anthropic.APIError,
     pydantic.ValidationError,
     TimeoutError,
 )
@@ -413,9 +412,14 @@ class ClaudeSonnet46LLMNormalizer:
 
         # PM-S12-13 — Claude safety refusal: parsed_output may be partial or
         # not match the schema. Treat identically to API failure.
+        # Review-pr F4 — log at ERROR (not WARNING) so the safety-refusal
+        # signal escalates through TelegramErrorHandler to the error topic.
+        # Repeat refusals indicate trainee content that triggers safety
+        # classifier and warrant owner review. PII-safe: length + lang only.
         if response.stop_reason == "refusal":
-            logger.warning(
-                f"{log_event_prefix}_refusal",
+            logger.error(
+                "llm_call_safety_refusal",
+                log_event_prefix=log_event_prefix,
                 text_length=len(stripped),
                 source_lang=source_lang,
             )
@@ -434,12 +438,19 @@ class ClaudeSonnet46LLMNormalizer:
             return _failure_fallback(stripped, source_lang)
 
         latency_ms = int((asyncio.get_running_loop().time() - started) * 1000)
+        # Review-pr F4 — symmetric cross-lang fallback. If LLM emits empty
+        # full_ru with populated full_uz (UZ source), russian users see empty
+        # body without this guard. Mirror for short_*.
+        full_ru_raw = parsed.full_ru or parsed.full_uz
+        full_uz_raw = parsed.full_uz or parsed.full_ru
+        short_ru_raw = parsed.short_ru or parsed.short_uz
+        short_uz_raw = parsed.short_uz or parsed.short_ru
         cleaned = parsed.model_copy(
             update={
-                "short_ru": _clamp(parsed.short_ru, _SHORT_MAX),
-                "short_uz": _clamp(parsed.short_uz, _SHORT_MAX),
-                "full_ru": _clamp(parsed.full_ru, _FULL_MAX),
-                "full_uz": _clamp(parsed.full_uz or parsed.full_ru, _FULL_MAX),
+                "short_ru": _clamp(short_ru_raw, _SHORT_MAX),
+                "short_uz": _clamp(short_uz_raw, _SHORT_MAX),
+                "full_ru": _clamp(full_ru_raw, _FULL_MAX),
+                "full_uz": _clamp(full_uz_raw, _FULL_MAX),
                 "original_lang": source_lang,
                 "normalized_by_llm": True,
                 "llm_failed": False,
@@ -459,15 +470,13 @@ class ClaudeSonnet46LLMNormalizer:
 
 
 def _clamp(value: str, max_len: int) -> str:
-    """Strip + clamp + escape-safe HTML for downstream <blockquote> render.
+    """Strip + clamp the LLM-emitted plain text.
 
-    LLM output is untrusted; even without HTML entities the renderer must
-    pass it through `html.escape` before embedding in the message body.
-    Clamping after escape would drop multi-byte sequences. Clamp first by
-    character count (Telegram counts UTF-16 code units; Python str slicing
-    counts code points which is close enough for our 20/500 budgets).
+    Renderer is responsible for `html.escape()` at the embedding boundary
+    (per C1 review finding + CLAUDE.md S12 HTML-safety rule). This helper
+    only strips trailing whitespace and clamps by character count.
     """
-    return html.unescape(value).rstrip()[:max_len].rstrip()
+    return value.rstrip()[:max_len].rstrip()
 
 
 def _failure_fallback(text: str, source_lang: Literal["ru", "uz"]) -> NormalizedResult:
