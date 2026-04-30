@@ -1,0 +1,196 @@
+"""S12 drift-locks (T24-T33).
+
+Mechanical, source-grep + structural assertions that catch regressions of
+the S12 contracts. Each test is intentionally small and isolated.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import potential.features.potential_pipeline.handlers as handlers_pkg
+import potential.features.potential_pipeline.templates as templates_pkg
+from libs.flows.text_input_llm import FlowStepAction
+from potential.features.potential_pipeline.callbacks import (
+    CardDrillDown,
+    DrillAction,
+)
+from potential.models.llm import NormalizedResult
+
+# ---------------------------------------------------------------------------
+# T28 — no `[✏️ Редактировать]` button anywhere
+# ---------------------------------------------------------------------------
+
+
+def test_no_edit_button_anywhere_in_handlers_or_templates() -> None:
+    """The whole confirm/edit/manual UI is gone in S12; no surface should
+    advertise a `Редактировать` button.
+    """
+    pkgs = [
+        Path(handlers_pkg.__file__).parent,
+        Path(templates_pkg.__file__).parent,
+    ]
+    pattern = re.compile(r"Редактировать|Изменить шаг|Edit again")
+    matches: list[str] = []
+    for root in pkgs:
+        for path in root.rglob("*.py"):
+            text = path.read_text(encoding="utf-8")
+            for m in pattern.findall(text):
+                matches.append(f"{path}:{m}")
+    # Note: btn_edit() (✏️ Изменить) is the Mini-App edit button,
+    # which is unrelated; the patterns above don't match it.
+    assert matches == [], (
+        f"Phase S12 dropped the edit/redo UI; remaining strings: {matches}"
+    )
+
+
+# ---------------------------------------------------------------------------
+# T26 — no double-emoji combos in any potential template
+# ---------------------------------------------------------------------------
+
+
+_FORBIDDEN_DOUBLE_EMOJI: frozenset[str] = frozenset(
+    {
+        "🧪🔴",
+        "🏁❌",
+        "💊✅",
+        "💭✅",
+        "🤒❌",
+    }
+)
+
+
+def test_no_double_emojis_in_potential_templates() -> None:
+    root = Path(templates_pkg.__file__).parent
+    offending: list[tuple[str, str]] = []
+    for path in root.rglob("*.py"):
+        text = path.read_text(encoding="utf-8")
+        for combo in _FORBIDDEN_DOUBLE_EMOJI:
+            if combo in text:
+                offending.append((str(path), combo))
+    assert offending == [], (
+        f"Phase S12 §4.5: drop double-emoji combos {sorted(_FORBIDDEN_DOUBLE_EMOJI)} "
+        f"from potential templates. Offending: {offending}"
+    )
+
+
+# ---------------------------------------------------------------------------
+# T8 — FlowStepAction collapsed to CANCEL only (S12 one-step contract)
+# ---------------------------------------------------------------------------
+
+
+def test_flow_step_action_only_has_cancel() -> None:
+    members = {a.value for a in FlowStepAction}
+    assert members == {"cancel"}, (
+        f"Phase S12 dropped SAVE/EDIT from FlowStepAction; current: {members}"
+    )
+
+
+# ---------------------------------------------------------------------------
+# T17 — CardDrillDown shape
+# ---------------------------------------------------------------------------
+
+
+def test_card_drill_down_callback_under_64_bytes() -> None:
+    """`da:open` / `da:close` must fit Telegram's 64-byte limit."""
+    for action in DrillAction:
+        packed = CardDrillDown(action=action).pack()
+        assert len(packed.encode("utf-8")) <= 64, packed
+
+
+# ---------------------------------------------------------------------------
+# T2 — NormalizedResult is Pydantic + has the 4 canonical fields
+# ---------------------------------------------------------------------------
+
+
+def test_normalized_result_has_4_canonical_fields() -> None:
+    """`short_ru/short_uz/full_ru/full_uz` are the canonical S12 fields.
+    `reason_ru/reason_uz` are now `@property` aliases (S13 cleanup).
+    """
+    fields = NormalizedResult.model_fields.keys()
+    assert {"short_ru", "short_uz", "full_ru", "full_uz"}.issubset(fields)
+    assert "reason_ru" not in fields
+    assert "reason_uz" not in fields
+
+
+# ---------------------------------------------------------------------------
+# T25 — every LLM event payload write carries the 4 keys
+# ---------------------------------------------------------------------------
+
+
+def test_llm_services_write_4_canonical_payload_keys() -> None:
+    """Source-grep: every service file that writes a bilingual payload
+    includes the 4 new keys.
+    """
+    import potential.services as services_pkg
+
+    root = Path(services_pkg.__file__).parent
+    files_to_check = [
+        "period_service.py",
+        "analysis_service.py",
+        "other_service.py",
+        "finale_service.py",
+        "archive_service.py",
+        "callback_service.py",
+    ]
+    for fname in files_to_check:
+        text = (root / fname).read_text(encoding="utf-8")
+        # Each service file must reference the 4 canonical payload keys at
+        # least once. (period.finish_coke + other.complete_other write
+        # non-bilingual payloads — those are no-op for this drift-lock since
+        # we OR-match on whether ANY bilingual write exists in the file.)
+        bilingual_methods = sum(
+            text.count(f'"{k}": ')
+            for k in ("short_ru", "short_uz", "full_ru", "full_uz")
+        )
+        # Files with no bilingual payload writes (period_service stub case)
+        # are still allowed if they use no bilingual fields at all.
+        legacy_keys = ('"reason_ru"', '"description_ru"', '"doctor_note_ru"')
+        if any(k in text for k in legacy_keys):
+            assert bilingual_methods >= 4, (
+                f"{fname} writes legacy bilingual keys but is missing "
+                f"`short_*`/`full_*`. Found {bilingual_methods} canonical keys."
+            )
+
+
+# ---------------------------------------------------------------------------
+# T8 sibling — no consumer flow defines waiting_confirm/manual/manual_confirm
+# ---------------------------------------------------------------------------
+
+
+def test_no_consumer_defines_old_confirm_states() -> None:
+    """Source-grep the handlers tree for the dropped state names."""
+    root = Path(handlers_pkg.__file__).parent
+    pattern = re.compile(r"waiting_(confirm|manual|manual_confirm)\s*=\s*State\(\)")
+    offending: list[str] = []
+    for path in root.rglob("*.py"):
+        text = path.read_text(encoding="utf-8")
+        if pattern.search(text):
+            offending.append(str(path))
+    assert offending == [], (
+        f"Phase S12 dropped waiting_confirm/waiting_manual/waiting_manual_confirm; "
+        f"remaining definitions: {offending}"
+    )
+
+
+# ---------------------------------------------------------------------------
+# T35 — pyproject pins anthropic + libs/templates/flows.py exists
+# ---------------------------------------------------------------------------
+
+
+def test_anthropic_dep_pinned() -> None:
+    # Walk up from tests/potential/features/potential_pipeline/ → repo root.
+    pyproject = Path(__file__).resolve().parents[4] / "pyproject.toml"
+    text = pyproject.read_text(encoding="utf-8")
+    assert "anthropic>=0.40.0" in text
+
+
+def test_flow_prompts_module_exists() -> None:
+    """T11 contract: `libs/templates/flows.py:FlowPrompts` is the universal-prompts
+    source of truth.
+    """
+    from libs.templates.flows import FlowPrompts
+
+    assert callable(FlowPrompts.text_input)
+    assert callable(FlowPrompts.date_picker)

@@ -54,7 +54,7 @@ _GROUP_ICON: Final[dict[PriorityGroup, str]] = {
     PriorityGroup.OTHER: "💭",
     PriorityGroup.IDLE: "💤",
     PriorityGroup.REJECTED: "🔴",
-    PriorityGroup.NOT_JOINED: "🏁❌",
+    PriorityGroup.NOT_JOINED: "🏁",
 }
 
 

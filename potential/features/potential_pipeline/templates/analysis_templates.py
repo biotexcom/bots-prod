@@ -116,11 +116,11 @@ class AnalysisMainLineTemplates:
     def closed_treatment_failed(end_iso: str, reason_truncated: str) -> str:
         return _t(
             ru=(
-                f"🤒❌ Лечилась до {end_iso} (не прошла)\n"
+                f"🤒 Лечилась до {end_iso} (не прошла)\n"
                 f'   Причина: "{reason_truncated}"'
             ),
             uz=(
-                f"🤒❌ Davolangan {end_iso} gacha (o'tmadi)\n"
+                f"🤒 Davolangan {end_iso} gacha (o'tmadi)\n"
                 f'   Sababi: "{reason_truncated}"'
             ),
         )
@@ -129,11 +129,11 @@ class AnalysisMainLineTemplates:
     def rejected_by_doctor(date_iso: str, reason_truncated: str) -> str:
         return _t(
             ru=(
-                f"🧪🔴 Не подходит по анализам {date_iso}\n"
+                f"🔴 Не подходит по анализам {date_iso}\n"
                 f'   Причина: "{reason_truncated}"'
             ),
             uz=(
-                f"🧪🔴 Tahlillar bo'yicha mos emas {date_iso}\n"
+                f"🔴 Tahlillar bo'yicha mos emas {date_iso}\n"
                 f'   Sababi: "{reason_truncated}"'
             ),
         )

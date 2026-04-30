@@ -3,13 +3,19 @@
 from __future__ import annotations
 
 import asyncio
+from typing import Literal
 
 import structlog
 from aiogram import Bot
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 
 from libs.telegram.edit_message import edit_message
-from potential.features.potential_pipeline.callbacks import CardAction, PotCard
+from potential.features.potential_pipeline.callbacks import (
+    CardAction,
+    CardDrillDown,
+    DrillAction,
+    PotCard,
+)
 from potential.features.potential_pipeline.render.formatting import (
     format_card_header,
 )
@@ -27,13 +33,20 @@ from potential.models.enums import CardMode
 
 logger = structlog.get_logger(__name__)
 
-_SEPARATOR = "━━━━━━━━━━━━━━━━━━━━"
-
-
 def build_main_card_text(card: PotentialCardData) -> str:
+    """Phase S12 §1 — header + per-track <blockquote> bodies.
+
+    The legacy `_SEPARATOR` row is dropped per spec §1.3. The body is
+    composed from per-track sections. For NORMAL mode each active track is
+    wrapped in `<blockquote>{state_line}</blockquote>`; finalized modes
+    keep the single banner. All trainee-derived strings flow through the
+    HTML-safe state-line builders (no LLM-direct concatenation here, so
+    explicit `html.escape` lives in render-time helpers that touch
+    `payload[full_*]` once those land — see T12-T16 follow-up).
+    """
     header = format_card_header(card.contact, card.phones)
     body = _build_mode_body(card)
-    return f"{header}\n\n{_SEPARATOR}\n\n{body}"
+    return f"{header}\n\n{body}"
 
 
 def _final_reason(final: object) -> str:
@@ -77,9 +90,16 @@ def _build_mode_body(card: PotentialCardData) -> str:
             end_date_iso=end_date_iso,
             overdue_days=track_c.overdue_days,
         )
-    # NORMAL: render Track A + Track B lines.
+    # NORMAL: render Track A + Track B lines, each wrapped in
+    # `<blockquote>` per Phase S12 §1.3. Inactive states still render
+    # their placeholder line; only the wrapping changes vs S11.
+    line_a = build_track_a_line(card.track_a)
+    line_b = build_track_b_line(card.track_b)
     return "\n".join(
-        [build_track_a_line(card.track_a), build_track_b_line(card.track_b)],
+        [
+            f"<blockquote>{line_a}</blockquote>",
+            f"<blockquote>{line_b}</blockquote>",
+        ]
     )
 
 
@@ -131,13 +151,45 @@ def _row(*buttons: InlineKeyboardButton | None) -> list[InlineKeyboardButton]:
     return [b for b in buttons if b is not None]
 
 
+def _drill_btn(action: DrillAction, label: str) -> InlineKeyboardButton:
+    return InlineKeyboardButton(
+        text=label,
+        callback_data=CardDrillDown(action=action).pack(),
+    )
+
+
 def build_main_card_keyboard(
     card: PotentialCardData,
     *,
     webapp_url: str = "",
+    drill: Literal["main", "drill"] = "main",
 ) -> InlineKeyboardMarkup:
+    """Phase S12 T17 — `drill="drill"` swaps in the 4-track keyboard.
+
+    When `drill="drill"` and the card mode allows track interaction
+    (NORMAL / OTHER_ACTIVE), the 4 track buttons + back button are returned
+    instead of the regular keyboard. The card text stays unchanged — the
+    handler only edits `reply_markup` (PM-S12-8 + PM-S12-15).
+    """
     edit_btn = _edit_button(card.contact.id, webapp_url)
     rows: list[list[InlineKeyboardButton]]
+    if drill == "drill" and card.mode in (CardMode.NORMAL, CardMode.OTHER_ACTIVE):
+        rows = [
+            _row(
+                _btn(MainCardTemplates.btn_period(), CardAction.PERIOD),
+                _btn(MainCardTemplates.btn_analyses(), CardAction.ANALYSES),
+            ),
+            _row(
+                _btn(MainCardTemplates.btn_other(), CardAction.OTHER),
+                _btn(MainCardTemplates.btn_final(), CardAction.FINAL),
+            ),
+            _row(
+                _drill_btn(DrillAction.CLOSE, MainCardTemplates.btn_drill_back()),
+            ),
+        ]
+        rows = [r for r in rows if r]
+        return InlineKeyboardMarkup(inline_keyboard=rows)
+
     if card.mode == CardMode.IN_PROGRAM:
         rows = [
             _row(edit_btn, _history_btn(card)),
@@ -200,6 +252,7 @@ async def render_main_card(
     msg_id: int,
     webapp_url: str = "",
 ) -> None:
+    """Phase S12 §1 — render with `parse_mode=HTML` for `<blockquote>` support."""
     text = build_main_card_text(card)
     kb = build_main_card_keyboard(card, webapp_url=webapp_url)
     await edit_message(
@@ -208,7 +261,7 @@ async def render_main_card(
         message_id=msg_id,
         text=text,
         reply_markup=kb,
-        parse_mode=None,
+        parse_mode="HTML",
     )
 
 

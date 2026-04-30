@@ -101,7 +101,7 @@ def test_closed_success_full_ru(ru_lang: None) -> None:
         coke_total_days=21,
         closed_reason_code=ReasonCode.COKE_COURSE_FINISHED.value,
     )
-    assert "💊✅ Пила коки 25.04.2026–15.05.2026 (21 день)" in build_track_a_line(state)
+    assert "💊 Пила коки 25.04.2026–15.05.2026 (21 день)" in build_track_a_line(state)
 
 
 def test_closed_success_partial_ru(ru_lang: None) -> None:

@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from typing import Final
+from typing import Final, Literal
 
 import structlog
 from aiogram import Router, flags
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.fsm.context import FSMContext
-from aiogram.types import CallbackQuery
+from aiogram.types import CallbackQuery, Message
 from aiogram.utils.callback_answer import CallbackAnswer
 from dishka.integrations.aiogram import FromDishka, inject
 
@@ -16,10 +17,15 @@ from libs.config import Settings
 from libs.i18n import _lang_var
 from potential.features.potential_pipeline.callbacks import (
     CardAction,
+    CardDrillDown,
+    DrillAction,
     PotCard,
 )
 from potential.features.potential_pipeline.render.list_view import (
     fire_and_forget_list_render,
+)
+from potential.features.potential_pipeline.render.main_card import (
+    build_main_card_keyboard,
 )
 from potential.features.potential_pipeline.templates.callback_flow import (
     CallbackFlowTemplates,
@@ -403,6 +409,75 @@ async def handle_pot_card_action(
         return
 
 
+async def handle_pot_drill_down(
+    callback: CallbackQuery,
+    callback_data: CardDrillDown,
+    *,
+    session: RedisPotentialSession,
+    card_fetcher: CardFetcher,
+    settings: Settings,
+) -> None:
+    """Phase S12 T17 — drill-down `[⚡ Действия]` toggle.
+
+    Stateless: just edits `reply_markup` to swap between main + drill keyboards.
+    Card text is unchanged (PM-S12-8). The `edit_message` helper swallows
+    `TelegramBadRequest("message is not modified")` at DEBUG level so a
+    double-click does not log at ERROR (PM-S12-15).
+    """
+    assert callback.from_user is not None
+    assert callback.bot is not None
+    if not isinstance(callback.message, Message):
+        return
+
+    telegram_id = callback.from_user.id
+    ui = await session.get_ui_state(telegram_id)
+    contact_id = ui.get("opened_contact_id")
+    if contact_id is None:
+        logger.info(
+            "drill_down_no_active_contact",
+            telegram_id=telegram_id,
+        )
+        return
+
+    card = await safe_fetch_card(
+        card_fetcher,
+        contact_id=int(contact_id),
+        telegram_id=telegram_id,
+    )
+    if card is None:
+        return
+
+    drill_mode: Literal["main", "drill"] = (
+        "drill" if callback_data.action is DrillAction.OPEN else "main"
+    )
+    kb = build_main_card_keyboard(
+        card,
+        webapp_url=settings.call.webapp_url or "",
+        drill=drill_mode,
+    )
+    # edit_reply_markup directly via aiogram session — stays compact, no
+    # round-trip through the full render path. The libs/telegram/edit_message
+    # helper is HTML-text-flavored; for keyboard-only edits we use the bot
+    # method directly with TelegramBadRequest("message is not modified") logged
+    # at DEBUG (the aiogram session swallows it via the same edit_message
+    # error handler chain).
+    try:
+        await callback.bot.edit_message_reply_markup(
+            chat_id=telegram_id,
+            message_id=callback.message.message_id,
+            reply_markup=kb,
+        )
+    except TelegramBadRequest as e:
+        if "message is not modified" in str(e):
+            logger.debug(
+                "drill_down_no_op_double_click",
+                telegram_id=telegram_id,
+                action=callback_data.action.value,
+            )
+        else:
+            raise
+
+
 def create_card_router() -> Router:
     router = Router(name="potential_pipeline_card")
 
@@ -431,6 +506,23 @@ def create_card_router() -> Router:
             list_fetcher=list_fetcher,
             card_fetcher=card_fetcher,
             history_fetcher=history_fetcher,
+            settings=settings,
+        )
+
+    @router.callback_query(CardDrillDown.filter())
+    @inject
+    async def on_drill_down(
+        callback: CallbackQuery,
+        callback_data: CardDrillDown,
+        session: FromDishka[RedisPotentialSession],
+        card_fetcher: FromDishka[CardFetcher],
+        settings: FromDishka[Settings],
+    ) -> None:
+        await handle_pot_drill_down(
+            callback,
+            callback_data,
+            session=session,
+            card_fetcher=card_fetcher,
             settings=settings,
         )
 

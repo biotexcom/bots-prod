@@ -14,10 +14,10 @@ def build_final_line(row: CandidateRow, today: date) -> str:
     if row.final is None:
         if row.card_mode == CardMode.REJECTED:
             return _t(ru="🔴 Не подходит", uz="🔴 Mos emas")
-        return _t(ru="🏁❌ Не попала в программу", uz="🏁❌ Dasturga tushmagan")
+        return _t(ru="🏁 Не попала в программу", uz="🏁 Dasturga tushmagan")
 
     n = max(0, (today - row.final.at).days)
-    icon = "🔴" if row.card_mode == CardMode.REJECTED else "🏁❌"
+    icon = "🔴" if row.card_mode == CardMode.REJECTED else "🏁"
     if n == 0:
         return _t(ru=f"{icon} сегодня", uz=f"{icon} bugun")
     return _t(

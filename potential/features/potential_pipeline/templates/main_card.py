@@ -34,7 +34,7 @@ class MainCardTemplates:
 
     @staticmethod
     def mode_rejected_banner(*, at_iso: str, reason: str) -> str:
-        # Phase S12 §4.5 — drop double emoji `🧪🔴` → single `🔴`.
+        # Phase S12 §4.5 — drop double emoji `🔴` → single `🔴`.
         return _t(
             ru=(f'🔴 Не подходит по анализам {at_iso}\n   Причина: "{reason}"'),
             uz=(f'🔴 Tahlillar bo\'yicha mos emas {at_iso}\n   Sababi: "{reason}"'),
@@ -42,7 +42,7 @@ class MainCardTemplates:
 
     @staticmethod
     def mode_not_joined_banner(*, at_iso: str, reason: str) -> str:
-        # Phase S12 §4.5 — drop double emoji `🏁❌` → single `🏁`.
+        # Phase S12 §4.5 — drop double emoji `🏁` → single `🏁`.
         return _t(
             ru=(f'🏁 Не попала в программу\nПричина: "{reason}"\nДата: {at_iso}'),
             uz=(f'🏁 Dasturga tushmagan\nSababi: "{reason}"\nSana: {at_iso}'),
@@ -107,6 +107,15 @@ class MainCardTemplates:
     @staticmethod
     def btn_back_to_list() -> str:
         return _t(ru="◀ К списку", uz="◀ Ro'yxatga qaytish")
+
+    # --- Phase S12 T17 — drill-down `[⚡ Действия]` toggle button ---
+    @staticmethod
+    def btn_drill_actions() -> str:
+        return _t(ru="⚡ Действия", uz="⚡ Harakatlar")
+
+    @staticmethod
+    def btn_drill_back() -> str:
+        return _t(ru="◀ Назад", uz="◀ Orqaga")
 
     # --- Popups ---
     @staticmethod
@@ -229,8 +238,8 @@ class MainCardTemplates:
     @staticmethod
     def btn_finale_not_joined() -> str:
         return _t(
-            ru="🏁❌ Не попала в программу",
-            uz="🏁❌ Dasturga tushmagan",
+            ru="🏁 Не попала в программу",
+            uz="🏁 Dasturga tushmagan",
         )
 
     @staticmethod

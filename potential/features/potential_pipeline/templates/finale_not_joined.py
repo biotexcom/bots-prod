@@ -1,4 +1,4 @@
-"""Bilingual templates for the [🏁❌ Не попала в программу] flow (Phase S6.7).
+"""Bilingual templates for the [🏁 Не попала в программу] flow (Phase S6.7).
 
 Mirrors the shape of `period_templates.py::PeriodCancelTemplates` /
 `analysis_templates.py::VerdictRejectedTemplates`: a frozen dataclass with
@@ -24,21 +24,21 @@ class FinaleNotJoinedTemplates:
     @staticmethod
     def prompt() -> str:
         return _t(
-            ru="🏁❌ Не попала в программу.\n\nНапиши причину",
-            uz="🏁❌ Dasturga tushmadi.\n\nSababini yozing",
+            ru="🏁 Не попала в программу.\n\nНапиши причину",
+            uz="🏁 Dasturga tushmadi.\n\nSababini yozing",
         )
 
     @staticmethod
     def confirm(*, original: str, normalized: str) -> str:
         return _t(
             ru=(
-                "🏁❌ Не попала в программу\n\n"
+                "🏁 Не попала в программу\n\n"
                 f"Ты написала: {original}\n"
                 f"Исправил: {normalized}\n\n"
                 "Так правильно?"
             ),
             uz=(
-                "🏁❌ Dasturga tushmadi\n\n"
+                "🏁 Dasturga tushmadi\n\n"
                 f"Yozdingiz: {original}\n"
                 f"To'g'irladim: {normalized}\n\n"
                 "Shunday to'g'rimi?"
@@ -49,12 +49,12 @@ class FinaleNotJoinedTemplates:
     def llm_failed(*, original: str) -> str:
         return _t(
             ru=(
-                "🏁❌ Не попала в программу\n\n"
+                "🏁 Не попала в программу\n\n"
                 f'Твой текст: "{original}"\n\n'
                 "⚠️ Не получилось обработать автоматически — проверь и подтверди."
             ),
             uz=(
-                "🏁❌ Dasturga tushmadi\n\n"
+                "🏁 Dasturga tushmadi\n\n"
                 f'Matningiz: "{original}"\n\n'
                 "⚠️ Avtomatik qayta ishlab bo'lmadi — tekshiring va tasdiqlang."
             ),
@@ -63,8 +63,8 @@ class FinaleNotJoinedTemplates:
     @staticmethod
     def manual_prompt() -> str:
         return _t(
-            ru="🏁❌ Не попала в программу\n\nНапиши своими словами как правильно",
-            uz="🏁❌ Dasturga tushmadi\n\nO'z so'zlaringiz bilan to'g'ri yozing",
+            ru="🏁 Не попала в программу\n\nНапиши своими словами как правильно",
+            uz="🏁 Dasturga tushmadi\n\nO'z so'zlaringiz bilan to'g'ri yozing",
         )
 
     @staticmethod

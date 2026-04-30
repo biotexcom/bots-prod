@@ -140,8 +140,8 @@ def _format_body(
     if et == EventType.CONTACT_NOT_JOINED_PROGRAM:
         reason = _bilingual_field(p, "reason", is_uz=is_uz)
         return _t(
-            ru=f'🏁❌ не попала в программу\n   "{reason}"',
-            uz=f'🏁❌ dasturga kirmadi\n   "{reason}"',
+            ru=f'🏁 не попала в программу\n   "{reason}"',
+            uz=f'🏁 dasturga kirmadi\n   "{reason}"',
         )
     logger.warning(
         "history_unknown_event_type",

@@ -52,8 +52,8 @@ class PeriodMainLineTemplates:
         days_word: str,
     ) -> str:
         return _t(
-            ru=f"💊✅ Пила коки {start_iso}–{end_iso} ({days_word})",
-            uz=f"💊✅ Kokini ichgan {start_iso}–{end_iso} ({days_word})",
+            ru=f"💊 Пила коки {start_iso}–{end_iso} ({days_word})",
+            uz=f"💊 Kokini ichgan {start_iso}–{end_iso} ({days_word})",
         )
 
     @staticmethod
