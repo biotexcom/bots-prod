@@ -83,7 +83,99 @@ Completed phases: see `docs/plans/` + `PROGRESS.md` + `git log --oneline`.
    - `.claude/rules/unitalk-api.md` — update the "Call states in `api/history/get`" table with the new FAIL/31 and FAIL/65 rows. Revise the note on "Cause code reliability" since FAIL/41 is NOT a dead number — document correct carrier semantics (temporary unroutable vs permanent rejection).
    - `.claude/rules/handlers.md` §15 — add a note about `_NO_CALL_COMBOS` change (FAIL/41 now permits retry).
 ### potential
-All phases S1a–S11 DONE. New pipeline package `potential/` alongside `call_bot/`. Full architecture: `docs/potential/architecture.md`. Business specs: `docs/potential/*.md`. See `CLAUDE.md` for the per-phase done summary and `docs/plans/` for implementation plans.
+All phases S1a–S11 DONE. **Phase S12 PENDING** — main-card UI overhaul + LLM 4-field normalization (см. ниже). **Phase S13 PENDING** — `reason_ru`/`reason_uz` legacy cleanup (см. ниже). New pipeline package `potential/` alongside `call_bot/`. Full architecture: `docs/potential/architecture.md`. Business specs: `docs/potential/*.md`. See `CLAUDE.md` for the per-phase done summary and `docs/plans/` for implementation plans.
+
+<!-- Phase S13 PENDING 2026-04-30 — added on the same day as the S12 partial ship; cleanup of the legacy reason_*/description_*/doctor_note_*/added_description_* keys that S12 keeps as additive backward-compat -->
+#### Phase S13 (PENDING 2026-04-30): legacy `reason_*` / `description_*` / `doctor_note_*` / `added_description_*` cleanup
+
+**Context:** Phase S12 (T1-T7 shipped 2026-04-30) added 4 new payload keys (`short_ru` / `short_uz` / `full_ru` / `full_uz`) to every LLM-bearing event payload alongside the legacy keys (`reason_ru` / `reason_uz` for `period`/`other`/`finale`/`archive`/`callback`; `description_ru`/`description_uz` for `track_c.save_waiting_other` + `analyses.record_verdict_treatment`'s ACTION_SCHEDULED sub-event; `doctor_note_ru`/`doctor_note_uz` for `analyses.record_verdict_treatment` + `record_verdict_rejected`'s ANALYSIS_RESULT sub-event; `added_description_ru`/`added_description_uz` for `analyses.prolong_treatment`). The legacy keys are written redundantly for one cycle so existing readers continue to work and old events in `candidate_events` (S3-S11 vintage) keep rendering. Phase S13 drops the legacy keys.
+
+**Goal:** Remove every legacy bilingual payload key + the `@deprecated` `reason_ru`/`reason_uz` properties on `NormalizedResult` model, after migrating all readers to the new `short_*`/`full_*` keys with a graceful fallback chain for legacy events.
+
+**Workflow BEFORE writing code:**
+1. **Skip brainstorm** — scope mechanical, no design decisions.
+2. **Read 4 skills** (subset of §2.1 — only what touches the cleanup): `python-design-patterns`, `python-layered-architecture`, `python-idioms`, `error-handling-patterns`.
+3. **Pre-mortem** — explicit:
+   - **PM-S13-1**: Old `candidate_events` rows still have ONLY legacy keys (`reason_ru`/`reason_uz` etc.), no `short_*`/`full_*`. Reader must check both. Mitigation: every reader site applies graceful fallback chain `payload.get("short_ru") or payload.get("reason_ru") or payload.get("description_ru") or ""` — order matters (newest key first).
+   - **PM-S13-2**: A future `S12` consumer-callsite (T8+ work) might write `full_ru` ≠ legacy mapping. Once S13 drops `reason_*`, no place needs the alias. Mitigation: drift-lock test source-greps services for legacy key writes and asserts 0.
+   - **PM-S13-3**: `NormalizedResult.reason_ru`/`reason_uz` `@deprecated` properties are referenced in tests via `.reason_ru` access (some tests still use the alias). Removal of the property breaks those tests. Mitigation: source-grep tests for `.reason_ru`/`.reason_uz` access, migrate to `.short_ru`/`.short_uz`.
+
+**Scope (mechanical):**
+1. **Migrate ~30 reader sites** that read `payload.get("reason_ru")` / `payload["reason_ru"]` / `payload.get("description_ru")` / `payload.get("doctor_note_ru")` / `payload.get("added_description_ru")` to use a graceful fallback chain. New helper `payload_field(payload, "ru")` in `potential/services/_payload.py` that walks `["short_ru", "reason_ru", "description_ru", "doctor_note_ru", "added_description_ru"]` until non-empty. Same for `_uz`. Files affected (current grep):
+   - `potential/services/track_state/other.py:144-145` — Track C closed-state reason resolution.
+   - `potential/features/potential_pipeline/render/callback_confirm.py:74-82` — return-to-queue confirmation.
+   - `potential/features/potential_pipeline/handlers/archive/archive_flow.py:225-226` — archive flow legacy display.
+   - `potential/features/potential_pipeline/handlers/archive/auto_criteria.py:130-131` — final-reason re-write.
+   - `potential/features/potential_pipeline/handlers/callback/return_flow.py:276-277` — suggestion display.
+   - Any other `.get("reason_ru")` / `.get("description_ru")` / `.get("doctor_note_ru")` / `.get("added_description_ru")` site found by source-grep at the start of the phase.
+2. **Drop legacy keys from service writes** — 6 service files (`period_service`, `analysis_service`, `other_service`, `finale_service`, `archive_service`, `callback_service`): remove every `"reason_ru": ...` / `"reason_uz": ...` / `"description_ru": ...` / `"description_uz": ...` / `"doctor_note_ru": ...` / `"doctor_note_uz": ...` / `"added_description_ru": ...` / `"added_description_uz": ...` line from payload dicts. Keep ONLY `short_*` / `full_*` (+ track-specific keys like `kind`/`end_date`/`new_end_date`/`reason_code`/`verdict` that are NOT bilingual text).
+3. **Drop `@deprecated` properties** from `potential/models/llm.py:NormalizedResult`. The two property blocks (8 lines + the `from warnings import deprecated` import) go.
+4. **Drop legacy parameter names from service Protocols** — keep `short_ru`/`short_uz`/`full_ru`/`full_uz` only. Rename the existing `reason_ru` / `description_ru` etc. params to `short_ru` (or delete + replace). `period_service.cancel_waiting_period(reason_ru=, reason_uz=)` → `cancel_waiting_period(short_ru=, short_uz=, full_ru=, full_uz=)`. Same for the other 9 Protocols.
+5. **Update consumer callsites** — 12 flow files in `handlers/track_*/`, `handlers/finale/`, `handlers/archive/`, `handlers/callback/` change `reason_ru=ctx.reason_ru` to `short_ru=ctx.short_ru, full_ru=ctx.full_ru`. Drop `ctx.reason_ru` / `ctx.reason_uz` reads (use `ctx.short_*` directly).
+6. **Drop `SaveContext.reason_ru`/`reason_uz`** in `libs/flows/text_input_llm.py`. Only `short_*` + `full_*` remain. `build_save_context` reads only the new FSM keys.
+
+**Drift-locks:**
+- **DL-S13-1**: `tests/potential/services/test_drift_locks_s13.py` — source-grep all 6 service files for `"reason_ru"` / `"reason_uz"` / `"description_ru"` / `"description_uz"` / `"doctor_note_ru"` / `"doctor_note_uz"` / `"added_description_ru"` / `"added_description_uz"` ⇒ assert 0 matches.
+- **DL-S13-2**: Same source-grep against handler `handlers/**/*.py` ⇒ assert 0 matches.
+- **DL-S13-3**: `tests/potential/models/test_llm.py` — assert `hasattr(NormalizedResult, "reason_ru")` is False.
+- **DL-S13-4**: `tests/potential/scenarios/test_legacy_payload_read.py` — Hypothesis: arbitrary legacy event row (only `reason_ru`/`reason_uz` populated) → reader returns the right text via fallback chain.
+
+**Service tests:** every service test from S12 (`test_period_service.py` / `test_analysis_service.py` / `test_other_service.py` / `test_finale_service_mark_not_joined.py`) updates payload-equality assertions to expect ONLY 4 bilingual keys (`short_ru`/`short_uz`/`full_ru`/`full_uz`).
+
+**Update specs and rules (MANDATORY — part of phase completion per rule 1.1):**
+- `docs/potential/llm-normalization.md` — update §16 Status section: mark S13 cleanup applied; legacy keys gone.
+- `docs/potential/architecture.md` — note in §14.4 / §22 that the bilingual payload keys are exactly `short_ru/short_uz/full_ru/full_uz` (no legacy aliases).
+- `.claude/rules/handlers.md §37` — drop the `reason_*`/`description_*` mention from the consumer-flow recipe; consumer passes `short_*`+`full_*` only.
+- `CLAUDE.md` — append "S13 DONE" bullet.
+- This file (development-plan.md) — move S13 to DONE-list; bump done range to "S1a–S13 DONE".
+
+**Post-work:** standard cycle (`/lint` → `/test-quality` → `/audit` → `/pr-review-toolkit:review-pr` (or manual 6-pass) → `/commit` → `/progress`).
+
+**Estimated effort:** ~4 hours mechanical work (no design decisions). Cannot run before S12 T8-T34 completes — until consumers pass real `full_*` (post-T8), the `reason_*` legacy mapping is the only thing populating `short_*` and `full_*` in payload. Drop too early ⇒ `full_*` becomes empty for new events.
+
+<!-- Phase S12 PENDING 2026-04-29 -->
+#### Phase S12 (PENDING 2026-04-29): Main card UI overhaul + LLM 4-field normalization
+
+**Source of truth (READ FIRST):**
+- `docs/potential/main-card.md` — полный спек новой карточки (структура, шапка, треки в `<blockquote>`, эмодзи-палитра, тексты состояний, саб-карты, финальные режимы, примеры)
+- `docs/potential/llm-normalization.md` — LLM-flow (4 поля: short_ru/uz + full_ru/uz, промпты `«Введите текст…»` / `«Выбери дату»`, one-step save без confirm, compound flow для лечения/Track C, провайдер Claude Sonnet 4.6)
+
+**Implementation plan:** `docs/plans/2026-04-30-phase-s12.md` — full task breakdown (36 tasks, 16 PM-S12 pre-mortem entries, drift-locks, manual mutation analysis targets, manual UAT). Validated against 16 skills per §2.1 + §2.2.
+
+**Workflow BEFORE writing code (MANDATORY per `CLAUDE.md` §"Development workflow" + this file §3.1):**
+1. **Skip brainstorm** — scope полностью определён двумя спеками выше. Никаких design-решений не осталось — обсуждение завершилось 2026-04-29.
+2. **Read 14 skills in main context** per §2.1 + §2.2 (skip `fastapi-patterns`, `docker-patterns`, `docker-networking-images` — phase про rendering + LLM провайдер swap, не про FastAPI/Docker). Plan уже валидирован против 16 skills (включая `claude-api` + `test-quality`) — see `docs/plans/2026-04-30-phase-s12.md`.
+3. **Pre-mortem (PM-S12-N)** — выписаны в plan-файле как concrete entries (16 штук): blockquote rendering / API down / legacy payload / iPhone SE 32-char / API rate limits / Pydantic migration / one-step save sweep / drill-down stateless / API key missing / Mode 2 popup-block / cache invalidator / SDK shape pin / refusal handling / APITimeoutError catch / drill-down dup-click / blockquote expandable client compat.
+4. **Execute** — main context only, no subagents per `CLAUDE.md` post-work rule. Plan tasks выполняются по порядку (Task 1 → Task 36).
+5. **Post-work cycle** — стандартная последовательность в конце.
+
+**Scope (high level — детали в `docs/plans/2026-04-30-phase-s12.md`):**
+1. **Карточка переписана** под `<blockquote>` per track + сжатая шапка + компактные телефоны + новая эмодзи-палитра (🌙 / 🔖 / 🎉) + натуральные слова состояний + relative dates с полными месяцами + `<blockquote expandable>` для развёртки.
+2. **LLM API расширен** до 4 полей (`short_ru` / `short_uz` / `full_ru` / `full_uz`).
+3. **LLM-провайдер сменён** с Gemini на Claude Sonnet 4.6 через **Anthropic Python SDK** (`messages.parse(output_format=NormalizedResult)`, prompt caching, SDK auto-retry).
+4. **One-step save** — confirm экран удалён. Trainee пишет → бот сразу сейвит. Редактирования НЕТ. Закрытое событие = immutable.
+5. **Drill-down `[⚡ Действия]`** — основная клавиатура карточки уменьшена. 4 трека спрятаны за `[⚡ Действия]` → меняется только клавиатура.
+6. **Промпты унифицированы** — `«Введите текст…»` для всех LLM-вводов, `«Выбери дату»` для всех DatePicker.
+7. **Продление лечения с выбором пути** — `[📅 Только дату]` ИЛИ `[📝 Уточнить]`.
+8. **Bilingual via `_lang_var`** сохранён.
+
+**Update specs and rules (MANDATORY — part of phase completion per rule 1.1):**
+- `docs/potential/main-card.md` — уже обновлён.
+- `docs/potential/llm-normalization.md` — уже создан. Mark Phase S12 как applied при завершении.
+- `docs/potential/architecture.md` — добавить §22 «Main card UI (Phase S12)» — pointer to `main-card.md` + `llm-normalization.md`.
+- `.claude/rules/templates.md §11` — отметить новую эмодзи-палитру + правило «одна иконка на строку» + натуральные слова просрочки.
+- `.claude/rules/handlers.md §11` — добавить `da` (CardDrillDown) callback prefix к инвентарю; §37 обновить one-step LLM save pattern.
+- `.claude/rules/dependency-injection.md §21` — заменить `GeminiLLMNormalizer` на `ClaudeSonnet46LLMNormalizer`, упомянуть Anthropic SDK + prompt caching.
+- `.claude/rules/middleware.md §15` — обновить ContentFilter registration count: 24 (S9) → 12 (S12 — `waiting_input` only per consumer).
+- `CLAUDE.md` — append S12 DONE bullet рядом с S11.
+- This file (development-plan.md) — переместить S12 в DONE-список, обновить «All phases S1a–S12 DONE».
+
+**Persistent rules (apply):**
+- **Bilingual UI rule** — все промпты, кнопки, попапы — через `_t(ru, uz)`. Каждый templates-файл — UZ-test через `_lang_var.set("uz")`.
+- **State persistence rule** — FSM-состояния compound-flow живут в `RedisStorage` (уже настроено). При перезапуске бота незавершённый flow продолжается с того же шага.
+- **HTML safety rule (NEW for S12):** все LLM-derived строки (`short_*`, `full_*`) MUST go through `html.escape()` before embedding в `<blockquote>` body — LLM output untrusted, может содержать `&` `<` `>`.
+
+**Post-work:** standard cycle (`/lint` → `/test-quality` → `/audit` → `/pr-review-toolkit:review-pr` (or manual 6-pass) → `/commit` → `/progress`).
 
 <!-- Phase S11 DONE 2026-04-28 -->
 #### Phase S11 (DONE 2026-04-28): List UI overhaul — readability pass per `docs/potential/potential-list-ui.md`
