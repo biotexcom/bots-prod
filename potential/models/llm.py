@@ -1,26 +1,28 @@
-"""LLMNormalizer models -- structured-output schema + domain result.
+"""LLMNormalizer models — structured-output schema + domain result.
 
-`NormalizedPair` is the Gemini response_schema (pure Pydantic so google-genai
-can deserialize). `NormalizedResult` is the domain-layer frozen slots
-dataclass the service returns -- includes flags consumers need for UX
-branching (manual fallback when llm_failed).
+Phase S12 — `NormalizedResult` migrated to Pydantic BaseModel with 4 fields
+(`short_ru`/`short_uz` ≤20-char list summary, `full_ru`/`full_uz` ≤500-char
+expandable body) so it can be passed directly to
+`anthropic.AsyncAnthropic.messages.parse(output_format=NormalizedResult)`.
+
+Transitional shim: `reason_ru` / `reason_uz` properties forward to the
+`short_*` equivalents and emit `DeprecationWarning` (PEP 702 typed
+deprecation). Removed in S13.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from typing import Literal
+from warnings import deprecated
 
 from pydantic import BaseModel, ConfigDict
 
 
 class NormalizedPair(BaseModel):
-    """Gemini response_schema -- ru + uz versions of the same phrase.
+    """Legacy Gemini response_schema — removed in S12 once Anthropic SDK swap is complete.
 
-    NOTE: no `extra="forbid"` -- Pydantic would emit
-    `additionalProperties: false` which Gemini API rejects (HTTP 400
-    "Unknown name 'additional_properties'"). Frozen still enforced so we
-    can't mutate parsed results domain-side.
+    Kept for one cycle for the existing Gemini code path; deleted with the
+    Gemini implementation in `potential/services/llm_normalizer.py`.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -29,10 +31,31 @@ class NormalizedPair(BaseModel):
     uz: str
 
 
-@dataclass(frozen=True, slots=True)
-class NormalizedResult:
-    reason_ru: str
-    reason_uz: str
+class NormalizedResult(BaseModel):
+    """Phase S12 — 4-field bilingual normalization result.
+
+    `short_*` fields are clamped to ≤20 chars (list-mode summary). `full_*`
+    fields are clamped to ≤500 chars (Подробнее... ▾ expandable body).
+    `original_lang` records the input language for audit/log; consumers
+    pick `short_ru`/`short_uz` etc. by `_lang_var.get()` at render time.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    short_ru: str
+    short_uz: str
+    full_ru: str
+    full_uz: str
     original_lang: Literal["ru", "uz"]
     normalized_by_llm: bool
     llm_failed: bool = False
+
+    @property
+    @deprecated("Use NormalizedResult.short_ru instead (S13 will remove this shim).")
+    def reason_ru(self) -> str:
+        return self.short_ru
+
+    @property
+    @deprecated("Use NormalizedResult.short_uz instead (S13 will remove this shim).")
+    def reason_uz(self) -> str:
+        return self.short_uz

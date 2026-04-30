@@ -142,6 +142,10 @@ async def test_build_save_context_reads_fsm_data(dp: Dispatcher) -> None:
         reason_uz="salom",
         original_lang="ru",
         normalized_by_llm=True,
+        short_ru="привет",
+        short_uz="salom",
+        full_ru="привет",
+        full_uz="salom",
     )
 
 

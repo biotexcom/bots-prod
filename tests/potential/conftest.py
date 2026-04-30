@@ -42,16 +42,24 @@ def _spec_llm_mock() -> AsyncMock:
     # @runtime_checkable Protocol structural check.
     # PM-S11-18: pre-fill normalize_short with a sane default so tests that
     # don't override it still get a NormalizedResult (not a bare MagicMock).
+    # Phase S12 — 4-field schema (short_*+full_*); reason_* gone (deprecation
+    # shim still resolves on the model itself, but the mock returns canonical
+    # field names).
     from potential.models.llm import NormalizedResult
 
-    mock = AsyncMock(spec=GeminiLLMNormalizer)
-    mock.normalize_short.return_value = NormalizedResult(
-        reason_ru="x",
-        reason_uz="x",
+    default = NormalizedResult(
+        short_ru="x",
+        short_uz="x",
+        full_ru="x",
+        full_uz="x",
         original_lang="ru",
         normalized_by_llm=False,
         llm_failed=False,
     )
+
+    mock = AsyncMock(spec=GeminiLLMNormalizer)
+    mock.normalize_short.return_value = default
+    mock.normalize_bilingual.return_value = default
     return mock
 
 

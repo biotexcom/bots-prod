@@ -33,12 +33,16 @@ def llm() -> AsyncMock:
     # spec=GeminiLLMNormalizer so isinstance(mock, LLMNormalizer) passes via
     # @runtime_checkable Protocol structural check.
     mock = AsyncMock(spec=GeminiLLMNormalizer)
-    mock.normalize_bilingual.return_value = NormalizedResult(
-        reason_ru="исправленный текст",
-        reason_uz="tuzatilgan matn",
+    canned = NormalizedResult(
+        short_ru="испр. текст",
+        short_uz="tuzat. matn",
+        full_ru="исправленный текст",
+        full_uz="tuzatilgan matn",
         original_lang="ru",
         normalized_by_llm=True,
     )
+    mock.normalize_bilingual.return_value = canned
+    mock.normalize_short.return_value = canned
     return mock
 
 

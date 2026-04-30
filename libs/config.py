@@ -57,8 +57,11 @@ class Settings(BaseSettings):
     domain: str = ""
     telegram_webhook_secret: str = ""
 
-    # Google Gemini (consumed by potential LLM normalizer)
+    # Google Gemini (legacy — kept until libs/ocr migration; potential LLM uses Anthropic post-S12)
     gemini_api_key: str = ""
+
+    # Anthropic Claude (consumed by potential LLM normalizer post-S12)
+    anthropic_api_key: str = ""
 
     # Error topic for error alerts → Telegram
     error_topic_group_id: int = 0
@@ -75,6 +78,7 @@ class Settings(BaseSettings):
             "redis_url": self.redis_url,
             "domain": self.domain,
             "telegram_webhook_secret": self.telegram_webhook_secret,
+            "anthropic_api_key": self.anthropic_api_key,
             "call.unitalk_api_token": self.call.unitalk_api_token,
             "call.unitalk_webhook_secret": self.call.unitalk_webhook_secret,
         }

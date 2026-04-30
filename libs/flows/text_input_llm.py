@@ -93,6 +93,13 @@ class SaveContext:
     reason_uz: str
     original_lang: str
     normalized_by_llm: bool
+    # Phase S12 — 4-field LLM contract. `reason_*` aliases map to `short_*`
+    # for one cycle; consumers should migrate to `short_*` / `full_*` and the
+    # `reason_*` fields will be removed in S13.
+    short_ru: str = ""
+    short_uz: str = ""
+    full_ru: str = ""
+    full_uz: str = ""
 
 
 AsyncStrGetter = Callable[[int, int, str], Awaitable[str]]
@@ -158,15 +165,23 @@ async def build_save_context(
     """
     assert cb.from_user is not None
     data = await state.get_data()
+    short_ru = str(data["normalized_ru"])
+    short_uz = str(data["normalized_uz"])
+    full_ru = str(data.get("full_ru", short_ru))
+    full_uz = str(data.get("full_uz", short_uz))
     return SaveContext(
         telegram_id=cb.from_user.id,
         entity_id=int(data[entity_id_key]),
         thread_id=int(data["entry_thread_id"]),
         entry_msg_id=int(data["entry_msg_id"]),
-        reason_ru=str(data["normalized_ru"]),
-        reason_uz=str(data["normalized_uz"]),
+        reason_ru=short_ru,
+        reason_uz=short_uz,
         original_lang=str(data["source_lang"]),
         normalized_by_llm=bool(data["normalized_by_llm"]),
+        short_ru=short_ru,
+        short_uz=short_uz,
+        full_ru=full_ru,
+        full_uz=full_uz,
     )
 
 
@@ -288,15 +303,17 @@ def create_text_input_llm_router(config: TextInputLLMConfig) -> Router:
         await state.update_data(
             original_text=msg.text or "",
             source_lang=lang,
-            normalized_ru=result.reason_ru,
-            normalized_uz=result.reason_uz,
+            normalized_ru=result.short_ru,
+            normalized_uz=result.short_uz,
+            full_ru=result.full_ru,
+            full_uz=result.full_uz,
             normalized_by_llm=result.normalized_by_llm,
             llm_failed=result.llm_failed,
         )
         await state.set_state(config.state("waiting_confirm"))
 
         data = await state.get_data()
-        shown = result.reason_ru if lang == "ru" else result.reason_uz
+        shown = result.short_ru if lang == "ru" else result.short_uz
         render_text = await (
             config.llm_failed_text if result.llm_failed else config.confirm_text
         )(
@@ -368,9 +385,14 @@ def create_text_input_llm_router(config: TextInputLLMConfig) -> Router:
         # "Edit" can persist any-length text and break list rendering width.
         if config.llm_method == "short":
             text_raw = text_raw[:_MANUAL_SHORT_MAX].rstrip()
+        # Phase S12: manual path populates both `normalized_*` (short) and
+        # `full_*` from the raw trainee text — no LLM call, so the long
+        # version equals the short version for this code path.
         await state.update_data(
             normalized_ru=text_raw,
             normalized_uz=text_raw,
+            full_ru=text_raw,
+            full_uz=text_raw,
             normalized_by_llm=False,
             llm_failed=False,
             source_lang=lang,
