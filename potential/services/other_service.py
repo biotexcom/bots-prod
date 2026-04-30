@@ -43,6 +43,8 @@ class OtherService:
         original_lang: str,
         normalized_by_llm: bool,
         end_date: date,
+        full_ru: str = "",
+        full_uz: str = "",
     ) -> int:
         eid = await self._writer.append(
             contact_id=contact_id,
@@ -51,6 +53,10 @@ class OtherService:
                 "kind": "other",
                 "description_ru": description_ru,
                 "description_uz": description_uz,
+                "short_ru": description_ru,
+                "short_uz": description_uz,
+                "full_ru": full_ru or description_ru,
+                "full_uz": full_uz or description_uz,
                 "original_lang": original_lang,
                 "normalized_by_llm": normalized_by_llm,
                 "end_date": end_date.isoformat(),
@@ -124,6 +130,8 @@ class OtherService:
         reason_uz: str,
         original_lang: str,
         normalized_by_llm: bool,
+        full_ru: str = "",
+        full_uz: str = "",
     ) -> int:
         eid = await self._writer.append(
             contact_id=contact_id,
@@ -133,6 +141,10 @@ class OtherService:
                 "reason_code": ReasonCode.OTHER_CANCELLED.value,
                 "reason_ru": reason_ru,
                 "reason_uz": reason_uz,
+                "short_ru": reason_ru,
+                "short_uz": reason_uz,
+                "full_ru": full_ru or reason_ru,
+                "full_uz": full_uz or reason_uz,
                 "original_lang": original_lang,
                 "normalized_by_llm": normalized_by_llm,
             },

@@ -127,6 +127,8 @@ class PeriodService:
         reason_uz: str,
         original_lang: str,
         normalized_by_llm: bool,
+        full_ru: str = "",
+        full_uz: str = "",
     ) -> int:
         eid = await self._writer.append(
             contact_id=contact_id,
@@ -136,6 +138,10 @@ class PeriodService:
                 "reason_code": ReasonCode.PERIOD_CANCELLED.value,
                 "reason_ru": reason_ru,
                 "reason_uz": reason_uz,
+                "short_ru": reason_ru,
+                "short_uz": reason_uz,
+                "full_ru": full_ru or reason_ru,
+                "full_uz": full_uz or reason_uz,
                 "original_lang": original_lang,
                 "normalized_by_llm": normalized_by_llm,
             },
@@ -183,6 +189,8 @@ class PeriodService:
         reason_uz: str,
         original_lang: str,
         normalized_by_llm: bool,
+        full_ru: str = "",
+        full_uz: str = "",
     ) -> int:
         eid = await self._writer.append(
             contact_id=contact_id,
@@ -192,6 +200,10 @@ class PeriodService:
                 "reason_code": ReasonCode.STOPPED_COKE.value,
                 "reason_ru": reason_ru,
                 "reason_uz": reason_uz,
+                "short_ru": reason_ru,
+                "short_uz": reason_uz,
+                "full_ru": full_ru or reason_ru,
+                "full_uz": full_uz or reason_uz,
                 "original_lang": original_lang,
                 "normalized_by_llm": normalized_by_llm,
             },

@@ -140,6 +140,8 @@ class AnalysisService:
         reason_uz: str,
         original_lang: str,
         normalized_by_llm: bool,
+        full_ru: str = "",
+        full_uz: str = "",
     ) -> int:
         eid = await self._writer.append(
             contact_id=contact_id,
@@ -149,6 +151,10 @@ class AnalysisService:
                 "reason_code": ReasonCode.NO_SHOW.value,
                 "reason_ru": reason_ru,
                 "reason_uz": reason_uz,
+                "short_ru": reason_ru,
+                "short_uz": reason_uz,
+                "full_ru": full_ru or reason_ru,
+                "full_uz": full_uz or reason_uz,
                 "original_lang": original_lang,
                 "normalized_by_llm": normalized_by_llm,
             },
@@ -197,6 +203,8 @@ class AnalysisService:
         original_lang: str,
         normalized_by_llm: bool,
         treatment_end_date: date,
+        full_ru: str = "",
+        full_uz: str = "",
     ) -> tuple[int, int]:
         # ANALYSIS_RESULT MUST come BEFORE ACTION_SCHEDULED(treatment) --
         # compute_track_b reads result first to enable TREATMENT_ACTIVE transition.
@@ -210,6 +218,10 @@ class AnalysisService:
                         "verdict": "treatment_needed",
                         "doctor_note_ru": doctor_note_ru,
                         "doctor_note_uz": doctor_note_uz,
+                        "short_ru": doctor_note_ru,
+                        "short_uz": doctor_note_uz,
+                        "full_ru": full_ru or doctor_note_ru,
+                        "full_uz": full_uz or doctor_note_uz,
                         "original_lang": original_lang,
                         "normalized_by_llm": normalized_by_llm,
                     },
@@ -222,6 +234,10 @@ class AnalysisService:
                         "kind": "treatment",
                         "description_ru": doctor_note_ru,
                         "description_uz": doctor_note_uz,
+                        "short_ru": doctor_note_ru,
+                        "short_uz": doctor_note_uz,
+                        "full_ru": full_ru or doctor_note_ru,
+                        "full_uz": full_uz or doctor_note_uz,
                         "end_date": treatment_end_date.isoformat(),
                         "original_lang": original_lang,
                         "normalized_by_llm": normalized_by_llm,
@@ -249,6 +265,8 @@ class AnalysisService:
         doctor_reason_uz: str,
         original_lang: str,
         normalized_by_llm: bool,
+        full_ru: str = "",
+        full_uz: str = "",
     ) -> tuple[int, int]:
         # ANALYSIS_RESULT MUST come BEFORE CONTACT_REJECTED -- compute_card_mode
         # observes CONTACT_REJECTED to flip into Mode 3, after the verdict closes
@@ -263,6 +281,10 @@ class AnalysisService:
                         "verdict": "rejected",
                         "doctor_note_ru": doctor_reason_ru,
                         "doctor_note_uz": doctor_reason_uz,
+                        "short_ru": doctor_reason_ru,
+                        "short_uz": doctor_reason_uz,
+                        "full_ru": full_ru or doctor_reason_ru,
+                        "full_uz": full_uz or doctor_reason_uz,
                         "original_lang": original_lang,
                         "normalized_by_llm": normalized_by_llm,
                     },
@@ -275,6 +297,10 @@ class AnalysisService:
                         "reason_code": ReasonCode.DOCTOR_REJECT.value,
                         "reason_ru": doctor_reason_ru,
                         "reason_uz": doctor_reason_uz,
+                        "short_ru": doctor_reason_ru,
+                        "short_uz": doctor_reason_uz,
+                        "full_ru": full_ru or doctor_reason_ru,
+                        "full_uz": full_uz or doctor_reason_uz,
                         "original_lang": original_lang,
                         "normalized_by_llm": normalized_by_llm,
                     },
@@ -302,6 +328,8 @@ class AnalysisService:
         original_lang: str,
         normalized_by_llm: bool,
         new_end_date: date,
+        full_ru: str = "",
+        full_uz: str = "",
     ) -> int:
         eid = await self._writer.append(
             contact_id=contact_id,
@@ -311,6 +339,10 @@ class AnalysisService:
                 "new_end_date": new_end_date.isoformat(),
                 "added_description_ru": added_description_ru,
                 "added_description_uz": added_description_uz,
+                "short_ru": added_description_ru,
+                "short_uz": added_description_uz,
+                "full_ru": full_ru or added_description_ru,
+                "full_uz": full_uz or added_description_uz,
                 "original_lang": original_lang,
                 "normalized_by_llm": normalized_by_llm,
             },
@@ -334,6 +366,8 @@ class AnalysisService:
         reason_uz: str,
         original_lang: str,
         normalized_by_llm: bool,
+        full_ru: str = "",
+        full_uz: str = "",
     ) -> int:
         eid = await self._writer.append(
             contact_id=contact_id,
@@ -343,6 +377,10 @@ class AnalysisService:
                 "reason_code": ReasonCode.NOT_TREATED.value,
                 "reason_ru": reason_ru,
                 "reason_uz": reason_uz,
+                "short_ru": reason_ru,
+                "short_uz": reason_uz,
+                "full_ru": full_ru or reason_ru,
+                "full_uz": full_uz or reason_uz,
                 "original_lang": original_lang,
                 "normalized_by_llm": normalized_by_llm,
             },

@@ -83,6 +83,10 @@ async def test_successful_append_returns_event_id(
         "reason_code": "not_joined",
         "reason_ru": "муж запретил",
         "reason_uz": "eri ruxsat bermadi",
+        "short_ru": "муж запретил",
+        "short_uz": "eri ruxsat bermadi",
+        "full_ru": "муж запретил",
+        "full_uz": "eri ruxsat bermadi",
         "original_lang": "uz",
         "normalized_by_llm": True,
     }

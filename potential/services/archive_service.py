@@ -82,6 +82,8 @@ class ArchiveService:
         criteria_matched: Sequence[str],
         original_lang: str,
         normalized_by_llm: bool,
+        full_ru: str = "",
+        full_uz: str = "",
     ) -> int:
         """Atomically persist the `[🗑 В архив]` finalization. Returns event id.
 
@@ -94,6 +96,10 @@ class ArchiveService:
             "reason_code": reason_code,
             "reason_ru": reason_ru,
             "reason_uz": reason_uz,
+            "short_ru": reason_ru,
+            "short_uz": reason_uz,
+            "full_ru": full_ru or reason_ru,
+            "full_uz": full_uz or reason_uz,
             "criteria_matched": list(criteria_matched),
             "original_lang": original_lang,
             "normalized_by_llm": normalized_by_llm,

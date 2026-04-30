@@ -138,6 +138,10 @@ async def test_cancel_waiting_period(
         "reason_code": ReasonCode.PERIOD_CANCELLED.value,
         "reason_ru": "ошибка",
         "reason_uz": "xato",
+        "short_ru": "ошибка",
+        "short_uz": "xato",
+        "full_ru": "ошибка",
+        "full_uz": "xato",
         "original_lang": "ru",
         "normalized_by_llm": True,
     }
@@ -183,6 +187,10 @@ async def test_stop_coke(
         "reason_code": ReasonCode.STOPPED_COKE.value,
         "reason_ru": "побочки",
         "reason_uz": "yon ta'sirlar",
+        "short_ru": "побочки",
+        "short_uz": "yon ta'sirlar",
+        "full_ru": "побочки",
+        "full_uz": "yon ta'sirlar",
         "original_lang": "ru",
         "normalized_by_llm": True,
     }

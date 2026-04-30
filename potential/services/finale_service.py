@@ -171,6 +171,8 @@ class FinaleService:
         reason_uz: str,
         original_lang: str,
         normalized_by_llm: bool,
+        full_ru: str = "",
+        full_uz: str = "",
     ) -> int:
         """Atomically persist the `[🏁❌ Не попала в программу]` finalization.
 
@@ -191,6 +193,10 @@ class FinaleService:
                     "reason_code": "not_joined",
                     "reason_ru": reason_ru,
                     "reason_uz": reason_uz,
+                    "short_ru": reason_ru,
+                    "short_uz": reason_uz,
+                    "full_ru": full_ru or reason_ru,
+                    "full_uz": full_uz or reason_uz,
                     "original_lang": original_lang,
                     "normalized_by_llm": normalized_by_llm,
                 },

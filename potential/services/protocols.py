@@ -142,6 +142,8 @@ class PeriodCanceller(Protocol):
         reason_uz: str,
         original_lang: Literal["ru", "uz"],
         normalized_by_llm: bool,
+        full_ru: str = "",
+        full_uz: str = "",
     ) -> int: ...
 
 
@@ -168,6 +170,8 @@ class CokeStopper(Protocol):
         reason_uz: str,
         original_lang: Literal["ru", "uz"],
         normalized_by_llm: bool,
+        full_ru: str = "",
+        full_uz: str = "",
     ) -> int: ...
 
 
@@ -223,6 +227,8 @@ class AnalysesNoShowCanceller(Protocol):
         reason_uz: str,
         original_lang: Literal["ru", "uz"],
         normalized_by_llm: bool,
+        full_ru: str = "",
+        full_uz: str = "",
     ) -> int: ...
 
 
@@ -252,6 +258,8 @@ class AnalysisVerdictRecorder(Protocol):
         original_lang: Literal["ru", "uz"],
         normalized_by_llm: bool,
         treatment_end_date: date,
+        full_ru: str = "",
+        full_uz: str = "",
     ) -> tuple[int, int]: ...
 
     async def record_verdict_rejected(
@@ -264,6 +272,8 @@ class AnalysisVerdictRecorder(Protocol):
         doctor_reason_uz: str,
         original_lang: Literal["ru", "uz"],
         normalized_by_llm: bool,
+        full_ru: str = "",
+        full_uz: str = "",
     ) -> tuple[int, int]: ...
 
 
@@ -280,6 +290,8 @@ class TreatmentProlonger(Protocol):
         original_lang: Literal["ru", "uz"],
         normalized_by_llm: bool,
         new_end_date: date,
+        full_ru: str = "",
+        full_uz: str = "",
     ) -> int: ...
 
 
@@ -295,6 +307,8 @@ class TreatmentCanceller(Protocol):
         reason_uz: str,
         original_lang: Literal["ru", "uz"],
         normalized_by_llm: bool,
+        full_ru: str = "",
+        full_uz: str = "",
     ) -> int: ...
 
 
@@ -313,6 +327,8 @@ class OtherSaver(Protocol):
         original_lang: Literal["ru", "uz"],
         normalized_by_llm: bool,
         end_date: date,
+        full_ru: str = "",
+        full_uz: str = "",
     ) -> int: ...
 
 
@@ -351,6 +367,8 @@ class OtherCanceller(Protocol):
         reason_uz: str,
         original_lang: Literal["ru", "uz"],
         normalized_by_llm: bool,
+        full_ru: str = "",
+        full_uz: str = "",
     ) -> int: ...
 
 
@@ -394,6 +412,8 @@ class QueueReturner(Protocol):
         original_lang: Literal["ru", "uz"],
         normalized_by_llm: bool,
         previous_event_id: int | None,
+        full_ru: str = "",
+        full_uz: str = "",
     ) -> int: ...
 
 
@@ -418,6 +438,8 @@ class NotJoinedMarker(Protocol):
         reason_uz: str,
         original_lang: Literal["ru", "uz"],
         normalized_by_llm: bool,
+        full_ru: str = "",
+        full_uz: str = "",
     ) -> int: ...
 
 
@@ -447,4 +469,6 @@ class ContactArchiver(Protocol):
         criteria_matched: Sequence[str],
         original_lang: Literal["ru", "uz"],
         normalized_by_llm: bool,
+        full_ru: str = "",
+        full_uz: str = "",
     ) -> int: ...
