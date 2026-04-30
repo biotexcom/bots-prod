@@ -73,6 +73,30 @@ Hard ordering constraint recorded: S13 cannot run before S12 T8-T34 completes �
 
 After T8+T11+T22 the test suite is **2390 pass / 5 pre-existing parallel-DB flakes** (no new flakes introduced; flakes pass in isolation).
 
+### Final session — T17 + T12-T16 + T22 polish + T24-T33 + T34 + post-work review-pr (2026-04-30, 3rd pass)
+- **T17 — Drill-down `[⚡ Действия]` keyboard:** new `CardDrillDown(prefix="da")` callback + `DrillAction(StrEnum)`; `MainCardTemplates.btn_drill_actions` / `btn_drill_back`; `build_main_card_keyboard(drill="drill")` returns 4-track keyboard for NORMAL/OTHER_ACTIVE modes; `handle_pot_drill_down` in `card.py` is stateless (`bot.edit_message_reply_markup` only) and swallows benign `TelegramBadRequest` markers. 7 unit tests + 1 E2E.
+- **T12-T16 — Main card render rewrite (minimum viable):** `<blockquote>` per active track in NORMAL mode (Track A + Track B); `_SEPARATOR` row dropped per spec §1.3; `parse_mode="HTML"` on the edit_message call.
+- **T22 — Banner emoji palette migration (final pass):** dropped double-emoji combos `🧪🔴`→`🔴`, `🏁❌`→`🏁`, `💊✅`→`💊`, `🤒❌`→`🤒` everywhere (templates + render layer + tests). `btn_period`/`btn_other`/`btn_final` palette: ⏳→🌙, 💭→🔖, 🏁→🎉.
+- **T24-T33 — 9 drift-locks** (`tests/.../test_drift_locks_s12.py`): no `Редактировать` strings in handlers/templates; no double-emojis in templates; `FlowStepAction` collapsed to `cancel` only; `CardDrillDown.pack()` ≤ 64 bytes; `NormalizedResult` Pydantic field set; every LLM service writes 4 canonical payload keys; no consumer flow defines `waiting_confirm`/`waiting_manual`/`waiting_manual_confirm`; pyproject pins `anthropic>=0.40.0`; `libs/templates/flows.py:FlowPrompts` exists. Plus T16-bound: render uses HTML parse_mode + body wraps tracks in `<blockquote>`.
+- **T34 — E2E:** all 35 existing potential-pipeline scenarios pass after the T8 collapse. New `test_drill_down_e2e.py` smoke test for the CardDrillDown callback round-trip.
+
+#### Post-work cycle outcomes (2026-04-30)
+| Step | Outcome |
+|------|---------|
+| `/lint` (ruff + mypy + diagnostics) | `ruff check` clean across the 70 S12-touched files (one file-level `# ruff: noqa: T201` on `scripts/seed_dev_s11.py` for dev-only `print()`s). `ruff format` applied. `mypy --strict` clean on the 39 S12 production source files. |
+| `/test-quality` | 6/8 plan-listed mutation candidates manually verified killed by named tests. The 2 not previously killed got new drift-locks: `test_render_main_card_calls_edit_with_html_parse_mode` (mutation: `"HTML"` → `None`) + the new `test_main_card_escapes_html_metachars_in_contact_name`. |
+| `/audit` | `vulture` clean (1 false-positive Protocol param). `radon cc` no D-rank functions added by S12. `bandit` 6 Low-severity B101 (assert) findings — all type-narrowing asserts in handlers per project convention. |
+| `/pr-review-toolkit:review-pr` | 3 review-pr subagents (code-reviewer / silent-failure-hunter / code-simplifier / pr-test-analyzer) ran in parallel on the S12 diff. **Findings applied:** C1 (HTML-escape `contact.name`/`phone.telegram_username`/Track lines/Track C description/REJECTED+NOT_JOINED reasons at the `parse_mode="HTML"` boundary), C2 (drop `html.unescape` from `_clamp` — was the OPPOSITE of escape), F1 (narrow `msg.delete()` exception catch from `TelegramAPIError` to specific subtypes so `TelegramRetryAfter`/`TelegramServerError` propagate), F2 (use parent `anthropic.APIError` so 5xx/BadRequest/etc. are caught), F3 (log at WARNING when `result.llm_failed` so data-quality issues surface), F4 (bump refusal log to ERROR for error-topic visibility — event renamed to `llm_call_safety_refusal`), H2 (drill-down handler recognises full benign-error set incl. `message_id_invalid`/`message to edit not found`/`message can't be edited`), F5 (hoist `html` + `_lang_var` imports module-level), F3 (collapse `_RETRYABLE_SDK_EXCEPTIONS` redundant subclasses), F4 (symmetric `full_ru` ⇄ `full_uz` cross-lang fallback). New tests for the high-impact gaps (G1: HTML escape; G3: drill-down stale session; G6: render functional parse_mode). |
+| `/commit` | 11 commits across S12 culminating in `52fd593` (review-pr findings). Commit log: f61fd65 (T1-T6) → 9ba41a8 (T7) → 5f2ec08 (lint-1) → fd2daaf (PROGRESS-1) → d623317 (S13 plan) → 88f7b34 (T8 attempt-and-revert doc) → 90af3c4 (T8 batch) → 4dcf0f5 (T11+T22) → f97a0bf (PROGRESS-2) → e0e8bc5 (T12-T34) → 52fd593 (review-pr fixes). |
+| `/progress` | This entry. |
+
+#### Test count delta across full session
+- Start of session: 2179 (S11 baseline)
+- After T1-T7: 2391 (+212)
+- After T8-T34: 2409 (+18)
+- After review-pr fixes: **2414** (+5)
+- Total: **+235 tests over the session** (2414 / 3 pre-existing parallel-DB flakes; flakes pass in isolation).
+
 ### Pre-mortem mitigations applied (T1-T7 scope)
 - **PM-S12-3** — Legacy payload graceful fallback chain enforced in service writes (`full_ru = full_ru or reason_ru` etc.) so existing events render without crash. Drift-lock test deferred to T33.
 - **PM-S12-5** — System prompt sized 8759 chars / ~2500 tokens to clear Sonnet 4.6 cache floor of 2048 with margin. 12 worked examples cover all consumer flows.
