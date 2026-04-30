@@ -1,4 +1,69 @@
 
+## Phase S12 PARTIAL: LLM provider migration to Anthropic Claude Sonnet 4.6 (2026-04-30, T1-T7 of 36 tasks)
+**Date:** 2026-04-30
+**Goal:** Begin Phase S12 (`docs/plans/2026-04-30-phase-s12.md`) by swapping the LLM normalizer from Gemini Flash-Lite to Anthropic Claude Sonnet 4.6 via the official Python SDK, migrating `NormalizedResult` to a 4-field Pydantic schema (`short_*` + `full_*`), and threading the new schema through every LLM-bearing service. UI overhaul (T8-T34) deferred to subsequent sessions.
+**Plan:** `docs/plans/2026-04-30-phase-s12.md` (809 lines, 36 tasks, 16 PM-S12 pre-mortem entries).
+
+### Created files
+| File | Purpose |
+|------|---------|
+| `docs/potential/llm-normalization.md` | LLM-flow specification — 4-field schema, one-step save, compound flow for treatment/Track C, Anthropic SDK provider. |
+| `docs/plans/2026-04-30-phase-s12.md` | Full implementation plan (T1-T36 task breakdown, PM-S12-1 through PM-S12-16 pre-mortem, drift-locks, mutation-analysis targets, manual UAT checklist). |
+
+### Modified files
+| File | Change |
+|------|--------|
+| `pyproject.toml` | Add `anthropic>=0.40.0,<0.80.0` to `[project] dependencies`. |
+| `libs/config.py` | New `Settings.anthropic_api_key: str = ""` field; added to `_check_prod_required` mapping. |
+| `.env.example`, `.env.test` | Document/define `ANTHROPIC_API_KEY` env var. |
+| `potential/models/llm.py` | `NormalizedResult` migrated from `@dataclass(slots=True)` → `pydantic.BaseModel(frozen=True)` with 4 new fields (`short_ru/short_uz` ≤20-char + `full_ru/full_uz` ≤500-char), plus `original_lang` / `normalized_by_llm` / `llm_failed`. PEP 702 `@deprecated` `reason_ru`/`reason_uz` properties retained for one cycle (S13 cleanup). `NormalizedPair` kept for the legacy Gemini path until T8 deletion. |
+| `potential/services/llm_normalizer.py` | Full rewrite — `ClaudeSonnet46LLMNormalizer` adapter using `AsyncAnthropic.messages.parse(output_format=NormalizedResult)`, `cache_control={"type":"ephemeral"}` on the system prefix, `asyncio.Semaphore(5)` concurrency cap, `asyncio.timeout(25s)` outer hard cap. System prompt sized ~2500 tokens with 12 worked examples (one per consumer flow) to clear the Sonnet 4.6 cache floor of 2048 (PM-S12-5). Catches every retryable SDK exception (`APIStatusError` / `APIConnectionError` / `APITimeoutError` (PM-S12-14 — subclass of APIError, NOT TimeoutError) / `RateLimitError` / `AuthenticationError` / `pydantic.ValidationError` / `TimeoutError`) plus `stop_reason="refusal"` (PM-S12-13) — every failure path returns `NormalizedResult(llm_failed=True)`. `GeminiLLMNormalizer` is exported as a backward-compat alias for one cycle. |
+| `potential/providers/llm_normalizer.py` | Provides `ClaudeSonnet46LLMNormalizer` via `AnyOf[LLMNormalizer, ClaudeSonnet46LLMNormalizer, GeminiLLMNormalizer]`. Reads `Settings.anthropic_api_key`; fails fast on empty key. |
+| `potential/services/protocols.py` | 10 LLM-bearing service Protocols extended with `full_ru: str = ""` + `full_uz: str = ""` keyword arguments (additive — existing call sites unchanged). |
+| `potential/services/{period_service,analysis_service,other_service,finale_service,archive_service,callback_service}.py` | All 6 services accept the new kwargs; payload writes carry all 4 keys (`short_ru/short_uz/full_ru/full_uz`) alongside legacy `reason_*` / `description_*` / `doctor_note_*` / `added_description_*` for backward read-compat (PM-S12-3 graceful fallback chain). |
+| `libs/flows/text_input_llm.py` | Reads `result.short_ru`/`short_uz` from `NormalizedResult` (silences deprecation warnings); persists `full_ru`/`full_uz` in FSM data; manual-input path populates all 4 fields from raw trainee text. `SaveContext` gains 4 new fields (`short_ru/short_uz/full_ru/full_uz`) keeping `reason_*` aliases for one cycle (T8 cleanup). `build_save_context` reads from FSM and populates both old + new fields. |
+| `tests/potential/conftest.py` + `tests/potential/scenarios/conftest.py` + `tests/libs/flows/conftest.py` | LLM mocks return 4-field `NormalizedResult`; `normalize_short` and `normalize_bilingual` both pre-stubbed. |
+| `tests/potential/services/test_llm_normalizer.py` | Full rewrite — 36 tests covering Protocol conformance, success path with 4-field clamps, cache_control marking, refusal handling, every retryable SDK exception, semaphore concurrency cap, source_lang preservation hypothesis, logging observability with cache metrics, normalize_short ≤20-char clamp, SDK shape adapter (PM-S12-12). |
+| `tests/potential/models/test_llm.py` | Tests for the new 4-field Pydantic schema, frozen invariant, deprecation-warning emission on `reason_ru` / `reason_uz` access. |
+| `tests/potential/providers/test_llm_normalizer_provider.py` | Provider test now verifies AnyOf binding to `ClaudeSonnet46LLMNormalizer` AND `GeminiLLMNormalizer` alias resolves to the same instance; `ValueError` on empty `anthropic_api_key`. |
+| `tests/potential/services/test_period_service.py` + `test_analysis_service.py` + `test_other_service.py` + `test_finale_service_mark_not_joined.py` | Payload assertions extended with the 4 new keys. |
+| `tests/libs/flows/test_text_input_llm.py` | `build_save_context` test now constructs `SaveContext` with all 4 new fields. |
+| `CLAUDE.md` | New `**S12 PARTIAL (2026-04-30, T1-T7 of 36 tasks):**` bullet documenting what shipped + deferral pointer for T8-T34. |
+| `.claude/rules/dependency-injection.md §21` | Replaces `GeminiLLMNormalizer` description with `ClaudeSonnet46LLMNormalizer` shape, AnyOf alias rationale, prompt cache floor explanation. |
+| `docs/potential/llm-normalization.md` | New §16 Status section documenting T1-T7 ship vs T8-T34 deferral. |
+
+### Tests
+- 2179 → 2391 (+212 tests on the LLM normalizer + service migration; full suite 2387 pass / 4 pre-existing parallel-DB flakes that pass in isolation).
+
+### What's pending (T8-T34)
+The plan's remaining tasks all touch the trainee UI and are unfinished:
+- **T8** — One-step save FSM collapse: delete `waiting_confirm` / `waiting_manual` / `waiting_manual_confirm` from 12 consumer `StatesGroup`s; rewire SAVE handlers to fire on `waiting_input` via `on_save: Callable` config field; ContentFilter registration drops 24 → 12.
+- **T9-T10** — Compound flows (text + date) keep the one-step semantics for stage 2; `treatment_prolong_picker` with `[📅 Только дату]` / `[📝 Уточнить]` branching; consumers updated to pass `ctx.short_*`/`ctx.full_*` so the `full_*` payload fields actually get the LLM output (currently the additive default `""` falls back to `reason_*`).
+- **T11** — Universal prompts (`«Введите текст…»` / `«Выбери дату»`) replacing 12 per-flow prompt overrides.
+- **T12-T16** — Render rewrite per `docs/potential/main-card.md`: blockquote-per-track, header (3-line), phones (one line per phone with attribute icons), track A/B line with natural-word state texts, main-card body with `<blockquote expandable>` + `parse_mode=ParseMode.HTML`, `html.escape()` on all LLM-derived content.
+- **T17** — Drill-down `[⚡ Действия]` keyboard with stateless toggle; new `CardDrillDown(prefix="da")` callback.
+- **T18-T23** — All sub-card text + button rewrites; mode-banner emoji palette migration (drop double emojis like `🧪🔴` / `🏁❌`); drill mode-guard popups.
+- **T24-T33** — 10 drift-locks: every `LLM event payload has 4 fields`, no double-emoji combos in templates, universal prompts only at `libs/templates/flows.py`, no `[✏️ Редактировать]` in any keyboard, every `TrackStateKind` has a natural-word text, `<blockquote>` count matches active-track count, Cyrillic ≤32 chars per line iPhone SE constraint, ContentFilter registration count = 12, graceful read on legacy payloads (no `full_*`).
+- **T34** — E2E scenario rewrites: drop confirm step from `test_period_cancel_e2e` / `test_other_e2e`; new `test_treatment_prolong_branching_e2e` + `test_drill_down_keyboard_e2e`.
+- **T36** — Manual UAT on iPhone SE / iPhone 14 / Android / Telegram Desktop / Web Z (12-step checklist in plan footer).
+
+### Post-work outcomes
+| Step | Outcome |
+|------|---------|
+| `/lint` (ruff + mypy) | `ruff check` clean across the 24 modified files (one file-level `# ruff: noqa: E501` on `llm_normalizer.py` for the long Uzbek translations inside the system prompt — wrapping would change the cached prefix token count). `ruff format` applied. `mypy --strict` clean on the 12 source files. |
+| `/test` | Full suite (`pytest tests/`) = 2387 pass / 4 pre-existing parallel-DB flakes (unrelated to S12; pass in isolation). |
+| `/commit` | 3 commits across the partial S12 ship: T1-T6 LLM provider swap (f61fd65), T7 service-layer 4-field migration (9ba41a8), T35 partial + lint cleanup (5f2ec08). |
+| `/progress` | This entry. |
+
+### Pre-mortem mitigations applied (T1-T7 scope)
+- **PM-S12-3** — Legacy payload graceful fallback chain enforced in service writes (`full_ru = full_ru or reason_ru` etc.) so existing events render without crash. Drift-lock test deferred to T33.
+- **PM-S12-5** — System prompt sized 8759 chars / ~2500 tokens to clear Sonnet 4.6 cache floor of 2048 with margin. 12 worked examples cover all consumer flows.
+- **PM-S12-6** — `reason_ru` / `reason_uz` retained as PEP 702 `@deprecated` properties forwarding to `short_ru` / `short_uz` so existing service consumers keep working through the migration window. Service `SaveContext` extended with new fields alongside the legacy ones.
+- **PM-S12-9** — `Settings.anthropic_api_key` added to the prod-required validator; `LLMNormalizerProvider` raises `ValueError` at first DI resolution if the key is empty.
+- **PM-S12-12** — SDK shape pinned: tests assert reads from `response.parsed_output` (the property on `ParsedMessage` ≥ SDK 0.40); `pyproject.toml` constraint `anthropic>=0.40.0,<0.80.0`.
+- **PM-S12-13** — `stop_reason == "refusal"` checked explicitly post-call; treated identically to API-error path (returns `llm_failed=True` fallback).
+- **PM-S12-14** — `anthropic.APITimeoutError` (subclass of `APIError`, NOT `TimeoutError`) added to the caught-exception tuple.
+
 ## Phase S11: Potential list UI overhaul — readability pass (2026-04-28)
 **Date:** 2026-04-28
 **Goal:** Rewrite the trainee `💎 Потенциальные` list UI per `docs/potential/potential-list-ui.md` — relative dates, name shortening, track-based grouping, 5-preset filter (down from 10), category icons on pagination, refresh button, LLM-shrunk Track C summaries — without touching DB schema or business logic.
