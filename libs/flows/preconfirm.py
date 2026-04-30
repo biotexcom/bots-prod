@@ -140,10 +140,13 @@ async def build_suggestion_context(
         entity_id=int(data[entity_id_key]),
         thread_id=int(data["entry_thread_id"]),
         entry_msg_id=int(data["entry_msg_id"]),
-        reason_ru=suggestion.reason_ru,
-        reason_uz=suggestion.reason_uz,
+        short_ru=suggestion.reason_ru,
+        short_uz=suggestion.reason_uz,
+        full_ru=suggestion.reason_ru,
+        full_uz=suggestion.reason_uz,
         original_lang=lang,
         normalized_by_llm=False,
+        llm_failed=False,
     )
     return ctx, suggestion
 

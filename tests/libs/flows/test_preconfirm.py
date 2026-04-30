@@ -34,9 +34,6 @@ from libs.flows.preconfirm import _SugAction
 class _PreconfirmStates(StatesGroup):
     step0_suggestions = State()
     waiting_input = State()
-    waiting_confirm = State()
-    waiting_manual = State()
-    waiting_manual_confirm = State()
 
 
 class _EntryFilter(Filter):
@@ -91,11 +88,6 @@ def _build_inner() -> TextInputLLMConfig:
         states=_PreconfirmStates,
         entry_filter=_EntryFilter(),
         prompt_text=_prompt,
-        confirm_text=_confirm,
-        manual_prompt_text=_manual,
-        llm_failed_text=_failed,
-        btn_save_label="",
-        btn_edit_label="",
         btn_cancel_label="",
     )
 

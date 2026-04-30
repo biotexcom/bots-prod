@@ -164,9 +164,11 @@ def _register_text_states(content_mw: ContentFilterMiddleware) -> None:
         allowed=frozenset({"text"}),
         error_msg=ContentFilterTemplates.send_text(),
     )
+    # Phase S12 — only `waiting_input` per consumer (was: `waiting_input` +
+    # `waiting_manual` × 12). The confirm/manual states were removed with the
+    # one-step save FSM collapse.
     for sg in _TEXT_INPUT_GROUPS:
         content_mw.register(_state_key(sg.waiting_input), text_rule)  # type: ignore[attr-defined]
-        content_mw.register(_state_key(sg.waiting_manual), text_rule)  # type: ignore[attr-defined]
 
 
 def register_all(

@@ -181,10 +181,12 @@ def test_router_has_name() -> None:
     assert router.name == "callback_flow"
 
 
-def test_router_registers_pick_save_cancel_handlers() -> None:
-    """Parent router has 3 direct handlers (PICK + SAVE + CANCEL)."""
+def test_router_registers_pick_and_cancel_callback_handlers() -> None:
+    """Phase S12 one-step: PICK + CANCEL on cb_query (2). SAVE moved to
+    `@parent.message(SG.waiting_input, F.text)`.
+    """
     router = create_callback_flow_router()
-    assert len(router.callback_query.handlers) == 3
+    assert len(router.callback_query.handlers) == 2
 
 
 # ---- _return_and_render success + failure paths ------------------------
@@ -237,6 +239,8 @@ async def test_return_and_render_writes_then_renders_confirm() -> None:
         original_lang="ru",
         normalized_by_llm=False,
         previous_event_id=99,
+        full_ru="x",
+        full_uz="y",
     )
     cleanup.assert_awaited_once_with(redis, _CID)
     fnf.assert_called_once()

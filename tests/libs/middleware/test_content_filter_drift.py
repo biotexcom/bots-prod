@@ -37,7 +37,7 @@ from potential.features import auto_discover as discover_potential_features
 pytestmark = [pytest.mark.timeout(30)]
 
 
-EXPECTED_WAITING_STATE_COUNT = 24
+EXPECTED_WAITING_STATE_COUNT = 12
 
 
 def _iter_states_groups(package: ModuleType) -> list[type[StatesGroup]]:
@@ -59,10 +59,10 @@ def _iter_states_groups(package: ModuleType) -> list[type[StatesGroup]]:
     return sorted(seen, key=lambda c: c.__name__)
 
 
-def test_source_grep_count_of_waiting_states_is_24() -> None:
-    """If a new flow lands without updating _TEXT_INPUT_GROUPS, this fails."""
+def test_source_grep_count_of_waiting_states_is_12() -> None:
+    """Phase S12 — only `waiting_input` per consumer (was 24 = input+manual × 12)."""
     handlers_root = Path(handlers_pkg.__file__).parent
-    pattern = re.compile(r"waiting_(input|manual)\s*=\s*State\(\)")
+    pattern = re.compile(r"waiting_input\s*=\s*State\(\)")
     count = 0
     for path in handlers_root.rglob("*.py"):
         count += len(pattern.findall(path.read_text(encoding="utf-8")))
@@ -94,7 +94,7 @@ async def test_every_waiting_state_is_registered_in_global_content_filter() -> N
     # Assert
     missing: list[str] = []
     for sg in _iter_states_groups(handlers_pkg):
-        for attr_name in ("waiting_input", "waiting_manual"):
+        for attr_name in ("waiting_input",):
             state = getattr(sg, attr_name, None)
             if (
                 isinstance(state, State)

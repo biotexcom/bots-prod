@@ -34,31 +34,23 @@ def _callback() -> MagicMock:
 
 
 def test_router_has_expected_handlers() -> None:
-    """Own: stage1_save + stage1_cancel = 2.
-
-    Sub-router (libs/flows.text_input_llm): entry + edit_to_manual +
-    manual_edit_back = 3 callback handlers (plus 2 message handlers
-    for waiting_input + waiting_manual states).
+    """Phase S12: stage1_cancel = 1 callback. stage1_input is now
+    `@parent.message`. Sub-router (libs/flows.text_input_llm) only has
+    its 1 entry handler (no edit/manual handlers anymore).
     """
     parent = create_other_text_flow_router()
     own = parent.callback_query.handlers
-    assert len(own) == 2
+    assert len(own) == 1
     sub_routers = parent.sub_routers
     assert len(sub_routers) == 1
     sub_handlers = sub_routers[0].callback_query.handlers
-    assert len(sub_handlers) == 3
+    assert len(sub_handlers) == 1
 
 
-def test_other_flow_states_group_has_5_states() -> None:
-    """Stage 1 (4 text states) + stage 2 (waiting_end_date) = 5 total."""
+def test_other_flow_states_group_two_states() -> None:
+    """Stage 1 (waiting_input) + stage 2 (waiting_end_date) = 2 total."""
     names = {s.split(":")[-1] for s in OtherFlowSG.__state_names__}
-    assert names == {
-        "waiting_input",
-        "waiting_confirm",
-        "waiting_manual",
-        "waiting_manual_confirm",
-        "waiting_end_date",
-    }
+    assert names == {"waiting_input", "waiting_end_date"}
 
 
 async def test_enter_other_flow_writes_fsm_data(

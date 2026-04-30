@@ -1,4 +1,4 @@
-"""coke_stop_flow: create_coke_stop_router (S4b)."""
+"""coke_stop_flow: create_coke_stop_router (Phase S12 one-step)."""
 
 from __future__ import annotations
 
@@ -13,14 +13,13 @@ def test_router_has_name() -> None:
     assert router.name == "coke_stop_flow"
 
 
-def test_router_registers_save_and_cancel() -> None:
-    """S4b: parent router registers SAVE (both confirm states via OR) + CANCEL."""
+def test_router_registers_cancel_callback_handler() -> None:
     router = create_coke_stop_router()
-    assert len(router.callback_query.handlers) == 2
+    assert len(router.callback_query.handlers) == 1
 
 
-def test_sg_defines_all_four_states() -> None:
+def test_sg_only_has_waiting_input() -> None:
     assert hasattr(CokeStopSG, "waiting_input")
-    assert hasattr(CokeStopSG, "waiting_confirm")
-    assert hasattr(CokeStopSG, "waiting_manual")
-    assert hasattr(CokeStopSG, "waiting_manual_confirm")
+    assert not hasattr(CokeStopSG, "waiting_confirm")
+    assert not hasattr(CokeStopSG, "waiting_manual")
+    assert not hasattr(CokeStopSG, "waiting_manual_confirm")

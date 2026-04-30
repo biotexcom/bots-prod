@@ -1,4 +1,4 @@
-"""analyses_cancel_flow router structure regression."""
+"""analyses_cancel_flow router structure regression (Phase S12 one-step)."""
 
 from __future__ import annotations
 
@@ -8,18 +8,11 @@ from potential.features.potential_pipeline.handlers.track_b.analyses_cancel_flow
 )
 
 
-def test_router_has_save_and_cancel_handlers() -> None:
+def test_router_has_cancel_callback_handler_only() -> None:
     parent = create_analyses_cancel_flow_router()
-    own = parent.callback_query.handlers
-    # Parent: SAVE + CANCEL = 2 handlers.
-    assert len(own) == 2
+    assert len(parent.callback_query.handlers) == 1
 
 
-def test_states_group_has_4_states() -> None:
+def test_states_group_one_step() -> None:
     names = {s.split(":")[-1] for s in AnalysesCancelSG.__state_names__}
-    assert names == {
-        "waiting_input",
-        "waiting_confirm",
-        "waiting_manual",
-        "waiting_manual_confirm",
-    }
+    assert names == {"waiting_input"}

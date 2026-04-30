@@ -48,6 +48,7 @@ from aiogram.types import (
     CallbackQuery,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
+    Message,
 )
 from aiogram.utils.callback_answer import CallbackAnswer
 from dishka import FromDishka
@@ -66,7 +67,7 @@ from libs.flows.text_input_llm import (
     FlowStepAction,
     FlowStepCb,
     TextInputLLMConfig,
-    build_save_context,
+    normalize_text_input,
 )
 from libs.i18n import _lang_var
 from libs.telegram.edit_message import edit_message
@@ -87,25 +88,24 @@ from potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
 )
 from potential.models.card_data import PotentialCardData
-from potential.services.protocols import CardFetcher, ContactArchiver
+from potential.services.protocols import (
+    CardFetcher,
+    ContactArchiver,
+    LLMNormalizer,
+)
 
 logger = structlog.get_logger(__name__)
 
 
 class ArchiveFlowSG(StatesGroup):
-    """FSM states for the archive flow.
+    """FSM states for the archive flow (Phase S12 one-step).
 
-    `step0_suggestions` is the preconfirm chooser; the four `waiting_*`
-    states are inherited from the inner `TextInputWithLLMFlow` shape.
-    Names match the libs/flows contract (`PreconfirmConfig.__post_init__`
-    + `TextInputLLMConfig.__post_init__` validators).
+    `step0_suggestions` is the preconfirm chooser; `waiting_input` is the
+    inner one-step text-input.
     """
 
     step0_suggestions = State()
     waiting_input = State()
-    waiting_confirm = State()
-    waiting_manual = State()
-    waiting_manual_confirm = State()
 
 
 class _NeverEntry(Filter):
@@ -153,35 +153,6 @@ async def _prompt_with_suggestions(
 async def _text_prompt(telegram_id: int, entity_id: int, lang: str) -> str:
     _ = telegram_id, entity_id, lang
     return ArchiveFlowTemplates.text_prompt()
-
-
-async def _text_confirm(
-    telegram_id: int,
-    entity_id: int,
-    lang: str,
-    *,
-    original: str,
-    normalized: str,
-) -> str:
-    _ = telegram_id, entity_id, lang
-    return ArchiveFlowTemplates.text_confirm(original=original, normalized=normalized)
-
-
-async def _text_manual(telegram_id: int, entity_id: int, lang: str) -> str:
-    _ = telegram_id, entity_id, lang
-    return ArchiveFlowTemplates.text_manual_prompt()
-
-
-async def _text_llm_failed(
-    telegram_id: int,
-    entity_id: int,
-    lang: str,
-    *,
-    original: str,
-    normalized: str,
-) -> str:
-    _ = telegram_id, entity_id, lang, normalized
-    return ArchiveFlowTemplates.text_llm_failed(original=original)
 
 
 # ---- enter_archive_flow: dispatched from card.py ------------------------
@@ -308,11 +279,6 @@ def create_archive_flow_router() -> Router:
         states=ArchiveFlowSG,
         entry_filter=_NeverEntry(),
         prompt_text=_text_prompt,
-        confirm_text=_text_confirm,
-        manual_prompt_text=_text_manual,
-        llm_failed_text=_text_llm_failed,
-        btn_save_label=ArchiveFlowTemplates.btn_save(),
-        btn_edit_label=ArchiveFlowTemplates.btn_edit(),
         btn_cancel_label=ArchiveFlowTemplates.btn_cancel(),
     )
     config = PreconfirmConfig(
@@ -381,27 +347,21 @@ def create_archive_flow_router() -> Router:
             normalized_by_llm=ctx.normalized_by_llm,
         )
 
-    # ---- inner SAVE (text-input path) ----------------------------------
+    # ---- inner one-step SAVE (text-input → LLM → archive in one trip) ---
 
-    @parent.callback_query(
-        StateFilter(
-            ArchiveFlowSG.waiting_confirm,
-            ArchiveFlowSG.waiting_manual_confirm,
-        ),
-        FlowStepCb.filter(F.step == FlowStepAction.SAVE),
-    )
+    @parent.message(ArchiveFlowSG.waiting_input, F.text)
     @flags.callback_answer(pre=False)
     @inject
-    async def on_save(
-        cb: CallbackQuery,
+    async def on_input_save(
+        msg: Message,
         state: FSMContext,
         callback_answer: CallbackAnswer,
+        llm: FromDishka[LLMNormalizer],
         archiver: FromDishka[ContactArchiver],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
     ) -> None:
-        ctx = await build_save_context(cb, state)
-        # PM-S3-4: clear FSM BEFORE business logic.
+        ctx = await normalize_text_input(msg, state, llm)
         await state.clear()
         await _archive_and_render(
             bot=bot,
@@ -412,11 +372,13 @@ def create_archive_flow_router() -> Router:
             contact_id=ctx.entity_id,
             entry_msg_id=ctx.entry_msg_id,
             reason_code="manager_custom",
-            reason_ru=ctx.reason_ru,
-            reason_uz=ctx.reason_uz,
+            reason_ru=ctx.short_ru,
+            reason_uz=ctx.short_uz,
             criteria_matched=[],
             original_lang=ctx.original_lang,
             normalized_by_llm=ctx.normalized_by_llm,
+            full_ru=ctx.full_ru,
+            full_uz=ctx.full_uz,
         )
 
     # ---- CANCEL (step-0 + inner) ---------------------------------------
@@ -483,6 +445,8 @@ async def _archive_and_render(
     criteria_matched: list[str],
     original_lang: str,
     normalized_by_llm: bool,
+    full_ru: str = "",
+    full_uz: str = "",
 ) -> None:
     """Run `archive_contact` then re-fetch and render the confirmation card.
 
@@ -502,8 +466,10 @@ async def _archive_and_render(
             reason_ru=reason_ru,
             reason_uz=reason_uz,
             criteria_matched=criteria_matched,
-            original_lang=original_lang,
+            original_lang="uz" if original_lang == "uz" else "ru",
             normalized_by_llm=normalized_by_llm,
+            full_ru=full_ru or reason_ru,
+            full_uz=full_uz or reason_uz,
         )
     except ArchiveWriteError:
         logger.exception(

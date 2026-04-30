@@ -1,13 +1,15 @@
-"""[❌ Не пришла] TextInputWithLLMFlow from sub-analyses-waiting (no_show)."""
+"""[❌ Не пришла] TextInputWithLLMFlow from sub-analyses-waiting (no_show).
+
+Phase S12 — one-step save.
+"""
 
 from __future__ import annotations
 
 import structlog
 from aiogram import Bot, F, Router
-from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import CallbackQuery
+from aiogram.types import CallbackQuery, Message
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
@@ -15,8 +17,8 @@ from libs.flows.text_input_llm import (
     FlowStepAction,
     FlowStepCb,
     TextInputLLMConfig,
-    build_save_context,
     create_text_input_llm_router,
+    normalize_text_input,
 )
 from potential.features.potential_pipeline.callbacks import (
     TrackBSub,
@@ -31,16 +33,17 @@ from potential.features.potential_pipeline.render.sub_analyses_waiting import (
 from potential.features.potential_pipeline.templates.analysis_templates import (
     AnalysesCancelTemplates,
 )
-from potential.services.protocols import AnalysesNoShowCanceller, CardFetcher
+from potential.services.protocols import (
+    AnalysesNoShowCanceller,
+    CardFetcher,
+    LLMNormalizer,
+)
 
 logger = structlog.get_logger(__name__)
 
 
 class AnalysesCancelSG(StatesGroup):
     waiting_input = State()
-    waiting_confirm = State()
-    waiting_manual = State()
-    waiting_manual_confirm = State()
 
 
 async def _prompt(telegram_id: int, entity_id: int, lang: str) -> str:
@@ -48,66 +51,27 @@ async def _prompt(telegram_id: int, entity_id: int, lang: str) -> str:
     return AnalysesCancelTemplates.prompt()
 
 
-async def _confirm(
-    telegram_id: int,
-    entity_id: int,
-    lang: str,
-    *,
-    original: str,
-    normalized: str,
-) -> str:
-    _ = telegram_id, entity_id, lang
-    return AnalysesCancelTemplates.confirm(original=original, normalized=normalized)
-
-
-async def _manual(telegram_id: int, entity_id: int, lang: str) -> str:
-    _ = telegram_id, entity_id, lang
-    return AnalysesCancelTemplates.manual_prompt()
-
-
-async def _llm_failed(
-    telegram_id: int,
-    entity_id: int,
-    lang: str,
-    *,
-    original: str,
-    normalized: str,
-) -> str:
-    _ = telegram_id, entity_id, lang, normalized
-    return AnalysesCancelTemplates.llm_failed(original=original)
-
-
 def create_analyses_cancel_flow_router() -> Router:
     config = TextInputLLMConfig(
         states=AnalysesCancelSG,
         entry_filter=TrackBSub.filter(F.action == TrackBSubAction.WAITING_NO_SHOW),
         prompt_text=_prompt,
-        confirm_text=_confirm,
-        manual_prompt_text=_manual,
-        llm_failed_text=_llm_failed,
-        btn_save_label=AnalysesCancelTemplates.btn_save(),
-        btn_edit_label=AnalysesCancelTemplates.btn_edit(),
         btn_cancel_label=AnalysesCancelTemplates.btn_cancel(),
     )
     parent = Router(name="analyses_cancel_flow")
     parent.include_router(create_text_input_llm_router(config))
 
-    @parent.callback_query(
-        StateFilter(
-            AnalysesCancelSG.waiting_confirm,
-            AnalysesCancelSG.waiting_manual_confirm,
-        ),
-        FlowStepCb.filter(F.step == FlowStepAction.SAVE),
-    )
+    @parent.message(AnalysesCancelSG.waiting_input, F.text)
     @inject
-    async def on_save(
-        cb: CallbackQuery,
+    async def on_input_save(
+        msg: Message,
         state: FSMContext,
+        llm: FromDishka[LLMNormalizer],
         canceller: FromDishka[AnalysesNoShowCanceller],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
     ) -> None:
-        ctx = await build_save_context(cb, state)
+        ctx = await normalize_text_input(msg, state, llm)
         card = await card_fetcher.fetch_card(
             contact_id=ctx.entity_id,
             telegram_id=ctx.telegram_id,
@@ -121,16 +85,17 @@ def create_analyses_cancel_flow_router() -> Router:
             )
             await state.clear()
             return
-        # Clear FSM before the write so a retried click doesn't double-save.
         await state.clear()
         await canceller.cancel_analyses_no_show(
             contact_id=ctx.entity_id,
             telegram_id=ctx.telegram_id,
             previous_event_id=prev,
-            reason_ru=ctx.reason_ru,
-            reason_uz=ctx.reason_uz,
-            original_lang=ctx.original_lang,
+            reason_ru=ctx.short_ru,
+            reason_uz=ctx.short_uz,
+            original_lang=ctx.original_lang,  # type: ignore[arg-type]
             normalized_by_llm=ctx.normalized_by_llm,
+            full_ru=ctx.full_ru,
+            full_uz=ctx.full_uz,
         )
         card2 = await card_fetcher.fetch_card(
             contact_id=ctx.entity_id,
@@ -156,7 +121,6 @@ def create_analyses_cancel_flow_router() -> Router:
         entity_id = int(data.get("contact_id", 0))
         entry_msg_id = int(data.get("entry_msg_id", 0))
         telegram_id = cb.from_user.id
-        # Preserve FSM data so the sub-card re-render reads contact_id.
         await state.set_state(None)
         card = await card_fetcher.fetch_card(
             contact_id=entity_id,

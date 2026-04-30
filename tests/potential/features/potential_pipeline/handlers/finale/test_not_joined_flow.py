@@ -32,24 +32,15 @@ def test_router_has_name() -> None:
     assert router.name == "finale_not_joined_flow"
 
 
-def test_router_registers_save_and_cancel_handlers() -> None:
-    """Parent router exposes 2 callback_query handlers: SAVE + CANCEL.
-
-    Inner `text_input_llm` sub-router contributes its own 3 transition handlers
-    (entry + 2 EDIT-to-manual) but those live on the included child router.
-    """
+def test_router_registers_cancel_callback_handler_only() -> None:
+    """Phase S12 one-step: SAVE moved to `@parent.message`; only CANCEL on cb_query."""
     router = create_finale_not_joined_router()
-    assert len(router.callback_query.handlers) == 2
+    assert len(router.callback_query.handlers) == 1
 
 
-def test_states_group_has_4_states() -> None:
+def test_states_group_one_step() -> None:
     names = {s.split(":")[-1] for s in FinaleNotJoinedSG.__state_names__}
-    assert names == {
-        "waiting_input",
-        "waiting_confirm",
-        "waiting_manual",
-        "waiting_manual_confirm",
-    }
+    assert names == {"waiting_input"}
 
 
 def test_final_sub_callback_data_round_trip() -> None:
@@ -81,10 +72,10 @@ def test_entry_filter_targets_not_joined_only() -> None:
     assert len(sub_routers) == 1
 
 
-def test_flow_step_save_callback_data_round_trip() -> None:
-    """Sanity: FlowStepCb(SAVE) packs to a string the parent router can match."""
-    cb = FlowStepCb(step=FlowStepAction.SAVE)
-    assert "save" in cb.pack()
+def test_flow_step_cancel_callback_data_round_trip() -> None:
+    """Phase S12: only CANCEL remains in FlowStepAction (SAVE/EDIT removed)."""
+    cb = FlowStepCb(step=FlowStepAction.CANCEL)
+    assert "cancel" in cb.pack()
 
 
 # ---- Bilingual entry-text smoke ------------------------------------------
@@ -106,7 +97,6 @@ def test_router_bilingual_button_labels_default_ru() -> None:
     )
 
     # Reading the templates directly under the default _lang_var ("ru").
-    assert FinaleNotJoinedTemplates.btn_save() == "✅ Сохранить"
     assert FinaleNotJoinedTemplates.btn_cancel() == "◀ Отмена"
 
 
@@ -116,7 +106,6 @@ def test_router_bilingual_button_labels_uz_branch(uz_lang: None) -> None:
         FinaleNotJoinedTemplates,
     )
 
-    assert FinaleNotJoinedTemplates.btn_save() == "✅ Saqlash"
     assert FinaleNotJoinedTemplates.btn_cancel() == "◀ Bekor qilish"
 
 

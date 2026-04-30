@@ -39,11 +39,6 @@ def _build_config(
         states=states,
         entry_filter=_EntryFilter(),
         prompt_text=cb.prompt_text,
-        confirm_text=cb.confirm_text,
-        manual_prompt_text=cb.manual_prompt_text,
-        llm_failed_text=cb.llm_failed_text,
-        btn_save_label="✅ Сохранить",
-        btn_edit_label="✏️ Исправить",
         btn_cancel_label="◀ Отмена",
     )
 
@@ -52,23 +47,17 @@ def _build_config(
 
 
 class _MissingStates(StatesGroup):
-    waiting_input = State()
-    # missing the other 3 required members
+    other = State()
 
 
-def test_config_rejects_incomplete_states_group(
+def test_config_rejects_states_group_without_waiting_input(
     callbacks: FlowTextCallbacks,
 ) -> None:
-    with pytest.raises(ValueError, match="missing required members"):
+    with pytest.raises(ValueError, match="waiting_input"):
         TextInputLLMConfig(
             states=_MissingStates,
             entry_filter=_EntryFilter(),
             prompt_text=callbacks.prompt_text,
-            confirm_text=callbacks.confirm_text,
-            manual_prompt_text=callbacks.manual_prompt_text,
-            llm_failed_text=callbacks.llm_failed_text,
-            btn_save_label="",
-            btn_edit_label="",
             btn_cancel_label="",
         )
 
@@ -84,25 +73,18 @@ def test_config_entity_id_key_defaults_to_contact_id(
 # --- Regression guard (S4b contract) ---------------------------------------
 
 
-def test_router_registers_no_save_or_cancel_handlers(
+def test_router_registers_only_entry_handler(
     flow_states: type[FlowStates],
     callbacks: FlowTextCallbacks,
 ) -> None:
-    """S4b contract: libs/flows registers FSM transitions only.
+    """Phase S12 one-step contract: libs/flows registers ONLY the entry transition.
 
-    SAVE and CANCEL live with the consumer (see .claude/rules/handlers.md §37).
-    If this test fails, someone re-added a SAVE/CANCEL handler in libs/flows —
-    remove it and keep business logic in the consumer's @inject handler.
-
-    Expected callback handlers registered by the constructor:
-      1. entry_filter -> _on_entry
-      2. waiting_confirm + EDIT -> _on_edit_to_manual
-      3. waiting_manual_confirm + EDIT -> _on_manual_edit_back
-    SAVE and CANCEL handlers are absent.
+    Both SAVE (`@router.message(SG.waiting_input, F.text)`) and CANCEL
+    (`FlowStepCb.CANCEL`) live with the consumer.
     """
     config = _build_config(flow_states, callbacks)
     router = create_text_input_llm_router(config)
-    assert len(router.callback_query.handlers) == 3
+    assert len(router.callback_query.handlers) == 1
 
 
 # --- build_save_context ---------------------------------------------------
@@ -138,14 +120,13 @@ async def test_build_save_context_reads_fsm_data(dp: Dispatcher) -> None:
         entity_id=7,
         thread_id=3,
         entry_msg_id=100,
-        reason_ru="привет",
-        reason_uz="salom",
-        original_lang="ru",
-        normalized_by_llm=True,
         short_ru="привет",
         short_uz="salom",
         full_ru="привет",
         full_uz="salom",
+        original_lang="ru",
+        normalized_by_llm=True,
+        llm_failed=False,
     )
 
 
@@ -207,11 +188,6 @@ def test_config_accepts_llm_method_short(
         states=flow_states,
         entry_filter=_EntryFilter(),
         prompt_text=callbacks.prompt_text,
-        confirm_text=callbacks.confirm_text,
-        manual_prompt_text=callbacks.manual_prompt_text,
-        llm_failed_text=callbacks.llm_failed_text,
-        btn_save_label="",
-        btn_edit_label="",
         btn_cancel_label="",
         llm_method="short",
     )

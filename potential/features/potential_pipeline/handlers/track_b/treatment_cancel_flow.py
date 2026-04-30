@@ -1,13 +1,15 @@
-"""[❌ Не лечилась] TextInputWithLLMFlow from sub-treatment (not_treated)."""
+"""[❌ Не лечилась] TextInputWithLLMFlow from sub-treatment (not_treated).
+
+Phase S12 — one-step save.
+"""
 
 from __future__ import annotations
 
 import structlog
 from aiogram import Bot, F, Router
-from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import CallbackQuery
+from aiogram.types import CallbackQuery, Message
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
@@ -16,8 +18,8 @@ from libs.flows.text_input_llm import (
     FlowStepAction,
     FlowStepCb,
     TextInputLLMConfig,
-    build_save_context,
     create_text_input_llm_router,
+    normalize_text_input,
 )
 from potential.features.potential_pipeline.callbacks import (
     TrackBSub,
@@ -32,16 +34,17 @@ from potential.features.potential_pipeline.render.sub_treatment import (
 from potential.features.potential_pipeline.templates.analysis_templates import (
     TreatmentCancelTemplates,
 )
-from potential.services.protocols import CardFetcher, TreatmentCanceller
+from potential.services.protocols import (
+    CardFetcher,
+    LLMNormalizer,
+    TreatmentCanceller,
+)
 
 logger = structlog.get_logger(__name__)
 
 
 class TreatmentCancelSG(StatesGroup):
     waiting_input = State()
-    waiting_confirm = State()
-    waiting_manual = State()
-    waiting_manual_confirm = State()
 
 
 async def _prompt(telegram_id: int, entity_id: int, lang: str) -> str:
@@ -49,67 +52,28 @@ async def _prompt(telegram_id: int, entity_id: int, lang: str) -> str:
     return TreatmentCancelTemplates.prompt()
 
 
-async def _confirm(
-    telegram_id: int,
-    entity_id: int,
-    lang: str,
-    *,
-    original: str,
-    normalized: str,
-) -> str:
-    _ = telegram_id, entity_id, lang
-    return TreatmentCancelTemplates.confirm(original=original, normalized=normalized)
-
-
-async def _manual(telegram_id: int, entity_id: int, lang: str) -> str:
-    _ = telegram_id, entity_id, lang
-    return TreatmentCancelTemplates.manual_prompt()
-
-
-async def _llm_failed(
-    telegram_id: int,
-    entity_id: int,
-    lang: str,
-    *,
-    original: str,
-    normalized: str,
-) -> str:
-    _ = telegram_id, entity_id, lang, normalized
-    return TreatmentCancelTemplates.llm_failed(original=original)
-
-
 def create_treatment_cancel_flow_router() -> Router:
     config = TextInputLLMConfig(
         states=TreatmentCancelSG,
         entry_filter=TrackBSub.filter(F.action == TrackBSubAction.TREATMENT_CANCEL),
         prompt_text=_prompt,
-        confirm_text=_confirm,
-        manual_prompt_text=_manual,
-        llm_failed_text=_llm_failed,
-        btn_save_label=TreatmentCancelTemplates.btn_save(),
-        btn_edit_label=TreatmentCancelTemplates.btn_edit(),
         btn_cancel_label=TreatmentCancelTemplates.btn_cancel(),
     )
     parent = Router(name="treatment_cancel_flow")
     parent.include_router(create_text_input_llm_router(config))
 
-    @parent.callback_query(
-        StateFilter(
-            TreatmentCancelSG.waiting_confirm,
-            TreatmentCancelSG.waiting_manual_confirm,
-        ),
-        FlowStepCb.filter(F.step == FlowStepAction.SAVE),
-    )
+    @parent.message(TreatmentCancelSG.waiting_input, F.text)
     @inject
-    async def on_save(
-        cb: CallbackQuery,
+    async def on_input_save(
+        msg: Message,
         state: FSMContext,
+        llm: FromDishka[LLMNormalizer],
         canceller: FromDishka[TreatmentCanceller],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
         settings: FromDishka[Settings],
     ) -> None:
-        ctx = await build_save_context(cb, state)
+        ctx = await normalize_text_input(msg, state, llm)
         card = await card_fetcher.fetch_card(
             contact_id=ctx.entity_id,
             telegram_id=ctx.telegram_id,
@@ -128,10 +92,12 @@ def create_treatment_cancel_flow_router() -> Router:
             contact_id=ctx.entity_id,
             telegram_id=ctx.telegram_id,
             previous_event_id=prev,
-            reason_ru=ctx.reason_ru,
-            reason_uz=ctx.reason_uz,
-            original_lang=ctx.original_lang,
+            reason_ru=ctx.short_ru,
+            reason_uz=ctx.short_uz,
+            original_lang=ctx.original_lang,  # type: ignore[arg-type]
             normalized_by_llm=ctx.normalized_by_llm,
+            full_ru=ctx.full_ru,
+            full_uz=ctx.full_uz,
         )
         card2 = await card_fetcher.fetch_card(
             contact_id=ctx.entity_id,

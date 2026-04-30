@@ -1,19 +1,15 @@
-"""[🔴 Не подходит] TextInputWithLLMFlow -> 2-event txn.
+"""[🔴 Не подходит] TextInputWithLLMFlow → 2-event txn (Phase S12 one-step).
 
-Writes ANALYSIS_RESULT(verdict=rejected) + CONTACT_REJECTED atomically
-via append_many. ANALYSIS_RESULT must precede CONTACT_REJECTED so the
-verdict closes the analysis cycle before compute_card_mode observes the
-rejection and flips into Mode 3.
+Writes ANALYSIS_RESULT(verdict=rejected) + CONTACT_REJECTED atomically.
 """
 
 from __future__ import annotations
 
 import structlog
 from aiogram import Bot, F, Router
-from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import CallbackQuery
+from aiogram.types import CallbackQuery, Message
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
@@ -22,8 +18,8 @@ from libs.flows.text_input_llm import (
     FlowStepAction,
     FlowStepCb,
     TextInputLLMConfig,
-    build_save_context,
     create_text_input_llm_router,
+    normalize_text_input,
 )
 from potential.features.potential_pipeline.callbacks import (
     TrackBSub,
@@ -38,16 +34,17 @@ from potential.features.potential_pipeline.render.sub_analyses_result import (
 from potential.features.potential_pipeline.templates.analysis_templates import (
     VerdictRejectedTemplates,
 )
-from potential.services.protocols import AnalysisVerdictRecorder, CardFetcher
+from potential.services.protocols import (
+    AnalysisVerdictRecorder,
+    CardFetcher,
+    LLMNormalizer,
+)
 
 logger = structlog.get_logger(__name__)
 
 
 class VerdictRejectedSG(StatesGroup):
     waiting_input = State()
-    waiting_confirm = State()
-    waiting_manual = State()
-    waiting_manual_confirm = State()
 
 
 async def _prompt(telegram_id: int, entity_id: int, lang: str) -> str:
@@ -55,67 +52,28 @@ async def _prompt(telegram_id: int, entity_id: int, lang: str) -> str:
     return VerdictRejectedTemplates.prompt()
 
 
-async def _confirm(
-    telegram_id: int,
-    entity_id: int,
-    lang: str,
-    *,
-    original: str,
-    normalized: str,
-) -> str:
-    _ = telegram_id, entity_id, lang
-    return VerdictRejectedTemplates.confirm(original=original, normalized=normalized)
-
-
-async def _manual(telegram_id: int, entity_id: int, lang: str) -> str:
-    _ = telegram_id, entity_id, lang
-    return VerdictRejectedTemplates.manual_prompt()
-
-
-async def _llm_failed(
-    telegram_id: int,
-    entity_id: int,
-    lang: str,
-    *,
-    original: str,
-    normalized: str,
-) -> str:
-    _ = telegram_id, entity_id, lang, normalized
-    return VerdictRejectedTemplates.llm_failed(original=original)
-
-
 def create_verdict_rejected_flow_router() -> Router:
     config = TextInputLLMConfig(
         states=VerdictRejectedSG,
         entry_filter=TrackBSub.filter(F.action == TrackBSubAction.VERDICT_REJECTED),
         prompt_text=_prompt,
-        confirm_text=_confirm,
-        manual_prompt_text=_manual,
-        llm_failed_text=_llm_failed,
-        btn_save_label=VerdictRejectedTemplates.btn_save(),
-        btn_edit_label=VerdictRejectedTemplates.btn_edit(),
         btn_cancel_label=VerdictRejectedTemplates.btn_cancel(),
     )
     parent = Router(name="verdict_rejected_flow")
     parent.include_router(create_text_input_llm_router(config))
 
-    @parent.callback_query(
-        StateFilter(
-            VerdictRejectedSG.waiting_confirm,
-            VerdictRejectedSG.waiting_manual_confirm,
-        ),
-        FlowStepCb.filter(F.step == FlowStepAction.SAVE),
-    )
+    @parent.message(VerdictRejectedSG.waiting_input, F.text)
     @inject
-    async def on_save(
-        cb: CallbackQuery,
+    async def on_input_save(
+        msg: Message,
         state: FSMContext,
+        llm: FromDishka[LLMNormalizer],
         recorder: FromDishka[AnalysisVerdictRecorder],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
         settings: FromDishka[Settings],
     ) -> None:
-        ctx = await build_save_context(cb, state)
+        ctx = await normalize_text_input(msg, state, llm)
         card = await card_fetcher.fetch_card(
             contact_id=ctx.entity_id,
             telegram_id=ctx.telegram_id,
@@ -130,21 +88,21 @@ def create_verdict_rejected_flow_router() -> Router:
             await state.clear()
             return
         await state.clear()
-        # ANALYSIS_RESULT first, then CONTACT_REJECTED -- see module docstring.
         await recorder.record_verdict_rejected(
             contact_id=ctx.entity_id,
             telegram_id=ctx.telegram_id,
             previous_event_id=prev,
-            doctor_reason_ru=ctx.reason_ru,
-            doctor_reason_uz=ctx.reason_uz,
-            original_lang=ctx.original_lang,
+            doctor_reason_ru=ctx.short_ru,
+            doctor_reason_uz=ctx.short_uz,
+            original_lang=ctx.original_lang,  # type: ignore[arg-type]
             normalized_by_llm=ctx.normalized_by_llm,
+            full_ru=ctx.full_ru,
+            full_uz=ctx.full_uz,
         )
         card2 = await card_fetcher.fetch_card(
             contact_id=ctx.entity_id,
             telegram_id=ctx.telegram_id,
         )
-        # Mode 3 takes over via compute_card_mode (CONTACT_REJECTED in events).
         fire_and_forget_card_render(
             bot,
             ctx.telegram_id,

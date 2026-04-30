@@ -185,15 +185,13 @@ def test_router_has_name() -> None:
     assert router.name == "archive_flow"
 
 
-def test_router_registers_pick_save_cancel_handlers() -> None:
-    """Parent router has 3 direct handlers (PICK + SAVE + CANCEL).
-
-    The included PreconfirmTextInputFlow router has its own observer chain
-    (entry + manual_fallthrough + inner text-input transitions), but
-    none of those count toward the parent's `callback_query.handlers`.
+def test_router_registers_pick_and_cancel_callback_handlers() -> None:
+    """Phase S12 one-step: PICK + CANCEL on callback_query (2). The text-input
+    SAVE handler is now `@parent.message(SG.waiting_input, F.text)` and lives
+    on the message observer instead.
     """
     router = create_archive_flow_router()
-    assert len(router.callback_query.handlers) == 3
+    assert len(router.callback_query.handlers) == 2
 
 
 def test_sug_cb_under_64_bytes() -> None:
@@ -245,6 +243,8 @@ async def test_archive_and_render_writes_then_renders_confirm() -> None:
         criteria_matched=["age_out_of_range"],
         original_lang="ru",
         normalized_by_llm=False,
+        full_ru="x",
+        full_uz="y",
     )
     # Renderer pushed the archive-confirm card via fire-and-forget. Drain
     # the task so the assert below sees the call.

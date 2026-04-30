@@ -55,6 +55,7 @@ from aiogram.types import (
     CallbackQuery,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
+    Message,
 )
 from aiogram.utils.callback_answer import CallbackAnswer
 from dishka import FromDishka
@@ -74,7 +75,7 @@ from libs.flows.text_input_llm import (
     FlowStepAction,
     FlowStepCb,
     TextInputLLMConfig,
-    build_save_context,
+    normalize_text_input,
 )
 from libs.i18n import _lang_var
 from libs.telegram.edit_message import edit_message
@@ -95,7 +96,11 @@ from potential.models.candidate_event import CandidateEvent
 from potential.models.enums import EventType
 from potential.services.batch_cleanup import remove_contact_from_all_batches
 from potential.services.history_suggestion import build_history_suggestion
-from potential.services.protocols import CardFetcher, QueueReturner
+from potential.services.protocols import (
+    CardFetcher,
+    LLMNormalizer,
+    QueueReturner,
+)
 
 logger = structlog.get_logger(__name__)
 
@@ -124,19 +129,10 @@ _MANUAL_REASON_CODE: Final[str] = "manager_custom"
 
 
 class CallbackFlowSG(StatesGroup):
-    """FSM states for the [↩️ В обзвон] flow.
-
-    `step0_suggestions` is the preconfirm chooser; the four `waiting_*`
-    states are inherited from the inner `TextInputWithLLMFlow` shape. Names
-    match the libs/flows contract (`PreconfirmConfig.__post_init__` +
-    `TextInputLLMConfig.__post_init__` validators).
-    """
+    """FSM states for the [↩️ В обзвон] flow (Phase S12 one-step)."""
 
     step0_suggestions = State()
     waiting_input = State()
-    waiting_confirm = State()
-    waiting_manual = State()
-    waiting_manual_confirm = State()
 
 
 class _NeverEntry(Filter):
@@ -185,35 +181,6 @@ async def _prompt_with_suggestions(
 async def _text_prompt(telegram_id: int, entity_id: int, lang: str) -> str:
     _ = telegram_id, entity_id, lang
     return CallbackFlowTemplates.text_prompt()
-
-
-async def _text_confirm(
-    telegram_id: int,
-    entity_id: int,
-    lang: str,
-    *,
-    original: str,
-    normalized: str,
-) -> str:
-    _ = telegram_id, entity_id, lang
-    return CallbackFlowTemplates.text_confirm(original=original, normalized=normalized)
-
-
-async def _text_manual(telegram_id: int, entity_id: int, lang: str) -> str:
-    _ = telegram_id, entity_id, lang
-    return CallbackFlowTemplates.text_manual_prompt()
-
-
-async def _text_llm_failed(
-    telegram_id: int,
-    entity_id: int,
-    lang: str,
-    *,
-    original: str,
-    normalized: str,
-) -> str:
-    _ = telegram_id, entity_id, lang, normalized
-    return CallbackFlowTemplates.text_llm_failed(original=original)
 
 
 # ---- enter_return_flow: dispatched from card.py -------------------------
@@ -366,11 +333,6 @@ def create_callback_flow_router() -> Router:
         states=CallbackFlowSG,
         entry_filter=_NeverEntry(),
         prompt_text=_text_prompt,
-        confirm_text=_text_confirm,
-        manual_prompt_text=_text_manual,
-        llm_failed_text=_text_llm_failed,
-        btn_save_label=CallbackFlowTemplates.btn_save(),
-        btn_edit_label=CallbackFlowTemplates.btn_edit(),
         btn_cancel_label=CallbackFlowTemplates.btn_cancel_label(),
     )
     config = PreconfirmConfig(
@@ -442,28 +404,22 @@ def create_callback_flow_router() -> Router:
             previous_event_id=previous_event_id,
         )
 
-    # ---- inner SAVE (text-input path) ----------------------------------
+    # ---- inner one-step SAVE (text-input → LLM → return in one trip) ----
 
-    @parent.callback_query(
-        StateFilter(
-            CallbackFlowSG.waiting_confirm,
-            CallbackFlowSG.waiting_manual_confirm,
-        ),
-        FlowStepCb.filter(F.step == FlowStepAction.SAVE),
-    )
+    @parent.message(CallbackFlowSG.waiting_input, F.text)
     @flags.callback_answer(pre=False)
     @inject
-    async def on_save(
-        cb: CallbackQuery,
+    async def on_input_save(
+        msg: Message,
         state: FSMContext,
         callback_answer: CallbackAnswer,
+        llm: FromDishka[LLMNormalizer],
         queue_returner: FromDishka[QueueReturner],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
         redis: FromDishka[Redis],
     ) -> None:
-        ctx = await build_save_context(cb, state)
-        # PM-S3-4: clear FSM BEFORE business logic.
+        ctx = await normalize_text_input(msg, state, llm)
         await state.clear()
         await _return_and_render(
             bot=bot,
@@ -475,11 +431,13 @@ def create_callback_flow_router() -> Router:
             contact_id=ctx.entity_id,
             entry_msg_id=ctx.entry_msg_id,
             reason_code=_MANUAL_REASON_CODE,
-            reason_ru=ctx.reason_ru,
-            reason_uz=ctx.reason_uz,
+            reason_ru=ctx.short_ru,
+            reason_uz=ctx.short_uz,
             original_lang="uz" if ctx.original_lang == "uz" else "ru",
             normalized_by_llm=ctx.normalized_by_llm,
             previous_event_id=None,
+            full_ru=ctx.full_ru,
+            full_uz=ctx.full_uz,
         )
 
     # ---- CANCEL (step-0 + inner) ---------------------------------------
@@ -553,6 +511,8 @@ async def _return_and_render(
     original_lang: Literal["ru", "uz"],
     normalized_by_llm: bool,
     previous_event_id: int | None,
+    full_ru: str = "",
+    full_uz: str = "",
 ) -> None:
     """Run `return_to_queue` then re-fetch + render the confirmation card.
 
@@ -581,6 +541,8 @@ async def _return_and_render(
             original_lang=original_lang,
             normalized_by_llm=normalized_by_llm,
             previous_event_id=previous_event_id,
+            full_ru=full_ru or reason_ru,
+            full_uz=full_uz or reason_uz,
         )
     except CallbackAlreadyReturned:
         # Stale-keyboard double-tap: terminal event already written.

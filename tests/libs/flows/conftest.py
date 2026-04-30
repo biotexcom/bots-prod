@@ -23,9 +23,6 @@ from potential.services.llm_normalizer import GeminiLLMNormalizer
 
 class FlowStates(StatesGroup):
     waiting_input = State()
-    waiting_confirm = State()
-    waiting_manual = State()
-    waiting_manual_confirm = State()
 
 
 @pytest.fixture
