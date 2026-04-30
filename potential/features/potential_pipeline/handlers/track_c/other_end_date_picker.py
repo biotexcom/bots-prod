@@ -125,14 +125,18 @@ async def handle_stage2_calendar_step(
 
     # PM-S3-4: clear FSM BEFORE business logic (idempotent retries).
     await state.clear()
+    description_full_ru = str(data.get("description_full_ru", str(description_ru)))
+    description_full_uz = str(data.get("description_full_uz", str(description_uz)))
     await saver.save_waiting_other(
         contact_id=contact_id,
         telegram_id=telegram_id,
         description_ru=str(description_ru),
         description_uz=str(description_uz),
-        original_lang=str(description_lang),
+        original_lang="uz" if str(description_lang) == "uz" else "ru",
         normalized_by_llm=bool(description_normalized_raw),
         end_date=chosen.date(),
+        full_ru=description_full_ru,
+        full_uz=description_full_uz,
     )
     logger.info(
         "other_flow_stage2_committed",

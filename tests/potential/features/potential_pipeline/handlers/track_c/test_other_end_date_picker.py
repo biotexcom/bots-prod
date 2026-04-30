@@ -131,6 +131,8 @@ async def test_stage2_save_writes_event_with_correct_args(
         original_lang="ru",
         normalized_by_llm=True,
         end_date=date(2026, 5, 15),
+        full_ru="Кредит",
+        full_uz="Kredit",
     )
     # FSM cleared after save.
     assert await state.get_state() is None

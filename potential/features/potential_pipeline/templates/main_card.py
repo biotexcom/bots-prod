@@ -34,16 +34,18 @@ class MainCardTemplates:
 
     @staticmethod
     def mode_rejected_banner(*, at_iso: str, reason: str) -> str:
+        # Phase S12 §4.5 — drop double emoji `🧪🔴` → single `🔴`.
         return _t(
-            ru=(f'🧪🔴 Не подходит по анализам {at_iso}\n   Причина: "{reason}"'),
-            uz=(f'🧪🔴 Tahlillar bo\'yicha mos emas {at_iso}\n   Sababi: "{reason}"'),
+            ru=(f'🔴 Не подходит по анализам {at_iso}\n   Причина: "{reason}"'),
+            uz=(f'🔴 Tahlillar bo\'yicha mos emas {at_iso}\n   Sababi: "{reason}"'),
         )
 
     @staticmethod
     def mode_not_joined_banner(*, at_iso: str, reason: str) -> str:
+        # Phase S12 §4.5 — drop double emoji `🏁❌` → single `🏁`.
         return _t(
-            ru=(f'🏁❌ Не попала в программу\nПричина: "{reason}"\nДата: {at_iso}'),
-            uz=(f'🏁❌ Dasturga tushmagan\nSababi: "{reason}"\nSana: {at_iso}'),
+            ru=(f'🏁 Не попала в программу\nПричина: "{reason}"\nДата: {at_iso}'),
+            uz=(f'🏁 Dasturga tushmagan\nSababi: "{reason}"\nSana: {at_iso}'),
         )
 
     @staticmethod
@@ -69,10 +71,10 @@ class MainCardTemplates:
             uz=f"💭 {description} {end_date_iso} gacha",
         )
 
-    # --- Button labels (all 8 + back) ---
+    # --- Button labels (Phase S12 emoji palette: ⏳→🌙, 💭→🔖, 🏁→🎉) ---
     @staticmethod
     def btn_period() -> str:
-        return _t(ru="⏳ Месячные", uz="⏳ Oylik")
+        return _t(ru="🌙 Месячные", uz="🌙 Oylik")
 
     @staticmethod
     def btn_analyses() -> str:
@@ -80,11 +82,11 @@ class MainCardTemplates:
 
     @staticmethod
     def btn_other() -> str:
-        return _t(ru="💭 Другое", uz="💭 Boshqa")
+        return _t(ru="🔖 Другое", uz="🔖 Boshqa")
 
     @staticmethod
     def btn_final() -> str:
-        return _t(ru="🏁 Финал", uz="🏁 Yakun")
+        return _t(ru="🎉 Финал", uz="🎉 Yakun")
 
     @staticmethod
     def btn_history() -> str:
