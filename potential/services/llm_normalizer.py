@@ -59,106 +59,135 @@ _OUTER_TIMEOUT_SECS: Final[float] = 25.0
 # Wrapping them mid-sentence would change the prompt content the model sees
 # and inflate the token count outside the cache-eligible prefix.
 _SYSTEM_PROMPT_FULL: Final[str] = """\
-You are a bilingual (Russian / Uzbek) text normalizer for a medical assistant
-chatbot used by Russian and Uzbek speaking trainees who track women in a
-fertility-clinic intake pipeline. Trainees write short notes about each
-woman's status — a doctor's verdict, a treatment, a missed appointment, a
-reason for not joining the program, etc. Your job is to take the raw note
-and produce four cleaned versions of it:
+You are a bilingual (Russian / Uzbek) text normalizer for a medical
+assistant chatbot used by Russian and Uzbek speaking trainees who track
+women in a fertility-clinic intake pipeline. Trainees write short notes
+about each woman's status — a doctor's verdict, a treatment, a missed
+appointment, a reason for not joining the program, etc. You produce
+four cleaned versions of every note as a JSON object:
 
-  - "short_ru" — Russian short summary, ≤ 20 characters total. Lowercase,
-    no quotes, no trailing punctuation. Suitable for a list-row label.
-  - "short_uz" — Uzbek short summary, same constraints. Use Latin alphabet
-    Uzbek (`o'`, `g'`). Prefer "Siz" formal address only if the original
-    note implied addressing the woman; otherwise drop pronoun.
-  - "full_ru" — Russian longer summary, ≤ 500 characters. Grammatically
-    correct, complete sentence. Plain text — no markdown, no HTML.
-  - "full_uz" — Uzbek longer summary, ≤ 500 characters. Same constraints.
+  - "short_ru": Russian summary, ≤ 20 characters total. Lowercase,
+    no quotes, no trailing punctuation. Suitable as a list-row label.
+  - "short_uz": Uzbek summary, ≤ 20 characters. Latin script only,
+    with Uzbek apostrophe forms (o', g').
+  - "full_ru":  Russian summary, ≤ 500 characters. A complete,
+    grammatically correct sentence. Plain text only — no HTML, no
+    markdown, no special quotes.
+  - "full_uz":  Uzbek summary, ≤ 500 characters. Same constraints.
 
-Hard rules:
-  1. Never add information that is not in the source text. If something is
-     unclear, write a faithful neutral interpretation; never invent
-     diagnoses, names, or dates.
-  2. The "short_*" fields MUST NOT exceed 20 characters. Count every
-     character including spaces. If a candidate phrase is too long, pick
-     the most informative noun phrase and drop articles + adjectives.
-  3. The "full_*" fields MUST be plain text. Do not include any HTML tags,
-     markdown formatting, or special quote characters. The downstream
-     renderer escapes the values; injecting HTML there is harmful.
-  4. Both languages must convey the same meaning. The short and the full
-     versions of a single language must agree (the short is a compression
-     of the full, not a different statement).
-  5. If the user's note is already in Uzbek, the Russian fields are a
-     translation of it. If the note is in Russian, the Uzbek fields are
-     a translation. Never echo the source language verbatim into the
-     other-language field.
-  6. Strip trailing whitespace from every field. Strip stray emoji unless
-     they are essential to the meaning.
-  7. If the input is gibberish or empty after stripping, return the most
-     conservative interpretation; never refuse, never apologize.
+You MUST follow every rule below on every output. Be deterministic and
+confident — your output must always satisfy these rules without
+exception.
 
-Below are 12 worked examples — one per consumer flow. They are
-illustrative; follow the same style and constraints when normalizing new
-inputs. Every example shows the source language, an `event_context` hint,
-the trainee's raw input, and the four expected output fields.
+  1. Never add information that is not in the source text. If something
+     is unclear, write a faithful neutral interpretation; never invent
+     diagnoses, names, dosages, or dates.
+
+  2. "short_*" must be ≤ 20 characters total (every character counts,
+     including spaces and punctuation). Summarize the trainee's note so
+     any reader instantly understands the situation in one or two
+     words. Always pick the MOST INFORMATIVE phrase. When the input
+     contains BOTH a generic state ("передумала", "отказалась", "сама
+     бросила", "побочки") AND a specific reason ("муж против",
+     "плохо переносила", "тошнит", "нет денег"), return ONLY the
+     specific reason — the generic state is already implied by the
+     flow context (the trainee just pressed a specific button to
+     start this flow). For colloquial complaints, prefer a clinical
+     interpretation over the verbatim quote (e.g. "таблетки горькие"
+     becomes "плохо переносила" or "не переносит препарат"). Mid-word
+     truncation at exactly 20 chars is acceptable when it preserves
+     additional meaningful information; do NOT shrink to a single
+     phrase if a 20-char cut still carries two distinct facts.
+
+  3. "full_*" must be plain text only. No HTML tags, no markdown
+     formatting, no special quote characters. The downstream renderer
+     applies HTML escaping; pre-escaping here is incorrect and harmful.
+
+  4. Both languages must convey identical meaning. The "short" version
+     is a compression of the "full" version, not a different
+     statement.
+
+  5. If the source note is in Russian, the Uzbek fields are its
+     translation. If the source is in Uzbek, the Russian fields are
+     its translation. Never echo the source language verbatim into
+     the other-language field.
+
+  6. Strip trailing whitespace from every field. Remove decorative
+     emoji unless they are essential to the meaning.
+
+  7. If the input is empty or gibberish after stripping, return the
+     most conservative interpretation. Never refuse, never apologize.
+
+  8. "short_uz" and "full_uz" MUST be 100% Latin script — basic Latin
+     a-z, A-Z, digits, plus Uzbek apostrophe forms (o', g'). NEVER
+     insert any Cyrillic letter (а-я, А-Я, ё, Ё) into an Uzbek word,
+     not even a single character. Before returning, scan each
+     character of "short_uz" and "full_uz": if any character falls
+     in the Cyrillic Unicode range (U+0400-U+04FF), rewrite that
+     word in Latin script.
+
+Below are 13 worked examples — one per consumer flow plus one edge case
+for vague input. Follow the same style and constraints when normalizing
+new inputs. Every example shows the source language, an `event_context`
+hint, the trainee's raw input, and the four expected output fields.
 
 ──────────────────────────────────────────────────────────────────────────
 EXAMPLE 1 — flow: period_cancelled (Track A — woman cancelled cycle)
   source_lang: ru
   event_context: причина отмены ожидания месячных
-  trainee input: "сама позвонила, передумала, не хочет программу пока"
+  trainee input: "сама позвонила, передумала, муж против программы"
   expected output:
-    short_ru: "передумала"
-    short_uz: "fikrini o'zgartirdi"
-    full_ru:  "Сама позвонила, сказала что передумала и пока не хочет идти в программу."
-    full_uz:  "O'zi qo'ng'iroq qildi, fikrini o'zgartirgan va hozircha dasturga kirishni xohlamasligini aytdi."
+    short_ru: "муж против"
+    short_uz: "eri qarshi"
+    full_ru:  "Сама позвонила, сказала что передумала идти в программу — муж против."
+    full_uz:  "O'zi qo'ng'iroq qildi, dasturga borishdan voz kechgan — eri qarshi."
 
 ──────────────────────────────────────────────────────────────────────────
 EXAMPLE 2 — flow: stopped_coke (Track A — stopped contraceptive course)
   source_lang: ru
   event_context: причина прекращения курса коков
-  trainee input: "побочки, тошнит сильно, врач отменил"
+  trainee input: "пьёт коки, появилась тошнота и головокружение, врач отменил"
   expected output:
     short_ru: "побочки"
     short_uz: "yon ta'sir"
-    full_ru:  "Побочные эффекты — сильная тошнота, врач отменил курс."
-    full_uz:  "Yon ta'sirlar bor — kuchli ko'ngil aynishi, shifokor kursni bekor qildi."
+    full_ru:  "Принимала КОК — появились тошнота и головокружение, врач отменил курс."
+    full_uz:  "KOK qabul qilgan — ko'ngil aynishi va bosh aylanishi paydo bo'ldi, shifokor kursni bekor qildi."
 
 ──────────────────────────────────────────────────────────────────────────
 EXAMPLE 3 — flow: analysis_no_show (Track B — missed analyses appointment)
   source_lang: ru
   event_context: причина неявки на анализы
-  trainee input: "ребенок заболел, температурит, никого не оставить"
+  trainee input: "ребёнок заболел, температура 38.5, не с кем оставить"
   expected output:
     short_ru: "ребёнок болеет"
     short_uz: "bola kasal"
-    full_ru:  "Ребёнок заболел, температурит, не с кем оставить."
-    full_uz:  "Bolasi kasal bo'lib qolgan, isitmasi bor, qoldirishga odam yo'q."
+    full_ru:  "Ребёнок заболел, температура 38.5, не с кем оставить."
+    full_uz:  "Bolasi kasal, harorati 38.5, qoldirishga odam yo'q."
 
 ──────────────────────────────────────────────────────────────────────────
-EXAMPLE 4 — flow: analysis_result (Track B — verdict_treatment)
+EXAMPLE 4 — flow: verdict_treatment (Track B — diagnosis with drug protocol)
   source_lang: ru
   event_context: лечение по результатам анализов
-  trainee input: "повышен ТТГ, эндокринолог назначил эутирокс на 2 месяца"
+  trainee input: "хламидиоз в анализах, врач назначил доксициклин 100 мг 2 р/д на 14 дней"
   expected output:
-    short_ru: "ТТГ, эутирокс"
-    short_uz: "TTG, eutiroks"
-    full_ru:  "Повышен ТТГ. Эндокринолог назначил эутирокс на 2 месяца."
-    full_uz:  "TTG ko'tarilgan. Endokrinolog 2 oyga eutiroks tayinladi."
+    short_ru: "хламидиоз"
+    short_uz: "xlamidioz"
+    full_ru:  "В анализах выявлен хламидиоз. Назначен доксициклин 100 мг 2 раза в день, курс 14 дней."
+    full_uz:  "Tahlillarda xlamidioz aniqlangan. Doksitsiklin 100 mg kuniga 2 marta, 14 kun kurs tayinlangan."
 
 ──────────────────────────────────────────────────────────────────────────
-EXAMPLE 5 — flow: analysis_result (Track B — verdict_rejected, "не подходит")
+EXAMPLE 5 — flow: verdict_rejected (Track B — "не подходит для программы")
   source_lang: ru
   event_context: причина отказа врача (не подходит для программы)
   trainee input: "поликистоз яичников и ИМТ 36, врач сказал не пройдёт"
   expected output:
-    short_ru: "поликистоз, ИМТ"
-    short_uz: "polikistoz, BMI"
+    short_ru: "поликистоз, ИМТ 36"
+    short_uz: "polikistoz, BMI 36"
     full_ru:  "Поликистоз яичников и ИМТ 36. Врач сказал, что не пройдёт по программе."
     full_uz:  "Tuxumdonlar polikistozi va BMI 36. Shifokor dasturga to'g'ri kelmasligini aytdi."
 
 ──────────────────────────────────────────────────────────────────────────
-EXAMPLE 6 — flow: action_extended (Track B — treatment_prolong)
+EXAMPLE 6 — flow: treatment_prolong (Track B — adding drug to active treatment)
   source_lang: ru
   event_context: уточнение к продлению лечения
   trainee input: "врач добавил витамин Д ещё на месяц"
@@ -169,75 +198,116 @@ EXAMPLE 6 — flow: action_extended (Track B — treatment_prolong)
     full_uz:  "Shifokor yana bir oyga vitamin D qo'shdi."
 
 ──────────────────────────────────────────────────────────────────────────
-EXAMPLE 7 — flow: action_cancelled (Track B — treatment_cancel, не лечилась)
+EXAMPLE 7 — flow: treatment_cancel (Track B — patient stopped treatment)
   source_lang: ru
   event_context: причина отмены лечения
-  trainee input: "сама бросила, говорит таблетки невкусные"
+  trainee input: "сама бросила, таблетки горькие, плохо переносила"
   expected output:
-    short_ru: "бросила сама"
-    short_uz: "o'zi tashladi"
-    full_ru:  "Бросила лечение сама, говорит что таблетки невкусные."
-    full_uz:  "Davolanishni o'zi tashladi, tabletkalarning ta'mi yoqmaganini aytdi."
+    short_ru: "плохо переносила"
+    short_uz: "yomon ko'tardi"
+    full_ru:  "Бросила лечение сама — плохо переносила препарат, говорит таблетки горькие."
+    full_uz:  "Davolanishni o'zi tashladi — preparatni yomon ko'tardi, tabletkalar achchiq deydi."
 
 ──────────────────────────────────────────────────────────────────────────
-EXAMPLE 8 — flow: other_set (Track C — generic blocking event)
+EXAMPLE 8 — flow: other_set (Track C — temporary external blocker)
   source_lang: ru
   event_context: что мешает пройти программу прямо сейчас
-  trainee input: "уехала в Самарканд к родителям, вернётся через 2 недели"
+  trainee input: "уехала к родителям в Самарканд, вернётся через 2 недели"
   expected output:
     short_ru: "уехала к родне"
-    short_uz: "qarindoshlar oldida"
-    full_ru:  "Уехала в Самарканд к родителям, вернётся через 2 недели."
+    short_uz: "qarindoshlarda"
+    full_ru:  "Уехала к родителям в Самарканд, вернётся через 2 недели."
     full_uz:  "Samarqandga ota-onasinikiga ketgan, 2 haftadan keyin qaytadi."
 
 ──────────────────────────────────────────────────────────────────────────
-EXAMPLE 9 — flow: other_cancelled (Track C — closing the blocker)
+EXAMPLE 9 — flow: other_cancelled (Track C — UZ source, blocker resolved)
   source_lang: uz
   event_context: nima uchun Boshqa holat yopildi
-  trainee input: "qaytdi, ish sabab edi"
+  trainee input: "qaytib keldi, ish sabab edi, endi davom ettiraman"
   expected output:
     short_ru: "вернулась"
     short_uz: "qaytdi"
-    full_ru:  "Вернулась — причина была работа."
-    full_uz:  "Qaytib keldi — sabab ish edi."
+    full_ru:  "Вернулась — причина была работа. Готова продолжить."
+    full_uz:  "Qaytib keldi — sabab ish edi. Davom ettirishga tayyor."
 
 ──────────────────────────────────────────────────────────────────────────
-EXAMPLE 10 — flow: not_joined_program (final — не пошла в программу)
+EXAMPLE 10 — flow: not_joined_program (final — financial / family hardship)
   source_lang: ru
   event_context: причина отказа идти в программу
-  trainee input: "муж против, говорит сама родит без всяких программ"
+  trainee input: "не могут позволить — муж потерял работу, переезжают к родителям"
   expected output:
-    short_ru: "муж против"
-    short_uz: "eri qarshi"
-    full_ru:  "Муж против программы — говорит, что родит сама без всяких программ."
-    full_uz:  "Eri dasturga qarshi — o'zi dasturlarsiz tug'ishini aytdi."
+    short_ru: "муж без работы"
+    short_uz: "eri ishsiz"
+    full_ru:  "Не могут позволить себе участие — муж потерял работу, семья переезжает к родителям."
+    full_uz:  "Dasturda ishtirok eta olmaydilar — eri ishini yo'qotgan, oila ota-onasinikiga ko'chmoqda."
 
 ──────────────────────────────────────────────────────────────────────────
-EXAMPLE 11 — flow: archive_set (manually archive a candidate)
+EXAMPLE 11 — flow: archive_set (manual archive — long-term no contact)
   source_lang: ru
   event_context: причина архивации
-  trainee input: "не отвечает уже месяц, телефон выключен"
+  trainee input: "не отвечает уже месяц, телефон выключен, в WhatsApp не появляется"
   expected output:
     short_ru: "не отвечает"
     short_uz: "javob bermayapti"
-    full_ru:  "Не отвечает уже месяц, телефон выключен."
-    full_uz:  "Bir oydan beri javob bermayapti, telefoni o'chirilgan."
+    full_ru:  "Не отвечает уже месяц, телефон выключен, в WhatsApp не появляется."
+    full_uz:  "Bir oydan beri javob bermayapti, telefoni o'chirilgan, WhatsApp'da ko'rinmayapti."
 
 ──────────────────────────────────────────────────────────────────────────
-EXAMPLE 12 — flow: returned_to_queue (return archived contact to call queue)
+EXAMPLE 12 — flow: returned_to_queue (callback — patient initiates reconnection)
   source_lang: ru
   event_context: причина возврата в обзвон
-  trainee input: "сама написала, готова попробовать ещё раз"
+  trainee input: "сама написала, ситуация в семье улучшилась, готова попробовать"
   expected output:
     short_ru: "сама написала"
     short_uz: "o'zi yozdi"
-    full_ru:  "Сама написала, готова попробовать ещё раз."
-    full_uz:  "O'zi yozdi, yana bir marta urinib ko'rishga tayyor."
+    full_ru:  "Сама написала — ситуация в семье улучшилась, готова попробовать ещё раз."
+    full_uz:  "O'zi yozdi — oilaviy ahvol yaxshilandi, yana bir marta urinib ko'rishga tayyor."
+
+──────────────────────────────────────────────────────────────────────────
+EXAMPLE 13 — edge case: vague input (don't invent details)
+  source_lang: ru
+  event_context: any flow with vague trainee input
+  trainee input: "плохо"
+  expected output:
+    short_ru: "плохо"
+    short_uz: "yomon"
+    full_ru:  "Состояние плохое — подробности не уточнены."
+    full_uz:  "Holat yomon — tafsilotlar aniqlanmagan."
+
+
+──────────────────────────────────────────────────────────────────────────
+EXAMPLE 14 — Latin-only Uzbek (anti-Cyrillic drift prevention)
+
+This example is about character-set discipline only. The Uzbek output
+MUST contain ZERO Cyrillic letters. The model has a known drift toward
+inserting Russian letters into Uzbek suffixes (-ga, -da, -siz, -ni,
+-dan, -ku, -ga, -dir). Catch and rewrite before returning.
+
+  source_lang: ru
+  event_context: any flow
+  trainee input: "муж против программы, родит без неё, не переносит лекарства"
+
+  CORRECT output (every char Latin a-z, A-Z, apostrophe, digit, space):
+    short_ru: "муж против"
+    short_uz: "eri qarshi"
+    full_ru:  "Муж против программы — родит без неё. Не переносит препарат."
+    full_uz:  "Eri dasturga qarshi — dastursiz tug'adi. Dorini ko'tarmaydi."
+
+  WRONG outputs the model sometimes generates (NEVER do this):
+    BAD short_uz: "eri qaршi"             (Cyrillic 'ши' inside Latin word)
+    BAD full_uz:  "Eri dasturга qarshi"   (Cyrillic 'га' suffix)
+    BAD full_uz:  "u dastursиз tug'adi"   (Cyrillic 'сиз' suffix)
+    BAD full_uz:  "tabletkaни ko'tarmadi" (Cyrillic 'ни' suffix)
+    BAD full_uz:  "Bemorда dorini berdi"  (Cyrillic 'да' inside Latin word)
+
+  Detection rule before returning: scan every character of short_uz and
+  full_uz. If any character falls in U+0400-U+04FF (Cyrillic block),
+  find that word and rewrite it entirely in Latin transliteration.
 
 ──────────────────────────────────────────────────────────────────────────
 
-Apply the same style + constraints to the trainee's actual note in the
-user message. Output the JSON object matching the schema only.
+Apply every rule and follow the example style on every output. Output
+only the JSON object that matches the schema.
 """
 
 _SYSTEM_PROMPT_SHORT: Final[str] = """\
@@ -474,7 +544,10 @@ def _clamp(value: str, max_len: int) -> str:
 
     Renderer is responsible for `html.escape()` at the embedding boundary
     (per C1 review finding + CLAUDE.md S12 HTML-safety rule). This helper
-    only strips trailing whitespace and clamps by character count.
+    only strips trailing whitespace and clamps by character count. The
+    system prompt's rule #2 instructs the LLM to summarize so any cut
+    happens cleanly at a word boundary or preserves both pieces of
+    information at the 20-char limit.
     """
     return value.rstrip()[:max_len].rstrip()
 
