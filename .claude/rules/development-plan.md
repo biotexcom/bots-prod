@@ -85,119 +85,44 @@ Completed phases: see `docs/plans/` + `PROGRESS.md` + `git log --oneline`.
 ### potential
 Completed phases (S1a–S12): see `CLAUDE.md` per-phase done bullets, `PROGRESS.md` per-phase outcomes, and `docs/plans/` for implementation plans + `git log --oneline`. New pipeline package `potential/` alongside `call_bot/`. Full architecture: `docs/potential/architecture.md`. Business specs: `docs/potential/*.md`.
 
-**Pending:** Phase S13 (см. ниже).
+**Pending:** Phase S13 — design brainstormed 2026-05-01.
 
-<!-- Phase S13 PENDING 2026-04-30 — added on the same day as the S12 partial ship; cleanup of the legacy reason_*/description_*/doctor_note_*/added_description_* keys that S12 keeps as additive backward-compat -->
-#### Phase S13 (PENDING 2026-04-30): legacy `reason_*` / `description_*` / `doctor_note_*` / `added_description_*` cleanup
+#### Phase S13 (PENDING — design 2026-05-01): Main-card full-text rendering + compound-flow nav + 2-button Продлить + LLM error UX + legacy cleanup
 
-**Context:** Phase S12 (T1-T7 shipped 2026-04-30) added 4 new payload keys (`short_ru` / `short_uz` / `full_ru` / `full_uz`) to every LLM-bearing event payload alongside the legacy keys (`reason_ru` / `reason_uz` for `period`/`other`/`finale`/`archive`/`callback`; `description_ru`/`description_uz` for `track_c.save_waiting_other` + `analyses.record_verdict_treatment`'s ACTION_SCHEDULED sub-event; `doctor_note_ru`/`doctor_note_uz` for `analyses.record_verdict_treatment` + `record_verdict_rejected`'s ANALYSIS_RESULT sub-event; `added_description_ru`/`added_description_uz` for `analyses.prolong_treatment`). The legacy keys are written redundantly for one cycle so existing readers continue to work and old events in `candidate_events` (S3-S11 vintage) keep rendering. Phase S13 drops the legacy keys.
+**Design spec (authoritative — single source of truth):** `docs/plans/2026-05-01-phase-s13-design.md`. Brainstorm output (2026-05-01) supersedes the earlier 3-sub-scope draft of S13 (legacy cleanup / full-text / nav-fix). The design doc captures the full UX and motivation for every change; this entry is the high-level pointer.
 
-**Goal:** Remove every legacy bilingual payload key + the `@deprecated` `reason_ru`/`reason_uz` properties on `NormalizedResult` model, after migrating all readers to the new `short_*`/`full_*` keys with a graceful fallback chain for legacy events.
+**Six sub-scopes (A–F):**
+- **A. Full-text rendering on main card + 7 sub-cards** — `«short_*»` (≤20 char) inside track-line + `<blockquote expandable>{full_*}</blockquote>` after the line. Native Telegram accordion, no manual line-wrap inside `full_*`. Applies uniformly to all 5 modes (Normal / Track C active / Mode 3 Не подходит / Mode 4 В программе / Mode 5 Не пошла) and to every sub-card whose state has LLM-derived text. ~6h TDD.
+- **B. Compound-flow SAVE → main card** — three flows (`treatment_prolong`, `verdict_treatment`, `track_c_other_end_date`) render the main card after stage-2 SAVE. CANCEL stays on the source sub-card (Track C entry CANCEL → main per other-flow.md exception). ~1.5h.
+- **C. `[📅 Продлить]` 2-button picker** — closes T10 from S12. After tap, show `[📅 Только дата]` / `[📝 Уточнить]` choice instead of forcing text input. `Только дата` = DatePicker only, no LLM, reuses previous event's `short_*`/`full_*`. `Уточнить` = full compound flow (text + date). ~2h.
+- **D. LLM error 3-category UX** — render the source surface (sub-card or main card) with one of three banners on LLM failure: 🔴 `Сервис временно перегружен` (429-min/500/529/Connection/Timeout post-3-retries) / 🚫 `Ошибка системы, обратись к администратору` (401/403/404/429-day) / ⚠️ `Не удалось обработать текст, переформулируй` (`stop_reason="refusal"`/413/Pydantic ValidationError). Trainee text NOT persisted as draft — re-enter via the same flow. Remove FSM `waiting_manual` / `waiting_manual_confirm` states (4 → 2). All three categories logged to error-topic. ~3h.
+- **E. Unified text-input prompt** — single `Введите текст...` (RU) / `Matnni kiriting...` (UZ) for all 9 LLM-flow operations. No per-operation personalization. Saves 18 translations. ~1h.
+- **F. Legacy payload-key cleanup** — drop 8 redundant `reason_*` / `description_*` / `doctor_note_*` / `added_description_*` keys from event-write payload (6 service files, 12 handler files, ~30 reader sites). Drop `@deprecated` `NormalizedResult.reason_ru`/`reason_uz` properties. Drop `SaveContext.reason_*` fields. No graceful fallback chain — user confirmed no pre-S12 events exist. ~4h.
 
-**Workflow BEFORE writing code:**
-1. **Skip brainstorm** — scope mechanical, no design decisions.
-2. **Read 4 skills** (subset of §2.1 — only what touches the cleanup): `python-design-patterns`, `python-layered-architecture`, `python-idioms`, `error-handling-patterns`.
-3. **Pre-mortem** — explicit:
-   - **PM-S13-1**: Old `candidate_events` rows still have ONLY legacy keys (`reason_ru`/`reason_uz` etc.), no `short_*`/`full_*`. Reader must check both. Mitigation: every reader site applies graceful fallback chain `payload.get("short_ru") or payload.get("reason_ru") or payload.get("description_ru") or ""` — order matters (newest key first).
-   - **PM-S13-2**: A future `S12` consumer-callsite (T8+ work) might write `full_ru` ≠ legacy mapping. Once S13 drops `reason_*`, no place needs the alias. Mitigation: drift-lock test source-greps services for legacy key writes and asserts 0.
-   - **PM-S13-3**: `NormalizedResult.reason_ru`/`reason_uz` `@deprecated` properties are referenced in tests via `.reason_ru` access (some tests still use the alias). Removal of the property breaks those tests. Mitigation: source-grep tests for `.reason_ru`/`.reason_uz` access, migrate to `.short_ru`/`.short_uz`.
+**Total estimated effort:** ~17.5h focused work + post-work cycle.
 
-**Scope (mechanical):**
-1. **Migrate ~30 reader sites** that read `payload.get("reason_ru")` / `payload["reason_ru"]` / `payload.get("description_ru")` / `payload.get("doctor_note_ru")` / `payload.get("added_description_ru")` to use a graceful fallback chain. New helper `payload_field(payload, "ru")` in `potential/services/_payload.py` that walks `["short_ru", "reason_ru", "description_ru", "doctor_note_ru", "added_description_ru"]` until non-empty. Same for `_uz`. Files affected (current grep):
-   - `potential/services/track_state/other.py:144-145` — Track C closed-state reason resolution.
-   - `potential/features/potential_pipeline/render/callback_confirm.py:74-82` — return-to-queue confirmation.
-   - `potential/features/potential_pipeline/handlers/archive/archive_flow.py:225-226` — archive flow legacy display.
-   - `potential/features/potential_pipeline/handlers/archive/auto_criteria.py:130-131` — final-reason re-write.
-   - `potential/features/potential_pipeline/handlers/callback/return_flow.py:276-277` — suggestion display.
-   - Any other `.get("reason_ru")` / `.get("description_ru")` / `.get("doctor_note_ru")` / `.get("added_description_ru")` site found by source-grep at the start of the phase.
-2. **Drop legacy keys from service writes** — 6 service files (`period_service`, `analysis_service`, `other_service`, `finale_service`, `archive_service`, `callback_service`): remove every `"reason_ru": ...` / `"reason_uz": ...` / `"description_ru": ...` / `"description_uz": ...` / `"doctor_note_ru": ...` / `"doctor_note_uz": ...` / `"added_description_ru": ...` / `"added_description_uz": ...` line from payload dicts. Keep ONLY `short_*` / `full_*` (+ track-specific keys like `kind`/`end_date`/`new_end_date`/`reason_code`/`verdict` that are NOT bilingual text).
-3. **Drop `@deprecated` properties** from `potential/models/llm.py:NormalizedResult`. The two property blocks (8 lines + the `from warnings import deprecated` import) go.
-4. **Drop legacy parameter names from service Protocols** — keep `short_ru`/`short_uz`/`full_ru`/`full_uz` only. Rename the existing `reason_ru` / `description_ru` etc. params to `short_ru` (or delete + replace). `period_service.cancel_waiting_period(reason_ru=, reason_uz=)` → `cancel_waiting_period(short_ru=, short_uz=, full_ru=, full_uz=)`. Same for the other 9 Protocols.
-5. **Update consumer callsites** — 12 flow files in `handlers/track_*/`, `handlers/finale/`, `handlers/archive/`, `handlers/callback/` change `reason_ru=ctx.reason_ru` to `short_ru=ctx.short_ru, full_ru=ctx.full_ru`. Drop `ctx.reason_ru` / `ctx.reason_uz` reads (use `ctx.short_*` directly).
-6. **Drop `SaveContext.reason_ru`/`reason_uz`** in `libs/flows/text_input_llm.py`. Only `short_*` + `full_*` remain. `build_save_context` reads only the new FSM keys.
+**Pre-mortem (PM-S13-N) and drift-locks:** see design-doc §9 (DL-S13-1 through DL-S13-4 source-grep tests).
 
-**Drift-locks:**
-- **DL-S13-1**: `tests/potential/services/test_drift_locks_s13.py` — source-grep all 6 service files for `"reason_ru"` / `"reason_uz"` / `"description_ru"` / `"description_uz"` / `"doctor_note_ru"` / `"doctor_note_uz"` / `"added_description_ru"` / `"added_description_uz"` ⇒ assert 0 matches.
-- **DL-S13-2**: Same source-grep against handler `handlers/**/*.py` ⇒ assert 0 matches.
-- **DL-S13-3**: `tests/potential/models/test_llm.py` — assert `hasattr(NormalizedResult, "reason_ru")` is False.
-- **DL-S13-4**: `tests/potential/scenarios/test_legacy_payload_read.py` — Hypothesis: arbitrary legacy event row (only `reason_ru`/`reason_uz` populated) → reader returns the right text via fallback chain.
-
-**Service tests:** every service test from S12 (`test_period_service.py` / `test_analysis_service.py` / `test_other_service.py` / `test_finale_service_mark_not_joined.py`) updates payload-equality assertions to expect ONLY 4 bilingual keys (`short_ru`/`short_uz`/`full_ru`/`full_uz`).
+**Workflow:**
+1. `/clear` after this design commit (brainstorm + design context is noise for the implementation plan)
+2. New session: read `.claude/rules/development-plan.md`, the design-doc, then `superpowers:writing-plans` per §3.1 (TDD steps + skill review per §2.1, §2.2)
+3. Implementation plan goes to `docs/plans/2026-05-01-phase-s13.md` (no `-design` suffix)
+4. Execute in main context (no subagents) per §3.1
+5. Post-work cycle per §3.2
 
 **Update specs and rules (MANDATORY — part of phase completion per rule 1.1):**
-- `docs/potential/llm-normalization.md` — update §16 Status section: mark S13 cleanup applied; legacy keys gone.
-- `docs/potential/architecture.md` — note in §14.4 / §22 that the bilingual payload keys are exactly `short_ru/short_uz/full_ru/full_uz` (no legacy aliases).
-- `.claude/rules/handlers.md §37` — drop the `reason_*`/`description_*` mention from the consumer-flow recipe; consumer passes `short_*`+`full_*` only.
-- `CLAUDE.md` — append "S13 DONE" bullet.
-- This file (development-plan.md) — move S13 to DONE-list; bump done range to "S1a–S13 DONE".
+- `docs/potential/main-card.md` — already authoritative; mark Phase S13 expandable + `«short»` + 2-button Продлить applied at completion
+- `docs/potential/llm-normalization.md` §16 — mark S13 cleanup applied; legacy keys gone
+- `docs/potential/architecture.md` §14.4 / §22 — note bilingual payload keys are exactly `short_ru/short_uz/full_ru/full_uz`
+- `.claude/rules/handlers.md` §37 + §38 — drop legacy `reason_*` mention; add compound-flow nav rule (SAVE → main, CANCEL → sub); add unified prompt rule
+- `.claude/rules/templates.md` §11 — `«short»` quotes go in track-line, `full_*` goes in `<blockquote expandable>`; LLM error 3-category banners
+- `CLAUDE.md` — append "S13 DONE" bullet
+- This file — move S13 to DONE-list; bump done range to "S1a–S13 DONE"
 
-**Post-work:** standard cycle (`/lint` → `/test-quality` → `/audit` → `/pr-review-toolkit:review-pr` (or manual 6-pass) → `/commit` → `/progress`).
-
-**Estimated effort:** ~4 hours mechanical work (no design decisions). Cannot run before S12 T8-T34 completes — until consumers pass real `full_*` (post-T8), the `reason_*` legacy mapping is the only thing populating `short_*` and `full_*` in payload. Drop too early ⇒ `full_*` becomes empty for new events.
-
----
-
-### Phase S13 — additional scope: full text rendering on the main card (added 2026-05-01)
-
-**Context (manual UAT 2026-05-01):** S12 T12-T16 was shipped as "minimum viable" — track-line wrapped in `<blockquote>`, `parse_mode="HTML"`, emoji palette migrated. **What was NOT implemented** and is required by `docs/potential/main-card.md`: the `«short»` quoted summary inside the track-line, AND the `<blockquote expandable>Подробнее... ▾</blockquote>` block carrying `full_ru`/`full_uz` from the latest event in the chain. Trainee writes a 200-character treatment-prolongation note → it lands in `payload["full_ru"]` correctly (verified via SQL `SELECT id, payload->'full_ru' FROM candidate_events`) but is invisible on the main card. To see the text the trainee currently has to open `[📜 История]` or drill into the sub-card. This blocks the S12 UAT (T36) — fix as part of S13.
-
-**Goal:** Make the trainee see her full prolongation/cancel/verdict text on the main card without leaving the card view. Per spec §1.3 + §4.
-
-**Scope (3 mechanical items per the post-UAT review of `track_b_line.py:_build_treatment_active_line`, `main_card.py:_build_mode_body`, `services/track_state/analysis.py:compute_track_b`):**
-
-1. **`track_b_line.py:_build_treatment_active_line`** (and the parallel `_build_treatment_active_line` for Track A coke + Track C other if applicable) — read `state.treatment_description_ru` / `state.treatment_description_uz` and embed via `«…»` quotes per spec §4: `🤒 «нужен терапевт» · до 14 июня (ещё 44 дня)`. Picking ru vs uz is `_lang_var` driven. When the description field is empty (e.g. legacy event without LLM normalization), fall back silently to the `🤒 Лечится до DD.MM` shape.
-
-2. **`main_card.py:_build_mode_body`** — after each `<blockquote>{track_line}</blockquote>` emit a SECOND `<blockquote expandable>{full_text}</blockquote>` block when the track has a `full_ru`/`full_uz` payload (gated by `card.events`). Concretely: walk `card.events` in reverse, find the last event of the relevant `event_type` for the track (`action_extended` → for prolong; `action_scheduled[kind=treatment]` → for treatment_set; `action_cancelled` → for closed states), pull `payload["full_ru"]` (with PM-S12-3 fallback chain through `reason_ru` / `description_ru` / `added_description_ru` / `doctor_note_ru` / `short_ru`), HTML-escape and embed. Telegram Bot API ≥7.10 supports `<blockquote expandable>` natively; older clients render as plain blockquote (acceptable degradation per PM-S12-16).
-
-3. **`services/track_state/analysis.py:compute_track_b`** — already concatenates `description_ru` + `\n+ {added_description_ru}` into `treatment_description_ru` (line 188-189). Extend to also fold the matching `short_ru`/`full_ru` keys: new fields on `AnalysisTrackState` — `treatment_short_ru`, `treatment_short_uz`, `treatment_full_ru`, `treatment_full_uz`. The `short_*` are what `_build_treatment_active_line` puts in `«…»` quotes (item 1); the `full_*` are what `main_card.py` emits as expandable (item 2). Apply graceful fallback: `payload.get("short_ru") or payload.get("description_ru") or payload.get("doctor_note_ru") or ""` per PM-S12-3. Same for Track A `compute_track_a` (cancel/stop reasons) + Track C `compute_track_c` (other description).
-
-**Tests (TDD, mandatory):**
-- `test_track_b_line.py::test_treatment_active_line_includes_short_in_quotes` — given `AnalysisTrackState(treatment_short_ru="нужен терапевт")` → assert line contains `«нужен терапевт»`.
-- `test_track_b_line.py::test_treatment_active_line_falls_back_when_short_empty` — empty short → assert legacy shape `🤒 Лечится до DD.MM`.
-- `test_main_card_render.py::test_treatment_active_emits_expandable_block_when_full_present` — card with last `action_extended.payload.full_ru="long text"` → assert text contains `<blockquote expandable>` with `long text` HTML-escaped inside.
-- `test_main_card_render.py::test_no_expandable_when_full_text_empty` — card with empty `full_ru` and empty `description_ru` → no `<blockquote expandable>` emitted (only the regular `<blockquote>` with the state line).
-- `test_main_card_render.py::test_expandable_html_escapes_user_content` — `full_ru = "A & <b>"` → emits `&amp; &lt;b&gt;`, no raw `<b>`.
-- `test_compute_track_b.py::test_treatment_full_ru_populated_from_payload_chain` — Hypothesis: any combination of `(short_ru, description_ru, full_ru, doctor_note_ru)` payload → assert `treatment_full_ru` reads the highest-priority non-empty key per PM-S12-3 fallback order.
-- `test_compute_track_b.py::test_action_extended_appends_full_text_with_separator` — base `treatment_full_ru="A"` + later `action_extended.full_ru="B"` → assert `"A\n+ B"`.
-
-**Drift-locks (extend existing S12 set):**
-- `tests/.../test_drift_locks_s12.py` — add `test_main_card_emits_expandable_when_full_text_present` (checks the `<blockquote expandable>` appears for a card with non-empty `full_ru` payload key).
-
-**Update specs and rules (MANDATORY — part of phase completion per rule 1.1):**
-- `docs/potential/main-card.md` — already authoritative; mark Phase S13 expandable block as applied at completion.
-- `.claude/rules/templates.md §11` — add note that `«short»` quotes go in track-line, `full_*` goes in `<blockquote expandable>` after the line.
-
-**Post-work:** standard cycle.
-
-**Estimated effort:** ~6 hours TDD work. Independent from the legacy-cleanup section above — can be tackled in either order, but ordering them as `legacy cleanup → expandable render` is recommended since the expandable code reads `full_*` only and assumes the legacy aliases are gone.
-
----
-
-### Phase S13 — additional scope: compound flow save returns to MAIN card, not sub-card (added 2026-05-01, manual UAT bug)
-
-**Context (manual UAT 2026-05-01):** in compound flows (text → date → save), after the calendar pick the bot re-renders the **sub-card** instead of the **main card**. This conflates the SAVE-path with the CANCEL-path: both end up at the sub-card. Trainee finishes a treatment-prolong, expects to see the updated main card with the new state line + (post-S13-expandable) full text — instead lands back on the same sub-card with `[Вылечилась]/[Продлить]/[Не лечилась]` buttons, looking identical to before save except for the date.
-
-**Spec:** `docs/potential/main-card.md` "save → main card; cancel → sub-card". Sub-card is a transient editing surface; once the trainee confirms a state change (text + date saved as event), the surface should drop back to the canonical main card view.
-
-**Goal:** in every compound 2-stage flow, after the stage 2 SAVE write, render the MAIN card (`fire_and_forget_card_render` / `render_main_card`). CANCEL handlers stay on the sub-card (`fire_and_forget_sub_*_render`).
-
-**Scope (3 file fixes):**
-
-1. **`potential/features/potential_pipeline/handlers/track_b/treatment_prolong_flow.py:stage2_calendar_step`** — after `prolonger.prolong_treatment(...)`, replace `fire_and_forget_sub_treatment_render(bot, telegram_id, contact=card2.contact, state=card2.track_b, msg_id=...)` with `fire_and_forget_card_render(bot, telegram_id, card2, msg_id=..., webapp_url=...)`. Stage 2 CANCEL stays on sub-treatment. Settings dep needs to be added to the handler signature for `webapp_url`.
-
-2. **`potential/features/potential_pipeline/handlers/track_c/other_end_date_picker.py:stage2_calendar_step`** — same fix: post-`saver.save_waiting_other(...)` render the main card via `fire_and_forget_card_render(...)` (currently this one already calls `fire_and_forget_card_render` per audit — verify; if not, fix).
-
-3. **`potential/features/potential_pipeline/handlers/track_b/verdict_treatment_flow.py:stage2_calendar_step`** — currently already renders main card after `recorder.record_verdict_treatment(...)`; verify (this one was correct from the start).
-
-**Tests (TDD, mandatory):**
-- `test_treatment_prolong_flow.py::test_stage2_save_renders_main_card_not_sub_treatment` — after a successful calendar pick, assert `fire_and_forget_card_render` was called and `fire_and_forget_sub_treatment_render` was NOT called.
-- `test_treatment_prolong_flow.py::test_stage2_cancel_stays_on_sub_treatment` — CANCEL on `waiting_end_date` state, assert `fire_and_forget_sub_treatment_render` was called and `fire_and_forget_card_render` was NOT.
-- Mirror tests for `other_end_date_picker.py` (stage 2 SAVE → main; stage 2 CANCEL → main card per other-flow.md, which is unique because Track C entry's cancel goes to main, not sub).
-
-**Update specs and rules:**
-- `.claude/rules/handlers.md §38` — add explicit clause: «Compound flow stage 2 SAVE renders MAIN card; stage 2 CANCEL renders the source sub-card (or main card for Track C entry).»
-
-**Estimated effort:** ~1.5 hours (3-file change + 4 tests).
+**Out of scope (deferred to S14 or later):**
+- Auto-delete trainee's text-input messages after SAVE
+- `[📅 Перенести]` symmetric 2-button picker (date-only / clarify) for the 4 reschedule flows
+- 🎯 СЕГОДНЯ banner / cycle-stage spine `📍 Анкета · 🌙 · 💊 · 🧪 · 💉 · 🏁` / days-in-stage badge (original S13 ambition)
 
 **Persistent rules that survive S9 (still apply to any future phase):**
 
