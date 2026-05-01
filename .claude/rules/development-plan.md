@@ -133,6 +133,42 @@ All phases S1a–S11 DONE. **Phase S12 PENDING** — main-card UI overhaul + LLM
 
 **Estimated effort:** ~4 hours mechanical work (no design decisions). Cannot run before S12 T8-T34 completes — until consumers pass real `full_*` (post-T8), the `reason_*` legacy mapping is the only thing populating `short_*` and `full_*` in payload. Drop too early ⇒ `full_*` becomes empty for new events.
 
+---
+
+### Phase S13 — additional scope: full text rendering on the main card (added 2026-05-01)
+
+**Context (manual UAT 2026-05-01):** S12 T12-T16 was shipped as "minimum viable" — track-line wrapped in `<blockquote>`, `parse_mode="HTML"`, emoji palette migrated. **What was NOT implemented** and is required by `docs/potential/main-card.md`: the `«short»` quoted summary inside the track-line, AND the `<blockquote expandable>Подробнее... ▾</blockquote>` block carrying `full_ru`/`full_uz` from the latest event in the chain. Trainee writes a 200-character treatment-prolongation note → it lands in `payload["full_ru"]` correctly (verified via SQL `SELECT id, payload->'full_ru' FROM candidate_events`) but is invisible on the main card. To see the text the trainee currently has to open `[📜 История]` or drill into the sub-card. This blocks the S12 UAT (T36) — fix as part of S13.
+
+**Goal:** Make the trainee see her full prolongation/cancel/verdict text on the main card without leaving the card view. Per spec §1.3 + §4.
+
+**Scope (3 mechanical items per the post-UAT review of `track_b_line.py:_build_treatment_active_line`, `main_card.py:_build_mode_body`, `services/track_state/analysis.py:compute_track_b`):**
+
+1. **`track_b_line.py:_build_treatment_active_line`** (and the parallel `_build_treatment_active_line` for Track A coke + Track C other if applicable) — read `state.treatment_description_ru` / `state.treatment_description_uz` and embed via `«…»` quotes per spec §4: `🤒 «нужен терапевт» · до 14 июня (ещё 44 дня)`. Picking ru vs uz is `_lang_var` driven. When the description field is empty (e.g. legacy event without LLM normalization), fall back silently to the `🤒 Лечится до DD.MM` shape.
+
+2. **`main_card.py:_build_mode_body`** — after each `<blockquote>{track_line}</blockquote>` emit a SECOND `<blockquote expandable>{full_text}</blockquote>` block when the track has a `full_ru`/`full_uz` payload (gated by `card.events`). Concretely: walk `card.events` in reverse, find the last event of the relevant `event_type` for the track (`action_extended` → for prolong; `action_scheduled[kind=treatment]` → for treatment_set; `action_cancelled` → for closed states), pull `payload["full_ru"]` (with PM-S12-3 fallback chain through `reason_ru` / `description_ru` / `added_description_ru` / `doctor_note_ru` / `short_ru`), HTML-escape and embed. Telegram Bot API ≥7.10 supports `<blockquote expandable>` natively; older clients render as plain blockquote (acceptable degradation per PM-S12-16).
+
+3. **`services/track_state/analysis.py:compute_track_b`** — already concatenates `description_ru` + `\n+ {added_description_ru}` into `treatment_description_ru` (line 188-189). Extend to also fold the matching `short_ru`/`full_ru` keys: new fields on `AnalysisTrackState` — `treatment_short_ru`, `treatment_short_uz`, `treatment_full_ru`, `treatment_full_uz`. The `short_*` are what `_build_treatment_active_line` puts in `«…»` quotes (item 1); the `full_*` are what `main_card.py` emits as expandable (item 2). Apply graceful fallback: `payload.get("short_ru") or payload.get("description_ru") or payload.get("doctor_note_ru") or ""` per PM-S12-3. Same for Track A `compute_track_a` (cancel/stop reasons) + Track C `compute_track_c` (other description).
+
+**Tests (TDD, mandatory):**
+- `test_track_b_line.py::test_treatment_active_line_includes_short_in_quotes` — given `AnalysisTrackState(treatment_short_ru="нужен терапевт")` → assert line contains `«нужен терапевт»`.
+- `test_track_b_line.py::test_treatment_active_line_falls_back_when_short_empty` — empty short → assert legacy shape `🤒 Лечится до DD.MM`.
+- `test_main_card_render.py::test_treatment_active_emits_expandable_block_when_full_present` — card with last `action_extended.payload.full_ru="long text"` → assert text contains `<blockquote expandable>` with `long text` HTML-escaped inside.
+- `test_main_card_render.py::test_no_expandable_when_full_text_empty` — card with empty `full_ru` and empty `description_ru` → no `<blockquote expandable>` emitted (only the regular `<blockquote>` with the state line).
+- `test_main_card_render.py::test_expandable_html_escapes_user_content` — `full_ru = "A & <b>"` → emits `&amp; &lt;b&gt;`, no raw `<b>`.
+- `test_compute_track_b.py::test_treatment_full_ru_populated_from_payload_chain` — Hypothesis: any combination of `(short_ru, description_ru, full_ru, doctor_note_ru)` payload → assert `treatment_full_ru` reads the highest-priority non-empty key per PM-S12-3 fallback order.
+- `test_compute_track_b.py::test_action_extended_appends_full_text_with_separator` — base `treatment_full_ru="A"` + later `action_extended.full_ru="B"` → assert `"A\n+ B"`.
+
+**Drift-locks (extend existing S12 set):**
+- `tests/.../test_drift_locks_s12.py` — add `test_main_card_emits_expandable_when_full_text_present` (checks the `<blockquote expandable>` appears for a card with non-empty `full_ru` payload key).
+
+**Update specs and rules (MANDATORY — part of phase completion per rule 1.1):**
+- `docs/potential/main-card.md` — already authoritative; mark Phase S13 expandable block as applied at completion.
+- `.claude/rules/templates.md §11` — add note that `«short»` quotes go in track-line, `full_*` goes in `<blockquote expandable>` after the line.
+
+**Post-work:** standard cycle.
+
+**Estimated effort:** ~6 hours TDD work. Independent from the legacy-cleanup section above — can be tackled in either order, but ordering them as `legacy cleanup → expandable render` is recommended since the expandable code reads `full_*` only and assumes the legacy aliases are gone.
+
 <!-- Phase S12 PENDING 2026-04-29 -->
 #### Phase S12 (PENDING 2026-04-29): Main card UI overhaul + LLM 4-field normalization
 
