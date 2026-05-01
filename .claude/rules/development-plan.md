@@ -83,7 +83,9 @@ Completed phases: see `docs/plans/` + `PROGRESS.md` + `git log --oneline`.
    - `.claude/rules/unitalk-api.md` — update the "Call states in `api/history/get`" table with the new FAIL/31 and FAIL/65 rows. Revise the note on "Cause code reliability" since FAIL/41 is NOT a dead number — document correct carrier semantics (temporary unroutable vs permanent rejection).
    - `.claude/rules/handlers.md` §15 — add a note about `_NO_CALL_COMBOS` change (FAIL/41 now permits retry).
 ### potential
-All phases S1a–S11 DONE. **Phase S12 PENDING** — main-card UI overhaul + LLM 4-field normalization (см. ниже). **Phase S13 PENDING** — `reason_ru`/`reason_uz` legacy cleanup (см. ниже). New pipeline package `potential/` alongside `call_bot/`. Full architecture: `docs/potential/architecture.md`. Business specs: `docs/potential/*.md`. See `CLAUDE.md` for the per-phase done summary and `docs/plans/` for implementation plans.
+Completed phases (S1a–S12): see `CLAUDE.md` per-phase done bullets, `PROGRESS.md` per-phase outcomes, and `docs/plans/` for implementation plans + `git log --oneline`. New pipeline package `potential/` alongside `call_bot/`. Full architecture: `docs/potential/architecture.md`. Business specs: `docs/potential/*.md`.
+
+**Pending:** Phase S13 (см. ниже).
 
 <!-- Phase S13 PENDING 2026-04-30 — added on the same day as the S12 partial ship; cleanup of the legacy reason_*/description_*/doctor_note_*/added_description_* keys that S12 keeps as additive backward-compat -->
 #### Phase S13 (PENDING 2026-04-30): legacy `reason_*` / `description_*` / `doctor_note_*` / `added_description_*` cleanup
@@ -169,120 +171,33 @@ All phases S1a–S11 DONE. **Phase S12 PENDING** — main-card UI overhaul + LLM
 
 **Estimated effort:** ~6 hours TDD work. Independent from the legacy-cleanup section above — can be tackled in either order, but ordering them as `legacy cleanup → expandable render` is recommended since the expandable code reads `full_*` only and assumes the legacy aliases are gone.
 
-<!-- Phase S12 PENDING 2026-04-29 -->
-#### Phase S12 (PENDING 2026-04-29): Main card UI overhaul + LLM 4-field normalization
+---
 
-**Source of truth (READ FIRST):**
-- `docs/potential/main-card.md` — полный спек новой карточки (структура, шапка, треки в `<blockquote>`, эмодзи-палитра, тексты состояний, саб-карты, финальные режимы, примеры)
-- `docs/potential/llm-normalization.md` — LLM-flow (4 поля: short_ru/uz + full_ru/uz, промпты `«Введите текст…»` / `«Выбери дату»`, one-step save без confirm, compound flow для лечения/Track C, провайдер Claude Sonnet 4.6)
+### Phase S13 — additional scope: compound flow save returns to MAIN card, not sub-card (added 2026-05-01, manual UAT bug)
 
-**Implementation plan:** `docs/plans/2026-04-30-phase-s12.md` — full task breakdown (36 tasks, 16 PM-S12 pre-mortem entries, drift-locks, manual mutation analysis targets, manual UAT). Validated against 16 skills per §2.1 + §2.2.
+**Context (manual UAT 2026-05-01):** in compound flows (text → date → save), after the calendar pick the bot re-renders the **sub-card** instead of the **main card**. This conflates the SAVE-path with the CANCEL-path: both end up at the sub-card. Trainee finishes a treatment-prolong, expects to see the updated main card with the new state line + (post-S13-expandable) full text — instead lands back on the same sub-card with `[Вылечилась]/[Продлить]/[Не лечилась]` buttons, looking identical to before save except for the date.
 
-**Workflow BEFORE writing code (MANDATORY per `CLAUDE.md` §"Development workflow" + this file §3.1):**
-1. **Skip brainstorm** — scope полностью определён двумя спеками выше. Никаких design-решений не осталось — обсуждение завершилось 2026-04-29.
-2. **Read 14 skills in main context** per §2.1 + §2.2 (skip `fastapi-patterns`, `docker-patterns`, `docker-networking-images` — phase про rendering + LLM провайдер swap, не про FastAPI/Docker). Plan уже валидирован против 16 skills (включая `claude-api` + `test-quality`) — see `docs/plans/2026-04-30-phase-s12.md`.
-3. **Pre-mortem (PM-S12-N)** — выписаны в plan-файле как concrete entries (16 штук): blockquote rendering / API down / legacy payload / iPhone SE 32-char / API rate limits / Pydantic migration / one-step save sweep / drill-down stateless / API key missing / Mode 2 popup-block / cache invalidator / SDK shape pin / refusal handling / APITimeoutError catch / drill-down dup-click / blockquote expandable client compat.
-4. **Execute** — main context only, no subagents per `CLAUDE.md` post-work rule. Plan tasks выполняются по порядку (Task 1 → Task 36).
-5. **Post-work cycle** — стандартная последовательность в конце.
+**Spec:** `docs/potential/main-card.md` "save → main card; cancel → sub-card". Sub-card is a transient editing surface; once the trainee confirms a state change (text + date saved as event), the surface should drop back to the canonical main card view.
 
-**Scope (high level — детали в `docs/plans/2026-04-30-phase-s12.md`):**
-1. **Карточка переписана** под `<blockquote>` per track + сжатая шапка + компактные телефоны + новая эмодзи-палитра (🌙 / 🔖 / 🎉) + натуральные слова состояний + relative dates с полными месяцами + `<blockquote expandable>` для развёртки.
-2. **LLM API расширен** до 4 полей (`short_ru` / `short_uz` / `full_ru` / `full_uz`).
-3. **LLM-провайдер сменён** с Gemini на Claude Sonnet 4.6 через **Anthropic Python SDK** (`messages.parse(output_format=NormalizedResult)`, prompt caching, SDK auto-retry).
-4. **One-step save** — confirm экран удалён. Trainee пишет → бот сразу сейвит. Редактирования НЕТ. Закрытое событие = immutable.
-5. **Drill-down `[⚡ Действия]`** — основная клавиатура карточки уменьшена. 4 трека спрятаны за `[⚡ Действия]` → меняется только клавиатура.
-6. **Промпты унифицированы** — `«Введите текст…»` для всех LLM-вводов, `«Выбери дату»` для всех DatePicker.
-7. **Продление лечения с выбором пути** — `[📅 Только дату]` ИЛИ `[📝 Уточнить]`.
-8. **Bilingual via `_lang_var`** сохранён.
+**Goal:** in every compound 2-stage flow, after the stage 2 SAVE write, render the MAIN card (`fire_and_forget_card_render` / `render_main_card`). CANCEL handlers stay on the sub-card (`fire_and_forget_sub_*_render`).
 
-**Update specs and rules (MANDATORY — part of phase completion per rule 1.1):**
-- `docs/potential/main-card.md` — уже обновлён.
-- `docs/potential/llm-normalization.md` — уже создан. Mark Phase S12 как applied при завершении.
-- `docs/potential/architecture.md` — добавить §22 «Main card UI (Phase S12)» — pointer to `main-card.md` + `llm-normalization.md`.
-- `.claude/rules/templates.md §11` — отметить новую эмодзи-палитру + правило «одна иконка на строку» + натуральные слова просрочки.
-- `.claude/rules/handlers.md §11` — добавить `da` (CardDrillDown) callback prefix к инвентарю; §37 обновить one-step LLM save pattern.
-- `.claude/rules/dependency-injection.md §21` — заменить `GeminiLLMNormalizer` на `ClaudeSonnet46LLMNormalizer`, упомянуть Anthropic SDK + prompt caching.
-- `.claude/rules/middleware.md §15` — обновить ContentFilter registration count: 24 (S9) → 12 (S12 — `waiting_input` only per consumer).
-- `CLAUDE.md` — append S12 DONE bullet рядом с S11.
-- This file (development-plan.md) — переместить S12 в DONE-список, обновить «All phases S1a–S12 DONE».
+**Scope (3 file fixes):**
 
-**Persistent rules (apply):**
-- **Bilingual UI rule** — все промпты, кнопки, попапы — через `_t(ru, uz)`. Каждый templates-файл — UZ-test через `_lang_var.set("uz")`.
-- **State persistence rule** — FSM-состояния compound-flow живут в `RedisStorage` (уже настроено). При перезапуске бота незавершённый flow продолжается с того же шага.
-- **HTML safety rule (NEW for S12):** все LLM-derived строки (`short_*`, `full_*`) MUST go through `html.escape()` before embedding в `<blockquote>` body — LLM output untrusted, может содержать `&` `<` `>`.
+1. **`potential/features/potential_pipeline/handlers/track_b/treatment_prolong_flow.py:stage2_calendar_step`** — after `prolonger.prolong_treatment(...)`, replace `fire_and_forget_sub_treatment_render(bot, telegram_id, contact=card2.contact, state=card2.track_b, msg_id=...)` with `fire_and_forget_card_render(bot, telegram_id, card2, msg_id=..., webapp_url=...)`. Stage 2 CANCEL stays on sub-treatment. Settings dep needs to be added to the handler signature for `webapp_url`.
 
-**Post-work:** standard cycle (`/lint` → `/test-quality` → `/audit` → `/pr-review-toolkit:review-pr` (or manual 6-pass) → `/commit` → `/progress`).
+2. **`potential/features/potential_pipeline/handlers/track_c/other_end_date_picker.py:stage2_calendar_step`** — same fix: post-`saver.save_waiting_other(...)` render the main card via `fire_and_forget_card_render(...)` (currently this one already calls `fire_and_forget_card_render` per audit — verify; if not, fix).
 
-<!-- Phase S11 DONE 2026-04-28 -->
-#### Phase S11 (DONE 2026-04-28): List UI overhaul — readability pass per `docs/potential/potential-list-ui.md`
+3. **`potential/features/potential_pipeline/handlers/track_b/verdict_treatment_flow.py:stage2_calendar_step`** — currently already renders main card after `recorder.record_verdict_treatment(...)`; verify (this one was correct from the start).
 
-**Source of truth:** `docs/potential/potential-list-ui.md` — the spec describes EVERY detail (header format, name shortening rules, all state texts, sorting, filter presets, button colors, popups, empty states, pre-mortem). The implementation plan = HOW to ship the spec, not WHAT to ship. Read the spec first, then write the plan.
+**Tests (TDD, mandatory):**
+- `test_treatment_prolong_flow.py::test_stage2_save_renders_main_card_not_sub_treatment` — after a successful calendar pick, assert `fire_and_forget_card_render` was called and `fire_and_forget_sub_treatment_render` was NOT called.
+- `test_treatment_prolong_flow.py::test_stage2_cancel_stays_on_sub_treatment` — CANCEL on `waiting_end_date` state, assert `fire_and_forget_sub_treatment_render` was called and `fire_and_forget_card_render` was NOT.
+- Mirror tests for `other_end_date_picker.py` (stage 2 SAVE → main; stage 2 CANCEL → main card per other-flow.md, which is unique because Track C entry's cancel goes to main, not sub).
 
-**Workflow BEFORE writing code (MANDATORY per `CLAUDE.md` §"Development workflow" + this file §3.1):**
-1. **Skip brainstorm** — scope is fully defined by `docs/potential/potential-list-ui.md`. No design decisions left.
-2. **Write implementation plan** at `docs/plans/2026-04-XX-phase-s11.md` using `superpowers:writing-plans` skill format. Plan covers task breakdown + TDD steps + file list. Reference the spec for any "what should this look like" question.
-3. **Read 14 skills in main context** per §2.1 + §2.2 — same skip set as S9/S10 (skip `fastapi-patterns`, `docker-patterns`, `docker-networking-images`; rendering + Redis + tests-heavy phase). Update plan in-place after each skill read.
-4. **Pre-mortem (PM-S11-N entries)** — already enumerated in spec §10 (PM-S11-1 through PM-S11-14). Plan must reference each by ID with concrete mitigation step. Don't re-derive.
-5. **Execute** — main context only, no subagents per `CLAUDE.md` post-work rule.
-6. **Post-work cycle** — standard sequence at the end.
+**Update specs and rules:**
+- `.claude/rules/handlers.md §38` — add explicit clause: «Compound flow stage 2 SAVE renders MAIN card; stage 2 CANCEL renders the source sub-card (or main card for Track C entry).»
 
-**Scope:** rewrite list rendering + filter UX per spec. No new business logic, no DB schema changes, no new event types. Pure UX/rendering refactor + filter consolidation. Closes the readability gap surfaced during S9 manual UAT (long absolute dates, 10-button filter overload, no priority signal).
-
-**Key changes (each detailed in spec):**
-1. **Header** — `🗓 пн, 27 апреля · N в работе` (day-of-week + relative count). With active filter: `· фильтр: 📌 На сегодня (9)`. No category counters in header (they live in filter menu).
-2. **Name shortening** — one word as-is, two+ words → `Имя Ф.` / `Имя Ф. О.`. Bold name via `<b>`.
-3. **Relative dates everywhere** — `М через 3 дня`, `задержка 7 дней`, `закончилось 5 дней назад`, `ещё 8 дней`. Absolute `DD.MM.YYYY` only in open card (precision matters there).
-4. **Remove `⚠️`** — words `задержка` / `не пришла` / `закончилось` / `просрочено` carry overdue meaning. Existing templates `⏳⚠️ Задержка...` / `🧪⚠️ Должна была...` / `🤒⚠️ Лечение...` get the icon stripped.
-5. **Track-based grouping (no visual headers)** — order: 🆕 → 🌙 → 🧪 → 🤒 → 💊 → 💭 → 💤 → 🔴 → 🏁❌. Within group: overdue first (DESC by days), then upcoming (by closeness). Category visible per-row by emoji prefix; no `━━━ HEADER ━━━` dividers.
-6. **Two-track cards** — variant Б from spec: name on its own line, each active track with `↳` indent below.
-7. **Filter reduced 10 → 5** — `📌 На сегодня` (new + overdue + today events, computed) + `🌙 Месячные` (full Track A) + `🧪 Анализы` (full Track B) + `💤 Простаивают` + `🔴 Отказы` (`REJECTED` + `NOT_JOINED` merged). Default view = `📌 На сегодня` on `/start`.
-8. **Active filter on main keyboard** — `[🎯 Фильтр]` blue without filter, `[🎯 На сегодня]` green with active filter name. Same `style="success"` semantic as the inline-tab anchor.
-9. **Pagination icons** — `[◀]` / `[▶]` show category emoji of last/first card on adjacent page. `⏮` / `⏭` no icon. Colors: green (live), red (dead-end). Popup texts on red — see spec §2.2.
-10. **Refresh button `🔄`** — blue, beside filter. Re-renders with fresh data, **preserves** filter + page.
-11. **LLM-shrink Track C description ≤20 chars** at save time — `GeminiLLMNormalizer` prompt update + hard `[:20]` clamp post-LLM. Removes truncate `…` from list rendering.
-12. **Finals 🔴 / 🏁❌ in main list (bottom)** — `🔴 N дней назад` / `🏁❌ N дней назад`. Newest at top within finals block. NOT in filter `📌 На сегодня`.
-13. **Empty state per filter** — `✨ Все на сегодня разобраны!` etc. (see spec §4). When list is empty: only filter button + 🔄 button visible, no number row, no pagination.
-14. **Filter persistence** — `RedisPotentialSession.PotentialUIState.current_filter` migrated from old 10-value enum to new 5-value enum (mapping in spec §9.4). Fallback on unknown old value → default.
-
-**Files under impact** — see spec §9.3 for the full file list. High-level:
-- `potential/services/track_state/` — new pure functions: `priority.py`, `sort_key.py`, `formatting.py` (relative dates).
-- `potential/features/potential_pipeline/templates/` — modified: `list.py`, `period_templates.py`, `analysis_templates.py`, `track_c.py`, `filter_menu.py`.
-- `potential/features/potential_pipeline/render/` — modified: `list_view.py`, `formatting.py`, `track_a_line.py`, `track_b_line.py`.
-- `potential/features/potential_pipeline/callbacks.py` — new `PotRefresh` callback.
-- `potential/features/potential_pipeline/handlers/list.py` — refresh handler, popups for red pagination buttons.
-- `potential/services/llm_normalizer.py` — Track C prompt update + post-LLM clamp.
-- `potential/repositories/redis_potential_session.py` — `current_filter` migration logic.
-- `potential/models/enums.py` — `FilterCategory` reduced to 5 values; old values get a migration map.
-- New tests in `tests/potential/features/potential_pipeline/render/` and `tests/potential/services/track_state/`.
-
-**Drift-locks (MANDATORY tests, per spec §10):**
-- Walk every `TrackStateKind` enum value → assert there's a relative-date template for it.
-- Walk every `FilterCategory` enum value → assert there's an empty-state text + label for it.
-- Source-grep for `⚠️` in `potential/features/potential_pipeline/templates/` → must return 0 matches (spec §11).
-- Hypothesis test for name shortening: 1-word, 2-word, 3-word, 4-word RU + UZ names.
-
-**Manual UAT after fix (mandatory before merge to main):**
-1. `/start` → list opens with `📌 На сегодня` filter active by default. New contacts (🆕) at top, then overdue, then today events.
-2. Open contact «Б Анализы сданы (вердикт)» → close back to list → SAME filter + SAME page restored.
-3. Switch filter to `🌙 Месячные` → list re-rendered, only Track A active. Counter in filter button shows correct number.
-4. Pagination: navigate to page 2 → `[◀]` shows last category from page 1, `[▶]` shows first category from page 3 (or red if no page 3).
-5. Click red `[⏮]` on page 1 → popup `Вы на первой странице`. RU + UZ both verified (`_lang_var.set("uz")`).
-6. Two-track contact (e.g. «Д Лечится» with both 💊 and 🤒) → rendered with `↳` marker on two rows.
-7. Track C contact → description ≤20 chars (LLM normalized).
-8. Empty state: clear filter to `📌 На сегодня`, finish all today's contacts → `✨ Все на сегодня разобраны!` shown, no number buttons, no pagination.
-9. `🔄` button → re-renders preserving filter + page. New webhook event mid-session → next 🔄 surfaces it.
-10. Bilingual: every popup, header, empty state checked in UZ via `_lang_var.set("uz")`.
-
-**Update specs and rules (MANDATORY — part of phase completion per rule 1.1)**
-- `docs/potential/potential-list-ui.md` — already rewritten as part of S11 (this file IS the spec). Mark as "Phase S11" applied.
-- `docs/potential/architecture.md` — add §21 "List view (Phase S11)" — pointer to `potential-list-ui.md`. Brief summary of architectural changes (track-based grouping, computed filter `today_inbox`, filter consolidation 10→5).
-- `.claude/rules/templates.md §11` — note that `⚠️` icon is FORBIDDEN in track-state templates (spec §11). Words carry the meaning.
-- `.claude/rules/handlers.md` — add `PotRefresh` callback prefix to the prefix uniqueness inventory (currently 12 prefixes). New prefix proposal: `r` (single char to save callback_data budget).
-- `.claude/rules/dependency-injection.md` — no change (no new providers).
-- `CLAUDE.md` — append S11 DONE bullet next to S10.
-- This file (development-plan.md) — remove S11 from pending; bump done range to "S1a–S11 DONE".
-
-**Post-work:** standard cycle (`/lint` → `/test-quality` → `/audit` → `/pr-review-toolkit:review-pr` (or manual 6-pass) → `/commit` → `/progress`).
+**Estimated effort:** ~1.5 hours (3-file change + 4 tests).
 
 **Persistent rules that survive S9 (still apply to any future phase):**
 
