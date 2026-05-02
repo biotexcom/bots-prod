@@ -200,6 +200,82 @@ New (unified with the 11 other cases):
 
 `«short»` self-explains; the explicit `Причина:` label is dropped. The verb-phrase is rephrased: «Не попала в программу» → «Не пошла в программу» (active voice, matches D3 wording style: «Не подходит»).
 
+### 1.8 Active states catalog (15 cases — 2-line layout, no `«short»`)
+
+These are the track-line states that DON'T carry LLM-derived `«short»` text — they are pure status display (DatePicker-only entries, counters, empty placeholders, closed-positive verdicts). For these we use a 2-line layout (1 line for empty states with no time data). Variant C date format applied where applicable; the same rule "relative phrase first, absolute in parentheses" used in the 12 blockquote cases.
+
+All examples assume `today = 7 мая 2026`.
+
+#### Track A (period + coke) — 7 cases
+
+```
+🌙 Цикл / Коки — не назначено                   (1) empty
+
+🌙 Ждём месячные                                (2) waiting in time
+через 5 дней (12 мая)
+
+🌙 Задержка месячных                            (3) overdue (clinical word "задержка")
+6 дней (ждали к 1 мая)
+
+💊 Пьёт коки                                    (4) coke active days 1-20
+5 / 21 день
+
+💊 Последний день курса                         (5) coke active day 21
+21 / 21 день
+
+💊 Курс закончен — подтверди                    (6) coke overdue (course over but no closure)
+закончился 2 дня назад (5 мая)
+
+✅ Коки допили                                  (7) closed positive (success)
+14 апреля – 5 мая (21 день)
+```
+
+#### Track B (analyses + treatment) — 8 cases
+
+```
+🧪 Анализы — не назначено                       (8) empty
+
+🧪 Придёт на анализы                            (9) appointment in time
+через 3 дня (10 мая)
+
+🧪 Не пришла на анализы?                        (10) appointment overdue
+просрочено 2 дня (срок 5 мая)
+
+🧪 Пересдача анализов                           (11) retake appointment in time
+через 3 дня (10 мая)
+
+🧪 Не пришла на пересдачу?                      (12) retake appointment overdue
+просрочено 2 дня (срок 5 мая)
+
+🧪 Ждём результат анализов                      (13) submitted, waiting result (any age)
+сдала 2 дня назад (5 мая)
+
+🧪 Ждём результат пересдачи                     (14) retake submitted, waiting (any age)
+сдала 2 дня назад (5 мая)
+
+✅ Анализы — всё ок                             (15) closed positive (verdict ok)
+сдала 15 дней назад (22 апреля)
+```
+
+#### Notes on standardization
+
+- **Variant C order** "relative (absolute)" applied uniformly. Special exceptions: counter `N / 21 день` (no date), date range `DD месяц – DD месяц (N день)` (specific to closed coke duration), period delay `(ждали к DD месяц)` (clinical idiom — "ждали к" reads better than "срок").
+- **Submitted-waiting collapsed**: previously 4 separate templates (`analyses_submitted_wait_result`, `analyses_submitted_overdue`, `retake_submitted_wait_result`, `retake_submitted_overdue` with 2 in-time + 2 overdue variants). After S14 → 2 templates (`analyses` + `retake`); urgency communicated through the day-count number on line 2 only. Saves 2 string slots.
+- **Period overdue** uses clinical word "Задержка месячных" instead of generic "просрочено" — medically correct phrasing.
+- **Coke last day (21/21)** has its own first-line phrase «Последний день курса» — call-to-action signal for the trainee.
+- **Coke overdue** verb-phrase «Курс закончен — подтверди» preserves the call-to-action ("подтверди") inline; date on line 2 in Variant C.
+- **Empty states** stay 1-line (`🌙 Цикл / Коки — не назначено` / `🧪 Анализы — не назначено`) — no second piece of info.
+
+#### Mode 4 IN_PROGRAM — DELETED (decided 2026-05-02)
+
+Previously case (16) would be `💉 В программе с 2 мая` (1-line banner). After S14 the banner is **removed entirely** — the `mode_in_program_banner` template, the Mode 4 branch in `_build_mode_body`, and (likely) the `CardMode.IN_PROGRAM` enum value. Reason: after `joined_program` writes its event, the contact's status flips to `in_program`, the list filter `WHERE status IN ('hot','warm')` excludes it, and (S14 sub-scope B) the `[📜 История]` button is gone — so there is no UI path to ever view the banner.
+
+Open behavioural detail (parked, decide during implementation): after the trainee taps `[✅ Попала в программу]`, where do we land?
+- (a) immediately back to the list with a popup `✅ Записано`
+- (b) back to the list silently (no popup)
+
+The action service (`FinaleService.mark_joined_program`) and the event log are NOT removed — only the rendering path. The DB record still proves the action happened.
+
 ## 2. The 12 blockquote cases — final form
 
 All examples assume `today = 7 мая 2026`.
@@ -320,10 +396,10 @@ If any of these have unexpected consumers, the plan must address them in the sam
 
 | File | Functions to rewrite |
 |---|---|
-| `potential/features/potential_pipeline/templates/period_templates.py` | `closed_stopped` / `closed_period_cancelled` (3-line) + `closed_success` (2-line, no short). Drop the `WAITING_HINTS_*` and `COKE_HINTS_*` tables. |
-| `potential/features/potential_pipeline/templates/analysis_templates.py` | `treatment_in_time` / `treatment_overdue` (3-line) + `closed_analyses_no_show` / `closed_treatment_failed` / `rejected_by_doctor` (3-line) + 8 ANALYSIS_ACTIVE variants (2-line) + `closed_analyses_ok` (2-line) + `analyses_not_scheduled` (1-line). Drop the `ANALYSES_*_HINTS_*` and `TREATMENT_HINTS_*` tables. |
-| `potential/features/potential_pipeline/templates/track_c.py` | `mode_other_active_banner` (3-line, in-time + overdue branches). |
-| `potential/features/potential_pipeline/templates/main_card.py` | `mode_rejected_banner` / `mode_not_joined_banner` (3-line). `mode_in_program_banner` keeps current 1-line. |
+| `potential/features/potential_pipeline/templates/period_templates.py` | `closed_stopped` / `closed_period_cancelled` (3-line) per §2; `closed_success` → `coke_done_success` (2-line per §1.8 case 7). Active states (1-6 in §1.8): `empty`, `waiting_in_time`, `waiting_overdue` (verb «Задержка месячных»), `coke_active` (1-20 with counter), `coke_last_day` (NEW for day 21), `coke_overdue` (with «подтверди»). Drop `WAITING_HINTS_*` and `COKE_HINTS_*` tables. |
+| `potential/features/potential_pipeline/templates/analysis_templates.py` | 3-line cases (B1/B2/B3/B4/B5 per §2). 2-line cases (8-15 per §1.8): `empty`, `appointment_in_time`, `appointment_overdue` (with `?`), `retake_appointment_in_time`, `retake_appointment_overdue`, `submitted_waiting`, `retake_submitted_waiting`, `closed_analyses_ok`. **Submitted-waiting collapsed**: 4 templates → 2 (drop in-time vs overdue distinction; urgency lives only in the day-count). Drop `ANALYSES_*_HINTS_*` and `TREATMENT_HINTS_*` tables. |
+| `potential/features/potential_pipeline/templates/track_c.py` | `mode_other_active_banner` (3-line per §2 case C1, in-time + overdue branches). |
+| `potential/features/potential_pipeline/templates/main_card.py` | `mode_rejected_banner` / `mode_not_joined_banner` (3-line per §2 cases D3 / D5). **Delete `mode_in_program_banner` entirely** (§1.8 — Mode 4 removed). |
 
 ### 4.2 Render layer
 
@@ -338,7 +414,9 @@ If any of these have unexpected consumers, the plan must address them in the sam
 | `potential/features/potential_pipeline/render/sub_coke.py` | 2-line layout. Drop hint. |
 | `potential/features/potential_pipeline/render/sub_analyses_waiting.py` | 2-line layout. Drop hint. |
 | `potential/features/potential_pipeline/render/sub_analyses_result.py` | 2-line layout. Drop hint. |
-| `potential/features/potential_pipeline/render/main_card.py::_build_mode_body` | Rewrite Mode 3 + Mode 5 banner emit — 3-line layout with `format_relative_date`. |
+| `potential/features/potential_pipeline/render/main_card.py::_build_mode_body` | Rewrite Mode 3 + Mode 5 banner emit — 3-line layout with `format_relative_date`. **Delete the Mode 4 IN_PROGRAM branch** (§1.8). |
+| `potential/features/potential_pipeline/handlers/finale/joined_handler.py` | After `mark_joined_program` succeeds, instead of re-rendering the card with Mode 4 banner, navigate to list (with optional `✅ Записано` popup — final UX TBD per §1.8 open question). |
+| `potential/models/enums.py::CardMode` | Likely drop `IN_PROGRAM` enum value if no consumer remains after Mode 4 banner deletion. Verify during implementation. |
 | `potential/common/hints.py` | DELETE (`compute_hint`, `HintRule`, `HintTable`) — no consumers after sub-card edits. |
 
 ### 4.3 LLM normalizer
@@ -396,7 +474,7 @@ Estimated test churn: ~80-100 assertions touched across ~15 test files. No new t
 
 ## 7. Out of scope (deferred)
 
-- **Mode 4 IN_PROGRAM redesign** — kept as 1-line `💉 В программе с {DD месяц}`. No `«short»`, no blockquote. User explicitly excluded from S14.
+- **Mode 4 IN_PROGRAM banner — DELETED entirely** (decided 2026-05-02; see §1.8). After `[✅ Попала в программу]` the bot navigates to the list directly. The post-action UX detail (popup `✅ Записано` vs silent) is parked as the §1.8 open question, decided during implementation.
 - **Track C closed-state display on main card** — Track C `CLOSED_SUCCESS` / `CLOSED_NEGATIVE` are not rendered on main card today (only the active mode 2 banner). No change in S14. If needed later, separate phase.
 - **List-view date format** — list lines (`track_a_list_line.py` / `track_b_list_line.py` / `track_c_list_line.py`) keep their relative-date format from S11. Different surface, different constraints.
 - **Migration of historic events** — `short_*` LLM outputs from S12-S13 are stored at ≤20 chars in `candidate_events.payload`. After S14 the cap rises to 25 but historic data isn't backfilled. Acceptable: old events display fine (≤20 < 25), new events use new cap.
