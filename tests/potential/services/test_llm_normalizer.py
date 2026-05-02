@@ -227,6 +227,10 @@ def _make_sdk_error(cls: type[BaseException]) -> BaseException:
         return anthropic.RateLimitError(
             "rate", response=MagicMock(status_code=429), body=None
         )
+    if cls is anthropic.InternalServerError:
+        return anthropic.InternalServerError(
+            "internal", response=MagicMock(status_code=500), body=None
+        )
     if cls is anthropic.APIStatusError:
         return anthropic.APIStatusError(
             "status", response=MagicMock(status_code=500), body=None
@@ -234,6 +238,18 @@ def _make_sdk_error(cls: type[BaseException]) -> BaseException:
     if cls is anthropic.AuthenticationError:
         return anthropic.AuthenticationError(
             "auth", response=MagicMock(status_code=401), body=None
+        )
+    if cls is anthropic.PermissionDeniedError:
+        return anthropic.PermissionDeniedError(
+            "perm", response=MagicMock(status_code=403), body=None
+        )
+    if cls is anthropic.NotFoundError:
+        return anthropic.NotFoundError(
+            "notfound", response=MagicMock(status_code=404), body=None
+        )
+    if cls is anthropic.BadRequestError:
+        return anthropic.BadRequestError(
+            "bad", response=MagicMock(status_code=400), body=None
         )
     if cls is anthropic.APIConnectionError:
         return anthropic.APIConnectionError(request=MagicMock())
@@ -255,10 +271,10 @@ class TestGracefulDegradation:
         "exc_cls",
         [
             anthropic.RateLimitError,
-            anthropic.APIStatusError,
             anthropic.APIConnectionError,
             anthropic.APITimeoutError,
             anthropic.AuthenticationError,
+            anthropic.BadRequestError,
             pydantic.ValidationError,
             TimeoutError,
         ],
@@ -274,6 +290,33 @@ class TestGracefulDegradation:
         assert result.short_ru == result.short_uz == "original text"[:20].rstrip()
         assert result.full_ru == result.full_uz == "original text"[:500].rstrip()
 
+    @pytest.mark.parametrize(
+        ("exc_cls", "expected_category"),
+        [
+            (anthropic.APIConnectionError, "transient"),
+            (anthropic.APITimeoutError, "transient"),
+            (anthropic.RateLimitError, "transient"),
+            (anthropic.InternalServerError, "transient"),
+            (TimeoutError, "transient"),
+            (anthropic.AuthenticationError, "system"),
+            (anthropic.PermissionDeniedError, "system"),
+            (anthropic.NotFoundError, "system"),
+            (anthropic.BadRequestError, "content"),
+            (pydantic.ValidationError, "content"),
+        ],
+    )
+    async def test_normalizer_classifies_exception_by_category(
+        self,
+        exc_cls: type[BaseException],
+        expected_category: str,
+    ) -> None:
+        """S13 sub-scope D — every caught SDK exception sets error_category."""
+        parse = AsyncMock(side_effect=_make_sdk_error(exc_cls))
+        n = _make_normalizer(parse)
+        result = await n.normalize_bilingual("original text", source_lang="ru")
+        assert result.llm_failed is True
+        assert result.error_category == expected_category
+
     async def test_refusal_returns_failure_fallback(self) -> None:
         parse = AsyncMock(
             return_value=_make_response(stop_reason="refusal"),
@@ -282,6 +325,8 @@ class TestGracefulDegradation:
         result = await n.normalize_bilingual("dangerous prompt", source_lang="ru")
         assert result.llm_failed is True
         assert result.normalized_by_llm is False
+        # PM-S13-7: refusal is a content/prompt issue → trainee re-phrases.
+        assert result.error_category == "content"
 
     async def test_invalid_parsed_output_shape_returns_failure_fallback(self) -> None:
         bad = MagicMock()
@@ -292,6 +337,16 @@ class TestGracefulDegradation:
         n = _make_normalizer(parse)
         result = await n.normalize_bilingual("input", source_lang="ru")
         assert result.llm_failed is True
+        # Defensive bucket: SDK shape mismatch → transient (likely SDK version drift).
+        assert result.error_category == "transient"
+
+    async def test_successful_call_has_none_error_category(self) -> None:
+        """S13 sub-scope D — happy path leaves error_category=None."""
+        parse = AsyncMock(return_value=_make_response())
+        n = _make_normalizer(parse)
+        result = await n.normalize_bilingual("hello", source_lang="ru")
+        assert result.llm_failed is False
+        assert result.error_category is None
 
 
 # ---------------------------------------------------------------------------
@@ -428,27 +483,53 @@ class TestLogging:
         assert call.kwargs["cache_creation_tokens"] == 2200
         assert "latency_ms" in call.kwargs
 
-    async def test_failure_uses_logger_exception(self) -> None:
+    async def test_transient_failure_logs_at_warning(self) -> None:
+        """S13 sub-scope D — APIConnectionError → `llm_call_transient_error` WARNING."""
         parse = AsyncMock(side_effect=_make_sdk_error(anthropic.APIConnectionError))
         n = _make_normalizer(parse)
         with patch("potential.services.llm_normalizer.logger") as mock_logger:
             await n.normalize_bilingual("x", source_lang="ru")
-        mock_logger.exception.assert_called_once()
-        call = mock_logger.exception.call_args
-        assert call.args[0] == "llm_call_failed"
+        mock_logger.warning.assert_called_once()
+        call = mock_logger.warning.call_args
+        assert call.args[0] == "llm_call_transient_error"
         assert call.kwargs["error"] == "APIConnectionError"
         assert call.kwargs["source_lang"] == "ru"
+        assert call.kwargs["exc_info"] is True
 
-    async def test_refusal_logs_at_error_for_topic_visibility(self) -> None:
-        """Review-pr F4 — refusal logs at ERROR (not WARNING) so the signal
-        escalates through TelegramErrorHandler to the error topic.
-        """
-        parse = AsyncMock(return_value=_make_response(stop_reason="refusal"))
+    async def test_system_failure_logs_at_error(self) -> None:
+        """S13 sub-scope D — AuthenticationError → `llm_call_system_error` ERROR."""
+        parse = AsyncMock(side_effect=_make_sdk_error(anthropic.AuthenticationError))
         n = _make_normalizer(parse)
         with patch("potential.services.llm_normalizer.logger") as mock_logger:
             await n.normalize_bilingual("x", source_lang="ru")
         mock_logger.error.assert_called_once()
         call = mock_logger.error.call_args
+        assert call.args[0] == "llm_call_system_error"
+        assert call.kwargs["error"] == "AuthenticationError"
+
+    async def test_content_failure_logs_at_info(self) -> None:
+        """S13 sub-scope D — pydantic ValidationError → `llm_call_content_error` INFO."""
+        parse = AsyncMock(side_effect=_make_sdk_error(pydantic.ValidationError))
+        n = _make_normalizer(parse)
+        with patch("potential.services.llm_normalizer.logger") as mock_logger:
+            await n.normalize_bilingual("x", source_lang="ru")
+        mock_logger.info.assert_called_once()
+        call = mock_logger.info.call_args
+        assert call.args[0] == "llm_call_content_error"
+        assert call.kwargs["error"] == "ValidationError"
+
+    async def test_refusal_logs_at_info_classified_as_content(self) -> None:
+        """S13 sub-scope D, PM-S13-7 — refusal classified as `content`, INFO log.
+
+        Replaces the S12 ERROR-level escalation: a safety refusal is a
+        content/prompt issue, not infra; trainee re-phrases.
+        """
+        parse = AsyncMock(return_value=_make_response(stop_reason="refusal"))
+        n = _make_normalizer(parse)
+        with patch("potential.services.llm_normalizer.logger") as mock_logger:
+            await n.normalize_bilingual("x", source_lang="ru")
+        mock_logger.info.assert_called_once()
+        call = mock_logger.info.call_args
         assert call.args[0] == "llm_call_safety_refusal"
         assert call.kwargs["log_event_prefix"] == "llm_call"
 

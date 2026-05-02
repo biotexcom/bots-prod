@@ -48,7 +48,12 @@ def build_sub_period_text(
     contact: Contact,
     state: PeriodTrackState,
     now: date,
+    error_banner: str = "",
 ) -> str:
+    """Phase S13 sub-scope D: `error_banner` is appended verbatim (already
+    starts with `\\n\\n`) when the LLM call failed. Empty string in normal
+    flow renders the body unchanged.
+    """
     assert state.expected is not None
     expected_iso = state.expected.strftime(_DD_MM_YYYY)
     if state.extension_count > 0:
@@ -59,7 +64,7 @@ def build_sub_period_text(
     else:
         header = PeriodWaitingTemplates.header(expected_iso=expected_iso)
     hint = _hint(state, now)
-    return f"👩 {contact.name}\n\n{header}\n\n{hint}"
+    return f"👩 {contact.name}\n\n{header}\n\n{hint}{error_banner}"
 
 
 def _btn(
@@ -114,11 +119,13 @@ async def render_sub_period(
     state: PeriodTrackState,
     msg_id: int,
     now: date | None = None,
+    error_banner: str = "",
 ) -> None:
     text = build_sub_period_text(
         contact=contact,
         state=state,
         now=now or business_today(),
+        error_banner=error_banner,
     )
     kb = build_sub_period_keyboard(contact_id=contact.id)
     await edit_message(
@@ -151,6 +158,7 @@ def fire_and_forget_sub_period_render(
     contact: Contact,
     state: PeriodTrackState,
     msg_id: int,
+    error_banner: str = "",
 ) -> None:
     task = asyncio.create_task(
         render_sub_period(
@@ -159,6 +167,7 @@ def fire_and_forget_sub_period_render(
             contact=contact,
             state=state,
             msg_id=msg_id,
+            error_banner=error_banner,
         ),
         name=f"pot-sub-period-{telegram_id}-{contact.id}",
     )

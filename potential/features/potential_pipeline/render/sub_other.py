@@ -64,7 +64,9 @@ def _description_for_lang(state: OtherTrackState) -> str:
     return state.description_ru or state.description_uz
 
 
-def build_sub_other_text(state: OtherTrackState, *, now: date) -> str:
+def build_sub_other_text(
+    state: OtherTrackState, *, now: date, error_banner: str = ""
+) -> str:
     """Render the sub-card body.
 
     Top line is fixed contact name passed by the caller (renderer wraps the
@@ -73,6 +75,7 @@ def build_sub_other_text(state: OtherTrackState, *, now: date) -> str:
         💭 {description} до {end_iso}
         💡 Осталось N дней
         <blockquote expandable>{full_*}</blockquote>  -- S13 §4.1, when present
+        {error_banner}                                -- S13 §8, on LLM failure
     """
     assert state.end_date is not None
     end_iso = state.end_date.strftime(_DD_MM_YYYY)
@@ -94,8 +97,8 @@ def build_sub_other_text(state: OtherTrackState, *, now: date) -> str:
     full_block = format_full_text_block(full_ru=state.full_ru, full_uz=state.full_uz)
     body = f"{header}\n\n{hint}"
     if full_block:
-        return f"{body}\n{full_block}"
-    return body
+        body = f"{body}\n{full_block}"
+    return f"{body}{error_banner}"
 
 
 def _btn(
@@ -135,8 +138,13 @@ async def render_sub_other(
     state: OtherTrackState,
     msg_id: int,
     now: date | None = None,
+    error_banner: str = "",
 ) -> None:
-    body = build_sub_other_text(state, now=now or business_today())
+    body = build_sub_other_text(
+        state,
+        now=now or business_today(),
+        error_banner=error_banner,
+    )
     text = f"👩 {contact_name}\n\n{body}"
     kb = build_sub_other_keyboard(contact_id=contact_id)
     # S13 §4.1: HTML mode required for `<blockquote expandable>` accordion.
@@ -171,6 +179,7 @@ def fire_and_forget_sub_other_render(
     contact_name: str,
     state: OtherTrackState,
     msg_id: int,
+    error_banner: str = "",
 ) -> None:
     task = asyncio.create_task(
         render_sub_other(
@@ -180,6 +189,7 @@ def fire_and_forget_sub_other_render(
             contact_name=contact_name,
             state=state,
             msg_id=msg_id,
+            error_banner=error_banner,
         ),
         name=f"pot-sub-other-{telegram_id}-{contact_id}",
     )

@@ -40,13 +40,14 @@ def build_sub_coke_text(
     contact: Contact,
     state: PeriodTrackState,
     now: date,
+    error_banner: str = "",
 ) -> str:
     _ = now  # rendering uses state.coke_day, which is already filled by compute_track_a
     assert state.coke_start is not None
     header = CokeActiveTemplates.header(
         start_iso=state.coke_start.strftime(_DD_MM_YYYY),
     )
-    return f"👩 {contact.name}\n\n{header}\n{_hint(state)}"
+    return f"👩 {contact.name}\n\n{header}\n{_hint(state)}{error_banner}"
 
 
 def _btn(
@@ -94,11 +95,13 @@ async def render_sub_coke(
     state: PeriodTrackState,
     msg_id: int,
     now: date | None = None,
+    error_banner: str = "",
 ) -> None:
     text = build_sub_coke_text(
         contact=contact,
         state=state,
         now=now or business_today(),
+        error_banner=error_banner,
     )
     await edit_message(
         bot,
@@ -130,6 +133,7 @@ def fire_and_forget_sub_coke_render(
     contact: Contact,
     state: PeriodTrackState,
     msg_id: int,
+    error_banner: str = "",
 ) -> None:
     task = asyncio.create_task(
         render_sub_coke(
@@ -138,6 +142,7 @@ def fire_and_forget_sub_coke_render(
             contact=contact,
             state=state,
             msg_id=msg_id,
+            error_banner=error_banner,
         ),
         name=f"pot-sub-coke-{telegram_id}-{contact.id}",
     )

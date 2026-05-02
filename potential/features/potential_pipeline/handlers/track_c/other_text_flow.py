@@ -26,6 +26,9 @@ from libs.telegram.edit_message import edit_message
 from potential.features.potential_pipeline.handlers.track_c.states import (
     OtherFlowSG,
 )
+from potential.features.potential_pipeline.render.llm_error_banner import (
+    format_llm_error_banner,
+)
 from potential.features.potential_pipeline.render.main_card import (
     fire_and_forget_card_render,
 )
@@ -111,9 +114,28 @@ def create_other_text_flow_router() -> Router:
         msg: Message,
         state: FSMContext,
         llm: FromDishka[LLMNormalizer],
+        card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
     ) -> None:
         ctx = await normalize_text_input(msg, state, llm, llm_method="short")
+        # S13 sub-scope D: LLM failure → render main card with banner; abort
+        # the stage 2 calendar transition. (Track C entry source surface = main
+        # card per other-flow.md exception.)
+        if ctx.llm_failed:
+            await state.clear()
+            card = await card_fetcher.fetch_card(
+                contact_id=ctx.entity_id,
+                telegram_id=ctx.telegram_id,
+            )
+            banner = format_llm_error_banner(ctx.error_category or "transient")
+            fire_and_forget_card_render(
+                bot,
+                ctx.telegram_id,
+                card,
+                msg_id=ctx.entry_msg_id,
+                error_banner=banner,
+            )
+            return
         await state.update_data(
             description_ru=ctx.short_ru,
             description_uz=ctx.short_uz,

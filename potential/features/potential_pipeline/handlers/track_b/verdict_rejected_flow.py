@@ -25,6 +25,9 @@ from potential.features.potential_pipeline.callbacks import (
     TrackBSub,
     TrackBSubAction,
 )
+from potential.features.potential_pipeline.render.llm_error_banner import (
+    format_llm_error_banner,
+)
 from potential.features.potential_pipeline.render.main_card import (
     fire_and_forget_card_render,
 )
@@ -86,6 +89,19 @@ def create_verdict_rejected_flow_router() -> Router:
                 contact_id=ctx.entity_id,
             )
             await state.clear()
+            return
+        # S13 sub-scope D: LLM failure → render sub-analyses-result with banner.
+        if ctx.llm_failed:
+            await state.clear()
+            banner = format_llm_error_banner(ctx.error_category or "transient")
+            fire_and_forget_sub_analyses_result_render(
+                bot,
+                ctx.telegram_id,
+                contact=card.contact,
+                state=card.track_b,
+                msg_id=ctx.entry_msg_id,
+                error_banner=banner,
+            )
             return
         await state.clear()
         await recorder.record_verdict_rejected(

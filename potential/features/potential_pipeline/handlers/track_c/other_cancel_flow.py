@@ -24,6 +24,9 @@ from potential.features.potential_pipeline.callbacks import (
 from potential.features.potential_pipeline.handlers.track_c.states import (
     OtherCancelSG,
 )
+from potential.features.potential_pipeline.render.llm_error_banner import (
+    format_llm_error_banner,
+)
 from potential.features.potential_pipeline.render.main_card import (
     fire_and_forget_card_render,
 )
@@ -77,6 +80,20 @@ def create_other_cancel_flow_router() -> Router:
                 contact_id=ctx.entity_id,
             )
             await state.clear()
+            return
+        # S13 sub-scope D: LLM failure → render sub-other with banner.
+        if ctx.llm_failed:
+            await state.clear()
+            banner = format_llm_error_banner(ctx.error_category or "transient")
+            fire_and_forget_sub_other_render(
+                bot,
+                ctx.telegram_id,
+                contact_id=card.contact.id,
+                contact_name=card.contact.name or "",
+                state=card.track_c,
+                msg_id=ctx.entry_msg_id,
+                error_banner=banner,
+            )
             return
         await state.clear()
         await canceller.cancel_other(

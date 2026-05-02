@@ -25,6 +25,9 @@ from potential.features.potential_pipeline.callbacks import (
     PeriodSub,
     PeriodSubAction,
 )
+from potential.features.potential_pipeline.render.llm_error_banner import (
+    format_llm_error_banner,
+)
 from potential.features.potential_pipeline.render.main_card import (
     fire_and_forget_card_render,
 )
@@ -85,6 +88,20 @@ def create_period_cancel_router() -> Router:
                 contact_id=ctx.entity_id,
             )
             await state.clear()
+            return
+        # S13 sub-scope D: LLM failure → render source surface (sub-period) with
+        # category-scoped banner; no event written, trainee re-enters the flow.
+        if ctx.llm_failed:
+            await state.clear()
+            banner = format_llm_error_banner(ctx.error_category or "transient")
+            fire_and_forget_sub_period_render(
+                bot,
+                ctx.telegram_id,
+                contact=card.contact,
+                state=card.track_a,
+                msg_id=ctx.entry_msg_id,
+                error_banner=banner,
+            )
             return
         await state.clear()
         await canceller.cancel_waiting_period(

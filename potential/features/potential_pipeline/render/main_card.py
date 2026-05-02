@@ -39,20 +39,17 @@ from potential.models.enums import CardMode
 logger = structlog.get_logger(__name__)
 
 
-def build_main_card_text(card: PotentialCardData) -> str:
-    """Phase S12 §1 — header + per-track <blockquote> bodies.
+def build_main_card_text(card: PotentialCardData, *, error_banner: str = "") -> str:
+    """Phase S12 §1 — header + per-track <blockquote expandable> bodies (S13 §3.2).
 
-    The legacy `_SEPARATOR` row is dropped per spec §1.3. The body is
-    composed from per-track sections. For NORMAL mode each active track is
-    wrapped in `<blockquote>{state_line}</blockquote>`; finalized modes
-    keep the single banner. All trainee-derived strings flow through the
-    HTML-safe state-line builders (no LLM-direct concatenation here, so
-    explicit `html.escape` lives in render-time helpers that touch
-    `payload[full_*]` once those land — see T12-T16 follow-up).
+    Mode banners (REJECTED / NOT_JOINED / OTHER_ACTIVE) gain the same
+    `<blockquote expandable>` accordion when the source event has `full_*`.
+    Phase S13 §8: `error_banner` is a non-empty leading-`\\n\\n` string when
+    the LLM call failed; rendered after the body for category-scoped UX.
     """
     header = format_card_header(card.contact, card.phones)
     body = _build_mode_body(card)
-    return f"{header}\n\n{body}"
+    return f"{header}\n\n{body}{error_banner}"
 
 
 def _final_reason(final: object) -> str:
@@ -286,9 +283,14 @@ async def render_main_card(
     *,
     msg_id: int,
     webapp_url: str = "",
+    error_banner: str = "",
 ) -> None:
-    """Phase S12 §1 — render with `parse_mode=HTML` for `<blockquote>` support."""
-    text = build_main_card_text(card)
+    """Phase S12 §1 — render with `parse_mode=HTML` for `<blockquote>` support.
+
+    Phase S13 §8: `error_banner` appended after the body for the LLM-failure
+    surface; default empty string preserves the happy-path render.
+    """
+    text = build_main_card_text(card, error_banner=error_banner)
     kb = build_main_card_keyboard(card, webapp_url=webapp_url)
     await edit_message(
         bot,
@@ -320,6 +322,7 @@ def fire_and_forget_card_render(
     *,
     msg_id: int,
     webapp_url: str = "",
+    error_banner: str = "",
 ) -> None:
     task = asyncio.create_task(
         render_main_card(
@@ -328,6 +331,7 @@ def fire_and_forget_card_render(
             card,
             msg_id=msg_id,
             webapp_url=webapp_url,
+            error_banner=error_banner,
         ),
         name=f"pot-card-render-{telegram_id}-{card.contact.id}",
     )

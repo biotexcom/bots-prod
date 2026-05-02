@@ -26,6 +26,9 @@ from potential.features.potential_pipeline.callbacks import (
     FinalSub,
     FinalSubAction,
 )
+from potential.features.potential_pipeline.render.llm_error_banner import (
+    format_llm_error_banner,
+)
 from potential.features.potential_pipeline.render.main_card import (
     render_main_card,
 )
@@ -79,6 +82,22 @@ def create_finale_not_joined_router() -> Router:
     ) -> None:
         ctx = await normalize_text_input(msg, state, llm)
         await state.clear()
+        # S13 sub-scope D: LLM failure → render main card with banner; no event written.
+        if ctx.llm_failed:
+            card_failed = await card_fetcher.fetch_card(
+                contact_id=ctx.entity_id,
+                telegram_id=ctx.telegram_id,
+            )
+            banner = format_llm_error_banner(ctx.error_category or "transient")
+            await render_main_card(
+                bot,
+                ctx.telegram_id,
+                card_failed,
+                msg_id=ctx.entry_msg_id,
+                webapp_url=settings.call.webapp_url or "",
+                error_banner=banner,
+            )
+            return
         narrowed_lang: Literal["ru", "uz"] = "uz" if ctx.original_lang == "uz" else "ru"
         try:
             await service.mark_not_joined_program(

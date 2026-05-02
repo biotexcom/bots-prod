@@ -338,18 +338,31 @@ Hard cap: 20 chars per short_* field. No commentary.
 
 
 # ---------------------------------------------------------------------------
-# Caught exception tuple — kept module-level so unit tests can parametrize
-# over it. `anthropic.APIError` is the single SDK root: it covers every
-# HTTP-status subclass (BadRequestError, InternalServerError, RateLimitError,
-# AuthenticationError, etc.) AND APIConnectionError + APITimeoutError. The
-# stdlib `TimeoutError` is listed separately because PM-S12-14 caught that
-# `anthropic.APITimeoutError` does NOT subclass `TimeoutError` — so explicit
-# `TimeoutError` here covers the asyncio.timeout() outer cap.
+# Phase S13 sub-scope D — three narrow exception buckets feed the trainee-
+# facing 3-category error banner: 🔴 transient (try again) / 🚫 system
+# (admin needed) / ⚠️ content (rephrase). The plumbing returns
+# NormalizedResult(llm_failed=True, error_category=…) so consumers route to
+# the right banner without inspecting exception types.
+#
+# Order of catch matters: BadRequestError is a subclass of APIStatusError,
+# which is in the same hierarchy as the transient subclasses. The except
+# blocks below are ordered most-specific → most-generic.
 # ---------------------------------------------------------------------------
-_RETRYABLE_SDK_EXCEPTIONS: Final[tuple[type[BaseException], ...]] = (
-    anthropic.APIError,
+_TRANSIENT_EXCEPTIONS: Final[tuple[type[BaseException], ...]] = (
+    anthropic.APIConnectionError,
+    anthropic.APITimeoutError,
+    anthropic.RateLimitError,
+    anthropic.InternalServerError,
+    TimeoutError,  # asyncio.timeout(_OUTER_TIMEOUT_SECS) outer cap (PM-S12-14)
+)
+_SYSTEM_EXCEPTIONS: Final[tuple[type[BaseException], ...]] = (
+    anthropic.AuthenticationError,
+    anthropic.PermissionDeniedError,
+    anthropic.NotFoundError,
+)
+_CONTENT_EXCEPTIONS: Final[tuple[type[BaseException], ...]] = (
+    anthropic.BadRequestError,  # 400 + 413 (RequestTooLarge)
     pydantic.ValidationError,
-    TimeoutError,
 )
 
 
@@ -467,45 +480,81 @@ class ClaudeSonnet46LLMNormalizer:
                 )
         except asyncio.CancelledError:
             raise
-        except _RETRYABLE_SDK_EXCEPTIONS as e:
-            # Terminal-handler contract per error-handling.md §3 + Handler
-            # Error Matrix. Logging includes traceback (auto via .exception),
-            # length-only metadata (PII-safe), and the SDK error class name.
-            logger.exception(
-                f"{log_event_prefix}_failed",
+        except _CONTENT_EXCEPTIONS as e:
+            # 400 / 413 / Pydantic schema mismatch — trainee re-phrases.
+            # INFO log: not retryable, but not infra; user-input issue.
+            # exc_info=False keeps the noise low; type name suffices.
+            logger.info(
+                f"{log_event_prefix}_content_error",
                 error=type(e).__name__,
                 text_length=len(stripped),
                 source_lang=source_lang,
                 event_context=event_context[:50],
             )
-            return _failure_fallback(stripped, source_lang)
+            return _failure_fallback(stripped, source_lang, category="content")
+        except _SYSTEM_EXCEPTIONS as e:
+            # 401/403/404 — admin needs to fix config. ERROR log: pages oncall.
+            logger.error(
+                f"{log_event_prefix}_system_error",
+                error=type(e).__name__,
+                text_length=len(stripped),
+                source_lang=source_lang,
+                event_context=event_context[:50],
+                exc_info=True,
+            )
+            return _failure_fallback(stripped, source_lang, category="system")
+        except _TRANSIENT_EXCEPTIONS as e:
+            # 429/500/529/connection/timeout — recoverable. WARNING log: visible
+            # in TelegramErrorHandler aggregate but doesn't auto-escalate.
+            logger.warning(
+                f"{log_event_prefix}_transient_error",
+                error=type(e).__name__,
+                text_length=len(stripped),
+                source_lang=source_lang,
+                event_context=event_context[:50],
+                exc_info=True,
+            )
+            return _failure_fallback(stripped, source_lang, category="transient")
+        except anthropic.APIError as e:
+            # Catch-all for SDK error subclasses we haven't explicitly listed
+            # (e.g. ConflictError, UnprocessableEntityError, future additions).
+            # Default to transient so trainee gets the "try again" banner; log
+            # at WARNING with exc_info so a future SDK release that adds a new
+            # subclass shows up in the error topic and we can recategorize it.
+            logger.warning(
+                f"{log_event_prefix}_unknown_sdk_error",
+                error=type(e).__name__,
+                text_length=len(stripped),
+                source_lang=source_lang,
+                event_context=event_context[:50],
+                exc_info=True,
+            )
+            return _failure_fallback(stripped, source_lang, category="transient")
 
         # PM-S12-13 — Claude safety refusal: parsed_output may be partial or
-        # not match the schema. Treat identically to API failure.
-        # Review-pr F4 — log at ERROR (not WARNING) so the safety-refusal
-        # signal escalates through TelegramErrorHandler to the error topic.
-        # Repeat refusals indicate trainee content that triggers safety
-        # classifier and warrant owner review. PII-safe: length + lang only.
+        # not match the schema. PM-S13-7: classify as `content` so trainee
+        # gets the ⚠️ "переформулируй" banner (re-phrasing might help).
         if response.stop_reason == "refusal":
-            logger.error(
+            logger.info(
                 "llm_call_safety_refusal",
                 log_event_prefix=log_event_prefix,
                 text_length=len(stripped),
                 source_lang=source_lang,
             )
-            return _failure_fallback(stripped, source_lang)
+            return _failure_fallback(stripped, source_lang, category="content")
 
         parsed = response.parsed_output
         if not isinstance(parsed, NormalizedResult):
             # Defensive: structured-output succeeded but the SDK returned an
-            # unexpected shape (older SDK fallback path). Treat as failure.
+            # unexpected shape (older SDK fallback path). Classify as transient
+            # — likely SDK version mismatch, not a content issue.
             logger.warning(
                 f"{log_event_prefix}_invalid_shape",
                 text_length=len(stripped),
                 source_lang=source_lang,
                 parsed_type=type(parsed).__name__,
             )
-            return _failure_fallback(stripped, source_lang)
+            return _failure_fallback(stripped, source_lang, category="transient")
 
         latency_ms = int((asyncio.get_running_loop().time() - started) * 1000)
         # Review-pr F4 — symmetric cross-lang fallback. If LLM emits empty
@@ -552,7 +601,17 @@ def _clamp(value: str, max_len: int) -> str:
     return value.rstrip()[:max_len].rstrip()
 
 
-def _failure_fallback(text: str, source_lang: Literal["ru", "uz"]) -> NormalizedResult:
+def _failure_fallback(
+    text: str,
+    source_lang: Literal["ru", "uz"],
+    *,
+    category: Literal["transient", "system", "content"] | None = None,
+) -> NormalizedResult:
+    """Phase S13 sub-scope D: `category` lets consumers route to a banner.
+
+    Default `None` for back-compat with any test that still calls this
+    helper without the keyword.
+    """
     short = text[:_SHORT_MAX].rstrip()
     full = text[:_FULL_MAX].rstrip()
     return NormalizedResult(
@@ -563,6 +622,7 @@ def _failure_fallback(text: str, source_lang: Literal["ru", "uz"]) -> Normalized
         original_lang=source_lang,
         normalized_by_llm=False,
         llm_failed=True,
+        error_category=category,
     )
 
 

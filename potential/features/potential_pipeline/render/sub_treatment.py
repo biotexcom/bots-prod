@@ -70,6 +70,7 @@ def build_sub_treatment_text(
     contact: Contact,
     state: AnalysisTrackState,
     now: date,
+    error_banner: str = "",
 ) -> str:
     assert state.treatment_end_date is not None
     end_iso = state.treatment_end_date.strftime(_DD_MM_YYYY)
@@ -93,8 +94,8 @@ def build_sub_treatment_text(
     )
     body = f"👩 {contact.name}\n\n{header}\n\n{_hint(state, now)}"
     if full_block:
-        return f"{body}\n{full_block}"
-    return body
+        body = f"{body}\n{full_block}"
+    return f"{body}{error_banner}"
 
 
 def _btn(
@@ -128,11 +129,13 @@ async def render_sub_treatment(
     state: AnalysisTrackState,
     msg_id: int,
     now: date | None = None,
+    error_banner: str = "",
 ) -> None:
     text = build_sub_treatment_text(
         contact=contact,
         state=state,
         now=now or business_today(),
+        error_banner=error_banner,
     )
     # S13 §4.1: HTML mode required for `<blockquote expandable>` accordion.
     await edit_message(
@@ -165,6 +168,7 @@ def fire_and_forget_sub_treatment_render(
     contact: Contact,
     state: AnalysisTrackState,
     msg_id: int,
+    error_banner: str = "",
 ) -> None:
     task = asyncio.create_task(
         render_sub_treatment(
@@ -173,6 +177,7 @@ def fire_and_forget_sub_treatment_render(
             contact=contact,
             state=state,
             msg_id=msg_id,
+            error_banner=error_banner,
         ),
         name=f"pot-sub-treatment-{telegram_id}-{contact.id}",
     )

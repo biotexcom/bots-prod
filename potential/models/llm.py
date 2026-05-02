@@ -38,6 +38,10 @@ class NormalizedResult(BaseModel):
     fields are clamped to ≤500 chars (Подробнее... ▾ expandable body).
     `original_lang` records the input language for audit/log; consumers
     pick `short_ru`/`short_uz` etc. by `_lang_var.get()` at render time.
+
+    Phase S13 sub-scope D: `error_category` is None on success and one of
+    "transient"/"system"/"content" on LLM failure. Consumers route to the
+    appropriate banner based on this.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -49,6 +53,7 @@ class NormalizedResult(BaseModel):
     original_lang: Literal["ru", "uz"]
     normalized_by_llm: bool
     llm_failed: bool = False
+    error_category: Literal["transient", "system", "content"] | None = None
 
     @property
     @deprecated("Use NormalizedResult.short_ru instead (S13 will remove this shim).")

@@ -78,6 +78,9 @@ from potential.features.potential_pipeline.handlers.archive.auto_criteria import
 from potential.features.potential_pipeline.render.archive_confirm import (
     fire_and_forget_archive_confirm_render,
 )
+from potential.features.potential_pipeline.render.llm_error_banner import (
+    format_llm_error_banner,
+)
 from potential.features.potential_pipeline.render.main_card import (
     fire_and_forget_card_render,
 )
@@ -363,6 +366,22 @@ def create_archive_flow_router() -> Router:
     ) -> None:
         ctx = await normalize_text_input(msg, state, llm)
         await state.clear()
+        # S13 sub-scope D: LLM failure → render main card with banner; no archive
+        # event written. Trainee re-enters via the same archive flow once LLM is back.
+        if ctx.llm_failed:
+            card_failed = await card_fetcher.fetch_card(
+                contact_id=ctx.entity_id,
+                telegram_id=ctx.telegram_id,
+            )
+            banner = format_llm_error_banner(ctx.error_category or "transient")
+            fire_and_forget_card_render(
+                bot,
+                ctx.telegram_id,
+                card_failed,
+                msg_id=ctx.entry_msg_id,
+                error_banner=banner,
+            )
+            return
         await _archive_and_render(
             bot=bot,
             archiver=archiver,

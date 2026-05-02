@@ -57,6 +57,7 @@ def build_sub_analyses_waiting_text(
     contact: Contact,
     state: AnalysisTrackState,
     now: date,
+    error_banner: str = "",
 ) -> str:
     assert state.appointment_date is not None
     appt_iso = state.appointment_date.strftime(_DD_MM_YYYY)
@@ -71,7 +72,7 @@ def build_sub_analyses_waiting_text(
             appointment_iso=appt_iso,
             is_retake=state.is_retake,
         )
-    return f"👩 {contact.name}\n\n{header}\n\n{_hint(state, now)}"
+    return f"👩 {contact.name}\n\n{header}\n\n{_hint(state, now)}{error_banner}"
 
 
 def _btn(
@@ -105,11 +106,13 @@ async def render_sub_analyses_waiting(
     state: AnalysisTrackState,
     msg_id: int,
     now: date | None = None,
+    error_banner: str = "",
 ) -> None:
     text = build_sub_analyses_waiting_text(
         contact=contact,
         state=state,
         now=now or business_today(),
+        error_banner=error_banner,
     )
     await edit_message(
         bot,
@@ -141,6 +144,7 @@ def fire_and_forget_sub_analyses_waiting_render(
     contact: Contact,
     state: AnalysisTrackState,
     msg_id: int,
+    error_banner: str = "",
 ) -> None:
     task = asyncio.create_task(
         render_sub_analyses_waiting(
@@ -149,6 +153,7 @@ def fire_and_forget_sub_analyses_waiting_render(
             contact=contact,
             state=state,
             msg_id=msg_id,
+            error_banner=error_banner,
         ),
         name=f"pot-sub-analyses-waiting-{telegram_id}-{contact.id}",
     )

@@ -76,7 +76,13 @@ class FlowStepCb(CallbackData, prefix="fls"):
 
 @dataclass(frozen=True, slots=True)
 class SaveContext:
-    """Data passed to the consumer's SAVE handler on final save."""
+    """Data passed to the consumer's SAVE handler on final save.
+
+    Phase S13 sub-scope D: `error_category` is `None` on success and one of
+    "transient"/"system"/"content" on LLM failure (mirrors NormalizedResult).
+    Consumers route to a banner based on this; the trainee re-enters via the
+    same flow once LLM is back.
+    """
 
     telegram_id: int
     entity_id: int
@@ -89,6 +95,7 @@ class SaveContext:
     original_lang: str
     normalized_by_llm: bool
     llm_failed: bool
+    error_category: Literal["transient", "system", "content"] | None = None
 
     @property
     def reason_ru(self) -> str:
@@ -183,6 +190,7 @@ async def normalize_text_input(
         full_uz=result.full_uz,
         normalized_by_llm=result.normalized_by_llm,
         llm_failed=result.llm_failed,
+        error_category=result.error_category,
     )
 
     data = await state.get_data()
@@ -214,6 +222,7 @@ async def normalize_text_input(
         original_lang=lang,
         normalized_by_llm=result.normalized_by_llm,
         llm_failed=result.llm_failed,
+        error_category=result.error_category,
     )
 
 
@@ -231,6 +240,12 @@ async def build_save_context(
     short_uz = str(data["normalized_uz"])
     full_ru = str(data.get("full_ru", short_ru))
     full_uz = str(data.get("full_uz", short_uz))
+    raw_category = data.get("error_category")
+    error_category: Literal["transient", "system", "content"] | None
+    if raw_category in ("transient", "system", "content"):
+        error_category = raw_category
+    else:
+        error_category = None
     return SaveContext(
         telegram_id=cb.from_user.id,
         entity_id=int(data[entity_id_key]),
@@ -243,6 +258,7 @@ async def build_save_context(
         original_lang=str(data["source_lang"]),
         normalized_by_llm=bool(data["normalized_by_llm"]),
         llm_failed=bool(data.get("llm_failed", False)),
+        error_category=error_category,
     )
 
 

@@ -30,6 +30,9 @@ from potential.features.potential_pipeline.callbacks import (
     TrackBSubAction,
 )
 from libs.config import Settings
+from potential.features.potential_pipeline.render.llm_error_banner import (
+    format_llm_error_banner,
+)
 from potential.features.potential_pipeline.render.main_card import (
     fire_and_forget_card_render,
 )
@@ -74,9 +77,28 @@ def create_treatment_prolong_flow_router() -> Router:
         msg: Message,
         state: FSMContext,
         llm: FromDishka[LLMNormalizer],
+        card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
     ) -> None:
         ctx = await normalize_text_input(msg, state, llm)
+        # S13 sub-scope D: LLM failure → render sub-treatment with banner; abort
+        # the stage 2 calendar transition.
+        if ctx.llm_failed:
+            await state.clear()
+            card = await card_fetcher.fetch_card(
+                contact_id=ctx.entity_id,
+                telegram_id=ctx.telegram_id,
+            )
+            banner = format_llm_error_banner(ctx.error_category or "transient")
+            fire_and_forget_sub_treatment_render(
+                bot,
+                ctx.telegram_id,
+                contact=card.contact,
+                state=card.track_b,
+                msg_id=ctx.entry_msg_id,
+                error_banner=banner,
+            )
+            return
         await state.update_data(
             addition_ru=ctx.short_ru,
             addition_uz=ctx.short_uz,

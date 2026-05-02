@@ -51,13 +51,14 @@ def build_sub_analyses_result_text(
     contact: Contact,
     state: AnalysisTrackState,
     now: date,
+    error_banner: str = "",
 ) -> str:
     assert state.submitted_at is not None
     header = SubAnalysesResultTemplates.header_submitted(
         submitted_iso=state.submitted_at.strftime(_DD_MM_YYYY),
         is_retake=state.is_retake,
     )
-    return f"👩 {contact.name}\n\n{header}\n\n{_hint(state, now)}"
+    return f"👩 {contact.name}\n\n{header}\n\n{_hint(state, now)}{error_banner}"
 
 
 def _btn(
@@ -91,11 +92,13 @@ async def render_sub_analyses_result(
     state: AnalysisTrackState,
     msg_id: int,
     now: date | None = None,
+    error_banner: str = "",
 ) -> None:
     text = build_sub_analyses_result_text(
         contact=contact,
         state=state,
         now=now or business_today(),
+        error_banner=error_banner,
     )
     await edit_message(
         bot,
@@ -127,6 +130,7 @@ def fire_and_forget_sub_analyses_result_render(
     contact: Contact,
     state: AnalysisTrackState,
     msg_id: int,
+    error_banner: str = "",
 ) -> None:
     task = asyncio.create_task(
         render_sub_analyses_result(
@@ -135,6 +139,7 @@ def fire_and_forget_sub_analyses_result_render(
             contact=contact,
             state=state,
             msg_id=msg_id,
+            error_banner=error_banner,
         ),
         name=f"pot-sub-analyses-result-{telegram_id}-{contact.id}",
     )

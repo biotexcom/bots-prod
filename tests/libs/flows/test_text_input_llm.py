@@ -146,6 +146,59 @@ async def test_build_save_context_missing_fsm_data_raises_key_error(
         await build_save_context(cb, state)
 
 
+async def test_build_save_context_propagates_error_category_from_fsm(
+    dp: Dispatcher,
+) -> None:
+    """S13 sub-scope D — `error_category` flows through FSM data to SaveContext."""
+    key = StorageKey(bot_id=1, chat_id=42, user_id=42)
+    state = FSMContext(storage=dp.storage, key=key)
+    await state.update_data(
+        contact_id=7,
+        entry_thread_id=3,
+        entry_msg_id=100,
+        normalized_ru="x",
+        normalized_uz="x",
+        source_lang="ru",
+        normalized_by_llm=False,
+        llm_failed=True,
+        error_category="system",
+    )
+    cb = CallbackQuery.model_construct(
+        id="x",
+        from_user=User(id=42, is_bot=False, first_name="T"),
+        chat_instance="ci",
+        data="trigger",
+    )
+    ctx = await build_save_context(cb, state)
+    assert ctx.llm_failed is True
+    assert ctx.error_category == "system"
+
+
+async def test_build_save_context_error_category_defaults_none_on_success(
+    dp: Dispatcher,
+) -> None:
+    """Successful flows leave error_category=None even when FSM has no key."""
+    key = StorageKey(bot_id=1, chat_id=42, user_id=42)
+    state = FSMContext(storage=dp.storage, key=key)
+    await state.update_data(
+        contact_id=7,
+        entry_thread_id=3,
+        entry_msg_id=100,
+        normalized_ru="x",
+        normalized_uz="x",
+        source_lang="ru",
+        normalized_by_llm=True,
+    )
+    cb = CallbackQuery.model_construct(
+        id="x",
+        from_user=User(id=42, is_bot=False, first_name="T"),
+        chat_instance="ci",
+        data="trigger",
+    )
+    ctx = await build_save_context(cb, state)
+    assert ctx.error_category is None
+
+
 async def test_build_save_context_custom_entity_id_key(dp: Dispatcher) -> None:
     """entity_id_key parameter allows different FSM key name per flow."""
     key = StorageKey(bot_id=1, chat_id=42, user_id=42)
