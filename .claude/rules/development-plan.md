@@ -85,54 +85,77 @@ Completed phases: see `docs/plans/` + `PROGRESS.md` + `git log --oneline`.
 ### potential
 Completed phases (S1a–S13): see `CLAUDE.md` per-phase done bullets, `PROGRESS.md` per-phase outcomes, and `docs/plans/` for implementation plans + `git log --oneline`. New pipeline package `potential/` alongside `call_bot/`. Full architecture: `docs/potential/architecture.md`. Business specs: `docs/potential/*.md`.
 
-#### Phase S14 (PENDING — scoped 2026-05-02): Unified closed-state icons + remove per-card История
+#### Phase S14 (PENDING — scoped 2026-05-02): Card text + icon overhaul + remove per-card История
 
-**Motivation:** post-S13 review with the user identified two UX issues that survive S13's main-card overhaul.
+**Design spec (authoritative — single source of truth):** `docs/plans/2026-05-02-phase-s14-design.md`. The design doc captures the final UX and the mapping table for every one of the 12 blockquote cases; this entry is the high-level pointer.
 
-**Scope:**
+**Motivation:** post-S13 review surfaced two UX issues that survive S13's main-card overhaul. (1) Domain-specific icons on closed track-state lines (`🌙❌` / `💊❌` / `🧪❌` / `🤒❌` / `🔖❌` / `⏳`) are visually noisy — the closed line's text body already names the track, so the icon is redundant. (2) The per-card `[📜 История]` chronological view is "very inconvenient to look at" and not used in the active workflow.
 
-1. **Unified closed-state icons across all tracks.** Drop the domain-specific prefix on every closed track-state line and replace with a single `✅` (positive) or `❌` (negative). The closed line's text body already names the track ("Ждали месячные", "Не пришла на анализы", "Не лечилась", etc.) so the domain icon is redundant. Active states keep the domain icon (🌙 / 💊 / 🤒 / 🧪 / 🔖) because parallel cycles can run on the same contact and the icon distinguishes them at a glance. Mode-banners (🔴 REJECTED / 💉 IN_PROGRAM / 🏁 NOT_JOINED) stay unique — they signal whole-card state, not per-track. Also drop the `⏳` modifier in Track A closed-state templates — duplicates the word «ждали» in the body.
+**Two sub-scopes (A–B):**
 
-   **Affected templates (~10 strings across 3 files):**
-   - `period_templates.py` — 4 closed templates (period_closed_stopped / period_closed_cancelled / coke_closed_stopped / coke_closed_finished): drop 🌙 / 💊 / ⏳ prefix, keep `✅` / `❌`.
-   - `analysis_templates.py` — 4 closed templates (analyses_no_show / analyses_cancelled / treatment_not_treated / treatment_finished): drop 🧪 / 🤒 prefix, keep `✅` / `❌`.
-   - `track_c.py` — 2 closed templates (other_closed_success / other_closed_negative): drop 🔖 prefix, keep `✅` / `❌`.
+**A. Card text + icon overhaul.**
 
-   Bilingual UZ branches updated symmetrically. Existing `_t(ru, uz)` tests (1 per template file) catch any UZ leak.
+- **Closed-state icons:** drop the domain-specific prefix (`🌙` / `💊` / `🧪` / `🤒` / `🔖`) and the `⏳` modifier on every closed track-state line; replace with `✅` (positive) or `❌` (negative).
+- **Active states keep domain icons** (`🌙 / 💊 / 🤒 / 🧪 / 🔖`) — parallel cycles can run on the same contact and the icon distinguishes them at a glance.
+- **Mode banners stay unique** (`🔴 REJECTED / 💉 IN_PROGRAM / 🏁 NOT_JOINED`) — whole-card state, not per-track.
+- **3-line layout for every blockquote case (12 total):**
+  1. icon + verb-phrase ("Лечение", "Коки", "Не пришла на анализы", "Не пошла в программу", etc.)
+  2. `«short»` (LLM-derived ≤25 chars, was ≤20 in S11–S13 — bumped because the dedicated line gives more horizontal budget; iPhone SE 1 stays safe)
+  3. date
+  - The LLM `full_*` accordion (`<blockquote expandable>`) follows untouched.
+- **2-line layout for active cases without `«short»`** (waiting_period, coke_active, analyses_appointed, etc.): icon + verb-phrase / date. No LLM text → no middle line.
+- **Date format (Variant C — relative + absolute in parentheses):**
+  - `сегодня (DD месяц)` — special word for offset 0 (no `«через 0 дней»`)
+  - `через N дней (DD месяц)` — future
+  - `N дней назад (DD месяц)` — past
+  - `просрочено N дней (срок DD месяц)` — overdue
+  - Year suffix (` YYYY`) added only when `event.year != business_today().year`
+  - Russian plurals via `_plural_ru` (день / дня / дней)
+  - Uzbek branch via existing `format_day_month()` UZ path
+- **Remove all hint lines** (`💡 / ⏰ / ⚠️ / 🔴 Осталось N дней` / `Срок прошёл N дней назад` / etc.) on every sub-card and main-card surface — the relative+absolute date in line 3 carries that information now. Sub-card hint helpers (`compute_hint`, `WAITING_HINTS_RU`/`UZ`, `COKE_HINTS_*`, `ANALYSES_*_HINTS_*`, `TREATMENT_HINTS_*`) become dead code.
+- **D5 NOT_JOINED — no `Причина:` prefix.** Single unified format like the other 11; `«short»` self-explains.
 
-2. **Remove per-card `[📜 История]` button + sub-card.** User feedback: the chronological history view is "very inconvenient to look at" and not used in the active workflow. Removing it simplifies the card keyboard and drops a whole sub-router.
+   **Affected templates (~12 strings across 3 files):**
+   - `period_templates.py` — 4 closed-state templates (period_closed_stopped / period_closed_cancelled / coke_closed_stopped / coke_closed_finished): drop `🌙` / `💊` / `⏳` prefix, switch to 3-line shape.
+   - `analysis_templates.py` — `treatment_in_time` / `treatment_overdue` (active with short), `closed_analyses_no_show` / `closed_treatment_failed` / `rejected_by_doctor` (closed), and the rest of the active states (8 ANALYSIS_ACTIVE variants — drop hint, keep 2-line).
+   - `track_c.py` — `mode_other_active_banner` (3-line for active with short).
+   - `main_card.py` — `mode_rejected_banner` / `mode_not_joined_banner` (3-line); `mode_in_program_banner` keeps current 1-line shape (out of scope — no blockquote).
 
-   **Open question — surfaces deferred contacts:** after `joined_program` / `not_joined_program` / `archived`, the contact disappears from the list (status filter `IN ('hot','warm')`), and the only path to its card today is `[📜 История]`. Removing History without a replacement means finalized contacts become **invisible** in the bot UI. Decide before implementation:
-   - **Option A** — accept invisibility (finalized = done, no need to revisit).
-   - **Option B** — extend list filter `finals` (S7) to include status `in_program` / `not_joined` / `archived` so finalized contacts surface there with mode-banner.
-   - **Option C** — add a `📚 Архив` tab alongside Обзвон / Потенциальные.
+   Bilingual UZ branches updated symmetrically. Existing `_t(ru, uz)` tests (1 per template file) catch UZ leak.
+
+   **New helper:** `format_relative_date(d, today)` in `render/relative_date.py` — returns `"сегодня (DD месяц)"` / `"через N дней (DD месяц)"` / `"N дней назад (DD месяц)"` / `"просрочено N дней (срок DD месяц)"` per `_lang_var`. Year suffix conditional. Existing `format_day_month()` (S13) reused for the absolute portion.
+
+   **LLM contract change:** `short_*` cap 20 → 25. System prompt updated with new cap + a few worked examples demonstrating ≤25 char outputs.
+
+**B. Remove per-card `[📜 История]` button + sub-card.**
+
+- **Decision: Option A — accept invisibility for finalized contacts.** After `joined_program` / `not_joined_program` / `archived` the contact disappears from the active list (filter `status IN ('hot','warm')`); without История there is no UI path back. Source data remains in `candidate_events` + `contacts` / `contacts_trash` (audit-safe) but the bot UI no longer surfaces it. If a manager needs to look back, SQL/admin tools.
+- `HistoryService` + `HistoryFetcher` Protocol + provider deleted (no other consumer once the sub-router is gone).
 
    **Files affected:**
    - `potential/features/potential_pipeline/handlers/history.py` — delete (entire sub-router).
-   - `potential/features/potential_pipeline/render/main_card.py::build_main_card_keyboard` — remove `[📜 История]` button + the empty-state `style="danger"` red variant.
-   - `potential/features/potential_pipeline/services/history_service.py` — delete if no other consumer; `HistoryFetcher` Protocol drops too.
+   - `potential/features/potential_pipeline/render/main_card.py::build_main_card_keyboard` — remove `[📜 История]` button + the empty-state `style="danger"` red variant; bump button-count assertions.
+   - `potential/features/potential_pipeline/services/history_service.py` — delete; `HistoryFetcher` Protocol drops too.
+   - `potential/features/potential_pipeline/services/history_view.py::is_history_visible` — delete (only consumer was the keyboard's red-state predicate).
    - `potential/features/potential_pipeline/templates/main_card.py` — drop `btn_history` + `popup_history_empty` + `popup_session_expired` (history-specific).
    - `potential/providers/history_service.py` — delete.
    - `tests/potential/features/potential_pipeline/handlers/test_history_handler.py` — delete.
-   - `tests/potential/features/potential_pipeline/render/test_main_card.py` — drop history-related assertions; bump expected button count.
-   - DI / register_all surface — remove the history sub-router include.
-   - `.claude/rules/handlers.md` §11 — drop the `c` (PotCard) action `HISTORY` mention if any.
+   - `tests/potential/features/potential_pipeline/render/test_main_card.py` — drop history-related assertions.
+   - `register_all` — remove history sub-router include.
+   - `models/enums.py::CardAction.HISTORY` — delete.
+   - `.claude/rules/handlers.md` §11 — drop `HISTORY` action mention if any.
 
-3. **Spec updates (MANDATORY per rule 1.1 after implementation):**
-   - `docs/potential/main-card.md` — update closed-state icon table; drop the `[📜 История]` button row; document the chosen Option A/B/C for finalized-contact visibility.
-   - `docs/potential/list-history.md` (if exists) or merge into list spec — drop sections on the per-card History view.
-   - `docs/potential/architecture.md §17/§20` — note the removal.
-
-**Brainstorm output to add to design-doc before plan:**
-- Confirm Option A/B/C for finalized contacts.
-- Confirm whether `treatment_finished` template (currently 🤒✅) is REAL or never reached — `compute_track_b` may not produce it (no `treatment_completed` event type today). If never reached, the template is dead code and the migration trims to 9 templates instead of 10.
-- Confirm closed-state lines that originally had `(перенесено N раз)` / `(продлено N раз)` extension-count suffixes — they need to stay if shown on closed lines (rare).
+**Spec updates (MANDATORY per rule 1.1 after implementation):**
+- `docs/potential/main-card.md` — closed-state icon table replaced with the 3-line layout + Variant C date table. Document Option A. Drop the `[📜 История]` button row.
+- `docs/potential/list-history.md` (if exists) — drop per-card history sections.
+- `docs/potential/architecture.md §17 / §20` — note removal.
+- `docs/potential/llm-normalization.md` — bump `short_*` cap to 25 + reflect new prompt.
 
 **Workflow:**
-1. After this entry commits, write a design doc `docs/plans/2026-05-02-phase-s14-design.md` covering icon mapping table + Option-A/B/C decision + dead-code trim list.
-2. `/clear`, new session: write the implementation plan via `superpowers:writing-plans` per §3.1 + §2.1 / §2.2 skill review.
-3. Implementation plan goes to `docs/plans/2026-05-02-phase-s14.md`.
-4. Execute in main context.
+1. After this entry commits + design-doc commits, `/clear` for a new session.
+2. New session: write implementation plan via `superpowers:writing-plans` per §3.1 + §2.1 / §2.2 skill review.
+3. Implementation plan → `docs/plans/2026-05-02-phase-s14.md`.
+4. Execute in main context (no subagents per §3.1).
 5. Post-work cycle per §3.2.
 
 **Persistent rules from S9 / S13** (still apply): bilingual UI via `_t`, every state in Redis, `state.set_state(None)` (not `clear`) on CANCEL paths, drift-locks for any new source-grep contract.

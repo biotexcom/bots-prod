@@ -1,0 +1,337 @@
+# Phase S14 — Design Spec: Card text + icon overhaul + remove per-card История
+
+**Status:** Design (not yet implementation plan)
+**Authoritative source:** this document; `.claude/rules/development-plan.md` references it.
+**Author:** post-S13 review with the user (2026-05-02).
+**Implementation plan:** `docs/plans/2026-05-02-phase-s14.md` (to be written after `/clear`).
+
+## 0. Why this phase exists
+
+After Phase S13 shipped main-card full-text rendering with `<blockquote expandable>`, two UX issues remained:
+
+1. **Visual noise on closed states.** Every closed track-state line carried domain-specific icons (`🌙❌` / `💊❌` / `🧪❌` / `🤒❌` / `🔖❌`) plus the `⏳` modifier in Track A. The trainee asked: "do we really need the moon emoji on a CLOSED period that says «Ждали месячные» right next to it?". Answer: no. The verb-phrase already names the track; the emoji is redundant.
+
+2. **Per-card История is unused noise.** The `[📜 История]` button on the main card opens a chronological dump of events, separator lines, truncated-at-3500-chars view. Trainee feedback: "очень неудобно смотреть, не использую". Removing it cleans up the keyboard and drops a whole sub-router.
+
+A third issue surfaced during the review: **dates are inconsistent.** Track A closed states use `format_day_month()` (Russian genitive: "29 апреля"); Track B / C / Mode banners / sub-cards use `_fmt_date()` (numeric `DD.MM.YYYY`). Phase S14 unifies all 12 blockquote-bearing surfaces to a single date format.
+
+## 1. Sub-scope A — Card text + icon overhaul
+
+### 1.1 Icon mapping
+
+| State category | Icon | Note |
+|---|---|---|
+| Closed positive (cycle / event finished successfully) | `✅` | unified across all tracks |
+| Closed negative (cycle / event aborted) | `❌` | unified across all tracks |
+| Active period waiting / coke active | `🌙` / `💊` | domain icons preserved — parallel cycles need distinguishing |
+| Active analyses (appointed / waiting result) | `🧪` | |
+| Active treatment (in time / overdue) | `🤒` | |
+| Active "Other" track | `💭` | (Mode 2 banner) — same icon as the menu button |
+| Mode 3 REJECTED banner | `🔴` | whole-card state, not per-track |
+| Mode 4 IN_PROGRAM banner | `💉` | not in 12-cases scope (no blockquote, no `«short»`) |
+| Mode 5 NOT_JOINED banner | `🏁` | whole-card state |
+
+The `⏳` modifier in Track A closed templates (`⏳❌` / `⏳✅`) is dropped — it duplicated the word «ждали» / «ждали месячные» in the body.
+
+### 1.2 Layout
+
+**3-line layout** for every blockquote case (12 total — see §2):
+
+```
+{icon} {verb-phrase}                  ← line 1: WHAT (state-as-verb)
+«{short}»                             ← line 2: short LLM summary, ≤25 chars
+{date}                                ← line 3: relative + absolute (Variant C)
+<blockquote expandable>{full}</blockquote>   ← line 4+: LLM full text accordion
+```
+
+**2-line layout** for active states without `«short»` (`waiting_period`, `coke_active`, `analyses_appointed_in_time/overdue`, `analyses_submitted_*`, retake variants, `closed_analyses_ok`, `closed_coke_finished`):
+
+```
+{icon} {verb-phrase}                  ← line 1
+{date}                                ← line 2
+```
+
+**1-line layout** for Mode 4 IN_PROGRAM (kept as current `💉 В программе с {DD месяц}` — outside the 12 because no blockquote).
+
+### 1.3 Date format (Variant C — relative + absolute in parentheses)
+
+Single helper `format_relative_date(d, today) -> str` produces:
+
+| Offset (days) | Russian | Uzbek |
+|---|---|---|
+| `0` | `сегодня (DD месяц)` | `bugun (DD oy)` |
+| `+1..+N` | `через N дней (DD месяц)` | `N kundan keyin (DD oy)` |
+| `-1..-N` | `N дней назад (DD месяц)` | `N kun avval (DD oy)` |
+| Overdue (`-N` for active states with `expected_end`) | `просрочено N дней (срок DD месяц)` | `N kun kechikkan (muddat DD oy)` |
+
+Rules:
+- **No `«0»`** anywhere. Today → `сегодня`.
+- **Year suffix** appended only when `d.year != business_today().year`: `29 апреля 2025` (prior year), `14 июня 2027` (future year). Same-year events stay short: `29 апреля`.
+- **Russian plurals** via existing `_plural_ru(n, "день", "дня", "дней")`.
+- **Uzbek month names** via existing `format_day_month()` UZ branch (S13).
+
+### 1.4 Hint lines removed entirely
+
+S11–S13 sub-cards used 5 emotional hint levels under the header:
+
+```
+💡 Осталось 38 дней              (≥3 days)
+⏰ Осталось 2 дня                 (1-2 days)
+⏰ Сегодня последний день         (today)
+⚠️ Прошло 3 дня — уточни          (overdue, mild)
+🔴 Прошло 8 дней — определись    (overdue, severe)
+```
+
+These duplicate the Variant C relative date in line 3. **Remove all hint lines, all 5 levels.** The hint-tables (`WAITING_HINTS_RU/UZ`, `COKE_HINTS_RU/UZ`, `ANALYSES_*_HINTS_RU/UZ`, `TREATMENT_HINTS_RU/UZ`) and `compute_hint()` become dead code. Drop them.
+
+**Trade-off acknowledged:** the emotional escalation of `⚠️` / `🔴` was a strong "look here" signal. The user explicitly accepted this loss — they prioritise visual cleanliness and consistency over the emotional gradient.
+
+### 1.5 `«short»` cap: 20 → 25 characters
+
+Now that `«short»` lives on its own line on the card (no longer competing with date / status on the same line), there's horizontal budget for ~25 characters even on iPhone SE 1 (320pt width, ~32-36 Cyrillic chars per line, minus 2 for `«»`).
+
+LLM system prompt updated:
+- `short_ru` / `short_uz` cap: ≤25 chars (was ≤20)
+- Worked examples adjusted — at least 4 of the 14 demonstrate the new cap with realistic medical phrasings:
+  - `«Антибиотики 14 дней»` (21 chars)
+  - `«Поликистоз и ИМТ 36»` (21 chars)
+  - `«Не отвечает на звонки»` (22 chars)
+  - `«Кредит до конца месяца»` (22 chars)
+
+List-view (the only other surface that uses `«short»`) may wrap to 2 lines on iPhone SE 1 in the worst case (25-char short + emoji + relative date ≈ 36 chars). Acceptable per user.
+
+### 1.6 D5 NOT_JOINED — no `Причина:` prefix
+
+Current:
+```
+🏁 Не попала в программу
+Причина: "передумала"
+Дата: 02.05.2026
+```
+
+New (unified with the 11 other cases):
+```
+🏁 Не пошла в программу
+«передумала»
+5 дней назад (2 мая)
+<blockquote expandable>...</blockquote>
+```
+
+`«short»` self-explains; the explicit `Причина:` label is dropped. The verb-phrase is rephrased: «Не попала в программу» → «Не пошла в программу» (active voice, matches D3 wording style: «Не подходит»).
+
+## 2. The 12 blockquote cases — final form
+
+All examples assume `today = 7 мая 2026`.
+
+```
+A1.  ❌ Коки                                           ← closed_coke_stopped
+     «побочки»
+     8 дней назад (29 апреля)
+     <blockquote expandable>Тошнота и головная боль с 3-го дня курса.</blockquote>
+
+A2.  ❌ Месячные                                       ← closed_period_cancelled
+     «передумала»
+     19 дней назад (18 апреля)
+     <blockquote expandable>Сама позвонила, сказала что передумала после разговора с мамой.</blockquote>
+
+B1.  🤒 Лечение                                        ← treatment_in_time
+     «Хламидиоз»
+     через 38 дней (14 июня)
+     <blockquote expandable>Антибиотики азитромицин + доксициклин 14 дней. Контроль через 2 недели.</blockquote>
+
+B2.  🤒 Лечение                                        ← treatment_overdue
+     «Хламидиоз»
+     просрочено 3 дня (срок 4 мая)
+     <blockquote expandable>Антибиотики азитромицин + доксициклин 14 дней.</blockquote>
+
+B3.  ❌ Не пришла на анализы                           ← closed_analyses_no_show
+     «не отвечает»
+     15 дней назад (22 апреля)
+     <blockquote expandable>Уже неделю не отвечает на звонки и сообщения.</blockquote>
+
+B4.  ❌ Не лечилась                                    ← closed_treatment_failed
+     «отказалась»
+     5 дней назад (2 мая)
+     <blockquote expandable>Сказала что побочки слишком тяжёлые, отказалась продолжать.</blockquote>
+
+B5.  🔴 Не подходит по анализам                        ← rejected_by_doctor (track_b fallback)
+     «Бесплодие 2 ст.»
+     16 дней назад (21 апреля)
+     <blockquote expandable>Поликистоз яичников и ИМТ 36, гормональный фон не позволяет.</blockquote>
+
+C1.  💭 Другое                                         ← mode_other_active_banner (in time / overdue)
+     «Кредит закрыть»
+     через 24 дня (31 мая)
+     <blockquote expandable>Закрыть автокредит до конца месяца, потом сразу к нам.</blockquote>
+
+D3.  🔴 Не подходит по анализам                        ← mode_rejected_banner (Mode 3)
+     «Бесплодие 2 ст.»
+     16 дней назад (21 апреля)
+     <blockquote expandable>Поликистоз яичников и ИМТ 36, гормональный фон не позволяет.</blockquote>
+
+D5.  🏁 Не пошла в программу                           ← mode_not_joined_banner (Mode 5)
+     «передумала»
+     5 дней назад (2 мая)
+     <blockquote expandable>Решила что хочет ещё подумать, попросила перезвонить через месяц.</blockquote>
+
+E1.  🤒 Лечение                                        ← sub_treatment header
+     «Хламидиоз»
+     через 38 дней (14 июня)
+     <blockquote expandable>Антибиотики азитромицин + доксициклин 14 дней.</blockquote>
+
+E2.  💭 Другое                                         ← sub_other header
+     «Кредит закрыть»
+     через 24 дня (31 мая)
+     <blockquote expandable>Закрыть автокредит до конца месяца, потом сразу к нам.</blockquote>
+```
+
+Notes:
+- **B5 vs D3** are visually identical and that's intentional — B5 is a defensive fallback for the rare case where `card_mode` doesn't reach REJECTED (a test fixture or a corrupted finalization state) but the underlying track_b state is `CLOSED_NEGATIVE / DOCTOR_REJECT`. In production the REJECTED card_mode banner (D3) replaces the track_b line.
+- **B2 overdue** uses `просрочено N дней (срок DD месяц)` — preserves both the magnitude of overdue and the original target date.
+- **C1** has two sub-variants in code (in time / overdue) — both share the same template; only the date string differs.
+- **E1 / E2** are sub-cards (full sub-card body has `👩 {contact.name}` header above + buttons below; only the track-line section is shown here).
+
+## 3. Sub-scope B — Remove per-card `[📜 История]`
+
+### 3.1 Decision: Option A — accept invisibility
+
+After a contact is finalized (`joined_program` / `not_joined_program` / `archived`):
+- `contacts.status` flips to `in_program` / archive (`contacts_trash`).
+- The list filter (`WHERE status IN ('hot','warm')`) excludes the contact.
+- Today the only path back to its card is `[📜 История]` (which lists ALL events including past contacts via `HistoryService`).
+- After S14 there is **no** UI path back. The contact effectively disappears from the bot.
+
+User explicitly accepted this: "в базе данных остается этого достаточно". `candidate_events` + `contacts` / `contacts_trash` rows are preserved (audit-safe). If retrieval is needed, SQL/admin tools.
+
+### 3.2 Files to delete
+
+Whole-file deletes:
+- `potential/features/potential_pipeline/handlers/history.py`
+- `potential/features/potential_pipeline/services/history_service.py`
+- `potential/features/potential_pipeline/services/history_view.py` (only consumer was the keyboard's red-state predicate)
+- `potential/services/history_suggestion.py` — verify no other consumer; if `callback/return_flow.py::_build_step0_keyboard` still depends on it for the preconfirm suggestion, KEEP it but rename if scope unclear.
+- `potential/providers/history_service.py`
+- `tests/potential/features/potential_pipeline/handlers/test_history_handler.py`
+
+Edits:
+- `potential/features/potential_pipeline/render/main_card.py::build_main_card_keyboard` — remove `_history_btn` calls in REJECTED + NOT_JOINED + IN_PROGRAM keyboards; renumber rows.
+- `potential/features/potential_pipeline/render/main_card.py` — remove `_history_btn` definition + `is_history_visible` import.
+- `potential/features/potential_pipeline/templates/main_card.py` — drop `btn_history`, `popup_history_empty`, `popup_session_expired` (history-specific).
+- `potential/features/potential_pipeline/handlers/__init__.py::register_all` — remove `parent.include_router(create_history_router())`.
+- `potential/models/enums.py::CardAction` — drop `HISTORY` enum value.
+- `tests/potential/features/potential_pipeline/render/test_main_card.py` — drop history-related assertions; bump expected button counts (REJECTED: 4 → 3 buttons, NOT_JOINED: 4 → 3, IN_PROGRAM: 3 → 2).
+- `tests/potential/scenarios/*` — any scenario that asserts on the `[📜 История]` button needs updating.
+
+### 3.3 Verify dependency tree before deletion
+
+The implementation plan must explicitly grep for:
+- `HistoryFetcher` Protocol consumers (should be 0 outside the deleted files)
+- `is_history_visible` consumers
+- `CardAction.HISTORY` consumers
+- `MainCardTemplates.btn_history` / `popup_history_empty` / `popup_session_expired` consumers
+- `HistoryService` consumers
+
+If any of these have unexpected consumers, the plan must address them in the same commit (no orphaned imports / dead protocols).
+
+## 4. Files affected — full inventory
+
+### 4.1 Templates (sub-scope A)
+
+| File | Functions to rewrite |
+|---|---|
+| `potential/features/potential_pipeline/templates/period_templates.py` | `closed_stopped` / `closed_period_cancelled` (3-line) + `closed_success` (2-line, no short). Drop the `WAITING_HINTS_*` and `COKE_HINTS_*` tables. |
+| `potential/features/potential_pipeline/templates/analysis_templates.py` | `treatment_in_time` / `treatment_overdue` (3-line) + `closed_analyses_no_show` / `closed_treatment_failed` / `rejected_by_doctor` (3-line) + 8 ANALYSIS_ACTIVE variants (2-line) + `closed_analyses_ok` (2-line) + `analyses_not_scheduled` (1-line). Drop the `ANALYSES_*_HINTS_*` and `TREATMENT_HINTS_*` tables. |
+| `potential/features/potential_pipeline/templates/track_c.py` | `mode_other_active_banner` (3-line, in-time + overdue branches). |
+| `potential/features/potential_pipeline/templates/main_card.py` | `mode_rejected_banner` / `mode_not_joined_banner` (3-line). `mode_in_program_banner` keeps current 1-line. |
+
+### 4.2 Render layer
+
+| File | Change |
+|---|---|
+| `potential/features/potential_pipeline/render/relative_date.py` | NEW: `format_relative_date(d, today, *, prefix_active=False) -> str` returning Variant C string. Reuses `format_day_month()` (S13) + `_plural_ru/uz`. |
+| `potential/features/potential_pipeline/render/track_a_line.py` | `build_track_a_line(state, today)` — pass `today` (was implicit before); return new 2-line / 3-line strings. |
+| `potential/features/potential_pipeline/render/track_b_line.py` | Same — accept `today`; rewrite 14 state branches. |
+| `potential/features/potential_pipeline/render/sub_treatment.py` | Drop `compute_hint` call. Use 3-line layout. Pass `today` (was already passed). |
+| `potential/features/potential_pipeline/render/sub_other.py` | Same — drop hint, 3-line layout. |
+| `potential/features/potential_pipeline/render/sub_period.py` | 2-line layout. Drop hint. |
+| `potential/features/potential_pipeline/render/sub_coke.py` | 2-line layout. Drop hint. |
+| `potential/features/potential_pipeline/render/sub_analyses_waiting.py` | 2-line layout. Drop hint. |
+| `potential/features/potential_pipeline/render/sub_analyses_result.py` | 2-line layout. Drop hint. |
+| `potential/features/potential_pipeline/render/main_card.py::_build_mode_body` | Rewrite Mode 3 + Mode 5 banner emit — 3-line layout with `format_relative_date`. |
+| `potential/common/hints.py` | DELETE (`compute_hint`, `HintRule`, `HintTable`) — no consumers after sub-card edits. |
+
+### 4.3 LLM normalizer
+
+| File | Change |
+|---|---|
+| `potential/services/llm_normalizer.py` | System prompt: bump `short_*` cap 20 → 25; add 4 worked examples demonstrating the new cap. Update `MAX_SHORT_LEN` constant (if exists). |
+| `potential/models/llm.py::NormalizedResult` | If a Pydantic `Field(max_length=20)` constraint exists on `short_ru/short_uz`, bump to 25. |
+
+### 4.4 Sub-scope B — История removal
+
+See §3.2.
+
+### 4.5 Tests
+
+| File | Change |
+|---|---|
+| `tests/potential/features/potential_pipeline/render/test_track_a_line.py` | Rewrite all assertions to new templates. Add `format_relative_date` cases. |
+| `tests/potential/features/potential_pipeline/render/test_track_b_line.py` | Same. |
+| `tests/potential/features/potential_pipeline/render/test_sub_treatment_render.py` | Drop hint assertions; assert 3-line header. |
+| `tests/potential/features/potential_pipeline/render/test_sub_other_render.py` | Same. |
+| `tests/potential/features/potential_pipeline/render/test_sub_period_render.py` | Drop hint assertions; assert 2-line. |
+| `tests/potential/features/potential_pipeline/render/test_sub_coke_render.py` | Same. |
+| `tests/potential/features/potential_pipeline/render/test_sub_analyses_*.py` | Same. |
+| `tests/potential/features/potential_pipeline/render/test_main_card.py` | Mode 3 / 5 banner assertions → 3-line. Drop history button assertions. |
+| `tests/potential/features/potential_pipeline/render/test_relative_date.py` | NEW: parametrized tests for every offset bucket × RU + UZ + year-boundary. |
+| `tests/potential/features/potential_pipeline/templates/test_*_templates_bilingual.py` | Update RU + UZ string assertions to new shapes. |
+| `tests/potential/services/test_llm_normalizer.py` | Update prompt-content assertions; verify ≤25 cap. |
+
+Estimated test churn: ~80-100 assertions touched across ~15 test files. No new test files except `test_relative_date.py`.
+
+## 5. Drift-locks
+
+| ID | Contract | How |
+|---|---|---|
+| **DL-S14-1** | No file imports `HistoryService` after deletion | source-grep test |
+| **DL-S14-2** | `HistoryFetcher` Protocol does not exist | source-grep |
+| **DL-S14-3** | `compute_hint` / `HintRule` / `HintTable` not used | source-grep |
+| **DL-S14-4** | No template emits `🌙❌` / `💊❌` / `🧪❌` / `🤒❌` / `🔖❌` / `⏳` literal | source-grep on template files |
+| **DL-S14-5** | Every blockquote-bearing template uses 3-line layout | regex match `\\n«[^»]+»\\n` in template return strings |
+
+## 6. Pre-mortem
+
+| ID | Risk | Mitigation |
+|---|---|---|
+| **PM-S14-1** | LLM produces `short_*` >25 chars after the prompt change (model drift). | Pydantic `Field(max_length=25)` raises ValidationError → caught by S13 LLM-error path → trainee re-enters. Existing 14-example prompt + new 4 worked examples should keep cap. |
+| **PM-S14-2** | Removal of hint lines hides true emergencies (overdue treatment with no `⚠️` cue). | Variant C date (`просрочено N дней (срок DD месяц)`) is verbose enough to read as urgent. User accepted the trade-off explicitly. |
+| **PM-S14-3** | `format_relative_date` returns wrong string at year boundary (e.g. event on 31 December 2025, today 1 January 2026). | Year suffix logic compares `d.year != today.year` — always shows `31 декабря 2025` in this case. Test: parametrized year-boundary case. |
+| **PM-S14-4** | Sub-card consumers (S13 sub-scope D LLM-error banner re-render) may still call removed hint helpers. | grep before delete; the implementation plan checks every sub-card render-site. |
+| **PM-S14-5** | List-view (`build_track_a_list_line` / `_b_list_line`) still uses old hint shape via shared template imports. | List uses RELATIVE-DATE format (S11) which is separate; not affected. But verify list-view test still passes. |
+| **PM-S14-6** | After `[📜 История]` removal, scenarios in `tests/potential/scenarios/` that build keyboards expecting the button count fail. | Bump button-count assertions in the same commit; grep for `inline_keyboard` length checks in scenario tests. |
+| **PM-S14-7** | `CardAction.HISTORY` enum removal breaks an in-flight FSM state mid-deploy. | Enum is per-callback (not persisted); no FSM data carries `CardAction`. Safe. |
+| **PM-S14-8** | `history_suggestion.py` (used by `callback/return_flow.py` for preconfirm step-0) confused with `HistoryService` and accidentally deleted. | Implementation plan calls out the distinction explicitly; `history_suggestion.py` is part of the Return-flow, NOT part of the per-card История feature. |
+
+## 7. Out of scope (deferred)
+
+- **Mode 4 IN_PROGRAM redesign** — kept as 1-line `💉 В программе с {DD месяц}`. No `«short»`, no blockquote. User explicitly excluded from S14.
+- **Track C closed-state display on main card** — Track C `CLOSED_SUCCESS` / `CLOSED_NEGATIVE` are not rendered on main card today (only the active mode 2 banner). No change in S14. If needed later, separate phase.
+- **List-view date format** — list lines (`track_a_list_line.py` / `track_b_list_line.py` / `track_c_list_line.py`) keep their relative-date format from S11. Different surface, different constraints.
+- **Migration of historic events** — `short_*` LLM outputs from S12-S13 are stored at ≤20 chars in `candidate_events.payload`. After S14 the cap rises to 25 but historic data isn't backfilled. Acceptable: old events display fine (≤20 < 25), new events use new cap.
+- **Archive UI** — Option B / C (extend `finals` filter / separate `📚 Архив` tab) explicitly rejected. Trainee can rely on DB if needed.
+
+## 8. Workflow to implementation
+
+1. This design-doc commits.
+2. `/clear` for a new session.
+3. New session: `superpowers:writing-plans` → `docs/plans/2026-05-02-phase-s14.md` per `development-plan.md §3.1` + `§2.1` / `§2.2` skill review (read all 12 skills, check plan against each).
+4. Implementation in main context (no subagents per §3.1).
+5. Post-work cycle per §3.2: `/lint` → `/test-quality` → `/audit` → `/pr-review-toolkit:review-pr` (subagents) → `/commit` → `/progress`.
+6. Spec updates per `development-plan.md §1.1`:
+   - `docs/potential/main-card.md`
+   - `docs/potential/architecture.md §17 / §20`
+   - `docs/potential/llm-normalization.md`
+   - any `docs/potential/list-history.md` references (if file exists)
+   - `CLAUDE.md` per-phase done bullet
+   - `PROGRESS.md` entry
+   - `.claude/rules/development-plan.md` — move S14 from PENDING to DONE
