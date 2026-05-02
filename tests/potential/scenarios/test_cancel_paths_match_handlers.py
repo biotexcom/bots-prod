@@ -26,7 +26,10 @@ _PATTERN = re.compile(r"FlowStepCb\.filter\(F\.step\s*==\s*FlowStepAction\.CANCE
 
 # Per Phase S8 plan §"Recon" — verified 2026-04-26: 21 CANCEL filter
 # registrations across the handler tree (9 in *_flow.py, 12 in pickers).
-EXPECTED_CANCEL_COUNT = 21
+# Phase S13 sub-scope C — added `stage2_cancel_date_only` to
+# `treatment_prolong_choice.py` (date-only path's calendar CANCEL). Bumped
+# from 21 → 22.
+EXPECTED_CANCEL_COUNT = 22
 
 
 def _count_cancel_registrations() -> int:

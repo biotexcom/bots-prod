@@ -80,6 +80,9 @@ from potential.features.potential_pipeline.handlers.track_b.treatment_cancel_flo
     TreatmentCancelSG,
     create_treatment_cancel_flow_router,
 )
+from potential.features.potential_pipeline.handlers.track_b.treatment_prolong_choice import (  # noqa: E501
+    create_treatment_prolong_choice_router,
+)
 from potential.features.potential_pipeline.handlers.track_b.treatment_prolong_flow import (  # noqa: E501
     TreatmentProlongSG,
     create_treatment_prolong_flow_router,
@@ -206,6 +209,11 @@ def register_all(
     parent.include_router(create_analyses_cancel_flow_router())
     parent.include_router(create_verdict_treatment_flow_router())
     parent.include_router(create_verdict_rejected_flow_router())
+    # S13 sub-scope C — choice screen registers BEFORE the existing flow so
+    # the [📅 Продлить] callback hits the choice screen first; clarify path
+    # then transitions FSM into TreatmentProlongSG.waiting_input which the
+    # existing prolong_flow_router handles.
+    parent.include_router(create_treatment_prolong_choice_router())
     parent.include_router(create_treatment_prolong_flow_router())
     parent.include_router(create_treatment_cancel_flow_router())
 

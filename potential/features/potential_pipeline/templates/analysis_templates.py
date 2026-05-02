@@ -415,6 +415,39 @@ class SubTreatmentTemplates:
 
 
 # -----------------------------------------------------------------------------
+# S13 sub-scope C — TreatmentProlong 2-button picker
+# -----------------------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class TreatmentProlongChoiceTemplates:
+    """Phase S13 sub-scope C — intermediate choice screen for [📅 Продлить].
+
+    Trainee picks between date-only path (reuse previous event's text) and
+    clarify path (full compound flow with new text + new end date).
+    """
+
+    @staticmethod
+    def screen_title() -> str:
+        return _t(
+            ru="🤒 Продлить лечение\n\nВыбери способ:",
+            uz="🤒 Davolashni uzaytirish\n\nUsulni tanlang:",
+        )
+
+    @staticmethod
+    def btn_date_only() -> str:
+        return _t(ru="📅 Только дата", uz="📅 Faqat sana")
+
+    @staticmethod
+    def btn_clarify() -> str:
+        return _t(ru="📝 Уточнить", uz="📝 Aniqlashtirish")
+
+    @staticmethod
+    def btn_back() -> str:
+        return _t(ru="◀ Назад", uz="◀ Orqaga")
+
+
+# -----------------------------------------------------------------------------
 # Analyses cancel flow (no_show)
 # -----------------------------------------------------------------------------
 
