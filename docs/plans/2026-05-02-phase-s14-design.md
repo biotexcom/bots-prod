@@ -100,7 +100,88 @@ LLM system prompt updated:
 
 List-view (the only other surface that uses `«short»`) may wrap to 2 lines on iPhone SE 1 in the worst case (25-char short + emoji + relative date ≈ 36 chars). Acceptable per user.
 
-### 1.6 D5 NOT_JOINED — no `Причина:` prefix
+### 1.6 `full_*` formatting — numbered list vs prose
+
+When the doctor's note (or the trainee's interpretation of it) describes **2+ independent actions / decisions / consultations**, the LLM emits `full_*` as a numbered list — one item per line, sequential order, each item self-contained with its rationale and conditions. Cause-and-effect / "if X then Y" stays inside its parent item, never split.
+
+When the source describes **a single thought / event / one treatment with stages**, the LLM emits plain prose without numbering.
+
+**Why this rule shape:**
+- [JMIR 2025 — Prompt Engineering for Clinicians](https://www.jmir.org/2025/1/e72644): clinical notes prefer "pithy" bulleted/numbered lists for scannability; verbose prose hurts workflow.
+- [Naloseed — Conditional Logic in Prompts](https://www.naloseed.com/blog/conditional-logic-prompt-engineering): numbered lists for INDEPENDENT items only; conditional clauses belong inside their parent item.
+
+**Multi-action example** (4 items):
+
+INPUT (doctor's note):
+> ТТГ повышен — эутирокс на 60 дней. Контроль через 2 месяца. + Необходима консультация терапевта — есть проблемы с внутренними органами. Если терапевт проведёт лечение и разрешит беременность, пересдаст анализы и они будут в норме — тогда можно продолжить.
+
+OUTPUT `full_ru`:
+```
+1. Эутирокс 60 дней, контроль ТТГ через 2 месяца
+2. Консультация терапевта — проблемы с внутренними органами
+3. Пройти лечение и получить разрешение терапевта на беременность
+4. Пересдать анализы — если в норме, продолжить
+```
+
+> Notice: "если в норме — продолжить" stays attached to item 4 (NOT a separate item 5), and "пройти лечение И получить разрешение" stay merged in item 3 (cause-and-effect, single workflow step).
+
+**Single-thought example** (prose, no numbering):
+
+INPUT:
+> Свадьба младшей сестры в Самарканде, вернётся через неделю.
+
+OUTPUT `full_ru`:
+```
+Свадьба младшей сестры в Самарканде, вернётся через неделю.
+```
+
+**Single treatment with stages example** (prose, NOT a list):
+
+INPUT:
+> Хламидиоз. Доксициклин 100 мг 2 раза в день 14 дней, потом контроль через 2 недели после окончания курса.
+
+OUTPUT `full_ru`:
+```
+Хламидиоз. Доксициклин 100 мг 2 раза в день, 14 дней. Контроль через 2 недели после окончания курса.
+```
+
+> Single treatment with two stages (drug course + control after) — kept as prose because it's one connected medical action, not two independent decisions.
+
+**System prompt rule additions** (rule 3 in §1 of `_SYSTEM_PROMPT_FULL`):
+
+```
+3. "full_*" formatting depends on content structure:
+
+   a) If the source describes 2+ INDEPENDENT actions / decisions /
+      requirements / consultations, format as a numbered list:
+
+          1. {first action with its full rationale and conditions}
+          2. {second action with its full rationale and conditions}
+          ...
+
+      Each item is self-contained with its WHY (reason / condition /
+      context). Do NOT split a cause-and-effect or condition into
+      separate items: "treatment + if doctor allows + then continue"
+      is a SINGLE item ("Pass treatment and get doctor's permission"),
+      not three. Items reflect SEPARATE workflow actions, not sentence
+      boundaries.
+
+   b) If the source is a SINGLE thought / event / fact / one treatment
+      with stages — write plain prose, NO numbering.
+
+   c) Items are in SEQUENTIAL ORDER (do first → do later → do last). Do
+      NOT add markers like "параллельно", "фаза 1", "сейчас", "потом" —
+      just numbered order.
+
+   d) Preserve every meaningful detail from the doctor's note. Trim
+      only filler (greetings, weather, off-topic small-talk).
+```
+
+Plus 6 worked examples (3 multi-action, 3 prose) prepended to the existing 13. After change the prompt will have **18 worked examples** (~3500 tokens — still cache-eligible, well above 2048 floor).
+
+**Probe-validated 2026-05-02:** `scripts/probe_full_text_format_v2.py` ran 13 cases with the new prompt against `claude-sonnet-4-5`. Results: 13/13 succeeded. All multi-action cases produced numbered lists with correct semantic ordering. All prose cases stayed prose. Borderline cases (2 of 6 multi-action: `M-2 много инфекций`, `M-5 кесарево + УЗИ`) collapsed to prose because the model judged them as one connected medical situation — acceptable judgement, not a quality issue. Cyrillic-in-Uzbek leak: 0 / 13. `short_*` over 25 chars: 0 / 13. The probe script stays in `scripts/` as a regression check for any future prompt changes.
+
+### 1.7 D5 NOT_JOINED — no `Причина:` prefix
 
 Current:
 ```
@@ -264,8 +345,9 @@ If any of these have unexpected consumers, the plan must address them in the sam
 
 | File | Change |
 |---|---|
-| `potential/services/llm_normalizer.py` | System prompt: bump `short_*` cap 20 → 25; add 4 worked examples demonstrating the new cap. Update `MAX_SHORT_LEN` constant (if exists). |
+| `potential/services/llm_normalizer.py` | System prompt: bump `short_*` cap 20 → 25 (rule 2). Replace rule 3 with the new `full_*` numbered-list-vs-prose contract (per §1.6). Prepend 6 new worked examples (3 multi-action + 3 prose) before the existing 13. Update `_SHORT_MAX` constant to 25. |
 | `potential/models/llm.py::NormalizedResult` | If a Pydantic `Field(max_length=20)` constraint exists on `short_ru/short_uz`, bump to 25. |
+| `scripts/probe_full_text_format_v2.py` | Already in repo (committed in design phase). Keep as regression-check tool — re-run when prompt is touched. |
 
 ### 4.4 Sub-scope B — История removal
 

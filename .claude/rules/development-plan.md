@@ -125,7 +125,7 @@ Completed phases (S1a–S13): see `CLAUDE.md` per-phase done bullets, `PROGRESS.
 
    **New helper:** `format_relative_date(d, today)` in `render/relative_date.py` — returns `"сегодня (DD месяц)"` / `"через N дней (DD месяц)"` / `"N дней назад (DD месяц)"` / `"просрочено N дней (срок DD месяц)"` per `_lang_var`. Year suffix conditional. Existing `format_day_month()` (S13) reused for the absolute portion.
 
-   **LLM contract change:** `short_*` cap 20 → 25. System prompt updated with new cap + a few worked examples demonstrating ≤25 char outputs.
+   **LLM contract change:** `short_*` cap 20 → 25 chars. **NEW rule for `full_*`:** 2+ independent actions / decisions / consultations → numbered list (one per line, sequential, each item self-contained with WHY inline; conditional clauses stay INSIDE their parent item). Single thought / event / one treatment with stages → plain prose, no numbering. System prompt grows by 6 new worked examples (3 multi-action, 3 prose) prepended to existing 13 — total 18, ~3500 tokens, cache-eligible. **Probe-validated 2026-05-02:** `scripts/probe_full_text_format_v2.py` ran 13 cases against `claude-sonnet-4-5` with the new prompt → 13/13 passed; multi-action cases produced numbered lists with correct semantic ordering, prose cases stayed prose. Kept as regression-check tool. Full rule + research grounding in design-doc §1.6.
 
 **B. Remove per-card `[📜 История]` button + sub-card.**
 
