@@ -32,9 +32,11 @@ Blood type (`blood_type`) is **NOT** required (already exists with «Не зна
 | Validation | Style | Color | On tap |
 |---|---|---|---|
 | All 5 fields filled | `"primary"` | blue | proceed to age check (§1.3) |
-| Any field missing | `"danger"` | red | popup `⚠️ Заполни анкету: <list of missing fields>` |
+| Any field missing | `"danger"` | red | popup `⚠️ Заполни анкету полностью` |
 
-Popup format suggestion: `⚠️ Заполни: возраст, рост, вес` (only the actual missing items, comma-separated).
+**Static popup text** — no dynamic substitution (decision 2026-05-02). Per S14 §2.7 rule: red buttons emit fixed strings, not dynamic «which fields are missing» lists. Trainee opens the WebApp form to see missing fields directly.
+
+**Validation does NOT re-run on retake** (decision 2026-05-02): when trainee taps `[🧪 Пересдача]` from sub_treatment, anketa is NOT re-validated. If fields were emptied between first analyses and retake (admin edit) the retake proceeds anyway — defensive validation is rejected to keep the retake fast. Anketa fields are validated only on the FIRST `[🧪 Анализы]` tap.
 
 ### 1.3 Age check at tap time
 

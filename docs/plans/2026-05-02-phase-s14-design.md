@@ -348,6 +348,217 @@ Notes:
 - **C1** has two sub-variants in code (in time / overdue) — both share the same template; only the date string differs.
 - **E1 / E2** are sub-cards (full sub-card body has `👩 {contact.name}` header above + buttons below; only the track-line section is shown here).
 
+## 2.5 Sub-card layouts — final form for all 6 sub-cards
+
+**Rule (sub-card structure):** sub-card mirrors main-card layout but contains ONLY the relevant track-line (no other tracks, no Mode banners). Excludes anketa fields entirely (phone / blood type / height / weight / cesarean count). The standard `👩 {name}, {age} · {city}` header + program line `🎯` (if `program_type` set per S15) appear on every sub-card.
+
+Examples assume `today = 7 мая 2026`.
+
+### sub_period (Track A — period waiting)
+
+```
+👩 Маша Иванова, 28 · Ташкент
+🎯 Сурмама                      ← only if program_type set
+
+🌙 Ждём месячные
+через 5 дней (12 мая)
+
+[✅ Начались]
+[📅 Перенести]
+[❌ Не начались]
+[◀ Назад]
+```
+
+If overdue (period delayed), header switches to `🌙 Задержка месячных / 6 дней (ждали к 1 мая)` (active-states case 3).
+
+### sub_coke (Track A — coke active)
+
+```
+👩 Маша Иванова, 28 · Ташкент
+🎯 Сурмама
+
+💊 Пьёт коки
+5 / 21 день
+
+[✅ Допила]
+[❌ Прекратила]
+[◀ Назад]
+```
+
+Day-21 variant: header `💊 Последний день курса / 21 / 21 день`.
+Day-22+ overdue: header `💊 Курс закончен — подтверди / закончился 2 дня назад (5 мая)`.
+
+### sub_analyses_waiting (Track B — analyses appointment)
+
+```
+👩 Маша Иванова, 28 · Ташкент
+🎯 Сурмама
+
+🧪 Придёт на анализы
+через 3 дня (10 мая)
+
+[✅ Сдала]
+[📅 Перенести]
+[❌ Не пришла]
+[◀ Назад]
+```
+
+Overdue variant: header `🧪 Не пришла на анализы? / просрочено 2 дня (срок 5 мая)`. Same buttons.
+Retake variant: header `🧪 Пересдача анализов / через 3 дня (10 мая)`. Same buttons.
+
+### sub_analyses_result (Track B — submitted, waiting verdict)
+
+```
+👩 Маша Иванова, 28 · Ташкент
+🎯 Сурмама
+
+🧪 Ждём результат анализов
+сдала 2 дня назад (5 мая)
+
+[✅ Подходит]
+[💊 Лечение]
+[❌ Не подходит]
+[◀ Назад]
+```
+
+`[✅ Подходит]` → if `program_type=surrogate_donor` → state moves to `WAITING_DONOR_VERDICT` (S15); else → `CLOSED_SUCCESS`.
+`[💊 Лечение]` → existing compound flow (text + end_date).
+`[❌ Не подходит]` → existing LLM text input flow (verdict_rejected).
+
+### sub_treatment (Track B — treatment active) — case E1
+
+```
+👩 Маша Иванова, 28 · Ташкент
+🎯 Сурмама
+
+🤒 Лечение
+«Хламидиоз»
+до 14 июня (через 38 дней)
+<blockquote expandable>Антибиотики азитромицин + доксициклин 14 дней. Контроль через 2 недели.</blockquote>
+
+[🧪 Пересдача]
+[📅 Продлить]
+[❌ Не лечилась]
+[◀ Назад]
+```
+
+Overdue variant: 3rd line `до 14 июня — просрочено`.
+`[📅 Продлить]` → 2-button choice screen from S13 (`[📅 Только дата]` / `[📝 Уточнить]`).
+
+### sub_other (Track C — other active) — case E2
+
+```
+👩 Маша Иванова, 28 · Ташкент
+🎯 Сурмама
+
+💭 Другое
+«Кредит закрыть»
+до 31 мая (через 24 дня)
+<blockquote expandable>Закрыть автокредит до конца месяца, потом сразу к нам.</blockquote>
+
+[✅ Готово]
+[📅 Перенести]
+[❌ Отменить]
+[◀ Назад]
+```
+
+Overdue variant: 3rd line `до 31 мая — просрочено`.
+
+### sub_finale — PARKED (out of S14 scope)
+
+The `[🎉 Финал]` sub-card stays as today (`[💉 Попала в программу]` + `[🏁 Не пошла в программу]` + `[◀ Назад]`) plus the program-line addition. **User wants to redesign this surface separately later** — no other changes in S14.
+
+### sub_donor_verdict (S15 — see Phase S15 design-doc §3.2-3.3)
+
+Not part of S14 — added by S15.
+
+## 2.6 Main-card keyboard layouts (after История removal)
+
+### NORMAL mode (active workflow — track-state work in progress)
+
+```
+[🌙 Месячные]      [🧪 Анализы]
+[🔖 Другое]        [🎉 Финал]
+[🗑 В архив]       [↩️ В обзвон]
+[✏️ Изменить]      [◀ К списку]
+```
+
+8 buttons in 4 rows × 2 columns. `[↩️ В обзвон]` (was `[↩️ Возврат в обзвон]` — shortened per user 2026-05-02) is reachable from any state, not just NOT_JOINED.
+
+### Mode 3 REJECTED (doctor rejected by analyses)
+
+```
+[🗑 В архив]       [↩️ В обзвон]
+[✏️ Изменить]      [◀ К списку]
+```
+
+4 buttons. Track-action buttons (`[🌙]/[🧪]/[🔖]/[🎉]`) hidden — contact is finalized, no further track work.
+
+### Mode 5 NOT_JOINED
+
+```
+[🗑 В архив]       [↩️ В обзвон]
+[✏️ Изменить]      [◀ К списку]
+```
+
+Identical to Mode 3 layout.
+
+### Mode 4 IN_PROGRAM — DELETED in S14 (no banner, no keyboard)
+
+After `[💉 Попала в программу]` the bot navigates straight to the list. No card view for this state.
+
+### OTHER_ACTIVE (Mode 2 — Track C banner)
+
+Inherits the existing post-S12 drill-down keyboard (4-track buttons + back). Out of scope — not changed in S14.
+
+## 2.7 Button color states (Bot API 9.4 `style=` per styled_button)
+
+**Three states, no greys:**
+- 🔵 `style="primary"` — clickable (default).
+- 🔴 `style="danger"` — disabled, tap shows popup explaining WHY.
+- 🟢 `style="success"` — action currently in progress (active state).
+
+**Mutual-exclusion rule:** Track C cannot coexist with Track A or Track B active. The buttons reflect this:
+
+| Card state | `[🌙 Месячные]` | `[🧪 Анализы]` | `[🔖 Другое]` | `[🎉 Финал]` |
+|---|---|---|---|---|
+| Nothing active, anketa filled | 🔵 | 🔵 | 🔵 | 🔴 (no preconditions) |
+| Nothing active, anketa NOT filled | 🔵 | 🔴 (popup: fill anketa) | 🔵 | 🔴 |
+| Track A active (waiting / coke) | 🟢 | 🔵 | 🔴 (popup: close current first) | 🔴 |
+| Track B active (analyses / treatment) | 🔵 | 🟢 | 🔴 (popup: close current first) | 🔴 |
+| Track A + Track B parallel | 🟢 | 🟢 | 🔴 (popup: close current first) | 🔴 |
+| Track C active (Mode 2) | 🔴 (popup: close Other) | 🔴 (popup: close Other) | 🟢 | 🔴 |
+| All closed (CLOSED_SUCCESS) | 🔵 | 🔵 | 🔵 | 🔵 (preconditions met) |
+
+**Always 🔵 (always clickable):** `[🗑 В архив]`, `[↩️ В обзвон]`, `[✏️ Изменить]`, `[◀ К списку]`, `[◀ Назад]`.
+
+### Static popup texts for 🔴 buttons
+
+| Button | Trigger | Popup text (RU) |
+|---|---|---|
+| `[🧪 Анализы]` | anketa not filled | `⚠️ Заполни анкету полностью` |
+| `[🔖 Другое]` | Track A or B active | `⚠️ Сначала закрой текущие действия` |
+| `[🌙 Месячные]` | Track C active | `⚠️ Сначала закрой "Другое"` |
+| `[🧪 Анализы]` | Track C active | `⚠️ Сначала закрой "Другое"` |
+| `[🎉 Финал]` | preconditions not met | `⚠️ Сначала пройди все этапы` |
+
+UZ branch added during implementation per `_t(ru, uz)`. **No dynamic substitution** — static strings (decision 2026-05-02: "не хочу динамические попаппы").
+
+Same color/popup rules apply to sub-card buttons where they exist (e.g. `[✅ Подходит]` on sub_analyses_result is 🔵 always; `[🎉 Финал]` button doesn't appear on sub-cards).
+
+## 2.8 Navigation back-stack — dynamic, not hardcoded
+
+**Rule:** every `[◀ Назад]` button on a sub-card returns to the **PREVIOUS surface the user came from** (main card OR another sub-card depending on entry path). Every `[◀ Отмена]` button on a DatePicker / LLM-input flow returns to the **surface where the flow started** (sub-card or main card).
+
+Currently CANCEL handlers hardcode their target (e.g. `period_cancel_flow` CANCEL → always renders sub_period). After S14 this becomes dynamic — implementations push the entry surface onto FSM data when entering, and pop it on cancel/back.
+
+**Implementation outline** (full details in S14 implementation plan):
+- Each flow ENTRY handler stores `back_to_surface: Literal['main', 'sub_period', 'sub_coke', ...]` in FSM data.
+- `[◀ Отмена]` / `[◀ Назад]` handler reads `back_to_surface` and routes accordingly.
+- For nested sub-cards (sub-card → sub-card transitions, e.g. `[🧪 Пересдача]` from sub_treatment → sub_analyses_picker), push the chain onto `back_stack: list[str]` in FSM data.
+
+This is a behavioural change touching every flow's CANCEL handler. Affected files: every `*_flow.py` / `*_picker.py` under `potential/features/potential_pipeline/handlers/`.
+
 ## 3. Sub-scope B — Remove per-card `[📜 История]`
 
 ### 3.1 Decision: Option A — accept invisibility
