@@ -79,7 +79,7 @@ from libs.flows.text_input_llm import (
 )
 from libs.i18n import _lang_var
 from libs.telegram.edit_message import edit_message
-from libs.templates.flows import flow_prompt_text_input
+from libs.templates.flows import FlowPrompts, flow_prompt_text_input
 from potential.errors import CallbackAlreadyReturned, CallbackQueueWriteError
 from potential.features.potential_pipeline.render.callback_confirm import (
     fire_and_forget_callback_confirm_render,
@@ -258,9 +258,11 @@ async def enter_return_flow(
 
     if suggestion is None:
         # Skip step 0 entirely -- land on the inner waiting_input state with
-        # the manual text prompt + cancel button.
+        # the unified text prompt + cancel button (S13 sub-scope E: every
+        # text-input surface uses FlowPrompts.text_input() for UX
+        # consistency across the 9 LLM-flow entry points).
         await state.set_state(CallbackFlowSG.waiting_input)
-        text = CallbackFlowTemplates.text_prompt()
+        text = FlowPrompts.text_input()
         kb = InlineKeyboardMarkup(
             inline_keyboard=[
                 [

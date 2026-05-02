@@ -74,8 +74,11 @@ async def enter_other_flow(
     )
     await state.set_state(OtherFlowSG.waiting_input)
 
-    lang = _lang_var.get()
-    text = OtherFlowTemplates.prompt_text(telegram_id, contact_id, lang)
+    # S13 sub-scope E — unified text-input prompt for all 9 LLM flows.
+    # Trainee's context is implicit from the button she just tapped (PotCard
+    # → Track C entry); a per-flow personalized prompt would diverge UX
+    # across the 9 entry surfaces.
+    text = await flow_prompt_text_input(telegram_id, contact_id, _lang_var.get())
     from aiogram.types import InlineKeyboardMarkup
 
     kb = InlineKeyboardMarkup(inline_keyboard=[[_kb_cancel_only_btn()]])
