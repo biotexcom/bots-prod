@@ -15,8 +15,8 @@ from aiogram_calendar import SimpleCalendarCallback
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
+from libs.config import Settings
 from libs.flows.date_picker import build_calendar
-from libs.templates.flows import flow_prompt_text_input
 from libs.flows.text_input_llm import (
     FlowStepAction,
     FlowStepCb,
@@ -26,11 +26,11 @@ from libs.flows.text_input_llm import (
 )
 from libs.i18n import _lang_var
 from libs.telegram.edit_message import edit_message
+from libs.templates.flows import flow_prompt_text_input
 from potential.features.potential_pipeline.callbacks import (
     TrackBSub,
     TrackBSubAction,
 )
-from libs.config import Settings
 from potential.features.potential_pipeline.render.llm_error_banner import (
     format_llm_error_banner,
 )

@@ -57,7 +57,9 @@ def test_normal_mode_shows_track_empty_lines() -> None:
     assert "Анализы — не назначено" in text
 
 
-def test_normal_mode_renders_track_a_line_with_expandable_when_full_text_present() -> None:
+def test_normal_mode_renders_track_a_line_with_expandable_when_full_text_present() -> (
+    None
+):
     """S13 §3.2 — track-line followed by `<blockquote expandable>` with full_*."""
     card = PotentialCardData(
         contact=Contact(

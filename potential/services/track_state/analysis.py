@@ -146,21 +146,12 @@ def compute_track_b(
                     extension_count=0,
                 )
             elif kind == "treatment":
+                # S13 sub-scope F: payload writes only canonical short_*/full_*.
                 treatment_event_id = ev.id
                 treatment_chain_ids = {ev.id}
                 treatment_end_date = _parse_iso_date(str(p["end_date"]))
-                treatment_description_ru = str(
-                    p.get("short_ru")
-                    or p.get("description_ru")
-                    or p.get("description")
-                    or "",
-                )
-                treatment_description_uz = str(
-                    p.get("short_uz")
-                    or p.get("description_uz")
-                    or p.get("description")
-                    or "",
-                )
+                treatment_description_ru = str(p.get("short_ru", ""))
+                treatment_description_uz = str(p.get("short_uz", ""))
                 treatment_full_ru = str(p.get("full_ru", ""))
                 treatment_full_uz = str(p.get("full_uz", ""))
                 treatment_short_ru = str(p.get("short_ru", ""))
@@ -198,22 +189,13 @@ def compute_track_b(
                 treatment_extension_count += 1
                 treatment_chain_ids.add(ev.id)
                 treatment_end_date = _parse_iso_date(str(p["new_end_date"]))
-                added_ru = str(
-                    p.get("short_ru")
-                    or p.get("added_description_ru")
-                    or p.get("added_description")
-                    or "",
-                )
-                added_uz = str(
-                    p.get("short_uz")
-                    or p.get("added_description_uz")
-                    or p.get("added_description")
-                    or "",
-                )
+                # S13 sub-scope F: action_extended writes only short_*/full_*.
+                added_ru = str(p.get("short_ru", ""))
+                added_uz = str(p.get("short_uz", ""))
                 added_full_ru = str(p.get("full_ru", ""))
                 added_full_uz = str(p.get("full_uz", ""))
-                added_short_ru = str(p.get("short_ru", ""))
-                added_short_uz = str(p.get("short_uz", ""))
+                added_short_ru = added_ru
+                added_short_uz = added_uz
                 if added_ru:
                     treatment_description_ru = (
                         f"{treatment_description_ru}\n+ {added_ru}"
@@ -275,20 +257,9 @@ def compute_track_b(
                 continue
             verdict = p.get("verdict")
             closed_at = ev.created_at.date()
-            doctor_ru = str(
-                p.get("short_ru")
-                or p.get("doctor_note_ru")
-                or p.get("doctor_reason_ru")
-                or p.get("doctor_note")
-                or "",
-            )
-            doctor_uz = str(
-                p.get("short_uz")
-                or p.get("doctor_note_uz")
-                or p.get("doctor_reason_uz")
-                or p.get("doctor_note")
-                or "",
-            )
+            # S13 sub-scope F: analysis_result writes only short_*/full_*.
+            doctor_ru = str(p.get("short_ru", ""))
+            doctor_uz = str(p.get("short_uz", ""))
             doctor_full_ru = str(p.get("full_ru", ""))
             doctor_full_uz = str(p.get("full_uz", ""))
             if verdict == "ok":
@@ -325,13 +296,10 @@ def compute_track_b(
                 state = replace(state, verdict="treatment_needed")
 
         elif et == EventType.ACTION_CANCELLED:
+            # S13 sub-scope F: action_cancelled writes only short_*/full_*.
             rc = p.get("reason_code")
-            reason_ru = str(
-                p.get("short_ru") or p.get("reason_ru") or p.get("reason") or "",
-            )
-            reason_uz = str(
-                p.get("short_uz") or p.get("reason_uz") or p.get("reason") or "",
-            )
+            reason_ru = str(p.get("short_ru", ""))
+            reason_uz = str(p.get("short_uz", ""))
             cancel_full_ru = str(p.get("full_ru", ""))
             cancel_full_uz = str(p.get("full_uz", ""))
             if rc == ReasonCode.NO_SHOW.value and appointment_event_id is not None:

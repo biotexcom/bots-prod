@@ -71,7 +71,6 @@ from libs.flows.preconfirm import (
     build_suggestion_context,
     create_preconfirm_router,
 )
-from libs.templates.flows import flow_prompt_text_input
 from libs.flows.text_input_llm import (
     FlowStepAction,
     FlowStepCb,
@@ -80,6 +79,7 @@ from libs.flows.text_input_llm import (
 )
 from libs.i18n import _lang_var
 from libs.telegram.edit_message import edit_message
+from libs.templates.flows import flow_prompt_text_input
 from potential.errors import CallbackAlreadyReturned, CallbackQueueWriteError
 from potential.features.potential_pipeline.render.callback_confirm import (
     fire_and_forget_callback_confirm_render,
@@ -180,8 +180,6 @@ async def _prompt_with_suggestions(
     """Step-0 prompt fallback. Real prompt is built by `enter_return_flow`."""
     _ = telegram_id, entity_id, lang
     return CallbackFlowTemplates.prompt_text(suggestion=None)
-
-
 
 
 # ---- enter_return_flow: dispatched from card.py -------------------------

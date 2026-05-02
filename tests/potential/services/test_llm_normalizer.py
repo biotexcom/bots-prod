@@ -62,7 +62,7 @@ def _make_normalizer(
         api_key="sk-ant-fake", max_concurrency=max_concurrency
     )
     if parse_mock is not None:
-        n._client.messages.parse = parse_mock  # type: ignore[method-assign,assignment]
+        n._client.messages.parse = parse_mock  # type: ignore[method-assign]
     return n
 
 
@@ -407,7 +407,7 @@ class TestBoundedConcurrency:
             active -= 1
             return _make_response()
 
-        n._client.messages.parse = AsyncMock(side_effect=fake_parse)  # type: ignore[method-assign,assignment]
+        n._client.messages.parse = AsyncMock(side_effect=fake_parse)  # type: ignore[method-assign]
 
         async with asyncio.TaskGroup() as tg:
             for _ in range(20):
@@ -508,7 +508,7 @@ class TestLogging:
         assert call.kwargs["error"] == "AuthenticationError"
 
     async def test_content_failure_logs_at_info(self) -> None:
-        """S13 sub-scope D — pydantic ValidationError → `llm_call_content_error` INFO."""
+        """S13 sub-scope D: ValidationError → `llm_call_content_error` INFO log."""
         parse = AsyncMock(side_effect=_make_sdk_error(pydantic.ValidationError))
         n = _make_normalizer(parse)
         with patch("potential.services.llm_normalizer.logger") as mock_logger:

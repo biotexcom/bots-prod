@@ -66,13 +66,9 @@ class PeriodMainLineTemplates:
         """S13 §3.1: `💊❌ Коки · «{short}»` / `перестала на N-й день, DD месяц`."""
         return _t(
             ru=(
-                f"💊❌ Коки · «{short}»\n"
-                f"перестала на {days_word} день, {end_day_month}"
+                f"💊❌ Коки · «{short}»\nперестала на {days_word} день, {end_day_month}"
             ),
-            uz=(
-                f"💊❌ Koki · «{short}»\n"
-                f"{days_word}-kuni to'xtatgan, {end_day_month}"
-            ),
+            uz=(f"💊❌ Koki · «{short}»\n{days_word}-kuni to'xtatgan, {end_day_month}"),
         )
 
     @staticmethod
@@ -83,10 +79,7 @@ class PeriodMainLineTemplates:
     ) -> str:
         """S13 §3.1: `⏳❌ Ждали месячные · «{short}»` / `отменили DD месяц`."""
         return _t(
-            ru=(
-                f"⏳❌ Ждали месячные · «{short}»\n"
-                f"отменили {cancelled_day_month}"
-            ),
+            ru=(f"⏳❌ Ждали месячные · «{short}»\nотменили {cancelled_day_month}"),
             uz=(
                 f"⏳❌ Oylik kutilgan edi · «{short}»\n"
                 f"bekor qilindi {cancelled_day_month}"

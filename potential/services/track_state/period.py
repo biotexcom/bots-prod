@@ -167,11 +167,10 @@ def compute_track_a(
 
         elif et == EventType.ACTION_CANCELLED:
             rc = p.get("reason_code")
-            # Sub-scope F (Task 20) drops the legacy `reason_*` fallback chain;
-            # until then we still read both for graceful coexistence with the
-            # dual-write services.
-            reason_ru = str(p.get("short_ru") or p.get("reason_ru") or p.get("reason") or "")
-            reason_uz = str(p.get("short_uz") or p.get("reason_uz") or p.get("reason") or "")
+            # S13 sub-scope F: services write only canonical short_*/full_*; no
+            # pre-S12 events exist in production DB (user confirmed).
+            reason_ru = str(p.get("short_ru", ""))
+            reason_uz = str(p.get("short_uz", ""))
             full_ru = str(p.get("full_ru", ""))
             full_uz = str(p.get("full_uz", ""))
             if (

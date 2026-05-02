@@ -18,6 +18,7 @@ import asyncpg
 import pytest
 
 from call_bot.models.contact import Contact
+from db.migrate import run_migrations
 from libs.i18n import _lang_var
 from potential.features.potential_pipeline.render.main_card import (
     build_main_card_text,
@@ -32,7 +33,6 @@ from potential.repositories.candidate_events_repo import CandidateEventsReposito
 from potential.services.analysis_service import AnalysisService
 from potential.services.track_state.analysis import compute_track_b
 from tests.conftest import create_test_contact_pg
-from db.migrate import run_migrations
 
 pytestmark = [
     pytest.mark.xdist_group("call_bot_db"),
@@ -112,7 +112,7 @@ async def test_verdict_treatment_renders_short_quote_and_full_blockquote(
     )
     # Expandable accordion with full text.
     assert (
-        "<blockquote expandable>Антибиотики азитромицин + доксициклин 14 дней.</blockquote>"
+        "<blockquote expandable>Антибиотики азитромицин + доксициклин 14 дней.</blockquote>"  # noqa: E501
         in text
     ), f"main card missing expandable accordion; got:\n{text}"
 

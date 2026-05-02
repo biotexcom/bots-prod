@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-
 import pytest
 from pydantic import BaseModel, ValidationError
 
@@ -28,7 +27,7 @@ class TestNormalizedPair:
     def test_preserved_frozen(self) -> None:
         pair = NormalizedPair(ru="a", uz="b")
         with pytest.raises(ValidationError):
-            pair.ru = "c"  # type: ignore[misc]
+            pair.ru = "c"
 
 
 class TestNormalizedResult:
@@ -79,7 +78,7 @@ class TestNormalizedResult:
             normalized_by_llm=True,
         )
         with pytest.raises((AttributeError, TypeError, ValidationError)):
-            r.short_ru = "c"  # type: ignore[misc]
+            r.short_ru = "c"
 
     def test_reason_ru_property_removed_in_s13(self) -> None:
         """S13 sub-scope F: @deprecated reason_ru shim is gone."""

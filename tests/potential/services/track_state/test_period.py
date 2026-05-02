@@ -223,8 +223,8 @@ def test_closed_negative_stopped_coke() -> None:
             {
                 "previous_event_id": 9,
                 "reason_code": "stopped_coke",
-                "reason_ru": "pobочки, тошнота",
-                "reason_uz": "yon ta'sirlar, ko'ngil aynish",
+                "short_ru": "pobочки, тошнота",
+                "short_uz": "yon ta'sirlar, ko'ngil aynish",
                 "original_lang": "ru",
                 "normalized_by_llm": True,
             },
@@ -253,8 +253,8 @@ def test_closed_negative_period_cancelled() -> None:
             {
                 "previous_event_id": 7,
                 "reason_code": "period_cancelled",
-                "reason_ru": "ошибка цикла, месячные уже были",
-                "reason_uz": "siklda xato, oylik allaqachon kelgan",
+                "short_ru": "ошибка цикла, месячные уже были",
+                "short_uz": "siklda xato, oylik allaqachon kelgan",
                 "original_lang": "ru",
                 "normalized_by_llm": True,
             },

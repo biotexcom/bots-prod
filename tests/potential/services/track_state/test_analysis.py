@@ -162,8 +162,8 @@ def test_analysis_no_show_closes_negative() -> None:
         {
             "previous_event_id": 7,
             "reason_code": ReasonCode.NO_SHOW.value,
-            "reason_ru": "не отвечает",
-            "reason_uz": "javob bermayapti",
+            "short_ru": "не отвечает",
+            "short_uz": "javob bermayapti",
         },
         datetime(2026, 4, 18, 16, tzinfo=UTC),
     )
@@ -219,8 +219,8 @@ def test_analysis_verdict_rejected_closes_negative() -> None:
         {
             "previous_event_id": 8,
             "verdict": "rejected",
-            "doctor_note_ru": "бесплодие 2 степени",
-            "doctor_note_uz": "bepushtlik 2-darajasi",
+            "short_ru": "бесплодие 2 степени",
+            "short_uz": "bepushtlik 2-darajasi",
         },
         datetime(2026, 4, 21, 10, tzinfo=UTC),
     )
@@ -251,8 +251,8 @@ def test_analysis_verdict_treatment_transitions_to_treatment_active() -> None:
         {
             "previous_event_id": 8,
             "verdict": "treatment_needed",
-            "doctor_note_ru": "гонорея",
-            "doctor_note_uz": "gonoreya",
+            "short_ru": "гонорея",
+            "short_uz": "gonoreya",
         },
         datetime(2026, 4, 21, 10, 0, tzinfo=UTC),
     )
@@ -261,8 +261,8 @@ def test_analysis_verdict_treatment_transitions_to_treatment_active() -> None:
         EventType.ACTION_SCHEDULED,
         {
             "kind": "treatment",
-            "description_ru": "гонорея, 2 недели антибиотиков",
-            "description_uz": "gonoreya, 2 hafta antibiotik",
+            "short_ru": "гонорея, 2 недели антибиотиков",
+            "short_uz": "gonoreya, 2 hafta antibiotik",
             "end_date": "2026-05-02",
         },
         datetime(2026, 4, 21, 10, 1, tzinfo=UTC),
@@ -281,8 +281,8 @@ def test_treatment_in_time() -> None:
         EventType.ACTION_SCHEDULED,
         {
             "kind": "treatment",
-            "description_ru": "лечение",
-            "description_uz": "davolash",
+            "short_ru": "лечение",
+            "short_uz": "davolash",
             "end_date": "2026-05-02",
         },
         datetime(2026, 4, 21, 10, tzinfo=UTC),
@@ -299,8 +299,8 @@ def test_treatment_overdue() -> None:
         EventType.ACTION_SCHEDULED,
         {
             "kind": "treatment",
-            "description_ru": "лечение",
-            "description_uz": "davolash",
+            "short_ru": "лечение",
+            "short_uz": "davolash",
             "end_date": "2026-05-02",
         },
         datetime(2026, 4, 21, 10, tzinfo=UTC),
@@ -316,8 +316,8 @@ def test_treatment_prolong() -> None:
         EventType.ACTION_SCHEDULED,
         {
             "kind": "treatment",
-            "description_ru": "лечение",
-            "description_uz": "davolash",
+            "short_ru": "лечение",
+            "short_uz": "davolash",
             "end_date": "2026-05-02",
         },
         datetime(2026, 4, 21, 10, tzinfo=UTC),
@@ -328,8 +328,8 @@ def test_treatment_prolong() -> None:
         {
             "previous_event_id": 10,
             "new_end_date": "2026-05-15",
-            "added_description_ru": "ещё неделя",
-            "added_description_uz": "yana 1 hafta",
+            "short_ru": "ещё неделя",
+            "short_uz": "yana 1 hafta",
         },
         datetime(2026, 5, 1, 10, tzinfo=UTC),
     )
@@ -396,7 +396,7 @@ def test_compute_track_b_carries_full_text_from_verdict_rejected() -> None:
 
 
 def test_compute_track_b_appends_full_text_on_treatment_extended() -> None:
-    """S13: action_extended chain concatenates full_ru/full_uz with newline-plus separator."""
+    """S13: action_extended concatenates full_ru/uz via "\\n+ " separator."""
     t = _ev(
         70,
         EventType.ACTION_SCHEDULED,
@@ -437,8 +437,8 @@ def test_treatment_cancel_not_treated_closes_negative() -> None:
         EventType.ACTION_SCHEDULED,
         {
             "kind": "treatment",
-            "description_ru": "лечение",
-            "description_uz": "davolash",
+            "short_ru": "лечение",
+            "short_uz": "davolash",
             "end_date": "2026-05-02",
         },
         datetime(2026, 4, 21, 10, tzinfo=UTC),
@@ -449,8 +449,8 @@ def test_treatment_cancel_not_treated_closes_negative() -> None:
         {
             "previous_event_id": 10,
             "reason_code": ReasonCode.NOT_TREATED.value,
-            "reason_ru": "не пошла в аптеку",
-            "reason_uz": "dorixonaga bormagan",
+            "short_ru": "не пошла в аптеку",
+            "short_uz": "dorixonaga bormagan",
         },
         datetime(2026, 5, 3, 14, tzinfo=UTC),
     )
@@ -466,8 +466,8 @@ def test_retake_after_treatment() -> None:
         EventType.ACTION_SCHEDULED,
         {
             "kind": "treatment",
-            "description_ru": "лечение",
-            "description_uz": "davolash",
+            "short_ru": "лечение",
+            "short_uz": "davolash",
             "end_date": "2026-05-02",
         },
         datetime(2026, 4, 21, 10, tzinfo=UTC),
@@ -497,8 +497,8 @@ def test_new_analyses_cycle_after_closed_treatment_resets_counters() -> None:
         EventType.ACTION_SCHEDULED,
         {
             "kind": "treatment",
-            "description_ru": "первое лечение",
-            "description_uz": "birinchi davolash",
+            "short_ru": "первое лечение",
+            "short_uz": "birinchi davolash",
             "end_date": "2026-05-02",
         },
         datetime(2026, 4, 21, 10, tzinfo=UTC),
@@ -509,8 +509,8 @@ def test_new_analyses_cycle_after_closed_treatment_resets_counters() -> None:
         {
             "previous_event_id": 10,
             "new_end_date": "2026-05-15",
-            "added_description_ru": "продление 1",
-            "added_description_uz": "uzaytirish 1",
+            "short_ru": "продление 1",
+            "short_uz": "uzaytirish 1",
         },
         datetime(2026, 5, 1, 10, tzinfo=UTC),
     )
@@ -520,8 +520,8 @@ def test_new_analyses_cycle_after_closed_treatment_resets_counters() -> None:
         {
             "previous_event_id": 11,
             "new_end_date": "2026-05-20",
-            "added_description_ru": "продление 2",
-            "added_description_uz": "uzaytirish 2",
+            "short_ru": "продление 2",
+            "short_uz": "uzaytirish 2",
         },
         datetime(2026, 5, 5, 10, tzinfo=UTC),
     )
@@ -531,8 +531,8 @@ def test_new_analyses_cycle_after_closed_treatment_resets_counters() -> None:
         {
             "previous_event_id": 12,
             "reason_code": ReasonCode.NOT_TREATED.value,
-            "reason_ru": "сорвалась",
-            "reason_uz": "tushib qoldi",
+            "short_ru": "сорвалась",
+            "short_uz": "tushib qoldi",
         },
         datetime(2026, 5, 6, 10, tzinfo=UTC),
     )
@@ -574,7 +574,7 @@ def test_fold_ignores_unknown_kinds() -> None:
     other = _ev(
         7,
         EventType.ACTION_SCHEDULED,
-        {"kind": "other", "description_ru": "x", "end_date": "2026-04-30"},
+        {"kind": "other", "short_ru": "x", "end_date": "2026-04-30"},
         datetime(2026, 4, 18, 14, tzinfo=UTC),
     )
     state = compute_track_b([other], now=date(2026, 4, 22))
@@ -617,8 +617,8 @@ def test_treatment_event_id_is_set() -> None:
         {
             "previous_event_id": 8,
             "verdict": "treatment_needed",
-            "doctor_note_ru": "x",
-            "doctor_note_uz": "x",
+            "short_ru": "x",
+            "short_uz": "x",
         },
         datetime(2026, 4, 21, 10, 0, tzinfo=UTC),
     )
@@ -627,8 +627,8 @@ def test_treatment_event_id_is_set() -> None:
         EventType.ACTION_SCHEDULED,
         {
             "kind": "treatment",
-            "description_ru": "x",
-            "description_uz": "x",
+            "short_ru": "x",
+            "short_uz": "x",
             "end_date": "2026-05-02",
         },
         datetime(2026, 4, 21, 10, 1, tzinfo=UTC),
@@ -761,8 +761,8 @@ def _retake_chain(draw: st.DrawFn) -> list[CandidateEvent]:
             {
                 "previous_event_id": eid - 1,
                 "verdict": "treatment_needed",
-                "doctor_note_ru": "лечение",
-                "doctor_note_uz": "davolash",
+                "short_ru": "лечение",
+                "short_uz": "davolash",
             },
             base.replace(month=1 + cycle * 2, day=3),
         )
@@ -773,8 +773,8 @@ def _retake_chain(draw: st.DrawFn) -> list[CandidateEvent]:
             EventType.ACTION_SCHEDULED,
             {
                 "kind": "treatment",
-                "description_ru": "x",
-                "description_uz": "x",
+                "short_ru": "x",
+                "short_uz": "x",
                 "end_date": "2026-04-30",
             },
             base.replace(month=1 + cycle * 2, day=4),

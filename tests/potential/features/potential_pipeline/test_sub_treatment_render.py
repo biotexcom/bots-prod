@@ -127,7 +127,7 @@ def test_text_truncates_very_long_description_pm_s5_11(ru: None) -> None:
 
 
 def test_sub_treatment_renders_expandable_when_full_text_present(ru: None) -> None:
-    """S13 §4.1 — sub-treatment appends `<blockquote expandable>{full_*}</blockquote>`."""
+    """S13 §4.1: sub-treatment appends `<blockquote expandable>` after header."""
     state = AnalysisTrackState(
         kind=TrackStateKind.TREATMENT_ACTIVE,
         treatment_end_date=date(2026, 6, 14),
@@ -144,7 +144,12 @@ def test_sub_treatment_renders_expandable_when_full_text_present(ru: None) -> No
         state=state,
         now=date(2026, 5, 31),
     )
-    assert "<blockquote expandable>Антибиотики азитромицин + доксициклин 14 дней.</blockquote>" in text
+    expected_block = (
+        "<blockquote expandable>"
+        "Антибиотики азитромицин + доксициклин 14 дней."
+        "</blockquote>"
+    )
+    assert expected_block in text
 
 
 def test_sub_treatment_omits_expandable_when_full_text_empty(ru: None) -> None:

@@ -89,18 +89,9 @@ def compute_track_c(
             chain_ids = {ev.id}
             extension_count = 0
             end_date = date.fromisoformat(str(p["end_date"]))
-            description_ru = str(
-                p.get("short_ru")
-                or p.get("description_ru")
-                or p.get("description")
-                or "",
-            )
-            description_uz = str(
-                p.get("short_uz")
-                or p.get("description_uz")
-                or p.get("description")
-                or "",
-            )
+            # S13 sub-scope F: payload writes only canonical short_*/full_*.
+            description_ru = str(p.get("short_ru", ""))
+            description_uz = str(p.get("short_uz", ""))
             full_ru = str(p.get("full_ru", ""))
             full_uz = str(p.get("full_uz", ""))
             state = OtherTrackState(
@@ -151,12 +142,9 @@ def compute_track_c(
         elif et == EventType.ACTION_CANCELLED:
             rc = p.get("reason_code")
             if rc == ReasonCode.OTHER_CANCELLED.value and other_event_id is not None:
-                reason_ru = str(
-                    p.get("short_ru") or p.get("reason_ru") or p.get("reason") or "",
-                )
-                reason_uz = str(
-                    p.get("short_uz") or p.get("reason_uz") or p.get("reason") or "",
-                )
+                # S13 sub-scope F: action_cancelled writes only short_*/full_*.
+                reason_ru = str(p.get("short_ru", ""))
+                reason_uz = str(p.get("short_uz", ""))
                 cancel_full_ru = str(p.get("full_ru", ""))
                 cancel_full_uz = str(p.get("full_uz", ""))
                 closed_at = ev.created_at.date()

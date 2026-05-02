@@ -11,7 +11,8 @@ from __future__ import annotations
 import html as _html
 
 import pytest
-from hypothesis import given, settings, strategies as st
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 from libs.i18n import _lang_var
 from potential.features.potential_pipeline.render.full_text_block import (
@@ -66,13 +67,15 @@ def test_preserves_newlines_inside_blockquote() -> None:
 
 @given(
     text=st.text(
-        alphabet=st.characters(blacklist_categories=("Cs",)),
+        alphabet=st.characters(blacklist_categories=["Cs"]),
         min_size=0,
         max_size=500,
     ),
 )
 @settings(max_examples=100, deadline=None)
-def test_hypothesis_format_full_text_block_never_crashes_and_round_trips(text: str) -> None:
+def test_hypothesis_format_full_text_block_never_crashes_and_round_trips(
+    text: str,
+) -> None:
     """Property: any input round-trips back through html.unescape.
 
     Per test-quality skill — property-based test catches HTML-escape edge

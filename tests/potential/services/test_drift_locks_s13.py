@@ -14,7 +14,6 @@ from pathlib import Path
 
 import pytest
 
-
 # Match payload dict-key strings + service kwarg parameter names. We anchor on
 # quote characters or `=` to avoid matching identifier substrings inside
 # variables / comments.
@@ -42,9 +41,7 @@ def test_no_legacy_payload_keys_in_services(path: str) -> None:
     """DL-S13-1: services write only canonical short_*/full_* keys."""
     text = Path(path).read_text()
     matches = [m.group("key") for m in _LEGACY_KEY_RX.finditer(text)]
-    assert matches == [], (
-        f"{path} still contains legacy payload key strings: {matches}"
-    )
+    assert matches == [], f"{path} still contains legacy payload key strings: {matches}"
 
 
 _HANDLER_FILES = [

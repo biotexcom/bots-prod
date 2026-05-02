@@ -42,31 +42,19 @@ class FinalState:
 
 
 def compute_finality(events: list[CandidateEvent]) -> FinalState | None:
-    """Return the most recent finalization event, or None if still active."""
+    """Return the most recent finalization event, or None if still active.
+
+    S13 sub-scope F: services write only canonical short_*/full_* keys.
+    """
     for ev in reversed(events):
         status = _FINALIZATION_MAP.get(ev.event_type)
         if status is None:
             continue
-        # Bilingual reason: prefer typed _ru/_uz fields written by services
-        # since S5; legacy events (pre-S5) used a single `reason` field.
-        legacy_reason = ev.payload.get("reason")
-        # S13: prefer canonical `short_*` (S12+) over legacy `reason_*` for the
-        # banner short text; `full_*` powers the expandable accordion.
-        short_ru = (
-            ev.payload.get("short_ru")
-            or ev.payload.get("reason_ru")
-            or legacy_reason
-        )
-        short_uz = (
-            ev.payload.get("short_uz")
-            or ev.payload.get("reason_uz")
-            or legacy_reason
-        )
         return FinalState(
             status=status,
             at=ev.created_at.date(),
-            reason_ru=short_ru,
-            reason_uz=short_uz,
+            reason_ru=ev.payload.get("short_ru") or "",
+            reason_uz=ev.payload.get("short_uz") or "",
             full_ru=str(ev.payload.get("full_ru", "")),
             full_uz=str(ev.payload.get("full_uz", "")),
         )

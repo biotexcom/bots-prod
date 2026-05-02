@@ -63,7 +63,6 @@ from libs.flows.preconfirm import (
     build_suggestion_context,
     create_preconfirm_router,
 )
-from libs.templates.flows import flow_prompt_text_input
 from libs.flows.text_input_llm import (
     FlowStepAction,
     FlowStepCb,
@@ -72,6 +71,7 @@ from libs.flows.text_input_llm import (
 )
 from libs.i18n import _lang_var
 from libs.telegram.edit_message import edit_message
+from libs.templates.flows import flow_prompt_text_input
 from potential.errors import ArchiveWriteError
 from potential.features.potential_pipeline.handlers.archive.auto_criteria import (
     build_archive_suggestions,
@@ -152,8 +152,6 @@ async def _prompt_with_suggestions(
 ) -> str:
     _ = telegram_id, entity_id, lang
     return ArchiveFlowTemplates.prompt_with_suggestions()
-
-
 
 
 # ---- enter_archive_flow: dispatched from card.py ------------------------

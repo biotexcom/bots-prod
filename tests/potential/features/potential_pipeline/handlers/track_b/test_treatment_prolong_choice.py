@@ -43,5 +43,5 @@ def test_router_has_handlers() -> None:
 def test_choice_literal_values_match_inventory() -> None:
     """Sanity: all three TreatmentProlongChoice values pack/unpack."""
     for choice in ("date_only", "clarify", "back"):
-        cb = TreatmentProlongChoice(choice=choice, contact_id=1)  # type: ignore[arg-type]
+        cb = TreatmentProlongChoice(choice=choice, contact_id=1)
         TreatmentProlongChoice.unpack(cb.pack())

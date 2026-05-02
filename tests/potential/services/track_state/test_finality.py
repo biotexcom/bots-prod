@@ -73,7 +73,7 @@ def test_reason_extracted_when_present() -> None:
         _ev(
             EventType.CONTACT_ARCHIVED,
             datetime(2026, 4, 10),
-            payload={"reason_ru": "не ответила", "reason_uz": "javob bermadi"},
+            payload={"short_ru": "не ответила", "short_uz": "javob bermadi"},
         ),
     ]
     final = compute_finality(events)
