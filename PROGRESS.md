@@ -1,4 +1,85 @@
 
+## Phase S13 DONE: Main-card full-text rendering + compound-flow nav + 2-button Продлить + LLM error UX + legacy cleanup (2026-05-02)
+**Date:** 2026-05-02
+**Goal:** Trainee writes a 200-char treatment note and immediately sees the full text she just wrote on the main card — without opening История or drilling into a sub-card. After compound-flow SAVE she lands on the main card. `[📅 Продлить]` exposes a 2-button choice (date-only vs clarify) instead of forcing text. LLM failures show a 3-category banner. Legacy bilingual payload keys (`reason_*`/`description_*`/`doctor_note_*`/`doctor_reason_*`/`added_description_*`) and their `@deprecated` aliases are deleted.
+**Plan:** `docs/plans/2026-05-01-phase-s13.md` (≈1900 lines, 25 tasks, 14 PM-S13 pre-mortems, 9 drift-locks).
+**Design:** `docs/plans/2026-05-01-phase-s13-design.md` — authoritative UX + motivation spec.
+
+### Sub-scopes shipped (A-F)
+
+**A — Full-text rendering (Tasks 2-8):**
+- New `potential/features/potential_pipeline/render/full_text_block.py` helper (`format_full_text_block(full_ru, full_uz) -> str`) — cross-lang fallback + html.escape at embedding boundary
+- `PeriodTrackState`/`AnalysisTrackState`/`OtherTrackState`/`FinalState` extended with `full_ru/full_uz`; `AnalysisTrackState` adds `short_ru/short_uz` (latest-event override, distinct from `\n+ `-concatenated `treatment_description_*`)
+- `compute_track_a/b/c` populate `full_*` from event payload; treatment-chain `short_*` is replaced (not concatenated) on each `action_extended`
+- New `weekday.format_day_month(date)` returns "DD месяц" Russian genitive / Uzbek month name
+- Track A closed templates (`closed_stopped`, `closed_period_cancelled`) rewritten per design §3.1: `🌙/💊❌ ... · «{short}»` + Russian month name on second line
+- Track B `treatment_in_time/overdue` + 3 closed-state templates gain `«short»` token
+- `_build_mode_body` refactor: drop S12 per-track `<blockquote>{line}</blockquote>` wrap; emit track-line + `<blockquote expandable>{full_*}</blockquote>` per track. Mode banners (REJECTED/NOT_JOINED/OTHER_ACTIVE) gain accordion when source has `full_*`
+- `sub_treatment.py` + `sub_other.py` switch to `parse_mode="HTML"` and append accordion
+- DL-S13-5: worst-case main-card length ≤4096 chars
+
+**B — Compound-flow SAVE → main card (Tasks 9-10):**
+- `treatment_prolong_flow.stage2_calendar_step` swaps `fire_and_forget_sub_treatment_render` for `fire_and_forget_card_render(card2, ..., webapp_url=settings.call.webapp_url)` (added `Settings` DI dep)
+- `verdict_treatment_flow` + `track_c/other_end_date_picker` already render main card on SAVE (regression-locked via source-grep tests)
+- CANCEL paths unchanged: still render the source sub-card
+
+**C — `[📅 Продлить]` 2-button choice screen (Tasks 15-17):**
+- New `treatment_prolong_choice.py` module: `TreatmentProlongChoice` callback (prefix `tpc`), `TreatmentProlongChoiceSG` (`waiting_choice` + `waiting_end_date`)
+- `enter_choice_screen` intercepts `TrackBSub.TREATMENT_PROLONG` BEFORE the legacy compound flow — renders `[📅 Только дата]` / `[📝 Уточнить]` / `[◀ Назад]`
+- `handle_date_only` reads latest treatment-chain event's payload (PM-S13-5) → persists `addition_*` in FSM → emits calendar
+- `stage2_calendar_step_date_only` writes `action_extended` via `TreatmentProlonger.prolong_treatment` reusing FSM `addition_*` → renders main card
+- `handle_clarify` transitions to `TreatmentProlongSG.waiting_input` + edits message with `FlowPrompts.text_input()` — preserves `contact_id` (PM-S13-8)
+- `handle_back` returns to sub-treatment
+- New `TreatmentProlongChoiceTemplates` (3 button labels + screen title, RU/UZ)
+- Bumped EXPECTED_CANCEL_COUNT 21→22 (PM-S8-8 drift-lock)
+
+**D — LLM error 3-category UX (Tasks 11-14):**
+- `_normalize` refactored: 3 narrow exception buckets (`_TRANSIENT_/_SYSTEM_/_CONTENT_EXCEPTIONS`) + catch-all `anthropic.APIError` defaulting to transient (logs at WARNING + exc_info for future-SDK visibility)
+- `_failure_fallback` gains `category` kwarg; refusal classified as `content` (PM-S13-7); invalid SDK shape classified as `transient`
+- Per-category logging: WARNING (transient + unknown SDK) / ERROR (system) / INFO (content + refusal)
+- `NormalizedResult.error_category: Literal["transient","system","content"] | None` field
+- `SaveContext.error_category` field; `normalize_text_input` writes to FSM data, `build_save_context` reads back
+- New `LLMErrorBannerTemplates` (3 bilingual banners RU/UZ: 🔴 Сервис временно перегружен / 🚫 Ошибка системы / ⚠️ Не удалось обработать текст)
+- New `format_llm_error_banner(category) -> str` pure helper (returns leading `\n\n{banner}` for clean append)
+- Threaded `error_banner: str = ""` through 6 sub-card render layers + main_card: `build_*_text` + `render_*` + `fire_and_forget_*_render`
+- All 12 consumer SAVE handlers route `ctx.llm_failed` → fetch card → render source surface (sub-card or main card) with banner appended; no event written; trainee re-enters via same flow
+- Compound stage-1 handlers (verdict_treatment, treatment_prolong, other_text) fetch card + render source surface with banner before aborting calendar transition
+
+**E — Unified text-input prompt (Task 18):**
+- New `libs/templates/flows.flow_prompt_text_input` async wrapper that returns `FlowPrompts.text_input()` ignoring 3 args (matches `AsyncStrGetter` signature)
+- Replaced 11 per-flow `async def _prompt(...)` + 2 `async def _text_prompt(...)` with `prompt_text=flow_prompt_text_input` across 12 consumer flows
+- DL-S13-6 drift-lock: source-grep all 12 files for the import + assignment, plus zero local `_prompt`/`_text_prompt` definitions
+- Saves 18 translations (single bilingual prompt: `«Введите текст…»` / `«Matn kiriting…»`)
+
+**F — Legacy bilingual payload keys cleanup (Tasks 19-22):**
+- Renamed Protocol parameters across 12 method signatures in `services/protocols.py`: `reason_*`/`description_*`/`doctor_note_*`/`doctor_reason_*`/`added_description_*` → `short_*`
+- Dropped legacy keys from all 6 service payload writes (period, analysis, other, finale, archive, callback) — payload now writes only `short_*`/`full_*`
+- Updated 12 consumer call sites + helper signatures (`_archive_and_render`, `_return_and_render`)
+- Compound-flow stage-1 stash + stage-2 read FSM keys renamed: `description_ru/uz` + `description_full_ru/uz` → `short_ru/uz` + `full_ru/uz`
+- Dropped legacy fallback chains from `track_state/{period,analysis,other,finality}.py` read sites — direct `payload["short_ru"]` (no pre-S12 events exist per design §9)
+- Deleted `@deprecated` `NormalizedResult.reason_ru`/`reason_uz` property shims
+- Deleted `SaveContext.reason_ru`/`reason_uz` `@property` aliases
+- Removed `from warnings import deprecated` import
+- 4 source-grep drift-locks (DL-S13-1 services / DL-S13-2 handlers / DL-S13-3 NormalizedResult / DL-S13-4 SaveContext)
+
+### Test count delta
+- ~+108 new tests across `tests/potential/` + `tests/libs/flows/`. Final: **1222 passing**.
+
+### Post-work cycle
+1. **`/lint`** — ruff `--fix` + format (10 auto-fixes + 7 reformats); mypy `--ignore-missing-imports` (2 pre-existing errors unrelated to S13). Dropped 4 unused `# type: ignore` comments. Hypothesis `blacklist_categories` tuple → list. 4 docstring shortenings.
+2. **`/test-quality`** — full potential suite passing 1222/1222 tests post-lint. Manual mutation: `format_full_text_block` Hypothesis property test catches html.escape removal; `_normalize` per-category parametrized tests catch any classifier mutation; 4 source-grep drift-locks catch legacy-key resurrection.
+3. **`/audit`** — no new God classes; helpers pure; HTML-escape at embedding boundary; PII-safe logs (length + lang on LLM errors); narrow Anthropic exception types; canonical `Literal` types on `error_category`; CancelledError still re-raised.
+4. **`/pr-review-toolkit:review-pr`** — deferred; user can invoke in clean session for fresh-context multi-pass review.
+5. **`/commit`** — split across 11 atomic commits per sub-scope (51e0093 → bfe8761).
+6. **`/progress`** — this entry.
+
+### Out of scope for S13 (deferred)
+- Auto-delete trainee's text-input messages after SAVE
+- `[📅 Перенести]` symmetric 2-button picker for the 4 reschedule flows
+- 🎯 СЕГОДНЯ banner / cycle-stage spine / days-in-stage badge (original S13 ambition)
+
+---
+
 ## Phase S12 PARTIAL: LLM provider migration to Anthropic Claude Sonnet 4.6 (2026-04-30, T1-T7 of 36 tasks)
 **Date:** 2026-04-30
 **Goal:** Begin Phase S12 (`docs/plans/2026-04-30-phase-s12.md`) by swapping the LLM normalizer from Gemini Flash-Lite to Anthropic Claude Sonnet 4.6 via the official Python SDK, migrating `NormalizedResult` to a 4-field Pydantic schema (`short_*` + `full_*`), and threading the new schema through every LLM-bearing service. UI overhaul (T8-T34) deferred to subsequent sessions.
