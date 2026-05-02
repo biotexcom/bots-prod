@@ -115,3 +115,38 @@ def test_filter_construction_matches_entry_action() -> None:
     # Verify the magic-filter object is well-formed and stringifies sensibly
     # (we can't compare F objects directly, but we can confirm it doesn't raise).
     assert expected_filter is not None
+
+
+def test_finale_write_error_renders_main_card_with_banner() -> None:
+    """/pr-review C3: FinaleWriteError previously logged + returned silently —
+    trainee was left staring at the prompt with no feedback. The Message
+    handler must re-render the main card with `popup_save_failed_retry` as
+    the inline banner so the trainee can retry.
+    """
+    from pathlib import Path
+
+    src = Path(
+        "potential/features/potential_pipeline/handlers/finale/not_joined_flow.py",
+    ).read_text()
+    # Locate on_input_save body
+    start = src.index("async def on_input_save(")
+    end = src.index("@parent.callback_query", start)
+    body = src[start:end]
+    # The FinaleWriteError branch must NOT be a silent return — render_main_card
+    # must follow with an error_banner referencing popup_save_failed_retry.
+    fwe_start = body.index("except FinaleWriteError")
+    # The next "card_failed = await card_fetcher.fetch_card" must appear
+    # before the next bare `return` inside this except block.
+    fwe_block_end_anchor = body.index(
+        "card = await card_fetcher.fetch_card(", fwe_start
+    )
+    fwe_block = body[fwe_start:fwe_block_end_anchor]
+    assert "render_main_card" in fwe_block, (
+        "C3: FinaleWriteError branch must render the main card"
+    )
+    assert "popup_save_failed_retry" in fwe_block, (
+        "C3: FinaleWriteError branch must include popup_save_failed_retry banner"
+    )
+    assert "error_banner=" in fwe_block, (
+        "C3: FinaleWriteError branch must pass error_banner to render_main_card"
+    )

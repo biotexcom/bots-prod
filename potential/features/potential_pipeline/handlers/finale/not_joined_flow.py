@@ -119,6 +119,22 @@ def create_finale_not_joined_router() -> Router:
                 telegram_id=ctx.telegram_id,
                 error=type(e).__name__,
             )
+            # /pr-review C3: a Message handler cannot show a popup, so route
+            # the trainee back to the main card with an inline retry banner.
+            # Without this branch the trainee was left staring at the prompt
+            # with no feedback — silent infra failure.
+            card_failed = await card_fetcher.fetch_card(
+                contact_id=ctx.entity_id,
+                telegram_id=ctx.telegram_id,
+            )
+            await render_main_card(
+                bot,
+                ctx.telegram_id,
+                card_failed,
+                msg_id=ctx.entry_msg_id,
+                webapp_url=settings.call.webapp_url or "",
+                error_banner=f"\n\n{MainCardTemplates.popup_save_failed_retry()}",
+            )
             return
         card = await card_fetcher.fetch_card(
             contact_id=ctx.entity_id,
