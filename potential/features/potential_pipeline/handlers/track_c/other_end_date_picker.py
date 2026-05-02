@@ -74,19 +74,19 @@ async def handle_stage2_calendar_step(
     data = await state.get_data()
     contact_id_raw = data.get("contact_id")
     entry_msg_id_raw = data.get("entry_msg_id")
-    description_ru = data.get("description_ru")
-    description_uz = data.get("description_uz")
-    description_lang = data.get("description_lang")
-    description_normalized_raw = data.get("description_normalized")
+    short_ru_raw = data.get("short_ru")
+    short_uz_raw = data.get("short_uz")
+    source_lang = data.get("description_lang")
+    normalized_raw = data.get("description_normalized")
 
     # FSM payload validation (redis C2): if any required key missing ->
     # session-expired toast.
     if (
         contact_id_raw is None
         or entry_msg_id_raw is None
-        or description_ru is None
-        or description_uz is None
-        or description_lang is None
+        or short_ru_raw is None
+        or short_uz_raw is None
+        or source_lang is None
     ):
         callback_answer.text = MainCardTemplates.popup_session_expired()
         logger.info(
@@ -125,18 +125,18 @@ async def handle_stage2_calendar_step(
 
     # PM-S3-4: clear FSM BEFORE business logic (idempotent retries).
     await state.clear()
-    description_full_ru = str(data.get("description_full_ru", str(description_ru)))
-    description_full_uz = str(data.get("description_full_uz", str(description_uz)))
+    full_ru = str(data.get("full_ru", str(short_ru_raw)))
+    full_uz = str(data.get("full_uz", str(short_uz_raw)))
     await saver.save_waiting_other(
         contact_id=contact_id,
         telegram_id=telegram_id,
-        description_ru=str(description_ru),
-        description_uz=str(description_uz),
-        original_lang="uz" if str(description_lang) == "uz" else "ru",
-        normalized_by_llm=bool(description_normalized_raw),
+        short_ru=str(short_ru_raw),
+        short_uz=str(short_uz_raw),
+        original_lang="uz" if str(source_lang) == "uz" else "ru",
+        normalized_by_llm=bool(normalized_raw),
         end_date=chosen.date(),
-        full_ru=description_full_ru,
-        full_uz=description_full_uz,
+        full_ru=full_ru,
+        full_uz=full_uz,
     )
     logger.info(
         "other_flow_stage2_committed",

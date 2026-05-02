@@ -28,8 +28,8 @@ async def test_save_waiting_other(service: OtherService, writer: AsyncMock) -> N
     eid = await service.save_waiting_other(
         contact_id=42,
         telegram_id=99,
-        description_ru="отвезти к врачу",
-        description_uz="shifokorga olib bormoq",
+        short_ru="отвезти к врачу",
+        short_uz="shifokorga olib bormoq",
         original_lang="ru",
         normalized_by_llm=True,
         end_date=date(2026, 5, 1),
@@ -41,8 +41,6 @@ async def test_save_waiting_other(service: OtherService, writer: AsyncMock) -> N
     assert kwargs["event_type"] == EventType.ACTION_SCHEDULED
     assert kwargs["payload"] == {
         "kind": "other",
-        "description_ru": "отвезти к врачу",
-        "description_uz": "shifokorga olib bormoq",
         "short_ru": "отвезти к врачу",
         "short_uz": "shifokorga olib bormoq",
         "full_ru": "отвезти к врачу",
@@ -62,8 +60,8 @@ async def test_save_waiting_other_lang_uz(
     await service.save_waiting_other(
         contact_id=10,
         telegram_id=20,
-        description_ru="ремонт",
-        description_uz="ta'mirlash",
+        short_ru="ремонт",
+        short_uz="ta'mirlash",
         original_lang="uz",
         normalized_by_llm=False,
         end_date=date(2026, 6, 30),
@@ -113,8 +111,8 @@ async def test_cancel_other(service: OtherService, writer: AsyncMock) -> None:
         contact_id=42,
         telegram_id=99,
         previous_event_id=7,
-        reason_ru="передумала",
-        reason_uz="fikrim o'zgardi",
+        short_ru="передумала",
+        short_uz="fikrim o'zgardi",
         original_lang="ru",
         normalized_by_llm=True,
     )
@@ -124,8 +122,6 @@ async def test_cancel_other(service: OtherService, writer: AsyncMock) -> None:
     assert kwargs["payload"] == {
         "previous_event_id": 7,
         "reason_code": ReasonCode.OTHER_CANCELLED.value,
-        "reason_ru": "передумала",
-        "reason_uz": "fikrim o'zgardi",
         "short_ru": "передумала",
         "short_uz": "fikrim o'zgardi",
         "full_ru": "передумала",
@@ -145,14 +141,14 @@ async def test_cancel_other_preserves_uz_source(
         contact_id=10,
         telegram_id=20,
         previous_event_id=99,
-        reason_ru="заболела",
-        reason_uz="kasal bo'ldi",
+        short_ru="заболела",
+        short_uz="kasal bo'ldi",
         original_lang="uz",
         normalized_by_llm=False,
     )
     payload = writer.append.await_args.kwargs["payload"]
-    assert payload["reason_ru"] == "заболела"
-    assert payload["reason_uz"] == "kasal bo'ldi"
+    assert payload["short_ru"] == "заболела"
+    assert payload["short_uz"] == "kasal bo'ldi"
     assert payload["original_lang"] == "uz"
     assert payload["normalized_by_llm"] is False
 
@@ -167,8 +163,8 @@ async def test_returned_event_id_matches_writer_value(
     saved_id = await service.save_waiting_other(
         contact_id=1,
         telegram_id=1,
-        description_ru="x",
-        description_uz="x",
+        short_ru="x",
+        short_uz="x",
         original_lang="ru",
         normalized_by_llm=False,
         end_date=date(2026, 5, 1),
@@ -188,8 +184,8 @@ async def test_returned_event_id_matches_writer_value(
         contact_id=1,
         telegram_id=1,
         previous_event_id=101,
-        reason_ru="x",
-        reason_uz="x",
+        short_ru="x",
+        short_uz="x",
         original_lang="ru",
         normalized_by_llm=False,
     )

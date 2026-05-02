@@ -126,8 +126,8 @@ async def test_cancel_waiting_period(
         contact_id=42,
         telegram_id=99,
         previous_event_id=7,
-        reason_ru="ошибка",
-        reason_uz="xato",
+        short_ru="ошибка",
+        short_uz="xato",
         original_lang="ru",
         normalized_by_llm=True,
     )
@@ -136,8 +136,6 @@ async def test_cancel_waiting_period(
     assert kw["payload"] == {
         "previous_event_id": 7,
         "reason_code": ReasonCode.PERIOD_CANCELLED.value,
-        "reason_ru": "ошибка",
-        "reason_uz": "xato",
         "short_ru": "ошибка",
         "short_uz": "xato",
         "full_ru": "ошибка",
@@ -174,8 +172,8 @@ async def test_stop_coke(
         contact_id=42,
         telegram_id=99,
         previous_event_id=9,
-        reason_ru="побочки",
-        reason_uz="yon ta'sirlar",
+        short_ru="побочки",
+        short_uz="yon ta'sirlar",
         original_lang="ru",
         normalized_by_llm=True,
     )
@@ -185,8 +183,6 @@ async def test_stop_coke(
     assert kw["payload"] == {
         "previous_event_id": 9,
         "reason_code": ReasonCode.STOPPED_COKE.value,
-        "reason_ru": "побочки",
-        "reason_uz": "yon ta'sirlar",
         "short_ru": "побочки",
         "short_uz": "yon ta'sirlar",
         "full_ru": "побочки",

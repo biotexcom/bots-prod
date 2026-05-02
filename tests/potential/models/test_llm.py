@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import warnings
 
 import pytest
 from pydantic import BaseModel, ValidationError
@@ -82,30 +81,10 @@ class TestNormalizedResult:
         with pytest.raises((AttributeError, TypeError, ValidationError)):
             r.short_ru = "c"  # type: ignore[misc]
 
-    def test_reason_ru_property_emits_deprecation_warning(self) -> None:
-        r = NormalizedResult(
-            short_ru="a",
-            short_uz="b",
-            full_ru="aa",
-            full_uz="bb",
-            original_lang="ru",
-            normalized_by_llm=True,
-        )
-        with warnings.catch_warnings(record=True) as captured:
-            warnings.simplefilter("always")
-            value = r.reason_ru
-        assert value == "a"
-        assert any(issubclass(w.category, DeprecationWarning) for w in captured)
+    def test_reason_ru_property_removed_in_s13(self) -> None:
+        """S13 sub-scope F: @deprecated reason_ru shim is gone."""
+        assert not hasattr(NormalizedResult, "reason_ru")
 
-    def test_reason_uz_property_returns_short_uz(self) -> None:
-        r = NormalizedResult(
-            short_ru="a",
-            short_uz="b",
-            full_ru="aa",
-            full_uz="bb",
-            original_lang="ru",
-            normalized_by_llm=True,
-        )
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            assert r.reason_uz == "b"
+    def test_reason_uz_property_removed_in_s13(self) -> None:
+        """S13 sub-scope F: @deprecated reason_uz shim is gone."""
+        assert not hasattr(NormalizedResult, "reason_uz")

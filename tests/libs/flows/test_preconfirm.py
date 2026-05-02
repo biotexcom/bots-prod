@@ -172,8 +172,8 @@ async def test_build_suggestion_context_returns_ctx_and_suggestion(
     assert result is not None
     ctx, suggestion = result
     assert ctx.entity_id == 7
-    assert ctx.reason_ru == "ru c"
-    assert ctx.reason_uz == "uz c"
+    assert ctx.short_ru == "ru c"
+    assert ctx.short_uz == "uz c"
     assert suggestion.code == "c"
 
 

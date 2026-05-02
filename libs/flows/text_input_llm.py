@@ -82,6 +82,9 @@ class SaveContext:
     "transient"/"system"/"content" on LLM failure (mirrors NormalizedResult).
     Consumers route to a banner based on this; the trainee re-enters via the
     same flow once LLM is back.
+
+    Phase S13 sub-scope F: dropped `reason_ru`/`reason_uz` property aliases —
+    consumers migrated to canonical `short_*`/`full_*`.
     """
 
     telegram_id: int
@@ -96,14 +99,6 @@ class SaveContext:
     normalized_by_llm: bool
     llm_failed: bool
     error_category: Literal["transient", "system", "content"] | None = None
-
-    @property
-    def reason_ru(self) -> str:
-        return self.short_ru
-
-    @property
-    def reason_uz(self) -> str:
-        return self.short_uz
 
 
 AsyncStrGetter = Callable[[int, int, str], Awaitable[str]]

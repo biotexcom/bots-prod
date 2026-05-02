@@ -59,8 +59,8 @@ class TestArchiveCommit:
             contact_id=contact.id,
             telegram_id=8888,
             reason_code="auto_criteria",
-            reason_ru="Возраст 17",
-            reason_uz="Yosh 17",
+            short_ru="Возраст 17",
+            short_uz="Yosh 17",
             criteria_matched=["age_out_of_range"],
             original_lang="ru",
             normalized_by_llm=False,
@@ -79,8 +79,8 @@ class TestArchiveCommit:
         assert event_row["created_by"] == 8888
         payload = event_row["payload"]
         assert payload["reason_code"] == "auto_criteria"
-        assert payload["reason_ru"] == "Возраст 17"
-        assert payload["reason_uz"] == "Yosh 17"
+        assert payload["short_ru"] == "Возраст 17"
+        assert payload["short_uz"] == "Yosh 17"
         assert payload["criteria_matched"] == ["age_out_of_range"]
         assert payload["original_lang"] == "ru"
         assert payload["normalized_by_llm"] is False
@@ -128,8 +128,8 @@ class TestArchiveCommit:
             contact_id=contact.id,
             telegram_id=42,
             reason_code="manager_custom",
-            reason_ru="по своим причинам",
-            reason_uz="o'z sabablari bilan",
+            short_ru="по своим причинам",
+            short_uz="o'z sabablari bilan",
             criteria_matched=[],
             original_lang="ru",
             normalized_by_llm=True,
@@ -154,8 +154,8 @@ class TestArchiveCommit:
             contact_id=contact.id,
             telegram_id=42,
             reason_code="manager_custom",
-            reason_ru="x",
-            reason_uz="y",
+            short_ru="x",
+            short_uz="y",
             criteria_matched=[],
             original_lang="ru",
             normalized_by_llm=False,
@@ -169,8 +169,8 @@ class TestArchiveCommit:
                 contact_id=contact.id,
                 telegram_id=42,
                 reason_code="manager_custom",
-                reason_ru="x",
-                reason_uz="y",
+                short_ru="x",
+                short_uz="y",
                 criteria_matched=[],
                 original_lang="ru",
                 normalized_by_llm=False,

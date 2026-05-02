@@ -102,8 +102,8 @@ async def test_stage2_save_writes_event_with_correct_args(
     state = await _fsm_with_data(
         contact_id=42,
         entry_msg_id=555,
-        description_ru="Кредит",
-        description_uz="Kredit",
+        short_ru="Кредит",
+        short_uz="Kredit",
         description_lang="ru",
         description_normalized=True,
     )
@@ -126,8 +126,8 @@ async def test_stage2_save_writes_event_with_correct_args(
     saver.save_waiting_other.assert_awaited_once_with(
         contact_id=42,
         telegram_id=99,
-        description_ru="Кредит",
-        description_uz="Kredit",
+        short_ru="Кредит",
+        short_uz="Kredit",
         original_lang="ru",
         normalized_by_llm=True,
         end_date=date(2026, 5, 15),
@@ -146,8 +146,8 @@ async def test_stage2_navigation_click_does_nothing(
     state = await _fsm_with_data(
         contact_id=42,
         entry_msg_id=555,
-        description_ru="X",
-        description_uz="X",
+        short_ru="X",
+        short_uz="X",
         description_lang="ru",
         description_normalized=False,
     )
@@ -187,8 +187,8 @@ async def test_stage2_stale_card_guard_pops_and_does_not_save(
     state = await _fsm_with_data(
         contact_id=42,
         entry_msg_id=555,
-        description_ru="X",
-        description_uz="X",
+        short_ru="X",
+        short_uz="X",
         description_lang="ru",
         description_normalized=False,
     )

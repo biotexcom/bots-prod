@@ -80,8 +80,8 @@ class ReturnToQueueService:
         contact_id: int,
         telegram_id: int,
         reason_code: str,
-        reason_ru: str,
-        reason_uz: str,
+        short_ru: str,
+        short_uz: str,
         original_lang: str,
         normalized_by_llm: bool,
         previous_event_id: int | None,
@@ -95,12 +95,10 @@ class ReturnToQueueService:
 
         payload: dict[str, Any] = {
             "reason_code": reason_code,
-            "reason_ru": reason_ru,
-            "reason_uz": reason_uz,
-            "short_ru": reason_ru,
-            "short_uz": reason_uz,
-            "full_ru": full_ru or reason_ru,
-            "full_uz": full_uz or reason_uz,
+            "short_ru": short_ru,
+            "short_uz": short_uz,
+            "full_ru": full_ru or short_ru,
+            "full_uz": full_uz or short_uz,
             "original_lang": original_lang,
             "normalized_by_llm": normalized_by_llm,
         }

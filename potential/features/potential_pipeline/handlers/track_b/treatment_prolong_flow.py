@@ -202,8 +202,8 @@ def create_treatment_prolong_flow_router() -> Router:
             contact_id=entity_id,
             telegram_id=telegram_id,
             previous_event_id=prev,
-            added_description_ru=addition_ru,
-            added_description_uz=addition_uz,
+            short_ru=addition_ru,
+            short_uz=addition_uz,
             original_lang=addition_lang,  # type: ignore[arg-type]
             normalized_by_llm=addition_normalized,
             new_end_date=chosen.date(),

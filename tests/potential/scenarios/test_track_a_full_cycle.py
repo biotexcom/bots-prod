@@ -100,8 +100,8 @@ async def test_cancel_waiting_persists_bilingual_reason(
         contact_id=contact.id,
         telegram_id=99,
         previous_event_id=waiting_id,
-        reason_ru="ошибка цикла",
-        reason_uz="siklda xato",
+        short_ru="ошибка цикла",
+        short_uz="siklda xato",
         original_lang="ru",
         normalized_by_llm=True,
     )
@@ -139,8 +139,8 @@ async def test_stop_coke_persists_days_and_reason(
         contact_id=contact.id,
         telegram_id=99,
         previous_event_id=coke_id,
-        reason_ru="побочки, тошнота",
-        reason_uz="yon ta'sirlar",
+        short_ru="побочки, тошнота",
+        short_uz="yon ta'sirlar",
         original_lang="ru",
         normalized_by_llm=True,
     )

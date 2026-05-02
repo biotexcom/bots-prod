@@ -106,10 +106,10 @@ def create_verdict_treatment_flow_router() -> Router:
             )
             return
         await state.update_data(
-            description_ru=ctx.short_ru,
-            description_uz=ctx.short_uz,
-            description_full_ru=ctx.full_ru,
-            description_full_uz=ctx.full_uz,
+            short_ru=ctx.short_ru,
+            short_uz=ctx.short_uz,
+            full_ru=ctx.full_ru,
+            full_uz=ctx.full_uz,
             description_lang=ctx.original_lang,
             description_normalized=ctx.normalized_by_llm,
         )
@@ -191,10 +191,10 @@ def create_verdict_treatment_flow_router() -> Router:
         data = await state.get_data()
         entity_id = int(data.get("contact_id", 0))
         entry_msg_id = int(data.get("entry_msg_id", 0))
-        description_ru = str(data.get("description_ru", ""))
-        description_uz = str(data.get("description_uz", ""))
-        description_full_ru = str(data.get("description_full_ru", description_ru))
-        description_full_uz = str(data.get("description_full_uz", description_uz))
+        short_ru = str(data.get("short_ru", ""))
+        short_uz = str(data.get("short_uz", ""))
+        full_ru = str(data.get("full_ru", short_ru))
+        full_uz = str(data.get("full_uz", short_uz))
         description_lang_raw = str(data.get("description_lang", "ru"))
         description_lang: Literal["ru", "uz"] = (
             "uz" if description_lang_raw == "uz" else "ru"
@@ -219,13 +219,13 @@ def create_verdict_treatment_flow_router() -> Router:
             contact_id=entity_id,
             telegram_id=telegram_id,
             previous_analysis_event_id=prev,
-            doctor_note_ru=description_ru,
-            doctor_note_uz=description_uz,
+            short_ru=short_ru,
+            short_uz=short_uz,
             original_lang=description_lang,
             normalized_by_llm=description_normalized,
             treatment_end_date=chosen.date(),
-            full_ru=description_full_ru,
-            full_uz=description_full_uz,
+            full_ru=full_ru,
+            full_uz=full_uz,
         )
         card2 = await card_fetcher.fetch_card(
             contact_id=entity_id,

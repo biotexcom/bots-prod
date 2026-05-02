@@ -5,15 +5,13 @@ Phase S12 — `NormalizedResult` migrated to Pydantic BaseModel with 4 fields
 expandable body) so it can be passed directly to
 `anthropic.AsyncAnthropic.messages.parse(output_format=NormalizedResult)`.
 
-Transitional shim: `reason_ru` / `reason_uz` properties forward to the
-`short_*` equivalents and emit `DeprecationWarning` (PEP 702 typed
-deprecation). Removed in S13.
+Phase S13 sub-scope F: dropped the `@deprecated` `reason_ru`/`reason_uz`
+property shims — every consumer migrated to canonical `short_*`/`full_*`.
 """
 
 from __future__ import annotations
 
 from typing import Literal
-from warnings import deprecated
 
 from pydantic import BaseModel, ConfigDict
 
@@ -54,13 +52,3 @@ class NormalizedResult(BaseModel):
     normalized_by_llm: bool
     llm_failed: bool = False
     error_category: Literal["transient", "system", "content"] | None = None
-
-    @property
-    @deprecated("Use NormalizedResult.short_ru instead (S13 will remove this shim).")
-    def reason_ru(self) -> str:
-        return self.short_ru
-
-    @property
-    @deprecated("Use NormalizedResult.short_uz instead (S13 will remove this shim).")
-    def reason_uz(self) -> str:
-        return self.short_uz

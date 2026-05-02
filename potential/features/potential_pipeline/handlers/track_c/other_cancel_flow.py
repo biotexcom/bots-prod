@@ -96,8 +96,8 @@ def create_other_cancel_flow_router() -> Router:
             contact_id=ctx.entity_id,
             telegram_id=ctx.telegram_id,
             previous_event_id=prev,
-            reason_ru=ctx.short_ru,
-            reason_uz=ctx.short_uz,
+            short_ru=ctx.short_ru,
+            short_uz=ctx.short_uz,
             original_lang=ctx.original_lang,  # type: ignore[arg-type]
             normalized_by_llm=ctx.normalized_by_llm,
             full_ru=ctx.full_ru,

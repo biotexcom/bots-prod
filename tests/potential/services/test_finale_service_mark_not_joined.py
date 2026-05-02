@@ -67,8 +67,8 @@ async def test_successful_append_returns_event_id(
     eid = await service.mark_not_joined_program(
         contact_id=42,
         telegram_id=99,
-        reason_ru="муж запретил",
-        reason_uz="eri ruxsat bermadi",
+        short_ru="муж запретил",
+        short_uz="eri ruxsat bermadi",
         original_lang="uz",
         normalized_by_llm=True,
     )
@@ -81,8 +81,6 @@ async def test_successful_append_returns_event_id(
     payload: dict[str, Any] = kwargs["payload"]
     assert payload == {
         "reason_code": "not_joined",
-        "reason_ru": "муж запретил",
-        "reason_uz": "eri ruxsat bermadi",
         "short_ru": "муж запретил",
         "short_uz": "eri ruxsat bermadi",
         "full_ru": "муж запретил",
@@ -104,8 +102,8 @@ async def test_contacts_status_not_modified(
     await service.mark_not_joined_program(
         contact_id=1,
         telegram_id=2,
-        reason_ru="r",
-        reason_uz="u",
+        short_ru="r",
+        short_uz="u",
         original_lang="ru",
         normalized_by_llm=False,
     )
@@ -121,8 +119,8 @@ async def test_payload_with_normalized_by_llm_false(
     await service.mark_not_joined_program(
         contact_id=10,
         telegram_id=20,
-        reason_ru="custom",
-        reason_uz="custom-uz",
+        short_ru="custom",
+        short_uz="custom-uz",
         original_lang="ru",
         normalized_by_llm=False,
     )
@@ -140,8 +138,8 @@ async def test_postgres_error_translated_to_finale_write_error(
         await service.mark_not_joined_program(
             contact_id=1,
             telegram_id=2,
-            reason_ru="r",
-            reason_uz="u",
+            short_ru="r",
+            short_uz="u",
             original_lang="ru",
             normalized_by_llm=True,
         )
@@ -169,8 +167,8 @@ async def test_unique_violation_translated_to_preconditions_not_met(
         await service.mark_not_joined_program(
             contact_id=42,
             telegram_id=99,
-            reason_ru="r",
-            reason_uz="u",
+            short_ru="r",
+            short_uz="u",
             original_lang="ru",
             normalized_by_llm=True,
         )
@@ -186,8 +184,8 @@ async def test_interface_error_translated_to_finale_write_error(
         await service.mark_not_joined_program(
             contact_id=1,
             telegram_id=2,
-            reason_ru="r",
-            reason_uz="u",
+            short_ru="r",
+            short_uz="u",
             original_lang="ru",
             normalized_by_llm=True,
         )
@@ -203,8 +201,8 @@ async def test_unrelated_error_is_not_caught(
         await service.mark_not_joined_program(
             contact_id=1,
             telegram_id=2,
-            reason_ru="r",
-            reason_uz="u",
+            short_ru="r",
+            short_uz="u",
             original_lang="ru",
             normalized_by_llm=True,
         )
