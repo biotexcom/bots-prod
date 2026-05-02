@@ -126,6 +126,37 @@ def test_text_truncates_very_long_description_pm_s5_11(ru: None) -> None:
     assert "полная история" in text
 
 
+def test_sub_treatment_renders_expandable_when_full_text_present(ru: None) -> None:
+    """S13 §4.1 — sub-treatment appends `<blockquote expandable>{full_*}</blockquote>`."""
+    state = AnalysisTrackState(
+        kind=TrackStateKind.TREATMENT_ACTIVE,
+        treatment_end_date=date(2026, 6, 14),
+        treatment_event_id=11,
+        treatment_description_ru="Хламидиоз",
+        treatment_description_uz="Xlamidioz",
+        short_ru="Хламидиоз",
+        short_uz="Xlamidioz",
+        full_ru="Антибиотики азитромицин + доксициклин 14 дней.",
+        full_uz="Antibiotik 14 kun.",
+    )
+    text = build_sub_treatment_text(
+        contact=_contact(),
+        state=state,
+        now=date(2026, 5, 31),
+    )
+    assert "<blockquote expandable>Антибиотики азитромицин + доксициклин 14 дней.</blockquote>" in text
+
+
+def test_sub_treatment_omits_expandable_when_full_text_empty(ru: None) -> None:
+    """No `<blockquote expandable>` when state.full_ru/full_uz are empty."""
+    text = build_sub_treatment_text(
+        contact=_contact(),
+        state=_state(),  # full_ru/full_uz default to ""
+        now=date(2026, 4, 25),
+    )
+    assert "<blockquote expandable>" not in text
+
+
 def test_keyboard_has_4_buttons(ru: None) -> None:
     kb = build_sub_treatment_keyboard(contact_id=42)
     flat = [b for row in kb.inline_keyboard for b in row]

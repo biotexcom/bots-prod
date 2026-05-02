@@ -49,6 +49,30 @@ def test_header_includes_description_and_dd_mm_yyyy() -> None:
     assert "30.04.2026" in text
 
 
+def test_sub_other_renders_expandable_when_full_text_present() -> None:
+    """S13 §4.1 — sub-other appends `<blockquote expandable>{full_*}</blockquote>`."""
+    state = OtherTrackState(
+        kind=TrackStateKind.OTHER_ACTIVE,
+        description_ru="Кредит",
+        description_uz="Kredit",
+        end_date=date(2026, 4, 30),
+        full_ru="Закрыть автокредит до 30 апреля.",
+        full_uz="30-aprelgacha avtokreditni yopish.",
+        other_event_id=99,
+    )
+    text = build_sub_other_text(state, now=date(2026, 4, 20))
+    assert (
+        "<blockquote expandable>Закрыть автокредит до 30 апреля.</blockquote>" in text
+    )
+
+
+def test_sub_other_omits_expandable_when_full_text_empty() -> None:
+    """No `<blockquote expandable>` when state.full_* are empty."""
+    state = _state(end_date=date(2026, 4, 30))
+    text = build_sub_other_text(state, now=date(2026, 4, 20))
+    assert "<blockquote expandable>" not in text
+
+
 def test_hint_more_than_3_days() -> None:
     # 10 days remaining
     now = date(2026, 4, 20)

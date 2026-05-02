@@ -21,6 +21,9 @@ from potential.features.potential_pipeline.callbacks import (
     TrackCSub,
     TrackCSubAction,
 )
+from potential.features.potential_pipeline.render.full_text_block import (
+    format_full_text_block,
+)
 from potential.features.potential_pipeline.templates.track_c import (
     SubOtherTemplates,
 )
@@ -69,6 +72,7 @@ def build_sub_other_text(state: OtherTrackState, *, now: date) -> str:
 
         💭 {description} до {end_iso}
         💡 Осталось N дней
+        <blockquote expandable>{full_*}</blockquote>  -- S13 §4.1, when present
     """
     assert state.end_date is not None
     end_iso = state.end_date.strftime(_DD_MM_YYYY)
@@ -87,7 +91,11 @@ def build_sub_other_text(state: OtherTrackState, *, now: date) -> str:
             end_iso=end_iso,
         )
     hint = _hint_for_state(state, now)
-    return f"{header}\n\n{hint}"
+    full_block = format_full_text_block(full_ru=state.full_ru, full_uz=state.full_uz)
+    body = f"{header}\n\n{hint}"
+    if full_block:
+        return f"{body}\n{full_block}"
+    return body
 
 
 def _btn(
@@ -131,13 +139,14 @@ async def render_sub_other(
     body = build_sub_other_text(state, now=now or business_today())
     text = f"👩 {contact_name}\n\n{body}"
     kb = build_sub_other_keyboard(contact_id=contact_id)
+    # S13 §4.1: HTML mode required for `<blockquote expandable>` accordion.
     await edit_message(
         bot,
         chat_id=telegram_id,
         message_id=msg_id,
         text=text,
         reply_markup=kb,
-        parse_mode=None,
+        parse_mode="HTML",
     )
 
 

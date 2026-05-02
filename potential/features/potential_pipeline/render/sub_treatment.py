@@ -24,6 +24,9 @@ from potential.features.potential_pipeline.callbacks import (
     TrackBSub,
     TrackBSubAction,
 )
+from potential.features.potential_pipeline.render.full_text_block import (
+    format_full_text_block,
+)
 from potential.features.potential_pipeline.templates.analysis_templates import (
     TREATMENT_HINTS_RU,
     TREATMENT_HINTS_UZ,
@@ -82,7 +85,16 @@ def build_sub_treatment_text(
             end_iso=end_iso,
             description=description,
         )
-    return f"👩 {contact.name}\n\n{header}\n\n{_hint(state, now)}"
+    # S13 §4.1: append `<blockquote expandable>{full_*}</blockquote>` after the
+    # header when the active treatment's payload carries full-text body.
+    full_block = format_full_text_block(
+        full_ru=state.full_ru,
+        full_uz=state.full_uz,
+    )
+    body = f"👩 {contact.name}\n\n{header}\n\n{_hint(state, now)}"
+    if full_block:
+        return f"{body}\n{full_block}"
+    return body
 
 
 def _btn(
@@ -122,13 +134,14 @@ async def render_sub_treatment(
         state=state,
         now=now or business_today(),
     )
+    # S13 §4.1: HTML mode required for `<blockquote expandable>` accordion.
     await edit_message(
         bot,
         chat_id=telegram_id,
         message_id=msg_id,
         text=text,
         reply_markup=build_sub_treatment_keyboard(contact_id=contact.id),
-        parse_mode=None,
+        parse_mode="HTML",
     )
 
 
