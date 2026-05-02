@@ -29,6 +29,10 @@ from potential.features.potential_pipeline.callbacks import (
     TrackBSub,
     TrackBSubAction,
 )
+from libs.config import Settings
+from potential.features.potential_pipeline.render.main_card import (
+    fire_and_forget_card_render,
+)
 from potential.features.potential_pipeline.render.sub_treatment import (
     fire_and_forget_sub_treatment_render,
 )
@@ -143,6 +147,7 @@ def create_treatment_prolong_flow_router() -> Router:
         prolonger: FromDishka[TreatmentProlonger],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
+        settings: FromDishka[Settings],
     ) -> None:
         lang = _lang_var.get()
         calendar = build_calendar(lang)
@@ -191,12 +196,15 @@ def create_treatment_prolong_flow_router() -> Router:
             contact_id=entity_id,
             telegram_id=telegram_id,
         )
-        fire_and_forget_sub_treatment_render(
+        # S13 sub-scope B: SAVE → main card, not source sub-treatment.
+        # See PM-S13-4: tiny race window with concurrent CALL_END webhook is
+        # acceptable since trainee in `potential` tab is not in `obzvon` tab.
+        fire_and_forget_card_render(
             bot,
             telegram_id,
-            contact=card2.contact,
-            state=card2.track_b,
+            card2,
             msg_id=entry_msg_id,
+            webapp_url=settings.call.webapp_url,
         )
 
     @parent.callback_query(

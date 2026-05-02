@@ -42,3 +42,25 @@ def test_verdict_rejected_flow_has_cancel_callback_handler() -> None:
 def test_verdict_rejected_states_group_one_step() -> None:
     names = {s.split(":")[-1] for s in VerdictRejectedSG.__state_names__}
     assert names == {"waiting_input"}
+
+
+def test_verdict_treatment_stage2_save_renders_main_card_not_sub_result() -> None:
+    """S13 sub-scope B — stage 2 SAVE → main card. CANCEL → sub-analyses-result."""
+    from pathlib import Path
+
+    src = Path(
+        "potential/features/potential_pipeline/handlers/track_b/verdict_treatment_flow.py",
+    ).read_text()
+    stage2_save_start = src.index("async def stage2_calendar_step(")
+    stage2_save_end = src.index("# ===== Stage 2: CANCEL", stage2_save_start)
+    stage2_save = src[stage2_save_start:stage2_save_end]
+    assert "fire_and_forget_card_render" in stage2_save, (
+        "S13 §5: stage2 SAVE must render main card"
+    )
+    assert "fire_and_forget_sub_analyses_result_render" not in stage2_save, (
+        "S13 §5: stage2 SAVE must NOT render sub-analyses-result"
+    )
+    # CANCEL still renders sub-analyses-result.
+    assert "fire_and_forget_sub_analyses_result_render" in src[stage2_save_end:], (
+        "S13 §5: stage2 CANCEL must render sub-analyses-result"
+    )
