@@ -8,8 +8,8 @@ field the renderer or the next handler needs.
 Rules (other-flow.md):
 - Track C events:
     * ACTION_SCHEDULED with payload.kind == "other" -> opens an OTHER_ACTIVE
-      cycle. Reads description_ru / description_uz (with legacy fallback to
-      `description`) and end_date.
+      cycle. Reads short_ru / short_uz / full_ru / full_uz / end_date from
+      the canonical payload schema (S13 sub-scope F).
     * ACTION_EXTENDED referencing a Track C event -> bumps end_date +
       extension_count.
     * ACTION_COMPLETED with reason_code == "done" -> closes as CLOSED_SUCCESS.

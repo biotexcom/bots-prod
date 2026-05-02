@@ -70,9 +70,9 @@ class FilterCountsReader(Protocol):
 class LLMNormalizer(Protocol):
     """Bilingual phrase normalizer -- structural interface per architecture §14.4.
 
-    Implementations: `GeminiLLMNormalizer` (default, Flash-Lite). Future
-    fallbacks (`FullFlashLLMNormalizer`, `ClaudeHaikuLLMNormalizer`) swap in
-    via `LLMNormalizerProvider` without touching consumers.
+    Implementations: `ClaudeSonnet46LLMNormalizer` (default). Alternative
+    concretes (`OpusNormalizer`, `HaikuNormalizer`) swap in via
+    `LLMNormalizerProvider` without touching consumers.
     """
 
     async def normalize_bilingual(

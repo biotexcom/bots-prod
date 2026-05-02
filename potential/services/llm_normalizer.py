@@ -1,7 +1,7 @@
 """ClaudeSonnet46LLMNormalizer — bilingual normalization via Anthropic SDK.
 
-Phase S12 — replaces `GeminiLLMNormalizer` with Anthropic Claude Sonnet 4.6
-via `AsyncAnthropic.messages.parse(output_format=NormalizedResult)`. Native
+Anthropic Claude Sonnet 4.6 via
+`AsyncAnthropic.messages.parse(output_format=NormalizedResult)`. Native
 Pydantic structured output, prompt caching on the system prompt
 (`cache_control={"type":"ephemeral"}`), bounded concurrency via
 `asyncio.Semaphore(5)`, SDK built-in retry on transient errors.
@@ -12,10 +12,11 @@ Matrix) is preserved: all SDK exceptions are caught here, logged once via
 `llm_failed=True` + raw text fallback. Consumers MUST NOT catch exceptions
 from these methods — they MUST check `result.llm_failed` instead.
 
-Backward compatibility: `GeminiLLMNormalizer` is exported as an alias for
-`ClaudeSonnet46LLMNormalizer` so existing isinstance/spec checks in tests +
-type annotations on `LLMNormalizerProvider.AnyOf[…, GeminiLLMNormalizer]`
-keep working through the S12 migration window. Removed in S13.
+`GeminiLLMNormalizer` is kept as a name alias to `ClaudeSonnet46LLMNormalizer`
+so existing `isinstance` / `AsyncMock(spec=…)` patterns in the test suite +
+the `AnyOf[…, GeminiLLMNormalizer]` type annotation on `LLMNormalizerProvider`
+continue to resolve. Drop the alias when every test file imports the canonical
+name directly.
 """
 
 from __future__ import annotations
@@ -370,9 +371,8 @@ class ClaudeSonnet46LLMNormalizer:
     """Anthropic Claude Sonnet 4.6 adapter implementing `LLMNormalizer` Protocol.
 
     Concrete Strategy — swappable per architecture §14.4 fallback plan.
-    Replaces `GeminiLLMNormalizer` (S3-S11). Uses `messages.parse()` for
-    native Pydantic structured output + prompt caching on the system
-    prefix.
+    Uses `messages.parse()` for native Pydantic structured output + prompt
+    caching on the system prefix.
     """
 
     __slots__ = ("_client", "_semaphore")
@@ -394,7 +394,7 @@ class ClaudeSonnet46LLMNormalizer:
             timeout=_REQUEST_TIMEOUT_SECS,
         )
         # Bounded concurrency — prevents a stampede when many trainees type
-        # into 12 flow instances at once. Matches GeminiLLMNormalizer (5).
+        # into 12 flow instances at once.
         self._semaphore = asyncio.Semaphore(max_concurrency)
 
     async def normalize_bilingual(
@@ -626,8 +626,9 @@ def _failure_fallback(
     )
 
 
-# Backward-compat alias — kept for one cycle so existing isinstance/spec
-# patterns in tests + the AnyOf[…, GeminiLLMNormalizer] type alias on
-# LLMNormalizerProvider keep working through the S12 migration window.
-# Removed in S13 once every consumer + test file imports the canonical name.
+# Name alias kept so `isinstance(mock, GeminiLLMNormalizer)` /
+# `AsyncMock(spec=GeminiLLMNormalizer)` in the test suite continue to resolve
+# and the `AnyOf[…, GeminiLLMNormalizer]` annotation on `LLMNormalizerProvider`
+# stays compatible with downstream injection. Drop the alias when every test
+# file imports the canonical name directly.
 GeminiLLMNormalizer = ClaudeSonnet46LLMNormalizer

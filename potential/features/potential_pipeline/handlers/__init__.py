@@ -1,11 +1,12 @@
 """Potential pipeline handlers — register all sub-routers + content rules.
 
-Phase S9: removed _text_only_content_filter() + _attach_text_flow() helpers.
 The global ContentFilterMiddleware (constructed in main.py::create_dp) is
 passed to register_all and gets one ContentRule({"text"}, send_text)
-registration per <text-input SG, waiting_input | waiting_manual> pair.
-Total: 12 SGs * 2 states = 24 registrations. PM-S9-1 (drift) is mitigated
-by tests/libs/middleware/test_content_filter_drift.py.
+registration per <text-input SG, waiting_input> pair. After the S12 one-step
+save FSM collapse there's just `waiting_input` per consumer (no
+`waiting_manual` / `waiting_manual_confirm`). Total: 12 SGs * 1 state = 12
+registrations. PM-S9-1 (drift) is mitigated by
+tests/libs/middleware/test_content_filter_drift.py.
 """
 
 from __future__ import annotations
@@ -128,8 +129,8 @@ if TYPE_CHECKING:
     from libs.middleware import ContentFilterMiddleware
 
 
-# 12 text-input StatesGroups -- each contributes 2 registrations
-# (waiting_input + waiting_manual). Total: 24.
+# 12 text-input StatesGroups -- each contributes 1 registration
+# (waiting_input only after S12 one-step collapse). Total: 12.
 _TEXT_INPUT_GROUPS: tuple[type[StatesGroup], ...] = (
     PeriodCancelSG,
     CokeStopSG,
@@ -154,22 +155,19 @@ def _state_key(state_obj: object) -> str:
 
 
 def _register_text_states(content_mw: ContentFilterMiddleware) -> None:
-    """Register one ContentRule({"text"}, send_text) per waiting_input/manual state.
+    """Register one ContentRule({"text"}, send_text) per `waiting_input` state.
 
     Idempotent on re-register (test reuse). Raises ValueError on conflict.
 
-    Uses getattr because Pyright doesn't statically see the State attributes
-    on type[StatesGroup] (they're class-defined in subclasses); each SG in
-    _TEXT_INPUT_GROUPS is enforced to have these attrs by convention + the
-    drift-lock test in tests/libs/middleware/test_content_filter_drift.py.
+    Uses `# type: ignore[attr-defined]` because Pyright doesn't statically
+    see `waiting_input` on `type[StatesGroup]` (it's class-defined in each
+    subclass); membership is enforced at runtime by the drift-lock test in
+    tests/libs/middleware/test_content_filter_drift.py.
     """
     text_rule = ContentRule(
         allowed=frozenset({"text"}),
         error_msg=ContentFilterTemplates.send_text(),
     )
-    # Phase S12 — only `waiting_input` per consumer (was: `waiting_input` +
-    # `waiting_manual` × 12). The confirm/manual states were removed with the
-    # one-step save FSM collapse.
     for sg in _TEXT_INPUT_GROUPS:
         content_mw.register(_state_key(sg.waiting_input), text_rule)  # type: ignore[attr-defined]
 
@@ -179,7 +177,7 @@ def register_all(
 ) -> None:
     """Include all sub-routers on the parent `potential_pipeline` router.
 
-    Phase S9: when content_mw is provided, register all 24 <text-input state,
+    When content_mw is provided, register all 12 <waiting_input,
     ContentRule({"text"}, send_text)> pairs. Sub-routers themselves carry no
     middleware -- the global instance handles content filtering for every
     Message event regardless of which router would have matched it.

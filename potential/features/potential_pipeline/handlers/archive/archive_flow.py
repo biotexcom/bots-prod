@@ -5,8 +5,8 @@ Wires the `[🗑 В архив]` flow:
   Step 0  -- preconfirm: builds auto-criteria suggestions from `Contact` data
             (+ optional doctor-reject reuse when `card.mode == REJECTED`).
             Trainee picks one OR taps `✏️ Своя причина` (manual fallback).
-  Step 1+ -- inner `TextInputWithLLMFlow`: text → LLM normalize → confirm /
-            edit / save.
+  Step 1+ -- inner `TextInputWithLLMFlow`: text → LLM normalize → save
+            (S12 one-step; no confirm/edit step).
   Final   -- `ArchiveService.archive_contact(...)` writes the
             `CONTACT_ARCHIVED` event + flips status='archived' + invokes
             `move_to_trash` RPC inside one transaction. Card edits into the

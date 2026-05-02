@@ -8,8 +8,8 @@ Wires the `[↩️ В обзвон]` flow:
             picks `[✅ Использовать эту причину]` OR taps `[✏️ Своя причина]`
             (manual fallback). When no eligible event exists, step 0 is
             skipped and the flow lands directly on the manual text-input.
-  Step 1+ -- inner `TextInputWithLLMFlow`: text → LLM normalize → confirm /
-            edit / save.
+  Step 1+ -- inner `TextInputWithLLMFlow`: text → LLM normalize → save
+            (S12 one-step; no confirm/edit step).
   Final   -- `QueueReturner.return_to_queue(...)` writes the
             `CONTACT_RETURNED_TO_QUEUE` event + flips status (HOT/WARM from
             last `added_to_pipeline`) + resets `assigned_to/at` + sets
