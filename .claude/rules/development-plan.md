@@ -83,11 +83,11 @@ Completed phases: see `docs/plans/` + `PROGRESS.md` + `git log --oneline`.
    - `.claude/rules/unitalk-api.md` — update the "Call states in `api/history/get`" table with the new FAIL/31 and FAIL/65 rows. Revise the note on "Cause code reliability" since FAIL/41 is NOT a dead number — document correct carrier semantics (temporary unroutable vs permanent rejection).
    - `.claude/rules/handlers.md` §15 — add a note about `_NO_CALL_COMBOS` change (FAIL/41 now permits retry).
 ### potential
-Completed phases (S1a–S12): see `CLAUDE.md` per-phase done bullets, `PROGRESS.md` per-phase outcomes, and `docs/plans/` for implementation plans + `git log --oneline`. New pipeline package `potential/` alongside `call_bot/`. Full architecture: `docs/potential/architecture.md`. Business specs: `docs/potential/*.md`.
+Completed phases (S1a–S13): see `CLAUDE.md` per-phase done bullets, `PROGRESS.md` per-phase outcomes, and `docs/plans/` for implementation plans + `git log --oneline`. New pipeline package `potential/` alongside `call_bot/`. Full architecture: `docs/potential/architecture.md`. Business specs: `docs/potential/*.md`.
 
-**Pending:** Phase S13 — design brainstormed 2026-05-01.
+**No pending phases.** Future work tracked separately when scoped.
 
-#### Phase S13 (PENDING — design 2026-05-01): Main-card full-text rendering + compound-flow nav + 2-button Продлить + LLM error UX + legacy cleanup
+#### Phase S13 (DONE — 2026-05-02): Main-card full-text rendering + compound-flow nav + 2-button Продлить + LLM error UX + legacy cleanup
 
 **Design spec (authoritative — single source of truth):** `docs/plans/2026-05-01-phase-s13-design.md`. Brainstorm output (2026-05-01) supersedes the earlier 3-sub-scope draft of S13 (legacy cleanup / full-text / nav-fix). The design doc captures the full UX and motivation for every change; this entry is the high-level pointer.
 

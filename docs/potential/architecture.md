@@ -4,6 +4,8 @@
 
 > Это **спека архитектуры**, не план имплементации. Какие слои, где что лежит, какие паттерны. План с TDD-шагами будет в `docs/plans/` после согласования этой спеки.
 
+**Phase S13 (2026-05-02) — применено:** payload-схема LLM-событий канонизирована — ключи строго `short_ru/short_uz/full_ru/full_uz` (legacy `reason_*`/`description_*`/`doctor_*`/`added_description_*` удалены отовсюду — services + Protocol params + читатели в `track_state/`). Render-слой главной карточки + 5 mode-баннеров + 2 sub-cards (sub-treatment, sub-other) добавили `<blockquote expandable>{full_*}</blockquote>` accordion после track-line. LLM-сбои классифицируются на 3 категории (`NormalizedResult.error_category` + `SaveContext.error_category`) с UI-баннерами. Compound-flow SAVE рендерит главную карточку. Унифицированный `flow_prompt_text_input` (`«Введите текст…»`) для всех 12 text-input-flows.
+
 ---
 
 ## 0. Двуязычие UI (MANDATORY для всех фаз S1b-S7)

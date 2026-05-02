@@ -1,6 +1,6 @@
-# Главная карточка кандидатки (Phase S12)
+# Главная карточка кандидатки (Phase S13)
 
-Главная карточка — корневой UI для работы с кандидаткой в потенциальных. Показывает контактные данные + состояние треков + действия. Phase S12 — переработка под `<blockquote>`-секции, drill-down кнопок, унификацию эмодзи и LLM-нормализацию.
+Главная карточка — корневой UI для работы с кандидаткой в потенциальных. Показывает контактные данные + состояние треков + действия. **Phase S13 (2026-05-02) — применено:** `«short»` (≤20 char) внутри track-line + `<blockquote expandable>{full_*}</blockquote>` после неё (нативный Telegram-аккордеон). Унифицировано на главной карточке + 5 mode-баннерах (REJECTED / NOT_JOINED / OTHER_ACTIVE) + sub-treatment + sub-other (последние два рендерятся в `parse_mode="HTML"`). Compound-flow SAVE (treatment_prolong / verdict_treatment / track_c entry) → главная карточка. `[📅 Продлить]` — 2-кнопочный chooser (`📅 Только дата` reuses latest event / `📝 Уточнить` enters compound flow). LLM-сбой → один из трёх категорий-баннеров (🔴 transient / 🚫 system / ⚠️ content) на исходной поверхности; событие НЕ пишется. Phase S12 — переработка под `<blockquote>`-секции, drill-down кнопок, унификацию эмодзи и LLM-нормализацию.
 
 Связанные документы:
 - `docs/potential/llm-normalization.md` — что и как сжимает LLM

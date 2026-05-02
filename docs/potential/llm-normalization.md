@@ -1,6 +1,8 @@
-# LLM-нормализация (Phase S12)
+# LLM-нормализация (Phase S13)
 
 LLM сжимает длинный ввод trainee в **2 формы** + переводит на 2 языка → 4 поля. Используется когда trainee описывает причину / диагноз / ситуацию.
+
+**Phase S13 (2026-05-02) — sub-scope F применено:** payload-схема событий теперь содержит ТОЛЬКО канонические `short_ru/short_uz/full_ru/full_uz` (legacy `reason_*`/`description_*`/`doctor_note_*`/`doctor_reason_*`/`added_description_*` ключи удалены из всех 6 service-write точек; нет fallback-цепочки в read-сайтах — pre-S12 событий в БД нет). Protocol-параметры в `services/protocols.py` переименованы на `short_*` для всех 12 LLM-bearing methods. `@deprecated` `NormalizedResult.reason_ru`/`reason_uz` properties + `SaveContext.reason_ru`/`reason_uz` aliases удалены. **Phase S13 sub-scope D:** LLM-сбои классифицируются на 3 категории (`transient` / `system` / `content`) → один из 3 banner-баннеров на UI (🔴/🚫/⚠️). Событие НЕ пишется при сбое; trainee повторно вводит. `NormalizedResult.error_category: Literal["transient","system","content"] | None`. Refusal от Claude → `content` (re-phrasing might help) — было `system` в S12 (PM-S13-7).
 
 Связанные документы:
 - `docs/potential/main-card.md` — где показывается сжатый текст и развёртка
