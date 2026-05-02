@@ -34,7 +34,13 @@ _FLOW_FILES = [
 @pytest.mark.parametrize("path", _FLOW_FILES)
 def test_flow_imports_flow_prompt_text_input(path: str) -> None:
     text = Path(path).read_text()
-    assert "from libs.templates.flows import flow_prompt_text_input" in text, (
+    # Allow either single-name or multi-name import from libs.templates.flows
+    # (e.g. return_flow also imports `FlowPrompts` for the no-suggestion
+    # fallback path — see /pr-review I1).
+    pattern = re.compile(
+        r"from libs\.templates\.flows import [^\n]*\bflow_prompt_text_input\b"
+    )
+    assert pattern.search(text) is not None, (
         f"{path} missing import of flow_prompt_text_input"
     )
     assert "prompt_text=flow_prompt_text_input" in text, (
