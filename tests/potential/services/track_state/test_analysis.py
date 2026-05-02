@@ -395,6 +395,49 @@ def test_compute_track_b_carries_full_text_from_verdict_rejected() -> None:
     assert state.full_uz == "Tuxumdon polikistozi va BMI 36."
 
 
+def test_compute_track_b_short_ru_replaces_on_treatment_extended() -> None:
+    """S13: state.short_ru holds LATEST event's short_ru (replace, not concat).
+
+    Mutation guard — `treatment_short_ru = added_short_ru` (line 221 in
+    analysis.py) ensures the «»-token shows the most recent extension's
+    summary. A mutator that changes this to concat would fail this test.
+    """
+    t = _ev(
+        80,
+        EventType.ACTION_SCHEDULED,
+        {
+            "kind": "treatment",
+            "short_ru": "Хламидиоз",
+            "short_uz": "Xlamidioz",
+            "full_ru": "База",
+            "full_uz": "Asos",
+            "end_date": "2026-05-10",
+        },
+        datetime(2026, 4, 30, 10, tzinfo=UTC),
+    )
+    e1 = _ev(
+        81,
+        EventType.ACTION_EXTENDED,
+        {
+            "previous_event_id": 80,
+            "new_end_date": "2026-05-17",
+            "short_ru": "+ витамин Д",
+            "short_uz": "+ vitamin D",
+            "full_ru": "Добавили витамин",
+            "full_uz": "Vitamin qo'shildi",
+        },
+        datetime(2026, 5, 9, 10, tzinfo=UTC),
+    )
+    state = compute_track_b([t, e1], now=date(2026, 5, 10))
+    assert state.kind is TrackStateKind.TREATMENT_ACTIVE
+    # Latest event wins for short_*; NOT concatenated.
+    assert state.short_ru == "+ витамин Д"
+    assert state.short_uz == "+ vitamin D"
+    # full_* is concatenated though (different from short_*).
+    assert "База" in state.full_ru
+    assert "+ Добавили витамин" in state.full_ru
+
+
 def test_compute_track_b_appends_full_text_on_treatment_extended() -> None:
     """S13: action_extended concatenates full_ru/uz via "\\n+ " separator."""
     t = _ev(
