@@ -14,6 +14,7 @@ from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
 from libs.flows.date_picker import build_calendar
+from libs.templates.flows import flow_prompt_text_input
 from libs.flows.text_input_llm import (
     FlowStepAction,
     FlowStepCb,
@@ -92,15 +93,11 @@ async def enter_other_flow(
     )
 
 
-async def _prompt(telegram_id: int, entity_id: int, lang: str) -> str:
-    return OtherFlowTemplates.prompt_text(telegram_id, entity_id, lang)
-
-
 def create_other_text_flow_router() -> Router:
     config = TextInputLLMConfig(
         states=OtherFlowSG,
         entry_filter=_NeverEntry(),
-        prompt_text=_prompt,
+        prompt_text=flow_prompt_text_input,
         btn_cancel_label=OtherFlowTemplates.btn_cancel(),
         # Phase S11 — Track C ENTRY uses the ≤20-char short variant.
         llm_method="short",

@@ -21,6 +21,7 @@ from libs.flows.text_input_llm import (
     create_text_input_llm_router,
     normalize_text_input,
 )
+from libs.templates.flows import flow_prompt_text_input
 from potential.features.potential_pipeline.callbacks import (
     TrackBSub,
     TrackBSubAction,
@@ -50,16 +51,11 @@ class VerdictRejectedSG(StatesGroup):
     waiting_input = State()
 
 
-async def _prompt(telegram_id: int, entity_id: int, lang: str) -> str:
-    _ = telegram_id, entity_id, lang
-    return VerdictRejectedTemplates.prompt()
-
-
 def create_verdict_rejected_flow_router() -> Router:
     config = TextInputLLMConfig(
         states=VerdictRejectedSG,
         entry_filter=TrackBSub.filter(F.action == TrackBSubAction.VERDICT_REJECTED),
-        prompt_text=_prompt,
+        prompt_text=flow_prompt_text_input,
         btn_cancel_label=VerdictRejectedTemplates.btn_cancel(),
     )
     parent = Router(name="verdict_rejected_flow")

@@ -25,6 +25,7 @@ from dishka.integrations.aiogram import inject
 
 from libs.config import Settings
 from libs.flows.date_picker import build_calendar
+from libs.templates.flows import flow_prompt_text_input
 from libs.flows.text_input_llm import (
     FlowStepAction,
     FlowStepCb,
@@ -64,16 +65,11 @@ class VerdictTreatmentSG(StatesGroup):
     waiting_end_date = State()
 
 
-async def _prompt(telegram_id: int, entity_id: int, lang: str) -> str:
-    _ = telegram_id, entity_id, lang
-    return VerdictTreatmentTemplates.prompt_description()
-
-
 def create_verdict_treatment_flow_router() -> Router:
     config = TextInputLLMConfig(
         states=VerdictTreatmentSG,
         entry_filter=TrackBSub.filter(F.action == TrackBSubAction.VERDICT_TREATMENT),
-        prompt_text=_prompt,
+        prompt_text=flow_prompt_text_input,
         btn_cancel_label=VerdictTreatmentTemplates.btn_cancel(),
     )
     parent = Router(name="verdict_treatment_flow")

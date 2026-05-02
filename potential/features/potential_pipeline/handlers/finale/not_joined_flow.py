@@ -21,6 +21,7 @@ from libs.flows.text_input_llm import (
     create_text_input_llm_router,
     normalize_text_input,
 )
+from libs.templates.flows import flow_prompt_text_input
 from potential.errors import FinalePreconditionsNotMet, FinaleWriteError
 from potential.features.potential_pipeline.callbacks import (
     FinalSub,
@@ -54,16 +55,11 @@ class FinaleNotJoinedSG(StatesGroup):
     waiting_input = State()
 
 
-async def _prompt(telegram_id: int, entity_id: int, lang: str) -> str:
-    _ = telegram_id, entity_id, lang
-    return FinaleNotJoinedTemplates.prompt()
-
-
 def create_finale_not_joined_router() -> Router:
     config = TextInputLLMConfig(
         states=FinaleNotJoinedSG,
         entry_filter=FinalSub.filter(F.action == FinalSubAction.NOT_JOINED),
-        prompt_text=_prompt,
+        prompt_text=flow_prompt_text_input,
         btn_cancel_label=FinaleNotJoinedTemplates.btn_cancel(),
     )
     parent = Router(name="finale_not_joined_flow")

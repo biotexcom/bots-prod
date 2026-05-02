@@ -17,6 +17,7 @@ from libs.flows.text_input_llm import (
     create_text_input_llm_router,
     normalize_text_input,
 )
+from libs.templates.flows import flow_prompt_text_input
 from potential.features.potential_pipeline.callbacks import (
     TrackCSub,
     TrackCSubAction,
@@ -41,16 +42,11 @@ from potential.services.protocols import CardFetcher, LLMNormalizer, OtherCancel
 logger = structlog.get_logger(__name__)
 
 
-async def _prompt(telegram_id: int, entity_id: int, lang: str) -> str:
-    _ = telegram_id, entity_id, lang
-    return OtherCancelTemplates.prompt()
-
-
 def create_other_cancel_flow_router() -> Router:
     config = TextInputLLMConfig(
         states=OtherCancelSG,
         entry_filter=TrackCSub.filter(F.action == TrackCSubAction.OTHER_CANCEL),
-        prompt_text=_prompt,
+        prompt_text=flow_prompt_text_input,
         btn_cancel_label=OtherCancelTemplates.btn_cancel(),
     )
     parent = Router(name="other_cancel_flow")

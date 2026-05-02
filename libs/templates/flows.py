@@ -38,4 +38,19 @@ class FlowPrompts:
         )
 
 
-__all__ = ["FlowPrompts"]
+async def flow_prompt_text_input(
+    _telegram_id: int,
+    _entity_id: int,
+    _lang: str,
+) -> str:
+    """Phase S13 sub-scope E — single async prompt for all text-input flows.
+
+    Wraps `FlowPrompts.text_input()` to match the `AsyncStrGetter` signature
+    (`Callable[[int, int, str], Awaitable[str]]`) expected by
+    `TextInputLLMConfig.prompt_text`. Args are intentionally unused —
+    trainee's context is implicit from the button she just tapped.
+    """
+    return FlowPrompts.text_input()
+
+
+__all__ = ["FlowPrompts", "flow_prompt_text_input"]

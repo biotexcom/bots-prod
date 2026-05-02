@@ -21,6 +21,7 @@ from libs.flows.text_input_llm import (
     create_text_input_llm_router,
     normalize_text_input,
 )
+from libs.templates.flows import flow_prompt_text_input
 from potential.features.potential_pipeline.callbacks import (
     PeriodSub,
     PeriodSubAction,
@@ -50,16 +51,11 @@ class PeriodCancelSG(StatesGroup):
     waiting_input = State()
 
 
-async def _prompt(telegram_id: int, entity_id: int, lang: str) -> str:
-    _ = telegram_id, entity_id, lang
-    return PeriodCancelTemplates.prompt()
-
-
 def create_period_cancel_router() -> Router:
     config = TextInputLLMConfig(
         states=PeriodCancelSG,
         entry_filter=PeriodSub.filter(F.action == PeriodSubAction.WAITING_CANCEL),
-        prompt_text=_prompt,
+        prompt_text=flow_prompt_text_input,
         btn_cancel_label=PeriodCancelTemplates.btn_cancel(),
     )
     parent = Router(name="period_cancel_flow")

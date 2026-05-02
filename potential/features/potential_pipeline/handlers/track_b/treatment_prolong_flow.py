@@ -16,6 +16,7 @@ from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
 from libs.flows.date_picker import build_calendar
+from libs.templates.flows import flow_prompt_text_input
 from libs.flows.text_input_llm import (
     FlowStepAction,
     FlowStepCb,
@@ -56,16 +57,11 @@ class TreatmentProlongSG(StatesGroup):
     waiting_end_date = State()
 
 
-async def _prompt(telegram_id: int, entity_id: int, lang: str) -> str:
-    _ = telegram_id, entity_id, lang
-    return TreatmentProlongTemplates.prompt_addition("")
-
-
 def create_treatment_prolong_flow_router() -> Router:
     config = TextInputLLMConfig(
         states=TreatmentProlongSG,
         entry_filter=TrackBSub.filter(F.action == TrackBSubAction.TREATMENT_PROLONG),
-        prompt_text=_prompt,
+        prompt_text=flow_prompt_text_input,
         btn_cancel_label=TreatmentProlongTemplates.btn_cancel(),
     )
     parent = Router(name="treatment_prolong_flow")

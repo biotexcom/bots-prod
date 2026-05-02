@@ -63,6 +63,7 @@ from libs.flows.preconfirm import (
     build_suggestion_context,
     create_preconfirm_router,
 )
+from libs.templates.flows import flow_prompt_text_input
 from libs.flows.text_input_llm import (
     FlowStepAction,
     FlowStepCb,
@@ -153,9 +154,6 @@ async def _prompt_with_suggestions(
     return ArchiveFlowTemplates.prompt_with_suggestions()
 
 
-async def _text_prompt(telegram_id: int, entity_id: int, lang: str) -> str:
-    _ = telegram_id, entity_id, lang
-    return ArchiveFlowTemplates.text_prompt()
 
 
 # ---- enter_archive_flow: dispatched from card.py ------------------------
@@ -281,7 +279,7 @@ def create_archive_flow_router() -> Router:
     text_config = TextInputLLMConfig(
         states=ArchiveFlowSG,
         entry_filter=_NeverEntry(),
-        prompt_text=_text_prompt,
+        prompt_text=flow_prompt_text_input,
         btn_cancel_label=ArchiveFlowTemplates.btn_cancel(),
     )
     config = PreconfirmConfig(

@@ -21,6 +21,7 @@ from libs.flows.text_input_llm import (
     create_text_input_llm_router,
     normalize_text_input,
 )
+from libs.templates.flows import flow_prompt_text_input
 from potential.features.potential_pipeline.callbacks import (
     TrackBSub,
     TrackBSubAction,
@@ -50,16 +51,11 @@ class TreatmentCancelSG(StatesGroup):
     waiting_input = State()
 
 
-async def _prompt(telegram_id: int, entity_id: int, lang: str) -> str:
-    _ = telegram_id, entity_id, lang
-    return TreatmentCancelTemplates.prompt()
-
-
 def create_treatment_cancel_flow_router() -> Router:
     config = TextInputLLMConfig(
         states=TreatmentCancelSG,
         entry_filter=TrackBSub.filter(F.action == TrackBSubAction.TREATMENT_CANCEL),
-        prompt_text=_prompt,
+        prompt_text=flow_prompt_text_input,
         btn_cancel_label=TreatmentCancelTemplates.btn_cancel(),
     )
     parent = Router(name="treatment_cancel_flow")
