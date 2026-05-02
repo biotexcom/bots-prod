@@ -66,6 +66,21 @@ def test_sub_other_renders_expandable_when_full_text_present() -> None:
     )
 
 
+def test_sub_other_escapes_html_metachars_in_description() -> None:
+    """S13 review-pr C1: description html.escape on parse_mode=HTML."""
+    state = OtherTrackState(
+        kind=TrackStateKind.OTHER_ACTIVE,
+        description_ru="<script>alert(1)</script> & co",
+        description_uz="x",
+        end_date=date(2026, 4, 30),
+        other_event_id=99,
+    )
+    text = build_sub_other_text(state, now=date(2026, 4, 20))
+    assert "<script>" not in text
+    assert "&lt;script&gt;" in text
+    assert "&amp;" in text
+
+
 def test_sub_other_omits_expandable_when_full_text_empty() -> None:
     """No `<blockquote expandable>` when state.full_* are empty."""
     state = _state(end_date=date(2026, 4, 30))

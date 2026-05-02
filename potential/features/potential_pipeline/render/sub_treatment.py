@@ -8,6 +8,7 @@ appends to treatment_description_*, growth is unbounded.
 from __future__ import annotations
 
 import asyncio
+import html as _html
 from datetime import date
 from typing import Final
 
@@ -74,7 +75,11 @@ def build_sub_treatment_text(
 ) -> str:
     assert state.treatment_end_date is not None
     end_iso = state.treatment_end_date.strftime(_DD_MM_YYYY)
-    description = _description_for_lang(state)
+    # S13 review-pr C1: parse_mode="HTML" requires html.escape on every
+    # untrusted string at the embedding boundary. `description` carries
+    # LLM-derived text; `contact.name` is manager-typed free text.
+    description = _html.escape(_description_for_lang(state))
+    safe_name = _html.escape(contact.name or "")
     if state.treatment_extension_count > 0:
         header = SubTreatmentTemplates.header_with_extension(
             end_iso=end_iso,
@@ -92,7 +97,7 @@ def build_sub_treatment_text(
         full_ru=state.full_ru,
         full_uz=state.full_uz,
     )
-    body = f"👩 {contact.name}\n\n{header}\n\n{_hint(state, now)}"
+    body = f"👩 {safe_name}\n\n{header}\n\n{_hint(state, now)}"
     if full_block:
         body = f"{body}\n{full_block}"
     return f"{body}{error_banner}"

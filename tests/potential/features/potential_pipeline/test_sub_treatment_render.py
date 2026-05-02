@@ -152,6 +152,34 @@ def test_sub_treatment_renders_expandable_when_full_text_present(ru: None) -> No
     assert expected_block in text
 
 
+def test_sub_treatment_escapes_html_metachars_in_description_and_name(ru: None) -> None:
+    """S13 review-pr C1: contact.name + description html.escape on parse_mode=HTML."""
+    state = AnalysisTrackState(
+        kind=TrackStateKind.TREATMENT_ACTIVE,
+        treatment_end_date=date(2026, 5, 2),
+        treatment_event_id=10,
+        treatment_description_ru="<script>alert(1)</script>",
+        treatment_description_uz="x",
+    )
+    contact = Contact(
+        id=1,
+        name="Маша <test> & О'Райли",
+        created_at=datetime(2026, 4, 1),
+        updated_at=datetime(2026, 4, 1),
+    )
+    text = build_sub_treatment_text(
+        contact=contact,
+        state=state,
+        now=date(2026, 4, 25),
+    )
+    # Raw HTML must NOT appear; escaped form must.
+    assert "<script>" not in text
+    assert "&lt;script&gt;" in text
+    assert "Маша <test>" not in text
+    assert "Маша &lt;test&gt;" in text
+    assert "&amp;" in text  # `&` from "& О'Райли"
+
+
 def test_sub_treatment_omits_expandable_when_full_text_empty(ru: None) -> None:
     """No `<blockquote expandable>` when state.full_ru/full_uz are empty."""
     text = build_sub_treatment_text(

@@ -9,6 +9,7 @@ button carries `contact_id` directly in its CallbackData payload (PM-S6-0b).
 from __future__ import annotations
 
 import asyncio
+import html as _html
 from datetime import date
 
 import structlog
@@ -79,7 +80,10 @@ def build_sub_other_text(
     """
     assert state.end_date is not None
     end_iso = state.end_date.strftime(_DD_MM_YYYY)
-    description = _description_for_lang(state)
+    # S13 review-pr C1: parse_mode="HTML" requires html.escape on every
+    # untrusted string at the embedding boundary. `description` is LLM-
+    # derived; trainee may have typed `<` / `>` / `&` in the raw text.
+    description = _html.escape(_description_for_lang(state))
     if state.extension_count > 0:
         header = SubOtherTemplates.header_with_extension(
             description=description,
@@ -145,7 +149,8 @@ async def render_sub_other(
         now=now or business_today(),
         error_banner=error_banner,
     )
-    text = f"👩 {contact_name}\n\n{body}"
+    # S13 review-pr C1: html.escape contact_name (manager-typed free text).
+    text = f"👩 {_html.escape(contact_name or '')}\n\n{body}"
     kb = build_sub_other_keyboard(contact_id=contact_id)
     # S13 §4.1: HTML mode required for `<blockquote expandable>` accordion.
     await edit_message(
