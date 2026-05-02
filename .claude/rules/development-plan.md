@@ -85,6 +85,96 @@ Completed phases: see `docs/plans/` + `PROGRESS.md` + `git log --oneline`.
 ### potential
 Completed phases (S1a–S13): see `CLAUDE.md` per-phase done bullets, `PROGRESS.md` per-phase outcomes, and `docs/plans/` for implementation plans + `git log --oneline`. New pipeline package `potential/` alongside `call_bot/`. Full architecture: `docs/potential/architecture.md`. Business specs: `docs/potential/*.md`.
 
+#### Phase S15 (PENDING — scoped 2026-05-02): Two-doctor verdict for surrogate+donor program
+
+**Design spec (authoritative — single source of truth):** `docs/plans/2026-05-02-phase-s15-design.md`. This entry is a high-level pointer.
+
+**Motivation:** business needs a 2-tier doctor's verdict for girls who opt into the «суррогатное материнство + донор» program. Today the analyses flow has one doctor's verdict (verdict_ok / verdict_treatment / verdict_rejected). For donor-bound girls, after the 1st doctor's positive verdict a 2nd doctor (donor specialist) needs to approve the donor side specifically. If donor doctor refuses, the girl falls back to the «сурмама only» path (1st doctor's approval still stands).
+
+**Three sub-scopes (A–C):**
+
+**A. Pre-analyses validation + program choice screen.**
+
+- 5 required fields validated before `[🧪 Анализы]` action: `age`, `height`, `weight`, `children_count`, `cesarean_count`. (Blood type NOT required.)
+- Button color via `styled_button(style=...)`:
+  - All fields filled → `style="primary"` (blue)
+  - Any field missing → `style="danger"` (red); on tap shows popup listing missing fields.
+- After valid tap, age check at click time:
+  - **age ≤ 31 (inclusive)** → show 2-button program-choice screen `[👶 Сурмама]` / `[🥚 Сурмама + донор]` BEFORE the date picker.
+  - **age > 31** → straight to date picker, `program_type = surrogate` set implicitly.
+
+**B. Storage + verdict logic.**
+
+- New column on `contacts`: `program_type ENUM('surrogate', 'surrogate_donor') NULL`. Set on first `[🧪 Анализы]` tap when ≤ 31 picks a button (or implicitly `surrogate` for >31). **Immutable** thereafter — preserves the original choice for analytics.
+- New event type: `analysis_donor_result`. Payload identical shape to `analysis_result`: `{verdict: 'ok'|'rejected', short_ru, short_uz, full_ru, full_uz, original_lang, normalized_by_llm}`. The `verdict` enum has only 2 values (no «treatment» — donor doctor only approves/rejects donor side).
+- Verdict logic:
+  - `program_type = surrogate` → 1 doctor as today (ok / treatment / rejected).
+  - `program_type = surrogate_donor`:
+    - 1st verdict `rejected` → full reject (no donor doctor invoked).
+    - 1st verdict `treatment` → treatment flow as today; donor doctor only invoked AFTER successful retake → new `analysis_result(verdict=ok)`. No new architecture needed — the `analysis_donor_result` event simply waits for the next positive `analysis_result`.
+    - 1st verdict `ok` → new track_b state `WAITING_DONOR_VERDICT` → donor sub-card appears.
+  - Donor doctor verdict via `analysis_donor_result` event:
+    - `verdict=ok` → state transitions to `CLOSED_SUCCESS`, program stays `surrogate_donor`.
+    - `verdict=rejected` → state transitions to `CLOSED_SUCCESS`, **effective** program downgrades to `surrogate` (computed from event), but `contacts.program_type` field stays `surrogate_donor` for analytics.
+- Effective program rendering rule (computed from events, not stored):
+  - If `program_type = surrogate_donor` AND latest `analysis_donor_result.verdict = 'rejected'` → display `🎯 Сурмама` (downgrade visible).
+  - Otherwise display matches `program_type`.
+
+**C. Card UX + new cases.**
+
+- New visual element under `👩 {name}` header: program line `🎯 Сурмама` or `🎯 Сурмама + донор` (effective). Shown on every card that has `program_type` set.
+- New track-state `WAITING_DONOR_VERDICT` (3-line, no `«short»`, no blockquote — exception to S14 §1.8 2-line rule for «active without short»). Same text on main-card track-line and sub-card header:
+  ```
+  🧪 1-й врач одобрил
+  ждёт 2-го врача (донор)
+  2 дня назад (5 мая)
+  ```
+  Timer from date of 1st doctor's approval.
+- New donor sub-card: same 3-line header as track-line + 2 buttons `[✅ Подходит]` / `[❌ Не подходит]` + `[◀ Назад]`. `[❌ Не подходит]` triggers LLM text input flow for the doctor's reason (parallel to current verdict_rejected flow).
+- Modify S14 §1.8 case 15 (`closed_analyses_ok`): drop relative date for finals — final state has no urgency timer. Was `сдала 15 дней назад (22 апреля)` → becomes just `сдала 22 апреля`. Same for the new full-success path (1st ✅ + 2nd ✅).
+- New 2-state Track B for donor rejection (extends the S14 12-cases catalog to 13 with-blockquote cases). When `analysis_donor_result.verdict=rejected`, Track B section shows TWO state-blocks:
+  ```
+  ✅ Анализы — всё ок
+  сдала 22 апреля
+
+  ❌ Донор не подошёл
+  «<short от 2-го врача>»
+  <blockquote expandable>полная причина</blockquote>
+  ```
+  The donor-rejection block is the new 13th case in the «with-blockquote» catalog.
+
+**Affected templates / files (preview — full list in design-doc):**
+
+- `db/migrations/potential/00X_program_type_and_donor_event.sql` — NEW migration adding `contacts.program_type` enum + `analysis_donor_result` to `EventType` enum.
+- `potential/models/enums.py` — add `EventType.ANALYSIS_DONOR_RESULT`, add `TrackStateKind.WAITING_DONOR_VERDICT`, add `ProgramType` enum.
+- `potential/services/track_state/analysis.py::compute_track_b` — new state branch for `WAITING_DONOR_VERDICT` + donor-rejection 2-state CLOSED_SUCCESS rendering.
+- `potential/services/analysis_service.py` — new method `record_donor_verdict(contact_id, telegram_id, verdict, short_*, full_*)`.
+- `potential/services/protocols.py` — new Protocol method `DonorVerdictRecorder`.
+- `potential/features/potential_pipeline/handlers/track_b/` — new sub-router for donor verdict (`donor_verdict_ok.py` / `donor_verdict_rejected_flow.py`); modify `dispatcher.py` to route to donor sub-card when state == `WAITING_DONOR_VERDICT`.
+- `potential/features/potential_pipeline/handlers/track_b/program_choice.py` — NEW: 2-button program-choice screen between `[🧪 Анализы]` and the date picker (age ≤ 31).
+- `potential/features/potential_pipeline/render/track_b_line.py` — new branches.
+- `potential/features/potential_pipeline/render/sub_donor_verdict.py` — NEW sub-card render.
+- `potential/features/potential_pipeline/render/main_card.py` — program-line display under name + 2-state Track B for donor rejection.
+- `potential/features/potential_pipeline/templates/main_card.py` — new program-line label, validation popup, button styling logic.
+- `potential/features/potential_pipeline/templates/analysis_templates.py` — donor verdict bilingual strings.
+- `potential/features/potential_pipeline/callbacks.py` — new CallbackData prefix for program-choice + donor-verdict actions.
+- `.claude/rules/handlers.md` §11 — register new prefixes.
+
+**Spec updates (MANDATORY per rule 1.1 after implementation):**
+- `docs/potential/main-card.md` — add program line under name + WAITING_DONOR_VERDICT state + 2-state Track B section for donor rejection.
+- `docs/potential/architecture.md` — `analysis_donor_result` event + `program_type` column + state machine update.
+- `docs/potential/llm-normalization.md` — donor verdict reason flow uses existing rules (no new prompt).
+- `CLAUDE.md` — append "S15 DONE" bullet.
+
+**Workflow:**
+1. After this entry commits + design-doc commits, `/clear` for new session.
+2. New session: write implementation plan via `superpowers:writing-plans` per §3.1 + §2.1 / §2.2 skill review. Plan goes to `docs/plans/2026-05-02-phase-s15.md`.
+3. **Sequencing relative to S14:** S15 depends on S14 (touches the same template files; S14's icon unification + 3-line layout are prerequisites). Implement S14 first; S15 builds on top.
+4. Execute in main context (no subagents per §3.1).
+5. Post-work cycle per §3.2.
+
+**Persistent rules from S9 / S13** (still apply): bilingual UI via `_t`, every state in Redis, `state.set_state(None)` (not `clear`) on CANCEL paths, drift-locks for any new source-grep contract.
+
 #### Phase S14 (PENDING — scoped 2026-05-02): Card text + icon overhaul + remove per-card История
 
 **Design spec (authoritative — single source of truth):** `docs/plans/2026-05-02-phase-s14-design.md`. The design doc captures the final UX and the mapping table for every one of the 12 blockquote cases; this entry is the high-level pointer.

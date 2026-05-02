@@ -1,0 +1,417 @@
+# Phase S15 — Design Spec: Two-doctor verdict for surrogate+donor program
+
+**Status:** Design (not yet implementation plan)
+**Authoritative source:** this document; `.claude/rules/development-plan.md` references it.
+**Author:** session 2026-05-02.
+**Implementation plan:** `docs/plans/2026-05-02-phase-s15.md` (to be written after `/clear`).
+**Depends on:** Phase S14 (icon unification + 3-line layout + relative dates) must land first.
+
+## 0. Why this phase exists
+
+Business needs a 2-tier doctor's verdict for girls who opt into «суррогатное материнство + донор». Today the analyses flow has a single doctor's verdict (ok / treatment / rejected). For donor-bound girls a SECOND doctor (donor specialist) needs to sign off on the donor side specifically. If donor doctor refuses, the girl falls back to the сурмама-only path (1st doctor's approval still stands).
+
+The trainee chooses the program at the time she sends the girl to analyses — and only if the girl is ≤ 31 years old (donor program isn't open to older candidates). Five anketa fields (age / height / weight / children count / cesarean count) must be filled before the trainee can even start the analyses flow.
+
+## 1. Sub-scope A — Pre-analyses validation + program choice screen
+
+### 1.1 Five required fields
+
+Required fields on `contacts` (all must be non-NULL) before `[🧪 Анализы]` works:
+- `age`
+- `height`
+- `weight`
+- `children_count`
+- `cesarean_count`
+
+Blood type (`blood_type`) is **NOT** required (already exists with «Не знаю» fallback option).
+
+### 1.2 Button validation state
+
+`[🧪 Анализы]` button rendered with `styled_button(style=...)`:
+
+| Validation | Style | Color | On tap |
+|---|---|---|---|
+| All 5 fields filled | `"primary"` | blue | proceed to age check (§1.3) |
+| Any field missing | `"danger"` | red | popup `⚠️ Заполни анкету: <list of missing fields>` |
+
+Popup format suggestion: `⚠️ Заполни: возраст, рост, вес` (only the actual missing items, comma-separated).
+
+### 1.3 Age check at tap time
+
+Age is read from `contacts.age` at the moment of the `[🧪 Анализы]` tap (NOT at picker date or analysis_appointed event time):
+
+| Age | Behavior | Program assignment |
+|---|---|---|
+| ≤ 31 (inclusive) | Show 2-button program choice screen (§1.4) | Set on user's choice |
+| > 31 | Skip choice screen → straight to date picker | Implicitly `surrogate` |
+
+If `age` is null at tap time — already blocked by §1.1 validation, so unreachable here.
+
+### 1.4 Program choice screen
+
+Inserted as new FSM state between `[🧪 Анализы]` callback and the date picker (only when `age ≤ 31`):
+
+```
+👩 Маша Иванова, 28 · Ташкент
+
+Выбери программу:
+
+[👶 Сурмама]    [🥚 Сурмама + донор]
+[◀ Назад]
+```
+
+- `[👶 Сурмама]` → `program_type = 'surrogate'` → date picker (existing flow).
+- `[🥚 Сурмама + донор]` → `program_type = 'surrogate_donor'` → date picker (existing flow).
+- `[◀ Назад]` → return to main card.
+
+Bilingual: UZ branch uses `🥚 Surrogat ona + donor` etc. Exact UZ wording finalized during implementation per `_t(ru, uz)` review.
+
+### 1.5 program_type — set once, immutable
+
+`program_type` is set on the FIRST analyses click that resolves to a program. It is NEVER modified after that:
+- Subsequent retakes preserve the original program_type.
+- Donor rejection (2nd verdict = rejected) does NOT change `program_type` — only the **effective** displayed program changes (computed from events).
+- Implementation safeguard: only allow `program_type` UPDATE if current value is NULL.
+
+This is a deliberate analytics decision (per user 2026-05-02): "храним выбор девушки, не теряем историю".
+
+## 2. Sub-scope B — Storage + verdict logic
+
+### 2.1 Schema changes
+
+```sql
+-- Migration: db/migrations/potential/00X_program_type_and_donor_event.sql
+
+ALTER TABLE call_bot.contacts
+  ADD COLUMN program_type text  -- 'surrogate' | 'surrogate_donor'
+  CHECK (program_type IS NULL OR program_type IN ('surrogate', 'surrogate_donor'));
+
+CREATE INDEX idx_contacts_program_type ON call_bot.contacts (program_type)
+  WHERE program_type IS NOT NULL;  -- partial index for analytics
+```
+
+Stored as `text` (not Postgres ENUM) per project convention (§Database rule: «Enum values stored in Russian / as text strings»). `ProgramType` Python enum maps to these strings.
+
+### 2.2 New event type
+
+`EventType.ANALYSIS_DONOR_RESULT` added to `potential/models/enums.py`. Payload identical shape to existing `analysis_result`:
+
+```python
+{
+    "verdict": "ok" | "rejected",  # 2 values only — no "treatment"
+    "short_ru": str,
+    "short_uz": str,
+    "full_ru": str,
+    "full_uz": str,
+    "original_lang": "ru" | "uz",
+    "normalized_by_llm": bool,
+    "previous_event_id": int,  # references the analysis_result event that approved 1st verdict
+}
+```
+
+### 2.3 Verdict state machine
+
+```
+Trainee taps [🧪 Анализы]
+    ↓ (validation §1.1 + age check §1.3)
+    program_type set on contacts (if not yet)
+    ↓
+analyses_appointed → ANALYSIS_ACTIVE (waiting for visit)
+    ↓
+analysis_submitted → ANALYSIS_ACTIVE (waiting for result)
+    ↓
+analysis_result(verdict=?)
+    ├── verdict=rejected → CLOSED_NEGATIVE (full reject) — DONE
+    ├── verdict=treatment → TREATMENT_ACTIVE (existing flow)
+    │       ↓ trainee taps [Пересдача] eventually
+    │       analyses_appointed (retake) → ... → analysis_result again
+    │       (loop until ok or rejected)
+    └── verdict=ok
+        ├── program_type=surrogate → CLOSED_SUCCESS — DONE
+        └── program_type=surrogate_donor → WAITING_DONOR_VERDICT (NEW)
+                ↓
+                analysis_donor_result(verdict=?)
+                ├── verdict=ok → CLOSED_SUCCESS (full path) — DONE
+                └── verdict=rejected → CLOSED_SUCCESS (effective downgrade) — DONE
+```
+
+**Treatment + donor path is naturally handled** — `analysis_donor_result` can only fire AFTER an `analysis_result(verdict=ok)`. During treatment no positive analysis_result exists, so donor sub-card isn't reachable. After retake produces a positive verdict, donor sub-card becomes available.
+
+### 2.4 Effective program (computed from events, not stored)
+
+```python
+def effective_program(program_type: str | None, events: list[CandidateEvent]) -> str | None:
+    if program_type != "surrogate_donor":
+        return program_type  # NULL or "surrogate"
+    # Look for latest analysis_donor_result; if rejected, downgrade
+    for ev in reversed(events):
+        if ev.event_type == EventType.ANALYSIS_DONOR_RESULT:
+            return "surrogate" if ev.payload.get("verdict") == "rejected" else "surrogate_donor"
+    return "surrogate_donor"  # waiting / not yet decided
+```
+
+Rendered on the card via §3.1 program line.
+
+### 2.5 Analytics queries (preserved)
+
+```sql
+-- Сколько изначально выбрали "+ донор"
+SELECT COUNT(*) FROM contacts WHERE program_type = 'surrogate_donor';
+
+-- Воронка: 1-й ✅, 2-й ❌ (downgrade)
+SELECT COUNT(DISTINCT ce1.contact_id)
+FROM candidate_events ce1
+JOIN candidate_events ce2 ON ce2.contact_id = ce1.contact_id
+WHERE ce1.event_type = 'analysis_result' AND ce1.payload->>'verdict' = 'ok'
+  AND ce2.event_type = 'analysis_donor_result' AND ce2.payload->>'verdict' = 'rejected';
+
+-- Конверсия 2-го врача
+SELECT payload->>'verdict' AS verdict, COUNT(*) AS n
+FROM candidate_events
+WHERE event_type = 'analysis_donor_result'
+GROUP BY 1;
+```
+
+All append-only — no UPDATE on events, contact's `program_type` only set once.
+
+## 3. Sub-scope C — Card UX + new cases
+
+### 3.1 Program line under contact name
+
+New visual element under the standard `👩 {name}, {age} · {city}` header. Shown on every card that has `program_type` set. Computes effective program per §2.4.
+
+```
+👩 Маша Иванова, 28 · Ташкент
+🎯 Сурмама + донор
+```
+
+or after donor rejection:
+
+```
+👩 Маша Иванова, 28 · Ташкент
+🎯 Сурмама                    ← effective downgrade
+```
+
+`🎯` is a fixed icon for the program-line (different from track icons). Bilingual via `_t`:
+- RU: `🎯 Сурмама + донор` / `🎯 Сурмама`
+- UZ: `🎯 Surrogat ona + donor` / `🎯 Surrogat ona` (final wording during implementation)
+
+### 3.2 New track-state: WAITING_DONOR_VERDICT
+
+3-line layout WITHOUT `«short»` and WITHOUT blockquote. New exception to the S14 §1.8 «2-line rule for active without short» (the 3rd line carries the timer per Variant C).
+
+Main-card track-line:
+
+```
+🧪 1-й врач одобрил
+ждёт 2-го врача (донор)
+2 дня назад (5 мая)
+```
+
+Sub-card header: identical 3 lines (same template), plus 2 verdict buttons + back:
+
+```
+👩 Маша Иванова, 28 · Ташкент
+🎯 Сурмама + донор
+
+🧪 1-й врач одобрил
+ждёт 2-го врача (донор)
+2 дня назад (5 мая)
+
+[✅ Подходит]    [❌ Не подходит]
+[◀ Назад]
+```
+
+Timer is computed from the date of the underlying `analysis_result` event (where 1st doctor approved). Variant C format identical to other timed states (`N дней назад (DD месяц)` per S14 §1.3).
+
+When stale (≥ 5 days?) the same single template is shown — urgency lives in the day-count number (consistent with S14 §1.8 «submitted-waiting collapse» pattern).
+
+### 3.3 Donor verdict buttons + flow
+
+`[✅ Подходит]`:
+- No LLM text input.
+- Writes `analysis_donor_result(verdict='ok', short_*=null, full_*=null)`. Or with empty strings — payload shape preserved.
+- State transitions to CLOSED_SUCCESS (full path).
+- Card re-renders: program line stays `🎯 Сурмама + донор`, Track B becomes `✅ Анализы — всё ок` (§3.5 final state).
+
+`[❌ Не подходит]`:
+- Triggers existing LLM text input flow (parallel to `verdict_rejected` flow).
+- Trainee writes the doctor's reason → LLM normalizes to short/full → save.
+- Writes `analysis_donor_result(verdict='rejected', short_ru, short_uz, full_ru, full_uz, original_lang, normalized_by_llm)`.
+- State transitions to CLOSED_SUCCESS (effective downgrade per §2.4).
+- Card re-renders: program line becomes `🎯 Сурмама`, Track B becomes 2-state per §3.6.
+
+### 3.4 Modification of S14 §1.8 case 15 (`closed_analyses_ok`)
+
+Final states have no urgency, so drop the relative date.
+
+S14 spec was:
+```
+✅ Анализы — всё ок
+сдала 15 дней назад (22 апреля)
+```
+
+S15 modification:
+```
+✅ Анализы — всё ок
+сдала 22 апреля
+```
+
+(Year suffix only if year ≠ current per S14 §1.3.)
+
+This applies uniformly:
+- сурмама only path 1st ✅ → CLOSED_SUCCESS
+- сурмама + донор path 1st ✅ + 2nd ✅ → CLOSED_SUCCESS
+- сурмама + донор path 1st ✅ + 2nd ❌ → CLOSED_SUCCESS (line 1+2 — same; line 3+4+5 added per §3.6)
+
+### 3.5 New «with-blockquote» case — donor rejection (extends S14 12-cases catalog to 13)
+
+When `analysis_donor_result.verdict='rejected'`, Track B section on main card shows TWO state-blocks back-to-back:
+
+```
+✅ Анализы — всё ок
+сдала 22 апреля
+
+❌ Донор не подошёл
+«<short от 2-го врача>»
+<blockquote expandable>полная причина от 2-го врача</blockquote>
+```
+
+This is **the 13th case** in the «with-blockquote» catalog (was 12 in S14 §2). Format is the same 3-line + blockquote pattern: icon + verb-phrase / `«short»` / no date (the rejection itself is the message, urgency irrelevant) + accordion.
+
+Note no date on the donor-rejection block — final state has no timer (consistent with §3.4).
+
+### 3.6 Sub-card after final donor verdict
+
+When trainee opens sub-card after CLOSED_SUCCESS (any verdict path):
+- For now: sub-card shows the same content as main card Track B section (no buttons — flow is closed).
+- Implementation may simply route `[🧪 Анализы]` taps on a CLOSED card to a "no active analyses" popup or redirect to retake flow. Detail finalized during implementation.
+
+### 3.7 Catalog summary after S15
+
+| Catalog | Before S15 | After S15 |
+|---|---|---|
+| With blockquote (S14 §2) | 12 cases | **13 cases** (+ donor rejection) |
+| Without blockquote — 2-line (S14 §1.8) | 15 cases | **15 cases** (case 15 modified per §3.4 — relative date dropped) |
+| Without blockquote — 3-line exception | 0 | **1 case** (WAITING_DONOR_VERDICT — new exception) |
+
+## 4. Files affected
+
+### 4.1 Database
+
+| File | Change |
+|---|---|
+| `db/migrations/potential/00X_program_type_and_donor_event.sql` | NEW: ADD `contacts.program_type text` + partial index `idx_contacts_program_type`. |
+
+### 4.2 Models / enums
+
+| File | Change |
+|---|---|
+| `potential/models/enums.py` | Add `EventType.ANALYSIS_DONOR_RESULT`, add `TrackStateKind.WAITING_DONOR_VERDICT`, add `ProgramType` StrEnum (`surrogate` / `surrogate_donor`). |
+| `potential/models/track_state.py::AnalysisTrackState` | Add `donor_verdict_at: datetime | None` (when 1st approved — drives timer), `donor_verdict_status: Literal['waiting','approved','rejected'] | None`, `donor_short_ru/uz`, `donor_full_ru/uz` for the rejection-block render. |
+| `call_bot/models/contact.py::Contact` | Add `program_type: ProgramType | None`. |
+
+### 4.3 Track-state fold
+
+| File | Change |
+|---|---|
+| `potential/services/track_state/analysis.py::compute_track_b` | Add new branch for `WAITING_DONOR_VERDICT` (when last `analysis_result.verdict='ok'` AND `program_type='surrogate_donor'` AND no later `analysis_donor_result`). Add donor-rejection block fields (carrying short/full from `analysis_donor_result.payload`). |
+
+### 4.4 Services
+
+| File | Change |
+|---|---|
+| `potential/services/analysis_service.py` | New method `record_donor_verdict(contact_id, telegram_id, verdict, short_*, full_*, previous_event_id)`. |
+| `potential/services/protocols.py` | New Protocol `DonorVerdictRecorder`. |
+| `potential/providers/analysis_service.py` | Register `DonorVerdictRecorder` in the AnyOf. |
+
+### 4.5 Handlers
+
+| File | Change |
+|---|---|
+| `potential/features/potential_pipeline/handlers/track_b/program_choice.py` | NEW: 2-button program-choice screen (FSM state between [🧪 Анализы] callback and date picker). |
+| `potential/features/potential_pipeline/handlers/track_b/dispatcher.py` | Modify `handle_analyses_entry` — validation §1.1, age check §1.3, route to program_choice OR straight to picker. Route to donor sub-card when state == WAITING_DONOR_VERDICT. |
+| `potential/features/potential_pipeline/handlers/track_b/donor_verdict_ok.py` | NEW: single-event handler for `[✅ Подходит]`. |
+| `potential/features/potential_pipeline/handlers/track_b/donor_verdict_rejected_flow.py` | NEW: LLM text-input flow for `[❌ Не подходит]` (parallels existing `verdict_rejected_flow.py`). |
+
+### 4.6 Render
+
+| File | Change |
+|---|---|
+| `potential/features/potential_pipeline/render/track_b_line.py` | Add WAITING_DONOR_VERDICT branch + 2-state CLOSED_SUCCESS-with-donor-rejection branch (§3.5). |
+| `potential/features/potential_pipeline/render/sub_donor_verdict.py` | NEW: sub-card render for WAITING_DONOR_VERDICT with 2 buttons + back. |
+| `potential/features/potential_pipeline/render/main_card.py` | Add program-line emit under header. Add 2-state Track B emit when donor rejected. Modify `closed_analyses_ok` per §3.4. |
+| `potential/features/potential_pipeline/render/program_line.py` | NEW pure helper `format_program_line(contact, events) -> str`. Computes effective program. |
+
+### 4.7 Templates
+
+| File | Change |
+|---|---|
+| `potential/features/potential_pipeline/templates/main_card.py` | Add `program_line_surrogate()`, `program_line_surrogate_donor()`, `btn_validation_popup(missing_fields)`. |
+| `potential/features/potential_pipeline/templates/analysis_templates.py` | Add `waiting_donor_verdict_line` (3-line), `donor_rejected_line` (3-line for §3.5), donor sub-card buttons (`btn_donor_ok`, `btn_donor_rejected`, `btn_back`), program-choice screen title + buttons. Modify `closed_analyses_ok` per §3.4. |
+
+### 4.8 Callbacks
+
+| File | Change |
+|---|---|
+| `potential/features/potential_pipeline/callbacks.py` | New CallbackData: `ProgramChoice` (prefix `prog`) with action `surrogate` / `surrogate_donor` / `back`. New `TrackBSubAction.DONOR_OK` / `DONOR_REJECTED` (re-uses existing `TrackBSub` callback class). |
+| `.claude/rules/handlers.md §11` | Register new prefix `prog`. |
+
+### 4.9 Tests (estimate)
+
+| File | Change |
+|---|---|
+| `tests/potential/services/track_state/test_analysis_donor.py` | NEW: ≥ 12 hypothesis-style cases for compute_track_b WAITING_DONOR_VERDICT state machine. |
+| `tests/potential/features/potential_pipeline/handlers/track_b/test_program_choice.py` | NEW: validation + age-check + program selection. |
+| `tests/potential/features/potential_pipeline/handlers/track_b/test_donor_verdict.py` | NEW: ✅ / ❌ flows. |
+| `tests/potential/features/potential_pipeline/render/test_program_line.py` | NEW: format_program_line for all states. |
+| `tests/potential/features/potential_pipeline/render/test_track_b_line.py` | EXTEND: WAITING_DONOR_VERDICT case + donor-rejection 2-state case. |
+| `tests/potential/scenarios/test_surrogate_donor_full_cycle.py` | NEW E2E: full flow (validation → choice → analyses → 1st ✅ → 2nd ❌ → CLOSED_SUCCESS downgrade). |
+| `tests/potential/scenarios/test_surrogate_donor_treatment_then_donor.py` | NEW E2E: 1st treatment → retake → 1st ✅ → 2nd ✅ → full success. |
+
+## 5. Drift-locks (preserved structural contracts)
+
+| ID | Contract | How |
+|---|---|---|
+| **DL-S15-1** | `analysis_donor_result` event always has `previous_event_id` referencing an `analysis_result` event with `verdict='ok'` | repository invariant test + service-level enforcement |
+| **DL-S15-2** | `program_type` field is set ONCE — never updated | service-level enforcement (UPDATE only allowed when current value IS NULL); test asserts behavior |
+| **DL-S15-3** | Donor verdict buttons rendered ONLY when `state.kind == WAITING_DONOR_VERDICT` | render-layer drift test |
+| **DL-S15-4** | Validation popup lists ONLY actually-missing fields (not fixed string) | popup template gets `missing_fields: list[str]` argument; test asserts content |
+
+## 6. Pre-mortem (PM-S15)
+
+| ID | Risk | Mitigation |
+|---|---|---|
+| **PM-S15-1** | Trainee changes mind after picking "+ донор" — wants to switch to сурмама only | Not allowed by design (§1.5). If business needs this in v2, add a new "remove donor" button under sub-card. |
+| **PM-S15-2** | Donor doctor takes weeks to respond — contact stuck in WAITING_DONOR_VERDICT | The relative date on track-line ages: `2 дня` → `15 дней` → `30 дней`. Trainee sees urgency. List filter (S7) classifies WAITING_DONOR_VERDICT under «idle / no action assigned» so manager sees it in the right bucket. |
+| **PM-S15-3** | Contact is exactly age 32 on tap day — no donor option per `≤ 31 inclusive` rule. | Documented behavior. If business needs «≤ 32», change one constant. |
+| **PM-S15-4** | Race: trainee taps `[✅ Подходит]` twice fast | Existing CallbackAnswerMiddleware + ThrottleMiddleware handle this (current pattern across the codebase). DB-level: partial unique index `idx_unique_donor_result_per_analysis` on `(contact_id, analysis_result_event_id)` could be added during implementation if double-write becomes a real risk. |
+| **PM-S15-5** | `program_type` migrated to `text` not Postgres ENUM — typo in code writes invalid value | CHECK constraint enforces. Python `ProgramType` StrEnum prevents typos at write site. |
+| **PM-S15-6** | Hypothesis tests for compute_track_b might miss the WAITING_DONOR_VERDICT branch | Add explicit parametrized cases for: 1st ok + no donor event yet (waiting), 1st ok + donor ok (closed), 1st ok + donor rejected (closed downgrade), 1st treatment + donor event impossible (architectural — donor only after positive 1st). |
+| **PM-S15-7** | Validation popup shows for >31 girls too (false positive for fields that don't matter for them) | Validation rule applies regardless of age — fields are anketa minimum. >31 just skips the program-choice step, not the validation. |
+
+## 7. Out of scope (deferred)
+
+- **«Снять донор» button** on sub-card after choice — not requested. PM-S15-1 documented as v2.
+- **Donor doctor verdict «Лечение»** — by design only «ok»/«rejected». If donor needs additional treatment, that's a separate flow not modeled in S15.
+- **Re-attempt donor verdict after rejection** — once donor rejected, the contact is locked into effective `surrogate`. If the manager wants to retry donor evaluation in the future, that's a v2 feature (would need a new event type or explicit override).
+- **Mobile app / WebApp parity** — Mini App (`webapp/`) doesn't have program_type display today; out of scope.
+- **Analytics dashboard UI** — analytics queries documented (§2.5), but no UI for them in S15. SQL/admin only.
+- **Mode 4 popup-vs-silent question (§S14 §1.8)** — also affects сурмама + донор completion path. Resolved as part of S14 implementation; S15 inherits whatever S14 picks.
+
+## 8. Workflow to implementation
+
+1. This design-doc commits.
+2. **S14 implementation must land first** (S15 builds on top of S14's icon unification + 3-line layout + relative-date helper).
+3. After S14 DONE, `/clear` for new session.
+4. New session: write the implementation plan via `superpowers:writing-plans` per `development-plan.md §3.1` + skill review (`§2.1` / `§2.2`).
+5. Implementation plan goes to `docs/plans/2026-05-02-phase-s15.md`.
+6. Execute in main context (no subagents per §3.1).
+7. Post-work cycle per §3.2.
+8. Spec updates per `development-plan.md §1.1`:
+   - `docs/potential/main-card.md`
+   - `docs/potential/architecture.md`
+   - `docs/potential/llm-normalization.md`
+   - `CLAUDE.md` per-phase done bullet
+   - `PROGRESS.md` entry
+   - `.claude/rules/development-plan.md` — move S15 from PENDING to DONE
