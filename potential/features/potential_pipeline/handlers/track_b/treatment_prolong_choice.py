@@ -19,7 +19,7 @@ PM-S13-8: `clarify` sets `TreatmentProlongSG.waiting_input` directly (NOT
 
 from __future__ import annotations
 
-from typing import Final, Literal
+from typing import Literal
 
 import structlog
 from aiogram import Bot, F, Router
@@ -66,8 +66,6 @@ from potential.services.protocols import (
 )
 
 logger = structlog.get_logger(__name__)
-
-_CHOICES: Final[tuple[str, ...]] = ("date_only", "clarify", "back")
 
 
 class TreatmentProlongChoice(CallbackData, prefix="tpc"):
