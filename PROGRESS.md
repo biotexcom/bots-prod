@@ -68,10 +68,21 @@
 ### Post-work cycle
 1. **`/lint`** — ruff `--fix` + format (10 auto-fixes + 7 reformats); mypy `--ignore-missing-imports` (2 pre-existing errors unrelated to S13). Dropped 4 unused `# type: ignore` comments. Hypothesis `blacklist_categories` tuple → list. 4 docstring shortenings.
 2. **`/test-quality`** — full potential suite passing 1222/1222 tests post-lint. Manual mutation: `format_full_text_block` Hypothesis property test catches html.escape removal; `_normalize` per-category parametrized tests catch any classifier mutation; 4 source-grep drift-locks catch legacy-key resurrection.
-3. **`/audit`** — no new God classes; helpers pure; HTML-escape at embedding boundary; PII-safe logs (length + lang on LLM errors); narrow Anthropic exception types; canonical `Literal` types on `error_category`; CancelledError still re-raised.
-4. **`/pr-review-toolkit:review-pr`** — deferred; user can invoke in clean session for fresh-context multi-pass review.
-5. **`/commit`** — split across 11 atomic commits per sub-scope (51e0093 → bfe8761).
+3. **`/audit`** — no new God classes; helpers pure; HTML-escape at embedding boundary; PII-safe logs (length + lang on LLM errors); narrow Anthropic exception types; canonical `Literal` types on `error_category`; CancelledError still re-raised. Removed unused `_CHOICES` constant + `Final` import from `treatment_prolong_choice.py`.
+4. **`/pr-review-toolkit:review-pr`** — 6 parallel review agents (code-review / simplifier / silent-failure / type-design / comment / test-coverage). Findings + fixes shipped as 7 commits (e59a6e3 → 3cf815a):
+   - **C1** (e59a6e3) `html.escape` on `sub_treatment` + `sub_other` description + contact name — both renderers switched to `parse_mode="HTML"` in S13 sub-scope A but interpolated raw LLM/manager-typed text without escaping `<`/`>`/`&`.
+   - **C2** (c622136) `handle_date_only` empty-payload guard — log error + popup_save_failed_retry + return when the for-loop fails to find the treatment-chain event (drift between card fetch and event store).
+   - **C3** (69b1555) `not_joined_flow.on_input_save` `FinaleWriteError` re-renders main card with inline `popup_save_failed_retry` banner instead of silent log+return; trainee can now see + retry.
+   - **Comment-rot** (35188d3) — 6 stale docstrings fixed: `llm_normalizer` module/class/concurrency claiming "Removed in S13"; `protocols.LLMNormalizer` Gemini Flash-Lite; `track_state/other` legacy fallback to `description`; `handlers/__init__.py` `12 SGs * 2 states = 24 registrations` → `12 SGs * 1 = 12`; `archive_flow` + `return_flow` confirm/edit/save (S12 one-step collapse).
+   - **I1** (a7ca7c9) — Track C entry + Return-flow no-suggestion fallback now use unified `flow_prompt_text_input` / `FlowPrompts.text_input()` per S13 §E (closes the last 2 surfaces that escaped the unified-prompt sweep).
+   - **I3** (9d59ac5) — `tpc` callback prefix appended to `handlers.md §11` PM-S5c-6 inventory; future PRs can't silently collide.
+   - **drift-lock relax** (3cf815a) — `test_unified_prompt_drift` regex relaxed to allow multi-name imports from `libs.templates.flows` (return_flow now imports both `FlowPrompts` and `flow_prompt_text_input`).
+5. **`/commit`** — 11 sub-scope commits (51e0093 → bfe8761) + 7 review-pr fix commits (e59a6e3 → 3cf815a) = 18 atomic commits for S13.
 6. **`/progress`** — this entry.
+
+### Outstanding from /pr-review (deferred)
+- **C4** — 13 SAVE handlers silently return on `prev is None` with no UI feedback. Consistent fix is one-shot `popup_save_failed_retry` across all 13 sites; out of scope for this batch (touches every track), tracked for a dedicated commit.
+- A few type-design hardenings (helper frozenness, narrower Literals) flagged by the type-design subagent but not required for correctness.
 
 ### Out of scope for S13 (deferred)
 - Auto-delete trainee's text-input messages after SAVE
