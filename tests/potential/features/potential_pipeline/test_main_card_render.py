@@ -57,6 +57,99 @@ def test_normal_mode_shows_track_empty_lines() -> None:
     assert "Анализы — не назначено" in text
 
 
+def test_normal_mode_renders_track_a_line_with_expandable_when_full_text_present() -> None:
+    """S13 §3.2 — track-line followed by `<blockquote expandable>` with full_*."""
+    card = PotentialCardData(
+        contact=Contact(
+            id=1,
+            name="Маша",
+            created_at=datetime(2026, 4, 1),
+            updated_at=datetime(2026, 4, 1),
+        ),
+        phones=[],
+        events=[],
+        track_a=PeriodTrackState(
+            kind=TrackStateKind.CLOSED_NEGATIVE,
+            expected=date(2026, 4, 15),
+            closed_at=date(2026, 4, 18),
+            closed_reason_code="period_cancelled",
+            closed_reason_ru="передумала",
+            closed_reason_uz="передумала",
+            full_ru="Сама позвонила.",
+            full_uz="O'zi qo'ng'iroq qildi.",
+        ),
+        track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
+        track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
+        final=None,
+        mode=CardMode.NORMAL,
+    )
+    text = build_main_card_text(card)
+    assert "«передумала»" in text
+    assert "<blockquote expandable>Сама позвонила.</blockquote>" in text
+
+
+def test_normal_mode_omits_expandable_when_full_text_empty() -> None:
+    """No `<blockquote expandable>` when full_* empty (legacy events / fresh card)."""
+    text = build_main_card_text(_mk_card(CardMode.NORMAL))
+    assert "<blockquote expandable>" not in text
+
+
+def test_rejected_banner_includes_expandable_when_full_text_present() -> None:
+    """S13 §3.3 — Mode 3 banner gains `<blockquote expandable>` with full_*."""
+    final = FinalState(
+        status=FinalStatus.REJECTED,
+        at=date(2026, 4, 21),
+        reason_ru="Бесплодие 2 ст.",
+        reason_uz="Bepushtlik 2-darajali",
+        full_ru="Поликистоз яичников и ИМТ 36.",
+        full_uz="Tuxumdon polikistozi va BMI 36.",
+    )
+    text = build_main_card_text(_mk_card(CardMode.REJECTED, final=final))
+    assert "Не подходит" in text
+    assert "<blockquote expandable>Поликистоз яичников и ИМТ 36.</blockquote>" in text
+
+
+def test_max_length_main_card_under_4096() -> None:
+    """DL-S13-5 (PM-S13-1): worst-case body fits Telegram's 4096-char limit."""
+    long_short_ru = "Х" * 20
+    long_short_uz = "X" * 20
+    long_full_ru = "Я" * 500
+    long_full_uz = "Y" * 500
+    card = PotentialCardData(
+        contact=Contact(
+            id=1,
+            name="И" * 64,
+            created_at=datetime(2026, 4, 1),
+            updated_at=datetime(2026, 4, 1),
+        ),
+        phones=[],
+        events=[],
+        track_a=PeriodTrackState(
+            kind=TrackStateKind.CLOSED_NEGATIVE,
+            expected=date(2026, 4, 15),
+            closed_at=date(2026, 4, 18),
+            closed_reason_code="period_cancelled",
+            closed_reason_ru=long_short_ru,
+            closed_reason_uz=long_short_uz,
+            full_ru=long_full_ru,
+            full_uz=long_full_uz,
+        ),
+        track_b=AnalysisTrackState(
+            kind=TrackStateKind.TREATMENT_ACTIVE,
+            short_ru=long_short_ru,
+            short_uz=long_short_uz,
+            full_ru=long_full_ru,
+            full_uz=long_full_uz,
+            treatment_end_date=date(2026, 6, 14),
+        ),
+        track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
+        final=None,
+        mode=CardMode.NORMAL,
+    )
+    text = build_main_card_text(card)
+    assert len(text) <= 4096, f"main card body grew to {len(text)} chars"
+
+
 def test_in_program_mode_shows_banner() -> None:
     final = FinalState(status=FinalStatus.JOINED, at=date(2026, 4, 21))
     text = build_main_card_text(_mk_card(CardMode.IN_PROGRAM, final=final))

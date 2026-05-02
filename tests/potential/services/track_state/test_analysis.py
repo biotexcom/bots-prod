@@ -341,6 +341,96 @@ def test_treatment_prolong() -> None:
     assert "yana 1 hafta" in state.treatment_description_uz
 
 
+def test_compute_track_b_carries_full_text_from_treatment_active() -> None:
+    """S13 sub-scope A — TREATMENT_ACTIVE state carries full_ru/full_uz from payload."""
+    t = _ev(
+        50,
+        EventType.ACTION_SCHEDULED,
+        {
+            "kind": "treatment",
+            "short_ru": "Хламидиоз",
+            "short_uz": "Xlamidioz",
+            "full_ru": "Антибиотики азитромицин + доксициклин 14 дней.",
+            "full_uz": "Antibiotiklar azitromitsin + doksitsiklin 14 kun.",
+            "end_date": "2026-06-14",
+        },
+        datetime(2026, 5, 31, 10, tzinfo=UTC),
+    )
+    state = compute_track_b([t], now=date(2026, 5, 31))
+    assert state.kind is TrackStateKind.TREATMENT_ACTIVE
+    assert state.full_ru == "Антибиотики азитромицин + доксициклин 14 дней."
+    assert state.full_uz == "Antibiotiklar azitromitsin + doksitsiklin 14 kun."
+
+
+def test_compute_track_b_carries_full_text_from_verdict_rejected() -> None:
+    """S13 sub-scope A — verdict_rejected closed-state carries full_ru/full_uz."""
+    a = _ev(
+        60,
+        EventType.ACTION_SCHEDULED,
+        {"kind": "analysis", "appointment_date": "2026-04-22"},
+        datetime(2026, 4, 18, 10, tzinfo=UTC),
+    )
+    s = _ev(
+        61,
+        EventType.ANALYSIS_SUBMITTED,
+        {"previous_event_id": 60, "submitted_at": "2026-04-22"},
+        datetime(2026, 4, 22, 14, tzinfo=UTC),
+    )
+    r = _ev(
+        62,
+        EventType.ANALYSIS_RESULT,
+        {
+            "previous_event_id": 60,
+            "verdict": "rejected",
+            "short_ru": "Бесплодие 2 ст.",
+            "short_uz": "Bepushtlik 2-darajali",
+            "full_ru": "Поликистоз яичников и ИМТ 36.",
+            "full_uz": "Tuxumdon polikistozi va BMI 36.",
+        },
+        datetime(2026, 4, 24, 10, tzinfo=UTC),
+    )
+    state = compute_track_b([a, s, r], now=date(2026, 4, 25))
+    assert state.kind is TrackStateKind.CLOSED_NEGATIVE
+    assert state.full_ru == "Поликистоз яичников и ИМТ 36."
+    assert state.full_uz == "Tuxumdon polikistozi va BMI 36."
+
+
+def test_compute_track_b_appends_full_text_on_treatment_extended() -> None:
+    """S13: action_extended chain concatenates full_ru/full_uz with newline-plus separator."""
+    t = _ev(
+        70,
+        EventType.ACTION_SCHEDULED,
+        {
+            "kind": "treatment",
+            "short_ru": "Хламидиоз",
+            "short_uz": "Xlamidioz",
+            "full_ru": "Базовый курс на 10 дней.",
+            "full_uz": "Asosiy 10 kunlik kurs.",
+            "end_date": "2026-05-10",
+        },
+        datetime(2026, 4, 30, 10, tzinfo=UTC),
+    )
+    e1 = _ev(
+        71,
+        EventType.ACTION_EXTENDED,
+        {
+            "previous_event_id": 70,
+            "new_end_date": "2026-05-17",
+            "short_ru": "+ витамин Д",
+            "short_uz": "+ vitamin D",
+            "full_ru": "Врач добавил витамин Д ещё на неделю.",
+            "full_uz": "Shifokor yana bir haftaga vitamin D qo'shdi.",
+        },
+        datetime(2026, 5, 9, 10, tzinfo=UTC),
+    )
+    state = compute_track_b([t, e1], now=date(2026, 5, 10))
+    assert state.kind is TrackStateKind.TREATMENT_ACTIVE
+    assert "Базовый курс" in state.full_ru
+    assert "+ Врач добавил витамин Д" in state.full_ru
+    assert "Asosiy 10 kunlik kurs" in state.full_uz
+    assert "+ Shifokor yana bir haftaga vitamin D" in state.full_uz
+
+
 def test_treatment_cancel_not_treated_closes_negative() -> None:
     t = _ev(
         10,

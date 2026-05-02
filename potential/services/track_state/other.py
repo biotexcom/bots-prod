@@ -90,11 +90,19 @@ def compute_track_c(
             extension_count = 0
             end_date = date.fromisoformat(str(p["end_date"]))
             description_ru = str(
-                p.get("description_ru") or p.get("description") or "",
+                p.get("short_ru")
+                or p.get("description_ru")
+                or p.get("description")
+                or "",
             )
             description_uz = str(
-                p.get("description_uz") or p.get("description") or "",
+                p.get("short_uz")
+                or p.get("description_uz")
+                or p.get("description")
+                or "",
             )
+            full_ru = str(p.get("full_ru", ""))
+            full_uz = str(p.get("full_uz", ""))
             state = OtherTrackState(
                 kind=TrackStateKind.OTHER_ACTIVE,
                 description_ru=description_ru,
@@ -103,6 +111,8 @@ def compute_track_c(
                 overdue_days=0,
                 extension_count=0,
                 other_event_id=other_event_id,
+                full_ru=full_ru,
+                full_uz=full_uz,
             )
 
         elif et == EventType.ACTION_EXTENDED:
@@ -141,8 +151,14 @@ def compute_track_c(
         elif et == EventType.ACTION_CANCELLED:
             rc = p.get("reason_code")
             if rc == ReasonCode.OTHER_CANCELLED.value and other_event_id is not None:
-                reason_ru = str(p.get("reason_ru") or p.get("reason") or "")
-                reason_uz = str(p.get("reason_uz") or p.get("reason") or "")
+                reason_ru = str(
+                    p.get("short_ru") or p.get("reason_ru") or p.get("reason") or "",
+                )
+                reason_uz = str(
+                    p.get("short_uz") or p.get("reason_uz") or p.get("reason") or "",
+                )
+                cancel_full_ru = str(p.get("full_ru", ""))
+                cancel_full_uz = str(p.get("full_uz", ""))
                 closed_at = ev.created_at.date()
                 state = OtherTrackState(
                     kind=TrackStateKind.CLOSED_NEGATIVE,
@@ -155,6 +171,8 @@ def compute_track_c(
                     closed_reason_code=rc,
                     closed_reason_ru=reason_ru,
                     closed_reason_uz=reason_uz,
+                    full_ru=cancel_full_ru,
+                    full_uz=cancel_full_uz,
                 )
                 other_event_id = None
                 chain_ids = set()

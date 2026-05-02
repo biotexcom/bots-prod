@@ -268,6 +268,64 @@ def test_closed_negative_period_cancelled() -> None:
     assert state.closed_at == date(2026, 7, 27)
 
 
+def test_compute_track_a_carries_full_text_from_period_cancelled_event() -> None:
+    """S13 sub-scope A — period_cancelled state carries full_ru/full_uz from payload."""
+    events = [
+        _ev(
+            21,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "period_waiting", "expected_date": "2026-05-15"},
+            datetime(2026, 5, 8, 10, tzinfo=UTC),
+        ),
+        _ev(
+            22,
+            EventType.ACTION_CANCELLED,
+            {
+                "previous_event_id": 21,
+                "reason_code": "period_cancelled",
+                "short_ru": "передумала",
+                "short_uz": "fikrini",
+                "full_ru": "Сама позвонила, сказала что передумала.",
+                "full_uz": "O'zi qo'ng'iroq qildi.",
+            },
+            datetime(2026, 5, 16, 11, tzinfo=UTC),
+        ),
+    ]
+    state = compute_track_a(events, now=date(2026, 5, 16))
+    assert state.kind == TrackStateKind.CLOSED_NEGATIVE
+    assert state.full_ru == "Сама позвонила, сказала что передумала."
+    assert state.full_uz == "O'zi qo'ng'iroq qildi."
+
+
+def test_compute_track_a_carries_full_text_from_stopped_coke_event() -> None:
+    """S13 sub-scope A — stopped_coke state carries full_ru/full_uz from payload."""
+    events = [
+        _ev(
+            31,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "coke_course", "start_date": "2026-05-01"},
+            datetime(2026, 5, 1, 10, tzinfo=UTC),
+        ),
+        _ev(
+            32,
+            EventType.ACTION_CANCELLED,
+            {
+                "previous_event_id": 31,
+                "reason_code": "stopped_coke",
+                "short_ru": "побочки",
+                "short_uz": "yon ta'sir",
+                "full_ru": "Тошнота и головная боль с третьего дня.",
+                "full_uz": "Uchinchi kundan boshlab ko'ngil aynishi.",
+            },
+            datetime(2026, 5, 5, 11, tzinfo=UTC),
+        ),
+    ]
+    state = compute_track_a(events, now=date(2026, 5, 6))
+    assert state.kind == TrackStateKind.CLOSED_NEGATIVE
+    assert state.full_ru == "Тошнота и головная боль с третьего дня."
+    assert state.full_uz == "Uchinchi kundan boshlab ko'ngil aynishi."
+
+
 def test_new_cycle_after_close_returns_to_empty_then_active() -> None:
     """A new period_waiting after CLOSED_* installs the new event as active."""
     events = [

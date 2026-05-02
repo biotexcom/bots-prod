@@ -2,6 +2,10 @@
 
 PeriodTrackState (S4), AnalysisTrackState (S5), OtherTrackState (S6) each carry
 every field the renderer or the next handler needs.
+
+Phase S13 sub-scope A: each track-state grows `full_ru`/`full_uz` populated from
+the source event's `payload["full_ru"]`/`payload["full_uz"]` so the renderer can
+emit `<blockquote expandable>` accordion bodies on the main card and sub-cards.
 """
 
 from __future__ import annotations
@@ -34,6 +38,10 @@ class PeriodTrackState:
     closed_reason_ru: str = ""
     closed_reason_uz: str = ""
 
+    # S13: bilingual full-text body for the closed-state expandable accordion.
+    full_ru: str = ""
+    full_uz: str = ""
+
 
 @dataclass(frozen=True, slots=True)
 class AnalysisTrackState:
@@ -60,12 +68,22 @@ class AnalysisTrackState:
     treatment_end_date: date | None = None
     treatment_event_id: int | None = None
     treatment_extension_count: int = 0
+    # S13: latest treatment event's `short_*` (≤20 char) for the «»-quoted
+    # token in the active-treatment line. Distinct from
+    # treatment_description_* which concatenates extensions with "\n+ " and
+    # would render unreadable inside «».
+    short_ru: str = ""
+    short_uz: str = ""
 
     # CLOSED_* fields (success or negative):
     closed_at: date | None = None
     closed_reason_code: str | None = None
     closed_reason_ru: str = ""
     closed_reason_uz: str = ""
+
+    # S13: bilingual full-text body for the active/closed-state expandable accordion.
+    full_ru: str = ""
+    full_uz: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,3 +103,7 @@ class OtherTrackState:
     closed_reason_code: str | None = None
     closed_reason_ru: str = ""
     closed_reason_uz: str = ""
+
+    # S13: bilingual full-text body for the active/closed-state expandable accordion.
+    full_ru: str = ""
+    full_uz: str = ""

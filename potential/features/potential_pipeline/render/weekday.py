@@ -55,3 +55,16 @@ def header_date_phrase(today: date) -> str:
         ru=f"🗓 {dow}, {today.day} {_MONTH_RU[today.month]}",
         uz=f"🗓 {dow}, {today.day} {_MONTH_UZ[today.month]}",
     )
+
+
+def format_day_month(d: date) -> str:
+    """Phase S13 — bilingual `DD <month-genitive>` for compact track-line dates.
+
+    RU: '18 апреля' (genitive case, no year). UZ: '18 aprel' (no case
+    marking in Uzbek). Year omitted intentionally — track-state lines are
+    always within the active fertility cycle (≤2 months) so DD-MM is
+    unambiguous in context.
+    """
+    if _lang_var.get() == "uz":
+        return f"{d.day} {_MONTH_UZ[d.month]}"
+    return f"{d.day} {_MONTH_RU[d.month]}"

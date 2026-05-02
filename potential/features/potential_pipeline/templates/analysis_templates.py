@@ -77,17 +77,22 @@ class AnalysisMainLineTemplates:
         )
 
     @staticmethod
-    def treatment_in_time(end_iso: str) -> str:
+    def treatment_in_time(end_iso: str, *, short: str = "") -> str:
+        """S13 §3.1: prefixes `«{short}» · ` when short is non-empty."""
+        prefix_ru = f"«{short}» · " if short else ""
+        prefix_uz = f"«{short}» · " if short else ""
         return _t(
-            ru=f"🤒 Лечится до {end_iso}",
-            uz=f"🤒 Davolanmoqda {end_iso} gacha",
+            ru=f"🤒 {prefix_ru}Лечится до {end_iso}",
+            uz=f"🤒 {prefix_uz}Davolanmoqda {end_iso} gacha",
         )
 
     @staticmethod
-    def treatment_overdue(end_iso: str) -> str:
+    def treatment_overdue(end_iso: str, *, short: str = "") -> str:
+        prefix_ru = f"«{short}» · " if short else ""
+        prefix_uz = f"«{short}» · " if short else ""
         return _t(
-            ru=f"🤒 Лечение до {end_iso} — срок прошёл",
-            uz=f"🤒 Davolanish {end_iso} gacha — muddat o'tgan",
+            ru=f"🤒 {prefix_ru}Лечение до {end_iso} — срок прошёл",
+            uz=f"🤒 {prefix_uz}Davolanish {end_iso} gacha — muddat o'tgan",
         )
 
     # Closed states (1-2 lines, ❌ / ✅ / 🔴 markers per main-card.md)
@@ -101,41 +106,24 @@ class AnalysisMainLineTemplates:
 
     @staticmethod
     def closed_analyses_no_show(appointment_iso: str, reason_truncated: str) -> str:
+        """S13 §3.1: `«{short}»` quote replaces the legacy `Причина:` line."""
         return _t(
-            ru=(
-                f"🧪❌ Не пришла на анализы {appointment_iso}\n"
-                f'   Причина: "{reason_truncated}"'
-            ),
-            uz=(
-                f"🧪❌ Tahlilga kelmadi {appointment_iso}\n"
-                f'   Sababi: "{reason_truncated}"'
-            ),
+            ru=f"🧪❌ Не пришла на анализы {appointment_iso} · «{reason_truncated}»",
+            uz=f"🧪❌ Tahlilga kelmadi {appointment_iso} · «{reason_truncated}»",
         )
 
     @staticmethod
     def closed_treatment_failed(end_iso: str, reason_truncated: str) -> str:
         return _t(
-            ru=(
-                f"🤒 Лечилась до {end_iso} (не прошла)\n"
-                f'   Причина: "{reason_truncated}"'
-            ),
-            uz=(
-                f"🤒 Davolangan {end_iso} gacha (o'tmadi)\n"
-                f'   Sababi: "{reason_truncated}"'
-            ),
+            ru=f"🤒 Лечилась до {end_iso} (не прошла) · «{reason_truncated}»",
+            uz=f"🤒 Davolangan {end_iso} gacha (o'tmadi) · «{reason_truncated}»",
         )
 
     @staticmethod
     def rejected_by_doctor(date_iso: str, reason_truncated: str) -> str:
         return _t(
-            ru=(
-                f"🔴 Не подходит по анализам {date_iso}\n"
-                f'   Причина: "{reason_truncated}"'
-            ),
-            uz=(
-                f"🔴 Tahlillar bo'yicha mos emas {date_iso}\n"
-                f'   Sababi: "{reason_truncated}"'
-            ),
+            ru=f"🔴 Не подходит по анализам {date_iso} · «{reason_truncated}»",
+            uz=f"🔴 Tahlillar bo'yicha mos emas {date_iso} · «{reason_truncated}»",
         )
 
 

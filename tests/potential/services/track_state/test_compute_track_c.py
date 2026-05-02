@@ -235,6 +235,61 @@ def test_cancelled_other_cancelled_closes_negative() -> None:
     assert state.description_uz == "kredit"
 
 
+def test_compute_track_c_carries_full_text_from_other_active() -> None:
+    """S13 sub-scope A — OTHER_ACTIVE state carries full_ru/full_uz from payload."""
+    e = _ev(
+        80,
+        EventType.ACTION_SCHEDULED,
+        {
+            "kind": "other",
+            "short_ru": "Кредит закрыть",
+            "short_uz": "Kreditni yopish",
+            "full_ru": "Закрыть автокредит до 30 апреля.",
+            "full_uz": "30-aprelgacha avtokreditni yopish.",
+            "end_date": "2026-04-30",
+        },
+        datetime(2026, 4, 20, 11, tzinfo=UTC),
+    )
+    state = compute_track_c([e], now=date(2026, 4, 22))
+    assert state.kind == TrackStateKind.OTHER_ACTIVE
+    assert state.full_ru == "Закрыть автокредит до 30 апреля."
+    assert state.full_uz == "30-aprelgacha avtokreditni yopish."
+
+
+def test_compute_track_c_carries_full_text_from_other_cancelled() -> None:
+    """S13 sub-scope A — CLOSED_NEGATIVE Track C state carries full_ru/full_uz from cancel payload."""
+    events = [
+        _ev(
+            85,
+            EventType.ACTION_SCHEDULED,
+            {
+                "kind": "other",
+                "short_ru": "Кредит",
+                "short_uz": "Kredit",
+                "end_date": "2026-04-30",
+            },
+            datetime(2026, 4, 20, 11, tzinfo=UTC),
+        ),
+        _ev(
+            86,
+            EventType.ACTION_CANCELLED,
+            {
+                "previous_event_id": 85,
+                "reason_code": "other_cancelled",
+                "short_ru": "не нужно",
+                "short_uz": "kerak emas",
+                "full_ru": "Решила пока не закрывать кредит.",
+                "full_uz": "Hozircha kreditni yopmaslikni qaror qildi.",
+            },
+            datetime(2026, 4, 22, 10, tzinfo=UTC),
+        ),
+    ]
+    state = compute_track_c(events, now=date(2026, 4, 23))
+    assert state.kind == TrackStateKind.CLOSED_NEGATIVE
+    assert state.full_ru == "Решила пока не закрывать кредит."
+    assert state.full_uz == "Hozircha kreditni yopmaslikni qaror qildi."
+
+
 def test_legacy_reason_field_fallback() -> None:
     """Legacy events with `reason`/`description` (no `_ru`/`_uz`) fall back."""
     events = [

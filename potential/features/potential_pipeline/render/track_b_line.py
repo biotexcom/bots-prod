@@ -101,9 +101,10 @@ def _build_analysis_active_line(state: AnalysisTrackState) -> str:
 def _build_treatment_active_line(state: AnalysisTrackState) -> str:
     assert state.treatment_end_date is not None
     end_iso = _fmt_date(state.treatment_end_date)
+    short = state.short_uz if _lang_var.get() == "uz" else state.short_ru
     if state.overdue_days > 0:
-        return AnalysisMainLineTemplates.treatment_overdue(end_iso)
-    return AnalysisMainLineTemplates.treatment_in_time(end_iso)
+        return AnalysisMainLineTemplates.treatment_overdue(end_iso, short=short)
+    return AnalysisMainLineTemplates.treatment_in_time(end_iso, short=short)
 
 
 def _build_closed_success_line(state: AnalysisTrackState) -> str:

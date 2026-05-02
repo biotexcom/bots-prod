@@ -21,6 +21,9 @@ from potential.features.potential_pipeline.callbacks import (
 from potential.features.potential_pipeline.render.formatting import (
     format_card_header,
 )
+from potential.features.potential_pipeline.render.full_text_block import (
+    format_full_text_block,
+)
 from potential.features.potential_pipeline.render.track_a_line import (
     build_track_a_line,
 )
@@ -62,10 +65,21 @@ def _final_reason(final: object) -> str:
     return getattr(final, "reason_ru", None) or ""
 
 
+def _final_full(final: object) -> tuple[str, str]:
+    """Pick `(full_ru, full_uz)` from a FinalState; default ('', '')."""
+    if final is None:
+        return "", ""
+    return getattr(final, "full_ru", "") or "", getattr(final, "full_uz", "") or ""
+
+
 def _build_mode_body(card: PotentialCardData) -> str:
-    """Phase S12 §1.3 — render the per-mode body with HTML-escape on every
-    untrusted (LLM-derived or trainee-derived) string before embedding into
-    `parse_mode="HTML"` text (review-pr finding C1).
+    """Phase S13 §3 — track-line + `<blockquote expandable>{full_*}</blockquote>`.
+
+    Replaces the S12 per-track `<blockquote>{line}</blockquote>` wrap with the
+    plain track-line followed by the expandable accordion. Mode banners
+    (REJECTED / NOT_JOINED / OTHER_ACTIVE) gain the same accordion when the
+    source event has `full_*`.
+    HTML-escape happens at the embedding boundary on every untrusted string.
     """
     if card.mode == CardMode.IN_PROGRAM and card.final is not None:
         return MainCardTemplates.mode_in_program_banner(
@@ -74,37 +88,54 @@ def _build_mode_body(card: PotentialCardData) -> str:
     if card.mode == CardMode.REJECTED:
         at = card.final.at.isoformat() if card.final else ""
         reason = _html.escape(_final_reason(card.final))
-        return MainCardTemplates.mode_rejected_banner(at_iso=at, reason=reason)
+        full_ru, full_uz = _final_full(card.final)
+        banner = MainCardTemplates.mode_rejected_banner(at_iso=at, reason=reason)
+        block = format_full_text_block(full_ru=full_ru, full_uz=full_uz)
+        return f"{banner}\n{block}" if block else banner
     if card.mode == CardMode.NOT_JOINED:
         at = card.final.at.isoformat() if card.final else ""
         reason = _html.escape(_final_reason(card.final))
-        return MainCardTemplates.mode_not_joined_banner(at_iso=at, reason=reason)
+        full_ru, full_uz = _final_full(card.final)
+        banner = MainCardTemplates.mode_not_joined_banner(at_iso=at, reason=reason)
+        block = format_full_text_block(full_ru=full_ru, full_uz=full_uz)
+        return f"{banner}\n{block}" if block else banner
     if card.mode == CardMode.OTHER_ACTIVE:
-        # S6 Phase 10: track C active hides A/B per other-flow.md "Главная
-        # карточка когда 'Другое' активно". Show only the C line.
+        # S6 Phase 10: track C active hides A/B per other-flow.md.
         track_c = card.track_c
         lang = _lang_var.get()
         description = track_c.description_uz if lang == "uz" else track_c.description_ru
         end_date_iso = (
             track_c.end_date.isoformat() if track_c.end_date is not None else ""
         )
-        return MainCardTemplates.mode_other_active_banner(
+        banner = MainCardTemplates.mode_other_active_banner(
             description=_html.escape(description or ""),
             end_date_iso=end_date_iso,
             overdue_days=track_c.overdue_days,
         )
-    # NORMAL: render Track A + Track B lines, each wrapped in
-    # `<blockquote>` per Phase S12 §1.3. Track lines internally call
-    # bilingual templates that interpolate trainee/LLM-derived strings;
-    # we escape them HERE at the embedding boundary.
+        block = format_full_text_block(
+            full_ru=track_c.full_ru,
+            full_uz=track_c.full_uz,
+        )
+        return f"{banner}\n{block}" if block else banner
+    # NORMAL: track-line followed by expandable block when full_* present.
+    parts: list[str] = []
     line_a = _html.escape(build_track_a_line(card.track_a))
-    line_b = _html.escape(build_track_b_line(card.track_b))
-    return "\n".join(
-        [
-            f"<blockquote>{line_a}</blockquote>",
-            f"<blockquote>{line_b}</blockquote>",
-        ]
+    parts.append(line_a)
+    block_a = format_full_text_block(
+        full_ru=card.track_a.full_ru,
+        full_uz=card.track_a.full_uz,
     )
+    if block_a:
+        parts.append(block_a)
+    line_b = _html.escape(build_track_b_line(card.track_b))
+    parts.append(line_b)
+    block_b = format_full_text_block(
+        full_ru=card.track_b.full_ru,
+        full_uz=card.track_b.full_uz,
+    )
+    if block_b:
+        parts.append(block_b)
+    return "\n".join(parts)
 
 
 def _btn(text: str, action: CardAction) -> InlineKeyboardButton:

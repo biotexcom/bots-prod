@@ -148,6 +148,8 @@ def test_treatment_in_time_ru() -> None:
         treatment_event_id=10,
     )
     line = build_track_b_line(state)
+    # S13 §3.1: «short» prefix only when state.short_ru non-empty (legacy events
+    # without short_* still render the bare line as before).
     assert line == "🤒 Лечится до 02.05.2026"
 
 
@@ -269,3 +271,58 @@ def test_uz_closed_no_show_uses_uz_reason() -> None:
     line = build_track_b_line(state)
     assert "javob bermayapti" in line
     assert "ru text" not in line
+
+
+# ===== S13 sub-scope A: «short» quote embedding =====
+
+
+def test_treatment_active_embeds_short_in_quotes_ru() -> None:
+    """S13 §3.1 — TREATMENT_ACTIVE renders `«{short_ru}»` next to date."""
+    state = AnalysisTrackState(
+        kind=TrackStateKind.TREATMENT_ACTIVE,
+        short_ru="Хламидиоз",
+        short_uz="Xlamidioz",
+        full_ru="Антибиотики 14 дней.",
+        full_uz="Antibiotik 14 kun.",
+        treatment_end_date=date(2026, 6, 14),
+    )
+    line = build_track_b_line(state)
+    assert "«Хламидиоз»" in line
+    assert "14.06.2026" in line
+
+
+def test_treatment_active_omits_quotes_when_short_empty() -> None:
+    """No `«»` rendered when `short_*` empty (legacy events)."""
+    state = AnalysisTrackState(
+        kind=TrackStateKind.TREATMENT_ACTIVE,
+        treatment_end_date=date(2026, 5, 2),
+    )
+    line = build_track_b_line(state)
+    assert "«" not in line
+
+
+def test_treatment_cancel_embeds_short_in_quotes_ru() -> None:
+    """S13 §3.1 — closed_negative TREATMENT_CANCEL renders `«»` quote."""
+    state = AnalysisTrackState(
+        kind=TrackStateKind.CLOSED_NEGATIVE,
+        treatment_end_date=date(2026, 5, 2),
+        closed_reason_code=ReasonCode.NOT_TREATED.value,
+        closed_reason_ru="бросила сама",
+        closed_reason_uz="o'zi tashladi",
+    )
+    line = build_track_b_line(state)
+    assert "«бросила сама»" in line
+
+
+def test_no_show_embeds_short_in_quotes_uz() -> None:
+    """S13 §3.1 — closed_negative NO_SHOW renders `«»` quote (UZ branch)."""
+    _lang_var.set("uz")
+    state = AnalysisTrackState(
+        kind=TrackStateKind.CLOSED_NEGATIVE,
+        appointment_date=date(2026, 4, 22),
+        closed_reason_code=ReasonCode.NO_SHOW.value,
+        closed_reason_ru="забыла",
+        closed_reason_uz="unutgan",
+    )
+    line = build_track_b_line(state)
+    assert "«unutgan»" in line

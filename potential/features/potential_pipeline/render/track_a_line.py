@@ -14,6 +14,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 from libs.i18n import _lang_var, _plural_ru, _plural_uz
+from potential.features.potential_pipeline.render.weekday import format_day_month
 from potential.features.potential_pipeline.templates.period_templates import (
     PeriodMainLineTemplates,
 )
@@ -67,7 +68,9 @@ def build_track_a_line(state: PeriodTrackState) -> str:
         )
 
     if state.kind == TrackStateKind.CLOSED_NEGATIVE:
-        reason = (
+        # S13 §3.1: `closed_reason_*` IS the LLM-emitted `short_*` summary —
+        # consumed directly as the «»-quoted token in the line.
+        short = (
             state.closed_reason_uz
             if _lang_var.get() == "uz"
             else state.closed_reason_ru
@@ -77,18 +80,16 @@ def build_track_a_line(state: PeriodTrackState) -> str:
             assert state.closed_at is not None
             days = state.coke_total_days
             return PeriodMainLineTemplates.closed_stopped(
-                start_iso=_fmt_date(state.coke_start),
-                end_iso=_fmt_date(state.closed_at),
-                days_word=f"{days} {_days_word(days)}",
-                reason=reason,
+                days_word=str(days),
+                end_day_month=format_day_month(state.closed_at),
+                short=short,
             )
         if state.closed_reason_code == ReasonCode.PERIOD_CANCELLED.value:
             assert state.expected is not None
             assert state.closed_at is not None
             return PeriodMainLineTemplates.closed_period_cancelled(
-                expected_iso=_fmt_date(state.expected),
-                cancelled_iso=_fmt_date(state.closed_at),
-                reason=reason,
+                cancelled_day_month=format_day_month(state.closed_at),
+                short=short,
             )
 
     # Unknown -- fall back to empty placeholder. Should be unreachable per

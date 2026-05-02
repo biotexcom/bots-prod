@@ -30,6 +30,10 @@ class FinalState:
     at: date
     reason_ru: str | None = None
     reason_uz: str | None = None
+    # S13 sub-scope A: bilingual full-text body for the expandable accordion
+    # below the mode banner (REJECTED / NOT_JOINED / OTHER_ACTIVE).
+    full_ru: str = ""
+    full_uz: str = ""
 
     @property
     def reason(self) -> str | None:
@@ -46,10 +50,24 @@ def compute_finality(events: list[CandidateEvent]) -> FinalState | None:
         # Bilingual reason: prefer typed _ru/_uz fields written by services
         # since S5; legacy events (pre-S5) used a single `reason` field.
         legacy_reason = ev.payload.get("reason")
+        # S13: prefer canonical `short_*` (S12+) over legacy `reason_*` for the
+        # banner short text; `full_*` powers the expandable accordion.
+        short_ru = (
+            ev.payload.get("short_ru")
+            or ev.payload.get("reason_ru")
+            or legacy_reason
+        )
+        short_uz = (
+            ev.payload.get("short_uz")
+            or ev.payload.get("reason_uz")
+            or legacy_reason
+        )
         return FinalState(
             status=status,
             at=ev.created_at.date(),
-            reason_ru=ev.payload.get("reason_ru") or legacy_reason,
-            reason_uz=ev.payload.get("reason_uz") or legacy_reason,
+            reason_ru=short_ru,
+            reason_uz=short_uz,
+            full_ru=str(ev.payload.get("full_ru", "")),
+            full_uz=str(ev.payload.get("full_uz", "")),
         )
     return None

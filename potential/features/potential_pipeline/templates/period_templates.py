@@ -59,38 +59,37 @@ class PeriodMainLineTemplates:
     @staticmethod
     def closed_stopped(
         *,
-        start_iso: str,
-        end_iso: str,
         days_word: str,
-        reason: str,
+        end_day_month: str,
+        short: str,
     ) -> str:
+        """S13 §3.1: `💊❌ Коки · «{short}»` / `перестала на N-й день, DD месяц`."""
         return _t(
             ru=(
-                f"💊❌ Пила коки {start_iso}–{end_iso} ({days_word}, перестала)\n"
-                f'   Причина: "{reason}"'
+                f"💊❌ Коки · «{short}»\n"
+                f"перестала на {days_word} день, {end_day_month}"
             ),
             uz=(
-                f"💊❌ Kokini ichgan {start_iso}–{end_iso} ({days_word}, to'xtatgan)\n"
-                f'   Sababi: "{reason}"'
+                f"💊❌ Koki · «{short}»\n"
+                f"{days_word}-kuni to'xtatgan, {end_day_month}"
             ),
         )
 
     @staticmethod
     def closed_period_cancelled(
         *,
-        expected_iso: str,
-        cancelled_iso: str,
-        reason: str,
+        cancelled_day_month: str,
+        short: str,
     ) -> str:
+        """S13 §3.1: `⏳❌ Ждали месячные · «{short}»` / `отменили DD месяц`."""
         return _t(
             ru=(
-                f"⏳❌ Ждали месячные до {expected_iso} — отменили {cancelled_iso}\n"
-                f'   Причина: "{reason}"'
+                f"⏳❌ Ждали месячные · «{short}»\n"
+                f"отменили {cancelled_day_month}"
             ),
             uz=(
-                f"⏳❌ Oylik kutilgan edi {expected_iso} gacha — "
-                f"bekor qilindi {cancelled_iso}\n"
-                f'   Sababi: "{reason}"'
+                f"⏳❌ Oylik kutilgan edi · «{short}»\n"
+                f"bekor qilindi {cancelled_day_month}"
             ),
         )
 

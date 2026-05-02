@@ -222,15 +222,18 @@ def test_render_main_card_calls_edit_with_html_parse_mode() -> None:
 
 
 def test_main_card_body_wraps_tracks_in_blockquote() -> None:
-    """The NORMAL-mode body MUST wrap each track line in `<blockquote>`."""
-    from datetime import UTC, datetime
+    """S13 §3.2 — track-line is rendered plain; only `<blockquote expandable>`
+    appears for tracks with non-empty `full_*`. The S12 contract that wrapped
+    every track line in a non-expandable `<blockquote>` is superseded.
+    """
+    from datetime import UTC, date, datetime
 
     from call_bot.models.contact import Contact
     from potential.features.potential_pipeline.render.main_card import (
         build_main_card_text,
     )
     from potential.models.card_data import PotentialCardData
-    from potential.models.enums import CardMode
+    from potential.models.enums import CardMode, TrackStateKind
     from potential.models.track_state import (
         AnalysisTrackState,
         OtherTrackState,
@@ -238,19 +241,36 @@ def test_main_card_body_wraps_tracks_in_blockquote() -> None:
     )
 
     now = datetime.now(UTC)
+    # Both tracks carry full_*: expect exactly 2 <blockquote expandable>.
     card = PotentialCardData(
         contact=Contact(id=42, created_at=now, updated_at=now),
         phones=[],
         events=[],
-        track_a=PeriodTrackState(),
-        track_b=AnalysisTrackState(),
+        track_a=PeriodTrackState(
+            kind=TrackStateKind.CLOSED_NEGATIVE,
+            expected=date(2026, 4, 15),
+            closed_at=date(2026, 4, 18),
+            closed_reason_code="period_cancelled",
+            closed_reason_ru="x",
+            closed_reason_uz="x",
+            full_ru="alpha",
+            full_uz="alpha",
+        ),
+        track_b=AnalysisTrackState(
+            kind=TrackStateKind.TREATMENT_ACTIVE,
+            short_ru="y",
+            short_uz="y",
+            full_ru="beta",
+            full_uz="beta",
+            treatment_end_date=date(2026, 6, 14),
+        ),
         track_c=OtherTrackState(),
         final=None,
         mode=CardMode.NORMAL,
     )
     text = build_main_card_text(card)
-    # Two tracks in NORMAL mode → exactly 2 <blockquote> tags.
-    assert text.count("<blockquote>") == 2
+    # Both tracks have full_* → exactly 2 expandable accordion blocks.
+    assert text.count("<blockquote expandable>") == 2
     assert text.count("</blockquote>") == 2
 
 

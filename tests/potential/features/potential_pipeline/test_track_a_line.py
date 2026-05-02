@@ -117,6 +117,7 @@ def test_closed_success_partial_ru(ru_lang: None) -> None:
 
 
 def test_closed_negative_stopped_ru(ru_lang: None) -> None:
+    """S13 §3.1: `💊❌ Коки · «{short}»` / `перестала на N день, DD месяц`."""
     _ = ru_lang
     state = PeriodTrackState(
         kind=TrackStateKind.CLOSED_NEGATIVE,
@@ -128,11 +129,13 @@ def test_closed_negative_stopped_ru(ru_lang: None) -> None:
         closed_reason_uz="yon ta'sirlar",
     )
     line = build_track_a_line(state)
-    assert "💊❌ Пила коки 25.04.2026–29.04.2026 (5 дней, перестала)" in line
-    assert "побочки" in line
+    assert "💊❌ Коки" in line
+    assert "«побочки, тошнота»" in line
+    assert "29 апреля" in line
 
 
 def test_closed_negative_period_cancelled_ru(ru_lang: None) -> None:
+    """S13 §3.1: `⏳❌ Ждали месячные · «{short}»` / `отменили DD месяц`."""
     _ = ru_lang
     state = PeriodTrackState(
         kind=TrackStateKind.CLOSED_NEGATIVE,
@@ -143,8 +146,9 @@ def test_closed_negative_period_cancelled_ru(ru_lang: None) -> None:
         closed_reason_uz="siklda xato",
     )
     line = build_track_a_line(state)
-    assert "⏳❌ Ждали месячные до 25.07.2026 — отменили 27.07.2026" in line
-    assert "ошибка цикла" in line
+    assert "⏳❌ Ждали месячные" in line
+    assert "«ошибка цикла»" in line
+    assert "отменили 27 июля" in line
 
 
 def test_closed_negative_stopped_uz(uz_lang: None) -> None:
@@ -160,7 +164,7 @@ def test_closed_negative_stopped_uz(uz_lang: None) -> None:
     )
     line = build_track_a_line(state)
     assert "to'xtatgan" in line
-    assert "yon ta'sirlar" in line
+    assert "«yon ta'sirlar»" in line
 
 
 def test_waiting_uz(uz_lang: None) -> None:
@@ -170,3 +174,39 @@ def test_waiting_uz(uz_lang: None) -> None:
         expected=date(2026, 4, 25),
     )
     assert "Oylik kutilmoqda" in build_track_a_line(state)
+
+
+def test_period_cancelled_state_embeds_short_in_quotes_ru(ru_lang: None) -> None:
+    """S13 sub-scope A — closed_reason_ru is embedded in `«»` quotes per design §3.1."""
+    _ = ru_lang
+    state = PeriodTrackState(
+        kind=TrackStateKind.CLOSED_NEGATIVE,
+        expected=date(2026, 4, 15),
+        closed_at=date(2026, 4, 18),
+        closed_reason_code=ReasonCode.PERIOD_CANCELLED.value,
+        closed_reason_ru="передумала",
+        closed_reason_uz="fikrini o'zgartirdi",
+        full_ru="...",
+        full_uz="...",
+    )
+    line = build_track_a_line(state)
+    assert "«передумала»" in line
+    assert "отменили 18 апреля" in line
+
+
+def test_coke_stopped_state_embeds_short_in_quotes_uz(uz_lang: None) -> None:
+    """S13 sub-scope A — closed_reason_uz is embedded in `«»` quotes per design §3.1."""
+    _ = uz_lang
+    state = PeriodTrackState(
+        kind=TrackStateKind.CLOSED_NEGATIVE,
+        coke_start=date(2026, 4, 16),
+        closed_at=date(2026, 4, 20),
+        coke_total_days=5,
+        closed_reason_code=ReasonCode.STOPPED_COKE.value,
+        closed_reason_ru="побочки",
+        closed_reason_uz="yon ta'sir",
+        full_ru="...",
+        full_uz="...",
+    )
+    line = build_track_a_line(state)
+    assert "«yon ta'sir»" in line
