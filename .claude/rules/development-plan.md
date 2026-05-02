@@ -85,6 +85,67 @@ Completed phases: see `docs/plans/` + `PROGRESS.md` + `git log --oneline`.
 ### potential
 Completed phases (S1a–S13): see `CLAUDE.md` per-phase done bullets, `PROGRESS.md` per-phase outcomes, and `docs/plans/` for implementation plans + `git log --oneline`. New pipeline package `potential/` alongside `call_bot/`. Full architecture: `docs/potential/architecture.md`. Business specs: `docs/potential/*.md`.
 
+#### Phase S16 (PENDING — scoped 2026-05-02): Fix CANCEL routing collision (9 flow handlers)
+
+**Design spec:** `docs/plans/2026-05-02-phase-s16-design.md`.
+
+**Motivation:** runtime log review (2026-05-02) showed `AssertionError: state.expected is not None` inside `sub_period.py:57`, fired from `period_cancel_flow.on_cancel` when the trainee was actually in `TreatmentCancelSG.waiting_input` (not `PeriodCancelSG`). Root cause: 9 flow CANCEL handlers register `@parent.callback_query(FlowStepCb.filter(F.step == FlowStepAction.CANCEL))` WITHOUT a `StateFilter`. `FlowStepCb` carries no flow identifier, so all 9 match the same callback; aiogram's "first match wins" routes any cancel-tap to whichever flow's CANCEL handler was registered first — regardless of which flow the trainee is actually inside. Wrong handler then renders a sub-card whose track-state doesn't satisfy the pre-conditions → AssertionError → background render task fails → user-visible "buttons stop working" (the message edit never lands, subsequent taps stack on stale UI).
+
+**Affected files (9 CANCEL handlers + drift-lock test):**
+
+```
+potential/features/potential_pipeline/handlers/track_a/period_cancel_flow.py:125
+potential/features/potential_pipeline/handlers/track_a/coke_stop_flow.py:119
+potential/features/potential_pipeline/handlers/track_b/analyses_cancel_flow.py:123
+potential/features/potential_pipeline/handlers/track_b/treatment_cancel_flow.py:126
+potential/features/potential_pipeline/handlers/track_b/verdict_rejected_flow.py:126
+potential/features/potential_pipeline/handlers/track_c/other_cancel_flow.py:118
+potential/features/potential_pipeline/handlers/finale/not_joined_flow.py:151
+potential/features/potential_pipeline/handlers/archive/archive_flow.py:401
+potential/features/potential_pipeline/handlers/callback/return_flow.py:462
+```
+
+**Fix pattern** — every CANCEL handler must add `StateFilter(<flow's StatesGroup state>)` to the decorator. Example:
+
+Before:
+```python
+@parent.callback_query(FlowStepCb.filter(F.step == FlowStepAction.CANCEL))
+async def on_cancel(...):
+    ...
+```
+
+After:
+```python
+@parent.callback_query(
+    StateFilter(TreatmentCancelSG.waiting_input),
+    FlowStepCb.filter(F.step == FlowStepAction.CANCEL),
+)
+async def on_cancel(...):
+    ...
+```
+
+For PreconfirmTextInputFlow consumers (`archive_flow`, `return_flow`) the StateFilter must include BOTH their inner `waiting_input` AND any preconfirm-step-0 state (`step0_suggestions`) since CANCEL is reachable from both surfaces. Verify per-flow during implementation.
+
+**Drift-lock test** — `tests/potential/features/potential_pipeline/handlers/test_cancel_handlers_have_state_filter.py` (NEW): source-grep walks all 9 files; for every `@parent.callback_query(FlowStepCb.filter(F.step == FlowStepAction.CANCEL))` decorator, asserts a `StateFilter(...)` adjoins it. Future flows that forget the filter fail at CI.
+
+**Sequence relative to S14/S15:** **independent**. S16 is a self-contained bug fix touching only 9 decorator lines + 1 new test file. Can land BEFORE S14/S15 as a pure stabilization commit. Recommended order: **S16 → S14 → S15** (S16 first because the bug affects production today and S14 will rewrite many of the same handler files anyway; better to fix on the smaller surface).
+
+**Pre-mortem:**
+- **PM-S16-1** — adding StateFilter on CANCEL might break flows where CANCEL was reachable from a state other than `waiting_input` (e.g. preconfirm step-0). Cover via per-file audit during implementation; explicit StateFilter list per consumer.
+- **PM-S16-2** — DatePicker CANCEL handlers (`period_waiting_picker`, `coke_start_picker`, `analyses_reschedule_picker`, `period_reschedule_picker`, `treatment_retake_picker`, `analyses_picker`, `other_end_date_picker`, `other_reschedule_picker`, `treatment_prolong_choice`) ALREADY have `StateFilter(<picker_SG.waiting_date>)` paired with `SimpleCalendarCallback.filter()` per current code — verify no regression.
+- **PM-S16-3** — same routing bug may exist on SAVE handlers in `@parent.message` registrations. Audit during implementation. Currently `@parent.message(<SG.waiting_input>, F.text)` already has StateFilter built in, so this should be fine — confirm with grep.
+
+**Out of scope:**
+- Earlier "pot_card_action_no_opened_contact" + "pot_back_no_msg_id" warnings observed in same log — separate issue: post-restart Redis is empty, opened_contact_id is missing. Distinct from CANCEL routing. Track as follow-up if it reproduces in normal use after S16 lands.
+
+**Workflow:**
+1. After this entry commits + design-doc commits, S16 can be implemented IMMEDIATELY (no `/clear` needed — trivial scope).
+2. Implementation: 9 decorator edits + 1 drift-lock test + run pytest to confirm no scenario breakage.
+3. Post-work cycle per §3.2: `/lint` → `/test-quality` → `/audit` → `/pr-review-toolkit:review-pr` → `/commit` → `/progress`.
+
+**Spec updates (MANDATORY per rule 1.1):**
+- `.claude/rules/handlers.md §38` — add explicit rule «every flow CANCEL handler MUST carry `StateFilter(<flow_SG.state>)` adjacent to the `FlowStepCb.filter` to prevent first-match-wins collision».
+
 #### Phase S15 (PENDING — scoped 2026-05-02): Two-doctor verdict for surrogate+donor program
 
 **Design spec (authoritative — single source of truth):** `docs/plans/2026-05-02-phase-s15-design.md`. This entry is a high-level pointer.
