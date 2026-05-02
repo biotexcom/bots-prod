@@ -45,3 +45,41 @@ def test_choice_literal_values_match_inventory() -> None:
     for choice in ("date_only", "clarify", "back"):
         cb = TreatmentProlongChoice(choice=choice, contact_id=1)
         TreatmentProlongChoice.unpack(cb.pack())
+
+
+def test_handle_date_only_guards_empty_payload() -> None:
+    """/pr-review C2: when the latest treatment event can't be located in the
+    event store (drift between card fetch + event read), `handle_date_only`
+    must fail loudly — log error + popup save_failed_retry — instead of
+    silently writing an event with empty short_*/full_*.
+    """
+    from pathlib import Path
+
+    src = Path(
+        "potential/features/potential_pipeline/handlers/track_b/"
+        "treatment_prolong_choice.py",
+    ).read_text()
+    # Locate the handle_date_only body
+    start = src.index("async def handle_date_only(")
+    end = src.index("async def stage2_calendar_step_date_only(", start)
+    body = src[start:end]
+    # The for-loop populates latest_payload; the guard must check it after
+    # the loop and route to popup + return.
+    assert "if not latest_payload:" in body, (
+        "C2: handle_date_only must guard against empty latest_payload"
+    )
+    assert "treatment_prolong_date_only_payload_missing" in body, (
+        "C2: missing-payload branch must log a structured error"
+    )
+    assert "popup_save_failed_retry" in body, (
+        "C2: missing-payload branch must show popup_save_failed_retry"
+    )
+    # The guard must be reachable: callback_answer parameter present,
+    # @flags.callback_answer(pre=False) decorator present.
+    assert "callback_answer: CallbackAnswer" in body, (
+        "C2: handle_date_only must accept CallbackAnswer for popup display"
+    )
+    decorator_block = src[src.index("F.choice == \"date_only\""):start]
+    assert "@flags.callback_answer(pre=False)" in decorator_block, (
+        "C2: handle_date_only must have @flags.callback_answer(pre=False)"
+    )

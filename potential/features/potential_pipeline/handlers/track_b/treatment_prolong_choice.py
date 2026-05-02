@@ -22,7 +22,7 @@ from __future__ import annotations
 from typing import Literal
 
 import structlog
-from aiogram import Bot, F, Router
+from aiogram import Bot, F, Router, flags
 from aiogram.filters import StateFilter
 from aiogram.filters.callback_data import CallbackData
 from aiogram.fsm.context import FSMContext
@@ -32,6 +32,7 @@ from aiogram.types import (
     InlineKeyboardButton,
     InlineKeyboardMarkup,
 )
+from aiogram.utils.callback_answer import CallbackAnswer
 from aiogram_calendar import SimpleCalendarCallback
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
@@ -58,6 +59,9 @@ from potential.features.potential_pipeline.render.sub_treatment import (
 from potential.features.potential_pipeline.templates.analysis_templates import (
     TreatmentProlongChoiceTemplates,
     TreatmentProlongTemplates,
+)
+from potential.features.potential_pipeline.templates.main_card import (
+    MainCardTemplates,
 )
 from potential.repositories.protocols import EventReader
 from potential.services.protocols import (
@@ -235,11 +239,13 @@ def create_treatment_prolong_choice_router() -> Router:
         StateFilter(TreatmentProlongChoiceSG.waiting_choice),
         TreatmentProlongChoice.filter(F.choice == "date_only"),
     )
+    @flags.callback_answer(pre=False)
     @inject
     async def handle_date_only(
         cb: CallbackQuery,
         callback_data: TreatmentProlongChoice,
         state: FSMContext,
+        callback_answer: CallbackAnswer,
         card_fetcher: FromDishka[CardFetcher],
         event_reader: FromDishka[EventReader],
         bot: FromDishka[Bot],
@@ -273,6 +279,21 @@ def create_treatment_prolong_choice_router() -> Router:
             if ev.id == latest_event_id:
                 latest_payload = dict(ev.payload)
                 break
+        # /pr-review C2: if the for-loop didn't find the event (drift between
+        # card fetch and event store -- race / ON DELETE CASCADE / cleanup),
+        # `latest_payload` is still empty. SAVE would then write empty
+        # short_*/full_* and the trainee would get a broken track-line on the
+        # main card with no recourse. Fail loudly: log + popup + bail.
+        if not latest_payload:
+            logger.error(
+                "treatment_prolong_date_only_payload_missing",
+                telegram_id=telegram_id,
+                contact_id=contact_id,
+                latest_event_id=latest_event_id,
+            )
+            await state.set_state(None)
+            callback_answer.text = MainCardTemplates.popup_save_failed_retry()
+            return
         addition_ru = str(latest_payload.get("short_ru", ""))
         addition_uz = str(latest_payload.get("short_uz", ""))
         addition_full_ru = str(latest_payload.get("full_ru", ""))
