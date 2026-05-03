@@ -100,6 +100,19 @@ Both `[📅 Перенести]` in sub_dif AND `[📅 Перенести]` in s
 
 Implementation: extend `treatment_prolong_choice.py` pattern OR factor out into a generic helper `reschedule_choice_router(state, save_handler)`. Decide during implementation.
 
+## 4.7 Files to delete in S17 implementation
+
+After S17 retires Mode 4 + Mode 5 banners, the following files become dead code and MUST be deleted in the same commit:
+
+- `potential/features/potential_pipeline/handlers/finale/sub_finale.py` — old sub_finale (legacy `[💉 Попала в программу]` / `[🏁 Не пошла в программу]` buttons). Replaced by new `sub_dif.py` + `sub_final.py` (S17 §3.3).
+- `potential/features/potential_pipeline/handlers/finale/joined_handler.py` — REWRITE per S17 (no longer renders Mode 4 banner; navigates to list directly after `[✅ Улетела]` event writes `flown` + `status='in_program'`).
+- `potential/features/potential_pipeline/handlers/finale/not_joined_flow.py` — DELETE if entirely superseded by `[❌ Не улетела]` flow in `sub_final`. Note: existing `not_joined_program` events stay in DB (immutable), but no new writes via this flow.
+- `potential/features/potential_pipeline/templates/finale_not_joined.py` — DELETE (templates obsolete).
+- `potential/features/potential_pipeline/render/sub_finale.py` — DELETE (render obsolete).
+- `potential/features/potential_pipeline/templates/main_card.py::mode_in_program_banner` and `mode_not_joined_banner` — DELETE (Mode 4/5 banners gone per S14 §7.6 + S17).
+
+Cross-reference: S14 §7.6 «Sub_finale parked» note is superseded by this §4.7 — sub_finale is no longer parked, it's deleted.
+
 ## 5. Mode 4 + Mode 5 retired
 
 S17 supersedes the «Mode 4 deletion» decision from S14:

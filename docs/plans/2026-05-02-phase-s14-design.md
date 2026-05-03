@@ -530,7 +530,9 @@ Inherits the existing post-S12 drill-down keyboard (4-track buttons + back). Out
 | Track C active (Mode 2) | 🔴 (popup: close Other) | 🔴 (popup: close Other) | 🟢 | 🔴 |
 | All closed (CLOSED_SUCCESS) | 🔵 | 🔵 | 🔵 | 🔵 (preconditions met) |
 
-**Always 🔵 (always clickable):** `[🗑 В архив]`, `[↩️ В обзвон]`, `[✏️ Изменить]`, `[◀ К списку]`, `[◀ Назад]`.
+**Always 🔵 (always clickable):** `[✏️ Изменить]`, `[◀ К списку]`, `[◀ Назад]`.
+
+**Conditional (per S18):** `[🗑 В архив]` and `[↩️ В обзвон]` are 🔵 when all tracks closed/empty, 🔴 when any track active (popup `⚠️ Завершите активные действия`). See `docs/plans/2026-05-03-phase-s18-design.md` for details. **S18 supersedes** the original «always 🔵» rule for these two buttons.
 
 ### Static popup texts for 🔴 buttons
 
