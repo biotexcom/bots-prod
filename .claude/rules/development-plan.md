@@ -85,6 +85,97 @@ Completed phases: see `docs/plans/` + `PROGRESS.md` + `git log --oneline`.
 ### potential
 Completed phases (S1a–S13): see `CLAUDE.md` per-phase done bullets, `PROGRESS.md` per-phase outcomes, and `docs/plans/` for implementation plans + `git log --oneline`. New pipeline package `potential/` alongside `call_bot/`. Full architecture: `docs/potential/architecture.md`. Business specs: `docs/potential/*.md`.
 
+#### Phase S17 (PENDING — scoped 2026-05-03, INITIAL — needs UI session): Финализация — ДИФ + Улетела (replaces Mode 4/5)
+
+**Design spec (initial draft):** `docs/plans/2026-05-03-phase-s17-design.md`. Card layouts / texts / colors / button copy still TBD — needs follow-up session.
+
+**Motivation:** business workflow has two-step finalization that the current Mode 4 (`💉 В программе`) + Mode 5 (`🏁 Не пошла в программу`) doesn't model. Manager needs to track: (1) when surrogate gets the Дифферелин injection (only for сурмама-only path), and (2) when the girl flies to Kyiv for IVF procedure. Current «Попала в программу» / «Не пошла в программу» buttons are too coarse — they collapse two real-world events into one decision.
+
+**Triggers:**
+
+| Path | Button | Becomes 🔵 when |
+|------|--------|-----------------|
+| Сурмама only | `[💉 ДИФ]` | 1-й врач ✅ AND ≥17 coke tablets drunk |
+| Сурмама + донор | `[🎉 Финал]` | 1-й врач ✅ AND 2-й врач ✅ AND ≥17 coke tablets drunk |
+
+**State machine:**
+
+Сурмама only:
+```
+Аналыsis ✅ + coke active in parallel
+  ↓ (when coke_day ≥ 17)
+[💉 ДИФ] becomes 🔵
+  ↓ tap
+sub_dif (NEW): [✅ Уколола] / [📅 Перенести] / [❌ Не уколола] / [◀ Назад]
+  ↓ Уколола → event `dif_injected`
+[💉 ДИФ] disappears, [🎉 Финал] appears 🔵
+  ↓ tap
+sub_final (NEW): [✅ Улетела] / [📅 Перенести] / [❌ Не улетела] / [◀ Назад]
+  ↓ Улетела → event `flown` → status='in_program'
+  ↓ Не улетела → LLM text input → event `not_flown` → status='not_joined'
+```
+
+Сурмама + донор (no ДИФ step — donor doctor handles the DIF-equivalent):
+```
+Analysis ✅ + 1st doctor ✅ + 2nd doctor (donor) ✅ + coke active in parallel
+  ↓ (when coke_day ≥ 17)
+[🎉 Финал] becomes 🔵
+  ↓ tap
+sub_final (same as above): [✅ Улетела] / [📅 Перенести] / [❌ Не улетела] / [◀ Назад]
+```
+
+**New events** (extend `EventType` enum):
+- `dif_injected` (payload: date, optional notes; only сурмама only path)
+- `dif_skipped` (payload: short_*/full_* from LLM; only сурмама only path)
+- `dif_rescheduled` (payload: new_date, optional short_*/full_*)
+- `flown` (payload: date) — REPLACES `joined_program`; sets `status='in_program'`
+- `not_flown` (payload: short_*/full_* from LLM) — REPLACES `not_joined_program`; sets `status='not_joined'`
+- `flight_rescheduled` (payload: new_date, optional short_*/full_*)
+
+**Migration of legacy events:** `joined_program` and `not_joined_program` events stay in DB as-is (immutable history); fold logic treats `flown`==`joined_program` and `not_flown`==`not_joined_program` semantically. New writes use `flown` / `not_flown` only.
+
+**Перенести 2-button choice** — reuse exact `treatment_prolong_choice` pattern from S13 (`[📅 Только дата]` / `[📝 Уточнить]`). Identical button labels.
+
+**Popup for 🔴 buttons:** `⚠️ Жди до 17-го дня коков` (static, both ДИФ + Финал when not yet 17 tablets).
+
+**Mode 4 + Mode 5 retired entirely:**
+- Old `[💉 Попала в программу]` button → DELETED, replaced by ДИФ→Финал flow.
+- Old `[🏁 Не пошла в программу]` button → DELETED, replaced by `[❌ Не улетела]` inside sub_final.
+- This supersedes S14's "Mode 4 IN_PROGRAM banner deleted" decision and extends it: Mode 5 also deleted from main-card surface (banner + button).
+
+**Sequencing:** S17 depends on **S15** (program_type field + 2nd doctor verdict events) AND on **S14** (3-line layout, button color states, Variant C dates). Recommended order: S16 → S14 → S15 → S17.
+
+**Files affected (preview):**
+- `db/migrations/potential/00X_dif_flown_events.sql` — extend `EventType` enum
+- `potential/models/enums.py` — add 6 new event types + new TrackStateKind values
+- `potential/services/track_state/finality.py` — extend with ДИФ + Улетела state branches
+- `potential/services/dif_service.py` — NEW (record_dif_injected / record_dif_skipped / reschedule_dif)
+- `potential/services/flown_service.py` — NEW (record_flown / record_not_flown / reschedule_flight)
+- `potential/features/potential_pipeline/handlers/finale/dif_*.py` — NEW handlers
+- `potential/features/potential_pipeline/handlers/finale/flown_*.py` — NEW handlers
+- `potential/features/potential_pipeline/render/sub_dif.py` — NEW
+- `potential/features/potential_pipeline/render/sub_final.py` — NEW
+- `potential/features/potential_pipeline/render/main_card.py` — replace Финал button logic per path
+- `potential/features/potential_pipeline/templates/main_card.py` — new button labels (`[💉 ДИФ]`, `[🎉 Финал]` already exists)
+- `potential/features/potential_pipeline/templates/finale_*.py` — NEW template files for ДИФ + Улетела sub-cards
+
+**Open items (need follow-up session BEFORE implementation):**
+- Card layout (sub_dif / sub_final headers — track-state on top, like other sub-cards)
+- Button color matrix for ДИФ + Финал (when each is 🔵 / 🔴 / 🟢)
+- Card display: how to show ДИФ-injected state (similar to existing tracks?)
+- Track-line on main card for «ждёт ДИФ» / «ждёт улёта» states (similar to S15 WAITING_DONOR_VERDICT)
+- Бизнес-вопрос: при `[❌ Не уколола]` контакт финализируется как `not_joined`, или остаётся в каком-то промежуточном state?
+- Бизнес-вопрос: при `[📅 Перенести]` ДИФ — это переносит ДИФ-укол на новую дату? Что значит «дата ДИФ» в UI?
+- Бизнес-вопрос: что если 17-й день коков НЕ наступил а флоу таблеток уже закрылся (например прекратила пить)? ДИФ навсегда красная?
+
+**Workflow:**
+1. This entry commits as initial scope.
+2. Follow-up session: discuss UI layouts, button colors, exact text, open business questions → expand design-doc.
+3. After full design done — `/clear`, write implementation plan via `superpowers:writing-plans`.
+4. Plan goes to `docs/plans/2026-05-03-phase-s17.md`.
+5. Implement in main context.
+6. Post-work cycle per §3.2.
+
 #### Phase S16 (PENDING — scoped 2026-05-02): Fix CANCEL routing collision (9 flow handlers)
 
 **Design spec:** `docs/plans/2026-05-02-phase-s16-design.md`.
