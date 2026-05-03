@@ -116,33 +116,156 @@ The current `[🎉 Финал]` slot in main card keyboard becomes a toggle:
 - `[💉 ДИФ]` (сурмама only, before injection)
 - `[🎉 Финал]` (after injection OR сур+донор path)
 
-## 6. Open business questions (need follow-up session)
+## 6. Resolved decisions (post-design-session 2026-05-03)
 
-1. **`[❌ Не уколола]` → status?** Финализуется ли контакт сразу как `not_joined`? Или остаётся в каком-то промежуточном state (например `dif_skipped` без финализации, ждём решения)?
+### 6.1 4-category model (replaces Mode 2 banner exclusivity)
 
-2. **`[📅 Перенести]` ДИФ — что значит «новая дата»?** Это дата планируемого укола ДИФ? Или это дата напоминания «нужно уколоть ДИФ»? Сейчас в коде нет понятия «scheduled DIF date». Если добавляем — где хранится?
+After S17, the main card supports up to **4 parallel category track-lines**:
 
-3. **17-й день коков НЕ наступил, а коки уже закрылись** (например `[❌ Прекратила]` → Track A CLOSED_NEGATIVE). Что с ДИФ? Кнопка навсегда красная? Доступна когда нет активного coke цикла? Или вообще скрывается?
+| Category | Tracks |
+|----------|--------|
+| **A** Period / Coke | Track A (existing) |
+| **B** Analyses / Treatment | Track B (existing) + S15 WAITING_DONOR_VERDICT |
+| **C** Other (Другое) | Track C (existing — but **Mode 2 banner DELETED** — Track C now displays parallel with A/B/D, no longer hides them) |
+| **D** ДИФ / Финал | NEW — replaces Mode 4/5 |
 
-4. **«Улетела» = `status='in_program'`** — подтверждено user'ом. Но нужно ли отдельное поле `flown_at` на `contacts`? Или дата вылета только в payload события?
+All 4 may show simultaneously on a card (e.g. closed period + active treatment + scheduled flight).
 
-5. **Track-line на main card для «ждёт ДИФ» и «ждёт улёта» состояний.** Аналогично S15 `WAITING_DONOR_VERDICT`. Тексты + 3-строка vs 2-строка vs скрытое отображение?
+### 6.2 Track C blocking — strict assignment rule
 
-6. **Что показывает sub_final ПОСЛЕ Уколола?** Header с track-state «✅ ДИФ уколота — ждёт улёта»? Или просто title «🎉 Финал» без контекста?
+`[🔖 Другое]` button color logic:
 
-7. **`flight_rescheduled` много раз подряд** — допустимо ли? Должна ли карточка показывать сколько раз перенесли (`(перенесено N раз)` like treatment)?
+| Condition | Color | On tap |
+|-----------|-------|--------|
+| Track A active OR Track B active | 🔴 | popup `⚠️ Сначала закрой текущие действия` |
+| Track D ever touched (any tap in sub_dif or sub_final) | 🔴 **forever** | popup `⚠️ Уже на этапе ДИФ/Финал` |
+| All A/B closed AND Track D never touched AND no active Track C | 🔵 | open `[🔖 Другое]` flow |
+| Track C currently active | 🟢 | open sub_other |
 
-## 7. UI / card layouts (TBD — needs follow-up session)
+**Display vs assignment:** Track C track-lines (active + closed-with-blockquote) stay visible alongside A/B/D regardless of button color.
 
-Following questions to resolve in next session:
+### 6.3 Track D button transitions
 
-- sub_dif header layout (track-state on top, like other sub-cards: 3-line or 2-line?)
-- sub_final header layout
-- Main card track-line for «ждёт ДИФ» state (between `analysis_result(ok)` and `dif_injected`)
-- Main card track-line for «ждёт улёта» state (between `dif_injected` and `flown`)
-- Button color matrix for ДИФ + Финал (combinations of preconditions)
-- Exact button text labels (`[✅ Уколола]` vs `[✅ Сделала укол]` etc — Russian phrasing review)
-- Bilingual UZ branch wording for ДИФ + Улетела buttons (consult clinic / translator)
+`[🎉 Финал]` slot in keyboard contains:
+
+| Path | Before any DIF/Финал event | After `dif_injected` event |
+|------|----------------------------|----------------------------|
+| Сурмама only | `[💉 ДИФ]` | `[🎉 Финал]` (replaces ДИФ slot) |
+| Сурмама + донор | `[🎉 Финал]` | (no transition — same button throughout) |
+
+`[💉 ДИФ]` and `[🎉 Финал]` NEVER coexist on the same card.
+
+### 6.4 Auto-close coke (in same transaction as the action event)
+
+| Action | Auto-write `coke_stopped` event | Side effect |
+|--------|-------------------------------|-------------|
+| `[✅ Уколола ДИФ]` (sur only) | `coke_stopped(reason='dif_injected', date=today)` | — |
+| `[✅ Улетела]` (sur+donor) | `coke_stopped(reason='flown', date=today)` | + sets `status='in_program'` |
+| `[✅ Улетела]` (sur only) | not needed (coke already stopped on Уколола) | + sets `status='in_program'` |
+| `[❌ Не уколола]` / `[❌ Не улетела]` / `[📅 Перенести]` | NOT auto-stop | — |
+
+When auto-stop happens, sub_coke is no longer accessible (coke is closed).
+
+### 6.5 Manager-close coke flow (`[❌ Прекратила]` in sub_coke)
+
+Becomes **compound flow** (LLM + date) instead of LLM-only:
+
+- Stage 1: LLM text input (`«Введите текст…»` per S13 §E unified prompt)
+- Stage 2: DatePicker (`«Выбери дату»` per S13 §E)
+- SAVE: writes `coke_stopped(date, short_*, full_*)`
+
+`[✅ Допила курс]` stays as-is (just DatePicker, no LLM — день закрытия точно известен).
+
+### 6.6 Negative actions don't finalize
+
+`[❌ Не уколола]` and `[❌ Не улетела]` ONLY record events with LLM reason. They do NOT change `contacts.status`. Contact stays active. Manager finalizes via existing main-card buttons (`[↩️ В обзвон]` or `[🗑 В архив]`).
+
+The `[💉 ДИФ]` (or `[🎉 Финал]`) button stays in keyboard after a negative action — manager can retry.
+
+Per S14 §2.7 button color rule, button stays 🔵 (clickable) — there's no «retry-only» state.
+
+### 6.7 Track D track-line formats (4 patterns)
+
+ДО первого действия в категории D — track-line отсутствует.
+
+| State (after event) | Format | Example |
+|---|---|---|
+| `dif_rescheduled` / `flight_rescheduled` без LLM | 2-line | `💉 ДИФ запланирован`<br>`до 15 мая (через 8 дней)` |
+| `dif_rescheduled` / `flight_rescheduled` с LLM | 3-line + blockquote (S14 §2 pattern) | `💉 ДИФ запланирован`<br>`«ждём анализы крови»`<br>`до 15 мая (через 8 дней)`<br>`<blockquote>врач попросил пересдать кровь до укола, не успели до завтра</blockquote>` |
+| `dif_skipped` / `not_flown` (всегда с LLM) | 3-line + blockquote | `❌ Не уколола ДИФ`<br>`«передумала»`<br>`2 дня назад (5 мая)`<br>`<blockquote>передумала после разговора с врачом — боится побочных эффектов</blockquote>` |
+| `dif_injected` (positive) | 2-line (closed positive per S14) | `✅ ДИФ уколота`<br>`2 дня назад (5 мая)` |
+| `flown` (positive) | контакт пропадает из списка (`status='in_program'`); карточка не доступна | — |
+
+Icon rule per S14 §1.1:
+- `💉` / `✈️` for forward-looking active states (запланирован)
+- `❌` / `✅` for closed states (no domain icon prefix)
+
+### 6.8 Sub_dif and sub_final layouts
+
+Both sub-cards: minimal header (icon + name) + 4 buttons. Per user rule «sub-card text = main card text», but for Track D the sub-card shows just the action label (no track-line context):
+
+**sub_dif** (sur only):
+```
+👩 Маша Иванова, 28 · Ташкент
+🎯 Сурмама
+
+💉 ДИФ
+
+[✅ Уколола]
+[📅 Перенести]
+[❌ Не уколола]
+[◀ Назад]
+```
+
+**sub_final** (both paths):
+```
+👩 Маша Иванова, 28 · Ташкент
+🎯 Сурмама + донор
+
+🎉 Финал
+
+[✅ Улетела]
+[📅 Перенести]
+[❌ Не улетела]
+[◀ Назад]
+```
+
+Если перед открытием был `dif_rescheduled` или `flight_rescheduled` — main card track-line show date, и sub-card повторяет track-line (per rule «sub-card text = main card text» — see S14 §2.5 sub-card layout rule). For non-trivial states the rule applies — for clean «open sub-card» entry (no events yet) just show action title.
+
+### 6.9 Перенести — 2-button choice (reuse S13 treatment_prolong_choice)
+
+After tapping `[📅 Перенести]` in sub_dif or sub_final → reuse exact pattern from S13:
+
+```
+[📅 Только дата]    [📝 Уточнить]
+[◀ Назад]
+```
+
+- `[📅 Только дата]` → DatePicker only, no LLM. Writes `*_rescheduled(new_date)`. Track-line becomes 2-line variant.
+- `[📝 Уточнить]` → compound flow (LLM text → DatePicker). Writes `*_rescheduled(new_date, short_*, full_*)`. Track-line becomes 3-line + blockquote variant.
+
+### 6.10 Triggers — final summary
+
+| Button | Becomes 🔵 |
+|--------|-----------|
+| `[💉 ДИФ]` (sur only) | `analysis_result(verdict='ok')` AND `coke_day ≥ 17` |
+| `[🎉 Финал]` (sur+donor) | `analysis_result(verdict='ok')` AND `analysis_donor_result(verdict='ok')` AND `coke_day ≥ 17` |
+| `[🎉 Финал]` (sur only after `dif_injected`) | always 🔵 (replaces ДИФ slot once `dif_injected` event exists) |
+
+Static popup for 🔴 ДИФ / Финал button: `⚠️ Жди до 17-го дня коков`.
+
+### 6.11 Texts — universal (S13 §E)
+
+- LLM text input prompt: `«Введите текст…»` (`FlowPrompts.text_input()`)
+- DatePicker prompt: `«Выбери дату»` (`FlowPrompts.date_picker()`)
+
+No new prompt strings introduced by S17.
+
+## 7. Remaining open question
+
+1. **17-й день коков НЕ наступил, а коки уже закрылись** (например `[❌ Прекратила]` → Track A CLOSED_NEGATIVE). Что с `[💉 ДИФ]` button? Кнопка навсегда красная (не достичь 17 уже невозможно)? Или скрывается?
+
+   *Tentative answer:* кнопка остаётся 🔴 forever (consistent с правилом «condition not met = red»). Но visually это плохой UX — manager видит вечно красную кнопку без шанса нажать. Альтернатива — скрыть кнопку из keyboard когда coke closed before 17. Решить во время implementation после консультации с user.
 
 ## 8. Pre-mortem (initial — extend during follow-up)
 

@@ -85,7 +85,7 @@ Completed phases: see `docs/plans/` + `PROGRESS.md` + `git log --oneline`.
 ### potential
 Completed phases (S1a–S13): see `CLAUDE.md` per-phase done bullets, `PROGRESS.md` per-phase outcomes, and `docs/plans/` for implementation plans + `git log --oneline`. New pipeline package `potential/` alongside `call_bot/`. Full architecture: `docs/potential/architecture.md`. Business specs: `docs/potential/*.md`.
 
-#### Phase S17 (PENDING — scoped 2026-05-03, INITIAL — needs UI session): Финализация — ДИФ + Улетела (replaces Mode 4/5)
+#### Phase S17 (PENDING — scoped 2026-05-03, design mostly complete): Финализация — ДИФ + Улетела + 4-category model
 
 **Design spec (initial draft):** `docs/plans/2026-05-03-phase-s17-design.md`. Card layouts / texts / colors / button copy still TBD — needs follow-up session.
 
