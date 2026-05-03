@@ -308,6 +308,26 @@ No new prompt strings introduced. Перенести 2-button choice (`[📅 Т�
 
 Sub-card text mirrors main-card track-line per S14 §2.5 sub-card layout rule («sub-card text = main card text»). For sub_dif and sub_final the entry-point shows just action title; after rescheduling the track-line format applies.
 
+## 6.13 FINAL CARD LAYOUT v2 — see S14 §7.6
+
+**Decided 2026-05-03 (session 2).** All S17 card layouts, button colors, popup texts, and Track D state machine now follow the comprehensive specification in `docs/plans/2026-05-02-phase-s14-design.md` §7.6 (FINAL CARD LAYOUT v2). That section is the AUTHORITATIVE source.
+
+S17-specific rules preserved:
+- ДИФ / Финал button transitions: `[💉 ДИФ]` ↔ `[🎉 Финал]` (sur only after `[✅ Уколола]`); always `[🎉 Финал]` for sur+donor.
+- Track D states: NEVER_TOUCHED / RESCHEDULED / INJECTED / SKIPPED / FLOWN / NOT_FLOWN.
+- `[❌ Не уколола]` and `[❌ Не улетела]` are RESETS — clear D-blocks, all categories return to normal logic.
+- Auto-close coke triggers: `[✅ Уколола ДИФ]` (sur only), `[✅ Улетела]` (sur+donor).
+- Manager-close coke (`[❌ Прекратила]`) becomes compound flow LLM + DatePicker.
+- Negative actions ([❌ Не уколола] / [❌ Не улетела]) do NOT finalize contact.
+
+Track D track-line formats follow universal pattern from S14 §7.6:
+- `💉 <b>ДИФ</b> {date}` + optional «short» + optional blockquote
+- `✈️ <b>Улёт</b> {date}` + optional «short» + optional blockquote
+- `❌ <b>ДИФ</b> {date}` + «short» + blockquote (skipped)
+- `❌ <b>Улёт</b> {date}` + «short» + blockquote (not_flown)
+- `✅ <b>ДИФ</b> {date}` (injected)
+- After Улетела — контакт пропадает, нет track-line
+
 ## 7. Remaining open question
 
 1. **17-й день коков НЕ наступил, а коки уже закрылись** (например `[❌ Прекратила]` → Track A CLOSED_NEGATIVE). Что с `[💉 ДИФ]` button? Кнопка навсегда красная (не достичь 17 уже невозможно)? Или скрывается?

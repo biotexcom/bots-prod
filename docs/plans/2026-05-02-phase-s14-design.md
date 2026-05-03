@@ -841,6 +841,185 @@ After `[✅ Улетела]` contact disappears from list (status='in_program');
 
 Old empty-state placeholders (`🌙 Цикл/Коки — не назначено` / `🧪 Анализы — не назначено`) DELETED. If category has no event — no track-line at all.
 
+## 7.6 FINAL CARD LAYOUT v2 — comprehensive (supersedes §7.5)
+
+**Decided 2026-05-03 (session 2).** This section is the AUTHORITATIVE specification for both S14, S15, S17 implementation. Earlier sections kept for historical context only.
+
+### Header (main card)
+
+```
+<b>👩 Маша Иванова</b>
+28 лет  📍 Ташкент
+📏 165/60 (ИМТ 22)                 ← если ИМТ < 18.5 или > 24.9 добавить +/-N кг
+🩸 III(+)  ✂️ 2  👶 1                ← кесарева, дети
+📞+998 90 123-45-67⭐💬📱           ← primary phone with markers
+   @masha_ivanova                  ← Telegram username if set
+   +998 91 234-56-78💬             ← additional phones
+🎯 <b>Сурмама</b> 18/21 день       ← program + coke counter
+```
+
+**Header rules:**
+- `<b>👩 имя</b>` — только имя bold
+- Возраст + город — `28 лет  📍 Ташкент` (без `·`, через 2 пробела)
+- ИМТ — расчёт по формуле, при отклонении показать `+5 кг` (нужно набрать) или `-10 кг` (нужно сбросить); в норме (18.5-24.9) — без delta
+- Группа крови — `🩸 III(+)` без слова «группа»
+- Кесарева — `✂️ N` (только число)
+- Дети — `👶 N` (только число)
+- Phone format: `📞{phone}{⭐ if primary}{💬 if WhatsApp}{📱 if Telegram}` без пробелов между
+- Telegram username — отдельной строкой `   @username` (3 пробела indent)
+- Дополнительные phones — `   +phone{markers}` (3 пробела indent)
+- Анкета — `normal`, не bold
+- Auto-hide пустых — если поля null/empty не показываем строку
+
+### Header (sub-card)
+
+```
+<b>👩 Маша Иванова</b>
+28 лет  📍 Ташкент
+🎯 Сурмама 18/21 день              ← Сурмама normal (НЕ bold на sub-card)
+```
+
+**Sub-card header rules:**
+- Только имя bold (даже program не bold)
+- БЕЗ анкеты (📏 🩸 ✂️ 👶)
+- БЕЗ телефонов
+- Программа без bold, counter включён
+
+### Track-line — универсальный формат
+
+```
+{icon} <b>{action}</b> {date}    ← всегда строка 1; на main bold, на sub normal
+«{short}»                        ← строка 2 если есть LLM-генерированный short
+<blockquote expandable>{full_*}</blockquote>  ← если есть LLM-генерированный full
+```
+
+**Без «short»** (2-line state, например коки активные):
+```
+💊 <b>Коки</b> 25 мая
+```
+
+**С «short»** (3-line + blockquote):
+```
+🔖 <b>Другое</b> 31 мая
+«Кредит закрыть»
+<blockquote expandable>Закрыть автокредит до конца месяца, потом сразу к нам.</blockquote>
+```
+
+**Дата** — словесный формат `DD месяц` (например `25 мая`, `14 июня`). Год добавляется только если год ≠ business_today().year (`14 июня 2025`).
+
+### 4-category model — display
+
+Card показывает до 4 параллельных категорий:
+- **A** Период / Коки
+- **B** Анализы / Лечение / Ожидание 2-го врача (S15)
+- **C** Другое
+- **D** ДИФ / Финал (S17)
+
+**Show only CURRENT state** — track-line одна на category, замещает закрытые (если есть active follow-up). Закрытые показываются только если нет active поверх.
+
+### Button transitions
+
+| Slot | Возможные кнопки в зависимости от Track state |
+|------|----------------------------------------------|
+| 1.1 | `[🌙 Месячные]` ↔ `[💊 Коки]` (после `[✅ Начались]` period — переход на коки; после закрытия коков — обратно на месячные) |
+| 1.2 | `[🧪 Анализы]` (всегда) |
+| 2.1 | `[🔖 Другое]` (всегда) |
+| 2.2 | `[💉 ДИФ]` ↔ `[🎉 Финал]` (sur only, после `[✅ Уколола]`) ИЛИ `[🎉 Финал]` (sur+donor — без ДИФ) |
+| 3.1, 3.2 | `[🗑 В архив]` `[↩️ В обзвон]` (всегда) |
+| 4.1, 4.2 | `[✏️ Изменить]` `[◀ К списку]` (всегда) |
+
+### Button color matrix — universal rule
+
+**🟢 always wins:** если category currently ACTIVE → 🟢, manager управляет existing state.
+**🔵:** category closed/empty AND можно начать новый цикл.
+**🔴:** category closed/empty AND нельзя начать (mutual exclusion).
+
+| Track state | Track A button | Track B button | Track C button | Track D button |
+|-------------|----------------|----------------|----------------|----------------|
+| Empty / nothing started | 🔵 | 🔵 (или 🔴 если анкета не заполнена) | 🔵 | 🔴 (preconditions) |
+| Track A active | 🟢 | 🔵 | 🔴 | 🔴 |
+| Track B active | 🔵 | 🟢 | 🔴 | 🔴 |
+| Track A+B active | 🟢 | 🟢 | 🔴 | 🔴 |
+| Track C active | 🔴 | 🔴 | 🟢 | 🔴 |
+| ДИФ available (verdict ✅ + coke ≥17, NEVER_TOUCHED D) | как обычно | как обычно | как обычно | 🔵 |
+| ДИФ RESCHEDULED | 🟢 если active иначе 🔴 | 🟢 если active иначе 🔴 | 🔴 | 🔵 (можно edit) |
+| ДИФ INJECTED | 🟢 если active иначе 🔴 | 🟢 если active иначе 🔴 | 🔴 | 🔵 [🎉 Финал] |
+| ДИФ SKIPPED ([❌ Не уколола] = RESET) | 🔵/🟢 как обычно | 🔵/🟢 как обычно | 🔵 (RESET) | 🔵 (retry) |
+| Финал RESCHEDULED | 🟢 если active иначе 🔴 | 🟢 если active иначе 🔴 | 🔴 | 🔵 |
+| Финал NOT_FLOWN ([❌ Не улетела] = RESET) | 🔵/🟢 | 🔵/🟢 | 🔵 (RESET) | 🔵 (retry) |
+| Флон ([✅ Улетела]) | контакт пропадает (status='in_program'); карточка не доступна |
+
+**RESET principle:** `[❌ Не уколола]` и `[❌ Не улетела]` сбрасывают D-блокировку — все категории возвращаются к нормальной логике (как до ДИФ).
+
+### Popup texts — professional
+
+| Trigger | Popup |
+|---------|-------|
+| `[🧪 Анализы]` анкета не заполнена | `⚠️ Заполните анкету полностью` |
+| `[🔖 Другое]` Track A или B активен | `⚠️ Завершите активные действия` |
+| `[🌙/💊]` или `[🧪 Анализы]` Track C активен | `⚠️ Завершите задачу из категории «Другое»` |
+| `[💉 ДИФ]` / `[🎉 Финал]` условия не выполнены | `⚠️ Доступно с 17-го дня курса коков` |
+| `[🌙/💊/🧪/🔖]` после ДИФ INJECTED | `⚠️ Контакт находится на финальной стадии` |
+| `[🌙/💊/🧪/🔖]` после ДИФ RESCHEDULED | `⚠️ Дождитесь даты Дифферелина` |
+| `[🌙/💊/🧪/🔖]` после Финал RESCHEDULED | `⚠️ Дождитесь даты вылета` |
+| `[🎉 Финал]` preconditions не выполнены | `⚠️ Завершите предыдущие этапы` |
+
+### Universal prompts (S13 §E unchanged)
+
+- LLM text input: `«Введите текст…»` (`FlowPrompts.text_input()`)
+- DatePicker: `«Выбери дату»` (`FlowPrompts.date_picker()`)
+
+### Auto-extensions REMOVED — all dates explicit
+
+- `[✅ Сдала]` (analyses) → DatePicker «когда ждём результат» → state `🧪 Результат N мая`
+- `[✅ Подходит]` 1-й врач (sur+donor) → DatePicker «когда ждём 2-го» → state `🧪 2-й врач N мая`
+- `[✅ Начались]` (period) → DatePicker «дата прихода месячных» → state «период закрыт» → button transitions to `[💊 Коки]`
+
+Никаких WAITING_* auto-states. Везде manager picks date.
+
+### Auto-close coke (S17 — preserved)
+
+- `[✅ Уколола ДИФ]` (sur only) → auto-write `coke_stopped(reason='dif_injected')`
+- `[✅ Улетела]` (sur+donor path) → auto-write `coke_stopped(reason='flown')` + status='in_program'
+- Other actions: coke continues, manager closes manually via sub_coke
+
+### Manager-close coke (`[❌ Прекратила]`)
+
+Compound flow:
+1. Stage 1: LLM text input `«Введите текст…»`
+2. Stage 2: DatePicker `«Выбери дату»`
+3. SAVE: `coke_stopped(date, short_*, full_*)`
+
+`[✅ Допила курс]` остаётся: только DatePicker (без LLM).
+
+### Mode 4 + Mode 5 fully retired
+
+- Mode 4 IN_PROGRAM banner — DELETED (S14)
+- Mode 5 NOT_JOINED banner — DELETED (replaced by `❌ Улёт` track-line per S17)
+- Mode 2 OTHER_ACTIVE banner exclusivity — DELETED (Track C parallel display)
+
+### ИМТ display
+
+```python
+height_m = height / 100
+bmi = weight / (height_m ** 2)
+NORMAL_MIN = 18.5
+NORMAL_MAX = 24.9
+
+if bmi < NORMAL_MIN:
+    target = NORMAL_MIN * (height_m ** 2)
+    delta = target - weight
+    text = f"📏 {height}/{weight} (ИМТ {bmi:.1f} +{delta:.0f} кг)"
+elif bmi > NORMAL_MAX:
+    target = NORMAL_MAX * (height_m ** 2)
+    delta = weight - target
+    text = f"📏 {height}/{weight} (ИМТ {bmi:.1f} -{delta:.0f} кг)"
+else:
+    text = f"📏 {height}/{weight} (ИМТ {bmi:.0f})"
+```
+
+(Note: confirm normal range with clinic during implementation.)
+
 ## 8. Workflow to implementation
 
 1. This design-doc commits.

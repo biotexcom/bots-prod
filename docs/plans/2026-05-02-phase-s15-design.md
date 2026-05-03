@@ -421,6 +421,15 @@ Two track-lines under Track B. First positive analyses, then donor-rejection blo
 
 All track-line examples in S15 §3 reformatted per S14 §7.5 universal pattern `{icon} {action} / {date}`. Sub-card layouts mirror main-card track-lines per S14 §2.5 sub-card rule.
 
+## 4.6 FINAL CARD LAYOUT v2 — see S14 §7.6
+
+**Decided 2026-05-03 (session 2).** All S15 card layouts, button colors, and popup texts now follow the comprehensive specification in `docs/plans/2026-05-02-phase-s14-design.md` §7.6 (FINAL CARD LAYOUT v2). That section is the AUTHORITATIVE source.
+
+S15-specific rules preserved:
+- WAITING_DONOR_VERDICT auto-state REMOVED — `[✅ Подходит]` 1-й врач (sur+donor only) now opens DatePicker per S13 §E (`«Выбери дату»`). Track-line: `🧪 <b>2-й врач</b> {date}`.
+- Donor-rejection track-line under universal format: `❌ <b>Донор</b> {date}` + «short» + blockquote.
+- Program line in header: `🎯 <b>Сурмама + донор</b> {coke_counter if active}`.
+
 ## 5. Drift-locks (preserved structural contracts)
 
 | ID | Contract | How |
