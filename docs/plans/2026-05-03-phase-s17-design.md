@@ -261,6 +261,53 @@ Static popup for 🔴 ДИФ / Финал button: `⚠️ Жди до 17-го д
 
 No new prompt strings introduced by S17.
 
+## 6.12 Y-FORMAT FINAL — universal date / track-line simplification
+
+**Decided 2026-05-03.** All §6.7 Track D track-line formats simplify under S14 §7.5 Y-FORMAT FINAL universal pattern:
+
+```
+{icon} {action} / {date}
+```
+
+For states with LLM context: 3-line + blockquote.
+
+### Final Track D track-line catalog
+
+| State | Y-format |
+|-------|----------|
+| DIF planned via `[📅 Перенести]` без LLM | `💉 ДИФ / 15 мая` |
+| DIF planned via `[📅 Перенести]` с LLM | `💉 ДИФ / «short» / 15 мая` + blockquote |
+| DIF done via `[✅ Уколола]` | `✅ ДИФ / 5 мая` |
+| DIF skipped via `[❌ Не уколола]` | `❌ ДИФ / «short» / 5 мая` + blockquote |
+| Flight planned via `[📅 Перенести]` без LLM | `✈️ Улёт / 15 мая` |
+| Flight planned via `[📅 Перенести]` с LLM | `✈️ Улёт / «short» / 15 мая` + blockquote |
+| Flight done via `[✅ Улетела]` | контакт пропадает (status='in_program'); карточка не доступна |
+| Flight skipped via `[❌ Не улетела]` | `❌ Улёт / «short» / 5 мая` + blockquote |
+
+### Coke counter в шапке (introduces in S17, propagated to S14)
+
+```
+👩 Маша Иванова, 28 · Ташкент
+🎯 Сурмама · 5/21 день         ← coke counter inline with program line
+```
+
+If no `program_type` set: `🎯 5/21 день` (just counter). Track-line `💊 Коки / 25 мая` shows ONLY end date (counter not duplicated).
+
+### 4-category model — Mode 2 banner DELETED, Mode 5 DELETED
+
+All 4 category track-lines display in parallel (no Mode 2 banner exclusivity from S14 OLD design). Mode 4 IN_PROGRAM and Mode 5 NOT_JOINED both deleted (S14 + S17 supersede). After `[✅ Улетела]` contact disappears from list directly.
+
+### Texts — all from S13 §E unified prompt
+
+- DatePicker: `«Выбери дату»` (`FlowPrompts.date_picker()`)
+- LLM input: `«Введите текст…»` (`FlowPrompts.text_input()`)
+
+No new prompt strings introduced. Перенести 2-button choice (`[📅 Только дата]` / `[📝 Уточнить]`) labels reused from S13 treatment_prolong_choice.
+
+### Sub-card layouts — minimal per S14 §2.5 rule
+
+Sub-card text mirrors main-card track-line per S14 §2.5 sub-card layout rule («sub-card text = main card text»). For sub_dif and sub_final the entry-point shows just action title; after rescheduling the track-line format applies.
+
 ## 7. Remaining open question
 
 1. **17-й день коков НЕ наступил, а коки уже закрылись** (например `[❌ Прекратила]` → Track A CLOSED_NEGATIVE). Что с `[💉 ДИФ]` button? Кнопка навсегда красная (не достичь 17 уже невозможно)? Или скрывается?

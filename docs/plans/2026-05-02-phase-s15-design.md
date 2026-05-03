@@ -371,6 +371,56 @@ When trainee opens sub-card after CLOSED_SUCCESS (any verdict path):
 | `tests/potential/scenarios/test_surrogate_donor_full_cycle.py` | NEW E2E: full flow (validation → choice → analyses → 1st ✅ → 2nd ❌ → CLOSED_SUCCESS downgrade). |
 | `tests/potential/scenarios/test_surrogate_donor_treatment_then_donor.py` | NEW E2E: 1st treatment → retake → 1st ✅ → 2nd ✅ → full success. |
 
+## 4.5 Y-FORMAT FINAL — supersedes WAITING_DONOR_VERDICT auto-state + Variant C dates
+
+**Decided 2026-05-03.** Two updates from S14 §7.5 Y-FORMAT FINAL apply to S15:
+
+### (1) WAITING_DONOR_VERDICT auto-state REMOVED → DatePicker after [✅ Подходит]
+
+Previous S15 §3.2 had `WAITING_DONOR_VERDICT` auto-state created on `analysis_result(verdict='ok')` for `program_type='surrogate_donor'`. Manager just clicked once and waited indefinitely.
+
+**New flow:**
+1. `[✅ Подходит]` 1-й врач (sur+donor path) → DatePicker (`«Выбери дату»` per S13 §E)
+2. Manager picks date when 2-й врач должен ответить
+3. SAVE → state with explicit date
+
+**Track-line under Y-format:**
+```
+🧪 2-й врач / 12 мая
+```
+
+(no «ждёт» prefix — manager-picked date carries semantic)
+
+**State machine** stays the same — just the entry to WAITING_DONOR_VERDICT requires DatePicker now.
+
+**Implementation:** add DatePicker stage between `[✅ Подходит]` button (in sub_analyses_result for sur+donor path) and `analysis_result(verdict='ok')` event write. The picked date is stored on the event payload as `donor_expected_at` (NEW field) OR as a separate field on the contact / state.
+
+### (2) Donor rejection block under Y-format
+
+S15 §3.5 had:
+```
+✅ Анализы — всё ок
+сдала 22 апреля
+
+❌ Донор не подошёл
+«<short от 2-го врача>»
+<blockquote expandable>полная причина от 2-го врача</blockquote>
+```
+
+**Under Y-format:**
+```
+✅ Анализы / 22 апреля
+
+❌ Донор / «short» / 5 мая
+<blockquote>полная причина</blockquote>
+```
+
+Two track-lines under Track B. First positive analyses, then donor-rejection block.
+
+### (3) Other Y-format applications
+
+All track-line examples in S15 §3 reformatted per S14 §7.5 universal pattern `{icon} {action} / {date}`. Sub-card layouts mirror main-card track-lines per S14 §2.5 sub-card rule.
+
 ## 5. Drift-locks (preserved structural contracts)
 
 | ID | Contract | How |

@@ -691,6 +691,156 @@ Estimated test churn: ~80-100 assertions touched across ~15 test files. No new t
 - **Migration of historic events** — `short_*` LLM outputs from S12-S13 are stored at ≤20 chars in `candidate_events.payload`. After S14 the cap rises to 25 but historic data isn't backfilled. Acceptable: old events display fine (≤20 < 25), new events use new cap.
 - **Archive UI** — Option B / C (extend `finals` filter / separate `📚 Архив` tab) explicitly rejected. Trainee can rely on DB if needed.
 
+## 7.5 Y-FORMAT FINAL — supersedes all prior date / waiting state rules
+
+**Decided 2026-05-03.** All previous rules from §1.3 (Variant C dates), §1.4 (hint removal), §1.6 (full_* numbered list), §1.8 (15-case catalog), §2 (12 blockquote cases) are simplified under one universal pattern.
+
+### Universal track-line format
+
+Every state on every card surface:
+
+```
+{icon} {action} / {date}
+```
+
+For states with LLM context (was «3-line + blockquote» in §2):
+
+```
+{icon} {action}
+«{short}»
+{date}
+<blockquote expandable>{full_*}</blockquote>
+```
+
+### Date format — bare date, no relative parts
+
+- Active future date: just `15 мая` (no «через N дней», no «до» prefix unless natural)
+- Past date (closed event): `15 мая` (no «N дней назад», no «просрочено»)
+- Same year: `15 мая` (just day-month)
+- Different year: `15 мая 2025` (year suffix only when year ≠ business_today().year)
+- Current day (offset 0): `сегодня` (special word — only exception, optional)
+
+Year suffix rule from §1.3 is preserved. Russian month names in genitive (`format_day_month` from S13 reused).
+
+### Counter coks in header (S17 introduces; applied retroactively)
+
+Coke active counter `5/21 день` lives in the program-line area:
+
+```
+👩 Маша Иванова, 28 · Ташкент
+🎯 Сурмама · 5/21 день
+```
+
+If no `program_type` set: counter alone with `🎯` icon: `🎯 5/21 день`.
+
+If no active coke: counter omitted; just `🎯 Сурмама` (or nothing if no program).
+
+Track-line for coke shows ONLY the end date: `💊 Коки / 25 мая`. Counter NOT duplicated on track-line.
+
+### 4-category model — Mode 2 banner deleted
+
+Track C (Другое) no longer hides Track A/B (the old Mode 2 banner). All 4 category track-lines display in parallel:
+
+- A: Period / Coke
+- B: Analyses / Treatment / Donor verdict (S15)
+- C: Other (parallel display, no banner)
+- D: ДИФ / Финал (S17)
+
+Track C button assignment rules (per S17 §6.2): `[🔖 Другое]` 🔴 when A/B active OR D ever touched.
+
+### No more auto-extensions — DatePicker explicit dates
+
+S14 removes auto-state-transitions for waiting:
+
+- `[✅ Сдала]` (analyses) → DatePicker «Выбери дату» → state with manager-picked result-expected date
+- `[✅ Подходит]` 1-й врач (donor only, S15) → DatePicker → state with manager-picked 2nd-doctor date
+
+Track-lines under Y-format:
+
+- `🧪 Результат / 12 мая` (waiting for analyses result)
+- `🧪 2-й врач / 12 мая` (waiting for donor verdict)
+
+No «ждём» prefix needed — manager-picked date carries «when expected» semantic.
+
+DatePicker prompt is universal `«Выбери дату»` (`FlowPrompts.date_picker()` per S13 §E). No contextual variants.
+
+### Updated track-line catalog (supersedes §1.8 + §2)
+
+All examples assume `today = 7 мая 2026`.
+
+#### Track A (period + coke)
+
+| State | Y-format track-line |
+|-------|---------------------|
+| period waiting / overdue | `🌙 Месячные / 12 мая` (или 1 мая если overdue) |
+| coke active 1-21 | `💊 Коки / 25 мая` (counter в шапке) |
+| coke overdue 22+ | `💊 Коки / 25 мая` (та же — manager сравнивает с today) |
+| period cancelled (closed) | `❌ Месячные / «short» / 18 апреля` + blockquote |
+| coke stopped (closed) | `❌ Коки / «short» / 5 мая` + blockquote |
+| coke finished (closed) | `✅ Коки / 25 мая` |
+
+#### Track B (analyses + treatment)
+
+| State | Y-format track-line |
+|-------|---------------------|
+| analyses appointed (in time / overdue) | `🧪 Анализы / 10 мая` |
+| analyses retake | `🧪 Анализы (пересдача) / 10 мая` |
+| waiting result (after Сдала + DatePicker) | `🧪 Результат / 12 мая` |
+| waiting retake result | `🧪 Результат (пересдача) / 12 мая` |
+| treatment in progress | `🤒 Лечение / «short» / 14 июня` + blockquote |
+| analyses ok (closed) | `✅ Анализы / 22 апреля` |
+| not pришла на анализы (closed) | `❌ Анализы / «short» / 22 апреля` + blockquote |
+| treatment failed (closed) | `❌ Лечение / «short» / 2 мая` + blockquote |
+| rejected by doctor (closed/Mode 3 banner) | `🔴 Не подходит / «short» / 21 апреля` + blockquote |
+
+#### Track B donor (S15)
+
+| State | Y-format |
+|-------|----------|
+| waiting 2nd doctor (after [✅ Подходит] 1-й + DatePicker) | `🧪 2-й врач / 12 мая` |
+| donor approved (closed positive) | `✅ Донор / 5 мая` |
+| donor rejected (closed negative) | `❌ Донор / «short» / 5 мая` + blockquote |
+
+#### Track C (other)
+
+| State | Y-format |
+|-------|----------|
+| active | `💭 Другое / «short» / 31 мая` + blockquote |
+| closed positive | `✅ Другое / 31 мая` |
+| closed negative | `❌ Другое / «short» / 31 мая» + blockquote |
+
+#### Track D (ДИФ / Финал — S17)
+
+| State | Y-format |
+|-------|----------|
+| DIF planned (rescheduled) без LLM | `💉 ДИФ / 15 мая` |
+| DIF planned с LLM | `💉 ДИФ / «short» / 15 мая` + blockquote |
+| DIF done | `✅ ДИФ / 5 мая` |
+| DIF skipped | `❌ ДИФ / «short» / 5 мая» + blockquote |
+| Flight planned без LLM | `✈️ Улёт / 15 мая` |
+| Flight planned с LLM | `✈️ Улёт / «short» / 15 мая» + blockquote |
+| Flight done | контакт пропадает (`status='in_program'`) |
+| Flight skipped | `❌ Улёт / «short» / 5 мая» + blockquote |
+
+#### Mode banner Mode 5 (NOT_JOINED) — DELETED in S17
+
+Replaced by `❌ Улёт` track-line with «short» + blockquote. No Mode 5 banner.
+
+#### Mode 4 IN_PROGRAM — DELETED (since S14 §1.8 + S17)
+
+After `[✅ Улетела]` contact disappears from list (status='in_program'); no banner ever rendered.
+
+### Empty states (no event in category)
+
+| State | Format |
+|-------|--------|
+| Track A empty | not displayed |
+| Track B empty | not displayed |
+| Track C empty | not displayed |
+| Track D empty | not displayed |
+
+Old empty-state placeholders (`🌙 Цикл/Коки — не назначено` / `🧪 Анализы — не назначено`) DELETED. If category has no event — no track-line at all.
+
 ## 8. Workflow to implementation
 
 1. This design-doc commits.
