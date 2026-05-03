@@ -85,6 +85,90 @@ Completed phases: see `docs/plans/` + `PROGRESS.md` + `git log --oneline`.
 ### potential
 Completed phases (S1a–S13): see `CLAUDE.md` per-phase done bullets, `PROGRESS.md` per-phase outcomes, and `docs/plans/` for implementation plans + `git log --oneline`. New pipeline package `potential/` alongside `call_bot/`. Full architecture: `docs/potential/architecture.md`. Business specs: `docs/potential/*.md`.
 
+#### Phase S18 (PENDING — scoped 2026-05-03): Унификация preconfirm UX для В архив + В обзвон
+
+**Design spec:** `docs/plans/2026-05-03-phase-s18-design.md`.
+
+**Motivation:** S6 Phase 8/9 завезли `[🗑 В архив]` (с auto-criteria suggestions: возраст / кесарево / нет детей / последний отказ врача) и `[↩️ В обзвон]` (только LLM input, без suggestions). UX inconsistent. Нужна единая модель preconfirm: всегда показываем suggestion-кнопки + LLM кнопку + назад → confirmation Yes/No.
+
+**Scope:**
+
+1. **Main-card buttons `[↩️ В обзвон]` / `[🗑 В архив]`** — теперь conditionally:
+   - 🔵 если все track'и закрыты/empty
+   - 🔴 если активен любой track (A/B/C/D) → popup `⚠️ Завершите активные действия`
+
+2. **Preconfirm Архив — 6 кнопок (3×2 layout):**
+   ```
+   [📋 Готовая причина]    [👴 Возраст]
+   [✂️ Кесаревых]          [👶 Без детей]
+   [✏️ Своя причина]       [◀ Назад]
+   ```
+   Все кнопки ВСЕГДА показываются. Цвет = condition met → 🔵 / иначе 🔴 + popup.
+
+3. **Preconfirm Обзвон — 3 кнопки (линейно):**
+   ```
+   [📋 Готовая причина]
+   [✏️ Своя причина]
+   [◀ Назад]
+   ```
+   `[📋 Готовая причина]` — 🔴 если в истории нет негативного события.
+
+4. **Confirmation для обоих (1×2 layout):**
+   ```
+   🗑 Архивировать? (или ↩️ Вернуть в обзвон?)
+
+   {full text причины}
+
+   [✅ Да]    [❌ Нет]
+   ```
+   `[❌ Нет]` → возврат на preconfirm (по правилу back-stack из S14 §2.8).
+   `[✅ Да]` → write event → close to list.
+
+5. **Suggestion buttons logic:**
+   - `[📋 Готовая причина]` — pulls «short»/«full» от LATEST негативного события: `analysis_result(verdict='rejected')` / `analysis_donor_result(verdict='rejected')` / `closed_treatment_failed` / `dif_skipped` / `not_flown`. 🔴 если нет таких событий.
+   - `[👴 Возраст]` — 🔵 если age < 18 OR age > 38. Текст confirmation: «Возраст».
+   - `[✂️ Кесаревых]` — 🔵 если cesarean_count ≥ 2. Текст: «Кесаревых».
+   - `[👶 Без детей]` — 🔵 если children_count = 0. Текст: «Без детей».
+   - `[✏️ Своя причина]` — всегда 🔵, открывает LLM text input (`«Введите текст…»` per S13 §E).
+
+6. **Popup-тексты для 🔴 кнопок:**
+
+   | Кнопка | Popup |
+   |--------|-------|
+   | `[📋 Готовая причина]` | `⚠️ Нет готовой причины в истории` |
+   | `[👴 Возраст]` | `⚠️ Возраст в норме` |
+   | `[✂️ Кесаревых]` | `⚠️ Меньше 2 кесаревых` |
+   | `[👶 Без детей]` | `⚠️ Есть дети` |
+   | `[↩️ В обзвон]` / `[🗑 В архив]` (main card) | `⚠️ Завершите активные действия` |
+
+7. **Confirmation text source:**
+   - `[📋 Готовая причина]` → full text от source event
+   - `[👴 Возраст]` / `[✂️ Кесаревых]` / `[👶 Без детей]` → hardcoded (просто `Возраст` / `Кесаревых` / `Без детей`)
+   - `[✏️ Своя причина]` → full text (LLM-generated) — БЕЗ short
+
+8. **Дата** — auto `now()`, никаких datepicker'ов.
+
+**Affected files:**
+- `potential/features/potential_pipeline/handlers/archive/archive_flow.py` — preconfirm 6-button layout, button color logic, confirmation card
+- `potential/features/potential_pipeline/handlers/callback/return_flow.py` — preconfirm 3-button layout, добавить `[📋 Готовая причина]` (сейчас только LLM)
+- `potential/features/potential_pipeline/handlers/archive/auto_criteria.py` — упростить тексты (`Возраст` без числа, `Кесаревых` без count, `Без детей`)
+- `potential/services/history_suggestion.py` — расширить «готовая причина» чтобы тянуть из любого негативного события (analysis_result rejected / donor rejected / treatment failed / dif_skipped / not_flown)
+- `potential/features/potential_pipeline/templates/archive_flow.py` + `callback_flow.py` — новые popup-тексты, button labels, confirmation text builders
+- `potential/features/potential_pipeline/render/main_card.py::build_main_card_keyboard` — color logic для `[↩️ В обзвон]` / `[🗑 В архив]` (red если active actions)
+
+**Sequencing:** S18 зависит от S14 (button color states), S15 (donor verdict events), S17 (dif_skipped + not_flown events для готовой причины). Recommended order: **S16 → S14 → S15 → S17 → S18**.
+
+**Workflow:**
+1. After this entry commits + design-doc — независимый scope, можно начинать в любое время.
+2. Implementation в main context (no subagents per §3.1).
+3. Post-work cycle per §3.2.
+
+**Spec updates after implementation (per rule 1.1):**
+- `docs/potential/archive-flow.md` — обновить preconfirm UX
+- `docs/potential/callback-flow.md` — обновить preconfirm UX
+- `docs/potential/main-card.md` — color rules для main-card buttons
+- `CLAUDE.md` — append S18 DONE bullet
+
 #### Phase S17 (PENDING — scoped 2026-05-03, design mostly complete): Финализация — ДИФ + Улетела + 4-category model
 
 **Design spec (initial draft):** `docs/plans/2026-05-03-phase-s17-design.md`. Card layouts / texts / colors / button copy still TBD — needs follow-up session.
