@@ -11,6 +11,45 @@ from dataclasses import dataclass
 
 from libs.i18n import _lang_var, _plural_ru, _plural_uz, _t
 
+
+# --- Phase S14 §7.7 Rule 9 — Track C track-line (Y-format) ---
+
+
+@dataclass(frozen=True, slots=True)
+class TrackCMainLineTemplates:
+    """Y-format track-line string per Track C main-card state (S14 §7.7 Rule 9).
+
+    Trainee-supplied data (`short`) is HTML-escaped at the boundary in the
+    line builder — these template methods receive already-escaped values.
+    The blockquote `<blockquote expandable>{full_*}</blockquote>` is appended
+    by the main-card body builder, NOT here.
+    """
+
+    @staticmethod
+    def track_c_active(*, day_month: str, short: str) -> str:
+        """Active "Другое" — `🔖` + «short» on next line."""
+        return _t(
+            ru=f"🔖 <b>Другое</b> {day_month}\n«{short}»",
+            uz=f"🔖 <b>Boshqa</b> {day_month}\n«{short}»",
+        )
+
+    @staticmethod
+    def track_c_closed_success(*, day_month: str) -> str:
+        """Active "Другое" closed with [✅ Готово] — no LLM short."""
+        return _t(
+            ru=f"✅ <b>Другое</b> {day_month}",
+            uz=f"✅ <b>Boshqa</b> {day_month}",
+        )
+
+    @staticmethod
+    def track_c_closed_negative(*, day_month: str, short: str) -> str:
+        """Active "Другое" cancelled — `❌` + «short» on next line."""
+        return _t(
+            ru=f"❌ <b>Другое</b> {day_month}\n«{short}»",
+            uz=f"❌ <b>Boshqa</b> {day_month}\n«{short}»",
+        )
+
+
 # --- Sub-card "Другое" templates ---
 
 
@@ -287,4 +326,5 @@ __all__ = [
     "OtherCancelTemplates",
     "OtherFlowTemplates",
     "SubOtherTemplates",
+    "TrackCMainLineTemplates",
 ]
