@@ -85,6 +85,52 @@ Completed phases: see `docs/plans/` + `PROGRESS.md` + `git log --oneline`.
 ### potential
 Completed phases (S1a–S13): see `CLAUDE.md` per-phase done bullets, `PROGRESS.md` per-phase outcomes, and `docs/plans/` for implementation plans + `git log --oneline`. New pipeline package `potential/` alongside `call_bot/`. Full architecture: `docs/potential/architecture.md`. Business specs: `docs/potential/*.md`.
 
+#### Phase S19 (PENDING — scoped 2026-05-04): List view overhaul (post-S14/S15/S17/S18 alignment)
+
+**Design spec:** `docs/plans/2026-05-04-phase-s19-design.md`.
+
+**Motivation:** `docs/potential/potential-list-ui.md` (S11, 2026-04-28) устарел после S14/S15/S17/S18:
+- группы `🔴 НЕ ПОДХОДИТ` / `🏁❌ НЕ ПОПАЛА` (Mode 3+5 удалены в S14)
+- фильтр `🔴 Отказы` (нет таких mode'ов больше)
+- Track C иконка `💭` (на карточке `🔖` per S14 §7.5)
+- нет list-lines для `WAITING_DONOR_VERDICT` (S15) и Track D ДИФ/Финал (S17)
+- relative dates (`через 5 дней`, `задержка 14 дней`) — пользователь хочет только абсолютную дату как на карточке
+- старый layout `{N}. {Имя Ф.} · {state}` с сокращёнными именами
+
+**Decided in session 2026-05-04 (DECIDED scope):**
+1. **5 контактов на страницу** (было 10) — две строки на каждый контакт средне, помещается в экран iPhone SE 1
+2. **Two-line layout с `↳` маркерами** — `{N}. {Полное Имя}` сверху + `   ↳ {icon} {track name} {date}` для каждого active трека
+3. **Полные имена** — без сокращения `Имя Ф.` (как было в S11 §1.3)
+4. **Только абсолютная дата** `DD месяц` — никаких «через N дней» / «задержка N дней» / «N дней назад» / «сегодня» / «завтра»
+5. **«short» на отдельной строке БЕЗ `↳`** — индентируется к тексту `↳`-строки (5 пробелов)
+6. **Иконки треков как на карточке (S14 §7.5)** — Track C `🔖` (не `💭`), B donor verdict label `2-й врач`
+7. **Track exclusivity в списке (упрощение vs карточки):**
+   - C активен → показываем ТОЛЬКО C (на карточке параллельно с A/B/D)
+   - D активен → ТОЛЬКО D (исключение: D ДИФ + A коки — можно параллельно)
+   - иначе A + B параллельно через ↳
+8. **Без `·` separator** между именем и `🆕` — просто пробел: `1. Дилнора Ахмедова 🆕`
+9. **Удалены группы REJECTED + NOT_JOINED + фильтр `🔴 Отказы`** — Mode 3+5 deleted в S14, контакты теперь либо в обычном списке (rejected), либо выпадают (not_joined → status='not_joined' filtered)
+
+**Open items (TBD next session):**
+- `💤` Простаивающие формат — A `💤 🌙 30 дней назад` / B `💤 🌙 12 апреля` / C two-line `↳ 💤 🌙 12 апреля`
+- Filter presets — drop `🔴 Отказы`, оставить 4 пресета или добавить `💉 Финальные`
+- Точные list-line labels для S15 + S17 новых states
+- `PriorityGroup` иерархия: предложение `NEW < WAITING_PERIOD < ANALYSES < TREATMENT < WAITING_DONOR_VERDICT < DIF < FINALE < COKE < OTHER < IDLE`
+- `list_visible_tracks(card)` priority function — формализовать §3 правила
+
+**Sequencing:** S19 LAST в кластере card/list overhaul. Зависит от S14 (icon table, формат) + S15 (`WAITING_DONOR_VERDICT`) + S17 (Track D states). Recommended order: **S16 → S14 → S15 → S17 → S18 → S19**.
+
+**Workflow:**
+1. After this entry commits + design-doc commits, продолжить session 2 для решения §8 open items.
+2. Once all §8 items decided → `/clear` + write implementation plan via `superpowers:writing-plans`.
+3. Implementation plan → `docs/plans/2026-05-04-phase-s19.md`.
+4. Implement in main context (no subagents per §3.1).
+5. Post-work cycle per §3.2.
+
+**Spec updates after implementation (per rule 1.1):**
+- `docs/potential/potential-list-ui.md` — переписать end-to-end (drop S11 §1.4 rejected/not_joined groups, §1.5 Track C exclusivity claim, обновить иконки + формат строк + page-size 10→5)
+- `CLAUDE.md` — append S19 DONE bullet
+
 #### Phase S18 (PENDING — scoped 2026-05-03): Унификация preconfirm UX для В архив + В обзвон
 
 **Design spec:** `docs/plans/2026-05-03-phase-s18-design.md`.

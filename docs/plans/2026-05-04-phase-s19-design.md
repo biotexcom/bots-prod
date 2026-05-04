@@ -1,0 +1,378 @@
+# Phase S19 — List view overhaul (post-S14/S15/S17/S18 alignment)
+
+> Status: SCOPE — design in progress (session 2026-05-04 part 1).
+> Authoritative source for S19 implementation. Supersedes `docs/potential/potential-list-ui.md` once shipped.
+
+---
+
+## 1. Motivation
+
+`docs/potential/potential-list-ui.md` was finalized in Phase S11 (2026-04-28). Since then S14/S15/S17/S18 introduced changes that the list spec doesn't reflect:
+
+1. **All Mode banners deleted** (S14 §7.7 Rule 1, Rule 9, S14 §7.6) — the list spec still has groups `🔴 НЕ ПОДХОДИТ` and `🏁❌ НЕ ПОПАЛА В ПРОГРАММУ` and a filter `🔴 Отказы` that operate on `CardMode.REJECTED` / `CardMode.NOT_JOINED`. Both modes are gone — rejected contacts now stay in the list as normal cards with `❌ Анализы {date}` track-line; not-joined contacts disappear from the list (status='not_joined' is filtered out the same way `joined_program` is).
+2. **Track C parallelism** (S14 §7.7 Rule 9) — list spec §1.5 still says "Track C эксклюзивный". We now allow parallel display on the card, but in the LIST Track C remains exclusive (its own UX rationale — see §3 below).
+3. **New Track B state — WAITING_DONOR_VERDICT** (S15) — needs a list-line.
+4. **New Track D — ДИФ + Финал** (S17) — needs list-lines for active states.
+5. **Track icons drift** — list uses `💭` for Track C, card uses `🔖` (S14 §7.7 Rule 1 example). Must match.
+
+In addition, this phase delivers a UX overhaul agreed in session 2026-05-04:
+- **Two-line layout with `↳` markers** for all contacts that have at least one active track.
+- **5 contacts per page** instead of 10.
+- **Full names** instead of `Имя Ф.` abbreviation.
+- **Absolute final dates only** (`12 мая`) — drop relative phrases (`через 5 дней`, `задержка 14 дней`, `N дней назад`) on track-lines.
+- **No `·` separator** between name and `🆕` marker — just space.
+
+---
+
+## 2. List item format (DECIDED — session 2026-05-04)
+
+### 2.1 Single-line items
+
+```
+1. Дилнора Ахмедова 🆕
+```
+
+Only `🆕` (newly added, no events) uses single-line. No `·`, just space before icon.
+
+### 2.2 Two-line items (active track)
+
+```
+2. Шахноза Хошимова
+   ↳ 🌙 Месячные 12 мая
+```
+
+- **Line 1** = `{N}. {Full Name}` — full name from DB (no abbreviation).
+- **Line 2+** = `   ↳ {icon} {track name} {date}` per active track. Indent 3 spaces, marker `↳` (U+21B3), space, then icon + name + date.
+
+### 2.3 Two-line items with «short»
+
+When a track-line carries an LLM-derived `«short»` (treatment description, Track C reason, Track D reschedule reason):
+
+```
+6. Зарема Бекмуратова
+   ↳ 🤒 Лечение 30 мая
+     «эутирокс 60 дней»
+```
+
+- `«short»` goes on its **own line** under the track-line.
+- **No `↳` marker** on the «short» line — just indented to match the `↳`-aligned content (5 spaces total — 3 for `↳` + 2 to align past arrow + space).
+- Quotes `«»` (U+00AB / U+00BB) hug the text.
+
+### 2.4 Multiple parallel tracks
+
+```
+4. Камила Исраилова
+   ↳ 💊 Коки 25 мая
+   ↳ 🤒 Лечение 30 мая
+     «эутирокс 60 дней»
+```
+
+Each active track gets its own `↳` line. «short» (if present) under its parent track-line.
+
+### 2.5 Date format
+
+Absolute date only: `DD месяц` (e.g. `12 мая`, `25 мая`, `5 июня`).
+
+- **No relative phrase** ("через N дней", "N дней назад", "задержка N дней", "сегодня", "завтра").
+- Manager сама сравнивает дату с today.
+- **Year suffix** appended only when `event.year != business_today().year` (`14 июня 2025` for prior year, `5 января 2027` for future year).
+- **Russian/Uzbek** month name via existing `format_day_month()` (S13).
+
+### 2.6 Track icons (must match cards — S14 §7.5)
+
+| Track | Icon | Name (на main, list) |
+|-------|------|----------------------|
+| A — period waiting | `🌙` | `Месячные` |
+| A — coke active | `💊` | `Коки` |
+| B — analyses (any active state) | `🧪` | `Анализы` |
+| B — treatment active | `🤒` | `Лечение` |
+| B — donor verdict awaited (S15) | `🧪` | `2-й врач` |
+| C — other active | `🔖` | `Другое` |
+| D — DIF active (S17) | `💉` | `ДИФ` |
+| D — Final active (S17) | `🎉` | `Финал` |
+
+**Critical drift fixes:**
+- Track C icon `💭` → `🔖` (matches S14 card spec).
+- Track B donor verdict label is `2-й врач`, not `Анализы`, to disambiguate from regular analyses appointment.
+
+---
+
+## 3. Track exclusivity rules in list (DECIDED — session 2026-05-04)
+
+The card always shows ALL parallel active tracks (S14 §7.7 Rule 9). The **list** simplifies to keep entries scannable.
+
+### 3.1 Exclusivity hierarchy (in list only)
+
+| Active tracks at this contact | Shown in list |
+|--------------------------------|---------------|
+| C (Другое) is active | **only C** — A/B/D track-lines hidden in list (visible on card) |
+| D ДИФ + A Коки both active | both ↳ (real medical parallel) |
+| D ДИФ alone | only D ↳ |
+| D Финал alone (after Уколола ДИФ → coke auto-stopped) | only D ↳ |
+| A + B both active (no C, no D) | both ↳ |
+| A alone, no others | one ↳ A |
+| B alone, no others | one ↳ B |
+| No active track | `🆕` (no events ever) / `💤 ...` (idle) / nothing if finalized |
+
+### 3.2 Why C is exclusive in list
+
+`🔖 Другое` is a **PAUSE marker** ("в командировке", "ГВ", "кредит") — the contact is temporarily out of active flow. Showing parallel A/B tracks at the same time would dilute the pause signal. Manager scans the list and sees "this one is paused, deal with the others first". On the card she still sees the full picture.
+
+### 3.3 Why D + A is allowed in list
+
+`💉 ДИФ` becomes available only after `analysis_result(verdict=ok) + coke_day ≥ 17`. At that point coke is **still drinking** (typically day 17-21). Both states are time-critical and the manager needs to see them simultaneously: "коки на 19/21 + ДИФ available 28 мая". After `[✅ Уколола]` coke auto-stops via `coke_stopped(reason='dif_injected')` — so `🎉 Финал` typically shows alone.
+
+### 3.4 Why B can't be parallel with D
+
+D becomes available only after Track B closes positive (`analysis_result(verdict=ok)`). So `D + B(active)` is impossible by state machine.
+
+---
+
+## 4. Pagination (DECIDED — session 2026-05-04)
+
+### 4.1 Page size: 5
+
+Was 10 (S11). New format averages 2-3 lines per contact (name + 1-2 track lines + optional «short» line) → 5 contacts × ~3 lines = ~15 lines per screen. Fits iPhone SE 1 without scroll.
+
+### 4.2 Numeric buttons
+
+5 buttons in one row (was 10 in two rows of 5):
+
+```
+[1][2][3][4][5]
+```
+
+`style="primary"` (blue), one per visible contact on current page.
+
+### 4.3 Navigation row (unchanged from S11)
+
+```
+[⏮][◀] стр.N/M [▶][⏭]
+```
+
+Same color rules (S11 §2.2): green = active, red = at-boundary with popup.
+Same icon-on-side-buttons rule (S11 §6.3): icon of first/last contact on next/prev page.
+
+### 4.4 Filter + Refresh row (unchanged from S11)
+
+```
+[🎯 Фильтр] [🔄]
+```
+
+---
+
+## 5. Header (mostly unchanged)
+
+```
+🗓 пн, 27 апреля   ·   28 в работе
+```
+
+Or with active filter:
+```
+🗓 пн, 27 апреля   ·   фильтр: 📌 На сегодня (9)
+```
+
+Bilingual via `_t(ru, uz)`. Day name table from S11 §1.1 unchanged.
+
+---
+
+## 6. Examples — full page
+
+### 6.1 Default view (no filter, mixed states)
+
+```
+🗓 пн, 27 апреля   ·   28 в работе
+
+1. Дилнора Ахмедова 🆕
+2. Шахноза Хошимова
+   ↳ 🌙 Месячные 12 мая
+3. Гульнара Каримова
+   ↳ 🌙 Месячные 18 мая
+4. Камила Исраилова
+   ↳ 💊 Коки 25 мая
+   ↳ 🤒 Лечение 30 мая
+     «эутирокс 60 дней»
+5. Дилнура Юнусова
+   ↳ 🧪 Анализы 14 мая
+
+[1][2][3][4][5]
+[⏮][◀] стр.1/6 [🌙 ▶][⏭]
+[🎯 Фильтр] [🔄]
+```
+
+### 6.2 Track C dominance
+
+```
+6. Зарема Бекмуратова
+   ↳ 🤒 Лечение 30 мая
+     «эутирокс 60 дней»
+7. Айгуль Махмудова
+   ↳ 🔖 Другое 15 мая
+     «ГВ»
+8. Лолазон Каримова
+   ↳ 🧪 2-й врач 22 мая
+9. Юлдуз Ахмедова
+   ↳ 💊 Коки 25 мая
+   ↳ 💉 ДИФ 28 мая
+10. Малика Турсунова
+    ↳ 🎉 Финал 5 июня
+```
+
+---
+
+## 7. Removed from S11 spec (DECIDED — supersedes)
+
+| Removed | Why |
+|---------|-----|
+| Group `🔴 НЕ ПОДХОДИТ` (§1.4) | Mode 3 deleted — rejected contacts show as normal cards with `❌ Анализы` track-line per S14 §7.7 Rule 1 |
+| Group `🏁❌ НЕ ПОПАЛА В ПРОГРАММУ` (§1.4) | Mode 5 deleted — `not_joined_program` contacts have status='not_joined' and disappear from list (same as `joined_program`) |
+| Filter `🔴 Отказы` (§3.1) | No more rejected/not_joined groups in list |
+| Empty-state text «🔴 Отказов нет» (§4) | Same |
+| `PriorityGroup.REJECTED` and `.NOT_JOINED` enum values (§9.1) | Same |
+| Filter migration `rejected/not_joined → finals` (§9.4) | Same |
+| Track C exclusivity claim (§1.5 «Track C эксклюзивный» on **card**) | S14 §7.7 Rule 9 — Track C parallel on card. **In list** still exclusive (§3 here) |
+| Icon `💭` for Track C | Replaced by `🔖` to match S14 cards |
+| All relative date phrases ("через N", "задержка N", "сегодня", "завтра", "N дней назад") | §2.5 — only absolute `DD месяц` |
+| Word «Только» in filter buttons | Already removed in S11 |
+| Name abbreviation rule `Имя Ф.` (§1.3) | §2.2 — full names always |
+| `·` separator in `{Name} · 🆕` | §2.1 — just space |
+| Single-line layout for two active tracks (§1.5 «один трек = одна строка рядом с именем») | §2.2 — TWO-LINE for ALL contacts with active tracks |
+
+---
+
+## 8. Open items (NEXT SESSION — TBD)
+
+### 8.1 💤 Простаивающие format
+
+Pick one:
+
+| Variant | Rendering |
+|---------|-----------|
+| A | `11. Лола Турсунова 💤 🌙 30 дней назад` (single-line, days) |
+| B | `11. Лола Турсунова 💤 🌙 12 апреля` (single-line, last-closed date) |
+| C | Two-line with `↳ 💤 🌙 12 апреля` |
+
+User to pick.
+
+### 8.2 Filter presets — updated set
+
+Current S11 has 5 presets (`📌 На сегодня`, `🌙 Месячные`, `🧪 Анализы`, `💤 Простаивают`, `🔴 Отказы`).
+
+After §7 we lose `🔴 Отказы`. Need decision:
+- Keep 4 presets (drop only `🔴 Отказы`)?
+- Add `💉 Финальные` (D track active filter)?
+- Different split?
+
+### 8.3 New states list-lines (S15 + S17)
+
+Define list-line text for:
+- **WAITING_DONOR_VERDICT (S15)** — proposal: `🧪 2-й врач {date}` (already in §6.2 example).
+- **ДИФ active (S17 D track)** — proposal: `💉 ДИФ {date}`.
+- **ДИФ rescheduled (S17)** — same icon + new date + `«short»` reason on next line.
+- **Финал active (S17)** — proposal: `🎉 Финал {date}`.
+- **Финал rescheduled (S17)** — same icon + new date + `«short»` reason.
+
+Confirm exact labels.
+
+### 8.4 PriorityGroup hierarchy
+
+Current S11 order: `NEW < WAITING_PERIOD < ANALYSES < TREATMENT < COKE < OTHER < IDLE < REJECTED < NOT_JOINED`.
+
+After §7 + S15 + S17:
+- Drop REJECTED, NOT_JOINED.
+- Add WAITING_DONOR_VERDICT (between ANALYSES and TREATMENT? or after TREATMENT?).
+- Add DIF, FINALE (high priority — time-critical).
+
+Proposed: `NEW < WAITING_PERIOD < ANALYSES < TREATMENT < WAITING_DONOR_VERDICT < DIF < FINALE < COKE < OTHER < IDLE`.
+
+To confirm.
+
+### 8.5 Group-of-tracks priority for list exclusivity
+
+§3 says "C dominates A/B/D in list", "D dominates A/B (except A coke is allowed parallel)". Need to formalize the priority function:
+
+```
+def list_visible_tracks(card) -> list[TrackKind]:
+    if card.track_c.kind == OTHER_ACTIVE:
+        return [TRACK_C]
+    visible = []
+    if card.track_d.kind in {DIF_ACTIVE, DIF_RESCHEDULED, FINAL_ACTIVE, FINAL_RESCHEDULED}:
+        visible.append(TRACK_D)
+        # D + A coke parallel is allowed
+        if card.track_a.kind == COKE_ACTIVE:
+            visible.insert(0, TRACK_A)  # show coke first
+        return visible
+    # No C, no D → A and B (parallel allowed)
+    if card.track_a.kind in {WAITING_PERIOD, COKE_ACTIVE}:
+        visible.append(TRACK_A)
+    if card.track_b.kind in {ANALYSIS_ACTIVE, TREATMENT_ACTIVE, WAITING_DONOR_VERDICT}:
+        visible.append(TRACK_B)
+    return visible
+```
+
+To confirm.
+
+---
+
+## 9. Affected files (preview)
+
+```
+docs/potential/potential-list-ui.md            # Rewritten end-to-end (§7 deletions + §2-§6 new)
+potential/services/track_state/priority.py     # PriorityGroup enum + compute_priority_group (drop REJECTED/NOT_JOINED, add DIF/FINALE/WAITING_DONOR_VERDICT)
+potential/services/track_state/sort_key.py     # Group order tuple updated
+potential/services/track_state/filter_migration.py  # Drop rejected/not_joined → finals mapping
+potential/features/potential_pipeline/render/list_view.py    # 5-per-page, two-line layout, ↳ marker
+potential/features/potential_pipeline/render/list_line_*.py  # Refactor — single function per track returns list[str] (multi-line for short)
+potential/features/potential_pipeline/render/idle_line.py    # 💤 format per §8.1 decision
+potential/features/potential_pipeline/render/final_line.py   # Delete (no more REJECTED/NOT_JOINED groups)
+potential/features/potential_pipeline/render/name_format.py  # format_full_name (no abbreviation) — replaces existing abbreviation logic
+potential/features/potential_pipeline/render/relative_date.py # Delete or keep only absolute path; remove "через N дней" etc.
+potential/features/potential_pipeline/templates/list.py      # Header unchanged, drop empty_state for rejected
+potential/features/potential_pipeline/templates/period_templates.py    # List-line templates trimmed to absolute date format
+potential/features/potential_pipeline/templates/analysis_templates.py  # Same — drop overdue verbal markers
+potential/features/potential_pipeline/templates/track_c.py             # Drop verbal phrasings
+potential/features/potential_pipeline/templates/list_lines_finale.py   # NEW — Track D list-lines
+potential/features/potential_pipeline/templates/list_lines_donor.py    # NEW — S15 donor verdict list-line
+potential/features/potential_pipeline/handlers/list.py                 # Adjust page-size constant (10 → 5)
+potential/common/constants.py                                          # PAGE_SIZE 10 → 5
+potential/repositories/redis_potential_session.py                      # Filter migration table updated (drop rejected/not_joined)
+tests/potential/features/potential_pipeline/render/test_list_view.py   # Rewrite — 5-per-page, two-line, no relative dates
+tests/potential/features/potential_pipeline/test_drift_locks_s19.py    # NEW — drift-lock per §10
+```
+
+---
+
+## 10. Drift-locks
+
+| ID | Contract | Test |
+|----|----------|------|
+| DL-S19-1 | List-line templates emit only absolute dates `DD месяц` (no «через», «задержка», «N дней назад») | source-grep templates files for forbidden phrases |
+| DL-S19-2 | Track C list-line uses `🔖`, never `💭` | source-grep |
+| DL-S19-3 | `format_full_name` returns name verbatim from DB (no `Ф.` abbreviation pattern) | unit + property tests |
+| DL-S19-4 | `PAGE_SIZE = 5` | constant assertion |
+| DL-S19-5 | `list_visible_tracks` exclusivity rules per §3 | parametrized table-test for every combo of A/B/C/D states |
+| DL-S19-6 | No `CardMode.REJECTED` / `CardMode.NOT_JOINED` references in list code | source-grep |
+
+---
+
+## 11. Workflow
+
+1. This design doc commits as initial scope.
+2. Open items (§8) resolved in next session — append to this doc.
+3. Once all §8 items decided → `/clear` + write implementation plan via `superpowers:writing-plans` per `development-plan.md §3.1` + §2.1/§2.2 skill review.
+4. Implementation plan → `docs/plans/2026-05-04-phase-s19.md`.
+5. Implement in main context (no subagents per §3.1).
+6. Post-work cycle per §3.2.
+
+---
+
+## 12. Sequencing relative to other phases
+
+S19 depends on:
+- **S14** (track-line format on cards, icon table, full-text «short» — list inherits the format).
+- **S15** (`WAITING_DONOR_VERDICT` state must exist before list can render its list-line).
+- **S17** (Track D `ДИФ` / `Финал` states must exist before list can render their list-lines).
+
+Recommended order: **S16 → S14 → S15 → S17 → S18 → S19**.
+
+S19 is the LAST of the card/list overhaul cluster — it polishes the list once all the new states are in place.
