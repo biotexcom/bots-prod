@@ -130,19 +130,25 @@ class TestSuccessPath:
         result = await n.normalize_bilingual("kasal", source_lang="uz")
         assert result.original_lang == "uz"
 
-    async def test_short_clamped_to_20_chars(self) -> None:
+    async def test_short_invariant_25_chars(self) -> None:
+        # S14 §1.5 — short cap is 25 chars enforced by `Field(max_length=25)`
+        # on `NormalizedResult.short_*`. The Anthropic SDK's `messages.parse`
+        # validates against this Field; an over-cap LLM emit raises
+        # `pydantic.ValidationError` inside the SDK, which we catch and route
+        # to `_failure_fallback` (covered by `test_validation_error_falls_back`).
+        # Here we assert the success-path invariant: any returned short is ≤25.
         parse = AsyncMock(
             return_value=_make_response(
-                short_ru="очень длинная фраза описание ситуации",  # >20 chars
-                short_uz="juda uzun ibora vaziyatni tasvirlash",  # >20
+                short_ru="x" * 25,
+                short_uz="y" * 25,
                 full_ru="полное описание",
                 full_uz="to'liq tavsif",
             )
         )
         n = _make_normalizer(parse)
         result = await n.normalize_bilingual("x", source_lang="ru")
-        assert len(result.short_ru) <= 20
-        assert len(result.short_uz) <= 20
+        assert len(result.short_ru) <= 25
+        assert len(result.short_uz) <= 25
 
     async def test_full_clamped_to_500(self) -> None:
         parse = AsyncMock(
@@ -540,33 +546,38 @@ class TestLogging:
 
 
 class TestNormalizeShort:
-    async def test_returns_clamped_to_20_chars(self) -> None:
+    async def test_returns_invariant_25_chars(self) -> None:
+        # S14 §1.5 — short cap is 25 chars enforced by Pydantic `Field`.
+        # Same invariant story as TestSuccessPath.test_short_invariant_25_chars:
+        # over-cap emits raise ValidationError inside the SDK and route to
+        # `_failure_fallback`; this asserts the success-path invariant.
         parse = AsyncMock(
             return_value=_make_response(
-                short_ru="массаж по понедельникам",  # >20
-                short_uz="dushanba kunlari massaj qilish",  # >20
+                short_ru="массаж по понедельникам",  # 23 chars — within cap
+                short_uz="dushanba massaj qilish",  # 22 chars — within cap
                 full_ru="ходит на массаж",
                 full_uz="massajga qatnaydi",
             )
         )
         n = _make_normalizer(parse)
         result = await n.normalize_short("ходит на массаж", source_lang="ru")
-        assert len(result.short_ru) <= 20
-        assert len(result.short_uz) <= 20
+        assert len(result.short_ru) <= 25
+        assert len(result.short_uz) <= 25
         assert not result.short_ru.endswith(" ")
         assert not result.short_uz.endswith(" ")
         assert result.normalized_by_llm is True
         assert result.original_lang == "ru"
 
     async def test_failure_falls_back_to_clamped_original(self) -> None:
+        # S14 §1.5 — fallback clamp is now 25 chars (was 20).
         parse = AsyncMock(side_effect=_make_sdk_error(anthropic.APIConnectionError))
         n = _make_normalizer(parse)
         long_input = "очень длинная фраза описывающая ситуацию пациента"
         result = await n.normalize_short(long_input, source_lang="ru")
         assert result.llm_failed is True
-        assert result.short_ru == long_input[:20].rstrip()
-        assert result.short_uz == long_input[:20].rstrip()
-        assert len(result.short_ru) <= 20
+        assert result.short_ru == long_input[:25].rstrip()
+        assert result.short_uz == long_input[:25].rstrip()
+        assert len(result.short_ru) <= 25
 
     async def test_empty_short_circuits(self) -> None:
         parse = AsyncMock()

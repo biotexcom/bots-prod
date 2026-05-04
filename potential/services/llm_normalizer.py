@@ -38,7 +38,7 @@ logger = structlog.get_logger(__name__)
 # is the Track-C-list ≤20-char compression prompt (Phase S11 contract).
 _MODEL: Final[str] = "claude-sonnet-4-6"
 _MAX_TOKENS: Final[int] = 1024
-_SHORT_MAX: Final[int] = 20
+_SHORT_MAX: Final[int] = 25
 _FULL_MAX: Final[int] = 500
 _REQUEST_TIMEOUT_SECS: Final[float] = 10.0
 _OUTER_TIMEOUT_SECS: Final[float] = 25.0
@@ -596,7 +596,7 @@ def _clamp(value: str, max_len: int) -> str:
     only strips trailing whitespace and clamps by character count. The
     system prompt's rule #2 instructs the LLM to summarize so any cut
     happens cleanly at a word boundary or preserves both pieces of
-    information at the 20-char limit.
+    information at the 25-char limit (S14 §1.5 — was 20 in S11–S13).
     """
     return value.rstrip()[:max_len].rstrip()
 
