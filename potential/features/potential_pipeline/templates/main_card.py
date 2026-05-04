@@ -33,14 +33,6 @@ class MainCardTemplates:
         )
 
     @staticmethod
-    def mode_rejected_banner(*, at_iso: str, reason: str) -> str:
-        # Phase S12 §4.5 — drop double emoji `🔴` → single `🔴`.
-        return _t(
-            ru=(f'🔴 Не подходит по анализам {at_iso}\n   Причина: "{reason}"'),
-            uz=(f'🔴 Tahlillar bo\'yicha mos emas {at_iso}\n   Sababi: "{reason}"'),
-        )
-
-    @staticmethod
     def mode_not_joined_banner(*, at_iso: str, reason: str) -> str:
         # Phase S12 §4.5 — drop double emoji `🏁` → single `🏁`.
         return _t(
@@ -105,10 +97,15 @@ class MainCardTemplates:
     # --- Phase S5 mode-guard popups (cached-keyboard race protection) ---
 
     @staticmethod
-    def popup_rejected_no_tracks() -> str:
+    def popup_track_blocked_rejected() -> str:
+        """S14 Rule 1 — track-action button on a doctor-rejected card.
+
+        Replaces the pre-S14 `popup_rejected_no_tracks` toast (which fired
+        when the now-deleted Mode 3 4-button keyboard surfaced in cache).
+        """
         return _t(
-            ru="⚠️ Девушка уже не подходит — треки недоступны",
-            uz="⚠️ Qiz endi mos emas — treklar mavjud emas",
+            ru="⚠️ Контакт получил отказ врача — продолжать действия нельзя",
+            uz="⚠️ Doktor rad etdi — harakatlarni davom ettirib bo'lmaydi",
         )
 
     @staticmethod

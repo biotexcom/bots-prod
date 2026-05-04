@@ -85,10 +85,13 @@ def _is_track_active(
 def _mode_guard_popup_text(mode: CardMode) -> str | None:
     """Return popup text if the current card.mode forbids track actions.
 
-    Mode 3 / 4 / 5 all forbid clicks on PERIOD/ANALYSES/OTHER/FINAL.
+    S14 Rule 1 retired the Mode 3 4-button keyboard — doctor-rejected cards
+    now show the standard 8-button keyboard with track buttons styled
+    `danger`; tapping any of them surfaces `popup_track_blocked_rejected`.
+    Mode 4 / 5 still gate clicks on PERIOD/ANALYSES/OTHER/FINAL.
     """
     if mode == CardMode.REJECTED:
-        return MainCardTemplates.popup_rejected_no_tracks()
+        return MainCardTemplates.popup_track_blocked_rejected()
     if mode == CardMode.IN_PROGRAM:
         return MainCardTemplates.popup_in_program()
     if mode == CardMode.NOT_JOINED:

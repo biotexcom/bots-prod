@@ -102,18 +102,37 @@ def test_normal_mode_omits_expandable_when_full_text_empty() -> None:
     assert "<blockquote expandable>" not in text
 
 
-def test_rejected_banner_includes_expandable_when_full_text_present() -> None:
-    """S13 §3.3 — Mode 3 banner gains `<blockquote expandable>` with full_*."""
-    final = FinalState(
-        status=FinalStatus.REJECTED,
-        at=date(2026, 4, 21),
-        reason_ru="Бесплодие 2 ст.",
-        reason_uz="Bepushtlik 2-darajali",
-        full_ru="Поликистоз яичников и ИМТ 36.",
-        full_uz="Tuxumdon polikistozi va BMI 36.",
+def test_doctor_rejected_card_renders_track_b_line_with_expandable() -> None:
+    """S14 Rule 1 — body shows Track B `❌ 1-й врач` line + accordion (no banner)."""
+    card = PotentialCardData(
+        contact=Contact(
+            id=1,
+            name="Маша",
+            created_at=datetime(2026, 4, 1),
+            updated_at=datetime(2026, 4, 1),
+        ),
+        phones=[],
+        events=[],
+        track_a=PeriodTrackState(kind=TrackStateKind.EMPTY),
+        track_b=AnalysisTrackState(
+            kind=TrackStateKind.CLOSED_NEGATIVE,
+            substage="doctor_1st",
+            closed_at=date(2026, 4, 21),
+            closed_reason_code="rejected_by_doctor",
+            closed_reason_ru="Бесплодие 2 ст.",
+            closed_reason_uz="Bepushtlik 2-darajali",
+            verdict="rejected",
+            full_ru="Поликистоз яичников и ИМТ 36.",
+            full_uz="Tuxumdon polikistozi va BMI 36.",
+        ),
+        track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
+        final=None,
+        mode=CardMode.REJECTED,
     )
-    text = build_main_card_text(_mk_card(CardMode.REJECTED, final=final))
-    assert "Не подходит" in text
+    text = build_main_card_text(card)
+    assert "❌ <b>1-й врач</b>" in text
+    # Legacy banner phrasing must be gone.
+    assert "Не подходит по анализам" not in text
     assert "<blockquote expandable>Поликистоз яичников и ИМТ 36.</blockquote>" in text
 
 
@@ -164,16 +183,35 @@ def test_in_program_mode_shows_banner() -> None:
     assert "В программе" in text
 
 
-def test_rejected_mode_shows_banner_with_reason() -> None:
-    final = FinalState(
-        status=FinalStatus.ARCHIVED,
-        at=date(2026, 4, 21),
-        reason_ru="бесплодие",
-        reason_uz="bepushtlik",
+def test_rejected_card_no_banner_track_b_carries_the_reason() -> None:
+    """S14 Rule 1 — banner gone; the reason lives in Track B's «short» line."""
+    card = PotentialCardData(
+        contact=Contact(
+            id=1,
+            name="Маша",
+            created_at=datetime(2026, 4, 1),
+            updated_at=datetime(2026, 4, 1),
+        ),
+        phones=[],
+        events=[],
+        track_a=PeriodTrackState(kind=TrackStateKind.EMPTY),
+        track_b=AnalysisTrackState(
+            kind=TrackStateKind.CLOSED_NEGATIVE,
+            substage="doctor_1st",
+            closed_at=date(2026, 4, 21),
+            closed_reason_code="rejected_by_doctor",
+            closed_reason_ru="бесплодие",
+            closed_reason_uz="bepushtlik",
+            verdict="rejected",
+        ),
+        track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
+        final=None,
+        mode=CardMode.REJECTED,
     )
-    text = build_main_card_text(_mk_card(CardMode.REJECTED, final=final))
-    assert "Не подходит" in text
-    assert "бесплодие" in text
+    text = build_main_card_text(card)
+    assert "Не подходит" not in text
+    assert "❌ <b>1-й врач</b>" in text
+    assert "«бесплодие»" in text
 
 
 def test_not_joined_mode_shows_banner() -> None:
@@ -275,22 +313,46 @@ def test_keyboard_in_program_has_edit_history_back() -> None:
     assert not any("Финал" in t for t in texts)
 
 
-def test_keyboard_rejected_has_edit_archive_history_back() -> None:
-    final = FinalState(
-        status=FinalStatus.ARCHIVED,
-        at=date(2026, 4, 21),
-        reason_ru="x",
-        reason_uz="x",
+def test_keyboard_rejected_uses_standard_layout_with_danger_track_buttons() -> None:
+    """S14 Rule 1 — REJECTED no longer has its own 4-button layout.
+
+    The 9-button standard layout (4 track + history + edit + return + archive
+    + back-to-list) is used; the four track-action buttons are styled
+    `danger`. Manager finalises via [↩️ В обзвон] / [🗑 В архив] (S17).
+    """
+    card = PotentialCardData(
+        contact=Contact(
+            id=1,
+            name="Маша",
+            created_at=datetime(2026, 4, 1),
+            updated_at=datetime(2026, 4, 1),
+        ),
+        phones=[],
+        events=[],
+        track_a=PeriodTrackState(kind=TrackStateKind.EMPTY),
+        track_b=AnalysisTrackState(
+            kind=TrackStateKind.CLOSED_NEGATIVE,
+            substage="doctor_1st",
+            closed_at=date(2026, 4, 21),
+            closed_reason_code="rejected_by_doctor",
+            closed_reason_ru="бесплодие",
+            closed_reason_uz="bepushtlik",
+            verdict="rejected",
+        ),
+        track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
+        final=None,
+        mode=CardMode.REJECTED,
     )
-    kb = build_main_card_keyboard(
-        _mk_card(CardMode.REJECTED, final=final),
-        webapp_url="https://example.test",
-    )
-    texts = [b.text for row in kb.inline_keyboard for b in row]
+    kb = build_main_card_keyboard(card, webapp_url="https://example.test")
+    flat = [b for row in kb.inline_keyboard for b in row]
+    texts = [b.text for b in flat]
     assert any("Изменить" in t for t in texts)
     assert any("архив" in t.lower() for t in texts)
     assert any("История" in t for t in texts)
     assert any("К списку" in t for t in texts)
+    assert any("Месячные" in t for t in texts)
+    danger_styles = [b.style for b in flat if "Месячные" in b.text]
+    assert danger_styles == ["danger"]
 
 
 def test_keyboard_not_joined_has_edit_return_history_back() -> None:

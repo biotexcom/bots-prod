@@ -155,10 +155,10 @@ async def test_history_action_with_no_main_msg_id_pops_session_expired(
 @pytest.mark.parametrize(
     ("mode", "action", "marker"),
     [
-        (CardMode.REJECTED, CardAction.PERIOD, "не подходит"),
-        (CardMode.REJECTED, CardAction.ANALYSES, "не подходит"),
-        (CardMode.REJECTED, CardAction.OTHER, "не подходит"),
-        (CardMode.REJECTED, CardAction.FINAL, "не подходит"),
+        (CardMode.REJECTED, CardAction.PERIOD, "отказ врача"),
+        (CardMode.REJECTED, CardAction.ANALYSES, "отказ врача"),
+        (CardMode.REJECTED, CardAction.OTHER, "отказ врача"),
+        (CardMode.REJECTED, CardAction.FINAL, "отказ врача"),
         (CardMode.IN_PROGRAM, CardAction.PERIOD, "программе"),
         (CardMode.IN_PROGRAM, CardAction.ANALYSES, "программе"),
         (CardMode.NOT_JOINED, CardAction.PERIOD, "не попала"),

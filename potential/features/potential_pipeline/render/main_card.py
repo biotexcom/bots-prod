@@ -37,7 +37,7 @@ from potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
 )
 from potential.models.card_data import PotentialCardData
-from potential.models.enums import CardMode
+from potential.models.enums import CardMode, TrackStateKind
 
 logger = structlog.get_logger(__name__)
 
@@ -87,13 +87,6 @@ def _build_mode_body(card: PotentialCardData) -> str:
         return MainCardTemplates.mode_in_program_banner(
             at_iso=card.final.at.isoformat(),
         )
-    if card.mode == CardMode.REJECTED:
-        at = card.final.at.isoformat() if card.final else ""
-        reason = _html.escape(_final_reason(card.final))
-        full_ru, full_uz = _final_full(card.final)
-        banner = MainCardTemplates.mode_rejected_banner(at_iso=at, reason=reason)
-        block = format_full_text_block(full_ru=full_ru, full_uz=full_uz)
-        return f"{banner}\n{block}" if block else banner
     if card.mode == CardMode.NOT_JOINED:
         at = card.final.at.isoformat() if card.final else ""
         reason = _html.escape(_final_reason(card.final))
@@ -141,6 +134,28 @@ def _btn(text: str, action: CardAction) -> InlineKeyboardButton:
         text=text,
         callback_data=PotCard(action=action).pack(),
     )
+
+
+def _is_doctor_rejected(card: PotentialCardData) -> bool:
+    """S14 Rule 1 — Track B closed-negative on the 1st-doctor verdict.
+
+    Detected from track-state, not `card.mode`, so the predicate keeps
+    working after Task 5.5 retires the REJECTED enum value.
+    """
+    track_b = card.track_b
+    return (
+        track_b.kind == TrackStateKind.CLOSED_NEGATIVE
+        and track_b.substage == "doctor_1st"
+    )
+
+
+def _track_btn(text: str, action: CardAction, *, danger: bool) -> InlineKeyboardButton:
+    """Track-action button — red on doctor-rejected cards, default otherwise."""
+    if danger:
+        from libs.telegram.colored_button import styled_button
+
+        return styled_button(text, PotCard(action=action).pack(), style="danger")
+    return _btn(text, action)
 
 
 def _history_btn(card: PotentialCardData) -> InlineKeyboardButton:
@@ -228,12 +243,6 @@ def build_main_card_keyboard(
             _row(edit_btn, _history_btn(card)),
             _row(_btn(MainCardTemplates.btn_back_to_list(), CardAction.BACK_TO_LIST)),
         ]
-    elif card.mode == CardMode.REJECTED:
-        rows = [
-            _row(edit_btn, _btn(MainCardTemplates.btn_archive(), CardAction.ARCHIVE)),
-            _row(_history_btn(card)),
-            _row(_btn(MainCardTemplates.btn_back_to_list(), CardAction.BACK_TO_LIST)),
-        ]
     elif card.mode == CardMode.NOT_JOINED:
         rows = [
             _row(
@@ -247,15 +256,35 @@ def build_main_card_keyboard(
             _row(_btn(MainCardTemplates.btn_back_to_list(), CardAction.BACK_TO_LIST)),
         ]
     else:
-        # NORMAL and OTHER_ACTIVE share the 8-button layout + BACK_TO_LIST row.
+        # NORMAL / OTHER_ACTIVE / REJECTED — standard 8-button layout +
+        # BACK_TO_LIST row. S14 Rule 1: doctor-rejected cards style the four
+        # track-action buttons `danger` (manager finalises via the standard
+        # archive / return-to-queue flow per S17).
+        danger = _is_doctor_rejected(card)
         rows = [
             _row(
-                _btn(MainCardTemplates.btn_period(), CardAction.PERIOD),
-                _btn(MainCardTemplates.btn_analyses(), CardAction.ANALYSES),
+                _track_btn(
+                    MainCardTemplates.btn_period(),
+                    CardAction.PERIOD,
+                    danger=danger,
+                ),
+                _track_btn(
+                    MainCardTemplates.btn_analyses(),
+                    CardAction.ANALYSES,
+                    danger=danger,
+                ),
             ),
             _row(
-                _btn(MainCardTemplates.btn_other(), CardAction.OTHER),
-                _btn(MainCardTemplates.btn_final(), CardAction.FINAL),
+                _track_btn(
+                    MainCardTemplates.btn_other(),
+                    CardAction.OTHER,
+                    danger=danger,
+                ),
+                _track_btn(
+                    MainCardTemplates.btn_final(),
+                    CardAction.FINAL,
+                    danger=danger,
+                ),
             ),
             _row(
                 _history_btn(card),

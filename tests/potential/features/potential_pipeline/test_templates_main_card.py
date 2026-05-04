@@ -61,13 +61,13 @@ def test_popup_contact_not_found_bilingual() -> None:
 
 
 def test_mode_banners_present() -> None:
+    """S14 Rule 1 dropped `mode_rejected_banner` — see test_main_card_mode3.py.
+
+    IN_PROGRAM and NOT_JOINED banners stay until Tasks 5.3 / 5.4.
+    """
     _lang_var.set("ru")
     assert "В программе" in MainCardTemplates.mode_in_program_banner(
         at_iso="2026-04-21",
-    )
-    assert "Не подходит" in MainCardTemplates.mode_rejected_banner(
-        at_iso="2026-04-21",
-        reason="x",
     )
     assert "Не попала" in MainCardTemplates.mode_not_joined_banner(
         at_iso="2026-04-21",
