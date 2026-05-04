@@ -199,20 +199,82 @@ Was 10 (S11). New format averages 2-3 lines per contact (name + 1-2 track lines 
 
 `style="primary"` (blue), one per visible contact on current page.
 
-### 4.3 Navigation row (unchanged from S11)
+### 4.3 Navigation row (DECIDED — session 2026-05-04)
 
 ```
-[⏮][◀] стр.N/M [▶][⏭]
+[⏮][◀] 1/3 [▶][⏭]
 ```
+
+**Drop the word "стр."** — пагинация показывает только `N/M` (page/total).
 
 Same color rules (S11 §2.2): green = active, red = at-boundary with popup.
 Same icon-on-side-buttons rule (S11 §6.3): icon of first/last contact on next/prev page.
 
-### 4.4 Filter + Refresh row (unchanged from S11)
+### 4.4 Filter + Refresh row (DECIDED — session 2026-05-04)
 
 ```
-[🎯 Фильтр] [🔄]
+[🎯 Фильтр] [🔄 Обновить]
 ```
+
+- `[🎯 Фильтр]` 🔵 — нет активного фильтра
+- `[🎯 {filter_icon}]` 🟢 — активный фильтр (например `[🎯 🌙💊]`). Слово «Фильтр» заменяется иконкой выбранного фильтра.
+- `[🔄 Обновить]` 🔵 — всегда со словом «Обновить»
+
+### 4.5 Refresh button behavior (DECIDED — session 2026-05-04)
+
+При тапе `[🔄 Обновить]`:
+1. **Сбрасывает активный фильтр** (если был)
+2. **Возвращает на страницу 1**
+3. **Перерисовывает список** с актуальными данными из БД
+4. **Toast popup:** `✅ Обновлено · HH:MM` (RU) / `✅ Yangilangan · HH:MM` (UZ)
+
+Format времени — `HH:MM` (24-часовой) в Asia/Tashkent (`business_today()` timezone consistency).
+
+### 4.6 Filter menu (DECIDED — session 2026-05-04)
+
+При тапе `[🎯 Фильтр]` или `[🎯 {filter_icon}]`:
+1. **Текст списка НЕ меняется** — manager видит те же контакты что и до тапа
+2. **Клавиатура заменяется на меню фильтров**:
+
+```
+[🆕]      [🌙💊]      [🥼🤒🧪]
+[🔖]      [💉🎉]      [💤]
+[◀ Назад] [🗑 Сбросить]
+```
+
+**6 иконочных фильтров (без текста)** — иконки самодостаточны:
+
+| Кнопка | Что показывает |
+|--------|----------------|
+| `[🆕]` | Новые (никогда не было событий) |
+| `[🌙💊]` | Track A active — ждут месячные / пьют коки |
+| `[🥼🤒🧪]` | Track B active — анализы / 1-й врач / лечение / 2-й врач |
+| `[🔖]` | Track C active — Другое |
+| `[💉🎉]` | Track D active — финал (ДИФ + Финал) |
+| `[💤]` | Простаивают (включая отказников) |
+
+**Цвета:**
+- 🔵 (`primary`) — кнопка не активна
+- 🟢 (`success`) — текущий выбранный фильтр
+- ⚪️ (без style) — `[◀ Назад]`
+- 🔴 (`danger`) — `[🗑 Сбросить]` если ничего не выбрано (popup `Нечего сбрасывать`); иначе 🔵
+
+### 4.7 Filter UX flow (DECIDED — session 2026-05-04)
+
+1. **Список** — обычная клавиатура (numeric + nav + filter+refresh)
+2. **Тап `[🎯 Фильтр]`** → клавиатура меняется на меню фильтров. Текст списка остаётся **тот же**.
+3. **Тап на фильтр** (например `[🌙💊]`) → список **перерисовывается** под фильтр. Кнопки фильтров **остаются**, выбранный 🟢.
+4. **Тап на другой фильтр** → список перерисовывается, новый фильтр 🟢, старый 🔵.
+5. **Тап `[🗑 Сбросить]`** → список возвращается к полному, все фильтры 🔵, меню остаётся открытым.
+6. **Тап `[◀ Назад]`** → клавиатура возвращается к нормальной. Если фильтр был активен, кнопка `[🎯]` показывает иконку выбранного фильтра 🟢. Если был сброс — обычная `[🎯 Фильтр]`.
+
+**Ключевое:** текст списка обновляется **только** при изменении фильтрации (тап фильтра / сброс). Открытие/закрытие меню НЕ трогает контент.
+
+### 4.8 Filter persistence (carried over from S11 §3.7)
+
+- **Внутри сессии:** выбранный фильтр сохраняется в `RedisPotentialSession.PotentialUIState.current_filter`
+- **При `/start`:** сбрасывается на `None` (без фильтра — был «📌 На сегодня» в S11, теперь дефолт = no filter)
+- **При возврате с карточки:** восстанавливается фильтр + страница
 
 ---
 
@@ -328,14 +390,11 @@ DECIDED — Variant B+ (two-line + 💤 + статус + domain icon + date, no 
 
 **Track C cancelled** (`other_cancelled`) → `💤 ❌ 🔖 {date}` even if technically `cancelled` not `failed` — the consolidation simplifies UX (one symbol for negative close regardless of trigger).
 
-### 8.2 Filter presets — updated set
+### 8.2 Filter presets (RESOLVED — session 2026-05-04)
 
-Current S11 has 5 presets (`📌 На сегодня`, `🌙 Месячные`, `🧪 Анализы`, `💤 Простаивают`, `🔴 Отказы`).
+DECIDED — see §4.6 / §4.7. 6 иконочных фильтров без текста (`🆕` / `🌙💊` / `🥼🤒🧪` / `🔖` / `💉🎉` / `💤`). Дроппнули `📌 На сегодня` (default = no filter) и `🔴 Отказы` (Mode 3+5 удалены, отказники видны через `💤`).
 
-After §7 we lose `🔴 Отказы`. Need decision:
-- Keep 4 presets (drop only `🔴 Отказы`)?
-- Add `💉 Финальные` (D track active filter)?
-- Different split?
+Filter UI = overlay-style (текст списка не меняется при открытии меню). Refresh кнопка сбрасывает фильтр + показывает popup с временем.
 
 ### 8.3 New states list-lines (S15 + S17)
 

@@ -124,11 +124,18 @@ Completed phases (S1a–S13): see `CLAUDE.md` per-phase done bullets, `PROGRESS.
 15. **No «short» в списке (S19 §2.3):** «short» текст НИКОГДА не рендерится в списке (ни для active, ни для idle). Manager открывает карточку для контекста. Trade-off: Track C `↳ 🔖 15 мая` без подписи — manager тапает для деталей.
 16. **💤 Idle формат (S19 §8.1 RESOLVED):** `↳ 💤 {status} {domain_icon} {date}`. Status = `❌`/`✅`. Domain icon — где случилось последнее закрытие. Без label даже для халатов (`💤 ❌ 🥼 8 апреля`). Без «short». Last-closed = самое свежее event по дате.
 
+**Decided session 2026-05-04 part 4 (filter UI + refresh + pagination format):**
+
+17. **6 иконочных фильтров без текста (S19 §4.6):** `[🆕]` / `[🌙💊]` / `[🥼🤒🧪]` / `[🔖]` / `[💉🎉]` / `[💤]`. Дроппнули `📌 На сегодня` (default = no filter) и `🔴 Отказы` (отказники в `💤`).
+18. **Filter UI overlay-style (S19 §4.7):** при открытии меню фильтров текст списка НЕ меняется — только клавиатура. Список перерисовывается ТОЛЬКО при тапе фильтра / сбросе. `[◀ Назад]` возвращает основную клавиатуру; если фильтр выбран — кнопка фильтра показывает иконку выбранного фильтра (`[🎯 🌙💊]` 🟢).
+19. **Pagination format (S19 §4.3):** `[⏮][◀] 1/3 [▶][⏭]` — без слова «стр.».
+20. **Refresh button behavior (S19 §4.5):** `[🔄 Обновить]` сбрасывает фильтр + возврат на стр.1 + перерисовка с актуальными данными + toast popup `✅ Обновлено · HH:MM` (Asia/Tashkent).
+21. **Filter button label (S19 §4.4):** `[🎯 Фильтр]` 🔵 без фильтра / `[🎯 {icon}]` 🟢 при активном фильтре (например `[🎯 🌙💊]` — слово «Фильтр» заменяется иконкой выбранного).
+
 **Open items (TBD next session):**
-- Filter presets — drop `🔴 Отказы`, оставить 4 пресета или добавить `💉 Финальные`
 - Точные list-line labels для S15 + S17 новых states (уточнить donor verdict, ДИФ rescheduled, Финал rescheduled тексты)
 - `list_visible_tracks(card)` priority function — формализовать §3 exclusivity правила (C поглощает всё; D + A коки параллель)
-- **NEW:** Reschedule UX — всегда ли LLM-причина при переносе даты, или иногда без? Иконка-индикатор переноса? Статистика в БД?
+- **NEW:** Поиск — добавляем функционал поиска по списку (TBD — формат, scope)
 
 **Sequencing:** S19 LAST в кластере card/list overhaul. Зависит от S14 (icon table, формат) + S15 (`WAITING_DONOR_VERDICT`) + S17 (Track D states). Recommended order: **S16 → S14 → S15 → S17 → S18 → S19**.
 
