@@ -9,14 +9,7 @@ from __future__ import annotations
 import pytest
 
 from libs.i18n import _lang_var
-from potential.common.hints import compute_hint
 from potential.features.potential_pipeline.templates.analysis_templates import (
-    ANALYSES_RESULT_HINTS_RU,
-    ANALYSES_RESULT_HINTS_UZ,
-    ANALYSES_WAITING_HINTS_RU,
-    ANALYSES_WAITING_HINTS_UZ,
-    TREATMENT_HINTS_RU,
-    TREATMENT_HINTS_UZ,
     AnalysesCancelTemplates,
     AnalysisMainLineTemplates,
     RejectedBannerTemplates,
@@ -145,40 +138,6 @@ def test_track_b_closed_treatment_failed_ru_uz() -> None:
     )
     assert "❌ <b>Davolash</b>" in out_uz
     assert "«Tashladi»" in out_uz
-
-
-# ===== Hint tables =====
-
-
-def test_analyses_waiting_hints_ru_uz() -> None:
-    assert "Осталось 5 дней" in compute_hint(5, ANALYSES_WAITING_HINTS_RU)
-    assert "Сегодня день сдачи" in compute_hint(0, ANALYSES_WAITING_HINTS_RU)
-    assert "Завтра" in compute_hint(1, ANALYSES_WAITING_HINTS_RU)
-    assert "Срок прошёл 1 день" in compute_hint(-1, ANALYSES_WAITING_HINTS_RU)
-    assert "Срок прошёл 3 дней" in compute_hint(-3, ANALYSES_WAITING_HINTS_RU)
-    # UZ
-    assert "5 kun qoldi" in compute_hint(5, ANALYSES_WAITING_HINTS_UZ)
-    assert "Bugun" in compute_hint(0, ANALYSES_WAITING_HINTS_UZ)
-
-
-def test_analyses_result_hints_ru_uz() -> None:
-    assert "Обычный срок" in compute_hint(1, ANALYSES_RESULT_HINTS_RU)
-    assert "Уже можно узнать" in compute_hint(3, ANALYSES_RESULT_HINTS_RU)
-    assert "5 дней без результата" in compute_hint(5, ANALYSES_RESULT_HINTS_RU)
-    assert "Прошло 8 дней" in compute_hint(8, ANALYSES_RESULT_HINTS_RU)
-    # UZ
-    assert "Odatdagi muddat" in compute_hint(1, ANALYSES_RESULT_HINTS_UZ)
-    assert "Natijani bilish mumkin" in compute_hint(3, ANALYSES_RESULT_HINTS_UZ)
-
-
-def test_treatment_hints_ru_uz() -> None:
-    assert "Осталось 5 дней" in compute_hint(5, TREATMENT_HINTS_RU)
-    assert "Сегодня последний день" in compute_hint(0, TREATMENT_HINTS_RU)
-    assert "закончилось 3 дней назад" in compute_hint(-3, TREATMENT_HINTS_RU)
-    assert "Прошло 10 дней" in compute_hint(-10, TREATMENT_HINTS_RU)
-    # UZ
-    assert "5 kun qoldi" in compute_hint(5, TREATMENT_HINTS_UZ)
-    assert "Bugun oxirgi kun" in compute_hint(0, TREATMENT_HINTS_UZ)
 
 
 # ===== SubAnalysesWaitingTemplates =====

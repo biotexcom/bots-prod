@@ -33,8 +33,44 @@ _REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 # ─────────────────────────────────────────────────────────────────────────
 
 
+_POTENTIAL_DIR = _REPO_ROOT / "potential"
 _TEMPLATE_DIR = _REPO_ROOT / "potential/features/potential_pipeline/templates"
 _FORBIDDEN_ICONS = ("🌙❌", "💊❌", "🧪❌", "🤒❌", "🔖❌", "⏳")
+
+
+# ─────────────────────────────────────────────────────────────────────────
+# DL-S14-3 — no file consumes `compute_hint` / `HintRule` / `HintTable`.
+#
+# Phase S14 §1.5 deletes the dynamic hint table along with its central
+# helper module (`potential/common/hints.py`, removed in Task 4.3). This
+# drift-lock fires if any future patch re-introduces the helpers — the
+# Y-format track-line carries the urgency information now, hints are
+# permanently gone.
+# ─────────────────────────────────────────────────────────────────────────
+
+
+_FORBIDDEN_HINT_SYMBOLS = ("compute_hint", "HintRule", "HintTable")
+
+
+def test_dl_s14_3_no_hint_consumers() -> None:
+    offenders: list[tuple[pathlib.Path, str]] = []
+    for path in _POTENTIAL_DIR.rglob("*.py"):
+        # The hints module is the canonical source — exclude it (Task 4.3
+        # deletes the file; this guard keeps the test robust against the
+        # commit ordering between Task 4.2 and Task 4.3).
+        if path.name == "hints.py":
+            continue
+        text = path.read_text(encoding="utf-8")
+        for symbol in _FORBIDDEN_HINT_SYMBOLS:
+            if symbol in text:
+                offenders.append((path, symbol))
+    assert not offenders, (
+        "S14 §1.5 forbids the dynamic hint table — these files still "
+        "consume `compute_hint` / `HintRule` / `HintTable`:\n"
+        + "\n".join(
+            f"  {p.relative_to(_REPO_ROOT)} contains {sym}" for p, sym in offenders
+        )
+    )
 
 
 @pytest.mark.xfail(

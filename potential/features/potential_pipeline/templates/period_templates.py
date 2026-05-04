@@ -19,7 +19,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from libs.i18n import _t
-from potential.common.hints import HintRule, HintTable
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,38 +67,6 @@ class PeriodMainLineTemplates:
             ru=f"❌ <b>Месячные</b> {day_month}\n«{short}»",
             uz=f"❌ <b>Oylik</b> {day_month}\n«{short}»",
         )
-
-
-# --- Sub-card "Ждём месячные" hint table ---
-
-
-WAITING_HINTS_RU: HintTable = (
-    HintRule(predicate=lambda d: d >= 3, template="💡 Осталось {n} дней"),
-    HintRule(predicate=lambda d: 1 <= d <= 2, template="⏰ Осталось {n} дня"),
-    HintRule(predicate=lambda d: d == 0, template="⏰ Сегодня ожидаем"),
-    HintRule(
-        predicate=lambda d: -3 <= d <= -1,
-        template="⚠️ Задерживается на {n} дней — уточни",
-    ),
-    HintRule(
-        predicate=lambda d: d <= -4,
-        template="🔴 Задержка {n} дней — что-то не так",
-    ),
-)
-
-WAITING_HINTS_UZ: HintTable = (
-    HintRule(predicate=lambda d: d >= 3, template="💡 {n} kun qoldi"),
-    HintRule(predicate=lambda d: 1 <= d <= 2, template="⏰ {n} kun qoldi"),
-    HintRule(predicate=lambda d: d == 0, template="⏰ Bugun kutmoqdamiz"),
-    HintRule(
-        predicate=lambda d: -3 <= d <= -1,
-        template="⚠️ {n} kun kechikmoqda — aniqlang",
-    ),
-    HintRule(
-        predicate=lambda d: d <= -4,
-        template="🔴 Kechikish {n} kun — nimadir noto'g'ri",
-    ),
-)
 
 
 @dataclass(frozen=True, slots=True)
@@ -151,22 +118,6 @@ class PeriodWaitingTemplates:
     @staticmethod
     def btn_cancel_step() -> str:
         return _t(ru="◀ Отмена", uz="◀ Bekor qilish")
-
-
-# --- Sub-card "Пьёт коки" hint table ---
-
-
-COKE_HINTS_RU: HintTable = (
-    HintRule(predicate=lambda d: 1 <= d <= 20, template="💡 День {n} из 21"),
-    HintRule(predicate=lambda d: d == 21, template="✅ Сегодня последний день"),
-    HintRule(predicate=lambda d: d >= 22, template="🔴 Курс закончился — подтверди"),
-)
-
-COKE_HINTS_UZ: HintTable = (
-    HintRule(predicate=lambda d: 1 <= d <= 20, template="💡 {n}/21 kun"),
-    HintRule(predicate=lambda d: d == 21, template="✅ Bugun oxirgi kun"),
-    HintRule(predicate=lambda d: d >= 22, template="🔴 Kurs tugagan — tasdiqlang"),
-)
 
 
 @dataclass(frozen=True, slots=True)

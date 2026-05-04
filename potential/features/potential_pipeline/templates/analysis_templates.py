@@ -23,7 +23,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from libs.i18n import _t
-from potential.common.hints import HintRule, HintTable
 
 # -----------------------------------------------------------------------------
 # Main-card Track B status lines (Y-format per S14 Rule 10)
@@ -102,91 +101,6 @@ class AnalysisMainLineTemplates:
             ru=f"❌ <b>Лечение</b> {day_month}\n«{short}»",
             uz=f"❌ <b>Davolash</b> {day_month}\n«{short}»",
         )
-
-
-# -----------------------------------------------------------------------------
-# Hint tables (dynamic suggestions on sub-cards)
-# -----------------------------------------------------------------------------
-
-
-# Sub-analyses-waiting (appointment, before submit)
-ANALYSES_WAITING_HINTS_RU: HintTable = (
-    HintRule(predicate=lambda d: d >= 3, template="💡 Осталось {n} дней до сдачи"),
-    HintRule(predicate=lambda d: d == 2, template="💡 Осталось {n} дня до сдачи"),
-    HintRule(predicate=lambda d: d == 1, template="💡 Завтра день сдачи"),
-    HintRule(predicate=lambda d: d == 0, template="⏰ Сегодня день сдачи"),
-    HintRule(predicate=lambda d: d == -1, template="⚠️ Срок прошёл {n} день назад"),
-    HintRule(predicate=lambda d: d <= -2, template="⚠️ Срок прошёл {n} дней назад"),
-)
-
-ANALYSES_WAITING_HINTS_UZ: HintTable = (
-    HintRule(predicate=lambda d: d >= 3, template="💡 Topshirishga {n} kun qoldi"),
-    HintRule(predicate=lambda d: d == 2, template="💡 Topshirishga {n} kun qoldi"),
-    HintRule(predicate=lambda d: d == 1, template="💡 Ertaga topshirish kuni"),
-    HintRule(predicate=lambda d: d == 0, template="⏰ Bugun topshirish kuni"),
-    HintRule(predicate=lambda d: d == -1, template="⚠️ Muddat {n} kun oldin o'tgan"),
-    HintRule(predicate=lambda d: d <= -2, template="⚠️ Muddat {n} kun oldin o'tgan"),
-)
-
-
-# Sub-analyses-result (submitted, awaiting verdict)
-# Predicate input: days since submitted (positive = days passed)
-ANALYSES_RESULT_HINTS_RU: HintTable = (
-    HintRule(predicate=lambda d: 0 <= d <= 2, template="💡 Обычный срок — 2-3 дня"),
-    HintRule(predicate=lambda d: 3 <= d <= 4, template="⏰ Уже можно узнать результат"),
-    HintRule(
-        predicate=lambda d: 5 <= d <= 6,
-        template="⚠️ {n} дней без результата — обратись в лабораторию",
-    ),
-    HintRule(
-        predicate=lambda d: d >= 7,
-        template="🔴 Прошло {n} дней — срочно обратись в лабораторию",
-    ),
-)
-
-ANALYSES_RESULT_HINTS_UZ: HintTable = (
-    HintRule(predicate=lambda d: 0 <= d <= 2, template="💡 Odatdagi muddat — 2-3 kun"),
-    HintRule(predicate=lambda d: 3 <= d <= 4, template="⏰ Natijani bilish mumkin"),
-    HintRule(
-        predicate=lambda d: 5 <= d <= 6,
-        template="⚠️ {n} kun natija yo'q — laboratoriyaga murojaat qiling",
-    ),
-    HintRule(
-        predicate=lambda d: d >= 7,
-        template="🔴 {n} kun o'tdi — laboratoriyaga shoshilinch murojaat",
-    ),
-)
-
-
-# Sub-treatment (treatment cycle active)
-# Predicate input: days until end_date (positive = days remaining)
-TREATMENT_HINTS_RU: HintTable = (
-    HintRule(predicate=lambda d: d >= 3, template="💡 Осталось {n} дней"),
-    HintRule(predicate=lambda d: 1 <= d <= 2, template="⏰ Осталось {n} дня"),
-    HintRule(predicate=lambda d: d == 0, template="⏰ Сегодня последний день"),
-    HintRule(
-        predicate=lambda d: -7 <= d <= -1,
-        template="⚠️ Лечение закончилось {n} дней назад — что дальше?",
-    ),
-    HintRule(
-        predicate=lambda d: d <= -8,
-        template="🔴 Прошло {n} дней — срочно определись",
-    ),
-)
-
-TREATMENT_HINTS_UZ: HintTable = (
-    HintRule(predicate=lambda d: d >= 3, template="💡 {n} kun qoldi"),
-    HintRule(predicate=lambda d: 1 <= d <= 2, template="⏰ {n} kun qoldi"),
-    HintRule(predicate=lambda d: d == 0, template="⏰ Bugun oxirgi kun"),
-    HintRule(
-        predicate=lambda d: -7 <= d <= -1,
-        template="⚠️ Davolanish {n} kun oldin tugagan — keyin nima?",
-    ),
-    HintRule(
-        predicate=lambda d: d <= -8,
-        template="🔴 {n} kun o'tdi — shoshilinch qaror qiling",
-    ),
-)
 
 
 # -----------------------------------------------------------------------------
