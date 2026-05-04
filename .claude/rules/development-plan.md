@@ -62,6 +62,33 @@ Execute each command in the exact numbered order. Wait for the previous command 
 4. `/pr-review-toolkit:review-pr` — **subagents REQUIRED** (the only step where they're allowed). Review needs independent evaluation — fresh context catches the confirmation bias that the author cannot. Each agent does ONE pass (code-review / simplifier / silent-failure / type-design / comment / test-coverage) on the full `main..HEAD` diff. Parallel OK — they don't share state. If the tool is unavailable, fall back to manual 6-pass review in main context. Fix every finding — THEN proceed.
 5. `/commit` — commit the result — main context only — THEN proceed
 6. `/progress` — update PROGRESS.md — main context only
+### 3.3 Context-budget rule for multi-phase plans (MANDATORY)
+After every completed phase of a multi-phase plan (e.g. `docs/plans/YYYY-MM-DD-<feature>.md`), the executing session MUST self-assess context usage. If the estimate is **≥ 50%**, do NOT start the next phase in the same session — output a **handoff prompt** for a clean session and stop.
+
+**Why 50% (not 60% or 70%):** the harness loads ~10–15% just for setup (CLAUDE.md + `.claude/rules/*.md` + plan-doc + chosen skill files). At 50% used, ~35% productive work remains for the next session — enough for 2–3 atomic tasks. At 60–70% used the next session is already in the compaction zone where old messages get summarized and context fidelity drops.
+
+**Self-assessment is heuristic** (Claude has no introspection on tokens). Use these signals:
+- ≥3 large files read into context this session
+- ≥2 long pytest stack-traces or full-file `cat`-style outputs
+- ≥10 separate tool results returned in this session
+- Any single message that triggered "Output too large" persistence
+Hit any two → assume ≥50%.
+
+**Handoff prompt format** (paste verbatim into the new session after `/clear`):
+```
+Phase <feature> — продолжить с Phase <next>. Прочитай:
+- .claude/rules/development-plan.md §3.1 + §3.2 (workflow)
+- docs/plans/YYYY-MM-DD-<feature>.md (чекбоксы обновлены до Phase <last_done>)
+- <any rule files this phase will modify, e.g. .claude/rules/handlers.md §X>
+
+Готово (на master): Phase <list of done phases>.
+Next: Phase <next_phase>, Task <next_task>.
+Особое: <any in-flight gotchas or known consumer breakage to fix first>
+```
+
+**Exception:** if the next task is the LAST one in the phase AND it's a one-line fix / commit-only step — finish it inline, then issue the handoff before the next phase.
+
+This rule supersedes any "complete the whole plan in one session" instruction in the kickoff prompt — phases are atomic; sessions are not.
 ## 4. Pending phases
 ### call_bot
 Completed phases: see `docs/plans/` + `PROGRESS.md` + `git log --oneline`.
