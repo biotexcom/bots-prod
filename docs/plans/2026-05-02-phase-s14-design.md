@@ -27,7 +27,7 @@ A third issue surfaced during the review: **dates are inconsistent.** Track A cl
 | Active analyses (appointed / waiting result) | `🧪` | |
 | Active treatment (in time / overdue) | `🤒` | |
 | Active "Other" track | `💭` | (Mode 2 banner) — same icon as the menu button |
-| Mode 3 REJECTED banner | `🔴` | whole-card state, not per-track |
+| Doctor rejected (Track B closed_negative) | `❌` | **No mode banner** — rendered as Track B closed-negative line per §2 case B5. Mode 3 REJECTED banner DELETED in S14 (see §2.6). |
 | Mode 4 IN_PROGRAM banner | `💉` | not in 12-cases scope (no blockquote, no `«short»`) |
 | Mode 5 NOT_JOINED banner | `🏁` | whole-card state |
 
@@ -311,7 +311,7 @@ B4.  ❌ Не лечилась                                    ← closed_tre
      5 дней назад (2 мая)
      <blockquote expandable>Сказала что побочки слишком тяжёлые, отказалась продолжать.</blockquote>
 
-B5.  🔴 Не подходит по анализам                        ← rejected_by_doctor (track_b fallback)
+B5.  ❌ Не подошла врачу                               ← rejected_by_doctor (Track B CLOSED_NEGATIVE)
      «Бесплодие 2 ст.»
      16 дней назад (21 апреля)
      <blockquote expandable>Поликистоз яичников и ИМТ 36, гормональный фон не позволяет.</blockquote>
@@ -321,10 +321,11 @@ C1.  💭 Другое                                         ← mode_other_ac
      через 24 дня (31 мая)
      <blockquote expandable>Закрыть автокредит до конца месяца, потом сразу к нам.</blockquote>
 
-D3.  🔴 Не подходит по анализам                        ← mode_rejected_banner (Mode 3)
-     «Бесплодие 2 ст.»
-     16 дней назад (21 апреля)
-     <blockquote expandable>Поликистоз яичников и ИМТ 36, гормональный фон не позволяет.</blockquote>
+D3.  [DELETED in S14 — Mode 3 REJECTED banner removed.]
+     Doctor-rejected contacts now render as a normal card; the rejection
+     surfaces as Track B case B5 above. Other track-lines (Period / Coke /
+     Other) remain visible. Track-action buttons go 🔴 with «⚠️ Контакт
+     получил отказ врача» popup; `[↩️ В обзвон]` + `[🗑 В архив]` stay 🔵.
 
 D5.  🏁 Не пошла в программу                           ← mode_not_joined_banner (Mode 5)
      «передумала»
@@ -343,7 +344,7 @@ E2.  💭 Другое                                         ← sub_other hea
 ```
 
 Notes:
-- **B5 vs D3** are visually identical and that's intentional — B5 is a defensive fallback for the rare case where `card_mode` doesn't reach REJECTED (a test fixture or a corrupted finalization state) but the underlying track_b state is `CLOSED_NEGATIVE / DOCTOR_REJECT`. In production the REJECTED card_mode banner (D3) replaces the track_b line.
+- **B5 is the SOLE rendering for doctor rejection** after S14. Mode 3 REJECTED banner (D3) is deleted entirely (§2.6). The `❌ Не подошла врачу` line lives in Track B catalog; other tracks (Period / Coke / Other) keep rendering their state-lines on the same card.
 - **B2 overdue** uses `просрочено N дней (срок DD месяц)` — preserves both the magnitude of overdue and the original target date.
 - **C1** has two sub-variants in code (in time / overdue) — both share the same template; only the date string differs.
 - **E1 / E2** are sub-cards (full sub-card body has `👩 {contact.name}` header above + buttons below; only the track-line section is shown here).
@@ -485,14 +486,18 @@ Not part of S14 — added by S15.
 
 8 buttons in 4 rows × 2 columns. `[↩️ В обзвон]` (was `[↩️ Возврат в обзвон]` — shortened per user 2026-05-02) is reachable from any state, not just NOT_JOINED.
 
-### Mode 3 REJECTED (doctor rejected by analyses)
+### Mode 3 REJECTED — DELETED in S14 (no banner, no separate keyboard)
 
-```
-[🗑 В архив]       [↩️ В обзвон]
-[✏️ Изменить]      [◀ К списку]
-```
+The dedicated REJECTED card-mode + banner are removed. Doctor-rejected contacts now render as a **normal card** with the full 8-button keyboard. The rejection surfaces in Track B as case B5 (`❌ Не подошла врачу «short» / DD месяц` + blockquote — see §2 catalog).
 
-4 buttons. Track-action buttons (`[🌙]/[🧪]/[🔖]/[🎉]`) hidden — contact is finalized, no further track work.
+**Button colour rules for the rejected normal card:**
+- `[🌙 Месячные]` / `[🧪 Анализы]` / `[🔖 Другое]` / `[🎉 Финал]` → 🔴, popup: `⚠️ Контакт получил отказ врача — продолжать действия нельзя`.
+- `[↩️ В обзвон]` / `[🗑 В архив]` → 🔵 — manager finalises via the standard preconfirm flows (S18). These two are explicitly NOT subject to the «🔴 if any track active» rule when the only «activity» is a closed_negative state.
+- `[✏️ Изменить]` / `[◀ К списку]` → 🔵 (always).
+
+**Why deleted:** the banner duplicates Track B's B5 line. With the unified Y-format from §7.5, B5 carries the same icon (`❌`), short, date, and blockquote as the banner did. Manager sees rejection in context with other tracks (period state, coke history) instead of a stripped-down red screen.
+
+**Files affected:** delete `MainCardTemplates.mode_rejected_banner` + the Mode 3 branch in `_build_mode_body` + likely drop `CardMode.REJECTED` enum value (if no other consumer remains).
 
 ### Mode 5 NOT_JOINED
 
@@ -612,7 +617,7 @@ If any of these have unexpected consumers, the plan must address them in the sam
 | `potential/features/potential_pipeline/templates/period_templates.py` | `closed_stopped` / `closed_period_cancelled` (3-line) per §2; `closed_success` → `coke_done_success` (2-line per §1.8 case 7). Active states (1-6 in §1.8): `empty`, `waiting_in_time`, `waiting_overdue` (verb «Задержка месячных»), `coke_active` (1-20 with counter), `coke_last_day` (NEW for day 21), `coke_overdue` (with «подтверди»). Drop `WAITING_HINTS_*` and `COKE_HINTS_*` tables. |
 | `potential/features/potential_pipeline/templates/analysis_templates.py` | 3-line cases (B1/B2/B3/B4/B5 per §2). 2-line cases (8-15 per §1.8): `empty`, `appointment_in_time`, `appointment_overdue` (with `?`), `retake_appointment_in_time`, `retake_appointment_overdue`, `submitted_waiting`, `retake_submitted_waiting`, `closed_analyses_ok`. **Submitted-waiting collapsed**: 4 templates → 2 (drop in-time vs overdue distinction; urgency lives only in the day-count). Drop `ANALYSES_*_HINTS_*` and `TREATMENT_HINTS_*` tables. |
 | `potential/features/potential_pipeline/templates/track_c.py` | `mode_other_active_banner` (3-line per §2 case C1, in-time + overdue branches). |
-| `potential/features/potential_pipeline/templates/main_card.py` | `mode_rejected_banner` / `mode_not_joined_banner` (3-line per §2 cases D3 / D5). **Delete `mode_in_program_banner` entirely** (§1.8 — Mode 4 removed). |
+| `potential/features/potential_pipeline/templates/main_card.py` | `mode_not_joined_banner` (3-line per §2 case D5). **Delete `mode_rejected_banner` entirely** (§2.6 Mode 3 removed) + **delete `mode_in_program_banner` entirely** (§1.8 — Mode 4 removed). Add new popup `popup_track_blocked_rejected` for the 🔴 track-action buttons on a doctor-rejected card. |
 
 ### 4.2 Render layer
 
@@ -627,9 +632,10 @@ If any of these have unexpected consumers, the plan must address them in the sam
 | `potential/features/potential_pipeline/render/sub_coke.py` | 2-line layout. Drop hint. |
 | `potential/features/potential_pipeline/render/sub_analyses_waiting.py` | 2-line layout. Drop hint. |
 | `potential/features/potential_pipeline/render/sub_analyses_result.py` | 2-line layout. Drop hint. |
-| `potential/features/potential_pipeline/render/main_card.py::_build_mode_body` | Rewrite Mode 3 + Mode 5 banner emit — 3-line layout with `format_relative_date`. **Delete the Mode 4 IN_PROGRAM branch** (§1.8). |
+| `potential/features/potential_pipeline/render/main_card.py::_build_mode_body` | Rewrite Mode 5 banner emit — 3-line layout with `format_relative_date`. **Delete the Mode 3 REJECTED branch** (§2.6 — banner removed; rejection now flows through Track B B5). **Delete the Mode 4 IN_PROGRAM branch** (§1.8). |
+| `potential/features/potential_pipeline/render/main_card.py::build_main_card_keyboard` | When a doctor-rejected closed_negative track-state is present, render the standard 8-button keyboard with track-action buttons (`🌙/🧪/🔖/🎉`) styled `danger` (popup `⚠️ Контакт получил отказ врача`). `[↩️ В обзвон]` + `[🗑 В архив]` stay 🔵. |
 | `potential/features/potential_pipeline/handlers/finale/joined_handler.py` | After `mark_joined_program` succeeds, instead of re-rendering the card with Mode 4 banner, navigate to list (with optional `✅ Записано` popup — final UX TBD per §1.8 open question). |
-| `potential/models/enums.py::CardMode` | Likely drop `IN_PROGRAM` enum value if no consumer remains after Mode 4 banner deletion. Verify during implementation. |
+| `potential/models/enums.py::CardMode` | Likely drop `IN_PROGRAM` AND `REJECTED` enum values if no consumer remains after Mode 3 + Mode 4 banner deletion. Verify during implementation. |
 | `potential/common/hints.py` | DELETE (`compute_hint`, `HintRule`, `HintTable`) — no consumers after sub-card edits. |
 
 ### 4.3 LLM normalizer
@@ -655,7 +661,7 @@ See §3.2.
 | `tests/potential/features/potential_pipeline/render/test_sub_period_render.py` | Drop hint assertions; assert 2-line. |
 | `tests/potential/features/potential_pipeline/render/test_sub_coke_render.py` | Same. |
 | `tests/potential/features/potential_pipeline/render/test_sub_analyses_*.py` | Same. |
-| `tests/potential/features/potential_pipeline/render/test_main_card.py` | Mode 3 / 5 banner assertions → 3-line. Drop history button assertions. |
+| `tests/potential/features/potential_pipeline/render/test_main_card.py` | Mode 5 banner assertions → 3-line. Drop history button assertions. **Delete Mode 3 REJECTED banner tests** + add new test asserting that a doctor-rejected card renders the full 8-button keyboard with track buttons styled `danger` and archive/return styled `primary`. |
 | `tests/potential/features/potential_pipeline/render/test_relative_date.py` | NEW: parametrized tests for every offset bucket × RU + UZ + year-boundary. |
 | `tests/potential/features/potential_pipeline/templates/test_*_templates_bilingual.py` | Update RU + UZ string assertions to new shapes. |
 | `tests/potential/services/test_llm_normalizer.py` | Update prompt-content assertions; verify ≤25 cap. |
@@ -793,7 +799,7 @@ All examples assume `today = 7 мая 2026`.
 | analyses ok (closed) | `✅ Анализы / 22 апреля` |
 | not pришла на анализы (closed) | `❌ Анализы / «short» / 22 апреля` + blockquote |
 | treatment failed (closed) | `❌ Лечение / «short» / 2 мая` + blockquote |
-| rejected by doctor (closed/Mode 3 banner) | `🔴 Не подходит / «short» / 21 апреля` + blockquote |
+| rejected by doctor (Track B closed_negative — Mode 3 banner DELETED in S14) | `❌ Не подошла врачу / «short» / 21 апреля` + blockquote — see §2 case B5 |
 
 #### Track B donor (S15)
 
@@ -1021,6 +1027,122 @@ else:
 ```
 
 (Note: confirm normal range with clinic during implementation.)
+
+## 7.7 DECISIONS — Session 2026-05-03 part 2 (FINAL — supersedes all prior)
+
+Decided in this session. Authoritative for both S14 and S17 implementation.
+
+### Rule 1 — Action в track-line = название ТРЕКА, не глагол
+
+| ❌ Wrong | ✅ Right |
+|---------|---------|
+| `❌ <b>Не подошла врачу</b> 22 апреля` | `❌ <b>Анализы</b> 22 апреля` + «ТТГ повышен» + blockquote |
+| `❌ <b>Не уколола ДИФ</b> 22 мая` | `❌ <b>ДИФ</b> 22 мая` + «испугалась побочек» + blockquote |
+| `❌ <b>Не улетела</b> 25 мая` | `❌ <b>Финал</b> 25 мая` + «страх перед операцией» + blockquote |
+| `❌ <b>Месячные отменены</b> 18 мая` | `❌ <b>Месячные</b> 18 мая` + «short» + blockquote |
+| `✅ <b>Анализы</b> сдала 12 мая` | `✅ <b>Анализы</b> 12 мая` |
+| `🌙 <b>Месячные</b> начались 5 мая` | hidden (replaced by `[💊 Коки]` follow-up) |
+| `✅ <b>Донор-врач</b> подтвердил 18 мая` | `✅ <b>Анализы</b> 18 мая` (одна Track B строка) |
+| `💊 <b>Коки</b> 21 день готова ✅` | `✅ <b>Коки</b> 22 мая` (closed positive — date when manager closed) |
+
+**Принцип:** action = название категории/трека. Глаголы (начались / сдала / подтвердил / готова) запрещены — состояние выражается через ИКОНКУ + «short» + дату.
+
+### Rule 2 — Иконка отражает СТАТУС, не действие
+
+| Status | Иконка | Когда использовать |
+|--------|--------|--------------------|
+| Active или Rescheduled (живое, ещё произойдёт) | домен (🌙/💊/🧪/🤒/🔖/💉/🎉) | `🎉 Финал 8 июня` — перенесли вылет на 8 июня |
+| Closed positive (action успешно сделан) | `✅` | `✅ ДИФ 28 мая` — уколола |
+| Closed negative (action НЕ сделан / отказ — terminal, RESET для D) | `❌` | `❌ ДИФ 22 мая` + «испугалась побочек» |
+
+**Перенос ≠ отмена.** Перенос = живой (новая дата). Отмена/Не сделала = мёртвый (❌).
+
+### Rule 3 — Counter коков в header persists
+
+Header counter `🎯 <b>Сурмама</b> N/21 день` показывает ПОСЛЕДНИЙ цикл коков (не только активный):
+
+| Ситуация | Counter |
+|----------|---------|
+| Никогда не пила | нет — `🎯 <b>Сурмама</b>` |
+| Пьёт сейчас (день 19) | `🎯 <b>Сурмама</b> 19/21 день` |
+| Допила полностью | `🎯 <b>Сурмама</b> 21/21 день` (остаётся) |
+| Прекратила на 17 день | `🎯 <b>Сурмама</b> 17/21 день` (остаётся) |
+| Начала НОВЫЙ цикл — день 5 | `🎯 <b>Сурмама</b> 5/21 день` (резет) |
+
+**Принцип:** counter = ПОСЛЕДНИЙ цикл коков. Старый счёт стирается при старте нового цикла.
+
+Track-line при этом тоже обновляется: на месте старого `❌ Коки 17 мая` появится новый `💊 Коки {новая_end_дата}` (правило «show only CURRENT state»).
+
+(**Заменяет ранее в §7.6:** "If no active coke: counter omitted; just `🎯 Сурмама`".)
+
+### Rule 4 — Track-line коков
+
+| State | Track-line |
+|-------|-----------|
+| Active 1-21 день | `💊 <b>Коки</b> {end_date}` (когда 21-й день) |
+| Closed positive (допила) | `✅ <b>Коки</b> {stop_date}` (manager picked) |
+| Closed negative (прекратила) | `❌ <b>Коки</b> {stop_date}` + «short» + blockquote |
+
+Counter (1/21 ... 21/21) только в header.
+
+### Rule 5 — Кнопка `[📅 Продлить]` в sub_coke (NEW)
+
+Новая 5-я кнопка для случая когда доктор назначил ВТОРУЮ ПАЧКУ коков.
+
+**Layout sub_coke (5 кнопок):**
+```
+[✅ Готова]      [❌ Прекратила]    ← закрытие (positive / negative)
+[📅 Перенести]   [📅 Продлить]      ← даты (modify)
+[◀ Назад]
+```
+
+**Доступна:** только когда коки АКТИВНЫ (любой день 1-21).
+
+**Flow:** тап → DatePicker «когда закончится новая пачка» → SAVE → новый цикл коков, counter резет на `1/21 день`, track-line обновляется на `💊 Коки {new_end}`. Old end_date + статистика сохраняются в event-history (новый event `coke_extended`).
+
+### Rule 6 — Универсальный layout sub-card
+
+```
+[✅ Positive]    [❌ Negative]      ← закрытие
+[📅 Перенести]   [📅 Продлить]      ← даты (если применимо)
+[◀ Назад]                            ← всегда последняя
+```
+
+Применимость по sub-cards:
+
+| Sub-card | Перенести | Продлить | Layout |
+|----------|-----------|----------|--------|
+| `sub_coke` | ✅ | ✅ (новая пачка) | 2+2+1 |
+| `sub_treatment` | ✅ | ✅ (S13 уже есть) | 2+2+1 |
+| `sub_other` | ✅ | ❌ | 2+1+1 |
+| `sub_period` | ✅ (другая дата ожидания) | ❌ | 2+1+1 |
+| `sub_analyses_waiting` | ✅ (другая дата явки) | ❌ | 2+1+1 |
+| `sub_analyses_result` | ✅ | ❌ | 2+1+1 + 3-й verdict в отдельной паре |
+| `sub_dif` (S17) | ✅ | ❌ | 2+1+1 |
+| `sub_final` (S17) | ✅ | ❌ | 2+1+1 |
+| `sub_donor_verdict` (S15) | ❌ | ❌ | 2+1 (только positive/negative + Назад) |
+
+**sub_analyses_result компактный layout (3 verdicta):**
+```
+[✅ Подходит]    [❌ Не подошла]
+[🤒 Лечение]     [📅 Перенести]
+[◀ Назад]
+```
+
+### Rule 7 — Header rules (уточнение к §7.6)
+
+- Возраст + город — `28 лет  📍 Ташкент` (БЕЗ `·`, через **2 пробела**) — *это уже было в §7.6, фиксируем явно*
+- ИМТ ВСЕГДА показываем — `📏 165/45 (ИМТ 16.5 +5 кг)` — формула в §7.6 ИМТ display
+- Phones ОБЯЗАТЕЛЬНО на main-card header, ОТСУТСТВУЮТ на sub-card — *уже в §7.6*
+- Программа на main BOLD `🎯 <b>Сурмама</b>`, на sub normal `🎯 Сурмама` — *уже в §7.6*
+
+### Rule 8 — Track B 2 даты (без промежуточной "получила результаты")
+
+Подтверждено: НЕ добавляем кнопку `[✅ Получила результаты лаб]`. Стадии остаются 2-датные:
+1. `[✅ Сдала]` → DatePicker «когда ждём результат» → state `🧪 Результат N мая`
+2. (sur+donor only) `[✅ Подходит]` 1-й врач → DatePicker «когда 2-й врач» → state `🧪 2-й врач N мая`
+
+Никаких промежуточных «лаб → врач» этапов.
 
 ## 8. Workflow to implementation
 

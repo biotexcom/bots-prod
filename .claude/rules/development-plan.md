@@ -97,21 +97,20 @@ Completed phases (S1a–S13): see `CLAUDE.md` per-phase done bullets, `PROGRESS.
    - 🔵 если все track'и закрыты/empty
    - 🔴 если активен любой track (A/B/C/D) → popup `⚠️ Завершите активные действия`
 
-2. **Preconfirm Архив — 6 кнопок (3×2 layout):**
+2. **Preconfirm Архив — 6 кнопок (3×2 layout, короткие labels):**
    ```
-   [📋 Готовая причина]    [👴 Возраст]
-   [✂️ Кесаревых]          [👶 Без детей]
-   [✏️ Своя причина]       [◀ Назад]
+   [📋 Готовая]    [✏️ Своя]
+   [👴 Возраст]    [✂️ Кесарево]
+   [👶 Без детей]  [◀ Назад]
    ```
    Все кнопки ВСЕГДА показываются. Цвет = condition met → 🔵 / иначе 🔴 + popup.
 
-3. **Preconfirm Обзвон — 3 кнопки (линейно):**
+3. **Preconfirm Обзвон — 3 кнопки (2 ряда, короткие labels):**
    ```
-   [📋 Готовая причина]
-   [✏️ Своя причина]
+   [📋 Готовая]    [✏️ Своя]
    [◀ Назад]
    ```
-   `[📋 Готовая причина]` — 🔴 если в истории нет негативного события.
+   `[📋 Готовая]` — 🔴 если в истории нет негативного события.
 
 4. **Confirmation для обоих (1×2 layout):**
    ```
@@ -125,33 +124,33 @@ Completed phases (S1a–S13): see `CLAUDE.md` per-phase done bullets, `PROGRESS.
    `[✅ Да]` → write event → close to list.
 
 5. **Suggestion buttons logic:**
-   - `[📋 Готовая причина]` — pulls «short»/«full» от LATEST негативного события: `analysis_result(verdict='rejected')` / `analysis_donor_result(verdict='rejected')` / `closed_treatment_failed` / `dif_skipped` / `not_flown`. 🔴 если нет таких событий.
+   - `[📋 Готовая]` — pulls «short»/«full» от LATEST негативного события: `analysis_result(verdict='rejected')` / `analysis_donor_result(verdict='rejected')` / `closed_treatment_failed` / `dif_skipped` / `not_flown`. 🔴 если нет таких событий.
+   - `[✏️ Своя]` — всегда 🔵, открывает LLM text input (`«Введите текст…»` per S13 §E).
    - `[👴 Возраст]` — 🔵 если age < 18 OR age > 38. Текст confirmation: «Возраст».
-   - `[✂️ Кесаревых]` — 🔵 если cesarean_count ≥ 2. Текст: «Кесаревых».
+   - `[✂️ Кесарево]` — 🔵 если cesarean_count ≥ 2. Текст: «Кесарево».
    - `[👶 Без детей]` — 🔵 если children_count = 0. Текст: «Без детей».
-   - `[✏️ Своя причина]` — всегда 🔵, открывает LLM text input (`«Введите текст…»` per S13 §E).
 
 6. **Popup-тексты для 🔴 кнопок:**
 
    | Кнопка | Popup |
    |--------|-------|
-   | `[📋 Готовая причина]` | `⚠️ Нет готовой причины в истории` |
+   | `[📋 Готовая]` | `⚠️ Нет готовой причины в истории` |
    | `[👴 Возраст]` | `⚠️ Возраст в норме` |
-   | `[✂️ Кесаревых]` | `⚠️ Меньше 2 кесаревых` |
+   | `[✂️ Кесарево]` | `⚠️ Меньше 2 кесаревых` |
    | `[👶 Без детей]` | `⚠️ Есть дети` |
    | `[↩️ В обзвон]` / `[🗑 В архив]` (main card) | `⚠️ Завершите активные действия` |
 
 7. **Confirmation text source:**
-   - `[📋 Готовая причина]` → full text от source event
-   - `[👴 Возраст]` / `[✂️ Кесаревых]` / `[👶 Без детей]` → hardcoded (просто `Возраст` / `Кесаревых` / `Без детей`)
-   - `[✏️ Своя причина]` → full text (LLM-generated) — БЕЗ short
+   - `[📋 Готовая]` → full text от source event
+   - `[👴 Возраст]` / `[✂️ Кесарево]` / `[👶 Без детей]` → hardcoded (просто `Возраст` / `Кесарево` / `Без детей`)
+   - `[✏️ Своя]` → full text (LLM-generated) — БЕЗ short
 
 8. **Дата** — auto `now()`, никаких datepicker'ов.
 
 **Affected files:**
 - `potential/features/potential_pipeline/handlers/archive/archive_flow.py` — preconfirm 6-button layout, button color logic, confirmation card
-- `potential/features/potential_pipeline/handlers/callback/return_flow.py` — preconfirm 3-button layout, добавить `[📋 Готовая причина]` (сейчас только LLM)
-- `potential/features/potential_pipeline/handlers/archive/auto_criteria.py` — упростить тексты (`Возраст` без числа, `Кесаревых` без count, `Без детей`)
+- `potential/features/potential_pipeline/handlers/callback/return_flow.py` — preconfirm 3-button layout, добавить `[📋 Готовая]` (сейчас только LLM)
+- `potential/features/potential_pipeline/handlers/archive/auto_criteria.py` — упростить тексты (`Возраст` без числа, `Кесарево` без count, `Без детей`)
 - `potential/services/history_suggestion.py` — расширить «готовая причина» чтобы тянуть из любого негативного события (analysis_result rejected / donor rejected / treatment failed / dif_skipped / not_flown)
 - `potential/features/potential_pipeline/templates/archive_flow.py` + `callback_flow.py` — новые popup-тексты, button labels, confirmation text builders
 - `potential/features/potential_pipeline/render/main_card.py::build_main_card_keyboard` — color logic для `[↩️ В обзвон]` / `[🗑 В архив]` (red если active actions)
@@ -423,7 +422,7 @@ For PreconfirmTextInputFlow consumers (`archive_flow`, `return_flow`) the StateF
 
 - **Closed-state icons:** drop the domain-specific prefix (`🌙` / `💊` / `🧪` / `🤒` / `🔖`) and the `⏳` modifier on every closed track-state line; replace with `✅` (positive) or `❌` (negative).
 - **Active states keep domain icons** (`🌙 / 💊 / 🤒 / 🧪 / 🔖`) — parallel cycles can run on the same contact and the icon distinguishes them at a glance.
-- **Mode banners stay unique** (`🔴 REJECTED / 💉 IN_PROGRAM / 🏁 NOT_JOINED`) — whole-card state, not per-track.
+- **Mode banners reduced to 1** (`🏁 NOT_JOINED` only). `🔴 REJECTED` DELETED — doctor-rejected contacts now render as a normal card with track buttons styled `danger` (popup `⚠️ Контакт получил отказ врача`); rejection is shown as Track B `❌ Не подошла врачу` line. `💉 IN_PROGRAM` DELETED — see §1.8. `🏁 NOT_JOINED` stays as a banner.
 - **3-line layout for every blockquote case (12 total):**
   1. icon + verb-phrase ("Лечение", "Коки", "Не пришла на анализы", "Не пошла в программу", etc.)
   2. `«short»` (LLM-derived ≤25 chars, was ≤20 in S11–S13 — bumped because the dedicated line gives more horizontal budget; iPhone SE 1 stays safe)
@@ -442,12 +441,13 @@ For PreconfirmTextInputFlow consumers (`archive_flow`, `return_flow`) the StateF
 - **D5 NOT_JOINED — no `Причина:` prefix.** Single unified format like the other 11; `«short»` self-explains.
 - **Active states catalog (15 cases — 2-line layout, no `«short»`).** Track A: empty / waiting in time / задержка месячных (overdue) / coke active 1-20 / coke last day / coke overdue (с «подтверди») / coke success ✅. Track B: empty / appointment in time / appointment overdue (`?`) / retake appointment in time / retake appointment overdue (`?`) / submitted-waiting (any age) / retake-submitted-waiting (any age) / analyses ok ✅. **Submitted-waiting collapse**: 4 templates (in-time + overdue × normal/retake) → 2 templates; urgency lives only in the day-count number, not the verb-phrase. Period overdue uses clinical word «Задержка месячных» instead of «просрочено». Empty states stay 1-line. Full catalog with sample rendering in design-doc §1.8.
 - **Mode 4 IN_PROGRAM banner — DELETED entirely.** Reason: after `joined_program` writes its event, contact's status flips to `in_program`, the list filter excludes it, and (sub-scope B) the `[📜 История]` button is gone — so there's no UI path to ever see the banner. After `[✅ Попала в программу]` the bot navigates to list directly. Touches: delete `MainCardTemplates.mode_in_program_banner`, delete the Mode 4 branch in `_build_mode_body`, rewrite `joined_handler.py` to navigate to list after action (popup-vs-silent decision parked as §1.8 open question — resolve during implementation). Likely drop `CardMode.IN_PROGRAM` enum value.
+- **Mode 3 REJECTED banner — DELETED entirely (NEW in S14, decided 2026-05-03).** Reason: the banner duplicated Track B's `rejected_by_doctor` line — same icon (`❌`), same short, same date, same blockquote. Removing it lets the manager see the rejection in context with other track-states (period state, coke history, other) on a normal card. Track-action buttons (`[🌙]/[🧪]/[🔖]/[🎉]`) on a doctor-rejected card go 🔴 (`style="danger"`) with popup `⚠️ Контакт получил отказ врача`. `[↩️ В обзвон]` + `[🗑 В архив]` stay 🔵 — manager finalises via the standard preconfirm flows (S18); the «🔴 if any track active» rule does NOT apply to rejected contacts (a closed_negative state is not «active»). Touches: delete `MainCardTemplates.mode_rejected_banner`, delete the Mode 3 branch in `_build_mode_body`, add `popup_track_blocked_rejected` template, update `build_main_card_keyboard` to render the standard 8-button keyboard with track buttons styled `danger` when a doctor-rejected closed_negative state is present. Likely drop `CardMode.REJECTED` enum value.
 
    **Affected templates (~12 strings across 3 files):**
    - `period_templates.py` — 4 closed-state templates (period_closed_stopped / period_closed_cancelled / coke_closed_stopped / coke_closed_finished): drop `🌙` / `💊` / `⏳` prefix, switch to 3-line shape.
-   - `analysis_templates.py` — `treatment_in_time` / `treatment_overdue` (active with short), `closed_analyses_no_show` / `closed_treatment_failed` / `rejected_by_doctor` (closed), and the rest of the active states (8 ANALYSIS_ACTIVE variants — drop hint, keep 2-line).
+   - `analysis_templates.py` — `treatment_in_time` / `treatment_overdue` (active with short), `closed_analyses_no_show` / `closed_treatment_failed` / `rejected_by_doctor` (closed — now in B5 form `❌ Не подошла врачу`, no banner), and the rest of the active states (8 ANALYSIS_ACTIVE variants — drop hint, keep 2-line).
    - `track_c.py` — `mode_other_active_banner` (3-line for active with short).
-   - `main_card.py` — `mode_rejected_banner` / `mode_not_joined_banner` (3-line); `mode_in_program_banner` keeps current 1-line shape (out of scope — no blockquote).
+   - `main_card.py` — `mode_not_joined_banner` (3-line); **delete `mode_rejected_banner` and `mode_in_program_banner` entirely**; add `popup_track_blocked_rejected`.
 
    Bilingual UZ branches updated symmetrically. Existing `_t(ru, uz)` tests (1 per template file) catch UZ leak.
 
@@ -487,6 +487,19 @@ For PreconfirmTextInputFlow consumers (`archive_flow`, `return_flow`) the StateF
 5. Post-work cycle per §3.2.
 
 **Persistent rules from S9 / S13** (still apply): bilingual UI via `_t`, every state in Redis, `state.set_state(None)` (not `clear`) on CANCEL paths, drift-locks for any new source-grep contract.
+
+**Session 2026-05-03 part 2 — additional rules added to S14 §7.7 (FINAL):**
+
+1. **REJECTED banner DELETED** — doctor-rejected card = normal card with `❌ <b>Анализы</b> {date}` track-line; track-action buttons 🔴 with popup `⚠️ Контакт получил отказ врача`; `[↩️ В обзвон]` + `[🗑 В архив]` 🔵.
+2. **Action в track-line = название трека**, не глагол. `❌ <b>Анализы</b>` (не `Не подошла врачу`), `❌ <b>ДИФ</b>` (не `Не уколола`), `❌ <b>Финал</b>` (не `Не улетела`), `✅ <b>Анализы</b>` (не `сдала`), `✅ <b>ДИФ</b>` (не `уколола`). Глаголы запрещены — статус выражается через ИКОНКУ + «short» + дату. Sur+donor = одна Track B строка `✅ <b>Анализы</b> {date 2-го врача}`.
+3. **Иконка отражает статус, не действие.** `❌` = terminal (не сделан / отказ — RESET для D). Domain icon (🌙/💊/🧪/🤒/🔖/💉/🎉) = active или rescheduled (живое). `✅` = success.
+4. **Counter коков в header persists.** `🎯 <b>Сурмама</b> N/21 день` показывает ПОСЛЕДНИЙ цикл (даже после допила/прекращения). Резет на старте нового цикла. Заменяет правило "If no active coke: counter omitted" из §7.6.
+5. **Track-line коков:** active → `💊 Коки {end_date}` (когда 21-й день); closed positive → `✅ Коки {stop_date}` (manager picked); closed negative → `❌ Коки {stop_date}` + «short» + blockquote. Counter только в header.
+6. **Кнопка `[📅 Продлить]` в sub_coke (NEW)** — для случая «доктор назначил вторую пачку». Доступна только во время активных коков. Тап → DatePicker → новый цикл коков, counter резет `1/21`, event `coke_extended`. Layout sub_coke 5 кнопок: `[✅ Готова][❌ Прекратила] / [📅 Перенести][📅 Продлить] / [◀ Назад]`.
+7. **Универсальный layout sub-card:** ряд 1 = positive/negative pair, ряд 2 = даты (Перенести / Продлить — если применимо), последний ряд = `[◀ Назад]`. `[📅 Продлить]` только в sub_coke + sub_treatment. Остальные sub-cards 4 кнопки (positive/negative/Перенести/Назад) или меньше.
+8. **Track B остаётся 2-датный** (без промежуточной кнопки `[✅ Получила результаты]`). Стадии: `[✅ Сдала]` → DatePicker «когда ждём результат»; (sur+donor) `[✅ Подходит]` 1-й врач → DatePicker «когда 2-й врач».
+
+Полная спецификация всех 8 правил с примерами карточек — `docs/plans/2026-05-02-phase-s14-design.md §7.7`.
 
 #### Phase S13 (DONE — 2026-05-02): Main-card full-text rendering + compound-flow nav + 2-button Продлить + LLM error UX + legacy cleanup
 
