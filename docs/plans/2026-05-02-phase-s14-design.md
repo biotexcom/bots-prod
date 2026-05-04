@@ -1144,6 +1144,41 @@ Counter (1/21 ... 21/21) только в header.
 
 Никаких промежуточных «лаб → врач» этапов.
 
+### Rule 9 — Track C = обычный трек (Mode 2 OTHER_ACTIVE удалён)
+
+Track C («Другое») больше НЕ захватывает всю карточку как баннер. Показывается как обычная track-line рядом с A, B, D.
+
+**Удаляется:**
+- `MainCardTemplates.mode_other_active_banner`
+- `_build_mode_body` ветка для `OTHER_ACTIVE`
+- `CardMode.OTHER_ACTIVE` enum value (вероятно)
+
+**Track C становится track-line** (формат идентичен A/B/D — Rule 1, 2, §7.5):
+
+| State | Track-line |
+|-------|-----------|
+| Active | `🔖 <b>Другое</b> {end_date}` + «short» + blockquote |
+| Closed positive (manager closed manually) | `✅ <b>Другое</b> {date}` + «short» + blockquote |
+| Closed negative (cancelled) | `❌ <b>Другое</b> {date}` + «short» + blockquote |
+| Empty | (нет track-line) |
+
+**Параллелизм:** Track C может работать одновременно с A и B (никакой эксклюзивности). Manager одновременно видит коки + анализы + командировку.
+
+**Кнопка `[🔖 Другое]`** в стандартном 8-button layout — без специального поведения.
+
+### Mode banners — ВСЕ УДАЛЕНЫ (итог §7.7)
+
+После Rule 1 + Rule 9 + S14 решений:
+
+| Mode | Status |
+|------|--------|
+| Mode 2 OTHER_ACTIVE | DELETED (Rule 9) |
+| Mode 3 REJECTED | DELETED (Rule 1) |
+| Mode 4 IN_PROGRAM | DELETED (S14 §7.6) |
+| Mode 5 NOT_JOINED | DELETED (S14, заменён `❌ Финал` track-line через S17) |
+
+**Карточка ВСЕГДА Normal mode — единая структура: header + track-lines (A/B/C/D) + 8-button keyboard.** `compute_card_mode` упрощается до constant `Normal` (или удаляется полностью).
+
 ## 8. Workflow to implementation
 
 1. This design-doc commits.
