@@ -1,4 +1,4 @@
-"""[✅ Попала в программу] click handler -- Phase S6 Phase 6 (Ветка A).
+"""[✅ Попала в программу] click handler -- Phase S6 Phase 6 + S14 Task 5.3.
 
 Single-shot terminal write. Reads `contact_id` directly from `FinalSub.
 callback_data` (PM-S6-0b: never relies on FSM after a SAVE flow that may
@@ -15,10 +15,10 @@ Flow:
   4. On `FinaleWriteError` (infra) -> bilingual toast
      `popup_save_failed_retry()`. Logged with `logger.exception(...)` so
      `TelegramErrorHandler` forwards to the error topic.
-  5. On success: re-fetch the card (now Mode 4 = IN_PROGRAM) and AWAIT
-     `render_main_card` -- terminal renders MUST be sequential, fire-and-forget
-     would interleave with potential `hide_if_empty` follow-up (Phase 10
-     scope; Phase 6 just renders Mode 4).
+  5. On success (S14 Task 5.3): contact disappears from the active list
+     (filter excludes `status='in_program'`), so the Mode 4 banner
+     re-render is gone. We fetch the saved-page list and fire a list
+     render + bilingual toast `popup_joined_program_recorded()`.
 
 Decorator order per `handlers.md` §12 + §32:
     @router.callback_query(FinalSub.filter(F.action == FinalSubAction.JOINED))
@@ -46,11 +46,19 @@ from potential.features.potential_pipeline.callbacks import (
     FinalSub,
     FinalSubAction,
 )
-from potential.features.potential_pipeline.render.main_card import render_main_card
+from potential.features.potential_pipeline.render.list_view import (
+    fire_and_forget_list_render,
+)
 from potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
 )
-from potential.services.protocols import CardFetcher, ProgramJoinedMarker
+from potential.repositories.redis_potential_session import RedisPotentialSession
+from potential.services.protocols import (
+    CardFetcher,
+    ListPageFetcher,
+    ProgramJoinedMarker,
+)
+from potential.services.track_state.filter_migration import parse_filter_or_default
 
 logger = structlog.get_logger(__name__)
 
@@ -65,12 +73,15 @@ async def handle_finale_joined(
     card_fetcher: CardFetcher,
     bot: Bot,
     settings: Settings,
+    session: RedisPotentialSession,
+    list_fetcher: ListPageFetcher,
 ) -> None:
     """Joined-program click — module-level so unit tests can call directly.
 
     Doesn't rely on Dishka container; tests pass AsyncMocks for `service` /
-    `card_fetcher` and a MagicMock-ish `bot`.
+    `card_fetcher` / `session` / `list_fetcher` and a MagicMock-ish `bot`.
     """
+    _ = settings  # Mode 4 banner deletion (Task 5.3) removed the only use.
     assert cb.from_user is not None
     assert cb.message is not None
     telegram_id = cb.from_user.id
@@ -151,24 +162,36 @@ async def handle_finale_joined(
         )
         return
 
-    # Step 3 — re-fetch + AWAIT terminal render. Mode 4 (IN_PROGRAM) is final;
-    # we want the trainee to see it before any follow-up runs.
-    card_after = await card_fetcher.fetch_card(
-        contact_id=contact_id,
-        telegram_id=telegram_id,
+    # Step 3 (S14 Task 5.3) — navigate to the saved-page list. The contact
+    # filters out via `status='in_program'`, so the manager sees the next
+    # active candidate. Bilingual success popup confirms the write.
+    ui = await session.get_ui_state(telegram_id)
+    page = ui["page"] or 1
+    filter_key = ui["filter"]
+    active_filter = parse_filter_or_default(filter_key)
+    page_data = await list_fetcher.fetch_page(
+        telegram_id,
+        filter_=active_filter,
+        page=page,
     )
-    await render_main_card(
+    await session.save_ui_state(
+        telegram_id,
+        page=page_data.page,
+        filter_key=filter_key,
+        opened_contact_id=None,
+    )
+    fire_and_forget_list_render(
         bot,
         telegram_id,
-        card_after,
+        page_data,
         msg_id=msg_id,
-        webapp_url=settings.call.webapp_url or "",
     )
+    callback_answer.text = MainCardTemplates.popup_joined_program_recorded()
     logger.info(
-        "finale_joined_rendered",
+        "finale_joined_navigated_to_list",
         telegram_id=telegram_id,
         contact_id=contact_id,
-        mode=card_after.mode.value,
+        page=page_data.page,
     )
 
 
@@ -188,6 +211,8 @@ def create_finale_joined_router() -> Router:
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
         settings: FromDishka[Settings],
+        session: FromDishka[RedisPotentialSession],
+        list_fetcher: FromDishka[ListPageFetcher],
     ) -> None:
         await handle_finale_joined(
             cb,
@@ -198,6 +223,8 @@ def create_finale_joined_router() -> Router:
             card_fetcher=card_fetcher,
             bot=bot,
             settings=settings,
+            session=session,
+            list_fetcher=list_fetcher,
         )
 
     return router

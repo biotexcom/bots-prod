@@ -83,10 +83,6 @@ def _build_mode_body(card: PotentialCardData) -> str:
     parallel track-line emitted alongside A and B.
     HTML-escape happens at the embedding boundary on every untrusted string.
     """
-    if card.mode == CardMode.IN_PROGRAM and card.final is not None:
-        return MainCardTemplates.mode_in_program_banner(
-            at_iso=card.final.at.isoformat(),
-        )
     if card.mode == CardMode.NOT_JOINED:
         at = card.final.at.isoformat() if card.final else ""
         reason = _html.escape(_final_reason(card.final))
@@ -238,12 +234,7 @@ def build_main_card_keyboard(
         rows = [r for r in rows if r]
         return InlineKeyboardMarkup(inline_keyboard=rows)
 
-    if card.mode == CardMode.IN_PROGRAM:
-        rows = [
-            _row(edit_btn, _history_btn(card)),
-            _row(_btn(MainCardTemplates.btn_back_to_list(), CardAction.BACK_TO_LIST)),
-        ]
-    elif card.mode == CardMode.NOT_JOINED:
+    if card.mode == CardMode.NOT_JOINED:
         rows = [
             _row(
                 edit_btn,

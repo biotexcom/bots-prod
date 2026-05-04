@@ -26,13 +26,6 @@ class MainCardTemplates:
 
     # --- Mode banners (Режимы 3/4/5 stub) ---
     @staticmethod
-    def mode_in_program_banner(*, at_iso: str) -> str:
-        return _t(
-            ru=f"💉 В программе с {at_iso}",
-            uz=f"💉 {at_iso} dan dasturda",
-        )
-
-    @staticmethod
     def mode_not_joined_banner(*, at_iso: str, reason: str) -> str:
         # Phase S12 §4.5 — drop double emoji `🏁` → single `🏁`.
         return _t(
@@ -95,6 +88,19 @@ class MainCardTemplates:
         )
 
     # --- Phase S5 mode-guard popups (cached-keyboard race protection) ---
+
+    @staticmethod
+    def popup_joined_program_recorded() -> str:
+        """S14 Task 5.3 — toast shown after `[✅ Попала в программу]` succeeds.
+
+        Replaces the Mode 4 IN_PROGRAM banner re-render. Contact disappears
+        from the active list (status='in_program' filtered out), so the
+        manager sees the list page after this popup fires.
+        """
+        return _t(
+            ru="✅ Записано в программу",
+            uz="✅ Dasturga yozildi",
+        )
 
     @staticmethod
     def popup_track_blocked_rejected() -> str:

@@ -177,10 +177,17 @@ def test_max_length_main_card_under_4096() -> None:
     assert len(text) <= 4096, f"main card body grew to {len(text)} chars"
 
 
-def test_in_program_mode_shows_banner() -> None:
+def test_in_program_mode_renders_no_banner_post_s14_task_5_3() -> None:
+    """S14 Task 5.3 — Mode 4 IN_PROGRAM banner deleted.
+
+    Contact disappears from the active list (status='in_program' filtered),
+    so the body is just the (empty) track-line section. The banner phrase
+    «В программе» must NOT appear — joined_handler navigates to the list
+    instead of re-rendering a Mode 4 card.
+    """
     final = FinalState(status=FinalStatus.JOINED, at=date(2026, 4, 21))
     text = build_main_card_text(_mk_card(CardMode.IN_PROGRAM, final=final))
-    assert "В программе" in text
+    assert "В программе" not in text
 
 
 def test_rejected_card_no_banner_track_b_carries_the_reason() -> None:
@@ -300,17 +307,9 @@ def test_normal_mode_keyboard_row_count() -> None:
     assert len(kb_without_webapp.inline_keyboard) == 5
 
 
-def test_keyboard_in_program_has_edit_history_back() -> None:
-    final = FinalState(status=FinalStatus.JOINED, at=date(2026, 4, 21))
-    kb = build_main_card_keyboard(
-        _mk_card(CardMode.IN_PROGRAM, final=final),
-        webapp_url="https://example.test",
-    )
-    texts = [b.text for row in kb.inline_keyboard for b in row]
-    assert any("Изменить" in t for t in texts)
-    assert any("История" in t for t in texts)
-    assert any("К списку" in t for t in texts)
-    assert not any("Финал" in t for t in texts)
+# S14 Task 5.3: `test_keyboard_in_program_has_edit_history_back` deleted —
+# the Mode 4 4-button keyboard branch is gone; an IN_PROGRAM card is
+# unreachable in the UI (contact filters out via `status='in_program'`).
 
 
 def test_keyboard_rejected_uses_standard_layout_with_danger_track_buttons() -> None:

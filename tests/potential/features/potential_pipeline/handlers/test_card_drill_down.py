@@ -103,17 +103,10 @@ def test_drill_keyboard_short_callback_data_under_64_bytes() -> None:
         assert len(packed.encode("utf-8")) <= 64
 
 
-def test_drill_mode_in_program_falls_back_to_main_layout() -> None:
-    """Mode 4/5/3 — drill keyboard NOT rendered (no track interaction allowed)."""
-    kb = build_main_card_keyboard(
-        _card(CardMode.IN_PROGRAM),
-        drill="drill",
-        webapp_url="https://x",
-    )
-    btn_texts = [b.text for r in kb.inline_keyboard for b in r]
-    # No track buttons leaked through in IN_PROGRAM mode.
-    assert "🌙 Месячные" not in btn_texts
-    assert "🧪 Анализы" not in btn_texts
+# S14 Task 5.3: `test_drill_mode_in_program_falls_back_to_main_layout`
+# deleted — IN_PROGRAM card is unreachable post-5.3 (contact filtered out
+# of the list). The drill-keyboard branch only matters for NORMAL /
+# OTHER_ACTIVE which still exist.
 
 
 @pytest.mark.asyncio(loop_scope="session")

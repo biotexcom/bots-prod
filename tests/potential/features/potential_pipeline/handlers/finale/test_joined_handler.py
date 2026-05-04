@@ -161,10 +161,43 @@ def cb_data() -> FinalSub:
     return FinalSub(action=FinalSubAction.JOINED, contact_id=_CID)
 
 
+@pytest.fixture
+def session() -> AsyncMock:
+    """RedisPotentialSession stub — UI state on entry, save on exit."""
+    s = AsyncMock()
+    s.get_ui_state = AsyncMock(
+        return_value={"page": 2, "filter": None, "opened_contact_id": _CID},
+    )
+    s.save_ui_state = AsyncMock()
+    return s
+
+
+@pytest.fixture
+def list_fetcher() -> AsyncMock:
+    """ListPageFetcher stub returning a minimal ListPageData."""
+    from potential.models.list_page import ListPageData
+
+    f = AsyncMock()
+    f.fetch_page = AsyncMock(
+        return_value=ListPageData(
+            rows=(),
+            page=2,
+            total_pages=2,
+            total=0,
+            total_unfiltered=0,
+            filter=None,
+            counts={},
+            prev_neighbour_row=None,
+            next_neighbour_row=None,
+        ),
+    )
+    return f
+
+
 # ---- happy path --------------------------------------------------------
 
 
-async def test_met_preconditions_writes_and_renders_mode_4(
+async def test_met_preconditions_writes_and_navigates_to_list(
     cb: MagicMock,
     cb_data: FinalSub,
     callback_answer: MagicMock,
@@ -173,12 +206,16 @@ async def test_met_preconditions_writes_and_renders_mode_4(
     card_fetcher: AsyncMock,
     bot: MagicMock,
     settings: MagicMock,
+    session: AsyncMock,
+    list_fetcher: AsyncMock,
 ) -> None:
-    # First fetch: NORMAL with met=True. Second fetch (post-write): IN_PROGRAM.
-    card_fetcher.fetch_card.side_effect = [
-        _card(mode=CardMode.NORMAL, met=True),
-        _card(mode=CardMode.IN_PROGRAM, met=False),
-    ]
+    """S14 Task 5.3 — after `mark_joined_program` succeeds, navigate to the
+    list page (contact filtered out by `status='in_program'`) + bilingual
+    success popup. The Mode 4 IN_PROGRAM banner re-render is gone.
+    """
+    # Single fetch (precondition check); no post-write fetch (list takes over).
+    card_fetcher.fetch_card.return_value = _card(mode=CardMode.NORMAL, met=True)
+
     await handle_finale_joined(
         cb,
         cb_data,
@@ -188,6 +225,8 @@ async def test_met_preconditions_writes_and_renders_mode_4(
         card_fetcher=card_fetcher,
         bot=bot,
         settings=settings,
+        session=session,
+        list_fetcher=list_fetcher,
     )
     state.clear.assert_awaited_once()
     service.mark_joined_program.assert_awaited_once_with(
@@ -196,8 +235,15 @@ async def test_met_preconditions_writes_and_renders_mode_4(
         previous_coke_event_id=10,
         previous_analysis_event_id=20,
     )
-    # Render edited the message with the new (Mode 4) card text.
-    bot.edit_message_text.assert_awaited_once()
+    # NEW: list page fetched + UI state cleared (opened_contact_id=None).
+    session.get_ui_state.assert_awaited_once_with(_TG_ID)
+    list_fetcher.fetch_page.assert_awaited_once()
+    save_kwargs = session.save_ui_state.await_args.kwargs
+    assert save_kwargs["opened_contact_id"] is None
+    # Bilingual success popup.
+    assert callback_answer.text == MainCardTemplates.popup_joined_program_recorded()
+    # Card render path no longer fires.
+    card_fetcher.fetch_card.assert_awaited_once()  # precondition fetch only
 
 
 # ---- service raises FinalePreconditionsNotMet --------------------------
@@ -212,6 +258,8 @@ async def test_stale_keyboard_shows_already_done_popup_no_render(
     card_fetcher: AsyncMock,
     bot: MagicMock,
     settings: MagicMock,
+    session: AsyncMock,
+    list_fetcher: AsyncMock,
 ) -> None:
     card_fetcher.fetch_card.return_value = _card(mode=CardMode.NORMAL, met=True)
     service.mark_joined_program.side_effect = FinalePreconditionsNotMet("stale")
@@ -225,6 +273,8 @@ async def test_stale_keyboard_shows_already_done_popup_no_render(
         card_fetcher=card_fetcher,
         bot=bot,
         settings=settings,
+        session=session,
+        list_fetcher=list_fetcher,
     )
     assert callback_answer.text == MainCardTemplates.popup_finale_already_done()
     bot.edit_message_text.assert_not_awaited()
@@ -242,6 +292,8 @@ async def test_infra_error_shows_retry_popup_no_render(
     card_fetcher: AsyncMock,
     bot: MagicMock,
     settings: MagicMock,
+    session: AsyncMock,
+    list_fetcher: AsyncMock,
 ) -> None:
     card_fetcher.fetch_card.return_value = _card(mode=CardMode.NORMAL, met=True)
     service.mark_joined_program.side_effect = FinaleWriteError("db down")
@@ -255,6 +307,8 @@ async def test_infra_error_shows_retry_popup_no_render(
         card_fetcher=card_fetcher,
         bot=bot,
         settings=settings,
+        session=session,
+        list_fetcher=list_fetcher,
     )
     assert callback_answer.text == MainCardTemplates.popup_save_failed_retry()
     bot.edit_message_text.assert_not_awaited()
@@ -272,6 +326,8 @@ async def test_preconditions_met_false_short_circuits(
     card_fetcher: AsyncMock,
     bot: MagicMock,
     settings: MagicMock,
+    session: AsyncMock,
+    list_fetcher: AsyncMock,
 ) -> None:
     """The dispatcher should have blocked this, but defend anyway."""
     card_fetcher.fetch_card.return_value = _card(mode=CardMode.NORMAL, met=False)
@@ -285,6 +341,8 @@ async def test_preconditions_met_false_short_circuits(
         card_fetcher=card_fetcher,
         bot=bot,
         settings=settings,
+        session=session,
+        list_fetcher=list_fetcher,
     )
     assert (
         callback_answer.text == MainCardTemplates.popup_finale_preconditions_not_met()
@@ -305,6 +363,8 @@ async def test_contact_not_found_during_fetch_short_circuits(
     card_fetcher: AsyncMock,
     bot: MagicMock,
     settings: MagicMock,
+    session: AsyncMock,
+    list_fetcher: AsyncMock,
 ) -> None:
     """`fetch_card` raises ContactNotFoundError inside a TaskGroup -> popup."""
     card_fetcher.fetch_card.side_effect = ExceptionGroup(
@@ -321,6 +381,8 @@ async def test_contact_not_found_during_fetch_short_circuits(
         card_fetcher=card_fetcher,
         bot=bot,
         settings=settings,
+        session=session,
+        list_fetcher=list_fetcher,
     )
     assert callback_answer.text == MainCardTemplates.popup_contact_not_found()
     service.mark_joined_program.assert_not_awaited()
