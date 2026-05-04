@@ -78,22 +78,23 @@ Absolute date only: `DD месяц` (e.g. `12 мая`, `25 мая`, `5 июня`
 - **Year suffix** appended only when `event.year != business_today().year` (`14 июня 2025` for prior year, `5 января 2027` for future year).
 - **Russian/Uzbek** month name via existing `format_day_month()` (S13).
 
-### 2.6 Track icons (must match cards — S14 §7.5)
+### 2.6 Track icons (must match cards — S14 §7.5 + §7.7 Rule 10)
 
-| Track | Icon | Name (на main, list) |
-|-------|------|----------------------|
-| A — period waiting | `🌙` | `Месячные` |
-| A — coke active | `💊` | `Коки` |
-| B — analyses (any active state) | `🧪` | `Анализы` |
-| B — treatment active | `🤒` | `Лечение` |
-| B — donor verdict awaited (S15) | `🧪` | `2-й врач` |
-| C — other active | `🔖` | `Другое` |
-| D — DIF active (S17) | `💉` | `ДИФ` |
-| D — Final active (S17) | `🎉` | `Финал` |
+| Track | Substage | Icon | Name (на main, list) |
+|-------|----------|------|----------------------|
+| A | period waiting | `🌙` | `Месячные` |
+| A | coke active | `💊` | `Коки` |
+| B | appointment (придёт сдавать) | `🧪` | `Анализы` |
+| B | sdala, ждём результат (1-й врач verdict pending) | `🥼` | `1-й врач` |
+| B | treatment active | `🤒` | `Лечение` |
+| B | donor verdict awaited (S15) | `🥼🥼` | `2-й врач` |
+| C | other active | `🔖` | `Другое` |
+| D | DIF active (S17) | `💉` | `ДИФ` |
+| D | Final active (S17) | `🎉` | `Финал` |
 
 **Critical drift fixes:**
 - Track C icon `💭` → `🔖` (matches S14 card spec).
-- Track B donor verdict label is `2-й врач`, not `Анализы`, to disambiguate from regular analyses appointment.
+- Track B имеет 4 substages с разными иконками + lable per S14 §7.7 Rule 10. Список рендерит иконку + название текущей substage'и.
 
 ---
 

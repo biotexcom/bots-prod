@@ -1166,6 +1166,41 @@ Track C («Другое») больше НЕ захватывает всю ка�
 
 **Кнопка `[🔖 Другое]`** в стандартном 8-button layout — без специального поведения.
 
+### Rule 10 — Track B иконка/название меняется по стадии (NEW session 2026-05-04)
+
+Track B перестаёт быть однозначно «Анализы». На карточке (кнопка + track-line) и в списке иконка + название меняются по стадии:
+
+| Стадия | Track-line | Кнопка |
+|--------|------------|--------|
+| Empty (не назначена) | — | `[🧪 Анализы]` |
+| Appointment scheduled (придёт сдавать) | `🧪 Анализы 12 мая` | `[🧪 Анализы]` |
+| Sdala, ждём результат + вердикт врача | `🥼 1-й врач 18 мая` | `[🥼 1-й врач]` |
+| Verdict treatment — в лечении | `🤒 Лечение 30 мая` | `[🤒 Лечение]` |
+| Sur+donor: 1-й OK, ждём 2-го (S15) | `🥼🥼 2-й врач 22 мая` | `[🥼🥼 2-й врач]` |
+| Closed positive (1-й OK, sur only) | `✅ 1-й врач 18 мая` | `[🧪 Анализы]` (для нового цикла) |
+| Closed positive (2-й OK, sur+donor) | `✅ 2-й врач 22 мая` | `[🧪 Анализы]` (для нового цикла) |
+| Closed negative (отказ 1-го) | `❌ 1-й врач 18 мая` | `[🧪 Анализы]` 🔴 popup `⚠️ Контакт получил отказ врача` |
+| Closed negative (отказ 2-го донор-врача) | `❌ 2-й врач 22 мая` | `[🧪 Анализы]` 🔴 popup `⚠️ Контакт получил отказ донор-врача` |
+
+**Принцип:** иконка отражает стадию воркфлоу, не категорию.
+
+- 🧪 «Анализы» — пациентка ещё не была в клинике, manager ждёт визита.
+- 🥼 «1-й врач» — пациентка сдала, manager ждёт вердикт первого врача.
+- 🤒 «Лечение» — verdict_treatment, в активном лечении.
+- 🥼🥼 «2-й врач» (sur+donor only) — после 1-го OK ждём решение донор-врача.
+
+**Closed states** возвращаются к icon `❌` или `✅` + название стадии где произошло закрытие (так точнее для истории — manager видит «отказ был на 1-м враче» или «отказ донор-врача»).
+
+**Новый цикл** (повторное открытие Track B после closed positive — например для повторных анализов через год) — кнопка `[🧪 Анализы]` со стадии 0 (новый appointment date picker).
+
+### Затрагиваемые файлы (для S14 implementation):
+- `potential/services/track_state/analysis.py::compute_track_b` — `TrackStateKind` расширить или сохранить + добавить substage-discriminator
+- `potential/features/potential_pipeline/render/track_b_line.py` — branch по substage
+- `potential/features/potential_pipeline/render/main_card.py::build_main_card_keyboard` — динамическая label/icon кнопки Track B
+- `potential/features/potential_pipeline/templates/analysis_templates.py` — новые `🥼 1-й врач` / `🥼🥼 2-й врач` строки + popup_track_blocked_rejected variants
+- `tests/potential/.../test_track_b_*.py` — параметризация по substage
+- S15 + S17 design-doc'и — donor verdict track-line использует `🥼🥼` вместо `🧪`
+
 ### Mode banners — ВСЕ УДАЛЕНЫ (итог §7.7)
 
 После Rule 1 + Rule 9 + S14 решений:
