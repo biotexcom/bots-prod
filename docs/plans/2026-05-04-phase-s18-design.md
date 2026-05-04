@@ -1,18 +1,18 @@
-# Phase S19 — List view overhaul (post-S14/S15/S17/S18 alignment)
+# Phase S18 — List view overhaul (post-S14/S15/S16/S17 alignment)
 
 > Status: SCOPE — design in progress (session 2026-05-04 part 1).
-> Authoritative source for S19 implementation. Supersedes `docs/potential/potential-list-ui.md` once shipped.
+> Authoritative source for S18 implementation. Supersedes `docs/potential/potential-list-ui.md` once shipped.
 
 ---
 
 ## 1. Motivation
 
-`docs/potential/potential-list-ui.md` was finalized in Phase S11 (2026-04-28). Since then S14/S15/S17/S18 introduced changes that the list spec doesn't reflect:
+`docs/potential/potential-list-ui.md` was finalized in Phase S11 (2026-04-28). Since then S14/S15/S16/S17 introduced changes that the list spec doesn't reflect:
 
 1. **All Mode banners deleted** (S14 §7.7 Rule 1, Rule 9, S14 §7.6) — the list spec still has groups `🔴 НЕ ПОДХОДИТ` and `🏁❌ НЕ ПОПАЛА В ПРОГРАММУ` and a filter `🔴 Отказы` that operate on `CardMode.REJECTED` / `CardMode.NOT_JOINED`. Both modes are gone — rejected contacts now stay in the list as normal cards with `❌ Анализы {date}` track-line; not-joined contacts disappear from the list (status='not_joined' is filtered out the same way `joined_program` is).
 2. **Track C parallelism** (S14 §7.7 Rule 9) — list spec §1.5 still says "Track C эксклюзивный". We now allow parallel display on the card, but in the LIST Track C remains exclusive (its own UX rationale — see §3 below).
 3. **New Track B state — WAITING_DONOR_VERDICT** (S15) — needs a list-line.
-4. **New Track D — ДИФ + Финал** (S17) — needs list-lines for active states.
+4. **New Track D — ДИФ + Финал** (S16, was S17) — needs list-lines for active states.
 5. **Track icons drift** — list uses `💭` for Track C, card uses `🔖` (S14 §7.7 Rule 1 example). Must match.
 
 In addition, this phase delivers a UX overhaul agreed in session 2026-05-04:
@@ -88,8 +88,8 @@ Absolute date only: `DD месяц` (e.g. `12 мая`, `25 мая`, `5 июня`
 | B | treatment active | `🤒` | `Лечение` |
 | B | donor verdict awaited (S15) | `🥼🥼` | `2-й врач` |
 | C | other active | `🔖` | `Другое` |
-| D | DIF active (S17) | `💉` | `ДИФ` |
-| D | Final active (S17) | `🎉` | `Финал` |
+| D | DIF active (S16) | `💉` | `ДИФ` |
+| D | Final active (S16) | `🎉` | `Финал` |
 
 **Critical drift fixes:**
 - Track C icon `💭` → `🔖` (matches S14 card spec).
@@ -478,14 +478,14 @@ DECIDED — see §4.6 / §4.7. 6 иконочных фильтров без те
 
 Filter UI = overlay-style (текст списка не меняется при открытии меню). Refresh кнопка сбрасывает фильтр + показывает popup с временем.
 
-### 8.3 New states list-lines (S15 + S17)
+### 8.3 New states list-lines (S15 + S16)
 
 Define list-line text for:
 - **WAITING_DONOR_VERDICT (S15)** — proposal: `🧪 2-й врач {date}` (already in §6.2 example).
-- **ДИФ active (S17 D track)** — proposal: `💉 ДИФ {date}`.
-- **ДИФ rescheduled (S17)** — same icon + new date + `«short»` reason on next line.
-- **Финал active (S17)** — proposal: `🎉 Финал {date}`.
-- **Финал rescheduled (S17)** — same icon + new date + `«short»` reason.
+- **ДИФ active (S16 D track)** — proposal: `💉 ДИФ {date}`.
+- **ДИФ rescheduled (S16)** — same icon + new date + `«short»` reason on next line.
+- **Финал active (S16)** — proposal: `🎉 Финал {date}`.
+- **Финал rescheduled (S16)** — same icon + new date + `«short»` reason.
 
 Confirm exact labels.
 
@@ -565,12 +565,12 @@ tests/potential/features/potential_pipeline/test_drift_locks_s19.py    # NEW —
 
 | ID | Contract | Test |
 |----|----------|------|
-| DL-S19-1 | List-line templates emit only absolute dates `DD месяц` (no «через», «задержка», «N дней назад») | source-grep templates files for forbidden phrases |
-| DL-S19-2 | Track C list-line uses `🔖`, never `💭` | source-grep |
-| DL-S19-3 | `format_full_name` returns name verbatim from DB (no `Ф.` abbreviation pattern) | unit + property tests |
-| DL-S19-4 | `PAGE_SIZE = 5` | constant assertion |
-| DL-S19-5 | `list_visible_tracks` exclusivity rules per §3 | parametrized table-test for every combo of A/B/C/D states |
-| DL-S19-6 | No `CardMode.REJECTED` / `CardMode.NOT_JOINED` references in list code | source-grep |
+| DL-S18-1 | List-line templates emit only absolute dates `DD месяц` (no «через», «задержка», «N дней назад») | source-grep templates files for forbidden phrases |
+| DL-S18-2 | Track C list-line uses `🔖`, never `💭` | source-grep |
+| DL-S18-3 | `format_full_name` returns name verbatim from DB (no `Ф.` abbreviation pattern) | unit + property tests |
+| DL-S18-4 | `PAGE_SIZE = 5` | constant assertion |
+| DL-S18-5 | `list_visible_tracks` exclusivity rules per §3 | parametrized table-test for every combo of A/B/C/D states |
+| DL-S18-6 | No `CardMode.REJECTED` / `CardMode.NOT_JOINED` references in list code | source-grep |
 
 ---
 
@@ -579,7 +579,7 @@ tests/potential/features/potential_pipeline/test_drift_locks_s19.py    # NEW —
 1. This design doc commits as initial scope.
 2. Open items (§8) resolved in next session — append to this doc.
 3. Once all §8 items decided → `/clear` + write implementation plan via `superpowers:writing-plans` per `development-plan.md §3.1` + §2.1/§2.2 skill review.
-4. Implementation plan → `docs/plans/2026-05-04-phase-s19.md`.
+4. Implementation plan → `docs/plans/2026-05-04-phase-s18.md`.
 5. Implement in main context (no subagents per §3.1).
 6. Post-work cycle per §3.2.
 
@@ -587,11 +587,11 @@ tests/potential/features/potential_pipeline/test_drift_locks_s19.py    # NEW —
 
 ## 12. Sequencing relative to other phases
 
-S19 depends on:
+S18 depends on:
 - **S14** (track-line format on cards, icon table, full-text «short» — list inherits the format).
 - **S15** (`WAITING_DONOR_VERDICT` state must exist before list can render its list-line).
-- **S17** (Track D `ДИФ` / `Финал` states must exist before list can render their list-lines).
+- **S16** (Track D Track D `ДИФ` / `Финал` states must exist before list can render their list-lines).
 
-Recommended order: **S16 → S14 → S15 → S17 → S18 → S19**.
+Recommended order: **S14 → S15 → S16 → S17 → S18**.
 
-S19 is the LAST of the card/list overhaul cluster — it polishes the list once all the new states are in place.
+S18 is the LAST of the card/list overhaul cluster — it polishes the list once all the new states are in place.

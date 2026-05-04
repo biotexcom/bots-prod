@@ -85,15 +85,15 @@ Completed phases: see `docs/plans/` + `PROGRESS.md` + `git log --oneline`.
 ### potential
 Completed phases (S1a–S13): see `CLAUDE.md` per-phase done bullets, `PROGRESS.md` per-phase outcomes, and `docs/plans/` for implementation plans + `git log --oneline`. New pipeline package `potential/` alongside `call_bot/`. Full architecture: `docs/potential/architecture.md`. Business specs: `docs/potential/*.md`.
 
-#### Phase S19 (PENDING — scoped 2026-05-04): List view overhaul (post-S14/S15/S17/S18 alignment)
+#### Phase S18 (PENDING — scoped 2026-05-04): List view overhaul (post-S14/S15/S16/S17 alignment)
 
-**Design spec:** `docs/plans/2026-05-04-phase-s19-design.md`.
+**Design spec:** `docs/plans/2026-05-04-phase-s18-design.md`.
 
-**Motivation:** `docs/potential/potential-list-ui.md` (S11, 2026-04-28) устарел после S14/S15/S17/S18:
+**Motivation:** `docs/potential/potential-list-ui.md` (S11, 2026-04-28) устарел после S14/S15/S16/S17:
 - группы `🔴 НЕ ПОДХОДИТ` / `🏁❌ НЕ ПОПАЛА` (Mode 3+5 удалены в S14)
 - фильтр `🔴 Отказы` (нет таких mode'ов больше)
 - Track C иконка `💭` (на карточке `🔖` per S14 §7.5)
-- нет list-lines для `WAITING_DONOR_VERDICT` (S15) и Track D ДИФ/Финал (S17)
+- нет list-lines для `WAITING_DONOR_VERDICT` (S15) и Track D ДИФ/Финал (S16)
 - relative dates (`через 5 дней`, `задержка 14 дней`) — пользователь хочет только абсолютную дату как на карточке
 - старый layout `{N}. {Имя Ф.} · {state}` с сокращёнными именами
 
@@ -120,43 +120,43 @@ Completed phases (S1a–S13): see `CLAUDE.md` per-phase done bullets, `PROGRESS.
 
 **Decided session 2026-05-04 part 3 (Variant Z labels + idle format + no «short» in list):**
 
-14. **Variant Z labels (S19 §2.2):** `↳ {icon} [<label> ]{date}`. Label ONLY для 🥼 («1-й врач») и 🥼🥼 («2-й врач») — халаты неоднозначны. Остальные иконки (🌙/💊/🤒/🔖/💉/🎉) самодостаточны → без label.
-15. **No «short» в списке (S19 §2.3):** «short» текст НИКОГДА не рендерится в списке (ни для active, ни для idle). Manager открывает карточку для контекста. Trade-off: Track C `↳ 🔖 15 мая` без подписи — manager тапает для деталей.
-16. **💤 Idle формат (S19 §8.1 RESOLVED):** `↳ 💤 {status} {domain_icon} {date}`. Status = `❌`/`✅`. Domain icon — где случилось последнее закрытие. Без label даже для халатов (`💤 ❌ 🥼 8 апреля`). Без «short». Last-closed = самое свежее event по дате.
+14. **Variant Z labels (S18 §2.2):** `↳ {icon} [<label> ]{date}`. Label ONLY для 🥼 («1-й врач») и 🥼🥼 («2-й врач») — халаты неоднозначны. Остальные иконки (🌙/💊/🤒/🔖/💉/🎉) самодостаточны → без label.
+15. **No «short» в списке (S18 §2.3):** «short» текст НИКОГДА не рендерится в списке (ни для active, ни для idle). Manager открывает карточку для контекста. Trade-off: Track C `↳ 🔖 15 мая` без подписи — manager тапает для деталей.
+16. **💤 Idle формат (S18 §8.1 RESOLVED):** `↳ 💤 {status} {domain_icon} {date}`. Status = `❌`/`✅`. Domain icon — где случилось последнее закрытие. Без label даже для халатов (`💤 ❌ 🥼 8 апреля`). Без «short». Last-closed = самое свежее event по дате.
 
 **Decided session 2026-05-04 part 4 (filter UI + refresh + pagination format):**
 
-17. **6 иконочных фильтров без текста (S19 §4.6):** `[🆕]` / `[🌙💊]` / `[🥼🤒🧪]` / `[🔖]` / `[💉🎉]` / `[💤]`. Дроппнули `📌 На сегодня` (default = no filter) и `🔴 Отказы` (отказники в `💤`).
-18. **Filter UI overlay-style (S19 §4.7):** при открытии меню фильтров текст списка НЕ меняется — только клавиатура. Список перерисовывается ТОЛЬКО при тапе фильтра / сбросе. `[◀ Назад]` возвращает основную клавиатуру; если фильтр выбран — кнопка фильтра показывает иконку выбранного фильтра (`[🎯 🌙💊]` 🟢).
-19. **Pagination format (S19 §4.3):** `[⏮][◀] 1/3 [▶][⏭]` — без слова «стр.».
-20. **Refresh button behavior (S19 §4.5):** `[🔄 Обновить]` сбрасывает фильтр + возврат на стр.1 + перерисовка с актуальными данными + toast popup `✅ Обновлено · HH:MM` (Asia/Tashkent).
-21. **Filter button label (S19 §4.4):** `[🎯 Фильтр]` 🔵 без фильтра / `[🎯 {icon}]` 🟢 при активном фильтре (например `[🎯 🌙💊]` — слово «Фильтр» заменяется иконкой выбранного).
+17. **6 иконочных фильтров без текста (S18 §4.6):** `[🆕]` / `[🌙💊]` / `[🥼🤒🧪]` / `[🔖]` / `[💉🎉]` / `[💤]`. Дроппнули `📌 На сегодня` (default = no filter) и `🔴 Отказы` (отказники в `💤`).
+18. **Filter UI overlay-style (S18 §4.7):** при открытии меню фильтров текст списка НЕ меняется — только клавиатура. Список перерисовывается ТОЛЬКО при тапе фильтра / сбросе. `[◀ Назад]` возвращает основную клавиатуру; если фильтр выбран — кнопка фильтра показывает иконку выбранного фильтра (`[🎯 🌙💊]` 🟢).
+19. **Pagination format (S18 §4.3):** `[⏮][◀] 1/3 [▶][⏭]` — без слова «стр.».
+20. **Refresh button behavior (S18 §4.5):** `[🔄 Обновить]` сбрасывает фильтр + возврат на стр.1 + перерисовка с актуальными данными + toast popup `✅ Обновлено · HH:MM` (Asia/Tashkent).
+21. **Filter button label (S18 §4.4):** `[🎯 Фильтр]` 🔵 без фильтра / `[🎯 {icon}]` 🟢 при активном фильтре (например `[🎯 🌙💊]` — слово «Фильтр» заменяется иконкой выбранного).
 
 **Open items (TBD next session):**
-- Точные list-line labels для S15 + S17 новых states (уточнить donor verdict, ДИФ rescheduled, Финал rescheduled тексты)
+- Точные list-line labels для S15 + S16 новых states (уточнить donor verdict, ДИФ rescheduled, Финал rescheduled тексты)
 - `list_visible_tracks(card)` priority function — формализовать §3 exclusivity правила (C поглощает всё; D + A коки параллель)
 - ~~**NEW:** Поиск~~ → RESOLVED session 2026-05-04 part 6 (см. правило 22 в §7.7 ниже)
 
 **Decided session 2026-05-04 part 6 (search functionality):**
 
-22. **Поиск по имени (S19 §4.9 NEW):** кнопка `[🔍 Поиск]` отдельной строкой под фильтром+обновить. Submenu: `[🔍 «query»]` 🟢/🔵 (во всю ширину) + `[◀ Назад] [🗑 Сбросить]`. Manager пишет слово в чат → `name ILIKE '%query%'` (case-insensitive substring по `contact.name`) → бот удаляет её сообщение + перерисовывает список. Query до 20 chars (validation). Замена слова: старый query заменяется новым. `[◀ Назад]` — query остаётся активным; `[🗑 Сбросить]` — удаляет query (popup `✅ Поиск сброшен`). `[🔄 Обновить]` сбрасывает и фильтр и поиск. Persistence в `RedisPotentialSession.PotentialUIState.search_query`. Поиск + Фильтр **взаимоисключающие** — один режим за раз.
+22. **Поиск по имени (S18 §4.9 NEW):** кнопка `[🔍 Поиск]` отдельной строкой под фильтром+обновить. Submenu: `[🔍 «query»]` 🟢/🔵 (во всю ширину) + `[◀ Назад] [🗑 Сбросить]`. Manager пишет слово в чат → `name ILIKE '%query%'` (case-insensitive substring по `contact.name`) → бот удаляет её сообщение + перерисовывает список. Query до 20 chars (validation). Замена слова: старый query заменяется новым. `[◀ Назад]` — query остаётся активным; `[🗑 Сбросить]` — удаляет query (popup `✅ Поиск сброшен`). `[🔄 Обновить]` сбрасывает и фильтр и поиск. Persistence в `RedisPotentialSession.PotentialUIState.search_query`. Поиск + Фильтр **взаимоисключающие** — один режим за раз.
 
-**Sequencing:** S19 LAST в кластере card/list overhaul. Зависит от S14 (icon table, формат) + S15 (`WAITING_DONOR_VERDICT`) + S17 (Track D states). Recommended order: **S16 → S14 → S15 → S17 → S18 → S19**.
+**Sequencing:** S18 LAST в кластере card/list overhaul. Зависит от S14 (icon table, формат) + S15 (`WAITING_DONOR_VERDICT`) + S16 (Track D states). Recommended order: **S14 → S15 → S16 → S17 → S18**.
 
 **Workflow:**
 1. After this entry commits + design-doc commits, продолжить session 2 для решения §8 open items.
 2. Once all §8 items decided → `/clear` + write implementation plan via `superpowers:writing-plans`.
-3. Implementation plan → `docs/plans/2026-05-04-phase-s19.md`.
+3. Implementation plan → `docs/plans/2026-05-04-phase-s18.md`.
 4. Implement in main context (no subagents per §3.1).
 5. Post-work cycle per §3.2.
 
 **Spec updates after implementation (per rule 1.1):**
 - `docs/potential/potential-list-ui.md` — переписать end-to-end (drop S11 §1.4 rejected/not_joined groups, §1.5 Track C exclusivity claim, обновить иконки + формат строк + page-size 10→5)
-- `CLAUDE.md` — append S19 DONE bullet
+- `CLAUDE.md` — append S18 DONE bullet
 
-#### Phase S18 (PENDING — scoped 2026-05-03): Унификация preconfirm UX для В архив + В обзвон
+#### Phase S17 (PENDING — scoped 2026-05-03): Унификация preconfirm UX для В архив + В обзвон
 
-**Design spec:** `docs/plans/2026-05-03-phase-s18-design.md`.
+**Design spec:** `docs/plans/2026-05-03-phase-s17-design.md`.
 
 **Motivation:** S6 Phase 8/9 завезли `[🗑 В архив]` (с auto-criteria suggestions: возраст / кесарево / нет детей / последний отказ врача) и `[↩️ В обзвон]` (только LLM input, без suggestions). UX inconsistent. Нужна единая модель preconfirm: всегда показываем suggestion-кнопки + LLM кнопку + назад → confirmation Yes/No.
 
@@ -224,7 +224,7 @@ Completed phases (S1a–S13): see `CLAUDE.md` per-phase done bullets, `PROGRESS.
 - `potential/features/potential_pipeline/templates/archive_flow.py` + `callback_flow.py` — новые popup-тексты, button labels, confirmation text builders
 - `potential/features/potential_pipeline/render/main_card.py::build_main_card_keyboard` — color logic для `[↩️ В обзвон]` / `[🗑 В архив]` (red если active actions)
 
-**Sequencing:** S18 зависит от S14 (button color states), S15 (donor verdict events), S17 (dif_skipped + not_flown events для готовой причины). Recommended order: **S16 → S14 → S15 → S17 → S18**.
+**Sequencing:** S17 зависит от S14 (button color states), S15 (donor verdict events), S16 (dif_skipped + not_flown events для готовой причины). Recommended order: **S14 → S15 → S16 → S17**.
 
 **Workflow:**
 1. After this entry commits + design-doc — независимый scope, можно начинать в любое время.
@@ -237,9 +237,9 @@ Completed phases (S1a–S13): see `CLAUDE.md` per-phase done bullets, `PROGRESS.
 - `docs/potential/main-card.md` — color rules для main-card buttons
 - `CLAUDE.md` — append S18 DONE bullet
 
-#### Phase S17 (PENDING — scoped 2026-05-03, design mostly complete): Финализация — ДИФ + Улетела + 4-category model
+#### Phase S16 (PENDING — scoped 2026-05-03, design mostly complete): Финализация — ДИФ + Улетела + 4-category model
 
-**Design spec (initial draft):** `docs/plans/2026-05-03-phase-s17-design.md`. Card layouts / texts / colors / button copy still TBD — needs follow-up session.
+**Design spec (initial draft):** `docs/plans/2026-05-03-phase-s16-design.md`. Card layouts / texts / colors / button copy still TBD — needs follow-up session.
 
 **Motivation:** business workflow has two-step finalization that the current Mode 4 (`💉 В программе`) + Mode 5 (`🏁 Не пошла в программу`) doesn't model. Manager needs to track: (1) when surrogate gets the Дифферелин injection (only for сурмама-only path), and (2) when the girl flies to Kyiv for IVF procedure. Current «Попала в программу» / «Не пошла в программу» buttons are too coarse — they collapse two real-world events into one decision.
 
@@ -295,7 +295,7 @@ sub_final (same as above): [✅ Улетела] / [📅 Перенести] / [�
 - Old `[🏁 Не пошла в программу]` button → DELETED, replaced by `[❌ Не улетела]` inside sub_final.
 - This supersedes S14's "Mode 4 IN_PROGRAM banner deleted" decision and extends it: Mode 5 also deleted from main-card surface (banner + button).
 
-**Sequencing:** S17 depends on **S15** (program_type field + 2nd doctor verdict events) AND on **S14** (3-line layout, button color states, Variant C dates). Recommended order: S16 → S14 → S15 → S17.
+**Sequencing:** S16 depends on **S15** (program_type field + 2nd doctor verdict events) AND on **S14** (3-line layout, button color states, Variant C dates). Recommended order: **S14 → S15 → S16 → S17**.
 
 **Files affected (preview):**
 - `db/migrations/potential/00X_dif_flown_events.sql` — extend `EventType` enum
@@ -324,70 +324,9 @@ sub_final (same as above): [✅ Улетела] / [📅 Перенести] / [�
 1. This entry commits as initial scope.
 2. Follow-up session: discuss UI layouts, button colors, exact text, open business questions → expand design-doc.
 3. After full design done — `/clear`, write implementation plan via `superpowers:writing-plans`.
-4. Plan goes to `docs/plans/2026-05-03-phase-s17.md`.
+4. Plan goes to `docs/plans/2026-05-03-phase-s16.md`.
 5. Implement in main context.
 6. Post-work cycle per §3.2.
-
-#### Phase S16 (PENDING — scoped 2026-05-02): Fix CANCEL routing collision (9 flow handlers)
-
-**Design spec:** `docs/plans/2026-05-02-phase-s16-design.md`.
-
-**Motivation:** runtime log review (2026-05-02) showed `AssertionError: state.expected is not None` inside `sub_period.py:57`, fired from `period_cancel_flow.on_cancel` when the trainee was actually in `TreatmentCancelSG.waiting_input` (not `PeriodCancelSG`). Root cause: 9 flow CANCEL handlers register `@parent.callback_query(FlowStepCb.filter(F.step == FlowStepAction.CANCEL))` WITHOUT a `StateFilter`. `FlowStepCb` carries no flow identifier, so all 9 match the same callback; aiogram's "first match wins" routes any cancel-tap to whichever flow's CANCEL handler was registered first — regardless of which flow the trainee is actually inside. Wrong handler then renders a sub-card whose track-state doesn't satisfy the pre-conditions → AssertionError → background render task fails → user-visible "buttons stop working" (the message edit never lands, subsequent taps stack on stale UI).
-
-**Affected files (9 CANCEL handlers + drift-lock test):**
-
-```
-potential/features/potential_pipeline/handlers/track_a/period_cancel_flow.py:125
-potential/features/potential_pipeline/handlers/track_a/coke_stop_flow.py:119
-potential/features/potential_pipeline/handlers/track_b/analyses_cancel_flow.py:123
-potential/features/potential_pipeline/handlers/track_b/treatment_cancel_flow.py:126
-potential/features/potential_pipeline/handlers/track_b/verdict_rejected_flow.py:126
-potential/features/potential_pipeline/handlers/track_c/other_cancel_flow.py:118
-potential/features/potential_pipeline/handlers/finale/not_joined_flow.py:151
-potential/features/potential_pipeline/handlers/archive/archive_flow.py:401
-potential/features/potential_pipeline/handlers/callback/return_flow.py:462
-```
-
-**Fix pattern** — every CANCEL handler must add `StateFilter(<flow's StatesGroup state>)` to the decorator. Example:
-
-Before:
-```python
-@parent.callback_query(FlowStepCb.filter(F.step == FlowStepAction.CANCEL))
-async def on_cancel(...):
-    ...
-```
-
-After:
-```python
-@parent.callback_query(
-    StateFilter(TreatmentCancelSG.waiting_input),
-    FlowStepCb.filter(F.step == FlowStepAction.CANCEL),
-)
-async def on_cancel(...):
-    ...
-```
-
-For PreconfirmTextInputFlow consumers (`archive_flow`, `return_flow`) the StateFilter must include BOTH their inner `waiting_input` AND any preconfirm-step-0 state (`step0_suggestions`) since CANCEL is reachable from both surfaces. Verify per-flow during implementation.
-
-**Drift-lock test** — `tests/potential/features/potential_pipeline/handlers/test_cancel_handlers_have_state_filter.py` (NEW): source-grep walks all 9 files; for every `@parent.callback_query(FlowStepCb.filter(F.step == FlowStepAction.CANCEL))` decorator, asserts a `StateFilter(...)` adjoins it. Future flows that forget the filter fail at CI.
-
-**Sequence relative to S14/S15:** **independent**. S16 is a self-contained bug fix touching only 9 decorator lines + 1 new test file. Can land BEFORE S14/S15 as a pure stabilization commit. Recommended order: **S16 → S14 → S15** (S16 first because the bug affects production today and S14 will rewrite many of the same handler files anyway; better to fix on the smaller surface).
-
-**Pre-mortem:**
-- **PM-S16-1** — adding StateFilter on CANCEL might break flows where CANCEL was reachable from a state other than `waiting_input` (e.g. preconfirm step-0). Cover via per-file audit during implementation; explicit StateFilter list per consumer.
-- **PM-S16-2** — DatePicker CANCEL handlers (`period_waiting_picker`, `coke_start_picker`, `analyses_reschedule_picker`, `period_reschedule_picker`, `treatment_retake_picker`, `analyses_picker`, `other_end_date_picker`, `other_reschedule_picker`, `treatment_prolong_choice`) ALREADY have `StateFilter(<picker_SG.waiting_date>)` paired with `SimpleCalendarCallback.filter()` per current code — verify no regression.
-- **PM-S16-3** — same routing bug may exist on SAVE handlers in `@parent.message` registrations. Audit during implementation. Currently `@parent.message(<SG.waiting_input>, F.text)` already has StateFilter built in, so this should be fine — confirm with grep.
-
-**Out of scope:**
-- Earlier "pot_card_action_no_opened_contact" + "pot_back_no_msg_id" warnings observed in same log — separate issue: post-restart Redis is empty, opened_contact_id is missing. Distinct from CANCEL routing. Track as follow-up if it reproduces in normal use after S16 lands.
-
-**Workflow:**
-1. After this entry commits + design-doc commits, S16 can be implemented IMMEDIATELY (no `/clear` needed — trivial scope).
-2. Implementation: 9 decorator edits + 1 drift-lock test + run pytest to confirm no scenario breakage.
-3. Post-work cycle per §3.2: `/lint` → `/test-quality` → `/audit` → `/pr-review-toolkit:review-pr` → `/commit` → `/progress`.
-
-**Spec updates (MANDATORY per rule 1.1):**
-- `.claude/rules/handlers.md §38` — add explicit rule «every flow CANCEL handler MUST carry `StateFilter(<flow_SG.state>)` adjacent to the `FlowStepCb.filter` to prevent first-match-wins collision».
 
 #### Phase S15 (PENDING — scoped 2026-05-02): Two-doctor verdict for surrogate+donor program
 
@@ -483,6 +422,8 @@ For PreconfirmTextInputFlow consumers (`archive_flow`, `return_flow`) the StateF
 
 **Design spec (authoritative — single source of truth):** `docs/plans/2026-05-02-phase-s14-design.md`. The design doc captures the final UX and the mapping table for every one of the 12 blockquote cases; this entry is the high-level pointer.
 
+**S14 ALSO INCLUDES (folded from former Phase S16, session 2026-05-04):** every flow CANCEL handler MUST add `StateFilter(<flow_SG.state>)` adjacent to the `FlowStepCb.filter(F.step == FlowStepAction.CANCEL)` decorator. Without it, aiogram's "first match wins" routing fires the wrong handler when multiple flows share the same callback (`AssertionError: state.expected is not None` in production). Affected: 9 existing handlers being rewritten in S14 (`period_cancel_flow`, `coke_stop_flow`, `analyses_cancel_flow`, `treatment_cancel_flow`, `verdict_rejected_flow`, `other_cancel_flow`, `not_joined_flow`, `archive_flow`, `return_flow`) + every NEW handler added in S14/S15/S16/S17/S18. Drift-lock test `tests/potential/.../test_cancel_handlers_have_state_filter.py` source-greps every flow file and asserts each `FlowStepCb.filter(...CANCEL)` decorator has a `StateFilter(...)` adjacent. Old design doc `docs/plans/2026-05-02-phase-s16-design-DEPRECATED-folded-to-s14.md` retained for archive — DO NOT implement as separate phase.
+
 **Motivation:** post-S13 review surfaced two UX issues that survive S13's main-card overhaul. (1) Domain-specific icons on closed track-state lines (`🌙❌` / `💊❌` / `🧪❌` / `🤒❌` / `🔖❌` / `⏳`) are visually noisy — the closed line's text body already names the track, so the icon is redundant. (2) The per-card `[📜 История]` chronological view is "very inconvenient to look at" and not used in the active workflow.
 
 **Two sub-scopes (A–B):**
@@ -510,7 +451,7 @@ For PreconfirmTextInputFlow consumers (`archive_flow`, `return_flow`) the StateF
 - **D5 NOT_JOINED — no `Причина:` prefix.** Single unified format like the other 11; `«short»` self-explains.
 - **Active states catalog (15 cases — 2-line layout, no `«short»`).** Track A: empty / waiting in time / задержка месячных (overdue) / coke active 1-20 / coke last day / coke overdue (с «подтверди») / coke success ✅. Track B: empty / appointment in time / appointment overdue (`?`) / retake appointment in time / retake appointment overdue (`?`) / submitted-waiting (any age) / retake-submitted-waiting (any age) / analyses ok ✅. **Submitted-waiting collapse**: 4 templates (in-time + overdue × normal/retake) → 2 templates; urgency lives only in the day-count number, not the verb-phrase. Period overdue uses clinical word «Задержка месячных» instead of «просрочено». Empty states stay 1-line. Full catalog with sample rendering in design-doc §1.8.
 - **Mode 4 IN_PROGRAM banner — DELETED entirely.** Reason: after `joined_program` writes its event, contact's status flips to `in_program`, the list filter excludes it, and (sub-scope B) the `[📜 История]` button is gone — so there's no UI path to ever see the banner. After `[✅ Попала в программу]` the bot navigates to list directly. Touches: delete `MainCardTemplates.mode_in_program_banner`, delete the Mode 4 branch in `_build_mode_body`, rewrite `joined_handler.py` to navigate to list after action (popup-vs-silent decision parked as §1.8 open question — resolve during implementation). Likely drop `CardMode.IN_PROGRAM` enum value.
-- **Mode 3 REJECTED banner — DELETED entirely (NEW in S14, decided 2026-05-03).** Reason: the banner duplicated Track B's `rejected_by_doctor` line — same icon (`❌`), same short, same date, same blockquote. Removing it lets the manager see the rejection in context with other track-states (period state, coke history, other) on a normal card. Track-action buttons (`[🌙]/[🧪]/[🔖]/[🎉]`) on a doctor-rejected card go 🔴 (`style="danger"`) with popup `⚠️ Контакт получил отказ врача`. `[↩️ В обзвон]` + `[🗑 В архив]` stay 🔵 — manager finalises via the standard preconfirm flows (S18); the «🔴 if any track active» rule does NOT apply to rejected contacts (a closed_negative state is not «active»). Touches: delete `MainCardTemplates.mode_rejected_banner`, delete the Mode 3 branch in `_build_mode_body`, add `popup_track_blocked_rejected` template, update `build_main_card_keyboard` to render the standard 8-button keyboard with track buttons styled `danger` when a doctor-rejected closed_negative state is present. Likely drop `CardMode.REJECTED` enum value.
+- **Mode 3 REJECTED banner — DELETED entirely (NEW in S14, decided 2026-05-03).** Reason: the banner duplicated Track B's `rejected_by_doctor` line — same icon (`❌`), same short, same date, same blockquote. Removing it lets the manager see the rejection in context with other track-states (period state, coke history, other) on a normal card. Track-action buttons (`[🌙]/[🧪]/[🔖]/[🎉]`) on a doctor-rejected card go 🔴 (`style="danger"`) with popup `⚠️ Контакт получил отказ врача`. `[↩️ В обзвон]` + `[🗑 В архив]` stay 🔵 — manager finalises via the standard preconfirm flows (S17); the «🔴 if any track active» rule does NOT apply to rejected contacts (a closed_negative state is not «active»). Touches: delete `MainCardTemplates.mode_rejected_banner`, delete the Mode 3 branch in `_build_mode_body`, add `popup_track_blocked_rejected` template, update `build_main_card_keyboard` to render the standard 8-button keyboard with track buttons styled `danger` when a doctor-rejected closed_negative state is present. Likely drop `CardMode.REJECTED` enum value.
 
    **Affected templates (~12 strings across 3 files):**
    - `period_templates.py` — 4 closed-state templates (period_closed_stopped / period_closed_cancelled / coke_closed_stopped / coke_closed_finished): drop `🌙` / `💊` / `⏳` prefix, switch to 3-line shape.
@@ -568,15 +509,15 @@ For PreconfirmTextInputFlow consumers (`archive_flow`, `return_flow`) the StateF
 7. **Универсальный layout sub-card:** ряд 1 = positive/negative pair, ряд 2 = даты (Перенести / Продлить — если применимо), последний ряд = `[◀ Назад]`. `[📅 Продлить]` только в sub_coke + sub_treatment. Остальные sub-cards 4 кнопки (positive/negative/Перенести/Назад) или меньше.
 8. **Track B остаётся 2-датный** (без промежуточной кнопки `[✅ Получила результаты]`). Стадии: `[✅ Сдала]` → DatePicker «когда ждём результат»; (sur+donor) `[✅ Подходит]` 1-й врач → DatePicker «когда 2-й врач».
 9. **Track C = обычный трек (Mode 2 OTHER_ACTIVE DELETED).** `[🔖 Другое]` больше не захватывает всю карточку как баннер — показывается как track-line рядом с A/B/D в 8-button layout. Параллелен с A/B (никакой эксклюзивности). Active → `🔖 <b>Другое</b> {date}` + «short» + blockquote; closed positive → `✅ <b>Другое</b> {date}`; closed negative → `❌ <b>Другое</b> {date}` + «short» + blockquote. Удаляется `mode_other_active_banner` template + `CardMode.OTHER_ACTIVE` enum value.
-10. **Track B substage icon transformation (NEW session 2026-05-04).** Кнопка + track-line меняют иконку и название по стадии: `[🧪 Анализы]` (appointment scheduled) → `[🥼 1-й врач]` (sdala, ждём вердикт) → `[🤒 Лечение]` (verdict_treatment) → `[🥼🥼 2-й врач]` (sur+donor 1-й OK, ждём 2-го). Closed states возвращаются к `❌`/`✅` + название стадии где закрытие случилось (`✅ 1-й врач 18 мая` / `❌ 2-й врач 22 мая`). Новый цикл повторного Track B возвращает кнопку к `[🧪 Анализы]`. В списке (S19) — те же иконки + labels по substage. Затрагивает: `compute_track_b`, `track_b_line.py`, `build_main_card_keyboard`, `analysis_templates.py`, S15 + S17 design'ы (donor использует `🥼🥼`).
+10. **Track B substage icon transformation (NEW session 2026-05-04).** Кнопка + track-line меняют иконку и название по стадии: `[🧪 Анализы]` (appointment scheduled) → `[🥼 1-й врач]` (sdala, ждём вердикт) → `[🤒 Лечение]` (verdict_treatment) → `[🥼🥼 2-й врач]` (sur+donor 1-й OK, ждём 2-го). Closed states возвращаются к `❌`/`✅` + название стадии где закрытие случилось (`✅ 1-й врач 18 мая` / `❌ 2-й врач 22 мая`). Новый цикл повторного Track B возвращает кнопку к `[🧪 Анализы]`. В списке (S18) — те же иконки + labels по substage. Затрагивает: `compute_track_b`, `track_b_line.py`, `build_main_card_keyboard`, `analysis_templates.py`, S15 + S16 design'ы (donor использует `🥼🥼`).
 11. **Все `[📅 Перенести]` = LLM compound flow (NEW session 2026-05-04).** Унификация 7 мест (период / анализы appointment / анализы result / лечение / другое / ДИФ / Финал / 2-й врач). Manager всегда вводит причину + дату. Никаких 2-button choice. Event-write: `action_extended` с новыми `short_*`/`full_*` + `new_date`.
 12. **Все `[📅 Продлить]` = LLM compound flow (NEW session 2026-05-04).** Унификация 2 мест (коки новая пачка / лечение). **ОТМЕНЯЕТ S13 sub-scope C** (`TreatmentProlongChoice` 2-button screen) — удалить callback prefix `tpc` + SG + screen. Прямой вход в compound flow.
 13. **Иконка переноса/продления в track-line НЕ добавляется (NEW session 2026-05-04).** Track-line показывает current state. История переносов в blockquote + «short». Статистика — SQL из `candidate_events`.
 14. **Универсальный 3-строчный header на ВСЕХ sub-card / flow surfaces (NEW session 2026-05-04).** Replace 2-строчный header из S14 §6. Формат: `👩 Имя Фамилия` / `28 лет  📍 Ташкент` / `🎯 Сурмама [N/21]` (опциональный coke counter в строке 3 per Rule 4 — без слова «день», simplified session 2026-05-04 part 7). Применяется на: все sub-cards (sub_period/coke/treatment/other/analyses_*/dif/final/donor_verdict), text input («Введите текст…»), DatePicker («Выбери дату»), preconfirm screens (архив/обзвон), confirmation Yes/No. Main-card имеет полный блок (3-line header + физ. данные + телефон); sub-card / flow — ТОЛЬКО 3-line header без физ. данных. Why: manager уже знает контекст с main-card, экономим экран на action-area.
-15. **Финализация ТОЛЬКО 3 путями (NEW session 2026-05-04).** Контакт выпадает из списка только при: (a) `[✅ Улетела]` → `status='in_program'`, (b) `[↩️ В обзвон]` (manager) → `callback`, (c) `[🗑 В архив]` (manager) → `archived`. Все остальные негативные события — остаются в воронке как 💤: отказ врача / лечение провалено / прекратила коки / отменили / **не уколола ДИФ / не улетела**. Это закрывает open S17 question по `dif_skipped` и меняет `not_flown` поведение (раньше план был `status='not_joined'` → теперь status НЕ меняется). `status='not_joined'` enum значение становится unused (можно убрать). Why: дать manager шанс re-engage после неудачи; финализация = явное manager-driven решение, не automatic side-effect.
-16. **Track-line порядок на карточке: фиксированный A → B → C → D (NEW session 2026-05-04).** В main-card track-lines идут всегда в порядке Track A (месячные/коки) → Track B (анализы/1-й врач/лечение/2-й врач) → Track C (другое) → Track D (ДИФ/Финал) независимо от того какой трек определил группу в списке. Asymmetric vs list (S19 §3.7 — там priority-first). Why: card = detail view, предсказуемый порядок для быстрой навигации; list = триаж, главный трек первым.
+15. **Финализация ТОЛЬКО 3 путями (NEW session 2026-05-04).** Контакт выпадает из списка только при: (a) `[✅ Улетела]` → `status='in_program'`, (b) `[↩️ В обзвон]` (manager) → `callback`, (c) `[🗑 В архив]` (manager) → `archived`. Все остальные негативные события — остаются в воронке как 💤: отказ врача / лечение провалено / прекратила коки / отменили / **не уколола ДИФ / не улетела**. Это закрывает open S16 question по `dif_skipped` и меняет `not_flown` поведение (раньше план был `status='not_joined'` → теперь status НЕ меняется). `status='not_joined'` enum значение становится unused (можно убрать). Why: дать manager шанс re-engage после неудачи; финализация = явное manager-driven решение, не automatic side-effect.
+16. **Track-line порядок на карточке: фиксированный A → B → C → D (NEW session 2026-05-04).** В main-card track-lines идут всегда в порядке Track A (месячные/коки) → Track B (анализы/1-й врач/лечение/2-й врач) → Track C (другое) → Track D (ДИФ/Финал) независимо от того какой трек определил группу в списке. Asymmetric vs list (S18 §3.7 — там priority-first). Why: card = detail view, предсказуемый порядок для быстрой навигации; list = триаж, главный трек первым.
 
-**ИТОГ Mode banners — ВСЕ УДАЛЕНЫ:** Mode 2 OTHER_ACTIVE (Rule 9) + Mode 3 REJECTED (Rule 1) + Mode 4 IN_PROGRAM (S14) + Mode 5 NOT_JOINED (S14, заменён `❌ Финал` track-line через S17). Карточка ВСЕГДА Normal — единая структура: header + track-lines (A/B/C/D) + 8-button keyboard. `compute_card_mode` упрощается до constant Normal или удаляется.
+**ИТОГ Mode banners — ВСЕ УДАЛЕНЫ:** Mode 2 OTHER_ACTIVE (Rule 9) + Mode 3 REJECTED (Rule 1) + Mode 4 IN_PROGRAM (S14) + Mode 5 NOT_JOINED (S14, заменён `❌ Финал` track-line через S16). Карточка ВСЕГДА Normal — единая структура: header + track-lines (A/B/C/D) + 8-button keyboard. `compute_card_mode` упрощается до constant Normal или удаляется.
 
 Полная спецификация всех 16 правил с примерами карточек — `docs/plans/2026-05-02-phase-s14-design.md §7.7`.
 

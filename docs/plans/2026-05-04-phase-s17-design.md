@@ -1,10 +1,10 @@
-# Phase S18 — Design Spec: Унификация preconfirm UX для В архив + В обзвон
+# Phase S17 — Design Spec: Унификация preconfirm UX для В архив + В обзвон
 
 **Status:** Design complete (всё закрыто session 2026-05-03).
 **Authoritative source:** this document; `.claude/rules/development-plan.md` references it.
 **Author:** session 2026-05-03.
-**Implementation plan:** `docs/plans/2026-05-03-phase-s18.md` (to be written after `/clear`).
-**Sequencing:** depends on S14 (button color states), S15 (donor events), S17 (dif_skipped + not_flown events). Recommended order: **S16 → S14 → S15 → S17 → S18**.
+**Implementation plan:** `docs/plans/2026-05-03-phase-s17.md` (to be written after `/clear`).
+**Sequencing:** depends on S14 (button color states), S15 (donor events), S16 (dif_skipped + not_flown events from DIF/Финал phase). Recommended order: **S14 → S15 → S16 → S17 → S18**.
 
 ## 0. Why this phase exists
 
@@ -166,19 +166,19 @@ Inconsistent UX между двумя похожими действиями. Н�
 
 | ID | Contract | How |
 |---|---|---|
-| **DL-S18-1** | All 6 archive preconfirm buttons present (regardless of contact data) | unit test asserts 6 InlineKeyboardButton entries in keyboard |
-| **DL-S18-2** | Suggestion buttons color matches contact data | parametrized tests over (age, cesarean, children, has_negative_event) → expected color |
-| **DL-S18-3** | Confirmation [❌ Нет] returns to preconfirm (not main card) | source-grep handler |
-| **DL-S18-4** | Main-card archive/callback buttons 🔴 when any track active | render-layer test |
+| **DL-S17-1** | All 6 archive preconfirm buttons present (regardless of contact data) | unit test asserts 6 InlineKeyboardButton entries in keyboard |
+| **DL-S17-2** | Suggestion buttons color matches contact data | parametrized tests over (age, cesarean, children, has_negative_event) → expected color |
+| **DL-S17-3** | Confirmation [❌ Нет] returns to preconfirm (not main card) | source-grep handler |
+| **DL-S17-4** | Main-card archive/callback buttons 🔴 when any track active | render-layer test |
 
 ## 10. Pre-mortem
 
 | ID | Risk | Mitigation |
 |---|---|---|
-| **PM-S18-1** | «Готовая причина» pulls wrong event (e.g., very old одно негативное событие из истории, manager хочет недавнее) | Always LATEST by created_at — explicit ORDER BY DESC LIMIT 1 |
-| **PM-S18-2** | Auto-criteria conditions could conflict (e.g., age < 18 AND cesarean ≥ 2 AND children = 0) → all 3 buttons 🔵 | OK — manager выбирает один. Multi-criteria contact = больше выбора |
-| **PM-S18-3** | Manager taps `[📋 Готовая причина]` 🔵 → но source event payload пустое (`short=""` `full=""`) | Defensive: проверять non-empty short/full перед отображением кнопки 🔵 — если пустое, кнопка 🔴 with popup |
-| **PM-S18-4** | После archive contact возвращается случайно (race) | Existing partial unique index `idx_unique_contact_archived` (S6) — двойной archive не попадёт |
+| **PM-S17-1** | «Готовая причина» pulls wrong event (e.g., very old одно негативное событие из истории, manager хочет недавнее) | Always LATEST by created_at — explicit ORDER BY DESC LIMIT 1 |
+| **PM-S17-2** | Auto-criteria conditions could conflict (e.g., age < 18 AND cesarean ≥ 2 AND children = 0) → all 3 buttons 🔵 | OK — manager выбирает один. Multi-criteria contact = больше выбора |
+| **PM-S17-3** | Manager taps `[📋 Готовая причина]` 🔵 → но source event payload пустое (`short=""` `full=""`) | Defensive: проверять non-empty short/full перед отображением кнопки 🔵 — если пустое, кнопка 🔴 with popup |
+| **PM-S17-4** | После archive contact возвращается случайно (race) | Existing partial unique index `idx_unique_contact_archived` (S6) — двойной archive не попадёт |
 
 ## 11. Out of scope (deferred)
 
@@ -190,7 +190,7 @@ Inconsistent UX между двумя похожими действиями. Н�
 
 1. This design-doc commits.
 2. After S16/S14/S15/S17 land — `/clear`, write implementation plan via `superpowers:writing-plans`.
-3. Plan goes to `docs/plans/2026-05-03-phase-s18.md`.
+3. Plan goes to `docs/plans/2026-05-03-phase-s17.md`.
 4. Execute in main context (no subagents per §3.1).
 5. Post-work cycle per `development-plan.md §3.2`.
 6. Spec updates per rule 1.1:

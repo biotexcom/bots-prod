@@ -1,10 +1,10 @@
-# Phase S17 — Design Spec (INITIAL): Финализация — ДИФ + Улетела
+# Phase S16 — Design Spec (INITIAL): Финализация — ДИФ + Улетела
 
 **Status:** Initial draft (UI layouts / texts / colors / business edge cases TBD in follow-up session)
 **Authoritative source:** this document; `.claude/rules/development-plan.md` references it.
 **Author:** session 2026-05-03.
-**Implementation plan:** `docs/plans/2026-05-03-phase-s17.md` (to be written after design complete + `/clear`).
-**Sequencing:** depends on S15 (program_type, 2nd doctor verdict) AND S14 (3-line layout, button colors, Variant C dates). Recommended order: **S16 → S14 → S15 → S17**.
+**Implementation plan:** `docs/plans/2026-05-03-phase-s16.md` (to be written after design complete + `/clear`).
+**Sequencing:** depends on S15 (program_type, 2nd doctor verdict) AND S14 (3-line layout, button colors, Variant C dates). Recommended order: **S14 → S15 → S16 → S17 → S18**.
 
 ## 0. Why this phase exists
 
@@ -363,11 +363,11 @@ Track D track-line formats follow universal pattern from S14 §7.6:
 
 | ID | Risk | Mitigation |
 |---|---|---|
-| **PM-S17-1** | Existing `joined_program` / `not_joined_program` events in production DB break new fold logic | Treat them as semantic equivalents in `compute_track_b` / `compute_finality`. Do NOT migrate data. Test with realistic snapshot. |
-| **PM-S17-2** | Manager taps `[💉 ДИФ]` but coke cycle was paused/restarted — `coke_day` semantics unclear | Define «coke_day» as days since latest `coke_started` event. If coke was prematurely closed, count from new active coke event. |
-| **PM-S17-3** | `[❌ Не уколола]` and `[❌ Не улетела]` both deal with «фейл» — semantically different but UX-similar | Distinct event types (`dif_skipped` vs `not_flown`) — different DB rows for analytics. |
-| **PM-S17-4** | Race: trainee taps `[✅ Уколола]` twice fast → 2 dif_injected events written | DB-level partial unique index `idx_unique_dif_per_contact` on `(contact_id, event_type='dif_injected')`. Existing CallbackAnswerMiddleware + ThrottleMiddleware help in 1s window. |
-| **PM-S17-5** | Old test fixtures rely on `joined_program` event semantics — break after rename | Keep `joined_program` / `not_joined_program` write paths active during S17 transition. Tests can opt into new event names progressively. Add deprecation note. |
+| **PM-S16-1** | Existing `joined_program` / `not_joined_program` events in production DB break new fold logic | Treat them as semantic equivalents in `compute_track_b` / `compute_finality`. Do NOT migrate data. Test with realistic snapshot. |
+| **PM-S16-2** | Manager taps `[💉 ДИФ]` but coke cycle was paused/restarted — `coke_day` semantics unclear | Define «coke_day» as days since latest `coke_started` event. If coke was prematurely closed, count from new active coke event. |
+| **PM-S16-3** | `[❌ Не уколола]` and `[❌ Не улетела]` both deal with «фейл» — semantically different but UX-similar | Distinct event types (`dif_skipped` vs `not_flown`) — different DB rows for analytics. |
+| **PM-S16-4** | Race: trainee taps `[✅ Уколола]` twice fast → 2 dif_injected events written | DB-level partial unique index `idx_unique_dif_per_contact` on `(contact_id, event_type='dif_injected')`. Existing CallbackAnswerMiddleware + ThrottleMiddleware help in 1s window. |
+| **PM-S16-5** | Old test fixtures rely on `joined_program` event semantics — break after rename | Keep `joined_program` / `not_joined_program` write paths active during S17 transition. Tests can opt into new event names progressively. Add deprecation note. |
 
 ## 9. Workflow
 
@@ -380,7 +380,7 @@ Track D track-line formats follow universal pattern from S14 §7.6:
 
 **Phase 2 — implementation:**
 6. After complete design — `/clear`, write implementation plan via `superpowers:writing-plans`.
-7. Plan goes to `docs/plans/2026-05-03-phase-s17.md`.
+7. Plan goes to `docs/plans/2026-05-03-phase-s16.md`.
 8. Execute in main context (no subagents per §3.1).
 9. Post-work cycle per `development-plan.md §3.2`.
 

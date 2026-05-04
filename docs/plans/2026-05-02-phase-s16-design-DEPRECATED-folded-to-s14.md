@@ -1,11 +1,24 @@
-# Phase S16 — Design Spec: Fix CANCEL routing collision
+# Phase S16 — DEPRECATED — folded into S14 (session 2026-05-04)
 
-**Status:** Design (not yet implementation plan)
-**Authoritative source:** this document; `.claude/rules/development-plan.md` references it.
+> ⚠️ **THIS PHASE IS NO LONGER A SEPARATE PHASE.**
+>
+> **Decided session 2026-05-04:** S14 rewrites all 9 affected handlers anyway (per S14 §7.7 Rules 11-12 — `[📅 Перенести]` / `[📅 Продлить]` always LLM compound flow + Rule 14 — 3-line header on all sub-cards). Therefore the `StateFilter` fix from this design is **folded into S14 implementation** as a non-negotiable requirement — every CANCEL handler being touched must add `StateFilter(<flow_SG.state>)` adjacent to `FlowStepCb.filter(F.step == FlowStepAction.CANCEL)`.
+>
+> See `.claude/rules/development-plan.md` Phase S14 entry «S14 ALSO INCLUDES (folded from former Phase S16)» bullet.
+> See `.claude/rules/handlers.md §36a` for the rule + drift-lock test contract.
+>
+> Phase numbers shifted in session 2026-05-04: S17 (DIF/Финал) → S16; S18 (preconfirm) → S17; S19 (list overhaul) → S18.
+>
+> The remainder of this document is retained as ARCHIVE — describes the original bug observed in production 2026-05-02.
+
+---
+
+**Status (HISTORICAL):** Design (not yet implementation plan)
+**Authoritative source (HISTORICAL):** this document; `.claude/rules/development-plan.md` references it.
 **Author:** session 2026-05-02 (runtime log review).
-**Implementation plan:** `docs/plans/2026-05-02-phase-s16.md` (to be written when implementation starts).
-**Severity:** **production bug** — affects user-visible "buttons stop working" symptom.
-**Sequencing:** independent of S14/S15. Recommended: ship S16 BEFORE S14 (smaller blast radius; S14 will rewrite many of the same files anyway).
+**Implementation plan:** N/A — folded into S14.
+**Severity (HISTORICAL):** **production bug** — affects user-visible "buttons stop working" symptom.
+**Sequencing (HISTORICAL):** independent of S14/S15. Originally recommended ship BEFORE S14, now folded into S14.
 
 ## 0. Symptom + root cause
 
