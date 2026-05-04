@@ -118,11 +118,17 @@ Completed phases (S1a–S13): see `CLAUDE.md` per-phase done bullets, `PROGRESS.
 12. **Within-contact ↳ ordering:** фиксированный порядок A → B → C → D (не по дате, не по приоритету). Предсказуемо для глаза.
 13. **Заголовков групп НЕТ** (S11 §1.7 правило сохраняется) — категория узнаётся по иконке.
 
+**Decided session 2026-05-04 part 3 (Variant Z labels + idle format + no «short» in list):**
+
+14. **Variant Z labels (S19 §2.2):** `↳ {icon} [<label> ]{date}`. Label ONLY для 🥼 («1-й врач») и 🥼🥼 («2-й врач») — халаты неоднозначны. Остальные иконки (🌙/💊/🤒/🔖/💉/🎉) самодостаточны → без label.
+15. **No «short» в списке (S19 §2.3):** «short» текст НИКОГДА не рендерится в списке (ни для active, ни для idle). Manager открывает карточку для контекста. Trade-off: Track C `↳ 🔖 15 мая` без подписи — manager тапает для деталей.
+16. **💤 Idle формат (S19 §8.1 RESOLVED):** `↳ 💤 {status} {domain_icon} {date}`. Status = `❌`/`✅`. Domain icon — где случилось последнее закрытие. Без label даже для халатов (`💤 ❌ 🥼 8 апреля`). Без «short». Last-closed = самое свежее event по дате.
+
 **Open items (TBD next session):**
-- `💤` Простаивающие формат — A `💤 🌙 30 дней назад` / B `💤 🌙 12 апреля` / C two-line `↳ 💤 🌙 12 апреля`
 - Filter presets — drop `🔴 Отказы`, оставить 4 пресета или добавить `💉 Финальные`
 - Точные list-line labels для S15 + S17 новых states (уточнить donor verdict, ДИФ rescheduled, Финал rescheduled тексты)
 - `list_visible_tracks(card)` priority function — формализовать §3 exclusivity правила (C поглощает всё; D + A коки параллель)
+- **NEW:** Reschedule UX — всегда ли LLM-причина при переносе даты, или иногда без? Иконка-индикатор переноса? Статистика в БД?
 
 **Sequencing:** S19 LAST в кластере card/list overhaul. Зависит от S14 (icon table, формат) + S15 (`WAITING_DONOR_VERDICT`) + S17 (Track D states). Recommended order: **S16 → S14 → S15 → S17 → S18 → S19**.
 

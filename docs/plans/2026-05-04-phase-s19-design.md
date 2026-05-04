@@ -34,40 +34,39 @@ In addition, this phase delivers a UX overhaul agreed in session 2026-05-04:
 
 Only `🆕` (newly added, no events) uses single-line. No `·`, just space before icon.
 
-### 2.2 Two-line items (active track)
+### 2.2 Two-line items (active track) — Variant Z (DECIDED — session 2026-05-04)
 
 ```
 2. Шахноза Хошимова
-   ↳ 🌙 Месячные 12 мая
+   ↳ 🌙 12 мая
+
+3. Дилнура Юнусова
+   ↳ 🥼 1-й врач 18 мая
 ```
 
+**Rule (Variant Z hybrid):**
 - **Line 1** = `{N}. {Full Name}` — full name from DB (no abbreviation).
-- **Line 2+** = `   ↳ {icon} {track name} {date}` per active track. Indent 3 spaces, marker `↳` (U+21B3), space, then icon + name + date.
+- **Line 2+** = `   ↳ {icon} [<label> ]{date}` per active track. Indent 3 spaces, marker `↳` (U+21B3), space.
+- **Label** appears only for ambiguous icons:
+  - 🥼 → `1-й врач` (label needed — "lab coat" is not self-explanatory)
+  - 🥼🥼 → `2-й врач` (label needed — same)
+  - All other icons (🌙 / 💊 / 🤒 / 🔖 / 💉 / 🎉) — **no label** (icon is self-explanatory after 1-day learning).
 
-### 2.3 Two-line items with «short»
+### 2.3 No «short» in list (DECIDED — session 2026-05-04)
 
-When a track-line carries an LLM-derived `«short»` (treatment description, Track C reason, Track D reschedule reason):
+`«short»` text is **NEVER** rendered in the list — neither for active tracks (Track C / treatment / etc.) nor for closed/idle states. Manager opens the card to see «short» + full text accordion.
 
-```
-6. Зарема Бекмуратова
-   ↳ 🤒 Лечение 30 мая
-     «эутирокс 60 дней»
-```
-
-- `«short»` goes on its **own line** under the track-line.
-- **No `↳` marker** on the «short» line — just indented to match the `↳`-aligned content (5 spaces total — 3 for `↳` + 2 to align past arrow + space).
-- Quotes `«»` (U+00AB / U+00BB) hug the text.
+Trade-off accepted: Track C in list shows just `🔖 15 мая` without context (was «ГВ» / «командировка» earlier). Manager taps to open card for context. List stays compact.
 
 ### 2.4 Multiple parallel tracks
 
 ```
 4. Камила Исраилова
-   ↳ 💊 Коки 25 мая
-   ↳ 🤒 Лечение 30 мая
-     «эутирокс 60 дней»
+   ↳ 💊 25 мая
+   ↳ 🤒 30 мая
 ```
 
-Each active track gets its own `↳` line. «short» (if present) under its parent track-line.
+Each visible active track (after §3 exclusivity rules) gets its own `↳` line. **No «short»** under any line per §2.3.
 
 ### 2.5 Date format
 
@@ -298,17 +297,36 @@ Bilingual via `_t(ru, uz)`. Day name table from S11 §1.1 unchanged.
 
 ## 8. Open items (NEXT SESSION — TBD)
 
-### 8.1 💤 Простаивающие format
+### 8.1 💤 Простаивающие format (RESOLVED — session 2026-05-04)
 
-Pick one:
+DECIDED — Variant B+ (two-line + 💤 + статус + domain icon + date, no «short» / no label):
 
-| Variant | Rendering |
-|---------|-----------|
-| A | `11. Лола Турсунова 💤 🌙 30 дней назад` (single-line, days) |
-| B | `11. Лола Турсунова 💤 🌙 12 апреля` (single-line, last-closed date) |
-| C | Two-line with `↳ 💤 🌙 12 апреля` |
+```
+11. Лола Турсунова
+    ↳ 💤 ❌ 🤒 12 апреля
+12. Дилнора Сафарова
+    ↳ 💤 ❌ 🥼 8 апреля
+13. Камила Исраилова
+    ↳ 💤 ❌ 🥼🥼 5 апреля
+14. Зулайхо Каримова
+    ↳ 💤 ✅ 🌙 5 апреля
+15. Айгуль Махмудова
+    ↳ 💤 ✅ 🔖 30 марта
+16. Лолазон Каримова
+    ↳ 💤 ❌ 💉 22 апреля
+```
 
-User to pick.
+**Format:** `↳ 💤 {status} {domain_icon} {date}`
+- `💤` — маркер «карточка вся в простое» (все треки closed/empty, нет active)
+- `{status}` — `❌` (negative close) or `✅` (positive close)
+- `{domain_icon}` — иконка трека где случилось последнее закрытие (🌙/💊/🥼/🥼🥼/🤒/🔖/💉/🎉)
+- `{date}` — дата закрытия (DD месяц)
+- **No label** in idle line even for halats — краткость важнее (manager в idle режиме всё равно открывает карточку для деталей)
+- **No «short»** per §2.3
+
+**«Последнее закрытие» rule:** если у контакта несколько closed events — берём **самое свежее по дате**.
+
+**Track C cancelled** (`other_cancelled`) → `💤 ❌ 🔖 {date}` even if technically `cancelled` not `failed` — the consolidation simplifies UX (one symbol for negative close regardless of trigger).
 
 ### 8.2 Filter presets — updated set
 
