@@ -19,12 +19,13 @@ def _card(
     mode: CardMode,
     track_a: PeriodTrackState,
     track_b: AnalysisTrackState,
+    track_c: OtherTrackState | None = None,
 ) -> MagicMock:
     card = MagicMock()
     card.mode = mode
     card.track_a = track_a
     card.track_b = track_b
-    card.track_c = OtherTrackState()
+    card.track_c = track_c if track_c is not None else OtherTrackState()
     card.final = None
     card.events = []
     card.contact = MagicMock()
@@ -98,3 +99,62 @@ def test_mode_normal_track_a_empty_track_b_active() -> None:
     text = build_main_card_text(card)
     assert "Цикл/Коки — не назначено" not in text
     assert "🧪 <b>Анализы</b> 22 апреля" in text
+
+
+def test_track_a_and_c_render_in_parallel() -> None:
+    """S14 §7.7 Rule 9 — Track C is a parallel track-line, NOT a banner.
+
+    Even when ``card.mode == OTHER_ACTIVE`` (the value compute_card_mode emits
+    today when track_c is non-empty), Track A and Track C must render side by
+    side as Y-format lines. The legacy ``mode_other_active_banner`` body that
+    suppressed A/B is gone — Track C now coexists with A/B.
+    """
+    card = _card(
+        mode=CardMode.OTHER_ACTIVE,
+        track_a=PeriodTrackState(
+            kind=TrackStateKind.WAITING_PERIOD,
+            expected=date(2026, 4, 25),
+            waiting_event_id=7,
+        ),
+        track_b=AnalysisTrackState(),
+        track_c=OtherTrackState(
+            kind=TrackStateKind.OTHER_ACTIVE,
+            description_ru="кредит",
+            description_uz="kredit",
+            end_date=date(2026, 5, 10),
+            other_event_id=22,
+        ),
+    )
+    text = build_main_card_text(card)
+    assert "🌙 <b>Месячные</b>" in text
+    assert "🔖 <b>Другое</b>" in text
+    a_idx = text.index("🌙 <b>Месячные</b>")
+    c_idx = text.index("🔖 <b>Другое</b>")
+    assert a_idx < c_idx
+    # Legacy banner format must not leak through.
+    assert "💭 кредит до" not in text
+    assert "срок прошёл" not in text
+
+
+def test_track_c_active_only_renders_c_line_no_banner() -> None:
+    """S14 §7.7 Rule 9 — when ONLY Track C is active, render the C line alone.
+
+    No legacy ``💭 description до DD.MM.YYYY`` banner; the new Y-format
+    ``🔖 <b>Другое</b> {DD месяц}\\n«short»`` is the sole body content.
+    """
+    card = _card(
+        mode=CardMode.OTHER_ACTIVE,
+        track_a=PeriodTrackState(),
+        track_b=AnalysisTrackState(),
+        track_c=OtherTrackState(
+            kind=TrackStateKind.OTHER_ACTIVE,
+            description_ru="муж против",
+            description_uz="er qarshi",
+            end_date=date(2026, 5, 10),
+            other_event_id=22,
+        ),
+    )
+    text = build_main_card_text(card)
+    assert "🔖 <b>Другое</b>" in text
+    assert "«муж против»" in text
+    assert "💭 муж против до" not in text

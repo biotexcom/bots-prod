@@ -30,6 +30,9 @@ from potential.features.potential_pipeline.render.track_a_line import (
 from potential.features.potential_pipeline.render.track_b_line import (
     build_track_b_line,
 )
+from potential.features.potential_pipeline.render.track_c_line import (
+    build_track_c_line,
+)
 from potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
 )
@@ -42,8 +45,9 @@ logger = structlog.get_logger(__name__)
 def build_main_card_text(card: PotentialCardData, *, error_banner: str = "") -> str:
     """Phase S12 §1 — header + per-track <blockquote expandable> bodies (S13 §3.2).
 
-    Mode banners (REJECTED / NOT_JOINED / OTHER_ACTIVE) gain the same
-    `<blockquote expandable>` accordion when the source event has `full_*`.
+    Mode banners (REJECTED / NOT_JOINED) gain the same `<blockquote expandable>`
+    accordion when the source event has `full_*`. S14 Rule 9 retired the
+    OTHER_ACTIVE banner — Track C now renders as a parallel track-line.
     Phase S13 §8: `error_banner` is a non-empty leading-`\\n\\n` string when
     the LLM call failed; rendered after the body for category-scoped UX.
     """
@@ -74,8 +78,9 @@ def _build_mode_body(card: PotentialCardData) -> str:
 
     Replaces the S12 per-track `<blockquote>{line}</blockquote>` wrap with the
     plain track-line followed by the expandable accordion. Mode banners
-    (REJECTED / NOT_JOINED / OTHER_ACTIVE) gain the same accordion when the
-    source event has `full_*`.
+    (REJECTED / NOT_JOINED) gain the same accordion when the source event has
+    `full_*`. S14 Rule 9 dropped the OTHER_ACTIVE banner — Track C is now a
+    parallel track-line emitted alongside A and B.
     HTML-escape happens at the embedding boundary on every untrusted string.
     """
     if card.mode == CardMode.IN_PROGRAM and card.final is not None:
@@ -96,27 +101,10 @@ def _build_mode_body(card: PotentialCardData) -> str:
         banner = MainCardTemplates.mode_not_joined_banner(at_iso=at, reason=reason)
         block = format_full_text_block(full_ru=full_ru, full_uz=full_uz)
         return f"{banner}\n{block}" if block else banner
-    if card.mode == CardMode.OTHER_ACTIVE:
-        # S6 Phase 10: track C active hides A/B per other-flow.md.
-        track_c = card.track_c
-        lang = _lang_var.get()
-        description = track_c.description_uz if lang == "uz" else track_c.description_ru
-        end_date_iso = (
-            track_c.end_date.isoformat() if track_c.end_date is not None else ""
-        )
-        banner = MainCardTemplates.mode_other_active_banner(
-            description=_html.escape(description or ""),
-            end_date_iso=end_date_iso,
-            overdue_days=track_c.overdue_days,
-        )
-        block = format_full_text_block(
-            full_ru=track_c.full_ru,
-            full_uz=track_c.full_uz,
-        )
-        return f"{banner}\n{block}" if block else banner
-    # NORMAL: track-line followed by expandable block when full_* present.
-    # S14 §7.6 — Track A line builder produces HTML-safe output (its own
-    # `<b>` tags + escaped trainee data); do NOT double-escape here.
+    # NORMAL (and post-S14 OTHER_ACTIVE — Rule 9 made Track C a parallel
+    # track-line instead of a banner): A → B → C track-lines, each followed
+    # by its expandable `<blockquote>` accordion when `full_*` is non-empty.
+    # Line builders own their `<b>` tags + html-escape; do NOT double-escape.
     parts: list[str] = []
     line_a = build_track_a_line(card.track_a)
     if line_a:
@@ -127,8 +115,6 @@ def _build_mode_body(card: PotentialCardData) -> str:
     )
     if block_a:
         parts.append(block_a)
-    # S14 §7.6 — Track B line builder produces HTML-safe output (own `<b>`
-    # tags + escaped trainee data); do NOT double-escape here. EMPTY → "".
     line_b = build_track_b_line(card.track_b)
     if line_b:
         parts.append(line_b)
@@ -138,6 +124,15 @@ def _build_mode_body(card: PotentialCardData) -> str:
     )
     if block_b:
         parts.append(block_b)
+    line_c = build_track_c_line(card.track_c)
+    if line_c:
+        parts.append(line_c)
+    block_c = format_full_text_block(
+        full_ru=card.track_c.full_ru,
+        full_uz=card.track_c.full_uz,
+    )
+    if block_c:
+        parts.append(block_c)
     return "\n".join(parts)
 
 

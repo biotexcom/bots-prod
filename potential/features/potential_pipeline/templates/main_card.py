@@ -48,29 +48,6 @@ class MainCardTemplates:
             uz=(f'🏁 Dasturga tushmagan\nSababi: "{reason}"\nSana: {at_iso}'),
         )
 
-    @staticmethod
-    def mode_other_active_banner(
-        *,
-        description: str,
-        end_date_iso: str,
-        overdue_days: int,
-    ) -> str:
-        """Mode 2 — `[💭 Другое]` track active. Hides Track A/B per spec.
-
-        Renders one of:
-          - in srok: `💭 {description} до DD.MM.YYYY`
-          - overdue: `💭 {description} до DD.MM.YYYY — срок прошёл`
-        """
-        if overdue_days > 0:
-            return _t(
-                ru=f"💭 {description} до {end_date_iso} — срок прошёл",
-                uz=f"💭 {description} {end_date_iso} gacha — muddat o'tdi",
-            )
-        return _t(
-            ru=f"💭 {description} до {end_date_iso}",
-            uz=f"💭 {description} {end_date_iso} gacha",
-        )
-
     # --- Button labels (Phase S12 emoji palette: ⏳→🌙, 💭→🔖, 🏁→🎉) ---
     @staticmethod
     def btn_period() -> str:
