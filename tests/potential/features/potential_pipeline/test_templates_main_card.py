@@ -60,12 +60,8 @@ def test_popup_contact_not_found_bilingual() -> None:
     assert "topilmadi" in MainCardTemplates.popup_contact_not_found()
 
 
-def test_mode_banners_present() -> None:
-    """S14 dropped `mode_rejected_banner` (Rule 1, Task 5.2) and
-    `mode_in_program_banner` (Task 5.3). NOT_JOINED banner stays until 5.4.
-    """
-    _lang_var.set("ru")
-    assert "Не попала" in MainCardTemplates.mode_not_joined_banner(
-        at_iso="2026-04-21",
-        reason="x",
-    )
+# S14 Phase 5: `test_mode_banners_present` deleted — all four mode-banner
+# templates (mode_other_active_banner / mode_rejected_banner /
+# mode_in_program_banner / mode_not_joined_banner) are gone. The card
+# always renders the standard A→B→C track-lines body via
+# `_build_mode_body`. See `test_main_card_render.py` for body assertions.

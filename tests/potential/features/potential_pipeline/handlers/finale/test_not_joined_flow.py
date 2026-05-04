@@ -117,6 +117,43 @@ def test_filter_construction_matches_entry_action() -> None:
     assert expected_filter is not None
 
 
+def test_save_success_navigates_to_list_no_mode_5_render() -> None:
+    """S14 Task 5.4 — after `mark_not_joined_program` succeeds, the handler
+    navigates to the saved-page list (contact filters out via
+    `status='not_joined'`); the Mode 5 banner re-render is gone.
+
+    Source-grep drift-lock: a full unit test of this Message handler
+    requires Dishka container + LLM fixture; the lighter source-level
+    contract here catches accidental reverts of the navigation path.
+    """
+    from pathlib import Path
+
+    src = Path(
+        "potential/features/potential_pipeline/handlers/finale/not_joined_flow.py",
+    ).read_text()
+    start = src.index("async def on_input_save(")
+    end = src.index("@parent.callback_query", start)
+    body = src[start:end]
+
+    # Handler signature must inject session + list_fetcher.
+    assert "session: FromDishka[RedisPotentialSession]" in body
+    assert "list_fetcher: FromDishka[ListPageFetcher]" in body
+
+    # The success-path tail (after `mark_not_joined_program`) must use the
+    # list-render helper, not the main-card render.
+    success_anchor = body.index("await service.mark_not_joined_program(")
+    # Locate the end of the success block — the function ends here (tests
+    # truncate at @parent.callback_query). The list-render call must appear
+    # AFTER the service.await statement.
+    success_tail = body[success_anchor:]
+    # Must call fire_and_forget_list_render in the success-tail.
+    assert "fire_and_forget_list_render(" in success_tail
+    # Must call session.get_ui_state to read the saved page/filter.
+    assert "session.get_ui_state(" in success_tail
+    # Must call list_fetcher.fetch_page.
+    assert "list_fetcher.fetch_page(" in success_tail
+
+
 def test_finale_write_error_renders_main_card_with_banner() -> None:
     """/pr-review C3: FinaleWriteError previously logged + returned silently —
     trainee was left staring at the prompt with no feedback. The Message
@@ -132,15 +169,16 @@ def test_finale_write_error_renders_main_card_with_banner() -> None:
     start = src.index("async def on_input_save(")
     end = src.index("@parent.callback_query", start)
     body = src[start:end]
-    # The FinaleWriteError branch must NOT be a silent return — render_main_card
-    # must follow with an error_banner referencing popup_save_failed_retry.
+    # The FinaleWriteError except block must NOT be a silent return — it must
+    # call render_main_card with `popup_save_failed_retry` as the banner.
+    # S14 Task 5.4 anchor change: the success-path now navigates to the list
+    # via `fire_and_forget_list_render` instead of fetching the main card,
+    # so we anchor the FWE block on the literal end of its `return`.
     fwe_start = body.index("except FinaleWriteError")
-    # The next "card_failed = await card_fetcher.fetch_card" must appear
-    # before the next bare `return` inside this except block.
-    fwe_block_end_anchor = body.index(
-        "card = await card_fetcher.fetch_card(", fwe_start
-    )
-    fwe_block = body[fwe_start:fwe_block_end_anchor]
+    # The except block ends at the `return` that exits it (before the
+    # success-path `# S14 Task 5.4` comment).
+    fwe_return = body.index("return", fwe_start)
+    fwe_block = body[fwe_start : fwe_return + len("return")]
     assert "render_main_card" in fwe_block, (
         "C3: FinaleWriteError branch must render the main card"
     )

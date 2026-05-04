@@ -221,7 +221,14 @@ def test_rejected_card_no_banner_track_b_carries_the_reason() -> None:
     assert "«бесплодие»" in text
 
 
-def test_not_joined_mode_shows_banner() -> None:
+def test_not_joined_mode_renders_no_banner_post_s14_task_5_4() -> None:
+    """S14 Task 5.4 — Mode 5 NOT_JOINED banner deleted.
+
+    Contact disappears from the active list (status='not_joined' filtered),
+    so the body is just the (empty) track-line section. The banner phrase
+    «Не попала» must NOT appear — `not_joined_flow.on_input_save` navigates
+    to the list instead of re-rendering a Mode 5 card.
+    """
     final = FinalState(
         status=FinalStatus.ARCHIVED,
         at=date(2026, 4, 21),
@@ -229,7 +236,7 @@ def test_not_joined_mode_shows_banner() -> None:
         reason_uz="custom",
     )
     text = build_main_card_text(_mk_card(CardMode.NOT_JOINED, final=final))
-    assert "Не попала" in text
+    assert "Не попала" not in text
 
 
 def test_keyboard_normal_has_9_buttons_in_5_rows() -> None:
@@ -354,13 +361,6 @@ def test_keyboard_rejected_uses_standard_layout_with_danger_track_buttons() -> N
     assert danger_styles == ["danger"]
 
 
-def test_keyboard_not_joined_has_edit_return_history_back() -> None:
-    kb = build_main_card_keyboard(
-        _mk_card(CardMode.NOT_JOINED),
-        webapp_url="https://example.test",
-    )
-    texts = [b.text for row in kb.inline_keyboard for b in row]
-    assert any("Изменить" in t for t in texts)
-    assert any("обзвон" in t.lower() for t in texts)
-    assert any("История" in t for t in texts)
-    assert any("К списку" in t for t in texts)
+# S14 Task 5.4: `test_keyboard_not_joined_has_edit_return_history_back`
+# deleted — the Mode 5 4-button keyboard branch is gone; a NOT_JOINED card
+# is unreachable in the UI (contact filters out via `status='not_joined'`).

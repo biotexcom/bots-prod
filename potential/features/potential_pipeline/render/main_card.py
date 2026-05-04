@@ -3,14 +3,12 @@
 from __future__ import annotations
 
 import asyncio
-import html as _html
 from typing import Literal
 
 import structlog
 from aiogram import Bot
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 
-from libs.i18n import _lang_var
 from libs.telegram.edit_message import edit_message
 from potential.features.potential_pipeline.callbacks import (
     CardAction,
@@ -56,44 +54,15 @@ def build_main_card_text(card: PotentialCardData, *, error_banner: str = "") -> 
     return f"{header}\n\n{body}{error_banner}"
 
 
-def _final_reason(final: object) -> str:
-    """Pick the bilingual reason from a FinalState, defaulting to ''."""
-    if final is None:
-        return ""
-    lang = _lang_var.get()
-    if lang == "uz":
-        return getattr(final, "reason_uz", None) or ""
-    return getattr(final, "reason_ru", None) or ""
-
-
-def _final_full(final: object) -> tuple[str, str]:
-    """Pick `(full_ru, full_uz)` from a FinalState; default ('', '')."""
-    if final is None:
-        return "", ""
-    return getattr(final, "full_ru", "") or "", getattr(final, "full_uz", "") or ""
-
-
 def _build_mode_body(card: PotentialCardData) -> str:
     """Phase S13 §3 — track-line + `<blockquote expandable>{full_*}</blockquote>`.
 
-    Replaces the S12 per-track `<blockquote>{line}</blockquote>` wrap with the
-    plain track-line followed by the expandable accordion. Mode banners
-    (REJECTED / NOT_JOINED) gain the same accordion when the source event has
-    `full_*`. S14 Rule 9 dropped the OTHER_ACTIVE banner — Track C is now a
-    parallel track-line emitted alongside A and B.
-    HTML-escape happens at the embedding boundary on every untrusted string.
+    S14 Phase 5 retired ALL four mode-specific banners (OTHER_ACTIVE,
+    REJECTED, IN_PROGRAM, NOT_JOINED); the body now always emits
+    A → B → C track-lines (Rule 16 fixed order), each followed by its
+    expandable accordion when `full_*` is non-empty. Line builders own
+    their `<b>` tags + html-escape; do NOT double-escape.
     """
-    if card.mode == CardMode.NOT_JOINED:
-        at = card.final.at.isoformat() if card.final else ""
-        reason = _html.escape(_final_reason(card.final))
-        full_ru, full_uz = _final_full(card.final)
-        banner = MainCardTemplates.mode_not_joined_banner(at_iso=at, reason=reason)
-        block = format_full_text_block(full_ru=full_ru, full_uz=full_uz)
-        return f"{banner}\n{block}" if block else banner
-    # NORMAL (and post-S14 OTHER_ACTIVE — Rule 9 made Track C a parallel
-    # track-line instead of a banner): A → B → C track-lines, each followed
-    # by its expandable `<blockquote>` accordion when `full_*` is non-empty.
-    # Line builders own their `<b>` tags + html-escape; do NOT double-escape.
     parts: list[str] = []
     line_a = build_track_a_line(card.track_a)
     if line_a:
@@ -234,64 +203,52 @@ def build_main_card_keyboard(
         rows = [r for r in rows if r]
         return InlineKeyboardMarkup(inline_keyboard=rows)
 
-    if card.mode == CardMode.NOT_JOINED:
-        rows = [
-            _row(
-                edit_btn,
-                _btn(
-                    MainCardTemplates.btn_return_to_queue(),
-                    CardAction.RETURN_TO_QUEUE,
-                ),
+    # Standard 9-button layout for ALL card modes (S14 Phase 5 retired the
+    # four mode-specific keyboards: OTHER_ACTIVE / REJECTED / IN_PROGRAM /
+    # NOT_JOINED). S14 Rule 1: doctor-rejected cards style the four
+    # track-action buttons `danger`; manager finalises via the standard
+    # `[↩️ В обзвон]` / `[🗑 В архив]` flow (S17).
+    danger = _is_doctor_rejected(card)
+    rows = [
+        _row(
+            _track_btn(
+                MainCardTemplates.btn_period(),
+                CardAction.PERIOD,
+                danger=danger,
             ),
-            _row(_history_btn(card)),
-            _row(_btn(MainCardTemplates.btn_back_to_list(), CardAction.BACK_TO_LIST)),
-        ]
-    else:
-        # NORMAL / OTHER_ACTIVE / REJECTED — standard 8-button layout +
-        # BACK_TO_LIST row. S14 Rule 1: doctor-rejected cards style the four
-        # track-action buttons `danger` (manager finalises via the standard
-        # archive / return-to-queue flow per S17).
-        danger = _is_doctor_rejected(card)
-        rows = [
-            _row(
-                _track_btn(
-                    MainCardTemplates.btn_period(),
-                    CardAction.PERIOD,
-                    danger=danger,
-                ),
-                _track_btn(
-                    MainCardTemplates.btn_analyses(),
-                    CardAction.ANALYSES,
-                    danger=danger,
-                ),
+            _track_btn(
+                MainCardTemplates.btn_analyses(),
+                CardAction.ANALYSES,
+                danger=danger,
             ),
-            _row(
-                _track_btn(
-                    MainCardTemplates.btn_other(),
-                    CardAction.OTHER,
-                    danger=danger,
-                ),
-                _track_btn(
-                    MainCardTemplates.btn_final(),
-                    CardAction.FINAL,
-                    danger=danger,
-                ),
+        ),
+        _row(
+            _track_btn(
+                MainCardTemplates.btn_other(),
+                CardAction.OTHER,
+                danger=danger,
             ),
-            _row(
-                _history_btn(card),
-                edit_btn,
+            _track_btn(
+                MainCardTemplates.btn_final(),
+                CardAction.FINAL,
+                danger=danger,
             ),
-            _row(
-                _btn(
-                    MainCardTemplates.btn_return_to_queue(),
-                    CardAction.RETURN_TO_QUEUE,
-                ),
-                _btn(MainCardTemplates.btn_archive(), CardAction.ARCHIVE),
+        ),
+        _row(
+            _history_btn(card),
+            edit_btn,
+        ),
+        _row(
+            _btn(
+                MainCardTemplates.btn_return_to_queue(),
+                CardAction.RETURN_TO_QUEUE,
             ),
-            _row(
-                _btn(MainCardTemplates.btn_back_to_list(), CardAction.BACK_TO_LIST),
-            ),
-        ]
+            _btn(MainCardTemplates.btn_archive(), CardAction.ARCHIVE),
+        ),
+        _row(
+            _btn(MainCardTemplates.btn_back_to_list(), CardAction.BACK_TO_LIST),
+        ),
+    ]
     # Drop any fully-empty rows (webapp_url unset could leave a solitary empty row).
     rows = [r for r in rows if r]
     return InlineKeyboardMarkup(inline_keyboard=rows)

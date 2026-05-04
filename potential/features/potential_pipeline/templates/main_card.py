@@ -25,14 +25,6 @@ class MainCardTemplates:
         )
 
     # --- Mode banners (Режимы 3/4/5 stub) ---
-    @staticmethod
-    def mode_not_joined_banner(*, at_iso: str, reason: str) -> str:
-        # Phase S12 §4.5 — drop double emoji `🏁` → single `🏁`.
-        return _t(
-            ru=(f'🏁 Не попала в программу\nПричина: "{reason}"\nДата: {at_iso}'),
-            uz=(f'🏁 Dasturga tushmagan\nSababi: "{reason}"\nSana: {at_iso}'),
-        )
-
     # --- Button labels (Phase S12 emoji palette: ⏳→🌙, 💭→🔖, 🏁→🎉) ---
     @staticmethod
     def btn_period() -> str:

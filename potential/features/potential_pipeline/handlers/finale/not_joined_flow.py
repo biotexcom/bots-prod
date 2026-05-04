@@ -27,6 +27,9 @@ from potential.features.potential_pipeline.callbacks import (
     FinalSub,
     FinalSubAction,
 )
+from potential.features.potential_pipeline.render.list_view import (
+    fire_and_forget_list_render,
+)
 from potential.features.potential_pipeline.render.llm_error_banner import (
     format_llm_error_banner,
 )
@@ -42,11 +45,14 @@ from potential.features.potential_pipeline.templates.finale_not_joined import (
 from potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
 )
+from potential.repositories.redis_potential_session import RedisPotentialSession
 from potential.services.protocols import (
     CardFetcher,
+    ListPageFetcher,
     LLMNormalizer,
     NotJoinedMarker,
 )
+from potential.services.track_state.filter_migration import parse_filter_or_default
 
 logger = structlog.get_logger(__name__)
 
@@ -75,6 +81,8 @@ def create_finale_not_joined_router() -> Router:
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
         settings: FromDishka[Settings],
+        session: FromDishka[RedisPotentialSession],
+        list_fetcher: FromDishka[ListPageFetcher],
     ) -> None:
         ctx = await normalize_text_input(msg, state, llm)
         await state.clear()
@@ -136,16 +144,36 @@ def create_finale_not_joined_router() -> Router:
                 error_banner=f"\n\n{MainCardTemplates.popup_save_failed_retry()}",
             )
             return
-        card = await card_fetcher.fetch_card(
-            contact_id=ctx.entity_id,
-            telegram_id=ctx.telegram_id,
+        # S14 Task 5.4 — contact's status flips to 'not_joined' (filtered
+        # out of the active list). Mode 5 banner re-render is gone; navigate
+        # the main message to the saved-page list (same recipe as Task 5.3
+        # for joined_handler / handlers.md §32 BACK_TO_LIST).
+        ui = await session.get_ui_state(ctx.telegram_id)
+        page = ui["page"] or 1
+        filter_key = ui["filter"]
+        active_filter = parse_filter_or_default(filter_key)
+        page_data = await list_fetcher.fetch_page(
+            ctx.telegram_id,
+            filter_=active_filter,
+            page=page,
         )
-        await render_main_card(
+        await session.save_ui_state(
+            ctx.telegram_id,
+            page=page_data.page,
+            filter_key=filter_key,
+            opened_contact_id=None,
+        )
+        fire_and_forget_list_render(
             bot,
             ctx.telegram_id,
-            card,
+            page_data,
             msg_id=ctx.entry_msg_id,
-            webapp_url=settings.call.webapp_url or "",
+        )
+        logger.info(
+            "finale_not_joined_navigated_to_list",
+            telegram_id=ctx.telegram_id,
+            contact_id=ctx.entity_id,
+            page=page_data.page,
         )
 
     @parent.callback_query(FlowStepCb.filter(F.step == FlowStepAction.CANCEL))
