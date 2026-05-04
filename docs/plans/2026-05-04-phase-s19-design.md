@@ -158,26 +158,34 @@ Examples:
 - Потом «в график» (date >= today, ASC по близости)
 - Сортировка по дате того трека, который ОПРЕДЕЛИЛ группу контакта
 
-### 3.7 Within-contact track ordering (DECIDED — Variant C)
+### 3.7 Within-contact track ordering — list (DECIDED REVISED — session 2026-05-04 part 5)
 
-When a contact has 2+ visible tracks, order ↳ lines by **fixed track-order**: A → B → C → D.
+Когда у контакта 2+ visible треков, **главный трек идёт первым** — это тот что определил группу контакта (самый высокий в иерархии §3.5). Остальные после него в порядке A → B → C → D.
 
-Example (Камила в группе Лечение, A+B):
+Example (Камила: A коки + B лечение → группа Лечение):
 ```
 4. Камила Исраилова
-   ↳ 💊 Коки 25 мая            ← Track A first
-   ↳ 🤒 Лечение 30 мая         ← Track B second
-     «эутирокс 60 дней»
+   ↳ 🤒 30 мая                  ← Track B первым (определил группу Лечение)
+   ↳ 💊 25 мая                  ← Track A после
 ```
 
-Example (Юлдуз в группе ДИФ, A+D):
+Example (Юлдуз: A коки + D ДИФ → группа ДИФ):
 ```
 9. Юлдуз Ахмедова
-   ↳ 💊 Коки 25 мая            ← Track A first
-   ↳ 💉 ДИФ 28 мая             ← Track D last (after A/B/C)
+   ↳ 💉 28 мая                  ← Track D первым (определил группу ДИФ)
+   ↳ 💊 25 мая                  ← Track A после
 ```
 
-**Why fixed order, not by date or priority:** predictable layout, manager learns visual scan path once. Coke always above Лечение, Лечение always above Другое, etc.
+Example (Айгуль: A коки + B анализы → группа Анализы):
+```
+3. Айгуль Махмудова
+   ↳ 🥼 1-й врач 18 мая          ← Track B первым (определил группу Анализы)
+   ↳ 💊 25 мая                  ← Track A после
+```
+
+**Why priority-first (not fixed A→B→C→D):** manager сканирует список → ↳ строка #1 объясняет почему контакт в этой группе. Action который «положил её сюда» — на виду.
+
+**Asymmetry vs card** (S14 Rule 16): на карточке порядок треков фиксированный A → B → C → D (предсказуемо для detail-view). В списке — priority-first (главный сверху для триажа).
 
 **No group headers** in list — categories visible by icon alone (S11 §1.7 unchanged).
 
