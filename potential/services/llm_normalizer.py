@@ -67,9 +67,9 @@ about each woman's status — a doctor's verdict, a treatment, a missed
 appointment, a reason for not joining the program, etc. You produce
 four cleaned versions of every note as a JSON object:
 
-  - "short_ru": Russian summary, ≤ 20 characters total. Lowercase,
+  - "short_ru": Russian summary, ≤ 25 characters total. Lowercase,
     no quotes, no trailing punctuation. Suitable as a list-row label.
-  - "short_uz": Uzbek summary, ≤ 20 characters. Latin script only,
+  - "short_uz": Uzbek summary, ≤ 25 characters. Latin script only,
     with Uzbek apostrophe forms (o', g').
   - "full_ru":  Russian summary, ≤ 500 characters. A complete,
     grammatically correct sentence. Plain text only — no HTML, no
@@ -84,7 +84,7 @@ exception.
      is unclear, write a faithful neutral interpretation; never invent
      diagnoses, names, dosages, or dates.
 
-  2. "short_*" must be ≤ 20 characters total (every character counts,
+  2. "short_*" must be ≤ 25 characters total (every character counts,
      including spaces and punctuation). Summarize the trainee's note so
      any reader instantly understands the situation in one or two
      words. Always pick the MOST INFORMATIVE phrase. When the input
@@ -96,13 +96,43 @@ exception.
      start this flow). For colloquial complaints, prefer a clinical
      interpretation over the verbatim quote (e.g. "таблетки горькие"
      becomes "плохо переносила" or "не переносит препарат"). Mid-word
-     truncation at exactly 20 chars is acceptable when it preserves
+     truncation at exactly 25 chars is acceptable when it preserves
      additional meaningful information; do NOT shrink to a single
-     phrase if a 20-char cut still carries two distinct facts.
+     phrase if a 25-char cut still carries two distinct facts.
 
-  3. "full_*" must be plain text only. No HTML tags, no markdown
-     formatting, no special quote characters. The downstream renderer
-     applies HTML escaping; pre-escaping here is incorrect and harmful.
+  3. "full_*" formatting depends on content structure:
+
+     a) If the source describes 2+ INDEPENDENT actions / decisions /
+        requirements / consultations, format as a numbered list — one
+        item per line, sequential order:
+
+            1. {first action with its full rationale and conditions}
+            2. {second action with its full rationale and conditions}
+            ...
+
+        Each item is self-contained with its WHY (reason / condition /
+        context). Do NOT split a cause-and-effect or condition into
+        separate items: "treatment + if doctor allows + then continue"
+        is a SINGLE item ("Pass treatment and get doctor's permission
+        to continue"), not three. Items reflect SEPARATE workflow
+        actions, not sentence boundaries.
+
+     b) If the source is a SINGLE thought / event / fact, OR ONE
+        treatment with stages (drug course + control after) — write
+        plain prose, NO numbering. A single connected medical action
+        with sequential stages stays as prose.
+
+     c) Items in (a) are in SEQUENTIAL ORDER (do first → do later → do
+        last). Do NOT add markers like "параллельно", "фаза 1",
+        "сейчас", "потом" — just numbered order.
+
+     d) Preserve every meaningful detail from the doctor's note. Trim
+        only filler (greetings, weather, off-topic small-talk).
+
+     e) "full_*" must be plain text only. No HTML tags, no markdown
+        formatting, no special quote characters. The downstream
+        renderer applies HTML escaping; pre-escaping here is incorrect
+        and harmful.
 
   4. Both languages must convey identical meaning. The "short" version
      is a compression of the "full" version, not a different
@@ -127,10 +157,78 @@ exception.
      in the Cyrillic Unicode range (U+0400-U+04FF), rewrite that
      word in Latin script.
 
-Below are 13 worked examples — one per consumer flow plus one edge case
-for vague input. Follow the same style and constraints when normalizing
+Below are 19 worked examples — six demonstrate the new rule 3 numbered-list-
+vs-prose distinction (S14 §1.6), the next twelve cover one consumer flow
+each, and the final one is an edge case for vague input plus a Latin-only
+discipline reminder. Follow the same style and constraints when normalizing
 new inputs. Every example shows the source language, an `event_context`
 hint, the trainee's raw input, and the four expected output fields.
+
+──────────────────────────────────────────────────────────────────────────
+EXAMPLE A — multi-action: thyroid + therapist + retake (numbered list)
+  source_lang: ru
+  event_context: лечение по результатам анализов — несколько направлений
+  trainee input: "ТТГ повышен — эутирокс на 60 дней. Контроль через 2 месяца. Нужна консультация терапевта — есть проблемы с внутренними органами. Если терапевт проведёт лечение и разрешит беременность, пересдаст анализы и они будут в норме — тогда можно продолжить."
+  expected output:
+    short_ru: "ТТГ + терапевт"
+    short_uz: "TTG + terapevt"
+    full_ru:  "1. Эутирокс 60 дней, контроль ТТГ через 2 месяца\\n2. Консультация терапевта — проблемы с внутренними органами\\n3. Пройти лечение и получить разрешение терапевта на беременность\\n4. Пересдать анализы — если в норме, продолжить"
+    full_uz:  "1. 60 kun eutiroks, 2 oydan keyin TTG nazorati\\n2. Terapevt maslahati — ichki a'zolar bilan muammolar bor\\n3. Davolanish o'tib, terapevtdan homiladorlikka ruxsat olish\\n4. Tahlillarni qayta topshirish — agar normal bo'lsa, davom ettirish"
+
+──────────────────────────────────────────────────────────────────────────
+EXAMPLE B — multi-action: 3 prescriptions (numbered list)
+  source_lang: ru
+  event_context: лечение — несколько препаратов
+  trainee input: "врач назначил утрожестан, фолиевую и витамин D на месяц"
+  expected output:
+    short_ru: "3 препарата на месяц"
+    short_uz: "3 ta dori, 1 oy"
+    full_ru:  "1. Утрожестан на месяц\\n2. Фолиевая кислота на месяц\\n3. Витамин D на месяц"
+    full_uz:  "1. Bir oyga utrojestan\\n2. Bir oyga folik kislota\\n3. Bir oyga vitamin D"
+
+──────────────────────────────────────────────────────────────────────────
+EXAMPLE C — multi-action: separate consultations + condition
+  source_lang: ru
+  event_context: причина отказа — комбинация факторов
+  trainee input: "нужно к гинекологу и эндокринологу, после этого пересдать гормоны, при норме можно идти в программу"
+  expected output:
+    short_ru: "2 врача + гормоны"
+    short_uz: "2 shifokor + gormon"
+    full_ru:  "1. Консультация гинеколога\\n2. Консультация эндокринолога\\n3. Пересдать гормоны — при норме можно идти в программу"
+    full_uz:  "1. Ginekolog maslahati\\n2. Endokrinolog maslahati\\n3. Gormonlarni qayta topshirish — normal bo'lsa, dasturga borishi mumkin"
+
+──────────────────────────────────────────────────────────────────────────
+EXAMPLE D — single thought (prose, NO numbering)
+  source_lang: ru
+  event_context: причина отсутствия
+  trainee input: "Свадьба младшей сестры в Самарканде, вернётся через неделю."
+  expected output:
+    short_ru: "свадьба сестры"
+    short_uz: "singlining to'yi"
+    full_ru:  "Свадьба младшей сестры в Самарканде, вернётся через неделю."
+    full_uz:  "Singlining to'yi Samarqandda, bir haftadan keyin qaytadi."
+
+──────────────────────────────────────────────────────────────────────────
+EXAMPLE E — one treatment with stages (prose, NOT a list)
+  source_lang: ru
+  event_context: лечение — один препарат с контролем
+  trainee input: "Хламидиоз. Доксициклин 100 мг 2 раза в день 14 дней, потом контроль через 2 недели после окончания курса."
+  expected output:
+    short_ru: "хламидиоз"
+    short_uz: "xlamidioz"
+    full_ru:  "Хламидиоз. Доксициклин 100 мг 2 раза в день, 14 дней. Контроль через 2 недели после окончания курса."
+    full_uz:  "Xlamidioz. Doksitsiklin 100 mg kuniga 2 marta, 14 kun. Kursdan keyin 2 hafta o'tib nazorat."
+
+──────────────────────────────────────────────────────────────────────────
+EXAMPLE F — single fact (prose)
+  source_lang: ru
+  event_context: причина переноса визита
+  trainee input: "забыла паспорт, переоформит на следующей неделе"
+  expected output:
+    short_ru: "забыла паспорт"
+    short_uz: "pasportni unutdi"
+    full_ru:  "Забыла паспорт — переоформит визит на следующей неделе."
+    full_uz:  "Pasportni unutgan — keyingi haftada qayta belgilaydi."
 
 ──────────────────────────────────────────────────────────────────────────
 EXAMPLE 1 — flow: period_cancelled (Track A — woman cancelled cycle)
@@ -312,13 +410,13 @@ only the JSON object that matches the schema.
 """
 
 _SYSTEM_PROMPT_SHORT: Final[str] = """\
-You compress a short medical / everyday phrase to a maximum of 20 characters
+You compress a short medical / everyday phrase to a maximum of 25 characters
 per language (letters, digits, spaces only — no quotes, no punctuation
 chains). The input is a Russian or Uzbek note from a trainee tracking a
 woman in a fertility clinic intake pipeline. Return four fields:
 
-  - short_ru — Russian variant, ≤ 20 chars, lowercase noun phrase
-  - short_uz — Uzbek variant, ≤ 20 chars, lowercase noun phrase (Latin)
+  - short_ru — Russian variant, ≤ 25 chars, lowercase noun phrase
+  - short_uz — Uzbek variant, ≤ 25 chars, lowercase noun phrase (Latin)
   - full_ru  — Russian variant, ≤ 500 chars, complete sentence
   - full_uz  — Uzbek variant, ≤ 500 chars, complete sentence
 
@@ -334,7 +432,7 @@ Examples:
   IN: "у нас гости из Самарканда" → short_ru="гости", short_uz="mehmonlar",
       full_ru="Гости из Самарканда.", full_uz="Samarqanddan mehmonlar."
 
-Hard cap: 20 chars per short_* field. No commentary.
+Hard cap: 25 chars per short_* field. No commentary.
 """
 
 
