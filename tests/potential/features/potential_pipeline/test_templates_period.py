@@ -26,21 +26,20 @@ def uz_lang() -> Iterator[None]:
         _lang_var.reset(token)
 
 
-def test_main_line_empty_uz(uz_lang: None) -> None:
+def test_main_line_waiting_active_uz(uz_lang: None) -> None:
+    """S14 §7.6 Y-format — `🌙 <b>Oylik</b> {DD oy}` for active period."""
     _ = uz_lang
-    assert "tayinlanmagan" in PeriodMainLineTemplates.empty()
-
-
-def test_main_line_waiting_uz(uz_lang: None) -> None:
-    _ = uz_lang
-    text = PeriodMainLineTemplates.waiting_in_time(expected_iso="25.04.2026")
-    assert "Oylik kutilmoqda" in text
+    text = PeriodMainLineTemplates.waiting_active(day_month="25 aprel")
+    assert "🌙 <b>Oylik</b>" in text
+    assert "25 aprel" in text
 
 
 def test_main_line_coke_active_uz(uz_lang: None) -> None:
+    """S14 §7.6 Y-format — `💊 <b>Koki</b> {DD oy}`."""
     _ = uz_lang
-    text = PeriodMainLineTemplates.coke_active(day=7)
-    assert "Kokini ichmoqda" in text
+    text = PeriodMainLineTemplates.coke_active(day_month="25 may")
+    assert "💊 <b>Koki</b>" in text
+    assert "25 may" in text
 
 
 def test_waiting_picker_title_uz(uz_lang: None) -> None:
@@ -67,8 +66,11 @@ def test_coke_stop_prompt_uz(uz_lang: None) -> None:
 
 
 def test_ru_default() -> None:
-    # Default lang is "ru" -- confirm no accidental UZ leak.
-    assert "не назначено" in PeriodMainLineTemplates.empty()
+    # Default lang is "ru" -- confirm no accidental UZ leak in the new Y-format
+    # waiting-active template.
+    text = PeriodMainLineTemplates.waiting_active(day_month="25 апреля")
+    assert "🌙 <b>Месячные</b>" in text
+    assert "Oylik" not in text
 
 
 def test_waiting_hints_tables_have_five_rules() -> None:

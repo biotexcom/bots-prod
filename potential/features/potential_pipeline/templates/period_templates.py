@@ -1,4 +1,18 @@
-"""Bilingual templates + HintTables for Track A (period + coke)."""
+"""Bilingual templates for Track A (period + coke).
+
+Phase S14 §7.6 + Rule 1 + Rule 2 — main-card track-line uses the Y-format:
+
+    {icon} <b>{action}</b> {date}
+    «{short}»                       ← only when the closed event has LLM short_*
+    <blockquote expandable>{full_*}</blockquote>  ← appended by main_card
+
+`action` is the track *name* (Месячные / Коки), never a verb. The icon
+encodes status: `🌙` / `💊` for active states, `✅` / `❌` for closed.
+The blockquote is appended by the main-card body builder, not here.
+
+Trainee-supplied data (`short_*`) is HTML-escaped at the boundary in the
+line builder — these template methods receive already-escaped values.
+"""
 
 from __future__ import annotations
 
@@ -10,80 +24,49 @@ from potential.common.hints import HintRule, HintTable
 
 @dataclass(frozen=True, slots=True)
 class PeriodMainLineTemplates:
-    """Formatted string per Track A main-card state (main-card.md table)."""
+    """Y-format track-line string per Track A main-card state (S14 §7.6)."""
 
     @staticmethod
-    def empty() -> str:
-        return _t(ru="⏳ Цикл/Коки — не назначено", uz="⏳ Sikl/Koki — tayinlanmagan")
-
-    @staticmethod
-    def waiting_in_time(*, expected_iso: str) -> str:
+    def waiting_active(*, day_month: str) -> str:
+        """Active period waiting (in-time OR overdue — same icon/format)."""
         return _t(
-            ru=f"⏳ Ждём месячные до {expected_iso}",
-            uz=f"⏳ Oylik kutilmoqda {expected_iso} gacha",
+            ru=f"🌙 <b>Месячные</b> {day_month}",
+            uz=f"🌙 <b>Oylik</b> {day_month}",
         )
 
     @staticmethod
-    def waiting_overdue(*, overdue_days_word: str, expected_iso: str) -> str:
+    def coke_active(*, day_month: str) -> str:
+        """Active coke cycle — date is the cycle's expected end day."""
         return _t(
-            ru=f"⏳ Задержка {overdue_days_word} (ждали к {expected_iso})",
-            uz=f"⏳ Kechikish {overdue_days_word} ({expected_iso} kutilgan)",
+            ru=f"💊 <b>Коки</b> {day_month}",
+            uz=f"💊 <b>Koki</b> {day_month}",
         )
 
     @staticmethod
-    def coke_active(*, day: int) -> str:
+    def coke_closed_success(*, day_month: str) -> str:
+        """Coke cycle finished successfully — date = closed_at."""
         return _t(
-            ru=f"💊 Пьёт коки, день {day} из 21",
-            uz=f"💊 Kokini ichmoqda, {day}/21 kun",
+            ru=f"✅ <b>Коки</b> {day_month}",
+            uz=f"✅ <b>Koki</b> {day_month}",
         )
 
     @staticmethod
-    def coke_overdue(*, expected_end_iso: str) -> str:
+    def coke_closed_negative(*, day_month: str, short: str) -> str:
+        """Coke cycle stopped early — `❌` + short on next line.
+
+        `short` is already HTML-escaped by the line builder.
+        """
         return _t(
-            ru=f"💊 Курс окончен {expected_end_iso} — подтверди",
-            uz=f"💊 Kurs {expected_end_iso} da tugagan — tasdiqlang",
+            ru=f"❌ <b>Коки</b> {day_month}\n«{short}»",
+            uz=f"❌ <b>Koki</b> {day_month}\n«{short}»",
         )
 
     @staticmethod
-    def closed_success(
-        *,
-        start_iso: str,
-        end_iso: str,
-        days_word: str,
-    ) -> str:
+    def period_closed_negative(*, day_month: str, short: str) -> str:
+        """Period waiting cancelled — same shape as coke_closed_negative."""
         return _t(
-            ru=f"💊 Пила коки {start_iso}–{end_iso} ({days_word})",
-            uz=f"💊 Kokini ichgan {start_iso}–{end_iso} ({days_word})",
-        )
-
-    @staticmethod
-    def closed_stopped(
-        *,
-        days_word: str,
-        end_day_month: str,
-        short: str,
-    ) -> str:
-        """S13 §3.1: `💊❌ Коки · «{short}»` / `перестала на N-й день, DD месяц`."""
-        return _t(
-            ru=(
-                f"💊❌ Коки · «{short}»\nперестала на {days_word} день, {end_day_month}"
-            ),
-            uz=(f"💊❌ Koki · «{short}»\n{days_word}-kuni to'xtatgan, {end_day_month}"),
-        )
-
-    @staticmethod
-    def closed_period_cancelled(
-        *,
-        cancelled_day_month: str,
-        short: str,
-    ) -> str:
-        """S13 §3.1: `⏳❌ Ждали месячные · «{short}»` / `отменили DD месяц`."""
-        return _t(
-            ru=(f"⏳❌ Ждали месячные · «{short}»\nотменили {cancelled_day_month}"),
-            uz=(
-                f"⏳❌ Oylik kutilgan edi · «{short}»\n"
-                f"bekor qilindi {cancelled_day_month}"
-            ),
+            ru=f"❌ <b>Месячные</b> {day_month}\n«{short}»",
+            uz=f"❌ <b>Oylik</b> {day_month}\n«{short}»",
         )
 
 

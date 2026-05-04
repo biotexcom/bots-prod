@@ -115,9 +115,12 @@ def _build_mode_body(card: PotentialCardData) -> str:
         )
         return f"{banner}\n{block}" if block else banner
     # NORMAL: track-line followed by expandable block when full_* present.
+    # S14 §7.6 — Track A line builder produces HTML-safe output (its own
+    # `<b>` tags + escaped trainee data); do NOT double-escape here.
     parts: list[str] = []
-    line_a = _html.escape(build_track_a_line(card.track_a))
-    parts.append(line_a)
+    line_a = build_track_a_line(card.track_a)
+    if line_a:
+        parts.append(line_a)
     block_a = format_full_text_block(
         full_ru=card.track_a.full_ru,
         full_uz=card.track_a.full_uz,

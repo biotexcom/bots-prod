@@ -42,6 +42,7 @@ def _card(
 
 
 def test_mode_normal_renders_both_tracks_a_and_b() -> None:
+    """S14 §7.6 — Track A in Y-format, Track B legacy until Phase 3.3."""
     card = _card(
         mode=CardMode.NORMAL,
         track_a=PeriodTrackState(
@@ -57,10 +58,10 @@ def test_mode_normal_renders_both_tracks_a_and_b() -> None:
         ),
     )
     text = build_main_card_text(card)
-    # Track A line first, Track B line second (main-card.md "Нижний блок").
-    assert "Ждём месячные до 25.04.2026" in text
+    # Track A Y-format line first, Track B legacy line second.
+    assert "🌙 <b>Месячные</b>" in text
     assert "Придёт на анализы 22.04.2026" in text
-    a_idx = text.index("Ждём месячные")
+    a_idx = text.index("🌙 <b>Месячные</b>")
     b_idx = text.index("Придёт на анализы")
     assert a_idx < b_idx
 
@@ -76,11 +77,13 @@ def test_mode_normal_track_a_active_track_b_empty() -> None:
         track_b=AnalysisTrackState(),
     )
     text = build_main_card_text(card)
-    assert "Ждём месячные" in text
+    assert "🌙 <b>Месячные</b>" in text
+    # Track B placeholder kept until Phase 3.3.
     assert "Анализы — не назначено" in text
 
 
 def test_mode_normal_track_a_empty_track_b_active() -> None:
+    """S14 §7.5 — empty Track A renders nothing (no placeholder line)."""
     card = _card(
         mode=CardMode.NORMAL,
         track_a=PeriodTrackState(),
@@ -92,5 +95,5 @@ def test_mode_normal_track_a_empty_track_b_active() -> None:
         ),
     )
     text = build_main_card_text(card)
-    assert "Цикл/Коки — не назначено" in text
+    assert "Цикл/Коки — не назначено" not in text
     assert "Придёт на анализы 22.04.2026" in text

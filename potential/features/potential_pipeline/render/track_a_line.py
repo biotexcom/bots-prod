@@ -1,19 +1,36 @@
-"""Pure formatter for the main-card Track A row.
+"""Phase S14 §7.6 + Rule 1 + Rule 2 — Track A track-line for main card.
 
-Reused by:
-- `render/main_card.py::_build_mode_body` (Режим 1 main card)
-- `render/formatting.py::format_candidate_state_lines` (list rows)
-- `tests/potential/features/potential_pipeline/render/test_track_a_line.py`
+Y-format dispatcher:
 
-Returns a single-line (or two-line for closed-with-reason) bilingual string.
-Reads `_lang_var` ContextVar; never mutates anything.
+    EMPTY                              → ""               (rendered nothing)
+    WAITING_PERIOD active or overdue   → 🌙 <b>Месячные</b> {DD месяц}
+    COKE_ACTIVE                        → 💊 <b>Коки</b> {DD месяц}
+    CLOSED_SUCCESS coke (finished)     → ✅ <b>Коки</b> {DD месяц}
+    CLOSED_NEGATIVE coke (stopped)     → ❌ <b>Коки</b> {DD месяц}
+                                          «{short}»
+    CLOSED_NEGATIVE period (cancelled) → ❌ <b>Месячные</b> {DD месяц}
+                                          «{short}»
+
+`{date}` is the bare `DD месяц` form via `format_day_month` (no relative
+phrasing — that's list-view only). The optional `«short»` line carries
+the LLM-emitted `short_*` from the closing event, HTML-escaped here.
+The expandable `<blockquote>{full_*}</blockquote>` is appended by the
+main-card body builder via `format_full_text_block` — NOT this module.
+
+Date for coke active/closed:
+* COKE_ACTIVE  → cycle's calendar end day (start + 20).
+* CLOSED_SUCCESS → `closed_at`.
+* CLOSED_NEGATIVE coke → `closed_at`.
+* WAITING_PERIOD → `expected` (whether or not overdue — same icon).
+* CLOSED_NEGATIVE period → `closed_at`.
 """
 
 from __future__ import annotations
 
+import html as _html
 from datetime import date, timedelta
 
-from libs.i18n import _lang_var, _plural_ru, _plural_uz
+from libs.i18n import _lang_var
 from potential.features.potential_pipeline.render.weekday import format_day_month
 from potential.features.potential_pipeline.templates.period_templates import (
     PeriodMainLineTemplates,
@@ -21,78 +38,50 @@ from potential.features.potential_pipeline.templates.period_templates import (
 from potential.models.enums import ReasonCode, TrackStateKind
 from potential.models.track_state import PeriodTrackState
 
-_DD_MM_YYYY = "%d.%m.%Y"
 
-
-def _fmt_date(d: date) -> str:
-    return d.strftime(_DD_MM_YYYY)
-
-
-def _days_word(n: int) -> str:
-    if _lang_var.get() == "uz":
-        return _plural_uz(n, "kun", "kun")
-    return _plural_ru(n, "день", "дня", "дней")
+def _short(state: PeriodTrackState) -> str:
+    """Pick localized short and HTML-escape — line builder's responsibility."""
+    raw = (
+        state.closed_reason_uz
+        if _lang_var.get() == "uz"
+        else state.closed_reason_ru
+    )
+    return _html.escape(raw or "")
 
 
 def build_track_a_line(state: PeriodTrackState) -> str:
-    """Return the single-line (or 2-line) Track A status for the main card."""
+    """Y-format Track A track-line — see module docstring for the catalog."""
     if state.kind == TrackStateKind.EMPTY:
-        return PeriodMainLineTemplates.empty()
+        return ""
 
-    if state.kind == TrackStateKind.WAITING_PERIOD:
-        assert state.expected is not None
-        if state.overdue_days <= 0:
-            return PeriodMainLineTemplates.waiting_in_time(
-                expected_iso=_fmt_date(state.expected),
-            )
-        return PeriodMainLineTemplates.waiting_overdue(
-            overdue_days_word=f"{state.overdue_days} {_days_word(state.overdue_days)}",
-            expected_iso=_fmt_date(state.expected),
+    if state.kind == TrackStateKind.WAITING_PERIOD and state.expected is not None:
+        return PeriodMainLineTemplates.waiting_active(
+            day_month=format_day_month(state.expected),
         )
 
-    if state.kind == TrackStateKind.COKE_ACTIVE:
-        assert state.coke_start is not None
-        if 1 <= state.coke_day <= 21:
-            return PeriodMainLineTemplates.coke_active(day=state.coke_day)
-        # 22+ overdue: end day = start + 20 (= calendar day 21).
-        end_iso = _fmt_date(state.coke_start + timedelta(days=20))
-        return PeriodMainLineTemplates.coke_overdue(expected_end_iso=end_iso)
+    if state.kind == TrackStateKind.COKE_ACTIVE and state.coke_start is not None:
+        end_day: date = state.coke_start + timedelta(days=20)
+        return PeriodMainLineTemplates.coke_active(day_month=format_day_month(end_day))
 
-    if state.kind == TrackStateKind.CLOSED_SUCCESS:
-        assert state.coke_start is not None
-        assert state.closed_at is not None
-        return PeriodMainLineTemplates.closed_success(
-            start_iso=_fmt_date(state.coke_start),
-            end_iso=_fmt_date(state.closed_at),
-            days_word=f"{state.coke_total_days} {_days_word(state.coke_total_days)}",
+    if (
+        state.kind == TrackStateKind.CLOSED_SUCCESS
+        and state.closed_at is not None
+    ):
+        return PeriodMainLineTemplates.coke_closed_success(
+            day_month=format_day_month(state.closed_at),
         )
 
-    if state.kind == TrackStateKind.CLOSED_NEGATIVE:
-        # S13 §3.1: `closed_reason_*` IS the LLM-emitted `short_*` summary —
-        # consumed directly as the «»-quoted token in the line.
-        short = (
-            state.closed_reason_uz
-            if _lang_var.get() == "uz"
-            else state.closed_reason_ru
-        )
+    if state.kind == TrackStateKind.CLOSED_NEGATIVE and state.closed_at is not None:
         if state.closed_reason_code == ReasonCode.STOPPED_COKE.value:
-            assert state.coke_start is not None
-            assert state.closed_at is not None
-            days = state.coke_total_days
-            return PeriodMainLineTemplates.closed_stopped(
-                days_word=str(days),
-                end_day_month=format_day_month(state.closed_at),
-                short=short,
+            return PeriodMainLineTemplates.coke_closed_negative(
+                day_month=format_day_month(state.closed_at),
+                short=_short(state),
             )
         if state.closed_reason_code == ReasonCode.PERIOD_CANCELLED.value:
-            assert state.expected is not None
-            assert state.closed_at is not None
-            return PeriodMainLineTemplates.closed_period_cancelled(
-                cancelled_day_month=format_day_month(state.closed_at),
-                short=short,
+            return PeriodMainLineTemplates.period_closed_negative(
+                day_month=format_day_month(state.closed_at),
+                short=_short(state),
             )
 
-    # Unknown -- fall back to empty placeholder. Should be unreachable per
-    # compute_track_a's exhaustive kind set; defensive default keeps the UI
-    # rendering instead of crashing the message.
-    return PeriodMainLineTemplates.empty()
+    # Defensive default: render nothing instead of crashing.
+    return ""

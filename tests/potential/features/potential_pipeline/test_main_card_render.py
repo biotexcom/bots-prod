@@ -51,9 +51,15 @@ def _mk_card(
     )
 
 
-def test_normal_mode_shows_track_empty_lines() -> None:
+def test_normal_mode_empty_track_a_renders_no_track_a_line() -> None:
+    """S14 §7.5 — empty Track A renders nothing (no placeholder line).
+
+    Track B retains its empty placeholder until Phase 3.3 rewrites Track B
+    to the same Y-format and drops the empty-state placeholder.
+    """
     text = build_main_card_text(_mk_card(CardMode.NORMAL))
-    assert "Цикл/Коки — не назначено" in text
+    assert "Цикл/Коки — не назначено" not in text
+    # Track B placeholder still present until Phase 3.3.
     assert "Анализы — не назначено" in text
 
 
