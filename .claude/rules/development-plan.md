@@ -111,12 +111,18 @@ Completed phases (S1a–S13): see `CLAUDE.md` per-phase done bullets, `PROGRESS.
 8. **Без `·` separator** между именем и `🆕` — просто пробел: `1. Дилнора Ахмедова 🆕`
 9. **Удалены группы REJECTED + NOT_JOINED + фильтр `🔴 Отказы`** — Mode 3+5 deleted в S14, контакты теперь либо в обычном списке (rejected), либо выпадают (not_joined → status='not_joined' filtered)
 
+**Decided session 2026-05-04 part 2 (group hierarchy — §3.5/§3.6/§3.7):**
+
+10. **Глобальная иерархия групп (top → bottom):** `FINAL > DIF > NEW > WAITING_DONOR_VERDICT > ANALYSES > TREATMENT > WAITING_PERIOD > COKE > OTHER > IDLE`. Принцип — «cost of missing today»: 🎉 Финал страшнее пропустить (провалена операция), 💤 Простаивают можно review раз в неделю.
+11. **Group assignment для двухтрековых:** контакт попадает в **самую высокую группу** среди своих visible треков. Камила (Коки A + Лечение B) → группа Лечение (B #6 выше A #8). Внутри группы сортировка по дате того трека что определил группу.
+12. **Within-contact ↳ ordering:** фиксированный порядок A → B → C → D (не по дате, не по приоритету). Предсказуемо для глаза.
+13. **Заголовков групп НЕТ** (S11 §1.7 правило сохраняется) — категория узнаётся по иконке.
+
 **Open items (TBD next session):**
 - `💤` Простаивающие формат — A `💤 🌙 30 дней назад` / B `💤 🌙 12 апреля` / C two-line `↳ 💤 🌙 12 апреля`
 - Filter presets — drop `🔴 Отказы`, оставить 4 пресета или добавить `💉 Финальные`
-- Точные list-line labels для S15 + S17 новых states
-- `PriorityGroup` иерархия: предложение `NEW < WAITING_PERIOD < ANALYSES < TREATMENT < WAITING_DONOR_VERDICT < DIF < FINALE < COKE < OTHER < IDLE`
-- `list_visible_tracks(card)` priority function — формализовать §3 правила
+- Точные list-line labels для S15 + S17 новых states (уточнить donor verdict, ДИФ rescheduled, Финал rescheduled тексты)
+- `list_visible_tracks(card)` priority function — формализовать §3 exclusivity правила (C поглощает всё; D + A коки параллель)
 
 **Sequencing:** S19 LAST в кластере card/list overhaul. Зависит от S14 (icon table, формат) + S15 (`WAITING_DONOR_VERDICT`) + S17 (Track D states). Recommended order: **S16 → S14 → S15 → S17 → S18 → S19**.
 

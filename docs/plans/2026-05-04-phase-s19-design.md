@@ -126,6 +126,61 @@ The card always shows ALL parallel active tracks (S14 §7.7 Rule 9). The **list*
 
 D becomes available only after Track B closes positive (`analysis_result(verdict=ok)`). So `D + B(active)` is impossible by state machine.
 
+### 3.5 Global group hierarchy (DECIDED — session 2026-05-04)
+
+Iconic order from top of list to bottom — by "miss-cost" (что страшнее пропустить сегодня):
+
+| # | Group | Icon | Why this position |
+|---|-------|------|-------------------|
+| 1 | Финал | 🎉 | Пропуск вылета = провалена операция, full restart |
+| 2 | ДИФ | 💉 | Пропуск укола = весь цикл коков впустую |
+| 3 | Новые | 🆕 | Вход в воронку — нужен первый звонок |
+| 4 | 2-й врач | 🧪 | Donor verdict awaited (S15) |
+| 5 | Анализы | 🧪 | Appointment slot — пропуск = перезапись |
+| 6 | Лечение | 🤒 | Long-running, день погоды не делает |
+| 7 | Месячные | 🌙 | Пассивное ожидание |
+| 8 | Коки | 💊 | Пассивный счёт по дням |
+| 9 | Другое | 🔖 | Manager явно отложила |
+| 10 | Простаивают | 💤 | Review-режим, раз в неделю |
+
+### 3.6 Group assignment for multi-track contacts (DECIDED)
+
+**Главная группа контакта = самая высокая в иерархии (§3.5) среди его visible-в-списке активных треков.**
+
+Examples:
+- Камила: Коки 25 мая + Лечение 30 мая → группа **Лечение** (Лечение #6 выше Коки #8). Сортировка внутри группы по дате лечения.
+- Айгуль: Анализы 18 мая + Коки 22 мая → группа **Анализы** (#5 выше #8).
+- Юлдуз: ДИФ 28 мая + Коки 25 мая → группа **ДИФ** (#2 выше #8).
+- Зарема: только Лечение 28 мая → группа **Лечение** (одиночный B).
+
+**Внутри группы** (after assignment):
+- Просрочки сверху (date < today, давность DESC)
+- Потом «в график» (date >= today, ASC по близости)
+- Сортировка по дате того трека, который ОПРЕДЕЛИЛ группу контакта
+
+### 3.7 Within-contact track ordering (DECIDED — Variant C)
+
+When a contact has 2+ visible tracks, order ↳ lines by **fixed track-order**: A → B → C → D.
+
+Example (Камила в группе Лечение, A+B):
+```
+4. Камила Исраилова
+   ↳ 💊 Коки 25 мая            ← Track A first
+   ↳ 🤒 Лечение 30 мая         ← Track B second
+     «эутирокс 60 дней»
+```
+
+Example (Юлдуз в группе ДИФ, A+D):
+```
+9. Юлдуз Ахмедова
+   ↳ 💊 Коки 25 мая            ← Track A first
+   ↳ 💉 ДИФ 28 мая             ← Track D last (after A/B/C)
+```
+
+**Why fixed order, not by date or priority:** predictable layout, manager learns visual scan path once. Coke always above Лечение, Лечение always above Другое, etc.
+
+**No group headers** in list — categories visible by icon alone (S11 §1.7 unchanged).
+
 ---
 
 ## 4. Pagination (DECIDED — session 2026-05-04)
@@ -274,18 +329,22 @@ Define list-line text for:
 
 Confirm exact labels.
 
-### 8.4 PriorityGroup hierarchy
+### 8.4 PriorityGroup hierarchy (RESOLVED — see §3.5)
 
-Current S11 order: `NEW < WAITING_PERIOD < ANALYSES < TREATMENT < COKE < OTHER < IDLE < REJECTED < NOT_JOINED`.
+DECIDED — global order from top to bottom of list:
 
-After §7 + S15 + S17:
-- Drop REJECTED, NOT_JOINED.
-- Add WAITING_DONOR_VERDICT (between ANALYSES and TREATMENT? or after TREATMENT?).
-- Add DIF, FINALE (high priority — time-critical).
+```
+FINAL (1) < DIF (2) < NEW (3) < WAITING_DONOR_VERDICT (4) <
+ANALYSES (5) < TREATMENT (6) < WAITING_PERIOD (7) < COKE (8) <
+OTHER (9) < IDLE (10)
+```
 
-Proposed: `NEW < WAITING_PERIOD < ANALYSES < TREATMENT < WAITING_DONOR_VERDICT < DIF < FINALE < COKE < OTHER < IDLE`.
+`PriorityGroup` enum updated:
+- DROP: `REJECTED`, `NOT_JOINED`
+- ADD: `FINAL`, `DIF`, `WAITING_DONOR_VERDICT`
+- KEEP: `NEW`, `WAITING_PERIOD`, `ANALYSES`, `TREATMENT`, `COKE`, `OTHER`, `IDLE`
 
-To confirm.
+Group assignment rule + within-contact track ordering — see §3.6 and §3.7.
 
 ### 8.5 Group-of-tracks priority for list exclusivity
 
