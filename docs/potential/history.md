@@ -1,3 +1,17 @@
+> ⚠️ **OUTDATED — pending S14–S18 rewrite (session 2026-05-04).**
+>
+> This spec describes pre-S14 behavior and is **NOT a source of truth for the upcoming card/list/flow overhaul**. The authoritative design lives in:
+> - `docs/plans/2026-05-02-phase-s14-design.md` §7.7 — 16 правил (header, track-lines, icons, finalization paths, sub-card layout)
+> - `docs/plans/2026-05-02-phase-s15-design.md` — donor verdict (sur+donor program, 2-й врач)
+> - `docs/plans/2026-05-04-phase-s16-design.md` — ДИФ + Финал (Track D)
+> - `docs/plans/2026-05-04-phase-s17-design.md` — preconfirm UX (архив + обзвон)
+> - `docs/plans/2026-05-04-phase-s18-design.md` — list view overhaul
+> - `.claude/rules/development-plan.md` Phase entries — high-level pointers + 22 numbered rules
+>
+> This file is updated AFTER each phase implementation per `.claude/rules/development-plan.md §1.1`. Until then — read the design docs, not this file.
+
+---
+
 # История действий trainee по кандидатке
 
 ## Зачем
