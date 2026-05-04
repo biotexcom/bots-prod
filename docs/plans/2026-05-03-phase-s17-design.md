@@ -76,14 +76,26 @@ sub_final renders: 4 buttons (SAME as сурмама only sub_final)
 
 | Event type | Path | Payload | Effect on contact |
 |---|---|---|---|
-| `dif_injected` | сурмама only | `{date: ISO date}` | sets state: DIF_DONE; enables Финал |
-| `dif_skipped` | сурмама only | `{short_ru, short_uz, full_ru, full_uz, original_lang, normalized_by_llm}` | sets state: DIF_SKIPPED (open: status?) |
+| `dif_injected` | сурмама only | `{date: ISO date}` | sets state: DIF_DONE; enables Финал; auto-stops coke |
+| `dif_skipped` | сурмама only | `{short_ru, short_uz, full_ru, full_uz, original_lang, normalized_by_llm}` | **status НЕ меняется** — контакт остаётся в воронке как 💤 (per session 2026-05-04 RESOLVED) |
 | `dif_rescheduled` | сурмама only | `{new_date, optional short_*/full_*}` | shifts DIF expected date |
-| `flown` | both | `{date}` | sets status='in_program' (REPLACES `joined_program`) |
-| `not_flown` | both | `{short_*/full_*}` | sets status='not_joined' (REPLACES `not_joined_program`) |
+| `flown` | both | `{date}` | sets status='in_program' (REPLACES `joined_program`); auto-stops coke |
+| `not_flown` | both | `{short_*/full_*}` | **status НЕ меняется** — контакт остаётся в воронке как 💤 (per session 2026-05-04 RESOLVED) |
 | `flight_rescheduled` | both | `{new_date, optional short_*/full_*}` | shifts flight expected date |
 
-**Backward compatibility:** old `joined_program` / `not_joined_program` events stay in DB. Track-state fold treats them as semantically equivalent to `flown` / `not_flown`. Only NEW events use `flown` / `not_flown`.
+**Финализация (выпадение из списка) — ТОЛЬКО 3 пути (RESOLVED session 2026-05-04):**
+
+| Action | Status | Result |
+|--------|--------|--------|
+| `flown` (Улетела ✅) | `in_program` | выпадает из списка |
+| `[↩️ В обзвон]` (manager) | `callback` | выпадает (возврат в call_bot) |
+| `[🗑 В архив]` (manager) | `archived` | выпадает (move to contacts_trash) |
+
+Все остальные негативные события (включая `dif_skipped`, `not_flown`, отказ врача, прекратила коки и т.д.) — **остаются в воронке как 💤** с маркером `❌ {icon} {date}` на последнем закрытом треке. Manager может re-engage (новый цикл анализов / коков / etc) или явно финализировать через `[↩️ В обзвон]` / `[🗑 В архив]`.
+
+**`status='not_joined'` enum value НЕ используется** — можно убрать из enum'а после миграции (или оставить для legacy compat).
+
+**Backward compatibility:** old `joined_program` / `not_joined_program` events stay in DB. Track-state fold treats them as semantically equivalent to `flown` / `not_flown`. Only NEW events use `flown` / `not_flown`. Старые `not_joined_program` events продолжают финализировать (для исторических контактов) — не миграция, а graceful read.
 
 ## 4. Reuse from S13 — Перенести 2-button choice
 

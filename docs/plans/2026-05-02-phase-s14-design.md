@@ -1295,6 +1295,37 @@ Track-line показывает **current state** (текущая дата). Т�
 
 **Текущие sub-card examples в design §6 нужно обновить** — все примеры (sub_period, sub_coke, sub_treatment, sub_other, sub_analyses_*) должны показывать 3-строчный header.
 
+### Rule 15 — Финализация только 3 путями (NEW session 2026-05-04)
+
+Контакт **выпадает из списка** ТОЛЬКО при:
+
+| Действие | Статус | Result |
+|----------|--------|--------|
+| `[✅ Улетела]` (Финал success → event `flown`) | `in_program` | выпадает |
+| `[↩️ В обзвон]` (manager) | `callback` | выпадает (возврат в call_bot) |
+| `[🗑 В архив]` (manager) | `archived` | выпадает (move to contacts_trash) |
+
+**Все остальные негативные события — остаются в воронке как 💤:**
+
+| Событие | Track-line | Список |
+|---------|------------|--------|
+| Отказ 1-го врача | B `❌ 🥼` | 💤 если все треки закрыты, иначе active group |
+| Отказ донор-врача | B `❌ 🥼🥼` | 💤 / active group |
+| Лечение провалено | B `❌ 🤒` | 💤 / active group |
+| Не пришла на анализы | B `❌ 🥼` | 💤 / active group |
+| Прекратила коки | A `❌ 💊` | 💤 / active group |
+| Отменили период | A `❌ 🌙` | 💤 / active group |
+| Отменила «Другое» | C `❌ 🔖` | 💤 / active group |
+| **Не уколола ДИФ** (S17 RESOLVED) | D `❌ 💉` | 💤 / active group |
+| **Не улетела** (S17 RESOLVED) | D `❌ 🎉` | 💤 / active group |
+
+**Эффект на code:**
+- `dif_skipped` event — status НЕ меняется. Раньше open question — теперь RESOLVED.
+- `not_flown` event — status НЕ меняется. Раньше план был `status='not_joined'` — теперь отменяется.
+- `status='not_joined'` enum value практически не используется — можно убрать из enum после S17 (или оставить для legacy compat с историческими контактами что финализированы старым `not_joined_program` event'ом).
+
+**Why:** дать manager шанс re-engage (новый цикл коков / анализов / etc) после неудачи. Финализация = manager-driven решение, не automatic side-effect отказа.
+
 ### Mode banners — ВСЕ УДАЛЕНЫ (итог §7.7)
 
 После Rule 1 + Rule 9 + S14 решений:
