@@ -1248,6 +1248,53 @@ Track-line показывает **current state** (текущая дата). Т�
 
 **Статистика по переносам** считается из `candidate_events` SQL'ом (count events с `action_extended` per contact / per category / per period).
 
+### Rule 14 — Универсальный 3-строчный header на ВСЕХ sub-card surfaces (NEW session 2026-05-04)
+
+Все sub-card / flow surfaces (text input / DatePicker / preconfirm / confirmation / 2-button choice если они есть) показывают **универсальный 3-строчный header**:
+
+```
+👩 {Имя Фамилия}                    ← строка 1: имя
+{age} лет  📍 {city}                ← строка 2: возраст + город (двойной пробел перед 📍)
+🎯 {Программа}[ N/21 день]          ← строка 3: программа + coke counter если активен/был
+```
+
+**Строка 3 — варианты:**
+
+| Состояние | Render |
+|-----------|--------|
+| `program=surrogate`, коков не было | `🎯 Сурмама` |
+| `program=surrogate`, активные коки day N | `🎯 Сурмама {N}/21 день` |
+| `program=surrogate`, последний закрытый цикл | `🎯 Сурмама {N}/21 день` (persists per Rule 4) |
+| `program=surrogate_donor`, без коков | `🎯 Сурмама + донор` |
+| `program=surrogate_donor`, активные коки | `🎯 Сурмама + донор {N}/21 день` |
+| `program` не задан (до выбора в Track B entry) | header 2-строчный (без строки 3) |
+
+**Применяется на (все sub-card / flow surfaces):**
+- `sub_period`, `sub_coke`, `sub_treatment`, `sub_other`
+- `sub_analyses_waiting`, `sub_analyses_result`
+- `sub_donor_verdict` (S15)
+- `sub_dif`, `sub_final` (S17)
+- LLM text input prompt (`«Введите текст…»`)
+- DatePicker (`«Выбери дату»`)
+- Preconfirm screens (архив, обзвон, ДИФ перенос choice — S18)
+- Confirmation Yes/No screens
+
+**Под header'ом** идёт специфический контент:
+- Track-state header sub-card'и (`🌙 Ждём месячные / через 5 дней (12 мая)`)
+- Промпт ввода текста / выбора даты
+- Preconfirm choice кнопки
+- Confirmation question + Yes/No
+
+**Различие main-card vs sub-card / flow:**
+- **Main-card** = 3-line header + блок физ. данных (📏 / 🩸 / ✂️ / 👶 / 📞) + track-lines + 8-button keyboard
+- **Sub-card / flow** = ТОЛЬКО 3-line header (БЕЗ физ. данных, БЕЗ телефона) + специфический контент + кнопки
+
+**Why:** manager в sub-card / flow знает контекст (только что нажала на main-card). Полный блок физ. данных — лишнее на маленьком экране, action-area становится короткой. Имя+возраст+город+программа достаточно чтобы не перепутать контактов.
+
+**Replaces** существующий 2-строчный header в S14 design §6 (`👩 Маша Иванова, 28 · Ташкент / 🎯 Сурмама`) — теперь 3 строки с двойным пробелом перед 📍 и опциональным coke counter в строке 3.
+
+**Текущие sub-card examples в design §6 нужно обновить** — все примеры (sub_period, sub_coke, sub_treatment, sub_other, sub_analyses_*) должны показывать 3-строчный header.
+
 ### Mode banners — ВСЕ УДАЛЕНЫ (итог §7.7)
 
 После Rule 1 + Rule 9 + S14 решений:

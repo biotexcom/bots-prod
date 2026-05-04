@@ -568,10 +568,11 @@ For PreconfirmTextInputFlow consumers (`archive_flow`, `return_flow`) the StateF
 11. **Все `[📅 Перенести]` = LLM compound flow (NEW session 2026-05-04).** Унификация 7 мест (период / анализы appointment / анализы result / лечение / другое / ДИФ / Финал / 2-й врач). Manager всегда вводит причину + дату. Никаких 2-button choice. Event-write: `action_extended` с новыми `short_*`/`full_*` + `new_date`.
 12. **Все `[📅 Продлить]` = LLM compound flow (NEW session 2026-05-04).** Унификация 2 мест (коки новая пачка / лечение). **ОТМЕНЯЕТ S13 sub-scope C** (`TreatmentProlongChoice` 2-button screen) — удалить callback prefix `tpc` + SG + screen. Прямой вход в compound flow.
 13. **Иконка переноса/продления в track-line НЕ добавляется (NEW session 2026-05-04).** Track-line показывает current state. История переносов в blockquote + «short». Статистика — SQL из `candidate_events`.
+14. **Универсальный 3-строчный header на ВСЕХ sub-card / flow surfaces (NEW session 2026-05-04).** Replace 2-строчный header из S14 §6. Формат: `👩 Имя Фамилия` / `28 лет  📍 Ташкент` / `🎯 Сурмама [N/21 день]` (опциональный coke counter в строке 3 per Rule 4). Применяется на: все sub-cards (sub_period/coke/treatment/other/analyses_*/dif/final/donor_verdict), text input («Введите текст…»), DatePicker («Выбери дату»), preconfirm screens (архив/обзвон), confirmation Yes/No. Main-card имеет полный блок (3-line header + физ. данные + телефон); sub-card / flow — ТОЛЬКО 3-line header без физ. данных. Why: manager уже знает контекст с main-card, экономим экран на action-area.
 
 **ИТОГ Mode banners — ВСЕ УДАЛЕНЫ:** Mode 2 OTHER_ACTIVE (Rule 9) + Mode 3 REJECTED (Rule 1) + Mode 4 IN_PROGRAM (S14) + Mode 5 NOT_JOINED (S14, заменён `❌ Финал` track-line через S17). Карточка ВСЕГДА Normal — единая структура: header + track-lines (A/B/C/D) + 8-button keyboard. `compute_card_mode` упрощается до constant Normal или удаляется.
 
-Полная спецификация всех 13 правил с примерами карточек — `docs/plans/2026-05-02-phase-s14-design.md §7.7`.
+Полная спецификация всех 14 правил с примерами карточек — `docs/plans/2026-05-02-phase-s14-design.md §7.7`.
 
 #### Phase S13 (DONE — 2026-05-02): Main-card full-text rendering + compound-flow nav + 2-button Продлить + LLM error UX + legacy cleanup
 
