@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class NormalizedPair(BaseModel):
@@ -30,10 +30,11 @@ class NormalizedPair(BaseModel):
 
 
 class NormalizedResult(BaseModel):
-    """Phase S12 — 4-field bilingual normalization result.
+    """Phase S14 — 4-field bilingual normalization result.
 
-    `short_*` fields are clamped to ≤20 chars (list-mode summary). `full_*`
-    fields are clamped to ≤500 chars (Подробнее... ▾ expandable body).
+    `short_*` fields are clamped to ≤25 chars (S14 §1.5 — was ≤20 in S12-S13;
+    bumped because the main-card moves «short» onto its own dedicated line).
+    `full_*` fields are clamped to ≤500 chars (expandable blockquote body).
     `original_lang` records the input language for audit/log; consumers
     pick `short_ru`/`short_uz` etc. by `_lang_var.get()` at render time.
 
@@ -44,8 +45,8 @@ class NormalizedResult(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
-    short_ru: str
-    short_uz: str
+    short_ru: str = Field(max_length=25)
+    short_uz: str = Field(max_length=25)
     full_ru: str
     full_uz: str
     original_lang: Literal["ru", "uz"]
