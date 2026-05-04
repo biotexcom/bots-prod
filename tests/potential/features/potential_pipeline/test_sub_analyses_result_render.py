@@ -1,4 +1,4 @@
-"""sub_analyses_result: 3-verdict buttons + dynamic hint by days_since_submit."""
+"""sub_analyses_result: 3-verdict buttons (S14: dynamic hints removed)."""
 
 from __future__ import annotations
 
@@ -58,36 +58,18 @@ def _state(
     )
 
 
-def test_text_early_day_shows_normal_hint_ru(ru: None) -> None:
+def test_text_header_ru(ru: None) -> None:
+    _ = ru
     text = build_sub_analyses_result_text(
         contact=_contact(),
         state=_state(),
         now=date(2026, 4, 19),
     )
     assert "Анализы: сдала 18.04.2026" in text
-    assert "Обычный срок" in text
-
-
-def test_text_day_5_shows_overdue_hint_ru(ru: None) -> None:
-    text = build_sub_analyses_result_text(
-        contact=_contact(),
-        state=_state(),
-        now=date(2026, 4, 23),
-    )
-    assert "5 дней без результата" in text
-
-
-def test_text_day_8_shows_urgent_hint_ru(ru: None) -> None:
-    text = build_sub_analyses_result_text(
-        contact=_contact(),
-        state=_state(),
-        now=date(2026, 4, 26),
-    )
-    assert "Прошло 8 дней" in text
-    assert "🔴" in text
 
 
 def test_text_retake_header_ru(ru: None) -> None:
+    _ = ru
     text = build_sub_analyses_result_text(
         contact=_contact(),
         state=_state(is_retake=True),
@@ -97,13 +79,13 @@ def test_text_retake_header_ru(ru: None) -> None:
 
 
 def test_text_uz(uz: None) -> None:
+    _ = uz
     text = build_sub_analyses_result_text(
         contact=_contact(),
         state=_state(),
         now=date(2026, 4, 19),
     )
     assert "topshirgan" in text
-    assert "Odatdagi muddat" in text
 
 
 def test_keyboard_has_4_buttons(ru: None) -> None:

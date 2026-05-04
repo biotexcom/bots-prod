@@ -1,4 +1,4 @@
-"""sub_analyses_waiting: text with header+hint, keyboard 4 rows."""
+"""sub_analyses_waiting: text with header (S14: hints removed), keyboard 4 rows."""
 
 from __future__ import annotations
 
@@ -54,6 +54,7 @@ def _state_in_time() -> AnalysisTrackState:
 
 
 def test_text_in_time_ru(ru: None) -> None:
+    _ = ru
     text = build_sub_analyses_waiting_text(
         contact=_contact(),
         state=_state_in_time(),
@@ -61,26 +62,16 @@ def test_text_in_time_ru(ru: None) -> None:
     )
     assert "Маша Иванова" in text
     assert "придёт на анализы 22.04.2026" in text
-    assert "Осталось 3 дней" in text
 
 
 def test_text_in_time_uz(uz: None) -> None:
+    _ = uz
     text = build_sub_analyses_waiting_text(
         contact=_contact(),
         state=_state_in_time(),
         now=date(2026, 4, 19),
     )
     assert "tahlilga keladi" in text
-    assert "3 kun qoldi" in text
-
-
-def test_text_overdue_ru(ru: None) -> None:
-    text = build_sub_analyses_waiting_text(
-        contact=_contact(),
-        state=_state_in_time(),
-        now=date(2026, 4, 25),
-    )
-    assert "Срок прошёл 3 дней назад" in text
 
 
 def test_text_with_extension_count(ru: None) -> None:

@@ -1,4 +1,4 @@
-"""sub_treatment: text with description + end-date hint + 4-button keyboard."""
+"""sub_treatment: text with description (S14: hints removed) + 4-button keyboard."""
 
 from __future__ import annotations
 
@@ -56,6 +56,7 @@ def _state(*, extension_count: int = 0) -> AnalysisTrackState:
 
 
 def test_text_in_time_ru(ru: None) -> None:
+    _ = ru
     text = build_sub_treatment_text(
         contact=_contact(),
         state=_state(),
@@ -63,10 +64,10 @@ def test_text_in_time_ru(ru: None) -> None:
     )
     assert "Лечится до 02.05.2026" in text
     assert "бесплодие, 2 недели антибиотиков" in text
-    assert "Осталось 7 дней" in text
 
 
 def test_text_in_time_uz(uz: None) -> None:
+    _ = uz
     text = build_sub_treatment_text(
         contact=_contact(),
         state=_state(),
@@ -74,36 +75,16 @@ def test_text_in_time_uz(uz: None) -> None:
     )
     assert "Davolanmoqda" in text
     assert "bepushtlik, 2 hafta antibiotik" in text
-    assert "kun qoldi" in text
 
 
 def test_text_extension_count_in_header(ru: None) -> None:
+    _ = ru
     text = build_sub_treatment_text(
         contact=_contact(),
         state=_state(extension_count=1),
         now=date(2026, 4, 25),
     )
     assert "продлено 1 раз" in text
-
-
-def test_text_overdue_ru(ru: None) -> None:
-    text = build_sub_treatment_text(
-        contact=_contact(),
-        state=_state(),
-        now=date(2026, 5, 10),
-    )
-    assert "Лечение закончилось 8 дней назад" not in text  # hint boundary
-    # -8 => >= -8 threshold: 🔴
-    assert "Прошло 8 дней" in text
-
-
-def test_text_last_day_ru(ru: None) -> None:
-    text = build_sub_treatment_text(
-        contact=_contact(),
-        state=_state(),
-        now=date(2026, 5, 2),
-    )
-    assert "Сегодня последний день" in text
 
 
 def test_text_truncates_very_long_description_pm_s5_11(ru: None) -> None:

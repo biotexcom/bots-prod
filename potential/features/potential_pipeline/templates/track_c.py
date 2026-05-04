@@ -1,15 +1,15 @@
 """Bilingual templates for Track C ("Другое") -- entry compound flow,
-sub-card, dynamic hints, cancel flow.
+sub-card, cancel flow.
 
 Bilingual via `_t(ru, uz)` per `.claude/rules/templates.md`. Plurals via
-`libs.i18n._plural_ru` (Russian) -- Uzbek uses `_plural_uz` directly.
+`libs.i18n._plural_ru` (Russian).
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-from libs.i18n import _lang_var, _plural_ru, _plural_uz, _t
+from libs.i18n import _lang_var, _plural_ru, _t
 
 
 # --- Phase S14 §7.7 Rule 9 — Track C track-line (Y-format) ---
@@ -59,19 +59,9 @@ class SubOtherTemplates:
 
     Header includes description + "до DD.MM.YYYY". When `extension_count > 0`
     the renderer appends `extension_count_suffix(n)` -- "(перенесено N раз)".
-    Dynamic hints follow `other-flow.md` table:
 
-    | Days from end_date | Text                                |
-    |--------------------|-------------------------------------|
-    |              ≥3    | 💡 Осталось N дней                  |
-    |              1–2   | ⏰ Осталось N дня                   |
-    |              0     | ⏰ Сегодня срок                     |
-    |             -1..-7 | ⚠️ Срок прошёл N дней назад         |
-    |             -8 ↓   | 🔴 Срок прошёл N дней — определись  |
-
-    `_plural_ru(n, "день", "дня", "дней")` is applied for the `N` placeholder
-    in the Russian branch. Uzbek uses `_plural_uz(n, "kun", "kun")` (no
-    plural inflection in Uzbek for "kun").
+    Phase S14 §1.5: the dynamic hint table that previously lived here was
+    removed; urgency is now conveyed by the main-card track-line date.
     """
 
     @staticmethod
@@ -88,40 +78,6 @@ class SubOtherTemplates:
         return _t(
             ru=f"💭 {description} до {end_iso} (перенесено {count_word})",
             uz=f"💭 {description} {end_iso} gacha (ko'chirildi {count_word})",
-        )
-
-    @staticmethod
-    def hint_more_than_3_days(days: int) -> str:
-        if _lang_var.get() == "uz":
-            return f"💡 {days} {_plural_uz(days, 'kun', 'kun')} qoldi"
-        return f"💡 Осталось {days} {_plural_ru(days, 'день', 'дня', 'дней')}"
-
-    @staticmethod
-    def hint_1_to_2_days(days: int) -> str:
-        if _lang_var.get() == "uz":
-            return f"⏰ {days} {_plural_uz(days, 'kun', 'kun')} qoldi"
-        return f"⏰ Осталось {days} {_plural_ru(days, 'день', 'дня', 'дней')}"
-
-    @staticmethod
-    def hint_today() -> str:
-        return _t(ru="⏰ Сегодня срок", uz="⏰ Bugun muddati")
-
-    @staticmethod
-    def hint_overdue_1_to_7(days: int) -> str:
-        if _lang_var.get() == "uz":
-            return f"⚠️ Muddat {days} {_plural_uz(days, 'kun', 'kun')} oldin o'tdi"
-        return f"⚠️ Срок прошёл {days} {_plural_ru(days, 'день', 'дня', 'дней')} назад"
-
-    @staticmethod
-    def hint_overdue_8_plus(days: int) -> str:
-        if _lang_var.get() == "uz":
-            return (
-                f"🔴 Muddat {days} {_plural_uz(days, 'kun', 'kun')} oldin o'tdi"
-                " — qaror qil"
-            )
-        return (
-            f"🔴 Срок прошёл {days} "
-            f"{_plural_ru(days, 'день', 'дня', 'дней')} — определись"
         )
 
     @staticmethod

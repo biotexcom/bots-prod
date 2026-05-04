@@ -20,7 +20,6 @@ from call_bot.models.contact import Contact
 from libs.common.time import business_today
 from libs.i18n import _lang_var, _plural_ru
 from libs.telegram.edit_message import edit_message
-from potential.common.hints import compute_hint
 from potential.features.potential_pipeline.callbacks import (
     TrackBSub,
     TrackBSubAction,
@@ -29,8 +28,6 @@ from potential.features.potential_pipeline.render.full_text_block import (
     format_full_text_block,
 )
 from potential.features.potential_pipeline.templates.analysis_templates import (
-    TREATMENT_HINTS_RU,
-    TREATMENT_HINTS_UZ,
     SubTreatmentTemplates,
 )
 from potential.models.track_state import AnalysisTrackState
@@ -39,13 +36,6 @@ logger = structlog.get_logger(__name__)
 
 _DD_MM_YYYY: Final[str] = "%d.%m.%Y"
 _DESCRIPTION_MAX: Final[int] = 2000
-
-
-def _hint(state: AnalysisTrackState, now: date) -> str:
-    assert state.treatment_end_date is not None
-    days = (state.treatment_end_date - now).days
-    table = TREATMENT_HINTS_UZ if _lang_var.get() == "uz" else TREATMENT_HINTS_RU
-    return compute_hint(days, table)
 
 
 def _ext_word(count: int) -> str:
@@ -91,13 +81,14 @@ def build_sub_treatment_text(
             end_iso=end_iso,
             description=description,
         )
+    _ = now  # urgency now lives in the track-line date, not a hint
     # S13 §4.1: append `<blockquote expandable>{full_*}</blockquote>` after the
     # header when the active treatment's payload carries full-text body.
     full_block = format_full_text_block(
         full_ru=state.full_ru,
         full_uz=state.full_uz,
     )
-    body = f"👩 {safe_name}\n\n{header}\n\n{_hint(state, now)}"
+    body = f"👩 {safe_name}\n\n{header}"
     if full_block:
         body = f"{body}\n{full_block}"
     return f"{body}{error_banner}"

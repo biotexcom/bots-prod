@@ -1,8 +1,8 @@
-"""Sub-other render: header text, dynamic hints, keyboard structure, bilingual."""
+"""Sub-other render: header text, keyboard structure, bilingual (S14: hints removed)."""
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date
 
 import pytest
 
@@ -88,44 +88,6 @@ def test_sub_other_omits_expandable_when_full_text_empty() -> None:
     assert "<blockquote expandable>" not in text
 
 
-def test_hint_more_than_3_days() -> None:
-    # 10 days remaining
-    now = date(2026, 4, 20)
-    state = _state(end_date=date(2026, 4, 30))
-    text = build_sub_other_text(state, now=now)
-    assert "💡 Осталось 10 дней" in text
-
-
-def test_hint_1_to_2_days_uses_few_plural() -> None:
-    # 2 days remaining -> "дня" (few)
-    now = date(2026, 4, 28)
-    state = _state(end_date=date(2026, 4, 30))
-    text = build_sub_other_text(state, now=now)
-    assert "⏰ Осталось 2 дня" in text
-
-
-def test_hint_today() -> None:
-    now = date(2026, 4, 30)
-    state = _state(end_date=date(2026, 4, 30))
-    text = build_sub_other_text(state, now=now)
-    assert "Сегодня срок" in text
-
-
-def test_hint_overdue_1_to_7() -> None:
-    now = date(2026, 5, 3)
-    state = _state(end_date=date(2026, 4, 30))
-    text = build_sub_other_text(state, now=now)
-    # 3 days overdue -> "дня" (few)
-    assert "⚠️ Срок прошёл 3 дня назад" in text
-
-
-def test_hint_overdue_8_plus() -> None:
-    now = date(2026, 5, 11)
-    state = _state(end_date=date(2026, 4, 30))
-    text = build_sub_other_text(state, now=now)
-    assert "🔴 Срок прошёл 11 дней — определись" in text
-
-
 def test_extension_count_appends_suffix() -> None:
     now = date(2026, 4, 20)
     state = _state(
@@ -146,8 +108,6 @@ def test_uz_branch_differs_from_ru() -> None:
     assert ru_text != uz_text
     # UZ branch picks description_uz.
     assert "Kredit yopish" in uz_text
-    # UZ hint differs.
-    assert "qoldi" in uz_text
 
 
 def test_keyboard_has_4_rows_each_with_contact_id() -> None:
@@ -170,21 +130,3 @@ def test_keyboard_has_4_rows_each_with_contact_id() -> None:
         assert unpacked.contact_id == cid
 
 
-@pytest.mark.parametrize(
-    ("days_offset", "expected_substr"),
-    [
-        (timedelta(days=5), "Осталось 5 дней"),  # >=3
-        (timedelta(days=1), "Осталось 1 день"),  # 1-2 (one)
-        (timedelta(days=0), "Сегодня срок"),
-        (timedelta(days=-1), "Срок прошёл 1 день"),  # -1..-7 (one)
-        (timedelta(days=-7), "Срок прошёл 7 дней"),  # -1..-7 (many)
-        (timedelta(days=-8), "Срок прошёл 8 дней — определись"),  # -8+
-    ],
-)
-def test_hint_buckets_parametrized(
-    days_offset: timedelta, expected_substr: str
-) -> None:
-    now = date(2026, 4, 20)
-    state = _state(end_date=now + days_offset)
-    text = build_sub_other_text(state, now=now)
-    assert expected_substr in text

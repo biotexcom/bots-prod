@@ -1,9 +1,8 @@
 """Sub-card "Другое" -- text + keyboard + edit + fire-and-forget.
 
-Mirrors `sub_period.py` shape. Header reads description + end_date; dynamic
-hint follows `other-flow.md` table (5 buckets keyed on `end_date - now` in
-days). Keyboard: 4 rows -- Готово / Перенести / Отменить / Назад. Every
-button carries `contact_id` directly in its CallbackData payload (PM-S6-0b).
+Mirrors `sub_period.py` shape. Header reads description + end_date.
+Keyboard: 4 rows -- Готово / Перенести / Отменить / Назад. Every button
+carries `contact_id` directly in its CallbackData payload (PM-S6-0b).
 """
 
 from __future__ import annotations
@@ -35,27 +34,6 @@ logger = structlog.get_logger(__name__)
 _DD_MM_YYYY = "%d.%m.%Y"
 
 
-def _hint_for_state(state: OtherTrackState, now: date) -> str:
-    """Pick the bilingual hint based on `end_date - now` (days).
-
-    `state.overdue_days` is `max(0, now - end_date)` -- already non-negative
-    even when not overdue. We therefore re-compute the signed delta from
-    `end_date` directly to drive the hint table per `other-flow.md`.
-    """
-    assert state.end_date is not None
-    days_diff = (state.end_date - now).days
-    if days_diff >= 3:
-        return SubOtherTemplates.hint_more_than_3_days(days_diff)
-    if 1 <= days_diff <= 2:
-        return SubOtherTemplates.hint_1_to_2_days(days_diff)
-    if days_diff == 0:
-        return SubOtherTemplates.hint_today()
-    overdue_n = -days_diff  # always positive in this branch.
-    if 1 <= overdue_n <= 7:
-        return SubOtherTemplates.hint_overdue_1_to_7(overdue_n)
-    return SubOtherTemplates.hint_overdue_8_plus(overdue_n)
-
-
 def _description_for_lang(state: OtherTrackState) -> str:
     """Pick the bilingual description -- uz when `_lang_var` is "uz"."""
     from libs.i18n import _lang_var
@@ -74,11 +52,14 @@ def build_sub_other_text(
     text with `👩 {contact.name}`). Body:
 
         💭 {description} до {end_iso}
-        💡 Осталось N дней
         <blockquote expandable>{full_*}</blockquote>  -- S13 §4.1, when present
         {error_banner}                                -- S13 §8, on LLM failure
+
+    Phase S14 §1.5: dynamic hint line removed; urgency now lives in the
+    main-card track-line date instead.
     """
     assert state.end_date is not None
+    _ = now  # urgency now lives in the track-line date, not a hint
     end_iso = state.end_date.strftime(_DD_MM_YYYY)
     # S13 review-pr C1: parse_mode="HTML" requires html.escape on every
     # untrusted string at the embedding boundary. `description` is LLM-
@@ -97,9 +78,8 @@ def build_sub_other_text(
             description=description,
             end_iso=end_iso,
         )
-    hint = _hint_for_state(state, now)
     full_block = format_full_text_block(full_ru=state.full_ru, full_uz=state.full_uz)
-    body = f"{header}\n\n{hint}"
+    body = header
     if full_block:
         body = f"{body}\n{full_block}"
     return f"{body}{error_banner}"

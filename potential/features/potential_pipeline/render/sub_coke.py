@@ -11,16 +11,12 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from call_bot.models.contact import Contact
 from libs.common.time import business_today
-from libs.i18n import _lang_var
 from libs.telegram.edit_message import edit_message
-from potential.common.hints import compute_hint
 from potential.features.potential_pipeline.callbacks import (
     PeriodSub,
     PeriodSubAction,
 )
 from potential.features.potential_pipeline.templates.period_templates import (
-    COKE_HINTS_RU,
-    COKE_HINTS_UZ,
     CokeActiveTemplates,
 )
 from potential.models.track_state import PeriodTrackState
@@ -30,11 +26,6 @@ logger = structlog.get_logger(__name__)
 _DD_MM_YYYY = "%d.%m.%Y"
 
 
-def _hint(state: PeriodTrackState) -> str:
-    table = COKE_HINTS_UZ if _lang_var.get() == "uz" else COKE_HINTS_RU
-    return compute_hint(state.coke_day, table)
-
-
 def build_sub_coke_text(
     *,
     contact: Contact,
@@ -42,12 +33,12 @@ def build_sub_coke_text(
     now: date,
     error_banner: str = "",
 ) -> str:
-    _ = now  # rendering uses state.coke_day, which is already filled by compute_track_a
+    _ = now  # urgency now lives in the track-line date, not a hint
     assert state.coke_start is not None
     header = CokeActiveTemplates.header(
         start_iso=state.coke_start.strftime(_DD_MM_YYYY),
     )
-    return f"👩 {contact.name}\n\n{header}\n{_hint(state)}{error_banner}"
+    return f"👩 {contact.name}\n\n{header}{error_banner}"
 
 
 def _btn(

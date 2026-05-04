@@ -78,43 +78,6 @@ def test_extension_count_suffix_uz() -> None:
     assert SubOtherTemplates.extension_count_suffix(5) == "5 marta"
 
 
-def test_hint_more_than_3_days_plural_variants() -> None:
-    _lang_var.set("ru")
-    # 3 days -> "3 дня" (few)
-    assert "3 дня" in SubOtherTemplates.hint_more_than_3_days(3)
-    # 5 days -> "5 дней" (many)
-    assert "5 дней" in SubOtherTemplates.hint_more_than_3_days(5)
-
-
-def test_hint_1_to_2_days_plural_variants() -> None:
-    _lang_var.set("ru")
-    # 1 day -> "день" (one)
-    assert "1 день" in SubOtherTemplates.hint_1_to_2_days(1)
-    # 2 days -> "дня" (few)
-    assert "2 дня" in SubOtherTemplates.hint_1_to_2_days(2)
-
-
-def test_hint_today_bilingual() -> None:
-    ru, uz = _both(SubOtherTemplates.hint_today)
-    assert ru != uz
-    assert "Сегодня" in ru
-    assert "Bugun" in uz
-
-
-def test_hint_overdue_bilingual() -> None:
-    _lang_var.set("ru")
-    ru = SubOtherTemplates.hint_overdue_1_to_7(3)
-    _lang_var.set("uz")
-    uz = SubOtherTemplates.hint_overdue_1_to_7(3)
-    assert ru != uz
-
-    _lang_var.set("ru")
-    ru8 = SubOtherTemplates.hint_overdue_8_plus(10)
-    _lang_var.set("uz")
-    uz8 = SubOtherTemplates.hint_overdue_8_plus(10)
-    assert ru8 != uz8
-
-
 def test_other_flow_templates_bilingual() -> None:
     """Entry compound flow texts."""
     _lang_var.set("ru")

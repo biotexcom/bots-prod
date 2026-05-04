@@ -16,16 +16,12 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from call_bot.models.contact import Contact
 from libs.common.time import business_today
-from libs.i18n import _lang_var
 from libs.telegram.edit_message import edit_message
-from potential.common.hints import compute_hint
 from potential.features.potential_pipeline.callbacks import (
     TrackBSub,
     TrackBSubAction,
 )
 from potential.features.potential_pipeline.templates.analysis_templates import (
-    ANALYSES_RESULT_HINTS_RU,
-    ANALYSES_RESULT_HINTS_UZ,
     SubAnalysesResultTemplates,
 )
 from potential.models.track_state import AnalysisTrackState
@@ -33,17 +29,6 @@ from potential.models.track_state import AnalysisTrackState
 logger = structlog.get_logger(__name__)
 
 _DD_MM_YYYY: Final[str] = "%d.%m.%Y"
-
-
-def _hint(state: AnalysisTrackState, now: date) -> str:
-    assert state.submitted_at is not None
-    days = (now - state.submitted_at).days
-    table = (
-        ANALYSES_RESULT_HINTS_UZ
-        if _lang_var.get() == "uz"
-        else ANALYSES_RESULT_HINTS_RU
-    )
-    return compute_hint(days, table)
 
 
 def build_sub_analyses_result_text(
@@ -54,11 +39,12 @@ def build_sub_analyses_result_text(
     error_banner: str = "",
 ) -> str:
     assert state.submitted_at is not None
+    _ = now  # urgency now lives in the track-line date, not a hint
     header = SubAnalysesResultTemplates.header_submitted(
         submitted_iso=state.submitted_at.strftime(_DD_MM_YYYY),
         is_retake=state.is_retake,
     )
-    return f"👩 {contact.name}\n\n{header}\n\n{_hint(state, now)}{error_banner}"
+    return f"👩 {contact.name}\n\n{header}{error_banner}"
 
 
 def _btn(

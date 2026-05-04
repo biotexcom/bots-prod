@@ -1,4 +1,4 @@
-"""sub_period: text with header+hint, keyboard 4 rows."""
+"""sub_period: text with header (S14: hints removed), keyboard 4 rows."""
 
 from __future__ import annotations
 
@@ -54,15 +54,6 @@ def _state_in_time() -> PeriodTrackState:
     )
 
 
-def _state_overdue() -> PeriodTrackState:
-    return PeriodTrackState(
-        kind=TrackStateKind.WAITING_PERIOD,
-        expected=date(2026, 4, 25),
-        overdue_days=3,
-        waiting_event_id=7,
-    )
-
-
 def _state_extended() -> PeriodTrackState:
     return PeriodTrackState(
         kind=TrackStateKind.WAITING_PERIOD,
@@ -81,17 +72,6 @@ def test_text_in_time_ru(ru: None) -> None:
     )
     assert "👩 Мухаббатхон" in text
     assert "⏳ Ждём месячные до 25.04.2026" in text
-    assert "💡 Осталось 7 дней" in text
-
-
-def test_text_overdue_ru(ru: None) -> None:
-    _ = ru
-    text = build_sub_period_text(
-        contact=_contact(),
-        state=_state_overdue(),
-        now=date(2026, 4, 28),
-    )
-    assert "Задерживается на 3 дней — уточни" in text
 
 
 def test_text_extended_ru(ru: None) -> None:
@@ -127,4 +107,3 @@ def test_text_in_time_uz(uz: None) -> None:
         now=date(2026, 4, 18),
     )
     assert "Oylik kutilmoqda" in text
-    assert "kun qoldi" in text

@@ -13,14 +13,11 @@ from call_bot.models.contact import Contact
 from libs.common.time import business_today
 from libs.i18n import _lang_var, _plural_ru
 from libs.telegram.edit_message import edit_message
-from potential.common.hints import compute_hint
 from potential.features.potential_pipeline.callbacks import (
     PeriodSub,
     PeriodSubAction,
 )
 from potential.features.potential_pipeline.templates.period_templates import (
-    WAITING_HINTS_RU,
-    WAITING_HINTS_UZ,
     PeriodWaitingTemplates,
 )
 from potential.models.track_state import PeriodTrackState
@@ -28,13 +25,6 @@ from potential.models.track_state import PeriodTrackState
 logger = structlog.get_logger(__name__)
 
 _DD_MM_YYYY = "%d.%m.%Y"
-
-
-def _hint(state: PeriodTrackState, now: date) -> str:
-    assert state.expected is not None
-    days_diff = (state.expected - now).days
-    table = WAITING_HINTS_UZ if _lang_var.get() == "uz" else WAITING_HINTS_RU
-    return compute_hint(days_diff, table)
 
 
 def _ext_word(count: int) -> str:
@@ -56,6 +46,7 @@ def build_sub_period_text(
     """
     assert state.expected is not None
     expected_iso = state.expected.strftime(_DD_MM_YYYY)
+    _ = now  # urgency now lives in the track-line date, not a hint
     if state.extension_count > 0:
         header = PeriodWaitingTemplates.header_with_extension(
             expected_iso=expected_iso,
@@ -63,8 +54,7 @@ def build_sub_period_text(
         )
     else:
         header = PeriodWaitingTemplates.header(expected_iso=expected_iso)
-    hint = _hint(state, now)
-    return f"👩 {contact.name}\n\n{header}\n\n{hint}{error_banner}"
+    return f"👩 {contact.name}\n\n{header}{error_banner}"
 
 
 def _btn(

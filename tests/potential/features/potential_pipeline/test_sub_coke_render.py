@@ -1,4 +1,4 @@
-"""sub_coke: text with header+hint; keyboard 3 rows."""
+"""sub_coke: text with header (S14: hints removed); keyboard 3 rows."""
 
 from __future__ import annotations
 
@@ -53,7 +53,7 @@ def _state(day: int) -> PeriodTrackState:
     )
 
 
-def test_day_1_ru(ru: None) -> None:
+def test_text_header_ru(ru: None) -> None:
     _ = ru
     text = build_sub_coke_text(
         contact=_contact(),
@@ -61,37 +61,6 @@ def test_day_1_ru(ru: None) -> None:
         now=date(2026, 4, 25),
     )
     assert "💊 Пьёт коки с 25.04.2026" in text
-    assert "💡 День 1 из 21" in text
-
-
-def test_day_7_ru(ru: None) -> None:
-    _ = ru
-    text = build_sub_coke_text(
-        contact=_contact(),
-        state=_state(7),
-        now=date(2026, 5, 1),
-    )
-    assert "💡 День 7 из 21" in text
-
-
-def test_day_21_last_ru(ru: None) -> None:
-    _ = ru
-    text = build_sub_coke_text(
-        contact=_contact(),
-        state=_state(21),
-        now=date(2026, 5, 15),
-    )
-    assert "✅ Сегодня последний день" in text
-
-
-def test_day_22_overdue_ru(ru: None) -> None:
-    _ = ru
-    text = build_sub_coke_text(
-        contact=_contact(),
-        state=_state(22),
-        now=date(2026, 5, 16),
-    )
-    assert "🔴 Курс закончился" in text
 
 
 def test_keyboard_has_three_rows() -> None:
