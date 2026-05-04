@@ -94,3 +94,37 @@ def test_dl_s14_4_no_legacy_combo_icons_in_templates() -> None:
         "Legacy combo icons in templates (S14 §1.2 forbids them):\n"
         + "\n".join(f"  {p.relative_to(_REPO_ROOT)} contains {icon}" for p, icon in offenders)
     )
+
+
+# ─────────────────────────────────────────────────────────────────────────
+# DL-S14-10 — no template emits any of the 4 deleted mode banners.
+#
+# Phase 5 retired all four mode-specific banners (OTHER_ACTIVE / REJECTED /
+# IN_PROGRAM / NOT_JOINED). Card surface always renders the standard
+# A→B→C track-lines body. This drift-lock fires if any future patch
+# re-introduces a banner template under the same name.
+# ─────────────────────────────────────────────────────────────────────────
+
+
+_FORBIDDEN_BANNER_NAMES = (
+    "mode_other_active_banner",
+    "mode_rejected_banner",
+    "mode_in_program_banner",
+    "mode_not_joined_banner",
+)
+
+
+def test_dl_s14_10_no_mode_banner_templates() -> None:
+    offenders: list[tuple[pathlib.Path, str]] = []
+    for path in _POTENTIAL_DIR.rglob("*.py"):
+        text = path.read_text(encoding="utf-8")
+        for name in _FORBIDDEN_BANNER_NAMES:
+            if name in text:
+                offenders.append((path, name))
+    assert not offenders, (
+        "S14 Phase 5 deleted all four mode-banner templates — these "
+        "files still reference them:\n"
+        + "\n".join(
+            f"  {p.relative_to(_REPO_ROOT)} contains {name}" for p, name in offenders
+        )
+    )

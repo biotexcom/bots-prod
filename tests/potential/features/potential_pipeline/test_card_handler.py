@@ -153,33 +153,48 @@ async def test_history_action_with_no_main_msg_id_pops_session_expired(
 
 
 @pytest.mark.parametrize(
-    ("mode", "action", "marker"),
+    "action",
     [
-        (CardMode.REJECTED, CardAction.PERIOD, "отказ врача"),
-        (CardMode.REJECTED, CardAction.ANALYSES, "отказ врача"),
-        (CardMode.REJECTED, CardAction.OTHER, "отказ врача"),
-        (CardMode.REJECTED, CardAction.FINAL, "отказ врача"),
-        (CardMode.IN_PROGRAM, CardAction.PERIOD, "программе"),
-        (CardMode.IN_PROGRAM, CardAction.ANALYSES, "программе"),
-        (CardMode.NOT_JOINED, CardAction.PERIOD, "не попала"),
-        (CardMode.NOT_JOINED, CardAction.ANALYSES, "не попала"),
+        CardAction.PERIOD,
+        CardAction.ANALYSES,
+        CardAction.OTHER,
+        CardAction.FINAL,
     ],
 )
-async def test_mode_guard_blocks_track_actions_with_popup(
-    mode: CardMode,
+async def test_mode_guard_blocks_doctor_rejected_track_actions(
     action: CardAction,
-    marker: str,
     session: RedisPotentialSession,
     trainee_session: RedisTraineeSession,
     fsm: FSMContext,
 ) -> None:
-    """PM-S5-9: cached-keyboard click after card moved to final mode."""
+    """S14 Phase 5 — track-action click on a doctor-rejected card pops the
+    `popup_track_blocked_rejected` toast.
+
+    Detection switched from `card.mode == REJECTED` (Task 5.5) to track-state
+    (Track B `CLOSED_NEGATIVE` substage `doctor_1st`). IN_PROGRAM /
+    NOT_JOINED guards retired in Tasks 5.3 / 5.4 (contacts filter out of
+    the active list — stale-keyboard click unreachable).
+    """
+    from potential.models.enums import TrackStateKind
+    from potential.models.track_state import (
+        AnalysisTrackState,
+        OtherTrackState,
+        PeriodTrackState,
+    )
+
     fake_bot = AsyncMock()
     ca = AsyncMock()
     ca.text = None
 
     card = AsyncMock()
-    card.mode = mode
+    card.mode = CardMode.REJECTED  # consumed by the structlog event payload
+    card.track_a = PeriodTrackState()
+    card.track_b = AnalysisTrackState(
+        kind=TrackStateKind.CLOSED_NEGATIVE,
+        substage="doctor_1st",
+        verdict="rejected",
+    )
+    card.track_c = OtherTrackState()
     card_fetcher = AsyncMock()
     card_fetcher.fetch_card = AsyncMock(return_value=card)
     # S10: contact_id is sourced from session.opened_contact_id, not FSM.
@@ -198,7 +213,7 @@ async def test_mode_guard_blocks_track_actions_with_popup(
         settings=MagicMock(),
     )
     assert ca.text is not None
-    assert marker in ca.text
+    assert "отказ врача" in ca.text
 
 
 async def test_back_to_list_renders_list(

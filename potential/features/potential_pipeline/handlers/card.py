@@ -25,6 +25,7 @@ from potential.features.potential_pipeline.render.list_view import (
     fire_and_forget_list_render,
 )
 from potential.features.potential_pipeline.render.main_card import (
+    _is_doctor_rejected,
     build_main_card_keyboard,
 )
 from potential.features.potential_pipeline.templates.callback_flow import (
@@ -33,6 +34,7 @@ from potential.features.potential_pipeline.templates.callback_flow import (
 from potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
 )
+from potential.models.card_data import PotentialCardData
 from potential.models.enums import CardMode, TrackStateKind
 from potential.models.track_state import (
     AnalysisTrackState,
@@ -82,20 +84,20 @@ def _is_track_active(
     return track.kind != TrackStateKind.EMPTY and track.kind not in _CLOSED_KINDS
 
 
-def _mode_guard_popup_text(mode: CardMode) -> str | None:
-    """Return popup text if the current card.mode forbids track actions.
+def _mode_guard_popup_text(card: PotentialCardData) -> str | None:
+    """Return popup text if the card's track-state forbids track actions.
 
-    S14 Rule 1 retired the Mode 3 4-button keyboard — doctor-rejected cards
-    now show the standard 8-button keyboard with track buttons styled
-    `danger`; tapping any of them surfaces `popup_track_blocked_rejected`.
-    Mode 4 / 5 still gate clicks on PERIOD/ANALYSES/OTHER/FINAL.
+    S14 Phase 5:
+    - Doctor-rejected card → `popup_track_blocked_rejected` (Rule 1).
+      Detected via track-state (Track B `CLOSED_NEGATIVE` substage
+      `doctor_1st`) — survives the `CardMode.REJECTED` enum value's
+      eventual deletion.
+    - IN_PROGRAM / NOT_JOINED guards retired in Tasks 5.3 / 5.4: the
+      contact filters out of the active list once finalized, so a
+      stale-keyboard click on those modes is unreachable.
     """
-    if mode == CardMode.REJECTED:
+    if _is_doctor_rejected(card):
         return MainCardTemplates.popup_track_blocked_rejected()
-    if mode == CardMode.IN_PROGRAM:
-        return MainCardTemplates.popup_in_program()
-    if mode == CardMode.NOT_JOINED:
-        return MainCardTemplates.popup_not_joined()
     return None
 
 
@@ -175,7 +177,7 @@ async def handle_pot_card_action(
         if card is None:
             callback_answer.text = MainCardTemplates.popup_contact_not_found()
             return
-        popup_text = _mode_guard_popup_text(card.mode)
+        popup_text = _mode_guard_popup_text(card)
         if popup_text is not None:
             logger.info(
                 "mode_guard_popup",

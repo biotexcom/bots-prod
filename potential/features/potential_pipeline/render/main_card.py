@@ -35,7 +35,7 @@ from potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
 )
 from potential.models.card_data import PotentialCardData
-from potential.models.enums import CardMode, TrackStateKind
+from potential.models.enums import TrackStateKind
 
 logger = structlog.get_logger(__name__)
 
@@ -186,7 +186,10 @@ def build_main_card_keyboard(
     """
     edit_btn = _edit_button(card.contact.id, webapp_url)
     rows: list[list[InlineKeyboardButton]]
-    if drill == "drill" and card.mode in (CardMode.NORMAL, CardMode.OTHER_ACTIVE):
+    # S14 Phase 5: drill mode opens for any card EXCEPT doctor-rejected
+    # (Rule 1 — track buttons are blocked there, so a slimmed drill view
+    # would be misleading). IN_PROGRAM / NOT_JOINED cards are unreachable.
+    if drill == "drill" and not _is_doctor_rejected(card):
         rows = [
             _row(
                 _btn(MainCardTemplates.btn_period(), CardAction.PERIOD),
