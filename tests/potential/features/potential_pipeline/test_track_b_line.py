@@ -1,328 +1,345 @@
-"""Track B main-card line renderer (Phase S5).
+"""Phase S14 §7.6 + Rule 10 — Track B track-line in Y-format.
 
-Snapshot-style coverage of all 14 spec states from main-card.md
-"Все состояния трека Б". RU exact match + UZ substring per templates.md §11.
+Snapshot dispatch on `(kind, substage)` pairs (sur-only — S15 will add donor).
+The blockquote `<blockquote expandable>{full_*}</blockquote>` is appended by
+the main-card body builder, NOT by `build_track_b_line` itself.
 """
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from datetime import date
 
 import pytest
 
 from libs.i18n import _lang_var
-from potential.features.potential_pipeline.render.track_b_line import build_track_b_line
+from potential.features.potential_pipeline.render.track_b_line import (
+    build_track_b_line,
+)
 from potential.models.enums import ReasonCode, TrackStateKind
 from potential.models.track_state import AnalysisTrackState
 
 
-@pytest.fixture(autouse=True)
-def _reset_lang() -> None:
-    _lang_var.set("ru")
+@pytest.fixture
+def ru_lang() -> Iterator[None]:
+    token = _lang_var.set("ru")
+    try:
+        yield
+    finally:
+        _lang_var.reset(token)
 
 
-# ===== EMPTY =====
+@pytest.fixture
+def uz_lang() -> Iterator[None]:
+    token = _lang_var.set("uz")
+    try:
+        yield
+    finally:
+        _lang_var.reset(token)
 
 
-def test_empty_state_ru() -> None:
-    line = build_track_b_line(AnalysisTrackState())
-    assert line == "🧪 Анализы — не назначено"
+# ─────────────────────────────────────────────────────────────────────────
+# EMPTY → "" (rendered nothing)
+# ─────────────────────────────────────────────────────────────────────────
 
 
-def test_empty_state_uz() -> None:
-    _lang_var.set("uz")
-    line = build_track_b_line(AnalysisTrackState())
-    assert "tayinlanmagan" in line
+def test_empty_returns_empty_string_ru(ru_lang: None) -> None:
+    _ = ru_lang
+    assert build_track_b_line(AnalysisTrackState()) == ""
 
 
-# ===== ANALYSIS_ACTIVE: appointed (in-time / overdue) =====
+def test_empty_returns_empty_string_uz(uz_lang: None) -> None:
+    _ = uz_lang
+    assert build_track_b_line(AnalysisTrackState()) == ""
 
 
-def test_analyses_appointed_in_time_ru() -> None:
+# ─────────────────────────────────────────────────────────────────────────
+# ANALYSIS_ACTIVE substage=appointment — same icon/format whether overdue
+# ─────────────────────────────────────────────────────────────────────────
+
+
+def test_appointment_in_time_ru(ru_lang: None) -> None:
+    _ = ru_lang
     state = AnalysisTrackState(
         kind=TrackStateKind.ANALYSIS_ACTIVE,
-        appointment_date=date(2026, 4, 22),
-        appointment_event_id=7,
-        is_retake=False,
-        overdue_days=0,
+        substage="appointment",
+        appointment_date=date(2026, 5, 10),
     )
-    line = build_track_b_line(state)
-    assert line == "🧪 Придёт на анализы 22.04.2026"
+    assert build_track_b_line(state) == "🧪 <b>Анализы</b> 10 мая"
 
 
-def test_analyses_appointed_overdue_ru() -> None:
+def test_appointment_overdue_same_format_ru(ru_lang: None) -> None:
+    _ = ru_lang
     state = AnalysisTrackState(
         kind=TrackStateKind.ANALYSIS_ACTIVE,
-        appointment_date=date(2026, 4, 22),
-        appointment_event_id=7,
-        is_retake=False,
-        overdue_days=5,
+        substage="appointment",
+        appointment_date=date(2026, 5, 1),
+        overdue_days=4,
     )
-    line = build_track_b_line(state)
-    assert "Должна была прийти 22.04.2026" in line
+    assert build_track_b_line(state) == "🧪 <b>Анализы</b> 1 мая"
 
 
-def test_retake_appointed_in_time_ru() -> None:
+def test_appointment_uz(uz_lang: None) -> None:
+    _ = uz_lang
     state = AnalysisTrackState(
         kind=TrackStateKind.ANALYSIS_ACTIVE,
-        appointment_date=date(2026, 5, 5),
-        appointment_event_id=7,
-        is_retake=True,
+        substage="appointment",
+        appointment_date=date(2026, 5, 10),
     )
-    line = build_track_b_line(state)
-    assert "пересдачу 05.05.2026" in line
+    out = build_track_b_line(state)
+    assert "<b>Tahlillar</b>" in out
+    assert "10 may" in out
 
 
-def test_retake_appointed_overdue_ru() -> None:
+# ─────────────────────────────────────────────────────────────────────────
+# ANALYSIS_ACTIVE substage=doctor_1st_waiting — submitted_at as proxy date
+# ─────────────────────────────────────────────────────────────────────────
+
+
+def test_doctor_1st_waiting_ru(ru_lang: None) -> None:
+    _ = ru_lang
     state = AnalysisTrackState(
         kind=TrackStateKind.ANALYSIS_ACTIVE,
-        appointment_date=date(2026, 5, 5),
-        appointment_event_id=7,
-        is_retake=True,
-        overdue_days=2,
+        substage="doctor_1st_waiting",
+        submitted_at=date(2026, 5, 15),
     )
-    line = build_track_b_line(state)
-    assert "Должна была пересдать 05.05.2026" in line
+    assert build_track_b_line(state) == "🥼 <b>1-й врач</b> 15 мая"
 
 
-# ===== ANALYSIS_ACTIVE: submitted (in-time / overdue) =====
-
-
-def test_analyses_submitted_wait_result_ru() -> None:
+def test_doctor_1st_waiting_uz(uz_lang: None) -> None:
+    _ = uz_lang
     state = AnalysisTrackState(
         kind=TrackStateKind.ANALYSIS_ACTIVE,
-        submitted_at=date(2026, 4, 18),
-        submitted_event_id=8,
-        days_since_submit=1,
-        is_retake=False,
+        substage="doctor_1st_waiting",
+        submitted_at=date(2026, 5, 15),
     )
-    line = build_track_b_line(state)
-    assert "Сдала анализы 18.04.2026" in line
-    assert "ждём результат" in line
+    out = build_track_b_line(state)
+    assert "🥼" in out
+    assert "<b>1-shifokor</b>" in out
+    assert "15 may" in out
 
 
-def test_analyses_submitted_overdue_ru() -> None:
-    state = AnalysisTrackState(
-        kind=TrackStateKind.ANALYSIS_ACTIVE,
-        submitted_at=date(2026, 4, 18),
-        submitted_event_id=8,
-        days_since_submit=7,
-        is_retake=False,
-    )
-    line = build_track_b_line(state)
-    assert "7 дней без результата" in line
+# ─────────────────────────────────────────────────────────────────────────
+# TREATMENT_ACTIVE — treatment_end_date + «short» on next line
+# ─────────────────────────────────────────────────────────────────────────
 
 
-def test_retake_submitted_wait_result_ru() -> None:
-    state = AnalysisTrackState(
-        kind=TrackStateKind.ANALYSIS_ACTIVE,
-        submitted_at=date(2026, 5, 5),
-        submitted_event_id=8,
-        days_since_submit=1,
-        is_retake=True,
-    )
-    line = build_track_b_line(state)
-    assert "Пересдала анализы 05.05.2026" in line
-
-
-def test_retake_submitted_overdue_ru() -> None:
-    state = AnalysisTrackState(
-        kind=TrackStateKind.ANALYSIS_ACTIVE,
-        submitted_at=date(2026, 5, 5),
-        submitted_event_id=8,
-        days_since_submit=8,
-        is_retake=True,
-    )
-    line = build_track_b_line(state)
-    assert "Пересдала 05.05.2026" in line
-    assert "8 дней без результата" in line
-
-
-# ===== TREATMENT_ACTIVE (in-time / overdue) =====
-
-
-def test_treatment_in_time_ru() -> None:
+def test_treatment_active_with_short_ru(ru_lang: None) -> None:
+    _ = ru_lang
     state = AnalysisTrackState(
         kind=TrackStateKind.TREATMENT_ACTIVE,
-        treatment_end_date=date(2026, 5, 2),
-        treatment_event_id=10,
+        treatment_end_date=date(2026, 6, 14),
+        short_ru="Хламидиоз",
+        short_uz="Xlamidioz",
     )
-    line = build_track_b_line(state)
-    # S13 §3.1: «short» prefix only when state.short_ru non-empty (legacy events
-    # without short_* still render the bare line as before).
-    assert line == "🤒 Лечится до 02.05.2026"
+    assert build_track_b_line(state) == "🤒 <b>Лечение</b> 14 июня\n«Хламидиоз»"
 
 
-def test_treatment_overdue_ru() -> None:
+def test_treatment_active_no_short_ru(ru_lang: None) -> None:
+    """Legacy events without `short_*` render the bare line (no quote line)."""
+    _ = ru_lang
     state = AnalysisTrackState(
         kind=TrackStateKind.TREATMENT_ACTIVE,
-        treatment_end_date=date(2026, 5, 2),
-        treatment_event_id=10,
-        overdue_days=3,
+        treatment_end_date=date(2026, 6, 14),
     )
-    line = build_track_b_line(state)
-    assert "Лечение до 02.05.2026 — срок прошёл" in line
+    assert build_track_b_line(state) == "🤒 <b>Лечение</b> 14 июня"
 
 
-# ===== CLOSED_SUCCESS =====
+def test_treatment_active_uz(uz_lang: None) -> None:
+    _ = uz_lang
+    state = AnalysisTrackState(
+        kind=TrackStateKind.TREATMENT_ACTIVE,
+        treatment_end_date=date(2026, 6, 14),
+        short_ru="x",
+        short_uz="Xlamidioz",
+    )
+    out = build_track_b_line(state)
+    assert "<b>Davolash</b>" in out
+    assert "«Xlamidioz»" in out
 
 
-def test_closed_success_verdict_ok_ru() -> None:
+# ─────────────────────────────────────────────────────────────────────────
+# CLOSED_SUCCESS substage=doctor_1st (verdict=ok)
+# ─────────────────────────────────────────────────────────────────────────
+
+
+def test_closed_success_doctor_1st_ok_ru(ru_lang: None) -> None:
+    _ = ru_lang
     state = AnalysisTrackState(
         kind=TrackStateKind.CLOSED_SUCCESS,
-        submitted_at=date(2026, 4, 18),
+        substage="doctor_1st",
+        closed_at=date(2026, 5, 18),
         verdict="ok",
-        closed_at=date(2026, 4, 21),
     )
-    line = build_track_b_line(state)
-    assert "Анализы сданы 18.04.2026 — всё ок" in line
+    assert build_track_b_line(state) == "✅ <b>1-й врач</b> 18 мая"
 
 
-# ===== CLOSED_NEGATIVE =====
+def test_closed_success_doctor_1st_ok_uz(uz_lang: None) -> None:
+    _ = uz_lang
+    state = AnalysisTrackState(
+        kind=TrackStateKind.CLOSED_SUCCESS,
+        substage="doctor_1st",
+        closed_at=date(2026, 5, 18),
+        verdict="ok",
+    )
+    out = build_track_b_line(state)
+    assert "✅ <b>1-shifokor</b>" in out
+    assert "18 may" in out
 
 
-def test_closed_no_show_ru() -> None:
+# ─────────────────────────────────────────────────────────────────────────
+# CLOSED_NEGATIVE substage=appointment (no_show)
+# ─────────────────────────────────────────────────────────────────────────
+
+
+def test_closed_negative_no_show_ru_shows_short(ru_lang: None) -> None:
+    _ = ru_lang
     state = AnalysisTrackState(
         kind=TrackStateKind.CLOSED_NEGATIVE,
+        substage="appointment",
         appointment_date=date(2026, 4, 22),
         closed_reason_code=ReasonCode.NO_SHOW.value,
-        closed_reason_ru="не отвечает, связи нет",
-        closed_reason_uz="javob bermayapti",
-        closed_at=date(2026, 4, 23),
+        closed_reason_ru="Не пришла",
+        closed_reason_uz="Kelmadi",
     )
-    line = build_track_b_line(state)
-    assert "Не пришла на анализы 22.04.2026" in line
-    assert "не отвечает, связи нет" in line
+    assert build_track_b_line(state) == "❌ <b>Анализы</b> 22 апреля\n«Не пришла»"
 
 
-def test_closed_no_show_truncates_long_reason() -> None:
-    long_reason = "не отвечает уже больше недели и совсем пропала с радаров"
+def test_closed_negative_no_show_uz(uz_lang: None) -> None:
+    _ = uz_lang
     state = AnalysisTrackState(
         kind=TrackStateKind.CLOSED_NEGATIVE,
-        appointment_date=date(2026, 4, 22),
-        closed_reason_code=ReasonCode.NO_SHOW.value,
-        closed_reason_ru=long_reason,
-    )
-    line = build_track_b_line(state)
-    assert "..." in line
-    # Original full reason is NOT in the line.
-    assert long_reason not in line
-
-
-def test_closed_treatment_failed_ru() -> None:
-    state = AnalysisTrackState(
-        kind=TrackStateKind.CLOSED_NEGATIVE,
-        treatment_end_date=date(2026, 5, 2),
-        closed_reason_code=ReasonCode.NOT_TREATED.value,
-        closed_reason_ru="не пошла в аптеку",
-    )
-    line = build_track_b_line(state)
-    assert "Лечилась до 02.05.2026 (не прошла)" in line
-    assert "не пошла в аптеку" in line
-
-
-def test_closed_doctor_reject_fallback_ru() -> None:
-    """Mode 3 normally takes over via compute_card_mode; this is the fallback."""
-    state = AnalysisTrackState(
-        kind=TrackStateKind.CLOSED_NEGATIVE,
-        closed_at=date(2026, 4, 21),
-        verdict="rejected",
-        closed_reason_code=ReasonCode.DOCTOR_REJECT.value,
-        closed_reason_ru="бесплодие 2 степени",
-    )
-    line = build_track_b_line(state)
-    assert "Не подходит по анализам 21.04.2026" in line
-    assert "бесплодие 2 степени" in line
-
-
-# ===== UZ branch coverage (substring) =====
-
-
-def test_uz_appointed_in_time() -> None:
-    _lang_var.set("uz")
-    state = AnalysisTrackState(
-        kind=TrackStateKind.ANALYSIS_ACTIVE,
-        appointment_date=date(2026, 4, 22),
-        is_retake=False,
-    )
-    line = build_track_b_line(state)
-    assert "Tahlilga keladi 22.04.2026" in line
-
-
-def test_uz_treatment_in_time() -> None:
-    _lang_var.set("uz")
-    state = AnalysisTrackState(
-        kind=TrackStateKind.TREATMENT_ACTIVE,
-        treatment_end_date=date(2026, 5, 2),
-    )
-    line = build_track_b_line(state)
-    assert "Davolanmoqda 02.05.2026 gacha" in line
-
-
-def test_uz_closed_no_show_uses_uz_reason() -> None:
-    _lang_var.set("uz")
-    state = AnalysisTrackState(
-        kind=TrackStateKind.CLOSED_NEGATIVE,
+        substage="appointment",
         appointment_date=date(2026, 4, 22),
         closed_reason_code=ReasonCode.NO_SHOW.value,
         closed_reason_ru="ru text",
-        closed_reason_uz="javob bermayapti",
+        closed_reason_uz="Kelmadi",
     )
-    line = build_track_b_line(state)
-    assert "javob bermayapti" in line
-    assert "ru text" not in line
+    out = build_track_b_line(state)
+    assert "❌ <b>Tahlillar</b>" in out
+    assert "«Kelmadi»" in out
+    assert "ru text" not in out
 
 
-# ===== S13 sub-scope A: «short» quote embedding =====
+# ─────────────────────────────────────────────────────────────────────────
+# CLOSED_NEGATIVE substage=doctor_1st (verdict=rejected)
+# ─────────────────────────────────────────────────────────────────────────
 
 
-def test_treatment_active_embeds_short_in_quotes_ru() -> None:
-    """S13 §3.1 — TREATMENT_ACTIVE renders `«{short_ru}»` next to date."""
-    state = AnalysisTrackState(
-        kind=TrackStateKind.TREATMENT_ACTIVE,
-        short_ru="Хламидиоз",
-        short_uz="Xlamidioz",
-        full_ru="Антибиотики 14 дней.",
-        full_uz="Antibiotik 14 kun.",
-        treatment_end_date=date(2026, 6, 14),
-    )
-    line = build_track_b_line(state)
-    assert "«Хламидиоз»" in line
-    assert "14.06.2026" in line
-
-
-def test_treatment_active_omits_quotes_when_short_empty() -> None:
-    """No `«»` rendered when `short_*` empty (legacy events)."""
-    state = AnalysisTrackState(
-        kind=TrackStateKind.TREATMENT_ACTIVE,
-        treatment_end_date=date(2026, 5, 2),
-    )
-    line = build_track_b_line(state)
-    assert "«" not in line
-
-
-def test_treatment_cancel_embeds_short_in_quotes_ru() -> None:
-    """S13 §3.1 — closed_negative TREATMENT_CANCEL renders `«»` quote."""
+def test_closed_negative_doctor_1st_rejected_ru(ru_lang: None) -> None:
+    _ = ru_lang
     state = AnalysisTrackState(
         kind=TrackStateKind.CLOSED_NEGATIVE,
+        substage="doctor_1st",
+        closed_at=date(2026, 5, 18),
+        verdict="rejected",
+        closed_reason_code=ReasonCode.DOCTOR_REJECT.value,
+        closed_reason_ru="Бесплодие",
+        closed_reason_uz="Bepushtlik",
+    )
+    assert build_track_b_line(state) == "❌ <b>1-й врач</b> 18 мая\n«Бесплодие»"
+
+
+def test_closed_negative_doctor_1st_rejected_uz(uz_lang: None) -> None:
+    _ = uz_lang
+    state = AnalysisTrackState(
+        kind=TrackStateKind.CLOSED_NEGATIVE,
+        substage="doctor_1st",
+        closed_at=date(2026, 5, 18),
+        verdict="rejected",
+        closed_reason_code=ReasonCode.DOCTOR_REJECT.value,
+        closed_reason_ru="Бесплодие",
+        closed_reason_uz="Bepushtlik",
+    )
+    out = build_track_b_line(state)
+    assert "❌ <b>1-shifokor</b>" in out
+    assert "«Bepushtlik»" in out
+
+
+# ─────────────────────────────────────────────────────────────────────────
+# CLOSED_NEGATIVE substage=treatment (not_treated)
+# ─────────────────────────────────────────────────────────────────────────
+
+
+def test_closed_negative_treatment_failed_ru(ru_lang: None) -> None:
+    _ = ru_lang
+    state = AnalysisTrackState(
+        kind=TrackStateKind.CLOSED_NEGATIVE,
+        substage="treatment",
         treatment_end_date=date(2026, 5, 2),
         closed_reason_code=ReasonCode.NOT_TREATED.value,
-        closed_reason_ru="бросила сама",
-        closed_reason_uz="o'zi tashladi",
+        closed_reason_ru="Бросила",
+        closed_reason_uz="Tashladi",
     )
-    line = build_track_b_line(state)
-    assert "«бросила сама»" in line
+    assert build_track_b_line(state) == "❌ <b>Лечение</b> 2 мая\n«Бросила»"
 
 
-def test_no_show_embeds_short_in_quotes_uz() -> None:
-    """S13 §3.1 — closed_negative NO_SHOW renders `«»` quote (UZ branch)."""
-    _lang_var.set("uz")
+def test_closed_negative_treatment_failed_uz(uz_lang: None) -> None:
+    _ = uz_lang
     state = AnalysisTrackState(
         kind=TrackStateKind.CLOSED_NEGATIVE,
-        appointment_date=date(2026, 4, 22),
-        closed_reason_code=ReasonCode.NO_SHOW.value,
-        closed_reason_ru="забыла",
-        closed_reason_uz="unutgan",
+        substage="treatment",
+        treatment_end_date=date(2026, 5, 2),
+        closed_reason_code=ReasonCode.NOT_TREATED.value,
+        closed_reason_ru="Бросила",
+        closed_reason_uz="Tashladi",
+    )
+    out = build_track_b_line(state)
+    assert "❌ <b>Davolash</b>" in out
+    assert "«Tashladi»" in out
+
+
+# ─────────────────────────────────────────────────────────────────────────
+# Defensive: missing substage / dates / unknown kind → "" (not crash)
+# ─────────────────────────────────────────────────────────────────────────
+
+
+def test_unknown_substage_returns_empty(ru_lang: None) -> None:
+    _ = ru_lang
+    state = AnalysisTrackState(
+        kind=TrackStateKind.CLOSED_NEGATIVE,
+        substage=None,
+        closed_at=date(2026, 5, 18),
+    )
+    assert build_track_b_line(state) == ""
+
+
+def test_appointment_substage_no_date_returns_empty(ru_lang: None) -> None:
+    _ = ru_lang
+    state = AnalysisTrackState(
+        kind=TrackStateKind.ANALYSIS_ACTIVE,
+        substage="appointment",
+        appointment_date=None,
+    )
+    assert build_track_b_line(state) == ""
+
+
+# ─────────────────────────────────────────────────────────────────────────
+# HTML-escape on user-supplied short
+# ─────────────────────────────────────────────────────────────────────────
+
+
+def test_short_escapes_html_metachars_in_treatment(ru_lang: None) -> None:
+    _ = ru_lang
+    state = AnalysisTrackState(
+        kind=TrackStateKind.TREATMENT_ACTIVE,
+        treatment_end_date=date(2026, 6, 14),
+        short_ru="<script>",
+        short_uz="<script>",
     )
     line = build_track_b_line(state)
-    assert "«unutgan»" in line
+    assert "<script>" not in line
+    assert "&lt;script&gt;" in line
+
+
+def test_short_escapes_html_metachars_in_closed_negative(ru_lang: None) -> None:
+    _ = ru_lang
+    state = AnalysisTrackState(
+        kind=TrackStateKind.CLOSED_NEGATIVE,
+        substage="appointment",
+        appointment_date=date(2026, 4, 22),
+        closed_reason_code=ReasonCode.NO_SHOW.value,
+        closed_reason_ru="<b>x</b>",
+    )
+    line = build_track_b_line(state)
+    assert "&lt;b&gt;x&lt;/b&gt;" in line

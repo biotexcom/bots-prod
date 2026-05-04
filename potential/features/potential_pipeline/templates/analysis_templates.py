@@ -1,4 +1,22 @@
-"""Bilingual templates + HintTables for Track B (analyses + treatment) -- Phase S5."""
+"""Bilingual templates for Track B (analyses + treatment).
+
+Phase S14 §7.6 + Rule 10 — main-card track-line uses the Y-format:
+
+    {icon} <b>{stage}</b> {date}
+    «{short}»                       ← only when the closing event has LLM short_*
+    <blockquote expandable>{full_*}</blockquote>  ← appended by main_card
+
+Stage labels per substage:
+    appointment        → 🧪 Анализы          (active or no_show closed)
+    doctor_1st_waiting → 🥼 1-й врач         (active, post-submit pre-verdict)
+    treatment (active) → 🤒 Лечение          (TREATMENT_ACTIVE, with short)
+    doctor_1st         → ✅/❌ 1-й врач      (CLOSED_* with verdict)
+    treatment (closed) → ❌ Лечение          (CLOSED_NEGATIVE not_treated)
+
+S15 will add `🥼🥼 2-й врач` (donor) variants.
+Trainee-supplied data (`short`) is HTML-escaped at the boundary in the
+line builder — these template methods receive already-escaped values.
+"""
 
 from __future__ import annotations
 
@@ -8,122 +26,81 @@ from libs.i18n import _t
 from potential.common.hints import HintRule, HintTable
 
 # -----------------------------------------------------------------------------
-# Main-card Track B status lines (main-card.md "Все состояния трека Б")
+# Main-card Track B status lines (Y-format per S14 Rule 10)
 # -----------------------------------------------------------------------------
 
 
 @dataclass(frozen=True, slots=True)
 class AnalysisMainLineTemplates:
-    """Formatted string per Track B main-card state."""
+    """Y-format track-line strings per Track B main-card state (S14 §7.6)."""
+
+    # ---- ANALYSIS_ACTIVE ----
 
     @staticmethod
-    def analyses_not_scheduled() -> str:
-        return _t(ru="🧪 Анализы — не назначено", uz="🧪 Tahlillar — tayinlanmagan")
-
-    @staticmethod
-    def analyses_appointed_in_time(appointment_iso: str) -> str:
+    def track_b_appointment(*, day_month: str) -> str:
+        """Active analysis appointment (in-time OR overdue — same icon/format)."""
         return _t(
-            ru=f"🧪 Придёт на анализы {appointment_iso}",
-            uz=f"🧪 Tahlilga keladi {appointment_iso}",
+            ru=f"🧪 <b>Анализы</b> {day_month}",
+            uz=f"🧪 <b>Tahlillar</b> {day_month}",
         )
 
     @staticmethod
-    def analyses_appointed_overdue(appointment_iso: str) -> str:
+    def track_b_doctor_1st_waiting(*, day_month: str) -> str:
+        """Submitted, waiting for 1st doctor's verdict."""
         return _t(
-            ru=f"🧪 Должна была прийти {appointment_iso} — не пришла?",
-            uz=f"🧪 {appointment_iso} kelishi kerak edi — kelmadimi?",
+            ru=f"🥼 <b>1-й врач</b> {day_month}",
+            uz=f"🥼 <b>1-shifokor</b> {day_month}",
+        )
+
+    # ---- TREATMENT_ACTIVE ----
+
+    @staticmethod
+    def track_b_treatment_active(*, day_month: str, short: str) -> str:
+        """Active treatment cycle — `«short»` on next line (already escaped)."""
+        if short:
+            return _t(
+                ru=f"🤒 <b>Лечение</b> {day_month}\n«{short}»",
+                uz=f"🤒 <b>Davolash</b> {day_month}\n«{short}»",
+            )
+        return _t(
+            ru=f"🤒 <b>Лечение</b> {day_month}",
+            uz=f"🤒 <b>Davolash</b> {day_month}",
+        )
+
+    # ---- CLOSED_SUCCESS ----
+
+    @staticmethod
+    def track_b_closed_doctor_1st_ok(*, day_month: str) -> str:
+        """1st doctor approved — date = `closed_at`."""
+        return _t(
+            ru=f"✅ <b>1-й врач</b> {day_month}",
+            uz=f"✅ <b>1-shifokor</b> {day_month}",
+        )
+
+    # ---- CLOSED_NEGATIVE ----
+
+    @staticmethod
+    def track_b_closed_appointment_no_show(*, day_month: str, short: str) -> str:
+        """No-show on appointment — `❌` + short on next line (already escaped)."""
+        return _t(
+            ru=f"❌ <b>Анализы</b> {day_month}\n«{short}»",
+            uz=f"❌ <b>Tahlillar</b> {day_month}\n«{short}»",
         )
 
     @staticmethod
-    def retake_appointed_in_time(appointment_iso: str) -> str:
+    def track_b_closed_doctor_1st_rejected(*, day_month: str, short: str) -> str:
+        """1st doctor rejected — `❌` + short on next line (already escaped)."""
         return _t(
-            ru=f"🧪 Придёт на пересдачу {appointment_iso}",
-            uz=f"🧪 Qayta topshirishga keladi {appointment_iso}",
+            ru=f"❌ <b>1-й врач</b> {day_month}\n«{short}»",
+            uz=f"❌ <b>1-shifokor</b> {day_month}\n«{short}»",
         )
 
     @staticmethod
-    def retake_appointed_overdue(appointment_iso: str) -> str:
+    def track_b_closed_treatment_failed(*, day_month: str, short: str) -> str:
+        """Treatment cancelled / failed — `❌` + short on next line (already escaped)."""
         return _t(
-            ru=f"🧪 Должна была пересдать {appointment_iso} — не пришла?",
-            uz=f"🧪 {appointment_iso} qayta topshirishi kerak edi — kelmadimi?",
-        )
-
-    @staticmethod
-    def analyses_submitted_wait_result(submitted_iso: str) -> str:
-        return _t(
-            ru=f"🧪 Сдала анализы {submitted_iso}, ждём результат",
-            uz=f"🧪 Tahlil topshirgan {submitted_iso}, natija kutilmoqda",
-        )
-
-    @staticmethod
-    def analyses_submitted_overdue(submitted_iso: str, days: int) -> str:
-        return _t(
-            ru=f"🧪 Сдала {submitted_iso}, {days} дней без результата",
-            uz=f"🧪 Topshirgan {submitted_iso}, {days} kun natija yo'q",
-        )
-
-    @staticmethod
-    def retake_submitted_wait_result(submitted_iso: str) -> str:
-        return _t(
-            ru=f"🧪 Пересдала анализы {submitted_iso}, ждём результат",
-            uz=f"🧪 Qayta topshirgan {submitted_iso}, natija kutilmoqda",
-        )
-
-    @staticmethod
-    def retake_submitted_overdue(submitted_iso: str, days: int) -> str:
-        return _t(
-            ru=f"🧪 Пересдала {submitted_iso}, {days} дней без результата",
-            uz=f"🧪 Qayta topshirgan {submitted_iso}, {days} kun natija yo'q",
-        )
-
-    @staticmethod
-    def treatment_in_time(end_iso: str, *, short: str = "") -> str:
-        """S13 §3.1: prefixes `«{short}» · ` when short is non-empty."""
-        prefix_ru = f"«{short}» · " if short else ""
-        prefix_uz = f"«{short}» · " if short else ""
-        return _t(
-            ru=f"🤒 {prefix_ru}Лечится до {end_iso}",
-            uz=f"🤒 {prefix_uz}Davolanmoqda {end_iso} gacha",
-        )
-
-    @staticmethod
-    def treatment_overdue(end_iso: str, *, short: str = "") -> str:
-        prefix_ru = f"«{short}» · " if short else ""
-        prefix_uz = f"«{short}» · " if short else ""
-        return _t(
-            ru=f"🤒 {prefix_ru}Лечение до {end_iso} — срок прошёл",
-            uz=f"🤒 {prefix_uz}Davolanish {end_iso} gacha — muddat o'tgan",
-        )
-
-    # Closed states (1-2 lines, ❌ / ✅ / 🔴 markers per main-card.md)
-
-    @staticmethod
-    def closed_analyses_ok(submitted_iso: str) -> str:
-        return _t(
-            ru=f"🧪✅ Анализы сданы {submitted_iso} — всё ок",
-            uz=f"🧪✅ Tahlillar topshirildi {submitted_iso} — hammasi yaxshi",
-        )
-
-    @staticmethod
-    def closed_analyses_no_show(appointment_iso: str, reason_truncated: str) -> str:
-        """S13 §3.1: `«{short}»` quote replaces the legacy `Причина:` line."""
-        return _t(
-            ru=f"🧪❌ Не пришла на анализы {appointment_iso} · «{reason_truncated}»",
-            uz=f"🧪❌ Tahlilga kelmadi {appointment_iso} · «{reason_truncated}»",
-        )
-
-    @staticmethod
-    def closed_treatment_failed(end_iso: str, reason_truncated: str) -> str:
-        return _t(
-            ru=f"🤒 Лечилась до {end_iso} (не прошла) · «{reason_truncated}»",
-            uz=f"🤒 Davolangan {end_iso} gacha (o'tmadi) · «{reason_truncated}»",
-        )
-
-    @staticmethod
-    def rejected_by_doctor(date_iso: str, reason_truncated: str) -> str:
-        return _t(
-            ru=f"🔴 Не подходит по анализам {date_iso} · «{reason_truncated}»",
-            uz=f"🔴 Tahlillar bo'yicha mos emas {date_iso} · «{reason_truncated}»",
+            ru=f"❌ <b>Лечение</b> {day_month}\n«{short}»",
+            uz=f"❌ <b>Davolash</b> {day_month}\n«{short}»",
         )
 
 

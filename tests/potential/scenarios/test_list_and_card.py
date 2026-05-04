@@ -123,8 +123,10 @@ async def test_single_candidate_end_to_end(
     await drain_pending_card_renders()
     card_call = bot.edit_message_text.call_args
     card_edit_text = card_call.args[0] if card_call.args else card_call.kwargs["text"]
-    assert "Цикл/Коки — не назначено" in card_edit_text
-    assert "Анализы — не назначено" in card_edit_text
+    # S14 Rule 10 + §7.5: empty tracks render no placeholder lines.
+    assert "Цикл/Коки — не назначено" not in card_edit_text
+    assert "Анализы — не назначено" not in card_edit_text
+    assert "Маша" in card_edit_text
     card_kb = card_call.kwargs["reply_markup"]
     # 4 pair-rows + BACK_TO_LIST row
     assert len(card_kb.inline_keyboard) == 5

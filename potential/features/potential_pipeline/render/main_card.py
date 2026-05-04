@@ -127,8 +127,11 @@ def _build_mode_body(card: PotentialCardData) -> str:
     )
     if block_a:
         parts.append(block_a)
-    line_b = _html.escape(build_track_b_line(card.track_b))
-    parts.append(line_b)
+    # S14 §7.6 — Track B line builder produces HTML-safe output (own `<b>`
+    # tags + escaped trainee data); do NOT double-escape here. EMPTY → "".
+    line_b = build_track_b_line(card.track_b)
+    if line_b:
+        parts.append(line_b)
     block_b = format_full_text_block(
         full_ru=card.track_b.full_ru,
         full_uz=card.track_b.full_uz,

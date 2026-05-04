@@ -1,140 +1,109 @@
-"""Pure formatter for the main-card Track B row (Phase S5).
+"""Phase S14 §7.6 + Rule 10 — Track B track-line for main card.
 
-Reused by:
-- `render/main_card.py::_build_mode_body` (Mode 1 main card)
-- `render/formatting.py::format_candidate_state_lines` (list rows)
-- `tests/potential/features/potential_pipeline/test_track_b_line.py`
+Y-format dispatcher driven by `(kind, substage)`:
 
-Returns a single-line (or two-line for closed-with-reason) bilingual string.
-Reads `_lang_var` ContextVar; never mutates anything.
+    EMPTY                                       → ""
+    ANALYSIS_ACTIVE  + appointment              → 🧪 <b>Анализы</b> {day_month}
+    ANALYSIS_ACTIVE  + doctor_1st_waiting       → 🥼 <b>1-й врач</b> {day_month}
+    TREATMENT_ACTIVE                            → 🤒 <b>Лечение</b> {day_month}
+                                                  «{short}»
+    CLOSED_SUCCESS   + doctor_1st               → ✅ <b>1-й врач</b> {day_month}
+    CLOSED_NEGATIVE  + appointment              → ❌ <b>Анализы</b> {day_month}
+                                                  «{short}»
+    CLOSED_NEGATIVE  + doctor_1st               → ❌ <b>1-й врач</b> {day_month}
+                                                  «{short}»
+    CLOSED_NEGATIVE  + treatment                → ❌ <b>Лечение</b> {day_month}
+                                                  «{short}»
 
-Truncates closed reason text to 30 characters per main-card.md "Обрезка
-длинной причины".
+S15 will add `🥼🥼 2-й врач` lines for the donor verdict path
+(`donor_2nd_waiting` / `doctor_2nd` substages).
+
+Date selection per state:
+* ANALYSIS_ACTIVE substage=appointment       → `appointment_date`
+* ANALYSIS_ACTIVE substage=doctor_1st_waiting → `submitted_at`
+                                                (proxy for expected-result-date
+                                                until Phase 9 wires DatePicker)
+* TREATMENT_ACTIVE                           → `treatment_end_date`
+* CLOSED_NEGATIVE substage=appointment       → `appointment_date`
+* CLOSED_NEGATIVE substage=treatment         → `treatment_end_date`
+* CLOSED_*       substage=doctor_1st         → `closed_at`
+
+Trainee-supplied `short_*` is HTML-escaped here. The `<blockquote>{full_*}`
+accordion is appended by the main-card body builder, NOT this module.
 """
 
 from __future__ import annotations
 
-from datetime import date
-from typing import Final
+import html as _html
 
 from libs.i18n import _lang_var
+from potential.features.potential_pipeline.render.weekday import format_day_month
 from potential.features.potential_pipeline.templates.analysis_templates import (
     AnalysisMainLineTemplates,
 )
-from potential.models.enums import ReasonCode, TrackStateKind
+from potential.models.enums import TrackStateKind
 from potential.models.track_state import AnalysisTrackState
 
-_DD_MM_YYYY: Final[str] = "%d.%m.%Y"
-_REASON_MAX: Final[int] = 30
 
+def _short(state: AnalysisTrackState) -> str:
+    """Pick localized short and HTML-escape — line builder's responsibility.
 
-def _fmt_date(d: date) -> str:
-    return d.strftime(_DD_MM_YYYY)
-
-
-def _truncate(reason: str) -> str:
-    if len(reason) > _REASON_MAX:
-        return reason[:_REASON_MAX] + "..."
-    return reason
-
-
-def _localized_reason(state: AnalysisTrackState) -> str:
-    return state.closed_reason_uz if _lang_var.get() == "uz" else state.closed_reason_ru
+    Falls back to `closed_reason_*` for closed states and to `short_*` for
+    TREATMENT_ACTIVE (where short_* is the latest-extension summary).
+    """
+    is_uz = _lang_var.get() == "uz"
+    if state.kind == TrackStateKind.TREATMENT_ACTIVE:
+        raw = state.short_uz if is_uz else state.short_ru
+    else:
+        raw = state.closed_reason_uz if is_uz else state.closed_reason_ru
+    return _html.escape(raw or "")
 
 
 def build_track_b_line(state: AnalysisTrackState) -> str:
-    """Return the single-line (or 2-line) Track B status for the main card."""
+    """Y-format Track B track-line — see module docstring for the catalog."""
     if state.kind == TrackStateKind.EMPTY:
-        return AnalysisMainLineTemplates.analyses_not_scheduled()
+        return ""
 
     if state.kind == TrackStateKind.ANALYSIS_ACTIVE:
-        return _build_analysis_active_line(state)
+        if state.substage == "doctor_1st_waiting" and state.submitted_at is not None:
+            return AnalysisMainLineTemplates.track_b_doctor_1st_waiting(
+                day_month=format_day_month(state.submitted_at),
+            )
+        if state.substage == "appointment" and state.appointment_date is not None:
+            return AnalysisMainLineTemplates.track_b_appointment(
+                day_month=format_day_month(state.appointment_date),
+            )
+        return ""
 
-    if state.kind == TrackStateKind.TREATMENT_ACTIVE:
-        return _build_treatment_active_line(state)
+    if state.kind == TrackStateKind.TREATMENT_ACTIVE and state.treatment_end_date:
+        return AnalysisMainLineTemplates.track_b_treatment_active(
+            day_month=format_day_month(state.treatment_end_date),
+            short=_short(state),
+        )
 
     if state.kind == TrackStateKind.CLOSED_SUCCESS:
-        return _build_closed_success_line(state)
+        if state.substage == "doctor_1st" and state.closed_at is not None:
+            return AnalysisMainLineTemplates.track_b_closed_doctor_1st_ok(
+                day_month=format_day_month(state.closed_at),
+            )
+        return ""
 
     if state.kind == TrackStateKind.CLOSED_NEGATIVE:
-        return _build_closed_negative_line(state)
-
-    # Defensive default keeps the UI rendering instead of crashing.
-    return AnalysisMainLineTemplates.analyses_not_scheduled()
-
-
-def _build_analysis_active_line(state: AnalysisTrackState) -> str:
-    is_retake = state.is_retake
-    if state.submitted_at is not None:
-        submitted_iso = _fmt_date(state.submitted_at)
-        days = state.days_since_submit
-        if days >= 5:
-            return (
-                AnalysisMainLineTemplates.retake_submitted_overdue(submitted_iso, days)
-                if is_retake
-                else AnalysisMainLineTemplates.analyses_submitted_overdue(
-                    submitted_iso,
-                    days,
-                )
+        if state.substage == "appointment" and state.appointment_date is not None:
+            return AnalysisMainLineTemplates.track_b_closed_appointment_no_show(
+                day_month=format_day_month(state.appointment_date),
+                short=_short(state),
             )
-        return (
-            AnalysisMainLineTemplates.retake_submitted_wait_result(submitted_iso)
-            if is_retake
-            else AnalysisMainLineTemplates.analyses_submitted_wait_result(submitted_iso)
-        )
+        if state.substage == "doctor_1st" and state.closed_at is not None:
+            return AnalysisMainLineTemplates.track_b_closed_doctor_1st_rejected(
+                day_month=format_day_month(state.closed_at),
+                short=_short(state),
+            )
+        if state.substage == "treatment" and state.treatment_end_date is not None:
+            return AnalysisMainLineTemplates.track_b_closed_treatment_failed(
+                day_month=format_day_month(state.treatment_end_date),
+                short=_short(state),
+            )
+        return ""
 
-    assert state.appointment_date is not None
-    appt_iso = _fmt_date(state.appointment_date)
-    if state.overdue_days > 0:
-        return (
-            AnalysisMainLineTemplates.retake_appointed_overdue(appt_iso)
-            if is_retake
-            else AnalysisMainLineTemplates.analyses_appointed_overdue(appt_iso)
-        )
-    return (
-        AnalysisMainLineTemplates.retake_appointed_in_time(appt_iso)
-        if is_retake
-        else AnalysisMainLineTemplates.analyses_appointed_in_time(appt_iso)
-    )
-
-
-def _build_treatment_active_line(state: AnalysisTrackState) -> str:
-    assert state.treatment_end_date is not None
-    end_iso = _fmt_date(state.treatment_end_date)
-    short = state.short_uz if _lang_var.get() == "uz" else state.short_ru
-    if state.overdue_days > 0:
-        return AnalysisMainLineTemplates.treatment_overdue(end_iso, short=short)
-    return AnalysisMainLineTemplates.treatment_in_time(end_iso, short=short)
-
-
-def _build_closed_success_line(state: AnalysisTrackState) -> str:
-    if state.verdict == "ok" and state.submitted_at is not None:
-        return AnalysisMainLineTemplates.closed_analyses_ok(
-            _fmt_date(state.submitted_at),
-        )
-    return AnalysisMainLineTemplates.analyses_not_scheduled()
-
-
-def _build_closed_negative_line(state: AnalysisTrackState) -> str:
-    reason = _truncate(_localized_reason(state))
-    rc = state.closed_reason_code
-    if rc == ReasonCode.NO_SHOW.value and state.appointment_date is not None:
-        return AnalysisMainLineTemplates.closed_analyses_no_show(
-            _fmt_date(state.appointment_date),
-            reason_truncated=reason,
-        )
-    if rc == ReasonCode.NOT_TREATED.value and state.treatment_end_date is not None:
-        return AnalysisMainLineTemplates.closed_treatment_failed(
-            _fmt_date(state.treatment_end_date),
-            reason_truncated=reason,
-        )
-    if rc == ReasonCode.DOCTOR_REJECT.value:
-        # Mode 3 normally replaces tracks with the rejection banner (compute_card_mode).
-        # If we render here it's the safety fallback (e.g. a card_mode test that uses
-        # only track state without finalization).
-        date_iso = _fmt_date(state.closed_at) if state.closed_at is not None else ""
-        return AnalysisMainLineTemplates.rejected_by_doctor(
-            date_iso=date_iso,
-            reason_truncated=reason,
-        )
-    return AnalysisMainLineTemplates.analyses_not_scheduled()
+    return ""

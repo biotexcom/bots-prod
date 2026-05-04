@@ -42,7 +42,7 @@ def _card(
 
 
 def test_mode_normal_renders_both_tracks_a_and_b() -> None:
-    """S14 §7.6 — Track A in Y-format, Track B legacy until Phase 3.3."""
+    """S14 §7.6 + Rule 10 — both tracks in Y-format."""
     card = _card(
         mode=CardMode.NORMAL,
         track_a=PeriodTrackState(
@@ -52,21 +52,22 @@ def test_mode_normal_renders_both_tracks_a_and_b() -> None:
         ),
         track_b=AnalysisTrackState(
             kind=TrackStateKind.ANALYSIS_ACTIVE,
+            substage="appointment",
             appointment_date=date(2026, 4, 22),
             appointment_event_id=10,
             is_retake=False,
         ),
     )
     text = build_main_card_text(card)
-    # Track A Y-format line first, Track B legacy line second.
     assert "🌙 <b>Месячные</b>" in text
-    assert "Придёт на анализы 22.04.2026" in text
+    assert "🧪 <b>Анализы</b>" in text
     a_idx = text.index("🌙 <b>Месячные</b>")
-    b_idx = text.index("Придёт на анализы")
+    b_idx = text.index("🧪 <b>Анализы</b>")
     assert a_idx < b_idx
 
 
 def test_mode_normal_track_a_active_track_b_empty() -> None:
+    """S14 Rule 10 — empty Track B renders nothing (no placeholder line)."""
     card = _card(
         mode=CardMode.NORMAL,
         track_a=PeriodTrackState(
@@ -78,8 +79,7 @@ def test_mode_normal_track_a_active_track_b_empty() -> None:
     )
     text = build_main_card_text(card)
     assert "🌙 <b>Месячные</b>" in text
-    # Track B placeholder kept until Phase 3.3.
-    assert "Анализы — не назначено" in text
+    assert "Анализы — не назначено" not in text
 
 
 def test_mode_normal_track_a_empty_track_b_active() -> None:
@@ -89,6 +89,7 @@ def test_mode_normal_track_a_empty_track_b_active() -> None:
         track_a=PeriodTrackState(),
         track_b=AnalysisTrackState(
             kind=TrackStateKind.ANALYSIS_ACTIVE,
+            substage="appointment",
             appointment_date=date(2026, 4, 22),
             appointment_event_id=10,
             is_retake=False,
@@ -96,4 +97,4 @@ def test_mode_normal_track_a_empty_track_b_active() -> None:
     )
     text = build_main_card_text(card)
     assert "Цикл/Коки — не назначено" not in text
-    assert "Придёт на анализы 22.04.2026" in text
+    assert "🧪 <b>Анализы</b> 22 апреля" in text

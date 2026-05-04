@@ -12,8 +12,19 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
+from typing import Literal
 
 from potential.models.enums import TrackStateKind
+
+AnalysisSubstage = Literal[
+    "appointment",
+    "doctor_1st_waiting",
+    "treatment",
+    "donor_2nd_waiting",
+    "doctor_1st",
+    "doctor_2nd",
+    "treatment_closed",
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,6 +57,15 @@ class PeriodTrackState:
 @dataclass(frozen=True, slots=True)
 class AnalysisTrackState:
     kind: TrackStateKind = TrackStateKind.EMPTY
+
+    # Phase S14 Rule 10 — substage discriminator. Drives the icon/label split:
+    #   appointment        → 🧪 Анализы          (active or no_show closed)
+    #   doctor_1st_waiting → 🥼 1-й врач         (active, post-submit pre-verdict)
+    #   doctor_1st         → ✅/❌ 1-й врач      (CLOSED_* with verdict)
+    #   treatment          → ❌ Лечение          (CLOSED_NEGATIVE not_treated)
+    #   donor_2nd_waiting / doctor_2nd → S15 (sur+donor program)
+    #   None               → TREATMENT_ACTIVE / EMPTY (no per-stage label)
+    substage: AnalysisSubstage | None = None
 
     # ANALYSIS_ACTIVE -- appointment phase (S5):
     appointment_date: date | None = None

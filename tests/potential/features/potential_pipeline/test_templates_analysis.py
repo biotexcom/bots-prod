@@ -35,126 +35,116 @@ def _reset_lang() -> None:
     _lang_var.set("ru")
 
 
-# ===== AnalysisMainLineTemplates =====
+# ===== AnalysisMainLineTemplates (Y-format per S14 Rule 10) =====
 
 
-def test_main_line_empty_ru_uz() -> None:
+def test_track_b_appointment_ru_uz() -> None:
     _lang_var.set("ru")
-    assert "не назначено" in AnalysisMainLineTemplates.analyses_not_scheduled()
-    _lang_var.set("uz")
-    assert "tayinlanmagan" in AnalysisMainLineTemplates.analyses_not_scheduled()
-
-
-def test_main_line_appointed_in_time_ru_uz() -> None:
-    _lang_var.set("ru")
-    line_ru = AnalysisMainLineTemplates.analyses_appointed_in_time("22.04.2026")
-    assert "Придёт" in line_ru
-    assert "22.04.2026" in AnalysisMainLineTemplates.analyses_appointed_in_time(
-        "22.04.2026",
+    assert (
+        AnalysisMainLineTemplates.track_b_appointment(day_month="22 апреля")
+        == "🧪 <b>Анализы</b> 22 апреля"
     )
     _lang_var.set("uz")
-    line_uz = AnalysisMainLineTemplates.analyses_appointed_in_time("22.04.2026")
-    assert "keladi" in line_uz
-
-
-def test_main_line_appointed_overdue_ru_uz() -> None:
-    _lang_var.set("ru")
-    text = AnalysisMainLineTemplates.analyses_appointed_overdue("22.04.2026")
-    assert "не пришла" in text
-    _lang_var.set("uz")
-    text_uz = AnalysisMainLineTemplates.analyses_appointed_overdue("22.04.2026")
-    assert "kelmadimi" in text_uz
-
-
-def test_main_line_retake_appointed_ru_uz() -> None:
-    _lang_var.set("ru")
-    assert "пересдачу" in AnalysisMainLineTemplates.retake_appointed_in_time(
-        "05.05.2026",
-    )
-    _lang_var.set("uz")
-    assert "Qayta topshirishga" in AnalysisMainLineTemplates.retake_appointed_in_time(
-        "05.05.2026",
+    assert "<b>Tahlillar</b>" in AnalysisMainLineTemplates.track_b_appointment(
+        day_month="22 aprel",
     )
 
 
-def test_main_line_submitted_wait_result_ru_uz() -> None:
+def test_track_b_doctor_1st_waiting_ru_uz() -> None:
     _lang_var.set("ru")
-    assert "ждём результат" in AnalysisMainLineTemplates.analyses_submitted_wait_result(
-        "18.04",
+    assert (
+        AnalysisMainLineTemplates.track_b_doctor_1st_waiting(day_month="15 мая")
+        == "🥼 <b>1-й врач</b> 15 мая"
     )
     _lang_var.set("uz")
-    text_uz = AnalysisMainLineTemplates.analyses_submitted_wait_result("18.04")
-    assert "natija kutilmoqda" in text_uz
+    out = AnalysisMainLineTemplates.track_b_doctor_1st_waiting(day_month="15 may")
+    assert "<b>1-shifokor</b>" in out
 
 
-def test_main_line_submitted_overdue_ru_uz() -> None:
+def test_track_b_treatment_active_with_short_ru_uz() -> None:
     _lang_var.set("ru")
-    text = AnalysisMainLineTemplates.analyses_submitted_overdue("18.04", 7)
-    assert "7 дней" in text and "без результата" in text
-    _lang_var.set("uz")
-    text_uz = AnalysisMainLineTemplates.analyses_submitted_overdue("18.04", 7)
-    assert "7 kun" in text_uz
-
-
-def test_main_line_treatment_in_time_ru_uz() -> None:
-    _lang_var.set("ru")
-    assert "Лечится" in AnalysisMainLineTemplates.treatment_in_time("02.05.2026")
-    _lang_var.set("uz")
-    assert "Davolanmoqda" in AnalysisMainLineTemplates.treatment_in_time("02.05.2026")
-
-
-def test_main_line_treatment_overdue_ru_uz() -> None:
-    _lang_var.set("ru")
-    text = AnalysisMainLineTemplates.treatment_overdue("02.05.2026")
-    assert "срок прошёл" in text
-    _lang_var.set("uz")
-    assert "muddat o'tgan" in AnalysisMainLineTemplates.treatment_overdue("02.05.2026")
-
-
-def test_main_line_closed_analyses_ok_ru_uz() -> None:
-    _lang_var.set("ru")
-    assert "всё ок" in AnalysisMainLineTemplates.closed_analyses_ok("18.04")
-    _lang_var.set("uz")
-    assert "hammasi yaxshi" in AnalysisMainLineTemplates.closed_analyses_ok("18.04")
-
-
-def test_main_line_closed_no_show_ru_uz() -> None:
-    _lang_var.set("ru")
-    text = AnalysisMainLineTemplates.closed_analyses_no_show(
-        "22.04.2026",
-        "не отвечает",
+    out_ru = AnalysisMainLineTemplates.track_b_treatment_active(
+        day_month="14 июня",
+        short="Хламидиоз",
     )
-    assert "Не пришла" in text
-    assert "не отвечает" in text
+    assert out_ru == "🤒 <b>Лечение</b> 14 июня\n«Хламидиоз»"
     _lang_var.set("uz")
-    text_uz = AnalysisMainLineTemplates.closed_analyses_no_show(
-        "22.04.2026",
-        "javob yo'q",
+    out_uz = AnalysisMainLineTemplates.track_b_treatment_active(
+        day_month="14 iyun",
+        short="Xlamidioz",
     )
-    assert "kelmadi" in text_uz
+    assert "<b>Davolash</b>" in out_uz
+    assert "«Xlamidioz»" in out_uz
 
 
-def test_main_line_closed_treatment_failed_ru_uz() -> None:
+def test_track_b_treatment_active_no_short_ru() -> None:
     _lang_var.set("ru")
-    text = AnalysisMainLineTemplates.closed_treatment_failed("02.05.2026", "сорвалась")
-    assert "не прошла" in text
-    assert "сорвалась" in text
-    _lang_var.set("uz")
-    text_uz = AnalysisMainLineTemplates.closed_treatment_failed(
-        "02.05.2026",
-        "tushib qoldi",
+    assert (
+        AnalysisMainLineTemplates.track_b_treatment_active(
+            day_month="14 июня",
+            short="",
+        )
+        == "🤒 <b>Лечение</b> 14 июня"
     )
-    assert "o'tmadi" in text_uz
 
 
-def test_main_line_rejected_by_doctor_ru_uz() -> None:
+def test_track_b_closed_doctor_1st_ok_ru_uz() -> None:
     _lang_var.set("ru")
-    text = AnalysisMainLineTemplates.rejected_by_doctor("21.04.2026", "бесплодие")
-    assert "Не подходит" in text
-    assert "🔴" in text
+    assert (
+        AnalysisMainLineTemplates.track_b_closed_doctor_1st_ok(day_month="18 мая")
+        == "✅ <b>1-й врач</b> 18 мая"
+    )
     _lang_var.set("uz")
-    text_uz = AnalysisMainLineTemplates.rejected_by_doctor("21.04.2026", "bepushtlik")
-    assert "mos emas" in text_uz
+    out = AnalysisMainLineTemplates.track_b_closed_doctor_1st_ok(day_month="18 may")
+    assert "✅ <b>1-shifokor</b>" in out
+
+
+def test_track_b_closed_appointment_no_show_ru_uz() -> None:
+    _lang_var.set("ru")
+    out_ru = AnalysisMainLineTemplates.track_b_closed_appointment_no_show(
+        day_month="22 апреля",
+        short="Не пришла",
+    )
+    assert out_ru == "❌ <b>Анализы</b> 22 апреля\n«Не пришла»"
+    _lang_var.set("uz")
+    out_uz = AnalysisMainLineTemplates.track_b_closed_appointment_no_show(
+        day_month="22 aprel",
+        short="Kelmadi",
+    )
+    assert "❌ <b>Tahlillar</b>" in out_uz
+    assert "«Kelmadi»" in out_uz
+
+
+def test_track_b_closed_doctor_1st_rejected_ru_uz() -> None:
+    _lang_var.set("ru")
+    out_ru = AnalysisMainLineTemplates.track_b_closed_doctor_1st_rejected(
+        day_month="18 мая",
+        short="Бесплодие",
+    )
+    assert out_ru == "❌ <b>1-й врач</b> 18 мая\n«Бесплодие»"
+    _lang_var.set("uz")
+    out_uz = AnalysisMainLineTemplates.track_b_closed_doctor_1st_rejected(
+        day_month="18 may",
+        short="Bepushtlik",
+    )
+    assert "❌ <b>1-shifokor</b>" in out_uz
+    assert "«Bepushtlik»" in out_uz
+
+
+def test_track_b_closed_treatment_failed_ru_uz() -> None:
+    _lang_var.set("ru")
+    out_ru = AnalysisMainLineTemplates.track_b_closed_treatment_failed(
+        day_month="2 мая",
+        short="Бросила",
+    )
+    assert out_ru == "❌ <b>Лечение</b> 2 мая\n«Бросила»"
+    _lang_var.set("uz")
+    out_uz = AnalysisMainLineTemplates.track_b_closed_treatment_failed(
+        day_month="2 may",
+        short="Tashladi",
+    )
+    assert "❌ <b>Davolash</b>" in out_uz
+    assert "«Tashladi»" in out_uz
 
 
 # ===== Hint tables =====

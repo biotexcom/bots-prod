@@ -140,6 +140,7 @@ def compute_track_b(
                 treatment_extension_count = 0
                 state = AnalysisTrackState(
                     kind=TrackStateKind.ANALYSIS_ACTIVE,
+                    substage="appointment",
                     appointment_date=appointment_date,
                     appointment_event_id=appointment_event_id,
                     is_retake=is_retake,
@@ -168,6 +169,9 @@ def compute_track_b(
                     full_uz=treatment_full_uz,
                     short_ru=treatment_short_ru,
                     short_uz=treatment_short_uz,
+                    # TREATMENT_ACTIVE has no substage label (Rule 10): icon is
+                    # 🤒 / Лечение regardless of upstream stage.
+                    substage=None,
                 )
 
         elif et == EventType.ACTION_EXTENDED:
@@ -176,8 +180,15 @@ def compute_track_b(
                 extension_count += 1
                 analysis_chain_ids.add(ev.id)
                 appointment_date = _parse_iso_date(str(p["new_appointment_date"]))
+                # Reschedule keeps the prior substage: pre-submit stays
+                # `appointment`, post-submit stays `doctor_1st_waiting`.
                 state = AnalysisTrackState(
                     kind=TrackStateKind.ANALYSIS_ACTIVE,
+                    substage=(
+                        "doctor_1st_waiting"
+                        if state.submitted_at is not None
+                        else "appointment"
+                    ),
                     appointment_date=appointment_date,
                     appointment_event_id=appointment_event_id,
                     is_retake=is_retake,
@@ -223,6 +234,7 @@ def compute_track_b(
                     treatment_short_uz = added_short_uz
                 state = AnalysisTrackState(
                     kind=TrackStateKind.TREATMENT_ACTIVE,
+                    substage=None,
                     treatment_end_date=treatment_end_date,
                     treatment_event_id=treatment_event_id,
                     treatment_description_ru=treatment_description_ru,
@@ -243,6 +255,7 @@ def compute_track_b(
                 submitted_at = _parse_iso_date(str(p["submitted_at"]))
                 state = AnalysisTrackState(
                     kind=TrackStateKind.ANALYSIS_ACTIVE,
+                    substage="doctor_1st_waiting",
                     appointment_date=appointment_date,
                     appointment_event_id=appointment_event_id,
                     is_retake=is_retake,
@@ -265,6 +278,7 @@ def compute_track_b(
             if verdict == "ok":
                 state = AnalysisTrackState(
                     kind=TrackStateKind.CLOSED_SUCCESS,
+                    substage="doctor_1st",
                     closed_at=closed_at,
                     verdict="ok",
                     submitted_at=state.submitted_at,
@@ -277,6 +291,7 @@ def compute_track_b(
             elif verdict == "rejected":
                 state = AnalysisTrackState(
                     kind=TrackStateKind.CLOSED_NEGATIVE,
+                    substage="doctor_1st",
                     closed_at=closed_at,
                     verdict="rejected",
                     closed_reason_code=ReasonCode.DOCTOR_REJECT.value,
@@ -305,6 +320,7 @@ def compute_track_b(
             if rc == ReasonCode.NO_SHOW.value and appointment_event_id is not None:
                 state = AnalysisTrackState(
                     kind=TrackStateKind.CLOSED_NEGATIVE,
+                    substage="appointment",
                     closed_at=ev.created_at.date(),
                     closed_reason_code=rc,
                     closed_reason_ru=reason_ru,
@@ -321,6 +337,7 @@ def compute_track_b(
             elif rc == ReasonCode.NOT_TREATED.value and treatment_event_id is not None:
                 state = AnalysisTrackState(
                     kind=TrackStateKind.CLOSED_NEGATIVE,
+                    substage="treatment",
                     closed_at=ev.created_at.date(),
                     closed_reason_code=rc,
                     closed_reason_ru=reason_ru,
