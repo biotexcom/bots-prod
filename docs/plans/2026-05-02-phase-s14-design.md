@@ -1201,6 +1201,53 @@ Track B перестаёт быть однозначно «Анализы». Н�
 - `tests/potential/.../test_track_b_*.py` — параметризация по substage
 - S15 + S17 design-doc'и — donor verdict track-line использует `🥼🥼` вместо `🧪`
 
+### Rule 11 — `[📅 Перенести]` везде = LLM compound flow (NEW session 2026-05-04)
+
+Все `[📅 Перенести]` действия унифицированы: LLM text input + DatePicker (compound flow).
+
+**Затрагиваемые места (7):**
+- sub_period — `[📅 Перенести]` на ожидание месячных
+- sub_analyses_waiting — `[📅 Перенести]` на дату прихода в клинику
+- sub_analyses_result — `[📅 Перенести]` на ожидание результата
+- sub_treatment — `[📅 Перенести]` на конец лечения
+- sub_other — `[📅 Перенести]` на конец Track C
+- sub_dif (S17) — `[📅 Перенести]` на дату ДИФ
+- sub_final (S17) — `[📅 Перенести]` на дату вылета
+- sub_donor_verdict (S15) — `[📅 Перенести]` на ожидание 2-го врача
+
+**Pattern:** один путь — manager пишет причину переноса + новую дату. Никаких 2-button choice'ов.
+
+**Rationale:**
+- В 90% случаев у manager есть свежий контекст (только что говорила с пациенткой)
+- Полный audit trail для статистики
+- Один UX везде = меньше mental load
+
+**Event-write:** новый event с `event_type: action_extended` + новый `short_*` / `full_*` от LLM + `new_date`.
+
+### Rule 12 — `[📅 Продлить]` везде = LLM compound flow (NEW session 2026-05-04)
+
+Унифицировано аналогично Rule 11. Отменяет S13 sub-scope C (2-button choice `[📅 Только дата]` / `[📝 Уточнить]`).
+
+**Затрагиваемые места (2):**
+- sub_coke — `[📅 Продлить]` (новая пачка коков)
+- sub_treatment — `[📅 Продлить]` (доктор продлил лечение)
+
+**Why супердыдает S13 §C:** в session 2026-05-04 решили что Продлить тоже всегда требует LLM текста — пациентка обычно даёт контекст («доктор сказал ещё 5 дней эутирокса» / «контроль через месяц»). 2-button choice оказался over-engineering.
+
+**Action для S14 implementation:** удалить `TreatmentProlongChoice` callback (prefix `tpc`) + `TreatmentProlongChoiceSG` 2 states + 2-button screen. Заменить прямым входом в compound flow.
+
+### Rule 13 — Иконка переноса/продления в track-line НЕ добавляется (NEW session 2026-05-04)
+
+Track-line показывает **current state** (текущая дата). Тот факт что дата была перенесена — НЕ отображается дополнительной иконкой (`↻` / `🔄`).
+
+**Где manager видит контекст переноса:**
+- На карточке: «short» рядом с track-line + blockquote с full text дают полный контекст. Если «short» = «перенесла на день» — это и есть индикатор.
+- В списке: только current state. История невидима — manager открывает карточку для деталей.
+
+**Rationale:** иконка `↻` загрязнит layout, не несёт количественной информации (1 vs 5 переносов), и «short» уже даёт смысл.
+
+**Статистика по переносам** считается из `candidate_events` SQL'ом (count events с `action_extended` per contact / per category / per period).
+
 ### Mode banners — ВСЕ УДАЛЕНЫ (итог §7.7)
 
 После Rule 1 + Rule 9 + S14 решений:

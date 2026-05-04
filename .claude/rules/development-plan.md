@@ -558,10 +558,13 @@ For PreconfirmTextInputFlow consumers (`archive_flow`, `return_flow`) the StateF
 8. **Track B остаётся 2-датный** (без промежуточной кнопки `[✅ Получила результаты]`). Стадии: `[✅ Сдала]` → DatePicker «когда ждём результат»; (sur+donor) `[✅ Подходит]` 1-й врач → DatePicker «когда 2-й врач».
 9. **Track C = обычный трек (Mode 2 OTHER_ACTIVE DELETED).** `[🔖 Другое]` больше не захватывает всю карточку как баннер — показывается как track-line рядом с A/B/D в 8-button layout. Параллелен с A/B (никакой эксклюзивности). Active → `🔖 <b>Другое</b> {date}` + «short» + blockquote; closed positive → `✅ <b>Другое</b> {date}`; closed negative → `❌ <b>Другое</b> {date}` + «short» + blockquote. Удаляется `mode_other_active_banner` template + `CardMode.OTHER_ACTIVE` enum value.
 10. **Track B substage icon transformation (NEW session 2026-05-04).** Кнопка + track-line меняют иконку и название по стадии: `[🧪 Анализы]` (appointment scheduled) → `[🥼 1-й врач]` (sdala, ждём вердикт) → `[🤒 Лечение]` (verdict_treatment) → `[🥼🥼 2-й врач]` (sur+donor 1-й OK, ждём 2-го). Closed states возвращаются к `❌`/`✅` + название стадии где закрытие случилось (`✅ 1-й врач 18 мая` / `❌ 2-й врач 22 мая`). Новый цикл повторного Track B возвращает кнопку к `[🧪 Анализы]`. В списке (S19) — те же иконки + labels по substage. Затрагивает: `compute_track_b`, `track_b_line.py`, `build_main_card_keyboard`, `analysis_templates.py`, S15 + S17 design'ы (donor использует `🥼🥼`).
+11. **Все `[📅 Перенести]` = LLM compound flow (NEW session 2026-05-04).** Унификация 7 мест (период / анализы appointment / анализы result / лечение / другое / ДИФ / Финал / 2-й врач). Manager всегда вводит причину + дату. Никаких 2-button choice. Event-write: `action_extended` с новыми `short_*`/`full_*` + `new_date`.
+12. **Все `[📅 Продлить]` = LLM compound flow (NEW session 2026-05-04).** Унификация 2 мест (коки новая пачка / лечение). **ОТМЕНЯЕТ S13 sub-scope C** (`TreatmentProlongChoice` 2-button screen) — удалить callback prefix `tpc` + SG + screen. Прямой вход в compound flow.
+13. **Иконка переноса/продления в track-line НЕ добавляется (NEW session 2026-05-04).** Track-line показывает current state. История переносов в blockquote + «short». Статистика — SQL из `candidate_events`.
 
 **ИТОГ Mode banners — ВСЕ УДАЛЕНЫ:** Mode 2 OTHER_ACTIVE (Rule 9) + Mode 3 REJECTED (Rule 1) + Mode 4 IN_PROGRAM (S14) + Mode 5 NOT_JOINED (S14, заменён `❌ Финал` track-line через S17). Карточка ВСЕГДА Normal — единая структура: header + track-lines (A/B/C/D) + 8-button keyboard. `compute_card_mode` упрощается до constant Normal или удаляется.
 
-Полная спецификация всех 10 правил с примерами карточек — `docs/plans/2026-05-02-phase-s14-design.md §7.7`.
+Полная спецификация всех 13 правил с примерами карточек — `docs/plans/2026-05-02-phase-s14-design.md §7.7`.
 
 #### Phase S13 (DONE — 2026-05-02): Main-card full-text rendering + compound-flow nav + 2-button Продлить + LLM error UX + legacy cleanup
 
