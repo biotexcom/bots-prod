@@ -135,7 +135,11 @@ Completed phases (S1a–S13): see `CLAUDE.md` per-phase done bullets, `PROGRESS.
 **Open items (TBD next session):**
 - Точные list-line labels для S15 + S17 новых states (уточнить donor verdict, ДИФ rescheduled, Финал rescheduled тексты)
 - `list_visible_tracks(card)` priority function — формализовать §3 exclusivity правила (C поглощает всё; D + A коки параллель)
-- **NEW:** Поиск — добавляем функционал поиска по списку (TBD — формат, scope)
+- ~~**NEW:** Поиск~~ → RESOLVED session 2026-05-04 part 6 (см. правило 22 в §7.7 ниже)
+
+**Decided session 2026-05-04 part 6 (search functionality):**
+
+22. **Поиск по имени (S19 §4.9 NEW):** кнопка `[🔍 Поиск]` отдельной строкой под фильтром+обновить. Submenu: `[🔍 «query»]` 🟢/🔵 (во всю ширину) + `[◀ Назад] [🗑 Сбросить]`. Manager пишет слово в чат → `name ILIKE '%query%'` (case-insensitive substring по `contact.name`) → бот удаляет её сообщение + перерисовывает список. Query до 20 chars (validation). Замена слова: старый query заменяется новым. `[◀ Назад]` — query остаётся активным; `[🗑 Сбросить]` — удаляет query (popup `✅ Поиск сброшен`). `[🔄 Обновить]` сбрасывает и фильтр и поиск. Persistence в `RedisPotentialSession.PotentialUIState.search_query`. Поиск + Фильтр **взаимоисключающие** — один режим за раз.
 
 **Sequencing:** S19 LAST в кластере card/list overhaul. Зависит от S14 (icon table, формат) + S15 (`WAITING_DONOR_VERDICT`) + S17 (Track D states). Recommended order: **S16 → S14 → S15 → S17 → S18 → S19**.
 
