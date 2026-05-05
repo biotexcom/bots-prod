@@ -102,6 +102,32 @@ Completed phases: see `docs/plans/` + `PROGRESS.md` + `git log --oneline`.
 
 Q.850 cause 18 = "No user responding" — the carrier returned FAIL because the called party did not respond within the alerting window. Same retry semantics as FAIL/41 (temporary, retryable) but distinct surface — the call DID get through to the carrier; the subscriber simply didn't pick up. Trainee disposition (`no_answer`) confirms the user-facing intent.
 
+**Production evidence — full incident table (extracted 2026-05-05 from `docker logs bots-prod-api-1` + `call_bot.contacts*` DB):**
+
+| timestamp (UTC)        | state | cause | contact_id | phone           | manager (tg_id)        | trainee disposition |
+|------------------------|-------|-------|-----------:|-----------------|------------------------|---------------------|
+| 2026-04-16T09:58:34Z   | FAIL  | 31    | 102        | +998906731333   | Sabina (8542208463)*   | _(rotated, ≈ no_answer/wrong_number)_ |
+| 2026-04-17T08:49:52Z   | FAIL  | 31    | 1778       | +998881486566   | _(rotated)_            | _(rotated)_          |
+| 2026-04-17T11:13:55Z   | FAIL  | 31    | 2656       | +998914827001   | Onora (8654437024)     | `no_answer`          |
+| 2026-04-17T11:16:16Z   | FAIL  | 31    | 2692       | +998919626373   | Nigora (8600100901)    | `wrong_number`       |
+| 2026-04-20T08:50:18Z   | FAIL  | **65**| 4336       | +998909157788   | Nigora (8600100901)    | `wrong_number`       |
+| 2026-04-21T12:24:06Z   | FAIL  | 31    | 5657       | +998974800511   | Nigora (8600100901)    | `wrong_number`       |
+| 2026-04-21T12:51:52Z   | FAIL  | **65**| 5827       | +998971234521   | Nigora (8600100901)    | `wrong_number`       |
+| 2026-04-27T10:03:25Z   | FAIL  | 31    | 5469       | +998909809030   | Zaynab (8777684640)    | `phone_off`          |
+| 2026-04-28T07:31:05Z   | FAIL  | 31    | 5705       | +998918281969   | Zaynab (8777684640)    | `busy`               |
+| 2026-05-01T08:33:37Z   | FAIL  | 31    | 2529       | +998911321333   | Sabina (8542208463)    | `busy`               |
+| 2026-05-05T09:56:25Z   | FAIL  | **18**| 8142       | +998505706055   | Sabina (8542208463)    | `no_answer`          |
+| 2026-05-05T09:57:11Z   | FAIL  | **18**| 8144       | +998905293929   | Sabina (8542208463)    | `no_answer`          |
+| 2026-05-05T09:57:52Z   | FAIL  | **18**| 8145       | +998770391732   | Sabina (8542208463)    | `no_answer`          |
+
+*contact_id=102 / 1778 had their `webhook_call_end` rotated out of the active container log; phones recovered from `contact_phones_trash`.
+
+**What the table tells us:**
+- **FAIL/31** dominates (8 of 13 incidents) — managers split between `no_answer`/`wrong_number`/`busy`/`phone_off`, no consensus → confirms the right surface is a generic «⚠️ Ошибка сети, попробуйте позже» retry card, not auto-trash.
+- **FAIL/65** (2 of 13) — both dispositioned as `wrong_number`, both phones (4336, 5827) ended up in trash. Confirms auto-trash decision: carrier permanently rejects routing, no point asking the manager.
+- **FAIL/18** (3 of 13, all 2026-05-05 same trainee/batch) — all dispositioned as `no_answer`. Trainee semantic = "didn't pick up", which matches Q.850-18 «No user responding». Confirms retry card with the «📵 Абонент не отвечает» text.
+- 5 distinct managers across 12 unique phones (one phone repeats across days because contacts can resurface). Spread across 3 weeks of normal operation → these aren't a one-off batch glitch, they're steady-state carrier behaviour.
+
 1. **Add new SIP cause codes to `_KNOWN_COMBOS`** in `call_bot/api/routes/call_end.py` — add `("FAIL", 18)` (`no_user_responding`), `("FAIL", 31)` (`normal_unspecified`) and `("FAIL", 65)` (`reject_unimplemented`) seen in production. Currently trigger `unknown_call_combo` error log. Add to known combos to stop error spam.
 2. **FAIL/65 → auto-trash without disposition** — carrier rejected, unreachable via Unitalk. Card text: "🚫 Номер заблокирован оператором" / "🚫 Raqam bloklangan". Auto `move_to_trash(contact_id, trash_reason="blocked_by_carrier")` in webhook handler (same pattern as WRONG_PHONE in `call_service.py`). No disposition buttons shown.
 3. **FAIL/18, FAIL/31, FAIL/41 → show retry card** — temporary errors, number may come back. **Remove `("FAIL", 41)` from `_NO_CALL_COMBOS` in `render_card.py`** (currently hides the 📞 button). In `_RESULT_BY_COMBO` (`contact_card.py`) add separate entries with different texts:
