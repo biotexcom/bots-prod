@@ -86,8 +86,6 @@ class CardAction(StrEnum):
     ANALYSES = "analyses"
     OTHER = "other"
     FINAL = "final"
-    HISTORY = "history"
-    HISTORY_BACK = "history_back"  # S7: back to main card from history sub-card
     RETURN_TO_QUEUE = "return_to_queue"
     ARCHIVE = "archive"
     BACK_TO_LIST = "back_to_list"
