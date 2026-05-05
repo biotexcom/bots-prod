@@ -8,14 +8,25 @@ Telegram bot. Two surfaces: trainee dialing flow (`call_bot/`) and потенц�
 - `.env` mirrors prod. `.env.test` for local dev (`ENV=test`).
 
 ## Development cycle — MANDATORY
-Every non-trivial task follows this pipeline. Skipping a step is forbidden.
+Each step runs in a FRESH session. At the end of every step you MUST output a handoff message describing what to do in the next session. The user reads it, runs `/clear`, starts a new session, and pastes the message to continue. Skipping a step is forbidden.
 
-1. **Brainstorm** — invoke `superpowers:brainstorming`. Research the problem, decide approach.
-2. **Design** — write decisions to `docs/plans/YYYY-MM-DD-<feature>-design.md`.
-3. **Plan** — invoke `superpowers:writing-plans` AFTER reading `.claude/rules/development-plan.md`. Output to `docs/plans/YYYY-MM-DD-<feature>.md` with TDD steps.
-4. **Skill review** — read every relevant global skill IN MAIN CONTEXT. Subagents are forbidden here; they summarize and lose details. After each skill, re-check the plan and fix gaps.
-5. **Execute** — invoke `superpowers:executing-plans`. Execute task-by-task IN MAIN CONTEXT.
-6. **Post-work** — strict order, no skip, no parallel: `/lint` → `/test-quality` → `/audit` → `/pr-review-toolkit:review-pr` → `/commit`. Subagents are allowed ONLY in `review-pr` (it requires independent evaluation; main context cannot self-review without confirmation bias).
+1. **Design** — invoke `superpowers:brainstorming`. Research the problem, decide approach, write decisions to `docs/plans/YYYY-MM-DD-<feature>-design.md`. → output handoff → `/clear` → step 2.
+2. **Plan** — read `CLAUDE.md` + `.claude/rules/development-plan.md` + the design file. Read every relevant global skill IN MAIN CONTEXT (subagents are forbidden here — they summarize and lose details). Then invoke `superpowers:writing-plans`. Output to `docs/plans/YYYY-MM-DD-<feature>.md` with TDD steps. → output handoff → `/clear` → step 3.
+3. **Execute** — invoke `superpowers:executing-plans`. Execute task-by-task IN MAIN CONTEXT. → output handoff → `/clear` → step 4.
+4. **Post-work** — runs in a CLEAN session. Strict order, no skip, no parallel: `/lint` → `/test-quality` → `/audit` → `/pr-review-toolkit:review-pr` → `/commit`. Subagents are allowed ONLY in `/pr-review-toolkit:review-pr` — it requires independent evaluation; the main context cannot self-review without confirmation bias. Every other step runs in main context.
+
+Handoff message format (paste verbatim into the new session after `/clear`):
+```
+Phase <feature> — continue with <next step name>. Read:
+- CLAUDE.md
+- .claude/rules/development-plan.md
+- docs/plans/YYYY-MM-DD-<feature>-design.md
+- docs/plans/YYYY-MM-DD-<feature>.md (if it exists yet)
+
+Done so far: <list>.
+Next: <concrete next action>.
+Watch out for: <any in-flight gotchas>.
+```
 
 ## Phase context budget — MANDATORY
 A phase (rules + skills + design + plan + code changes combined) MUST fit in 200K context tokens. Before starting a phase, estimate the budget. If the estimate exceeds 200K, STOP and propose splitting the phase into sub-phases. Do not start work that will not fit.

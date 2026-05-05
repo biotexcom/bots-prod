@@ -33,34 +33,14 @@ Read each, re-check the plan, fix gaps. IN MAIN CONTEXT.
 - Default: `pytest tests/call_bot/ tests/libs/ tests/potential/` (~15s).
 - Full suite: `pytest tests/`.
 
-## Multi-phase context handoff
-After every completed phase of a multi-phase plan, self-assess context usage. If estimate is ≥ 50%, do NOT start the next phase — output a handoff prompt for a clean session and stop.
+## Post-work — STRICTLY SEQUENTIAL (runs in a CLEAN session)
+Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fresh session — `/clear` after Execute, then start post-work.
 
-**Why 50%:** the harness loads ~10–15% just for setup. At 50% used, ~35% productive work remains for the next session — enough for 2–3 atomic tasks. At 60–70% used the next session is already in compaction zone where context fidelity drops.
-
-**Self-assessment signals** (Claude has no token introspection — heuristics):
-- ≥3 large files read into context this session
-- ≥2 long pytest stack-traces or full-file dumps
-- ≥10 separate tool results returned this session
-- Any single message that triggered "Output too large" persistence
-
-Hit any two → assume ≥ 50%.
-
-**Handoff prompt format** (paste verbatim into a new session after `/clear`):
-```
-Phase <feature> — continue with Phase <next>. Read:
-- CLAUDE.md (workflow + mandatory rules)
-- .claude/rules/development-plan.md (backlog + skill checklists)
-- docs/plans/YYYY-MM-DD-<feature>-design.md
-- docs/plans/YYYY-MM-DD-<feature>.md (checkboxes updated to Phase <last_done>)
-- <any rule files this phase will modify, e.g. .claude/rules/handlers.md>
-
-Done (on master): Phase <list of done phases>.
-Next: Phase <next_phase>, Task <next_task>.
-Watch out for: <any in-flight gotchas or known consumer breakage to fix first>
-```
-
-**Exception:** if the next task is the LAST one in the phase AND it's a one-line fix — finish it inline, then issue the handoff before the next phase.
+1. `/lint` — ruff + mypy + PyCharm diagnostics. Fix all issues. Main context.
+2. `/test-quality` — hypothesis + manual mutation analysis. Main context.
+3. `/audit` — complexity, dead code, security, typing, error handling. Main context.
+4. `/pr-review-toolkit:review-pr` — **subagents REQUIRED here** (the only step where they're allowed). Review needs independent evaluation; the main context cannot self-review without confirmation bias. Each agent does ONE pass (code-review / simplifier / silent-failure / type-design / comment / test-coverage) on the full `main..HEAD` diff. Parallel OK — they don't share state. Fix every finding before proceeding.
+5. `/commit` — main context.
 
 ## Backlog
 
