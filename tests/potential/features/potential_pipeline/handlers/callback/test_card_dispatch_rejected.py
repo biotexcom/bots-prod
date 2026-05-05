@@ -97,6 +97,7 @@ async def test_return_to_queue_in_rejected_mode_shows_popup(
         trainee_session=trainee_session,
         list_fetcher=AsyncMock(),
         card_fetcher=card_fetcher,
+        program_type_setter=AsyncMock(),
     )
 
     assert ca.text is not None
@@ -145,6 +146,7 @@ async def test_return_to_queue_in_normal_mode_does_not_show_blocked_popup(
         trainee_session=trainee_session,
         list_fetcher=AsyncMock(),
         card_fetcher=card_fetcher,
+        program_type_setter=AsyncMock(),
     )
 
     assert ca.text is None  # no popup

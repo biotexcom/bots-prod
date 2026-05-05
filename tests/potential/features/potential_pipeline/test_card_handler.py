@@ -88,6 +88,7 @@ async def test_return_to_queue_no_session_contact_id_pops_session_expired(
         trainee_session=trainee_session,
         list_fetcher=AsyncMock(),
         card_fetcher=AsyncMock(),
+        program_type_setter=AsyncMock(),
     )
     assert ca.text == MainCardTemplates.popup_session_expired()
 
@@ -114,6 +115,7 @@ async def test_archive_action_with_no_session_contact_id_pops_session_expired(
         trainee_session=trainee_session,
         list_fetcher=AsyncMock(),
         card_fetcher=AsyncMock(),
+        program_type_setter=AsyncMock(),
     )
     assert ca.text == MainCardTemplates.popup_session_expired()
 
@@ -175,6 +177,7 @@ async def test_mode_guard_blocks_doctor_rejected_track_actions(
         trainee_session=trainee_session,
         list_fetcher=AsyncMock(),
         card_fetcher=card_fetcher,
+        program_type_setter=AsyncMock(),
     )
     assert ca.text is not None
     assert "отказ врача" in ca.text
@@ -225,6 +228,7 @@ async def test_back_to_list_renders_list(
         trainee_session=trainee_session,
         list_fetcher=list_fetcher,
         card_fetcher=AsyncMock(),
+        program_type_setter=AsyncMock(),
     )
     list_fetcher.fetch_page.assert_awaited_once_with(
         1,
@@ -258,6 +262,7 @@ async def test_back_to_list_no_msg_id_returns_early(
         trainee_session=trainee_session,
         list_fetcher=list_fetcher,
         card_fetcher=AsyncMock(),
+        program_type_setter=AsyncMock(),
     )
     assert await fsm.get_state() is None
     list_fetcher.fetch_page.assert_not_awaited()

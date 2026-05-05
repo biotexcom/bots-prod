@@ -110,7 +110,7 @@ async def _default_enter_picker(
     contact_id: int,
     is_retake: bool,
 ) -> None:
-    from potential.features.potential_pipeline.handlers.track_b.analyses_picker import (  # noqa: E501
+    from potential.features.potential_pipeline.handlers.track_b.analyses_picker import (
         enter_analyses_picker,
     )
 

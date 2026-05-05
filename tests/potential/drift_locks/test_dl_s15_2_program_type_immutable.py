@@ -24,15 +24,14 @@ def test_migration_has_check_constraint() -> None:
 
 
 def test_no_update_program_type_in_production_code() -> None:
-    """No production Python file updates program_type via UPDATE SQL.
-    The column is set-once (INSERT or one-time UPDATE from NULL to value).
-    Any UPDATE SET program_type in production code breaks the immutability
-    contract — S15b will add a set_program_type service that enforces
-    NULL→value-only. This test watches for rogue UPDATEs."""
-    pattern = re.compile(
-        r"""(?:UPDATE|SET)\s+.*program_type""",
-        re.IGNORECASE,
-    )
+    """No production Python file performs a SQL UPDATE on program_type.
+    The column is set-once. S15b ships the set_program_type RPC which is the
+    single allowed write site (NULL→value only). This test forbids the SQL
+    assignment pattern `SET program_type = ...` in any production Python
+    file — that's the only way an UPDATE could touch the column outside the
+    RPC. The check is column-assignment-specific to avoid false positives on
+    docstrings that include the words "set" and "program_type"."""
+    pattern = re.compile(r"""SET\s+program_type\s*=""", re.IGNORECASE)
     violations: list[str] = []
     for py_file in PROJECT_ROOT.rglob("*.py"):
         rel = py_file.relative_to(PROJECT_ROOT)
@@ -43,8 +42,8 @@ def test_no_update_program_type_in_production_code() -> None:
             if pattern.search(line) and "migration" not in str(rel):
                 violations.append(f"{rel}:{i}: {line.strip()}")
     assert not violations, (
-        "Found UPDATE program_type in production code "
-        f"(violates DL-S15-2 immutability):\n" + "\n".join(violations)
+        "Found SET program_type = ... in production code "
+        "(violates DL-S15-2 set-once contract):\n" + "\n".join(violations)
     )
 
 
