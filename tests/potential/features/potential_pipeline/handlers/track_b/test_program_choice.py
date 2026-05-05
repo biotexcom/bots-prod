@@ -1,0 +1,141 @@
+"""Phase S15b — program_choice router + enter_program_choice."""
+
+from __future__ import annotations
+
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+from aiogram.fsm.context import FSMContext
+from aiogram.fsm.storage.base import StorageKey
+from aiogram.fsm.storage.memory import MemoryStorage
+
+from potential.features.potential_pipeline.callbacks import (
+    ProgramChoice,
+    ProgramChoiceAction,
+)
+from potential.features.potential_pipeline.handlers.track_b.program_choice import (
+    ProgramChoiceSG,
+    enter_program_choice,
+    handle_program_choice_back,
+    handle_program_choice_pick,
+)
+
+
+async def _fsm() -> FSMContext:
+    storage = MemoryStorage()
+    key = StorageKey(bot_id=1, chat_id=99, user_id=99, thread_id=0)
+    return FSMContext(storage=storage, key=key)
+
+
+def _callback() -> MagicMock:
+    cb = MagicMock()
+    cb.from_user.id = 99
+    cb.bot = MagicMock()
+    cb.message.message_id = 555
+    cb.message.message_thread_id = 0
+    return cb
+
+
+async def test_enter_program_choice_sets_state_and_edits_message() -> None:
+    cb = _callback()
+    state = await _fsm()
+    edit_message = AsyncMock()
+
+    await enter_program_choice(
+        cb, state, contact_id=42, edit_message=edit_message,
+    )
+
+    assert (await state.get_state()) == ProgramChoiceSG.picking.state
+    data = await state.get_data()
+    assert data["contact_id"] == 42
+    edit_message.assert_awaited_once()
+    kwargs = edit_message.await_args.kwargs
+    assert "reply_markup" in kwargs
+    kb = kwargs["reply_markup"]
+    rows = kb.inline_keyboard
+    flat = [btn.callback_data for row in rows for btn in row]
+    assert ProgramChoice(action=ProgramChoiceAction.SURROGATE).pack() in flat
+    assert ProgramChoice(action=ProgramChoiceAction.SURROGATE_DONOR).pack() in flat
+    assert ProgramChoice(action=ProgramChoiceAction.BACK).pack() in flat
+
+
+@pytest.mark.parametrize(
+    ("action", "expected_value"),
+    [
+        (ProgramChoiceAction.SURROGATE, "surrogate"),
+        (ProgramChoiceAction.SURROGATE_DONOR, "surrogate_donor"),
+    ],
+)
+async def test_pick_writes_program_type_and_enters_picker(
+    action: ProgramChoiceAction, expected_value: str,
+) -> None:
+    cb = _callback()
+    state = await _fsm()
+    await state.set_state(ProgramChoiceSG.picking)
+    await state.update_data(contact_id=42)
+
+    setter = AsyncMock()
+    setter.set_program_type = AsyncMock(return_value=True)
+    enter_picker = AsyncMock()
+
+    await handle_program_choice_pick(
+        cb,
+        ProgramChoice(action=action),
+        state,
+        setter=setter,
+        enter_analyses_picker=enter_picker,
+    )
+
+    setter.set_program_type.assert_awaited_once_with(
+        contact_id=42, telegram_id=99, program_type=expected_value,
+    )
+    enter_picker.assert_awaited_once()
+    args = enter_picker.await_args
+    assert args.args[2] == 42  # contact_id positional
+    assert args.args[3] is False  # is_retake
+
+
+async def test_pick_idempotent_when_program_type_already_set() -> None:
+    """Set-once race: concurrent click after another tab already set the type
+    should still continue to the picker without raising — DL-S15-2."""
+    cb = _callback()
+    state = await _fsm()
+    await state.set_state(ProgramChoiceSG.picking)
+    await state.update_data(contact_id=42)
+
+    setter = AsyncMock()
+    setter.set_program_type = AsyncMock(return_value=False)  # already set
+    enter_picker = AsyncMock()
+
+    await handle_program_choice_pick(
+        cb,
+        ProgramChoice(action=ProgramChoiceAction.SURROGATE),
+        state,
+        setter=setter,
+        enter_analyses_picker=enter_picker,
+    )
+
+    enter_picker.assert_awaited_once()
+
+
+async def test_back_re_renders_main_card_and_clears_fsm() -> None:
+    cb = _callback()
+    state = await _fsm()
+    await state.set_state(ProgramChoiceSG.picking)
+    await state.update_data(contact_id=42)
+
+    bot = MagicMock()
+    fire_render = MagicMock()
+    card_fetcher = AsyncMock()
+    card_fetcher.fetch_card = AsyncMock(return_value=MagicMock())
+
+    await handle_program_choice_back(
+        cb,
+        state,
+        card_fetcher=card_fetcher,
+        bot=bot,
+        fire_and_forget_card_render=fire_render,
+    )
+
+    assert (await state.get_state()) is None
+    fire_render.assert_called_once()

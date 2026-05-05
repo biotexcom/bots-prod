@@ -1,0 +1,235 @@
+"""Phase S15b — 2-button program-choice screen.
+
+Wedged between [🧪 Анализы] tap and the analyses date picker when the contact
+is ≤ 31 years old AND `program_type IS NULL`. After a SURROGATE or
+SURROGATE_DONOR pick we set program_type once (DL-S15-2) and forward into the
+existing date picker. BACK clears FSM state and re-renders the main card.
+
+Source-of-truth for `contact_id`: FSM data (set on entry) — same convention
+used by `analyses_picker.enter_analyses_picker`. The 3 callbacks read it from
+FSM. This is acceptable here because no compound flow can fire `state.clear()`
+between entry and pick — the screen has only buttons, no text input.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Awaitable, Callable
+
+import structlog
+from aiogram import Bot, F, Router
+from aiogram.fsm.context import FSMContext
+from aiogram.fsm.state import State, StatesGroup
+from aiogram.types import (
+    CallbackQuery,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+)
+from dishka import FromDishka
+from dishka.integrations.aiogram import inject
+
+from libs.telegram.edit_message import edit_message as _edit_message_default
+from potential.features.potential_pipeline.callbacks import (
+    ProgramChoice,
+    ProgramChoiceAction,
+)
+from potential.features.potential_pipeline.render.main_card import (
+    fire_and_forget_card_render as _fire_render_default,
+)
+from potential.features.potential_pipeline.templates.analysis_templates import (
+    ProgramChoiceTemplates,
+)
+from potential.models.enums import ProgramType
+from potential.services.protocols import CardFetcher, ProgramTypeSetter
+
+logger = structlog.get_logger(__name__)
+
+
+class ProgramChoiceSG(StatesGroup):
+    picking = State()
+
+
+def _build_keyboard() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text=ProgramChoiceTemplates.btn_surrogate(),
+                    callback_data=ProgramChoice(
+                        action=ProgramChoiceAction.SURROGATE,
+                    ).pack(),
+                ),
+                InlineKeyboardButton(
+                    text=ProgramChoiceTemplates.btn_surrogate_donor(),
+                    callback_data=ProgramChoice(
+                        action=ProgramChoiceAction.SURROGATE_DONOR,
+                    ).pack(),
+                ),
+            ],
+            [
+                InlineKeyboardButton(
+                    text=ProgramChoiceTemplates.btn_back(),
+                    callback_data=ProgramChoice(
+                        action=ProgramChoiceAction.BACK,
+                    ).pack(),
+                ),
+            ],
+        ],
+    )
+
+
+async def enter_program_choice(
+    callback: CallbackQuery,
+    state: FSMContext,
+    contact_id: int,
+    *,
+    edit_message: Callable[..., Awaitable[None]] = _edit_message_default,
+) -> None:
+    assert callback.from_user is not None
+    assert callback.bot is not None
+    assert callback.message is not None
+    await state.update_data(contact_id=contact_id)
+    await state.set_state(ProgramChoiceSG.picking)
+    await edit_message(
+        callback.bot,
+        chat_id=callback.from_user.id,
+        message_id=callback.message.message_id,
+        text=ProgramChoiceTemplates.screen_title(),
+        reply_markup=_build_keyboard(),
+    )
+    logger.info(
+        "program_choice_entered",
+        telegram_id=callback.from_user.id,
+        contact_id=contact_id,
+    )
+
+
+# Picker import is delayed to avoid a circular dependency.
+async def _default_enter_picker(
+    callback: CallbackQuery,
+    state: FSMContext,
+    contact_id: int,
+    is_retake: bool,
+) -> None:
+    from potential.features.potential_pipeline.handlers.track_b.analyses_picker import (  # noqa: E501
+        enter_analyses_picker,
+    )
+
+    await enter_analyses_picker(callback, state, contact_id, is_retake)
+
+
+_ACTION_TO_PROGRAM: dict[ProgramChoiceAction, str] = {
+    ProgramChoiceAction.SURROGATE: ProgramType.SURROGATE.value,
+    ProgramChoiceAction.SURROGATE_DONOR: ProgramType.SURROGATE_DONOR.value,
+}
+
+
+async def handle_program_choice_pick(
+    callback: CallbackQuery,
+    callback_data: ProgramChoice,
+    state: FSMContext,
+    *,
+    setter: ProgramTypeSetter,
+    enter_analyses_picker: Callable[
+        [CallbackQuery, FSMContext, int, bool], Awaitable[None]
+    ] = _default_enter_picker,
+) -> None:
+    assert callback.from_user is not None
+    telegram_id = callback.from_user.id
+    data = await state.get_data()
+    contact_id = data.get("contact_id")
+    if contact_id is None:
+        logger.warning(
+            "program_choice_pick_no_contact_id", telegram_id=telegram_id,
+        )
+        return
+    program_type = _ACTION_TO_PROGRAM[callback_data.action]
+    updated = await setter.set_program_type(
+        contact_id=int(contact_id),
+        telegram_id=telegram_id,
+        program_type=program_type,
+    )
+    logger.info(
+        "program_choice_picked",
+        telegram_id=telegram_id,
+        contact_id=contact_id,
+        program_type=program_type,
+        updated=updated,
+    )
+    # Forward to the existing date picker — clearing FSM is the picker's job
+    # (it sets its own ProgramChoiceSG → AnalysesPickerSG transition).
+    await enter_analyses_picker(callback, state, int(contact_id), False)
+
+
+async def handle_program_choice_back(
+    callback: CallbackQuery,
+    state: FSMContext,
+    *,
+    card_fetcher: CardFetcher,
+    bot: Bot,
+    fire_and_forget_card_render: Callable[..., None] = _fire_render_default,
+) -> None:
+    assert callback.from_user is not None
+    assert callback.message is not None
+    telegram_id = callback.from_user.id
+    data = await state.get_data()
+    contact_id = data.get("contact_id")
+    await state.clear()
+    if contact_id is None:
+        logger.warning(
+            "program_choice_back_no_contact_id", telegram_id=telegram_id,
+        )
+        return
+    card = await card_fetcher.fetch_card(
+        contact_id=int(contact_id), telegram_id=telegram_id,
+    )
+    fire_and_forget_card_render(
+        bot, telegram_id, card, msg_id=callback.message.message_id,
+    )
+    logger.info(
+        "program_choice_back",
+        telegram_id=telegram_id,
+        contact_id=contact_id,
+    )
+
+
+def create_program_choice_router() -> Router:
+    parent = Router(name="program_choice")
+
+    @parent.callback_query(
+        ProgramChoice.filter(F.action != ProgramChoiceAction.BACK),
+    )
+    @inject
+    async def on_pick(
+        callback: CallbackQuery,
+        callback_data: ProgramChoice,
+        state: FSMContext,
+        setter: FromDishka[ProgramTypeSetter],
+    ) -> None:
+        await handle_program_choice_pick(
+            callback, callback_data, state, setter=setter,
+        )
+
+    @parent.callback_query(
+        ProgramChoice.filter(F.action == ProgramChoiceAction.BACK),
+    )
+    @inject
+    async def on_back(
+        callback: CallbackQuery,
+        state: FSMContext,
+        card_fetcher: FromDishka[CardFetcher],
+        bot: FromDishka[Bot],
+    ) -> None:
+        await handle_program_choice_back(
+            callback, state, card_fetcher=card_fetcher, bot=bot,
+        )
+
+    return parent
+
+
+__all__ = [
+    "ProgramChoiceSG",
+    "create_program_choice_router",
+    "enter_program_choice",
+    "handle_program_choice_back",
+    "handle_program_choice_pick",
+]
