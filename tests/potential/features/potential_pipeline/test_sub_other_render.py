@@ -134,21 +134,36 @@ def test_uz_branch_differs_from_ru() -> None:
     assert "Kredit yopish" in uz_text
 
 
-def test_keyboard_has_4_rows_each_with_contact_id() -> None:
+def test_keyboard_2_1_1_layout_per_rule_6() -> None:
+    """Phase S14 §7.7 Rule 6: sub_other renders 4 buttons in 2+1+1 layout.
+
+    Row 1: [✅ Готово] [❌ Отменить]      (positive/negative pair)
+    Row 2: [📅 Перенести]
+    Row 3: [◀ Назад]
+    """
+    _lang_var.set("ru")
     cid = 12345
     kb = build_sub_other_keyboard(contact_id=cid)
     rows = kb.inline_keyboard
-    assert len(rows) == 4
+    assert len(rows) == 3, f"Expected 3 rows, got {len(rows)}"
+    assert [b.text for b in rows[0]] == ["✅ Готово", "❌ Отменить"]
+    assert [b.text for b in rows[1]] == ["📅 Перенести"]
+    assert [b.text for b in rows[2]] == ["◀ Назад"]
 
-    expected_actions = [
+
+def test_keyboard_each_button_carries_contact_id() -> None:
+    cid = 12345
+    kb = build_sub_other_keyboard(contact_id=cid)
+    expected_actions = {
         TrackCSubAction.OTHER_DONE,
-        TrackCSubAction.OTHER_RESCHEDULE,
         TrackCSubAction.OTHER_CANCEL,
+        TrackCSubAction.OTHER_RESCHEDULE,
         TrackCSubAction.OTHER_BACK,
-    ]
-    for row, expected_action in zip(rows, expected_actions, strict=True):
-        assert len(row) == 1
-        btn = row[0]
-        unpacked = TrackCSub.unpack(btn.callback_data or "")
-        assert unpacked.action is expected_action
-        assert unpacked.contact_id == cid
+    }
+    seen: set[TrackCSubAction] = set()
+    for row in kb.inline_keyboard:
+        for btn in row:
+            unpacked = TrackCSub.unpack(btn.callback_data or "")
+            assert unpacked.contact_id == cid
+            seen.add(unpacked.action)
+    assert seen == expected_actions

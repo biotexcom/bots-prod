@@ -73,26 +73,30 @@ def _btn(
 
 
 def build_sub_period_keyboard(*, contact_id: int) -> InlineKeyboardMarkup:
+    """Phase S14 §7.7 Rule 6: 4-button 2+1+1 layout.
+
+    Row 1: positive/negative pair — [✅ Начались] [❌ Не начались]
+    Row 2: [📅 Перенести] (compound LLM+DatePicker flow per Rule 11, Phase 10.1)
+    Row 3: [◀ Назад]
+    """
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
                 _btn(
-                    PeriodWaitingTemplates.btn_start_coke(),
+                    PeriodWaitingTemplates.btn_period_started(),
                     PeriodSubAction.WAITING_START_COKE,
                     contact_id=contact_id,
-                )
+                ),
+                _btn(
+                    PeriodWaitingTemplates.btn_period_not_started(),
+                    PeriodSubAction.WAITING_CANCEL,
+                    contact_id=contact_id,
+                ),
             ],
             [
                 _btn(
                     PeriodWaitingTemplates.btn_reschedule(),
                     PeriodSubAction.WAITING_RESCHEDULE,
-                    contact_id=contact_id,
-                )
-            ],
-            [
-                _btn(
-                    PeriodWaitingTemplates.btn_cancel_action(),
-                    PeriodSubAction.WAITING_CANCEL,
                     contact_id=contact_id,
                 )
             ],

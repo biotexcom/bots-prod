@@ -97,11 +97,20 @@ def _btn(
 
 
 def build_sub_other_keyboard(*, contact_id: int) -> InlineKeyboardMarkup:
+    """Phase S14 §7.7 Rule 6: 4-button 2+1+1 layout.
+
+    Row 1: positive/negative pair — [✅ Готово] [❌ Отменить]
+    Row 2: [📅 Перенести] (compound LLM+DatePicker flow per Rule 11, Phase 10.5)
+    Row 3: [◀ Назад]
+    """
     cid = contact_id
     A = TrackCSubAction
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [_btn(SubOtherTemplates.btn_done(), A.OTHER_DONE, contact_id=cid)],
+            [
+                _btn(SubOtherTemplates.btn_done(), A.OTHER_DONE, contact_id=cid),
+                _btn(SubOtherTemplates.btn_cancel(), A.OTHER_CANCEL, contact_id=cid),
+            ],
             [
                 _btn(
                     SubOtherTemplates.btn_reschedule(),
@@ -109,7 +118,6 @@ def build_sub_other_keyboard(*, contact_id: int) -> InlineKeyboardMarkup:
                     contact_id=cid,
                 )
             ],
-            [_btn(SubOtherTemplates.btn_cancel(), A.OTHER_CANCEL, contact_id=cid)],
             [_btn(SubOtherTemplates.btn_back(), A.OTHER_BACK, contact_id=cid)],
         ],
     )

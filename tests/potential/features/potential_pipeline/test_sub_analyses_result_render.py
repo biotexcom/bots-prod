@@ -105,16 +105,20 @@ def test_text_uz(uz: None) -> None:
     assert "topshirgan" in text
 
 
-def test_keyboard_has_4_buttons(ru: None) -> None:
+def test_keyboard_2_2_1_layout_per_rule_6(ru: None) -> None:
+    """Phase S14 §7.7 Rule 6: sub_analyses_result renders 5 buttons in 2+2+1.
+
+    Row 1: [✅ Подходит] [❌ Не подошла]      (positive/negative pair)
+    Row 2: [🤒 Лечение] [📅 Перенести]        (secondary actions)
+    Row 3: [◀ Назад]
+    """
     _ = ru
     kb = build_sub_analyses_result_keyboard(contact_id=42)
-    flat = [b for row in kb.inline_keyboard for b in row]
-    assert len(flat) == 4
-    texts = [b.text for b in flat]
-    assert any("Всё ок" in t for t in texts)
-    assert any("Лечение" in t for t in texts)
-    assert any("Не подходит" in t for t in texts)
-    assert any("Назад" in t for t in texts)
+    rows = kb.inline_keyboard
+    assert len(rows) == 3, f"Expected 3 rows, got {len(rows)}"
+    assert [b.text for b in rows[0]] == ["✅ Подходит", "❌ Не подошла"]
+    assert [b.text for b in rows[1]] == ["🤒 Лечение", "📅 Перенести"]
+    assert [b.text for b in rows[2]] == ["◀ Назад"]
 
 
 def test_keyboard_callback_prefix(ru: None) -> None:

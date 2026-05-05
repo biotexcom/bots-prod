@@ -75,14 +75,22 @@ def _btn(
 
 
 def build_sub_analyses_waiting_keyboard(*, contact_id: int) -> InlineKeyboardMarkup:
+    """Phase S14 §7.7 Rule 6: 4-button 2+1+1 layout.
+
+    Row 1: positive/negative pair — [✅ Сдала] [❌ Не пришла]
+    Row 2: [📅 Перенести] (compound LLM+DatePicker flow per Rule 11, Phase 10.2)
+    Row 3: [◀ Назад]
+    """
     t = SubAnalysesWaitingTemplates
     cid = contact_id
     A = TrackBSubAction
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [_btn(t.btn_arrived(), A.WAITING_ARRIVED, contact_id=cid)],
+            [
+                _btn(t.btn_arrived(), A.WAITING_ARRIVED, contact_id=cid),
+                _btn(t.btn_no_show(), A.WAITING_NO_SHOW, contact_id=cid),
+            ],
             [_btn(t.btn_reschedule(), A.WAITING_RESCHEDULE, contact_id=cid)],
-            [_btn(t.btn_no_show(), A.WAITING_NO_SHOW, contact_id=cid)],
             [_btn(t.btn_back(), A.WAITING_BACK, contact_id=cid)],
         ],
     )

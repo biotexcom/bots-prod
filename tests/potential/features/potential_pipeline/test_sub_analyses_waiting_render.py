@@ -123,16 +123,20 @@ def test_text_retake_ru(ru: None) -> None:
     assert "придёт на пересдачу" in text
 
 
-def test_keyboard_has_4_buttons(ru: None) -> None:
+def test_keyboard_2_1_1_layout_per_rule_6(ru: None) -> None:
+    """Phase S14 §7.7 Rule 6: sub_analyses_waiting renders 4 buttons in 2+1+1.
+
+    Row 1: [✅ Сдала] [❌ Не пришла]      (positive/negative pair)
+    Row 2: [📅 Перенести]
+    Row 3: [◀ Назад]
+    """
     _ = ru
     kb = build_sub_analyses_waiting_keyboard(contact_id=42)
-    flat = [b for row in kb.inline_keyboard for b in row]
-    assert len(flat) == 4
-    texts = [b.text for b in flat]
-    assert any("Пришла" in t for t in texts)
-    assert any("Перенести" in t for t in texts)
-    assert any("Не пришла" in t for t in texts)
-    assert any("Назад" in t for t in texts)
+    rows = kb.inline_keyboard
+    assert len(rows) == 3, f"Expected 3 rows, got {len(rows)}"
+    assert [b.text for b in rows[0]] == ["✅ Сдала", "❌ Не пришла"]
+    assert [b.text for b in rows[1]] == ["📅 Перенести"]
+    assert [b.text for b in rows[2]] == ["◀ Назад"]
 
 
 def test_keyboard_callback_data_prefix(ru: None) -> None:

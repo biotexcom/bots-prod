@@ -100,16 +100,22 @@ class PeriodWaitingTemplates:
         )
 
     @staticmethod
-    def btn_start_coke() -> str:
-        return _t(ru="💊 Пьёт коки", uz="💊 Kokini ichmoqda")
+    def btn_period_started() -> str:
+        # Phase S14 §7.7 Rule 6: relabeled `[💊 Пьёт коки]` → `[✅ Начались]`.
+        # The underlying action (WAITING_START_COKE) still transitions to the
+        # coke flow; Phase 9 may re-wire to log period-arrival date first.
+        return _t(ru="✅ Начались", uz="✅ Boshlandi")
 
     @staticmethod
     def btn_reschedule() -> str:
         return _t(ru="📅 Перенести", uz="📅 Ko'chirish")
 
     @staticmethod
-    def btn_cancel_action() -> str:
-        return _t(ru="❌ Отменить", uz="❌ Bekor qilish")
+    def btn_period_not_started() -> str:
+        # Phase S14 §7.7 Rule 6: relabeled `[❌ Отменить]` → `[❌ Не начались]`.
+        # Underlying action (WAITING_CANCEL) unchanged — closes the waiting
+        # cycle as a negative outcome.
+        return _t(ru="❌ Не начались", uz="❌ Boshlanmagan")
 
     @staticmethod
     def btn_back() -> str:

@@ -100,19 +100,20 @@ def test_text_extended_ru(ru: None) -> None:
     assert "(перенесено 1 раз)" in text
 
 
-def test_keyboard_has_four_rows() -> None:
-    kb = build_sub_period_keyboard(contact_id=42)
-    assert len(kb.inline_keyboard) == 4
+def test_keyboard_2_1_1_layout_per_rule_6(ru: None) -> None:
+    """Phase S14 §7.7 Rule 6: sub_period renders 4 buttons in 2+1+1 layout.
 
-
-def test_keyboard_labels_ru(ru: None) -> None:
+    Row 1: [✅ Начались] [❌ Не начались]      (positive/negative pair)
+    Row 2: [📅 Перенести]
+    Row 3: [◀ Назад]
+    """
     _ = ru
     kb = build_sub_period_keyboard(contact_id=42)
-    labels = [b.text for row in kb.inline_keyboard for b in row]
-    assert "💊 Пьёт коки" in labels
-    assert "📅 Перенести" in labels
-    assert "❌ Отменить" in labels
-    assert "◀ Назад" in labels
+    rows = kb.inline_keyboard
+    assert len(rows) == 3, f"Expected 3 rows, got {len(rows)}"
+    assert [b.text for b in rows[0]] == ["✅ Начались", "❌ Не начались"]
+    assert [b.text for b in rows[1]] == ["📅 Перенести"]
+    assert [b.text for b in rows[2]] == ["◀ Назад"]
 
 
 def test_text_in_time_uz(uz: None) -> None:

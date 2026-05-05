@@ -60,14 +60,25 @@ def _btn(
 
 
 def build_sub_analyses_result_keyboard(*, contact_id: int) -> InlineKeyboardMarkup:
+    """Phase S14 §7.7 Rule 6: 5-button 2+2+1 layout.
+
+    Row 1: positive/negative pair — [✅ Подходит] [❌ Не подошла]
+    Row 2: secondary actions — [🤒 Лечение] [📅 Перенести]
+    Row 3: [◀ Назад]
+    """
     t = SubAnalysesResultTemplates
     cid = contact_id
     A = TrackBSubAction
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [_btn(t.btn_verdict_ok(), A.VERDICT_OK, contact_id=cid)],
-            [_btn(t.btn_verdict_treatment(), A.VERDICT_TREATMENT, contact_id=cid)],
-            [_btn(t.btn_verdict_rejected(), A.VERDICT_REJECTED, contact_id=cid)],
+            [
+                _btn(t.btn_verdict_ok(), A.VERDICT_OK, contact_id=cid),
+                _btn(t.btn_verdict_rejected(), A.VERDICT_REJECTED, contact_id=cid),
+            ],
+            [
+                _btn(t.btn_verdict_treatment(), A.VERDICT_TREATMENT, contact_id=cid),
+                _btn(t.btn_reschedule(), A.RESULT_RESCHEDULE, contact_id=cid),
+            ],
             [_btn(t.btn_back(), A.RESULT_BACK, contact_id=cid)],
         ],
     )

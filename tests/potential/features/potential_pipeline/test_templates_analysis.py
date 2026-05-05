@@ -181,14 +181,15 @@ def test_sub_analyses_waiting_header_with_extension() -> None:
 
 
 def test_sub_analyses_waiting_buttons_ru_uz() -> None:
+    """Phase S14 §7.7 Rule 6: relabeled `Пришла` → `Сдала` (clearer per-stage)."""
     _lang_var.set("ru")
-    assert "Пришла" in SubAnalysesWaitingTemplates.btn_arrived()
+    assert "Сдала" in SubAnalysesWaitingTemplates.btn_arrived()
     assert "Перенести" in SubAnalysesWaitingTemplates.btn_reschedule()
     assert "Не пришла" in SubAnalysesWaitingTemplates.btn_no_show()
     assert "Назад" in SubAnalysesWaitingTemplates.btn_back()
     assert "Отмена" in SubAnalysesWaitingTemplates.btn_cancel_step()
     _lang_var.set("uz")
-    assert "Keldi" in SubAnalysesWaitingTemplates.btn_arrived()
+    assert "Topshirgan" in SubAnalysesWaitingTemplates.btn_arrived()
     assert "Kelmadi" in SubAnalysesWaitingTemplates.btn_no_show()
 
 
@@ -213,15 +214,19 @@ def test_sub_analyses_result_header_ru_uz() -> None:
 
 
 def test_sub_analyses_result_buttons_ru_uz() -> None:
+    """Phase S14 §7.7 Rule 6: 5-button layout adds [📅 Перенести]; relabels
+    [✅ Всё ок] → [✅ Подходит], [🔴 Не подходит] → [❌ Не подошла]."""
     _lang_var.set("ru")
-    assert "Всё ок" in SubAnalysesResultTemplates.btn_verdict_ok()
+    assert "Подходит" in SubAnalysesResultTemplates.btn_verdict_ok()
     assert "Лечение" in SubAnalysesResultTemplates.btn_verdict_treatment()
-    assert "Не подходит" in SubAnalysesResultTemplates.btn_verdict_rejected()
+    assert "Не подошла" in SubAnalysesResultTemplates.btn_verdict_rejected()
+    assert "Перенести" in SubAnalysesResultTemplates.btn_reschedule()
     assert "Назад" in SubAnalysesResultTemplates.btn_back()
     _lang_var.set("uz")
-    assert "Hammasi yaxshi" in SubAnalysesResultTemplates.btn_verdict_ok()
+    assert "Mos" in SubAnalysesResultTemplates.btn_verdict_ok()
     assert "Davolash" in SubAnalysesResultTemplates.btn_verdict_treatment()
     assert "Mos emas" in SubAnalysesResultTemplates.btn_verdict_rejected()
+    assert "Ko'chirish" in SubAnalysesResultTemplates.btn_reschedule()
 
 
 # ===== SubTreatmentTemplates =====
