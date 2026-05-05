@@ -139,10 +139,9 @@ async def test_stop_coke_persists_days_and_reason(
         contact_id=contact.id,
         telegram_id=99,
         previous_event_id=coke_id,
+        stop_date=date(2026, 4, 30),
         short_ru="побочки, тошнота",
         short_uz="yon ta'sirlar",
-        original_lang="ru",
-        normalized_by_llm=True,
     )
     events = await repo.get_for_contact(contact.id)
     state = compute_track_a(events, now=date(2026, 4, 30))

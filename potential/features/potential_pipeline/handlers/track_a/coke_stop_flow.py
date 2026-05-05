@@ -1,18 +1,19 @@
-"""TextInputWithLLMFlow for [❌ Перестала пить] from sub-coke (stopped_coke).
-
-Phase S12 — one-step save.
-"""
+"""[❌ Перестала пить] compound 2-stage flow: reason text → stop_date (Phase S14 Rule 12)."""
 
 from __future__ import annotations
 
 import structlog
 from aiogram import Bot, F, Router
+from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import CallbackQuery, Message
+from aiogram.types import CallbackQuery, InlineKeyboardButton, Message
+from aiogram_calendar import SimpleCalendarCallback
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
+from libs.config import Settings
+from libs.flows.date_picker import build_calendar
 from libs.flows.text_input_llm import (
     FlowStepAction,
     FlowStepCb,
@@ -20,6 +21,8 @@ from libs.flows.text_input_llm import (
     create_text_input_llm_router,
     normalize_text_input,
 )
+from libs.i18n import _lang_var
+from libs.telegram.edit_message import edit_message
 from libs.templates.flows import flow_prompt_text_input
 from potential.features.potential_pipeline.callbacks import (
     PeriodSub,
@@ -44,6 +47,7 @@ logger = structlog.get_logger(__name__)
 
 class CokeStopSG(StatesGroup):
     waiting_input = State()
+    waiting_new_date = State()
 
 
 def create_coke_stop_router() -> Router:
@@ -58,31 +62,20 @@ def create_coke_stop_router() -> Router:
 
     @parent.message(CokeStopSG.waiting_input, F.text)
     @inject
-    async def on_input_save(
+    async def stage1_input(
         msg: Message,
         state: FSMContext,
         llm: FromDishka[LLMNormalizer],
-        stopper: FromDishka[CokeStopper],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
     ) -> None:
         ctx = await normalize_text_input(msg, state, llm)
-        card = await card_fetcher.fetch_card(
-            contact_id=ctx.entity_id,
-            telegram_id=ctx.telegram_id,
-        )
-        prev = card.track_a.coke_event_id
-        if prev is None:
-            logger.warning(
-                "coke_stop_no_active_coke",
-                telegram_id=ctx.telegram_id,
-                contact_id=ctx.entity_id,
-            )
-            await state.clear()
-            return
-        # S13 sub-scope D: LLM failure → render sub-coke with banner; no event written.
         if ctx.llm_failed:
             await state.clear()
+            card = await card_fetcher.fetch_card(
+                contact_id=ctx.entity_id,
+                telegram_id=ctx.telegram_id,
+            )
             banner = format_llm_error_banner(ctx.error_category or "transient")
             fire_and_forget_sub_coke_render(
                 bot,
@@ -93,32 +86,39 @@ def create_coke_stop_router() -> Router:
                 error_banner=banner,
             )
             return
-        await state.clear()
-        await stopper.stop_coke(
-            contact_id=ctx.entity_id,
-            telegram_id=ctx.telegram_id,
-            previous_event_id=prev,
-            short_ru=ctx.short_ru,
-            short_uz=ctx.short_uz,
-            original_lang=ctx.original_lang,  # type: ignore[arg-type]
-            normalized_by_llm=ctx.normalized_by_llm,
-            full_ru=ctx.full_ru,
-            full_uz=ctx.full_uz,
+        await state.update_data(
+            reason_short_ru=ctx.short_ru,
+            reason_short_uz=ctx.short_uz,
+            reason_full_ru=ctx.full_ru,
+            reason_full_uz=ctx.full_uz,
         )
-        card2 = await card_fetcher.fetch_card(
-            contact_id=ctx.entity_id,
-            telegram_id=ctx.telegram_id,
+        await state.set_state(CokeStopSG.waiting_new_date)
+        lang = _lang_var.get()
+        calendar = build_calendar(lang)
+        kb = await calendar.start_calendar()
+        kb.inline_keyboard.append(
+            [
+                InlineKeyboardButton(
+                    text=CokeStopTemplates.btn_cancel(),
+                    callback_data=FlowStepCb(step=FlowStepAction.CANCEL).pack(),
+                ),
+            ],
         )
-        fire_and_forget_card_render(
+        preview = ctx.short_uz if lang == "uz" else ctx.short_ru
+        await edit_message(
             bot,
-            ctx.telegram_id,
-            card2,
-            msg_id=ctx.entry_msg_id,
+            chat_id=ctx.telegram_id,
+            message_id=ctx.entry_msg_id,
+            text=CokeStopTemplates.picker_title_stop_with_preview(preview),
+            reply_markup=kb,
         )
 
-    @parent.callback_query(FlowStepCb.filter(F.step == FlowStepAction.CANCEL))
+    @parent.callback_query(
+        StateFilter(CokeStopSG.waiting_input),
+        FlowStepCb.filter(F.step == FlowStepAction.CANCEL),
+    )
     @inject
-    async def on_cancel(
+    async def stage1_cancel(
         cb: CallbackQuery,
         state: FSMContext,
         card_fetcher: FromDishka[CardFetcher],
@@ -126,9 +126,103 @@ def create_coke_stop_router() -> Router:
     ) -> None:
         assert cb.from_user is not None
         data = await state.get_data()
+        telegram_id = cb.from_user.id
         entity_id = int(data.get("contact_id", 0))
         entry_msg_id = int(data.get("entry_msg_id", 0))
+        await state.set_state(None)
+        card = await card_fetcher.fetch_card(
+            contact_id=entity_id,
+            telegram_id=telegram_id,
+        )
+        fire_and_forget_sub_coke_render(
+            bot,
+            telegram_id,
+            card=card,
+            state=card.track_a,
+            msg_id=entry_msg_id,
+        )
+
+    @parent.callback_query(
+        StateFilter(CokeStopSG.waiting_new_date),
+        SimpleCalendarCallback.filter(),
+    )
+    @inject
+    async def stage2_calendar_step(
+        cb: CallbackQuery,
+        callback_data: SimpleCalendarCallback,
+        state: FSMContext,
+        stopper: FromDishka[CokeStopper],
+        card_fetcher: FromDishka[CardFetcher],
+        bot: FromDishka[Bot],
+        settings: FromDishka[Settings],
+    ) -> None:
+        lang = _lang_var.get()
+        calendar = build_calendar(lang)
+        selected, chosen = await calendar.process_selection(cb, callback_data)
+        if not selected:
+            return
+        assert cb.from_user is not None
         telegram_id = cb.from_user.id
+        data = await state.get_data()
+        entity_id = int(data.get("contact_id", 0))
+        entry_msg_id = int(data.get("entry_msg_id", 0))
+        short_ru = str(data.get("reason_short_ru", ""))
+        short_uz = str(data.get("reason_short_uz", ""))
+        full_ru = str(data.get("reason_full_ru", ""))
+        full_uz = str(data.get("reason_full_uz", ""))
+
+        card = await card_fetcher.fetch_card(
+            contact_id=entity_id,
+            telegram_id=telegram_id,
+        )
+        prev = card.track_a.coke_event_id
+        if prev is None:
+            logger.warning(
+                "coke_stop_no_active_coke",
+                telegram_id=telegram_id,
+                contact_id=entity_id,
+            )
+            await state.clear()
+            return
+        await state.clear()
+        await stopper.stop_coke(
+            contact_id=entity_id,
+            telegram_id=telegram_id,
+            previous_event_id=prev,
+            stop_date=chosen.date(),
+            short_ru=short_ru,
+            short_uz=short_uz,
+            full_ru=full_ru,
+            full_uz=full_uz,
+        )
+        card2 = await card_fetcher.fetch_card(
+            contact_id=entity_id,
+            telegram_id=telegram_id,
+        )
+        fire_and_forget_card_render(
+            bot,
+            telegram_id,
+            card2,
+            msg_id=entry_msg_id,
+            webapp_url=settings.call.webapp_url,
+        )
+
+    @parent.callback_query(
+        StateFilter(CokeStopSG.waiting_new_date),
+        FlowStepCb.filter(F.step == FlowStepAction.CANCEL),
+    )
+    @inject
+    async def stage2_cancel(
+        cb: CallbackQuery,
+        state: FSMContext,
+        card_fetcher: FromDishka[CardFetcher],
+        bot: FromDishka[Bot],
+    ) -> None:
+        assert cb.from_user is not None
+        data = await state.get_data()
+        telegram_id = cb.from_user.id
+        entity_id = int(data.get("contact_id", 0))
+        entry_msg_id = int(data.get("entry_msg_id", 0))
         await state.set_state(None)
         card = await card_fetcher.fetch_card(
             contact_id=entity_id,

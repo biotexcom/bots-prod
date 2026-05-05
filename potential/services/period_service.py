@@ -191,10 +191,9 @@ class PeriodService:
         contact_id: int,
         telegram_id: int,
         previous_event_id: int,
+        stop_date: date,
         short_ru: str,
         short_uz: str,
-        original_lang: str,
-        normalized_by_llm: bool,
         full_ru: str = "",
         full_uz: str = "",
     ) -> int:
@@ -204,12 +203,11 @@ class PeriodService:
             payload={
                 "previous_event_id": previous_event_id,
                 "reason_code": ReasonCode.STOPPED_COKE.value,
+                "stop_date": stop_date.isoformat(),
                 "short_ru": short_ru,
                 "short_uz": short_uz,
                 "full_ru": full_ru or short_ru,
                 "full_uz": full_uz or short_uz,
-                "original_lang": original_lang,
-                "normalized_by_llm": normalized_by_llm,
             },
             created_by=telegram_id,
         )

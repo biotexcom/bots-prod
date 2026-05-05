@@ -176,10 +176,9 @@ async def test_stop_coke(
         contact_id=42,
         telegram_id=99,
         previous_event_id=9,
+        stop_date=date(2026, 5, 10),
         short_ru="побочки",
         short_uz="yon ta'sirlar",
-        original_lang="ru",
-        normalized_by_llm=True,
     )
     kw = writer.append.await_args.kwargs
     assert kw["contact_id"] == 42
@@ -187,11 +186,10 @@ async def test_stop_coke(
     assert kw["payload"] == {
         "previous_event_id": 9,
         "reason_code": ReasonCode.STOPPED_COKE.value,
+        "stop_date": "2026-05-10",
         "short_ru": "побочки",
         "short_uz": "yon ta'sirlar",
         "full_ru": "побочки",
         "full_uz": "yon ta'sirlar",
-        "original_lang": "ru",
-        "normalized_by_llm": True,
     }
     assert kw["created_by"] == 99

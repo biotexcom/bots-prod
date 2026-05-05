@@ -153,10 +153,9 @@ class CokeStopper(Protocol):
         contact_id: int,
         telegram_id: int,
         previous_event_id: int,
+        stop_date: date,
         short_ru: str,
         short_uz: str,
-        original_lang: Literal["ru", "uz"],
-        normalized_by_llm: bool,
         full_ru: str = "",
         full_uz: str = "",
     ) -> int: ...

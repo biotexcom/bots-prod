@@ -190,7 +190,12 @@ def compute_track_a(
                 and coke_event_id is not None
                 and coke_start is not None
             ):
-                closed_at = ev.created_at.date()
+                raw_stop = p.get("stop_date")
+                closed_at = (
+                    date.fromisoformat(str(raw_stop))
+                    if raw_stop
+                    else ev.created_at.date()
+                )
                 total_days = (closed_at - coke_start).days + 1
                 state = PeriodTrackState(
                     kind=TrackStateKind.CLOSED_NEGATIVE,

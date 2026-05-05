@@ -310,3 +310,10 @@ class CokeStopTemplates:
     @staticmethod
     def btn_cancel() -> str:
         return _t(ru="◀ Отмена", uz="◀ Bekor qilish")
+
+    @staticmethod
+    def picker_title_stop_with_preview(preview: str) -> str:
+        return _t(
+            ru=f"❌ Перестала пить: «{preview}»\nКогда прекратила?",
+            uz=f"❌ Ichishni to'xtatdi: «{preview}»\nQachon to'xtatdi?",
+        )
