@@ -1,9 +1,9 @@
-"""S10 drift-lock — PotCard dispatch + history handlers must not read
-contact_id from FSM. Future regressions (someone adds a new CardAction
-and copy-pastes the old `data = await state.get_data()` pattern) fail
-this source-grep test instead of the manual UAT.
+"""S10 drift-lock — PotCard dispatch must not read contact_id from FSM.
+Future regressions (someone adds a new CardAction and copy-pastes the
+old `data = await state.get_data()` pattern) fail this source-grep test
+instead of the manual UAT.
 
-Strategy: the 5 scoped files have ZERO legitimate `state.get_data()` use
+Strategy: the scoped files have ZERO legitimate `state.get_data()` use
 cases as of S10 — every prior consumer was a contact_id read. So we ban
 `state.get_data()` outright in these files plus the two narrow
 `*.get("contact_id")` / `*["contact_id"]` patterns (in case someone
@@ -13,6 +13,10 @@ Adding a new dispatcher (e.g. hypothetical `track_d/dispatcher.py`)
 requires adding it to the `_SCOPE` tuple here — auto-discovery would
 mask the maintenance signal. PR review enforces this. See
 `.claude/rules/handlers.md §38` for the full rule.
+
+S14 Phase 6: `history.py` removed from _SCOPE — the per-card История
+feature was deleted (handler + sub-card + service + provider). FSM-read
+contract no longer applies because the handler no longer exists.
 """
 
 from __future__ import annotations
@@ -27,7 +31,6 @@ _REPO_ROOT = Path(__file__).resolve().parents[5]
 
 _SCOPE: tuple[Path, ...] = (
     _REPO_ROOT / "potential/features/potential_pipeline/handlers/card.py",
-    _REPO_ROOT / "potential/features/potential_pipeline/handlers/history.py",
     _REPO_ROOT / "potential/features/potential_pipeline/handlers/track_a/dispatcher.py",
     _REPO_ROOT / "potential/features/potential_pipeline/handlers/track_b/dispatcher.py",
     _REPO_ROOT / "potential/features/potential_pipeline/handlers/track_c/dispatcher.py",

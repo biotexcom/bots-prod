@@ -7,7 +7,7 @@ exclusivity outcome.
 
 from __future__ import annotations
 
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock
 
 import pytest
 from aiogram.fsm.context import FSMContext
@@ -174,8 +174,6 @@ async def test_card_exclusivity_popup_matrix(
         trainee_session=trainee_session,
         list_fetcher=AsyncMock(),
         card_fetcher=card_fetcher,
-        history_fetcher=AsyncMock(),
-        settings=MagicMock(),
     )
 
     if expected_popup == "popup_other_blocked_by_active_tracks":
@@ -220,8 +218,6 @@ async def test_card_fetcher_called_exactly_once_per_action(
         trainee_session=trainee_session,
         list_fetcher=AsyncMock(),
         card_fetcher=card_fetcher,
-        history_fetcher=AsyncMock(),
-        settings=MagicMock(),
     )
     assert card_fetcher.fetch_card.await_count == 1
 
@@ -255,8 +251,6 @@ async def test_other_click_with_track_a_coke_active_blocks(
         trainee_session=trainee_session,
         list_fetcher=AsyncMock(),
         card_fetcher=card_fetcher,
-        history_fetcher=AsyncMock(),
-        settings=MagicMock(),
     )
     assert ca.text is not None
     assert "отмени активные" in ca.text or "faol harakatlarni" in ca.text
@@ -291,8 +285,6 @@ async def test_other_click_with_track_b_treatment_active_blocks(
         trainee_session=trainee_session,
         list_fetcher=AsyncMock(),
         card_fetcher=card_fetcher,
-        history_fetcher=AsyncMock(),
-        settings=MagicMock(),
     )
     assert ca.text is not None
     assert "отмени активные" in ca.text or "faol harakatlarni" in ca.text

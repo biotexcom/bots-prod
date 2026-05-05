@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock
 
 import pytest
 from aiogram.fsm.context import FSMContext
@@ -88,8 +88,6 @@ async def test_return_to_queue_no_session_contact_id_pops_session_expired(
         trainee_session=trainee_session,
         list_fetcher=AsyncMock(),
         card_fetcher=AsyncMock(),
-        history_fetcher=AsyncMock(),
-        settings=MagicMock(),
     )
     assert ca.text == MainCardTemplates.popup_session_expired()
 
@@ -116,40 +114,8 @@ async def test_archive_action_with_no_session_contact_id_pops_session_expired(
         trainee_session=trainee_session,
         list_fetcher=AsyncMock(),
         card_fetcher=AsyncMock(),
-        history_fetcher=AsyncMock(),
-        settings=MagicMock(),
     )
     assert ca.text == MainCardTemplates.popup_session_expired()
-
-
-async def test_history_action_with_no_main_msg_id_pops_session_expired(
-    session: RedisPotentialSession,
-    trainee_session: RedisTraineeSession,
-    fsm: FSMContext,
-) -> None:
-    """S7: HISTORY wires the real handler. No main_msg_id -> session_expired
-    popup. After S10 we seed session.opened_contact_id so the test exercises
-    the main_msg_id guard specifically (not the new top-level guard).
-    """
-    fake_bot = AsyncMock()
-    ca = AsyncMock()
-    ca.text = None
-    history_fetcher = AsyncMock()
-    await session.save_ui_state(1, page=1, filter_key=None, opened_contact_id=42)
-    await handle_pot_card_action(
-        _mk_cq(CardAction.HISTORY, fake_bot),
-        PotCard(action=CardAction.HISTORY),
-        ca,
-        fsm,
-        session=session,
-        trainee_session=trainee_session,
-        list_fetcher=AsyncMock(),
-        card_fetcher=AsyncMock(),
-        history_fetcher=history_fetcher,
-        settings=MagicMock(),
-    )
-    history_fetcher.fetch_history.assert_not_awaited()
-    assert ca.text is not None
 
 
 @pytest.mark.parametrize(
@@ -209,8 +175,6 @@ async def test_mode_guard_blocks_doctor_rejected_track_actions(
         trainee_session=trainee_session,
         list_fetcher=AsyncMock(),
         card_fetcher=card_fetcher,
-        history_fetcher=AsyncMock(),
-        settings=MagicMock(),
     )
     assert ca.text is not None
     assert "отказ врача" in ca.text
@@ -261,8 +225,6 @@ async def test_back_to_list_renders_list(
         trainee_session=trainee_session,
         list_fetcher=list_fetcher,
         card_fetcher=AsyncMock(),
-        history_fetcher=AsyncMock(),
-        settings=MagicMock(),
     )
     list_fetcher.fetch_page.assert_awaited_once_with(
         1,
@@ -296,8 +258,6 @@ async def test_back_to_list_no_msg_id_returns_early(
         trainee_session=trainee_session,
         list_fetcher=list_fetcher,
         card_fetcher=AsyncMock(),
-        history_fetcher=AsyncMock(),
-        settings=MagicMock(),
     )
     assert await fsm.get_state() is None
     list_fetcher.fetch_page.assert_not_awaited()
@@ -306,59 +266,3 @@ async def test_back_to_list_no_msg_id_returns_early(
 # S7: handle_pot_filter_stub removed -- filter menu is now wired via
 # create_filter_menu_router (Task 7). See test_filter_menu_handlers.py for
 # coverage of the open-menu / pick / reset / back-to-list handlers.
-
-
-async def test_card_action_reads_contact_id_from_session_after_fsm_clear(
-    session: RedisPotentialSession,
-    trainee_session: RedisTraineeSession,
-    fsm: FSMContext,
-) -> None:
-    """S10 regression: PotCard.HISTORY click after `state.clear()` must
-    read `opened_contact_id` from RedisPotentialSession (set on
-    PotListOpen), NOT from FSM (which a compound-flow SAVE wipes).
-
-    Pre-S10 this would fail: FSM is empty -> `popup_session_expired`.
-    Post-S10: session-backed read -> dispatch fires -> history fetch attempted.
-    """
-    fake_bot = AsyncMock()
-    ca = AsyncMock()
-    ca.text = None
-    tid = 1
-
-    # 1. Simulate `PotListOpen` having persisted opened_contact_id=42.
-    await session.save_ui_state(tid, page=1, filter_key=None, opened_contact_id=42)
-    # 2. Simulate compound flow's `state.clear()` -- FSM is empty.
-    await fsm.clear()
-    # 3. main_msg_id seeded so history handler proceeds past its msg_id guard.
-    await trainee_session.save_main_msg_id(tid, 999)
-
-    history_fetcher = AsyncMock()
-    # Returning None forces the "contact_not_found" popup branch -- that's
-    # fine; we ONLY want to assert we got past the contact_id resolution
-    # gate (i.e. NOT `popup_session_expired`).
-    history_fetcher.fetch_history.return_value = None
-
-    await handle_pot_card_action(
-        _mk_cq(CardAction.HISTORY, fake_bot),
-        PotCard(action=CardAction.HISTORY),
-        ca,
-        fsm,
-        session=session,
-        trainee_session=trainee_session,
-        list_fetcher=AsyncMock(),
-        card_fetcher=AsyncMock(),
-        history_fetcher=history_fetcher,
-        settings=MagicMock(),
-    )
-
-    from potential.features.potential_pipeline.templates.main_card import (
-        MainCardTemplates,
-    )
-
-    assert ca.text != MainCardTemplates.popup_session_expired(), (
-        "PotCard handler must read opened_contact_id from RedisPotentialSession, "
-        "not from FSM. The current value indicates the bug is still live."
-    )
-    history_fetcher.fetch_history.assert_awaited_once_with(
-        contact_id=42, telegram_id=tid
-    )

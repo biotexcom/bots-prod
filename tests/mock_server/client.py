@@ -60,9 +60,6 @@ async def _drain_all_renders() -> None:
     from potential.features.potential_pipeline.render.sub_finale import (
         drain_pending_sub_finale_renders,
     )
-    from potential.features.potential_pipeline.render.sub_history import (
-        drain_pending_history_renders,
-    )
     from potential.features.potential_pipeline.render.sub_other import (
         drain_pending_sub_other_renders,
     )
@@ -76,7 +73,6 @@ async def _drain_all_renders() -> None:
     await drain_pending_list_renders()
     await drain_pending_card_renders()
     await drain_pending_filter_renders()
-    await drain_pending_history_renders()
     await drain_pending_sub_period_renders()
     await drain_pending_sub_coke_renders()
     await drain_pending_sub_analyses_waiting_renders()
