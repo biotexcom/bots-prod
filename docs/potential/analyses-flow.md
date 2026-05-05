@@ -19,6 +19,31 @@
 
 ---
 
+## Front-door (S15b — pre-analyses gate)
+
+```
+[🧪 Анализы] tap
+    │
+    ├── any of {age, height, weight, children_count, cesarean_count} NULL?
+    │      → popup ⚠️ Заполни анкету полностью   [end]
+    │
+    ├── program_type IS NULL AND age ≤ 31?
+    │      → render 2-button program-choice screen
+    │           ├── [👶 Сурмама]            → set surrogate         → picker
+    │           ├── [🥚 Сурмама + донор]    → set surrogate_donor   → picker
+    │           └── [◀ Назад]               → clear FSM, re-render main card
+    │
+    ├── program_type IS NULL AND age > 31?
+    │      → set surrogate (implicit), straight to picker
+    │
+    └── program_type already set?
+           → straight to picker
+```
+
+The validation popup and program-choice screen fire only on EMPTY/CLOSED_* states (fresh appointment paths). Active states (ANALYSIS_ACTIVE, TREATMENT_ACTIVE, WAITING_DONOR_VERDICT) keep their existing dispatch behavior.
+
+---
+
 ## Карточка 1 — пустое состояние (девушка только попала в pipeline)
 
 Кандидатка попала в Потенциальные из disposition `wants_program` / `thinking` / `manually_added`. Никаких действий ещё не назначено.
@@ -1017,3 +1042,65 @@ LLM нормализует **в том же языке** (uz→uz, ru→ru), н�
 - `COUNT WHERE event_type='contact_rejected' AND payload->>'reason_code'='doctor_reject'` — сколько отказано по мед. показаниям
 - Процент rejected от общего числа попавших в воронку — эффективность отбора
 - Средний возраст/BMI отказанных — может подсказать что корректировать критерии обзвона
+
+
+---
+
+## Two-doctor verdict (Phase S15a — data layer)
+
+Только для контактов с `program_type='surrogate_donor'` (выбор делается на первом клике `[🧪 Анализы]` в S15b — здесь описана только серверная семантика).
+
+### State machine
+
+```
+[🧪 Анализы]
+   ↓  (program_type set on first tap, validated)
+analyses_appointed → ANALYSIS_ACTIVE  ← существующий путь (S5)
+   ↓
+analysis_submitted → ANALYSIS_ACTIVE
+   ↓
+analysis_result(verdict)
+   ├── rejected         → CLOSED_NEGATIVE        ← существующий путь
+   ├── treatment_needed → TREATMENT_ACTIVE       ← существующий путь
+   └── ok
+       ├── program_type=surrogate          → CLOSED_SUCCESS substage=doctor_1st  ← существующий путь
+       ├── program_type=NULL  (legacy)     → CLOSED_SUCCESS substage=doctor_1st  ← backward-compatible
+       └── program_type=surrogate_donor    → WAITING_DONOR_VERDICT (NEW)
+                                                    ↓
+                                           analysis_donor_result(verdict)
+                                              ├── ok       → CLOSED_SUCCESS substage=doctor_2nd
+                                              └── rejected → CLOSED_SUCCESS substage=doctor_2nd
+                                                              (effective program downgrades to surrogate)
+```
+
+**Treatment retake путь** работает естественно: `analysis_donor_result` может появиться только после `analysis_result(verdict='ok')`. Во время лечения позитивного `analysis_result` нет, поэтому донорская саб-карточка недоступна. После пересдачи и успешного 1-го врача путь к 2-му врачу открывается заново.
+
+### Effective program (computed, not stored)
+
+`program_type` на контакте — это ВЫБОР девушки, фиксируется один раз и не меняется (write-once enforced by `DL-S15-2`). Effective-program вычисляется из последнего `analysis_donor_result.payload.verdict`:
+
+- `program_type = 'surrogate'` → effective = `surrogate`
+- `program_type = 'surrogate_donor'` без `analysis_donor_result` → effective = `surrogate_donor` (waiting)
+- `program_type = 'surrogate_donor'` + `analysis_donor_result.verdict='ok'` → effective = `surrogate_donor`
+- `program_type = 'surrogate_donor'` + `analysis_donor_result.verdict='rejected'` → effective = `surrogate` (downgrade)
+
+Аналитика сохранена: первоначальный выбор `program_type` остаётся для воронки «сколько изначально выбрали + донор».
+
+### Drift-locks
+
+| ID | Что защищает | Тест |
+|----|-------------|------|
+| `DL-S15-1` | `analysis_donor_result.payload.previous_event_id` обязан указывать на `analysis_result(verdict='ok')` в текущем цикле | `tests/potential/drift_locks/test_dl_s15_1_donor_event_chain.py` |
+| `DL-S15-2` | `program_type` set-once: CHECK constraint в миграции + grep production-кода на `UPDATE … program_type` | `tests/potential/drift_locks/test_dl_s15_2_program_type_immutable.py` |
+
+### Phase S15a scope
+
+S15a — только data layer:
+- Миграция `004_program_type.sql` (CHECK + partial index)
+- Enums: `ProgramType`, `EventType.ANALYSIS_DONOR_RESULT`, `TrackStateKind.WAITING_DONOR_VERDICT`
+- Поля `AnalysisTrackState.donor_*` + `Contact.program_type`
+- `compute_track_b` принимает `program_type: str | None = None`, добавлены ветки WAITING_DONOR_VERDICT и donor-rejection downgrade
+- `AnalysisService.record_donor_verdict` + Protocol `DonorVerdictRecorder`
+- 14 fold-тестов + 2 service-теста + 5 drift-lock-тестов
+
+UI и обработчики для program-choice + donor verdict — это S15b/S15c1/S15c2/S15c3.

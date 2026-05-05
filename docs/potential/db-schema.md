@@ -35,6 +35,7 @@
 | `status` | `ContactStatus` enum | Роль контакта (`new`/`hot`/`warm`/`in_program`/`archived`). Выставляется ботом при переходах |
 | `assigned_to` | `bigint` nullable | `telegram_id` текущего менеджера; `NULL` когда девушка в архиве/обзвоне |
 | `available_from` | `date` nullable | Дата когда обзвонщица может снова позвонить (для `contact_returned_to_queue`) |
+| `program_type` | `text` nullable | Phase S15a: `'surrogate'` / `'surrogate_donor'` / `NULL`. Set-once на первом клике `[🧪 Анализы]` (после анкеты + age-check ≤ 31 для donor). Никогда не апдейтится — рендер effective-program вычисляется из событий через `effective_program(events)`. CHECK constraint + partial index `idx_contacts_program_type WHERE program_type IS NOT NULL`. Set-once enforcement в drift-lock `DL-S15-2`. **Phase S15b set-once contract:** writes go through SQL function `call_bot.set_program_type(p_contact_id bigint, p_program_type text) RETURNS boolean` (migration `005_set_program_type_function.sql`). The function does `UPDATE … WHERE id = p_contact_id AND program_type IS NULL` — a second call with a different value is a no-op (returns `false`). Python production code calls only `SELECT call_bot.set_program_type(...)`; no `SET program_type = …` literal exists in `.py` files (drift-locked by `tests/potential/drift_locks/test_dl_s15_2_program_type_immutable.py`). |
 | `created_at`, `updated_at` | `timestamptz` | Стандартные метки |
 
 **Phase S1b architectural decision:** колонки `in_program_at` / `archived_at` / `rejected_at` **НЕ ДОБАВЛЕНЫ**. Все finalization-timestamps вычисляются из `candidate_events` через `compute_finality` / `compute_card_mode`. Только `pipeline_added_at` денормализован (для быстрого list-sort без JOIN). Если в будущем понадобится partial-index на rejected/archived (для S7 filter counts), добавить выделенным миграционным шагом с явным rationale.
@@ -215,6 +216,26 @@ Trainee нажала `[✅ Пришла]` — анализы сданы, ждё�
 ```
 
 Поле `verdict` (а не `reason_code`) — семантически точнее для медицинского вердикта. Только `verdict=ok` закрывает трек Б успехом. `treatment_needed` → следом `action_scheduled(kind=treatment)`. `rejected` → следом `contact_rejected`.
+
+### 7a. `analysis_donor_result` (Phase S15a)
+
+Вердикт второго врача (донор-специалиста) для контактов с `program_type='surrogate_donor'`. Может появиться ТОЛЬКО после `analysis_result(verdict='ok')` от первого врача в текущем цикле — `previous_event_id` обязан указывать на событие `analysis_result(verdict='ok')` (drift-lock `DL-S15-1`).
+
+```json
+{
+  "previous_event_id": 42,
+  "verdict": "ok" | "rejected",
+  "donor_expected_at": "2026-05-22",
+  "short_ru": "Низкий АМГ",                           // только для rejected
+  "short_uz": "Past AMG",                              // только для rejected
+  "full_ru": "АМГ ниже нормы для донорства",           // только для rejected
+  "full_uz": "AMG donorlik uchun normadan past",       // только для rejected
+  "original_lang": "ru",                               // только для rejected
+  "normalized_by_llm": true                            // только для rejected
+}
+```
+
+`verdict=ok` → CLOSED_SUCCESS substage `doctor_2nd` (полный sur+donor путь). `verdict=rejected` → CLOSED_SUCCESS substage `doctor_2nd` с downgrade на effective-program=`surrogate` (см. `analyses-flow.md` §«Two-doctor verdict state machine»). `program_type` контакта не меняется — downgrade вычисляется из последнего `analysis_donor_result.payload.verdict`.
 
 ### 8. `contact_rejected`
 

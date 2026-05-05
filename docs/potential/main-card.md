@@ -83,6 +83,20 @@ Empty tracks render nothing (no placeholder lines). Order is always A→B→C→
 
 **Doctor-rejected cards:** same layout but track buttons (first 2 rows) styled `danger` (red). Clicking them shows popup.
 
+### 2.1.1 S15b — Pre-analyses gate (validation + program choice)
+
+When the trainee taps `[🧪 Анализы]` from the main card AND `track_b.kind ∈ {EMPTY, CLOSED_SUCCESS, CLOSED_NEGATIVE}`:
+
+1. **Anketa validation.** All 5 fields MUST be non-NULL: `age`, `height`, `weight`, `children_count`, `cesarean_count`. If any is NULL the dispatcher answers the callback with the static popup `⚠️ Заполни анкету полностью` (UZ: `⚠️ Anketani to'liq to'ldir`) and returns. No state change. Trainee opens the WebApp form to complete the anketa.
+2. **Age branching** (only when validation passes):
+   - `age ≤ 31` (inclusive) AND `program_type IS NULL` → render the 2-button program-choice screen: `[👶 Сурмама] [🥚 Сурмама + донор] [◀ Назад]`. The pick writes `contacts.program_type` once via the `call_bot.set_program_type` SQL function; `[◀ Назад]` clears FSM and re-renders the main card.
+   - `age > 31` (any age 32+) → set `program_type='surrogate'` once, then proceed straight to the analyses date picker.
+   - `program_type` already set → skip choice screen, straight to picker.
+
+`program_type` is set ONCE — DL-S15-2 enforces this at the SQL level via the `WHERE program_type IS NULL` clause inside the function. Subsequent retakes preserve the original choice; donor rejection (S15c) downgrades the *effective* program but never overwrites the stored value.
+
+Validation does NOT re-run on retake — anketa is checked only on the FIRST tap of `[🧪 Анализы]`. Sub-treatment retake (`[🧪 Пересдача]`) goes straight into the picker.
+
 ### 2.2 Drill-down mode
 
 Tapping `[⚡ Действия]` swaps keyboard only (text unchanged):
