@@ -163,9 +163,18 @@ class CokeActiveTemplates:
 
     @staticmethod
     def btn_extend() -> str:
-        # Phase S14 §7.7 Rule 6: [📅 Продлить] — start a NEW coke cycle
-        # (e.g. doctor prescribed a second pack).
         return _t(ru="📅 Продлить", uz="📅 Uzaytirish")
+
+    @staticmethod
+    def btn_cancel_step() -> str:
+        return _t(ru="◀ Отмена", uz="◀ Bekor qilish")
+
+    @staticmethod
+    def picker_title_extend_with_preview(preview: str) -> str:
+        return _t(
+            ru=f"📅 Продлить коки: «{preview}»\nНовая дата начала:",
+            uz=f"📅 Kokini uzaytirish: «{preview}»\nYangi boshlanish sanasi:",
+        )
 
     @staticmethod
     def btn_back() -> str:

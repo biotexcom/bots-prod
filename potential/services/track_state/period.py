@@ -68,6 +68,8 @@ def _is_track_a(event: CandidateEvent) -> bool:
         return p.get("kind") in _TRACK_A_SCHEDULED_KINDS
     if et in (EventType.ACTION_COMPLETED, EventType.ACTION_CANCELLED):
         return p.get("reason_code") in _TRACK_A_REASON_CODES
+    if et == EventType.COKE_EXTENDED:
+        return True
     # ACTION_EXTENDED -- chain-filtered inside the fold (no kind in payload).
     return et == EventType.ACTION_EXTENDED
 
@@ -118,6 +120,16 @@ def compute_track_a(
                     coke_day=0,  # filled at end of fold
                     coke_event_id=coke_event_id,
                 )
+
+        elif et == EventType.COKE_EXTENDED:
+            coke_event_id = ev.id
+            coke_start = date.fromisoformat(str(p["start_date"]))
+            state = PeriodTrackState(
+                kind=TrackStateKind.COKE_ACTIVE,
+                coke_start=coke_start,
+                coke_day=0,
+                coke_event_id=coke_event_id,
+            )
 
         elif et == EventType.ACTION_EXTENDED:
             prev = p.get("previous_event_id")

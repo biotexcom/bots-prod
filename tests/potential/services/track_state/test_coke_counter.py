@@ -140,3 +140,36 @@ def test_new_cycle_after_close_resets_counter() -> None:
     )
     # New cycle, day 5.
     assert out == (5, 21)
+
+
+def test_coke_extended_resets_counter() -> None:
+    """COKE_EXTENDED event starts a new cycle — counter resets to day 1."""
+    started = _coke_started(1, date(2026, 4, 20), _TS)
+    finished = _coke_finished(2, datetime(2026, 5, 10, 12, 0, tzinfo=timezone.utc))
+    extended = _ev(
+        3,
+        EventType.COKE_EXTENDED,
+        {"previous_event_id": 2, "start_date": "2026-05-12"},
+        datetime(2026, 5, 12, 10, 0, tzinfo=timezone.utc),
+    )
+    out = compute_last_coke_cycle(
+        [started, finished, extended],
+        today=date(2026, 5, 15),
+    )
+    assert out == (4, 21)
+
+
+def test_coke_extended_during_active_resets_counter() -> None:
+    """COKE_EXTENDED during an active cycle resets counter to new start_date."""
+    started = _coke_started(1, date(2026, 4, 20), _TS)
+    extended = _ev(
+        2,
+        EventType.COKE_EXTENDED,
+        {"previous_event_id": 1, "start_date": "2026-05-11"},
+        datetime(2026, 5, 11, 10, 0, tzinfo=timezone.utc),
+    )
+    out = compute_last_coke_cycle(
+        [started, extended],
+        today=date(2026, 5, 14),
+    )
+    assert out == (4, 21)

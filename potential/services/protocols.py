@@ -162,6 +162,22 @@ class CokeStopper(Protocol):
     ) -> int: ...
 
 
+@runtime_checkable
+class CokeExtender(Protocol):
+    async def extend_coke(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        previous_event_id: int,
+        new_start_date: date,
+        short_ru: str = "",
+        short_uz: str = "",
+        full_ru: str = "",
+        full_uz: str = "",
+    ) -> int: ...
+
+
 # ---- Phase S5 Track B service Protocols (one per use-case, ISP) ----
 
 

@@ -470,3 +470,70 @@ def test_compute_track_a_presence_implies_non_empty(
     if has_track_a_scheduled:
         state = compute_track_a(events, now=date(2026, 4, 25))
         assert state.kind != TrackStateKind.EMPTY
+
+
+# ===== Phase S14 Task 11.1: COKE_EXTENDED starts new cycle =====
+
+
+def test_coke_extended_resets_cycle() -> None:
+    """COKE_EXTENDED opens a new coke cycle — counter resets to day 1."""
+    events = [
+        _ev(
+            7,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "period_waiting", "expected_date": "2026-04-20"},
+            datetime(2026, 4, 15, 10, tzinfo=UTC),
+        ),
+        _ev(
+            8,
+            EventType.ACTION_COMPLETED,
+            {"previous_event_id": 7, "reason_code": "period_started"},
+            datetime(2026, 4, 20, 9, tzinfo=UTC),
+        ),
+        _ev(
+            9,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "coke_course", "start_date": "2026-04-20"},
+            datetime(2026, 4, 20, 9, tzinfo=UTC),
+        ),
+        _ev(
+            20,
+            EventType.COKE_EXTENDED,
+            {"previous_event_id": 9, "start_date": "2026-05-11"},
+            datetime(2026, 5, 11, 10, tzinfo=UTC),
+        ),
+    ]
+    state = compute_track_a(events, now=date(2026, 5, 14))
+    assert state.kind == TrackStateKind.COKE_ACTIVE
+    assert state.coke_start == date(2026, 5, 11)
+    assert state.coke_day == 4
+    assert state.coke_event_id == 20
+
+
+def test_coke_extended_after_finished_coke() -> None:
+    """COKE_EXTENDED after a finished cycle starts a fresh active cycle."""
+    events = [
+        _ev(
+            9,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "coke_course", "start_date": "2026-04-20"},
+            datetime(2026, 4, 20, 9, tzinfo=UTC),
+        ),
+        _ev(
+            15,
+            EventType.ACTION_COMPLETED,
+            {"previous_event_id": 9, "reason_code": "coke_course_finished"},
+            datetime(2026, 5, 10, 12, tzinfo=UTC),
+        ),
+        _ev(
+            20,
+            EventType.COKE_EXTENDED,
+            {"previous_event_id": 15, "start_date": "2026-05-12"},
+            datetime(2026, 5, 12, 10, tzinfo=UTC),
+        ),
+    ]
+    state = compute_track_a(events, now=date(2026, 5, 12))
+    assert state.kind == TrackStateKind.COKE_ACTIVE
+    assert state.coke_start == date(2026, 5, 12)
+    assert state.coke_day == 1
+    assert state.coke_event_id == 20

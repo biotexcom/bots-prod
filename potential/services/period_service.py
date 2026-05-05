@@ -220,3 +220,36 @@ class PeriodService:
             event_id=eid,
         )
         return eid
+
+    async def extend_coke(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        previous_event_id: int,
+        new_start_date: date,
+        short_ru: str = "",
+        short_uz: str = "",
+        full_ru: str = "",
+        full_uz: str = "",
+    ) -> int:
+        eid = await self._writer.append(
+            contact_id=contact_id,
+            event_type=EventType.COKE_EXTENDED,
+            payload={
+                "previous_event_id": previous_event_id,
+                "start_date": new_start_date.isoformat(),
+                "short_ru": short_ru,
+                "short_uz": short_uz,
+                "full_ru": full_ru,
+                "full_uz": full_uz,
+            },
+            created_by=telegram_id,
+        )
+        logger.info(
+            "coke_extended",
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+            event_id=eid,
+        )
+        return eid

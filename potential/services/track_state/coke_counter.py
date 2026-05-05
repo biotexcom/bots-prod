@@ -37,6 +37,8 @@ _CYCLE_LENGTH: Final[int] = 21
 
 
 def _is_coke_start(event: CandidateEvent) -> bool:
+    if event.event_type == EventType.COKE_EXTENDED:
+        return True
     return (
         event.event_type == EventType.ACTION_SCHEDULED
         and event.payload.get("kind") == "coke_course"

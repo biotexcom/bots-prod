@@ -22,6 +22,7 @@ class EventType(StrEnum):
     CONTACT_RETURNED_TO_QUEUE = "contact_returned_to_queue"
     CONTACT_JOINED_PROGRAM = "contact_joined_program"
     CONTACT_NOT_JOINED_PROGRAM = "contact_not_joined_program"
+    COKE_EXTENDED = "coke_extended"
 
 
 class TrackKind(StrEnum):
