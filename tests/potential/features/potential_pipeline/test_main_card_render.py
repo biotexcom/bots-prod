@@ -239,27 +239,32 @@ def test_not_joined_mode_renders_no_banner_post_s14_task_5_4() -> None:
     assert "Не попала" not in text
 
 
-def test_keyboard_normal_has_9_buttons_in_5_rows() -> None:
+def test_keyboard_normal_has_8_buttons_in_4_rows() -> None:
+    """S14 Phase 6 — История deleted, layout collapses to 4 rows × 2 columns.
+
+    Row 0: [🌙 Месячные]   [🧪 Анализы]
+    Row 1: [🔖 Другое]     [🎉 Финал]
+    Row 2: [↩️ В обзвон]   [🗑 В архив]
+    Row 3: [✏️ Изменить]   [◀ К списку]
+    """
     kb = build_main_card_keyboard(
         _mk_card(CardMode.NORMAL),
         webapp_url="https://example.test",
     )
-    assert len(kb.inline_keyboard) == 5
-    # Rows 0-3 are pairs; row 4 is the standalone BACK_TO_LIST.
-    for row in kb.inline_keyboard[:4]:
+    assert len(kb.inline_keyboard) == 4
+    for row in kb.inline_keyboard:
         assert len(row) == 2
-    assert len(kb.inline_keyboard[4]) == 1
 
 
 def test_keyboard_normal_without_webapp_url_drops_edit_button() -> None:
+    """S14 Phase 6 — without webapp_url, [✏️ Изменить] is omitted from row 3,
+    leaving just `[◀ К списку]` (1 btn). Total rows still 4.
+    """
     kb = build_main_card_keyboard(_mk_card(CardMode.NORMAL), webapp_url="")
-    # Edit button row becomes 1-wide (history only), 5 rows total
-    # (BACK_TO_LIST row stays — independent of webapp_url).
-    assert len(kb.inline_keyboard) == 5
-    # Row with history only has 1 button now.
-    history_row = kb.inline_keyboard[2]
-    assert len(history_row) == 1
-    assert "История" in history_row[0].text
+    assert len(kb.inline_keyboard) == 4
+    last_row = kb.inline_keyboard[3]
+    assert len(last_row) == 1
+    assert "К списку" in last_row[0].text
 
 
 def test_normal_mode_keyboard_has_back_to_list() -> None:
@@ -301,6 +306,11 @@ def test_other_active_mode_keyboard_has_back_to_list() -> None:
 
 
 def test_normal_mode_keyboard_row_count() -> None:
+    """S14 Phase 6 — 4-row layout regardless of webapp_url.
+
+    When webapp_url is empty, row 3 collapses to `[◀ К списку]` only (1 btn)
+    instead of `[✏️ Изменить] [◀ К списку]`. The row stays present.
+    """
     kb_with_webapp = build_main_card_keyboard(
         _mk_card(CardMode.NORMAL),
         webapp_url="https://example.test",
@@ -309,9 +319,8 @@ def test_normal_mode_keyboard_row_count() -> None:
         _mk_card(CardMode.NORMAL),
         webapp_url="",
     )
-    # BACK_TO_LIST row is independent of webapp_url -- stays in both cases.
-    assert len(kb_with_webapp.inline_keyboard) == 5
-    assert len(kb_without_webapp.inline_keyboard) == 5
+    assert len(kb_with_webapp.inline_keyboard) == 4
+    assert len(kb_without_webapp.inline_keyboard) == 4
 
 
 # S14 Task 5.3: `test_keyboard_in_program_has_edit_history_back` deleted —
@@ -354,7 +363,6 @@ def test_keyboard_rejected_uses_standard_layout_with_danger_track_buttons() -> N
     texts = [b.text for b in flat]
     assert any("Изменить" in t for t in texts)
     assert any("архив" in t.lower() for t in texts)
-    assert any("История" in t for t in texts)
     assert any("К списку" in t for t in texts)
     assert any("Месячные" in t for t in texts)
     danger_styles = [b.style for b in flat if "Месячные" in b.text]

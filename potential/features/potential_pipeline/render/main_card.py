@@ -123,25 +123,6 @@ def _track_btn(text: str, action: CardAction, *, danger: bool) -> InlineKeyboard
     return _btn(text, action)
 
 
-def _history_btn(card: PotentialCardData) -> InlineKeyboardButton:
-    """[📜 История] button — coloured red (style="danger") when history is empty.
-
-    Per `docs/potential/main-card.md` §"Кнопки главной карточки": empty
-    history -> button red; click -> popup_history_empty (handled inline in
-    handle_pot_card_action via real handle_pot_history_open which checks
-    is_history_visible and pops the toast).
-    """
-    from libs.telegram.colored_button import ButtonStyle, styled_button
-    from potential.services.history_view import is_history_visible
-
-    style: ButtonStyle = "primary" if is_history_visible(card.events) else "danger"
-    return styled_button(
-        text=MainCardTemplates.btn_history(),
-        callback_data=PotCard(action=CardAction.HISTORY).pack(),
-        style=style,
-    )
-
-
 def _edit_button(
     contact_id: int,
     webapp_url: str,
@@ -238,10 +219,6 @@ def build_main_card_keyboard(
             ),
         ),
         _row(
-            _history_btn(card),
-            edit_btn,
-        ),
-        _row(
             _btn(
                 MainCardTemplates.btn_return_to_queue(),
                 CardAction.RETURN_TO_QUEUE,
@@ -249,10 +226,11 @@ def build_main_card_keyboard(
             _btn(MainCardTemplates.btn_archive(), CardAction.ARCHIVE),
         ),
         _row(
+            edit_btn,
             _btn(MainCardTemplates.btn_back_to_list(), CardAction.BACK_TO_LIST),
         ),
     ]
-    # Drop any fully-empty rows (webapp_url unset could leave a solitary empty row).
+    # Drop any fully-empty rows (only relevant if every button on a row is None).
     rows = [r for r in rows if r]
     return InlineKeyboardMarkup(inline_keyboard=rows)
 

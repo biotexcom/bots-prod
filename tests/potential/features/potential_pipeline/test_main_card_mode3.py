@@ -80,12 +80,15 @@ def test_doctor_rejected_card_body_renders_track_b_line_no_banner() -> None:
 def test_doctor_rejected_card_keyboard_has_8_buttons_with_danger_track_buttons() -> (
     None
 ):
-    """S14 Rule 1 — standard 8-button keyboard, track-action buttons red."""
+    """S14 Rule 1 — standard 8-button keyboard, track-action buttons red.
+
+    Phase 6 retired [📜 История] — layout dropped from 9 to 8 buttons:
+    4 track + edit + return + archive + back-to-list.
+    """
     card = _card(CardMode.REJECTED, track_b=_doctor_rejected_track_b())
     kb = build_main_card_keyboard(card, webapp_url="https://example/webapp")
     flat = [b for row in kb.inline_keyboard for b in row]
-    # Standard layout: 4 track + history + edit + return + archive + back = 9.
-    assert len(flat) == 9
+    assert len(flat) == 8
     by_text = {b.text: b for b in flat}
     track_labels = [
         MainCardTemplates.btn_period(),
@@ -159,10 +162,6 @@ def test_popup_ab_active_blocks_other_ru_uz() -> None:
     assert "faol harakatlarni" in MainCardTemplates.popup_ab_active_blocks_other()
 
 
-def test_popup_history_empty_ru_uz() -> None:
-    """S7 replacement for popup_history_coming_soon — shown when card has no
-    events besides added_to_pipeline."""
-    _lang_var.set("ru")
-    assert "История пустая" in MainCardTemplates.popup_history_empty()
-    _lang_var.set("uz")
-    assert "Tarix bo'sh" in MainCardTemplates.popup_history_empty()
+# S14 Phase 6: `test_popup_history_empty_ru_uz` deleted along with
+# `MainCardTemplates.popup_history_empty()` — the per-card История feature
+# is gone, so the empty-history toast has no caller.

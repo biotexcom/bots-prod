@@ -43,10 +43,6 @@ class MainCardTemplates:
         return _t(ru="🎉 Финал", uz="🎉 Yakun")
 
     @staticmethod
-    def btn_history() -> str:
-        return _t(ru="📜 История", uz="📜 Tarix")
-
-    @staticmethod
     def btn_edit() -> str:
         return _t(ru="✏️ Изменить", uz="✏️ O'zgartirish")
 
@@ -148,13 +144,6 @@ class MainCardTemplates:
         return _t(
             ru="⚠️ Сначала закрой 'Другое'",
             uz="⚠️ Avval 'Boshqa'-ni yoping",
-        )
-
-    @staticmethod
-    def popup_history_empty() -> str:
-        return _t(
-            ru="⚠️ История пустая — нет событий для показа",
-            uz="⚠️ Tarix bo'sh — ko'rsatish uchun voqealar yo'q",
         )
 
     # --- Phase S6 Phase 6 finale popups (Ветка A — joined-program branch) ---

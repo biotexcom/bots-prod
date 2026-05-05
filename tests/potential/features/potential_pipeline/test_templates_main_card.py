@@ -33,15 +33,16 @@ def test_track_empty_b_bilingual() -> None:
 
 
 def test_all_eight_button_labels_return_strings() -> None:
+    # S14 Phase 6: btn_history dropped — per-card История feature deleted.
     for fn in [
         MainCardTemplates.btn_period,
         MainCardTemplates.btn_analyses,
         MainCardTemplates.btn_other,
         MainCardTemplates.btn_final,
-        MainCardTemplates.btn_history,
         MainCardTemplates.btn_edit,
         MainCardTemplates.btn_return_to_queue,
         MainCardTemplates.btn_archive,
+        MainCardTemplates.btn_back_to_list,
     ]:
         assert isinstance(fn(), str) and len(fn()) > 0
 

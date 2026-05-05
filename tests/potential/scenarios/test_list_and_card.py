@@ -128,5 +128,5 @@ async def test_single_candidate_end_to_end(
     assert "Анализы — не назначено" not in card_edit_text
     assert "Маша" in card_edit_text
     card_kb = card_call.kwargs["reply_markup"]
-    # 4 pair-rows + BACK_TO_LIST row
-    assert len(card_kb.inline_keyboard) == 5
+    # S14 Phase 6: layout collapsed to 4 pair-rows after [📜 История] removal.
+    assert len(card_kb.inline_keyboard) == 4
