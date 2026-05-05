@@ -40,7 +40,7 @@ def test_register_all_keeps_track_a_routers() -> None:
     expected_track_a = {
         "potential_pipeline_track_a_sub_buttons",
         "coke_start_picker",
-        "period_reschedule_picker",
+        "period_reschedule_flow",
         "period_waiting_picker",
         "period_cancel_flow",
         "coke_stop_flow",

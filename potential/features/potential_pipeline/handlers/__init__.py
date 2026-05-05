@@ -52,7 +52,8 @@ from potential.features.potential_pipeline.handlers.track_a.period_cancel_flow i
     PeriodCancelSG,
     create_period_cancel_router,
 )
-from potential.features.potential_pipeline.handlers.track_a.period_reschedule_picker import (  # noqa: E501
+from potential.features.potential_pipeline.handlers.track_a.period_reschedule_flow import (  # noqa: E501
+    PeriodRescheduleSG,
     create_period_reschedule_router,
 )
 from potential.features.potential_pipeline.handlers.track_a.period_waiting_picker import (  # noqa: E501
@@ -126,10 +127,11 @@ if TYPE_CHECKING:
     from libs.middleware import ContentFilterMiddleware
 
 
-# 12 text-input StatesGroups -- each contributes 1 registration
-# (waiting_input only after S12 one-step collapse). Total: 12.
+# 13 text-input StatesGroups -- each contributes 1 registration
+# (waiting_input only after S12 one-step collapse). Total: 13.
 _TEXT_INPUT_GROUPS: tuple[type[StatesGroup], ...] = (
     PeriodCancelSG,
+    PeriodRescheduleSG,
     CokeStopSG,
     AnalysesCancelSG,
     VerdictTreatmentSG,

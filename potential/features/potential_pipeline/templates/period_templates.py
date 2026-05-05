@@ -125,6 +125,13 @@ class PeriodWaitingTemplates:
     def btn_cancel_step() -> str:
         return _t(ru="◀ Отмена", uz="◀ Bekor qilish")
 
+    @staticmethod
+    def picker_title_reschedule_with_preview(preview: str) -> str:
+        return _t(
+            ru=f"⏳ Перенести: «{preview}»\nНовая дата:",
+            uz=f"⏳ Ko'chirish: «{preview}»\nYangi sana:",
+        )
+
 
 @dataclass(frozen=True, slots=True)
 class CokeActiveTemplates:

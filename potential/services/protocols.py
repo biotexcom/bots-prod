@@ -110,6 +110,10 @@ class PeriodReschedule(Protocol):
         telegram_id: int,
         previous_event_id: int,
         new_expected_date: date,
+        short_ru: str = "",
+        short_uz: str = "",
+        full_ru: str = "",
+        full_uz: str = "",
     ) -> int: ...
 
 

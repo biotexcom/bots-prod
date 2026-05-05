@@ -30,8 +30,9 @@ _PATTERN = re.compile(r"FlowStepCb\.filter\(F\.step\s*==\s*FlowStepAction\.CANCE
 # to `treatment_prolong_choice.py`. Phase S14 Task 8.3 reverted that whole
 # screen — the file was deleted along with its single FlowStepAction.CANCEL
 # filter registration, bumping the count back to 21. Phase S14 Task 9.1
-# added analyses_submit DatePicker CANCEL → 22.
-EXPECTED_CANCEL_COUNT = 22
+# added analyses_submit DatePicker CANCEL → 22. Phase S14 Task 10.1
+# period_reschedule_flow compound flow replaces picker (+1 net: was 1 CANCEL, now 2) → 23.
+EXPECTED_CANCEL_COUNT = 23
 
 
 def _count_cancel_registrations() -> int:

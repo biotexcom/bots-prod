@@ -115,6 +115,10 @@ async def test_reschedule_waiting(
     assert kw["payload"] == {
         "previous_event_id": 7,
         "new_expected_date": "2026-04-28",
+        "short_ru": "",
+        "short_uz": "",
+        "full_ru": "",
+        "full_uz": "",
     }
 
 
