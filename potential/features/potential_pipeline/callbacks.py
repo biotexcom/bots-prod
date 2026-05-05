@@ -187,6 +187,7 @@ class TrackBSubAction(StrEnum):
     # Sub-treatment card:
     TREATMENT_RETAKE = "treatment_retake"  # [🧪 Пересдача]
     TREATMENT_PROLONG = "treatment_prolong"  # [📅 Продлить]
+    TREATMENT_RESCHEDULE = "treatment_reschedule"  # [📅 Перенести] — S14 Task 10.4
     TREATMENT_CANCEL = "treatment_cancel"  # [❌ Не лечилась]
     TREATMENT_BACK = "treatment_back"  # [◀ Назад]
 

@@ -304,6 +304,22 @@ class TreatmentProlonger(Protocol):
 
 
 @runtime_checkable
+class TreatmentRescheduler(Protocol):
+    async def reschedule_treatment(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        previous_event_id: int,
+        new_end_date: date,
+        short_ru: str = "",
+        short_uz: str = "",
+        full_ru: str = "",
+        full_uz: str = "",
+    ) -> int: ...
+
+
+@runtime_checkable
 class TreatmentCanceller(Protocol):
     async def cancel_treatment_not_treated(
         self,

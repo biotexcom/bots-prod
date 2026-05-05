@@ -34,7 +34,8 @@ _PATTERN = re.compile(r"FlowStepCb\.filter\(F\.step\s*==\s*FlowStepAction\.CANCE
 # period_reschedule_flow compound flow replaces picker (+1 net: was 1 CANCEL, now 2) → 23.
 # analyses_reschedule_flow compound flow replaces picker (+1 net: was 1 CANCEL, now 2) → 24.
 # analyses_result_reschedule_flow NEW compound flow (+2 CANCEL handlers) → 26.
-EXPECTED_CANCEL_COUNT = 26
+# treatment_reschedule_flow NEW compound flow (+2 CANCEL handlers) → 28.
+EXPECTED_CANCEL_COUNT = 28
 
 
 def _count_cancel_registrations() -> int:

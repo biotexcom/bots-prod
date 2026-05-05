@@ -4,7 +4,7 @@ The global ContentFilterMiddleware (constructed in main.py::create_dp) is
 passed to register_all and gets one ContentRule({"text"}, send_text)
 registration per <text-input SG, waiting_input> pair. After the S12 one-step
 save FSM collapse there's just `waiting_input` per consumer (no
-`waiting_manual` / `waiting_manual_confirm`). Total: 15 SGs * 1 state = 15
+`waiting_manual` / `waiting_manual_confirm`). Total: 16 SGs * 1 state = 16
 registrations. PM-S9-1 (drift) is mitigated by
 tests/libs/middleware/test_content_filter_drift.py.
 """
@@ -91,6 +91,10 @@ from potential.features.potential_pipeline.handlers.track_b.treatment_prolong_fl
     TreatmentProlongSG,
     create_treatment_prolong_flow_router,
 )
+from potential.features.potential_pipeline.handlers.track_b.treatment_reschedule_flow import (  # noqa: E501
+    TreatmentRescheduleSG,
+    create_treatment_reschedule_router,
+)
 from potential.features.potential_pipeline.handlers.track_b.treatment_retake_picker import (  # noqa: E501
     create_treatment_retake_router,
 )
@@ -132,8 +136,8 @@ if TYPE_CHECKING:
     from libs.middleware import ContentFilterMiddleware
 
 
-# 15 text-input StatesGroups -- each contributes 1 registration
-# (waiting_input only after S12 one-step collapse). Total: 15.
+# 16 text-input StatesGroups -- each contributes 1 registration
+# (waiting_input only after S12 one-step collapse). Total: 16.
 _TEXT_INPUT_GROUPS: tuple[type[StatesGroup], ...] = (
     PeriodCancelSG,
     PeriodRescheduleSG,
@@ -144,6 +148,7 @@ _TEXT_INPUT_GROUPS: tuple[type[StatesGroup], ...] = (
     VerdictTreatmentSG,
     VerdictRejectedSG,
     TreatmentProlongSG,
+    TreatmentRescheduleSG,
     TreatmentCancelSG,
     FinaleNotJoinedSG,
     ArchiveFlowSG,
@@ -219,6 +224,7 @@ def register_all(
     # been deleted; the prolong_flow_router catches `TrackBSub.TREATMENT_PROLONG`
     # directly via its TextInputLLMConfig.entry_filter.
     parent.include_router(create_treatment_prolong_flow_router())
+    parent.include_router(create_treatment_reschedule_router())
     parent.include_router(create_treatment_cancel_flow_router())
 
     # Finale

@@ -325,12 +325,27 @@ class SubTreatmentTemplates:
         return _t(ru="🧪 Пересдача", uz="🧪 Qayta topshirish")
 
     @staticmethod
+    def btn_reschedule() -> str:
+        return _t(ru="📅 Перенести", uz="📅 Ko'chirish")
+
+    @staticmethod
     def btn_prolong() -> str:
         return _t(ru="📅 Продлить", uz="📅 Uzaytirish")
 
     @staticmethod
     def btn_cancel() -> str:
         return _t(ru="❌ Не лечилась", uz="❌ Davolanmagan")
+
+    @staticmethod
+    def btn_cancel_step() -> str:
+        return _t(ru="◀ Отмена", uz="◀ Bekor qilish")
+
+    @staticmethod
+    def picker_title_reschedule_with_preview(preview: str) -> str:
+        return _t(
+            ru=f"🤒 Перенести лечение: «{preview}»\nНовая дата:",
+            uz=f"🤒 Davolanishni ko'chirish: «{preview}»\nYangi sana:",
+        )
 
     @staticmethod
     def btn_back() -> str:

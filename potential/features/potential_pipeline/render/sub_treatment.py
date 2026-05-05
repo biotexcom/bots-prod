@@ -106,14 +106,25 @@ def _btn(
 
 
 def build_sub_treatment_keyboard(*, contact_id: int) -> InlineKeyboardMarkup:
+    """Phase S14 §7.7 Rule 7: 5-button 2+2+1 layout.
+
+    Row 1: positive/negative pair — [🧪 Пересдача] [❌ Не лечилась]
+    Row 2: date actions — [📅 Перенести] [📅 Продлить]
+    Row 3: [◀ Назад]
+    """
     t = SubTreatmentTemplates
     cid = contact_id
     A = TrackBSubAction
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [_btn(t.btn_retake(), A.TREATMENT_RETAKE, contact_id=cid)],
-            [_btn(t.btn_prolong(), A.TREATMENT_PROLONG, contact_id=cid)],
-            [_btn(t.btn_cancel(), A.TREATMENT_CANCEL, contact_id=cid)],
+            [
+                _btn(t.btn_retake(), A.TREATMENT_RETAKE, contact_id=cid),
+                _btn(t.btn_cancel(), A.TREATMENT_CANCEL, contact_id=cid),
+            ],
+            [
+                _btn(t.btn_reschedule(), A.TREATMENT_RESCHEDULE, contact_id=cid),
+                _btn(t.btn_prolong(), A.TREATMENT_PROLONG, contact_id=cid),
+            ],
             [_btn(t.btn_back(), A.TREATMENT_BACK, contact_id=cid)],
         ],
     )

@@ -1,4 +1,4 @@
-"""sub_treatment: text with description (S14: hints removed) + 4-button keyboard."""
+"""sub_treatment: text with description (S14: hints removed) + 5-button keyboard."""
 
 from __future__ import annotations
 
@@ -192,13 +192,14 @@ def test_sub_treatment_omits_expandable_when_full_text_empty(ru: None) -> None:
     assert "<blockquote expandable>" not in text
 
 
-def test_keyboard_has_4_buttons(ru: None) -> None:
+def test_keyboard_has_5_buttons(ru: None) -> None:
     _ = ru
     kb = build_sub_treatment_keyboard(contact_id=42)
     flat = [b for row in kb.inline_keyboard for b in row]
-    assert len(flat) == 4
+    assert len(flat) == 5
     texts = [b.text for b in flat]
     assert any("Пересдача" in t for t in texts)
+    assert any("Перенести" in t for t in texts)
     assert any("Продлить" in t for t in texts)
     assert any("Не лечилась" in t for t in texts)
     assert any("Назад" in t for t in texts)

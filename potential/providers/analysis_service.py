@@ -15,6 +15,7 @@ from potential.services.protocols import (
     AnalysisVerdictRecorder,
     TreatmentCanceller,
     TreatmentProlonger,
+    TreatmentRescheduler,
 )
 
 
@@ -33,6 +34,7 @@ class AnalysisServiceProvider(Provider):
         AnalysesNoShowCanceller,
         AnalysisVerdictRecorder,
         TreatmentProlonger,
+        TreatmentRescheduler,
         TreatmentCanceller,
     ]:
         return AnalysisService(writer=writer, bulk=bulk)
