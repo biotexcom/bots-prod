@@ -54,6 +54,15 @@ def _btn(
 
 
 def build_sub_coke_keyboard(*, contact_id: int) -> InlineKeyboardMarkup:
+    """Phase S14 §7.7 Rule 6: 5-button 2+2+1 layout.
+
+    Row 1: positive/negative pair — [✅ Закончила курс] [❌ Перестала пить]
+    Row 2: date actions — [📅 Перенести] [📅 Продлить]
+        - Перенести = move current cycle's end to a later date (Phase 10).
+        - Продлить = start a NEW coke cycle, e.g. doctor prescribed a second
+          pack; counter resets to 1/21 on the next render (Phase 11.1).
+    Row 3: [◀ Назад]
+    """
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
@@ -61,14 +70,24 @@ def build_sub_coke_keyboard(*, contact_id: int) -> InlineKeyboardMarkup:
                     CokeActiveTemplates.btn_finish(),
                     PeriodSubAction.COKE_FINISH,
                     contact_id=contact_id,
-                )
-            ],
-            [
+                ),
                 _btn(
                     CokeActiveTemplates.btn_stop(),
                     PeriodSubAction.COKE_STOP,
                     contact_id=contact_id,
-                )
+                ),
+            ],
+            [
+                _btn(
+                    CokeActiveTemplates.btn_reschedule(),
+                    PeriodSubAction.COKE_RESCHEDULE,
+                    contact_id=contact_id,
+                ),
+                _btn(
+                    CokeActiveTemplates.btn_extend(),
+                    PeriodSubAction.COKE_EXTEND,
+                    contact_id=contact_id,
+                ),
             ],
             [
                 _btn(

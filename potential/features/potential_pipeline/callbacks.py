@@ -140,6 +140,14 @@ class PeriodSubAction(StrEnum):
     COKE_BACK = "coke_back"
     COKE_FINISH = "coke_finish"
     COKE_STOP = "coke_stop"
+    # Phase S14 §7.7 Rule 6: 5-button sub_coke layout.
+    # COKE_RESCHEDULE = move current cycle's end-date forward (Phase 10.1
+    # compound LLM+DatePicker flow). COKE_EXTEND = start a NEW coke cycle
+    # (e.g. doctor prescribed a second pack), counter resets to 1/21 on the
+    # next render (Phase 11.1 compound flow). Worst-case packed length:
+    # `psub:coke_reschedule:9223372036854775807` = 4+1+15+1+19 = 40 bytes.
+    COKE_RESCHEDULE = "coke_reschedule"
+    COKE_EXTEND = "coke_extend"
 
 
 class PeriodSub(CallbackData, prefix="psub"):

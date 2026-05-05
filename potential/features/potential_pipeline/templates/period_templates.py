@@ -145,6 +145,16 @@ class CokeActiveTemplates:
         return _t(ru="❌ Перестала пить", uz="❌ Ichishni to'xtatdi")
 
     @staticmethod
+    def btn_reschedule() -> str:
+        return _t(ru="📅 Перенести", uz="📅 Ko'chirish")
+
+    @staticmethod
+    def btn_extend() -> str:
+        # Phase S14 §7.7 Rule 6: [📅 Продлить] — start a NEW coke cycle
+        # (e.g. doctor prescribed a second pack).
+        return _t(ru="📅 Продлить", uz="📅 Uzaytirish")
+
+    @staticmethod
     def btn_back() -> str:
         return _t(ru="◀ Назад", uz="◀ Orqaga")
 

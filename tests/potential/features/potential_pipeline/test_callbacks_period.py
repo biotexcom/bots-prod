@@ -17,6 +17,7 @@ def test_all_period_sub_actions_pack_under_limit() -> None:
 
 
 def test_period_sub_action_members_complete() -> None:
+    """Phase S14 Task 8.2: COKE_RESCHEDULE + COKE_EXTEND added for 5-button layout."""
     expected = {
         "waiting_back",
         "waiting_reschedule",
@@ -25,6 +26,8 @@ def test_period_sub_action_members_complete() -> None:
         "coke_back",
         "coke_finish",
         "coke_stop",
+        "coke_reschedule",
+        "coke_extend",
     }
     assert {a.value for a in PeriodSubAction} == expected
 

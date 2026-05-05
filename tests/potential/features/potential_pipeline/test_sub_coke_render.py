@@ -78,18 +78,40 @@ def test_text_header_ru(ru: None) -> None:
     assert "💊 Пьёт коки с 25.04.2026" in text
 
 
-def test_keyboard_has_three_rows() -> None:
-    kb = build_sub_coke_keyboard(contact_id=42)
-    assert len(kb.inline_keyboard) == 3
+def test_keyboard_5_buttons_2_2_1_layout(ru: None) -> None:
+    """Phase S14 §7.7 Rule 6: sub_coke renders 5 buttons in 2+2+1 layout.
 
-
-def test_keyboard_labels_ru(ru: None) -> None:
+    Row 1: [✅ Закончила курс] [❌ Перестала пить]
+    Row 2: [📅 Перенести] [📅 Продлить]
+    Row 3: [◀ Назад]
+    """
     _ = ru
     kb = build_sub_coke_keyboard(contact_id=42)
-    labels = [b.text for row in kb.inline_keyboard for b in row]
-    assert "✅ Закончила курс" in labels
-    assert "❌ Перестала пить" in labels
-    assert "◀ Назад" in labels
+    assert len(kb.inline_keyboard) == 3, (
+        f"Expected 3 rows, got {len(kb.inline_keyboard)}"
+    )
+    assert [b.text for b in kb.inline_keyboard[0]] == [
+        "✅ Закончила курс",
+        "❌ Перестала пить",
+    ]
+    assert [b.text for b in kb.inline_keyboard[1]] == ["📅 Перенести", "📅 Продлить"]
+    assert [b.text for b in kb.inline_keyboard[2]] == ["◀ Назад"]
+
+
+def test_keyboard_extend_button_carries_coke_extend_action(ru: None) -> None:
+    """[📅 Продлить] callback must encode `PeriodSubAction.COKE_EXTEND`."""
+    from potential.features.potential_pipeline.callbacks import (
+        PeriodSub,
+        PeriodSubAction,
+    )
+
+    _ = ru
+    kb = build_sub_coke_keyboard(contact_id=42)
+    extend_btn = kb.inline_keyboard[1][1]
+    assert extend_btn.callback_data is not None
+    unpacked = PeriodSub.unpack(extend_btn.callback_data)
+    assert unpacked.action is PeriodSubAction.COKE_EXTEND
+    assert unpacked.contact_id == 42
 
 
 def test_uz_branch(uz: None) -> None:
