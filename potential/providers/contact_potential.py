@@ -7,6 +7,7 @@ from potential.repositories.contact_potential_repo import ContactPotentialReposi
 from potential.repositories.protocols import (
     ContactActiveIdsReader,
     ContactPotentialReader,
+    ProgramTypeWriter,
 )
 
 
@@ -19,5 +20,6 @@ class ContactPotentialProvider(Provider):
         ContactPotentialRepository,
         ContactPotentialReader,
         ContactActiveIdsReader,
+        ProgramTypeWriter,
     ]:
         return ContactPotentialRepository(pool)

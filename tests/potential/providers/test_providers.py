@@ -117,7 +117,7 @@ async def test_contact_potential_resolves(container: AsyncContainer) -> None:
 async def test_analysis_service_protocols_resolve_at_request_scope(
     container: AsyncContainer,
 ) -> None:
-    """S5: AnalysisServiceProvider vends 7 ISP protocols, all from one instance."""
+    """S5/S15a/S15b: AnalysisServiceProvider vends ISP protocols from one instance."""
     from potential.services.analysis_service import AnalysisService
     from potential.services.protocols import (
         AnalysesAppointmentSaver,
@@ -125,6 +125,8 @@ async def test_analysis_service_protocols_resolve_at_request_scope(
         AnalysesRescheduler,
         AnalysisSubmissionMarker,
         AnalysisVerdictRecorder,
+        DonorVerdictRecorder,
+        ProgramTypeSetter,
         TreatmentCanceller,
         TreatmentProlonger,
     )
@@ -140,6 +142,8 @@ async def test_analysis_service_protocols_resolve_at_request_scope(
         assert await request.get(AnalysisVerdictRecorder) is svc
         assert await request.get(TreatmentProlonger) is svc
         assert await request.get(TreatmentCanceller) is svc
+        assert await request.get(DonorVerdictRecorder) is svc
+        assert await request.get(ProgramTypeSetter) is svc
 
 
 async def test_filter_counts_service_resolves_at_request_scope(

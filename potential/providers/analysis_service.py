@@ -4,7 +4,11 @@ from __future__ import annotations
 
 from dishka import AnyOf, Provider, Scope, provide
 
-from potential.repositories.protocols import EventBulkWriter, EventWriter
+from potential.repositories.protocols import (
+    EventBulkWriter,
+    EventWriter,
+    ProgramTypeWriter,
+)
 from potential.services.analysis_service import AnalysisService
 from potential.services.protocols import (
     AnalysesAppointmentSaver,
@@ -13,6 +17,8 @@ from potential.services.protocols import (
     AnalysesResultRescheduler,
     AnalysisSubmissionMarker,
     AnalysisVerdictRecorder,
+    DonorVerdictRecorder,
+    ProgramTypeSetter,
     TreatmentCanceller,
     TreatmentProlonger,
     TreatmentRescheduler,
@@ -25,6 +31,7 @@ class AnalysisServiceProvider(Provider):
         self,
         writer: EventWriter,
         bulk: EventBulkWriter,
+        program_type_writer: ProgramTypeWriter,
     ) -> AnyOf[
         AnalysisService,
         AnalysesAppointmentSaver,
@@ -36,5 +43,9 @@ class AnalysisServiceProvider(Provider):
         TreatmentProlonger,
         TreatmentRescheduler,
         TreatmentCanceller,
+        DonorVerdictRecorder,
+        ProgramTypeSetter,
     ]:
-        return AnalysisService(writer=writer, bulk=bulk)
+        return AnalysisService(
+            writer=writer, bulk=bulk, program_type_writer=program_type_writer,
+        )
