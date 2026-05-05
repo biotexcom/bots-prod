@@ -738,3 +738,38 @@ class RejectedBannerTemplates:
             ),
             uz=(f'🔴 Mos emas\nSababi: "{reason_truncated}"\nSana: {rejection_date}'),
         )
+
+
+# -----------------------------------------------------------------------------
+# Phase S15b — program-choice screen
+# -----------------------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class ProgramChoiceTemplates:
+    """Phase S15b §1.4 — 2-button program-choice screen."""
+
+    @staticmethod
+    def screen_title() -> str:
+        return _t(
+            ru="Выбери программу:",
+            uz="Dasturni tanla:",
+        )
+
+    @staticmethod
+    def btn_surrogate() -> str:
+        return _t(
+            ru="👶 Сурмама",
+            uz="👶 Surrogat ona",
+        )
+
+    @staticmethod
+    def btn_surrogate_donor() -> str:
+        return _t(
+            ru="🥚 Сурмама + донор",
+            uz="🥚 Surrogat ona + donor",
+        )
+
+    @staticmethod
+    def btn_back() -> str:
+        return _t(ru="◀ Назад", uz="◀ Orqaga")

@@ -83,6 +83,18 @@ class MainCardTemplates:
             uz="⚠️ Karta topilmadi — ro'yxat yangilangan",
         )
 
+    @staticmethod
+    def popup_validation_required() -> str:
+        """Phase S15b §1.2 — static popup when anketa is incomplete.
+
+        Per S14 §2.7 red-button rule the text is fixed; trainee opens the
+        WebApp form to see exactly which fields are missing.
+        """
+        return _t(
+            ru="⚠️ Заполни анкету полностью",
+            uz="⚠️ Anketani to'liq to'ldir",
+        )
+
     # --- Phase S5 mode-guard popups (cached-keyboard race protection) ---
 
     @staticmethod
