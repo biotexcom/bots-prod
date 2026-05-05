@@ -376,6 +376,10 @@ class OtherRescheduler(Protocol):
         telegram_id: int,
         previous_event_id: int,
         new_end_date: date,
+        short_ru: str = "",
+        short_uz: str = "",
+        full_ru: str = "",
+        full_uz: str = "",
     ) -> int: ...
 
 

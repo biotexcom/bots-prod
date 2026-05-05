@@ -114,6 +114,13 @@ class SubOtherTemplates:
             uz='💭 "Boshqa" ni ko\'chirish\n\nYangi sana:',
         )
 
+    @staticmethod
+    def picker_title_reschedule_with_preview(preview: str) -> str:
+        return _t(
+            ru=f"🔖 Перенести другое: «{preview}»\nНовая дата:",
+            uz=f"🔖 Boshqani ko'chirish: «{preview}»\nYangi sana:",
+        )
+
 
 # --- Entry compound flow texts (text + LLM + calendar) ---
 

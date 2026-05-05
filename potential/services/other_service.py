@@ -100,6 +100,10 @@ class OtherService:
         telegram_id: int,
         previous_event_id: int,
         new_end_date: date,
+        short_ru: str = "",
+        short_uz: str = "",
+        full_ru: str = "",
+        full_uz: str = "",
     ) -> int:
         eid = await self._writer.append(
             contact_id=contact_id,
@@ -107,6 +111,10 @@ class OtherService:
             payload={
                 "previous_event_id": previous_event_id,
                 "new_end_date": new_end_date.isoformat(),
+                "short_ru": short_ru,
+                "short_uz": short_uz,
+                "full_ru": full_ru,
+                "full_uz": full_uz,
             },
             created_by=telegram_id,
         )
