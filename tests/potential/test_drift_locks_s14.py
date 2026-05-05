@@ -189,15 +189,6 @@ def test_dl_s14_1_no_history_service_imports() -> None:
 _FORBIDDEN_HISTORY_CARDACTIONS = ("CardAction.HISTORY", "CardAction.HISTORY_BACK")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "Becomes green after Task 6.5 drops the CardAction.HISTORY + "
-        "CardAction.HISTORY_BACK enum values AND Task 6.6 cleans the "
-        "remaining scenario references. Drift-lock kept to prevent any "
-        "future patch from reintroducing them. Marker removed in Task 6.7."
-    ),
-)
 def test_dl_s14_2_no_card_action_history_emits() -> None:
     offenders: list[tuple[pathlib.Path, str]] = []
     for path in _POTENTIAL_DIR.rglob("*.py"):
