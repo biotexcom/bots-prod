@@ -4,7 +4,18 @@ All content in this file MUST be in English.
 ## Phase entry format — MANDATORY
 Each phase in the backlog below is 1-2 lines maximum: title + status + design + plan paths. Full scope, motivation, decisions, pre-mortems, evidence tables live in `docs/plans/YYYY-MM-DD-<phase>-design.md`. The TDD-step plan lives in `docs/plans/YYYY-MM-DD-<phase>.md`.
 
-The workflow (brainstorm → design → plan → execute → post-work), context budget cap, frozen-during-execution rule, spec-sync rule, and pre-deploy gate all live in root `CLAUDE.md`. This file is only the backlog and the skill checklists.
+## Phase completion — MANDATORY
+When a phase reaches DONE, DELETE its entry from the backlog entirely. Completed work lives in `git log` and `docs/plans/`. The backlog tracks ONLY pending work.
+
+## Cycle — MANDATORY (mirror of root `CLAUDE.md`)
+Each step runs in a FRESH session. At the end of every step, output a handoff message describing what to do next. The user reads it, runs `/clear`, starts a new session, and pastes the message to continue.
+
+1. **Design** — `superpowers:brainstorming` → write `docs/plans/YYYY-MM-DD-<feature>-design.md` → handoff → `/clear`.
+2. **Plan** — read `CLAUDE.md` + this file + the design + the skill checklists below IN MAIN CONTEXT. Then `superpowers:writing-plans` → write `docs/plans/YYYY-MM-DD-<feature>.md` → handoff → `/clear`.
+3. **Execute** — `superpowers:executing-plans` → handoff → `/clear`.
+4. **Post-work** — clean session. See section below.
+
+Subagents are FORBIDDEN in steps 1, 2, 3, and in every post-work step EXCEPT `/pr-review-toolkit:review-pr`. The whole cycle is a strict mandate, not a recommendation.
 
 ## Skill checklist — BEFORE writing a plan
 Read each global skill in full (SKILL.md + relevant `references/`), one by one, IN MAIN CONTEXT using the Read tool. After each, check the plan idea against it. Subagents are forbidden — they summarize and lose details.

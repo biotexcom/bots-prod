@@ -42,6 +42,9 @@ Editing meta-configuration mid-phase contaminates context and breaks reproducibi
 ## Spec sync — MANDATORY
 Every phase plan's FINAL task MUST update or create files under `docs/<project>/` (`docs/call/`, `docs/potential/`, `docs/visa/`) so business specs match implementation. A phase is NOT complete until specs reflect the code.
 
+## Phase completion — MANDATORY
+When a phase reaches DONE, DELETE its entry from the `.claude/rules/development-plan.md` backlog entirely. Completed work lives in `git log` and `docs/plans/<phase>-design.md` + `<phase>.md`. The backlog tracks ONLY pending work — every completed entry is dead weight in context.
+
 ## Pre-deploy quality gate — MANDATORY
 Before `git merge master → main`, run code-quality audits via the project's slash commands and fix every finding. No deploy without a clean audit.
 
