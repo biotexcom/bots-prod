@@ -57,6 +57,7 @@ async def test_analyses_cycle_appointed_submitted_ok(
         telegram_id=99,
         previous_event_id=appt_id,
         submitted_at=date(2026, 4, 22),
+        result_date=date(2026, 4, 29),
     )
     await service.record_verdict_ok(
         contact_id=contact.id,
@@ -123,6 +124,7 @@ async def test_analyses_cycle_treatment_retake_ok(
         telegram_id=99,
         previous_event_id=appt_id,
         submitted_at=date(2026, 4, 22),
+        result_date=date(2026, 4, 29),
     )
     _, treatment_id = await service.record_verdict_treatment(
         contact_id=contact.id,
@@ -167,6 +169,7 @@ async def test_analyses_cycle_treatment_retake_ok(
         telegram_id=99,
         previous_event_id=retake_id,
         submitted_at=date(2026, 5, 12),
+        result_date=date(2026, 5, 19),
     )
     await service.record_verdict_ok(
         contact_id=contact.id,
@@ -199,6 +202,7 @@ async def test_analyses_cycle_treatment_cancel_not_treated(
         telegram_id=99,
         previous_event_id=appt_id,
         submitted_at=date(2026, 4, 22),
+        result_date=date(2026, 4, 29),
     )
     _, treatment_id = await service.record_verdict_treatment(
         contact_id=contact.id,
@@ -247,6 +251,7 @@ async def test_analyses_cycle_rejected_flips_card_mode(
         telegram_id=99,
         previous_event_id=appt_id,
         submitted_at=date(2026, 4, 22),
+        result_date=date(2026, 4, 29),
     )
     result_id, rejection_id = await service.record_verdict_rejected(
         contact_id=contact.id,
@@ -311,6 +316,7 @@ async def test_analyses_reschedule_chain(
         telegram_id=99,
         previous_event_id=e3,
         submitted_at=date(2026, 4, 25),
+        result_date=date(2026, 5, 2),
     )
     await service.record_verdict_ok(
         contact_id=contact.id,

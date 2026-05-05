@@ -87,6 +87,7 @@ async def test_verdict_treatment_renders_short_quote_and_full_blockquote(
         telegram_id=99,
         previous_event_id=appt_id,
         submitted_at=date(2026, 4, 22),
+        result_date=date(2026, 4, 29),
     )
     await service.record_verdict_treatment(
         contact_id=contact.id,
@@ -141,6 +142,7 @@ async def test_payload_uses_only_canonical_keys_after_s13(
         telegram_id=99,
         previous_event_id=appt_id,
         submitted_at=date(2026, 4, 22),
+        result_date=date(2026, 4, 29),
     )
     _, treatment_event_id = await service.record_verdict_treatment(
         contact_id=contact.id,

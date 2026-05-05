@@ -195,6 +195,13 @@ class SubAnalysesWaitingTemplates:
     def btn_cancel_step() -> str:
         return _t(ru="◀ Отмена", uz="◀ Bekor qilish")
 
+    @staticmethod
+    def picker_title_result_date() -> str:
+        return _t(
+            ru="🧪 Сдала анализы\nКогда ждём результат?",
+            uz="🧪 Tahlillar topshirdi\nNatijani qachon kutamiz?",
+        )
+
 
 # -----------------------------------------------------------------------------
 # Sub-analyses-result (submitted, awaiting doctor verdict)

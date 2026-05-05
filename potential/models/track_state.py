@@ -74,9 +74,10 @@ class AnalysisTrackState:
     overdue_days: int = 0
     extension_count: int = 0
 
-    # ANALYSIS_ACTIVE -- submitted phase (post [✅ Пришла]):
+    # ANALYSIS_ACTIVE -- submitted phase (post [✅ Сдала]):
     submitted_at: date | None = None
     submitted_event_id: int | None = None
+    result_date: date | None = None
     days_since_submit: int = 0
 
     # Verdict from analysis_result event:

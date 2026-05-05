@@ -123,6 +123,7 @@ async def test_mark_analysis_submitted(
         telegram_id=100,
         previous_event_id=7,
         submitted_at=date(2026, 4, 18),
+        result_date=date(2026, 4, 25),
     )
     assert eid == 42
     writer.append.assert_awaited_once_with(
@@ -131,6 +132,7 @@ async def test_mark_analysis_submitted(
         payload={
             "previous_event_id": 7,
             "submitted_at": "2026-04-18",
+            "result_date": "2026-04-25",
         },
         created_by=100,
     )

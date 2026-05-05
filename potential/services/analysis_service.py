@@ -112,6 +112,7 @@ class AnalysisService:
         telegram_id: int,
         previous_event_id: int,
         submitted_at: date,
+        result_date: date,
     ) -> int:
         eid = await self._writer.append(
             contact_id=contact_id,
@@ -119,6 +120,7 @@ class AnalysisService:
             payload={
                 "previous_event_id": previous_event_id,
                 "submitted_at": submitted_at.isoformat(),
+                "result_date": result_date.isoformat(),
             },
             created_by=telegram_id,
         )

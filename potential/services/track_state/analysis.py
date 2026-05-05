@@ -253,6 +253,12 @@ def compute_track_b(
                 submitted_event_id = ev.id
                 analysis_chain_ids.add(ev.id)
                 submitted_at = _parse_iso_date(str(p["submitted_at"]))
+                raw_result_date = p.get("result_date")
+                result_date = (
+                    _parse_iso_date(str(raw_result_date))
+                    if raw_result_date
+                    else None
+                )
                 state = AnalysisTrackState(
                     kind=TrackStateKind.ANALYSIS_ACTIVE,
                     substage="doctor_1st_waiting",
@@ -262,6 +268,7 @@ def compute_track_b(
                     extension_count=extension_count,
                     submitted_at=submitted_at,
                     submitted_event_id=submitted_event_id,
+                    result_date=result_date,
                 )
 
         elif et == EventType.ANALYSIS_RESULT:
