@@ -39,7 +39,8 @@ from potential.features.potential_pipeline.render.sub_period import (
 from potential.features.potential_pipeline.render.sub_treatment import (
     build_sub_treatment_text,
 )
-from potential.models.enums import TrackStateKind
+from potential.models.card_data import PotentialCardData
+from potential.models.enums import CardMode, TrackStateKind
 from potential.models.track_state import (
     AnalysisTrackState,
     OtherTrackState,
@@ -112,12 +113,26 @@ def uz() -> Iterator[None]:
         _lang_var.reset(t)
 
 
-def _contact() -> Contact:
-    return Contact(
-        id=42,
-        name="Маша Иванова",
-        created_at=datetime(2026, 4, 1),
-        updated_at=datetime(2026, 4, 1),
+def _card(
+    *,
+    track_a: PeriodTrackState | None = None,
+    track_b: AnalysisTrackState | None = None,
+    track_c: OtherTrackState | None = None,
+) -> PotentialCardData:
+    return PotentialCardData(
+        contact=Contact(
+            id=42,
+            name="Маша Иванова",
+            created_at=datetime(2026, 4, 1),
+            updated_at=datetime(2026, 4, 1),
+        ),
+        phones=[],
+        events=[],
+        track_a=track_a or PeriodTrackState(kind=TrackStateKind.EMPTY),
+        track_b=track_b or AnalysisTrackState(kind=TrackStateKind.EMPTY),
+        track_c=track_c or OtherTrackState(kind=TrackStateKind.EMPTY),
+        final=None,
+        mode=CardMode.NORMAL,
     )
 
 
@@ -135,9 +150,10 @@ def _period_state(*, overdue_days: int = 0) -> PeriodTrackState:
 
 def test_sub_period_no_hint_in_time_ru(ru: None) -> None:
     _ = ru
+    state = _period_state()
     text = build_sub_period_text(
-        contact=_contact(),
-        state=_period_state(),
+        card=_card(track_a=state),
+        state=state,
         now=date(2026, 4, 18),
     )
     _assert_no_hint_markers(text)
@@ -145,9 +161,10 @@ def test_sub_period_no_hint_in_time_ru(ru: None) -> None:
 
 def test_sub_period_no_hint_overdue_ru(ru: None) -> None:
     _ = ru
+    state = _period_state(overdue_days=5)
     text = build_sub_period_text(
-        contact=_contact(),
-        state=_period_state(overdue_days=5),
+        card=_card(track_a=state),
+        state=state,
         now=date(2026, 4, 30),
     )
     _assert_no_hint_markers(text)
@@ -155,9 +172,10 @@ def test_sub_period_no_hint_overdue_ru(ru: None) -> None:
 
 def test_sub_period_no_hint_in_time_uz(uz: None) -> None:
     _ = uz
+    state = _period_state()
     text = build_sub_period_text(
-        contact=_contact(),
-        state=_period_state(),
+        card=_card(track_a=state),
+        state=state,
         now=date(2026, 4, 18),
     )
     _assert_no_hint_markers(text)
@@ -178,9 +196,10 @@ def _coke_state(day: int) -> PeriodTrackState:
 @pytest.mark.parametrize("day", [1, 7, 21, 22])
 def test_sub_coke_no_hint_ru(ru: None, day: int) -> None:
     _ = ru
+    state = _coke_state(day)
     text = build_sub_coke_text(
-        contact=_contact(),
-        state=_coke_state(day),
+        card=_card(track_a=state),
+        state=state,
         now=date(2026, 4, 25),
     )
     _assert_no_hint_markers(text)
@@ -188,9 +207,10 @@ def test_sub_coke_no_hint_ru(ru: None, day: int) -> None:
 
 def test_sub_coke_no_hint_uz(uz: None) -> None:
     _ = uz
+    state = _coke_state(7)
     text = build_sub_coke_text(
-        contact=_contact(),
-        state=_coke_state(7),
+        card=_card(track_a=state),
+        state=state,
         now=date(2026, 5, 1),
     )
     _assert_no_hint_markers(text)
@@ -211,9 +231,10 @@ def _treatment_state() -> AnalysisTrackState:
 
 def test_sub_treatment_no_hint_in_time_ru(ru: None) -> None:
     _ = ru
+    state = _treatment_state()
     text = build_sub_treatment_text(
-        contact=_contact(),
-        state=_treatment_state(),
+        card=_card(track_b=state),
+        state=state,
         now=date(2026, 4, 25),
     )
     _assert_no_hint_markers(text)
@@ -221,9 +242,10 @@ def test_sub_treatment_no_hint_in_time_ru(ru: None) -> None:
 
 def test_sub_treatment_no_hint_overdue_ru(ru: None) -> None:
     _ = ru
+    state = _treatment_state()
     text = build_sub_treatment_text(
-        contact=_contact(),
-        state=_treatment_state(),
+        card=_card(track_b=state),
+        state=state,
         now=date(2026, 5, 12),  # 10 days past end_date
     )
     _assert_no_hint_markers(text)
@@ -231,9 +253,10 @@ def test_sub_treatment_no_hint_overdue_ru(ru: None) -> None:
 
 def test_sub_treatment_no_hint_in_time_uz(uz: None) -> None:
     _ = uz
+    state = _treatment_state()
     text = build_sub_treatment_text(
-        contact=_contact(),
-        state=_treatment_state(),
+        card=_card(track_b=state),
+        state=state,
         now=date(2026, 4, 25),
     )
     _assert_no_hint_markers(text)
@@ -253,9 +276,10 @@ def _waiting_state() -> AnalysisTrackState:
 
 def test_sub_analyses_waiting_no_hint_in_time_ru(ru: None) -> None:
     _ = ru
+    state = _waiting_state()
     text = build_sub_analyses_waiting_text(
-        contact=_contact(),
-        state=_waiting_state(),
+        card=_card(track_b=state),
+        state=state,
         now=date(2026, 4, 19),
     )
     _assert_no_hint_markers(text)
@@ -263,9 +287,10 @@ def test_sub_analyses_waiting_no_hint_in_time_ru(ru: None) -> None:
 
 def test_sub_analyses_waiting_no_hint_overdue_ru(ru: None) -> None:
     _ = ru
+    state = _waiting_state()
     text = build_sub_analyses_waiting_text(
-        contact=_contact(),
-        state=_waiting_state(),
+        card=_card(track_b=state),
+        state=state,
         now=date(2026, 4, 25),
     )
     _assert_no_hint_markers(text)
@@ -273,9 +298,10 @@ def test_sub_analyses_waiting_no_hint_overdue_ru(ru: None) -> None:
 
 def test_sub_analyses_waiting_no_hint_uz(uz: None) -> None:
     _ = uz
+    state = _waiting_state()
     text = build_sub_analyses_waiting_text(
-        contact=_contact(),
-        state=_waiting_state(),
+        card=_card(track_b=state),
+        state=state,
         now=date(2026, 4, 19),
     )
     _assert_no_hint_markers(text)
@@ -295,9 +321,10 @@ def _result_state() -> AnalysisTrackState:
 @pytest.mark.parametrize("days_offset", [1, 5, 8])
 def test_sub_analyses_result_no_hint_ru(ru: None, days_offset: int) -> None:
     _ = ru
+    state = _result_state()
     text = build_sub_analyses_result_text(
-        contact=_contact(),
-        state=_result_state(),
+        card=_card(track_b=state),
+        state=state,
         now=date(2026, 4, 18) + (date(2026, 4, 19) - date(2026, 4, 18)) * days_offset,
     )
     _assert_no_hint_markers(text)
@@ -305,9 +332,10 @@ def test_sub_analyses_result_no_hint_ru(ru: None, days_offset: int) -> None:
 
 def test_sub_analyses_result_no_hint_uz(uz: None) -> None:
     _ = uz
+    state = _result_state()
     text = build_sub_analyses_result_text(
-        contact=_contact(),
-        state=_result_state(),
+        card=_card(track_b=state),
+        state=state,
         now=date(2026, 4, 19),
     )
     _assert_no_hint_markers(text)
@@ -338,14 +366,21 @@ def _other_state(*, end_date: date) -> OtherTrackState:
 )
 def test_sub_other_no_hint_ru(ru: None, end_date: date) -> None:
     _ = ru
-    text = build_sub_other_text(_other_state(end_date=end_date), now=date(2026, 4, 20))
+    state = _other_state(end_date=end_date)
+    text = build_sub_other_text(
+        card=_card(track_c=state),
+        state=state,
+        now=date(2026, 4, 20),
+    )
     _assert_no_hint_markers(text)
 
 
 def test_sub_other_no_hint_uz(uz: None) -> None:
     _ = uz
+    state = _other_state(end_date=date(2026, 4, 30))
     text = build_sub_other_text(
-        _other_state(end_date=date(2026, 4, 30)),
+        card=_card(track_c=state),
+        state=state,
         now=date(2026, 4, 20),
     )
     _assert_no_hint_markers(text)

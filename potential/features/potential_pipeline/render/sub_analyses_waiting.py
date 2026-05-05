@@ -14,7 +14,6 @@ import structlog
 from aiogram import Bot
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
-from call_bot.models.contact import Contact
 from libs.common.time import business_today
 from libs.i18n import _lang_var, _plural_ru
 from libs.telegram.edit_message import edit_message
@@ -22,9 +21,11 @@ from potential.features.potential_pipeline.callbacks import (
     TrackBSub,
     TrackBSubAction,
 )
+from potential.features.potential_pipeline.render.header import build_subcard_header
 from potential.features.potential_pipeline.templates.analysis_templates import (
     SubAnalysesWaitingTemplates,
 )
+from potential.models.card_data import PotentialCardData
 from potential.models.track_state import AnalysisTrackState
 
 logger = structlog.get_logger(__name__)
@@ -40,26 +41,28 @@ def _ext_word(count: int) -> str:
 
 def build_sub_analyses_waiting_text(
     *,
-    contact: Contact,
+    card: PotentialCardData,
     state: AnalysisTrackState,
     now: date,
     error_banner: str = "",
 ) -> str:
+    """Phase S14 Rule 14: universal slim 3-line header + waiting body."""
     assert state.appointment_date is not None
     _ = now  # urgency now lives in the track-line date, not a hint
     appt_iso = state.appointment_date.strftime(_DD_MM_YYYY)
     if state.extension_count > 0:
-        header = SubAnalysesWaitingTemplates.header_with_extension(
+        body = SubAnalysesWaitingTemplates.header_with_extension(
             appointment_iso=appt_iso,
             count_word=_ext_word(state.extension_count),
             is_retake=state.is_retake,
         )
     else:
-        header = SubAnalysesWaitingTemplates.header(
+        body = SubAnalysesWaitingTemplates.header(
             appointment_iso=appt_iso,
             is_retake=state.is_retake,
         )
-    return f"👩 {contact.name}\n\n{header}{error_banner}"
+    header = build_subcard_header(card)
+    return f"{header}\n\n{body}{error_banner}"
 
 
 def _btn(
@@ -89,14 +92,14 @@ async def render_sub_analyses_waiting(
     bot: Bot,
     telegram_id: int,
     *,
-    contact: Contact,
+    card: PotentialCardData,
     state: AnalysisTrackState,
     msg_id: int,
     now: date | None = None,
     error_banner: str = "",
 ) -> None:
     text = build_sub_analyses_waiting_text(
-        contact=contact,
+        card=card,
         state=state,
         now=now or business_today(),
         error_banner=error_banner,
@@ -106,8 +109,8 @@ async def render_sub_analyses_waiting(
         chat_id=telegram_id,
         message_id=msg_id,
         text=text,
-        reply_markup=build_sub_analyses_waiting_keyboard(contact_id=contact.id),
-        parse_mode=None,
+        reply_markup=build_sub_analyses_waiting_keyboard(contact_id=card.contact.id),
+        parse_mode="HTML",
     )
 
 
@@ -128,7 +131,7 @@ def fire_and_forget_sub_analyses_waiting_render(
     bot: Bot,
     telegram_id: int,
     *,
-    contact: Contact,
+    card: PotentialCardData,
     state: AnalysisTrackState,
     msg_id: int,
     error_banner: str = "",
@@ -137,12 +140,12 @@ def fire_and_forget_sub_analyses_waiting_render(
         render_sub_analyses_waiting(
             bot,
             telegram_id,
-            contact=contact,
+            card=card,
             state=state,
             msg_id=msg_id,
             error_banner=error_banner,
         ),
-        name=f"pot-sub-analyses-waiting-{telegram_id}-{contact.id}",
+        name=f"pot-sub-analyses-waiting-{telegram_id}-{card.contact.id}",
     )
     _pending_sub_analyses_waiting_renders.add(task)
     task.add_done_callback(_on_render_done)

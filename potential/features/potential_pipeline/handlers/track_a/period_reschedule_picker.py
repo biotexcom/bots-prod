@@ -100,7 +100,7 @@ def create_period_reschedule_router() -> Router:
         fire_and_forget_sub_period_render(
             bot,
             telegram_id,
-            contact=card2.contact,
+            card=card2,
             state=card2.track_a,
             msg_id=entry_msg_id,
         )
@@ -125,7 +125,7 @@ def create_period_reschedule_router() -> Router:
         fire_and_forget_sub_period_render(
             bot,
             telegram_id,
-            contact=card.contact,
+            card=card,
             state=card.track_a,
             msg_id=entry_msg_id,
         )

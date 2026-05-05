@@ -66,7 +66,7 @@ def create_analyses_submit_router() -> Router:
         fire_and_forget_sub_analyses_result_render(
             bot,
             telegram_id,
-            contact=card2.contact,
+            card=card2,
             state=card2.track_b,
             msg_id=cb.message.message_id,
         )

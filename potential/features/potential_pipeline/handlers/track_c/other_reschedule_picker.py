@@ -109,8 +109,7 @@ def create_other_reschedule_router() -> Router:
         fire_and_forget_sub_other_render(
             bot,
             telegram_id,
-            contact_id=card2.contact.id,
-            contact_name=card2.contact.name or "",
+            card=card2,
             state=card2.track_c,
             msg_id=entry_msg_id,
         )
@@ -136,8 +135,7 @@ def create_other_reschedule_router() -> Router:
         fire_and_forget_sub_other_render(
             bot,
             telegram_id,
-            contact_id=card.contact.id,
-            contact_name=card.contact.name or "",
+            card=card,
             state=card.track_c,
             msg_id=entry_msg_id,
         )

@@ -84,8 +84,7 @@ def create_other_cancel_flow_router() -> Router:
             fire_and_forget_sub_other_render(
                 bot,
                 ctx.telegram_id,
-                contact_id=card.contact.id,
-                contact_name=card.contact.name or "",
+                card=card,
                 state=card.track_c,
                 msg_id=ctx.entry_msg_id,
                 error_banner=banner,
@@ -136,8 +135,7 @@ def create_other_cancel_flow_router() -> Router:
         fire_and_forget_sub_other_render(
             bot,
             telegram_id,
-            contact_id=card.contact.id,
-            contact_name=card.contact.name or "",
+            card=card,
             state=card.track_c,
             msg_id=entry_msg_id,
         )

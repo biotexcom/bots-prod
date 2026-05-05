@@ -13,8 +13,13 @@ from potential.features.potential_pipeline.render.sub_treatment import (
     build_sub_treatment_keyboard,
     build_sub_treatment_text,
 )
-from potential.models.enums import TrackStateKind
-from potential.models.track_state import AnalysisTrackState
+from potential.models.card_data import PotentialCardData
+from potential.models.enums import CardMode, TrackStateKind
+from potential.models.track_state import (
+    AnalysisTrackState,
+    OtherTrackState,
+    PeriodTrackState,
+)
 
 
 @pytest.fixture
@@ -35,12 +40,25 @@ def uz() -> Iterator[None]:
         _lang_var.reset(t)
 
 
-def _contact() -> Contact:
-    return Contact(
-        id=42,
-        name="Маша Иванова",
-        created_at=datetime(2026, 4, 1),
-        updated_at=datetime(2026, 4, 1),
+def _card(
+    track_b: AnalysisTrackState,
+    *,
+    name: str = "Маша Иванова",
+) -> PotentialCardData:
+    return PotentialCardData(
+        contact=Contact(
+            id=42,
+            name=name,
+            created_at=datetime(2026, 4, 1),
+            updated_at=datetime(2026, 4, 1),
+        ),
+        phones=[],
+        events=[],
+        track_a=PeriodTrackState(kind=TrackStateKind.EMPTY),
+        track_b=track_b,
+        track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
+        final=None,
+        mode=CardMode.NORMAL,
     )
 
 
@@ -57,9 +75,10 @@ def _state(*, extension_count: int = 0) -> AnalysisTrackState:
 
 def test_text_in_time_ru(ru: None) -> None:
     _ = ru
+    state = _state()
     text = build_sub_treatment_text(
-        contact=_contact(),
-        state=_state(),
+        card=_card(state),
+        state=state,
         now=date(2026, 4, 25),
     )
     assert "Лечится до 02.05.2026" in text
@@ -68,9 +87,10 @@ def test_text_in_time_ru(ru: None) -> None:
 
 def test_text_in_time_uz(uz: None) -> None:
     _ = uz
+    state = _state()
     text = build_sub_treatment_text(
-        contact=_contact(),
-        state=_state(),
+        card=_card(state),
+        state=state,
         now=date(2026, 4, 25),
     )
     assert "Davolanmoqda" in text
@@ -79,9 +99,10 @@ def test_text_in_time_uz(uz: None) -> None:
 
 def test_text_extension_count_in_header(ru: None) -> None:
     _ = ru
+    state = _state(extension_count=1)
     text = build_sub_treatment_text(
-        contact=_contact(),
-        state=_state(extension_count=1),
+        card=_card(state),
+        state=state,
         now=date(2026, 4, 25),
     )
     assert "продлено 1 раз" in text
@@ -98,7 +119,7 @@ def test_text_truncates_very_long_description_pm_s5_11(ru: None) -> None:
         treatment_description_uz="short",
     )
     text = build_sub_treatment_text(
-        contact=_contact(),
+        card=_card(state),
         state=state,
         now=date(2026, 4, 25),
     )
@@ -109,6 +130,7 @@ def test_text_truncates_very_long_description_pm_s5_11(ru: None) -> None:
 
 def test_sub_treatment_renders_expandable_when_full_text_present(ru: None) -> None:
     """S13 §4.1: sub-treatment appends `<blockquote expandable>` after header."""
+    _ = ru
     state = AnalysisTrackState(
         kind=TrackStateKind.TREATMENT_ACTIVE,
         treatment_end_date=date(2026, 6, 14),
@@ -121,7 +143,7 @@ def test_sub_treatment_renders_expandable_when_full_text_present(ru: None) -> No
         full_uz="Antibiotik 14 kun.",
     )
     text = build_sub_treatment_text(
-        contact=_contact(),
+        card=_card(state),
         state=state,
         now=date(2026, 5, 31),
     )
@@ -133,8 +155,11 @@ def test_sub_treatment_renders_expandable_when_full_text_present(ru: None) -> No
     assert expected_block in text
 
 
-def test_sub_treatment_escapes_html_metachars_in_description_and_name(ru: None) -> None:
+def test_sub_treatment_escapes_html_metachars_in_description_and_name(
+    ru: None,
+) -> None:
     """S13 review-pr C1: contact.name + description html.escape on parse_mode=HTML."""
+    _ = ru
     state = AnalysisTrackState(
         kind=TrackStateKind.TREATMENT_ACTIVE,
         treatment_end_date=date(2026, 5, 2),
@@ -142,14 +167,8 @@ def test_sub_treatment_escapes_html_metachars_in_description_and_name(ru: None) 
         treatment_description_ru="<script>alert(1)</script>",
         treatment_description_uz="x",
     )
-    contact = Contact(
-        id=1,
-        name="Маша <test> & О'Райли",
-        created_at=datetime(2026, 4, 1),
-        updated_at=datetime(2026, 4, 1),
-    )
     text = build_sub_treatment_text(
-        contact=contact,
+        card=_card(state, name="Маша <test> & О'Райли"),
         state=state,
         now=date(2026, 4, 25),
     )
@@ -163,15 +182,18 @@ def test_sub_treatment_escapes_html_metachars_in_description_and_name(ru: None) 
 
 def test_sub_treatment_omits_expandable_when_full_text_empty(ru: None) -> None:
     """No `<blockquote expandable>` when state.full_ru/full_uz are empty."""
+    _ = ru
+    state = _state()  # full_ru/full_uz default to ""
     text = build_sub_treatment_text(
-        contact=_contact(),
-        state=_state(),  # full_ru/full_uz default to ""
+        card=_card(state),
+        state=state,
         now=date(2026, 4, 25),
     )
     assert "<blockquote expandable>" not in text
 
 
 def test_keyboard_has_4_buttons(ru: None) -> None:
+    _ = ru
     kb = build_sub_treatment_keyboard(contact_id=42)
     flat = [b for row in kb.inline_keyboard for b in row]
     assert len(flat) == 4
@@ -183,6 +205,7 @@ def test_keyboard_has_4_buttons(ru: None) -> None:
 
 
 def test_keyboard_callback_prefix(ru: None) -> None:
+    _ = ru
     kb = build_sub_treatment_keyboard(contact_id=42)
     flat = [b for row in kb.inline_keyboard for b in row]
     for b in flat:

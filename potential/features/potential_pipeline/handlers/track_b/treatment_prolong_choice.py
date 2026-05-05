@@ -191,7 +191,7 @@ def create_treatment_prolong_choice_router() -> Router:
         fire_and_forget_sub_treatment_render(
             bot,
             telegram_id,
-            contact=card.contact,
+            card=card,
             state=card.track_b,
             msg_id=entry_msg_id,
         )
@@ -419,7 +419,7 @@ def create_treatment_prolong_choice_router() -> Router:
         fire_and_forget_sub_treatment_render(
             bot,
             telegram_id,
-            contact=card.contact,
+            card=card,
             state=card.track_b,
             msg_id=entry_msg_id,
         )

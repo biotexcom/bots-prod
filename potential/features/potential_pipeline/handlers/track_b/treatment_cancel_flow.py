@@ -93,7 +93,7 @@ def create_treatment_cancel_flow_router() -> Router:
             fire_and_forget_sub_treatment_render(
                 bot,
                 ctx.telegram_id,
-                contact=card.contact,
+                card=card,
                 state=card.track_b,
                 msg_id=ctx.entry_msg_id,
                 error_banner=banner,
@@ -144,7 +144,7 @@ def create_treatment_cancel_flow_router() -> Router:
         fire_and_forget_sub_treatment_render(
             bot,
             telegram_id,
-            contact=card.contact,
+            card=card,
             state=card.track_b,
             msg_id=entry_msg_id,
         )

@@ -13,8 +13,13 @@ from potential.features.potential_pipeline.render.sub_analyses_result import (
     build_sub_analyses_result_keyboard,
     build_sub_analyses_result_text,
 )
-from potential.models.enums import TrackStateKind
-from potential.models.track_state import AnalysisTrackState
+from potential.models.card_data import PotentialCardData
+from potential.models.enums import CardMode, TrackStateKind
+from potential.models.track_state import (
+    AnalysisTrackState,
+    OtherTrackState,
+    PeriodTrackState,
+)
 
 
 @pytest.fixture
@@ -35,12 +40,21 @@ def uz() -> Iterator[None]:
         _lang_var.reset(t)
 
 
-def _contact() -> Contact:
-    return Contact(
-        id=42,
-        name="Маша Иванова",
-        created_at=datetime(2026, 4, 1),
-        updated_at=datetime(2026, 4, 1),
+def _card(track_b: AnalysisTrackState) -> PotentialCardData:
+    return PotentialCardData(
+        contact=Contact(
+            id=42,
+            name="Маша Иванова",
+            created_at=datetime(2026, 4, 1),
+            updated_at=datetime(2026, 4, 1),
+        ),
+        phones=[],
+        events=[],
+        track_a=PeriodTrackState(kind=TrackStateKind.EMPTY),
+        track_b=track_b,
+        track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
+        final=None,
+        mode=CardMode.NORMAL,
     )
 
 
@@ -60,9 +74,10 @@ def _state(
 
 def test_text_header_ru(ru: None) -> None:
     _ = ru
+    state = _state()
     text = build_sub_analyses_result_text(
-        contact=_contact(),
-        state=_state(),
+        card=_card(state),
+        state=state,
         now=date(2026, 4, 19),
     )
     assert "Анализы: сдала 18.04.2026" in text
@@ -70,9 +85,10 @@ def test_text_header_ru(ru: None) -> None:
 
 def test_text_retake_header_ru(ru: None) -> None:
     _ = ru
+    state = _state(is_retake=True)
     text = build_sub_analyses_result_text(
-        contact=_contact(),
-        state=_state(is_retake=True),
+        card=_card(state),
+        state=state,
         now=date(2026, 4, 19),
     )
     assert "Пересдала анализы 18.04.2026" in text
@@ -80,15 +96,17 @@ def test_text_retake_header_ru(ru: None) -> None:
 
 def test_text_uz(uz: None) -> None:
     _ = uz
+    state = _state()
     text = build_sub_analyses_result_text(
-        contact=_contact(),
-        state=_state(),
+        card=_card(state),
+        state=state,
         now=date(2026, 4, 19),
     )
     assert "topshirgan" in text
 
 
 def test_keyboard_has_4_buttons(ru: None) -> None:
+    _ = ru
     kb = build_sub_analyses_result_keyboard(contact_id=42)
     flat = [b for row in kb.inline_keyboard for b in row]
     assert len(flat) == 4
@@ -100,6 +118,7 @@ def test_keyboard_has_4_buttons(ru: None) -> None:
 
 
 def test_keyboard_callback_prefix(ru: None) -> None:
+    _ = ru
     kb = build_sub_analyses_result_keyboard(contact_id=42)
     flat = [b for row in kb.inline_keyboard for b in row]
     for b in flat:

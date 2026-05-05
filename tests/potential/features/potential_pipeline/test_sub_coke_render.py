@@ -13,8 +13,13 @@ from potential.features.potential_pipeline.render.sub_coke import (
     build_sub_coke_keyboard,
     build_sub_coke_text,
 )
-from potential.models.enums import TrackStateKind
-from potential.models.track_state import PeriodTrackState
+from potential.models.card_data import PotentialCardData
+from potential.models.enums import CardMode, TrackStateKind
+from potential.models.track_state import (
+    AnalysisTrackState,
+    OtherTrackState,
+    PeriodTrackState,
+)
 
 
 @pytest.fixture
@@ -35,12 +40,21 @@ def uz() -> Iterator[None]:
         _lang_var.reset(t)
 
 
-def _contact() -> Contact:
-    return Contact(
-        id=42,
-        name="Test",
-        created_at=datetime(2026, 4, 1),
-        updated_at=datetime(2026, 4, 1),
+def _card(track_a: PeriodTrackState) -> PotentialCardData:
+    return PotentialCardData(
+        contact=Contact(
+            id=42,
+            name="Test",
+            created_at=datetime(2026, 4, 1),
+            updated_at=datetime(2026, 4, 1),
+        ),
+        phones=[],
+        events=[],
+        track_a=track_a,
+        track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
+        track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
+        final=None,
+        mode=CardMode.NORMAL,
     )
 
 
@@ -55,9 +69,10 @@ def _state(day: int) -> PeriodTrackState:
 
 def test_text_header_ru(ru: None) -> None:
     _ = ru
+    state = _state(1)
     text = build_sub_coke_text(
-        contact=_contact(),
-        state=_state(1),
+        card=_card(state),
+        state=state,
         now=date(2026, 4, 25),
     )
     assert "💊 Пьёт коки с 25.04.2026" in text
@@ -79,9 +94,10 @@ def test_keyboard_labels_ru(ru: None) -> None:
 
 def test_uz_branch(uz: None) -> None:
     _ = uz
+    state = _state(1)
     text = build_sub_coke_text(
-        contact=_contact(),
-        state=_state(1),
+        card=_card(state),
+        state=state,
         now=date(2026, 4, 25),
     )
     assert "Kokini ichmoqda" in text

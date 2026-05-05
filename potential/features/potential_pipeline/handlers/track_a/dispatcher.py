@@ -94,7 +94,7 @@ async def handle_period_entry(
         await render_sub_period(
             callback.bot,
             telegram_id,
-            contact=card.contact,
+            card=card,
             state=track_a,
             msg_id=msg_id,
         )
@@ -109,7 +109,7 @@ async def handle_period_entry(
         await render_sub_coke(
             callback.bot,
             telegram_id,
-            contact=card.contact,
+            card=card,
             state=track_a,
             msg_id=msg_id,
         )

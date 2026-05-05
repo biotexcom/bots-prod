@@ -110,7 +110,7 @@ async def handle_analyses_entry(
             await render_sub_analyses_result(
                 callback.bot,
                 telegram_id,
-                contact=card.contact,
+                card=card,
                 state=track_b,
                 msg_id=msg_id,
             )
@@ -123,7 +123,7 @@ async def handle_analyses_entry(
         await render_sub_analyses_waiting(
             callback.bot,
             telegram_id,
-            contact=card.contact,
+            card=card,
             state=track_b,
             msg_id=msg_id,
         )
@@ -138,7 +138,7 @@ async def handle_analyses_entry(
         await render_sub_treatment(
             callback.bot,
             telegram_id,
-            contact=card.contact,
+            card=card,
             state=track_b,
             msg_id=msg_id,
         )

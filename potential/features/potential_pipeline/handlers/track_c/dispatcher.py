@@ -93,8 +93,7 @@ async def handle_other_entry(
         await render_sub_other(
             callback.bot,
             telegram_id,
-            contact_id=card.contact.id,
-            contact_name=card.contact.name or "",
+            card=card,
             state=track_c,
             msg_id=msg_id,
         )

@@ -9,16 +9,17 @@ import structlog
 from aiogram import Bot
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
-from call_bot.models.contact import Contact
 from libs.common.time import business_today
 from libs.telegram.edit_message import edit_message
 from potential.features.potential_pipeline.callbacks import (
     PeriodSub,
     PeriodSubAction,
 )
+from potential.features.potential_pipeline.render.header import build_subcard_header
 from potential.features.potential_pipeline.templates.period_templates import (
     CokeActiveTemplates,
 )
+from potential.models.card_data import PotentialCardData
 from potential.models.track_state import PeriodTrackState
 
 logger = structlog.get_logger(__name__)
@@ -28,17 +29,19 @@ _DD_MM_YYYY = "%d.%m.%Y"
 
 def build_sub_coke_text(
     *,
-    contact: Contact,
+    card: PotentialCardData,
     state: PeriodTrackState,
     now: date,
     error_banner: str = "",
 ) -> str:
+    """Phase S14 Rule 14: universal slim 3-line header + body."""
     _ = now  # urgency now lives in the track-line date, not a hint
     assert state.coke_start is not None
-    header = CokeActiveTemplates.header(
+    body = CokeActiveTemplates.header(
         start_iso=state.coke_start.strftime(_DD_MM_YYYY),
     )
-    return f"👩 {contact.name}\n\n{header}{error_banner}"
+    header = build_subcard_header(card)
+    return f"{header}\n\n{body}{error_banner}"
 
 
 def _btn(
@@ -82,14 +85,14 @@ async def render_sub_coke(
     bot: Bot,
     telegram_id: int,
     *,
-    contact: Contact,
+    card: PotentialCardData,
     state: PeriodTrackState,
     msg_id: int,
     now: date | None = None,
     error_banner: str = "",
 ) -> None:
     text = build_sub_coke_text(
-        contact=contact,
+        card=card,
         state=state,
         now=now or business_today(),
         error_banner=error_banner,
@@ -99,8 +102,8 @@ async def render_sub_coke(
         chat_id=telegram_id,
         message_id=msg_id,
         text=text,
-        reply_markup=build_sub_coke_keyboard(contact_id=contact.id),
-        parse_mode=None,
+        reply_markup=build_sub_coke_keyboard(contact_id=card.contact.id),
+        parse_mode="HTML",
     )
 
 
@@ -121,7 +124,7 @@ def fire_and_forget_sub_coke_render(
     bot: Bot,
     telegram_id: int,
     *,
-    contact: Contact,
+    card: PotentialCardData,
     state: PeriodTrackState,
     msg_id: int,
     error_banner: str = "",
@@ -130,12 +133,12 @@ def fire_and_forget_sub_coke_render(
         render_sub_coke(
             bot,
             telegram_id,
-            contact=contact,
+            card=card,
             state=state,
             msg_id=msg_id,
             error_banner=error_banner,
         ),
-        name=f"pot-sub-coke-{telegram_id}-{contact.id}",
+        name=f"pot-sub-coke-{telegram_id}-{card.contact.id}",
     )
     _pending_sub_coke_renders.add(task)
     task.add_done_callback(_on_sub_coke_render_done)

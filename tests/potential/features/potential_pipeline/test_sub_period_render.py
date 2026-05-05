@@ -13,8 +13,13 @@ from potential.features.potential_pipeline.render.sub_period import (
     build_sub_period_keyboard,
     build_sub_period_text,
 )
-from potential.models.enums import TrackStateKind
-from potential.models.track_state import PeriodTrackState
+from potential.models.card_data import PotentialCardData
+from potential.models.enums import CardMode, TrackStateKind
+from potential.models.track_state import (
+    AnalysisTrackState,
+    OtherTrackState,
+    PeriodTrackState,
+)
 
 
 @pytest.fixture
@@ -35,12 +40,21 @@ def uz() -> Iterator[None]:
         _lang_var.reset(t)
 
 
-def _contact() -> Contact:
-    return Contact(
-        id=42,
-        name="Мухаббатхон Абдурахманова",
-        created_at=datetime(2026, 4, 1),
-        updated_at=datetime(2026, 4, 1),
+def _card(track_a: PeriodTrackState) -> PotentialCardData:
+    return PotentialCardData(
+        contact=Contact(
+            id=42,
+            name="Мухаббатхон Абдурахманова",
+            created_at=datetime(2026, 4, 1),
+            updated_at=datetime(2026, 4, 1),
+        ),
+        phones=[],
+        events=[],
+        track_a=track_a,
+        track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
+        track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
+        final=None,
+        mode=CardMode.NORMAL,
     )
 
 
@@ -65,9 +79,10 @@ def _state_extended() -> PeriodTrackState:
 
 def test_text_in_time_ru(ru: None) -> None:
     _ = ru
+    state = _state_in_time()
     text = build_sub_period_text(
-        contact=_contact(),
-        state=_state_in_time(),
+        card=_card(state),
+        state=state,
         now=date(2026, 4, 18),
     )
     assert "👩 Мухаббатхон" in text
@@ -76,9 +91,10 @@ def test_text_in_time_ru(ru: None) -> None:
 
 def test_text_extended_ru(ru: None) -> None:
     _ = ru
+    state = _state_extended()
     text = build_sub_period_text(
-        contact=_contact(),
-        state=_state_extended(),
+        card=_card(state),
+        state=state,
         now=date(2026, 4, 25),
     )
     assert "(перенесено 1 раз)" in text
@@ -101,9 +117,10 @@ def test_keyboard_labels_ru(ru: None) -> None:
 
 def test_text_in_time_uz(uz: None) -> None:
     _ = uz
+    state = _state_in_time()
     text = build_sub_period_text(
-        contact=_contact(),
-        state=_state_in_time(),
+        card=_card(state),
+        state=state,
         now=date(2026, 4, 18),
     )
     assert "Oylik kutilmoqda" in text

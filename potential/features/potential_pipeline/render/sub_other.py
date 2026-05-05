@@ -24,9 +24,11 @@ from potential.features.potential_pipeline.callbacks import (
 from potential.features.potential_pipeline.render.full_text_block import (
     format_full_text_block,
 )
+from potential.features.potential_pipeline.render.header import build_subcard_header
 from potential.features.potential_pipeline.templates.track_c import (
     SubOtherTemplates,
 )
+from potential.models.card_data import PotentialCardData
 from potential.models.track_state import OtherTrackState
 
 logger = structlog.get_logger(__name__)
@@ -44,19 +46,19 @@ def _description_for_lang(state: OtherTrackState) -> str:
 
 
 def build_sub_other_text(
-    state: OtherTrackState, *, now: date, error_banner: str = ""
+    *,
+    card: PotentialCardData,
+    state: OtherTrackState,
+    now: date,
+    error_banner: str = "",
 ) -> str:
     """Render the sub-card body.
 
-    Top line is fixed contact name passed by the caller (renderer wraps the
-    text with `👩 {contact.name}`). Body:
+    Phase S14 Rule 14: universal slim 3-line header + body:
 
         💭 {description} до {end_iso}
         <blockquote expandable>{full_*}</blockquote>  -- S13 §4.1, when present
         {error_banner}                                -- S13 §8, on LLM failure
-
-    Phase S14 §1.5: dynamic hint line removed; urgency now lives in the
-    main-card track-line date instead.
     """
     assert state.end_date is not None
     _ = now  # urgency now lives in the track-line date, not a hint
@@ -66,7 +68,7 @@ def build_sub_other_text(
     # derived; trainee may have typed `<` / `>` / `&` in the raw text.
     description = _html.escape(_description_for_lang(state))
     if state.extension_count > 0:
-        header = SubOtherTemplates.header_with_extension(
+        body = SubOtherTemplates.header_with_extension(
             description=description,
             end_iso=end_iso,
             count_word=SubOtherTemplates.extension_count_suffix(
@@ -74,15 +76,15 @@ def build_sub_other_text(
             ),
         )
     else:
-        header = SubOtherTemplates.header(
+        body = SubOtherTemplates.header(
             description=description,
             end_iso=end_iso,
         )
     full_block = format_full_text_block(full_ru=state.full_ru, full_uz=state.full_uz)
-    body = header
     if full_block:
         body = f"{body}\n{full_block}"
-    return f"{body}{error_banner}"
+    header = build_subcard_header(card)
+    return f"{header}\n\n{body}{error_banner}"
 
 
 def _btn(
@@ -117,21 +119,19 @@ async def render_sub_other(
     bot: Bot,
     telegram_id: int,
     *,
-    contact_id: int,
-    contact_name: str,
+    card: PotentialCardData,
     state: OtherTrackState,
     msg_id: int,
     now: date | None = None,
     error_banner: str = "",
 ) -> None:
-    body = build_sub_other_text(
-        state,
+    text = build_sub_other_text(
+        card=card,
+        state=state,
         now=now or business_today(),
         error_banner=error_banner,
     )
-    # S13 review-pr C1: html.escape contact_name (manager-typed free text).
-    text = f"👩 {_html.escape(contact_name or '')}\n\n{body}"
-    kb = build_sub_other_keyboard(contact_id=contact_id)
+    kb = build_sub_other_keyboard(contact_id=card.contact.id)
     # S13 §4.1: HTML mode required for `<blockquote expandable>` accordion.
     await edit_message(
         bot,
@@ -160,8 +160,7 @@ def fire_and_forget_sub_other_render(
     bot: Bot,
     telegram_id: int,
     *,
-    contact_id: int,
-    contact_name: str,
+    card: PotentialCardData,
     state: OtherTrackState,
     msg_id: int,
     error_banner: str = "",
@@ -170,13 +169,12 @@ def fire_and_forget_sub_other_render(
         render_sub_other(
             bot,
             telegram_id,
-            contact_id=contact_id,
-            contact_name=contact_name,
+            card=card,
             state=state,
             msg_id=msg_id,
             error_banner=error_banner,
         ),
-        name=f"pot-sub-other-{telegram_id}-{contact_id}",
+        name=f"pot-sub-other-{telegram_id}-{card.contact.id}",
     )
     _pending_sub_other_renders.add(task)
     task.add_done_callback(_on_sub_other_render_done)

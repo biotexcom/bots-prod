@@ -93,7 +93,7 @@ def create_period_cancel_router() -> Router:
             fire_and_forget_sub_period_render(
                 bot,
                 ctx.telegram_id,
-                contact=card.contact,
+                card=card,
                 state=card.track_a,
                 msg_id=ctx.entry_msg_id,
                 error_banner=banner,
@@ -143,7 +143,7 @@ def create_period_cancel_router() -> Router:
         fire_and_forget_sub_period_render(
             bot,
             telegram_id,
-            contact=card.contact,
+            card=card,
             state=card.track_a,
             msg_id=entry_msg_id,
         )

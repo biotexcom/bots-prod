@@ -32,6 +32,7 @@ from potential.features.potential_pipeline.callbacks import (
     FinalSub,
     FinalSubAction,
 )
+from potential.features.potential_pipeline.render.header import build_subcard_header
 from potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
 )
@@ -41,8 +42,9 @@ logger = structlog.get_logger(__name__)
 
 
 def build_sub_finale_text(card: PotentialCardData) -> str:
-    """Bilingual finale prompt body. Includes the contact name on first line."""
-    return f"👩 {card.contact.name}\n\n{MainCardTemplates.sub_finale_prompt()}"
+    """Phase S14 Rule 14: universal slim 3-line header + finale prompt body."""
+    header = build_subcard_header(card)
+    return f"{header}\n\n{MainCardTemplates.sub_finale_prompt()}"
 
 
 def _btn(
@@ -101,7 +103,7 @@ async def render_sub_finale(
         message_id=msg_id,
         text=text,
         reply_markup=kb,
-        parse_mode=None,
+        parse_mode="HTML",
     )
 
 
