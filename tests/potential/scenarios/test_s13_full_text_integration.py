@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from datetime import UTC, date, datetime
 from typing import Any
+from unittest.mock import AsyncMock
 
 import asyncpg
 import pytest
@@ -73,7 +74,9 @@ async def test_verdict_treatment_renders_short_quote_and_full_blockquote(
     await run_migrations(test_pool)
     contact = await create_test_contact_pg(test_pool)
     repo = CandidateEventsRepository(test_pool)
-    service = AnalysisService(writer=repo, bulk=repo)
+    service = AnalysisService(
+        writer=repo, bulk=repo, program_type_writer=AsyncMock(),
+    )
 
     # Cycle: schedule → submit → verdict_treatment with both short_* + full_*.
     appt_id = await service.save_analyses_appointment(
@@ -129,7 +132,9 @@ async def test_payload_uses_only_canonical_keys_after_s13(
     await run_migrations(test_pool)
     contact = await create_test_contact_pg(test_pool)
     repo = CandidateEventsRepository(test_pool)
-    service = AnalysisService(writer=repo, bulk=repo)
+    service = AnalysisService(
+        writer=repo, bulk=repo, program_type_writer=AsyncMock(),
+    )
 
     appt_id = await service.save_analyses_appointment(
         contact_id=contact.id,

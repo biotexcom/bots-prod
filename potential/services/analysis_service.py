@@ -31,23 +31,29 @@ from typing import Any
 
 import structlog
 
-from potential.models.enums import EventType, ReasonCode
-from potential.repositories.protocols import EventBulkWriter, EventWriter
+from potential.models.enums import EventType, ProgramType, ReasonCode
+from potential.repositories.protocols import (
+    EventBulkWriter,
+    EventWriter,
+    ProgramTypeWriter,
+)
 
 logger = structlog.get_logger(__name__)
 
 
 class AnalysisService:
-    __slots__ = ("_bulk", "_writer")
+    __slots__ = ("_bulk", "_program_type_writer", "_writer")
 
     def __init__(
         self,
         *,
         writer: EventWriter,
         bulk: EventBulkWriter,
+        program_type_writer: ProgramTypeWriter,
     ) -> None:
         self._writer = writer
         self._bulk = bulk
+        self._program_type_writer = program_type_writer
 
     async def save_analyses_appointment(
         self,
@@ -455,3 +461,72 @@ class AnalysisService:
             event_id=eid,
         )
         return eid
+
+    async def record_donor_verdict(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        previous_event_id: int,
+        verdict: str,
+        donor_expected_at: date,
+        short_ru: str = "",
+        short_uz: str = "",
+        original_lang: str = "",
+        normalized_by_llm: bool = False,
+        full_ru: str = "",
+        full_uz: str = "",
+    ) -> int:
+        payload: dict[str, Any] = {
+            "previous_event_id": previous_event_id,
+            "verdict": verdict,
+            "donor_expected_at": donor_expected_at.isoformat(),
+        }
+        if verdict == "rejected":
+            payload.update(
+                short_ru=short_ru,
+                short_uz=short_uz,
+                full_ru=full_ru or short_ru,
+                full_uz=full_uz or short_uz,
+                original_lang=original_lang,
+                normalized_by_llm=normalized_by_llm,
+            )
+        eid = await self._writer.append(
+            contact_id=contact_id,
+            event_type=EventType.ANALYSIS_DONOR_RESULT,
+            payload=payload,
+            created_by=telegram_id,
+        )
+        logger.info(
+            "donor_verdict_recorded",
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+            event_id=eid,
+            verdict=verdict,
+        )
+        return eid
+
+    async def set_program_type(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        program_type: str,
+    ) -> bool:
+        """Persist a program-choice once. Returns True if the column was set,
+        False if it was already set (idempotent retries)."""
+        valid = {ProgramType.SURROGATE.value, ProgramType.SURROGATE_DONOR.value}
+        if program_type not in valid:
+            msg = f"invalid program_type: {program_type!r}"
+            raise ValueError(msg)
+        updated = await self._program_type_writer.set_program_type(
+            contact_id, program_type,
+        )
+        logger.info(
+            "program_type_set" if updated else "program_type_already_set",
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+            program_type=program_type,
+            updated=updated,
+        )
+        return updated

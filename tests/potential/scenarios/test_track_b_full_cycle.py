@@ -16,6 +16,7 @@ each transition.
 from __future__ import annotations
 
 from datetime import date
+from unittest.mock import AsyncMock
 
 import asyncpg
 import pytest
@@ -44,7 +45,9 @@ async def test_analyses_cycle_appointed_submitted_ok(
     await run_migrations(test_pool)
     contact = await create_test_contact_pg(test_pool)
     repo = CandidateEventsRepository(test_pool)
-    service = AnalysisService(writer=repo, bulk=repo)
+    service = AnalysisService(
+        writer=repo, bulk=repo, program_type_writer=AsyncMock(),
+    )
 
     appt_id = await service.save_analyses_appointment(
         contact_id=contact.id,
@@ -78,7 +81,9 @@ async def test_analyses_cycle_no_show(
     await run_migrations(test_pool)
     contact = await create_test_contact_pg(test_pool)
     repo = CandidateEventsRepository(test_pool)
-    service = AnalysisService(writer=repo, bulk=repo)
+    service = AnalysisService(
+        writer=repo, bulk=repo, program_type_writer=AsyncMock(),
+    )
 
     appt_id = await service.save_analyses_appointment(
         contact_id=contact.id,
@@ -110,7 +115,9 @@ async def test_analyses_cycle_treatment_retake_ok(
     await run_migrations(test_pool)
     contact = await create_test_contact_pg(test_pool)
     repo = CandidateEventsRepository(test_pool)
-    service = AnalysisService(writer=repo, bulk=repo)
+    service = AnalysisService(
+        writer=repo, bulk=repo, program_type_writer=AsyncMock(),
+    )
 
     # Cycle 1: schedule -> submit -> verdict_treatment.
     appt_id = await service.save_analyses_appointment(
@@ -189,7 +196,9 @@ async def test_analyses_cycle_treatment_cancel_not_treated(
     await run_migrations(test_pool)
     contact = await create_test_contact_pg(test_pool)
     repo = CandidateEventsRepository(test_pool)
-    service = AnalysisService(writer=repo, bulk=repo)
+    service = AnalysisService(
+        writer=repo, bulk=repo, program_type_writer=AsyncMock(),
+    )
 
     appt_id = await service.save_analyses_appointment(
         contact_id=contact.id,
@@ -238,7 +247,9 @@ async def test_analyses_cycle_rejected_flips_card_mode(
     await run_migrations(test_pool)
     contact = await create_test_contact_pg(test_pool)
     repo = CandidateEventsRepository(test_pool)
-    service = AnalysisService(writer=repo, bulk=repo)
+    service = AnalysisService(
+        writer=repo, bulk=repo, program_type_writer=AsyncMock(),
+    )
 
     appt_id = await service.save_analyses_appointment(
         contact_id=contact.id,
@@ -285,7 +296,9 @@ async def test_analyses_reschedule_chain(
     await run_migrations(test_pool)
     contact = await create_test_contact_pg(test_pool)
     repo = CandidateEventsRepository(test_pool)
-    service = AnalysisService(writer=repo, bulk=repo)
+    service = AnalysisService(
+        writer=repo, bulk=repo, program_type_writer=AsyncMock(),
+    )
 
     appt_id = await service.save_analyses_appointment(
         contact_id=contact.id,

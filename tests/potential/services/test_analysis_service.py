@@ -26,8 +26,21 @@ def bulk() -> AsyncMock:
 
 
 @pytest.fixture
-def service(writer: AsyncMock, bulk: AsyncMock) -> AnalysisService:
-    return AnalysisService(writer=writer, bulk=bulk)
+def program_type_writer() -> AsyncMock:
+    m = AsyncMock()
+    m.set_program_type = AsyncMock(return_value=True)
+    return m
+
+
+@pytest.fixture
+def service(
+    writer: AsyncMock,
+    bulk: AsyncMock,
+    program_type_writer: AsyncMock,
+) -> AnalysisService:
+    return AnalysisService(
+        writer=writer, bulk=bulk, program_type_writer=program_type_writer,
+    )
 
 
 async def test_save_analyses_appointment_initial(
@@ -381,3 +394,43 @@ async def test_save_uses_caller_provided_date_not_business_today(
     payload = writer.append.await_args.kwargs["payload"]
     # Stored value matches arg, ignoring patched business_today.
     assert payload["appointment_date"] == "2026-07-15"
+
+
+async def test_set_program_type_calls_writer_and_logs(
+    service: AnalysisService,
+    program_type_writer: AsyncMock,
+) -> None:
+    program_type_writer.set_program_type = AsyncMock(return_value=True)
+    updated = await service.set_program_type(
+        contact_id=42,
+        telegram_id=99,
+        program_type="surrogate_donor",
+    )
+    assert updated is True
+    program_type_writer.set_program_type.assert_awaited_once_with(
+        42, "surrogate_donor",
+    )
+
+
+async def test_set_program_type_returns_false_when_already_set(
+    service: AnalysisService,
+    program_type_writer: AsyncMock,
+) -> None:
+    program_type_writer.set_program_type = AsyncMock(return_value=False)
+    updated = await service.set_program_type(
+        contact_id=42,
+        telegram_id=99,
+        program_type="surrogate",
+    )
+    assert updated is False
+
+
+async def test_set_program_type_rejects_invalid_value(
+    service: AnalysisService,
+    program_type_writer: AsyncMock,
+) -> None:
+    with pytest.raises(ValueError):
+        await service.set_program_type(
+            contact_id=42, telegram_id=99, program_type="invalid",
+        )
+    program_type_writer.set_program_type.assert_not_awaited()

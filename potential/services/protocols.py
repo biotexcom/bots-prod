@@ -351,6 +351,45 @@ class TreatmentCanceller(Protocol):
     ) -> int: ...
 
 
+# ---- Phase S15a Track B donor-verdict Protocol ----
+
+
+@runtime_checkable
+class DonorVerdictRecorder(Protocol):
+    async def record_donor_verdict(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        previous_event_id: int,
+        verdict: str,
+        donor_expected_at: date,
+        short_ru: str = "",
+        short_uz: str = "",
+        original_lang: str = "",
+        normalized_by_llm: bool = False,
+        full_ru: str = "",
+        full_uz: str = "",
+    ) -> int: ...
+
+
+# ---- Phase S15b program-choice Protocol ----
+
+
+@runtime_checkable
+class ProgramTypeSetter(Protocol):
+    """Service surface for the program-choice handler. Set-once semantics —
+    second call returns False without overwriting."""
+
+    async def set_program_type(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        program_type: str,
+    ) -> bool: ...
+
+
 # ---- Phase S6 Phase 2 Track C service Protocols (one per use-case, ISP) ----
 
 
