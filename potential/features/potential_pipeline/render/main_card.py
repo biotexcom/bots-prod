@@ -43,55 +43,60 @@ logger = structlog.get_logger(__name__)
 def build_main_card_text(card: PotentialCardData, *, error_banner: str = "") -> str:
     """Phase S12 §1 — header + per-track <blockquote expandable> bodies (S13 §3.2).
 
-    Mode banners (REJECTED / NOT_JOINED) gain the same `<blockquote expandable>`
-    accordion when the source event has `full_*`. S14 Rule 9 retired the
-    OTHER_ACTIVE banner — Track C now renders as a parallel track-line.
-    Phase S13 §8: `error_banner` is a non-empty leading-`\\n\\n` string when
-    the LLM call failed; rendered after the body for category-scoped UX.
+    S14 Phase 5 retired ALL four mode-specific banners (OTHER_ACTIVE /
+    REJECTED / IN_PROGRAM / NOT_JOINED) — the body always emits track-lines
+    in A→B→C→D fixed order (Rule 16). Phase S13 §8: `error_banner` is a
+    non-empty leading-`\\n\\n` string when the LLM call failed; rendered
+    after the body for category-scoped UX.
     """
     header = format_card_header(card.contact, card.phones)
-    body = _build_mode_body(card)
+    body = _build_card_body(card)
     return f"{header}\n\n{body}{error_banner}"
 
 
-def _build_mode_body(card: PotentialCardData) -> str:
-    """Phase S13 §3 — track-line + `<blockquote expandable>{full_*}</blockquote>`.
+def _build_card_body(card: PotentialCardData) -> str:
+    """Phase S14 Rule 16 — linear A→B→C→D body, no banners.
 
-    S14 Phase 5 retired ALL four mode-specific banners (OTHER_ACTIVE,
-    REJECTED, IN_PROGRAM, NOT_JOINED); the body now always emits
-    A → B → C track-lines (Rule 16 fixed order), each followed by its
-    expandable accordion when `full_*` is non-empty. Line builders own
-    their `<b>` tags + html-escape; do NOT double-escape.
+    Each slot emits its track-line followed by an expandable accordion
+    when `full_*` is non-empty. Track D is None until S16 (DIF / Финал)
+    introduces the 4th track-state. Empty/None entries are filtered so
+    a card with only Track B active still renders cleanly.
+
+    Line builders own their `<b>` tags + html-escape; do NOT double-escape.
     """
-    parts: list[str] = []
-    line_a = build_track_a_line(card.track_a)
-    if line_a:
-        parts.append(line_a)
-    block_a = format_full_text_block(
+    track_a_block = _track_block(
+        line=build_track_a_line(card.track_a),
         full_ru=card.track_a.full_ru,
         full_uz=card.track_a.full_uz,
     )
-    if block_a:
-        parts.append(block_a)
-    line_b = build_track_b_line(card.track_b)
-    if line_b:
-        parts.append(line_b)
-    block_b = format_full_text_block(
+    track_b_block = _track_block(
+        line=build_track_b_line(card.track_b),
         full_ru=card.track_b.full_ru,
         full_uz=card.track_b.full_uz,
     )
-    if block_b:
-        parts.append(block_b)
-    line_c = build_track_c_line(card.track_c)
-    if line_c:
-        parts.append(line_c)
-    block_c = format_full_text_block(
+    track_c_block = _track_block(
+        line=build_track_c_line(card.track_c),
         full_ru=card.track_c.full_ru,
         full_uz=card.track_c.full_uz,
     )
-    if block_c:
-        parts.append(block_c)
-    return "\n".join(parts)
+    # Track D placeholder — S16 (DIF/Финал) wires the real builder here.
+    track_d_block: str | None = None
+
+    blocks = [track_a_block, track_b_block, track_c_block, track_d_block]
+    return "\n".join(b for b in blocks if b)
+
+
+def _track_block(*, line: str, full_ru: str, full_uz: str) -> str | None:
+    """Build a single track-line + optional accordion as one joined string.
+
+    Returns None when the track has no line to render (skips the slot).
+    """
+    if not line:
+        return None
+    accordion = format_full_text_block(full_ru=full_ru, full_uz=full_uz)
+    if accordion:
+        return f"{line}\n{accordion}"
+    return line
 
 
 def _btn(text: str, action: CardAction) -> InlineKeyboardButton:
