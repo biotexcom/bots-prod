@@ -9,6 +9,7 @@ import structlog
 from aiogram import Bot
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 
+from libs.common.time import business_today
 from libs.telegram.edit_message import edit_message
 from potential.features.potential_pipeline.callbacks import (
     CardAction,
@@ -16,11 +17,11 @@ from potential.features.potential_pipeline.callbacks import (
     DrillAction,
     PotCard,
 )
-from potential.features.potential_pipeline.render.formatting import (
-    format_card_header,
-)
 from potential.features.potential_pipeline.render.full_text_block import (
     format_full_text_block,
+)
+from potential.features.potential_pipeline.render.header import (
+    build_main_card_header,
 )
 from potential.features.potential_pipeline.render.track_a_line import (
     build_track_a_line,
@@ -36,20 +37,25 @@ from potential.features.potential_pipeline.templates.main_card import (
 )
 from potential.models.card_data import PotentialCardData
 from potential.models.enums import TrackStateKind
+from potential.services.track_state.coke_counter import compute_last_coke_cycle
 
 logger = structlog.get_logger(__name__)
 
 
 def build_main_card_text(card: PotentialCardData, *, error_banner: str = "") -> str:
-    """Phase S12 §1 — header + per-track <blockquote expandable> bodies (S13 §3.2).
+    """Phase S14 Rule 14 — universal header + Rule 16 A→B→C→D body.
 
-    S14 Phase 5 retired ALL four mode-specific banners (OTHER_ACTIVE /
-    REJECTED / IN_PROGRAM / NOT_JOINED) — the body always emits track-lines
-    in A→B→C→D fixed order (Rule 16). Phase S13 §8: `error_banner` is a
-    non-empty leading-`\\n\\n` string when the LLM call failed; rendered
-    after the body for category-scoped UX.
+    The header (`build_main_card_header`) emits the 7-line block from
+    Phase 2: bold name, age + city, BMI, blood/cesarean/children, phones,
+    optional program line. Rule 3 wires the live coke-cycle counter into
+    the program line via `compute_last_coke_cycle(events, today)`. The
+    `program_type` parameter is None until S15 adds the column on Contact.
+
+    Phase S13 §8: `error_banner` is a non-empty leading-`\\n\\n` string
+    when the LLM call failed; rendered after the body for category-scoped UX.
     """
-    header = format_card_header(card.contact, card.phones)
+    coke_cycle = compute_last_coke_cycle(card.events, today=business_today())
+    header = build_main_card_header(card, coke_cycle=coke_cycle, program_type=None)
     body = _build_card_body(card)
     return f"{header}\n\n{body}{error_banner}"
 
