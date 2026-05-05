@@ -1,44 +1,33 @@
 # Database (Postgres)
-Before writing SQL, schema, or queries, read the skill:
-- `~/.claude/skills/postgres-patterns/SKILL.md` and relevant `references/` — asyncpg, Pool, indexes, queries, Docker, testing
 ## Backend
-- **call_bot + potential** — asyncpg Pool → local Postgres (`call_bot` schema). `run_migrations(pool)` at startup applies SQL files from `db/migrations/{call_bot,potential}/` (namespaced)
-## asyncpg patterns (call_bot)
-- Pool in Dishka APP scope (`InfraProvider.get_pool`, yield + close)
-- `pool.fetch/fetchrow/fetchval/execute` with `$1` positional params
-- `Contact.model_validate(dict(row))` for asyncpg Record → Pydantic model
-- RPC calls: `SELECT call_bot.func($1, $2)` (not `.rpc()`)
-- `= ANY($1::bigint[])` for batch lookups
-- UNNEST for batch inserts: `INSERT ... SELECT * FROM unnest($1::text[], $2::int[], ...)`
-- No `@stamina.retry` for local Postgres repos (asyncpg Pool handles reconnection)
-- Dynamic SQL: `_ALLOWED_COLUMNS: frozenset[str]` whitelist + validate before f-string column names
+- **call_bot + potential** — single asyncpg Pool → local Postgres (`call_bot` schema). `run_migrations(pool)` at startup applies SQL files from `db/migrations/{call_bot,potential}/` (namespaced).
+## Project-specific asyncpg patterns
+- Pool in Dishka APP scope (`InfraProvider.get_pool`, yield + close).
+- `Contact.model_validate(dict(row))` for asyncpg Record → Pydantic model conversion.
+- RPC calls: `SELECT call_bot.func($1, $2)` (no `.rpc()` helper).
+- No `@stamina.retry` for local-Postgres repos (asyncpg Pool handles reconnection).
+- Dynamic SQL: `_ALLOWED_COLUMNS: frozenset[str]` whitelist + validate before f-string column names.
 ## CRITICAL
-1. **Indexes on all WHERE/JOIN/FK columns** — Postgres does NOT auto-create indexes on foreign keys
-2. **Connection pooling** — asyncpg Pool (min=2, max=10)
-3. **Data types** — `bigint` not `int`, `text` not `varchar(n)`, `timestamptz` not `timestamp`, `numeric` not `float`
-- `last_call_cause` (`integer`, nullable) in `contacts` and `contacts_trash` — SIP cause code (Q.850) for analytics. Saved alongside `last_call_status` in `mark_called`. Copied to trash in `move_to_trash`
-- Enum values stored in Russian. City enum: 14 Russian region names. BloodType: standard values + "Не знаю". CesareanCount: integer 0–5 (no longer StrEnum). Uzbek display via `_city_display()`/`_blood_type_display()` in `libs/i18n.py`
-- `contact_phones` table — exclusive phone storage for contacts (no phone column on contacts). country_code stores ISO 3166 alpha-2 (UZ, RU, KZ, etc.). Max 5 per contact (trigger). Atomic replace via `replace_contact_phones` RPC. Trash copy via `move_to_trash` RPC (copies from contact_phones to contact_phones_trash). Index: `idx_contact_phones_phone` on phone for duplicate checking
+1. **Indexes on all WHERE/JOIN/FK columns** — Postgres does NOT auto-create indexes on foreign keys.
+2. **Connection pooling** — asyncpg Pool (min=2, max=10).
+3. **Data types** — `bigint` not `int`, `text` not `varchar(n)`, `timestamptz` not `timestamp`, `numeric` not `float`.
+4. **Enum values stored in Russian.** City enum: 14 Russian region names. BloodType: standard values + "Не знаю". CesareanCount: integer 0–5. Uzbek display via `_city_display()` / `_blood_type_display()` in `libs/i18n.py`.
+5. **`contact_phones` table** — exclusive phone storage for contacts (no phone column on contacts). `country_code` ISO 3166 alpha-2. Max 5 per contact (trigger). Atomic replace via `replace_contact_phones` RPC. Trash copy via `move_to_trash` RPC.
+6. **`last_call_cause` (`integer`, nullable)** in `contacts` and `contacts_trash` — SIP cause code (Q.850) for analytics. Saved alongside `last_call_status` in `mark_called`.
 ## HIGH
-4. **N+1** — use JOIN or `= ANY(array[])`, never queries in a loop
-6. **Keyset pagination** — `WHERE id > last_id LIMIT N`, not OFFSET
-7. **UPSERT** — `ON CONFLICT DO UPDATE`, not check-then-insert
-8. **Short transactions** — external API calls OUTSIDE the transaction
-9. **Batch inserts** — single INSERT with multiple VALUES rows (or UNNEST for asyncpg)
+7. **N+1** — use JOIN or `= ANY(array[])`, never queries in a loop.
+8. **Keyset pagination** — `WHERE id > last_id LIMIT N`, not OFFSET.
+9. **UPSERT** — `ON CONFLICT DO UPDATE`, not check-then-insert.
+10. **Short transactions** — external API calls OUTSIDE the transaction.
+11. **Batch inserts** — single INSERT with multiple VALUES rows (or UNNEST for asyncpg).
 ## MEDIUM
-10. **Composite indexes** — equality columns first, range columns last
-11. **SKIP LOCKED** — for job/task queues to avoid contention
-12. **snake_case identifiers** — no mixed case, no quoting needed
-## Migrations (call_bot — automatic runner)
-16. **`db/migrations/call_bot/`** — SQL files applied in filename order by `db/migrate.py`
-17. **Adding a migration** — create `db/migrations/call_bot/NNN_description.sql`, deploy. Runner applies at startup
-18. **`run_migrations(pool)`** — creates `applied_migrations` tracking table, applies new files in transaction, advisory lock prevents races if multiple processes ever start.
-## Local Postgres setup (call_bot)
-19. **Local Postgres setup** — create databases once (`createdb bots_dev`, `createdb bots_test`), then run the bot — `run_migrations` applies `001_init.sql` automatically. No manual SQL needed.
-20. **Docker Postgres** — `postgres:17`, named volume `pgdata`, `DATABASE_URL=postgresql://bots:password@postgres:5432/bots`. Bot/API `depends_on: postgres (service_healthy)`. Memory tuned: `shared_buffers=128MB`, `effective_cache_size=384MB`, `max_connections=50`.
-21. **Docker Redis** — `redis:7-alpine`, named volume `redis-data`, AOF+RDB hybrid persistence, `maxmemory 256mb`, `noeviction` policy, `REDIS_URL=redis://redis:6379/0`. Bot/API `depends_on: redis (service_healthy)`. Connection hardened: `socket_timeout=5`, `socket_connect_timeout=10`, `socket_keepalive=True`, `health_check_interval=30`.
-
-## Namespaced migrations
-22. **MIGRATION_NAMESPACES** — `db/migrate.py` scans every directory in `MIGRATION_NAMESPACES: dict[str, Path]` (currently `{"call_bot": .../call_bot, "potential": .../potential}`). Tracking table `call_bot.applied_migrations` uses composite PK `(namespace, filename)`. New migration: drop a `NNN_description.sql` file in the matching namespace dir.
-23. **candidate_events** — append-only event store for the potential pipeline. Columns: `id bigint GENERATED ALWAYS AS IDENTITY`, `contact_id bigint NOT NULL REFERENCES call_bot.contacts(id) ON DELETE CASCADE`, `event_type text NOT NULL`, `payload jsonb NOT NULL DEFAULT '{}'`, `created_at timestamptz NOT NULL DEFAULT now()`, `created_by bigint` (trainee telegram_id). Indexes: `idx_events_contact_created_desc (contact_id, created_at DESC)`, `idx_events_type (event_type)`, `idx_events_reason_code`, `idx_events_created_by`. JSONB codec auto-registered per `libs/providers/infra.py::_init_connection`.
-24. **contacts.pipeline_added_at** — denormalized `timestamptz NULL` column populated in the same transaction as `added_to_pipeline` event. Enables list sort without JOIN to candidate_events. Partial index `idx_contacts_pipeline_active ON contacts (assigned_to, pipeline_added_at DESC) WHERE status IN ('hot','warm')` — no archived/in_program/rejected columns needed; finalization status is event-derived via `compute_card_mode`.
+12. **Composite indexes** — equality columns first, range columns last.
+13. **SKIP LOCKED** for job/task queues to avoid contention.
+14. **snake_case identifiers** — no mixed case, no quoting needed.
+## Migrations
+15. **`db/migrations/{call_bot,potential}/`** — SQL files applied in filename order by `db/migrate.py`. Composite PK `(namespace, filename)` in `call_bot.applied_migrations`.
+16. **Adding a migration** — drop `NNN_description.sql` in the matching namespace dir. Runner applies at startup in a transaction; advisory lock prevents races.
+17. **Local setup** — `createdb bots_dev`, `createdb bots_test` once, then run the bot — `run_migrations` applies `001_init.sql` automatically.
+## Project-specific tables
+18. **`candidate_events`** — append-only event store for the potential pipeline. Columns: `id bigint generated`, `contact_id bigint REFERENCES contacts(id) ON DELETE CASCADE`, `event_type text`, `payload jsonb`, `created_at timestamptz`, `created_by bigint` (trainee telegram_id). Indexes: `(contact_id, created_at DESC)`, `event_type`, `reason_code`, `created_by`. JSONB codec auto-registered per `libs/providers/infra.py::_init_connection`.
+19. **`contacts.pipeline_added_at`** — denormalized `timestamptz NULL` populated in the same transaction as `added_to_pipeline` event. Enables list sort without JOIN. Partial index `(assigned_to, pipeline_added_at DESC) WHERE status IN ('hot','warm')`. Finalization status is event-derived via `compute_card_mode`, not stored as columns.
