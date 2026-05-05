@@ -1,8 +1,8 @@
 """S10 regression: PotCard action buttons survive a compound-flow SAVE.
 
-Reproduces the manual-UAT bug from 2026-04-27: clicking 📜 История (or
-any other PotCard action button) AFTER a successful compound-flow SAVE
-showed `⚠️ Сессия истекла, начни заново`. The fix sources `contact_id`
+Reproduces the manual-UAT bug from 2026-04-27: clicking any PotCard
+action button AFTER a successful compound-flow SAVE showed
+`⚠️ Сессия истекла, начни заново`. The fix sources `contact_id`
 from `RedisPotentialSession.opened_contact_id`, which `state.clear()`
 does NOT touch (FSM = per-flow scratch; session = per-card-view scratch).
 
@@ -12,6 +12,10 @@ SAVE by directly clearing the FSM hash in Redis (the SAVE handlers do
 than driving the full compound flow end-to-end). The session-side
 `opened_contact_id` written by `PotListOpen` MUST survive that clear and
 be readable by the next PotCard click.
+
+Originally exercised via [📜 История] (deleted in S14 Phase 6); now uses
+[🗑 В архив] which hits the same `popup_session_expired` guard at
+`handlers/card.py::handle_pot_card_action` line 155.
 
 Phase S10 spec: `.claude/rules/development-plan.md` §"Phase S10".
 Architecture: `docs/potential/architecture.md §20`.
@@ -34,7 +38,7 @@ pytestmark = [
 ]
 
 
-async def test_history_click_after_simulated_save_does_not_show_session_expired(  # type: ignore[no-untyped-def]
+async def test_card_action_after_simulated_save_does_not_show_session_expired(  # type: ignore[no-untyped-def]
     e2e_bot,
     seeded_trainee,
     test_pool: asyncpg.Pool,
@@ -45,7 +49,7 @@ async def test_history_click_after_simulated_save_does_not_show_session_expired(
     2. /start, switch to potential tab, click contact -> PotListOpen.
        This persists opened_contact_id=<id> in pot:session:{tid}.
     3. Wipe the FSM hash directly in Redis (mirrors `state.clear()`).
-    4. Click 📜 История -> dispatcher reads opened_contact_id from
+    4. Click 🗑 В архив -> dispatcher reads opened_contact_id from
        session and proceeds. Pre-S10 this would have surfaced
        popup_session_expired ("⚠️ Сессия истекла, начни заново").
     """
@@ -111,10 +115,10 @@ async def test_history_click_after_simulated_save_does_not_show_session_expired(
         "opened_contact_id must survive FSM clear (the whole point of S10)"
     )
 
-    # 5. Click 📜 История. Pre-S10: popup_session_expired. Post-S10:
-    #    dispatcher proceeds (history-empty popup is fine -- the assertion
-    #    is strictly that popup_session_expired does NOT appear).
-    await e2e_bot.click_button(PotCard(action=CardAction.HISTORY).pack())
+    # 5. Click 🗑 В архив. Pre-S10: popup_session_expired. Post-S10:
+    #    dispatcher proceeds (the archive preconfirm flow runs -- the
+    #    assertion is strictly that popup_session_expired does NOT appear).
+    await e2e_bot.click_button(PotCard(action=CardAction.ARCHIVE).pack())
 
     # Assert no callback answer carries the session-expired text.
     answers = e2e_bot.get_callback_answers()
