@@ -46,7 +46,7 @@ async def handle_other_entry(
 
     `contact_id` is resolved by the caller (`handle_pot_card_action`) from
     `RedisPotentialSession.opened_contact_id`. Phase S10 dropped the local
-    FSM read here — see `docs/potential/architecture.md §20`.
+    FSM read here.
     """
     assert callback.from_user is not None
     assert callback.bot is not None

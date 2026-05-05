@@ -18,7 +18,6 @@ Originally exercised via [📜 История] (deleted in S14 Phase 6); now use
 `handlers/card.py::handle_pot_card_action` line 155.
 
 Phase S10 spec: `.claude/rules/development-plan.md` §"Phase S10".
-Architecture: `docs/potential/architecture.md §20`.
 """
 
 from __future__ import annotations

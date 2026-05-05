@@ -459,7 +459,10 @@ def create_callback_flow_router() -> Router:
 
     # ---- CANCEL (step-0 + inner) ---------------------------------------
 
-    @parent.callback_query(FlowStepCb.filter(F.step == FlowStepAction.CANCEL))
+    @parent.callback_query(
+        StateFilter(CallbackFlowSG.step0_suggestions, CallbackFlowSG.waiting_input),
+        FlowStepCb.filter(F.step == FlowStepAction.CANCEL),
+    )
     @inject
     async def on_cancel(
         cb: CallbackQuery,

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import structlog
 from aiogram import Bot, F, Router
+from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 from dishka import FromDishka
@@ -114,7 +115,10 @@ def create_other_cancel_flow_router() -> Router:
             webapp_url=settings.call.webapp_url or "",
         )
 
-    @parent.callback_query(FlowStepCb.filter(F.step == FlowStepAction.CANCEL))
+    @parent.callback_query(
+        StateFilter(OtherCancelSG.waiting_input),
+        FlowStepCb.filter(F.step == FlowStepAction.CANCEL),
+    )
     @inject
     async def on_cancel(
         cb: CallbackQuery,

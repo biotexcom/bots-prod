@@ -6,6 +6,7 @@ from typing import Literal
 
 import structlog
 from aiogram import Bot, F, Router, flags
+from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, Message
@@ -176,7 +177,10 @@ def create_finale_not_joined_router() -> Router:
             page=page_data.page,
         )
 
-    @parent.callback_query(FlowStepCb.filter(F.step == FlowStepAction.CANCEL))
+    @parent.callback_query(
+        StateFilter(FinaleNotJoinedSG.waiting_input),
+        FlowStepCb.filter(F.step == FlowStepAction.CANCEL),
+    )
     @flags.callback_answer(pre=False)
     @inject
     async def on_cancel(

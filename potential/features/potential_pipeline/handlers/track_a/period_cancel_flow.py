@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import structlog
 from aiogram import Bot, F, Router
+from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, Message
@@ -122,7 +123,10 @@ def create_period_cancel_router() -> Router:
             msg_id=ctx.entry_msg_id,
         )
 
-    @parent.callback_query(FlowStepCb.filter(F.step == FlowStepAction.CANCEL))
+    @parent.callback_query(
+        StateFilter(PeriodCancelSG.waiting_input),
+        FlowStepCb.filter(F.step == FlowStepAction.CANCEL),
+    )
     @inject
     async def on_cancel(
         cb: CallbackQuery,

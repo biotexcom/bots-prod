@@ -398,7 +398,10 @@ def create_archive_flow_router() -> Router:
 
     # ---- CANCEL (step-0 + inner) ---------------------------------------
 
-    @parent.callback_query(FlowStepCb.filter(F.step == FlowStepAction.CANCEL))
+    @parent.callback_query(
+        StateFilter(ArchiveFlowSG.step0_suggestions, ArchiveFlowSG.waiting_input),
+        FlowStepCb.filter(F.step == FlowStepAction.CANCEL),
+    )
     @inject
     async def on_cancel(
         cb: CallbackQuery,

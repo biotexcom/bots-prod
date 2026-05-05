@@ -1,9 +1,8 @@
 """ContentFilterMiddleware — single global instance with feature-registered rules.
 
 Phase S9: replaced the per-router instances + `rules=None` block-all sentinel
-with one update-level instance that all features register their FSM-state
-content rules into at startup. See docs/potential/architecture.md §19 for
-the architectural-deviation rationale.
+with one message-level instance that all features register their FSM-state
+content rules into at startup.
 """
 
 from collections.abc import Awaitable, Callable

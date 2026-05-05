@@ -34,11 +34,11 @@ def test_other_complete_router_has_one_handler() -> None:
     assert len(router.callback_query.handlers) == 1
 
 
-def test_other_reschedule_picker_has_2_own_handlers() -> None:
+def test_other_reschedule_picker_has_3_own_handlers() -> None:
     parent = create_other_reschedule_router()
     own = parent.callback_query.handlers
-    # parent: calendar-step + cancel = 2.
-    assert len(own) == 2
+    # parent: stage1_cancel + stage2_calendar_step + stage2_cancel = 3.
+    assert len(own) == 3
     sub_routers = parent.sub_routers
     assert len(sub_routers) == 1
     sub_handlers = sub_routers[0].callback_query.handlers

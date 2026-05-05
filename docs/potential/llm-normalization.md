@@ -1,18 +1,4 @@
-> ⚠️ **OUTDATED — pending S14–S18 rewrite (session 2026-05-04).**
->
-> This spec describes pre-S14 behavior and is **NOT a source of truth for the upcoming card/list/flow overhaul**. The authoritative design lives in:
-> - `docs/plans/2026-05-02-phase-s14-design.md` §7.7 — 16 правил (header, track-lines, icons, finalization paths, sub-card layout)
-> - `docs/plans/2026-05-02-phase-s15-design.md` — donor verdict (sur+donor program, 2-й врач)
-> - `docs/plans/2026-05-04-phase-s16-design.md` — ДИФ + Финал (Track D)
-> - `docs/plans/2026-05-04-phase-s17-design.md` — preconfirm UX (архив + обзвон)
-> - `docs/plans/2026-05-04-phase-s18-design.md` — list view overhaul
-> - `.claude/rules/development-plan.md` Phase entries — high-level pointers + 22 numbered rules
->
-> This file is updated AFTER each phase implementation per `.claude/rules/development-plan.md §1.1`. Until then — read the design docs, not this file.
-
----
-
-# LLM-нормализация (Phase S13)
+# LLM-нормализация — Phase S14 applied
 
 LLM сжимает длинный ввод trainee в **2 формы** + переводит на 2 языка → 4 поля. Используется когда trainee описывает причину / диагноз / ситуацию.
 
@@ -20,13 +6,12 @@ LLM сжимает длинный ввод trainee в **2 формы** + пер�
 
 Связанные документы:
 - `docs/potential/main-card.md` — где показывается сжатый текст и развёртка
-- `docs/potential/architecture.md` §14 — DI и Protocol для LLMNormalizer
 
 ---
 
 ## 1. Зачем
 
-Текущий S11 промпт LLM возвращает **2 поля** (`short_ru` / `short_uz`) — короткое описание ≤20 chars. Этого достаточно для строки в списке, но для главной карточки нужен **полный отредактированный текст** для развёртки `Подробнее... ▾`.
+Текущий S11 промпт LLM возвращает **2 поля** (`short_ru` / `short_uz`) — короткое описание ≤25 chars. Этого достаточно для строки в списке, но для главной карточки нужен **полный отредактированный текст** для развёртки `Подробнее... ▾`.
 
 Phase S12 расширяет LLM до **4 полей**: коротких + полных, на двух языках.
 
@@ -35,8 +20,8 @@ Phase S12 расширяет LLM до **4 полей**: коротких + по�
 ```python
 @dataclass(frozen=True, slots=True)
 class NormalizedResult:
-    short_ru: str  # ≤20 chars, для строки на карточке (в «кавычках»)
-    short_uz: str  # ≤20 chars
+    short_ru: str  # ≤25 chars, для строки на карточке (в «кавычках»)
+    short_uz: str  # ≤25 chars
     full_ru: str   # 1–3 предложения, отредактированный полный смысл
     full_uz: str   # 1–3 предложения
     normalized_by_llm: bool
@@ -192,9 +177,15 @@ Trainee написала (на языке {source_lang}):
 ```
 
 **Hard constraints (post-LLM на стороне Python):**
-- `len(short_ru) ≤ 20`, `len(short_uz) ≤ 20` (truncate с `…` если длиннее, лог `llm_short_overflow`)
+- `len(short_ru) ≤ 25`, `len(short_uz) ≤ 25` (truncate с `…` если длиннее, лог `llm_short_overflow`)
 - `len(full_ru) ≤ 500`, `len(full_uz) ≤ 500` (truncate с `…`)
 - `rstrip()` всех 4 полей
+
+### Full-text formatting rule (Phase S14)
+
+`full_*` follows a numbered-list vs prose contract:
+- **≥2 distinct items** (medications, conditions, steps) → numbered list (`1. ...\n2. ...`)
+- **Single cohesive description** → prose (1–3 sentences)
 
 ## 6. Промпты в боте (что видит trainee)
 
@@ -251,16 +242,9 @@ trainee пишет → бот **сразу** сейвит результат →
 
 Сначала текст → LLM → потом дата → save обоих в одном событии.
 
-## 9. Продление лечения — выбор пути
+## 9. Продление лечения (Phase S14 — compound flow only)
 
-После тапа `[📅 Продлить]` в саб-карте лечения:
-```
-[📅 Только дату]    [📝 Уточнить]
-[← Отмена]
-```
-
-- **`[📅 Только дату]`** — просто DatePicker → save (LLM не вызывается, описание в `treatment_prolong` event берётся из последнего `treatment_set`)
-- **`[📝 Уточнить]`** — text input + LLM → DatePicker → save (в payload новое описание + новая дата)
+`[📅 Продлить]` всегда запускает compound flow (text + date). Старый 2-кнопочный chooser (`📅 Только дату` / `📝 Уточнить`) удалён в S14.
 
 ## 10. Все 12 LLM-флоу
 
@@ -321,7 +305,7 @@ LLM возвращает **обе языковые версии** (RU + UZ) — 
 
 ## 13. Error handling
 
-- **LLM API down** — `llm_failed=True`, бот падает в graceful fallback: использует только `text` trainee как-есть в `short_ru` (truncate до 20) + `full_ru` (truncate до 500). `short_uz`/`full_uz` = пустые → fallback на RU.
+- **LLM API down** — `llm_failed=True`, бот падает в graceful fallback: использует только `text` trainee как-есть в `short_ru` (truncate до 25) + `full_ru` (truncate до 500). `short_uz`/`full_uz` = пустые → fallback на RU.
 - **Validation error** (некорректный JSON, пустые поля) — то же самое.
 - **stamina retry** — для transient ошибок (network timeout) — 3 попытки с экспоненциальным backoff.
 - **rate limit** — `asyncio.Semaphore(5)` ограничивает concurrent LLM calls.
@@ -329,7 +313,7 @@ LLM возвращает **обе языковые версии** (RU + UZ) — 
 ## 14. Тесты
 
 - **Unit:** `ClaudeSonnet46LLMNormalizer` mock через `respx` (HTTP mock). Возвращает каждое из 4 полей корректно.
-- **Property:** Hypothesis — длинные/короткие/пустые входы trainee → assert `len(short_ru) ≤ 20` и `len(full_ru) ≤ 500`.
+- **Property:** Hypothesis — длинные/короткие/пустые входы trainee → assert `len(short_ru) ≤ 25` и `len(full_ru) ≤ 500`.
 - **E2E:** scenario test — trainee пишет длинно → бот сейвит → карточка показывает короткое + Подробнее.
 
 ## 15. Что НЕ меняется
@@ -342,10 +326,10 @@ LLM возвращает **обе языковые версии** (RU + UZ) — 
 
 ## 16. Status
 
-**Phase S12 partial (T1-T7, 2026-04-30):**
-- ✅ Provider swap: `ClaudeSonnet46LLMNormalizer` replaces `GeminiLLMNormalizer` (Anthropic SDK, prompt caching, 4-field structured output)
-- ✅ `NormalizedResult` migrated to Pydantic BaseModel(frozen=True) with 4 fields
-- ✅ 10 service Protocols + 6 service implementations accept additive `full_ru`/`full_uz` kwargs and write 4 new payload keys
-- ✅ Settings gain `anthropic_api_key`; `.env.test` + `.env.example` updated
-- ⏳ Pending T8-T34: one-step save (FSM state collapse), drill-down keyboard, blockquote main-card render, 12-consumer migration, drift-locks, E2E rewrites, manual UAT
+**Phase S14 applied (2026-05-05):**
+- ✅ `short_*` cap bumped 20 → 25 chars
+- ✅ `full_*` formatting rule: numbered list vs prose
+- ✅ All `[📅 Перенести]`/`[📅 Продлить]` use compound LLM+DatePicker flow (no 2-button chooser)
+- ✅ LLM error banners (🔴/🚫/⚠️) on source surface
+- ✅ All 12 consumers migrated to one-step save + canonical `short_*/full_*` payload keys
 

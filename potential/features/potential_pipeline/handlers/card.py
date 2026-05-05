@@ -148,8 +148,8 @@ async def handle_pot_card_action(
     # S10: every non-BACK_TO_LIST action needs the contact the trainee is
     # viewing. Sourced from RedisPotentialSession (set on PotListOpen,
     # cleared on BACK_TO_LIST) instead of FSM, which compound flows wipe
-    # via `state.clear()` at every SAVE/CANCEL boundary. See
-    # `docs/potential/architecture.md §20` for the two-store split.
+    # via `state.clear()` at every SAVE/CANCEL boundary. Two-store split
+    # is locked in by `tests/.../handlers/test_card_no_fsm_read.py`.
     ui_state = await session.get_ui_state(telegram_id)
     contact_id = ui_state["opened_contact_id"]
     if contact_id is None:
