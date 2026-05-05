@@ -1,9 +1,10 @@
 """PotCard.ANALYSES dispatch for Track B.
 
-Picks the appropriate UI surface (DatePicker for EMPTY/CLOSED states,
-sub-analyses-waiting for ANALYSIS_ACTIVE before submit,
-sub-analyses-result for ANALYSIS_ACTIVE after submit,
-sub-treatment for TREATMENT_ACTIVE).
+Phase S15b: prepended (1) 5-fields anketa validation popup + (2) age-branched
+program-choice screen for sur+donor program selection. Validation runs only
+on EMPTY/CLOSED_* states (the entry path that proceeds to a fresh appointment
+date). Existing ANALYSIS_ACTIVE / TREATMENT_ACTIVE branches are unchanged —
+those carry their own state.
 
 NOT a standalone router -- S2's `handle_pot_card_action` (in
 `handlers/card.py`) calls `handle_analyses_entry` when `action ==
@@ -17,6 +18,7 @@ from collections.abc import Awaitable, Callable
 import structlog
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery
+from aiogram.utils.callback_answer import CallbackAnswer
 
 from potential.features.potential_pipeline.render.sub_analyses_result import (
     render_sub_analyses_result as _render_sub_analyses_result_default,
@@ -27,8 +29,11 @@ from potential.features.potential_pipeline.render.sub_analyses_waiting import (
 from potential.features.potential_pipeline.render.sub_treatment import (
     render_sub_treatment as _render_sub_treatment_default,
 )
-from potential.models.enums import TrackStateKind
-from potential.services.protocols import CardFetcher
+from potential.features.potential_pipeline.templates.main_card import (
+    MainCardTemplates,
+)
+from potential.models.enums import ProgramType, TrackStateKind
+from potential.services.protocols import CardFetcher, ProgramTypeSetter
 
 logger = structlog.get_logger(__name__)
 
@@ -36,6 +41,19 @@ logger = structlog.get_logger(__name__)
 # Function type for the picker entry -- imported lazily from analyses_picker
 # to avoid a circular import.
 EnterAnalysesPicker = Callable[[CallbackQuery, FSMContext, int, bool], Awaitable[None]]
+EnterProgramChoice = Callable[[CallbackQuery, FSMContext, int], Awaitable[None]]
+
+
+_REQUIRED_FIELDS: tuple[str, ...] = (
+    "age", "height", "weight", "children_count", "cesarean_count",
+)
+_DONOR_AGE_MAX_INCLUSIVE: int = 31
+# Track-B states for which validation + program-choice gating applies.
+_PRE_PICKER_KINDS: frozenset[TrackStateKind] = frozenset({
+    TrackStateKind.EMPTY,
+    TrackStateKind.CLOSED_SUCCESS,
+    TrackStateKind.CLOSED_NEGATIVE,
+})
 
 
 async def handle_analyses_entry(
@@ -43,8 +61,11 @@ async def handle_analyses_entry(
     state: FSMContext,
     *,
     contact_id: int,
+    callback_answer: CallbackAnswer,
     card_fetcher: CardFetcher,
     enter_analyses_picker: EnterAnalysesPicker,
+    enter_program_choice: EnterProgramChoice,
+    program_type_setter: ProgramTypeSetter,
     render_sub_analyses_waiting: Callable[
         ...,
         Awaitable[None],
@@ -86,11 +107,44 @@ async def handle_analyses_entry(
     track_b = card.track_b
     msg_id = callback.message.message_id
 
-    if track_b.kind in (
-        TrackStateKind.EMPTY,
-        TrackStateKind.CLOSED_SUCCESS,
-        TrackStateKind.CLOSED_NEGATIVE,
-    ):
+    # S15b: front-door validation + program-choice gate. Only fires when the
+    # trainee is starting a fresh appointment (EMPTY / CLOSED_*). Active
+    # branches keep their existing state-specific render path.
+    if track_b.kind in _PRE_PICKER_KINDS:
+        contact = card.contact
+        missing = [
+            f for f in _REQUIRED_FIELDS if getattr(contact, f, None) is None
+        ]
+        if missing:
+            logger.info(
+                "track_b_validation_popup",
+                telegram_id=telegram_id,
+                contact_id=contact_id,
+                missing=missing,
+            )
+            callback_answer.text = MainCardTemplates.popup_validation_required()
+            return
+
+        if contact.program_type is None:
+            if (
+                contact.age is not None
+                and contact.age <= _DONOR_AGE_MAX_INCLUSIVE
+            ):
+                logger.info(
+                    "track_b_dispatch_program_choice",
+                    telegram_id=telegram_id,
+                    contact_id=contact_id,
+                    age=contact.age,
+                )
+                await enter_program_choice(callback, state, contact_id)
+                return
+            # Age > 31: implicit surrogate, write once, then picker.
+            await program_type_setter.set_program_type(
+                contact_id=contact_id,
+                telegram_id=telegram_id,
+                program_type=ProgramType.SURROGATE.value,
+            )
+
         logger.info(
             "track_b_dispatch_picker",
             telegram_id=telegram_id,
@@ -141,6 +195,16 @@ async def handle_analyses_entry(
             card=card,
             state=track_b,
             msg_id=msg_id,
+        )
+        return
+
+    if track_b.kind == TrackStateKind.WAITING_DONOR_VERDICT:
+        # S15c1+ wires this branch — for now it falls through to the
+        # unknown-kind warning so we don't silently no-op.
+        logger.warning(
+            "track_b_dispatch_waiting_donor_not_implemented",
+            telegram_id=telegram_id,
+            contact_id=contact_id,
         )
         return
 
