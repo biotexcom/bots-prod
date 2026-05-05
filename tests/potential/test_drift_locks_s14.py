@@ -128,3 +128,105 @@ def test_dl_s14_10_no_mode_banner_templates() -> None:
             f"  {p.relative_to(_REPO_ROOT)} contains {name}" for p, name in offenders
         )
     )
+
+
+# ─────────────────────────────────────────────────────────────────────────
+# DL-S14-1 — no file imports the deleted HistoryService / HistoryFetcher.
+#
+# Phase 6 deletes the per-card История feature entirely (handler,
+# sub-card render, service facade, provider, Protocol). The
+# `history_suggestion.py` module is unrelated — it is the preconfirm
+# helper for return-to-queue / archive flows (PM-S14-8) — and is
+# explicitly exempt.
+# ─────────────────────────────────────────────────────────────────────────
+
+
+_FORBIDDEN_HISTORY_IMPORTS = (
+    "from potential.services.history_service",
+    "from potential.providers.history_service",
+    "HistoryFetcher",
+    "HistoryService",
+)
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason=(
+        "Becomes green after Tasks 6.2–6.6 delete the history handler, "
+        "sub_history render, history_service, history_view, history "
+        "template, and HistoryServiceProvider. Drift-lock kept to prevent "
+        "any future patch from reintroducing the per-card История feature. "
+        "Marker removed in Task 6.7 once the deletion is complete."
+    ),
+)
+def test_dl_s14_1_no_history_service_imports() -> None:
+    offenders: list[tuple[pathlib.Path, str]] = []
+    for path in _REPO_ROOT.rglob("*.py"):
+        # The preconfirm helper for return-to-queue / archive — kept by
+        # PM-S14-8. Filename collision with history_service.py is the
+        # whole reason this drift-lock exists.
+        if path.name == "history_suggestion.py":
+            continue
+        # The drift-lock file itself names the forbidden symbols in this
+        # very tuple — exempt to avoid self-trigger.
+        if path.resolve() == pathlib.Path(__file__).resolve():
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        for symbol in _FORBIDDEN_HISTORY_IMPORTS:
+            if symbol in text:
+                offenders.append((path, symbol))
+    assert not offenders, (
+        "S14 Phase 6 deleted the per-card История feature — these files "
+        "still import HistoryService / HistoryFetcher:\n"
+        + "\n".join(
+            f"  {p.relative_to(_REPO_ROOT)} contains {sym}" for p, sym in offenders
+        )
+    )
+
+
+# ─────────────────────────────────────────────────────────────────────────
+# DL-S14-2 — no file references the deleted CardAction.HISTORY enum.
+#
+# Phase 6 also drops `CardAction.HISTORY` and `CardAction.HISTORY_BACK`
+# (the keyboard button is gone, the back-button is gone too). This
+# drift-lock fires if any future patch reintroduces either.
+# ─────────────────────────────────────────────────────────────────────────
+
+
+_FORBIDDEN_HISTORY_CARDACTIONS = ("CardAction.HISTORY", "CardAction.HISTORY_BACK")
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason=(
+        "Becomes green after Task 6.5 drops the CardAction.HISTORY + "
+        "CardAction.HISTORY_BACK enum values. Drift-lock kept to prevent "
+        "any future patch from reintroducing them. Marker removed in "
+        "Task 6.7."
+    ),
+)
+def test_dl_s14_2_no_card_action_history_emits() -> None:
+    offenders: list[tuple[pathlib.Path, str]] = []
+    for path in _POTENTIAL_DIR.rglob("*.py"):
+        text = path.read_text(encoding="utf-8")
+        for symbol in _FORBIDDEN_HISTORY_CARDACTIONS:
+            if symbol in text:
+                offenders.append((path, symbol))
+    # Also scan tests/ for stale references.
+    for path in (_REPO_ROOT / "tests").rglob("*.py"):
+        if path.resolve() == pathlib.Path(__file__).resolve():
+            continue
+        text = path.read_text(encoding="utf-8")
+        for symbol in _FORBIDDEN_HISTORY_CARDACTIONS:
+            if symbol in text:
+                offenders.append((path, symbol))
+    assert not offenders, (
+        "S14 Phase 6 deleted CardAction.HISTORY / HISTORY_BACK — these "
+        "files still reference them:\n"
+        + "\n".join(
+            f"  {p.relative_to(_REPO_ROOT)} contains {sym}" for p, sym in offenders
+        )
+    )
