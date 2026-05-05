@@ -52,7 +52,6 @@ _HANDLER_FILES = [
     "potential/features/potential_pipeline/handlers/track_b/treatment_cancel_flow.py",
     "potential/features/potential_pipeline/handlers/track_b/verdict_treatment_flow.py",
     "potential/features/potential_pipeline/handlers/track_b/treatment_prolong_flow.py",
-    "potential/features/potential_pipeline/handlers/track_b/treatment_prolong_choice.py",
     "potential/features/potential_pipeline/handlers/track_c/other_text_flow.py",
     "potential/features/potential_pipeline/handlers/track_c/other_cancel_flow.py",
     "potential/features/potential_pipeline/handlers/track_c/other_end_date_picker.py",

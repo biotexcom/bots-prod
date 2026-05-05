@@ -211,3 +211,45 @@ def test_dl_s14_2_no_card_action_history_emits() -> None:
             f"  {p.relative_to(_REPO_ROOT)} contains {sym}" for p, sym in offenders
         )
     )
+
+
+# ─────────────────────────────────────────────────────────────────────────
+# DL-S14-7 — no file references S13's `TreatmentProlongChoice` 2-button
+# screen. Phase S14 Task 8.3 reverts that decision: `[📅 Продлить]` is now
+# always a compound LLM+DatePicker flow (Rule 12). The intermediate
+# `[📅 Только дата]` / `[📝 Уточнить]` chooser screen is deleted.
+#
+# The drift-lock greps for the callback class name + the `tpc:` prefix
+# string. The `.claude/rules/handlers.md` §11 prefix inventory drops
+# `tpc` in the same commit.
+# ─────────────────────────────────────────────────────────────────────────
+
+
+_FORBIDDEN_PROLONG_CHOICE_SYMBOLS = (
+    "TreatmentProlongChoice",
+    "TreatmentProlongChoiceSG",
+    "TreatmentProlongChoiceTemplates",
+    'prefix="tpc"',
+)
+
+
+def test_dl_s14_7_no_treatment_prolong_choice() -> None:
+    offenders: list[tuple[pathlib.Path, str]] = []
+    for path in _REPO_ROOT.rglob("*.py"):
+        if path.resolve() == pathlib.Path(__file__).resolve():
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        for symbol in _FORBIDDEN_PROLONG_CHOICE_SYMBOLS:
+            if symbol in text:
+                offenders.append((path, symbol))
+    assert not offenders, (
+        "S14 Task 8.3 dropped S13's `TreatmentProlongChoice` 2-button screen "
+        "— `[📅 Продлить]` is now always a compound LLM+DatePicker flow. "
+        "These files still reference the deleted chooser:\n"
+        + "\n".join(
+            f"  {p.relative_to(_REPO_ROOT)} contains {sym}" for p, sym in offenders
+        )
+    )
