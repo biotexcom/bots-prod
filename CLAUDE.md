@@ -31,10 +31,11 @@ Watch out for: <gotchas>.
 ```
 
 ## Phase rules — MANDATORY
-- **Context budget**: a phase (rules + skills + design + plan + code combined) MUST fit in 150K context tokens. If the estimate exceeds 150K, STOP and propose splitting into sub-phases.
-- **Frozen mid-phase**: while executing a phase plan, do NOT edit `CLAUDE.md`, `.claude/rules/*.md`, `.claude/settings.json`, `.claude/hooks/*`, `.claude/commands/*`. Rule changes are a separate task with their own design + plan.
-- **Spec sync**: every phase plan's FINAL task MUST update or create files under `docs/<project>/` (`docs/call/`, `docs/potential/`, `docs/visa/`, `docs/webapp/`) so business specs match implementation. A phase is NOT complete until specs reflect the code.
-- **Phase completion**: when a phase reaches DONE, DELETE its entry from `.claude/rules/development-plan.md` backlog. Completed work lives in `git log` and `docs/plans/`. The backlog tracks ONLY pending work.
+- **A PHASE IN `.claude/rules/development-plan.md` (RULES + READ SKILLS + DESIGN + PLAN + CODE COMBINED) MUST NEVER EXCEED 300K CONTEXT TOKENS.** If the estimate exceeds 300K, STOP and propose splitting into sub-phases.
+- **EDITING RULES AND `CLAUDE.md` IS FORBIDDEN**: YOU **MUST NOT** EDIT `CLAUDE.md`, `.claude/rules/*.md`, `.claude/settings.json`, `.claude/hooks/*`, `.claude/commands/*`. **NO EXCEPTIONS.** The ONLY allowed touch on `.claude/rules/development-plan.md` is removing a finished phase's row at completion (per §"Phase completion") — nothing else.
+- **SPEC SYNC — MANDATORY**: every phase plan's FINAL task MUST update or create files under `docs/<project>/` ONLY (`docs/call/`, `docs/potential/`, `docs/visa/`, `docs/webapp/`) so business specs match implementation. **Spec sync touches `docs/<project>/` exclusively — NEVER `CLAUDE.md`, NEVER `.claude/rules/*.md`.** A phase is NOT complete until business specs reflect the code.
+- **PHASE COMPLETION — MANDATORY**: WHEN A PHASE IS DONE, YOU **MUST** DELETE ITS ROW FROM THE BACKLOG TABLE IN `.claude/rules/development-plan.md`. NO EXCEPTIONS. The backlog tracks ONLY pending work — completed phases live in `git log` + `docs/plans/`. Skipping this step is FORBIDDEN.
+- **READ BEFORE EVERY STEP — MANDATORY**: BEFORE STARTING ANY STEP (Design / Plan / Execute / Post-work), YOU **MUST** FULLY READ `.claude/rules/development-plan.md` END TO END AND FOLLOW IT EXACTLY. NO SKIMMING. NO ASSUMPTIONS FROM PRIOR SESSIONS.
 
 ## Pre-deploy gate — MANDATORY
 Before `git merge master → main`, run code-quality audits via the project's slash commands. Fix every finding. No deploy without a clean audit.
