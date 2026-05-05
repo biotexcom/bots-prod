@@ -32,7 +32,8 @@ _PATTERN = re.compile(r"FlowStepCb\.filter\(F\.step\s*==\s*FlowStepAction\.CANCE
 # filter registration, bumping the count back to 21. Phase S14 Task 9.1
 # added analyses_submit DatePicker CANCEL → 22. Phase S14 Task 10.1
 # period_reschedule_flow compound flow replaces picker (+1 net: was 1 CANCEL, now 2) → 23.
-EXPECTED_CANCEL_COUNT = 23
+# analyses_reschedule_flow compound flow replaces picker (+1 net: was 1 CANCEL, now 2) → 24.
+EXPECTED_CANCEL_COUNT = 24
 
 
 def _count_cancel_registrations() -> int:

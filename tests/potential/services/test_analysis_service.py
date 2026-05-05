@@ -109,6 +109,10 @@ async def test_reschedule_analyses(
         payload={
             "previous_event_id": 7,
             "new_appointment_date": "2026-04-25",
+            "short_ru": "",
+            "short_uz": "",
+            "full_ru": "",
+            "full_uz": "",
         },
         created_by=100,
     )

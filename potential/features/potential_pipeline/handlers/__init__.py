@@ -69,7 +69,8 @@ from potential.features.potential_pipeline.handlers.track_b.analyses_cancel_flow
 from potential.features.potential_pipeline.handlers.track_b.analyses_picker import (
     create_analyses_picker_router,
 )
-from potential.features.potential_pipeline.handlers.track_b.analyses_reschedule_picker import (  # noqa: E501
+from potential.features.potential_pipeline.handlers.track_b.analyses_reschedule_flow import (  # noqa: E501
+    AnalysesRescheduleSG,
     create_analyses_reschedule_router,
 )
 from potential.features.potential_pipeline.handlers.track_b.analyses_submit import (
@@ -127,13 +128,14 @@ if TYPE_CHECKING:
     from libs.middleware import ContentFilterMiddleware
 
 
-# 13 text-input StatesGroups -- each contributes 1 registration
-# (waiting_input only after S12 one-step collapse). Total: 13.
+# 14 text-input StatesGroups -- each contributes 1 registration
+# (waiting_input only after S12 one-step collapse). Total: 14.
 _TEXT_INPUT_GROUPS: tuple[type[StatesGroup], ...] = (
     PeriodCancelSG,
     PeriodRescheduleSG,
     CokeStopSG,
     AnalysesCancelSG,
+    AnalysesRescheduleSG,
     VerdictTreatmentSG,
     VerdictRejectedSG,
     TreatmentProlongSG,

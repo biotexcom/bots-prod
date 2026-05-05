@@ -202,6 +202,13 @@ class SubAnalysesWaitingTemplates:
             uz="🧪 Tahlillar topshirdi\nNatijani qachon kutamiz?",
         )
 
+    @staticmethod
+    def picker_title_reschedule_with_preview(preview: str) -> str:
+        return _t(
+            ru=f"🧪 Перенести анализы: «{preview}»\nНовая дата:",
+            uz=f"🧪 Tahlillarni ko'chirish: «{preview}»\nYangi sana:",
+        )
+
 
 # -----------------------------------------------------------------------------
 # Sub-analyses-result (submitted, awaiting doctor verdict)
