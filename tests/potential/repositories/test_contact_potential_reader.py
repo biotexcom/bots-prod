@@ -279,3 +279,40 @@ class TestGetFilterCounts:
         repo = ContactPotentialRepository(test_pool)
         counts = await repo.get_filter_counts(1)
         assert counts == dict.fromkeys(FilterCategory, 0)
+
+
+class TestSetProgramType:
+    async def test_set_program_type_first_time_returns_true(
+        self,
+        test_pool: asyncpg.Pool,
+        cleanup_pg: None,
+    ) -> None:
+        await run_migrations(test_pool)
+        c = await create_test_contact_pg(test_pool)  # program_type=NULL by default
+        repo = ContactPotentialRepository(test_pool)
+        updated = await repo.set_program_type(c.id, "surrogate_donor")
+        assert updated is True
+        row = await test_pool.fetchrow(
+            "SELECT program_type FROM call_bot.contacts WHERE id = $1",
+            c.id,
+        )
+        assert row is not None
+        assert row["program_type"] == "surrogate_donor"
+
+    async def test_set_program_type_already_set_returns_false(
+        self,
+        test_pool: asyncpg.Pool,
+        cleanup_pg: None,
+    ) -> None:
+        await run_migrations(test_pool)
+        c = await create_test_contact_pg(test_pool)
+        repo = ContactPotentialRepository(test_pool)
+        await repo.set_program_type(c.id, "surrogate")
+        again = await repo.set_program_type(c.id, "surrogate_donor")
+        assert again is False
+        row = await test_pool.fetchrow(
+            "SELECT program_type FROM call_bot.contacts WHERE id = $1",
+            c.id,
+        )
+        assert row is not None
+        assert row["program_type"] == "surrogate"  # original value preserved

@@ -109,3 +109,19 @@ class ContactPotentialRepository:
             telegram_id,
         )
         return [r["id"] for r in rows]
+
+    async def set_program_type(
+        self,
+        contact_id: int,
+        program_type: str,
+    ) -> bool:
+        """Set-once write — atomic NULL→value via call_bot.set_program_type RPC.
+
+        Returns True if updated, False if program_type was already set.
+        """
+        result: bool = await self._pool.fetchval(
+            "SELECT call_bot.set_program_type($1, $2)",
+            contact_id,
+            program_type,
+        )
+        return bool(result)

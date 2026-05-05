@@ -114,3 +114,18 @@ class ContactActiveIdsReader(Protocol):
     """
 
     async def get_active_ids(self, telegram_id: int) -> list[int]: ...
+
+
+@runtime_checkable
+class ProgramTypeWriter(Protocol):
+    """Set contacts.program_type once via the call_bot.set_program_type RPC.
+
+    Returns True if the row was updated (was NULL), False if program_type was
+    already set. The DB function enforces NULL→value-only — DL-S15-2.
+    """
+
+    async def set_program_type(
+        self,
+        contact_id: int,
+        program_type: str,
+    ) -> bool: ...
