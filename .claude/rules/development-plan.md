@@ -5,7 +5,7 @@ All content in this file MUST be in English.
 Each phase in the backlog below is 1-2 lines maximum: title + status + design + plan paths. Full scope, motivation, decisions, pre-mortems, evidence tables live in `docs/plans/YYYY-MM-DD-<phase>-design.md`. The TDD-step plan lives in `docs/plans/YYYY-MM-DD-<phase>.md`.
 
 ## Phase context budget — MANDATORY
-**A PHASE (RULES + READ SKILLS + DESIGN + PLAN + CODE COMBINED) MUST NEVER EXCEED 300K CONTEXT TOKENS.** If the estimate exceeds 300K, STOP and propose splitting into sub-phases. Mirrors `CLAUDE.md` §"Phase rules".
+**PER-PHASE CONTEXT BUDGET — 200K TOTAL CAP.** Of which ≈ 50K is fixed baseline (`.claude/rules/*.md` + `CLAUDE.md`) and **≈ 150K is the per-phase work budget** (skill reads + design + plan + code reads + tests). If the phase-work estimate exceeds 150K, STOP and propose splitting into sub-phases. Mirrors `CLAUDE.md` §"Phase rules".
 
 ## Phase completion — MANDATORY
 **WHEN A PHASE IS DONE, YOU MUST DELETE ITS ROW FROM THE BACKLOG TABLE BELOW. NO EXCEPTIONS.** The backlog tracks ONLY pending work — completed phases live in `git log` + `docs/plans/`. Skipping this step is FORBIDDEN.
@@ -70,14 +70,14 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 
 | Phase | Status | Design | Plan |
 |---|---|---|---|
-| S15a — Two-doctor verdict: schema + storage + state-machine fold | scoped | `docs/plans/2026-05-02-phase-s15-design.md` §0.5 + §2 | — |
-| S15b — Two-doctor verdict: pre-analyses validation + program choice screen | scoped | `docs/plans/2026-05-02-phase-s15-design.md` §0.5 + §1 | — |
-| S15c — Two-doctor verdict: card UX + donor verdict flow (DatePicker + LLM) | scoped | `docs/plans/2026-05-02-phase-s15-design.md` §0.5 + §3 + §4.5 | — |
+| S15c1 — Two-doctor verdict: render layer + templates | scoped | `docs/plans/2026-05-02-phase-s15-design.md` §0.5 + §3 (render) + §4.5(2) | — |
+| S15c2 — Two-doctor verdict: donor verdict handlers (DatePicker + LLM flow) | scoped | `docs/plans/2026-05-02-phase-s15-design.md` §0.5 + §3.3 + §4.5(1) | — |
+| S15c3 — Two-doctor verdict: E2E scenarios + business spec sync | scoped | `docs/plans/2026-05-02-phase-s15-design.md` §0.5 + §4.9 | — |
 | S16 — Финализация: ДИФ + Улетела + 4-category model | scoped | `docs/plans/2026-05-04-phase-s16-design.md` | — |
 | S17 — Унификация preconfirm UX (В архив + В обзвон) | scoped | `docs/plans/2026-05-04-phase-s17-design.md` | — |
 | S18 — List view overhaul (post-S14/S15/S16/S17 alignment) | scoped | `docs/plans/2026-05-04-phase-s18-design.md` | — |
 
-**Sequencing:** S15a → S15b → S15c → S16 → S17 → S18. S15a/b/c are strictly sequential (S15c depends on schema from S15a + dispatcher routing from S15b). S17 may run in parallel after S15c + S16 land.
+**Sequencing:** S15c1 → S15c2 → S15c3 → S16 → S17 → S18. S15 sub-phases are strictly sequential (each depends on the previous). S17 may run in parallel after S15c3 + S16 land.
 
 ## Persistent project rules (apply to every phase)
 - **Bilingual UI** — every trainee-facing string via `libs.i18n._t(ru, uz)`. Hardcoded Russian forbidden except for persisted enum values, log event names, exception messages, code comments. See `.claude/rules/templates.md`.
