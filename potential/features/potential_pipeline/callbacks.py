@@ -25,6 +25,8 @@ __all__ = [
     "PotListOpen",
     "PotListPage",
     "PotRefresh",
+    "ProgramChoice",
+    "ProgramChoiceAction",
     "TrackBSub",
     "TrackBSubAction",
     "TrackCSub",
@@ -258,3 +260,27 @@ class TrackCSub(CallbackData, prefix="trkc"):
 
     action: TrackCSubAction
     contact_id: int
+
+
+class ProgramChoiceAction(StrEnum):
+    """Phase S15b — program-choice screen actions.
+
+    Values persisted only in callback_data — safe to rename. Worst-case packed
+    length: `prog:surrogate_donor` = 4+1+15 = 20 bytes (under 64-byte limit).
+    """
+
+    SURROGATE = "surrogate"
+    SURROGATE_DONOR = "surrogate_donor"
+    BACK = "back"
+
+
+class ProgramChoice(CallbackData, prefix="prog"):
+    """Tap on a program-choice button.
+
+    No `contact_id` — the active contact is sourced from
+    `RedisPotentialSession.opened_contact_id` per `handlers.md` §35 (FSM is
+    wiped by every compound flow's `state.clear()`; the session-backed field
+    outlives those clears).
+    """
+
+    action: ProgramChoiceAction

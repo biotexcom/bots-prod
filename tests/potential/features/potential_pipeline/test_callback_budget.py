@@ -18,6 +18,8 @@ from aiogram.filters.callback_data import CallbackData
 from potential.features.potential_pipeline.callbacks import (
     PeriodSub,
     PeriodSubAction,
+    ProgramChoice,
+    ProgramChoiceAction,
     TrackBSub,
     TrackBSubAction,
 )
@@ -65,3 +67,13 @@ def test_track_b_sub_round_trip_with_int64_contact_id() -> None:
     parsed = TrackBSub.unpack(cb.pack())
     assert parsed.action is TrackBSubAction.TREATMENT_PROLONG
     assert parsed.contact_id == _INT64_MAX
+
+
+def test_program_choice_packed_size_within_64_bytes() -> None:
+    """Phase S15b — `ProgramChoice` callback fits in 64 bytes for every action."""
+    for action in ProgramChoiceAction:
+        packed = ProgramChoice(action=action).pack()
+        assert len(packed.encode("utf-8")) <= 64, (
+            f"ProgramChoice({action}) packs to {len(packed)} bytes"
+        )
+        assert packed.startswith("prog:"), packed
