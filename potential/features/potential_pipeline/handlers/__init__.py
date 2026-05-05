@@ -84,6 +84,9 @@ from potential.features.potential_pipeline.handlers.track_b.analyses_result_resc
 from potential.features.potential_pipeline.handlers.track_b.analyses_submit import (
     create_analyses_submit_router,
 )
+from potential.features.potential_pipeline.handlers.track_b.program_choice import (
+    create_program_choice_router,
+)
 from potential.features.potential_pipeline.handlers.track_b.sub_card_buttons import (
     create_sub_card_buttons_track_b_router,
 )
@@ -220,6 +223,7 @@ def register_all(
     parent.include_router(create_sub_card_buttons_track_b_router())
     parent.include_router(create_analyses_submit_router())
     parent.include_router(create_verdict_ok_router())
+    parent.include_router(create_program_choice_router())  # S15b
     parent.include_router(create_analyses_picker_router())
     parent.include_router(create_analyses_reschedule_router())
     parent.include_router(create_analyses_result_reschedule_router())

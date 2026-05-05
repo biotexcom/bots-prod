@@ -45,6 +45,7 @@ from potential.repositories.redis_potential_session import RedisPotentialSession
 from potential.services.protocols import (
     CardFetcher,
     ListPageFetcher,
+    ProgramTypeSetter,
 )
 from potential.services.safe_fetch import safe_fetch_card
 from potential.services.track_state.filter_migration import parse_filter_or_default
@@ -110,6 +111,7 @@ async def handle_pot_card_action(
     trainee_session: RedisTraineeSession,
     list_fetcher: ListPageFetcher,
     card_fetcher: CardFetcher,
+    program_type_setter: ProgramTypeSetter,
 ) -> None:
     assert callback.from_user is not None
     assert callback.bot is not None
@@ -315,13 +317,19 @@ async def handle_pot_card_action(
         from potential.features.potential_pipeline.handlers.track_b.dispatcher import (
             handle_analyses_entry,
         )
+        from potential.features.potential_pipeline.handlers.track_b.program_choice import (  # noqa: E501
+            enter_program_choice,
+        )
 
         await handle_analyses_entry(
             callback,
             state,
             contact_id=contact_id,
+            callback_answer=callback_answer,
             card_fetcher=card_fetcher,
             enter_analyses_picker=enter_analyses_picker,
+            enter_program_choice=enter_program_choice,
+            program_type_setter=program_type_setter,
         )
         return
 
@@ -477,6 +485,7 @@ def create_card_router() -> Router:
         trainee_session: FromDishka[RedisTraineeSession],
         list_fetcher: FromDishka[ListPageFetcher],
         card_fetcher: FromDishka[CardFetcher],
+        program_type_setter: FromDishka[ProgramTypeSetter],
     ) -> None:
         await handle_pot_card_action(
             callback,
@@ -487,6 +496,7 @@ def create_card_router() -> Router:
             trainee_session=trainee_session,
             list_fetcher=list_fetcher,
             card_fetcher=card_fetcher,
+            program_type_setter=program_type_setter,
         )
 
     @router.callback_query(CardDrillDown.filter())
