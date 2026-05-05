@@ -35,6 +35,14 @@ class MainCardTemplates:
         return _t(ru="🧪 Анализы", uz="🧪 Tahlillar")
 
     @staticmethod
+    def btn_doctor_1st() -> str:
+        return _t(ru="🥼 1-й врач", uz="🥼 1-shifor")
+
+    @staticmethod
+    def btn_treatment() -> str:
+        return _t(ru="🤒 Лечение", uz="🤒 Davolash")
+
+    @staticmethod
     def btn_other() -> str:
         return _t(ru="🔖 Другое", uz="🔖 Boshqa")
 

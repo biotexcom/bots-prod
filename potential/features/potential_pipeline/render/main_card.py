@@ -37,9 +37,19 @@ from potential.features.potential_pipeline.templates.main_card import (
 )
 from potential.models.card_data import PotentialCardData
 from potential.models.enums import TrackStateKind
+from potential.models.track_state import AnalysisSubstage
 from potential.services.track_state.coke_counter import compute_last_coke_cycle
 
 logger = structlog.get_logger(__name__)
+
+
+def _track_b_label(substage: AnalysisSubstage | None) -> str:
+    """Rule 10 — dynamic Track B button label per substage."""
+    if substage == "doctor_1st_waiting":
+        return MainCardTemplates.btn_doctor_1st()
+    if substage == "treatment":
+        return MainCardTemplates.btn_treatment()
+    return MainCardTemplates.btn_analyses()
 
 
 def build_main_card_text(card: PotentialCardData, *, error_banner: str = "") -> str:
@@ -181,11 +191,12 @@ def build_main_card_keyboard(
     # S14 Phase 5: drill mode opens for any card EXCEPT doctor-rejected
     # (Rule 1 — track buttons are blocked there, so a slimmed drill view
     # would be misleading). IN_PROGRAM / NOT_JOINED cards are unreachable.
+    track_b_label = _track_b_label(card.track_b.substage)
     if drill == "drill" and not _is_doctor_rejected(card):
         rows = [
             _row(
                 _btn(MainCardTemplates.btn_period(), CardAction.PERIOD),
-                _btn(MainCardTemplates.btn_analyses(), CardAction.ANALYSES),
+                _btn(track_b_label, CardAction.ANALYSES),
             ),
             _row(
                 _btn(MainCardTemplates.btn_other(), CardAction.OTHER),
@@ -212,7 +223,7 @@ def build_main_card_keyboard(
                 danger=danger,
             ),
             _track_btn(
-                MainCardTemplates.btn_analyses(),
+                track_b_label,
                 CardAction.ANALYSES,
                 danger=danger,
             ),
