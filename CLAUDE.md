@@ -1,79 +1,63 @@
 # Call Bot
 
-## Structured logging (MANDATORY)
-Every new or changed code MUST have `structlog` logging. No code without logs. See `.claude/rules/logging.md` for patterns.
+Telegram bot. Two surfaces: trainee dialing flow (`call_bot/`) and потенциальные pipeline (`potential/`). Webapp Mini App (`webapp/`).
 
-## Python 3.13+
-Uses **Python 3.13+**. Use modern syntax: `X | None` instead of `Optional[X]`, `list[int]` instead of `List[int]`, PEP 695 generics (`class Foo[T]:`), `TypeIs`, `ReadOnly`, `type` statement.
+## Stack
+- Python 3.13+. Use modern syntax: `X | None`, `list[int]`, PEP 695 generics, `TypeIs`, `type` statement.
+- Dependencies via `uv`.
+- `.env` mirrors prod. `.env.test` for local dev (`ENV=test`).
 
-## Environment files
-- **`.env`** — mirrors production server. Same values as AWS. NOT for local development
-- **`.env.test`** — local dev/test config (local Postgres, local Redis). Loaded when `ENV=test`
-- **`.env.example`** — template committed to git
+## Development cycle — MANDATORY
+Every non-trivial task follows this pipeline. Skipping a step is forbidden.
 
-## Architecture Plan
-Phase tracker: `.claude/rules/development-plan.md`.
-Implementation plans: `docs/plans/YYYY-MM-DD-<feature-name>.md` — write before each phase.
+1. **Brainstorm** — invoke `superpowers:brainstorming`. Research the problem, decide approach.
+2. **Design** — write decisions to `docs/plans/YYYY-MM-DD-<feature>-design.md`.
+3. **Plan** — invoke `superpowers:writing-plans` AFTER reading `.claude/rules/development-plan.md`. Output to `docs/plans/YYYY-MM-DD-<feature>.md` with TDD steps.
+4. **Skill review** — read every relevant global skill IN MAIN CONTEXT. Subagents are forbidden here; they summarize and lose details. After each skill, re-check the plan and fix gaps.
+5. **Execute** — invoke `superpowers:executing-plans`. Execute task-by-task IN MAIN CONTEXT.
+6. **Post-work** — strict order, no skip, no parallel: `/lint` → `/test-quality` → `/audit` → `/pr-review-toolkit:review-pr` → `/commit`. Subagents are allowed ONLY in `review-pr` (it requires independent evaluation; main context cannot self-review without confirmation bias).
 
-## Development workflow (MANDATORY)
-1. **Brainstorm** — `superpowers:brainstorming` when task is unclear or involves architecture
-2. **Plan** — `superpowers:writing-plans` for implementation plan with TDD steps
-3. **Review plan** — read global skills one by one **in main context** (no subagents), check plan against each (see `development-plan.md` section 2)
-4. **Execute** — implement tasks from plan directly in main context. **No subagents for plan writing or execution** — they lose context, summarize instead of reading, and skip details
-5. **Post-work** — mandatory sequence below (section "Post-work command sequence")
+## Phase context budget — MANDATORY
+A phase (rules + skills + design + plan + code changes combined) MUST fit in 200K context tokens. Before starting a phase, estimate the budget. If the estimate exceeds 200K, STOP and propose splitting the phase into sub-phases. Do not start work that will not fit.
 
-## Post-work command sequence — STRICTLY SEQUENTIAL
+## Frozen during phase execution — MANDATORY
+While executing a phase plan, you MUST NOT edit:
+- `CLAUDE.md`
+- `.claude/rules/*.md`
+- `.claude/settings.json`, `.claude/hooks/*`, `.claude/commands/*`
 
-**Full cycle** — after each development phase. Run each command in the exact numbered order. Finish the previous command + fix its findings BEFORE starting the next one. No parallel execution of the numbered steps themselves.
+Editing meta-configuration mid-phase contaminates context and breaks reproducibility. Rule changes are a separate task with their own design + plan cycle.
 
-**Subagent rule:** steps 1, 2, 3, 5, 6 MUST run in the main context — NO subagent delegation (they summarize and lose details). Step 4 is the **ONLY exception** — subagents are **REQUIRED** there, because review needs independent evaluation; the main context cannot give a fresh look at code it just wrote (confirmation bias):
-1. `/lint` — ruff + mypy + PyCharm diagnostics, fix all issues — main context only — THEN proceed to (2)
-2. `/test-quality` — hypothesis + manual mutation analysis, verify test quality — main context only — THEN proceed to (3)
-3. `/audit` — audit: complexity, dead code, security, typing, error handling — main context only — THEN proceed to (4)
-4. `/pr-review-toolkit:review-pr` — **subagents REQUIRED** (the only step where they're allowed). Review needs independent evaluation — fresh context catches the confirmation bias that the author cannot. Each agent does ONE pass (code-review / simplifier / silent-failure / type-design / comment / test-coverage). Parallel OK — they don't share state. If the tool is unavailable, fall back to manual 6-pass review in main context. Fix every finding — THEN proceed to (5)
-5. `/commit` — commit the result — main context only — THEN proceed to (6)
-6. `/progress` — update PROGRESS.md — main context only
+## Spec sync — MANDATORY
+Every phase plan's FINAL task MUST update or create files under `docs/<project>/` (`docs/call/`, `docs/potential/`, `docs/visa/`) so business specs match implementation. A phase is NOT complete until specs reflect the code.
 
-Skipping steps is **not allowed**. Changing the order is **not allowed**. Running the numbered steps in parallel is **not allowed**. Using subagents in any step OTHER than step 4 is **not allowed**.
-Note: `/test` (full suite) is NOT in the post-work chain — subagents run tests per task during execution. Full suite run manually before merge to main.
+## Pre-deploy quality gate — MANDATORY
+Before `git merge master → main`, run code-quality audits via the project's slash commands and fix every finding. No deploy without a clean audit.
 
-## Periodic optimization (after all development phases complete or before production deploy)
-- `/perf` — Python performance: anti-patterns, data structures, caching, materialization
-- `/db-audit` — Database: indexes, query patterns, schema types, N+1 detection
-- `/e2e` — full-flow scenario tests for all features
-
-## Code quality checks (run manually to audit entire project)
-- `/patterns` — design pattern anti-patterns: God classes, unnecessary abstractions, SOLID violations
-- `/idioms` — Python idioms: non-idiomatic code, anti-patterns, missing modern Python 3.13+ features
-- `/mock-sync` — verify mock_server matches current aiogram + Telegram Bot API, fix gaps, write tests
-
-## Test execution
-**Test suite:** `pytest tests/call_bot/ tests/libs/ tests/potential/` (~15 sec). Full suite `pytest tests/` identical (single-bot codebase after S4c).
-Tests run in parallel via `pytest-xdist` (`-n auto --dist loadgroup` in pyproject.toml).
-- **DB tests** must be marked `pytestmark = pytest.mark.xdist_group("call_bot_db")` at module level (potential/call_bot share the same DB schema — single worker avoids cleanup conflicts)
-- **All other tests** run in parallel across workers automatically
-- When adding new test files that use real asyncpg (`test_pool` fixture), always add the `xdist_group("call_bot_db")` marker
-- mutmut is NOT used (broken on Python 3.13) — use manual mutation analysis instead
-
-## Potential pipeline package (Phase S1b+)
-Separate top-level package `potential/` alongside `call_bot/`. Handles the Потенциальные workflow for trainees. Architecture: `docs/potential/architecture.md`. Business specs: `docs/potential/*.md`.
-- **S5c DONE (2026-04-24):** S5b's `ReplyKeyboardMarkup` replaced by an inline-tab anchor message above the main message (Bot API 9.4 colored buttons, `style="success"` active / `style="primary"` inactive). Single `TabSwitch` callback handler routes both targets via `TabRenderCoordinator` (REQUEST scope, 7 deps — Facade per S5c plan §Layered). `/start` batch-deletes every previously-tracked bot message via `bot.delete_messages` chunks of 100 (`RedisTraineeSession.cleanup_msg_ids` LIST), then re-installs anchor + main; one-shot legacy drain + `ReplyKeyboardRemove` wipe handle S5b → S5c migration (PM-S5c-3). Already-active tab tap shows bilingual toast `Эта вкладка уже активна` / `Bu tab allaqachon faol`.
-- **S5b DONE (2026-04-23):** forum-topics removed; single private DM. One main message per chat identified by `main_msg_id` on `RedisTraineeSession`. Webhooks write `RedisCallState` unconditionally and render only when `active_tab == "obzvon"` AND `current_contact_id == webhook.contact_id`. Onboarding cascade removed; `/start` renders the batch list directly.
-- **S6 DONE (2026-04-25):** Track C ("Другое") + финализация (программа/не попала/архив/возврат). 4 новых сервиса (`OtherService`/`FinaleService`/`ArchiveService`/`ReturnToQueueService`), 2 pure-функции (`compute_track_c`, `compute_finale_preconditions` → `FinalePreconditions` dataclass, met=False при ANY финализационном событии). Архитектура архива: тот же `id` живёт в `contacts` ↔ `contacts_trash` (миграция 005 — drop CASCADE + contacts_trash.id preserve + assign_batch NOT EXISTS финализационных событий). Все sub-card CallbackData (`PeriodSub`/`TrackBSub`/`TrackCSub`/`FinalSub`) теперь несут `contact_id` (фикс KeyError после fresh SAVE). DB-level dedup финализации через partial UNIQUE indexes (joined_program + archived). `remove_contact_from_all_batches` сканирует оба keyspace при возврате в обзвон. Подробности — `docs/plans/2026-04-24-phase-s6.md` + `docs/potential/architecture.md §17`.
-- **S7 DONE (2026-04-26):** History sub-card (chronological events + per-trainee session separators + ← ты marker + truncation @3500 chars; `[📜 История]` button red via `style="danger"` when empty); 10-category filter system (live `FilterCountsService.compute_counts` 2-query budget — `get_active_ids` + `get_batch_for_contacts`; in-process fold; `matches_filter` pure dispatch); colored 2x5 menu (`PotFilterMeta` prefix `flm:` disjoint from `PotCard`; `PotFilterPick` prefix `flt:`); list header `(matched/total • Фильтр: label)`; page-clamp on filter shrink (PM-S7-3); S6 follow-ups: UniqueViolation→FinaleWriteError translation, 12 `original_lang: str → Literal["ru","uz"]` Protocol tightenings, 3 dispatcher safe_fetch_card wraps. New services: `FilterCountsService`, `HistoryService` (facade over `CardFetcher` + `ManagerListReader.get_all` — PM-S7-12: history outlives `is_active=false`). `HistoryFetcher` + `FilterCountsReader` Protocols. Подробности — `docs/plans/2026-04-26-phase-s7.md`.
-- **S8 DONE (2026-04-26):** E2E QA automation via `mock_server`. Mock_server upgrade — 4 validators (`callback_data ≤ 64 UTF-8 bytes`, `text ≤ 4096`, `caption ≤ 1024`, `parse_mode=HTML` allowlist) + `BotProfile` per-language storage for `setMyName/Description/ShortDescription` + paired `getMy*` readers + `sendChatAction`. Validator returns translate to `TelegramBadRequest` via aiogram's session — catches the false-green class PM-S8-1 mitigates. 12 helper-functions (`assert_button_style`, `assert_inline_keyboard_grid`, `assert_message_html_bold`, `seed_fsm_state`, etc.) with positive + negative meta-tests. `e2e_bot` fixture in `tests/potential/scenarios/conftest.py` boots production `create_dp(storage)` against `MockTelegramBot`; `_S8TestProvider` overrides ONLY external boundaries (Pool/Bot/Redis/Storage/Settings/LLM/httpx). 30 scenario tests across blocks 1.A-1.H + source-grep drift-lock for the 21 `FlowStepAction.CANCEL` registrations. Hybrid bug-tracking: `docs/plans/BUGS-FOUND-IN-S8.md` with `bug-S8-01` (ContentFilterMiddleware blocks text in `VerdictTreatmentSG.waiting_input` — xfailed strict). Test-suite count 2065 → 2250 (+185 net, plus 1 xfailed). `fakeredis[lua]` added (RedisEventIsolation needs `EVALSHA`); `aiogram>=3.27.0` (Bot API 9.6 types); `pytest-timeout` for per-test budget. Manual click-testing now optional pre-deploy sanity check. Подробности — `docs/plans/2026-04-26-phase-s8.md`.
-- **S9 DONE (2026-04-27):** `ContentFilterMiddleware` refactored to single global instance attached to `dp.message.outer_middleware` (NOT `dp.update.outer_middleware` — that level sees `event=Update`, not `Message`; verified against `telegram-features` SKILL §"The middleware vs filter hierarchy"). `LangMiddleware` and aiogram's built-in `FSMContextMiddleware` both live on `dp.update.outer_middleware` and run before event-type dispatch, so `_lang_var` and `data["state"]` are ready when our middleware fires. Command bypass: messages whose text/caption starts with `/` always reach handlers (preserves `/start` onboarding). Feature `register_all(parent, content_mw)` registers `<state, ContentRule>` pairs at startup; `register()` raises `ValueError` on conflict. Closes `bug-S8-01` (text in `VerdictTreatmentSG.waiting_input` no longer swallowed by the trainee block-all middleware). 24 state→rule registrations across 12 text-input `StatesGroup`s in the potential pipeline; trainee surface registers zero (callback-only). Drift-lock test `tests/libs/middleware/test_content_filter_drift.py` walks every SG subclass and asserts each `waiting_input` / `waiting_manual` State is registered. `discover_routers` generalized to pass kwargs by parameter name. Architectural deviation from canonical aiogram per-router pattern documented in `docs/potential/architecture.md §19` + `.claude/rules/middleware.md §15`. Подробности — `docs/plans/2026-04-27-phase-s9.md`.
-- **S10 DONE (2026-04-28):** PotCard dispatch reads `contact_id` from `RedisPotentialSession.opened_contact_id` (already persisted on `PotListOpen` since S2) instead of FSM. Closes the pre-existing "Сессия истекла" cliff that fired on every main-card action button after a compound-flow `state.clear()` (verdict_treatment / verdict_rejected / treatment_cancel / treatment_prolong / archive / return-to-queue / 6 date pickers). 7 reader sites refactored: `handlers/card.py` (3), `track_a/dispatcher.py`, `track_b/dispatcher.py`, `track_c/dispatcher.py`, `handlers/history.py` (2). FSM stays the per-flow scratch — flow ENTRY handlers still `state.update_data(contact_id=…)`; flow internals (date-picker SAVE, text-input LLM SAVE) consume FSM as before. Spec's proposed dedicated accessor methods (`get_/set_/clear_current_contact_id`) DROPPED per YAGNI: the field already existed and `save_ui_state(...)` is the only writer in every callsite. Drift-lock test `tests/potential/features/potential_pipeline/handlers/test_card_no_fsm_read.py` source-greps the 5 dispatch files for `state.get_data()` / `*.get("contact_id")` / `*["contact_id"]` (must be 0). E2E regression `tests/potential/scenarios/test_card_actions_after_save.py` asserts `📜 История` works after a simulated FSM clear. New repository tests cover lifecycle (`set → get → clear`), per-trainee isolation, and TTL constant (30 days, well above 7-day floor from S9 persistent rule). Подробности — `docs/plans/2026-04-27-phase-s10.md`; architecture §20 + handlers.md §38.
-- **S11 DONE (2026-04-28):** Potential list UI overhaul per `docs/potential/potential-list-ui.md`. New pure-function modules `potential/services/track_state/{priority,sort_key,filter_migration}.py` provide `PriorityGroup` (9-value IntEnum NEW < WAITING_PERIOD < ANALYSES < TREATMENT < COKE < OTHER < IDLE < REJECTED < NOT_JOINED) + `compute_priority_group` (PM-S11-13 tie-breaker A>B>C) + `compute_sort_key` (4-tuple `(group, within, -ts, -id)` — PM-S11-5 stable) + `parse_filter_or_default` (PM-S11-9 swallows ValueError on stale Redis values via §9.4 mapping; PM-S11-16 logs WARN on unknown). `CandidateRow` gains `priority_group` + `sort_key` precomputed in `_build_candidate_row` (PM-S11-10) + `pipeline_added_at` lifted from `ContactRow`. `ListPageData` gains `prev_neighbour_row` / `next_neighbour_row` for pagination icon hints (PM-S11-3 spec §6.3). `FilterCategory` trimmed 10→5 (`today_inbox` / `period` / `analyses` / `idle` / `finals`); legacy values migrated via `_LEGACY_TO_NEW` table; all 7 bare `FilterCategory(raw)` callsites refactored. New presentation helpers under `potential/features/potential_pipeline/render/` — `relative_date.py` (сегодня/завтра/N дней назад with bilingual + Russian plural agreement), `weekday.py` (static maps, no `locale.setlocale`), `name_format.py` (`Имя Ф.` / hyphen-aware / PM-S11-7 hypothesis cover), and 5 list-mode line builders (`track_a_list_line`, `track_b_list_line`, `track_c_list_line`, `idle_line`, `final_line`) using relative dates. `format_candidate_state_lines` dispatches by `priority_group`. `LLMNormalizer.normalize_short` (≤20-char clamp + post-LLM `rstrip()` — PM-S11-2) added; `TextInputLLMConfig.llm_method` Literal["bilingual","short"] strategy + Track C ENTRY flow opts into `"short"` (PM-S11-19). New `PotRefresh` callback (prefix `r`, single char to save 64-byte budget). Pagination dead-end sentinels `page=0/-1/-2/-3` → 4 distinct popups (PM-S11-3 spec §2.2). Filter row pairs `[🎯 …]` (green when active / blue otherwise) with `[🔄]`. ⚠️ icon stripped from track-state list templates (spec §11). Default filter `TODAY_INBOX` on first list render via `_render_potential` (spec §3.2 Inbox Zero). 5 drift-locks (`test_drift_locks_s11.py`) + 3 E2E scenarios (`test_s11_list_overhaul.py`). Подробности — `docs/plans/2026-04-28-phase-s11.md`.
-- **S12 PARTIAL (2026-04-30, T1-T7 of 36 tasks shipped):** LLM provider migration — Gemini Flash-Lite replaced with Anthropic Claude Sonnet 4.6 via `AsyncAnthropic.messages.parse(output_format=NormalizedResult)`. New `ClaudeSonnet46LLMNormalizer` adapter (`potential/services/llm_normalizer.py`) uses native Pydantic structured output, prompt caching on the system prefix (`cache_control={"type":"ephemeral"}`, system prompt sized ~2500 tokens with 12 worked examples to clear the Sonnet 4.6 cache floor of 2048 — PM-S12-5), `asyncio.Semaphore(5)` concurrency cap, and an `asyncio.timeout(25s)` outer hard cap. Catches every retryable SDK exception (`APIStatusError` / `APIConnectionError` / `APITimeoutError` (PM-S12-14 — subclass of APIError, NOT TimeoutError) / `RateLimitError` / `AuthenticationError` / `pydantic.ValidationError` / `TimeoutError`) plus `stop_reason="refusal"` (PM-S12-13) — every failure path returns `NormalizedResult(llm_failed=True)` with the trainee's text clamped to fallback sizes. `NormalizedResult` migrated from `@dataclass(slots=True)` to `pydantic.BaseModel(frozen=True)` with 4 new fields (`short_ru/short_uz` ≤20-char list summary + `full_ru/full_uz` ≤500-char body); `reason_ru`/`reason_uz` properties retained as PEP 702 `@deprecated` aliases for one cycle (S13 cleanup). Settings gain `anthropic_api_key`. `LLMNormalizerProvider` provides `AnyOf[LLMNormalizer, ClaudeSonnet46LLMNormalizer, GeminiLLMNormalizer]` (alias kept for AnyOf compat). 10 service Protocols + their concrete services (`period_service.cancel_waiting_period/stop_coke`, `analysis_service.cancel_analyses_no_show/record_verdict_treatment/record_verdict_rejected/prolong_treatment/cancel_treatment_not_treated`, `other_service.save_waiting_other/cancel_other`, `finale_service.mark_not_joined_program`, `archive_service.archive_contact`, `callback_service.return_to_queue`) accept additive `full_ru: str = ""` / `full_uz: str = ""` kwargs and write all 4 new payload keys (`short_ru/short_uz/full_ru/full_uz`) redundantly with the legacy keys (`reason_*` / `description_*` / `doctor_*` / `added_description_*`) — backward-read-compat preserved via PM-S12-3 graceful fallback chain. `libs/flows/text_input_llm.py.SaveContext` gains 4 new fields (short_*+full_*). Test suite 2179 → 2391 (+212 tests; 36 LLM normalizer tests, 10 protocol/service migration tests). Pending T8-T34 (one-step save FSM collapse, drill-down keyboard, blockquote main-card render, 12-consumer migration, drift-locks, E2E rewrites, manual UAT) — see `docs/plans/2026-04-30-phase-s12.md` for the unfinished checklist.
-- **S13 DONE (2026-05-02):** Sub-scopes A-F. **A** Main-card `«short»` + `<blockquote expandable>{full_*}</blockquote>` accordion across track-A/B lines + 5 mode banners + sub-treatment + sub-other (HTML parse_mode now mandatory on those two sub-cards). New `format_full_text_block(full_ru, full_uz)` helper does cross-lang fallback + html.escape; new `format_day_month(date)` returns "DD месяц" Russian genitive / Uzbek month-name. `PeriodTrackState`/`AnalysisTrackState`/`OtherTrackState`/`FinalState` extend with `full_ru/full_uz`; `AnalysisTrackState` adds `short_ru/short_uz` (latest-event override, distinct from `\n+ `-concatenated `treatment_description_*`). `compute_track_a/b/c` populate `full_*` from event payload; treatment-chain `short_*` is replaced (not concatenated) on each `action_extended`. **B** Compound-flow stage-2 SAVE → main card (treatment_prolong + verdict_treatment + track_c entry); CANCEL still renders source sub-card. **C** New `[📅 Продлить]` 2-button choice screen (`TreatmentProlongChoice` callback prefix `tpc`, `TreatmentProlongChoiceSG` 2 states): `[📅 Только дата]` reuses latest treatment event's `short_*`/`full_*` (no LLM call) + writes `action_extended`, `[📝 Уточнить]` routes to existing compound flow, `[◀ Назад]` returns to sub-treatment. **D** LLM 3-category UX (🔴 transient / 🚫 system / ⚠️ content): 3 narrow exception buckets in `_normalize` + catch-all `anthropic.APIError` defaulting to transient; `NormalizedResult.error_category` + `SaveContext.error_category` propagate via FSM; new `format_llm_error_banner(category)` helper + `LLMErrorBannerTemplates` (bilingual). All 12 consumer SAVE handlers route `ctx.llm_failed` → re-render source surface (sub-card or main card) with banner appended; no event written; trainee re-enters via same flow. Per-category logging: WARNING (transient + unknown SDK) / ERROR (system) / INFO (content + refusal). **E** Unified `flow_prompt_text_input` async helper replaces 11 per-flow `_prompt`/`_text_prompt` definitions (12 consumer flows now share one prompt: `«Введите текст…»` / `«Matn kiriting…»`). DL-S13-6 source-grep drift-lock locks the contract. **F** Legacy bilingual payload keys dropped: 12 Protocol parameter renames (`reason_*`/`description_*`/`doctor_note_*`/`doctor_reason_*`/`added_description_*` → `short_*`); 6 service files write only `short_*`/`full_*`; 12 consumer call sites + helper signatures (`_archive_and_render`, `_return_and_render`) updated; `description_ru/uz` + `description_full_ru/uz` FSM stash keys → `short_ru/uz` + `full_ru/uz`; `@deprecated` `NormalizedResult.reason_ru/uz` properties + `SaveContext.reason_ru/uz` `@property` aliases deleted; `from warnings import deprecated` removed. 4 source-grep drift-locks (DL-S13-1 services / DL-S13-2 handlers / DL-S13-3 NormalizedResult / DL-S13-4 SaveContext). DL-S13-5 worst-case main-card length stays under Telegram's 4096-char limit. PM-S13-7: refusal classified as `content` (re-phrasing might help) — was `system` in S12. Test suite delta: +~108 tests (10 helper + 10 banner + 11 normalizer category + 10 SaveContext threading + 12 prolong choice + 24 unified prompt drift + 20 drift-locks + 6 sub-card error-banner + 2 integration + ~3 misc). Подробности — `docs/plans/2026-05-01-phase-s13.md` + `docs/plans/2026-05-01-phase-s13-design.md`.
-- **Mandatory for every phase:** bilingual UI via `libs.i18n._t(ru, uz)` for every trainee-facing string. Hardcoded Russian forbidden except persisted enum values (PM-1), log event names, exception messages, code comments. See `docs/potential/architecture.md §0` and `.claude/rules/templates.md §11`.
+## During development — MANDATORY
+- **Architecture** — read `python-layered-architecture` skill BEFORE designing layer boundaries, module placement, or new services.
+- **Design patterns** — read `python-design-patterns` skill BEFORE introducing new abstractions or class hierarchies.
+- **Performance** — read `python-performance` skill BEFORE writing perf-sensitive code.
+- **Database** — read `postgres-patterns` skill BEFORE writing SQL or query code.
+- **Async** — parallelize via `asyncio.gather` / `TaskGroup`. Move heavy work to background via `fire_and_forget_*`. Trainee MUST NOT wait more than 500ms for any UI response.
+- **Bilingual UI** — every trainee-facing string MUST go through `libs.i18n._t(ru, uz)`. Hardcoded Russian is forbidden except for persisted enum values, log event names, exception messages, and code comments.
+- **Structured logging** — every new or changed code path MUST emit `structlog` events. Code without logs is rejected.
+- **Bug fixes are scoped to the bug** — fix the reported bug only. Do not refactor surrounding code.
 
 ## Git workflow
-- **`master`** — development branch. All work happens here
-- **`main`** — production branch. Deploy via `git merge master` into `main` then push
-- Never commit directly to `main`. Always develop on `master`, merge to `main` when ready to deploy
-- No feature branches. Rollback via `git revert` or `git reset` by commit hash
+- `master` — development branch. All work happens here.
+- `main` — production branch. Deploy via `git merge master` → push.
+- Direct commits to `main` are forbidden.
+- Rollback via `git revert` or `git reset` by commit hash.
+- No feature branches.
 
-## Markdown formatting in rules/progress
-No blank lines between items in `.claude/rules/*.md`, `PROGRESS.md`. Only exception: one blank line before a markdown table (required for rendering) and before new section headers. Every blank line wastes context tokens.
+## Reference paths
+- Phase backlog: `.claude/rules/development-plan.md`
+- Per-phase design + plan: `docs/plans/`
+- Business specs: `docs/call/`, `docs/potential/`, `docs/visa/`
+- Project rules (auto-loaded every session): `.claude/rules/*.md`
+
+## Markdown style (rules and docs)
+- No blank lines between bullet items.
+- One blank line before tables and new headings.
+- Every blank line wastes context tokens.
