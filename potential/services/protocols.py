@@ -208,6 +208,22 @@ class AnalysisSubmissionMarker(Protocol):
 
 
 @runtime_checkable
+class AnalysesResultRescheduler(Protocol):
+    async def reschedule_result_date(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        previous_event_id: int,
+        new_result_date: date,
+        short_ru: str = "",
+        short_uz: str = "",
+        full_ru: str = "",
+        full_uz: str = "",
+    ) -> int: ...
+
+
+@runtime_checkable
 class AnalysesNoShowCanceller(Protocol):
     async def cancel_analyses_no_show(
         self,
