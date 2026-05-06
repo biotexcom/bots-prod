@@ -64,7 +64,50 @@ Empty tracks render nothing (no placeholder lines). Order is always A→B→C→
 | doctor_1st_waiting | 🥼 | 1-й врач |
 | doctor_1st (closed) | ✅/❌ | 1-й врач |
 | treatment | 🤒 | Лечение |
+| donor_2nd_waiting | 🥼🥼 | 2-й врач |
+| doctor_2nd (closed, ok) | ✅ | 2-й врач |
+| doctor_2nd (closed, rejected) | ❌ | 2-й врач |
 | (none / TREATMENT_ACTIVE) | — | (по состоянию) |
+
+### 1.4 Track B — Donor verdict (S15c1)
+
+Active for `Contact.program_type = 'surrogate_donor'`. The first verdict
+(`analysis_result.verdict='ok'`) routes the contact into a *waiting* state
+for the donor doctor (2nd verdict) instead of CLOSED_SUCCESS. The second
+verdict (`analysis_donor_result`) closes the cycle either as full success
+or as an effective downgrade to surrogate-only.
+
+| State (kind, substage, verdict) | Track-line | Source date | Blockquote |
+|---|---|---|---|
+| WAITING_DONOR_VERDICT, donor_2nd_waiting | `🥼🥼 <b>2-й врач</b> {DD месяц}` | `donor_verdict_at` | — |
+| CLOSED_SUCCESS, doctor_2nd, ok | `✅ <b>2-й врач</b> {DD месяц}` | `closed_at` | — |
+| CLOSED_SUCCESS, doctor_2nd, rejected | `❌ <b>2-й врач</b> {DD месяц}` + «`donor_short`» | `closed_at` | `donor_full_*` |
+
+The donor-rejection case is the **13th** entry in the with-blockquote
+catalogue (was 12 in S14). Single track-line per state.
+
+**Effective program (header line):** the `🎯 ...` line under the header
+shows `🎯 <b>Сурмама + донор</b>` while the donor verdict is open or
+approved; donor rejection downgrades it to `🎯 <b>Сурмама</b>` without
+mutating `Contact.program_type` (set once, never updated).
+The downgrade fold lives in `render/program_line.py::compute_effective_program`.
+
+**Sub-card `sub_donor_verdict` (S15c1 emits, S15c2 wires):**
+
+```
+<b>👩 {имя}</b>
+{age} лет  📍 {city}
+🎯 Сурмама + донор
+
+🥼🥼 <b>2-й врач</b> {DD месяц}
+
+[✅ Подходит]    [❌ Не подходит]
+[◀ Назад]
+```
+
+In S15c1 the verdict buttons render but their handlers are absent; clicks
+are silently swallowed by aiogram. S15c2 wires `[✅ Подходит]` to a
+DatePicker compound flow and `[❌ Не подходит]` to an LLM compound flow.
 
 ---
 
