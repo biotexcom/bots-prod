@@ -12,9 +12,14 @@ A→B→C portion that exists in S14.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from datetime import UTC, date, datetime
 
+import pytest
+
 from call_bot.models.contact import Contact
+from call_bot.models.enums import City, ContactStatus
+from libs.i18n import _lang_var
 from potential.features.potential_pipeline.render.main_card import (
     build_main_card_text,
 )
@@ -101,3 +106,98 @@ def test_card_renders_a_b_c_order_with_all_three_active() -> None:
     assert a_pos < b_pos < c_pos, (
         f"Rule 16 ordering violated: a={a_pos} b={b_pos} c={c_pos}\n{out}"
     )
+
+
+# -- Phase S15c1 — donor rejection blockquote uses donor_full_*, not full_* --
+
+
+@pytest.fixture
+def ru_lang() -> Iterator[None]:
+    token = _lang_var.set("ru")
+    try:
+        yield
+    finally:
+        _lang_var.reset(token)
+
+
+def test_main_card_donor_rejection_blockquote_uses_donor_full(
+    ru_lang: None,
+) -> None:
+    _ = ru_lang
+    contact = Contact(
+        id=1,
+        name="Маша",
+        age=28,
+        city=City.TASHKENT,
+        status=ContactStatus.HOT,
+        program_type="surrogate_donor",
+        created_at=datetime(2026, 5, 1, tzinfo=UTC),
+        updated_at=datetime(2026, 5, 1, tzinfo=UTC),
+    )
+    track_b = AnalysisTrackState(
+        kind=TrackStateKind.CLOSED_SUCCESS,
+        substage="doctor_2nd",
+        closed_at=date(2026, 5, 22),
+        verdict="rejected",
+        donor_short_ru="Низкий АМГ",
+        donor_short_uz="Past AMG",
+        donor_full_ru="ПОЛНАЯ ПРИЧИНА",
+        donor_full_uz="TO'LIQ SABAB",
+        full_ru="",
+        full_uz="",
+    )
+    card = PotentialCardData(
+        contact=contact,
+        phones=[],
+        events=[],
+        track_a=PeriodTrackState(),
+        track_b=track_b,
+        track_c=OtherTrackState(),
+        final=None,
+        mode=CardMode.NORMAL,
+    )
+    text = build_main_card_text(card)
+    assert "❌ <b>2-й врач</b> 22 мая" in text
+    assert "«Низкий АМГ»" in text
+    assert "<blockquote expandable>ПОЛНАЯ ПРИЧИНА</blockquote>" in text
+    assert "<blockquote expandable></blockquote>" not in text
+
+
+def test_main_card_doctor_1st_uses_full_not_donor_full(ru_lang: None) -> None:
+    _ = ru_lang
+    contact = Contact(
+        id=1,
+        name="Маша",
+        age=28,
+        city=City.TASHKENT,
+        status=ContactStatus.HOT,
+        program_type="surrogate",
+        created_at=datetime(2026, 5, 1, tzinfo=UTC),
+        updated_at=datetime(2026, 5, 1, tzinfo=UTC),
+    )
+    track_b = AnalysisTrackState(
+        kind=TrackStateKind.CLOSED_NEGATIVE,
+        substage="doctor_1st",
+        closed_at=date(2026, 5, 18),
+        verdict="rejected",
+        closed_reason_code="doctor_reject",
+        closed_reason_ru="Бесплодие",
+        closed_reason_uz="Bepushtlik",
+        full_ru="ПОЛНОЕ ОБЪЯСНЕНИЕ",
+        full_uz="TO'LIQ TUSHUNTIRISH",
+        donor_full_ru="WRONG",
+        donor_full_uz="WRONG",
+    )
+    card = PotentialCardData(
+        contact=contact,
+        phones=[],
+        events=[],
+        track_a=PeriodTrackState(),
+        track_b=track_b,
+        track_c=OtherTrackState(),
+        final=None,
+        mode=CardMode.NORMAL,
+    )
+    text = build_main_card_text(card)
+    assert "<blockquote expandable>ПОЛНОЕ ОБЪЯСНЕНИЕ</blockquote>" in text
+    assert "WRONG" not in text

@@ -228,3 +228,79 @@ def test_sub_card_does_not_emit_bmi_or_phones() -> None:
     out = build_subcard_header(_card(), coke_cycle=None, program_type=None)
     for missing in ["📏", "🩸", "✂️", "👶", "📞"]:
         assert missing not in out
+
+
+# -- Phase S15c1 — program_type wired through build_main_card_text -------
+
+
+def test_main_card_renders_program_line_for_surrogate_donor() -> None:
+    _lang_var.set("ru")
+    from potential.features.potential_pipeline.render.main_card import (
+        build_main_card_text,
+    )
+
+    contact = Contact(
+        id=1,
+        name="Маша",
+        age=28,
+        city=City.TASHKENT,
+        status=ContactStatus.HOT,
+        program_type="surrogate_donor",
+        created_at=datetime(2026, 5, 1, tzinfo=timezone.utc),
+        updated_at=datetime(2026, 5, 1, tzinfo=timezone.utc),
+    )
+    card = PotentialCardData(
+        contact=contact,
+        phones=[],
+        events=[],
+        track_a=PeriodTrackState(),
+        track_b=AnalysisTrackState(),
+        track_c=OtherTrackState(),
+        final=None,
+        mode=CardMode.NORMAL,
+    )
+    text = build_main_card_text(card)
+    assert "🎯 <b>Сурмама + донор</b>" in text
+
+
+def test_main_card_program_line_downgrades_after_donor_rejection() -> None:
+    _lang_var.set("ru")
+    from potential.features.potential_pipeline.render.main_card import (
+        build_main_card_text,
+    )
+    from potential.models.candidate_event import CandidateEvent
+    from potential.models.enums import EventType
+
+    contact = Contact(
+        id=1,
+        name="Маша",
+        age=28,
+        city=City.TASHKENT,
+        status=ContactStatus.HOT,
+        program_type="surrogate_donor",
+        created_at=datetime(2026, 5, 1, tzinfo=timezone.utc),
+        updated_at=datetime(2026, 5, 1, tzinfo=timezone.utc),
+    )
+    rejected = CandidateEvent.model_validate(
+        {
+            "id": 5,
+            "contact_id": 1,
+            "event_type": EventType.ANALYSIS_DONOR_RESULT.value,
+            "payload": {"verdict": "rejected"},
+            "created_at": datetime(2026, 5, 22, tzinfo=timezone.utc),
+            "created_by": 8600100901,
+        },
+    )
+    card = PotentialCardData(
+        contact=contact,
+        phones=[],
+        events=[rejected],
+        track_a=PeriodTrackState(),
+        track_b=AnalysisTrackState(),
+        track_c=OtherTrackState(),
+        final=None,
+        mode=CardMode.NORMAL,
+    )
+    text = build_main_card_text(card)
+    assert "🎯 <b>Сурмама</b>" in text
+    assert "донор" not in text

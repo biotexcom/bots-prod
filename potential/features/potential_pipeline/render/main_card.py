@@ -26,6 +26,9 @@ from potential.features.potential_pipeline.render.header import (
 from potential.features.potential_pipeline.render.track_a_line import (
     build_track_a_line,
 )
+from potential.features.potential_pipeline.render.program_line import (
+    compute_effective_program,
+)
 from potential.features.potential_pipeline.render.track_b_line import (
     build_track_b_line,
 )
@@ -37,7 +40,7 @@ from potential.features.potential_pipeline.templates.main_card import (
 )
 from potential.models.card_data import PotentialCardData
 from potential.models.enums import TrackStateKind
-from potential.models.track_state import AnalysisSubstage
+from potential.models.track_state import AnalysisSubstage, AnalysisTrackState
 from potential.services.track_state.coke_counter import compute_last_coke_cycle
 
 logger = structlog.get_logger(__name__)
@@ -53,21 +56,27 @@ def _track_b_label(substage: AnalysisSubstage | None) -> str:
 
 
 def build_main_card_text(card: PotentialCardData, *, error_banner: str = "") -> str:
-    """Phase S14 Rule 14 — universal header + Rule 16 A→B→C→D body.
-
-    The header (`build_main_card_header`) emits the 7-line block from
-    Phase 2: bold name, age + city, BMI, blood/cesarean/children, phones,
-    optional program line. Rule 3 wires the live coke-cycle counter into
-    the program line via `compute_last_coke_cycle(events, today)`. The
-    `program_type` parameter is None until S15 adds the column on Contact.
-
-    Phase S13 §8: `error_banner` is a non-empty leading-`\\n\\n` string
-    when the LLM call failed; rendered after the body for category-scoped UX.
-    """
+    """Phase S14 Rule 14 — universal header + Rule 16 A→B→C→D body."""
     coke_cycle = compute_last_coke_cycle(card.events, today=business_today())
-    header = build_main_card_header(card, coke_cycle=coke_cycle, program_type=None)
+    program_type = compute_effective_program(card.contact, card.events)
+    header = build_main_card_header(card, coke_cycle=coke_cycle, program_type=program_type)
     body = _build_card_body(card)
     return f"{header}\n\n{body}{error_banner}"
+
+
+def _track_b_full_pair(state: AnalysisTrackState) -> tuple[str, str]:
+    """Pick the right `full_*` for the Track B blockquote.
+
+    For donor rejection the fold writes into `donor_full_*`; for every
+    other Track B state the canonical fields are `full_ru` / `full_uz`.
+    """
+    if (
+        state.kind == TrackStateKind.CLOSED_SUCCESS
+        and state.substage == "doctor_2nd"
+        and state.verdict == "rejected"
+    ):
+        return state.donor_full_ru, state.donor_full_uz
+    return state.full_ru, state.full_uz
 
 
 def _build_card_body(card: PotentialCardData) -> str:
@@ -85,10 +94,11 @@ def _build_card_body(card: PotentialCardData) -> str:
         full_ru=card.track_a.full_ru,
         full_uz=card.track_a.full_uz,
     )
+    b_full_ru, b_full_uz = _track_b_full_pair(card.track_b)
     track_b_block = _track_block(
         line=build_track_b_line(card.track_b),
-        full_ru=card.track_b.full_ru,
-        full_uz=card.track_b.full_uz,
+        full_ru=b_full_ru,
+        full_uz=b_full_uz,
     )
     track_c_block = _track_block(
         line=build_track_c_line(card.track_c),
