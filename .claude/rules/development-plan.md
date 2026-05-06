@@ -5,7 +5,7 @@ All content in this file MUST be in English.
 Each phase in the backlog below is 1-2 lines maximum: title + status + design + plan paths. Full scope, motivation, decisions, pre-mortems, evidence tables live in `docs/plans/YYYY-MM-DD-<phase>-design.md`. The TDD-step plan lives in `docs/plans/YYYY-MM-DD-<phase>.md`.
 
 ## Phase context budget — MANDATORY
-**PER-PHASE CONTEXT BUDGET — 200K TOTAL CAP.** Of which ≈ 50K is fixed baseline (`.claude/rules/*.md` + `CLAUDE.md`) and **≈ 150K is the per-phase work budget** (skill reads + design + plan + code reads + tests). If the phase-work estimate exceeds 150K, STOP and propose splitting into sub-phases. Mirrors `CLAUDE.md` §"Phase rules".
+**PER-PHASE CONTEXT BUDGET — 300K MAX.** If the phase estimate exceeds 300K, STOP and propose splitting into sub-phases. Mirrors `CLAUDE.md` §"Phase rules".
 
 ## Phase completion — MANDATORY
 **WHEN A PHASE IS DONE, YOU MUST DELETE ITS ROW FROM THE BACKLOG TABLE BELOW. NO EXCEPTIONS.** The backlog tracks ONLY pending work — completed phases live in `git log` + `docs/plans/`. Skipping this step is FORBIDDEN.
