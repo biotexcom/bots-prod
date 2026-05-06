@@ -51,6 +51,10 @@ class MainCardTemplates:
         return _t(ru="🎉 Финал", uz="🎉 Yakun")
 
     @staticmethod
+    def btn_dif() -> str:
+        return _t(ru="💉 ДИФ", uz="💉 DIF")
+
+    @staticmethod
     def btn_edit() -> str:
         return _t(ru="✏️ Изменить", uz="✏️ O'zgartirish")
 
@@ -178,6 +182,13 @@ class MainCardTemplates:
         return _t(
             ru="⚠️ Доступно после курса коки + успешных анализов",
             uz="⚠️ Koks kursi + muvaffaqiyatli tahlillardan keyin",
+        )
+
+    @staticmethod
+    def popup_coke_day_not_reached() -> str:
+        return _t(
+            ru="⚠️ Жди до 17-го дня коков",
+            uz="⚠️ Koklarning 17-kunigacha kuting",
         )
 
     @staticmethod

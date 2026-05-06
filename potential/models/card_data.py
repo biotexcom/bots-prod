@@ -12,6 +12,7 @@ from potential.models.enums import CardMode
 from potential.models.finale import FinalePreconditions
 from potential.models.track_state import (
     AnalysisTrackState,
+    DifTrackState,
     OtherTrackState,
     PeriodTrackState,
 )
@@ -37,8 +38,9 @@ class PotentialCardData:
     track_a: PeriodTrackState
     track_b: AnalysisTrackState
     track_c: OtherTrackState
-    final: FinalState | None
-    mode: CardMode
+    track_d: DifTrackState = field(default_factory=DifTrackState)
+    final: FinalState | None = None
+    mode: CardMode = CardMode.NORMAL
     # Phase S6 Phase 6 — populated by `TraineeCardService.fetch_card`.
     # Defaults to a `met=False` sentinel for backward compatibility with
     # pre-S6 test factories that don't compute preconditions; handlers and

@@ -24,12 +24,19 @@ class EventType(StrEnum):
     CONTACT_NOT_JOINED_PROGRAM = "contact_not_joined_program"
     COKE_EXTENDED = "coke_extended"
     ANALYSIS_DONOR_RESULT = "analysis_donor_result"
+    DIF_INJECTED = "dif_injected"
+    DIF_SKIPPED = "dif_skipped"
+    DIF_RESCHEDULED = "dif_rescheduled"
+    FLOWN = "flown"
+    NOT_FLOWN = "not_flown"
+    FLIGHT_RESCHEDULED = "flight_rescheduled"
 
 
 class TrackKind(StrEnum):
     A = "A"
     B = "B"
     C = "C"
+    D = "D"
 
 
 class TrackStateKind(StrEnum):

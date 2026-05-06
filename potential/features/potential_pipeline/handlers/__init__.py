@@ -4,7 +4,7 @@ The global ContentFilterMiddleware (constructed in main.py::create_dp) is
 passed to register_all and gets one ContentRule({"text"}, send_text)
 registration per <text-input SG, waiting_input> pair. After the S12 one-step
 save FSM collapse there's just `waiting_input` per consumer (no
-`waiting_manual` / `waiting_manual_confirm`). Total: 19 SGs * 1 state = 19
+`waiting_manual` / `waiting_manual_confirm`). Total: 23 SGs * 1 state = 23
 registrations. PM-S9-1 (drift) is mitigated by
 tests/libs/middleware/test_content_filter_drift.py.
 """
@@ -146,13 +146,40 @@ from potential.features.potential_pipeline.handlers.track_c.states import (
 from potential.features.potential_pipeline.handlers.track_c.sub_card_buttons import (
     create_sub_card_buttons_track_c_router,
 )
+from potential.features.potential_pipeline.handlers.track_d.dif_ok_picker import (
+    create_dif_ok_router,
+)
+from potential.features.potential_pipeline.handlers.track_d.dif_reschedule_flow import (
+    create_dif_reschedule_router,
+)
+from potential.features.potential_pipeline.handlers.track_d.dif_skip_flow import (
+    create_dif_skip_router,
+)
+from potential.features.potential_pipeline.handlers.track_d.flight_reschedule_flow import (  # noqa: E501
+    create_flight_reschedule_router,
+)
+from potential.features.potential_pipeline.handlers.track_d.fly_ok_picker import (
+    create_fly_ok_router,
+)
+from potential.features.potential_pipeline.handlers.track_d.not_flown_flow import (
+    create_not_flown_router,
+)
+from potential.features.potential_pipeline.handlers.track_d.states import (
+    DifRescheduleSG,
+    DifSkipSG,
+    FlightRescheduleSG,
+    NotFlownSG,
+)
+from potential.features.potential_pipeline.handlers.track_d.sub_card_buttons import (
+    create_track_d_sub_card_router,
+)
 
 if TYPE_CHECKING:
     from libs.middleware import ContentFilterMiddleware
 
 
-# 19 text-input StatesGroups -- each contributes 1 registration
-# (waiting_input only after S12 one-step collapse). Total: 19.
+# 23 text-input StatesGroups -- each contributes 1 registration
+# (waiting_input only after S12 one-step collapse). Total: 23.
 _TEXT_INPUT_GROUPS: tuple[type[StatesGroup], ...] = (
     PeriodCancelSG,
     PeriodRescheduleSG,
@@ -173,6 +200,11 @@ _TEXT_INPUT_GROUPS: tuple[type[StatesGroup], ...] = (
     OtherFlowSG,
     OtherCancelSG,
     OtherRescheduleSG,
+    # S16c Track D:
+    DifSkipSG,
+    NotFlownSG,
+    DifRescheduleSG,
+    FlightRescheduleSG,
 )
 
 
@@ -187,11 +219,7 @@ def _register_text_states(content_mw: ContentFilterMiddleware) -> None:
     """Register one ContentRule({"text"}, send_text) per `waiting_input` state.
 
     Idempotent on re-register (test reuse). Raises ValueError on conflict.
-
-    Uses `# type: ignore[attr-defined]` because Pyright doesn't statically
-    see `waiting_input` on `type[StatesGroup]` (it's class-defined in each
-    subclass); membership is enforced at runtime by the drift-lock test in
-    tests/libs/middleware/test_content_filter_drift.py.
+    Total: 23 registrations (19 original + 4 Track D from S16c).
     """
     text_rule = ContentRule(
         allowed=frozenset({"text"}),
@@ -206,7 +234,7 @@ def register_all(
 ) -> None:
     """Include all sub-routers on the parent `potential_pipeline` router.
 
-    When content_mw is provided, register all 19 <waiting_input,
+    When content_mw is provided, register all 23 <waiting_input,
     ContentRule({"text"}, send_text)> pairs. Sub-routers themselves carry no
     middleware -- the global instance handles content filtering for every
     Message event regardless of which router would have matched it.
@@ -267,3 +295,12 @@ def register_all(
     parent.include_router(create_other_end_date_picker_router())
     parent.include_router(create_other_text_flow_router())
     parent.include_router(create_other_cancel_flow_router())
+
+    # Track D
+    parent.include_router(create_track_d_sub_card_router())
+    parent.include_router(create_dif_ok_router())
+    parent.include_router(create_fly_ok_router())
+    parent.include_router(create_dif_skip_router())
+    parent.include_router(create_not_flown_router())
+    parent.include_router(create_dif_reschedule_router())
+    parent.include_router(create_flight_reschedule_router())

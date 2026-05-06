@@ -22,6 +22,8 @@ from potential.features.potential_pipeline.callbacks import (
     ProgramChoiceAction,
     TrackBSub,
     TrackBSubAction,
+    TrackDSub,
+    TrackDSubAction,
 )
 
 # int64 max -- worst case packed length for the contact_id segment.
@@ -66,6 +68,34 @@ def test_track_b_sub_round_trip_with_int64_contact_id() -> None:
     )
     parsed = TrackBSub.unpack(cb.pack())
     assert parsed.action is TrackBSubAction.TREATMENT_PROLONG
+    assert parsed.contact_id == _INT64_MAX
+
+
+_TRACK_D_CASES: list[tuple[CallbackData, str]] = [
+    *(
+        (TrackDSub(action=a, contact_id=_INT64_MAX), f"TrackDSub.{a.value}")
+        for a in TrackDSubAction
+    ),
+]
+
+
+@pytest.mark.parametrize(("cb", "label"), _TRACK_D_CASES)
+def test_track_d_sub_callback_fits_in_64_bytes(
+    cb: CallbackData,
+    label: str,
+) -> None:
+    packed = cb.pack()
+    size = len(packed.encode("utf-8"))
+    assert size <= 64, f"{label}: {size} bytes in {packed!r}"
+
+
+def test_track_d_sub_round_trip_with_int64_contact_id() -> None:
+    cb = TrackDSub(
+        action=TrackDSubAction.DIF_OK,
+        contact_id=_INT64_MAX,
+    )
+    parsed = TrackDSub.unpack(cb.pack())
+    assert parsed.action is TrackDSubAction.DIF_OK
     assert parsed.contact_id == _INT64_MAX
 
 

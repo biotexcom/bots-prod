@@ -21,6 +21,7 @@ _FINALIZATION_MAP: dict[EventType, FinalStatus] = {
     # renderers and archive_flow read the bilingual reason from the same shape.
     EventType.CONTACT_REJECTED: FinalStatus.REJECTED,
     EventType.CONTACT_NOT_JOINED_PROGRAM: FinalStatus.NOT_JOINED,
+    EventType.FLOWN: FinalStatus.JOINED,
 }
 
 

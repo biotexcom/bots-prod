@@ -14,7 +14,7 @@ from potential.services.track_state.finality import compute_finality
 def _ev(
     et: EventType,
     ts: datetime,
-    payload: dict | None = None,
+    payload: dict[str, object] | None = None,
 ) -> CandidateEvent:
     return CandidateEvent(
         id=1,
@@ -80,6 +80,60 @@ def test_reason_extracted_when_present() -> None:
     assert final is not None
     # reason uses the ru variant as canonical (rendering picks by lang).
     assert final.reason == "не ответила"
+
+
+def test_flown_finalizes_as_joined() -> None:
+    ev = _ev(EventType.FLOWN, datetime(2026, 5, 20), payload={"date": "2026-05-20"})
+    result = compute_finality([ev])
+    assert result is not None
+    assert result.status == FinalStatus.JOINED
+    assert result.at == datetime(2026, 5, 20).date()
+
+
+def test_not_flown_does_not_finalize() -> None:
+    ev = _ev(
+        EventType.NOT_FLOWN,
+        datetime(2026, 5, 20),
+        payload={
+            "short_ru": "x",
+            "short_uz": "x",
+            "full_ru": "x",
+            "full_uz": "x",
+            "original_lang": "ru",
+            "normalized_by_llm": True,
+        },
+    )
+    result = compute_finality([ev])
+    assert result is None
+
+
+def test_dif_events_do_not_finalize() -> None:
+    events = [
+        _ev(
+            EventType.DIF_RESCHEDULED,
+            datetime(2026, 5, 1),
+            payload={"new_date": "2026-05-15"},
+        ),
+        _ev(
+            EventType.DIF_INJECTED,
+            datetime(2026, 5, 15),
+            payload={"date": "2026-05-15"},
+        ),
+        _ev(
+            EventType.DIF_SKIPPED,
+            datetime(2026, 5, 16),
+            payload={
+                "short_ru": "x",
+                "short_uz": "x",
+                "full_ru": "x",
+                "full_uz": "x",
+                "original_lang": "ru",
+                "normalized_by_llm": True,
+            },
+        ),
+    ]
+    result = compute_finality(events)
+    assert result is None
 
 
 @given(st.lists(st.sampled_from(list(EventType)), max_size=30))

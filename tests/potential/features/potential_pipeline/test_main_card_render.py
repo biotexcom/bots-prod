@@ -16,6 +16,7 @@ from potential.models.card_data import PotentialCardData
 from potential.models.enums import CardMode, FinalStatus, TrackStateKind
 from potential.models.track_state import (
     AnalysisTrackState,
+    DifTrackState,
     OtherTrackState,
     PeriodTrackState,
 )
@@ -372,3 +373,99 @@ def test_keyboard_rejected_uses_standard_layout_with_danger_track_buttons() -> N
 # S14 Task 5.4: `test_keyboard_not_joined_has_edit_return_history_back`
 # deleted — the Mode 5 4-button keyboard branch is gone; a NOT_JOINED card
 # is unreachable in the UI (contact filters out via `status='not_joined'`).
+
+
+def test_main_card_body_includes_track_d_line() -> None:
+    """S16b — Track D block renders in the main card body when dif_phase is set."""
+    card = PotentialCardData(
+        contact=Contact(
+            id=1,
+            name="Маша",
+            created_at=datetime(2026, 4, 1),
+            updated_at=datetime(2026, 4, 1),
+        ),
+        phones=[],
+        events=[],
+        track_a=PeriodTrackState(kind=TrackStateKind.EMPTY),
+        track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
+        track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
+        track_d=DifTrackState(dif_phase="injected", dif_date=date(2026, 5, 6)),
+        mode=CardMode.NORMAL,
+    )
+    text = build_main_card_text(card)
+    assert "✅" in text
+    assert "<b>ДИФ</b>" in text
+
+
+def test_keyboard_toggle_dif_for_surrogate_before_injection() -> None:
+    """S16b — keyboard shows [💉 ДИФ] for surrogate-only before DIF injection."""
+    contact = Contact(
+        id=1,
+        name="Маша",
+        program_type="surrogate",
+        created_at=datetime(2026, 4, 1),
+        updated_at=datetime(2026, 4, 1),
+    )
+    card = PotentialCardData(
+        contact=contact,
+        phones=[],
+        events=[],
+        track_a=PeriodTrackState(kind=TrackStateKind.EMPTY),
+        track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
+        track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
+        track_d=DifTrackState(),
+        mode=CardMode.NORMAL,
+    )
+    kb = build_main_card_keyboard(card)
+    flat_texts = [b.text for row in kb.inline_keyboard for b in row]
+    assert any("ДИФ" in t for t in flat_texts)
+    assert not any("Финал" in t for t in flat_texts)
+
+
+def test_keyboard_toggle_final_for_surrogate_after_injection() -> None:
+    """S16b — keyboard shows [🎉 Финал] for surrogate-only after DIF injection."""
+    contact = Contact(
+        id=1,
+        name="Маша",
+        program_type="surrogate",
+        created_at=datetime(2026, 4, 1),
+        updated_at=datetime(2026, 4, 1),
+    )
+    card = PotentialCardData(
+        contact=contact,
+        phones=[],
+        events=[],
+        track_a=PeriodTrackState(kind=TrackStateKind.EMPTY),
+        track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
+        track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
+        track_d=DifTrackState(dif_phase="injected", dif_date=date(2026, 5, 6)),
+        mode=CardMode.NORMAL,
+    )
+    kb = build_main_card_keyboard(card)
+    flat_texts = [b.text for row in kb.inline_keyboard for b in row]
+    assert any("Финал" in t for t in flat_texts)
+    assert not any("ДИФ" in t for t in flat_texts)
+
+
+def test_keyboard_toggle_final_for_surrogate_donor() -> None:
+    """S16b — keyboard always shows [🎉 Финал] for surrogate+donor path."""
+    contact = Contact(
+        id=1,
+        name="Маша",
+        program_type="surrogate_donor",
+        created_at=datetime(2026, 4, 1),
+        updated_at=datetime(2026, 4, 1),
+    )
+    card = PotentialCardData(
+        contact=contact,
+        phones=[],
+        events=[],
+        track_a=PeriodTrackState(kind=TrackStateKind.EMPTY),
+        track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
+        track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
+        track_d=DifTrackState(),
+        mode=CardMode.NORMAL,
+    )
+    kb = build_main_card_keyboard(card)
+    flat_texts = [b.text for row in kb.inline_keyboard for b in row]
+    assert any("Финал" in t for t in flat_texts)

@@ -27,6 +27,11 @@ def _last_close_icon(row: CandidateRow) -> str:
         candidates.append((row.track_b.closed_at, icon_b))
     if row.track_c.kind in _CLOSED and row.track_c.closed_at is not None:
         candidates.append((row.track_c.closed_at, "💭"))
+    dif = row.track_d
+    if dif.dif_phase in ("injected", "skipped") and dif.dif_date is not None:
+        candidates.append((dif.dif_date, "💉"))
+    if row.track_d.flight_phase == "not_flown" and row.track_d.flight_date is not None:
+        candidates.append((row.track_d.flight_date, "✈️"))
     if not candidates:
         return "💤"
     candidates.sort(reverse=True)
@@ -44,6 +49,19 @@ def build_idle_line(row: CandidateRow, today: date) -> str:
             and (last_close is None or state.closed_at > last_close)
         ):
             last_close = state.closed_at
+    td = row.track_d
+    if (
+        td.dif_date is not None
+        and td.dif_phase in ("injected", "skipped")
+        and (last_close is None or td.dif_date > last_close)
+    ):
+        last_close = td.dif_date
+    if (
+        td.flight_date is not None
+        and td.flight_phase == "not_flown"
+        and (last_close is None or td.flight_date > last_close)
+    ):
+        last_close = td.flight_date
     if last_close is None:
         return _t(ru="💤 Простаивает", uz="💤 Bo'sh turibdi")
     n = max(1, (today - last_close).days)

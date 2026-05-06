@@ -1,6 +1,13 @@
 """TrackStateKind must cover all states the render code needs to handle."""
 
-from potential.models.enums import CardMode, FilterCategory, ReasonCode, TrackStateKind
+from potential.models.enums import (
+    CardMode,
+    EventType,
+    FilterCategory,
+    ReasonCode,
+    TrackKind,
+    TrackStateKind,
+)
 
 
 def test_track_state_kind_has_all_s4_s5_s6_members() -> None:
@@ -81,6 +88,19 @@ def test_card_mode_has_all_five_modes() -> None:
         "in_program",
         "not_joined",
     }
+
+
+def test_track_d_event_types_exist() -> None:
+    assert EventType.DIF_INJECTED.value == "dif_injected"
+    assert EventType.DIF_SKIPPED.value == "dif_skipped"
+    assert EventType.DIF_RESCHEDULED.value == "dif_rescheduled"
+    assert EventType.FLOWN.value == "flown"
+    assert EventType.NOT_FLOWN.value == "not_flown"
+    assert EventType.FLIGHT_RESCHEDULED.value == "flight_rescheduled"
+
+
+def test_track_kind_d_exists() -> None:
+    assert TrackKind.D == "D"
 
 
 def test_filter_category_has_five_s11_categories() -> None:

@@ -37,7 +37,7 @@ from potential.features import auto_discover as discover_potential_features
 pytestmark = [pytest.mark.timeout(30)]
 
 
-EXPECTED_WAITING_STATE_COUNT = 19
+EXPECTED_WAITING_STATE_COUNT = 23
 
 
 def _iter_states_groups(package: ModuleType) -> list[type[StatesGroup]]:

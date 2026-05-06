@@ -16,6 +16,9 @@ from typing import Literal
 
 from potential.models.enums import TrackStateKind
 
+DifPhase = Literal["rescheduled", "injected", "skipped"]
+FlightPhase = Literal["rescheduled", "not_flown"]
+
 AnalysisSubstage = Literal[
     "appointment",
     "doctor_1st_waiting",
@@ -136,3 +139,19 @@ class OtherTrackState:
     # S13: bilingual full-text body for the active/closed-state expandable accordion.
     full_ru: str = ""
     full_uz: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class DifTrackState:
+    dif_phase: DifPhase | None = None
+    dif_date: date | None = None
+    dif_short_ru: str = ""
+    dif_short_uz: str = ""
+    dif_full_ru: str = ""
+    dif_full_uz: str = ""
+    flight_phase: FlightPhase | None = None
+    flight_date: date | None = None
+    flight_short_ru: str = ""
+    flight_short_uz: str = ""
+    flight_full_ru: str = ""
+    flight_full_uz: str = ""

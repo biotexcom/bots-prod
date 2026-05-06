@@ -25,6 +25,9 @@ from potential.features.potential_pipeline.render.track_b_list_line import (
 from potential.features.potential_pipeline.render.track_c_list_line import (
     build_track_c_list_line,
 )
+from potential.features.potential_pipeline.render.track_d_list_line import (
+    build_track_d_list_line,
+)
 from potential.models.enums import PriorityGroup, TrackStateKind
 from potential.models.list_page import CandidateRow
 
@@ -67,6 +70,9 @@ def format_candidate_state_lines(
         line = build_track_c_list_line(row.track_c, today)
         if line:
             lines.append(line)
+    track_d_line = build_track_d_list_line(row.track_d, today)
+    if track_d_line:
+        lines.append(track_d_line)
     if lines:
         return lines
     return [_t(ru="💤 Без задач", uz="💤 Vazifalar yo'q")]

@@ -161,6 +161,7 @@ def test_superseded_ok_by_rejected_not_met() -> None:
         EventType.CONTACT_JOINED_PROGRAM,
         EventType.CONTACT_NOT_JOINED_PROGRAM,
         EventType.CONTACT_REJECTED,
+        EventType.FLOWN,
     ],
 )
 def test_finalization_event_in_chain_blocks_preconditions(
@@ -242,6 +243,7 @@ _FINALIZATION_TYPES: frozenset[EventType] = frozenset(
         EventType.CONTACT_JOINED_PROGRAM,
         EventType.CONTACT_NOT_JOINED_PROGRAM,
         EventType.CONTACT_REJECTED,
+        EventType.FLOWN,
     },
 )
 

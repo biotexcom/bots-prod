@@ -31,6 +31,8 @@ __all__ = [
     "TrackBSubAction",
     "TrackCSub",
     "TrackCSubAction",
+    "TrackDSub",
+    "TrackDSubAction",
 ]
 
 
@@ -88,6 +90,7 @@ class CardAction(StrEnum):
     ANALYSES = "analyses"
     OTHER = "other"
     FINAL = "final"
+    DIF = "dif"
     RETURN_TO_QUEUE = "return_to_queue"
     ARCHIVE = "archive"
     BACK_TO_LIST = "back_to_list"
@@ -264,6 +267,33 @@ class TrackCSub(CallbackData, prefix="trkc"):
     """
 
     action: TrackCSubAction
+    contact_id: int
+
+
+class TrackDSubAction(StrEnum):
+    """Sub-card actions for Track D (Phase S16b)."""
+
+    DIF_OK = "dif_ok"
+    DIF_SKIP = "dif_skip"
+    DIF_RESC = "dif_resc"
+    DIF_BACK = "dif_back"
+    FLY_OK = "fly_ok"
+    FLY_SKIP = "fly_skip"
+    FLY_RESC = "fly_resc"
+    FLY_BACK = "fly_back"
+
+
+class TrackDSub(CallbackData, prefix="trkd"):
+    """Click on a Track D (DIF/Финал) sub-card button.
+
+    Phase S16b: `contact_id` is encoded directly in the callback_data so that
+    sub-card buttons reached after a SAVE flow that called `state.clear()` do
+    not depend on FSM data. Worst-case packed length:
+    `trkd:fly_skip:9223372036854775807` = 4+1+8+1+19 = 33 bytes,
+    well under the 64-byte Telegram limit.
+    """
+
+    action: TrackDSubAction
     contact_id: int
 
 

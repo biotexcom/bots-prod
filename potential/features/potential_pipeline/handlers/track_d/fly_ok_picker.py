@@ -1,0 +1,227 @@
+"""[✅ Улетела] → DatePicker → mark_flown → list navigate (Phase S16c)."""
+
+from __future__ import annotations
+
+from datetime import date
+
+import structlog
+from aiogram import Bot, F, Router
+from aiogram.filters import StateFilter
+from aiogram.fsm.context import FSMContext
+from aiogram.types import CallbackQuery, InlineKeyboardButton
+from aiogram.utils.callback_answer import CallbackAnswer
+from aiogram_calendar import SimpleCalendarCallback
+from dishka import FromDishka
+from dishka.integrations.aiogram import inject
+
+from libs.flows.date_picker import build_calendar
+from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
+from libs.i18n import _lang_var
+from libs.telegram.edit_message import edit_message
+from potential.errors import DifEventAlreadyExists, DifWriteError
+from potential.features.potential_pipeline.callbacks import (
+    TrackDSub,
+    TrackDSubAction,
+)
+from potential.features.potential_pipeline.handlers.track_d.states import FlyOkSG
+from potential.features.potential_pipeline.render.list_view import (
+    fire_and_forget_list_render,
+)
+from potential.features.potential_pipeline.render.sub_final_new import (
+    fire_and_forget_sub_final_new_render,
+)
+from potential.features.potential_pipeline.templates.main_card import (
+    MainCardTemplates,
+)
+from potential.features.potential_pipeline.templates.track_d import SubFinalNewTemplates
+from potential.repositories.redis_potential_session import RedisPotentialSession
+from potential.services.protocols import CardFetcher, FlownMarker, ListPageFetcher
+from potential.services.track_state.filter_migration import parse_filter_or_default
+
+logger = structlog.get_logger(__name__)
+
+
+async def handle_fly_ok_save(
+    *,
+    contact_id: int,
+    telegram_id: int,
+    flight_date: date,
+    entry_msg_id: int,
+    marker: FlownMarker,
+    card_fetcher: CardFetcher,
+    bot: Bot,
+    session: RedisPotentialSession,
+    list_fetcher: ListPageFetcher,
+    callback_answer: CallbackAnswer | None = None,
+) -> None:
+    card = await card_fetcher.fetch_card(
+        contact_id=contact_id,
+        telegram_id=telegram_id,
+    )
+    previous_coke = card.track_a.coke_event_id
+    try:
+        await marker.mark_flown(
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+            flight_date=flight_date,
+            previous_coke_event_id=previous_coke,
+        )
+    except DifEventAlreadyExists:
+        logger.info(
+            "fly_ok_already_flown",
+            telegram_id=telegram_id,
+            contact_id=contact_id,
+        )
+        if callback_answer is not None:
+            callback_answer.text = MainCardTemplates.popup_finale_already_done()
+        return
+    except DifWriteError:
+        logger.exception(
+            "fly_ok_write_error",
+            telegram_id=telegram_id,
+            contact_id=contact_id,
+        )
+        if callback_answer is not None:
+            callback_answer.text = MainCardTemplates.popup_save_failed_retry()
+        return
+    ui = await session.get_ui_state(telegram_id)
+    page = ui["page"] or 1
+    filter_key = ui["filter"]
+    active_filter = parse_filter_or_default(filter_key)
+    page_data = await list_fetcher.fetch_page(
+        telegram_id,
+        filter_=active_filter,
+        page=page,
+    )
+    await session.save_ui_state(
+        telegram_id,
+        page=page_data.page,
+        filter_key=filter_key,
+        opened_contact_id=None,
+    )
+    fire_and_forget_list_render(
+        bot,
+        telegram_id,
+        page_data,
+        msg_id=entry_msg_id,
+    )
+    if callback_answer is not None:
+        callback_answer.text = MainCardTemplates.popup_joined_program_recorded()
+    logger.info(
+        "fly_ok_navigated_to_list",
+        telegram_id=telegram_id,
+        contact_id=contact_id,
+        flight_date=flight_date.isoformat(),
+    )
+
+
+def create_fly_ok_router() -> Router:
+    parent = Router(name="fly_ok_picker")
+
+    @parent.callback_query(TrackDSub.filter(F.action == TrackDSubAction.FLY_OK))
+    @inject
+    async def on_entry(
+        cb: CallbackQuery,
+        callback_data: TrackDSub,
+        state: FSMContext,
+        bot: FromDishka[Bot],
+    ) -> None:
+        assert cb.from_user is not None
+        assert cb.message is not None
+        contact_id = callback_data.contact_id
+        telegram_id = cb.from_user.id
+        entry_msg_id = cb.message.message_id
+        await state.update_data(
+            contact_id=contact_id,
+            entry_msg_id=entry_msg_id,
+        )
+        await state.set_state(FlyOkSG.waiting_date)
+        lang = _lang_var.get()
+        calendar = build_calendar(lang)
+        kb = await calendar.start_calendar()
+        kb.inline_keyboard.append(
+            [
+                InlineKeyboardButton(
+                    text=SubFinalNewTemplates.btn_back(),
+                    callback_data=FlowStepCb(step=FlowStepAction.CANCEL).pack(),
+                ),
+            ],
+        )
+        await edit_message(
+            bot,
+            chat_id=telegram_id,
+            message_id=entry_msg_id,
+            text=SubFinalNewTemplates.body(),
+            reply_markup=kb,
+        )
+
+    @parent.callback_query(
+        StateFilter(FlyOkSG.waiting_date),
+        SimpleCalendarCallback.filter(),
+    )
+    @inject
+    async def on_date_selected(
+        cb: CallbackQuery,
+        callback_data: SimpleCalendarCallback,
+        state: FSMContext,
+        marker: FromDishka[FlownMarker],
+        card_fetcher: FromDishka[CardFetcher],
+        bot: FromDishka[Bot],
+        session: FromDishka[RedisPotentialSession],
+        list_fetcher: FromDishka[ListPageFetcher],
+    ) -> None:
+        lang = _lang_var.get()
+        calendar = build_calendar(lang)
+        selected, chosen = await calendar.process_selection(cb, callback_data)
+        if not selected:
+            return
+        assert cb.from_user is not None
+        data = await state.get_data()
+        contact_id = int(data.get("contact_id", 0))
+        entry_msg_id = int(data.get("entry_msg_id", 0))
+        telegram_id = cb.from_user.id
+        await state.clear()
+        await handle_fly_ok_save(
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+            flight_date=chosen.date(),
+            entry_msg_id=entry_msg_id,
+            marker=marker,
+            card_fetcher=card_fetcher,
+            bot=bot,
+            session=session,
+            list_fetcher=list_fetcher,
+        )
+
+    @parent.callback_query(
+        StateFilter(FlyOkSG.waiting_date),
+        FlowStepCb.filter(F.step == FlowStepAction.CANCEL),
+    )
+    @inject
+    async def on_cancel(
+        cb: CallbackQuery,
+        state: FSMContext,
+        card_fetcher: FromDishka[CardFetcher],
+        bot: FromDishka[Bot],
+    ) -> None:
+        assert cb.from_user is not None
+        data = await state.get_data()
+        telegram_id = cb.from_user.id
+        contact_id = int(data.get("contact_id", 0))
+        entry_msg_id = int(data.get("entry_msg_id", 0))
+        await state.set_state(None)
+        card = await card_fetcher.fetch_card(
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+        )
+        fire_and_forget_sub_final_new_render(
+            bot,
+            telegram_id,
+            card=card,
+            msg_id=entry_msg_id,
+        )
+
+    return parent
+
+
+__all__ = ["FlyOkSG", "create_fly_ok_router", "handle_fly_ok_save"]

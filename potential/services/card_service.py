@@ -16,6 +16,7 @@ from potential.services.track_state import (
     compute_track_a,
     compute_track_b,
     compute_track_c,
+    compute_track_d,
 )
 from potential.services.track_state.finale_preconditions import (
     compute_finale_preconditions,
@@ -67,6 +68,7 @@ class TraineeCardService:
             program_type=contact.program_type,
         )
         track_c = compute_track_c(events, now=now)
+        track_d = compute_track_d(events)
         final = compute_finality(events)
         mode = compute_card_mode(events, (track_a, track_b, track_c), final)
         finale_preconditions = compute_finale_preconditions(events)
@@ -87,6 +89,7 @@ class TraineeCardService:
             track_a=track_a,
             track_b=track_b,
             track_c=track_c,
+            track_d=track_d,
             final=final,
             mode=mode,
             finale_preconditions=finale_preconditions,

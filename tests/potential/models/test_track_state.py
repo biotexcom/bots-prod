@@ -8,7 +8,11 @@ from datetime import date
 import pytest
 
 from potential.models.enums import TrackStateKind
-from potential.models.track_state import AnalysisTrackState, PeriodTrackState
+from potential.models.track_state import (
+    AnalysisTrackState,
+    DifTrackState,
+    PeriodTrackState,
+)
 
 
 def test_default_state_is_empty() -> None:
@@ -107,3 +111,42 @@ def test_analysis_state_carries_appointment_fields() -> None:
     assert state.appointment_event_id == 10
     assert state.is_retake is True
     assert state.extension_count == 2
+
+
+# Phase S16a -- DifTrackState invariants
+
+
+def test_dif_track_state_defaults() -> None:
+    state = DifTrackState()
+    assert state.dif_phase is None
+    assert state.flight_phase is None
+    assert state.dif_date is None
+    assert state.flight_date is None
+    assert state.dif_short_ru == ""
+    assert state.dif_short_uz == ""
+    assert state.dif_full_ru == ""
+    assert state.dif_full_uz == ""
+    assert state.flight_short_ru == ""
+    assert state.flight_short_uz == ""
+    assert state.flight_full_ru == ""
+    assert state.flight_full_uz == ""
+
+
+def test_dif_track_state_frozen() -> None:
+    state = DifTrackState(dif_phase="injected", dif_date=date(2026, 5, 6))
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        state.dif_phase = "skipped"  # type: ignore[misc]
+
+
+def test_dif_track_state_with_both_phases() -> None:
+    state = DifTrackState(
+        dif_phase="injected",
+        dif_date=date(2026, 5, 1),
+        flight_phase="rescheduled",
+        flight_date=date(2026, 5, 15),
+        flight_short_ru="ждём билеты",
+        flight_short_uz="chipta kutamiz",
+    )
+    assert state.dif_phase == "injected"
+    assert state.flight_phase == "rescheduled"
+    assert state.flight_short_ru == "ждём билеты"

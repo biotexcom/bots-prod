@@ -88,13 +88,19 @@ CREATE INDEX idx_candidate_events_reason_code
 -- Поиск по created_by (аналитика на trainee)
 CREATE INDEX idx_candidate_events_created_by
   ON candidate_events (created_by, created_at DESC);
+
+-- Phase S16a: dedup for Track D terminal events (double-tap protection)
+CREATE UNIQUE INDEX idx_unique_dif_injected
+  ON candidate_events (contact_id) WHERE event_type = 'dif_injected';
+CREATE UNIQUE INDEX idx_unique_flown
+  ON candidate_events (contact_id) WHERE event_type = 'flown';
 ```
 
 ---
 
 ## Типы событий (`event_type`)
 
-Все 12 типов событий в системе. Для каждого — какие поля payload обязательны.
+Все 18 типов событий в системе (12 original + 6 Track D from Phase S16a). Для каждого — какие поля payload обязательны.
 
 ### Общее правило для текстовых причин (двуязычность)
 
@@ -314,6 +320,95 @@ Trainee нажала `[✅ Пришла]` — анализы сданы, ждё�
 
 `contact.status` **не меняется** (остаётся HOT/WARM). Состояние определяется по последнему `contact_not_joined_program` событию.
 
+### 13–18. Track D events (Phase S16a)
+
+Six new event types for the DIF injection + Flight state machine:
+
+**13. `dif_injected`** — DIF injection done (сурмама-only path).
+```json
+{"date": "2026-05-06"}
+```
+Side effects: auto `action_cancelled(reason_code=stopped_coke)` if coke is active.
+Partial unique index `idx_unique_dif_injected ON (contact_id) WHERE event_type='dif_injected'`.
+
+**14. `dif_skipped`** — DIF not done (negative, contact stays in pipeline as 💤).
+```json
+{
+  "short_ru": "передумала", "short_uz": "fikrdan qaytdi",
+  "full_ru": "боится побочных эффектов", "full_uz": "yon ta'sirlardan qo'rqadi",
+  "original_lang": "ru", "normalized_by_llm": true
+}
+```
+
+**15. `dif_rescheduled`** — DIF planned/rescheduled date.
+```json
+{
+  "new_date": "2026-05-15",
+  "short_ru": "ждём анализы",       // optional (only with LLM clarification)
+  "short_uz": "tahlillar kutamiz",
+  "full_ru": "врач попросил пересдать",
+  "full_uz": "shifokor qayta topshirishni so'radi"
+}
+```
+
+**16. `flown`** — Girl flew to Kyiv (finalization → `status='in_program'`).
+```json
+{"date": "2026-05-20"}
+```
+Side effects: auto `action_cancelled(reason_code=stopped_coke)` if coke active + `UPDATE contacts SET status='in_program'`.
+Partial unique index `idx_unique_flown ON (contact_id) WHERE event_type='flown'`.
+Finality: `compute_finality` maps `FLOWN → FinalStatus.JOINED`.
+
+**17. `not_flown`** — Flight didn't happen (negative, contact stays in pipeline as 💤).
+```json
+{
+  "short_ru": "отменили", "short_uz": "bekor qilindi",
+  "full_ru": "проблемы с документами", "full_uz": "hujjatlar bilan muammo",
+  "original_lang": "ru", "normalized_by_llm": true
+}
+```
+
+**18. `flight_rescheduled`** — Flight planned/rescheduled date.
+```json
+{
+  "new_date": "2026-05-25",
+  "short_ru": "перенос рейса",       // optional (only with LLM clarification)
+  "short_uz": "reys ko'chirildi",
+  "full_ru": "билеты дорогие",
+  "full_uz": "chiptalar qimmat"
+}
+```
+
+**Fold:** `compute_track_d(events)` returns `DifTrackState` with DIF phase (`rescheduled`/`injected`/`skipped`) and Flight phase (`rescheduled`/`not_flown`). Last-event-wins for each sub-phase.
+
+**Service:** `DifService` — 4 simple writes (`mark_dif_skipped`, `reschedule_dif`, `mark_not_flown`, `reschedule_flight`) + 2 transactional writes (`mark_dif_injected`, `mark_flown` — both with optional auto coke_stopped).
+
+### Track D render layer (Phase S16b)
+
+**Track-line Y-format catalog (main card body):**
+| State | Format |
+|---|---|
+| `dif_rescheduled` (no LLM) | `💉 <b>ДИФ</b> {date}` |
+| `dif_rescheduled` (with LLM) | `💉 <b>ДИФ</b> {date}` + `«short»` + `<blockquote>` |
+| `dif_injected` | `✅ <b>ДИФ</b> {date}` |
+| `dif_skipped` | `❌ <b>ДИФ</b> {date}` + `«short»` + `<blockquote>` |
+| `flight_rescheduled` (no LLM) | `✈️ <b>Улёт</b> {date}` |
+| `flight_rescheduled` (with LLM) | `✈️ <b>Улёт</b> {date}` + `«short»` + `<blockquote>` |
+| `flight_not_flown` | `❌ <b>Улёт</b> {date}` + `«short»` + `<blockquote>` |
+| `flown` | contact disappears (`status='in_program'`) — no track-line |
+
+Both DIF + Flight sub-track lines can appear simultaneously (e.g. DIF injected + Flight rescheduled).
+
+**Sub-card layouts:**
+- **sub_dif** (sur only): `[✅ Уколола]` `[📅 Перенести]` `[❌ Не уколола]` `[◀ Назад]`
+- **sub_final_new** (both paths): `[✅ Улетела]` `[📅 Перенести]` `[❌ Не улетела]` `[◀ Назад]`
+
+**CallbackData:** `TrackDSub` (prefix `trkd`) with 8 actions: `dif_ok`, `dif_skip`, `dif_resc`, `dif_back`, `fly_ok`, `fly_skip`, `fly_resc`, `fly_back`. Max packed length: 33 bytes.
+
+**Keyboard toggle:** `[💉 ДИФ]` (surrogate-only, before `dif_injected`) vs `[🎉 Финал]` (after injection OR surrogate+donor path). ДИФ and Финал NEVER coexist.
+
+**List view:** flight sub-track takes priority over DIF sub-track. Idle line includes Track D closed states (`💉` for dif injected/skipped, `✈️` for not_flown).
+
 ---
 
 ## Таблица `contacts_trash` (существующая)
@@ -359,3 +454,35 @@ Trainee нажала `[✅ Пришла]` — анализы сданы, ждё�
 - **Обработка ошибок LLM** — timeout 10 сек, при ошибке показывать оригинальный текст trainee как "проверь и исправь вручную" (Шаг 2 с `Исправил: <оригинал>` — trainee правит)
 - **Concurrent access** — две trainee одновременно редактируют одну девушку (редко). При коллизии — побеждает последнее сохранение; предыдущий UI обновляется при следующем взаимодействии
 - **Удаление сообщения trainee** (после текстового ввода) — try/except, если не получилось — просто логируем предупреждение и идём дальше (не блокируем флоу)
+
+---
+
+## Track D Handler Layer (Phase S16c)
+
+### Handler sub-package structure
+
+`potential/features/potential_pipeline/handlers/track_d/` — 8 handler files:
+
+| File | Purpose |
+|------|---------|
+| `states.py` | 6 FSM StatesGroups: `DifOkSG`, `DifSkipSG`, `DifRescheduleSG`, `FlyOkSG`, `NotFlownSG`, `FlightRescheduleSG` |
+| `sub_card_buttons.py` | DIF_BACK / FLY_BACK → re-render main card |
+| `dif_ok_picker.py` | [✅ Уколола] → DatePicker → `mark_dif_injected` (auto `coke_stopped`) → main card |
+| `fly_ok_picker.py` | [✅ Улетела] → DatePicker → `mark_flown` → list navigate (contact exits pipeline) |
+| `dif_skip_flow.py` | [❌ Не уколола] → LLM text → `mark_dif_skipped` → main card (contact stays) |
+| `not_flown_flow.py` | [❌ Не улетела] → LLM text → `mark_not_flown` → main card (contact stays) |
+| `dif_reschedule_flow.py` | [📅 Перенести] in sub_dif → 2-button choice → date-only / compound LLM+DatePicker → `reschedule_dif` |
+| `flight_reschedule_flow.py` | [📅 Перенести] in sub_final_new → 2-button choice → date-only / compound LLM+DatePicker → `reschedule_flight` |
+
+### CardAction.DIF dispatch
+
+`card.py` routes `CardAction.DIF` → `sub_dif` render and `CardAction.FINAL` → `sub_final_new` render. Both check `card.finale_preconditions.met` — if coke_day < 17, shows popup `⚠️ Жди до 17-го дня коков`.
+
+### ContentFilter registrations
+
+4 new SGs with `waiting_input` state registered in `_TEXT_INPUT_GROUPS`: `DifSkipSG`, `NotFlownSG`, `DifRescheduleSG`, `FlightRescheduleSG`. Total: 23 registrations.
+
+### Cancel navigation
+
+- DIF flows (dif_ok, dif_skip, dif_reschedule) cancel → re-render `sub_dif`
+- Flight flows (fly_ok, not_flown, flight_reschedule) cancel → re-render `sub_final_new`

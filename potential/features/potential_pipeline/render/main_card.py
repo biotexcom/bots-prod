@@ -23,17 +23,20 @@ from potential.features.potential_pipeline.render.full_text_block import (
 from potential.features.potential_pipeline.render.header import (
     build_main_card_header,
 )
-from potential.features.potential_pipeline.render.track_a_line import (
-    build_track_a_line,
-)
 from potential.features.potential_pipeline.render.program_line import (
     compute_effective_program,
+)
+from potential.features.potential_pipeline.render.track_a_line import (
+    build_track_a_line,
 )
 from potential.features.potential_pipeline.render.track_b_line import (
     build_track_b_line,
 )
 from potential.features.potential_pipeline.render.track_c_line import (
     build_track_c_line,
+)
+from potential.features.potential_pipeline.render.track_d_line import (
+    build_track_d_block,
 )
 from potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
@@ -59,7 +62,11 @@ def build_main_card_text(card: PotentialCardData, *, error_banner: str = "") -> 
     """Phase S14 Rule 14 — universal header + Rule 16 A→B→C→D body."""
     coke_cycle = compute_last_coke_cycle(card.events, today=business_today())
     program_type = compute_effective_program(card.contact, card.events)
-    header = build_main_card_header(card, coke_cycle=coke_cycle, program_type=program_type)
+    header = build_main_card_header(
+        card,
+        coke_cycle=coke_cycle,
+        program_type=program_type,
+    )
     body = _build_card_body(card)
     return f"{header}\n\n{body}{error_banner}"
 
@@ -105,8 +112,7 @@ def _build_card_body(card: PotentialCardData) -> str:
         full_ru=card.track_c.full_ru,
         full_uz=card.track_c.full_uz,
     )
-    # Track D placeholder — S16 (DIF/Финал) wires the real builder here.
-    track_d_block: str | None = None
+    track_d_block = build_track_d_block(card.track_d)
 
     blocks = [track_a_block, track_b_block, track_c_block, track_d_block]
     return "\n".join(b for b in blocks if b)
@@ -183,6 +189,14 @@ def _drill_btn(action: DrillAction, label: str) -> InlineKeyboardButton:
     )
 
 
+def _dif_or_final_label(card: PotentialCardData) -> tuple[str, CardAction]:
+    """S16b — toggle [💉 ДИФ] vs [🎉 Финал] in the keyboard."""
+    program = compute_effective_program(card.contact, card.events)
+    if program == "surrogate" and card.track_d.dif_phase != "injected":
+        return MainCardTemplates.btn_dif(), CardAction.DIF
+    return MainCardTemplates.btn_final(), CardAction.FINAL
+
+
 def build_main_card_keyboard(
     card: PotentialCardData,
     *,
@@ -202,6 +216,7 @@ def build_main_card_keyboard(
     # (Rule 1 — track buttons are blocked there, so a slimmed drill view
     # would be misleading). IN_PROGRAM / NOT_JOINED cards are unreachable.
     track_b_label = _track_b_label(card.track_b.substage)
+    dif_label, dif_action = _dif_or_final_label(card)
     if drill == "drill" and not _is_doctor_rejected(card):
         rows = [
             _row(
@@ -210,7 +225,7 @@ def build_main_card_keyboard(
             ),
             _row(
                 _btn(MainCardTemplates.btn_other(), CardAction.OTHER),
-                _btn(MainCardTemplates.btn_final(), CardAction.FINAL),
+                _btn(dif_label, dif_action),
             ),
             _row(
                 _drill_btn(DrillAction.CLOSE, MainCardTemplates.btn_drill_back()),
@@ -245,8 +260,8 @@ def build_main_card_keyboard(
                 danger=danger,
             ),
             _track_btn(
-                MainCardTemplates.btn_final(),
-                CardAction.FINAL,
+                dif_label,
+                dif_action,
                 danger=danger,
             ),
         ),

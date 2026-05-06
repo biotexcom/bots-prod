@@ -38,6 +38,7 @@ from potential.services.track_state import (
     compute_track_a,
     compute_track_b,
     compute_track_c,
+    compute_track_d,
 )
 from potential.services.track_state.filter_predicates import matches_filter
 from potential.services.track_state.priority import compute_priority_group
@@ -188,6 +189,7 @@ class ListPageService:
         track_a = compute_track_a(events, now=now)
         track_b = compute_track_b(events, now=now)
         track_c = compute_track_c(events, now=now)
+        track_d = compute_track_d(events)
         final = compute_finality(events)
         mode = compute_card_mode(events, (track_a, track_b, track_c), final)
         base = CandidateRow(
@@ -201,6 +203,7 @@ class ListPageService:
             card_mode=mode,
             priority_group=PriorityGroup.NEW,
             sort_key=(0, 0, 0.0, 0),
+            track_d=track_d,
         )
         group = compute_priority_group(base, now)
         with_group = copy.replace(base, priority_group=group)

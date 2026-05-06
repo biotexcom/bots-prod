@@ -554,3 +554,92 @@ class ContactArchiver(Protocol):
         full_ru: str = "",
         full_uz: str = "",
     ) -> int: ...
+
+
+# ---- Phase S16a Track D service Protocols ----
+
+
+@runtime_checkable
+class DifInjector(Protocol):
+    async def mark_dif_injected(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        dif_date: date,
+        previous_coke_event_id: int | None,
+    ) -> int: ...
+
+
+@runtime_checkable
+class DifSkipper(Protocol):
+    async def mark_dif_skipped(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        short_ru: str,
+        short_uz: str,
+        original_lang: str,
+        normalized_by_llm: bool,
+        full_ru: str = "",
+        full_uz: str = "",
+    ) -> int: ...
+
+
+@runtime_checkable
+class DifRescheduler(Protocol):
+    async def reschedule_dif(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        new_date: date,
+        short_ru: str = "",
+        short_uz: str = "",
+        full_ru: str = "",
+        full_uz: str = "",
+    ) -> int: ...
+
+
+@runtime_checkable
+class FlownMarker(Protocol):
+    async def mark_flown(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        flight_date: date,
+        previous_coke_event_id: int | None,
+    ) -> int: ...
+
+
+@runtime_checkable
+class NotFlownMarker(Protocol):
+    async def mark_not_flown(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        short_ru: str,
+        short_uz: str,
+        original_lang: str,
+        normalized_by_llm: bool,
+        full_ru: str = "",
+        full_uz: str = "",
+    ) -> int: ...
+
+
+@runtime_checkable
+class FlightRescheduler(Protocol):
+    async def reschedule_flight(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        new_date: date,
+        short_ru: str = "",
+        short_uz: str = "",
+        full_ru: str = "",
+        full_uz: str = "",
+    ) -> int: ...

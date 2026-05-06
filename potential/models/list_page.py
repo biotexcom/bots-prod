@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 
 from potential.models.enums import CardMode, FilterCategory, PriorityGroup
 from potential.models.track_state import (
     AnalysisTrackState,
+    DifTrackState,
     OtherTrackState,
     PeriodTrackState,
 )
@@ -43,6 +44,7 @@ class CandidateRow:
     card_mode: CardMode
     priority_group: PriorityGroup
     sort_key: tuple[int, int, float, int]
+    track_d: DifTrackState = field(default_factory=DifTrackState)
 
 
 @dataclass(frozen=True, slots=True)

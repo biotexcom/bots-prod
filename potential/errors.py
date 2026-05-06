@@ -6,6 +6,8 @@ __all__ = [
     "ArchiveWriteError",
     "CallbackAlreadyReturned",
     "CallbackQueueWriteError",
+    "DifEventAlreadyExists",
+    "DifWriteError",
     "EventNotFoundError",
     "FinalePreconditionsNotMet",
     "FinaleWriteError",
@@ -63,6 +65,14 @@ class FinalePreconditionsNotMet(UserError):
     Handler maps this to a bilingual toast via `popup_finale_already_done()` /
     `popup_finale_preconditions_not_met()` and re-renders the card.
     """
+
+
+class DifEventAlreadyExists(UserError):
+    """Unique index violation on dif_injected or flown — double-tap protection."""
+
+
+class DifWriteError(FinalizationError):
+    """Failed to write a Track D event (dif_injected/flown + side effects)."""
 
 
 class CallbackAlreadyReturned(UserError):

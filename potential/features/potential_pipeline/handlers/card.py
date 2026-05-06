@@ -59,6 +59,7 @@ _TRACK_ACTIONS: frozenset[CardAction] = frozenset(
         CardAction.ANALYSES,
         CardAction.OTHER,
         CardAction.FINAL,
+        CardAction.DIF,
     }
 )
 
@@ -242,12 +243,42 @@ async def handle_pot_card_action(
             )
             return
 
-        # S6 Phase 6: FINAL dispatcher. Branch on
-        # `card.finale_preconditions.met`:
-        #   - met=False -> bilingual popup, no edit.
-        #   - met=True  -> render the finale sub-card (3 buttons).
-        # We reuse the already-fetched `card` (handlers.md §35 — single
-        # fetch per click) instead of calling card_fetcher again.
+        # S16c: DIF dispatch — render sub_dif sub-card.
+        if action == CardAction.DIF:
+            msg_id = callback.message.message_id if callback.message else None
+            if msg_id is None:
+                logger.warning(
+                    "dif_dispatch_no_message",
+                    telegram_id=telegram_id,
+                    contact_id=contact_id,
+                )
+                return
+            if not card.finale_preconditions.met:
+                callback_answer.text = MainCardTemplates.popup_coke_day_not_reached()
+                logger.info(
+                    "dif_coke_day_not_reached_popup",
+                    telegram_id=telegram_id,
+                    contact_id=contact_id,
+                )
+                return
+            from potential.features.potential_pipeline.render.sub_dif import (
+                fire_and_forget_sub_dif_render,
+            )
+
+            fire_and_forget_sub_dif_render(
+                callback.bot,
+                telegram_id,
+                card=card,
+                msg_id=msg_id,
+            )
+            logger.info(
+                "sub_dif_rendered",
+                telegram_id=telegram_id,
+                contact_id=contact_id,
+            )
+            return
+
+        # S16c: FINAL dispatch — render sub_final_new sub-card.
         if action == CardAction.FINAL:
             msg_id = callback.message.message_id if callback.message else None
             if msg_id is None:
@@ -258,34 +289,25 @@ async def handle_pot_card_action(
                 )
                 return
             if not card.finale_preconditions.met:
-                callback_answer.text = (
-                    MainCardTemplates.popup_finale_preconditions_not_met()
-                )
+                callback_answer.text = MainCardTemplates.popup_coke_day_not_reached()
                 logger.info(
-                    "finale_preconditions_not_met_popup_shown",
+                    "finale_coke_day_not_reached_popup",
                     telegram_id=telegram_id,
                     contact_id=contact_id,
-                    has_coke=(
-                        card.finale_preconditions.previous_coke_event_id is not None
-                    ),
-                    has_analysis_ok=(
-                        card.finale_preconditions.previous_analysis_event_id is not None
-                    ),
                 )
                 return
-            # Lazy import: keeps card.py module-import cheap for non-FINAL clicks.
-            from potential.features.potential_pipeline.render.sub_finale import (
-                fire_and_forget_sub_finale_render,
+            from potential.features.potential_pipeline.render.sub_final_new import (
+                fire_and_forget_sub_final_new_render,
             )
 
-            fire_and_forget_sub_finale_render(
+            fire_and_forget_sub_final_new_render(
                 callback.bot,
                 telegram_id,
-                card,
+                card=card,
                 msg_id=msg_id,
             )
             logger.info(
-                "finale_sub_card_rendered",
+                "sub_final_new_rendered",
                 telegram_id=telegram_id,
                 contact_id=contact_id,
             )

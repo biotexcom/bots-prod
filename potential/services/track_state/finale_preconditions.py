@@ -42,6 +42,7 @@ _FINALIZATION_EVENT_TYPES: Final[frozenset[EventType]] = frozenset(
         EventType.CONTACT_JOINED_PROGRAM,
         EventType.CONTACT_NOT_JOINED_PROGRAM,
         EventType.CONTACT_REJECTED,
+        EventType.FLOWN,
     },
 )
 _NOT_MET: Final[FinalePreconditions] = FinalePreconditions(
