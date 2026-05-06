@@ -103,6 +103,10 @@ async def test_reschedule_other(service: OtherService, writer: AsyncMock) -> Non
     assert kwargs["payload"] == {
         "previous_event_id": 7,
         "new_end_date": "2026-05-15",
+        "short_ru": "",
+        "short_uz": "",
+        "full_ru": "",
+        "full_uz": "",
     }
 
 

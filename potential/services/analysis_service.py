@@ -27,7 +27,7 @@ isoformats provided dates; passing UTC dates will drift day-count math.
 from __future__ import annotations
 
 from datetime import date
-from typing import Any
+from typing import Any, Literal
 
 import structlog
 
@@ -468,7 +468,7 @@ class AnalysisService:
         contact_id: int,
         telegram_id: int,
         previous_event_id: int,
-        verdict: str,
+        verdict: Literal["ok", "rejected"],
         donor_expected_at: date,
         short_ru: str = "",
         short_uz: str = "",

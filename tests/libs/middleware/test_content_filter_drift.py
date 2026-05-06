@@ -37,7 +37,7 @@ from potential.features import auto_discover as discover_potential_features
 pytestmark = [pytest.mark.timeout(30)]
 
 
-EXPECTED_WAITING_STATE_COUNT = 18
+EXPECTED_WAITING_STATE_COUNT = 19
 
 
 def _iter_states_groups(package: ModuleType) -> list[type[StatesGroup]]:
@@ -59,8 +59,8 @@ def _iter_states_groups(package: ModuleType) -> list[type[StatesGroup]]:
     return sorted(seen, key=lambda c: c.__name__)
 
 
-def test_source_grep_count_of_waiting_states_is_14() -> None:
-    """Phase S12 — only `waiting_input` per consumer. S14 adds PeriodRescheduleSG + AnalysesRescheduleSG + AnalysesResultRescheduleSG."""
+def test_source_grep_count_of_waiting_states_matches_expected() -> None:
+    """Source-grep count of waiting_input State declarations."""
     handlers_root = Path(handlers_pkg.__file__).parent
     pattern = re.compile(r"waiting_input\s*=\s*State\(\)")
     count = 0

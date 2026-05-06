@@ -5,6 +5,7 @@ from potential.models.enums import CardMode, FilterCategory, ReasonCode, TrackSt
 
 def test_track_state_kind_has_all_s4_s5_s6_members() -> None:
     """Phase S4: COKE_CLOSED removed. Phase S5: TREATMENT_ACTIVE added.
+    Phase S15a: WAITING_DONOR_VERDICT added.
 
     CLOSED_SUCCESS/NEGATIVE cover both finished and stopped.
     """
@@ -14,6 +15,7 @@ def test_track_state_kind_has_all_s4_s5_s6_members() -> None:
         "coke_active",
         "analysis_active",
         "treatment_active",
+        "waiting_donor_verdict",
         "other_active",
         "closed_success",
         "closed_negative",

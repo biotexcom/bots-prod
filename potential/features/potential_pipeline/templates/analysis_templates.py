@@ -122,7 +122,7 @@ class AnalysisMainLineTemplates:
 
     @staticmethod
     def track_b_closed_treatment_failed(*, day_month: str, short: str) -> str:
-        """Treatment cancelled / failed — `❌` + short on next line (already escaped)."""
+        """Treatment cancelled/failed — short on next line."""
         return _t(
             ru=f"❌ <b>Лечение</b> {day_month}\n«{short}»",
             uz=f"❌ <b>Davolash</b> {day_month}\n«{short}»",
@@ -825,4 +825,34 @@ class ProgramChoiceTemplates:
 
     @staticmethod
     def btn_back() -> str:
+        return _t(ru="◀ Назад", uz="◀ Orqaga")
+
+
+# -----------------------------------------------------------------------------
+# Phase S15c2 — donor verdict handler templates
+# -----------------------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class DonorVerdictOkTemplates:
+    """[✅ Подходит] → DatePicker flow strings."""
+
+    @staticmethod
+    def picker_title() -> str:
+        return _t(
+            ru="Выбери дату ответа 2-го врача:",
+            uz="2-shifokor javob beradigan sanani tanlang:",
+        )
+
+    @staticmethod
+    def btn_cancel() -> str:
+        return _t(ru="◀ Назад", uz="◀ Orqaga")
+
+
+@dataclass(frozen=True, slots=True)
+class DonorVerdictRejectedTemplates:
+    """[❌ Не подходит] → LLM text-input flow strings."""
+
+    @staticmethod
+    def btn_cancel() -> str:
         return _t(ru="◀ Назад", uz="◀ Orqaga")

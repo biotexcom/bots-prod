@@ -105,9 +105,13 @@ The downgrade fold lives in `render/program_line.py::compute_effective_program`.
 [◀ Назад]
 ```
 
-In S15c1 the verdict buttons render but their handlers are absent; clicks
-are silently swallowed by aiogram. S15c2 wires `[✅ Подходит]` to a
-DatePicker compound flow and `[❌ Не подходит]` to an LLM compound flow.
+**S15c2 — Donor verdict button handlers:**
+- `[✅ Подходит]` → DatePicker (`DonorVerdictOkSG.waiting_date`). Trainee picks date the 2nd doctor should respond by. SAVE: `record_donor_verdict(verdict='ok', donor_expected_at)`. Card re-renders as main card (Track B → CLOSED_SUCCESS).
+- `[❌ Не подходит]` → LLM text-input (`DonorVerdictRejectedSG.waiting_input`). Trainee types rejection reason, LLM normalizes. SAVE: `record_donor_verdict(verdict='rejected', short/full_*)`. Card re-renders as main card (effective downgrade, program line → `🎯 Сурмама`).
+- `[◀ Назад]` → re-renders main card (same `_re_render_main` pattern as other Track B back buttons).
+- CANCEL from either flow re-renders `sub_donor_verdict`.
+- LLM failure re-renders `sub_donor_verdict` with category-scoped error banner.
+- Dispatcher: `[🧪 Анализы]` routes to `render_sub_donor_verdict` when `track_b.kind == WAITING_DONOR_VERDICT`.
 
 ---
 

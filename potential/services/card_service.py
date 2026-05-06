@@ -58,9 +58,14 @@ class TraineeCardService:
             )
 
         now = business_today()
+        contact = contact_task.result()
         events = events_task.result()
         track_a = compute_track_a(events, now=now)
-        track_b = compute_track_b(events, now=now)
+        track_b = compute_track_b(
+            events,
+            now=now,
+            program_type=contact.program_type,
+        )
         track_c = compute_track_c(events, now=now)
         final = compute_finality(events)
         mode = compute_card_mode(events, (track_a, track_b, track_c), final)
@@ -76,7 +81,7 @@ class TraineeCardService:
         )
 
         return PotentialCardData(
-            contact=contact_task.result(),
+            contact=contact,
             phones=phones_task.result(),
             events=events,
             track_a=track_a,

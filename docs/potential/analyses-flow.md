@@ -1103,4 +1103,24 @@ S15a — только data layer:
 - `AnalysisService.record_donor_verdict` + Protocol `DonorVerdictRecorder`
 - 14 fold-тестов + 2 service-теста + 5 drift-lock-тестов
 
-UI и обработчики для program-choice + donor verdict — это S15b/S15c1/S15c2/S15c3.
+UI и обработчики для program-choice + donor verdict — это S15b/S15c1/S15c2.
+
+### Phase S15c2 — Donor verdict handlers
+
+**[✅ Подходит] — DatePicker:**
+`TrackBSub(action=DONOR_OK)` → fetch card → get `analysis_result_event_id` →
+open SimpleCalendar (`DonorVerdictOkSG.waiting_date`) → day select → clear FSM →
+`record_donor_verdict(verdict='ok', donor_expected_at=picked_date)` →
+re-render main card.
+
+**[❌ Не подходит] — LLM text-input:**
+`TrackBSub(action=DONOR_REJECTED)` → TextInputLLMConfig entry →
+`DonorVerdictRejectedSG.waiting_input` → trainee types → normalize →
+clear FSM → `record_donor_verdict(verdict='rejected', short/full_*)` →
+re-render main card.
+
+Content filter: `DonorVerdictRejectedSG.waiting_input` registered with
+`ContentRule({"text"}, send_text)` — blocks non-text messages during input.
+
+Dispatcher: `handle_analyses_entry` routes to `render_sub_donor_verdict` when
+`track_b.kind == WAITING_DONOR_VERDICT`.

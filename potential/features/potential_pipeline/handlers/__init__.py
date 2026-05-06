@@ -4,7 +4,7 @@ The global ContentFilterMiddleware (constructed in main.py::create_dp) is
 passed to register_all and gets one ContentRule({"text"}, send_text)
 registration per <text-input SG, waiting_input> pair. After the S12 one-step
 save FSM collapse there's just `waiting_input` per consumer (no
-`waiting_manual` / `waiting_manual_confirm`). Total: 17 SGs * 1 state = 17
+`waiting_manual` / `waiting_manual_confirm`). Total: 19 SGs * 1 state = 19
 registrations. PM-S9-1 (drift) is mitigated by
 tests/libs/middleware/test_content_filter_drift.py.
 """
@@ -84,6 +84,13 @@ from potential.features.potential_pipeline.handlers.track_b.analyses_result_resc
 from potential.features.potential_pipeline.handlers.track_b.analyses_submit import (
     create_analyses_submit_router,
 )
+from potential.features.potential_pipeline.handlers.track_b.donor_verdict_ok import (
+    create_donor_verdict_ok_router,
+)
+from potential.features.potential_pipeline.handlers.track_b.donor_verdict_rejected_flow import (  # noqa: E501
+    DonorVerdictRejectedSG,
+    create_donor_verdict_rejected_flow_router,
+)
 from potential.features.potential_pipeline.handlers.track_b.program_choice import (
     create_program_choice_router,
 )
@@ -144,8 +151,8 @@ if TYPE_CHECKING:
     from libs.middleware import ContentFilterMiddleware
 
 
-# 17 text-input StatesGroups -- each contributes 1 registration
-# (waiting_input only after S12 one-step collapse). Total: 17.
+# 19 text-input StatesGroups -- each contributes 1 registration
+# (waiting_input only after S12 one-step collapse). Total: 19.
 _TEXT_INPUT_GROUPS: tuple[type[StatesGroup], ...] = (
     PeriodCancelSG,
     PeriodRescheduleSG,
@@ -159,6 +166,7 @@ _TEXT_INPUT_GROUPS: tuple[type[StatesGroup], ...] = (
     TreatmentProlongSG,
     TreatmentRescheduleSG,
     TreatmentCancelSG,
+    DonorVerdictRejectedSG,
     FinaleNotJoinedSG,
     ArchiveFlowSG,
     CallbackFlowSG,
@@ -198,7 +206,7 @@ def register_all(
 ) -> None:
     """Include all sub-routers on the parent `potential_pipeline` router.
 
-    When content_mw is provided, register all 12 <waiting_input,
+    When content_mw is provided, register all 19 <waiting_input,
     ContentRule({"text"}, send_text)> pairs. Sub-routers themselves carry no
     middleware -- the global instance handles content filtering for every
     Message event regardless of which router would have matched it.
@@ -223,6 +231,8 @@ def register_all(
     parent.include_router(create_sub_card_buttons_track_b_router())
     parent.include_router(create_analyses_submit_router())
     parent.include_router(create_verdict_ok_router())
+    parent.include_router(create_donor_verdict_ok_router())
+    parent.include_router(create_donor_verdict_rejected_flow_router())
     parent.include_router(create_program_choice_router())  # S15b
     parent.include_router(create_analyses_picker_router())
     parent.include_router(create_analyses_reschedule_router())

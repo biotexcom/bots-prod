@@ -7,8 +7,8 @@ from potential.features.potential_pipeline.handlers.track_b.sub_card_buttons imp
 )
 
 
-def test_router_has_three_back_handlers() -> None:
+def test_router_has_five_handlers() -> None:
     router = create_sub_card_buttons_track_b_router()
     handlers = router.callback_query.handlers
-    # WAITING_BACK + RESULT_BACK + TREATMENT_BACK = 3.
-    assert len(handlers) == 3
+    # WAITING_BACK + RESULT_BACK + TREATMENT_BACK + DONOR_BACK + DONOR_OK = 5.
+    assert len(handlers) == 5

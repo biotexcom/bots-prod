@@ -12,9 +12,9 @@ Business needs a 2-tier doctor's verdict for girls who opt into «суррога
 
 The trainee chooses the program at the time she sends the girl to analyses — and only if the girl is ≤ 31 years old (donor program isn't open to older candidates). Five anketa fields (age / height / weight / children count / cesarean count) must be filled before the trainee can even start the analyses flow.
 
-## 0.5 Sub-phase split (S15a / S15b / S15c)
+## 0.5 Sub-phase split (S15a / S15b / S15c1 / S15c2 / S15c3)
 
-**Decided 2026-05-05.** Phase S15 is split into three strictly sequential sub-phases to fit the 300K-token-per-phase context budget mandated by `CLAUDE.md` §"Phase rules" / `.claude/rules/development-plan.md` §"Phase context budget" (rules ≈ 50K, leaving ≈ 250K usable per sub-phase for design + plan + skill reads + code + tests).
+**Decided 2026-05-05.** Phase S15 is split into five strictly sequential sub-phases to fit the per-phase context budget mandated by `CLAUDE.md` §"Phase rules" / `.claude/rules/development-plan.md` §"Phase context budget": **200K total session cap = ≈ 50K rules+CLAUDE.md baseline + ≈ 150K phase-work budget** (skill reads + design + plan + code reads + tests). Sub-scope A → S15a, sub-scope B → S15b, sub-scope C is too dense for one phase under the 150K work budget and is itself split into render (S15c1), handlers (S15c2), and E2E + spec sync (S15c3). Per-phase estimates below report `work` (must be ≤ 150K) and `total` (must be ≤ 200K).
 
 ### S15a — Schema + storage + state-machine fold (≈ §2 of this design)
 Implements the data-layer foundation. No UI changes; existing analyses flow continues to work unchanged for `program_type IS NULL` contacts.
@@ -26,12 +26,12 @@ Implements the data-layer foundation. No UI changes; existing analyses flow cont
 - Drift-locks: **DL-S15-1** (donor event has `previous_event_id` → analysis_result(verdict='ok')), **DL-S15-2** (`program_type` set once, never updated) — `§5`.
 - Tests: `tests/potential/services/track_state/test_analysis_donor.py` (≥ 12 hypothesis cases), repo invariants for DL-S15-1/2, service tests.
 
-**Estimated context:** rules 50K + design 6K + plan 15K + skills (postgres-patterns, python-design-patterns, python-performance, python-layered-architecture, python-idioms, structured-logging, python-testing-strategies) ≈ 25K + code reads ≈ 30K + new tests ≈ 10K = **≈ 140K**.
+**Estimated context:** rules 50K + design 6K + plan 15K + skills (postgres-patterns, python-design-patterns, python-performance, python-layered-architecture, python-idioms, structured-logging, python-testing-strategies) ≈ 25K + code reads ≈ 30K + new tests ≈ 10K = **≈ 140K total** (≈ 90K work). ✅
 
 **Done condition:** all S15a tests pass. Existing analyses E2E scenarios remain green (no regression for surrogate-only contacts).
 
 ### S15b — Pre-analyses validation + program choice screen (≈ §1 of this design)
-Implements the front-door: validation + 2-button program-choice screen. After S15b lands, donor program can be CHOSEN but the verdict UX still falls through to existing analyses flow (which doesn't yet render the donor sub-card — that comes in S15c).
+Implements the front-door: validation + 2-button program-choice screen. After S15b lands, donor program can be CHOSEN but the verdict UX still falls through to existing analyses flow (which doesn't yet render the donor sub-card — that comes in S15c1+).
 
 - `track_b/dispatcher.py::handle_analyses_entry` — 5-fields validation (`§1.1`), age check (`§1.3`), routing to picker OR program_choice screen.
 - NEW `track_b/program_choice.py` — FSM state + 2-button screen (`§1.4`).
@@ -40,34 +40,59 @@ Implements the front-door: validation + 2-button program-choice screen. After S1
 - `program_type` write — set-once enforcement (DL-S15-2 already enforced at service in S15a; S15b just calls `set_program_type` from the program-choice handler).
 - Tests: `tests/potential/features/.../test_program_choice.py` — validation matrix, age branching, choice persistence.
 
-**Estimated context:** rules 50K + design 6K + plan 15K + skills (handlers, telegram-features, python-testing-strategies, python-idioms, structured-logging) ≈ 20K + code reads ≈ 25K + new tests ≈ 8K = **≈ 125K**.
+**Estimated context:** rules 50K + design 6K + plan 15K + skills (handlers, telegram-features, python-testing-strategies, python-idioms, structured-logging) ≈ 20K + code reads ≈ 25K + new tests ≈ 8K = **≈ 125K total** (≈ 75K work). ✅
 
-**Done condition:** validation + program-choice E2E green. `surrogate_donor` contacts reach the `analysis_result(verdict='ok')` event but the card still shows the OLD `closed_analyses_ok` state (S15c upgrades it).
+**Done condition:** validation + program-choice tests green. `surrogate_donor` contacts reach the `analysis_result(verdict='ok')` event but the card still shows the OLD `closed_analyses_ok` state (S15c1 upgrades it).
 
-### S15c — Card UX + donor verdict flow (≈ §3 + §4.5 of this design)
-Implements all rendering changes and the donor verdict flow itself, including the DatePicker stage from §4.5 Y-FORMAT FINAL and the LLM rejection flow.
+### S15c1 — Render layer + templates (≈ §3.1, §3.2, §3.4, §3.5 of this design)
+Pure presentation. After S15c1 lands, `surrogate_donor` contacts post-`analysis_result(verdict='ok')` show the new program line + WAITING_DONOR_VERDICT track-line on the main card; sub-card opens but verdict buttons are dead (S15c2 wires them).
 
-- Render: NEW `program_line.py` (effective-program helper), NEW `sub_donor_verdict.py`, modified `track_b_line.py` + `main_card.py` (program line under header, WAITING_DONOR_VERDICT 3-line, donor-rejection 2-state — `§3.1`, `§3.2`, `§3.5`, `§4.6`).
-- Templates: `waiting_donor_verdict_line`, `donor_rejected_line`, program-line strings, donor sub-card buttons; `closed_analyses_ok` modified per `§3.4`.
-- NEW `donor_verdict_ok.py` — compound 2-stage flow per §4.5(1): button click → DatePicker (`«Выбери дату»`) → SAVE writes `analysis_donor_result(verdict='ok', donor_expected_at)`.
-- NEW `donor_verdict_rejected_flow.py` — LLM text-input flow parallel to existing `verdict_rejected_flow.py`; SAVE writes `analysis_donor_result(verdict='rejected', short/full_*)`.
-- Callbacks: `TrackBSub.DONOR_OK` / `DONOR_REJECTED`.
-- Drift-locks: **DL-S15-3** (donor verdict buttons render only when `state.kind == WAITING_DONOR_VERDICT`), **DL-S15-4** (validation popup content) — `§5`.
-- Tests: handler tests (`test_donor_verdict.py`), render tests (`test_program_line.py`, extended `test_track_b_line.py`), 2 E2E scenarios (`test_surrogate_donor_full_cycle.py` — full + downgrade; `test_surrogate_donor_treatment_then_donor.py` — treatment retry then donor).
-- Spec sync (final task): `docs/potential/main-card.md` + `docs/potential/llm-normalization.md` + `docs/potential/potential-list-ui.md` (no `architecture.md` — file deleted 2026-05-05).
+- NEW `render/program_line.py` — pure helper `format_program_line(contact, events) -> str` computing effective program per §2.4.
+- NEW `render/sub_donor_verdict.py` — sub-card render (3-line header + 2 verdict buttons + back).
+- Modified `render/track_b_line.py` — WAITING_DONOR_VERDICT 3-line branch + donor-rejection 2-state branch (`§3.2`, `§3.5`, `§4.5(2)` Y-format).
+- Modified `render/main_card.py` — program-line emit under header + `closed_analyses_ok` modified per `§3.4` (drop relative date on final state).
+- Templates: `waiting_donor_verdict_line`, `donor_rejected_line`, program-line strings, donor sub-card button labels; modified `closed_analyses_ok`.
+- Drift-lock: **DL-S15-3** (donor verdict buttons render only when `state.kind == WAITING_DONOR_VERDICT`).
+- Tests: `tests/potential/features/.../render/test_program_line.py`, extended `test_track_b_line.py`.
 
-**Estimated context:** rules 50K + design 6K + S14 §7.6 reference 5K + plan 25K + skills (handlers, telegram-features, python-design-patterns, python-testing-strategies, python-idioms, structured-logging, error-handling-patterns) ≈ 30K + code reads ≈ 70K (compound flow + render + 2 E2E) + new tests ≈ 20K = **≈ 205K**.
+**Estimated context:** rules 50K + design 6K + S14 §7.6 ref 5K + plan 12K + skills (templates [via project rules], telegram-features for HTML/parse_mode, python-idioms, python-testing-strategies, structured-logging) ≈ 18K + code reads ≈ 25K (existing render files + S14 reference renders + templates) + new code+tests ≈ 12K = **≈ 128K total** (≈ 78K work). ✅
 
-**Done condition:** all S15 drift-locks green, both E2E scenarios green, both spec files updated.
+**Done condition:** render unit tests + DL-S15-3 green. Visual inspection of WAITING_DONOR_VERDICT card matches §4.6 layout.
 
-**If S15c approaches 250K during the Plan step:** split further into S15c1 (render + templates only — pure presentation) and S15c2 (handlers + DatePicker + LLM flow + E2E). Decide at Plan-step time, not now.
+### S15c2 — Donor verdict handlers (≈ §3.3 + §4.5(1) of this design)
+Wires the two verdict buttons rendered by S15c1 to actual flows.
+
+- NEW `handlers/track_b/donor_verdict_ok.py` — compound 2-stage flow per `§4.5(1)`: `[✅ Подходит]` → DatePicker (`«Выбери дату»`) → SAVE writes `analysis_donor_result(verdict='ok', donor_expected_at)`. Reuses the compound DatePicker pattern from `treatment_cancel_flow.py` / `coke_extend_flow.py`.
+- NEW `handlers/track_b/donor_verdict_rejected_flow.py` — LLM text-input flow parallel to existing `verdict_rejected_flow.py`; SAVE writes `analysis_donor_result(verdict='rejected', short/full_*)`.
+- Modified `handlers/track_b/dispatcher.py` — route to `sub_donor_verdict` render when `state.kind == WAITING_DONOR_VERDICT`; route verdict callbacks to the new flows.
+- Callbacks: `TrackBSub.DONOR_OK` / `DONOR_REJECTED` (or new `DonorVerdict` callback if cleaner).
+- Content filter: register `<state, ContentRule>` for the LLM rejection flow's `waiting_input` state.
+- Drift-lock: **DL-S15-4** (validation popup content — refine for donor flow).
+- Tests: `tests/potential/features/.../handlers/track_b/test_donor_verdict.py` — handler-level tests for both ok (DatePicker SAVE) and rejected (LLM SAVE) branches; CANCEL preserves FSM data per `handlers.md §33`.
+
+**Estimated context:** rules 50K + design 6K + S14 §7.6 ref 5K + plan 15K + skills (handlers, telegram-features, error-handling-patterns, async-python-patterns, python-testing-strategies, python-idioms, structured-logging) ≈ 25K + code reads ≈ 35K (`verdict_rejected_flow.py` LLM ref + `treatment_cancel_flow.py` compound DP ref + dispatcher + DI + content_filter setup) + new code+tests ≈ 12K = **≈ 148K total** (≈ 98K work). ✅ tight
+
+**Done condition:** handler tests green; manual end-to-end click-through works (donor ok writes event with `donor_expected_at`; donor rejected writes event with normalized text).
+
+### S15c3 — E2E scenarios + business spec sync (final task)
+Locks the full flow with two E2E scenarios and updates business specs to match implementation. Last task per `development-plan.md` §"Spec sync".
+
+- NEW `tests/potential/scenarios/test_surrogate_donor_full_cycle.py` — full happy path: validation → choice → 1st ✅ → DatePicker → 2nd ✅ → CLOSED_SUCCESS.
+- NEW `tests/potential/scenarios/test_surrogate_donor_treatment_then_donor.py` — treatment loop: 1st treatment → retake → 1st ✅ → 2nd ❌ → CLOSED_SUCCESS (effective downgrade per §2.4).
+- Spec sync: `docs/potential/main-card.md` (program line + WAITING_DONOR_VERDICT case + 13th blockquote case), `docs/potential/llm-normalization.md` (donor rejection LLM payload), `docs/potential/potential-list-ui.md` (filter classification of WAITING_DONOR_VERDICT per PM-S15-2).
+
+**Estimated context:** rules 50K + design 6K + plan 8K + skills (mock-telegram-server, python-testing-strategies, test-quality, structured-logging) ≈ 12K + code reads ≈ 15K (1-2 reference E2E scenarios for pattern) + new E2E + spec edits ≈ 25K = **≈ 116K total** (≈ 66K work). ✅
+
+**Done condition:** both E2E scenarios pass; all 3 spec docs reflect implementation; backlog row deleted (per `development-plan.md` §"Phase completion").
 
 ### Sequencing
-**S15a → S15b → S15c** strictly sequential. No parallelism:
+**S15a → S15b → S15c1 → S15c2 → S15c3** strictly sequential. No parallelism:
 - S15b's program-choice handler writes `program_type`, which requires the column from S15a's migration.
-- S15c renders WAITING_DONOR_VERDICT, which requires the fold branch from S15a and the program-choice from S15b to reach the state in the first place.
+- S15c1 renders WAITING_DONOR_VERDICT, which requires the fold branch from S15a; the `surrogate_donor` choice path from S15b is what actually drives contacts into that state during testing.
+- S15c2 wires the verdict buttons that S15c1 rendered.
+- S15c3 validates end-to-end with two real scenarios and updates business specs.
 
-S16 / S17 / S18 sequence unchanged — they pick up after S15c lands.
+S16 / S17 / S18 sequence unchanged — they pick up after S15c3 lands.
 
 ## 1. Sub-scope A — Pre-analyses validation + program choice screen
 

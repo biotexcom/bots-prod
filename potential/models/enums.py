@@ -23,6 +23,7 @@ class EventType(StrEnum):
     CONTACT_JOINED_PROGRAM = "contact_joined_program"
     CONTACT_NOT_JOINED_PROGRAM = "contact_not_joined_program"
     COKE_EXTENDED = "coke_extended"
+    ANALYSIS_DONOR_RESULT = "analysis_donor_result"
 
 
 class TrackKind(StrEnum):
@@ -38,9 +39,15 @@ class TrackStateKind(StrEnum):
     # COKE_CLOSED dropped (S4): finished -> CLOSED_SUCCESS, stopped -> CLOSED_NEGATIVE.
     ANALYSIS_ACTIVE = "analysis_active"
     TREATMENT_ACTIVE = "treatment_active"  # S5: doctor verdict -> active treatment
+    WAITING_DONOR_VERDICT = "waiting_donor_verdict"
     OTHER_ACTIVE = "other_active"
     CLOSED_SUCCESS = "closed_success"
     CLOSED_NEGATIVE = "closed_negative"
+
+
+class ProgramType(StrEnum):
+    SURROGATE = "surrogate"
+    SURROGATE_DONOR = "surrogate_donor"
 
 
 @unique

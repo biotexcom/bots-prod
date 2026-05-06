@@ -106,6 +106,14 @@ class AnalysisTrackState:
     full_ru: str = ""
     full_uz: str = ""
 
+    # S15a: donor-verdict fields (sur+donor program only).
+    analysis_result_event_id: int | None = None
+    donor_verdict_at: date | None = None
+    donor_short_ru: str = ""
+    donor_short_uz: str = ""
+    donor_full_ru: str = ""
+    donor_full_uz: str = ""
+
 
 @dataclass(frozen=True, slots=True)
 class OtherTrackState:

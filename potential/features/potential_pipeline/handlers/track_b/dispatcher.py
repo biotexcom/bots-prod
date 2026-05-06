@@ -26,6 +26,9 @@ from potential.features.potential_pipeline.render.sub_analyses_result import (
 from potential.features.potential_pipeline.render.sub_analyses_waiting import (
     render_sub_analyses_waiting as _render_sub_analyses_waiting_default,
 )
+from potential.features.potential_pipeline.render.sub_donor_verdict import (
+    render_sub_donor_verdict as _render_sub_donor_verdict_default,
+)
 from potential.features.potential_pipeline.render.sub_treatment import (
     render_sub_treatment as _render_sub_treatment_default,
 )
@@ -45,15 +48,21 @@ EnterProgramChoice = Callable[[CallbackQuery, FSMContext, int], Awaitable[None]]
 
 
 _REQUIRED_FIELDS: tuple[str, ...] = (
-    "age", "height", "weight", "children_count", "cesarean_count",
+    "age",
+    "height",
+    "weight",
+    "children_count",
+    "cesarean_count",
 )
 _DONOR_AGE_MAX_INCLUSIVE: int = 31
 # Track-B states for which validation + program-choice gating applies.
-_PRE_PICKER_KINDS: frozenset[TrackStateKind] = frozenset({
-    TrackStateKind.EMPTY,
-    TrackStateKind.CLOSED_SUCCESS,
-    TrackStateKind.CLOSED_NEGATIVE,
-})
+_PRE_PICKER_KINDS: frozenset[TrackStateKind] = frozenset(
+    {
+        TrackStateKind.EMPTY,
+        TrackStateKind.CLOSED_SUCCESS,
+        TrackStateKind.CLOSED_NEGATIVE,
+    }
+)
 
 
 async def handle_analyses_entry(
@@ -78,6 +87,10 @@ async def handle_analyses_entry(
         ...,
         Awaitable[None],
     ] = _render_sub_treatment_default,
+    render_sub_donor_verdict: Callable[
+        ...,
+        Awaitable[None],
+    ] = _render_sub_donor_verdict_default,
 ) -> None:
     """Pure business-free dispatch: fetch card, branch on track_b.kind.
 
@@ -112,9 +125,7 @@ async def handle_analyses_entry(
     # branches keep their existing state-specific render path.
     if track_b.kind in _PRE_PICKER_KINDS:
         contact = card.contact
-        missing = [
-            f for f in _REQUIRED_FIELDS if getattr(contact, f, None) is None
-        ]
+        missing = [f for f in _REQUIRED_FIELDS if getattr(contact, f, None) is None]
         if missing:
             logger.info(
                 "track_b_validation_popup",
@@ -126,10 +137,7 @@ async def handle_analyses_entry(
             return
 
         if contact.program_type is None:
-            if (
-                contact.age is not None
-                and contact.age <= _DONOR_AGE_MAX_INCLUSIVE
-            ):
+            if contact.age is not None and contact.age <= _DONOR_AGE_MAX_INCLUSIVE:
                 logger.info(
                     "track_b_dispatch_program_choice",
                     telegram_id=telegram_id,
@@ -199,12 +207,17 @@ async def handle_analyses_entry(
         return
 
     if track_b.kind == TrackStateKind.WAITING_DONOR_VERDICT:
-        # S15c1+ wires this branch — for now it falls through to the
-        # unknown-kind warning so we don't silently no-op.
-        logger.warning(
-            "track_b_dispatch_waiting_donor_not_implemented",
+        logger.info(
+            "track_b_dispatch_sub_donor_verdict",
             telegram_id=telegram_id,
             contact_id=contact_id,
+        )
+        await render_sub_donor_verdict(
+            callback.bot,
+            telegram_id,
+            card=card,
+            state=track_b,
+            msg_id=msg_id,
         )
         return
 

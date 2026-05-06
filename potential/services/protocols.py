@@ -362,7 +362,7 @@ class DonorVerdictRecorder(Protocol):
         contact_id: int,
         telegram_id: int,
         previous_event_id: int,
-        verdict: str,
+        verdict: Literal["ok", "rejected"],
         donor_expected_at: date,
         short_ru: str = "",
         short_uz: str = "",

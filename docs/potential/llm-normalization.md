@@ -333,3 +333,17 @@ LLM возвращает **обе языковые версии** (RU + UZ) — 
 - ✅ LLM error banners (🔴/🚫/⚠️) on source surface
 - ✅ All 12 consumers migrated to one-step save + canonical `short_*/full_*` payload keys
 
+**Phase S15c2 — Donor rejection LLM payload (2026-05-06):**
+The `[❌ Не подходит]` flow on the `sub_donor_verdict` card (`DonorVerdictRejectedSG`) uses the same LLM normalization pipeline as the first-doctor verdict rejection. Trainee types the 2nd doctor's rejection reason; LLM normalizes to bilingual short/full. Event type: `analysis_donor_result`. Payload:
+```json
+{
+  "verdict": "rejected",
+  "donor_expected_at": "YYYY-MM-DD",
+  "short_ru": "...", "short_uz": "...",
+  "full_ru": "...", "full_uz": "...",
+  "original_lang": "ru", "normalized_by_llm": true,
+  "previous_event_id": 42
+}
+```
+The `previous_event_id` references the `analysis_result(verdict='ok')` event from the 1st doctor's approval. The `[✅ Подходит]` flow writes no LLM text — only `verdict='ok'` + `donor_expected_at`.
+

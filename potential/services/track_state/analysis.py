@@ -81,6 +81,8 @@ def _is_track_b(event: CandidateEvent) -> bool:
         return p.get("kind") in _TRACK_B_SCHEDULED_KINDS
     if et == EventType.ACTION_CANCELLED:
         return p.get("reason_code") in _TRACK_B_CANCEL_REASONS
+    if et == EventType.ANALYSIS_DONOR_RESULT:
+        return True
     if et in (EventType.ANALYSIS_SUBMITTED, EventType.ANALYSIS_RESULT):
         return True
     # ACTION_EXTENDED -- chain-filtered inside the fold.
@@ -91,6 +93,7 @@ def compute_track_b(
     events: Iterable[CandidateEvent],
     *,
     now: date,
+    program_type: str | None = None,
 ) -> AnalysisTrackState:
     track_events = [e for e in events if _is_track_b(e)]
     if not track_events:
@@ -117,6 +120,10 @@ def compute_track_b(
     treatment_short_uz = ""
     treatment_extension_count = 0
 
+    analysis_result_ok_event_id: int | None = None
+    analysis_result_ok_date: date | None = None
+    analysis_submitted_at: date | None = None
+
     for ev in track_events:
         et = ev.event_type
         p = ev.payload
@@ -138,6 +145,9 @@ def compute_track_b(
                 treatment_description_ru = ""
                 treatment_description_uz = ""
                 treatment_extension_count = 0
+                analysis_result_ok_event_id = None
+                analysis_result_ok_date = None
+                analysis_submitted_at = None
                 state = AnalysisTrackState(
                     kind=TrackStateKind.ANALYSIS_ACTIVE,
                     substage="appointment",
@@ -205,8 +215,6 @@ def compute_track_b(
                 added_uz = str(p.get("short_uz", ""))
                 added_full_ru = str(p.get("full_ru", ""))
                 added_full_uz = str(p.get("full_uz", ""))
-                added_short_ru = added_ru
-                added_short_uz = added_uz
                 if added_ru:
                     treatment_description_ru = (
                         f"{treatment_description_ru}\n+ {added_ru}"
@@ -228,10 +236,10 @@ def compute_track_b(
                         else added_full_uz
                     )
                 # `short_*` is the LATEST extension's summary — replace, do not concat.
-                if added_short_ru:
-                    treatment_short_ru = added_short_ru
-                if added_short_uz:
-                    treatment_short_uz = added_short_uz
+                if added_ru:
+                    treatment_short_ru = added_ru
+                if added_uz:
+                    treatment_short_uz = added_uz
                 state = AnalysisTrackState(
                     kind=TrackStateKind.TREATMENT_ACTIVE,
                     substage=None,
@@ -255,9 +263,7 @@ def compute_track_b(
                 submitted_at = _parse_iso_date(str(p["submitted_at"]))
                 raw_result_date = p.get("result_date")
                 result_date = (
-                    _parse_iso_date(str(raw_result_date))
-                    if raw_result_date
-                    else None
+                    _parse_iso_date(str(raw_result_date)) if raw_result_date else None
                 )
                 state = AnalysisTrackState(
                     kind=TrackStateKind.ANALYSIS_ACTIVE,
@@ -283,13 +289,26 @@ def compute_track_b(
             doctor_full_ru = str(p.get("full_ru", ""))
             doctor_full_uz = str(p.get("full_uz", ""))
             if verdict == "ok":
-                state = AnalysisTrackState(
-                    kind=TrackStateKind.CLOSED_SUCCESS,
-                    substage="doctor_1st",
-                    closed_at=closed_at,
-                    verdict="ok",
-                    submitted_at=state.submitted_at,
-                )
+                if program_type == "surrogate_donor":
+                    analysis_result_ok_event_id = ev.id
+                    analysis_result_ok_date = closed_at
+                    analysis_submitted_at = state.submitted_at
+                    state = AnalysisTrackState(
+                        kind=TrackStateKind.WAITING_DONOR_VERDICT,
+                        substage="donor_2nd_waiting",
+                        donor_verdict_at=closed_at,
+                        verdict="ok",
+                        submitted_at=state.submitted_at,
+                        analysis_result_event_id=analysis_result_ok_event_id,
+                    )
+                else:
+                    state = AnalysisTrackState(
+                        kind=TrackStateKind.CLOSED_SUCCESS,
+                        substage="doctor_1st",
+                        closed_at=closed_at,
+                        verdict="ok",
+                        submitted_at=state.submitted_at,
+                    )
                 analysis_chain_ids = set()
                 appointment_event_id = None
                 submitted_event_id = None
@@ -357,6 +376,44 @@ def compute_track_b(
                 )
                 treatment_chain_ids = set()
                 treatment_event_id = None
+
+        elif et == EventType.ANALYSIS_DONOR_RESULT:
+            prev = p.get("previous_event_id")
+            if prev != analysis_result_ok_event_id:
+                continue
+            donor_verdict = p.get("verdict")
+            donor_closed_at = ev.created_at.date()
+            if donor_verdict == "ok":
+                state = AnalysisTrackState(
+                    kind=TrackStateKind.CLOSED_SUCCESS,
+                    substage="doctor_2nd",
+                    closed_at=donor_closed_at,
+                    verdict="ok",
+                    submitted_at=analysis_submitted_at,
+                    donor_verdict_at=analysis_result_ok_date,
+                )
+            elif donor_verdict == "rejected":
+                state = AnalysisTrackState(
+                    kind=TrackStateKind.CLOSED_SUCCESS,
+                    substage="doctor_2nd",
+                    closed_at=donor_closed_at,
+                    verdict="rejected",
+                    submitted_at=analysis_submitted_at,
+                    donor_verdict_at=analysis_result_ok_date,
+                    donor_short_ru=str(p.get("short_ru", "")),
+                    donor_short_uz=str(p.get("short_uz", "")),
+                    donor_full_ru=str(p.get("full_ru", "")),
+                    donor_full_uz=str(p.get("full_uz", "")),
+                )
+            else:
+                logger.warning(
+                    "unknown_donor_verdict_ignored",
+                    event_id=ev.id,
+                    verdict=donor_verdict,
+                )
+                continue
+            analysis_result_ok_event_id = None
+            analysis_result_ok_date = None
 
     # Post-fold: fill overdue_days / days_since_submit for active kinds.
     if state.kind == TrackStateKind.ANALYSIS_ACTIVE:

@@ -35,3 +35,4 @@ class Contact(BaseModel):
     disposition_at: datetime | None = None
     disposition_by: int | None = None
     noanswer_streak: int = 0
+    program_type: str | None = None
