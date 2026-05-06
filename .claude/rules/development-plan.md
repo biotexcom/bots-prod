@@ -24,7 +24,11 @@ Each step runs in a FRESH session. At the end of every step, output a handoff me
 Subagents are FORBIDDEN in steps 1, 2, 3, and in every post-work step EXCEPT `/pr-review-toolkit:review-pr`. The whole cycle is a strict mandate, not a recommendation.
 
 ## Skill checklist — BEFORE writing a plan
-Read each global skill in full (SKILL.md + relevant `references/`), one by one, IN MAIN CONTEXT using the Read tool. After each, check the plan idea against it. Subagents are forbidden — they summarize and lose details.
+Read skills IN MAIN CONTEXT using the Read tool (subagents FORBIDDEN — they summarize and lose details).
+
+Look at the design's «Files affected» / «File map». For each skill below decide yourself: relevant or not. **When in doubt — READ.**
+
+Available skills (decide per skill — read or skip):
 
 1. `~/.claude/skills/python-design-patterns/SKILL.md` — patterns, SOLID, no God classes
 2. `~/.claude/skills/python-performance/SKILL.md` — data structures, no O(n²), caching
@@ -38,13 +42,16 @@ Read each global skill in full (SKILL.md + relevant `references/`), one by one, 
 10. `~/.claude/skills/docker-networking-images/SKILL.md` — networks, DNS, healthchecks, compose snippets
 11. `~/.claude/skills/redis-patterns/SKILL.md` — redis-py async, data structures, caching, Docker Redis
 12. `~/.claude/skills/telegram-features/SKILL.md` — Bot API + aiogram 3.x, FSM, callback_data limits, error matrix
+13. `~/.claude/skills/python-testing-strategies/SKILL.md` — pyramid, AsyncMock, fixtures, MockTelegramBot
+14. `~/.claude/skills/structured-logging/SKILL.md` — structlog, contextvars, event names, no PII
+15. `~/.claude/skills/test-quality/SKILL.md` — untested edge cases, mutation gaps
 
-## Skill checklist — AFTER plan, BEFORE implementation
-Read each, re-check the plan, fix gaps. IN MAIN CONTEXT.
+### Audit trail — MANDATORY in the plan
+The plan's «Read before executing» block MUST list:
+- Skills you READ — one-line «why» per skill (e.g. «phase modifies handlers/»).
+- Skills you SKIPPED — one-line «proof» per skill (e.g. «File Map has no migrations»).
 
-1. `~/.claude/skills/structured-logging/SKILL.md` — log levels, PII, event names
-2. `~/.claude/skills/python-testing-strategies/SKILL.md` — missing test cases
-3. `~/.claude/skills/test-quality/SKILL.md` — untested edge cases, mutation gaps
+A plan WITHOUT the audit trail is REJECTED — `/clear`, restart Plan step.
 
 ## Test scope
 - Default: `pytest tests/call_bot/ tests/libs/ tests/potential/` (~15s).
@@ -70,14 +77,13 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 
 | Phase | Status | Design | Plan |
 |---|---|---|---|
-| S15c1 — Two-doctor verdict: render layer + templates | scoped | `docs/plans/2026-05-02-phase-s15-design.md` §0.5 + §3 (render) + §4.5(2) | — |
 | S15c2 — Two-doctor verdict: donor verdict handlers (DatePicker + LLM flow) | scoped | `docs/plans/2026-05-02-phase-s15-design.md` §0.5 + §3.3 + §4.5(1) | — |
 | S15c3 — Two-doctor verdict: E2E scenarios + business spec sync | scoped | `docs/plans/2026-05-02-phase-s15-design.md` §0.5 + §4.9 | — |
 | S16 — Финализация: ДИФ + Улетела + 4-category model | scoped | `docs/plans/2026-05-04-phase-s16-design.md` | — |
 | S17 — Унификация preconfirm UX (В архив + В обзвон) | scoped | `docs/plans/2026-05-04-phase-s17-design.md` | — |
 | S18 — List view overhaul (post-S14/S15/S16/S17 alignment) | scoped | `docs/plans/2026-05-04-phase-s18-design.md` | — |
 
-**Sequencing:** S15c1 → S15c2 → S15c3 → S16 → S17 → S18. S15 sub-phases are strictly sequential (each depends on the previous). S17 may run in parallel after S15c3 + S16 land.
+**Sequencing:** S15c2 → S15c3 → S16 → S17 → S18. S15 sub-phases are strictly sequential (each depends on the previous). S17 may run in parallel after S15c3 + S16 land.
 
 ## Persistent project rules (apply to every phase)
 - **Bilingual UI** — every trainee-facing string via `libs.i18n._t(ru, uz)`. Hardcoded Russian forbidden except for persisted enum values, log event names, exception messages, code comments. See `.claude/rules/templates.md`.
