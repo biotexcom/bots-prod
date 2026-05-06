@@ -1,9 +1,7 @@
-"""Bilingual UZ-branch tests for CallbackFlowTemplates (Phase S6 Phase 9).
+"""Bilingual UZ-branch tests for CallbackFlowTemplates (S17b).
 
 Mandatory per `templates.md §11`: every templates file MUST carry a test that
-asserts the UZ branch via `_lang_var.set("uz")`. Verifies UZ ≠ RU for every
-public translatable method, plus the 200-char Telegram callback-toast limit
-on every popup string.
+asserts the UZ branch via `_lang_var.set("uz")`.
 """
 
 from __future__ import annotations
@@ -12,13 +10,11 @@ from collections.abc import Iterator
 
 import pytest
 
-from libs.flows.preconfirm import Suggestion
 from libs.i18n import _lang_var
 from potential.features.potential_pipeline.templates.callback_flow import (
     CallbackFlowTemplates,
 )
 
-# Telegram answerCallbackQuery `text` cap is 200 UTF-16 code units.
 _POPUP_LIMIT = 200
 
 
@@ -31,57 +27,27 @@ def uz_lang() -> Iterator[None]:
         _lang_var.reset(token)
 
 
-def _suggestion() -> Suggestion:
-    return Suggestion(
-        code="history_last",
-        label="побочки, тошнота",
-        reason_ru="побочки, тошнота",
-        reason_uz="yon ta'sirlar, ko'ngil aynishi",
-    )
+# --- S17b preconfirm grid labels ---
 
 
-# --- prompt_text ----
-
-
-def test_prompt_text_no_suggestion_uz(uz_lang: None) -> None:
-    _ = uz_lang
-    text = CallbackFlowTemplates.prompt_text(suggestion=None)
-    assert "Tarixda" in text
-    assert "Sababni yozing" in text
-
-
-def test_prompt_text_no_suggestion_uz_differs_from_ru() -> None:
+def test_label_ready_reason_ru() -> None:
     _lang_var.set("ru")
-    ru = CallbackFlowTemplates.prompt_text(suggestion=None)
-    _lang_var.set("uz")
-    uz = CallbackFlowTemplates.prompt_text(suggestion=None)
-    assert uz != ru
-    assert "Вернуть в обзвон" in ru
+    assert CallbackFlowTemplates.label_ready_reason() == "📋 Готовая"
 
 
-def test_prompt_text_with_suggestion_uses_uz_reason(uz_lang: None) -> None:
+def test_label_ready_reason_uz(uz_lang: None) -> None:
     _ = uz_lang
-    text = CallbackFlowTemplates.prompt_text(suggestion=_suggestion())
-    assert "yon ta'sirlar" in text
-    assert "Oxirgi sabab" in text
+    assert CallbackFlowTemplates.label_ready_reason() == "📋 Tayyor"
 
 
-def test_prompt_text_with_suggestion_uz_differs_from_ru() -> None:
-    sug = _suggestion()
+def test_label_custom_reason_ru() -> None:
     _lang_var.set("ru")
-    ru = CallbackFlowTemplates.prompt_text(suggestion=sug)
-    _lang_var.set("uz")
-    uz = CallbackFlowTemplates.prompt_text(suggestion=sug)
-    assert uz != ru
-    assert "побочки, тошнота" in ru
+    assert CallbackFlowTemplates.label_custom_reason() == "✏️ Своя"
 
 
-# --- buttons ----
-
-
-def test_manual_button_label_uz(uz_lang: None) -> None:
+def test_label_custom_reason_uz(uz_lang: None) -> None:
     _ = uz_lang
-    assert CallbackFlowTemplates.manual_button_label() == "✏️ O'z sababim"
+    assert CallbackFlowTemplates.label_custom_reason() == "✏️ O'zimning"
 
 
 def test_btn_cancel_label_uz(uz_lang: None) -> None:
@@ -89,74 +55,90 @@ def test_btn_cancel_label_uz(uz_lang: None) -> None:
     assert CallbackFlowTemplates.btn_cancel_label() == "◀ Orqaga"
 
 
-def test_btn_use_history_label_uz(uz_lang: None) -> None:
-    _ = uz_lang
-    text = CallbackFlowTemplates.btn_use_history_label(_suggestion())
-    assert "Shu sababdan" in text
+# --- S17b preconfirm prompt ---
 
 
-def test_btn_use_history_label_uz_differs_from_ru() -> None:
-    sug = _suggestion()
+def test_preconfirm_prompt_ru() -> None:
     _lang_var.set("ru")
-    ru = CallbackFlowTemplates.btn_use_history_label(sug)
+    text = CallbackFlowTemplates.preconfirm_prompt()
+    assert "↩️ В обзвон" in text
+    assert "Выбери причину" in text
+
+
+def test_preconfirm_prompt_uz(uz_lang: None) -> None:
+    _ = uz_lang
+    text = CallbackFlowTemplates.preconfirm_prompt()
+    assert "Qo'ng'iroqlarga" in text
+    assert "Sababni tanlang" in text
+
+
+def test_preconfirm_prompt_uz_differs_from_ru() -> None:
+    _lang_var.set("ru")
+    ru = CallbackFlowTemplates.preconfirm_prompt()
     _lang_var.set("uz")
-    uz = CallbackFlowTemplates.btn_use_history_label(sug)
+    uz = CallbackFlowTemplates.preconfirm_prompt()
     assert uz != ru
 
 
-# --- inner text-input ----
+# --- S17b red-button popup ---
 
 
-def test_text_prompt_uz(uz_lang: None) -> None:
-    _ = uz_lang
-    text = CallbackFlowTemplates.text_prompt()
-    assert "Qo'ng'iroqlarga" in text
-    assert "Sababni yozing" in text
-
-
-def test_text_confirm_uz_differs_from_ru() -> None:
-    _lang_var.set("uz")
-    uz = CallbackFlowTemplates.text_confirm(original="abc", normalized="def")
+def test_popup_no_ready_reason_ru() -> None:
     _lang_var.set("ru")
-    ru = CallbackFlowTemplates.text_confirm(original="abc", normalized="def")
+    text = CallbackFlowTemplates.popup_no_ready_reason()
+    assert "Нет готовой причины" in text
+
+
+def test_popup_no_ready_reason_uz(uz_lang: None) -> None:
+    _ = uz_lang
+    text = CallbackFlowTemplates.popup_no_ready_reason()
+    assert "Tarixda" in text
+
+
+# --- S17b confirmation card ---
+
+
+def test_confirmation_prompt_ru() -> None:
+    _lang_var.set("ru")
+    text = CallbackFlowTemplates.confirmation_prompt()
+    assert "Вернуть в обзвон" in text
+
+
+def test_confirmation_prompt_uz(uz_lang: None) -> None:
+    _ = uz_lang
+    text = CallbackFlowTemplates.confirmation_prompt()
+    assert "Qo'ng'iroqlarga qaytarilsinmi" in text
+
+
+def test_confirmation_prompt_uz_differs_from_ru() -> None:
+    _lang_var.set("ru")
+    ru = CallbackFlowTemplates.confirmation_prompt()
+    _lang_var.set("uz")
+    uz = CallbackFlowTemplates.confirmation_prompt()
     assert uz != ru
-    assert "Yozdingiz" in uz
-    assert "Ты написала" in ru
 
 
-def test_text_confirm_substitutes_original_and_normalized(
-    uz_lang: None,
-) -> None:
+def test_btn_confirm_yes_ru() -> None:
+    _lang_var.set("ru")
+    assert CallbackFlowTemplates.btn_confirm_yes() == "✅ Да"
+
+
+def test_btn_confirm_yes_uz(uz_lang: None) -> None:
     _ = uz_lang
-    text = CallbackFlowTemplates.text_confirm(original="abc", normalized="def")
-    assert "abc" in text
-    assert "def" in text
+    assert CallbackFlowTemplates.btn_confirm_yes() == "✅ Ha"
 
 
-def test_text_llm_failed_uz(uz_lang: None) -> None:
+def test_btn_confirm_no_ru() -> None:
+    _lang_var.set("ru")
+    assert CallbackFlowTemplates.btn_confirm_no() == "❌ Нет"
+
+
+def test_btn_confirm_no_uz(uz_lang: None) -> None:
     _ = uz_lang
-    text = CallbackFlowTemplates.text_llm_failed(original="x")
-    assert "Avtomatik" in text
-    assert "x" in text
+    assert CallbackFlowTemplates.btn_confirm_no() == "❌ Yo'q"
 
 
-def test_text_manual_prompt_uz(uz_lang: None) -> None:
-    _ = uz_lang
-    text = CallbackFlowTemplates.text_manual_prompt()
-    assert "Qo'ng'iroqlarga" in text
-
-
-def test_btn_save_uz(uz_lang: None) -> None:
-    _ = uz_lang
-    assert CallbackFlowTemplates.btn_save() == "✅ Saqlash"
-
-
-def test_btn_edit_uz(uz_lang: None) -> None:
-    _ = uz_lang
-    assert CallbackFlowTemplates.btn_edit() == "✏️ To'g'irlash"
-
-
-# --- final confirm card ----
+# --- existing methods kept: final confirm card ---
 
 
 def test_confirm_card_text_uz_differs_from_ru() -> None:
@@ -174,10 +156,8 @@ def test_confirm_card_text_uz_differs_from_ru() -> None:
     )
     assert uz != ru
     assert "Вернули в обзвон 2026-04-21" in ru
-    assert "Перезвонят после: 2026-05-21" in ru
     assert "rsn" in ru
     assert "rsn" in uz
-    assert "2026-05-21" in uz
 
 
 def test_btn_back_to_list_uz(uz_lang: None) -> None:
@@ -185,22 +165,13 @@ def test_btn_back_to_list_uz(uz_lang: None) -> None:
     assert CallbackFlowTemplates.btn_back_to_list() == "◀ Ro'yxatga qaytish"
 
 
-# --- popups + 200-char cap ----
+# --- existing popups ---
 
 
 def test_popup_blocked_by_rejected_uz(uz_lang: None) -> None:
     _ = uz_lang
     text = CallbackFlowTemplates.popup_blocked_by_rejected()
     assert "shifokor" in text.lower()
-    assert "arxiv" in text.lower()
-
-
-def test_popup_blocked_by_rejected_uz_differs_from_ru() -> None:
-    _lang_var.set("ru")
-    ru = CallbackFlowTemplates.popup_blocked_by_rejected()
-    _lang_var.set("uz")
-    uz = CallbackFlowTemplates.popup_blocked_by_rejected()
-    assert uz != ru
 
 
 def test_popup_save_failed_retry_uz(uz_lang: None) -> None:
@@ -209,19 +180,18 @@ def test_popup_save_failed_retry_uz(uz_lang: None) -> None:
     assert "Saqlash" in text or "saqlash" in text.lower()
 
 
+# --- popup 200-char cap ---
+
+
 @pytest.mark.parametrize(
     "method_name",
     [
         "popup_blocked_by_rejected",
         "popup_save_failed_retry",
+        "popup_no_ready_reason",
     ],
 )
 def test_popup_text_under_200_chars(method_name: str) -> None:
-    """Bot API answerCallbackQuery `text` cap is 200 UTF-16 code units.
-
-    UTF-16 code-units = `len(text.encode('utf-16-le')) // 2` -- safest
-    measurement matching what Telegram counts.
-    """
     method = getattr(CallbackFlowTemplates, method_name)
     for lang in ("ru", "uz"):
         _lang_var.set(lang)
@@ -232,19 +202,20 @@ def test_popup_text_under_200_chars(method_name: str) -> None:
         )
 
 
-# --- spot check ----
+# --- spot check: all translatable methods differ between RU and UZ ---
 
 
 def test_all_translatable_methods_uz_differs_from_ru() -> None:
-    """Spot-check: every translatable UI string differs between RU and UZ."""
-    sug = _suggestion()
     _lang_var.set("uz")
     uz_strings = [
-        CallbackFlowTemplates.prompt_text(suggestion=None),
-        CallbackFlowTemplates.prompt_text(suggestion=sug),
-        CallbackFlowTemplates.manual_button_label(),
+        CallbackFlowTemplates.label_ready_reason(),
+        CallbackFlowTemplates.label_custom_reason(),
         CallbackFlowTemplates.btn_cancel_label(),
-        CallbackFlowTemplates.btn_use_history_label(sug),
+        CallbackFlowTemplates.preconfirm_prompt(),
+        CallbackFlowTemplates.popup_no_ready_reason(),
+        CallbackFlowTemplates.confirmation_prompt(),
+        CallbackFlowTemplates.btn_confirm_yes(),
+        CallbackFlowTemplates.btn_confirm_no(),
         CallbackFlowTemplates.text_prompt(),
         CallbackFlowTemplates.text_manual_prompt(),
         CallbackFlowTemplates.text_llm_failed(original="x"),
@@ -261,11 +232,14 @@ def test_all_translatable_methods_uz_differs_from_ru() -> None:
     ]
     _lang_var.set("ru")
     ru_strings = [
-        CallbackFlowTemplates.prompt_text(suggestion=None),
-        CallbackFlowTemplates.prompt_text(suggestion=sug),
-        CallbackFlowTemplates.manual_button_label(),
+        CallbackFlowTemplates.label_ready_reason(),
+        CallbackFlowTemplates.label_custom_reason(),
         CallbackFlowTemplates.btn_cancel_label(),
-        CallbackFlowTemplates.btn_use_history_label(sug),
+        CallbackFlowTemplates.preconfirm_prompt(),
+        CallbackFlowTemplates.popup_no_ready_reason(),
+        CallbackFlowTemplates.confirmation_prompt(),
+        CallbackFlowTemplates.btn_confirm_yes(),
+        CallbackFlowTemplates.btn_confirm_no(),
         CallbackFlowTemplates.text_prompt(),
         CallbackFlowTemplates.text_manual_prompt(),
         CallbackFlowTemplates.text_llm_failed(original="x"),

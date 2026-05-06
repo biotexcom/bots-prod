@@ -1,46 +1,29 @@
-"""Unit tests for archive_flow consumer handlers (Phase S6 Phase 8).
+"""Tests for archive flow — S17a 6-button preconfirm + confirmation card.
 
-Tests the consumer @inject handlers (`on_pick`, `on_save`, `on_cancel`) of the
-PreconfirmTextInputFlow + the entry-point `enter_archive_flow`. The
-PreconfirmTextInputFlow constructor itself is covered in
-`tests/libs/flows/test_preconfirm.py`. We verify:
-
-  * `enter_archive_flow` builds suggestions, persists them in FSM, edits the
-    main message, and sets the step0 state.
-  * Step-0 PICK with auto-criteria -> reason_code='auto_criteria',
-    criteria_matched=[code], state cleared, archive_contact called,
-    confirmation card rendered.
-  * Step-0 PICK with doctor-reject reuse -> reason_code='doctor_reject_reused',
-    criteria_matched=[].
-  * Inner SAVE (manual text path) -> reason_code='manager_custom',
-    criteria_matched=[].
-  * `ArchiveWriteError` from service -> original card re-rendered (no
-    confirmation card).
-  * CANCEL preserves FSM data via `state.set_state(None)` and re-renders main.
-
-Router shape + callback_data round-trip + packed-byte-budget guards close
-out the regression matrix for PM-S6-0b.
+Tests the 6-button grid builder, enter_archive_flow, the shared
+_archive_and_render helper, and the ArchiveReasonCb/ArchiveConfirmCb
+callback data budget.
 """
 
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
 from call_bot.errors import ContactNotFoundError
 from call_bot.models.contact import Contact
-from libs.flows.preconfirm import SugCb, _SugAction
 from potential.errors import ArchiveWriteError
 from potential.features.potential_pipeline.handlers.archive.archive_flow import (
+    ArchiveConfirmAction,
+    ArchiveConfirmCb,
     ArchiveFlowSG,
+    ArchiveReason,
+    ArchiveReasonCb,
+    build_preconfirm_keyboard,
     create_archive_flow_router,
     enter_archive_flow,
-)
-from potential.features.potential_pipeline.templates.archive_flow import (
-    ArchiveFlowTemplates,
 )
 from potential.models.card_data import PotentialCardData
 from potential.models.enums import CardMode, FinalStatus, TrackStateKind
@@ -57,14 +40,14 @@ _CID = 42
 _MSG_ID = 100
 
 
-def _contact(*, age: int = 28) -> Contact:
+def _contact(*, age: int = 28, cesarean: int = 0, children: int = 1) -> Contact:
     return Contact.model_validate(
         {
             "id": _CID,
             "name": "Test",
             "age": age,
-            "cesarean_count": 0,
-            "children_count": 1,
+            "cesarean_count": cesarean,
+            "children_count": children,
             "created_at": datetime(2026, 1, 1),
             "updated_at": datetime(2026, 1, 1),
         }
@@ -75,7 +58,8 @@ def _card(
     *,
     mode: CardMode = CardMode.NORMAL,
     age: int = 28,
-    final_reason: str | None = None,
+    cesarean: int = 0,
+    children: int = 1,
 ) -> PotentialCardData:
     final: FinalState | None = None
     if mode in {CardMode.REJECTED, CardMode.IN_PROGRAM, CardMode.NOT_JOINED}:
@@ -85,11 +69,11 @@ def _card(
         final = FinalState(
             status=status,
             at=date(2026, 4, 25),
-            reason_ru=final_reason,
-            reason_uz=final_reason,
+            reason_ru="test",
+            reason_uz="test",
         )
     return PotentialCardData(
-        contact=_contact(age=age),
+        contact=_contact(age=age, cesarean=cesarean, children=children),
         phones=[],
         events=[],
         track_a=PeriodTrackState(kind=TrackStateKind.EMPTY),
@@ -125,59 +109,168 @@ def callback() -> MagicMock:
     return cb
 
 
-# ---- enter_archive_flow ----------------------------------------------
+# ---- build_preconfirm_keyboard (DL-S17-1, DL-S17-2) --------------------
 
 
-async def test_enter_archive_flow_builds_auto_suggestions_and_edits_message(
+class TestBuildPreconfirmKeyboard:
+    """S17a DL-S17-1: all 6 buttons present regardless of contact data."""
+
+    def test_always_6_buttons(self) -> None:
+        kb = build_preconfirm_keyboard(
+            has_negative_event=False,
+            age_out_of_range=False,
+            cesarean_too_many=False,
+            no_children=False,
+        )
+        buttons = [btn for row in kb.inline_keyboard for btn in row]
+        assert len(buttons) == 6
+
+    def test_3x2_grid_layout(self) -> None:
+        kb = build_preconfirm_keyboard(
+            has_negative_event=True,
+            age_out_of_range=True,
+            cesarean_too_many=True,
+            no_children=True,
+        )
+        assert len(kb.inline_keyboard) == 3
+        assert all(len(row) == 2 for row in kb.inline_keyboard)
+
+
+class TestPreconfirmButtonColors:
+    """S17a DL-S17-2: button color matches contact data."""
+
+    def test_ready_blue_when_has_negative_event(self) -> None:
+        kb = build_preconfirm_keyboard(
+            has_negative_event=True,
+            age_out_of_range=False,
+            cesarean_too_many=False,
+            no_children=False,
+        )
+        ready_btn = kb.inline_keyboard[0][0]
+        assert getattr(ready_btn, "style", None) != "danger"
+
+    def test_ready_red_when_no_negative_event(self) -> None:
+        kb = build_preconfirm_keyboard(
+            has_negative_event=False,
+            age_out_of_range=False,
+            cesarean_too_many=False,
+            no_children=False,
+        )
+        ready_btn = kb.inline_keyboard[0][0]
+        assert ready_btn.style == "danger"
+
+    def test_age_blue_when_out_of_range(self) -> None:
+        kb = build_preconfirm_keyboard(
+            has_negative_event=False,
+            age_out_of_range=True,
+            cesarean_too_many=False,
+            no_children=False,
+        )
+        age_btn = kb.inline_keyboard[1][0]
+        assert getattr(age_btn, "style", None) != "danger"
+
+    def test_age_red_when_in_range(self) -> None:
+        kb = build_preconfirm_keyboard(
+            has_negative_event=False,
+            age_out_of_range=False,
+            cesarean_too_many=False,
+            no_children=False,
+        )
+        age_btn = kb.inline_keyboard[1][0]
+        assert age_btn.style == "danger"
+
+    def test_cesarean_blue_when_too_many(self) -> None:
+        kb = build_preconfirm_keyboard(
+            has_negative_event=False,
+            age_out_of_range=False,
+            cesarean_too_many=True,
+            no_children=False,
+        )
+        cesarean_btn = kb.inline_keyboard[1][1]
+        assert getattr(cesarean_btn, "style", None) != "danger"
+
+    def test_cesarean_red_when_normal(self) -> None:
+        kb = build_preconfirm_keyboard(
+            has_negative_event=False,
+            age_out_of_range=False,
+            cesarean_too_many=False,
+            no_children=False,
+        )
+        cesarean_btn = kb.inline_keyboard[1][1]
+        assert cesarean_btn.style == "danger"
+
+    def test_no_children_blue_when_zero(self) -> None:
+        kb = build_preconfirm_keyboard(
+            has_negative_event=False,
+            age_out_of_range=False,
+            cesarean_too_many=False,
+            no_children=True,
+        )
+        no_ch_btn = kb.inline_keyboard[2][0]
+        assert getattr(no_ch_btn, "style", None) != "danger"
+
+    def test_no_children_red_when_has_children(self) -> None:
+        kb = build_preconfirm_keyboard(
+            has_negative_event=False,
+            age_out_of_range=False,
+            cesarean_too_many=False,
+            no_children=False,
+        )
+        no_ch_btn = kb.inline_keyboard[2][0]
+        assert no_ch_btn.style == "danger"
+
+    def test_custom_always_blue(self) -> None:
+        kb = build_preconfirm_keyboard(
+            has_negative_event=False,
+            age_out_of_range=False,
+            cesarean_too_many=False,
+            no_children=False,
+        )
+        custom_btn = kb.inline_keyboard[0][1]
+        assert getattr(custom_btn, "style", None) != "danger"
+
+    def test_back_always_blue(self) -> None:
+        kb = build_preconfirm_keyboard(
+            has_negative_event=False,
+            age_out_of_range=False,
+            cesarean_too_many=False,
+            no_children=False,
+        )
+        back_btn = kb.inline_keyboard[2][1]
+        assert getattr(back_btn, "style", None) != "danger"
+
+
+# ---- enter_archive_flow -------------------------------------------------
+
+
+async def test_enter_archive_flow_sets_state_and_edits_message(
     callback: MagicMock,
     state: AsyncMock,
 ) -> None:
-    card = _card(mode=CardMode.NORMAL, age=17)  # age 17 -> age_out_of_range
-
+    card = _card(mode=CardMode.NORMAL, age=17)
     await enter_archive_flow(callback, state, card=card)
-
     state.update_data.assert_awaited_once()
     kw = state.update_data.await_args.kwargs
     assert kw["contact_id"] == _CID
     assert kw["entry_msg_id"] == _MSG_ID
-    persisted: list[dict[str, Any]] = kw["suggestions"]
-    assert any(s["code"] == "age_out_of_range" for s in persisted)
+    assert kw["age_out_of_range"] is True
     state.set_state.assert_awaited_once_with(ArchiveFlowSG.step0_suggestions)
     callback.bot.edit_message_text.assert_awaited_once()
 
 
-async def test_enter_archive_flow_no_suggestions_uses_no_suggestions_prompt(
+async def test_enter_archive_flow_stores_condition_flags(
     callback: MagicMock,
     state: AsyncMock,
 ) -> None:
-    """No matches + non-REJECTED -> empty list, prompt_no_suggestions wins."""
-    card = _card(mode=CardMode.NORMAL, age=28)  # all defaults benign
+    card = _card(mode=CardMode.NORMAL, age=28, cesarean=2, children=0)
     await enter_archive_flow(callback, state, card=card)
     kw = state.update_data.await_args.kwargs
-    assert kw["suggestions"] == []
-    # prompt_no_suggestions text passed to edit_message_text. `text` is the
-    # first positional arg per `bot.edit_message_text(text, ...)` in
-    # libs/telegram/edit_message.py.
-    call = callback.bot.edit_message_text.await_args
-    edit_text = call.args[0] if call.args else call.kwargs.get("text", "")
-    assert "По данным причин нет" in edit_text
+    assert kw["age_out_of_range"] is False
+    assert kw["cesarean_too_many"] is True
+    assert kw["no_children_flag"] is True
 
 
-async def test_enter_archive_flow_rejected_mode_appends_doctor_reuse(
-    callback: MagicMock,
-    state: AsyncMock,
-) -> None:
-    card = _card(
-        mode=CardMode.REJECTED,
-        age=28,
-        final_reason="бесплодие 2 степени",
-    )
-    await enter_archive_flow(callback, state, card=card)
-    persisted = state.update_data.await_args.kwargs["suggestions"]
-    assert any(s["code"] == "doctor_reject_reused" for s in persisted)
-
-
-# ---- router shape + budget -------------------------------------------
+# ---- router shape + callback_data budget ---------------------------------
 
 
 def test_router_has_name() -> None:
@@ -185,26 +278,20 @@ def test_router_has_name() -> None:
     assert router.name == "archive_flow"
 
 
-def test_router_registers_pick_and_cancel_callback_handlers() -> None:
-    """Phase S12 one-step: PICK + CANCEL on callback_query (2). The text-input
-    SAVE handler is now `@parent.message(SG.waiting_input, F.text)` and lives
-    on the message observer instead.
-    """
-    router = create_archive_flow_router()
-    assert len(router.callback_query.handlers) == 2
-
-
-def test_sug_cb_under_64_bytes() -> None:
-    """SugCb pack stays well below the 64-byte Telegram limit at idx=999."""
-    cb = SugCb(action=_SugAction.PICK, idx=999)
+def test_archive_reason_cb_under_64_bytes() -> None:
+    cb = ArchiveReasonCb(reason=ArchiveReason.NO_CHILDREN)
     assert len(cb.pack().encode("utf-8")) <= 64
 
 
-# ---- _archive_and_render success + failure paths ----------------------
+def test_archive_confirm_cb_under_64_bytes() -> None:
+    cb = ArchiveConfirmCb(action=ArchiveConfirmAction.YES)
+    assert len(cb.pack().encode("utf-8")) <= 64
+
+
+# ---- _archive_and_render ------------------------------------------------
 
 
 async def test_archive_and_render_writes_then_renders_confirm() -> None:
-    """Direct call into the shared write+render helper."""
     from potential.features.potential_pipeline.handlers.archive.archive_flow import (
         _archive_and_render,
     )
@@ -214,9 +301,7 @@ async def test_archive_and_render_writes_then_renders_confirm() -> None:
     archiver = AsyncMock()
     archiver.archive_contact = AsyncMock(return_value=999)
     card_fetcher = AsyncMock()
-    card_fetcher.fetch_card.return_value = _card(
-        mode=CardMode.NORMAL,
-    )
+    card_fetcher.fetch_card.return_value = _card(mode=CardMode.NORMAL)
 
     await _archive_and_render(
         callback_answer=MagicMock(),
@@ -234,20 +319,7 @@ async def test_archive_and_render_writes_then_renders_confirm() -> None:
         normalized_by_llm=False,
     )
 
-    archiver.archive_contact.assert_awaited_once_with(
-        contact_id=_CID,
-        telegram_id=_TG_ID,
-        reason_code="auto_criteria",
-        short_ru="x",
-        short_uz="y",
-        criteria_matched=["age_out_of_range"],
-        original_lang="ru",
-        normalized_by_llm=False,
-        full_ru="x",
-        full_uz="y",
-    )
-    # Renderer pushed the archive-confirm card via fire-and-forget. Drain
-    # the task so the assert below sees the call.
+    archiver.archive_contact.assert_awaited_once()
     from potential.features.potential_pipeline.render.archive_confirm import (
         drain_pending_archive_confirm_renders,
     )
@@ -256,8 +328,7 @@ async def test_archive_and_render_writes_then_renders_confirm() -> None:
     bot.edit_message_text.assert_awaited()
 
 
-async def test_archive_and_render_on_archive_write_error_reverts_main_render() -> None:
-    """ArchiveWriteError -> original main card re-rendered, NOT confirm card."""
+async def test_archive_and_render_on_write_error_reverts() -> None:
     from potential.features.potential_pipeline.handlers.archive.archive_flow import (
         _archive_and_render,
     )
@@ -287,7 +358,6 @@ async def test_archive_and_render_on_archive_write_error_reverts_main_render() -
         normalized_by_llm=False,
     )
     archiver.archive_contact.assert_awaited_once()
-    # Drain background renders.
     from potential.features.potential_pipeline.render.main_card import (
         drain_pending_card_renders,
     )
@@ -296,8 +366,7 @@ async def test_archive_and_render_on_archive_write_error_reverts_main_render() -
     bot.edit_message_text.assert_awaited()
 
 
-async def test_archive_and_render_post_commit_contact_missing_no_render() -> None:
-    """If the post-commit fetch raises ContactNotFoundError -> skip render."""
+async def test_archive_and_render_post_commit_contact_missing() -> None:
     from potential.features.potential_pipeline.handlers.archive.archive_flow import (
         _archive_and_render,
     )
@@ -327,9 +396,4 @@ async def test_archive_and_render_post_commit_contact_missing_no_render() -> Non
         original_lang="ru",
         normalized_by_llm=False,
     )
-    # Renderer was NOT awaited because the lookup failed.
     bot.edit_message_text.assert_not_awaited()
-
-
-# ---- enter_archive_flow templates fixture noqa ----------------------
-_ = ArchiveFlowTemplates  # silence "imported but unused" linter

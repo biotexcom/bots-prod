@@ -43,7 +43,12 @@ from potential.features.potential_pipeline.templates.main_card import (
 )
 from potential.models.card_data import PotentialCardData
 from potential.models.enums import TrackStateKind
-from potential.models.track_state import AnalysisSubstage, AnalysisTrackState
+from potential.models.track_state import (
+    AnalysisSubstage,
+    AnalysisTrackState,
+    OtherTrackState,
+    PeriodTrackState,
+)
 from potential.services.track_state.coke_counter import compute_last_coke_cycle
 
 logger = structlog.get_logger(__name__)
@@ -197,6 +202,56 @@ def _dif_or_final_label(card: PotentialCardData) -> tuple[str, CardAction]:
     return MainCardTemplates.btn_final(), CardAction.FINAL
 
 
+_CLOSED_KINDS = frozenset(
+    {TrackStateKind.CLOSED_SUCCESS, TrackStateKind.CLOSED_NEGATIVE}
+)
+
+
+def _is_track_abc_active(
+    track: PeriodTrackState | AnalysisTrackState | OtherTrackState,
+) -> bool:
+    return track.kind != TrackStateKind.EMPTY and track.kind not in _CLOSED_KINDS
+
+
+def _is_track_d_active(card: PotentialCardData) -> bool:
+    td = card.track_d
+    return td.dif_phase == "rescheduled" or td.flight_phase == "rescheduled"
+
+
+def is_any_track_active(card: PotentialCardData) -> bool:
+    return (
+        _is_track_abc_active(card.track_a)
+        or _is_track_abc_active(card.track_b)
+        or _is_track_abc_active(card.track_c)
+        or _is_track_d_active(card)
+    )
+
+
+def _archive_callback_buttons(
+    card: PotentialCardData,
+) -> tuple[InlineKeyboardButton, InlineKeyboardButton]:
+    """S17a §1 — archive/callback buttons danger when any track active."""
+    if is_any_track_active(card):
+        from libs.telegram.colored_button import styled_button
+
+        return (
+            styled_button(
+                MainCardTemplates.btn_return_to_queue(),
+                PotCard(action=CardAction.RETURN_TO_QUEUE).pack(),
+                style="danger",
+            ),
+            styled_button(
+                MainCardTemplates.btn_archive(),
+                PotCard(action=CardAction.ARCHIVE).pack(),
+                style="danger",
+            ),
+        )
+    return (
+        _btn(MainCardTemplates.btn_return_to_queue(), CardAction.RETURN_TO_QUEUE),
+        _btn(MainCardTemplates.btn_archive(), CardAction.ARCHIVE),
+    )
+
+
 def build_main_card_keyboard(
     card: PotentialCardData,
     *,
@@ -266,11 +321,7 @@ def build_main_card_keyboard(
             ),
         ),
         _row(
-            _btn(
-                MainCardTemplates.btn_return_to_queue(),
-                CardAction.RETURN_TO_QUEUE,
-            ),
-            _btn(MainCardTemplates.btn_archive(), CardAction.ARCHIVE),
+            *_archive_callback_buttons(card),
         ),
         _row(
             edit_btn,

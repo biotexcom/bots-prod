@@ -253,6 +253,13 @@ class MainCardTemplates:
         )
 
     @staticmethod
+    def popup_active_tracks_block_action() -> str:
+        return _t(
+            ru="⚠️ Завершите активные действия",
+            uz="⚠️ Faol harakatlarni yakunlang",
+        )
+
+    @staticmethod
     def popup_session_expired() -> str:
         """FSM data evicted (Redis TTL / restart) while the trainee was mid-flow.
 

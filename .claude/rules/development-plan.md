@@ -77,10 +77,7 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 
 | Phase | Status | Design | Plan |
 |---|---|---|---|
-| S17 — Унификация preconfirm UX (В архив + В обзвон) | scoped | `docs/plans/2026-05-04-phase-s17-design.md` | — |
 | S18 — List view overhaul (post-S14/S15/S16/S17 alignment) | scoped | `docs/plans/2026-05-04-phase-s18-design.md` | — |
-
-**Sequencing:** S17 → S18.
 
 ## Persistent project rules (apply to every phase)
 - **Bilingual UI** — every trainee-facing string via `libs.i18n._t(ru, uz)`. Hardcoded Russian forbidden except for persisted enum values, log event names, exception messages, code comments. See `.claude/rules/templates.md`.

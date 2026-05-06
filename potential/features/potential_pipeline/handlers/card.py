@@ -14,7 +14,6 @@ from dishka.integrations.aiogram import FromDishka, inject
 
 from call_bot.repositories.redis_session import RedisTraineeSession
 from libs.config import Settings
-from libs.i18n import _lang_var
 from potential.features.potential_pipeline.callbacks import (
     CardAction,
     CardDrillDown,
@@ -27,6 +26,7 @@ from potential.features.potential_pipeline.render.list_view import (
 from potential.features.potential_pipeline.render.main_card import (
     _is_doctor_rejected,
     build_main_card_keyboard,
+    is_any_track_active,
 )
 from potential.features.potential_pipeline.templates.callback_flow import (
     CallbackFlowTemplates,
@@ -356,10 +356,6 @@ async def handle_pot_card_action(
         return
 
     if action == CardAction.ARCHIVE:
-        # S6 Phase 8: ARCHIVE is allowed in NORMAL, OTHER_ACTIVE AND REJECTED
-        # modes -- it is NOT in `_TRACK_ACTIONS` so it bypasses the
-        # mode-guard popup. We fetch the card here so `enter_archive_flow`
-        # can build auto-criteria suggestions from the same snapshot.
         card = await safe_fetch_card(
             card_fetcher,
             contact_id=contact_id,
@@ -368,7 +364,14 @@ async def handle_pot_card_action(
         if card is None:
             callback_answer.text = MainCardTemplates.popup_contact_not_found()
             return
-        # Lazy import: keeps card.py module-import cheap when ARCHIVE not clicked.
+        if is_any_track_active(card):
+            callback_answer.text = MainCardTemplates.popup_active_tracks_block_action()
+            logger.info(
+                "archive_blocked_active_tracks",
+                telegram_id=telegram_id,
+                contact_id=contact_id,
+            )
+            return
         from potential.features.potential_pipeline.handlers.archive.archive_flow import (  # noqa: E501
             enter_archive_flow,
         )
@@ -377,10 +380,6 @@ async def handle_pot_card_action(
         return
 
     if action == CardAction.RETURN_TO_QUEUE:
-        # S6 Phase 9: [↩️ В обзвон] is allowed in NORMAL, OTHER_ACTIVE,
-        # IN_PROGRAM, NOT_JOINED modes. REJECTED is the ONE forbidden mode
-        # per `callback-flow.md` §"Правила" -- if the doctor rejected the
-        # candidate, return-to-queue is blocked (archive-only path).
         card = await safe_fetch_card(
             card_fetcher,
             contact_id=contact_id,
@@ -388,6 +387,14 @@ async def handle_pot_card_action(
         )
         if card is None:
             callback_answer.text = MainCardTemplates.popup_contact_not_found()
+            return
+        if is_any_track_active(card):
+            callback_answer.text = MainCardTemplates.popup_active_tracks_block_action()
+            logger.info(
+                "return_blocked_active_tracks",
+                telegram_id=telegram_id,
+                contact_id=contact_id,
+            )
             return
         if card.mode == CardMode.REJECTED:
             callback_answer.text = CallbackFlowTemplates.popup_blocked_by_rejected()
@@ -402,13 +409,7 @@ async def handle_pot_card_action(
             enter_return_flow,
         )
 
-        await enter_return_flow(
-            callback,
-            state,
-            contact_id,
-            history_events=card.events,
-            lang=_lang_var.get(),
-        )
+        await enter_return_flow(callback, state, card=card)
         return
 
 

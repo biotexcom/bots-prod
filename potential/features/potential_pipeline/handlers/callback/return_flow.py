@@ -1,54 +1,33 @@
-"""Callback flow consumer for `PreconfirmTextInputFlow` (Phase S6 Phase 9).
+"""Callback flow — S17b 3-button preconfirm + Yes/No confirmation card.
 
 Wires the `[↩️ В обзвон]` flow:
 
-  Step 0  -- preconfirm: presents the optional history-last suggestion
-            (newest cancellation event whose `reason_code` is in the
-            callback-eligible set, see `history_suggestion.py`). Trainee
-            picks `[✅ Использовать эту причину]` OR taps `[✏️ Своя причина]`
-            (manual fallback). When no eligible event exists, step 0 is
-            skipped and the flow lands directly on the manual text-input.
-  Step 1+ -- inner `TextInputWithLLMFlow`: text → LLM normalize → save
-            (S12 one-step; no confirm/edit step).
-  Final   -- `QueueReturner.return_to_queue(...)` writes the
-            `CONTACT_RETURNED_TO_QUEUE` event + flips status (HOT/WARM from
-            last `added_to_pipeline`) + resets `assigned_to/at` + sets
-            `available_from = today + 30d` inside one transaction.
-            AFTER the txn commits, `remove_contact_from_all_batches` strips
-            the contact from every trainee's persisted Redis batch (best
-            effort -- Redis errors do not abort the user-facing flow).
-            Card edits into the "↩️ Вернули в обзвон" confirmation card
-            with a single `[◀ К списку]` button.
+  Step 0  -- preconfirm: fixed 3-button grid colored by history data.
+             `[📋 Готовая]`, `[✏️ Своя]`, `[◀ Назад]`.
+  Step 1  -- confirmation card: `[✅ Да]` → return, `[❌ Нет]` → back to
+             preconfirm.
+  Custom  -- `[✏️ Своя]` → LLM text input → confirmation card.
 
 Routing: dispatched from `card.py::handle_pot_card_action` via the
-`enter_return_flow` function -- same pattern as `enter_archive_flow` (the
-PreconfirmConfig uses `_NeverEntry` so the constructor never registers an
-entry-by-filter handler that would race the broader `PotCard.filter()` on
-the card router).
+`enter_return_flow` function.
 
-State management (handlers.md §38):
-  * SAVE handlers call `state.clear()` BEFORE business logic (idempotent
-    retries safe).
-  * CANCEL handlers call `state.set_state(None)` to preserve FSM data so the
-    re-render of the previous screen still has `contact_id`.
+`reason_code` mapping:
+  * `negative_event` — picked the [📋 Готовая] button with history reason.
+  * `manager_custom` — went through the manual text-input flow.
 
-`reason_code` mapping per `callback-flow.md` §"Шаг 1 — выбор причины":
-  * `history_last` -- picked the suggestion built from the latest eligible
-    cancellation event; FSM-persisted `previous_event_id` references that
-    event for analytics.
-  * `manager_custom` -- went through the manual text-input flow.
-
-NO PII in logs (Phase 0 logging contract): only event_id / contact_id /
-telegram_id / reason_code are logged.
+NO PII in logs: only event_id / contact_id / telegram_id / reason_code.
 """
 
 from __future__ import annotations
 
-from typing import Any, Final, Literal
+import html as _html
+from enum import StrEnum
+from typing import Any, Literal
 
 import structlog
 from aiogram import Bot, F, Router, flags
 from aiogram.filters import Filter, StateFilter
+from aiogram.filters.callback_data import CallbackData
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import (
@@ -63,23 +42,17 @@ from dishka.integrations.aiogram import inject
 from redis.asyncio import Redis
 
 from call_bot.errors import ContactNotFoundError
-from libs.flows.preconfirm import (
-    PreconfirmConfig,
-    SugCb,
-    Suggestion,
-    _SugAction,
-    build_suggestion_context,
-    create_preconfirm_router,
-)
 from libs.flows.text_input_llm import (
     FlowStepAction,
     FlowStepCb,
     TextInputLLMConfig,
+    create_text_input_llm_router,
     normalize_text_input,
 )
 from libs.i18n import _lang_var
+from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message
-from libs.templates.flows import FlowPrompts, flow_prompt_text_input
+from libs.templates.flows import flow_prompt_text_input
 from potential.errors import CallbackAlreadyReturned, CallbackQueueWriteError
 from potential.features.potential_pipeline.render.callback_confirm import (
     fire_and_forget_callback_confirm_render,
@@ -96,10 +69,9 @@ from potential.features.potential_pipeline.templates.callback_flow import (
 from potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
 )
-from potential.models.candidate_event import CandidateEvent
-from potential.models.enums import EventType
+from potential.models.card_data import PotentialCardData
 from potential.services.batch_cleanup import remove_contact_from_all_batches
-from potential.services.history_suggestion import build_history_suggestion
+from potential.services.history_suggestion import build_negative_event_suggestion
 from potential.services.protocols import (
     CardFetcher,
     LLMNormalizer,
@@ -108,323 +80,341 @@ from potential.services.protocols import (
 
 logger = structlog.get_logger(__name__)
 
-# Mirrors `history_suggestion.py` -- kept in lockstep so the event we find
-# here matches the one the suggestion was derived from. Renaming either set
-# requires touching both files.
-_ELIGIBLE_EVENT_TYPES: Final[frozenset[EventType]] = frozenset(
-    {
-        EventType.ACTION_CANCELLED,
-        EventType.CONTACT_NOT_JOINED_PROGRAM,
-    }
-)
-_CALLBACK_REASON_CODES: Final[frozenset[str]] = frozenset(
-    {
-        "no_show",
-        "not_treated",
-        "stopped_coke",
-        "period_cancelled",
-        "other_cancelled",
-        "not_joined",
-    }
-)
-
-_HISTORY_REASON_CODE: Final[str] = "history_last"
-_MANUAL_REASON_CODE: Final[str] = "manager_custom"
-
 
 class CallbackFlowSG(StatesGroup):
-    """FSM states for the [↩️ В обзвон] flow (Phase S12 one-step)."""
-
     step0_suggestions = State()
     waiting_input = State()
+    confirming = State()
+
+
+class ReturnReason(StrEnum):
+    READY = "ready"
+    CUSTOM = "custom"
+    BACK = "back"
+
+
+class ReturnReasonCb(CallbackData, prefix="rr"):
+    reason: ReturnReason
+
+
+class ReturnConfirmAction(StrEnum):
+    YES = "y"
+    NO = "n"
+
+
+class ReturnConfirmCb(CallbackData, prefix="rrc"):
+    action: ReturnConfirmAction
 
 
 class _NeverEntry(Filter):
-    """Entry happens via `enter_return_flow` from card.py, never via filter.
-
-    Mirrors `archive_flow._NeverEntry` -- keeps the PreconfirmTextInputFlow
-    constructor from registering an `_on_entry` that would race the broader
-    `PotCard.filter()` on the card router (first-match-wins).
-    """
-
     async def __call__(self, _event: CallbackQuery) -> bool:
         return False
 
 
-# ---- prompt / confirm / suggestion builders (signature shape per libs/flows) ----
+# ---- 3-button preconfirm keyboard builder (S17b §3) ----------------------
 
 
-async def _suggestion_builder(
-    telegram_id: int,
-    entity_id: int,
-    lang: str,
-) -> list[Suggestion]:
-    """Placeholder -- the real builder needs `card.events`, NOT in the
-    libs/flows callback signature.
-
-    `enter_return_flow` builds the (zero or one) suggestion UPFRONT and
-    persists it via `state.update_data(suggestions=[...])` BEFORE the
-    preconfirm router takes over, so this builder is never invoked by
-    libs/flows. Returning an empty list keeps the contract honest if the FSM
-    ever lands here through a misconfigured entry.
-    """
-    _ = telegram_id, entity_id, lang
-    return []
-
-
-async def _prompt_with_suggestions(
-    telegram_id: int,
-    entity_id: int,
-    lang: str,
-) -> str:
-    """Step-0 prompt fallback. Real prompt is built by `enter_return_flow`."""
-    _ = telegram_id, entity_id, lang
-    return CallbackFlowTemplates.prompt_text(suggestion=None)
-
-
-# ---- enter_return_flow: dispatched from card.py -------------------------
+def build_return_preconfirm_keyboard(
+    *,
+    has_negative_event: bool,
+) -> InlineKeyboardMarkup:
+    t = CallbackFlowTemplates
+    ready_cb = ReturnReasonCb(reason=ReturnReason.READY).pack()
+    label = t.label_ready_reason()
+    if has_negative_event:
+        ready_btn = InlineKeyboardButton(text=label, callback_data=ready_cb)
+    else:
+        ready_btn = styled_button(label, ready_cb, style="danger")
+    custom_btn = InlineKeyboardButton(
+        text=t.label_custom_reason(),
+        callback_data=ReturnReasonCb(reason=ReturnReason.CUSTOM).pack(),
+    )
+    back_btn = InlineKeyboardButton(
+        text=t.btn_cancel_label(),
+        callback_data=ReturnReasonCb(reason=ReturnReason.BACK).pack(),
+    )
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [ready_btn, custom_btn],
+            [back_btn],
+        ],
+    )
 
 
-def _find_eligible_event_id(
-    history_events: list[CandidateEvent],
-) -> int | None:
-    """Return the id of the newest event matching `build_history_suggestion`.
+# ---- header builder (reuses archive_flow pattern) ------------------------
 
-    Mirrors the same iteration order + filtering rules so the previous_event_id
-    persisted into FSM (and ultimately into the `contact_returned_to_queue`
-    payload) references exactly the event whose text is shown to the trainee.
-    """
-    for ev in reversed(history_events):
-        if ev.event_type not in _ELIGIBLE_EVENT_TYPES:
-            continue
-        reason_code = ev.payload.get("reason_code")
-        if not isinstance(reason_code, str):
-            continue
-        if reason_code not in _CALLBACK_REASON_CODES:
-            continue
-        return ev.id
-    return None
+
+def _build_header(card: PotentialCardData) -> str:
+    from libs.common.time import business_today
+    from potential.features.potential_pipeline.render.header import (
+        build_main_card_header,
+    )
+    from potential.features.potential_pipeline.render.program_line import (
+        compute_effective_program,
+    )
+    from potential.services.track_state.coke_counter import compute_last_coke_cycle
+
+    coke_cycle = compute_last_coke_cycle(card.events, today=business_today())
+    program_type = compute_effective_program(card.contact, card.events)
+    return build_main_card_header(
+        card,
+        coke_cycle=coke_cycle,
+        program_type=program_type,
+    )
+
+
+# ---- enter_return_flow: dispatched from card.py --------------------------
 
 
 async def enter_return_flow(
     callback: CallbackQuery,
     state: FSMContext,
-    contact_id: int,
     *,
-    history_events: list[CandidateEvent],
-    lang: str,
+    card: PotentialCardData,
 ) -> None:
-    """Set up the preconfirm step 0 directly from a pre-fetched card.
-
-    Called by `handle_pot_card_action` for `CardAction.RETURN_TO_QUEUE` (any
-    non-REJECTED mode). Builds the optional history suggestion UPFRONT (using
-    `card.events` which the libs/flows suggestion-builder Callable can't
-    see), persists it (and its `previous_event_id`) in FSM, and edits the
-    main message into the chooser keyboard. When no eligible event exists,
-    transitions directly to `waiting_input` so the trainee lands on the
-    manual prompt without an empty step-0 chooser.
-    """
     assert callback.from_user is not None
     assert callback.bot is not None
     assert callback.message is not None
-    _ = lang  # consumed by the templates via `_lang_var.get()`.
 
-    suggestion = build_history_suggestion(history_events)
-    previous_event_id: int | None = None
-    if suggestion is not None:
-        previous_event_id = _find_eligible_event_id(history_events)
+    contact = card.contact
+    neg_suggestion = build_negative_event_suggestion(card.events)
+    has_neg = neg_suggestion is not None
 
-    persisted: list[dict[str, Any]] = (
-        [
-            {
-                "code": suggestion.code,
-                "label": suggestion.label,
-                "reason_ru": suggestion.reason_ru,
-                "reason_uz": suggestion.reason_uz,
-            },
-        ]
-        if suggestion is not None
-        else []
-    )
-    thread_id = getattr(callback.message, "message_thread_id", None) or 0
     await state.update_data(
-        contact_id=contact_id,
-        entry_thread_id=thread_id,
+        contact_id=contact.id,
+        entry_thread_id=getattr(callback.message, "message_thread_id", None) or 0,
         entry_msg_id=callback.message.message_id,
         source_lang=_lang_var.get(),
-        suggestions=persisted,
-        previous_event_id=previous_event_id,
+        neg_reason_ru=neg_suggestion.reason_ru if neg_suggestion else "",
+        neg_reason_uz=neg_suggestion.reason_uz if neg_suggestion else "",
+        has_negative_event=has_neg,
     )
+    await state.set_state(CallbackFlowSG.step0_suggestions)
 
-    if suggestion is None:
-        # Skip step 0 entirely -- land on the inner waiting_input state with
-        # the unified text prompt + cancel button (S13 sub-scope E: every
-        # text-input surface uses FlowPrompts.text_input() for UX
-        # consistency across the 9 LLM-flow entry points).
-        await state.set_state(CallbackFlowSG.waiting_input)
-        text = FlowPrompts.text_input()
-        kb = InlineKeyboardMarkup(
-            inline_keyboard=[
-                [
-                    InlineKeyboardButton(
-                        text=CallbackFlowTemplates.btn_cancel_label(),
-                        callback_data=FlowStepCb(step=FlowStepAction.CANCEL).pack(),
-                    ),
-                ],
-            ],
-        )
-    else:
-        await state.set_state(CallbackFlowSG.step0_suggestions)
-        text = CallbackFlowTemplates.prompt_text(suggestion=suggestion)
-        kb = _build_step0_keyboard(suggestion)
+    header = _build_header(card)
+    prompt = CallbackFlowTemplates.preconfirm_prompt()
+    text = f"{header}\n\n{prompt}"
 
+    kb = build_return_preconfirm_keyboard(has_negative_event=has_neg)
     await edit_message(
         callback.bot,
         chat_id=callback.from_user.id,
         message_id=callback.message.message_id,
         text=text,
         reply_markup=kb,
+        parse_mode="HTML",
     )
     logger.info(
         "callback_flow_entered",
         telegram_id=callback.from_user.id,
-        contact_id=contact_id,
-        has_suggestion=suggestion is not None,
-        previous_event_id=previous_event_id,
+        contact_id=contact.id,
     )
 
 
-def _build_step0_keyboard(suggestion: Suggestion) -> InlineKeyboardMarkup:
-    """Step-0 keyboard: history-pick + manual + cancel.
-
-    Mirrors `libs/flows/preconfirm._kb` but uses the dedicated history button
-    label (`btn_use_history_label`) so the verb stays `[✅ Использовать эту
-    причину]` instead of `Suggestion.label` (which carries the reason text
-    -- already shown above the keyboard in the prompt body).
-    """
-    rows: list[list[InlineKeyboardButton]] = [
-        [
-            InlineKeyboardButton(
-                text=CallbackFlowTemplates.btn_use_history_label(suggestion),
-                callback_data=SugCb(action=_SugAction.PICK, idx=0).pack(),
-            ),
-        ],
-        [
-            InlineKeyboardButton(
-                text=CallbackFlowTemplates.manual_button_label(),
-                callback_data=SugCb(action=_SugAction.MANUAL).pack(),
-            ),
-        ],
-        [
-            InlineKeyboardButton(
-                text=CallbackFlowTemplates.btn_cancel_label(),
-                callback_data=FlowStepCb(step=FlowStepAction.CANCEL).pack(),
-            ),
-        ],
-    ]
-    return InlineKeyboardMarkup(inline_keyboard=rows)
+# ---- popup for red button ------------------------------------------------
 
 
-# ---- consumer router: PICK / inner SAVE / CANCEL handlers ----------------
+def _red_button_popup(reason: ReturnReason, data: dict[str, Any]) -> str | None:
+    if reason == ReturnReason.READY and not data.get("has_negative_event", False):
+        return CallbackFlowTemplates.popup_no_ready_reason()
+    return None
+
+
+# ---- confirmation card builder -------------------------------------------
+
+
+def _build_confirmation_keyboard() -> InlineKeyboardMarkup:
+    t = CallbackFlowTemplates
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text=t.btn_confirm_yes(),
+                    callback_data=ReturnConfirmCb(
+                        action=ReturnConfirmAction.YES,
+                    ).pack(),
+                ),
+                InlineKeyboardButton(
+                    text=t.btn_confirm_no(),
+                    callback_data=ReturnConfirmCb(
+                        action=ReturnConfirmAction.NO,
+                    ).pack(),
+                ),
+            ],
+        ],
+    )
+
+
+async def _show_confirmation(
+    state: FSMContext,
+    bot: Bot,
+    card_fetcher: CardFetcher,
+    *,
+    contact_id: int,
+    telegram_id: int,
+    entry_msg_id: int,
+    reason_code: str,
+    short_ru: str,
+    short_uz: str,
+    full_ru: str,
+    full_uz: str,
+    normalized_by_llm: bool,
+) -> None:
+    await state.update_data(
+        confirm_reason_code=reason_code,
+        confirm_short_ru=short_ru,
+        confirm_short_uz=short_uz,
+        confirm_full_ru=full_ru or short_ru,
+        confirm_full_uz=full_uz or short_uz,
+        confirm_normalized_by_llm=normalized_by_llm,
+    )
+    await state.set_state(CallbackFlowSG.confirming)
+
+    card = await card_fetcher.fetch_card(
+        contact_id=contact_id,
+        telegram_id=telegram_id,
+    )
+    header = _build_header(card)
+    display_lang = _lang_var.get()
+    reason_display = (
+        (full_uz or short_uz) if display_lang == "uz" else (full_ru or short_ru)
+    )
+    prompt = CallbackFlowTemplates.confirmation_prompt()
+    text = f'{header}\n\n{prompt}\n\n"{_html.escape(reason_display)}"'
+
+    await edit_message(
+        bot,
+        chat_id=telegram_id,
+        message_id=entry_msg_id,
+        text=text,
+        reply_markup=_build_confirmation_keyboard(),
+        parse_mode="HTML",
+    )
+    logger.info(
+        "callback_confirmation_shown",
+        telegram_id=telegram_id,
+        contact_id=contact_id,
+        reason_code=reason_code,
+    )
+
+
+# ---- re-render preconfirm from fresh card --------------------------------
+
+
+async def _rerender_preconfirm(
+    cb: CallbackQuery,
+    state: FSMContext,
+    card: PotentialCardData,
+) -> None:
+    assert cb.from_user is not None
+    assert cb.bot is not None
+
+    neg_suggestion = build_negative_event_suggestion(card.events)
+    has_neg = neg_suggestion is not None
+
+    await state.update_data(
+        has_negative_event=has_neg,
+        neg_reason_ru=neg_suggestion.reason_ru if neg_suggestion else "",
+        neg_reason_uz=neg_suggestion.reason_uz if neg_suggestion else "",
+    )
+    await state.set_state(CallbackFlowSG.step0_suggestions)
+
+    header = _build_header(card)
+    prompt = CallbackFlowTemplates.preconfirm_prompt()
+    text = f"{header}\n\n{prompt}"
+
+    data = await state.get_data()
+    entry_msg_id = int(data["entry_msg_id"])
+    kb = build_return_preconfirm_keyboard(has_negative_event=has_neg)
+    await edit_message(
+        cb.bot,
+        chat_id=cb.from_user.id,
+        message_id=entry_msg_id,
+        text=text,
+        reply_markup=kb,
+        parse_mode="HTML",
+    )
+
+
+# ---- consumer router: all handlers ----------------------------------------
 
 
 def create_callback_flow_router() -> Router:
-    """FSM constructor (preconfirm + inner text_input) + consumer @inject handlers."""
     text_config = TextInputLLMConfig(
         states=CallbackFlowSG,
         entry_filter=_NeverEntry(),
         prompt_text=flow_prompt_text_input,
         btn_cancel_label=CallbackFlowTemplates.btn_cancel_label(),
     )
-    config = PreconfirmConfig(
-        states=CallbackFlowSG,
-        entry_filter=_NeverEntry(),
-        prompt_text=_prompt_with_suggestions,
-        suggestion_builder=_suggestion_builder,
-        manual_button_label=CallbackFlowTemplates.manual_button_label(),
-        btn_cancel_label=CallbackFlowTemplates.btn_cancel_label(),
-        text_input=text_config,
-    )
     parent = Router(name="callback_flow")
-    parent.include_router(create_preconfirm_router(config))
+    parent.include_router(create_text_input_llm_router(text_config))
 
-    # ---- PICK on step-0 ------------------------------------------------
+    # ---- Reason buttons on step0 ----
 
     @parent.callback_query(
         StateFilter(CallbackFlowSG.step0_suggestions),
-        SugCb.filter(F.action == _SugAction.PICK),
+        ReturnReasonCb.filter(),
     )
     @flags.callback_answer(pre=False)
     @inject
-    async def on_pick(
+    async def on_reason(
         cb: CallbackQuery,
         state: FSMContext,
-        callback_data: SugCb,
+        callback_data: ReturnReasonCb,
         callback_answer: CallbackAnswer,
-        queue_returner: FromDishka[QueueReturner],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
-        redis: FromDishka[Redis],
     ) -> None:
-        result = await build_suggestion_context(cb, state, callback_data)
-        if result is None:
-            # Stale idx (kept keyboard across restart) -- toast + return.
-            assert cb.from_user is not None
-            logger.info(
-                "callback_pick_stale_idx",
-                telegram_id=cb.from_user.id,
-                idx=callback_data.idx,
-            )
-            callback_answer.text = MainCardTemplates.popup_session_expired()
+        assert cb.from_user is not None
+        reason = callback_data.reason
+
+        if reason == ReturnReason.BACK:
+            await _handle_back(cb, state, card_fetcher, bot)
             return
-        ctx, _suggestion = result
-        # Pull previous_event_id BEFORE clearing FSM (ctx already snapshot'd
-        # the rest of the flow data).
+
+        if reason == ReturnReason.CUSTOM:
+            await _handle_custom(cb, state, bot)
+            return
+
         data = await state.get_data()
-        prev_raw = data.get("previous_event_id")
-        previous_event_id: int | None = (
-            int(prev_raw) if isinstance(prev_raw, int) else None
-        )
-        # PM-S3-4: clear FSM BEFORE business logic so an idempotent retry
-        # (double tap that races) finds a clean slate.
-        await state.clear()
-        await _return_and_render(
-            bot=bot,
-            redis=redis,
-            queue_returner=queue_returner,
-            card_fetcher=card_fetcher,
-            callback_answer=callback_answer,
-            telegram_id=ctx.telegram_id,
-            contact_id=ctx.entity_id,
-            entry_msg_id=ctx.entry_msg_id,
-            reason_code=_HISTORY_REASON_CODE,
-            short_ru=ctx.short_ru,
-            short_uz=ctx.short_uz,
-            original_lang="uz" if ctx.original_lang == "uz" else "ru",
-            normalized_by_llm=ctx.normalized_by_llm,
-            previous_event_id=previous_event_id,
+        contact_id = int(data["contact_id"])
+
+        popup = _red_button_popup(reason, data)
+        if popup is not None:
+            callback_answer.text = popup
+            return
+
+        short_ru = data.get("neg_reason_ru", "")
+        short_uz = data.get("neg_reason_uz", "")
+        await _show_confirmation(
+            state,
+            bot,
+            card_fetcher,
+            contact_id=contact_id,
+            telegram_id=cb.from_user.id,
+            entry_msg_id=int(data["entry_msg_id"]),
+            reason_code="negative_event",
+            short_ru=short_ru,
+            short_uz=short_uz,
+            full_ru=short_ru,
+            full_uz=short_uz,
+            normalized_by_llm=False,
         )
 
-    # ---- inner one-step SAVE (text-input → LLM → return in one trip) ----
+    # ---- Text input SAVE → confirmation (not immediate return) ----
 
     @parent.message(CallbackFlowSG.waiting_input, F.text)
-    @flags.callback_answer(pre=False)
     @inject
     async def on_input_save(
         msg: Message,
         state: FSMContext,
-        callback_answer: CallbackAnswer,
         llm: FromDishka[LLMNormalizer],
-        queue_returner: FromDishka[QueueReturner],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
-        redis: FromDishka[Redis],
     ) -> None:
         ctx = await normalize_text_input(msg, state, llm)
-        await state.clear()
-        # S13 sub-scope D: LLM failure → render main card with banner; no return
-        # event written. Trainee re-enters via the same return flow once LLM is back.
         if ctx.llm_failed:
+            await state.set_state(None)
             card_failed = await card_fetcher.fetch_card(
                 contact_id=ctx.entity_id,
                 telegram_id=ctx.telegram_id,
@@ -438,81 +428,210 @@ def create_callback_flow_router() -> Router:
                 error_banner=banner,
             )
             return
+        await _show_confirmation(
+            state,
+            bot,
+            card_fetcher,
+            contact_id=ctx.entity_id,
+            telegram_id=ctx.telegram_id,
+            entry_msg_id=ctx.entry_msg_id,
+            reason_code="manager_custom",
+            short_ru=ctx.short_ru,
+            short_uz=ctx.short_uz,
+            full_ru=ctx.full_ru,
+            full_uz=ctx.full_uz,
+            normalized_by_llm=ctx.normalized_by_llm,
+        )
+
+    # ---- Confirmation [✅ Да] ----
+
+    @parent.callback_query(
+        StateFilter(CallbackFlowSG.confirming),
+        ReturnConfirmCb.filter(F.action == ReturnConfirmAction.YES),
+    )
+    @flags.callback_answer(pre=False)
+    @inject
+    async def on_confirm_yes(
+        cb: CallbackQuery,
+        state: FSMContext,
+        callback_answer: CallbackAnswer,
+        queue_returner: FromDishka[QueueReturner],
+        card_fetcher: FromDishka[CardFetcher],
+        bot: FromDishka[Bot],
+        redis: FromDishka[Redis],
+    ) -> None:
+        assert cb.from_user is not None
+        data = await state.get_data()
+        await state.clear()
         await _return_and_render(
             bot=bot,
             redis=redis,
             queue_returner=queue_returner,
             card_fetcher=card_fetcher,
             callback_answer=callback_answer,
-            telegram_id=ctx.telegram_id,
-            contact_id=ctx.entity_id,
-            entry_msg_id=ctx.entry_msg_id,
-            reason_code=_MANUAL_REASON_CODE,
-            short_ru=ctx.short_ru,
-            short_uz=ctx.short_uz,
-            original_lang="uz" if ctx.original_lang == "uz" else "ru",
-            normalized_by_llm=ctx.normalized_by_llm,
+            telegram_id=cb.from_user.id,
+            contact_id=int(data["contact_id"]),
+            entry_msg_id=int(data["entry_msg_id"]),
+            reason_code=str(data["confirm_reason_code"]),
+            short_ru=str(data["confirm_short_ru"]),
+            short_uz=str(data["confirm_short_uz"]),
+            original_lang="uz" if data.get("source_lang") == "uz" else "ru",
+            normalized_by_llm=bool(data.get("confirm_normalized_by_llm", False)),
             previous_event_id=None,
-            full_ru=ctx.full_ru,
-            full_uz=ctx.full_uz,
+            full_ru=str(data.get("confirm_full_ru", "")),
+            full_uz=str(data.get("confirm_full_uz", "")),
         )
 
-    # ---- CANCEL (step-0 + inner) ---------------------------------------
+    # ---- Confirmation [❌ Нет] → back to preconfirm ----
 
     @parent.callback_query(
-        StateFilter(CallbackFlowSG.step0_suggestions, CallbackFlowSG.waiting_input),
-        FlowStepCb.filter(F.step == FlowStepAction.CANCEL),
+        StateFilter(CallbackFlowSG.confirming),
+        ReturnConfirmCb.filter(F.action == ReturnConfirmAction.NO),
     )
     @inject
-    async def on_cancel(
+    async def on_confirm_no(
         cb: CallbackQuery,
         state: FSMContext,
         card_fetcher: FromDishka[CardFetcher],
-        bot: FromDishka[Bot],
     ) -> None:
-        """Return to the previous main card without writing anything.
-
-        PM-S4-3: `state.set_state(None)` preserves FSM data (contact_id /
-        entry_msg_id) so the re-render below has what it needs.
-        """
         assert cb.from_user is not None
         data = await state.get_data()
-        telegram_id = cb.from_user.id
-        contact_id = int(data.get("contact_id", 0))
-        entry_msg_id = int(data.get("entry_msg_id", 0))
-        await state.set_state(None)
-        if contact_id == 0 or entry_msg_id == 0:
-            logger.warning(
-                "callback_flow_cancel_missing_fsm_data",
-                telegram_id=telegram_id,
-            )
-            return
+        contact_id = int(data["contact_id"])
         contact_missing = False
         try:
             card = await card_fetcher.fetch_card(
                 contact_id=contact_id,
-                telegram_id=telegram_id,
+                telegram_id=cb.from_user.id,
             )
         except* ContactNotFoundError:
             contact_missing = True
         if contact_missing:
             logger.warning(
-                "callback_cancel_contact_not_found",
-                telegram_id=telegram_id,
+                "callback_confirm_no_contact_not_found",
+                telegram_id=cb.from_user.id,
                 contact_id=contact_id,
             )
             return
-        fire_and_forget_card_render(
-            bot,
-            telegram_id,
-            card,
-            msg_id=entry_msg_id,
+        logger.info(
+            "callback_confirm_no",
+            telegram_id=cb.from_user.id,
+            contact_id=contact_id,
         )
+        await _rerender_preconfirm(cb, state, card)
+
+    # ---- CANCEL on waiting_input → back to preconfirm ----
+
+    @parent.callback_query(
+        StateFilter(CallbackFlowSG.waiting_input),
+        FlowStepCb.filter(F.step == FlowStepAction.CANCEL),
+    )
+    @inject
+    async def on_text_cancel(
+        cb: CallbackQuery,
+        state: FSMContext,
+        card_fetcher: FromDishka[CardFetcher],
+    ) -> None:
+        assert cb.from_user is not None
+        data = await state.get_data()
+        contact_id = int(data["contact_id"])
+        contact_missing = False
+        try:
+            card = await card_fetcher.fetch_card(
+                contact_id=contact_id,
+                telegram_id=cb.from_user.id,
+            )
+        except* ContactNotFoundError:
+            contact_missing = True
+        if contact_missing:
+            logger.warning(
+                "callback_text_cancel_contact_not_found",
+                telegram_id=cb.from_user.id,
+                contact_id=contact_id,
+            )
+            return
+        logger.info(
+            "callback_text_cancel",
+            telegram_id=cb.from_user.id,
+            contact_id=contact_id,
+        )
+        await _rerender_preconfirm(cb, state, card)
 
     return parent
 
 
-# ---- shared write + render helper ---------------------------------------
+# ---- helper: [◀ Назад] returns to main card ------------------------------
+
+
+async def _handle_back(
+    cb: CallbackQuery,
+    state: FSMContext,
+    card_fetcher: CardFetcher,
+    bot: Bot,
+) -> None:
+    assert cb.from_user is not None
+    data = await state.get_data()
+    telegram_id = cb.from_user.id
+    contact_id = int(data.get("contact_id", 0))
+    entry_msg_id = int(data.get("entry_msg_id", 0))
+    await state.set_state(None)
+    contact_missing = False
+    try:
+        card = await card_fetcher.fetch_card(
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+        )
+    except* ContactNotFoundError:
+        contact_missing = True
+    if contact_missing:
+        logger.warning(
+            "callback_back_contact_not_found",
+            telegram_id=telegram_id,
+            contact_id=contact_id,
+        )
+        return
+    fire_and_forget_card_render(
+        bot,
+        telegram_id,
+        card,
+        msg_id=entry_msg_id,
+    )
+
+
+# ---- helper: [✏️ Своя] → text input flow --------------------------------
+
+
+async def _handle_custom(
+    cb: CallbackQuery,
+    state: FSMContext,
+    bot: Bot,
+) -> None:
+    assert cb.from_user is not None
+    assert cb.bot is not None
+    data = await state.get_data()
+    entity_id = int(data["contact_id"])
+    lang = _lang_var.get()
+    text = await flow_prompt_text_input(cb.from_user.id, entity_id, lang)
+    kb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text=CallbackFlowTemplates.btn_cancel_label(),
+                    callback_data=FlowStepCb(step=FlowStepAction.CANCEL).pack(),
+                ),
+            ],
+        ],
+    )
+    await state.set_state(CallbackFlowSG.waiting_input)
+    await edit_message(
+        cb.bot,
+        chat_id=cb.from_user.id,
+        message_id=int(data["entry_msg_id"]),
+        text=text,
+        reply_markup=kb,
+    )
+
+
+# ---- shared write + render helper ----------------------------------------
 
 
 async def _return_and_render(
@@ -534,22 +653,6 @@ async def _return_and_render(
     full_ru: str = "",
     full_uz: str = "",
 ) -> None:
-    """Run `return_to_queue` then re-fetch + render the confirmation card.
-
-    On `CallbackQueueWriteError` we log + skip the confirmation render: the
-    transaction rolled back, so the trainee's card state is unchanged.
-    Re-rendering the original card would be redundant (no edit needed); the
-    trainee sees the existing intermediate screen and can tap SAVE again.
-
-    AFTER a successful txn, `remove_contact_from_all_batches` strips the
-    contact id from every trainee's persisted Redis batch. Wrapped in the
-    helper itself to swallow Redis errors -- failure must NOT corrupt the
-    user-visible result (eventual consistency contract; stale ids self-heal
-    on /start).
-
-    `ContactNotFoundError` from the post-commit `fetch_card` is wrapped by
-    `TaskGroup` inside `TraineeCardService.fetch_card`, hence `except*`.
-    """
     eid: int | None = None
     try:
         eid = await queue_returner.return_to_queue(
@@ -565,14 +668,11 @@ async def _return_and_render(
             full_uz=full_uz or short_uz,
         )
     except CallbackAlreadyReturned:
-        # Stale-keyboard double-tap: terminal event already written.
-        # Treat as success — re-render the card so trainee sees the result.
         logger.info(
             "callback_return_to_queue_already_returned",
             telegram_id=telegram_id,
             contact_id=contact_id,
         )
-        # Fall through to confirmation render; eid stays None (already-done path).
     except CallbackQueueWriteError:
         logger.exception(
             "callback_return_to_queue_failed",
@@ -583,7 +683,6 @@ async def _return_and_render(
         callback_answer.text = MainCardTemplates.popup_save_failed_retry()
         return
 
-    # Best-effort cross-trainee Redis cleanup -- swallowed inside the helper.
     await remove_contact_from_all_batches(redis, contact_id)
 
     contact_missing = False
@@ -612,6 +711,11 @@ async def _return_and_render(
 
 __all__ = [
     "CallbackFlowSG",
+    "ReturnConfirmAction",
+    "ReturnConfirmCb",
+    "ReturnReason",
+    "ReturnReasonCb",
+    "build_return_preconfirm_keyboard",
     "create_callback_flow_router",
     "enter_return_flow",
 ]

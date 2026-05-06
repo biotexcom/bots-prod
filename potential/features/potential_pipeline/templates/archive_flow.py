@@ -1,9 +1,9 @@
-"""Bilingual templates for the archive flow (Phase S6 Phase 8).
+"""Bilingual templates for the archive flow (S17a).
 
 Covers all trainee-facing strings for `[🗑 В архив]`:
-  * Auto-criteria suggestion labels (age out of range, cesarean ≥2, no
-    children, doctor-reject reuse).
-  * Step-0 preconfirm prompt + manual fallback.
+  * S17a 6-button preconfirm grid labels + red-button popups.
+  * Simplified auto-criteria reason texts (just noun, no numbers).
+  * Confirmation card (Yes/No).
   * Inner text-input flow prompts/confirm/manual.
   * Final "В архиве" confirmation card.
   * Popups (already-archived, archive write failure).
@@ -20,84 +20,107 @@ from libs.i18n import _t
 class ArchiveFlowTemplates:
     """All trainee-facing texts for the [🗑 В архив] flow."""
 
-    # --- Step 0 -- preconfirm prompt ---
+    # --- S17a 6-button labels (design §2) ---
 
     @staticmethod
-    def prompt_with_suggestions() -> str:
-        return _t(
-            ru="🗑 В архив?\n\nВозможные причины по данным:",
-            uz="🗑 Arxivga?\n\nMa'lumotlar bo'yicha mumkin bo'lgan sabablar:",
-        )
+    def label_ready_reason() -> str:
+        return _t(ru="📋 Готовая", uz="📋 Tayyor")
 
     @staticmethod
-    def prompt_no_suggestions() -> str:
-        return _t(
-            ru="🗑 В архив?\n\nПо данным причин нет. Напиши причину.",
-            uz="🗑 Arxivga?\n\nMa'lumotlar bo'yicha sabab yo'q. Sababni yozing.",
-        )
-
-    # --- Step 0 -- buttons ---
+    def label_custom_reason() -> str:
+        return _t(ru="✏️ Своя", uz="✏️ O'zimning")
 
     @staticmethod
-    def btn_manual() -> str:
-        return _t(ru="✏️ Своя причина", uz="✏️ O'z sababim")
+    def label_age() -> str:
+        return _t(ru="👴 Возраст", uz="👴 Yosh")
+
+    @staticmethod
+    def label_cesarean() -> str:
+        return _t(ru="✂️ Кесарево", uz="✂️ Kesarcha")
+
+    @staticmethod
+    def label_no_children() -> str:
+        return _t(ru="👶 Без детей", uz="👶 Bolalar yo'q")
 
     @staticmethod
     def btn_cancel() -> str:
         return _t(ru="◀ Назад", uz="◀ Orqaga")
 
-    # --- Auto-criteria suggestion labels ---
+    # --- Simplified reason texts (persisted into event payload, S17a §6) ---
 
     @staticmethod
-    def label_age(*, age: int) -> str:
-        return _t(
-            ru=f"✅ Возраст {age}",
-            uz=f"✅ Yosh {age}",
-        )
+    def reason_age_ru() -> str:
+        return "Возраст"
 
     @staticmethod
-    def label_cesarean(*, count: int) -> str:
-        return _t(
-            ru=f"✅ Кесарево {count}",
-            uz=f"✅ Kesarcha {count}",
-        )
+    def reason_age_uz() -> str:
+        return "Yosh"
 
     @staticmethod
-    def label_no_children() -> str:
-        return _t(ru="✅ Нет детей", uz="✅ Bolalar yo'q")
+    def reason_cesarean_ru() -> str:
+        return "Кесарево"
 
     @staticmethod
-    def label_doctor_reject_reused() -> str:
-        return _t(
-            ru="✅ Использовать причину врача",
-            uz="✅ Shifokor sababidan foydalanish",
-        )
-
-    # --- Auto-criteria reason texts (persisted into event payload) ---
-
-    @staticmethod
-    def reason_age_ru(*, age: int) -> str:
-        return f"Возраст {age} (допустимо 18–38)"
-
-    @staticmethod
-    def reason_age_uz(*, age: int) -> str:
-        return f"Yosh {age} (ruxsat 18–38)"
-
-    @staticmethod
-    def reason_cesarean_ru(*, count: int) -> str:
-        return f"Кесарево {count} (допустимо до 1)"
-
-    @staticmethod
-    def reason_cesarean_uz(*, count: int) -> str:
-        return f"Kesarcha {count} (ruxsat 1 gacha)"
+    def reason_cesarean_uz() -> str:
+        return "Kesarcha"
 
     @staticmethod
     def reason_no_children_ru() -> str:
-        return "Нет детей (нужны дети)"
+        return "Без детей"
 
     @staticmethod
     def reason_no_children_uz() -> str:
-        return "Bolalar yo'q (bolalar kerak)"
+        return "Bolalar yo'q"
+
+    # --- Red-button popups (S17a design §2) ---
+
+    @staticmethod
+    def popup_no_ready_reason() -> str:
+        return _t(
+            ru="⚠️ Нет готовой причины в истории",
+            uz="⚠️ Tarixda tayyor sabab yo'q",
+        )
+
+    @staticmethod
+    def popup_age_normal() -> str:
+        return _t(ru="⚠️ Возраст в норме", uz="⚠️ Yosh me'yorda")
+
+    @staticmethod
+    def popup_cesarean_low() -> str:
+        return _t(
+            ru="⚠️ Меньше 2 кесаревых",
+            uz="⚠️ 2 ta kesarchadan kam",
+        )
+
+    @staticmethod
+    def popup_has_children() -> str:
+        return _t(ru="⚠️ Есть дети", uz="⚠️ Bolalari bor")
+
+    # --- S17a preconfirm prompt ---
+
+    @staticmethod
+    def preconfirm_prompt() -> str:
+        return _t(
+            ru="🗑 Архив\n\nВыбери причину:",
+            uz="🗑 Arxiv\n\nSababni tanlang:",
+        )
+
+    # --- S17a confirmation card (design §7) ---
+
+    @staticmethod
+    def confirmation_prompt() -> str:
+        return _t(
+            ru="🗑 Архивировать?",
+            uz="🗑 Arxivlanadimi?",
+        )
+
+    @staticmethod
+    def btn_confirm_yes() -> str:
+        return _t(ru="✅ Да", uz="✅ Ha")
+
+    @staticmethod
+    def btn_confirm_no() -> str:
+        return _t(ru="❌ Нет", uz="❌ Yo'q")
 
     # --- Inner text-input flow prompts ---
 

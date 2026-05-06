@@ -1,22 +1,17 @@
-"""Bilingual templates for the [↩️ В обзвон] callback flow (Phase S6 Phase 9).
+"""Bilingual templates for the [↩️ В обзвон] callback flow (S17b).
 
 Covers all trainee-facing strings:
-  * Step-0 preconfirm prompt (with / without history suggestion).
-  * Step-0 button labels (manual, cancel).
+  * S17b 3-button preconfirm grid labels + red-button popup.
+  * Confirmation card (Yes/No).
   * Inner text-input flow prompts/confirm/manual.
   * Final "Вернули в обзвон" confirmation card.
   * Popup blocking [↩️ В обзвон] when card is in REJECTED mode.
-
-`Suggestion`-shaped step-0 wording lives in `prompt_text(suggestion)` which
-renders the "Последняя причина" line when a history suggestion is present and
-falls back to a "Причин в истории нет" prompt when it isn't.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-from libs.flows.preconfirm import Suggestion
 from libs.i18n import _t
 
 
@@ -24,61 +19,56 @@ from libs.i18n import _t
 class CallbackFlowTemplates:
     """All trainee-facing texts for the [↩️ В обзвон] flow."""
 
-    # --- Step 0 -- preconfirm prompt ---
+    # --- S17b 3-button preconfirm grid labels (design §3) ---
 
     @staticmethod
-    def prompt_text(suggestion: Suggestion | None) -> str:
-        """Top text of step 0; embeds the history reason when present.
-
-        Per `callback-flow.md` §"Шаг 1 — выбор причины":
-          * Случай A (suggestion present): prompt the trainee to reuse the
-            previous cancel reason.
-          * Случай B (no suggestion): tell the trainee no history exists and
-            invite manual input.
-        """
-        if suggestion is None:
-            return _t(
-                ru="↩️ Вернуть в обзвон?\n\nПричин в истории нет. Напиши причину.",
-                uz=(
-                    "↩️ Qo'ng'iroqlarga qaytarilsinmi?\n\n"
-                    "Tarixda sabab yo'q. Sababni yozing."
-                ),
-            )
-        return _t(
-            ru=(f'↩️ Вернуть в обзвон?\n\nПоследняя причина: "{suggestion.reason_ru}"'),
-            uz=(
-                "↩️ Qo'ng'iroqlarga qaytarilsinmi?\n\n"
-                f'Oxirgi sabab: "{suggestion.reason_uz}"'
-            ),
-        )
-
-    # --- Step 0 -- buttons ---
+    def label_ready_reason() -> str:
+        return _t(ru="📋 Готовая", uz="📋 Tayyor")
 
     @staticmethod
-    def manual_button_label() -> str:
-        return _t(ru="✏️ Своя причина", uz="✏️ O'z sababim")
+    def label_custom_reason() -> str:
+        return _t(ru="✏️ Своя", uz="✏️ O'zimning")
 
     @staticmethod
     def btn_cancel_label() -> str:
         return _t(ru="◀ Назад", uz="◀ Orqaga")
 
-    @staticmethod
-    def btn_use_history_label(suggestion: Suggestion) -> str:
-        """Label of the [✅ Использовать эту причину] button.
+    # --- S17b preconfirm prompt ---
 
-        The history reason text is shown in the `prompt_text`, not the button,
-        per `callback-flow.md` Случай A — the button stays a short verb.
-        """
-        # Suggestion is consumed by the caller for FSM persistence; we keep
-        # the button label fixed so the layout stays predictable across the
-        # 6 eligible cancel-event sources.
-        _ = suggestion
+    @staticmethod
+    def preconfirm_prompt() -> str:
         return _t(
-            ru="✅ Использовать эту причину",
-            uz="✅ Shu sababdan foydalanish",
+            ru="↩️ В обзвон\n\nВыбери причину:",
+            uz="↩️ Qo'ng'iroqlarga\n\nSababni tanlang:",
         )
 
-    # --- Inner text-input flow prompts ---
+    # --- S17b red-button popup ---
+
+    @staticmethod
+    def popup_no_ready_reason() -> str:
+        return _t(
+            ru="⚠️ Нет готовой причины в истории",
+            uz="⚠️ Tarixda tayyor sabab yo'q",
+        )
+
+    # --- S17b confirmation card (design §7) ---
+
+    @staticmethod
+    def confirmation_prompt() -> str:
+        return _t(
+            ru="↩️ Вернуть в обзвон?",
+            uz="↩️ Qo'ng'iroqlarga qaytarilsinmi?",
+        )
+
+    @staticmethod
+    def btn_confirm_yes() -> str:
+        return _t(ru="✅ Да", uz="✅ Ha")
+
+    @staticmethod
+    def btn_confirm_no() -> str:
+        return _t(ru="❌ Нет", uz="❌ Yo'q")
+
+    # --- Inner text-input flow prompts (kept from S6/S12) ---
 
     @staticmethod
     def text_prompt() -> str:
@@ -143,13 +133,6 @@ class CallbackFlowTemplates:
         available_from_iso: str,
         returned_at_iso: str,
     ) -> str:
-        """Body of the post-save confirmation card.
-
-        Per `callback-flow.md` §"Финал — карточка 'В обзвоне'":
-          * Header line with returned_at date.
-          * Reason quoted on its own line.
-          * "Перезвонят после" line with available_from date.
-        """
         return _t(
             ru=(
                 f"↩️ Вернули в обзвон {returned_at_iso}\n"
@@ -171,11 +154,6 @@ class CallbackFlowTemplates:
 
     @staticmethod
     def popup_blocked_by_rejected() -> str:
-        """Tap on [↩️ В обзвон] while card.mode == REJECTED.
-
-        Per `callback-flow.md` §"Правила": doctor reject is archive-only;
-        return-to-queue is forbidden. Bilingual, ≤200 chars.
-        """
         return _t(
             ru="⚠️ Нельзя вернуть — врач запретил, только в архив",
             uz="⚠️ Qaytarib bo'lmaydi — shifokor taqiqlagan, faqat arxivga",
@@ -183,7 +161,6 @@ class CallbackFlowTemplates:
 
     @staticmethod
     def popup_save_failed_retry() -> str:
-        """Toast on `CallbackQueueWriteError` from the service."""
         return _t(
             ru="⚠️ Сохранение не удалось, повтори",
             uz="⚠️ Saqlash bo'lmadi, qayta urin",

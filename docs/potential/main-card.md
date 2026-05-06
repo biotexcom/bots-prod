@@ -144,6 +144,16 @@ When the trainee taps `[🧪 Анализы]` from the main card AND `track_b.ki
 
 Validation does NOT re-run on retake — anketa is checked only on the FIRST tap of `[🧪 Анализы]`. Sub-treatment retake (`[🧪 Пересдача]`) goes straight into the picker.
 
+### 2.1.2 S17a — Archive/callback button color
+
+`[↩️ В обзвон]` and `[🗑 В архив]` buttons styled `danger` (red) when **any** track (A/B/C/D) is in an active state:
+- Track A/B/C: `kind` ≠ `EMPTY` and `kind` ∉ `{CLOSED_SUCCESS, CLOSED_NEGATIVE}`
+- Track D: `dif_phase == "rescheduled"` or `flight_phase == "rescheduled"`
+
+Clicking a red button shows popup `⚠️ Завершите активные действия` (no navigation).
+
+When all tracks are empty/closed → buttons are default (blue), clicking enters the archive/callback preconfirm flow.
+
 ### 2.2 Drill-down mode
 
 Tapping `[⚡ Действия]` swaps keyboard only (text unchanged):

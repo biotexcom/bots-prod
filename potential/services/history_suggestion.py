@@ -1,13 +1,13 @@
-"""History-last suggestion builder for the [↩️ В обзвон] callback flow.
+"""History suggestion builders for preconfirm flows.
 
-Phase S6 Phase 9 — finds the most recent cancellation/rejection event whose
-`reason_code` belongs to the eligible callback set, packages it as a
-`Suggestion` for `PreconfirmTextInputFlow` step 0.
+`build_history_suggestion` — callback flow (S6 Phase 9): finds the most recent
+cancellation/rejection event whose `reason_code` belongs to the eligible
+callback set.
 
-Pure function. No I/O. Synchronous. Logs only at the call site, not here.
+`build_negative_event_suggestion` — archive + callback preconfirm (S17a §4):
+finds the LATEST negative event from 5 types for the [📋 Готовая] button.
 
-`doctor_reject` is intentionally excluded (archive-only path per
-`docs/potential/callback-flow.md` §"Критерии — подсказка причины из истории").
+Pure functions. No I/O. Synchronous. Logs only at the call site, not here.
 """
 
 from __future__ import annotations
@@ -103,3 +103,62 @@ def _coalesce_str(*values: object) -> str:
         if isinstance(v, str) and v:
             return v
     return ""
+
+
+# --- S17a §4: negative-event suggestion for [📋 Готовая] button -----------
+
+_NEGATIVE_EVENT_TYPES_WITH_VERDICT: Final[frozenset[EventType]] = frozenset(
+    {
+        EventType.ANALYSIS_RESULT,
+        EventType.ANALYSIS_DONOR_RESULT,
+    }
+)
+
+_NEGATIVE_EVENT_TYPES_UNCONDITIONAL: Final[frozenset[EventType]] = frozenset(
+    {
+        EventType.DIF_SKIPPED,
+        EventType.NOT_FLOWN,
+    }
+)
+
+_TREATMENT_FAILURE_REASON_CODE: Final[str] = "not_treated"
+
+_NEGATIVE_SUGGESTION_CODE: Final[str] = "negative_event"
+
+
+def _is_negative_event(ev: CandidateEvent) -> bool:
+    if ev.event_type in _NEGATIVE_EVENT_TYPES_UNCONDITIONAL:
+        return True
+    if ev.event_type in _NEGATIVE_EVENT_TYPES_WITH_VERDICT:
+        return ev.payload.get("verdict") == "rejected"
+    if ev.event_type == EventType.ACTION_CANCELLED:
+        return ev.payload.get("reason_code") == _TREATMENT_FAILURE_REASON_CODE
+    return False
+
+
+def build_negative_event_suggestion(
+    events: Iterable[CandidateEvent],
+) -> Suggestion | None:
+    """Find the LATEST negative event and wrap as a Suggestion.
+
+    Events expected ascending by (created_at, id) per repo contract.
+    Iterates in reverse. Returns None when no negative event exists.
+    """
+    events_list = list(events)
+    for ev in reversed(events_list):
+        if _is_negative_event(ev):
+            return _negative_suggestion_from_payload(ev.payload)
+    return None
+
+
+def _negative_suggestion_from_payload(payload: dict[str, Any]) -> Suggestion:
+    short_ru = _coalesce_str(payload.get("short_ru"))
+    short_uz = _coalesce_str(payload.get("short_uz"))
+    lang = _lang_var.get()
+    label_text = short_uz if lang == "uz" else short_ru
+    return Suggestion(
+        code=_NEGATIVE_SUGGESTION_CODE,
+        label=label_text,
+        reason_ru=short_ru,
+        reason_uz=short_uz,
+    )

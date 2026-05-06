@@ -1,47 +1,36 @@
-"""Archive flow consumer for `PreconfirmTextInputFlow` (Phase S6 Phase 8).
+"""Archive flow — S17a 6-button preconfirm + Yes/No confirmation card.
 
 Wires the `[🗑 В архив]` flow:
 
-  Step 0  -- preconfirm: builds auto-criteria suggestions from `Contact` data
-            (+ optional doctor-reject reuse when `card.mode == REJECTED`).
-            Trainee picks one OR taps `✏️ Своя причина` (manual fallback).
-  Step 1+ -- inner `TextInputWithLLMFlow`: text → LLM normalize → save
-            (S12 one-step; no confirm/edit step).
-  Final   -- `ArchiveService.archive_contact(...)` writes the
-            `CONTACT_ARCHIVED` event + flips status='archived' + invokes
-            `move_to_trash` RPC inside one transaction. Card edits into the
-            "В архиве с DD.MM" confirmation card with a single
-            `[◀ К списку]` button.
+  Step 0  -- preconfirm: fixed 6-button 3×2 grid colored by contact data.
+             `[📋 Готовая]`, `[✏️ Своя]`, `[👴 Возраст]`, `[✂️ Кесарево]`,
+             `[👶 Без детей]`, `[◀ Назад]`.
+  Step 1  -- confirmation card: `[✅ Да]` → archive, `[❌ Нет]` → back to
+             preconfirm.
+  Custom  -- `[✏️ Своя]` → LLM text input → confirmation card.
 
 Routing: dispatched from `card.py::handle_pot_card_action` via the
-`enter_archive_flow` function — same pattern as `enter_period_picker` (the
-PreconfirmConfig uses `_NeverEntry` so the constructor never registers an
-entry-by-filter handler that would race the broader `PotCard.filter()` on
-the card router).
+`enter_archive_flow` function.
 
-State management (handlers.md §38):
-  * SAVE handlers call `state.clear()` BEFORE business logic (idempotent
-    retries safe).
-  * CANCEL handlers call `state.set_state(None)` to preserve FSM data so the
-    re-render of the previous screen still has `contact_id`.
-
-`reason_code` mapping per `archive-flow.md` §"События в БД":
+`reason_code` mapping:
   * `auto_criteria` — picked one of the data-driven suggestions
     (criteria_matched=[the_code]).
-  * `doctor_reject_reused` — picked the doctor-rejection reuse suggestion
-    (criteria_matched=[]).
-  * `manager_custom` — went through the manual text-input flow
-    (criteria_matched=[]).
+  * `negative_event` — picked the [📋 Готовая] button with history reason.
+  * `manager_custom` — went through the manual text-input flow.
 
-NO PII in logs (Phase 0 logging contract): only event_id / contact_id /
-telegram_id / reason_code / criteria_codes are logged.
+NO PII in logs: only event_id / contact_id / telegram_id / reason_code.
 """
 
 from __future__ import annotations
 
+import html as _html
+from enum import StrEnum
+from typing import Any
+
 import structlog
 from aiogram import Bot, F, Router, flags
 from aiogram.filters import Filter, StateFilter
+from aiogram.filters.callback_data import CallbackData
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import (
@@ -55,26 +44,22 @@ from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
 from call_bot.errors import ContactNotFoundError
-from libs.flows.preconfirm import (
-    PreconfirmConfig,
-    SugCb,
-    Suggestion,
-    _SugAction,
-    build_suggestion_context,
-    create_preconfirm_router,
-)
 from libs.flows.text_input_llm import (
     FlowStepAction,
     FlowStepCb,
     TextInputLLMConfig,
+    create_text_input_llm_router,
     normalize_text_input,
 )
 from libs.i18n import _lang_var
+from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message
 from libs.templates.flows import flow_prompt_text_input
 from potential.errors import ArchiveWriteError
 from potential.features.potential_pipeline.handlers.archive.auto_criteria import (
-    build_archive_suggestions,
+    is_age_out_of_range,
+    is_cesarean_too_many,
+    is_no_children,
 )
 from potential.features.potential_pipeline.render.archive_confirm import (
     fire_and_forget_archive_confirm_render,
@@ -92,6 +77,7 @@ from potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
 )
 from potential.models.card_data import PotentialCardData
+from potential.services.history_suggestion import build_negative_event_suggestion
 from potential.services.protocols import (
     CardFetcher,
     ContactArchiver,
@@ -102,59 +88,113 @@ logger = structlog.get_logger(__name__)
 
 
 class ArchiveFlowSG(StatesGroup):
-    """FSM states for the archive flow (Phase S12 one-step).
-
-    `step0_suggestions` is the preconfirm chooser; `waiting_input` is the
-    inner one-step text-input.
-    """
-
     step0_suggestions = State()
     waiting_input = State()
+    confirming = State()
+
+
+class ArchiveReason(StrEnum):
+    READY = "ready"
+    CUSTOM = "custom"
+    AGE = "age"
+    CESAREAN = "cesar"
+    NO_CHILDREN = "no_ch"
+    BACK = "back"
+
+
+class ArchiveReasonCb(CallbackData, prefix="ar"):
+    reason: ArchiveReason
+
+
+class ArchiveConfirmAction(StrEnum):
+    YES = "y"
+    NO = "n"
+
+
+class ArchiveConfirmCb(CallbackData, prefix="arc"):
+    action: ArchiveConfirmAction
 
 
 class _NeverEntry(Filter):
-    """Entry happens via `enter_archive_flow` from card.py, never via filter.
-
-    Mirrors `period_waiting_picker._NeverEntry` — keeps the PreconfirmTextInputFlow
-    constructor from registering an `_on_entry` that would race the broader
-    `PotCard.filter()` on the card router (first-match-wins).
-    """
-
     async def __call__(self, _event: CallbackQuery) -> bool:
         return False
 
 
-# ---- prompt / confirm / suggestion builders (signature shape per libs/flows) ----
+# ---- 6-button preconfirm keyboard builder (S17a §2) ----------------------
 
 
-async def _suggestion_builder(
-    telegram_id: int,
-    entity_id: int,
-    lang: str,
-) -> list[Suggestion]:
-    """Placeholder — the real builder needs Contact + card_mode + final, which
-    are NOT in the libs/flows callback signature.
-
-    `enter_archive_flow` builds suggestions UPFRONT and persists them via
-    `state.update_data(suggestions=[...])` BEFORE the preconfirm router takes
-    over, so this builder is never invoked by libs/flows. Returning an empty
-    list keeps the contract honest if the FSM ever lands here through a
-    misconfigured entry.
-    """
-    _ = telegram_id, entity_id, lang
-    return []
+_REASON_CONDITIONS: dict[ArchiveReason, str] = {
+    ArchiveReason.READY: "has_negative_event",
+    ArchiveReason.AGE: "age_out_of_range",
+    ArchiveReason.CESAREAN: "cesarean_too_many",
+    ArchiveReason.NO_CHILDREN: "no_children",
+}
 
 
-async def _prompt_with_suggestions(
-    telegram_id: int,
-    entity_id: int,
-    lang: str,
-) -> str:
-    _ = telegram_id, entity_id, lang
-    return ArchiveFlowTemplates.prompt_with_suggestions()
+def build_preconfirm_keyboard(
+    *,
+    has_negative_event: bool,
+    age_out_of_range: bool,
+    cesarean_too_many: bool,
+    no_children: bool,
+) -> InlineKeyboardMarkup:
+    conditions = {
+        "has_negative_event": has_negative_event,
+        "age_out_of_range": age_out_of_range,
+        "cesarean_too_many": cesarean_too_many,
+        "no_children": no_children,
+    }
+
+    def _btn(reason: ArchiveReason, label: str) -> InlineKeyboardButton:
+        cond_key = _REASON_CONDITIONS.get(reason)
+        is_blue = cond_key is None or conditions.get(cond_key, False)
+        cb_data = ArchiveReasonCb(reason=reason).pack()
+        if is_blue:
+            return InlineKeyboardButton(text=label, callback_data=cb_data)
+        return styled_button(label, cb_data, style="danger")
+
+    t = ArchiveFlowTemplates
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                _btn(ArchiveReason.READY, t.label_ready_reason()),
+                _btn(ArchiveReason.CUSTOM, t.label_custom_reason()),
+            ],
+            [
+                _btn(ArchiveReason.AGE, t.label_age()),
+                _btn(ArchiveReason.CESAREAN, t.label_cesarean()),
+            ],
+            [
+                _btn(ArchiveReason.NO_CHILDREN, t.label_no_children()),
+                InlineKeyboardButton(
+                    text=t.btn_cancel(),
+                    callback_data=ArchiveReasonCb(reason=ArchiveReason.BACK).pack(),
+                ),
+            ],
+        ],
+    )
 
 
-# ---- enter_archive_flow: dispatched from card.py ------------------------
+# ---- enter_archive_flow: dispatched from card.py --------------------------
+
+
+def _build_header(card: PotentialCardData) -> str:
+    from libs.common.time import business_today
+    from potential.features.potential_pipeline.render.header import (
+        build_main_card_header,
+    )
+    from potential.features.potential_pipeline.render.program_line import (
+        compute_effective_program,
+    )
+    from potential.services.track_state.coke_counter import compute_last_coke_cycle
+
+    coke_cycle = compute_last_coke_cycle(card.events, today=business_today())
+    program_type = compute_effective_program(card.contact, card.events)
+    return build_main_card_header(
+        card,
+        coke_cycle=coke_cycle,
+        program_type=program_type,
+    )
 
 
 async def enter_archive_flow(
@@ -163,208 +203,336 @@ async def enter_archive_flow(
     *,
     card: PotentialCardData,
 ) -> None:
-    """Set up the preconfirm step 0 directly from a pre-fetched card.
-
-    Called by `handle_pot_card_action` for `CardAction.ARCHIVE` (NORMAL +
-    REJECTED + OTHER_ACTIVE modes — archive is always available). Builds
-    auto-criteria suggestions UPFRONT (using fields that the libs/flows
-    suggestion-builder Callable can't see), persists them in FSM, and edits
-    the main message into the chooser keyboard. Bypasses the libs/flows
-    `_on_entry` because we already have the card data the suggestion builder
-    needs.
-    """
     assert callback.from_user is not None
     assert callback.bot is not None
     assert callback.message is not None
 
-    lang = _lang_var.get()
-    final_reason_ru = card.final.reason_ru if card.final is not None else None
-    final_reason_uz = card.final.reason_uz if card.final is not None else None
+    contact = card.contact
+    neg_suggestion = build_negative_event_suggestion(card.events)
+    has_neg = neg_suggestion is not None
 
-    suggestions = build_archive_suggestions(
-        card.contact,
-        lang,
-        card_mode=card.mode,
-        final_reason_ru=final_reason_ru,
-        final_reason_uz=final_reason_uz,
-    )
-    persisted = [
-        {
-            "code": s.code,
-            "label": s.label,
-            "reason_ru": s.reason_ru,
-            "reason_uz": s.reason_uz,
-        }
-        for s in suggestions
-    ]
-    thread_id = getattr(callback.message, "message_thread_id", None) or 0
+    age_flag = is_age_out_of_range(contact)
+    cesarean_flag = is_cesarean_too_many(contact)
+    no_children_flag = is_no_children(contact)
+
     await state.update_data(
-        contact_id=card.contact.id,
-        entry_thread_id=thread_id,
+        contact_id=contact.id,
+        entry_thread_id=getattr(callback.message, "message_thread_id", None) or 0,
         entry_msg_id=callback.message.message_id,
-        source_lang=lang,
-        suggestions=persisted,
+        source_lang=_lang_var.get(),
+        neg_reason_ru=neg_suggestion.reason_ru if neg_suggestion else "",
+        neg_reason_uz=neg_suggestion.reason_uz if neg_suggestion else "",
+        has_negative_event=has_neg,
+        age_out_of_range=age_flag,
+        cesarean_too_many=cesarean_flag,
+        no_children_flag=no_children_flag,
     )
     await state.set_state(ArchiveFlowSG.step0_suggestions)
 
-    text = (
-        ArchiveFlowTemplates.prompt_with_suggestions()
-        if suggestions
-        else ArchiveFlowTemplates.prompt_no_suggestions()
+    header = _build_header(card)
+    prompt = ArchiveFlowTemplates.preconfirm_prompt()
+    text = f"{header}\n\n{prompt}"
+
+    kb = build_preconfirm_keyboard(
+        has_negative_event=has_neg,
+        age_out_of_range=age_flag,
+        cesarean_too_many=cesarean_flag,
+        no_children=no_children_flag,
     )
-    kb = _build_step0_keyboard(suggestions)
     await edit_message(
         callback.bot,
         chat_id=callback.from_user.id,
         message_id=callback.message.message_id,
         text=text,
         reply_markup=kb,
+        parse_mode="HTML",
     )
     logger.info(
         "archive_flow_entered",
         telegram_id=callback.from_user.id,
-        contact_id=card.contact.id,
-    )
-    logger.debug(
-        "archive_suggestions_built",
-        telegram_id=callback.from_user.id,
-        contact_id=card.contact.id,
-        criteria_codes=sorted({s.code for s in suggestions}),
-        count=len(suggestions),
+        contact_id=contact.id,
     )
 
 
-def _build_step0_keyboard(suggestions: list[Suggestion]) -> InlineKeyboardMarkup:
-    """Step-0 keyboard: one row per suggestion + manual + cancel.
+# ---- popup for red buttons -----------------------------------------------
 
-    Mirrors `libs/flows/preconfirm._kb` — kept local because the libs/flows
-    private helper is not exported and we want full control over the row
-    layout (adding combined "all criteria" buttons in a future iteration).
-    """
-    rows: list[list[InlineKeyboardButton]] = [
-        [
-            InlineKeyboardButton(
-                text=s.label,
-                callback_data=SugCb(action=_SugAction.PICK, idx=idx).pack(),
-            ),
-        ]
-        for idx, s in enumerate(suggestions)
-    ]
-    rows.append(
-        [
-            InlineKeyboardButton(
-                text=ArchiveFlowTemplates.btn_manual(),
-                callback_data=SugCb(action=_SugAction.MANUAL).pack(),
-            ),
+
+def _red_button_popup(reason: ArchiveReason, data: dict[str, Any]) -> str | None:
+    t = ArchiveFlowTemplates
+    if reason == ArchiveReason.READY:
+        if not data.get("has_negative_event", False):
+            return t.popup_no_ready_reason()
+    elif reason == ArchiveReason.AGE:
+        if not data.get("age_out_of_range", False):
+            return t.popup_age_normal()
+    elif reason == ArchiveReason.CESAREAN:
+        if not data.get("cesarean_too_many", False):
+            return t.popup_cesarean_low()
+    elif reason == ArchiveReason.NO_CHILDREN:  # noqa: SIM102
+        if not data.get("no_children_flag", False):
+            return t.popup_has_children()
+    return None
+
+
+# ---- reason text resolvers ------------------------------------------------
+
+
+def _reason_texts(
+    reason: ArchiveReason,
+    data: dict[str, Any],
+) -> tuple[str, str, str, str]:
+    """Return (short_ru, short_uz, full_ru, full_uz) for the given reason."""
+    t = ArchiveFlowTemplates
+    if reason == ArchiveReason.READY:
+        short_ru = data.get("neg_reason_ru", "")
+        short_uz = data.get("neg_reason_uz", "")
+        return short_ru, short_uz, short_ru, short_uz
+    if reason == ArchiveReason.AGE:
+        age_ru, age_uz = t.reason_age_ru(), t.reason_age_uz()
+        return age_ru, age_uz, age_ru, age_uz
+    if reason == ArchiveReason.CESAREAN:
+        return (
+            t.reason_cesarean_ru(),
+            t.reason_cesarean_uz(),
+            t.reason_cesarean_ru(),
+            t.reason_cesarean_uz(),
+        )
+    if reason == ArchiveReason.NO_CHILDREN:
+        return (
+            t.reason_no_children_ru(),
+            t.reason_no_children_uz(),
+            t.reason_no_children_ru(),
+            t.reason_no_children_uz(),
+        )
+    msg = f"Unexpected archive reason: {reason}"
+    raise ValueError(msg)
+
+
+def _reason_code(reason: ArchiveReason) -> str:
+    if reason == ArchiveReason.READY:
+        return "negative_event"
+    return "auto_criteria"
+
+
+def _criteria_list(reason: ArchiveReason) -> list[str]:
+    if reason == ArchiveReason.AGE:
+        return ["age_out_of_range"]
+    if reason == ArchiveReason.CESAREAN:
+        return ["cesarean_too_many"]
+    if reason == ArchiveReason.NO_CHILDREN:
+        return ["no_children"]
+    return []
+
+
+# ---- confirmation card builder -------------------------------------------
+
+
+def _build_confirmation_keyboard() -> InlineKeyboardMarkup:
+    t = ArchiveFlowTemplates
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text=t.btn_confirm_yes(),
+                    callback_data=ArchiveConfirmCb(
+                        action=ArchiveConfirmAction.YES,
+                    ).pack(),
+                ),
+                InlineKeyboardButton(
+                    text=t.btn_confirm_no(),
+                    callback_data=ArchiveConfirmCb(
+                        action=ArchiveConfirmAction.NO,
+                    ).pack(),
+                ),
+            ],
         ],
     )
-    rows.append(
-        [
-            InlineKeyboardButton(
-                text=ArchiveFlowTemplates.btn_cancel(),
-                callback_data=FlowStepCb(step=FlowStepAction.CANCEL).pack(),
-            ),
-        ],
+
+
+async def _show_confirmation(
+    state: FSMContext,
+    bot: Bot,
+    card_fetcher: CardFetcher,
+    *,
+    contact_id: int,
+    telegram_id: int,
+    entry_msg_id: int,
+    reason_code: str,
+    short_ru: str,
+    short_uz: str,
+    full_ru: str,
+    full_uz: str,
+    criteria_matched: list[str],
+    normalized_by_llm: bool,
+) -> None:
+    await state.update_data(
+        confirm_reason_code=reason_code,
+        confirm_short_ru=short_ru,
+        confirm_short_uz=short_uz,
+        confirm_full_ru=full_ru or short_ru,
+        confirm_full_uz=full_uz or short_uz,
+        confirm_criteria=criteria_matched,
+        confirm_normalized_by_llm=normalized_by_llm,
     )
-    return InlineKeyboardMarkup(inline_keyboard=rows)
+    await state.set_state(ArchiveFlowSG.confirming)
+
+    card = await card_fetcher.fetch_card(
+        contact_id=contact_id,
+        telegram_id=telegram_id,
+    )
+    header = _build_header(card)
+    display_lang = _lang_var.get()
+    reason_display = (
+        (full_uz or short_uz) if display_lang == "uz" else (full_ru or short_ru)
+    )
+    prompt = ArchiveFlowTemplates.confirmation_prompt()
+    text = f'{header}\n\n{prompt}\n\n"{_html.escape(reason_display)}"'
+
+    await edit_message(
+        bot,
+        chat_id=telegram_id,
+        message_id=entry_msg_id,
+        text=text,
+        reply_markup=_build_confirmation_keyboard(),
+        parse_mode="HTML",
+    )
+    logger.info(
+        "archive_confirmation_shown",
+        telegram_id=telegram_id,
+        contact_id=contact_id,
+        reason_code=reason_code,
+    )
 
 
-# ---- consumer router: PICK / inner SAVE / CANCEL handlers ----------------
+# ---- re-render preconfirm from fresh card --------------------------------
+
+
+async def _rerender_preconfirm(
+    cb: CallbackQuery,
+    state: FSMContext,
+    card: PotentialCardData,
+) -> None:
+    assert cb.from_user is not None
+    assert cb.bot is not None
+
+    neg_suggestion = build_negative_event_suggestion(card.events)
+    has_neg = neg_suggestion is not None
+
+    age_flag = is_age_out_of_range(card.contact)
+    cesarean_flag = is_cesarean_too_many(card.contact)
+    no_children_flag = is_no_children(card.contact)
+
+    await state.update_data(
+        has_negative_event=has_neg,
+        neg_reason_ru=neg_suggestion.reason_ru if neg_suggestion else "",
+        neg_reason_uz=neg_suggestion.reason_uz if neg_suggestion else "",
+        age_out_of_range=age_flag,
+        cesarean_too_many=cesarean_flag,
+        no_children_flag=no_children_flag,
+    )
+    await state.set_state(ArchiveFlowSG.step0_suggestions)
+
+    header = _build_header(card)
+    prompt = ArchiveFlowTemplates.preconfirm_prompt()
+    text = f"{header}\n\n{prompt}"
+
+    data = await state.get_data()
+    entry_msg_id = int(data["entry_msg_id"])
+    kb = build_preconfirm_keyboard(
+        has_negative_event=has_neg,
+        age_out_of_range=age_flag,
+        cesarean_too_many=cesarean_flag,
+        no_children=no_children_flag,
+    )
+    await edit_message(
+        cb.bot,
+        chat_id=cb.from_user.id,
+        message_id=entry_msg_id,
+        text=text,
+        reply_markup=kb,
+        parse_mode="HTML",
+    )
+
+
+# ---- consumer router: all handlers ----------------------------------------
 
 
 def create_archive_flow_router() -> Router:
-    """FSM constructor (preconfirm + inner text_input) + consumer @inject handlers."""
     text_config = TextInputLLMConfig(
         states=ArchiveFlowSG,
         entry_filter=_NeverEntry(),
         prompt_text=flow_prompt_text_input,
         btn_cancel_label=ArchiveFlowTemplates.btn_cancel(),
     )
-    config = PreconfirmConfig(
-        states=ArchiveFlowSG,
-        entry_filter=_NeverEntry(),
-        prompt_text=_prompt_with_suggestions,
-        suggestion_builder=_suggestion_builder,
-        manual_button_label=ArchiveFlowTemplates.btn_manual(),
-        btn_cancel_label=ArchiveFlowTemplates.btn_cancel(),
-        text_input=text_config,
-    )
     parent = Router(name="archive_flow")
-    parent.include_router(create_preconfirm_router(config))
+    parent.include_router(create_text_input_llm_router(text_config))
 
-    # ---- PICK on step-0 ------------------------------------------------
+    # ---- Reason buttons on step0 ----
 
     @parent.callback_query(
         StateFilter(ArchiveFlowSG.step0_suggestions),
-        SugCb.filter(F.action == _SugAction.PICK),
+        ArchiveReasonCb.filter(),
     )
     @flags.callback_answer(pre=False)
     @inject
-    async def on_pick(
+    async def on_reason(
         cb: CallbackQuery,
         state: FSMContext,
-        callback_data: SugCb,
+        callback_data: ArchiveReasonCb,
         callback_answer: CallbackAnswer,
-        archiver: FromDishka[ContactArchiver],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
     ) -> None:
-        result = await build_suggestion_context(cb, state, callback_data)
-        if result is None:
-            # Stale idx (kept keyboard across restart) -- toast + return.
-            assert cb.from_user is not None
-            logger.info(
-                "archive_pick_stale_idx",
-                telegram_id=cb.from_user.id,
-                idx=callback_data.idx,
-            )
-            callback_answer.text = MainCardTemplates.popup_session_expired()
+        assert cb.from_user is not None
+        reason = callback_data.reason
+
+        if reason == ArchiveReason.BACK:
+            await _handle_back(cb, state, card_fetcher, bot)
             return
-        ctx, suggestion = result
-        if suggestion.code == "doctor_reject_reused":
-            reason_code = "doctor_reject_reused"
-            criteria: list[str] = []
-        else:
-            reason_code = "auto_criteria"
-            criteria = [suggestion.code]
-        # PM-S3-4: clear FSM BEFORE business logic so an idempotent retry
-        # (double tap that races) finds a clean slate.
-        await state.clear()
-        await _archive_and_render(
-            bot=bot,
-            archiver=archiver,
-            card_fetcher=card_fetcher,
-            callback_answer=callback_answer,
-            telegram_id=ctx.telegram_id,
-            contact_id=ctx.entity_id,
-            entry_msg_id=ctx.entry_msg_id,
-            reason_code=reason_code,
-            short_ru=ctx.short_ru,
-            short_uz=ctx.short_uz,
-            criteria_matched=criteria,
-            original_lang=ctx.original_lang,
-            normalized_by_llm=ctx.normalized_by_llm,
+
+        if reason == ArchiveReason.CUSTOM:
+            await _handle_custom(cb, state, bot)
+            return
+
+        data = await state.get_data()
+        contact_id = int(data["contact_id"])
+
+        popup = _red_button_popup(reason, data)
+        if popup is not None:
+            callback_answer.text = popup
+            return
+
+        short_ru, short_uz, full_ru, full_uz = _reason_texts(reason, data)
+        await _show_confirmation(
+            state,
+            bot,
+            card_fetcher,
+            contact_id=contact_id,
+            telegram_id=cb.from_user.id,
+            entry_msg_id=int(data["entry_msg_id"]),
+            reason_code=_reason_code(reason),
+            short_ru=short_ru,
+            short_uz=short_uz,
+            full_ru=full_ru,
+            full_uz=full_uz,
+            criteria_matched=_criteria_list(reason),
+            normalized_by_llm=False,
         )
 
-    # ---- inner one-step SAVE (text-input → LLM → archive in one trip) ---
+    # ---- Text input SAVE → confirmation (not immediate archive) ----
 
     @parent.message(ArchiveFlowSG.waiting_input, F.text)
-    @flags.callback_answer(pre=False)
     @inject
     async def on_input_save(
         msg: Message,
         state: FSMContext,
-        callback_answer: CallbackAnswer,
         llm: FromDishka[LLMNormalizer],
-        archiver: FromDishka[ContactArchiver],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
     ) -> None:
         ctx = await normalize_text_input(msg, state, llm)
-        await state.clear()
-        # S13 sub-scope D: LLM failure → render main card with banner; no archive
-        # event written. Trainee re-enters via the same archive flow once LLM is back.
         if ctx.llm_failed:
+            await state.set_state(None)
             card_failed = await card_fetcher.fetch_card(
                 contact_id=ctx.entity_id,
                 telegram_id=ctx.telegram_id,
@@ -378,74 +546,209 @@ def create_archive_flow_router() -> Router:
                 error_banner=banner,
             )
             return
+        await _show_confirmation(
+            state,
+            bot,
+            card_fetcher,
+            contact_id=ctx.entity_id,
+            telegram_id=ctx.telegram_id,
+            entry_msg_id=ctx.entry_msg_id,
+            reason_code="manager_custom",
+            short_ru=ctx.short_ru,
+            short_uz=ctx.short_uz,
+            full_ru=ctx.full_ru,
+            full_uz=ctx.full_uz,
+            criteria_matched=[],
+            normalized_by_llm=ctx.normalized_by_llm,
+        )
+
+    # ---- Confirmation [✅ Да] ----
+
+    @parent.callback_query(
+        StateFilter(ArchiveFlowSG.confirming),
+        ArchiveConfirmCb.filter(F.action == ArchiveConfirmAction.YES),
+    )
+    @flags.callback_answer(pre=False)
+    @inject
+    async def on_confirm_yes(
+        cb: CallbackQuery,
+        state: FSMContext,
+        callback_answer: CallbackAnswer,
+        archiver: FromDishka[ContactArchiver],
+        card_fetcher: FromDishka[CardFetcher],
+        bot: FromDishka[Bot],
+    ) -> None:
+        assert cb.from_user is not None
+        data = await state.get_data()
+        await state.clear()
         await _archive_and_render(
             bot=bot,
             archiver=archiver,
             card_fetcher=card_fetcher,
             callback_answer=callback_answer,
-            telegram_id=ctx.telegram_id,
-            contact_id=ctx.entity_id,
-            entry_msg_id=ctx.entry_msg_id,
-            reason_code="manager_custom",
-            short_ru=ctx.short_ru,
-            short_uz=ctx.short_uz,
-            criteria_matched=[],
-            original_lang=ctx.original_lang,
-            normalized_by_llm=ctx.normalized_by_llm,
-            full_ru=ctx.full_ru,
-            full_uz=ctx.full_uz,
+            telegram_id=cb.from_user.id,
+            contact_id=int(data["contact_id"]),
+            entry_msg_id=int(data["entry_msg_id"]),
+            reason_code=str(data["confirm_reason_code"]),
+            short_ru=str(data["confirm_short_ru"]),
+            short_uz=str(data["confirm_short_uz"]),
+            criteria_matched=list(data.get("confirm_criteria", [])),
+            original_lang=str(data.get("source_lang", "ru")),
+            normalized_by_llm=bool(data.get("confirm_normalized_by_llm", False)),
+            full_ru=str(data.get("confirm_full_ru", "")),
+            full_uz=str(data.get("confirm_full_uz", "")),
         )
 
-    # ---- CANCEL (step-0 + inner) ---------------------------------------
+    # ---- Confirmation [❌ Нет] → back to preconfirm (DL-S17-3) ----
 
     @parent.callback_query(
-        StateFilter(ArchiveFlowSG.step0_suggestions, ArchiveFlowSG.waiting_input),
-        FlowStepCb.filter(F.step == FlowStepAction.CANCEL),
+        StateFilter(ArchiveFlowSG.confirming),
+        ArchiveConfirmCb.filter(F.action == ArchiveConfirmAction.NO),
     )
     @inject
-    async def on_cancel(
+    async def on_confirm_no(
         cb: CallbackQuery,
         state: FSMContext,
         card_fetcher: FromDishka[CardFetcher],
-        bot: FromDishka[Bot],
     ) -> None:
-        """Return to the previous main card without writing anything.
-
-        PM-S4-3: `state.set_state(None)` preserves FSM data (contact_id /
-        entry_msg_id) so the re-render below has what it needs.
-        """
         assert cb.from_user is not None
         data = await state.get_data()
-        telegram_id = cb.from_user.id
-        contact_id = int(data.get("contact_id", 0))
-        entry_msg_id = int(data.get("entry_msg_id", 0))
-        await state.set_state(None)
+        contact_id = int(data["contact_id"])
         contact_missing = False
         try:
             card = await card_fetcher.fetch_card(
                 contact_id=contact_id,
-                telegram_id=telegram_id,
+                telegram_id=cb.from_user.id,
             )
         except* ContactNotFoundError:
             contact_missing = True
         if contact_missing:
             logger.warning(
-                "archive_cancel_contact_not_found",
-                telegram_id=telegram_id,
+                "archive_confirm_no_contact_not_found",
+                telegram_id=cb.from_user.id,
                 contact_id=contact_id,
             )
             return
-        fire_and_forget_card_render(
-            bot,
-            telegram_id,
-            card,
-            msg_id=entry_msg_id,
+        logger.info(
+            "archive_confirm_no",
+            telegram_id=cb.from_user.id,
+            contact_id=contact_id,
         )
+        await _rerender_preconfirm(cb, state, card)
+
+    # ---- CANCEL on waiting_input → back to preconfirm ----
+
+    @parent.callback_query(
+        StateFilter(ArchiveFlowSG.waiting_input),
+        FlowStepCb.filter(F.step == FlowStepAction.CANCEL),
+    )
+    @inject
+    async def on_text_cancel(
+        cb: CallbackQuery,
+        state: FSMContext,
+        card_fetcher: FromDishka[CardFetcher],
+    ) -> None:
+        assert cb.from_user is not None
+        data = await state.get_data()
+        contact_id = int(data["contact_id"])
+        contact_missing = False
+        try:
+            card = await card_fetcher.fetch_card(
+                contact_id=contact_id,
+                telegram_id=cb.from_user.id,
+            )
+        except* ContactNotFoundError:
+            contact_missing = True
+        if contact_missing:
+            logger.warning(
+                "archive_text_cancel_contact_not_found",
+                telegram_id=cb.from_user.id,
+                contact_id=contact_id,
+            )
+            return
+        logger.info(
+            "archive_text_cancel",
+            telegram_id=cb.from_user.id,
+            contact_id=contact_id,
+        )
+        await _rerender_preconfirm(cb, state, card)
 
     return parent
 
 
-# ---- shared write + render helper ---------------------------------------
+# ---- helper: [◀ Назад] returns to main card ------------------------------
+
+
+async def _handle_back(
+    cb: CallbackQuery,
+    state: FSMContext,
+    card_fetcher: CardFetcher,
+    bot: Bot,
+) -> None:
+    assert cb.from_user is not None
+    data = await state.get_data()
+    telegram_id = cb.from_user.id
+    contact_id = int(data.get("contact_id", 0))
+    entry_msg_id = int(data.get("entry_msg_id", 0))
+    await state.set_state(None)
+    contact_missing = False
+    try:
+        card = await card_fetcher.fetch_card(
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+        )
+    except* ContactNotFoundError:
+        contact_missing = True
+    if contact_missing:
+        logger.warning(
+            "archive_back_contact_not_found",
+            telegram_id=telegram_id,
+            contact_id=contact_id,
+        )
+        return
+    fire_and_forget_card_render(
+        bot,
+        telegram_id,
+        card,
+        msg_id=entry_msg_id,
+    )
+
+
+# ---- helper: [✏️ Своя] → text input flow --------------------------------
+
+
+async def _handle_custom(
+    cb: CallbackQuery,
+    state: FSMContext,
+    bot: Bot,
+) -> None:
+    assert cb.from_user is not None
+    assert cb.bot is not None
+    data = await state.get_data()
+    entity_id = int(data["contact_id"])
+    lang = _lang_var.get()
+    text = await flow_prompt_text_input(cb.from_user.id, entity_id, lang)
+    kb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text=ArchiveFlowTemplates.btn_cancel(),
+                    callback_data=FlowStepCb(step=FlowStepAction.CANCEL).pack(),
+                ),
+            ],
+        ],
+    )
+    await state.set_state(ArchiveFlowSG.waiting_input)
+    await edit_message(
+        cb.bot,
+        chat_id=cb.from_user.id,
+        message_id=int(data["entry_msg_id"]),
+        text=text,
+        reply_markup=kb,
+    )
+
+
+# ---- shared write + render helper -----------------------------------------
 
 
 async def _archive_and_render(
@@ -466,16 +769,6 @@ async def _archive_and_render(
     full_ru: str = "",
     full_uz: str = "",
 ) -> None:
-    """Run `archive_contact` then re-fetch and render the confirmation card.
-
-    Catches `ArchiveWriteError` so a duplicate / failed write surfaces as a
-    bilingual toast on the existing main message instead of crashing the
-    handler. The user-facing toast uses the SAME message_id (the trainee
-    sees the original card unchanged with a popup).
-
-    `ContactNotFoundError` from the post-archive `fetch_card` is wrapped by
-    `TaskGroup` inside `TraineeCardService.fetch_card`, hence `except*`.
-    """
     try:
         await archiver.archive_contact(
             contact_id=contact_id,
@@ -497,9 +790,6 @@ async def _archive_and_render(
             reason_code=reason_code,
         )
         callback_answer.text = MainCardTemplates.popup_save_failed_retry()
-        # Best-effort: re-render the original main card so the trainee can
-        # retry. Status didn't flip (txn rolled back), so the card mode is
-        # still NORMAL/REJECTED/OTHER_ACTIVE.
         contact_missing = False
         try:
             card = await card_fetcher.fetch_card(
@@ -527,10 +817,6 @@ async def _archive_and_render(
     except* ContactNotFoundError:
         contact_missing = True
     if contact_missing:
-        # Service committed; reader can't find the contact. Possible only if
-        # the get_by_id_any fallback also fails (deleted between txn commit
-        # and read — should never happen). Log and return — we cannot render
-        # a confirmation card without a Contact row.
         logger.error(
             "archive_post_commit_contact_missing",
             telegram_id=telegram_id,
@@ -545,13 +831,13 @@ async def _archive_and_render(
     )
 
 
-# Suppress unused-import flake from MainCardTemplates (kept for future
-# popup-on-already-archived path the consumer may add).
-_ = MainCardTemplates
-
-
 __all__ = [
+    "ArchiveConfirmAction",
+    "ArchiveConfirmCb",
     "ArchiveFlowSG",
+    "ArchiveReason",
+    "ArchiveReasonCb",
+    "build_preconfirm_keyboard",
     "create_archive_flow_router",
     "enter_archive_flow",
 ]
