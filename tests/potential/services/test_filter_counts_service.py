@@ -49,7 +49,7 @@ async def _emit(
     *,
     contact_id: int,
     event_type: EventType,
-    payload: dict,
+    payload: dict[str, object],
     created_by: int,
 ) -> int:
     row = await pool.fetchrow(
@@ -161,14 +161,12 @@ async def test_compute_counts_real_db_mixed_states(
 
     counts = await svc.compute_counts(telegram_id=tid)
 
-    assert counts[FilterCategory.TODAY_INBOX] == 1
-    assert counts[FilterCategory.ANALYSES] == 1
+    assert counts[FilterCategory.NEW] == 1
+    assert counts[FilterCategory.TRACK_B] == 1
     assert counts[FilterCategory.IDLE] == 1
-    # No active period -> PERIOD = 0.
-    assert counts[FilterCategory.PERIOD] == 0
-    # No FINALS in this fixture.
-    assert counts[FilterCategory.FINALS] == 0
-    # All 5 keys present.
+    assert counts[FilterCategory.TRACK_A] == 0
+    assert counts[FilterCategory.TRACK_C] == 0
+    assert counts[FilterCategory.TRACK_D] == 0
     assert set(counts.keys()) == set(FilterCategory)
 
 
@@ -198,9 +196,14 @@ async def test_compute_counts_uses_two_queries_no_n_plus_1(
     pool_cls = type(test_pool)
     original_fetch = pool_cls.fetch
 
-    async def spy_fetch(self: asyncpg.Pool, query: str, *args, **kwargs):
+    async def spy_fetch(
+        self: asyncpg.Pool,
+        query: str,
+        *args: object,
+        **kwargs: object,
+    ) -> list[asyncpg.Record]:
         fetch_calls.append(query)
-        return await original_fetch(self, query, *args, **kwargs)
+        return await original_fetch(self, query, *args, **kwargs)  # type: ignore[no-any-return]
 
     monkeypatch.setattr(pool_cls, "fetch", spy_fetch)
 

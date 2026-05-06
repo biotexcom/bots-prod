@@ -12,3 +12,7 @@ class CardSG(StatesGroup):
     """
 
     viewing = State()
+
+
+class SearchSG(StatesGroup):
+    waiting_query = State()

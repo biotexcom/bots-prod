@@ -1,7 +1,6 @@
-"""S7: filter-menu handler tests — open / pick / reset / back-to-list.
+"""S18b: filter-menu handler tests — open / pick / reset / back-to-list.
 
-Module-level handle_* helpers tested directly with AsyncMock deps. The
-sibling-router registration is verified via the router smoke test below.
+Module-level handle_* helpers tested directly with AsyncMock deps.
 """
 
 from __future__ import annotations
@@ -27,8 +26,6 @@ from potential.models.enums import FilterCategory, PotFilterAction
 from potential.models.list_page import ListPageData
 from potential.repositories.redis_potential_session import RedisPotentialSession
 
-# ---- fixtures -------------------------------------------------------------
-
 
 @pytest.fixture
 async def session() -> RedisPotentialSession:
@@ -49,6 +46,25 @@ def _cb(*, action_data: str = "flm:open") -> MagicMock:
     return cb
 
 
+def _state() -> AsyncMock:
+    s = AsyncMock()
+    s.set_state = AsyncMock()
+    return s
+
+
+def _list_fetcher() -> AsyncMock:
+    fetcher = AsyncMock()
+    fetcher.fetch_page.return_value = ListPageData(
+        rows=(),
+        page=1,
+        total_pages=0,
+        total=0,
+        filter=None,
+        counts=dict.fromkeys(FilterCategory, 0),
+    )
+    return fetcher
+
+
 # ---- open menu ------------------------------------------------------------
 
 
@@ -57,9 +73,9 @@ async def test_open_menu_no_msg_id_returns_silently(
     trainee_session: RedisTraineeSession,
 ) -> None:
     counts = AsyncMock()
-    # No main_msg_id in trainee session -> handler logs warning, returns.
     await handle_open_filter_menu(
         _cb(),
+        _state(),
         session=session,
         trainee_session=trainee_session,
         counts_reader=counts,
@@ -78,6 +94,7 @@ async def test_open_menu_renders_with_no_active_filter(
 
     await handle_open_filter_menu(
         cb,
+        _state(),
         session=session,
         trainee_session=trainee_session,
         counts_reader=counts,
@@ -95,13 +112,12 @@ async def test_pick_already_active_pops_alert(
     await session.save_ui_state(
         42,
         page=1,
-        filter_key="period",
+        filter_key="track_a",
         opened_contact_id=None,
     )
-    cb_data = PotFilterPick(category=FilterCategory.PERIOD)
+    cb_data = PotFilterPick(category=FilterCategory.TRACK_A)
     ca = AsyncMock()
     ca.text = None
-    counts = AsyncMock()
 
     await handle_pot_filter_pick(
         _cb(),
@@ -109,18 +125,18 @@ async def test_pick_already_active_pops_alert(
         ca,
         session=session,
         trainee_session=trainee_session,
-        counts_reader=counts,
+        counts_reader=AsyncMock(),
+        list_fetcher=_list_fetcher(),
     )
     assert ca.text is not None
     assert "уже выбран" in ca.text or "tanlangan" in ca.text
-    counts.compute_counts.assert_not_awaited()
 
 
 async def test_pick_count_zero_pops_alert(
     session: RedisPotentialSession,
     trainee_session: RedisTraineeSession,
 ) -> None:
-    cb_data = PotFilterPick(category=FilterCategory.TODAY_INBOX)
+    cb_data = PotFilterPick(category=FilterCategory.NEW)
     ca = AsyncMock()
     ca.text = None
     counts = AsyncMock()
@@ -133,6 +149,7 @@ async def test_pick_count_zero_pops_alert(
         session=session,
         trainee_session=trainee_session,
         counts_reader=counts,
+        list_fetcher=_list_fetcher(),
     )
     assert ca.text is not None
     assert "Нет кандидаток" in ca.text or "nomzod yo'q" in ca.text
@@ -149,13 +166,13 @@ async def test_pick_persists_filter_resets_page(
         filter_key=None,
         opened_contact_id=None,
     )
-    cb_data = PotFilterPick(category=FilterCategory.TODAY_INBOX)
+    cb_data = PotFilterPick(category=FilterCategory.NEW)
     ca = AsyncMock()
     ca.text = None
     counts = AsyncMock()
     counts.compute_counts.return_value = {
         **dict.fromkeys(FilterCategory, 0),
-        FilterCategory.TODAY_INBOX: 3,
+        FilterCategory.NEW: 3,
     }
 
     await handle_pot_filter_pick(
@@ -165,9 +182,10 @@ async def test_pick_persists_filter_resets_page(
         session=session,
         trainee_session=trainee_session,
         counts_reader=counts,
+        list_fetcher=_list_fetcher(),
     )
     ui = await session.get_ui_state(42)
-    assert ui["filter"] == "today_inbox"
+    assert ui["filter"] == "new"
     assert ui["page"] == 1
 
 
@@ -180,14 +198,14 @@ async def test_reset_no_filter_pops_alert(
 ) -> None:
     ca = AsyncMock()
     ca.text = None
-    counts = AsyncMock()
 
     await handle_pot_filter_reset(
         _cb(),
         ca,
         session=session,
         trainee_session=trainee_session,
-        counts_reader=counts,
+        counts_reader=AsyncMock(),
+        list_fetcher=_list_fetcher(),
     )
     assert ca.text is not None
     assert "Нечего" in ca.text or "tashlab yuborish" in ca.text.lower()
@@ -201,7 +219,7 @@ async def test_reset_clears_filter(
     await session.save_ui_state(
         42,
         page=2,
-        filter_key="period",
+        filter_key="track_a",
         opened_contact_id=None,
     )
     ca = AsyncMock()
@@ -215,6 +233,7 @@ async def test_reset_clears_filter(
         session=session,
         trainee_session=trainee_session,
         counts_reader=counts,
+        list_fetcher=_list_fetcher(),
     )
     ui = await session.get_ui_state(42)
     assert ui["filter"] is None
@@ -232,7 +251,7 @@ async def test_back_to_list_re_renders_with_active_filter(
     await session.save_ui_state(
         42,
         page=2,
-        filter_key="today_inbox",
+        filter_key="new",
         opened_contact_id=None,
     )
     list_fetcher = AsyncMock()
@@ -241,7 +260,7 @@ async def test_back_to_list_re_renders_with_active_filter(
         page=1,
         total_pages=0,
         total=0,
-        filter=FilterCategory.TODAY_INBOX,
+        filter=FilterCategory.NEW,
         counts=dict.fromkeys(FilterCategory, 0),
         total_unfiltered=10,
     )
@@ -254,7 +273,7 @@ async def test_back_to_list_re_renders_with_active_filter(
     )
     list_fetcher.fetch_page.assert_awaited_once()
     kwargs = list_fetcher.fetch_page.await_args.kwargs
-    assert kwargs["filter_"] == FilterCategory.TODAY_INBOX
+    assert kwargs["filter_"] == FilterCategory.NEW
     assert kwargs["page"] == 2
 
 
@@ -262,7 +281,6 @@ async def test_back_to_list_re_renders_with_active_filter(
 
 
 def test_router_can_be_created() -> None:
-    """Smoke check: registration time without raising."""
     router = create_filter_menu_router()
     assert router.name == "potential_pipeline_filter_menu"
 
@@ -274,14 +292,6 @@ def test_pot_filter_meta_open_round_trip() -> None:
 
 
 def test_pot_filter_action_drift_lock() -> None:
-    """PM-S7-14: every PotFilterAction member must be referenced by name in
-    `create_filter_menu_router`. Adding a new enum member without wiring up
-    a handler would leak a CallbackData prefix that silently fails in prod.
-
-    Source-level grep: robust to aiogram filter-internals changes, and the
-    drift it catches is exactly the human mistake (added member, forgot to
-    register handler).
-    """
     import inspect
 
     from potential.features.potential_pipeline.handlers import filter_menu

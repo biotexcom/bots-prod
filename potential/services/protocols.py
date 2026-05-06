@@ -22,6 +22,7 @@ class ListPageFetcher(Protocol):
         *,
         filter_: FilterCategory | None,
         page: int,
+        search_query: str | None = None,
     ) -> ListPageData: ...
 
 

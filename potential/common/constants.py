@@ -2,4 +2,4 @@
 
 from typing import Final
 
-PAGE_SIZE: Final[int] = 10
+PAGE_SIZE: Final[int] = 5

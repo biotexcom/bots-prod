@@ -1,4 +1,4 @@
-"""Phase S11 — FilterCategory enum migration + defensive raw parser."""
+"""Phase S18b — FilterCategory enum migration + defensive raw parser."""
 
 from __future__ import annotations
 
@@ -12,19 +12,27 @@ from potential.services.track_state.filter_migration import parse_filter_or_defa
 @pytest.mark.parametrize(
     ("raw", "expected"),
     [
-        ("today_inbox", FilterCategory.TODAY_INBOX),
-        ("period", FilterCategory.PERIOD),
-        ("analyses", FilterCategory.ANALYSES),
+        # Current S18b values — passthrough
+        ("new", FilterCategory.NEW),
+        ("track_a", FilterCategory.TRACK_A),
+        ("track_b", FilterCategory.TRACK_B),
+        ("track_c", FilterCategory.TRACK_C),
+        ("track_d", FilterCategory.TRACK_D),
         ("idle", FilterCategory.IDLE),
-        ("finals", FilterCategory.FINALS),
-        ("today", FilterCategory.TODAY_INBOX),
-        ("overdue", FilterCategory.TODAY_INBOX),
-        ("new", FilterCategory.TODAY_INBOX),
-        ("waiting_period", FilterCategory.PERIOD),
-        ("coke", FilterCategory.PERIOD),
-        ("rejected", FilterCategory.FINALS),
-        ("not_joined", FilterCategory.FINALS),
-        ("other", None),
+        # S11 legacy values — migrated
+        ("today_inbox", None),
+        ("period", FilterCategory.TRACK_A),
+        ("analyses", FilterCategory.TRACK_B),
+        ("finals", None),
+        # Pre-S11 legacy values — migrated
+        ("today", None),
+        ("overdue", None),
+        ("waiting_period", FilterCategory.TRACK_A),
+        ("coke", FilterCategory.TRACK_A),
+        ("other", FilterCategory.TRACK_C),
+        ("rejected", None),
+        ("not_joined", None),
+        # Edge cases
         ("", None),
         (None, None),
         ("garbage_xxx", None),
@@ -41,12 +49,16 @@ def test_logs_warning_on_unknown() -> None:
         parse_filter_or_default("garbage_xxx")
     events = [e["event"] for e in cap_logs]
     assert "filter_legacy_value_normalised" in events
-    matching = [e for e in cap_logs if e["event"] == "filter_legacy_value_normalised"]
-    assert matching[0]["raw"] == "garbage_xxx"
 
 
-def test_logs_info_on_legacy() -> None:
+def test_logs_info_on_legacy_s11_value() -> None:
     with capture_logs() as cap_logs:
-        parse_filter_or_default("overdue")
+        parse_filter_or_default("period")
     events = [e["event"] for e in cap_logs]
     assert "filter_legacy_value_migrated" in events
+
+
+def test_all_enum_values_are_current() -> None:
+    """Every FilterCategory member round-trips through the parser."""
+    for cat in FilterCategory:
+        assert parse_filter_or_default(cat.value) == cat

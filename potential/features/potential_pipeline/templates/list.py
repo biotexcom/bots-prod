@@ -99,48 +99,25 @@ class ListTemplates:
 
     @staticmethod
     def empty_state_for(category: FilterCategory) -> str:
-        """Phase S11 spec §4 — bilingual empty-state text per filter."""
-        if category == FilterCategory.TODAY_INBOX:
-            return _t(
-                ru="✨ Все на сегодня разобраны!",
-                uz="✨ Bugungi ishlar bajarildi!",
-            )
-        if category == FilterCategory.PERIOD:
-            return _t(
-                ru="🌙 Нет активных циклов",
-                uz="🌙 Faol sikllar yo'q",
-            )
-        if category == FilterCategory.ANALYSES:
-            return _t(
-                ru="🧪 Нет активных анализов или лечения",
-                uz="🧪 Faol tahlillar yoki davolanish yo'q",
-            )
-        if category == FilterCategory.IDLE:
-            return _t(
-                ru="💤 Никто не простаивает",
-                uz="💤 Hech kim bo'sh turmagan",
-            )
-        if category == FilterCategory.FINALS:
-            return _t(
-                ru="🔴 Финалов нет",
-                uz="🔴 Yakunlar yo'q",
-            )
-        return _t(ru="📋 Список пуст", uz="📋 Ro'yxat bo'sh")
+        from potential.features.potential_pipeline.templates.filter_menu import (
+            FilterMenuTemplates,
+        )
+
+        return FilterMenuTemplates.empty_state_for(category)
 
     @staticmethod
     def row(*, index: int, name: str | None, state_lines: list[str]) -> str:
-        """Phase S11 row — `↳ ` continuation marker for second+ state line."""
+        """S18a — two-line format. Line 1: N. Name. Line 2+: ↳ track lines."""
         from html import escape
 
         display_name = name or _t(ru="без имени", uz="ismsiz")
-        head = f"{index}. <b>{escape(display_name)}</b>"
+        head = f"{index}. {escape(display_name)}"
         if not state_lines:
             return head
-        first, rest = state_lines[0], state_lines[1:]
-        body = f" — {first}"
-        if rest:
-            body += "\n" + "\n".join(f"   ↳ {s}" for s in rest)
-        return head + body
+        if state_lines == ["🆕"]:
+            return f"{head} 🆕"
+        track_lines = "\n".join(f"   ↳ {s}" for s in state_lines)
+        return f"{head}\n{track_lines}"
 
     @staticmethod
     def btn_first() -> str:
@@ -160,10 +137,7 @@ class ListTemplates:
 
     @staticmethod
     def btn_page_counter(*, page: int, total_pages: int) -> str:
-        return _t(
-            ru=f"стр. {page}/{total_pages}",
-            uz=f"sah. {page}/{total_pages}",
-        )
+        return f"{page}/{total_pages}"
 
     @staticmethod
     def btn_filter() -> str:
@@ -171,7 +145,7 @@ class ListTemplates:
 
     @staticmethod
     def btn_refresh() -> str:
-        return "🔄"
+        return _t(ru="🔄 Обновить", uz="🔄 Yangilash")
 
     @staticmethod
     def popup_page_counter(*, page: int, total_pages: int) -> str:
@@ -195,6 +169,54 @@ class ListTemplates:
     @staticmethod
     def popup_no_prev_page() -> str:
         return _t(ru="Назад нет", uz="Orqaga yo'q")
+
+    @staticmethod
+    def popup_refreshed(*, time_str: str) -> str:
+        return _t(
+            ru=f"✅ Обновлено · {time_str}",
+            uz=f"✅ Yangilangan · {time_str}",
+        )
+
+    @staticmethod
+    def btn_search() -> str:
+        return _t(ru="🔍 Поиск", uz="🔍 Qidiruv")
+
+    @staticmethod
+    def btn_search_active(*, query: str) -> str:
+        return _t(ru=f"🔍 «{query}»", uz=f"🔍 «{query}»")
+
+    @staticmethod
+    def popup_search_hint() -> str:
+        return _t(
+            ru="Введи слово в чат для поиска",
+            uz="Qidirish uchun chatga so'z yozing",
+        )
+
+    @staticmethod
+    def popup_search_reset() -> str:
+        return _t(ru="✅ Поиск сброшен", uz="✅ Qidiruv tashlab yuborildi")
+
+    @staticmethod
+    def popup_search_too_long() -> str:
+        return _t(
+            ru="⚠️ Поиск максимум 20 символов",
+            uz="⚠️ Qidiruv maksimum 20 belgi",
+        )
+
+    @staticmethod
+    def popup_search_nothing_to_reset() -> str:
+        return _t(
+            ru="Нечего сбрасывать",
+            uz="Tashlab yuborish uchun hech narsa yo'q",
+        )
+
+    @staticmethod
+    def btn_back_from_submenu() -> str:
+        return _t(ru="◀ Назад", uz="◀ Orqaga")
+
+    @staticmethod
+    def btn_search_reset() -> str:
+        return _t(ru="🗑 Сбросить", uz="🗑 Tashlab yuborish")
 
 
 # Backwards-compat alias for S1b empty-list render.

@@ -8,16 +8,9 @@ from call_bot.models.contact import Contact
 from call_bot.models.contact_phone import ContactPhone
 from libs.common.time import business_today
 from libs.i18n import _blood_type_display, _city_display, _t
-from potential.features.potential_pipeline.render.final_line import build_final_line
 from potential.features.potential_pipeline.render.idle_line import build_idle_line
-from potential.features.potential_pipeline.render.track_a_line import (
-    build_track_a_line,
-)
 from potential.features.potential_pipeline.render.track_a_list_line import (
     build_track_a_list_line,
-)
-from potential.features.potential_pipeline.render.track_b_line import (
-    build_track_b_line,
 )
 from potential.features.potential_pipeline.render.track_b_list_line import (
     build_track_b_list_line,
@@ -28,54 +21,50 @@ from potential.features.potential_pipeline.render.track_c_list_line import (
 from potential.features.potential_pipeline.render.track_d_list_line import (
     build_track_d_list_line,
 )
-from potential.models.enums import PriorityGroup, TrackStateKind
+from potential.models.enums import PriorityGroup
 from potential.models.list_page import CandidateRow
+from potential.services.track_state.priority import (
+    group_for_track,
+    list_visible_tracks,
+)
 
 
 def format_candidate_state_lines(
     row: CandidateRow, today: date | None = None
 ) -> list[str]:
-    """Phase S11: dispatch by priority_group, use relative-date list lines.
-
-    Returns one or two state strings per candidate (spec §1.4 + §1.5).
-    Multi-track rows render with `↳` continuation marker handled by
-    `ListTemplates.row` — this function returns the raw state strings only.
-    """
+    """S18a: dispatch by priority_group + list_visible_tracks exclusivity."""
     if today is None:
         today = business_today()
 
     group = row.priority_group
 
-    if group in (PriorityGroup.REJECTED, PriorityGroup.NOT_JOINED):
-        return [build_final_line(row, today)]
-
     if group == PriorityGroup.NEW:
-        return [_t(ru="🆕 Новая карточка", uz="🆕 Yangi karta")]
+        return ["🆕"]
 
     if group == PriorityGroup.IDLE:
         return [build_idle_line(row, today)]
 
+    visible = list_visible_tracks(row)
+    if not visible:
+        return [build_idle_line(row, today)]
+
+    sorted_visible = sorted(
+        visible, key=lambda letter: int(group_for_track(row, letter))
+    )
+
+    builders = {
+        "A": lambda: build_track_a_list_line(row.track_a, today),
+        "B": lambda: build_track_b_list_line(row.track_b, today),
+        "C": lambda: build_track_c_list_line(row.track_c, today),
+        "D": lambda: build_track_d_list_line(row.track_d, today),
+    }
+
     lines: list[str] = []
-    if row.track_a.kind != TrackStateKind.EMPTY:
-        line = build_track_a_list_line(row.track_a, today)
-        if not line:
-            line = build_track_a_line(row.track_a)
-        lines.append(line)
-    if row.track_b.kind != TrackStateKind.EMPTY:
-        line = build_track_b_list_line(row.track_b, today)
-        if not line:
-            line = build_track_b_line(row.track_b)
-        lines.append(line)
-    if row.track_c.kind != TrackStateKind.EMPTY:
-        line = build_track_c_list_line(row.track_c, today)
+    for letter in sorted_visible:
+        line = builders[letter]()
         if line:
             lines.append(line)
-    track_d_line = build_track_d_list_line(row.track_d, today)
-    if track_d_line:
-        lines.append(track_d_line)
-    if lines:
-        return lines
-    return [_t(ru="💤 Без задач", uz="💤 Vazifalar yo'q")]
+    return lines if lines else ["🆕"]
 
 
 def _bmi_icon(bmi: float) -> str:

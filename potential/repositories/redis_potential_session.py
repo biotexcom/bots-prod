@@ -25,6 +25,7 @@ class PotentialUIState(TypedDict):
     page: int
     filter: str | None
     opened_contact_id: int | None
+    search_query: str | None
 
 
 def _key(tid: int) -> str:
@@ -44,6 +45,7 @@ class RedisPotentialSession:
         page: int,
         filter_key: str | None,
         opened_contact_id: int | None,
+        search_query: str | None = None,
     ) -> None:
         mapping = {
             "page": str(page),
@@ -51,6 +53,7 @@ class RedisPotentialSession:
             "opened_contact_id": (
                 str(opened_contact_id) if opened_contact_id is not None else ""
             ),
+            "search_query": search_query or "",
         }
         async with self._redis.pipeline(transaction=False) as pipe:
             pipe.hset(_key(tid), mapping=mapping)
@@ -64,6 +67,7 @@ class RedisPotentialSession:
             page=int(raw.get("page") or 0),
             filter=raw.get("filter") or None,
             opened_contact_id=int(opened) if opened else None,
+            search_query=raw.get("search_query") or None,
         )
 
     async def unlink(self, tid: int) -> None:

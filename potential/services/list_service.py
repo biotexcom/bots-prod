@@ -72,6 +72,7 @@ class ListPageService:
         *,
         filter_: FilterCategory | None,
         page: int,
+        search_query: str | None = None,
     ) -> ListPageData:
         # 1. Parallel: full unfiltered rows + per-category counts + total.
         async with asyncio.TaskGroup() as tg:
@@ -125,13 +126,18 @@ class ListPageService:
                     track_a=r.track_a,
                     track_b=r.track_b,
                     track_c=r.track_c,
+                    track_d=r.track_d,
                     final=r.final,
                     mode=r.card_mode,
-                    now=now,
                 )
             ]
         else:
             filtered = all_rows
+
+        # 4b. Apply search_query post-fold (mutually exclusive with filter).
+        if search_query:
+            q = search_query.lower()
+            filtered = [r for r in filtered if q in (r.name or "").lower()]
 
         # 5. Paginate filtered rows. Clamp page to a valid range.
         total_filtered = len(filtered)
@@ -174,6 +180,7 @@ class ListPageService:
             total_unfiltered=total_unfiltered if filter_ is not None else None,
             prev_neighbour_row=prev_neighbour,
             next_neighbour_row=next_neighbour,
+            search_query=search_query,
         )
 
     @staticmethod
@@ -205,7 +212,7 @@ class ListPageService:
             sort_key=(0, 0, 0.0, 0),
             track_d=track_d,
         )
-        group = compute_priority_group(base, now)
+        group = compute_priority_group(base)
         with_group = copy.replace(base, priority_group=group)
         sk = compute_sort_key(with_group, now)
         return copy.replace(with_group, sort_key=sk)

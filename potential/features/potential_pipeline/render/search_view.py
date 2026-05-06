@@ -1,0 +1,95 @@
+"""Search submenu render — status button + back/reset row (Phase S18b §4.9)."""
+
+from __future__ import annotations
+
+import asyncio
+
+import structlog
+from aiogram import Bot
+from aiogram.types import InlineKeyboardMarkup
+
+from libs.telegram.colored_button import ButtonStyle, styled_button
+from libs.telegram.edit_message import edit_keyboard
+from potential.features.potential_pipeline.callbacks import PotSearchMeta
+from potential.features.potential_pipeline.templates.list import ListTemplates
+from potential.models.enums import PotSearchAction
+
+logger = structlog.get_logger(__name__)
+
+_pending_renders: set[asyncio.Task[None]] = set()
+
+
+def build_search_keyboard(*, query: str | None) -> InlineKeyboardMarkup:
+    if query:
+        status_text = ListTemplates.btn_search_active(query=query)
+        status_style: ButtonStyle = "success"
+        reset_style: ButtonStyle = "primary"
+    else:
+        status_text = ListTemplates.btn_search()
+        status_style = "primary"
+        reset_style = "danger"
+
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                styled_button(
+                    text=status_text,
+                    callback_data=PotSearchMeta(action=PotSearchAction.OPEN).pack(),
+                    style=status_style,
+                ),
+            ],
+            [
+                styled_button(
+                    text=ListTemplates.btn_back_from_submenu(),
+                    callback_data=PotSearchMeta(action=PotSearchAction.BACK).pack(),
+                    style="primary",
+                ),
+                styled_button(
+                    text=ListTemplates.btn_search_reset(),
+                    callback_data=PotSearchMeta(action=PotSearchAction.RESET).pack(),
+                    style=reset_style,
+                ),
+            ],
+        ]
+    )
+
+
+async def render_search_keyboard_only(
+    *,
+    bot: Bot,
+    chat_id: int,
+    message_id: int,
+    query: str | None,
+) -> None:
+    kb = build_search_keyboard(query=query)
+    await edit_keyboard(bot, chat_id=chat_id, message_id=message_id, reply_markup=kb)
+
+
+def _on_done(task: asyncio.Task[None]) -> None:
+    _pending_renders.discard(task)
+    if task.cancelled():
+        return
+    if (exc := task.exception()) is not None:
+        logger.error("search_render_failed", exc_info=exc)
+
+
+def fire_and_forget_search_keyboard(
+    *,
+    bot: Bot,
+    chat_id: int,
+    message_id: int,
+    query: str | None,
+) -> None:
+    task = asyncio.create_task(
+        render_search_keyboard_only(
+            bot=bot, chat_id=chat_id, message_id=message_id, query=query,
+        ),
+        name=f"pot-search-kb-{chat_id}",
+    )
+    _pending_renders.add(task)
+    task.add_done_callback(_on_done)
+
+
+async def drain_pending_search_renders() -> None:
+    if _pending_renders:
+        await asyncio.gather(*_pending_renders, return_exceptions=True)

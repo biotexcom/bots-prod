@@ -1,14 +1,27 @@
-> ⚠️ **OUTDATED — pending S14–S18 rewrite (session 2026-05-04).**
+> **Updated by Phase S18a (2026-05-06)** — priority/sort/exclusivity rewrite + two-line layout + pagination.
+> **Updated by Phase S18b (2026-05-06)** — filter menu overhaul + search feature.
 >
-> This spec describes pre-S14 behavior and is **NOT a source of truth for the upcoming card/list/flow overhaul**. The authoritative design lives in:
-> - `docs/plans/2026-05-02-phase-s14-design.md` §7.7 — 16 правил (header, track-lines, icons, finalization paths, sub-card layout)
-> - `docs/plans/2026-05-02-phase-s15-design.md` — donor verdict (sur+donor program, 2-й врач)
-> - `docs/plans/2026-05-04-phase-s16-design.md` — ДИФ + Финал (Track D)
-> - `docs/plans/2026-05-04-phase-s17-design.md` — preconfirm UX (архив + обзвон)
-> - `docs/plans/2026-05-04-phase-s18-design.md` — list view overhaul
-> - `.claude/rules/development-plan.md` Phase entries — high-level pointers + 22 numbered rules
+> **S18b changes summary:**
+> - **6 icon-only filters:** `[🆕]` `[🌙💊]` `[🥼🤒🧪]` `[🔖]` `[💉🎉]` `[💤]` — no text labels, no counts on buttons.
+> - **Overlay filter menu:** opening filter only swaps keyboard (text stays). Picking a filter re-renders list with filter keyboard visible.
+> - **Search feature:** `[🔍 Поиск]` button, text input by name (ILIKE), max 20 chars, message deletion, mutual exclusion with filter.
+> - **Refresh resets all:** `[🔄 Обновить]` clears filter + search + page, popup with time `HH:MM`.
+> - **Filter persistence:** 6 new values (`new`, `track_a`..`track_d`, `idle`). Old values auto-migrated.
+> - **Search persistence:** `search_query` in Redis session, cleared on `/start`.
+> - **Default view:** no filter on first render (was `📌 На сегодня`).
 >
-> This file is updated AFTER each phase implementation per `.claude/rules/development-plan.md §1.1`. Until then — read the design docs, not this file.
+> **S18a changes summary:**
+> - **10-group hierarchy:** FINAL → DIF → NEW → WAITING_DONOR_VERDICT → ANALYSES → TREATMENT → WAITING_PERIOD → COKE → OTHER → IDLE. Dropped REJECTED/NOT_JOINED groups.
+> - **Two-line `↳` layout:** `N. Full Name` on line 1, `   ↳ icon date` per active track on line 2+. Full names (no abbreviation).
+> - **Absolute dates only:** `DD месяц` format (e.g. `12 мая`), year suffix only when year differs. No relative phrases.
+> - **5 per page** (was 10). One row of up to 5 number buttons.
+> - **Track C exclusivity in list:** when Track C active, A/B/D hidden in list (visible on card).
+> - **D + A coke parallel** allowed (DIF rescheduled + coke active). Flight phase hides coke.
+> - **Idle format:** `💤 {✅/❌} {domain_icon} {date}` — status + domain icon + absolute date.
+> - **Icons:** 🔖 for Track C (not 💭), 🥼🥼 for 2nd doctor, 💉 for DIF, 🎉 for Final.
+> - **Page counter:** `N/M` (dropped `стр.` / `sah.` prefix).
+> - **Refresh button:** `🔄 Обновить` / `🔄 Yangilash`.
+> - **Group assignment:** contact belongs to the highest-hierarchy group among its visible tracks. Within-contact track ordering: determining track first, rest in A→B→C→D order.
 
 ---
 
@@ -341,53 +354,37 @@
 
 ---
 
-## 3. Меню фильтра
+## 3. Меню фильтра (S18b)
 
-Нажатие `[🎯 Фильтр]` (или `[🎯 На сегодня]` если уже активен) → перерисовывает главное сообщение в меню фильтра:
+Нажатие `[🎯 Фильтр]` → **только клавиатура меняется** (текст списка остаётся — overlay-style):
 
 ```
-🎯 Фильтр (выбери один)
-
-
-[📌 На сегодня (8)]
-
-[🌙 Месячные (15)]
-[🧪 Анализы (5)]
-
-[💤 Простаивают (6)]
-[🔴 Отказы (15)]
-
-
-[🗑 Сбросить]   [◀ Назад]
+[🆕]      [🌙💊]      [🥼🤒🧪]
+[🔖]      [💉🎉]      [💤]
+[◀ Назад] [🗑 Сбросить]
 ```
 
-### 3.1. 5 пресетов фильтра
+### 3.1. 6 icon-only фильтров
 
 | Кнопка | Что показывает |
 |---|---|
-| `📌 На сегодня (N)` | **Default view, Inbox Zero.** Объединяет: все 🆕 новые + все просрочки (любая категория) + все сегодняшние events (М сегодня, анализы сегодня, лечение/«другое» заканчивается сегодня) |
-| `🌙 Месячные (N)` | Весь Track A: `WAITING_PERIOD` + `COKE_ACTIVE` (М ожидание + задержки + коки + перетянутые коки) |
-| `🧪 Анализы (N)` | Весь Track B: `ANALYSIS_ACTIVE` + `TREATMENT_ACTIVE` (анализы + пересдачи + ожидание результата + лечение + просрочки лечения) |
-| `💤 Простаивают (N)` | Все треки `EMPTY` или `CLOSED`, не `NEW`. Review-режим раз в неделю |
-| `🔴 Отказы (N)` | Объединение `CardMode.REJECTED` + `CardMode.NOT_JOINED`. Финалы (свежие сверху) |
-
-**Что НЕ во фильтре** (но видно в общем списке без фильтра):
-- 💊 Коки отдельно — растворены в `🌙 Месячные`
-- 🤒 Лечение отдельно — растворено в `🧪 Анализы`
-- 💭 Другое — нет отдельной кнопки (видно в общем списке)
+| `[🆕]` | Новые (никогда не было событий) |
+| `[🌙💊]` | Track A active — ждут месячные / пьют коки |
+| `[🥼🤒🧪]` | Track B active — анализы / 1-й врач / лечение / 2-й врач |
+| `[🔖]` | Track C active — Другое |
+| `[💉🎉]` | Track D active — ДИФ + Финал |
+| `[💤]` | Простаивают (все треки не active, не new) |
 
 ### 3.2. Default view
 
-При первом `/start` или возврате к фильтру после `/clear` сессии — **активный фильтр = `📌 На сегодня`**. Менеджер сразу видит свой утренний триаж.
+При первом `/start` — **без активного фильтра** (полный список).
 
 ### 3.3. Layout кнопок
 
-- По одной кнопке в ряд
-- Двойные переносы между группами:
-  - `📌 На сегодня` отдельно (главный)
-  - Группа категорий (`🌙 Месячные` + `🧪 Анализы`)
-  - Группа Review/финалы (`💤 Простаивают` + `🔴 Отказы`)
-- `[🗑 Сбросить]   [◀ Назад]` в одной строке снизу
+3×2 grid icon-only + back/reset row:
+- Row 1: `[🆕]` `[🌙💊]` `[🥼🤒🧪]`
+- Row 2: `[🔖]` `[💉🎉]` `[💤]`
+- Row 3: `[◀ Назад]` `[🗑 Сбросить]`
 
 ### 3.4. Цвета кнопок фильтра
 
@@ -396,28 +393,49 @@
 | 🔵 Синий (`style="primary"`) | Обычная кнопка фильтра, не активна |
 | 🟢 Зелёный (`style="success"`) | Активный (выбранный сейчас) фильтр |
 | 🔴 Красный (`style="danger"`) | Кнопка с счётчиком 0 / `[🗑 Сбросить]` когда нет активного фильтра |
-| ⚪ Нейтральный (без `style`) | `[◀ Назад]` |
 
-### 3.5. Popups на красные кнопки фильтра
+### 3.5. Popups
 
 | Кейс | RU | UZ |
 |---|---|---|
-| Категория счётчик 0 | `⚠️ Нет кандидаток в этой категории` | `⚠️ Bu kategoriyada nomzod yo'q` |
-| `[🗑 Сбросить]` без активного фильтра | `⚠️ Нечего сбрасывать` | `⚠️ Tashlab yuborish uchun hech narsa yo'q` |
-| Повторный клик на уже активный фильтр | `⚠️ Этот фильтр уже выбран` | `⚠️ Bu filtr allaqachon tanlangan` |
+| Категория счётчик 0 | Нет кандидаток в этой категории | Bu kategoriyada nomzod yo'q |
+| `[🗑 Сбросить]` без фильтра | Нечего сбрасывать | Tashlab yuborish uchun hech narsa yo'q |
+| Повторный клик | Этот фильтр уже выбран | Bu filtr allaqachon tanlangan |
+| Сброс успешен | ✅ Фильтр сброшен | ✅ Filtr tashlab yuborildi |
 
-### 3.6. Поведение фильтра
+### 3.6. Overlay-поведение фильтра
 
-- Клик на кнопку фильтра → она зелёная, остальные синие → меню остаётся открытым → счётчики пересчитываются на лету
-- Клик `[◀ Назад]` → применяет выбранный фильтр и возвращается к списку
-- Клик `[🗑 Сбросить]` (если фильтр активен) → снимает фильтр и **остаётся в меню фильтра** (не возвращается в список) → менеджер может выбрать другой
-- `[🗑 Сбросить]` (если ничего не активно) → красная → popup `Нечего сбрасывать`
+- **Открытие:** `[🎯 Фильтр]` → keyboard-only swap (текст списка не меняется)
+- **Выбор фильтра:** список перерисовывается с filter keyboard (выбранный 🟢)
+- **Другой фильтр:** список перерисовывается с новым фильтром
+- **Сброс:** список возвращается к полному, filter menu остаётся
+- **Назад:** keyboard-only swap обратно к list keyboard. Если фильтр активен — кнопка `[🎯 {icon}]` 🟢
 
 ### 3.7. Persistence
 
-- **Внутри сессии**: выбранный фильтр сохраняется в `RedisPotentialSession.PotentialUIState.current_filter`
-- **При `/start`**: сбрасывается на default `📌 На сегодня`
-- **При возврате с карточки**: восстанавливается тот же фильтр + та же страница
+- `RedisPotentialSession.PotentialUIState.filter` — `new` / `track_a` / `track_b` / `track_c` / `track_d` / `idle` / `None`
+- При `/start`: сбрасывается на `None` (без фильтра)
+- При возврате с карточки: восстанавливается
+
+### 3.8. Поиск по имени (S18b)
+
+**Кнопка `[🔍 Поиск]`** — отдельная строка под `[🎯 Фильтр] [🔄 Обновить]`.
+
+**Search submenu:** keyboard-only swap (overlay):
+```
+[🔍 «query»]
+[◀ Назад] [🗑 Сбросить]
+```
+
+- Менеджер пишет слово в чат → бот удаляет сообщение, применяет поиск по `contact.name` (case-insensitive substring), перерисовывает список
+- Максимум 20 символов
+- `[🗑 Сбросить]` удаляет query
+- `[◀ Назад]` → list keyboard (query остаётся активным)
+- `[🔄 Обновить]` сбрасывает И фильтр И поиск
+
+**Mutual exclusion:** фильтр и поиск взаимоисключающие. Открытие одного сбрасывает другой.
+
+**Persistence:** `search_query: str | None` в Redis session. При `/start` → `None`.
 
 ---
 
@@ -735,24 +753,27 @@ potential/repositories/
   redis_potential_session.py   # MODIFIED — миграция значений current_filter (10 → 5)
 ```
 
-### 9.4. Миграция `current_filter` в Redis
+### 9.4. Миграция `current_filter` в Redis (S18b)
 
-Старые значения 10 категорий нужно мапить в новые 5. Совместимость:
+S18b enum: `new`, `track_a`, `track_b`, `track_c`, `track_d`, `idle`.
 
-| Старое | Новое |
+| Старое (S11) | Новое (S18b) |
 |---|---|
-| `today` | `today_inbox` (новый = `📌 На сегодня`) |
-| `overdue` | `today_inbox` |
-| `new` | `today_inbox` |
-| `waiting_period` | `period` (= `🌙 Месячные`) |
-| `coke` | `period` |
-| `analyses` | `analyses` (= `🧪 Анализы`) |
-| `other` | None (показать общий список) |
-| `idle` | `idle` (= `💤 Простаивают`) |
-| `rejected` | `finals` (= `🔴 Отказы`) |
-| `not_joined` | `finals` |
+| `today_inbox` | None |
+| `period` | `track_a` |
+| `analyses` | `track_b` |
+| `finals` | None |
+| `idle` | `idle` |
 
-Если в Redis старое значение и его нет в новом enum → откат на default `📌 На сегодня`.
+| Старое (pre-S11) | Новое (S18b) |
+|---|---|
+| `today` / `overdue` | None |
+| `new` | `new` |
+| `waiting_period` / `coke` | `track_a` |
+| `other` | `track_c` |
+| `rejected` / `not_joined` | None |
+
+Если в Redis значение не в текущем enum и не в legacy таблице → `None` (без фильтра).
 
 ### 9.5. Bot API 9.4+ цветные кнопки
 

@@ -129,7 +129,7 @@ def _mk_cq(
         chat_instance="abc",
         data=callback_data,
     )
-    cq._bot = bot  # type: ignore[attr-defined]
+    cq._bot = bot
     return cq
 
 
@@ -137,7 +137,7 @@ async def test_pot_list_page_dead_end_sentinel_pops_alert(
     session: RedisPotentialSession,
     trainee_session: RedisTraineeSession,
     fake_bot: AsyncMock,
-):
+) -> None:
     """Phase S11: page<=0 → dead-end popup, no fetch."""
     await trainee_session.save_main_msg_id(1, 123)
     list_fetcher = AsyncMock()
@@ -165,7 +165,7 @@ async def test_pot_list_page_happy_path_fires_render(
     session: RedisPotentialSession,
     trainee_session: RedisTraineeSession,
     fake_bot: AsyncMock,
-):
+) -> None:
     await trainee_session.save_main_msg_id(1, 123)
     list_fetcher = AsyncMock()
     list_fetcher.fetch_page.return_value = _page_with_one()
@@ -190,7 +190,7 @@ async def test_pot_list_page_no_msg_id_returns_early(
     session: RedisPotentialSession,
     trainee_session: RedisTraineeSession,
     fake_bot: AsyncMock,
-):
+) -> None:
     # No save_main_msg_id call -> None.
     list_fetcher = AsyncMock()
     await handle_pot_list_page(
@@ -213,7 +213,7 @@ async def test_pot_list_open_stores_contact_id_in_fsm(
     trainee_session: RedisTraineeSession,
     fake_bot: AsyncMock,
     fsm: FSMContext,
-):
+) -> None:
     await trainee_session.save_main_msg_id(1, 123)
     card_fetcher = AsyncMock()
     card_fetcher.fetch_card.return_value = _mk_card(contact_id=42)
@@ -246,7 +246,7 @@ async def test_pot_list_open_no_msg_id_returns_early(
     trainee_session: RedisTraineeSession,
     fake_bot: AsyncMock,
     fsm: FSMContext,
-):
+) -> None:
     # No save_main_msg_id -> None.
     card_fetcher = AsyncMock()
 
@@ -272,13 +272,13 @@ async def test_pot_list_open_contact_not_found_shows_popup(
     trainee_session: RedisTraineeSession,
     fake_bot: AsyncMock,
     fsm: FSMContext,
-):
+) -> None:
     from call_bot.errors import ContactNotFoundError
 
     await trainee_session.save_main_msg_id(1, 123)
     card_fetcher = AsyncMock()
 
-    async def raise_missing(*_a, **_kw) -> None:
+    async def raise_missing(*_a: object, **_kw: object) -> None:
         raise ExceptionGroup("miss", [ContactNotFoundError(contact_id=42)])
 
     card_fetcher.fetch_card.side_effect = raise_missing
@@ -364,6 +364,7 @@ async def test_pot_refresh_no_msg_id_pops_session_expired(
     await handle_pot_refresh(
         _mk_cq(callback_data="r", telegram_id=1, bot=fake_bot),
         ca,
+        AsyncMock(),
         session=session,
         trainee_session=trainee_session,
         list_fetcher=list_fetcher,
@@ -388,6 +389,7 @@ async def test_pot_refresh_persists_clamped_page_from_service(
     await handle_pot_refresh(
         _mk_cq(callback_data="r", telegram_id=1, bot=fake_bot),
         AsyncMock(),
+        AsyncMock(),
         session=session,
         trainee_session=trainee_session,
         list_fetcher=list_fetcher,
@@ -395,7 +397,7 @@ async def test_pot_refresh_persists_clamped_page_from_service(
     await drain_pending_list_renders()
 
     ui = await session.get_ui_state(1)
-    assert ui["page"] == 1  # clamped
+    assert ui["page"] == 1
     assert ui["opened_contact_id"] is None
 
 
@@ -417,6 +419,7 @@ async def test_pot_refresh_legacy_filter_canonicalised(
     await handle_pot_refresh(
         _mk_cq(callback_data="r", telegram_id=1, bot=fake_bot),
         AsyncMock(),
+        AsyncMock(),
         session=session,
         trainee_session=trainee_session,
         list_fetcher=list_fetcher,
@@ -424,5 +427,4 @@ async def test_pot_refresh_legacy_filter_canonicalised(
     await drain_pending_list_renders()
 
     ui = await session.get_ui_state(1)
-    # Stale "other" replaced with None (active=None). Next click won't WARN.
     assert ui["filter"] is None

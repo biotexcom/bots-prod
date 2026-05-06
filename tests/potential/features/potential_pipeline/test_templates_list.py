@@ -1,5 +1,7 @@
 """ListTemplates must be bilingual -- UZ branch asserted per §0."""
 
+from collections.abc import Generator
+
 import pytest
 
 from libs.i18n import _lang_var
@@ -7,7 +9,7 @@ from potential.features.potential_pipeline.templates.list import ListTemplates
 
 
 @pytest.fixture(autouse=True)
-def _reset_lang():
+def _reset_lang() -> Generator[None]:
     token = _lang_var.set("ru")
     yield
     _lang_var.reset(token)
@@ -64,9 +66,9 @@ def test_button_pagination_labels_exist() -> None:
 
 def test_page_counter_format() -> None:
     _lang_var.set("ru")
-    assert ListTemplates.btn_page_counter(page=2, total_pages=5) == "стр. 2/5"
+    assert ListTemplates.btn_page_counter(page=2, total_pages=5) == "2/5"
     _lang_var.set("uz")
-    assert ListTemplates.btn_page_counter(page=2, total_pages=5) == "sah. 2/5"
+    assert ListTemplates.btn_page_counter(page=2, total_pages=5) == "2/5"
 
 
 def test_filter_button_label_bilingual() -> None:

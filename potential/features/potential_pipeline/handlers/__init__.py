@@ -41,6 +41,9 @@ from potential.features.potential_pipeline.handlers.finale.not_joined_flow impor
     create_finale_not_joined_router,
 )
 from potential.features.potential_pipeline.handlers.list import create_list_router
+from potential.features.potential_pipeline.handlers.search import (
+    create_search_router,
+)
 from potential.features.potential_pipeline.handlers.track_a.coke_extend_flow import (
     CokeExtendSG,
     create_coke_extend_router,
@@ -173,6 +176,7 @@ from potential.features.potential_pipeline.handlers.track_d.states import (
 from potential.features.potential_pipeline.handlers.track_d.sub_card_buttons import (
     create_track_d_sub_card_router,
 )
+from potential.features.potential_pipeline.states import SearchSG
 
 if TYPE_CHECKING:
     from libs.middleware import ContentFilterMiddleware
@@ -227,6 +231,7 @@ def _register_text_states(content_mw: ContentFilterMiddleware) -> None:
     )
     for sg in _TEXT_INPUT_GROUPS:
         content_mw.register(_state_key(sg.waiting_input), text_rule)  # type: ignore[attr-defined]
+    content_mw.register(_state_key(SearchSG.waiting_query), text_rule)
 
 
 def register_all(
@@ -245,6 +250,7 @@ def register_all(
     parent.include_router(create_list_router())
     parent.include_router(create_card_router())
     parent.include_router(create_filter_menu_router())
+    parent.include_router(create_search_router())
 
     # Track A
     parent.include_router(create_period_sub_card_router())

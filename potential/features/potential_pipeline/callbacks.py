@@ -6,7 +6,7 @@ from enum import StrEnum
 
 from aiogram.filters.callback_data import CallbackData
 
-from potential.models.enums import FilterCategory, PotFilterAction
+from potential.models.enums import FilterCategory, PotFilterAction, PotSearchAction
 
 __all__ = [
     "CardAction",
@@ -25,6 +25,8 @@ __all__ = [
     "PotListOpen",
     "PotListPage",
     "PotRefresh",
+    "PotSearchAction",
+    "PotSearchMeta",
     "ProgramChoice",
     "ProgramChoiceAction",
     "TrackBSub",
@@ -83,6 +85,10 @@ class PotFilterMeta(CallbackData, prefix="flm"):
     """
 
     action: PotFilterAction
+
+
+class PotSearchMeta(CallbackData, prefix="srm"):
+    action: PotSearchAction
 
 
 class CardAction(StrEnum):

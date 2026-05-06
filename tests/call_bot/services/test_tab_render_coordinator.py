@@ -187,15 +187,14 @@ async def test_switch_to_potential_renders_list_and_clears_opened(
     list_fetcher_mock: AsyncMock,
     main_msg_mock: AsyncMock,
 ) -> None:
-    """Phase S11 (spec §3.2): no persisted filter → default TODAY_INBOX."""
-    from potential.models.enums import FilterCategory
-
+    """Phase S18b: no persisted filter → default None (no filter)."""
     session_mock.get_active_tab = AsyncMock(return_value="obzvon")
     pot_session_mock.get_ui_state = AsyncMock(
         return_value={
             "page": 1,
             "filter": None,
             "opened_contact_id": 777,
+            "search_query": None,
         }
     )
 
@@ -203,13 +202,13 @@ async def test_switch_to_potential_renders_list_and_clears_opened(
 
     list_fetcher_mock.fetch_page.assert_awaited_once_with(
         TID,
-        filter_=FilterCategory.TODAY_INBOX,
+        filter_=None,
         page=1,
     )
     pot_session_mock.save_ui_state.assert_awaited_with(
         TID,
         page=1,
-        filter_key="today_inbox",
+        filter_key=None,
         opened_contact_id=None,
     )
 
@@ -220,15 +219,16 @@ async def test_switch_to_potential_applies_session_filter(
     pot_session_mock: AsyncMock,
     list_fetcher_mock: AsyncMock,
 ) -> None:
-    """S7-review-fix C2: tab switch must apply the persisted filter, not None."""
+    """S18b: tab switch must apply the persisted filter (migrated)."""
     from potential.models.enums import FilterCategory
 
     session_mock.get_active_tab = AsyncMock(return_value="obzvon")
     pot_session_mock.get_ui_state = AsyncMock(
         return_value={
             "page": 2,
-            "filter": "today_inbox",
+            "filter": "track_a",
             "opened_contact_id": None,
+            "search_query": None,
         }
     )
     list_fetcher_mock.fetch_page.return_value = ListPageData(
@@ -236,8 +236,8 @@ async def test_switch_to_potential_applies_session_filter(
         page=2,
         total_pages=2,
         total=15,
-        filter=FilterCategory.TODAY_INBOX,
-        counts={FilterCategory.TODAY_INBOX: 15},
+        filter=FilterCategory.TRACK_A,
+        counts={FilterCategory.TRACK_A: 15},
         total_unfiltered=47,
     )
 
@@ -245,13 +245,13 @@ async def test_switch_to_potential_applies_session_filter(
 
     list_fetcher_mock.fetch_page.assert_awaited_once_with(
         TID,
-        filter_=FilterCategory.TODAY_INBOX,
+        filter_=FilterCategory.TRACK_A,
         page=2,
     )
     pot_session_mock.save_ui_state.assert_awaited_with(
         TID,
         page=2,
-        filter_key="today_inbox",
+        filter_key="track_a",
         opened_contact_id=None,
     )
 

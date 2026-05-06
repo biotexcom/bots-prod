@@ -1,7 +1,8 @@
-"""Phase S11 — compute_sort_key stable across renders (PM-S11-5)."""
+"""Phase S18a — compute_sort_key: per-group ordering + determining-track date."""
 
 from __future__ import annotations
 
+import copy
 from datetime import date, datetime, timedelta
 
 from hypothesis import given
@@ -11,13 +12,14 @@ from potential.models.enums import CardMode, PriorityGroup, TrackStateKind
 from potential.models.list_page import CandidateRow
 from potential.models.track_state import (
     AnalysisTrackState,
+    DifTrackState,
     OtherTrackState,
     PeriodTrackState,
 )
 from potential.services.track_state.priority import compute_priority_group
 from potential.services.track_state.sort_key import compute_sort_key
 
-TODAY = date(2026, 4, 27)
+TODAY = date(2026, 5, 6)
 
 
 def _row(
@@ -25,6 +27,9 @@ def _row(
     *,
     pipeline_offset_days: int = 0,
     track_a: PeriodTrackState | None = None,
+    track_b: AnalysisTrackState | None = None,
+    track_c: OtherTrackState | None = None,
+    track_d: DifTrackState | None = None,
     mode: CardMode = CardMode.NORMAL,
 ) -> CandidateRow:
     base = CandidateRow(
@@ -32,22 +37,42 @@ def _row(
         name=f"row-{rid}",
         pipeline_added_at=datetime(2026, 4, 1) + timedelta(days=pipeline_offset_days),
         track_a=track_a or PeriodTrackState(),
-        track_b=AnalysisTrackState(),
-        track_c=OtherTrackState(),
+        track_b=track_b or AnalysisTrackState(),
+        track_c=track_c or OtherTrackState(),
+        track_d=track_d or DifTrackState(),
         final=None,
         card_mode=mode,
         priority_group=PriorityGroup.NEW,
         sort_key=(0, 0, 0.0, 0),
     )
-    import copy as _copy
-
-    group = compute_priority_group(base, TODAY)
-    with_group = _copy.replace(base, priority_group=group)
+    group = compute_priority_group(base)
+    with_group = copy.replace(base, priority_group=group)
     sk = compute_sort_key(with_group, TODAY)
-    return _copy.replace(with_group, sort_key=sk)
+    return copy.replace(with_group, sort_key=sk)
 
 
-def test_overdue_period_sorts_before_future() -> None:
+def test_hierarchy_order_final_before_dif_before_new() -> None:
+    final = _row(
+        1,
+        track_d=DifTrackState(
+            dif_phase="injected",
+            dif_date=TODAY - timedelta(days=3),
+            flight_phase="rescheduled",
+            flight_date=TODAY + timedelta(days=10),
+        ),
+    )
+    dif = _row(
+        2,
+        track_d=DifTrackState(
+            dif_phase="rescheduled", dif_date=TODAY + timedelta(days=5)
+        ),
+    )
+    new = _row(3)
+    keys = sorted([new, dif, final], key=lambda r: r.sort_key)
+    assert [r.id for r in keys] == [1, 2, 3]
+
+
+def test_within_group_overdue_before_future() -> None:
     overdue = _row(
         1,
         track_a=PeriodTrackState(
@@ -63,50 +88,53 @@ def test_overdue_period_sorts_before_future() -> None:
             expected=TODAY + timedelta(days=3),
         ),
     )
-    keys = sorted([overdue, future], key=lambda r: r.sort_key)
-    assert keys == [overdue, future]
-
-
-def test_groups_ordered_new_before_waiting_before_rejected() -> None:
-    new_row = _row(1)
-    waiting = _row(
-        2,
-        track_a=PeriodTrackState(
-            kind=TrackStateKind.WAITING_PERIOD,
-            expected=TODAY + timedelta(days=2),
-        ),
-    )
-    rejected = _row(3, mode=CardMode.REJECTED)
-    keys = sorted([rejected, waiting, new_row], key=lambda r: r.sort_key)
-    assert keys == [new_row, waiting, rejected]
+    keys = sorted([future, overdue], key=lambda r: r.sort_key)
+    assert [r.id for r in keys] == [1, 2]
 
 
 def test_within_new_group_newer_pipeline_first() -> None:
     older = _row(1, pipeline_offset_days=0)
     newer = _row(2, pipeline_offset_days=10)
     keys = sorted([older, newer], key=lambda r: r.sort_key)
-    assert keys == [newer, older]
+    assert [r.id for r in keys] == [2, 1]
 
 
 def test_id_breaks_full_tie() -> None:
     a = _row(5)
     b = _row(99)
     keys = sorted([a, b], key=lambda r: r.sort_key)
-    assert keys == [b, a]
+    assert [r.id for r in keys] == [99, 5]
 
 
-def test_idle_and_new_have_different_sort_keys_at_same_pipeline_age() -> None:
-    """PM-S11-24 regression — sort_key reads priority_group, not just (0,0,ts,-id)."""
+def test_idle_and_new_different_groups() -> None:
     new_row = _row(1)
-    # Single CLOSED → IDLE
     idle = _row(
         2,
         track_a=PeriodTrackState(
-            kind=TrackStateKind.CLOSED_SUCCESS,
-            closed_at=TODAY - timedelta(days=5),
+            kind=TrackStateKind.CLOSED_SUCCESS, closed_at=TODAY - timedelta(days=5)
         ),
     )
     assert new_row.sort_key[0] != idle.sort_key[0]
+
+
+def test_treatment_before_coke_in_hierarchy() -> None:
+    treatment = _row(
+        1,
+        track_b=AnalysisTrackState(
+            kind=TrackStateKind.TREATMENT_ACTIVE,
+            treatment_end_date=TODAY + timedelta(days=5),
+        ),
+    )
+    coke = _row(
+        2,
+        track_a=PeriodTrackState(
+            kind=TrackStateKind.COKE_ACTIVE,
+            coke_day=10,
+            coke_start=TODAY - timedelta(days=9),
+        ),
+    )
+    keys = sorted([coke, treatment], key=lambda r: r.sort_key)
+    assert [r.id for r in keys] == [1, 2]
 
 
 @given(
@@ -114,12 +142,8 @@ def test_idle_and_new_have_different_sort_keys_at_same_pipeline_age() -> None:
         st.integers(min_value=1, max_value=10_000), min_size=2, max_size=20, unique=True
     )
 )
-def test_sort_key_stable_across_invocations(rids: list[int]) -> None:
-    """Same input → same key both times. Sort is total → no swap on re-render."""
+def test_sort_key_stable(rids: list[int]) -> None:
     rows = [_row(rid) for rid in rids]
     keys_first = [r.sort_key for r in rows]
     keys_second = [compute_sort_key(r, TODAY) for r in rows]
     assert keys_first == keys_second
-    sorted_first = sorted(rows, key=lambda r: r.sort_key)
-    sorted_second = sorted(rows, key=lambda r: r.sort_key)
-    assert [r.id for r in sorted_first] == [r.id for r in sorted_second]

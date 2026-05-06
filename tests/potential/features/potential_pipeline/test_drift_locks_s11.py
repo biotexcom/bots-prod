@@ -145,9 +145,7 @@ def test_pm_s11_1_all_track_state_kinds_have_list_handling() -> None:
         # Mirror _build_candidate_row precompute order.
         import copy as _copy
 
-        with_group = _copy.replace(
-            base, priority_group=compute_priority_group(base, today)
-        )
+        with_group = _copy.replace(base, priority_group=compute_priority_group(base))
         row = _copy.replace(with_group, sort_key=compute_sort_key(with_group, today))
         for lang in ("ru", "uz"):
             _lang_var.set(lang)

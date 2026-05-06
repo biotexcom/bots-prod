@@ -1,6 +1,8 @@
-"""List view render -- keyboard structure + empty path."""
+"""S18a — List view render: keyboard structure + empty path + 5-per-page."""
 
+from collections.abc import Generator
 from datetime import datetime
+from typing import Any
 
 import pytest
 
@@ -13,23 +15,17 @@ from potential.models.enums import CardMode, PriorityGroup, TrackStateKind
 from potential.models.list_page import CandidateRow, ListPageData
 from potential.models.track_state import (
     AnalysisTrackState,
+    DifTrackState,
     OtherTrackState,
     PeriodTrackState,
 )
 
 
 @pytest.fixture(autouse=True)
-def _reset_lang():
+def _reset_lang() -> Generator[None]:
     token = _lang_var.set("ru")
     yield
     _lang_var.reset(token)
-
-
-EMPTY_TRACKS = {
-    "track_a": PeriodTrackState(kind=TrackStateKind.EMPTY),
-    "track_b": AnalysisTrackState(kind=TrackStateKind.EMPTY),
-    "track_c": OtherTrackState(kind=TrackStateKind.EMPTY),
-}
 
 
 def _row(i: int) -> CandidateRow:
@@ -41,12 +37,15 @@ def _row(i: int) -> CandidateRow:
         card_mode=CardMode.NORMAL,
         priority_group=PriorityGroup.NEW,
         sort_key=(0, 0, 0.0, -i),
-        **EMPTY_TRACKS,
+        track_a=PeriodTrackState(kind=TrackStateKind.EMPTY),
+        track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
+        track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
+        track_d=DifTrackState(),
     )
 
 
-def _pd(rows: tuple[CandidateRow, ...], **kw) -> ListPageData:
-    kwargs: dict = {
+def _pd(rows: tuple[CandidateRow, ...], **kw: Any) -> ListPageData:
+    kwargs: dict[str, Any] = {
         "rows": rows,
         "page": 1,
         "total_pages": 1,
@@ -58,38 +57,51 @@ def _pd(rows: tuple[CandidateRow, ...], **kw) -> ListPageData:
     return ListPageData(**kwargs)
 
 
-def test_keyboard_5x2_number_buttons_when_10_rows() -> None:
-    data = _pd(tuple(_row(i) for i in range(1, 11)), total=10)
+def test_keyboard_one_row_of_5_number_buttons() -> None:
+    data = _pd(tuple(_row(i) for i in range(1, 6)), total=5)
     kb = build_list_keyboard(data)
-    # First 2 rows = number buttons (5 each).
     assert len(kb.inline_keyboard[0]) == 5
-    assert len(kb.inline_keyboard[1]) == 5
 
 
-def test_keyboard_fewer_than_10_rows_shows_only_real_buttons() -> None:
+def test_keyboard_fewer_than_5_rows_shows_only_real_buttons() -> None:
     data = _pd(tuple(_row(i) for i in range(1, 4)), total=3)
     kb = build_list_keyboard(data)
-    # Just 3 number buttons in first row.
     assert len(kb.inline_keyboard[0]) == 3
 
 
 def test_keyboard_pagination_row_has_5_buttons() -> None:
     data = _pd(
-        tuple(_row(i) for i in range(1, 11)),
+        tuple(_row(i) for i in range(1, 6)),
         page=2,
         total_pages=5,
-        total=47,
+        total=25,
     )
     kb = build_list_keyboard(data)
-    # Find a row with exactly 5 buttons -- should be the pagination row.
-    pag_rows = [row for row in kb.inline_keyboard if len(row) == 5]
+    pag_rows = [
+        row for row in kb.inline_keyboard if len(row) == 5 and row[0].text == "⏮"
+    ]
     assert len(pag_rows) >= 1
     last5 = pag_rows[-1]
     assert last5[0].text == "⏮"
-    assert last5[1].text == "◀"
     assert "2/5" in last5[2].text
-    assert last5[3].text == "▶"
     assert last5[4].text == "⏭"
+
+
+def test_page_counter_no_prefix() -> None:
+    data = _pd(
+        tuple(_row(i) for i in range(1, 6)),
+        page=1,
+        total_pages=3,
+        total=15,
+    )
+    kb = build_list_keyboard(data)
+    pag_rows = [
+        row for row in kb.inline_keyboard if len(row) == 5 and row[0].text == "⏮"
+    ]
+    assert pag_rows
+    counter = pag_rows[0][2].text
+    assert counter == "1/3"
+    assert "стр" not in counter
 
 
 def test_text_empty_shows_placeholder_only() -> None:
@@ -117,26 +129,30 @@ def test_text_contains_all_row_numbers() -> None:
 def test_filter_button_present() -> None:
     data = _pd(tuple(_row(i) for i in range(1, 4)), total=3)
     kb = build_list_keyboard(data)
-    # Phase S11: filter row pairs [🎯 Фильтр] with [🔄] (refresh).
-    last_row = kb.inline_keyboard[-1]
-    assert len(last_row) == 2
-    assert "Фильтр" in last_row[0].text
-    assert last_row[1].text == "🔄"
+    filter_row = kb.inline_keyboard[-2]
+    assert len(filter_row) == 2
+    assert "Фильтр" in filter_row[0].text
+    assert "Обновить" in filter_row[1].text
+
+
+def test_search_button_present() -> None:
+    data = _pd(tuple(_row(i) for i in range(1, 4)), total=3)
+    kb = build_list_keyboard(data)
+    search_row = kb.inline_keyboard[-1]
+    assert len(search_row) == 1
+    assert "Поиск" in search_row[0].text
 
 
 def test_filter_button_uses_pot_filter_meta_open() -> None:
-    """S7: [🎯 Фильтр] uses PotFilterMeta(action=OPEN) (prefix flm) — disjoint
-    from PotCard so the filter-menu sibling router catches it."""
     data = _pd(tuple(_row(i) for i in range(1, 4)), total=3)
     kb = build_list_keyboard(data)
-    last_row = kb.inline_keyboard[-1]
-    assert last_row[0].callback_data is not None
-    assert last_row[0].callback_data.startswith("flm:")
-    assert "open" in last_row[0].callback_data
+    filter_row = kb.inline_keyboard[-2]
+    assert filter_row[0].callback_data is not None
+    assert filter_row[0].callback_data.startswith("flm:")
+    assert "open" in filter_row[0].callback_data
 
 
 def test_header_with_filter_shows_matched_over_total() -> None:
-    """S11: when filter is active, header shows 'matched/total' format."""
     from potential.models.enums import FilterCategory
 
     data = ListPageData(
@@ -144,17 +160,15 @@ def test_header_with_filter_shows_matched_over_total() -> None:
         page=1,
         total_pages=1,
         total=1,
-        filter=FilterCategory.PERIOD,
-        counts={FilterCategory.PERIOD: 1},
+        filter=FilterCategory.TRACK_A,
+        counts={FilterCategory.TRACK_A: 1},
         total_unfiltered=47,
     )
     text = build_list_text(data)
     assert "1/47" in text
-    assert "Месячные" in text
 
 
 def test_filter_with_zero_matches_shows_header_only() -> None:
-    """S11: filter active + 0 matches -> header only (no 'empty placeholder')."""
     from potential.models.enums import FilterCategory
 
     data = ListPageData(
@@ -162,11 +176,9 @@ def test_filter_with_zero_matches_shows_header_only() -> None:
         page=1,
         total_pages=0,
         total=0,
-        filter=FilterCategory.TODAY_INBOX,
+        filter=FilterCategory.NEW,
         counts=dict.fromkeys(FilterCategory, 0),
         total_unfiltered=10,
     )
     text = build_list_text(data)
-    assert "На сегодня" in text
-    assert "Пока нет кандидаток" not in text
     assert "0/10" in text

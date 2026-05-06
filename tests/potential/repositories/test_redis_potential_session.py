@@ -24,7 +24,12 @@ async def test_page_filter_opened_contact_id(session: RedisPotentialSession) -> 
         opened_contact_id=None,
     )
     state = await session.get_ui_state(42)
-    assert state == {"page": 3, "filter": "waiting_period", "opened_contact_id": None}
+    assert state == {
+        "page": 3,
+        "filter": "waiting_period",
+        "opened_contact_id": None,
+        "search_query": None,
+    }
 
 
 async def test_ui_state_with_opened_contact_id(
@@ -37,7 +42,12 @@ async def test_ui_state_with_opened_contact_id(
         opened_contact_id=12345,
     )
     state = await session.get_ui_state(42)
-    assert state == {"page": 0, "filter": None, "opened_contact_id": 12345}
+    assert state == {
+        "page": 0,
+        "filter": None,
+        "opened_contact_id": 12345,
+        "search_query": None,
+    }
 
 
 async def test_ttl_is_30_days(session: RedisPotentialSession) -> None:
@@ -51,7 +61,12 @@ async def test_unlink_removes_key(session: RedisPotentialSession) -> None:
     await session.save_ui_state(42, page=1, filter_key=None, opened_contact_id=None)
     await session.unlink(42)
     state = await session.get_ui_state(42)
-    assert state == {"page": 0, "filter": None, "opened_contact_id": None}
+    assert state == {
+        "page": 0,
+        "filter": None,
+        "opened_contact_id": None,
+        "search_query": None,
+    }
 
 
 def test_redis_potential_session_does_not_expose_legacy_accessors() -> None:
@@ -101,6 +116,7 @@ async def test_ui_state_round_trip(
     assert state["page"] == page
     assert state["filter"] == filter_key
     assert state["opened_contact_id"] == opened_contact_id
+    assert state["search_query"] is None
 
 
 # ---- S10 PM-S10-2/4/6: lifecycle + isolation + TTL ------------------------

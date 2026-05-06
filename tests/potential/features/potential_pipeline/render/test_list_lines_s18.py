@@ -1,0 +1,204 @@
+"""S18a — all track list-lines use absolute dates, correct icons per §2.6."""
+
+from datetime import date
+
+import pytest
+
+from libs.i18n import _lang_var
+from potential.features.potential_pipeline.render.track_a_list_line import (
+    build_track_a_list_line,
+)
+from potential.features.potential_pipeline.render.track_b_list_line import (
+    build_track_b_list_line,
+)
+from potential.features.potential_pipeline.render.track_c_list_line import (
+    build_track_c_list_line,
+)
+from potential.features.potential_pipeline.render.track_d_list_line import (
+    build_track_d_list_line,
+)
+from potential.models.enums import TrackStateKind
+from potential.models.track_state import (
+    AnalysisTrackState,
+    DifTrackState,
+    OtherTrackState,
+    PeriodTrackState,
+)
+
+TODAY = date(2026, 5, 6)
+
+
+@pytest.fixture(autouse=True)
+def _reset_lang():
+    token = _lang_var.set("ru")
+    yield
+    _lang_var.reset(token)
+
+
+# --- Track A ---
+
+
+def test_track_a_waiting_period() -> None:
+    state = PeriodTrackState(
+        kind=TrackStateKind.WAITING_PERIOD, expected=date(2026, 5, 12)
+    )
+    assert build_track_a_list_line(state, TODAY) == "🌙 12 мая"
+
+
+def test_track_a_coke_active() -> None:
+    state = PeriodTrackState(
+        kind=TrackStateKind.COKE_ACTIVE,
+        coke_start=date(2026, 4, 16),
+        coke_day=10,
+    )
+    assert build_track_a_list_line(state, TODAY) == "💊 6 мая"
+
+
+def test_track_a_empty_returns_empty() -> None:
+    state = PeriodTrackState(kind=TrackStateKind.EMPTY)
+    assert build_track_a_list_line(state, TODAY) == ""
+
+
+def test_track_a_closed_returns_empty() -> None:
+    state = PeriodTrackState(kind=TrackStateKind.CLOSED_SUCCESS)
+    assert build_track_a_list_line(state, TODAY) == ""
+
+
+# --- Track B ---
+
+
+def test_track_b_analysis_active_appointment() -> None:
+    state = AnalysisTrackState(
+        kind=TrackStateKind.ANALYSIS_ACTIVE,
+        appointment_date=date(2026, 5, 14),
+    )
+    assert build_track_b_list_line(state, TODAY) == "🧪 14 мая"
+
+
+def test_track_b_analysis_active_doctor_1st_waiting() -> None:
+    state = AnalysisTrackState(
+        kind=TrackStateKind.ANALYSIS_ACTIVE,
+        substage="doctor_1st_waiting",
+        submitted_at=date(2026, 5, 1),
+        result_date=date(2026, 5, 18),
+        days_since_submit=5,
+    )
+    assert build_track_b_list_line(state, TODAY) == "🥼 18 мая"
+
+
+def test_track_b_treatment_active() -> None:
+    state = AnalysisTrackState(
+        kind=TrackStateKind.TREATMENT_ACTIVE,
+        treatment_end_date=date(2026, 5, 30),
+    )
+    assert build_track_b_list_line(state, TODAY) == "🤒 30 мая"
+
+
+def test_track_b_waiting_donor_verdict() -> None:
+    state = AnalysisTrackState(
+        kind=TrackStateKind.WAITING_DONOR_VERDICT,
+        substage="donor_2nd_waiting",
+        donor_verdict_at=date(2026, 5, 22),
+    )
+    assert build_track_b_list_line(state, TODAY) == "🥼🥼 22 мая"
+
+
+def test_track_b_empty_returns_empty() -> None:
+    state = AnalysisTrackState(kind=TrackStateKind.EMPTY)
+    assert build_track_b_list_line(state, TODAY) == ""
+
+
+# --- Track C ---
+
+
+def test_track_c_other_active_with_date() -> None:
+    state = OtherTrackState(
+        kind=TrackStateKind.OTHER_ACTIVE,
+        end_date=date(2026, 5, 15),
+    )
+    assert build_track_c_list_line(state, TODAY) == "🔖 15 мая"
+
+
+def test_track_c_other_active_no_date() -> None:
+    state = OtherTrackState(kind=TrackStateKind.OTHER_ACTIVE)
+    assert build_track_c_list_line(state, TODAY) == "🔖"
+
+
+def test_track_c_icon_is_bookmark_not_thought_bubble() -> None:
+    state = OtherTrackState(
+        kind=TrackStateKind.OTHER_ACTIVE, end_date=date(2026, 5, 15)
+    )
+    line = build_track_c_list_line(state, TODAY)
+    assert "🔖" in line
+    assert "💭" not in line
+
+
+def test_track_c_no_short_text_in_line() -> None:
+    state = OtherTrackState(
+        kind=TrackStateKind.OTHER_ACTIVE,
+        description_ru="ГВ",
+        description_uz="GV",
+        end_date=date(2026, 5, 15),
+    )
+    line = build_track_c_list_line(state, TODAY)
+    assert "ГВ" not in line
+    assert line == "🔖 15 мая"
+
+
+# --- Track D ---
+
+
+def test_track_d_dif_rescheduled() -> None:
+    state = DifTrackState(dif_phase="rescheduled", dif_date=date(2026, 5, 28))
+    assert build_track_d_list_line(state, TODAY) == "💉 28 мая"
+
+
+def test_track_d_flight_rescheduled() -> None:
+    state = DifTrackState(
+        dif_phase="injected",
+        dif_date=date(2026, 5, 1),
+        flight_phase="rescheduled",
+        flight_date=date(2026, 6, 5),
+    )
+    assert build_track_d_list_line(state, TODAY) == "🎉 5 июня"
+
+
+def test_track_d_dif_injected_returns_empty() -> None:
+    state = DifTrackState(dif_phase="injected", dif_date=date(2026, 5, 1))
+    assert build_track_d_list_line(state, TODAY) == ""
+
+
+def test_track_d_dif_skipped_returns_empty() -> None:
+    state = DifTrackState(dif_phase="skipped", dif_date=date(2026, 5, 1))
+    assert build_track_d_list_line(state, TODAY) == ""
+
+
+def test_track_d_empty_returns_empty() -> None:
+    state = DifTrackState()
+    assert build_track_d_list_line(state, TODAY) == ""
+
+
+# --- UZ language ---
+
+
+def test_track_a_uz_absolute_date() -> None:
+    token = _lang_var.set("uz")
+    try:
+        state = PeriodTrackState(
+            kind=TrackStateKind.WAITING_PERIOD, expected=date(2026, 5, 12)
+        )
+        assert build_track_a_list_line(state, TODAY) == "🌙 12 may"
+    finally:
+        _lang_var.reset(token)
+
+
+def test_track_b_uz_absolute_date() -> None:
+    token = _lang_var.set("uz")
+    try:
+        state = AnalysisTrackState(
+            kind=TrackStateKind.ANALYSIS_ACTIVE,
+            appointment_date=date(2026, 5, 14),
+        )
+        assert build_track_b_list_line(state, TODAY) == "🧪 14 may"
+    finally:
+        _lang_var.reset(token)

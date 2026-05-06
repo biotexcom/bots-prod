@@ -102,12 +102,14 @@ async def handle_pot_list_page(
         telegram_id,
         filter_=active,
         page=callback_data.page,
+        search_query=ui_state["search_query"],
     )
     await session.save_ui_state(
         telegram_id,
         page=page_data.page,
         filter_key=canonical_filter_key,
         opened_contact_id=None,
+        search_query=ui_state["search_query"],
     )
     fire_and_forget_list_render(
         callback.bot,
@@ -120,12 +122,13 @@ async def handle_pot_list_page(
 async def handle_pot_refresh(
     callback: CallbackQuery,
     callback_answer: CallbackAnswer,
+    state: FSMContext,
     *,
     session: RedisPotentialSession,
     trainee_session: RedisTraineeSession,
     list_fetcher: ListPageFetcher,
 ) -> None:
-    """Phase S11 — re-render list preserving filter + page (subject to clamp)."""
+    """Phase S18b §4.5: reset filter + search, page → 1, popup with time."""
     assert callback.from_user is not None
     assert callback.bot is not None
     telegram_id = callback.from_user.id
@@ -136,20 +139,20 @@ async def handle_pot_refresh(
         callback_answer.text = MainCardTemplates.popup_session_expired()
         return
 
-    ui_state = await session.get_ui_state(telegram_id)
-    active, canonical_filter_key = _resolve_active_filter(ui_state["filter"])
-    page = ui_state["page"] or 1
-    page_data = await list_fetcher.fetch_page(
-        telegram_id,
-        filter_=active,
-        page=page,
-    )
-    # Persist clamped page (the service may have clamped down).
+    ui = await session.get_ui_state(telegram_id)
     await session.save_ui_state(
         telegram_id,
-        page=page_data.page,
-        filter_key=canonical_filter_key,
-        opened_contact_id=None,
+        page=1,
+        filter_key=None,
+        opened_contact_id=ui["opened_contact_id"],
+        search_query=None,
+    )
+    await state.set_state(None)
+
+    page_data = await list_fetcher.fetch_page(
+        telegram_id,
+        filter_=None,
+        page=1,
     )
     fire_and_forget_list_render(
         callback.bot,
@@ -157,11 +160,17 @@ async def handle_pot_refresh(
         page_data,
         msg_id=msg_id,
     )
+
+    from datetime import datetime
+
+    from libs.common.time import BUSINESS_TZ
+
+    time_str = datetime.now(BUSINESS_TZ).strftime("%H:%M")
+    callback_answer.text = ListTemplates.popup_refreshed(time_str=time_str)
     logger.info(
         "pot_list_refreshed",
         telegram_id=telegram_id,
-        page=page_data.page,
-        filter=canonical_filter_key,
+        reset_filter=True,
     )
 
 
@@ -193,6 +202,7 @@ async def handle_pot_list_open(
         page=ui_state["page"] or 1,
         filter_key=ui_state["filter"],
         opened_contact_id=callback_data.contact_id,
+        search_query=ui_state["search_query"],
     )
     card = None
     missing = False
@@ -254,6 +264,7 @@ def create_list_router() -> Router:
     async def on_refresh(
         callback: CallbackQuery,
         callback_answer: CallbackAnswer,
+        state: FSMContext,
         session: FromDishka[RedisPotentialSession],
         trainee_session: FromDishka[RedisTraineeSession],
         list_fetcher: FromDishka[ListPageFetcher],
@@ -261,6 +272,7 @@ def create_list_router() -> Router:
         await handle_pot_refresh(
             callback,
             callback_answer,
+            state,
             session=session,
             trainee_session=trainee_session,
             list_fetcher=list_fetcher,

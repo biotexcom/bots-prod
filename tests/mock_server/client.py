@@ -17,7 +17,7 @@ from call_bot.features.trainee.render_batch import drain_pending_batch_renders
 from call_bot.features.trainee.render_card import drain_pending_renders
 from tests.mock_server.chat_state import ChatState, ForumTopic, StoredMessage
 from tests.mock_server.server import FakeTelegramServer
-from tests.mock_server.tracker import TrackedRequest
+from tests.mock_server.tracker import RequestTracker, TrackedRequest
 from tests.mock_server.updates import UpdateBuilder
 
 
@@ -154,7 +154,7 @@ class MockBot:
         return self._bot
 
     @property
-    def tracker(self):
+    def tracker(self) -> RequestTracker:
         """Access the request tracker."""
         return self._server.tracker
 
@@ -263,6 +263,7 @@ class MockTelegramBot:
         """Simulate user sending a text message."""
         update = self._update_builder.make_message_update(text)
 
+        assert update.message is not None
         self.chat_state.add_message(
             chat_id=self.chat_id,
             from_user_id=self.user_id,
@@ -273,7 +274,6 @@ class MockTelegramBot:
         )
 
         await self.dispatcher.feed_update(self.bot, update)
-        # Drain fire-and-forget renders triggered by handlers (e.g. /start re-renders).
         await _drain_all_renders()
         logger.debug("User sent message: %s", text[:50] if text else "(empty)")
 
@@ -290,6 +290,7 @@ class MockTelegramBot:
             duration=duration,
         )
 
+        assert update.message is not None
         self.chat_state.add_message(
             chat_id=self.chat_id,
             from_user_id=self.user_id,
@@ -314,6 +315,7 @@ class MockTelegramBot:
             duration=duration,
         )
 
+        assert update.message is not None
         self.chat_state.add_message(
             chat_id=self.chat_id,
             from_user_id=self.user_id,
@@ -336,6 +338,7 @@ class MockTelegramBot:
             file_id=file_id, caption=caption
         )
 
+        assert update.message is not None
         self.chat_state.add_message(
             chat_id=self.chat_id,
             from_user_id=self.user_id,
@@ -366,6 +369,7 @@ class MockTelegramBot:
             file_size=file_size,
         )
 
+        assert update.message is not None
         self.chat_state.add_message(
             chat_id=self.chat_id,
             from_user_id=self.user_id,
@@ -428,11 +432,12 @@ class MockTelegramBot:
             if last_bot_msg is None:
                 raise NoMessagesError("No bot messages in chat to click button on")
             message_id = last_bot_msg.message_id
-            message = last_bot_msg
+            message: StoredMessage = last_bot_msg
         else:
-            message = self.chat_state.get_message(self.chat_id, message_id)
-            if message is None:
+            found = self.chat_state.get_message(self.chat_id, message_id)
+            if found is None:
                 raise NoMessagesError(f"Message {message_id} not found")
+            message = found
 
         button = message.get_button_at(row, col)
         if button is None:
@@ -610,6 +615,7 @@ class MockTelegramBot:
         last = self.get_last_bot_message()
         assert last is not None, "No bot messages in chat"
         assert last.has_inline_keyboard(), "Last bot message has no inline keyboard"
+        assert last.reply_markup is not None
 
         keyboard = last.reply_markup.get("inline_keyboard", [])
         for row in keyboard:
@@ -626,6 +632,7 @@ class MockTelegramBot:
         assert last is not None, "No bot messages in chat"
         if not last.has_inline_keyboard():
             return  # No keyboard at all — button is absent
+        assert last.reply_markup is not None
         keyboard = last.reply_markup.get("inline_keyboard", [])
         for row in keyboard:
             for button in row:

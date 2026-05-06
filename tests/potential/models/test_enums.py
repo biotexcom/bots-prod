@@ -103,15 +103,12 @@ def test_track_kind_d_exists() -> None:
     assert TrackKind.D == "D"
 
 
-def test_filter_category_has_five_s11_categories() -> None:
-    """Phase S11: enum trimmed 10 → 5.
-
-    Members: today_inbox / period / analyses / idle / finals.
-    """
+def test_filter_category_has_six_s18b_categories() -> None:
     assert {c.value for c in FilterCategory} == {
-        "today_inbox",
-        "period",
-        "analyses",
+        "new",
+        "track_a",
+        "track_b",
+        "track_c",
+        "track_d",
         "idle",
-        "finals",
     }

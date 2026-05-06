@@ -1,4 +1,4 @@
-"""Phase S11 — shorten_name (PM-S11-7)."""
+"""shorten_name + format_list_name (full name, no abbreviation)."""
 
 from __future__ import annotations
 
@@ -7,7 +7,10 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from libs.i18n import _lang_var
-from potential.features.potential_pipeline.render.name_format import shorten_name
+from potential.features.potential_pipeline.render.name_format import (
+    format_list_name,
+    shorten_name,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -19,10 +22,10 @@ def _reset_lang() -> None:
     ("raw", "expected"),
     [
         ("Дилнора", "Дилнора"),
-        ("Гульнара Каримова", "Гульнара К."),
-        ("Камила Исраилова Болатовна", "Камила И. Б."),
-        ("Yulduz Ahmedova", "Yulduz A."),
-        ("Yulduz Ahmedova Karimovna", "Yulduz A. K."),
+        ("Гульнара Каримова", "Гульнара Каримова"),
+        ("Камила Исраилова Болатовна", "Камила Исраилова Болатовна"),
+        ("Yulduz Ahmedova", "Yulduz Ahmedova"),
+        ("Yulduz Ahmedova Karimovna", "Yulduz Ahmedova Karimovna"),
         ("O'tkir", "O'tkir"),
         ("Дилнора-Гульнара", "Дилнора-Гульнара"),
         ("  Дилнора  ", "Дилнора"),
@@ -64,6 +67,9 @@ def test_shorten_property_first_word_intact(first: str, rest: list[str]) -> None
     out = shorten_name(raw)
     assert out.startswith(first)
     if rest:
-        # Each rest word contributes a single initial + dot.
         for word in rest:
-            assert f"{word[0]}." in out
+            assert word in out
+
+
+def test_format_list_name_delegates_same_as_shorten() -> None:
+    assert format_list_name("Test Name") == shorten_name("Test Name")

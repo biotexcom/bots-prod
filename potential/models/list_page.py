@@ -64,3 +64,4 @@ class ListPageData:
     # the adjacent page's boundary card. None at the ends of the list.
     prev_neighbour_row: CandidateRow | None = None
     next_neighbour_row: CandidateRow | None = None
+    search_query: str | None = None

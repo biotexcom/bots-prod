@@ -61,17 +61,17 @@ class ProgramType(StrEnum):
 class FilterCategory(StrEnum):
     """Values persisted in Redis pot:session:{tid}.filter.
 
-    Phase S11: reduced 10 → 5 per `docs/potential/potential-list-ui.md` §3.1.
+    Phase S18b: 6 track-based icon filters per design §4.6.
     Migration of old persisted values handled by
-    `potential.services.track_state.filter_migration.parse_filter_or_default`
-    (PM-S11-9). Renaming requires a data migration (PM-1).
+    `potential.services.track_state.filter_migration.parse_filter_or_default`.
     """
 
-    TODAY_INBOX = "today_inbox"
-    PERIOD = "period"
-    ANALYSES = "analyses"
+    NEW = "new"
+    TRACK_A = "track_a"
+    TRACK_B = "track_b"
+    TRACK_C = "track_c"
+    TRACK_D = "track_d"
     IDLE = "idle"
-    FINALS = "finals"
 
 
 class PotFilterAction(StrEnum):
@@ -84,6 +84,12 @@ class PotFilterAction(StrEnum):
     OPEN = "open"  # [🎯 Фильтр] on list footer — opens the menu
     RESET = "reset"  # [🗑 Сбросить] inside menu — clears active filter
     BACK_TO_LIST = "back_to_list"  # [◀ Назад] inside menu — re-renders list
+
+
+class PotSearchAction(StrEnum):
+    OPEN = "open"
+    RESET = "reset"
+    BACK = "back"
 
 
 class FinalStatus(StrEnum):
@@ -126,19 +132,20 @@ class ReasonCode(StrEnum):
 
 @unique
 class PriorityGroup(IntEnum):
-    """Phase S11 — list grouping order (spec §1.6).
+    """Phase S18a — list grouping order (design §3.5).
 
-    IntEnum ordering = position in the rendered list (NEW first, NOT_JOINED last).
+    IntEnum ordering = position in the rendered list (FINAL first, IDLE last).
     Stored on `CandidateRow.priority_group`. Compute logic lives in
     `potential.services.track_state.priority::compute_priority_group`.
     """
 
-    NEW = 0
-    WAITING_PERIOD = 1
-    ANALYSES = 2
-    TREATMENT = 3
-    COKE = 4
-    OTHER = 5
-    IDLE = 6
-    REJECTED = 7
-    NOT_JOINED = 8
+    FINAL = 0
+    DIF = 1
+    NEW = 2
+    WAITING_DONOR_VERDICT = 3
+    ANALYSES = 4
+    TREATMENT = 5
+    WAITING_PERIOD = 6
+    COKE = 7
+    OTHER = 8
+    IDLE = 9

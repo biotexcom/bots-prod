@@ -8,6 +8,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Final
 
+from libs.common.time import business_today
 from libs.i18n import _lang_var, _t
 
 _DOW_RU: Final[tuple[str, ...]] = ("пн", "вт", "ср", "чт", "пт", "сб", "вс")
@@ -57,14 +58,11 @@ def header_date_phrase(today: date) -> str:
     )
 
 
-def format_day_month(d: date) -> str:
-    """Phase S13 — bilingual `DD <month-genitive>` for compact track-line dates.
-
-    RU: '18 апреля' (genitive case, no year). UZ: '18 aprel' (no case
-    marking in Uzbek). Year omitted intentionally — track-state lines are
-    always within the active fertility cycle (≤2 months) so DD-MM is
-    unambiguous in context.
-    """
+def format_day_month(d: date, *, today: date | None = None) -> str:
+    if today is None:
+        today = business_today()
     if _lang_var.get() == "uz":
-        return f"{d.day} {_MONTH_UZ[d.month]}"
-    return f"{d.day} {_MONTH_RU[d.month]}"
+        base = f"{d.day} {_MONTH_UZ[d.month]}"
+        return f"{base} {d.year}" if d.year != today.year else base
+    base = f"{d.day} {_MONTH_RU[d.month]}"
+    return f"{base} {d.year}" if d.year != today.year else base

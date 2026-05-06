@@ -1,6 +1,7 @@
 """Callback data boundary tests -- must fit into 64 UTF-8 bytes."""
 
 import pytest
+from aiogram.filters.callback_data import CallbackData
 
 from potential.features.potential_pipeline.callbacks import (
     CardAction,
@@ -22,7 +23,7 @@ from potential.models.enums import PotFilterAction
         (PotListPage(page=999), "max pagination page"),
         (PotListOpen(contact_id=9_999_999_999_999_999), "worst-case contact id"),
         (
-            PotFilterPick(category=FilterCategory.TODAY_INBOX),
+            PotFilterPick(category=FilterCategory.TRACK_B),
             "longest filter category",
         ),
         (PotFilterMeta(action=PotFilterAction.BACK_TO_LIST), "longest filter meta"),
@@ -30,7 +31,7 @@ from potential.models.enums import PotFilterAction
         (PotFlow(step=FlowStep.SAVE_MANUAL), "longest flow step"),
     ],
 )
-def test_callback_fits_in_64_bytes(cb, desc: str) -> None:
+def test_callback_fits_in_64_bytes(cb: CallbackData, desc: str) -> None:
     packed = cb.pack()
     assert len(packed.encode("utf-8")) <= 64, (
         f"{desc}: {len(packed.encode())} bytes in {packed!r}"
@@ -56,9 +57,9 @@ def test_pot_list_open_round_trip() -> None:
 
 
 def test_pot_filter_pick_round_trip() -> None:
-    packed = PotFilterPick(category=FilterCategory.TODAY_INBOX).pack()
+    packed = PotFilterPick(category=FilterCategory.TRACK_A).pack()
     unpacked = PotFilterPick.unpack(packed)
-    assert unpacked.category == FilterCategory.TODAY_INBOX
+    assert unpacked.category == FilterCategory.TRACK_A
 
 
 def test_pot_filter_meta_round_trip() -> None:

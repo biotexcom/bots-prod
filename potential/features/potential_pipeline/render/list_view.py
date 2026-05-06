@@ -29,32 +29,34 @@ from potential.features.potential_pipeline.callbacks import (
     PotListOpen,
     PotListPage,
     PotRefresh,
+    PotSearchMeta,
 )
 from potential.features.potential_pipeline.render.formatting import (
     format_candidate_state_lines,
 )
-from potential.features.potential_pipeline.render.name_format import shorten_name
+from potential.features.potential_pipeline.render.name_format import format_list_name
 from potential.features.potential_pipeline.render.weekday import header_date_phrase
 from potential.features.potential_pipeline.templates.filter_menu import (
     FilterMenuTemplates,
 )
 from potential.features.potential_pipeline.templates.list import ListTemplates
-from potential.models.enums import PotFilterAction, PriorityGroup
+from potential.models.enums import PotFilterAction, PotSearchAction, PriorityGroup
 from potential.models.list_page import CandidateRow, ListPageData
 
 logger = structlog.get_logger(__name__)
 
 
 _GROUP_ICON: Final[dict[PriorityGroup, str]] = {
+    PriorityGroup.FINAL: "🎉",
+    PriorityGroup.DIF: "💉",
     PriorityGroup.NEW: "🆕",
-    PriorityGroup.WAITING_PERIOD: "🌙",
-    PriorityGroup.COKE: "💊",
+    PriorityGroup.WAITING_DONOR_VERDICT: "🥼🥼",
     PriorityGroup.ANALYSES: "🧪",
     PriorityGroup.TREATMENT: "🤒",
-    PriorityGroup.OTHER: "💭",
+    PriorityGroup.WAITING_PERIOD: "🌙",
+    PriorityGroup.COKE: "💊",
+    PriorityGroup.OTHER: "🔖",
     PriorityGroup.IDLE: "💤",
-    PriorityGroup.REJECTED: "🔴",
-    PriorityGroup.NOT_JOINED: "🏁",
 }
 
 
@@ -103,7 +105,7 @@ def build_list_text(data: ListPageData, *, today: date | None = None) -> str:
     offset = (data.page - 1) * PAGE_SIZE
     for i, row in enumerate(data.rows, start=offset + 1):
         state_lines = format_candidate_state_lines(row, today=today)
-        display_name = shorten_name(row.name)
+        display_name = format_list_name(row.name)
         lines.append(
             ListTemplates.row(index=i, name=display_name, state_lines=state_lines),
         )
@@ -114,8 +116,7 @@ def build_list_keyboard(data: ListPageData) -> InlineKeyboardMarkup:
     rows: list[list[InlineKeyboardButton]] = []
     if data.rows:
         offset = (data.page - 1) * PAGE_SIZE
-        first5: list[InlineKeyboardButton] = []
-        second5: list[InlineKeyboardButton] = []
+        number_buttons: list[InlineKeyboardButton] = []
         for i, row in enumerate(data.rows):
             display_index = offset + i + 1
             btn = styled_button(
@@ -123,11 +124,9 @@ def build_list_keyboard(data: ListPageData) -> InlineKeyboardMarkup:
                 callback_data=PotListOpen(contact_id=row.id).pack(),
                 style="primary",
             )
-            (first5 if i < 5 else second5).append(btn)
-        if first5:
-            rows.append(first5)
-        if second5:
-            rows.append(second5)
+            number_buttons.append(btn)
+        if number_buttons:
+            rows.append(number_buttons)
 
     # Pagination row. Sentinels per spec §2.2 / PM-S11-3:
     #   page=0  → [⏮] dead-end ("Вы на первой странице")
@@ -214,6 +213,24 @@ def build_list_keyboard(data: ListPageData) -> InlineKeyboardMarkup:
             ),
         ]
     )
+
+    # Search button row.
+    if data.search_query:
+        search_label = ListTemplates.btn_search_active(query=data.search_query)
+        search_style: ButtonStyle = "success"
+    else:
+        search_label = ListTemplates.btn_search()
+        search_style = "primary"
+    rows.append(
+        [
+            styled_button(
+                text=search_label,
+                callback_data=PotSearchMeta(action=PotSearchAction.OPEN).pack(),
+                style=search_style,
+            ),
+        ]
+    )
+
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 

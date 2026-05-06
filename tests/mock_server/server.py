@@ -9,9 +9,12 @@ Includes forum topic support for koki-bot group topic testing.
 
 import json
 import logging
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from aiohttp import web
+
+if TYPE_CHECKING:
+    from tests.mock_server.chat_state import ChatState
 
 from tests.mock_server.methods import (
     handle_answer_callback_query,
@@ -308,7 +311,7 @@ class FakeTelegramServer:
         }
 
     @property
-    def chat_state(self):
+    def chat_state(self) -> "ChatState":
         """Access chat state directly."""
         return self.tracker.chat_state
 

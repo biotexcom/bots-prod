@@ -1,4 +1,4 @@
-"""Phase S11: bilingual filter-menu templates — UZ ≠ RU snapshots."""
+"""Phase S18b: bilingual filter-menu templates — UZ ≠ RU snapshots."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from libs.i18n import _lang_var
 from potential.features.potential_pipeline.templates.filter_menu import (
     FilterMenuTemplates,
 )
+from potential.models.enums import FilterCategory
 
 
 @pytest.fixture(autouse=True)
@@ -23,52 +24,10 @@ def _utf16_len(s: str) -> int:
     return len(s.encode("utf-16-le")) // 2
 
 
-def test_menu_title_differs() -> None:
-    _lang_var.set("ru")
-    ru = FilterMenuTemplates.menu_title()
-    _lang_var.set("uz")
-    uz = FilterMenuTemplates.menu_title()
-    assert ru != uz
-
-
-def test_label_today_inbox_differs() -> None:
-    _lang_var.set("ru")
-    ru = FilterMenuTemplates.label_today_inbox(count=5)
-    _lang_var.set("uz")
-    uz = FilterMenuTemplates.label_today_inbox(count=5)
-    assert ru != uz
-
-
-def test_label_period_differs() -> None:
-    _lang_var.set("ru")
-    ru = FilterMenuTemplates.label_period(count=2)
-    _lang_var.set("uz")
-    uz = FilterMenuTemplates.label_period(count=2)
-    assert ru != uz
-
-
-def test_label_analyses_differs() -> None:
-    _lang_var.set("ru")
-    ru = FilterMenuTemplates.label_analyses(count=4)
-    _lang_var.set("uz")
-    uz = FilterMenuTemplates.label_analyses(count=4)
-    assert ru != uz
-
-
-def test_label_idle_differs() -> None:
-    _lang_var.set("ru")
-    ru = FilterMenuTemplates.label_idle(count=3)
-    _lang_var.set("uz")
-    uz = FilterMenuTemplates.label_idle(count=3)
-    assert ru != uz
-
-
-def test_label_finals_differs() -> None:
-    _lang_var.set("ru")
-    ru = FilterMenuTemplates.label_finals(count=1)
-    _lang_var.set("uz")
-    uz = FilterMenuTemplates.label_finals(count=1)
-    assert ru != uz
+def test_icon_label_returns_icon_for_all_categories() -> None:
+    for cat in FilterCategory:
+        label = FilterMenuTemplates.icon_label(cat)
+        assert label != "?"
 
 
 def test_btn_reset_differs() -> None:
@@ -117,9 +76,26 @@ def test_popup_empty_in_category_differs_and_under_limit() -> None:
     assert _utf16_len(uz) <= 200
 
 
+def test_popup_filter_reset_differs() -> None:
+    _lang_var.set("ru")
+    ru = FilterMenuTemplates.popup_filter_reset()
+    _lang_var.set("uz")
+    uz = FilterMenuTemplates.popup_filter_reset()
+    assert ru != uz
+
+
 def test_popup_pipeline_empty_differs() -> None:
     _lang_var.set("ru")
     ru = FilterMenuTemplates.popup_pipeline_empty()
     _lang_var.set("uz")
     uz = FilterMenuTemplates.popup_pipeline_empty()
     assert ru != uz
+
+
+def test_empty_state_for_all_categories_differs() -> None:
+    for cat in FilterCategory:
+        _lang_var.set("ru")
+        ru = FilterMenuTemplates.empty_state_for(cat)
+        _lang_var.set("uz")
+        uz = FilterMenuTemplates.empty_state_for(cat)
+        assert ru != uz, f"empty_state_for({cat.name}) is same for RU and UZ"

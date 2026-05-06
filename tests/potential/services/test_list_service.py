@@ -148,14 +148,14 @@ async def test_total_unfiltered_populated_when_filter_active(
     # All rows are EMPTY tracks -> NEW filter category will match all 7.
     page = await svc.fetch_page(
         telegram_id=1,
-        filter_=FilterCategory.TODAY_INBOX,
+        filter_=FilterCategory.NEW,
         page=1,
     )
 
-    assert page.filter == FilterCategory.TODAY_INBOX
+    assert page.filter == FilterCategory.NEW
     assert page.total_unfiltered == 47
     assert page.total == 7
-    assert len(page.rows) == 7
+    assert len(page.rows) == 5
 
 
 async def test_filter_excludes_non_matching_rows(
@@ -178,7 +178,7 @@ async def test_filter_excludes_non_matching_rows(
     )
     page = await svc.fetch_page(
         telegram_id=1,
-        filter_=FilterCategory.PERIOD,
+        filter_=FilterCategory.TRACK_A,
         page=1,
     )
 
@@ -207,7 +207,7 @@ async def test_page_clamped_when_filter_shrinks_set(
     )
     page = await svc.fetch_page(
         telegram_id=1,
-        filter_=FilterCategory.TODAY_INBOX,
+        filter_=FilterCategory.NEW,
         page=99,
     )
 

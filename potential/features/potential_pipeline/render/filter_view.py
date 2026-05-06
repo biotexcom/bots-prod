@@ -1,14 +1,14 @@
-"""Filter menu render — text + 2x5 colored keyboard + reset/back row.
+"""Filter menu render — 3×2 icon-only keyboard + reset/back row (Phase S18b).
 
-Per `docs/potential/potential-list-ui.md` § "Фильтр". Active category =
-`style="success"` (green); count=0 = `style="danger"` (red); reset = red
-when no filter active.
+Design §4.6: icon buttons without text. Active = green, count=0 = red.
+Overlay-style: two render modes:
+  - keyboard-only (open/back) via edit_keyboard
+  - text+keyboard (pick/reset) via edit_message
 """
 
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
 from typing import Final
 
 import structlog
@@ -16,7 +16,7 @@ from aiogram import Bot
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from libs.telegram.colored_button import ButtonStyle, styled_button
-from libs.telegram.edit_message import edit_message
+from libs.telegram.edit_message import edit_keyboard, edit_message
 from potential.features.potential_pipeline.callbacks import (
     PotFilterMeta,
     PotFilterPick,
@@ -28,26 +28,18 @@ from potential.models.enums import FilterCategory, PotFilterAction
 
 logger = structlog.get_logger(__name__)
 
-
-# Module-local pending-task set (per .claude/rules/async.md #1 fire-and-forget).
 _pending_renders: set[asyncio.Task[None]] = set()
 
-
-def build_filter_text() -> str:
-    return FilterMenuTemplates.menu_title()
-
-
-_LABEL_FNS: Final[dict[FilterCategory, Callable[..., str]]] = {
-    FilterCategory.TODAY_INBOX: FilterMenuTemplates.label_today_inbox,
-    FilterCategory.PERIOD: FilterMenuTemplates.label_period,
-    FilterCategory.ANALYSES: FilterMenuTemplates.label_analyses,
-    FilterCategory.IDLE: FilterMenuTemplates.label_idle,
-    FilterCategory.FINALS: FilterMenuTemplates.label_finals,
-}
-
-
-def _label(cat: FilterCategory, n: int) -> str:
-    return _LABEL_FNS[cat](count=n)
+_ROW_0: Final[tuple[FilterCategory, ...]] = (
+    FilterCategory.NEW,
+    FilterCategory.TRACK_A,
+    FilterCategory.TRACK_B,
+)
+_ROW_1: Final[tuple[FilterCategory, ...]] = (
+    FilterCategory.TRACK_C,
+    FilterCategory.TRACK_D,
+    FilterCategory.IDLE,
+)
 
 
 def _style_for(
@@ -63,69 +55,42 @@ def _style_for(
     return "primary"
 
 
-# Phase S11 spec §3.3 layout:
-#   Row 1: 📌 На сегодня (full width — solo)
-#   Row 2: 🌙 Месячные | 🧪 Анализы
-#   Row 3: 💤 Простаивают | 🔴 Отказы
-#   Row 4: 🗑 Сбросить | ◀ Назад
-_SOLO: Final[FilterCategory] = FilterCategory.TODAY_INBOX
-_PAIRED_ROWS: Final[tuple[tuple[FilterCategory, FilterCategory], ...]] = (
-    (FilterCategory.PERIOD, FilterCategory.ANALYSES),
-    (FilterCategory.IDLE, FilterCategory.FINALS),
-)
-
-
 def build_filter_keyboard(
     *,
     active: FilterCategory | None,
     counts: dict[FilterCategory, int],
 ) -> InlineKeyboardMarkup:
     rows: list[list[InlineKeyboardButton]] = []
-    # Solo row.
-    rows.append(
-        [
-            styled_button(
-                text=_label(_SOLO, counts.get(_SOLO, 0)),
-                callback_data=PotFilterPick(category=_SOLO).pack(),
-                style=_style_for(_SOLO, active=active, n=counts.get(_SOLO, 0)),
-            ),
-        ]
-    )
-    for left, right in _PAIRED_ROWS:
-        rows.append(
-            [
+    for row_cats in (_ROW_0, _ROW_1):
+        row: list[InlineKeyboardButton] = []
+        for cat in row_cats:
+            row.append(
                 styled_button(
-                    text=_label(left, counts.get(left, 0)),
-                    callback_data=PotFilterPick(category=left).pack(),
-                    style=_style_for(left, active=active, n=counts.get(left, 0)),
-                ),
-                styled_button(
-                    text=_label(right, counts.get(right, 0)),
-                    callback_data=PotFilterPick(category=right).pack(),
-                    style=_style_for(right, active=active, n=counts.get(right, 0)),
-                ),
-            ]
-        )
-    # Reset / Back row.
+                    text=FilterMenuTemplates.icon_label(cat),
+                    callback_data=PotFilterPick(category=cat).pack(),
+                    style=_style_for(cat, active=active, n=counts.get(cat, 0)),
+                )
+            )
+        rows.append(row)
     reset_style: ButtonStyle = "danger" if active is None else "primary"
     rows.append(
         [
             styled_button(
-                text=FilterMenuTemplates.btn_reset(),
-                callback_data=PotFilterMeta(action=PotFilterAction.RESET).pack(),
-                style=reset_style,
-            ),
-            styled_button(
                 text=FilterMenuTemplates.btn_back(),
                 callback_data=PotFilterMeta(action=PotFilterAction.BACK_TO_LIST).pack(),
                 style="primary",
+            ),
+            styled_button(
+                text=FilterMenuTemplates.btn_reset(),
+                callback_data=PotFilterMeta(action=PotFilterAction.RESET).pack(),
+                style=reset_style,
             ),
         ]
     )
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-async def render_filter_menu(
+async def render_filter_keyboard_only(
     *,
     bot: Bot,
     chat_id: int,
@@ -133,14 +98,22 @@ async def render_filter_menu(
     active: FilterCategory | None,
     counts: dict[FilterCategory, int],
 ) -> None:
-    text = build_filter_text()
+    kb = build_filter_keyboard(active=active, counts=counts)
+    await edit_keyboard(bot, chat_id=chat_id, message_id=message_id, reply_markup=kb)
+
+
+async def render_filter_with_list(
+    *,
+    bot: Bot,
+    chat_id: int,
+    message_id: int,
+    list_text: str,
+    active: FilterCategory | None,
+    counts: dict[FilterCategory, int],
+) -> None:
     kb = build_filter_keyboard(active=active, counts=counts)
     await edit_message(
-        bot,
-        chat_id=chat_id,
-        message_id=message_id,
-        text=text,
-        reply_markup=kb,
+        bot, chat_id=chat_id, message_id=message_id, text=list_text, reply_markup=kb
     )
 
 
@@ -152,7 +125,7 @@ def _on_render_done(task: asyncio.Task[None]) -> None:
         logger.error("filter_render_failed", exc_info=exc)
 
 
-def fire_and_forget_filter_render(
+def fire_and_forget_filter_keyboard(
     *,
     bot: Bot,
     chat_id: int,
@@ -160,18 +133,39 @@ def fire_and_forget_filter_render(
     active: FilterCategory | None,
     counts: dict[FilterCategory, int],
 ) -> None:
-    """Per `.claude/rules/async.md` #1: track in module-level set + add_done_callback
-    to prevent GC of the Task and surface exceptions to the logger.
-    """
     task = asyncio.create_task(
-        render_filter_menu(
+        render_filter_keyboard_only(
             bot=bot,
             chat_id=chat_id,
             message_id=message_id,
             active=active,
             counts=counts,
         ),
-        name=f"pot-filter-render-{chat_id}-{message_id}",
+        name=f"pot-filter-kb-{chat_id}",
+    )
+    _pending_renders.add(task)
+    task.add_done_callback(_on_render_done)
+
+
+def fire_and_forget_filter_with_list(
+    *,
+    bot: Bot,
+    chat_id: int,
+    message_id: int,
+    list_text: str,
+    active: FilterCategory | None,
+    counts: dict[FilterCategory, int],
+) -> None:
+    task = asyncio.create_task(
+        render_filter_with_list(
+            bot=bot,
+            chat_id=chat_id,
+            message_id=message_id,
+            list_text=list_text,
+            active=active,
+            counts=counts,
+        ),
+        name=f"pot-filter-list-{chat_id}",
     )
     _pending_renders.add(task)
     task.add_done_callback(_on_render_done)
