@@ -343,3 +343,125 @@ def test_short_escapes_html_metachars_in_closed_negative(ru_lang: None) -> None:
     )
     line = build_track_b_line(state)
     assert "&lt;b&gt;x&lt;/b&gt;" in line
+
+
+# ─────────────────────────────────────────────────────────────────────────
+# WAITING_DONOR_VERDICT — sur+donor program, 1st ok, waiting for 2nd doctor
+# ─────────────────────────────────────────────────────────────────────────
+
+
+def test_waiting_donor_verdict_ru(ru_lang: None) -> None:
+    _ = ru_lang
+    state = AnalysisTrackState(
+        kind=TrackStateKind.WAITING_DONOR_VERDICT,
+        substage="donor_2nd_waiting",
+        donor_verdict_at=date(2026, 5, 22),
+        verdict="ok",
+    )
+    assert build_track_b_line(state) == "🥼🥼 <b>2-й врач</b> 22 мая"
+
+
+def test_waiting_donor_verdict_uz(uz_lang: None) -> None:
+    _ = uz_lang
+    state = AnalysisTrackState(
+        kind=TrackStateKind.WAITING_DONOR_VERDICT,
+        substage="donor_2nd_waiting",
+        donor_verdict_at=date(2026, 5, 22),
+        verdict="ok",
+    )
+    out = build_track_b_line(state)
+    assert "🥼🥼" in out
+    assert "<b>2-shifokor</b>" in out
+    assert "22 may" in out
+
+
+def test_waiting_donor_verdict_no_date_returns_empty(ru_lang: None) -> None:
+    _ = ru_lang
+    state = AnalysisTrackState(
+        kind=TrackStateKind.WAITING_DONOR_VERDICT,
+        substage="donor_2nd_waiting",
+        donor_verdict_at=None,
+    )
+    assert build_track_b_line(state) == ""
+
+
+# ─────────────────────────────────────────────────────────────────────────
+# CLOSED_SUCCESS substage=doctor_2nd, verdict=ok (full sur+donor success)
+# ─────────────────────────────────────────────────────────────────────────
+
+
+def test_closed_success_doctor_2nd_ok_ru(ru_lang: None) -> None:
+    _ = ru_lang
+    state = AnalysisTrackState(
+        kind=TrackStateKind.CLOSED_SUCCESS,
+        substage="doctor_2nd",
+        closed_at=date(2026, 5, 22),
+        verdict="ok",
+    )
+    assert build_track_b_line(state) == "✅ <b>2-й врач</b> 22 мая"
+
+
+def test_closed_success_doctor_2nd_ok_uz(uz_lang: None) -> None:
+    _ = uz_lang
+    state = AnalysisTrackState(
+        kind=TrackStateKind.CLOSED_SUCCESS,
+        substage="doctor_2nd",
+        closed_at=date(2026, 5, 22),
+        verdict="ok",
+    )
+    out = build_track_b_line(state)
+    assert "✅ <b>2-shifokor</b>" in out
+    assert "22 may" in out
+
+
+# ─────────────────────────────────────────────────────────────────────────
+# CLOSED_SUCCESS substage=doctor_2nd, verdict=rejected (effective downgrade)
+# ─────────────────────────────────────────────────────────────────────────
+
+
+def test_closed_success_doctor_2nd_rejected_ru(ru_lang: None) -> None:
+    _ = ru_lang
+    state = AnalysisTrackState(
+        kind=TrackStateKind.CLOSED_SUCCESS,
+        substage="doctor_2nd",
+        closed_at=date(2026, 5, 22),
+        verdict="rejected",
+        donor_short_ru="Низкий АМГ",
+        donor_short_uz="Past AMG",
+        donor_full_ru="АМГ ниже нормы для донорства",
+        donor_full_uz="AMG donorlik uchun normadan past",
+    )
+    assert build_track_b_line(state) == "❌ <b>2-й врач</b> 22 мая\n«Низкий АМГ»"
+
+
+def test_closed_success_doctor_2nd_rejected_uz(uz_lang: None) -> None:
+    _ = uz_lang
+    state = AnalysisTrackState(
+        kind=TrackStateKind.CLOSED_SUCCESS,
+        substage="doctor_2nd",
+        closed_at=date(2026, 5, 22),
+        verdict="rejected",
+        donor_short_ru="Низкий АМГ",
+        donor_short_uz="Past AMG",
+    )
+    out = build_track_b_line(state)
+    assert "❌ <b>2-shifokor</b>" in out
+    assert "«Past AMG»" in out
+    assert "Низкий АМГ" not in out
+
+
+def test_closed_success_doctor_2nd_rejected_short_html_escaped(
+    ru_lang: None,
+) -> None:
+    _ = ru_lang
+    state = AnalysisTrackState(
+        kind=TrackStateKind.CLOSED_SUCCESS,
+        substage="doctor_2nd",
+        closed_at=date(2026, 5, 22),
+        verdict="rejected",
+        donor_short_ru="<script>",
+        donor_short_uz="<script>",
+    )
+    out = build_track_b_line(state)
+    assert "<script>" not in out
+    assert "&lt;script&gt;" in out
