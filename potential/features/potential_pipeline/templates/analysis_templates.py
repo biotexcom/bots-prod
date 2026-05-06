@@ -13,7 +13,10 @@ Stage labels per substage:
     doctor_1st         → ✅/❌ 1-й врач      (CLOSED_* with verdict)
     treatment (closed) → ❌ Лечение          (CLOSED_NEGATIVE not_treated)
 
-S15 will add `🥼🥼 2-й врач` (donor) variants.
+Stage labels per substage (donor path — Phase S15c1):
+    doctor_2nd_waiting → 🥼🥼 2-й врач      (WAITING_DONOR_VERDICT, sur+donor)
+    doctor_2nd         → ✅/❌ 2-й врач      (CLOSED_SUCCESS sur+donor, ok or rejected)
+
 Trainee-supplied data (`short`) is HTML-escaped at the boundary in the
 line builder — these template methods receive already-escaped values.
 """
@@ -74,6 +77,29 @@ class AnalysisMainLineTemplates:
         return _t(
             ru=f"✅ <b>1-й врач</b> {day_month}",
             uz=f"✅ <b>1-shifokor</b> {day_month}",
+        )
+
+    # ---- WAITING_DONOR_VERDICT (sur+donor) ----
+
+    @staticmethod
+    def track_b_doctor_2nd_waiting(*, day_month: str) -> str:
+        return _t(
+            ru=f"🥼🥼 <b>2-й врач</b> {day_month}",
+            uz=f"🥼🥼 <b>2-shifokor</b> {day_month}",
+        )
+
+    @staticmethod
+    def track_b_closed_doctor_2nd_ok(*, day_month: str) -> str:
+        return _t(
+            ru=f"✅ <b>2-й врач</b> {day_month}",
+            uz=f"✅ <b>2-shifokor</b> {day_month}",
+        )
+
+    @staticmethod
+    def track_b_closed_doctor_2nd_rejected(*, day_month: str, short: str) -> str:
+        return _t(
+            ru=f"❌ <b>2-й врач</b> {day_month}\n«{short}»",
+            uz=f"❌ <b>2-shifokor</b> {day_month}\n«{short}»",
         )
 
     # ---- CLOSED_NEGATIVE ----
@@ -738,6 +764,33 @@ class RejectedBannerTemplates:
             ),
             uz=(f'🔴 Mos emas\nSababi: "{reason_truncated}"\nSana: {rejection_date}'),
         )
+
+
+# -----------------------------------------------------------------------------
+# Phase S15c1 — sub_donor_verdict body + button labels
+# -----------------------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class SubDonorVerdictTemplates:
+    @staticmethod
+    def body(*, day_month: str) -> str:
+        return _t(
+            ru=f"🥼🥼 <b>2-й врач</b> {day_month}",
+            uz=f"🥼🥼 <b>2-shifokor</b> {day_month}",
+        )
+
+    @staticmethod
+    def btn_donor_ok() -> str:
+        return _t(ru="✅ Подходит", uz="✅ Mos")
+
+    @staticmethod
+    def btn_donor_rejected() -> str:
+        return _t(ru="❌ Не подходит", uz="❌ Mos emas")
+
+    @staticmethod
+    def btn_back() -> str:
+        return _t(ru="◀ Назад", uz="◀ Orqaga")
 
 
 # -----------------------------------------------------------------------------
