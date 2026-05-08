@@ -112,3 +112,146 @@ def test_rejected_mode_shows_normal_tracks() -> None:
     lines = format_candidate_state_lines(row, today=TODAY)
     assert "🔴" not in lines[0]
     assert "💤" in lines[0]
+
+
+# --- S19b §12: «short» text appended after track lines ---
+
+
+def test_treatment_active_appends_short_line() -> None:
+    row = _row(
+        track_b=AnalysisTrackState(
+            kind=TrackStateKind.TREATMENT_ACTIVE,
+            treatment_end_date=TODAY + timedelta(days=5),
+            short_ru="антибиотики",
+            short_uz="antibiotiklar",
+        ),
+        group=PriorityGroup.TREATMENT,
+    )
+    lines = format_candidate_state_lines(row, today=TODAY)
+    assert len(lines) == 2
+    assert "🤒" in lines[0]
+    assert lines[1] == "«антибиотики»"
+
+
+def test_treatment_active_no_short_no_extra_line() -> None:
+    row = _row(
+        track_b=AnalysisTrackState(
+            kind=TrackStateKind.TREATMENT_ACTIVE,
+            treatment_end_date=TODAY + timedelta(days=5),
+        ),
+        group=PriorityGroup.TREATMENT,
+    )
+    lines = format_candidate_state_lines(row, today=TODAY)
+    assert len(lines) == 1
+    assert "🤒" in lines[0]
+
+
+def test_other_active_appends_short_line() -> None:
+    row = _row(
+        track_c=OtherTrackState(
+            kind=TrackStateKind.OTHER_ACTIVE,
+            end_date=TODAY + timedelta(days=10),
+            description_ru="ГВ",
+            description_uz="GV",
+        ),
+        mode=CardMode.OTHER_ACTIVE,
+        group=PriorityGroup.OTHER,
+    )
+    lines = format_candidate_state_lines(row, today=TODAY)
+    assert len(lines) == 2
+    assert "🔖" in lines[0]
+    assert lines[1] == "«ГВ»"
+
+
+def test_dif_rescheduled_appends_short_line() -> None:
+    row = _row(
+        track_d=DifTrackState(
+            dif_phase="rescheduled",
+            dif_date=TODAY + timedelta(days=20),
+            dif_short_ru="Ташкент-Москва",
+            dif_short_uz="Toshkent-Moskva",
+        ),
+        group=PriorityGroup.DIF,
+    )
+    lines = format_candidate_state_lines(row, today=TODAY)
+    assert len(lines) == 2
+    assert "💉" in lines[0]
+    assert lines[1] == "«Ташкент-Москва»"
+
+
+def test_idle_negative_appends_short_line() -> None:
+    row = _row(
+        track_c=OtherTrackState(
+            kind=TrackStateKind.CLOSED_NEGATIVE,
+            closed_at=TODAY - timedelta(days=10),
+            description_ru="муж против",
+            description_uz="eri qarshi",
+        ),
+        group=PriorityGroup.IDLE,
+    )
+    lines = format_candidate_state_lines(row, today=TODAY)
+    assert len(lines) == 2
+    assert "💤" in lines[0]
+    assert lines[1] == "«муж против»"
+
+
+def test_idle_success_no_short_line() -> None:
+    row = _row(
+        track_b=AnalysisTrackState(
+            kind=TrackStateKind.CLOSED_SUCCESS,
+            closed_at=TODAY - timedelta(days=5),
+        ),
+        group=PriorityGroup.IDLE,
+    )
+    lines = format_candidate_state_lines(row, today=TODAY)
+    assert len(lines) == 1
+    assert "💤" in lines[0]
+
+
+def test_analysis_active_no_short_line() -> None:
+    row = _row(
+        track_b=AnalysisTrackState(
+            kind=TrackStateKind.ANALYSIS_ACTIVE,
+            appointment_date=TODAY + timedelta(days=5),
+        ),
+        group=PriorityGroup.ANALYSES,
+    )
+    lines = format_candidate_state_lines(row, today=TODAY)
+    assert len(lines) == 1
+    assert "🧪" in lines[0]
+
+
+def test_donor_verdict_appends_short_line() -> None:
+    row = _row(
+        track_b=AnalysisTrackState(
+            kind=TrackStateKind.WAITING_DONOR_VERDICT,
+            substage="donor_2nd_waiting",
+            donor_verdict_at=TODAY + timedelta(days=15),
+            donor_short_ru="донор ок",
+            donor_short_uz="donor ok",
+        ),
+        group=PriorityGroup.WAITING_DONOR_VERDICT,
+    )
+    lines = format_candidate_state_lines(row, today=TODAY)
+    assert len(lines) == 2
+    assert "🥼🥼" in lines[0]
+    assert lines[1] == "«донор ок»"
+
+
+def test_uz_short_line() -> None:
+    token = _lang_var.set("uz")
+    try:
+        row = _row(
+            track_c=OtherTrackState(
+                kind=TrackStateKind.OTHER_ACTIVE,
+                end_date=TODAY + timedelta(days=10),
+                description_ru="ГВ",
+                description_uz="GV",
+            ),
+            mode=CardMode.OTHER_ACTIVE,
+            group=PriorityGroup.OTHER,
+        )
+        lines = format_candidate_state_lines(row, today=TODAY)
+        assert lines[1] == "«GV»"
+    finally:
+        _lang_var.reset(token)

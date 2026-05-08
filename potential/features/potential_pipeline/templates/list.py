@@ -103,8 +103,13 @@ class ListTemplates:
             return head
         if state_lines == ["🆕"]:
             return f"{head} 🆕"
-        track_lines = "\n".join(f"   ↳ {s}" for s in state_lines)
-        return f"{head}\n{track_lines}"
+        parts: list[str] = []
+        for s in state_lines:
+            if s.startswith("«"):
+                parts.append(f"      {s}")
+            else:
+                parts.append(f"   ↳ {s}")
+        return f"{head}\n" + "\n".join(parts)
 
     @staticmethod
     def btn_first() -> str:

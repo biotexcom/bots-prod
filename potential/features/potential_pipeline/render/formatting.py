@@ -7,7 +7,7 @@ from datetime import date
 from call_bot.models.contact import Contact
 from call_bot.models.contact_phone import ContactPhone
 from libs.common.time import business_today
-from libs.i18n import _blood_type_display, _city_display, _t
+from libs.i18n import _blood_type_display, _city_display, _lang_var, _t
 from potential.features.potential_pipeline.render.idle_line import build_idle_line
 from potential.features.potential_pipeline.render.track_a_list_line import (
     build_track_a_list_line,
@@ -21,7 +21,7 @@ from potential.features.potential_pipeline.render.track_c_list_line import (
 from potential.features.potential_pipeline.render.track_d_list_line import (
     build_track_d_list_line,
 )
-from potential.models.enums import PriorityGroup
+from potential.models.enums import PriorityGroup, TrackStateKind
 from potential.models.list_page import CandidateRow
 from potential.services.track_state.priority import (
     group_for_track,
@@ -29,10 +29,35 @@ from potential.services.track_state.priority import (
 )
 
 
+def _get_short_text(row: CandidateRow, letter: str) -> str:
+    lang = _lang_var.get()
+    if letter == "B":
+        state = row.track_b
+        if state.kind == TrackStateKind.TREATMENT_ACTIVE:
+            raw = state.short_uz if lang == "uz" else state.short_ru
+            return f"«{raw}»" if raw else ""
+        if state.kind == TrackStateKind.WAITING_DONOR_VERDICT:
+            raw = state.donor_short_uz if lang == "uz" else state.donor_short_ru
+            return f"«{raw}»" if raw else ""
+        return ""
+    if letter == "C":
+        state_c = row.track_c
+        raw = state_c.description_uz if lang == "uz" else state_c.description_ru
+        return f"«{raw}»" if raw else ""
+    if letter == "D":
+        state_d = row.track_d
+        if state_d.flight_phase == "rescheduled":
+            raw = state_d.flight_short_uz if lang == "uz" else state_d.flight_short_ru
+            return f"«{raw}»" if raw else ""
+        if state_d.dif_phase == "rescheduled":
+            raw = state_d.dif_short_uz if lang == "uz" else state_d.dif_short_ru
+            return f"«{raw}»" if raw else ""
+    return ""
+
+
 def format_candidate_state_lines(
     row: CandidateRow, today: date | None = None
 ) -> list[str]:
-    """S18a: dispatch by priority_group + list_visible_tracks exclusivity."""
     if today is None:
         today = business_today()
 
@@ -42,11 +67,19 @@ def format_candidate_state_lines(
         return ["🆕"]
 
     if group == PriorityGroup.IDLE:
-        return [build_idle_line(row, today)]
+        line, short = build_idle_line(row, today)
+        result = [line]
+        if short:
+            result.append(short)
+        return result
 
     visible = list_visible_tracks(row)
     if not visible:
-        return [build_idle_line(row, today)]
+        line, short = build_idle_line(row, today)
+        result = [line]
+        if short:
+            result.append(short)
+        return result
 
     sorted_visible = sorted(
         visible, key=lambda letter: int(group_for_track(row, letter))
@@ -64,6 +97,9 @@ def format_candidate_state_lines(
         line = builders[letter]()
         if line:
             lines.append(line)
+            short = _get_short_text(row, letter)
+            if short:
+                lines.append(short)
     return lines if lines else ["🆕"]
 
 

@@ -144,6 +144,41 @@ def test_row_new_format_with_bold() -> None:
     assert line == "1. <b>Зарина</b> 🆕"
 
 
+def test_row_with_short_text_line() -> None:
+    _lang_var.set("ru")
+    line = ListTemplates.row(
+        index=4,
+        name="Нигора Каримова",
+        state_lines=["🤒 12 мая через 5 дн.", "«антибиотики»", "💊 22 мая 5/21"],
+    )
+    assert "   ↳ 🤒 12 мая через 5 дн." in line
+    assert "      «антибиотики»" in line
+    assert "   ↳ 💊 22 мая 5/21" in line
+    assert "   ↳ «" not in line
+
+
+def test_row_with_single_short_line() -> None:
+    _lang_var.set("ru")
+    line = ListTemplates.row(
+        index=9,
+        name="Камила",
+        state_lines=["🔖 30 мая через 23 дн.", "«ГВ»"],
+    )
+    assert "   ↳ 🔖 30 мая через 23 дн." in line
+    assert "      «ГВ»" in line
+
+
+def test_row_idle_with_short() -> None:
+    _lang_var.set("ru")
+    line = ListTemplates.row(
+        index=7,
+        name="Зарина",
+        state_lines=["💤 ❌ 🤒 23 мар.", "«не лечилась»"],
+    )
+    assert "   ↳ 💤 ❌ 🤒 23 мар." in line
+    assert "      «не лечилась»" in line
+
+
 _SEPARATOR = "┈" * 20
 
 

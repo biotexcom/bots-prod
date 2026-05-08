@@ -51,7 +51,9 @@ def test_closed_negative_period() -> None:
     row = _row(track_a=PeriodTrackState(
         kind=TrackStateKind.CLOSED_NEGATIVE, closed_at=date(2026, 4, 12)
     ))
-    assert build_idle_line(row, TODAY) == "💤 ❌ 🌙 12 апр."
+    line, short = build_idle_line(row, TODAY)
+    assert line == "💤 ❌ 🌙 12 апр."
+    assert short == ""
 
 
 def test_closed_success_coke() -> None:
@@ -60,7 +62,9 @@ def test_closed_success_coke() -> None:
         closed_at=date(2026, 4, 5),
         coke_total_days=21,
     ))
-    assert build_idle_line(row, TODAY) == "💤 ✅ 💊 5 апр."
+    line, short = build_idle_line(row, TODAY)
+    assert line == "💤 ✅ 💊 5 апр."
+    assert short == ""
 
 
 def test_closed_negative_treatment() -> None:
@@ -69,42 +73,54 @@ def test_closed_negative_treatment() -> None:
         closed_at=date(2026, 4, 8),
         treatment_end_date=date(2026, 4, 8),
     ))
-    assert build_idle_line(row, TODAY) == "💤 ❌ 🤒 8 апр."
+    line, short = build_idle_line(row, TODAY)
+    assert line == "💤 ❌ 🤒 8 апр."
+    assert short == ""
 
 
 def test_closed_success_analyses() -> None:
     row = _row(track_b=AnalysisTrackState(
         kind=TrackStateKind.CLOSED_SUCCESS, closed_at=date(2026, 4, 8)
     ))
-    assert build_idle_line(row, TODAY) == "💤 ✅ 🧪 8 апр."
+    line, short = build_idle_line(row, TODAY)
+    assert line == "💤 ✅ 🧪 8 апр."
+    assert short == ""
 
 
 def test_closed_negative_other() -> None:
     row = _row(track_c=OtherTrackState(
         kind=TrackStateKind.CLOSED_NEGATIVE, closed_at=date(2026, 3, 30)
     ))
-    assert build_idle_line(row, TODAY) == "💤 ❌ 🔖 30 мар."
+    line, short = build_idle_line(row, TODAY)
+    assert line == "💤 ❌ 🔖 30 мар."
+    assert short == ""
 
 
 def test_closed_success_other() -> None:
     row = _row(track_c=OtherTrackState(
         kind=TrackStateKind.CLOSED_SUCCESS, closed_at=date(2026, 3, 30)
     ))
-    assert build_idle_line(row, TODAY) == "💤 ✅ 🔖 30 мар."
+    line, short = build_idle_line(row, TODAY)
+    assert line == "💤 ✅ 🔖 30 мар."
+    assert short == ""
 
 
 def test_dif_injected() -> None:
     row = _row(track_d=DifTrackState(
         dif_phase="injected", dif_date=date(2026, 4, 22)
     ))
-    assert build_idle_line(row, TODAY) == "💤 ✅ 💉 22 апр."
+    line, short = build_idle_line(row, TODAY)
+    assert line == "💤 ✅ 💉 22 апр."
+    assert short == ""
 
 
 def test_dif_skipped() -> None:
     row = _row(track_d=DifTrackState(
         dif_phase="skipped", dif_date=date(2026, 4, 22)
     ))
-    assert build_idle_line(row, TODAY) == "💤 ❌ 💉 22 апр."
+    line, short = build_idle_line(row, TODAY)
+    assert line == "💤 ❌ 💉 22 апр."
+    assert short == ""
 
 
 def test_most_recent_close_wins() -> None:
@@ -116,13 +132,16 @@ def test_most_recent_close_wins() -> None:
             kind=TrackStateKind.CLOSED_SUCCESS, closed_at=date(2026, 4, 15)
         ),
     )
-    assert build_idle_line(row, TODAY) == "💤 ✅ 🧪 15 апр."
+    line, short = build_idle_line(row, TODAY)
+    assert line == "💤 ✅ 🧪 15 апр."
+    assert short == ""
 
 
 def test_no_closed_tracks_fallback() -> None:
     row = _row()
-    result = build_idle_line(row, TODAY)
-    assert "💤" in result
+    line, short = build_idle_line(row, TODAY)
+    assert "💤" in line
+    assert short == ""
 
 
 def test_uz_language() -> None:
@@ -131,6 +150,84 @@ def test_uz_language() -> None:
         row = _row(track_a=PeriodTrackState(
             kind=TrackStateKind.CLOSED_NEGATIVE, closed_at=date(2026, 4, 12)
         ))
-        assert build_idle_line(row, TODAY) == "💤 ❌ 🌙 12 apr."
+        line, short = build_idle_line(row, TODAY)
+        assert line == "💤 ❌ 🌙 12 apr."
+        assert short == ""
+    finally:
+        _lang_var.reset(token)
+
+
+# --- S19b §12: idle short text extraction ---
+
+
+def test_idle_negative_treatment_has_short() -> None:
+    row = _row(track_b=AnalysisTrackState(
+        kind=TrackStateKind.CLOSED_NEGATIVE,
+        closed_at=date(2026, 4, 8),
+        treatment_end_date=date(2026, 4, 8),
+        short_ru="не лечилась",
+        short_uz="davolanmadi",
+    ))
+    line, short = build_idle_line(row, TODAY)
+    assert line == "💤 ❌ 🤒 8 апр."
+    assert short == "«не лечилась»"
+
+
+def test_idle_negative_treatment_no_short() -> None:
+    row = _row(track_b=AnalysisTrackState(
+        kind=TrackStateKind.CLOSED_NEGATIVE,
+        closed_at=date(2026, 4, 8),
+        treatment_end_date=date(2026, 4, 8),
+    ))
+    line, short = build_idle_line(row, TODAY)
+    assert line == "💤 ❌ 🤒 8 апр."
+    assert short == ""
+
+
+def test_idle_negative_other_has_short() -> None:
+    row = _row(track_c=OtherTrackState(
+        kind=TrackStateKind.CLOSED_NEGATIVE,
+        closed_at=date(2026, 3, 30),
+        description_ru="муж против",
+        description_uz="eri qarshi",
+    ))
+    line, short = build_idle_line(row, TODAY)
+    assert line == "💤 ❌ 🔖 30 мар."
+    assert short == "«муж против»"
+
+
+def test_idle_success_no_short() -> None:
+    row = _row(track_b=AnalysisTrackState(
+        kind=TrackStateKind.CLOSED_SUCCESS, closed_at=date(2026, 4, 8)
+    ))
+    line, short = build_idle_line(row, TODAY)
+    assert line == "💤 ✅ 🧪 8 апр."
+    assert short == ""
+
+
+def test_idle_negative_dif_has_short() -> None:
+    row = _row(track_d=DifTrackState(
+        dif_phase="skipped",
+        dif_date=date(2026, 4, 22),
+        dif_short_ru="Ташкент-Москва",
+        dif_short_uz="Toshkent-Moskva",
+    ))
+    line, short = build_idle_line(row, TODAY)
+    assert line == "💤 ❌ 💉 22 апр."
+    assert short == "«Ташкент-Москва»"
+
+
+def test_idle_uz_short() -> None:
+    token = _lang_var.set("uz")
+    try:
+        row = _row(track_c=OtherTrackState(
+            kind=TrackStateKind.CLOSED_NEGATIVE,
+            closed_at=date(2026, 3, 30),
+            description_ru="муж против",
+            description_uz="eri qarshi",
+        ))
+        line, short = build_idle_line(row, TODAY)
+        assert line == "💤 ❌ 🔖 30 mar."
+        assert short == "«eri qarshi»"
     finally:
         _lang_var.reset(token)
