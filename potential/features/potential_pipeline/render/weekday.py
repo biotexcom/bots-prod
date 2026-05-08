@@ -78,6 +78,15 @@ def format_day_month(d: date, *, today: date | None = None) -> str:
     return f"{base} {d.year}" if d.year != today.year else base
 
 
+def format_relative_suffix(days_delta: int) -> str:
+    if days_delta == 0:
+        return ""
+    if days_delta > 0:
+        return _t(ru=f"через {days_delta} дн.", uz=f"{days_delta} k. keyin")
+    n = -days_delta
+    return _t(ru=f"⚠️ {n} дн. назад", uz=f"⚠️ {n} k. oldin")
+
+
 def format_day_month_short(d: date, *, today: date | None = None) -> str:
     if today is None:
         today = business_today()

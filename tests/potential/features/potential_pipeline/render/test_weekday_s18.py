@@ -102,3 +102,52 @@ def test_short_month_uz_september_abbreviated() -> None:
         assert format_day_month_short(date(2026, 9, 20), today=today) == "20 sen."
     finally:
         _lang_var.reset(token)
+
+
+# --- format_relative_suffix (S19b §4) ---
+
+from potential.features.potential_pipeline.render.weekday import format_relative_suffix
+
+
+def test_relative_suffix_future_5_days() -> None:
+    assert format_relative_suffix(5) == "через 5 дн."
+
+
+def test_relative_suffix_future_1_day() -> None:
+    assert format_relative_suffix(1) == "через 1 дн."
+
+
+def test_relative_suffix_today() -> None:
+    assert format_relative_suffix(0) == ""
+
+
+def test_relative_suffix_overdue_2_days() -> None:
+    assert format_relative_suffix(-2) == "⚠️ 2 дн. назад"
+
+
+def test_relative_suffix_overdue_1_day() -> None:
+    assert format_relative_suffix(-1) == "⚠️ 1 дн. назад"
+
+
+def test_relative_suffix_uz_future() -> None:
+    token = _lang_var.set("uz")
+    try:
+        assert format_relative_suffix(3) == "3 k. keyin"
+    finally:
+        _lang_var.reset(token)
+
+
+def test_relative_suffix_uz_overdue() -> None:
+    token = _lang_var.set("uz")
+    try:
+        assert format_relative_suffix(-4) == "⚠️ 4 k. oldin"
+    finally:
+        _lang_var.reset(token)
+
+
+def test_relative_suffix_uz_today() -> None:
+    token = _lang_var.set("uz")
+    try:
+        assert format_relative_suffix(0) == ""
+    finally:
+        _lang_var.reset(token)
