@@ -49,8 +49,6 @@ from potential.models.track_state import (
     OtherTrackState,
     PeriodTrackState,
 )
-from potential.services.track_state.coke_counter import compute_last_coke_cycle
-
 logger = structlog.get_logger(__name__)
 
 
@@ -64,12 +62,9 @@ def _track_b_label(substage: AnalysisSubstage | None) -> str:
 
 
 def build_main_card_text(card: PotentialCardData, *, error_banner: str = "") -> str:
-    """Phase S14 Rule 14 — universal header + Rule 16 A→B→C→D body."""
-    coke_cycle = compute_last_coke_cycle(card.events, today=business_today())
     program_type = compute_effective_program(card.contact, card.events)
     header = build_main_card_header(
         card,
-        coke_cycle=coke_cycle,
         program_type=program_type,
     )
     body = _build_card_body(card)

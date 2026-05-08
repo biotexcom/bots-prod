@@ -1,23 +1,4 @@
-"""Phase S14 §7.6 + Rule 14 — universal main-card and sub-card header.
-
-Two builders:
-
-* `build_main_card_header(card, *, coke_cycle, program_type)` — full
-  7-line block (name + age/city + BMI + blood/cesarean/children + phones
-  + program). Auto-hides empty fields.
-* `build_subcard_header(card, *, coke_cycle, program_type)` — slim
-  3-line variant (name + age/city + program), per Rule 14 (Phase S14
-  decision 2026-05-04).
-
-Common contract:
-* Bilingual via `_t(ru, uz)` and `_lang_var`.
-* Trainee-supplied data (name, telegram_username, phones) is HTML-escaped
-  at the boundary; main card uses `parse_mode="HTML"`.
-* `coke_cycle: tuple[int, int] | None` — the (current_day, total)
-  counter to display in the program line. None hides the counter.
-* `program_type: str | None` — None until S15 wires the column. When
-  None the program line is hidden entirely.
-"""
+"""Universal main-card and sub-card header builders."""
 
 from __future__ import annotations
 
@@ -94,20 +75,12 @@ def _blood_cesarean_children_line(
     return "  ".join(parts) if parts else None
 
 
-def _program_line(
-    program_type: str | None,
-    coke_cycle: tuple[int, int] | None,
-    *,
-    bold_label: bool,
-) -> str | None:
+def _program_line(program_type: str | None, *, bold_label: bool) -> str | None:
     if program_type is None:
         return None
     label = _program_label(program_type)
     label_block = f"<b>{label}</b>" if bold_label else label
-    if coke_cycle is None:
-        return f"🎯 {label_block}"
-    day, total = coke_cycle
-    return f"🎯 {label_block} {day}/{total}"
+    return f"🎯 {label_block}"
 
 
 def _primary_username(card: PotentialCardData) -> str | None:
@@ -121,10 +94,8 @@ def _primary_username(card: PotentialCardData) -> str | None:
 def build_main_card_header(
     card: PotentialCardData,
     *,
-    coke_cycle: tuple[int, int] | None = None,
     program_type: str | None = None,
 ) -> str:
-    """7-line main-card header per design-doc §7.6 — auto-hides empty fields."""
     contact = card.contact
     lines: list[str] = [_name_line(contact.name)]
     age_city = _age_city_line(contact.age, contact.city)
@@ -142,26 +113,26 @@ def build_main_card_header(
         lines.append(bcc_line)
     phones_block = format_phones_block(card.phones, _primary_username(card))
     if phones_block:
+        lines.append("")
         lines.append(phones_block)
-    program_line = _program_line(program_type, coke_cycle, bold_label=True)
-    if program_line:
-        lines.append(program_line)
+    prog = _program_line(program_type, bold_label=True)
+    if prog:
+        lines.append("")
+        lines.append(prog)
     return "\n".join(lines)
 
 
 def build_subcard_header(
     card: PotentialCardData,
     *,
-    coke_cycle: tuple[int, int] | None = None,
     program_type: str | None = None,
 ) -> str:
-    """3-line slim sub-card header (Rule 14) — name + age/city + program."""
     contact = card.contact
     lines: list[str] = [_name_line(contact.name)]
     age_city = _age_city_line(contact.age, contact.city)
     if age_city:
         lines.append(age_city)
-    program_line = _program_line(program_type, coke_cycle, bold_label=False)
-    if program_line:
-        lines.append(program_line)
+    prog = _program_line(program_type, bold_label=False)
+    if prog:
+        lines.append(prog)
     return "\n".join(lines)

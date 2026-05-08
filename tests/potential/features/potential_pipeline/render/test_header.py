@@ -1,15 +1,4 @@
-"""Phase S14 §7.6 + Rule 14 — universal header builders.
-
-`build_main_card_header(card, *, coke_cycle, program_type)` returns the
-7-line block at the top of the main card; every line auto-hides when
-data is empty. `build_subcard_header(card, *, coke_cycle, program_type)`
-returns the 3-line slim variant for sub-cards (Rule 14).
-
-Both consume `PotentialCardData` and pull the trainee's primary phone +
-its `telegram_username` field internally. `coke_cycle` is the optional
-header counter computed by `compute_last_coke_cycle` (Task 2.4).
-`program_type` is None until S15 wires it in.
-"""
+"""Universal header builder tests."""
 
 from __future__ import annotations
 
@@ -105,41 +94,32 @@ def test_main_card_full_header_all_fields() -> None:
     _lang_var.set("ru")
     out = build_main_card_header(
         _card(),
-        coke_cycle=(18, 21),
         program_type="surrogate",
     )
-    # Name bold on first line.
     assert "<b>👩 Маша Иванова</b>" in out
-    # Age + city joined by 2 spaces, with 📍 marker.
     assert "28 лет  📍 Ташкент" in out
-    # BMI line via format_bmi.
     assert "📏 165/60" in out
-    # Blood type with parens; cesarean / children inline.
     assert "🩸 III(+)" in out
     assert "✂️ 2" in out
     assert "👶 1" in out
-    # Phone block.
     assert "📞+998901234567" in out
     assert "@masha_ivanova" in out
-    # Program line (program bold on main card per §7.6) + counter.
-    assert "🎯 <b>Сурмама</b> 18/21" in out
+    assert "🎯 <b>Сурмама</b>" in out
 
 
 def test_main_card_omits_program_line_when_none() -> None:
     _lang_var.set("ru")
-    out = build_main_card_header(_card(), coke_cycle=None, program_type=None)
+    out = build_main_card_header(_card(), program_type=None)
     assert "🎯" not in out
 
 
-def test_main_card_omits_coke_counter_when_none() -> None:
+def test_main_card_program_line_no_coke_counter() -> None:
     _lang_var.set("ru")
     out = build_main_card_header(
         _card(),
-        coke_cycle=None,
         program_type="surrogate",
     )
     assert "🎯 <b>Сурмама</b>" in out
-    # No "/21" without an active or last cycle.
     assert "/21" not in out
 
 
@@ -156,7 +136,7 @@ def test_main_card_hides_empty_optional_fields() -> None:
         ),
         phones=[],
     )
-    out = build_main_card_header(minimal, coke_cycle=None, program_type=None)
+    out = build_main_card_header(minimal, program_type=None)
     # Name still appears.
     assert "<b>👩 Маша Иванова</b>" in out
     # Age + city line still has city if city present.
@@ -170,7 +150,6 @@ def test_main_card_uz_branch() -> None:
     _lang_var.set("uz")
     out = build_main_card_header(
         _card(),
-        coke_cycle=(5, 21),
         program_type="surrogate",
     )
     # Uzbek name still rendered with the `👩` prefix.
@@ -185,7 +164,6 @@ def test_main_card_html_escapes_name() -> None:
     _lang_var.set("ru")
     out = build_main_card_header(
         _card(contact=_contact(name="<script>")),
-        coke_cycle=None,
         program_type=None,
     )
     assert "<script>" not in out
@@ -201,7 +179,6 @@ def test_sub_card_3_line_layout_full() -> None:
     _lang_var.set("ru")
     out = build_subcard_header(
         _card(),
-        coke_cycle=(18, 21),
         program_type="surrogate",
     )
     lines = out.split("\n")
@@ -209,28 +186,43 @@ def test_sub_card_3_line_layout_full() -> None:
     assert lines[0].startswith("<b>👩 ")
     assert "лет  📍" in lines[1]
     assert lines[2].startswith("🎯 ")
-    # Program NOT bold on sub-card per §7.6.
     assert "<b>Сурмама</b>" not in out
-    # Counter present.
-    assert "18/21" in lines[2]
 
 
 def test_sub_card_omits_program_line_when_none() -> None:
     _lang_var.set("ru")
-    out = build_subcard_header(_card(), coke_cycle=None, program_type=None)
+    out = build_subcard_header(_card(), program_type=None)
     lines = out.split("\n")
-    assert len(lines) == 2  # name + age/city only
+    assert len(lines) == 2
     assert all("🎯" not in line for line in lines)
 
 
 def test_sub_card_does_not_emit_bmi_or_phones() -> None:
     _lang_var.set("ru")
-    out = build_subcard_header(_card(), coke_cycle=None, program_type=None)
+    out = build_subcard_header(_card(), program_type=None)
     for missing in ["📏", "🩸", "✂️", "👶", "📞"]:
         assert missing not in out
 
 
 # -- Phase S15c1 — program_type wired through build_main_card_text -------
+
+
+def test_blank_line_between_medical_and_phones() -> None:
+    _lang_var.set("ru")
+    out = build_main_card_header(_card(), program_type="surrogate")
+    lines = out.split("\n")
+    blood_idx = next(i for i, l in enumerate(lines) if "🩸" in l)
+    phone_idx = next(i for i, l in enumerate(lines) if "📞" in l)
+    assert lines[blood_idx + 1] == ""
+    assert phone_idx == blood_idx + 2
+
+
+def test_blank_line_between_phones_and_program() -> None:
+    _lang_var.set("ru")
+    out = build_main_card_header(_card(), program_type="surrogate")
+    lines = out.split("\n")
+    program_idx = next(i for i, l in enumerate(lines) if "🎯" in l)
+    assert lines[program_idx - 1] == ""
 
 
 def test_main_card_renders_program_line_for_surrogate_donor() -> None:

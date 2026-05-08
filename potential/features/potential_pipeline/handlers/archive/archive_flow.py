@@ -179,20 +179,16 @@ def build_preconfirm_keyboard(
 
 
 def _build_header(card: PotentialCardData) -> str:
-    from libs.common.time import business_today
     from potential.features.potential_pipeline.render.header import (
         build_main_card_header,
     )
     from potential.features.potential_pipeline.render.program_line import (
         compute_effective_program,
     )
-    from potential.services.track_state.coke_counter import compute_last_coke_cycle
 
-    coke_cycle = compute_last_coke_cycle(card.events, today=business_today())
     program_type = compute_effective_program(card.contact, card.events)
     return build_main_card_header(
         card,
-        coke_cycle=coke_cycle,
         program_type=program_type,
     )
 
