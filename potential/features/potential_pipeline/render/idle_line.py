@@ -1,4 +1,4 @@
-"""Phase S19b — idle list line: '💤 {status} {domain_icon} {date}' + «short» (§5, §12)."""
+"""Idle list line: '💤 {status} {domain_icon} {date}' + «short»."""
 
 from __future__ import annotations
 
@@ -24,15 +24,25 @@ def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
         candidates.append((row.track_a.closed_at, row.track_a.kind, icon_a, "", ""))
     if row.track_b.kind in _CLOSED and row.track_b.closed_at is not None:
         icon_b = "🤒" if row.track_b.treatment_end_date is not None else "🧪"
-        candidates.append((
-            row.track_b.closed_at, row.track_b.kind, icon_b,
-            row.track_b.short_ru, row.track_b.short_uz,
-        ))
+        candidates.append(
+            (
+                row.track_b.closed_at,
+                row.track_b.kind,
+                icon_b,
+                row.track_b.short_ru,
+                row.track_b.short_uz,
+            )
+        )
     if row.track_c.kind in _CLOSED and row.track_c.closed_at is not None:
-        candidates.append((
-            row.track_c.closed_at, row.track_c.kind, "🔖",
-            row.track_c.description_ru, row.track_c.description_uz,
-        ))
+        candidates.append(
+            (
+                row.track_c.closed_at,
+                row.track_c.kind,
+                "🔖",
+                row.track_c.description_ru,
+                row.track_c.description_uz,
+            )
+        )
     td = row.track_d
     if td.dif_phase in ("injected", "skipped") and td.dif_date is not None:
         dif_kind = (
@@ -40,15 +50,25 @@ def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
             if td.dif_phase == "injected"
             else TrackStateKind.CLOSED_NEGATIVE
         )
-        candidates.append((
-            td.dif_date, dif_kind, "💉",
-            td.dif_short_ru, td.dif_short_uz,
-        ))
+        candidates.append(
+            (
+                td.dif_date,
+                dif_kind,
+                "💉",
+                td.dif_short_ru,
+                td.dif_short_uz,
+            )
+        )
     if td.flight_phase == "not_flown" and td.flight_date is not None:
-        candidates.append((
-            td.flight_date, TrackStateKind.CLOSED_NEGATIVE, "✈️",
-            td.flight_short_ru, td.flight_short_uz,
-        ))
+        candidates.append(
+            (
+                td.flight_date,
+                TrackStateKind.CLOSED_NEGATIVE,
+                "✈️",
+                td.flight_short_ru,
+                td.flight_short_uz,
+            )
+        )
     if not candidates:
         return _t(ru="💤", uz="💤"), ""
     candidates.sort(key=lambda c: c[0], reverse=True)
@@ -58,7 +78,9 @@ def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
     line = f"💤 {status_icon} {domain_icon} {day_month}"
     short_text = ""
     if kind not in _POSITIVE:
+        import html as _html
+
         raw = short_uz if _lang_var.get() == "uz" else short_ru
         if raw:
-            short_text = f"«{raw}»"
+            short_text = f"«{_html.escape(raw)}»"
     return line, short_text

@@ -1,15 +1,22 @@
-"""S18a — format_day_month year suffix when year != today."""
+"""format_day_month year suffix when year != today."""
 
+from __future__ import annotations
+
+from collections.abc import Generator
 from datetime import date
 
 import pytest
 
 from libs.i18n import _lang_var
-from potential.features.potential_pipeline.render.weekday import format_day_month
+from potential.features.potential_pipeline.render.weekday import (
+    format_day_month,
+    format_day_month_short,
+    format_relative_suffix,
+)
 
 
 @pytest.fixture(autouse=True)
-def _reset_lang():
+def _reset_lang() -> Generator[None]:
     token = _lang_var.set("ru")
     yield
     _lang_var.reset(token)
@@ -56,11 +63,6 @@ def test_no_today_defaults_to_business_today(monkeypatch: pytest.MonkeyPatch) ->
     assert format_day_month(date(2026, 5, 12)) == "12 мая"
 
 
-# --- format_day_month_short (S19a §6) ---
-
-from potential.features.potential_pipeline.render.weekday import format_day_month_short
-
-
 def test_short_month_may_unchanged() -> None:
     today = date(2026, 5, 6)
     assert format_day_month_short(date(2026, 5, 12), today=today) == "12 мая"
@@ -105,8 +107,6 @@ def test_short_month_uz_september_abbreviated() -> None:
 
 
 # --- format_relative_suffix (S19b §4) ---
-
-from potential.features.potential_pipeline.render.weekday import format_relative_suffix
 
 
 def test_relative_suffix_future_5_days() -> None:

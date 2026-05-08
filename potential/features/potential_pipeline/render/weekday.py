@@ -45,13 +45,33 @@ _MONTH_UZ: Final[tuple[str, ...]] = (
 )
 _MONTH_SHORT_RU: Final[tuple[str, ...]] = (
     "",
-    "янв.", "фев.", "мар.", "апр.", "мая", "июн.",
-    "июл.", "авг.", "сен.", "окт.", "ноя.", "дек.",
+    "янв.",
+    "фев.",
+    "мар.",
+    "апр.",
+    "мая",
+    "июн.",
+    "июл.",
+    "авг.",
+    "сен.",
+    "окт.",
+    "ноя.",
+    "дек.",
 )
 _MONTH_SHORT_UZ: Final[tuple[str, ...]] = (
     "",
-    "yan.", "fev.", "mar.", "apr.", "may", "iyn.",
-    "iyl.", "avg.", "sen.", "okt.", "noy.", "dek.",
+    "yan.",
+    "fev.",
+    "mar.",
+    "apr.",
+    "may",
+    "iyn.",
+    "iyl.",
+    "avg.",
+    "sen.",
+    "okt.",
+    "noy.",
+    "dek.",
 )
 
 
@@ -95,3 +115,12 @@ def format_day_month_short(d: date, *, today: date | None = None) -> str:
         return f"{base} {d.year}" if d.year != today.year else base
     base = f"{d.day} {_MONTH_SHORT_RU[d.month]}"
     return f"{base} {d.year}" if d.year != today.year else base
+
+
+def format_date_with_relative(emoji: str, target: date, today: date) -> str:
+    delta = (target - today).days
+    if delta == 0:
+        return _t(ru=f"{emoji} сегодня", uz=f"{emoji} bugun")
+    date_str = format_day_month_short(target, today=today)
+    suffix = format_relative_suffix(delta)
+    return f"{emoji} {date_str} {suffix}"

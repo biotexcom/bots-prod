@@ -1,7 +1,7 @@
-"""Filter menu handlers (Phase S18b) — overlay-style: open/pick/reset/back.
+"""Filter menu handlers — overlay-style: open/pick/reset/back.
 
-Design §4.7: open = keyboard-only swap (text stays). Pick/reset = re-render
-list text with filter keyboard. Back = keyboard-only swap to list keyboard.
+Open = keyboard-only swap (text stays). Pick/reset = re-render full list
+with list keyboard. Back = keyboard-only swap to list keyboard.
 Mutual exclusion with search: opening filter clears search_query.
 """
 
@@ -105,6 +105,7 @@ async def handle_pot_filter_pick(
     )
     msg_id = await trainee_session.get_main_msg_id(tid)
     if msg_id is None:
+        logger.warning("pot_filter_pick_no_msg_id", telegram_id=tid)
         return
     page_data = await list_fetcher.fetch_page(tid, filter_=chosen, page=1)
     fire_and_forget_list_render(
@@ -141,6 +142,7 @@ async def handle_pot_filter_reset(
     callback_answer.text = FilterMenuTemplates.popup_filter_reset()
     msg_id = await trainee_session.get_main_msg_id(tid)
     if msg_id is None:
+        logger.warning("pot_filter_reset_no_msg_id", telegram_id=tid)
         return
     page_data = await list_fetcher.fetch_page(tid, filter_=None, page=1)
     fire_and_forget_list_render(

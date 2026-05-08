@@ -1,5 +1,8 @@
 """S18a — format_candidate_state_lines uses list_visible_tracks exclusivity."""
 
+from __future__ import annotations
+
+from collections.abc import Generator
 from datetime import date, datetime, timedelta
 
 import pytest
@@ -21,7 +24,7 @@ TODAY = date(2026, 5, 6)
 
 
 @pytest.fixture(autouse=True)
-def _reset_lang():
+def _reset_lang() -> Generator[None]:
     token = _lang_var.set("ru")
     yield
     _lang_var.reset(token)
@@ -59,7 +62,9 @@ def test_new_returns_emoji_only() -> None:
 
 def test_idle_returns_idle_line() -> None:
     row = _row(
-        track_a=PeriodTrackState(kind=TrackStateKind.CLOSED_NEGATIVE, closed_at=date(2026, 4, 12)),
+        track_a=PeriodTrackState(
+            kind=TrackStateKind.CLOSED_NEGATIVE, closed_at=date(2026, 4, 12)
+        ),
         group=PriorityGroup.IDLE,
     )
     lines = format_candidate_state_lines(row, today=TODAY)
@@ -69,9 +74,18 @@ def test_idle_returns_idle_line() -> None:
 
 def test_c_active_hides_a_and_b() -> None:
     row = _row(
-        track_a=PeriodTrackState(kind=TrackStateKind.COKE_ACTIVE, coke_day=10, coke_start=TODAY - timedelta(days=9)),
-        track_b=AnalysisTrackState(kind=TrackStateKind.ANALYSIS_ACTIVE, appointment_date=TODAY + timedelta(days=5)),
-        track_c=OtherTrackState(kind=TrackStateKind.OTHER_ACTIVE, end_date=TODAY + timedelta(days=10)),
+        track_a=PeriodTrackState(
+            kind=TrackStateKind.COKE_ACTIVE,
+            coke_day=10,
+            coke_start=TODAY - timedelta(days=9),
+        ),
+        track_b=AnalysisTrackState(
+            kind=TrackStateKind.ANALYSIS_ACTIVE,
+            appointment_date=TODAY + timedelta(days=5),
+        ),
+        track_c=OtherTrackState(
+            kind=TrackStateKind.OTHER_ACTIVE, end_date=TODAY + timedelta(days=10)
+        ),
         mode=CardMode.OTHER_ACTIVE,
         group=PriorityGroup.OTHER,
     )
@@ -84,8 +98,15 @@ def test_c_active_hides_a_and_b() -> None:
 
 def test_a_and_b_parallel_two_lines() -> None:
     row = _row(
-        track_a=PeriodTrackState(kind=TrackStateKind.COKE_ACTIVE, coke_day=10, coke_start=TODAY - timedelta(days=9)),
-        track_b=AnalysisTrackState(kind=TrackStateKind.TREATMENT_ACTIVE, treatment_end_date=TODAY + timedelta(days=5)),
+        track_a=PeriodTrackState(
+            kind=TrackStateKind.COKE_ACTIVE,
+            coke_day=10,
+            coke_start=TODAY - timedelta(days=9),
+        ),
+        track_b=AnalysisTrackState(
+            kind=TrackStateKind.TREATMENT_ACTIVE,
+            treatment_end_date=TODAY + timedelta(days=5),
+        ),
         group=PriorityGroup.TREATMENT,
     )
     lines = format_candidate_state_lines(row, today=TODAY)
@@ -94,8 +115,15 @@ def test_a_and_b_parallel_two_lines() -> None:
 
 def test_determining_track_first_in_lines() -> None:
     row = _row(
-        track_a=PeriodTrackState(kind=TrackStateKind.COKE_ACTIVE, coke_day=10, coke_start=TODAY - timedelta(days=9)),
-        track_b=AnalysisTrackState(kind=TrackStateKind.TREATMENT_ACTIVE, treatment_end_date=TODAY + timedelta(days=5)),
+        track_a=PeriodTrackState(
+            kind=TrackStateKind.COKE_ACTIVE,
+            coke_day=10,
+            coke_start=TODAY - timedelta(days=9),
+        ),
+        track_b=AnalysisTrackState(
+            kind=TrackStateKind.TREATMENT_ACTIVE,
+            treatment_end_date=TODAY + timedelta(days=5),
+        ),
         group=PriorityGroup.TREATMENT,
     )
     lines = format_candidate_state_lines(row, today=TODAY)
@@ -105,7 +133,9 @@ def test_determining_track_first_in_lines() -> None:
 
 def test_rejected_mode_shows_normal_tracks() -> None:
     row = _row(
-        track_b=AnalysisTrackState(kind=TrackStateKind.CLOSED_NEGATIVE, closed_at=TODAY - timedelta(days=5)),
+        track_b=AnalysisTrackState(
+            kind=TrackStateKind.CLOSED_NEGATIVE, closed_at=TODAY - timedelta(days=5)
+        ),
         mode=CardMode.REJECTED,
         group=PriorityGroup.IDLE,
     )

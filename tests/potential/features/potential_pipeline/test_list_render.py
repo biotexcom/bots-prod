@@ -196,7 +196,10 @@ def test_header_filter_no_label_in_text() -> None:
 
     rows = tuple(_row(i) for i in range(1, 4))
     data = _pd(
-        rows, page=1, total_pages=1, total=3,
+        rows,
+        page=1,
+        total_pages=1,
+        total=3,
         filter=FilterCategory.TRACK_A,
         total_unfiltered=39,
     )

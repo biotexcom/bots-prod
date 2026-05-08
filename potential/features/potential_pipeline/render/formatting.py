@@ -29,29 +29,30 @@ from potential.services.track_state.priority import (
 )
 
 
+def _wrap_short(ru: str, uz: str) -> str:
+    import html as _html
+
+    raw = uz if _lang_var.get() == "uz" else ru
+    return f"«{_html.escape(raw)}»" if raw else ""
+
+
 def _get_short_text(row: CandidateRow, letter: str) -> str:
-    lang = _lang_var.get()
     if letter == "B":
         state = row.track_b
         if state.kind == TrackStateKind.TREATMENT_ACTIVE:
-            raw = state.short_uz if lang == "uz" else state.short_ru
-            return f"«{raw}»" if raw else ""
+            return _wrap_short(state.short_ru, state.short_uz)
         if state.kind == TrackStateKind.WAITING_DONOR_VERDICT:
-            raw = state.donor_short_uz if lang == "uz" else state.donor_short_ru
-            return f"«{raw}»" if raw else ""
+            return _wrap_short(state.donor_short_ru, state.donor_short_uz)
         return ""
     if letter == "C":
         state_c = row.track_c
-        raw = state_c.description_uz if lang == "uz" else state_c.description_ru
-        return f"«{raw}»" if raw else ""
+        return _wrap_short(state_c.description_ru, state_c.description_uz)
     if letter == "D":
         state_d = row.track_d
         if state_d.flight_phase == "rescheduled":
-            raw = state_d.flight_short_uz if lang == "uz" else state_d.flight_short_ru
-            return f"«{raw}»" if raw else ""
+            return _wrap_short(state_d.flight_short_ru, state_d.flight_short_uz)
         if state_d.dif_phase == "rescheduled":
-            raw = state_d.dif_short_uz if lang == "uz" else state_d.dif_short_ru
-            return f"«{raw}»" if raw else ""
+            return _wrap_short(state_d.dif_short_ru, state_d.dif_short_uz)
     return ""
 
 

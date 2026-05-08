@@ -15,7 +15,6 @@ S11 changes (spec §1):
 from __future__ import annotations
 
 from dataclasses import dataclass
-
 from typing import Final
 
 from libs.i18n import _t

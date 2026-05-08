@@ -90,8 +90,6 @@ def build_list_text(data: ListPageData, *, today: date | None = None) -> str:
         # "filter narrowed to zero".
         if data.filter is not None:
             body = ListTemplates.empty_state_for(data.filter)
-        elif data.total_unfiltered == 0 or data.total == 0:
-            body = ListTemplates.empty_placeholder()
         else:
             body = ListTemplates.empty_placeholder()
         return f"{header}\n\n{body}"

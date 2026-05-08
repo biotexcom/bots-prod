@@ -210,7 +210,9 @@ def test_header_today_no_old_format() -> None:
 def test_header_with_filter_same_format() -> None:
     _lang_var.set("ru")
     text = ListTemplates.header_with_filter(
-        header_date="🗓 чт, 7 мая", shown=5, total=12,
+        header_date="🗓 чт, 7 мая",
+        shown=5,
+        total=12,
     )
     assert text == f"<b>🗓 чт, 7 мая</b>  <b>5/12</b>\n{_SEPARATOR}"
     assert "фильтр" not in text.lower()

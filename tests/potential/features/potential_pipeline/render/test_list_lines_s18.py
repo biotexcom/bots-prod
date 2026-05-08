@@ -1,5 +1,8 @@
 """S18a — all track list-lines use absolute dates, correct icons per §2.6."""
 
+from __future__ import annotations
+
+from collections.abc import Generator
 from datetime import date
 
 import pytest
@@ -29,7 +32,7 @@ TODAY = date(2026, 5, 6)
 
 
 @pytest.fixture(autouse=True)
-def _reset_lang():
+def _reset_lang() -> Generator[None]:
     token = _lang_var.set("ru")
     yield
     _lang_var.reset(token)
@@ -62,9 +65,7 @@ def test_track_a_waiting_period_future_5d() -> None:
 
 
 def test_track_a_waiting_period_today() -> None:
-    state = PeriodTrackState(
-        kind=TrackStateKind.WAITING_PERIOD, expected=TODAY
-    )
+    state = PeriodTrackState(kind=TrackStateKind.WAITING_PERIOD, expected=TODAY)
     assert build_track_a_list_line(state, TODAY) == "🌙 сегодня"
 
 
@@ -89,9 +90,7 @@ def test_track_a_waiting_period_uz_future() -> None:
 def test_track_a_waiting_period_uz_today() -> None:
     token = _lang_var.set("uz")
     try:
-        state = PeriodTrackState(
-            kind=TrackStateKind.WAITING_PERIOD, expected=TODAY
-        )
+        state = PeriodTrackState(kind=TrackStateKind.WAITING_PERIOD, expected=TODAY)
         assert build_track_a_list_line(state, TODAY) == "🌙 bugun"
     finally:
         _lang_var.reset(token)

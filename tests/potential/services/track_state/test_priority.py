@@ -11,7 +11,9 @@ from potential.models.enums import CardMode, PriorityGroup, TrackStateKind
 from potential.models.list_page import CandidateRow
 from potential.models.track_state import (
     AnalysisTrackState,
+    DifPhase,
     DifTrackState,
+    FlightPhase,
     OtherTrackState,
     PeriodTrackState,
 )
@@ -377,8 +379,8 @@ def test_priority_group_always_valid(
     a_kind: TrackStateKind,
     b_kind: TrackStateKind,
     c_kind: TrackStateKind,
-    dif_phase: str | None,
-    flight_phase: str | None,
+    dif_phase: DifPhase | None,
+    flight_phase: FlightPhase | None,
     dif_date: date | None,
     flight_date: date | None,
 ) -> None:
