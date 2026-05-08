@@ -6,7 +6,7 @@ from datetime import date
 from typing import Final
 
 from libs.i18n import _t
-from potential.features.potential_pipeline.render.weekday import format_day_month
+from potential.features.potential_pipeline.render.weekday import format_day_month_short
 from potential.models.enums import TrackStateKind
 from potential.models.list_page import CandidateRow
 
@@ -42,5 +42,5 @@ def build_idle_line(row: CandidateRow, today: date) -> str:
     candidates.sort(key=lambda c: c[0], reverse=True)
     close_date, kind, domain_icon = candidates[0]
     status_icon = "✅" if kind in _POSITIVE else "❌"
-    day_month = format_day_month(close_date, today=today)
+    day_month = format_day_month_short(close_date, today=today)
     return f"💤 {status_icon} {domain_icon} {day_month}"
