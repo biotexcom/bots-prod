@@ -107,11 +107,10 @@ class ListTemplates:
 
     @staticmethod
     def row(*, index: int, name: str | None, state_lines: list[str]) -> str:
-        """S18a — two-line format. Line 1: N. Name. Line 2+: ↳ track lines."""
         from html import escape
 
         display_name = name or _t(ru="без имени", uz="ismsiz")
-        head = f"{index}. {escape(display_name)}"
+        head = f"{index}. <b>{escape(display_name)}</b>"
         if not state_lines:
             return head
         if state_lines == ["🆕"]:

@@ -110,3 +110,35 @@ def test_popup_no_next_page_ru() -> None:
 def test_popup_no_next_page_uz() -> None:
     _lang_var.set("uz")
     assert ListTemplates.popup_no_next_page() == "Bu oxirgi sahifa"
+
+
+def test_row_name_is_bold() -> None:
+    _lang_var.set("ru")
+    line = ListTemplates.row(index=1, name="Мафтуна Азимова", state_lines=["🌙 12 мая"])
+    assert "<b>Мафтуна Азимова</b>" in line
+    assert line.startswith("1. <b>Мафтуна Азимова</b>")
+
+
+def test_row_bold_name_html_escapes_user_input() -> None:
+    _lang_var.set("ru")
+    line = ListTemplates.row(index=2, name="<script>alert</script>", state_lines=[])
+    assert "<script>" not in line
+    assert "<b>&lt;script&gt;alert&lt;/script&gt;</b>" in line
+
+
+def test_row_no_name_fallback_is_bold() -> None:
+    _lang_var.set("ru")
+    line = ListTemplates.row(index=3, name=None, state_lines=["🆕"])
+    assert "<b>без имени</b>" in line
+
+
+def test_row_no_name_fallback_is_bold_uz() -> None:
+    _lang_var.set("uz")
+    line = ListTemplates.row(index=3, name=None, state_lines=["🆕"])
+    assert "<b>ismsiz</b>" in line
+
+
+def test_row_new_format_with_bold() -> None:
+    _lang_var.set("ru")
+    line = ListTemplates.row(index=1, name="Зарина", state_lines=["🆕"])
+    assert line == "1. <b>Зарина</b> 🆕"
