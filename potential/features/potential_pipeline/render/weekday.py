@@ -43,6 +43,16 @@ _MONTH_UZ: Final[tuple[str, ...]] = (
     "noyabr",
     "dekabr",
 )
+_MONTH_SHORT_RU: Final[tuple[str, ...]] = (
+    "",
+    "янв.", "фев.", "мар.", "апр.", "мая", "июн.",
+    "июл.", "авг.", "сен.", "окт.", "ноя.", "дек.",
+)
+_MONTH_SHORT_UZ: Final[tuple[str, ...]] = (
+    "",
+    "yan.", "fev.", "mar.", "apr.", "may", "iyn.",
+    "iyl.", "avg.", "sen.", "okt.", "noy.", "dek.",
+)
 
 
 def weekday_short(d: date) -> str:
@@ -65,4 +75,14 @@ def format_day_month(d: date, *, today: date | None = None) -> str:
         base = f"{d.day} {_MONTH_UZ[d.month]}"
         return f"{base} {d.year}" if d.year != today.year else base
     base = f"{d.day} {_MONTH_RU[d.month]}"
+    return f"{base} {d.year}" if d.year != today.year else base
+
+
+def format_day_month_short(d: date, *, today: date | None = None) -> str:
+    if today is None:
+        today = business_today()
+    if _lang_var.get() == "uz":
+        base = f"{d.day} {_MONTH_SHORT_UZ[d.month]}"
+        return f"{base} {d.year}" if d.year != today.year else base
+    base = f"{d.day} {_MONTH_SHORT_RU[d.month]}"
     return f"{base} {d.year}" if d.year != today.year else base

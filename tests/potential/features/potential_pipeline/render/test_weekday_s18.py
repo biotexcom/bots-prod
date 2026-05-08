@@ -54,3 +54,51 @@ def test_no_today_defaults_to_business_today(monkeypatch: pytest.MonkeyPatch) ->
         lambda: date(2026, 5, 6),
     )
     assert format_day_month(date(2026, 5, 12)) == "12 мая"
+
+
+# --- format_day_month_short (S19a §6) ---
+
+from potential.features.potential_pipeline.render.weekday import format_day_month_short
+
+
+def test_short_month_may_unchanged() -> None:
+    today = date(2026, 5, 6)
+    assert format_day_month_short(date(2026, 5, 12), today=today) == "12 мая"
+
+
+def test_short_month_september_abbreviated() -> None:
+    today = date(2026, 9, 15)
+    assert format_day_month_short(date(2026, 9, 20), today=today) == "20 сен."
+
+
+def test_short_month_january_abbreviated() -> None:
+    today = date(2026, 1, 10)
+    assert format_day_month_short(date(2026, 1, 15), today=today) == "15 янв."
+
+
+def test_short_month_april_abbreviated() -> None:
+    today = date(2026, 5, 6)
+    assert format_day_month_short(date(2026, 4, 12), today=today) == "12 апр."
+
+
+def test_short_month_different_year_has_suffix() -> None:
+    today = date(2026, 5, 6)
+    assert format_day_month_short(date(2025, 6, 14), today=today) == "14 июн. 2025"
+
+
+def test_short_month_uz_may_unchanged() -> None:
+    token = _lang_var.set("uz")
+    try:
+        today = date(2026, 5, 6)
+        assert format_day_month_short(date(2026, 5, 12), today=today) == "12 may"
+    finally:
+        _lang_var.reset(token)
+
+
+def test_short_month_uz_september_abbreviated() -> None:
+    token = _lang_var.set("uz")
+    try:
+        today = date(2026, 9, 15)
+        assert format_day_month_short(date(2026, 9, 20), today=today) == "20 sen."
+    finally:
+        _lang_var.reset(token)
