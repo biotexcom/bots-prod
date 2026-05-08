@@ -164,11 +164,11 @@ class ListTemplates:
 
     @staticmethod
     def popup_no_next_page() -> str:
-        return _t(ru="Дальше нет", uz="Yana yo'q")
+        return _t(ru="Это последняя страница", uz="Bu oxirgi sahifa")
 
     @staticmethod
     def popup_no_prev_page() -> str:
-        return _t(ru="Назад нет", uz="Orqaga yo'q")
+        return _t(ru="Это первая страница", uz="Bu birinchi sahifa")
 
     @staticmethod
     def popup_refreshed(*, time_str: str) -> str:

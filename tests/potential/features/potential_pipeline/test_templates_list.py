@@ -90,3 +90,23 @@ def test_popup_refreshed_no_dot_separator_uz() -> None:
     text = ListTemplates.popup_refreshed(time_str="17:42")
     assert text == "✅ Yangilandi 17:42"
     assert "·" not in text
+
+
+def test_popup_no_prev_page_ru() -> None:
+    _lang_var.set("ru")
+    assert ListTemplates.popup_no_prev_page() == "Это первая страница"
+
+
+def test_popup_no_prev_page_uz() -> None:
+    _lang_var.set("uz")
+    assert ListTemplates.popup_no_prev_page() == "Bu birinchi sahifa"
+
+
+def test_popup_no_next_page_ru() -> None:
+    _lang_var.set("ru")
+    assert ListTemplates.popup_no_next_page() == "Это последняя страница"
+
+
+def test_popup_no_next_page_uz() -> None:
+    _lang_var.set("uz")
+    assert ListTemplates.popup_no_next_page() == "Bu oxirgi sahifa"
