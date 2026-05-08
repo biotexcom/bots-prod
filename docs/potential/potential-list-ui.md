@@ -1,3 +1,4 @@
+> **Updated by Phase S19b (2026-05-08)** — relative days in ↳ lines, coke N/21 counter, «short» text descriptions, filter pagination with list keyboard.
 > **Updated by Phase S19a (2026-05-08)** — bold header + progress counter, bold names, abbreviated months in ↳ lines, NEW-first priority, updated popup texts.
 > **Updated by Phase S18a (2026-05-06)** — priority/sort/exclusivity rewrite + two-line layout + pagination.
 > **Updated by Phase S18b (2026-05-06)** — filter menu overhaul + search feature.
@@ -14,7 +15,7 @@
 > **S18a changes summary:**
 > - **10-group hierarchy:** NEW → FINAL → DIF → WAITING_DONOR_VERDICT → ANALYSES → TREATMENT → WAITING_PERIOD → COKE → OTHER → IDLE (S19a: NEW moved to first).
 > - **Two-line `↳` layout:** `N. Full Name` on line 1, `   ↳ icon date` per active track on line 2+. Full names (no abbreviation).
-> - **Absolute dates only:** `DD месяц` format (e.g. `12 мая`), year suffix only when year differs. No relative phrases.
+> - **Absolute dates + relative suffix (S19b):** `DD месяц через N дн.` for active tracks. Idle tracks = date only. Coke = `N/21` counter.
 > - **5 per page** (was 10). One row of up to 5 number buttons.
 > - **Track C exclusivity in list:** when Track C active, A/B/D hidden in list (visible on card).
 > - **D + A coke parallel** allowed (DIF rescheduled + coke active). Flight phase hides coke.
@@ -95,7 +96,7 @@
 
 День недели: `пн / вт / ср / чт / пт / сб / вс` (RU), `dush / sesh / chor / pay / juma / shan / yak` (UZ).
 
-### 1.2. Формат строки (S19a)
+### 1.2. Формат строки (S19a, S19b)
 
 **Одна строка (🆕):** `{номер}. <b>{Имя}</b> 🆕`
 **Многострочная:** `{номер}. <b>{Имя}</b>` + `↳` track lines ниже.
@@ -103,6 +104,30 @@
 - Имя жирным через HTML `<b>` (parse_mode="HTML"), HTML-escape пользовательского ввода.
 - Без имени: `<b>без имени</b>` / `<b>ismsiz</b>`.
 - Track lines с отступом `   ↳ {состояние}` (3 пробела).
+- `«short»` continuation lines с отступом 6 пробелов (без `↳`).
+
+**Активные ↳ строки — relative suffix (S19b §4):**
+- Будущее: `↳ 🌙 12 мая через 5 дн.` / `↳ 🌙 12 may 5 k. keyin`
+- Сегодня: `↳ 🌙 сегодня` / `↳ 🌙 bugun`
+- Просрочено: `↳ 🌙 5 мая ⚠️ 2 дн. назад` / `↳ 🌙 5 may ⚠️ 2 k. oldin`
+Аббревиатуры: `дн.` (RU), `k.` (UZ). Без склонения.
+
+**Коки N/21 (S19b §8):**
+- Активный курс: `↳ 💊 22 мая 5/21`
+- Завершённый: `↳ 💊 22 мая 21/21`
+- Просроченный: `↳ 💊 22 мая 21/21 ⚠️ 4 дн. назад`
+
+**Idle строки** показывают только дату (без relative suffix): `↳ 💤 ❌ 🌙 12 апр.`
+
+**«short» текст (S19b §12)** — continuation line под `↳` с 6-пробельным отступом:
+```
+4. Нигора Каримова
+   ↳ 🤒 12 мая через 5 дн.
+      «антибиотики»
+   ↳ 💊 22 мая 5/21
+```
+Tracks с «short»: лечение (short_ru), вердикт донора (donor_short_ru), другое (description_ru), ДИФ/рейс (dif_short_ru/flight_short_ru), idle ❌ (short от закрытого трека).
+Tracks без «short»: 🌙 месячные, 💊 коки, 🧪 анализы, 🆕 новые, 💤 ✅ успешно закрытые.
 
 ### 1.3. Сокращение имён
 
@@ -417,12 +442,12 @@
 | Повторный клик | Этот фильтр уже выбран | Bu filtr allaqachon tanlangan |
 | Сброс успешен | ✅ Фильтр сброшен | ✅ Filtr tashlab yuborildi |
 
-### 3.6. Overlay-поведение фильтра
+### 3.6. Overlay-поведение фильтра (S19b update)
 
 - **Открытие:** `[🎯 Фильтр]` → keyboard-only swap (текст списка не меняется)
-- **Выбор фильтра:** список перерисовывается с filter keyboard (выбранный 🟢)
-- **Другой фильтр:** список перерисовывается с новым фильтром
-- **Сброс:** список возвращается к полному, filter menu остаётся
+- **Выбор фильтра (S19b §9):** список перерисовывается с **полной list keyboard** (номерные кнопки + пагинация + фильтр/поиск/обновить). Filter overlay закрывается.
+- **Другой фильтр:** то же — list keyboard, не filter overlay.
+- **Сброс (S19b §9):** список возвращается к полному с **полной list keyboard**.
 - **Назад:** keyboard-only swap обратно к list keyboard. Если фильтр активен — кнопка `[🎯 {icon}]` 🟢
 
 ### 3.7. Persistence
