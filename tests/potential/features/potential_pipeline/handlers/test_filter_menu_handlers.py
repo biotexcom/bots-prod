@@ -204,7 +204,6 @@ async def test_reset_no_filter_pops_alert(
         ca,
         session=session,
         trainee_session=trainee_session,
-        counts_reader=AsyncMock(),
         list_fetcher=_list_fetcher(),
     )
     assert ca.text is not None
@@ -232,7 +231,6 @@ async def test_reset_clears_filter(
         ca,
         session=session,
         trainee_session=trainee_session,
-        counts_reader=counts,
         list_fetcher=_list_fetcher(),
     )
     ui = await session.get_ui_state(42)
