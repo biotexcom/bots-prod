@@ -12,7 +12,7 @@ _ICON: dict[FilterCategory, str] = {
     FilterCategory.TRACK_A: "🌙💊",
     FilterCategory.TRACK_B: "🥼🤒🧪",
     FilterCategory.TRACK_C: "🔖",
-    FilterCategory.TRACK_D: "💉🎉",
+    FilterCategory.TRACK_D: "💉✈️",
     FilterCategory.IDLE: "💤",
 }
 

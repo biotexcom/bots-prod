@@ -53,7 +53,7 @@ def test_icon_buttons_row0() -> None:
 def test_icon_buttons_row1() -> None:
     kb = build_filter_keyboard(active=None, counts=_zero_counts())
     texts = [b.text for b in kb.inline_keyboard[1]]
-    assert texts == ["🔖", "💉🎉", "💤"]
+    assert texts == ["🔖", "💉✈️", "💤"]
 
 
 def test_active_filter_is_green() -> None:

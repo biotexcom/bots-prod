@@ -151,7 +151,7 @@ def _drill_btn(action: DrillAction, label: str) -> InlineKeyboardButton:
 
 
 def _dif_or_final_label(card: PotentialCardData) -> tuple[str, CardAction]:
-    """S16b — toggle [💉 ДИФ] vs [🎉 Финал] in the keyboard."""
+    """S16b — toggle [💉 ДИФ] vs [✈️ Вылет] in the keyboard."""
     program = compute_effective_program(card.contact, card.events)
     if program == "surrogate" and card.track_d.dif_phase != "injected":
         return MainCardTemplates.btn_dif(), CardAction.DIF

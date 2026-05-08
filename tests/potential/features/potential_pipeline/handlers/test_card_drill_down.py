@@ -80,7 +80,7 @@ def test_drill_keyboard_shows_4_track_buttons_plus_back() -> None:
     assert "🌙 Месячные" in btn_texts
     assert "🧪 Анализы" in btn_texts
     assert "🔖 Другое" in btn_texts
-    assert "🎉 Финал" in btn_texts
+    assert "✈️ Вылет" in btn_texts
     # Back button at the bottom.
     assert kb.inline_keyboard[-1][0].text == "◀ Назад"
 

@@ -65,7 +65,7 @@ def test_sub_final_new_text_contains_header_and_body(
     _ = ru_lang
     text = build_sub_final_new_text(card=mock_card)
     assert "Маша Иванова" in text
-    assert "🎉 Финал" in text
+    assert "✈️ Вылет" in text
 
 
 def test_sub_final_new_text_with_error_banner(

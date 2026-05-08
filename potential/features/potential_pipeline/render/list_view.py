@@ -47,7 +47,7 @@ logger = structlog.get_logger(__name__)
 
 
 _GROUP_ICON: Final[dict[PriorityGroup, str]] = {
-    PriorityGroup.FINAL: "🎉",
+    PriorityGroup.FINAL: "✈️",
     PriorityGroup.DIF: "💉",
     PriorityGroup.NEW: "🆕",
     PriorityGroup.WAITING_DONOR_VERDICT: "🥼🥼",

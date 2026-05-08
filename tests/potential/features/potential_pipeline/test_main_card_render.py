@@ -244,7 +244,7 @@ def test_keyboard_normal_has_8_buttons_in_4_rows() -> None:
     """S14 Phase 6 — История deleted, layout collapses to 4 rows × 2 columns.
 
     Row 0: [🌙 Месячные]   [🧪 Анализы]
-    Row 1: [🔖 Другое]     [🎉 Финал]
+    Row 1: [🔖 Другое]     [✈️ Вылет]
     Row 2: [↩️ В обзвон]   [🗑 В архив]
     Row 3: [✏️ Изменить]   [◀ К списку]
     """
@@ -423,7 +423,7 @@ def test_keyboard_toggle_dif_for_surrogate_before_injection() -> None:
 
 
 def test_keyboard_toggle_final_for_surrogate_after_injection() -> None:
-    """S16b — keyboard shows [🎉 Финал] for surrogate-only after DIF injection."""
+    """S16b — keyboard shows [✈️ Вылет] for surrogate-only after DIF injection."""
     contact = Contact(
         id=1,
         name="Маша",
@@ -448,7 +448,7 @@ def test_keyboard_toggle_final_for_surrogate_after_injection() -> None:
 
 
 def test_keyboard_toggle_final_for_surrogate_donor() -> None:
-    """S16b — keyboard always shows [🎉 Финал] for surrogate+donor path."""
+    """S16b — keyboard always shows [✈️ Вылет] for surrogate+donor path."""
     contact = Contact(
         id=1,
         name="Маша",

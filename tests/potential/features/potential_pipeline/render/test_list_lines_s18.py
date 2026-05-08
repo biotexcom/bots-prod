@@ -274,7 +274,7 @@ def test_track_d_flight_rescheduled() -> None:
         flight_phase="rescheduled",
         flight_date=date(2026, 6, 5),
     )
-    assert build_track_d_list_line(state, TODAY) == "🎉 5 июн. через 30 дн."
+    assert build_track_d_list_line(state, TODAY) == "✈️ 5 июн. через 30 дн."
 
 
 def test_track_d_dif_rescheduled_overdue() -> None:

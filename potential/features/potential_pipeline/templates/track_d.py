@@ -86,7 +86,7 @@ class SubDifTemplates:
 class SubFinalNewTemplates:
     @staticmethod
     def body() -> str:
-        return _t(ru="🎉 Финал", uz="🎉 Yakun")
+        return _t(ru="✈️ Вылет", uz="✈️ Parvoz")
 
     @staticmethod
     def btn_flown() -> str:

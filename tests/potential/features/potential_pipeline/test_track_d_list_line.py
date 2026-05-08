@@ -63,7 +63,7 @@ def test_flight_rescheduled_future_ru(ru_lang: None) -> None:
         flight_date=date(2026, 5, 25),
     )
     line = build_track_d_list_line(state, date(2026, 5, 6))
-    assert line == "🎉 25 мая через 19 дн."
+    assert line == "✈️ 25 мая через 19 дн."
 
 
 def test_flight_not_flown_returns_empty(ru_lang: None) -> None:
@@ -84,7 +84,7 @@ def test_both_dif_and_flight_returns_flight_line_ru(ru_lang: None) -> None:
         flight_date=date(2026, 5, 25),
     )
     line = build_track_d_list_line(state, date(2026, 5, 12))
-    assert line == "🎉 25 мая через 13 дн."
+    assert line == "✈️ 25 мая через 13 дн."
 
 
 def test_uz_language(uz_lang: None) -> None:

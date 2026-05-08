@@ -25,7 +25,7 @@ class MainCardTemplates:
         )
 
     # --- Mode banners (Режимы 3/4/5 stub) ---
-    # --- Button labels (Phase S12 emoji palette: ⏳→🌙, 💭→🔖, 🏁→🎉) ---
+    # --- Button labels ---
     @staticmethod
     def btn_period() -> str:
         return _t(ru="🌙 Месячные", uz="🌙 Oylik")
@@ -48,7 +48,7 @@ class MainCardTemplates:
 
     @staticmethod
     def btn_final() -> str:
-        return _t(ru="🎉 Финал", uz="🎉 Yakun")
+        return _t(ru="✈️ Вылет", uz="✈️ Parvoz")
 
     @staticmethod
     def btn_dif() -> str:
