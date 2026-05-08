@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import date
 from typing import Literal
 
 import structlog
@@ -27,17 +28,18 @@ from potential.features.potential_pipeline.render.program_line import (
     compute_effective_program,
 )
 from potential.features.potential_pipeline.render.track_a_line import (
-    build_track_a_line,
+    build_track_a_lines,
 )
 from potential.features.potential_pipeline.render.track_b_line import (
-    build_track_b_line,
+    build_track_b_lines,
 )
 from potential.features.potential_pipeline.render.track_c_line import (
-    build_track_c_line,
+    build_track_c_lines,
 )
 from potential.features.potential_pipeline.render.track_d_line import (
-    build_track_d_block,
+    build_track_d_lines,
 )
+from potential.features.potential_pipeline.render.track_line import TrackLine
 from potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
 )
@@ -71,64 +73,23 @@ def build_main_card_text(card: PotentialCardData, *, error_banner: str = "") -> 
     return f"{header}\n\n{body}{error_banner}"
 
 
-def _track_b_full_pair(state: AnalysisTrackState) -> tuple[str, str]:
-    """Pick the right `full_*` for the Track B blockquote.
-
-    For donor rejection the fold writes into `donor_full_*`; for every
-    other Track B state the canonical fields are `full_ru` / `full_uz`.
-    """
-    if (
-        state.kind == TrackStateKind.CLOSED_SUCCESS
-        and state.substage == "doctor_2nd"
-        and state.verdict == "rejected"
-    ):
-        return state.donor_full_ru, state.donor_full_uz
-    return state.full_ru, state.full_uz
-
-
-def _build_card_body(card: PotentialCardData) -> str:
-    """Phase S14 Rule 16 — linear A→B→C→D body, no banners.
-
-    Each slot emits its track-line followed by an expandable accordion
-    when `full_*` is non-empty. Track D is None until S16 (DIF / Финал)
-    introduces the 4th track-state. Empty/None entries are filtered so
-    a card with only Track B active still renders cleanly.
-
-    Line builders own their `<b>` tags + html-escape; do NOT double-escape.
-    """
-    track_a_block = _track_block(
-        line=build_track_a_line(card.track_a),
-        full_ru=card.track_a.full_ru,
-        full_uz=card.track_a.full_uz,
-    )
-    b_full_ru, b_full_uz = _track_b_full_pair(card.track_b)
-    track_b_block = _track_block(
-        line=build_track_b_line(card.track_b),
-        full_ru=b_full_ru,
-        full_uz=b_full_uz,
-    )
-    track_c_block = _track_block(
-        line=build_track_c_line(card.track_c),
-        full_ru=card.track_c.full_ru,
-        full_uz=card.track_c.full_uz,
-    )
-    track_d_block = build_track_d_block(card.track_d)
-
-    blocks = [track_a_block, track_b_block, track_c_block, track_d_block]
-    return "\n".join(b for b in blocks if b)
-
-
-def _track_block(*, line: str, full_ru: str, full_uz: str) -> str | None:
-    """Build a single track-line + optional accordion as one joined string.
-
-    Returns None when the track has no line to render (skips the slot).
-    """
-    if not line:
-        return None
-    accordion = format_full_text_block(full_ru=full_ru, full_uz=full_uz)
-    if accordion:
-        return f"{line}\n{accordion}"
-    return line
+def _build_card_body(card: PotentialCardData, *, today: date | None = None) -> str:
+    if today is None:
+        today = business_today()
+    all_lines: list[TrackLine] = []
+    all_lines.extend(build_track_a_lines(card.track_a, today))
+    all_lines.extend(build_track_b_lines(card.track_b, today))
+    all_lines.extend(build_track_c_lines(card.track_c, today))
+    all_lines.extend(build_track_d_lines(card.track_d, today))
+    all_lines.sort(key=lambda tl: tl.sort_date)
+    parts: list[str] = []
+    for tl in all_lines:
+        accordion = format_full_text_block(full_ru=tl.full_ru, full_uz=tl.full_uz)
+        if accordion:
+            parts.append(f"{tl.text}\n{accordion}")
+        else:
+            parts.append(tl.text)
+    return "\n".join(parts)
 
 
 def _btn(text: str, action: CardAction) -> InlineKeyboardButton:

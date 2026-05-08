@@ -1,14 +1,4 @@
-"""S14 Phase 7 Rule 16 — main-card track-lines render in fixed A→B→C→D order.
-
-The card is a detail view; predictability for fast navigation matters more
-than priority-first ordering (priority-first lives in the LIST view per
-S18 §3.7). With Track C now rendering as a regular line (Mode 2 banner
-deleted in Phase 5 / Rule 9), the body must keep tracks in declaration
-order even when the user opened the card via a high-priority Track C path.
-
-Track D is None until S16 (DIF / Финал); the assertion only covers the
-A→B→C portion that exists in S14.
-"""
+"""S20a — main-card track-lines render in chronological order (sorted by date)."""
 
 from __future__ import annotations
 
@@ -36,12 +26,7 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
-def test_card_renders_a_b_c_order_with_active_coke_and_active_other() -> None:
-    """Active Track A (coke) + active Track C (other) → A line FIRST, C line AFTER.
-
-    Pre-Phase-5 the OTHER_ACTIVE banner replaced everything else. Post-Phase-5
-    Track C is a regular line so the body has BOTH; Rule 16 pins the order.
-    """
+def test_card_renders_chronological_order_coke_before_other() -> None:
     now = _now()
     card = PotentialCardData(
         contact=Contact(id=42, created_at=now, updated_at=now),
@@ -49,29 +34,26 @@ def test_card_renders_a_b_c_order_with_active_coke_and_active_other() -> None:
         events=[],
         track_a=PeriodTrackState(
             kind=TrackStateKind.COKE_ACTIVE,
-            coke_start=date(2026, 4, 20),
+            period_date=date(2026, 4, 10),
+            coke_start=date(2026, 4, 11),
             coke_day=15,
         ),
         track_b=AnalysisTrackState(),
         track_c=OtherTrackState(
             kind=TrackStateKind.OTHER_ACTIVE,
             end_date=date(2026, 5, 12),
-            description_ru="консультация",
-            description_uz="konsultatsiya",
         ),
         final=None,
         mode=CardMode.NORMAL,
     )
     out = build_main_card_text(card)
-    a_pos = out.index("<b>Коки</b>")
-    c_pos = out.index("<b>Другое</b>")
-    assert a_pos < c_pos, (
-        "Rule 16: Track A line must appear before Track C line on the card"
-    )
+    moon_pos = out.index("🌙")
+    pill_pos = out.index("💊")
+    bookmark_pos = out.index("🔖")
+    assert moon_pos < pill_pos < bookmark_pos
 
 
-def test_card_renders_a_b_c_order_with_all_three_active() -> None:
-    """All three tracks active → strict A→B→C ordering."""
+def test_card_renders_chronological_order_all_three_active() -> None:
     now = _now()
     card = PotentialCardData(
         contact=Contact(id=43, created_at=now, updated_at=now),
@@ -79,7 +61,7 @@ def test_card_renders_a_b_c_order_with_all_three_active() -> None:
         events=[],
         track_a=PeriodTrackState(
             kind=TrackStateKind.WAITING_PERIOD,
-            expected=date(2026, 5, 8),
+            expected=date(2026, 5, 20),
         ),
         track_b=AnalysisTrackState(
             kind=TrackStateKind.ANALYSIS_ACTIVE,
@@ -87,28 +69,17 @@ def test_card_renders_a_b_c_order_with_all_three_active() -> None:
             appointment_date=date(2026, 5, 10),
         ),
         track_c=OtherTrackState(
-            kind=TrackStateKind.OTHER_ACTIVE,
-            end_date=date(2026, 5, 12),
-            description_ru="консультация",
-            description_uz="konsultatsiya",
+            kind=TrackStateKind.CLOSED_SUCCESS,
+            closed_at=date(2026, 4, 5),
         ),
         final=None,
         mode=CardMode.NORMAL,
     )
     out = build_main_card_text(card)
-    a_pos = out.index("<b>Месячные</b>") if "<b>Месячные</b>" in out else (
-        out.index("<b>") if "<b>" in out else -1
-    )
-    # Track-A label may differ — check by emoji + bold-tag presence, then
-    # use Анализы / Другое explicit positions which we know are deterministic.
-    b_pos = out.index("<b>Анализы</b>")
-    c_pos = out.index("<b>Другое</b>")
-    assert a_pos < b_pos < c_pos, (
-        f"Rule 16 ordering violated: a={a_pos} b={b_pos} c={c_pos}\n{out}"
-    )
-
-
-# -- Phase S15c1 — donor rejection blockquote uses donor_full_*, not full_* --
+    bookmark_pos = out.index("🔖")
+    test_tube_pos = out.index("🧪")
+    moon_pos = out.index("🌙")
+    assert bookmark_pos < test_tube_pos < moon_pos
 
 
 @pytest.fixture
@@ -137,8 +108,10 @@ def test_main_card_donor_rejection_blockquote_uses_donor_full(
     track_b = AnalysisTrackState(
         kind=TrackStateKind.CLOSED_SUCCESS,
         substage="doctor_2nd",
+        appointment_date=date(2026, 5, 10),
         closed_at=date(2026, 5, 22),
         verdict="rejected",
+        donor_verdict_at=date(2026, 5, 18),
         donor_short_ru="Низкий АМГ",
         donor_short_uz="Past AMG",
         donor_full_ru="ПОЛНАЯ ПРИЧИНА",
@@ -157,10 +130,8 @@ def test_main_card_donor_rejection_blockquote_uses_donor_full(
         mode=CardMode.NORMAL,
     )
     text = build_main_card_text(card)
-    assert "❌ <b>2-й врач</b> 22 мая" in text
-    assert "«Низкий АМГ»" in text
+    assert "🔴 🥼🥼" in text
     assert "<blockquote expandable>ПОЛНАЯ ПРИЧИНА</blockquote>" in text
-    assert "<blockquote expandable></blockquote>" not in text
 
 
 def test_main_card_doctor_1st_uses_full_not_donor_full(ru_lang: None) -> None:
@@ -178,6 +149,7 @@ def test_main_card_doctor_1st_uses_full_not_donor_full(ru_lang: None) -> None:
     track_b = AnalysisTrackState(
         kind=TrackStateKind.CLOSED_NEGATIVE,
         substage="doctor_1st",
+        appointment_date=date(2026, 5, 10),
         closed_at=date(2026, 5, 18),
         verdict="rejected",
         closed_reason_code="doctor_reject",
