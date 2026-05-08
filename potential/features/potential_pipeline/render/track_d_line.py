@@ -1,115 +1,88 @@
-"""Phase S16b — Track D track-line block for main card.
-
-Y-format dispatcher for DIF + Flight sub-tracks. Track D can have TWO
-independent sub-track lines (DIF and Flight), each with its own accordion.
-Returns the fully assembled block (lines + accordions), or None when no
-Track D events exist.
-"""
-
 from __future__ import annotations
 
-import html as _html
+from datetime import date
 
-from libs.i18n import _lang_var
-from potential.features.potential_pipeline.render.full_text_block import (
-    format_full_text_block,
-)
-from potential.features.potential_pipeline.render.weekday import format_day_month
-from potential.features.potential_pipeline.templates.track_d import (
-    TrackDMainLineTemplates,
+from libs.common.time import business_today
+from potential.features.potential_pipeline.render.track_line import TrackLine
+from potential.features.potential_pipeline.render.weekday import (
+    format_date_with_relative,
+    format_day_month_short,
 )
 from potential.models.track_state import DifTrackState
 
 
-def _dif_short(state: DifTrackState) -> str:
-    raw = state.dif_short_uz if _lang_var.get() == "uz" else state.dif_short_ru
-    return _html.escape(raw or "")
-
-
-def _flight_short(state: DifTrackState) -> str:
-    raw = state.flight_short_uz if _lang_var.get() == "uz" else state.flight_short_ru
-    return _html.escape(raw or "")
-
-
-def _build_dif_line(state: DifTrackState) -> str:
+def _build_dif_line(state: DifTrackState, today: date) -> TrackLine | None:
     if state.dif_phase is None or state.dif_date is None:
-        return ""
-    day_month = format_day_month(state.dif_date)
-    short = _dif_short(state)
-
-    if state.dif_phase == "rescheduled":
-        if short:
-            return TrackDMainLineTemplates.dif_rescheduled_with_short(
-                day_month=day_month,
-                short=short,
-            )
-        return TrackDMainLineTemplates.dif_rescheduled(day_month=day_month)
-
-    if state.dif_phase == "injected":
-        return TrackDMainLineTemplates.dif_injected(day_month=day_month)
-
-    if state.dif_phase == "skipped":
-        return TrackDMainLineTemplates.dif_skipped(
-            day_month=day_month,
-            short=short or "—",
-        )
-
-    return ""
-
-
-def _build_flight_line(state: DifTrackState) -> str:
-    if state.flight_phase is None or state.flight_date is None:
-        return ""
-    day_month = format_day_month(state.flight_date)
-    short = _flight_short(state)
-
-    if state.flight_phase == "rescheduled":
-        if short:
-            return TrackDMainLineTemplates.flight_rescheduled_with_short(
-                day_month=day_month,
-                short=short,
-            )
-        return TrackDMainLineTemplates.flight_rescheduled(day_month=day_month)
-
-    if state.flight_phase == "not_flown":
-        return TrackDMainLineTemplates.flight_not_flown(
-            day_month=day_month,
-            short=short or "—",
-        )
-
-    return ""
-
-
-def _sub_block(line: str, full_ru: str, full_uz: str) -> str | None:
-    if not line:
         return None
-    accordion = format_full_text_block(full_ru=full_ru, full_uz=full_uz)
-    if accordion:
-        return f"{line}\n{accordion}"
-    return line
+    if state.dif_phase == "rescheduled":
+        return TrackLine(
+            sort_date=state.dif_date,
+            text=format_date_with_relative("💉", state.dif_date, today),
+            full_ru=state.dif_full_ru,
+            full_uz=state.dif_full_uz,
+        )
+    if state.dif_phase == "injected":
+        return TrackLine(
+            sort_date=state.dif_date,
+            text=f"✅ 💉 {format_day_month_short(state.dif_date, today=today)}",
+            full_ru=state.dif_full_ru,
+            full_uz=state.dif_full_uz,
+        )
+    if state.dif_phase == "skipped":
+        return TrackLine(
+            sort_date=state.dif_date,
+            text=f"❌ 💉 {format_day_month_short(state.dif_date, today=today)}",
+            full_ru=state.dif_full_ru,
+            full_uz=state.dif_full_uz,
+        )
+    return None
+
+
+def _build_flight_line(state: DifTrackState, today: date) -> TrackLine | None:
+    if state.flight_phase is None or state.flight_date is None:
+        return None
+    if state.flight_phase == "rescheduled":
+        return TrackLine(
+            sort_date=state.flight_date,
+            text=format_date_with_relative("✈️", state.flight_date, today),
+            full_ru=state.flight_full_ru,
+            full_uz=state.flight_full_uz,
+        )
+    if state.flight_phase == "not_flown":
+        return TrackLine(
+            sort_date=state.flight_date,
+            text=f"❌ ✈️ {format_day_month_short(state.flight_date, today=today)}",
+            full_ru=state.flight_full_ru,
+            full_uz=state.flight_full_uz,
+        )
+    return None
+
+
+def build_track_d_lines(state: DifTrackState, today: date | None = None) -> list[TrackLine]:
+    if today is None:
+        today = business_today()
+    lines: list[TrackLine] = []
+    dif = _build_dif_line(state, today)
+    if dif:
+        lines.append(dif)
+    flight = _build_flight_line(state, today)
+    if flight:
+        lines.append(flight)
+    return lines
 
 
 def build_track_d_block(state: DifTrackState) -> str | None:
-    """Assemble the full Track D block for the main card body.
-
-    Returns None when no Track D events exist.
-    """
+    from potential.features.potential_pipeline.render.full_text_block import (
+        format_full_text_block,
+    )
+    lines = build_track_d_lines(state)
+    if not lines:
+        return None
     parts: list[str] = []
-
-    dif_block = _sub_block(
-        _build_dif_line(state),
-        state.dif_full_ru,
-        state.dif_full_uz,
-    )
-    if dif_block:
-        parts.append(dif_block)
-
-    flight_block = _sub_block(
-        _build_flight_line(state),
-        state.flight_full_ru,
-        state.flight_full_uz,
-    )
-    if flight_block:
-        parts.append(flight_block)
-
-    return "\n".join(parts) if parts else None
+    for tl in lines:
+        accordion = format_full_text_block(full_ru=tl.full_ru, full_uz=tl.full_uz)
+        if accordion:
+            parts.append(f"{tl.text}\n{accordion}")
+        else:
+            parts.append(tl.text)
+    return "\n".join(parts)
