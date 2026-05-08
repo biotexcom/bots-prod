@@ -1,4 +1,4 @@
-# Главная карточка кандидатки — Phase S20a applied
+# Главная карточка кандидатки — Phase S20b applied
 
 Главная карточка — корневой UI для работы с кандидаткой в потенциальных. Показывает контактные данные + состояние треков + действия.
 
@@ -120,10 +120,35 @@ donor rejection downgrades it to `🎯 <b>Сурмама</b>` without mutating `
 [✏️ Изменить]  [◀ К списку]
 ```
 
-*Track B button label dynamic per substage: `🧪 Анализы` / `🥼 1-й врач` / `🤒 Лечение`.
+*Track A button label dynamic: `🌙 Месячные` (default) / `💊 Коки` (when coke active).
+*Track B button label dynamic per substage: `🧪 Анализы` / `🥼 1-й врач` / `🤒 Лечение` / `🥼🥼 2-й врач`.
 *Track D button toggles: `💉 ДИФ` → `✈️ Вылет` after DIF injection.
 
-**Doctor-rejected cards:** same layout but track buttons styled `danger` (red). Clicking them shows popup.
+### 2.1.0 Three-color button system (S20b)
+
+| Style | Color | When |
+|---|---|---|
+| `primary` (blue) | Default | Track available, no blocking |
+| `success` (green) | Active | Track is in an active/in-progress state |
+| `danger` (red) | Blocked | Track action is blocked by rules below |
+
+**Green buttons:** Track A (WAITING_PERIOD, COKE_ACTIVE), Track B (ANALYSIS_ACTIVE, TREATMENT_ACTIVE, WAITING_DONOR_VERDICT), Track C (OTHER_ACTIVE), Track D (DIF/flight rescheduled).
+**Red buttons:** Doctor-rejected (all 4 track buttons), Track C active blocks A/B/D, Track A/B/D active blocks C, analyses coke gate (no coke or <6 days), DIF preconditions not met.
+
+### 2.1.0a Button blocking rules (popup on click)
+
+| Condition | Blocked buttons | Popup |
+|---|---|---|
+| Doctor rejected | All 4 tracks | `popup_track_blocked_rejected` |
+| Track C (OTHER_ACTIVE) | A, B, D | `popup_track_blocked_by_other` |
+| Track A/B active | C | `popup_other_blocked_by_active_tracks` |
+| Track D active | C | `popup_other_blocked_by_active_tracks` |
+| No coke started | B (Analyses) | `popup_analyses_no_coke` |
+| Coke < 6 days | B (Analyses) | `popup_analyses_coke_too_early` |
+| Treatment completed | Bypasses coke gate | — |
+| DIF preconditions not met | D | `popup_coke_day_not_reached` |
+
+**No drill mode** — all 4 track buttons always visible (removed in S20b).
 
 ### 2.1.1 S15b — Pre-analyses gate (validation + program choice)
 

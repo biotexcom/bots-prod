@@ -10,8 +10,6 @@ from potential.models.enums import FilterCategory, PotFilterAction, PotSearchAct
 
 __all__ = [
     "CardAction",
-    "CardDrillDown",
-    "DrillAction",
     "FilterCategory",
     "FinalSub",
     "FinalSubAction",
@@ -104,27 +102,6 @@ class CardAction(StrEnum):
 
 class PotCard(CallbackData, prefix="c"):
     action: CardAction
-
-
-class DrillAction(StrEnum):
-    """Phase S12 — drill-down `[⚡ Действия]` keyboard toggle.
-
-    Stateless on the bot side: open/close just edits `reply_markup`.
-    """
-
-    OPEN = "open"
-    CLOSE = "close"
-
-
-class CardDrillDown(CallbackData, prefix="da"):
-    """Phase S12 T17 — `[⚡ Действия]` keyboard toggle.
-
-    Single-character prefix `da` keeps the worst-case packed length at
-    `da:close` = 8 bytes. Per `.claude/rules/handlers.md §11` prefix
-    inventory.
-    """
-
-    action: DrillAction
 
 
 class FlowStep(StrEnum):

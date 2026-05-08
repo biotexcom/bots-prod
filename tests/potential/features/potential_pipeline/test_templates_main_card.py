@@ -1,5 +1,7 @@
 """MainCardTemplates bilingual + button labels."""
 
+from collections.abc import Generator
+
 import pytest
 
 from libs.i18n import _lang_var
@@ -9,7 +11,7 @@ from potential.features.potential_pipeline.templates.main_card import (
 
 
 @pytest.fixture(autouse=True)
-def _lang():
+def _lang() -> Generator[None]:
     token = _lang_var.set("ru")
     yield
     _lang_var.reset(token)
@@ -61,8 +63,42 @@ def test_popup_contact_not_found_bilingual() -> None:
     assert "topilmadi" in MainCardTemplates.popup_contact_not_found()
 
 
-# S14 Phase 5: `test_mode_banners_present` deleted — all four mode-banner
-# templates (mode_other_active_banner / mode_rejected_banner /
-# mode_in_program_banner / mode_not_joined_banner) are gone. The card
-# always renders the standard A→B→C track-lines body via
-# `_build_mode_body`. See `test_main_card_render.py` for body assertions.
+def test_btn_coke_bilingual() -> None:
+    token = _lang_var.set("ru")
+    assert MainCardTemplates.btn_coke() == "💊 Коки"
+    _lang_var.reset(token)
+    token = _lang_var.set("uz")
+    assert MainCardTemplates.btn_coke() == "💊 Koklar"
+    _lang_var.reset(token)
+
+
+def test_btn_donor_2nd_bilingual() -> None:
+    token = _lang_var.set("ru")
+    assert MainCardTemplates.btn_donor_2nd() == "🥼🥼 2-й врач"
+    _lang_var.reset(token)
+    token = _lang_var.set("uz")
+    assert MainCardTemplates.btn_donor_2nd() == "🥼🥼 2-shifor"
+    _lang_var.reset(token)
+
+
+def test_popup_analyses_no_coke_bilingual() -> None:
+    token = _lang_var.set("ru")
+    assert MainCardTemplates.popup_analyses_no_coke() == "⚠️ Сначала начните пить коки"
+    _lang_var.reset(token)
+    token = _lang_var.set("uz")
+    assert (
+        MainCardTemplates.popup_analyses_no_coke() == "⚠️ Avval koklar ichishni boshlang"
+    )
+    _lang_var.reset(token)
+
+
+def test_popup_analyses_coke_too_early_bilingual() -> None:
+    token = _lang_var.set("ru")
+    assert (
+        MainCardTemplates.popup_analyses_coke_too_early()
+        == "⚠️ Коки пить минимум 6 дней"
+    )
+    _lang_var.reset(token)
+    token = _lang_var.set("uz")
+    assert MainCardTemplates.popup_analyses_coke_too_early() == "⚠️ Koklar kamida 6 kun"
+    _lang_var.reset(token)

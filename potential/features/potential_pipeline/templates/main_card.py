@@ -70,14 +70,13 @@ class MainCardTemplates:
     def btn_back_to_list() -> str:
         return _t(ru="◀ К списку", uz="◀ Ro'yxatga qaytish")
 
-    # --- Phase S12 T17 — drill-down `[⚡ Действия]` toggle button ---
     @staticmethod
-    def btn_drill_actions() -> str:
-        return _t(ru="⚡ Действия", uz="⚡ Harakatlar")
+    def btn_coke() -> str:
+        return _t(ru="💊 Коки", uz="💊 Koklar")
 
     @staticmethod
-    def btn_drill_back() -> str:
-        return _t(ru="◀ Назад", uz="◀ Orqaga")
+    def btn_donor_2nd() -> str:
+        return _t(ru="🥼🥼 2-й врач", uz="🥼🥼 2-shifor")
 
     # --- Popups ---
     @staticmethod
@@ -97,6 +96,20 @@ class MainCardTemplates:
         return _t(
             ru="⚠️ Заполни анкету полностью",
             uz="⚠️ Anketani to'liq to'ldir",
+        )
+
+    @staticmethod
+    def popup_analyses_no_coke() -> str:
+        return _t(
+            ru="⚠️ Сначала начните пить коки",
+            uz="⚠️ Avval koklar ichishni boshlang",
+        )
+
+    @staticmethod
+    def popup_analyses_coke_too_early() -> str:
+        return _t(
+            ru="⚠️ Коки пить минимум 6 дней",
+            uz="⚠️ Koklar kamida 6 kun",
         )
 
     # --- Phase S5 mode-guard popups (cached-keyboard race protection) ---

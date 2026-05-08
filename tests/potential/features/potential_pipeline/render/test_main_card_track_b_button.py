@@ -34,7 +34,11 @@ def _lang() -> Generator[None]:
     _lang_var.reset(token)
 
 
-def _mk_card(*, substage: AnalysisSubstage | None = None, kind: TrackStateKind = TrackStateKind.ANALYSIS_ACTIVE) -> PotentialCardData:
+def _mk_card(
+    *,
+    substage: AnalysisSubstage | None = None,
+    kind: TrackStateKind = TrackStateKind.ANALYSIS_ACTIVE,
+) -> PotentialCardData:
     return PotentialCardData(
         contact=Contact(
             id=1,
@@ -53,8 +57,8 @@ def _mk_card(*, substage: AnalysisSubstage | None = None, kind: TrackStateKind =
 
 
 def _track_b_button_text(card: PotentialCardData) -> str:
-    """Extract Track B button text from the keyboard (row 0, col 1 in drill view)."""
-    kb = build_main_card_keyboard(card, drill="drill")
+    """Extract Track B button text from the keyboard."""
+    kb = build_main_card_keyboard(card)
     for row in kb.inline_keyboard:
         for btn in row:
             if btn.callback_data and "analyses" in btn.callback_data:
@@ -68,6 +72,7 @@ def _track_b_button_text(card: PotentialCardData) -> str:
         ("appointment", TrackStateKind.ANALYSIS_ACTIVE, "🧪 Анализы"),
         ("doctor_1st_waiting", TrackStateKind.ANALYSIS_ACTIVE, "🥼 1-й врач"),
         ("treatment", TrackStateKind.TREATMENT_ACTIVE, "🤒 Лечение"),
+        ("donor_2nd_waiting", TrackStateKind.WAITING_DONOR_VERDICT, "🥼🥼 2-й врач"),
         (None, TrackStateKind.EMPTY, "🧪 Анализы"),
         ("doctor_1st", TrackStateKind.CLOSED_NEGATIVE, "🧪 Анализы"),
     ],
@@ -94,6 +99,7 @@ def _uz_lang() -> Generator[None]:
         ("appointment", TrackStateKind.ANALYSIS_ACTIVE, "🧪 Tahlillar"),
         ("doctor_1st_waiting", TrackStateKind.ANALYSIS_ACTIVE, "🥼 1-shifor"),
         ("treatment", TrackStateKind.TREATMENT_ACTIVE, "🤒 Davolash"),
+        ("donor_2nd_waiting", TrackStateKind.WAITING_DONOR_VERDICT, "🥼🥼 2-shifor"),
     ],
 )
 def test_track_b_button_label_uz(

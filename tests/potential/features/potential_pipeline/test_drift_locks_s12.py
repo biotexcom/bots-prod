@@ -12,10 +12,6 @@ from pathlib import Path
 import potential.features.potential_pipeline.handlers as handlers_pkg
 import potential.features.potential_pipeline.templates as templates_pkg
 from libs.flows.text_input_llm import FlowStepAction
-from potential.features.potential_pipeline.callbacks import (
-    CardDrillDown,
-    DrillAction,
-)
 from potential.models.llm import NormalizedResult
 
 # ---------------------------------------------------------------------------
@@ -85,18 +81,6 @@ def test_flow_step_action_only_has_cancel() -> None:
     assert members == {"cancel"}, (
         f"Phase S12 dropped SAVE/EDIT from FlowStepAction; current: {members}"
     )
-
-
-# ---------------------------------------------------------------------------
-# T17 — CardDrillDown shape
-# ---------------------------------------------------------------------------
-
-
-def test_card_drill_down_callback_under_64_bytes() -> None:
-    """`da:open` / `da:close` must fit Telegram's 64-byte limit."""
-    for action in DrillAction:
-        packed = CardDrillDown(action=action).pack()
-        assert len(packed.encode("utf-8")) <= 64, packed
 
 
 # ---------------------------------------------------------------------------
@@ -362,4 +346,5 @@ def test_render_main_card_passes_html_parse_mode_to_edit_message() -> None:
     ) as edit_mock:
         asyncio.run(render_main_card(bot, telegram_id=99, card=card, msg_id=123))
     edit_mock.assert_awaited_once()
+    assert edit_mock.await_args is not None
     assert edit_mock.await_args.kwargs.get("parse_mode") == "HTML"

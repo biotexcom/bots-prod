@@ -7,6 +7,7 @@ exclusivity outcome.
 
 from __future__ import annotations
 
+from datetime import date
 from unittest.mock import AsyncMock
 
 import pytest
@@ -24,6 +25,7 @@ from potential.features.potential_pipeline.handlers.card import (
 from potential.models.enums import CardMode, TrackStateKind
 from potential.models.track_state import (
     AnalysisTrackState,
+    DifTrackState,
     OtherTrackState,
     PeriodTrackState,
 )
@@ -69,6 +71,7 @@ def _mk_card(
     track_a_kind: TrackStateKind,
     track_b_kind: TrackStateKind,
     track_c_kind: TrackStateKind,
+    track_d: DifTrackState | None = None,
 ) -> AsyncMock:
     """Build a NORMAL-mode PotentialCardData stand-in with real TrackStates."""
     card = AsyncMock()
@@ -76,6 +79,10 @@ def _mk_card(
     card.track_a = PeriodTrackState(kind=track_a_kind)
     card.track_b = AnalysisTrackState(kind=track_b_kind)
     card.track_c = OtherTrackState(kind=track_c_kind)
+    card.track_d = track_d or DifTrackState()
+    card.events = []
+    card.finale_preconditions = AsyncMock()
+    card.finale_preconditions.met = True
     return card
 
 
@@ -292,3 +299,68 @@ async def test_other_click_with_track_b_treatment_active_blocks(
     )
     assert ca.text is not None
     assert "отмени активные" in ca.text or "faol harakatlarni" in ca.text
+
+
+async def test_other_blocked_when_track_d_active(
+    session: RedisPotentialSession,
+    trainee_session: RedisTraineeSession,
+    fsm: FSMContext,
+) -> None:
+    """Track D (DIF rescheduled) active → [🔖] blocked."""
+    fake_bot = AsyncMock()
+    ca = AsyncMock()
+    ca.text = None
+    card = _mk_card(
+        track_a_kind=TrackStateKind.EMPTY,
+        track_b_kind=TrackStateKind.EMPTY,
+        track_c_kind=TrackStateKind.EMPTY,
+        track_d=DifTrackState(dif_phase="rescheduled", dif_date=date(2026, 6, 1)),
+    )
+    card_fetcher = AsyncMock()
+    card_fetcher.fetch_card = AsyncMock(return_value=card)
+    await session.save_ui_state(1, page=1, filter_key=None, opened_contact_id=42)
+    await handle_pot_card_action(
+        _mk_cq(CardAction.OTHER, fake_bot),
+        PotCard(action=CardAction.OTHER),
+        ca,
+        fsm,
+        session=session,
+        trainee_session=trainee_session,
+        list_fetcher=AsyncMock(),
+        card_fetcher=card_fetcher,
+        program_type_setter=AsyncMock(),
+    )
+    assert ca.text is not None
+    assert "отмени активные" in ca.text or "faol harakatlarni" in ca.text
+
+
+async def test_dif_blocked_when_other_active(
+    session: RedisPotentialSession,
+    trainee_session: RedisTraineeSession,
+    fsm: FSMContext,
+) -> None:
+    """Track C active → [💉 ДИФ] blocked."""
+    fake_bot = AsyncMock()
+    ca = AsyncMock()
+    ca.text = None
+    card = _mk_card(
+        track_a_kind=TrackStateKind.EMPTY,
+        track_b_kind=TrackStateKind.EMPTY,
+        track_c_kind=TrackStateKind.OTHER_ACTIVE,
+    )
+    card_fetcher = AsyncMock()
+    card_fetcher.fetch_card = AsyncMock(return_value=card)
+    await session.save_ui_state(1, page=1, filter_key=None, opened_contact_id=42)
+    await handle_pot_card_action(
+        _mk_cq(CardAction.DIF, fake_bot),
+        PotCard(action=CardAction.DIF),
+        ca,
+        fsm,
+        session=session,
+        trainee_session=trainee_session,
+        list_fetcher=AsyncMock(),
+        card_fetcher=card_fetcher,
+        program_type_setter=AsyncMock(),
+    )
+    assert ca.text is not None
+    assert "Другое" in ca.text or "Boshqa" in ca.text

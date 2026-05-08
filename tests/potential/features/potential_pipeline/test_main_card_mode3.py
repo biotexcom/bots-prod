@@ -103,15 +103,20 @@ def test_doctor_rejected_card_keyboard_has_8_buttons_with_danger_track_buttons()
 
 
 def test_normal_mode_track_buttons_have_no_danger_style() -> None:
-    """Sanity — normal cards must not get the danger styling accidentally."""
-    card = _card(CardMode.NORMAL)
+    """Sanity — normal cards with coke active must not get danger styling."""
+    card = _card(
+        CardMode.NORMAL,
+        track_a=PeriodTrackState(
+            kind=TrackStateKind.COKE_ACTIVE,
+            coke_start=date(2026, 5, 1),
+            coke_day=10,
+        ),
+    )
     kb = build_main_card_keyboard(card, webapp_url="https://example/webapp")
     flat = [b for row in kb.inline_keyboard for b in row]
     by_text = {b.text: b for b in flat}
     for label in (
-        MainCardTemplates.btn_period(),
         MainCardTemplates.btn_analyses(),
-        MainCardTemplates.btn_other(),
         MainCardTemplates.btn_final(),
     ):
         assert getattr(by_text[label], "style", None) is None

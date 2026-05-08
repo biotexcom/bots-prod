@@ -4,18 +4,16 @@ from __future__ import annotations
 
 import asyncio
 from datetime import date
-from typing import Literal
 
 import structlog
 from aiogram import Bot
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 
 from libs.common.time import business_today
+from libs.telegram.colored_button import ButtonStyle, styled_button
 from libs.telegram.edit_message import edit_message
 from potential.features.potential_pipeline.callbacks import (
     CardAction,
-    CardDrillDown,
-    DrillAction,
     PotCard,
 )
 from potential.features.potential_pipeline.render.full_text_block import (
@@ -43,23 +41,32 @@ from potential.features.potential_pipeline.render.track_line import TrackLine
 from potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
 )
+from potential.models.candidate_event import CandidateEvent
 from potential.models.card_data import PotentialCardData
-from potential.models.enums import TrackStateKind
+from potential.models.enums import EventType, TrackStateKind
 from potential.models.track_state import (
     AnalysisSubstage,
     AnalysisTrackState,
     OtherTrackState,
     PeriodTrackState,
 )
+
 logger = structlog.get_logger(__name__)
 
 
+def _track_a_label(kind: TrackStateKind) -> str:
+    if kind == TrackStateKind.COKE_ACTIVE:
+        return MainCardTemplates.btn_coke()
+    return MainCardTemplates.btn_period()
+
+
 def _track_b_label(substage: AnalysisSubstage | None) -> str:
-    """Rule 10 — dynamic Track B button label per substage."""
     if substage == "doctor_1st_waiting":
         return MainCardTemplates.btn_doctor_1st()
     if substage == "treatment":
         return MainCardTemplates.btn_treatment()
+    if substage == "donor_2nd_waiting":
+        return MainCardTemplates.btn_donor_2nd()
     return MainCardTemplates.btn_analyses()
 
 
@@ -112,13 +119,14 @@ def _is_doctor_rejected(card: PotentialCardData) -> bool:
     )
 
 
-def _track_btn(text: str, action: CardAction, *, danger: bool) -> InlineKeyboardButton:
-    """Track-action button — red on doctor-rejected cards, default otherwise."""
-    if danger:
-        from libs.telegram.colored_button import styled_button
-
-        return styled_button(text, PotCard(action=action).pack(), style="danger")
-    return _btn(text, action)
+def _styled_track_btn(
+    text: str,
+    action: CardAction,
+    style: ButtonStyle,
+) -> InlineKeyboardButton:
+    if style == "primary":
+        return _btn(text, action)
+    return styled_button(text, PotCard(action=action).pack(), style=style)
 
 
 def _edit_button(
@@ -143,13 +151,6 @@ def _row(*buttons: InlineKeyboardButton | None) -> list[InlineKeyboardButton]:
     return [b for b in buttons if b is not None]
 
 
-def _drill_btn(action: DrillAction, label: str) -> InlineKeyboardButton:
-    return InlineKeyboardButton(
-        text=label,
-        callback_data=CardDrillDown(action=action).pack(),
-    )
-
-
 def _dif_or_final_label(card: PotentialCardData) -> tuple[str, CardAction]:
     """S16b — toggle [💉 ДИФ] vs [✈️ Вылет] in the keyboard."""
     program = compute_effective_program(card.contact, card.events)
@@ -169,9 +170,87 @@ def _is_track_abc_active(
     return track.kind != TrackStateKind.EMPTY and track.kind not in _CLOSED_KINDS
 
 
-def _is_track_d_active(card: PotentialCardData) -> bool:
+def is_track_d_active(card: PotentialCardData) -> bool:
     td = card.track_d
     return td.dif_phase == "rescheduled" or td.flight_phase == "rescheduled"
+
+
+COKE_MIN_FOR_ANALYSES: int = 6
+
+
+def had_treatment(events: list[CandidateEvent]) -> bool:
+    return any(
+        e.event_type == EventType.ANALYSIS_RESULT
+        and (e.payload or {}).get("verdict") == "treatment_needed"
+        for e in events
+    )
+
+
+def analyses_blocked_reason(card: PotentialCardData) -> str | None:
+    """Single source of truth for the coke gate blocking logic.
+
+    Used by both the handler (popup) and the render (button style).
+    """
+    if (
+        card.track_b.kind not in _CLOSED_KINDS
+        and card.track_b.kind != TrackStateKind.EMPTY
+    ):
+        return None
+    if had_treatment(card.events):
+        return None
+    if card.track_a.kind != TrackStateKind.COKE_ACTIVE:
+        return "no_coke"
+    if card.track_a.coke_day < COKE_MIN_FOR_ANALYSES:
+        return "too_early"
+    return None
+
+
+def _compute_track_a_style(card: PotentialCardData) -> ButtonStyle:
+    if _is_doctor_rejected(card):
+        return "danger"
+    if card.track_c.kind == TrackStateKind.OTHER_ACTIVE:
+        return "danger"
+    if _is_track_abc_active(card.track_a):
+        return "success"
+    return "primary"
+
+
+def _compute_track_b_style(card: PotentialCardData) -> ButtonStyle:
+    if _is_doctor_rejected(card):
+        return "danger"
+    if card.track_c.kind == TrackStateKind.OTHER_ACTIVE:
+        return "danger"
+    if _is_track_abc_active(card.track_b):
+        return "success"
+    if analyses_blocked_reason(card) is not None:
+        return "danger"
+    return "primary"
+
+
+def _compute_track_c_style(card: PotentialCardData) -> ButtonStyle:
+    if _is_doctor_rejected(card):
+        return "danger"
+    if (
+        _is_track_abc_active(card.track_a)
+        or _is_track_abc_active(card.track_b)
+        or is_track_d_active(card)
+    ):
+        return "danger"
+    if card.track_c.kind == TrackStateKind.OTHER_ACTIVE:
+        return "success"
+    return "primary"
+
+
+def _compute_track_d_style(card: PotentialCardData) -> ButtonStyle:
+    if _is_doctor_rejected(card):
+        return "danger"
+    if card.track_c.kind == TrackStateKind.OTHER_ACTIVE:
+        return "danger"
+    if not card.finale_preconditions.met:
+        return "danger"
+    if is_track_d_active(card):
+        return "success"
+    return "primary"
 
 
 def is_any_track_active(card: PotentialCardData) -> bool:
@@ -179,7 +258,7 @@ def is_any_track_active(card: PotentialCardData) -> bool:
         _is_track_abc_active(card.track_a)
         or _is_track_abc_active(card.track_b)
         or _is_track_abc_active(card.track_c)
-        or _is_track_d_active(card)
+        or is_track_d_active(card)
     )
 
 
@@ -188,8 +267,6 @@ def _archive_callback_buttons(
 ) -> tuple[InlineKeyboardButton, InlineKeyboardButton]:
     """S17a §1 — archive/callback buttons danger when any track active."""
     if is_any_track_active(card):
-        from libs.telegram.colored_button import styled_button
-
         return (
             styled_button(
                 MainCardTemplates.btn_return_to_queue(),
@@ -212,69 +289,24 @@ def build_main_card_keyboard(
     card: PotentialCardData,
     *,
     webapp_url: str = "",
-    drill: Literal["main", "drill"] = "main",
 ) -> InlineKeyboardMarkup:
-    """Phase S12 T17 — `drill="drill"` swaps in the 4-track keyboard.
-
-    When `drill="drill"` and the card mode allows track interaction
-    (NORMAL / OTHER_ACTIVE), the 4 track buttons + back button are returned
-    instead of the regular keyboard. The card text stays unchanged — the
-    handler only edits `reply_markup` (PM-S12-8 + PM-S12-15).
-    """
     edit_btn = _edit_button(card.contact.id, webapp_url)
     rows: list[list[InlineKeyboardButton]]
-    # S14 Phase 5: drill mode opens for any card EXCEPT doctor-rejected
-    # (Rule 1 — track buttons are blocked there, so a slimmed drill view
-    # would be misleading). IN_PROGRAM / NOT_JOINED cards are unreachable.
     track_b_label = _track_b_label(card.track_b.substage)
     dif_label, dif_action = _dif_or_final_label(card)
-    if drill == "drill" and not _is_doctor_rejected(card):
-        rows = [
-            _row(
-                _btn(MainCardTemplates.btn_period(), CardAction.PERIOD),
-                _btn(track_b_label, CardAction.ANALYSES),
-            ),
-            _row(
-                _btn(MainCardTemplates.btn_other(), CardAction.OTHER),
-                _btn(dif_label, dif_action),
-            ),
-            _row(
-                _drill_btn(DrillAction.CLOSE, MainCardTemplates.btn_drill_back()),
-            ),
-        ]
-        rows = [r for r in rows if r]
-        return InlineKeyboardMarkup(inline_keyboard=rows)
-
-    # Standard 9-button layout for ALL card modes (S14 Phase 5 retired the
-    # four mode-specific keyboards: OTHER_ACTIVE / REJECTED / IN_PROGRAM /
-    # NOT_JOINED). S14 Rule 1: doctor-rejected cards style the four
-    # track-action buttons `danger`; manager finalises via the standard
-    # `[↩️ В обзвон]` / `[🗑 В архив]` flow (S17).
-    danger = _is_doctor_rejected(card)
+    style_a = _compute_track_a_style(card)
+    style_b = _compute_track_b_style(card)
+    style_c = _compute_track_c_style(card)
+    style_d = _compute_track_d_style(card)
+    track_a_label = _track_a_label(card.track_a.kind)
     rows = [
         _row(
-            _track_btn(
-                MainCardTemplates.btn_period(),
-                CardAction.PERIOD,
-                danger=danger,
-            ),
-            _track_btn(
-                track_b_label,
-                CardAction.ANALYSES,
-                danger=danger,
-            ),
+            _styled_track_btn(track_a_label, CardAction.PERIOD, style_a),
+            _styled_track_btn(track_b_label, CardAction.ANALYSES, style_b),
         ),
         _row(
-            _track_btn(
-                MainCardTemplates.btn_other(),
-                CardAction.OTHER,
-                danger=danger,
-            ),
-            _track_btn(
-                dif_label,
-                dif_action,
-                danger=danger,
-            ),
+            _styled_track_btn(MainCardTemplates.btn_other(), CardAction.OTHER, style_c),
+            _styled_track_btn(dif_label, dif_action, style_d),
         ),
         _row(
             *_archive_callback_buttons(card),
