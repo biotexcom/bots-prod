@@ -22,54 +22,6 @@ from libs.i18n import _t
 
 
 @dataclass(frozen=True, slots=True)
-class PeriodMainLineTemplates:
-    """Y-format track-line string per Track A main-card state (S14 §7.6)."""
-
-    @staticmethod
-    def waiting_active(*, day_month: str) -> str:
-        """Active period waiting (in-time OR overdue — same icon/format)."""
-        return _t(
-            ru=f"🌙 <b>Месячные</b> {day_month}",
-            uz=f"🌙 <b>Oylik</b> {day_month}",
-        )
-
-    @staticmethod
-    def coke_active(*, day_month: str) -> str:
-        """Active coke cycle — date is the cycle's expected end day."""
-        return _t(
-            ru=f"💊 <b>Коки</b> {day_month}",
-            uz=f"💊 <b>Koki</b> {day_month}",
-        )
-
-    @staticmethod
-    def coke_closed_success(*, day_month: str) -> str:
-        """Coke cycle finished successfully — date = closed_at."""
-        return _t(
-            ru=f"✅ <b>Коки</b> {day_month}",
-            uz=f"✅ <b>Koki</b> {day_month}",
-        )
-
-    @staticmethod
-    def coke_closed_negative(*, day_month: str, short: str) -> str:
-        """Coke cycle stopped early — `❌` + short on next line.
-
-        `short` is already HTML-escaped by the line builder.
-        """
-        return _t(
-            ru=f"❌ <b>Коки</b> {day_month}\n«{short}»",
-            uz=f"❌ <b>Koki</b> {day_month}\n«{short}»",
-        )
-
-    @staticmethod
-    def period_closed_negative(*, day_month: str, short: str) -> str:
-        """Period waiting cancelled — same shape as coke_closed_negative."""
-        return _t(
-            ru=f"❌ <b>Месячные</b> {day_month}\n«{short}»",
-            uz=f"❌ <b>Oylik</b> {day_month}\n«{short}»",
-        )
-
-
-@dataclass(frozen=True, slots=True)
 class PeriodWaitingTemplates:
     @staticmethod
     def header(*, expected_iso: str) -> str:

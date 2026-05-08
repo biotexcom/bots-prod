@@ -47,6 +47,7 @@ def _card(
     card.contact.blood_type = None
     card.contact.children_count = None
     card.contact.cesarean_count = None
+    card.contact.program_type = None
     card.phones = []
     return card
 
@@ -64,17 +65,10 @@ def _doctor_rejected_track_b() -> AnalysisTrackState:
 
 
 def test_doctor_rejected_card_body_renders_track_b_line_no_banner() -> None:
-    """S14 Rule 1 — body shows Track B `❌ 1-й врач` line, no banner."""
     card = _card(CardMode.REJECTED, track_b=_doctor_rejected_track_b())
     text = build_main_card_text(card)
-    assert "❌ <b>1-й врач</b>" in text
-    # Legacy banner phrasing must be gone.
+    assert "🔴 🥼" in text
     assert "Не подходит по анализам" not in text
-    # Bilingual UZ check — `1-shifokor` is the UZ counterpart of `1-й врач`.
-    _lang_var.set("uz")
-    text_uz = build_main_card_text(card)
-    assert "❌ <b>1-shifokor</b>" in text_uz
-    _lang_var.set("ru")
 
 
 def test_doctor_rejected_card_keyboard_has_8_buttons_with_danger_track_buttons() -> (

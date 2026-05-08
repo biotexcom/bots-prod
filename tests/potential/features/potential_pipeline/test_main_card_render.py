@@ -93,7 +93,7 @@ def test_normal_mode_renders_track_a_line_with_expandable_when_full_text_present
         mode=CardMode.NORMAL,
     )
     text = build_main_card_text(card)
-    assert "«передумала»" in text
+    assert "❌ 🌙" in text
     assert "<blockquote expandable>Сама позвонила.</blockquote>" in text
 
 
@@ -131,8 +131,7 @@ def test_doctor_rejected_card_renders_track_b_line_with_expandable() -> None:
         mode=CardMode.REJECTED,
     )
     text = build_main_card_text(card)
-    assert "❌ <b>1-й врач</b>" in text
-    # Legacy banner phrasing must be gone.
+    assert "🔴 🥼" in text
     assert "Не подходит по анализам" not in text
     assert "<blockquote expandable>Поликистоз яичников и ИМТ 36.</blockquote>" in text
 
@@ -218,8 +217,7 @@ def test_rejected_card_no_banner_track_b_carries_the_reason() -> None:
     )
     text = build_main_card_text(card)
     assert "Не подходит" not in text
-    assert "❌ <b>1-й врач</b>" in text
-    assert "«бесплодие»" in text
+    assert "🔴 🥼" in text
 
 
 def test_not_joined_mode_renders_no_banner_post_s14_task_5_4() -> None:
@@ -393,8 +391,7 @@ def test_main_card_body_includes_track_d_line() -> None:
         mode=CardMode.NORMAL,
     )
     text = build_main_card_text(card)
-    assert "✅" in text
-    assert "<b>ДИФ</b>" in text
+    assert "✅ 💉" in text
 
 
 def test_keyboard_toggle_dif_for_surrogate_before_injection() -> None:
@@ -443,7 +440,7 @@ def test_keyboard_toggle_final_for_surrogate_after_injection() -> None:
     )
     kb = build_main_card_keyboard(card)
     flat_texts = [b.text for row in kb.inline_keyboard for b in row]
-    assert any("Финал" in t for t in flat_texts)
+    assert any("Вылет" in t for t in flat_texts)
     assert not any("ДИФ" in t for t in flat_texts)
 
 
@@ -468,4 +465,4 @@ def test_keyboard_toggle_final_for_surrogate_donor() -> None:
     )
     kb = build_main_card_keyboard(card)
     flat_texts = [b.text for row in kb.inline_keyboard for b in row]
-    assert any("Финал" in t for t in flat_texts)
+    assert any("Вылет" in t for t in flat_texts)

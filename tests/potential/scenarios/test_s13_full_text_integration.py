@@ -110,11 +110,7 @@ async def test_verdict_treatment_renders_short_quote_and_full_blockquote(
     card = await _build_card_for_contact(contact, repo, now=date(2026, 5, 31))
     text = build_main_card_text(card)
 
-    # «short» quote inline in the track-line.
-    assert "«Хламидиоз»" in text, (
-        f"main card missing «short» quote in track line; got:\n{text}"
-    )
-    # Expandable accordion with full text.
+    assert "🤒" in text, f"main card missing treatment icon; got:\n{text}"
     assert (
         "<blockquote expandable>Антибиотики азитромицин + доксициклин 14 дней.</blockquote>"  # noqa: E501
         in text

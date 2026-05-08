@@ -8,58 +8,6 @@ from libs.i18n import _t
 
 
 @dataclass(frozen=True, slots=True)
-class TrackDMainLineTemplates:
-    @staticmethod
-    def dif_rescheduled(*, day_month: str) -> str:
-        return _t(
-            ru=f"💉 <b>ДИФ</b> {day_month}",
-            uz=f"💉 <b>DIF</b> {day_month}",
-        )
-
-    @staticmethod
-    def dif_rescheduled_with_short(*, day_month: str, short: str) -> str:
-        return _t(
-            ru=f"💉 <b>ДИФ</b> {day_month}\n«{short}»",
-            uz=f"💉 <b>DIF</b> {day_month}\n«{short}»",
-        )
-
-    @staticmethod
-    def dif_injected(*, day_month: str) -> str:
-        return _t(
-            ru=f"✅ <b>ДИФ</b> {day_month}",
-            uz=f"✅ <b>DIF</b> {day_month}",
-        )
-
-    @staticmethod
-    def dif_skipped(*, day_month: str, short: str) -> str:
-        return _t(
-            ru=f"❌ <b>ДИФ</b> {day_month}\n«{short}»",
-            uz=f"❌ <b>DIF</b> {day_month}\n«{short}»",
-        )
-
-    @staticmethod
-    def flight_rescheduled(*, day_month: str) -> str:
-        return _t(
-            ru=f"✈️ <b>Улёт</b> {day_month}",
-            uz=f"✈️ <b>Uchish</b> {day_month}",
-        )
-
-    @staticmethod
-    def flight_rescheduled_with_short(*, day_month: str, short: str) -> str:
-        return _t(
-            ru=f"✈️ <b>Улёт</b> {day_month}\n«{short}»",
-            uz=f"✈️ <b>Uchish</b> {day_month}\n«{short}»",
-        )
-
-    @staticmethod
-    def flight_not_flown(*, day_month: str, short: str) -> str:
-        return _t(
-            ru=f"❌ <b>Улёт</b> {day_month}\n«{short}»",
-            uz=f"❌ <b>Uchish</b> {day_month}\n«{short}»",
-        )
-
-
-@dataclass(frozen=True, slots=True)
 class SubDifTemplates:
     @staticmethod
     def body() -> str:
@@ -108,5 +56,4 @@ class SubFinalNewTemplates:
 __all__ = [
     "SubDifTemplates",
     "SubFinalNewTemplates",
-    "TrackDMainLineTemplates",
 ]
