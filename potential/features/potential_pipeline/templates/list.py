@@ -173,8 +173,8 @@ class ListTemplates:
     @staticmethod
     def popup_refreshed(*, time_str: str) -> str:
         return _t(
-            ru=f"✅ Обновлено · {time_str}",
-            uz=f"✅ Yangilangan · {time_str}",
+            ru=f"✅ Обновлено {time_str}",
+            uz=f"✅ Yangilandi {time_str}",
         )
 
     @staticmethod

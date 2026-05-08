@@ -76,3 +76,17 @@ def test_filter_button_label_bilingual() -> None:
     assert "Фильтр" in ListTemplates.btn_filter()
     _lang_var.set("uz")
     assert "Filtr" in ListTemplates.btn_filter()
+
+
+def test_popup_refreshed_no_dot_separator_ru() -> None:
+    _lang_var.set("ru")
+    text = ListTemplates.popup_refreshed(time_str="17:42")
+    assert text == "✅ Обновлено 17:42"
+    assert "·" not in text
+
+
+def test_popup_refreshed_no_dot_separator_uz() -> None:
+    _lang_var.set("uz")
+    text = ListTemplates.popup_refreshed(time_str="17:42")
+    assert text == "✅ Yangilandi 17:42"
+    assert "·" not in text
