@@ -70,24 +70,19 @@ def build_list_text(data: ListPageData, *, today: date | None = None) -> str:
     if today is None:
         today = business_today()
 
+    shown = min(data.page * PAGE_SIZE, data.total)
+
     if data.filter is not None:
-        label = FilterMenuTemplates.category_label_for_header(data.filter.value)
-        unfiltered = (
-            data.total_unfiltered if data.total_unfiltered is not None else data.total
-        )
         header = ListTemplates.header_with_filter(
             header_date=header_date_phrase(today),
-            filter_label=label,
-            matched=data.total,
-            total_unfiltered=unfiltered,
+            shown=shown,
+            total=data.total,
         )
     else:
-        unfiltered = (
-            data.total_unfiltered if data.total_unfiltered is not None else data.total
-        )
         header = ListTemplates.header_today(
             header_date=header_date_phrase(today),
-            total=unfiltered,
+            shown=shown,
+            total=data.total,
         )
 
     if not data.rows:

@@ -16,8 +16,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from libs.i18n import _plural_ru, _t
+from typing import Final
+
+from libs.i18n import _t
 from potential.models.enums import FilterCategory
+
+_SEPARATOR: Final[str] = "┈" * 20
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,33 +54,17 @@ class ListTemplates:
         )
 
     @staticmethod
-    def header_today(*, header_date: str, total: int) -> str:
-        """Phase S11 — '🗓 пн, 27 апреля · N в работе' / 'N ish jarayonida'."""
-        return _t(
-            ru=(
-                f"{header_date} · {total} "
-                f"{_plural_ru(total, 'в работе', 'в работе', 'в работе')}"
-            ),
-            uz=f"{header_date} · {total} ish jarayonida",
-        )
+    def header_today(*, header_date: str, shown: int, total: int) -> str:
+        return f"<b>{header_date}</b>  <b>{shown}/{total}</b>\n{_SEPARATOR}"
 
     @staticmethod
     def header_with_filter(
         *,
         header_date: str,
-        filter_label: str,
-        matched: int,
-        total_unfiltered: int,
+        shown: int,
+        total: int,
     ) -> str:
-        """Phase S11 — header with active filter. Spec §1.1."""
-        return _t(
-            ru=(
-                f"{header_date} · фильтр: {filter_label} ({matched}/{total_unfiltered})"
-            ),
-            uz=(
-                f"{header_date} · filtr: {filter_label} ({matched}/{total_unfiltered})"
-            ),
-        )
+        return f"<b>{header_date}</b>  <b>{shown}/{total}</b>\n{_SEPARATOR}"
 
     @staticmethod
     def empty_placeholder() -> str:

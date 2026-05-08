@@ -152,7 +152,60 @@ def test_filter_button_uses_pot_filter_meta_open() -> None:
     assert "open" in filter_row[0].callback_data
 
 
-def test_header_with_filter_shows_matched_over_total() -> None:
+def test_header_contains_progress_counter() -> None:
+    from datetime import date
+
+    rows = tuple(_row(i) for i in range(1, 4))
+    data = _pd(rows, page=1, total_pages=1, total=3)
+    text = build_list_text(data, today=date(2026, 5, 7))
+    assert "<b>3/3</b>" in text
+
+
+def test_header_progress_counter_page2() -> None:
+    from datetime import date
+
+    rows = tuple(_row(i) for i in range(1, 6))
+    data = _pd(rows, page=2, total_pages=3, total=12)
+    text = build_list_text(data, today=date(2026, 5, 7))
+    assert "<b>10/12</b>" in text
+
+
+def test_header_contains_separator() -> None:
+    from datetime import date
+
+    rows = tuple(_row(i) for i in range(1, 3))
+    data = _pd(rows, page=1, total_pages=1, total=2)
+    text = build_list_text(data, today=date(2026, 5, 7))
+    assert "┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈" in text
+
+
+def test_header_bold_date() -> None:
+    from datetime import date
+
+    rows = tuple(_row(i) for i in range(1, 3))
+    data = _pd(rows, page=1, total_pages=1, total=2)
+    text = build_list_text(data, today=date(2026, 5, 7))
+    assert text.startswith("<b>🗓")
+    assert "</b>" in text.split("\n")[0]
+
+
+def test_header_filter_no_label_in_text() -> None:
+    from datetime import date
+
+    from potential.models.enums import FilterCategory
+
+    rows = tuple(_row(i) for i in range(1, 4))
+    data = _pd(
+        rows, page=1, total_pages=1, total=3,
+        filter=FilterCategory.TRACK_A,
+        total_unfiltered=39,
+    )
+    text = build_list_text(data, today=date(2026, 5, 7))
+    assert "фильтр" not in text.lower()
+    assert "<b>3/3</b>" in text
+
+
+def test_header_with_filter_shows_shown_over_filtered_total() -> None:
     from potential.models.enums import FilterCategory
 
     data = ListPageData(
@@ -165,7 +218,7 @@ def test_header_with_filter_shows_matched_over_total() -> None:
         total_unfiltered=47,
     )
     text = build_list_text(data)
-    assert "1/47" in text
+    assert "<b>1/1</b>" in text
 
 
 def test_filter_with_zero_matches_shows_header_only() -> None:
@@ -181,4 +234,4 @@ def test_filter_with_zero_matches_shows_header_only() -> None:
         total_unfiltered=10,
     )
     text = build_list_text(data)
-    assert "0/10" in text
+    assert "<b>0/0</b>" in text
