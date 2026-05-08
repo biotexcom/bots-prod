@@ -1,0 +1,132 @@
+from __future__ import annotations
+
+from datetime import date
+
+from libs.i18n import _lang_var
+from potential.features.potential_pipeline.render.track_a_line import build_track_a_lines
+from potential.models.enums import ReasonCode, TrackStateKind
+from potential.models.track_state import PeriodTrackState
+
+TODAY = date(2026, 5, 7)
+
+
+class TestTrackALines:
+    def test_empty_returns_no_lines(self) -> None:
+        state = PeriodTrackState()
+        assert build_track_a_lines(state, TODAY) == []
+
+    def test_waiting_period_future(self) -> None:
+        state = PeriodTrackState(kind=TrackStateKind.WAITING_PERIOD, expected=date(2026, 5, 12))
+        lines = build_track_a_lines(state, TODAY)
+        assert len(lines) == 1
+        assert lines[0].text == "🌙 12 мая через 5 дн."
+        assert lines[0].sort_date == date(2026, 5, 12)
+
+    def test_waiting_period_today(self) -> None:
+        state = PeriodTrackState(kind=TrackStateKind.WAITING_PERIOD, expected=TODAY)
+        lines = build_track_a_lines(state, TODAY)
+        assert lines[0].text == "🌙 сегодня"
+
+    def test_waiting_period_overdue(self) -> None:
+        state = PeriodTrackState(kind=TrackStateKind.WAITING_PERIOD, expected=date(2026, 5, 5))
+        lines = build_track_a_lines(state, TODAY)
+        assert "⚠️" in lines[0].text
+        assert "2 дн. назад" in lines[0].text
+
+    def test_coke_active_two_lines(self) -> None:
+        state = PeriodTrackState(
+            kind=TrackStateKind.COKE_ACTIVE,
+            period_date=date(2026, 4, 12),
+            coke_start=date(2026, 4, 13),
+            coke_day=5,
+        )
+        lines = build_track_a_lines(state, TODAY)
+        assert len(lines) == 2
+        assert lines[0].text == "✅ 🌙 12 апр."
+        assert "💊" in lines[1].text
+        assert "5/21" in lines[1].text
+
+    def test_coke_active_overdue(self) -> None:
+        state = PeriodTrackState(
+            kind=TrackStateKind.COKE_ACTIVE,
+            period_date=date(2026, 4, 12),
+            coke_start=date(2026, 4, 13),
+            coke_day=25,
+        )
+        lines = build_track_a_lines(state, TODAY)
+        assert "21/21" in lines[1].text
+        assert "⚠️" in lines[1].text
+
+    def test_closed_success_two_lines(self) -> None:
+        state = PeriodTrackState(
+            kind=TrackStateKind.CLOSED_SUCCESS,
+            period_date=date(2026, 4, 12),
+            coke_start=date(2026, 4, 13),
+            closed_at=date(2026, 5, 3),
+            closed_reason_code=ReasonCode.COKE_COURSE_FINISHED.value,
+        )
+        lines = build_track_a_lines(state, TODAY)
+        assert len(lines) == 2
+        assert lines[0].text == "✅ 🌙 12 апр."
+        assert "✅ 💊" in lines[1].text
+        assert "21/21" in lines[1].text
+
+    def test_closed_negative_coke_stopped_two_lines(self) -> None:
+        state = PeriodTrackState(
+            kind=TrackStateKind.CLOSED_NEGATIVE,
+            period_date=date(2026, 4, 12),
+            closed_at=date(2026, 4, 25),
+            closed_reason_code=ReasonCode.STOPPED_COKE.value,
+        )
+        lines = build_track_a_lines(state, TODAY)
+        assert len(lines) == 2
+        assert lines[0].text == "✅ 🌙 12 апр."
+        assert "❌ 💊" in lines[1].text
+
+    def test_closed_negative_period_cancelled_one_line(self) -> None:
+        state = PeriodTrackState(
+            kind=TrackStateKind.CLOSED_NEGATIVE,
+            closed_at=date(2026, 4, 12),
+            closed_reason_code=ReasonCode.PERIOD_CANCELLED.value,
+        )
+        lines = build_track_a_lines(state, TODAY)
+        assert len(lines) == 1
+        assert "❌ 🌙" in lines[0].text
+
+    def test_no_text_labels(self) -> None:
+        state = PeriodTrackState(kind=TrackStateKind.WAITING_PERIOD, expected=date(2026, 5, 12))
+        lines = build_track_a_lines(state, TODAY)
+        assert "<b>" not in lines[0].text
+        assert "Месячные" not in lines[0].text
+        assert "Коки" not in lines[0].text
+
+    def test_no_short_text(self) -> None:
+        state = PeriodTrackState(
+            kind=TrackStateKind.CLOSED_NEGATIVE,
+            closed_at=date(2026, 4, 12),
+            closed_reason_code=ReasonCode.PERIOD_CANCELLED.value,
+            closed_reason_ru="Причина",
+        )
+        lines = build_track_a_lines(state, TODAY)
+        assert "«" not in lines[0].text
+
+    def test_uz_locale(self) -> None:
+        _lang_var.set("uz")
+        try:
+            state = PeriodTrackState(kind=TrackStateKind.WAITING_PERIOD, expected=TODAY)
+            lines = build_track_a_lines(state, TODAY)
+            assert "bugun" in lines[0].text
+        finally:
+            _lang_var.set("ru")
+
+    def test_blockquote_data_preserved(self) -> None:
+        state = PeriodTrackState(
+            kind=TrackStateKind.CLOSED_NEGATIVE,
+            closed_at=date(2026, 4, 12),
+            closed_reason_code=ReasonCode.PERIOD_CANCELLED.value,
+            full_ru="Полный текст",
+            full_uz="To'liq matn",
+        )
+        lines = build_track_a_lines(state, TODAY)
+        assert lines[0].full_ru == "Полный текст"
+        assert lines[0].full_uz == "To'liq matn"

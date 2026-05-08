@@ -1,87 +1,98 @@
-"""Phase S14 §7.6 + Rule 1 + Rule 2 — Track A track-line for main card.
-
-Y-format dispatcher:
-
-    EMPTY                              → ""               (rendered nothing)
-    WAITING_PERIOD active or overdue   → 🌙 <b>Месячные</b> {DD месяц}
-    COKE_ACTIVE                        → 💊 <b>Коки</b> {DD месяц}
-    CLOSED_SUCCESS coke (finished)     → ✅ <b>Коки</b> {DD месяц}
-    CLOSED_NEGATIVE coke (stopped)     → ❌ <b>Коки</b> {DD месяц}
-                                          «{short}»
-    CLOSED_NEGATIVE period (cancelled) → ❌ <b>Месячные</b> {DD месяц}
-                                          «{short}»
-
-`{date}` is the bare `DD месяц` form via `format_day_month` (no relative
-phrasing — that's list-view only). The optional `«short»` line carries
-the LLM-emitted `short_*` from the closing event, HTML-escaped here.
-The expandable `<blockquote>{full_*}</blockquote>` is appended by the
-main-card body builder via `format_full_text_block` — NOT this module.
-
-Date for coke active/closed:
-* COKE_ACTIVE  → cycle's calendar end day (start + 20).
-* CLOSED_SUCCESS → `closed_at`.
-* CLOSED_NEGATIVE coke → `closed_at`.
-* WAITING_PERIOD → `expected` (whether or not overdue — same icon).
-* CLOSED_NEGATIVE period → `closed_at`.
-"""
-
 from __future__ import annotations
 
-import html as _html
 from datetime import date, timedelta
 
-from libs.i18n import _lang_var
-from potential.features.potential_pipeline.render.weekday import format_day_month
-from potential.features.potential_pipeline.templates.period_templates import (
-    PeriodMainLineTemplates,
+from libs.common.time import business_today
+from potential.features.potential_pipeline.render.track_line import TrackLine
+from potential.features.potential_pipeline.render.weekday import (
+    format_date_with_relative,
+    format_day_month_short,
+    format_relative_suffix,
 )
 from potential.models.enums import ReasonCode, TrackStateKind
 from potential.models.track_state import PeriodTrackState
 
+_COKE_TOTAL: int = 21
 
-def _short(state: PeriodTrackState) -> str:
-    """Pick localized short and HTML-escape — line builder's responsibility."""
-    raw = (
-        state.closed_reason_uz
-        if _lang_var.get() == "uz"
-        else state.closed_reason_ru
+
+def _period_success_line(period_date: date, today: date) -> TrackLine:
+    return TrackLine(
+        sort_date=period_date,
+        text=f"✅ 🌙 {format_day_month_short(period_date, today=today)}",
     )
-    return _html.escape(raw or "")
 
 
-def build_track_a_line(state: PeriodTrackState) -> str:
-    """Y-format Track A track-line — see module docstring for the catalog."""
+def _coke_line(state: PeriodTrackState, today: date) -> TrackLine | None:
+    if state.coke_start is None:
+        return None
+    end_day = state.coke_start + timedelta(days=20)
+    date_str = format_day_month_short(end_day, today=today)
+    display_day = min(state.coke_day, _COKE_TOTAL)
+    counter = f"{display_day}/{_COKE_TOTAL}"
+    if state.coke_day > _COKE_TOTAL:
+        overdue = state.coke_day - _COKE_TOTAL
+        suffix = format_relative_suffix(-overdue)
+        text = f"💊 {date_str} {counter} {suffix}"
+    else:
+        text = f"💊 {date_str} {counter}"
+    return TrackLine(sort_date=state.coke_start, text=text)
+
+
+def build_track_a_lines(state: PeriodTrackState, today: date | None = None) -> list[TrackLine]:
+    if today is None:
+        today = business_today()
     if state.kind == TrackStateKind.EMPTY:
-        return ""
+        return []
 
     if state.kind == TrackStateKind.WAITING_PERIOD and state.expected is not None:
-        return PeriodMainLineTemplates.waiting_active(
-            day_month=format_day_month(state.expected),
-        )
+        return [TrackLine(
+            sort_date=state.expected,
+            text=format_date_with_relative("🌙", state.expected, today),
+        )]
 
-    if state.kind == TrackStateKind.COKE_ACTIVE and state.coke_start is not None:
-        end_day: date = state.coke_start + timedelta(days=20)
-        return PeriodMainLineTemplates.coke_active(day_month=format_day_month(end_day))
+    if state.kind == TrackStateKind.COKE_ACTIVE:
+        lines: list[TrackLine] = []
+        if state.period_date is not None:
+            lines.append(_period_success_line(state.period_date, today))
+        coke = _coke_line(state, today)
+        if coke:
+            lines.append(coke)
+        return lines
 
-    if (
-        state.kind == TrackStateKind.CLOSED_SUCCESS
-        and state.closed_at is not None
-    ):
-        return PeriodMainLineTemplates.coke_closed_success(
-            day_month=format_day_month(state.closed_at),
-        )
+    if state.kind == TrackStateKind.CLOSED_SUCCESS and state.closed_at is not None:
+        lines = []
+        if state.period_date is not None:
+            lines.append(_period_success_line(state.period_date, today))
+        date_str = format_day_month_short(state.closed_at, today=today)
+        lines.append(TrackLine(
+            sort_date=state.closed_at,
+            text=f"✅ 💊 {date_str} {_COKE_TOTAL}/{_COKE_TOTAL}",
+        ))
+        return lines
 
     if state.kind == TrackStateKind.CLOSED_NEGATIVE and state.closed_at is not None:
         if state.closed_reason_code == ReasonCode.STOPPED_COKE.value:
-            return PeriodMainLineTemplates.coke_closed_negative(
-                day_month=format_day_month(state.closed_at),
-                short=_short(state),
-            )
+            lines = []
+            if state.period_date is not None:
+                lines.append(_period_success_line(state.period_date, today))
+            lines.append(TrackLine(
+                sort_date=state.closed_at,
+                text=f"❌ 💊 {format_day_month_short(state.closed_at, today=today)}",
+                full_ru=state.full_ru,
+                full_uz=state.full_uz,
+            ))
+            return lines
         if state.closed_reason_code == ReasonCode.PERIOD_CANCELLED.value:
-            return PeriodMainLineTemplates.period_closed_negative(
-                day_month=format_day_month(state.closed_at),
-                short=_short(state),
-            )
+            return [TrackLine(
+                sort_date=state.closed_at,
+                text=f"❌ 🌙 {format_day_month_short(state.closed_at, today=today)}",
+                full_ru=state.full_ru,
+                full_uz=state.full_uz,
+            )]
 
-    # Defensive default: render nothing instead of crashing.
-    return ""
+    return []
+
+
+def build_track_a_line(state: PeriodTrackState) -> str:
+    lines = build_track_a_lines(state)
+    return "\n".join(tl.text for tl in lines)
