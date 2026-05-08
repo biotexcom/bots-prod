@@ -537,3 +537,134 @@ def test_coke_extended_after_finished_coke() -> None:
     assert state.coke_start == date(2026, 5, 12)
     assert state.coke_day == 1
     assert state.coke_event_id == 20
+
+
+# ===== Phase S20a: period_date preservation =====
+
+
+def test_coke_active_carries_period_date() -> None:
+    events = [
+        _ev(
+            7,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "period_waiting", "expected_date": "2026-04-12"},
+            datetime(2026, 4, 5, 10, tzinfo=UTC),
+        ),
+        _ev(
+            8,
+            EventType.ACTION_COMPLETED,
+            {"previous_event_id": 7, "reason_code": "period_started"},
+            datetime(2026, 4, 12, 9, tzinfo=UTC),
+        ),
+        _ev(
+            9,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "coke_course", "start_date": "2026-04-13"},
+            datetime(2026, 4, 13, 9, tzinfo=UTC),
+        ),
+    ]
+    state = compute_track_a(events, now=date(2026, 4, 15))
+    assert state.kind == TrackStateKind.COKE_ACTIVE
+    assert state.period_date == date(2026, 4, 12)
+
+
+def test_closed_success_carries_period_date() -> None:
+    events = [
+        _ev(
+            7,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "period_waiting", "expected_date": "2026-04-12"},
+            datetime(2026, 4, 5, 10, tzinfo=UTC),
+        ),
+        _ev(
+            8,
+            EventType.ACTION_COMPLETED,
+            {"previous_event_id": 7, "reason_code": "period_started"},
+            datetime(2026, 4, 12, 9, tzinfo=UTC),
+        ),
+        _ev(
+            9,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "coke_course", "start_date": "2026-04-13"},
+            datetime(2026, 4, 13, 9, tzinfo=UTC),
+        ),
+        _ev(
+            30,
+            EventType.ACTION_COMPLETED,
+            {"previous_event_id": 9, "reason_code": "coke_course_finished"},
+            datetime(2026, 5, 3, 11, tzinfo=UTC),
+        ),
+    ]
+    state = compute_track_a(events, now=date(2026, 5, 5))
+    assert state.kind == TrackStateKind.CLOSED_SUCCESS
+    assert state.period_date == date(2026, 4, 12)
+
+
+def test_closed_negative_stopped_coke_carries_period_date() -> None:
+    events = [
+        _ev(
+            7,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "period_waiting", "expected_date": "2026-04-12"},
+            datetime(2026, 4, 5, 10, tzinfo=UTC),
+        ),
+        _ev(
+            8,
+            EventType.ACTION_COMPLETED,
+            {"previous_event_id": 7, "reason_code": "period_started"},
+            datetime(2026, 4, 12, 9, tzinfo=UTC),
+        ),
+        _ev(
+            9,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "coke_course", "start_date": "2026-04-13"},
+            datetime(2026, 4, 13, 9, tzinfo=UTC),
+        ),
+        _ev(
+            14,
+            EventType.ACTION_CANCELLED,
+            {"previous_event_id": 9, "reason_code": "stopped_coke", "short_ru": "побочки", "short_uz": "yon"},
+            datetime(2026, 4, 25, 14, tzinfo=UTC),
+        ),
+    ]
+    state = compute_track_a(events, now=date(2026, 4, 26))
+    assert state.kind == TrackStateKind.CLOSED_NEGATIVE
+    assert state.period_date == date(2026, 4, 12)
+
+
+def test_period_date_reset_on_new_cycle() -> None:
+    events = [
+        _ev(
+            7,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "period_waiting", "expected_date": "2026-04-12"},
+            datetime(2026, 4, 5, 10, tzinfo=UTC),
+        ),
+        _ev(
+            8,
+            EventType.ACTION_COMPLETED,
+            {"previous_event_id": 7, "reason_code": "period_started"},
+            datetime(2026, 4, 12, 9, tzinfo=UTC),
+        ),
+        _ev(
+            9,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "coke_course", "start_date": "2026-04-13"},
+            datetime(2026, 4, 13, 9, tzinfo=UTC),
+        ),
+        _ev(
+            30,
+            EventType.ACTION_COMPLETED,
+            {"previous_event_id": 9, "reason_code": "coke_course_finished"},
+            datetime(2026, 5, 3, 11, tzinfo=UTC),
+        ),
+        _ev(
+            55,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "period_waiting", "expected_date": "2026-06-15"},
+            datetime(2026, 6, 1, 14, tzinfo=UTC),
+        ),
+    ]
+    state = compute_track_a(events, now=date(2026, 6, 5))
+    assert state.kind == TrackStateKind.WAITING_PERIOD
+    assert state.period_date is None

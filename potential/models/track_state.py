@@ -40,6 +40,9 @@ class PeriodTrackState:
     extension_count: int = 0
     waiting_event_id: int | None = None
 
+    # S20a: period date preserved for multi-line card rendering.
+    period_date: date | None = None
+
     # COKE_ACTIVE-only fields:
     coke_start: date | None = None
     coke_day: int = 0  # 1..21+ where 22+ means overdue / unconfirmed

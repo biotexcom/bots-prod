@@ -90,6 +90,7 @@ def compute_track_a(
     extension_count = 0
     expected: date | None = None
     coke_start: date | None = None
+    period_date: date | None = None
 
     for ev in track_events:
         et = ev.event_type
@@ -104,6 +105,7 @@ def compute_track_a(
                 extension_count = 0
                 expected = date.fromisoformat(str(p["expected_date"]))
                 coke_start = None
+                period_date = None
                 state = PeriodTrackState(
                     kind=TrackStateKind.WAITING_PERIOD,
                     expected=expected,
@@ -116,6 +118,7 @@ def compute_track_a(
                 coke_start = date.fromisoformat(str(p["start_date"]))
                 state = PeriodTrackState(
                     kind=TrackStateKind.COKE_ACTIVE,
+                    period_date=period_date,
                     coke_start=coke_start,
                     coke_day=0,  # filled at end of fold
                     coke_event_id=coke_event_id,
@@ -126,6 +129,7 @@ def compute_track_a(
             coke_start = date.fromisoformat(str(p["start_date"]))
             state = PeriodTrackState(
                 kind=TrackStateKind.COKE_ACTIVE,
+                period_date=period_date,
                 coke_start=coke_start,
                 coke_day=0,
                 coke_event_id=coke_event_id,
@@ -152,6 +156,7 @@ def compute_track_a(
                 # period_started closes waiting; the coke_course event will follow
                 # in the same transaction (complete_and_schedule) and install
                 # COKE_ACTIVE. Clear waiting tracking here.
+                period_date = expected
                 waiting_event_id = None
                 waiting_chain_ids = set()
                 expected = None
@@ -170,6 +175,7 @@ def compute_track_a(
                 total_days = (closed_at - coke_start).days + 1
                 state = PeriodTrackState(
                     kind=TrackStateKind.CLOSED_SUCCESS,
+                    period_date=period_date,
                     coke_start=coke_start,
                     closed_at=closed_at,
                     coke_total_days=total_days,
@@ -199,6 +205,7 @@ def compute_track_a(
                 total_days = (closed_at - coke_start).days + 1
                 state = PeriodTrackState(
                     kind=TrackStateKind.CLOSED_NEGATIVE,
+                    period_date=period_date,
                     coke_start=coke_start,
                     closed_at=closed_at,
                     coke_total_days=total_days,
