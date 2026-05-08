@@ -21,11 +21,10 @@ from potential.features.potential_pipeline.callbacks import (
 )
 from potential.features.potential_pipeline.render.filter_view import (
     fire_and_forget_filter_keyboard,
-    fire_and_forget_filter_with_list,
 )
 from potential.features.potential_pipeline.render.list_view import (
     build_list_keyboard,
-    build_list_text,
+    fire_and_forget_list_render,
 )
 from potential.features.potential_pipeline.templates.filter_menu import (
     FilterMenuTemplates,
@@ -108,14 +107,11 @@ async def handle_pot_filter_pick(
     if msg_id is None:
         return
     page_data = await list_fetcher.fetch_page(tid, filter_=chosen, page=1)
-    list_text = build_list_text(page_data)
-    fire_and_forget_filter_with_list(
-        bot=callback.bot,
-        chat_id=tid,
-        message_id=msg_id,
-        list_text=list_text,
-        active=chosen,
-        counts=counts,
+    fire_and_forget_list_render(
+        callback.bot,
+        tid,
+        page_data,
+        msg_id=msg_id,
     )
     logger.info("pot_filter_picked", telegram_id=tid, filter=chosen.value)
 
@@ -126,7 +122,6 @@ async def handle_pot_filter_reset(
     *,
     session: RedisPotentialSession,
     trainee_session: RedisTraineeSession,
-    counts_reader: FilterCountsReader,
     list_fetcher: ListPageFetcher,
 ) -> None:
     assert callback.from_user is not None
@@ -147,16 +142,12 @@ async def handle_pot_filter_reset(
     msg_id = await trainee_session.get_main_msg_id(tid)
     if msg_id is None:
         return
-    counts = await counts_reader.compute_counts(tid)
     page_data = await list_fetcher.fetch_page(tid, filter_=None, page=1)
-    list_text = build_list_text(page_data)
-    fire_and_forget_filter_with_list(
-        bot=callback.bot,
-        chat_id=tid,
-        message_id=msg_id,
-        list_text=list_text,
-        active=None,
-        counts=counts,
+    fire_and_forget_list_render(
+        callback.bot,
+        tid,
+        page_data,
+        msg_id=msg_id,
     )
 
 
@@ -242,7 +233,6 @@ def create_filter_menu_router() -> Router:
         callback_answer: CallbackAnswer,
         session: FromDishka[RedisPotentialSession],
         trainee_session: FromDishka[RedisTraineeSession],
-        counts_reader: FromDishka[FilterCountsReader],
         list_fetcher: FromDishka[ListPageFetcher],
     ) -> None:
         await handle_pot_filter_reset(
@@ -250,7 +240,6 @@ def create_filter_menu_router() -> Router:
             callback_answer,
             session=session,
             trainee_session=trainee_session,
-            counts_reader=counts_reader,
             list_fetcher=list_fetcher,
         )
 
