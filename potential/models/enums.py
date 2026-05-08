@@ -132,16 +132,16 @@ class ReasonCode(StrEnum):
 
 @unique
 class PriorityGroup(IntEnum):
-    """Phase S18a — list grouping order (design §3.5).
+    """List grouping order (NEW first, IDLE last).
 
-    IntEnum ordering = position in the rendered list (FINAL first, IDLE last).
+    IntEnum ordering = position in the rendered list.
     Stored on `CandidateRow.priority_group`. Compute logic lives in
     `potential.services.track_state.priority::compute_priority_group`.
     """
 
-    FINAL = 0
-    DIF = 1
-    NEW = 2
+    NEW = 0
+    FINAL = 1
+    DIF = 2
     WAITING_DONOR_VERDICT = 3
     ANALYSES = 4
     TREATMENT = 5

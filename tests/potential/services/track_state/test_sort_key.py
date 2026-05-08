@@ -51,7 +51,7 @@ def _row(
     return copy.replace(with_group, sort_key=sk)
 
 
-def test_hierarchy_order_final_before_dif_before_new() -> None:
+def test_hierarchy_order_new_before_final_before_dif() -> None:
     final = _row(
         1,
         track_d=DifTrackState(
@@ -69,7 +69,7 @@ def test_hierarchy_order_final_before_dif_before_new() -> None:
     )
     new = _row(3)
     keys = sorted([new, dif, final], key=lambda r: r.sort_key)
-    assert [r.id for r in keys] == [1, 2, 3]
+    assert [r.id for r in keys] == [3, 1, 2]
 
 
 def test_within_group_overdue_before_future() -> None:
@@ -147,3 +147,24 @@ def test_sort_key_stable(rids: list[int]) -> None:
     keys_first = [r.sort_key for r in rows]
     keys_second = [compute_sort_key(r, TODAY) for r in rows]
     assert keys_first == keys_second
+
+
+def test_new_group_sorts_before_final() -> None:
+    assert int(PriorityGroup.NEW) < int(PriorityGroup.FINAL)
+
+
+def test_priority_group_order_s19() -> None:
+    expected_order = [
+        PriorityGroup.NEW,
+        PriorityGroup.FINAL,
+        PriorityGroup.DIF,
+        PriorityGroup.WAITING_DONOR_VERDICT,
+        PriorityGroup.ANALYSES,
+        PriorityGroup.TREATMENT,
+        PriorityGroup.WAITING_PERIOD,
+        PriorityGroup.COKE,
+        PriorityGroup.OTHER,
+        PriorityGroup.IDLE,
+    ]
+    actual_order = sorted(PriorityGroup, key=lambda g: int(g))
+    assert actual_order == expected_order
