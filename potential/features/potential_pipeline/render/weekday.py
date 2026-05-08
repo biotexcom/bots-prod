@@ -11,8 +11,8 @@ from typing import Final
 from libs.common.time import business_today
 from libs.i18n import _lang_var, _t
 
-_DOW_RU: Final[tuple[str, ...]] = ("пн", "вт", "ср", "чт", "пт", "сб", "вс")
-_DOW_UZ: Final[tuple[str, ...]] = ("dush", "sesh", "chor", "pay", "juma", "shan", "yak")
+_DOW_RU: Final[tuple[str, ...]] = ("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
+_DOW_UZ: Final[tuple[str, ...]] = ("Dush", "Sesh", "Chor", "Pay", "Juma", "Shan", "Yak")
 _MONTH_RU: Final[tuple[str, ...]] = (
     "",
     "января",
@@ -98,13 +98,15 @@ def format_day_month(d: date, *, today: date | None = None) -> str:
     return f"{base} {d.year}" if d.year != today.year else base
 
 
-def format_relative_suffix(days_delta: int) -> str:
+def format_relative_suffix(days_delta: int, *, warn: bool = True) -> str:
     if days_delta == 0:
         return ""
     if days_delta > 0:
         return _t(ru=f"через {days_delta} дн.", uz=f"{days_delta} k. keyin")
     n = -days_delta
-    return _t(ru=f"⚠️ {n} дн. назад", uz=f"⚠️ {n} k. oldin")
+    if warn:
+        return _t(ru=f"⚠️ {n} дн. назад", uz=f"⚠️ {n} k. oldin")
+    return _t(ru=f"{n} дн. назад", uz=f"{n} k. oldin")
 
 
 def format_day_month_short(d: date, *, today: date | None = None) -> str:
@@ -117,10 +119,12 @@ def format_day_month_short(d: date, *, today: date | None = None) -> str:
     return f"{base} {d.year}" if d.year != today.year else base
 
 
-def format_date_with_relative(emoji: str, target: date, today: date) -> str:
+def format_date_with_relative(
+    emoji: str, target: date, today: date, *, warn: bool = True,
+) -> str:
     delta = (target - today).days
     if delta == 0:
         return _t(ru=f"{emoji} сегодня", uz=f"{emoji} bugun")
     date_str = format_day_month_short(target, today=today)
-    suffix = format_relative_suffix(delta)
+    suffix = format_relative_suffix(delta, warn=warn)
     return f"{emoji} {date_str} {suffix}"

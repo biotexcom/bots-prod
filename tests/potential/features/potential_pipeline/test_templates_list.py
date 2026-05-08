@@ -184,25 +184,25 @@ _SEPARATOR = "┈" * 20
 
 def test_header_today_bold_with_counter_ru() -> None:
     _lang_var.set("ru")
-    text = ListTemplates.header_today(header_date="🗓 чт, 7 мая", shown=5, total=39)
-    assert text == f"<b>🗓 чт, 7 мая</b>  <b>5/39</b>\n{_SEPARATOR}"
+    text = ListTemplates.header_today(header_date="🗓 Чт, 7 мая", shown=5, total=39)
+    assert text == f"<b>🗓 Чт, 7 мая</b>  <b>5/39</b>\n{_SEPARATOR}"
 
 
 def test_header_today_bold_with_counter_uz() -> None:
     _lang_var.set("uz")
-    text = ListTemplates.header_today(header_date="🗓 pay, 7 may", shown=5, total=39)
-    assert text == f"<b>🗓 pay, 7 may</b>  <b>5/39</b>\n{_SEPARATOR}"
+    text = ListTemplates.header_today(header_date="🗓 Pay, 7 may", shown=5, total=39)
+    assert text == f"<b>🗓 Pay, 7 may</b>  <b>5/39</b>\n{_SEPARATOR}"
 
 
 def test_header_today_last_page_partial() -> None:
     _lang_var.set("ru")
-    text = ListTemplates.header_today(header_date="🗓 чт, 7 мая", shown=39, total=39)
+    text = ListTemplates.header_today(header_date="🗓 Чт, 7 мая", shown=39, total=39)
     assert "<b>39/39</b>" in text
 
 
 def test_header_today_no_old_format() -> None:
     _lang_var.set("ru")
-    text = ListTemplates.header_today(header_date="🗓 чт, 7 мая", shown=5, total=39)
+    text = ListTemplates.header_today(header_date="🗓 Чт, 7 мая", shown=5, total=39)
     assert "в работе" not in text
     assert "·" not in text.split("\n")[0]
 
@@ -210,9 +210,9 @@ def test_header_today_no_old_format() -> None:
 def test_header_with_filter_same_format() -> None:
     _lang_var.set("ru")
     text = ListTemplates.header_with_filter(
-        header_date="🗓 чт, 7 мая",
+        header_date="🗓 Чт, 7 мая",
         shown=5,
         total=12,
     )
-    assert text == f"<b>🗓 чт, 7 мая</b>  <b>5/12</b>\n{_SEPARATOR}"
+    assert text == f"<b>🗓 Чт, 7 мая</b>  <b>5/12</b>\n{_SEPARATOR}"
     assert "фильтр" not in text.lower()
