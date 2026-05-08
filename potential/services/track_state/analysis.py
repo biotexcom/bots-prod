@@ -123,6 +123,7 @@ def compute_track_b(
     analysis_result_ok_event_id: int | None = None
     analysis_result_ok_date: date | None = None
     analysis_submitted_at: date | None = None
+    analysis_appointment_date: date | None = None
 
     for ev in track_events:
         et = ev.event_type
@@ -170,6 +171,7 @@ def compute_track_b(
                 treatment_extension_count = 0
                 state = AnalysisTrackState(
                     kind=TrackStateKind.TREATMENT_ACTIVE,
+                    appointment_date=appointment_date,
                     treatment_end_date=treatment_end_date,
                     treatment_event_id=treatment_event_id,
                     treatment_description_ru=treatment_description_ru,
@@ -179,8 +181,6 @@ def compute_track_b(
                     full_uz=treatment_full_uz,
                     short_ru=treatment_short_ru,
                     short_uz=treatment_short_uz,
-                    # TREATMENT_ACTIVE has no substage label (Rule 10): icon is
-                    # 🤒 / Лечение regardless of upstream stage.
                     substage=None,
                 )
 
@@ -243,6 +243,7 @@ def compute_track_b(
                 state = AnalysisTrackState(
                     kind=TrackStateKind.TREATMENT_ACTIVE,
                     substage=None,
+                    appointment_date=appointment_date,
                     treatment_end_date=treatment_end_date,
                     treatment_event_id=treatment_event_id,
                     treatment_description_ru=treatment_description_ru,
@@ -293,9 +294,11 @@ def compute_track_b(
                     analysis_result_ok_event_id = ev.id
                     analysis_result_ok_date = closed_at
                     analysis_submitted_at = state.submitted_at
+                    analysis_appointment_date = appointment_date
                     state = AnalysisTrackState(
                         kind=TrackStateKind.WAITING_DONOR_VERDICT,
                         substage="donor_2nd_waiting",
+                        appointment_date=appointment_date,
                         donor_verdict_at=closed_at,
                         verdict="ok",
                         submitted_at=state.submitted_at,
@@ -305,6 +308,7 @@ def compute_track_b(
                     state = AnalysisTrackState(
                         kind=TrackStateKind.CLOSED_SUCCESS,
                         substage="doctor_1st",
+                        appointment_date=appointment_date,
                         closed_at=closed_at,
                         verdict="ok",
                         submitted_at=state.submitted_at,
@@ -318,6 +322,7 @@ def compute_track_b(
                 state = AnalysisTrackState(
                     kind=TrackStateKind.CLOSED_NEGATIVE,
                     substage="doctor_1st",
+                    appointment_date=appointment_date,
                     closed_at=closed_at,
                     verdict="rejected",
                     closed_reason_code=ReasonCode.DOCTOR_REJECT.value,
@@ -364,6 +369,7 @@ def compute_track_b(
                 state = AnalysisTrackState(
                     kind=TrackStateKind.CLOSED_NEGATIVE,
                     substage="treatment",
+                    appointment_date=appointment_date,
                     closed_at=ev.created_at.date(),
                     closed_reason_code=rc,
                     closed_reason_ru=reason_ru,
@@ -387,6 +393,7 @@ def compute_track_b(
                 state = AnalysisTrackState(
                     kind=TrackStateKind.CLOSED_SUCCESS,
                     substage="doctor_2nd",
+                    appointment_date=analysis_appointment_date,
                     closed_at=donor_closed_at,
                     verdict="ok",
                     submitted_at=analysis_submitted_at,
@@ -396,6 +403,7 @@ def compute_track_b(
                 state = AnalysisTrackState(
                     kind=TrackStateKind.CLOSED_SUCCESS,
                     substage="doctor_2nd",
+                    appointment_date=analysis_appointment_date,
                     closed_at=donor_closed_at,
                     verdict="rejected",
                     submitted_at=analysis_submitted_at,
