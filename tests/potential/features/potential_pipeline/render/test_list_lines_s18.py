@@ -155,7 +155,7 @@ def test_track_b_analysis_active_appointment() -> None:
         kind=TrackStateKind.ANALYSIS_ACTIVE,
         appointment_date=date(2026, 5, 14),
     )
-    assert build_track_b_list_line(state, TODAY) == "🧪 14 мая"
+    assert build_track_b_list_line(state, TODAY) == "🧪 14 мая через 8 дн."
 
 
 def test_track_b_analysis_active_doctor_1st_waiting() -> None:
@@ -166,7 +166,7 @@ def test_track_b_analysis_active_doctor_1st_waiting() -> None:
         result_date=date(2026, 5, 18),
         days_since_submit=5,
     )
-    assert build_track_b_list_line(state, TODAY) == "🥼 18 мая"
+    assert build_track_b_list_line(state, TODAY) == "🥼 18 мая через 12 дн."
 
 
 def test_track_b_treatment_active() -> None:
@@ -174,7 +174,7 @@ def test_track_b_treatment_active() -> None:
         kind=TrackStateKind.TREATMENT_ACTIVE,
         treatment_end_date=date(2026, 5, 30),
     )
-    assert build_track_b_list_line(state, TODAY) == "🤒 30 мая"
+    assert build_track_b_list_line(state, TODAY) == "🤒 30 мая через 24 дн."
 
 
 def test_track_b_waiting_donor_verdict() -> None:
@@ -183,7 +183,23 @@ def test_track_b_waiting_donor_verdict() -> None:
         substage="donor_2nd_waiting",
         donor_verdict_at=date(2026, 5, 22),
     )
-    assert build_track_b_list_line(state, TODAY) == "🥼🥼 22 мая"
+    assert build_track_b_list_line(state, TODAY) == "🥼🥼 22 мая через 16 дн."
+
+
+def test_track_b_analysis_today() -> None:
+    state = AnalysisTrackState(
+        kind=TrackStateKind.ANALYSIS_ACTIVE,
+        appointment_date=TODAY,
+    )
+    assert build_track_b_list_line(state, TODAY) == "🧪 сегодня"
+
+
+def test_track_b_treatment_overdue() -> None:
+    state = AnalysisTrackState(
+        kind=TrackStateKind.TREATMENT_ACTIVE,
+        treatment_end_date=date(2026, 5, 3),
+    )
+    assert build_track_b_list_line(state, TODAY) == "🤒 3 мая ⚠️ 3 дн. назад"
 
 
 def test_track_b_empty_returns_empty() -> None:
@@ -199,7 +215,23 @@ def test_track_c_other_active_with_date() -> None:
         kind=TrackStateKind.OTHER_ACTIVE,
         end_date=date(2026, 5, 15),
     )
-    assert build_track_c_list_line(state, TODAY) == "🔖 15 мая"
+    assert build_track_c_list_line(state, TODAY) == "🔖 15 мая через 9 дн."
+
+
+def test_track_c_other_active_today() -> None:
+    state = OtherTrackState(
+        kind=TrackStateKind.OTHER_ACTIVE,
+        end_date=TODAY,
+    )
+    assert build_track_c_list_line(state, TODAY) == "🔖 сегодня"
+
+
+def test_track_c_other_active_overdue() -> None:
+    state = OtherTrackState(
+        kind=TrackStateKind.OTHER_ACTIVE,
+        end_date=date(2026, 5, 1),
+    )
+    assert build_track_c_list_line(state, TODAY) == "🔖 1 мая ⚠️ 5 дн. назад"
 
 
 def test_track_c_other_active_no_date() -> None:
@@ -225,7 +257,7 @@ def test_track_c_no_short_text_in_line() -> None:
     )
     line = build_track_c_list_line(state, TODAY)
     assert "ГВ" not in line
-    assert line == "🔖 15 мая"
+    assert line == "🔖 15 мая через 9 дн."
 
 
 # --- Track D ---
@@ -233,7 +265,7 @@ def test_track_c_no_short_text_in_line() -> None:
 
 def test_track_d_dif_rescheduled() -> None:
     state = DifTrackState(dif_phase="rescheduled", dif_date=date(2026, 5, 28))
-    assert build_track_d_list_line(state, TODAY) == "💉 28 мая"
+    assert build_track_d_list_line(state, TODAY) == "💉 28 мая через 22 дн."
 
 
 def test_track_d_flight_rescheduled() -> None:
@@ -243,7 +275,17 @@ def test_track_d_flight_rescheduled() -> None:
         flight_phase="rescheduled",
         flight_date=date(2026, 6, 5),
     )
-    assert build_track_d_list_line(state, TODAY) == "🎉 5 июн."
+    assert build_track_d_list_line(state, TODAY) == "🎉 5 июн. через 30 дн."
+
+
+def test_track_d_dif_rescheduled_overdue() -> None:
+    state = DifTrackState(dif_phase="rescheduled", dif_date=date(2026, 5, 3))
+    assert build_track_d_list_line(state, TODAY) == "💉 3 мая ⚠️ 3 дн. назад"
+
+
+def test_track_d_dif_rescheduled_today() -> None:
+    state = DifTrackState(dif_phase="rescheduled", dif_date=TODAY)
+    assert build_track_d_list_line(state, TODAY) == "💉 сегодня"
 
 
 def test_track_d_dif_injected_returns_empty() -> None:
@@ -282,6 +324,6 @@ def test_track_b_uz_absolute_date() -> None:
             kind=TrackStateKind.ANALYSIS_ACTIVE,
             appointment_date=date(2026, 5, 14),
         )
-        assert build_track_b_list_line(state, TODAY) == "🧪 14 may"
+        assert build_track_b_list_line(state, TODAY) == "🧪 14 may 8 k. keyin"
     finally:
         _lang_var.reset(token)
