@@ -28,9 +28,7 @@ from potential.services.protocols import CardFetcher
 logger = structlog.get_logger(__name__)
 
 
-# Function type for the picker entry -- imported lazily from
-# period_waiting_picker to avoid a circular import.
-EnterPeriodPicker = Callable[[CallbackQuery, FSMContext, int], Awaitable[None]]
+EnterPeriodPicker = Callable[..., Awaitable[None]]
 
 
 async def handle_period_entry(
@@ -82,7 +80,12 @@ async def handle_period_entry(
             contact_id=contact_id,
             from_kind=track_a.kind.value,
         )
-        await enter_period_picker(callback, state, contact_id)
+        await enter_period_picker(
+            callback,
+            state,
+            contact_id,
+            card_fetcher=card_fetcher,
+        )
         return
 
     if track_a.kind == TrackStateKind.WAITING_PERIOD:

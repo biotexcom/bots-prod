@@ -26,6 +26,9 @@ from potential.features.potential_pipeline.callbacks import (
 from potential.features.potential_pipeline.handlers.track_c.states import (
     OtherCancelSG,
 )
+from potential.features.potential_pipeline.render.flow_screen import (
+    make_flow_screen_builder,
+)
 from potential.features.potential_pipeline.render.llm_error_banner import (
     format_llm_error_banner,
 )
@@ -49,6 +52,10 @@ def create_other_cancel_flow_router() -> Router:
         entry_filter=TrackCSub.filter(F.action == TrackCSubAction.OTHER_CANCEL),
         prompt_text=flow_prompt_text_input,
         btn_cancel_label=OtherCancelTemplates.btn_cancel(),
+        screen_builder=make_flow_screen_builder(
+            context_ru="Отменить",
+            context_uz="Bekor qilish",
+        ),
     )
     parent = Router(name="other_cancel_flow")
     parent.include_router(create_text_input_llm_router(config))

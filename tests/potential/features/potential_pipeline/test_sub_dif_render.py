@@ -1,8 +1,9 @@
-"""Phase S16b — sub_dif sub-card text + keyboard tests."""
+"""Phase S16b / S21a — sub_dif sub-card text + keyboard tests."""
 
 from __future__ import annotations
 
 from collections.abc import Iterator
+from datetime import date
 from unittest.mock import MagicMock
 
 import pytest
@@ -34,8 +35,7 @@ def ru_lang() -> Iterator[None]:
         _lang_var.reset(token)
 
 
-@pytest.fixture
-def mock_card() -> PotentialCardData:
+def _card(*, dif_date: date | None = None) -> PotentialCardData:
     contact = MagicMock()
     contact.id = 42
     contact.name = "Маша Иванова"
@@ -54,34 +54,49 @@ def mock_card() -> PotentialCardData:
         track_a=PeriodTrackState(),
         track_b=AnalysisTrackState(),
         track_c=OtherTrackState(),
-        track_d=DifTrackState(),
+        track_d=DifTrackState(dif_date=dif_date),
     )
 
 
-def test_sub_dif_text_contains_header_and_body(
-    ru_lang: None,
-    mock_card: PotentialCardData,
-) -> None:
+def test_body_uses_s20_format_with_dif_date(ru_lang: None) -> None:
     _ = ru_lang
-    text = build_sub_dif_text(card=mock_card)
-    assert "Маша Иванова" in text
+    card = _card(dif_date=date(2026, 5, 25))
+    text = build_sub_dif_text(card=card, now=date(2026, 5, 15))
+    assert "💉" in text
+    assert "25 мая" in text
+    assert "через 10 дн." in text
+    assert "ДИФ" not in text
+
+
+def test_body_fallback_when_no_dif_date(ru_lang: None) -> None:
+    _ = ru_lang
+    card = _card(dif_date=None)
+    text = build_sub_dif_text(card=card, now=date(2026, 5, 15))
     assert "💉 ДИФ" in text
 
 
-def test_sub_dif_text_with_error_banner(
-    ru_lang: None,
-    mock_card: PotentialCardData,
-) -> None:
+def test_sub_dif_text_with_error_banner(ru_lang: None) -> None:
     _ = ru_lang
-    text = build_sub_dif_text(card=mock_card, error_banner="\n\n🔴 Error")
+    card = _card()
+    text = build_sub_dif_text(card=card, error_banner="\n\n🔴 Error")
     assert "🔴 Error" in text
 
 
-def test_sub_dif_keyboard_has_4_buttons(ru_lang: None) -> None:
+def test_keyboard_2x2_layout(ru_lang: None) -> None:
     _ = ru_lang
     kb = build_sub_dif_keyboard(contact_id=42)
-    all_buttons = [btn for row in kb.inline_keyboard for btn in row]
-    assert len(all_buttons) == 4
+    rows = kb.inline_keyboard
+    assert len(rows) == 2
+    assert [b.text for b in rows[0]] == ["✅ Уколола", "📅 Перенести"]
+    assert [b.text for b in rows[1]] == ["◀ Назад", "❌ Отменить"]
+
+
+def test_all_buttons_blue(ru_lang: None) -> None:
+    _ = ru_lang
+    kb = build_sub_dif_keyboard(contact_id=42)
+    for row in kb.inline_keyboard:
+        for btn in row:
+            assert btn.style == "primary"
 
 
 def test_sub_dif_keyboard_actions(ru_lang: None) -> None:

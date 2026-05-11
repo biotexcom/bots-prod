@@ -26,6 +26,9 @@ from potential.features.potential_pipeline.callbacks import (
     TrackDSubAction,
 )
 from potential.features.potential_pipeline.handlers.track_d.states import NotFlownSG
+from potential.features.potential_pipeline.render.flow_screen import (
+    make_flow_screen_builder,
+)
 from potential.features.potential_pipeline.render.llm_error_banner import (
     format_llm_error_banner,
 )
@@ -47,6 +50,10 @@ def create_not_flown_router() -> Router:
         entry_filter=TrackDSub.filter(F.action == TrackDSubAction.FLY_SKIP),
         prompt_text=flow_prompt_text_input,
         btn_cancel_label=SubFinalNewTemplates.btn_back(),
+        screen_builder=make_flow_screen_builder(
+            context_ru="Не улетела",
+            context_uz="Uchmadi",
+        ),
     )
     parent = Router(name="not_flown_flow")
     parent.include_router(create_text_input_llm_router(config))

@@ -44,7 +44,7 @@ def test_create_period_waiting_router_registers_day_select_and_cancel() -> None:
     """S4b: parent router owns day-select + CANCEL via @inject.
 
     Expected callback handlers on the parent router:
-      - on_calendar_step (SimpleCalendarCallback.filter + StateFilter)
+      - on_calendar_step (CalendarCallback.filter + StateFilter)
       - on_cancel (FlowStepCb.filter(CANCEL) + StateFilter)
     The inner date_picker router adds the entry handler (never-entry filter).
     """

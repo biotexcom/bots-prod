@@ -103,19 +103,15 @@ class CokeActiveTemplates:
 
     @staticmethod
     def btn_finish() -> str:
-        return _t(ru="✅ Закончила курс", uz="✅ Kursni tugatdi")
+        return _t(ru="✅ Готово", uz="✅ Tayyor")
 
     @staticmethod
     def btn_stop() -> str:
-        return _t(ru="❌ Перестала пить", uz="❌ Ichishni to'xtatdi")
+        return _t(ru="❌ Перестала", uz="❌ To'xtatdi")
 
     @staticmethod
     def btn_reschedule() -> str:
         return _t(ru="📅 Перенести", uz="📅 Ko'chirish")
-
-    @staticmethod
-    def btn_extend() -> str:
-        return _t(ru="📅 Продлить", uz="📅 Uzaytirish")
 
     @staticmethod
     def btn_cancel_step() -> str:

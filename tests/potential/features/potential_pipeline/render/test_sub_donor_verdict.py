@@ -80,22 +80,42 @@ def _card(state: AnalysisTrackState) -> PotentialCardData:
 # -- text --------------------------------------------------------------
 
 
-def test_text_emits_slim_header_plus_body_ru(ru_lang: None) -> None:
+def test_text_s20_format_ru(ru_lang: None) -> None:
     _ = ru_lang
-    text = build_sub_donor_verdict_text(card=_card(_state()), state=_state())
+    state = _state(donor_verdict_at=date(2026, 5, 22))
+    text = build_sub_donor_verdict_text(
+        card=_card(state),
+        state=state,
+        now=date(2026, 5, 15),
+    )
     assert "<b>👩 Маша</b>" in text
-    assert "🥼🥼 <b>2-й врач</b> 22 мая" in text
-
-
-def test_text_uz_branch(uz_lang: None) -> None:
-    _ = uz_lang
-    text = build_sub_donor_verdict_text(card=_card(_state()), state=_state())
     assert "🥼🥼" in text
-    assert "<b>2-shifokor</b>" in text
+    assert "22 мая" in text
+    assert "2-й врач" not in text
+
+
+def test_text_s20_format_uz(uz_lang: None) -> None:
+    _ = uz_lang
+    state = _state(donor_verdict_at=date(2026, 5, 22))
+    text = build_sub_donor_verdict_text(
+        card=_card(state),
+        state=state,
+        now=date(2026, 5, 15),
+    )
+    assert "🥼🥼" in text
     assert "22 may" in text
+    assert "2-shifokor" not in text
 
 
 # -- keyboard ----------------------------------------------------------
+
+
+def test_all_buttons_blue(ru_lang: None) -> None:
+    _ = ru_lang
+    kb = build_sub_donor_verdict_keyboard(contact_id=42)
+    for row in kb.inline_keyboard:
+        for btn in row:
+            assert btn.style == "primary"
 
 
 def test_keyboard_layout_2_plus_1_ru(ru_lang: None) -> None:
@@ -116,14 +136,20 @@ def test_keyboard_callbacks_use_donor_actions(ru_lang: None) -> None:
     kb = build_sub_donor_verdict_keyboard(contact_id=42)
     ok_btn, rej_btn = kb.inline_keyboard[0]
     (back_btn,) = kb.inline_keyboard[1]
+    assert ok_btn.callback_data is not None
+    assert rej_btn.callback_data is not None
+    assert back_btn.callback_data is not None
     assert TrackBSub.unpack(ok_btn.callback_data) == TrackBSub(
-        action=TrackBSubAction.DONOR_OK, contact_id=42,
+        action=TrackBSubAction.DONOR_OK,
+        contact_id=42,
     )
     assert TrackBSub.unpack(rej_btn.callback_data) == TrackBSub(
-        action=TrackBSubAction.DONOR_REJECTED, contact_id=42,
+        action=TrackBSubAction.DONOR_REJECTED,
+        contact_id=42,
     )
     assert TrackBSub.unpack(back_btn.callback_data) == TrackBSub(
-        action=TrackBSubAction.DONOR_BACK, contact_id=42,
+        action=TrackBSubAction.DONOR_BACK,
+        contact_id=42,
     )
 
 

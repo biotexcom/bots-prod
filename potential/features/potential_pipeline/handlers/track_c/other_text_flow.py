@@ -13,7 +13,6 @@ from aiogram.types import CallbackQuery, InlineKeyboardButton, Message
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
-from libs.flows.date_picker import build_calendar
 from libs.flows.text_input_llm import (
     FlowStepAction,
     FlowStepCb,
@@ -22,10 +21,16 @@ from libs.flows.text_input_llm import (
     normalize_text_input,
 )
 from libs.i18n import _lang_var
+from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message
-from libs.templates.flows import flow_prompt_text_input
+from libs.templates.flows import FlowPrompts, flow_prompt_text_input
 from potential.features.potential_pipeline.handlers.track_c.states import (
     OtherFlowSG,
+)
+from potential.features.potential_pipeline.render.flow_screen import (
+    build_flow_screen_text,
+    make_flow_screen_builder,
+    show_stage2_calendar,
 )
 from potential.features.potential_pipeline.render.llm_error_banner import (
     format_llm_error_banner,
@@ -49,9 +54,10 @@ class _NeverEntry(Filter):
 
 
 def _kb_cancel_only_btn() -> InlineKeyboardButton:
-    return InlineKeyboardButton(
-        text=OtherFlowTemplates.btn_cancel(),
-        callback_data=FlowStepCb(step=FlowStepAction.CANCEL).pack(),
+    return styled_button(
+        OtherFlowTemplates.btn_cancel(),
+        FlowStepCb(step=FlowStepAction.CANCEL).pack(),
+        style="primary",
     )
 
 
@@ -59,6 +65,7 @@ async def enter_other_flow(
     callback: CallbackQuery,
     state: FSMContext,
     contact_id: int,
+    card_fetcher: CardFetcher | None = None,
 ) -> None:
     """Switch the main message into the prompt-for-reason text input."""
     assert callback.from_user is not None
@@ -74,11 +81,16 @@ async def enter_other_flow(
     )
     await state.set_state(OtherFlowSG.waiting_input)
 
-    # S13 sub-scope E — unified text-input prompt for all 9 LLM flows.
-    # Trainee's context is implicit from the button she just tapped (PotCard
-    # → Track C entry); a per-flow personalized prompt would diverge UX
-    # across the 9 entry surfaces.
-    text = await flow_prompt_text_input(telegram_id, contact_id, _lang_var.get())
+    prompt = FlowPrompts.text_input()
+    if card_fetcher:
+        card = await card_fetcher.fetch_card(
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+        )
+        header_block = build_flow_screen_text(card=card)
+        text = f"{header_block}\n\n{prompt}"
+    else:
+        text = prompt
     from aiogram.types import InlineKeyboardMarkup
 
     kb = InlineKeyboardMarkup(inline_keyboard=[[_kb_cancel_only_btn()]])
@@ -102,8 +114,8 @@ def create_other_text_flow_router() -> Router:
         entry_filter=_NeverEntry(),
         prompt_text=flow_prompt_text_input,
         btn_cancel_label=OtherFlowTemplates.btn_cancel(),
-        # Phase S11 — Track C ENTRY uses the ≤20-char short variant.
         llm_method="short",
+        screen_builder=make_flow_screen_builder(),
     )
     parent = Router(name="other_text_flow")
     parent.include_router(create_text_input_llm_router(config))
@@ -146,18 +158,12 @@ def create_other_text_flow_router() -> Router:
             description_normalized=ctx.normalized_by_llm,
         )
         await state.set_state(OtherFlowSG.waiting_end_date)
-
-        lang = _lang_var.get()
-        calendar = build_calendar(lang)
-        kb = await calendar.start_calendar()
-        kb.inline_keyboard.append([_kb_cancel_only_btn()])
-        description_preview = ctx.short_uz if lang == "uz" else ctx.short_ru
-        await edit_message(
-            bot,
-            chat_id=ctx.telegram_id,
-            message_id=ctx.entry_msg_id,
-            text=OtherFlowTemplates.calendar_title(description_preview),
-            reply_markup=kb,
+        await show_stage2_calendar(
+            bot=bot,
+            ctx=ctx,
+            cancel_label=OtherFlowTemplates.btn_cancel(),
+            card_fetcher=card_fetcher,
+            lang=_lang_var.get(),
         )
 
     @parent.callback_query(

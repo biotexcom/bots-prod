@@ -3,21 +3,30 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import date
 
 import structlog
 from aiogram import Bot
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
+from libs.common.time import business_today
+from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message
 from potential.features.potential_pipeline.callbacks import (
     TrackDSub,
     TrackDSubAction,
+)
+from potential.features.potential_pipeline.render.full_text_block import (
+    format_full_text_block,
 )
 from potential.features.potential_pipeline.render.header import (
     build_subcard_header,
 )
 from potential.features.potential_pipeline.render.program_line import (
     compute_effective_program,
+)
+from potential.features.potential_pipeline.render.weekday import (
+    format_date_with_relative,
 )
 from potential.features.potential_pipeline.templates.track_d import (
     SubFinalNewTemplates,
@@ -30,11 +39,24 @@ logger = structlog.get_logger(__name__)
 def build_sub_final_new_text(
     *,
     card: PotentialCardData,
+    now: date | None = None,
     error_banner: str = "",
 ) -> str:
+    if now is None:
+        now = business_today()
     program_type = compute_effective_program(card.contact, card.events)
     header = build_subcard_header(card, program_type=program_type)
-    body = SubFinalNewTemplates.body()
+    d = card.track_d
+    if d.flight_date is not None:
+        body = format_date_with_relative("✈️", d.flight_date, now)
+        full_block = format_full_text_block(
+            full_ru=d.flight_full_ru,
+            full_uz=d.flight_full_uz,
+        )
+        if full_block:
+            body = f"{body}\n{full_block}"
+    else:
+        body = SubFinalNewTemplates.body()
     return f"{header}\n\n{body}{error_banner}"
 
 
@@ -44,9 +66,9 @@ def _btn(
     *,
     contact_id: int,
 ) -> InlineKeyboardButton:
-    return InlineKeyboardButton(
-        text=text,
-        callback_data=TrackDSub(action=action, contact_id=contact_id).pack(),
+    return styled_button(
+        text,
+        TrackDSub(action=action, contact_id=contact_id).pack(),
     )
 
 
@@ -56,10 +78,14 @@ def build_sub_final_new_keyboard(*, contact_id: int) -> InlineKeyboardMarkup:
     cid = contact_id
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [_btn(t.btn_flown(), A.FLY_OK, contact_id=cid)],
-            [_btn(t.btn_reschedule(), A.FLY_RESC, contact_id=cid)],
-            [_btn(t.btn_not_flown(), A.FLY_SKIP, contact_id=cid)],
-            [_btn(t.btn_back(), A.FLY_BACK, contact_id=cid)],
+            [
+                _btn(t.btn_flown(), A.FLY_OK, contact_id=cid),
+                _btn(t.btn_reschedule(), A.FLY_RESC, contact_id=cid),
+            ],
+            [
+                _btn(t.btn_back(), A.FLY_BACK, contact_id=cid),
+                _btn(t.btn_not_flown(), A.FLY_SKIP, contact_id=cid),
+            ],
         ],
     )
 

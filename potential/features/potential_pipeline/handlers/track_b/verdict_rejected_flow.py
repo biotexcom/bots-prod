@@ -27,6 +27,9 @@ from potential.features.potential_pipeline.callbacks import (
     TrackBSub,
     TrackBSubAction,
 )
+from potential.features.potential_pipeline.render.flow_screen import (
+    make_flow_screen_builder,
+)
 from potential.features.potential_pipeline.render.llm_error_banner import (
     format_llm_error_banner,
 )
@@ -58,6 +61,10 @@ def create_verdict_rejected_flow_router() -> Router:
         entry_filter=TrackBSub.filter(F.action == TrackBSubAction.VERDICT_REJECTED),
         prompt_text=flow_prompt_text_input,
         btn_cancel_label=VerdictRejectedTemplates.btn_cancel(),
+        screen_builder=make_flow_screen_builder(
+            context_ru="Не подходит",
+            context_uz="Mos emas",
+        ),
     )
     parent = Router(name="verdict_rejected_flow")
     parent.include_router(create_text_input_llm_router(config))

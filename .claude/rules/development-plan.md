@@ -77,7 +77,9 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 
 | Phase | Status | Design | Plan |
 |---|---|---|---|
-| S21 — Sub-card + flow UX polish (6 items: header, buttons, calendar, LLM popup) | scoped | `docs/plans/2026-05-07-phase-s21-design.md` | — |
+| S21a — Sub-card render polish: blue buttons, 2×2 layout, S20 track-line (§2, §3, §4) | planned | `docs/plans/2026-05-07-phase-s21-design.md` | `docs/plans/2026-05-11-phase-s21a.md` |
+| S21b — Flow screen headers + LLM processing popup (§1, §5) | planned | `docs/plans/2026-05-07-phase-s21-design.md` | `docs/plans/2026-05-11-phase-s21b.md` |
+| S21c — Custom calendar renderer with colored buttons (§6) | planned | `docs/plans/2026-05-07-phase-s21-design.md` | `docs/plans/2026-05-11-phase-s21c.md` |
 | S22 — Search & filter UX polish (18 items: search pagination, filter sort, sub-filters, icons, empty filter red) | scoped | `docs/plans/2026-05-08-phase-s22-design.md` | — |
 | S23 — Button colors, layout & simplified blocking (3-color system, DIF/Вылет split, max 2 parallel, Изменить always visible) | scoped | `docs/plans/2026-05-11-phase-s23-design.md` | — |
 

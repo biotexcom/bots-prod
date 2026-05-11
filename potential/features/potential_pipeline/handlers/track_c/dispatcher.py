@@ -30,7 +30,7 @@ logger = structlog.get_logger(__name__)
 
 # Function type for the picker entry -- imported lazily from
 # other_text_flow to avoid a circular import.
-EnterOtherFlow = Callable[[CallbackQuery, FSMContext, int], Awaitable[None]]
+EnterOtherFlow = Callable[..., Awaitable[None]]
 
 
 async def handle_other_entry(
@@ -81,7 +81,7 @@ async def handle_other_entry(
             contact_id=contact_id,
             from_kind=track_c.kind.value,
         )
-        await enter_other_flow(callback, state, contact_id)
+        await enter_other_flow(callback, state, contact_id, card_fetcher=card_fetcher)
         return
 
     if track_c.kind == TrackStateKind.OTHER_ACTIVE:

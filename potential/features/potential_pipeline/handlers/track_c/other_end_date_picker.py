@@ -2,7 +2,7 @@
 
 Stage 1 lives in `other_text_flow.py` and stores `description_*` fields in
 FSM data + transitions to `OtherFlowSG.waiting_end_date`. This module
-registers the SimpleCalendarCallback handler at that state -- on day-pick
+registers the CalendarCallback handler at that state -- on day-pick
 it commits the `action_scheduled(kind=other)` event via `OtherSaver`.
 
 Pre-mortem guards:
@@ -23,7 +23,6 @@ from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery
 from aiogram.utils.callback_answer import CallbackAnswer
-from aiogram_calendar import SimpleCalendarCallback
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
@@ -31,6 +30,7 @@ from libs.config import Settings
 from libs.flows.date_picker import build_calendar
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.i18n import _lang_var
+from libs.telegram.calendar import CalendarCallback
 from potential.features.potential_pipeline.handlers.track_c.states import (
     OtherFlowSG,
 )
@@ -48,7 +48,7 @@ logger = structlog.get_logger(__name__)
 
 async def handle_stage2_calendar_step(
     cb: CallbackQuery,
-    callback_data: SimpleCalendarCallback,
+    callback_data: CalendarCallback,
     callback_answer: CallbackAnswer,
     state: FSMContext,
     *,
@@ -66,8 +66,8 @@ async def handle_stage2_calendar_step(
     calendar = build_calendar(lang)
     selected, chosen = await calendar.process_selection(cb, callback_data)
     if not selected:
-        # Navigation click (prev/next month) -- nothing to do.
         return
+    assert chosen is not None
     assert cb.from_user is not None
     telegram_id = cb.from_user.id
 
@@ -160,18 +160,18 @@ async def handle_stage2_calendar_step(
 
 
 def create_other_end_date_picker_router() -> Router:
-    """SimpleCalendarCallback handler for stage 2 + CANCEL handler."""
+    """CalendarCallback handler for stage 2 + CANCEL handler."""
     parent = Router(name="other_end_date_picker")
 
     @parent.callback_query(
         StateFilter(OtherFlowSG.waiting_end_date),
-        SimpleCalendarCallback.filter(),
+        CalendarCallback.filter(),
     )
     @flags.callback_answer(pre=False)
     @inject
     async def stage2_calendar_step(
         cb: CallbackQuery,
-        callback_data: SimpleCalendarCallback,
+        callback_data: CalendarCallback,
         callback_answer: CallbackAnswer,
         state: FSMContext,
         saver: FromDishka[OtherSaver],

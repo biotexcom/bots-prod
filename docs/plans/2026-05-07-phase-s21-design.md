@@ -1,6 +1,16 @@
 # Phase S21 — Sub-Card UX Polish
 
-> **Status:** scoped — 6 items, ready for plan.
+> **Status:** scoped — 6 items, split into 3 sub-phases (300K budget each).
+
+## Sub-phase mapping
+
+| Sub-phase | Sections | Scope |
+|---|---|---|
+| **S21a** — Sub-card render polish | §2, §3, §4 | Blue buttons, 2×2 layout, S20 track-line on all `render/sub_*.py` |
+| **S21b** — Flow screen headers + LLM popup | §1, §5 | Unified header + context blockquote on all flow screens, typing indicator |
+| **S21c** — Custom calendar renderer | §6 | Replace `aiogram-calendar` with `libs/telegram/calendar.py`, colored buttons |
+
+No dependencies between sub-phases — execute in any order.
 
 ## Scope
 
@@ -65,14 +75,14 @@ UX improvements to sub-cards and flow screens (text input, date picker, confirma
 ### Track A — WAITING_PERIOD
 ```
 [✅ Начались]    [📅 Перенести]
-[❌ Не начались] [◀ Назад]
+[◀ Назад]        [❌ Не начались]
 ```
 `✅ Начались` → transition to coke. `❌ Не начались` → LLM flow (reason).
 
 ### Track A — COKE_ACTIVE
 ```
 [✅ Готово]       [📅 Перенести]
-[❌ Перестала]    [◀ Назад]
+[◀ Назад]        [❌ Перестала]
 ```
 `✅ Готово` → course finished. `❌ Перестала` → unified LLM flow (reason). `📅 Перенести` → extend course.
 
@@ -86,19 +96,19 @@ Buttons same in all states — trainee decides.
 ### Track B — ANALYSIS_ACTIVE (appointment)
 ```
 [✅ Пришла]      [📅 Перенести]
-[❌ Не пришла]   [◀ Назад]
+[◀ Назад]        [❌ Не пришла]
 ```
 
 ### Track B — DOCTOR_1ST_WAITING
 ```
 [✅ Всё ок]       [🤒 Лечение]
-[🔴 Не подходит]  [◀ Назад]
+[◀ Назад]         [🔴 Не подходит]
 ```
 
 ### Track B — TREATMENT_ACTIVE
 ```
 [✅ Готово]       [📅 Перенести]
-[❌ Не лечилась]  [◀ Назад]
+[◀ Назад]        [❌ Не лечилась]
 ```
 
 ### Track B — DONOR_2ND_WAITING
@@ -111,19 +121,19 @@ Buttons same in all states — trainee decides.
 ### Track C — OTHER_ACTIVE
 ```
 [✅ Готово]      [📅 Перенести]
-[❌ Отменить]    [◀ Назад]
+[◀ Назад]       [❌ Отменить]
 ```
 
 ### Track D — DIF_SCHEDULED
 ```
 [✅ Уколола]      [📅 Перенести]
-[❌ Отменить]     [◀ Назад]
+[◀ Назад]        [❌ Отменить]
 ```
 
 ### Track D — FLIGHT_SCHEDULED
 ```
 [✅ Улетела]      [📅 Перенести]
-[❌ Не улетела]   [◀ Назад]
+[◀ Назад]        [❌ Не улетела]
 ```
 
 All buttons blue. All `❌` buttons → unified LLM flow (header + context blockquote + `«Введите текст…»`).
@@ -186,24 +196,29 @@ Popup auto-disappears (Telegram toast behavior). Applies to ALL flows with LLM n
 
 **Problem:** `aiogram-calendar` doesn't support `style` parameter on buttons. All buttons are default gray.
 
-**Fix:** Replace `aiogram-calendar` with custom `libs/telegram/calendar.py`. Same layout, same callback protocol, but with colored buttons.
+**Fix:** Replace `aiogram-calendar` entirely with custom `libs/telegram/calendar.py`. Own `CalendarCallback` + `CalendarAct` (same callback_data wire format as `SimpleCalendarCallback`). Remove `aiogram-calendar` from `pyproject.toml`. Colored buttons, Unicode arrow icons.
+
+**Arrow icons:**
+- Year navigation: `◀◀` `▶▶`
+- Month navigation: `◀` `▶`
 
 **Color rules:**
 
 | Element | Color | When |
 |---|---|---|
 | Today's date `[7]` | 🟢 green | Only on current month view |
+| Today's weekday `[Вс]` | 🟢 green | Only on current month view |
 | Year `[2026]` | 🟢 green | Always (any month) |
 | Month `[мая]` | 🟢 green | Always (any month) |
 | Day numbers (1-31) | 🔵 blue | Always |
-| Arrows `<` `>` `<<` `>>` | 🔵 blue | Always |
+| Arrows `◀◀` `▶▶` `◀` `▶` | 🔵 blue | Always |
 | `◀ Отмена` | 🔵 blue | Always |
-| Weekday headers (Пн Вт...) | no color | Inactive/callback_data=ignore |
+| Other weekday headers (Пн Вт...) | no color | Inactive/callback_data=ignore |
 | Empty cells | no color | Inactive/callback_data=ignore |
 
-**Browsing behavior:** Leaf to June → `[2026]` green, `[июня]` green, all dates blue (no green date). Back to May → `[7]` green again.
+**Browsing behavior:** Leaf to June → `[2026]` green, `[июня]` green, all dates blue (no green date, no green weekday). Back to May → `[7]` green, `[Вс]` green again.
 
-**Bilingual:** Weekday/month names via `_lang_var` — RU: `Пн Вт Ср...`, UZ: `Du Se Cho...`.
+**Bilingual:** Weekday/month names via `_lang_var` — RU: `Пн Вт Ср...`, UZ: `Du Se Cho...`. No system locale dependency.
 
 ---
 

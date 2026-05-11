@@ -27,6 +27,9 @@ from potential.features.potential_pipeline.callbacks import (
     TrackBSub,
     TrackBSubAction,
 )
+from potential.features.potential_pipeline.render.flow_screen import (
+    make_flow_screen_builder,
+)
 from potential.features.potential_pipeline.render.llm_error_banner import (
     format_llm_error_banner,
 )
@@ -58,6 +61,10 @@ def create_treatment_cancel_flow_router() -> Router:
         entry_filter=TrackBSub.filter(F.action == TrackBSubAction.TREATMENT_CANCEL),
         prompt_text=flow_prompt_text_input,
         btn_cancel_label=TreatmentCancelTemplates.btn_cancel(),
+        screen_builder=make_flow_screen_builder(
+            context_ru="Не лечилась",
+            context_uz="Davolanmadi",
+        ),
     )
     parent = Router(name="treatment_cancel_flow")
     parent.include_router(create_text_input_llm_router(config))

@@ -114,7 +114,7 @@ async def test_stage2_save_writes_event_with_correct_args(
 
     await handle_stage2_calendar_step(
         cb,
-        MagicMock(),  # callback_data (SimpleCalendarCallback)
+        MagicMock(),  # callback_data (CalendarCallback)
         callback_answer,
         state,
         saver=saver,

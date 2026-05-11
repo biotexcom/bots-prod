@@ -256,7 +256,7 @@ Trainee **подтверждает** результат перед сохран�
 | `other-flow.md` | Назначить "Другое" (Шаг 3) | `end_date` |
 | `other-flow.md` | Перенос "Другое" | новый `end_date` |
 
-**Рекомендация разработчику:** использовать библиотеку `aiogram-calendar` (готовый inline-календарь для aiogram 3). Обернуть в единый FSM-helper "date picker" с параметрами: заголовок, текст промпта, точка возврата при `[◀ Отмена]`, callback обработки выбранной даты. Не копипасть 9 раз.
+**Реализация:** `StyledCalendar` из `libs/telegram/calendar.py` — собственный calendar renderer с цветными кнопками (см. Правило 10 выше). Обёрнут в FSM-helper `create_date_picker_router` в `libs/flows/date_picker.py` с параметрами: заголовок, текст промпта, точка возврата при `[◀ Отмена]`, callback обработки выбранной даты.
 
 **Валидация дат — бот не валидирует.** Trainee осознанно выбирает любую дату (в т.ч. прошлую, если нужно задним числом зафиксировать реальное действие). Предположение — trainee знает что делает, ошибки в датах видны owner'у в аналитике (подозрительные паттерны — разговор с trainee вне бота).
 
@@ -286,7 +286,35 @@ Trainee **подтверждает** результат перед сохран�
    - **Главная карточка (hub)** — полные данные девушки (имя+возраст, город, рост/вес, BMI, телефоны со значками, мед. данные) + текущее состояние (коки, анализы, активные действия, статус отказа если есть) + кнопки назначения/управления действиями
    - **Саб-карточки** (отдельные флоу: анализы на разных стадиях, лечится, ждём месячные и т.д.) — **минимальные**: имя первой строкой + статус этого действия + подсказка + кнопки управления этим действием. **Без повторения** контактных данных, мед.данных и других состояний — они уже на главной карточке
    - **`[◀ Назад]` на саб-карточке** — возврат к главной. Есть только в стабильных состояниях (где нет `[◀ Отмена]`). На FSM-шагах и календарях используется `[◀ Отмена]` (возврат к точке входа флоу), не `[◀ Назад]`
+   - **Все кнопки на саб-карточках — синие** (`style="primary"`). Без исключений.
+   - **Унифицированный 2×2 layout** для всех саб-карточек (кроме donor_verdict — 2+1):
+     - Строка 1: `[✅ Действие]  [📅 Перенести]`
+     - Строка 2: `[◀ Назад]     [❌ Отмена]`
+   - **Тело саб-карточки — S20 track-line формат**: иконка + дата + относительные дни (`🌙 25 мая через 7 дн.`), без текстовых описаний. `<blockquote expandable>` для full-text если есть.
+   - **Изменённые лейблы (S21a)**: Коки: `✅ Готово` / `❌ Перестала` (без `📅 Продлить`). Анализы-ждём: `✅ Пришла`. Анализы-результат: `✅ Всё ок` / `🔴 Не подходит` (без `📅 Перенести`). Лечение: `✅ Готово` (без `📅 Продлить`). ДИФ: `❌ Отменить`.
 
 8. **Единообразие отмены** — после любой отмены действия или отказа (`[❌ Не пришла]`, `[❌ Не лечилась]`, `[❌ Отменить]` в любом флоу, `[🔴 Не подходит]`) → возврат сразу на **главную карточку девушки**. Нет промежуточных саб-карточек с `[◀ Назад]` после отмены. Состояние отображается на главной в едином формате **двойной иконки**:
    - Закрытое действие с причиной: строка трека показывает `{иконка-трека}{иконка-исхода} {описание}` + вторая строка `Причина: "..."`. Примеры: `🤒❌ Лечилась 21.04–02.05.2026 (12 дней, не прошла)` / `🧪❌ Не пришла на анализы 22.04.2026`. Детали — см. `main-card.md` раздел "Система иконок исходов".
    - Врачебный отказ `🔴 Не подходит`: особый режим (Режим 3) — вместо двух строк треков показывается блок `🧪🔴 Не подходит по анализам DD.MM + Причина: "..."` и ограниченный набор кнопок.
+
+9. **Flow screen layout (S21b)** — every flow screen (text input, date picker, preconfirm, confirmation) shows:
+   - 3-line slim header: `👩 Name` / `age 📍 city` / `🎯 program` (via `build_subcard_header`)
+   - Optional context: `<blockquote expandable><b>context</b></blockquote>` — hidden when empty (PM-S21-5)
+   - Prompt: `<b>«Введите текст…»</b>` or `<b>«Выбери дату»</b>`
+   - All flow buttons use `styled_button(..., style="primary")` (blue)
+   - Typing indicator (`send_chat_action("typing")`) before every LLM call
+   - Archive/return flows use slim header (`build_subcard_header`) instead of full header
+   - Flow infrastructure: `screen_builder` callback in `TextInputLLMConfig` / `DatePickerConfig` / `PreconfirmConfig` — resolved via Dishka container in `_on_entry`
+   - Factory: `make_flow_screen_builder(context_ru, context_uz)` creates the callback; `build_flow_screen_text(card, context_ru, context_uz)` builds the text
+
+10. **Calendar renderer with colored buttons (S21c)** — all date-picker flows use `StyledCalendar` from `libs/telegram/calendar.py`. `CalendarCallback` and `CalendarAct` defined in the same module (wire-compatible with old `simple_calendar` prefix). No `aiogram-calendar` dependency.
+   - Navigation icons: `◀◀` `▶▶` (year), `◀` `▶` (month)
+   - Color scheme:
+     - Today's date `[11]`: 🟢 green (`success`) — current month only
+     - Today's weekday `[Вс]`: 🟢 green (`success`) — current month only
+     - Year label `[2026]`: 🟢 green (`success`) — current year
+     - Month label `[мая]`: 🟢 green (`success`) — current month
+     - Day numbers: 🔵 blue (`primary`)
+     - Arrows: 🔵 blue (`primary`)
+     - Other weekday headers, empty cells: no color (ignore callback)
+   - Bilingual month/weekday names via hardcoded dicts, resolved by `lang` parameter. No system locale dependency.

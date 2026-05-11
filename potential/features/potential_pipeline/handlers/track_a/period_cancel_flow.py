@@ -27,6 +27,9 @@ from potential.features.potential_pipeline.callbacks import (
     PeriodSub,
     PeriodSubAction,
 )
+from potential.features.potential_pipeline.render.flow_screen import (
+    make_flow_screen_builder,
+)
 from potential.features.potential_pipeline.render.llm_error_banner import (
     format_llm_error_banner,
 )
@@ -58,6 +61,10 @@ def create_period_cancel_router() -> Router:
         entry_filter=PeriodSub.filter(F.action == PeriodSubAction.WAITING_CANCEL),
         prompt_text=flow_prompt_text_input,
         btn_cancel_label=PeriodCancelTemplates.btn_cancel(),
+        screen_builder=make_flow_screen_builder(
+            context_ru="Не начались",
+            context_uz="Boshlanmadi",
+        ),
     )
     parent = Router(name="period_cancel_flow")
     parent.include_router(create_text_input_llm_router(config))

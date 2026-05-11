@@ -119,6 +119,49 @@ class TestTrackALines:
         finally:
             _lang_var.set("ru")
 
+    def test_coke_boundary_day_21_no_overdue(self) -> None:
+        state = PeriodTrackState(
+            kind=TrackStateKind.COKE_ACTIVE,
+            period_date=date(2026, 4, 12),
+            coke_start=date(2026, 4, 13),
+            coke_day=21,
+        )
+        lines = build_track_a_lines(state, TODAY)
+        assert "21/21" in lines[1].text
+        assert "⚠️" not in lines[1].text
+
+    def test_coke_overdue_exact_count(self) -> None:
+        state = PeriodTrackState(
+            kind=TrackStateKind.COKE_ACTIVE,
+            period_date=date(2026, 4, 12),
+            coke_start=date(2026, 4, 13),
+            coke_day=24,
+        )
+        lines = build_track_a_lines(state, TODAY)
+        assert "21/21" in lines[1].text
+        assert "3 дн. назад" in lines[1].text
+
+    def test_coke_end_date_is_start_plus_20(self) -> None:
+        state = PeriodTrackState(
+            kind=TrackStateKind.COKE_ACTIVE,
+            period_date=date(2026, 4, 12),
+            coke_start=date(2026, 4, 13),
+            coke_day=5,
+        )
+        lines = build_track_a_lines(state, TODAY)
+        assert "3 мая" in lines[1].text
+
+    def test_closed_success_no_period_date(self) -> None:
+        state = PeriodTrackState(
+            kind=TrackStateKind.CLOSED_SUCCESS,
+            coke_start=date(2026, 4, 13),
+            closed_at=date(2026, 5, 3),
+            closed_reason_code=ReasonCode.COKE_COURSE_FINISHED.value,
+        )
+        lines = build_track_a_lines(state, TODAY)
+        assert len(lines) == 1
+        assert "✅ 💊" in lines[0].text
+
     def test_blockquote_data_preserved(self) -> None:
         state = PeriodTrackState(
             kind=TrackStateKind.CLOSED_NEGATIVE,

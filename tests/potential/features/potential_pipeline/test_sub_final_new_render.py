@@ -1,8 +1,9 @@
-"""Phase S16b — sub_final_new sub-card text + keyboard tests."""
+"""Phase S16b / S21a — sub_final_new sub-card text + keyboard tests."""
 
 from __future__ import annotations
 
 from collections.abc import Iterator
+from datetime import date
 from unittest.mock import MagicMock
 
 import pytest
@@ -34,8 +35,7 @@ def ru_lang() -> Iterator[None]:
         _lang_var.reset(token)
 
 
-@pytest.fixture
-def mock_card() -> PotentialCardData:
+def _card(*, flight_date: date | None = None) -> PotentialCardData:
     contact = MagicMock()
     contact.id = 42
     contact.name = "Маша Иванова"
@@ -54,34 +54,48 @@ def mock_card() -> PotentialCardData:
         track_a=PeriodTrackState(),
         track_b=AnalysisTrackState(),
         track_c=OtherTrackState(),
-        track_d=DifTrackState(),
+        track_d=DifTrackState(flight_date=flight_date),
     )
 
 
-def test_sub_final_new_text_contains_header_and_body(
-    ru_lang: None,
-    mock_card: PotentialCardData,
-) -> None:
+def test_body_uses_s20_format_with_flight_date(ru_lang: None) -> None:
     _ = ru_lang
-    text = build_sub_final_new_text(card=mock_card)
-    assert "Маша Иванова" in text
+    card = _card(flight_date=date(2026, 6, 1))
+    text = build_sub_final_new_text(card=card, now=date(2026, 5, 15))
+    assert "✈️" in text
+    assert "1 июн." in text
+    assert "Вылет" not in text
+
+
+def test_body_fallback_when_no_flight_date(ru_lang: None) -> None:
+    _ = ru_lang
+    card = _card(flight_date=None)
+    text = build_sub_final_new_text(card=card, now=date(2026, 5, 15))
     assert "✈️ Вылет" in text
 
 
-def test_sub_final_new_text_with_error_banner(
-    ru_lang: None,
-    mock_card: PotentialCardData,
-) -> None:
+def test_sub_final_new_text_with_error_banner(ru_lang: None) -> None:
     _ = ru_lang
-    text = build_sub_final_new_text(card=mock_card, error_banner="\n\n🔴 Error")
+    card = _card()
+    text = build_sub_final_new_text(card=card, error_banner="\n\n🔴 Error")
     assert "🔴 Error" in text
 
 
-def test_sub_final_new_keyboard_has_4_buttons(ru_lang: None) -> None:
+def test_keyboard_2x2_layout(ru_lang: None) -> None:
     _ = ru_lang
     kb = build_sub_final_new_keyboard(contact_id=42)
-    all_buttons = [btn for row in kb.inline_keyboard for btn in row]
-    assert len(all_buttons) == 4
+    rows = kb.inline_keyboard
+    assert len(rows) == 2
+    assert [b.text for b in rows[0]] == ["✅ Улетела", "📅 Перенести"]
+    assert [b.text for b in rows[1]] == ["◀ Назад", "❌ Не улетела"]
+
+
+def test_all_buttons_blue(ru_lang: None) -> None:
+    _ = ru_lang
+    kb = build_sub_final_new_keyboard(contact_id=42)
+    for row in kb.inline_keyboard:
+        for btn in row:
+            assert btn.style == "primary"
 
 
 def test_sub_final_new_keyboard_actions(ru_lang: None) -> None:

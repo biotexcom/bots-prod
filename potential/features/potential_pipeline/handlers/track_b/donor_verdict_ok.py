@@ -20,7 +20,6 @@ from aiogram.filters import Filter, StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, InlineKeyboardButton
-from aiogram_calendar import SimpleCalendarCallback
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
@@ -32,7 +31,11 @@ from libs.flows.date_picker import (
 )
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.i18n import _lang_var
+from libs.telegram.calendar import CalendarCallback
 from libs.telegram.edit_message import edit_message as _edit_message_default
+from potential.features.potential_pipeline.render.flow_screen import (
+    make_flow_screen_builder,
+)
 from potential.features.potential_pipeline.render.main_card import (
     fire_and_forget_card_render as _fire_card_render_default,
 )
@@ -193,18 +196,22 @@ def create_donor_verdict_ok_router() -> Router:
         entry_filter=_NeverEntry(),
         title_text=_title_text,
         btn_cancel_label=DonorVerdictOkTemplates.btn_cancel(),
+        screen_builder=make_flow_screen_builder(
+            context_ru="Дата 2-го врача",
+            context_uz="2-shifor sanasi",
+        ),
     )
     parent = Router(name="donor_verdict_ok")
     parent.include_router(create_date_picker_router(config))
 
     @parent.callback_query(
         StateFilter(DonorVerdictOkSG.waiting_date),
-        SimpleCalendarCallback.filter(),
+        CalendarCallback.filter(),
     )
     @inject
     async def on_calendar_step(
         cb: CallbackQuery,
-        callback_data: SimpleCalendarCallback,
+        callback_data: CalendarCallback,
         state: FSMContext,
         recorder: FromDishka[DonorVerdictRecorder],
         card_fetcher: FromDishka[CardFetcher],
@@ -217,6 +224,7 @@ def create_donor_verdict_ok_router() -> Router:
         selected, chosen = await calendar.process_selection(cb, callback_data)
         if not selected:
             return
+        assert chosen is not None
         await handle_donor_verdict_ok_save(
             cb.from_user.id,
             state,

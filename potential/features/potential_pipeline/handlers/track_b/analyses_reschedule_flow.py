@@ -7,8 +7,7 @@ from aiogram import Bot, F, Router
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import CallbackQuery, InlineKeyboardButton, Message
-from aiogram_calendar import SimpleCalendarCallback
+from aiogram.types import CallbackQuery, Message
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
@@ -22,11 +21,16 @@ from libs.flows.text_input_llm import (
     normalize_text_input,
 )
 from libs.i18n import _lang_var
+from libs.telegram.calendar import CalendarCallback
+from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message
 from libs.templates.flows import flow_prompt_text_input
 from potential.features.potential_pipeline.callbacks import (
     TrackBSub,
     TrackBSubAction,
+)
+from potential.features.potential_pipeline.render.flow_screen import (
+    make_flow_screen_builder,
 )
 from potential.features.potential_pipeline.render.llm_error_banner import (
     format_llm_error_banner,
@@ -56,6 +60,10 @@ def create_analyses_reschedule_router() -> Router:
         entry_filter=TrackBSub.filter(F.action == TrackBSubAction.WAITING_RESCHEDULE),
         prompt_text=flow_prompt_text_input,
         btn_cancel_label=SubAnalysesWaitingTemplates.btn_cancel_step(),
+        screen_builder=make_flow_screen_builder(
+            context_ru="Перенос анализов",
+            context_uz="Tahlillarni ko'chirish",
+        ),
     )
     parent = Router(name="analyses_reschedule_flow")
     parent.include_router(create_text_input_llm_router(config))
@@ -98,9 +106,10 @@ def create_analyses_reschedule_router() -> Router:
         kb = await calendar.start_calendar()
         kb.inline_keyboard.append(
             [
-                InlineKeyboardButton(
-                    text=SubAnalysesWaitingTemplates.btn_cancel_step(),
-                    callback_data=FlowStepCb(step=FlowStepAction.CANCEL).pack(),
+                styled_button(
+                    SubAnalysesWaitingTemplates.btn_cancel_step(),
+                    FlowStepCb(step=FlowStepAction.CANCEL).pack(),
+                    style="primary",
                 ),
             ],
         )
@@ -146,12 +155,12 @@ def create_analyses_reschedule_router() -> Router:
 
     @parent.callback_query(
         StateFilter(AnalysesRescheduleSG.waiting_new_date),
-        SimpleCalendarCallback.filter(),
+        CalendarCallback.filter(),
     )
     @inject
     async def stage2_calendar_step(
         cb: CallbackQuery,
-        callback_data: SimpleCalendarCallback,
+        callback_data: CalendarCallback,
         state: FSMContext,
         rescheduler: FromDishka[AnalysesRescheduler],
         card_fetcher: FromDishka[CardFetcher],
@@ -163,6 +172,7 @@ def create_analyses_reschedule_router() -> Router:
         selected, chosen = await calendar.process_selection(cb, callback_data)
         if not selected:
             return
+        assert chosen is not None
         assert cb.from_user is not None
         telegram_id = cb.from_user.id
         data = await state.get_data()

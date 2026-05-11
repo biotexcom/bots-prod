@@ -10,12 +10,16 @@ from aiogram import Bot
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from libs.common.time import business_today
+from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message
 from potential.features.potential_pipeline.callbacks import (
     PeriodSub,
     PeriodSubAction,
 )
 from potential.features.potential_pipeline.render.header import build_subcard_header
+from potential.features.potential_pipeline.render.track_a_line import (
+    build_coke_track_line,
+)
 from potential.features.potential_pipeline.templates.period_templates import (
     CokeActiveTemplates,
 )
@@ -23,8 +27,6 @@ from potential.models.card_data import PotentialCardData
 from potential.models.track_state import PeriodTrackState
 
 logger = structlog.get_logger(__name__)
-
-_DD_MM_YYYY = "%d.%m.%Y"
 
 
 def build_sub_coke_text(
@@ -34,12 +36,8 @@ def build_sub_coke_text(
     now: date,
     error_banner: str = "",
 ) -> str:
-    """Phase S14 Rule 14: universal slim 3-line header + body."""
-    _ = now  # urgency now lives in the track-line date, not a hint
-    assert state.coke_start is not None
-    body = CokeActiveTemplates.header(
-        start_iso=state.coke_start.strftime(_DD_MM_YYYY),
-    )
+    coke_line = build_coke_track_line(state, now)
+    body = coke_line.text if coke_line else ""
     header = build_subcard_header(card)
     return f"{header}\n\n{body}{error_banner}"
 
@@ -47,22 +45,13 @@ def build_sub_coke_text(
 def _btn(
     text: str, action: PeriodSubAction, *, contact_id: int
 ) -> InlineKeyboardButton:
-    return InlineKeyboardButton(
-        text=text,
-        callback_data=PeriodSub(action=action, contact_id=contact_id).pack(),
+    return styled_button(
+        text,
+        PeriodSub(action=action, contact_id=contact_id).pack(),
     )
 
 
 def build_sub_coke_keyboard(*, contact_id: int) -> InlineKeyboardMarkup:
-    """Phase S14 §7.7 Rule 6: 5-button 2+2+1 layout.
-
-    Row 1: positive/negative pair — [✅ Закончила курс] [❌ Перестала пить]
-    Row 2: date actions — [📅 Перенести] [📅 Продлить]
-        - Перенести = move current cycle's end to a later date (Phase 10).
-        - Продлить = start a NEW coke cycle, e.g. doctor prescribed a second
-          pack; counter resets to 1/21 on the next render (Phase 11.1).
-    Row 3: [◀ Назад]
-    """
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
@@ -72,20 +61,8 @@ def build_sub_coke_keyboard(*, contact_id: int) -> InlineKeyboardMarkup:
                     contact_id=contact_id,
                 ),
                 _btn(
-                    CokeActiveTemplates.btn_stop(),
-                    PeriodSubAction.COKE_STOP,
-                    contact_id=contact_id,
-                ),
-            ],
-            [
-                _btn(
                     CokeActiveTemplates.btn_reschedule(),
                     PeriodSubAction.COKE_RESCHEDULE,
-                    contact_id=contact_id,
-                ),
-                _btn(
-                    CokeActiveTemplates.btn_extend(),
-                    PeriodSubAction.COKE_EXTEND,
                     contact_id=contact_id,
                 ),
             ],
@@ -94,7 +71,12 @@ def build_sub_coke_keyboard(*, contact_id: int) -> InlineKeyboardMarkup:
                     CokeActiveTemplates.btn_back(),
                     PeriodSubAction.COKE_BACK,
                     contact_id=contact_id,
-                )
+                ),
+                _btn(
+                    CokeActiveTemplates.btn_stop(),
+                    PeriodSubAction.COKE_STOP,
+                    contact_id=contact_id,
+                ),
             ],
         ],
     )

@@ -69,86 +69,37 @@ def _reset_lang() -> None:
     _lang_var.set("ru")
 
 
-def test_header_includes_description_and_dd_mm_yyyy() -> None:
-    now = date(2026, 4, 20)
-    state = _state(end_date=date(2026, 4, 30))
-    text = build_sub_other_text(card=_card(state), state=state, now=now)
-    assert "Кредит закрыть" in text
-    assert "30.04.2026" in text
-
-
-def test_sub_other_renders_expandable_when_full_text_present() -> None:
-    """S13 §4.1 — sub-other appends `<blockquote expandable>{full_*}</blockquote>`."""
-    state = _state(
-        end_date=date(2026, 4, 30),
-        full_ru="Закрыть автокредит до 30 апреля.",
-        full_uz="30-aprelgacha avtokreditni yopish.",
-    )
-    text = build_sub_other_text(card=_card(state), state=state, now=date(2026, 4, 20))
-    assert (
-        "<blockquote expandable>Закрыть автокредит до 30 апреля.</blockquote>" in text
-    )
-
-
-def test_sub_other_escapes_html_metachars_in_description() -> None:
-    """S13 review-pr C1: description html.escape on parse_mode=HTML."""
-    state = OtherTrackState(
-        kind=TrackStateKind.OTHER_ACTIVE,
-        description_ru="<script>alert(1)</script> & co",
-        description_uz="x",
-        end_date=date(2026, 4, 30),
-        other_event_id=99,
-    )
-    text = build_sub_other_text(card=_card(state), state=state, now=date(2026, 4, 20))
-    assert "<script>" not in text
-    assert "&lt;script&gt;" in text
-    assert "&amp;" in text
+def test_body_uses_s20_format() -> None:
+    state = _state(end_date=date(2026, 5, 15), full_ru="Закрыть кредит.", full_uz="")
+    text = build_sub_other_text(card=_card(state), state=state, now=date(2026, 5, 5))
+    assert "🔖" in text
+    assert "15 мая" in text
+    assert "через 10 дн." in text
+    assert "<blockquote expandable>Закрыть кредит.</blockquote>" in text
+    assert "💭" not in text
 
 
 def test_sub_other_omits_expandable_when_full_text_empty() -> None:
-    """No `<blockquote expandable>` when state.full_* are empty."""
     state = _state(end_date=date(2026, 4, 30))
     text = build_sub_other_text(card=_card(state), state=state, now=date(2026, 4, 20))
     assert "<blockquote expandable>" not in text
 
 
-def test_extension_count_appends_suffix() -> None:
-    now = date(2026, 4, 20)
-    state = _state(
-        end_date=date(2026, 5, 15),
-        extension_count=1,
-    )
-    text = build_sub_other_text(card=_card(state), state=state, now=now)
-    assert "(перенесено 1 раз)" in text
-
-
-def test_uz_branch_differs_from_ru() -> None:
-    now = date(2026, 4, 20)
-    state = _state(end_date=date(2026, 4, 30))
+def test_keyboard_2x2_layout() -> None:
     _lang_var.set("ru")
-    ru_text = build_sub_other_text(card=_card(state), state=state, now=now)
-    _lang_var.set("uz")
-    uz_text = build_sub_other_text(card=_card(state), state=state, now=now)
-    assert ru_text != uz_text
-    # UZ branch picks description_uz.
-    assert "Kredit yopish" in uz_text
-
-
-def test_keyboard_2_1_1_layout_per_rule_6() -> None:
-    """Phase S14 §7.7 Rule 6: sub_other renders 4 buttons in 2+1+1 layout.
-
-    Row 1: [✅ Готово] [❌ Отменить]      (positive/negative pair)
-    Row 2: [📅 Перенести]
-    Row 3: [◀ Назад]
-    """
-    _lang_var.set("ru")
-    cid = 12345
-    kb = build_sub_other_keyboard(contact_id=cid)
+    kb = build_sub_other_keyboard(contact_id=12345)
     rows = kb.inline_keyboard
-    assert len(rows) == 3, f"Expected 3 rows, got {len(rows)}"
-    assert [b.text for b in rows[0]] == ["✅ Готово", "❌ Отменить"]
-    assert [b.text for b in rows[1]] == ["📅 Перенести"]
-    assert [b.text for b in rows[2]] == ["◀ Назад"]
+    assert len(rows) == 2
+    assert [b.text for b in rows[0]] == ["✅ Готово", "📅 Перенести"]
+    assert [b.text for b in rows[1]] == ["◀ Назад", "❌ Отменить"]
+
+
+def test_all_buttons_blue() -> None:
+    _lang_var.set("ru")
+    kb = build_sub_other_keyboard(contact_id=42)
+    for row in kb.inline_keyboard:
+        for btn in row:
+            assert btn.style == "primary"
 
 
 def test_keyboard_each_button_carries_contact_id() -> None:

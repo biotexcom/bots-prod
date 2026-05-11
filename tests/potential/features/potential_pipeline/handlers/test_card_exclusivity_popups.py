@@ -76,6 +76,9 @@ def _mk_card(
     """Build a NORMAL-mode PotentialCardData stand-in with real TrackStates."""
     card = AsyncMock()
     card.mode = CardMode.NORMAL
+    card.contact.name = "Test"
+    card.contact.age = None
+    card.contact.city = None
     card.track_a = PeriodTrackState(kind=track_a_kind)
     card.track_b = AnalysisTrackState(kind=track_b_kind)
     card.track_c = OtherTrackState(kind=track_c_kind)

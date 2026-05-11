@@ -8,16 +8,14 @@ appends to treatment_description_*, growth is unbounded.
 from __future__ import annotations
 
 import asyncio
-import html as _html
 from datetime import date
-from typing import Final
 
 import structlog
 from aiogram import Bot
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from libs.common.time import business_today
-from libs.i18n import _lang_var, _plural_ru
+from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message
 from potential.features.potential_pipeline.callbacks import (
     TrackBSub,
@@ -27,6 +25,9 @@ from potential.features.potential_pipeline.render.full_text_block import (
     format_full_text_block,
 )
 from potential.features.potential_pipeline.render.header import build_subcard_header
+from potential.features.potential_pipeline.render.weekday import (
+    format_date_with_relative,
+)
 from potential.features.potential_pipeline.templates.analysis_templates import (
     SubTreatmentTemplates,
 )
@@ -34,27 +35,6 @@ from potential.models.card_data import PotentialCardData
 from potential.models.track_state import AnalysisTrackState
 
 logger = structlog.get_logger(__name__)
-
-_DD_MM_YYYY: Final[str] = "%d.%m.%Y"
-_DESCRIPTION_MAX: Final[int] = 2000
-
-
-def _ext_word(count: int) -> str:
-    if _lang_var.get() == "uz":
-        return f"{count} marta"
-    return f"{count} {_plural_ru(count, 'раз', 'раза', 'раз')}"
-
-
-def _description_for_lang(state: AnalysisTrackState) -> str:
-    """Cap description at 2000 chars with a truncation hint appended."""
-    desc = (
-        state.treatment_description_uz
-        if _lang_var.get() == "uz"
-        else state.treatment_description_ru
-    )
-    if len(desc) <= _DESCRIPTION_MAX:
-        return desc
-    return desc[:_DESCRIPTION_MAX] + SubTreatmentTemplates.truncation_hint()
 
 
 def build_sub_treatment_text(
@@ -64,68 +44,41 @@ def build_sub_treatment_text(
     now: date,
     error_banner: str = "",
 ) -> str:
-    """Phase S14 Rule 14: universal slim 3-line header + treatment body."""
     assert state.treatment_end_date is not None
-    end_iso = state.treatment_end_date.strftime(_DD_MM_YYYY)
-    # S13 review-pr C1: parse_mode="HTML" requires html.escape on every
-    # untrusted string at the embedding boundary. `description` carries
-    # LLM-derived text.
-    description = _html.escape(_description_for_lang(state))
-    if state.treatment_extension_count > 0:
-        treatment_block = SubTreatmentTemplates.header_with_extension(
-            end_iso=end_iso,
-            description=description,
-            count_word=_ext_word(state.treatment_extension_count),
-        )
-    else:
-        treatment_block = SubTreatmentTemplates.header(
-            end_iso=end_iso,
-            description=description,
-        )
-    _ = now  # urgency now lives in the track-line date, not a hint
-    # S13 §4.1: append `<blockquote expandable>{full_*}</blockquote>` after the
-    # header when the active treatment's payload carries full-text body.
+    body = format_date_with_relative("🤒", state.treatment_end_date, now)
     full_block = format_full_text_block(
         full_ru=state.full_ru,
         full_uz=state.full_uz,
     )
-    header = build_subcard_header(card)
-    body = f"{header}\n\n{treatment_block}"
     if full_block:
         body = f"{body}\n{full_block}"
-    return f"{body}{error_banner}"
+    header = build_subcard_header(card)
+    return f"{header}\n\n{body}{error_banner}"
 
 
 def _btn(
     text: str, action: TrackBSubAction, *, contact_id: int
 ) -> InlineKeyboardButton:
-    return InlineKeyboardButton(
-        text=text,
-        callback_data=TrackBSub(action=action, contact_id=contact_id).pack(),
+    return styled_button(
+        text,
+        TrackBSub(action=action, contact_id=contact_id).pack(),
     )
 
 
 def build_sub_treatment_keyboard(*, contact_id: int) -> InlineKeyboardMarkup:
-    """Phase S14 §7.7 Rule 7: 5-button 2+2+1 layout.
-
-    Row 1: positive/negative pair — [🧪 Пересдача] [❌ Не лечилась]
-    Row 2: date actions — [📅 Перенести] [📅 Продлить]
-    Row 3: [◀ Назад]
-    """
     t = SubTreatmentTemplates
     cid = contact_id
     A = TrackBSubAction
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
-                _btn(t.btn_retake(), A.TREATMENT_RETAKE, contact_id=cid),
-                _btn(t.btn_cancel(), A.TREATMENT_CANCEL, contact_id=cid),
+                _btn(t.btn_done(), A.TREATMENT_RETAKE, contact_id=cid),
+                _btn(t.btn_reschedule(), A.TREATMENT_RESCHEDULE, contact_id=cid),
             ],
             [
-                _btn(t.btn_reschedule(), A.TREATMENT_RESCHEDULE, contact_id=cid),
-                _btn(t.btn_prolong(), A.TREATMENT_PROLONG, contact_id=cid),
+                _btn(t.btn_back(), A.TREATMENT_BACK, contact_id=cid),
+                _btn(t.btn_cancel(), A.TREATMENT_CANCEL, contact_id=cid),
             ],
-            [_btn(t.btn_back(), A.TREATMENT_BACK, contact_id=cid)],
         ],
     )
 

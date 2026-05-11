@@ -103,10 +103,7 @@ class SubAnalysesWaitingTemplates:
 
     @staticmethod
     def btn_arrived() -> str:
-        # Phase S14 §7.7 Rule 6: relabeled `[✅ Пришла]` → `[✅ Сдала]`.
-        # Underlying action (WAITING_ARRIVED) unchanged — Phase 9 wires
-        # this to a DatePicker for the result-expected date.
-        return _t(ru="✅ Сдала", uz="✅ Topshirgan")
+        return _t(ru="✅ Пришла", uz="✅ Keldi")
 
     @staticmethod
     def btn_reschedule() -> str:
@@ -160,10 +157,7 @@ class SubAnalysesResultTemplates:
 
     @staticmethod
     def btn_verdict_ok() -> str:
-        # Phase S14 §7.7 Rule 6: relabeled `[✅ Всё ок]` → `[✅ Подходит]`
-        # — clearer per-doctor semantic (the analyses verdict is "fits/doesn't fit"
-        # rather than "everything's fine").
-        return _t(ru="✅ Подходит", uz="✅ Mos")
+        return _t(ru="✅ Всё ок", uz="✅ Hammasi yaxshi")
 
     @staticmethod
     def btn_verdict_treatment() -> str:
@@ -171,16 +165,7 @@ class SubAnalysesResultTemplates:
 
     @staticmethod
     def btn_verdict_rejected() -> str:
-        # Phase S14 §7.7 Rule 6: relabeled `[🔴 Не подходит]` → `[❌ Не подошла]`
-        # — uniform `❌` icon for negative actions across sub-cards.
-        return _t(ru="❌ Не подошла", uz="❌ Mos emas")
-
-    @staticmethod
-    def btn_reschedule() -> str:
-        # Phase S14 §7.7 Rule 6: new `[📅 Перенести]` button on the result
-        # sub-card — reschedules the result-expected date when the lab is
-        # delayed. Compound LLM+DatePicker flow per Rule 11, Phase 10.3.
-        return _t(ru="📅 Перенести", uz="📅 Ko'chirish")
+        return _t(ru="🔴 Не подходит", uz="🔴 Mos emas")
 
     @staticmethod
     def btn_cancel_step() -> str:
@@ -250,16 +235,12 @@ class SubTreatmentTemplates:
         )
 
     @staticmethod
-    def btn_retake() -> str:
-        return _t(ru="🧪 Пересдача", uz="🧪 Qayta topshirish")
+    def btn_done() -> str:
+        return _t(ru="✅ Готово", uz="✅ Tayyor")
 
     @staticmethod
     def btn_reschedule() -> str:
         return _t(ru="📅 Перенести", uz="📅 Ko'chirish")
-
-    @staticmethod
-    def btn_prolong() -> str:
-        return _t(ru="📅 Продлить", uz="📅 Uzaytirish")
 
     @staticmethod
     def btn_cancel() -> str:

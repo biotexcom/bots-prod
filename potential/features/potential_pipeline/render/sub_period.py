@@ -10,13 +10,16 @@ from aiogram import Bot
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from libs.common.time import business_today
-from libs.i18n import _lang_var, _plural_ru
+from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message
 from potential.features.potential_pipeline.callbacks import (
     PeriodSub,
     PeriodSubAction,
 )
 from potential.features.potential_pipeline.render.header import build_subcard_header
+from potential.features.potential_pipeline.render.weekday import (
+    format_date_with_relative,
+)
 from potential.features.potential_pipeline.templates.period_templates import (
     PeriodWaitingTemplates,
 )
@@ -24,14 +27,6 @@ from potential.models.card_data import PotentialCardData
 from potential.models.track_state import PeriodTrackState
 
 logger = structlog.get_logger(__name__)
-
-_DD_MM_YYYY = "%d.%m.%Y"
-
-
-def _ext_word(count: int) -> str:
-    if _lang_var.get() == "uz":
-        return f"{count} marta"
-    return f"{count} {_plural_ru(count, 'раз', 'раза', 'раз')}"
 
 
 def build_sub_period_text(
@@ -41,24 +36,8 @@ def build_sub_period_text(
     now: date,
     error_banner: str = "",
 ) -> str:
-    """Phase S13 sub-scope D: `error_banner` is appended verbatim (already
-    starts with `\\n\\n`) when the LLM call failed. Empty string in normal
-    flow renders the body unchanged.
-
-    Phase S14 Rule 14: header is the universal slim 3-line header
-    (`build_subcard_header`). `program_type` is None until S15 wires
-    `contacts.program_type`; the helper hides the program line until then.
-    """
     assert state.expected is not None
-    expected_iso = state.expected.strftime(_DD_MM_YYYY)
-    _ = now  # urgency now lives in the track-line date, not a hint
-    if state.extension_count > 0:
-        body = PeriodWaitingTemplates.header_with_extension(
-            expected_iso=expected_iso,
-            count_word=_ext_word(state.extension_count),
-        )
-    else:
-        body = PeriodWaitingTemplates.header(expected_iso=expected_iso)
+    body = format_date_with_relative("🌙", state.expected, now)
     header = build_subcard_header(card)
     return f"{header}\n\n{body}{error_banner}"
 
@@ -66,19 +45,13 @@ def build_sub_period_text(
 def _btn(
     text: str, action: PeriodSubAction, *, contact_id: int
 ) -> InlineKeyboardButton:
-    return InlineKeyboardButton(
-        text=text,
-        callback_data=PeriodSub(action=action, contact_id=contact_id).pack(),
+    return styled_button(
+        text,
+        PeriodSub(action=action, contact_id=contact_id).pack(),
     )
 
 
 def build_sub_period_keyboard(*, contact_id: int) -> InlineKeyboardMarkup:
-    """Phase S14 §7.7 Rule 6: 4-button 2+1+1 layout.
-
-    Row 1: positive/negative pair — [✅ Начались] [❌ Не начались]
-    Row 2: [📅 Перенести] (compound LLM+DatePicker flow per Rule 11, Phase 10.1)
-    Row 3: [◀ Назад]
-    """
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
@@ -88,24 +61,22 @@ def build_sub_period_keyboard(*, contact_id: int) -> InlineKeyboardMarkup:
                     contact_id=contact_id,
                 ),
                 _btn(
-                    PeriodWaitingTemplates.btn_period_not_started(),
-                    PeriodSubAction.WAITING_CANCEL,
-                    contact_id=contact_id,
-                ),
-            ],
-            [
-                _btn(
                     PeriodWaitingTemplates.btn_reschedule(),
                     PeriodSubAction.WAITING_RESCHEDULE,
                     contact_id=contact_id,
-                )
+                ),
             ],
             [
                 _btn(
                     PeriodWaitingTemplates.btn_back(),
                     PeriodSubAction.WAITING_BACK,
                     contact_id=contact_id,
-                )
+                ),
+                _btn(
+                    PeriodWaitingTemplates.btn_period_not_started(),
+                    PeriodSubAction.WAITING_CANCEL,
+                    contact_id=contact_id,
+                ),
             ],
         ],
     )

@@ -8,22 +8,27 @@ import structlog
 from aiogram import Bot, F, Router
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
-from aiogram.types import CallbackQuery, InlineKeyboardButton
+from aiogram.types import CallbackQuery
 from aiogram.utils.callback_answer import CallbackAnswer
-from aiogram_calendar import SimpleCalendarCallback
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
 from libs.flows.date_picker import build_calendar
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.i18n import _lang_var
+from libs.telegram.calendar import CalendarCallback
+from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message
+from libs.templates.flows import FlowPrompts
 from potential.errors import DifEventAlreadyExists, DifWriteError
 from potential.features.potential_pipeline.callbacks import (
     TrackDSub,
     TrackDSubAction,
 )
 from potential.features.potential_pipeline.handlers.track_d.states import FlyOkSG
+from potential.features.potential_pipeline.render.flow_screen import (
+    build_flow_screen_text,
+)
 from potential.features.potential_pipeline.render.list_view import (
     fire_and_forget_list_render,
 )
@@ -125,6 +130,7 @@ def create_fly_ok_router() -> Router:
         callback_data: TrackDSub,
         state: FSMContext,
         bot: FromDishka[Bot],
+        card_fetcher: FromDishka[CardFetcher],
     ) -> None:
         assert cb.from_user is not None
         assert cb.message is not None
@@ -141,28 +147,39 @@ def create_fly_ok_router() -> Router:
         kb = await calendar.start_calendar()
         kb.inline_keyboard.append(
             [
-                InlineKeyboardButton(
-                    text=SubFinalNewTemplates.btn_back(),
-                    callback_data=FlowStepCb(step=FlowStepAction.CANCEL).pack(),
+                styled_button(
+                    SubFinalNewTemplates.btn_back(),
+                    FlowStepCb(step=FlowStepAction.CANCEL).pack(),
+                    style="primary",
                 ),
             ],
         )
+        card = await card_fetcher.fetch_card(
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+        )
+        header_block = build_flow_screen_text(
+            card=card,
+            context_ru="Дата вылета",
+            context_uz="Uchish sanasi",
+        )
+        text = f"{header_block}\n\n{FlowPrompts.date_picker()}"
         await edit_message(
             bot,
             chat_id=telegram_id,
             message_id=entry_msg_id,
-            text=SubFinalNewTemplates.body(),
+            text=text,
             reply_markup=kb,
         )
 
     @parent.callback_query(
         StateFilter(FlyOkSG.waiting_date),
-        SimpleCalendarCallback.filter(),
+        CalendarCallback.filter(),
     )
     @inject
     async def on_date_selected(
         cb: CallbackQuery,
-        callback_data: SimpleCalendarCallback,
+        callback_data: CalendarCallback,
         state: FSMContext,
         marker: FromDishka[FlownMarker],
         card_fetcher: FromDishka[CardFetcher],
@@ -175,6 +192,7 @@ def create_fly_ok_router() -> Router:
         selected, chosen = await calendar.process_selection(cb, callback_data)
         if not selected:
             return
+        assert chosen is not None
         assert cb.from_user is not None
         data = await state.get_data()
         contact_id = int(data.get("contact_id", 0))

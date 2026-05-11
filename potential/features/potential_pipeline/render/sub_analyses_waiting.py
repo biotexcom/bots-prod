@@ -8,20 +8,22 @@ from __future__ import annotations
 
 import asyncio
 from datetime import date
-from typing import Final
 
 import structlog
 from aiogram import Bot
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from libs.common.time import business_today
-from libs.i18n import _lang_var, _plural_ru
+from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message
 from potential.features.potential_pipeline.callbacks import (
     TrackBSub,
     TrackBSubAction,
 )
 from potential.features.potential_pipeline.render.header import build_subcard_header
+from potential.features.potential_pipeline.render.weekday import (
+    format_date_with_relative,
+)
 from potential.features.potential_pipeline.templates.analysis_templates import (
     SubAnalysesWaitingTemplates,
 )
@@ -29,14 +31,6 @@ from potential.models.card_data import PotentialCardData
 from potential.models.track_state import AnalysisTrackState
 
 logger = structlog.get_logger(__name__)
-
-_DD_MM_YYYY: Final[str] = "%d.%m.%Y"
-
-
-def _ext_word(count: int) -> str:
-    if _lang_var.get() == "uz":
-        return f"{count} marta"
-    return f"{count} {_plural_ru(count, 'раз', 'раза', 'раз')}"
 
 
 def build_sub_analyses_waiting_text(
@@ -46,21 +40,8 @@ def build_sub_analyses_waiting_text(
     now: date,
     error_banner: str = "",
 ) -> str:
-    """Phase S14 Rule 14: universal slim 3-line header + waiting body."""
     assert state.appointment_date is not None
-    _ = now  # urgency now lives in the track-line date, not a hint
-    appt_iso = state.appointment_date.strftime(_DD_MM_YYYY)
-    if state.extension_count > 0:
-        body = SubAnalysesWaitingTemplates.header_with_extension(
-            appointment_iso=appt_iso,
-            count_word=_ext_word(state.extension_count),
-            is_retake=state.is_retake,
-        )
-    else:
-        body = SubAnalysesWaitingTemplates.header(
-            appointment_iso=appt_iso,
-            is_retake=state.is_retake,
-        )
+    body = format_date_with_relative("🧪", state.appointment_date, now)
     header = build_subcard_header(card)
     return f"{header}\n\n{body}{error_banner}"
 
@@ -68,19 +49,13 @@ def build_sub_analyses_waiting_text(
 def _btn(
     text: str, action: TrackBSubAction, *, contact_id: int
 ) -> InlineKeyboardButton:
-    return InlineKeyboardButton(
-        text=text,
-        callback_data=TrackBSub(action=action, contact_id=contact_id).pack(),
+    return styled_button(
+        text,
+        TrackBSub(action=action, contact_id=contact_id).pack(),
     )
 
 
 def build_sub_analyses_waiting_keyboard(*, contact_id: int) -> InlineKeyboardMarkup:
-    """Phase S14 §7.7 Rule 6: 4-button 2+1+1 layout.
-
-    Row 1: positive/negative pair — [✅ Сдала] [❌ Не пришла]
-    Row 2: [📅 Перенести] (compound LLM+DatePicker flow per Rule 11, Phase 10.2)
-    Row 3: [◀ Назад]
-    """
     t = SubAnalysesWaitingTemplates
     cid = contact_id
     A = TrackBSubAction
@@ -88,10 +63,12 @@ def build_sub_analyses_waiting_keyboard(*, contact_id: int) -> InlineKeyboardMar
         inline_keyboard=[
             [
                 _btn(t.btn_arrived(), A.WAITING_ARRIVED, contact_id=cid),
+                _btn(t.btn_reschedule(), A.WAITING_RESCHEDULE, contact_id=cid),
+            ],
+            [
+                _btn(t.btn_back(), A.WAITING_BACK, contact_id=cid),
                 _btn(t.btn_no_show(), A.WAITING_NO_SHOW, contact_id=cid),
             ],
-            [_btn(t.btn_reschedule(), A.WAITING_RESCHEDULE, contact_id=cid)],
-            [_btn(t.btn_back(), A.WAITING_BACK, contact_id=cid)],
         ],
     )
 

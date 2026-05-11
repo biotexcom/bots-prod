@@ -17,7 +17,6 @@ from aiogram.types import (
     InlineKeyboardMarkup,
     Message,
 )
-from aiogram_calendar import SimpleCalendarCallback
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
@@ -29,6 +28,7 @@ from libs.flows.text_input_llm import (
     normalize_text_input,
 )
 from libs.i18n import _lang_var, _t
+from libs.telegram.calendar import CalendarCallback
 from libs.telegram.edit_message import edit_message
 from libs.templates.flows import flow_prompt_text_input
 from potential.features.potential_pipeline.callbacks import (
@@ -276,12 +276,12 @@ def create_dif_reschedule_router() -> Router:
 
     @parent.callback_query(
         StateFilter(DifRescheduleSG.waiting_date),
-        SimpleCalendarCallback.filter(),
+        CalendarCallback.filter(),
     )
     @inject
     async def on_date_selected(
         cb: CallbackQuery,
-        callback_data: SimpleCalendarCallback,
+        callback_data: CalendarCallback,
         state: FSMContext,
         rescheduler: FromDishka[DifRescheduler],
         card_fetcher: FromDishka[CardFetcher],
@@ -293,6 +293,7 @@ def create_dif_reschedule_router() -> Router:
         selected, chosen = await calendar.process_selection(cb, callback_data)
         if not selected:
             return
+        assert chosen is not None
         assert cb.from_user is not None
         data = await state.get_data()
         contact_id = int(data.get("contact_id", 0))

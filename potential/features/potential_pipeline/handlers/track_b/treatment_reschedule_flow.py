@@ -1,4 +1,7 @@
-"""[📅 Перенести] treatment end_date compound 2-stage flow (Phase S14 Rule 11, Task 10.4)."""
+"""[📅 Перенести] treatment end_date compound 2-stage flow.
+
+Phase S14 Rule 11, Task 10.4.
+"""
 
 from __future__ import annotations
 
@@ -7,8 +10,7 @@ from aiogram import Bot, F, Router
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import CallbackQuery, InlineKeyboardButton, Message
-from aiogram_calendar import SimpleCalendarCallback
+from aiogram.types import CallbackQuery, Message
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
@@ -22,11 +24,15 @@ from libs.flows.text_input_llm import (
     normalize_text_input,
 )
 from libs.i18n import _lang_var
-from libs.telegram.edit_message import edit_message
+from libs.telegram.calendar import CalendarCallback
 from libs.templates.flows import flow_prompt_text_input
 from potential.features.potential_pipeline.callbacks import (
     TrackBSub,
     TrackBSubAction,
+)
+from potential.features.potential_pipeline.render.flow_screen import (
+    make_flow_screen_builder,
+    show_stage2_calendar,
 )
 from potential.features.potential_pipeline.render.llm_error_banner import (
     format_llm_error_banner,
@@ -40,7 +46,11 @@ from potential.features.potential_pipeline.render.sub_treatment import (
 from potential.features.potential_pipeline.templates.analysis_templates import (
     SubTreatmentTemplates,
 )
-from potential.services.protocols import CardFetcher, LLMNormalizer, TreatmentRescheduler
+from potential.services.protocols import (
+    CardFetcher,
+    LLMNormalizer,
+    TreatmentRescheduler,
+)
 
 logger = structlog.get_logger(__name__)
 
@@ -56,6 +66,10 @@ def create_treatment_reschedule_router() -> Router:
         entry_filter=TrackBSub.filter(F.action == TrackBSubAction.TREATMENT_RESCHEDULE),
         prompt_text=flow_prompt_text_input,
         btn_cancel_label=SubTreatmentTemplates.btn_cancel_step(),
+        screen_builder=make_flow_screen_builder(
+            context_ru="Перенос лечения",
+            context_uz="Davolanishni ko'chirish",
+        ),
     )
     parent = Router(name="treatment_reschedule_flow")
     parent.include_router(create_text_input_llm_router(config))
@@ -93,24 +107,12 @@ def create_treatment_reschedule_router() -> Router:
             reason_full_uz=ctx.full_uz,
         )
         await state.set_state(TreatmentRescheduleSG.waiting_new_date)
-        lang = _lang_var.get()
-        calendar = build_calendar(lang)
-        kb = await calendar.start_calendar()
-        kb.inline_keyboard.append(
-            [
-                InlineKeyboardButton(
-                    text=SubTreatmentTemplates.btn_cancel_step(),
-                    callback_data=FlowStepCb(step=FlowStepAction.CANCEL).pack(),
-                ),
-            ],
-        )
-        preview = ctx.short_uz if lang == "uz" else ctx.short_ru
-        await edit_message(
-            bot,
-            chat_id=ctx.telegram_id,
-            message_id=ctx.entry_msg_id,
-            text=SubTreatmentTemplates.picker_title_reschedule_with_preview(preview),
-            reply_markup=kb,
+        await show_stage2_calendar(
+            bot=bot,
+            ctx=ctx,
+            cancel_label=SubTreatmentTemplates.btn_cancel_step(),
+            card_fetcher=card_fetcher,
+            lang=_lang_var.get(),
         )
 
     @parent.callback_query(
@@ -144,12 +146,12 @@ def create_treatment_reschedule_router() -> Router:
 
     @parent.callback_query(
         StateFilter(TreatmentRescheduleSG.waiting_new_date),
-        SimpleCalendarCallback.filter(),
+        CalendarCallback.filter(),
     )
     @inject
     async def stage2_calendar_step(
         cb: CallbackQuery,
-        callback_data: SimpleCalendarCallback,
+        callback_data: CalendarCallback,
         state: FSMContext,
         rescheduler: FromDishka[TreatmentRescheduler],
         card_fetcher: FromDishka[CardFetcher],
@@ -161,6 +163,7 @@ def create_treatment_reschedule_router() -> Router:
         selected, chosen = await calendar.process_selection(cb, callback_data)
         if not selected:
             return
+        assert chosen is not None
         assert cb.from_user is not None
         telegram_id = cb.from_user.id
         data = await state.get_data()

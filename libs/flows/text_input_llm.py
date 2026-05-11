@@ -38,12 +38,12 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import (
     CallbackQuery,
-    InlineKeyboardButton,
     InlineKeyboardMarkup,
     Message,
 )
 
 from libs.i18n import _lang_var
+from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message
 from potential.models.llm import NormalizedResult
 from potential.services.protocols import LLMNormalizer
@@ -102,6 +102,26 @@ class SaveContext:
 
 
 AsyncStrGetter = Callable[[int, int, str], Awaitable[str]]
+AsyncScreenBuilder = Callable[[int, int, Any], Awaitable[str]]
+
+
+async def _prepend_screen_header(
+    prompt: str,
+    *,
+    screen_builder: AsyncScreenBuilder | None,
+    telegram_id: int,
+    entity_id: int,
+    container: Any,
+) -> str:
+    """Prepend a flow-screen header block to the prompt text.
+
+    Shared by text_input_llm, date_picker, and preconfirm entry handlers.
+    Returns the prompt unchanged when screen_builder or container is absent.
+    """
+    if screen_builder and container:
+        header_block = await screen_builder(telegram_id, entity_id, container)
+        return f"{header_block}\n\n{prompt}"
+    return prompt
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,6 +134,7 @@ class TextInputLLMConfig:
     btn_cancel_label: str
     entity_id_key: str = "contact_id"
     llm_method: Literal["bilingual", "short"] = "bilingual"
+    screen_builder: AsyncScreenBuilder | None = None
 
     def __post_init__(self) -> None:
         names = {s.split(":")[-1] for s in self.states.__state_names__}
@@ -142,6 +163,8 @@ async def normalize_text_input(
     """
     assert msg.from_user is not None
     assert msg.bot is not None
+
+    await msg.bot.send_chat_action(msg.chat.id, "typing")
 
     try:
         await msg.delete()
@@ -261,9 +284,10 @@ def _kb_cancel_only(cancel_label: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
-                InlineKeyboardButton(
-                    text=cancel_label,
-                    callback_data=FlowStepCb(step=FlowStepAction.CANCEL).pack(),
+                styled_button(
+                    cancel_label,
+                    FlowStepCb(step=FlowStepAction.CANCEL).pack(),
+                    style="primary",
                 ),
             ],
         ],
@@ -284,6 +308,7 @@ def create_text_input_llm_router(config: TextInputLLMConfig) -> Router:
         cb: CallbackQuery,
         state: FSMContext,
         callback_data: CallbackData | None = None,
+        dishka_container: Any = None,
     ) -> None:
         assert cb.from_user is not None
         assert cb.bot is not None
@@ -295,7 +320,14 @@ def create_text_input_llm_router(config: TextInputLLMConfig) -> Router:
         data = await state.get_data()
         entity_id = int(data[config.entity_id_key])
         lang = _lang_var.get()
-        text = await config.prompt_text(cb.from_user.id, entity_id, lang)
+        prompt = await config.prompt_text(cb.from_user.id, entity_id, lang)
+        text = await _prepend_screen_header(
+            prompt,
+            screen_builder=config.screen_builder,
+            telegram_id=cb.from_user.id,
+            entity_id=entity_id,
+            container=dishka_container,
+        )
         await state.update_data(
             entry_thread_id=cb.message.message_thread_id or 0,
             entry_msg_id=cb.message.message_id,

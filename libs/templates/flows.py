@@ -17,8 +17,8 @@ from libs.i18n import _t
 class FlowPrompts:
     """Bilingual prompt strings for text-input + date-picker flows.
 
-    Used by every `TextInputLLMConfig.prompt_text` (one-step save) and every
-    `DatePickerConfig.prompt_text` consumer in the potential pipeline.
+    `text_input()` — used by every `TextInputLLMConfig.prompt_text` consumer.
+    `date_picker()` — used directly by compound-flow stage-2 handlers.
     """
 
     @staticmethod

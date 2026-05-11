@@ -52,10 +52,13 @@ from libs.flows.text_input_llm import (
 from libs.i18n import _lang_var
 from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message
-from libs.templates.flows import flow_prompt_text_input
+from libs.templates.flows import FlowPrompts, flow_prompt_text_input
 from potential.errors import CallbackAlreadyReturned, CallbackQueueWriteError
 from potential.features.potential_pipeline.render.callback_confirm import (
     fire_and_forget_callback_confirm_render,
+)
+from potential.features.potential_pipeline.render.flow_screen import (
+    build_flow_screen_text,
 )
 from potential.features.potential_pipeline.render.llm_error_banner import (
     format_llm_error_banner,
@@ -146,14 +149,14 @@ def build_return_preconfirm_keyboard(
 
 def _build_header(card: PotentialCardData) -> str:
     from potential.features.potential_pipeline.render.header import (
-        build_main_card_header,
+        build_subcard_header,
     )
     from potential.features.potential_pipeline.render.program_line import (
         compute_effective_program,
     )
 
     program_type = compute_effective_program(card.contact, card.events)
-    return build_main_card_header(
+    return build_subcard_header(
         card,
         program_type=program_type,
     )
@@ -369,7 +372,7 @@ def create_callback_flow_router() -> Router:
             return
 
         if reason == ReturnReason.CUSTOM:
-            await _handle_custom(cb, state, bot)
+            await _handle_custom(cb, state, bot, card_fetcher)
             return
 
         data = await state.get_data()
@@ -600,19 +603,30 @@ async def _handle_custom(
     cb: CallbackQuery,
     state: FSMContext,
     bot: Bot,
+    card_fetcher: CardFetcher,
 ) -> None:
     assert cb.from_user is not None
     assert cb.bot is not None
     data = await state.get_data()
     entity_id = int(data["contact_id"])
-    lang = _lang_var.get()
-    text = await flow_prompt_text_input(cb.from_user.id, entity_id, lang)
+    card = await card_fetcher.fetch_card(
+        contact_id=entity_id,
+        telegram_id=cb.from_user.id,
+    )
+    header_block = build_flow_screen_text(
+        card=card,
+        context_ru="В обзвон",
+        context_uz="Qo'ng'iroqqa",
+    )
+    prompt = FlowPrompts.text_input()
+    text = f"{header_block}\n\n{prompt}"
     kb = InlineKeyboardMarkup(
         inline_keyboard=[
             [
-                InlineKeyboardButton(
-                    text=CallbackFlowTemplates.btn_cancel_label(),
-                    callback_data=FlowStepCb(step=FlowStepAction.CANCEL).pack(),
+                styled_button(
+                    CallbackFlowTemplates.btn_cancel_label(),
+                    FlowStepCb(step=FlowStepAction.CANCEL).pack(),
+                    style="primary",
                 ),
             ],
         ],

@@ -28,6 +28,9 @@ from potential.features.potential_pipeline.callbacks import (
     FinalSub,
     FinalSubAction,
 )
+from potential.features.potential_pipeline.render.flow_screen import (
+    make_flow_screen_builder,
+)
 from potential.features.potential_pipeline.render.list_view import (
     fire_and_forget_list_render,
 )
@@ -68,6 +71,10 @@ def create_finale_not_joined_router() -> Router:
         entry_filter=FinalSub.filter(F.action == FinalSubAction.NOT_JOINED),
         prompt_text=flow_prompt_text_input,
         btn_cancel_label=FinaleNotJoinedTemplates.btn_cancel(),
+        screen_builder=make_flow_screen_builder(
+            context_ru="Не попала",
+            context_uz="Qo'shilmadi",
+        ),
     )
     parent = Router(name="finale_not_joined_flow")
     parent.include_router(create_text_input_llm_router(config))

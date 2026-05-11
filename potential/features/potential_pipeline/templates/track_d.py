@@ -19,7 +19,7 @@ class SubDifTemplates:
 
     @staticmethod
     def btn_skipped() -> str:
-        return _t(ru="❌ Не уколола", uz="❌ Yuborilmadi")
+        return _t(ru="❌ Отменить", uz="❌ Bekor qilish")
 
     @staticmethod
     def btn_reschedule() -> str:

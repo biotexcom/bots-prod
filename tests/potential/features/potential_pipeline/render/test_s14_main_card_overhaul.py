@@ -56,15 +56,15 @@ class TestNoBanners:
             events=[],
             track_a=PeriodTrackState(
                 kind=TrackStateKind.WAITING_PERIOD,
-                expected=date(2026, 5, 10),
+                expected=date(2027, 5, 10),
             ),
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.ANALYSIS_ACTIVE,
-                appointment_date=date(2026, 5, 15),
+                appointment_date=date(2027, 5, 15),
             ),
             track_c=OtherTrackState(
                 kind=TrackStateKind.OTHER_ACTIVE,
-                end_date=date(2026, 5, 20),
+                end_date=date(2027, 5, 20),
                 description_ru="Диета",
                 description_uz="Dieta",
             ),

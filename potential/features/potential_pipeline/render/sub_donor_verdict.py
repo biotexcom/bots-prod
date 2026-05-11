@@ -14,6 +14,7 @@ from aiogram import Bot
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from libs.common.time import business_today
+from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message
 from potential.features.potential_pipeline.callbacks import (
     TrackBSub,
@@ -25,7 +26,9 @@ from potential.features.potential_pipeline.render.header import (
 from potential.features.potential_pipeline.render.program_line import (
     compute_effective_program,
 )
-from potential.features.potential_pipeline.render.weekday import format_day_month
+from potential.features.potential_pipeline.render.weekday import (
+    format_date_with_relative,
+)
 from potential.features.potential_pipeline.templates.analysis_templates import (
     SubDonorVerdictTemplates,
 )
@@ -39,8 +42,11 @@ def build_sub_donor_verdict_text(
     *,
     card: PotentialCardData,
     state: AnalysisTrackState,
+    now: date | None = None,
     error_banner: str = "",
 ) -> str:
+    if now is None:
+        now = business_today()
     program_type = compute_effective_program(card.contact, card.events)
     header = build_subcard_header(card, program_type=program_type)
     if state.donor_verdict_at is None:
@@ -51,18 +57,19 @@ def build_sub_donor_verdict_text(
             substage=state.substage,
         )
         return f"{header}{error_banner}"
-    body = SubDonorVerdictTemplates.body(
-        day_month=format_day_month(state.donor_verdict_at),
-    )
+    body = format_date_with_relative("🥼🥼", state.donor_verdict_at, now, warn=False)
     return f"{header}\n\n{body}{error_banner}"
 
 
 def _btn(
-    text: str, action: TrackBSubAction, *, contact_id: int,
+    text: str,
+    action: TrackBSubAction,
+    *,
+    contact_id: int,
 ) -> InlineKeyboardButton:
-    return InlineKeyboardButton(
-        text=text,
-        callback_data=TrackBSub(action=action, contact_id=contact_id).pack(),
+    return styled_button(
+        text,
+        TrackBSub(action=action, contact_id=contact_id).pack(),
     )
 
 

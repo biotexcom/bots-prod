@@ -72,7 +72,7 @@ def _state(
     )
 
 
-def test_text_header_ru(ru: None) -> None:
+def test_text_s20_format_ru(ru: None) -> None:
     _ = ru
     state = _state()
     text = build_sub_analyses_result_text(
@@ -80,21 +80,12 @@ def test_text_header_ru(ru: None) -> None:
         state=state,
         now=date(2026, 4, 19),
     )
-    assert "Анализы: сдала 18.04.2026" in text
+    assert "🥼" in text
+    assert "18 апр." in text
+    assert "Анализы:" not in text
 
 
-def test_text_retake_header_ru(ru: None) -> None:
-    _ = ru
-    state = _state(is_retake=True)
-    text = build_sub_analyses_result_text(
-        card=_card(state),
-        state=state,
-        now=date(2026, 4, 19),
-    )
-    assert "Пересдала анализы 18.04.2026" in text
-
-
-def test_text_uz(uz: None) -> None:
+def test_text_s20_format_uz(uz: None) -> None:
     _ = uz
     state = _state()
     text = build_sub_analyses_result_text(
@@ -102,23 +93,25 @@ def test_text_uz(uz: None) -> None:
         state=state,
         now=date(2026, 4, 19),
     )
-    assert "topshirgan" in text
+    assert "🥼" in text
+    assert "topshirgan" not in text
 
 
-def test_keyboard_2_2_1_layout_per_rule_6(ru: None) -> None:
-    """Phase S14 §7.7 Rule 6: sub_analyses_result renders 5 buttons in 2+2+1.
-
-    Row 1: [✅ Подходит] [❌ Не подошла]      (positive/negative pair)
-    Row 2: [🤒 Лечение] [📅 Перенести]        (secondary actions)
-    Row 3: [◀ Назад]
-    """
+def test_keyboard_2x2_layout(ru: None) -> None:
     _ = ru
     kb = build_sub_analyses_result_keyboard(contact_id=42)
     rows = kb.inline_keyboard
-    assert len(rows) == 3, f"Expected 3 rows, got {len(rows)}"
-    assert [b.text for b in rows[0]] == ["✅ Подходит", "❌ Не подошла"]
-    assert [b.text for b in rows[1]] == ["🤒 Лечение", "📅 Перенести"]
-    assert [b.text for b in rows[2]] == ["◀ Назад"]
+    assert len(rows) == 2
+    assert [b.text for b in rows[0]] == ["✅ Всё ок", "🤒 Лечение"]
+    assert [b.text for b in rows[1]] == ["◀ Назад", "🔴 Не подходит"]
+
+
+def test_all_buttons_blue(ru: None) -> None:
+    _ = ru
+    kb = build_sub_analyses_result_keyboard(contact_id=42)
+    for row in kb.inline_keyboard:
+        for btn in row:
+            assert btn.style == "primary"
 
 
 def test_keyboard_callback_prefix(ru: None) -> None:

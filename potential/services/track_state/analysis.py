@@ -57,7 +57,7 @@ def _parse_iso_date(raw: str) -> date:
 
     Accepts both pure date ISO ('2026-04-02') and full datetime ISO
     ('2026-04-02T00:00:00') because earlier versions of the analyses_picker
-    handler stored aiogram_calendar's `datetime` return as `.isoformat()`
+    handler stored the calendar's `datetime` return as `.isoformat()`
     without coercing to date — corrupt payloads are still in production DB.
     """
     return date.fromisoformat(raw.split("T", 1)[0])

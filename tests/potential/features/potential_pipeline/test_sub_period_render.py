@@ -77,7 +77,7 @@ def _state_extended() -> PeriodTrackState:
     )
 
 
-def test_text_in_time_ru(ru: None) -> None:
+def test_text_s20_format_ru(ru: None) -> None:
     _ = ru
     state = _state_in_time()
     text = build_sub_period_text(
@@ -86,37 +86,30 @@ def test_text_in_time_ru(ru: None) -> None:
         now=date(2026, 4, 18),
     )
     assert "👩 Мухаббатхон" in text
-    assert "⏳ Ждём месячные до 25.04.2026" in text
+    assert "🌙" in text
+    assert "25 апр." in text
+    assert "через 7 дн." in text
+    assert "Ждём месячные" not in text
 
 
-def test_text_extended_ru(ru: None) -> None:
-    _ = ru
-    state = _state_extended()
-    text = build_sub_period_text(
-        card=_card(state),
-        state=state,
-        now=date(2026, 4, 25),
-    )
-    assert "(перенесено 1 раз)" in text
-
-
-def test_keyboard_2_1_1_layout_per_rule_6(ru: None) -> None:
-    """Phase S14 §7.7 Rule 6: sub_period renders 4 buttons in 2+1+1 layout.
-
-    Row 1: [✅ Начались] [❌ Не начались]      (positive/negative pair)
-    Row 2: [📅 Перенести]
-    Row 3: [◀ Назад]
-    """
+def test_keyboard_2x2_layout(ru: None) -> None:
     _ = ru
     kb = build_sub_period_keyboard(contact_id=42)
     rows = kb.inline_keyboard
-    assert len(rows) == 3, f"Expected 3 rows, got {len(rows)}"
-    assert [b.text for b in rows[0]] == ["✅ Начались", "❌ Не начались"]
-    assert [b.text for b in rows[1]] == ["📅 Перенести"]
-    assert [b.text for b in rows[2]] == ["◀ Назад"]
+    assert len(rows) == 2, f"Expected 2 rows, got {len(rows)}"
+    assert [b.text for b in rows[0]] == ["✅ Начались", "📅 Перенести"]
+    assert [b.text for b in rows[1]] == ["◀ Назад", "❌ Не начались"]
 
 
-def test_text_in_time_uz(uz: None) -> None:
+def test_all_buttons_blue(ru: None) -> None:
+    _ = ru
+    kb = build_sub_period_keyboard(contact_id=42)
+    for row in kb.inline_keyboard:
+        for btn in row:
+            assert btn.style == "primary", f"Button '{btn.text}' style={btn.style}"
+
+
+def test_text_s20_format_uz(uz: None) -> None:
     _ = uz
     state = _state_in_time()
     text = build_sub_period_text(
@@ -124,4 +117,5 @@ def test_text_in_time_uz(uz: None) -> None:
         state=state,
         now=date(2026, 4, 18),
     )
-    assert "Oylik kutilmoqda" in text
+    assert "🌙" in text
+    assert "Oylik kutilmoqda" not in text

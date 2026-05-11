@@ -19,7 +19,7 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import TypedDict
+from typing import Any, TypedDict
 
 import structlog
 from aiogram import F, Router
@@ -35,13 +35,16 @@ from aiogram.types import (
 )
 
 from libs.flows.text_input_llm import (
+    AsyncScreenBuilder,
     FlowStepAction,
     FlowStepCb,
     SaveContext,
     TextInputLLMConfig,
+    _prepend_screen_header,
     create_text_input_llm_router,
 )
 from libs.i18n import _lang_var
+from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message
 
 logger = structlog.get_logger(__name__)
@@ -88,6 +91,7 @@ class PreconfirmConfig:
     btn_cancel_label: str
     text_input: TextInputLLMConfig  # inner config (re-used)
     entity_id_key: str = "contact_id"
+    screen_builder: AsyncScreenBuilder | None = None
 
     def __post_init__(self) -> None:
         names = {s.split(":")[-1] for s in self.states.__state_names__}
@@ -161,33 +165,40 @@ def create_preconfirm_router(config: PreconfirmConfig) -> Router:
     def _kb(suggestions: list[Suggestion]) -> InlineKeyboardMarkup:
         rows: list[list[InlineKeyboardButton]] = [
             [
-                InlineKeyboardButton(
-                    text=s.label,
-                    callback_data=SugCb(action=_SugAction.PICK, idx=idx).pack(),
+                styled_button(
+                    s.label,
+                    SugCb(action=_SugAction.PICK, idx=idx).pack(),
+                    style="primary",
                 ),
             ]
             for idx, s in enumerate(suggestions)
         ]
         rows.append(
             [
-                InlineKeyboardButton(
-                    text=config.manual_button_label,
-                    callback_data=SugCb(action=_SugAction.MANUAL).pack(),
+                styled_button(
+                    config.manual_button_label,
+                    SugCb(action=_SugAction.MANUAL).pack(),
+                    style="primary",
                 ),
             ]
         )
         rows.append(
             [
-                InlineKeyboardButton(
-                    text=config.btn_cancel_label,
-                    callback_data=FlowStepCb(step=FlowStepAction.CANCEL).pack(),
+                styled_button(
+                    config.btn_cancel_label,
+                    FlowStepCb(step=FlowStepAction.CANCEL).pack(),
+                    style="primary",
                 ),
             ]
         )
         return InlineKeyboardMarkup(inline_keyboard=rows)
 
     @router.callback_query(config.entry_filter)
-    async def _on_entry(cb: CallbackQuery, state: FSMContext) -> None:
+    async def _on_entry(
+        cb: CallbackQuery,
+        state: FSMContext,
+        dishka_container: Any = None,
+    ) -> None:
         assert cb.from_user is not None
         assert cb.bot is not None
         assert isinstance(cb.message, Message)
@@ -199,8 +210,14 @@ def create_preconfirm_router(config: PreconfirmConfig) -> Router:
             entity_id,
             lang,
         )
-        text = await config.prompt_text(cb.from_user.id, entity_id, lang)
-        # Persist suggestions so PICK callback can look up by index across restarts.
+        prompt = await config.prompt_text(cb.from_user.id, entity_id, lang)
+        text = await _prepend_screen_header(
+            prompt,
+            screen_builder=config.screen_builder,
+            telegram_id=cb.from_user.id,
+            entity_id=entity_id,
+            container=dishka_container,
+        )
         persisted: list[_SuggestionDict] = [
             {
                 "code": s.code,
@@ -231,23 +248,32 @@ def create_preconfirm_router(config: PreconfirmConfig) -> Router:
     async def _on_manual_fallthrough(
         cb: CallbackQuery,
         state: FSMContext,
+        dishka_container: Any = None,
     ) -> None:
-        # Switch state to inner flow's waiting_input; inner router owns the rest.
         assert cb.from_user is not None
         assert cb.bot is not None
         data = await state.get_data()
+        entity_id = int(data[config.entity_id_key])
         lang = _lang_var.get()
-        text = await config.text_input.prompt_text(
+        prompt = await config.text_input.prompt_text(
             cb.from_user.id,
-            int(data[config.entity_id_key]),
+            entity_id,
             lang,
+        )
+        text = await _prepend_screen_header(
+            prompt,
+            screen_builder=config.screen_builder,
+            telegram_id=cb.from_user.id,
+            entity_id=entity_id,
+            container=dishka_container,
         )
         kb = InlineKeyboardMarkup(
             inline_keyboard=[
                 [
-                    InlineKeyboardButton(
-                        text=config.btn_cancel_label,
-                        callback_data=FlowStepCb(step=FlowStepAction.CANCEL).pack(),
+                    styled_button(
+                        config.btn_cancel_label,
+                        FlowStepCb(step=FlowStepAction.CANCEL).pack(),
+                        style="primary",
                     ),
                 ]
             ],

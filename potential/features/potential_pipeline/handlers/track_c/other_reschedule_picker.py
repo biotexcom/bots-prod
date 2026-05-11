@@ -1,4 +1,7 @@
-"""[📅 Перенести] other end_date compound 2-stage flow (Phase S14 Rule 11, Task 10.5)."""
+"""[📅 Перенести] other end_date compound 2-stage flow.
+
+Phase S14 Rule 11, Task 10.5.
+"""
 
 from __future__ import annotations
 
@@ -7,8 +10,7 @@ from aiogram import Bot, F, Router
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import CallbackQuery, InlineKeyboardButton, Message
-from aiogram_calendar import SimpleCalendarCallback
+from aiogram.types import CallbackQuery, Message
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
@@ -22,11 +24,15 @@ from libs.flows.text_input_llm import (
     normalize_text_input,
 )
 from libs.i18n import _lang_var
-from libs.telegram.edit_message import edit_message
+from libs.telegram.calendar import CalendarCallback
 from libs.templates.flows import flow_prompt_text_input
 from potential.features.potential_pipeline.callbacks import (
     TrackCSub,
     TrackCSubAction,
+)
+from potential.features.potential_pipeline.render.flow_screen import (
+    make_flow_screen_builder,
+    show_stage2_calendar,
 )
 from potential.features.potential_pipeline.render.llm_error_banner import (
     format_llm_error_banner,
@@ -56,6 +62,10 @@ def create_other_reschedule_router() -> Router:
         entry_filter=TrackCSub.filter(F.action == TrackCSubAction.OTHER_RESCHEDULE),
         prompt_text=flow_prompt_text_input,
         btn_cancel_label=SubOtherTemplates.btn_cancel_step(),
+        screen_builder=make_flow_screen_builder(
+            context_ru="Перенос",
+            context_uz="Ko'chirish",
+        ),
     )
     parent = Router(name="other_reschedule_flow")
     parent.include_router(create_text_input_llm_router(config))
@@ -93,24 +103,12 @@ def create_other_reschedule_router() -> Router:
             reason_full_uz=ctx.full_uz,
         )
         await state.set_state(OtherRescheduleSG.waiting_new_date)
-        lang = _lang_var.get()
-        calendar = build_calendar(lang)
-        kb = await calendar.start_calendar()
-        kb.inline_keyboard.append(
-            [
-                InlineKeyboardButton(
-                    text=SubOtherTemplates.btn_cancel_step(),
-                    callback_data=FlowStepCb(step=FlowStepAction.CANCEL).pack(),
-                ),
-            ],
-        )
-        preview = ctx.short_uz if lang == "uz" else ctx.short_ru
-        await edit_message(
-            bot,
-            chat_id=ctx.telegram_id,
-            message_id=ctx.entry_msg_id,
-            text=SubOtherTemplates.picker_title_reschedule_with_preview(preview),
-            reply_markup=kb,
+        await show_stage2_calendar(
+            bot=bot,
+            ctx=ctx,
+            cancel_label=SubOtherTemplates.btn_cancel_step(),
+            card_fetcher=card_fetcher,
+            lang=_lang_var.get(),
         )
 
     @parent.callback_query(
@@ -144,12 +142,12 @@ def create_other_reschedule_router() -> Router:
 
     @parent.callback_query(
         StateFilter(OtherRescheduleSG.waiting_new_date),
-        SimpleCalendarCallback.filter(),
+        CalendarCallback.filter(),
     )
     @inject
     async def stage2_calendar_step(
         cb: CallbackQuery,
-        callback_data: SimpleCalendarCallback,
+        callback_data: CalendarCallback,
         state: FSMContext,
         rescheduler: FromDishka[OtherRescheduler],
         card_fetcher: FromDishka[CardFetcher],
@@ -161,6 +159,7 @@ def create_other_reschedule_router() -> Router:
         selected, chosen = await calendar.process_selection(cb, callback_data)
         if not selected:
             return
+        assert chosen is not None
         assert cb.from_user is not None
         telegram_id = cb.from_user.id
         data = await state.get_data()

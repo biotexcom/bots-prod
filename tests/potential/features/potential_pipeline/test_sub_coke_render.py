@@ -67,59 +67,43 @@ def _state(day: int) -> PeriodTrackState:
     )
 
 
-def test_text_header_ru(ru: None) -> None:
+def test_body_uses_coke_track_line_format(ru: None) -> None:
     _ = ru
-    state = _state(1)
+    state = _state(5)
     text = build_sub_coke_text(
         card=_card(state),
         state=state,
-        now=date(2026, 4, 25),
+        now=date(2026, 4, 29),
     )
-    assert "💊 Пьёт коки с 25.04.2026" in text
+    assert "💊" in text
+    assert "5/21" in text
+    assert "Пьёт коки" not in text
 
 
-def test_keyboard_5_buttons_2_2_1_layout(ru: None) -> None:
-    """Phase S14 §7.7 Rule 6: sub_coke renders 5 buttons in 2+2+1 layout.
-
-    Row 1: [✅ Закончила курс] [❌ Перестала пить]
-    Row 2: [📅 Перенести] [📅 Продлить]
-    Row 3: [◀ Назад]
-    """
+def test_keyboard_2x2_layout(ru: None) -> None:
     _ = ru
     kb = build_sub_coke_keyboard(contact_id=42)
-    assert len(kb.inline_keyboard) == 3, (
-        f"Expected 3 rows, got {len(kb.inline_keyboard)}"
-    )
-    assert [b.text for b in kb.inline_keyboard[0]] == [
-        "✅ Закончила курс",
-        "❌ Перестала пить",
-    ]
-    assert [b.text for b in kb.inline_keyboard[1]] == ["📅 Перенести", "📅 Продлить"]
-    assert [b.text for b in kb.inline_keyboard[2]] == ["◀ Назад"]
+    rows = kb.inline_keyboard
+    assert len(rows) == 2
+    assert [b.text for b in rows[0]] == ["✅ Готово", "📅 Перенести"]
+    assert [b.text for b in rows[1]] == ["◀ Назад", "❌ Перестала"]
 
 
-def test_keyboard_extend_button_carries_coke_extend_action(ru: None) -> None:
-    """[📅 Продлить] callback must encode `PeriodSubAction.COKE_EXTEND`."""
-    from potential.features.potential_pipeline.callbacks import (
-        PeriodSub,
-        PeriodSubAction,
-    )
-
+def test_all_buttons_blue(ru: None) -> None:
     _ = ru
     kb = build_sub_coke_keyboard(contact_id=42)
-    extend_btn = kb.inline_keyboard[1][1]
-    assert extend_btn.callback_data is not None
-    unpacked = PeriodSub.unpack(extend_btn.callback_data)
-    assert unpacked.action is PeriodSubAction.COKE_EXTEND
-    assert unpacked.contact_id == 42
+    for row in kb.inline_keyboard:
+        for btn in row:
+            assert btn.style == "primary"
 
 
 def test_uz_branch(uz: None) -> None:
     _ = uz
-    state = _state(1)
+    state = _state(5)
     text = build_sub_coke_text(
         card=_card(state),
         state=state,
-        now=date(2026, 4, 25),
+        now=date(2026, 4, 29),
     )
-    assert "Kokini ichmoqda" in text
+    assert "💊" in text
+    assert "Kokini ichmoqda" not in text
