@@ -78,7 +78,8 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 | Phase | Status | Design | Plan |
 |---|---|---|---|
 | S21 — Sub-card + flow UX polish (6 items: header, buttons, calendar, LLM popup) | scoped | `docs/plans/2026-05-07-phase-s21-design.md` | — |
-| S22 — Search & filter UX polish (17 items: search pagination, filter sort, sub-filters, icons) | scoped | `docs/plans/2026-05-08-phase-s22-design.md` | — |
+| S22 — Search & filter UX polish (18 items: search pagination, filter sort, sub-filters, icons, empty filter red) | scoped | `docs/plans/2026-05-08-phase-s22-design.md` | — |
+| S23 — Button colors, layout & simplified blocking (3-color system, DIF/Вылет split, max 2 parallel, Изменить always visible) | scoped | `docs/plans/2026-05-11-phase-s23-design.md` | — |
 
 ## Persistent project rules (apply to every phase)
 - **Bilingual UI** — every trainee-facing string via `libs.i18n._t(ru, uz)`. Hardcoded Russian forbidden except for persisted enum values, log event names, exception messages, code comments. See `.claude/rules/templates.md`.

@@ -427,6 +427,26 @@ libs/telegram/
 
 ---
 
+## 18. Empty filter — red button + popup
+
+**Problem:** Trainee taps a filter button (Level 1 or Level 2) but there are 0 contacts in that category. Button should indicate this visually.
+
+**Fix:** Any filter/sub-filter button with 0 matching contacts → 🔴 red. On click → popup:
+- RU: «Нет кандидаток в этой категории»
+- UZ: «Bu kategoriyada nomzod yo'q»
+
+Applies to ALL levels:
+- Level 1: `[🆕]`, `[💊🌙]`, `[🥼🤒🧪]`, `[🔖]`, `[✈️💉]`, `[💤]`
+- Level 2: `[💊]`, `[🌙]`, `[🥼]`, `[🤒]`, `[🧪]`, `[✈️]`, `[💉]`
+
+Counts computed on filter menu open (same `compute_counts` call). Sub-filter counts computed on Level 2 open.
+
+**Applies to return from card too:** when trainee returns to list after removing a contact (archive/обзвон/улетела), counts are recomputed. If the active filter/sub-filter now has 0 contacts → its button turns 🔴.
+
+**Search too:** if trainee returns and the active search query matches 0 contacts → search button `[🔍 «query»]` turns 🔴 + list text **«Ничего не найдено»** / **«Hech narsa topilmadi»**.
+
+---
+
 ## Pre-mortem
 
 | ID | Risk | Mitigation |
