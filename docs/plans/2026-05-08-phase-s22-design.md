@@ -459,3 +459,19 @@ Counts computed on filter menu open (same `compute_counts` call). Sub-filter cou
 | PM-S22-6 | Contact removal while filter active may shift pagination unexpectedly | Re-fetch and re-render after removal — if page becomes empty, show previous page |
 | PM-S22-7 | Header `4/34` count requires computing both filtered and total counts | Total is already known; filtered count is the `len(filtered)` — no extra query |
 | PM-S22-8 | `🎉 → ✈️` change must be synced with S20 if both land in same release | S22 only touches filter button; S20 handles list/card `↳` lines. No conflict |
+
+---
+
+## §19. Максимальная скорость отклика (список + фильтры + поиск + пагинация)
+
+Каждое действие trainee (фильтрация, поиск, пагинация, переход в карточку и обратно) должно ощущаться мгновенным. Бороться за каждую секунду.
+**Принципы:**
+- Fire-and-forget `edit_message` — handler не ждёт ответа от Telegram, `CallbackAnswerMiddleware(pre=True)` убирает спиннер мгновенно.
+- DB-запросы параллельно через `asyncio.gather` где возможно (fetch contacts + compute counts одновременно).
+- Кэширование filter counts в Redis с коротким TTL — не пересчитывать на каждый клик.
+- Минимизация payload: не перестраивать клавиатуру если она не изменилась.
+- Предзагрузка следующей/предыдущей страницы при пагинации.
+
+### Redis pipeline для списка
+Сейчас каждый клик делает 3+ отдельных Redis round-trip (`get_session`, `get_ui_state`, `get_filter`) по ~10ms каждый = ~30ms. С `redis.pipeline()` — один round-trip ~10ms. Выигрыш ~20ms на каждый клик.
+**Файлы:** `RedisPotentialSession` — добавить метод `get_all_state(tid)` который читает session + ui_state + filter за один pipeline call.
