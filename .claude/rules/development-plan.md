@@ -77,8 +77,6 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 
 | Phase | Status | Design | Plan |
 |---|---|---|---|
-| S22b — filter-aware sort + matched-line promotion (§8, §9, §11, §12) | scoped | `docs/plans/2026-05-08-phase-s22-design.md` | — |
-| S22c — pagination/card selection on filter & search + header counter + mutex (§2, §13, §15, §16, §17) | scoped | `docs/plans/2026-05-08-phase-s22-design.md` | — |
 | S23 — Button colors, layout & simplified blocking (3-color system, DIF/Вылет split, max 2 parallel, Изменить always visible) | scoped | `docs/plans/2026-05-11-phase-s23-design.md` | — |
 
 ## Persistent project rules (apply to every phase)
