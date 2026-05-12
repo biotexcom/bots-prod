@@ -11,7 +11,7 @@ from potential.features.potential_pipeline.render.list_view import (
     build_list_keyboard,
     build_list_text,
 )
-from potential.models.enums import CardMode, PriorityGroup, TrackStateKind
+from potential.models.enums import CardMode, FilterCategory, PriorityGroup, TrackStateKind
 from potential.models.list_page import CandidateRow, ListPageData
 from potential.models.track_state import (
     AnalysisTrackState,
@@ -239,3 +239,66 @@ def test_filter_with_zero_matches_shows_header_only() -> None:
     )
     text = build_list_text(data)
     assert "<b>0/0</b>" in text
+
+
+def test_empty_list_with_search_query_shows_not_found_ru() -> None:
+    _lang_var.set("ru")
+    data = _pd(
+        (),
+        page=1,
+        total_pages=0,
+        total=0,
+        filter=None,
+        counts={},
+        search_query="мама",
+    )
+    text = build_list_text(data)
+    assert "«Ничего не найдено»" in text
+    assert "Пока нет" not in text
+
+
+def test_empty_list_with_search_query_shows_not_found_uz() -> None:
+    _lang_var.set("uz")
+    data = _pd(
+        (),
+        page=1,
+        total_pages=0,
+        total=0,
+        filter=None,
+        counts={},
+        search_query="мама",
+    )
+    text = build_list_text(data)
+    assert "«Hech narsa topilmadi»" in text
+
+
+def test_empty_list_with_filter_still_shows_category_text() -> None:
+    _lang_var.set("ru")
+    data = _pd(
+        (),
+        page=1,
+        total_pages=0,
+        total=0,
+        filter=FilterCategory.NEW,
+        counts=dict.fromkeys(FilterCategory, 0),
+        total_unfiltered=10,
+        search_query=None,
+    )
+    text = build_list_text(data)
+    assert "Новых нет" in text
+    assert "Ничего не найдено" not in text
+
+
+def test_empty_list_no_search_no_filter_shows_placeholder() -> None:
+    _lang_var.set("ru")
+    data = _pd(
+        (),
+        page=1,
+        total_pages=0,
+        total=0,
+        filter=None,
+        counts={},
+        search_query=None,
+    )
+    text = build_list_text(data)
+    assert "Пока нет кандидаток" in text

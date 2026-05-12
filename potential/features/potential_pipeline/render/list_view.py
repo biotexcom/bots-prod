@@ -86,9 +86,9 @@ def build_list_text(data: ListPageData, *, today: date | None = None) -> str:
         )
 
     if not data.rows:
-        # Empty-state body. PM-S11-11: distinguish "pipeline empty" from
-        # "filter narrowed to zero".
-        if data.filter is not None:
+        if data.search_query is not None:
+            body = ListTemplates.empty_search_results()
+        elif data.filter is not None:
             body = ListTemplates.empty_state_for(data.filter)
         else:
             body = ListTemplates.empty_placeholder()

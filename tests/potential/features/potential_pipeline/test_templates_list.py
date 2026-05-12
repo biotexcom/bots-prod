@@ -216,3 +216,21 @@ def test_header_with_filter_same_format() -> None:
     )
     assert text == f"<b>🗓 Чт, 7 мая</b>  <b>5/12</b>\n{_SEPARATOR}"
     assert "фильтр" not in text.lower()
+
+
+def test_empty_search_results_ru() -> None:
+    _lang_var.set("ru")
+    assert ListTemplates.empty_search_results() == "<b>«Ничего не найдено»</b>"
+
+
+def test_empty_search_results_uz() -> None:
+    _lang_var.set("uz")
+    assert ListTemplates.empty_search_results() == "<b>«Hech narsa topilmadi»</b>"
+
+
+def test_empty_search_results_uz_differs_from_ru() -> None:
+    _lang_var.set("ru")
+    ru = ListTemplates.empty_search_results()
+    _lang_var.set("uz")
+    uz = ListTemplates.empty_search_results()
+    assert ru != uz

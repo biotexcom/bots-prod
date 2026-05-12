@@ -93,6 +93,13 @@ class ListTemplates:
         return FilterMenuTemplates.empty_state_for(category)
 
     @staticmethod
+    def empty_search_results() -> str:
+        return _t(
+            ru="<b>«Ничего не найдено»</b>",
+            uz="<b>«Hech narsa topilmadi»</b>",
+        )
+
+    @staticmethod
     def row(*, index: int, name: str | None, state_lines: list[str]) -> str:
         from html import escape
 
