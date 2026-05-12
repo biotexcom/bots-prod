@@ -93,6 +93,7 @@ async def handle_pot_card_action(
         ui = await session.get_ui_state(telegram_id)
         page = ui["page"] or 1
         filter_key = ui["filter"]
+        search_query = ui["search_query"]
         active_filter = parse_filter_or_default(filter_key)
         await state.clear()
         msg_id = await trainee_session.get_main_msg_id(telegram_id)
@@ -103,12 +104,15 @@ async def handle_pot_card_action(
             telegram_id,
             filter_=active_filter,
             page=page,
+            search_query=search_query,
         )
         await session.save_ui_state(
             telegram_id,
             page=page_data.page,
             filter_key=filter_key,
             opened_contact_id=None,
+            search_query=search_query,
+            sub_filter=None,
         )
         fire_and_forget_list_render(
             callback.bot,

@@ -9,6 +9,11 @@ from __future__ import annotations
 import structlog
 from aiogram import F, Router, flags
 from aiogram.enums import ContentType
+from aiogram.exceptions import (
+    TelegramBadRequest,
+    TelegramForbiddenError,
+    TelegramNotFound,
+)
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
@@ -16,7 +21,9 @@ from aiogram.utils.callback_answer import CallbackAnswer
 from dishka.integrations.aiogram import FromDishka, inject
 
 from call_bot.repositories.redis_session import RedisTraineeSession
-from potential.features.potential_pipeline.callbacks import PotSearchMeta
+from libs.telegram.edit_message import edit_keyboard, edit_message
+from potential.features.potential_pipeline.callbacks import PotSearchMeta, PotSearchPage
+from potential.features.potential_pipeline.render.keyboard_parts import DEAD_END_POPUP
 from potential.features.potential_pipeline.render.list_view import (
     build_list_text,
 )
@@ -26,6 +33,9 @@ from potential.features.potential_pipeline.render.search_view import (
 )
 from potential.features.potential_pipeline.states import SearchSG
 from potential.features.potential_pipeline.templates.list import ListTemplates
+from potential.features.potential_pipeline.templates.main_card import (
+    MainCardTemplates,
+)
 from potential.models.enums import PotSearchAction
 from potential.repositories.redis_potential_session import RedisPotentialSession
 from potential.services.protocols import ListPageFetcher
@@ -80,8 +90,8 @@ async def handle_search_text_input(
 
     try:
         await message.delete()
-    except Exception:
-        logger.debug("search_delete_msg_failed", telegram_id=tid)
+    except (TelegramBadRequest, TelegramNotFound, TelegramForbiddenError):
+        logger.warning("search_delete_msg_failed", telegram_id=tid)
 
     if len(query) > _MAX_QUERY_LEN:
         await message.answer(ListTemplates.popup_search_too_long())
@@ -91,19 +101,19 @@ async def handle_search_text_input(
     if msg_id is None:
         return
 
+    query_or_none = query or None
     ui = await session.get_ui_state(tid)
     await session.save_ui_state(
         tid, page=1, filter_key=None,
         opened_contact_id=ui["opened_contact_id"],
-        search_query=query if query else None,
+        search_query=query_or_none,
     )
 
     page_data = await list_fetcher.fetch_page(
-        tid, filter_=None, page=1, search_query=query if query else None,
+        tid, filter_=None, page=1, search_query=query_or_none,
     )
     list_text = build_list_text(page_data)
-    search_kb = build_search_keyboard(query=query if query else None)
-    from libs.telegram.edit_message import edit_message
+    search_kb = build_search_keyboard(query=query_or_none, data=page_data)
     await edit_message(
         message.bot, chat_id=tid, message_id=msg_id,
         text=list_text, reply_markup=search_kb,
@@ -137,8 +147,7 @@ async def handle_search_reset(
         return
     page_data = await list_fetcher.fetch_page(tid, filter_=None, page=1)
     list_text = build_list_text(page_data)
-    search_kb = build_search_keyboard(query=None)
-    from libs.telegram.edit_message import edit_message
+    search_kb = build_search_keyboard(query=None, data=page_data)
     await edit_message(
         callback.bot, chat_id=tid, message_id=msg_id,
         text=list_text, reply_markup=search_kb,
@@ -166,12 +175,55 @@ async def handle_search_back(
     msg_id = await trainee_session.get_main_msg_id(tid)
     if msg_id is None:
         return
-    from libs.telegram.edit_message import edit_keyboard
     from potential.features.potential_pipeline.render.list_view import (
         build_list_keyboard,
     )
     kb = build_list_keyboard(page_data)
     await edit_keyboard(callback.bot, chat_id=tid, message_id=msg_id, reply_markup=kb)
+
+
+async def handle_pot_search_page(
+    callback: CallbackQuery,
+    callback_data: PotSearchPage,
+    callback_answer: CallbackAnswer,
+    *,
+    session: RedisPotentialSession,
+    trainee_session: RedisTraineeSession,
+    list_fetcher: ListPageFetcher,
+) -> None:
+    assert callback.from_user is not None
+    assert callback.bot is not None
+    tid = callback.from_user.id
+
+    if callback_data.page <= 0:
+        callback_answer.text = DEAD_END_POPUP[callback_data.page]()
+        return
+
+    msg_id = await trainee_session.get_main_msg_id(tid)
+    if msg_id is None:
+        logger.warning("pot_search_page_no_msg_id", telegram_id=tid)
+        callback_answer.text = MainCardTemplates.popup_session_expired()
+        return
+
+    ui = await session.get_ui_state(tid)
+    query = ui["search_query"]
+    page_data = await list_fetcher.fetch_page(
+        tid, filter_=None, page=callback_data.page, search_query=query,
+    )
+    await session.save_ui_state(
+        tid, page=page_data.page,
+        filter_key=None,
+        opened_contact_id=None,
+        search_query=query,
+    )
+
+    list_text = build_list_text(page_data)
+    search_kb = build_search_keyboard(query=query, data=page_data)
+    await edit_message(
+        callback.bot, chat_id=tid, message_id=msg_id,
+        text=list_text, reply_markup=search_kb,
+    )
+    logger.info("pot_search_paginated", telegram_id=tid, page=page_data.page)
 
 
 def create_search_router() -> Router:
@@ -242,6 +294,23 @@ def create_search_router() -> Router:
     ) -> None:
         await handle_search_back(
             callback, state,
+            session=session, trainee_session=trainee_session,
+            list_fetcher=list_fetcher,
+        )
+
+    @router.callback_query(PotSearchPage.filter())
+    @flags.callback_answer(pre=False)
+    @inject
+    async def on_search_page(
+        callback: CallbackQuery,
+        callback_data: PotSearchPage,
+        callback_answer: CallbackAnswer,
+        session: FromDishka[RedisPotentialSession],
+        trainee_session: FromDishka[RedisTraineeSession],
+        list_fetcher: FromDishka[ListPageFetcher],
+    ) -> None:
+        await handle_pot_search_page(
+            callback, callback_data, callback_answer,
             session=session, trainee_session=trainee_session,
             list_fetcher=list_fetcher,
         )

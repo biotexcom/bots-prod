@@ -5,7 +5,17 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from libs.i18n import _t
-from potential.models.enums import FilterCategory
+from potential.models.enums import FilterCategory, SubFilterKind
+
+_SUB_ICON: dict[SubFilterKind, str] = {
+    SubFilterKind.COKE: "💊",
+    SubFilterKind.PERIOD: "🌙",
+    SubFilterKind.DOCTOR: "🥼",
+    SubFilterKind.TREATMENT: "🤒",
+    SubFilterKind.ANALYSES: "🧪",
+    SubFilterKind.FLIGHT: "✈️",
+    SubFilterKind.DIF: "💉",
+}
 
 _ICON: dict[FilterCategory, str] = {
     FilterCategory.NEW: "🆕",
@@ -43,6 +53,17 @@ class FilterMenuTemplates:
         return _t(
             ru="Нечего сбрасывать",
             uz="Tashlab yuborish uchun hech narsa yo'q",
+        )
+
+    @staticmethod
+    def sub_icon(sub: SubFilterKind) -> str:
+        return _SUB_ICON.get(sub, "?")
+
+    @staticmethod
+    def popup_sub_already_active() -> str:
+        return _t(
+            ru="Этот подфильтр уже выбран",
+            uz="Bu kichik filtr allaqachon tanlangan",
         )
 
     @staticmethod

@@ -19,12 +19,20 @@ from libs.telegram.colored_button import ButtonStyle, styled_button
 from libs.telegram.edit_message import edit_keyboard, edit_message
 from potential.features.potential_pipeline.callbacks import (
     PotFilterMeta,
+    PotFilterPage,
     PotFilterPick,
+    PotSubFilterPick,
+)
+from potential.features.potential_pipeline.render.keyboard_parts import (
+    build_card_selection_row,
+    build_pagination_row,
 )
 from potential.features.potential_pipeline.templates.filter_menu import (
     FilterMenuTemplates,
 )
-from potential.models.enums import FilterCategory, PotFilterAction
+from potential.models.enums import FilterCategory, PotFilterAction, SubFilterKind
+from potential.models.list_page import ListPageData
+from potential.services.track_state.filter_predicates import CATEGORY_SUBS
 
 logger = structlog.get_logger(__name__)
 
@@ -59,19 +67,56 @@ def build_filter_keyboard(
     *,
     active: FilterCategory | None,
     counts: dict[FilterCategory, int],
+    data: ListPageData | None = None,
+    sub_filter: SubFilterKind | None = None,
+    sub_counts: dict[SubFilterKind, int] | None = None,
 ) -> InlineKeyboardMarkup:
     rows: list[list[InlineKeyboardButton]] = []
-    for row_cats in (_ROW_0, _ROW_1):
-        row: list[InlineKeyboardButton] = []
-        for cat in row_cats:
-            row.append(
-                styled_button(
-                    text=FilterMenuTemplates.icon_label(cat),
-                    callback_data=PotFilterPick(category=cat).pack(),
-                    style=_style_for(cat, active=active, n=counts.get(cat, 0)),
+
+    if data is not None:
+        card_row = build_card_selection_row(data)
+        if card_row:
+            rows.append(card_row)
+        if data.total_pages > 1:
+            rows.append(
+                build_pagination_row(
+                    data,
+                    page_callback=lambda p: PotFilterPage(page=p).pack(),
                 )
             )
-        rows.append(row)
+
+    subs = CATEGORY_SUBS.get(active) if active is not None else None
+    if subs and sub_counts is not None:
+        sub_row: list[InlineKeyboardButton] = []
+        for sub_kind in subs:
+            n = sub_counts.get(sub_kind, 0)
+            if n == 0:
+                style: ButtonStyle = "danger"
+            elif sub_filter == sub_kind:
+                style = "success"
+            else:
+                style = "primary"
+            sub_row.append(
+                styled_button(
+                    text=FilterMenuTemplates.sub_icon(sub_kind),
+                    callback_data=PotSubFilterPick(sub=sub_kind).pack(),
+                    style=style,
+                )
+            )
+        rows.append(sub_row)
+    else:
+        for row_cats in (_ROW_0, _ROW_1):
+            row: list[InlineKeyboardButton] = []
+            for cat in row_cats:
+                row.append(
+                    styled_button(
+                        text=FilterMenuTemplates.icon_label(cat),
+                        callback_data=PotFilterPick(category=cat).pack(),
+                        style=_style_for(cat, active=active, n=counts.get(cat, 0)),
+                    )
+                )
+            rows.append(row)
+
     reset_style: ButtonStyle = "danger" if active is None else "primary"
     rows.append(
         [
@@ -110,8 +155,14 @@ async def render_filter_with_list(
     list_text: str,
     active: FilterCategory | None,
     counts: dict[FilterCategory, int],
+    data: ListPageData | None = None,
+    sub_filter: SubFilterKind | None = None,
+    sub_counts: dict[SubFilterKind, int] | None = None,
 ) -> None:
-    kb = build_filter_keyboard(active=active, counts=counts)
+    kb = build_filter_keyboard(
+        active=active, counts=counts, data=data,
+        sub_filter=sub_filter, sub_counts=sub_counts,
+    )
     await edit_message(
         bot, chat_id=chat_id, message_id=message_id, text=list_text, reply_markup=kb
     )
@@ -155,6 +206,9 @@ def fire_and_forget_filter_with_list(
     list_text: str,
     active: FilterCategory | None,
     counts: dict[FilterCategory, int],
+    data: ListPageData | None = None,
+    sub_filter: SubFilterKind | None = None,
+    sub_counts: dict[SubFilterKind, int] | None = None,
 ) -> None:
     task = asyncio.create_task(
         render_filter_with_list(
@@ -164,6 +218,9 @@ def fire_and_forget_filter_with_list(
             list_text=list_text,
             active=active,
             counts=counts,
+            data=data,
+            sub_filter=sub_filter,
+            sub_counts=sub_counts,
         ),
         name=f"pot-filter-list-{chat_id}",
     )

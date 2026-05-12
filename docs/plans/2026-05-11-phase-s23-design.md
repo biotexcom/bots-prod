@@ -243,6 +243,27 @@ Compound flows с custom entry handler (например `dif_reschedule_flow`, 
 
 ---
 
+## §23. Кастомные эмодзи Telegram для маркеров мессенджеров
+
+Заменить стандартные Unicode-эмодзи `💬` (WhatsApp) и `📱` (Telegram) в карточке контакта на кастомные эмодзи Telegram:
+
+| Мессенджер | Старый | Кастомный emoji_id | Фоллбэк |
+|---|---|---|---|
+| WhatsApp | `💬` | `5195189963045508732` | 💬 |
+| Telegram | `📱` | `5195402379243071510` | 📱 |
+
+**Формат:** `<tg-emoji emoji-id="ID">фоллбэк</tg-emoji>` — требует `parse_mode="HTML"` (карточка уже использует HTML).
+
+**Файлы:**
+- `potential/features/potential_pipeline/render/phone_format.py` — маркеры `_markers()` в header карточки
+- `potential/features/potential_pipeline/render/formatting.py` — маркеры в list view
+
+**Без Premium:** пользователь видит фоллбэк-символ (обычный Unicode). Это допустимо.
+
+**Конфиг:** emoji ID хранить в `libs/telegram/custom_emoji.py` как константы, не хардкодить в render-файлах.
+
+---
+
 ## §19. Кнопка «Назад»/«Отмена» всегда слева
 
 Сейчас «Назад» может оказаться справа (например в sub_final_new: `[◀ Назад] [❌ Не улетела]` — слева, но в archive preconfirm: `[👶 Без детей] [◀ Назад]` — справа).

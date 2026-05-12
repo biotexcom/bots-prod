@@ -1,13 +1,16 @@
 """ListPageService -- post-fold filter + paginated rows.
 
-Phase S7: filter is applied AFTER folding tracks (not in SQL — predicates
-are event-fold derived, not column-comparable). Plan:
-  1. fetch ALL active rows (bounded ~100 per trainee per spec).
-  2. fetch counts via FilterCountsReader (live-on-click, no cache).
-  3. fetch total via count_active.
-  4. fold tracks for every row.
-  5. apply filter predicate post-fold.
-  6. paginate filtered list (PAGE_SIZE).
+Phase S7+S22: filter is applied AFTER folding tracks (not in SQL —
+predicates are event-fold derived, not column-comparable). Pipeline:
+  1. fetch ALL active rows + counts + total (parallel).
+  2. bulk-fetch events, fold tracks for every row.
+  3. base sort by group-then-priority.
+  4. apply filter predicate post-fold.
+  4a. filter-aware re-sort by sub-group + date (§8/§11).
+  4b. compute sub-filter counts for multi-icon categories (§14).
+  4c. apply sub-filter narrowing (§14).
+  4d. apply search_query narrowing (callers pass filter_=None).
+  5. paginate filtered list (PAGE_SIZE).
 
 Page clamping (PM-S7-3): if requested page exceeds total_pages after filter
 shrinks the set, clamp to the last available page and log INFO.
@@ -25,7 +28,7 @@ import structlog
 from libs.common.time import business_today
 from potential.common.constants import PAGE_SIZE
 from potential.models.candidate_event import CandidateEvent
-from potential.models.enums import FilterCategory, PriorityGroup
+from potential.models.enums import FilterCategory, PriorityGroup, SubFilterKind
 from potential.models.list_page import CandidateRow, ContactRow, ListPageData
 from potential.repositories.protocols import (
     ContactPotentialReader,
@@ -40,9 +43,17 @@ from potential.services.track_state import (
     compute_track_c,
     compute_track_d,
 )
-from potential.services.track_state.filter_predicates import matches_filter
+from potential.services.track_state.filter_predicates import (
+    CATEGORY_SUBS,
+    compute_sub_counts,
+    matches_filter,
+    matches_sub_filter,
+)
 from potential.services.track_state.priority import compute_priority_group
-from potential.services.track_state.sort_key import compute_sort_key
+from potential.services.track_state.sort_key import (
+    compute_filtered_sort_key,
+    compute_sort_key,
+)
 
 logger = structlog.get_logger(__name__)
 
@@ -73,7 +84,10 @@ class ListPageService:
         filter_: FilterCategory | None,
         page: int,
         search_query: str | None = None,
+        sub_filter: SubFilterKind | None = None,
     ) -> ListPageData:
+        if sub_filter and search_query:
+            raise ValueError("sub_filter and search_query are mutually exclusive")
         # 1. Parallel: full unfiltered rows + per-category counts + total.
         async with asyncio.TaskGroup() as tg:
             rows_task = tg.create_task(
@@ -112,8 +126,8 @@ class ListPageService:
             for cr in all_contact_rows
         ]
 
-        # PM-S11-5 + spec §1.6: stable group-then-priority sort BEFORE filter.
-        # Filter narrows the slice but never reorders within group.
+        # PM-S11-5 + spec §1.6: stable group-then-priority sort as base order.
+        # When filter is active, §8/§11 re-sort by sub-group + date below.
         all_rows.sort(key=lambda r: r.sort_key)
 
         # 4. Apply filter predicate post-fold.
@@ -131,10 +145,22 @@ class ListPageService:
                     mode=r.card_mode,
                 )
             ]
+            filtered.sort(
+                key=lambda r: compute_filtered_sort_key(r, filter_, now),
+            )
         else:
             filtered = all_rows
 
-        # 4b. Apply search_query post-fold (mutually exclusive with filter).
+        # 4a. Compute sub-filter counts for multi-icon categories (S22d §14).
+        sub_counts: dict[SubFilterKind, int] | None = None
+        if filter_ is not None and filter_ in CATEGORY_SUBS:
+            sub_counts = compute_sub_counts(filtered, filter_)
+
+        # 4b. Apply sub_filter narrowing (S22d §14).
+        if sub_filter is not None:
+            filtered = [r for r in filtered if matches_sub_filter(sub_filter, r)]
+
+        # 4c. Apply search_query post-fold (mutually exclusive with filter).
         if search_query:
             q = search_query.lower()
             filtered = [r for r in filtered if q in (r.name or "").lower()]
@@ -177,10 +203,16 @@ class ListPageService:
             total=total_filtered,
             filter=filter_,
             counts=counts,
-            total_unfiltered=total_unfiltered if filter_ is not None else None,
+            total_unfiltered=(
+                total_unfiltered
+                if filter_ is not None or search_query
+                else None
+            ),
             prev_neighbour_row=prev_neighbour,
             next_neighbour_row=next_neighbour,
             search_query=search_query,
+            sub_filter=sub_filter,
+            sub_counts=sub_counts,
         )
 
     @staticmethod

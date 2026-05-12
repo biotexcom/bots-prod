@@ -29,6 +29,7 @@ async def test_page_filter_opened_contact_id(session: RedisPotentialSession) -> 
         "filter": "waiting_period",
         "opened_contact_id": None,
         "search_query": None,
+        "sub_filter": None,
     }
 
 
@@ -47,6 +48,7 @@ async def test_ui_state_with_opened_contact_id(
         "filter": None,
         "opened_contact_id": 12345,
         "search_query": None,
+        "sub_filter": None,
     }
 
 
@@ -66,6 +68,7 @@ async def test_unlink_removes_key(session: RedisPotentialSession) -> None:
         "filter": None,
         "opened_contact_id": None,
         "search_query": None,
+        "sub_filter": None,
     }
 
 

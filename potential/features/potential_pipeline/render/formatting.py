@@ -21,12 +21,19 @@ from potential.features.potential_pipeline.render.track_c_list_line import (
 from potential.features.potential_pipeline.render.track_d_list_line import (
     build_track_d_list_line,
 )
-from potential.models.enums import PriorityGroup, TrackStateKind
+from potential.models.enums import FilterCategory, PriorityGroup, TrackStateKind
 from potential.models.list_page import CandidateRow
 from potential.services.track_state.priority import (
     group_for_track,
     list_visible_tracks,
 )
+
+_FILTER_TO_TRACK: dict[FilterCategory, str] = {
+    FilterCategory.TRACK_A: "A",
+    FilterCategory.TRACK_B: "B",
+    FilterCategory.TRACK_C: "C",
+    FilterCategory.TRACK_D: "D",
+}
 
 
 def _wrap_short(ru: str, uz: str) -> str:
@@ -57,7 +64,10 @@ def _get_short_text(row: CandidateRow, letter: str) -> str:
 
 
 def format_candidate_state_lines(
-    row: CandidateRow, today: date | None = None
+    row: CandidateRow,
+    today: date | None = None,
+    *,
+    filter_: FilterCategory | None = None,
 ) -> list[str]:
     if today is None:
         today = business_today()
@@ -82,9 +92,17 @@ def format_candidate_state_lines(
             result.append(short)
         return result
 
-    sorted_visible = sorted(
-        visible, key=lambda letter: int(group_for_track(row, letter))
-    )
+    matched = _FILTER_TO_TRACK.get(filter_) if filter_ is not None else None
+    if matched and matched in visible:
+        rest = sorted(
+            [v for v in visible if v != matched],
+            key=lambda letter: int(group_for_track(row, letter)),
+        )
+        sorted_visible = [matched, *rest]
+    else:
+        sorted_visible = sorted(
+            visible, key=lambda letter: int(group_for_track(row, letter))
+        )
 
     builders = {
         "A": lambda: build_track_a_list_line(row.track_a, today),

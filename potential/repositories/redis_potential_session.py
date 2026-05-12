@@ -1,7 +1,7 @@
 """Redis Hash storage for trainee UI state in the Потенциальные tab.
 
 Key schema: pot:session:{tid}
-Fields: page, filter, opened_contact_id
+Fields: page, filter, opened_contact_id, search_query, sub_filter
 TTL: 30 days, refreshed on every write (architecture §6.10).
 
 Phase S5b: thread_id and msg_id fields removed (single main message lives in
@@ -26,6 +26,7 @@ class PotentialUIState(TypedDict):
     filter: str | None
     opened_contact_id: int | None
     search_query: str | None
+    sub_filter: str | None
 
 
 def _key(tid: int) -> str:
@@ -46,6 +47,7 @@ class RedisPotentialSession:
         filter_key: str | None,
         opened_contact_id: int | None,
         search_query: str | None = None,
+        sub_filter: str | None = None,
     ) -> None:
         mapping = {
             "page": str(page),
@@ -54,21 +56,42 @@ class RedisPotentialSession:
                 str(opened_contact_id) if opened_contact_id is not None else ""
             ),
             "search_query": search_query or "",
+            "sub_filter": sub_filter or "",
         }
         async with self._redis.pipeline(transaction=False) as pipe:
             pipe.hset(_key(tid), mapping=mapping)
             pipe.expire(_key(tid), _TTL_SECONDS)
             await pipe.execute()
 
-    async def get_ui_state(self, tid: int) -> PotentialUIState:
-        raw: dict[str, str] = await self._redis.hgetall(_key(tid))  # type: ignore[misc]
+    @staticmethod
+    def _parse_raw(raw: dict[str, str]) -> PotentialUIState:
         opened = raw.get("opened_contact_id") or None
         return PotentialUIState(
             page=int(raw.get("page") or 0),
             filter=raw.get("filter") or None,
             opened_contact_id=int(opened) if opened else None,
             search_query=raw.get("search_query") or None,
+            sub_filter=raw.get("sub_filter") or None,
         )
+
+    async def get_ui_state(self, tid: int) -> PotentialUIState:
+        raw: dict[str, str] = await self._redis.hgetall(_key(tid))  # type: ignore[misc]
+        return self._parse_raw(raw)
+
+    _TRAINEE_PREFIX: Final[str] = "call:session"
+
+    async def get_handler_state(
+        self, tid: int,
+    ) -> tuple[int | None, PotentialUIState]:
+        """Read main_msg_id + UI state in one Redis round-trip (S22d §19)."""
+        async with self._redis.pipeline(transaction=False) as pipe:
+            pipe.hget(f"{self._TRAINEE_PREFIX}:{tid}", "main_msg_id")
+            pipe.hgetall(_key(tid))
+            results = await pipe.execute()
+        msg_raw: str | None = results[0]
+        raw: dict[str, str] = results[1] or {}
+        msg_id = int(msg_raw) if msg_raw else None
+        return msg_id, self._parse_raw(raw)
 
     async def unlink(self, tid: int) -> None:
         """Full cleanup for deactivation procedure (architecture §18)."""

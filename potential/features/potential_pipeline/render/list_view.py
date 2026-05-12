@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import asyncio
 from datetime import date
-from typing import Final
 
 import structlog
 from aiogram import Bot
@@ -26,7 +25,6 @@ from libs.telegram.edit_message import edit_message
 from potential.common.constants import PAGE_SIZE
 from potential.features.potential_pipeline.callbacks import (
     PotFilterMeta,
-    PotListOpen,
     PotListPage,
     PotRefresh,
     PotSearchMeta,
@@ -34,55 +32,40 @@ from potential.features.potential_pipeline.callbacks import (
 from potential.features.potential_pipeline.render.formatting import (
     format_candidate_state_lines,
 )
+from potential.features.potential_pipeline.render.keyboard_parts import (
+    build_card_selection_row,
+    build_pagination_row,
+)
 from potential.features.potential_pipeline.render.name_format import format_list_name
 from potential.features.potential_pipeline.render.weekday import header_date_phrase
 from potential.features.potential_pipeline.templates.filter_menu import (
     FilterMenuTemplates,
 )
 from potential.features.potential_pipeline.templates.list import ListTemplates
-from potential.models.enums import PotFilterAction, PotSearchAction, PriorityGroup
-from potential.models.list_page import CandidateRow, ListPageData
+from potential.models.enums import PotFilterAction, PotSearchAction
+from potential.models.list_page import ListPageData
 
 logger = structlog.get_logger(__name__)
-
-
-_GROUP_ICON: Final[dict[PriorityGroup, str]] = {
-    PriorityGroup.FINAL: "✈️",
-    PriorityGroup.DIF: "💉",
-    PriorityGroup.NEW: "🆕",
-    PriorityGroup.WAITING_DONOR_VERDICT: "🥼🥼",
-    PriorityGroup.ANALYSES: "🧪",
-    PriorityGroup.TREATMENT: "🤒",
-    PriorityGroup.WAITING_PERIOD: "🌙",
-    PriorityGroup.COKE: "💊",
-    PriorityGroup.OTHER: "🔖",
-    PriorityGroup.IDLE: "💤",
-}
-
-
-def neighbour_icon(row: CandidateRow | None) -> str | None:
-    if row is None:
-        return None
-    return _GROUP_ICON.get(row.priority_group)
 
 
 def build_list_text(data: ListPageData, *, today: date | None = None) -> str:
     if today is None:
         today = business_today()
 
-    shown = min(data.page * PAGE_SIZE, data.total)
+    shown = data.total
+    total = data.total_unfiltered if data.total_unfiltered is not None else data.total
 
     if data.filter is not None:
         header = ListTemplates.header_with_filter(
             header_date=header_date_phrase(today),
             shown=shown,
-            total=data.total,
+            total=total,
         )
     else:
         header = ListTemplates.header_today(
             header_date=header_date_phrase(today),
             shown=shown,
-            total=data.total,
+            total=total,
         )
 
     if not data.rows:
@@ -97,7 +80,9 @@ def build_list_text(data: ListPageData, *, today: date | None = None) -> str:
     lines: list[str] = []
     offset = (data.page - 1) * PAGE_SIZE
     for i, row in enumerate(data.rows, start=offset + 1):
-        state_lines = format_candidate_state_lines(row, today=today)
+        state_lines = format_candidate_state_lines(
+            row, today=today, filter_=data.filter,
+        )
         display_name = format_list_name(row.name)
         lines.append(
             ListTemplates.row(index=i, name=display_name, state_lines=state_lines),
@@ -107,79 +92,16 @@ def build_list_text(data: ListPageData, *, today: date | None = None) -> str:
 
 def build_list_keyboard(data: ListPageData) -> InlineKeyboardMarkup:
     rows: list[list[InlineKeyboardButton]] = []
-    if data.rows:
-        offset = (data.page - 1) * PAGE_SIZE
-        number_buttons: list[InlineKeyboardButton] = []
-        for i, row in enumerate(data.rows):
-            display_index = offset + i + 1
-            btn = styled_button(
-                text=str(display_index),
-                callback_data=PotListOpen(contact_id=row.id).pack(),
-                style="primary",
-            )
-            number_buttons.append(btn)
-        if number_buttons:
-            rows.append(number_buttons)
 
-    # Pagination row. Sentinels per spec §2.2 / PM-S11-3:
-    #   page=0  → [⏮] dead-end ("Вы на первой странице")
-    #   page=-1 → [◀] dead-end ("Назад нет")
-    #   page=-2 → [▶] dead-end ("Дальше нет")
-    #   page=-3 → [⏭] dead-end ("Вы на последней странице")
+    card_row = build_card_selection_row(data)
+    if card_row:
+        rows.append(card_row)
+
     if data.total_pages > 1 or data.rows:
-        total_pages = max(1, data.total_pages)
-        can_prev = data.page > 1
-        can_next = data.page < total_pages
-
-        prev_icon = neighbour_icon(data.prev_neighbour_row)
-        next_icon = neighbour_icon(data.next_neighbour_row)
-        prev_label = (
-            f"{prev_icon} {ListTemplates.btn_prev()}".strip()
-            if prev_icon
-            else ListTemplates.btn_prev()
-        )
-        next_label = (
-            f"{next_icon} {ListTemplates.btn_next()}".strip()
-            if next_icon
-            else ListTemplates.btn_next()
-        )
-
         rows.append(
-            [
-                styled_button(
-                    text=ListTemplates.btn_first(),
-                    callback_data=PotListPage(page=1 if can_prev else 0).pack(),
-                    style="success" if can_prev else "danger",
-                ),
-                styled_button(
-                    text=prev_label,
-                    callback_data=PotListPage(
-                        page=data.page - 1 if can_prev else -1,
-                    ).pack(),
-                    style="success" if can_prev else "danger",
-                ),
-                InlineKeyboardButton(
-                    text=ListTemplates.btn_page_counter(
-                        page=data.page,
-                        total_pages=total_pages,
-                    ),
-                    callback_data=PotListPage(page=data.page).pack(),
-                ),
-                styled_button(
-                    text=next_label,
-                    callback_data=PotListPage(
-                        page=data.page + 1 if can_next else -2,
-                    ).pack(),
-                    style="success" if can_next else "danger",
-                ),
-                styled_button(
-                    text=ListTemplates.btn_last(),
-                    callback_data=PotListPage(
-                        page=total_pages if can_next else -3,
-                    ).pack(),
-                    style="success" if can_next else "danger",
-                ),
-            ]
+            build_pagination_row(
+                data, page_callback=lambda p: PotListPage(page=p).pack(),
+            )
         )
 
     # Filter + refresh row.
@@ -210,7 +132,10 @@ def build_list_keyboard(data: ListPageData) -> InlineKeyboardMarkup:
     # Search button row.
     if data.search_query:
         search_label = ListTemplates.btn_search_active(query=data.search_query)
-        search_style: ButtonStyle = "success"
+        if data.total == 0:
+            search_style: ButtonStyle = "danger"
+        else:
+            search_style = "success"
     else:
         search_label = ListTemplates.btn_search()
         search_style = "primary"

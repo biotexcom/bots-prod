@@ -9,7 +9,7 @@ if TYPE_CHECKING:
     from datetime import date
 
     from potential.models.card_data import PotentialCardData
-    from potential.models.enums import FilterCategory
+    from potential.models.enums import FilterCategory, SubFilterKind
     from potential.models.list_page import ListPageData
     from potential.models.llm import NormalizedResult
 
@@ -23,6 +23,7 @@ class ListPageFetcher(Protocol):
         filter_: FilterCategory | None,
         page: int,
         search_query: str | None = None,
+        sub_filter: SubFilterKind | None = None,
     ) -> ListPageData: ...
 
 

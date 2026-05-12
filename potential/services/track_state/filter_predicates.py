@@ -1,11 +1,17 @@
-"""Track-based filter predicates. Pure functions, no I/O, O(1) per call."""
+"""Track-based filter predicates. Pure functions, no I/O."""
 
 from __future__ import annotations
 
 from collections.abc import Callable
 from typing import Final
 
-from potential.models.enums import CardMode, FilterCategory, TrackStateKind
+from potential.models.enums import (
+    CardMode,
+    FilterCategory,
+    SubFilterKind,
+    TrackStateKind,
+)
+from potential.models.list_page import CandidateRow
 from potential.models.track_state import (
     AnalysisTrackState,
     DifTrackState,
@@ -13,7 +19,12 @@ from potential.models.track_state import (
     PeriodTrackState,
 )
 from potential.services.track_state.finality import FinalState
-from potential.services.track_state.priority import ACTIVE_A, ACTIVE_B, is_d_active
+from potential.services.track_state.priority import (
+    ACTIVE_A,
+    ACTIVE_B,
+    is_d_active,
+    is_d_flight,
+)
 
 
 def _new(
@@ -99,3 +110,52 @@ def matches_filter(
         final=final,
         mode=mode,
     )
+
+
+CATEGORY_SUBS: Final[dict[FilterCategory, tuple[SubFilterKind, ...]]] = {
+    FilterCategory.TRACK_A: (SubFilterKind.COKE, SubFilterKind.PERIOD),
+    FilterCategory.TRACK_B: (
+        SubFilterKind.DOCTOR,
+        SubFilterKind.TREATMENT,
+        SubFilterKind.ANALYSES,
+    ),
+    FilterCategory.TRACK_D: (SubFilterKind.FLIGHT, SubFilterKind.DIF),
+}
+
+
+def matches_sub_filter(sub: SubFilterKind, row: CandidateRow) -> bool:
+    if sub == SubFilterKind.COKE:
+        return row.track_a.kind == TrackStateKind.COKE_ACTIVE
+    if sub == SubFilterKind.PERIOD:
+        return row.track_a.kind == TrackStateKind.WAITING_PERIOD
+    if sub == SubFilterKind.DOCTOR:
+        b = row.track_b
+        if b.kind == TrackStateKind.WAITING_DONOR_VERDICT:
+            return True
+        return (
+            b.kind == TrackStateKind.ANALYSIS_ACTIVE
+            and b.substage == "doctor_1st_waiting"
+        )
+    if sub == SubFilterKind.TREATMENT:
+        return row.track_b.kind == TrackStateKind.TREATMENT_ACTIVE
+    if sub == SubFilterKind.ANALYSES:
+        b = row.track_b
+        return (
+            b.kind == TrackStateKind.ANALYSIS_ACTIVE
+            and b.substage != "doctor_1st_waiting"
+        )
+    if sub == SubFilterKind.FLIGHT:
+        return is_d_flight(row.track_d)
+    if sub == SubFilterKind.DIF:
+        return is_d_active(row.track_d) and not is_d_flight(row.track_d)
+    return False
+
+
+def compute_sub_counts(
+    rows: list[CandidateRow],
+    category: FilterCategory,
+) -> dict[SubFilterKind, int]:
+    subs = CATEGORY_SUBS.get(category)
+    if not subs:
+        return {}
+    return {sub: sum(1 for r in rows if matches_sub_filter(sub, r)) for sub in subs}

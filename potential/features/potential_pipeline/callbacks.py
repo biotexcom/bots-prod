@@ -6,7 +6,12 @@ from enum import StrEnum
 
 from aiogram.filters.callback_data import CallbackData
 
-from potential.models.enums import FilterCategory, PotFilterAction, PotSearchAction
+from potential.models.enums import (
+    FilterCategory,
+    PotFilterAction,
+    PotSearchAction,
+    SubFilterKind,
+)
 
 __all__ = [
     "CardAction",
@@ -18,6 +23,7 @@ __all__ = [
     "PeriodSubAction",
     "PotCard",
     "PotFilterMeta",
+    "PotFilterPage",
     "PotFilterPick",
     "PotFlow",
     "PotListOpen",
@@ -25,8 +31,11 @@ __all__ = [
     "PotRefresh",
     "PotSearchAction",
     "PotSearchMeta",
+    "PotSearchPage",
+    "PotSubFilterPick",
     "ProgramChoice",
     "ProgramChoiceAction",
+    "SubFilterKind",
     "TrackBSub",
     "TrackBSubAction",
     "TrackCSub",
@@ -87,6 +96,37 @@ class PotFilterMeta(CallbackData, prefix="flm"):
 
 class PotSearchMeta(CallbackData, prefix="srm"):
     action: PotSearchAction
+
+
+class PotFilterPage(CallbackData, prefix="fp"):
+    """Pagination within the filter menu overlay (S22c §13).
+
+    Same dead-end sentinel convention as PotListPage (page ≤ 0 → popup).
+    Separate prefix so the filter_menu router renders the filter keyboard
+    on pagination, not the list keyboard.
+    """
+
+    page: int
+
+
+class PotSearchPage(CallbackData, prefix="sp"):
+    """Pagination within search results (S22c §2).
+
+    Same dead-end sentinel convention as PotListPage (page ≤ 0 → popup).
+    Separate prefix so the search router renders the search keyboard
+    on pagination, not the list keyboard.
+    """
+
+    page: int
+
+
+class PotSubFilterPick(CallbackData, prefix="sf"):
+    """Tap on a sub-filter button inside Level 1/2 (S22d §14).
+
+    Worst-case packed length: `sf:treatment` = 12 bytes (under 64).
+    """
+
+    sub: SubFilterKind
 
 
 class CardAction(StrEnum):

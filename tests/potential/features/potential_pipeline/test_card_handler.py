@@ -234,6 +234,7 @@ async def test_back_to_list_renders_list(
         1,
         filter_=None,
         page=2,
+        search_query=None,
     )
     await drain_pending_list_renders()
 

@@ -130,6 +130,21 @@ class ReasonCode(StrEnum):
     OTHER_CANCELLED = "other_cancelled"
 
 
+class SubFilterKind(StrEnum):
+    """Sub-filter within a multi-icon FilterCategory (S22d §14).
+
+    Values persisted in Redis pot:session:{tid}.sub_filter.
+    """
+
+    COKE = "coke"
+    PERIOD = "period"
+    DOCTOR = "doctor"
+    TREATMENT = "treatment"
+    ANALYSES = "analyses"
+    FLIGHT = "flight"
+    DIF = "dif"
+
+
 @unique
 class PriorityGroup(IntEnum):
     """List grouping order (NEW first, IDLE last).

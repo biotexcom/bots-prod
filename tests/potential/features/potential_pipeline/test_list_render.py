@@ -11,7 +11,12 @@ from potential.features.potential_pipeline.render.list_view import (
     build_list_keyboard,
     build_list_text,
 )
-from potential.models.enums import CardMode, FilterCategory, PriorityGroup, TrackStateKind
+from potential.models.enums import (
+    CardMode,
+    FilterCategory,
+    PriorityGroup,
+    TrackStateKind,
+)
 from potential.models.list_page import CandidateRow, ListPageData
 from potential.models.track_state import (
     AnalysisTrackState,
@@ -167,7 +172,7 @@ def test_header_progress_counter_page2() -> None:
     rows = tuple(_row(i) for i in range(1, 6))
     data = _pd(rows, page=2, total_pages=3, total=12)
     text = build_list_text(data, today=date(2026, 5, 7))
-    assert "<b>10/12</b>" in text
+    assert "<b>12/12</b>" in text
 
 
 def test_header_contains_separator() -> None:
@@ -206,7 +211,7 @@ def test_header_filter_no_label_in_text() -> None:
     )
     text = build_list_text(data, today=date(2026, 5, 7))
     assert "фильтр" not in text.lower()
-    assert "<b>3/3</b>" in text
+    assert "<b>3/39</b>" in text
 
 
 def test_header_with_filter_shows_shown_over_filtered_total() -> None:
@@ -222,7 +227,7 @@ def test_header_with_filter_shows_shown_over_filtered_total() -> None:
         total_unfiltered=47,
     )
     text = build_list_text(data)
-    assert "<b>1/1</b>" in text
+    assert "<b>1/47</b>" in text
 
 
 def test_filter_with_zero_matches_shows_header_only() -> None:
@@ -238,7 +243,7 @@ def test_filter_with_zero_matches_shows_header_only() -> None:
         total_unfiltered=10,
     )
     text = build_list_text(data)
-    assert "<b>0/0</b>" in text
+    assert "<b>0/10</b>" in text
 
 
 def test_empty_list_with_search_query_shows_not_found_ru() -> None:

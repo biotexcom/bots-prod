@@ -10,7 +10,6 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from fakeredis.aioredis import FakeRedis
 
-from call_bot.repositories.redis_session import RedisTraineeSession
 from potential.features.potential_pipeline.callbacks import (
     PotFilterMeta,
     PotFilterPick,
@@ -28,13 +27,17 @@ from potential.repositories.redis_potential_session import RedisPotentialSession
 
 
 @pytest.fixture
-async def session() -> RedisPotentialSession:
-    return RedisPotentialSession(FakeRedis(decode_responses=True))
+def redis() -> FakeRedis:
+    return FakeRedis(decode_responses=True)
 
 
 @pytest.fixture
-async def trainee_session() -> RedisTraineeSession:
-    return RedisTraineeSession(FakeRedis(decode_responses=True))
+def session(redis: FakeRedis) -> RedisPotentialSession:
+    return RedisPotentialSession(redis)
+
+
+async def _set_msg_id(redis: FakeRedis, tid: int, msg_id: int) -> None:
+    await redis.hset(f"call:session:{tid}", "main_msg_id", str(msg_id))  # type: ignore[misc]
 
 
 def _cb(*, action_data: str = "flm:open") -> MagicMock:
@@ -70,14 +73,12 @@ def _list_fetcher() -> AsyncMock:
 
 async def test_open_menu_no_msg_id_returns_silently(
     session: RedisPotentialSession,
-    trainee_session: RedisTraineeSession,
 ) -> None:
     counts = AsyncMock()
     await handle_open_filter_menu(
         _cb(),
         _state(),
         session=session,
-        trainee_session=trainee_session,
         counts_reader=counts,
     )
     counts.compute_counts.assert_not_awaited()
@@ -85,9 +86,9 @@ async def test_open_menu_no_msg_id_returns_silently(
 
 async def test_open_menu_renders_with_no_active_filter(
     session: RedisPotentialSession,
-    trainee_session: RedisTraineeSession,
+    redis: FakeRedis,
 ) -> None:
-    await trainee_session.save_main_msg_id(42, 999)
+    await _set_msg_id(redis, 42, 999)
     counts = AsyncMock()
     counts.compute_counts.return_value = dict.fromkeys(FilterCategory, 0)
     cb = _cb()
@@ -96,7 +97,6 @@ async def test_open_menu_renders_with_no_active_filter(
         cb,
         _state(),
         session=session,
-        trainee_session=trainee_session,
         counts_reader=counts,
     )
     counts.compute_counts.assert_awaited_once_with(42)
@@ -107,7 +107,6 @@ async def test_open_menu_renders_with_no_active_filter(
 
 async def test_pick_already_active_pops_alert(
     session: RedisPotentialSession,
-    trainee_session: RedisTraineeSession,
 ) -> None:
     await session.save_ui_state(
         42,
@@ -124,7 +123,6 @@ async def test_pick_already_active_pops_alert(
         cb_data,
         ca,
         session=session,
-        trainee_session=trainee_session,
         counts_reader=AsyncMock(),
         list_fetcher=_list_fetcher(),
     )
@@ -134,7 +132,6 @@ async def test_pick_already_active_pops_alert(
 
 async def test_pick_count_zero_pops_alert(
     session: RedisPotentialSession,
-    trainee_session: RedisTraineeSession,
 ) -> None:
     cb_data = PotFilterPick(category=FilterCategory.NEW)
     ca = AsyncMock()
@@ -147,7 +144,6 @@ async def test_pick_count_zero_pops_alert(
         cb_data,
         ca,
         session=session,
-        trainee_session=trainee_session,
         counts_reader=counts,
         list_fetcher=_list_fetcher(),
     )
@@ -157,9 +153,9 @@ async def test_pick_count_zero_pops_alert(
 
 async def test_pick_persists_filter_resets_page(
     session: RedisPotentialSession,
-    trainee_session: RedisTraineeSession,
+    redis: FakeRedis,
 ) -> None:
-    await trainee_session.save_main_msg_id(42, 999)
+    await _set_msg_id(redis, 42, 999)
     await session.save_ui_state(
         42,
         page=5,
@@ -180,7 +176,6 @@ async def test_pick_persists_filter_resets_page(
         cb_data,
         ca,
         session=session,
-        trainee_session=trainee_session,
         counts_reader=counts,
         list_fetcher=_list_fetcher(),
     )
@@ -194,7 +189,6 @@ async def test_pick_persists_filter_resets_page(
 
 async def test_reset_no_filter_pops_alert(
     session: RedisPotentialSession,
-    trainee_session: RedisTraineeSession,
 ) -> None:
     ca = AsyncMock()
     ca.text = None
@@ -203,7 +197,6 @@ async def test_reset_no_filter_pops_alert(
         _cb(),
         ca,
         session=session,
-        trainee_session=trainee_session,
         list_fetcher=_list_fetcher(),
     )
     assert ca.text is not None
@@ -212,9 +205,9 @@ async def test_reset_no_filter_pops_alert(
 
 async def test_reset_clears_filter(
     session: RedisPotentialSession,
-    trainee_session: RedisTraineeSession,
+    redis: FakeRedis,
 ) -> None:
-    await trainee_session.save_main_msg_id(42, 999)
+    await _set_msg_id(redis, 42, 999)
     await session.save_ui_state(
         42,
         page=2,
@@ -223,14 +216,11 @@ async def test_reset_clears_filter(
     )
     ca = AsyncMock()
     ca.text = None
-    counts = AsyncMock()
-    counts.compute_counts.return_value = dict.fromkeys(FilterCategory, 0)
 
     await handle_pot_filter_reset(
         _cb(),
         ca,
         session=session,
-        trainee_session=trainee_session,
         list_fetcher=_list_fetcher(),
     )
     ui = await session.get_ui_state(42)
@@ -243,9 +233,9 @@ async def test_reset_clears_filter(
 
 async def test_back_to_list_re_renders_with_active_filter(
     session: RedisPotentialSession,
-    trainee_session: RedisTraineeSession,
+    redis: FakeRedis,
 ) -> None:
-    await trainee_session.save_main_msg_id(42, 999)
+    await _set_msg_id(redis, 42, 999)
     await session.save_ui_state(
         42,
         page=2,
@@ -266,7 +256,6 @@ async def test_back_to_list_re_renders_with_active_filter(
     await handle_pot_filter_back_to_list(
         _cb(),
         session=session,
-        trainee_session=trainee_session,
         list_fetcher=list_fetcher,
     )
     list_fetcher.fetch_page.assert_awaited_once()

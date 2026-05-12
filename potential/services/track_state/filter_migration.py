@@ -10,7 +10,7 @@ from typing import Final
 
 import structlog
 
-from potential.models.enums import FilterCategory
+from potential.models.enums import FilterCategory, SubFilterKind
 
 logger = structlog.get_logger(__name__)
 
@@ -49,3 +49,13 @@ def parse_filter_or_default(raw: str | None) -> FilterCategory | None:
         return mapped
     logger.warning("filter_legacy_value_normalised", raw=raw)
     return None
+
+
+def parse_sub_filter_or_default(raw: str | None) -> SubFilterKind | None:
+    if not raw:
+        return None
+    try:
+        return SubFilterKind(raw)
+    except ValueError:
+        logger.warning("sub_filter_unknown_value", raw=raw)
+        return None

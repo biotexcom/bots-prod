@@ -6,20 +6,43 @@ import asyncio
 
 import structlog
 from aiogram import Bot
-from aiogram.types import InlineKeyboardMarkup
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from libs.telegram.colored_button import ButtonStyle, styled_button
 from libs.telegram.edit_message import edit_keyboard
-from potential.features.potential_pipeline.callbacks import PotSearchMeta
+from potential.features.potential_pipeline.callbacks import PotSearchMeta, PotSearchPage
+from potential.features.potential_pipeline.render.keyboard_parts import (
+    build_card_selection_row,
+    build_pagination_row,
+)
 from potential.features.potential_pipeline.templates.list import ListTemplates
 from potential.models.enums import PotSearchAction
+from potential.models.list_page import ListPageData
 
 logger = structlog.get_logger(__name__)
 
 _pending_renders: set[asyncio.Task[None]] = set()
 
 
-def build_search_keyboard(*, query: str | None) -> InlineKeyboardMarkup:
+def build_search_keyboard(
+    *,
+    query: str | None,
+    data: ListPageData | None = None,
+) -> InlineKeyboardMarkup:
+    rows: list[list[InlineKeyboardButton]] = []
+
+    if data is not None and query:
+        card_row = build_card_selection_row(data)
+        if card_row:
+            rows.append(card_row)
+        if data.total_pages > 1:
+            rows.append(
+                build_pagination_row(
+                    data,
+                    page_callback=lambda p: PotSearchPage(page=p).pack(),
+                )
+            )
+
     if query:
         status_text = ListTemplates.btn_search_active(query=query)
         status_style: ButtonStyle = "success"
@@ -29,29 +52,31 @@ def build_search_keyboard(*, query: str | None) -> InlineKeyboardMarkup:
         status_style = "default"
         reset_style = "danger"
 
-    return InlineKeyboardMarkup(
-        inline_keyboard=[
-            [
-                styled_button(
-                    text=status_text,
-                    callback_data=PotSearchMeta(action=PotSearchAction.OPEN).pack(),
-                    style=status_style,
-                ),
-            ],
-            [
-                styled_button(
-                    text=ListTemplates.btn_back_from_submenu(),
-                    callback_data=PotSearchMeta(action=PotSearchAction.BACK).pack(),
-                    style="primary",
-                ),
-                styled_button(
-                    text=ListTemplates.btn_search_reset(),
-                    callback_data=PotSearchMeta(action=PotSearchAction.RESET).pack(),
-                    style=reset_style,
-                ),
-            ],
+    rows.append(
+        [
+            styled_button(
+                text=status_text,
+                callback_data=PotSearchMeta(action=PotSearchAction.OPEN).pack(),
+                style=status_style,
+            ),
         ]
     )
+    rows.append(
+        [
+            styled_button(
+                text=ListTemplates.btn_back_from_submenu(),
+                callback_data=PotSearchMeta(action=PotSearchAction.BACK).pack(),
+                style="primary",
+            ),
+            styled_button(
+                text=ListTemplates.btn_search_reset(),
+                callback_data=PotSearchMeta(action=PotSearchAction.RESET).pack(),
+                style=reset_style,
+            ),
+        ]
+    )
+
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 async def render_search_keyboard_only(

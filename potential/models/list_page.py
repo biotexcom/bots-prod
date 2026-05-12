@@ -5,7 +5,12 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from potential.models.enums import CardMode, FilterCategory, PriorityGroup
+from potential.models.enums import (
+    CardMode,
+    FilterCategory,
+    PriorityGroup,
+    SubFilterKind,
+)
 from potential.models.track_state import (
     AnalysisTrackState,
     DifTrackState,
@@ -65,3 +70,5 @@ class ListPageData:
     prev_neighbour_row: CandidateRow | None = None
     next_neighbour_row: CandidateRow | None = None
     search_query: str | None = None
+    sub_filter: SubFilterKind | None = None
+    sub_counts: dict[SubFilterKind, int] | None = None
