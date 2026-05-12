@@ -33,7 +33,7 @@ def _wrap_short(ru: str, uz: str) -> str:
     import html as _html
 
     raw = uz if _lang_var.get() == "uz" else ru
-    return f"«{_html.escape(raw)}»" if raw else ""
+    return f"<b>«{_html.escape(raw)}»</b>" if raw else ""
 
 
 def _get_short_text(row: CandidateRow, letter: str) -> str:

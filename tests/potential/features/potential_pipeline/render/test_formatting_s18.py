@@ -160,7 +160,7 @@ def test_treatment_active_appends_short_line() -> None:
     lines = format_candidate_state_lines(row, today=TODAY)
     assert len(lines) == 2
     assert "🤒" in lines[0]
-    assert lines[1] == "«антибиотики»"
+    assert lines[1] == "<b>«антибиотики»</b>"
 
 
 def test_treatment_active_no_short_no_extra_line() -> None:
@@ -190,7 +190,7 @@ def test_other_active_appends_short_line() -> None:
     lines = format_candidate_state_lines(row, today=TODAY)
     assert len(lines) == 2
     assert "🔖" in lines[0]
-    assert lines[1] == "«ГВ»"
+    assert lines[1] == "<b>«ГВ»</b>"
 
 
 def test_dif_rescheduled_appends_short_line() -> None:
@@ -206,7 +206,7 @@ def test_dif_rescheduled_appends_short_line() -> None:
     lines = format_candidate_state_lines(row, today=TODAY)
     assert len(lines) == 2
     assert "💉" in lines[0]
-    assert lines[1] == "«Ташкент-Москва»"
+    assert lines[1] == "<b>«Ташкент-Москва»</b>"
 
 
 def test_idle_negative_appends_short_line() -> None:
@@ -222,7 +222,7 @@ def test_idle_negative_appends_short_line() -> None:
     lines = format_candidate_state_lines(row, today=TODAY)
     assert len(lines) == 2
     assert "💤" in lines[0]
-    assert lines[1] == "«муж против»"
+    assert lines[1] == "<b>«муж против»</b>"
 
 
 def test_idle_success_no_short_line() -> None:
@@ -265,7 +265,7 @@ def test_donor_verdict_appends_short_line() -> None:
     lines = format_candidate_state_lines(row, today=TODAY)
     assert len(lines) == 2
     assert "🥼🥼" in lines[0]
-    assert lines[1] == "«донор ок»"
+    assert lines[1] == "<b>«донор ок»</b>"
 
 
 def test_uz_short_line() -> None:
@@ -282,6 +282,6 @@ def test_uz_short_line() -> None:
             group=PriorityGroup.OTHER,
         )
         lines = format_candidate_state_lines(row, today=TODAY)
-        assert lines[1] == "«GV»"
+        assert lines[1] == "<b>«GV»</b>"
     finally:
         _lang_var.reset(token)

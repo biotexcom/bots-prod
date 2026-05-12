@@ -111,7 +111,7 @@ class ListTemplates:
             return f"{head} 🆕"
         parts: list[str] = []
         for s in state_lines:
-            if s.startswith("«"):
+            if s.startswith("<b>«"):
                 parts.append(f"      {s}")
             else:
                 parts.append(f"   ↳ {s}")

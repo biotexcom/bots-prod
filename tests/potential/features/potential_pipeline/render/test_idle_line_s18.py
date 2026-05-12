@@ -185,7 +185,7 @@ def test_idle_negative_treatment_has_short() -> None:
     )
     line, short = build_idle_line(row, TODAY)
     assert line == "💤 ❌ 🤒 8 апр."
-    assert short == "«не лечилась»"
+    assert short == "<b>«не лечилась»</b>"
 
 
 def test_idle_negative_treatment_no_short() -> None:
@@ -212,7 +212,7 @@ def test_idle_negative_other_has_short() -> None:
     )
     line, short = build_idle_line(row, TODAY)
     assert line == "💤 ❌ 🔖 30 мар."
-    assert short == "«муж против»"
+    assert short == "<b>«муж против»</b>"
 
 
 def test_idle_success_no_short() -> None:
@@ -237,7 +237,7 @@ def test_idle_negative_dif_has_short() -> None:
     )
     line, short = build_idle_line(row, TODAY)
     assert line == "💤 ❌ 💉 22 апр."
-    assert short == "«Ташкент-Москва»"
+    assert short == "<b>«Ташкент-Москва»</b>"
 
 
 def test_idle_uz_short() -> None:
@@ -253,6 +253,6 @@ def test_idle_uz_short() -> None:
         )
         line, short = build_idle_line(row, TODAY)
         assert line == "💤 ❌ 🔖 30 mar."
-        assert short == "«eri qarshi»"
+        assert short == "<b>«eri qarshi»</b>"
     finally:
         _lang_var.reset(token)

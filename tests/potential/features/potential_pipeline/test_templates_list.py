@@ -149,12 +149,16 @@ def test_row_with_short_text_line() -> None:
     line = ListTemplates.row(
         index=4,
         name="Нигора Каримова",
-        state_lines=["🤒 12 мая через 5 дн.", "«антибиотики»", "💊 22 мая 5/21"],
+        state_lines=[
+            "🤒 12 мая через 5 дн.",
+            "<b>«антибиотики»</b>",
+            "💊 22 мая 5/21",
+        ],
     )
     assert "   ↳ 🤒 12 мая через 5 дн." in line
-    assert "      «антибиотики»" in line
+    assert "      <b>«антибиотики»</b>" in line
     assert "   ↳ 💊 22 мая 5/21" in line
-    assert "   ↳ «" not in line
+    assert "   ↳ <b>«" not in line
 
 
 def test_row_with_single_short_line() -> None:
@@ -162,10 +166,10 @@ def test_row_with_single_short_line() -> None:
     line = ListTemplates.row(
         index=9,
         name="Камила",
-        state_lines=["🔖 30 мая через 23 дн.", "«ГВ»"],
+        state_lines=["🔖 30 мая через 23 дн.", "<b>«ГВ»</b>"],
     )
     assert "   ↳ 🔖 30 мая через 23 дн." in line
-    assert "      «ГВ»" in line
+    assert "      <b>«ГВ»</b>" in line
 
 
 def test_row_idle_with_short() -> None:
@@ -173,10 +177,10 @@ def test_row_idle_with_short() -> None:
     line = ListTemplates.row(
         index=7,
         name="Зарина",
-        state_lines=["💤 ❌ 🤒 23 мар.", "«не лечилась»"],
+        state_lines=["💤 ❌ 🤒 23 мар.", "<b>«не лечилась»</b>"],
     )
     assert "   ↳ 💤 ❌ 🤒 23 мар." in line
-    assert "      «не лечилась»" in line
+    assert "      <b>«не лечилась»</b>" in line
 
 
 _SEPARATOR = "┈" * 12

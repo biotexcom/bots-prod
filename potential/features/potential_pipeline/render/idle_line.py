@@ -82,5 +82,5 @@ def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
 
         raw = short_uz if _lang_var.get() == "uz" else short_ru
         if raw:
-            short_text = f"«{_html.escape(raw)}»"
+            short_text = f"<b>«{_html.escape(raw)}»</b>"
     return line, short_text
