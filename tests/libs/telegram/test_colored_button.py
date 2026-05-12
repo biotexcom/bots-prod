@@ -21,3 +21,14 @@ def test_success_style() -> None:
 def test_danger_style() -> None:
     btn = styled_button("no", "cb3", style="danger")
     assert btn.style == "danger"
+
+
+def test_default_sets_style_none() -> None:
+    btn = styled_button("X", "cb:x", style="default")
+    assert btn.style is None
+
+
+def test_default_renders_text_and_callback_data() -> None:
+    btn = styled_button("Поиск", "srch:open", style="default")
+    assert btn.text == "Поиск"
+    assert btn.callback_data == "srch:open"

@@ -10,7 +10,7 @@ from typing import Literal
 
 from aiogram.types import InlineKeyboardButton
 
-type ButtonStyle = Literal["primary", "success", "danger"]
+type ButtonStyle = Literal["primary", "success", "danger", "default"]
 
 
 def styled_button(
@@ -22,5 +22,5 @@ def styled_button(
     return InlineKeyboardButton(
         text=text,
         callback_data=callback_data,
-        style=style,
+        style=None if style == "default" else style,
     )
