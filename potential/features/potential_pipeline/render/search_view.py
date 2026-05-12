@@ -26,7 +26,7 @@ def build_search_keyboard(*, query: str | None) -> InlineKeyboardMarkup:
         reset_style: ButtonStyle = "primary"
     else:
         status_text = ListTemplates.btn_search()
-        status_style = "primary"
+        status_style = "default"
         reset_style = "danger"
 
     return InlineKeyboardMarkup(
