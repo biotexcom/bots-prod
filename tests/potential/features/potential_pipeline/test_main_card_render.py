@@ -250,18 +250,19 @@ def test_keyboard_normal_has_8_buttons_in_4_rows() -> None:
         _mk_card(CardMode.NORMAL),
         webapp_url="https://example.test",
     )
-    assert len(kb.inline_keyboard) == 4
-    for row in kb.inline_keyboard:
+    assert len(kb.inline_keyboard) == 5
+    for row in kb.inline_keyboard[:4]:
         assert len(row) == 2
+    assert len(kb.inline_keyboard[4]) == 1
 
 
 def test_keyboard_normal_without_webapp_url_drops_edit_button() -> None:
-    """S14 Phase 6 — without webapp_url, [✏️ Изменить] is omitted from row 3,
-    leaving just `[◀ К списку]` (1 btn). Total rows still 4.
+    """S23a — without webapp_url, [✏️ Изменить] is omitted from row 3.
+    Total 5 rows, last row is [◀ К списку] alone.
     """
     kb = build_main_card_keyboard(_mk_card(CardMode.NORMAL), webapp_url="")
-    assert len(kb.inline_keyboard) == 4
-    last_row = kb.inline_keyboard[3]
+    assert len(kb.inline_keyboard) == 5
+    last_row = kb.inline_keyboard[4]
     assert len(last_row) == 1
     assert "К списку" in last_row[0].text
 
@@ -318,8 +319,8 @@ def test_normal_mode_keyboard_row_count() -> None:
         _mk_card(CardMode.NORMAL),
         webapp_url="",
     )
-    assert len(kb_with_webapp.inline_keyboard) == 4
-    assert len(kb_without_webapp.inline_keyboard) == 4
+    assert len(kb_with_webapp.inline_keyboard) == 5
+    assert len(kb_without_webapp.inline_keyboard) == 5
 
 
 # S14 Task 5.3: `test_keyboard_in_program_has_edit_history_back` deleted —
@@ -419,17 +420,16 @@ def test_keyboard_toggle_dif_for_surrogate_before_injection() -> None:
     assert not any("Финал" in t for t in flat_texts)
 
 
-def test_keyboard_toggle_final_for_surrogate_after_injection() -> None:
-    """S16b — keyboard shows [✈️ Вылет] for surrogate-only after DIF injection."""
-    contact = Contact(
-        id=1,
-        name="Маша",
-        program_type="surrogate",
-        created_at=datetime(2026, 4, 1),
-        updated_at=datetime(2026, 4, 1),
-    )
+def test_keyboard_always_has_both_dif_and_flight_s23a() -> None:
+    """S23a §2 — DIF and Flight are always separate buttons."""
     card = PotentialCardData(
-        contact=contact,
+        contact=Contact(
+            id=1,
+            name="Маша",
+            program_type="surrogate",
+            created_at=datetime(2026, 4, 1),
+            updated_at=datetime(2026, 4, 1),
+        ),
         phones=[],
         events=[],
         track_a=PeriodTrackState(kind=TrackStateKind.EMPTY),
@@ -441,28 +441,4 @@ def test_keyboard_toggle_final_for_surrogate_after_injection() -> None:
     kb = build_main_card_keyboard(card)
     flat_texts = [b.text for row in kb.inline_keyboard for b in row]
     assert any("Вылет" in t for t in flat_texts)
-    assert not any("ДИФ" in t for t in flat_texts)
-
-
-def test_keyboard_toggle_final_for_surrogate_donor() -> None:
-    """S16b — keyboard always shows [✈️ Вылет] for surrogate+donor path."""
-    contact = Contact(
-        id=1,
-        name="Маша",
-        program_type="surrogate_donor",
-        created_at=datetime(2026, 4, 1),
-        updated_at=datetime(2026, 4, 1),
-    )
-    card = PotentialCardData(
-        contact=contact,
-        phones=[],
-        events=[],
-        track_a=PeriodTrackState(kind=TrackStateKind.EMPTY),
-        track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
-        track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
-        track_d=DifTrackState(),
-        mode=CardMode.NORMAL,
-    )
-    kb = build_main_card_keyboard(card)
-    flat_texts = [b.text for row in kb.inline_keyboard for b in row]
-    assert any("Вылет" in t for t in flat_texts)
+    assert any("ДИФ" in t for t in flat_texts)

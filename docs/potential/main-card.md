@@ -1,4 +1,4 @@
-# Главная карточка кандидатки — Phase S20b applied
+# Главная карточка кандидатки — Phase S23a + S23b + S23c applied
 
 Главная карточка — корневой UI для работы с кандидаткой в потенциальных. Показывает контактные данные + состояние треков + действия.
 
@@ -16,7 +16,7 @@ NN лет  📍 Город
 📏 170/60 (ИМТ 21)
 🩸 II(+)  ✂️ 2  👶 1
 
-📞 +998... ⭐️📱
+📞 +998... ⭐️<tg-emoji>📱</tg-emoji>
   └ @username
 
 🎯 <b>Сурмама</b>
@@ -32,7 +32,7 @@ NN лет  📍 Город
 - **Line 3:** BMI with delta and zone icon
 - **Line 4:** Blood type + cesarean + children
 - **(blank line)**
-- **Line 5+:** Phones with markers (⭐ primary, 📱 telegram). Username indented below primary.
+- **Line 5+:** Phones with markers (⭐ primary, `<tg-emoji>📱</tg-emoji>` telegram, `<tg-emoji>💬</tg-emoji>` WhatsApp — custom emoji via `libs/telegram/custom_emoji.py`). Username indented below primary.
 - **(blank line)**
 - **Line N:** `🎯 <b>Программа</b>` — program type only, no coke counter.
 
@@ -53,7 +53,7 @@ Track lines sorted by date (oldest first). Each track substage renders as one li
 | Period future | `🌙 12 мая через 5 дн.` |
 | Period today | `🌙 сегодня` |
 | Period overdue | `🌙 5 мая ⚠️ 2 дн. назад` |
-| Coke active | `💊 3 мая 5/21` |
+| Coke active | `💊 3 мая 5/21` (sorted by end_day = start + 20, not start) |
 | Coke overdue | `💊 3 мая 21/21 ⚠️ 4 дн. назад` |
 | Analyses future | `🧪 20 мая через 13 дн.` |
 | Doctor waiting | `🥼 15 мая 3 дн. назад` (no ⚠️) |
@@ -111,20 +111,29 @@ donor rejection downgrades it to `🎯 <b>Сурмама</b>` without mutating `
 
 ## 2. Кнопки
 
-### 2.1 Standard keyboard (all modes)
+### 2.1 Standard keyboard — NORMAL mode (S23a)
 
 ```
 [🌙 Месячные]  [🧪 Анализы*]
-[🔖 Другое]    [💉 ДИФ / ✈️ Вылет]
+[🔖 Другое]    [💉 ДИФ]
+[✈️ Вылет]     [✏️ Изменить]
 [↩️ В обзвон]  [🗑 В архив]
-[✏️ Изменить]  [◀ К списку]
+[◀ К списку]
 ```
 
 *Track A button label dynamic: `🌙 Месячные` (default) / `💊 Коки` (when coke active).
 *Track B button label dynamic per substage: `🧪 Анализы` / `🥼 1-й врач` / `🤒 Лечение` / `🥼🥼 2-й врач`.
-*Track D button toggles: `💉 ДИФ` → `✈️ Вылет` after DIF injection.
+*DIF and Flight are always separate buttons (no toggle).
 
-### 2.1.0 Three-color button system (S20b)
+### 2.1.0a Mode-based visibility (S23a §8)
+
+| Mode | Visible buttons |
+|---|---|
+| NORMAL | All 9 buttons (5 track + edit + return + archive + back) |
+| NOT_JOINED | `[↩️ В обзвон]` `[🗑 В архив]` `[✏️ Изменить]` `[◀ К списку]` |
+| IN_PROGRAM | `[✏️ Изменить]` `[◀ К списку]` |
+
+### 2.1.0b Three-color button system (S23a §1)
 
 | Style | Color | When |
 |---|---|---|
@@ -132,23 +141,29 @@ donor rejection downgrades it to `🎯 <b>Сурмама</b>` without mutating `
 | `success` (green) | Active | Track is in an active/in-progress state |
 | `danger` (red) | Blocked | Track action is blocked by rules below |
 
-**Green buttons:** Track A (WAITING_PERIOD, COKE_ACTIVE), Track B (ANALYSIS_ACTIVE, TREATMENT_ACTIVE, WAITING_DONOR_VERDICT), Track C (OTHER_ACTIVE), Track D (DIF/flight rescheduled).
-**Red buttons:** Doctor-rejected (all 4 track buttons), Track C active blocks A/B/D, Track A/B/D active blocks C, analyses coke gate (no coke or <6 days), DIF preconditions not met.
+**Green buttons:** Track A (WAITING_PERIOD, COKE_ACTIVE), Track B (ANALYSIS_ACTIVE, TREATMENT_ACTIVE, WAITING_DONOR_VERDICT), Track C (OTHER_ACTIVE), DIF (rescheduled), Flight (rescheduled).
 
-### 2.1.0a Button blocking rules (popup on click)
+### 2.1.0c Max 2 parallel actions rule (S23a §3)
 
-| Condition | Blocked buttons | Popup |
+4 action buttons: Месячные/Коки, Анализы, ДИФ, Вылет. Track C (Другое) is exclusive.
+| Active count | Action buttons | Другое |
 |---|---|---|
-| Doctor rejected | All 4 tracks | `popup_track_blocked_rejected` |
-| Track C (OTHER_ACTIVE) | A, B, D | `popup_track_blocked_by_other` |
-| Track A/B active | C | `popup_other_blocked_by_active_tracks` |
-| Track D active | C | `popup_other_blocked_by_active_tracks` |
-| No coke started | B (Analyses) | `popup_analyses_no_coke` |
-| Coke < 6 days | B (Analyses) | `popup_analyses_coke_too_early` |
-| Treatment completed | Bypasses coke gate | — |
-| DIF preconditions not met | D | `popup_coke_day_not_reached` |
+| 0 | All blue | Blue |
+| 1 | 1 green + 3 blue | Red |
+| 2 | 2 green + 2 red | Red |
+| Другое active | All 4 red | Green |
+| Doctor rejected | All 5 red | Red |
 
-**No drill mode** — all 4 track buttons always visible (removed in S20b).
+### 2.1.0d Button blocking popups (S23a)
+
+| Condition | Popup |
+|---|---|
+| Doctor rejected | `popup_doctor_rejected` |
+| Track C active, action clicked | `popup_close_other_first` |
+| Any action active, Другое clicked | `popup_close_actions_for_other` |
+| 2 actions active, 3rd clicked | `popup_max_two_actions` |
+
+**No coke gate, no DIF preconditions** — trainee decides freely (S23a §3).
 
 ### 2.1.1 S15b — Pre-analyses gate (validation + program choice)
 
@@ -167,14 +182,15 @@ When the trainee taps `[🧪 Анализы]` from the main card AND `track_b.ki
 
 ## 3. Саб-карты
 
-### 3.1 Universal 3-line header (Rule 14)
+### 3.1 Universal sub-card header (S23a §18)
 ```
 <b>👩 Имя</b>
 NN лет  📍 Город
-🎯 Программа
+
+🎯 <b>Программа</b>
 ```
 
-Sub-cards show a slim header (no BMI, no phones, no blood). Program label NOT bold.
+Sub-cards show a slim header (no BMI, no phones, no blood). Program label is **bold** and separated by a blank line from demographics (S23a §18).
 
 ### 3.2 LLM failure surface
 On LLM failure: source surface re-rendered with one of three category-scoped banners:
@@ -228,3 +244,74 @@ All `[📅 Перенести]` / `[📅 Продлить]` buttons use compound
 - **Билингвальность** — все строки через `_t(ru, uz)`.
 - **parse_mode="HTML"** on every render that emits `<b>` or `<blockquote>`.
 - **callback_data ≤ 64 bytes** — all CallbackData classes respect Telegram limit.
+
+---
+
+## 8. Calendar navigation (S23b §11)
+
+- `start_calendar()` accepts `extra_rows` — consumer appends a cancel row; navigation preserves it.
+- `_update_calendar()` detects trailing non-calendar rows from the current keyboard and re-appends them.
+- Navigation edit is **fire-and-forget** — handler returns immediately, edit completes asynchronously via strong-ref task set + `add_done_callback`. Trainee sees: click → spinner gone (CallbackAnswerMiddleware) → keyboard updated (~200ms later).
+- `drain_pending_calendar_edits()` added to `_drain_all_renders()` for test cleanup.
+
+---
+
+## 9. Unified cancel label (S23b §12)
+
+All text-input and date-picker flows use `FlowPrompts.flow_cancel_label()` → `❌ Отмена` / `❌ Bekor qilish`. No per-template cancel labels.
+Drift-locked by `test_cancel_label_drift.py`: scans all handler files for `btn_cancel_label=` and `cancel_label=`.
+
+---
+
+## 10. Compound flow entry_thread_id (S23b §14, updated S23c §13)
+
+DIF and Flight reschedule flows now use `create_text_input_llm_router` which sets `entry_thread_id` in its library-level `_on_entry` handler. No manual `entry_thread_id` in flow files.
+Drift-locked by `test_entry_thread_id.py` (verifies flows use the library router).
+
+---
+
+## 11. Coke Готово → calendar picker (S23b §17)
+
+`COKE_FINISH` button opens a calendar picker (`CokeFinishSG.waiting_date`) instead of auto-dating with `business_today()`. Trainee picks the actual end date. `CokeFinisher.finish_coke` now requires `end_date: date` — stored as `end_date` ISO string in event payload. Registered in `handlers/__init__.py` Track A section. Content filter registers `CokeFinishSG.waiting_date` with `allowed=frozenset()` (calendar-only, no text).
+
+---
+
+## 12. Back/cancel button position (S23b §19)
+
+Back/cancel button is always the **leftmost** button in its keyboard row. Archive preconfirm: `[◀ Назад] [👶 Без детей]` (cancel left, action right).
+
+---
+
+## 13. Sub-card blockquotes (S23b §20)
+
+All sub-cards with LLM-derived events show `full_ru`/`full_uz` in `<blockquote expandable>` via `format_full_text_block()`. Now applies to: sub_period, sub_coke, sub_analyses_waiting, sub_donor_verdict (in addition to the already-covered sub_treatment, sub_other, sub_dif, sub_final_new).
+
+---
+
+## 14. Archive/return blockquotes (S23b §21)
+
+Archive confirmation card (`ArchiveFlowTemplates.confirm_card`) and return confirmation card (`CallbackFlowTemplates.confirm_card_text`) show the reason in `<blockquote expandable>` with HTML-escaping. No `Причина:` or `Перезвонят после:` text labels — dates shown directly with 📅 prefix.
+
+---
+
+## 15. DIF/Flight reschedule — compound 2-stage (S23c §13)
+
+DIF and Flight reschedule flows converted from 3-stage (choice → LLM/date → date) to compound 2-stage (LLM text input → calendar). The "📅 Только дата / 📝 Уточнить" choice screen is removed. `DifRescheduleSG.waiting_choice` and `FlightRescheduleSG.waiting_choice` states deleted. Flows now use `create_text_input_llm_router` + consumer handlers matching the `treatment_reschedule_flow` pattern.
+
+---
+
+## 16. DIF/Flight no-date → calendar dispatch (S23c §15)
+
+DIF and Flight buttons on the main card dispatch to calendar picker (`enter_dif_ok_picker` / `enter_fly_ok_picker`) when no date is assigned (`dif_phase != "rescheduled"` / `flight_phase != "rescheduled"`). Sub-card is shown only when a date exists.
+
+---
+
+## 17. Fire-and-forget dispatcher renders (S23c §22)
+
+Track A/B/C dispatchers use `fire_and_forget_sub_*_render()` instead of `await render_sub_*()`. Handler returns immediately; render completes asynchronously via strong-ref task set. Improves UI responsiveness for sub-card navigation.
+
+---
+
+## 18. BACK_TO_LIST Redis pipeline (S23c §22)
+
+`BACK_TO_LIST` uses `session.get_handler_state(tid)` — a single Redis pipeline that reads `main_msg_id` and UI state in one round-trip. `trainee_session` dependency removed from `handle_pot_card_action`.

@@ -10,6 +10,7 @@ Covers all trainee-facing strings:
 
 from __future__ import annotations
 
+import html as _html
 from dataclasses import dataclass
 
 from libs.i18n import _t
@@ -133,16 +134,17 @@ class CallbackFlowTemplates:
         available_from_iso: str,
         returned_at_iso: str,
     ) -> str:
+        escaped = _html.escape(reason)
         return _t(
             ru=(
                 f"↩️ Вернули в обзвон {returned_at_iso}\n"
-                f'Причина: "{reason}"\n'
-                f"Перезвонят после: {available_from_iso}"
+                f"📅 {available_from_iso}\n"
+                f"<blockquote expandable>{escaped}</blockquote>"
             ),
             uz=(
                 f"↩️ {returned_at_iso} sanasida qo'ng'iroqlarga qaytarildi\n"
-                f'Sababi: "{reason}"\n'
-                f"Qayta qo'ng'iroq: {available_from_iso} dan keyin"
+                f"📅 {available_from_iso}\n"
+                f"<blockquote expandable>{escaped}</blockquote>"
             ),
         )
 

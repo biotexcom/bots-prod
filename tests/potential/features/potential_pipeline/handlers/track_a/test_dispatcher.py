@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from aiogram.fsm.context import FSMContext
@@ -45,8 +45,8 @@ def _card(track_a: PeriodTrackState) -> MagicMock:
         (TrackStateKind.EMPTY, "enter_picker"),
         (TrackStateKind.CLOSED_SUCCESS, "enter_picker"),
         (TrackStateKind.CLOSED_NEGATIVE, "enter_picker"),
-        (TrackStateKind.WAITING_PERIOD, "render_sub_period"),
-        (TrackStateKind.COKE_ACTIVE, "render_sub_coke"),
+        (TrackStateKind.WAITING_PERIOD, "ff_period"),
+        (TrackStateKind.COKE_ACTIVE, "ff_coke"),
     ],
 )
 async def test_dispatch_by_track_a_kind(
@@ -56,7 +56,6 @@ async def test_dispatch_by_track_a_kind(
     cb = _callback()
     state = await _fsm()
 
-    # Build a minimally-populated state so the render fns don't blow up.
     if kind == TrackStateKind.WAITING_PERIOD:
         track_a = PeriodTrackState(kind=kind, expected=date(2026, 4, 25))
     elif kind == TrackStateKind.COKE_ACTIVE:
@@ -70,37 +69,39 @@ async def test_dispatch_by_track_a_kind(
 
     card_fetcher = AsyncMock()
     card_fetcher.fetch_card = AsyncMock(return_value=_card(track_a))
-
     enter_picker = AsyncMock()
-    render_period = AsyncMock()
-    render_coke = AsyncMock()
 
-    # S10: contact_id is now a kw-only arg supplied by the caller.
-    await handle_period_entry(
-        cb,
-        state,
-        contact_id=42,
-        card_fetcher=card_fetcher,
-        enter_period_picker=enter_picker,
-        render_sub_period=render_period,
-        render_sub_coke=render_coke,
-    )
+    with (
+        patch(
+            "potential.features.potential_pipeline.handlers.track_a.dispatcher.fire_and_forget_sub_period_render",
+        ) as ff_period,
+        patch(
+            "potential.features.potential_pipeline.handlers.track_a.dispatcher.fire_and_forget_sub_coke_render",
+        ) as ff_coke,
+    ):
+        await handle_period_entry(
+            cb,
+            state,
+            contact_id=42,
+            card_fetcher=card_fetcher,
+            enter_period_picker=enter_picker,
+        )
 
-    fns = {
-        "enter_picker": enter_picker,
-        "render_sub_period": render_period,
-        "render_sub_coke": render_coke,
-    }
-    fns[target].assert_awaited_once()
-    for name, mock in fns.items():
-        if name != target:
-            mock.assert_not_awaited()
+        if target == "enter_picker":
+            enter_picker.assert_awaited_once()
+            ff_period.assert_not_called()
+            ff_coke.assert_not_called()
+        elif target == "ff_period":
+            enter_picker.assert_not_awaited()
+            ff_period.assert_called_once()
+            ff_coke.assert_not_called()
+        else:
+            enter_picker.assert_not_awaited()
+            ff_period.assert_not_called()
+            ff_coke.assert_called_once()
 
 
 async def test_dispatch_contact_deleted_race_returns_silently() -> None:
-    """TG-1: ContactNotFoundError inside TaskGroup -> safe_fetch_card returns
-    None -> dispatcher logs + returns without invoking any render branch.
-    """
     from call_bot.errors import ContactNotFoundError
 
     cb = _callback()
@@ -111,19 +112,23 @@ async def test_dispatch_contact_deleted_race_returns_silently() -> None:
         side_effect=ExceptionGroup("tg", [ContactNotFoundError(contact_id=42)]),
     )
     enter_picker = AsyncMock()
-    render_period = AsyncMock()
-    render_coke = AsyncMock()
 
-    await handle_period_entry(
-        cb,
-        state,
-        contact_id=42,
-        card_fetcher=card_fetcher,
-        enter_period_picker=enter_picker,
-        render_sub_period=render_period,
-        render_sub_coke=render_coke,
-    )
+    with (
+        patch(
+            "potential.features.potential_pipeline.handlers.track_a.dispatcher.fire_and_forget_sub_period_render",
+        ) as ff_period,
+        patch(
+            "potential.features.potential_pipeline.handlers.track_a.dispatcher.fire_and_forget_sub_coke_render",
+        ) as ff_coke,
+    ):
+        await handle_period_entry(
+            cb,
+            state,
+            contact_id=42,
+            card_fetcher=card_fetcher,
+            enter_period_picker=enter_picker,
+        )
 
-    enter_picker.assert_not_awaited()
-    render_period.assert_not_awaited()
-    render_coke.assert_not_awaited()
+        enter_picker.assert_not_awaited()
+        ff_period.assert_not_called()
+        ff_coke.assert_not_called()

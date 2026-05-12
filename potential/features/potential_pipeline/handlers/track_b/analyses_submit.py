@@ -21,6 +21,7 @@ from libs.flows.date_picker import (
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.i18n import _lang_var
 from libs.telegram.calendar import CalendarCallback
+from libs.templates.flows import FlowPrompts
 from potential.features.potential_pipeline.callbacks import (
     TrackBSub,
     TrackBSubAction,
@@ -56,7 +57,7 @@ def create_analyses_submit_router() -> Router:
         states=AnalysesSubmittedDateSG,
         entry_filter=TrackBSub.filter(F.action == TrackBSubAction.WAITING_ARRIVED),
         title_text=_title_text,
-        btn_cancel_label=SubAnalysesWaitingTemplates.btn_cancel_step(),
+        btn_cancel_label=FlowPrompts.flow_cancel_label(),
         screen_builder=make_flow_screen_builder(
             context_ru="Дата сдачи",
             context_uz="Topshirish sanasi",

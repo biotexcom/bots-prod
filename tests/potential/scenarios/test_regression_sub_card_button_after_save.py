@@ -25,7 +25,6 @@ unit tests in `tests/libs/flows/`.
 
 from __future__ import annotations
 
-from datetime import date
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -41,7 +40,6 @@ from potential.features.potential_pipeline.callbacks import (
 )
 from potential.features.potential_pipeline.handlers.track_a.sub_card_buttons import (
     handle_back_to_main,
-    handle_finish_coke,
 )
 from potential.models.enums import TrackStateKind
 from potential.models.track_state import (
@@ -106,37 +104,6 @@ async def test_track_a_back_after_save_no_keyerror(
     card_fetcher.fetch_card.assert_awaited_once_with(
         contact_id=42,
         telegram_id=99,
-    )
-
-
-async def test_track_a_coke_finish_after_save_no_keyerror() -> None:
-    """COKE_FINISH after fresh SAVE: KeyError-free, calls finisher."""
-    cb = _callback_query()
-    card = MagicMock()
-    card.contact = MagicMock(id=42, name="X")
-    card.track_a = PeriodTrackState(
-        kind=TrackStateKind.COKE_ACTIVE,
-        coke_start=date(2026, 4, 1),
-        coke_day=21,
-        coke_event_id=99,
-    )
-    card_fetcher = AsyncMock()
-    card_fetcher.fetch_card = AsyncMock(return_value=card)
-    finisher = AsyncMock()
-    finisher.finish_coke = AsyncMock()
-    callback_data = PeriodSub(action=PeriodSubAction.COKE_FINISH, contact_id=42)
-
-    await handle_finish_coke(
-        cb,
-        callback_data,
-        card_fetcher=card_fetcher,
-        finisher=finisher,
-    )
-
-    finisher.finish_coke.assert_awaited_once_with(
-        contact_id=42,
-        telegram_id=99,
-        previous_event_id=99,
     )
 
 

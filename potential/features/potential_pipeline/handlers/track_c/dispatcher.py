@@ -20,7 +20,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery
 
 from potential.features.potential_pipeline.render.sub_other import (
-    render_sub_other as _render_sub_other_default,
+    fire_and_forget_sub_other_render,
 )
 from potential.models.enums import TrackStateKind
 from potential.services.protocols import CardFetcher
@@ -40,7 +40,6 @@ async def handle_other_entry(
     contact_id: int,
     card_fetcher: CardFetcher,
     enter_other_flow: EnterOtherFlow,
-    render_sub_other: Callable[..., Awaitable[None]] = _render_sub_other_default,
 ) -> None:
     """Pure business-free dispatch: fetch card, branch on `track_c.kind`.
 
@@ -90,7 +89,7 @@ async def handle_other_entry(
             telegram_id=telegram_id,
             contact_id=contact_id,
         )
-        await render_sub_other(
+        fire_and_forget_sub_other_render(
             callback.bot,
             telegram_id,
             card=card,

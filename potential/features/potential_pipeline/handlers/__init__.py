@@ -48,6 +48,10 @@ from potential.features.potential_pipeline.handlers.track_a.coke_extend_flow imp
     CokeExtendSG,
     create_coke_extend_router,
 )
+from potential.features.potential_pipeline.handlers.track_a.coke_finish_picker import (
+    CokeFinishSG,
+    create_coke_finish_picker_router,
+)
 from potential.features.potential_pipeline.handlers.track_a.coke_start_picker import (
     create_coke_start_router,
 )
@@ -232,6 +236,11 @@ def _register_text_states(content_mw: ContentFilterMiddleware) -> None:
     for sg in _TEXT_INPUT_GROUPS:
         content_mw.register(_state_key(sg.waiting_input), text_rule)  # type: ignore[attr-defined]
     content_mw.register(_state_key(SearchSG.waiting_query), text_rule)
+    calendar_rule = ContentRule(
+        allowed=frozenset(),
+        error_msg=ContentFilterTemplates.use_menu_buttons(),
+    )
+    content_mw.register(_state_key(CokeFinishSG.waiting_date), calendar_rule)
 
 
 def register_all(
@@ -260,6 +269,7 @@ def register_all(
     parent.include_router(create_period_cancel_router())
     parent.include_router(create_coke_extend_router())
     parent.include_router(create_coke_stop_router())
+    parent.include_router(create_coke_finish_picker_router())
 
     # Track B
     parent.include_router(create_sub_card_buttons_track_b_router())

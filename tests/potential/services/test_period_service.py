@@ -157,6 +157,7 @@ async def test_finish_coke(
         contact_id=42,
         telegram_id=99,
         previous_event_id=9,
+        end_date=date(2026, 5, 12),
     )
     kw = writer.append.await_args.kwargs
     assert kw["contact_id"] == 42
@@ -164,6 +165,7 @@ async def test_finish_coke(
     assert kw["payload"] == {
         "previous_event_id": 9,
         "reason_code": ReasonCode.COKE_COURSE_FINISHED.value,
+        "end_date": "2026-05-12",
     }
     assert kw["created_by"] == 99
 

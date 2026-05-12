@@ -17,10 +17,10 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery
 
 from potential.features.potential_pipeline.render.sub_coke import (
-    render_sub_coke as _render_sub_coke_default,
+    fire_and_forget_sub_coke_render,
 )
 from potential.features.potential_pipeline.render.sub_period import (
-    render_sub_period as _render_sub_period_default,
+    fire_and_forget_sub_period_render,
 )
 from potential.models.enums import TrackStateKind
 from potential.services.protocols import CardFetcher
@@ -38,8 +38,6 @@ async def handle_period_entry(
     contact_id: int,
     card_fetcher: CardFetcher,
     enter_period_picker: EnterPeriodPicker,
-    render_sub_period: Callable[..., Awaitable[None]] = _render_sub_period_default,
-    render_sub_coke: Callable[..., Awaitable[None]] = _render_sub_coke_default,
 ) -> None:
     """Pure business-free dispatch: fetch card, branch on track_a.kind.
 
@@ -94,7 +92,7 @@ async def handle_period_entry(
             telegram_id=telegram_id,
             contact_id=contact_id,
         )
-        await render_sub_period(
+        fire_and_forget_sub_period_render(
             callback.bot,
             telegram_id,
             card=card,
@@ -109,7 +107,7 @@ async def handle_period_entry(
             telegram_id=telegram_id,
             contact_id=contact_id,
         )
-        await render_sub_coke(
+        fire_and_forget_sub_coke_render(
             callback.bot,
             telegram_id,
             card=card,

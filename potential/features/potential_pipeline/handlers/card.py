@@ -9,7 +9,6 @@ from aiogram.types import CallbackQuery
 from aiogram.utils.callback_answer import CallbackAnswer
 from dishka.integrations.aiogram import FromDishka, inject
 
-from call_bot.repositories.redis_session import RedisTraineeSession
 from potential.features.potential_pipeline.callbacks import (
     CardAction,
     PotCard,
@@ -20,9 +19,8 @@ from potential.features.potential_pipeline.render.list_view import (
 from potential.features.potential_pipeline.render.main_card import (
     _is_doctor_rejected,
     _is_track_abc_active,
-    analyses_blocked_reason,
+    count_active_actions,
     is_any_track_active,
-    is_track_d_active,
 )
 from potential.features.potential_pipeline.templates.callback_flow import (
     CallbackFlowTemplates,
@@ -50,25 +48,37 @@ _TRACK_ACTIONS: frozenset[CardAction] = frozenset(
         CardAction.ANALYSES,
         CardAction.OTHER,
         CardAction.FINAL,
+        CardAction.FLIGHT,
         CardAction.DIF,
     }
 )
 
 
-def _mode_guard_popup_text(card: PotentialCardData) -> str | None:
-    """Return popup text if the card's track-state forbids track actions.
+def _is_action_active(card: PotentialCardData, action: CardAction) -> bool:
+    if action == CardAction.PERIOD:
+        return _is_track_abc_active(card.track_a)
+    if action == CardAction.ANALYSES:
+        return _is_track_abc_active(card.track_b)
+    if action == CardAction.DIF:
+        return card.track_d.dif_phase == "rescheduled"
+    if action in (CardAction.FLIGHT, CardAction.FINAL):
+        return card.track_d.flight_phase == "rescheduled"
+    if action == CardAction.OTHER:
+        return card.track_c.kind == TrackStateKind.OTHER_ACTIVE
+    return False
 
-    S14 Phase 5:
-    - Doctor-rejected card → `popup_track_blocked_rejected` (Rule 1).
-      Detected via track-state (Track B `CLOSED_NEGATIVE` substage
-      `doctor_1st`) — survives the `CardMode.REJECTED` enum value's
-      eventual deletion.
-    - IN_PROGRAM / NOT_JOINED guards retired in Tasks 5.3 / 5.4: the
-      contact filters out of the active list once finalized, so a
-      stale-keyboard click on those modes is unreachable.
-    """
+
+def _blocking_popup(card: PotentialCardData, action: CardAction) -> str | None:
     if _is_doctor_rejected(card):
-        return MainCardTemplates.popup_track_blocked_rejected()
+        return MainCardTemplates.popup_doctor_rejected()
+    if action == CardAction.OTHER:
+        if count_active_actions(card) > 0:
+            return MainCardTemplates.popup_close_actions_for_other()
+        return None
+    if card.track_c.kind == TrackStateKind.OTHER_ACTIVE:
+        return MainCardTemplates.popup_close_other_first()
+    if not _is_action_active(card, action) and count_active_actions(card) >= 2:
+        return MainCardTemplates.popup_max_two_actions()
     return None
 
 
@@ -79,7 +89,6 @@ async def handle_pot_card_action(
     state: FSMContext,
     *,
     session: RedisPotentialSession,
-    trainee_session: RedisTraineeSession,
     list_fetcher: ListPageFetcher,
     card_fetcher: CardFetcher,
     program_type_setter: ProgramTypeSetter,
@@ -90,13 +99,12 @@ async def handle_pot_card_action(
     action = callback_data.action
 
     if action == CardAction.BACK_TO_LIST:
-        ui = await session.get_ui_state(telegram_id)
+        msg_id, ui = await session.get_handler_state(telegram_id)
         page = ui["page"] or 1
         filter_key = ui["filter"]
         search_query = ui["search_query"]
         active_filter = parse_filter_or_default(filter_key)
         await state.clear()
-        msg_id = await trainee_session.get_main_msg_id(telegram_id)
         if msg_id is None:
             logger.warning("pot_back_no_msg_id", telegram_id=telegram_id)
             return
@@ -138,10 +146,6 @@ async def handle_pot_card_action(
         callback_answer.text = MainCardTemplates.popup_session_expired()
         return
 
-    # Mode-guard + exclusivity popups -- a cached pre-Mode-3 keyboard could
-    # surface track-action clicks after the card moved to a final mode (mode
-    # guard); the same fetched card is reused for the Track C exclusivity
-    # rules (OTHER vs A/B). Single fetch per click per handlers.md §35.
     if action in _TRACK_ACTIONS:
         card = await safe_fetch_card(
             card_fetcher,
@@ -151,70 +155,16 @@ async def handle_pot_card_action(
         if card is None:
             callback_answer.text = MainCardTemplates.popup_contact_not_found()
             return
-        popup_text = _mode_guard_popup_text(card)
+        popup_text = _blocking_popup(card, action)
         if popup_text is not None:
             logger.info(
-                "mode_guard_popup",
+                "action_blocked_popup",
                 telegram_id=telegram_id,
                 contact_id=contact_id,
-                mode=card.mode.value,
                 action=action.value,
             )
             callback_answer.text = popup_text
             return
-
-        # Exclusivity: Другое blocked while Track A, B, or D is active.
-        if action == CardAction.OTHER and (
-            _is_track_abc_active(card.track_a)
-            or _is_track_abc_active(card.track_b)
-            or is_track_d_active(card)
-        ):
-            logger.info(
-                "other_blocked_popup_shown",
-                telegram_id=telegram_id,
-                contact_id=contact_id,
-                track_a_kind=card.track_a.kind.value,
-                track_b_kind=card.track_b.kind.value,
-                track_d_active=is_track_d_active(card),
-            )
-            callback_answer.text = (
-                MainCardTemplates.popup_other_blocked_by_active_tracks()
-            )
-            return
-
-        # Exclusivity: Месячные / Анализы blocked while Track C is active.
-        if (
-            action in {CardAction.PERIOD, CardAction.ANALYSES}
-            and card.track_c.kind == TrackStateKind.OTHER_ACTIVE
-        ):
-            logger.info(
-                "track_blocked_by_other_popup_shown",
-                telegram_id=telegram_id,
-                contact_id=contact_id,
-                clicked_action=action.value,
-            )
-            callback_answer.text = MainCardTemplates.popup_track_blocked_by_other()
-            return
-
-        if action == CardAction.ANALYSES:
-            blocked = analyses_blocked_reason(card)
-            if blocked == "no_coke":
-                logger.info(
-                    "analyses_blocked_no_coke",
-                    telegram_id=telegram_id,
-                    contact_id=contact_id,
-                )
-                callback_answer.text = MainCardTemplates.popup_analyses_no_coke()
-                return
-            if blocked == "too_early":
-                logger.info(
-                    "analyses_blocked_coke_too_early",
-                    telegram_id=telegram_id,
-                    contact_id=contact_id,
-                    coke_day=card.track_a.coke_day,
-                )
-                callback_answer.text = MainCardTemplates.popup_analyses_coke_too_early()
-                return
 
         if action == CardAction.OTHER:
             from potential.features.potential_pipeline.handlers.track_c.dispatcher import (  # noqa: E501
@@ -233,19 +183,6 @@ async def handle_pot_card_action(
             )
             return
 
-        if (
-            action in {CardAction.DIF, CardAction.FINAL}
-            and card.track_c.kind == TrackStateKind.OTHER_ACTIVE
-        ):
-            logger.info(
-                "track_d_blocked_by_other_popup_shown",
-                telegram_id=telegram_id,
-                contact_id=contact_id,
-                clicked_action=action.value,
-            )
-            callback_answer.text = MainCardTemplates.popup_track_blocked_by_other()
-            return
-
         if action == CardAction.DIF:
             msg_id = callback.message.message_id if callback.message else None
             if msg_id is None:
@@ -255,10 +192,19 @@ async def handle_pot_card_action(
                     contact_id=contact_id,
                 )
                 return
-            if not card.finale_preconditions.met:
-                callback_answer.text = MainCardTemplates.popup_coke_day_not_reached()
+            if card.track_d.dif_phase != "rescheduled":
+                from potential.features.potential_pipeline.handlers.track_d.dif_ok_picker import (  # noqa: E501
+                    enter_dif_ok_picker,
+                )
+
+                await enter_dif_ok_picker(
+                    callback,
+                    state,
+                    contact_id,
+                    card_fetcher=card_fetcher,
+                )
                 logger.info(
-                    "dif_coke_day_not_reached_popup",
+                    "dif_dispatch_picker",
                     telegram_id=telegram_id,
                     contact_id=contact_id,
                 )
@@ -280,20 +226,28 @@ async def handle_pot_card_action(
             )
             return
 
-        # S16c: FINAL dispatch — render sub_final_new sub-card.
-        if action == CardAction.FINAL:
+        if action in (CardAction.FINAL, CardAction.FLIGHT):
             msg_id = callback.message.message_id if callback.message else None
             if msg_id is None:
                 logger.warning(
-                    "finale_dispatch_no_message",
+                    "flight_dispatch_no_message",
                     telegram_id=telegram_id,
                     contact_id=contact_id,
                 )
                 return
-            if not card.finale_preconditions.met:
-                callback_answer.text = MainCardTemplates.popup_coke_day_not_reached()
+            if card.track_d.flight_phase != "rescheduled":
+                from potential.features.potential_pipeline.handlers.track_d.fly_ok_picker import (  # noqa: E501
+                    enter_fly_ok_picker,
+                )
+
+                await enter_fly_ok_picker(
+                    callback,
+                    state,
+                    contact_id,
+                    card_fetcher=card_fetcher,
+                )
                 logger.info(
-                    "finale_coke_day_not_reached_popup",
+                    "flight_dispatch_picker",
                     telegram_id=telegram_id,
                     contact_id=contact_id,
                 )
@@ -309,7 +263,7 @@ async def handle_pot_card_action(
                 msg_id=msg_id,
             )
             logger.info(
-                "sub_final_new_rendered",
+                "sub_flight_rendered",
                 telegram_id=telegram_id,
                 contact_id=contact_id,
             )
@@ -427,7 +381,6 @@ def create_card_router() -> Router:
         callback_answer: CallbackAnswer,
         state: FSMContext,
         session: FromDishka[RedisPotentialSession],
-        trainee_session: FromDishka[RedisTraineeSession],
         list_fetcher: FromDishka[ListPageFetcher],
         card_fetcher: FromDishka[CardFetcher],
         program_type_setter: FromDishka[ProgramTypeSetter],
@@ -438,7 +391,6 @@ def create_card_router() -> Router:
             callback_answer,
             state,
             session=session,
-            trainee_session=trainee_session,
             list_fetcher=list_fetcher,
             card_fetcher=card_fetcher,
             program_type_setter=program_type_setter,

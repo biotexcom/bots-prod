@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, date, datetime
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from aiogram.fsm.context import FSMContext
@@ -67,15 +67,18 @@ def _card(
     return card
 
 
+_FF = "potential.features.potential_pipeline.handlers.track_b.dispatcher"
+
+
 @pytest.mark.parametrize(
     ("kind", "submitted_at", "target"),
     [
         (TrackStateKind.EMPTY, None, "enter_picker"),
         (TrackStateKind.CLOSED_SUCCESS, None, "enter_picker"),
         (TrackStateKind.CLOSED_NEGATIVE, None, "enter_picker"),
-        (TrackStateKind.ANALYSIS_ACTIVE, None, "render_waiting"),
-        (TrackStateKind.ANALYSIS_ACTIVE, date(2026, 4, 18), "render_result"),
-        (TrackStateKind.TREATMENT_ACTIVE, None, "render_treatment"),
+        (TrackStateKind.ANALYSIS_ACTIVE, None, "ff_waiting"),
+        (TrackStateKind.ANALYSIS_ACTIVE, date(2026, 4, 18), "ff_result"),
+        (TrackStateKind.TREATMENT_ACTIVE, None, "ff_treatment"),
     ],
 )
 async def test_dispatch_by_track_b_kind_and_submit_state(
@@ -102,7 +105,6 @@ async def test_dispatch_by_track_b_kind_and_submit_state(
     else:
         track_b = AnalysisTrackState(kind=kind)
 
-    # S15b: pre-picker kinds need program_type already set to bypass choice.
     contact = _contact(program_type="surrogate")
     card_fetcher = AsyncMock()
     card_fetcher.fetch_card = AsyncMock(return_value=_card(track_b, contact))
@@ -111,54 +113,47 @@ async def test_dispatch_by_track_b_kind_and_submit_state(
     enter_program_choice = AsyncMock()
     program_type_setter = AsyncMock()
     program_type_setter.set_program_type = AsyncMock(return_value=True)
-    render_waiting = AsyncMock()
-    render_result = AsyncMock()
-    render_treatment = AsyncMock()
     callback_answer = CallbackAnswer(answered=False)
 
-    await handle_analyses_entry(
-        cb,
-        state,
-        contact_id=42,
-        callback_answer=callback_answer,
-        card_fetcher=card_fetcher,
-        enter_analyses_picker=enter_picker,
-        enter_program_choice=enter_program_choice,
-        program_type_setter=program_type_setter,
-        render_sub_analyses_waiting=render_waiting,
-        render_sub_analyses_result=render_result,
-        render_sub_treatment=render_treatment,
-    )
+    with (
+        patch(f"{_FF}.fire_and_forget_sub_analyses_waiting_render") as ff_waiting,
+        patch(f"{_FF}.fire_and_forget_sub_analyses_result_render") as ff_result,
+        patch(f"{_FF}.fire_and_forget_sub_treatment_render") as ff_treatment,
+        patch(f"{_FF}.fire_and_forget_sub_donor_verdict_render") as ff_verdict,
+    ):
+        await handle_analyses_entry(
+            cb,
+            state,
+            contact_id=42,
+            callback_answer=callback_answer,
+            card_fetcher=card_fetcher,
+            enter_analyses_picker=enter_picker,
+            enter_program_choice=enter_program_choice,
+            program_type_setter=program_type_setter,
+        )
 
-    if target == "enter_picker":
-        enter_picker.assert_awaited_once()
-        # is_retake should be False for entry from main card
-        args = enter_picker.await_args
-        assert args is not None
-        assert args.args[3] is False
-    else:
-        enter_picker.assert_not_awaited()
+        if target == "enter_picker":
+            enter_picker.assert_awaited_once()
+            args = enter_picker.await_args
+            assert args is not None
+            assert args.args[3] is False
+        else:
+            enter_picker.assert_not_awaited()
 
-    if target == "render_waiting":
-        render_waiting.assert_awaited_once()
-    else:
-        render_waiting.assert_not_awaited()
-
-    if target == "render_result":
-        render_result.assert_awaited_once()
-    else:
-        render_result.assert_not_awaited()
-
-    if target == "render_treatment":
-        render_treatment.assert_awaited_once()
-    else:
-        render_treatment.assert_not_awaited()
+        ff_map = {
+            "ff_waiting": ff_waiting,
+            "ff_result": ff_result,
+            "ff_treatment": ff_treatment,
+            "ff_verdict": ff_verdict,
+        }
+        for name, mock in ff_map.items():
+            if name == target:
+                mock.assert_called_once()
+            else:
+                mock.assert_not_called()
 
 
 async def test_dispatch_contact_deleted_race_returns_silently() -> None:
-    """TG-1: ContactNotFoundError inside TaskGroup -> safe_fetch_card returns
-    None -> dispatcher logs + returns without invoking any render branch.
-    """
     from call_bot.errors import ContactNotFoundError
 
     cb = _callback()
@@ -171,30 +166,31 @@ async def test_dispatch_contact_deleted_race_returns_silently() -> None:
     enter_picker = AsyncMock()
     enter_program_choice = AsyncMock()
     program_type_setter = AsyncMock()
-    render_waiting = AsyncMock()
-    render_result = AsyncMock()
-    render_treatment = AsyncMock()
     callback_answer = CallbackAnswer(answered=False)
 
-    await handle_analyses_entry(
-        cb,
-        state,
-        contact_id=42,
-        callback_answer=callback_answer,
-        card_fetcher=card_fetcher,
-        enter_analyses_picker=enter_picker,
-        enter_program_choice=enter_program_choice,
-        program_type_setter=program_type_setter,
-        render_sub_analyses_waiting=render_waiting,
-        render_sub_analyses_result=render_result,
-        render_sub_treatment=render_treatment,
-    )
+    with (
+        patch(f"{_FF}.fire_and_forget_sub_analyses_waiting_render") as ff_waiting,
+        patch(f"{_FF}.fire_and_forget_sub_analyses_result_render") as ff_result,
+        patch(f"{_FF}.fire_and_forget_sub_treatment_render") as ff_treatment,
+        patch(f"{_FF}.fire_and_forget_sub_donor_verdict_render") as ff_verdict,
+    ):
+        await handle_analyses_entry(
+            cb,
+            state,
+            contact_id=42,
+            callback_answer=callback_answer,
+            card_fetcher=card_fetcher,
+            enter_analyses_picker=enter_picker,
+            enter_program_choice=enter_program_choice,
+            program_type_setter=program_type_setter,
+        )
 
-    enter_picker.assert_not_awaited()
-    enter_program_choice.assert_not_awaited()
-    render_waiting.assert_not_awaited()
-    render_result.assert_not_awaited()
-    render_treatment.assert_not_awaited()
+        enter_picker.assert_not_awaited()
+        enter_program_choice.assert_not_awaited()
+        ff_waiting.assert_not_called()
+        ff_result.assert_not_called()
+        ff_treatment.assert_not_called()
+        ff_verdict.assert_not_called()
 
 
 # -----------------------------------------------------------------------------
@@ -231,24 +227,22 @@ async def test_validation_popup_for_missing_field(missing_field: str) -> None:
 
     enter_picker.assert_not_awaited()
     enter_program_choice.assert_not_awaited()
-    assert callback_answer.text  # validation popup set
+    assert callback_answer.text
 
 
 @pytest.mark.parametrize(
     ("age", "expects_choice"),
     [
-        (18, True),    # well under boundary
-        (31, True),    # boundary inclusive (donor-eligible)
-        (32, False),   # boundary exclusive (auto-surrogate)
-        (45, False),   # well over boundary
+        (18, True),
+        (31, True),
+        (32, False),
+        (45, False),
     ],
 )
 async def test_age_branch_at_donor_boundary(
-    age: int, expects_choice: bool,
+    age: int,
+    expects_choice: bool,
 ) -> None:
-    """Age boundary 31 inclusive — drives the choice/auto-surrogate split.
-    Mutation-coverage: catches `<=` → `<` mutations on _DONOR_AGE_MAX_INCLUSIVE.
-    """
     cb = _callback()
     state = await _fsm()
     contact = _contact(age=age, program_type=None)
@@ -280,7 +274,9 @@ async def test_age_branch_at_donor_boundary(
         enter_program_choice.assert_not_awaited()
         enter_picker.assert_awaited_once()
         setter.set_program_type.assert_awaited_once_with(
-            contact_id=42, telegram_id=99, program_type="surrogate",
+            contact_id=42,
+            telegram_id=99,
+            program_type="surrogate",
         )
 
 
@@ -313,12 +309,9 @@ async def test_age_le_31_with_program_type_already_set_skips_choice() -> None:
 
 
 async def test_validation_skipped_for_active_track_state() -> None:
-    """Existing ANALYSIS_ACTIVE/TREATMENT_ACTIVE flows must not re-validate
-    (per design §1.2 — anketa validated only on the FIRST tap).
-    """
     cb = _callback()
     state = await _fsm()
-    contact = _contact(age=None)  # would normally fail validation
+    contact = _contact(age=None)
     track_b = AnalysisTrackState(
         kind=TrackStateKind.TREATMENT_ACTIVE,
         treatment_end_date=date(2026, 5, 2),
@@ -326,20 +319,19 @@ async def test_validation_skipped_for_active_track_state() -> None:
     )
     card_fetcher = AsyncMock()
     card_fetcher.fetch_card = AsyncMock(return_value=_card(track_b, contact))
-    render_treatment = AsyncMock()
     callback_answer = CallbackAnswer(answered=False)
 
-    await handle_analyses_entry(
-        cb,
-        state,
-        contact_id=42,
-        callback_answer=callback_answer,
-        card_fetcher=card_fetcher,
-        enter_analyses_picker=AsyncMock(),
-        enter_program_choice=AsyncMock(),
-        program_type_setter=AsyncMock(),
-        render_sub_treatment=render_treatment,
-    )
+    with patch(f"{_FF}.fire_and_forget_sub_treatment_render") as ff_treatment:
+        await handle_analyses_entry(
+            cb,
+            state,
+            contact_id=42,
+            callback_answer=callback_answer,
+            card_fetcher=card_fetcher,
+            enter_analyses_picker=AsyncMock(),
+            enter_program_choice=AsyncMock(),
+            program_type_setter=AsyncMock(),
+        )
 
-    render_treatment.assert_awaited_once()
-    assert not callback_answer.text  # no popup
+        ff_treatment.assert_called_once()
+        assert not callback_answer.text

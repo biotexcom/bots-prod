@@ -22,7 +22,7 @@ from libs.flows.text_input_llm import (
 )
 from libs.i18n import _lang_var
 from libs.telegram.calendar import CalendarCallback
-from libs.templates.flows import flow_prompt_text_input
+from libs.templates.flows import FlowPrompts, flow_prompt_text_input
 from potential.features.potential_pipeline.callbacks import (
     PeriodSub,
     PeriodSubAction,
@@ -40,9 +40,6 @@ from potential.features.potential_pipeline.render.main_card import (
 from potential.features.potential_pipeline.render.sub_period import (
     fire_and_forget_sub_period_render,
 )
-from potential.features.potential_pipeline.templates.period_templates import (
-    PeriodWaitingTemplates,
-)
 from potential.services.protocols import CardFetcher, LLMNormalizer, PeriodReschedule
 
 logger = structlog.get_logger(__name__)
@@ -58,7 +55,7 @@ def create_period_reschedule_router() -> Router:
         states=PeriodRescheduleSG,
         entry_filter=PeriodSub.filter(F.action == PeriodSubAction.WAITING_RESCHEDULE),
         prompt_text=flow_prompt_text_input,
-        btn_cancel_label=PeriodWaitingTemplates.btn_cancel_step(),
+        btn_cancel_label=FlowPrompts.flow_cancel_label(),
         screen_builder=make_flow_screen_builder(
             context_ru="Перенос месячных",
             context_uz="Hayz ko'chirish",
@@ -103,7 +100,7 @@ def create_period_reschedule_router() -> Router:
         await show_stage2_calendar(
             bot=bot,
             ctx=ctx,
-            cancel_label=PeriodWaitingTemplates.btn_cancel_step(),
+            cancel_label=FlowPrompts.flow_cancel_label(),
             card_fetcher=card_fetcher,
             lang=_lang_var.get(),
         )

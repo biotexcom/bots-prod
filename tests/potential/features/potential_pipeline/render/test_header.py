@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from call_bot.models.contact import Contact
 from call_bot.models.contact_phone import ContactPhone
@@ -43,8 +43,8 @@ def _contact(
         cesarean_count=cesarean_count,
         children_count=children_count,
         status=ContactStatus.HOT,
-        created_at=datetime(2026, 5, 1, tzinfo=timezone.utc),
-        updated_at=datetime(2026, 5, 1, tzinfo=timezone.utc),
+        created_at=datetime(2026, 5, 1, tzinfo=UTC),
+        updated_at=datetime(2026, 5, 1, tzinfo=UTC),
     )
 
 
@@ -64,7 +64,7 @@ def _phone(
         has_whatsapp=has_whatsapp,
         has_telegram=has_telegram,
         telegram_username=telegram_username,
-        created_at=datetime(2026, 5, 1, tzinfo=timezone.utc),
+        created_at=datetime(2026, 5, 1, tzinfo=UTC),
     )
 
 
@@ -175,18 +175,20 @@ def test_main_card_html_escapes_name() -> None:
 # ─────────────────────────────────────────────────────────────────────────
 
 
-def test_sub_card_3_line_layout_full() -> None:
+def test_sub_card_4_line_layout_full() -> None:
+    """S23a §18: sub-card header now has bold program + blank line separator."""
     _lang_var.set("ru")
     out = build_subcard_header(
         _card(),
         program_type="surrogate",
     )
     lines = out.split("\n")
-    assert len(lines) == 3
+    assert len(lines) == 4
     assert lines[0].startswith("<b>👩 ")
     assert "лет  📍" in lines[1]
-    assert lines[2].startswith("🎯 ")
-    assert "<b>Сурмама</b>" not in out
+    assert lines[2] == ""
+    assert lines[3].startswith("🎯 ")
+    assert "<b>Сурмама</b>" in out
 
 
 def test_sub_card_omits_program_line_when_none() -> None:
@@ -211,8 +213,8 @@ def test_blank_line_between_medical_and_phones() -> None:
     _lang_var.set("ru")
     out = build_main_card_header(_card(), program_type="surrogate")
     lines = out.split("\n")
-    blood_idx = next(i for i, l in enumerate(lines) if "🩸" in l)
-    phone_idx = next(i for i, l in enumerate(lines) if "📞" in l)
+    blood_idx = next(i for i, ln in enumerate(lines) if "🩸" in ln)
+    phone_idx = next(i for i, ln in enumerate(lines) if "📞" in ln)
     assert lines[blood_idx + 1] == ""
     assert phone_idx == blood_idx + 2
 
@@ -221,7 +223,7 @@ def test_blank_line_between_phones_and_program() -> None:
     _lang_var.set("ru")
     out = build_main_card_header(_card(), program_type="surrogate")
     lines = out.split("\n")
-    program_idx = next(i for i, l in enumerate(lines) if "🎯" in l)
+    program_idx = next(i for i, ln in enumerate(lines) if "🎯" in ln)
     assert lines[program_idx - 1] == ""
 
 
@@ -238,8 +240,8 @@ def test_main_card_renders_program_line_for_surrogate_donor() -> None:
         city=City.TASHKENT,
         status=ContactStatus.HOT,
         program_type="surrogate_donor",
-        created_at=datetime(2026, 5, 1, tzinfo=timezone.utc),
-        updated_at=datetime(2026, 5, 1, tzinfo=timezone.utc),
+        created_at=datetime(2026, 5, 1, tzinfo=UTC),
+        updated_at=datetime(2026, 5, 1, tzinfo=UTC),
     )
     card = PotentialCardData(
         contact=contact,
@@ -270,8 +272,8 @@ def test_main_card_program_line_downgrades_after_donor_rejection() -> None:
         city=City.TASHKENT,
         status=ContactStatus.HOT,
         program_type="surrogate_donor",
-        created_at=datetime(2026, 5, 1, tzinfo=timezone.utc),
-        updated_at=datetime(2026, 5, 1, tzinfo=timezone.utc),
+        created_at=datetime(2026, 5, 1, tzinfo=UTC),
+        updated_at=datetime(2026, 5, 1, tzinfo=UTC),
     )
     rejected = CandidateEvent.model_validate(
         {
@@ -279,7 +281,7 @@ def test_main_card_program_line_downgrades_after_donor_rejection() -> None:
             "contact_id": 1,
             "event_type": EventType.ANALYSIS_DONOR_RESULT.value,
             "payload": {"verdict": "rejected"},
-            "created_at": datetime(2026, 5, 22, tzinfo=timezone.utc),
+            "created_at": datetime(2026, 5, 22, tzinfo=UTC),
             "created_by": 8600100901,
         },
     )

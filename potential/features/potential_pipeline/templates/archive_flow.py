@@ -11,6 +11,7 @@ Covers all trainee-facing strings for `[🗑 В архив]`:
 
 from __future__ import annotations
 
+import html as _html
 from dataclasses import dataclass
 
 from libs.i18n import _t
@@ -179,9 +180,11 @@ class ArchiveFlowTemplates:
 
     @staticmethod
     def confirm_card(*, archived_iso: str, reason: str) -> str:
+        escaped = _html.escape(reason)
+        bq = "<blockquote expandable>"
         return _t(
-            ru=f'🗑 В архиве с {archived_iso}\nПричина: "{reason}"',
-            uz=f'🗑 {archived_iso} dan arxivda\nSababi: "{reason}"',
+            ru=f"🗑 В архиве с {archived_iso}\n{bq}{escaped}</blockquote>",
+            uz=f"🗑 {archived_iso} dan arxivda\n{bq}{escaped}</blockquote>",
         )
 
     @staticmethod

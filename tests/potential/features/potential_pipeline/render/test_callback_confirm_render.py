@@ -111,9 +111,9 @@ def test_build_text_picks_latest_returned_event() -> None:
 
 def test_build_text_uz_uses_reason_uz() -> None:
     _lang_var.set("uz")
-    ev = _event(payload={"reason_ru": "побочки", "reason_uz": "yon ta'sirlar"})
+    ev = _event(payload={"reason_ru": "побочки", "reason_uz": "yon tasirlar"})
     text = build_callback_confirm_text(_card([ev]))
-    assert "yon ta'sirlar" in text
+    assert "yon tasirlar" in text
     assert "побочки" not in text
 
 

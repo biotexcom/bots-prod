@@ -35,6 +35,7 @@ from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.i18n import _lang_var
 from libs.telegram.calendar import CalendarCallback
 from libs.telegram.edit_message import edit_message
+from libs.templates.flows import FlowPrompts
 from potential.features.potential_pipeline.render.flow_screen import (
     make_flow_screen_builder,
 )
@@ -136,7 +137,7 @@ def create_analyses_picker_router() -> Router:
         states=AnalysesPickerSG,
         entry_filter=_NeverEntry(),
         title_text=_title_text,
-        btn_cancel_label=SubAnalysesWaitingTemplates.btn_cancel_step(),
+        btn_cancel_label=FlowPrompts.flow_cancel_label(),
         screen_builder=make_flow_screen_builder(
             context_ru="Запись на анализы",
             context_uz="Tahlillarga yozilish",

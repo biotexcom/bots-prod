@@ -144,6 +144,7 @@ class CokeFinisher(Protocol):
         contact_id: int,
         telegram_id: int,
         previous_event_id: int,
+        end_date: date,
     ) -> int: ...
 
 

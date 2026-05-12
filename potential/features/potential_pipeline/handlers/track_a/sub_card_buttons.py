@@ -1,4 +1,4 @@
-"""Single-event sub-card handlers: WAITING_BACK, COKE_BACK, COKE_FINISH."""
+"""Single-event sub-card handlers: WAITING_BACK, COKE_BACK."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from potential.features.potential_pipeline.callbacks import (
 from potential.features.potential_pipeline.render.main_card import (
     fire_and_forget_card_render,
 )
-from potential.services.protocols import CardFetcher, CokeFinisher
+from potential.services.protocols import CardFetcher
 
 logger = structlog.get_logger(__name__)
 
@@ -47,49 +47,6 @@ async def handle_back_to_main(
     logger.info(log_event, telegram_id=telegram_id, contact_id=contact_id)
 
 
-async def handle_finish_coke(
-    callback: CallbackQuery,
-    callback_data: PeriodSub,
-    *,
-    card_fetcher: CardFetcher,
-    finisher: CokeFinisher,
-) -> None:
-    assert callback.from_user is not None
-    assert callback.bot is not None
-    assert callback.message is not None
-    telegram_id = callback.from_user.id
-    contact_id = callback_data.contact_id
-    msg_id = callback.message.message_id
-
-    card = await card_fetcher.fetch_card(
-        contact_id=contact_id,
-        telegram_id=telegram_id,
-    )
-    prev = card.track_a.coke_event_id
-    if prev is None:
-        logger.warning(
-            "finish_coke_no_active_coke",
-            telegram_id=telegram_id,
-            contact_id=contact_id,
-        )
-        return
-    await finisher.finish_coke(
-        contact_id=contact_id,
-        telegram_id=telegram_id,
-        previous_event_id=prev,
-    )
-    card2 = await card_fetcher.fetch_card(
-        contact_id=contact_id,
-        telegram_id=telegram_id,
-    )
-    fire_and_forget_card_render(
-        callback.bot,
-        telegram_id,
-        card2,
-        msg_id=msg_id,
-    )
-
-
 def create_period_sub_card_router() -> Router:
     router = Router(name="potential_pipeline_track_a_sub_buttons")
 
@@ -119,21 +76,6 @@ def create_period_sub_card_router() -> Router:
             callback_data,
             card_fetcher=card_fetcher,
             log_event="track_a_back_to_main_from_coke",
-        )
-
-    @router.callback_query(PeriodSub.filter(F.action == PeriodSubAction.COKE_FINISH))
-    @inject
-    async def _coke_finish(
-        callback: CallbackQuery,
-        callback_data: PeriodSub,
-        card_fetcher: FromDishka[CardFetcher],
-        finisher: FromDishka[CokeFinisher],
-    ) -> None:
-        await handle_finish_coke(
-            callback,
-            callback_data,
-            card_fetcher=card_fetcher,
-            finisher=finisher,
         )
 
     return router

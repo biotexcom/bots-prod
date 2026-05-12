@@ -20,6 +20,9 @@ from potential.features.potential_pipeline.callbacks import (
     TrackBSub,
     TrackBSubAction,
 )
+from potential.features.potential_pipeline.render.full_text_block import (
+    format_full_text_block,
+)
 from potential.features.potential_pipeline.render.header import (
     build_subcard_header,
 )
@@ -58,7 +61,8 @@ def build_sub_donor_verdict_text(
         )
         return f"{header}{error_banner}"
     body = format_date_with_relative("🥼🥼", state.donor_verdict_at, now, warn=False)
-    return f"{header}\n\n{body}{error_banner}"
+    full_block = format_full_text_block(full_ru=state.full_ru, full_uz=state.full_uz)
+    return f"{header}\n\n{body}{full_block}{error_banner}"
 
 
 def _btn(

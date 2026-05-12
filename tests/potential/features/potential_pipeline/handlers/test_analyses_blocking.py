@@ -1,8 +1,8 @@
-"""Analyses blocking rules — coke requirement popups (§12)."""
+"""Analyses blocking: max-2 and exclusivity remain (S23a removed coke gate)."""
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date
 from unittest.mock import AsyncMock
 
 import pytest
@@ -12,16 +12,11 @@ from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import CallbackQuery, Chat, Message, User
 from fakeredis.aioredis import FakeRedis
 
-from call_bot.repositories.redis_session import RedisTraineeSession
 from potential.features.potential_pipeline.callbacks import CardAction, PotCard
 from potential.features.potential_pipeline.handlers.card import (
     handle_pot_card_action,
 )
-from potential.features.potential_pipeline.templates.main_card import (
-    MainCardTemplates,
-)
-from potential.models.candidate_event import CandidateEvent
-from potential.models.enums import CardMode, EventType, TrackStateKind
+from potential.models.enums import CardMode, TrackStateKind
 from potential.models.track_state import (
     AnalysisTrackState,
     DifTrackState,
@@ -34,11 +29,6 @@ from potential.repositories.redis_potential_session import RedisPotentialSession
 @pytest.fixture
 async def session() -> RedisPotentialSession:
     return RedisPotentialSession(FakeRedis(decode_responses=True))
-
-
-@pytest.fixture
-async def trainee_session() -> RedisTraineeSession:
-    return RedisTraineeSession(FakeRedis(decode_responses=True))
 
 
 @pytest.fixture
@@ -68,7 +58,6 @@ def _mk_cq(bot: AsyncMock) -> CallbackQuery:
 def _mk_card(
     *,
     track_a: PeriodTrackState | None = None,
-    events: list[CandidateEvent] | None = None,
 ) -> AsyncMock:
     card = AsyncMock()
     card.mode = CardMode.NORMAL
@@ -76,7 +65,7 @@ def _mk_card(
     card.track_b = AnalysisTrackState()
     card.track_c = OtherTrackState()
     card.track_d = DifTrackState()
-    card.events = events or []
+    card.events = []
     card.finale_preconditions = AsyncMock()
     card.finale_preconditions.met = True
     return card
@@ -85,7 +74,6 @@ def _mk_card(
 async def _run(
     card: AsyncMock,
     session: RedisPotentialSession,
-    trainee_session: RedisTraineeSession,
     fsm: FSMContext,
 ) -> AsyncMock:
     fake_bot = AsyncMock()
@@ -100,7 +88,6 @@ async def _run(
         ca,
         fsm,
         session=session,
-        trainee_session=trainee_session,
         list_fetcher=AsyncMock(),
         card_fetcher=card_fetcher,
         program_type_setter=AsyncMock(),
@@ -108,21 +95,21 @@ async def _run(
     return ca
 
 
-async def test_analyses_blocked_no_coke_popup(
+async def test_analyses_no_coke_gate_s23a(
     session: RedisPotentialSession,
-    trainee_session: RedisTraineeSession,
     fsm: FSMContext,
 ) -> None:
+    """S23a §3: no coke gate — analyses accessible without active coke."""
     card = _mk_card(track_a=PeriodTrackState(kind=TrackStateKind.EMPTY))
-    ca = await _run(card, session, trainee_session, fsm)
-    assert ca.text == MainCardTemplates.popup_analyses_no_coke()
+    ca = await _run(card, session, fsm)
+    assert ca.text is None
 
 
-async def test_analyses_blocked_coke_too_early_popup(
+async def test_analyses_no_early_coke_gate_s23a(
     session: RedisPotentialSession,
-    trainee_session: RedisTraineeSession,
     fsm: FSMContext,
 ) -> None:
+    """S23a §3: no coke day minimum — analyses accessible with early coke."""
     card = _mk_card(
         track_a=PeriodTrackState(
             kind=TrackStateKind.COKE_ACTIVE,
@@ -130,13 +117,12 @@ async def test_analyses_blocked_coke_too_early_popup(
             coke_day=3,
         ),
     )
-    ca = await _run(card, session, trainee_session, fsm)
-    assert ca.text == MainCardTemplates.popup_analyses_coke_too_early()
+    ca = await _run(card, session, fsm)
+    assert ca.text is None
 
 
 async def test_analyses_allowed_coke_day_6(
     session: RedisPotentialSession,
-    trainee_session: RedisTraineeSession,
     fsm: FSMContext,
 ) -> None:
     card = _mk_card(
@@ -146,28 +132,5 @@ async def test_analyses_allowed_coke_day_6(
             coke_day=6,
         ),
     )
-    ca = await _run(card, session, trainee_session, fsm)
-    assert ca.text != MainCardTemplates.popup_analyses_no_coke()
-    assert ca.text != MainCardTemplates.popup_analyses_coke_too_early()
-
-
-async def test_analyses_bypasses_coke_gate_after_treatment(
-    session: RedisPotentialSession,
-    trainee_session: RedisTraineeSession,
-    fsm: FSMContext,
-) -> None:
-    treatment_event = CandidateEvent(
-        id=10,
-        contact_id=1,
-        event_type=EventType.ANALYSIS_RESULT,
-        payload={"verdict": "treatment_needed"},
-        created_at=datetime(2026, 4, 10),
-        created_by=99,
-    )
-    card = _mk_card(
-        track_a=PeriodTrackState(kind=TrackStateKind.EMPTY),
-        events=[treatment_event],
-    )
-    ca = await _run(card, session, trainee_session, fsm)
-    assert ca.text != MainCardTemplates.popup_analyses_no_coke()
-    assert ca.text != MainCardTemplates.popup_analyses_coke_too_early()
+    ca = await _run(card, session, fsm)
+    assert ca.text is None

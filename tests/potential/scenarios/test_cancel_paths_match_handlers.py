@@ -41,7 +41,9 @@ _PATTERN = re.compile(r"FlowStepCb\.filter\(F\.step\s*==\s*FlowStepAction\.CANCE
 # S15c2: donor_verdict_ok (+1) + donor_verdict_rejected_flow (+1) → 34.
 # S16c: Track D handlers — dif_ok(+1) fly_ok(+1) dif_skip(+1) not_flown(+1)
 # dif_reschedule(+3) flight_reschedule(+3) → 44.
-EXPECTED_CANCEL_COUNT = 44
+# S23b: coke_finish_picker(+1) → 45.
+# S23c: dif_reschedule compound(-1) + flight_reschedule compound(-1) → 43.
+EXPECTED_CANCEL_COUNT = 43
 
 
 def _count_cancel_registrations() -> int:

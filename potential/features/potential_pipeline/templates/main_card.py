@@ -273,6 +273,34 @@ class MainCardTemplates:
         )
 
     @staticmethod
+    def popup_max_two_actions() -> str:
+        return _t(
+            ru="⚠️ Уже идут 2 действия — сначала заверши одно",
+            uz="⚠️ Allaqachon 2 ta harakat bor — avval birini yakunlang",
+        )
+
+    @staticmethod
+    def popup_close_other_first() -> str:
+        return _t(
+            ru="⚠️ Сначала закрой «Другое»",
+            uz="⚠️ Avval «Boshqa»ni yop",
+        )
+
+    @staticmethod
+    def popup_close_actions_for_other() -> str:
+        return _t(
+            ru="⚠️ Сначала закрой активные действия",
+            uz="⚠️ Avval faol harakatlarni yop",
+        )
+
+    @staticmethod
+    def popup_doctor_rejected() -> str:
+        return _t(
+            ru="⚠️ Врач отказал — действия заблокированы",
+            uz="⚠️ Shifokor rad etdi — harakatlar bloklangan",
+        )
+
+    @staticmethod
     def popup_session_expired() -> str:
         """FSM data evicted (Redis TTL / restart) while the trainee was mid-flow.
 

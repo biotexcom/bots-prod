@@ -76,18 +76,19 @@ def test_doctor_rejected_card_keyboard_has_8_buttons_with_danger_track_buttons()
 ):
     """S14 Rule 1 — standard 8-button keyboard, track-action buttons red.
 
-    Phase 6 retired [📜 История] — layout dropped from 9 to 8 buttons:
-    4 track + edit + return + archive + back-to-list.
+    Phase 6 retired [📜 История] — layout dropped from 9 to 8 buttons.
+    5 track + edit + return + archive + back-to-list.
     """
     card = _card(CardMode.REJECTED, track_b=_doctor_rejected_track_b())
     kb = build_main_card_keyboard(card, webapp_url="https://example/webapp")
     flat = [b for row in kb.inline_keyboard for b in row]
-    assert len(flat) == 8
+    assert len(flat) == 9
     by_text = {b.text: b for b in flat}
     track_labels = [
         MainCardTemplates.btn_period(),
         MainCardTemplates.btn_analyses(),
         MainCardTemplates.btn_other(),
+        MainCardTemplates.btn_dif(),
         MainCardTemplates.btn_final(),
     ]
     for label in track_labels:

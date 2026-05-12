@@ -20,7 +20,7 @@ from libs.flows.text_input_llm import (
     create_text_input_llm_router,
     normalize_text_input,
 )
-from libs.templates.flows import flow_prompt_text_input
+from libs.templates.flows import FlowPrompts, flow_prompt_text_input
 from potential.features.potential_pipeline.callbacks import (
     TrackDSub,
     TrackDSubAction,
@@ -38,7 +38,6 @@ from potential.features.potential_pipeline.render.main_card import (
 from potential.features.potential_pipeline.render.sub_final_new import (
     fire_and_forget_sub_final_new_render,
 )
-from potential.features.potential_pipeline.templates.track_d import SubFinalNewTemplates
 from potential.services.protocols import CardFetcher, LLMNormalizer, NotFlownMarker
 
 logger = structlog.get_logger(__name__)
@@ -49,7 +48,7 @@ def create_not_flown_router() -> Router:
         states=NotFlownSG,
         entry_filter=TrackDSub.filter(F.action == TrackDSubAction.FLY_SKIP),
         prompt_text=flow_prompt_text_input,
-        btn_cancel_label=SubFinalNewTemplates.btn_back(),
+        btn_cancel_label=FlowPrompts.flow_cancel_label(),
         screen_builder=make_flow_screen_builder(
             context_ru="Не улетела",
             context_uz="Uchmadi",

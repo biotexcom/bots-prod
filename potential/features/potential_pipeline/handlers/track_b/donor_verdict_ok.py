@@ -33,6 +33,7 @@ from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.i18n import _lang_var
 from libs.telegram.calendar import CalendarCallback
 from libs.telegram.edit_message import edit_message as _edit_message_default
+from libs.templates.flows import FlowPrompts
 from potential.features.potential_pipeline.render.flow_screen import (
     make_flow_screen_builder,
 )
@@ -195,7 +196,7 @@ def create_donor_verdict_ok_router() -> Router:
         states=DonorVerdictOkSG,
         entry_filter=_NeverEntry(),
         title_text=_title_text,
-        btn_cancel_label=DonorVerdictOkTemplates.btn_cancel(),
+        btn_cancel_label=FlowPrompts.flow_cancel_label(),
         screen_builder=make_flow_screen_builder(
             context_ru="Дата 2-го врача",
             context_uz="2-shifor sanasi",

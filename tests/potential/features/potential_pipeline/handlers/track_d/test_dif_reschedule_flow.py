@@ -13,7 +13,7 @@ def test_dif_reschedule_router_created() -> None:
     assert router.name == "dif_reschedule_flow"
 
 
-def test_dif_reschedule_sg_has_three_states() -> None:
-    assert hasattr(DifRescheduleSG, "waiting_choice")
+def test_dif_reschedule_sg_has_two_states() -> None:
     assert hasattr(DifRescheduleSG, "waiting_input")
     assert hasattr(DifRescheduleSG, "waiting_date")
+    assert not hasattr(DifRescheduleSG, "waiting_choice")

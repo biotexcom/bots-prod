@@ -167,6 +167,7 @@ class PeriodService:
         contact_id: int,
         telegram_id: int,
         previous_event_id: int,
+        end_date: date,
     ) -> int:
         eid = await self._writer.append(
             contact_id=contact_id,
@@ -174,6 +175,7 @@ class PeriodService:
             payload={
                 "previous_event_id": previous_event_id,
                 "reason_code": ReasonCode.COKE_COURSE_FINISHED.value,
+                "end_date": end_date.isoformat(),
             },
             created_by=telegram_id,
         )
@@ -182,6 +184,7 @@ class PeriodService:
             contact_id=contact_id,
             telegram_id=telegram_id,
             event_id=eid,
+            end_date=end_date.isoformat(),
         )
         return eid
 

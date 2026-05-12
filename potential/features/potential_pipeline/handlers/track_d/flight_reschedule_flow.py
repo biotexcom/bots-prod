@@ -1,7 +1,4 @@
-"""[📅 Перенести] in sub_final_new → 2-button choice → reschedule_flight (Phase S16c).
-
-Same pattern as dif_reschedule_flow.py. Cancel → sub_final_new. Save → main card.
-"""
+"""[📅 Перенести] Flight compound 2-stage flow: reason text → new date."""
 
 from __future__ import annotations
 
@@ -9,12 +6,7 @@ import structlog
 from aiogram import Bot, F, Router
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
-from aiogram.types import (
-    CallbackQuery,
-    InlineKeyboardButton,
-    InlineKeyboardMarkup,
-    Message,
-)
+from aiogram.types import CallbackQuery, Message
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
@@ -23,18 +15,23 @@ from libs.flows.date_picker import build_calendar
 from libs.flows.text_input_llm import (
     FlowStepAction,
     FlowStepCb,
+    TextInputLLMConfig,
+    create_text_input_llm_router,
     normalize_text_input,
 )
-from libs.i18n import _lang_var, _t
+from libs.i18n import _lang_var
 from libs.telegram.calendar import CalendarCallback
-from libs.telegram.edit_message import edit_message
-from libs.templates.flows import flow_prompt_text_input
+from libs.templates.flows import FlowPrompts, flow_prompt_text_input
 from potential.features.potential_pipeline.callbacks import (
     TrackDSub,
     TrackDSubAction,
 )
 from potential.features.potential_pipeline.handlers.track_d.states import (
     FlightRescheduleSG,
+)
+from potential.features.potential_pipeline.render.flow_screen import (
+    make_flow_screen_builder,
+    show_stage2_calendar,
 )
 from potential.features.potential_pipeline.render.llm_error_banner import (
     format_llm_error_banner,
@@ -45,174 +42,28 @@ from potential.features.potential_pipeline.render.main_card import (
 from potential.features.potential_pipeline.render.sub_final_new import (
     fire_and_forget_sub_final_new_render,
 )
-from potential.features.potential_pipeline.templates.track_d import SubFinalNewTemplates
 from potential.services.protocols import CardFetcher, FlightRescheduler, LLMNormalizer
 
 logger = structlog.get_logger(__name__)
 
-_FLY_DATE_ONLY_CB = "trkd_fly_resc_date"
-_FLY_CLARIFY_CB = "trkd_fly_resc_llm"
-
-
-def _choice_keyboard() -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(
-        inline_keyboard=[
-            [
-                InlineKeyboardButton(
-                    text=_t(ru="📅 Только дата", uz="📅 Faqat sana"),
-                    callback_data=_FLY_DATE_ONLY_CB,
-                ),
-                InlineKeyboardButton(
-                    text=_t(ru="📝 Уточнить", uz="📝 Aniqlashtirish"),
-                    callback_data=_FLY_CLARIFY_CB,
-                ),
-            ],
-            [
-                InlineKeyboardButton(
-                    text=SubFinalNewTemplates.btn_back(),
-                    callback_data=FlowStepCb(step=FlowStepAction.CANCEL).pack(),
-                ),
-            ],
-        ],
-    )
-
-
-def _cancel_only_keyboard() -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(
-        inline_keyboard=[
-            [
-                InlineKeyboardButton(
-                    text=SubFinalNewTemplates.btn_back(),
-                    callback_data=FlowStepCb(step=FlowStepAction.CANCEL).pack(),
-                ),
-            ],
-        ],
-    )
-
 
 def create_flight_reschedule_router() -> Router:
+    config = TextInputLLMConfig(
+        states=FlightRescheduleSG,
+        entry_filter=TrackDSub.filter(F.action == TrackDSubAction.FLY_RESC),
+        prompt_text=flow_prompt_text_input,
+        btn_cancel_label=FlowPrompts.flow_cancel_label(),
+        screen_builder=make_flow_screen_builder(
+            context_ru="Перенос вылета",
+            context_uz="Uchishni ko'chirish",
+        ),
+    )
     parent = Router(name="flight_reschedule_flow")
-
-    @parent.callback_query(TrackDSub.filter(F.action == TrackDSubAction.FLY_RESC))
-    @inject
-    async def on_entry(
-        cb: CallbackQuery,
-        callback_data: TrackDSub,
-        state: FSMContext,
-        bot: FromDishka[Bot],
-    ) -> None:
-        assert cb.from_user is not None
-        assert cb.message is not None
-        contact_id = callback_data.contact_id
-        telegram_id = cb.from_user.id
-        entry_msg_id = cb.message.message_id
-        await state.update_data(
-            contact_id=contact_id,
-            entry_msg_id=entry_msg_id,
-        )
-        await state.set_state(FlightRescheduleSG.waiting_choice)
-        kb = _choice_keyboard()
-        await edit_message(
-            bot,
-            chat_id=telegram_id,
-            message_id=entry_msg_id,
-            text=_t(ru="Выбери как перенести:", uz="Ko'chirish usulini tanlang:"),
-            reply_markup=kb,
-        )
-
-    @parent.callback_query(
-        StateFilter(FlightRescheduleSG.waiting_choice),
-        FlowStepCb.filter(F.step == FlowStepAction.CANCEL),
-    )
-    @inject
-    async def choice_cancel(
-        cb: CallbackQuery,
-        state: FSMContext,
-        card_fetcher: FromDishka[CardFetcher],
-        bot: FromDishka[Bot],
-    ) -> None:
-        assert cb.from_user is not None
-        data = await state.get_data()
-        telegram_id = cb.from_user.id
-        contact_id = int(data.get("contact_id", 0))
-        entry_msg_id = int(data.get("entry_msg_id", 0))
-        await state.set_state(None)
-        card = await card_fetcher.fetch_card(
-            contact_id=contact_id,
-            telegram_id=telegram_id,
-        )
-        fire_and_forget_sub_final_new_render(
-            bot,
-            telegram_id,
-            card=card,
-            msg_id=entry_msg_id,
-        )
-
-    @parent.callback_query(
-        StateFilter(FlightRescheduleSG.waiting_choice),
-        F.data == _FLY_DATE_ONLY_CB,
-    )
-    @inject
-    async def date_only_entry(
-        cb: CallbackQuery,
-        state: FSMContext,
-        bot: FromDishka[Bot],
-    ) -> None:
-        assert cb.from_user is not None
-        assert cb.message is not None
-        telegram_id = cb.from_user.id
-        data = await state.get_data()
-        entry_msg_id = int(data.get("entry_msg_id", 0))
-        await state.set_state(FlightRescheduleSG.waiting_date)
-        lang = _lang_var.get()
-        calendar = build_calendar(lang)
-        kb = await calendar.start_calendar()
-        kb.inline_keyboard.append(
-            [
-                InlineKeyboardButton(
-                    text=SubFinalNewTemplates.btn_back(),
-                    callback_data=FlowStepCb(step=FlowStepAction.CANCEL).pack(),
-                ),
-            ],
-        )
-        await edit_message(
-            bot,
-            chat_id=telegram_id,
-            message_id=entry_msg_id,
-            text=SubFinalNewTemplates.body(),
-            reply_markup=kb,
-        )
-
-    @parent.callback_query(
-        StateFilter(FlightRescheduleSG.waiting_choice),
-        F.data == _FLY_CLARIFY_CB,
-    )
-    @inject
-    async def clarify_entry(
-        cb: CallbackQuery,
-        state: FSMContext,
-        bot: FromDishka[Bot],
-    ) -> None:
-        assert cb.from_user is not None
-        assert cb.message is not None
-        telegram_id = cb.from_user.id
-        data = await state.get_data()
-        entity_id = int(data.get("contact_id", 0))
-        entry_msg_id = int(data.get("entry_msg_id", 0))
-        lang = _lang_var.get()
-        text = await flow_prompt_text_input(telegram_id, entity_id, lang)
-        await state.set_state(FlightRescheduleSG.waiting_input)
-        await edit_message(
-            bot,
-            chat_id=telegram_id,
-            message_id=entry_msg_id,
-            text=text,
-            reply_markup=_cancel_only_keyboard(),
-        )
+    parent.include_router(create_text_input_llm_router(config))
 
     @parent.message(FlightRescheduleSG.waiting_input, F.text)
     @inject
-    async def stage1_llm_input(
+    async def stage1_input(
         msg: Message,
         state: FSMContext,
         llm: FromDishka[LLMNormalizer],
@@ -242,24 +93,50 @@ def create_flight_reschedule_router() -> Router:
             reason_full_uz=ctx.full_uz,
         )
         await state.set_state(FlightRescheduleSG.waiting_date)
-        lang = _lang_var.get()
-        calendar = build_calendar(lang)
-        kb = await calendar.start_calendar()
-        kb.inline_keyboard.append(
-            [
-                InlineKeyboardButton(
-                    text=SubFinalNewTemplates.btn_back(),
-                    callback_data=FlowStepCb(step=FlowStepAction.CANCEL).pack(),
-                ),
-            ],
+        logger.info(
+            "flight_reschedule_stage1_saved",
+            telegram_id=ctx.telegram_id,
+            contact_id=ctx.entity_id,
         )
-        preview = ctx.short_uz if lang == "uz" else ctx.short_ru
-        await edit_message(
+        await show_stage2_calendar(
+            bot=bot,
+            ctx=ctx,
+            cancel_label=FlowPrompts.flow_cancel_label(),
+            card_fetcher=card_fetcher,
+            lang=_lang_var.get(),
+        )
+
+    @parent.callback_query(
+        StateFilter(FlightRescheduleSG.waiting_input),
+        FlowStepCb.filter(F.step == FlowStepAction.CANCEL),
+    )
+    @inject
+    async def stage1_cancel(
+        cb: CallbackQuery,
+        state: FSMContext,
+        card_fetcher: FromDishka[CardFetcher],
+        bot: FromDishka[Bot],
+    ) -> None:
+        assert cb.from_user is not None
+        data = await state.get_data()
+        telegram_id = cb.from_user.id
+        contact_id = int(data.get("contact_id", 0))
+        entry_msg_id = int(data.get("entry_msg_id", 0))
+        await state.set_state(None)
+        card = await card_fetcher.fetch_card(
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+        )
+        fire_and_forget_sub_final_new_render(
             bot,
-            chat_id=ctx.telegram_id,
-            message_id=ctx.entry_msg_id,
-            text=f"{SubFinalNewTemplates.body()}\n«{preview}»",
-            reply_markup=kb,
+            telegram_id,
+            card=card,
+            msg_id=entry_msg_id,
+        )
+        logger.info(
+            "flight_reschedule_cancelled",
+            telegram_id=telegram_id,
+            contact_id=contact_id,
         )
 
     @parent.callback_query(
@@ -267,7 +144,7 @@ def create_flight_reschedule_router() -> Router:
         CalendarCallback.filter(),
     )
     @inject
-    async def on_date_selected(
+    async def stage2_calendar_step(
         cb: CallbackQuery,
         callback_data: CalendarCallback,
         state: FSMContext,
@@ -312,41 +189,19 @@ def create_flight_reschedule_router() -> Router:
             msg_id=entry_msg_id,
             webapp_url=settings.call.webapp_url,
         )
+        logger.info(
+            "flight_rescheduled",
+            telegram_id=telegram_id,
+            contact_id=contact_id,
+            new_date=chosen.date().isoformat(),
+        )
 
     @parent.callback_query(
         StateFilter(FlightRescheduleSG.waiting_date),
         FlowStepCb.filter(F.step == FlowStepAction.CANCEL),
     )
     @inject
-    async def date_cancel(
-        cb: CallbackQuery,
-        state: FSMContext,
-        card_fetcher: FromDishka[CardFetcher],
-        bot: FromDishka[Bot],
-    ) -> None:
-        assert cb.from_user is not None
-        data = await state.get_data()
-        telegram_id = cb.from_user.id
-        contact_id = int(data.get("contact_id", 0))
-        entry_msg_id = int(data.get("entry_msg_id", 0))
-        await state.set_state(None)
-        card = await card_fetcher.fetch_card(
-            contact_id=contact_id,
-            telegram_id=telegram_id,
-        )
-        fire_and_forget_sub_final_new_render(
-            bot,
-            telegram_id,
-            card=card,
-            msg_id=entry_msg_id,
-        )
-
-    @parent.callback_query(
-        StateFilter(FlightRescheduleSG.waiting_input),
-        FlowStepCb.filter(F.step == FlowStepAction.CANCEL),
-    )
-    @inject
-    async def input_cancel(
+    async def stage2_cancel(
         cb: CallbackQuery,
         state: FSMContext,
         card_fetcher: FromDishka[CardFetcher],

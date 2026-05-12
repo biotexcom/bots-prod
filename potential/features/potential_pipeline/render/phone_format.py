@@ -16,6 +16,11 @@ from __future__ import annotations
 import html as _html
 
 from call_bot.models.contact_phone import ContactPhone
+from libs.telegram.custom_emoji import (
+    TELEGRAM_EMOJI_ID,
+    WHATSAPP_EMOJI_ID,
+    custom_emoji_tag,
+)
 
 
 def _markers(phone: ContactPhone) -> str:
@@ -24,9 +29,9 @@ def _markers(phone: ContactPhone) -> str:
     if phone.is_primary:
         parts.append("⭐")
     if phone.has_whatsapp:
-        parts.append("💬")
+        parts.append(custom_emoji_tag(WHATSAPP_EMOJI_ID, "💬"))
     if phone.has_telegram:
-        parts.append("📱")
+        parts.append(custom_emoji_tag(TELEGRAM_EMOJI_ID, "📱"))
     return "".join(parts)
 
 

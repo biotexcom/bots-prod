@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from aiogram.fsm.context import FSMContext
@@ -15,6 +15,8 @@ from potential.features.potential_pipeline.handlers.track_c.dispatcher import (
 )
 from potential.models.enums import TrackStateKind
 from potential.models.track_state import OtherTrackState
+
+_FF_PREFIX = "potential.features.potential_pipeline.handlers.track_c.dispatcher"
 
 
 async def _fsm() -> FSMContext:
@@ -45,7 +47,7 @@ def _card(track_c: OtherTrackState) -> MagicMock:
         (TrackStateKind.EMPTY, "enter_picker"),
         (TrackStateKind.CLOSED_SUCCESS, "enter_picker"),
         (TrackStateKind.CLOSED_NEGATIVE, "enter_picker"),
-        (TrackStateKind.OTHER_ACTIVE, "render_sub"),
+        (TrackStateKind.OTHER_ACTIVE, "ff_other"),
     ],
 )
 async def test_dispatch_by_track_c_kind(
@@ -70,63 +72,51 @@ async def test_dispatch_by_track_c_kind(
     card_fetcher.fetch_card = AsyncMock(return_value=_card(track_c))
 
     enter_other_flow = AsyncMock()
-    render_sub_other = AsyncMock()
 
-    # S10: contact_id is now a kw-only arg supplied by the caller.
-    await handle_other_entry(
-        cb,
-        state,
-        contact_id=42,
-        card_fetcher=card_fetcher,
-        enter_other_flow=enter_other_flow,
-        render_sub_other=render_sub_other,
-    )
+    with patch(f"{_FF_PREFIX}.fire_and_forget_sub_other_render") as ff_other:
+        await handle_other_entry(
+            cb,
+            state,
+            contact_id=42,
+            card_fetcher=card_fetcher,
+            enter_other_flow=enter_other_flow,
+        )
 
-    if target == "enter_picker":
-        enter_other_flow.assert_awaited_once()
-        # signature: (callback, state, contact_id)
-        args = enter_other_flow.await_args
-        assert args is not None
-        assert args.args[2] == 42
-    else:
-        enter_other_flow.assert_not_awaited()
-
-    if target == "render_sub":
-        render_sub_other.assert_awaited_once()
-    else:
-        render_sub_other.assert_not_awaited()
+        if target == "enter_picker":
+            enter_other_flow.assert_awaited_once()
+            args = enter_other_flow.await_args
+            assert args is not None
+            assert args.args[2] == 42
+            ff_other.assert_not_called()
+        else:
+            enter_other_flow.assert_not_awaited()
+            ff_other.assert_called_once()
 
 
 async def test_dispatch_unknown_kind_logs_warning() -> None:
-    """Defensive: track_c.kind not in any of the documented states."""
     cb = _callback()
     state = await _fsm()
 
-    # Use an unrelated kind to simulate "unknown" branch.
     track_c = OtherTrackState(kind=TrackStateKind.WAITING_PERIOD)
     card_fetcher = AsyncMock()
     card_fetcher.fetch_card = AsyncMock(return_value=_card(track_c))
 
     enter_other_flow = AsyncMock()
-    render_sub_other = AsyncMock()
 
-    await handle_other_entry(
-        cb,
-        state,
-        contact_id=42,
-        card_fetcher=card_fetcher,
-        enter_other_flow=enter_other_flow,
-        render_sub_other=render_sub_other,
-    )
+    with patch(f"{_FF_PREFIX}.fire_and_forget_sub_other_render") as ff_other:
+        await handle_other_entry(
+            cb,
+            state,
+            contact_id=42,
+            card_fetcher=card_fetcher,
+            enter_other_flow=enter_other_flow,
+        )
 
-    enter_other_flow.assert_not_awaited()
-    render_sub_other.assert_not_awaited()
+        enter_other_flow.assert_not_awaited()
+        ff_other.assert_not_called()
 
 
 async def test_dispatch_contact_deleted_race_returns_silently() -> None:
-    """TG-1: ContactNotFoundError inside TaskGroup -> safe_fetch_card returns
-    None -> dispatcher logs + returns without invoking any render branch.
-    """
     from call_bot.errors import ContactNotFoundError
 
     cb = _callback()
@@ -137,16 +127,15 @@ async def test_dispatch_contact_deleted_race_returns_silently() -> None:
         side_effect=ExceptionGroup("tg", [ContactNotFoundError(contact_id=42)]),
     )
     enter_other_flow = AsyncMock()
-    render_sub_other = AsyncMock()
 
-    await handle_other_entry(
-        cb,
-        state,
-        contact_id=42,
-        card_fetcher=card_fetcher,
-        enter_other_flow=enter_other_flow,
-        render_sub_other=render_sub_other,
-    )
+    with patch(f"{_FF_PREFIX}.fire_and_forget_sub_other_render") as ff_other:
+        await handle_other_entry(
+            cb,
+            state,
+            contact_id=42,
+            card_fetcher=card_fetcher,
+            enter_other_flow=enter_other_flow,
+        )
 
-    enter_other_flow.assert_not_awaited()
-    render_sub_other.assert_not_awaited()
+        enter_other_flow.assert_not_awaited()
+        ff_other.assert_not_called()

@@ -20,7 +20,7 @@ from libs.flows.text_input_llm import (
     create_text_input_llm_router,
     normalize_text_input,
 )
-from libs.templates.flows import flow_prompt_text_input
+from libs.templates.flows import FlowPrompts, flow_prompt_text_input
 from potential.features.potential_pipeline.callbacks import (
     TrackDSub,
     TrackDSubAction,
@@ -38,7 +38,6 @@ from potential.features.potential_pipeline.render.main_card import (
 from potential.features.potential_pipeline.render.sub_dif import (
     fire_and_forget_sub_dif_render,
 )
-from potential.features.potential_pipeline.templates.track_d import SubDifTemplates
 from potential.services.protocols import CardFetcher, DifSkipper, LLMNormalizer
 
 logger = structlog.get_logger(__name__)
@@ -49,7 +48,7 @@ def create_dif_skip_router() -> Router:
         states=DifSkipSG,
         entry_filter=TrackDSub.filter(F.action == TrackDSubAction.DIF_SKIP),
         prompt_text=flow_prompt_text_input,
-        btn_cancel_label=SubDifTemplates.btn_back(),
+        btn_cancel_label=FlowPrompts.flow_cancel_label(),
         screen_builder=make_flow_screen_builder(
             context_ru="Отмена ДИФ",
             context_uz="DIFni bekor qilish",

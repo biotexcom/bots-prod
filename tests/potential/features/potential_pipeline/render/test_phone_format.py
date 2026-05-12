@@ -16,9 +16,10 @@ the phone strings (we set HTML parse_mode on the main card).
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from call_bot.models.contact_phone import ContactPhone
+from libs.telegram.custom_emoji import TELEGRAM_EMOJI_ID, WHATSAPP_EMOJI_ID
 from potential.features.potential_pipeline.render.phone_format import (
     format_phones_block,
 )
@@ -42,7 +43,7 @@ def _phone(
         has_telegram=has_telegram,
         telegram_username=telegram_username,
         has_whatsapp=has_whatsapp,
-        created_at=datetime(2026, 5, 1, tzinfo=timezone.utc),
+        created_at=datetime(2026, 5, 1, tzinfo=UTC),
     )
 
 
@@ -57,7 +58,9 @@ def test_primary_with_all_markers() -> None:
         )
     ]
     out = format_phones_block(phones, telegram_username=None)
-    assert out == "📞+998901234567⭐💬📱"
+    assert "📞+998901234567⭐" in out
+    assert f'emoji-id="{WHATSAPP_EMOJI_ID}"' in out
+    assert f'emoji-id="{TELEGRAM_EMOJI_ID}"' in out
 
 
 def test_primary_plus_tg_username_plus_extra_phone() -> None:
@@ -72,9 +75,10 @@ def test_primary_plus_tg_username_plus_extra_phone() -> None:
         _phone(2, "+998912345678", has_whatsapp=True, has_telegram=False),
     ]
     out = format_phones_block(phones, telegram_username="masha_ivanova")
-    assert "📞+998901234567⭐💬📱" in out
+    assert "📞+998901234567⭐" in out
+    assert "tg-emoji" in out
     assert "   @masha_ivanova" in out
-    assert "   +998912345678💬" in out
+    assert "   +998912345678" in out
 
 
 def test_no_phones_returns_empty_string() -> None:

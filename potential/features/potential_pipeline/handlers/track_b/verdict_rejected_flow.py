@@ -22,7 +22,7 @@ from libs.flows.text_input_llm import (
     create_text_input_llm_router,
     normalize_text_input,
 )
-from libs.templates.flows import flow_prompt_text_input
+from libs.templates.flows import FlowPrompts, flow_prompt_text_input
 from potential.features.potential_pipeline.callbacks import (
     TrackBSub,
     TrackBSubAction,
@@ -38,9 +38,6 @@ from potential.features.potential_pipeline.render.main_card import (
 )
 from potential.features.potential_pipeline.render.sub_analyses_result import (
     fire_and_forget_sub_analyses_result_render,
-)
-from potential.features.potential_pipeline.templates.analysis_templates import (
-    VerdictRejectedTemplates,
 )
 from potential.services.protocols import (
     AnalysisVerdictRecorder,
@@ -60,7 +57,7 @@ def create_verdict_rejected_flow_router() -> Router:
         states=VerdictRejectedSG,
         entry_filter=TrackBSub.filter(F.action == TrackBSubAction.VERDICT_REJECTED),
         prompt_text=flow_prompt_text_input,
-        btn_cancel_label=VerdictRejectedTemplates.btn_cancel(),
+        btn_cancel_label=FlowPrompts.flow_cancel_label(),
         screen_builder=make_flow_screen_builder(
             context_ru="Не подходит",
             context_uz="Mos emas",

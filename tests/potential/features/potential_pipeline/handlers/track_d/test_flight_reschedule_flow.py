@@ -13,7 +13,7 @@ def test_flight_reschedule_router_created() -> None:
     assert router.name == "flight_reschedule_flow"
 
 
-def test_flight_reschedule_sg_has_three_states() -> None:
-    assert hasattr(FlightRescheduleSG, "waiting_choice")
+def test_flight_reschedule_sg_has_two_states() -> None:
     assert hasattr(FlightRescheduleSG, "waiting_input")
     assert hasattr(FlightRescheduleSG, "waiting_date")
+    assert not hasattr(FlightRescheduleSG, "waiting_choice")

@@ -8,7 +8,9 @@ callback_data strings reference it. Do NOT rename.
 
 from __future__ import annotations
 
+import asyncio
 import calendar
+import contextlib
 from datetime import datetime, timedelta
 from enum import Enum
 
@@ -21,7 +23,7 @@ from aiogram.types import (
     InlineKeyboardMarkup,
 )
 
-from libs.telegram.colored_button import styled_button
+from libs.telegram.colored_button import ButtonStyle, styled_button
 
 logger = structlog.get_logger(__name__)
 
@@ -80,6 +82,23 @@ _MONTHS: dict[str, list[str]] = {
 
 _IGNORE_CB = CalendarCallback(act=CalendarAct.ignore).pack()
 
+_pending_calendar_edits: set[asyncio.Task[None]] = set()
+
+
+def _on_calendar_edit_done(task: asyncio.Task[None]) -> None:
+    _pending_calendar_edits.discard(task)
+    if not task.cancelled() and task.exception() is not None:
+        logger.warning(
+            "calendar_nav_edit_failed",
+            task_name=task.get_name(),
+            error=repr(task.exception()),
+        )
+
+
+async def drain_pending_calendar_edits() -> None:
+    if _pending_calendar_edits:
+        await asyncio.gather(*_pending_calendar_edits, return_exceptions=True)
+
 
 def _highlight(text: str | int) -> str:
     return f"[{text}]"
@@ -95,6 +114,7 @@ class StyledCalendar:
         self,
         year: int | None = None,
         month: int | None = None,
+        extra_rows: list[list[InlineKeyboardButton]] | None = None,
     ) -> InlineKeyboardMarkup:
         now = datetime.now()
         if year is None:
@@ -186,7 +206,7 @@ class StyledCalendar:
                     continue
                 is_today = is_current and day_num == now.day
                 day_text = _highlight(day_num) if is_today else str(day_num)
-                style = "success" if is_today else "primary"
+                style: ButtonStyle = "success" if is_today else "primary"
                 row.append(
                     styled_button(
                         day_text,
@@ -201,6 +221,9 @@ class StyledCalendar:
                 )
             kb.append(row)
 
+        if extra_rows:
+            kb.extend(extra_rows)
+
         return InlineKeyboardMarkup(inline_keyboard=kb)
 
     async def _update_calendar(
@@ -209,18 +232,35 @@ class StyledCalendar:
         with_date: datetime,
     ) -> None:
         assert query.message is not None
-        try:
-            await query.message.edit_reply_markup(
-                reply_markup=await self.start_calendar(
-                    with_date.year,
-                    with_date.month,
-                ),
-            )
-        except (TelegramBadRequest, TelegramNotFound) as e:
-            logger.debug(
-                "calendar_nav_edit_failed",
-                error=type(e).__name__,
-            )
+        old_kb = getattr(query.message, "reply_markup", None)
+        extra_rows: list[list[InlineKeyboardButton]] | None = None
+        if old_kb and old_kb.inline_keyboard:
+            trailing: list[list[InlineKeyboardButton]] = []
+            for row in reversed(old_kb.inline_keyboard):
+                is_calendar_row = any(
+                    btn.callback_data
+                    and btn.callback_data.startswith("simple_calendar:")
+                    for btn in row
+                    if btn.callback_data
+                )
+                if is_calendar_row:
+                    break
+                trailing.append(row)
+            if trailing:
+                extra_rows = list(reversed(trailing))
+        new_kb = await self.start_calendar(
+            with_date.year,
+            with_date.month,
+            extra_rows=extra_rows,
+        )
+
+        async def _do_edit() -> None:
+            with contextlib.suppress(TelegramBadRequest, TelegramNotFound):
+                await query.message.edit_reply_markup(reply_markup=new_kb)  # type: ignore[union-attr]
+
+        task = asyncio.create_task(_do_edit(), name="calendar-nav-edit")
+        _pending_calendar_edits.add(task)
+        task.add_done_callback(_on_calendar_edit_done)
 
     async def process_selection(
         self,
@@ -239,7 +279,7 @@ class StyledCalendar:
             assert query.message is not None
             chosen = datetime(data.year, data.month, data.day)
             try:
-                await query.message.delete_reply_markup()
+                await query.message.delete_reply_markup()  # type: ignore[union-attr]
             except (TelegramBadRequest, TelegramNotFound) as e:
                 logger.debug(
                     "calendar_day_delete_markup_failed",

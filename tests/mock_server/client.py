@@ -95,6 +95,10 @@ async def _drain_all_renders() -> None:
     await drain_pending_archive_confirm_renders()
     await drain_pending_callback_confirm_renders()
 
+    from libs.telegram.calendar import drain_pending_calendar_edits
+
+    await drain_pending_calendar_edits()
+
 
 logger = logging.getLogger("mock_server.client")
 

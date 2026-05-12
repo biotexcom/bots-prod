@@ -74,6 +74,7 @@ async def test_full_cycle_waiting_to_coke_to_finished(
         contact_id=contact.id,
         telegram_id=99,
         previous_event_id=state.coke_event_id,
+        end_date=date(2026, 5, 15),
     )
     events = await repo.get_for_contact(contact.id)
     final_state = compute_track_a(events, now=date(2026, 5, 16))

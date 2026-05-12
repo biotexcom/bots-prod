@@ -20,6 +20,7 @@ from libs.flows.date_picker import (
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.i18n import _lang_var
 from libs.telegram.calendar import CalendarCallback
+from libs.templates.flows import FlowPrompts
 from potential.features.potential_pipeline.callbacks import (
     PeriodSub,
     PeriodSubAction,
@@ -58,7 +59,7 @@ def create_coke_start_router() -> Router:
         states=CokeStartPickerSG,
         entry_filter=PeriodSub.filter(F.action == PeriodSubAction.WAITING_START_COKE),
         title_text=_title_text,
-        btn_cancel_label=CokeActiveTemplates.btn_back(),
+        btn_cancel_label=FlowPrompts.flow_cancel_label(),
         screen_builder=make_flow_screen_builder(
             context_ru="Начало коки",
             context_uz="Koki boshlanishi",

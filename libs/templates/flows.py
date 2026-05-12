@@ -37,6 +37,13 @@ class FlowPrompts:
             uz="<b>«Sanani tanlang»</b>",
         )
 
+    @staticmethod
+    def flow_cancel_label() -> str:
+        return _t(
+            ru="❌ Отмена",
+            uz="❌ Bekor qilish",
+        )
+
 
 async def flow_prompt_text_input(
     _telegram_id: int,

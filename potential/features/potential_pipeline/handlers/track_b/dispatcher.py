@@ -21,16 +21,16 @@ from aiogram.types import CallbackQuery
 from aiogram.utils.callback_answer import CallbackAnswer
 
 from potential.features.potential_pipeline.render.sub_analyses_result import (
-    render_sub_analyses_result as _render_sub_analyses_result_default,
+    fire_and_forget_sub_analyses_result_render,
 )
 from potential.features.potential_pipeline.render.sub_analyses_waiting import (
-    render_sub_analyses_waiting as _render_sub_analyses_waiting_default,
+    fire_and_forget_sub_analyses_waiting_render,
 )
 from potential.features.potential_pipeline.render.sub_donor_verdict import (
-    render_sub_donor_verdict as _render_sub_donor_verdict_default,
+    fire_and_forget_sub_donor_verdict_render,
 )
 from potential.features.potential_pipeline.render.sub_treatment import (
-    render_sub_treatment as _render_sub_treatment_default,
+    fire_and_forget_sub_treatment_render,
 )
 from potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
@@ -75,22 +75,6 @@ async def handle_analyses_entry(
     enter_analyses_picker: EnterAnalysesPicker,
     enter_program_choice: EnterProgramChoice,
     program_type_setter: ProgramTypeSetter,
-    render_sub_analyses_waiting: Callable[
-        ...,
-        Awaitable[None],
-    ] = _render_sub_analyses_waiting_default,
-    render_sub_analyses_result: Callable[
-        ...,
-        Awaitable[None],
-    ] = _render_sub_analyses_result_default,
-    render_sub_treatment: Callable[
-        ...,
-        Awaitable[None],
-    ] = _render_sub_treatment_default,
-    render_sub_donor_verdict: Callable[
-        ...,
-        Awaitable[None],
-    ] = _render_sub_donor_verdict_default,
 ) -> None:
     """Pure business-free dispatch: fetch card, branch on track_b.kind.
 
@@ -169,7 +153,7 @@ async def handle_analyses_entry(
                 telegram_id=telegram_id,
                 contact_id=contact_id,
             )
-            await render_sub_analyses_result(
+            fire_and_forget_sub_analyses_result_render(
                 callback.bot,
                 telegram_id,
                 card=card,
@@ -182,7 +166,7 @@ async def handle_analyses_entry(
             telegram_id=telegram_id,
             contact_id=contact_id,
         )
-        await render_sub_analyses_waiting(
+        fire_and_forget_sub_analyses_waiting_render(
             callback.bot,
             telegram_id,
             card=card,
@@ -197,7 +181,7 @@ async def handle_analyses_entry(
             telegram_id=telegram_id,
             contact_id=contact_id,
         )
-        await render_sub_treatment(
+        fire_and_forget_sub_treatment_render(
             callback.bot,
             telegram_id,
             card=card,
@@ -212,7 +196,7 @@ async def handle_analyses_entry(
             telegram_id=telegram_id,
             contact_id=contact_id,
         )
-        await render_sub_donor_verdict(
+        fire_and_forget_sub_donor_verdict_render(
             callback.bot,
             telegram_id,
             card=card,

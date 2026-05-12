@@ -106,6 +106,59 @@ async def handle_dif_ok_save(
     )
 
 
+async def enter_dif_ok_picker(
+    cb: CallbackQuery,
+    state: FSMContext,
+    contact_id: int,
+    *,
+    card_fetcher: CardFetcher,
+) -> None:
+    assert cb.from_user is not None
+    assert cb.bot is not None
+    assert cb.message is not None
+    telegram_id = cb.from_user.id
+    entry_msg_id = cb.message.message_id
+    await state.update_data(
+        contact_id=contact_id,
+        entry_msg_id=entry_msg_id,
+    )
+    await state.set_state(DifOkSG.waiting_date)
+    lang = _lang_var.get()
+    calendar = build_calendar(lang)
+    kb = await calendar.start_calendar()
+    kb.inline_keyboard.append(
+        [
+            styled_button(
+                SubDifTemplates.btn_back(),
+                FlowStepCb(step=FlowStepAction.CANCEL).pack(),
+                style="primary",
+            ),
+        ],
+    )
+    card = await card_fetcher.fetch_card(
+        contact_id=contact_id,
+        telegram_id=telegram_id,
+    )
+    header_block = build_flow_screen_text(
+        card=card,
+        context_ru="Дата ДИФ",
+        context_uz="DIF sanasi",
+    )
+    text = f"{header_block}\n\n{FlowPrompts.date_picker()}"
+    await edit_message(
+        cb.bot,
+        chat_id=telegram_id,
+        message_id=entry_msg_id,
+        text=text,
+        reply_markup=kb,
+    )
+    logger.info(
+        "dif_ok_picker_entered",
+        telegram_id=telegram_id,
+        contact_id=contact_id,
+    )
+
+
 def create_dif_ok_router() -> Router:
     parent = Router(name="dif_ok_picker")
 
@@ -115,47 +168,13 @@ def create_dif_ok_router() -> Router:
         cb: CallbackQuery,
         callback_data: TrackDSub,
         state: FSMContext,
-        bot: FromDishka[Bot],
         card_fetcher: FromDishka[CardFetcher],
     ) -> None:
-        assert cb.from_user is not None
-        assert cb.message is not None
-        contact_id = callback_data.contact_id
-        telegram_id = cb.from_user.id
-        entry_msg_id = cb.message.message_id
-        await state.update_data(
-            contact_id=contact_id,
-            entry_msg_id=entry_msg_id,
-        )
-        await state.set_state(DifOkSG.waiting_date)
-        lang = _lang_var.get()
-        calendar = build_calendar(lang)
-        kb = await calendar.start_calendar()
-        kb.inline_keyboard.append(
-            [
-                styled_button(
-                    SubDifTemplates.btn_back(),
-                    FlowStepCb(step=FlowStepAction.CANCEL).pack(),
-                    style="primary",
-                ),
-            ],
-        )
-        card = await card_fetcher.fetch_card(
-            contact_id=contact_id,
-            telegram_id=telegram_id,
-        )
-        header_block = build_flow_screen_text(
-            card=card,
-            context_ru="Дата ДИФ",
-            context_uz="DIF sanasi",
-        )
-        text = f"{header_block}\n\n{FlowPrompts.date_picker()}"
-        await edit_message(
-            bot,
-            chat_id=telegram_id,
-            message_id=entry_msg_id,
-            text=text,
-            reply_markup=kb,
+        await enter_dif_ok_picker(
+            cb,
+            state,
+            callback_data.contact_id,
+            card_fetcher=card_fetcher,
         )
 
     @parent.callback_query(
@@ -226,4 +245,9 @@ def create_dif_ok_router() -> Router:
     return parent
 
 
-__all__ = ["DifOkSG", "create_dif_ok_router", "handle_dif_ok_save"]
+__all__ = [
+    "DifOkSG",
+    "create_dif_ok_router",
+    "enter_dif_ok_picker",
+    "handle_dif_ok_save",
+]

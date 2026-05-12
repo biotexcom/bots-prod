@@ -208,3 +208,28 @@ def test_sub_finale_starts_with_universal_header() -> None:
     card = _mk_card()
     text = build_sub_finale_text(card)
     _assert_starts_with_universal_header(text)
+
+
+class TestSubcardHeaderBoldProgram:
+    def test_program_line_is_bold(self) -> None:
+        from potential.features.potential_pipeline.render.header import (
+            build_subcard_header,
+        )
+
+        card = _mk_card()
+        header = build_subcard_header(card, program_type="surrogate")
+        lines = header.split("\n")
+        prog_line = next(line for line in lines if "Сурмама" in line)
+        assert "<b>Сурмама</b>" in prog_line
+
+    def test_program_line_preceded_by_blank_line(self) -> None:
+        from potential.features.potential_pipeline.render.header import (
+            build_subcard_header,
+        )
+
+        card = _mk_card()
+        header = build_subcard_header(card, program_type="surrogate")
+        lines = header.split("\n")
+        prog_idx = next(i for i, line in enumerate(lines) if "Сурмама" in line)
+        assert prog_idx >= 2
+        assert lines[prog_idx - 1] == ""

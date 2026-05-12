@@ -25,7 +25,7 @@ from libs.flows.text_input_llm import (
 )
 from libs.i18n import _lang_var
 from libs.telegram.calendar import CalendarCallback
-from libs.templates.flows import flow_prompt_text_input
+from libs.templates.flows import FlowPrompts, flow_prompt_text_input
 from potential.features.potential_pipeline.callbacks import (
     TrackCSub,
     TrackCSubAction,
@@ -43,9 +43,6 @@ from potential.features.potential_pipeline.render.main_card import (
 from potential.features.potential_pipeline.render.sub_other import (
     fire_and_forget_sub_other_render,
 )
-from potential.features.potential_pipeline.templates.track_c import (
-    SubOtherTemplates,
-)
 from potential.services.protocols import CardFetcher, LLMNormalizer, OtherRescheduler
 
 logger = structlog.get_logger(__name__)
@@ -61,7 +58,7 @@ def create_other_reschedule_router() -> Router:
         states=OtherRescheduleSG,
         entry_filter=TrackCSub.filter(F.action == TrackCSubAction.OTHER_RESCHEDULE),
         prompt_text=flow_prompt_text_input,
-        btn_cancel_label=SubOtherTemplates.btn_cancel_step(),
+        btn_cancel_label=FlowPrompts.flow_cancel_label(),
         screen_builder=make_flow_screen_builder(
             context_ru="Перенос",
             context_uz="Ko'chirish",
@@ -106,7 +103,7 @@ def create_other_reschedule_router() -> Router:
         await show_stage2_calendar(
             bot=bot,
             ctx=ctx,
-            cancel_label=SubOtherTemplates.btn_cancel_step(),
+            cancel_label=FlowPrompts.flow_cancel_label(),
             card_fetcher=card_fetcher,
             lang=_lang_var.get(),
         )

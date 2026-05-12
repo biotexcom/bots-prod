@@ -22,7 +22,7 @@ from libs.flows.text_input_llm import (
     create_text_input_llm_router,
     normalize_text_input,
 )
-from libs.templates.flows import flow_prompt_text_input
+from libs.templates.flows import FlowPrompts, flow_prompt_text_input
 from potential.errors import FinalePreconditionsNotMet, FinaleWriteError
 from potential.features.potential_pipeline.callbacks import (
     FinalSub,
@@ -42,9 +42,6 @@ from potential.features.potential_pipeline.render.main_card import (
 )
 from potential.features.potential_pipeline.render.sub_finale import (
     fire_and_forget_sub_finale_render,
-)
-from potential.features.potential_pipeline.templates.finale_not_joined import (
-    FinaleNotJoinedTemplates,
 )
 from potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
@@ -70,7 +67,7 @@ def create_finale_not_joined_router() -> Router:
         states=FinaleNotJoinedSG,
         entry_filter=FinalSub.filter(F.action == FinalSubAction.NOT_JOINED),
         prompt_text=flow_prompt_text_input,
-        btn_cancel_label=FinaleNotJoinedTemplates.btn_cancel(),
+        btn_cancel_label=FlowPrompts.flow_cancel_label(),
         screen_builder=make_flow_screen_builder(
             context_ru="Не попала",
             context_uz="Qo'shilmadi",

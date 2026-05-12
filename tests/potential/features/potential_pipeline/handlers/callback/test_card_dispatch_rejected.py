@@ -16,7 +16,6 @@ from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import CallbackQuery, Chat, Message, User
 from fakeredis.aioredis import FakeRedis
 
-from call_bot.repositories.redis_session import RedisTraineeSession
 from potential.features.potential_pipeline.callbacks import CardAction, PotCard
 from potential.features.potential_pipeline.handlers.card import (
     handle_pot_card_action,
@@ -33,11 +32,6 @@ from potential.repositories.redis_potential_session import RedisPotentialSession
 @pytest.fixture
 async def session() -> RedisPotentialSession:
     return RedisPotentialSession(FakeRedis(decode_responses=True))
-
-
-@pytest.fixture
-async def trainee_session() -> RedisTraineeSession:
-    return RedisTraineeSession(FakeRedis(decode_responses=True))
 
 
 @pytest.fixture
@@ -76,7 +70,6 @@ def _mk_card(*, mode: CardMode) -> AsyncMock:
 
 async def test_return_to_queue_in_rejected_mode_shows_popup(
     session: RedisPotentialSession,
-    trainee_session: RedisTraineeSession,
     fsm: FSMContext,
 ) -> None:
     fake_bot = AsyncMock()
@@ -94,7 +87,6 @@ async def test_return_to_queue_in_rejected_mode_shows_popup(
         ca,
         fsm,
         session=session,
-        trainee_session=trainee_session,
         list_fetcher=AsyncMock(),
         card_fetcher=card_fetcher,
         program_type_setter=AsyncMock(),
@@ -112,7 +104,6 @@ async def test_return_to_queue_in_rejected_mode_shows_popup(
 
 async def test_return_to_queue_in_normal_mode_does_not_show_blocked_popup(
     session: RedisPotentialSession,
-    trainee_session: RedisTraineeSession,
     fsm: FSMContext,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -143,7 +134,6 @@ async def test_return_to_queue_in_normal_mode_does_not_show_blocked_popup(
         ca,
         fsm,
         session=session,
-        trainee_session=trainee_session,
         list_fetcher=AsyncMock(),
         card_fetcher=card_fetcher,
         program_type_setter=AsyncMock(),

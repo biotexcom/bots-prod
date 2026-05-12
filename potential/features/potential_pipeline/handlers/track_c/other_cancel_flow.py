@@ -18,7 +18,7 @@ from libs.flows.text_input_llm import (
     create_text_input_llm_router,
     normalize_text_input,
 )
-from libs.templates.flows import flow_prompt_text_input
+from libs.templates.flows import FlowPrompts, flow_prompt_text_input
 from potential.features.potential_pipeline.callbacks import (
     TrackCSub,
     TrackCSubAction,
@@ -38,9 +38,6 @@ from potential.features.potential_pipeline.render.main_card import (
 from potential.features.potential_pipeline.render.sub_other import (
     fire_and_forget_sub_other_render,
 )
-from potential.features.potential_pipeline.templates.track_c import (
-    OtherCancelTemplates,
-)
 from potential.services.protocols import CardFetcher, LLMNormalizer, OtherCanceller
 
 logger = structlog.get_logger(__name__)
@@ -51,7 +48,7 @@ def create_other_cancel_flow_router() -> Router:
         states=OtherCancelSG,
         entry_filter=TrackCSub.filter(F.action == TrackCSubAction.OTHER_CANCEL),
         prompt_text=flow_prompt_text_input,
-        btn_cancel_label=OtherCancelTemplates.btn_cancel(),
+        btn_cancel_label=FlowPrompts.flow_cancel_label(),
         screen_builder=make_flow_screen_builder(
             context_ru="Отменить",
             context_uz="Bekor qilish",

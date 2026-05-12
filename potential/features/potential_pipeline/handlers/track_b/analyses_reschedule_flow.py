@@ -24,7 +24,7 @@ from libs.i18n import _lang_var
 from libs.telegram.calendar import CalendarCallback
 from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message
-from libs.templates.flows import flow_prompt_text_input
+from libs.templates.flows import FlowPrompts, flow_prompt_text_input
 from potential.features.potential_pipeline.callbacks import (
     TrackBSub,
     TrackBSubAction,
@@ -59,7 +59,7 @@ def create_analyses_reschedule_router() -> Router:
         states=AnalysesRescheduleSG,
         entry_filter=TrackBSub.filter(F.action == TrackBSubAction.WAITING_RESCHEDULE),
         prompt_text=flow_prompt_text_input,
-        btn_cancel_label=SubAnalysesWaitingTemplates.btn_cancel_step(),
+        btn_cancel_label=FlowPrompts.flow_cancel_label(),
         screen_builder=make_flow_screen_builder(
             context_ru="Перенос анализов",
             context_uz="Tahlillarni ko'chirish",

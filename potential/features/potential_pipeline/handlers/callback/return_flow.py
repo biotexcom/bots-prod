@@ -343,7 +343,7 @@ def create_callback_flow_router() -> Router:
         states=CallbackFlowSG,
         entry_filter=_NeverEntry(),
         prompt_text=flow_prompt_text_input,
-        btn_cancel_label=CallbackFlowTemplates.btn_cancel_label(),
+        btn_cancel_label=FlowPrompts.flow_cancel_label(),
     )
     parent = Router(name="callback_flow")
     parent.include_router(create_text_input_llm_router(text_config))
@@ -624,7 +624,7 @@ async def _handle_custom(
         inline_keyboard=[
             [
                 styled_button(
-                    CallbackFlowTemplates.btn_cancel_label(),
+                    FlowPrompts.flow_cancel_label(),
                     FlowStepCb(step=FlowStepAction.CANCEL).pack(),
                     style="primary",
                 ),

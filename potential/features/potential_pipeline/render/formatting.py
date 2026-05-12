@@ -137,13 +137,19 @@ def _format_phone_row(p: ContactPhone, index: int) -> list[str]:
     """
     import html as _html
 
+    from libs.telegram.custom_emoji import (
+        TELEGRAM_EMOJI_ID,
+        WHATSAPP_EMOJI_ID,
+        custom_emoji_tag,
+    )
+
     marks: list[str] = []
     if p.is_primary:
         marks.append("⭐")
     if p.has_telegram:
-        marks.append("📱")
+        marks.append(custom_emoji_tag(TELEGRAM_EMOJI_ID, "📱"))
     if p.has_whatsapp:
-        marks.append("💬")
+        marks.append(custom_emoji_tag(WHATSAPP_EMOJI_ID, "💬"))
     suffix = f" {''.join(marks)}" if marks else ""
     lines = [f"  {index}. {_html.escape(p.phone)}{suffix}"]
     if p.has_telegram and p.telegram_username:

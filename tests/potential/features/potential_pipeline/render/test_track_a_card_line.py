@@ -3,7 +3,10 @@ from __future__ import annotations
 from datetime import date
 
 from libs.i18n import _lang_var
-from potential.features.potential_pipeline.render.track_a_line import build_track_a_lines
+from potential.features.potential_pipeline.render.track_a_line import (
+    build_coke_track_line,
+    build_track_a_lines,
+)
 from potential.models.enums import ReasonCode, TrackStateKind
 from potential.models.track_state import PeriodTrackState
 
@@ -16,7 +19,8 @@ class TestTrackALines:
         assert build_track_a_lines(state, TODAY) == []
 
     def test_waiting_period_future(self) -> None:
-        state = PeriodTrackState(kind=TrackStateKind.WAITING_PERIOD, expected=date(2026, 5, 12))
+        expected = date(2026, 5, 12)
+        state = PeriodTrackState(kind=TrackStateKind.WAITING_PERIOD, expected=expected)
         lines = build_track_a_lines(state, TODAY)
         assert len(lines) == 1
         assert lines[0].text == "🌙 12 мая через 5 дн."
@@ -28,7 +32,8 @@ class TestTrackALines:
         assert lines[0].text == "🌙 сегодня"
 
     def test_waiting_period_overdue(self) -> None:
-        state = PeriodTrackState(kind=TrackStateKind.WAITING_PERIOD, expected=date(2026, 5, 5))
+        expected = date(2026, 5, 5)
+        state = PeriodTrackState(kind=TrackStateKind.WAITING_PERIOD, expected=expected)
         lines = build_track_a_lines(state, TODAY)
         assert "⚠️" in lines[0].text
         assert "2 дн. назад" in lines[0].text
@@ -94,7 +99,8 @@ class TestTrackALines:
         assert "❌ 🌙" in lines[0].text
 
     def test_no_text_labels(self) -> None:
-        state = PeriodTrackState(kind=TrackStateKind.WAITING_PERIOD, expected=date(2026, 5, 12))
+        expected = date(2026, 5, 12)
+        state = PeriodTrackState(kind=TrackStateKind.WAITING_PERIOD, expected=expected)
         lines = build_track_a_lines(state, TODAY)
         assert "<b>" not in lines[0].text
         assert "Месячные" not in lines[0].text
@@ -162,6 +168,21 @@ class TestTrackALines:
         assert len(lines) == 1
         assert "✅ 💊" in lines[0].text
 
+
+class TestCokeSortDate:
+    def test_coke_sort_date_uses_end_day_not_start(self) -> None:
+        state = PeriodTrackState(
+            kind=TrackStateKind.COKE_ACTIVE,
+            coke_start=date(2026, 5, 1),
+            coke_day=10,
+        )
+        line = build_coke_track_line(state, date(2026, 5, 11))
+        assert line is not None
+        expected_end_day = date(2026, 5, 21)
+        assert line.sort_date == expected_end_day
+
+
+class TestTrackABlockquote:
     def test_blockquote_data_preserved(self) -> None:
         state = PeriodTrackState(
             kind=TrackStateKind.CLOSED_NEGATIVE,

@@ -14,7 +14,6 @@ class DifSkipSG(StatesGroup):
 
 
 class DifRescheduleSG(StatesGroup):
-    waiting_choice = State()
     waiting_input = State()
     waiting_date = State()
 
@@ -28,7 +27,6 @@ class NotFlownSG(StatesGroup):
 
 
 class FlightRescheduleSG(StatesGroup):
-    waiting_choice = State()
     waiting_input = State()
     waiting_date = State()
 

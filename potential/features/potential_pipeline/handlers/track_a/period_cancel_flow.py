@@ -22,7 +22,7 @@ from libs.flows.text_input_llm import (
     create_text_input_llm_router,
     normalize_text_input,
 )
-from libs.templates.flows import flow_prompt_text_input
+from libs.templates.flows import FlowPrompts, flow_prompt_text_input
 from potential.features.potential_pipeline.callbacks import (
     PeriodSub,
     PeriodSubAction,
@@ -38,9 +38,6 @@ from potential.features.potential_pipeline.render.main_card import (
 )
 from potential.features.potential_pipeline.render.sub_period import (
     fire_and_forget_sub_period_render,
-)
-from potential.features.potential_pipeline.templates.period_templates import (
-    PeriodCancelTemplates,
 )
 from potential.services.protocols import (
     CardFetcher,
@@ -60,7 +57,7 @@ def create_period_cancel_router() -> Router:
         states=PeriodCancelSG,
         entry_filter=PeriodSub.filter(F.action == PeriodSubAction.WAITING_CANCEL),
         prompt_text=flow_prompt_text_input,
-        btn_cancel_label=PeriodCancelTemplates.btn_cancel(),
+        btn_cancel_label=FlowPrompts.flow_cancel_label(),
         screen_builder=make_flow_screen_builder(
             context_ru="Не начались",
             context_uz="Boshlanmadi",

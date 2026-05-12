@@ -12,9 +12,8 @@ from libs.i18n import _lang_var
 from potential.features.potential_pipeline.render.main_card import (
     build_main_card_keyboard,
 )
-from potential.models.candidate_event import CandidateEvent
 from potential.models.card_data import PotentialCardData
-from potential.models.enums import CardMode, EventType, TrackStateKind
+from potential.models.enums import CardMode, TrackStateKind
 from potential.models.finale import FinalePreconditions
 from potential.models.track_state import (
     AnalysisTrackState,
@@ -191,7 +190,8 @@ class TestBlueDefaultButtons:
         style = _style_for_action(card, "analyses")
         assert style is None or style == "primary"
 
-    def test_analyses_danger_when_no_coke(self) -> None:
+    def test_analyses_primary_when_no_coke_s23a(self) -> None:
+        """S23a §3: no coke gate — analyses is primary (blue) when empty."""
         card = PotentialCardData(
             contact=_contact(),
             phones=[],
@@ -202,7 +202,8 @@ class TestBlueDefaultButtons:
             final=None,
             mode=CardMode.NORMAL,
         )
-        assert _style_for_action(card, "analyses") == "danger"
+        style = _style_for_action(card, "analyses")
+        assert style is None or style == "primary"
 
 
 class TestRedBlockedButtons:
@@ -259,10 +260,10 @@ class TestRedBlockedButtons:
         assert _style_for_action(card, "other") == "danger"
 
 
-class TestCokeBoundaryButtonStyle:
-    """Kill mutant: coke_day < 6 → coke_day <= 6 in _compute_track_b_style."""
+class TestNoCokGateButtonStyle:
+    """S23a §3: coke gate removed — analyses always accessible."""
 
-    def test_coke_day_5_analyses_danger(self) -> None:
+    def test_coke_day_5_analyses_primary(self) -> None:
         card = PotentialCardData(
             contact=_contact(),
             phones=[],
@@ -277,39 +278,14 @@ class TestCokeBoundaryButtonStyle:
             final=None,
             mode=CardMode.NORMAL,
         )
-        assert _style_for_action(card, "analyses") == "danger"
+        style = _style_for_action(card, "analyses")
+        assert style is None or style == "primary"
 
-    def test_coke_day_6_analyses_primary(self) -> None:
+    def test_no_coke_analyses_primary(self) -> None:
         card = PotentialCardData(
             contact=_contact(),
             phones=[],
             events=[],
-            track_a=PeriodTrackState(
-                kind=TrackStateKind.COKE_ACTIVE,
-                coke_start=date(2026, 5, 1),
-                coke_day=6,
-            ),
-            track_b=AnalysisTrackState(),
-            track_c=OtherTrackState(),
-            final=None,
-            mode=CardMode.NORMAL,
-        )
-        style = _style_for_action(card, "analyses")
-        assert style is None or style == "primary"
-
-    def test_analyses_primary_after_treatment(self) -> None:
-        treatment = CandidateEvent(
-            id=1,
-            contact_id=1,
-            event_type=EventType.ANALYSIS_RESULT,
-            payload={"verdict": "treatment_needed"},
-            created_at=datetime(2026, 4, 10),
-            created_by=99,
-        )
-        card = PotentialCardData(
-            contact=_contact(),
-            phones=[],
-            events=[treatment],
             track_a=PeriodTrackState(),
             track_b=AnalysisTrackState(),
             track_c=OtherTrackState(),
@@ -349,18 +325,12 @@ class TestTrackDBlocksOther:
         assert _style_for_action(card, "other") == "danger"
 
 
-class TestFinalePreconditionsStyle:
-    """Kill mutant: remove finale_preconditions.met from _compute_track_d_style."""
+class TestDifFlightButtonStyleS23a:
+    """S23a §3: no preconditions for DIF/Flight button style."""
 
-    def test_preconditions_not_met_danger(self) -> None:
+    def test_dif_primary_when_not_active(self) -> None:
         card = PotentialCardData(
-            contact=Contact(
-                id=1,
-                name="Тест",
-                program_type="surrogate",
-                created_at=datetime(2026, 5, 1),
-                updated_at=datetime(2026, 5, 1),
-            ),
+            contact=_contact(),
             phones=[],
             events=[],
             track_a=PeriodTrackState(),
@@ -369,27 +339,17 @@ class TestFinalePreconditionsStyle:
             track_d=DifTrackState(),
             final=None,
             mode=CardMode.NORMAL,
-            finale_preconditions=FinalePreconditions(
-                met=False,
-                previous_coke_event_id=None,
-                previous_analysis_event_id=None,
-            ),
         )
-        assert _style_for_action(card, "dif") == "danger"
+        style = _style_for_action(card, "dif")
+        assert style is None or style == "primary"
 
 
 class TestTrackDLabel:
-    """§10 — dynamic Track D button label: 💉 ДИФ ↔ ✈️ Вылет."""
+    """S23a §2 — DIF and Flight are always separate buttons."""
 
-    def test_surrogate_dif_not_done_shows_dif(self) -> None:
+    def test_dif_and_flight_always_present(self) -> None:
         card = PotentialCardData(
-            contact=Contact(
-                id=1,
-                name="Тест",
-                program_type="surrogate",
-                created_at=datetime(2026, 5, 1),
-                updated_at=datetime(2026, 5, 1),
-            ),
+            contact=_contact(),
             phones=[],
             events=[],
             track_a=PeriodTrackState(),
@@ -402,27 +362,6 @@ class TestTrackDLabel:
         kb = build_main_card_keyboard(card)
         btn_texts = [b.text for r in kb.inline_keyboard for b in r]
         assert "💉 ДИФ" in btn_texts
-
-    def test_surrogate_dif_done_shows_flight(self) -> None:
-        card = PotentialCardData(
-            contact=Contact(
-                id=1,
-                name="Тест",
-                program_type="surrogate",
-                created_at=datetime(2026, 5, 1),
-                updated_at=datetime(2026, 5, 1),
-            ),
-            phones=[],
-            events=[],
-            track_a=PeriodTrackState(),
-            track_b=AnalysisTrackState(),
-            track_c=OtherTrackState(),
-            track_d=DifTrackState(dif_phase="injected"),
-            final=None,
-            mode=CardMode.NORMAL,
-        )
-        kb = build_main_card_keyboard(card)
-        btn_texts = [b.text for r in kb.inline_keyboard for b in r]
         assert "✈️ Вылет" in btn_texts
 
 

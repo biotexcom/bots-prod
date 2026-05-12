@@ -25,7 +25,7 @@ from libs.flows.text_input_llm import (
 )
 from libs.i18n import _lang_var
 from libs.telegram.calendar import CalendarCallback
-from libs.templates.flows import flow_prompt_text_input
+from libs.templates.flows import FlowPrompts, flow_prompt_text_input
 from potential.features.potential_pipeline.callbacks import (
     PeriodSub,
     PeriodSubAction,
@@ -43,9 +43,6 @@ from potential.features.potential_pipeline.render.main_card import (
 from potential.features.potential_pipeline.render.sub_coke import (
     fire_and_forget_sub_coke_render,
 )
-from potential.features.potential_pipeline.templates.period_templates import (
-    CokeStopTemplates,
-)
 from potential.services.protocols import CardFetcher, CokeStopper, LLMNormalizer
 
 logger = structlog.get_logger(__name__)
@@ -61,7 +58,7 @@ def create_coke_stop_router() -> Router:
         states=CokeStopSG,
         entry_filter=PeriodSub.filter(F.action == PeriodSubAction.COKE_STOP),
         prompt_text=flow_prompt_text_input,
-        btn_cancel_label=CokeStopTemplates.btn_cancel(),
+        btn_cancel_label=FlowPrompts.flow_cancel_label(),
         screen_builder=make_flow_screen_builder(
             context_ru="Перестала пить",
             context_uz="Ichishni toxtatdi",
@@ -106,7 +103,7 @@ def create_coke_stop_router() -> Router:
         await show_stage2_calendar(
             bot=bot,
             ctx=ctx,
-            cancel_label=CokeStopTemplates.btn_cancel(),
+            cancel_label=FlowPrompts.flow_cancel_label(),
             card_fetcher=card_fetcher,
             lang=_lang_var.get(),
         )

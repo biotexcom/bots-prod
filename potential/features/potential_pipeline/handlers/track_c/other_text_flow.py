@@ -113,7 +113,7 @@ def create_other_text_flow_router() -> Router:
         states=OtherFlowSG,
         entry_filter=_NeverEntry(),
         prompt_text=flow_prompt_text_input,
-        btn_cancel_label=OtherFlowTemplates.btn_cancel(),
+        btn_cancel_label=FlowPrompts.flow_cancel_label(),
         llm_method="short",
         screen_builder=make_flow_screen_builder(),
     )
@@ -161,7 +161,7 @@ def create_other_text_flow_router() -> Router:
         await show_stage2_calendar(
             bot=bot,
             ctx=ctx,
-            cancel_label=OtherFlowTemplates.btn_cancel(),
+            cancel_label=FlowPrompts.flow_cancel_label(),
             card_fetcher=card_fetcher,
             lang=_lang_var.get(),
         )

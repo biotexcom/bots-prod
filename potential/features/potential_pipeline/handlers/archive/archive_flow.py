@@ -168,11 +168,11 @@ def build_preconfirm_keyboard(
                 _btn(ArchiveReason.CESAREAN, t.label_cesarean()),
             ],
             [
-                _btn(ArchiveReason.NO_CHILDREN, t.label_no_children()),
                 InlineKeyboardButton(
                     text=t.btn_cancel(),
                     callback_data=ArchiveReasonCb(reason=ArchiveReason.BACK).pack(),
                 ),
+                _btn(ArchiveReason.NO_CHILDREN, t.label_no_children()),
             ],
         ],
     )
@@ -461,7 +461,7 @@ def create_archive_flow_router() -> Router:
         states=ArchiveFlowSG,
         entry_filter=_NeverEntry(),
         prompt_text=flow_prompt_text_input,
-        btn_cancel_label=ArchiveFlowTemplates.btn_cancel(),
+        btn_cancel_label=FlowPrompts.flow_cancel_label(),
     )
     parent = Router(name="archive_flow")
     parent.include_router(create_text_input_llm_router(text_config))

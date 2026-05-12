@@ -123,7 +123,7 @@ def create_period_waiting_router() -> Router:
         states=PeriodWaitingPickerSG,
         entry_filter=_NeverEntry(),
         title_text=_title_text,
-        btn_cancel_label=PeriodWaitingTemplates.btn_cancel_step(),
+        btn_cancel_label=FlowPrompts.flow_cancel_label(),
         screen_builder=make_flow_screen_builder(
             context_ru="Ожидание месячных",
             context_uz="Hayz kutish",

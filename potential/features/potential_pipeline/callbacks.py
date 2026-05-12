@@ -133,7 +133,8 @@ class CardAction(StrEnum):
     PERIOD = "period"
     ANALYSES = "analyses"
     OTHER = "other"
-    FINAL = "final"
+    FINAL = "final"  # wire-compat alias for FLIGHT; kept for in-flight callback_data
+    FLIGHT = "flight"
     DIF = "dif"
     RETURN_TO_QUEUE = "return_to_queue"
     ARCHIVE = "archive"

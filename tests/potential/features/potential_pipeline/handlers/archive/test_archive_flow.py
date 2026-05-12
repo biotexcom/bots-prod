@@ -206,7 +206,7 @@ class TestPreconfirmButtonColors:
             cesarean_too_many=False,
             no_children=True,
         )
-        no_ch_btn = kb.inline_keyboard[2][0]
+        no_ch_btn = kb.inline_keyboard[2][1]
         assert getattr(no_ch_btn, "style", None) != "danger"
 
     def test_no_children_red_when_has_children(self) -> None:
@@ -216,7 +216,7 @@ class TestPreconfirmButtonColors:
             cesarean_too_many=False,
             no_children=False,
         )
-        no_ch_btn = kb.inline_keyboard[2][0]
+        no_ch_btn = kb.inline_keyboard[2][1]
         assert no_ch_btn.style == "danger"
 
     def test_custom_always_blue(self) -> None:
@@ -236,7 +236,7 @@ class TestPreconfirmButtonColors:
             cesarean_too_many=False,
             no_children=False,
         )
-        back_btn = kb.inline_keyboard[2][1]
+        back_btn = kb.inline_keyboard[2][0]
         assert getattr(back_btn, "style", None) != "danger"
 
 

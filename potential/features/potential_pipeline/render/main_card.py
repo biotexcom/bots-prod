@@ -41,9 +41,8 @@ from potential.features.potential_pipeline.render.track_line import TrackLine
 from potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
 )
-from potential.models.candidate_event import CandidateEvent
 from potential.models.card_data import PotentialCardData
-from potential.models.enums import EventType, TrackStateKind
+from potential.models.enums import CardMode, TrackStateKind
 from potential.models.track_state import (
     AnalysisSubstage,
     AnalysisTrackState,
@@ -151,14 +150,6 @@ def _row(*buttons: InlineKeyboardButton | None) -> list[InlineKeyboardButton]:
     return [b for b in buttons if b is not None]
 
 
-def _dif_or_final_label(card: PotentialCardData) -> tuple[str, CardAction]:
-    """S16b — toggle [💉 ДИФ] vs [✈️ Вылет] in the keyboard."""
-    program = compute_effective_program(card.contact, card.events)
-    if program == "surrogate" and card.track_d.dif_phase != "injected":
-        return MainCardTemplates.btn_dif(), CardAction.DIF
-    return MainCardTemplates.btn_final(), CardAction.FINAL
-
-
 _CLOSED_KINDS = frozenset(
     {TrackStateKind.CLOSED_SUCCESS, TrackStateKind.CLOSED_NEGATIVE}
 )
@@ -175,80 +166,49 @@ def is_track_d_active(card: PotentialCardData) -> bool:
     return td.dif_phase == "rescheduled" or td.flight_phase == "rescheduled"
 
 
-COKE_MIN_FOR_ANALYSES: int = 6
+def count_active_actions(card: PotentialCardData) -> int:
+    """Count active actions among the 4 action tracks (A, B, DIF, Flight).
 
-
-def had_treatment(events: list[CandidateEvent]) -> bool:
-    return any(
-        e.event_type == EventType.ANALYSIS_RESULT
-        and (e.payload or {}).get("verdict") == "treatment_needed"
-        for e in events
-    )
-
-
-def analyses_blocked_reason(card: PotentialCardData) -> str | None:
-    """Single source of truth for the coke gate blocking logic.
-
-    Used by both the handler (popup) and the render (button style).
+    Track C (OTHER) is exclusive and does NOT count toward the max-2 limit.
     """
-    if (
-        card.track_b.kind not in _CLOSED_KINDS
-        and card.track_b.kind != TrackStateKind.EMPTY
-    ):
-        return None
-    if had_treatment(card.events):
-        return None
-    if card.track_a.kind != TrackStateKind.COKE_ACTIVE:
-        return "no_coke"
-    if card.track_a.coke_day < COKE_MIN_FOR_ANALYSES:
-        return "too_early"
-    return None
-
-
-def _compute_track_a_style(card: PotentialCardData) -> ButtonStyle:
-    if _is_doctor_rejected(card):
-        return "danger"
-    if card.track_c.kind == TrackStateKind.OTHER_ACTIVE:
-        return "danger"
+    count = 0
     if _is_track_abc_active(card.track_a):
-        return "success"
-    return "primary"
-
-
-def _compute_track_b_style(card: PotentialCardData) -> ButtonStyle:
-    if _is_doctor_rejected(card):
-        return "danger"
-    if card.track_c.kind == TrackStateKind.OTHER_ACTIVE:
-        return "danger"
+        count += 1
     if _is_track_abc_active(card.track_b):
-        return "success"
-    if analyses_blocked_reason(card) is not None:
-        return "danger"
-    return "primary"
+        count += 1
+    if card.track_d.dif_phase == "rescheduled":
+        count += 1
+    if card.track_d.flight_phase == "rescheduled":
+        count += 1
+    return count
 
 
-def _compute_track_c_style(card: PotentialCardData) -> ButtonStyle:
-    if _is_doctor_rejected(card):
-        return "danger"
-    if (
-        _is_track_abc_active(card.track_a)
-        or _is_track_abc_active(card.track_b)
-        or is_track_d_active(card)
-    ):
-        return "danger"
-    if card.track_c.kind == TrackStateKind.OTHER_ACTIVE:
-        return "success"
-    return "primary"
-
-
-def _compute_track_d_style(card: PotentialCardData) -> ButtonStyle:
+def _action_btn_style(
+    card: PotentialCardData,
+    *,
+    is_active: bool,
+    active_count: int,
+) -> ButtonStyle:
     if _is_doctor_rejected(card):
         return "danger"
     if card.track_c.kind == TrackStateKind.OTHER_ACTIVE:
         return "danger"
-    if not card.finale_preconditions.met:
+    if is_active:
+        return "success"
+    if active_count >= 2:
         return "danger"
-    if is_track_d_active(card):
+    return "primary"
+
+
+def _compute_other_style(
+    card: PotentialCardData,
+    active_count: int,
+) -> ButtonStyle:
+    if _is_doctor_rejected(card):
+        return "danger"
+    if active_count > 0:
+        return "danger"
+    if card.track_c.kind == TrackStateKind.OTHER_ACTIVE:
         return "success"
     return "primary"
 
@@ -290,35 +250,69 @@ def build_main_card_keyboard(
     *,
     webapp_url: str = "",
 ) -> InlineKeyboardMarkup:
+    mode = card.mode
     edit_btn = _edit_button(card.contact.id, webapp_url)
-    rows: list[list[InlineKeyboardButton]]
-    track_b_label = _track_b_label(card.track_b.substage)
-    dif_label, dif_action = _dif_or_final_label(card)
-    style_a = _compute_track_a_style(card)
-    style_b = _compute_track_b_style(card)
-    style_c = _compute_track_c_style(card)
-    style_d = _compute_track_d_style(card)
+    back_btn = _btn(MainCardTemplates.btn_back_to_list(), CardAction.BACK_TO_LIST)
+
+    if mode == CardMode.IN_PROGRAM:
+        return InlineKeyboardMarkup(
+            inline_keyboard=[_row(edit_btn, back_btn)],
+        )
+
+    return_btn, archive_btn = _archive_callback_buttons(card)
+
+    if mode == CardMode.NOT_JOINED:
+        nj_rows = [
+            _row(return_btn, archive_btn),
+            _row(edit_btn, back_btn),
+        ]
+        return InlineKeyboardMarkup(inline_keyboard=[r for r in nj_rows if r])
+
+    active_count = count_active_actions(card)
     track_a_label = _track_a_label(card.track_a.kind)
-    rows = [
+    track_b_label = _track_b_label(card.track_b.substage)
+
+    style_a = _action_btn_style(
+        card,
+        is_active=_is_track_abc_active(card.track_a),
+        active_count=active_count,
+    )
+    style_b = _action_btn_style(
+        card,
+        is_active=_is_track_abc_active(card.track_b),
+        active_count=active_count,
+    )
+    style_c = _compute_other_style(card, active_count)
+    style_dif = _action_btn_style(
+        card,
+        is_active=card.track_d.dif_phase == "rescheduled",
+        active_count=active_count,
+    )
+    style_flight = _action_btn_style(
+        card,
+        is_active=card.track_d.flight_phase == "rescheduled",
+        active_count=active_count,
+    )
+
+    rows: list[list[InlineKeyboardButton]] = [
         _row(
             _styled_track_btn(track_a_label, CardAction.PERIOD, style_a),
             _styled_track_btn(track_b_label, CardAction.ANALYSES, style_b),
         ),
         _row(
             _styled_track_btn(MainCardTemplates.btn_other(), CardAction.OTHER, style_c),
-            _styled_track_btn(dif_label, dif_action, style_d),
+            _styled_track_btn(MainCardTemplates.btn_dif(), CardAction.DIF, style_dif),
         ),
         _row(
-            *_archive_callback_buttons(card),
-        ),
-        _row(
+            _styled_track_btn(
+                MainCardTemplates.btn_final(), CardAction.FLIGHT, style_flight
+            ),
             edit_btn,
-            _btn(MainCardTemplates.btn_back_to_list(), CardAction.BACK_TO_LIST),
         ),
+        _row(return_btn, archive_btn),
+        [back_btn],
     ]
-    # Drop any fully-empty rows (only relevant if every button on a row is None).
-    rows = [r for r in rows if r]
-    return InlineKeyboardMarkup(inline_keyboard=rows)
+    return InlineKeyboardMarkup(inline_keyboard=[r for r in rows if r])
 
 
 async def render_main_card(

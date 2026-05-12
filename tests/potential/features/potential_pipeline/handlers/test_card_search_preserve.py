@@ -18,29 +18,39 @@ class TestBackToListPreservesSearch:
         callback_data = PotCard(action=CardAction.BACK_TO_LIST)
 
         session = AsyncMock()
-        session.get_ui_state.return_value = {
-            "page": 1,
-            "filter": None,
-            "opened_contact_id": 42,
-            "search_query": "мама",
-        }
-
-        trainee_session = AsyncMock()
-        trainee_session.get_main_msg_id.return_value = 999
+        session.get_handler_state.return_value = (
+            999,
+            {
+                "page": 1,
+                "filter": None,
+                "opened_contact_id": 42,
+                "search_query": "мама",
+                "sub_filter": None,
+            },
+        )
 
         list_fetcher = AsyncMock()
         list_fetcher.fetch_page.return_value = MagicMock(
-            page=1, rows=(), total_pages=0, total=0,
-            filter=None, counts={}, search_query="мама",
+            page=1,
+            rows=(),
+            total_pages=0,
+            total=0,
+            filter=None,
+            counts={},
+            search_query="мама",
         )
 
         state = AsyncMock()
         callback_answer = MagicMock()
 
         await handle_pot_card_action(
-            callback, callback_data, callback_answer, state,
-            session=session, trainee_session=trainee_session,
-            list_fetcher=list_fetcher, card_fetcher=AsyncMock(),
+            callback,
+            callback_data,
+            callback_answer,
+            state,
+            session=session,
+            list_fetcher=list_fetcher,
+            card_fetcher=AsyncMock(),
             program_type_setter=AsyncMock(),
         )
 
@@ -57,29 +67,39 @@ class TestBackToListPreservesSearch:
         callback_data = PotCard(action=CardAction.BACK_TO_LIST)
 
         session = AsyncMock()
-        session.get_ui_state.return_value = {
-            "page": 1,
-            "filter": None,
-            "opened_contact_id": 42,
-            "search_query": "мама",
-        }
-
-        trainee_session = AsyncMock()
-        trainee_session.get_main_msg_id.return_value = 999
+        session.get_handler_state.return_value = (
+            999,
+            {
+                "page": 1,
+                "filter": None,
+                "opened_contact_id": 42,
+                "search_query": "мама",
+                "sub_filter": None,
+            },
+        )
 
         list_fetcher = AsyncMock()
         list_fetcher.fetch_page.return_value = MagicMock(
-            page=1, rows=(), total_pages=0, total=0,
-            filter=None, counts={}, search_query="мама",
+            page=1,
+            rows=(),
+            total_pages=0,
+            total=0,
+            filter=None,
+            counts={},
+            search_query="мама",
         )
 
         state = AsyncMock()
         callback_answer = MagicMock()
 
         await handle_pot_card_action(
-            callback, callback_data, callback_answer, state,
-            session=session, trainee_session=trainee_session,
-            list_fetcher=list_fetcher, card_fetcher=AsyncMock(),
+            callback,
+            callback_data,
+            callback_answer,
+            state,
+            session=session,
+            list_fetcher=list_fetcher,
+            card_fetcher=AsyncMock(),
             program_type_setter=AsyncMock(),
         )
 

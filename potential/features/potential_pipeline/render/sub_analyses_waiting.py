@@ -20,6 +20,9 @@ from potential.features.potential_pipeline.callbacks import (
     TrackBSub,
     TrackBSubAction,
 )
+from potential.features.potential_pipeline.render.full_text_block import (
+    format_full_text_block,
+)
 from potential.features.potential_pipeline.render.header import build_subcard_header
 from potential.features.potential_pipeline.render.weekday import (
     format_date_with_relative,
@@ -42,8 +45,9 @@ def build_sub_analyses_waiting_text(
 ) -> str:
     assert state.appointment_date is not None
     body = format_date_with_relative("🧪", state.appointment_date, now)
+    full_block = format_full_text_block(full_ru=state.full_ru, full_uz=state.full_uz)
     header = build_subcard_header(card)
-    return f"{header}\n\n{body}{error_banner}"
+    return f"{header}\n\n{body}{full_block}{error_banner}"
 
 
 def _btn(

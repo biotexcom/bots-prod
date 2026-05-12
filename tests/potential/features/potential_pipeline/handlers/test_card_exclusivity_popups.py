@@ -17,7 +17,6 @@ from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import CallbackQuery, Chat, Message, User
 from fakeredis.aioredis import FakeRedis
 
-from call_bot.repositories.redis_session import RedisTraineeSession
 from potential.features.potential_pipeline.callbacks import CardAction, PotCard
 from potential.features.potential_pipeline.handlers.card import (
     handle_pot_card_action,
@@ -35,11 +34,6 @@ from potential.repositories.redis_potential_session import RedisPotentialSession
 @pytest.fixture
 async def session() -> RedisPotentialSession:
     return RedisPotentialSession(FakeRedis(decode_responses=True))
-
-
-@pytest.fixture
-async def trainee_session() -> RedisTraineeSession:
-    return RedisTraineeSession(FakeRedis(decode_responses=True))
 
 
 @pytest.fixture
@@ -158,7 +152,6 @@ async def test_card_exclusivity_popup_matrix(
     click_action: CardAction,
     expected_popup: str | None,
     session: RedisPotentialSession,
-    trainee_session: RedisTraineeSession,
     fsm: FSMContext,
 ) -> None:
     fake_bot = AsyncMock()
@@ -181,7 +174,6 @@ async def test_card_exclusivity_popup_matrix(
         ca,
         fsm,
         session=session,
-        trainee_session=trainee_session,
         list_fetcher=AsyncMock(),
         card_fetcher=card_fetcher,
         program_type_setter=AsyncMock(),
@@ -189,7 +181,7 @@ async def test_card_exclusivity_popup_matrix(
 
     if expected_popup == "popup_other_blocked_by_active_tracks":
         assert ca.text is not None
-        assert "отмени активные" in ca.text or "faol harakatlarni" in ca.text
+        assert "закрой активные" in ca.text or "faol harakatlarni" in ca.text
     elif expected_popup == "popup_track_blocked_by_other":
         assert ca.text is not None
         assert "Сначала закрой" in ca.text or "Avval" in ca.text
@@ -202,7 +194,6 @@ async def test_card_exclusivity_popup_matrix(
 
 async def test_card_fetcher_called_exactly_once_per_action(
     session: RedisPotentialSession,
-    trainee_session: RedisTraineeSession,
     fsm: FSMContext,
 ) -> None:
     """handlers.md §35 invariant: ONE fetch_card per click."""
@@ -226,7 +217,6 @@ async def test_card_fetcher_called_exactly_once_per_action(
         ca,
         fsm,
         session=session,
-        trainee_session=trainee_session,
         list_fetcher=AsyncMock(),
         card_fetcher=card_fetcher,
         program_type_setter=AsyncMock(),
@@ -236,7 +226,6 @@ async def test_card_fetcher_called_exactly_once_per_action(
 
 async def test_other_click_with_track_a_coke_active_blocks(
     session: RedisPotentialSession,
-    trainee_session: RedisTraineeSession,
     fsm: FSMContext,
 ) -> None:
     """COKE_ACTIVE is also an active state and must block OTHER click."""
@@ -260,18 +249,16 @@ async def test_other_click_with_track_a_coke_active_blocks(
         ca,
         fsm,
         session=session,
-        trainee_session=trainee_session,
         list_fetcher=AsyncMock(),
         card_fetcher=card_fetcher,
         program_type_setter=AsyncMock(),
     )
     assert ca.text is not None
-    assert "отмени активные" in ca.text or "faol harakatlarni" in ca.text
+    assert "закрой активные" in ca.text or "faol harakatlarni" in ca.text
 
 
 async def test_other_click_with_track_b_treatment_active_blocks(
     session: RedisPotentialSession,
-    trainee_session: RedisTraineeSession,
     fsm: FSMContext,
 ) -> None:
     """TREATMENT_ACTIVE is also an active state and must block OTHER click."""
@@ -295,18 +282,16 @@ async def test_other_click_with_track_b_treatment_active_blocks(
         ca,
         fsm,
         session=session,
-        trainee_session=trainee_session,
         list_fetcher=AsyncMock(),
         card_fetcher=card_fetcher,
         program_type_setter=AsyncMock(),
     )
     assert ca.text is not None
-    assert "отмени активные" in ca.text or "faol harakatlarni" in ca.text
+    assert "закрой активные" in ca.text or "faol harakatlarni" in ca.text
 
 
 async def test_other_blocked_when_track_d_active(
     session: RedisPotentialSession,
-    trainee_session: RedisTraineeSession,
     fsm: FSMContext,
 ) -> None:
     """Track D (DIF rescheduled) active → [🔖] blocked."""
@@ -328,18 +313,16 @@ async def test_other_blocked_when_track_d_active(
         ca,
         fsm,
         session=session,
-        trainee_session=trainee_session,
         list_fetcher=AsyncMock(),
         card_fetcher=card_fetcher,
         program_type_setter=AsyncMock(),
     )
     assert ca.text is not None
-    assert "отмени активные" in ca.text or "faol harakatlarni" in ca.text
+    assert "закрой активные" in ca.text or "faol harakatlarni" in ca.text
 
 
 async def test_dif_blocked_when_other_active(
     session: RedisPotentialSession,
-    trainee_session: RedisTraineeSession,
     fsm: FSMContext,
 ) -> None:
     """Track C active → [💉 ДИФ] blocked."""
@@ -360,7 +343,6 @@ async def test_dif_blocked_when_other_active(
         ca,
         fsm,
         session=session,
-        trainee_session=trainee_session,
         list_fetcher=AsyncMock(),
         card_fetcher=card_fetcher,
         program_type_setter=AsyncMock(),

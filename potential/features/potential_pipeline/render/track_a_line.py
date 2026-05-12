@@ -35,7 +35,7 @@ def build_coke_track_line(state: PeriodTrackState, today: date) -> TrackLine | N
         text = f"💊 {date_str} {counter} {suffix}"
     else:
         text = f"💊 {date_str} {counter}"
-    return TrackLine(sort_date=state.coke_start, text=text)
+    return TrackLine(sort_date=end_day, text=text)
 
 
 def build_track_a_lines(

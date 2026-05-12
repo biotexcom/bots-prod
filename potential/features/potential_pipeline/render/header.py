@@ -132,7 +132,8 @@ def build_subcard_header(
     age_city = _age_city_line(contact.age, contact.city)
     if age_city:
         lines.append(age_city)
-    prog = _program_line(program_type, bold_label=False)
+    prog = _program_line(program_type, bold_label=True)
     if prog:
+        lines.append("")
         lines.append(prog)
     return "\n".join(lines)
