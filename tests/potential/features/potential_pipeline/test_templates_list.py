@@ -179,7 +179,7 @@ def test_row_idle_with_short() -> None:
     assert "      «не лечилась»" in line
 
 
-_SEPARATOR = "┈" * 20
+_SEPARATOR = "┈" * 12
 
 
 def test_header_today_bold_with_counter_ru() -> None:

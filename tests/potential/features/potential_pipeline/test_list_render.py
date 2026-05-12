@@ -176,7 +176,8 @@ def test_header_contains_separator() -> None:
     rows = tuple(_row(i) for i in range(1, 3))
     data = _pd(rows, page=1, total_pages=1, total=2)
     text = build_list_text(data, today=date(2026, 5, 7))
-    assert "┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈" in text
+    assert "┈" * 12 in text
+    assert "┈" * 13 not in text
 
 
 def test_header_bold_date() -> None:

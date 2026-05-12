@@ -20,7 +20,7 @@ from typing import Final
 from libs.i18n import _t
 from potential.models.enums import FilterCategory
 
-_SEPARATOR: Final[str] = "┈" * 20
+_SEPARATOR: Final[str] = "┈" * 12
 
 
 @dataclass(frozen=True, slots=True)
