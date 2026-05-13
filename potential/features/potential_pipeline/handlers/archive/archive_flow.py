@@ -44,6 +44,7 @@ from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
 from call_bot.errors import ContactNotFoundError
+from libs.config import Settings
 from libs.flows.text_input_llm import (
     FlowStepAction,
     FlowStepCb,
@@ -61,11 +62,11 @@ from potential.features.potential_pipeline.handlers.archive.auto_criteria import
     is_cesarean_too_many,
     is_no_children,
 )
-from potential.features.potential_pipeline.render.archive_confirm import (
-    fire_and_forget_archive_confirm_render,
-)
 from potential.features.potential_pipeline.render.flow_screen import (
     build_flow_screen_text,
+)
+from potential.features.potential_pipeline.render.list_view import (
+    fire_and_forget_list_render,
 )
 from potential.features.potential_pipeline.render.llm_error_banner import (
     format_llm_error_banner,
@@ -80,12 +81,15 @@ from potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
 )
 from potential.models.card_data import PotentialCardData
+from potential.repositories.redis_potential_session import RedisPotentialSession
 from potential.services.history_suggestion import build_negative_event_suggestion
 from potential.services.protocols import (
     CardFetcher,
     ContactArchiver,
+    ListPageFetcher,
     LLMNormalizer,
 )
+from potential.services.track_state.filter_migration import parse_filter_or_default
 
 logger = structlog.get_logger(__name__)
 
@@ -481,16 +485,17 @@ def create_archive_flow_router() -> Router:
         callback_answer: CallbackAnswer,
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
+        settings: FromDishka[Settings],
     ) -> None:
         assert cb.from_user is not None
         reason = callback_data.reason
 
         if reason == ArchiveReason.BACK:
-            await _handle_back(cb, state, card_fetcher, bot)
+            await _handle_back(cb, state, card_fetcher, bot, settings)
             return
 
         if reason == ArchiveReason.CUSTOM:
-            await _handle_custom(cb, state, bot, card_fetcher)
+            await _handle_custom(cb, state, bot, card_fetcher, settings)
             return
 
         data = await state.get_data()
@@ -528,6 +533,7 @@ def create_archive_flow_router() -> Router:
         llm: FromDishka[LLMNormalizer],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
+        settings: FromDishka[Settings],
     ) -> None:
         ctx = await normalize_text_input(msg, state, llm)
         if ctx.llm_failed:
@@ -543,6 +549,7 @@ def create_archive_flow_router() -> Router:
                 card_failed,
                 msg_id=ctx.entry_msg_id,
                 error_banner=banner,
+                webapp_url=settings.call.webapp_url,
             )
             return
         await _show_confirmation(
@@ -576,6 +583,9 @@ def create_archive_flow_router() -> Router:
         archiver: FromDishka[ContactArchiver],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
+        settings: FromDishka[Settings],
+        session: FromDishka[RedisPotentialSession],
+        list_fetcher: FromDishka[ListPageFetcher],
     ) -> None:
         assert cb.from_user is not None
         data = await state.get_data()
@@ -585,6 +595,9 @@ def create_archive_flow_router() -> Router:
             archiver=archiver,
             card_fetcher=card_fetcher,
             callback_answer=callback_answer,
+            settings=settings,
+            session=session,
+            list_fetcher=list_fetcher,
             telegram_id=cb.from_user.id,
             contact_id=int(data["contact_id"]),
             entry_msg_id=int(data["entry_msg_id"]),
@@ -683,6 +696,7 @@ async def _handle_back(
     state: FSMContext,
     card_fetcher: CardFetcher,
     bot: Bot,
+    settings: FromDishka[Settings],
 ) -> None:
     assert cb.from_user is not None
     data = await state.get_data()
@@ -710,6 +724,7 @@ async def _handle_back(
         telegram_id,
         card,
         msg_id=entry_msg_id,
+        webapp_url=settings.call.webapp_url,
     )
 
 
@@ -721,6 +736,7 @@ async def _handle_custom(
     state: FSMContext,
     bot: Bot,
     card_fetcher: CardFetcher,
+    settings: FromDishka[Settings],
 ) -> None:
     assert cb.from_user is not None
     assert cb.bot is not None
@@ -732,8 +748,6 @@ async def _handle_custom(
     )
     header_block = build_flow_screen_text(
         card=card,
-        context_ru="В архив",
-        context_uz="Arxivga",
     )
     prompt = FlowPrompts.text_input()
     text = f"{header_block}\n\n{prompt}"
@@ -767,6 +781,9 @@ async def _archive_and_render(
     archiver: ContactArchiver,
     card_fetcher: CardFetcher,
     callback_answer: CallbackAnswer,
+    settings: Settings,
+    session: RedisPotentialSession,
+    list_fetcher: ListPageFetcher,
     telegram_id: int,
     contact_id: int,
     entry_msg_id: int,
@@ -815,29 +832,30 @@ async def _archive_and_render(
             telegram_id,
             card,
             msg_id=entry_msg_id,
+            webapp_url=settings.call.webapp_url,
         )
         return
 
-    contact_missing = False
-    try:
-        card_after = await card_fetcher.fetch_card(
-            contact_id=contact_id,
-            telegram_id=telegram_id,
-        )
-    except* ContactNotFoundError:
-        contact_missing = True
-    if contact_missing:
-        logger.error(
-            "archive_post_commit_contact_missing",
-            telegram_id=telegram_id,
-            contact_id=contact_id,
-        )
-        return
-    fire_and_forget_archive_confirm_render(
-        bot,
+    ui = await session.get_ui_state(telegram_id)
+    page = ui["page"] or 1
+    filter_key = ui["filter"]
+    active_filter = parse_filter_or_default(filter_key)
+    page_data = await list_fetcher.fetch_page(
         telegram_id,
-        card_after,
-        msg_id=entry_msg_id,
+        filter_=active_filter,
+        page=page,
+    )
+    await session.save_ui_state(
+        telegram_id,
+        page=page_data.page,
+        filter_key=filter_key,
+        opened_contact_id=None,
+    )
+    fire_and_forget_list_render(bot, telegram_id, page_data, msg_id=entry_msg_id)
+    logger.info(
+        "archive_navigated_to_list",
+        telegram_id=telegram_id,
+        contact_id=contact_id,
     )
 
 

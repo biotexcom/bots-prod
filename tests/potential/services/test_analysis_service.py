@@ -207,6 +207,36 @@ async def test_record_verdict_ok(
     )
 
 
+async def test_mark_analysis_submitted_without_result_date(
+    service: AnalysisService,
+    writer: AsyncMock,
+) -> None:
+    await service.mark_analysis_submitted(
+        contact_id=1,
+        telegram_id=100,
+        previous_event_id=7,
+        submitted_at=date(2026, 4, 18),
+    )
+    payload = writer.append.await_args.kwargs["payload"]
+    assert "result_date" not in payload
+    assert payload["submitted_at"] == "2026-04-18"
+
+
+async def test_record_verdict_ok_with_date(
+    service: AnalysisService,
+    writer: AsyncMock,
+) -> None:
+    await service.record_verdict_ok(
+        contact_id=1,
+        telegram_id=100,
+        previous_event_id=8,
+        verdict_date=date(2026, 5, 10),
+    )
+    payload = writer.append.await_args.kwargs["payload"]
+    assert payload["verdict_date"] == "2026-05-10"
+    assert payload["verdict"] == "ok"
+
+
 async def test_record_verdict_treatment_writes_two_events_in_order(
     service: AnalysisService,
     bulk: AsyncMock,

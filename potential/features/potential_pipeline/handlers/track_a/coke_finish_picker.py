@@ -10,6 +10,7 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, Message
 from dishka.integrations.aiogram import FromDishka, inject
 
+from libs.config import Settings
 from libs.flows.date_picker import build_calendar
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.i18n import _lang_var
@@ -20,6 +21,9 @@ from libs.templates.flows import FlowPrompts
 from potential.features.potential_pipeline.callbacks import (
     PeriodSub,
     PeriodSubAction,
+)
+from potential.features.potential_pipeline.render.flow_screen import (
+    build_flow_screen_text,
 )
 from potential.features.potential_pipeline.render.main_card import (
     fire_and_forget_card_render,
@@ -71,7 +75,7 @@ def create_coke_finish_picker_router() -> Router:
         kb.inline_keyboard.append(
             [
                 styled_button(
-                    FlowPrompts.flow_cancel_label(),
+                    FlowPrompts.calendar_cancel_label(),
                     FlowStepCb(step=FlowStepAction.CANCEL).pack(),
                     style="primary",
                 ),
@@ -84,11 +88,12 @@ def create_coke_finish_picker_router() -> Router:
             coke_event_id=card.track_a.coke_event_id,
         )
         await state.set_state(CokeFinishSG.waiting_date)
+        header = build_flow_screen_text(card=card)
         await edit_message(
             bot,
             chat_id=telegram_id,
             message_id=cb.message.message_id,
-            text=FlowPrompts.date_picker(),
+            text=f"{header}\n\n{FlowPrompts.date_picker()}",
             reply_markup=kb,
         )
         logger.info(
@@ -146,6 +151,7 @@ def create_coke_finish_picker_router() -> Router:
         card_fetcher: FromDishka[CardFetcher],
         finisher: FromDishka[CokeFinisher],
         bot: FromDishka[Bot],
+        settings: FromDishka[Settings],
     ) -> None:
         assert cb.from_user is not None
         lang = _lang_var.get()
@@ -178,6 +184,7 @@ def create_coke_finish_picker_router() -> Router:
             telegram_id,
             card,
             msg_id=entry_msg_id,
+            webapp_url=settings.call.webapp_url,
         )
         logger.info(
             "coke_finished_via_picker",

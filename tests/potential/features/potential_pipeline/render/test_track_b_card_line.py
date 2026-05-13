@@ -2,8 +2,9 @@ from __future__ import annotations
 
 from datetime import date
 
-from libs.i18n import _lang_var
-from potential.features.potential_pipeline.render.track_b_line import build_track_b_lines
+from potential.features.potential_pipeline.render.track_b_line import (
+    build_track_b_lines,
+)
 from potential.models.enums import TrackStateKind
 from potential.models.track_state import AnalysisTrackState
 
@@ -34,7 +35,7 @@ class TestTrackBLines:
         )
         lines = build_track_b_lines(state, TODAY)
         assert len(lines) == 2
-        assert "✅ 🧪" in lines[0].text
+        assert "🟢 🧪" in lines[0].text
         assert "🥼" in lines[1].text
         assert "⚠️" not in lines[1].text
         assert "3 дн. назад" in lines[1].text
@@ -47,7 +48,7 @@ class TestTrackBLines:
         )
         lines = build_track_b_lines(state, TODAY)
         assert len(lines) == 2
-        assert "✅ 🧪" in lines[0].text
+        assert "🟢 🧪" in lines[0].text
         assert "🤒" in lines[1].text
         assert "через 5 дн." in lines[1].text
 
@@ -60,8 +61,8 @@ class TestTrackBLines:
         )
         lines = build_track_b_lines(state, TODAY)
         assert len(lines) == 2
-        assert "✅ 🧪" in lines[0].text
-        assert "✅ 🥼" in lines[1].text
+        assert "🟢 🧪" in lines[0].text
+        assert "🟢 🥼" in lines[1].text
 
     def test_closed_success_doctor_1st_with_treatment(self) -> None:
         state = AnalysisTrackState(
@@ -73,9 +74,9 @@ class TestTrackBLines:
         )
         lines = build_track_b_lines(state, TODAY)
         assert len(lines) == 3
-        assert "✅ 🧪" in lines[0].text
-        assert "✅ 🤒" in lines[1].text
-        assert "✅ 🥼" in lines[2].text
+        assert "🟢 🧪" in lines[0].text
+        assert "🟢 🤒" in lines[1].text
+        assert "🟢 🥼" in lines[2].text
 
     def test_closed_negative_doctor_rejected(self) -> None:
         state = AnalysisTrackState(
@@ -86,7 +87,7 @@ class TestTrackBLines:
         )
         lines = build_track_b_lines(state, TODAY)
         assert len(lines) == 2
-        assert "✅ 🧪" in lines[0].text
+        assert "🟢 🧪" in lines[0].text
         assert "🔴 🥼" in lines[1].text
 
     def test_donor_2nd_waiting_three_lines(self) -> None:
@@ -98,8 +99,8 @@ class TestTrackBLines:
         )
         lines = build_track_b_lines(state, TODAY)
         assert len(lines) == 3
-        assert "✅ 🧪" in lines[0].text
-        assert "✅ 🥼" in lines[1].text
+        assert "🟢 🧪" in lines[0].text
+        assert "🟢 🥼" in lines[1].text
         assert "🥼🥼" in lines[2].text
         assert "⚠️" not in lines[2].text
 
@@ -114,9 +115,9 @@ class TestTrackBLines:
         )
         lines = build_track_b_lines(state, TODAY)
         assert len(lines) == 3
-        assert "✅ 🧪" in lines[0].text
-        assert "✅ 🥼" in lines[1].text
-        assert "✅ 🥼🥼" in lines[2].text
+        assert "🟢 🧪" in lines[0].text
+        assert "🟢 🥼" in lines[1].text
+        assert "🟢 🥼🥼" in lines[2].text
 
     def test_closed_doctor_2nd_rejected(self) -> None:
         state = AnalysisTrackState(
@@ -152,7 +153,7 @@ class TestTrackBLines:
         )
         lines = build_track_b_lines(state, TODAY)
         assert len(lines) == 2
-        assert "✅ 🧪" in lines[0].text
+        assert "🟢 🧪" in lines[0].text
         assert "❌ 🤒" in lines[1].text
 
     def test_no_text_labels(self) -> None:

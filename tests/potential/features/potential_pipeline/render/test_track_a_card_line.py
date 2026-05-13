@@ -23,18 +23,19 @@ class TestTrackALines:
         state = PeriodTrackState(kind=TrackStateKind.WAITING_PERIOD, expected=expected)
         lines = build_track_a_lines(state, TODAY)
         assert len(lines) == 1
-        assert lines[0].text == "🌙 12 мая через 5 дн."
+        assert lines[0].text == "🟡 🌙 12 мая через 5 дн."
         assert lines[0].sort_date == date(2026, 5, 12)
 
     def test_waiting_period_today(self) -> None:
         state = PeriodTrackState(kind=TrackStateKind.WAITING_PERIOD, expected=TODAY)
         lines = build_track_a_lines(state, TODAY)
-        assert lines[0].text == "🌙 сегодня"
+        assert lines[0].text == "🟡 🌙 сегодня"
 
     def test_waiting_period_overdue(self) -> None:
         expected = date(2026, 5, 5)
         state = PeriodTrackState(kind=TrackStateKind.WAITING_PERIOD, expected=expected)
         lines = build_track_a_lines(state, TODAY)
+        assert lines[0].text.startswith("🟠")
         assert "⚠️" in lines[0].text
         assert "2 дн. назад" in lines[0].text
 
@@ -47,7 +48,7 @@ class TestTrackALines:
         )
         lines = build_track_a_lines(state, TODAY)
         assert len(lines) == 2
-        assert lines[0].text == "✅ 🌙 12 апр."
+        assert lines[0].text == "🟢 🌙 12 апр."
         assert "💊" in lines[1].text
         assert "5/21" in lines[1].text
 
@@ -62,7 +63,8 @@ class TestTrackALines:
         assert "21/21" in lines[1].text
         assert "⚠️" in lines[1].text
 
-    def test_closed_success_two_lines(self) -> None:
+    def test_closed_success_two_lines_actual_day_count(self) -> None:
+        """Bug 5: closed coke must show actual days, not hardcoded 21/21."""
         state = PeriodTrackState(
             kind=TrackStateKind.CLOSED_SUCCESS,
             period_date=date(2026, 4, 12),
@@ -72,9 +74,21 @@ class TestTrackALines:
         )
         lines = build_track_a_lines(state, TODAY)
         assert len(lines) == 2
-        assert lines[0].text == "✅ 🌙 12 апр."
-        assert "✅ 💊" in lines[1].text
-        assert "21/21" in lines[1].text
+        assert lines[0].text == "🟢 🌙 12 апр."
+        assert "🟢 💊" in lines[1].text
+        assert "21/21" in lines[1].text  # (May 3 - Apr 13).days + 1 = 21
+
+    def test_closed_success_actual_14_of_21(self) -> None:
+        """Bug 5: coke finished after 14 days must show 14/21."""
+        state = PeriodTrackState(
+            kind=TrackStateKind.CLOSED_SUCCESS,
+            period_date=date(2026, 4, 18),
+            coke_start=date(2026, 4, 20),
+            closed_at=date(2026, 5, 3),
+        )
+        lines = build_track_a_lines(state, TODAY)
+        coke_line = next(tl for tl in lines if "💊" in tl.text)
+        assert "14/21" in coke_line.text
 
     def test_closed_negative_coke_stopped_two_lines(self) -> None:
         state = PeriodTrackState(
@@ -85,7 +99,7 @@ class TestTrackALines:
         )
         lines = build_track_a_lines(state, TODAY)
         assert len(lines) == 2
-        assert lines[0].text == "✅ 🌙 12 апр."
+        assert lines[0].text == "🟢 🌙 12 апр."
         assert "❌ 💊" in lines[1].text
 
     def test_closed_negative_period_cancelled_one_line(self) -> None:
@@ -122,6 +136,7 @@ class TestTrackALines:
             state = PeriodTrackState(kind=TrackStateKind.WAITING_PERIOD, expected=TODAY)
             lines = build_track_a_lines(state, TODAY)
             assert "bugun" in lines[0].text
+            assert lines[0].text.startswith("🟡")
         finally:
             _lang_var.set("ru")
 
@@ -166,7 +181,18 @@ class TestTrackALines:
         )
         lines = build_track_a_lines(state, TODAY)
         assert len(lines) == 1
-        assert "✅ 💊" in lines[0].text
+        assert "🟢 💊" in lines[0].text
+
+    def test_closed_success_capped_at_21_when_actual_exceeds(self) -> None:
+        state = PeriodTrackState(
+            kind=TrackStateKind.CLOSED_SUCCESS,
+            period_date=date(2026, 4, 1),
+            coke_start=date(2026, 4, 2),
+            closed_at=date(2026, 4, 30),
+        )
+        lines = build_track_a_lines(state, TODAY)
+        coke_line = next(tl for tl in lines if "💊" in tl.text)
+        assert "21/21" in coke_line.text
 
 
 class TestCokeSortDate:

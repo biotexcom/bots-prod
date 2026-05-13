@@ -14,6 +14,7 @@ from aiogram.types import CallbackQuery, Message
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
+from libs.config import Settings
 from libs.flows.text_input_llm import (
     FlowStepAction,
     FlowStepCb,
@@ -57,10 +58,7 @@ def create_analyses_cancel_flow_router() -> Router:
         entry_filter=TrackBSub.filter(F.action == TrackBSubAction.WAITING_NO_SHOW),
         prompt_text=flow_prompt_text_input,
         btn_cancel_label=FlowPrompts.flow_cancel_label(),
-        screen_builder=make_flow_screen_builder(
-            context_ru="Не пришла",
-            context_uz="Kelmadi",
-        ),
+        screen_builder=make_flow_screen_builder(),
     )
     parent = Router(name="analyses_cancel_flow")
     parent.include_router(create_text_input_llm_router(config))
@@ -74,6 +72,7 @@ def create_analyses_cancel_flow_router() -> Router:
         canceller: FromDishka[AnalysesNoShowCanceller],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
+        settings: FromDishka[Settings],
     ) -> None:
         ctx = await normalize_text_input(msg, state, llm)
         card = await card_fetcher.fetch_card(
@@ -123,6 +122,7 @@ def create_analyses_cancel_flow_router() -> Router:
             ctx.telegram_id,
             card2,
             msg_id=ctx.entry_msg_id,
+            webapp_url=settings.call.webapp_url,
         )
 
     @parent.callback_query(

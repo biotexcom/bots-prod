@@ -16,6 +16,7 @@ from dishka.integrations.aiogram import FromDishka, inject
 
 from call_bot.errors import ContactNotFoundError
 from call_bot.repositories.redis_session import RedisTraineeSession
+from libs.config import Settings
 from potential.features.potential_pipeline.callbacks import (
     PotListOpen,
     PotListPage,
@@ -183,6 +184,7 @@ async def handle_pot_list_open(
     session: RedisPotentialSession,
     trainee_session: RedisTraineeSession,
     card_fetcher: CardFetcher,
+    settings: FromDishka[Settings],
 ) -> None:
     assert callback.from_user is not None
     assert callback.bot is not None
@@ -227,6 +229,7 @@ async def handle_pot_list_open(
         telegram_id,
         card,
         msg_id=msg_id,
+        webapp_url=settings.call.webapp_url,
     )
     logger.info(
         "pot_card_opened",
@@ -289,6 +292,7 @@ def create_list_router() -> Router:
         session: FromDishka[RedisPotentialSession],
         trainee_session: FromDishka[RedisTraineeSession],
         card_fetcher: FromDishka[CardFetcher],
+        settings: FromDishka[Settings],
     ) -> None:
         await handle_pot_list_open(
             callback,
@@ -298,6 +302,7 @@ def create_list_router() -> Router:
             session=session,
             trainee_session=trainee_session,
             card_fetcher=card_fetcher,
+            settings=settings,
         )
 
     return router

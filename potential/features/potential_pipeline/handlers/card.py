@@ -9,6 +9,7 @@ from aiogram.types import CallbackQuery
 from aiogram.utils.callback_answer import CallbackAnswer
 from dishka.integrations.aiogram import FromDishka, inject
 
+from libs.config import Settings
 from potential.features.potential_pipeline.callbacks import (
     CardAction,
     PotCard,
@@ -92,6 +93,7 @@ async def handle_pot_card_action(
     list_fetcher: ListPageFetcher,
     card_fetcher: CardFetcher,
     program_type_setter: ProgramTypeSetter,
+    settings: Settings,
 ) -> None:
     assert callback.from_user is not None
     assert callback.bot is not None
@@ -202,6 +204,7 @@ async def handle_pot_card_action(
                     state,
                     contact_id,
                     card_fetcher=card_fetcher,
+                    from_main=True,
                 )
                 logger.info(
                     "dif_dispatch_picker",
@@ -245,6 +248,7 @@ async def handle_pot_card_action(
                     state,
                     contact_id,
                     card_fetcher=card_fetcher,
+                    from_main=True,
                 )
                 logger.info(
                     "flight_dispatch_picker",
@@ -308,6 +312,7 @@ async def handle_pot_card_action(
             enter_analyses_picker=enter_analyses_picker,
             enter_program_choice=enter_program_choice,
             program_type_setter=program_type_setter,
+            settings=settings,
         )
         return
 
@@ -384,6 +389,7 @@ def create_card_router() -> Router:
         list_fetcher: FromDishka[ListPageFetcher],
         card_fetcher: FromDishka[CardFetcher],
         program_type_setter: FromDishka[ProgramTypeSetter],
+        settings: FromDishka[Settings],
     ) -> None:
         await handle_pot_card_action(
             callback,
@@ -394,6 +400,7 @@ def create_card_router() -> Router:
             list_fetcher=list_fetcher,
             card_fetcher=card_fetcher,
             program_type_setter=program_type_setter,
+            settings=settings,
         )
 
     return router

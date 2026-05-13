@@ -15,7 +15,7 @@ class SubDifTemplates:
 
     @staticmethod
     def btn_injected() -> str:
-        return _t(ru="✅ Уколола", uz="✅ Yuborildi")
+        return _t(ru="🟢 Уколола", uz="🟢 Yuborildi")
 
     @staticmethod
     def btn_skipped() -> str:
@@ -38,7 +38,7 @@ class SubFinalNewTemplates:
 
     @staticmethod
     def btn_flown() -> str:
-        return _t(ru="✅ Улетела", uz="✅ Uchib ketdi")
+        return _t(ru="🟢 Улетела", uz="🟢 Uchib ketdi")
 
     @staticmethod
     def btn_not_flown() -> str:

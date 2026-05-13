@@ -7,6 +7,7 @@ import pytest
 
 from call_bot.models.contact import Contact
 from libs.i18n import _lang_var
+from libs.templates.flows import FlowPrompts
 from potential.features.potential_pipeline.callbacks import CardAction, PotCard
 from potential.features.potential_pipeline.render.main_card import (
     build_main_card_keyboard,
@@ -392,7 +393,7 @@ def test_main_card_body_includes_track_d_line() -> None:
         mode=CardMode.NORMAL,
     )
     text = build_main_card_text(card)
-    assert "✅ 💉" in text
+    assert "🟢 💉" in text
 
 
 def test_keyboard_toggle_dif_for_surrogate_before_injection() -> None:
@@ -442,3 +443,47 @@ def test_keyboard_always_has_both_dif_and_flight_s23a() -> None:
     flat_texts = [b.text for row in kb.inline_keyboard for b in row]
     assert any("Вылет" in t for t in flat_texts)
     assert any("ДИФ" in t for t in flat_texts)
+
+
+class TestFlowPromptsS25:
+    def test_calendar_cancel_label_ru(self) -> None:
+        token = _lang_var.set("ru")
+        text = FlowPrompts.calendar_cancel_label()
+        _lang_var.reset(token)
+        assert "◀" in text
+        assert "Отмена" in text
+
+    def test_calendar_cancel_label_uz(self) -> None:
+        token = _lang_var.set("uz")
+        text = FlowPrompts.calendar_cancel_label()
+        _lang_var.reset(token)
+        assert "◀" in text
+        assert "Bekor" in text
+
+    def test_llm_processing_toast_ru(self) -> None:
+        token = _lang_var.set("ru")
+        text = FlowPrompts.llm_processing_toast()
+        _lang_var.reset(token)
+        assert "⏳" in text
+
+    def test_llm_processing_toast_uz(self) -> None:
+        token = _lang_var.set("uz")
+        text = FlowPrompts.llm_processing_toast()
+        _lang_var.reset(token)
+        assert "⏳" in text
+
+
+class TestButtonStylesS25:
+    def test_primary_buttons_have_style(self) -> None:
+        """Bug 2: _styled_track_btn and _btn must set style='primary'."""
+        kb = build_main_card_keyboard(
+            _mk_card(CardMode.NORMAL),
+            webapp_url="https://example.test",
+        )
+        for row in kb.inline_keyboard:
+            for btn in row:
+                if btn.callback_data and not btn.web_app:
+                    assert btn.style == "primary" or btn.style in (
+                        "success",
+                        "danger",
+                    ), f"Button {btn.text!r} has style={btn.style!r}"

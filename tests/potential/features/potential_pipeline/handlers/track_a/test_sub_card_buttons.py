@@ -33,10 +33,13 @@ async def test_back_fetches_and_renders_card() -> None:
     card_fetcher.fetch_card = AsyncMock(return_value=card)
     callback_data = PeriodSub(action=PeriodSubAction.WAITING_BACK, contact_id=42)
 
+    settings = MagicMock()
+    settings.call.webapp_url = "https://example.test"
     await handle_back_to_main(
         cb,
         callback_data,
         card_fetcher=card_fetcher,
+        settings=settings,
         log_event="x",
     )
     card_fetcher.fetch_card.assert_awaited_once_with(
@@ -53,14 +56,15 @@ async def test_back_uses_callback_data_contact_id_not_fsm() -> None:
     card.track_a = PeriodTrackState(kind=TrackStateKind.EMPTY)
     card_fetcher = AsyncMock()
     card_fetcher.fetch_card = AsyncMock(return_value=card)
-    # callback_data contact_id is the source of truth (FSM is irrelevant
-    # to this handler now -- a previous SAVE may have called state.clear()).
     callback_data = PeriodSub(action=PeriodSubAction.COKE_BACK, contact_id=777)
+    settings = MagicMock()
+    settings.call.webapp_url = "https://example.test"
 
     await handle_back_to_main(
         cb,
         callback_data,
         card_fetcher=card_fetcher,
+        settings=settings,
         log_event="x",
     )
     card_fetcher.fetch_card.assert_awaited_once_with(

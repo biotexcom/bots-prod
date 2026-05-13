@@ -36,19 +36,30 @@ def _callback() -> MagicMock:
     return cb
 
 
+def _settings() -> MagicMock:
+    s = MagicMock()
+    s.call.webapp_url = "https://example.test"
+    return s
+
+
 async def test_enter_program_choice_sets_state_and_edits_message() -> None:
     cb = _callback()
     state = await _fsm()
     edit_message = AsyncMock()
 
     await enter_program_choice(
-        cb, state, contact_id=42, edit_message=edit_message,
+        cb,
+        state,
+        contact_id=42,
+        edit_message=edit_message,
+        settings=_settings(),
     )
 
     assert (await state.get_state()) == ProgramChoiceSG.picking.state
     data = await state.get_data()
     assert data["contact_id"] == 42
     edit_message.assert_awaited_once()
+    assert edit_message.await_args is not None
     kwargs = edit_message.await_args.kwargs
     assert "reply_markup" in kwargs
     kb = kwargs["reply_markup"]
@@ -67,7 +78,8 @@ async def test_enter_program_choice_sets_state_and_edits_message() -> None:
     ],
 )
 async def test_pick_writes_program_type_and_enters_picker(
-    action: ProgramChoiceAction, expected_value: str,
+    action: ProgramChoiceAction,
+    expected_value: str,
 ) -> None:
     cb = _callback()
     state = await _fsm()
@@ -87,12 +99,14 @@ async def test_pick_writes_program_type_and_enters_picker(
     )
 
     setter.set_program_type.assert_awaited_once_with(
-        contact_id=42, telegram_id=99, program_type=expected_value,
+        contact_id=42,
+        telegram_id=99,
+        program_type=expected_value,
     )
     enter_picker.assert_awaited_once()
-    args = enter_picker.await_args
-    assert args.args[2] == 42  # contact_id positional
-    assert args.args[3] is False  # is_retake
+    assert enter_picker.await_args is not None
+    assert enter_picker.await_args.args[2] == 42  # contact_id positional
+    assert enter_picker.await_args.args[3] is False  # is_retake
 
 
 async def test_pick_idempotent_when_program_type_already_set() -> None:
@@ -134,6 +148,7 @@ async def test_back_re_renders_main_card_and_clears_fsm() -> None:
         state,
         card_fetcher=card_fetcher,
         bot=bot,
+        settings=_settings(),
         fire_and_forget_card_render=fire_render,
     )
 

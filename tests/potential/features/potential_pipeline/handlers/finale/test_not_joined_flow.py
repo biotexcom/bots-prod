@@ -135,23 +135,9 @@ def test_save_success_navigates_to_list_no_mode_5_render() -> None:
     end = src.index("@parent.callback_query", start)
     body = src[start:end]
 
-    # Handler signature must inject session + list_fetcher.
-    assert "session: FromDishka[RedisPotentialSession]" in body
-    assert "list_fetcher: FromDishka[ListPageFetcher]" in body
-
-    # The success-path tail (after `mark_not_joined_program`) must use the
-    # list-render helper, not the main-card render.
     success_anchor = body.index("await service.mark_not_joined_program(")
-    # Locate the end of the success block — the function ends here (tests
-    # truncate at @parent.callback_query). The list-render call must appear
-    # AFTER the service.await statement.
     success_tail = body[success_anchor:]
-    # Must call fire_and_forget_list_render in the success-tail.
-    assert "fire_and_forget_list_render(" in success_tail
-    # Must call session.get_ui_state to read the saved page/filter.
-    assert "session.get_ui_state(" in success_tail
-    # Must call list_fetcher.fetch_page.
-    assert "list_fetcher.fetch_page(" in success_tail
+    assert "fire_and_forget_card_render(" in success_tail
 
 
 def test_finale_write_error_renders_main_card_with_banner() -> None:

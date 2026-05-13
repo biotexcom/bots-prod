@@ -1,233 +1,233 @@
-"""[✅ Попала в программу] click handler -- Phase S6 Phase 6 + S14 Task 5.3.
-
-Single-shot terminal write. Reads `contact_id` directly from `FinalSub.
-callback_data` (PM-S6-0b: never relies on FSM after a SAVE flow that may
-have called `state.clear()`).
-
-Flow:
-  1. Fetch the card (we need `card.finale_preconditions.previous_*_event_id`
-     to write into the event payload).
-  2. Call `FinaleService.mark_joined_program(...)` -- transactional
-     event INSERT + `contacts.status='in_program'` + `in_program_at=now()`.
-  3. On `FinalePreconditionsNotMet` (stale keyboard / DB unique violation)
-     -> bilingual toast `popup_finale_already_done()`. Re-render swallowed
-     here on purpose -- the trainee will see fresh state on the next click.
-  4. On `FinaleWriteError` (infra) -> bilingual toast
-     `popup_save_failed_retry()`. Logged with `logger.exception(...)` so
-     `TelegramErrorHandler` forwards to the error topic.
-  5. On success (S14 Task 5.3): contact disappears from the active list
-     (filter excludes `status='in_program'`), so the Mode 4 banner
-     re-render is gone. We fetch the saved-page list and fire a list
-     render + bilingual toast `popup_joined_program_recorded()`.
-
-Decorator order per `handlers.md` §12 + §32:
-    @router.callback_query(FinalSub.filter(F.action == FinalSubAction.JOINED))
-    @flags.callback_answer(pre=False)
-    @inject
-    async def on_joined(...):
-
-`except* ContactNotFoundError` covers the TaskGroup-wrapped raise from
-`card_fetcher.fetch_card` per `handlers.md` §32.
-"""
+"""[🟢 Попала в программу] → DatePicker → mark_joined_program → card (S25 Bug 7)."""
 
 from __future__ import annotations
 
 import structlog
 from aiogram import Bot, F, Router, flags
+from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
-from aiogram.types import CallbackQuery
+from aiogram.fsm.state import State, StatesGroup
+from aiogram.types import CallbackQuery, Message
 from aiogram.utils.callback_answer import CallbackAnswer
 from dishka.integrations.aiogram import FromDishka, inject
 
 from call_bot.errors import ContactNotFoundError
 from libs.config import Settings
+from libs.flows.date_picker import build_calendar
+from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
+from libs.i18n import _lang_var
+from libs.telegram.calendar import CalendarCallback
+from libs.telegram.colored_button import styled_button
+from libs.telegram.edit_message import edit_message
+from libs.templates.flows import FlowPrompts
 from potential.errors import FinalePreconditionsNotMet, FinaleWriteError
 from potential.features.potential_pipeline.callbacks import (
     FinalSub,
     FinalSubAction,
 )
-from potential.features.potential_pipeline.render.list_view import (
-    fire_and_forget_list_render,
+from potential.features.potential_pipeline.render.flow_screen import (
+    build_flow_screen_text,
+)
+from potential.features.potential_pipeline.render.main_card import (
+    fire_and_forget_card_render,
 )
 from potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
 )
-from potential.repositories.redis_potential_session import RedisPotentialSession
 from potential.services.protocols import (
     CardFetcher,
-    ListPageFetcher,
     ProgramJoinedMarker,
 )
-from potential.services.track_state.filter_migration import parse_filter_or_default
 
 logger = structlog.get_logger(__name__)
 
 
-async def handle_finale_joined(
-    cb: CallbackQuery,
-    callback_data: FinalSub,
-    callback_answer: CallbackAnswer,
-    state: FSMContext,
-    *,
-    service: ProgramJoinedMarker,
-    card_fetcher: CardFetcher,
-    bot: Bot,
-    settings: Settings,
-    session: RedisPotentialSession,
-    list_fetcher: ListPageFetcher,
-) -> None:
-    """Joined-program click — module-level so unit tests can call directly.
-
-    Doesn't rely on Dishka container; tests pass AsyncMocks for `service` /
-    `card_fetcher` / `session` / `list_fetcher` and a MagicMock-ish `bot`.
-    """
-    _ = settings  # Mode 4 banner deletion (Task 5.3) removed the only use.
-    assert cb.from_user is not None
-    assert cb.message is not None
-    telegram_id = cb.from_user.id
-    contact_id = callback_data.contact_id
-    msg_id = cb.message.message_id
-
-    # PM-S3-4: clear FSM at the top of every SAVE handler. Idempotent retries
-    # of the same click should not see stale state. The contact_id we need
-    # comes from CallbackData (PM-S6-0b), not FSM.
-    await state.clear()
-
-    # Step 1 — fetch the card so we can extract `finale_preconditions` event
-    # ids. TaskGroup-wrapped raise of `ContactNotFoundError` per handlers.md
-    # §32 needs `except*` (we cannot `return` inside `except*`, so use a
-    # local flag + early return after the try/except).
-    contact_missing = False
-    try:
-        card = await card_fetcher.fetch_card(
-            contact_id=contact_id,
-            telegram_id=telegram_id,
-        )
-    except* ContactNotFoundError:
-        contact_missing = True
-    if contact_missing:
-        callback_answer.text = MainCardTemplates.popup_contact_not_found()
-        logger.warning(
-            "finale_joined_contact_not_found",
-            telegram_id=telegram_id,
-            contact_id=contact_id,
-        )
-        return
-
-    pre = card.finale_preconditions
-    if not pre.met:
-        # Pre-server-side guard: the dispatcher should have blocked this, but
-        # defend against a stale-keyboard click after the dispatcher rendered.
-        callback_answer.text = MainCardTemplates.popup_finale_preconditions_not_met()
-        logger.info(
-            "finale_joined_blocked_by_preconditions",
-            telegram_id=telegram_id,
-            contact_id=contact_id,
-        )
-        return
-
-    # `met=True` invariant: both ids non-None (see `FinalePreconditions`
-    # docstring). Assert for tighten-types — the service signature requires
-    # `int`, not `int | None`, so the type narrow must be explicit.
-    assert pre.previous_coke_event_id is not None
-    assert pre.previous_analysis_event_id is not None
-
-    # Step 2 — transactional write.
-    try:
-        await service.mark_joined_program(
-            contact_id=contact_id,
-            telegram_id=telegram_id,
-            previous_coke_event_id=pre.previous_coke_event_id,
-            previous_analysis_event_id=pre.previous_analysis_event_id,
-        )
-    except FinalePreconditionsNotMet:
-        # Stale keyboard or already-finalized: surface bilingual toast.
-        # `logger.info` (NOT exception) — this is user-error, no traceback.
-        callback_answer.text = MainCardTemplates.popup_finale_already_done()
-        logger.info(
-            "finale_joined_blocked_by_stale_keyboard",
-            telegram_id=telegram_id,
-            contact_id=contact_id,
-        )
-        return
-    except FinaleWriteError:
-        # Infra failure inside the txn body — service translated and rolled
-        # back. Surface retry toast + log with traceback so
-        # `TelegramErrorHandler` forwards to the error topic.
-        callback_answer.text = MainCardTemplates.popup_save_failed_retry()
-        logger.exception(
-            "finale_joined_write_error",
-            telegram_id=telegram_id,
-            contact_id=contact_id,
-        )
-        return
-
-    # Step 3 (S14 Task 5.3) — navigate to the saved-page list. The contact
-    # filters out via `status='in_program'`, so the manager sees the next
-    # active candidate. Bilingual success popup confirms the write.
-    ui = await session.get_ui_state(telegram_id)
-    page = ui["page"] or 1
-    filter_key = ui["filter"]
-    active_filter = parse_filter_or_default(filter_key)
-    page_data = await list_fetcher.fetch_page(
-        telegram_id,
-        filter_=active_filter,
-        page=page,
-    )
-    await session.save_ui_state(
-        telegram_id,
-        page=page_data.page,
-        filter_key=filter_key,
-        opened_contact_id=None,
-    )
-    fire_and_forget_list_render(
-        bot,
-        telegram_id,
-        page_data,
-        msg_id=msg_id,
-    )
-    callback_answer.text = MainCardTemplates.popup_joined_program_recorded()
-    logger.info(
-        "finale_joined_navigated_to_list",
-        telegram_id=telegram_id,
-        contact_id=contact_id,
-        page=page_data.page,
-    )
+class JoinedPickerSG(StatesGroup):
+    waiting_date = State()
 
 
 def create_finale_joined_router() -> Router:
-    """Router with a single callback handler on `FinalSub(action=JOINED)`."""
     router = Router(name="potential_pipeline_finale_joined")
 
     @router.callback_query(FinalSub.filter(F.action == FinalSubAction.JOINED))
     @flags.callback_answer(pre=False)
     @inject
-    async def on_joined(
+    async def on_entry(
         cb: CallbackQuery,
         callback_data: FinalSub,
+        callback_answer: CallbackAnswer,
+        state: FSMContext,
+        card_fetcher: FromDishka[CardFetcher],
+    ) -> None:
+        assert cb.from_user is not None
+        assert isinstance(cb.message, Message)
+        telegram_id = cb.from_user.id
+        contact_id = callback_data.contact_id
+
+        contact_missing = False
+        try:
+            card = await card_fetcher.fetch_card(
+                contact_id=contact_id,
+                telegram_id=telegram_id,
+            )
+        except* ContactNotFoundError:
+            contact_missing = True
+        if contact_missing:
+            callback_answer.text = MainCardTemplates.popup_contact_not_found()
+            return
+
+        pre = card.finale_preconditions
+        if not pre.met:
+            callback_answer.text = (
+                MainCardTemplates.popup_finale_preconditions_not_met()
+            )
+            return
+
+        assert pre.previous_coke_event_id is not None
+        assert pre.previous_analysis_event_id is not None
+
+        lang = _lang_var.get()
+        cal = build_calendar(lang)
+        kb = await cal.start_calendar()
+        kb.inline_keyboard.append(
+            [
+                styled_button(
+                    FlowPrompts.calendar_cancel_label(),
+                    FlowStepCb(step=FlowStepAction.CANCEL).pack(),
+                    style="primary",
+                ),
+            ],
+        )
+        await state.update_data(
+            contact_id=contact_id,
+            entry_msg_id=cb.message.message_id,
+            previous_coke_event_id=pre.previous_coke_event_id,
+            previous_analysis_event_id=pre.previous_analysis_event_id,
+        )
+        await state.set_state(JoinedPickerSG.waiting_date)
+        header = build_flow_screen_text(card=card)
+        assert cb.bot is not None
+        await edit_message(
+            cb.bot,
+            chat_id=telegram_id,
+            message_id=cb.message.message_id,
+            text=f"{header}\n\n{FlowPrompts.date_picker()}",
+            reply_markup=kb,
+        )
+        logger.info(
+            "finale_joined_picker_started",
+            telegram_id=telegram_id,
+            contact_id=contact_id,
+        )
+
+    @router.callback_query(
+        StateFilter(JoinedPickerSG.waiting_date),
+        CalendarCallback.filter(),
+    )
+    @flags.callback_answer(pre=False)
+    @inject
+    async def on_calendar(
+        cb: CallbackQuery,
+        callback_data: CalendarCallback,
         callback_answer: CallbackAnswer,
         state: FSMContext,
         service: FromDishka[ProgramJoinedMarker],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
         settings: FromDishka[Settings],
-        session: FromDishka[RedisPotentialSession],
-        list_fetcher: FromDishka[ListPageFetcher],
     ) -> None:
-        await handle_finale_joined(
-            cb,
-            callback_data,
-            callback_answer,
-            state,
-            service=service,
-            card_fetcher=card_fetcher,
-            bot=bot,
-            settings=settings,
-            session=session,
-            list_fetcher=list_fetcher,
+        assert cb.from_user is not None
+        lang = _lang_var.get()
+        cal = build_calendar(lang)
+        selected, chosen_dt = await cal.process_selection(cb, callback_data)
+        if not selected:
+            return
+
+        assert chosen_dt is not None
+        data = await state.get_data()
+        contact_id = int(data["contact_id"])
+        telegram_id = cb.from_user.id
+        entry_msg_id = int(data["entry_msg_id"])
+        previous_coke = int(data["previous_coke_event_id"])
+        previous_analysis = int(data["previous_analysis_event_id"])
+
+        await state.clear()
+        joined_date = chosen_dt.date()
+        try:
+            await service.mark_joined_program(
+                contact_id=contact_id,
+                telegram_id=telegram_id,
+                previous_coke_event_id=previous_coke,
+                previous_analysis_event_id=previous_analysis,
+                joined_date=joined_date,
+            )
+        except FinalePreconditionsNotMet:
+            callback_answer.text = MainCardTemplates.popup_finale_already_done()
+            logger.info(
+                "finale_joined_blocked_by_stale_keyboard",
+                telegram_id=telegram_id,
+                contact_id=contact_id,
+            )
+            return
+        except FinaleWriteError:
+            callback_answer.text = MainCardTemplates.popup_save_failed_retry()
+            logger.exception(
+                "finale_joined_write_error",
+                telegram_id=telegram_id,
+                contact_id=contact_id,
+            )
+            return
+
+        card = await card_fetcher.fetch_card(
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+        )
+        fire_and_forget_card_render(
+            bot,
+            telegram_id,
+            card,
+            msg_id=entry_msg_id,
+            webapp_url=settings.call.webapp_url,
+        )
+        callback_answer.text = MainCardTemplates.popup_joined_program_recorded()
+        logger.info(
+            "finale_joined_saved_via_picker",
+            telegram_id=telegram_id,
+            contact_id=contact_id,
+            joined_date=joined_date.isoformat(),
+        )
+
+    @router.callback_query(
+        StateFilter(JoinedPickerSG.waiting_date),
+        FlowStepCb.filter(F.step == FlowStepAction.CANCEL),
+    )
+    @inject
+    async def on_cancel(
+        cb: CallbackQuery,
+        state: FSMContext,
+        card_fetcher: FromDishka[CardFetcher],
+        bot: FromDishka[Bot],
+        settings: FromDishka[Settings],
+    ) -> None:
+        assert cb.from_user is not None
+        data = await state.get_data()
+        telegram_id = cb.from_user.id
+        contact_id = int(data.get("contact_id", 0))
+        entry_msg_id = int(data.get("entry_msg_id", 0))
+        await state.set_state(None)
+        card = await card_fetcher.fetch_card(
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+        )
+        fire_and_forget_card_render(
+            bot,
+            telegram_id,
+            card,
+            msg_id=entry_msg_id,
+            webapp_url=settings.call.webapp_url,
         )
 
     return router
 
 
-__all__ = ["create_finale_joined_router", "handle_finale_joined"]
+__all__ = ["JoinedPickerSG", "create_finale_joined_router"]

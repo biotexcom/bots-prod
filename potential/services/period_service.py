@@ -61,6 +61,33 @@ class PeriodService:
         )
         return eid
 
+    async def complete_period_waiting(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        previous_waiting_event_id: int,
+        period_date: date,
+    ) -> int:
+        eid = await self._writer.append(
+            contact_id=contact_id,
+            event_type=EventType.ACTION_COMPLETED,
+            payload={
+                "previous_event_id": previous_waiting_event_id,
+                "reason_code": ReasonCode.PERIOD_STARTED.value,
+                "period_date": period_date.isoformat(),
+            },
+            created_by=telegram_id,
+        )
+        logger.info(
+            "period_waiting_completed",
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+            event_id=eid,
+            period_date=period_date.isoformat(),
+        )
+        return eid
+
     async def start_coke_from_waiting(
         self,
         *,

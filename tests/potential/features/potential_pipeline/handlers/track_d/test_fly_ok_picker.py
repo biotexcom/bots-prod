@@ -32,6 +32,8 @@ async def test_fly_ok_save_calls_mark_flown() -> None:
             ".fly_ok_picker.fire_and_forget_list_render",
             mock_render,
         )
+        settings = MagicMock()
+        settings.call.webapp_url = "https://example.test"
         await handle_fly_ok_save(
             contact_id=42,
             telegram_id=999,
@@ -42,6 +44,7 @@ async def test_fly_ok_save_calls_mark_flown() -> None:
             bot=MagicMock(),
             session=session,
             list_fetcher=list_fetcher,
+            settings=settings,
             callback_answer=callback_answer,
         )
     marker.mark_flown.assert_called_once_with(
@@ -64,6 +67,8 @@ async def test_fly_ok_save_already_exists() -> None:
     card.track_a.coke_event_id = None
     card_fetcher.fetch_card.return_value = card
     callback_answer = MagicMock()
+    settings = MagicMock()
+    settings.call.webapp_url = "https://example.test"
 
     await handle_fly_ok_save(
         contact_id=42,
@@ -75,6 +80,7 @@ async def test_fly_ok_save_already_exists() -> None:
         bot=MagicMock(),
         session=AsyncMock(),
         list_fetcher=AsyncMock(),
+        settings=settings,
         callback_answer=callback_answer,
     )
     assert callback_answer.text is not None

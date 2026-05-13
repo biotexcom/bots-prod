@@ -40,8 +40,19 @@ class FlowPrompts:
     @staticmethod
     def flow_cancel_label() -> str:
         return _t(
-            ru="❌ Отмена",
-            uz="❌ Bekor qilish",
+            ru="◀ Отмена",
+            uz="◀ Bekor qilish",
+        )
+
+    @staticmethod
+    def calendar_cancel_label() -> str:
+        return FlowPrompts.flow_cancel_label()
+
+    @staticmethod
+    def llm_processing_toast() -> str:
+        return _t(
+            ru="⏳ Подождите, обрабатываю...",
+            uz="⏳ Kuting, qayta ishlanmoqda...",
         )
 
 

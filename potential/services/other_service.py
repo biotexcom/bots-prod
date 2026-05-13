@@ -75,14 +75,18 @@ class OtherService:
         contact_id: int,
         telegram_id: int,
         previous_event_id: int,
+        completion_date: date | None = None,
     ) -> int:
+        payload: dict[str, object] = {
+            "previous_event_id": previous_event_id,
+            "reason_code": ReasonCode.DONE.value,
+        }
+        if completion_date is not None:
+            payload["completion_date"] = completion_date.isoformat()
         eid = await self._writer.append(
             contact_id=contact_id,
             event_type=EventType.ACTION_COMPLETED,
-            payload={
-                "previous_event_id": previous_event_id,
-                "reason_code": ReasonCode.DONE.value,
-            },
+            payload=payload,
             created_by=telegram_id,
         )
         logger.info(

@@ -36,6 +36,22 @@ _CID = 42
 _MSG_ID = 100
 
 
+def _mock_list_fetcher() -> AsyncMock:
+    f = AsyncMock()
+    page = MagicMock()
+    page.page = 1
+    page.total_pages = 1
+    f.fetch_page = AsyncMock(return_value=page)
+    return f
+
+
+def _mock_session() -> AsyncMock:
+    s = AsyncMock()
+    s.get_ui_state = AsyncMock(return_value={"page": 1, "filter": None})
+    s.save_ui_state = AsyncMock()
+    return s
+
+
 def _neg_event(
     *,
     eid: int = 1,
@@ -207,7 +223,7 @@ class TestRouterShape:
 
 
 class TestReturnAndRender:
-    async def test_success_writes_then_renders_confirm(self) -> None:
+    async def test_success_writes_then_renders_list(self) -> None:
         bot = MagicMock()
         bot.edit_message_text = AsyncMock()
         redis = MagicMock()
@@ -224,7 +240,7 @@ class TestReturnAndRender:
             ) as cleanup,
             patch(
                 "potential.features.potential_pipeline.handlers.callback."
-                "return_flow.fire_and_forget_callback_confirm_render",
+                "return_flow.fire_and_forget_list_render",
             ) as fnf,
         ):
             await _return_and_render(
@@ -232,7 +248,8 @@ class TestReturnAndRender:
                 bot=bot,
                 redis=redis,
                 queue_returner=queue_returner,
-                card_fetcher=card_fetcher,
+                session=_mock_session(),
+                list_fetcher=_mock_list_fetcher(),
                 telegram_id=_TG_ID,
                 contact_id=_CID,
                 entry_msg_id=_MSG_ID,
@@ -255,8 +272,6 @@ class TestReturnAndRender:
         queue_returner.return_to_queue = AsyncMock(
             side_effect=CallbackQueueWriteError("txn failed"),
         )
-        card_fetcher = AsyncMock()
-
         with (
             patch(
                 "potential.features.potential_pipeline.handlers.callback."
@@ -265,7 +280,7 @@ class TestReturnAndRender:
             ) as cleanup,
             patch(
                 "potential.features.potential_pipeline.handlers.callback."
-                "return_flow.fire_and_forget_callback_confirm_render",
+                "return_flow.fire_and_forget_list_render",
             ) as fnf,
         ):
             await _return_and_render(
@@ -273,7 +288,8 @@ class TestReturnAndRender:
                 bot=bot,
                 redis=redis,
                 queue_returner=queue_returner,
-                card_fetcher=card_fetcher,
+                session=_mock_session(),
+                list_fetcher=_mock_list_fetcher(),
                 telegram_id=_TG_ID,
                 contact_id=_CID,
                 entry_msg_id=_MSG_ID,
@@ -314,7 +330,7 @@ class TestReturnAndRender:
             ),
             patch(
                 "potential.features.potential_pipeline.handlers.callback."
-                "return_flow.fire_and_forget_callback_confirm_render",
+                "return_flow.fire_and_forget_list_render",
             ),
         ):
             await _return_and_render(
@@ -322,7 +338,8 @@ class TestReturnAndRender:
                 bot=bot,
                 redis=redis,
                 queue_returner=queue_returner,
-                card_fetcher=card_fetcher,
+                session=_mock_session(),
+                list_fetcher=_mock_list_fetcher(),
                 telegram_id=_TG_ID,
                 contact_id=_CID,
                 entry_msg_id=_MSG_ID,

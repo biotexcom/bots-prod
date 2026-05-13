@@ -15,6 +15,7 @@ from aiogram.types import CallbackQuery, Message
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
+from libs.config import Settings
 from libs.flows.text_input_llm import (
     FlowStepAction,
     FlowStepCb,
@@ -58,10 +59,7 @@ def create_period_cancel_router() -> Router:
         entry_filter=PeriodSub.filter(F.action == PeriodSubAction.WAITING_CANCEL),
         prompt_text=flow_prompt_text_input,
         btn_cancel_label=FlowPrompts.flow_cancel_label(),
-        screen_builder=make_flow_screen_builder(
-            context_ru="Не начались",
-            context_uz="Boshlanmadi",
-        ),
+        screen_builder=make_flow_screen_builder(),
     )
     parent = Router(name="period_cancel_flow")
     parent.include_router(create_text_input_llm_router(config))
@@ -75,6 +73,7 @@ def create_period_cancel_router() -> Router:
         canceller: FromDishka[PeriodCanceller],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
+        settings: FromDishka[Settings],
     ) -> None:
         ctx = await normalize_text_input(msg, state, llm)
         card = await card_fetcher.fetch_card(
@@ -125,6 +124,7 @@ def create_period_cancel_router() -> Router:
             ctx.telegram_id,
             card2,
             msg_id=ctx.entry_msg_id,
+            webapp_url=settings.call.webapp_url,
         )
 
     @parent.callback_query(

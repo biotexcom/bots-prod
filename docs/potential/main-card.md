@@ -38,49 +38,49 @@ NN лет  📍 Город
 
 Empty fields are hidden — e.g. no age/city → no line 2. Blank lines only appear between sections when both sections are present.
 
-### 1.2 Тело — хронологический порядок
+### 1.2 Тело — фиксированный порядок (S25 Feature 10)
 
-Track lines sorted by date (oldest first). Each track substage renders as one line:
+Track lines in fixed pipeline order (A → B → C → D), not sorted by date. Each track substage renders as one line:
 
 ```
 {status?} {icon} {date} {suffix?}
 <blockquote expandable>{full_text}</blockquote>
 ```
 
-**Active tracks:** icon + date + relative days
+**Active tracks (S25 Feature 9):** circle prefix + icon + date + relative days. 🟡 = on time/future, 🟠 = overdue.
 | State | Format |
 |---|---|
-| Period future | `🌙 12 мая через 5 дн.` |
-| Period today | `🌙 сегодня` |
-| Period overdue | `🌙 5 мая ⚠️ 2 дн. назад` |
-| Coke active | `💊 3 мая 5/21` (sorted by end_day = start + 20, not start) |
-| Coke overdue | `💊 3 мая 21/21 ⚠️ 4 дн. назад` |
-| Analyses future | `🧪 20 мая через 13 дн.` |
-| Doctor waiting | `🥼 15 мая 3 дн. назад` (no ⚠️) |
-| Doctor 2 waiting | `🥼🥼 15 мая 3 дн. назад` (no ⚠️) |
-| Treatment future | `🤒 12 мая через 5 дн.` |
-| Other future | `🔖 30 мая через 23 дн.` |
-| DIF future | `💉 14 мая через 7 дн.` |
-| Flight future | `✈️ 25 мая через 18 дн.` |
+| Period future | `🟡 🌙 12 мая через 5 дн.` |
+| Period today | `🟡 🌙 сегодня` |
+| Period overdue | `🟠 🌙 5 мая ⚠️ 2 дн. назад` |
+| Coke active | `🟡 💊 3 мая 5/21` |
+| Coke overdue | `🟠 💊 3 мая 21/21 ⚠️ 4 дн. назад` |
+| Analyses future | `🟡 🧪 20 мая через 13 дн.` |
+| Doctor waiting | `🟠 🥼 15 мая 3 дн. назад` (no ⚠️) |
+| Doctor 2 waiting | `🟠 🥼🥼 15 мая 3 дн. назад` (no ⚠️) |
+| Treatment future | `🟡 🤒 12 мая через 5 дн.` |
+| Other future | `🟡 🔖 30 мая через 23 дн.` |
+| DIF future | `🟡 💉 14 мая через 7 дн.` |
+| Flight future | `🟡 ✈️ 25 мая через 18 дн.` |
 
-**Closed tracks:** status icon + track icon + date only (no relative days)
+**Closed tracks (S25 Feature 9):** 🟢 replaces ✅, date only (no relative days)
 | State | Format |
 |---|---|
-| Period success | `✅ 🌙 12 апр.` |
+| Period success | `🟢 🌙 12 апр.` |
 | Period cancelled | `❌ 🌙 12 апр.` |
-| Coke success | `✅ 💊 15 апр. 21/21` |
+| Coke success | `🟢 💊 15 апр. 14/21` (actual days, not hardcoded 21) |
 | Coke stopped | `❌ 💊 15 апр.` |
-| Analyses done | `✅ 🧪 20 апр.` |
+| Analyses done | `🟢 🧪 20 апр.` |
 | Analyses no-show | `❌ 🧪 20 апр.` |
-| Treatment done | `✅ 🤒 10 мая` |
+| Treatment done | `🟢 🤒 10 мая` |
 | Treatment failed | `❌ 🤒 10 мая` |
-| Doctor ok | `✅ 🥼 25 апр.` |
+| Doctor ok | `🟢 🥼 25 апр.` |
 | Doctor rejected | `🔴 🥼 25 апр.` |
-| Doctor 2 ok | `✅ 🥼🥼 28 апр.` |
+| Doctor 2 ok | `🟢 🥼🥼 28 апр.` |
 | Doctor 2 rejected | `🔴 🥼🥼 28 апр.` |
-| Other done | `✅ 🔖 20 апр.` |
+| Other done | `🟢 🔖 20 апр.` |
 | Other cancelled | `❌ 🔖 20 апр.` |
-| DIF done | `✅ 💉 1 мая` |
+| DIF done | `🟢 💉 1 мая` |
 | DIF cancelled | `❌ 💉 1 мая` |
 | Flight cancelled | `❌ ✈️ 25 мая` |
 
@@ -88,15 +88,16 @@ Track lines sorted by date (oldest first). Each track substage renders as one li
 **No «short»** — only `<blockquote expandable>` for full text.
 **Multi-line tracks:** Track A shows ✅ 🌙 + 💊 when coke active. Track B shows ✅ 🧪 + 🤒/🥼 when multi-step.
 
-### 1.3 Icon system
+### 1.3 Icon system (S25 Feature 9)
 
 | Icon | Meaning |
 |---|---|
-| (no prefix) | Active / waiting |
-| `⚠️` | Overdue (active track, needs action) |
-| `✅` | Closed success |
+| `🟡` | Active / waiting, on time (expected ≥ today) |
+| `🟠` | Active / waiting, overdue (expected < today) |
+| `🟢` | Closed success |
 | `❌` | Closed negative (cancelled / failed) |
 | `🔴` | Doctor rejection ONLY |
+| `⚠️` | Overdue suffix (active track) |
 
 ### 1.4 Track B — Donor verdict (S15c1)
 
@@ -232,10 +233,12 @@ All `[📅 Перенести]` / `[📅 Продлить]` buttons use compound
 | 🔖 | Track C (Другое) |
 | 💉 | Track D (DIF injection) |
 | ✈️ | Track D (flight / final) |
-| ✅ | Closed positive (any track) |
+| 🟡 | Active, on time (main card only) |
+| 🟠 | Active, overdue (main card only) |
+| 🟢 | Closed positive (main card + sub-card buttons) |
 | ❌ | Closed negative (any track) |
 | 🔴 | Doctor rejection ONLY |
-| ⚠️ | Overdue (active track) |
+| ⚠️ | Overdue suffix (active track) |
 
 ---
 
@@ -256,9 +259,11 @@ All `[📅 Перенести]` / `[📅 Продлить]` buttons use compound
 
 ---
 
-## 9. Unified cancel label (S23b §12)
+## 9. Cancel labels (S25 Bug 3)
 
-All text-input and date-picker flows use `FlowPrompts.flow_cancel_label()` → `❌ Отмена` / `❌ Bekor qilish`. No per-template cancel labels.
+All flows use `◀ Отмена` / `◀ Bekor qilish`. Two methods for drift-lock separation:
+- **Text-input flows:** `FlowPrompts.flow_cancel_label()` → `◀ Отмена`.
+- **Calendar pickers:** `FlowPrompts.calendar_cancel_label()` → `◀ Отмена`.
 Drift-locked by `test_cancel_label_drift.py`: scans all handler files for `btn_cancel_label=` and `cancel_label=`.
 
 ---
@@ -315,3 +320,45 @@ Track A/B/C dispatchers use `fire_and_forget_sub_*_render()` instead of `await r
 ## 18. BACK_TO_LIST Redis pipeline (S23c §22)
 
 `BACK_TO_LIST` uses `session.get_handler_state(tid)` — a single Redis pipeline that reads `main_msg_id` and UI state in one round-trip. `trainee_session` dependency removed from `handle_pot_card_action`.
+
+---
+
+## 19. All buttons primary-styled (S25 Bug 2)
+
+Every clickable button uses `styled_button(..., style=...)`. No unstyled `InlineKeyboardButton` for action buttons — `_btn()` and `_styled_track_btn()` always pass `style="primary"` minimum.
+
+---
+
+## 20. WebApp button always visible (S25 Bug 1)
+
+`webapp_url=settings.call.webapp_url` passed to every `fire_and_forget_card_render` call. Drift-locked by `test_webapp_url_drift.py`.
+
+---
+
+## 21. Flow screen layout (S25 Bug 4)
+
+Flow screens (text input + calendar) show header + prompt only. No `<blockquote expandable>` context between header and prompt. `context_ru`/`context_uz` params removed from `build_flow_screen_text` and `make_flow_screen_builder`. Drift-locked by `test_no_context_drift.py`.
+
+---
+
+## 22. LLM processing toast (S25 Bug 11)
+
+When trainee sends text to an LLM flow, a toast message `⏳ Подождите, обрабатываю...` / `⏳ Kuting, qayta ishlanmoqda...` is sent and auto-deleted after LLM completes.
+
+---
+
+## 23. Sub-card completion buttons (S25 Feature 9)
+
+Completion action buttons use 🟢 instead of ✅: `🟢 Готово`, `🟢 Начались`, `🟢 Пришла`, `🟢 Уколола`, `🟢 Улетела`, `🟢 Подходит`, `🟢 Всё ок`, `🟢 Попала в программу`.
+
+---
+
+## 24. Date picker on positive actions (S25 Bug 7)
+
+`verdict_ok` and `other_complete` open a calendar picker instead of saving immediately. Trainee picks the date, then the event is saved with that date.
+
+---
+
+## 25. One-action-per-click (S25 Bug 12)
+
+`coke_start_picker` only completes period waiting (trainee starts coke separately). `analyses_submit` saves arrival directly without opening a result-date picker.

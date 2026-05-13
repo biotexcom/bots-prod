@@ -126,7 +126,7 @@ def test_keyboard_layout_2_plus_1_ru(ru_lang: None) -> None:
     assert len(kb.inline_keyboard[1]) == 1
     ok_btn, rej_btn = kb.inline_keyboard[0]
     (back_btn,) = kb.inline_keyboard[1]
-    assert "✅" in ok_btn.text
+    assert "🟢" in ok_btn.text
     assert "❌" in rej_btn.text
     assert "Назад" in back_btn.text
 

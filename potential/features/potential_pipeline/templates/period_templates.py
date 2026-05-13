@@ -56,7 +56,7 @@ class PeriodWaitingTemplates:
         # Phase S14 §7.7 Rule 6: relabeled `[💊 Пьёт коки]` → `[✅ Начались]`.
         # The underlying action (WAITING_START_COKE) still transitions to the
         # coke flow; Phase 9 may re-wire to log period-arrival date first.
-        return _t(ru="✅ Начались", uz="✅ Boshlandi")
+        return _t(ru="🟢 Начались", uz="🟢 Boshlandi")
 
     @staticmethod
     def btn_reschedule() -> str:
@@ -103,7 +103,7 @@ class CokeActiveTemplates:
 
     @staticmethod
     def btn_finish() -> str:
-        return _t(ru="✅ Готово", uz="✅ Tayyor")
+        return _t(ru="🟢 Готово", uz="🟢 Tayyor")
 
     @staticmethod
     def btn_stop() -> str:

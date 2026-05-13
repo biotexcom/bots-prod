@@ -35,6 +35,12 @@ def _mk_cq(bot: AsyncMock) -> CallbackQuery:
     return cq
 
 
+def _settings() -> MagicMock:
+    s = MagicMock()
+    s.call.webapp_url = "https://example.test"
+    return s
+
+
 async def test_back_to_list_uses_pipeline() -> None:
     redis = FakeRedis(decode_responses=True)
     session = RedisPotentialSession(redis)
@@ -55,7 +61,13 @@ async def test_back_to_list_uses_pipeline() -> None:
     mock_handler_state = AsyncMock(
         return_value=(
             555,
-            {"page": 1, "filter": None, "opened_contact_id": 42, "search_query": None, "sub_filter": None},
+            {
+                "page": 1,
+                "filter": None,
+                "opened_contact_id": 42,
+                "search_query": None,
+                "sub_filter": None,
+            },
         ),
     )
 
@@ -66,10 +78,10 @@ async def test_back_to_list_uses_pipeline() -> None:
             callback_answer,
             fsm,
             session=session,
-
             list_fetcher=list_fetcher,
             card_fetcher=AsyncMock(),
             program_type_setter=AsyncMock(),
+            settings=_settings(),
         )
 
     mock_handler_state.assert_awaited_once_with(99)

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from aiogram.fsm.context import FSMContext
@@ -91,8 +91,15 @@ async def _run(
         list_fetcher=AsyncMock(),
         card_fetcher=card_fetcher,
         program_type_setter=AsyncMock(),
+        settings=_settings(),
     )
     return ca
+
+
+def _settings() -> MagicMock:
+    s = MagicMock()
+    s.call.webapp_url = "https://example.test"
+    return s
 
 
 async def test_analyses_no_coke_gate_s23a(

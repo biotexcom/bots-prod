@@ -42,6 +42,7 @@ from dishka.integrations.aiogram import inject
 from redis.asyncio import Redis
 
 from call_bot.errors import ContactNotFoundError
+from libs.config import Settings
 from libs.flows.text_input_llm import (
     FlowStepAction,
     FlowStepCb,
@@ -54,11 +55,11 @@ from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message
 from libs.templates.flows import FlowPrompts, flow_prompt_text_input
 from potential.errors import CallbackAlreadyReturned, CallbackQueueWriteError
-from potential.features.potential_pipeline.render.callback_confirm import (
-    fire_and_forget_callback_confirm_render,
-)
 from potential.features.potential_pipeline.render.flow_screen import (
     build_flow_screen_text,
+)
+from potential.features.potential_pipeline.render.list_view import (
+    fire_and_forget_list_render,
 )
 from potential.features.potential_pipeline.render.llm_error_banner import (
     format_llm_error_banner,
@@ -73,13 +74,16 @@ from potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
 )
 from potential.models.card_data import PotentialCardData
+from potential.repositories.redis_potential_session import RedisPotentialSession
 from potential.services.batch_cleanup import remove_contact_from_all_batches
 from potential.services.history_suggestion import build_negative_event_suggestion
 from potential.services.protocols import (
     CardFetcher,
+    ListPageFetcher,
     LLMNormalizer,
     QueueReturner,
 )
+from potential.services.track_state.filter_migration import parse_filter_or_default
 
 logger = structlog.get_logger(__name__)
 
@@ -363,12 +367,13 @@ def create_callback_flow_router() -> Router:
         callback_answer: CallbackAnswer,
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
+        settings: FromDishka[Settings],
     ) -> None:
         assert cb.from_user is not None
         reason = callback_data.reason
 
         if reason == ReturnReason.BACK:
-            await _handle_back(cb, state, card_fetcher, bot)
+            await _handle_back(cb, state, card_fetcher, bot, settings=settings)
             return
 
         if reason == ReturnReason.CUSTOM:
@@ -410,6 +415,7 @@ def create_callback_flow_router() -> Router:
         llm: FromDishka[LLMNormalizer],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
+        settings: FromDishka[Settings],
     ) -> None:
         ctx = await normalize_text_input(msg, state, llm)
         if ctx.llm_failed:
@@ -425,6 +431,7 @@ def create_callback_flow_router() -> Router:
                 card_failed,
                 msg_id=ctx.entry_msg_id,
                 error_banner=banner,
+                webapp_url=settings.call.webapp_url,
             )
             return
         await _show_confirmation(
@@ -455,9 +462,10 @@ def create_callback_flow_router() -> Router:
         state: FSMContext,
         callback_answer: CallbackAnswer,
         queue_returner: FromDishka[QueueReturner],
-        card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
         redis: FromDishka[Redis],
+        session: FromDishka[RedisPotentialSession],
+        list_fetcher: FromDishka[ListPageFetcher],
     ) -> None:
         assert cb.from_user is not None
         data = await state.get_data()
@@ -466,7 +474,8 @@ def create_callback_flow_router() -> Router:
             bot=bot,
             redis=redis,
             queue_returner=queue_returner,
-            card_fetcher=card_fetcher,
+            session=session,
+            list_fetcher=list_fetcher,
             callback_answer=callback_answer,
             telegram_id=cb.from_user.id,
             contact_id=int(data["contact_id"]),
@@ -566,6 +575,7 @@ async def _handle_back(
     state: FSMContext,
     card_fetcher: CardFetcher,
     bot: Bot,
+    settings: FromDishka[Settings],
 ) -> None:
     assert cb.from_user is not None
     data = await state.get_data()
@@ -593,6 +603,7 @@ async def _handle_back(
         telegram_id,
         card,
         msg_id=entry_msg_id,
+        webapp_url=settings.call.webapp_url,
     )
 
 
@@ -615,8 +626,6 @@ async def _handle_custom(
     )
     header_block = build_flow_screen_text(
         card=card,
-        context_ru="В обзвон",
-        context_uz="Qo'ng'iroqqa",
     )
     prompt = FlowPrompts.text_input()
     text = f"{header_block}\n\n{prompt}"
@@ -649,7 +658,8 @@ async def _return_and_render(
     bot: Bot,
     redis: Redis,
     queue_returner: QueueReturner,
-    card_fetcher: CardFetcher,
+    session: RedisPotentialSession,
+    list_fetcher: ListPageFetcher,
     callback_answer: CallbackAnswer,
     telegram_id: int,
     contact_id: int,
@@ -663,9 +673,8 @@ async def _return_and_render(
     full_ru: str = "",
     full_uz: str = "",
 ) -> None:
-    eid: int | None = None
     try:
-        eid = await queue_returner.return_to_queue(
+        await queue_returner.return_to_queue(
             contact_id=contact_id,
             telegram_id=telegram_id,
             reason_code=reason_code,
@@ -695,27 +704,26 @@ async def _return_and_render(
 
     await remove_contact_from_all_batches(redis, contact_id)
 
-    contact_missing = False
-    try:
-        card_after = await card_fetcher.fetch_card(
-            contact_id=contact_id,
-            telegram_id=telegram_id,
-        )
-    except* ContactNotFoundError:
-        contact_missing = True
-    if contact_missing:
-        logger.error(
-            "callback_post_commit_contact_missing",
-            telegram_id=telegram_id,
-            contact_id=contact_id,
-            event_id=eid,
-        )
-        return
-    fire_and_forget_callback_confirm_render(
-        bot,
+    ui = await session.get_ui_state(telegram_id)
+    page = ui["page"] or 1
+    filter_key = ui["filter"]
+    active_filter = parse_filter_or_default(filter_key)
+    page_data = await list_fetcher.fetch_page(
         telegram_id,
-        card_after,
-        msg_id=entry_msg_id,
+        filter_=active_filter,
+        page=page,
+    )
+    await session.save_ui_state(
+        telegram_id,
+        page=page_data.page,
+        filter_key=filter_key,
+        opened_contact_id=None,
+    )
+    fire_and_forget_list_render(bot, telegram_id, page_data, msg_id=entry_msg_id)
+    logger.info(
+        "callback_return_navigated_to_list",
+        telegram_id=telegram_id,
+        contact_id=contact_id,
     )
 
 

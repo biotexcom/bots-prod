@@ -2,7 +2,9 @@ from __future__ import annotations
 
 from datetime import date
 
-from potential.features.potential_pipeline.render.track_c_line import build_track_c_lines
+from potential.features.potential_pipeline.render.track_c_line import (
+    build_track_c_lines,
+)
 from potential.models.enums import TrackStateKind
 from potential.models.track_state import OtherTrackState
 
@@ -14,16 +16,20 @@ class TestTrackCLines:
         assert build_track_c_lines(OtherTrackState(), TODAY) == []
 
     def test_active_future(self) -> None:
-        state = OtherTrackState(kind=TrackStateKind.OTHER_ACTIVE, end_date=date(2026, 5, 30))
+        state = OtherTrackState(
+            kind=TrackStateKind.OTHER_ACTIVE, end_date=date(2026, 5, 30)
+        )
         lines = build_track_c_lines(state, TODAY)
         assert len(lines) == 1
         assert "🔖" in lines[0].text
         assert "через 23 дн." in lines[0].text
 
     def test_closed_success(self) -> None:
-        state = OtherTrackState(kind=TrackStateKind.CLOSED_SUCCESS, closed_at=date(2026, 4, 20))
+        state = OtherTrackState(
+            kind=TrackStateKind.CLOSED_SUCCESS, closed_at=date(2026, 4, 20)
+        )
         lines = build_track_c_lines(state, TODAY)
-        assert lines[0].text == "✅ 🔖 20 апр."
+        assert lines[0].text == "🟢 🔖 20 апр."
 
     def test_closed_negative(self) -> None:
         state = OtherTrackState(
@@ -36,7 +42,9 @@ class TestTrackCLines:
         assert lines[0].full_ru == "Причина"
 
     def test_no_text_labels(self) -> None:
-        state = OtherTrackState(kind=TrackStateKind.OTHER_ACTIVE, end_date=date(2026, 5, 30))
+        state = OtherTrackState(
+            kind=TrackStateKind.OTHER_ACTIVE, end_date=date(2026, 5, 30)
+        )
         lines = build_track_c_lines(state, TODAY)
         assert "Другое" not in lines[0].text
         assert "<b>" not in lines[0].text

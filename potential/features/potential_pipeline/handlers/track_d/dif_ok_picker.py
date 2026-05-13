@@ -39,7 +39,6 @@ from potential.features.potential_pipeline.render.sub_dif import (
 from potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
 )
-from potential.features.potential_pipeline.templates.track_d import SubDifTemplates
 from potential.services.protocols import CardFetcher, DifInjector
 
 logger = structlog.get_logger(__name__)
@@ -77,6 +76,17 @@ async def handle_dif_ok_save(
         )
         if callback_answer is not None:
             callback_answer.text = MainCardTemplates.popup_finale_already_done()
+        card_err = await card_fetcher.fetch_card(
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+        )
+        fire_and_forget_card_render(
+            bot,
+            telegram_id,
+            card_err,
+            msg_id=entry_msg_id,
+            webapp_url=settings.call.webapp_url,
+        )
         return
     except DifWriteError:
         logger.exception(
@@ -86,6 +96,17 @@ async def handle_dif_ok_save(
         )
         if callback_answer is not None:
             callback_answer.text = MainCardTemplates.popup_save_failed_retry()
+        card_err = await card_fetcher.fetch_card(
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+        )
+        fire_and_forget_card_render(
+            bot,
+            telegram_id,
+            card_err,
+            msg_id=entry_msg_id,
+            webapp_url=settings.call.webapp_url,
+        )
         return
     card2 = await card_fetcher.fetch_card(
         contact_id=contact_id,
@@ -112,6 +133,7 @@ async def enter_dif_ok_picker(
     contact_id: int,
     *,
     card_fetcher: CardFetcher,
+    from_main: bool = False,
 ) -> None:
     assert cb.from_user is not None
     assert cb.bot is not None
@@ -121,6 +143,7 @@ async def enter_dif_ok_picker(
     await state.update_data(
         contact_id=contact_id,
         entry_msg_id=entry_msg_id,
+        from_main=from_main,
     )
     await state.set_state(DifOkSG.waiting_date)
     lang = _lang_var.get()
@@ -129,7 +152,7 @@ async def enter_dif_ok_picker(
     kb.inline_keyboard.append(
         [
             styled_button(
-                SubDifTemplates.btn_back(),
+                FlowPrompts.calendar_cancel_label(),
                 FlowStepCb(step=FlowStepAction.CANCEL).pack(),
                 style="primary",
             ),
@@ -141,8 +164,6 @@ async def enter_dif_ok_picker(
     )
     header_block = build_flow_screen_text(
         card=card,
-        context_ru="Дата ДИФ",
-        context_uz="DIF sanasi",
     )
     text = f"{header_block}\n\n{FlowPrompts.date_picker()}"
     await edit_message(
@@ -224,23 +245,34 @@ def create_dif_ok_router() -> Router:
         state: FSMContext,
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
+        settings: FromDishka[Settings],
     ) -> None:
         assert cb.from_user is not None
         data = await state.get_data()
         telegram_id = cb.from_user.id
         contact_id = int(data.get("contact_id", 0))
         entry_msg_id = int(data.get("entry_msg_id", 0))
+        from_main = bool(data.get("from_main", False))
         await state.set_state(None)
         card = await card_fetcher.fetch_card(
             contact_id=contact_id,
             telegram_id=telegram_id,
         )
-        fire_and_forget_sub_dif_render(
-            bot,
-            telegram_id,
-            card=card,
-            msg_id=entry_msg_id,
-        )
+        if from_main:
+            fire_and_forget_card_render(
+                bot,
+                telegram_id,
+                card,
+                msg_id=entry_msg_id,
+                webapp_url=settings.call.webapp_url,
+            )
+        else:
+            fire_and_forget_sub_dif_render(
+                bot,
+                telegram_id,
+                card=card,
+                msg_id=entry_msg_id,
+            )
 
     return parent
 

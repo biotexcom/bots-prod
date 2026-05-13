@@ -49,10 +49,7 @@ def create_dif_skip_router() -> Router:
         entry_filter=TrackDSub.filter(F.action == TrackDSubAction.DIF_SKIP),
         prompt_text=flow_prompt_text_input,
         btn_cancel_label=FlowPrompts.flow_cancel_label(),
-        screen_builder=make_flow_screen_builder(
-            context_ru="Отмена ДИФ",
-            context_uz="DIFni bekor qilish",
-        ),
+        screen_builder=make_flow_screen_builder(),
     )
     parent = Router(name="dif_skip_flow")
     parent.include_router(create_text_input_llm_router(config))

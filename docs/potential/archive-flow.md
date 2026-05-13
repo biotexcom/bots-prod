@@ -87,7 +87,7 @@
 [✅ Да]    [❌ Нет]
 ```
 
-- `[✅ Да]` → write event (`contact_archived`) → финальная карточка «В архиве»
+- `[✅ Да]` → write event (`contact_archived`) → **список** (S25 Bug 9+10: контакт удалён в trash, карточка недоступна)
 - `[❌ Нет]` → возврат на preconfirm (6-кнопочная сетка)
 
 Дата: auto `now()`. Никаких datepicker'ов.

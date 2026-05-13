@@ -31,13 +31,11 @@ from potential.features.potential_pipeline.callbacks import (
 from potential.features.potential_pipeline.render.flow_screen import (
     make_flow_screen_builder,
 )
-from potential.features.potential_pipeline.render.list_view import (
-    fire_and_forget_list_render,
-)
 from potential.features.potential_pipeline.render.llm_error_banner import (
     format_llm_error_banner,
 )
 from potential.features.potential_pipeline.render.main_card import (
+    fire_and_forget_card_render,
     render_main_card,
 )
 from potential.features.potential_pipeline.render.sub_finale import (
@@ -46,14 +44,11 @@ from potential.features.potential_pipeline.render.sub_finale import (
 from potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
 )
-from potential.repositories.redis_potential_session import RedisPotentialSession
 from potential.services.protocols import (
     CardFetcher,
-    ListPageFetcher,
     LLMNormalizer,
     NotJoinedMarker,
 )
-from potential.services.track_state.filter_migration import parse_filter_or_default
 
 logger = structlog.get_logger(__name__)
 
@@ -68,10 +63,7 @@ def create_finale_not_joined_router() -> Router:
         entry_filter=FinalSub.filter(F.action == FinalSubAction.NOT_JOINED),
         prompt_text=flow_prompt_text_input,
         btn_cancel_label=FlowPrompts.flow_cancel_label(),
-        screen_builder=make_flow_screen_builder(
-            context_ru="Не попала",
-            context_uz="Qo'shilmadi",
-        ),
+        screen_builder=make_flow_screen_builder(),
     )
     parent = Router(name="finale_not_joined_flow")
     parent.include_router(create_text_input_llm_router(config))
@@ -86,8 +78,6 @@ def create_finale_not_joined_router() -> Router:
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
         settings: FromDishka[Settings],
-        session: FromDishka[RedisPotentialSession],
-        list_fetcher: FromDishka[ListPageFetcher],
     ) -> None:
         ctx = await normalize_text_input(msg, state, llm)
         await state.clear()
@@ -149,36 +139,21 @@ def create_finale_not_joined_router() -> Router:
                 error_banner=f"\n\n{MainCardTemplates.popup_save_failed_retry()}",
             )
             return
-        # S14 Task 5.4 — contact's status flips to 'not_joined' (filtered
-        # out of the active list). Mode 5 banner re-render is gone; navigate
-        # the main message to the saved-page list (same recipe as Task 5.3
-        # for joined_handler / handlers.md §32 BACK_TO_LIST).
-        ui = await session.get_ui_state(ctx.telegram_id)
-        page = ui["page"] or 1
-        filter_key = ui["filter"]
-        active_filter = parse_filter_or_default(filter_key)
-        page_data = await list_fetcher.fetch_page(
-            ctx.telegram_id,
-            filter_=active_filter,
-            page=page,
+        card = await card_fetcher.fetch_card(
+            contact_id=ctx.entity_id,
+            telegram_id=ctx.telegram_id,
         )
-        await session.save_ui_state(
-            ctx.telegram_id,
-            page=page_data.page,
-            filter_key=filter_key,
-            opened_contact_id=None,
-        )
-        fire_and_forget_list_render(
+        fire_and_forget_card_render(
             bot,
             ctx.telegram_id,
-            page_data,
+            card,
             msg_id=ctx.entry_msg_id,
+            webapp_url=settings.call.webapp_url,
         )
         logger.info(
-            "finale_not_joined_navigated_to_list",
+            "finale_not_joined_rendered_card",
             telegram_id=ctx.telegram_id,
             contact_id=ctx.entity_id,
-            page=page_data.page,
         )
 
     @parent.callback_query(

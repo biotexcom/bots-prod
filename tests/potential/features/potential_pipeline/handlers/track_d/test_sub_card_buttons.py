@@ -12,7 +12,9 @@ from potential.features.potential_pipeline.handlers.track_d.sub_card_buttons imp
 )
 
 
-def _make_callback(action: TrackDSubAction, contact_id: int = 42) -> tuple[Any, TrackDSub]:
+def _make_callback(
+    action: TrackDSubAction, contact_id: int = 42
+) -> tuple[Any, TrackDSub]:
     cb = MagicMock()
     cb.from_user = MagicMock()
     cb.from_user.id = 999
@@ -37,10 +39,13 @@ async def test_dif_back_renders_main_card() -> None:
                 ".sub_card_buttons.fire_and_forget_card_render",
                 mock_render,
             )
+            settings = MagicMock()
+            settings.call.webapp_url = "https://example.test"
             await handle_track_d_back(
                 cb,
                 cb_data,
                 card_fetcher=card_fetcher,
+                settings=settings,
                 log_event="test_back",
             )
 
@@ -65,10 +70,13 @@ async def test_fly_back_renders_main_card() -> None:
             ".sub_card_buttons.fire_and_forget_card_render",
             mock_render,
         )
+        settings = MagicMock()
+        settings.call.webapp_url = "https://example.test"
         await handle_track_d_back(
             cb,
             cb_data,
             card_fetcher=card_fetcher,
+            settings=settings,
             log_event="test_back",
         )
 

@@ -92,6 +92,18 @@ class PeriodWaitingSaver(Protocol):
 
 
 @runtime_checkable
+class PeriodWaitingCompleter(Protocol):
+    async def complete_period_waiting(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        previous_waiting_event_id: int,
+        period_date: date,
+    ) -> int: ...
+
+
+@runtime_checkable
 class CokeStartTransition(Protocol):
     async def start_coke_from_waiting(
         self,
@@ -221,7 +233,7 @@ class AnalysisSubmissionMarker(Protocol):
         telegram_id: int,
         previous_event_id: int,
         submitted_at: date,
-        result_date: date,
+        result_date: date | None = None,
     ) -> int: ...
 
 
@@ -271,6 +283,7 @@ class AnalysisVerdictRecorder(Protocol):
         contact_id: int,
         telegram_id: int,
         previous_event_id: int,
+        verdict_date: date | None = None,
     ) -> int: ...
 
     async def record_verdict_treatment(
@@ -421,6 +434,7 @@ class OtherCompleter(Protocol):
         contact_id: int,
         telegram_id: int,
         previous_event_id: int,
+        completion_date: date | None = None,
     ) -> int: ...
 
 
@@ -476,6 +490,7 @@ class ProgramJoinedMarker(Protocol):
         telegram_id: int,
         previous_coke_event_id: int,
         previous_analysis_event_id: int,
+        joined_date: date | None = None,
     ) -> int: ...
 
 

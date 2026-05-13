@@ -15,9 +15,10 @@ from potential.features.potential_pipeline.handlers.track_b.verdict_treatment_fl
 )
 
 
-def test_verdict_ok_has_one_handler() -> None:
+def test_verdict_ok_has_three_handlers() -> None:
+    """S25 Bug 7: entry + calendar + cancel = 3 handlers."""
     router = create_verdict_ok_router()
-    assert len(router.callback_query.handlers) == 1
+    assert len(router.callback_query.handlers) == 3
 
 
 def test_verdict_treatment_flow_has_3_callback_handlers() -> None:

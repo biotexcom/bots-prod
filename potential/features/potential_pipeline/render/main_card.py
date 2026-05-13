@@ -87,7 +87,6 @@ def _build_card_body(card: PotentialCardData, *, today: date | None = None) -> s
     all_lines.extend(build_track_b_lines(card.track_b, today))
     all_lines.extend(build_track_c_lines(card.track_c, today))
     all_lines.extend(build_track_d_lines(card.track_d, today))
-    all_lines.sort(key=lambda tl: tl.sort_date)
     parts: list[str] = []
     for tl in all_lines:
         accordion = format_full_text_block(full_ru=tl.full_ru, full_uz=tl.full_uz)
@@ -99,10 +98,7 @@ def _build_card_body(card: PotentialCardData, *, today: date | None = None) -> s
 
 
 def _btn(text: str, action: CardAction) -> InlineKeyboardButton:
-    return InlineKeyboardButton(
-        text=text,
-        callback_data=PotCard(action=action).pack(),
-    )
+    return styled_button(text, PotCard(action=action).pack(), style="primary")
 
 
 def _is_doctor_rejected(card: PotentialCardData) -> bool:
@@ -123,8 +119,6 @@ def _styled_track_btn(
     action: CardAction,
     style: ButtonStyle,
 ) -> InlineKeyboardButton:
-    if style == "primary":
-        return _btn(text, action)
     return styled_button(text, PotCard(action=action).pack(), style=style)
 
 

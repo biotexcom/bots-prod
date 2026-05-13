@@ -17,6 +17,7 @@ from aiogram.types import CallbackQuery
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
+from libs.config import Settings
 from libs.flows.date_picker import (
     DatePickerConfig,
     build_calendar,
@@ -123,11 +124,8 @@ def create_period_waiting_router() -> Router:
         states=PeriodWaitingPickerSG,
         entry_filter=_NeverEntry(),
         title_text=_title_text,
-        btn_cancel_label=FlowPrompts.flow_cancel_label(),
-        screen_builder=make_flow_screen_builder(
-            context_ru="Ожидание месячных",
-            context_uz="Hayz kutish",
-        ),
+        btn_cancel_label=FlowPrompts.calendar_cancel_label(),
+        screen_builder=make_flow_screen_builder(),
     )
     parent = Router(name="period_waiting_picker")
     parent.include_router(create_date_picker_router(config))
@@ -144,6 +142,7 @@ def create_period_waiting_router() -> Router:
         saver: FromDishka[PeriodWaitingSaver],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
+        settings: FromDishka[Settings],
     ) -> None:
         lang = _lang_var.get()
         calendar = build_calendar(lang)
@@ -163,7 +162,13 @@ def create_period_waiting_router() -> Router:
             contact_id=entity_id,
             telegram_id=telegram_id,
         )
-        fire_and_forget_card_render(bot, telegram_id, card, msg_id=entry_msg_id)
+        fire_and_forget_card_render(
+            bot,
+            telegram_id,
+            card,
+            msg_id=entry_msg_id,
+            webapp_url=settings.call.webapp_url,
+        )
 
     @parent.callback_query(
         StateFilter(PeriodWaitingPickerSG.waiting_date),
@@ -175,6 +180,7 @@ def create_period_waiting_router() -> Router:
         state: FSMContext,
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
+        settings: FromDishka[Settings],
     ) -> None:
         telegram_id, entity_id, entry_msg_id = await build_date_context(cb, state)
         # PM-S4-3: preserve FSM data.
@@ -183,7 +189,13 @@ def create_period_waiting_router() -> Router:
             contact_id=entity_id,
             telegram_id=telegram_id,
         )
-        fire_and_forget_card_render(bot, telegram_id, card, msg_id=entry_msg_id)
+        fire_and_forget_card_render(
+            bot,
+            telegram_id,
+            card,
+            msg_id=entry_msg_id,
+            webapp_url=settings.call.webapp_url,
+        )
 
     return parent
 

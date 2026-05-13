@@ -49,10 +49,7 @@ def create_not_flown_router() -> Router:
         entry_filter=TrackDSub.filter(F.action == TrackDSubAction.FLY_SKIP),
         prompt_text=flow_prompt_text_input,
         btn_cancel_label=FlowPrompts.flow_cancel_label(),
-        screen_builder=make_flow_screen_builder(
-            context_ru="Не улетела",
-            context_uz="Uchmadi",
-        ),
+        screen_builder=make_flow_screen_builder(),
     )
     parent = Router(name="not_flown_flow")
     parent.include_router(create_text_input_llm_router(config))

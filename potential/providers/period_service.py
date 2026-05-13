@@ -13,6 +13,7 @@ from potential.services.protocols import (
     CokeStopper,
     PeriodCanceller,
     PeriodReschedule,
+    PeriodWaitingCompleter,
     PeriodWaitingSaver,
 )
 
@@ -26,6 +27,7 @@ class PeriodServiceProvider(Provider):
     ) -> AnyOf[
         PeriodService,
         PeriodWaitingSaver,
+        PeriodWaitingCompleter,
         CokeStartTransition,
         PeriodReschedule,
         PeriodCanceller,

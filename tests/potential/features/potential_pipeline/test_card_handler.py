@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from aiogram.fsm.context import FSMContext
@@ -60,6 +60,12 @@ def _mk_cq(action: CardAction, bot: AsyncMock) -> CallbackQuery:
     return cq
 
 
+def _settings() -> MagicMock:
+    s = MagicMock()
+    s.call.webapp_url = "https://example.test"
+    return s
+
+
 async def test_return_to_queue_no_session_contact_id_pops_session_expired(
     session: RedisPotentialSession,
     fsm: FSMContext,
@@ -80,6 +86,7 @@ async def test_return_to_queue_no_session_contact_id_pops_session_expired(
         list_fetcher=AsyncMock(),
         card_fetcher=AsyncMock(),
         program_type_setter=AsyncMock(),
+        settings=_settings(),
     )
     assert ca.text == MainCardTemplates.popup_session_expired()
 
@@ -104,6 +111,7 @@ async def test_archive_action_with_no_session_contact_id_pops_session_expired(
         list_fetcher=AsyncMock(),
         card_fetcher=AsyncMock(),
         program_type_setter=AsyncMock(),
+        settings=_settings(),
     )
     assert ca.text == MainCardTemplates.popup_session_expired()
 
@@ -155,6 +163,7 @@ async def test_mode_guard_blocks_doctor_rejected_track_actions(
         list_fetcher=AsyncMock(),
         card_fetcher=card_fetcher,
         program_type_setter=AsyncMock(),
+        settings=_settings(),
     )
     assert ca.text is not None
     assert "отказал" in ca.text.lower()
@@ -205,6 +214,7 @@ async def test_back_to_list_renders_list(
         list_fetcher=list_fetcher,
         card_fetcher=AsyncMock(),
         program_type_setter=AsyncMock(),
+        settings=_settings(),
     )
     list_fetcher.fetch_page.assert_awaited_once_with(
         1,
@@ -237,6 +247,7 @@ async def test_back_to_list_no_msg_id_returns_early(
         list_fetcher=list_fetcher,
         card_fetcher=AsyncMock(),
         program_type_setter=AsyncMock(),
+        settings=_settings(),
     )
     assert await fsm.get_state() is None
     list_fetcher.fetch_page.assert_not_awaited()

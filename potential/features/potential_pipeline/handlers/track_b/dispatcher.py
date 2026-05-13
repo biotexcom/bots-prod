@@ -20,6 +20,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery
 from aiogram.utils.callback_answer import CallbackAnswer
 
+from libs.config import Settings
 from potential.features.potential_pipeline.render.sub_analyses_result import (
     fire_and_forget_sub_analyses_result_render,
 )
@@ -44,7 +45,7 @@ logger = structlog.get_logger(__name__)
 # Function type for the picker entry -- imported lazily from analyses_picker
 # to avoid a circular import.
 EnterAnalysesPicker = Callable[[CallbackQuery, FSMContext, int, bool], Awaitable[None]]
-EnterProgramChoice = Callable[[CallbackQuery, FSMContext, int], Awaitable[None]]
+EnterProgramChoice = Callable[..., Awaitable[None]]
 
 
 _REQUIRED_FIELDS: tuple[str, ...] = (
@@ -75,6 +76,7 @@ async def handle_analyses_entry(
     enter_analyses_picker: EnterAnalysesPicker,
     enter_program_choice: EnterProgramChoice,
     program_type_setter: ProgramTypeSetter,
+    settings: Settings,
 ) -> None:
     """Pure business-free dispatch: fetch card, branch on track_b.kind.
 
@@ -128,7 +130,9 @@ async def handle_analyses_entry(
                     contact_id=contact_id,
                     age=contact.age,
                 )
-                await enter_program_choice(callback, state, contact_id)
+                await enter_program_choice(
+                    callback, state, contact_id, settings=settings
+                )
                 return
             # Age > 31: implicit surrogate, write once, then picker.
             await program_type_setter.set_program_type(

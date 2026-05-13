@@ -49,7 +49,7 @@ def test_sub_donor_verdict_body_uz(uz_lang: None) -> None:
 def test_btn_donor_ok_bilingual(uz_lang: None) -> None:
     _ = uz_lang
     out = SubDonorVerdictTemplates.btn_donor_ok()
-    assert "✅" in out
+    assert "🟢" in out
     assert "Mos" in out
 
 

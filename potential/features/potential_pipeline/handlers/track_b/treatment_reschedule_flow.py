@@ -63,10 +63,7 @@ def create_treatment_reschedule_router() -> Router:
         entry_filter=TrackBSub.filter(F.action == TrackBSubAction.TREATMENT_RESCHEDULE),
         prompt_text=flow_prompt_text_input,
         btn_cancel_label=FlowPrompts.flow_cancel_label(),
-        screen_builder=make_flow_screen_builder(
-            context_ru="Перенос лечения",
-            context_uz="Davolanishni ko'chirish",
-        ),
+        screen_builder=make_flow_screen_builder(),
     )
     parent = Router(name="treatment_reschedule_flow")
     parent.include_router(create_text_input_llm_router(config))
@@ -107,7 +104,7 @@ def create_treatment_reschedule_router() -> Router:
         await show_stage2_calendar(
             bot=bot,
             ctx=ctx,
-            cancel_label=FlowPrompts.flow_cancel_label(),
+            cancel_label=FlowPrompts.calendar_cancel_label(),
             card_fetcher=card_fetcher,
             lang=_lang_var.get(),
         )

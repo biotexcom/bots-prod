@@ -29,9 +29,10 @@ def test_sub_card_back_router_has_one_handler() -> None:
     assert len(router.callback_query.handlers) == 1
 
 
-def test_other_complete_router_has_one_handler() -> None:
+def test_other_complete_router_has_three_handlers() -> None:
+    """S25 Bug 7: entry + calendar + cancel = 3 handlers."""
     router = create_other_complete_router()
-    assert len(router.callback_query.handlers) == 1
+    assert len(router.callback_query.handlers) == 3
 
 
 def test_other_reschedule_picker_has_3_own_handlers() -> None:

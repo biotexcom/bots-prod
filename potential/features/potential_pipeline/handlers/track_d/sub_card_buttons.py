@@ -7,6 +7,7 @@ from aiogram import F, Router
 from aiogram.types import CallbackQuery
 from dishka.integrations.aiogram import FromDishka, inject
 
+from libs.config import Settings
 from potential.features.potential_pipeline.callbacks import (
     TrackDSub,
     TrackDSubAction,
@@ -25,6 +26,7 @@ async def handle_track_d_back(
     *,
     card_fetcher: CardFetcher,
     log_event: str,
+    settings: Settings,
 ) -> None:
     assert callback.from_user is not None
     assert callback.bot is not None
@@ -41,6 +43,7 @@ async def handle_track_d_back(
         telegram_id,
         card,
         msg_id=msg_id,
+        webapp_url=settings.call.webapp_url,
     )
     logger.info(log_event, telegram_id=telegram_id, contact_id=contact_id)
 
@@ -54,12 +57,14 @@ def create_track_d_sub_card_router() -> Router:
         callback: CallbackQuery,
         callback_data: TrackDSub,
         card_fetcher: FromDishka[CardFetcher],
+        settings: FromDishka[Settings],
     ) -> None:
         await handle_track_d_back(
             callback,
             callback_data,
             card_fetcher=card_fetcher,
             log_event="track_d_back_from_dif",
+            settings=settings,
         )
 
     @router.callback_query(TrackDSub.filter(F.action == TrackDSubAction.FLY_BACK))
@@ -68,12 +73,14 @@ def create_track_d_sub_card_router() -> Router:
         callback: CallbackQuery,
         callback_data: TrackDSub,
         card_fetcher: FromDishka[CardFetcher],
+        settings: FromDishka[Settings],
     ) -> None:
         await handle_track_d_back(
             callback,
             callback_data,
             card_fetcher=card_fetcher,
             log_event="track_d_back_from_final_new",
+            settings=settings,
         )
 
     return router

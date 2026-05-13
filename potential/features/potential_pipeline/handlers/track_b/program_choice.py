@@ -27,6 +27,7 @@ from aiogram.types import (
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
+from libs.config import Settings
 from libs.telegram.edit_message import edit_message as _edit_message_default
 from potential.features.potential_pipeline.callbacks import (
     ProgramChoice,
@@ -83,6 +84,7 @@ async def enter_program_choice(
     contact_id: int,
     *,
     edit_message: Callable[..., Awaitable[None]] = _edit_message_default,
+    settings: FromDishka[Settings],
 ) -> None:
     assert callback.from_user is not None
     assert callback.bot is not None
@@ -139,7 +141,8 @@ async def handle_program_choice_pick(
     contact_id = data.get("contact_id")
     if contact_id is None:
         logger.warning(
-            "program_choice_pick_no_contact_id", telegram_id=telegram_id,
+            "program_choice_pick_no_contact_id",
+            telegram_id=telegram_id,
         )
         return
     program_type = _ACTION_TO_PROGRAM[callback_data.action]
@@ -167,6 +170,7 @@ async def handle_program_choice_back(
     card_fetcher: CardFetcher,
     bot: Bot,
     fire_and_forget_card_render: Callable[..., None] = _fire_render_default,
+    settings: FromDishka[Settings],
 ) -> None:
     assert callback.from_user is not None
     assert callback.message is not None
@@ -176,14 +180,20 @@ async def handle_program_choice_back(
     await state.clear()
     if contact_id is None:
         logger.warning(
-            "program_choice_back_no_contact_id", telegram_id=telegram_id,
+            "program_choice_back_no_contact_id",
+            telegram_id=telegram_id,
         )
         return
     card = await card_fetcher.fetch_card(
-        contact_id=int(contact_id), telegram_id=telegram_id,
+        contact_id=int(contact_id),
+        telegram_id=telegram_id,
     )
     fire_and_forget_card_render(
-        bot, telegram_id, card, msg_id=callback.message.message_id,
+        bot,
+        telegram_id,
+        card,
+        msg_id=callback.message.message_id,
+        webapp_url=settings.call.webapp_url,
     )
     logger.info(
         "program_choice_back",
@@ -206,7 +216,10 @@ def create_program_choice_router() -> Router:
         setter: FromDishka[ProgramTypeSetter],
     ) -> None:
         await handle_program_choice_pick(
-            callback, callback_data, state, setter=setter,
+            callback,
+            callback_data,
+            state,
+            setter=setter,
         )
 
     @parent.callback_query(
@@ -218,9 +231,14 @@ def create_program_choice_router() -> Router:
         state: FSMContext,
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
+        settings: FromDishka[Settings],
     ) -> None:
         await handle_program_choice_back(
-            callback, state, card_fetcher=card_fetcher, bot=bot,
+            callback,
+            state,
+            card_fetcher=card_fetcher,
+            bot=bot,
+            settings=settings,
         )
 
     return parent

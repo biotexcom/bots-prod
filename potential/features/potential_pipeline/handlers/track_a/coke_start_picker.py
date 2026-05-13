@@ -11,6 +11,7 @@ from aiogram.types import CallbackQuery
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
+from libs.config import Settings
 from libs.flows.date_picker import (
     DatePickerConfig,
     build_calendar,
@@ -39,7 +40,7 @@ from potential.features.potential_pipeline.templates.period_templates import (
 )
 from potential.services.protocols import (
     CardFetcher,
-    CokeStartTransition,
+    PeriodWaitingCompleter,
 )
 
 logger = structlog.get_logger(__name__)
@@ -59,11 +60,8 @@ def create_coke_start_router() -> Router:
         states=CokeStartPickerSG,
         entry_filter=PeriodSub.filter(F.action == PeriodSubAction.WAITING_START_COKE),
         title_text=_title_text,
-        btn_cancel_label=FlowPrompts.flow_cancel_label(),
-        screen_builder=make_flow_screen_builder(
-            context_ru="Начало коки",
-            context_uz="Koki boshlanishi",
-        ),
+        btn_cancel_label=FlowPrompts.calendar_cancel_label(),
+        screen_builder=make_flow_screen_builder(),
     )
     parent = Router(name="coke_start_picker")
     parent.include_router(create_date_picker_router(config))
@@ -77,9 +75,10 @@ def create_coke_start_router() -> Router:
         cb: CallbackQuery,
         callback_data: CalendarCallback,
         state: FSMContext,
-        transition: FromDishka[CokeStartTransition],
+        completer: FromDishka[PeriodWaitingCompleter],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
+        settings: FromDishka[Settings],
     ) -> None:
         lang = _lang_var.get()
         calendar = build_calendar(lang)
@@ -102,17 +101,23 @@ def create_coke_start_router() -> Router:
             await state.clear()
             return
         await state.clear()
-        await transition.start_coke_from_waiting(
+        await completer.complete_period_waiting(
             contact_id=entity_id,
             telegram_id=telegram_id,
             previous_waiting_event_id=prev,
-            start_date=chosen.date(),
+            period_date=chosen.date(),
         )
         card2 = await card_fetcher.fetch_card(
             contact_id=entity_id,
             telegram_id=telegram_id,
         )
-        fire_and_forget_card_render(bot, telegram_id, card2, msg_id=entry_msg_id)
+        fire_and_forget_card_render(
+            bot,
+            telegram_id,
+            card2,
+            msg_id=entry_msg_id,
+            webapp_url=settings.call.webapp_url,
+        )
 
     @parent.callback_query(
         StateFilter(CokeStartPickerSG.waiting_date),

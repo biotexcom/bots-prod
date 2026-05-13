@@ -96,11 +96,9 @@ def test_doctor_rejected_card_keyboard_has_8_buttons_with_danger_track_buttons()
         assert getattr(btn, "style", None) == "danger", (
             f"track button {label!r} should be styled danger on rejected card"
         )
-    # Manager-finalisation buttons stay primary (no style attr).
-    assert getattr(by_text[MainCardTemplates.btn_archive()], "style", None) is None
-    assert (
-        getattr(by_text[MainCardTemplates.btn_return_to_queue()], "style", None) is None
-    )
+    # S25 Bug 2: all clickable buttons have explicit style (primary/danger/success).
+    assert by_text[MainCardTemplates.btn_archive()].style == "primary"
+    assert by_text[MainCardTemplates.btn_return_to_queue()].style == "primary"
 
 
 def test_normal_mode_track_buttons_have_no_danger_style() -> None:
@@ -120,7 +118,7 @@ def test_normal_mode_track_buttons_have_no_danger_style() -> None:
         MainCardTemplates.btn_analyses(),
         MainCardTemplates.btn_final(),
     ):
-        assert getattr(by_text[label], "style", None) is None
+        assert by_text[label].style != "danger"
 
 
 def test_popup_track_blocked_rejected_ru_uz() -> None:

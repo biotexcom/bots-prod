@@ -32,6 +32,7 @@ Errors:
 
 from __future__ import annotations
 
+from datetime import date
 from typing import TYPE_CHECKING, Any
 
 import asyncpg
@@ -82,6 +83,7 @@ class FinaleService:
         telegram_id: int,
         previous_coke_event_id: int,
         previous_analysis_event_id: int,
+        joined_date: date | None = None,
     ) -> int:
         """Atomically persist the `[✅ Попала в программу]` finalization.
 
@@ -117,6 +119,8 @@ class FinaleService:
             "previous_coke_event_id": previous_coke_event_id,
             "previous_analysis_event_id": previous_analysis_event_id,
         }
+        if joined_date is not None:
+            payload["joined_date"] = joined_date.isoformat()
 
         logger.info(
             "contact_joined_program_txn_started",

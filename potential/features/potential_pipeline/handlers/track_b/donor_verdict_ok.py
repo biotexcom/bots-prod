@@ -196,11 +196,8 @@ def create_donor_verdict_ok_router() -> Router:
         states=DonorVerdictOkSG,
         entry_filter=_NeverEntry(),
         title_text=_title_text,
-        btn_cancel_label=FlowPrompts.flow_cancel_label(),
-        screen_builder=make_flow_screen_builder(
-            context_ru="Дата 2-го врача",
-            context_uz="2-shifor sanasi",
-        ),
+        btn_cancel_label=FlowPrompts.calendar_cancel_label(),
+        screen_builder=make_flow_screen_builder(),
     )
     parent = Router(name="donor_verdict_ok")
     parent.include_router(create_date_picker_router(config))

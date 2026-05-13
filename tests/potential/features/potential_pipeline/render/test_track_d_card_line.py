@@ -2,7 +2,9 @@ from __future__ import annotations
 
 from datetime import date
 
-from potential.features.potential_pipeline.render.track_d_line import build_track_d_lines
+from potential.features.potential_pipeline.render.track_d_line import (
+    build_track_d_lines,
+)
 from potential.models.track_state import DifTrackState
 
 TODAY = date(2026, 5, 7)
@@ -22,7 +24,7 @@ class TestTrackDLines:
     def test_dif_injected(self) -> None:
         state = DifTrackState(dif_phase="injected", dif_date=date(2026, 5, 1))
         lines = build_track_d_lines(state, TODAY)
-        assert "✅ 💉" in lines[0].text
+        assert "🟢 💉" in lines[0].text
 
     def test_dif_skipped(self) -> None:
         state = DifTrackState(dif_phase="skipped", dif_date=date(2026, 5, 1))
@@ -42,12 +44,14 @@ class TestTrackDLines:
 
     def test_dif_plus_flight(self) -> None:
         state = DifTrackState(
-            dif_phase="injected", dif_date=date(2026, 5, 1),
-            flight_phase="rescheduled", flight_date=date(2026, 5, 25),
+            dif_phase="injected",
+            dif_date=date(2026, 5, 1),
+            flight_phase="rescheduled",
+            flight_date=date(2026, 5, 25),
         )
         lines = build_track_d_lines(state, TODAY)
         assert len(lines) == 2
-        assert "✅ 💉" in lines[0].text
+        assert "🟢 💉" in lines[0].text
         assert "✈️" in lines[1].text
 
     def test_no_text_labels(self) -> None:

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from aiogram.fsm.context import FSMContext
@@ -233,6 +233,7 @@ async def test_pot_list_open_stores_contact_id_in_fsm(
         session=session,
         trainee_session=trainee_session,
         card_fetcher=card_fetcher,
+        settings=MagicMock(),
     )
     await drain_pending_card_renders()
 
@@ -262,6 +263,7 @@ async def test_pot_list_open_no_msg_id_returns_early(
         session=session,
         trainee_session=trainee_session,
         card_fetcher=card_fetcher,
+        settings=MagicMock(),
     )
     card_fetcher.fetch_card.assert_not_awaited()
     assert await fsm.get_state() is None
@@ -298,6 +300,7 @@ async def test_pot_list_open_contact_not_found_shows_popup(
         session=session,
         trainee_session=trainee_session,
         card_fetcher=card_fetcher,
+        settings=MagicMock(),
     )
 
     assert ca.text is not None

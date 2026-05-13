@@ -345,5 +345,5 @@ The `[❌ Не подходит]` flow on the `sub_donor_verdict` card (`DonorVe
   "previous_event_id": 42
 }
 ```
-The `previous_event_id` references the `analysis_result(verdict='ok')` event from the 1st doctor's approval. The `[✅ Подходит]` flow writes no LLM text — only `verdict='ok'` + `donor_expected_at`.
+The `previous_event_id` references the `analysis_result(verdict='ok')` event from the 1st doctor's approval. The `[🟢 Подходит]` flow writes no LLM text — only `verdict='ok'` + `donor_expected_at`.
 

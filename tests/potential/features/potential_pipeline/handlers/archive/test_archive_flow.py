@@ -12,7 +12,6 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from call_bot.errors import ContactNotFoundError
 from call_bot.models.contact import Contact
 from potential.errors import ArchiveWriteError
 from potential.features.potential_pipeline.handlers.archive.archive_flow import (
@@ -291,7 +290,23 @@ def test_archive_confirm_cb_under_64_bytes() -> None:
 # ---- _archive_and_render ------------------------------------------------
 
 
-async def test_archive_and_render_writes_then_renders_confirm() -> None:
+def _mock_list_fetcher() -> AsyncMock:
+    f = AsyncMock()
+    page = MagicMock()
+    page.page = 1
+    page.total_pages = 1
+    f.fetch_page = AsyncMock(return_value=page)
+    return f
+
+
+def _mock_session() -> AsyncMock:
+    s = AsyncMock()
+    s.get_ui_state = AsyncMock(return_value={"page": 1, "filter": None})
+    s.save_ui_state = AsyncMock()
+    return s
+
+
+async def test_archive_and_render_writes_then_renders_list() -> None:
     from potential.features.potential_pipeline.handlers.archive.archive_flow import (
         _archive_and_render,
     )
@@ -303,11 +318,17 @@ async def test_archive_and_render_writes_then_renders_confirm() -> None:
     card_fetcher = AsyncMock()
     card_fetcher.fetch_card.return_value = _card(mode=CardMode.NORMAL)
 
+    settings = MagicMock()
+    settings.call.webapp_url = "https://example.test"
+    session = _mock_session()
     await _archive_and_render(
         callback_answer=MagicMock(),
         bot=bot,
         archiver=archiver,
         card_fetcher=card_fetcher,
+        settings=settings,
+        session=session,
+        list_fetcher=_mock_list_fetcher(),
         telegram_id=_TG_ID,
         contact_id=_CID,
         entry_msg_id=_MSG_ID,
@@ -320,12 +341,8 @@ async def test_archive_and_render_writes_then_renders_confirm() -> None:
     )
 
     archiver.archive_contact.assert_awaited_once()
-    from potential.features.potential_pipeline.render.archive_confirm import (
-        drain_pending_archive_confirm_renders,
-    )
-
-    await drain_pending_archive_confirm_renders()
-    bot.edit_message_text.assert_awaited()
+    session.get_ui_state.assert_awaited_once()
+    session.save_ui_state.assert_awaited_once()
 
 
 async def test_archive_and_render_on_write_error_reverts() -> None:
@@ -342,11 +359,16 @@ async def test_archive_and_render_on_write_error_reverts() -> None:
     card_fetcher = AsyncMock()
     card_fetcher.fetch_card.return_value = _card(mode=CardMode.NORMAL)
 
+    settings = MagicMock()
+    settings.call.webapp_url = "https://example.test"
     await _archive_and_render(
         callback_answer=MagicMock(),
         bot=bot,
         archiver=archiver,
         card_fetcher=card_fetcher,
+        settings=settings,
+        session=AsyncMock(),
+        list_fetcher=AsyncMock(),
         telegram_id=_TG_ID,
         contact_id=_CID,
         entry_msg_id=_MSG_ID,
@@ -366,7 +388,8 @@ async def test_archive_and_render_on_write_error_reverts() -> None:
     bot.edit_message_text.assert_awaited()
 
 
-async def test_archive_and_render_post_commit_contact_missing() -> None:
+async def test_archive_and_render_post_commit_navigates_to_list() -> None:
+    """S25 Bug 9+10: after archive, navigate to list (not fetch card)."""
     from potential.features.potential_pipeline.handlers.archive.archive_flow import (
         _archive_and_render,
     )
@@ -376,16 +399,19 @@ async def test_archive_and_render_post_commit_contact_missing() -> None:
     archiver = AsyncMock()
     archiver.archive_contact = AsyncMock(return_value=999)
     card_fetcher = AsyncMock()
-    card_fetcher.fetch_card.side_effect = ExceptionGroup(
-        "task fail",
-        [ContactNotFoundError(contact_id=_CID)],
-    )
 
+    settings = MagicMock()
+    settings.call.webapp_url = "https://example.test"
+    session = _mock_session()
+    lf = _mock_list_fetcher()
     await _archive_and_render(
         callback_answer=MagicMock(),
         bot=bot,
         archiver=archiver,
         card_fetcher=card_fetcher,
+        settings=settings,
+        session=session,
+        list_fetcher=lf,
         telegram_id=_TG_ID,
         contact_id=_CID,
         entry_msg_id=_MSG_ID,
@@ -396,4 +422,7 @@ async def test_archive_and_render_post_commit_contact_missing() -> None:
         original_lang="ru",
         normalized_by_llm=False,
     )
-    bot.edit_message_text.assert_not_awaited()
+    archiver.archive_contact.assert_awaited_once()
+    card_fetcher.fetch_card.assert_not_awaited()
+    session.get_ui_state.assert_awaited_once()
+    lf.fetch_page.assert_awaited_once()

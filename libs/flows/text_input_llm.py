@@ -20,6 +20,7 @@ writes can corrupt the flow — see PM-S3-1.
 
 from __future__ import annotations
 
+import contextlib
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from enum import StrEnum
@@ -169,15 +170,18 @@ async def normalize_text_input(
     try:
         await msg.delete()
     except (TelegramBadRequest, TelegramNotFound, TelegramForbiddenError) as e:
-        # Review-pr F1: narrow catch — TelegramRetryAfter / TelegramServerError
-        # propagate to middleware so 429 floods + transient 5xx surface in the
-        # error topic. The benign cases (already-deleted / no-rights / not-found)
-        # still log at DEBUG.
         logger.debug(
             "flow_input_delete_failed",
             telegram_id=msg.from_user.id,
             error=type(e).__name__,
         )
+
+    from libs.templates.flows import FlowPrompts
+
+    _tg_errors = (TelegramBadRequest, TelegramNotFound, TelegramForbiddenError)
+    toast: Message | None = None
+    with contextlib.suppress(*_tg_errors):
+        toast = await msg.answer(FlowPrompts.llm_processing_toast())
 
     lang = _lang_var.get()
     text_raw = msg.text or ""
@@ -192,6 +196,10 @@ async def normalize_text_input(
             text_raw,
             source_lang=lang,  # type: ignore[arg-type]
         )
+
+    if toast:
+        with contextlib.suppress(*_tg_errors):
+            await toast.delete()
 
     short_ru = result.short_ru
     short_uz = result.short_uz

@@ -159,16 +159,18 @@ class AnalysisService:
         telegram_id: int,
         previous_event_id: int,
         submitted_at: date,
-        result_date: date,
+        result_date: date | None = None,
     ) -> int:
+        payload: dict[str, object] = {
+            "previous_event_id": previous_event_id,
+            "submitted_at": submitted_at.isoformat(),
+        }
+        if result_date is not None:
+            payload["result_date"] = result_date.isoformat()
         eid = await self._writer.append(
             contact_id=contact_id,
             event_type=EventType.ANALYSIS_SUBMITTED,
-            payload={
-                "previous_event_id": previous_event_id,
-                "submitted_at": submitted_at.isoformat(),
-                "result_date": result_date.isoformat(),
-            },
+            payload=payload,
             created_by=telegram_id,
         )
         logger.info(
@@ -221,14 +223,18 @@ class AnalysisService:
         contact_id: int,
         telegram_id: int,
         previous_event_id: int,
+        verdict_date: date | None = None,
     ) -> int:
+        payload: dict[str, object] = {
+            "previous_event_id": previous_event_id,
+            "verdict": "ok",
+        }
+        if verdict_date is not None:
+            payload["verdict_date"] = verdict_date.isoformat()
         eid = await self._writer.append(
             contact_id=contact_id,
             event_type=EventType.ANALYSIS_RESULT,
-            payload={
-                "previous_event_id": previous_event_id,
-                "verdict": "ok",
-            },
+            payload=payload,
             created_by=telegram_id,
         )
         logger.info(
@@ -520,7 +526,8 @@ class AnalysisService:
             msg = f"invalid program_type: {program_type!r}"
             raise ValueError(msg)
         updated = await self._program_type_writer.set_program_type(
-            contact_id, program_type,
+            contact_id,
+            program_type,
         )
         logger.info(
             "program_type_set" if updated else "program_type_already_set",

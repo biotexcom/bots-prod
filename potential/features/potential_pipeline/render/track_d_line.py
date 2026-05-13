@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import date
 
 from libs.common.time import business_today
-from potential.features.potential_pipeline.render.track_line import TrackLine
+from potential.features.potential_pipeline.render.track_line import TrackLine, status_circle
 from potential.features.potential_pipeline.render.weekday import (
     format_date_with_relative,
     format_day_month_short,
@@ -15,16 +15,17 @@ def _build_dif_line(state: DifTrackState, today: date) -> TrackLine | None:
     if state.dif_phase is None or state.dif_date is None:
         return None
     if state.dif_phase == "rescheduled":
+        circle = status_circle(state.dif_date, today)
         return TrackLine(
             sort_date=state.dif_date,
-            text=format_date_with_relative("💉", state.dif_date, today),
+            text=f"{circle} {format_date_with_relative('💉', state.dif_date, today)}",
             full_ru=state.dif_full_ru,
             full_uz=state.dif_full_uz,
         )
     if state.dif_phase == "injected":
         return TrackLine(
             sort_date=state.dif_date,
-            text=f"✅ 💉 {format_day_month_short(state.dif_date, today=today)}",
+            text=f"🟢 💉 {format_day_month_short(state.dif_date, today=today)}",
             full_ru=state.dif_full_ru,
             full_uz=state.dif_full_uz,
         )
@@ -42,9 +43,10 @@ def _build_flight_line(state: DifTrackState, today: date) -> TrackLine | None:
     if state.flight_phase is None or state.flight_date is None:
         return None
     if state.flight_phase == "rescheduled":
+        circle = status_circle(state.flight_date, today)
         return TrackLine(
             sort_date=state.flight_date,
-            text=format_date_with_relative("✈️", state.flight_date, today),
+            text=f"{circle} {format_date_with_relative('✈️', state.flight_date, today)}",
             full_ru=state.flight_full_ru,
             full_uz=state.flight_full_uz,
         )
@@ -58,7 +60,9 @@ def _build_flight_line(state: DifTrackState, today: date) -> TrackLine | None:
     return None
 
 
-def build_track_d_lines(state: DifTrackState, today: date | None = None) -> list[TrackLine]:
+def build_track_d_lines(
+    state: DifTrackState, today: date | None = None
+) -> list[TrackLine]:
     if today is None:
         today = business_today()
     lines: list[TrackLine] = []
@@ -75,6 +79,7 @@ def build_track_d_block(state: DifTrackState) -> str | None:
     from potential.features.potential_pipeline.render.full_text_block import (
         format_full_text_block,
     )
+
     lines = build_track_d_lines(state)
     if not lines:
         return None

@@ -10,3 +10,7 @@ class TrackLine:
     text: str
     full_ru: str = ""
     full_uz: str = ""
+
+
+def status_circle(expected: date, today: date) -> str:
+    return "🟡" if expected >= today else "🟠"

@@ -1,4 +1,4 @@
-"""Tests for flow screen text builder (S21b §1)."""
+"""Tests for flow screen text builder (S25 — header only, no blockquote)."""
 
 from __future__ import annotations
 
@@ -34,79 +34,23 @@ def _mock_card(name: str = "Озода Шарипова") -> PotentialCardData:
 
 
 @pytest.mark.usefixtures("_ru")
-def test_build_flow_screen_text_with_context() -> None:
+def test_build_flow_screen_text_header_only() -> None:
     card = _mock_card()
-    text = build_flow_screen_text(
-        card=card,
-        context_ru="Перестала пить",
-        context_uz="To'xtatdi",
-    )
+    text = build_flow_screen_text(card=card)
     assert "👩" in text
     assert "Озода Шарипова" in text
-    assert "<blockquote expandable>" in text
-    assert "Перестала пить" in text
-
-
-@pytest.mark.usefixtures("_ru")
-def test_build_flow_screen_text_empty_context() -> None:
-    card = _mock_card()
-    text = build_flow_screen_text(card=card, context_ru="", context_uz="")
-    assert "👩" in text
     assert "<blockquote" not in text
 
 
 @pytest.mark.usefixtures("_ru")
-def test_build_flow_screen_text_html_escapes_context() -> None:
-    card = _mock_card()
-    text = build_flow_screen_text(
-        card=card,
-        context_ru="<script>alert(1)</script>",
-        context_uz="",
-    )
-    assert "&lt;script&gt;" in text
-    assert "<script>" not in text
-
-
-def test_build_flow_screen_text_uz_lang() -> None:
-    _lang_var.set("uz")
-    card = _mock_card()
-    text = build_flow_screen_text(
-        card=card,
-        context_ru="Перестала пить",
-        context_uz="Toxtatdi",
-    )
-    assert "Toxtatdi" in text
-    assert "Перестала пить" not in text
-
-
-@pytest.mark.usefixtures("_ru")
-async def test_make_flow_screen_builder_static_context() -> None:
+async def test_make_flow_screen_builder_header_only() -> None:
     card = _mock_card()
     fetcher = AsyncMock(spec=CardFetcher)
     fetcher.fetch_card = AsyncMock(return_value=card)
     container = AsyncMock()
     container.get = AsyncMock(return_value=fetcher)
-    builder = make_flow_screen_builder(
-        context_ru="Перенос",
-        context_uz="Ko'chirish",
-    )
+    builder = make_flow_screen_builder()
     text = await builder(100, 42, container)
     assert "👩" in text
-    assert "Перенос" in text
+    assert "<blockquote" not in text
     fetcher.fetch_card.assert_awaited_once_with(contact_id=42, telegram_id=100)
-
-
-@pytest.mark.usefixtures("_ru")
-async def test_make_flow_screen_builder_dynamic_context() -> None:
-    card = _mock_card()
-    fetcher = AsyncMock(spec=CardFetcher)
-    fetcher.fetch_card = AsyncMock(return_value=card)
-    container = AsyncMock()
-    container.get = AsyncMock(return_value=fetcher)
-
-    def _ctx(c: PotentialCardData) -> tuple[str, str]:
-        return ("Динамический", "Dinamik")
-
-    builder = make_flow_screen_builder(context_fn=_ctx)
-    text = await builder(100, 42, container)
-    assert "Динамический" in text

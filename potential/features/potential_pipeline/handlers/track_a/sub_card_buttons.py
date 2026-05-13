@@ -7,6 +7,7 @@ from aiogram import F, Router
 from aiogram.types import CallbackQuery
 from dishka.integrations.aiogram import FromDishka, inject
 
+from libs.config import Settings
 from potential.features.potential_pipeline.callbacks import (
     PeriodSub,
     PeriodSubAction,
@@ -25,6 +26,7 @@ async def handle_back_to_main(
     *,
     card_fetcher: CardFetcher,
     log_event: str,
+    settings: Settings,
 ) -> None:
     assert callback.from_user is not None
     assert callback.bot is not None
@@ -43,6 +45,7 @@ async def handle_back_to_main(
         telegram_id,
         card,
         msg_id=msg_id,
+        webapp_url=settings.call.webapp_url,
     )
     logger.info(log_event, telegram_id=telegram_id, contact_id=contact_id)
 
@@ -56,12 +59,14 @@ def create_period_sub_card_router() -> Router:
         callback: CallbackQuery,
         callback_data: PeriodSub,
         card_fetcher: FromDishka[CardFetcher],
+        settings: FromDishka[Settings],
     ) -> None:
         await handle_back_to_main(
             callback,
             callback_data,
             card_fetcher=card_fetcher,
             log_event="track_a_back_to_main_from_waiting",
+            settings=settings,
         )
 
     @router.callback_query(PeriodSub.filter(F.action == PeriodSubAction.COKE_BACK))
@@ -70,12 +75,14 @@ def create_period_sub_card_router() -> Router:
         callback: CallbackQuery,
         callback_data: PeriodSub,
         card_fetcher: FromDishka[CardFetcher],
+        settings: FromDishka[Settings],
     ) -> None:
         await handle_back_to_main(
             callback,
             callback_data,
             card_fetcher=card_fetcher,
             log_event="track_a_back_to_main_from_coke",
+            settings=settings,
         )
 
     return router

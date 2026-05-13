@@ -180,7 +180,7 @@ CREATE UNIQUE INDEX idx_unique_flown
 
 - `period_started` — месячные пришли (trainee нажала `[💊 Пьёт коки]`)
 - `coke_course_finished` — коки курс пройден (`[✅ Закончила курс]`)
-- `done` — "Другое" готово (`[✅ Готово]`)
+- `done` — "Другое" готово (`[🟢 Готово]`)
 
 ### 5. `action_cancelled`
 
@@ -198,7 +198,7 @@ CREATE UNIQUE INDEX idx_unique_flown
 
 ### 6. `analysis_submitted`
 
-Trainee нажала `[✅ Пришла]` — анализы сданы, ждём результат.
+Trainee нажала `[🟢 Пришла]` — анализы сданы, ждём результат.
 
 ```json
 {
@@ -400,8 +400,8 @@ Finality: `compute_finality` maps `FLOWN → FinalStatus.JOINED`.
 Both DIF + Flight sub-track lines can appear simultaneously (e.g. DIF injected + Flight rescheduled).
 
 **Sub-card layouts:**
-- **sub_dif** (sur only): `[✅ Уколола]` `[📅 Перенести]` `[❌ Не уколола]` `[◀ Назад]`
-- **sub_final_new** (both paths): `[✅ Улетела]` `[📅 Перенести]` `[❌ Не улетела]` `[◀ Назад]`
+- **sub_dif** (sur only): `[🟢 Уколола]` `[📅 Перенести]` `[❌ Не уколола]` `[◀ Назад]`
+- **sub_final_new** (both paths): `[🟢 Улетела]` `[📅 Перенести]` `[❌ Не улетела]` `[◀ Назад]`
 
 **CallbackData:** `TrackDSub` (prefix `trkd`) with 8 actions: `dif_ok`, `dif_skip`, `dif_resc`, `dif_back`, `fly_ok`, `fly_skip`, `fly_resc`, `fly_back`. Max packed length: 33 bytes.
 
@@ -467,8 +467,8 @@ Both DIF + Flight sub-track lines can appear simultaneously (e.g. DIF injected +
 |------|---------|
 | `states.py` | 6 FSM StatesGroups: `DifOkSG`, `DifSkipSG`, `DifRescheduleSG`, `FlyOkSG`, `NotFlownSG`, `FlightRescheduleSG` |
 | `sub_card_buttons.py` | DIF_BACK / FLY_BACK → re-render main card |
-| `dif_ok_picker.py` | [✅ Уколола] → DatePicker → `mark_dif_injected` (auto `coke_stopped`) → main card |
-| `fly_ok_picker.py` | [✅ Улетела] → DatePicker → `mark_flown` → list navigate (contact exits pipeline) |
+| `dif_ok_picker.py` | [🟢 Уколола] → DatePicker → `mark_dif_injected` (auto `coke_stopped`) → main card |
+| `fly_ok_picker.py` | [🟢 Улетела] → DatePicker → `mark_flown` → list navigate (contact exits pipeline) |
 | `dif_skip_flow.py` | [❌ Не уколола] → LLM text → `mark_dif_skipped` → main card (contact stays) |
 | `not_flown_flow.py` | [❌ Не улетела] → LLM text → `mark_not_flown` → main card (contact stays) |
 | `dif_reschedule_flow.py` | [📅 Перенести] in sub_dif → 2-button choice → date-only / compound LLM+DatePicker → `reschedule_dif` |

@@ -19,6 +19,12 @@ from potential.models.enums import TrackStateKind
 from potential.models.track_state import AnalysisTrackState
 
 
+def _settings() -> MagicMock:
+    s = MagicMock()
+    s.call.webapp_url = "https://example.test"
+    return s
+
+
 async def _fsm() -> FSMContext:
     storage = MemoryStorage()
     key = StorageKey(bot_id=1, chat_id=99, user_id=99, thread_id=0)
@@ -130,6 +136,7 @@ async def test_dispatch_by_track_b_kind_and_submit_state(
             enter_analyses_picker=enter_picker,
             enter_program_choice=enter_program_choice,
             program_type_setter=program_type_setter,
+            settings=_settings(),
         )
 
         if target == "enter_picker":
@@ -183,6 +190,7 @@ async def test_dispatch_contact_deleted_race_returns_silently() -> None:
             enter_analyses_picker=enter_picker,
             enter_program_choice=enter_program_choice,
             program_type_setter=program_type_setter,
+            settings=_settings(),
         )
 
         enter_picker.assert_not_awaited()
@@ -223,6 +231,7 @@ async def test_validation_popup_for_missing_field(missing_field: str) -> None:
         enter_analyses_picker=enter_picker,
         enter_program_choice=enter_program_choice,
         program_type_setter=setter,
+        settings=_settings(),
     )
 
     enter_picker.assert_not_awaited()
@@ -264,10 +273,14 @@ async def test_age_branch_at_donor_boundary(
         enter_analyses_picker=enter_picker,
         enter_program_choice=enter_program_choice,
         program_type_setter=setter,
+        settings=_settings(),
     )
 
     if expects_choice:
-        enter_program_choice.assert_awaited_once_with(cb, state, 42)
+        enter_program_choice.assert_awaited_once()
+        args = enter_program_choice.await_args
+        assert args is not None
+        assert args.args == (cb, state, 42)
         enter_picker.assert_not_awaited()
         setter.set_program_type.assert_not_awaited()
     else:
@@ -301,6 +314,7 @@ async def test_age_le_31_with_program_type_already_set_skips_choice() -> None:
         enter_analyses_picker=enter_picker,
         enter_program_choice=enter_program_choice,
         program_type_setter=setter,
+        settings=_settings(),
     )
 
     enter_program_choice.assert_not_awaited()
@@ -331,6 +345,7 @@ async def test_validation_skipped_for_active_track_state() -> None:
             enter_analyses_picker=AsyncMock(),
             enter_program_choice=AsyncMock(),
             program_type_setter=AsyncMock(),
+            settings=_settings(),
         )
 
         ff_treatment.assert_called_once()

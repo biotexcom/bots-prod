@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from aiogram.fsm.context import FSMContext
@@ -32,6 +32,12 @@ from potential.models.track_state import (
     PeriodTrackState,
 )
 from potential.repositories.redis_potential_session import RedisPotentialSession
+
+
+def _settings() -> MagicMock:
+    s = MagicMock()
+    s.call.webapp_url = "https://example.test"
+    return s
 
 
 def test_enter_dif_ok_picker_is_callable() -> None:
@@ -106,7 +112,6 @@ async def fsm() -> FSMContext:
 async def test_dif_no_rescheduled_dispatches_to_picker(
     dif_phase: str | None,
     session: RedisPotentialSession,
-
     fsm: FSMContext,
 ) -> None:
     bot = AsyncMock()
@@ -126,17 +131,16 @@ async def test_dif_no_rescheduled_dispatches_to_picker(
             callback_answer,
             fsm,
             session=session,
-
             list_fetcher=AsyncMock(),
             card_fetcher=card_fetcher,
             program_type_setter=AsyncMock(),
+            settings=_settings(),
         )
         mock_picker.assert_awaited_once()
 
 
 async def test_dif_rescheduled_dispatches_to_subcard(
     session: RedisPotentialSession,
-
     fsm: FSMContext,
 ) -> None:
     bot = AsyncMock()
@@ -155,10 +159,10 @@ async def test_dif_rescheduled_dispatches_to_subcard(
             callback_answer,
             fsm,
             session=session,
-
             list_fetcher=AsyncMock(),
             card_fetcher=card_fetcher,
             program_type_setter=AsyncMock(),
+            settings=_settings(),
         )
         mock_render.assert_called_once()
 
@@ -172,7 +176,6 @@ async def test_dif_rescheduled_dispatches_to_subcard(
 async def test_flight_no_rescheduled_dispatches_to_picker(
     flight_phase: str | None,
     session: RedisPotentialSession,
-
     fsm: FSMContext,
 ) -> None:
     bot = AsyncMock()
@@ -192,17 +195,16 @@ async def test_flight_no_rescheduled_dispatches_to_picker(
             callback_answer,
             fsm,
             session=session,
-
             list_fetcher=AsyncMock(),
             card_fetcher=card_fetcher,
             program_type_setter=AsyncMock(),
+            settings=_settings(),
         )
         mock_picker.assert_awaited_once()
 
 
 async def test_flight_rescheduled_dispatches_to_subcard(
     session: RedisPotentialSession,
-
     fsm: FSMContext,
 ) -> None:
     bot = AsyncMock()
@@ -221,9 +223,9 @@ async def test_flight_rescheduled_dispatches_to_subcard(
             callback_answer,
             fsm,
             session=session,
-
             list_fetcher=AsyncMock(),
             card_fetcher=card_fetcher,
             program_type_setter=AsyncMock(),
+            settings=_settings(),
         )
         mock_render.assert_called_once()

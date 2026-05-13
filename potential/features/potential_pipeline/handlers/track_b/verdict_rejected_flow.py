@@ -58,10 +58,7 @@ def create_verdict_rejected_flow_router() -> Router:
         entry_filter=TrackBSub.filter(F.action == TrackBSubAction.VERDICT_REJECTED),
         prompt_text=flow_prompt_text_input,
         btn_cancel_label=FlowPrompts.flow_cancel_label(),
-        screen_builder=make_flow_screen_builder(
-            context_ru="Не подходит",
-            context_uz="Mos emas",
-        ),
+        screen_builder=make_flow_screen_builder(),
     )
     parent = Router(name="verdict_rejected_flow")
     parent.include_router(create_text_input_llm_router(config))

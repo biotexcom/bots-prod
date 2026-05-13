@@ -25,6 +25,7 @@ from aiogram.types import (
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
+from libs.config import Settings
 from libs.flows.date_picker import (
     DatePickerConfig,
     build_calendar,
@@ -137,11 +138,8 @@ def create_analyses_picker_router() -> Router:
         states=AnalysesPickerSG,
         entry_filter=_NeverEntry(),
         title_text=_title_text,
-        btn_cancel_label=FlowPrompts.flow_cancel_label(),
-        screen_builder=make_flow_screen_builder(
-            context_ru="Запись на анализы",
-            context_uz="Tahlillarga yozilish",
-        ),
+        btn_cancel_label=FlowPrompts.calendar_cancel_label(),
+        screen_builder=make_flow_screen_builder(),
     )
     parent = Router(name="analyses_picker")
     parent.include_router(create_date_picker_router(config))
@@ -158,6 +156,7 @@ def create_analyses_picker_router() -> Router:
         saver: FromDishka[AnalysesAppointmentSaver],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
+        settings: FromDishka[Settings],
     ) -> None:
         lang = _lang_var.get()
         calendar = build_calendar(lang)
@@ -184,7 +183,13 @@ def create_analyses_picker_router() -> Router:
             contact_id=entity_id,
             telegram_id=telegram_id,
         )
-        fire_and_forget_card_render(bot, telegram_id, card, msg_id=entry_msg_id)
+        fire_and_forget_card_render(
+            bot,
+            telegram_id,
+            card,
+            msg_id=entry_msg_id,
+            webapp_url=settings.call.webapp_url,
+        )
 
     @parent.callback_query(
         StateFilter(AnalysesPickerSG.waiting_date),
@@ -196,6 +201,7 @@ def create_analyses_picker_router() -> Router:
         state: FSMContext,
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
+        settings: FromDishka[Settings],
     ) -> None:
         telegram_id, entity_id, entry_msg_id = await build_date_context(cb, state)
         # Preserve FSM data on cancel so the sub-card re-render reads contact_id.
@@ -204,7 +210,13 @@ def create_analyses_picker_router() -> Router:
             contact_id=entity_id,
             telegram_id=telegram_id,
         )
-        fire_and_forget_card_render(bot, telegram_id, card, msg_id=entry_msg_id)
+        fire_and_forget_card_render(
+            bot,
+            telegram_id,
+            card,
+            msg_id=entry_msg_id,
+            webapp_url=settings.call.webapp_url,
+        )
 
     return parent
 

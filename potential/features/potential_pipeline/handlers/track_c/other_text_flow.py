@@ -13,6 +13,7 @@ from aiogram.types import CallbackQuery, InlineKeyboardButton, Message
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
+from libs.config import Settings
 from libs.flows.text_input_llm import (
     FlowStepAction,
     FlowStepCb,
@@ -128,6 +129,7 @@ def create_other_text_flow_router() -> Router:
         llm: FromDishka[LLMNormalizer],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
+        settings: FromDishka[Settings],
     ) -> None:
         ctx = await normalize_text_input(msg, state, llm, llm_method="short")
         # S13 sub-scope D: LLM failure → render main card with banner; abort
@@ -146,6 +148,7 @@ def create_other_text_flow_router() -> Router:
                 card,
                 msg_id=ctx.entry_msg_id,
                 error_banner=banner,
+                webapp_url=settings.call.webapp_url,
             )
             return
         # Stage 1 stash → stage 2 reads via FSM keys.
@@ -161,7 +164,7 @@ def create_other_text_flow_router() -> Router:
         await show_stage2_calendar(
             bot=bot,
             ctx=ctx,
-            cancel_label=FlowPrompts.flow_cancel_label(),
+            cancel_label=FlowPrompts.calendar_cancel_label(),
             card_fetcher=card_fetcher,
             lang=_lang_var.get(),
         )
@@ -176,6 +179,7 @@ def create_other_text_flow_router() -> Router:
         state: FSMContext,
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
+        settings: FromDishka[Settings],
     ) -> None:
         assert cb.from_user is not None
         data = await state.get_data()
@@ -198,6 +202,7 @@ def create_other_text_flow_router() -> Router:
             telegram_id,
             card,
             msg_id=entry_msg_id,
+            webapp_url=settings.call.webapp_url,
         )
 
     return parent

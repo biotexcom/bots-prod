@@ -11,7 +11,6 @@ from dataclasses import dataclass
 
 from libs.i18n import _lang_var, _plural_ru, _t
 
-
 # --- Sub-card "Другое" templates ---
 
 
@@ -51,7 +50,7 @@ class SubOtherTemplates:
 
     @staticmethod
     def btn_done() -> str:
-        return _t(ru="✅ Готово", uz="✅ Tayyor")
+        return _t(ru="🟢 Готово", uz="🟢 Tayyor")
 
     @staticmethod
     def btn_reschedule() -> str:

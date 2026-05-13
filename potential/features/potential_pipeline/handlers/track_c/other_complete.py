@@ -1,34 +1,44 @@
-"""[✅ Готово] single-event handler from sub-other (Phase S6 Phase 4).
-
-Reads `contact_id` from `TrackCSub.callback_data` (PM-S6-0b). Fetches the
-card to extract `track_c.other_event_id` (the previous_event_id required
-by `OtherCompleter.complete_other`), then writes the
-`action_completed(reason_code=done)` event and re-renders the main card.
-
-Card moves to track_c.kind == CLOSED_SUCCESS -> Mode 1 NORMAL with empty
-A/B tracks (Track C is hidden because it's CLOSED).
-"""
+"""[🟢 Готово] → DatePicker → complete_other → main card (S25 Bug 7)."""
 
 from __future__ import annotations
 
 import structlog
 from aiogram import Bot, F, Router
+from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
-from aiogram.types import CallbackQuery
+from aiogram.fsm.state import State, StatesGroup
+from aiogram.types import CallbackQuery, Message
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
 from libs.config import Settings
+from libs.flows.date_picker import build_calendar
+from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
+from libs.i18n import _lang_var
+from libs.telegram.calendar import CalendarCallback
+from libs.telegram.colored_button import styled_button
+from libs.telegram.edit_message import edit_message
+from libs.templates.flows import FlowPrompts
 from potential.features.potential_pipeline.callbacks import (
     TrackCSub,
     TrackCSubAction,
 )
+from potential.features.potential_pipeline.render.flow_screen import (
+    build_flow_screen_text,
+)
 from potential.features.potential_pipeline.render.main_card import (
     fire_and_forget_card_render,
+)
+from potential.features.potential_pipeline.render.sub_other import (
+    fire_and_forget_sub_other_render,
 )
 from potential.services.protocols import CardFetcher, OtherCompleter
 
 logger = structlog.get_logger(__name__)
+
+
+class OtherCompleteSG(StatesGroup):
+    waiting_date = State()
 
 
 def create_other_complete_router() -> Router:
@@ -38,19 +48,18 @@ def create_other_complete_router() -> Router:
         TrackCSub.filter(F.action == TrackCSubAction.OTHER_DONE),
     )
     @inject
-    async def on_done(
+    async def on_entry(
         cb: CallbackQuery,
         callback_data: TrackCSub,
         state: FSMContext,
-        completer: FromDishka[OtherCompleter],
         card_fetcher: FromDishka[CardFetcher],
-        bot: FromDishka[Bot],
-        settings: FromDishka[Settings],
     ) -> None:
         assert cb.from_user is not None
-        assert cb.message is not None
-        telegram_id = cb.from_user.id
+        assert cb.bot is not None
+        assert isinstance(cb.message, Message)
         contact_id = callback_data.contact_id
+        telegram_id = cb.from_user.id
+
         card = await card_fetcher.fetch_card(
             contact_id=contact_id,
             telegram_id=telegram_id,
@@ -63,32 +72,123 @@ def create_other_complete_router() -> Router:
                 contact_id=contact_id,
             )
             return
-        # PM-S3-4: clear FSM before business logic (idempotent retries).
+
+        lang = _lang_var.get()
+        cal = build_calendar(lang)
+        kb = await cal.start_calendar()
+        kb.inline_keyboard.append(
+            [
+                styled_button(
+                    FlowPrompts.calendar_cancel_label(),
+                    FlowStepCb(step=FlowStepAction.CANCEL).pack(),
+                    style="primary",
+                ),
+            ],
+        )
+        await state.update_data(
+            contact_id=contact_id,
+            entry_msg_id=cb.message.message_id,
+            previous_event_id=prev,
+        )
+        await state.set_state(OtherCompleteSG.waiting_date)
+        header = build_flow_screen_text(card=card)
+        await edit_message(
+            cb.bot,
+            chat_id=telegram_id,
+            message_id=cb.message.message_id,
+            text=f"{header}\n\n{FlowPrompts.date_picker()}",
+            reply_markup=kb,
+        )
+        logger.info(
+            "other_complete_picker_started",
+            telegram_id=telegram_id,
+            contact_id=contact_id,
+        )
+
+    @parent.callback_query(
+        StateFilter(OtherCompleteSG.waiting_date),
+        CalendarCallback.filter(),
+    )
+    @inject
+    async def on_calendar(
+        cb: CallbackQuery,
+        callback_data: CalendarCallback,
+        state: FSMContext,
+        completer: FromDishka[OtherCompleter],
+        card_fetcher: FromDishka[CardFetcher],
+        bot: FromDishka[Bot],
+        settings: FromDishka[Settings],
+    ) -> None:
+        assert cb.from_user is not None
+        lang = _lang_var.get()
+        cal = build_calendar(lang)
+        selected, chosen_dt = await cal.process_selection(cb, callback_data)
+        if not selected:
+            return
+
+        assert chosen_dt is not None
+        data = await state.get_data()
+        contact_id = int(data["contact_id"])
+        telegram_id = cb.from_user.id
+        previous_event_id = int(data["previous_event_id"])
+        entry_msg_id = int(data["entry_msg_id"])
+
         await state.clear()
+        completion_date = chosen_dt.date()
         await completer.complete_other(
             contact_id=contact_id,
             telegram_id=telegram_id,
-            previous_event_id=prev,
+            previous_event_id=previous_event_id,
+            completion_date=completion_date,
         )
-        logger.info(
-            "other_completed_committed",
-            telegram_id=telegram_id,
-            contact_id=contact_id,
-            previous_event_id=prev,
-        )
-        card2 = await card_fetcher.fetch_card(
+        card = await card_fetcher.fetch_card(
             contact_id=contact_id,
             telegram_id=telegram_id,
         )
         fire_and_forget_card_render(
             bot,
             telegram_id,
-            card2,
-            msg_id=cb.message.message_id,
-            webapp_url=settings.call.webapp_url or "",
+            card,
+            msg_id=entry_msg_id,
+            webapp_url=settings.call.webapp_url,
+        )
+        logger.info(
+            "other_completed_via_picker",
+            telegram_id=telegram_id,
+            contact_id=contact_id,
+            completion_date=completion_date.isoformat(),
+        )
+
+    @parent.callback_query(
+        StateFilter(OtherCompleteSG.waiting_date),
+        FlowStepCb.filter(F.step == FlowStepAction.CANCEL),
+    )
+    @inject
+    async def on_cancel(
+        cb: CallbackQuery,
+        state: FSMContext,
+        card_fetcher: FromDishka[CardFetcher],
+        bot: FromDishka[Bot],
+    ) -> None:
+        assert cb.from_user is not None
+        data = await state.get_data()
+        telegram_id = cb.from_user.id
+        contact_id = int(data.get("contact_id", 0))
+        entry_msg_id = int(data.get("entry_msg_id", 0))
+        await state.set_state(None)
+        card = await card_fetcher.fetch_card(
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+        )
+        fire_and_forget_sub_other_render(
+            bot,
+            telegram_id,
+            card=card,
+            state=card.track_c,
+            msg_id=entry_msg_id,
         )
 
     return parent
 
 
-__all__ = ["create_other_complete_router"]
+__all__ = ["OtherCompleteSG", "create_other_complete_router"]

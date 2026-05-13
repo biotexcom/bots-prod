@@ -97,7 +97,7 @@ def test_keyboard_2x2_layout(ru: None) -> None:
     kb = build_sub_period_keyboard(contact_id=42)
     rows = kb.inline_keyboard
     assert len(rows) == 2, f"Expected 2 rows, got {len(rows)}"
-    assert [b.text for b in rows[0]] == ["✅ Начались", "📅 Перенести"]
+    assert [b.text for b in rows[0]] == ["🟢 Начались", "📅 Перенести"]
     assert [b.text for b in rows[1]] == ["◀ Назад", "❌ Не начались"]
 
 

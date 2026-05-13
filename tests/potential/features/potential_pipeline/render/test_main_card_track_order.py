@@ -1,4 +1,4 @@
-"""S20a — main-card track-lines render in chronological order (sorted by date)."""
+"""S25 — main-card track-lines render in fixed pipeline order (A→B→C→D)."""
 
 from __future__ import annotations
 
@@ -53,7 +53,8 @@ def test_card_renders_chronological_order_coke_before_other() -> None:
     assert moon_pos < pill_pos < bookmark_pos
 
 
-def test_card_renders_chronological_order_all_three_active() -> None:
+def test_card_renders_pipeline_order_a_before_b_before_c() -> None:
+    """S25 Feature 10: fixed pipeline order A→B→C regardless of dates."""
     now = _now()
     card = PotentialCardData(
         contact=Contact(id=43, created_at=now, updated_at=now),
@@ -76,10 +77,10 @@ def test_card_renders_chronological_order_all_three_active() -> None:
         mode=CardMode.NORMAL,
     )
     out = build_main_card_text(card)
-    bookmark_pos = out.index("🔖")
-    test_tube_pos = out.index("🧪")
     moon_pos = out.index("🌙")
-    assert bookmark_pos < test_tube_pos < moon_pos
+    test_tube_pos = out.index("🧪")
+    bookmark_pos = out.index("🔖")
+    assert moon_pos < test_tube_pos < bookmark_pos
 
 
 @pytest.fixture

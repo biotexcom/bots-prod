@@ -10,6 +10,12 @@ from potential.features.potential_pipeline.handlers.card import (
 )
 
 
+def _settings() -> MagicMock:
+    s = MagicMock()
+    s.call.webapp_url = "https://example.test"
+    return s
+
+
 class TestBackToListPreservesSearch:
     async def test_search_query_passed_to_fetch_page(self) -> None:
         callback = AsyncMock()
@@ -52,6 +58,7 @@ class TestBackToListPreservesSearch:
             list_fetcher=list_fetcher,
             card_fetcher=AsyncMock(),
             program_type_setter=AsyncMock(),
+            settings=_settings(),
         )
 
         list_fetcher.fetch_page.assert_called_once()
@@ -101,6 +108,7 @@ class TestBackToListPreservesSearch:
             list_fetcher=list_fetcher,
             card_fetcher=AsyncMock(),
             program_type_setter=AsyncMock(),
+            settings=_settings(),
         )
 
         session.save_ui_state.assert_called_once()

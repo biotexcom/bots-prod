@@ -1,13 +1,12 @@
-"""Flow screen text builder — header + context blockquote (S21b §1).
+"""Flow screen text builder — header only (S25 Bug 4).
 
-build_flow_screen_text — renders header + optional context blockquote.
+build_flow_screen_text — renders contact header.
 make_flow_screen_builder — factory returning AsyncScreenBuilder callback
 for TextInputLLMConfig / DatePickerConfig / PreconfirmConfig.
 """
 
 from __future__ import annotations
 
-import html as _html
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -16,7 +15,6 @@ from aiogram import Bot
 from aiogram.types import InlineKeyboardMarkup
 
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb, SaveContext
-from libs.i18n import _lang_var
 from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message
 from libs.templates.flows import FlowPrompts
@@ -33,19 +31,11 @@ logger = structlog.get_logger(__name__)
 def build_flow_screen_text(
     *,
     card: PotentialCardData,
-    context_ru: str = "",
-    context_uz: str = "",
     program_type: str | None = None,
 ) -> str:
     if program_type is None:
         program_type = compute_effective_program(card.contact, card.events)
-    header = build_subcard_header(card, program_type=program_type)
-    lang = _lang_var.get()
-    context = context_uz if lang == "uz" else context_ru
-    if not context:
-        return header
-    safe = _html.escape(context)
-    return f"{header}\n\n<blockquote expandable><b>{safe}</b></blockquote>"
+    return build_subcard_header(card, program_type=program_type)
 
 
 async def show_stage2_calendar(
@@ -56,13 +46,6 @@ async def show_stage2_calendar(
     card_fetcher: CardFetcher,
     lang: str,
 ) -> None:
-    """Transition a compound flow from stage 1 (text input) to stage 2 (calendar).
-
-    Builds the StyledCalendar, appends a cancel row, fetches the card for
-    the flow-screen header (using ctx.short_ru/short_uz as context), and
-    edits the original entry message. Used by all compound 2-stage flows
-    (text + date) to eliminate the repeated ~15-line block.
-    """
     from libs.flows.date_picker import build_calendar
 
     calendar = build_calendar(lang)
@@ -80,11 +63,7 @@ async def show_stage2_calendar(
         contact_id=ctx.entity_id,
         telegram_id=ctx.telegram_id,
     )
-    header_block = build_flow_screen_text(
-        card=card,
-        context_ru=ctx.short_ru,
-        context_uz=ctx.short_uz,
-    )
+    header_block = build_flow_screen_text(card=card)
     text = f"{header_block}\n\n{FlowPrompts.date_picker()}"
     await edit_message(
         bot,
@@ -95,12 +74,7 @@ async def show_stage2_calendar(
     )
 
 
-def make_flow_screen_builder(
-    *,
-    context_ru: str = "",
-    context_uz: str = "",
-    context_fn: Callable[[PotentialCardData], tuple[str, str]] | None = None,
-) -> Callable[[int, int, Any], Awaitable[str]]:
+def make_flow_screen_builder() -> Callable[[int, int, Any], Awaitable[str]]:
     async def _builder(
         telegram_id: int,
         entity_id: int,
@@ -119,14 +93,6 @@ def make_flow_screen_builder(
                 contact_id=entity_id,
             )
             return ""
-        if context_fn:
-            c_ru, c_uz = context_fn(card)
-        else:
-            c_ru, c_uz = context_ru, context_uz
-        return build_flow_screen_text(
-            card=card,
-            context_ru=c_ru,
-            context_uz=c_uz,
-        )
+        return build_flow_screen_text(card=card)
 
     return _builder

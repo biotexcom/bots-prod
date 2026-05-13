@@ -102,7 +102,7 @@ def test_keyboard_2x2_layout(ru: None) -> None:
     kb = build_sub_analyses_result_keyboard(contact_id=42)
     rows = kb.inline_keyboard
     assert len(rows) == 2
-    assert [b.text for b in rows[0]] == ["✅ Всё ок", "🤒 Лечение"]
+    assert [b.text for b in rows[0]] == ["🟢 Всё ок", "🤒 Лечение"]
     assert [b.text for b in rows[1]] == ["◀ Назад", "🔴 Не подходит"]
 
 

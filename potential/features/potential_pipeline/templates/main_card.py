@@ -236,8 +236,8 @@ class MainCardTemplates:
     @staticmethod
     def btn_finale_joined() -> str:
         return _t(
-            ru="✅ Попала в программу",
-            uz="✅ Dasturga tushdi",
+            ru="🟢 Попала в программу",
+            uz="🟢 Dasturga tushdi",
         )
 
     @staticmethod

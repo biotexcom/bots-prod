@@ -70,7 +70,7 @@
 ```
 
 **Действия:**
-- `[✅ Да]` → write event `contact_returned_to_queue` → close to list (финальная карточка)
+- `[✅ Да]` → write event `contact_returned_to_queue` → **список** (S25 Bug 9)
 - `[❌ Нет]` → возврат на preconfirm (3-кнопочная сетка)
 
 ---

@@ -94,10 +94,13 @@ async def test_track_a_back_after_save_no_keyerror(
 
     # Note: no FSM state is set; if the handler peeked at FSM, it would
     # KeyError or use 0 as contact_id (which would break the assertion).
+    settings = MagicMock()
+    settings.call.webapp_url = ""
     await handle_back_to_main(
         cb,
         callback_data,
         card_fetcher=card_fetcher,
+        settings=settings,
         log_event=f"track_a_after_save_{action.value}",
     )
 
