@@ -1,4 +1,4 @@
-"""Search handlers (Phase S18b §4.9) — open submenu, text input, reset, back.
+"""Search handlers — open overlay, text input, reset, back, paginate.
 
 Mutual exclusion with filter: opening search clears filter.
 Text input accepted only in SearchSG.waiting_query state.
@@ -21,15 +21,15 @@ from aiogram.utils.callback_answer import CallbackAnswer
 from dishka.integrations.aiogram import FromDishka, inject
 
 from call_bot.repositories.redis_session import RedisTraineeSession
-from libs.telegram.edit_message import edit_keyboard, edit_message
 from potential.features.potential_pipeline.callbacks import PotSearchMeta, PotSearchPage
 from potential.features.potential_pipeline.render.keyboard_parts import DEAD_END_POPUP
 from potential.features.potential_pipeline.render.list_view import (
     build_list_text,
+    fire_and_forget_list_render,
 )
 from potential.features.potential_pipeline.render.search_view import (
-    build_search_keyboard,
     fire_and_forget_search_keyboard,
+    fire_and_forget_search_with_list,
 )
 from potential.features.potential_pipeline.states import SearchSG
 from potential.features.potential_pipeline.templates.list import ListTemplates
@@ -52,6 +52,7 @@ async def handle_open_search(
     *,
     session: RedisPotentialSession,
     trainee_session: RedisTraineeSession,
+    list_fetcher: ListPageFetcher,
 ) -> None:
     assert callback.from_user is not None
     assert callback.bot is not None
@@ -63,14 +64,25 @@ async def handle_open_search(
     ui = await session.get_ui_state(tid)
     if ui["filter"]:
         await session.save_ui_state(
-            tid, page=1, filter_key=None,
+            tid,
+            page=1,
+            filter_key=None,
             opened_contact_id=ui["opened_contact_id"],
             search_query=ui["search_query"],
         )
+    page_data = await list_fetcher.fetch_page(
+        tid,
+        filter_=None,
+        page=ui["page"] or 1,
+        search_query=ui["search_query"],
+    )
     await state.set_state(SearchSG.waiting_query)
     fire_and_forget_search_keyboard(
-        bot=callback.bot, chat_id=tid, message_id=msg_id,
+        bot=callback.bot,
+        chat_id=tid,
+        message_id=msg_id,
         query=ui["search_query"],
+        data=page_data,
     )
     logger.info("pot_search_opened", telegram_id=tid)
 
@@ -99,24 +111,33 @@ async def handle_search_text_input(
 
     msg_id = await trainee_session.get_main_msg_id(tid)
     if msg_id is None:
+        logger.warning("pot_search_text_no_msg_id", telegram_id=tid)
         return
 
     query_or_none = query or None
     ui = await session.get_ui_state(tid)
     await session.save_ui_state(
-        tid, page=1, filter_key=None,
+        tid,
+        page=1,
+        filter_key=None,
         opened_contact_id=ui["opened_contact_id"],
         search_query=query_or_none,
     )
 
     page_data = await list_fetcher.fetch_page(
-        tid, filter_=None, page=1, search_query=query_or_none,
+        tid,
+        filter_=None,
+        page=1,
+        search_query=query_or_none,
     )
     list_text = build_list_text(page_data)
-    search_kb = build_search_keyboard(query=query_or_none, data=page_data)
-    await edit_message(
-        message.bot, chat_id=tid, message_id=msg_id,
-        text=list_text, reply_markup=search_kb,
+    fire_and_forget_search_with_list(
+        bot=message.bot,
+        chat_id=tid,
+        message_id=msg_id,
+        list_text=list_text,
+        query=query_or_none,
+        data=page_data,
     )
     logger.info("pot_search_applied", telegram_id=tid, query=query)
 
@@ -138,8 +159,11 @@ async def handle_search_reset(
         callback_answer.text = ListTemplates.popup_search_nothing_to_reset()
         return
     await session.save_ui_state(
-        tid, page=1, filter_key=None,
-        opened_contact_id=ui["opened_contact_id"], search_query=None,
+        tid,
+        page=1,
+        filter_key=None,
+        opened_contact_id=ui["opened_contact_id"],
+        search_query=None,
     )
     callback_answer.text = ListTemplates.popup_search_reset()
     msg_id = await trainee_session.get_main_msg_id(tid)
@@ -147,10 +171,13 @@ async def handle_search_reset(
         return
     page_data = await list_fetcher.fetch_page(tid, filter_=None, page=1)
     list_text = build_list_text(page_data)
-    search_kb = build_search_keyboard(query=None, data=page_data)
-    await edit_message(
-        callback.bot, chat_id=tid, message_id=msg_id,
-        text=list_text, reply_markup=search_kb,
+    fire_and_forget_search_with_list(
+        bot=callback.bot,
+        chat_id=tid,
+        message_id=msg_id,
+        list_text=list_text,
+        query=None,
+        data=page_data,
     )
 
 
@@ -166,20 +193,24 @@ async def handle_search_back(
     assert callback.bot is not None
     tid = callback.from_user.id
     await state.set_state(None)
+    msg_id = await trainee_session.get_main_msg_id(tid)
+    if msg_id is None:
+        logger.warning("pot_search_back_no_msg_id", telegram_id=tid)
+        return
     ui = await session.get_ui_state(tid)
     active = parse_filter_or_default(ui["filter"])
     page_data = await list_fetcher.fetch_page(
-        tid, filter_=active, page=ui["page"] or 1,
+        tid,
+        filter_=active,
+        page=ui["page"] or 1,
         search_query=ui["search_query"],
     )
-    msg_id = await trainee_session.get_main_msg_id(tid)
-    if msg_id is None:
-        return
-    from potential.features.potential_pipeline.render.list_view import (
-        build_list_keyboard,
+    fire_and_forget_list_render(
+        callback.bot,
+        tid,
+        page_data,
+        msg_id=msg_id,
     )
-    kb = build_list_keyboard(page_data)
-    await edit_keyboard(callback.bot, chat_id=tid, message_id=msg_id, reply_markup=kb)
 
 
 async def handle_pot_search_page(
@@ -208,20 +239,27 @@ async def handle_pot_search_page(
     ui = await session.get_ui_state(tid)
     query = ui["search_query"]
     page_data = await list_fetcher.fetch_page(
-        tid, filter_=None, page=callback_data.page, search_query=query,
+        tid,
+        filter_=None,
+        page=callback_data.page,
+        search_query=query,
     )
     await session.save_ui_state(
-        tid, page=page_data.page,
+        tid,
+        page=page_data.page,
         filter_key=None,
         opened_contact_id=None,
         search_query=query,
     )
 
     list_text = build_list_text(page_data)
-    search_kb = build_search_keyboard(query=query, data=page_data)
-    await edit_message(
-        callback.bot, chat_id=tid, message_id=msg_id,
-        text=list_text, reply_markup=search_kb,
+    fire_and_forget_search_with_list(
+        bot=callback.bot,
+        chat_id=tid,
+        message_id=msg_id,
+        list_text=list_text,
+        query=query,
+        data=page_data,
     )
     logger.info("pot_search_paginated", telegram_id=tid, page=page_data.page)
 
@@ -238,10 +276,14 @@ def create_search_router() -> Router:
         state: FSMContext,
         session: FromDishka[RedisPotentialSession],
         trainee_session: FromDishka[RedisTraineeSession],
+        list_fetcher: FromDishka[ListPageFetcher],
     ) -> None:
         await handle_open_search(
-            callback, state,
-            session=session, trainee_session=trainee_session,
+            callback,
+            state,
+            session=session,
+            trainee_session=trainee_session,
+            list_fetcher=list_fetcher,
         )
 
     @router.message(
@@ -257,8 +299,10 @@ def create_search_router() -> Router:
         list_fetcher: FromDishka[ListPageFetcher],
     ) -> None:
         await handle_search_text_input(
-            message, state,
-            session=session, trainee_session=trainee_session,
+            message,
+            state,
+            session=session,
+            trainee_session=trainee_session,
             list_fetcher=list_fetcher,
         )
 
@@ -276,8 +320,11 @@ def create_search_router() -> Router:
         list_fetcher: FromDishka[ListPageFetcher],
     ) -> None:
         await handle_search_reset(
-            callback, callback_answer, state,
-            session=session, trainee_session=trainee_session,
+            callback,
+            callback_answer,
+            state,
+            session=session,
+            trainee_session=trainee_session,
             list_fetcher=list_fetcher,
         )
 
@@ -293,8 +340,10 @@ def create_search_router() -> Router:
         list_fetcher: FromDishka[ListPageFetcher],
     ) -> None:
         await handle_search_back(
-            callback, state,
-            session=session, trainee_session=trainee_session,
+            callback,
+            state,
+            session=session,
+            trainee_session=trainee_session,
             list_fetcher=list_fetcher,
         )
 
@@ -310,8 +359,11 @@ def create_search_router() -> Router:
         list_fetcher: FromDishka[ListPageFetcher],
     ) -> None:
         await handle_pot_search_page(
-            callback, callback_data, callback_answer,
-            session=session, trainee_session=trainee_session,
+            callback,
+            callback_data,
+            callback_answer,
+            session=session,
+            trainee_session=trainee_session,
             list_fetcher=list_fetcher,
         )
 

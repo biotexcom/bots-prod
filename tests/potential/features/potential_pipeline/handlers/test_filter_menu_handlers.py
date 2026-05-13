@@ -80,6 +80,7 @@ async def test_open_menu_no_msg_id_returns_silently(
         _state(),
         session=session,
         counts_reader=counts,
+        list_fetcher=_list_fetcher(),
     )
     counts.compute_counts.assert_not_awaited()
 
@@ -98,6 +99,7 @@ async def test_open_menu_renders_with_no_active_filter(
         _state(),
         session=session,
         counts_reader=counts,
+        list_fetcher=_list_fetcher(),
     )
     counts.compute_counts.assert_awaited_once_with(42)
 

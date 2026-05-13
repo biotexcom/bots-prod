@@ -1,7 +1,8 @@
-"""Filter menu handlers — overlay-style: open/pick/reset/back.
+"""Filter menu handlers — overlay-style: open/pick/reset/back/paginate.
 
-Open = keyboard-only swap (text stays). Pick/reset = re-render full list
-with list keyboard. Back = keyboard-only swap to list keyboard.
+Open = keyboard-only swap (clears search if active). Pick/reset = re-render
+full list with list keyboard. Back = fire-and-forget re-render of list
+(text + keyboard) preserving active filter/sub-filter.
 Mutual exclusion with search: opening filter clears search_query.
 """
 
@@ -14,7 +15,6 @@ from aiogram.types import CallbackQuery
 from aiogram.utils.callback_answer import CallbackAnswer
 from dishka.integrations.aiogram import FromDishka, inject
 
-from libs.telegram.edit_message import edit_keyboard
 from potential.features.potential_pipeline.callbacks import (
     PotFilterMeta,
     PotFilterPage,
@@ -27,7 +27,6 @@ from potential.features.potential_pipeline.render.filter_view import (
 )
 from potential.features.potential_pipeline.render.keyboard_parts import DEAD_END_POPUP
 from potential.features.potential_pipeline.render.list_view import (
-    build_list_keyboard,
     build_list_text,
     fire_and_forget_list_render,
 )
@@ -54,6 +53,7 @@ async def handle_open_filter_menu(
     *,
     session: RedisPotentialSession,
     counts_reader: FilterCountsReader,
+    list_fetcher: ListPageFetcher,
 ) -> None:
     assert callback.from_user is not None
     assert callback.bot is not None
@@ -73,13 +73,21 @@ async def handle_open_filter_menu(
             sub_filter=None,
         )
         await state.set_state(None)
+    current_sub = parse_sub_filter_or_default(ui["sub_filter"]) if not ui["search_query"] else None
     counts = await counts_reader.compute_counts(tid)
+    page_data = await list_fetcher.fetch_page(
+        tid,
+        filter_=active,
+        page=ui["page"] or 1,
+        sub_filter=current_sub,
+    )
     fire_and_forget_filter_keyboard(
         bot=callback.bot,
         chat_id=tid,
         message_id=msg_id,
         active=active,
         counts=counts,
+        data=page_data,
     )
 
 
@@ -177,27 +185,10 @@ async def handle_pot_filter_back_to_list(
     tid = callback.from_user.id
     msg_id, ui = await session.get_handler_state(tid)
     active = parse_filter_or_default(ui["filter"])
-    current_sub = ui["sub_filter"]
+    current_sub = parse_sub_filter_or_default(ui["sub_filter"])
 
     if msg_id is None:
-        return
-
-    if current_sub is not None:
-        await session.save_ui_state(
-            tid, page=1, filter_key=ui["filter"],
-            opened_contact_id=ui["opened_contact_id"],
-            search_query=None, sub_filter=None,
-        )
-        page_data = await list_fetcher.fetch_page(
-            tid, filter_=active, page=1,
-        )
-        list_text = build_list_text(page_data)
-        fire_and_forget_filter_with_list(
-            bot=callback.bot, chat_id=tid, message_id=msg_id,
-            list_text=list_text, active=active,
-            counts=page_data.counts, data=page_data,
-            sub_counts=page_data.sub_counts,
-        )
+        logger.warning("pot_filter_back_no_msg_id", telegram_id=tid)
         return
 
     page_data = await list_fetcher.fetch_page(
@@ -205,13 +196,13 @@ async def handle_pot_filter_back_to_list(
         filter_=active,
         page=ui["page"] or 1,
         search_query=ui["search_query"],
+        sub_filter=current_sub,
     )
-    kb = build_list_keyboard(page_data)
-    await edit_keyboard(
+    fire_and_forget_list_render(
         callback.bot,
-        chat_id=tid,
-        message_id=msg_id,
-        reply_markup=kb,
+        tid,
+        page_data,
+        msg_id=msg_id,
     )
 
 
@@ -242,27 +233,40 @@ async def handle_pot_sub_filter_pick(
         return
 
     page_data = await list_fetcher.fetch_page(
-        tid, filter_=active, page=1, sub_filter=chosen_sub,
+        tid,
+        filter_=active,
+        page=1,
+        sub_filter=chosen_sub,
     )
     if page_data.sub_counts and page_data.sub_counts.get(chosen_sub, 0) == 0:
         callback_answer.text = FilterMenuTemplates.popup_empty_in_category()
         return
 
     await session.save_ui_state(
-        tid, page=1, filter_key=active.value,
-        opened_contact_id=None, search_query=None,
+        tid,
+        page=1,
+        filter_key=active.value,
+        opened_contact_id=None,
+        search_query=None,
         sub_filter=chosen_sub.value,
     )
     list_text = build_list_text(page_data)
     fire_and_forget_filter_with_list(
-        bot=callback.bot, chat_id=tid, message_id=msg_id,
-        list_text=list_text, active=active,
-        counts=page_data.counts, data=page_data,
-        sub_filter=chosen_sub, sub_counts=page_data.sub_counts,
+        bot=callback.bot,
+        chat_id=tid,
+        message_id=msg_id,
+        list_text=list_text,
+        active=active,
+        counts=page_data.counts,
+        data=page_data,
+        sub_filter=chosen_sub,
+        sub_counts=page_data.sub_counts,
     )
     logger.info(
-        "pot_sub_filter_picked", telegram_id=tid,
-        filter=active.value, sub_filter=chosen_sub.value,
+        "pot_sub_filter_picked",
+        telegram_id=tid,
+        filter=active.value,
+        sub_filter=chosen_sub.value,
     )
 
 
@@ -294,11 +298,14 @@ async def handle_pot_filter_page(
     current_sub = parse_sub_filter_or_default(ui["sub_filter"])
 
     page_data = await list_fetcher.fetch_page(
-        tid, filter_=active, page=callback_data.page,
+        tid,
+        filter_=active,
+        page=callback_data.page,
         sub_filter=current_sub,
     )
     await session.save_ui_state(
-        tid, page=page_data.page,
+        tid,
+        page=page_data.page,
         filter_key=active.value,
         opened_contact_id=None,
         search_query=None,
@@ -329,12 +336,14 @@ def create_filter_menu_router() -> Router:
         state: FSMContext,
         session: FromDishka[RedisPotentialSession],
         counts_reader: FromDishka[FilterCountsReader],
+        list_fetcher: FromDishka[ListPageFetcher],
     ) -> None:
         await handle_open_filter_menu(
             callback,
             state,
             session=session,
             counts_reader=counts_reader,
+            list_fetcher=list_fetcher,
         )
 
     @router.callback_query(PotFilterPick.filter())
@@ -399,8 +408,11 @@ def create_filter_menu_router() -> Router:
         list_fetcher: FromDishka[ListPageFetcher],
     ) -> None:
         await handle_pot_sub_filter_pick(
-            callback, callback_data, callback_answer,
-            session=session, list_fetcher=list_fetcher,
+            callback,
+            callback_data,
+            callback_answer,
+            session=session,
+            list_fetcher=list_fetcher,
         )
 
     @router.callback_query(PotFilterPage.filter())
@@ -414,7 +426,9 @@ def create_filter_menu_router() -> Router:
         list_fetcher: FromDishka[ListPageFetcher],
     ) -> None:
         await handle_pot_filter_page(
-            callback, callback_data, callback_answer,
+            callback,
+            callback_data,
+            callback_answer,
             session=session,
             list_fetcher=list_fetcher,
         )

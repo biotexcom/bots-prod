@@ -1,4 +1,4 @@
-"""Search submenu render — status button + back/reset row (Phase S18b §4.9)."""
+"""Search overlay render — card selection + pagination + status + back/reset row."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from aiogram import Bot
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from libs.telegram.colored_button import ButtonStyle, styled_button
-from libs.telegram.edit_message import edit_keyboard
+from libs.telegram.edit_message import edit_keyboard, edit_message
 from potential.features.potential_pipeline.callbacks import PotSearchMeta, PotSearchPage
 from potential.features.potential_pipeline.render.keyboard_parts import (
     build_card_selection_row,
@@ -31,11 +31,10 @@ def build_search_keyboard(
 ) -> InlineKeyboardMarkup:
     rows: list[list[InlineKeyboardButton]] = []
 
-    if data is not None and query:
+    if data is not None:
         card_row = build_card_selection_row(data)
         if card_row:
             rows.append(card_row)
-        if data.total_pages > 1:
             rows.append(
                 build_pagination_row(
                     data,
@@ -85,8 +84,9 @@ async def render_search_keyboard_only(
     chat_id: int,
     message_id: int,
     query: str | None,
+    data: ListPageData | None = None,
 ) -> None:
-    kb = build_search_keyboard(query=query)
+    kb = build_search_keyboard(query=query, data=data)
     await edit_keyboard(bot, chat_id=chat_id, message_id=message_id, reply_markup=kb)
 
 
@@ -95,7 +95,7 @@ def _on_done(task: asyncio.Task[None]) -> None:
     if task.cancelled():
         return
     if (exc := task.exception()) is not None:
-        logger.error("search_render_failed", exc_info=exc)
+        logger.error("search_render_failed", task_name=task.get_name(), exc_info=exc)
 
 
 def fire_and_forget_search_keyboard(
@@ -104,12 +104,60 @@ def fire_and_forget_search_keyboard(
     chat_id: int,
     message_id: int,
     query: str | None,
+    data: ListPageData | None = None,
 ) -> None:
     task = asyncio.create_task(
         render_search_keyboard_only(
-            bot=bot, chat_id=chat_id, message_id=message_id, query=query,
+            bot=bot,
+            chat_id=chat_id,
+            message_id=message_id,
+            query=query,
+            data=data,
         ),
         name=f"pot-search-kb-{chat_id}",
+    )
+    _pending_renders.add(task)
+    task.add_done_callback(_on_done)
+
+
+async def render_search_with_list(
+    *,
+    bot: Bot,
+    chat_id: int,
+    message_id: int,
+    list_text: str,
+    query: str | None,
+    data: ListPageData | None = None,
+) -> None:
+    kb = build_search_keyboard(query=query, data=data)
+    await edit_message(
+        bot,
+        chat_id=chat_id,
+        message_id=message_id,
+        text=list_text,
+        reply_markup=kb,
+    )
+
+
+def fire_and_forget_search_with_list(
+    *,
+    bot: Bot,
+    chat_id: int,
+    message_id: int,
+    list_text: str,
+    query: str | None,
+    data: ListPageData | None = None,
+) -> None:
+    task = asyncio.create_task(
+        render_search_with_list(
+            bot=bot,
+            chat_id=chat_id,
+            message_id=message_id,
+            list_text=list_text,
+            query=query,
+            data=data,
+        ),
+        name=f"pot-search-list-{chat_id}",
     )
     _pending_renders.add(task)
     task.add_done_callback(_on_done)

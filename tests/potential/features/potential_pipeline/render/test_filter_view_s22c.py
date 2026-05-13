@@ -102,14 +102,14 @@ class TestFilterKeyboardWithData:
         assert next_btn.callback_data is not None
         assert next_btn.callback_data.startswith("fp:")
 
-    def test_single_page_no_pagination_row(self) -> None:
-        """Only 3 items, 1 page: cards + 2 filter rows + back/reset."""
+    def test_single_page_shows_pagination_row(self) -> None:
+        """3 items, 1 page: cards + pagination + 2 filter rows + back/reset (S24)."""
         kb = build_filter_keyboard(
             active=FilterCategory.TRACK_A,
             counts=_counts(),
             data=_data(3, total_pages=1),
         )
-        assert len(kb.inline_keyboard) == 4
+        assert len(kb.inline_keyboard) == 5
 
     def test_filter_buttons_still_present(self) -> None:
         kb = build_filter_keyboard(

@@ -81,7 +81,9 @@ def build_list_text(data: ListPageData, *, today: date | None = None) -> str:
     offset = (data.page - 1) * PAGE_SIZE
     for i, row in enumerate(data.rows, start=offset + 1):
         state_lines = format_candidate_state_lines(
-            row, today=today, filter_=data.filter,
+            row,
+            today=today,
+            filter_=data.filter,
         )
         display_name = format_list_name(row.name)
         lines.append(
@@ -97,10 +99,11 @@ def build_list_keyboard(data: ListPageData) -> InlineKeyboardMarkup:
     if card_row:
         rows.append(card_row)
 
-    if data.total_pages > 1 or data.rows:
+    if data.rows:
         rows.append(
             build_pagination_row(
-                data, page_callback=lambda p: PotListPage(page=p).pack(),
+                data,
+                page_callback=lambda p: PotListPage(page=p).pack(),
             )
         )
 
@@ -110,6 +113,10 @@ def build_list_keyboard(data: ListPageData) -> InlineKeyboardMarkup:
     if data.filter is None:
         filter_label = ListTemplates.btn_filter()
         filter_style = "primary"
+    elif data.sub_filter is not None:
+        sub_icon = FilterMenuTemplates.sub_icon(data.sub_filter)
+        filter_label = f"🎯 {sub_icon}"
+        filter_style = "success"
     else:
         short_label = FilterMenuTemplates.category_label_for_header(data.filter.value)
         filter_label = f"🎯 {short_label}"

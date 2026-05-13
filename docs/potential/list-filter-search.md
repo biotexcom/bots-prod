@@ -79,17 +79,19 @@ FINAL(1) → DIF(2) → DONOR_VERDICT(3) → ANALYSES(4) → TREATMENT(5) → WA
 
 Маппинг фильтр → совпавший трек: TRACK_A→"A", TRACK_B→"B", TRACK_C→"C", TRACK_D→"D". Фильтры NEW и IDLE не имеют активных треков → промоции нет.
 
-## Пагинация и выбор карточки на всех экранах (S22c §2/§13/§16)
+## Пагинация и выбор карточки на всех экранах (S22c §2/§13/§16, S24 §2)
 
-Кнопки выбора карточки `[1][2][3][4][5]` и пагинация `[⏮][◀] N/M [▶][⏭]` отображаются на ВСЕХ экранах списка:
+Кнопки выбора карточки `[1][2][3][4][5]` и пагинация `[⏮][◀] N/M [▶][⏭]` отображаются на ВСЕХ экранах списка **всегда, когда есть записи** (S24: убрано условие `total_pages > 1`). Пустой список (0 записей) скрывает обе строки.
 
 | Экран | Выбор карточки | Пагинация | Callback prefix |
 |---|---|---|---|
 | Основной список | ✅ | ✅ | `lp:` (PotListPage) |
-| Меню фильтра (фильтр активен) | ✅ | ✅ | `fp:` (PotFilterPage) |
-| Результаты поиска | ✅ | ✅ | `sp:` (PotSearchPage) |
+| Меню фильтра (overlay) | ✅ | ✅ | `fp:` (PotFilterPage) |
+| Поисковый overlay | ✅ | ✅ | `sp:` (PotSearchPage) |
 
 Каждый экран использует свой callback prefix для пагинации, чтобы хендлер рисовал правильную клавиатуру (фильтрную, поисковую или основную).
+
+Overlay-рендеры (`fire_and_forget_filter_keyboard`, `fire_and_forget_search_keyboard`) получают `data: ListPageData` и передают его в keyboard builder, чтобы card selection и pagination не исчезали при переключении overlay.
 
 ### Клавиатура фильтра (фильтр активен, >5 результатов)
 ```
@@ -156,18 +158,43 @@ FINAL(1) → DIF(2) → DONOR_VERDICT(3) → ANALYSES(4) → TREATMENT(5) → WA
 
 Одноиконочные (`🆕`, `🔖`, `💤`) не имеют подфильтров.
 
-### Навигация
+### Навигация (S24 §1)
 
 | Откуда | Назад | Сбросить |
 |---|---|---|
-| Level 2 | Убрать подфильтр → Level 1 | Убрать всё → основной список |
-| Level 1 | Основной список (фильтр сохранён) | Убрать всё → основной список |
+| Level 2 (подфильтр) | **Сразу** к списку (1 клик). Подфильтр **остаётся активным** в Redis — список показывает только отфильтрованные контакты. Кнопка фильтра на списке показывает иконку подфильтра (e.g. `🎯 ✈️`). | Убрать всё → основной список |
+| Level 1 (категория) | Основной список (фильтр сохранён) | Убрать всё → основной список |
+
+**Кнопка фильтра на списке:**
+| Состояние | Лейбл | Цвет |
+|---|---|---|
+| Нет фильтра | `🎯 Фильтр` | 🔵 primary |
+| Фильтр без подфильтра | `🎯 ✈️💉` (иконки категории) | 🟢 success |
+| Фильтр + подфильтр | `🎯 ✈️` (иконка подфильтра) | 🟢 success |
 
 ### Красная кнопка при пустом подфильтре (S22d §18)
 Подфильтр-кнопка с 0 контактами → 🔴 красная. Тап → popup «Нет кандидаток в этой категории».
 
 ## Красная кнопка поиска (S22d §18)
 Кнопка поиска `[🔍 «query»]` при 0 результатах → 🔴 красная (danger). При >0 → 🟢 зелёная (success).
+
+## Fire-and-forget рендеры (S24 §3)
+
+Все рендеры в handlers фильтра и поиска — fire-and-forget (`asyncio.create_task` + strong-ref set). Handler: получить данные → fire-and-forget render → return. Trainee не ждёт ответа от Telegram API.
+
+| Handler | Render |
+|---|---|
+| `handle_open_filter_menu` | `fire_and_forget_filter_keyboard` |
+| `handle_pot_filter_pick` | `fire_and_forget_filter_with_list` |
+| `handle_pot_filter_reset` | `fire_and_forget_list_render` |
+| `handle_pot_filter_back_to_list` | `fire_and_forget_list_render` |
+| `handle_pot_sub_filter_pick` | `fire_and_forget_filter_with_list` |
+| `handle_pot_filter_page` | `fire_and_forget_filter_with_list` |
+| `handle_open_search` | `fire_and_forget_search_keyboard` |
+| `handle_search_text_input` | `fire_and_forget_search_with_list` |
+| `handle_search_reset` | `fire_and_forget_search_with_list` |
+| `handle_search_back` | `fire_and_forget_list_render` |
+| `handle_pot_search_page` | `fire_and_forget_search_with_list` |
 
 ## Redis pipeline (S22d §19)
 `RedisPotentialSession.get_handler_state(tid)` читает `main_msg_id` + `pot:session:{tid}` за один pipeline round-trip (~10ms вместо ~20ms).

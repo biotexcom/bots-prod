@@ -34,9 +34,13 @@ def _lang() -> Generator[None]:
 
 def _row(i: int) -> CandidateRow:
     return CandidateRow(
-        id=i, name=f"n{i}", pipeline_added_at=datetime(2026, 4, 1),
-        final=None, card_mode=CardMode.NORMAL,
-        priority_group=PriorityGroup.NEW, sort_key=(0, 0, 0.0, -i),
+        id=i,
+        name=f"n{i}",
+        pipeline_added_at=datetime(2026, 4, 1),
+        final=None,
+        card_mode=CardMode.NORMAL,
+        priority_group=PriorityGroup.NEW,
+        sort_key=(0, 0, 0.0, -i),
         track_a=PeriodTrackState(kind=TrackStateKind.EMPTY),
         track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
@@ -47,8 +51,12 @@ def _row(i: int) -> CandidateRow:
 def _data(n: int, *, page: int = 1, total_pages: int = 1) -> ListPageData:
     return ListPageData(
         rows=tuple(_row(i) for i in range(1, n + 1)),
-        page=page, total_pages=total_pages, total=n,
-        filter=None, counts={}, search_query="test",
+        page=page,
+        total_pages=total_pages,
+        total=n,
+        filter=None,
+        counts={},
+        search_query="test",
     )
 
 
@@ -61,7 +69,8 @@ class TestSearchKeyboardWithData:
     def test_with_data_adds_card_and_pagination_rows(self) -> None:
         """4 rows: cards + pagination + status + back/reset."""
         kb = build_search_keyboard(
-            query="test", data=_data(5, total_pages=2),
+            query="test",
+            data=_data(5, total_pages=2),
         )
         assert len(kb.inline_keyboard) == 4
 
@@ -73,23 +82,28 @@ class TestSearchKeyboardWithData:
 
     def test_pagination_uses_sp_prefix(self) -> None:
         kb = build_search_keyboard(
-            query="test", data=_data(5, page=1, total_pages=3),
+            query="test",
+            data=_data(5, page=1, total_pages=3),
         )
         pagination_row = kb.inline_keyboard[1]
         next_btn = pagination_row[3]
         assert next_btn.callback_data is not None
         assert next_btn.callback_data.startswith("sp:")
 
-    def test_single_page_no_pagination_row(self) -> None:
-        """3 rows: cards + status + back/reset."""
+    def test_single_page_shows_pagination_row(self) -> None:
+        """3 rows: cards + pagination + status + back/reset (S24)."""
         kb = build_search_keyboard(query="test", data=_data(3, total_pages=1))
-        assert len(kb.inline_keyboard) == 3
+        assert len(kb.inline_keyboard) == 4
 
     def test_no_query_no_data_rows(self) -> None:
         """No query → no card rows even if data provided."""
         empty = ListPageData(
-            rows=(), page=1, total_pages=0, total=0,
-            filter=None, counts={},
+            rows=(),
+            page=1,
+            total_pages=0,
+            total=0,
+            filter=None,
+            counts={},
         )
         kb = build_search_keyboard(query=None, data=empty)
         assert len(kb.inline_keyboard) == 2

@@ -128,15 +128,15 @@ async def test_e2e_filter_menu_open(  # type: ignore[no-untyped-def]
 
     await e2e_bot.click_button(PotFilterMeta(action=PotFilterAction.OPEN).pack())
 
-    # S18b menu: 6 icon buttons (3+3) + back + reset = 8 buttons total
+    # S24: card selection (5) + pagination (5) + 6 category (3+3) + back + reset = 18
     last = e2e_bot.get_last_bot_message()
     assert last is not None
     rm = last.reply_markup or {}
     rows = rm.get("inline_keyboard") or []
     btn_count = sum(len(r) for r in rows)
-    assert btn_count == 8, (
-        "expected 8 buttons (6 category + back + reset) in S18b filter menu, "
-        f"got {btn_count}"
+    assert btn_count == 18, (
+        "expected 18 buttons (5 cards + 5 pagination + 6 category + back + reset) "
+        f"in filter menu with data, got {btn_count}"
     )
 
 

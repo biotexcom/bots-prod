@@ -1,9 +1,8 @@
-"""Filter menu render — 3×2 icon-only keyboard + reset/back row (Phase S18b).
+"""Filter menu render — card selection + pagination + category icons + back/reset.
 
-Design §4.6: icon buttons without text. Active = green, count=0 = red.
-Overlay-style: two render modes:
-  - keyboard-only (open/back) via edit_keyboard
-  - text+keyboard (pick/reset) via edit_message
+Icon buttons without text. Active = green, count=0 = red.
+Two render modes: keyboard-only (open) via edit_keyboard,
+text+keyboard (pick/reset) via edit_message. Both fire-and-forget.
 """
 
 from __future__ import annotations
@@ -77,7 +76,6 @@ def build_filter_keyboard(
         card_row = build_card_selection_row(data)
         if card_row:
             rows.append(card_row)
-        if data.total_pages > 1:
             rows.append(
                 build_pagination_row(
                     data,
@@ -142,8 +140,9 @@ async def render_filter_keyboard_only(
     message_id: int,
     active: FilterCategory | None,
     counts: dict[FilterCategory, int],
+    data: ListPageData | None = None,
 ) -> None:
-    kb = build_filter_keyboard(active=active, counts=counts)
+    kb = build_filter_keyboard(active=active, counts=counts, data=data)
     await edit_keyboard(bot, chat_id=chat_id, message_id=message_id, reply_markup=kb)
 
 
@@ -160,8 +159,11 @@ async def render_filter_with_list(
     sub_counts: dict[SubFilterKind, int] | None = None,
 ) -> None:
     kb = build_filter_keyboard(
-        active=active, counts=counts, data=data,
-        sub_filter=sub_filter, sub_counts=sub_counts,
+        active=active,
+        counts=counts,
+        data=data,
+        sub_filter=sub_filter,
+        sub_counts=sub_counts,
     )
     await edit_message(
         bot, chat_id=chat_id, message_id=message_id, text=list_text, reply_markup=kb
@@ -173,7 +175,7 @@ def _on_render_done(task: asyncio.Task[None]) -> None:
     if task.cancelled():
         return
     if (exc := task.exception()) is not None:
-        logger.error("filter_render_failed", exc_info=exc)
+        logger.error("filter_render_failed", task_name=task.get_name(), exc_info=exc)
 
 
 def fire_and_forget_filter_keyboard(
@@ -183,6 +185,7 @@ def fire_and_forget_filter_keyboard(
     message_id: int,
     active: FilterCategory | None,
     counts: dict[FilterCategory, int],
+    data: ListPageData | None = None,
 ) -> None:
     task = asyncio.create_task(
         render_filter_keyboard_only(
@@ -191,6 +194,7 @@ def fire_and_forget_filter_keyboard(
             message_id=message_id,
             active=active,
             counts=counts,
+            data=data,
         ),
         name=f"pot-filter-kb-{chat_id}",
     )
