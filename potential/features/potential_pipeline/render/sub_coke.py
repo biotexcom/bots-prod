@@ -65,8 +65,8 @@ def build_sub_coke_keyboard(*, contact_id: int) -> InlineKeyboardMarkup:
                     contact_id=contact_id,
                 ),
                 _btn(
-                    CokeActiveTemplates.btn_reschedule(),
-                    PeriodSubAction.COKE_RESCHEDULE,
+                    CokeActiveTemplates.btn_extend(),
+                    PeriodSubAction.COKE_EXTEND,
                     contact_id=contact_id,
                 ),
             ],

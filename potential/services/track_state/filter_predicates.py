@@ -125,7 +125,10 @@ CATEGORY_SUBS: Final[dict[FilterCategory, tuple[SubFilterKind, ...]]] = {
 
 def matches_sub_filter(sub: SubFilterKind, row: CandidateRow) -> bool:
     if sub == SubFilterKind.COKE:
-        return row.track_a.kind == TrackStateKind.COKE_ACTIVE
+        return row.track_a.kind in {
+            TrackStateKind.COKE_ACTIVE,
+            TrackStateKind.WAITING_COKE,
+        }
     if sub == SubFilterKind.PERIOD:
         return row.track_a.kind == TrackStateKind.WAITING_PERIOD
     if sub == SubFilterKind.DOCTOR:

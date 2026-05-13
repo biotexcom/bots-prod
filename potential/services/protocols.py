@@ -104,15 +104,14 @@ class PeriodWaitingCompleter(Protocol):
 
 
 @runtime_checkable
-class CokeStartTransition(Protocol):
-    async def start_coke_from_waiting(
+class CokeStarter(Protocol):
+    async def start_coke(
         self,
         *,
         contact_id: int,
         telegram_id: int,
-        previous_waiting_event_id: int,
         start_date: date,
-    ) -> tuple[int, int]: ...
+    ) -> int: ...
 
 
 @runtime_checkable

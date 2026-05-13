@@ -9,7 +9,7 @@ from potential.services.period_service import PeriodService
 from potential.services.protocols import (
     CokeExtender,
     CokeFinisher,
-    CokeStartTransition,
+    CokeStarter,
     CokeStopper,
     PeriodCanceller,
     PeriodReschedule,
@@ -28,7 +28,7 @@ class PeriodServiceProvider(Provider):
         PeriodService,
         PeriodWaitingSaver,
         PeriodWaitingCompleter,
-        CokeStartTransition,
+        CokeStarter,
         PeriodReschedule,
         PeriodCanceller,
         CokeFinisher,

@@ -4,7 +4,8 @@ Drives the real PeriodService against a real CandidateEventsRepository
 (test_pool) and asserts compute_track_a returns the expected state after
 each transition. Exercises:
 - save_waiting_period -> WAITING_PERIOD
-- start_coke_from_waiting (transactional) -> COKE_ACTIVE
+- complete_period_waiting -> WAITING_COKE (S27)
+- start_coke -> COKE_ACTIVE (S27)
 - finish_coke -> CLOSED_SUCCESS
 - alternative: cancel_waiting_period -> CLOSED_NEGATIVE (period_cancelled)
 - alternative: stop_coke -> CLOSED_NEGATIVE (stopped_coke)
@@ -53,14 +54,23 @@ async def test_full_cycle_waiting_to_coke_to_finished(
     assert state.expected == date(2026, 4, 25)
     assert state.waiting_event_id == waiting_id
 
-    # 2. Trainee clicks [💊 Пьёт коки] -- use a start_date in the past so
-    #    `closed_at` (== DB event timestamp = today) is AFTER start_date,
-    #    giving a positive coke_total_days when we finish shortly after.
-    past_start = date(2024, 1, 1)
-    await service.start_coke_from_waiting(
+    # 2a. Manager clicks [🟢 Начались] → WAITING_COKE (S27)
+    await service.complete_period_waiting(
         contact_id=contact.id,
         telegram_id=99,
         previous_waiting_event_id=waiting_id,
+        period_date=date(2026, 4, 25),
+    )
+    events = await repo.get_for_contact(contact.id)
+    state = compute_track_a(events, now=date(2026, 4, 26))
+    assert state.kind == TrackStateKind.WAITING_COKE
+    assert state.period_date == date(2026, 4, 25)
+
+    # 2b. Manager clicks [💊 Коки] → calendar → start_coke → COKE_ACTIVE
+    past_start = date(2024, 1, 1)
+    await service.start_coke(
+        contact_id=contact.id,
+        telegram_id=99,
         start_date=past_start,
     )
     events = await repo.get_for_contact(contact.id)
@@ -129,13 +139,17 @@ async def test_stop_coke_persists_days_and_reason(
         telegram_id=99,
         expected_date=date(2026, 4, 25),
     )
-    completed_id, coke_id = await service.start_coke_from_waiting(
+    await service.complete_period_waiting(
         contact_id=contact.id,
         telegram_id=99,
         previous_waiting_event_id=waiting_id,
-        start_date=date(2024, 1, 1),  # past -> positive day count
+        period_date=date(2026, 4, 25),
     )
-    _ = completed_id
+    coke_id = await service.start_coke(
+        contact_id=contact.id,
+        telegram_id=99,
+        start_date=date(2024, 1, 1),
+    )
     await service.stop_coke(
         contact_id=contact.id,
         telegram_id=99,

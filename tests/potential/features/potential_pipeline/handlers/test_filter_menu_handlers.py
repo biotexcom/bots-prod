@@ -107,9 +107,12 @@ async def test_open_menu_renders_with_no_active_filter(
 # ---- pick category --------------------------------------------------------
 
 
-async def test_pick_already_active_pops_alert(
+async def test_pick_already_active_reenters_filter_menu(
     session: RedisPotentialSession,
+    redis: FakeRedis,
 ) -> None:
+    """S27 §1: tapping active filter re-renders filter keyboard (no popup)."""
+    await _set_msg_id(redis, 42, 999)
     await session.save_ui_state(
         42,
         page=1,
@@ -119,17 +122,24 @@ async def test_pick_already_active_pops_alert(
     cb_data = PotFilterPick(category=FilterCategory.TRACK_A)
     ca = AsyncMock()
     ca.text = None
+    counts = AsyncMock()
+    counts.compute_counts.return_value = {
+        **dict.fromkeys(FilterCategory, 0),
+        FilterCategory.TRACK_A: 5,
+    }
+    fetcher = _list_fetcher()
 
     await handle_pot_filter_pick(
         _cb(),
         cb_data,
         ca,
         session=session,
-        counts_reader=AsyncMock(),
-        list_fetcher=_list_fetcher(),
+        counts_reader=counts,
+        list_fetcher=fetcher,
     )
-    assert ca.text is not None
-    assert "уже выбран" in ca.text or "tanlangan" in ca.text
+    assert ca.text is None
+    counts.compute_counts.assert_awaited_once()
+    fetcher.fetch_page.assert_awaited_once()
 
 
 async def test_pick_count_zero_pops_alert(

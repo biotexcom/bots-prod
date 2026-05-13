@@ -137,6 +137,16 @@ class TestListVisibleTracks:
         visible = list_visible_tracks(row)
         assert visible == ["B"]
 
+    def test_waiting_coke_visible_as_a(self) -> None:
+        row = _row(
+            track_a=PeriodTrackState(
+                kind=TrackStateKind.WAITING_COKE,
+                period_date=TODAY,
+            ),
+        )
+        visible = list_visible_tracks(row)
+        assert visible == ["A"]
+
     def test_all_empty_returns_empty(self) -> None:
         row = _row()
         visible = list_visible_tracks(row)
@@ -254,6 +264,15 @@ class TestComputePriorityGroup:
             )
         )
         assert compute_priority_group(row) == PriorityGroup.WAITING_DONOR_VERDICT
+
+    def test_waiting_coke(self) -> None:
+        row = _row(
+            track_a=PeriodTrackState(
+                kind=TrackStateKind.WAITING_COKE,
+                period_date=TODAY,
+            )
+        )
+        assert compute_priority_group(row) == PriorityGroup.COKE
 
     def test_other_active(self) -> None:
         row = _row(

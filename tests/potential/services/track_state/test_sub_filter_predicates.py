@@ -75,6 +75,15 @@ class TestMatchesSubFilter:
         row = _row(track_a=PeriodTrackState(kind=TrackStateKind.COKE_ACTIVE))
         assert matches_sub_filter(SubFilterKind.COKE, row) is True
 
+    def test_coke_matches_waiting_coke(self) -> None:
+        row = _row(
+            track_a=PeriodTrackState(
+                kind=TrackStateKind.WAITING_COKE,
+                period_date=date(2026, 5, 13),
+            ),
+        )
+        assert matches_sub_filter(SubFilterKind.COKE, row) is True
+
     def test_coke_rejects_waiting_period(self) -> None:
         row = _row(track_a=PeriodTrackState(kind=TrackStateKind.WAITING_PERIOD))
         assert matches_sub_filter(SubFilterKind.COKE, row) is False

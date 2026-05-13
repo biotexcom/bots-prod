@@ -275,6 +275,9 @@ async def handle_pot_card_action(
 
     if action == CardAction.PERIOD:
         # Lazy imports avoid loading Track A flow modules unless PERIOD clicked.
+        from potential.features.potential_pipeline.handlers.track_a.coke_start_picker import (  # noqa: E501
+            enter_coke_picker,
+        )
         from potential.features.potential_pipeline.handlers.track_a.dispatcher import (
             handle_period_entry,
         )
@@ -288,6 +291,7 @@ async def handle_pot_card_action(
             contact_id=contact_id,
             card_fetcher=card_fetcher,
             enter_period_picker=enter_period_picker,
+            enter_coke_picker=enter_coke_picker,
         )
         return
 

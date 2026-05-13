@@ -54,7 +54,7 @@ logger = structlog.get_logger(__name__)
 
 
 def _track_a_label(kind: TrackStateKind) -> str:
-    if kind == TrackStateKind.COKE_ACTIVE:
+    if kind in {TrackStateKind.COKE_ACTIVE, TrackStateKind.WAITING_COKE}:
         return MainCardTemplates.btn_coke()
     return MainCardTemplates.btn_period()
 
@@ -136,6 +136,7 @@ def _edit_button(
     return InlineKeyboardButton(
         text=MainCardTemplates.btn_edit(),
         web_app=WebAppInfo(url=f"{webapp_url}/?contact_id={contact_id}"),
+        style="primary",
     )
 
 

@@ -42,13 +42,6 @@ class FilterMenuTemplates:
         return _t(ru="◀ Назад", uz="◀ Orqaga")
 
     @staticmethod
-    def popup_already_active() -> str:
-        return _t(
-            ru="Этот фильтр уже выбран",
-            uz="Bu filtr allaqachon tanlangan",
-        )
-
-    @staticmethod
     def popup_nothing_to_reset() -> str:
         return _t(
             ru="Нечего сбрасывать",

@@ -1,6 +1,7 @@
-"""[📅 Продлить] coke compound 2-stage flow.
+"""[📅 Продлить] coke text-only flow.
 
-reason text → new start_date (Phase S14 Rule 12).
+S27: simplified from 2-stage (text+calendar) to single-stage text-only.
+After LLM normalization, date is automatic (business_today()).
 """
 
 from __future__ import annotations
@@ -14,8 +15,8 @@ from aiogram.types import CallbackQuery, Message
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
+from libs.common.time import business_today
 from libs.config import Settings
-from libs.flows.date_picker import build_calendar
 from libs.flows.text_input_llm import (
     FlowStepAction,
     FlowStepCb,
@@ -23,8 +24,6 @@ from libs.flows.text_input_llm import (
     create_text_input_llm_router,
     normalize_text_input,
 )
-from libs.i18n import _lang_var
-from libs.telegram.calendar import CalendarCallback
 from libs.templates.flows import FlowPrompts, flow_prompt_text_input
 from potential.features.potential_pipeline.callbacks import (
     PeriodSub,
@@ -32,7 +31,6 @@ from potential.features.potential_pipeline.callbacks import (
 )
 from potential.features.potential_pipeline.render.flow_screen import (
     make_flow_screen_builder,
-    show_stage2_calendar,
 )
 from potential.features.potential_pipeline.render.llm_error_banner import (
     format_llm_error_banner,
@@ -50,7 +48,6 @@ logger = structlog.get_logger(__name__)
 
 class CokeExtendSG(StatesGroup):
     waiting_input = State()
-    waiting_new_date = State()
 
 
 def create_coke_extend_router() -> Router:
@@ -71,7 +68,9 @@ def create_coke_extend_router() -> Router:
         state: FSMContext,
         llm: FromDishka[LLMNormalizer],
         card_fetcher: FromDishka[CardFetcher],
+        extender: FromDishka[CokeExtender],
         bot: FromDishka[Bot],
+        settings: FromDishka[Settings],
     ) -> None:
         ctx = await normalize_text_input(msg, state, llm)
         if ctx.llm_failed:
@@ -90,19 +89,47 @@ def create_coke_extend_router() -> Router:
                 error_banner=banner,
             )
             return
-        await state.update_data(
-            reason_short_ru=ctx.short_ru,
-            reason_short_uz=ctx.short_uz,
-            reason_full_ru=ctx.full_ru,
-            reason_full_uz=ctx.full_uz,
+        card = await card_fetcher.fetch_card(
+            contact_id=ctx.entity_id,
+            telegram_id=ctx.telegram_id,
         )
-        await state.set_state(CokeExtendSG.waiting_new_date)
-        await show_stage2_calendar(
-            bot=bot,
-            ctx=ctx,
-            cancel_label=FlowPrompts.calendar_cancel_label(),
-            card_fetcher=card_fetcher,
-            lang=_lang_var.get(),
+        prev = card.track_a.coke_event_id
+        if prev is None:
+            logger.warning(
+                "coke_extend_no_active_coke",
+                telegram_id=ctx.telegram_id,
+                contact_id=ctx.entity_id,
+            )
+            await state.clear()
+            fire_and_forget_card_render(
+                bot,
+                ctx.telegram_id,
+                card,
+                msg_id=ctx.entry_msg_id,
+                webapp_url=settings.call.webapp_url,
+            )
+            return
+        await state.clear()
+        await extender.extend_coke(
+            contact_id=ctx.entity_id,
+            telegram_id=ctx.telegram_id,
+            previous_event_id=prev,
+            new_start_date=business_today(),
+            short_ru=ctx.short_ru,
+            short_uz=ctx.short_uz,
+            full_ru=ctx.full_ru,
+            full_uz=ctx.full_uz,
+        )
+        card2 = await card_fetcher.fetch_card(
+            contact_id=ctx.entity_id,
+            telegram_id=ctx.telegram_id,
+        )
+        fire_and_forget_card_render(
+            bot,
+            ctx.telegram_id,
+            card2,
+            msg_id=ctx.entry_msg_id,
+            webapp_url=settings.call.webapp_url,
         )
 
     @parent.callback_query(
@@ -111,101 +138,6 @@ def create_coke_extend_router() -> Router:
     )
     @inject
     async def stage1_cancel(
-        cb: CallbackQuery,
-        state: FSMContext,
-        card_fetcher: FromDishka[CardFetcher],
-        bot: FromDishka[Bot],
-    ) -> None:
-        assert cb.from_user is not None
-        data = await state.get_data()
-        telegram_id = cb.from_user.id
-        entity_id = int(data.get("contact_id", 0))
-        entry_msg_id = int(data.get("entry_msg_id", 0))
-        await state.set_state(None)
-        card = await card_fetcher.fetch_card(
-            contact_id=entity_id,
-            telegram_id=telegram_id,
-        )
-        fire_and_forget_sub_coke_render(
-            bot,
-            telegram_id,
-            card=card,
-            state=card.track_a,
-            msg_id=entry_msg_id,
-        )
-
-    @parent.callback_query(
-        StateFilter(CokeExtendSG.waiting_new_date),
-        CalendarCallback.filter(),
-    )
-    @inject
-    async def stage2_calendar_step(
-        cb: CallbackQuery,
-        callback_data: CalendarCallback,
-        state: FSMContext,
-        extender: FromDishka[CokeExtender],
-        card_fetcher: FromDishka[CardFetcher],
-        bot: FromDishka[Bot],
-        settings: FromDishka[Settings],
-    ) -> None:
-        lang = _lang_var.get()
-        calendar = build_calendar(lang)
-        selected, chosen = await calendar.process_selection(cb, callback_data)
-        if not selected:
-            return
-        assert chosen is not None
-        assert cb.from_user is not None
-        telegram_id = cb.from_user.id
-        data = await state.get_data()
-        entity_id = int(data.get("contact_id", 0))
-        entry_msg_id = int(data.get("entry_msg_id", 0))
-        short_ru = str(data.get("reason_short_ru", ""))
-        short_uz = str(data.get("reason_short_uz", ""))
-        full_ru = str(data.get("reason_full_ru", ""))
-        full_uz = str(data.get("reason_full_uz", ""))
-
-        card = await card_fetcher.fetch_card(
-            contact_id=entity_id,
-            telegram_id=telegram_id,
-        )
-        prev = card.track_a.coke_event_id
-        if prev is None:
-            logger.warning(
-                "coke_extend_no_active_coke",
-                telegram_id=telegram_id,
-                contact_id=entity_id,
-            )
-            await state.clear()
-            return
-        await state.clear()
-        await extender.extend_coke(
-            contact_id=entity_id,
-            telegram_id=telegram_id,
-            previous_event_id=prev,
-            new_start_date=chosen.date(),
-            short_ru=short_ru,
-            short_uz=short_uz,
-            full_ru=full_ru,
-            full_uz=full_uz,
-        )
-        card2 = await card_fetcher.fetch_card(
-            contact_id=entity_id,
-            telegram_id=telegram_id,
-        )
-        fire_and_forget_card_render(
-            bot,
-            telegram_id,
-            card2,
-            msg_id=entry_msg_id,
-            webapp_url=settings.call.webapp_url,
-        )
-
-    @parent.callback_query(
-        StateFilter(CokeExtendSG.waiting_new_date),
-        FlowStepCb.filter(F.step == FlowStepAction.CANCEL),
-    )
-    @inject
-    async def stage2_cancel(
         cb: CallbackQuery,
         state: FSMContext,
         card_fetcher: FromDishka[CardFetcher],

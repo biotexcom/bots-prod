@@ -29,6 +29,7 @@ logger = structlog.get_logger(__name__)
 
 
 EnterPeriodPicker = Callable[..., Awaitable[None]]
+EnterCokePicker = Callable[..., Awaitable[None]]
 
 
 async def handle_period_entry(
@@ -38,6 +39,7 @@ async def handle_period_entry(
     contact_id: int,
     card_fetcher: CardFetcher,
     enter_period_picker: EnterPeriodPicker,
+    enter_coke_picker: EnterCokePicker,
 ) -> None:
     """Pure business-free dispatch: fetch card, branch on track_a.kind.
 
@@ -98,6 +100,20 @@ async def handle_period_entry(
             card=card,
             state=track_a,
             msg_id=msg_id,
+        )
+        return
+
+    if track_a.kind == TrackStateKind.WAITING_COKE:
+        logger.info(
+            "track_a_dispatch_coke_picker",
+            telegram_id=telegram_id,
+            contact_id=contact_id,
+        )
+        await enter_coke_picker(
+            callback,
+            state,
+            contact_id,
+            card_fetcher=card_fetcher,
         )
         return
 

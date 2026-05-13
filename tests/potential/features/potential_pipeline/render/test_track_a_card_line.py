@@ -39,6 +39,15 @@ class TestTrackALines:
         assert "⚠️" in lines[0].text
         assert "2 дн. назад" in lines[0].text
 
+    def test_waiting_coke_shows_period_success_line(self) -> None:
+        state = PeriodTrackState(
+            kind=TrackStateKind.WAITING_COKE,
+            period_date=date(2026, 5, 13),
+        )
+        lines = build_track_a_lines(state, TODAY)
+        assert len(lines) == 1
+        assert "🟢 🌙" in lines[0].text
+
     def test_coke_active_two_lines(self) -> None:
         state = PeriodTrackState(
             kind=TrackStateKind.COKE_ACTIVE,
@@ -193,6 +202,16 @@ class TestTrackALines:
         lines = build_track_a_lines(state, TODAY)
         coke_line = next(tl for tl in lines if "💊" in tl.text)
         assert "21/21" in coke_line.text
+
+
+class TestEditButtonStyle:
+    def test_edit_button_styled_primary(self) -> None:
+        from potential.features.potential_pipeline.render.main_card import _edit_button
+
+        btn = _edit_button(contact_id=1, webapp_url="https://example.com")
+        assert btn is not None
+        assert btn.web_app is not None
+        assert btn.style == "primary"
 
 
 class TestCokeSortDate:

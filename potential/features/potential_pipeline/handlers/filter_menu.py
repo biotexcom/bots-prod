@@ -73,7 +73,11 @@ async def handle_open_filter_menu(
             sub_filter=None,
         )
         await state.set_state(None)
-    current_sub = parse_sub_filter_or_default(ui["sub_filter"]) if not ui["search_query"] else None
+    current_sub = (
+        parse_sub_filter_or_default(ui["sub_filter"])
+        if not ui["search_query"]
+        else None
+    )
     counts = await counts_reader.compute_counts(tid)
     page_data = await list_fetcher.fetch_page(
         tid,
@@ -107,7 +111,30 @@ async def handle_pot_filter_pick(
     active = parse_filter_or_default(ui["filter"])
     chosen = callback_data.category
     if active == chosen:
-        callback_answer.text = FilterMenuTemplates.popup_already_active()
+        if msg_id is None:
+            logger.warning("pot_filter_reentry_no_msg_id", telegram_id=tid)
+            return
+        current_sub = parse_sub_filter_or_default(ui["sub_filter"])
+        counts = await counts_reader.compute_counts(tid)
+        page_data = await list_fetcher.fetch_page(
+            tid,
+            filter_=active,
+            page=ui["page"] or 1,
+            sub_filter=current_sub,
+        )
+        fire_and_forget_filter_keyboard(
+            bot=callback.bot,
+            chat_id=tid,
+            message_id=msg_id,
+            active=active,
+            counts=counts,
+            data=page_data,
+        )
+        logger.info(
+            "pot_filter_reentry",
+            telegram_id=tid,
+            filter=active.value if active else None,
+        )
         return
     counts = await counts_reader.compute_counts(tid)
     if counts.get(chosen, 0) == 0:

@@ -43,6 +43,7 @@ class TrackStateKind(StrEnum):
     EMPTY = "empty"
     WAITING_PERIOD = "waiting_period"
     COKE_ACTIVE = "coke_active"
+    WAITING_COKE = "waiting_coke"
     # COKE_CLOSED dropped (S4): finished -> CLOSED_SUCCESS, stopped -> CLOSED_NEGATIVE.
     ANALYSIS_ACTIVE = "analysis_active"
     TREATMENT_ACTIVE = "treatment_active"  # S5: doctor verdict -> active treatment

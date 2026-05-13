@@ -153,19 +153,16 @@ def compute_track_a(
         elif et == EventType.ACTION_COMPLETED:
             rc = p.get("reason_code")
             if rc == ReasonCode.PERIOD_STARTED.value and waiting_event_id is not None:
-                # period_started closes waiting; the coke_course event will follow
-                # in the same transaction (complete_and_schedule) and install
-                # COKE_ACTIVE. Clear waiting tracking here.
-                period_date = expected
+                raw_pd = p.get("period_date")
+                period_date = date.fromisoformat(str(raw_pd)) if raw_pd else expected
                 waiting_event_id = None
                 waiting_chain_ids = set()
                 expected = None
                 extension_count = 0
-                # Leave `state` in a transient PeriodTrackState() -- overwritten
-                # by the coke_course event arriving immediately after. If the
-                # transaction somehow shipped only PERIOD_STARTED, the fold
-                # ends with EMPTY (defensive; unreachable under our writer).
-                state = PeriodTrackState()
+                state = PeriodTrackState(
+                    kind=TrackStateKind.WAITING_COKE,
+                    period_date=period_date,
+                )
             elif (
                 rc == ReasonCode.COKE_COURSE_FINISHED.value
                 and coke_event_id is not None

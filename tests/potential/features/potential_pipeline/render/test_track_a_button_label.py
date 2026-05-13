@@ -64,6 +64,7 @@ def _track_a_button_text(card: PotentialCardData) -> str:
         (TrackStateKind.CLOSED_SUCCESS, "🌙 Месячные"),
         (TrackStateKind.CLOSED_NEGATIVE, "🌙 Месячные"),
         (TrackStateKind.COKE_ACTIVE, "💊 Коки"),
+        (TrackStateKind.WAITING_COKE, "💊 Коки"),
     ],
 )
 def test_track_a_button_label(kind: TrackStateKind, expected: str) -> None:
@@ -74,6 +75,8 @@ def test_track_a_button_label(kind: TrackStateKind, expected: str) -> None:
         extra = {"coke_start": date(2026, 5, 1), "coke_day": 5}
     if kind in (TrackStateKind.CLOSED_SUCCESS, TrackStateKind.CLOSED_NEGATIVE):
         extra = {"closed_at": date(2026, 4, 20)}
+    if kind == TrackStateKind.WAITING_COKE:
+        extra = {"period_date": date(2026, 5, 13)}
     card = _mk_card(PeriodTrackState(kind=kind, **extra))
     assert _track_a_button_text(card) == expected
 

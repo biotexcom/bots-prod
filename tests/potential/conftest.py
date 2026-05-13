@@ -26,7 +26,7 @@ from potential.services.protocols import (
     AnalysisSubmissionMarker,
     AnalysisVerdictRecorder,
     CokeFinisher,
-    CokeStartTransition,
+    CokeStarter,
     CokeStopper,
     LLMNormalizer,
     PeriodCanceller,
@@ -127,7 +127,7 @@ class PotentialTestProvider(Provider):
     ) -> AnyOf[
         PeriodService,
         PeriodWaitingSaver,
-        CokeStartTransition,
+        CokeStarter,
         PeriodReschedule,
         PeriodCanceller,
         CokeFinisher,

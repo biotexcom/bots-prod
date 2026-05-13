@@ -46,16 +46,6 @@ def test_btn_back_differs() -> None:
     assert ru != uz
 
 
-def test_popup_already_active_differs_and_under_limit() -> None:
-    _lang_var.set("ru")
-    ru = FilterMenuTemplates.popup_already_active()
-    _lang_var.set("uz")
-    uz = FilterMenuTemplates.popup_already_active()
-    assert ru != uz
-    assert _utf16_len(ru) <= 200
-    assert _utf16_len(uz) <= 200
-
-
 def test_popup_nothing_to_reset_differs_and_under_limit() -> None:
     _lang_var.set("ru")
     ru = FilterMenuTemplates.popup_nothing_to_reset()

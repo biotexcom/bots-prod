@@ -3,7 +3,10 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 from libs.common.time import business_today
-from potential.features.potential_pipeline.render.track_line import TrackLine, status_circle
+from potential.features.potential_pipeline.render.track_line import (
+    TrackLine,
+    status_circle,
+)
 from potential.features.potential_pipeline.render.weekday import (
     format_date_with_relative,
     format_day_month_short,
@@ -58,6 +61,9 @@ def build_track_a_lines(
                 ),
             )
         ]
+
+    if state.kind == TrackStateKind.WAITING_COKE and state.period_date is not None:
+        return [_period_success_line(state.period_date, today)]
 
     if state.kind == TrackStateKind.COKE_ACTIVE:
         lines: list[TrackLine] = []

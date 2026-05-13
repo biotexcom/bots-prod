@@ -20,6 +20,7 @@ def test_track_state_kind_has_all_s4_s5_s6_members() -> None:
         "empty",
         "waiting_period",
         "coke_active",
+        "waiting_coke",
         "analysis_active",
         "treatment_active",
         "waiting_donor_verdict",

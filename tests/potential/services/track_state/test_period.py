@@ -436,6 +436,7 @@ def test_compute_track_a_kind_in_valid_subset(
         TrackStateKind.EMPTY,
         TrackStateKind.WAITING_PERIOD,
         TrackStateKind.COKE_ACTIVE,
+        TrackStateKind.WAITING_COKE,
         TrackStateKind.CLOSED_SUCCESS,
         TrackStateKind.CLOSED_NEGATIVE,
     }
@@ -623,13 +624,95 @@ def test_closed_negative_stopped_coke_carries_period_date() -> None:
         _ev(
             14,
             EventType.ACTION_CANCELLED,
-            {"previous_event_id": 9, "reason_code": "stopped_coke", "short_ru": "побочки", "short_uz": "yon"},
+            {
+                "previous_event_id": 9,
+                "reason_code": "stopped_coke",
+                "short_ru": "побочки",
+                "short_uz": "yon",
+            },
             datetime(2026, 4, 25, 14, tzinfo=UTC),
         ),
     ]
     state = compute_track_a(events, now=date(2026, 4, 26))
     assert state.kind == TrackStateKind.CLOSED_NEGATIVE
     assert state.period_date == date(2026, 4, 12)
+
+
+def test_standalone_period_started_produces_waiting_coke() -> None:
+    """S27 Bug 2/3: standalone period_started (no coke_course) → WAITING_COKE."""
+    events = [
+        _ev(
+            7,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "period_waiting", "expected_date": "2026-04-25"},
+            datetime(2026, 4, 18, 14, tzinfo=UTC),
+        ),
+        _ev(
+            8,
+            EventType.ACTION_COMPLETED,
+            {
+                "previous_event_id": 7,
+                "reason_code": "period_started",
+                "period_date": "2026-04-25",
+            },
+            datetime(2026, 4, 25, 9, tzinfo=UTC),
+        ),
+    ]
+    state = compute_track_a(events, now=date(2026, 5, 1))
+    assert state.kind == TrackStateKind.WAITING_COKE
+    assert state.period_date == date(2026, 4, 25)
+
+
+def test_period_started_followed_by_coke_still_produces_coke_active() -> None:
+    """S27: backward compat — PERIOD_STARTED + coke_course = COKE_ACTIVE."""
+    events = [
+        _ev(
+            7,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "period_waiting", "expected_date": "2026-04-25"},
+            datetime(2026, 4, 18, 14, tzinfo=UTC),
+        ),
+        _ev(
+            8,
+            EventType.ACTION_COMPLETED,
+            {"previous_event_id": 7, "reason_code": "period_started"},
+            datetime(2026, 4, 25, 9, tzinfo=UTC),
+        ),
+        _ev(
+            9,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "coke_course", "start_date": "2026-04-25"},
+            datetime(2026, 4, 25, 9, tzinfo=UTC),
+        ),
+    ]
+    state = compute_track_a(events, now=date(2026, 5, 1))
+    assert state.kind == TrackStateKind.COKE_ACTIVE
+    assert state.period_date == date(2026, 4, 25)
+    assert state.coke_start == date(2026, 4, 25)
+
+
+def test_period_started_reads_period_date_from_payload() -> None:
+    """S27: fold reads period_date from event payload when present."""
+    events = [
+        _ev(
+            7,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "period_waiting", "expected_date": "2026-04-25"},
+            datetime(2026, 4, 18, 14, tzinfo=UTC),
+        ),
+        _ev(
+            8,
+            EventType.ACTION_COMPLETED,
+            {
+                "previous_event_id": 7,
+                "reason_code": "period_started",
+                "period_date": "2026-04-20",
+            },
+            datetime(2026, 4, 20, 9, tzinfo=UTC),
+        ),
+    ]
+    state = compute_track_a(events, now=date(2026, 5, 1))
+    assert state.period_date == date(2026, 4, 20)
 
 
 def test_period_date_reset_on_new_cycle() -> None:

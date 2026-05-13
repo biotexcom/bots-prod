@@ -88,36 +88,29 @@ class PeriodService:
         )
         return eid
 
-    async def start_coke_from_waiting(
+    async def start_coke(
         self,
         *,
         contact_id: int,
         telegram_id: int,
-        previous_waiting_event_id: int,
         start_date: date,
-    ) -> tuple[int, int]:
-        completed_id, scheduled_id = await self._bulk.complete_and_schedule(
+    ) -> int:
+        eid = await self._writer.append(
             contact_id=contact_id,
-            completed_event_type=EventType.ACTION_COMPLETED,
-            completed_payload={
-                "previous_event_id": previous_waiting_event_id,
-                "reason_code": ReasonCode.PERIOD_STARTED.value,
-            },
-            scheduled_event_type=EventType.ACTION_SCHEDULED,
-            scheduled_payload={
+            event_type=EventType.ACTION_SCHEDULED,
+            payload={
                 "kind": "coke_course",
                 "start_date": start_date.isoformat(),
             },
             created_by=telegram_id,
         )
         logger.info(
-            "coke_started_from_waiting",
+            "coke_started",
             contact_id=contact_id,
             telegram_id=telegram_id,
-            completed_id=completed_id,
-            scheduled_id=scheduled_id,
+            event_id=eid,
         )
-        return completed_id, scheduled_id
+        return eid
 
     async def reschedule_waiting(
         self,

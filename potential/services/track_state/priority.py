@@ -9,7 +9,11 @@ from potential.models.list_page import CandidateRow
 from potential.models.track_state import DifTrackState
 
 ACTIVE_A: Final[frozenset[TrackStateKind]] = frozenset(
-    {TrackStateKind.WAITING_PERIOD, TrackStateKind.COKE_ACTIVE}
+    {
+        TrackStateKind.WAITING_PERIOD,
+        TrackStateKind.COKE_ACTIVE,
+        TrackStateKind.WAITING_COKE,
+    }
 )
 ACTIVE_B: Final[frozenset[TrackStateKind]] = frozenset(
     {
@@ -53,6 +57,7 @@ _TRACK_TO_GROUP: Final[dict[str, dict[TrackStateKind, PriorityGroup]]] = {
     "A": {
         TrackStateKind.WAITING_PERIOD: PriorityGroup.WAITING_PERIOD,
         TrackStateKind.COKE_ACTIVE: PriorityGroup.COKE,
+        TrackStateKind.WAITING_COKE: PriorityGroup.COKE,
     },
     "B": {
         TrackStateKind.ANALYSIS_ACTIVE: PriorityGroup.ANALYSES,

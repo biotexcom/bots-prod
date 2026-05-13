@@ -46,6 +46,7 @@ def _card(track_a: PeriodTrackState) -> MagicMock:
         (TrackStateKind.CLOSED_SUCCESS, "enter_picker"),
         (TrackStateKind.CLOSED_NEGATIVE, "enter_picker"),
         (TrackStateKind.WAITING_PERIOD, "ff_period"),
+        (TrackStateKind.WAITING_COKE, "enter_coke"),
         (TrackStateKind.COKE_ACTIVE, "ff_coke"),
     ],
 )
@@ -58,6 +59,8 @@ async def test_dispatch_by_track_a_kind(
 
     if kind == TrackStateKind.WAITING_PERIOD:
         track_a = PeriodTrackState(kind=kind, expected=date(2026, 4, 25))
+    elif kind == TrackStateKind.WAITING_COKE:
+        track_a = PeriodTrackState(kind=kind, period_date=date(2026, 4, 25))
     elif kind == TrackStateKind.COKE_ACTIVE:
         track_a = PeriodTrackState(
             kind=kind,
@@ -70,6 +73,7 @@ async def test_dispatch_by_track_a_kind(
     card_fetcher = AsyncMock()
     card_fetcher.fetch_card = AsyncMock(return_value=_card(track_a))
     enter_picker = AsyncMock()
+    enter_coke = AsyncMock()
 
     with (
         patch(
@@ -85,20 +89,29 @@ async def test_dispatch_by_track_a_kind(
             contact_id=42,
             card_fetcher=card_fetcher,
             enter_period_picker=enter_picker,
+            enter_coke_picker=enter_coke,
         )
 
         if target == "enter_picker":
             enter_picker.assert_awaited_once()
             ff_period.assert_not_called()
             ff_coke.assert_not_called()
+            enter_coke.assert_not_awaited()
         elif target == "ff_period":
             enter_picker.assert_not_awaited()
             ff_period.assert_called_once()
             ff_coke.assert_not_called()
+            enter_coke.assert_not_awaited()
+        elif target == "enter_coke":
+            enter_picker.assert_not_awaited()
+            ff_period.assert_not_called()
+            ff_coke.assert_not_called()
+            enter_coke.assert_awaited_once()
         else:
             enter_picker.assert_not_awaited()
             ff_period.assert_not_called()
             ff_coke.assert_called_once()
+            enter_coke.assert_not_awaited()
 
 
 async def test_dispatch_contact_deleted_race_returns_silently() -> None:
@@ -112,6 +125,7 @@ async def test_dispatch_contact_deleted_race_returns_silently() -> None:
         side_effect=ExceptionGroup("tg", [ContactNotFoundError(contact_id=42)]),
     )
     enter_picker = AsyncMock()
+    enter_coke = AsyncMock()
 
     with (
         patch(
@@ -127,8 +141,10 @@ async def test_dispatch_contact_deleted_race_returns_silently() -> None:
             contact_id=42,
             card_fetcher=card_fetcher,
             enter_period_picker=enter_picker,
+            enter_coke_picker=enter_coke,
         )
 
         enter_picker.assert_not_awaited()
         ff_period.assert_not_called()
         ff_coke.assert_not_called()
+        enter_coke.assert_not_awaited()

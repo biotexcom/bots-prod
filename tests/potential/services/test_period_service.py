@@ -75,28 +75,22 @@ async def test_save_waiting_period_uses_business_tz(
         monkey.undo()
 
 
-async def test_start_coke_from_waiting(
+async def test_start_coke(
     service: PeriodService,
-    bulk: AsyncMock,
+    writer: AsyncMock,
 ) -> None:
-    completed, scheduled = await service.start_coke_from_waiting(
+    eid = await service.start_coke(
         contact_id=42,
         telegram_id=99,
-        previous_waiting_event_id=7,
-        start_date=date(2026, 4, 25),
+        start_date=date(2026, 5, 13),
     )
-    assert (completed, scheduled) == (43, 44)
-    bulk.complete_and_schedule.assert_awaited_once()
-    kw = bulk.complete_and_schedule.await_args.kwargs
-    assert kw["completed_event_type"] == EventType.ACTION_COMPLETED
-    assert kw["completed_payload"] == {
-        "previous_event_id": 7,
-        "reason_code": ReasonCode.PERIOD_STARTED.value,
-    }
-    assert kw["scheduled_event_type"] == EventType.ACTION_SCHEDULED
-    assert kw["scheduled_payload"] == {
+    assert eid == 42
+    writer.append.assert_awaited_once()
+    kw = writer.append.await_args.kwargs
+    assert kw["event_type"] == EventType.ACTION_SCHEDULED
+    assert kw["payload"] == {
         "kind": "coke_course",
-        "start_date": "2026-04-25",
+        "start_date": "2026-05-13",
     }
 
 
