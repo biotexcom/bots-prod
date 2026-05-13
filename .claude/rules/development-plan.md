@@ -77,7 +77,6 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 
 | Phase | Status | Design | Plan |
 |---|---|---|---|
-| S24 — Sub-filter back navigation (1 click), always-visible pagination, list/filter/search performance | planned | `docs/plans/2026-05-12-phase-s24-design.md` | `docs/plans/2026-05-13-phase-s24.md` |
 | S25 — WebApp «✏️ Изменить» button always visible on potential card | scoped | `docs/plans/2026-05-12-phase-s25-design.md` | — |
 
 ## Persistent project rules (apply to every phase)
