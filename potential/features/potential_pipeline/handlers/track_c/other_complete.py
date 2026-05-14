@@ -91,7 +91,7 @@ def create_other_complete_router() -> Router:
             previous_event_id=prev,
         )
         await state.set_state(OtherCompleteSG.waiting_date)
-        header = build_flow_screen_text(card=card)
+        header = build_flow_screen_text(card=card, track_context="other")
         await edit_message(
             cb.bot,
             chat_id=telegram_id,

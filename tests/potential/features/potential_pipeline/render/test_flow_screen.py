@@ -18,6 +18,7 @@ from potential.models.card_data import PotentialCardData
 from potential.models.enums import CardMode, TrackStateKind
 from potential.models.track_state import (
     AnalysisTrackState,
+    DifTrackState,
     OtherTrackState,
     PeriodTrackState,
 )
@@ -131,3 +132,115 @@ class TestFlowScreenWithCokeContext:
         text = build_flow_screen_text(card=card, track_context="coke")
         assert "💊" in text
         assert "10/21" in text
+
+
+# ===== Phase S29: other/dif context + accordion + override =====
+
+
+def _mk_card_all_tracks(
+    track_a: PeriodTrackState | None = None,
+    track_c: OtherTrackState | None = None,
+    track_d: DifTrackState | None = None,
+) -> PotentialCardData:
+    return PotentialCardData(
+        contact=Contact(
+            id=1,
+            name="Зулфия",
+            created_at=datetime(2026, 5, 1),
+            updated_at=datetime(2026, 5, 1),
+        ),
+        phones=[],
+        events=[],
+        track_a=track_a or PeriodTrackState(kind=TrackStateKind.EMPTY),
+        track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
+        track_c=track_c or OtherTrackState(kind=TrackStateKind.EMPTY),
+        final=None,
+        mode=CardMode.NORMAL,
+        track_d=track_d or DifTrackState(),
+    )
+
+
+@pytest.mark.usefixtures("_lang")
+class TestFlowScreenOtherContext:
+    def test_other_context_includes_track_line(self) -> None:
+        """S29 Bug #1-4: other flow screen shows track C line."""
+        card = _mk_card_all_tracks(
+            track_c=OtherTrackState(
+                kind=TrackStateKind.OTHER_ACTIVE,
+                end_date=date(2026, 5, 18),
+                full_ru="пьёт витамины",
+                full_uz="vitamin ichmoqda",
+            ),
+        )
+        text = build_flow_screen_text(card=card, track_context="other")
+        assert "🔖" in text
+
+    def test_other_context_includes_accordion(self) -> None:
+        """S29 Bug #9: flow screen must render accordion."""
+        card = _mk_card_all_tracks(
+            track_c=OtherTrackState(
+                kind=TrackStateKind.OTHER_ACTIVE,
+                end_date=date(2026, 5, 18),
+                full_ru="пьёт витамины",
+                full_uz="vitamin ichmoqda",
+            ),
+        )
+        text = build_flow_screen_text(card=card, track_context="other")
+        assert "<blockquote expandable>" in text
+        assert "пьёт витамины" in text
+
+
+@pytest.mark.usefixtures("_lang")
+class TestFlowScreenDifContext:
+    def test_dif_context_includes_track_line(self) -> None:
+        """S29 Bug #13: dif flow screen shows track D line."""
+        card = _mk_card_all_tracks(
+            track_d=DifTrackState(
+                dif_phase="rescheduled",
+                dif_date=date(2026, 5, 20),
+                dif_full_ru="перенесли",
+                dif_full_uz="ko'chirildi",
+            ),
+        )
+        text = build_flow_screen_text(card=card, track_context="dif")
+        assert "💉" in text
+        assert "<blockquote expandable>" in text
+
+
+@pytest.mark.usefixtures("_lang")
+class TestFlowScreenAccordionForAllTracks:
+    def test_period_context_renders_accordion(self) -> None:
+        """S29 Bug #9: period flow screen must render accordion too."""
+        card = _mk_card_all_tracks(
+            track_a=PeriodTrackState(
+                kind=TrackStateKind.WAITING_PERIOD,
+                expected=date(2026, 5, 18),
+                full_ru="ждём начала",
+                full_uz="boshlanishini kutamiz",
+            ),
+        )
+        text = build_flow_screen_text(card=card, track_context="period")
+        assert "<blockquote expandable>" in text
+        assert "ждём начала" in text
+
+
+@pytest.mark.usefixtures("_lang")
+class TestFlowScreenOverride:
+    def test_override_replaces_track_accordion(self) -> None:
+        """S29 Bug #10: full_override replaces DB-fetched text on calendar screen."""
+        card = _mk_card_all_tracks(
+            track_c=OtherTrackState(
+                kind=TrackStateKind.OTHER_ACTIVE,
+                end_date=date(2026, 5, 18),
+                full_ru="old text",
+                full_uz="eski matn",
+            ),
+        )
+        text = build_flow_screen_text(
+            card=card,
+            track_context="other",
+            full_ru_override="new LLM text",
+            full_uz_override="yangi LLM matn",
+        )
+        assert "new LLM text" in text
+        assert "old text" not in text

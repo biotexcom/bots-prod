@@ -246,6 +246,8 @@ def _register_text_states(content_mw: ContentFilterMiddleware) -> None:
     )
     content_mw.register(_state_key(CokeFinishSG.waiting_date), calendar_rule)
     content_mw.register(_state_key(PeriodStartedPickerSG.waiting_date), calendar_rule)
+    content_mw.register(_state_key(OtherCancelSG.waiting_cancel_date), calendar_rule)
+    content_mw.register(_state_key(DifSkipSG.waiting_skip_date), calendar_rule)
 
 
 def register_all(
@@ -253,8 +255,8 @@ def register_all(
 ) -> None:
     """Include all sub-routers on the parent `potential_pipeline` router.
 
-    When content_mw is provided, register all 23 <waiting_input,
-    ContentRule({"text"}, send_text)> pairs. Sub-routers themselves carry no
+    When content_mw is provided, register all text + calendar
+    ContentRule pairs. Sub-routers themselves carry no
     middleware -- the global instance handles content filtering for every
     Message event regardless of which router would have matched it.
     """

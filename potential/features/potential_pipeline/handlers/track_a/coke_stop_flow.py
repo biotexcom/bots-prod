@@ -104,6 +104,8 @@ def create_coke_stop_router() -> Router:
             card_fetcher=card_fetcher,
             lang=_lang_var.get(),
             track_context="coke",
+            full_ru_override=ctx.full_ru,
+            full_uz_override=ctx.full_uz,
         )
 
     @parent.callback_query(

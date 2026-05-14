@@ -150,10 +150,13 @@ _CLOSED_KINDS = frozenset(
 )
 
 
+_INACTIVE_KINDS = _CLOSED_KINDS | {TrackStateKind.EMPTY, TrackStateKind.WAITING_COKE}
+
+
 def _is_track_abc_active(
     track: PeriodTrackState | AnalysisTrackState | OtherTrackState,
 ) -> bool:
-    return track.kind != TrackStateKind.EMPTY and track.kind not in _CLOSED_KINDS
+    return track.kind not in _INACTIVE_KINDS
 
 
 def is_track_d_active(card: PotentialCardData) -> bool:

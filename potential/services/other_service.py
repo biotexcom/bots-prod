@@ -140,22 +140,26 @@ class OtherService:
         short_uz: str,
         original_lang: str,
         normalized_by_llm: bool,
+        cancel_date: date | None = None,
         full_ru: str = "",
         full_uz: str = "",
     ) -> int:
+        payload: dict[str, object] = {
+            "previous_event_id": previous_event_id,
+            "reason_code": ReasonCode.OTHER_CANCELLED.value,
+            "short_ru": short_ru,
+            "short_uz": short_uz,
+            "full_ru": full_ru or short_ru,
+            "full_uz": full_uz or short_uz,
+            "original_lang": original_lang,
+            "normalized_by_llm": normalized_by_llm,
+        }
+        if cancel_date is not None:
+            payload["cancel_date"] = cancel_date.isoformat()
         eid = await self._writer.append(
             contact_id=contact_id,
             event_type=EventType.ACTION_CANCELLED,
-            payload={
-                "previous_event_id": previous_event_id,
-                "reason_code": ReasonCode.OTHER_CANCELLED.value,
-                "short_ru": short_ru,
-                "short_uz": short_uz,
-                "full_ru": full_ru or short_ru,
-                "full_uz": full_uz or short_uz,
-                "original_lang": original_lang,
-                "normalized_by_llm": normalized_by_llm,
-            },
+            payload=payload,
             created_by=telegram_id,
         )
         logger.info(

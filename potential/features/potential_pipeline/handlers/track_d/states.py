@@ -10,7 +10,10 @@ class DifOkSG(StatesGroup):
 
 
 class DifSkipSG(StatesGroup):
+    """Compound 2-stage flow for [❌ Не уколола]: text + LLM → calendar."""
+
     waiting_input = State()
+    waiting_skip_date = State()
 
 
 class DifRescheduleSG(StatesGroup):

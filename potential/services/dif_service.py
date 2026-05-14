@@ -43,20 +43,24 @@ class DifService:
         short_uz: str,
         original_lang: str,
         normalized_by_llm: bool,
+        skip_date: date | None = None,
         full_ru: str = "",
         full_uz: str = "",
     ) -> int:
+        payload: dict[str, object] = {
+            "short_ru": short_ru,
+            "short_uz": short_uz,
+            "full_ru": full_ru or short_ru,
+            "full_uz": full_uz or short_uz,
+            "original_lang": original_lang,
+            "normalized_by_llm": normalized_by_llm,
+        }
+        if skip_date is not None:
+            payload["skip_date"] = skip_date.isoformat()
         eid = await self._events.append(
             contact_id=contact_id,
             event_type=EventType.DIF_SKIPPED,
-            payload={
-                "short_ru": short_ru,
-                "short_uz": short_uz,
-                "full_ru": full_ru or short_ru,
-                "full_uz": full_uz or short_uz,
-                "original_lang": original_lang,
-                "normalized_by_llm": normalized_by_llm,
-            },
+            payload=payload,
             created_by=telegram_id,
         )
         logger.info(

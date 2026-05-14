@@ -65,6 +65,32 @@ def test_defaults_to_normal() -> None:
     assert compute_card_mode([], EMPTY_TRACKS, None) == CardMode.NORMAL
 
 
+def test_closed_success_track_c_returns_normal() -> None:
+    """S29 Bug #11: CLOSED_SUCCESS Track C must NOT return OTHER_ACTIVE."""
+    tracks = (
+        PeriodTrackState(kind=TrackStateKind.EMPTY),
+        AnalysisTrackState(kind=TrackStateKind.EMPTY),
+        OtherTrackState(
+            kind=TrackStateKind.CLOSED_SUCCESS,
+            closed_at=date(2026, 5, 14),
+        ),
+    )
+    assert compute_card_mode([], tracks, None) == CardMode.NORMAL
+
+
+def test_closed_negative_track_c_returns_normal() -> None:
+    """S29 Bug #11: CLOSED_NEGATIVE Track C must NOT return OTHER_ACTIVE."""
+    tracks = (
+        PeriodTrackState(kind=TrackStateKind.EMPTY),
+        AnalysisTrackState(kind=TrackStateKind.EMPTY),
+        OtherTrackState(
+            kind=TrackStateKind.CLOSED_NEGATIVE,
+            closed_at=date(2026, 5, 14),
+        ),
+    )
+    assert compute_card_mode([], tracks, None) == CardMode.NORMAL
+
+
 @pytest.mark.parametrize("status", list(FinalStatus))
 def test_all_final_statuses_map_to_exactly_one_mode(status: FinalStatus) -> None:
     final = FinalState(status=status, at=date(2026, 4, 21))

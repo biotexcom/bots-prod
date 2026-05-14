@@ -1,4 +1,4 @@
-"""FSM StatesGroups for Track C flows (Phase S6 + S12 one-step)."""
+"""FSM StatesGroups for Track C flows."""
 
 from __future__ import annotations
 
@@ -18,9 +18,10 @@ class OtherFlowSG(StatesGroup):
 
 
 class OtherCancelSG(StatesGroup):
-    """One-step TextInputWithLLMFlow for [❌ Отменить] from sub-other."""
+    """Compound 2-stage flow for [❌ Отменить]: text + LLM → calendar."""
 
     waiting_input = State()
+    waiting_cancel_date = State()
 
 
 __all__ = ["OtherCancelSG", "OtherFlowSG"]

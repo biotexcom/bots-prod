@@ -58,14 +58,15 @@ def compute_track_d(events: Iterable[CandidateEvent]) -> DifTrackState:
         elif ev.event_type == EventType.DIF_INJECTED:
             dif_phase = "injected"
             dif_date = date.fromisoformat(str(p["date"]))
-            dif_short_ru = ""
-            dif_short_uz = ""
-            dif_full_ru = ""
-            dif_full_uz = ""
 
         elif ev.event_type == EventType.DIF_SKIPPED:
             dif_phase = "skipped"
-            dif_date = ev.created_at.date()
+            skip_date_raw = p.get("skip_date")
+            dif_date = (
+                date.fromisoformat(str(skip_date_raw))
+                if skip_date_raw
+                else ev.created_at.date()
+            )
             dif_short_ru = str(p.get("short_ru", ""))
             dif_short_uz = str(p.get("short_uz", ""))
             dif_full_ru = str(p.get("full_ru", ""))

@@ -1,365 +1,196 @@
-> ⚠️ **OUTDATED — pending S14–S18 rewrite (session 2026-05-04).**
->
-> This spec describes pre-S14 behavior and is **NOT a source of truth for the upcoming card/list/flow overhaul**. The authoritative design lives in:
-> - `docs/plans/2026-05-02-phase-s14-design.md` §7.7 — 16 правил (header, track-lines, icons, finalization paths, sub-card layout)
-> - `docs/plans/2026-05-02-phase-s15-design.md` — donor verdict (sur+donor program, 2-й врач)
-> - `docs/plans/2026-05-04-phase-s16-design.md` — ДИФ + Финал (Track D)
-> - `docs/plans/2026-05-04-phase-s17-design.md` — preconfirm UX (архив + обзвон)
-> - `docs/plans/2026-05-04-phase-s18-design.md` — list view overhaul
-> - `.claude/rules/development-plan.md` Phase entries — high-level pointers + 22 numbered rules
->
-> This file is updated AFTER each phase implementation per `.claude/rules/development-plan.md §1.1`. Until then — read the design docs, not this file.
+# Track C — Другое (Other Actions)
 
----
+Track C handles free-form waiting reasons (credit, husband, breastfeeding, etc.) — an alternative to Track A (Period/Coke) and Track B (Analyses/Treatment).
 
-# Флоу "Другое" — спек
+## Entry point
 
-Третий тип действия в Потенциальных — **свободная причина ожидания** (кредит, муж, грудное вскармливание и т.д.). Альтернатива трекам А (Цикл/Коки) и Б (Анализы) — **не может быть параллельно** с активными треками А/Б.
+Button `[🔖 Другое]` on the main card.
 
-Когда "Другое" активно — треки А/Б скрыты, кнопки `[⏳ Месячные]` и `[🧪 Анализы]` заблокированы через попап.
+### Exclusivity rules (S29)
+- **Blocks Другое**: WAITING_PERIOD, COKE_ACTIVE, ANALYSIS_ACTIVE, TREATMENT_ACTIVE, WAITING_DONOR_VERDICT, DIF rescheduled, Flight rescheduled
+- **Does NOT block Другое**: WAITING_COKE — transitional state, not an active action
+- When blocked → popup `⚠️ Сначала закрой активные действия`
 
-Общие правила (одна активная карточка, имя девушки первой строкой, удаление сообщений trainee, `[◀ Отмена]` на FSM-шагах) — см. `potential-pipeline.md`.
+### Button styles
+- **No active actions** → `[🔖 Другое]` is blue (primary)
+- **Active actions present** → `[🔖 Другое]` is red (danger)
+- **OTHER_ACTIVE** → `[🔖 Другое]` is green (success)
+- **Only WAITING_COKE** → `[🔖 Другое]` is blue (primary)
 
----
+## Creating "Другое" (entry flow)
 
-## Точка входа
+Triggered from: Track C = EMPTY, CLOSED_SUCCESS, or CLOSED_NEGATIVE.
 
-Кнопка `[💭 Другое]` на главной карточке.
+**Stage 1 — LLM text input (no track line — track is empty/closed):**
+```
+👩 Айгуль Каримова
+28 лет  📍 Ташкент
 
-- **Треки А/Б не активны** → запускается флоу (Шаг 1 ниже)
-- **Треки А/Б активны** → всплывающий попап (Telegram callback answer без show_alert, сам пропадает через ~3 сек):
+🎯 Сурмама
+
+«Введите текст…»
+[◀ Отмена]
+```
+Trainee writes text → LLM normalizes →
+
+**Stage 2 — Calendar (no track line — track is empty/closed):**
+```
+👩 Айгуль Каримова
+28 лет  📍 Ташкент
+
+🎯 Сурмама
+
+«Выбери дату»
+📅 ...
+[◀ Отмена]
+```
+Selects date → `action_scheduled(kind=other)` event → main card with OTHER_ACTIVE.
+
+After closing (CLOSED_SUCCESS or CLOSED_NEGATIVE), pressing [🔖 Другое] starts a new entry flow. The old closed state is replaced by the new OTHER_ACTIVE.
+
+## Sub-card "Другое" (OTHER_ACTIVE)
+
+When Track C is OTHER_ACTIVE, pressing [🔖 Другое] opens the sub-card:
+```
+👩 Айгуль Каримова
+28 лет  📍 Ташкент
+
+🔖 18 мая через 4 дн.
+<blockquote expandable>пьёт витамины</blockquote>
+
+[🟢 Готово]   [📅 Перенести]
+[◀ Назад]     [❌ Отменить]
+```
+
+## Main card with OTHER_ACTIVE
 
 ```
-⚠️ Сначала отмени активные действия
+🟡 🔖 18 мая через 4 дн.
+<blockquote expandable>пьёт витамины</blockquote>
 ```
 
-Ничего не происходит — trainee остаётся на главной. Сначала должна отменить активные действия на треках А и/или Б, потом снова нажать `[💭 Другое]`.
+Track line variants:
+- `🟡 🔖 18 мая через 4 дн.` — on time
+- `🟡 🔖 сегодня` — today
+- `🟠 🔖 10 мая ⚠️ 4 дн. назад` — overdue
 
----
+## [📅 Перенести] — compound 2-stage flow
 
-## Шаг 1 — промпт причины
+Reschedule the end date with a new reason text.
 
+**Stage 1 — LLM text input (with track line + accordion):**
 ```
-👩 Мухаббатхон Абдурахманова
+👩 Айгуль Каримова
+28 лет  📍 Ташкент
 
-💭 Другое
+🟡 🔖 18 мая через 4 дн.
+<blockquote expandable>пьёт витамины</blockquote>
 
-Опиши причину
-(например: кредит, муж, грудное вскармливание)
-
+«Введите текст…»
 [◀ Отмена]
 ```
 
-- Trainee пишет текст (uz/ru) → бот удаляет её сообщение → Шаг 2
-- `[◀ Отмена]` → главная карточка
-
----
-
-## Шаг 2 — LLM подтверждение
-
+**Stage 2 — Calendar (with track line + NEW accordion from LLM):**
 ```
-👩 Мухаббатхон Абдурахманова
+👩 Айгуль Каримова
+28 лет  📍 Ташкент
 
-💭 Другое
+🟡 🔖 18 мая через 4 дн.
+<blockquote expandable>ещё не закончила курс</blockquote>
 
-Ты написала: kredit oy oxirida yopilishi kerak
-Исправил: кредит закрыть до конца месяца
-
-Так правильно?
-
-[✅ Сохранить]
-[✏️ Исправить]
+«Выбери дату»
+📅 ...
 [◀ Отмена]
 ```
 
-**Кнопки:**
-- `[✅ Сохранить]` → Шаг 3 (LLM-версия, `normalized_by_llm: true`)
-- `[✏️ Исправить]` → Шаг 2а
-- `[◀ Отмена]` → главная карточка
+Selects date → `action_extended` event → main card. Accordion on main card shows the new reschedule reason. `extension_count` incremented.
 
----
+## [🟢 Готово] — calendar only
 
-## Шаг 2а — ручное исправление
+Close the action as successful with a specific completion date.
 
+**Calendar screen (with track line + current accordion):**
 ```
-👩 Мухаббатхон Абдурахманова
+👩 Айгуль Каримова
+28 лет  📍 Ташкент
 
-💭 Другое
+🟡 🔖 18 мая через 4 дн.
+<blockquote expandable>пьёт витамины</blockquote>
 
-Напиши своими словами как правильно
-
+«Выбери дату»
+📅 ...
 [◀ Отмена]
 ```
 
-- Trainee пишет исправленный текст → бот удаляет её сообщение → Шаг 2б
-- `[◀ Отмена]` → главная карточка
+Selects date → `action_completed(completion_date=<selected>)` event → main card. `closed_at` = selected date (not today). Accordion preserved from current state.
 
----
-
-## Шаг 2б — подтверждение своего текста
-
+**Main card after close:**
 ```
-👩 Мухаббатхон Абдурахманова
+🟢 🔖 16 мая
+<blockquote expandable>пьёт витамины</blockquote>
+```
 
-💭 Другое
+## [❌ Отменить] — compound 2-stage flow (S29)
 
-Твой текст: "кредит закрыть до конца месяца"
+Cancel the action with a reason text and specific cancellation date.
 
-[✅ Сохранить]
-[✏️ Исправить]
+**Stage 1 — LLM text input (with track line + accordion):**
+```
+👩 Айгуль Каримова
+28 лет  📍 Ташкент
+
+🟡 🔖 18 мая через 4 дн.
+<blockquote expandable>пьёт витамины</blockquote>
+
+«Введите текст…»
 [◀ Отмена]
 ```
 
-**Кнопки:**
-- `[✅ Сохранить]` → Шаг 3 (ручной текст, `normalized_by_llm: false`)
-- `[✏️ Исправить]` → Шаг 2а (перезапись)
-- `[◀ Отмена]` → главная карточка
-
----
-
-## Шаг 3 — календарь даты окончания
-
+**Stage 2 — Calendar (with track line + NEW accordion from LLM):**
 ```
-👩 Мухаббатхон Абдурахманова
+👩 Айгуль Каримова
+28 лет  📍 Ташкент
 
-💭 Другое: "кредит закрыть до конца месяца"
+🟡 🔖 18 мая через 4 дн.
+<blockquote expandable>передумала, не хочет</blockquote>
 
-До какой даты ждём?
-
-   Апрель 2026
-[ < ] [ 2026 ] [ Апр ] [ > ]
-
-Пн Вт Ср Чт Пт Сб Вс
-        1  2  3  4  5
- 6  7  8  9 10 11 12
-13 14 15 16 17 18 19
-20 21 22 23 24 25 26
-27 28 29 30
-
+«Выбери дату»
+📅 ...
 [◀ Отмена]
 ```
 
-- Тап даты → событие `action_scheduled` (`kind="other"`) в БД → Саб-карточка "Другое"
-- `[◀ Отмена]` → главная карточка
+Selects date → `action_cancelled(cancel_date=<selected>)` event → main card. `closed_at` = selected date. Accordion shows cancel reason.
 
----
-
-## Саб-карточка "Другое"
-
+**Main card after cancel:**
 ```
-👩 Мухаббатхон Абдурахманова
-
-💭 Кредит закрыть до 30.04.2026
-💡 Осталось 10 дней
-
-[🟢 Готово]
-[📅 Перенести]
-[❌ Отменить]
-
-[◀ Назад]
+❌ 🔖 12 мая
+<blockquote expandable>передумала, не хочет</blockquote>
 ```
 
-**Динамические подсказки** — пересчитываются при каждом рендере по `end_date - today`:
+## Flow screen rules (S29)
+- All flow screens (LLM + calendar) show track line with accordion when track is active
+- On stage-2 calendar after LLM: the accordion shows the NEW text from LLM (not the old DB text)
+- Cancel handlers: `[◀ Отмена]` returns to sub-card (set_state(None), preserve FSM data)
+- Save handlers: `state.clear()` before business logic (idempotent retries)
 
-| Дней до окончания | Текст |
-|---|---|
-| 3+ | `💡 Осталось N дней` |
-| 1–2 | `⏰ Осталось N дня` |
-| 0 | `⏰ Сегодня срок` |
-| -1..-7 | `⚠️ Срок прошёл N дней назад` |
-| -8+ | `🔴 Срок прошёл N дней — определись` |
+## Events in DB
 
-Склонение день/дня/дней — как в `period-flow.md`.
-
----
-
-## `[🟢 Готово]` — date picker (S25 Bug 7)
-
-Причина решилась (кредит закрыт, муж согласился, перестала кормить грудью и т.д.).
-
-1. Клик открывает **календарь** для выбора даты завершения
-2. После выбора даты → событие `action_completed` (`result: "done"`, `completion_date`) в БД
-3. Трек C закрыт → треки А/Б разблокированы
-4. Рабочее сообщение edit'ится в главную карточку с пустыми треками
-
-**Главная после:**
-```
-👩 Мухаббатхон Абдурахманова, 27 лет
-...верхний блок...
-
-━━━━━━━━━━━━━━━━━━━━
-
-⏳ Цикл/Коки — не назначено
-🧪 Анализы — не назначено
-
-[⏳ Месячные]
-[🧪 Анализы]
-[💭 Другое]
-[🗑 В архив]
-[↩️ В обзвон]
-```
-
-Запись `💭 Кредит закрыть` пропадает с главной — остаётся в истории (видна через `[📜 История]` на главной). По правилу "хотя бы одна задача" trainee должна сразу назначить новое действие.
-
----
-
-## `[📅 Перенести]` — новая дата
-
-Клик → календарь → тап даты → событие `action_extended` в БД → саб-карточка обновляется:
-
-```
-👩 Мухаббатхон Абдурахманова
-
-💭 Кредит закрыть до 15.05.2026 (перенесено 1 раз)
-💡 Осталось 25 дней
-
-[🟢 Готово]
-[📅 Перенести]
-[❌ Отменить]
-
-[◀ Назад]
-```
-
-Счётчик `(перенесено N раз)` считается из БД по цепочке `previous_event_id` от `action_scheduled(kind=other)` через все `action_extended`.
-
----
-
-## `[❌ Отменить]` — текст причины + LLM
-
-Флоу идентичен `[❌ Не лечилась]` из `analyses-flow.md` — свободный текст с LLM-подтверждением.
-
-Правило отмены: `[◀ Отмена]` на любом шаге → возврат к саб-карточке "Другое".
-
-**Шаг 1 — промпт причины отмены:**
-```
-👩 Мухаббатхон Абдурахманова
-
-❌ Отменить "Другое"
-
-Напиши причину
-
-[◀ Отмена]
-```
-
-**Шаг 2 — LLM подтверждение:**
-```
-👩 Мухаббатхон Абдурахманова
-
-❌ Отменить "Другое"
-
-Ты написала: передумала
-Исправил: передумала
-
-Так правильно?
-
-[✅ Сохранить]
-[✏️ Исправить]
-[◀ Отмена]
-```
-
-Шаги 2а/2б — как в лечении. `[✅ Сохранить]` → событие `action_cancelled` в БД → главная карточка с пустыми треками.
-
----
-
-## Главная карточка когда "Другое" активно
-
-Треки А/Б **скрыты**. Показывается только строка "Другое":
-
-```
-👩 Мухаббатхон Абдурахманова, 27 лет
-...верхний блок...
-
-━━━━━━━━━━━━━━━━━━━━
-
-💭 Кредит закрыть до 30.04.2026
-
-[⏳ Месячные]
-[🧪 Анализы]
-[💭 Другое]
-[🗑 В архив]
-[↩️ В обзвон]
-```
-
-**Поведение кнопок:**
-- `[⏳ Месячные]` → попап `⚠️ Сначала закрой "Другое"` (сам пропадает)
-- `[🧪 Анализы]` → попап `⚠️ Сначала закрой "Другое"` (сам пропадает)
-- `[💭 Другое]` → открывает саб-карточку "Другое"
-- `[🗑 В архив]` → работает как обычно (флоу архивации из `archive-flow.md`)
-- `[↩️ В обзвон]` → работает как обычно (флоу возврата из `callback-flow.md`)
-
----
-
-## События в БД
-
-**При назначении (Шаг 3, тап даты в календаре):**
+**action_scheduled (entry):**
 ```json
-{
-  "event_type": "action_scheduled",
-  "contact_id": 42,
-  "payload": {
-    "kind": "other",
-    "description": "кредит закрыть до конца месяца",
-    "lang": "ru",
-    "normalized_by_llm": true,
-    "end_date": "2026-04-30"
-  },
-  "created_at": "2026-04-20 11:30:00",
-  "created_by": 8600100901
-}
+{"kind": "other", "short_ru": "...", "short_uz": "...", "full_ru": "...", "full_uz": "...", "end_date": "2026-05-18"}
 ```
 
-**При `[🟢 Готово]`:**
+**action_extended (reschedule):**
 ```json
-{
-  "event_type": "action_completed",
-  "contact_id": 42,
-  "payload": {
-    "previous_event_id": 15,
-    "reason_code": "done"
-  },
-  "created_at": "2026-04-28 14:00:00",
-  "created_by": 8600100901
-}
+{"previous_event_id": 10, "new_end_date": "2026-05-25", "short_ru": "...", "short_uz": "...", "full_ru": "...", "full_uz": "..."}
 ```
 
-**При `[📅 Перенести]`:**
+**action_completed (done):**
 ```json
-{
-  "event_type": "action_extended",
-  "contact_id": 42,
-  "payload": {
-    "previous_event_id": 15,
-    "new_end_date": "2026-05-15"
-  },
-  "created_at": "2026-04-25 09:00:00",
-  "created_by": 8600100901
-}
+{"previous_event_id": 10, "reason_code": "done", "completion_date": "2026-05-16"}
 ```
 
-**При `[❌ Отменить]`:**
+**action_cancelled (cancel):**
 ```json
-{
-  "event_type": "action_cancelled",
-  "contact_id": 42,
-  "payload": {
-    "previous_event_id": 15,
-    "reason_code": "other_cancelled",
-    "reason": "передумала",
-    "lang": "ru",
-    "normalized_by_llm": true
-  },
-  "created_at": "2026-04-22 10:00:00",
-  "created_by": 8600100901
-}
+{"previous_event_id": 10, "reason_code": "other_cancelled", "short_ru": "...", "short_uz": "...", "full_ru": "...", "full_uz": "...", "cancel_date": "2026-05-12"}
 ```
-
----
-
-## Правила
-
-- **Эксклюзивность:** "Другое" не может быть параллельно с треками А/Б. Либо "Другое" активно, либо А/Б.
-- **Попап при попытке назначить А/Б поверх "Другое"** — сообщение `⚠️ Сначала закрой "Другое"`, само пропадает.
-- **Попап при попытке назначить "Другое" поверх активных А/Б** — сообщение `⚠️ Сначала отмени активные действия`, само пропадает.
-- **После `[🟢 Готово]`, `[❌ Отменить]`** — треки А/Б разблокированы, главная карточка показывает пустые треки. По правилу "хотя бы одна задача" trainee должна сразу назначить что-то новое.
-- **История сохраняется.** Описание, продления, результат `done` / `cancelled` — все видны через `[📜 История]` на главной. См. `history.md`.
-- **Множественные "Другое" одновременно** — нельзя. Только одна активная запись "Другое" в любой момент.

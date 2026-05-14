@@ -101,6 +101,8 @@ def create_period_reschedule_router() -> Router:
             card_fetcher=card_fetcher,
             lang=_lang_var.get(),
             track_context="period",
+            full_ru_override=ctx.full_ru,
+            full_uz_override=ctx.full_uz,
         )
 
     @parent.callback_query(

@@ -290,6 +290,201 @@ def test_compute_track_c_carries_full_text_from_other_cancelled() -> None:
     assert state.full_uz == "Hozircha kreditni yopmaslikni qaror qildi."
 
 
+def test_action_extended_preserves_original_when_no_full_text() -> None:
+    """Mutation killer: empty full_ru in EXTENDED must keep original full_ru."""
+    scheduled = _ev(
+        10,
+        EventType.ACTION_SCHEDULED,
+        {
+            "kind": "other",
+            "short_ru": "пьёт витамины",
+            "short_uz": "vitamin ichmoqda",
+            "full_ru": "оригинальный полный текст",
+            "full_uz": "asl to'liq matn",
+            "end_date": "2026-05-18",
+        },
+        datetime(2026, 5, 10, tzinfo=UTC),
+    )
+    extended = _ev(
+        11,
+        EventType.ACTION_EXTENDED,
+        {
+            "previous_event_id": 10,
+            "new_end_date": "2026-05-25",
+        },
+        datetime(2026, 5, 17, tzinfo=UTC),
+    )
+    state = compute_track_c([scheduled, extended], now=date(2026, 5, 17))
+    assert state.full_ru == "оригинальный полный текст"
+    assert state.full_uz == "asl to'liq matn"
+
+
+def test_action_extended_carries_full_text() -> None:
+    """S29 Bug #5: reschedule must update full_ru/full_uz from event payload."""
+    scheduled = _ev(
+        10,
+        EventType.ACTION_SCHEDULED,
+        {
+            "kind": "other",
+            "short_ru": "пьёт витамины",
+            "short_uz": "vitamin ichmoqda",
+            "full_ru": "пьёт витамины",
+            "full_uz": "vitamin ichmoqda",
+            "end_date": "2026-05-18",
+        },
+        datetime(2026, 5, 10, tzinfo=UTC),
+    )
+    extended = _ev(
+        11,
+        EventType.ACTION_EXTENDED,
+        {
+            "previous_event_id": 10,
+            "new_end_date": "2026-05-25",
+            "short_ru": "ещё не закончила курс",
+            "short_uz": "hali kursni tugatmadi",
+            "full_ru": "ещё не закончила курс",
+            "full_uz": "hali kursni tugatmadi",
+        },
+        datetime(2026, 5, 17, tzinfo=UTC),
+    )
+    state = compute_track_c([scheduled, extended], now=date(2026, 5, 17))
+    assert state.full_ru == "ещё не закончила курс"
+    assert state.full_uz == "hali kursni tugatmadi"
+
+
+def test_action_completed_uses_completion_date_from_payload() -> None:
+    """S29 Bug #7: fold must read completion_date from payload, not ev.created_at."""
+    scheduled = _ev(
+        10,
+        EventType.ACTION_SCHEDULED,
+        {
+            "kind": "other",
+            "short_ru": "пьёт витамины",
+            "short_uz": "vitamin ichmoqda",
+            "end_date": "2026-05-18",
+        },
+        datetime(2026, 5, 10, tzinfo=UTC),
+    )
+    completed = _ev(
+        11,
+        EventType.ACTION_COMPLETED,
+        {
+            "previous_event_id": 10,
+            "reason_code": "done",
+            "completion_date": "2026-05-16",
+        },
+        datetime(2026, 5, 18, tzinfo=UTC),
+    )
+    state = compute_track_c([scheduled, completed], now=date(2026, 5, 18))
+    assert state.kind == TrackStateKind.CLOSED_SUCCESS
+    assert state.closed_at == date(2026, 5, 16)
+
+
+def test_action_completed_carries_full_text() -> None:
+    """S29 Bug #8: CLOSED_SUCCESS must preserve full_ru/full_uz."""
+    scheduled = _ev(
+        10,
+        EventType.ACTION_SCHEDULED,
+        {
+            "kind": "other",
+            "short_ru": "пьёт витамины",
+            "short_uz": "vitamin ichmoqda",
+            "full_ru": "пьёт витамины полный текст",
+            "full_uz": "vitamin ichmoqda to'liq matn",
+            "end_date": "2026-05-18",
+        },
+        datetime(2026, 5, 10, tzinfo=UTC),
+    )
+    completed = _ev(
+        11,
+        EventType.ACTION_COMPLETED,
+        {
+            "previous_event_id": 10,
+            "reason_code": "done",
+            "completion_date": "2026-05-16",
+        },
+        datetime(2026, 5, 18, tzinfo=UTC),
+    )
+    state = compute_track_c([scheduled, completed], now=date(2026, 5, 18))
+    assert state.full_ru == "пьёт витамины полный текст"
+    assert state.full_uz == "vitamin ichmoqda to'liq matn"
+
+
+def test_completed_after_extension_preserves_extended_full_text() -> None:
+    """Mutation killer: COMPLETED after EXTENDED carries the extended full text."""
+    scheduled = _ev(
+        10,
+        EventType.ACTION_SCHEDULED,
+        {
+            "kind": "other",
+            "short_ru": "original",
+            "short_uz": "original_uz",
+            "full_ru": "original full",
+            "full_uz": "original full uz",
+            "end_date": "2026-05-18",
+        },
+        datetime(2026, 5, 10, tzinfo=UTC),
+    )
+    extended = _ev(
+        11,
+        EventType.ACTION_EXTENDED,
+        {
+            "previous_event_id": 10,
+            "new_end_date": "2026-05-25",
+            "full_ru": "extended full",
+            "full_uz": "extended full uz",
+        },
+        datetime(2026, 5, 17, tzinfo=UTC),
+    )
+    completed = _ev(
+        12,
+        EventType.ACTION_COMPLETED,
+        {
+            "previous_event_id": 10,
+            "reason_code": "done",
+            "completion_date": "2026-05-20",
+        },
+        datetime(2026, 5, 20, tzinfo=UTC),
+    )
+    state = compute_track_c([scheduled, extended, completed], now=date(2026, 5, 20))
+    assert state.kind == TrackStateKind.CLOSED_SUCCESS
+    assert state.full_ru == "extended full"
+    assert state.full_uz == "extended full uz"
+    assert state.closed_at == date(2026, 5, 20)
+
+
+def test_action_cancelled_reads_cancel_date_from_payload() -> None:
+    """S29 Bug #6 fold: cancel_date from payload, fallback to ev.created_at."""
+    scheduled = _ev(
+        10,
+        EventType.ACTION_SCHEDULED,
+        {
+            "kind": "other",
+            "short_ru": "пьёт витамины",
+            "short_uz": "vitamin ichmoqda",
+            "end_date": "2026-05-18",
+        },
+        datetime(2026, 5, 10, tzinfo=UTC),
+    )
+    cancelled = _ev(
+        11,
+        EventType.ACTION_CANCELLED,
+        {
+            "previous_event_id": 10,
+            "reason_code": "other_cancelled",
+            "short_ru": "передумала",
+            "short_uz": "fikrdan qaytdi",
+            "full_ru": "передумала",
+            "full_uz": "fikrdan qaytdi",
+            "cancel_date": "2026-05-12",
+        },
+        datetime(2026, 5, 18, tzinfo=UTC),
+    )
+    state = compute_track_c([scheduled, cancelled], now=date(2026, 5, 18))
+    assert state.kind == TrackStateKind.CLOSED_NEGATIVE
+    assert state.closed_at == date(2026, 5, 12)
+
+
 def test_reopen_after_close() -> None:
     """A new ACTION_SCHEDULED(other) after CLOSED_NEGATIVE opens fresh OTHER_ACTIVE."""
     events = [

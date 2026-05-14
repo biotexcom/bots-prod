@@ -218,6 +218,69 @@ def test_sur_donor_path_flight_only() -> None:
     assert state.flight_date == date(2026, 5, 20)
 
 
+def test_dif_injected_carries_forward_full_text() -> None:
+    """S29: DIF_INJECTED must preserve full_ru/full_uz from prior rescheduled state."""
+    rescheduled = _ev(
+        10,
+        EventType.DIF_RESCHEDULED,
+        {
+            "new_date": "2026-05-20",
+            "short_ru": "перенесли",
+            "short_uz": "ko'chirildi",
+            "full_ru": "перенесли на следующую неделю",
+            "full_uz": "keyingi haftaga ko'chirildi",
+        },
+        datetime(2026, 5, 10, tzinfo=UTC),
+    )
+    injected = _ev(
+        11,
+        EventType.DIF_INJECTED,
+        {"date": "2026-05-18"},
+        datetime(2026, 5, 18, tzinfo=UTC),
+    )
+    state = compute_track_d([rescheduled, injected])
+    assert state.dif_phase == "injected"
+    assert state.dif_date == date(2026, 5, 18)
+    assert state.dif_full_ru == "перенесли на следующую неделю"
+    assert state.dif_full_uz == "keyingi haftaga ko'chirildi"
+
+
+def test_dif_skipped_reads_skip_date_from_payload() -> None:
+    """S29: DIF_SKIPPED must read skip_date from payload, not ev.created_at."""
+    skipped = _ev(
+        10,
+        EventType.DIF_SKIPPED,
+        {
+            "short_ru": "отказалась",
+            "short_uz": "rad etdi",
+            "full_ru": "отказалась от укола",
+            "full_uz": "ukoldan rad etdi",
+            "skip_date": "2026-05-12",
+        },
+        datetime(2026, 5, 18, tzinfo=UTC),
+    )
+    state = compute_track_d([skipped])
+    assert state.dif_phase == "skipped"
+    assert state.dif_date == date(2026, 5, 12)
+
+
+def test_dif_skipped_fallback_to_created_at_when_no_skip_date() -> None:
+    """S29: Old events without skip_date fall back to ev.created_at.date()."""
+    skipped = _ev(
+        10,
+        EventType.DIF_SKIPPED,
+        {
+            "short_ru": "отказалась",
+            "short_uz": "rad etdi",
+            "full_ru": "отказалась от укола",
+            "full_uz": "ukoldan rad etdi",
+        },
+        datetime(2026, 5, 18, tzinfo=UTC),
+    )
+    state = compute_track_d([skipped])
+    assert state.dif_date == date(2026, 5, 18)
+
+
 def test_dif_skipped_then_retry_then_injected() -> None:
     events = [
         _ev(

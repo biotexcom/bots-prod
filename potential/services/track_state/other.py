@@ -112,18 +112,27 @@ def compute_track_c(
                 extension_count += 1
                 chain_ids.add(ev.id)
                 end_date = date.fromisoformat(str(p["new_end_date"]))
+                ext_full_ru = str(p.get("full_ru", ""))
+                ext_full_uz = str(p.get("full_uz", ""))
                 state = replace(
                     state,
                     end_date=end_date,
                     overdue_days=0,
                     extension_count=extension_count,
+                    full_ru=ext_full_ru or state.full_ru,
+                    full_uz=ext_full_uz or state.full_uz,
                 )
             # ACTION_EXTENDED for non-Track-C events is silently ignored.
 
         elif et == EventType.ACTION_COMPLETED:
             rc = p.get("reason_code")
             if rc == ReasonCode.DONE.value and other_event_id is not None:
-                closed_at = ev.created_at.date()
+                comp_date_raw = p.get("completion_date")
+                closed_at = (
+                    date.fromisoformat(str(comp_date_raw))
+                    if comp_date_raw
+                    else ev.created_at.date()
+                )
                 state = OtherTrackState(
                     kind=TrackStateKind.CLOSED_SUCCESS,
                     description_ru=state.description_ru,
@@ -133,6 +142,8 @@ def compute_track_c(
                     other_event_id=other_event_id,
                     closed_at=closed_at,
                     closed_reason_code=rc,
+                    full_ru=state.full_ru,
+                    full_uz=state.full_uz,
                 )
                 other_event_id = None
                 chain_ids = set()
@@ -147,7 +158,12 @@ def compute_track_c(
                 reason_uz = str(p.get("short_uz", ""))
                 cancel_full_ru = str(p.get("full_ru", ""))
                 cancel_full_uz = str(p.get("full_uz", ""))
-                closed_at = ev.created_at.date()
+                cancel_date_raw = p.get("cancel_date")
+                closed_at = (
+                    date.fromisoformat(str(cancel_date_raw))
+                    if cancel_date_raw
+                    else ev.created_at.date()
+                )
                 state = OtherTrackState(
                     kind=TrackStateKind.CLOSED_NEGATIVE,
                     description_ru=state.description_ru,

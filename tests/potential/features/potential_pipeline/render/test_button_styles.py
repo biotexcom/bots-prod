@@ -325,6 +325,25 @@ class TestTrackDBlocksOther:
         assert _style_for_action(card, "other") == "danger"
 
 
+class TestWaitingCokeDoesNotBlockOther:
+    """S29 Bug #12: WAITING_COKE is not an active action, doesn't block Другое."""
+
+    def test_waiting_coke_other_button_primary(self) -> None:
+        card = PotentialCardData(
+            contact=_contact(),
+            phones=[],
+            events=[],
+            track_a=PeriodTrackState(
+                kind=TrackStateKind.WAITING_COKE,
+            ),
+            track_b=AnalysisTrackState(),
+            track_c=OtherTrackState(),
+            final=None,
+            mode=CardMode.NORMAL,
+        )
+        assert _style_for_action(card, "other") == "primary"
+
+
 class TestDifFlightButtonStyleS23a:
     """S23a §3: no preconditions for DIF/Flight button style."""
 

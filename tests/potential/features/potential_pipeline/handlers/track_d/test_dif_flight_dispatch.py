@@ -151,7 +151,7 @@ async def test_dif_rescheduled_dispatches_to_subcard(
     callback_answer = CallbackAnswer(answered=False)
 
     with patch(
-        "potential.features.potential_pipeline.render.sub_dif.fire_and_forget_sub_dif_render",
+        "potential.features.potential_pipeline.handlers.track_d.dispatcher.fire_and_forget_sub_dif_render",
     ) as mock_render:
         await handle_pot_card_action(
             cb,

@@ -465,6 +465,7 @@ class OtherCanceller(Protocol):
         short_uz: str,
         original_lang: Literal["ru", "uz"],
         normalized_by_llm: bool,
+        cancel_date: date | None = None,
         full_ru: str = "",
         full_uz: str = "",
     ) -> int: ...
@@ -599,6 +600,7 @@ class DifSkipper(Protocol):
         short_uz: str,
         original_lang: str,
         normalized_by_llm: bool,
+        skip_date: date | None = None,
         full_ru: str = "",
         full_uz: str = "",
     ) -> int: ...

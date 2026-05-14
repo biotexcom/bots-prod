@@ -53,7 +53,7 @@ def create_dif_reschedule_router() -> Router:
         entry_filter=TrackDSub.filter(F.action == TrackDSubAction.DIF_RESC),
         prompt_text=flow_prompt_text_input,
         btn_cancel_label=FlowPrompts.flow_cancel_label(),
-        screen_builder=make_flow_screen_builder(),
+        screen_builder=make_flow_screen_builder(track_context="dif"),
     )
     parent = Router(name="dif_reschedule_flow")
     parent.include_router(create_text_input_llm_router(config))
@@ -101,6 +101,9 @@ def create_dif_reschedule_router() -> Router:
             cancel_label=FlowPrompts.calendar_cancel_label(),
             card_fetcher=card_fetcher,
             lang=_lang_var.get(),
+            track_context="dif",
+            full_ru_override=ctx.full_ru,
+            full_uz_override=ctx.full_uz,
         )
 
     @parent.callback_query(

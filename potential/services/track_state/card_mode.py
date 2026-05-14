@@ -30,6 +30,6 @@ def compute_card_mode(
         return CardMode.REJECTED
     if any(e.event_type == EventType.CONTACT_NOT_JOINED_PROGRAM for e in events):
         return CardMode.NOT_JOINED
-    if tracks[2].kind != TrackStateKind.EMPTY:
+    if tracks[2].kind == TrackStateKind.OTHER_ACTIVE:
         return CardMode.OTHER_ACTIVE
     return CardMode.NORMAL

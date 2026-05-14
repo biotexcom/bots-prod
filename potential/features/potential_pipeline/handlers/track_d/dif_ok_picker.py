@@ -164,6 +164,7 @@ async def enter_dif_ok_picker(
     )
     header_block = build_flow_screen_text(
         card=card,
+        track_context="dif",
     )
     text = f"{header_block}\n\n{FlowPrompts.date_picker()}"
     await edit_message(

@@ -46,11 +46,11 @@ def test_other_reschedule_picker_has_3_own_handlers() -> None:
     assert len(sub_handlers) == 1  # libs/flows date_picker entry
 
 
-def test_other_cancel_flow_has_cancel_callback_only() -> None:
-    """Phase S12 one-step: SAVE moved to @parent.message; only CANCEL on cb_query."""
+def test_other_cancel_flow_has_compound_handlers() -> None:
+    """S29: compound 2-stage flow — stage1 cancel + stage2 calendar + stage2 cancel."""
     parent = create_other_cancel_flow_router()
     own = parent.callback_query.handlers
-    assert len(own) == 1
+    assert len(own) == 3
 
 
 def test_back_button_callback_data_carries_contact_id() -> None:

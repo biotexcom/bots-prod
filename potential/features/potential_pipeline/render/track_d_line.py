@@ -11,7 +11,7 @@ from potential.features.potential_pipeline.render.weekday import (
 from potential.models.track_state import DifTrackState
 
 
-def _build_dif_line(state: DifTrackState, today: date) -> TrackLine | None:
+def build_dif_line(state: DifTrackState, today: date) -> TrackLine | None:
     if state.dif_phase is None or state.dif_date is None:
         return None
     if state.dif_phase == "rescheduled":
@@ -66,7 +66,7 @@ def build_track_d_lines(
     if today is None:
         today = business_today()
     lines: list[TrackLine] = []
-    dif = _build_dif_line(state, today)
+    dif = build_dif_line(state, today)
     if dif:
         lines.append(dif)
     flight = _build_flight_line(state, today)

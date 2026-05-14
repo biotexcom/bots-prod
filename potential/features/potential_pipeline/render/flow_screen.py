@@ -19,6 +19,9 @@ from libs.flows.text_input_llm import FlowStepAction, FlowStepCb, SaveContext
 from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message
 from libs.templates.flows import FlowPrompts
+from potential.features.potential_pipeline.render.full_text_block import (
+    format_full_text_block,
+)
 from potential.features.potential_pipeline.render.header import build_subcard_header
 from potential.features.potential_pipeline.render.program_line import (
     compute_effective_program,
@@ -27,6 +30,13 @@ from potential.features.potential_pipeline.render.track_a_line import (
     build_coke_track_line,
     build_track_a_lines,
 )
+from potential.features.potential_pipeline.render.track_c_line import (
+    build_track_c_lines,
+)
+from potential.features.potential_pipeline.render.track_d_line import (
+    build_dif_line,
+)
+from potential.features.potential_pipeline.render.track_line import TrackLine
 from potential.models.card_data import PotentialCardData
 from potential.services.protocols import CardFetcher
 
@@ -38,22 +48,44 @@ def build_flow_screen_text(
     card: PotentialCardData,
     program_type: str | None = None,
     track_context: str | None = None,
+    full_ru_override: str = "",
+    full_uz_override: str = "",
 ) -> str:
     if program_type is None:
         program_type = compute_effective_program(card.contact, card.events)
     header = build_subcard_header(card, program_type=program_type)
+    if not track_context:
+        return header
+
+    today = business_today()
+    lines: list[TrackLine] = []
     if track_context == "period":
-        today = business_today()
         lines = build_track_a_lines(card.track_a, today)
-        track_text = "\n".join(tl.text for tl in lines)
-        if track_text:
-            return f"{header}\n\n{track_text}"
     elif track_context == "coke":
-        today = business_today()
-        line = build_coke_track_line(card.track_a, today)
-        if line:
-            return f"{header}\n\n{line.text}"
-    return header
+        coke_line = build_coke_track_line(card.track_a, today)
+        if coke_line:
+            lines = [coke_line]
+    elif track_context == "other":
+        lines = build_track_c_lines(card.track_c, today)
+    elif track_context == "dif":
+        dif_line = build_dif_line(card.track_d, today)
+        if dif_line:
+            lines = [dif_line]
+
+    if not lines:
+        return header
+
+    parts: list[str] = []
+    for tl in lines:
+        fr = full_ru_override or tl.full_ru
+        fu = full_uz_override or tl.full_uz
+        accordion = format_full_text_block(full_ru=fr, full_uz=fu)
+        if accordion:
+            parts.append(f"{tl.text}\n{accordion}")
+        else:
+            parts.append(tl.text)
+    track_block = "\n".join(parts)
+    return f"{header}\n\n{track_block}"
 
 
 async def show_stage2_calendar(
@@ -64,6 +96,8 @@ async def show_stage2_calendar(
     card_fetcher: CardFetcher,
     lang: str,
     track_context: str | None = None,
+    full_ru_override: str = "",
+    full_uz_override: str = "",
 ) -> None:
     from libs.flows.date_picker import build_calendar
 
@@ -82,7 +116,12 @@ async def show_stage2_calendar(
         contact_id=ctx.entity_id,
         telegram_id=ctx.telegram_id,
     )
-    header_block = build_flow_screen_text(card=card, track_context=track_context)
+    header_block = build_flow_screen_text(
+        card=card,
+        track_context=track_context,
+        full_ru_override=full_ru_override,
+        full_uz_override=full_uz_override,
+    )
     text = f"{header_block}\n\n{FlowPrompts.date_picker()}"
     await edit_message(
         bot,
@@ -94,7 +133,8 @@ async def show_stage2_calendar(
 
 
 def make_flow_screen_builder(
-    *, track_context: str | None = None,
+    *,
+    track_context: str | None = None,
 ) -> Callable[[int, int, Any], Awaitable[str]]:
     async def _builder(
         telegram_id: int,

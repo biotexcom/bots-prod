@@ -186,46 +186,15 @@ async def handle_pot_card_action(
             return
 
         if action == CardAction.DIF:
-            msg_id = callback.message.message_id if callback.message else None
-            if msg_id is None:
-                logger.warning(
-                    "dif_dispatch_no_message",
-                    telegram_id=telegram_id,
-                    contact_id=contact_id,
-                )
-                return
-            if card.track_d.dif_phase != "rescheduled":
-                from potential.features.potential_pipeline.handlers.track_d.dif_ok_picker import (  # noqa: E501
-                    enter_dif_ok_picker,
-                )
-
-                await enter_dif_ok_picker(
-                    callback,
-                    state,
-                    contact_id,
-                    card_fetcher=card_fetcher,
-                    from_main=True,
-                )
-                logger.info(
-                    "dif_dispatch_picker",
-                    telegram_id=telegram_id,
-                    contact_id=contact_id,
-                )
-                return
-            from potential.features.potential_pipeline.render.sub_dif import (
-                fire_and_forget_sub_dif_render,
+            from potential.features.potential_pipeline.handlers.track_d.dispatcher import (  # noqa: E501
+                handle_dif_entry,
             )
 
-            fire_and_forget_sub_dif_render(
-                callback.bot,
-                telegram_id,
-                card=card,
-                msg_id=msg_id,
-            )
-            logger.info(
-                "sub_dif_rendered",
-                telegram_id=telegram_id,
+            await handle_dif_entry(
+                callback,
+                state,
                 contact_id=contact_id,
+                card_fetcher=card_fetcher,
             )
             return
 
