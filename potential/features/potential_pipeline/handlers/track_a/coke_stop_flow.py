@@ -59,7 +59,7 @@ def create_coke_stop_router() -> Router:
         entry_filter=PeriodSub.filter(F.action == PeriodSubAction.COKE_STOP),
         prompt_text=flow_prompt_text_input,
         btn_cancel_label=FlowPrompts.flow_cancel_label(),
-        screen_builder=make_flow_screen_builder(),
+        screen_builder=make_flow_screen_builder(track_context="coke"),
     )
     parent = Router(name="coke_stop_flow")
     parent.include_router(create_text_input_llm_router(config))
@@ -103,6 +103,7 @@ def create_coke_stop_router() -> Router:
             cancel_label=FlowPrompts.calendar_cancel_label(),
             card_fetcher=card_fetcher,
             lang=_lang_var.get(),
+            track_context="coke",
         )
 
     @parent.callback_query(

@@ -2,16 +2,25 @@
 
 from __future__ import annotations
 
+from collections.abc import Generator
+from datetime import date, datetime
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from call_bot.models.contact import Contact
 from libs.i18n import _lang_var
 from potential.features.potential_pipeline.render.flow_screen import (
     build_flow_screen_text,
     make_flow_screen_builder,
 )
 from potential.models.card_data import PotentialCardData
+from potential.models.enums import CardMode, TrackStateKind
+from potential.models.track_state import (
+    AnalysisTrackState,
+    OtherTrackState,
+    PeriodTrackState,
+)
 from potential.services.protocols import CardFetcher
 
 
@@ -54,3 +63,71 @@ async def test_make_flow_screen_builder_header_only() -> None:
     assert "👩" in text
     assert "<blockquote" not in text
     fetcher.fetch_card.assert_awaited_once_with(contact_id=42, telegram_id=100)
+
+
+# ===== Phase S28: Track context on flow screens =====
+
+
+def _mk_real_card(track_a: PeriodTrackState) -> PotentialCardData:
+    return PotentialCardData(
+        contact=Contact(
+            id=1,
+            name="Зулфия",
+            created_at=datetime(2026, 5, 1),
+            updated_at=datetime(2026, 5, 1),
+        ),
+        phones=[],
+        events=[],
+        track_a=track_a,
+        track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
+        track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
+        final=None,
+        mode=CardMode.NORMAL,
+    )
+
+
+@pytest.fixture(autouse=False)
+def _lang() -> Generator[None]:
+    token = _lang_var.set("ru")
+    yield
+    _lang_var.reset(token)
+
+
+@pytest.mark.usefixtures("_lang")
+class TestFlowScreenWithPeriodContext:
+    def test_period_context_includes_period_line(self) -> None:
+        """S28 Bug #3: period flow screen must show period track line."""
+        card = _mk_real_card(
+            PeriodTrackState(
+                kind=TrackStateKind.WAITING_PERIOD,
+                expected=date(2026, 5, 14),
+            )
+        )
+        text = build_flow_screen_text(card=card, track_context="period")
+        assert "🌙" in text
+
+    def test_no_context_omits_track_line(self) -> None:
+        card = _mk_real_card(
+            PeriodTrackState(
+                kind=TrackStateKind.WAITING_PERIOD,
+                expected=date(2026, 5, 14),
+            )
+        )
+        text = build_flow_screen_text(card=card)
+        assert "🌙" not in text
+
+
+@pytest.mark.usefixtures("_lang")
+class TestFlowScreenWithCokeContext:
+    def test_coke_context_includes_coke_line(self) -> None:
+        """S28 Bug #10: coke flow screen must show coke track line."""
+        card = _mk_real_card(
+            PeriodTrackState(
+                kind=TrackStateKind.COKE_ACTIVE,
+                coke_start=date(2026, 5, 1),
+                coke_day=10,
+            )
+        )
+        text = build_flow_screen_text(card=card, track_context="coke")
+        assert "💊" in text
+        assert "10/21" in text

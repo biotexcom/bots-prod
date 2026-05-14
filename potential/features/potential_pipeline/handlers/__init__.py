@@ -67,6 +67,10 @@ from potential.features.potential_pipeline.handlers.track_a.period_reschedule_fl
     PeriodRescheduleSG,
     create_period_reschedule_router,
 )
+from potential.features.potential_pipeline.handlers.track_a.period_started_picker import (  # noqa: E501
+    PeriodStartedPickerSG,
+    create_period_started_picker_router,
+)
 from potential.features.potential_pipeline.handlers.track_a.period_waiting_picker import (  # noqa: E501
     create_period_waiting_router,
 )
@@ -241,6 +245,7 @@ def _register_text_states(content_mw: ContentFilterMiddleware) -> None:
         error_msg=ContentFilterTemplates.use_menu_buttons(),
     )
     content_mw.register(_state_key(CokeFinishSG.waiting_date), calendar_rule)
+    content_mw.register(_state_key(PeriodStartedPickerSG.waiting_date), calendar_rule)
 
 
 def register_all(
@@ -262,6 +267,7 @@ def register_all(
     parent.include_router(create_search_router())
 
     # Track A
+    parent.include_router(create_period_started_picker_router())
     parent.include_router(create_period_sub_card_router())
     parent.include_router(create_coke_start_router())
     parent.include_router(create_period_reschedule_router())

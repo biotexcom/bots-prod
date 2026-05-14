@@ -125,14 +125,23 @@ def compute_track_a(
                 )
 
         elif et == EventType.COKE_EXTENDED:
+            full_ru_ext = str(p.get("full_ru", ""))
+            full_uz_ext = str(p.get("full_uz", ""))
+            if coke_event_id is not None:
+                extension_count += 1
+            else:
+                coke_start = date.fromisoformat(str(p["start_date"]))
+                extension_count = 0
             coke_event_id = ev.id
-            coke_start = date.fromisoformat(str(p["start_date"]))
             state = PeriodTrackState(
                 kind=TrackStateKind.COKE_ACTIVE,
                 period_date=period_date,
                 coke_start=coke_start,
                 coke_day=0,
                 coke_event_id=coke_event_id,
+                extension_count=extension_count,
+                full_ru=full_ru_ext,
+                full_uz=full_uz_ext,
             )
 
         elif et == EventType.ACTION_EXTENDED:
@@ -141,12 +150,16 @@ def compute_track_a(
                 extension_count += 1
                 waiting_chain_ids.add(ev.id)
                 expected = date.fromisoformat(str(p["new_expected_date"]))
+                ext_full_ru = str(p.get("full_ru", ""))
+                ext_full_uz = str(p.get("full_uz", ""))
                 state = PeriodTrackState(
                     kind=TrackStateKind.WAITING_PERIOD,
                     expected=expected,
                     overdue_days=0,
                     extension_count=extension_count,
                     waiting_event_id=waiting_event_id,
+                    full_ru=ext_full_ru,
+                    full_uz=ext_full_uz,
                 )
             # ACTION_EXTENDED for non-Track-A events is silently ignored.
 
@@ -168,7 +181,12 @@ def compute_track_a(
                 and coke_event_id is not None
                 and coke_start is not None
             ):
-                closed_at = ev.created_at.date()
+                raw_end = p.get("end_date")
+                closed_at = (
+                    date.fromisoformat(str(raw_end))
+                    if raw_end
+                    else ev.created_at.date()
+                )
                 total_days = (closed_at - coke_start).days + 1
                 state = PeriodTrackState(
                     kind=TrackStateKind.CLOSED_SUCCESS,
@@ -177,6 +195,7 @@ def compute_track_a(
                     closed_at=closed_at,
                     coke_total_days=total_days,
                     closed_reason_code=rc,
+                    extension_count=extension_count,
                 )
                 coke_event_id = None
 
@@ -211,6 +230,7 @@ def compute_track_a(
                     closed_reason_uz=reason_uz,
                     full_ru=full_ru,
                     full_uz=full_uz,
+                    extension_count=extension_count,
                 )
                 coke_event_id = None
             elif (

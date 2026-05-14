@@ -81,6 +81,29 @@ def test_track_a_button_label(kind: TrackStateKind, expected: str) -> None:
     assert _track_a_button_text(card) == expected
 
 
+def test_waiting_coke_button_style_primary() -> None:
+    """S28 Bug #4: WAITING_COKE button must be primary."""
+    card = _mk_card(
+        PeriodTrackState(
+            kind=TrackStateKind.WAITING_COKE,
+            period_date=date(2026, 5, 13),
+        )
+    )
+    kb = build_main_card_keyboard(card)
+    for row in kb.inline_keyboard:
+        for btn in row:
+            if btn.callback_data and "period" in btn.callback_data:
+                assert btn.style == "primary", (
+                    f"WAITING_COKE button style={btn.style}, expected 'primary'"
+                )
+                break
+        else:
+            continue
+        break
+    else:
+        raise AssertionError("Track A button not found")
+
+
 def test_track_a_button_label_uz() -> None:
     token = _lang_var.set("uz")
     try:

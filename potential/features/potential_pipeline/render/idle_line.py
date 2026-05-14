@@ -6,6 +6,7 @@ from datetime import date
 from typing import Final
 
 from libs.i18n import _lang_var, _t
+from potential.features.potential_pipeline.render.track_a_line import _COKE_TOTAL
 from potential.features.potential_pipeline.render.weekday import format_day_month_short
 from potential.models.enums import TrackStateKind
 from potential.models.list_page import CandidateRow
@@ -21,7 +22,15 @@ def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
     candidates: list[tuple[date, TrackStateKind, str, str, str]] = []
     if row.track_a.kind in _CLOSED and row.track_a.closed_at is not None:
         icon_a = "💊" if row.track_a.coke_total_days > 0 else "🌙"
-        candidates.append((row.track_a.closed_at, row.track_a.kind, icon_a, "", ""))
+        candidates.append(
+            (
+                row.track_a.closed_at,
+                row.track_a.kind,
+                icon_a,
+                row.track_a.closed_reason_ru,
+                row.track_a.closed_reason_uz,
+            )
+        )
     if row.track_b.kind in _CLOSED and row.track_b.closed_at is not None:
         icon_b = "🤒" if row.track_b.treatment_end_date is not None else "🧪"
         candidates.append(
@@ -76,6 +85,9 @@ def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
     status_icon = "✅" if kind in _POSITIVE else "❌"
     day_month = format_day_month_short(close_date, today=today)
     line = f"💤 {status_icon} {domain_icon} {day_month}"
+    if domain_icon == "💊" and row.track_a.coke_total_days > 0:
+        _coke_total = _COKE_TOTAL * (1 + row.track_a.extension_count)
+        line = f"{line} {row.track_a.coke_total_days}/{_coke_total}"
     short_text = ""
     if kind not in _POSITIVE:
         import html as _html

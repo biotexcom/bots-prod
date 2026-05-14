@@ -70,7 +70,7 @@ def test_closed_success_coke() -> None:
         )
     )
     line, short = build_idle_line(row, TODAY)
-    assert line == "💤 ✅ 💊 5 апр."
+    assert line == "💤 ✅ 💊 5 апр. 21/21"
     assert short == ""
 
 

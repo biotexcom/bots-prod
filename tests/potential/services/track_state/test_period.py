@@ -477,7 +477,7 @@ def test_compute_track_a_presence_implies_non_empty(
 
 
 def test_coke_extended_resets_cycle() -> None:
-    """COKE_EXTENDED opens a new coke cycle — counter resets to day 1."""
+    """S28: COKE_EXTENDED on active coke keeps original start."""
     events = [
         _ev(
             7,
@@ -506,8 +506,9 @@ def test_coke_extended_resets_cycle() -> None:
     ]
     state = compute_track_a(events, now=date(2026, 5, 14))
     assert state.kind == TrackStateKind.COKE_ACTIVE
-    assert state.coke_start == date(2026, 5, 11)
-    assert state.coke_day == 4
+    assert state.coke_start == date(2026, 4, 20)
+    assert state.extension_count == 1
+    assert state.coke_day == 25
     assert state.coke_event_id == 20
 
 
@@ -538,6 +539,7 @@ def test_coke_extended_after_finished_coke() -> None:
     assert state.coke_start == date(2026, 5, 12)
     assert state.coke_day == 1
     assert state.coke_event_id == 20
+    assert state.extension_count == 0
 
 
 # ===== Phase S20a: period_date preservation =====
@@ -751,3 +753,206 @@ def test_period_date_reset_on_new_cycle() -> None:
     state = compute_track_a(events, now=date(2026, 6, 5))
     assert state.kind == TrackStateKind.WAITING_PERIOD
     assert state.period_date is None
+
+
+# ===== Phase S28: Fold bug fixes =====
+
+
+def test_closed_success_reads_end_date_from_payload() -> None:
+    """S28 Bug #5: fold must read end_date from ACTION_COMPLETED payload."""
+    events = [
+        _ev(
+            9,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "coke_course", "start_date": "2026-05-14"},
+            datetime(2026, 5, 14, 9, tzinfo=UTC),
+        ),
+        _ev(
+            30,
+            EventType.ACTION_COMPLETED,
+            {
+                "previous_event_id": 9,
+                "reason_code": "coke_course_finished",
+                "end_date": "2026-06-02",
+            },
+            datetime(2026, 6, 5, 11, tzinfo=UTC),
+        ),
+    ]
+    state = compute_track_a(events, now=date(2026, 6, 6))
+    assert state.kind == TrackStateKind.CLOSED_SUCCESS
+    assert state.closed_at == date(2026, 6, 2)
+    assert state.coke_total_days == 20
+
+
+def test_waiting_period_reschedule_carries_full_text() -> None:
+    """S28 Bug #2: reschedule reason text must appear in WAITING_PERIOD state."""
+    events = [
+        _ev(
+            7,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "period_waiting", "expected_date": "2026-05-14"},
+            datetime(2026, 5, 7, 10, tzinfo=UTC),
+        ),
+        _ev(
+            10,
+            EventType.ACTION_EXTENDED,
+            {
+                "previous_event_id": 7,
+                "new_expected_date": "2026-05-29",
+                "short_ru": "врач сказал подождать",
+                "short_uz": "shifokor kutish kerak dedi",
+                "full_ru": "Врач сказал подождать две недели.",
+                "full_uz": "Shifokor ikki hafta kutish kerak dedi.",
+            },
+            datetime(2026, 5, 14, 12, tzinfo=UTC),
+        ),
+    ]
+    state = compute_track_a(events, now=date(2026, 5, 15))
+    assert state.kind == TrackStateKind.WAITING_PERIOD
+    assert state.full_ru == "Врач сказал подождать две недели."
+    assert state.full_uz == "Shifokor ikki hafta kutish kerak dedi."
+
+
+def test_coke_extended_preserves_original_start_when_active() -> None:
+    """S28 Bug #7: extension keeps original coke_start, increments extension_count."""
+    events = [
+        _ev(
+            9,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "coke_course", "start_date": "2026-05-14"},
+            datetime(2026, 5, 14, 9, tzinfo=UTC),
+        ),
+        _ev(
+            20,
+            EventType.COKE_EXTENDED,
+            {"previous_event_id": 9, "start_date": "2026-05-24"},
+            datetime(2026, 5, 24, 10, tzinfo=UTC),
+        ),
+    ]
+    state = compute_track_a(events, now=date(2026, 5, 24))
+    assert state.kind == TrackStateKind.COKE_ACTIVE
+    assert state.coke_start == date(2026, 5, 14)
+    assert state.extension_count == 1
+    assert state.coke_day == 11
+    assert state.coke_event_id == 20
+
+
+def test_coke_two_extensions_compound() -> None:
+    """S28 Bug #7: two extensions -> extension_count=2, original coke_start kept."""
+    events = [
+        _ev(
+            9,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "coke_course", "start_date": "2026-05-14"},
+            datetime(2026, 5, 14, 9, tzinfo=UTC),
+        ),
+        _ev(
+            20,
+            EventType.COKE_EXTENDED,
+            {"previous_event_id": 9, "start_date": "2026-05-24"},
+            datetime(2026, 5, 24, 10, tzinfo=UTC),
+        ),
+        _ev(
+            30,
+            EventType.COKE_EXTENDED,
+            {"previous_event_id": 20, "start_date": "2026-06-14"},
+            datetime(2026, 6, 14, 10, tzinfo=UTC),
+        ),
+    ]
+    state = compute_track_a(events, now=date(2026, 6, 14))
+    assert state.kind == TrackStateKind.COKE_ACTIVE
+    assert state.coke_start == date(2026, 5, 14)
+    assert state.extension_count == 2
+
+
+def test_coke_extended_carries_full_text() -> None:
+    """S28 Bug #8: extension reason text must appear in COKE_ACTIVE state."""
+    events = [
+        _ev(
+            9,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "coke_course", "start_date": "2026-05-14"},
+            datetime(2026, 5, 14, 9, tzinfo=UTC),
+        ),
+        _ev(
+            20,
+            EventType.COKE_EXTENDED,
+            {
+                "previous_event_id": 9,
+                "start_date": "2026-05-24",
+                "short_ru": "врач назначил ещё пачку",
+                "short_uz": "shifokor yana tayinladi",
+                "full_ru": "Врач назначил ещё одну пачку.",
+                "full_uz": "Shifokor yana bir pachka tayinladi.",
+            },
+            datetime(2026, 5, 24, 10, tzinfo=UTC),
+        ),
+    ]
+    state = compute_track_a(events, now=date(2026, 5, 25))
+    assert state.full_ru == "Врач назначил ещё одну пачку."
+    assert state.full_uz == "Shifokor yana bir pachka tayinladi."
+
+
+def test_closed_success_carries_extension_count() -> None:
+    """S28: CLOSED_SUCCESS after extension must preserve extension_count."""
+    events = [
+        _ev(
+            9,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "coke_course", "start_date": "2026-05-14"},
+            datetime(2026, 5, 14, 9, tzinfo=UTC),
+        ),
+        _ev(
+            20,
+            EventType.COKE_EXTENDED,
+            {"previous_event_id": 9, "start_date": "2026-05-24"},
+            datetime(2026, 5, 24, 10, tzinfo=UTC),
+        ),
+        _ev(
+            40,
+            EventType.ACTION_COMPLETED,
+            {
+                "previous_event_id": 20,
+                "reason_code": "coke_course_finished",
+                "end_date": "2026-06-20",
+            },
+            datetime(2026, 6, 21, 11, tzinfo=UTC),
+        ),
+    ]
+    state = compute_track_a(events, now=date(2026, 6, 22))
+    assert state.kind == TrackStateKind.CLOSED_SUCCESS
+    assert state.extension_count == 1
+    assert state.closed_at == date(2026, 6, 20)
+
+
+def test_closed_negative_stopped_coke_carries_extension_count() -> None:
+    """S28: CLOSED_NEGATIVE stopped_coke preserves extension_count."""
+    events = [
+        _ev(
+            9,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "coke_course", "start_date": "2026-05-14"},
+            datetime(2026, 5, 14, 9, tzinfo=UTC),
+        ),
+        _ev(
+            20,
+            EventType.COKE_EXTENDED,
+            {"previous_event_id": 9, "start_date": "2026-05-24"},
+            datetime(2026, 5, 24, 10, tzinfo=UTC),
+        ),
+        _ev(
+            25,
+            EventType.ACTION_CANCELLED,
+            {
+                "previous_event_id": 20,
+                "reason_code": "stopped_coke",
+                "stop_date": "2026-06-01",
+                "short_ru": "побочки",
+                "short_uz": "yon",
+            },
+            datetime(2026, 6, 2, 14, tzinfo=UTC),
+        ),
+    ]
+    state = compute_track_a(events, now=date(2026, 6, 3))
+    assert state.kind == TrackStateKind.CLOSED_NEGATIVE
+    assert state.extension_count == 1

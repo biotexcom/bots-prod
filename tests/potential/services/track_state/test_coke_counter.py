@@ -13,7 +13,7 @@ to day 1 on its start date.
 
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from typing import Any
 
 from potential.models.candidate_event import CandidateEvent
@@ -37,7 +37,11 @@ def _ev(
     )
 
 
-def _coke_started(event_id: int, start_date: date, created_at: datetime) -> CandidateEvent:
+def _coke_started(
+    event_id: int,
+    start_date: date,
+    created_at: datetime,
+) -> CandidateEvent:
     return _ev(
         event_id,
         EventType.ACTION_SCHEDULED,
@@ -70,7 +74,7 @@ def _coke_stopped(event_id: int, created_at: datetime) -> CandidateEvent:
     )
 
 
-_TS = datetime(2026, 5, 1, 9, 0, tzinfo=timezone.utc)
+_TS = datetime(2026, 5, 1, 9, 0, tzinfo=UTC)
 
 
 def test_no_coke_events_returns_none() -> None:
@@ -110,7 +114,7 @@ def test_active_cycle_caps_at_21_after_overrun() -> None:
 
 def test_finished_cycle_freezes_at_close_date() -> None:
     started = _coke_started(1, date(2026, 4, 11), _TS)
-    finished_at = datetime(2026, 5, 1, 12, 0, tzinfo=timezone.utc)  # day 21
+    finished_at = datetime(2026, 5, 1, 12, 0, tzinfo=UTC)  # day 21
     finished = _coke_finished(2, finished_at)
     out = compute_last_coke_cycle([started, finished], today=date(2026, 5, 10))
     # Frozen at day-21 (close - start + 1 = 21).
@@ -119,7 +123,7 @@ def test_finished_cycle_freezes_at_close_date() -> None:
 
 def test_stopped_cycle_freezes_at_stop_date() -> None:
     started = _coke_started(1, date(2026, 5, 1), _TS)
-    stop_at = datetime(2026, 5, 17, 12, 0, tzinfo=timezone.utc)
+    stop_at = datetime(2026, 5, 17, 12, 0, tzinfo=UTC)
     stopped = _coke_stopped(2, stop_at)
     out = compute_last_coke_cycle([started, stopped], today=date(2026, 5, 30))
     # Frozen at day 17 (stop date - start date + 1).
@@ -128,11 +132,11 @@ def test_stopped_cycle_freezes_at_stop_date() -> None:
 
 def test_new_cycle_after_close_resets_counter() -> None:
     started_old = _coke_started(1, date(2026, 4, 1), _TS)
-    stopped = _coke_stopped(2, datetime(2026, 4, 17, 12, 0, tzinfo=timezone.utc))
+    stopped = _coke_stopped(2, datetime(2026, 4, 17, 12, 0, tzinfo=UTC))
     started_new = _coke_started(
         3,
         date(2026, 5, 1),
-        datetime(2026, 5, 1, 9, 0, tzinfo=timezone.utc),
+        datetime(2026, 5, 1, 9, 0, tzinfo=UTC),
     )
     out = compute_last_coke_cycle(
         [started_old, stopped, started_new],
@@ -145,12 +149,12 @@ def test_new_cycle_after_close_resets_counter() -> None:
 def test_coke_extended_resets_counter() -> None:
     """COKE_EXTENDED event starts a new cycle — counter resets to day 1."""
     started = _coke_started(1, date(2026, 4, 20), _TS)
-    finished = _coke_finished(2, datetime(2026, 5, 10, 12, 0, tzinfo=timezone.utc))
+    finished = _coke_finished(2, datetime(2026, 5, 10, 12, 0, tzinfo=UTC))
     extended = _ev(
         3,
         EventType.COKE_EXTENDED,
         {"previous_event_id": 2, "start_date": "2026-05-12"},
-        datetime(2026, 5, 12, 10, 0, tzinfo=timezone.utc),
+        datetime(2026, 5, 12, 10, 0, tzinfo=UTC),
     )
     out = compute_last_coke_cycle(
         [started, finished, extended],
@@ -166,10 +170,29 @@ def test_coke_extended_during_active_resets_counter() -> None:
         2,
         EventType.COKE_EXTENDED,
         {"previous_event_id": 1, "start_date": "2026-05-11"},
-        datetime(2026, 5, 11, 10, 0, tzinfo=timezone.utc),
+        datetime(2026, 5, 11, 10, 0, tzinfo=UTC),
     )
     out = compute_last_coke_cycle(
         [started, extended],
         today=date(2026, 5, 14),
     )
     assert out == (4, 21)
+
+
+def test_coke_close_reads_end_date_from_payload() -> None:
+    """S28 Bug #5: coke_counter must read end_date from ACTION_COMPLETED payload."""
+    events = [
+        _coke_started(1, date(2026, 5, 14), _TS),
+        _ev(
+            30,
+            EventType.ACTION_COMPLETED,
+            {
+                "reason_code": ReasonCode.COKE_COURSE_FINISHED.value,
+                "end_date": "2026-06-02",
+            },
+            datetime(2026, 6, 5, 11, 0, tzinfo=UTC),
+        ),
+    ]
+    result = compute_last_coke_cycle(events, today=date(2026, 6, 6))
+    assert result is not None
+    assert result[0] == 20

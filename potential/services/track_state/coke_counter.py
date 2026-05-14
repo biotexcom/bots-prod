@@ -69,7 +69,10 @@ def compute_last_coke_cycle(
             start_date = date.fromisoformat(str(raw))
             closed_at = None  # new cycle resets prior closure
         elif _is_coke_close(ev) and start_date is not None and closed_at is None:
-            closed_at = ev.created_at.date()
+            raw = ev.payload.get("end_date") or ev.payload.get("stop_date")
+            closed_at = (
+                date.fromisoformat(str(raw)) if raw else ev.created_at.date()
+            )
     if start_date is None:
         return None
     reference = closed_at if closed_at is not None else today

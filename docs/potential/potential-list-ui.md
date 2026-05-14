@@ -126,8 +126,9 @@
       «антибиотики»
    ↳ 💊 22 мая 5/21
 ```
-Tracks с «short»: лечение (short_ru), вердикт донора (donor_short_ru), другое (description_ru), ДИФ/рейс (dif_short_ru/flight_short_ru), idle ❌ (short от закрытого трека).
-Tracks без «short»: 🌙 месячные, 💊 коки, 🧪 анализы, 🆕 новые, 💤 ✅ успешно закрытые.
+Tracks с «short»: лечение (short_ru), вердикт донора (donor_short_ru), другое (description_ru), ДИФ/рейс (dif_short_ru/flight_short_ru), idle ❌ (short от закрытого трека), **Track A месячные/коки (closed_reason_ru)**.
+Tracks без «short»: 🧪 анализы, 🆕 новые, 💤 ✅ успешно закрытые.
+Track A coke idle entries also show counter: `💤 ❌ 💊 20 мая 7/21` (counter = `coke_total_days / (21 × (1 + extension_count))`).
 
 ### 1.3. Сокращение имён
 

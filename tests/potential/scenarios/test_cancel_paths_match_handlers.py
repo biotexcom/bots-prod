@@ -44,7 +44,7 @@ _PATTERN = re.compile(r"FlowStepCb\.filter\(F\.step\s*==\s*FlowStepAction\.CANCE
 # S23b: coke_finish_picker(+1) → 45.
 # S23c: dif_reschedule compound(-1) + flight_reschedule compound(-1) → 43.
 # S27: coke_extend_flow simplified to text-only (removed stage2_cancel) → 44.
-EXPECTED_CANCEL_COUNT = 44
+EXPECTED_CANCEL_COUNT = 45
 
 
 def _count_cancel_registrations() -> int:

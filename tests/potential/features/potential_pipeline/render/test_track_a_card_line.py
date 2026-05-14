@@ -239,3 +239,105 @@ class TestTrackABlockquote:
         lines = build_track_a_lines(state, TODAY)
         assert lines[0].full_ru == "Полный текст"
         assert lines[0].full_uz == "To'liq matn"
+
+
+# ===== Phase S28: Render bug fixes =====
+
+
+class TestS28RenderFixes:
+    def test_waiting_period_carries_full_text(self) -> None:
+        """S28 Bug #2: WAITING_PERIOD TrackLine carries full text."""
+        state = PeriodTrackState(
+            kind=TrackStateKind.WAITING_PERIOD,
+            expected=date(2026, 5, 29),
+            full_ru="Врач сказал подождать две недели.",
+            full_uz="Shifokor ikki hafta kutish kerak dedi.",
+        )
+        lines = build_track_a_lines(state, TODAY)
+        assert len(lines) == 1
+        assert lines[0].full_ru == "Врач сказал подождать две недели."
+        assert lines[0].full_uz == "Shifokor ikki hafta kutish kerak dedi."
+
+    def test_coke_active_extended_once(self) -> None:
+        """S28 Bug #7: one extension -> end_day = start + 41, counter x/42."""
+        state = PeriodTrackState(
+            kind=TrackStateKind.COKE_ACTIVE,
+            period_date=date(2026, 5, 1),
+            coke_start=date(2026, 5, 14),
+            coke_day=10,
+            extension_count=1,
+        )
+        lines = build_track_a_lines(state, TODAY)
+        coke_line = next(tl for tl in lines if "💊" in tl.text)
+        assert "10/42" in coke_line.text
+
+    def test_coke_active_extended_twice(self) -> None:
+        """S28 Bug #7: two extensions -> counter x/63."""
+        state = PeriodTrackState(
+            kind=TrackStateKind.COKE_ACTIVE,
+            period_date=date(2026, 5, 1),
+            coke_start=date(2026, 5, 14),
+            coke_day=10,
+            extension_count=2,
+        )
+        lines = build_track_a_lines(state, TODAY)
+        coke_line = next(tl for tl in lines if "💊" in tl.text)
+        assert "10/63" in coke_line.text
+
+    def test_coke_active_carries_full_text(self) -> None:
+        """S28 Bug #8: COKE_ACTIVE TrackLine carries full text."""
+        state = PeriodTrackState(
+            kind=TrackStateKind.COKE_ACTIVE,
+            period_date=date(2026, 5, 1),
+            coke_start=date(2026, 5, 14),
+            coke_day=10,
+            full_ru="Врач назначил ещё одну пачку.",
+            full_uz="Shifokor yana bir pachka tayinladi.",
+        )
+        lines = build_track_a_lines(state, TODAY)
+        coke_line = next(tl for tl in lines if "💊" in tl.text)
+        assert coke_line.full_ru == "Врач назначил ещё одну пачку."
+        assert coke_line.full_uz == "Shifokor yana bir pachka tayinladi."
+
+    def test_closed_negative_stopped_coke_shows_counter(self) -> None:
+        """S28 Bug #9: STOPPED_COKE line must include actual/total counter."""
+        state = PeriodTrackState(
+            kind=TrackStateKind.CLOSED_NEGATIVE,
+            period_date=date(2026, 5, 1),
+            coke_start=date(2026, 5, 15),
+            closed_at=date(2026, 5, 21),
+            closed_reason_code=ReasonCode.STOPPED_COKE.value,
+            coke_total_days=7,
+        )
+        lines = build_track_a_lines(state, TODAY)
+        coke_line = next(tl for tl in lines if "💊" in tl.text)
+        assert "7/21" in coke_line.text
+
+    def test_closed_negative_stopped_coke_counter_with_extension(self) -> None:
+        """S28 Bug #9: STOPPED_COKE counter uses extension_count for denominator."""
+        state = PeriodTrackState(
+            kind=TrackStateKind.CLOSED_NEGATIVE,
+            period_date=date(2026, 5, 1),
+            coke_start=date(2026, 5, 15),
+            closed_at=date(2026, 6, 10),
+            closed_reason_code=ReasonCode.STOPPED_COKE.value,
+            coke_total_days=27,
+            extension_count=1,
+        )
+        lines = build_track_a_lines(state, TODAY)
+        coke_line = next(tl for tl in lines if "💊" in tl.text)
+        assert "27/42" in coke_line.text
+
+    def test_closed_success_counter_with_extension(self) -> None:
+        """S28: CLOSED_SUCCESS counter uses extension_count for denominator."""
+        state = PeriodTrackState(
+            kind=TrackStateKind.CLOSED_SUCCESS,
+            period_date=date(2026, 5, 1),
+            coke_start=date(2026, 5, 14),
+            closed_at=date(2026, 6, 20),
+            closed_reason_code=ReasonCode.COKE_COURSE_FINISHED.value,
+            extension_count=1,
+        )
+        lines = build_track_a_lines(state, TODAY)
+        coke_line = next(tl for tl in lines if "💊" in tl.text)
+        assert "38/42" in coke_line.text

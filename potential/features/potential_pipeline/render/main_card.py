@@ -272,6 +272,8 @@ def build_main_card_keyboard(
         is_active=_is_track_abc_active(card.track_a),
         active_count=active_count,
     )
+    if card.track_a.kind == TrackStateKind.WAITING_COKE:
+        style_a = "primary"
     style_b = _action_btn_style(
         card,
         is_active=_is_track_abc_active(card.track_b),

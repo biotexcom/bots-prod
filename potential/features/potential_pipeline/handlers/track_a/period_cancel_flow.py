@@ -59,7 +59,7 @@ def create_period_cancel_router() -> Router:
         entry_filter=PeriodSub.filter(F.action == PeriodSubAction.WAITING_CANCEL),
         prompt_text=flow_prompt_text_input,
         btn_cancel_label=FlowPrompts.flow_cancel_label(),
-        screen_builder=make_flow_screen_builder(),
+        screen_builder=make_flow_screen_builder(track_context="period"),
     )
     parent = Router(name="period_cancel_flow")
     parent.include_router(create_text_input_llm_router(config))

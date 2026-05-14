@@ -1,6 +1,6 @@
-"""Flow screen text builder — header only (S25 Bug 4).
+"""Flow screen text builder — header + optional track context line.
 
-build_flow_screen_text — renders contact header.
+build_flow_screen_text — renders contact header, optionally with track state line.
 make_flow_screen_builder — factory returning AsyncScreenBuilder callback
 for TextInputLLMConfig / DatePickerConfig / PreconfirmConfig.
 """
@@ -14,6 +14,7 @@ import structlog
 from aiogram import Bot
 from aiogram.types import InlineKeyboardMarkup
 
+from libs.common.time import business_today
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb, SaveContext
 from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message
@@ -21,6 +22,10 @@ from libs.templates.flows import FlowPrompts
 from potential.features.potential_pipeline.render.header import build_subcard_header
 from potential.features.potential_pipeline.render.program_line import (
     compute_effective_program,
+)
+from potential.features.potential_pipeline.render.track_a_line import (
+    build_coke_track_line,
+    build_track_a_lines,
 )
 from potential.models.card_data import PotentialCardData
 from potential.services.protocols import CardFetcher
@@ -32,10 +37,23 @@ def build_flow_screen_text(
     *,
     card: PotentialCardData,
     program_type: str | None = None,
+    track_context: str | None = None,
 ) -> str:
     if program_type is None:
         program_type = compute_effective_program(card.contact, card.events)
-    return build_subcard_header(card, program_type=program_type)
+    header = build_subcard_header(card, program_type=program_type)
+    if track_context == "period":
+        today = business_today()
+        lines = build_track_a_lines(card.track_a, today)
+        track_text = "\n".join(tl.text for tl in lines)
+        if track_text:
+            return f"{header}\n\n{track_text}"
+    elif track_context == "coke":
+        today = business_today()
+        line = build_coke_track_line(card.track_a, today)
+        if line:
+            return f"{header}\n\n{line.text}"
+    return header
 
 
 async def show_stage2_calendar(
@@ -45,6 +63,7 @@ async def show_stage2_calendar(
     cancel_label: str,
     card_fetcher: CardFetcher,
     lang: str,
+    track_context: str | None = None,
 ) -> None:
     from libs.flows.date_picker import build_calendar
 
@@ -63,7 +82,7 @@ async def show_stage2_calendar(
         contact_id=ctx.entity_id,
         telegram_id=ctx.telegram_id,
     )
-    header_block = build_flow_screen_text(card=card)
+    header_block = build_flow_screen_text(card=card, track_context=track_context)
     text = f"{header_block}\n\n{FlowPrompts.date_picker()}"
     await edit_message(
         bot,
@@ -74,7 +93,9 @@ async def show_stage2_calendar(
     )
 
 
-def make_flow_screen_builder() -> Callable[[int, int, Any], Awaitable[str]]:
+def make_flow_screen_builder(
+    *, track_context: str | None = None,
+) -> Callable[[int, int, Any], Awaitable[str]]:
     async def _builder(
         telegram_id: int,
         entity_id: int,
@@ -93,6 +114,6 @@ def make_flow_screen_builder() -> Callable[[int, int, Any], Awaitable[str]]:
                 contact_id=entity_id,
             )
             return ""
-        return build_flow_screen_text(card=card)
+        return build_flow_screen_text(card=card, track_context=track_context)
 
     return _builder

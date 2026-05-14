@@ -88,7 +88,7 @@ def create_coke_finish_picker_router() -> Router:
             coke_event_id=card.track_a.coke_event_id,
         )
         await state.set_state(CokeFinishSG.waiting_date)
-        header = build_flow_screen_text(card=card)
+        header = build_flow_screen_text(card=card, track_context="coke")
         await edit_message(
             bot,
             chat_id=telegram_id,

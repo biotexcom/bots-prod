@@ -28,18 +28,24 @@ def _period_success_line(period_date: date, today: date) -> TrackLine:
 def build_coke_track_line(state: PeriodTrackState, today: date) -> TrackLine | None:
     if state.coke_start is None:
         return None
-    end_day = state.coke_start + timedelta(days=20)
+    total = _COKE_TOTAL * (1 + state.extension_count)
+    end_day = state.coke_start + timedelta(days=total - 1)
     date_str = format_day_month_short(end_day, today=today)
-    display_day = min(state.coke_day, _COKE_TOTAL)
-    counter = f"{display_day}/{_COKE_TOTAL}"
+    display_day = min(state.coke_day, total)
+    counter = f"{display_day}/{total}"
     circle = status_circle(end_day, today)
-    if state.coke_day > _COKE_TOTAL:
-        overdue = state.coke_day - _COKE_TOTAL
+    if state.coke_day > total:
+        overdue = state.coke_day - total
         suffix = format_relative_suffix(-overdue)
         text = f"{circle} 💊 {date_str} {counter} {suffix}"
     else:
         text = f"{circle} 💊 {date_str} {counter}"
-    return TrackLine(sort_date=end_day, text=text)
+    return TrackLine(
+        sort_date=end_day,
+        text=text,
+        full_ru=state.full_ru,
+        full_uz=state.full_uz,
+    )
 
 
 def build_track_a_lines(
@@ -59,6 +65,8 @@ def build_track_a_lines(
                 text=(
                     f"{circle} {format_date_with_relative('🌙', state.expected, today)}"
                 ),
+                full_ru=state.full_ru,
+                full_uz=state.full_uz,
             )
         ]
 
@@ -79,12 +87,11 @@ def build_track_a_lines(
         if state.period_date is not None:
             lines.append(_period_success_line(state.period_date, today))
         date_str = format_day_month_short(state.closed_at, today=today)
+        total = _COKE_TOTAL * (1 + state.extension_count)
         actual_days = (
-            (state.closed_at - state.coke_start).days + 1
-            if state.coke_start
-            else _COKE_TOTAL
+            (state.closed_at - state.coke_start).days + 1 if state.coke_start else total
         )
-        counter = f"{min(actual_days, _COKE_TOTAL)}/{_COKE_TOTAL}"
+        counter = f"{min(actual_days, total)}/{total}"
         lines.append(
             TrackLine(
                 sort_date=state.closed_at,
@@ -98,10 +105,15 @@ def build_track_a_lines(
             lines = []
             if state.period_date is not None:
                 lines.append(_period_success_line(state.period_date, today))
+            total = _COKE_TOTAL * (1 + state.extension_count)
+            counter_str = (
+                f" {state.coke_total_days}/{total}" if state.coke_total_days > 0 else ""
+            )
+            day_str = format_day_month_short(state.closed_at, today=today)
             lines.append(
                 TrackLine(
                     sort_date=state.closed_at,
-                    text=f"❌ 💊 {format_day_month_short(state.closed_at, today=today)}",  # noqa: E501
+                    text=f"❌ 💊 {day_str}{counter_str}",
                     full_ru=state.full_ru,
                     full_uz=state.full_uz,
                 )
