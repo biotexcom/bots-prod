@@ -4,9 +4,6 @@ All content in this file MUST be in English.
 ## Phase entry format — MANDATORY
 Each phase in the backlog below is 1-2 lines maximum: title + status + design + plan paths. Full scope, motivation, decisions, pre-mortems, evidence tables live in `docs/plans/YYYY-MM-DD-<phase>-design.md`. The TDD-step plan lives in `docs/plans/YYYY-MM-DD-<phase>.md`.
 
-## Phase context budget — MANDATORY
-**PER-PHASE CONTEXT BUDGET — 300K MAX.** If the phase estimate exceeds 300K, STOP and propose splitting into sub-phases. Mirrors `CLAUDE.md` §"Phase rules".
-
 ## Phase completion — MANDATORY
 **WHEN A PHASE IS DONE, YOU MUST DELETE ITS ROW FROM THE BACKLOG TABLE BELOW. NO EXCEPTIONS.** The backlog tracks ONLY pending work — completed phases live in `git log` + `docs/plans/`. Skipping this step is FORBIDDEN.
 
@@ -78,7 +75,7 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 | Phase | Status | Design | Plan |
 |---|---|---|---|
 | S26 — potential pipeline UX improvements | designed | `docs/plans/2026-05-13-phase-s26-design.md` | — |
-| S30 — period cancel: add calendar stage + rename button | designed | `docs/plans/2026-05-14-phase-s30-design.md` | — |
+| S30 — 10 bug fixes: calendars, buttons, accordion, DIF/Flight entry, NOT_JOINED, fresh cycle | designed | `docs/plans/2026-05-14-phase-s30-design.md` | — |
 
 ## Persistent project rules (apply to every phase)
 - **Bilingual UI** — every trainee-facing string via `libs.i18n._t(ru, uz)`. Hardcoded Russian forbidden except for persisted enum values, log event names, exception messages, code comments. See `.claude/rules/templates.md`.

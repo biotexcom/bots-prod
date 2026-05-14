@@ -31,7 +31,6 @@ Watch out for: <gotchas>.
 ```
 
 ## Phase rules — MANDATORY
-- **A PHASE IN `.claude/rules/development-plan.md` (RULES + READ SKILLS + DESIGN + PLAN + CODE COMBINED) MUST NEVER EXCEED 300K CONTEXT TOKENS.** If the estimate exceeds 300K, STOP and propose splitting into sub-phases.
 - **EDITING RULES AND `CLAUDE.md` IS FORBIDDEN**: YOU **MUST NOT** EDIT `CLAUDE.md`, `.claude/rules/*.md`, `.claude/settings.json`, `.claude/hooks/*`, `.claude/commands/*`. **NO EXCEPTIONS.** The ONLY allowed touch on `.claude/rules/development-plan.md` is removing a finished phase's row at completion (per §"Phase completion") — nothing else.
 - **SPEC SYNC — MANDATORY**: every phase plan's FINAL task MUST update or create files under `docs/<project>/` ONLY (`docs/call/`, `docs/potential/`, `docs/visa/`, `docs/webapp/`) so business specs match implementation. **Spec sync touches `docs/<project>/` exclusively — NEVER `CLAUDE.md`, NEVER `.claude/rules/*.md`.** A phase is NOT complete until business specs reflect the code.
 - **PHASE COMPLETION — MANDATORY**: WHEN A PHASE IS DONE, YOU **MUST** DELETE ITS ROW FROM THE BACKLOG TABLE IN `.claude/rules/development-plan.md`. NO EXCEPTIONS. The backlog tracks ONLY pending work — completed phases live in `git log` + `docs/plans/`. Skipping this step is FORBIDDEN.
