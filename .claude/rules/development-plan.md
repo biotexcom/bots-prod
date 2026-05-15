@@ -75,7 +75,6 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 | Phase | Status | Design | Plan |
 |---|---|---|---|
 | S26 — potential pipeline UX improvements | designed | `docs/plans/2026-05-13-phase-s26-design.md` | — |
-| S30 — 10 bug fixes: calendars, buttons, accordion, DIF/Flight entry, NOT_JOINED, fresh cycle | designed | `docs/plans/2026-05-14-phase-s30-design.md` | — |
 
 ## Persistent project rules (apply to every phase)
 - **Bilingual UI** — every trainee-facing string via `libs.i18n._t(ru, uz)`. Hardcoded Russian forbidden except for persisted enum values, log event names, exception messages, code comments. See `.claude/rules/templates.md`.
