@@ -12,6 +12,8 @@ from dishka.integrations.aiogram import FromDishka, inject
 from libs.config import Settings
 from potential.features.potential_pipeline.callbacks import (
     CardAction,
+    PeriodMenuAction,
+    PeriodMenuSub,
     PotCard,
 )
 from potential.features.potential_pipeline.render.list_view import (
@@ -251,6 +253,11 @@ async def handle_pot_card_action(
         assert card is not None
         msg_id = callback.message.message_id if callback.message else None
         if msg_id is None:
+            logger.warning(
+                "period_menu_dispatch_no_message",
+                telegram_id=telegram_id,
+                contact_id=contact_id,
+            )
             return
         fire_and_forget_sub_track_a_menu_render(
             callback.bot,
@@ -399,5 +406,96 @@ def create_card_router() -> Router:
             program_type_setter=program_type_setter,
             settings=settings,
         )
+
+    @router.callback_query(PeriodMenuSub.filter())
+    @flags.callback_answer(pre=False)
+    @inject
+    async def on_period_menu_action(
+        callback: CallbackQuery,
+        callback_data: PeriodMenuSub,
+        callback_answer: CallbackAnswer,
+        state: FSMContext,
+        session: FromDishka[RedisPotentialSession],
+        card_fetcher: FromDishka[CardFetcher],
+        settings: FromDishka[Settings],
+    ) -> None:
+        assert callback.from_user is not None
+        assert callback.bot is not None
+        telegram_id = callback.from_user.id
+        action = callback_data.action
+
+        ui_state = await session.get_ui_state(telegram_id)
+        contact_id = ui_state["opened_contact_id"]
+        if contact_id is None:
+            callback_answer.text = MainCardTemplates.popup_session_expired()
+            return
+
+        msg_id = callback.message.message_id if callback.message else None
+        if msg_id is None:
+            return
+
+        if action == PeriodMenuAction.BACK:
+            card = await safe_fetch_card(
+                card_fetcher,
+                contact_id=contact_id,
+                telegram_id=telegram_id,
+            )
+            if card is None:
+                callback_answer.text = MainCardTemplates.popup_contact_not_found()
+                return
+            from potential.features.potential_pipeline.render.main_card import (
+                fire_and_forget_card_render,
+            )
+
+            fire_and_forget_card_render(
+                callback.bot,
+                telegram_id,
+                card,
+                msg_id=msg_id,
+                webapp_url=settings.call.webapp_url,
+            )
+            return
+
+        if action == PeriodMenuAction.PERIOD:
+            from potential.features.potential_pipeline.handlers.track_a.coke_start_picker import (  # noqa: E501
+                enter_coke_picker,
+            )
+            from potential.features.potential_pipeline.handlers.track_a.dispatcher import (
+                handle_period_entry,
+            )
+            from potential.features.potential_pipeline.handlers.track_a.period_waiting_picker import (  # noqa: E501
+                enter_period_picker,
+            )
+
+            await handle_period_entry(
+                callback,
+                state,
+                contact_id=contact_id,
+                card_fetcher=card_fetcher,
+                enter_period_picker=enter_period_picker,
+                enter_coke_picker=enter_coke_picker,
+            )
+            return
+
+        if action == PeriodMenuAction.COKE:
+            from potential.features.potential_pipeline.handlers.track_a.coke_start_picker import (  # noqa: E501
+                enter_coke_picker as _enter_coke,
+            )
+            from potential.features.potential_pipeline.handlers.track_a.dispatcher import (
+                handle_period_entry as _handle_coke_dispatch,
+            )
+            from potential.features.potential_pipeline.handlers.track_a.period_waiting_picker import (  # noqa: E501
+                enter_period_picker as _enter_period,
+            )
+
+            await _handle_coke_dispatch(
+                callback,
+                state,
+                contact_id=contact_id,
+                card_fetcher=card_fetcher,
+                enter_period_picker=_enter_period,
+                enter_coke_picker=_enter_coke,
+            )
+            return
 
     return router

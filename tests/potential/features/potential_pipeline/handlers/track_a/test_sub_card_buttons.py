@@ -9,7 +9,7 @@ from potential.features.potential_pipeline.callbacks import (
     PeriodSubAction,
 )
 from potential.features.potential_pipeline.handlers.track_a.sub_card_buttons import (
-    handle_back_to_main,
+    handle_back_to_submenu,
 )
 from potential.models.track_state import PeriodTrackState
 
@@ -34,7 +34,7 @@ async def test_back_fetches_and_renders_card() -> None:
 
     settings = MagicMock()
     settings.call.webapp_url = "https://example.test"
-    await handle_back_to_main(
+    await handle_back_to_submenu(
         cb,
         callback_data,
         card_fetcher=card_fetcher,
@@ -59,7 +59,7 @@ async def test_back_uses_callback_data_contact_id_not_fsm() -> None:
     settings = MagicMock()
     settings.call.webapp_url = "https://example.test"
 
-    await handle_back_to_main(
+    await handle_back_to_submenu(
         cb,
         callback_data,
         card_fetcher=card_fetcher,

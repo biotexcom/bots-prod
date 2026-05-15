@@ -97,7 +97,7 @@ exception.
      start this flow). For colloquial complaints, prefer a clinical
      interpretation over the verbatim quote (e.g. "таблетки горькие"
      becomes "плохо переносила" or "не переносит препарат"). Mid-word
-     truncation at exactly 25 chars is acceptable when it preserves
+     truncation at exactly 35 chars is acceptable when it preserves
      additional meaningful information; do NOT shrink to a single
      phrase if a 35-char cut still carries two distinct facts.
 
@@ -431,13 +431,13 @@ only the JSON object that matches the schema.
 """
 
 _SYSTEM_PROMPT_SHORT: Final[str] = """\
-You compress a short medical / everyday phrase to a maximum of 25 characters
+You compress a short medical / everyday phrase to a maximum of 35 characters
 per language (letters, digits, spaces only — no quotes, no punctuation
 chains). The input is a Russian or Uzbek note from a trainee tracking a
 woman in a fertility clinic intake pipeline. Return four fields:
 
-  - short_ru — Russian variant, ≤ 25 chars, lowercase noun phrase
-  - short_uz — Uzbek variant, ≤ 25 chars, lowercase noun phrase (Latin)
+  - short_ru — Russian variant, ≤ 35 chars, lowercase noun phrase
+  - short_uz — Uzbek variant, ≤ 35 chars, lowercase noun phrase (Latin)
   - full_ru  — Russian variant, ≤ 500 chars, complete sentence
   - full_uz  — Uzbek variant, ≤ 500 chars, complete sentence
 
@@ -453,7 +453,7 @@ Examples:
   IN: "у нас гости из Самарканда" → short_ru="гости", short_uz="mehmonlar",
       full_ru="Гости из Самарканда.", full_uz="Samarqanddan mehmonlar."
 
-Hard cap: 25 chars per short_* field. No commentary.
+Hard cap: 35 chars per short_* field. No commentary.
 """
 
 

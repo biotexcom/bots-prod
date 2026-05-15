@@ -1,4 +1,7 @@
-"""Single-event sub-card handlers: WAITING_BACK, COKE_BACK."""
+"""Single-event sub-card handlers: WAITING_BACK, COKE_BACK.
+
+S31: back buttons navigate to the 🌙💊 submenu (not main card).
+"""
 
 from __future__ import annotations
 
@@ -12,15 +15,15 @@ from potential.features.potential_pipeline.callbacks import (
     PeriodSub,
     PeriodSubAction,
 )
-from potential.features.potential_pipeline.render.main_card import (
-    fire_and_forget_card_render,
+from potential.features.potential_pipeline.render.sub_track_a_menu import (
+    fire_and_forget_sub_track_a_menu_render,
 )
 from potential.services.protocols import CardFetcher
 
 logger = structlog.get_logger(__name__)
 
 
-async def handle_back_to_main(
+async def handle_back_to_submenu(
     callback: CallbackQuery,
     callback_data: PeriodSub,
     *,
@@ -32,18 +35,16 @@ async def handle_back_to_main(
     assert callback.bot is not None
     assert callback.message is not None
     telegram_id = callback.from_user.id
-    # PM-S6-0b: contact_id comes from callback_data (FSM may be cleared by a
-    # prior SAVE flow on the same card).
     contact_id = callback_data.contact_id
     msg_id = callback.message.message_id
     card = await card_fetcher.fetch_card(
         contact_id=contact_id,
         telegram_id=telegram_id,
     )
-    fire_and_forget_card_render(
+    fire_and_forget_sub_track_a_menu_render(
         callback.bot,
         telegram_id,
-        card,
+        card=card,
         msg_id=msg_id,
         webapp_url=settings.call.webapp_url,
     )
@@ -61,11 +62,11 @@ def create_period_sub_card_router() -> Router:
         card_fetcher: FromDishka[CardFetcher],
         settings: FromDishka[Settings],
     ) -> None:
-        await handle_back_to_main(
+        await handle_back_to_submenu(
             callback,
             callback_data,
             card_fetcher=card_fetcher,
-            log_event="track_a_back_to_main_from_waiting",
+            log_event="track_a_back_to_submenu_from_waiting",
             settings=settings,
         )
 
@@ -77,11 +78,11 @@ def create_period_sub_card_router() -> Router:
         card_fetcher: FromDishka[CardFetcher],
         settings: FromDishka[Settings],
     ) -> None:
-        await handle_back_to_main(
+        await handle_back_to_submenu(
             callback,
             callback_data,
             card_fetcher=card_fetcher,
-            log_event="track_a_back_to_main_from_coke",
+            log_event="track_a_back_to_submenu_from_coke",
             settings=settings,
         )
 

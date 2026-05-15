@@ -39,7 +39,7 @@ from potential.features.potential_pipeline.callbacks import (
     TrackBSubAction,
 )
 from potential.features.potential_pipeline.handlers.track_a.sub_card_buttons import (
-    handle_back_to_main,
+    handle_back_to_submenu,
 )
 from potential.models.enums import TrackStateKind
 from potential.models.track_state import (
@@ -96,7 +96,7 @@ async def test_track_a_back_after_save_no_keyerror(
     # KeyError or use 0 as contact_id (which would break the assertion).
     settings = MagicMock()
     settings.call.webapp_url = ""
-    await handle_back_to_main(
+    await handle_back_to_submenu(
         cb,
         callback_data,
         card_fetcher=card_fetcher,
