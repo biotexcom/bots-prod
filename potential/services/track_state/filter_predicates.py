@@ -12,6 +12,7 @@ from potential.models.enums import (
     TrackStateKind,
 )
 from potential.models.list_page import CandidateRow
+from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
     DifTrackState,
@@ -20,8 +21,8 @@ from potential.models.track_state import (
 )
 from potential.services.track_state.finality import FinalState
 from potential.services.track_state.priority import (
-    ACTIVE_A,
     ACTIVE_B,
+    is_a_active,
     is_d_active,
     is_d_flight,
 )
@@ -36,7 +37,7 @@ def _new(
 
 
 def _track_a(*, track_a: PeriodTrackState, **_: object) -> bool:
-    return track_a.kind in ACTIVE_A
+    return is_a_active(track_a)
 
 
 def _track_b(*, track_b: AnalysisTrackState, **_: object) -> bool:
@@ -62,7 +63,7 @@ def _idle(
 ) -> bool:
     if _new(is_fresh_cycle=is_fresh_cycle):
         return False
-    if track_a.kind in ACTIVE_A:
+    if is_a_active(track_a):
         return False
     if track_b.kind in ACTIVE_B:
         return False
@@ -118,12 +119,9 @@ CATEGORY_SUBS: Final[dict[FilterCategory, tuple[SubFilterKind, ...]]] = {
 
 def matches_sub_filter(sub: SubFilterKind, row: CandidateRow) -> bool:
     if sub == SubFilterKind.COKE:
-        return row.track_a.kind in {
-            TrackStateKind.COKE_ACTIVE,
-            TrackStateKind.WAITING_COKE,
-        }
+        return row.track_a.coke_kind == CokeKind.ACTIVE
     if sub == SubFilterKind.PERIOD:
-        return row.track_a.kind == TrackStateKind.WAITING_PERIOD
+        return row.track_a.period_kind == PeriodKind.WAITING
     if sub == SubFilterKind.DOCTOR:
         b = row.track_b
         if b.kind == TrackStateKind.WAITING_DONOR_VERDICT:

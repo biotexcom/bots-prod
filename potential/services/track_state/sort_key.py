@@ -6,6 +6,7 @@ from datetime import date, timedelta
 
 from potential.models.enums import FilterCategory, PriorityGroup, TrackStateKind
 from potential.models.list_page import CandidateRow
+from potential.models.period_enums import CokeKind, PeriodKind
 from potential.services.track_state.priority import (
     group_for_track,
     is_d_flight,
@@ -61,16 +62,16 @@ def compute_sort_key(row: CandidateRow, today: date) -> tuple[int, int, float, i
 
 
 def _track_a_sub_group(row: CandidateRow) -> int:
-    if row.track_a.kind == TrackStateKind.COKE_ACTIVE:
+    if row.track_a.coke_kind == CokeKind.ACTIVE:
         return 0
     return 1
 
 
 def _track_a_date(row: CandidateRow, today: date) -> int:
     a = row.track_a
-    if a.kind == TrackStateKind.COKE_ACTIVE and a.coke_start is not None:
+    if a.coke_kind == CokeKind.ACTIVE and a.coke_start is not None:
         return (a.coke_start + timedelta(days=20) - today).days
-    if a.kind == TrackStateKind.WAITING_PERIOD and a.expected is not None:
+    if a.period_kind == PeriodKind.WAITING and a.expected is not None:
         return (a.expected - today).days
     return 0
 

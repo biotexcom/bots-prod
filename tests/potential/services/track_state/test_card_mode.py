@@ -20,7 +20,7 @@ from potential.services.track_state.card_mode import compute_card_mode
 from potential.services.track_state.finality import FinalState
 
 EMPTY_TRACKS = (
-    PeriodTrackState(kind=TrackStateKind.EMPTY),
+    PeriodTrackState(),
     AnalysisTrackState(kind=TrackStateKind.EMPTY),
     OtherTrackState(kind=TrackStateKind.EMPTY),
 )
@@ -54,7 +54,7 @@ def test_not_joined_returns_normal() -> None:
 
 def test_other_track_active_switches_to_other_active_mode() -> None:
     tracks = (
-        PeriodTrackState(kind=TrackStateKind.EMPTY),
+        PeriodTrackState(),
         AnalysisTrackState(kind=TrackStateKind.EMPTY),
         OtherTrackState(kind=TrackStateKind.OTHER_ACTIVE),
     )
@@ -68,7 +68,7 @@ def test_defaults_to_normal() -> None:
 def test_closed_success_track_c_returns_normal() -> None:
     """S29 Bug #11: CLOSED_SUCCESS Track C must NOT return OTHER_ACTIVE."""
     tracks = (
-        PeriodTrackState(kind=TrackStateKind.EMPTY),
+        PeriodTrackState(),
         AnalysisTrackState(kind=TrackStateKind.EMPTY),
         OtherTrackState(
             kind=TrackStateKind.CLOSED_SUCCESS,
@@ -81,7 +81,7 @@ def test_closed_success_track_c_returns_normal() -> None:
 def test_closed_negative_track_c_returns_normal() -> None:
     """S29 Bug #11: CLOSED_NEGATIVE Track C must NOT return OTHER_ACTIVE."""
     tracks = (
-        PeriodTrackState(kind=TrackStateKind.EMPTY),
+        PeriodTrackState(),
         AnalysisTrackState(kind=TrackStateKind.EMPTY),
         OtherTrackState(
             kind=TrackStateKind.CLOSED_NEGATIVE,

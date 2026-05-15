@@ -8,7 +8,6 @@ from unittest.mock import AsyncMock, MagicMock
 import asyncpg
 import pytest
 
-from potential.errors import DifEventAlreadyExists
 from potential.models.enums import EventType
 from potential.services.dif_service import DifService
 
@@ -240,22 +239,6 @@ async def test_mark_dif_injected_with_coke_auto_stop(
     assert coke_call_kw["payload"]["reason_code"] == "stopped_coke"
 
 
-async def test_mark_dif_injected_unique_violation(
-    service: DifService,
-    events_repo: AsyncMock,
-) -> None:
-    events_repo.append_on_conn.side_effect = asyncpg.UniqueViolationError(
-        "duplicate",
-    )
-    with pytest.raises(DifEventAlreadyExists):
-        await service.mark_dif_injected(
-            contact_id=1,
-            telegram_id=999,
-            dif_date=date(2026, 5, 6),
-            previous_coke_event_id=None,
-        )
-
-
 # --- mark_flown (transactional) ---
 
 
@@ -292,20 +275,3 @@ async def test_mark_flown_with_coke_auto_stop(
     assert eid == 300
     assert events_repo.append_on_conn.call_count == 2
     contacts.mark_in_program_on_conn.assert_called_once()
-
-
-async def test_mark_flown_unique_violation(
-    service: DifService,
-    events_repo: AsyncMock,
-    contacts: AsyncMock,
-) -> None:
-    events_repo.append_on_conn.side_effect = asyncpg.UniqueViolationError(
-        "duplicate",
-    )
-    with pytest.raises(DifEventAlreadyExists):
-        await service.mark_flown(
-            contact_id=1,
-            telegram_id=999,
-            flight_date=date(2026, 5, 20),
-            previous_coke_event_id=None,
-        )

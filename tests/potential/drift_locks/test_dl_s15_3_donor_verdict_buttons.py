@@ -53,7 +53,7 @@ def _card(track_b: AnalysisTrackState) -> PotentialCardData:
         events=[],
         track_a=PeriodTrackState(),
         track_b=track_b,
-        track_c=OtherTrackState(),
+        track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,
         mode=CardMode.NORMAL,
     )
@@ -87,7 +87,7 @@ def test_sub_donor_verdict_keyboard_renders_donor_buttons() -> None:
 @pytest.mark.parametrize(
     "track_b",
     [
-        AnalysisTrackState(),
+        AnalysisTrackState(kind=TrackStateKind.EMPTY),
         AnalysisTrackState(
             kind=TrackStateKind.ANALYSIS_ACTIVE,
             substage="appointment",

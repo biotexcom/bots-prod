@@ -73,7 +73,7 @@ def _card(events: list[CandidateEvent]) -> PotentialCardData:
         contact=_contact(),
         phones=[],
         events=events,
-        track_a=PeriodTrackState(kind=TrackStateKind.EMPTY),
+        track_a=PeriodTrackState(),
         track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,

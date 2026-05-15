@@ -35,10 +35,14 @@ def _lang() -> Generator[None]:
 
 def _row(i: int) -> CandidateRow:
     return CandidateRow(
-        id=i, name=f"n{i}", pipeline_added_at=datetime(2026, 4, 1),
-        final=None, card_mode=CardMode.NORMAL,
-        priority_group=PriorityGroup.NEW, sort_key=(0, 0, 0.0, -i),
-        track_a=PeriodTrackState(kind=TrackStateKind.EMPTY),
+        id=i,
+        name=f"n{i}",
+        pipeline_added_at=datetime(2026, 4, 1),
+        final=None,
+        card_mode=CardMode.NORMAL,
+        priority_group=PriorityGroup.NEW,
+        sort_key=(0, 0, 0.0, -i),
+        track_a=PeriodTrackState(),
         track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=DifTrackState(),
@@ -49,8 +53,11 @@ class TestHeaderCounter:
     def test_no_filter_shows_total_slash_total(self) -> None:
         data = ListPageData(
             rows=tuple(_row(i) for i in range(1, 4)),
-            page=1, total_pages=1, total=20,
-            filter=None, counts={},
+            page=1,
+            total_pages=1,
+            total=20,
+            filter=None,
+            counts={},
         )
         text = build_list_text(data, today=TODAY)
         assert "20/20" in text
@@ -58,8 +65,11 @@ class TestHeaderCounter:
     def test_filter_shows_filtered_slash_unfiltered(self) -> None:
         data = ListPageData(
             rows=tuple(_row(i) for i in range(1, 4)),
-            page=1, total_pages=1, total=4,
-            filter=FilterCategory.TRACK_A, counts={},
+            page=1,
+            total_pages=1,
+            total=4,
+            filter=FilterCategory.TRACK_A,
+            counts={},
             total_unfiltered=34,
         )
         text = build_list_text(data, today=TODAY)
@@ -68,8 +78,11 @@ class TestHeaderCounter:
     def test_search_shows_matched_slash_total(self) -> None:
         data = ListPageData(
             rows=tuple(_row(i) for i in range(1, 3)),
-            page=1, total_pages=1, total=2,
-            filter=None, counts={},
+            page=1,
+            total_pages=1,
+            total=2,
+            filter=None,
+            counts={},
             total_unfiltered=34,
             search_query="test",
         )

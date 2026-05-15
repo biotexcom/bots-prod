@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date
 
 import structlog
-from aiogram import Bot, F, Router
+from aiogram import Bot, F, Router, flags
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery
@@ -21,7 +21,7 @@ from libs.telegram.calendar import CalendarCallback
 from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message
 from libs.templates.flows import FlowPrompts
-from potential.errors import DifEventAlreadyExists, DifWriteError
+from potential.errors import DifWriteError
 from potential.features.potential_pipeline.callbacks import (
     TrackDSub,
     TrackDSubAction,
@@ -68,26 +68,6 @@ async def handle_dif_ok_save(
             dif_date=dif_date,
             previous_coke_event_id=previous_coke,
         )
-    except DifEventAlreadyExists:
-        logger.info(
-            "dif_ok_already_injected",
-            telegram_id=telegram_id,
-            contact_id=contact_id,
-        )
-        if callback_answer is not None:
-            callback_answer.text = MainCardTemplates.popup_finale_already_done()
-        card_err = await card_fetcher.fetch_card(
-            contact_id=contact_id,
-            telegram_id=telegram_id,
-        )
-        fire_and_forget_card_render(
-            bot,
-            telegram_id,
-            card_err,
-            msg_id=entry_msg_id,
-            webapp_url=settings.call.webapp_url,
-        )
-        return
     except DifWriteError:
         logger.exception(
             "dif_ok_write_error",
@@ -119,6 +99,8 @@ async def handle_dif_ok_save(
         msg_id=entry_msg_id,
         webapp_url=settings.call.webapp_url,
     )
+    if callback_answer is not None:
+        callback_answer.text = MainCardTemplates.popup_dif_injected()
     logger.info(
         "dif_injected_saved",
         telegram_id=telegram_id,
@@ -203,11 +185,13 @@ def create_dif_ok_router() -> Router:
         StateFilter(DifOkSG.waiting_date),
         CalendarCallback.filter(),
     )
+    @flags.callback_answer(pre=False)
     @inject
     async def on_date_selected(
         cb: CallbackQuery,
         callback_data: CalendarCallback,
         state: FSMContext,
+        callback_answer: CallbackAnswer,
         injector: FromDishka[DifInjector],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
@@ -234,6 +218,7 @@ def create_dif_ok_router() -> Router:
             card_fetcher=card_fetcher,
             bot=bot,
             settings=settings,
+            callback_answer=callback_answer,
         )
 
     @parent.callback_query(

@@ -149,7 +149,7 @@ async def test_mode_guard_blocks_doctor_rejected_track_actions(
         substage="doctor_1st",
         verdict="rejected",
     )
-    card.track_c = OtherTrackState()
+    card.track_c = OtherTrackState(kind=TrackStateKind.EMPTY)
     card_fetcher = AsyncMock()
     card_fetcher.fetch_card = AsyncMock(return_value=card)
     await session.save_ui_state(1, page=1, filter_key=None, opened_contact_id=42)
@@ -187,7 +187,7 @@ async def test_back_to_list_renders_list(
         id=1,
         name="x",
         pipeline_added_at=datetime(2026, 4, 1),
-        track_a=PeriodTrackState(kind=TrackStateKind.EMPTY),
+        track_a=PeriodTrackState(),
         track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,

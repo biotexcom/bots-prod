@@ -12,6 +12,7 @@ from potential.models.enums import (
     TrackStateKind,
 )
 from potential.models.list_page import CandidateRow
+from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
     DifTrackState,
@@ -40,7 +41,7 @@ def _row(
         card_mode=CardMode.NORMAL,
         priority_group=PriorityGroup.COKE,
         sort_key=(0, 0, 0.0, -1),
-        track_a=track_a or PeriodTrackState(kind=TrackStateKind.EMPTY),
+        track_a=track_a or PeriodTrackState(),
         track_b=track_b or AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=track_c or OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=track_d or DifTrackState(),
@@ -72,33 +73,42 @@ class TestCategorySubs:
 
 class TestMatchesSubFilter:
     def test_coke_matches_coke_active(self) -> None:
-        row = _row(track_a=PeriodTrackState(kind=TrackStateKind.COKE_ACTIVE))
-        assert matches_sub_filter(SubFilterKind.COKE, row) is True
-
-    def test_coke_matches_waiting_coke(self) -> None:
         row = _row(
             track_a=PeriodTrackState(
-                kind=TrackStateKind.WAITING_COKE,
-                period_date=date(2026, 5, 13),
-            ),
+                period_kind=PeriodKind.STARTED, coke_kind=CokeKind.ACTIVE
+            )
         )
         assert matches_sub_filter(SubFilterKind.COKE, row) is True
 
+    def test_started_empty_does_not_match_coke(self) -> None:
+        """S31: STARTED+EMPTY (period came, coke not started) is not COKE."""
+        row = _row(
+            track_a=PeriodTrackState(
+                period_kind=PeriodKind.STARTED,
+                period_date=date(2026, 5, 13),
+            ),
+        )
+        assert matches_sub_filter(SubFilterKind.COKE, row) is False
+
     def test_coke_rejects_waiting_period(self) -> None:
-        row = _row(track_a=PeriodTrackState(kind=TrackStateKind.WAITING_PERIOD))
+        row = _row(track_a=PeriodTrackState(period_kind=PeriodKind.WAITING))
         assert matches_sub_filter(SubFilterKind.COKE, row) is False
 
     def test_period_matches_waiting_period(self) -> None:
         row = _row(
             track_a=PeriodTrackState(
-                kind=TrackStateKind.WAITING_PERIOD,
+                period_kind=PeriodKind.WAITING,
                 expected=date(2026, 5, 20),
             ),
         )
         assert matches_sub_filter(SubFilterKind.PERIOD, row) is True
 
     def test_period_rejects_coke_active(self) -> None:
-        row = _row(track_a=PeriodTrackState(kind=TrackStateKind.COKE_ACTIVE))
+        row = _row(
+            track_a=PeriodTrackState(
+                period_kind=PeriodKind.STARTED, coke_kind=CokeKind.ACTIVE
+            )
+        )
         assert matches_sub_filter(SubFilterKind.PERIOD, row) is False
 
     def test_doctor_matches_waiting_donor_verdict(self) -> None:
@@ -185,11 +195,19 @@ class TestMatchesSubFilter:
 class TestComputeSubCounts:
     def test_track_a_counts(self) -> None:
         rows = [
-            _row(track_a=PeriodTrackState(kind=TrackStateKind.COKE_ACTIVE)),
-            _row(track_a=PeriodTrackState(kind=TrackStateKind.COKE_ACTIVE)),
             _row(
                 track_a=PeriodTrackState(
-                    kind=TrackStateKind.WAITING_PERIOD,
+                    period_kind=PeriodKind.STARTED, coke_kind=CokeKind.ACTIVE
+                )
+            ),
+            _row(
+                track_a=PeriodTrackState(
+                    period_kind=PeriodKind.STARTED, coke_kind=CokeKind.ACTIVE
+                )
+            ),
+            _row(
+                track_a=PeriodTrackState(
+                    period_kind=PeriodKind.WAITING,
                     expected=date(2026, 5, 20),
                 ),
             ),

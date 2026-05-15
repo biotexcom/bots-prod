@@ -10,6 +10,7 @@ from potential.features.potential_pipeline.render.track_a_line import _COKE_TOTA
 from potential.features.potential_pipeline.render.weekday import format_day_month_short
 from potential.models.enums import TrackStateKind
 from potential.models.list_page import CandidateRow
+from potential.models.period_enums import CokeKind, PeriodKind
 
 _CLOSED: Final[frozenset[TrackStateKind]] = frozenset(
     {TrackStateKind.CLOSED_SUCCESS, TrackStateKind.CLOSED_NEGATIVE}
@@ -20,15 +21,26 @@ _POSITIVE: Final[frozenset[TrackStateKind]] = frozenset({TrackStateKind.CLOSED_S
 
 def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
     candidates: list[tuple[date, TrackStateKind, str, str, str]] = []
-    if row.track_a.kind in _CLOSED and row.track_a.closed_at is not None:
-        icon_a = "💊" if row.track_a.coke_total_days > 0 else "🌙"
+    ta = row.track_a
+    ta_closed = (
+        ta.coke_kind in (CokeKind.FINISHED, CokeKind.STOPPED)
+        or ta.period_kind == PeriodKind.CANCELLED
+    )
+    if ta_closed and ta.closed_at is not None:
+        icon_a = "💊" if ta.coke_total_days > 0 else "🌙"
+        ta_positive = ta.coke_kind == CokeKind.FINISHED
+        ta_track_kind = (
+            TrackStateKind.CLOSED_SUCCESS
+            if ta_positive
+            else TrackStateKind.CLOSED_NEGATIVE
+        )
         candidates.append(
             (
-                row.track_a.closed_at,
-                row.track_a.kind,
+                ta.closed_at,
+                ta_track_kind,
                 icon_a,
-                row.track_a.closed_reason_ru,
-                row.track_a.closed_reason_uz,
+                ta.closed_reason_ru,
+                ta.closed_reason_uz,
             )
         )
     if row.track_b.kind in _CLOSED and row.track_b.closed_at is not None:

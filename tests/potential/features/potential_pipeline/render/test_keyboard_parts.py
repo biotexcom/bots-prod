@@ -42,7 +42,7 @@ def _row(i: int) -> CandidateRow:
         card_mode=CardMode.NORMAL,
         priority_group=PriorityGroup.NEW,
         sort_key=(0, 0, 0.0, -i),
-        track_a=PeriodTrackState(kind=TrackStateKind.EMPTY),
+        track_a=PeriodTrackState(),
         track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=DifTrackState(),
@@ -95,14 +95,16 @@ class TestPaginationRow:
 
     def test_page_counter_text(self) -> None:
         row = build_pagination_row(
-            _data(5, page=2, total_pages=4), page_callback=self._factory,
+            _data(5, page=2, total_pages=4),
+            page_callback=self._factory,
         )
         counter = row[2]
         assert counter.text == "2/4"
 
     def test_first_page_prev_buttons_are_red_sentinels(self) -> None:
         row = build_pagination_row(
-            _data(5, page=1, total_pages=3), page_callback=self._factory,
+            _data(5, page=1, total_pages=3),
+            page_callback=self._factory,
         )
         assert row[0].style == "danger"
         assert row[1].style == "danger"
@@ -111,7 +113,8 @@ class TestPaginationRow:
 
     def test_last_page_next_buttons_are_red_sentinels(self) -> None:
         row = build_pagination_row(
-            _data(5, page=3, total_pages=3), page_callback=self._factory,
+            _data(5, page=3, total_pages=3),
+            page_callback=self._factory,
         )
         assert row[3].style == "danger"
         assert row[4].style == "danger"
@@ -120,7 +123,8 @@ class TestPaginationRow:
 
     def test_middle_page_all_green(self) -> None:
         row = build_pagination_row(
-            _data(5, page=2, total_pages=3), page_callback=self._factory,
+            _data(5, page=2, total_pages=3),
+            page_callback=self._factory,
         )
         assert row[0].style == "success"
         assert row[1].style == "success"
@@ -132,8 +136,11 @@ class TestPaginationRow:
         next_row = _row(100)
         data = ListPageData(
             rows=tuple(_row(i) for i in range(1, 6)),
-            page=2, total_pages=3, total=15,
-            filter=None, counts={},
+            page=2,
+            total_pages=3,
+            total=15,
+            filter=None,
+            counts={},
             prev_neighbour_row=prev_row,
             next_neighbour_row=next_row,
         )

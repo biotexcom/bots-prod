@@ -46,7 +46,9 @@ async def test_analyses_cycle_appointed_submitted_ok(
     contact = await create_test_contact_pg(test_pool)
     repo = CandidateEventsRepository(test_pool)
     service = AnalysisService(
-        writer=repo, bulk=repo, program_type_writer=AsyncMock(),
+        writer=repo,
+        bulk=repo,
+        program_type_writer=AsyncMock(),
     )
 
     appt_id = await service.save_analyses_appointment(
@@ -82,7 +84,9 @@ async def test_analyses_cycle_no_show(
     contact = await create_test_contact_pg(test_pool)
     repo = CandidateEventsRepository(test_pool)
     service = AnalysisService(
-        writer=repo, bulk=repo, program_type_writer=AsyncMock(),
+        writer=repo,
+        bulk=repo,
+        program_type_writer=AsyncMock(),
     )
 
     appt_id = await service.save_analyses_appointment(
@@ -116,7 +120,9 @@ async def test_analyses_cycle_treatment_retake_ok(
     contact = await create_test_contact_pg(test_pool)
     repo = CandidateEventsRepository(test_pool)
     service = AnalysisService(
-        writer=repo, bulk=repo, program_type_writer=AsyncMock(),
+        writer=repo,
+        bulk=repo,
+        program_type_writer=AsyncMock(),
     )
 
     # Cycle 1: schedule -> submit -> verdict_treatment.
@@ -197,7 +203,9 @@ async def test_analyses_cycle_treatment_cancel_not_treated(
     contact = await create_test_contact_pg(test_pool)
     repo = CandidateEventsRepository(test_pool)
     service = AnalysisService(
-        writer=repo, bulk=repo, program_type_writer=AsyncMock(),
+        writer=repo,
+        bulk=repo,
+        program_type_writer=AsyncMock(),
     )
 
     appt_id = await service.save_analyses_appointment(
@@ -248,7 +256,9 @@ async def test_analyses_cycle_rejected_flips_card_mode(
     contact = await create_test_contact_pg(test_pool)
     repo = CandidateEventsRepository(test_pool)
     service = AnalysisService(
-        writer=repo, bulk=repo, program_type_writer=AsyncMock(),
+        writer=repo,
+        bulk=repo,
+        program_type_writer=AsyncMock(),
     )
 
     appt_id = await service.save_analyses_appointment(
@@ -279,7 +289,7 @@ async def test_analyses_cycle_rejected_flips_card_mode(
     events = await repo.get_for_contact(contact.id)
     track_a = PeriodTrackState()
     track_b = compute_track_b(events, now=date(2026, 4, 25))
-    track_c = OtherTrackState()
+    track_c = OtherTrackState(kind=TrackStateKind.EMPTY)
     final = compute_finality(events)
     mode = compute_card_mode(events, (track_a, track_b, track_c), final)
 
@@ -297,7 +307,9 @@ async def test_analyses_reschedule_chain(
     contact = await create_test_contact_pg(test_pool)
     repo = CandidateEventsRepository(test_pool)
     service = AnalysisService(
-        writer=repo, bulk=repo, program_type_writer=AsyncMock(),
+        writer=repo,
+        bulk=repo,
+        program_type_writer=AsyncMock(),
     )
 
     appt_id = await service.save_analyses_appointment(

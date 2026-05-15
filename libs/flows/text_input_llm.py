@@ -52,7 +52,7 @@ from potential.services.protocols import LLMNormalizer
 logger = structlog.get_logger(__name__)
 
 # Phase S11 PM-S11-2: matches `_SHORT_MAX` in `potential.services.llm_normalizer`.
-_MANUAL_SHORT_MAX: Final[int] = 20
+_MANUAL_SHORT_MAX: Final[int] = 35
 
 
 def _extract_contact_id(callback_data: CallbackData | None) -> int | None:

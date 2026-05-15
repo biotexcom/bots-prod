@@ -6,7 +6,8 @@ from unittest.mock import AsyncMock
 import pytest
 
 from call_bot.models.contact import Contact
-from potential.models.enums import CardMode, TrackStateKind
+from potential.models.enums import CardMode
+from potential.models.period_enums import PeriodKind
 from potential.services.card_service import TraineeCardService
 
 
@@ -50,7 +51,7 @@ async def test_fetch_card_returns_all_fields(
     assert card.contact == contact
     assert card.phones == []
     assert card.events == []
-    assert card.track_a.kind == TrackStateKind.EMPTY
+    assert card.track_a.period_kind == PeriodKind.EMPTY
     assert card.mode == CardMode.NORMAL
 
 

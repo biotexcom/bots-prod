@@ -12,7 +12,7 @@ from potential.features.potential_pipeline.render.weekday import (
     format_day_month_short,
     format_relative_suffix,
 )
-from potential.models.enums import ReasonCode, TrackStateKind
+from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import PeriodTrackState
 
 _COKE_TOTAL: int = 21
@@ -47,8 +47,8 @@ def build_coke_track_line(state: PeriodTrackState, today: date) -> TrackLine | N
     return TrackLine(
         sort_date=end_day,
         text=text,
-        full_ru=state.full_ru,
-        full_uz=state.full_uz,
+        full_ru=state.coke_full_ru,
+        full_uz=state.coke_full_uz,
     )
 
 
@@ -58,10 +58,10 @@ def build_track_a_lines(
 ) -> list[TrackLine]:
     if today is None:
         today = business_today()
-    if state.kind == TrackStateKind.EMPTY:
+    if state.period_kind == PeriodKind.EMPTY and state.coke_kind == CokeKind.EMPTY:
         return []
 
-    if state.kind == TrackStateKind.WAITING_PERIOD and state.expected is not None:
+    if state.period_kind == PeriodKind.WAITING and state.expected is not None:
         circle = status_circle(state.expected, today)
         return [
             TrackLine(
@@ -69,30 +69,34 @@ def build_track_a_lines(
                 text=(
                     f"{circle} {format_date_with_relative('🌙', state.expected, today)}"
                 ),
-                full_ru=state.full_ru,
-                full_uz=state.full_uz,
+                full_ru=state.period_full_ru,
+                full_uz=state.period_full_uz,
             )
         ]
 
-    if state.kind == TrackStateKind.WAITING_COKE and state.period_date is not None:
+    if (
+        state.period_kind == PeriodKind.STARTED
+        and state.coke_kind == CokeKind.EMPTY
+        and state.period_date is not None
+    ):
         return [
             _period_success_line(
                 state.period_date,
                 today,
-                state.full_ru,
-                state.full_uz,
+                state.period_full_ru,
+                state.period_full_uz,
             )
         ]
 
-    if state.kind == TrackStateKind.COKE_ACTIVE:
+    if state.coke_kind == CokeKind.ACTIVE:
         lines: list[TrackLine] = []
         if state.period_date is not None:
             lines.append(
                 _period_success_line(
                     state.period_date,
                     today,
-                    state.full_ru,
-                    state.full_uz,
+                    state.period_full_ru,
+                    state.period_full_uz,
                 )
             )
         coke = build_coke_track_line(state, today)
@@ -100,15 +104,15 @@ def build_track_a_lines(
             lines.append(coke)
         return lines
 
-    if state.kind == TrackStateKind.CLOSED_SUCCESS and state.closed_at is not None:
+    if state.coke_kind == CokeKind.FINISHED and state.closed_at is not None:
         lines = []
         if state.period_date is not None:
             lines.append(
                 _period_success_line(
                     state.period_date,
                     today,
-                    state.full_ru,
-                    state.full_uz,
+                    state.period_full_ru,
+                    state.period_full_uz,
                 )
             )
         date_str = format_day_month_short(state.closed_at, today=today)
@@ -121,47 +125,47 @@ def build_track_a_lines(
             TrackLine(
                 sort_date=state.closed_at,
                 text=f"🟢 💊 {date_str} {counter}",
-                full_ru=state.full_ru,
-                full_uz=state.full_uz,
+                full_ru=state.coke_full_ru,
+                full_uz=state.coke_full_uz,
             )
         )
         return lines
 
-    if state.kind == TrackStateKind.CLOSED_NEGATIVE and state.closed_at is not None:
-        if state.closed_reason_code == ReasonCode.STOPPED_COKE.value:
-            lines = []
-            if state.period_date is not None:
-                lines.append(
-                    _period_success_line(
-                        state.period_date,
-                        today,
-                        state.full_ru,
-                        state.full_uz,
-                    )
-                )
-            total = _COKE_TOTAL * (1 + state.extension_count)
-            counter_str = (
-                f" {state.coke_total_days}/{total}" if state.coke_total_days > 0 else ""
-            )
-            day_str = format_day_month_short(state.closed_at, today=today)
+    if state.coke_kind == CokeKind.STOPPED and state.closed_at is not None:
+        lines = []
+        if state.period_date is not None:
             lines.append(
-                TrackLine(
-                    sort_date=state.closed_at,
-                    text=f"❌ 💊 {day_str}{counter_str}",
-                    full_ru=state.full_ru,
-                    full_uz=state.full_uz,
+                _period_success_line(
+                    state.period_date,
+                    today,
+                    state.period_full_ru,
+                    state.period_full_uz,
                 )
             )
-            return lines
-        if state.closed_reason_code == ReasonCode.PERIOD_CANCELLED.value:
-            return [
-                TrackLine(
-                    sort_date=state.closed_at,
-                    text=f"❌ 🌙 {format_day_month_short(state.closed_at, today=today)}",  # noqa: E501
-                    full_ru=state.full_ru,
-                    full_uz=state.full_uz,
-                )
-            ]
+        total = _COKE_TOTAL * (1 + state.extension_count)
+        counter_str = (
+            f" {state.coke_total_days}/{total}" if state.coke_total_days > 0 else ""
+        )
+        day_str = format_day_month_short(state.closed_at, today=today)
+        lines.append(
+            TrackLine(
+                sort_date=state.closed_at,
+                text=f"❌ 💊 {day_str}{counter_str}",
+                full_ru=state.coke_full_ru,
+                full_uz=state.coke_full_uz,
+            )
+        )
+        return lines
+
+    if state.period_kind == PeriodKind.CANCELLED and state.closed_at is not None:
+        return [
+            TrackLine(
+                sort_date=state.closed_at,
+                text=f"❌ 🌙 {format_day_month_short(state.closed_at, today=today)}",
+                full_ru=state.period_full_ru,
+                full_uz=state.period_full_uz,
+            )
+        ]
 
     return []
 

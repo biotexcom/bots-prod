@@ -23,6 +23,7 @@ from potential.features.potential_pipeline.render.main_card import (
 )
 from potential.models.card_data import PotentialCardData
 from potential.models.enums import CardMode, TrackStateKind
+from potential.models.period_enums import PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
     OtherTrackState,
@@ -55,7 +56,7 @@ class TestNoBanners:
             phones=[],
             events=[],
             track_a=PeriodTrackState(
-                kind=TrackStateKind.WAITING_PERIOD,
+                period_kind=PeriodKind.WAITING,
                 expected=date(2027, 5, 10),
             ),
             track_b=AnalysisTrackState(
@@ -86,7 +87,7 @@ class TestTrackOrder:
             phones=[],
             events=[],
             track_a=PeriodTrackState(
-                kind=TrackStateKind.WAITING_PERIOD,
+                period_kind=PeriodKind.WAITING,
                 expected=date(2026, 5, 10),
             ),
             track_b=AnalysisTrackState(
@@ -122,7 +123,7 @@ class TestTrackBButton:
             contact=_contact(),
             phones=[],
             events=[],
-            track_a=PeriodTrackState(kind=TrackStateKind.EMPTY),
+            track_a=PeriodTrackState(),
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.ANALYSIS_ACTIVE,
                 substage="doctor_1st_waiting",
@@ -141,7 +142,7 @@ class TestTrackBButton:
             contact=_contact(),
             phones=[],
             events=[],
-            track_a=PeriodTrackState(kind=TrackStateKind.EMPTY),
+            track_a=PeriodTrackState(),
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.TREATMENT_ACTIVE,
                 substage="treatment",
@@ -166,7 +167,7 @@ class TestNoHistoryButton:
             contact=_contact(),
             phones=[],
             events=[],
-            track_a=PeriodTrackState(kind=TrackStateKind.EMPTY),
+            track_a=PeriodTrackState(),
             track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
             track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
             final=None,
@@ -188,7 +189,7 @@ class TestWaitingCokeButtonStyle:
             phones=[],
             events=[],
             track_a=PeriodTrackState(
-                kind=TrackStateKind.WAITING_COKE,
+                period_kind=PeriodKind.STARTED,
                 period_date=date(2026, 5, 10),
             ),
             track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
@@ -211,7 +212,7 @@ class TestWaitingCokeButtonStyle:
             phones=[],
             events=[],
             track_a=PeriodTrackState(
-                kind=TrackStateKind.WAITING_COKE,
+                period_kind=PeriodKind.STARTED,
                 period_date=date(2026, 5, 10),
             ),
             track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
@@ -232,7 +233,7 @@ class TestDoctorRejectedDanger:
             contact=_contact(),
             phones=[],
             events=[],
-            track_a=PeriodTrackState(kind=TrackStateKind.EMPTY),
+            track_a=PeriodTrackState(),
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.CLOSED_NEGATIVE,
                 closed_at=date(2026, 4, 25),

@@ -17,6 +17,7 @@ from potential.features.potential_pipeline.handlers.card import (
     handle_pot_card_action,
 )
 from potential.models.enums import CardMode, TrackStateKind
+from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
     DifTrackState,
@@ -62,8 +63,8 @@ def _mk_card(
     card = AsyncMock()
     card.mode = CardMode.NORMAL
     card.track_a = track_a or PeriodTrackState()
-    card.track_b = AnalysisTrackState()
-    card.track_c = OtherTrackState()
+    card.track_b = AnalysisTrackState(kind=TrackStateKind.EMPTY)
+    card.track_c = OtherTrackState(kind=TrackStateKind.EMPTY)
     card.track_d = DifTrackState()
     card.events = []
     card.finale_preconditions = AsyncMock()
@@ -107,7 +108,7 @@ async def test_analyses_no_coke_gate_s23a(
     fsm: FSMContext,
 ) -> None:
     """S23a §3: no coke gate — analyses accessible without active coke."""
-    card = _mk_card(track_a=PeriodTrackState(kind=TrackStateKind.EMPTY))
+    card = _mk_card(track_a=PeriodTrackState())
     ca = await _run(card, session, fsm)
     assert ca.text is None
 
@@ -119,7 +120,8 @@ async def test_analyses_no_early_coke_gate_s23a(
     """S23a §3: no coke day minimum — analyses accessible with early coke."""
     card = _mk_card(
         track_a=PeriodTrackState(
-            kind=TrackStateKind.COKE_ACTIVE,
+            period_kind=PeriodKind.STARTED,
+            coke_kind=CokeKind.ACTIVE,
             coke_start=date(2026, 5, 1),
             coke_day=3,
         ),
@@ -134,7 +136,8 @@ async def test_analyses_allowed_coke_day_6(
 ) -> None:
     card = _mk_card(
         track_a=PeriodTrackState(
-            kind=TrackStateKind.COKE_ACTIVE,
+            period_kind=PeriodKind.STARTED,
+            coke_kind=CokeKind.ACTIVE,
             coke_start=date(2026, 5, 1),
             coke_day=6,
         ),

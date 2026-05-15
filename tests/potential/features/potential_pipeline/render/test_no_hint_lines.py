@@ -41,12 +41,12 @@ from potential.features.potential_pipeline.render.sub_treatment import (
 )
 from potential.models.card_data import PotentialCardData
 from potential.models.enums import CardMode, TrackStateKind
+from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
     OtherTrackState,
     PeriodTrackState,
 )
-
 
 # Hint phrases that the dynamic hint tables produce. Drawn from
 # WAITING_HINTS_*, COKE_HINTS_*, ANALYSES_*_HINTS_*, TREATMENT_HINTS_*,
@@ -128,7 +128,7 @@ def _card(
         ),
         phones=[],
         events=[],
-        track_a=track_a or PeriodTrackState(kind=TrackStateKind.EMPTY),
+        track_a=track_a or PeriodTrackState(),
         track_b=track_b or AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=track_c or OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,
@@ -141,7 +141,7 @@ def _card(
 
 def _period_state(*, overdue_days: int = 0) -> PeriodTrackState:
     return PeriodTrackState(
-        kind=TrackStateKind.WAITING_PERIOD,
+        period_kind=PeriodKind.WAITING,
         expected=date(2026, 4, 25),
         overdue_days=overdue_days,
         waiting_event_id=7,
@@ -186,7 +186,8 @@ def test_sub_period_no_hint_in_time_uz(uz: None) -> None:
 
 def _coke_state(day: int) -> PeriodTrackState:
     return PeriodTrackState(
-        kind=TrackStateKind.COKE_ACTIVE,
+        period_kind=PeriodKind.STARTED,
+        coke_kind=CokeKind.ACTIVE,
         coke_start=date(2026, 4, 25),
         coke_day=day,
         coke_event_id=9,

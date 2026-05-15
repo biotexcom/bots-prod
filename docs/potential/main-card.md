@@ -374,3 +374,28 @@ Completion action buttons use 🟢 instead of ✅: `🟢 Готово`, `🟢 Н
 ## 25. One-action-per-click (S25 Bug 12)
 
 `coke_start_picker` only completes period waiting (trainee starts coke separately). `analyses_submit` saves arrival directly without opening a result-date picker.
+
+---
+
+## 26. Phase S31: Track A split + submenu
+
+### 26.1 Accordion isolation (Bug 1)
+`PeriodTrackState` stores accordion text in separate fields per subtrack:
+- `period_full_ru` / `period_full_uz` — text for the 🌙 period line
+- `coke_full_ru` / `coke_full_uz` — text for the 💊 coke line
+Text from one subtrack never appears on the other's line.
+
+### 26.2 🌙💊 submenu (Bug 2)
+Main card has a single `🌙💊` button (replaces the switching `🌙 Месячные` / `💊 Коки` button). Pressing it opens a submenu with two independent buttons:
+- `🌙 Месячные` — green when period_kind == WAITING, blue otherwise
+- `💊 Коки` — green when coke_kind == ACTIVE, blue otherwise
+`◀ Назад` returns to main card. Sub-card `◀ Назад` returns to submenu.
+
+### 26.3 Independent kinds
+`PeriodTrackState.period_kind: PeriodKind` (EMPTY / WAITING / STARTED / CANCELLED) and `.coke_kind: CokeKind` (EMPTY / ACTIVE / FINISHED / STOPPED) are independent. Any combination is valid.
+
+### 26.4 active_count
+`count_active_actions` counts period (WAITING) and coke (ACTIVE) separately. Both active → active_count=2 → all non-Track-A buttons red.
+
+### 26.5 Unique indexes dropped (Bug 3)
+`idx_unique_dif_injected` and `idx_unique_flown` removed. Repeated DIF_INJECTED and FLOWN events per contact are allowed.

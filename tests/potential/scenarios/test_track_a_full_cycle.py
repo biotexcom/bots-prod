@@ -20,7 +20,7 @@ import asyncpg
 import pytest
 
 from db.migrate import run_migrations
-from potential.models.enums import TrackStateKind
+from potential.models.period_enums import CokeKind, PeriodKind
 from potential.repositories.candidate_events_repo import CandidateEventsRepository
 from potential.services.period_service import PeriodService
 from potential.services.track_state.period import compute_track_a
@@ -50,7 +50,7 @@ async def test_full_cycle_waiting_to_coke_to_finished(
     )
     events = await repo.get_for_contact(contact.id)
     state = compute_track_a(events, now=date(2026, 4, 18))
-    assert state.kind == TrackStateKind.WAITING_PERIOD
+    assert state.period_kind == PeriodKind.WAITING
     assert state.expected == date(2026, 4, 25)
     assert state.waiting_event_id == waiting_id
 
@@ -63,7 +63,7 @@ async def test_full_cycle_waiting_to_coke_to_finished(
     )
     events = await repo.get_for_contact(contact.id)
     state = compute_track_a(events, now=date(2026, 4, 26))
-    assert state.kind == TrackStateKind.WAITING_COKE
+    assert state.period_kind == PeriodKind.STARTED
     assert state.period_date == date(2026, 4, 25)
 
     # 2b. Manager clicks [💊 Коки] → calendar → start_coke → COKE_ACTIVE
@@ -75,7 +75,7 @@ async def test_full_cycle_waiting_to_coke_to_finished(
     )
     events = await repo.get_for_contact(contact.id)
     state = compute_track_a(events, now=date(2026, 5, 1))
-    assert state.kind == TrackStateKind.COKE_ACTIVE
+    assert state.coke_kind == CokeKind.ACTIVE
     assert state.coke_start == past_start
 
     # 3. Trainee clicks [✅ Закончила курс]
@@ -88,7 +88,7 @@ async def test_full_cycle_waiting_to_coke_to_finished(
     )
     events = await repo.get_for_contact(contact.id)
     final_state = compute_track_a(events, now=date(2026, 5, 16))
-    assert final_state.kind == TrackStateKind.CLOSED_SUCCESS
+    assert final_state.coke_kind == CokeKind.FINISHED
     assert final_state.coke_total_days > 0  # closed_at - 2024-01-01 is years
 
 
@@ -118,7 +118,7 @@ async def test_cancel_waiting_persists_bilingual_reason(
     )
     events = await repo.get_for_contact(contact.id)
     state = compute_track_a(events, now=date(2026, 4, 27))
-    assert state.kind == TrackStateKind.CLOSED_NEGATIVE
+    assert state.period_kind == PeriodKind.CANCELLED
     assert state.closed_reason_code == "period_cancelled"
     assert state.closed_reason_ru == "ошибка цикла"
     assert state.closed_reason_uz == "siklda xato"
@@ -160,7 +160,7 @@ async def test_stop_coke_persists_days_and_reason(
     )
     events = await repo.get_for_contact(contact.id)
     state = compute_track_a(events, now=date(2026, 4, 30))
-    assert state.kind == TrackStateKind.CLOSED_NEGATIVE
+    assert state.coke_kind == CokeKind.STOPPED
     assert state.closed_reason_code == "stopped_coke"
     assert state.closed_reason_ru == "побочки, тошнота"
     assert state.coke_total_days > 0
@@ -189,7 +189,7 @@ async def test_reschedule_grows_extension_count(
     )
     events = await repo.get_for_contact(contact.id)
     state = compute_track_a(events, now=date(2026, 4, 27))
-    assert state.kind == TrackStateKind.WAITING_PERIOD
+    assert state.period_kind == PeriodKind.WAITING
     assert state.expected == date(2026, 4, 28)
     assert state.extension_count == 1
     assert state.waiting_event_id == waiting_id  # chain anchor preserved

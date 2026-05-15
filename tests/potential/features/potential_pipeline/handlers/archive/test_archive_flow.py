@@ -75,7 +75,7 @@ def _card(
         contact=_contact(age=age, cesarean=cesarean, children=children),
         phones=[],
         events=[],
-        track_a=PeriodTrackState(kind=TrackStateKind.EMPTY),
+        track_a=PeriodTrackState(),
         track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=final,

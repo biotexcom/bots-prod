@@ -347,3 +347,20 @@ The `[❌ Не подходит]` flow on the `sub_donor_verdict` card (`DonorVe
 ```
 The `previous_event_id` references the `analysis_result(verdict='ok')` event from the 1st doctor's approval. The `[🟢 Подходит]` flow writes no LLM text — only `verdict='ok'` + `donor_expected_at`.
 
+
+---
+
+## Phase S31: short_* limit + never-drop + domain glossary
+
+### short_* limit: 35 chars
+`short_ru`/`short_uz` max_length increased from 25 to 35 characters. `_SHORT_MAX = 35` in `llm_normalizer.py`, `Field(max_length=35)` in `NormalizedResult`, `_MANUAL_SHORT_MAX = 35` in `text_input_llm.py`.
+
+### Never-drop rule
+Rule 1: "Never DROP medical details from the source text."
+Rule 3e: "NEVER drop, paraphrase away, or merge distinct medical details. Drug names, dosages, frequencies, durations, test names, organ names, diagnoses, and doctor instructions MUST appear verbatim in full_*."
+
+### Domain glossary
+Added to system prompt:
+- ДИФ → Диферелин (injection)
+- Коки/КОК → комбинированные оральные контрацептивы
+- ИМТ, ТТГ, ХГЧ, ЭКО, сурмама — medical/program abbreviations

@@ -10,6 +10,7 @@ from hypothesis import strategies as st
 
 from potential.models.enums import CardMode, PriorityGroup, TrackStateKind
 from potential.models.list_page import CandidateRow
+from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
     DifTrackState,
@@ -38,8 +39,8 @@ def _row(
         name=f"row-{rid}",
         pipeline_added_at=datetime(2026, 4, 1) + timedelta(days=pipeline_offset_days),
         track_a=track_a or PeriodTrackState(),
-        track_b=track_b or AnalysisTrackState(),
-        track_c=track_c or OtherTrackState(),
+        track_b=track_b or AnalysisTrackState(kind=TrackStateKind.EMPTY),
+        track_c=track_c or OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=track_d or DifTrackState(),
         final=None,
         card_mode=mode,
@@ -78,7 +79,7 @@ def test_within_group_overdue_before_future() -> None:
     overdue = _row(
         1,
         track_a=PeriodTrackState(
-            kind=TrackStateKind.WAITING_PERIOD,
+            period_kind=PeriodKind.WAITING,
             expected=TODAY - timedelta(days=7),
             overdue_days=7,
         ),
@@ -86,7 +87,7 @@ def test_within_group_overdue_before_future() -> None:
     future = _row(
         2,
         track_a=PeriodTrackState(
-            kind=TrackStateKind.WAITING_PERIOD,
+            period_kind=PeriodKind.WAITING,
             expected=TODAY + timedelta(days=3),
         ),
     )
@@ -113,7 +114,9 @@ def test_idle_and_new_different_groups() -> None:
     idle = _row(
         2,
         track_a=PeriodTrackState(
-            kind=TrackStateKind.CLOSED_SUCCESS, closed_at=TODAY - timedelta(days=5)
+            period_kind=PeriodKind.STARTED,
+            coke_kind=CokeKind.FINISHED,
+            closed_at=TODAY - timedelta(days=5),
         ),
         is_fresh_cycle=False,
     )
@@ -131,7 +134,8 @@ def test_treatment_before_coke_in_hierarchy() -> None:
     coke = _row(
         2,
         track_a=PeriodTrackState(
-            kind=TrackStateKind.COKE_ACTIVE,
+            period_kind=PeriodKind.STARTED,
+            coke_kind=CokeKind.ACTIVE,
             coke_day=10,
             coke_start=TODAY - timedelta(days=9),
         ),

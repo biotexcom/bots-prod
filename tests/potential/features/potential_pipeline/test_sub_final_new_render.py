@@ -18,6 +18,7 @@ from potential.features.potential_pipeline.render.sub_final_new import (
     build_sub_final_new_text,
 )
 from potential.models.card_data import PotentialCardData
+from potential.models.enums import TrackStateKind
 from potential.models.track_state import (
     AnalysisTrackState,
     DifTrackState,
@@ -52,8 +53,8 @@ def _card(*, flight_date: date | None = None) -> PotentialCardData:
         phones=[],
         events=[],
         track_a=PeriodTrackState(),
-        track_b=AnalysisTrackState(),
-        track_c=OtherTrackState(),
+        track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
+        track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=DifTrackState(flight_date=flight_date),
     )
 

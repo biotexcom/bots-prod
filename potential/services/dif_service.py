@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any
 import asyncpg
 import structlog
 
-from potential.errors import DifEventAlreadyExists, DifWriteError
+from potential.errors import DifWriteError
 from potential.models.enums import EventType, ReasonCode
 
 if TYPE_CHECKING:
@@ -209,15 +209,6 @@ class DifService:
                         },
                         created_by=telegram_id,
                     )
-        except asyncpg.UniqueViolationError as e:
-            logger.info(
-                "dif_injected_already_exists",
-                contact_id=contact_id,
-                telegram_id=telegram_id,
-            )
-            raise DifEventAlreadyExists(
-                f"dif_injected already exists for contact_id={contact_id}",
-            ) from e
         except (asyncpg.PostgresError, asyncpg.InterfaceError) as e:
             raise DifWriteError(
                 f"dif_injected txn failed: {e!s}",
@@ -269,15 +260,6 @@ class DifService:
                         created_by=telegram_id,
                     )
                 await self._contacts.mark_in_program_on_conn(conn, contact_id)
-        except asyncpg.UniqueViolationError as e:
-            logger.info(
-                "flown_already_exists",
-                contact_id=contact_id,
-                telegram_id=telegram_id,
-            )
-            raise DifEventAlreadyExists(
-                f"flown already exists for contact_id={contact_id}",
-            ) from e
         except (asyncpg.PostgresError, asyncpg.InterfaceError) as e:
             raise DifWriteError(
                 f"flown txn failed: {e!s}",

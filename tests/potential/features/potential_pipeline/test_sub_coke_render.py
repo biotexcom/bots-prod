@@ -15,6 +15,7 @@ from potential.features.potential_pipeline.render.sub_coke import (
 )
 from potential.models.card_data import PotentialCardData
 from potential.models.enums import CardMode, TrackStateKind
+from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
     OtherTrackState,
@@ -60,7 +61,8 @@ def _card(track_a: PeriodTrackState) -> PotentialCardData:
 
 def _state(day: int) -> PeriodTrackState:
     return PeriodTrackState(
-        kind=TrackStateKind.COKE_ACTIVE,
+        period_kind=PeriodKind.STARTED,
+        coke_kind=CokeKind.ACTIVE,
         coke_start=date(2026, 4, 25),
         coke_day=day,
         coke_event_id=9,

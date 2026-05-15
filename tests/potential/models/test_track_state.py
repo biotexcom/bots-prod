@@ -8,6 +8,7 @@ from datetime import date
 import pytest
 
 from potential.models.enums import TrackStateKind
+from potential.models.period_enums import PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
     DifTrackState,
@@ -17,7 +18,7 @@ from potential.models.track_state import (
 
 def test_default_state_is_empty() -> None:
     s = PeriodTrackState()
-    assert s.kind == TrackStateKind.EMPTY
+    assert s.period_kind == PeriodKind.EMPTY
     assert s.expected is None
     assert s.overdue_days == 0
     assert s.extension_count == 0
@@ -34,7 +35,7 @@ def test_default_state_is_empty() -> None:
 
 def test_waiting_period_state() -> None:
     s = PeriodTrackState(
-        kind=TrackStateKind.WAITING_PERIOD,
+        period_kind=PeriodKind.WAITING,
         expected=date(2026, 4, 25),
         overdue_days=0,
         extension_count=2,
@@ -47,15 +48,15 @@ def test_waiting_period_state() -> None:
 def test_state_is_frozen() -> None:
     s = PeriodTrackState()
     with pytest.raises((AttributeError, TypeError)):
-        s.kind = TrackStateKind.WAITING_PERIOD  # type: ignore[misc]
+        s.period_kind = PeriodKind.WAITING  # type: ignore[misc]
 
 
 # Phase S5 -- AnalysisTrackState invariants
 
 
 def test_analysis_state_default_is_empty() -> None:
-    state = AnalysisTrackState()
-    assert state.kind is TrackStateKind.EMPTY
+    state = AnalysisTrackState(kind=TrackStateKind.EMPTY)
+    assert state.kind == TrackStateKind.EMPTY
     assert state.appointment_date is None
     assert state.appointment_event_id is None
     assert state.is_retake is False
@@ -77,7 +78,7 @@ def test_analysis_state_default_is_empty() -> None:
 
 
 def test_analysis_state_is_frozen() -> None:
-    state = AnalysisTrackState()
+    state = AnalysisTrackState(kind=TrackStateKind.EMPTY)
     with pytest.raises(dataclasses.FrozenInstanceError):
         state.kind = TrackStateKind.ANALYSIS_ACTIVE  # type: ignore[misc]
 

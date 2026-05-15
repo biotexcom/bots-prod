@@ -71,7 +71,7 @@ def _card(state: AnalysisTrackState) -> PotentialCardData:
         events=[],
         track_a=PeriodTrackState(),
         track_b=state,
-        track_c=OtherTrackState(),
+        track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,
         mode=CardMode.NORMAL,
     )

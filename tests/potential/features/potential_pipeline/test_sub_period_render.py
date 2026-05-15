@@ -15,6 +15,7 @@ from potential.features.potential_pipeline.render.sub_period import (
 )
 from potential.models.card_data import PotentialCardData
 from potential.models.enums import CardMode, TrackStateKind
+from potential.models.period_enums import PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
     OtherTrackState,
@@ -60,7 +61,7 @@ def _card(track_a: PeriodTrackState) -> PotentialCardData:
 
 def _state_in_time() -> PeriodTrackState:
     return PeriodTrackState(
-        kind=TrackStateKind.WAITING_PERIOD,
+        period_kind=PeriodKind.WAITING,
         expected=date(2026, 4, 25),
         overdue_days=0,
         extension_count=0,
@@ -70,7 +71,7 @@ def _state_in_time() -> PeriodTrackState:
 
 def _state_extended() -> PeriodTrackState:
     return PeriodTrackState(
-        kind=TrackStateKind.WAITING_PERIOD,
+        period_kind=PeriodKind.WAITING,
         expected=date(2026, 4, 28),
         extension_count=1,
         waiting_event_id=7,

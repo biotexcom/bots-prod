@@ -97,7 +97,7 @@ async def test_dispatch_unknown_kind_logs_warning() -> None:
     cb = _callback()
     state = await _fsm()
 
-    track_c = OtherTrackState(kind=TrackStateKind.WAITING_PERIOD)
+    track_c = OtherTrackState(kind=TrackStateKind.ANALYSIS_ACTIVE)
     card_fetcher = AsyncMock()
     card_fetcher.fetch_card = AsyncMock(return_value=_card(track_c))
 

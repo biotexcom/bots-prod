@@ -131,9 +131,10 @@ class PotSubFilterPick(CallbackData, prefix="sf"):
 
 class CardAction(StrEnum):
     PERIOD = "period"
+    PERIOD_MENU = "period_menu"
     ANALYSES = "analyses"
     OTHER = "other"
-    FINAL = "final"  # wire-compat alias for FLIGHT; kept for in-flight callback_data
+    FINAL = "final"
     FLIGHT = "flight"
     DIF = "dif"
     RETURN_TO_QUEUE = "return_to_queue"
@@ -343,3 +344,13 @@ class ProgramChoice(CallbackData, prefix="prog"):
     """
 
     action: ProgramChoiceAction
+
+
+class PeriodMenuAction(StrEnum):
+    PERIOD = "period"
+    COKE = "coke"
+    BACK = "back"
+
+
+class PeriodMenuSub(CallbackData, prefix="pms"):
+    action: PeriodMenuAction

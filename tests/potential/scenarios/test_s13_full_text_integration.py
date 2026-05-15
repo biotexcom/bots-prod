@@ -54,7 +54,7 @@ async def _build_card_for_contact(
         contact=contact,
         phones=[],
         events=events,
-        track_a=PeriodTrackState(kind=TrackStateKind.EMPTY),
+        track_a=PeriodTrackState(),
         track_b=track_b,
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,
@@ -75,7 +75,9 @@ async def test_verdict_treatment_renders_short_quote_and_full_blockquote(
     contact = await create_test_contact_pg(test_pool)
     repo = CandidateEventsRepository(test_pool)
     service = AnalysisService(
-        writer=repo, bulk=repo, program_type_writer=AsyncMock(),
+        writer=repo,
+        bulk=repo,
+        program_type_writer=AsyncMock(),
     )
 
     # Cycle: schedule → submit → verdict_treatment with both short_* + full_*.
@@ -129,7 +131,9 @@ async def test_payload_uses_only_canonical_keys_after_s13(
     contact = await create_test_contact_pg(test_pool)
     repo = CandidateEventsRepository(test_pool)
     service = AnalysisService(
-        writer=repo, bulk=repo, program_type_writer=AsyncMock(),
+        writer=repo,
+        bulk=repo,
+        program_type_writer=AsyncMock(),
     )
 
     appt_id = await service.save_analyses_appointment(

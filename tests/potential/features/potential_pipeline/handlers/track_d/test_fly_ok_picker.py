@@ -55,32 +55,3 @@ async def test_fly_ok_save_calls_mark_flown() -> None:
     )
     session.save_ui_state.assert_called_once()
     mock_render.assert_called_once()
-
-
-async def test_fly_ok_save_already_exists() -> None:
-    from potential.errors import DifEventAlreadyExists
-
-    marker = AsyncMock()
-    marker.mark_flown.side_effect = DifEventAlreadyExists("dup")
-    card_fetcher = AsyncMock()
-    card = MagicMock()
-    card.track_a.coke_event_id = None
-    card_fetcher.fetch_card.return_value = card
-    callback_answer = MagicMock()
-    settings = MagicMock()
-    settings.call.webapp_url = "https://example.test"
-
-    await handle_fly_ok_save(
-        contact_id=42,
-        telegram_id=999,
-        flight_date=date(2026, 5, 20),
-        entry_msg_id=100,
-        marker=marker,
-        card_fetcher=card_fetcher,
-        bot=MagicMock(),
-        session=AsyncMock(),
-        list_fetcher=AsyncMock(),
-        settings=settings,
-        callback_answer=callback_answer,
-    )
-    assert callback_answer.text is not None

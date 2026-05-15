@@ -269,3 +269,22 @@ class CokeStopTemplates:
             ru=f"❌ Перестала пить: «{preview}»\nКогда прекратила?",
             uz=f"❌ Ichishni to'xtatdi: «{preview}»\nQachon to'xtatdi?",
         )
+
+
+@dataclass(frozen=True, slots=True)
+class PeriodMenuTemplates:
+    @staticmethod
+    def btn_period_menu() -> str:
+        return "🌙💊"
+
+    @staticmethod
+    def btn_period() -> str:
+        return _t(ru="🌙 Месячные", uz="🌙 Hayz")
+
+    @staticmethod
+    def btn_coke() -> str:
+        return _t(ru="💊 Коки", uz="💊 Koklar")
+
+    @staticmethod
+    def btn_back() -> str:
+        return _t(ru="◀ Назад", uz="◀ Orqaga")

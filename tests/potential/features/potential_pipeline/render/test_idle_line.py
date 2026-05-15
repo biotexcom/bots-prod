@@ -11,6 +11,7 @@ from libs.i18n import _lang_var
 from potential.features.potential_pipeline.render.idle_line import build_idle_line
 from potential.models.enums import CardMode, PriorityGroup, ReasonCode, TrackStateKind
 from potential.models.list_page import CandidateRow
+from potential.models.period_enums import PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
     OtherTrackState,
@@ -31,8 +32,8 @@ def _mk_row(track_a: PeriodTrackState) -> CandidateRow:
         name="Зулфия",
         pipeline_added_at=datetime(2026, 5, 1),
         track_a=track_a,
-        track_b=AnalysisTrackState(),
-        track_c=OtherTrackState(),
+        track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
+        track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,
         card_mode=CardMode.NORMAL,
         priority_group=PriorityGroup.IDLE,
@@ -48,7 +49,7 @@ class TestIdleLineTrackA:
         """S28 Bug #11: Track A idle line must show short reason text."""
         row = _mk_row(
             PeriodTrackState(
-                kind=TrackStateKind.CLOSED_NEGATIVE,
+                period_kind=PeriodKind.CANCELLED,
                 closed_at=date(2026, 5, 10),
                 closed_reason_code=ReasonCode.STOPPED_COKE.value,
                 closed_reason_ru="побочки, тошнота",
@@ -64,7 +65,7 @@ class TestIdleLineTrackA:
         """S28 Bug #11: Track A coke idle line must show actual/total counter."""
         row = _mk_row(
             PeriodTrackState(
-                kind=TrackStateKind.CLOSED_NEGATIVE,
+                period_kind=PeriodKind.CANCELLED,
                 closed_at=date(2026, 5, 10),
                 closed_reason_code=ReasonCode.STOPPED_COKE.value,
                 coke_total_days=7,
@@ -77,7 +78,7 @@ class TestIdleLineTrackA:
         """S28 Bug #11: counter denominator uses extension_count."""
         row = _mk_row(
             PeriodTrackState(
-                kind=TrackStateKind.CLOSED_NEGATIVE,
+                period_kind=PeriodKind.CANCELLED,
                 closed_at=date(2026, 5, 10),
                 closed_reason_code=ReasonCode.STOPPED_COKE.value,
                 coke_total_days=27,
@@ -91,7 +92,7 @@ class TestIdleLineTrackA:
         """S28 Bug #11: period cancelled idle line shows short reason text."""
         row = _mk_row(
             PeriodTrackState(
-                kind=TrackStateKind.CLOSED_NEGATIVE,
+                period_kind=PeriodKind.CANCELLED,
                 closed_at=date(2026, 5, 10),
                 closed_reason_code=ReasonCode.PERIOD_CANCELLED.value,
                 closed_reason_ru="не отвечала",

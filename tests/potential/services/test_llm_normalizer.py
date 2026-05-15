@@ -130,25 +130,25 @@ class TestSuccessPath:
         result = await n.normalize_bilingual("kasal", source_lang="uz")
         assert result.original_lang == "uz"
 
-    async def test_short_invariant_25_chars(self) -> None:
-        # S14 §1.5 — short cap is 25 chars enforced by `Field(max_length=25)`
+    async def test_short_invariant_35_chars(self) -> None:
+        # S14 §1.5 — short cap is 35 chars enforced by `Field(max_length=35)`
         # on `NormalizedResult.short_*`. The Anthropic SDK's `messages.parse`
         # validates against this Field; an over-cap LLM emit raises
         # `pydantic.ValidationError` inside the SDK, which we catch and route
         # to `_failure_fallback` (covered by `test_validation_error_falls_back`).
-        # Here we assert the success-path invariant: any returned short is ≤25.
+        # Here we assert the success-path invariant: any returned short is ≤35.
         parse = AsyncMock(
             return_value=_make_response(
-                short_ru="x" * 25,
-                short_uz="y" * 25,
+                short_ru="x" * 35,
+                short_uz="y" * 35,
                 full_ru="полное описание",
                 full_uz="to'liq tavsif",
             )
         )
         n = _make_normalizer(parse)
         result = await n.normalize_bilingual("x", source_lang="ru")
-        assert len(result.short_ru) <= 25
-        assert len(result.short_uz) <= 25
+        assert len(result.short_ru) <= 35
+        assert len(result.short_uz) <= 35
 
     async def test_full_clamped_to_500(self) -> None:
         parse = AsyncMock(
@@ -546,9 +546,9 @@ class TestLogging:
 
 
 class TestNormalizeShort:
-    async def test_returns_invariant_25_chars(self) -> None:
-        # S14 §1.5 — short cap is 25 chars enforced by Pydantic `Field`.
-        # Same invariant story as TestSuccessPath.test_short_invariant_25_chars:
+    async def test_returns_invariant_35_chars(self) -> None:
+        # S14 §1.5 — short cap is 35 chars enforced by Pydantic `Field`.
+        # Same invariant story as TestSuccessPath.test_short_invariant_35_chars:
         # over-cap emits raise ValidationError inside the SDK and route to
         # `_failure_fallback`; this asserts the success-path invariant.
         parse = AsyncMock(
@@ -561,8 +561,8 @@ class TestNormalizeShort:
         )
         n = _make_normalizer(parse)
         result = await n.normalize_short("ходит на массаж", source_lang="ru")
-        assert len(result.short_ru) <= 25
-        assert len(result.short_uz) <= 25
+        assert len(result.short_ru) <= 35
+        assert len(result.short_uz) <= 35
         assert not result.short_ru.endswith(" ")
         assert not result.short_uz.endswith(" ")
         assert result.normalized_by_llm is True
@@ -575,9 +575,9 @@ class TestNormalizeShort:
         long_input = "очень длинная фраза описывающая ситуацию пациента"
         result = await n.normalize_short(long_input, source_lang="ru")
         assert result.llm_failed is True
-        assert result.short_ru == long_input[:25].rstrip()
-        assert result.short_uz == long_input[:25].rstrip()
-        assert len(result.short_ru) <= 25
+        assert result.short_ru == long_input[:35].rstrip()
+        assert result.short_uz == long_input[:35].rstrip()
+        assert len(result.short_ru) <= 35
 
     async def test_empty_short_circuits(self) -> None:
         parse = AsyncMock()

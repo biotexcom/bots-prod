@@ -50,7 +50,7 @@ def _card(track_b: AnalysisTrackState) -> PotentialCardData:
         ),
         phones=[],
         events=[],
-        track_a=PeriodTrackState(kind=TrackStateKind.EMPTY),
+        track_a=PeriodTrackState(),
         track_b=track_b,
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,

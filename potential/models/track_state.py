@@ -15,6 +15,7 @@ from datetime import date
 from typing import Literal
 
 from potential.models.enums import TrackStateKind
+from potential.models.period_enums import CokeKind, PeriodKind
 
 DifPhase = Literal["rescheduled", "injected", "skipped"]
 FlightPhase = Literal["rescheduled", "not_flown"]
@@ -32,9 +33,10 @@ AnalysisSubstage = Literal[
 
 @dataclass(frozen=True, slots=True)
 class PeriodTrackState:
-    kind: TrackStateKind = TrackStateKind.EMPTY
+    period_kind: PeriodKind = PeriodKind.EMPTY
+    coke_kind: CokeKind = CokeKind.EMPTY
 
-    # WAITING_PERIOD-only fields:
+    # WAITING-only fields (period):
     expected: date | None = None
     overdue_days: int = 0
     extension_count: int = 0
@@ -43,21 +45,23 @@ class PeriodTrackState:
     # S20a: period date preserved for multi-line card rendering.
     period_date: date | None = None
 
-    # COKE_ACTIVE-only fields:
+    # ACTIVE-only fields (coke):
     coke_start: date | None = None
-    coke_day: int = 0  # 1..21+ where 22+ means overdue / unconfirmed
+    coke_day: int = 0
     coke_event_id: int | None = None
 
-    # CLOSED_* fields (success or negative):
+    # CLOSED fields:
     closed_at: date | None = None
     closed_reason_code: str | None = None
-    coke_total_days: int = 0  # only meaningful when closed_reason_code is coke-related
+    coke_total_days: int = 0
     closed_reason_ru: str = ""
     closed_reason_uz: str = ""
 
-    # S13: bilingual full-text body for the closed-state expandable accordion.
-    full_ru: str = ""
-    full_uz: str = ""
+    # S31: split accordion fields — each subtrack owns its own text.
+    period_full_ru: str = ""
+    period_full_uz: str = ""
+    coke_full_ru: str = ""
+    coke_full_uz: str = ""
 
 
 @dataclass(frozen=True, slots=True)

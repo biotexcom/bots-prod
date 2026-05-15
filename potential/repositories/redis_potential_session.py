@@ -27,6 +27,7 @@ class PotentialUIState(TypedDict):
     opened_contact_id: int | None
     search_query: str | None
     sub_filter: str | None
+    current_screen: str | None
 
 
 def _key(tid: int) -> str:
@@ -48,6 +49,7 @@ class RedisPotentialSession:
         opened_contact_id: int | None,
         search_query: str | None = None,
         sub_filter: str | None = None,
+        current_screen: str | None = None,
     ) -> None:
         mapping = {
             "page": str(page),
@@ -57,6 +59,7 @@ class RedisPotentialSession:
             ),
             "search_query": search_query or "",
             "sub_filter": sub_filter or "",
+            "current_screen": current_screen or "",
         }
         async with self._redis.pipeline(transaction=False) as pipe:
             pipe.hset(_key(tid), mapping=mapping)
@@ -72,6 +75,7 @@ class RedisPotentialSession:
             opened_contact_id=int(opened) if opened else None,
             search_query=raw.get("search_query") or None,
             sub_filter=raw.get("sub_filter") or None,
+            current_screen=raw.get("current_screen") or None,
         )
 
     async def get_ui_state(self, tid: int) -> PotentialUIState:
@@ -81,7 +85,8 @@ class RedisPotentialSession:
     _TRAINEE_PREFIX: Final[str] = "call:session"
 
     async def get_handler_state(
-        self, tid: int,
+        self,
+        tid: int,
     ) -> tuple[int | None, PotentialUIState]:
         """Read main_msg_id + UI state in one Redis round-trip (S22d §19)."""
         async with self._redis.pipeline(transaction=False) as pipe:

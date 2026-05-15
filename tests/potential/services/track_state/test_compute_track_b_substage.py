@@ -50,7 +50,7 @@ def _ev(
 
 def test_empty_substage_none() -> None:
     state = compute_track_b([], now=date(2026, 5, 4))
-    assert state.kind is TrackStateKind.EMPTY
+    assert state.kind == TrackStateKind.EMPTY
     assert state.substage is None
 
 
@@ -132,7 +132,9 @@ def test_analysis_submitted_transitions_substage_to_doctor_1st_waiting() -> None
 # ─────────────────────────────────────────────────────────────────────────
 
 
-def test_analysis_result_treatment_transitions_to_treatment_active_no_substage() -> None:
+def test_analysis_result_treatment_transitions_to_treatment_active_no_substage() -> (
+    None
+):
     a = _ev(
         7,
         EventType.ACTION_SCHEDULED,

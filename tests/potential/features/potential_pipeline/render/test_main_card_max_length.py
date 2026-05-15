@@ -21,6 +21,7 @@ from potential.features.potential_pipeline.render.main_card import (
 )
 from potential.models.card_data import PotentialCardData
 from potential.models.enums import CardMode, TrackStateKind
+from potential.models.period_enums import PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
     OtherTrackState,
@@ -67,13 +68,13 @@ def _worst_case_card() -> PotentialCardData:
         ],
         events=[],
         track_a=PeriodTrackState(
-            kind=TrackStateKind.CLOSED_NEGATIVE,
+            period_kind=PeriodKind.CANCELLED,
             closed_at=date(2026, 4, 28),
             closed_reason_code="period_cancelled",
             closed_reason_ru="Отменила период",
             closed_reason_uz="Davrni bekor qildi",
-            full_ru="А" * 500,
-            full_uz="A" * 500,
+            period_full_ru="А" * 500,
+            period_full_uz="A" * 500,
         ),
         track_b=AnalysisTrackState(
             kind=TrackStateKind.CLOSED_NEGATIVE,

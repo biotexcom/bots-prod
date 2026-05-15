@@ -87,7 +87,7 @@ async def test_track_a_back_after_save_no_keyerror(
     cb = _callback_query()
     card = MagicMock()
     card.contact = MagicMock(id=42, name="X")
-    card.track_a = PeriodTrackState(kind=TrackStateKind.EMPTY)
+    card.track_a = PeriodTrackState()
     card_fetcher = AsyncMock()
     card_fetcher.fetch_card = AsyncMock(return_value=card)
     callback_data = PeriodSub(action=action, contact_id=42)

@@ -43,6 +43,7 @@ from potential.features.potential_pipeline.templates.main_card import (
 )
 from potential.models.card_data import PotentialCardData
 from potential.models.enums import CardMode, TrackStateKind
+from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisSubstage,
     AnalysisTrackState,
@@ -53,10 +54,8 @@ from potential.models.track_state import (
 logger = structlog.get_logger(__name__)
 
 
-def _track_a_label(kind: TrackStateKind) -> str:
-    if kind in {TrackStateKind.COKE_ACTIVE, TrackStateKind.WAITING_COKE}:
-        return MainCardTemplates.btn_coke()
-    return MainCardTemplates.btn_period()
+def _track_a_label() -> str:
+    return "🌙💊"
 
 
 def _track_b_label(substage: AnalysisSubstage | None) -> str:
@@ -150,7 +149,7 @@ _CLOSED_KINDS = frozenset(
 )
 
 
-_INACTIVE_KINDS = _CLOSED_KINDS | {TrackStateKind.EMPTY, TrackStateKind.WAITING_COKE}
+_INACTIVE_KINDS = _CLOSED_KINDS | {TrackStateKind.EMPTY}
 _REQUIRED_ANKETA_FIELDS: tuple[str, ...] = (
     "age",
     "height",
@@ -160,8 +159,15 @@ _REQUIRED_ANKETA_FIELDS: tuple[str, ...] = (
 )
 
 
-def _is_track_abc_active(
-    track: PeriodTrackState | AnalysisTrackState | OtherTrackState,
+def _is_track_a_active(track_a: PeriodTrackState) -> bool:
+    return (
+        track_a.period_kind == PeriodKind.WAITING
+        or track_a.coke_kind == CokeKind.ACTIVE
+    )
+
+
+def _is_track_bc_active(
+    track: AnalysisTrackState | OtherTrackState,
 ) -> bool:
     return track.kind not in _INACTIVE_KINDS
 
@@ -175,11 +181,14 @@ def count_active_actions(card: PotentialCardData) -> int:
     """Count active actions among the 4 action tracks (A, B, DIF, Flight).
 
     Track C (OTHER) is exclusive and does NOT count toward the max-2 limit.
+    S31: period and coke count independently.
     """
     count = 0
-    if _is_track_abc_active(card.track_a):
+    if card.track_a.period_kind == PeriodKind.WAITING:
         count += 1
-    if _is_track_abc_active(card.track_b):
+    if card.track_a.coke_kind == CokeKind.ACTIVE:
+        count += 1
+    if _is_track_bc_active(card.track_b):
         count += 1
     if card.track_d.dif_phase == "rescheduled":
         count += 1
@@ -220,9 +229,9 @@ def _compute_other_style(
 
 def is_any_track_active(card: PotentialCardData) -> bool:
     return (
-        _is_track_abc_active(card.track_a)
-        or _is_track_abc_active(card.track_b)
-        or _is_track_abc_active(card.track_c)
+        _is_track_a_active(card.track_a)
+        or _is_track_bc_active(card.track_b)
+        or _is_track_bc_active(card.track_c)
         or is_track_d_active(card)
     )
 
@@ -267,22 +276,17 @@ def build_main_card_keyboard(
     return_btn, archive_btn = _archive_callback_buttons(card)
 
     active_count = count_active_actions(card)
-    track_a_label = _track_a_label(card.track_a.kind)
+    track_a_label = _track_a_label()
     track_b_label = _track_b_label(card.track_b.substage)
 
     style_a = _action_btn_style(
         card,
-        is_active=_is_track_abc_active(card.track_a),
+        is_active=_is_track_a_active(card.track_a),
         active_count=active_count,
     )
-    if (
-        card.track_a.kind == TrackStateKind.WAITING_COKE
-        and card.track_c.kind != TrackStateKind.OTHER_ACTIVE
-    ):
-        style_a = "primary"
     style_b = _action_btn_style(
         card,
-        is_active=_is_track_abc_active(card.track_b),
+        is_active=_is_track_bc_active(card.track_b),
         active_count=active_count,
     )
     if any(getattr(card.contact, f, None) is None for f in _REQUIRED_ANKETA_FIELDS):
@@ -301,7 +305,7 @@ def build_main_card_keyboard(
 
     rows: list[list[InlineKeyboardButton]] = [
         _row(
-            _styled_track_btn(track_a_label, CardAction.PERIOD, style_a),
+            _styled_track_btn(track_a_label, CardAction.PERIOD_MENU, style_a),
             _styled_track_btn(track_b_label, CardAction.ANALYSES, style_b),
         ),
         _row(

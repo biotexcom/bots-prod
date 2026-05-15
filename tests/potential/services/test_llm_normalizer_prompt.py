@@ -15,10 +15,10 @@ from __future__ import annotations
 from potential.services.llm_normalizer import _SYSTEM_PROMPT_FULL
 
 
-def test_prompt_states_short_cap_25() -> None:
+def test_prompt_states_short_cap_35() -> None:
     # The §1.5 cap update must be reflected in the prompt body itself —
     # otherwise the LLM keeps emitting ≤20 even though Pydantic accepts ≤25.
-    assert "≤ 25 characters" in _SYSTEM_PROMPT_FULL
+    assert "≤ 35 characters" in _SYSTEM_PROMPT_FULL
     # Must NOT still claim 20-char cap (drift-lock against partial update).
     assert "≤ 20 characters" not in _SYSTEM_PROMPT_FULL
     assert "20 chars" not in _SYSTEM_PROMPT_FULL

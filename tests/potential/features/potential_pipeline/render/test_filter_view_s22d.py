@@ -43,7 +43,7 @@ def _row(i: int) -> CandidateRow:
         card_mode=CardMode.NORMAL,
         priority_group=PriorityGroup.COKE,
         sort_key=(0, 0, 0.0, -i),
-        track_a=PeriodTrackState(kind=TrackStateKind.EMPTY),
+        track_a=PeriodTrackState(),
         track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=DifTrackState(),

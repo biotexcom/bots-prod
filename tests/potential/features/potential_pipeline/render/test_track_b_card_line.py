@@ -13,7 +13,10 @@ TODAY = date(2026, 5, 7)
 
 class TestTrackBLines:
     def test_empty(self) -> None:
-        assert build_track_b_lines(AnalysisTrackState(), TODAY) == []
+        assert (
+            build_track_b_lines(AnalysisTrackState(kind=TrackStateKind.EMPTY), TODAY)
+            == []
+        )
 
     def test_appointment_active_one_line(self) -> None:
         state = AnalysisTrackState(

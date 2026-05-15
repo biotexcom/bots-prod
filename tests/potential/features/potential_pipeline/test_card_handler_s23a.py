@@ -14,6 +14,7 @@ from potential.features.potential_pipeline.handlers.card import (
 )
 from potential.models.card_data import PotentialCardData
 from potential.models.enums import TrackStateKind
+from potential.models.period_enums import PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
     DifTrackState,
@@ -52,8 +53,8 @@ def _card(
         phones=[],
         events=[],
         track_a=track_a or PeriodTrackState(),
-        track_b=track_b or AnalysisTrackState(),
-        track_c=track_c or OtherTrackState(),
+        track_b=track_b or AnalysisTrackState(kind=TrackStateKind.EMPTY),
+        track_c=track_c or OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=track_d or DifTrackState(),
     )
 
@@ -62,7 +63,7 @@ class TestIsActionActive:
     def test_period_active(self) -> None:
         card = _card(
             track_a=PeriodTrackState(
-                kind=TrackStateKind.WAITING_PERIOD, expected=date(2026, 6, 1)
+                period_kind=PeriodKind.WAITING, expected=date(2026, 6, 1)
             )
         )
         assert _is_action_active(card, CardAction.PERIOD) is True
@@ -72,9 +73,7 @@ class TestIsActionActive:
 
     def test_dif_active(self) -> None:
         card = _card(
-            track_d=DifTrackState(
-                dif_phase="rescheduled", dif_date=date(2026, 6, 1)
-            )
+            track_d=DifTrackState(dif_phase="rescheduled", dif_date=date(2026, 6, 1))
         )
         assert _is_action_active(card, CardAction.DIF) is True
 
@@ -108,9 +107,7 @@ class TestBlockingPopup:
         assert _blocking_popup(card, CardAction.PERIOD) is not None
 
     def test_other_active_blocks_actions(self) -> None:
-        card = _card(
-            track_c=OtherTrackState(kind=TrackStateKind.OTHER_ACTIVE)
-        )
+        card = _card(track_c=OtherTrackState(kind=TrackStateKind.OTHER_ACTIVE))
         popup = _blocking_popup(card, CardAction.PERIOD)
         assert popup is not None
         assert "Другое" in popup
@@ -118,7 +115,7 @@ class TestBlockingPopup:
     def test_actions_active_blocks_other(self) -> None:
         card = _card(
             track_a=PeriodTrackState(
-                kind=TrackStateKind.WAITING_PERIOD, expected=date(2026, 6, 1)
+                period_kind=PeriodKind.WAITING, expected=date(2026, 6, 1)
             )
         )
         popup = _blocking_popup(card, CardAction.OTHER)
@@ -127,7 +124,7 @@ class TestBlockingPopup:
     def test_max_two_blocks_third(self) -> None:
         card = _card(
             track_a=PeriodTrackState(
-                kind=TrackStateKind.WAITING_PERIOD, expected=date(2026, 6, 1)
+                period_kind=PeriodKind.WAITING, expected=date(2026, 6, 1)
             ),
             track_b=AnalysisTrackState(kind=TrackStateKind.ANALYSIS_ACTIVE),
         )
@@ -138,7 +135,7 @@ class TestBlockingPopup:
     def test_max_two_allows_active_button(self) -> None:
         card = _card(
             track_a=PeriodTrackState(
-                kind=TrackStateKind.WAITING_PERIOD, expected=date(2026, 6, 1)
+                period_kind=PeriodKind.WAITING, expected=date(2026, 6, 1)
             ),
             track_b=AnalysisTrackState(kind=TrackStateKind.ANALYSIS_ACTIVE),
         )

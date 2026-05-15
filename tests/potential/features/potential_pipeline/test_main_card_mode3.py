@@ -14,6 +14,7 @@ from potential.features.potential_pipeline.render.main_card import (
 )
 from potential.features.potential_pipeline.templates.main_card import MainCardTemplates
 from potential.models.enums import CardMode, TrackStateKind
+from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
     OtherTrackState,
@@ -34,8 +35,14 @@ def _card(
     card.mode = mode
     card.final = None
     card.track_a = track_a if track_a is not None else PeriodTrackState()
-    card.track_b = track_b if track_b is not None else AnalysisTrackState()
-    card.track_c = track_c if track_c is not None else OtherTrackState()
+    card.track_b = (
+        track_b
+        if track_b is not None
+        else AnalysisTrackState(kind=TrackStateKind.EMPTY)
+    )
+    card.track_c = (
+        track_c if track_c is not None else OtherTrackState(kind=TrackStateKind.EMPTY)
+    )
     card.events = []
     card.contact = MagicMock()
     card.contact.id = contact_id
@@ -85,7 +92,7 @@ def test_doctor_rejected_card_keyboard_has_8_buttons_with_danger_track_buttons()
     assert len(flat) == 9
     by_text = {b.text: b for b in flat}
     track_labels = [
-        MainCardTemplates.btn_period(),
+        "🌙💊",
         MainCardTemplates.btn_analyses(),
         MainCardTemplates.btn_other(),
         MainCardTemplates.btn_dif(),
@@ -106,7 +113,8 @@ def test_normal_mode_track_buttons_have_no_danger_style() -> None:
     card = _card(
         CardMode.NORMAL,
         track_a=PeriodTrackState(
-            kind=TrackStateKind.COKE_ACTIVE,
+            period_kind=PeriodKind.STARTED,
+            coke_kind=CokeKind.ACTIVE,
             coke_start=date(2026, 5, 1),
             coke_day=10,
         ),

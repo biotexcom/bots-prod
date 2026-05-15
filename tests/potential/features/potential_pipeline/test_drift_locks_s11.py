@@ -105,6 +105,7 @@ def test_pm_s11_1_all_track_state_kinds_have_list_handling() -> None:
     )
     from potential.models.enums import CardMode
     from potential.models.list_page import CandidateRow
+    from potential.models.period_enums import CokeKind, PeriodKind
     from potential.models.track_state import (
         AnalysisTrackState,
         OtherTrackState,
@@ -116,27 +117,34 @@ def test_pm_s11_1_all_track_state_kinds_have_list_handling() -> None:
     from potential.services.track_state.sort_key import compute_sort_key
 
     today = date(2026, 4, 27)
-    for kind in TrackStateKind:
-        # Use a Period row for every kind (most have meaningful Period
-        # fields). For the non-Period-only kinds we still get _some_
-        # bilingual output via the IDLE/NEW fallbacks.
-        track_a = PeriodTrackState(
-            kind=kind,
-            expected=today + timedelta(days=3)
-            if "WAITING" in kind.value.upper()
-            else None,
-            coke_day=10 if "COKE" in kind.value.upper() else 0,
-            closed_at=today - timedelta(days=5)
-            if "CLOSED" in kind.value.upper()
-            else None,
-        )
+    period_states = [
+        PeriodTrackState(),
+        PeriodTrackState(
+            period_kind=PeriodKind.WAITING, expected=today + timedelta(days=3)
+        ),
+        PeriodTrackState(
+            period_kind=PeriodKind.STARTED,
+            coke_kind=CokeKind.ACTIVE,
+            coke_start=today - timedelta(days=5),
+            coke_day=10,
+        ),
+        PeriodTrackState(
+            period_kind=PeriodKind.STARTED,
+            coke_kind=CokeKind.FINISHED,
+            closed_at=today - timedelta(days=5),
+        ),
+        PeriodTrackState(
+            period_kind=PeriodKind.CANCELLED, closed_at=today - timedelta(days=5)
+        ),
+    ]
+    for track_a in period_states:
         base = CandidateRow(
             id=1,
             name="X",
             pipeline_added_at=datetime(2026, 4, 1),
             track_a=track_a,
-            track_b=AnalysisTrackState(),
-            track_c=OtherTrackState(),
+            track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
+            track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
             final=None,
             card_mode=CardMode.NORMAL,
             priority_group=PriorityGroup.NEW,
@@ -152,7 +160,7 @@ def test_pm_s11_1_all_track_state_kinds_have_list_handling() -> None:
             lines = format_candidate_state_lines(row, today=today)
             assert lines and all(lines), (
                 f"format_candidate_state_lines returned falsy for "
-                f"kind={kind.value} lang={lang}: {lines!r}"
+                f"track_a={track_a} lang={lang}: {lines!r}"
             )
 
 

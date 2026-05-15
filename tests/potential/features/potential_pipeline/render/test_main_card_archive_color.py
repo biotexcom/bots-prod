@@ -16,6 +16,7 @@ from potential.features.potential_pipeline.render.main_card import (
 )
 from potential.models.card_data import PotentialCardData
 from potential.models.enums import TrackStateKind
+from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
     DifTrackState,
@@ -54,8 +55,8 @@ def _card(
         phones=[],
         events=[],
         track_a=track_a or PeriodTrackState(),
-        track_b=track_b or AnalysisTrackState(),
-        track_c=track_c or OtherTrackState(),
+        track_b=track_b or AnalysisTrackState(kind=TrackStateKind.EMPTY),
+        track_c=track_c or OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=track_d or DifTrackState(),
     )
 
@@ -78,7 +79,7 @@ class TestIsAnyTrackActive:
     def test_track_a_active(self) -> None:
         card = _card(
             track_a=PeriodTrackState(
-                kind=TrackStateKind.WAITING_PERIOD,
+                period_kind=PeriodKind.WAITING,
                 expected=date(2026, 6, 1),
             ),
         )
@@ -113,7 +114,9 @@ class TestIsAnyTrackActive:
 
     def test_all_closed(self) -> None:
         card = _card(
-            track_a=PeriodTrackState(kind=TrackStateKind.CLOSED_SUCCESS),
+            track_a=PeriodTrackState(
+                period_kind=PeriodKind.STARTED, coke_kind=CokeKind.FINISHED
+            ),
             track_b=AnalysisTrackState(kind=TrackStateKind.CLOSED_SUCCESS),
             track_c=OtherTrackState(kind=TrackStateKind.CLOSED_SUCCESS),
             track_d=DifTrackState(dif_phase="injected"),
@@ -143,7 +146,7 @@ class TestArchiveCallbackButtonColor:
         kb = build_main_card_keyboard(
             _card(
                 track_a=PeriodTrackState(
-                    kind=TrackStateKind.WAITING_PERIOD,
+                    period_kind=PeriodKind.WAITING,
                     expected=date(2026, 6, 1),
                 ),
             ),
@@ -187,7 +190,9 @@ class TestArchiveCallbackButtonColor:
     def test_all_closed_buttons_default(self) -> None:
         kb = build_main_card_keyboard(
             _card(
-                track_a=PeriodTrackState(kind=TrackStateKind.CLOSED_SUCCESS),
+                track_a=PeriodTrackState(
+                    period_kind=PeriodKind.STARTED, coke_kind=CokeKind.FINISHED
+                ),
                 track_b=AnalysisTrackState(kind=TrackStateKind.CLOSED_SUCCESS),
                 track_c=OtherTrackState(kind=TrackStateKind.CLOSED_SUCCESS),
                 track_d=DifTrackState(dif_phase="injected"),

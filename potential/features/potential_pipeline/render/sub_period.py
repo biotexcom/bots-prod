@@ -41,7 +41,9 @@ def build_sub_period_text(
 ) -> str:
     assert state.expected is not None
     body = format_date_with_relative("🌙", state.expected, now)
-    full_block = format_full_text_block(full_ru=state.full_ru, full_uz=state.full_uz)
+    full_block = format_full_text_block(
+        full_ru=state.period_full_ru, full_uz=state.period_full_uz
+    )
     header = build_subcard_header(card)
     return f"{header}\n\n{body}{full_block}{error_banner}"
 

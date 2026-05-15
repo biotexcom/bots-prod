@@ -9,7 +9,8 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from potential.models.candidate_event import CandidateEvent
-from potential.models.enums import EventType, TrackStateKind
+from potential.models.enums import EventType
+from potential.models.period_enums import CokeKind, PeriodKind
 from potential.services.track_state.period import compute_track_a
 
 UTC = UTC
@@ -39,7 +40,8 @@ def _ev(
 
 def test_empty_when_no_events() -> None:
     state = compute_track_a([], now=date(2026, 4, 25))
-    assert state.kind == TrackStateKind.EMPTY
+    assert state.period_kind == PeriodKind.EMPTY
+    assert state.coke_kind == CokeKind.EMPTY
 
 
 def test_empty_when_only_added_to_pipeline() -> None:
@@ -50,7 +52,8 @@ def test_empty_when_only_added_to_pipeline() -> None:
         datetime(2026, 4, 18, 10, tzinfo=UTC),
     )
     state = compute_track_a([e], now=date(2026, 4, 25))
-    assert state.kind == TrackStateKind.EMPTY
+    assert state.period_kind == PeriodKind.EMPTY
+    assert state.coke_kind == CokeKind.EMPTY
 
 
 def test_waiting_period_in_time() -> None:
@@ -61,7 +64,8 @@ def test_waiting_period_in_time() -> None:
         datetime(2026, 4, 18, 14, tzinfo=UTC),
     )
     state = compute_track_a([e], now=date(2026, 4, 18))
-    assert state.kind == TrackStateKind.WAITING_PERIOD
+    assert state.period_kind == PeriodKind.WAITING
+    assert state.coke_kind == CokeKind.EMPTY
     assert state.expected == date(2026, 4, 25)
     assert state.overdue_days == 0
     assert state.extension_count == 0
@@ -76,7 +80,7 @@ def test_waiting_period_overdue() -> None:
         datetime(2026, 4, 18, 14, tzinfo=UTC),
     )
     state = compute_track_a([e], now=date(2026, 4, 28))
-    assert state.kind == TrackStateKind.WAITING_PERIOD
+    assert state.period_kind == PeriodKind.WAITING
     assert state.overdue_days == 3
     assert state.expected == date(2026, 4, 25)
     assert state.waiting_event_id == 7
@@ -104,7 +108,7 @@ def test_waiting_period_extension_count() -> None:
         ),
     ]
     state = compute_track_a(events, now=date(2026, 4, 27))
-    assert state.kind == TrackStateKind.WAITING_PERIOD
+    assert state.period_kind == PeriodKind.WAITING
     assert state.expected == date(2026, 5, 1)
     assert state.extension_count == 2
     assert state.waiting_event_id == 7
@@ -132,7 +136,8 @@ def test_coke_active_day_7() -> None:
         ),
     ]
     state = compute_track_a(events, now=date(2026, 5, 1))
-    assert state.kind == TrackStateKind.COKE_ACTIVE
+    assert state.period_kind == PeriodKind.STARTED
+    assert state.coke_kind == CokeKind.ACTIVE
     assert state.coke_start == date(2026, 4, 25)
     assert state.coke_day == 7
     assert state.coke_event_id == 9
@@ -148,7 +153,7 @@ def test_coke_active_day_21_last() -> None:
         ),
     ]
     state = compute_track_a(events, now=date(2026, 5, 15))
-    assert state.kind == TrackStateKind.COKE_ACTIVE
+    assert state.coke_kind == CokeKind.ACTIVE
     assert state.coke_day == 21
 
 
@@ -162,7 +167,7 @@ def test_coke_active_day_22_overdue_unconfirmed() -> None:
         ),
     ]
     state = compute_track_a(events, now=date(2026, 5, 17))
-    assert state.kind == TrackStateKind.COKE_ACTIVE
+    assert state.coke_kind == CokeKind.ACTIVE
     assert state.coke_day == 23
 
 
@@ -182,7 +187,7 @@ def test_closed_success_full_course() -> None:
         ),
     ]
     state = compute_track_a(events, now=date(2026, 5, 16))
-    assert state.kind == TrackStateKind.CLOSED_SUCCESS
+    assert state.coke_kind == CokeKind.FINISHED
     assert state.coke_start == date(2026, 4, 25)
     assert state.closed_at == date(2026, 5, 15)
     assert state.coke_total_days == 21
@@ -205,7 +210,7 @@ def test_closed_success_partial_course() -> None:
         ),
     ]
     state = compute_track_a(events, now=date(2026, 5, 12))
-    assert state.kind == TrackStateKind.CLOSED_SUCCESS
+    assert state.coke_kind == CokeKind.FINISHED
     assert state.coke_total_days == 17
 
 
@@ -232,7 +237,7 @@ def test_closed_negative_stopped_coke() -> None:
         ),
     ]
     state = compute_track_a(events, now=date(2026, 4, 30))
-    assert state.kind == TrackStateKind.CLOSED_NEGATIVE
+    assert state.coke_kind == CokeKind.STOPPED
     assert state.closed_reason_code == "stopped_coke"
     assert state.coke_total_days == 5
     assert state.closed_reason_ru == "pobочки, тошнота"
@@ -262,14 +267,13 @@ def test_closed_negative_period_cancelled() -> None:
         ),
     ]
     state = compute_track_a(events, now=date(2026, 7, 28))
-    assert state.kind == TrackStateKind.CLOSED_NEGATIVE
+    assert state.period_kind == PeriodKind.CANCELLED
     assert state.closed_reason_code == "period_cancelled"
     assert state.expected == date(2026, 7, 25)
     assert state.closed_at == date(2026, 7, 27)
 
 
 def test_compute_track_a_carries_full_text_from_period_cancelled_event() -> None:
-    """S13 sub-scope A — period_cancelled state carries full_ru/full_uz from payload."""
     events = [
         _ev(
             21,
@@ -292,13 +296,12 @@ def test_compute_track_a_carries_full_text_from_period_cancelled_event() -> None
         ),
     ]
     state = compute_track_a(events, now=date(2026, 5, 16))
-    assert state.kind == TrackStateKind.CLOSED_NEGATIVE
-    assert state.full_ru == "Сама позвонила, сказала что передумала."
-    assert state.full_uz == "O'zi qo'ng'iroq qildi."
+    assert state.period_kind == PeriodKind.CANCELLED
+    assert state.period_full_ru == "Сама позвонила, сказала что передумала."
+    assert state.period_full_uz == "O'zi qo'ng'iroq qildi."
 
 
 def test_compute_track_a_carries_full_text_from_stopped_coke_event() -> None:
-    """S13 sub-scope A — stopped_coke state carries full_ru/full_uz from payload."""
     events = [
         _ev(
             31,
@@ -321,13 +324,12 @@ def test_compute_track_a_carries_full_text_from_stopped_coke_event() -> None:
         ),
     ]
     state = compute_track_a(events, now=date(2026, 5, 6))
-    assert state.kind == TrackStateKind.CLOSED_NEGATIVE
-    assert state.full_ru == "Тошнота и головная боль с третьего дня."
-    assert state.full_uz == "Uchinchi kundan boshlab ko'ngil aynishi."
+    assert state.coke_kind == CokeKind.STOPPED
+    assert state.coke_full_ru == "Тошнота и головная боль с третьего дня."
+    assert state.coke_full_uz == "Uchinchi kundan boshlab ko'ngil aynishi."
 
 
 def test_new_cycle_after_close_returns_to_empty_then_active() -> None:
-    """A new period_waiting after CLOSED_* installs the new event as active."""
     events = [
         _ev(
             9,
@@ -349,13 +351,12 @@ def test_new_cycle_after_close_returns_to_empty_then_active() -> None:
         ),
     ]
     state = compute_track_a(events, now=date(2026, 6, 18))
-    assert state.kind == TrackStateKind.WAITING_PERIOD
+    assert state.period_kind == PeriodKind.WAITING
     assert state.expected == date(2026, 6, 25)
     assert state.waiting_event_id == 55
 
 
 def test_ignores_events_from_other_tracks() -> None:
-    """Track B/C events MUST NOT influence Track A state."""
     events = [
         _ev(
             5,
@@ -371,11 +372,11 @@ def test_ignores_events_from_other_tracks() -> None:
         ),
     ]
     state = compute_track_a(events, now=date(2026, 4, 22))
-    assert state.kind == TrackStateKind.EMPTY
+    assert state.period_kind == PeriodKind.EMPTY
+    assert state.coke_kind == CokeKind.EMPTY
 
 
 def test_overdue_days_at_boundary_is_zero() -> None:
-    """The day-of expected date is NOT overdue (boundary inclusive)."""
     e = _ev(
         7,
         EventType.ACTION_SCHEDULED,
@@ -417,7 +418,6 @@ def _scheduled_event_pair(draw: st.DrawFn) -> CandidateEvent:
 @settings(max_examples=100)
 @given(events=st.lists(_scheduled_event_pair(), max_size=10))
 def test_compute_track_a_is_deterministic(events: list[CandidateEvent]) -> None:
-    """Same inputs -> same state, regardless of how many times we call it."""
     now = date(2026, 4, 25)
     s1 = compute_track_a(events, now=now)
     s2 = compute_track_a(events, now=now)
@@ -429,17 +429,10 @@ def test_compute_track_a_is_deterministic(events: list[CandidateEvent]) -> None:
 def test_compute_track_a_kind_in_valid_subset(
     events: list[CandidateEvent],
 ) -> None:
-    """Track A only ever returns one of the kinds it cares about."""
     now = date(2026, 4, 25)
     state = compute_track_a(events, now=now)
-    assert state.kind in {
-        TrackStateKind.EMPTY,
-        TrackStateKind.WAITING_PERIOD,
-        TrackStateKind.COKE_ACTIVE,
-        TrackStateKind.WAITING_COKE,
-        TrackStateKind.CLOSED_SUCCESS,
-        TrackStateKind.CLOSED_NEGATIVE,
-    }
+    assert state.period_kind in set(PeriodKind)
+    assert state.coke_kind in set(CokeKind)
 
 
 @settings(max_examples=50)
@@ -447,7 +440,6 @@ def test_compute_track_a_kind_in_valid_subset(
 def test_compute_track_a_non_negative_counters(
     events: list[CandidateEvent],
 ) -> None:
-    """All integer counters in the returned state are non-negative."""
     now = date(2026, 4, 25)
     state = compute_track_a(events, now=now)
     assert state.overdue_days >= 0
@@ -461,8 +453,6 @@ def test_compute_track_a_non_negative_counters(
 def test_compute_track_a_presence_implies_non_empty(
     events: list[CandidateEvent],
 ) -> None:
-    """If any ACTION_SCHEDULED(period_waiting|coke_course) is present,
-    final state is never EMPTY."""
     has_track_a_scheduled = any(
         e.event_type == EventType.ACTION_SCHEDULED
         and e.payload.get("kind") in {"period_waiting", "coke_course"}
@@ -470,14 +460,15 @@ def test_compute_track_a_presence_implies_non_empty(
     )
     if has_track_a_scheduled:
         state = compute_track_a(events, now=date(2026, 4, 25))
-        assert state.kind != TrackStateKind.EMPTY
+        assert not (
+            state.period_kind == PeriodKind.EMPTY and state.coke_kind == CokeKind.EMPTY
+        )
 
 
 # ===== Phase S14 Task 11.1: COKE_EXTENDED starts new cycle =====
 
 
 def test_coke_extended_resets_cycle() -> None:
-    """S28: COKE_EXTENDED on active coke keeps original start."""
     events = [
         _ev(
             7,
@@ -505,7 +496,7 @@ def test_coke_extended_resets_cycle() -> None:
         ),
     ]
     state = compute_track_a(events, now=date(2026, 5, 14))
-    assert state.kind == TrackStateKind.COKE_ACTIVE
+    assert state.coke_kind == CokeKind.ACTIVE
     assert state.coke_start == date(2026, 4, 20)
     assert state.extension_count == 1
     assert state.coke_day == 25
@@ -513,7 +504,6 @@ def test_coke_extended_resets_cycle() -> None:
 
 
 def test_coke_extended_after_finished_coke() -> None:
-    """COKE_EXTENDED after a finished cycle starts a fresh active cycle."""
     events = [
         _ev(
             9,
@@ -535,7 +525,7 @@ def test_coke_extended_after_finished_coke() -> None:
         ),
     ]
     state = compute_track_a(events, now=date(2026, 5, 12))
-    assert state.kind == TrackStateKind.COKE_ACTIVE
+    assert state.coke_kind == CokeKind.ACTIVE
     assert state.coke_start == date(2026, 5, 12)
     assert state.coke_day == 1
     assert state.coke_event_id == 20
@@ -567,7 +557,7 @@ def test_coke_active_carries_period_date() -> None:
         ),
     ]
     state = compute_track_a(events, now=date(2026, 4, 15))
-    assert state.kind == TrackStateKind.COKE_ACTIVE
+    assert state.coke_kind == CokeKind.ACTIVE
     assert state.period_date == date(2026, 4, 12)
 
 
@@ -599,7 +589,7 @@ def test_closed_success_carries_period_date() -> None:
         ),
     ]
     state = compute_track_a(events, now=date(2026, 5, 5))
-    assert state.kind == TrackStateKind.CLOSED_SUCCESS
+    assert state.coke_kind == CokeKind.FINISHED
     assert state.period_date == date(2026, 4, 12)
 
 
@@ -636,12 +626,11 @@ def test_closed_negative_stopped_coke_carries_period_date() -> None:
         ),
     ]
     state = compute_track_a(events, now=date(2026, 4, 26))
-    assert state.kind == TrackStateKind.CLOSED_NEGATIVE
+    assert state.coke_kind == CokeKind.STOPPED
     assert state.period_date == date(2026, 4, 12)
 
 
-def test_standalone_period_started_produces_waiting_coke() -> None:
-    """S27 Bug 2/3: standalone period_started (no coke_course) → WAITING_COKE."""
+def test_standalone_period_started_produces_started_empty() -> None:
     events = [
         _ev(
             7,
@@ -661,12 +650,12 @@ def test_standalone_period_started_produces_waiting_coke() -> None:
         ),
     ]
     state = compute_track_a(events, now=date(2026, 5, 1))
-    assert state.kind == TrackStateKind.WAITING_COKE
+    assert state.period_kind == PeriodKind.STARTED
+    assert state.coke_kind == CokeKind.EMPTY
     assert state.period_date == date(2026, 4, 25)
 
 
 def test_period_started_followed_by_coke_still_produces_coke_active() -> None:
-    """S27: backward compat — PERIOD_STARTED + coke_course = COKE_ACTIVE."""
     events = [
         _ev(
             7,
@@ -688,13 +677,13 @@ def test_period_started_followed_by_coke_still_produces_coke_active() -> None:
         ),
     ]
     state = compute_track_a(events, now=date(2026, 5, 1))
-    assert state.kind == TrackStateKind.COKE_ACTIVE
+    assert state.period_kind == PeriodKind.STARTED
+    assert state.coke_kind == CokeKind.ACTIVE
     assert state.period_date == date(2026, 4, 25)
     assert state.coke_start == date(2026, 4, 25)
 
 
 def test_period_started_reads_period_date_from_payload() -> None:
-    """S27: fold reads period_date from event payload when present."""
     events = [
         _ev(
             7,
@@ -751,7 +740,7 @@ def test_period_date_reset_on_new_cycle() -> None:
         ),
     ]
     state = compute_track_a(events, now=date(2026, 6, 5))
-    assert state.kind == TrackStateKind.WAITING_PERIOD
+    assert state.period_kind == PeriodKind.WAITING
     assert state.period_date is None
 
 
@@ -759,7 +748,6 @@ def test_period_date_reset_on_new_cycle() -> None:
 
 
 def test_closed_success_reads_end_date_from_payload() -> None:
-    """S28 Bug #5: fold must read end_date from ACTION_COMPLETED payload."""
     events = [
         _ev(
             9,
@@ -779,13 +767,12 @@ def test_closed_success_reads_end_date_from_payload() -> None:
         ),
     ]
     state = compute_track_a(events, now=date(2026, 6, 6))
-    assert state.kind == TrackStateKind.CLOSED_SUCCESS
+    assert state.coke_kind == CokeKind.FINISHED
     assert state.closed_at == date(2026, 6, 2)
     assert state.coke_total_days == 20
 
 
 def test_waiting_period_reschedule_carries_full_text() -> None:
-    """S28 Bug #2: reschedule reason text must appear in WAITING_PERIOD state."""
     events = [
         _ev(
             7,
@@ -808,13 +795,12 @@ def test_waiting_period_reschedule_carries_full_text() -> None:
         ),
     ]
     state = compute_track_a(events, now=date(2026, 5, 15))
-    assert state.kind == TrackStateKind.WAITING_PERIOD
-    assert state.full_ru == "Врач сказал подождать две недели."
-    assert state.full_uz == "Shifokor ikki hafta kutish kerak dedi."
+    assert state.period_kind == PeriodKind.WAITING
+    assert state.period_full_ru == "Врач сказал подождать две недели."
+    assert state.period_full_uz == "Shifokor ikki hafta kutish kerak dedi."
 
 
 def test_coke_extended_preserves_original_start_when_active() -> None:
-    """S28 Bug #7: extension keeps original coke_start, increments extension_count."""
     events = [
         _ev(
             9,
@@ -830,7 +816,7 @@ def test_coke_extended_preserves_original_start_when_active() -> None:
         ),
     ]
     state = compute_track_a(events, now=date(2026, 5, 24))
-    assert state.kind == TrackStateKind.COKE_ACTIVE
+    assert state.coke_kind == CokeKind.ACTIVE
     assert state.coke_start == date(2026, 5, 14)
     assert state.extension_count == 1
     assert state.coke_day == 11
@@ -838,7 +824,6 @@ def test_coke_extended_preserves_original_start_when_active() -> None:
 
 
 def test_coke_two_extensions_compound() -> None:
-    """S28 Bug #7: two extensions -> extension_count=2, original coke_start kept."""
     events = [
         _ev(
             9,
@@ -860,13 +845,12 @@ def test_coke_two_extensions_compound() -> None:
         ),
     ]
     state = compute_track_a(events, now=date(2026, 6, 14))
-    assert state.kind == TrackStateKind.COKE_ACTIVE
+    assert state.coke_kind == CokeKind.ACTIVE
     assert state.coke_start == date(2026, 5, 14)
     assert state.extension_count == 2
 
 
 def test_coke_extended_carries_full_text() -> None:
-    """S28 Bug #8: extension reason text must appear in COKE_ACTIVE state."""
     events = [
         _ev(
             9,
@@ -889,12 +873,11 @@ def test_coke_extended_carries_full_text() -> None:
         ),
     ]
     state = compute_track_a(events, now=date(2026, 5, 25))
-    assert state.full_ru == "Врач назначил ещё одну пачку."
-    assert state.full_uz == "Shifokor yana bir pachka tayinladi."
+    assert state.coke_full_ru == "Врач назначил ещё одну пачку."
+    assert state.coke_full_uz == "Shifokor yana bir pachka tayinladi."
 
 
 def test_closed_success_carries_extension_count() -> None:
-    """S28: CLOSED_SUCCESS after extension must preserve extension_count."""
     events = [
         _ev(
             9,
@@ -920,13 +903,12 @@ def test_closed_success_carries_extension_count() -> None:
         ),
     ]
     state = compute_track_a(events, now=date(2026, 6, 22))
-    assert state.kind == TrackStateKind.CLOSED_SUCCESS
+    assert state.coke_kind == CokeKind.FINISHED
     assert state.extension_count == 1
     assert state.closed_at == date(2026, 6, 20)
 
 
 def test_closed_negative_stopped_coke_carries_extension_count() -> None:
-    """S28: CLOSED_NEGATIVE stopped_coke preserves extension_count."""
     events = [
         _ev(
             9,
@@ -954,11 +936,11 @@ def test_closed_negative_stopped_coke_carries_extension_count() -> None:
         ),
     ]
     state = compute_track_a(events, now=date(2026, 6, 3))
-    assert state.kind == TrackStateKind.CLOSED_NEGATIVE
+    assert state.coke_kind == CokeKind.STOPPED
     assert state.extension_count == 1
 
 
-def test_full_ru_carries_through_period_started_to_waiting_coke() -> None:
+def test_period_full_carries_through_period_started() -> None:
     events = [
         _ev(
             1,
@@ -989,12 +971,13 @@ def test_full_ru_carries_through_period_started_to_waiting_coke() -> None:
         ),
     ]
     state = compute_track_a(events, now=date(2026, 5, 17))
-    assert state.kind == TrackStateKind.WAITING_COKE
-    assert state.full_ru == "муж в командировке"
-    assert state.full_uz == "eri safarda"
+    assert state.period_kind == PeriodKind.STARTED
+    assert state.coke_kind == CokeKind.EMPTY
+    assert state.period_full_ru == "муж в командировке"
+    assert state.period_full_uz == "eri safarda"
 
 
-def test_full_ru_carries_through_coke_finished_to_closed_success() -> None:
+def test_coke_full_carries_through_coke_finished() -> None:
     events = [
         _ev(
             1,
@@ -1034,9 +1017,9 @@ def test_full_ru_carries_through_coke_finished_to_closed_success() -> None:
         ),
     ]
     state = compute_track_a(events, now=date(2026, 6, 17))
-    assert state.kind == TrackStateKind.CLOSED_SUCCESS
-    assert state.full_ru == "врач назначил ещё месяц"
-    assert state.full_uz == "shifokor yana bir oy tayinladi"
+    assert state.coke_kind == CokeKind.FINISHED
+    assert state.coke_full_ru == "врач назначил ещё месяц"
+    assert state.coke_full_uz == "shifokor yana bir oy tayinladi"
 
 
 def test_period_cancelled_reads_cancel_date_from_payload() -> None:
@@ -1065,7 +1048,7 @@ def test_period_cancelled_reads_cancel_date_from_payload() -> None:
         ),
     ]
     state = compute_track_a(events, now=date(2026, 5, 14))
-    assert state.kind == TrackStateKind.CLOSED_NEGATIVE
+    assert state.period_kind == PeriodKind.CANCELLED
     assert state.closed_at == date(2026, 5, 12)
 
 
@@ -1095,3 +1078,278 @@ def test_period_cancelled_fallback_to_created_at_when_no_cancel_date() -> None:
     ]
     state = compute_track_a(events, now=date(2026, 5, 14))
     assert state.closed_at == date(2026, 5, 13)
+
+
+# ===== Phase S31: accordion isolation =====
+
+
+def test_coke_extended_writes_coke_full_not_period_full() -> None:
+    events = [
+        _ev(
+            1,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "period_waiting", "expected_date": "2026-05-10"},
+            datetime(2026, 5, 1, 10, tzinfo=UTC),
+        ),
+        _ev(
+            2,
+            EventType.ACTION_COMPLETED,
+            {"reason_code": "period_started", "period_date": "2026-05-10"},
+            datetime(2026, 5, 10, 10, tzinfo=UTC),
+        ),
+        _ev(
+            3,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "coke_course", "start_date": "2026-05-11"},
+            datetime(2026, 5, 11, 10, tzinfo=UTC),
+        ),
+        _ev(
+            4,
+            EventType.COKE_EXTENDED,
+            {
+                "start_date": "2026-05-11",
+                "full_ru": "Врач назначил ещё месяц.",
+                "full_uz": "Shifokor yana bir oy tayinladi.",
+            },
+            datetime(2026, 5, 20, 10, tzinfo=UTC),
+        ),
+    ]
+    state = compute_track_a(events, now=date(2026, 5, 25))
+    assert state.coke_kind == CokeKind.ACTIVE
+    assert state.coke_full_ru == "Врач назначил ещё месяц."
+    assert state.period_full_ru == ""
+
+
+def test_action_extended_period_writes_period_full_not_coke_full() -> None:
+    events = [
+        _ev(
+            1,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "period_waiting", "expected_date": "2026-05-10"},
+            datetime(2026, 5, 1, 10, tzinfo=UTC),
+        ),
+        _ev(
+            2,
+            EventType.ACTION_EXTENDED,
+            {
+                "previous_event_id": 1,
+                "new_expected_date": "2026-05-15",
+                "full_ru": "Муж в командировке.",
+                "full_uz": "Eri safarda.",
+            },
+            datetime(2026, 5, 8, 10, tzinfo=UTC),
+        ),
+    ]
+    state = compute_track_a(events, now=date(2026, 5, 12))
+    assert state.period_kind == PeriodKind.WAITING
+    assert state.period_full_ru == "Муж в командировке."
+    assert state.coke_full_ru == ""
+
+
+def test_stopped_coke_preserves_period_full() -> None:
+    events = [
+        _ev(
+            1,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "period_waiting", "expected_date": "2026-05-10"},
+            datetime(2026, 5, 1, 10, tzinfo=UTC),
+        ),
+        _ev(
+            2,
+            EventType.ACTION_EXTENDED,
+            {
+                "previous_event_id": 1,
+                "new_expected_date": "2026-05-15",
+                "full_ru": "Перенос из-за работы.",
+                "full_uz": "Ish tufayli.",
+            },
+            datetime(2026, 5, 5, 10, tzinfo=UTC),
+        ),
+        _ev(
+            3,
+            EventType.ACTION_COMPLETED,
+            {"reason_code": "period_started", "period_date": "2026-05-15"},
+            datetime(2026, 5, 15, 10, tzinfo=UTC),
+        ),
+        _ev(
+            4,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "coke_course", "start_date": "2026-05-16"},
+            datetime(2026, 5, 16, 10, tzinfo=UTC),
+        ),
+        _ev(
+            5,
+            EventType.ACTION_CANCELLED,
+            {
+                "reason_code": "stopped_coke",
+                "stop_date": "2026-05-20",
+                "short_ru": "бросила",
+                "short_uz": "tashladi",
+                "full_ru": "Побочные эффекты.",
+                "full_uz": "Yon ta'sirlar.",
+            },
+            datetime(2026, 5, 20, 10, tzinfo=UTC),
+        ),
+    ]
+    state = compute_track_a(events, now=date(2026, 5, 25))
+    assert state.period_full_ru == "Перенос из-за работы."
+    assert state.coke_full_ru == "Побочные эффекты."
+
+
+def test_period_cancelled_writes_period_full() -> None:
+    events = [
+        _ev(
+            1,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "period_waiting", "expected_date": "2026-05-10"},
+            datetime(2026, 5, 1, 10, tzinfo=UTC),
+        ),
+        _ev(
+            2,
+            EventType.ACTION_CANCELLED,
+            {
+                "reason_code": "period_cancelled",
+                "cancel_date": "2026-05-08",
+                "short_ru": "муж против",
+                "short_uz": "eri qarshi",
+                "full_ru": "Муж против программы.",
+                "full_uz": "Eri dasturga qarshi.",
+            },
+            datetime(2026, 5, 8, 10, tzinfo=UTC),
+        ),
+    ]
+    state = compute_track_a(events, now=date(2026, 5, 10))
+    assert state.period_full_ru == "Муж против программы."
+    assert state.coke_full_ru == ""
+
+
+# ===== S31: dual kinds =====
+
+
+def test_period_waiting_sets_period_kind() -> None:
+    events = [
+        _ev(
+            1,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "period_waiting", "expected_date": "2026-05-10"},
+            datetime(2026, 5, 1, 10, tzinfo=UTC),
+        ),
+    ]
+    state = compute_track_a(events, now=date(2026, 5, 5))
+    assert state.period_kind == PeriodKind.WAITING
+    assert state.coke_kind == CokeKind.EMPTY
+
+
+def test_coke_active_sets_both_kinds() -> None:
+    events = [
+        _ev(
+            1,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "period_waiting", "expected_date": "2026-05-10"},
+            datetime(2026, 5, 1, 10, tzinfo=UTC),
+        ),
+        _ev(
+            2,
+            EventType.ACTION_COMPLETED,
+            {"reason_code": "period_started", "period_date": "2026-05-10"},
+            datetime(2026, 5, 10, 10, tzinfo=UTC),
+        ),
+        _ev(
+            3,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "coke_course", "start_date": "2026-05-11"},
+            datetime(2026, 5, 11, 10, tzinfo=UTC),
+        ),
+    ]
+    state = compute_track_a(events, now=date(2026, 5, 15))
+    assert state.period_kind == PeriodKind.STARTED
+    assert state.coke_kind == CokeKind.ACTIVE
+
+
+def test_period_started_without_coke_yet() -> None:
+    events = [
+        _ev(
+            1,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "period_waiting", "expected_date": "2026-05-10"},
+            datetime(2026, 5, 1, 10, tzinfo=UTC),
+        ),
+        _ev(
+            2,
+            EventType.ACTION_COMPLETED,
+            {"reason_code": "period_started", "period_date": "2026-05-10"},
+            datetime(2026, 5, 10, 10, tzinfo=UTC),
+        ),
+    ]
+    state = compute_track_a(events, now=date(2026, 5, 12))
+    assert state.period_kind == PeriodKind.STARTED
+    assert state.coke_kind == CokeKind.EMPTY
+
+
+def test_coke_finished_sets_coke_kind_finished() -> None:
+    events = [
+        _ev(
+            1,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "period_waiting", "expected_date": "2026-05-10"},
+            datetime(2026, 5, 1, 10, tzinfo=UTC),
+        ),
+        _ev(
+            2,
+            EventType.ACTION_COMPLETED,
+            {"reason_code": "period_started", "period_date": "2026-05-10"},
+            datetime(2026, 5, 10, 10, tzinfo=UTC),
+        ),
+        _ev(
+            3,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "coke_course", "start_date": "2026-05-11"},
+            datetime(2026, 5, 11, 10, tzinfo=UTC),
+        ),
+        _ev(
+            4,
+            EventType.ACTION_COMPLETED,
+            {"reason_code": "coke_course_finished", "end_date": "2026-05-31"},
+            datetime(2026, 5, 31, 10, tzinfo=UTC),
+        ),
+    ]
+    state = compute_track_a(events, now=date(2026, 6, 1))
+    assert state.period_kind == PeriodKind.STARTED
+    assert state.coke_kind == CokeKind.FINISHED
+
+
+def test_carry_forward_period_full_through_coke_course() -> None:
+    events = [
+        _ev(
+            1,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "period_waiting", "expected_date": "2026-05-10"},
+            datetime(2026, 5, 1, 10, tzinfo=UTC),
+        ),
+        _ev(
+            2,
+            EventType.ACTION_EXTENDED,
+            {
+                "previous_event_id": 1,
+                "new_expected_date": "2026-05-15",
+                "full_ru": "Перенос.",
+                "full_uz": "Ko'chirish.",
+            },
+            datetime(2026, 5, 5, 10, tzinfo=UTC),
+        ),
+        _ev(
+            3,
+            EventType.ACTION_COMPLETED,
+            {"reason_code": "period_started", "period_date": "2026-05-15"},
+            datetime(2026, 5, 15, 10, tzinfo=UTC),
+        ),
+        _ev(
+            4,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "coke_course", "start_date": "2026-05-16"},
+            datetime(2026, 5, 16, 10, tzinfo=UTC),
+        ),
+    ]
+    state = compute_track_a(events, now=date(2026, 5, 20))
+    assert state.period_full_ru == "Перенос."
+    assert state.coke_full_ru == ""

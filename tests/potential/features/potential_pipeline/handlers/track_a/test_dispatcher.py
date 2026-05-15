@@ -1,4 +1,4 @@
-"""handle_period_entry routes by track_a.kind (parametrized)."""
+"""handle_period_entry routes by track_a period_kind/coke_kind (parametrized)."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from aiogram.fsm.storage.memory import MemoryStorage
 from potential.features.potential_pipeline.handlers.track_a.dispatcher import (
     handle_period_entry,
 )
-from potential.models.enums import TrackStateKind
+from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import PeriodTrackState
 
 
@@ -40,35 +40,52 @@ def _card(track_a: PeriodTrackState) -> MagicMock:
 
 
 @pytest.mark.parametrize(
-    ("kind", "target"),
+    ("track_a", "target"),
     [
-        (TrackStateKind.EMPTY, "enter_picker"),
-        (TrackStateKind.CLOSED_SUCCESS, "enter_picker"),
-        (TrackStateKind.CLOSED_NEGATIVE, "enter_picker"),
-        (TrackStateKind.WAITING_PERIOD, "ff_period"),
-        (TrackStateKind.WAITING_COKE, "enter_coke"),
-        (TrackStateKind.COKE_ACTIVE, "ff_coke"),
+        (PeriodTrackState(), "enter_picker"),
+        (
+            PeriodTrackState(
+                period_kind=PeriodKind.STARTED,
+                coke_kind=CokeKind.FINISHED,
+                closed_at=date(2026, 5, 1),
+            ),
+            "enter_picker",
+        ),
+        (
+            PeriodTrackState(
+                period_kind=PeriodKind.CANCELLED, closed_at=date(2026, 5, 1)
+            ),
+            "enter_picker",
+        ),
+        (
+            PeriodTrackState(
+                period_kind=PeriodKind.WAITING, expected=date(2026, 4, 25)
+            ),
+            "ff_period",
+        ),
+        (
+            PeriodTrackState(
+                period_kind=PeriodKind.STARTED, period_date=date(2026, 4, 25)
+            ),
+            "enter_coke",
+        ),
+        (
+            PeriodTrackState(
+                period_kind=PeriodKind.STARTED,
+                coke_kind=CokeKind.ACTIVE,
+                coke_start=date(2026, 4, 25),
+                coke_day=7,
+            ),
+            "ff_coke",
+        ),
     ],
 )
 async def test_dispatch_by_track_a_kind(
-    kind: TrackStateKind,
+    track_a: PeriodTrackState,
     target: str,
 ) -> None:
     cb = _callback()
     state = await _fsm()
-
-    if kind == TrackStateKind.WAITING_PERIOD:
-        track_a = PeriodTrackState(kind=kind, expected=date(2026, 4, 25))
-    elif kind == TrackStateKind.WAITING_COKE:
-        track_a = PeriodTrackState(kind=kind, period_date=date(2026, 4, 25))
-    elif kind == TrackStateKind.COKE_ACTIVE:
-        track_a = PeriodTrackState(
-            kind=kind,
-            coke_start=date(2026, 4, 25),
-            coke_day=7,
-        )
-    else:
-        track_a = PeriodTrackState(kind=kind)
 
     card_fetcher = AsyncMock()
     card_fetcher.fetch_card = AsyncMock(return_value=_card(track_a))

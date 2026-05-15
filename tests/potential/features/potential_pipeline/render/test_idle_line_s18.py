@@ -11,6 +11,7 @@ from libs.i18n import _lang_var
 from potential.features.potential_pipeline.render.idle_line import build_idle_line
 from potential.models.enums import CardMode, PriorityGroup, TrackStateKind
 from potential.models.list_page import CandidateRow
+from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
     DifTrackState,
@@ -40,8 +41,8 @@ def _row(
         name="X",
         pipeline_added_at=datetime(2026, 4, 1),
         track_a=track_a or PeriodTrackState(),
-        track_b=track_b or AnalysisTrackState(),
-        track_c=track_c or OtherTrackState(),
+        track_b=track_b or AnalysisTrackState(kind=TrackStateKind.EMPTY),
+        track_c=track_c or OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=track_d or DifTrackState(),
         final=None,
         card_mode=CardMode.NORMAL,
@@ -53,7 +54,7 @@ def _row(
 def test_closed_negative_period() -> None:
     row = _row(
         track_a=PeriodTrackState(
-            kind=TrackStateKind.CLOSED_NEGATIVE, closed_at=date(2026, 4, 12)
+            period_kind=PeriodKind.CANCELLED, closed_at=date(2026, 4, 12)
         )
     )
     line, short = build_idle_line(row, TODAY)
@@ -64,7 +65,8 @@ def test_closed_negative_period() -> None:
 def test_closed_success_coke() -> None:
     row = _row(
         track_a=PeriodTrackState(
-            kind=TrackStateKind.CLOSED_SUCCESS,
+            period_kind=PeriodKind.STARTED,
+            coke_kind=CokeKind.FINISHED,
             closed_at=date(2026, 4, 5),
             coke_total_days=21,
         )
@@ -137,7 +139,7 @@ def test_dif_skipped() -> None:
 def test_most_recent_close_wins() -> None:
     row = _row(
         track_a=PeriodTrackState(
-            kind=TrackStateKind.CLOSED_NEGATIVE, closed_at=date(2026, 3, 20)
+            period_kind=PeriodKind.CANCELLED, closed_at=date(2026, 3, 20)
         ),
         track_b=AnalysisTrackState(
             kind=TrackStateKind.CLOSED_SUCCESS, closed_at=date(2026, 4, 15)
@@ -160,7 +162,7 @@ def test_uz_language() -> None:
     try:
         row = _row(
             track_a=PeriodTrackState(
-                kind=TrackStateKind.CLOSED_NEGATIVE, closed_at=date(2026, 4, 12)
+                period_kind=PeriodKind.CANCELLED, closed_at=date(2026, 4, 12)
             )
         )
         line, short = build_idle_line(row, TODAY)

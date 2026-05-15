@@ -310,3 +310,17 @@ class MainCardTemplates:
             ru="⚠️ Сессия истекла, начни заново",
             uz="⚠️ Sessiya tugadi, qaytadan boshla",
         )
+
+    @staticmethod
+    def popup_flown() -> str:
+        return _t(
+            ru="✈️ Улетела на программу",
+            uz="✈️ Dasturga uchib ketdi",
+        )
+
+    @staticmethod
+    def popup_dif_injected() -> str:
+        return _t(
+            ru="💉 Укол записан",
+            uz="💉 Ukol yozildi",
+        )

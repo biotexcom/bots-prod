@@ -38,7 +38,7 @@ logger = structlog.get_logger(__name__)
 # is the Track-C-list ≤20-char compression prompt (Phase S11 contract).
 _MODEL: Final[str] = "claude-sonnet-4-6"
 _MAX_TOKENS: Final[int] = 1024
-_SHORT_MAX: Final[int] = 25
+_SHORT_MAX: Final[int] = 35
 _FULL_MAX: Final[int] = 500
 _REQUEST_TIMEOUT_SECS: Final[float] = 10.0
 _OUTER_TIMEOUT_SECS: Final[float] = 25.0
@@ -67,9 +67,9 @@ about each woman's status — a doctor's verdict, a treatment, a missed
 appointment, a reason for not joining the program, etc. You produce
 four cleaned versions of every note as a JSON object:
 
-  - "short_ru": Russian summary, ≤ 25 characters total. Lowercase,
+  - "short_ru": Russian summary, ≤ 35 characters total. Lowercase,
     no quotes, no trailing punctuation. Suitable as a list-row label.
-  - "short_uz": Uzbek summary, ≤ 25 characters. Latin script only,
+  - "short_uz": Uzbek summary, ≤ 35 characters. Latin script only,
     with Uzbek apostrophe forms (o', g').
   - "full_ru":  Russian summary, ≤ 500 characters. A complete,
     grammatically correct sentence. Plain text only — no HTML, no
@@ -80,11 +80,12 @@ You MUST follow every rule below on every output. Be deterministic and
 confident — your output must always satisfy these rules without
 exception.
 
-  1. Never add information that is not in the source text. If something
-     is unclear, write a faithful neutral interpretation; never invent
-     diagnoses, names, dosages, or dates.
+  1. Never ADD information that is not in the source text. Never DROP
+     medical details from the source text. If something is unclear,
+     write a faithful neutral interpretation; never invent diagnoses,
+     names, dosages, or dates.
 
-  2. "short_*" must be ≤ 25 characters total (every character counts,
+  2. "short_*" must be ≤ 35 characters total (every character counts,
      including spaces and punctuation). Summarize the trainee's note so
      any reader instantly understands the situation in one or two
      words. Always pick the MOST INFORMATIVE phrase. When the input
@@ -98,7 +99,7 @@ exception.
      becomes "плохо переносила" or "не переносит препарат"). Mid-word
      truncation at exactly 25 chars is acceptable when it preserves
      additional meaningful information; do NOT shrink to a single
-     phrase if a 25-char cut still carries two distinct facts.
+     phrase if a 35-char cut still carries two distinct facts.
 
   3. "full_*" formatting depends on content structure:
 
@@ -129,7 +130,15 @@ exception.
      d) Preserve every meaningful detail from the doctor's note. Trim
         only filler (greetings, weather, off-topic small-talk).
 
-     e) "full_*" must be plain text only. No HTML tags, no markdown
+     e) NEVER drop, paraphrase away, or merge distinct medical details.
+        Drug names, dosages, frequencies, durations, test names,
+        organ names, diagnoses, and doctor instructions MUST appear
+        verbatim in "full_*". You may fix grammar, spelling, and
+        punctuation; you may reorder for clarity; you MUST NOT
+        delete any medical fact the trainee wrote. If unsure whether
+        a detail is meaningful, keep it.
+
+     f) "full_*" must be plain text only. No HTML tags, no markdown
         formatting, no special quote characters. The downstream
         renderer applies HTML escaping; pre-escaping here is incorrect
         and harmful.
@@ -156,6 +165,18 @@ exception.
      character of "short_uz" and "full_uz": if any character falls
      in the Cyrillic Unicode range (U+0400-U+04FF), rewrite that
      word in Latin script.
+
+DOMAIN GLOSSARY — these are medical / program terms the trainee uses.
+Always use the correct expansion, never guess a different meaning:
+
+  | Term               | Correct meaning (RU)                         | Correct meaning (UZ)                    |
+  | ДИФ, диф           | Диферелин, инъекция                          | Diferelin, in'ektsiya                   |
+  | Коки, коки, КОК    | комбинированные оральные контрацептивы        | kombinirlangan oral kontratseptivlar     |
+  | ИМТ                | индекс массы тела                            | tana massa indeksi                      |
+  | ТТГ                | тиреотропный гормон                          | tireotrop gormon                        |
+  | ХГЧ                | хорионический гонадотропин                   | xorionik gonadotropin                   |
+  | ЭКО                | экстракорпоральное оплодотворение            | ekstrakorporal urug'lantirish           |
+  | сурмама            | суррогатная мать                             | surrogat ona                            |
 
 Below are 19 worked examples — six demonstrate the new rule 3 numbered-list-
 vs-prose distinction (S14 §1.6), the next twelve cover one consumer flow
@@ -694,7 +715,7 @@ def _clamp(value: str, max_len: int) -> str:
     only strips trailing whitespace and clamps by character count. The
     system prompt's rule #2 instructs the LLM to summarize so any cut
     happens cleanly at a word boundary or preserves both pieces of
-    information at the 25-char limit (S14 §1.5 — was 20 in S11–S13).
+    information at the 35-char limit (S14 §1.5 — was 20 in S11–S13).
     """
     return value.rstrip()[:max_len].rstrip()
 

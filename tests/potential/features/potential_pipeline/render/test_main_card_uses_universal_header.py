@@ -50,7 +50,7 @@ def _mk_minimal_card(*, name: str = "Маша", age: int = 28) -> PotentialCardD
         ),
         phones=[],
         events=[],
-        track_a=PeriodTrackState(kind=TrackStateKind.EMPTY),
+        track_a=PeriodTrackState(),
         track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,

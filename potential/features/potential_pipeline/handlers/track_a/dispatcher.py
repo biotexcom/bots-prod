@@ -1,5 +1,5 @@
 """PotCard.PERIOD dispatch -- picks DatePicker entry vs sub-card render
-based on the current `track_a.kind` (per period-flow.md "Точка входа").
+based on the current track_a period_kind / coke_kind.
 
 NOT a standalone router. S2's `handle_pot_card_action` (in
 `handlers/card.py`) calls `handle_period_entry` when `action == PERIOD`,
@@ -22,7 +22,7 @@ from potential.features.potential_pipeline.render.sub_coke import (
 from potential.features.potential_pipeline.render.sub_period import (
     fire_and_forget_sub_period_render,
 )
-from potential.models.enums import TrackStateKind
+from potential.models.period_enums import CokeKind, PeriodKind
 from potential.services.protocols import CardFetcher
 
 logger = structlog.get_logger(__name__)
@@ -41,12 +41,7 @@ async def handle_period_entry(
     enter_period_picker: EnterPeriodPicker,
     enter_coke_picker: EnterCokePicker,
 ) -> None:
-    """Pure business-free dispatch: fetch card, branch on track_a.kind.
-
-    `contact_id` is resolved by the caller (`handle_pot_card_action`) from
-    `RedisPotentialSession.opened_contact_id`. Phase S10 dropped the local
-    FSM read here.
-    """
+    """Pure business-free dispatch: fetch card, branch on period_kind/coke_kind."""
     assert callback.from_user is not None
     assert callback.bot is not None
     assert callback.message is not None
@@ -69,16 +64,17 @@ async def handle_period_entry(
     track_a = card.track_a
     msg_id = callback.message.message_id
 
-    if track_a.kind in (
-        TrackStateKind.EMPTY,
-        TrackStateKind.CLOSED_SUCCESS,
-        TrackStateKind.CLOSED_NEGATIVE,
+    if (
+        track_a.period_kind == PeriodKind.EMPTY
+        or track_a.period_kind == PeriodKind.CANCELLED
+        or track_a.coke_kind in (CokeKind.FINISHED, CokeKind.STOPPED)
     ):
         logger.info(
             "track_a_dispatch_picker",
             telegram_id=telegram_id,
             contact_id=contact_id,
-            from_kind=track_a.kind.value,
+            from_period_kind=track_a.period_kind.value,
+            from_coke_kind=track_a.coke_kind.value,
         )
         await enter_period_picker(
             callback,
@@ -88,7 +84,7 @@ async def handle_period_entry(
         )
         return
 
-    if track_a.kind == TrackStateKind.WAITING_PERIOD:
+    if track_a.period_kind == PeriodKind.WAITING:
         logger.info(
             "track_a_dispatch_sub_period",
             telegram_id=telegram_id,
@@ -103,7 +99,10 @@ async def handle_period_entry(
         )
         return
 
-    if track_a.kind == TrackStateKind.WAITING_COKE:
+    if (
+        track_a.period_kind == PeriodKind.STARTED
+        and track_a.coke_kind == CokeKind.EMPTY
+    ):
         logger.info(
             "track_a_dispatch_coke_picker",
             telegram_id=telegram_id,
@@ -117,7 +116,7 @@ async def handle_period_entry(
         )
         return
 
-    if track_a.kind == TrackStateKind.COKE_ACTIVE:
+    if track_a.coke_kind == CokeKind.ACTIVE:
         logger.info(
             "track_a_dispatch_sub_coke",
             telegram_id=telegram_id,
@@ -136,5 +135,6 @@ async def handle_period_entry(
         "track_a_dispatch_unknown_kind",
         telegram_id=telegram_id,
         contact_id=contact_id,
-        kind=track_a.kind.value,
+        period_kind=track_a.period_kind.value,
+        coke_kind=track_a.coke_kind.value,
     )

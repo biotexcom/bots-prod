@@ -43,6 +43,7 @@ from potential.features.potential_pipeline.render.sub_treatment import (
 )
 from potential.models.card_data import PotentialCardData
 from potential.models.enums import CardMode, TrackStateKind
+from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
     OtherTrackState,
@@ -77,7 +78,7 @@ def _mk_card(
         ),
         phones=[],
         events=[],
-        track_a=track_a or PeriodTrackState(kind=TrackStateKind.EMPTY),
+        track_a=track_a or PeriodTrackState(),
         track_b=track_b or AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=track_c or OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,
@@ -104,7 +105,7 @@ def _assert_starts_with_universal_header(text: str, *, name: str = "Маша") -
 def test_sub_period_starts_with_universal_header() -> None:
     card = _mk_card(
         track_a=PeriodTrackState(
-            kind=TrackStateKind.WAITING_PERIOD,
+            period_kind=PeriodKind.WAITING,
             expected=date(2026, 5, 10),
             waiting_event_id=1,
         ),
@@ -120,7 +121,8 @@ def test_sub_period_starts_with_universal_header() -> None:
 def test_sub_coke_starts_with_universal_header() -> None:
     card = _mk_card(
         track_a=PeriodTrackState(
-            kind=TrackStateKind.COKE_ACTIVE,
+            period_kind=PeriodKind.STARTED,
+            coke_kind=CokeKind.ACTIVE,
             coke_start=date(2026, 5, 1),
             coke_day=5,
             coke_event_id=2,

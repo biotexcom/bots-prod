@@ -11,7 +11,6 @@ from potential.features.potential_pipeline.callbacks import (
 from potential.features.potential_pipeline.handlers.track_a.sub_card_buttons import (
     handle_back_to_main,
 )
-from potential.models.enums import TrackStateKind
 from potential.models.track_state import PeriodTrackState
 
 
@@ -28,7 +27,7 @@ async def test_back_fetches_and_renders_card() -> None:
     cb = _callback()
     card = MagicMock()
     card.contact = MagicMock(id=42, name="X")
-    card.track_a = PeriodTrackState(kind=TrackStateKind.EMPTY)
+    card.track_a = PeriodTrackState()
     card_fetcher = AsyncMock()
     card_fetcher.fetch_card = AsyncMock(return_value=card)
     callback_data = PeriodSub(action=PeriodSubAction.WAITING_BACK, contact_id=42)
@@ -53,7 +52,7 @@ async def test_back_uses_callback_data_contact_id_not_fsm() -> None:
     cb = _callback()
     card = MagicMock()
     card.contact = MagicMock(id=777, name="X")
-    card.track_a = PeriodTrackState(kind=TrackStateKind.EMPTY)
+    card.track_a = PeriodTrackState()
     card_fetcher = AsyncMock()
     card_fetcher.fetch_card = AsyncMock(return_value=card)
     callback_data = PeriodSub(action=PeriodSubAction.COKE_BACK, contact_id=777)
@@ -71,5 +70,3 @@ async def test_back_uses_callback_data_contact_id_not_fsm() -> None:
         contact_id=777,
         telegram_id=99,
     )
-
-

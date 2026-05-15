@@ -41,7 +41,9 @@ def build_sub_coke_text(
 ) -> str:
     coke_line = build_coke_track_line(state, now)
     body = coke_line.text if coke_line else ""
-    full_block = format_full_text_block(full_ru=state.full_ru, full_uz=state.full_uz)
+    full_block = format_full_text_block(
+        full_ru=state.coke_full_ru, full_uz=state.coke_full_uz
+    )
     header = build_subcard_header(card)
     return f"{header}\n\n{body}{full_block}{error_banner}"
 

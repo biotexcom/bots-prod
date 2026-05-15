@@ -15,6 +15,7 @@ from potential.features.potential_pipeline.render.main_card import (
 from potential.models.card_data import PotentialCardData
 from potential.models.enums import CardMode, TrackStateKind
 from potential.models.finale import FinalePreconditions
+from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
     DifTrackState,
@@ -70,11 +71,11 @@ class TestGreenActiveButtons:
             phones=[],
             events=[],
             track_a=PeriodTrackState(
-                kind=TrackStateKind.WAITING_PERIOD,
+                period_kind=PeriodKind.WAITING,
                 expected=date(2026, 5, 15),
             ),
-            track_b=AnalysisTrackState(),
-            track_c=OtherTrackState(),
+            track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
+            track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
             final=None,
             mode=CardMode.NORMAL,
         )
@@ -86,12 +87,13 @@ class TestGreenActiveButtons:
             phones=[],
             events=[],
             track_a=PeriodTrackState(
-                kind=TrackStateKind.COKE_ACTIVE,
+                period_kind=PeriodKind.STARTED,
+                coke_kind=CokeKind.ACTIVE,
                 coke_start=date(2026, 5, 1),
                 coke_day=5,
             ),
-            track_b=AnalysisTrackState(),
-            track_c=OtherTrackState(),
+            track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
+            track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
             final=None,
             mode=CardMode.NORMAL,
         )
@@ -108,7 +110,7 @@ class TestGreenActiveButtons:
                 appointment_date=date(2026, 5, 20),
                 substage="appointment",
             ),
-            track_c=OtherTrackState(),
+            track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
             final=None,
             mode=CardMode.NORMAL,
         )
@@ -125,7 +127,7 @@ class TestGreenActiveButtons:
                 substage="treatment",
                 treatment_end_date=date(2026, 6, 1),
             ),
-            track_c=OtherTrackState(),
+            track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
             final=None,
             mode=CardMode.NORMAL,
         )
@@ -137,7 +139,7 @@ class TestGreenActiveButtons:
             phones=[],
             events=[],
             track_a=PeriodTrackState(),
-            track_b=AnalysisTrackState(),
+            track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
             track_c=OtherTrackState(
                 kind=TrackStateKind.OTHER_ACTIVE,
                 end_date=date(2026, 5, 30),
@@ -159,8 +161,8 @@ class TestGreenActiveButtons:
             phones=[],
             events=[],
             track_a=PeriodTrackState(),
-            track_b=AnalysisTrackState(),
-            track_c=OtherTrackState(),
+            track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
+            track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
             track_d=DifTrackState(
                 dif_phase="rescheduled",
                 dif_date=date(2026, 6, 10),
@@ -183,12 +185,13 @@ class TestBlueDefaultButtons:
             phones=[],
             events=[],
             track_a=PeriodTrackState(
-                kind=TrackStateKind.COKE_ACTIVE,
+                period_kind=PeriodKind.STARTED,
+                coke_kind=CokeKind.ACTIVE,
                 coke_start=date(2026, 5, 1),
                 coke_day=10,
             ),
-            track_b=AnalysisTrackState(),
-            track_c=OtherTrackState(),
+            track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
+            track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
             final=None,
             mode=CardMode.NORMAL,
         )
@@ -202,8 +205,8 @@ class TestBlueDefaultButtons:
             phones=[],
             events=[],
             track_a=PeriodTrackState(),
-            track_b=AnalysisTrackState(),
-            track_c=OtherTrackState(),
+            track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
+            track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
             final=None,
             mode=CardMode.NORMAL,
         )
@@ -223,7 +226,7 @@ class TestRedBlockedButtons:
                 substage="doctor_1st",
                 closed_at=date(2026, 4, 25),
             ),
-            track_c=OtherTrackState(),
+            track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
             final=None,
             mode=CardMode.NORMAL,
         )
@@ -237,7 +240,7 @@ class TestRedBlockedButtons:
             phones=[],
             events=[],
             track_a=PeriodTrackState(),
-            track_b=AnalysisTrackState(),
+            track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
             track_c=OtherTrackState(
                 kind=TrackStateKind.OTHER_ACTIVE,
                 end_date=date(2026, 5, 30),
@@ -254,11 +257,11 @@ class TestRedBlockedButtons:
             phones=[],
             events=[],
             track_a=PeriodTrackState(
-                kind=TrackStateKind.WAITING_PERIOD,
+                period_kind=PeriodKind.WAITING,
                 expected=date(2026, 5, 15),
             ),
-            track_b=AnalysisTrackState(),
-            track_c=OtherTrackState(),
+            track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
+            track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
             final=None,
             mode=CardMode.NORMAL,
         )
@@ -274,12 +277,13 @@ class TestNoCokGateButtonStyle:
             phones=[],
             events=[],
             track_a=PeriodTrackState(
-                kind=TrackStateKind.COKE_ACTIVE,
+                period_kind=PeriodKind.STARTED,
+                coke_kind=CokeKind.ACTIVE,
                 coke_start=date(2026, 5, 1),
                 coke_day=5,
             ),
-            track_b=AnalysisTrackState(),
-            track_c=OtherTrackState(),
+            track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
+            track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
             final=None,
             mode=CardMode.NORMAL,
         )
@@ -292,8 +296,8 @@ class TestNoCokGateButtonStyle:
             phones=[],
             events=[],
             track_a=PeriodTrackState(),
-            track_b=AnalysisTrackState(),
-            track_c=OtherTrackState(),
+            track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
+            track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
             final=None,
             mode=CardMode.NORMAL,
         )
@@ -316,8 +320,8 @@ class TestTrackDBlocksOther:
             phones=[],
             events=[],
             track_a=PeriodTrackState(),
-            track_b=AnalysisTrackState(),
-            track_c=OtherTrackState(),
+            track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
+            track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
             track_d=DifTrackState(dif_phase="rescheduled", dif_date=date(2026, 6, 1)),
             final=None,
             mode=CardMode.NORMAL,
@@ -339,10 +343,10 @@ class TestWaitingCokeDoesNotBlockOther:
             phones=[],
             events=[],
             track_a=PeriodTrackState(
-                kind=TrackStateKind.WAITING_COKE,
+                period_kind=PeriodKind.STARTED,
             ),
-            track_b=AnalysisTrackState(),
-            track_c=OtherTrackState(),
+            track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
+            track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
             final=None,
             mode=CardMode.NORMAL,
         )
@@ -358,8 +362,8 @@ class TestDifFlightButtonStyleS23a:
             phones=[],
             events=[],
             track_a=PeriodTrackState(),
-            track_b=AnalysisTrackState(),
-            track_c=OtherTrackState(),
+            track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
+            track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
             track_d=DifTrackState(),
             final=None,
             mode=CardMode.NORMAL,
@@ -377,8 +381,8 @@ class TestTrackDLabel:
             phones=[],
             events=[],
             track_a=PeriodTrackState(),
-            track_b=AnalysisTrackState(),
-            track_c=OtherTrackState(),
+            track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
+            track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
             track_d=DifTrackState(),
             final=None,
             mode=CardMode.NORMAL,
@@ -399,8 +403,8 @@ class TestEditButtonAllModes:
             phones=[],
             events=[],
             track_a=PeriodTrackState(),
-            track_b=AnalysisTrackState(),
-            track_c=OtherTrackState(),
+            track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
+            track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
             final=None,
             mode=mode,
         )

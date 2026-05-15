@@ -62,7 +62,7 @@ def _mk_card(*, mode: CardMode) -> AsyncMock:
     card = AsyncMock()
     card.mode = mode
     card.events = []
-    card.track_a = PeriodTrackState(kind=TrackStateKind.EMPTY)
+    card.track_a = PeriodTrackState()
     card.track_b = AnalysisTrackState(kind=TrackStateKind.EMPTY)
     card.track_c = OtherTrackState(kind=TrackStateKind.EMPTY)
     return card

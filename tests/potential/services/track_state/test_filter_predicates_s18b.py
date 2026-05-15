@@ -8,6 +8,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from potential.models.enums import CardMode, FilterCategory, TrackStateKind
+from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
     DifPhase,
@@ -22,7 +23,7 @@ NOW = date(2026, 5, 6)
 
 
 def _empty_a() -> PeriodTrackState:
-    return PeriodTrackState(kind=TrackStateKind.EMPTY)
+    return PeriodTrackState()
 
 
 def _empty_b() -> AnalysisTrackState:
@@ -46,15 +47,15 @@ def _kw(
     mode: CardMode = CardMode.NORMAL,
     is_fresh_cycle: bool = False,
 ) -> dict:
-    return dict(
-        track_a=a or _empty_a(),
-        track_b=b or _empty_b(),
-        track_c=c or _empty_c(),
-        track_d=d or _empty_d(),
-        final=None,
-        mode=mode,
-        is_fresh_cycle=is_fresh_cycle,
-    )
+    return {
+        "track_a": a or _empty_a(),
+        "track_b": b or _empty_b(),
+        "track_c": c or _empty_c(),
+        "track_d": d or _empty_d(),
+        "final": None,
+        "mode": mode,
+        "is_fresh_cycle": is_fresh_cycle,
+    }
 
 
 # --- NEW ---
@@ -70,7 +71,7 @@ def test_new_rejects_not_fresh() -> None:
 
 def test_new_matches_fresh_even_with_old_tracks() -> None:
     a = PeriodTrackState(
-        kind=TrackStateKind.CLOSED_NEGATIVE,
+        period_kind=PeriodKind.CANCELLED,
         closed_at=date(2026, 5, 1),
     )
     d = DifTrackState(dif_phase="skipped")
@@ -84,12 +85,14 @@ def test_new_matches_fresh_even_with_old_tracks() -> None:
 
 
 def test_track_a_matches_waiting_period() -> None:
-    a = PeriodTrackState(kind=TrackStateKind.WAITING_PERIOD, expected=date(2026, 5, 12))
+    a = PeriodTrackState(period_kind=PeriodKind.WAITING, expected=date(2026, 5, 12))
     assert matches_filter(FilterCategory.TRACK_A, **_kw(a=a))
 
 
 def test_track_a_matches_coke_active() -> None:
-    a = PeriodTrackState(kind=TrackStateKind.COKE_ACTIVE, coke_day=10)
+    a = PeriodTrackState(
+        period_kind=PeriodKind.STARTED, coke_kind=CokeKind.ACTIVE, coke_day=10
+    )
     assert matches_filter(FilterCategory.TRACK_A, **_kw(a=a))
 
 
@@ -98,7 +101,9 @@ def test_track_a_rejects_empty() -> None:
 
 
 def test_track_a_matches_even_if_rejected() -> None:
-    a = PeriodTrackState(kind=TrackStateKind.COKE_ACTIVE, coke_day=5)
+    a = PeriodTrackState(
+        period_kind=PeriodKind.STARTED, coke_kind=CokeKind.ACTIVE, coke_day=5
+    )
     assert matches_filter(FilterCategory.TRACK_A, **_kw(a=a, mode=CardMode.REJECTED))
 
 
@@ -167,7 +172,7 @@ def test_track_d_rejects_dif_injected() -> None:
 
 
 def test_idle_matches_all_closed() -> None:
-    a = PeriodTrackState(kind=TrackStateKind.CLOSED_NEGATIVE)
+    a = PeriodTrackState(period_kind=PeriodKind.CANCELLED)
     assert matches_filter(FilterCategory.IDLE, **_kw(a=a))
 
 
@@ -176,7 +181,9 @@ def test_idle_rejects_fresh_cycle() -> None:
 
 
 def test_idle_rejects_active_track() -> None:
-    a = PeriodTrackState(kind=TrackStateKind.COKE_ACTIVE, coke_day=5)
+    a = PeriodTrackState(
+        period_kind=PeriodKind.STARTED, coke_kind=CokeKind.ACTIVE, coke_day=5
+    )
     assert not matches_filter(FilterCategory.IDLE, **_kw(a=a))
 
 
@@ -192,18 +199,46 @@ def test_in_program_never_matches_any() -> None:
 
 
 def test_idle_with_dif_injected() -> None:
-    a = PeriodTrackState(kind=TrackStateKind.CLOSED_NEGATIVE)
+    a = PeriodTrackState(period_kind=PeriodKind.CANCELLED)
     d = DifTrackState(dif_phase="injected", dif_date=date(2026, 5, 1))
     assert matches_filter(FilterCategory.IDLE, **_kw(a=a, d=d))
 
 
 def test_idle_with_dif_skipped() -> None:
-    a = PeriodTrackState(kind=TrackStateKind.CLOSED_NEGATIVE)
+    a = PeriodTrackState(period_kind=PeriodKind.CANCELLED)
     d = DifTrackState(dif_phase="skipped", dif_date=date(2026, 5, 1))
     assert matches_filter(FilterCategory.IDLE, **_kw(a=a, d=d))
 
 
 # --- Hypothesis: partition invariant ---
+
+
+def _make_period_track_state_from_kind(kind: TrackStateKind) -> PeriodTrackState:
+    from potential.models.period_enums import CokeKind, PeriodKind
+
+    mapping: dict[TrackStateKind, PeriodTrackState] = {
+        TrackStateKind.EMPTY: PeriodTrackState(),
+        TrackStateKind.WAITING_PERIOD: PeriodTrackState(
+            period_kind=PeriodKind.WAITING, expected=date(2026, 5, 20)
+        ),
+        TrackStateKind.COKE_ACTIVE: PeriodTrackState(
+            period_kind=PeriodKind.STARTED,
+            coke_kind=CokeKind.ACTIVE,
+            coke_start=date(2026, 5, 1),
+            coke_day=5,
+        ),
+        TrackStateKind.WAITING_COKE: PeriodTrackState(period_kind=PeriodKind.STARTED),
+        TrackStateKind.CLOSED_SUCCESS: PeriodTrackState(
+            period_kind=PeriodKind.STARTED,
+            coke_kind=CokeKind.FINISHED,
+            closed_at=date(2026, 5, 20),
+        ),
+        TrackStateKind.CLOSED_NEGATIVE: PeriodTrackState(
+            period_kind=PeriodKind.CANCELLED, closed_at=date(2026, 5, 20)
+        ),
+    }
+    return mapping.get(kind, PeriodTrackState())
+
 
 _a_kinds = st.sampled_from(list(TrackStateKind))
 _dif_phases: st.SearchStrategy[DifPhase | None] = st.sampled_from(
@@ -241,7 +276,7 @@ def test_partition_exactly_one_category_matches(
 ) -> None:
     """Every non-IN_PROGRAM contact matches exactly one filter category."""
     kw = _kw(
-        a=PeriodTrackState(kind=a_kind),
+        a=_make_period_track_state_from_kind(a_kind),
         b=AnalysisTrackState(kind=b_kind),
         c=OtherTrackState(kind=c_kind),
         d=DifTrackState(

@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date
 
 import structlog
-from aiogram import Bot, F, Router
+from aiogram import Bot, F, Router, flags
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery
@@ -21,7 +21,7 @@ from libs.telegram.calendar import CalendarCallback
 from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message
 from libs.templates.flows import FlowPrompts
-from potential.errors import DifEventAlreadyExists, DifWriteError
+from potential.errors import DifWriteError
 from potential.features.potential_pipeline.callbacks import (
     TrackDSub,
     TrackDSubAction,
@@ -75,26 +75,6 @@ async def handle_fly_ok_save(
             flight_date=flight_date,
             previous_coke_event_id=previous_coke,
         )
-    except DifEventAlreadyExists:
-        logger.info(
-            "fly_ok_already_flown",
-            telegram_id=telegram_id,
-            contact_id=contact_id,
-        )
-        if callback_answer is not None:
-            callback_answer.text = MainCardTemplates.popup_finale_already_done()
-        card_err = await card_fetcher.fetch_card(
-            contact_id=contact_id,
-            telegram_id=telegram_id,
-        )
-        fire_and_forget_card_render(
-            bot,
-            telegram_id,
-            card_err,
-            msg_id=entry_msg_id,
-            webapp_url=settings.call.webapp_url,
-        )
-        return
     except DifWriteError:
         logger.exception(
             "fly_ok_write_error",
@@ -137,7 +117,7 @@ async def handle_fly_ok_save(
         msg_id=entry_msg_id,
     )
     if callback_answer is not None:
-        callback_answer.text = MainCardTemplates.popup_joined_program_recorded()
+        callback_answer.text = MainCardTemplates.popup_flown()
     logger.info(
         "fly_ok_navigated_to_list",
         telegram_id=telegram_id,
@@ -221,11 +201,13 @@ def create_fly_ok_router() -> Router:
         StateFilter(FlyOkSG.waiting_date),
         CalendarCallback.filter(),
     )
+    @flags.callback_answer(pre=False)
     @inject
     async def on_date_selected(
         cb: CallbackQuery,
         callback_data: CalendarCallback,
         state: FSMContext,
+        callback_answer: CallbackAnswer,
         marker: FromDishka[FlownMarker],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
@@ -256,6 +238,7 @@ def create_fly_ok_router() -> Router:
             session=session,
             list_fetcher=list_fetcher,
             settings=settings,
+            callback_answer=callback_answer,
         )
 
     @parent.callback_query(

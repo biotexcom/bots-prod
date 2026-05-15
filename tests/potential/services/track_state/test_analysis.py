@@ -37,7 +37,7 @@ def _ev(
 
 def test_empty_events_returns_empty() -> None:
     state = compute_track_b([], now=date(2026, 4, 22))
-    assert state.kind is TrackStateKind.EMPTY
+    assert state.kind == TrackStateKind.EMPTY
 
 
 def test_only_non_track_b_events_returns_empty() -> None:
@@ -48,7 +48,7 @@ def test_only_non_track_b_events_returns_empty() -> None:
         datetime(2026, 4, 18, 14, tzinfo=UTC),
     )
     state = compute_track_b([e], now=date(2026, 4, 22))
-    assert state.kind is TrackStateKind.EMPTY
+    assert state.kind == TrackStateKind.EMPTY
 
 
 def test_analysis_appointed_in_time() -> None:
@@ -610,7 +610,7 @@ def test_action_extended_on_period_waiting_ignored_for_track_b() -> None:
         datetime(2026, 4, 25, 10, tzinfo=UTC),
     )
     state = compute_track_b([period, period_ext], now=date(2026, 4, 26))
-    assert state.kind is TrackStateKind.EMPTY
+    assert state.kind == TrackStateKind.EMPTY
 
 
 def test_fold_ignores_unknown_kinds() -> None:
@@ -621,7 +621,7 @@ def test_fold_ignores_unknown_kinds() -> None:
         datetime(2026, 4, 18, 14, tzinfo=UTC),
     )
     state = compute_track_b([other], now=date(2026, 4, 22))
-    assert state.kind is TrackStateKind.EMPTY
+    assert state.kind == TrackStateKind.EMPTY
 
 
 def test_submitted_event_id_is_set() -> None:
@@ -891,10 +891,35 @@ def test_extension_count_monotonic_within_cycle(
 def test_treatment_active_carries_appointment_date() -> None:
     appt = date(2026, 4, 20)
     events = [
-        _ev(1, EventType.ACTION_SCHEDULED, {"kind": "analysis", "appointment_date": appt.isoformat()}, datetime(2026, 4, 15, tzinfo=UTC)),
-        _ev(2, EventType.ANALYSIS_SUBMITTED, {"previous_event_id": 1, "submitted_at": "2026-04-25"}, datetime(2026, 4, 25, tzinfo=UTC)),
-        _ev(3, EventType.ANALYSIS_RESULT, {"previous_event_id": 2, "verdict": "treatment_needed"}, datetime(2026, 4, 26, tzinfo=UTC)),
-        _ev(4, EventType.ACTION_SCHEDULED, {"kind": "treatment", "end_date": "2026-05-10", "short_ru": "Антибиотики", "short_uz": "Antibiotiklar"}, datetime(2026, 4, 26, 1, tzinfo=UTC)),
+        _ev(
+            1,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "analysis", "appointment_date": appt.isoformat()},
+            datetime(2026, 4, 15, tzinfo=UTC),
+        ),
+        _ev(
+            2,
+            EventType.ANALYSIS_SUBMITTED,
+            {"previous_event_id": 1, "submitted_at": "2026-04-25"},
+            datetime(2026, 4, 25, tzinfo=UTC),
+        ),
+        _ev(
+            3,
+            EventType.ANALYSIS_RESULT,
+            {"previous_event_id": 2, "verdict": "treatment_needed"},
+            datetime(2026, 4, 26, tzinfo=UTC),
+        ),
+        _ev(
+            4,
+            EventType.ACTION_SCHEDULED,
+            {
+                "kind": "treatment",
+                "end_date": "2026-05-10",
+                "short_ru": "Антибиотики",
+                "short_uz": "Antibiotiklar",
+            },
+            datetime(2026, 4, 26, 1, tzinfo=UTC),
+        ),
     ]
     state = compute_track_b(events, now=date(2026, 4, 28))
     assert state.kind == TrackStateKind.TREATMENT_ACTIVE
@@ -904,9 +929,24 @@ def test_treatment_active_carries_appointment_date() -> None:
 def test_closed_success_doctor_1st_carries_appointment_date() -> None:
     appt = date(2026, 4, 20)
     events = [
-        _ev(1, EventType.ACTION_SCHEDULED, {"kind": "analysis", "appointment_date": appt.isoformat()}, datetime(2026, 4, 15, tzinfo=UTC)),
-        _ev(2, EventType.ANALYSIS_SUBMITTED, {"previous_event_id": 1, "submitted_at": "2026-04-25"}, datetime(2026, 4, 25, tzinfo=UTC)),
-        _ev(3, EventType.ANALYSIS_RESULT, {"previous_event_id": 2, "verdict": "ok"}, datetime(2026, 4, 28, tzinfo=UTC)),
+        _ev(
+            1,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "analysis", "appointment_date": appt.isoformat()},
+            datetime(2026, 4, 15, tzinfo=UTC),
+        ),
+        _ev(
+            2,
+            EventType.ANALYSIS_SUBMITTED,
+            {"previous_event_id": 1, "submitted_at": "2026-04-25"},
+            datetime(2026, 4, 25, tzinfo=UTC),
+        ),
+        _ev(
+            3,
+            EventType.ANALYSIS_RESULT,
+            {"previous_event_id": 2, "verdict": "ok"},
+            datetime(2026, 4, 28, tzinfo=UTC),
+        ),
     ]
     state = compute_track_b(events, now=date(2026, 4, 28))
     assert state.kind == TrackStateKind.CLOSED_SUCCESS
@@ -916,9 +956,29 @@ def test_closed_success_doctor_1st_carries_appointment_date() -> None:
 def test_closed_negative_doctor_1st_carries_appointment_date() -> None:
     appt = date(2026, 4, 20)
     events = [
-        _ev(1, EventType.ACTION_SCHEDULED, {"kind": "analysis", "appointment_date": appt.isoformat()}, datetime(2026, 4, 15, tzinfo=UTC)),
-        _ev(2, EventType.ANALYSIS_SUBMITTED, {"previous_event_id": 1, "submitted_at": "2026-04-25"}, datetime(2026, 4, 25, tzinfo=UTC)),
-        _ev(3, EventType.ANALYSIS_RESULT, {"previous_event_id": 2, "verdict": "rejected", "short_ru": "отказ", "short_uz": "rad"}, datetime(2026, 4, 28, tzinfo=UTC)),
+        _ev(
+            1,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "analysis", "appointment_date": appt.isoformat()},
+            datetime(2026, 4, 15, tzinfo=UTC),
+        ),
+        _ev(
+            2,
+            EventType.ANALYSIS_SUBMITTED,
+            {"previous_event_id": 1, "submitted_at": "2026-04-25"},
+            datetime(2026, 4, 25, tzinfo=UTC),
+        ),
+        _ev(
+            3,
+            EventType.ANALYSIS_RESULT,
+            {
+                "previous_event_id": 2,
+                "verdict": "rejected",
+                "short_ru": "отказ",
+                "short_uz": "rad",
+            },
+            datetime(2026, 4, 28, tzinfo=UTC),
+        ),
     ]
     state = compute_track_b(events, now=date(2026, 4, 28))
     assert state.kind == TrackStateKind.CLOSED_NEGATIVE
@@ -928,11 +988,46 @@ def test_closed_negative_doctor_1st_carries_appointment_date() -> None:
 def test_closed_negative_treatment_carries_appointment_date() -> None:
     appt = date(2026, 4, 20)
     events = [
-        _ev(1, EventType.ACTION_SCHEDULED, {"kind": "analysis", "appointment_date": appt.isoformat()}, datetime(2026, 4, 15, tzinfo=UTC)),
-        _ev(2, EventType.ANALYSIS_SUBMITTED, {"previous_event_id": 1, "submitted_at": "2026-04-25"}, datetime(2026, 4, 25, tzinfo=UTC)),
-        _ev(3, EventType.ANALYSIS_RESULT, {"previous_event_id": 2, "verdict": "treatment_needed"}, datetime(2026, 4, 26, tzinfo=UTC)),
-        _ev(4, EventType.ACTION_SCHEDULED, {"kind": "treatment", "end_date": "2026-05-10", "short_ru": "x", "short_uz": "x"}, datetime(2026, 4, 26, 1, tzinfo=UTC)),
-        _ev(5, EventType.ACTION_CANCELLED, {"previous_event_id": 4, "reason_code": "not_treated", "short_ru": "отказ", "short_uz": "rad"}, datetime(2026, 5, 10, tzinfo=UTC)),
+        _ev(
+            1,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "analysis", "appointment_date": appt.isoformat()},
+            datetime(2026, 4, 15, tzinfo=UTC),
+        ),
+        _ev(
+            2,
+            EventType.ANALYSIS_SUBMITTED,
+            {"previous_event_id": 1, "submitted_at": "2026-04-25"},
+            datetime(2026, 4, 25, tzinfo=UTC),
+        ),
+        _ev(
+            3,
+            EventType.ANALYSIS_RESULT,
+            {"previous_event_id": 2, "verdict": "treatment_needed"},
+            datetime(2026, 4, 26, tzinfo=UTC),
+        ),
+        _ev(
+            4,
+            EventType.ACTION_SCHEDULED,
+            {
+                "kind": "treatment",
+                "end_date": "2026-05-10",
+                "short_ru": "x",
+                "short_uz": "x",
+            },
+            datetime(2026, 4, 26, 1, tzinfo=UTC),
+        ),
+        _ev(
+            5,
+            EventType.ACTION_CANCELLED,
+            {
+                "previous_event_id": 4,
+                "reason_code": "not_treated",
+                "short_ru": "отказ",
+                "short_uz": "rad",
+            },
+            datetime(2026, 5, 10, tzinfo=UTC),
+        ),
     ]
     state = compute_track_b(events, now=date(2026, 5, 10))
     assert state.kind == TrackStateKind.CLOSED_NEGATIVE
@@ -942,11 +1037,28 @@ def test_closed_negative_treatment_carries_appointment_date() -> None:
 def test_waiting_donor_verdict_carries_appointment_date() -> None:
     appt = date(2026, 4, 20)
     events = [
-        _ev(1, EventType.ACTION_SCHEDULED, {"kind": "analysis", "appointment_date": appt.isoformat()}, datetime(2026, 4, 15, tzinfo=UTC)),
-        _ev(2, EventType.ANALYSIS_SUBMITTED, {"previous_event_id": 1, "submitted_at": "2026-04-25"}, datetime(2026, 4, 25, tzinfo=UTC)),
-        _ev(3, EventType.ANALYSIS_RESULT, {"previous_event_id": 2, "verdict": "ok"}, datetime(2026, 4, 28, tzinfo=UTC)),
+        _ev(
+            1,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "analysis", "appointment_date": appt.isoformat()},
+            datetime(2026, 4, 15, tzinfo=UTC),
+        ),
+        _ev(
+            2,
+            EventType.ANALYSIS_SUBMITTED,
+            {"previous_event_id": 1, "submitted_at": "2026-04-25"},
+            datetime(2026, 4, 25, tzinfo=UTC),
+        ),
+        _ev(
+            3,
+            EventType.ANALYSIS_RESULT,
+            {"previous_event_id": 2, "verdict": "ok"},
+            datetime(2026, 4, 28, tzinfo=UTC),
+        ),
     ]
-    state = compute_track_b(events, now=date(2026, 4, 28), program_type="surrogate_donor")
+    state = compute_track_b(
+        events, now=date(2026, 4, 28), program_type="surrogate_donor"
+    )
     assert state.kind == TrackStateKind.WAITING_DONOR_VERDICT
     assert state.appointment_date == appt
 
@@ -954,12 +1066,34 @@ def test_waiting_donor_verdict_carries_appointment_date() -> None:
 def test_closed_success_doctor_2nd_ok_carries_appointment_date() -> None:
     appt = date(2026, 4, 20)
     events = [
-        _ev(1, EventType.ACTION_SCHEDULED, {"kind": "analysis", "appointment_date": appt.isoformat()}, datetime(2026, 4, 15, tzinfo=UTC)),
-        _ev(2, EventType.ANALYSIS_SUBMITTED, {"previous_event_id": 1, "submitted_at": "2026-04-25"}, datetime(2026, 4, 25, tzinfo=UTC)),
-        _ev(3, EventType.ANALYSIS_RESULT, {"previous_event_id": 2, "verdict": "ok"}, datetime(2026, 4, 28, tzinfo=UTC)),
-        _ev(4, EventType.ANALYSIS_DONOR_RESULT, {"previous_event_id": 3, "verdict": "ok"}, datetime(2026, 5, 2, tzinfo=UTC)),
+        _ev(
+            1,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "analysis", "appointment_date": appt.isoformat()},
+            datetime(2026, 4, 15, tzinfo=UTC),
+        ),
+        _ev(
+            2,
+            EventType.ANALYSIS_SUBMITTED,
+            {"previous_event_id": 1, "submitted_at": "2026-04-25"},
+            datetime(2026, 4, 25, tzinfo=UTC),
+        ),
+        _ev(
+            3,
+            EventType.ANALYSIS_RESULT,
+            {"previous_event_id": 2, "verdict": "ok"},
+            datetime(2026, 4, 28, tzinfo=UTC),
+        ),
+        _ev(
+            4,
+            EventType.ANALYSIS_DONOR_RESULT,
+            {"previous_event_id": 3, "verdict": "ok"},
+            datetime(2026, 5, 2, tzinfo=UTC),
+        ),
     ]
-    state = compute_track_b(events, now=date(2026, 5, 2), program_type="surrogate_donor")
+    state = compute_track_b(
+        events, now=date(2026, 5, 2), program_type="surrogate_donor"
+    )
     assert state.kind == TrackStateKind.CLOSED_SUCCESS
     assert state.substage == "doctor_2nd"
     assert state.appointment_date == appt
@@ -968,12 +1102,39 @@ def test_closed_success_doctor_2nd_ok_carries_appointment_date() -> None:
 def test_closed_success_doctor_2nd_rejected_carries_appointment_date() -> None:
     appt = date(2026, 4, 20)
     events = [
-        _ev(1, EventType.ACTION_SCHEDULED, {"kind": "analysis", "appointment_date": appt.isoformat()}, datetime(2026, 4, 15, tzinfo=UTC)),
-        _ev(2, EventType.ANALYSIS_SUBMITTED, {"previous_event_id": 1, "submitted_at": "2026-04-25"}, datetime(2026, 4, 25, tzinfo=UTC)),
-        _ev(3, EventType.ANALYSIS_RESULT, {"previous_event_id": 2, "verdict": "ok"}, datetime(2026, 4, 28, tzinfo=UTC)),
-        _ev(4, EventType.ANALYSIS_DONOR_RESULT, {"previous_event_id": 3, "verdict": "rejected", "short_ru": "r", "short_uz": "r"}, datetime(2026, 5, 2, tzinfo=UTC)),
+        _ev(
+            1,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "analysis", "appointment_date": appt.isoformat()},
+            datetime(2026, 4, 15, tzinfo=UTC),
+        ),
+        _ev(
+            2,
+            EventType.ANALYSIS_SUBMITTED,
+            {"previous_event_id": 1, "submitted_at": "2026-04-25"},
+            datetime(2026, 4, 25, tzinfo=UTC),
+        ),
+        _ev(
+            3,
+            EventType.ANALYSIS_RESULT,
+            {"previous_event_id": 2, "verdict": "ok"},
+            datetime(2026, 4, 28, tzinfo=UTC),
+        ),
+        _ev(
+            4,
+            EventType.ANALYSIS_DONOR_RESULT,
+            {
+                "previous_event_id": 3,
+                "verdict": "rejected",
+                "short_ru": "r",
+                "short_uz": "r",
+            },
+            datetime(2026, 5, 2, tzinfo=UTC),
+        ),
     ]
-    state = compute_track_b(events, now=date(2026, 5, 2), program_type="surrogate_donor")
+    state = compute_track_b(
+        events, now=date(2026, 5, 2), program_type="surrogate_donor"
+    )
     assert state.kind == TrackStateKind.CLOSED_SUCCESS
     assert state.substage == "doctor_2nd"
     assert state.appointment_date == appt

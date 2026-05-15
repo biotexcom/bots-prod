@@ -204,3 +204,14 @@ Selects date → `dif_skipped(skip_date=<selected>, short_*, full_*)` event → 
 ```json
 {"short_ru": "...", "short_uz": "...", "full_ru": "...", "full_uz": "...", "skip_date": "2026-05-12"}
 ```
+
+---
+
+## Phase S31: Unique index dropped + popup fixes
+
+### Repeated DIF/Flight
+`idx_unique_dif_injected` and `idx_unique_flown` unique indexes removed (migration 007). Trainee can mark DIF_INJECTED and FLOWN multiple times per contact (new cycles).
+
+### Popup after calendar save
+`dif_ok_picker::on_date_selected` uses `@flags.callback_answer(pre=False)` + `callback_answer: CallbackAnswer` to show toast `💉 Укол записан` after DIF save.
+`fly_ok_picker::on_date_selected` uses same pattern to show `✈️ Улетела на программу` after flight save.

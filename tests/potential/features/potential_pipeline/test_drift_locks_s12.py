@@ -218,6 +218,7 @@ def test_main_card_body_wraps_tracks_in_blockquote() -> None:
     )
     from potential.models.card_data import PotentialCardData
     from potential.models.enums import CardMode, TrackStateKind
+    from potential.models.period_enums import PeriodKind
     from potential.models.track_state import (
         AnalysisTrackState,
         OtherTrackState,
@@ -231,14 +232,14 @@ def test_main_card_body_wraps_tracks_in_blockquote() -> None:
         phones=[],
         events=[],
         track_a=PeriodTrackState(
-            kind=TrackStateKind.CLOSED_NEGATIVE,
+            period_kind=PeriodKind.CANCELLED,
             expected=date(2026, 4, 15),
             closed_at=date(2026, 4, 18),
             closed_reason_code="period_cancelled",
             closed_reason_ru="x",
             closed_reason_uz="x",
-            full_ru="alpha",
-            full_uz="alpha",
+            period_full_ru="alpha",
+            period_full_uz="alpha",
         ),
         track_b=AnalysisTrackState(
             kind=TrackStateKind.TREATMENT_ACTIVE,
@@ -248,7 +249,7 @@ def test_main_card_body_wraps_tracks_in_blockquote() -> None:
             full_uz="beta",
             treatment_end_date=date(2026, 6, 14),
         ),
-        track_c=OtherTrackState(),
+        track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,
         mode=CardMode.NORMAL,
     )
@@ -272,7 +273,7 @@ def test_main_card_escapes_html_metachars_in_contact_name() -> None:
         build_main_card_text,
     )
     from potential.models.card_data import PotentialCardData
-    from potential.models.enums import CardMode
+    from potential.models.enums import CardMode, TrackStateKind
     from potential.models.track_state import (
         AnalysisTrackState,
         OtherTrackState,
@@ -290,8 +291,8 @@ def test_main_card_escapes_html_metachars_in_contact_name() -> None:
         phones=[],
         events=[],
         track_a=PeriodTrackState(),
-        track_b=AnalysisTrackState(),
-        track_c=OtherTrackState(),
+        track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
+        track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,
         mode=CardMode.NORMAL,
     )
@@ -321,7 +322,7 @@ def test_render_main_card_passes_html_parse_mode_to_edit_message() -> None:
         render_main_card,
     )
     from potential.models.card_data import PotentialCardData
-    from potential.models.enums import CardMode
+    from potential.models.enums import CardMode, TrackStateKind
     from potential.models.track_state import (
         AnalysisTrackState,
         OtherTrackState,
@@ -334,8 +335,8 @@ def test_render_main_card_passes_html_parse_mode_to_edit_message() -> None:
         phones=[],
         events=[],
         track_a=PeriodTrackState(),
-        track_b=AnalysisTrackState(),
-        track_c=OtherTrackState(),
+        track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
+        track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,
         mode=CardMode.NORMAL,
     )

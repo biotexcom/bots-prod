@@ -32,10 +32,14 @@ def _lang() -> Generator[None]:
 
 def _row(i: int) -> CandidateRow:
     return CandidateRow(
-        id=i, name=f"n{i}", pipeline_added_at=datetime(2026, 4, 1),
-        final=None, card_mode=CardMode.NORMAL,
-        priority_group=PriorityGroup.NEW, sort_key=(0, 0, 0.0, -i),
-        track_a=PeriodTrackState(kind=TrackStateKind.EMPTY),
+        id=i,
+        name=f"n{i}",
+        pipeline_added_at=datetime(2026, 4, 1),
+        final=None,
+        card_mode=CardMode.NORMAL,
+        priority_group=PriorityGroup.NEW,
+        sort_key=(0, 0, 0.0, -i),
+        track_a=PeriodTrackState(),
         track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=DifTrackState(),
@@ -46,8 +50,12 @@ class TestSearchButtonRedState:
     def test_search_with_results_is_green(self) -> None:
         data = ListPageData(
             rows=tuple(_row(i) for i in range(1, 4)),
-            page=1, total_pages=1, total=3,
-            filter=None, counts={}, search_query="test",
+            page=1,
+            total_pages=1,
+            total=3,
+            filter=None,
+            counts={},
+            search_query="test",
         )
         kb = build_list_keyboard(data)
         search_row = kb.inline_keyboard[-1]
@@ -56,8 +64,13 @@ class TestSearchButtonRedState:
 
     def test_search_with_zero_results_is_red(self) -> None:
         data = ListPageData(
-            rows=(), page=1, total_pages=0, total=0,
-            filter=None, counts={}, search_query="xyz",
+            rows=(),
+            page=1,
+            total_pages=0,
+            total=0,
+            filter=None,
+            counts={},
+            search_query="xyz",
         )
         kb = build_list_keyboard(data)
         search_row = kb.inline_keyboard[-1]
@@ -67,8 +80,11 @@ class TestSearchButtonRedState:
     def test_no_search_is_blue(self) -> None:
         data = ListPageData(
             rows=tuple(_row(i) for i in range(1, 4)),
-            page=1, total_pages=1, total=3,
-            filter=None, counts={},
+            page=1,
+            total_pages=1,
+            total=3,
+            filter=None,
+            counts={},
         )
         kb = build_list_keyboard(data)
         search_row = kb.inline_keyboard[-1]

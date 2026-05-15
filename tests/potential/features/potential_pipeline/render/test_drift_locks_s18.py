@@ -9,6 +9,7 @@ from potential.common.constants import PAGE_SIZE
 from potential.features.potential_pipeline.render.name_format import format_list_name
 from potential.models.enums import CardMode, PriorityGroup, TrackStateKind
 from potential.models.list_page import CandidateRow
+from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
     DifTrackState,
@@ -71,26 +72,27 @@ def test_dl_s18_5_list_visible_tracks_exclusivity() -> None:
     today = date(2026, 5, 6)
 
     def _r(**kw: object) -> CandidateRow:
-        defaults: dict = dict(
-            id=1,
-            name="X",
-            pipeline_added_at=datetime(2026, 4, 1),
-            track_a=PeriodTrackState(),
-            track_b=AnalysisTrackState(),
-            track_c=OtherTrackState(),
-            track_d=DifTrackState(),
-            final=None,
-            card_mode=CardMode.NORMAL,
-            priority_group=PriorityGroup.NEW,
-            sort_key=(0, 0, 0.0, 0),
-        )
+        defaults: dict = {
+            "id": 1,
+            "name": "X",
+            "pipeline_added_at": datetime(2026, 4, 1),
+            "track_a": PeriodTrackState(),
+            "track_b": AnalysisTrackState(kind=TrackStateKind.EMPTY),
+            "track_c": OtherTrackState(kind=TrackStateKind.EMPTY),
+            "track_d": DifTrackState(),
+            "final": None,
+            "card_mode": CardMode.NORMAL,
+            "priority_group": PriorityGroup.NEW,
+            "sort_key": (0, 0, 0.0, 0),
+        }
         defaults.update(kw)
         return CandidateRow(**defaults)
 
     assert list_visible_tracks(
         _r(
             track_a=PeriodTrackState(
-                kind=TrackStateKind.COKE_ACTIVE,
+                period_kind=PeriodKind.STARTED,
+                coke_kind=CokeKind.ACTIVE,
                 coke_day=10,
                 coke_start=today - timedelta(days=9),
             ),
@@ -103,7 +105,8 @@ def test_dl_s18_5_list_visible_tracks_exclusivity() -> None:
     result = list_visible_tracks(
         _r(
             track_a=PeriodTrackState(
-                kind=TrackStateKind.COKE_ACTIVE,
+                period_kind=PeriodKind.STARTED,
+                coke_kind=CokeKind.ACTIVE,
                 coke_day=17,
                 coke_start=today - timedelta(days=16),
             ),
@@ -125,7 +128,7 @@ def test_dl_s18_5_list_visible_tracks_exclusivity() -> None:
     result = list_visible_tracks(
         _r(
             track_a=PeriodTrackState(
-                kind=TrackStateKind.WAITING_PERIOD, expected=today + timedelta(days=3)
+                period_kind=PeriodKind.WAITING, expected=today + timedelta(days=3)
             ),
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.ANALYSIS_ACTIVE,

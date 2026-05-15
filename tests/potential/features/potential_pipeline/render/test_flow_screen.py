@@ -16,6 +16,7 @@ from potential.features.potential_pipeline.render.flow_screen import (
 )
 from potential.models.card_data import PotentialCardData
 from potential.models.enums import CardMode, TrackStateKind
+from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
     DifTrackState,
@@ -100,7 +101,7 @@ class TestFlowScreenWithPeriodContext:
         """S28 Bug #3: period flow screen must show period track line."""
         card = _mk_real_card(
             PeriodTrackState(
-                kind=TrackStateKind.WAITING_PERIOD,
+                period_kind=PeriodKind.WAITING,
                 expected=date(2026, 5, 14),
             )
         )
@@ -110,7 +111,7 @@ class TestFlowScreenWithPeriodContext:
     def test_no_context_omits_track_line(self) -> None:
         card = _mk_real_card(
             PeriodTrackState(
-                kind=TrackStateKind.WAITING_PERIOD,
+                period_kind=PeriodKind.WAITING,
                 expected=date(2026, 5, 14),
             )
         )
@@ -124,7 +125,8 @@ class TestFlowScreenWithCokeContext:
         """S28 Bug #10: coke flow screen must show coke track line."""
         card = _mk_real_card(
             PeriodTrackState(
-                kind=TrackStateKind.COKE_ACTIVE,
+                period_kind=PeriodKind.STARTED,
+                coke_kind=CokeKind.ACTIVE,
                 coke_start=date(2026, 5, 1),
                 coke_day=10,
             )
@@ -151,7 +153,7 @@ def _mk_card_all_tracks(
         ),
         phones=[],
         events=[],
-        track_a=track_a or PeriodTrackState(kind=TrackStateKind.EMPTY),
+        track_a=track_a or PeriodTrackState(),
         track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=track_c or OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,
@@ -213,10 +215,10 @@ class TestFlowScreenAccordionForAllTracks:
         """S29 Bug #9: period flow screen must render accordion too."""
         card = _mk_card_all_tracks(
             track_a=PeriodTrackState(
-                kind=TrackStateKind.WAITING_PERIOD,
+                period_kind=PeriodKind.WAITING,
                 expected=date(2026, 5, 18),
-                full_ru="ждём начала",
-                full_uz="boshlanishini kutamiz",
+                period_full_ru="ждём начала",
+                period_full_uz="boshlanishini kutamiz",
             ),
         )
         text = build_flow_screen_text(card=card, track_context="period")

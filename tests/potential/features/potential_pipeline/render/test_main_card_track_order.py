@@ -15,6 +15,7 @@ from potential.features.potential_pipeline.render.main_card import (
 )
 from potential.models.card_data import PotentialCardData
 from potential.models.enums import CardMode, TrackStateKind
+from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
     OtherTrackState,
@@ -33,12 +34,13 @@ def test_card_renders_chronological_order_coke_before_other() -> None:
         phones=[],
         events=[],
         track_a=PeriodTrackState(
-            kind=TrackStateKind.COKE_ACTIVE,
+            period_kind=PeriodKind.STARTED,
+            coke_kind=CokeKind.ACTIVE,
             period_date=date(2026, 4, 10),
             coke_start=date(2026, 4, 11),
             coke_day=15,
         ),
-        track_b=AnalysisTrackState(),
+        track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(
             kind=TrackStateKind.OTHER_ACTIVE,
             end_date=date(2026, 5, 12),
@@ -61,7 +63,7 @@ def test_card_renders_pipeline_order_a_before_b_before_c() -> None:
         phones=[],
         events=[],
         track_a=PeriodTrackState(
-            kind=TrackStateKind.WAITING_PERIOD,
+            period_kind=PeriodKind.WAITING,
             expected=date(2026, 5, 20),
         ),
         track_b=AnalysisTrackState(
@@ -126,7 +128,7 @@ def test_main_card_donor_rejection_blockquote_uses_donor_full(
         events=[],
         track_a=PeriodTrackState(),
         track_b=track_b,
-        track_c=OtherTrackState(),
+        track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,
         mode=CardMode.NORMAL,
     )
@@ -167,7 +169,7 @@ def test_main_card_doctor_1st_uses_full_not_donor_full(ru_lang: None) -> None:
         events=[],
         track_a=PeriodTrackState(),
         track_b=track_b,
-        track_c=OtherTrackState(),
+        track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,
         mode=CardMode.NORMAL,
     )

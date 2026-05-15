@@ -19,7 +19,8 @@ from potential.features.potential_pipeline.render.list_view import (
 )
 from potential.features.potential_pipeline.render.main_card import (
     _is_doctor_rejected,
-    _is_track_abc_active,
+    _is_track_a_active,
+    _is_track_bc_active,
     count_active_actions,
     is_any_track_active,
 )
@@ -46,6 +47,7 @@ logger = structlog.get_logger(__name__)
 _TRACK_ACTIONS: frozenset[CardAction] = frozenset(
     {
         CardAction.PERIOD,
+        CardAction.PERIOD_MENU,
         CardAction.ANALYSES,
         CardAction.OTHER,
         CardAction.FINAL,
@@ -56,10 +58,10 @@ _TRACK_ACTIONS: frozenset[CardAction] = frozenset(
 
 
 def _is_action_active(card: PotentialCardData, action: CardAction) -> bool:
-    if action == CardAction.PERIOD:
-        return _is_track_abc_active(card.track_a)
+    if action in (CardAction.PERIOD, CardAction.PERIOD_MENU):
+        return _is_track_a_active(card.track_a)
     if action == CardAction.ANALYSES:
-        return _is_track_abc_active(card.track_b)
+        return _is_track_bc_active(card.track_b)
     if action == CardAction.DIF:
         return card.track_d.dif_phase == "rescheduled"
     if action in (CardAction.FLIGHT, CardAction.FINAL):
@@ -240,6 +242,29 @@ async def handle_pot_card_action(
                 contact_id=contact_id,
             )
             return
+
+    if action == CardAction.PERIOD_MENU:
+        from potential.features.potential_pipeline.render.sub_track_a_menu import (
+            fire_and_forget_sub_track_a_menu_render,
+        )
+
+        assert card is not None
+        msg_id = callback.message.message_id if callback.message else None
+        if msg_id is None:
+            return
+        fire_and_forget_sub_track_a_menu_render(
+            callback.bot,
+            telegram_id,
+            card=card,
+            msg_id=msg_id,
+            webapp_url=settings.call.webapp_url,
+        )
+        logger.info(
+            "period_menu_render",
+            telegram_id=telegram_id,
+            contact_id=contact_id,
+        )
+        return
 
     if action == CardAction.PERIOD:
         # Lazy imports avoid loading Track A flow modules unless PERIOD clicked.

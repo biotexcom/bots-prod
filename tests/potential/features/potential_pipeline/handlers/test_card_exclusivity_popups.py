@@ -60,6 +60,33 @@ def _mk_cq(action: CardAction, bot: AsyncMock) -> CallbackQuery:
     return cq
 
 
+def _map_track_a_kind(kind: TrackStateKind) -> PeriodTrackState:
+    from potential.models.period_enums import CokeKind, PeriodKind
+
+    mapping = {
+        TrackStateKind.EMPTY: PeriodTrackState(),
+        TrackStateKind.WAITING_PERIOD: PeriodTrackState(
+            period_kind=PeriodKind.WAITING, expected=date(2026, 5, 20)
+        ),
+        TrackStateKind.COKE_ACTIVE: PeriodTrackState(
+            period_kind=PeriodKind.STARTED,
+            coke_kind=CokeKind.ACTIVE,
+            coke_start=date(2026, 5, 1),
+            coke_day=5,
+        ),
+        TrackStateKind.WAITING_COKE: PeriodTrackState(period_kind=PeriodKind.STARTED),
+        TrackStateKind.CLOSED_SUCCESS: PeriodTrackState(
+            period_kind=PeriodKind.STARTED,
+            coke_kind=CokeKind.FINISHED,
+            closed_at=date(2026, 5, 20),
+        ),
+        TrackStateKind.CLOSED_NEGATIVE: PeriodTrackState(
+            period_kind=PeriodKind.CANCELLED, closed_at=date(2026, 5, 20)
+        ),
+    }
+    return mapping.get(kind, PeriodTrackState())
+
+
 def _mk_card(
     *,
     track_a_kind: TrackStateKind,
@@ -73,7 +100,7 @@ def _mk_card(
     card.contact.name = "Test"
     card.contact.age = None
     card.contact.city = None
-    card.track_a = PeriodTrackState(kind=track_a_kind)
+    card.track_a = _map_track_a_kind(track_a_kind)
     card.track_b = AnalysisTrackState(kind=track_b_kind)
     card.track_c = OtherTrackState(kind=track_c_kind)
     card.track_d = track_d or DifTrackState()

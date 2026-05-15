@@ -15,6 +15,7 @@ from potential.features.potential_pipeline.render.main_card import (
 )
 from potential.models.card_data import PotentialCardData
 from potential.models.enums import CardMode, FinalStatus, TrackStateKind
+from potential.models.period_enums import PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
     DifTrackState,
@@ -45,7 +46,7 @@ def _mk_card(
         ),
         phones=[],
         events=[],
-        track_a=PeriodTrackState(kind=TrackStateKind.EMPTY),
+        track_a=PeriodTrackState(),
         track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=final,
@@ -79,14 +80,14 @@ def test_normal_mode_renders_track_a_line_with_expandable_when_full_text_present
         phones=[],
         events=[],
         track_a=PeriodTrackState(
-            kind=TrackStateKind.CLOSED_NEGATIVE,
+            period_kind=PeriodKind.CANCELLED,
             expected=date(2026, 4, 15),
             closed_at=date(2026, 4, 18),
             closed_reason_code="period_cancelled",
             closed_reason_ru="передумала",
             closed_reason_uz="передумала",
-            full_ru="Сама позвонила.",
-            full_uz="O'zi qo'ng'iroq qildi.",
+            period_full_ru="Сама позвонила.",
+            period_full_uz="O'zi qo'ng'iroq qildi.",
         ),
         track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
@@ -115,7 +116,7 @@ def test_doctor_rejected_card_renders_track_b_line_with_expandable() -> None:
         ),
         phones=[],
         events=[],
-        track_a=PeriodTrackState(kind=TrackStateKind.EMPTY),
+        track_a=PeriodTrackState(),
         track_b=AnalysisTrackState(
             kind=TrackStateKind.CLOSED_NEGATIVE,
             substage="doctor_1st",
@@ -153,14 +154,14 @@ def test_max_length_main_card_under_4096() -> None:
         phones=[],
         events=[],
         track_a=PeriodTrackState(
-            kind=TrackStateKind.CLOSED_NEGATIVE,
+            period_kind=PeriodKind.CANCELLED,
             expected=date(2026, 4, 15),
             closed_at=date(2026, 4, 18),
             closed_reason_code="period_cancelled",
             closed_reason_ru=long_short_ru,
             closed_reason_uz=long_short_uz,
-            full_ru=long_full_ru,
-            full_uz=long_full_uz,
+            period_full_ru=long_full_ru,
+            period_full_uz=long_full_uz,
         ),
         track_b=AnalysisTrackState(
             kind=TrackStateKind.TREATMENT_ACTIVE,
@@ -202,7 +203,7 @@ def test_rejected_card_no_banner_track_b_carries_the_reason() -> None:
         ),
         phones=[],
         events=[],
-        track_a=PeriodTrackState(kind=TrackStateKind.EMPTY),
+        track_a=PeriodTrackState(),
         track_b=AnalysisTrackState(
             kind=TrackStateKind.CLOSED_NEGATIVE,
             substage="doctor_1st",
@@ -345,7 +346,7 @@ def test_keyboard_rejected_uses_standard_layout_with_danger_track_buttons() -> N
         ),
         phones=[],
         events=[],
-        track_a=PeriodTrackState(kind=TrackStateKind.EMPTY),
+        track_a=PeriodTrackState(),
         track_b=AnalysisTrackState(
             kind=TrackStateKind.CLOSED_NEGATIVE,
             substage="doctor_1st",
@@ -365,8 +366,8 @@ def test_keyboard_rejected_uses_standard_layout_with_danger_track_buttons() -> N
     assert any("Изменить" in t for t in texts)
     assert any("архив" in t.lower() for t in texts)
     assert any("К списку" in t for t in texts)
-    assert any("Месячные" in t for t in texts)
-    danger_styles = [b.style for b in flat if "Месячные" in b.text]
+    assert any("🌙💊" in t for t in texts)
+    danger_styles = [b.style for b in flat if "🌙💊" in b.text]
     assert danger_styles == ["danger"]
 
 
@@ -386,7 +387,7 @@ def test_main_card_body_includes_track_d_line() -> None:
         ),
         phones=[],
         events=[],
-        track_a=PeriodTrackState(kind=TrackStateKind.EMPTY),
+        track_a=PeriodTrackState(),
         track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=DifTrackState(dif_phase="injected", dif_date=date(2026, 5, 6)),
@@ -409,7 +410,7 @@ def test_keyboard_toggle_dif_for_surrogate_before_injection() -> None:
         contact=contact,
         phones=[],
         events=[],
-        track_a=PeriodTrackState(kind=TrackStateKind.EMPTY),
+        track_a=PeriodTrackState(),
         track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=DifTrackState(),
@@ -433,7 +434,7 @@ def test_keyboard_always_has_both_dif_and_flight_s23a() -> None:
         ),
         phones=[],
         events=[],
-        track_a=PeriodTrackState(kind=TrackStateKind.EMPTY),
+        track_a=PeriodTrackState(),
         track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=DifTrackState(dif_phase="injected", dif_date=date(2026, 5, 6)),

@@ -14,18 +14,15 @@ Rules (period-flow.md + main-card.md):
     * ACTION_EXTENDED referencing a Track A event -> bumps expected_date +
       extension_count.
     * ACTION_COMPLETED with reason_code == "period_started" -> transitions
-      waiting -> coke (the next ACTION_SCHEDULED coke_course event installs the
-      state).
-    * ACTION_COMPLETED with reason_code == "coke_course_finished" -> closes coke
-      as CLOSED_SUCCESS.
+      waiting -> started.
+    * ACTION_COMPLETED with reason_code == "coke_course_finished" -> closes coke.
     * ACTION_CANCELLED with reason_code in {"period_cancelled", "stopped_coke"}
-      -> closes the cycle as CLOSED_NEGATIVE.
+      -> closes the sub-cycle.
 - Closed states stay until a new ACTION_SCHEDULED period_waiting / coke_course
   resets the cycle.
 
-PM-S4-9: this function assumes events arrive ascending by (created_at, id). The
-caller (`CandidateEventsRepository.get_for_contact`) guarantees this via
-`ORDER BY created_at, id`. Out-of-order input silently corrupts the fold.
+Phase S31: period_kind and coke_kind are independent state machines.
+period_full_*/coke_full_* are isolated accordion fields per subtrack.
 """
 
 from __future__ import annotations
@@ -38,7 +35,8 @@ from typing import Any, Final
 import structlog
 
 from potential.models.candidate_event import CandidateEvent
-from potential.models.enums import EventType, ReasonCode, TrackStateKind
+from potential.models.enums import EventType, ReasonCode
+from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import PeriodTrackState
 
 logger = structlog.get_logger(__name__)
@@ -70,7 +68,6 @@ def _is_track_a(event: CandidateEvent) -> bool:
         return p.get("reason_code") in _TRACK_A_REASON_CODES
     if et == EventType.COKE_EXTENDED:
         return True
-    # ACTION_EXTENDED -- chain-filtered inside the fold (no kind in payload).
     return et == EventType.ACTION_EXTENDED
 
 
@@ -91,6 +88,10 @@ def compute_track_a(
     expected: date | None = None
     coke_start: date | None = None
     period_date: date | None = None
+    period_full_ru = ""
+    period_full_uz = ""
+    coke_full_ru = ""
+    coke_full_uz = ""
 
     for ev in track_events:
         et = ev.event_type
@@ -106,8 +107,12 @@ def compute_track_a(
                 expected = date.fromisoformat(str(p["expected_date"]))
                 coke_start = None
                 period_date = None
+                period_full_ru = ""
+                period_full_uz = ""
+                coke_full_ru = ""
+                coke_full_uz = ""
                 state = PeriodTrackState(
-                    kind=TrackStateKind.WAITING_PERIOD,
+                    period_kind=PeriodKind.WAITING,
                     expected=expected,
                     overdue_days=0,
                     extension_count=0,
@@ -116,17 +121,22 @@ def compute_track_a(
             elif kind == "coke_course":
                 coke_event_id = ev.id
                 coke_start = date.fromisoformat(str(p["start_date"]))
+                coke_full_ru = ""
+                coke_full_uz = ""
                 state = PeriodTrackState(
-                    kind=TrackStateKind.COKE_ACTIVE,
+                    period_kind=PeriodKind.STARTED,
+                    coke_kind=CokeKind.ACTIVE,
                     period_date=period_date,
                     coke_start=coke_start,
-                    coke_day=0,  # filled at end of fold
+                    coke_day=0,
                     coke_event_id=coke_event_id,
+                    period_full_ru=period_full_ru,
+                    period_full_uz=period_full_uz,
                 )
 
         elif et == EventType.COKE_EXTENDED:
-            full_ru_ext = str(p.get("full_ru", ""))
-            full_uz_ext = str(p.get("full_uz", ""))
+            coke_full_ru = str(p.get("full_ru", ""))
+            coke_full_uz = str(p.get("full_uz", ""))
             if coke_event_id is not None:
                 extension_count += 1
             else:
@@ -134,14 +144,17 @@ def compute_track_a(
                 extension_count = 0
             coke_event_id = ev.id
             state = PeriodTrackState(
-                kind=TrackStateKind.COKE_ACTIVE,
+                period_kind=PeriodKind.STARTED,
+                coke_kind=CokeKind.ACTIVE,
                 period_date=period_date,
                 coke_start=coke_start,
                 coke_day=0,
                 coke_event_id=coke_event_id,
                 extension_count=extension_count,
-                full_ru=full_ru_ext,
-                full_uz=full_uz_ext,
+                period_full_ru=period_full_ru,
+                period_full_uz=period_full_uz,
+                coke_full_ru=coke_full_ru,
+                coke_full_uz=coke_full_uz,
             )
 
         elif et == EventType.ACTION_EXTENDED:
@@ -150,18 +163,17 @@ def compute_track_a(
                 extension_count += 1
                 waiting_chain_ids.add(ev.id)
                 expected = date.fromisoformat(str(p["new_expected_date"]))
-                ext_full_ru = str(p.get("full_ru", ""))
-                ext_full_uz = str(p.get("full_uz", ""))
+                period_full_ru = str(p.get("full_ru", ""))
+                period_full_uz = str(p.get("full_uz", ""))
                 state = PeriodTrackState(
-                    kind=TrackStateKind.WAITING_PERIOD,
+                    period_kind=PeriodKind.WAITING,
                     expected=expected,
                     overdue_days=0,
                     extension_count=extension_count,
                     waiting_event_id=waiting_event_id,
-                    full_ru=ext_full_ru,
-                    full_uz=ext_full_uz,
+                    period_full_ru=period_full_ru,
+                    period_full_uz=period_full_uz,
                 )
-            # ACTION_EXTENDED for non-Track-A events is silently ignored.
 
         elif et == EventType.ACTION_COMPLETED:
             rc = p.get("reason_code")
@@ -173,10 +185,10 @@ def compute_track_a(
                 expected = None
                 extension_count = 0
                 state = PeriodTrackState(
-                    kind=TrackStateKind.WAITING_COKE,
+                    period_kind=PeriodKind.STARTED,
                     period_date=period_date,
-                    full_ru=state.full_ru,
-                    full_uz=state.full_uz,
+                    period_full_ru=period_full_ru,
+                    period_full_uz=period_full_uz,
                 )
             elif (
                 rc == ReasonCode.COKE_COURSE_FINISHED.value
@@ -191,26 +203,27 @@ def compute_track_a(
                 )
                 total_days = (closed_at - coke_start).days + 1
                 state = PeriodTrackState(
-                    kind=TrackStateKind.CLOSED_SUCCESS,
+                    period_kind=PeriodKind.STARTED,
+                    coke_kind=CokeKind.FINISHED,
                     period_date=period_date,
                     coke_start=coke_start,
                     closed_at=closed_at,
                     coke_total_days=total_days,
                     closed_reason_code=rc,
                     extension_count=extension_count,
-                    full_ru=state.full_ru,
-                    full_uz=state.full_uz,
+                    period_full_ru=period_full_ru,
+                    period_full_uz=period_full_uz,
+                    coke_full_ru=coke_full_ru,
+                    coke_full_uz=coke_full_uz,
                 )
                 coke_event_id = None
 
         elif et == EventType.ACTION_CANCELLED:
             rc = p.get("reason_code")
-            # S13 sub-scope F: services write only canonical short_*/full_*; no
-            # pre-S12 events exist in production DB (user confirmed).
             reason_ru = str(p.get("short_ru", ""))
             reason_uz = str(p.get("short_uz", ""))
-            full_ru = str(p.get("full_ru", ""))
-            full_uz = str(p.get("full_uz", ""))
+            payload_full_ru = str(p.get("full_ru", ""))
+            payload_full_uz = str(p.get("full_uz", ""))
             if (
                 rc == ReasonCode.STOPPED_COKE.value
                 and coke_event_id is not None
@@ -223,8 +236,11 @@ def compute_track_a(
                     else ev.created_at.date()
                 )
                 total_days = (closed_at - coke_start).days + 1
+                coke_full_ru = payload_full_ru
+                coke_full_uz = payload_full_uz
                 state = PeriodTrackState(
-                    kind=TrackStateKind.CLOSED_NEGATIVE,
+                    period_kind=PeriodKind.STARTED,
+                    coke_kind=CokeKind.STOPPED,
                     period_date=period_date,
                     coke_start=coke_start,
                     closed_at=closed_at,
@@ -232,9 +248,11 @@ def compute_track_a(
                     closed_reason_code=rc,
                     closed_reason_ru=reason_ru,
                     closed_reason_uz=reason_uz,
-                    full_ru=full_ru,
-                    full_uz=full_uz,
                     extension_count=extension_count,
+                    period_full_ru=period_full_ru,
+                    period_full_uz=period_full_uz,
+                    coke_full_ru=coke_full_ru,
+                    coke_full_uz=coke_full_uz,
                 )
                 coke_event_id = None
             elif (
@@ -246,15 +264,17 @@ def compute_track_a(
                     if raw_cancel
                     else ev.created_at.date()
                 )
+                period_full_ru = payload_full_ru
+                period_full_uz = payload_full_uz
                 state = PeriodTrackState(
-                    kind=TrackStateKind.CLOSED_NEGATIVE,
+                    period_kind=PeriodKind.CANCELLED,
                     expected=expected,
                     closed_at=closed_at,
                     closed_reason_code=rc,
                     closed_reason_ru=reason_ru,
                     closed_reason_uz=reason_uz,
-                    full_ru=full_ru,
-                    full_uz=full_uz,
+                    period_full_ru=period_full_ru,
+                    period_full_uz=period_full_uz,
                 )
                 waiting_event_id = None
                 waiting_chain_ids = set()
@@ -262,11 +282,11 @@ def compute_track_a(
                 extension_count = 0
 
     # Post-fold: fill overdue_days for active waiting, coke_day for active coke.
-    if state.kind == TrackStateKind.WAITING_PERIOD and state.expected is not None:
+    if state.period_kind == PeriodKind.WAITING and state.expected is not None:
         overdue = max(0, (now - state.expected).days)
         if overdue != state.overdue_days:
             state = replace(state, overdue_days=overdue)
-    elif state.kind == TrackStateKind.COKE_ACTIVE and state.coke_start is not None:
+    if state.coke_kind == CokeKind.ACTIVE and state.coke_start is not None:
         day = (now - state.coke_start).days + 1
         state = replace(state, coke_day=max(1, day))
 

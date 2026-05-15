@@ -13,6 +13,7 @@ from potential.features.potential_pipeline.render.formatting import (
 )
 from potential.models.enums import CardMode, PriorityGroup, TrackStateKind
 from potential.models.list_page import CandidateRow
+from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
     DifTrackState,
@@ -44,8 +45,8 @@ def _row(
         name="X",
         pipeline_added_at=datetime(2026, 4, 1),
         track_a=track_a or PeriodTrackState(),
-        track_b=track_b or AnalysisTrackState(),
-        track_c=track_c or OtherTrackState(),
+        track_b=track_b or AnalysisTrackState(kind=TrackStateKind.EMPTY),
+        track_c=track_c or OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=track_d or DifTrackState(),
         final=None,
         card_mode=mode,
@@ -63,7 +64,7 @@ def test_new_returns_emoji_only() -> None:
 def test_idle_returns_idle_line() -> None:
     row = _row(
         track_a=PeriodTrackState(
-            kind=TrackStateKind.CLOSED_NEGATIVE, closed_at=date(2026, 4, 12)
+            period_kind=PeriodKind.CANCELLED, closed_at=date(2026, 4, 12)
         ),
         group=PriorityGroup.IDLE,
     )
@@ -75,7 +76,8 @@ def test_idle_returns_idle_line() -> None:
 def test_c_active_hides_a_and_b() -> None:
     row = _row(
         track_a=PeriodTrackState(
-            kind=TrackStateKind.COKE_ACTIVE,
+            period_kind=PeriodKind.STARTED,
+            coke_kind=CokeKind.ACTIVE,
             coke_day=10,
             coke_start=TODAY - timedelta(days=9),
         ),
@@ -99,7 +101,8 @@ def test_c_active_hides_a_and_b() -> None:
 def test_a_and_b_parallel_two_lines() -> None:
     row = _row(
         track_a=PeriodTrackState(
-            kind=TrackStateKind.COKE_ACTIVE,
+            period_kind=PeriodKind.STARTED,
+            coke_kind=CokeKind.ACTIVE,
             coke_day=10,
             coke_start=TODAY - timedelta(days=9),
         ),
@@ -116,7 +119,8 @@ def test_a_and_b_parallel_two_lines() -> None:
 def test_determining_track_first_in_lines() -> None:
     row = _row(
         track_a=PeriodTrackState(
-            kind=TrackStateKind.COKE_ACTIVE,
+            period_kind=PeriodKind.STARTED,
+            coke_kind=CokeKind.ACTIVE,
             coke_day=10,
             coke_start=TODAY - timedelta(days=9),
         ),

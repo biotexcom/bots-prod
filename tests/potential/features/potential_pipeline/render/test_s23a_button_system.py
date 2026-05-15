@@ -16,6 +16,7 @@ from potential.features.potential_pipeline.render.main_card import (
 )
 from potential.models.card_data import PotentialCardData
 from potential.models.enums import CardMode, TrackStateKind
+from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
     DifTrackState,
@@ -55,8 +56,8 @@ def _card(
         phones=[],
         events=[],
         track_a=track_a or PeriodTrackState(),
-        track_b=track_b or AnalysisTrackState(),
-        track_c=track_c or OtherTrackState(),
+        track_b=track_b or AnalysisTrackState(kind=TrackStateKind.EMPTY),
+        track_c=track_c or OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=track_d or DifTrackState(),
         mode=mode,
     )
@@ -69,7 +70,7 @@ class TestCountActiveActions:
     def test_track_a_waiting_period_counts(self) -> None:
         card = _card(
             track_a=PeriodTrackState(
-                kind=TrackStateKind.WAITING_PERIOD, expected=date(2026, 6, 1)
+                period_kind=PeriodKind.WAITING, expected=date(2026, 6, 1)
             )
         )
         assert count_active_actions(card) == 1
@@ -77,7 +78,8 @@ class TestCountActiveActions:
     def test_track_a_coke_active_counts(self) -> None:
         card = _card(
             track_a=PeriodTrackState(
-                kind=TrackStateKind.COKE_ACTIVE,
+                period_kind=PeriodKind.STARTED,
+                coke_kind=CokeKind.ACTIVE,
                 coke_start=date(2026, 5, 1),
                 coke_day=5,
             )
@@ -116,7 +118,7 @@ class TestCountActiveActions:
     def test_all_four_active(self) -> None:
         card = _card(
             track_a=PeriodTrackState(
-                kind=TrackStateKind.WAITING_PERIOD, expected=date(2026, 6, 1)
+                period_kind=PeriodKind.WAITING, expected=date(2026, 6, 1)
             ),
             track_b=AnalysisTrackState(kind=TrackStateKind.ANALYSIS_ACTIVE),
             track_d=DifTrackState(
@@ -130,7 +132,9 @@ class TestCountActiveActions:
 
     def test_closed_tracks_not_counted(self) -> None:
         card = _card(
-            track_a=PeriodTrackState(kind=TrackStateKind.CLOSED_SUCCESS),
+            track_a=PeriodTrackState(
+                period_kind=PeriodKind.STARTED, coke_kind=CokeKind.FINISHED
+            ),
             track_b=AnalysisTrackState(kind=TrackStateKind.CLOSED_NEGATIVE),
             track_d=DifTrackState(dif_phase="injected"),
         )
@@ -266,7 +270,7 @@ class TestKeyboardButtonStyles:
     def test_one_active_green(self) -> None:
         card = _card(
             track_a=PeriodTrackState(
-                kind=TrackStateKind.WAITING_PERIOD, expected=date(2026, 6, 1)
+                period_kind=PeriodKind.WAITING, expected=date(2026, 6, 1)
             )
         )
         kb = build_main_card_keyboard(card)
@@ -277,7 +281,7 @@ class TestKeyboardButtonStyles:
     def test_two_active_rest_red(self) -> None:
         card = _card(
             track_a=PeriodTrackState(
-                kind=TrackStateKind.WAITING_PERIOD, expected=date(2026, 6, 1)
+                period_kind=PeriodKind.WAITING, expected=date(2026, 6, 1)
             ),
             track_b=AnalysisTrackState(kind=TrackStateKind.ANALYSIS_ACTIVE),
         )

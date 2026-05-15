@@ -18,6 +18,7 @@ from potential.models.enums import (
     TrackStateKind,
 )
 from potential.models.list_page import CandidateRow
+from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
     DifTrackState,
@@ -48,8 +49,8 @@ def _row(
         name="X",
         pipeline_added_at=datetime(2026, 4, 1),
         track_a=track_a or PeriodTrackState(),
-        track_b=track_b or AnalysisTrackState(),
-        track_c=track_c or OtherTrackState(),
+        track_b=track_b or AnalysisTrackState(kind=TrackStateKind.EMPTY),
+        track_c=track_c or OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=track_d or DifTrackState(),
         final=None,
         card_mode=CardMode.NORMAL,
@@ -65,7 +66,8 @@ class TestFilterPromotesMatchedTrack:
         """A+B active, filter TRACK_A → coke line first, treatment second."""
         row = _row(
             track_a=PeriodTrackState(
-                kind=TrackStateKind.COKE_ACTIVE,
+                period_kind=PeriodKind.STARTED,
+                coke_kind=CokeKind.ACTIVE,
                 coke_day=10,
                 coke_start=TODAY - timedelta(days=9),
             ),
@@ -76,7 +78,9 @@ class TestFilterPromotesMatchedTrack:
             group=PriorityGroup.TREATMENT,
         )
         lines = format_candidate_state_lines(
-            row, today=TODAY, filter_=FilterCategory.TRACK_A,
+            row,
+            today=TODAY,
+            filter_=FilterCategory.TRACK_A,
         )
         assert "💊" in lines[0]
         assert "🤒" in lines[1] or "🤒" in lines[-1]
@@ -85,7 +89,8 @@ class TestFilterPromotesMatchedTrack:
         """A+B active, filter TRACK_B → treatment line first, coke second."""
         row = _row(
             track_a=PeriodTrackState(
-                kind=TrackStateKind.COKE_ACTIVE,
+                period_kind=PeriodKind.STARTED,
+                coke_kind=CokeKind.ACTIVE,
                 coke_day=10,
                 coke_start=TODAY - timedelta(days=9),
             ),
@@ -96,7 +101,9 @@ class TestFilterPromotesMatchedTrack:
             group=PriorityGroup.TREATMENT,
         )
         lines = format_candidate_state_lines(
-            row, today=TODAY, filter_=FilterCategory.TRACK_B,
+            row,
+            today=TODAY,
+            filter_=FilterCategory.TRACK_B,
         )
         assert "🤒" in lines[0]
         assert "💊" in lines[1] or "💊" in lines[-1]
@@ -105,7 +112,8 @@ class TestFilterPromotesMatchedTrack:
         """Regression: no filter → treatment (priority 5) before coke (priority 7)."""
         row = _row(
             track_a=PeriodTrackState(
-                kind=TrackStateKind.COKE_ACTIVE,
+                period_kind=PeriodKind.STARTED,
+                coke_kind=CokeKind.ACTIVE,
                 coke_day=10,
                 coke_start=TODAY - timedelta(days=9),
             ),
@@ -123,7 +131,8 @@ class TestFilterPromotesMatchedTrack:
         """filter_=None is equivalent to omitting the parameter."""
         row = _row(
             track_a=PeriodTrackState(
-                kind=TrackStateKind.COKE_ACTIVE,
+                period_kind=PeriodKind.STARTED,
+                coke_kind=CokeKind.ACTIVE,
                 coke_day=10,
                 coke_start=TODAY - timedelta(days=9),
             ),
@@ -141,7 +150,8 @@ class TestFilterPromotesMatchedTrack:
         """A+D active (coke + DIF), filter TRACK_D → DIF line first."""
         row = _row(
             track_a=PeriodTrackState(
-                kind=TrackStateKind.COKE_ACTIVE,
+                period_kind=PeriodKind.STARTED,
+                coke_kind=CokeKind.ACTIVE,
                 coke_day=10,
                 coke_start=TODAY - timedelta(days=9),
             ),
@@ -152,7 +162,9 @@ class TestFilterPromotesMatchedTrack:
             group=PriorityGroup.DIF,
         )
         lines = format_candidate_state_lines(
-            row, today=TODAY, filter_=FilterCategory.TRACK_D,
+            row,
+            today=TODAY,
+            filter_=FilterCategory.TRACK_D,
         )
         assert "💉" in lines[0]
 
@@ -160,7 +172,9 @@ class TestFilterPromotesMatchedTrack:
         """NEW filter → row is 🆕, no tracks to promote."""
         row = _row(group=PriorityGroup.NEW)
         lines = format_candidate_state_lines(
-            row, today=TODAY, filter_=FilterCategory.NEW,
+            row,
+            today=TODAY,
+            filter_=FilterCategory.NEW,
         )
         assert lines == ["🆕"]
 
@@ -174,6 +188,8 @@ class TestFilterPromotesMatchedTrack:
             group=PriorityGroup.ANALYSES,
         )
         lines = format_candidate_state_lines(
-            row, today=TODAY, filter_=FilterCategory.TRACK_A,
+            row,
+            today=TODAY,
+            filter_=FilterCategory.TRACK_A,
         )
         assert "🧪" in lines[0]

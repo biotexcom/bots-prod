@@ -34,7 +34,7 @@ from potential.features.potential_pipeline.render.main_card import (
 from potential.features.potential_pipeline.templates.period_templates import (
     CokeActiveTemplates,
 )
-from potential.models.enums import TrackStateKind
+from potential.models.period_enums import CokeKind, PeriodKind
 from potential.services.protocols import (
     CardFetcher,
     CokeStarter,
@@ -151,12 +151,16 @@ def create_coke_start_router() -> Router:
             contact_id=entity_id,
             telegram_id=telegram_id,
         )
-        if card.track_a.kind != TrackStateKind.WAITING_COKE:
+        if not (
+            card.track_a.period_kind == PeriodKind.STARTED
+            and card.track_a.coke_kind == CokeKind.EMPTY
+        ):
             logger.warning(
                 "coke_start_stale_state",
                 telegram_id=telegram_id,
                 contact_id=entity_id,
-                actual_kind=card.track_a.kind.value,
+                actual_period_kind=card.track_a.period_kind.value,
+                actual_coke_kind=card.track_a.coke_kind.value,
             )
             await state.clear()
             fire_and_forget_card_render(

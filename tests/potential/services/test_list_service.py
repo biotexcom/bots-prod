@@ -6,8 +6,9 @@ from unittest.mock import AsyncMock
 import pytest
 
 from potential.models.candidate_event import CandidateEvent
-from potential.models.enums import CardMode, EventType, FilterCategory, TrackStateKind
+from potential.models.enums import CardMode, EventType, FilterCategory
 from potential.models.list_page import ContactRow
+from potential.models.period_enums import PeriodKind
 from potential.services.list_service import ListPageService
 
 
@@ -90,7 +91,7 @@ async def test_rows_fully_populated(
     row = page.rows[0]
     assert row.id == 42
     assert row.name == "Маша"
-    assert row.track_a.kind == TrackStateKind.EMPTY
+    assert row.track_a.period_kind == PeriodKind.EMPTY
     assert row.card_mode == CardMode.NORMAL
 
 
