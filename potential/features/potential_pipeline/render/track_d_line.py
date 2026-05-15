@@ -39,7 +39,7 @@ def build_dif_line(state: DifTrackState, today: date) -> TrackLine | None:
     return None
 
 
-def _build_flight_line(state: DifTrackState, today: date) -> TrackLine | None:
+def build_flight_line(state: DifTrackState, today: date) -> TrackLine | None:
     if state.flight_phase is None or state.flight_date is None:
         return None
     if state.flight_phase == "rescheduled":
@@ -69,7 +69,7 @@ def build_track_d_lines(
     dif = build_dif_line(state, today)
     if dif:
         lines.append(dif)
-    flight = _build_flight_line(state, today)
+    flight = build_flight_line(state, today)
     if flight:
         lines.append(flight)
     return lines

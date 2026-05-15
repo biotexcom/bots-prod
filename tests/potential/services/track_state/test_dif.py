@@ -385,3 +385,65 @@ def test_flown_not_in_track_state() -> None:
     state = compute_track_d(events)
     assert state.dif_phase == "injected"
     assert state.flight_phase is None
+
+
+def test_not_joined_folds_as_flight_not_flown() -> None:
+    events = [
+        _ev(
+            1,
+            EventType.CONTACT_NOT_JOINED_PROGRAM,
+            {
+                "short_ru": "муж запретил",
+                "short_uz": "eri taqiqladi",
+                "full_ru": "муж запретил в последний момент",
+                "full_uz": "eri oxirgi daqiqada taqiqladi",
+            },
+            datetime(2026, 5, 10, 10, tzinfo=UTC),
+        ),
+    ]
+    state = compute_track_d(events)
+    assert state.flight_phase == "not_flown"
+    assert state.flight_date == date(2026, 5, 10)
+    assert state.flight_full_ru == "муж запретил в последний момент"
+
+
+def test_not_flown_reads_date_from_payload() -> None:
+    events = [
+        _ev(
+            1,
+            EventType.NOT_FLOWN,
+            {
+                "short_ru": "муж запретил",
+                "short_uz": "eri taqiqladi",
+                "not_flown_date": "2026-06-08",
+                "full_ru": "муж запретил",
+                "full_uz": "eri taqiqladi",
+                "original_lang": "ru",
+                "normalized_by_llm": True,
+            },
+            datetime(2026, 6, 10, 10, tzinfo=UTC),
+        ),
+    ]
+    state = compute_track_d(events)
+    assert state.flight_phase == "not_flown"
+    assert state.flight_date == date(2026, 6, 8)
+
+
+def test_not_flown_fallback_to_created_at() -> None:
+    events = [
+        _ev(
+            1,
+            EventType.NOT_FLOWN,
+            {
+                "short_ru": "отказ",
+                "short_uz": "rad",
+                "full_ru": "отказ",
+                "full_uz": "rad",
+                "original_lang": "ru",
+                "normalized_by_llm": True,
+            },
+            datetime(2026, 6, 10, 10, tzinfo=UTC),
+        ),
+    ]
+    state = compute_track_d(events)
+    assert state.flight_date == date(2026, 6, 10)

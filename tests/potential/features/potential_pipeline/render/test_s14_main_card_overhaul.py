@@ -179,6 +179,51 @@ class TestNoHistoryButton:
         )
 
 
+class TestWaitingCokeButtonStyle:
+    """Bug 4: WAITING_COKE + OTHER_ACTIVE → danger, not primary."""
+
+    def test_waiting_coke_with_other_active_uses_danger_style(self) -> None:
+        card = PotentialCardData(
+            contact=_contact(),
+            phones=[],
+            events=[],
+            track_a=PeriodTrackState(
+                kind=TrackStateKind.WAITING_COKE,
+                period_date=date(2026, 5, 10),
+            ),
+            track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
+            track_c=OtherTrackState(
+                kind=TrackStateKind.OTHER_ACTIVE,
+                end_date=date(2026, 6, 10),
+                description_ru="Диета",
+                description_uz="Dieta",
+            ),
+            final=None,
+            mode=CardMode.NORMAL,
+        )
+        kb = build_main_card_keyboard(card)
+        period_btn = kb.inline_keyboard[0][0]
+        assert period_btn.style == "danger"
+
+    def test_waiting_coke_without_other_active_uses_primary_style(self) -> None:
+        card = PotentialCardData(
+            contact=_contact(),
+            phones=[],
+            events=[],
+            track_a=PeriodTrackState(
+                kind=TrackStateKind.WAITING_COKE,
+                period_date=date(2026, 5, 10),
+            ),
+            track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
+            track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
+            final=None,
+            mode=CardMode.NORMAL,
+        )
+        kb = build_main_card_keyboard(card)
+        period_btn = kb.inline_keyboard[0][0]
+        assert period_btn.style == "primary"
+
+
 class TestDoctorRejectedDanger:
     """S14 Rule 1 — doctor-rejected card has danger-styled track buttons."""
 

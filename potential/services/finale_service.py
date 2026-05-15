@@ -182,9 +182,9 @@ class FinaleService:
 
         Phase S6 Phase 7. Per `docs/potential/final-flow.md` Ветка B:
         `contacts.status` is NOT modified — only the
-        `CONTACT_NOT_JOINED_PROGRAM` event is written. `compute_card_mode`
-        observes the new event on the next render and flips the card to
-        Mode 5 (NOT_JOINED). Single-event write — no transaction needed.
+        `CONTACT_NOT_JOINED_PROGRAM` event is written. Card stays NORMAL —
+        trainee can start a new cycle. Event folds as `flight_phase="not_flown"`
+        in Track D. Single-event write — no transaction needed.
 
         Returns the new event id. Raises `FinaleWriteError` for any DB failure
         (caller shows retry toast + logs exception).

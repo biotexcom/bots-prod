@@ -16,11 +16,7 @@ _FINALIZATION_MAP: dict[EventType, FinalStatus] = {
     EventType.CONTACT_JOINED_PROGRAM: FinalStatus.JOINED,
     EventType.CONTACT_ARCHIVED: FinalStatus.ARCHIVED,
     EventType.CONTACT_RETURNED_TO_QUEUE: FinalStatus.RETURNED_TO_QUEUE,
-    # REJECTED and NOT_JOINED are interim-final per main-card.md (Mode 3 / 5):
-    # contact stays in the list with limited buttons. Surfacing them here lets
-    # renderers and archive_flow read the bilingual reason from the same shape.
     EventType.CONTACT_REJECTED: FinalStatus.REJECTED,
-    EventType.CONTACT_NOT_JOINED_PROGRAM: FinalStatus.NOT_JOINED,
     EventType.FLOWN: FinalStatus.JOINED,
 }
 
@@ -32,7 +28,7 @@ class FinalState:
     reason_ru: str | None = None
     reason_uz: str | None = None
     # S13 sub-scope A: bilingual full-text body for the expandable accordion
-    # below the mode banner (REJECTED / NOT_JOINED / OTHER_ACTIVE).
+    # below the mode banner (REJECTED / OTHER_ACTIVE).
     full_ru: str = ""
     full_uz: str = ""
 

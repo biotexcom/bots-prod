@@ -49,6 +49,7 @@ from potential.services.track_state.filter_predicates import (
     matches_filter,
     matches_sub_filter,
 )
+from potential.services.track_state.fresh_cycle import compute_is_fresh_cycle
 from potential.services.track_state.priority import compute_priority_group
 from potential.services.track_state.sort_key import (
     compute_filtered_sort_key,
@@ -143,6 +144,7 @@ class ListPageService:
                     track_d=r.track_d,
                     final=r.final,
                     mode=r.card_mode,
+                    is_fresh_cycle=r.is_fresh_cycle,
                 )
             ]
             filtered.sort(
@@ -204,9 +206,7 @@ class ListPageService:
             filter=filter_,
             counts=counts,
             total_unfiltered=(
-                total_unfiltered
-                if filter_ is not None or search_query
-                else None
+                total_unfiltered if filter_ is not None or search_query else None
             ),
             prev_neighbour_row=prev_neighbour,
             next_neighbour_row=next_neighbour,
@@ -231,6 +231,7 @@ class ListPageService:
         track_d = compute_track_d(events)
         final = compute_finality(events)
         mode = compute_card_mode(events, (track_a, track_b, track_c), final)
+        is_fresh = compute_is_fresh_cycle(events)
         base = CandidateRow(
             id=contact.id,
             name=contact.name,
@@ -243,6 +244,7 @@ class ListPageService:
             priority_group=PriorityGroup.NEW,
             sort_key=(0, 0, 0.0, 0),
             track_d=track_d,
+            is_fresh_cycle=is_fresh,
         )
         group = compute_priority_group(base)
         with_group = copy.replace(base, priority_group=group)

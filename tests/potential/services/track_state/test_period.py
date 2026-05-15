@@ -956,3 +956,142 @@ def test_closed_negative_stopped_coke_carries_extension_count() -> None:
     state = compute_track_a(events, now=date(2026, 6, 3))
     assert state.kind == TrackStateKind.CLOSED_NEGATIVE
     assert state.extension_count == 1
+
+
+def test_full_ru_carries_through_period_started_to_waiting_coke() -> None:
+    events = [
+        _ev(
+            1,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "period_waiting", "expected_date": "2026-05-14"},
+            datetime(2026, 5, 1, 10, tzinfo=UTC),
+        ),
+        _ev(
+            2,
+            EventType.ACTION_EXTENDED,
+            {
+                "previous_event_id": 1,
+                "new_expected_date": "2026-05-20",
+                "full_ru": "муж в командировке",
+                "full_uz": "eri safarda",
+                "short_ru": "командировка",
+                "short_uz": "safar",
+                "original_lang": "ru",
+                "normalized_by_llm": True,
+            },
+            datetime(2026, 5, 5, 10, tzinfo=UTC),
+        ),
+        _ev(
+            3,
+            EventType.ACTION_COMPLETED,
+            {"reason_code": "period_started", "period_date": "2026-05-16"},
+            datetime(2026, 5, 16, 10, tzinfo=UTC),
+        ),
+    ]
+    state = compute_track_a(events, now=date(2026, 5, 17))
+    assert state.kind == TrackStateKind.WAITING_COKE
+    assert state.full_ru == "муж в командировке"
+    assert state.full_uz == "eri safarda"
+
+
+def test_full_ru_carries_through_coke_finished_to_closed_success() -> None:
+    events = [
+        _ev(
+            1,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "period_waiting", "expected_date": "2026-05-01"},
+            datetime(2026, 5, 1, 10, tzinfo=UTC),
+        ),
+        _ev(
+            2,
+            EventType.ACTION_COMPLETED,
+            {"reason_code": "period_started", "period_date": "2026-05-05"},
+            datetime(2026, 5, 5, 10, tzinfo=UTC),
+        ),
+        _ev(
+            3,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "coke_course", "start_date": "2026-05-06"},
+            datetime(2026, 5, 6, 10, tzinfo=UTC),
+        ),
+        _ev(
+            4,
+            EventType.COKE_EXTENDED,
+            {
+                "start_date": "2026-05-06",
+                "full_ru": "врач назначил ещё месяц",
+                "full_uz": "shifokor yana bir oy tayinladi",
+                "short_ru": "ещё месяц",
+                "short_uz": "yana bir oy",
+            },
+            datetime(2026, 5, 20, 10, tzinfo=UTC),
+        ),
+        _ev(
+            5,
+            EventType.ACTION_COMPLETED,
+            {"reason_code": "coke_course_finished", "end_date": "2026-06-16"},
+            datetime(2026, 6, 16, 10, tzinfo=UTC),
+        ),
+    ]
+    state = compute_track_a(events, now=date(2026, 6, 17))
+    assert state.kind == TrackStateKind.CLOSED_SUCCESS
+    assert state.full_ru == "врач назначил ещё месяц"
+    assert state.full_uz == "shifokor yana bir oy tayinladi"
+
+
+def test_period_cancelled_reads_cancel_date_from_payload() -> None:
+    events = [
+        _ev(
+            1,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "period_waiting", "expected_date": "2026-05-14"},
+            datetime(2026, 5, 1, 10, tzinfo=UTC),
+        ),
+        _ev(
+            2,
+            EventType.ACTION_CANCELLED,
+            {
+                "previous_event_id": 1,
+                "reason_code": "period_cancelled",
+                "short_ru": "муж против",
+                "short_uz": "eri qarshi",
+                "cancel_date": "2026-05-12",
+                "full_ru": "муж запретил",
+                "full_uz": "eri taqiqladi",
+                "original_lang": "ru",
+                "normalized_by_llm": True,
+            },
+            datetime(2026, 5, 13, 10, tzinfo=UTC),
+        ),
+    ]
+    state = compute_track_a(events, now=date(2026, 5, 14))
+    assert state.kind == TrackStateKind.CLOSED_NEGATIVE
+    assert state.closed_at == date(2026, 5, 12)
+
+
+def test_period_cancelled_fallback_to_created_at_when_no_cancel_date() -> None:
+    events = [
+        _ev(
+            1,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "period_waiting", "expected_date": "2026-05-14"},
+            datetime(2026, 5, 1, 10, tzinfo=UTC),
+        ),
+        _ev(
+            2,
+            EventType.ACTION_CANCELLED,
+            {
+                "previous_event_id": 1,
+                "reason_code": "period_cancelled",
+                "short_ru": "муж против",
+                "short_uz": "eri qarshi",
+                "full_ru": "муж запретил",
+                "full_uz": "eri taqiqladi",
+                "original_lang": "ru",
+                "normalized_by_llm": True,
+            },
+            datetime(2026, 5, 13, 10, tzinfo=UTC),
+        ),
+    ]
+    state = compute_track_a(events, now=date(2026, 5, 14))
+    assert state.closed_at == date(2026, 5, 13)

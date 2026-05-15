@@ -36,6 +36,11 @@ def _contact() -> Contact:
         name="Тест",
         created_at=datetime(2026, 5, 1),
         updated_at=datetime(2026, 5, 1),
+        age=29,
+        height=158,
+        weight=50,
+        children_count=1,
+        cesarean_count=0,
     )
 
 

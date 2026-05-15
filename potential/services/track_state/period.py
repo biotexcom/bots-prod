@@ -175,6 +175,8 @@ def compute_track_a(
                 state = PeriodTrackState(
                     kind=TrackStateKind.WAITING_COKE,
                     period_date=period_date,
+                    full_ru=state.full_ru,
+                    full_uz=state.full_uz,
                 )
             elif (
                 rc == ReasonCode.COKE_COURSE_FINISHED.value
@@ -196,6 +198,8 @@ def compute_track_a(
                     coke_total_days=total_days,
                     closed_reason_code=rc,
                     extension_count=extension_count,
+                    full_ru=state.full_ru,
+                    full_uz=state.full_uz,
                 )
                 coke_event_id = None
 
@@ -236,10 +240,16 @@ def compute_track_a(
             elif (
                 rc == ReasonCode.PERIOD_CANCELLED.value and waiting_event_id is not None
             ):
+                raw_cancel = p.get("cancel_date")
+                closed_at = (
+                    date.fromisoformat(str(raw_cancel))
+                    if raw_cancel
+                    else ev.created_at.date()
+                )
                 state = PeriodTrackState(
                     kind=TrackStateKind.CLOSED_NEGATIVE,
                     expected=expected,
-                    closed_at=ev.created_at.date(),
+                    closed_at=closed_at,
                     closed_reason_code=rc,
                     closed_reason_ru=reason_ru,
                     closed_reason_uz=reason_uz,

@@ -157,6 +157,9 @@ from potential.features.potential_pipeline.handlers.track_c.states import (
 from potential.features.potential_pipeline.handlers.track_c.sub_card_buttons import (
     create_sub_card_buttons_track_c_router,
 )
+from potential.features.potential_pipeline.handlers.track_d.dif_entry_picker import (
+    create_dif_entry_router,
+)
 from potential.features.potential_pipeline.handlers.track_d.dif_ok_picker import (
     create_dif_ok_router,
 )
@@ -165,6 +168,9 @@ from potential.features.potential_pipeline.handlers.track_d.dif_reschedule_flow 
 )
 from potential.features.potential_pipeline.handlers.track_d.dif_skip_flow import (
     create_dif_skip_router,
+)
+from potential.features.potential_pipeline.handlers.track_d.flight_entry_picker import (
+    create_flight_entry_router,
 )
 from potential.features.potential_pipeline.handlers.track_d.flight_reschedule_flow import (  # noqa: E501
     create_flight_reschedule_router,
@@ -176,8 +182,10 @@ from potential.features.potential_pipeline.handlers.track_d.not_flown_flow impor
     create_not_flown_router,
 )
 from potential.features.potential_pipeline.handlers.track_d.states import (
+    DifEntrySG,
     DifRescheduleSG,
     DifSkipSG,
+    FlightEntrySG,
     FlightRescheduleSG,
     NotFlownSG,
 )
@@ -248,6 +256,10 @@ def _register_text_states(content_mw: ContentFilterMiddleware) -> None:
     content_mw.register(_state_key(PeriodStartedPickerSG.waiting_date), calendar_rule)
     content_mw.register(_state_key(OtherCancelSG.waiting_cancel_date), calendar_rule)
     content_mw.register(_state_key(DifSkipSG.waiting_skip_date), calendar_rule)
+    content_mw.register(_state_key(PeriodCancelSG.waiting_cancel_date), calendar_rule)
+    content_mw.register(_state_key(DifEntrySG.waiting_date), calendar_rule)
+    content_mw.register(_state_key(FlightEntrySG.waiting_date), calendar_rule)
+    content_mw.register(_state_key(NotFlownSG.waiting_not_flown_date), calendar_rule)
 
 
 def register_all(
@@ -322,6 +334,8 @@ def register_all(
 
     # Track D
     parent.include_router(create_track_d_sub_card_router())
+    parent.include_router(create_dif_entry_router())
+    parent.include_router(create_flight_entry_router())
     parent.include_router(create_dif_ok_router())
     parent.include_router(create_fly_ok_router())
     parent.include_router(create_dif_skip_router())

@@ -208,19 +208,18 @@ async def handle_pot_card_action(
                 )
                 return
             if card.track_d.flight_phase != "rescheduled":
-                from potential.features.potential_pipeline.handlers.track_d.fly_ok_picker import (  # noqa: E501
-                    enter_fly_ok_picker,
+                from potential.features.potential_pipeline.handlers.track_d.flight_entry_picker import (  # noqa: E501
+                    enter_flight_entry_picker,
                 )
 
-                await enter_fly_ok_picker(
+                await enter_flight_entry_picker(
                     callback,
                     state,
                     contact_id,
                     card_fetcher=card_fetcher,
-                    from_main=True,
                 )
                 logger.info(
-                    "flight_dispatch_picker",
+                    "flight_dispatch_entry_picker",
                     telegram_id=telegram_id,
                     contact_id=contact_id,
                 )

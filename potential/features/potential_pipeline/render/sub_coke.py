@@ -10,7 +10,7 @@ from aiogram import Bot
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from libs.common.time import business_today
-from libs.telegram.colored_button import styled_button
+from libs.telegram.colored_button import ButtonStyle, styled_button
 from libs.telegram.edit_message import edit_message
 from potential.features.potential_pipeline.callbacks import (
     PeriodSub,
@@ -55,7 +55,10 @@ def _btn(
     )
 
 
-def build_sub_coke_keyboard(*, contact_id: int) -> InlineKeyboardMarkup:
+def build_sub_coke_keyboard(
+    *, contact_id: int, extension_count: int = 0
+) -> InlineKeyboardMarkup:
+    extend_style: ButtonStyle = "danger" if extension_count >= 1 else "primary"
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
@@ -64,10 +67,12 @@ def build_sub_coke_keyboard(*, contact_id: int) -> InlineKeyboardMarkup:
                     PeriodSubAction.COKE_FINISH,
                     contact_id=contact_id,
                 ),
-                _btn(
+                styled_button(
                     CokeActiveTemplates.btn_extend(),
-                    PeriodSubAction.COKE_EXTEND,
-                    contact_id=contact_id,
+                    PeriodSub(
+                        action=PeriodSubAction.COKE_EXTEND, contact_id=contact_id
+                    ).pack(),
+                    style=extend_style,
                 ),
             ],
             [
@@ -107,7 +112,10 @@ async def render_sub_coke(
         chat_id=telegram_id,
         message_id=msg_id,
         text=text,
-        reply_markup=build_sub_coke_keyboard(contact_id=card.contact.id),
+        reply_markup=build_sub_coke_keyboard(
+            contact_id=card.contact.id,
+            extension_count=state.extension_count,
+        ),
         parse_mode="HTML",
     )
 

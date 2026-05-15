@@ -112,20 +112,24 @@ class DifService:
         short_uz: str,
         original_lang: str,
         normalized_by_llm: bool,
+        not_flown_date: date | None = None,
         full_ru: str = "",
         full_uz: str = "",
     ) -> int:
+        payload: dict[str, object] = {
+            "short_ru": short_ru,
+            "short_uz": short_uz,
+            "full_ru": full_ru or short_ru,
+            "full_uz": full_uz or short_uz,
+            "original_lang": original_lang,
+            "normalized_by_llm": normalized_by_llm,
+        }
+        if not_flown_date is not None:
+            payload["not_flown_date"] = not_flown_date.isoformat()
         eid = await self._events.append(
             contact_id=contact_id,
             event_type=EventType.NOT_FLOWN,
-            payload={
-                "short_ru": short_ru,
-                "short_uz": short_uz,
-                "full_ru": full_ru or short_ru,
-                "full_uz": full_uz or short_uz,
-                "original_lang": original_lang,
-                "normalized_by_llm": normalized_by_llm,
-            },
+            payload=payload,
             created_by=telegram_id,
         )
         logger.info(

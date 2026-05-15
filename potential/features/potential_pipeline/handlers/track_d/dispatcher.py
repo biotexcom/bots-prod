@@ -4,7 +4,7 @@ Mirrors track_c/dispatcher.py. NOT a standalone router. Card handler calls
 handle_dif_entry after the exclusivity guard.
 
 Branch table:
-- dif_phase is None / "injected" / "skipped" → enter_dif_ok_picker (calendar)
+- dif_phase not rescheduled → enter_dif_entry_picker (reschedule)
 - dif_phase == "rescheduled" → render sub-dif
 """
 
@@ -53,22 +53,21 @@ async def handle_dif_entry(
     dif_phase = card.track_d.dif_phase
 
     if dif_phase != "rescheduled":
-        from potential.features.potential_pipeline.handlers.track_d.dif_ok_picker import (  # noqa: E501
-            enter_dif_ok_picker,
+        from potential.features.potential_pipeline.handlers.track_d.dif_entry_picker import (  # noqa: E501
+            enter_dif_entry_picker,
         )
 
         logger.info(
-            "track_d_dispatch_picker",
+            "track_d_dispatch_entry_picker",
             telegram_id=telegram_id,
             contact_id=contact_id,
             from_phase=dif_phase,
         )
-        await enter_dif_ok_picker(
+        await enter_dif_entry_picker(
             callback,
             state,
             contact_id,
             card_fetcher=card_fetcher,
-            from_main=True,
         )
         return
 

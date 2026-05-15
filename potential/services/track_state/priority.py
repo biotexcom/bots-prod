@@ -84,22 +84,11 @@ def group_for_track(row: CandidateRow, track_letter: str) -> PriorityGroup:
     return _TRACK_TO_GROUP[track_letter].get(kind, PriorityGroup.IDLE)
 
 
-def _has_any_events(row: CandidateRow) -> bool:
-    if row.track_a.kind != TrackStateKind.EMPTY:
-        return True
-    if row.track_b.kind != TrackStateKind.EMPTY:
-        return True
-    if row.track_c.kind != TrackStateKind.EMPTY:
-        return True
-    td = row.track_d
-    return td.dif_phase is not None or td.flight_phase is not None
-
-
 def compute_priority_group(row: CandidateRow) -> PriorityGroup:
     visible = list_visible_tracks(row)
     if visible:
         groups = [group_for_track(row, t) for t in visible]
         return min(groups)
-    if not _has_any_events(row):
+    if row.is_fresh_cycle:
         return PriorityGroup.NEW
     return PriorityGroup.IDLE

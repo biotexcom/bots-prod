@@ -1,4 +1,4 @@
-"""period_cancel_flow: create_period_cancel_router (Phase S12 one-step)."""
+"""period_cancel_flow: create_period_cancel_router (compound 2-stage)."""
 
 from __future__ import annotations
 
@@ -13,18 +13,14 @@ def test_router_has_name() -> None:
     assert router.name == "period_cancel_flow"
 
 
-def test_router_registers_cancel_callback_handler() -> None:
-    """Phase S12 one-step: SAVE moved to a `@parent.message(SG.waiting_input,
-    F.text)` handler; only CANCEL remains on `callback_query`. Inner libs/flows
-    router contributes its entry handler via `include_router`.
+def test_router_registers_compound_callback_handlers() -> None:
+    """Bug 1: compound 2-stage has 3 callback handlers on parent:
+    stage1_cancel, stage2_calendar_step, stage2_cancel.
     """
     router = create_period_cancel_router()
-    assert len(router.callback_query.handlers) == 1
+    assert len(router.callback_query.handlers) == 3
 
 
-def test_sg_only_has_waiting_input() -> None:
-    """Phase S12 — confirm/manual/manual_confirm states removed."""
+def test_sg_has_waiting_input_and_cancel_date() -> None:
     assert hasattr(PeriodCancelSG, "waiting_input")
-    assert not hasattr(PeriodCancelSG, "waiting_confirm")
-    assert not hasattr(PeriodCancelSG, "waiting_manual")
-    assert not hasattr(PeriodCancelSG, "waiting_manual_confirm")
+    assert hasattr(PeriodCancelSG, "waiting_cancel_date")

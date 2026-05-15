@@ -235,7 +235,7 @@ def test_not_joined_mode_renders_no_banner_post_s14_task_5_4() -> None:
         reason_ru="custom",
         reason_uz="custom",
     )
-    text = build_main_card_text(_mk_card(CardMode.NOT_JOINED, final=final))
+    text = build_main_card_text(_mk_card(CardMode.NORMAL, final=final))
     assert "Не попала" not in text
 
 

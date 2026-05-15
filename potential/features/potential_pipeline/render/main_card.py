@@ -151,6 +151,13 @@ _CLOSED_KINDS = frozenset(
 
 
 _INACTIVE_KINDS = _CLOSED_KINDS | {TrackStateKind.EMPTY, TrackStateKind.WAITING_COKE}
+_REQUIRED_ANKETA_FIELDS: tuple[str, ...] = (
+    "age",
+    "height",
+    "weight",
+    "children_count",
+    "cesarean_count",
+)
 
 
 def _is_track_abc_active(
@@ -259,13 +266,6 @@ def build_main_card_keyboard(
 
     return_btn, archive_btn = _archive_callback_buttons(card)
 
-    if mode == CardMode.NOT_JOINED:
-        nj_rows = [
-            _row(return_btn, archive_btn),
-            _row(edit_btn, back_btn),
-        ]
-        return InlineKeyboardMarkup(inline_keyboard=[r for r in nj_rows if r])
-
     active_count = count_active_actions(card)
     track_a_label = _track_a_label(card.track_a.kind)
     track_b_label = _track_b_label(card.track_b.substage)
@@ -275,13 +275,18 @@ def build_main_card_keyboard(
         is_active=_is_track_abc_active(card.track_a),
         active_count=active_count,
     )
-    if card.track_a.kind == TrackStateKind.WAITING_COKE:
+    if (
+        card.track_a.kind == TrackStateKind.WAITING_COKE
+        and card.track_c.kind != TrackStateKind.OTHER_ACTIVE
+    ):
         style_a = "primary"
     style_b = _action_btn_style(
         card,
         is_active=_is_track_abc_active(card.track_b),
         active_count=active_count,
     )
+    if any(getattr(card.contact, f, None) is None for f in _REQUIRED_ANKETA_FIELDS):
+        style_b = "danger"
     style_c = _compute_other_style(card, active_count)
     style_dif = _action_btn_style(
         card,

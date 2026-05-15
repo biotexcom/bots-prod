@@ -131,8 +131,9 @@ donor rejection downgrades it to `🎯 <b>Сурмама</b>` without mutating `
 | Mode | Visible buttons |
 |---|---|
 | NORMAL | All 9 buttons (5 track + edit + return + archive + back) |
-| NOT_JOINED | `[↩️ В обзвон]` `[🗑 В архив]` `[✏️ Изменить]` `[◀ К списку]` |
 | IN_PROGRAM | `[✏️ Изменить]` `[◀ К списку]` |
+
+**S30:** `NOT_JOINED` mode removed. After "Не попала в программу" the card stays NORMAL with all 9 buttons — trainee can start a new cycle.
 
 ### 2.1.0b Three-color button system (S23a §1)
 
@@ -152,8 +153,14 @@ donor rejection downgrades it to `🎯 <b>Сурмама</b>` without mutating `
 | 0 | All blue | Blue |
 | 1 | 1 green + 3 blue | Red |
 | 2 | 2 green + 2 red | Red |
-| Другое active | All 4 red | Green |
+| Другое active | All 4 red (incl. Коки) | Green |
 | Doctor rejected | All 5 red | Red |
+
+**S30 rules:**
+- **Коки + Другое active:** `💊 Коки` button is `danger` (red), not `primary`. Without Другое: `primary` (blue).
+- **Coke extend limit:** `📅 Продлить` button styled `danger` after 1 extension. Popup: `⚠️ Продлить можно только 1 раз`. Max 1 extension.
+- **Track A accordion carry-forward:** `full_ru`/`full_uz` survives PERIOD_STARTED → WAITING_COKE and COKE_COURSE_FINISHED → CLOSED_SUCCESS transitions.
+- **Period cancel button renamed:** `❌ Не начались` → `❌ Отказ` / `❌ Rad etish`.
 
 ### 2.1.0d Button blocking popups (S23a)
 
@@ -169,7 +176,7 @@ donor rejection downgrades it to `🎯 <b>Сурмама</b>` without mutating `
 ### 2.1.1 S15b — Pre-analyses gate (validation + program choice)
 
 When the trainee taps `[🧪 Анализы]` from the main card AND `track_b.kind ∈ {EMPTY, CLOSED_SUCCESS, CLOSED_NEGATIVE}`:
-1. **Anketa validation.** All 5 fields MUST be non-NULL: `age`, `height`, `weight`, `children_count`, `cesarean_count`. If any is NULL → popup `⚠️ Заполни анкету полностью`.
+1. **Anketa validation.** All 5 fields MUST be non-NULL: `age`, `height`, `weight`, `children_count`, `cesarean_count`. If any is NULL → popup `⚠️ Заполни анкету полностью`. **S30:** Button `🧪 Анализы` also styled `danger` (red) when anketa incomplete — visual warning before popup.
 2. **Age branching** (only when validation passes):
    - `age ≤ 31` AND `program_type IS NULL` → 2-button program-choice screen.
    - `age > 31` → set `program_type='surrogate'` once, proceed to picker.
@@ -217,6 +224,11 @@ All `[📅 Перенести]` / `[📅 Продлить]` buttons use compound
 2. Stage 2: DatePicker for new date → transactional service write → main card render.
 - CANCEL on either stage → source sub-card (no event written).
 - Every CANCEL handler has `StateFilter` (drift-lock enforces).
+**S30 additions:**
+- `[❌ Отказ]` (period cancel) → compound 2-stage (LLM → calendar for cancel_date).
+- `[❌ Не улетела]` (not_flown) → compound 2-stage (LLM → calendar for not_flown_date).
+- `[💉 ДИФ]` entry (no DIF assigned) → direct calendar → `DIF_RESCHEDULED` (not `DIF_INJECTED`).
+- `[✈️ Вылет]` entry (no flight assigned) → direct calendar → `FLIGHT_RESCHEDULED` (not `FLOWN`).
 
 ---
 

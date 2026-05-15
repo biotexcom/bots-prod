@@ -63,11 +63,8 @@ class PeriodWaitingTemplates:
         return _t(ru="📅 Перенести", uz="📅 Ko'chirish")
 
     @staticmethod
-    def btn_period_not_started() -> str:
-        # Phase S14 §7.7 Rule 6: relabeled `[❌ Отменить]` → `[❌ Не начались]`.
-        # Underlying action (WAITING_CANCEL) unchanged — closes the waiting
-        # cycle as a negative outcome.
-        return _t(ru="❌ Не начались", uz="❌ Boshlanmagan")
+    def btn_refusal() -> str:
+        return _t(ru="❌ Отказ", uz="❌ Rad etish")
 
     @staticmethod
     def btn_back() -> str:
@@ -122,6 +119,13 @@ class CokeActiveTemplates:
         return _t(
             ru=f"📅 Продлить коки: «{preview}»\nНовая дата начала:",
             uz=f"📅 Kokini uzaytirish: «{preview}»\nYangi boshlanish sanasi:",
+        )
+
+    @staticmethod
+    def popup_extend_limit() -> str:
+        return _t(
+            ru="⚠️ Продлить можно только 1 раз",
+            uz="⚠️ Faqat 1 marta uzaytirish mumkin",
         )
 
     @staticmethod

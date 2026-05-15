@@ -40,13 +40,13 @@ def _card(
     card.contact = MagicMock()
     card.contact.id = contact_id
     card.contact.name = "Test"
-    card.contact.age = None
+    card.contact.age = 29
     card.contact.city = None
-    card.contact.height = None
-    card.contact.weight = None
+    card.contact.height = 158
+    card.contact.weight = 50
     card.contact.blood_type = None
-    card.contact.children_count = None
-    card.contact.cesarean_count = None
+    card.contact.children_count = 1
+    card.contact.cesarean_count = 0
     card.contact.program_type = None
     card.phones = []
     return card

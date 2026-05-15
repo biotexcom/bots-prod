@@ -110,3 +110,53 @@ def test_track_b_button_label_uz(
 ) -> None:
     card = _mk_card(substage=substage, kind=kind)
     assert _track_b_button_text(card) == expected_label
+
+
+class TestAnketaIncompleteStyle:
+    def test_analyses_button_danger_when_anketa_incomplete(self) -> None:
+        card = PotentialCardData(
+            contact=Contact(
+                id=1,
+                name="Маша",
+                created_at=datetime(2026, 4, 1),
+                updated_at=datetime(2026, 4, 1),
+                age=29,
+                height=None,
+                weight=None,
+            ),
+            phones=[],
+            events=[],
+            track_a=PeriodTrackState(kind=TrackStateKind.EMPTY),
+            track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
+            track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
+            final=None,
+            mode=CardMode.NORMAL,
+        )
+        kb = build_main_card_keyboard(card)
+        analyses_btn = kb.inline_keyboard[0][1]
+        assert analyses_btn.style == "danger"
+
+    def test_analyses_button_not_danger_when_anketa_complete(self) -> None:
+        card = PotentialCardData(
+            contact=Contact(
+                id=1,
+                name="Маша",
+                created_at=datetime(2026, 4, 1),
+                updated_at=datetime(2026, 4, 1),
+                age=29,
+                height=158,
+                weight=50,
+                children_count=1,
+                cesarean_count=0,
+            ),
+            phones=[],
+            events=[],
+            track_a=PeriodTrackState(kind=TrackStateKind.EMPTY),
+            track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
+            track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
+            final=None,
+            mode=CardMode.NORMAL,
+        )
+        kb = build_main_card_keyboard(card)
+        analyses_btn = kb.inline_keyboard[0][1]
+        assert analyses_btn.style != "danger"

@@ -21,12 +21,17 @@ class DifRescheduleSG(StatesGroup):
     waiting_date = State()
 
 
+class DifEntrySG(StatesGroup):
+    waiting_date = State()
+
+
 class FlyOkSG(StatesGroup):
     waiting_date = State()
 
 
 class NotFlownSG(StatesGroup):
     waiting_input = State()
+    waiting_not_flown_date = State()
 
 
 class FlightRescheduleSG(StatesGroup):
@@ -34,10 +39,16 @@ class FlightRescheduleSG(StatesGroup):
     waiting_date = State()
 
 
+class FlightEntrySG(StatesGroup):
+    waiting_date = State()
+
+
 __all__ = [
+    "DifEntrySG",
     "DifOkSG",
     "DifRescheduleSG",
     "DifSkipSG",
+    "FlightEntrySG",
     "FlightRescheduleSG",
     "FlyOkSG",
     "NotFlownSG",

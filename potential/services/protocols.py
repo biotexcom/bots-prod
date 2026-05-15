@@ -142,6 +142,7 @@ class PeriodCanceller(Protocol):
         short_uz: str,
         original_lang: Literal["ru", "uz"],
         normalized_by_llm: bool,
+        cancel_date: date | None = None,
         full_ru: str = "",
         full_uz: str = "",
     ) -> int: ...
@@ -525,8 +526,9 @@ class NotJoinedMarker(Protocol):
     """FinaleService.mark_not_joined_program — single-event write.
 
     `contacts.status` is NOT modified (per `final-flow.md` Ветка B): only the
-    `CONTACT_NOT_JOINED_PROGRAM` event is appended; `compute_card_mode` flips
-    the card to Mode 5 on the next render.
+    `CONTACT_NOT_JOINED_PROGRAM` event is appended. Card stays NORMAL —
+    trainee can start a new cycle. Event folds as `flight_phase="not_flown"`
+    in Track D.
     """
 
     async def mark_not_joined_program(
@@ -644,6 +646,7 @@ class NotFlownMarker(Protocol):
         short_uz: str,
         original_lang: str,
         normalized_by_llm: bool,
+        not_flown_date: date | None = None,
         full_ru: str = "",
         full_uz: str = "",
     ) -> int: ...

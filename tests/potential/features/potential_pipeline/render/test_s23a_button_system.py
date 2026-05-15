@@ -8,7 +8,6 @@ from aiogram.types import InlineKeyboardMarkup
 
 from call_bot.models.contact import Contact
 from libs.i18n import _lang_var
-from potential.features.potential_pipeline.callbacks import CardAction, PotCard
 from potential.features.potential_pipeline.render.main_card import (
     _action_btn_style,
     _compute_other_style,
@@ -86,16 +85,12 @@ class TestCountActiveActions:
         assert count_active_actions(card) == 1
 
     def test_track_b_analysis_active_counts(self) -> None:
-        card = _card(
-            track_b=AnalysisTrackState(kind=TrackStateKind.ANALYSIS_ACTIVE)
-        )
+        card = _card(track_b=AnalysisTrackState(kind=TrackStateKind.ANALYSIS_ACTIVE))
         assert count_active_actions(card) == 1
 
     def test_dif_rescheduled_counts(self) -> None:
         card = _card(
-            track_d=DifTrackState(
-                dif_phase="rescheduled", dif_date=date(2026, 6, 1)
-            )
+            track_d=DifTrackState(dif_phase="rescheduled", dif_date=date(2026, 6, 1))
         )
         assert count_active_actions(card) == 1
 
@@ -142,9 +137,7 @@ class TestCountActiveActions:
         assert count_active_actions(card) == 0
 
     def test_other_active_not_counted(self) -> None:
-        card = _card(
-            track_c=OtherTrackState(kind=TrackStateKind.OTHER_ACTIVE)
-        )
+        card = _card(track_c=OtherTrackState(kind=TrackStateKind.OTHER_ACTIVE))
         assert count_active_actions(card) == 0
 
 
@@ -166,9 +159,7 @@ class TestActionBtnStyle:
         assert _action_btn_style(card, is_active=True, active_count=2) == "success"
 
     def test_other_active_all_danger(self) -> None:
-        card = _card(
-            track_c=OtherTrackState(kind=TrackStateKind.OTHER_ACTIVE)
-        )
+        card = _card(track_c=OtherTrackState(kind=TrackStateKind.OTHER_ACTIVE))
         assert _action_btn_style(card, is_active=False, active_count=0) == "danger"
 
     def test_doctor_rejected_all_danger(self) -> None:
@@ -189,9 +180,7 @@ class TestComputeOtherStyle:
         assert _compute_other_style(_card(), 1) == "danger"
 
     def test_other_active_is_success(self) -> None:
-        card = _card(
-            track_c=OtherTrackState(kind=TrackStateKind.OTHER_ACTIVE)
-        )
+        card = _card(track_c=OtherTrackState(kind=TrackStateKind.OTHER_ACTIVE))
         assert _compute_other_style(card, 0) == "success"
 
     def test_doctor_rejected_is_danger(self) -> None:
@@ -204,9 +193,7 @@ class TestComputeOtherStyle:
         assert _compute_other_style(card, 0) == "danger"
 
 
-def _find_button(
-    kb: InlineKeyboardMarkup, text_prefix: str
-) -> object | None:
+def _find_button(kb: InlineKeyboardMarkup, text_prefix: str) -> object | None:
     for row in kb.inline_keyboard:
         for btn in row:
             if btn.text.startswith(text_prefix):
@@ -254,16 +241,16 @@ class TestKeyboardLayout:
 
 
 class TestKeyboardModeVisibility:
-    def test_not_joined_shows_limited_buttons(self) -> None:
-        card = _card(mode=CardMode.NOT_JOINED)
+    def test_normal_shows_all_buttons(self) -> None:
+        card = _card(mode=CardMode.NORMAL)
         kb = build_main_card_keyboard(card, webapp_url="https://test.com")
         texts = _all_button_texts(kb)
         assert any("↩️" in t for t in texts)
         assert any("🗑" in t for t in texts)
         assert any("✏️" in t for t in texts)
         assert any("◀" in t for t in texts)
-        assert not any("🌙" in t for t in texts)
-        assert not any("🧪" in t for t in texts)
+        assert any("🌙" in t for t in texts)
+        assert any("🧪" in t for t in texts)
 
     def test_in_program_shows_2_buttons(self) -> None:
         card = _card(mode=CardMode.IN_PROGRAM)
@@ -301,9 +288,7 @@ class TestKeyboardButtonStyles:
         assert flight is not None and flight.style == "danger"  # type: ignore[union-attr]
 
     def test_other_active_all_actions_red(self) -> None:
-        card = _card(
-            track_c=OtherTrackState(kind=TrackStateKind.OTHER_ACTIVE)
-        )
+        card = _card(track_c=OtherTrackState(kind=TrackStateKind.OTHER_ACTIVE))
         kb = build_main_card_keyboard(card)
         period = _find_button(kb, "🌙")
         dif = _find_button(kb, "💉")

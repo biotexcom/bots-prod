@@ -61,7 +61,7 @@ def _card(
     children: int = 1,
 ) -> PotentialCardData:
     final: FinalState | None = None
-    if mode in {CardMode.REJECTED, CardMode.IN_PROGRAM, CardMode.NOT_JOINED}:
+    if mode in {CardMode.REJECTED, CardMode.IN_PROGRAM}:
         status = (
             FinalStatus.JOINED if mode == CardMode.IN_PROGRAM else FinalStatus.ARCHIVED
         )

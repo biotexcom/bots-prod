@@ -77,7 +77,7 @@ def build_sub_period_keyboard(*, contact_id: int) -> InlineKeyboardMarkup:
                     contact_id=contact_id,
                 ),
                 _btn(
-                    PeriodWaitingTemplates.btn_period_not_started(),
+                    PeriodWaitingTemplates.btn_refusal(),
                     PeriodSubAction.WAITING_CANCEL,
                     contact_id=contact_id,
                 ),

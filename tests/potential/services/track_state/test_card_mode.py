@@ -47,9 +47,9 @@ def test_rejected_event_interim_mode() -> None:
     assert compute_card_mode(events, EMPTY_TRACKS, None) == CardMode.REJECTED
 
 
-def test_not_joined_event_interim_mode() -> None:
+def test_not_joined_returns_normal() -> None:
     events = [_ev(EventType.CONTACT_NOT_JOINED_PROGRAM)]
-    assert compute_card_mode(events, EMPTY_TRACKS, None) == CardMode.NOT_JOINED
+    assert compute_card_mode(events, EMPTY_TRACKS, None) == CardMode.NORMAL
 
 
 def test_other_track_active_switches_to_other_active_mode() -> None:

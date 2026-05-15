@@ -23,6 +23,7 @@ _TRACK_D_TYPES = frozenset(
         EventType.DIF_RESCHEDULED,
         EventType.FLIGHT_RESCHEDULED,
         EventType.NOT_FLOWN,
+        EventType.CONTACT_NOT_JOINED_PROGRAM,
     }
 )
 
@@ -81,6 +82,19 @@ def compute_track_d(events: Iterable[CandidateEvent]) -> DifTrackState:
             flight_full_uz = str(p.get("full_uz", ""))
 
         elif ev.event_type == EventType.NOT_FLOWN:
+            flight_phase = "not_flown"
+            raw_nf_date = p.get("not_flown_date")
+            flight_date = (
+                date.fromisoformat(str(raw_nf_date))
+                if raw_nf_date
+                else ev.created_at.date()
+            )
+            flight_short_ru = str(p.get("short_ru", ""))
+            flight_short_uz = str(p.get("short_uz", ""))
+            flight_full_ru = str(p.get("full_ru", ""))
+            flight_full_uz = str(p.get("full_uz", ""))
+
+        elif ev.event_type == EventType.CONTACT_NOT_JOINED_PROGRAM:
             flight_phase = "not_flown"
             flight_date = ev.created_at.date()
             flight_short_ru = str(p.get("short_ru", ""))

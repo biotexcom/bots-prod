@@ -37,6 +37,7 @@ from potential.services.track_state import (
     compute_track_d,
 )
 from potential.services.track_state.filter_predicates import matches_filter
+from potential.services.track_state.fresh_cycle import compute_is_fresh_cycle
 
 logger = structlog.get_logger(__name__)
 
@@ -73,6 +74,7 @@ class FilterCountsService:
             track_d = compute_track_d(events)
             final = compute_finality(events)
             mode = compute_card_mode(events, (track_a, track_b, track_c), final)
+            is_fresh = compute_is_fresh_cycle(events)
             for cat in FilterCategory:
                 if matches_filter(
                     cat,
@@ -82,6 +84,7 @@ class FilterCountsService:
                     track_d=track_d,
                     final=final,
                     mode=mode,
+                    is_fresh_cycle=is_fresh,
                 ):
                     counts[cat] += 1
 

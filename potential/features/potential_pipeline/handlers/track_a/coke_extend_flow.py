@@ -7,11 +7,12 @@ After LLM normalization, date is automatic (business_today()).
 from __future__ import annotations
 
 import structlog
-from aiogram import Bot, F, Router
+from aiogram import Bot, F, Router, flags
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import CallbackQuery, Message
+from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
+from aiogram.utils.callback_answer import CallbackAnswer
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
@@ -24,12 +25,16 @@ from libs.flows.text_input_llm import (
     create_text_input_llm_router,
     normalize_text_input,
 )
+from libs.i18n import _lang_var
+from libs.telegram.colored_button import styled_button
+from libs.telegram.edit_message import edit_message
 from libs.templates.flows import FlowPrompts, flow_prompt_text_input
 from potential.features.potential_pipeline.callbacks import (
     PeriodSub,
     PeriodSubAction,
 )
 from potential.features.potential_pipeline.render.flow_screen import (
+    build_flow_screen_text,
     make_flow_screen_builder,
 )
 from potential.features.potential_pipeline.render.llm_error_banner import (
@@ -40,6 +45,9 @@ from potential.features.potential_pipeline.render.main_card import (
 )
 from potential.features.potential_pipeline.render.sub_coke import (
     fire_and_forget_sub_coke_render,
+)
+from potential.features.potential_pipeline.templates.period_templates import (
+    CokeActiveTemplates,
 )
 from potential.services.protocols import CardFetcher, CokeExtender, LLMNormalizer
 
@@ -59,6 +67,57 @@ def create_coke_extend_router() -> Router:
         screen_builder=make_flow_screen_builder(track_context="coke"),
     )
     parent = Router(name="coke_extend_flow")
+
+    @parent.callback_query(PeriodSub.filter(F.action == PeriodSubAction.COKE_EXTEND))
+    @flags.callback_answer(pre=False)
+    @inject
+    async def guard_extend_limit(
+        cb: CallbackQuery,
+        callback_data: PeriodSub,
+        callback_answer: CallbackAnswer,
+        state: FSMContext,
+        card_fetcher: FromDishka[CardFetcher],
+    ) -> None:
+        assert cb.from_user is not None
+        assert cb.bot is not None
+        assert isinstance(cb.message, Message)
+        telegram_id = cb.from_user.id
+        contact_id = callback_data.contact_id
+        card = await card_fetcher.fetch_card(
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+        )
+        if card.track_a.extension_count >= 1:
+            callback_answer.text = CokeActiveTemplates.popup_extend_limit()
+            logger.info(
+                "coke_extend_blocked_limit",
+                telegram_id=telegram_id,
+                contact_id=contact_id,
+                extension_count=card.track_a.extension_count,
+            )
+            return
+        lang = _lang_var.get()
+        prompt = await flow_prompt_text_input(telegram_id, contact_id, lang)
+        header = build_flow_screen_text(card=card, track_context="coke")
+        text = f"{header}\n\n{prompt}" if header else prompt
+        await state.update_data(
+            contact_id=contact_id,
+            entry_thread_id=cb.message.message_thread_id or 0,
+            entry_msg_id=cb.message.message_id,
+        )
+        await state.set_state(CokeExtendSG.waiting_input)
+        cancel_btn = styled_button(
+            FlowPrompts.flow_cancel_label(),
+            FlowStepCb(step=FlowStepAction.CANCEL).pack(),
+        )
+        await edit_message(
+            cb.bot,
+            chat_id=telegram_id,
+            message_id=cb.message.message_id,
+            text=text,
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=[[cancel_btn]]),
+        )
+
     parent.include_router(create_text_input_llm_router(config))
 
     @parent.message(CokeExtendSG.waiting_input, F.text)

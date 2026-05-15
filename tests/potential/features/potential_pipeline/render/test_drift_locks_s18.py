@@ -56,7 +56,9 @@ def test_dl_s18_2_track_c_uses_bookmark_not_thought_bubble() -> None:
 
 def test_dl_s18_3_format_list_name_returns_verbatim() -> None:
     assert format_list_name("Дилнора Ахмедова") == "Дилнора Ахмедова"
-    assert format_list_name("Камила Исраилова Каримовна") == "Камила Исраилова Каримовна"
+    assert (
+        format_list_name("Камила Исраилова Каримовна") == "Камила Исраилова Каримовна"
+    )
     two_word = format_list_name("Шахноза Хошимова")
     assert "." not in two_word
 
@@ -70,34 +72,67 @@ def test_dl_s18_5_list_visible_tracks_exclusivity() -> None:
 
     def _r(**kw: object) -> CandidateRow:
         defaults: dict = dict(
-            id=1, name="X", pipeline_added_at=datetime(2026, 4, 1),
-            track_a=PeriodTrackState(), track_b=AnalysisTrackState(),
-            track_c=OtherTrackState(), track_d=DifTrackState(),
-            final=None, card_mode=CardMode.NORMAL,
-            priority_group=PriorityGroup.NEW, sort_key=(0, 0, 0.0, 0),
+            id=1,
+            name="X",
+            pipeline_added_at=datetime(2026, 4, 1),
+            track_a=PeriodTrackState(),
+            track_b=AnalysisTrackState(),
+            track_c=OtherTrackState(),
+            track_d=DifTrackState(),
+            final=None,
+            card_mode=CardMode.NORMAL,
+            priority_group=PriorityGroup.NEW,
+            sort_key=(0, 0, 0.0, 0),
         )
         defaults.update(kw)
         return CandidateRow(**defaults)
 
-    assert list_visible_tracks(_r(
-        track_a=PeriodTrackState(kind=TrackStateKind.COKE_ACTIVE, coke_day=10, coke_start=today - timedelta(days=9)),
-        track_c=OtherTrackState(kind=TrackStateKind.OTHER_ACTIVE, end_date=today + timedelta(days=10)),
-    )) == ["C"]
+    assert list_visible_tracks(
+        _r(
+            track_a=PeriodTrackState(
+                kind=TrackStateKind.COKE_ACTIVE,
+                coke_day=10,
+                coke_start=today - timedelta(days=9),
+            ),
+            track_c=OtherTrackState(
+                kind=TrackStateKind.OTHER_ACTIVE, end_date=today + timedelta(days=10)
+            ),
+        )
+    ) == ["C"]
 
-    result = list_visible_tracks(_r(
-        track_a=PeriodTrackState(kind=TrackStateKind.COKE_ACTIVE, coke_day=17, coke_start=today - timedelta(days=16)),
-        track_d=DifTrackState(dif_phase="rescheduled", dif_date=today + timedelta(days=5)),
-    ))
+    result = list_visible_tracks(
+        _r(
+            track_a=PeriodTrackState(
+                kind=TrackStateKind.COKE_ACTIVE,
+                coke_day=17,
+                coke_start=today - timedelta(days=16),
+            ),
+            track_d=DifTrackState(
+                dif_phase="rescheduled", dif_date=today + timedelta(days=5)
+            ),
+        )
+    )
     assert set(result) == {"A", "D"}
 
-    assert list_visible_tracks(_r(
-        track_d=DifTrackState(dif_phase="rescheduled", dif_date=today + timedelta(days=5)),
-    )) == ["D"]
+    assert list_visible_tracks(
+        _r(
+            track_d=DifTrackState(
+                dif_phase="rescheduled", dif_date=today + timedelta(days=5)
+            ),
+        )
+    ) == ["D"]
 
-    result = list_visible_tracks(_r(
-        track_a=PeriodTrackState(kind=TrackStateKind.WAITING_PERIOD, expected=today + timedelta(days=3)),
-        track_b=AnalysisTrackState(kind=TrackStateKind.ANALYSIS_ACTIVE, appointment_date=today + timedelta(days=5)),
-    ))
+    result = list_visible_tracks(
+        _r(
+            track_a=PeriodTrackState(
+                kind=TrackStateKind.WAITING_PERIOD, expected=today + timedelta(days=3)
+            ),
+            track_b=AnalysisTrackState(
+                kind=TrackStateKind.ANALYSIS_ACTIVE,
+                appointment_date=today + timedelta(days=5),
+            ),
+        )
+    )
     assert set(result) == {"A", "B"}
 
     assert list_visible_tracks(_r()) == []
@@ -114,7 +149,7 @@ def test_dl_s18_6_no_rejected_not_joined_in_list_code() -> None:
         _RENDER_DIR / "track_d_list_line.py",
         _TEMPLATES_DIR / "list.py",
     ]
-    forbidden = ["CardMode.REJECTED", "CardMode.NOT_JOINED", "PriorityGroup.REJECTED", "PriorityGroup.NOT_JOINED"]
+    forbidden = ["CardMode.REJECTED", "PriorityGroup.REJECTED"]
     for fpath in list_code_files:
         src = fpath.read_text()
         for pattern in forbidden:

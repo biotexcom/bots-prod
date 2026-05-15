@@ -35,7 +35,7 @@
 
 | Категория | Лейбл | Сортировка |
 |---|---|---|
-| Новые | `🆕` | по `pipeline_added_at` desc |
+| Новые | `🆕` | по `pipeline_added_at` desc (S30: `is_fresh_cycle=True`) |
 | Track A | `💊🌙` | коки → месячные |
 | Track B | `🥼🤒🧪` | доктор → лечение → анализы |
 | Track C | `🔖` | по дате track-C |
@@ -78,6 +78,14 @@ FINAL(1) → DIF(2) → DONOR_VERDICT(3) → ANALYSES(4) → TREATMENT(5) → WA
 ```
 
 Маппинг фильтр → совпавший трек: TRACK_A→"A", TRACK_B→"B", TRACK_C→"C", TRACK_D→"D". Фильтры NEW и IDLE не имеют активных треков → промоции нет.
+
+### S30: NEW = `is_fresh_cycle`
+
+**Before S30:** 🆕 NEW matched contacts with all empty tracks (no events at all).
+**After S30:** 🆕 NEW matches contacts where the most recent `added_to_pipeline` event is NOT followed by any track action event. This means:
+- Contact returned to queue + re-added → shows as 🆕 NEW even with old track history.
+- First track action after re-add (ДИФ, Месячные, etc.) → no longer NEW, moves to appropriate category.
+- Contacts with no `added_to_pipeline` event → IDLE (not NEW).
 
 ## Пагинация и выбор карточки на всех экранах (S22c §2/§13/§16, S24 §2)
 

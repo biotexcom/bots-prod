@@ -16,9 +16,7 @@ from potential.features.potential_pipeline.handlers.track_d.dispatcher import (
 from potential.models.track_state import DifTrackState
 
 _SAFE_FETCH = "potential.services.safe_fetch.safe_fetch_card"
-_PREFIX = (
-    "potential.features.potential_pipeline.handlers.track_d.dispatcher"
-)
+_PREFIX = "potential.features.potential_pipeline.handlers.track_d.dispatcher"
 
 
 async def _fsm() -> FSMContext:
@@ -75,7 +73,7 @@ async def test_dispatch_by_dif_phase(
         patch(_SAFE_FETCH, return_value=card) as mock_fetch,
         patch(
             "potential.features.potential_pipeline.handlers.track_d"
-            ".dif_ok_picker.enter_dif_ok_picker",
+            ".dif_entry_picker.enter_dif_entry_picker",
             new_callable=AsyncMock,
         ) as picker,
         patch(f"{_PREFIX}.fire_and_forget_sub_dif_render") as ff_dif,
@@ -105,7 +103,7 @@ async def test_dispatch_contact_deleted_race_returns_silently() -> None:
         patch(_SAFE_FETCH, return_value=None),
         patch(
             "potential.features.potential_pipeline.handlers.track_d"
-            ".dif_ok_picker.enter_dif_ok_picker",
+            ".dif_entry_picker.enter_dif_entry_picker",
             new_callable=AsyncMock,
         ) as picker,
         patch(f"{_PREFIX}.fire_and_forget_sub_dif_render") as ff_dif,

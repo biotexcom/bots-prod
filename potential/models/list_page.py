@@ -50,6 +50,7 @@ class CandidateRow:
     priority_group: PriorityGroup
     sort_key: tuple[int, int, float, int]
     track_d: DifTrackState = field(default_factory=DifTrackState)
+    is_fresh_cycle: bool = False
 
 
 @dataclass(frozen=True, slots=True)

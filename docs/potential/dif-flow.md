@@ -30,7 +30,9 @@ When DIF is not assigned or was closed (injected/skipped), clicking [💉 ДИФ
 📅 ...
 [◀ Отмена]
 ```
-Selects date → `dif_rescheduled` event → main card with DIF rescheduled.
+Selects date → `dif_rescheduled` event → main card with DIF rescheduled (yellow, pending).
+
+**S30 fix:** entry path now correctly creates `DIF_RESCHEDULED` (pending), not `DIF_INJECTED` (done). Uses `dif_entry_picker.py` (separate from `dif_ok_picker.py` used for `[🟢 Уколола]`).
 
 After closing (injected/skipped), pressing [💉 ДИФ] starts a new cycle. Old state is replaced.
 

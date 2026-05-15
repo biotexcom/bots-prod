@@ -97,6 +97,20 @@ def test_all_buttons_blue(ru: None) -> None:
             assert btn.style == "primary"
 
 
+def test_extend_button_danger_after_one_extension(ru: None) -> None:
+    _ = ru
+    kb = build_sub_coke_keyboard(contact_id=42, extension_count=1)
+    extend_btn = kb.inline_keyboard[0][1]
+    assert extend_btn.style == "danger"
+
+
+def test_extend_button_primary_before_extension(ru: None) -> None:
+    _ = ru
+    kb = build_sub_coke_keyboard(contact_id=42, extension_count=0)
+    extend_btn = kb.inline_keyboard[0][1]
+    assert extend_btn.style == "primary"
+
+
 def test_uz_branch(uz: None) -> None:
     _ = uz
     state = _state(5)

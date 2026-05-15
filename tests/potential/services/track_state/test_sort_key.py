@@ -31,6 +31,7 @@ def _row(
     track_c: OtherTrackState | None = None,
     track_d: DifTrackState | None = None,
     mode: CardMode = CardMode.NORMAL,
+    is_fresh_cycle: bool = True,
 ) -> CandidateRow:
     base = CandidateRow(
         id=rid,
@@ -44,6 +45,7 @@ def _row(
         card_mode=mode,
         priority_group=PriorityGroup.NEW,
         sort_key=(0, 0, 0.0, 0),
+        is_fresh_cycle=is_fresh_cycle,
     )
     group = compute_priority_group(base)
     with_group = copy.replace(base, priority_group=group)
@@ -107,12 +109,13 @@ def test_id_breaks_full_tie() -> None:
 
 
 def test_idle_and_new_different_groups() -> None:
-    new_row = _row(1)
+    new_row = _row(1, is_fresh_cycle=True)
     idle = _row(
         2,
         track_a=PeriodTrackState(
             kind=TrackStateKind.CLOSED_SUCCESS, closed_at=TODAY - timedelta(days=5)
         ),
+        is_fresh_cycle=False,
     )
     assert new_row.sort_key[0] != idle.sort_key[0]
 

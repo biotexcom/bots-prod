@@ -61,7 +61,7 @@ async def handle_finale_entry(
 
     Called by `handle_pot_card_action` when `action == CardAction.FINAL`. The
     caller has already done the Mode-guard check (`card.mode in {REJECTED,
-    IN_PROGRAM, NOT_JOINED}` -> popup) and re-fetched the card; the
+    IN_PROGRAM}` -> popup) and re-fetched the card; the
     contact_id arg is the value from FSM data (set by `PotListOpen`). We
     fetch the card a second time INSIDE this handler because the
     `Mode-guard` fetch is logged separately and we want the freshest

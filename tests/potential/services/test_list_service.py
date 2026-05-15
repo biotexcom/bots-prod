@@ -1,13 +1,27 @@
 """ListPageService contract tests -- post-fold filter + FilterCountsReader."""
 
-from datetime import datetime
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock
 
 import pytest
 
-from potential.models.enums import CardMode, FilterCategory, TrackStateKind
+from potential.models.candidate_event import CandidateEvent
+from potential.models.enums import CardMode, EventType, FilterCategory, TrackStateKind
 from potential.models.list_page import ContactRow
 from potential.services.list_service import ListPageService
+
+
+def _pipeline_event(contact_id: int) -> CandidateEvent:
+    return CandidateEvent.model_validate(
+        {
+            "id": contact_id * 1000,
+            "contact_id": contact_id,
+            "event_type": EventType.ADDED_TO_PIPELINE.value,
+            "payload": {"disposition": "wants_program"},
+            "created_at": datetime(2026, 4, 1, tzinfo=UTC),
+            "created_by": 8600100901,
+        }
+    )
 
 
 @pytest.fixture
@@ -138,14 +152,16 @@ async def test_total_unfiltered_populated_when_filter_active(
     ]
     fake_counts.compute_counts.return_value = _zero_counts()
     fake_reader.count_active.return_value = 47  # full active set
-    fake_events.get_batch_for_contacts.return_value = {i: [] for i in range(1, 8)}
+    fake_events.get_batch_for_contacts.return_value = {
+        i: [_pipeline_event(i)] for i in range(1, 8)
+    }
 
     svc = ListPageService(
         reader=fake_reader,
         events=fake_events,
         counts_reader=fake_counts,
     )
-    # All rows are EMPTY tracks -> NEW filter category will match all 7.
+    # All rows have added_to_pipeline event → is_fresh_cycle=True → NEW.
     page = await svc.fetch_page(
         telegram_id=1,
         filter_=FilterCategory.NEW,
@@ -198,7 +214,7 @@ async def test_page_clamped_when_filter_shrinks_set(
     ]
     fake_counts.compute_counts.return_value = _zero_counts()
     fake_reader.count_active.return_value = 1
-    fake_events.get_batch_for_contacts.return_value = {1: []}
+    fake_events.get_batch_for_contacts.return_value = {1: [_pipeline_event(1)]}
 
     svc = ListPageService(
         reader=fake_reader,

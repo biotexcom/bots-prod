@@ -32,6 +32,7 @@ def _row(
     track_c: OtherTrackState | None = None,
     track_d: DifTrackState | None = None,
     mode: CardMode = CardMode.NORMAL,
+    is_fresh_cycle: bool = False,
 ) -> CandidateRow:
     return CandidateRow(
         id=1,
@@ -45,6 +46,7 @@ def _row(
         card_mode=mode,
         priority_group=PriorityGroup.NEW,
         sort_key=(0, 0, 0.0, 0),
+        is_fresh_cycle=is_fresh_cycle,
     )
 
 
@@ -205,8 +207,8 @@ class TestListVisibleTracks:
 
 
 class TestComputePriorityGroup:
-    def test_all_empty_is_new(self) -> None:
-        row = _row()
+    def test_fresh_cycle_is_new(self) -> None:
+        row = _row(is_fresh_cycle=True)
         assert compute_priority_group(row) == PriorityGroup.NEW
 
     def test_all_closed_is_idle(self) -> None:

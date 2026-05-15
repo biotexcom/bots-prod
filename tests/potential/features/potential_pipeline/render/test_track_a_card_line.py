@@ -341,3 +341,32 @@ class TestS28RenderFixes:
         lines = build_track_a_lines(state, TODAY)
         coke_line = next(tl for tl in lines if "💊" in tl.text)
         assert "38/42" in coke_line.text
+
+    def test_waiting_coke_carries_full_text(self) -> None:
+        state = PeriodTrackState(
+            kind=TrackStateKind.WAITING_COKE,
+            period_date=date(2026, 5, 16),
+            full_ru="муж в командировке",
+            full_uz="eri safarda",
+        )
+        lines = build_track_a_lines(state, TODAY)
+        assert len(lines) == 1
+        assert lines[0].full_ru == "муж в командировке"
+        assert lines[0].full_uz == "eri safarda"
+
+    def test_closed_success_coke_line_carries_full_text(self) -> None:
+        state = PeriodTrackState(
+            kind=TrackStateKind.CLOSED_SUCCESS,
+            period_date=date(2026, 5, 5),
+            coke_start=date(2026, 5, 6),
+            closed_at=date(2026, 5, 27),
+            coke_total_days=22,
+            closed_reason_code=ReasonCode.COKE_COURSE_FINISHED.value,
+            extension_count=0,
+            full_ru="врач назначил",
+            full_uz="shifokor tayinladi",
+        )
+        lines = build_track_a_lines(state, TODAY)
+        coke_line = next(tl for tl in lines if "💊" in tl.text)
+        assert coke_line.full_ru == "врач назначил"
+        assert coke_line.full_uz == "shifokor tayinladi"

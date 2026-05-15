@@ -122,7 +122,7 @@ async def test_dif_no_rescheduled_dispatches_to_picker(
     callback_answer = CallbackAnswer(answered=False)
 
     with patch(
-        "potential.features.potential_pipeline.handlers.track_d.dif_ok_picker.enter_dif_ok_picker",
+        "potential.features.potential_pipeline.handlers.track_d.dif_entry_picker.enter_dif_entry_picker",
         new_callable=AsyncMock,
     ) as mock_picker:
         await handle_pot_card_action(
@@ -186,7 +186,7 @@ async def test_flight_no_rescheduled_dispatches_to_picker(
     callback_answer = CallbackAnswer(answered=False)
 
     with patch(
-        "potential.features.potential_pipeline.handlers.track_d.fly_ok_picker.enter_fly_ok_picker",
+        "potential.features.potential_pipeline.handlers.track_d.flight_entry_picker.enter_flight_entry_picker",
         new_callable=AsyncMock,
     ) as mock_picker:
         await handle_pot_card_action(

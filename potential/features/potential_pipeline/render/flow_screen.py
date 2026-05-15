@@ -35,6 +35,7 @@ from potential.features.potential_pipeline.render.track_c_line import (
 )
 from potential.features.potential_pipeline.render.track_d_line import (
     build_dif_line,
+    build_flight_line,
 )
 from potential.features.potential_pipeline.render.track_line import TrackLine
 from potential.models.card_data import PotentialCardData
@@ -71,6 +72,10 @@ def build_flow_screen_text(
         dif_line = build_dif_line(card.track_d, today)
         if dif_line:
             lines = [dif_line]
+    elif track_context == "flight":
+        flight_line = build_flight_line(card.track_d, today)
+        if flight_line:
+            lines = [flight_line]
 
     if not lines:
         return header

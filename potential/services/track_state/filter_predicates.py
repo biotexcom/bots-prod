@@ -29,20 +29,10 @@ from potential.services.track_state.priority import (
 
 def _new(
     *,
-    track_a: PeriodTrackState,
-    track_b: AnalysisTrackState,
-    track_c: OtherTrackState,
-    track_d: DifTrackState,
+    is_fresh_cycle: bool = False,
     **_: object,
 ) -> bool:
-    return (
-        track_a.kind == TrackStateKind.EMPTY
-        and track_b.kind == TrackStateKind.EMPTY
-        and track_c.kind == TrackStateKind.EMPTY
-        and not is_d_active(track_d)
-        and track_d.dif_phase is None
-        and track_d.flight_phase is None
-    )
+    return is_fresh_cycle
 
 
 def _track_a(*, track_a: PeriodTrackState, **_: object) -> bool:
@@ -67,9 +57,10 @@ def _idle(
     track_b: AnalysisTrackState,
     track_c: OtherTrackState,
     track_d: DifTrackState,
+    is_fresh_cycle: bool = False,
     **_: object,
 ) -> bool:
-    if _new(track_a=track_a, track_b=track_b, track_c=track_c, track_d=track_d):
+    if _new(is_fresh_cycle=is_fresh_cycle):
         return False
     if track_a.kind in ACTIVE_A:
         return False
@@ -99,6 +90,7 @@ def matches_filter(
     track_d: DifTrackState,
     final: FinalState | None,
     mode: CardMode,
+    is_fresh_cycle: bool = False,
 ) -> bool:
     if mode == CardMode.IN_PROGRAM:
         return False
@@ -109,6 +101,7 @@ def matches_filter(
         track_d=track_d,
         final=final,
         mode=mode,
+        is_fresh_cycle=is_fresh_cycle,
     )
 
 

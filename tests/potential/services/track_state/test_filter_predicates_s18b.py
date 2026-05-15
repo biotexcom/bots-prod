@@ -8,10 +8,11 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from potential.models.enums import CardMode, FilterCategory, TrackStateKind
-from potential.models.track_state import DifPhase, FlightPhase
 from potential.models.track_state import (
     AnalysisTrackState,
+    DifPhase,
     DifTrackState,
+    FlightPhase,
     OtherTrackState,
     PeriodTrackState,
 )
@@ -43,6 +44,7 @@ def _kw(
     c: OtherTrackState | None = None,
     d: DifTrackState | None = None,
     mode: CardMode = CardMode.NORMAL,
+    is_fresh_cycle: bool = False,
 ) -> dict:
     return dict(
         track_a=a or _empty_a(),
@@ -51,26 +53,35 @@ def _kw(
         track_d=d or _empty_d(),
         final=None,
         mode=mode,
+        is_fresh_cycle=is_fresh_cycle,
     )
 
 
 # --- NEW ---
 
-def test_new_matches_all_empty() -> None:
-    assert matches_filter(FilterCategory.NEW, **_kw())
+
+def test_new_matches_fresh_cycle() -> None:
+    assert matches_filter(FilterCategory.NEW, **_kw(is_fresh_cycle=True))
 
 
-def test_new_rejects_active_track_a() -> None:
-    a = PeriodTrackState(kind=TrackStateKind.WAITING_PERIOD, expected=date(2026, 5, 12))
-    assert not matches_filter(FilterCategory.NEW, **_kw(a=a))
+def test_new_rejects_not_fresh() -> None:
+    assert not matches_filter(FilterCategory.NEW, **_kw(is_fresh_cycle=False))
 
 
-def test_new_rejects_dif_active() -> None:
-    d = DifTrackState(dif_phase="rescheduled", dif_date=date(2026, 5, 28))
-    assert not matches_filter(FilterCategory.NEW, **_kw(d=d))
+def test_new_matches_fresh_even_with_old_tracks() -> None:
+    a = PeriodTrackState(
+        kind=TrackStateKind.CLOSED_NEGATIVE,
+        closed_at=date(2026, 5, 1),
+    )
+    d = DifTrackState(dif_phase="skipped")
+    assert matches_filter(
+        FilterCategory.NEW,
+        **_kw(a=a, d=d, is_fresh_cycle=True),
+    )
 
 
 # --- TRACK_A ---
+
 
 def test_track_a_matches_waiting_period() -> None:
     a = PeriodTrackState(kind=TrackStateKind.WAITING_PERIOD, expected=date(2026, 5, 12))
@@ -92,6 +103,7 @@ def test_track_a_matches_even_if_rejected() -> None:
 
 
 # --- TRACK_B ---
+
 
 def test_track_b_matches_analysis_active() -> None:
     b = AnalysisTrackState(
@@ -119,10 +131,9 @@ def test_track_b_rejects_closed() -> None:
 
 # --- TRACK_C ---
 
+
 def test_track_c_matches_other_active() -> None:
-    c = OtherTrackState(
-        kind=TrackStateKind.OTHER_ACTIVE, end_date=date(2026, 5, 20)
-    )
+    c = OtherTrackState(kind=TrackStateKind.OTHER_ACTIVE, end_date=date(2026, 5, 20))
     assert matches_filter(FilterCategory.TRACK_C, **_kw(c=c))
 
 
@@ -131,6 +142,7 @@ def test_track_c_rejects_empty() -> None:
 
 
 # --- TRACK_D ---
+
 
 def test_track_d_matches_dif_rescheduled() -> None:
     d = DifTrackState(dif_phase="rescheduled", dif_date=date(2026, 5, 28))
@@ -153,13 +165,14 @@ def test_track_d_rejects_dif_injected() -> None:
 
 # --- IDLE ---
 
+
 def test_idle_matches_all_closed() -> None:
     a = PeriodTrackState(kind=TrackStateKind.CLOSED_NEGATIVE)
     assert matches_filter(FilterCategory.IDLE, **_kw(a=a))
 
 
-def test_idle_rejects_brand_new() -> None:
-    assert not matches_filter(FilterCategory.IDLE, **_kw())
+def test_idle_rejects_fresh_cycle() -> None:
+    assert not matches_filter(FilterCategory.IDLE, **_kw(is_fresh_cycle=True))
 
 
 def test_idle_rejects_active_track() -> None:
@@ -169,12 +182,14 @@ def test_idle_rejects_active_track() -> None:
 
 # --- IN_PROGRAM never matches ---
 
+
 def test_in_program_never_matches_any() -> None:
     for cat in FilterCategory:
         assert not matches_filter(cat, **_kw(mode=CardMode.IN_PROGRAM))
 
 
 # --- Edge: idle with D injected (no active D phase) ---
+
 
 def test_idle_with_dif_injected() -> None:
     a = PeriodTrackState(kind=TrackStateKind.CLOSED_NEGATIVE)
@@ -198,7 +213,7 @@ _flight_phases: st.SearchStrategy[FlightPhase | None] = st.sampled_from(
     [None, "rescheduled", "not_flown"]
 )
 _opt_date = st.just(date(2026, 5, 15)) | st.none()
-_modes = st.sampled_from([CardMode.NORMAL, CardMode.REJECTED, CardMode.NOT_JOINED])
+_modes = st.sampled_from([CardMode.NORMAL, CardMode.REJECTED])
 
 
 @given(
@@ -210,6 +225,7 @@ _modes = st.sampled_from([CardMode.NORMAL, CardMode.REJECTED, CardMode.NOT_JOINE
     flight_phase=_flight_phases,
     flight_date=_opt_date,
     mode=_modes,
+    is_fresh=st.booleans(),
 )
 @settings(max_examples=500)
 def test_partition_exactly_one_category_matches(
@@ -221,6 +237,7 @@ def test_partition_exactly_one_category_matches(
     flight_phase: FlightPhase | None,
     flight_date: date | None,
     mode: CardMode,
+    is_fresh: bool,
 ) -> None:
     """Every non-IN_PROGRAM contact matches exactly one filter category."""
     kw = _kw(
@@ -234,6 +251,7 @@ def test_partition_exactly_one_category_matches(
             flight_date=flight_date,
         ),
         mode=mode,
+        is_fresh_cycle=is_fresh,
     )
     matched = [cat for cat in FilterCategory if matches_filter(cat, **kw)]
     assert len(matched) >= 1, f"No category matches: {kw}"
