@@ -195,6 +195,14 @@ def create_analyses_menu_router() -> Router:
                 telegram_id=telegram_id,
                 contact_id=contact_id,
             )
+            return
+
+        logger.warning(
+            "submenu_analyses_unknown_kind",
+            telegram_id=telegram_id,
+            contact_id=contact_id,
+            kind=track_b.analyses_kind.value,
+        )
 
     # ── 🥼 1-й врач ─────────────────────────────────────────────────────
     @router.callback_query(
@@ -255,6 +263,14 @@ def create_analyses_menu_router() -> Router:
                 telegram_id=telegram_id,
                 contact_id=contact_id,
             )
+            return
+
+        logger.warning(
+            "submenu_doctor_1st_unknown_kind",
+            telegram_id=telegram_id,
+            contact_id=contact_id,
+            kind=track_b.doctor_1st_kind.value,
+        )
 
     # ── 🤒 Лечение ──────────────────────────────────────────────────────
     @router.callback_query(
@@ -334,6 +350,14 @@ def create_analyses_menu_router() -> Router:
                 telegram_id=telegram_id,
                 contact_id=contact_id,
             )
+            return
+
+        logger.warning(
+            "submenu_treatment_unknown_kind",
+            telegram_id=telegram_id,
+            contact_id=contact_id,
+            kind=track_b.treatment_kind.value,
+        )
 
     # ── 🥼🥼 2-й врач ───────────────────────────────────────────────────
     @router.callback_query(
@@ -394,5 +418,13 @@ def create_analyses_menu_router() -> Router:
                 telegram_id=telegram_id,
                 contact_id=contact_id,
             )
+            return
+
+        logger.warning(
+            "submenu_doctor_2nd_unknown_kind",
+            telegram_id=telegram_id,
+            contact_id=contact_id,
+            kind=track_b.doctor_2nd_kind.value,
+        )
 
     return router

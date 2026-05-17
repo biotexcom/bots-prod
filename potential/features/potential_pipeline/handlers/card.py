@@ -482,6 +482,11 @@ def create_card_router() -> Router:
 
         msg_id = callback.message.message_id if callback.message else None
         if msg_id is None:
+            logger.warning(
+                "period_menu_no_message",
+                telegram_id=telegram_id,
+                action=action.value,
+            )
             return
 
         if action == PeriodMenuAction.BACK:

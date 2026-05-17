@@ -15,6 +15,7 @@ def test_register_all_includes_all_track_b_routers() -> None:
 
     # S5 Track B routers expected in the tree.
     expected_track_b = {
+        "potential_pipeline_analyses_menu",
         "track_b_sub_card_buttons",
         "analyses_submit",
         "verdict_ok",
