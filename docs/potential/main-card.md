@@ -38,9 +38,9 @@ NN лет  📍 Город
 
 Empty fields are hidden — e.g. no age/city → no line 2. Blank lines only appear between sections when both sections are present.
 
-### 1.2 Тело — фиксированный порядок (S25 Feature 10)
+### 1.2 Тело — фиксированный порядок (S32)
 
-Track lines in fixed pipeline order (A → B → C → D), not sorted by date. Each track substage renders as one line:
+Track lines: 🔖 Другое FIRST, then A → B → D (not sorted by date). Each track substage renders as one line:
 
 ```
 {status?} {icon} {date} {suffix?}
@@ -112,19 +112,19 @@ donor rejection downgrades it to `🎯 <b>Сурмама</b>` without mutating `
 
 ## 2. Кнопки
 
-### 2.1 Standard keyboard — NORMAL mode (S23a)
+### 2.1 Standard keyboard — NORMAL mode (S32)
 
 ```
-[🌙 Месячные]  [🧪 Анализы*]
+[🌙💊]         [🧪🥼🤒]
 [🔖 Другое]    [💉 ДИФ]
 [✈️ Вылет]     [✏️ Изменить]
 [↩️ В обзвон]  [🗑 В архив]
 [◀ К списку]
 ```
 
-*Track A button label dynamic: `🌙 Месячные` (default) / `💊 Коки` (when coke active).
-*Track B button label dynamic per substage: `🧪 Анализы` / `🥼 1-й врач` / `🤒 Лечение` / `🥼🥼 2-й врач`.
-*DIF and Flight are always separate buttons (no toggle).
+**S31:** Track A button is fixed `🌙💊` → opens Track A submenu (🌙 Месячные / 💊 Коки).
+**S32:** Track B button is fixed `🧪🥼🤒` → opens Track B submenu (🧪/🥼/🤒/🥼🥼 independent stages).
+DIF and Flight are always separate buttons.
 
 ### 2.1.0a Mode-based visibility (S23a §8)
 
@@ -145,16 +145,22 @@ donor rejection downgrades it to `🎯 <b>Сурмама</b>` without mutating `
 
 **Green buttons:** Track A (WAITING_PERIOD, COKE_ACTIVE), Track B (ANALYSIS_ACTIVE, TREATMENT_ACTIVE, WAITING_DONOR_VERDICT), Track C (OTHER_ACTIVE), DIF (rescheduled), Flight (rescheduled).
 
-### 2.1.0c Max 2 parallel actions rule (S23a §3)
+### 2.1.0c Color rules (S32 — replaces max-2 rule)
 
-4 action buttons: Месячные/Коки, Анализы, ДИФ, Вылет. Track C (Другое) is exclusive.
-| Active count | Action buttons | Другое |
-|---|---|---|
-| 0 | All blue | Blue |
-| 1 | 1 green + 3 blue | Red |
-| 2 | 2 green + 2 red | Red |
-| Другое active | All 4 red (incl. Коки) | Green |
-| Doctor rejected | All 5 red | Red |
+No limit on parallel actions. Priority checks (top-down, first match):
+
+| # | Condition | 🌙💊 | 🧪🥼🤒 | 🔖 Другое | 💉 ДИФ | ✈️ Вылет |
+|---|---|---|---|---|---|---|
+| 1 | doctor_rejected (🥼 1st reject) | danger | danger | danger | danger | danger |
+| 2 | 🔖 Другое active | danger | danger | success | danger | danger |
+| 3 | Anketa incomplete (8 fields) | primary | danger | primary | primary | primary |
+| 4 | Own action active | success | success | — | success | success |
+| 5 | Any action active (not Другое) | primary | primary | danger | primary | primary |
+| 6 | Otherwise | primary | primary | primary | primary | primary |
+
+`🧪🥼🤒` "own active" = any of the 4 stages (analyses/doctor_1st/treatment/doctor_2nd) is ACTIVE.
+Anketa: 8 required fields (name, age, city, phone, height, weight, cesarean, children). Blood type NOT required.
+Archive button: СИНЯЯ when doctor_rejected (archive expected), else danger if any active.
 
 **S30 rules:**
 - **Коки + Другое active:** `💊 Коки` button is `danger` (red), not `primary`. Without Другое: `primary` (blue).
@@ -162,16 +168,49 @@ donor rejection downgrades it to `🎯 <b>Сурмама</b>` without mutating `
 - **Track A accordion carry-forward:** `full_ru`/`full_uz` survives PERIOD_STARTED → WAITING_COKE and COKE_COURSE_FINISHED → CLOSED_SUCCESS transitions.
 - **Period cancel button renamed:** `❌ Не начались` → `❌ Отказ` / `❌ Rad etish`.
 
-### 2.1.0d Button blocking popups (S23a)
+### 2.1.0d Button blocking popups (S32)
 
 | Condition | Popup |
 |---|---|
 | Doctor rejected | `popup_doctor_rejected` |
 | Track C active, action clicked | `popup_close_other_first` |
 | Any action active, Другое clicked | `popup_close_actions_for_other` |
-| 2 actions active, 3rd clicked | `popup_max_two_actions` |
+| 🧪🥼🤒 clicked + anketa incomplete | `⚠️ Заполните: <missing fields>` |
 
-**No coke gate, no DIF preconditions** — trainee decides freely (S23a §3).
+**No max-2 rule** — trainee has full freedom (S32 design §Бизнес-контекст).
+
+### 2.1.0e Track B submenu 🧪🥼🤒 (S32)
+
+Clicking `🧪🥼🤒` on main card → validates anketa (8 fields) → shows submenu:
+
+```
+[🧪 Анализы]   [🥼 1-й врач]
+[🤒 Лечение]   [🥼🥼 2-й врач]
+[◀ Назад]       [✏️ Изменить]
+[↩️ В обзвон]  [🗑 В архив]
+```
+
+**Submenu button colors:** only own active state matters.
+- ACTIVE → green (success)
+- NOT ACTIVE → blue (primary)
+- **No red buttons inside submenu**
+
+All 4 stages are independent. Trainee can activate any stage in any order. No limits on parallel actions.
+
+Each stage button dispatches by its own state:
+| Stage | EMPTY → | ACTIVE → | CLOSED → |
+|---|---|---|---|
+| 🧪 Анализы | calendar (appointment date) | sub-card: Пришла/Перенести/Не пришла | calendar (re-entry) |
+| 🥼 1-й врач | calendar (appointment date) | sub-card: Готова/Лечение/Не подходит/Перенести | calendar (re-entry) |
+| 🤒 Лечение | LLM+calendar (treatment text + end date) | sub-card: Готова/Продлить/Не лечится | LLM+calendar (re-entry) |
+| 🥼🥼 2-й врач | calendar (appointment date) | sub-card: Готова/Не подходит/Перенести | calendar (re-entry) |
+
+Submenu shows full header + ALL track lines from ALL tracks (same as main card).
+
+### 2.1.0f BMI formatting (S32)
+
+Thresholds: 18 / 33. Normal range shows integer: `📏 165/58 (ИМТ 21)`.
+Below 18: `📏 165/47 (ИМТ 17.3 ❗⬆️2кг)`. Above 33: `📏 165/100 (ИМТ 36.7 ❗⬇️10кг)`.
 
 ### 2.1.1 S15b — Pre-analyses gate (validation + program choice)
 
