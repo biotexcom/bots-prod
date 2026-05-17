@@ -186,9 +186,10 @@ Clicking `🧪🥼🤒` on main card → validates anketa (8 fields) → shows s
 ```
 [🧪 Анализы]   [🥼 1-й врач]
 [🤒 Лечение]   [🥼🥼 2-й врач]
-[◀ Назад]       [✏️ Изменить]
-[↩️ В обзвон]  [🗑 В архив]
+[◀ Назад]
 ```
+
+**S26:** кнопки `✏️ Изменить`, `↩️ В обзвон`, `🗑 В архив` УБРАНЫ из подменю. Только кнопки действий + `◀ Назад`.
 
 **Submenu button colors:** only own active state matters.
 - ACTIVE → green (success)
@@ -424,11 +425,12 @@ Completion action buttons use 🟢 instead of ✅: `🟢 Готово`, `🟢 Н
 - `coke_full_ru` / `coke_full_uz` — text for the 💊 coke line
 Text from one subtrack never appears on the other's line.
 
-### 26.2 🌙💊 submenu (Bug 2)
+### 26.2 🌙💊 submenu (Bug 2, S26 applied)
 Main card has a single `🌙💊` button (replaces the switching `🌙 Месячные` / `💊 Коки` button). Pressing it opens a submenu with two independent buttons:
 - `🌙 Месячные` — green when period_kind == WAITING, blue otherwise
 - `💊 Коки` — green when coke_kind == ACTIVE, blue otherwise
-`◀ Назад` returns to main card. Sub-card `◀ Назад` returns to submenu.
+- `◀ Назад` — возврат на main card
+**S26:** кнопки `✏️ Изменить`, `↩️ В обзвон`, `🗑 В архив` убраны из подменю. Только кнопки действий + `◀ Назад`.
 
 ### 26.3 Independent kinds
 `PeriodTrackState.period_kind: PeriodKind` (EMPTY / WAITING / STARTED / CANCELLED) and `.coke_kind: CokeKind` (EMPTY / ACTIVE / FINISHED / STOPPED) are independent. Any combination is valid.
@@ -438,3 +440,32 @@ Main card has a single `🌙💊` button (replaces the switching `🌙 Меся�
 
 ### 26.5 Unique indexes dropped (Bug 3)
 `idx_unique_dif_injected` and `idx_unique_flown` removed. Repeated DIF_INJECTED and FLOWN events per contact are allowed.
+
+---
+
+## 27. Phase S26: Popups + UX improvements
+
+### 27.1 Success popup-toasts
+После успешного действия — popup-toast ~3 секунды:
+| Действие | Popup |
+|---|---|
+| Архивация (`🗑 В архив → ✅ Да`) | `🗑 Перемещена в архив` / `🗑 Arxivga ko'chirildi` |
+| Возврат в обзвон (`↩️ В обзвон → ✅ Да`) | `↩️ Возвращена в обзвон` / `↩️ Qo'ng'iroqqa qaytarildi` |
+
+### 27.2 Submenu cleanup
+Подменю `🌙💊` и `🧪🥼🤒` содержат ТОЛЬКО кнопки действий + `◀ Назад`. Кнопки `✏️ Изменить`, `↩️ В обзвон`, `🗑 В архив` доступны только на главной карточке.
+
+### 27.3 Preconfirm UX
+- Текст `Выбери причину:` / `Sababni tanlang:` УБРАН из обоих flow (возврат и архив)
+- Перед prompt показывается последний негативный event как одна track line (если есть)
+- Полный список негативных event types — см. `callback-flow.md` и `archive-flow.md`
+
+### 27.4 Confirmation UX
+- Причина в `<blockquote expandable>` (accordion, значок ▶) вместо кавычек `"причина"`
+- Track line neg event показывается на confirmation только для `📋 Готовая`
+
+### 27.5 Sub-filter `🥼🥼` DONOR
+Новый подфильтр `🥼🥼` (2-й врач) в категории TRACK_B. Итого 4 подфильтра: `🥼` doctor, `🤒` treatment, `🧪` analyses, `🥼🥼` donor.
+
+### 27.6 Sub-filter back-navigation
+`◀ Назад` из подфильтра (Level 2) возвращает на filter overlay (Level 1), а НЕ на полный список. Подфильтр очищается из Redis session.

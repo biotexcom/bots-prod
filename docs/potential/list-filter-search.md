@@ -161,16 +161,16 @@ Overlay-рендеры (`fire_and_forget_filter_keyboard`, `fire_and_forget_sear
 | Категория | Подфильтры | Callback prefix |
 |---|---|---|
 | `💊🌙` (TRACK_A) | `💊` coke, `🌙` period | `sf:` (PotSubFilterPick) |
-| `🥼🤒🧪` (TRACK_B) | `🥼` doctor, `🤒` treatment, `🧪` analyses | `sf:` |
+| `🥼🤒🧪` (TRACK_B) | `🥼` doctor, `🤒` treatment, `🧪` analyses, `🥼🥼` donor | `sf:` |
 | `✈️💉` (TRACK_D) | `✈️` flight, `💉` dif | `sf:` |
 
 Одноиконочные (`🆕`, `🔖`, `💤`) не имеют подфильтров.
 
-### Навигация (S24 §1)
+### Навигация (S24 §1 + S26)
 
-| Откуда | Назад | Сбросить |
+| Откуда | `[◀ Назад]` | `[🗑 Сбросить]` |
 |---|---|---|
-| Level 2 (подфильтр) | **Сразу** к списку (1 клик). Подфильтр **остаётся активным** в Redis — список показывает только отфильтрованные контакты. Кнопка фильтра на списке показывает иконку подфильтра (e.g. `🎯 ✈️`). | Убрать всё → основной список |
+| Level 2 (подфильтр) | **Назад к filter overlay** (S26: очищает sub_filter, рендерит filter keyboard с подфильтр-кнопками). Не к полному списку. | Убрать всё → основной список |
 | Level 1 (категория) | Основной список (фильтр сохранён) | Убрать всё → основной список |
 
 **Кнопка фильтра на списке:**
@@ -195,7 +195,7 @@ Overlay-рендеры (`fire_and_forget_filter_keyboard`, `fire_and_forget_sear
 | `handle_open_filter_menu` | `fire_and_forget_filter_keyboard` |
 | `handle_pot_filter_pick` | `fire_and_forget_filter_with_list` |
 | `handle_pot_filter_reset` | `fire_and_forget_list_render` |
-| `handle_pot_filter_back_to_list` | `fire_and_forget_list_render` |
+| `handle_pot_filter_back_to_list` | S26: если sub_filter → `fire_and_forget_filter_with_list` (назад к overlay); иначе → `fire_and_forget_list_render` |
 | `handle_pot_sub_filter_pick` | `fire_and_forget_filter_with_list` |
 | `handle_pot_filter_page` | `fire_and_forget_filter_with_list` |
 | `handle_open_search` | `fire_and_forget_search_keyboard` |
