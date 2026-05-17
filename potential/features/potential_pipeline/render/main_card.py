@@ -25,19 +25,6 @@ from potential.features.potential_pipeline.render.header import (
 from potential.features.potential_pipeline.render.program_line import (
     compute_effective_program,
 )
-from potential.features.potential_pipeline.render.track_a_line import (
-    build_track_a_lines,
-)
-from potential.features.potential_pipeline.render.track_b_line import (
-    build_track_b_lines,
-)
-from potential.features.potential_pipeline.render.track_c_line import (
-    build_track_c_lines,
-)
-from potential.features.potential_pipeline.render.track_d_line import (
-    build_track_d_lines,
-)
-from potential.features.potential_pipeline.render.track_line import TrackLine
 from potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
 )
@@ -74,11 +61,11 @@ def build_main_card_text(card: PotentialCardData, *, error_banner: str = "") -> 
 def _build_card_body(card: PotentialCardData, *, today: date | None = None) -> str:
     if today is None:
         today = business_today()
-    all_lines: list[TrackLine] = []
-    all_lines.extend(build_track_a_lines(card.track_a, today))
-    all_lines.extend(build_track_b_lines(card.track_b, today))
-    all_lines.extend(build_track_c_lines(card.track_c, today))
-    all_lines.extend(build_track_d_lines(card.track_d, today))
+    from potential.features.potential_pipeline.render.track_line import (
+        build_all_track_lines,
+    )
+
+    all_lines = build_all_track_lines(card, today)
     parts: list[str] = []
     for tl in all_lines:
         accordion = format_full_text_block(full_ru=tl.full_ru, full_uz=tl.full_uz)

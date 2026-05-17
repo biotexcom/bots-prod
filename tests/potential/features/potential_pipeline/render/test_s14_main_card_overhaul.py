@@ -81,7 +81,8 @@ class TestNoBanners:
 class TestTrackOrder:
     """S14 Rule 16 — A→B→C→D order in the body."""
 
-    def test_track_a_before_track_b_before_track_c(self) -> None:
+    def test_other_first_then_track_a_before_track_b(self) -> None:
+        """S32: 🔖 Другое always first, then A, B, D."""
         card = PotentialCardData(
             contact=_contact(),
             phones=[],
@@ -112,7 +113,7 @@ class TestTrackOrder:
         assert a_idx != -1 and b_idx != -1 and c_idx != -1, (
             f"Missing tracks in text: A={a_idx}, B={b_idx}, C={c_idx}"
         )
-        assert a_idx < b_idx < c_idx, f"Order violated: A={a_idx}, B={b_idx}, C={c_idx}"
+        assert c_idx < a_idx < b_idx, f"Order violated: C={c_idx}, A={a_idx}, B={b_idx}"
 
 
 class TestTrackBButton:

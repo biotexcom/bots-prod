@@ -186,3 +186,10 @@ def fire_and_forget_sub_track_b_menu_render(
     )
     _pending_sub_track_b_menu_renders.add(task)
     task.add_done_callback(_on_done)
+
+
+async def drain_pending_sub_track_b_menu_renders() -> None:
+    if _pending_sub_track_b_menu_renders:
+        await asyncio.gather(
+            *_pending_sub_track_b_menu_renders, return_exceptions=True
+        )
