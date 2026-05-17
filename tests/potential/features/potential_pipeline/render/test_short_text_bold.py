@@ -21,13 +21,10 @@ from potential.models.enums import (
 from potential.models.list_page import CandidateRow
 from potential.models.track_state import (
     AnalysisTrackState,
+    CokeState,
     DifTrackState,
     OtherTrackState,
-    CokeState,
     PeriodState,
-    CokeState,
-    PeriodState,
-    PeriodTrackState,
 )
 
 
@@ -64,7 +61,8 @@ def _row_with_track_b_short() -> CandidateRow:
         card_mode=CardMode.NORMAL,
         priority_group=PriorityGroup.TREATMENT,
         sort_key=(0, 0, 0.0, -1),
-        period=PeriodState(), coke=CokeState(),
+        period=PeriodState(),
+        coke=CokeState(),
         track_b=AnalysisTrackState(
             kind=TrackStateKind.TREATMENT_ACTIVE,
             substage="treatment",
@@ -95,7 +93,8 @@ def _row_idle_with_closed_negative_b() -> CandidateRow:
         card_mode=CardMode.NORMAL,
         priority_group=PriorityGroup.IDLE,
         sort_key=(0, 0, 0.0, -2),
-        period=PeriodState(), coke=CokeState(),
+        period=PeriodState(),
+        coke=CokeState(),
         track_b=AnalysisTrackState(
             kind=TrackStateKind.CLOSED_NEGATIVE,
             substage="treatment",

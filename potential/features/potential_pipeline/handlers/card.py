@@ -26,7 +26,6 @@ from potential.features.potential_pipeline.render.main_card import (
     count_active_actions,
     is_any_track_active,
 )
-from potential.models.period_enums import CokeKind as _CK
 from potential.features.potential_pipeline.templates.callback_flow import (
     CallbackFlowTemplates,
 )
@@ -35,6 +34,7 @@ from potential.features.potential_pipeline.templates.main_card import (
 )
 from potential.models.card_data import PotentialCardData
 from potential.models.enums import CardMode, TrackStateKind
+from potential.models.period_enums import CokeKind as _CK
 from potential.repositories.redis_potential_session import RedisPotentialSession
 from potential.services.protocols import (
     CardFetcher,
@@ -521,15 +521,20 @@ def create_card_router() -> Router:
             from potential.models.period_enums import PeriodKind as _PK
 
             card = await safe_fetch_card(
-                card_fetcher, contact_id=contact_id, telegram_id=telegram_id,
+                card_fetcher,
+                contact_id=contact_id,
+                telegram_id=telegram_id,
             )
             if card is None:
                 callback_answer.text = MainCardTemplates.popup_contact_not_found()
                 return
             if card.period.kind == _PK.WAITING:
                 fire_and_forget_sub_period_render(
-                    callback.bot, telegram_id, card=card,
-                    state=card.period, msg_id=msg_id,
+                    callback.bot,
+                    telegram_id,
+                    card=card,
+                    state=card.period,
+                    msg_id=msg_id,
                 )
             else:
                 await enter_period_picker(callback, state, contact_id)
@@ -544,15 +549,20 @@ def create_card_router() -> Router:
             )
 
             card = await safe_fetch_card(
-                card_fetcher, contact_id=contact_id, telegram_id=telegram_id,
+                card_fetcher,
+                contact_id=contact_id,
+                telegram_id=telegram_id,
             )
             if card is None:
                 callback_answer.text = MainCardTemplates.popup_contact_not_found()
                 return
             if card.coke.kind == _CK.ACTIVE:
                 fire_and_forget_sub_coke_render(
-                    callback.bot, telegram_id, card=card,
-                    state=card.coke, msg_id=msg_id,
+                    callback.bot,
+                    telegram_id,
+                    card=card,
+                    state=card.coke,
+                    msg_id=msg_id,
                 )
             else:
                 await enter_coke_picker(callback, state, contact_id)

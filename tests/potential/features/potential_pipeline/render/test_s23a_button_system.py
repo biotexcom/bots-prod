@@ -72,13 +72,17 @@ class TestCountActiveActions:
 
     def test_track_a_waiting_period_counts(self) -> None:
         card = _card(
-            period=PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 6, 1)), coke=CokeState()
+            period=PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 6, 1)),
+            coke=CokeState(),
         )
         assert count_active_actions(card) == 1
 
     def test_track_a_coke_active_counts(self) -> None:
         card = _card(
-            period=PeriodState(kind=PeriodKind.STARTED), coke=CokeState(kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 1), coke_day=5)
+            period=PeriodState(kind=PeriodKind.STARTED),
+            coke=CokeState(
+                kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 1), coke_day=5
+            ),
         )
         assert count_active_actions(card) == 1
 
@@ -113,7 +117,8 @@ class TestCountActiveActions:
 
     def test_all_four_active(self) -> None:
         card = _card(
-            period=PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 6, 1)), coke=CokeState(),
+            period=PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 6, 1)),
+            coke=CokeState(),
             track_b=AnalysisTrackState(kind=TrackStateKind.ANALYSIS_ACTIVE),
             track_d=DifTrackState(
                 dif_phase="rescheduled",
@@ -126,7 +131,8 @@ class TestCountActiveActions:
 
     def test_closed_tracks_not_counted(self) -> None:
         card = _card(
-            period=PeriodState(kind=PeriodKind.STARTED), coke=CokeState(kind=CokeKind.FINISHED),
+            period=PeriodState(kind=PeriodKind.STARTED),
+            coke=CokeState(kind=CokeKind.FINISHED),
             track_b=AnalysisTrackState(kind=TrackStateKind.CLOSED_NEGATIVE),
             track_d=DifTrackState(dif_phase="injected"),
         )
@@ -261,7 +267,8 @@ class TestKeyboardModeVisibility:
 class TestKeyboardButtonStyles:
     def test_one_active_green(self) -> None:
         card = _card(
-            period=PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 6, 1)), coke=CokeState()
+            period=PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 6, 1)),
+            coke=CokeState(),
         )
         kb = build_main_card_keyboard(card)
         period = _find_button(kb, "🌙")
@@ -270,7 +277,8 @@ class TestKeyboardButtonStyles:
 
     def test_two_active_rest_red(self) -> None:
         card = _card(
-            period=PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 6, 1)), coke=CokeState(),
+            period=PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 6, 1)),
+            coke=CokeState(),
             track_b=AnalysisTrackState(kind=TrackStateKind.ANALYSIS_ACTIVE),
         )
         kb = build_main_card_keyboard(card)

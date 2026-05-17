@@ -184,8 +184,6 @@ def test_text_prompt_uz(uz_lang: None) -> None:
     assert "Sababni yozing" in text
 
 
-
-
 def test_btn_save_uz(uz_lang: None) -> None:
     _ = uz_lang
     assert ArchiveFlowTemplates.btn_save() == "✅ Saqlash"

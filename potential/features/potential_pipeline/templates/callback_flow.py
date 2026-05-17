@@ -75,7 +75,6 @@ class CallbackFlowTemplates:
             uz="↩️ Qo'ng'iroqlarga\n\nSababni yozing",
         )
 
-
     @staticmethod
     def btn_save() -> str:
         return _t(ru="✅ Сохранить", uz="✅ Saqlash")

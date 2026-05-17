@@ -19,10 +19,7 @@ ACTIVE_B: Final[frozenset[TrackStateKind]] = frozenset(
 
 
 def is_a_active(period: PeriodState, coke: CokeState) -> bool:
-    return (
-        period.kind == PeriodKind.WAITING
-        or coke.kind == CokeKind.ACTIVE
-    )
+    return period.kind == PeriodKind.WAITING or coke.kind == CokeKind.ACTIVE
 
 
 def is_d_active(td: DifTrackState) -> bool:

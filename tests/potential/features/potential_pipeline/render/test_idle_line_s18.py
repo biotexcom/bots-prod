@@ -56,7 +56,8 @@ def _row(
 
 def test_closed_negative_period() -> None:
     row = _row(
-        period=PeriodState(kind=PeriodKind.CANCELLED, closed_at=date(2026, 4, 12)), coke=CokeState()
+        period=PeriodState(kind=PeriodKind.CANCELLED, closed_at=date(2026, 4, 12)),
+        coke=CokeState(),
     )
     line, short = build_idle_line(row, TODAY)
     assert line == "💤 ❌ 🌙 12 апр."
@@ -65,7 +66,10 @@ def test_closed_negative_period() -> None:
 
 def test_closed_success_coke() -> None:
     row = _row(
-        period=PeriodState(kind=PeriodKind.STARTED), coke=CokeState(kind=CokeKind.FINISHED, closed_at=date(2026, 4, 5), coke_total_days=21)
+        period=PeriodState(kind=PeriodKind.STARTED),
+        coke=CokeState(
+            kind=CokeKind.FINISHED, closed_at=date(2026, 4, 5), coke_total_days=21
+        ),
     )
     line, short = build_idle_line(row, TODAY)
     assert line == "💤 ✅ 💊 5 апр. 21/21"
@@ -134,7 +138,8 @@ def test_dif_skipped() -> None:
 
 def test_most_recent_close_wins() -> None:
     row = _row(
-        period=PeriodState(kind=PeriodKind.CANCELLED, closed_at=date(2026, 3, 20)), coke=CokeState(),
+        period=PeriodState(kind=PeriodKind.CANCELLED, closed_at=date(2026, 3, 20)),
+        coke=CokeState(),
         track_b=AnalysisTrackState(
             kind=TrackStateKind.CLOSED_SUCCESS, closed_at=date(2026, 4, 15)
         ),
@@ -155,7 +160,8 @@ def test_uz_language() -> None:
     token = _lang_var.set("uz")
     try:
         row = _row(
-            period=PeriodState(kind=PeriodKind.CANCELLED, closed_at=date(2026, 4, 12)), coke=CokeState()
+            period=PeriodState(kind=PeriodKind.CANCELLED, closed_at=date(2026, 4, 12)),
+            coke=CokeState(),
         )
         line, short = build_idle_line(row, TODAY)
         assert line == "💤 ❌ 🌙 12 apr."

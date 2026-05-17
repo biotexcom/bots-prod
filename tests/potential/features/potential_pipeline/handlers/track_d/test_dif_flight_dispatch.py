@@ -25,13 +25,12 @@ from potential.features.potential_pipeline.handlers.track_d.fly_ok_picker import
 from potential.models.enums import CardMode, TrackStateKind
 from potential.models.track_state import (
     AnalysisTrackState,
+    CokeState,
     DifPhase,
     DifTrackState,
     FlightPhase,
     OtherTrackState,
-    CokeState,
     PeriodState,
-    PeriodTrackState,
 )
 from potential.repositories.redis_potential_session import RedisPotentialSession
 

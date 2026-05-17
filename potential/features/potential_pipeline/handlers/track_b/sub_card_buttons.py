@@ -70,7 +70,11 @@ def create_sub_card_buttons_track_b_router() -> Router:
         session: FromDishka[RedisPotentialSession],
     ) -> None:
         await _re_render_submenu(
-            cb, callback_data, card_fetcher, bot, session,
+            cb,
+            callback_data,
+            card_fetcher,
+            bot,
+            session,
             log_event="track_b_waiting_back_to_submenu",
         )
 
@@ -86,7 +90,11 @@ def create_sub_card_buttons_track_b_router() -> Router:
         session: FromDishka[RedisPotentialSession],
     ) -> None:
         await _re_render_submenu(
-            cb, callback_data, card_fetcher, bot, session,
+            cb,
+            callback_data,
+            card_fetcher,
+            bot,
+            session,
             log_event="track_b_result_back_to_submenu",
         )
 
@@ -102,7 +110,11 @@ def create_sub_card_buttons_track_b_router() -> Router:
         session: FromDishka[RedisPotentialSession],
     ) -> None:
         await _re_render_submenu(
-            cb, callback_data, card_fetcher, bot, session,
+            cb,
+            callback_data,
+            card_fetcher,
+            bot,
+            session,
             log_event="track_b_treatment_back_to_submenu",
         )
 
@@ -118,7 +130,11 @@ def create_sub_card_buttons_track_b_router() -> Router:
         session: FromDishka[RedisPotentialSession],
     ) -> None:
         await _re_render_submenu(
-            cb, callback_data, card_fetcher, bot, session,
+            cb,
+            callback_data,
+            card_fetcher,
+            bot,
+            session,
             log_event="track_b_donor_back_to_submenu",
         )
 

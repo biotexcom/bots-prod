@@ -5,8 +5,6 @@ from __future__ import annotations
 from datetime import UTC, date, datetime
 from typing import Any
 
-import pytest
-
 from potential.models.candidate_event import CandidateEvent
 from potential.models.enums import EventType
 from potential.models.period_enums import PeriodKind
@@ -42,7 +40,11 @@ def test_empty_events_returns_empty_state() -> None:
 
 
 def test_period_waiting_sets_waiting_state() -> None:
-    ev = _ev(1, EventType.ACTION_SCHEDULED, {"kind": "period_waiting", "expected_date": "2026-05-20"})
+    ev = _ev(
+        1,
+        EventType.ACTION_SCHEDULED,
+        {"kind": "period_waiting", "expected_date": "2026-05-20"},
+    )
     state = compute_period([ev], now=NOW)
     assert state.kind == PeriodKind.WAITING
     assert state.expected == date(2026, 5, 20)
@@ -52,21 +54,37 @@ def test_period_waiting_sets_waiting_state() -> None:
 
 
 def test_period_waiting_overdue_computed_post_fold() -> None:
-    ev = _ev(1, EventType.ACTION_SCHEDULED, {"kind": "period_waiting", "expected_date": "2026-05-10"})
+    ev = _ev(
+        1,
+        EventType.ACTION_SCHEDULED,
+        {"kind": "period_waiting", "expected_date": "2026-05-10"},
+    )
     state = compute_period([ev], now=date(2026, 5, 17))
     assert state.kind == PeriodKind.WAITING
     assert state.overdue_days == 7
 
 
 def test_period_not_yet_overdue_is_zero() -> None:
-    ev = _ev(1, EventType.ACTION_SCHEDULED, {"kind": "period_waiting", "expected_date": "2026-05-20"})
+    ev = _ev(
+        1,
+        EventType.ACTION_SCHEDULED,
+        {"kind": "period_waiting", "expected_date": "2026-05-20"},
+    )
     state = compute_period([ev], now=date(2026, 5, 17))
     assert state.overdue_days == 0
 
 
 def test_period_started_sets_started_state() -> None:
-    e1 = _ev(1, EventType.ACTION_SCHEDULED, {"kind": "period_waiting", "expected_date": "2026-05-10"})
-    e2 = _ev(2, EventType.ACTION_COMPLETED, {"reason_code": "period_started", "period_date": "2026-05-12"})
+    e1 = _ev(
+        1,
+        EventType.ACTION_SCHEDULED,
+        {"kind": "period_waiting", "expected_date": "2026-05-10"},
+    )
+    e2 = _ev(
+        2,
+        EventType.ACTION_COMPLETED,
+        {"reason_code": "period_started", "period_date": "2026-05-12"},
+    )
     state = compute_period([e1, e2], now=NOW)
     assert state.kind == PeriodKind.STARTED
     assert state.period_date == date(2026, 5, 12)
@@ -74,7 +92,11 @@ def test_period_started_sets_started_state() -> None:
 
 
 def test_period_started_uses_expected_when_no_period_date() -> None:
-    e1 = _ev(1, EventType.ACTION_SCHEDULED, {"kind": "period_waiting", "expected_date": "2026-05-10"})
+    e1 = _ev(
+        1,
+        EventType.ACTION_SCHEDULED,
+        {"kind": "period_waiting", "expected_date": "2026-05-10"},
+    )
     e2 = _ev(2, EventType.ACTION_COMPLETED, {"reason_code": "period_started"})
     state = compute_period([e1, e2], now=NOW)
     assert state.kind == PeriodKind.STARTED
@@ -82,7 +104,11 @@ def test_period_started_uses_expected_when_no_period_date() -> None:
 
 
 def test_period_cancelled_sets_cancelled_state() -> None:
-    e1 = _ev(1, EventType.ACTION_SCHEDULED, {"kind": "period_waiting", "expected_date": "2026-05-10"})
+    e1 = _ev(
+        1,
+        EventType.ACTION_SCHEDULED,
+        {"kind": "period_waiting", "expected_date": "2026-05-10"},
+    )
     e2 = _ev(
         2,
         EventType.ACTION_CANCELLED,
@@ -107,37 +133,62 @@ def test_period_cancelled_sets_cancelled_state() -> None:
 
 def test_period_cancelled_uses_created_at_when_no_cancel_date() -> None:
     created = datetime(2026, 5, 9, 10, 0, 0, tzinfo=UTC)
-    e1 = _ev(1, EventType.ACTION_SCHEDULED, {"kind": "period_waiting", "expected_date": "2026-05-10"})
-    e2 = _ev(2, EventType.ACTION_CANCELLED, {"reason_code": "period_cancelled"}, when=created)
+    e1 = _ev(
+        1,
+        EventType.ACTION_SCHEDULED,
+        {"kind": "period_waiting", "expected_date": "2026-05-10"},
+    )
+    e2 = _ev(
+        2, EventType.ACTION_CANCELLED, {"reason_code": "period_cancelled"}, when=created
+    )
     state = compute_period([e1, e2], now=NOW)
     assert state.kind == PeriodKind.CANCELLED
     assert state.closed_at == date(2026, 5, 9)
 
 
 def test_coke_course_event_is_ignored() -> None:
-    ev = _ev(1, EventType.ACTION_SCHEDULED, {"kind": "coke_course", "start_date": "2026-05-01"})
+    ev = _ev(
+        1,
+        EventType.ACTION_SCHEDULED,
+        {"kind": "coke_course", "start_date": "2026-05-01"},
+    )
     state = compute_period([ev], now=NOW)
     assert state.kind == PeriodKind.EMPTY
 
 
 def test_coke_extended_event_is_ignored() -> None:
-    ev = _ev(1, EventType.COKE_EXTENDED, {"start_date": "2026-05-01", "full_ru": "text"})
+    ev = _ev(
+        1, EventType.COKE_EXTENDED, {"start_date": "2026-05-01", "full_ru": "text"}
+    )
     state = compute_period([ev], now=NOW)
     assert state.kind == PeriodKind.EMPTY
 
 
 def test_coke_completed_event_is_ignored() -> None:
-    ev = _ev(1, EventType.ACTION_COMPLETED, {"reason_code": "coke_course_finished", "end_date": "2026-05-10"})
+    ev = _ev(
+        1,
+        EventType.ACTION_COMPLETED,
+        {"reason_code": "coke_course_finished", "end_date": "2026-05-10"},
+    )
     state = compute_period([ev], now=NOW)
     assert state.kind == PeriodKind.EMPTY
 
 
 def test_extension_bumps_expected_and_count() -> None:
-    e1 = _ev(1, EventType.ACTION_SCHEDULED, {"kind": "period_waiting", "expected_date": "2026-05-10"})
+    e1 = _ev(
+        1,
+        EventType.ACTION_SCHEDULED,
+        {"kind": "period_waiting", "expected_date": "2026-05-10"},
+    )
     e2 = _ev(
         2,
         EventType.ACTION_EXTENDED,
-        {"previous_event_id": 1, "new_expected_date": "2026-05-17", "full_ru": "Перенесли", "full_uz": "Kechiktirildi"},
+        {
+            "previous_event_id": 1,
+            "new_expected_date": "2026-05-17",
+            "full_ru": "Перенесли",
+            "full_uz": "Kechiktirildi",
+        },
     )
     state = compute_period([e1, e2], now=date(2026, 5, 14))
     assert state.kind == PeriodKind.WAITING
@@ -150,7 +201,11 @@ def test_extension_bumps_expected_and_count() -> None:
 
 def test_extension_ignored_if_not_in_chain() -> None:
     """ACTION_EXTENDED referencing an unrelated event must be ignored."""
-    e1 = _ev(1, EventType.ACTION_SCHEDULED, {"kind": "period_waiting", "expected_date": "2026-05-10"})
+    e1 = _ev(
+        1,
+        EventType.ACTION_SCHEDULED,
+        {"kind": "period_waiting", "expected_date": "2026-05-10"},
+    )
     e2 = _ev(
         2,
         EventType.ACTION_EXTENDED,
@@ -163,9 +218,21 @@ def test_extension_ignored_if_not_in_chain() -> None:
 
 
 def test_chained_extensions_tracked() -> None:
-    e1 = _ev(1, EventType.ACTION_SCHEDULED, {"kind": "period_waiting", "expected_date": "2026-05-01"})
-    e2 = _ev(2, EventType.ACTION_EXTENDED, {"previous_event_id": 1, "new_expected_date": "2026-05-08"})
-    e3 = _ev(3, EventType.ACTION_EXTENDED, {"previous_event_id": 2, "new_expected_date": "2026-05-15"})
+    e1 = _ev(
+        1,
+        EventType.ACTION_SCHEDULED,
+        {"kind": "period_waiting", "expected_date": "2026-05-01"},
+    )
+    e2 = _ev(
+        2,
+        EventType.ACTION_EXTENDED,
+        {"previous_event_id": 1, "new_expected_date": "2026-05-08"},
+    )
+    e3 = _ev(
+        3,
+        EventType.ACTION_EXTENDED,
+        {"previous_event_id": 2, "new_expected_date": "2026-05-15"},
+    )
     state = compute_period([e1, e2, e3], now=date(2026, 5, 16))
     assert state.extension_count == 2
     assert state.expected == date(2026, 5, 15)
@@ -173,21 +240,41 @@ def test_chained_extensions_tracked() -> None:
 
 
 def test_period_cancelled_without_waiting_is_ignored() -> None:
-    ev = _ev(2, EventType.ACTION_CANCELLED, {"reason_code": "period_cancelled", "cancel_date": "2026-05-11"})
+    ev = _ev(
+        2,
+        EventType.ACTION_CANCELLED,
+        {"reason_code": "period_cancelled", "cancel_date": "2026-05-11"},
+    )
     state = compute_period([ev], now=NOW)
     assert state.kind == PeriodKind.EMPTY
 
 
 def test_period_started_without_waiting_is_ignored() -> None:
-    ev = _ev(2, EventType.ACTION_COMPLETED, {"reason_code": "period_started", "period_date": "2026-05-12"})
+    ev = _ev(
+        2,
+        EventType.ACTION_COMPLETED,
+        {"reason_code": "period_started", "period_date": "2026-05-12"},
+    )
     state = compute_period([ev], now=NOW)
     assert state.kind == PeriodKind.EMPTY
 
 
 def test_new_waiting_resets_after_started() -> None:
-    e1 = _ev(1, EventType.ACTION_SCHEDULED, {"kind": "period_waiting", "expected_date": "2026-04-01"})
-    e2 = _ev(2, EventType.ACTION_COMPLETED, {"reason_code": "period_started", "period_date": "2026-04-05"})
-    e3 = _ev(3, EventType.ACTION_SCHEDULED, {"kind": "period_waiting", "expected_date": "2026-05-20"})
+    e1 = _ev(
+        1,
+        EventType.ACTION_SCHEDULED,
+        {"kind": "period_waiting", "expected_date": "2026-04-01"},
+    )
+    e2 = _ev(
+        2,
+        EventType.ACTION_COMPLETED,
+        {"reason_code": "period_started", "period_date": "2026-04-05"},
+    )
+    e3 = _ev(
+        3,
+        EventType.ACTION_SCHEDULED,
+        {"kind": "period_waiting", "expected_date": "2026-05-20"},
+    )
     state = compute_period([e1, e2, e3], now=NOW)
     assert state.kind == PeriodKind.WAITING
     assert state.expected == date(2026, 5, 20)

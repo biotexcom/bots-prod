@@ -78,7 +78,10 @@ def _map_track_a_kind(kind: TrackStateKind) -> tuple[PeriodState, CokeState]:
                 coke_day=5,
             ),
         ),
-        TrackStateKind.WAITING_COKE: (PeriodState(kind=PeriodKind.STARTED), CokeState()),
+        TrackStateKind.WAITING_COKE: (
+            PeriodState(kind=PeriodKind.STARTED),
+            CokeState(),
+        ),
         TrackStateKind.CLOSED_SUCCESS: (
             PeriodState(kind=PeriodKind.STARTED),
             CokeState(kind=CokeKind.FINISHED, closed_at=date(2026, 5, 20)),

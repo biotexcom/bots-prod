@@ -52,7 +52,10 @@ def _card(
 def test_mode_normal_renders_both_tracks_a_and_b() -> None:
     card = _card(
         mode=CardMode.NORMAL,
-        period=PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 4, 25), waiting_event_id=7), coke=CokeState(),
+        period=PeriodState(
+            kind=PeriodKind.WAITING, expected=date(2026, 4, 25), waiting_event_id=7
+        ),
+        coke=CokeState(),
         track_b=AnalysisTrackState(
             kind=TrackStateKind.ANALYSIS_ACTIVE,
             substage="appointment",
@@ -68,7 +71,10 @@ def test_mode_normal_renders_both_tracks_a_and_b() -> None:
 def test_mode_normal_track_a_active_track_b_empty() -> None:
     card = _card(
         mode=CardMode.NORMAL,
-        period=PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 4, 25), waiting_event_id=7), coke=CokeState(),
+        period=PeriodState(
+            kind=PeriodKind.WAITING, expected=date(2026, 4, 25), waiting_event_id=7
+        ),
+        coke=CokeState(),
         track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
     )
     text = build_main_card_text(card)
@@ -79,7 +85,8 @@ def test_mode_normal_track_a_active_track_b_empty() -> None:
 def test_mode_normal_track_a_empty_track_b_active() -> None:
     card = _card(
         mode=CardMode.NORMAL,
-        period=PeriodState(), coke=CokeState(),
+        period=PeriodState(),
+        coke=CokeState(),
         track_b=AnalysisTrackState(
             kind=TrackStateKind.ANALYSIS_ACTIVE,
             substage="appointment",
@@ -95,7 +102,10 @@ def test_mode_normal_track_a_empty_track_b_active() -> None:
 def test_track_a_and_c_render_in_parallel() -> None:
     card = _card(
         mode=CardMode.OTHER_ACTIVE,
-        period=PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 4, 25), waiting_event_id=7), coke=CokeState(),
+        period=PeriodState(
+            kind=PeriodKind.WAITING, expected=date(2026, 4, 25), waiting_event_id=7
+        ),
+        coke=CokeState(),
         track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(
             kind=TrackStateKind.OTHER_ACTIVE,
@@ -111,7 +121,8 @@ def test_track_a_and_c_render_in_parallel() -> None:
 def test_track_c_active_only_renders_c_line_no_banner() -> None:
     card = _card(
         mode=CardMode.OTHER_ACTIVE,
-        period=PeriodState(), coke=CokeState(),
+        period=PeriodState(),
+        coke=CokeState(),
         track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(
             kind=TrackStateKind.OTHER_ACTIVE,

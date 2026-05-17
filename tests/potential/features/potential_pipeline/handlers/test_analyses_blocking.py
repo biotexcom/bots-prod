@@ -122,7 +122,8 @@ async def test_analyses_no_early_coke_gate_s23a(
 ) -> None:
     """S23a §3: no coke day minimum — analyses accessible with early coke."""
     card = _mk_card(
-        period=PeriodState(kind=PeriodKind.STARTED), coke=CokeState(kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 1), coke_day=3),
+        period=PeriodState(kind=PeriodKind.STARTED),
+        coke=CokeState(kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 1), coke_day=3),
     )
     ca = await _run(card, session, fsm)
     assert ca.text is None
@@ -133,7 +134,8 @@ async def test_analyses_allowed_coke_day_6(
     fsm: FSMContext,
 ) -> None:
     card = _mk_card(
-        period=PeriodState(kind=PeriodKind.STARTED), coke=CokeState(kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 1), coke_day=6),
+        period=PeriodState(kind=PeriodKind.STARTED),
+        coke=CokeState(kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 1), coke_day=6),
     )
     ca = await _run(card, session, fsm)
     assert ca.text is None

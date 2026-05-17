@@ -1,4 +1,4 @@
-"""Render a single negative event as a track line for preconfirm/confirmation screens (S26)."""
+"""Render a negative event as a track line for preconfirm/confirmation (S26)."""
 
 from __future__ import annotations
 

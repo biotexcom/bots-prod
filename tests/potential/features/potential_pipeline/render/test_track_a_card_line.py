@@ -20,18 +20,24 @@ class TestTrackALines:
 
     def test_waiting_period_future(self) -> None:
         expected = date(2026, 5, 12)
-        lines = build_track_a_lines(PeriodState(kind=PeriodKind.WAITING, expected=expected), CokeState(), TODAY)
+        lines = build_track_a_lines(
+            PeriodState(kind=PeriodKind.WAITING, expected=expected), CokeState(), TODAY
+        )
         assert len(lines) == 1
         assert lines[0].text == "🟡 🌙 12 мая через 5 дн."
         assert lines[0].sort_date == date(2026, 5, 12)
 
     def test_waiting_period_today(self) -> None:
-        lines = build_track_a_lines(PeriodState(kind=PeriodKind.WAITING, expected=TODAY), CokeState(), TODAY)
+        lines = build_track_a_lines(
+            PeriodState(kind=PeriodKind.WAITING, expected=TODAY), CokeState(), TODAY
+        )
         assert lines[0].text == "🟡 🌙 сегодня"
 
     def test_waiting_period_overdue(self) -> None:
         expected = date(2026, 5, 5)
-        lines = build_track_a_lines(PeriodState(kind=PeriodKind.WAITING, expected=expected), CokeState(), TODAY)
+        lines = build_track_a_lines(
+            PeriodState(kind=PeriodKind.WAITING, expected=expected), CokeState(), TODAY
+        )
         assert lines[0].text.startswith("🟠")
         assert "⚠️" in lines[0].text
         assert "2 дн. назад" in lines[0].text
@@ -123,7 +129,9 @@ class TestTrackALines:
 
     def test_no_text_labels(self) -> None:
         expected = date(2026, 5, 12)
-        lines = build_track_a_lines(PeriodState(kind=PeriodKind.WAITING, expected=expected), CokeState(), TODAY)
+        lines = build_track_a_lines(
+            PeriodState(kind=PeriodKind.WAITING, expected=expected), CokeState(), TODAY
+        )
         assert "<b>" not in lines[0].text
         assert "Месячные" not in lines[0].text
         assert "Коки" not in lines[0].text
@@ -144,7 +152,9 @@ class TestTrackALines:
     def test_uz_locale(self) -> None:
         _lang_var.set("uz")
         try:
-            lines = build_track_a_lines(PeriodState(kind=PeriodKind.WAITING, expected=TODAY), CokeState(), TODAY)
+            lines = build_track_a_lines(
+                PeriodState(kind=PeriodKind.WAITING, expected=TODAY), CokeState(), TODAY
+            )
             assert "bugun" in lines[0].text
             assert lines[0].text.startswith("🟡")
         finally:
@@ -262,7 +272,12 @@ class TestS28RenderFixes:
     def test_coke_active_extended_once(self) -> None:
         lines = build_track_a_lines(
             PeriodState(kind=PeriodKind.STARTED, period_date=date(2026, 5, 1)),
-            CokeState(kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 14), coke_day=10, extension_count=1),
+            CokeState(
+                kind=CokeKind.ACTIVE,
+                coke_start=date(2026, 5, 14),
+                coke_day=10,
+                extension_count=1,
+            ),
             TODAY,
         )
         coke_line = next(tl for tl in lines if "💊" in tl.text)
@@ -271,7 +286,12 @@ class TestS28RenderFixes:
     def test_coke_active_extended_twice(self) -> None:
         lines = build_track_a_lines(
             PeriodState(kind=PeriodKind.STARTED, period_date=date(2026, 5, 1)),
-            CokeState(kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 14), coke_day=10, extension_count=2),
+            CokeState(
+                kind=CokeKind.ACTIVE,
+                coke_start=date(2026, 5, 14),
+                coke_day=10,
+                extension_count=2,
+            ),
             TODAY,
         )
         coke_line = next(tl for tl in lines if "💊" in tl.text)

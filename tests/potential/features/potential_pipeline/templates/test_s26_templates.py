@@ -1,9 +1,14 @@
 """S26 template tests: dead code removed, prompts updated, popups added."""
+
 from __future__ import annotations
 
 from libs.i18n import _lang_var
-from potential.features.potential_pipeline.templates.archive_flow import ArchiveFlowTemplates
-from potential.features.potential_pipeline.templates.callback_flow import CallbackFlowTemplates
+from potential.features.potential_pipeline.templates.archive_flow import (
+    ArchiveFlowTemplates,
+)
+from potential.features.potential_pipeline.templates.callback_flow import (
+    CallbackFlowTemplates,
+)
 from potential.features.potential_pipeline.templates.main_card import MainCardTemplates
 
 

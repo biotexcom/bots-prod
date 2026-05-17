@@ -68,7 +68,10 @@ class TestFilterPromotesMatchedTrack:
     def test_track_a_filter_promotes_coke_over_treatment(self) -> None:
         """A+B active, filter TRACK_A → coke line first, treatment second."""
         row = _row(
-            period=PeriodState(kind=PeriodKind.STARTED), coke=CokeState(kind=CokeKind.ACTIVE, coke_day=10, coke_start=TODAY - timedelta(days=9)),
+            period=PeriodState(kind=PeriodKind.STARTED),
+            coke=CokeState(
+                kind=CokeKind.ACTIVE, coke_day=10, coke_start=TODAY - timedelta(days=9)
+            ),
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.TREATMENT_ACTIVE,
                 treatment_end_date=TODAY + timedelta(days=5),
@@ -86,7 +89,10 @@ class TestFilterPromotesMatchedTrack:
     def test_track_b_filter_promotes_treatment_over_coke(self) -> None:
         """A+B active, filter TRACK_B → treatment line first, coke second."""
         row = _row(
-            period=PeriodState(kind=PeriodKind.STARTED), coke=CokeState(kind=CokeKind.ACTIVE, coke_day=10, coke_start=TODAY - timedelta(days=9)),
+            period=PeriodState(kind=PeriodKind.STARTED),
+            coke=CokeState(
+                kind=CokeKind.ACTIVE, coke_day=10, coke_start=TODAY - timedelta(days=9)
+            ),
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.TREATMENT_ACTIVE,
                 treatment_end_date=TODAY + timedelta(days=5),
@@ -104,7 +110,10 @@ class TestFilterPromotesMatchedTrack:
     def test_no_filter_uses_base_priority_order(self) -> None:
         """Regression: no filter → treatment (priority 5) before coke (priority 7)."""
         row = _row(
-            period=PeriodState(kind=PeriodKind.STARTED), coke=CokeState(kind=CokeKind.ACTIVE, coke_day=10, coke_start=TODAY - timedelta(days=9)),
+            period=PeriodState(kind=PeriodKind.STARTED),
+            coke=CokeState(
+                kind=CokeKind.ACTIVE, coke_day=10, coke_start=TODAY - timedelta(days=9)
+            ),
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.TREATMENT_ACTIVE,
                 treatment_end_date=TODAY + timedelta(days=5),
@@ -118,7 +127,10 @@ class TestFilterPromotesMatchedTrack:
     def test_filter_none_same_as_no_filter(self) -> None:
         """filter_=None is equivalent to omitting the parameter."""
         row = _row(
-            period=PeriodState(kind=PeriodKind.STARTED), coke=CokeState(kind=CokeKind.ACTIVE, coke_day=10, coke_start=TODAY - timedelta(days=9)),
+            period=PeriodState(kind=PeriodKind.STARTED),
+            coke=CokeState(
+                kind=CokeKind.ACTIVE, coke_day=10, coke_start=TODAY - timedelta(days=9)
+            ),
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.TREATMENT_ACTIVE,
                 treatment_end_date=TODAY + timedelta(days=5),
@@ -132,7 +144,10 @@ class TestFilterPromotesMatchedTrack:
     def test_track_d_filter_promotes_dif_in_a_plus_d(self) -> None:
         """A+D active (coke + DIF), filter TRACK_D → DIF line first."""
         row = _row(
-            period=PeriodState(kind=PeriodKind.STARTED), coke=CokeState(kind=CokeKind.ACTIVE, coke_day=10, coke_start=TODAY - timedelta(days=9)),
+            period=PeriodState(kind=PeriodKind.STARTED),
+            coke=CokeState(
+                kind=CokeKind.ACTIVE, coke_day=10, coke_start=TODAY - timedelta(days=9)
+            ),
             track_d=DifTrackState(
                 dif_phase="rescheduled",
                 dif_date=TODAY + timedelta(days=15),

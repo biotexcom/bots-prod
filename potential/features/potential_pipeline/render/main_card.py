@@ -156,10 +156,7 @@ def get_missing_anketa_fields(
 
 
 def _is_track_a_active(card: PotentialCardData) -> bool:
-    return (
-        card.period.kind == PeriodKind.WAITING
-        or card.coke.kind == CokeKind.ACTIVE
-    )
+    return card.period.kind == PeriodKind.WAITING or card.coke.kind == CokeKind.ACTIVE
 
 
 def _is_track_bc_active(

@@ -11,7 +11,6 @@ from potential.models.enums import (
     FinalStatus,
     TrackStateKind,
 )
-from potential.models.period_enums import CokeKind
 from potential.models.track_state import (
     AnalysisTrackState,
     CokeState,

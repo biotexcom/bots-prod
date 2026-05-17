@@ -46,7 +46,6 @@ from potential.models.track_state import (
     AnalysisTrackState,
     CokeState,
     PeriodState,
-    PeriodTrackState,
 )
 
 

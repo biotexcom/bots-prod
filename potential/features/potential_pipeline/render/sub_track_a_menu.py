@@ -150,6 +150,4 @@ def fire_and_forget_sub_track_a_menu_render(
 
 async def drain_pending_sub_track_a_menu_renders() -> None:
     if _pending_sub_track_a_menu_renders:
-        await asyncio.gather(
-            *_pending_sub_track_a_menu_renders, return_exceptions=True
-        )
+        await asyncio.gather(*_pending_sub_track_a_menu_renders, return_exceptions=True)

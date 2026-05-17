@@ -65,7 +65,8 @@ def _card(
 class TestIsActionActive:
     def test_period_active(self) -> None:
         card = _card(
-            period=PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 6, 1)), coke=CokeState()
+            period=PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 6, 1)),
+            coke=CokeState(),
         )
         assert _is_action_active(card, CardAction.PERIOD) is True
 
@@ -115,14 +116,16 @@ class TestBlockingPopup:
 
     def test_actions_active_blocks_other(self) -> None:
         card = _card(
-            period=PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 6, 1)), coke=CokeState()
+            period=PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 6, 1)),
+            coke=CokeState(),
         )
         popup = _blocking_popup(card, CardAction.OTHER)
         assert popup is not None
 
     def test_max_two_blocks_third(self) -> None:
         card = _card(
-            period=PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 6, 1)), coke=CokeState(),
+            period=PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 6, 1)),
+            coke=CokeState(),
             track_b=AnalysisTrackState(kind=TrackStateKind.ANALYSIS_ACTIVE),
         )
         popup = _blocking_popup(card, CardAction.DIF)
@@ -131,7 +134,8 @@ class TestBlockingPopup:
 
     def test_max_two_allows_active_button(self) -> None:
         card = _card(
-            period=PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 6, 1)), coke=CokeState(),
+            period=PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 6, 1)),
+            coke=CokeState(),
             track_b=AnalysisTrackState(kind=TrackStateKind.ANALYSIS_ACTIVE),
         )
         assert _blocking_popup(card, CardAction.PERIOD) is None

@@ -26,12 +26,9 @@ from potential.models.enums import CardMode, PriorityGroup, TrackStateKind
 from potential.models.list_page import CandidateRow, ListPageData
 from potential.models.track_state import (
     AnalysisTrackState,
+    CokeState,
     OtherTrackState,
-    CokeState,
     PeriodState,
-    CokeState,
-    PeriodState,
-    PeriodTrackState,
 )
 from potential.repositories.redis_potential_session import RedisPotentialSession
 
@@ -137,10 +134,9 @@ async def test_mode_guard_blocks_doctor_rejected_track_actions(
     from potential.models.enums import TrackStateKind
     from potential.models.track_state import (
         AnalysisTrackState,
-        OtherTrackState,
         CokeState,
-    PeriodState,
-    PeriodTrackState,
+        OtherTrackState,
+        PeriodState,
     )
 
     fake_bot = AsyncMock()
@@ -194,7 +190,8 @@ async def test_back_to_list_renders_list(
         id=1,
         name="x",
         pipeline_added_at=datetime(2026, 4, 1),
-        period=PeriodState(), coke=CokeState(),
+        period=PeriodState(),
+        coke=CokeState(),
         track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,

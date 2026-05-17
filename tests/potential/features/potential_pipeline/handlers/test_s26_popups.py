@@ -9,8 +9,6 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock, MagicMock, patch
 
-import pytest
-
 from potential.features.potential_pipeline.handlers.archive.archive_flow import (
     _archive_and_render,
 )
@@ -170,9 +168,7 @@ class TestArchiveSuccessPopup:
         from potential.errors import ArchiveWriteError
 
         archiver = AsyncMock()
-        archiver.archive_contact = AsyncMock(
-            side_effect=ArchiveWriteError("failed")
-        )
+        archiver.archive_contact = AsyncMock(side_effect=ArchiveWriteError("failed"))
         callback_answer = MagicMock()
         callback_answer.text = None
         settings = MagicMock()

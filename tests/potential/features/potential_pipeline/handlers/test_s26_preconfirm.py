@@ -103,7 +103,9 @@ class TestReturnFlowPreconfirmNegEventLine:
         ev = _neg_event(short_ru="Передумала", short_uz="Boshqa fikr")
         captured: list[str] = []
 
-        async def _fake_edit(bot: object, *, chat_id: int, message_id: int, text: str, **kw: object) -> None:
+        async def _fake_edit(
+            bot: object, *, chat_id: int, message_id: int, text: str, **kw: object
+        ) -> None:
             captured.append(text)
 
         with (
@@ -134,7 +136,9 @@ class TestReturnFlowPreconfirmNegEventLine:
     ) -> None:
         captured: list[str] = []
 
-        async def _fake_edit(bot: object, *, chat_id: int, message_id: int, text: str, **kw: object) -> None:
+        async def _fake_edit(
+            bot: object, *, chat_id: int, message_id: int, text: str, **kw: object
+        ) -> None:
             captured.append(text)
 
         with (
@@ -163,7 +167,9 @@ class TestReturnFlowPreconfirmNegEventLine:
     ) -> None:
         captured: list[str] = []
 
-        async def _fake_edit(bot: object, *, chat_id: int, message_id: int, text: str, **kw: object) -> None:
+        async def _fake_edit(
+            bot: object, *, chat_id: int, message_id: int, text: str, **kw: object
+        ) -> None:
             captured.append(text)
 
         with (
@@ -197,7 +203,9 @@ class TestArchiveFlowPreconfirmNegEventLine:
         ev = _neg_event(short_ru="Отменила укол", short_uz="Ukol bekor qilindi")
         captured: list[str] = []
 
-        async def _fake_edit(bot: object, *, chat_id: int, message_id: int, text: str, **kw: object) -> None:
+        async def _fake_edit(
+            bot: object, *, chat_id: int, message_id: int, text: str, **kw: object
+        ) -> None:
             captured.append(text)
 
         with (
@@ -227,7 +235,9 @@ class TestArchiveFlowPreconfirmNegEventLine:
     ) -> None:
         captured: list[str] = []
 
-        async def _fake_edit(bot: object, *, chat_id: int, message_id: int, text: str, **kw: object) -> None:
+        async def _fake_edit(
+            bot: object, *, chat_id: int, message_id: int, text: str, **kw: object
+        ) -> None:
             captured.append(text)
 
         with (
@@ -266,7 +276,9 @@ class TestConfirmationBlockquote:
         card_fetcher.fetch_card = AsyncMock(return_value=card_mock)
         captured: list[str] = []
 
-        async def _fake_edit(bot: object, *, chat_id: int, message_id: int, text: str, **kw: object) -> None:
+        async def _fake_edit(
+            bot: object, *, chat_id: int, message_id: int, text: str, **kw: object
+        ) -> None:
             captured.append(text)
 
         with (
@@ -316,7 +328,9 @@ class TestConfirmationBlockquote:
         card_fetcher.fetch_card = AsyncMock(return_value=card_mock)
         captured: list[str] = []
 
-        async def _fake_edit(bot: object, *, chat_id: int, message_id: int, text: str, **kw: object) -> None:
+        async def _fake_edit(
+            bot: object, *, chat_id: int, message_id: int, text: str, **kw: object
+        ) -> None:
             captured.append(text)
 
         with (
@@ -365,7 +379,9 @@ class TestConfirmationBlockquote:
         card_fetcher.fetch_card = AsyncMock(return_value=card_mock)
         captured: list[str] = []
 
-        async def _fake_edit(bot: object, *, chat_id: int, message_id: int, text: str, **kw: object) -> None:
+        async def _fake_edit(
+            bot: object, *, chat_id: int, message_id: int, text: str, **kw: object
+        ) -> None:
             captured.append(text)
 
         with (
@@ -415,7 +431,9 @@ class TestConfirmationBlockquote:
         card_fetcher.fetch_card = AsyncMock(return_value=card_mock)
         captured: list[str] = []
 
-        async def _fake_edit(bot: object, *, chat_id: int, message_id: int, text: str, **kw: object) -> None:
+        async def _fake_edit(
+            bot: object, *, chat_id: int, message_id: int, text: str, **kw: object
+        ) -> None:
             captured.append(text)
 
         with (

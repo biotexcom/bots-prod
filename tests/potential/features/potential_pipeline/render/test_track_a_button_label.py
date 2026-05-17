@@ -67,7 +67,10 @@ def _track_a_button_text(card: PotentialCardData) -> str:
             PeriodState(kind=PeriodKind.STARTED),
             CokeState(kind=CokeKind.FINISHED, closed_at=date(2026, 4, 20)),
         ),
-        (PeriodState(kind=PeriodKind.CANCELLED, closed_at=date(2026, 4, 20)), CokeState()),
+        (
+            PeriodState(kind=PeriodKind.CANCELLED, closed_at=date(2026, 4, 20)),
+            CokeState(),
+        ),
         (
             PeriodState(kind=PeriodKind.STARTED),
             CokeState(
@@ -79,7 +82,9 @@ def _track_a_button_text(card: PotentialCardData) -> str:
         (PeriodState(kind=PeriodKind.STARTED), CokeState()),
     ],
 )
-def test_track_a_button_label_always_moon_pill(period: PeriodState, coke: CokeState) -> None:
+def test_track_a_button_label_always_moon_pill(
+    period: PeriodState, coke: CokeState
+) -> None:
     card = _mk_card(period, coke)
     assert _track_a_button_text(card) == "🌙💊"
 

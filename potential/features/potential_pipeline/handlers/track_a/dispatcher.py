@@ -100,10 +100,7 @@ async def handle_period_entry(
         )
         return
 
-    if (
-        period.kind == PeriodKind.STARTED
-        and coke.kind == CokeKind.EMPTY
-    ):
+    if period.kind == PeriodKind.STARTED and coke.kind == CokeKind.EMPTY:
         logger.info(
             "track_a_dispatch_coke_picker",
             telegram_id=telegram_id,

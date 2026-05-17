@@ -106,7 +106,9 @@ def test_track_a_rejects_empty() -> None:
 def test_track_a_matches_even_if_rejected() -> None:
     period = PeriodState(kind=PeriodKind.STARTED)
     coke = CokeState(kind=CokeKind.ACTIVE, coke_day=5)
-    assert matches_filter(FilterCategory.TRACK_A, **_kw(period=period, coke=coke, mode=CardMode.REJECTED))
+    assert matches_filter(
+        FilterCategory.TRACK_A, **_kw(period=period, coke=coke, mode=CardMode.REJECTED)
+    )
 
 
 # --- TRACK_B ---
@@ -225,7 +227,10 @@ def _make_period_coke_from_kind(kind: TrackStateKind) -> tuple[PeriodState, Coke
             PeriodState(kind=PeriodKind.STARTED),
             CokeState(kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 1), coke_day=5),
         ),
-        TrackStateKind.WAITING_COKE: (PeriodState(kind=PeriodKind.STARTED), CokeState()),
+        TrackStateKind.WAITING_COKE: (
+            PeriodState(kind=PeriodKind.STARTED),
+            CokeState(),
+        ),
         TrackStateKind.CLOSED_SUCCESS: (
             PeriodState(kind=PeriodKind.STARTED),
             CokeState(kind=CokeKind.FINISHED, closed_at=date(2026, 5, 20)),

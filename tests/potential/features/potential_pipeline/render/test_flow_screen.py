@@ -71,7 +71,9 @@ async def test_make_flow_screen_builder_header_only() -> None:
 # ===== Phase S28: Track context on flow screens =====
 
 
-def _mk_real_card(period: PeriodState, coke: CokeState | None = None) -> PotentialCardData:
+def _mk_real_card(
+    period: PeriodState, coke: CokeState | None = None
+) -> PotentialCardData:
     return PotentialCardData(
         contact=Contact(
             id=1,
@@ -218,7 +220,13 @@ class TestFlowScreenAccordionForAllTracks:
     def test_period_context_renders_accordion(self) -> None:
         """S29 Bug #9: period flow screen must render accordion too."""
         card = _mk_card_all_tracks(
-            period=PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 5, 18), full_ru="ждём начала", full_uz="boshlanishini kutamiz"), coke=CokeState(),
+            period=PeriodState(
+                kind=PeriodKind.WAITING,
+                expected=date(2026, 5, 18),
+                full_ru="ждём начала",
+                full_uz="boshlanishini kutamiz",
+            ),
+            coke=CokeState(),
         )
         text = build_flow_screen_text(card=card, track_context="period")
         assert "<blockquote expandable>" in text

@@ -81,11 +81,15 @@ def test_hierarchy_order_new_before_final_before_dif() -> None:
 def test_within_group_overdue_before_future() -> None:
     overdue = _row(
         1,
-        period=PeriodState(kind=PeriodKind.WAITING, expected=TODAY - timedelta(days=7), overdue_days=7), coke=CokeState(),
+        period=PeriodState(
+            kind=PeriodKind.WAITING, expected=TODAY - timedelta(days=7), overdue_days=7
+        ),
+        coke=CokeState(),
     )
     future = _row(
         2,
-        period=PeriodState(kind=PeriodKind.WAITING, expected=TODAY + timedelta(days=3)), coke=CokeState(),
+        period=PeriodState(kind=PeriodKind.WAITING, expected=TODAY + timedelta(days=3)),
+        coke=CokeState(),
     )
     keys = sorted([future, overdue], key=lambda r: r.sort_key)
     assert [r.id for r in keys] == [1, 2]
@@ -109,7 +113,8 @@ def test_idle_and_new_different_groups() -> None:
     new_row = _row(1, is_fresh_cycle=True)
     idle = _row(
         2,
-        period=PeriodState(kind=PeriodKind.STARTED), coke=CokeState(kind=CokeKind.FINISHED, closed_at=TODAY - timedelta(days=5)),
+        period=PeriodState(kind=PeriodKind.STARTED),
+        coke=CokeState(kind=CokeKind.FINISHED, closed_at=TODAY - timedelta(days=5)),
         is_fresh_cycle=False,
     )
     assert new_row.sort_key[0] != idle.sort_key[0]
@@ -125,7 +130,10 @@ def test_treatment_before_coke_in_hierarchy() -> None:
     )
     coke = _row(
         2,
-        period=PeriodState(kind=PeriodKind.STARTED), coke=CokeState(kind=CokeKind.ACTIVE, coke_day=10, coke_start=TODAY - timedelta(days=9)),
+        period=PeriodState(kind=PeriodKind.STARTED),
+        coke=CokeState(
+            kind=CokeKind.ACTIVE, coke_day=10, coke_start=TODAY - timedelta(days=9)
+        ),
     )
     keys = sorted([coke, treatment], key=lambda r: r.sort_key)
     assert [r.id for r in keys] == [1, 2]

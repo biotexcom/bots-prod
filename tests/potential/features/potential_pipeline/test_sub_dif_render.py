@@ -21,13 +21,10 @@ from potential.models.card_data import PotentialCardData
 from potential.models.enums import TrackStateKind
 from potential.models.track_state import (
     AnalysisTrackState,
+    CokeState,
     DifTrackState,
     OtherTrackState,
-    CokeState,
     PeriodState,
-    CokeState,
-    PeriodState,
-    PeriodTrackState,
 )
 
 
@@ -56,7 +53,8 @@ def _card(*, dif_date: date | None = None) -> PotentialCardData:
         contact=contact,
         phones=[],
         events=[],
-        period=PeriodState(), coke=CokeState(),
+        period=PeriodState(),
+        coke=CokeState(),
         track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=DifTrackState(dif_date=dif_date),

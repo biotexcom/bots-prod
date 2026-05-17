@@ -120,7 +120,10 @@ def test_pm_s11_1_all_track_state_kinds_have_list_handling() -> None:
     today = date(2026, 4, 27)
     period_coke_states: list[tuple[PeriodState, CokeState]] = [
         (PeriodState(), CokeState()),
-        (PeriodState(kind=PeriodKind.WAITING, expected=today + timedelta(days=3)), CokeState()),
+        (
+            PeriodState(kind=PeriodKind.WAITING, expected=today + timedelta(days=3)),
+            CokeState(),
+        ),
         (
             PeriodState(kind=PeriodKind.STARTED),
             CokeState(
@@ -133,7 +136,10 @@ def test_pm_s11_1_all_track_state_kinds_have_list_handling() -> None:
             PeriodState(kind=PeriodKind.STARTED),
             CokeState(kind=CokeKind.FINISHED, closed_at=today - timedelta(days=5)),
         ),
-        (PeriodState(kind=PeriodKind.CANCELLED, closed_at=today - timedelta(days=5)), CokeState()),
+        (
+            PeriodState(kind=PeriodKind.CANCELLED, closed_at=today - timedelta(days=5)),
+            CokeState(),
+        ),
     ]
     for period, coke in period_coke_states:
         base = CandidateRow(

@@ -92,7 +92,10 @@ def test_dl_s18_5_list_visible_tracks_exclusivity() -> None:
 
     assert list_visible_tracks(
         _r(
-            period=PeriodState(kind=PeriodKind.STARTED), coke=CokeState(kind=CokeKind.ACTIVE, coke_day=10, coke_start=today - timedelta(days=9)),
+            period=PeriodState(kind=PeriodKind.STARTED),
+            coke=CokeState(
+                kind=CokeKind.ACTIVE, coke_day=10, coke_start=today - timedelta(days=9)
+            ),
             track_c=OtherTrackState(
                 kind=TrackStateKind.OTHER_ACTIVE, end_date=today + timedelta(days=10)
             ),
@@ -101,7 +104,10 @@ def test_dl_s18_5_list_visible_tracks_exclusivity() -> None:
 
     result = list_visible_tracks(
         _r(
-            period=PeriodState(kind=PeriodKind.STARTED), coke=CokeState(kind=CokeKind.ACTIVE, coke_day=17, coke_start=today - timedelta(days=16)),
+            period=PeriodState(kind=PeriodKind.STARTED),
+            coke=CokeState(
+                kind=CokeKind.ACTIVE, coke_day=17, coke_start=today - timedelta(days=16)
+            ),
             track_d=DifTrackState(
                 dif_phase="rescheduled", dif_date=today + timedelta(days=5)
             ),
@@ -119,7 +125,10 @@ def test_dl_s18_5_list_visible_tracks_exclusivity() -> None:
 
     result = list_visible_tracks(
         _r(
-            period=PeriodState(kind=PeriodKind.WAITING, expected=today + timedelta(days=3)), coke=CokeState(),
+            period=PeriodState(
+                kind=PeriodKind.WAITING, expected=today + timedelta(days=3)
+            ),
+            coke=CokeState(),
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.ANALYSIS_ACTIVE,
                 appointment_date=today + timedelta(days=5),

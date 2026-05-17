@@ -230,7 +230,9 @@ async def handle_pot_filter_back_to_list(
         )
         counts = await counts_reader.compute_counts(tid)
         page_data = await list_fetcher.fetch_page(
-            tid, filter_=active, page=ui["page"] or 1,
+            tid,
+            filter_=active,
+            page=ui["page"] or 1,
         )
         fire_and_forget_filter_with_list(
             bot=callback.bot,

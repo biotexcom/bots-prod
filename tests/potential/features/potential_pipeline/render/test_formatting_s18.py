@@ -66,7 +66,8 @@ def test_new_returns_emoji_only() -> None:
 
 def test_idle_returns_idle_line() -> None:
     row = _row(
-        period=PeriodState(kind=PeriodKind.CANCELLED, closed_at=date(2026, 4, 12)), coke=CokeState(),
+        period=PeriodState(kind=PeriodKind.CANCELLED, closed_at=date(2026, 4, 12)),
+        coke=CokeState(),
         group=PriorityGroup.IDLE,
     )
     lines = format_candidate_state_lines(row, today=TODAY)
@@ -76,7 +77,10 @@ def test_idle_returns_idle_line() -> None:
 
 def test_c_active_hides_a_and_b() -> None:
     row = _row(
-        period=PeriodState(kind=PeriodKind.STARTED), coke=CokeState(kind=CokeKind.ACTIVE, coke_day=10, coke_start=TODAY - timedelta(days=9)),
+        period=PeriodState(kind=PeriodKind.STARTED),
+        coke=CokeState(
+            kind=CokeKind.ACTIVE, coke_day=10, coke_start=TODAY - timedelta(days=9)
+        ),
         track_b=AnalysisTrackState(
             kind=TrackStateKind.ANALYSIS_ACTIVE,
             appointment_date=TODAY + timedelta(days=5),
@@ -96,7 +100,10 @@ def test_c_active_hides_a_and_b() -> None:
 
 def test_a_and_b_parallel_two_lines() -> None:
     row = _row(
-        period=PeriodState(kind=PeriodKind.STARTED), coke=CokeState(kind=CokeKind.ACTIVE, coke_day=10, coke_start=TODAY - timedelta(days=9)),
+        period=PeriodState(kind=PeriodKind.STARTED),
+        coke=CokeState(
+            kind=CokeKind.ACTIVE, coke_day=10, coke_start=TODAY - timedelta(days=9)
+        ),
         track_b=AnalysisTrackState(
             kind=TrackStateKind.TREATMENT_ACTIVE,
             treatment_end_date=TODAY + timedelta(days=5),
@@ -109,7 +116,10 @@ def test_a_and_b_parallel_two_lines() -> None:
 
 def test_determining_track_first_in_lines() -> None:
     row = _row(
-        period=PeriodState(kind=PeriodKind.STARTED), coke=CokeState(kind=CokeKind.ACTIVE, coke_day=10, coke_start=TODAY - timedelta(days=9)),
+        period=PeriodState(kind=PeriodKind.STARTED),
+        coke=CokeState(
+            kind=CokeKind.ACTIVE, coke_day=10, coke_start=TODAY - timedelta(days=9)
+        ),
         track_b=AnalysisTrackState(
             kind=TrackStateKind.TREATMENT_ACTIVE,
             treatment_end_date=TODAY + timedelta(days=5),

@@ -29,12 +29,9 @@ from potential.models.card_data import PotentialCardData
 from potential.models.enums import CardMode, EventType, TrackStateKind
 from potential.models.track_state import (
     AnalysisTrackState,
+    CokeState,
     OtherTrackState,
-    CokeState,
     PeriodState,
-    CokeState,
-    PeriodState,
-    PeriodTrackState,
 )
 
 _TG_ID = 7
@@ -77,7 +74,8 @@ def _card(events: list[CandidateEvent]) -> PotentialCardData:
         contact=_contact(),
         phones=[],
         events=events,
-        period=PeriodState(), coke=CokeState(),
+        period=PeriodState(),
+        coke=CokeState(),
         track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,

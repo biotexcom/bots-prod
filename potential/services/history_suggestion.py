@@ -141,9 +141,7 @@ def _is_negative_event(ev: CandidateEvent) -> bool:
         return ev.payload.get("verdict") == "rejected"
     if ev.event_type == EventType.ACTION_CANCELLED:
         return ev.payload.get("reason_code") in _NEGATIVE_CANCELLED_REASON_CODES
-    if ev.event_type == EventType.CONTACT_REJECTED:
-        return True
-    return False
+    return ev.event_type == EventType.CONTACT_REJECTED
 
 
 def build_negative_event_suggestion(

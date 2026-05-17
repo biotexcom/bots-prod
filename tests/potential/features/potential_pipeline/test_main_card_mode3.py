@@ -115,7 +115,8 @@ def test_normal_mode_track_buttons_have_no_danger_style() -> None:
     """Sanity — normal cards with coke active must not get danger styling."""
     card = _card(
         CardMode.NORMAL,
-        period=PeriodState(kind=PeriodKind.STARTED), coke=CokeState(kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 1), coke_day=10),
+        period=PeriodState(kind=PeriodKind.STARTED),
+        coke=CokeState(kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 1), coke_day=10),
     )
     kb = build_main_card_keyboard(card, webapp_url="https://example/webapp")
     flat = [b for row in kb.inline_keyboard for b in row]

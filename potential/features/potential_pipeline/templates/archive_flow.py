@@ -126,7 +126,6 @@ class ArchiveFlowTemplates:
     def text_prompt() -> str:
         return _t(ru="🗑 В архив\n\nНапиши причину", uz="🗑 Arxivga\n\nSababni yozing")
 
-
     @staticmethod
     def btn_save() -> str:
         return _t(ru="✅ Сохранить", uz="✅ Saqlash")

@@ -1,7 +1,9 @@
 """Tests for neg event track line rendering (S26)."""
+
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+
 from potential.features.potential_pipeline.render.neg_event_line import (
     render_neg_event_line,
 )
@@ -20,7 +22,7 @@ def _ev(
         contact_id=100,
         event_type=event_type,
         payload=payload,
-        created_at=created_at or datetime(2026, 5, 14, tzinfo=timezone.utc),
+        created_at=created_at or datetime(2026, 5, 14, tzinfo=UTC),
         created_by=42,
     )
 
@@ -47,7 +49,11 @@ class TestRenderNegEventLine:
     def test_period_cancelled(self) -> None:
         ev = _ev(
             event_type=EventType.ACTION_CANCELLED,
-            payload={"reason_code": "period_cancelled", "short_ru": "совет с мамой", "short_uz": "onasi bilan"},
+            payload={
+                "reason_code": "period_cancelled",
+                "short_ru": "совет с мамой",
+                "short_uz": "onasi bilan",
+            },
         )
         line = render_neg_event_line(ev, lang="ru")
         assert "❌" in line
@@ -57,7 +63,11 @@ class TestRenderNegEventLine:
     def test_no_show(self) -> None:
         ev = _ev(
             event_type=EventType.ACTION_CANCELLED,
-            payload={"reason_code": "no_show", "short_ru": "ребёнок болеет", "short_uz": "bola kasal"},
+            payload={
+                "reason_code": "no_show",
+                "short_ru": "ребёнок болеет",
+                "short_uz": "bola kasal",
+            },
         )
         line = render_neg_event_line(ev, lang="ru")
         assert "❌" in line
@@ -66,7 +76,11 @@ class TestRenderNegEventLine:
     def test_not_treated(self) -> None:
         ev = _ev(
             event_type=EventType.ACTION_CANCELLED,
-            payload={"reason_code": "not_treated", "short_ru": "бросила", "short_uz": "tashladi"},
+            payload={
+                "reason_code": "not_treated",
+                "short_ru": "бросила",
+                "short_uz": "tashladi",
+            },
         )
         line = render_neg_event_line(ev, lang="ru")
         assert "❌" in line
@@ -75,7 +89,11 @@ class TestRenderNegEventLine:
     def test_other_cancelled(self) -> None:
         ev = _ev(
             event_type=EventType.ACTION_CANCELLED,
-            payload={"reason_code": "other_cancelled", "short_ru": "передумала", "short_uz": "fikrini"},
+            payload={
+                "reason_code": "other_cancelled",
+                "short_ru": "передумала",
+                "short_uz": "fikrini",
+            },
         )
         line = render_neg_event_line(ev, lang="ru")
         assert "❌" in line
@@ -102,7 +120,11 @@ class TestRenderNegEventLine:
     def test_analysis_rejected(self) -> None:
         ev = _ev(
             event_type=EventType.ANALYSIS_RESULT,
-            payload={"verdict": "rejected", "short_ru": "не подходит", "short_uz": "mos emas"},
+            payload={
+                "verdict": "rejected",
+                "short_ru": "не подходит",
+                "short_uz": "mos emas",
+            },
         )
         line = render_neg_event_line(ev, lang="ru")
         assert "🔴" in line
@@ -111,7 +133,11 @@ class TestRenderNegEventLine:
     def test_doctor_reject(self) -> None:
         ev = _ev(
             event_type=EventType.CONTACT_REJECTED,
-            payload={"reason_code": "doctor_reject", "short_ru": "ИМТ 36", "short_uz": "TVI 36"},
+            payload={
+                "reason_code": "doctor_reject",
+                "short_ru": "ИМТ 36",
+                "short_uz": "TVI 36",
+            },
         )
         line = render_neg_event_line(ev, lang="ru")
         assert "🔴" in line
@@ -120,7 +146,13 @@ class TestRenderNegEventLine:
     def test_uz_language(self) -> None:
         ev = _ev(
             event_type=EventType.ACTION_CANCELLED,
-            payload={"reason_code": "stopped_coke", "short_ru": "бросила", "short_uz": "tashladi", "coke_day": 7, "coke_total_days": 21},
+            payload={
+                "reason_code": "stopped_coke",
+                "short_ru": "бросила",
+                "short_uz": "tashladi",
+                "coke_day": 7,
+                "coke_total_days": 21,
+            },
         )
         line = render_neg_event_line(ev, lang="uz")
         assert "«tashladi»" in line

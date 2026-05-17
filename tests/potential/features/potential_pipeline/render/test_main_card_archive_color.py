@@ -81,7 +81,8 @@ class TestIsAnyTrackActive:
 
     def test_track_a_active(self) -> None:
         card = _card(
-            period=PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 6, 1)), coke=CokeState(),
+            period=PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 6, 1)),
+            coke=CokeState(),
         )
         assert is_any_track_active(card) is True
 
@@ -114,7 +115,8 @@ class TestIsAnyTrackActive:
 
     def test_all_closed(self) -> None:
         card = _card(
-            period=PeriodState(kind=PeriodKind.STARTED), coke=CokeState(kind=CokeKind.FINISHED),
+            period=PeriodState(kind=PeriodKind.STARTED),
+            coke=CokeState(kind=CokeKind.FINISHED),
             track_b=AnalysisTrackState(kind=TrackStateKind.CLOSED_SUCCESS),
             track_c=OtherTrackState(kind=TrackStateKind.CLOSED_SUCCESS),
             track_d=DifTrackState(dif_phase="injected"),
@@ -143,7 +145,8 @@ class TestArchiveCallbackButtonColor:
     def test_track_a_active_buttons_danger(self) -> None:
         kb = build_main_card_keyboard(
             _card(
-                period=PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 6, 1)), coke=CokeState(),
+                period=PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 6, 1)),
+                coke=CokeState(),
             ),
         )
         archive_btn = _find_button(kb, "🗑")
@@ -185,7 +188,8 @@ class TestArchiveCallbackButtonColor:
     def test_all_closed_buttons_default(self) -> None:
         kb = build_main_card_keyboard(
             _card(
-                period=PeriodState(kind=PeriodKind.STARTED), coke=CokeState(kind=CokeKind.FINISHED),
+                period=PeriodState(kind=PeriodKind.STARTED),
+                coke=CokeState(kind=CokeKind.FINISHED),
                 track_b=AnalysisTrackState(kind=TrackStateKind.CLOSED_SUCCESS),
                 track_c=OtherTrackState(kind=TrackStateKind.CLOSED_SUCCESS),
                 track_d=DifTrackState(dif_phase="injected"),

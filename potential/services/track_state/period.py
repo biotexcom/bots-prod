@@ -347,7 +347,10 @@ def compute_period(
                     full_uz=full_uz,
                 )
 
-        elif et == EventType.ACTION_COMPLETED and p.get("reason_code") == ReasonCode.PERIOD_STARTED.value:
+        elif (
+            et == EventType.ACTION_COMPLETED
+            and p.get("reason_code") == ReasonCode.PERIOD_STARTED.value
+        ):
             if waiting_event_id is not None:
                 raw_pd = p.get("period_date")
                 period_date = date.fromisoformat(str(raw_pd)) if raw_pd else expected
@@ -362,10 +365,17 @@ def compute_period(
                     full_uz=full_uz,
                 )
 
-        elif et == EventType.ACTION_CANCELLED and p.get("reason_code") == ReasonCode.PERIOD_CANCELLED.value:
+        elif (
+            et == EventType.ACTION_CANCELLED
+            and p.get("reason_code") == ReasonCode.PERIOD_CANCELLED.value
+        ):
             if waiting_event_id is not None:
                 raw_cancel = p.get("cancel_date")
-                closed_at = date.fromisoformat(str(raw_cancel)) if raw_cancel else ev.created_at.date()
+                closed_at = (
+                    date.fromisoformat(str(raw_cancel))
+                    if raw_cancel
+                    else ev.created_at.date()
+                )
                 full_ru = str(p.get("full_ru", ""))
                 full_uz = str(p.get("full_uz", ""))
                 state = PeriodState(
@@ -443,10 +453,17 @@ def compute_coke(
                 full_uz=full_uz,
             )
 
-        elif et == EventType.ACTION_COMPLETED and p.get("reason_code") == ReasonCode.COKE_COURSE_FINISHED.value:
+        elif (
+            et == EventType.ACTION_COMPLETED
+            and p.get("reason_code") == ReasonCode.COKE_COURSE_FINISHED.value
+        ):
             if coke_event_id is not None and coke_start is not None:
                 raw_end = p.get("end_date")
-                closed_at = date.fromisoformat(str(raw_end)) if raw_end else ev.created_at.date()
+                closed_at = (
+                    date.fromisoformat(str(raw_end))
+                    if raw_end
+                    else ev.created_at.date()
+                )
                 total_days = (closed_at - coke_start).days + 1
                 state = CokeState(
                     kind=CokeKind.FINISHED,
@@ -460,10 +477,17 @@ def compute_coke(
                 )
                 coke_event_id = None
 
-        elif et == EventType.ACTION_CANCELLED and p.get("reason_code") == ReasonCode.STOPPED_COKE.value:
+        elif (
+            et == EventType.ACTION_CANCELLED
+            and p.get("reason_code") == ReasonCode.STOPPED_COKE.value
+        ):
             if coke_event_id is not None and coke_start is not None:
                 raw_stop = p.get("stop_date")
-                closed_at = date.fromisoformat(str(raw_stop)) if raw_stop else ev.created_at.date()
+                closed_at = (
+                    date.fromisoformat(str(raw_stop))
+                    if raw_stop
+                    else ev.created_at.date()
+                )
                 total_days = (closed_at - coke_start).days + 1
                 full_ru = str(p.get("full_ru", ""))
                 full_uz = str(p.get("full_uz", ""))

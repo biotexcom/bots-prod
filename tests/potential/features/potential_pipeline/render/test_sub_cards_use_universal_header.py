@@ -107,7 +107,9 @@ def _assert_starts_with_universal_header(text: str, *, name: str = "Маша") -
 
 def test_sub_period_starts_with_universal_header() -> None:
     card = _mk_card(
-        period=PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 5, 10), waiting_event_id=1),
+        period=PeriodState(
+            kind=PeriodKind.WAITING, expected=date(2026, 5, 10), waiting_event_id=1
+        ),
         coke=CokeState(),
     )
     text = build_sub_period_text(
@@ -121,7 +123,12 @@ def test_sub_period_starts_with_universal_header() -> None:
 def test_sub_coke_starts_with_universal_header() -> None:
     card = _mk_card(
         period=PeriodState(kind=PeriodKind.STARTED),
-        coke=CokeState(kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 1), coke_day=5, coke_event_id=2),
+        coke=CokeState(
+            kind=CokeKind.ACTIVE,
+            coke_start=date(2026, 5, 1),
+            coke_day=5,
+            coke_event_id=2,
+        ),
     )
     text = build_sub_coke_text(
         card=card,

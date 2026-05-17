@@ -67,6 +67,9 @@ from potential.features.potential_pipeline.render.llm_error_banner import (
 from potential.features.potential_pipeline.render.main_card import (
     fire_and_forget_card_render,
 )
+from potential.features.potential_pipeline.render.neg_event_line import (
+    render_neg_event_line,
+)
 from potential.features.potential_pipeline.templates.callback_flow import (
     CallbackFlowTemplates,
 )
@@ -75,9 +78,6 @@ from potential.features.potential_pipeline.templates.main_card import (
 )
 from potential.models.card_data import PotentialCardData
 from potential.repositories.redis_potential_session import RedisPotentialSession
-from potential.features.potential_pipeline.render.neg_event_line import (
-    render_neg_event_line,
-)
 from potential.services.batch_cleanup import remove_contact_from_all_batches
 from potential.services.history_suggestion import (
     build_negative_event_suggestion,
@@ -204,7 +204,9 @@ async def enter_return_flow(
     prompt = CallbackFlowTemplates.preconfirm_prompt()
 
     neg_event = find_last_negative_event(card.events)
-    neg_line = render_neg_event_line(neg_event, lang=_lang_var.get()) if neg_event else ""
+    neg_line = (
+        render_neg_event_line(neg_event, lang=_lang_var.get()) if neg_event else ""
+    )
     parts = [header]
     if neg_line:
         parts.append(neg_line)
@@ -347,7 +349,9 @@ async def _rerender_preconfirm(
     prompt = CallbackFlowTemplates.preconfirm_prompt()
 
     neg_event = find_last_negative_event(card.events)
-    neg_line = render_neg_event_line(neg_event, lang=_lang_var.get()) if neg_event else ""
+    neg_line = (
+        render_neg_event_line(neg_event, lang=_lang_var.get()) if neg_event else ""
+    )
     parts = [header]
     if neg_line:
         parts.append(neg_line)

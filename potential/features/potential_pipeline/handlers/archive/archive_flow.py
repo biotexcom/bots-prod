@@ -68,14 +68,14 @@ from potential.features.potential_pipeline.render.flow_screen import (
 from potential.features.potential_pipeline.render.list_view import (
     fire_and_forget_list_render,
 )
-from potential.features.potential_pipeline.render.neg_event_line import (
-    render_neg_event_line,
-)
 from potential.features.potential_pipeline.render.llm_error_banner import (
     format_llm_error_banner,
 )
 from potential.features.potential_pipeline.render.main_card import (
     fire_and_forget_card_render,
+)
+from potential.features.potential_pipeline.render.neg_event_line import (
+    render_neg_event_line,
 )
 from potential.features.potential_pipeline.templates.archive_flow import (
     ArchiveFlowTemplates,
@@ -242,7 +242,9 @@ async def enter_archive_flow(
     prompt = ArchiveFlowTemplates.preconfirm_prompt()
 
     neg_event = find_last_negative_event(card.events)
-    neg_line = render_neg_event_line(neg_event, lang=_lang_var.get()) if neg_event else ""
+    neg_line = (
+        render_neg_event_line(neg_event, lang=_lang_var.get()) if neg_event else ""
+    )
     parts = [header]
     if neg_line:
         parts.append(neg_line)
@@ -460,7 +462,9 @@ async def _rerender_preconfirm(
     prompt = ArchiveFlowTemplates.preconfirm_prompt()
 
     neg_event = find_last_negative_event(card.events)
-    neg_line = render_neg_event_line(neg_event, lang=_lang_var.get()) if neg_event else ""
+    neg_line = (
+        render_neg_event_line(neg_event, lang=_lang_var.get()) if neg_event else ""
+    )
     parts = [header]
     if neg_line:
         parts.append(neg_line)

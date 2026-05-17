@@ -23,10 +23,9 @@ from potential.features.potential_pipeline.handlers.card import (
 from potential.models.enums import CardMode, TrackStateKind
 from potential.models.track_state import (
     AnalysisTrackState,
-    OtherTrackState,
     CokeState,
+    OtherTrackState,
     PeriodState,
-    PeriodTrackState,
 )
 from potential.repositories.redis_potential_session import RedisPotentialSession
 
