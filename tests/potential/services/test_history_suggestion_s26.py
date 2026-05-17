@@ -99,6 +99,22 @@ class TestExtendedNegativeEventDetection:
         )
         assert build_negative_event_suggestion([ev]) is None
 
+    def test_unknown_cancelled_reason_not_negative(self) -> None:
+        ev = _make_event(
+            event_type=EventType.ACTION_CANCELLED,
+            payload={"reason_code": "not_joined"},
+        )
+        assert build_negative_event_suggestion([ev]) is None
+
+    def test_analysis_donor_rejected_is_negative(self) -> None:
+        ev = _make_event(
+            event_type=EventType.ANALYSIS_DONOR_RESULT,
+            payload={"verdict": "rejected", "short_ru": "донор", "short_uz": "donor"},
+        )
+        result = build_negative_event_suggestion([ev])
+        assert result is not None
+        assert result.reason_ru == "донор"
+
 
 class TestFindLastNegativeEvent:
     def test_returns_full_event(self) -> None:
