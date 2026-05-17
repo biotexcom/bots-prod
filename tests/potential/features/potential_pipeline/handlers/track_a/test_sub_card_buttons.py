@@ -38,6 +38,7 @@ async def test_back_fetches_and_renders_card() -> None:
         cb,
         callback_data,
         card_fetcher=card_fetcher,
+        session=AsyncMock(),
         settings=settings,
         log_event="x",
     )
@@ -63,6 +64,7 @@ async def test_back_uses_callback_data_contact_id_not_fsm() -> None:
         cb,
         callback_data,
         card_fetcher=card_fetcher,
+        session=AsyncMock(),
         settings=settings,
         log_event="x",
     )

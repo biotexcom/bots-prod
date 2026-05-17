@@ -100,6 +100,7 @@ async def test_track_a_back_after_save_no_keyerror(
         cb,
         callback_data,
         card_fetcher=card_fetcher,
+        session=AsyncMock(),
         settings=settings,
         log_event=f"track_a_after_save_{action.value}",
     )

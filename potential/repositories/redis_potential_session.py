@@ -98,6 +98,9 @@ class RedisPotentialSession:
         msg_id = int(msg_raw) if msg_raw else None
         return msg_id, self._parse_raw(raw)
 
+    async def set_current_screen(self, tid: int, screen: str | None) -> None:
+        await self._redis.hset(_key(tid), "current_screen", screen or "")  # type: ignore[misc]
+
     async def unlink(self, tid: int) -> None:
         """Full cleanup for deactivation procedure (architecture §18)."""
         await self._redis.unlink(_key(tid))

@@ -259,6 +259,7 @@ async def handle_pot_card_action(
                 contact_id=contact_id,
             )
             return
+        await session.set_current_screen(telegram_id, "submenu")
         fire_and_forget_sub_track_a_menu_render(
             callback.bot,
             telegram_id,
@@ -435,6 +436,7 @@ def create_card_router() -> Router:
             return
 
         if action == PeriodMenuAction.BACK:
+            await session.set_current_screen(telegram_id, "main")
             card = await safe_fetch_card(
                 card_fetcher,
                 contact_id=contact_id,

@@ -18,6 +18,7 @@ from potential.features.potential_pipeline.callbacks import (
 from potential.features.potential_pipeline.render.sub_track_a_menu import (
     fire_and_forget_sub_track_a_menu_render,
 )
+from potential.repositories.redis_potential_session import RedisPotentialSession
 from potential.services.protocols import CardFetcher
 
 logger = structlog.get_logger(__name__)
@@ -28,6 +29,7 @@ async def handle_back_to_submenu(
     callback_data: PeriodSub,
     *,
     card_fetcher: CardFetcher,
+    session: RedisPotentialSession,
     log_event: str,
     settings: Settings,
 ) -> None:
@@ -37,6 +39,7 @@ async def handle_back_to_submenu(
     telegram_id = callback.from_user.id
     contact_id = callback_data.contact_id
     msg_id = callback.message.message_id
+    await session.set_current_screen(telegram_id, "submenu")
     card = await card_fetcher.fetch_card(
         contact_id=contact_id,
         telegram_id=telegram_id,
@@ -60,12 +63,14 @@ def create_period_sub_card_router() -> Router:
         callback: CallbackQuery,
         callback_data: PeriodSub,
         card_fetcher: FromDishka[CardFetcher],
+        session: FromDishka[RedisPotentialSession],
         settings: FromDishka[Settings],
     ) -> None:
         await handle_back_to_submenu(
             callback,
             callback_data,
             card_fetcher=card_fetcher,
+            session=session,
             log_event="track_a_back_to_submenu_from_waiting",
             settings=settings,
         )
@@ -76,12 +81,14 @@ def create_period_sub_card_router() -> Router:
         callback: CallbackQuery,
         callback_data: PeriodSub,
         card_fetcher: FromDishka[CardFetcher],
+        session: FromDishka[RedisPotentialSession],
         settings: FromDishka[Settings],
     ) -> None:
         await handle_back_to_submenu(
             callback,
             callback_data,
             card_fetcher=card_fetcher,
+            session=session,
             log_event="track_a_back_to_submenu_from_coke",
             settings=settings,
         )
