@@ -62,14 +62,14 @@ def test_preconfirm_prompt_ru() -> None:
     _lang_var.set("ru")
     text = CallbackFlowTemplates.preconfirm_prompt()
     assert "↩️ В обзвон" in text
-    assert "Выбери причину" in text
+    assert "Выбери причину" not in text
 
 
 def test_preconfirm_prompt_uz(uz_lang: None) -> None:
     _ = uz_lang
     text = CallbackFlowTemplates.preconfirm_prompt()
     assert "Qo'ng'iroqlarga" in text
-    assert "Sababni tanlang" in text
+    assert "Sababni tanlang" not in text
 
 
 def test_preconfirm_prompt_uz_differs_from_ru() -> None:
@@ -217,8 +217,6 @@ def test_all_translatable_methods_uz_differs_from_ru() -> None:
         CallbackFlowTemplates.btn_confirm_yes(),
         CallbackFlowTemplates.btn_confirm_no(),
         CallbackFlowTemplates.text_prompt(),
-        CallbackFlowTemplates.text_manual_prompt(),
-        CallbackFlowTemplates.text_llm_failed(original="x"),
         CallbackFlowTemplates.btn_save(),
         CallbackFlowTemplates.btn_edit(),
         CallbackFlowTemplates.btn_back_to_list(),
@@ -241,8 +239,6 @@ def test_all_translatable_methods_uz_differs_from_ru() -> None:
         CallbackFlowTemplates.btn_confirm_yes(),
         CallbackFlowTemplates.btn_confirm_no(),
         CallbackFlowTemplates.text_prompt(),
-        CallbackFlowTemplates.text_manual_prompt(),
-        CallbackFlowTemplates.text_llm_failed(original="x"),
         CallbackFlowTemplates.btn_save(),
         CallbackFlowTemplates.btn_edit(),
         CallbackFlowTemplates.btn_back_to_list(),

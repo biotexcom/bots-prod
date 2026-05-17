@@ -101,10 +101,7 @@ class ArchiveFlowTemplates:
 
     @staticmethod
     def preconfirm_prompt() -> str:
-        return _t(
-            ru="🗑 Архив\n\nВыбери причину:",
-            uz="🗑 Arxiv\n\nSababni tanlang:",
-        )
+        return _t(ru="🗑 Архив", uz="🗑 Arxiv")
 
     # --- S17a confirmation card (design §7) ---
 
@@ -129,44 +126,6 @@ class ArchiveFlowTemplates:
     def text_prompt() -> str:
         return _t(ru="🗑 В архив\n\nНапиши причину", uz="🗑 Arxivga\n\nSababni yozing")
 
-    @staticmethod
-    def text_confirm(*, original: str, normalized: str) -> str:
-        return _t(
-            ru=(
-                "🗑 В архив\n\n"
-                f"Ты написала: {original}\n"
-                f"Исправил: {normalized}\n\n"
-                "Так правильно?"
-            ),
-            uz=(
-                "🗑 Arxivga\n\n"
-                f"Yozdingiz: {original}\n"
-                f"To'g'irladim: {normalized}\n\n"
-                "Shunday to'g'rimi?"
-            ),
-        )
-
-    @staticmethod
-    def text_llm_failed(*, original: str) -> str:
-        return _t(
-            ru=(
-                "🗑 В архив\n\n"
-                f'Твой текст: "{original}"\n\n'
-                "⚠️ Не получилось обработать автоматически — проверь и подтверди."
-            ),
-            uz=(
-                "🗑 Arxivga\n\n"
-                f'Matningiz: "{original}"\n\n'
-                "⚠️ Avtomatik qayta ishlab bo'lmadi — tekshiring va tasdiqlang."
-            ),
-        )
-
-    @staticmethod
-    def text_manual_prompt() -> str:
-        return _t(
-            ru="🗑 В архив\n\nНапиши своими словами как правильно",
-            uz="🗑 Arxivga\n\nO'z so'zlaringiz bilan to'g'ri yozing",
-        )
 
     @staticmethod
     def btn_save() -> str:

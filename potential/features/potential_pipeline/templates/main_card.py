@@ -335,3 +335,17 @@ class MainCardTemplates:
             ru="💉 Укол записан",
             uz="💉 Ukol yozildi",
         )
+
+    @staticmethod
+    def popup_archived() -> str:
+        return _t(
+            ru="🗑 Перемещена в архив",
+            uz="🗑 Arxivga ko'chirildi",
+        )
+
+    @staticmethod
+    def popup_returned_to_queue() -> str:
+        return _t(
+            ru="↩️ Возвращена в обзвон",
+            uz="↩️ Qo'ng'iroqqa qaytarildi",
+        )

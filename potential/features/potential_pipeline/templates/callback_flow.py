@@ -38,10 +38,7 @@ class CallbackFlowTemplates:
 
     @staticmethod
     def preconfirm_prompt() -> str:
-        return _t(
-            ru="↩️ В обзвон\n\nВыбери причину:",
-            uz="↩️ Qo'ng'iroqlarga\n\nSababni tanlang:",
-        )
+        return _t(ru="↩️ В обзвон", uz="↩️ Qo'ng'iroqlarga")
 
     # --- S17b red-button popup ---
 
@@ -78,44 +75,6 @@ class CallbackFlowTemplates:
             uz="↩️ Qo'ng'iroqlarga\n\nSababni yozing",
         )
 
-    @staticmethod
-    def text_confirm(*, original: str, normalized: str) -> str:
-        return _t(
-            ru=(
-                "↩️ В обзвон\n\n"
-                f"Ты написала: {original}\n"
-                f"Исправил: {normalized}\n\n"
-                "Так правильно?"
-            ),
-            uz=(
-                "↩️ Qo'ng'iroqlarga\n\n"
-                f"Yozdingiz: {original}\n"
-                f"To'g'irladim: {normalized}\n\n"
-                "Shunday to'g'rimi?"
-            ),
-        )
-
-    @staticmethod
-    def text_llm_failed(*, original: str) -> str:
-        return _t(
-            ru=(
-                "↩️ В обзвон\n\n"
-                f'Твой текст: "{original}"\n\n'
-                "⚠️ Не получилось обработать автоматически — проверь и подтверди."
-            ),
-            uz=(
-                "↩️ Qo'ng'iroqlarga\n\n"
-                f'Matningiz: "{original}"\n\n'
-                "⚠️ Avtomatik qayta ishlab bo'lmadi — tekshiring va tasdiqlang."
-            ),
-        )
-
-    @staticmethod
-    def text_manual_prompt() -> str:
-        return _t(
-            ru="↩️ В обзвон\n\nНапиши своими словами как правильно",
-            uz="↩️ Qo'ng'iroqlarga\n\nO'z so'zlaringiz bilan to'g'ri yozing",
-        )
 
     @staticmethod
     def btn_save() -> str:

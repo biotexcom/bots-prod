@@ -127,14 +127,14 @@ def test_popup_has_children_ru() -> None:
 def test_preconfirm_prompt_ru() -> None:
     result = ArchiveFlowTemplates.preconfirm_prompt()
     assert "Архив" in result
-    assert "Выбери причину" in result
+    assert "Выбери причину" not in result
 
 
 def test_preconfirm_prompt_uz(uz_lang: None) -> None:
     _ = uz_lang
     result = ArchiveFlowTemplates.preconfirm_prompt()
     assert "Arxiv" in result
-    assert "Sababni tanlang" in result
+    assert "Sababni tanlang" not in result
 
 
 # --- Confirmation card ---
@@ -184,27 +184,6 @@ def test_text_prompt_uz(uz_lang: None) -> None:
     assert "Sababni yozing" in text
 
 
-def test_text_confirm_uz_differs_from_ru(uz_lang: None) -> None:
-    _ = uz_lang
-    uz = ArchiveFlowTemplates.text_confirm(original="abc", normalized="def")
-    _lang_var.set("ru")
-    ru = ArchiveFlowTemplates.text_confirm(original="abc", normalized="def")
-    assert uz != ru
-    assert "Yozdingiz" in uz
-    assert "Ты написала" in ru
-
-
-def test_text_llm_failed_uz(uz_lang: None) -> None:
-    _ = uz_lang
-    text = ArchiveFlowTemplates.text_llm_failed(original="x")
-    assert "Arxivga" in text
-    assert "Avtomatik" in text
-
-
-def test_text_manual_prompt_uz(uz_lang: None) -> None:
-    _ = uz_lang
-    text = ArchiveFlowTemplates.text_manual_prompt()
-    assert "Arxivga" in text
 
 
 def test_btn_save_uz(uz_lang: None) -> None:
@@ -262,8 +241,6 @@ def test_all_translatable_methods_uz_differs_from_ru(uz_lang: None) -> None:
         ArchiveFlowTemplates.popup_cesarean_low(),
         ArchiveFlowTemplates.popup_has_children(),
         ArchiveFlowTemplates.text_prompt(),
-        ArchiveFlowTemplates.text_manual_prompt(),
-        ArchiveFlowTemplates.text_llm_failed(original="x"),
         ArchiveFlowTemplates.btn_save(),
         ArchiveFlowTemplates.btn_edit(),
         ArchiveFlowTemplates.btn_back_to_list(),
@@ -287,8 +264,6 @@ def test_all_translatable_methods_uz_differs_from_ru(uz_lang: None) -> None:
         ArchiveFlowTemplates.popup_cesarean_low(),
         ArchiveFlowTemplates.popup_has_children(),
         ArchiveFlowTemplates.text_prompt(),
-        ArchiveFlowTemplates.text_manual_prompt(),
-        ArchiveFlowTemplates.text_llm_failed(original="x"),
         ArchiveFlowTemplates.btn_save(),
         ArchiveFlowTemplates.btn_edit(),
         ArchiveFlowTemplates.btn_back_to_list(),
