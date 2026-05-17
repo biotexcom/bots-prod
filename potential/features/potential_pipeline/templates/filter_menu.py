@@ -15,6 +15,7 @@ _SUB_ICON: dict[SubFilterKind, str] = {
     SubFilterKind.ANALYSES: "🧪",
     SubFilterKind.FLIGHT: "✈️",
     SubFilterKind.DIF: "💉",
+    SubFilterKind.DONOR: "🥼🥼",
 }
 
 _ICON: dict[FilterCategory, str] = {

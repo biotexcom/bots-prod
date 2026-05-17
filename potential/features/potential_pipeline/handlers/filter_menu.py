@@ -206,6 +206,7 @@ async def handle_pot_filter_back_to_list(
     *,
     session: RedisPotentialSession,
     list_fetcher: ListPageFetcher,
+    counts_reader: FilterCountsReader,
 ) -> None:
     assert callback.from_user is not None
     assert callback.bot is not None
@@ -218,12 +219,41 @@ async def handle_pot_filter_back_to_list(
         logger.warning("pot_filter_back_no_msg_id", telegram_id=tid)
         return
 
+    if current_sub is not None:
+        await session.save_ui_state(
+            tid,
+            page=ui["page"] or 1,
+            filter_key=ui["filter"],
+            opened_contact_id=ui["opened_contact_id"],
+            search_query=None,
+            sub_filter=None,
+        )
+        counts = await counts_reader.compute_counts(tid)
+        page_data = await list_fetcher.fetch_page(
+            tid, filter_=active, page=ui["page"] or 1,
+        )
+        fire_and_forget_filter_with_list(
+            bot=callback.bot,
+            chat_id=tid,
+            message_id=msg_id,
+            list_text=build_list_text(page_data),
+            active=active,
+            counts=counts,
+            data=page_data,
+            sub_counts=page_data.sub_counts,
+        )
+        logger.info(
+            "pot_filter_back_to_overlay",
+            telegram_id=tid,
+            filter=active.value if active else None,
+        )
+        return
+
     page_data = await list_fetcher.fetch_page(
         tid,
         filter_=active,
         page=ui["page"] or 1,
         search_query=ui["search_query"],
-        sub_filter=current_sub,
     )
     fire_and_forget_list_render(
         callback.bot,
@@ -417,11 +447,13 @@ def create_filter_menu_router() -> Router:
         callback: CallbackQuery,
         session: FromDishka[RedisPotentialSession],
         list_fetcher: FromDishka[ListPageFetcher],
+        counts_reader: FromDishka[FilterCountsReader],
     ) -> None:
         await handle_pot_filter_back_to_list(
             callback,
             session=session,
             list_fetcher=list_fetcher,
+            counts_reader=counts_reader,
         )
 
     @router.callback_query(PotSubFilterPick.filter())

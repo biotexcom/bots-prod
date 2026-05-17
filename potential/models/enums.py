@@ -148,6 +148,7 @@ class SubFilterKind(StrEnum):
     ANALYSES = "analyses"
     FLIGHT = "flight"
     DIF = "dif"
+    DONOR = "donor"
 
 
 @unique

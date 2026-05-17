@@ -265,10 +265,14 @@ async def test_back_to_list_re_renders_with_active_filter(
         total_unfiltered=10,
     )
 
+    counts_reader = AsyncMock()
+    counts_reader.compute_counts.return_value = {}
+
     await handle_pot_filter_back_to_list(
         _cb(),
         session=session,
         list_fetcher=list_fetcher,
+        counts_reader=counts_reader,
     )
     list_fetcher.fetch_page.assert_awaited_once()
     kwargs = list_fetcher.fetch_page.await_args.kwargs

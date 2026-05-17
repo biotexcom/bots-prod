@@ -112,6 +112,7 @@ CATEGORY_SUBS: Final[dict[FilterCategory, tuple[SubFilterKind, ...]]] = {
         SubFilterKind.DOCTOR,
         SubFilterKind.TREATMENT,
         SubFilterKind.ANALYSES,
+        SubFilterKind.DONOR,
     ),
     FilterCategory.TRACK_D: (SubFilterKind.FLIGHT, SubFilterKind.DIF),
 }
@@ -142,6 +143,8 @@ def matches_sub_filter(sub: SubFilterKind, row: CandidateRow) -> bool:
         return is_d_flight(row.track_d)
     if sub == SubFilterKind.DIF:
         return is_d_active(row.track_d) and not is_d_flight(row.track_d)
+    if sub == SubFilterKind.DONOR:
+        return row.track_b.substage in ("donor_2nd_waiting", "doctor_2nd")
     return False
 
 

@@ -1,4 +1,4 @@
-"""S24 §1 — sub-filter back = 1 click to list; no-sub back = fire-and-forget."""
+"""S24/S26 — sub-filter back = return to filter overlay; no-sub back = fire-and-forget list."""
 
 from __future__ import annotations
 
@@ -84,12 +84,21 @@ def list_fetcher() -> AsyncMock:
     return AsyncMock()
 
 
+@pytest.fixture()
+def counts_reader() -> AsyncMock:
+    m = AsyncMock()
+    m.compute_counts.return_value = {}
+    return m
+
+
 class TestSubFilterBackOnClick:
-    async def test_sub_filter_back_renders_list_not_filter_menu(
+    async def test_sub_filter_back_renders_filter_overlay(
         self,
         session: AsyncMock,
         list_fetcher: AsyncMock,
+        counts_reader: AsyncMock,
     ) -> None:
+        """S26: back from sub-filter returns to filter overlay, not full list."""
         session.get_handler_state.return_value = (
             999,
             {
@@ -102,25 +111,34 @@ class TestSubFilterBackOnClick:
         )
         list_fetcher.fetch_page.return_value = _page_data(
             filter_=FilterCategory.TRACK_D,
-            sub_filter=SubFilterKind.FLIGHT,
         )
 
-        with patch(
-            "potential.features.potential_pipeline.handlers.filter_menu"
-            ".fire_and_forget_list_render",
-        ) as mock_ff_list:
+        with (
+            patch(
+                "potential.features.potential_pipeline.handlers.filter_menu"
+                ".fire_and_forget_filter_with_list",
+            ) as mock_ff_filter,
+            patch(
+                "potential.features.potential_pipeline.handlers.filter_menu"
+                ".fire_and_forget_list_render",
+            ) as mock_ff_list,
+        ):
             await handle_pot_filter_back_to_list(
                 _make_callback(),
                 session=session,
                 list_fetcher=list_fetcher,
+                counts_reader=counts_reader,
             )
-            mock_ff_list.assert_called_once()
+            mock_ff_filter.assert_called_once()
+            mock_ff_list.assert_not_called()
 
-    async def test_sub_filter_back_does_not_render_filter_menu(
+    async def test_sub_filter_back_clears_sub_filter_in_redis(
         self,
         session: AsyncMock,
         list_fetcher: AsyncMock,
+        counts_reader: AsyncMock,
     ) -> None:
+        """S26: back from sub-filter clears sub_filter in session."""
         session.get_handler_state.return_value = (
             999,
             {
@@ -138,79 +156,17 @@ class TestSubFilterBackOnClick:
         with patch(
             "potential.features.potential_pipeline.handlers.filter_menu"
             ".fire_and_forget_filter_with_list",
-        ) as mock_ff_filter:
-            await handle_pot_filter_back_to_list(
-                _make_callback(),
-                session=session,
-                list_fetcher=list_fetcher,
-            )
-            mock_ff_filter.assert_not_called()
-
-    async def test_sub_filter_back_preserves_sub_filter_in_redis(
-        self,
-        session: AsyncMock,
-        list_fetcher: AsyncMock,
-    ) -> None:
-        session.get_handler_state.return_value = (
-            999,
-            {
-                "page": 1,
-                "filter": "track_d",
-                "opened_contact_id": None,
-                "search_query": None,
-                "sub_filter": "flight",
-            },
-        )
-        list_fetcher.fetch_page.return_value = _page_data(
-            filter_=FilterCategory.TRACK_D,
-            sub_filter=SubFilterKind.FLIGHT,
-        )
-
-        with patch(
-            "potential.features.potential_pipeline.handlers.filter_menu"
-            ".fire_and_forget_list_render",
         ):
             await handle_pot_filter_back_to_list(
                 _make_callback(),
                 session=session,
                 list_fetcher=list_fetcher,
+                counts_reader=counts_reader,
             )
 
-        session.save_ui_state.assert_not_called()
-
-    async def test_sub_filter_back_fetches_with_sub_filter(
-        self,
-        session: AsyncMock,
-        list_fetcher: AsyncMock,
-    ) -> None:
-        session.get_handler_state.return_value = (
-            999,
-            {
-                "page": 1,
-                "filter": "track_d",
-                "opened_contact_id": None,
-                "search_query": None,
-                "sub_filter": "flight",
-            },
-        )
-        list_fetcher.fetch_page.return_value = _page_data(
-            filter_=FilterCategory.TRACK_D,
-            sub_filter=SubFilterKind.FLIGHT,
-        )
-
-        with patch(
-            "potential.features.potential_pipeline.handlers.filter_menu"
-            ".fire_and_forget_list_render",
-        ):
-            await handle_pot_filter_back_to_list(
-                _make_callback(),
-                session=session,
-                list_fetcher=list_fetcher,
-            )
-
-        list_fetcher.fetch_page.assert_called_once()
-        call_kwargs = list_fetcher.fetch_page.call_args
-        assert call_kwargs.kwargs.get("sub_filter") == SubFilterKind.FLIGHT
+        session.save_ui_state.assert_called_once()
+        call_kwargs = session.save_ui_state.call_args
+        assert call_kwargs.kwargs.get("sub_filter") is None
 
 
 class TestNoSubFilterBackFireAndForget:
@@ -218,6 +174,7 @@ class TestNoSubFilterBackFireAndForget:
         self,
         session: AsyncMock,
         list_fetcher: AsyncMock,
+        counts_reader: AsyncMock,
     ) -> None:
         session.get_handler_state.return_value = (
             999,
@@ -241,5 +198,6 @@ class TestNoSubFilterBackFireAndForget:
                 _make_callback(),
                 session=session,
                 list_fetcher=list_fetcher,
+                counts_reader=counts_reader,
             )
             mock_ff_list.assert_called_once()
