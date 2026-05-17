@@ -115,6 +115,7 @@ def create_analyses_menu_router() -> Router:
         ui_state = await session.get_ui_state(telegram_id)
         contact_id = ui_state.get("opened_contact_id")
         if contact_id is None:
+            logger.warning("submenu_analyses_no_contact", telegram_id=telegram_id)
             return
 
         from potential.services.safe_fetch import safe_fetch_card
@@ -203,6 +204,7 @@ def create_analyses_menu_router() -> Router:
         ui_state = await session.get_ui_state(telegram_id)
         contact_id = ui_state.get("opened_contact_id")
         if contact_id is None:
+            logger.warning("submenu_doctor_1st_no_contact", telegram_id=telegram_id)
             return
 
         from potential.services.safe_fetch import safe_fetch_card
@@ -265,6 +267,7 @@ def create_analyses_menu_router() -> Router:
         ui_state = await session.get_ui_state(telegram_id)
         contact_id = ui_state.get("opened_contact_id")
         if contact_id is None:
+            logger.warning("submenu_treatment_no_contact", telegram_id=telegram_id)
             return
 
         from potential.services.safe_fetch import safe_fetch_card
@@ -340,6 +343,7 @@ def create_analyses_menu_router() -> Router:
         ui_state = await session.get_ui_state(telegram_id)
         contact_id = ui_state.get("opened_contact_id")
         if contact_id is None:
+            logger.warning("submenu_doctor_2nd_no_contact", telegram_id=telegram_id)
             return
 
         from potential.services.safe_fetch import safe_fetch_card

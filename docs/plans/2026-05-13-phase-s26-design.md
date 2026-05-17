@@ -1261,6 +1261,238 @@ class CokeState:
 **Templates:**
 - `potential/features/potential_pipeline/templates/main_card.py`
 
+### Точный код: `compute_period` (НОВЫЙ — заменяет часть `compute_track_a`)
+
+```python
+_PERIOD_SCHEDULED_KINDS: Final[frozenset[str]] = frozenset({"period_waiting"})
+_PERIOD_REASON_CODES: Final[frozenset[str]] = frozenset({
+    ReasonCode.PERIOD_STARTED.value,
+    ReasonCode.PERIOD_CANCELLED.value,
+})
+
+def _is_period_event(event: CandidateEvent) -> bool:
+    p = event.payload
+    et = event.event_type
+    if et == EventType.ACTION_SCHEDULED:
+        return p.get("kind") in _PERIOD_SCHEDULED_KINDS
+    if et in (EventType.ACTION_COMPLETED, EventType.ACTION_CANCELLED):
+        return p.get("reason_code") in _PERIOD_REASON_CODES
+    return et == EventType.ACTION_EXTENDED  # chain-filtered inside fold
+
+def compute_period(events: Iterable[CandidateEvent], *, now: date) -> PeriodState:
+    track_events = [e for e in events if _is_period_event(e)]
+    if not track_events:
+        return PeriodState()
+
+    state = PeriodState()
+    waiting_event_id: int | None = None
+    waiting_chain_ids: set[int] = set()
+    extension_count = 0
+    expected: date | None = None
+    period_date: date | None = None
+    full_ru = ""
+    full_uz = ""
+
+    for ev in track_events:
+        et = ev.event_type
+        p = ev.payload
+
+        if et == EventType.ACTION_SCHEDULED and p.get("kind") == "period_waiting":
+            waiting_event_id = ev.id
+            waiting_chain_ids = {ev.id}
+            extension_count = 0
+            expected = date.fromisoformat(str(p["expected_date"]))
+            period_date = None
+            full_ru = ""
+            full_uz = ""
+            state = PeriodState(
+                kind=PeriodKind.WAITING,
+                expected=expected,
+                waiting_event_id=waiting_event_id,
+            )
+
+        elif et == EventType.ACTION_EXTENDED:
+            prev = p.get("previous_event_id")
+            if prev in waiting_chain_ids and expected is not None:
+                extension_count += 1
+                waiting_chain_ids.add(ev.id)
+                expected = date.fromisoformat(str(p["new_expected_date"]))
+                full_ru = str(p.get("full_ru", ""))
+                full_uz = str(p.get("full_uz", ""))
+                state = PeriodState(
+                    kind=PeriodKind.WAITING,
+                    expected=expected,
+                    extension_count=extension_count,
+                    waiting_event_id=waiting_event_id,
+                    full_ru=full_ru,
+                    full_uz=full_uz,
+                )
+
+        elif et == EventType.ACTION_COMPLETED:
+            rc = p.get("reason_code")
+            if rc == ReasonCode.PERIOD_STARTED.value and waiting_event_id is not None:
+                raw_pd = p.get("period_date")
+                period_date = date.fromisoformat(str(raw_pd)) if raw_pd else expected
+                waiting_event_id = None
+                waiting_chain_ids = set()
+                expected = None
+                extension_count = 0
+                state = PeriodState(
+                    kind=PeriodKind.STARTED,
+                    period_date=period_date,
+                    full_ru=full_ru,
+                    full_uz=full_uz,
+                )
+
+        elif et == EventType.ACTION_CANCELLED:
+            rc = p.get("reason_code")
+            if rc == ReasonCode.PERIOD_CANCELLED.value and waiting_event_id is not None:
+                raw_cancel = p.get("cancel_date")
+                closed_at = date.fromisoformat(str(raw_cancel)) if raw_cancel else ev.created_at.date()
+                full_ru = str(p.get("full_ru", ""))
+                full_uz = str(p.get("full_uz", ""))
+                state = PeriodState(
+                    kind=PeriodKind.CANCELLED,
+                    expected=expected,
+                    closed_at=closed_at,
+                    closed_reason_code=rc,
+                    closed_reason_ru=str(p.get("short_ru", "")),
+                    closed_reason_uz=str(p.get("short_uz", "")),
+                    full_ru=full_ru,
+                    full_uz=full_uz,
+                )
+                waiting_event_id = None
+                waiting_chain_ids = set()
+                expected = None
+                extension_count = 0
+
+    if state.kind == PeriodKind.WAITING and state.expected is not None:
+        overdue = max(0, (now - state.expected).days)
+        if overdue != state.overdue_days:
+            state = replace(state, overdue_days=overdue)
+    return state
+```
+
+### Точный код: `compute_coke` (НОВЫЙ — заменяет часть `compute_track_a`)
+
+```python
+_COKE_SCHEDULED_KINDS: Final[frozenset[str]] = frozenset({"coke_course"})
+_COKE_REASON_CODES: Final[frozenset[str]] = frozenset({
+    ReasonCode.COKE_COURSE_FINISHED.value,
+    ReasonCode.STOPPED_COKE.value,
+})
+
+def _is_coke_event(event: CandidateEvent) -> bool:
+    p = event.payload
+    et = event.event_type
+    if et == EventType.ACTION_SCHEDULED:
+        return p.get("kind") in _COKE_SCHEDULED_KINDS
+    if et in (EventType.ACTION_COMPLETED, EventType.ACTION_CANCELLED):
+        return p.get("reason_code") in _COKE_REASON_CODES
+    return et == EventType.COKE_EXTENDED
+
+def compute_coke(events: Iterable[CandidateEvent], *, now: date) -> CokeState:
+    track_events = [e for e in events if _is_coke_event(e)]
+    if not track_events:
+        return CokeState()
+
+    state = CokeState()
+    coke_event_id: int | None = None
+    coke_start: date | None = None
+    extension_count = 0
+    full_ru = ""
+    full_uz = ""
+
+    for ev in track_events:
+        et = ev.event_type
+        p = ev.payload
+
+        if et == EventType.ACTION_SCHEDULED and p.get("kind") == "coke_course":
+            coke_event_id = ev.id
+            coke_start = date.fromisoformat(str(p["start_date"]))
+            extension_count = 0
+            full_ru = ""
+            full_uz = ""
+            state = CokeState(
+                kind=CokeKind.ACTIVE,
+                coke_start=coke_start,
+                coke_event_id=coke_event_id,
+            )
+
+        elif et == EventType.COKE_EXTENDED:
+            full_ru = str(p.get("full_ru", ""))
+            full_uz = str(p.get("full_uz", ""))
+            if coke_event_id is not None:
+                extension_count += 1
+            else:
+                coke_start = date.fromisoformat(str(p["start_date"]))
+                extension_count = 0
+            coke_event_id = ev.id
+            state = CokeState(
+                kind=CokeKind.ACTIVE,
+                coke_start=coke_start,
+                coke_event_id=coke_event_id,
+                extension_count=extension_count,
+                full_ru=full_ru,
+                full_uz=full_uz,
+            )
+
+        elif et == EventType.ACTION_COMPLETED:
+            rc = p.get("reason_code")
+            if rc == ReasonCode.COKE_COURSE_FINISHED.value and coke_event_id is not None and coke_start is not None:
+                raw_end = p.get("end_date")
+                closed_at = date.fromisoformat(str(raw_end)) if raw_end else ev.created_at.date()
+                total_days = (closed_at - coke_start).days + 1
+                state = CokeState(
+                    kind=CokeKind.FINISHED,
+                    coke_start=coke_start,
+                    closed_at=closed_at,
+                    coke_total_days=total_days,
+                    closed_reason_code=rc,
+                    extension_count=extension_count,
+                    full_ru=full_ru,
+                    full_uz=full_uz,
+                )
+                coke_event_id = None
+
+        elif et == EventType.ACTION_CANCELLED:
+            rc = p.get("reason_code")
+            if rc == ReasonCode.STOPPED_COKE.value and coke_event_id is not None and coke_start is not None:
+                raw_stop = p.get("stop_date")
+                closed_at = date.fromisoformat(str(raw_stop)) if raw_stop else ev.created_at.date()
+                total_days = (closed_at - coke_start).days + 1
+                full_ru = str(p.get("full_ru", ""))
+                full_uz = str(p.get("full_uz", ""))
+                state = CokeState(
+                    kind=CokeKind.STOPPED,
+                    coke_start=coke_start,
+                    closed_at=closed_at,
+                    coke_total_days=total_days,
+                    closed_reason_code=rc,
+                    closed_reason_ru=str(p.get("short_ru", "")),
+                    closed_reason_uz=str(p.get("short_uz", "")),
+                    extension_count=extension_count,
+                    full_ru=full_ru,
+                    full_uz=full_uz,
+                )
+                coke_event_id = None
+
+    if state.kind == CokeKind.ACTIVE and state.coke_start is not None:
+        day = (now - state.coke_start).days + 1
+        state = replace(state, coke_day=max(1, day))
+    return state
+```
+
+### Ключевые отличия от текущего `compute_track_a`
+
+| Текущий код (СЕЙЧАС) | Новый код (ДОЛЖНО БЫТЬ) |
+|---|---|
+| `ACTION_SCHEDULED(coke_course)` ставит `period_kind=STARTED` | `compute_coke` НЕ трогает PeriodState. `compute_period` НЕ знает о коки |
+| `ACTION_SCHEDULED(period_waiting)` обнуляет `coke_event_id=None`, `coke_start=None` | `compute_period` НЕ трогает CokeState. Коки продолжают жить |
+| Один объект `PeriodTrackState` с `period_kind` + `coke_kind` | Два объекта: `PeriodState.kind` + `CokeState.kind` |
+| `_is_track_a` проверяет ОБА набора kinds/reason_codes | `_is_period_event` и `_is_coke_event` — каждый свой набор |
+| `ACTION_EXTENDED` может попасть в оба — фильтруется по `previous_event_id in waiting_chain_ids` | `ACTION_EXTENDED` попадает ТОЛЬКО в `compute_period` (коки используют `COKE_EXTENDED`) |
+
 ### Визуально ничего НЕ меняется
 
 Подменю 🌙💊 выглядит так же. Track lines на карточке — так же. Фильтры — так же. Это **чисто внутренний рефакторинг** для устранения cross-зависимостей.
