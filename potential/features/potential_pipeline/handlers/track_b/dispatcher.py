@@ -21,6 +21,9 @@ from aiogram.types import CallbackQuery
 from aiogram.utils.callback_answer import CallbackAnswer
 
 from libs.config import Settings
+from potential.features.potential_pipeline.render.main_card import (
+    get_missing_anketa_fields,
+)
 from potential.features.potential_pipeline.render.sub_analyses_result import (
     fire_and_forget_sub_analyses_result_render,
 )
@@ -32,9 +35,6 @@ from potential.features.potential_pipeline.render.sub_donor_verdict import (
 )
 from potential.features.potential_pipeline.render.sub_treatment import (
     fire_and_forget_sub_treatment_render,
-)
-from potential.features.potential_pipeline.render.main_card import (
-    get_missing_anketa_fields,
 )
 from potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,

@@ -15,6 +15,7 @@
 8. Sub-filter навигация: `◀ Назад` из sub-filter (💊/🌙/🧪/🥼/🤒/🥼🥼/✈️/💉) → возврат на фильтры (row 0 + row 1), НЕ на полный список
 9. Новый sub-filter `🥼🥼 2-й врач` для TRACK_B (сейчас 🥼 объединяет 1-й и 2-й — разделить)
 10. Подменю (🌙💊 и 🧪🥼🤒): убрать `✏️ Изменить`, `↩️ В обзвон`, `🗑 В архив` — оставить только кнопки действий + `◀ Назад`
+11. Разделить `PeriodTrackState` на независимые state machines: `PeriodState` (месячные) + `CokeState` (коки). Визуально подменю 🌙💊 НЕ меняется, но внутри кода — два независимых объекта без cross-зависимостей
 
 **Что НЕ делаем:**
 - LLM prompt (35 символов, "never drop") — **уже реализовано** в предыдущих фазах
@@ -1136,6 +1137,136 @@ if callback_answer is not None:
 
 ---
 
+## Разделение PeriodTrackState → PeriodState + CokeState
+
+### Проблема (СЕЙЧАС)
+
+`PeriodTrackState` — одна state machine с двумя перемешанными подсистемами: `period_kind` (месячные) и `coke_kind` (коки). Зависимости в `compute_track_a()` (`period.py`):
+
+1. `ACTION_SCHEDULED(kind=coke_course)` → ставит `period_kind=STARTED` (строка 127-128). Начало коки **принудительно** помечает период как STARTED
+2. `ACTION_COMPLETED(coke_course_finished)` → ставит `period_kind=STARTED` (строка 206). Коки закончились, период остаётся STARTED
+3. `ACTION_SCHEDULED(kind=period_waiting)` → обнуляет `coke_event_id = None` (строка 105). Новый период ожидания **сбрасывает** привязку к коки
+
+Для сравнения: `DifTrackState` тоже хранит ДИФ + Вылет в одном объекте, но в `compute_track_d()` они **не влияют друг на друга**. Каждый обрабатывает свои event types независимо.
+
+### Решение (ДОЛЖНО БЫТЬ)
+
+Разделить `PeriodTrackState` на два **полностью независимых** state:
+
+**`PeriodState`** (только месячные):
+```python
+@dataclass(frozen=True, slots=True)
+class PeriodState:
+    kind: PeriodKind = PeriodKind.EMPTY
+    expected: date | None = None
+    overdue_days: int = 0
+    extension_count: int = 0
+    waiting_event_id: int | None = None
+    period_date: date | None = None
+    closed_at: date | None = None
+    closed_reason_code: str | None = None
+    closed_reason_ru: str = ""
+    closed_reason_uz: str = ""
+    full_ru: str = ""
+    full_uz: str = ""
+```
+
+**`CokeState`** (только коки):
+```python
+@dataclass(frozen=True, slots=True)
+class CokeState:
+    kind: CokeKind = CokeKind.EMPTY
+    coke_start: date | None = None
+    coke_day: int = 0
+    coke_event_id: int | None = None
+    closed_at: date | None = None
+    coke_total_days: int = 0
+    closed_reason_code: str | None = None
+    closed_reason_ru: str = ""
+    closed_reason_uz: str = ""
+    extension_count: int = 0
+    full_ru: str = ""
+    full_uz: str = ""
+```
+
+### Что менять в `compute_track_a` (`period.py`)
+
+Разделить на `compute_period(events)` → `PeriodState` и `compute_coke(events)` → `CokeState`. Каждая функция обрабатывает ТОЛЬКО свои event types:
+
+**`compute_period`** реагирует на:
+- `ACTION_SCHEDULED(kind=period_waiting)` → `PeriodKind.WAITING`
+- `ACTION_EXTENDED` (с `previous_event_id` в chain) → продление
+- `ACTION_COMPLETED(period_started)` → `PeriodKind.STARTED`
+- `ACTION_CANCELLED(period_cancelled)` → `PeriodKind.CANCELLED`
+
+**`compute_coke`** реагирует на:
+- `ACTION_SCHEDULED(kind=coke_course)` → `CokeKind.ACTIVE`
+- `COKE_EXTENDED` → продление
+- `ACTION_COMPLETED(coke_course_finished)` → `CokeKind.FINISHED`
+- `ACTION_CANCELLED(stopped_coke)` → `CokeKind.STOPPED`
+
+**Ключевое изменение:** `ACTION_SCHEDULED(coke_course)` **НЕ** ставит `period_kind=STARTED`. `ACTION_SCHEDULED(period_waiting)` **НЕ** обнуляет `coke_event_id`.
+
+### Файлы для рефакторинга (43 файла)
+
+**Модели:**
+- `potential/models/track_state.py` — разделить `PeriodTrackState` на `PeriodState` + `CokeState`
+- `potential/models/card_data.py` — `track_a: PeriodTrackState` → `period: PeriodState` + `coke: CokeState`
+- `potential/models/list_page.py` — `CandidateRow.track_a` → `.period` + `.coke`
+- `potential/models/__init__.py` — обновить экспорты
+
+**Track state compute:**
+- `potential/services/track_state/period.py` — разделить `compute_track_a` на `compute_period` + `compute_coke`
+- `potential/services/track_state/__init__.py` — обновить экспорты
+- `potential/services/track_state/card_mode.py` — `track_a` → `period` + `coke`
+- `potential/services/track_state/filter_predicates.py` — `row.track_a.coke_kind` → `row.coke.kind`
+- `potential/services/track_state/priority.py` — `group_for_track("A")` → отдельно для period + coke
+- `potential/services/track_state/sort_key.py` — обновить ссылки
+
+**Services:**
+- `potential/services/card_service.py` — `compute_track_a` → `compute_period` + `compute_coke`
+- `potential/services/list_service.py` — обновить ссылки
+- `potential/services/filter_counts_service.py` — обновить ссылки
+
+**Handlers (Track A):**
+- `potential/features/potential_pipeline/handlers/card.py` — dispatch `PERIOD` / `PERIOD_MENU`
+- `potential/features/potential_pipeline/handlers/track_a/dispatcher.py` — `card.track_a` → `card.period` / `card.coke`
+- `potential/features/potential_pipeline/handlers/track_a/coke_extend_flow.py`
+- `potential/features/potential_pipeline/handlers/track_a/coke_finish_picker.py`
+- `potential/features/potential_pipeline/handlers/track_a/coke_start_picker.py`
+- `potential/features/potential_pipeline/handlers/track_a/coke_stop_flow.py`
+- `potential/features/potential_pipeline/handlers/track_a/period_cancel_flow.py`
+- `potential/features/potential_pipeline/handlers/track_a/period_reschedule_flow.py`
+- `potential/features/potential_pipeline/handlers/track_a/period_started_picker.py`
+- `potential/features/potential_pipeline/handlers/track_a/sub_card_buttons.py`
+
+**Handlers (other tracks that read track_a):**
+- `potential/features/potential_pipeline/handlers/finale/dispatcher.py`
+- `potential/features/potential_pipeline/handlers/track_c/dispatcher.py`
+- `potential/features/potential_pipeline/handlers/track_d/dif_ok_picker.py`
+- `potential/features/potential_pipeline/handlers/track_d/fly_ok_picker.py`
+
+**Render:**
+- `potential/features/potential_pipeline/render/main_card.py` — `card.track_a` → `card.period` / `card.coke`
+- `potential/features/potential_pipeline/render/sub_period.py`
+- `potential/features/potential_pipeline/render/sub_coke.py`
+- `potential/features/potential_pipeline/render/sub_track_a_menu.py`
+- `potential/features/potential_pipeline/render/track_a_line.py`
+- `potential/features/potential_pipeline/render/track_a_list_line.py`
+- `potential/features/potential_pipeline/render/formatting.py`
+- `potential/features/potential_pipeline/render/idle_line.py`
+- `potential/features/potential_pipeline/render/flow_screen.py`
+- `potential/features/potential_pipeline/render/track_line.py`
+
+**Templates:**
+- `potential/features/potential_pipeline/templates/main_card.py`
+
+### Визуально ничего НЕ меняется
+
+Подменю 🌙💊 выглядит так же. Track lines на карточке — так же. Фильтры — так же. Это **чисто внутренний рефакторинг** для устранения cross-зависимостей.
+
+---
+
 ## Подменю карточки — убрать лишние кнопки
 
 ### Текущее поведение (СЕЙЧАС)
@@ -1546,6 +1677,7 @@ Trainee нажимает `◀ Назад`.
 | 11 | Sub-filter `◀ Назад` | `filter_menu.py::handle_pot_filter_meta` (BACK_TO_LIST action) | `◀ Назад` из sub-filter → возврат на фильтры (row 0 + row 1) с сохранением основного фильтра, НЕ на полный список |
 | 12 | Sub-filter 🥼🥼 2-й врач | `enums.py`, `filter_predicates.py`, `filter_menu.py` | Добавить `SubFilterKind.DONOR`, `_SUB_ICON[DONOR]="🥼🥼"`, в `CATEGORY_SUBS[TRACK_B]` добавить `DONOR`, в `matches_sub_filter` — `WAITING_DONOR_VERDICT` |
 | 13 | Подменю: убрать лишние кнопки | `render/main_card.py` (подменю 🌙💊 + 🧪🥼🤒) | Убрать `✏️ Изменить`, `↩️ В обзвон`, `🗑 В архив` из подменю. Оставить только кнопки действий + `◀ Назад` |
+| 14 | Разделить PeriodTrackState | `track_state.py`, `period.py`, `card_data.py`, `list_page.py` + 43 файла | Разделить на `PeriodState` + `CokeState`. `compute_track_a` → `compute_period` + `compute_coke`. Убрать cross-зависимости. Визуально ничего не меняется |
 
 ---
 

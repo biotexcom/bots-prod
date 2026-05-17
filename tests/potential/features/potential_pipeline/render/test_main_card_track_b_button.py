@@ -47,6 +47,7 @@ def _mk_card(
         cesarean_count=0,
     )
     from unittest.mock import MagicMock
+
     return PotentialCardData(
         contact=contact,
         phones=[MagicMock()],
@@ -69,7 +70,13 @@ def _track_b_btn(card: PotentialCardData) -> object:
 
 
 def test_track_b_button_always_fixed_label():
-    for substage in (None, "appointment", "doctor_1st_waiting", "treatment", "donor_2nd_waiting"):
+    for substage in (
+        None,
+        "appointment",
+        "doctor_1st_waiting",
+        "treatment",
+        "donor_2nd_waiting",
+    ):
         card = _mk_card(track_b=AnalysisTrackState(substage=substage))
         btn = _track_b_btn(card)
         assert btn.text == "🧪🥼🤒"
@@ -95,9 +102,11 @@ class TestAnketaIncompleteStyle:
 
 class TestS32ColorRules:
     def test_green_when_any_stage_active(self) -> None:
-        card = _mk_card(track_b=AnalysisTrackState(
-            analyses_kind=TrackBStageKind.ACTIVE,
-        ))
+        card = _mk_card(
+            track_b=AnalysisTrackState(
+                analyses_kind=TrackBStageKind.ACTIVE,
+            )
+        )
         btn = _track_b_btn(card)
         assert btn.style == "success"
 

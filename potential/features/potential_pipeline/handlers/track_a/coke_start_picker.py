@@ -34,7 +34,7 @@ from potential.features.potential_pipeline.render.main_card import (
 from potential.features.potential_pipeline.templates.period_templates import (
     CokeActiveTemplates,
 )
-from potential.models.period_enums import CokeKind, PeriodKind
+from potential.models.period_enums import CokeKind
 from potential.services.protocols import (
     CardFetcher,
     CokeStarter,

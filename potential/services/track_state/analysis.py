@@ -46,7 +46,12 @@ from typing import Any, Final
 import structlog
 
 from potential.models.candidate_event import CandidateEvent
-from potential.models.enums import EventType, ReasonCode, TrackBStageKind, TrackStateKind
+from potential.models.enums import (
+    EventType,
+    ReasonCode,
+    TrackBStageKind,
+    TrackStateKind,
+)
 from potential.models.track_state import AnalysisTrackState
 
 logger = structlog.get_logger(__name__)

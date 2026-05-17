@@ -508,11 +508,11 @@ def create_card_router() -> Router:
             return
 
         if action == PeriodMenuAction.PERIOD:
-            from potential.features.potential_pipeline.render.sub_period import (
-                fire_and_forget_sub_period_render,
-            )
             from potential.features.potential_pipeline.handlers.track_a.period_waiting_picker import (  # noqa: E501
                 enter_period_picker,
+            )
+            from potential.features.potential_pipeline.render.sub_period import (
+                fire_and_forget_sub_period_render,
             )
             from potential.models.period_enums import PeriodKind as _PK
 
@@ -531,11 +531,11 @@ def create_card_router() -> Router:
             return
 
         if action == PeriodMenuAction.COKE:
-            from potential.features.potential_pipeline.render.sub_coke import (
-                fire_and_forget_sub_coke_render,
-            )
             from potential.features.potential_pipeline.handlers.track_a.coke_start_picker import (  # noqa: E501
                 enter_coke_picker,
+            )
+            from potential.features.potential_pipeline.render.sub_coke import (
+                fire_and_forget_sub_coke_render,
             )
             from potential.models.period_enums import CokeKind as _CK
 
