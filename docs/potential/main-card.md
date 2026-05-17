@@ -469,3 +469,50 @@ Main card has a single `🌙💊` button (replaces the switching `🌙 Меся�
 
 ### 27.6 Sub-filter back-navigation
 `◀ Назад` из подфильтра (Level 2) возвращает на filter overlay (Level 1), а НЕ на полный список. Подфильтр очищается из Redis session.
+
+### 27.7 PeriodTrackState → PeriodState + CokeState (архитектурный split)
+
+**Проблема (до S26):** `PeriodTrackState` — один state machine с двумя перемешанными подсистемами (`period_kind` и `coke_kind`). В `compute_track_a()` существовали cross-зависимости: начало коков принудительно ставило `period_kind=STARTED`, новый период обнулял `coke_event_id`. Это противоречит реальной бизнес-логике — месячные и коки это два **независимых** процесса.
+
+**Решение (S26):** два полностью независимых frozen dataclass:
+
+```
+PeriodState (период/месячные):
+  kind: PeriodKind (EMPTY → WAITING → STARTED | CANCELLED)
+  expected, overdue_days, extension_count, waiting_event_id
+  period_date, closed_at, closed_reason_*, full_*
+
+CokeState (коки/препараты):
+  kind: CokeKind (EMPTY → ACTIVE → FINISHED | STOPPED)
+  coke_start, coke_day, coke_event_id, extension_count
+  closed_at, coke_total_days, closed_reason_*, full_*
+```
+
+Функции `compute_period(events, now)` и `compute_coke(events, now)` обрабатывают ТОЛЬКО свои event types. Никаких cross-зависимостей.
+
+**Что использует эти state:**
+- `PotentialCardData` — `period: PeriodState` + `coke: CokeState` (заменили `track_a: PeriodTrackState`)
+- `CandidateRow` — то же поле для списка
+- Renderers (`track_a_line.py`) — рисуют строки месячных и коков
+- Handlers (`handlers/track_a/`) — period pickers, coke pickers
+- Filter predicates — `SubFilterKind.PERIOD` проверяет `row.period.kind`, `SubFilterKind.COKE` проверяет `row.coke.kind`
+- Priority/Sort — определяют позицию в списке
+
+### 27.8 Негативные events — полный список
+
+Track line на preconfirm/confirmation показывает ПОСЛЕДНИЙ негативный event. Формат: `{status} {icon} {date} {detail}\n  «{short_text}»`.
+
+| Event | Icon | Status | Detail |
+|---|---|---|---|
+| `ACTION_CANCELLED(stopped_coke)` | 💊 | ❌ | `{coke_day}/{coke_total_days}` |
+| `ACTION_CANCELLED(period_cancelled)` | 🌙 | ❌ | — |
+| `ACTION_CANCELLED(no_show)` | 🧪 | ❌ | — |
+| `ACTION_CANCELLED(not_treated)` | 🤒 | ❌ | — |
+| `ACTION_CANCELLED(other_cancelled)` | 🔖 | ❌ | — |
+| `DIF_SKIPPED` | 💉 | ❌ | — |
+| `NOT_FLOWN` | ✈️ | ❌ | — |
+| `ANALYSIS_RESULT(rejected)` | 🧪 | 🔴 | — |
+| `ANALYSIS_DONOR_RESULT(rejected)` | 🧪 | 🔴 | — |
+| `CONTACT_REJECTED` | 🥼 | 🔴 | — |
+
+Renderer: `potential/features/potential_pipeline/render/neg_event_line.py::render_neg_event_line(ev, lang=)`.
