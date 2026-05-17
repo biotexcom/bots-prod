@@ -30,6 +30,9 @@ from potential.features.potential_pipeline.render.track_a_line import (
     build_coke_track_line,
     build_track_a_lines,
 )
+from potential.features.potential_pipeline.render.track_b_line import (
+    build_track_b_lines,
+)
 from potential.features.potential_pipeline.render.track_c_line import (
     build_track_c_lines,
 )
@@ -76,6 +79,8 @@ def build_flow_screen_text(
         flight_line = build_flight_line(card.track_d, today)
         if flight_line:
             lines = [flight_line]
+    elif track_context in ("analyses", "doctor_1st", "treatment", "doctor_2nd"):
+        lines = build_track_b_lines(card.track_b, today)
 
     if not lines:
         return header
