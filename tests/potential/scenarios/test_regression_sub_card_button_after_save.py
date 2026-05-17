@@ -129,7 +129,7 @@ async def test_track_b_back_after_save_no_keyerror(
 ) -> None:
     """BACK from any Track B sub-card after fresh SAVE: KeyError-free."""
     from potential.features.potential_pipeline.handlers.track_b.sub_card_buttons import (  # noqa: E501
-        _re_render_main,
+        _re_render_submenu,
     )
 
     cb = _callback_query()
@@ -139,18 +139,18 @@ async def test_track_b_back_after_save_no_keyerror(
     card_fetcher = AsyncMock()
     card_fetcher.fetch_card = AsyncMock(return_value=card)
     bot = MagicMock()
-    # Mock Settings -- the BACK handler only reads `settings.call.webapp_url`
-    # for the rendered keyboard, never the Pydantic model invariants.
     settings = MagicMock()
     settings.call.webapp_url = ""
+    session = AsyncMock()
     callback_data = TrackBSub(action=action, contact_id=777)
 
-    await _re_render_main(
+    await _re_render_submenu(
         cb,
         callback_data,
         card_fetcher,
         bot,
         settings,
+        session,
         log_event=f"track_b_after_save_{action.value}",
     )
 

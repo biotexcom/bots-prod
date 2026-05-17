@@ -108,6 +108,9 @@ from potential.features.potential_pipeline.handlers.track_b.program_choice impor
 from potential.features.potential_pipeline.handlers.track_b.sub_card_buttons import (
     create_sub_card_buttons_track_b_router,
 )
+from potential.features.potential_pipeline.handlers.track_b.submenu_handler import (
+    create_analyses_menu_router,
+)
 from potential.features.potential_pipeline.handlers.track_b.treatment_cancel_flow import (  # noqa: E501
     TreatmentCancelSG,
     create_treatment_cancel_flow_router,
@@ -292,6 +295,7 @@ def register_all(
     parent.include_router(create_coke_finish_picker_router())
 
     # Track B
+    parent.include_router(create_analyses_menu_router())  # S32 submenu BACK
     parent.include_router(create_sub_card_buttons_track_b_router())
     parent.include_router(create_analyses_submit_router())
     parent.include_router(create_verdict_ok_router())
