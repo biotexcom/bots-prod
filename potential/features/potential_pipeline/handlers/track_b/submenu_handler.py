@@ -77,10 +77,20 @@ def create_analyses_menu_router() -> Router:
             logger.warning("analyses_menu_back_no_contact", telegram_id=telegram_id)
             return
         await session.set_current_screen(telegram_id, "card")
-        card = await card_fetcher.fetch_card(
+        from potential.services.safe_fetch import safe_fetch_card
+
+        card = await safe_fetch_card(
+            card_fetcher,
             contact_id=contact_id,
             telegram_id=telegram_id,
         )
+        if card is None:
+            logger.info(
+                "analyses_menu_back_contact_deleted",
+                telegram_id=telegram_id,
+                contact_id=contact_id,
+            )
+            return
         fire_and_forget_card_render(
             bot,
             telegram_id,

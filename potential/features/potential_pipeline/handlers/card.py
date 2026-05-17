@@ -520,6 +520,7 @@ def create_card_router() -> Router:
                 card_fetcher, contact_id=contact_id, telegram_id=telegram_id,
             )
             if card is None:
+                callback_answer.text = MainCardTemplates.popup_contact_not_found()
                 return
             if card.track_a.period_kind == _PK.WAITING:
                 fire_and_forget_sub_period_render(
@@ -543,6 +544,7 @@ def create_card_router() -> Router:
                 card_fetcher, contact_id=contact_id, telegram_id=telegram_id,
             )
             if card is None:
+                callback_answer.text = MainCardTemplates.popup_contact_not_found()
                 return
             if card.track_a.coke_kind == _CK.ACTIVE:
                 fire_and_forget_sub_coke_render(
