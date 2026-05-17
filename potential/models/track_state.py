@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Literal
 
-from potential.models.enums import TrackStateKind
+from potential.models.enums import TrackBStageKind, TrackStateKind
 from potential.models.period_enums import CokeKind, PeriodKind
 
 DifPhase = Literal["rescheduled", "injected", "skipped"]
@@ -123,6 +123,12 @@ class AnalysisTrackState:
     donor_short_uz: str = ""
     donor_full_ru: str = ""
     donor_full_uz: str = ""
+
+    # S32: per-stage independent state (submenu button colors + dispatch).
+    analyses_kind: TrackBStageKind = TrackBStageKind.EMPTY
+    doctor_1st_kind: TrackBStageKind = TrackBStageKind.EMPTY
+    treatment_kind: TrackBStageKind = TrackBStageKind.EMPTY
+    doctor_2nd_kind: TrackBStageKind = TrackBStageKind.EMPTY
 
 
 @dataclass(frozen=True, slots=True)

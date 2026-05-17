@@ -53,6 +53,15 @@ class TrackStateKind(StrEnum):
     CLOSED_NEGATIVE = "closed_negative"
 
 
+class TrackBStageKind(StrEnum):
+    """S32: per-stage state for independent Track B stages."""
+
+    EMPTY = "empty"
+    ACTIVE = "active"
+    CLOSED_SUCCESS = "closed_success"
+    CLOSED_NEGATIVE = "closed_negative"
+
+
 class ProgramType(StrEnum):
     SURROGATE = "surrogate"
     SURROGATE_DONOR = "surrogate_donor"
