@@ -14,6 +14,8 @@ from potential.models.enums import (
 )
 
 __all__ = [
+    "AnalysesMenuAction",
+    "AnalysesMenuSub",
     "CardAction",
     "FilterCategory",
     "FinalSub",
@@ -133,6 +135,7 @@ class CardAction(StrEnum):
     PERIOD = "period"
     PERIOD_MENU = "period_menu"
     ANALYSES = "analyses"
+    ANALYSES_MENU = "analyses_menu"
     OTHER = "other"
     FINAL = "final"
     FLIGHT = "flight"
@@ -354,3 +357,22 @@ class PeriodMenuAction(StrEnum):
 
 class PeriodMenuSub(CallbackData, prefix="pms"):
     action: PeriodMenuAction
+
+
+class AnalysesMenuAction(StrEnum):
+    """S32: submenu 🧪🥼🤒 — 4 independent stage buttons + back."""
+
+    ANALYSES = "analyses"
+    DOCTOR_1ST = "doctor_1st"
+    TREATMENT = "treatment"
+    DOCTOR_2ND = "doctor_2nd"
+    BACK = "back"
+
+
+class AnalysesMenuSub(CallbackData, prefix="ams"):
+    """S32: click on a submenu 🧪🥼🤒 button.
+
+    Worst-case packed length: `ams:doctor_1st` = 14 bytes (under 64).
+    """
+
+    action: AnalysesMenuAction
