@@ -65,6 +65,38 @@ class PeriodTrackState:
 
 
 @dataclass(frozen=True, slots=True)
+class PeriodState:
+    kind: PeriodKind = PeriodKind.EMPTY
+    expected: date | None = None
+    overdue_days: int = 0
+    extension_count: int = 0
+    waiting_event_id: int | None = None
+    period_date: date | None = None
+    closed_at: date | None = None
+    closed_reason_code: str | None = None
+    closed_reason_ru: str = ""
+    closed_reason_uz: str = ""
+    full_ru: str = ""
+    full_uz: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class CokeState:
+    kind: CokeKind = CokeKind.EMPTY
+    coke_start: date | None = None
+    coke_day: int = 0
+    coke_event_id: int | None = None
+    closed_at: date | None = None
+    coke_total_days: int = 0
+    closed_reason_code: str | None = None
+    closed_reason_ru: str = ""
+    closed_reason_uz: str = ""
+    extension_count: int = 0
+    full_ru: str = ""
+    full_uz: str = ""
+
+
+@dataclass(frozen=True, slots=True)
 class AnalysisTrackState:
     kind: TrackStateKind = TrackStateKind.EMPTY
 
