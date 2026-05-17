@@ -30,8 +30,8 @@ from potential.features.potential_pipeline.render.main_card import (
 from potential.features.potential_pipeline.render.program_line import (
     compute_effective_program,
 )
-from potential.features.potential_pipeline.render.track_a_line import (
-    build_track_a_lines,
+from potential.features.potential_pipeline.render.track_line import (
+    build_all_track_lines,
 )
 from potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
@@ -54,7 +54,7 @@ def build_sub_track_a_menu_text(
         today = business_today()
     program_type = compute_effective_program(card.contact, card.events)
     header = build_main_card_header(card, program_type=program_type)
-    track_lines = build_track_a_lines(card.track_a, today)
+    track_lines = build_all_track_lines(card, today)
     parts: list[str] = []
     for tl in track_lines:
         accordion = format_full_text_block(full_ru=tl.full_ru, full_uz=tl.full_uz)
