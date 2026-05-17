@@ -116,9 +116,9 @@ class TestTrackOrder:
 
 
 class TestTrackBButton:
-    """S14 Rule 10 — dynamic Track B button label per substage."""
+    """S32 — Track B button is fixed 🧪🥼🤒 regardless of substage."""
 
-    def test_doctor_1st_waiting_shows_doctor_label(self) -> None:
+    def test_track_b_button_fixed_label(self) -> None:
         card = PotentialCardData(
             contact=_contact(),
             phones=[],
@@ -135,28 +135,7 @@ class TestTrackBButton:
         )
         kb = build_main_card_keyboard(card)
         all_texts = [btn.text for row in kb.inline_keyboard for btn in row]
-        assert any("врач" in t for t in all_texts), f"No '1-й врач' button: {all_texts}"
-
-    def test_treatment_substage_shows_treatment_label(self) -> None:
-        card = PotentialCardData(
-            contact=_contact(),
-            phones=[],
-            events=[],
-            track_a=PeriodTrackState(),
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.TREATMENT_ACTIVE,
-                substage="treatment",
-                treatment_end_date=date(2026, 5, 30),
-            ),
-            track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
-            final=None,
-            mode=CardMode.NORMAL,
-        )
-        kb = build_main_card_keyboard(card)
-        all_texts = [btn.text for row in kb.inline_keyboard for btn in row]
-        assert any("Лечение" in t for t in all_texts), (
-            f"No 'Лечение' button: {all_texts}"
-        )
+        assert "🧪🥼🤒" in all_texts
 
 
 class TestNoHistoryButton:

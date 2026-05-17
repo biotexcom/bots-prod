@@ -1,9 +1,4 @@
-"""Task 13.1 — dynamic Track B button label/icon per substage (Rule 10).
-
-appointment     → 🧪 Анализы
-doctor_1st_waiting → 🥼 1-й врач
-treatment       → 🤒 Лечение
-"""
+"""S32: Track B button on main card is fixed '🧪🥼🤒' label + new color rules."""
 
 from __future__ import annotations
 
@@ -19,9 +14,8 @@ from potential.features.potential_pipeline.render.main_card import (
     build_main_card_keyboard,
 )
 from potential.models.card_data import PotentialCardData
-from potential.models.enums import CardMode, TrackStateKind
+from potential.models.enums import CardMode, TrackBStageKind, TrackStateKind
 from potential.models.track_state import (
-    AnalysisSubstage,
     AnalysisTrackState,
     OtherTrackState,
     PeriodTrackState,
@@ -37,128 +31,77 @@ def _lang() -> Generator[None]:
 
 def _mk_card(
     *,
-    substage: AnalysisSubstage | None = None,
-    kind: TrackStateKind = TrackStateKind.ANALYSIS_ACTIVE,
+    track_b: AnalysisTrackState | None = None,
+    anketa_complete: bool = True,
 ) -> PotentialCardData:
+    contact = Contact(
+        id=1,
+        name="Маша",
+        city=City.TASHKENT if anketa_complete else None,
+        created_at=datetime(2026, 4, 1),
+        updated_at=datetime(2026, 4, 1),
+        age=29,
+        height=158,
+        weight=50,
+        children_count=1,
+        cesarean_count=0,
+    )
+    from unittest.mock import MagicMock
     return PotentialCardData(
-        contact=Contact(
-            id=1,
-            name="Маша",
-            created_at=datetime(2026, 4, 1),
-            updated_at=datetime(2026, 4, 1),
-        ),
-        phones=[],
+        contact=contact,
+        phones=[MagicMock()],
         events=[],
         track_a=PeriodTrackState(),
-        track_b=AnalysisTrackState(kind=kind, substage=substage),
+        track_b=track_b if track_b is not None else AnalysisTrackState(),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,
         mode=CardMode.NORMAL,
     )
 
 
-def _track_b_button_text(card: PotentialCardData) -> str:
-    """Extract Track B button text from the keyboard."""
+def _track_b_btn(card: PotentialCardData) -> object:
     kb = build_main_card_keyboard(card)
     for row in kb.inline_keyboard:
         for btn in row:
-            if btn.callback_data and "analyses" in btn.callback_data:
-                return btn.text
+            if btn.callback_data and "analyses_menu" in btn.callback_data:
+                return btn
     raise AssertionError("Track B button not found in keyboard")
 
 
-@pytest.mark.parametrize(
-    ("substage", "kind", "expected_label"),
-    [
-        ("appointment", TrackStateKind.ANALYSIS_ACTIVE, "🧪 Анализы"),
-        ("doctor_1st_waiting", TrackStateKind.ANALYSIS_ACTIVE, "🥼 1-й врач"),
-        ("treatment", TrackStateKind.TREATMENT_ACTIVE, "🤒 Лечение"),
-        ("donor_2nd_waiting", TrackStateKind.WAITING_DONOR_VERDICT, "🥼🥼 2-й врач"),
-        (None, TrackStateKind.EMPTY, "🧪 Анализы"),
-        ("doctor_1st", TrackStateKind.CLOSED_NEGATIVE, "🧪 Анализы"),
-    ],
-)
-def test_track_b_button_label_per_substage(
-    substage: AnalysisSubstage | None,
-    kind: TrackStateKind,
-    expected_label: str,
-) -> None:
-    card = _mk_card(substage=substage, kind=kind)
-    assert _track_b_button_text(card) == expected_label
+def test_track_b_button_always_fixed_label():
+    for substage in (None, "appointment", "doctor_1st_waiting", "treatment", "donor_2nd_waiting"):
+        card = _mk_card(track_b=AnalysisTrackState(substage=substage))
+        btn = _track_b_btn(card)
+        assert btn.text == "🧪🥼🤒"
 
 
-@pytest.fixture()
-def _uz_lang() -> Generator[None]:
-    token = _lang_var.set("uz")
-    yield
-    _lang_var.reset(token)
-
-
-@pytest.mark.parametrize(
-    ("substage", "kind", "expected_label"),
-    [
-        ("appointment", TrackStateKind.ANALYSIS_ACTIVE, "🧪 Tahlillar"),
-        ("doctor_1st_waiting", TrackStateKind.ANALYSIS_ACTIVE, "🥼 1-shifor"),
-        ("treatment", TrackStateKind.TREATMENT_ACTIVE, "🤒 Davolash"),
-        ("donor_2nd_waiting", TrackStateKind.WAITING_DONOR_VERDICT, "🥼🥼 2-shifor"),
-    ],
-)
-def test_track_b_button_label_uz(
-    _uz_lang: None,
-    substage: AnalysisSubstage | None,
-    kind: TrackStateKind,
-    expected_label: str,
-) -> None:
-    card = _mk_card(substage=substage, kind=kind)
-    assert _track_b_button_text(card) == expected_label
+def test_track_b_button_action_is_analyses_menu():
+    card = _mk_card()
+    btn = _track_b_btn(card)
+    assert "analyses_menu" in btn.callback_data
 
 
 class TestAnketaIncompleteStyle:
     def test_analyses_button_danger_when_anketa_incomplete(self) -> None:
-        card = PotentialCardData(
-            contact=Contact(
-                id=1,
-                name="Маша",
-                created_at=datetime(2026, 4, 1),
-                updated_at=datetime(2026, 4, 1),
-                age=29,
-                height=None,
-                weight=None,
-            ),
-            phones=[],
-            events=[],
-            track_a=PeriodTrackState(),
-            track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
-            track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
-            final=None,
-            mode=CardMode.NORMAL,
-        )
-        kb = build_main_card_keyboard(card)
-        analyses_btn = kb.inline_keyboard[0][1]
-        assert analyses_btn.style == "danger"
+        card = _mk_card(anketa_complete=False)
+        btn = _track_b_btn(card)
+        assert btn.style == "danger"
 
     def test_analyses_button_not_danger_when_anketa_complete(self) -> None:
-        card = PotentialCardData(
-            contact=Contact(
-                id=1,
-                name="Маша",
-                city=City.TASHKENT,
-                created_at=datetime(2026, 4, 1),
-                updated_at=datetime(2026, 4, 1),
-                age=29,
-                height=158,
-                weight=50,
-                children_count=1,
-                cesarean_count=0,
-            ),
-            phones=[],
-            events=[],
-            track_a=PeriodTrackState(),
-            track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
-            track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
-            final=None,
-            mode=CardMode.NORMAL,
-        )
-        kb = build_main_card_keyboard(card)
-        analyses_btn = kb.inline_keyboard[0][1]
-        assert analyses_btn.style != "danger"
+        card = _mk_card(anketa_complete=True)
+        btn = _track_b_btn(card)
+        assert btn.style != "danger"
+
+
+class TestS32ColorRules:
+    def test_green_when_any_stage_active(self) -> None:
+        card = _mk_card(track_b=AnalysisTrackState(
+            analyses_kind=TrackBStageKind.ACTIVE,
+        ))
+        btn = _track_b_btn(card)
+        assert btn.style == "success"
+
+    def test_blue_when_all_stages_empty(self) -> None:
+        card = _mk_card()
+        btn = _track_b_btn(card)
+        assert btn.style == "primary"

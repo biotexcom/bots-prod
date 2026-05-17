@@ -55,7 +55,7 @@ def _card(
     card.contact.children_count = 1
     card.contact.cesarean_count = 0
     card.contact.program_type = None
-    card.phones = []
+    card.phones = [MagicMock()]
     return card
 
 
@@ -93,7 +93,7 @@ def test_doctor_rejected_card_keyboard_has_8_buttons_with_danger_track_buttons()
     by_text = {b.text: b for b in flat}
     track_labels = [
         "🌙💊",
-        MainCardTemplates.btn_analyses(),
+        "🧪🥼🤒",
         MainCardTemplates.btn_other(),
         MainCardTemplates.btn_dif(),
         MainCardTemplates.btn_final(),
@@ -122,10 +122,7 @@ def test_normal_mode_track_buttons_have_no_danger_style() -> None:
     kb = build_main_card_keyboard(card, webapp_url="https://example/webapp")
     flat = [b for row in kb.inline_keyboard for b in row]
     by_text = {b.text: b for b in flat}
-    for label in (
-        MainCardTemplates.btn_analyses(),
-        MainCardTemplates.btn_final(),
-    ):
+    for label in ("🧪🥼🤒", MainCardTemplates.btn_final()):
         assert by_text[label].style != "danger"
 
 

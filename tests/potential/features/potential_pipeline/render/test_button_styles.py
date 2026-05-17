@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Generator
 from datetime import date, datetime
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -70,7 +71,7 @@ class TestGreenActiveButtons:
     def test_period_waiting_green(self) -> None:
         card = PotentialCardData(
             contact=_contact(),
-            phones=[],
+            phones=[MagicMock()],
             events=[],
             track_a=PeriodTrackState(
                 period_kind=PeriodKind.WAITING,
@@ -86,7 +87,7 @@ class TestGreenActiveButtons:
     def test_coke_active_green(self) -> None:
         card = PotentialCardData(
             contact=_contact(),
-            phones=[],
+            phones=[MagicMock()],
             events=[],
             track_a=PeriodTrackState(
                 period_kind=PeriodKind.STARTED,
@@ -104,7 +105,7 @@ class TestGreenActiveButtons:
     def test_analysis_active_green(self) -> None:
         card = PotentialCardData(
             contact=_contact(),
-            phones=[],
+            phones=[MagicMock()],
             events=[],
             track_a=PeriodTrackState(),
             track_b=AnalysisTrackState(
@@ -121,7 +122,7 @@ class TestGreenActiveButtons:
     def test_treatment_active_green(self) -> None:
         card = PotentialCardData(
             contact=_contact(),
-            phones=[],
+            phones=[MagicMock()],
             events=[],
             track_a=PeriodTrackState(),
             track_b=AnalysisTrackState(
@@ -138,7 +139,7 @@ class TestGreenActiveButtons:
     def test_other_active_green(self) -> None:
         card = PotentialCardData(
             contact=_contact(),
-            phones=[],
+            phones=[MagicMock()],
             events=[],
             track_a=PeriodTrackState(),
             track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
@@ -160,7 +161,7 @@ class TestGreenActiveButtons:
                 created_at=datetime(2026, 5, 1),
                 updated_at=datetime(2026, 5, 1),
             ),
-            phones=[],
+            phones=[MagicMock()],
             events=[],
             track_a=PeriodTrackState(),
             track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
@@ -184,7 +185,7 @@ class TestBlueDefaultButtons:
     def test_empty_tracks_with_coke_active_are_primary(self) -> None:
         card = PotentialCardData(
             contact=_contact(),
-            phones=[],
+            phones=[MagicMock()],
             events=[],
             track_a=PeriodTrackState(
                 period_kind=PeriodKind.STARTED,
@@ -204,7 +205,7 @@ class TestBlueDefaultButtons:
         """S23a §3: no coke gate — analyses is primary (blue) when empty."""
         card = PotentialCardData(
             contact=_contact(),
-            phones=[],
+            phones=[MagicMock()],
             events=[],
             track_a=PeriodTrackState(),
             track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
@@ -220,7 +221,7 @@ class TestRedBlockedButtons:
     def test_doctor_rejected_all_track_buttons_danger(self) -> None:
         card = PotentialCardData(
             contact=_contact(),
-            phones=[],
+            phones=[MagicMock()],
             events=[],
             track_a=PeriodTrackState(),
             track_b=AnalysisTrackState(
@@ -239,7 +240,7 @@ class TestRedBlockedButtons:
     def test_other_active_blocks_period_and_analyses_red(self) -> None:
         card = PotentialCardData(
             contact=_contact(),
-            phones=[],
+            phones=[MagicMock()],
             events=[],
             track_a=PeriodTrackState(),
             track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
@@ -256,7 +257,7 @@ class TestRedBlockedButtons:
     def test_track_a_active_blocks_other_red(self) -> None:
         card = PotentialCardData(
             contact=_contact(),
-            phones=[],
+            phones=[MagicMock()],
             events=[],
             track_a=PeriodTrackState(
                 period_kind=PeriodKind.WAITING,
@@ -276,7 +277,7 @@ class TestNoCokGateButtonStyle:
     def test_coke_day_5_analyses_primary(self) -> None:
         card = PotentialCardData(
             contact=_contact(),
-            phones=[],
+            phones=[MagicMock()],
             events=[],
             track_a=PeriodTrackState(
                 period_kind=PeriodKind.STARTED,
@@ -295,7 +296,7 @@ class TestNoCokGateButtonStyle:
     def test_no_coke_analyses_primary(self) -> None:
         card = PotentialCardData(
             contact=_contact(),
-            phones=[],
+            phones=[MagicMock()],
             events=[],
             track_a=PeriodTrackState(),
             track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
@@ -319,7 +320,7 @@ class TestTrackDBlocksOther:
                 created_at=datetime(2026, 5, 1),
                 updated_at=datetime(2026, 5, 1),
             ),
-            phones=[],
+            phones=[MagicMock()],
             events=[],
             track_a=PeriodTrackState(),
             track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
@@ -342,7 +343,7 @@ class TestWaitingCokeDoesNotBlockOther:
     def test_waiting_coke_other_button_primary(self) -> None:
         card = PotentialCardData(
             contact=_contact(),
-            phones=[],
+            phones=[MagicMock()],
             events=[],
             track_a=PeriodTrackState(
                 period_kind=PeriodKind.STARTED,
@@ -361,7 +362,7 @@ class TestDifFlightButtonStyleS23a:
     def test_dif_primary_when_not_active(self) -> None:
         card = PotentialCardData(
             contact=_contact(),
-            phones=[],
+            phones=[MagicMock()],
             events=[],
             track_a=PeriodTrackState(),
             track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
@@ -380,7 +381,7 @@ class TestTrackDLabel:
     def test_dif_and_flight_always_present(self) -> None:
         card = PotentialCardData(
             contact=_contact(),
-            phones=[],
+            phones=[MagicMock()],
             events=[],
             track_a=PeriodTrackState(),
             track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
@@ -402,7 +403,7 @@ class TestEditButtonAllModes:
     def test_edit_button_present(self, mode: CardMode) -> None:
         card = PotentialCardData(
             contact=_contact(),
-            phones=[],
+            phones=[MagicMock()],
             events=[],
             track_a=PeriodTrackState(),
             track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),

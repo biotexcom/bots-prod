@@ -42,10 +42,9 @@ from potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
 )
 from potential.models.card_data import PotentialCardData
-from potential.models.enums import CardMode, TrackStateKind
+from potential.models.enums import CardMode, TrackBStageKind, TrackStateKind
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
-    AnalysisSubstage,
     AnalysisTrackState,
     OtherTrackState,
     PeriodTrackState,
@@ -58,14 +57,8 @@ def _track_a_label() -> str:
     return "🌙💊"
 
 
-def _track_b_label(substage: AnalysisSubstage | None) -> str:
-    if substage == "doctor_1st_waiting":
-        return MainCardTemplates.btn_doctor_1st()
-    if substage == "treatment":
-        return MainCardTemplates.btn_treatment()
-    if substage == "donor_2nd_waiting":
-        return MainCardTemplates.btn_donor_2nd()
-    return MainCardTemplates.btn_analyses()
+def _track_b_label() -> str:
+    return "🧪🥼🤒"
 
 
 def build_main_card_text(card: PotentialCardData, *, error_banner: str = "") -> str:
@@ -244,10 +237,43 @@ def _compute_other_style(
     return "primary"
 
 
+def _is_track_b_any_stage_active(track_b: AnalysisTrackState) -> bool:
+    if any(
+        k == TrackBStageKind.ACTIVE
+        for k in (
+            track_b.analyses_kind,
+            track_b.doctor_1st_kind,
+            track_b.treatment_kind,
+            track_b.doctor_2nd_kind,
+        )
+    ):
+        return True
+    return track_b.kind not in _INACTIVE_KINDS
+
+
+def compute_track_b_btn_style(
+    *,
+    track_b: AnalysisTrackState,
+    track_c: OtherTrackState,
+    is_doctor_rejected: bool,
+    anketa_incomplete: bool,
+) -> ButtonStyle:
+    """S32 color rules: rejected > other_active > own_active > anketa > blue."""
+    if is_doctor_rejected:
+        return "danger"
+    if track_c.kind == TrackStateKind.OTHER_ACTIVE:
+        return "danger"
+    if _is_track_b_any_stage_active(track_b):
+        return "success"
+    if anketa_incomplete:
+        return "danger"
+    return "primary"
+
+
 def is_any_track_active(card: PotentialCardData) -> bool:
     return (
         _is_track_a_active(card.track_a)
-        or _is_track_bc_active(card.track_b)
+        or _is_track_b_any_stage_active(card.track_b)
         or _is_track_bc_active(card.track_c)
         or is_track_d_active(card)
     )
@@ -294,20 +320,22 @@ def build_main_card_keyboard(
 
     active_count = count_active_actions(card)
     track_a_label = _track_a_label()
-    track_b_label = _track_b_label(card.track_b.substage)
+    track_b_label = _track_b_label()
 
     style_a = _action_btn_style(
         card,
         is_active=_is_track_a_active(card.track_a),
         active_count=active_count,
     )
-    style_b = _action_btn_style(
-        card,
-        is_active=_is_track_bc_active(card.track_b),
-        active_count=active_count,
+    anketa_incomplete = bool(
+        get_missing_anketa_fields(card.contact, has_phones=bool(card.phones))
     )
-    if any(getattr(card.contact, f, None) is None for f in _REQUIRED_ANKETA_FIELDS):
-        style_b = "danger"
+    style_b = compute_track_b_btn_style(
+        track_b=card.track_b,
+        track_c=card.track_c,
+        is_doctor_rejected=_is_doctor_rejected(card),
+        anketa_incomplete=anketa_incomplete,
+    )
     style_c = _compute_other_style(card, active_count)
     style_dif = _action_btn_style(
         card,
@@ -323,7 +351,7 @@ def build_main_card_keyboard(
     rows: list[list[InlineKeyboardButton]] = [
         _row(
             _styled_track_btn(track_a_label, CardAction.PERIOD_MENU, style_a),
-            _styled_track_btn(track_b_label, CardAction.ANALYSES, style_b),
+            _styled_track_btn(track_b_label, CardAction.ANALYSES_MENU, style_b),
         ),
         _row(
             _styled_track_btn(MainCardTemplates.btn_other(), CardAction.OTHER, style_c),
