@@ -51,6 +51,7 @@ _TRACK_ACTIONS: frozenset[CardAction] = frozenset(
         CardAction.PERIOD,
         CardAction.PERIOD_MENU,
         CardAction.ANALYSES,
+        CardAction.ANALYSES_MENU,
         CardAction.OTHER,
         CardAction.FINAL,
         CardAction.FLIGHT,
@@ -62,7 +63,7 @@ _TRACK_ACTIONS: frozenset[CardAction] = frozenset(
 def _is_action_active(card: PotentialCardData, action: CardAction) -> bool:
     if action in (CardAction.PERIOD, CardAction.PERIOD_MENU):
         return _is_track_a_active(card.track_a)
-    if action == CardAction.ANALYSES:
+    if action in (CardAction.ANALYSES, CardAction.ANALYSES_MENU):
         return _is_track_bc_active(card.track_b)
     if action == CardAction.DIF:
         return card.track_d.dif_phase == "rescheduled"
@@ -269,6 +270,54 @@ async def handle_pot_card_action(
         )
         logger.info(
             "period_menu_render",
+            telegram_id=telegram_id,
+            contact_id=contact_id,
+        )
+        return
+
+    if action == CardAction.ANALYSES_MENU:
+        from potential.features.potential_pipeline.render.main_card import (
+            get_missing_anketa_fields,
+        )
+        from potential.features.potential_pipeline.render.sub_track_b_menu import (
+            fire_and_forget_sub_track_b_menu_render,
+        )
+
+        assert card is not None
+        msg_id = callback.message.message_id if callback.message else None
+        if msg_id is None:
+            logger.warning(
+                "analyses_menu_dispatch_no_message",
+                telegram_id=telegram_id,
+                contact_id=contact_id,
+            )
+            return
+
+        missing = get_missing_anketa_fields(card.contact, has_phones=bool(card.phones))
+        if missing:
+            from potential.features.potential_pipeline.templates.main_card import (
+                MainCardTemplates as _MCT,
+            )
+
+            callback_answer.text = _MCT.popup_validation_required(missing)
+            logger.info(
+                "analyses_menu_validation_popup",
+                telegram_id=telegram_id,
+                contact_id=contact_id,
+                missing=missing,
+            )
+            return
+
+        await session.set_current_screen(telegram_id, "submenu")
+        fire_and_forget_sub_track_b_menu_render(
+            callback.bot,
+            telegram_id,
+            card=card,
+            msg_id=msg_id,
+            webapp_url=settings.call.webapp_url,
+        )
+        logger.info(
+            "analyses_menu_render",
             telegram_id=telegram_id,
             contact_id=contact_id,
         )
