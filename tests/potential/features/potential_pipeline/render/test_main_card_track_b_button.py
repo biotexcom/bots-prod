@@ -32,6 +32,7 @@ def _lang() -> Generator[None]:
 def _mk_card(
     *,
     track_b: AnalysisTrackState | None = None,
+    track_c: OtherTrackState | None = None,
     anketa_complete: bool = True,
 ) -> PotentialCardData:
     contact = Contact(
@@ -54,7 +55,7 @@ def _mk_card(
         events=[],
         track_a=PeriodTrackState(),
         track_b=track_b if track_b is not None else AnalysisTrackState(),
-        track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
+        track_c=track_c if track_c is not None else OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,
         mode=CardMode.NORMAL,
     )
@@ -114,3 +115,43 @@ class TestS32ColorRules:
         card = _mk_card()
         btn = _track_b_btn(card)
         assert btn.style == "primary"
+
+    def test_red_when_doctor_rejected(self) -> None:
+        card = _mk_card(
+            track_b=AnalysisTrackState(
+                kind=TrackStateKind.CLOSED_NEGATIVE,
+                substage="doctor_1st",
+                doctor_1st_kind=TrackBStageKind.CLOSED_NEGATIVE,
+            ),
+        )
+        btn = _track_b_btn(card)
+        assert btn.style == "danger"
+
+    def test_red_when_other_active(self) -> None:
+        card = _mk_card(
+            track_c=OtherTrackState(kind=TrackStateKind.OTHER_ACTIVE),
+        )
+        btn = _track_b_btn(card)
+        assert btn.style == "danger"
+
+    def test_green_beats_anketa_incomplete(self) -> None:
+        card = _mk_card(
+            track_b=AnalysisTrackState(
+                analyses_kind=TrackBStageKind.ACTIVE,
+            ),
+            anketa_complete=False,
+        )
+        btn = _track_b_btn(card)
+        assert btn.style == "success"
+
+    def test_doctor_rejected_beats_green(self) -> None:
+        card = _mk_card(
+            track_b=AnalysisTrackState(
+                kind=TrackStateKind.CLOSED_NEGATIVE,
+                substage="doctor_1st",
+                analyses_kind=TrackBStageKind.ACTIVE,
+                doctor_1st_kind=TrackBStageKind.CLOSED_NEGATIVE,
+            ),
+        )
+        btn = _track_b_btn(card)
+        assert btn.style == "danger"
