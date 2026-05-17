@@ -508,45 +508,49 @@ def create_card_router() -> Router:
             return
 
         if action == PeriodMenuAction.PERIOD:
-            from potential.features.potential_pipeline.handlers.track_a.coke_start_picker import (  # noqa: E501
-                enter_coke_picker,
-            )
-            from potential.features.potential_pipeline.handlers.track_a.dispatcher import (
-                handle_period_entry,
+            from potential.features.potential_pipeline.render.sub_period import (
+                fire_and_forget_sub_period_render,
             )
             from potential.features.potential_pipeline.handlers.track_a.period_waiting_picker import (  # noqa: E501
                 enter_period_picker,
             )
+            from potential.models.period_enums import PeriodKind as _PK
 
-            await handle_period_entry(
-                callback,
-                state,
-                contact_id=contact_id,
-                card_fetcher=card_fetcher,
-                enter_period_picker=enter_period_picker,
-                enter_coke_picker=enter_coke_picker,
+            card = await safe_fetch_card(
+                card_fetcher, contact_id=contact_id, telegram_id=telegram_id,
             )
+            if card is None:
+                return
+            if card.track_a.period_kind == _PK.WAITING:
+                fire_and_forget_sub_period_render(
+                    callback.bot, telegram_id, card=card,
+                    state=card.track_a, msg_id=msg_id,
+                )
+            else:
+                await enter_period_picker(callback, state, contact_id)
             return
 
         if action == PeriodMenuAction.COKE:
+            from potential.features.potential_pipeline.render.sub_coke import (
+                fire_and_forget_sub_coke_render,
+            )
             from potential.features.potential_pipeline.handlers.track_a.coke_start_picker import (  # noqa: E501
-                enter_coke_picker as _enter_coke,
+                enter_coke_picker,
             )
-            from potential.features.potential_pipeline.handlers.track_a.dispatcher import (
-                handle_period_entry as _handle_coke_dispatch,
-            )
-            from potential.features.potential_pipeline.handlers.track_a.period_waiting_picker import (  # noqa: E501
-                enter_period_picker as _enter_period,
-            )
+            from potential.models.period_enums import CokeKind as _CK
 
-            await _handle_coke_dispatch(
-                callback,
-                state,
-                contact_id=contact_id,
-                card_fetcher=card_fetcher,
-                enter_period_picker=_enter_period,
-                enter_coke_picker=_enter_coke,
+            card = await safe_fetch_card(
+                card_fetcher, contact_id=contact_id, telegram_id=telegram_id,
             )
+            if card is None:
+                return
+            if card.track_a.coke_kind == _CK.ACTIVE:
+                fire_and_forget_sub_coke_render(
+                    callback.bot, telegram_id, card=card,
+                    state=card.track_a, msg_id=msg_id,
+                )
+            else:
+                await enter_coke_picker(callback, state, contact_id)
             return
 
     return router
