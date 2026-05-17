@@ -304,6 +304,12 @@ async def _show_confirmation(
         neg_event = find_last_negative_event(card.events)
         if neg_event:
             parts.append(render_neg_event_line(neg_event, lang=display_lang))
+        else:
+            logger.warning(
+                "neg_event_missing_at_confirmation",
+                telegram_id=telegram_id,
+                contact_id=contact_id,
+            )
     parts.append(f"<blockquote expandable>{escaped}</blockquote>")
     parts.append(prompt)
     text = "\n\n".join(parts)
