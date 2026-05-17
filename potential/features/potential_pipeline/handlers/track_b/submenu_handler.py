@@ -7,7 +7,7 @@ are truly independent when multiple are active simultaneously.
 from __future__ import annotations
 
 import structlog
-from aiogram import Bot, F, Router
+from aiogram import Bot, F, Router, flags
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery
 from aiogram.utils.callback_answer import CallbackAnswer
@@ -108,6 +108,7 @@ def create_analyses_menu_router() -> Router:
     @router.callback_query(
         AnalysesMenuSub.filter(F.action == AnalysesMenuAction.ANALYSES),
     )
+    @flags.callback_answer(pre=False)
     @inject
     async def on_analyses_stage(
         cb: CallbackQuery,
@@ -276,6 +277,7 @@ def create_analyses_menu_router() -> Router:
     @router.callback_query(
         AnalysesMenuSub.filter(F.action == AnalysesMenuAction.TREATMENT),
     )
+    @flags.callback_answer(pre=False)
     @inject
     async def on_treatment_stage(
         cb: CallbackQuery,

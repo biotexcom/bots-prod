@@ -118,26 +118,25 @@ def test_all_buttons_blue(ru_lang: None) -> None:
             assert btn.style == "primary"
 
 
-def test_keyboard_layout_2_plus_2_ru(ru_lang: None) -> None:
-    """S32: 2+2 layout (ok/rejected, back/reschedule)."""
+def test_keyboard_layout_2_plus_1_ru(ru_lang: None) -> None:
+    """2+1 layout (ok/rejected, back). Reschedule pending handler impl."""
     _ = ru_lang
     kb = build_sub_donor_verdict_keyboard(contact_id=42)
     assert len(kb.inline_keyboard) == 2
     assert len(kb.inline_keyboard[0]) == 2
-    assert len(kb.inline_keyboard[1]) == 2
+    assert len(kb.inline_keyboard[1]) == 1
     ok_btn, rej_btn = kb.inline_keyboard[0]
-    back_btn, resc_btn = kb.inline_keyboard[1]
+    (back_btn,) = kb.inline_keyboard[1]
     assert "🟢" in ok_btn.text
     assert "🔴" in rej_btn.text
     assert "Назад" in back_btn.text
-    assert "Перенести" in resc_btn.text
 
 
 def test_keyboard_callbacks_use_donor_actions(ru_lang: None) -> None:
     _ = ru_lang
     kb = build_sub_donor_verdict_keyboard(contact_id=42)
     ok_btn, rej_btn = kb.inline_keyboard[0]
-    back_btn, resc_btn = kb.inline_keyboard[1]
+    (back_btn,) = kb.inline_keyboard[1]
     assert TrackBSub.unpack(ok_btn.callback_data) == TrackBSub(
         action=TrackBSubAction.DONOR_OK,
         contact_id=42,
@@ -150,18 +149,13 @@ def test_keyboard_callbacks_use_donor_actions(ru_lang: None) -> None:
         action=TrackBSubAction.DONOR_BACK,
         contact_id=42,
     )
-    assert TrackBSub.unpack(resc_btn.callback_data) == TrackBSub(
-        action=TrackBSubAction.DONOR_RESCHEDULE,
-        contact_id=42,
-    )
 
 
 def test_keyboard_uz_button_labels(uz_lang: None) -> None:
     _ = uz_lang
     kb = build_sub_donor_verdict_keyboard(contact_id=42)
     ok_btn, rej_btn = kb.inline_keyboard[0]
-    back_btn, resc_btn = kb.inline_keyboard[1]
+    (back_btn,) = kb.inline_keyboard[1]
     assert "Tayyor" in ok_btn.text
     assert "Mos emas" in rej_btn.text
     assert "Orqaga" in back_btn.text
-    assert "Ko'chirish" in resc_btn.text

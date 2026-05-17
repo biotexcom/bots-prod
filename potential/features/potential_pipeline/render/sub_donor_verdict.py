@@ -87,10 +87,7 @@ def build_sub_donor_verdict_keyboard(*, contact_id: int) -> InlineKeyboardMarkup
                 _btn(t.btn_donor_ok(), A.DONOR_OK, contact_id=cid),
                 _btn(t.btn_donor_rejected(), A.DONOR_REJECTED, contact_id=cid),
             ],
-            [
-                _btn(t.btn_back(), A.DONOR_BACK, contact_id=cid),
-                _btn(t.btn_donor_reschedule(), A.DONOR_RESCHEDULE, contact_id=cid),
-            ],
+            [_btn(t.btn_back(), A.DONOR_BACK, contact_id=cid)],
         ],
     )
 
