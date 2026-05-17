@@ -30,6 +30,10 @@ from potential.models.finale import FinalePreconditions
 from potential.models.track_state import (
     AnalysisTrackState,
     OtherTrackState,
+    CokeState,
+    PeriodState,
+    CokeState,
+    PeriodState,
     PeriodTrackState,
 )
 from potential.services.track_state.finality import FinalState
@@ -75,7 +79,7 @@ def _card(
         contact=_contact(age=age, cesarean=cesarean, children=children),
         phones=[],
         events=[],
-        track_a=PeriodTrackState(),
+        period=PeriodState(), coke=CokeState(),
         track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=final,

@@ -4,7 +4,7 @@ Phase S7. Two queries total (PM-S7-8):
   1. ContactActiveIdsReader.get_active_ids — small SELECT.
   2. EventBulkReader.get_batch_for_contacts — single bulk fetch (= ANY).
 
-Then folds in-process via compute_track_a/b/c + compute_finality + compute_card_mode
+Then folds in-process via compute_period/coke/b/c + compute_finality + compute_card_mode
 (reused S2/S4/S5/S6 pure functions) and dispatches to filter_predicates.matches_filter.
 
 No caching — `potential-list-ui.md` § "Пересчёт счётчиков фильтра" mandates
@@ -30,8 +30,9 @@ from potential.repositories.protocols import (
 )
 from potential.services.track_state import (
     compute_card_mode,
+    compute_coke,
     compute_finality,
-    compute_track_a,
+    compute_period,
     compute_track_b,
     compute_track_c,
     compute_track_d,
@@ -68,17 +69,19 @@ class FilterCountsService:
 
         for cid in ids:
             events = events_by_id.get(cid, [])
-            track_a = compute_track_a(events, now=now)
+            period = compute_period(events, now=now)
+            coke = compute_coke(events, now=now)
             track_b = compute_track_b(events, now=now)
             track_c = compute_track_c(events, now=now)
             track_d = compute_track_d(events)
             final = compute_finality(events)
-            mode = compute_card_mode(events, (track_a, track_b, track_c), final)
+            mode = compute_card_mode(events, (period, coke, track_b, track_c), final)
             is_fresh = compute_is_fresh_cycle(events)
             for cat in FilterCategory:
                 if matches_filter(
                     cat,
-                    track_a=track_a,
+                    period=period,
+                    coke=coke,
                     track_b=track_b,
                     track_c=track_c,
                     track_d=track_d,

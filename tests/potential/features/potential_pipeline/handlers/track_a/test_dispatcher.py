@@ -1,4 +1,4 @@
-"""handle_period_entry routes by track_a period_kind/coke_kind (parametrized)."""
+"""handle_period_entry routes by period kind/coke kind (parametrized)."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from potential.features.potential_pipeline.handlers.track_a.dispatcher import (
     handle_period_entry,
 )
 from potential.models.period_enums import CokeKind, PeriodKind
-from potential.models.track_state import PeriodTrackState
+from potential.models.track_state import CokeState, PeriodState
 
 
 async def _fsm() -> FSMContext:
@@ -32,47 +32,42 @@ def _callback() -> MagicMock:
     return cb
 
 
-def _card(track_a: PeriodTrackState) -> MagicMock:
+def _card(period: PeriodState, coke: CokeState) -> MagicMock:
     card = MagicMock()
     card.contact = MagicMock(id=42, name="X")
-    card.track_a = track_a
+    card.period = period
+    card.coke = coke
     return card
 
 
 @pytest.mark.parametrize(
-    ("track_a", "target"),
+    ("period", "coke", "target"),
     [
-        (PeriodTrackState(), "enter_picker"),
+        (PeriodState(), CokeState(), "enter_picker"),
         (
-            PeriodTrackState(
-                period_kind=PeriodKind.STARTED,
-                coke_kind=CokeKind.FINISHED,
-                closed_at=date(2026, 5, 1),
-            ),
+            PeriodState(kind=PeriodKind.STARTED),
+            CokeState(kind=CokeKind.FINISHED, closed_at=date(2026, 5, 1)),
             "enter_picker",
         ),
         (
-            PeriodTrackState(
-                period_kind=PeriodKind.CANCELLED, closed_at=date(2026, 5, 1)
-            ),
+            PeriodState(kind=PeriodKind.CANCELLED, closed_at=date(2026, 5, 1)),
+            CokeState(),
             "enter_picker",
         ),
         (
-            PeriodTrackState(
-                period_kind=PeriodKind.WAITING, expected=date(2026, 4, 25)
-            ),
+            PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 4, 25)),
+            CokeState(),
             "ff_period",
         ),
         (
-            PeriodTrackState(
-                period_kind=PeriodKind.STARTED, period_date=date(2026, 4, 25)
-            ),
+            PeriodState(kind=PeriodKind.STARTED, period_date=date(2026, 4, 25)),
+            CokeState(),
             "enter_coke",
         ),
         (
-            PeriodTrackState(
-                period_kind=PeriodKind.STARTED,
-                coke_kind=CokeKind.ACTIVE,
+            PeriodState(kind=PeriodKind.STARTED),
+            CokeState(
+                kind=CokeKind.ACTIVE,
                 coke_start=date(2026, 4, 25),
                 coke_day=7,
             ),
@@ -81,14 +76,15 @@ def _card(track_a: PeriodTrackState) -> MagicMock:
     ],
 )
 async def test_dispatch_by_track_a_kind(
-    track_a: PeriodTrackState,
+    period: PeriodState,
+    coke: CokeState,
     target: str,
 ) -> None:
     cb = _callback()
     state = await _fsm()
 
     card_fetcher = AsyncMock()
-    card_fetcher.fetch_card = AsyncMock(return_value=_card(track_a))
+    card_fetcher.fetch_card = AsyncMock(return_value=_card(period, coke))
     enter_picker = AsyncMock()
     enter_coke = AsyncMock()
 

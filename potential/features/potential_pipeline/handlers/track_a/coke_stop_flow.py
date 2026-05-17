@@ -85,7 +85,7 @@ def create_coke_stop_router() -> Router:
                 bot,
                 ctx.telegram_id,
                 card=card,
-                state=card.track_a,
+                state=card.coke,
                 msg_id=ctx.entry_msg_id,
                 error_banner=banner,
             )
@@ -133,7 +133,7 @@ def create_coke_stop_router() -> Router:
             bot,
             telegram_id,
             card=card,
-            state=card.track_a,
+            state=card.coke,
             msg_id=entry_msg_id,
         )
 
@@ -171,7 +171,7 @@ def create_coke_stop_router() -> Router:
             contact_id=entity_id,
             telegram_id=telegram_id,
         )
-        prev = card.track_a.coke_event_id
+        prev = card.coke.coke_event_id
         if prev is None:
             logger.warning(
                 "coke_stop_no_active_coke",
@@ -228,7 +228,7 @@ def create_coke_stop_router() -> Router:
             bot,
             telegram_id,
             card=card,
-            state=card.track_a,
+            state=card.coke,
             msg_id=entry_msg_id,
         )
 

@@ -14,9 +14,10 @@ from potential.models.list_page import CandidateRow
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
+    CokeState,
     DifTrackState,
     OtherTrackState,
-    PeriodTrackState,
+    PeriodState,
 )
 
 TODAY = date(2026, 5, 6)
@@ -31,7 +32,8 @@ def _reset_lang() -> Generator[None]:
 
 def _row(
     *,
-    track_a: PeriodTrackState | None = None,
+    period: PeriodState | None = None,
+    coke: CokeState | None = None,
     track_b: AnalysisTrackState | None = None,
     track_c: OtherTrackState | None = None,
     track_d: DifTrackState | None = None,
@@ -40,7 +42,8 @@ def _row(
         id=1,
         name="X",
         pipeline_added_at=datetime(2026, 4, 1),
-        track_a=track_a or PeriodTrackState(),
+        period=period or PeriodState(),
+        coke=coke or CokeState(),
         track_b=track_b or AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=track_c or OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=track_d or DifTrackState(),
@@ -53,9 +56,7 @@ def _row(
 
 def test_closed_negative_period() -> None:
     row = _row(
-        track_a=PeriodTrackState(
-            period_kind=PeriodKind.CANCELLED, closed_at=date(2026, 4, 12)
-        )
+        period=PeriodState(kind=PeriodKind.CANCELLED, closed_at=date(2026, 4, 12)), coke=CokeState()
     )
     line, short = build_idle_line(row, TODAY)
     assert line == "💤 ❌ 🌙 12 апр."
@@ -64,12 +65,7 @@ def test_closed_negative_period() -> None:
 
 def test_closed_success_coke() -> None:
     row = _row(
-        track_a=PeriodTrackState(
-            period_kind=PeriodKind.STARTED,
-            coke_kind=CokeKind.FINISHED,
-            closed_at=date(2026, 4, 5),
-            coke_total_days=21,
-        )
+        period=PeriodState(kind=PeriodKind.STARTED), coke=CokeState(kind=CokeKind.FINISHED, closed_at=date(2026, 4, 5), coke_total_days=21)
     )
     line, short = build_idle_line(row, TODAY)
     assert line == "💤 ✅ 💊 5 апр. 21/21"
@@ -138,9 +134,7 @@ def test_dif_skipped() -> None:
 
 def test_most_recent_close_wins() -> None:
     row = _row(
-        track_a=PeriodTrackState(
-            period_kind=PeriodKind.CANCELLED, closed_at=date(2026, 3, 20)
-        ),
+        period=PeriodState(kind=PeriodKind.CANCELLED, closed_at=date(2026, 3, 20)), coke=CokeState(),
         track_b=AnalysisTrackState(
             kind=TrackStateKind.CLOSED_SUCCESS, closed_at=date(2026, 4, 15)
         ),
@@ -161,9 +155,7 @@ def test_uz_language() -> None:
     token = _lang_var.set("uz")
     try:
         row = _row(
-            track_a=PeriodTrackState(
-                period_kind=PeriodKind.CANCELLED, closed_at=date(2026, 4, 12)
-            )
+            period=PeriodState(kind=PeriodKind.CANCELLED, closed_at=date(2026, 4, 12)), coke=CokeState()
         )
         line, short = build_idle_line(row, TODAY)
         assert line == "💤 ❌ 🌙 12 apr."

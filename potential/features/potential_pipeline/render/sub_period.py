@@ -27,7 +27,7 @@ from potential.features.potential_pipeline.templates.period_templates import (
     PeriodWaitingTemplates,
 )
 from potential.models.card_data import PotentialCardData
-from potential.models.track_state import PeriodTrackState
+from potential.models.track_state import PeriodState
 
 logger = structlog.get_logger(__name__)
 
@@ -35,14 +35,14 @@ logger = structlog.get_logger(__name__)
 def build_sub_period_text(
     *,
     card: PotentialCardData,
-    state: PeriodTrackState,
+    state: PeriodState,
     now: date,
     error_banner: str = "",
 ) -> str:
     assert state.expected is not None
     body = format_date_with_relative("🌙", state.expected, now)
     full_block = format_full_text_block(
-        full_ru=state.period_full_ru, full_uz=state.period_full_uz
+        full_ru=state.full_ru, full_uz=state.full_uz
     )
     header = build_subcard_header(card)
     return f"{header}\n\n{body}{full_block}{error_banner}"
@@ -93,7 +93,7 @@ async def render_sub_period(
     telegram_id: int,
     *,
     card: PotentialCardData,
-    state: PeriodTrackState,
+    state: PeriodState,
     msg_id: int,
     now: date | None = None,
     error_banner: str = "",
@@ -133,7 +133,7 @@ def fire_and_forget_sub_period_render(
     telegram_id: int,
     *,
     card: PotentialCardData,
-    state: PeriodTrackState,
+    state: PeriodState,
     msg_id: int,
     error_banner: str = "",
 ) -> None:

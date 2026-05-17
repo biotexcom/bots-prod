@@ -105,7 +105,7 @@ def format_candidate_state_lines(
         )
 
     builders = {
-        "A": lambda: build_track_a_list_line(row.track_a, today),
+        "A": lambda: build_track_a_list_line(row.period, row.coke, today),
         "B": lambda: build_track_b_list_line(row.track_b, today),
         "C": lambda: build_track_c_list_line(row.track_c, today),
         "D": lambda: build_track_d_list_line(row.track_d, today),

@@ -91,7 +91,7 @@ async def test_rows_fully_populated(
     row = page.rows[0]
     assert row.id == 42
     assert row.name == "Маша"
-    assert row.track_a.period_kind == PeriodKind.EMPTY
+    assert row.period.kind == PeriodKind.EMPTY
     assert row.card_mode == CardMode.NORMAL
 
 

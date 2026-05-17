@@ -7,7 +7,7 @@ from typing import Final
 from potential.models.enums import PriorityGroup, TrackStateKind
 from potential.models.list_page import CandidateRow
 from potential.models.period_enums import CokeKind, PeriodKind
-from potential.models.track_state import DifTrackState, PeriodTrackState
+from potential.models.track_state import CokeState, DifTrackState, PeriodState
 
 ACTIVE_B: Final[frozenset[TrackStateKind]] = frozenset(
     {
@@ -18,10 +18,10 @@ ACTIVE_B: Final[frozenset[TrackStateKind]] = frozenset(
 )
 
 
-def is_a_active(track_a: PeriodTrackState) -> bool:
+def is_a_active(period: PeriodState, coke: CokeState) -> bool:
     return (
-        track_a.period_kind == PeriodKind.WAITING
-        or track_a.coke_kind == CokeKind.ACTIVE
+        period.kind == PeriodKind.WAITING
+        or coke.kind == CokeKind.ACTIVE
     )
 
 
@@ -40,12 +40,12 @@ def list_visible_tracks(row: CandidateRow) -> list[str]:
         return ["C"]
     if is_d_active(row.track_d):
         visible: list[str] = []
-        if row.track_a.coke_kind == CokeKind.ACTIVE and not is_d_flight(row.track_d):
+        if row.coke.kind == CokeKind.ACTIVE and not is_d_flight(row.track_d):
             visible.append("A")
         visible.append("D")
         return visible
     visible = []
-    if is_a_active(row.track_a):
+    if is_a_active(row.period, row.coke):
         visible.append("A")
     if row.track_b.kind in ACTIVE_B:
         visible.append("B")
@@ -58,10 +58,9 @@ def group_for_track(row: CandidateRow, track_letter: str) -> PriorityGroup:
             return PriorityGroup.FINAL
         return PriorityGroup.DIF
     if track_letter == "A":
-        ta = row.track_a
-        if ta.coke_kind == CokeKind.ACTIVE:
+        if row.coke.kind == CokeKind.ACTIVE:
             return PriorityGroup.COKE
-        if ta.period_kind == PeriodKind.WAITING:
+        if row.period.kind == PeriodKind.WAITING:
             return PriorityGroup.WAITING_PERIOD
         return PriorityGroup.IDLE
     kind = row.track_b.kind if track_letter == "B" else row.track_c.kind

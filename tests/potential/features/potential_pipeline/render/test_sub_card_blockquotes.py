@@ -14,8 +14,9 @@ from potential.models.enums import TrackStateKind
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
+    CokeState,
     OtherTrackState,
-    PeriodTrackState,
+    PeriodState,
 )
 
 
@@ -38,7 +39,8 @@ def _card(**kwargs: object) -> PotentialCardData:
         ),
         "phones": [],
         "events": [],
-        "track_a": PeriodTrackState(),
+        "period": PeriodState(),
+        "coke": CokeState(),
         "track_b": AnalysisTrackState(kind=TrackStateKind.EMPTY),
         "track_c": OtherTrackState(kind=TrackStateKind.EMPTY),
     }
@@ -52,14 +54,14 @@ class TestSubPeriodBlockquote:
             build_sub_period_text,
         )
 
-        state = PeriodTrackState(
-            period_kind=PeriodKind.WAITING,
+        state = PeriodState(
+            kind=PeriodKind.WAITING,
             expected=date(2026, 6, 1),
-            period_full_ru="Перенесли из-за болезни",
-            period_full_uz="Kasallik tufayli ko'chirildi",
+            full_ru="Перенесли из-за болезни",
+            full_uz="Kasallik tufayli ko'chirildi",
         )
         text = build_sub_period_text(
-            card=_card(track_a=state), state=state, now=date(2026, 5, 12)
+            card=_card(period=state), state=state, now=date(2026, 5, 12)
         )
         assert "<blockquote expandable>" in text
         assert "Перенесли из-за болезни" in text
@@ -69,12 +71,12 @@ class TestSubPeriodBlockquote:
             build_sub_period_text,
         )
 
-        state = PeriodTrackState(
-            period_kind=PeriodKind.WAITING,
+        state = PeriodState(
+            kind=PeriodKind.WAITING,
             expected=date(2026, 6, 1),
         )
         text = build_sub_period_text(
-            card=_card(track_a=state), state=state, now=date(2026, 5, 12)
+            card=_card(period=state), state=state, now=date(2026, 5, 12)
         )
         assert "<blockquote" not in text
 
@@ -85,16 +87,15 @@ class TestSubCokeBlockquote:
             build_sub_coke_text,
         )
 
-        state = PeriodTrackState(
-            period_kind=PeriodKind.STARTED,
-            coke_kind=CokeKind.ACTIVE,
+        state = CokeState(
+            kind=CokeKind.ACTIVE,
             coke_start=date(2026, 5, 1),
             coke_day=10,
-            coke_full_ru="Продлили по просьбе врача",
-            coke_full_uz="Shifokor so'rovi bo'yicha uzaytirildi",
+            full_ru="Продлили по просьбе врача",
+            full_uz="Shifokor so'rovi bo'yicha uzaytirildi",
         )
         text = build_sub_coke_text(
-            card=_card(track_a=state), state=state, now=date(2026, 5, 11)
+            card=_card(coke=state), state=state, now=date(2026, 5, 11)
         )
         assert "<blockquote expandable>" in text
         assert "Продлили по просьбе врача" in text

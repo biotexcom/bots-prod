@@ -12,9 +12,10 @@ from potential.models.list_page import CandidateRow
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
+    CokeState,
     DifTrackState,
     OtherTrackState,
-    PeriodTrackState,
+    PeriodState,
 )
 from potential.services.track_state.priority import list_visible_tracks
 
@@ -76,7 +77,8 @@ def test_dl_s18_5_list_visible_tracks_exclusivity() -> None:
             "id": 1,
             "name": "X",
             "pipeline_added_at": datetime(2026, 4, 1),
-            "track_a": PeriodTrackState(),
+            "period": PeriodState(),
+            "coke": CokeState(),
             "track_b": AnalysisTrackState(kind=TrackStateKind.EMPTY),
             "track_c": OtherTrackState(kind=TrackStateKind.EMPTY),
             "track_d": DifTrackState(),
@@ -90,12 +92,7 @@ def test_dl_s18_5_list_visible_tracks_exclusivity() -> None:
 
     assert list_visible_tracks(
         _r(
-            track_a=PeriodTrackState(
-                period_kind=PeriodKind.STARTED,
-                coke_kind=CokeKind.ACTIVE,
-                coke_day=10,
-                coke_start=today - timedelta(days=9),
-            ),
+            period=PeriodState(kind=PeriodKind.STARTED), coke=CokeState(kind=CokeKind.ACTIVE, coke_day=10, coke_start=today - timedelta(days=9)),
             track_c=OtherTrackState(
                 kind=TrackStateKind.OTHER_ACTIVE, end_date=today + timedelta(days=10)
             ),
@@ -104,12 +101,7 @@ def test_dl_s18_5_list_visible_tracks_exclusivity() -> None:
 
     result = list_visible_tracks(
         _r(
-            track_a=PeriodTrackState(
-                period_kind=PeriodKind.STARTED,
-                coke_kind=CokeKind.ACTIVE,
-                coke_day=17,
-                coke_start=today - timedelta(days=16),
-            ),
+            period=PeriodState(kind=PeriodKind.STARTED), coke=CokeState(kind=CokeKind.ACTIVE, coke_day=17, coke_start=today - timedelta(days=16)),
             track_d=DifTrackState(
                 dif_phase="rescheduled", dif_date=today + timedelta(days=5)
             ),
@@ -127,9 +119,7 @@ def test_dl_s18_5_list_visible_tracks_exclusivity() -> None:
 
     result = list_visible_tracks(
         _r(
-            track_a=PeriodTrackState(
-                period_kind=PeriodKind.WAITING, expected=today + timedelta(days=3)
-            ),
+            period=PeriodState(kind=PeriodKind.WAITING, expected=today + timedelta(days=3)), coke=CokeState(),
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.ANALYSIS_ACTIVE,
                 appointment_date=today + timedelta(days=5),

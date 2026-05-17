@@ -17,6 +17,10 @@ from potential.models.enums import CardMode, TrackStateKind
 from potential.models.track_state import (
     AnalysisTrackState,
     OtherTrackState,
+    CokeState,
+    PeriodState,
+    CokeState,
+    PeriodState,
     PeriodTrackState,
 )
 
@@ -77,7 +81,7 @@ def _card(
         contact=contact or _contact(),
         phones=phones if phones is not None else [_phone()],
         events=[],
-        track_a=PeriodTrackState(),
+        period=PeriodState(), coke=CokeState(),
         track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,
@@ -247,7 +251,7 @@ def test_main_card_renders_program_line_for_surrogate_donor() -> None:
         contact=contact,
         phones=[],
         events=[],
-        track_a=PeriodTrackState(),
+        period=PeriodState(), coke=CokeState(),
         track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,
@@ -289,7 +293,7 @@ def test_main_card_program_line_downgrades_after_donor_rejection() -> None:
         contact=contact,
         phones=[],
         events=[rejected],
-        track_a=PeriodTrackState(),
+        period=PeriodState(), coke=CokeState(),
         track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,

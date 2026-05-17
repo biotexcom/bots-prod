@@ -87,13 +87,13 @@ def create_coke_extend_router() -> Router:
             contact_id=contact_id,
             telegram_id=telegram_id,
         )
-        if card.track_a.extension_count >= 1:
+        if card.coke.extension_count >= 1:
             callback_answer.text = CokeActiveTemplates.popup_extend_limit()
             logger.info(
                 "coke_extend_blocked_limit",
                 telegram_id=telegram_id,
                 contact_id=contact_id,
-                extension_count=card.track_a.extension_count,
+                extension_count=card.coke.extension_count,
             )
             return
         lang = _lang_var.get()
@@ -143,7 +143,7 @@ def create_coke_extend_router() -> Router:
                 bot,
                 ctx.telegram_id,
                 card=card,
-                state=card.track_a,
+                state=card.coke,
                 msg_id=ctx.entry_msg_id,
                 error_banner=banner,
             )
@@ -152,7 +152,7 @@ def create_coke_extend_router() -> Router:
             contact_id=ctx.entity_id,
             telegram_id=ctx.telegram_id,
         )
-        prev = card.track_a.coke_event_id
+        prev = card.coke.coke_event_id
         if prev is None:
             logger.warning(
                 "coke_extend_no_active_coke",
@@ -216,7 +216,7 @@ def create_coke_extend_router() -> Router:
             bot,
             telegram_id,
             card=card,
-            state=card.track_a,
+            state=card.coke,
             msg_id=entry_msg_id,
         )
 

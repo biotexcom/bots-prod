@@ -12,9 +12,10 @@ from potential.models.enums import CardMode
 from potential.models.finale import FinalePreconditions
 from potential.models.track_state import (
     AnalysisTrackState,
+    CokeState,
     DifTrackState,
     OtherTrackState,
-    PeriodTrackState,
+    PeriodState,
 )
 from potential.services.track_state.finality import FinalState
 
@@ -35,7 +36,8 @@ class PotentialCardData:
     contact: Contact
     phones: list[ContactPhone]
     events: list[CandidateEvent]
-    track_a: PeriodTrackState
+    period: PeriodState
+    coke: CokeState
     track_b: AnalysisTrackState
     track_c: OtherTrackState
     track_d: DifTrackState = field(default_factory=DifTrackState)

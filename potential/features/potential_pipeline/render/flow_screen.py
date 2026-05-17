@@ -64,9 +64,9 @@ def build_flow_screen_text(
     today = business_today()
     lines: list[TrackLine] = []
     if track_context == "period":
-        lines = build_track_a_lines(card.track_a, today)
+        lines = build_track_a_lines(card.period, card.coke, today)
     elif track_context == "coke":
-        coke_line = build_coke_track_line(card.track_a, today)
+        coke_line = build_coke_track_line(card.coke, today)
         if coke_line:
             lines = [coke_line]
     elif track_context == "other":

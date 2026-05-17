@@ -15,9 +15,10 @@ from potential.models.list_page import CandidateRow
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
+    CokeState,
     DifTrackState,
     OtherTrackState,
-    PeriodTrackState,
+    PeriodState,
 )
 from potential.services.track_state.priority import compute_priority_group
 from potential.services.track_state.sort_key import (
@@ -32,7 +33,8 @@ def _row(
     rid: int,
     *,
     pipeline_offset_days: int = 0,
-    track_a: PeriodTrackState | None = None,
+    period: PeriodState | None = None,
+    coke: CokeState | None = None,
     track_b: AnalysisTrackState | None = None,
     track_c: OtherTrackState | None = None,
     track_d: DifTrackState | None = None,
@@ -41,7 +43,8 @@ def _row(
         id=rid,
         name=f"row-{rid}",
         pipeline_added_at=datetime(2026, 4, 1) + timedelta(days=pipeline_offset_days),
-        track_a=track_a or PeriodTrackState(),
+        period=period or PeriodState(),
+        coke=coke or CokeState(),
         track_b=track_b or AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=track_c or OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=track_d or DifTrackState(),
@@ -62,19 +65,11 @@ class TestTrackAFilter:
     def test_coke_before_period(self) -> None:
         coke = _row(
             1,
-            track_a=PeriodTrackState(
-                period_kind=PeriodKind.STARTED,
-                coke_kind=CokeKind.ACTIVE,
-                coke_day=10,
-                coke_start=TODAY - timedelta(days=9),
-            ),
+            period=PeriodState(kind=PeriodKind.STARTED), coke=CokeState(kind=CokeKind.ACTIVE, coke_day=10, coke_start=TODAY - timedelta(days=9)),
         )
         period = _row(
             2,
-            track_a=PeriodTrackState(
-                period_kind=PeriodKind.WAITING,
-                expected=TODAY + timedelta(days=3),
-            ),
+            period=PeriodState(kind=PeriodKind.WAITING, expected=TODAY + timedelta(days=3)), coke=CokeState(),
         )
         rows = sorted(
             [period, coke],
@@ -85,21 +80,11 @@ class TestTrackAFilter:
     def test_within_coke_overdue_before_future(self) -> None:
         overdue = _row(
             1,
-            track_a=PeriodTrackState(
-                period_kind=PeriodKind.STARTED,
-                coke_kind=CokeKind.ACTIVE,
-                coke_day=25,
-                coke_start=TODAY - timedelta(days=24),
-            ),
+            period=PeriodState(kind=PeriodKind.STARTED), coke=CokeState(kind=CokeKind.ACTIVE, coke_day=25, coke_start=TODAY - timedelta(days=24)),
         )
         future = _row(
             2,
-            track_a=PeriodTrackState(
-                period_kind=PeriodKind.STARTED,
-                coke_kind=CokeKind.ACTIVE,
-                coke_day=5,
-                coke_start=TODAY - timedelta(days=4),
-            ),
+            period=PeriodState(kind=PeriodKind.STARTED), coke=CokeState(kind=CokeKind.ACTIVE, coke_day=5, coke_start=TODAY - timedelta(days=4)),
         )
         rows = sorted(
             [future, overdue],
@@ -110,18 +95,11 @@ class TestTrackAFilter:
     def test_within_period_overdue_before_future(self) -> None:
         overdue = _row(
             1,
-            track_a=PeriodTrackState(
-                period_kind=PeriodKind.WAITING,
-                expected=TODAY - timedelta(days=5),
-                overdue_days=5,
-            ),
+            period=PeriodState(kind=PeriodKind.WAITING, expected=TODAY - timedelta(days=5), overdue_days=5), coke=CokeState(),
         )
         future = _row(
             2,
-            track_a=PeriodTrackState(
-                period_kind=PeriodKind.WAITING,
-                expected=TODAY + timedelta(days=7),
-            ),
+            period=PeriodState(kind=PeriodKind.WAITING, expected=TODAY + timedelta(days=7)), coke=CokeState(),
         )
         rows = sorted(
             [future, overdue],
@@ -133,22 +111,12 @@ class TestTrackAFilter:
         older = _row(
             1,
             pipeline_offset_days=0,
-            track_a=PeriodTrackState(
-                period_kind=PeriodKind.STARTED,
-                coke_kind=CokeKind.ACTIVE,
-                coke_day=10,
-                coke_start=TODAY - timedelta(days=9),
-            ),
+            period=PeriodState(kind=PeriodKind.STARTED), coke=CokeState(kind=CokeKind.ACTIVE, coke_day=10, coke_start=TODAY - timedelta(days=9)),
         )
         newer = _row(
             2,
             pipeline_offset_days=10,
-            track_a=PeriodTrackState(
-                period_kind=PeriodKind.STARTED,
-                coke_kind=CokeKind.ACTIVE,
-                coke_day=10,
-                coke_start=TODAY - timedelta(days=9),
-            ),
+            period=PeriodState(kind=PeriodKind.STARTED), coke=CokeState(kind=CokeKind.ACTIVE, coke_day=10, coke_start=TODAY - timedelta(days=9)),
         )
         rows = sorted(
             [older, newer],
@@ -352,19 +320,12 @@ class TestSingleGroupFilters:
         older = _row(
             1,
             pipeline_offset_days=0,
-            track_a=PeriodTrackState(
-                period_kind=PeriodKind.STARTED,
-                coke_kind=CokeKind.FINISHED,
-                closed_at=TODAY - timedelta(days=5),
-            ),
+            period=PeriodState(kind=PeriodKind.STARTED), coke=CokeState(kind=CokeKind.FINISHED, closed_at=TODAY - timedelta(days=5)),
         )
         newer = _row(
             2,
             pipeline_offset_days=10,
-            track_a=PeriodTrackState(
-                period_kind=PeriodKind.CANCELLED,
-                closed_at=TODAY - timedelta(days=3),
-            ),
+            period=PeriodState(kind=PeriodKind.CANCELLED, closed_at=TODAY - timedelta(days=3)), coke=CokeState(),
         )
         rows = sorted(
             [older, newer],

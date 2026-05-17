@@ -44,8 +44,9 @@ from potential.models.enums import CardMode, TrackStateKind
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
+    CokeState,
     OtherTrackState,
-    PeriodTrackState,
+    PeriodState,
 )
 
 # Hint phrases that the dynamic hint tables produce. Drawn from
@@ -115,7 +116,8 @@ def uz() -> Iterator[None]:
 
 def _card(
     *,
-    track_a: PeriodTrackState | None = None,
+    period: PeriodState | None = None,
+    coke: CokeState | None = None,
     track_b: AnalysisTrackState | None = None,
     track_c: OtherTrackState | None = None,
 ) -> PotentialCardData:
@@ -128,7 +130,8 @@ def _card(
         ),
         phones=[],
         events=[],
-        track_a=track_a or PeriodTrackState(),
+        period=period or PeriodState(),
+        coke=coke or CokeState(),
         track_b=track_b or AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=track_c or OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,
@@ -139,9 +142,9 @@ def _card(
 # ---- sub_period ----------------------------------------------------------
 
 
-def _period_state(*, overdue_days: int = 0) -> PeriodTrackState:
-    return PeriodTrackState(
-        period_kind=PeriodKind.WAITING,
+def _period_state(*, overdue_days: int = 0) -> PeriodState:
+    return PeriodState(
+        kind=PeriodKind.WAITING,
         expected=date(2026, 4, 25),
         overdue_days=overdue_days,
         waiting_event_id=7,
@@ -152,7 +155,7 @@ def test_sub_period_no_hint_in_time_ru(ru: None) -> None:
     _ = ru
     state = _period_state()
     text = build_sub_period_text(
-        card=_card(track_a=state),
+        card=_card(period=state),
         state=state,
         now=date(2026, 4, 18),
     )
@@ -163,7 +166,7 @@ def test_sub_period_no_hint_overdue_ru(ru: None) -> None:
     _ = ru
     state = _period_state(overdue_days=5)
     text = build_sub_period_text(
-        card=_card(track_a=state),
+        card=_card(period=state),
         state=state,
         now=date(2026, 4, 30),
     )
@@ -174,7 +177,7 @@ def test_sub_period_no_hint_in_time_uz(uz: None) -> None:
     _ = uz
     state = _period_state()
     text = build_sub_period_text(
-        card=_card(track_a=state),
+        card=_card(period=state),
         state=state,
         now=date(2026, 4, 18),
     )
@@ -184,10 +187,9 @@ def test_sub_period_no_hint_in_time_uz(uz: None) -> None:
 # ---- sub_coke ------------------------------------------------------------
 
 
-def _coke_state(day: int) -> PeriodTrackState:
-    return PeriodTrackState(
-        period_kind=PeriodKind.STARTED,
-        coke_kind=CokeKind.ACTIVE,
+def _coke_state(day: int) -> CokeState:
+    return CokeState(
+        kind=CokeKind.ACTIVE,
         coke_start=date(2026, 4, 25),
         coke_day=day,
         coke_event_id=9,
@@ -199,7 +201,7 @@ def test_sub_coke_no_hint_ru(ru: None, day: int) -> None:
     _ = ru
     state = _coke_state(day)
     text = build_sub_coke_text(
-        card=_card(track_a=state),
+        card=_card(coke=state),
         state=state,
         now=date(2026, 4, 25),
     )
@@ -210,7 +212,7 @@ def test_sub_coke_no_hint_uz(uz: None) -> None:
     _ = uz
     state = _coke_state(7)
     text = build_sub_coke_text(
-        card=_card(track_a=state),
+        card=_card(coke=state),
         state=state,
         now=date(2026, 5, 1),
     )

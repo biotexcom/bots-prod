@@ -37,8 +37,9 @@ from potential.repositories.protocols import (
 from potential.services.protocols import FilterCountsReader
 from potential.services.track_state import (
     compute_card_mode,
+    compute_coke,
     compute_finality,
-    compute_track_a,
+    compute_period,
     compute_track_b,
     compute_track_c,
     compute_track_d,
@@ -138,7 +139,8 @@ class ListPageService:
                 for r in all_rows
                 if matches_filter(
                     filter_,
-                    track_a=r.track_a,
+                    period=r.period,
+                    coke=r.coke,
                     track_b=r.track_b,
                     track_c=r.track_c,
                     track_d=r.track_d,
@@ -225,18 +227,20 @@ class ListPageService:
         # Order matters: compute_priority_group reads card_mode + tracks;
         # compute_sort_key reads priority_group. Do NOT collapse into a single
         # CandidateRow(...) call (PM-S11-24).
-        track_a = compute_track_a(events, now=now)
+        period = compute_period(events, now=now)
+        coke = compute_coke(events, now=now)
         track_b = compute_track_b(events, now=now)
         track_c = compute_track_c(events, now=now)
         track_d = compute_track_d(events)
         final = compute_finality(events)
-        mode = compute_card_mode(events, (track_a, track_b, track_c), final)
+        mode = compute_card_mode(events, (period, coke, track_b, track_c), final)
         is_fresh = compute_is_fresh_cycle(events)
         base = CandidateRow(
             id=contact.id,
             name=contact.name,
             pipeline_added_at=contact.pipeline_added_at,
-            track_a=track_a,
+            period=period,
+            coke=coke,
             track_b=track_b,
             track_c=track_c,
             final=final,

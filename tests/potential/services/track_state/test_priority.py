@@ -12,11 +12,12 @@ from potential.models.list_page import CandidateRow
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
+    CokeState,
     DifPhase,
     DifTrackState,
     FlightPhase,
     OtherTrackState,
-    PeriodTrackState,
+    PeriodState,
 )
 from potential.services.track_state.priority import (
     compute_priority_group,
@@ -28,7 +29,8 @@ TODAY = date(2026, 5, 6)
 
 def _row(
     *,
-    track_a: PeriodTrackState | None = None,
+    period: PeriodState | None = None,
+    coke: CokeState | None = None,
     track_b: AnalysisTrackState | None = None,
     track_c: OtherTrackState | None = None,
     track_d: DifTrackState | None = None,
@@ -39,7 +41,8 @@ def _row(
         id=1,
         name="X",
         pipeline_added_at=datetime(2026, 4, 1),
-        track_a=track_a or PeriodTrackState(),
+        period=period or PeriodState(),
+        coke=coke or CokeState(),
         track_b=track_b or AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=track_c or OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=track_d or DifTrackState(),
@@ -57,12 +60,7 @@ def _row(
 class TestListVisibleTracks:
     def test_c_active_hides_all_others(self) -> None:
         row = _row(
-            track_a=PeriodTrackState(
-                period_kind=PeriodKind.STARTED,
-                coke_kind=CokeKind.ACTIVE,
-                coke_day=10,
-                coke_start=TODAY - timedelta(days=9),
-            ),
+            period=PeriodState(kind=PeriodKind.STARTED), coke=CokeState(kind=CokeKind.ACTIVE, coke_day=10, coke_start=TODAY - timedelta(days=9)),
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.ANALYSIS_ACTIVE,
                 appointment_date=TODAY + timedelta(days=5),
@@ -76,12 +74,7 @@ class TestListVisibleTracks:
 
     def test_d_dif_plus_a_coke_both_visible(self) -> None:
         row = _row(
-            track_a=PeriodTrackState(
-                period_kind=PeriodKind.STARTED,
-                coke_kind=CokeKind.ACTIVE,
-                coke_day=17,
-                coke_start=TODAY - timedelta(days=16),
-            ),
+            period=PeriodState(kind=PeriodKind.STARTED), coke=CokeState(kind=CokeKind.ACTIVE, coke_day=17, coke_start=TODAY - timedelta(days=16)),
             track_d=DifTrackState(
                 dif_phase="rescheduled", dif_date=TODAY + timedelta(days=5)
             ),
@@ -112,9 +105,7 @@ class TestListVisibleTracks:
 
     def test_a_and_b_parallel_no_c_no_d(self) -> None:
         row = _row(
-            track_a=PeriodTrackState(
-                period_kind=PeriodKind.WAITING, expected=TODAY + timedelta(days=3)
-            ),
+            period=PeriodState(kind=PeriodKind.WAITING, expected=TODAY + timedelta(days=3)), coke=CokeState(),
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.ANALYSIS_ACTIVE,
                 appointment_date=TODAY + timedelta(days=5),
@@ -125,9 +116,7 @@ class TestListVisibleTracks:
 
     def test_a_alone(self) -> None:
         row = _row(
-            track_a=PeriodTrackState(
-                period_kind=PeriodKind.WAITING, expected=TODAY + timedelta(days=3)
-            ),
+            period=PeriodState(kind=PeriodKind.WAITING, expected=TODAY + timedelta(days=3)), coke=CokeState(),
         )
         visible = list_visible_tracks(row)
         assert visible == ["A"]
@@ -145,10 +134,7 @@ class TestListVisibleTracks:
     def test_started_empty_not_visible_as_a(self) -> None:
         """S31: STARTED+EMPTY (period came, coke not started) is not active."""
         row = _row(
-            track_a=PeriodTrackState(
-                period_kind=PeriodKind.STARTED,
-                period_date=TODAY,
-            ),
+            period=PeriodState(kind=PeriodKind.STARTED, period_date=TODAY), coke=CokeState(),
         )
         visible = list_visible_tracks(row)
         assert visible == []
@@ -160,9 +146,7 @@ class TestListVisibleTracks:
 
     def test_all_closed_returns_empty(self) -> None:
         row = _row(
-            track_a=PeriodTrackState(
-                period_kind=PeriodKind.STARTED, coke_kind=CokeKind.FINISHED
-            ),
+            period=PeriodState(kind=PeriodKind.STARTED), coke=CokeState(kind=CokeKind.FINISHED),
             track_b=AnalysisTrackState(kind=TrackStateKind.CLOSED_NEGATIVE),
         )
         visible = list_visible_tracks(row)
@@ -183,12 +167,7 @@ class TestListVisibleTracks:
 
     def test_d_flight_plus_a_coke_no_parallel(self) -> None:
         row = _row(
-            track_a=PeriodTrackState(
-                period_kind=PeriodKind.STARTED,
-                coke_kind=CokeKind.ACTIVE,
-                coke_day=19,
-                coke_start=TODAY - timedelta(days=18),
-            ),
+            period=PeriodState(kind=PeriodKind.STARTED), coke=CokeState(kind=CokeKind.ACTIVE, coke_day=19, coke_start=TODAY - timedelta(days=18)),
             track_d=DifTrackState(
                 dif_phase="injected",
                 dif_date=TODAY - timedelta(days=1),
@@ -220,11 +199,7 @@ class TestComputePriorityGroup:
 
     def test_all_closed_is_idle(self) -> None:
         row = _row(
-            track_a=PeriodTrackState(
-                period_kind=PeriodKind.STARTED,
-                coke_kind=CokeKind.FINISHED,
-                closed_at=TODAY - timedelta(days=10),
-            ),
+            period=PeriodState(kind=PeriodKind.STARTED), coke=CokeState(kind=CokeKind.FINISHED, closed_at=TODAY - timedelta(days=10)),
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.CLOSED_NEGATIVE, closed_at=TODAY - timedelta(days=5)
             ),
@@ -233,20 +208,13 @@ class TestComputePriorityGroup:
 
     def test_waiting_period_groups_correctly(self) -> None:
         row = _row(
-            track_a=PeriodTrackState(
-                period_kind=PeriodKind.WAITING, expected=TODAY + timedelta(days=3)
-            )
+            period=PeriodState(kind=PeriodKind.WAITING, expected=TODAY + timedelta(days=3)), coke=CokeState()
         )
         assert compute_priority_group(row) == PriorityGroup.WAITING_PERIOD
 
     def test_coke_active(self) -> None:
         row = _row(
-            track_a=PeriodTrackState(
-                period_kind=PeriodKind.STARTED,
-                coke_kind=CokeKind.ACTIVE,
-                coke_day=10,
-                coke_start=TODAY - timedelta(days=9),
-            )
+            period=PeriodState(kind=PeriodKind.STARTED), coke=CokeState(kind=CokeKind.ACTIVE, coke_day=10, coke_start=TODAY - timedelta(days=9))
         )
         assert compute_priority_group(row) == PriorityGroup.COKE
 
@@ -280,10 +248,7 @@ class TestComputePriorityGroup:
     def test_started_empty_is_idle(self) -> None:
         """S31: period started but coke not yet → IDLE (not active)."""
         row = _row(
-            track_a=PeriodTrackState(
-                period_kind=PeriodKind.STARTED,
-                period_date=TODAY,
-            )
+            period=PeriodState(kind=PeriodKind.STARTED, period_date=TODAY), coke=CokeState()
         )
         assert compute_priority_group(row) == PriorityGroup.IDLE
 
@@ -317,12 +282,7 @@ class TestComputePriorityGroup:
 
     def test_multi_track_highest_hierarchy_wins(self) -> None:
         row = _row(
-            track_a=PeriodTrackState(
-                period_kind=PeriodKind.STARTED,
-                coke_kind=CokeKind.ACTIVE,
-                coke_day=10,
-                coke_start=TODAY - timedelta(days=9),
-            ),
+            period=PeriodState(kind=PeriodKind.STARTED), coke=CokeState(kind=CokeKind.ACTIVE, coke_day=10, coke_start=TODAY - timedelta(days=9)),
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.TREATMENT_ACTIVE,
                 treatment_end_date=TODAY + timedelta(days=5),
@@ -332,12 +292,7 @@ class TestComputePriorityGroup:
 
     def test_c_active_groups_to_other(self) -> None:
         row = _row(
-            track_a=PeriodTrackState(
-                period_kind=PeriodKind.STARTED,
-                coke_kind=CokeKind.ACTIVE,
-                coke_day=10,
-                coke_start=TODAY - timedelta(days=9),
-            ),
+            period=PeriodState(kind=PeriodKind.STARTED), coke=CokeState(kind=CokeKind.ACTIVE, coke_day=10, coke_start=TODAY - timedelta(days=9)),
             track_c=OtherTrackState(
                 kind=TrackStateKind.OTHER_ACTIVE, end_date=TODAY + timedelta(days=10)
             ),
@@ -356,12 +311,7 @@ class TestComputePriorityGroup:
 
     def test_dif_plus_coke_group_is_dif(self) -> None:
         row = _row(
-            track_a=PeriodTrackState(
-                period_kind=PeriodKind.STARTED,
-                coke_kind=CokeKind.ACTIVE,
-                coke_day=17,
-                coke_start=TODAY - timedelta(days=16),
-            ),
+            period=PeriodState(kind=PeriodKind.STARTED), coke=CokeState(kind=CokeKind.ACTIVE, coke_day=17, coke_start=TODAY - timedelta(days=16)),
             track_d=DifTrackState(
                 dif_phase="rescheduled", dif_date=TODAY + timedelta(days=5)
             ),
@@ -395,31 +345,34 @@ def test_priority_group_ordering() -> None:
 # --- Hypothesis: priority group is always a valid enum member ---
 
 
-def _make_period_track_state_from_kind(kind: TrackStateKind) -> PeriodTrackState:
+def _make_period_coke_from_kind(kind: TrackStateKind) -> tuple[PeriodState, CokeState]:
     from potential.models.period_enums import CokeKind, PeriodKind
 
-    mapping: dict[TrackStateKind, PeriodTrackState] = {
-        TrackStateKind.EMPTY: PeriodTrackState(),
-        TrackStateKind.WAITING_PERIOD: PeriodTrackState(
-            period_kind=PeriodKind.WAITING, expected=date(2026, 5, 20)
+    mapping: dict[TrackStateKind, tuple[PeriodState, CokeState]] = {
+        TrackStateKind.EMPTY: (PeriodState(), CokeState()),
+        TrackStateKind.WAITING_PERIOD: (
+            PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 5, 20)),
+            CokeState(),
         ),
-        TrackStateKind.COKE_ACTIVE: PeriodTrackState(
-            period_kind=PeriodKind.STARTED,
-            coke_kind=CokeKind.ACTIVE,
-            coke_start=date(2026, 5, 1),
-            coke_day=5,
+        TrackStateKind.COKE_ACTIVE: (
+            PeriodState(kind=PeriodKind.STARTED),
+            CokeState(
+                kind=CokeKind.ACTIVE,
+                coke_start=date(2026, 5, 1),
+                coke_day=5,
+            ),
         ),
-        TrackStateKind.WAITING_COKE: PeriodTrackState(period_kind=PeriodKind.STARTED),
-        TrackStateKind.CLOSED_SUCCESS: PeriodTrackState(
-            period_kind=PeriodKind.STARTED,
-            coke_kind=CokeKind.FINISHED,
-            closed_at=date(2026, 5, 20),
+        TrackStateKind.WAITING_COKE: (PeriodState(kind=PeriodKind.STARTED), CokeState()),
+        TrackStateKind.CLOSED_SUCCESS: (
+            PeriodState(kind=PeriodKind.STARTED),
+            CokeState(kind=CokeKind.FINISHED, closed_at=date(2026, 5, 20)),
         ),
-        TrackStateKind.CLOSED_NEGATIVE: PeriodTrackState(
-            period_kind=PeriodKind.CANCELLED, closed_at=date(2026, 5, 20)
+        TrackStateKind.CLOSED_NEGATIVE: (
+            PeriodState(kind=PeriodKind.CANCELLED, closed_at=date(2026, 5, 20)),
+            CokeState(),
         ),
     }
-    return mapping.get(kind, PeriodTrackState())
+    return mapping.get(kind, (PeriodState(), CokeState()))
 
 
 _a_kinds = st.sampled_from(list(TrackStateKind))
@@ -448,8 +401,10 @@ def test_priority_group_always_valid(
     flight_date: date | None,
 ) -> None:
     """compute_priority_group never crashes, always returns a valid group."""
+    period, coke = _make_period_coke_from_kind(a_kind)
     row = _row(
-        track_a=_make_period_track_state_from_kind(a_kind),
+        period=period,
+        coke=coke,
         track_b=AnalysisTrackState(kind=b_kind),
         track_c=OtherTrackState(kind=c_kind),
         track_d=DifTrackState(

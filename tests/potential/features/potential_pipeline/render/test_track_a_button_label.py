@@ -17,8 +17,9 @@ from potential.models.enums import CardMode, TrackStateKind
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
+    CokeState,
     OtherTrackState,
-    PeriodTrackState,
+    PeriodState,
 )
 
 
@@ -29,7 +30,7 @@ def _lang() -> Generator[None]:
     _lang_var.reset(token)
 
 
-def _mk_card(track_a: PeriodTrackState) -> PotentialCardData:
+def _mk_card(period: PeriodState, coke: CokeState | None = None) -> PotentialCardData:
     return PotentialCardData(
         contact=Contact(
             id=1,
@@ -39,7 +40,8 @@ def _mk_card(track_a: PeriodTrackState) -> PotentialCardData:
         ),
         phones=[],
         events=[],
-        track_a=track_a,
+        period=period,
+        coke=coke or CokeState(),
         track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,
@@ -57,35 +59,36 @@ def _track_a_button_text(card: PotentialCardData) -> str:
 
 
 @pytest.mark.parametrize(
-    "track_a",
+    ("period", "coke"),
     [
-        PeriodTrackState(),
-        PeriodTrackState(period_kind=PeriodKind.WAITING, expected=date(2026, 5, 15)),
-        PeriodTrackState(
-            period_kind=PeriodKind.STARTED,
-            coke_kind=CokeKind.FINISHED,
-            closed_at=date(2026, 4, 20),
+        (PeriodState(), CokeState()),
+        (PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 5, 15)), CokeState()),
+        (
+            PeriodState(kind=PeriodKind.STARTED),
+            CokeState(kind=CokeKind.FINISHED, closed_at=date(2026, 4, 20)),
         ),
-        PeriodTrackState(period_kind=PeriodKind.CANCELLED, closed_at=date(2026, 4, 20)),
-        PeriodTrackState(
-            period_kind=PeriodKind.STARTED,
-            coke_kind=CokeKind.ACTIVE,
-            coke_start=date(2026, 5, 1),
-            coke_day=5,
+        (PeriodState(kind=PeriodKind.CANCELLED, closed_at=date(2026, 4, 20)), CokeState()),
+        (
+            PeriodState(kind=PeriodKind.STARTED),
+            CokeState(
+                kind=CokeKind.ACTIVE,
+                coke_start=date(2026, 5, 1),
+                coke_day=5,
+            ),
         ),
-        PeriodTrackState(period_kind=PeriodKind.STARTED),
+        (PeriodState(kind=PeriodKind.STARTED), CokeState()),
     ],
 )
-def test_track_a_button_label_always_moon_pill(track_a: PeriodTrackState) -> None:
-    card = _mk_card(track_a)
+def test_track_a_button_label_always_moon_pill(period: PeriodState, coke: CokeState) -> None:
+    card = _mk_card(period, coke)
     assert _track_a_button_text(card) == "🌙💊"
 
 
 def test_started_empty_button_style_primary() -> None:
     """STARTED+EMPTY → button primary (not active)."""
     card = _mk_card(
-        PeriodTrackState(
-            period_kind=PeriodKind.STARTED,
+        PeriodState(
+            kind=PeriodKind.STARTED,
             period_date=date(2026, 5, 13),
         )
     )

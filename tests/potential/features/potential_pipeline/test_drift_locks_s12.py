@@ -222,7 +222,11 @@ def test_main_card_body_wraps_tracks_in_blockquote() -> None:
     from potential.models.track_state import (
         AnalysisTrackState,
         OtherTrackState,
-        PeriodTrackState,
+        CokeState,
+    PeriodState,
+    CokeState,
+    PeriodState,
+    PeriodTrackState,
     )
 
     now = datetime.now(UTC)
@@ -231,16 +235,7 @@ def test_main_card_body_wraps_tracks_in_blockquote() -> None:
         contact=Contact(id=42, created_at=now, updated_at=now),
         phones=[],
         events=[],
-        track_a=PeriodTrackState(
-            period_kind=PeriodKind.CANCELLED,
-            expected=date(2026, 4, 15),
-            closed_at=date(2026, 4, 18),
-            closed_reason_code="period_cancelled",
-            closed_reason_ru="x",
-            closed_reason_uz="x",
-            period_full_ru="alpha",
-            period_full_uz="alpha",
-        ),
+        period=PeriodState(kind=PeriodKind.CANCELLED, expected=date(2026, 4, 15), closed_at=date(2026, 4, 18), closed_reason_code="period_cancelled", closed_reason_ru="x", closed_reason_uz="x", full_ru="alpha", full_uz="alpha"), coke=CokeState(),
         track_b=AnalysisTrackState(
             kind=TrackStateKind.TREATMENT_ACTIVE,
             short_ru="y",
@@ -277,7 +272,11 @@ def test_main_card_escapes_html_metachars_in_contact_name() -> None:
     from potential.models.track_state import (
         AnalysisTrackState,
         OtherTrackState,
-        PeriodTrackState,
+        CokeState,
+    PeriodState,
+    CokeState,
+    PeriodState,
+    PeriodTrackState,
     )
 
     now = datetime.now(UTC)
@@ -290,7 +289,7 @@ def test_main_card_escapes_html_metachars_in_contact_name() -> None:
         ),
         phones=[],
         events=[],
-        track_a=PeriodTrackState(),
+        period=PeriodState(), coke=CokeState(),
         track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,
@@ -326,7 +325,11 @@ def test_render_main_card_passes_html_parse_mode_to_edit_message() -> None:
     from potential.models.track_state import (
         AnalysisTrackState,
         OtherTrackState,
-        PeriodTrackState,
+        CokeState,
+    PeriodState,
+    CokeState,
+    PeriodState,
+    PeriodTrackState,
     )
 
     now = datetime.now(UTC)
@@ -334,7 +337,7 @@ def test_render_main_card_passes_html_parse_mode_to_edit_message() -> None:
         contact=Contact(id=42, created_at=now, updated_at=now),
         phones=[],
         events=[],
-        track_a=PeriodTrackState(),
+        period=PeriodState(), coke=CokeState(),
         track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,

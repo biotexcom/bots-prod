@@ -61,7 +61,7 @@ def create_coke_finish_picker_router() -> Router:
             contact_id=contact_id,
             telegram_id=telegram_id,
         )
-        if card.track_a.coke_event_id is None:
+        if card.coke.coke_event_id is None:
             logger.warning(
                 "finish_coke_no_active_coke",
                 telegram_id=telegram_id,
@@ -85,7 +85,7 @@ def create_coke_finish_picker_router() -> Router:
             contact_id=contact_id,
             entry_msg_id=cb.message.message_id,
             entry_thread_id=cb.message.message_thread_id or 0,
-            coke_event_id=card.track_a.coke_event_id,
+            coke_event_id=card.coke.coke_event_id,
         )
         await state.set_state(CokeFinishSG.waiting_date)
         header = build_flow_screen_text(card=card, track_context="coke")
@@ -130,7 +130,7 @@ def create_coke_finish_picker_router() -> Router:
             bot,
             telegram_id,
             card=card,
-            state=card.track_a,
+            state=card.coke,
             msg_id=entry_msg_id,
         )
         logger.info(

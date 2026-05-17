@@ -12,8 +12,9 @@ from potential.models.card_data import PotentialCardData
 from potential.repositories.protocols import EventReader
 from potential.services.track_state import (
     compute_card_mode,
+    compute_coke,
     compute_finality,
-    compute_track_a,
+    compute_period,
     compute_track_b,
     compute_track_c,
     compute_track_d,
@@ -61,7 +62,8 @@ class TraineeCardService:
         now = business_today()
         contact = contact_task.result()
         events = events_task.result()
-        track_a = compute_track_a(events, now=now)
+        period = compute_period(events, now=now)
+        coke = compute_coke(events, now=now)
         track_b = compute_track_b(
             events,
             now=now,
@@ -70,7 +72,7 @@ class TraineeCardService:
         track_c = compute_track_c(events, now=now)
         track_d = compute_track_d(events)
         final = compute_finality(events)
-        mode = compute_card_mode(events, (track_a, track_b, track_c), final)
+        mode = compute_card_mode(events, (period, coke, track_b, track_c), final)
         finale_preconditions = compute_finale_preconditions(events)
 
         logger.debug(
@@ -86,7 +88,8 @@ class TraineeCardService:
             contact=contact,
             phones=phones_task.result(),
             events=events,
-            track_a=track_a,
+            period=period,
+            coke=coke,
             track_b=track_b,
             track_c=track_c,
             track_d=track_d,

@@ -29,6 +29,8 @@ from potential.models.track_state import (
     DifTrackState,
     FlightPhase,
     OtherTrackState,
+    CokeState,
+    PeriodState,
     PeriodTrackState,
 )
 from potential.repositories.redis_potential_session import RedisPotentialSession
@@ -80,7 +82,8 @@ def _mk_card(
     card.contact.name = "Test"
     card.contact.age = None
     card.contact.city = None
-    card.track_a = PeriodTrackState()
+    card.period = PeriodState()
+    card.coke = CokeState()
     card.track_b = AnalysisTrackState(kind=TrackStateKind.EMPTY)
     card.track_c = OtherTrackState(kind=TrackStateKind.EMPTY)
     card.track_d = DifTrackState(dif_phase=dif_phase, flight_phase=flight_phase)

@@ -18,8 +18,10 @@ from potential.models.enums import CardMode, TrackStateKind
 from potential.models.period_enums import PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
+    CokeState,
+    DifTrackState,
     OtherTrackState,
-    PeriodTrackState,
+    PeriodState,
 )
 
 
@@ -41,7 +43,7 @@ def uz() -> Iterator[None]:
         _lang_var.reset(t)
 
 
-def _card(track_a: PeriodTrackState) -> PotentialCardData:
+def _card(period: PeriodState) -> PotentialCardData:
     return PotentialCardData(
         contact=Contact(
             id=42,
@@ -51,17 +53,19 @@ def _card(track_a: PeriodTrackState) -> PotentialCardData:
         ),
         phones=[],
         events=[],
-        track_a=track_a,
+        period=period,
+        coke=CokeState(),
         track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
+        track_d=DifTrackState(),
         final=None,
         mode=CardMode.NORMAL,
     )
 
 
-def _state_in_time() -> PeriodTrackState:
-    return PeriodTrackState(
-        period_kind=PeriodKind.WAITING,
+def _state_in_time() -> PeriodState:
+    return PeriodState(
+        kind=PeriodKind.WAITING,
         expected=date(2026, 4, 25),
         overdue_days=0,
         extension_count=0,
@@ -69,9 +73,9 @@ def _state_in_time() -> PeriodTrackState:
     )
 
 
-def _state_extended() -> PeriodTrackState:
-    return PeriodTrackState(
-        period_kind=PeriodKind.WAITING,
+def _state_extended() -> PeriodState:
+    return PeriodState(
+        kind=PeriodKind.WAITING,
         expected=date(2026, 4, 28),
         extension_count=1,
         waiting_event_id=7,

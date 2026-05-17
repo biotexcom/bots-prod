@@ -13,9 +13,10 @@ from potential.models.list_page import CandidateRow
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
+    CokeState,
     DifTrackState,
     OtherTrackState,
-    PeriodTrackState,
+    PeriodState,
 )
 from potential.services.track_state.priority import compute_priority_group
 from potential.services.track_state.sort_key import compute_sort_key
@@ -27,7 +28,8 @@ def _row(
     rid: int,
     *,
     pipeline_offset_days: int = 0,
-    track_a: PeriodTrackState | None = None,
+    period: PeriodState | None = None,
+    coke: CokeState | None = None,
     track_b: AnalysisTrackState | None = None,
     track_c: OtherTrackState | None = None,
     track_d: DifTrackState | None = None,
@@ -38,7 +40,8 @@ def _row(
         id=rid,
         name=f"row-{rid}",
         pipeline_added_at=datetime(2026, 4, 1) + timedelta(days=pipeline_offset_days),
-        track_a=track_a or PeriodTrackState(),
+        period=period or PeriodState(),
+        coke=coke or CokeState(),
         track_b=track_b or AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=track_c or OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=track_d or DifTrackState(),
@@ -78,18 +81,11 @@ def test_hierarchy_order_new_before_final_before_dif() -> None:
 def test_within_group_overdue_before_future() -> None:
     overdue = _row(
         1,
-        track_a=PeriodTrackState(
-            period_kind=PeriodKind.WAITING,
-            expected=TODAY - timedelta(days=7),
-            overdue_days=7,
-        ),
+        period=PeriodState(kind=PeriodKind.WAITING, expected=TODAY - timedelta(days=7), overdue_days=7), coke=CokeState(),
     )
     future = _row(
         2,
-        track_a=PeriodTrackState(
-            period_kind=PeriodKind.WAITING,
-            expected=TODAY + timedelta(days=3),
-        ),
+        period=PeriodState(kind=PeriodKind.WAITING, expected=TODAY + timedelta(days=3)), coke=CokeState(),
     )
     keys = sorted([future, overdue], key=lambda r: r.sort_key)
     assert [r.id for r in keys] == [1, 2]
@@ -113,11 +109,7 @@ def test_idle_and_new_different_groups() -> None:
     new_row = _row(1, is_fresh_cycle=True)
     idle = _row(
         2,
-        track_a=PeriodTrackState(
-            period_kind=PeriodKind.STARTED,
-            coke_kind=CokeKind.FINISHED,
-            closed_at=TODAY - timedelta(days=5),
-        ),
+        period=PeriodState(kind=PeriodKind.STARTED), coke=CokeState(kind=CokeKind.FINISHED, closed_at=TODAY - timedelta(days=5)),
         is_fresh_cycle=False,
     )
     assert new_row.sort_key[0] != idle.sort_key[0]
@@ -133,12 +125,7 @@ def test_treatment_before_coke_in_hierarchy() -> None:
     )
     coke = _row(
         2,
-        track_a=PeriodTrackState(
-            period_kind=PeriodKind.STARTED,
-            coke_kind=CokeKind.ACTIVE,
-            coke_day=10,
-            coke_start=TODAY - timedelta(days=9),
-        ),
+        period=PeriodState(kind=PeriodKind.STARTED), coke=CokeState(kind=CokeKind.ACTIVE, coke_day=10, coke_start=TODAY - timedelta(days=9)),
     )
     keys = sorted([coke, treatment], key=lambda r: r.sort_key)
     assert [r.id for r in keys] == [1, 2]

@@ -61,20 +61,21 @@ async def handle_period_entry(
             contact_id=contact_id,
         )
         return
-    track_a = card.track_a
+    period = card.period
+    coke = card.coke
     msg_id = callback.message.message_id
 
     if (
-        track_a.period_kind == PeriodKind.EMPTY
-        or track_a.period_kind == PeriodKind.CANCELLED
-        or track_a.coke_kind in (CokeKind.FINISHED, CokeKind.STOPPED)
+        period.kind == PeriodKind.EMPTY
+        or period.kind == PeriodKind.CANCELLED
+        or coke.kind in (CokeKind.FINISHED, CokeKind.STOPPED)
     ):
         logger.info(
             "track_a_dispatch_picker",
             telegram_id=telegram_id,
             contact_id=contact_id,
-            from_period_kind=track_a.period_kind.value,
-            from_coke_kind=track_a.coke_kind.value,
+            from_period_kind=period.kind.value,
+            from_coke_kind=coke.kind.value,
         )
         await enter_period_picker(
             callback,
@@ -84,7 +85,7 @@ async def handle_period_entry(
         )
         return
 
-    if track_a.period_kind == PeriodKind.WAITING:
+    if period.kind == PeriodKind.WAITING:
         logger.info(
             "track_a_dispatch_sub_period",
             telegram_id=telegram_id,
@@ -94,14 +95,14 @@ async def handle_period_entry(
             callback.bot,
             telegram_id,
             card=card,
-            state=track_a,
+            state=period,
             msg_id=msg_id,
         )
         return
 
     if (
-        track_a.period_kind == PeriodKind.STARTED
-        and track_a.coke_kind == CokeKind.EMPTY
+        period.kind == PeriodKind.STARTED
+        and coke.kind == CokeKind.EMPTY
     ):
         logger.info(
             "track_a_dispatch_coke_picker",
@@ -116,7 +117,7 @@ async def handle_period_entry(
         )
         return
 
-    if track_a.coke_kind == CokeKind.ACTIVE:
+    if coke.kind == CokeKind.ACTIVE:
         logger.info(
             "track_a_dispatch_sub_coke",
             telegram_id=telegram_id,
@@ -126,7 +127,7 @@ async def handle_period_entry(
             callback.bot,
             telegram_id,
             card=card,
-            state=track_a,
+            state=coke,
             msg_id=msg_id,
         )
         return
@@ -135,6 +136,6 @@ async def handle_period_entry(
         "track_a_dispatch_unknown_kind",
         telegram_id=telegram_id,
         contact_id=contact_id,
-        period_kind=track_a.period_kind.value,
-        coke_kind=track_a.coke_kind.value,
+        period_kind=period.kind.value,
+        coke_kind=coke.kind.value,
     )

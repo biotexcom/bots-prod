@@ -27,10 +27,10 @@ def _determining_track_date(row: CandidateRow, visible: list[str], today: date) 
             if td.dif_date is not None:
                 return (td.dif_date - today).days
         elif v == "A":
-            if row.track_a.expected is not None:
-                return (row.track_a.expected - today).days
-            if row.track_a.coke_start is not None:
-                end = row.track_a.coke_start + timedelta(days=20)
+            if row.period.expected is not None:
+                return (row.period.expected - today).days
+            if row.coke.coke_start is not None:
+                end = row.coke.coke_start + timedelta(days=20)
                 return (end - today).days
         elif v == "B":
             if row.track_b.donor_verdict_at is not None:
@@ -62,17 +62,16 @@ def compute_sort_key(row: CandidateRow, today: date) -> tuple[int, int, float, i
 
 
 def _track_a_sub_group(row: CandidateRow) -> int:
-    if row.track_a.coke_kind == CokeKind.ACTIVE:
+    if row.coke.kind == CokeKind.ACTIVE:
         return 0
     return 1
 
 
 def _track_a_date(row: CandidateRow, today: date) -> int:
-    a = row.track_a
-    if a.coke_kind == CokeKind.ACTIVE and a.coke_start is not None:
-        return (a.coke_start + timedelta(days=20) - today).days
-    if a.period_kind == PeriodKind.WAITING and a.expected is not None:
-        return (a.expected - today).days
+    if row.coke.kind == CokeKind.ACTIVE and row.coke.coke_start is not None:
+        return (row.coke.coke_start + timedelta(days=20) - today).days
+    if row.period.kind == PeriodKind.WAITING and row.period.expected is not None:
+        return (row.period.expected - today).days
     return 0
 
 

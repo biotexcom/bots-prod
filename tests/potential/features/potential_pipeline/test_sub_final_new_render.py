@@ -23,6 +23,10 @@ from potential.models.track_state import (
     AnalysisTrackState,
     DifTrackState,
     OtherTrackState,
+    CokeState,
+    PeriodState,
+    CokeState,
+    PeriodState,
     PeriodTrackState,
 )
 
@@ -52,7 +56,7 @@ def _card(*, flight_date: date | None = None) -> PotentialCardData:
         contact=contact,
         phones=[],
         events=[],
-        track_a=PeriodTrackState(),
+        period=PeriodState(), coke=CokeState(),
         track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=DifTrackState(flight_date=flight_date),

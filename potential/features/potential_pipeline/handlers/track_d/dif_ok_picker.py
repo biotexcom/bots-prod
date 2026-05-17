@@ -60,7 +60,7 @@ async def handle_dif_ok_save(
         contact_id=contact_id,
         telegram_id=telegram_id,
     )
-    previous_coke = card.track_a.coke_event_id
+    previous_coke = card.coke.coke_event_id
     try:
         await injector.mark_dif_injected(
             contact_id=contact_id,

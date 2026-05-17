@@ -62,7 +62,7 @@ def create_period_started_picker_router() -> Router:
             contact_id=contact_id,
             telegram_id=telegram_id,
         )
-        if card.track_a.waiting_event_id is None:
+        if card.period.waiting_event_id is None:
             logger.warning(
                 "period_started_no_active_waiting",
                 telegram_id=telegram_id,
@@ -93,7 +93,7 @@ def create_period_started_picker_router() -> Router:
             contact_id=contact_id,
             entry_msg_id=cb.message.message_id,
             entry_thread_id=cb.message.message_thread_id or 0,
-            waiting_event_id=card.track_a.waiting_event_id,
+            waiting_event_id=card.period.waiting_event_id,
         )
         await state.set_state(PeriodStartedPickerSG.waiting_date)
         header = build_flow_screen_text(card=card, track_context="period")
@@ -138,7 +138,7 @@ def create_period_started_picker_router() -> Router:
             bot,
             telegram_id,
             card=card,
-            state=card.track_a,
+            state=card.period,
             msg_id=entry_msg_id,
         )
         logger.info(

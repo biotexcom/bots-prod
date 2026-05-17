@@ -19,9 +19,10 @@ from potential.models.enums import TrackStateKind
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
+    CokeState,
     DifTrackState,
     OtherTrackState,
-    PeriodTrackState,
+    PeriodState,
 )
 
 
@@ -45,7 +46,8 @@ def _contact() -> Contact:
 
 def _card(
     *,
-    track_a: PeriodTrackState | None = None,
+    period: PeriodState | None = None,
+    coke: CokeState | None = None,
     track_b: AnalysisTrackState | None = None,
     track_c: OtherTrackState | None = None,
     track_d: DifTrackState | None = None,
@@ -54,7 +56,8 @@ def _card(
         contact=_contact(),
         phones=[],
         events=[],
-        track_a=track_a or PeriodTrackState(),
+        period=period or PeriodState(),
+        coke=coke or CokeState(),
         track_b=track_b or AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=track_c or OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=track_d or DifTrackState(),
@@ -78,10 +81,7 @@ class TestIsAnyTrackActive:
 
     def test_track_a_active(self) -> None:
         card = _card(
-            track_a=PeriodTrackState(
-                period_kind=PeriodKind.WAITING,
-                expected=date(2026, 6, 1),
-            ),
+            period=PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 6, 1)), coke=CokeState(),
         )
         assert is_any_track_active(card) is True
 
@@ -114,9 +114,7 @@ class TestIsAnyTrackActive:
 
     def test_all_closed(self) -> None:
         card = _card(
-            track_a=PeriodTrackState(
-                period_kind=PeriodKind.STARTED, coke_kind=CokeKind.FINISHED
-            ),
+            period=PeriodState(kind=PeriodKind.STARTED), coke=CokeState(kind=CokeKind.FINISHED),
             track_b=AnalysisTrackState(kind=TrackStateKind.CLOSED_SUCCESS),
             track_c=OtherTrackState(kind=TrackStateKind.CLOSED_SUCCESS),
             track_d=DifTrackState(dif_phase="injected"),
@@ -145,10 +143,7 @@ class TestArchiveCallbackButtonColor:
     def test_track_a_active_buttons_danger(self) -> None:
         kb = build_main_card_keyboard(
             _card(
-                track_a=PeriodTrackState(
-                    period_kind=PeriodKind.WAITING,
-                    expected=date(2026, 6, 1),
-                ),
+                period=PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 6, 1)), coke=CokeState(),
             ),
         )
         archive_btn = _find_button(kb, "🗑")
@@ -190,9 +185,7 @@ class TestArchiveCallbackButtonColor:
     def test_all_closed_buttons_default(self) -> None:
         kb = build_main_card_keyboard(
             _card(
-                track_a=PeriodTrackState(
-                    period_kind=PeriodKind.STARTED, coke_kind=CokeKind.FINISHED
-                ),
+                period=PeriodState(kind=PeriodKind.STARTED), coke=CokeState(kind=CokeKind.FINISHED),
                 track_b=AnalysisTrackState(kind=TrackStateKind.CLOSED_SUCCESS),
                 track_c=OtherTrackState(kind=TrackStateKind.CLOSED_SUCCESS),
                 track_d=DifTrackState(dif_phase="injected"),

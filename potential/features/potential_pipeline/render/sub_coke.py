@@ -27,7 +27,7 @@ from potential.features.potential_pipeline.templates.period_templates import (
     CokeActiveTemplates,
 )
 from potential.models.card_data import PotentialCardData
-from potential.models.track_state import PeriodTrackState
+from potential.models.track_state import CokeState
 
 logger = structlog.get_logger(__name__)
 
@@ -35,14 +35,14 @@ logger = structlog.get_logger(__name__)
 def build_sub_coke_text(
     *,
     card: PotentialCardData,
-    state: PeriodTrackState,
+    state: CokeState,
     now: date,
     error_banner: str = "",
 ) -> str:
     coke_line = build_coke_track_line(state, now)
     body = coke_line.text if coke_line else ""
     full_block = format_full_text_block(
-        full_ru=state.coke_full_ru, full_uz=state.coke_full_uz
+        full_ru=state.full_ru, full_uz=state.full_uz
     )
     header = build_subcard_header(card)
     return f"{header}\n\n{body}{full_block}{error_banner}"
@@ -98,7 +98,7 @@ async def render_sub_coke(
     telegram_id: int,
     *,
     card: PotentialCardData,
-    state: PeriodTrackState,
+    state: CokeState,
     msg_id: int,
     now: date | None = None,
     error_banner: str = "",
@@ -140,7 +140,7 @@ def fire_and_forget_sub_coke_render(
     telegram_id: int,
     *,
     card: PotentialCardData,
-    state: PeriodTrackState,
+    state: CokeState,
     msg_id: int,
     error_banner: str = "",
 ) -> None:

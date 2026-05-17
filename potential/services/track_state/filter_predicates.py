@@ -15,9 +15,10 @@ from potential.models.list_page import CandidateRow
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
+    CokeState,
     DifTrackState,
     OtherTrackState,
-    PeriodTrackState,
+    PeriodState,
 )
 from potential.services.track_state.finality import FinalState
 from potential.services.track_state.priority import (
@@ -36,8 +37,8 @@ def _new(
     return is_fresh_cycle
 
 
-def _track_a(*, track_a: PeriodTrackState, **_: object) -> bool:
-    return is_a_active(track_a)
+def _track_a(*, period: PeriodState, coke: CokeState, **_: object) -> bool:
+    return is_a_active(period, coke)
 
 
 def _track_b(*, track_b: AnalysisTrackState, **_: object) -> bool:
@@ -54,7 +55,8 @@ def _track_d(*, track_d: DifTrackState, **_: object) -> bool:
 
 def _idle(
     *,
-    track_a: PeriodTrackState,
+    period: PeriodState,
+    coke: CokeState,
     track_b: AnalysisTrackState,
     track_c: OtherTrackState,
     track_d: DifTrackState,
@@ -63,7 +65,7 @@ def _idle(
 ) -> bool:
     if _new(is_fresh_cycle=is_fresh_cycle):
         return False
-    if is_a_active(track_a):
+    if is_a_active(period, coke):
         return False
     if track_b.kind in ACTIVE_B:
         return False
@@ -85,7 +87,8 @@ _PREDICATES: Final[dict[FilterCategory, Callable[..., bool]]] = {
 def matches_filter(
     category: FilterCategory,
     *,
-    track_a: PeriodTrackState,
+    period: PeriodState,
+    coke: CokeState,
     track_b: AnalysisTrackState,
     track_c: OtherTrackState,
     track_d: DifTrackState,
@@ -96,7 +99,8 @@ def matches_filter(
     if mode == CardMode.IN_PROGRAM:
         return False
     return _PREDICATES[category](
-        track_a=track_a,
+        period=period,
+        coke=coke,
         track_b=track_b,
         track_c=track_c,
         track_d=track_d,
@@ -120,9 +124,9 @@ CATEGORY_SUBS: Final[dict[FilterCategory, tuple[SubFilterKind, ...]]] = {
 
 def matches_sub_filter(sub: SubFilterKind, row: CandidateRow) -> bool:
     if sub == SubFilterKind.COKE:
-        return row.track_a.coke_kind == CokeKind.ACTIVE
+        return row.coke.kind == CokeKind.ACTIVE
     if sub == SubFilterKind.PERIOD:
-        return row.track_a.period_kind == PeriodKind.WAITING
+        return row.period.kind == PeriodKind.WAITING
     if sub == SubFilterKind.DOCTOR:
         b = row.track_b
         if b.kind == TrackStateKind.WAITING_DONOR_VERDICT:

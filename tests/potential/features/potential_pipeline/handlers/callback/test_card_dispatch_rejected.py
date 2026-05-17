@@ -24,6 +24,8 @@ from potential.models.enums import CardMode, TrackStateKind
 from potential.models.track_state import (
     AnalysisTrackState,
     OtherTrackState,
+    CokeState,
+    PeriodState,
     PeriodTrackState,
 )
 from potential.repositories.redis_potential_session import RedisPotentialSession
@@ -62,7 +64,8 @@ def _mk_card(*, mode: CardMode) -> AsyncMock:
     card = AsyncMock()
     card.mode = mode
     card.events = []
-    card.track_a = PeriodTrackState()
+    card.period = PeriodState()
+    card.coke = CokeState()
     card.track_b = AnalysisTrackState(kind=TrackStateKind.EMPTY)
     card.track_c = OtherTrackState(kind=TrackStateKind.EMPTY)
     return card

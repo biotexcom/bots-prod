@@ -24,9 +24,10 @@ from potential.features.potential_pipeline.handlers.card import (
 from potential.models.enums import CardMode, TrackStateKind
 from potential.models.track_state import (
     AnalysisTrackState,
+    CokeState,
     DifTrackState,
     OtherTrackState,
-    PeriodTrackState,
+    PeriodState,
 )
 from potential.repositories.redis_potential_session import RedisPotentialSession
 
@@ -60,31 +61,34 @@ def _mk_cq(action: CardAction, bot: AsyncMock) -> CallbackQuery:
     return cq
 
 
-def _map_track_a_kind(kind: TrackStateKind) -> PeriodTrackState:
+def _map_track_a_kind(kind: TrackStateKind) -> tuple[PeriodState, CokeState]:
     from potential.models.period_enums import CokeKind, PeriodKind
 
-    mapping = {
-        TrackStateKind.EMPTY: PeriodTrackState(),
-        TrackStateKind.WAITING_PERIOD: PeriodTrackState(
-            period_kind=PeriodKind.WAITING, expected=date(2026, 5, 20)
+    mapping: dict[TrackStateKind, tuple[PeriodState, CokeState]] = {
+        TrackStateKind.EMPTY: (PeriodState(), CokeState()),
+        TrackStateKind.WAITING_PERIOD: (
+            PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 5, 20)),
+            CokeState(),
         ),
-        TrackStateKind.COKE_ACTIVE: PeriodTrackState(
-            period_kind=PeriodKind.STARTED,
-            coke_kind=CokeKind.ACTIVE,
-            coke_start=date(2026, 5, 1),
-            coke_day=5,
+        TrackStateKind.COKE_ACTIVE: (
+            PeriodState(kind=PeriodKind.STARTED),
+            CokeState(
+                kind=CokeKind.ACTIVE,
+                coke_start=date(2026, 5, 1),
+                coke_day=5,
+            ),
         ),
-        TrackStateKind.WAITING_COKE: PeriodTrackState(period_kind=PeriodKind.STARTED),
-        TrackStateKind.CLOSED_SUCCESS: PeriodTrackState(
-            period_kind=PeriodKind.STARTED,
-            coke_kind=CokeKind.FINISHED,
-            closed_at=date(2026, 5, 20),
+        TrackStateKind.WAITING_COKE: (PeriodState(kind=PeriodKind.STARTED), CokeState()),
+        TrackStateKind.CLOSED_SUCCESS: (
+            PeriodState(kind=PeriodKind.STARTED),
+            CokeState(kind=CokeKind.FINISHED, closed_at=date(2026, 5, 20)),
         ),
-        TrackStateKind.CLOSED_NEGATIVE: PeriodTrackState(
-            period_kind=PeriodKind.CANCELLED, closed_at=date(2026, 5, 20)
+        TrackStateKind.CLOSED_NEGATIVE: (
+            PeriodState(kind=PeriodKind.CANCELLED, closed_at=date(2026, 5, 20)),
+            CokeState(),
         ),
     }
-    return mapping.get(kind, PeriodTrackState())
+    return mapping.get(kind, (PeriodState(), CokeState()))
 
 
 def _mk_card(
@@ -100,7 +104,9 @@ def _mk_card(
     card.contact.name = "Test"
     card.contact.age = None
     card.contact.city = None
-    card.track_a = _map_track_a_kind(track_a_kind)
+    period, coke = _map_track_a_kind(track_a_kind)
+    card.period = period
+    card.coke = coke
     card.track_b = AnalysisTrackState(kind=track_b_kind)
     card.track_c = OtherTrackState(kind=track_c_kind)
     card.track_d = track_d or DifTrackState()

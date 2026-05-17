@@ -108,8 +108,9 @@ def test_pm_s11_1_all_track_state_kinds_have_list_handling() -> None:
     from potential.models.period_enums import CokeKind, PeriodKind
     from potential.models.track_state import (
         AnalysisTrackState,
+        CokeState,
         OtherTrackState,
-        PeriodTrackState,
+        PeriodState,
     )
     from potential.services.track_state.priority import (
         compute_priority_group,
@@ -117,32 +118,30 @@ def test_pm_s11_1_all_track_state_kinds_have_list_handling() -> None:
     from potential.services.track_state.sort_key import compute_sort_key
 
     today = date(2026, 4, 27)
-    period_states = [
-        PeriodTrackState(),
-        PeriodTrackState(
-            period_kind=PeriodKind.WAITING, expected=today + timedelta(days=3)
+    period_coke_states: list[tuple[PeriodState, CokeState]] = [
+        (PeriodState(), CokeState()),
+        (PeriodState(kind=PeriodKind.WAITING, expected=today + timedelta(days=3)), CokeState()),
+        (
+            PeriodState(kind=PeriodKind.STARTED),
+            CokeState(
+                kind=CokeKind.ACTIVE,
+                coke_start=today - timedelta(days=5),
+                coke_day=10,
+            ),
         ),
-        PeriodTrackState(
-            period_kind=PeriodKind.STARTED,
-            coke_kind=CokeKind.ACTIVE,
-            coke_start=today - timedelta(days=5),
-            coke_day=10,
+        (
+            PeriodState(kind=PeriodKind.STARTED),
+            CokeState(kind=CokeKind.FINISHED, closed_at=today - timedelta(days=5)),
         ),
-        PeriodTrackState(
-            period_kind=PeriodKind.STARTED,
-            coke_kind=CokeKind.FINISHED,
-            closed_at=today - timedelta(days=5),
-        ),
-        PeriodTrackState(
-            period_kind=PeriodKind.CANCELLED, closed_at=today - timedelta(days=5)
-        ),
+        (PeriodState(kind=PeriodKind.CANCELLED, closed_at=today - timedelta(days=5)), CokeState()),
     ]
-    for track_a in period_states:
+    for period, coke in period_coke_states:
         base = CandidateRow(
             id=1,
             name="X",
             pipeline_added_at=datetime(2026, 4, 1),
-            track_a=track_a,
+            period=period,
+            coke=coke,
             track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
             track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
             final=None,
@@ -160,7 +159,7 @@ def test_pm_s11_1_all_track_state_kinds_have_list_handling() -> None:
             lines = format_candidate_state_lines(row, today=today)
             assert lines and all(lines), (
                 f"format_candidate_state_lines returned falsy for "
-                f"track_a={track_a} lang={lang}: {lines!r}"
+                f"period={period} coke={coke} lang={lang}: {lines!r}"
             )
 
 

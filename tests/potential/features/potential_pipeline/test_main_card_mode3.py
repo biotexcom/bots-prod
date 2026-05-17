@@ -17,8 +17,9 @@ from potential.models.enums import CardMode, TrackStateKind
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
+    CokeState,
     OtherTrackState,
-    PeriodTrackState,
+    PeriodState,
 )
 
 
@@ -26,7 +27,8 @@ def _card(
     mode: CardMode,
     *,
     contact_id: int = 42,
-    track_a: PeriodTrackState | None = None,
+    period: PeriodState | None = None,
+    coke: CokeState | None = None,
     track_b: AnalysisTrackState | None = None,
     track_c: OtherTrackState | None = None,
 ) -> MagicMock:
@@ -34,7 +36,8 @@ def _card(
     card = MagicMock()
     card.mode = mode
     card.final = None
-    card.track_a = track_a if track_a is not None else PeriodTrackState()
+    card.period = period if period is not None else PeriodState()
+    card.coke = coke if coke is not None else CokeState()
     card.track_b = (
         track_b
         if track_b is not None
@@ -112,12 +115,7 @@ def test_normal_mode_track_buttons_have_no_danger_style() -> None:
     """Sanity — normal cards with coke active must not get danger styling."""
     card = _card(
         CardMode.NORMAL,
-        track_a=PeriodTrackState(
-            period_kind=PeriodKind.STARTED,
-            coke_kind=CokeKind.ACTIVE,
-            coke_start=date(2026, 5, 1),
-            coke_day=10,
-        ),
+        period=PeriodState(kind=PeriodKind.STARTED), coke=CokeState(kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 1), coke_day=10),
     )
     kb = build_main_card_keyboard(card, webapp_url="https://example/webapp")
     flat = [b for row in kb.inline_keyboard for b in row]

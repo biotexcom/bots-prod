@@ -21,26 +21,29 @@ _POSITIVE: Final[frozenset[TrackStateKind]] = frozenset({TrackStateKind.CLOSED_S
 
 def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
     candidates: list[tuple[date, TrackStateKind, str, str, str]] = []
-    ta = row.track_a
+    ck = row.coke
+    pk = row.period
     ta_closed = (
-        ta.coke_kind in (CokeKind.FINISHED, CokeKind.STOPPED)
-        or ta.period_kind == PeriodKind.CANCELLED
+        ck.kind in (CokeKind.FINISHED, CokeKind.STOPPED)
+        or pk.kind == PeriodKind.CANCELLED
     )
-    if ta_closed and ta.closed_at is not None:
-        icon_a = "💊" if ta.coke_total_days > 0 else "🌙"
-        ta_positive = ta.coke_kind == CokeKind.FINISHED
+    closed_at = ck.closed_at or pk.closed_at
+    if ta_closed and closed_at is not None:
+        icon_a = "💊" if ck.coke_total_days > 0 else "🌙"
+        ta_positive = ck.kind == CokeKind.FINISHED
         ta_track_kind = (
             TrackStateKind.CLOSED_SUCCESS
             if ta_positive
             else TrackStateKind.CLOSED_NEGATIVE
         )
+        reason_src = ck if ck.closed_reason_code else pk
         candidates.append(
             (
-                ta.closed_at,
+                closed_at,
                 ta_track_kind,
                 icon_a,
-                ta.closed_reason_ru,
-                ta.closed_reason_uz,
+                reason_src.closed_reason_ru,
+                reason_src.closed_reason_uz,
             )
         )
     if row.track_b.kind in _CLOSED and row.track_b.closed_at is not None:
@@ -97,9 +100,9 @@ def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
     status_icon = "✅" if kind in _POSITIVE else "❌"
     day_month = format_day_month_short(close_date, today=today)
     line = f"💤 {status_icon} {domain_icon} {day_month}"
-    if domain_icon == "💊" and row.track_a.coke_total_days > 0:
-        _coke_total = _COKE_TOTAL * (1 + row.track_a.extension_count)
-        line = f"{line} {row.track_a.coke_total_days}/{_coke_total}"
+    if domain_icon == "💊" and row.coke.coke_total_days > 0:
+        _coke_total = _COKE_TOTAL * (1 + row.coke.extension_count)
+        line = f"{line} {row.coke.coke_total_days}/{_coke_total}"
     short_text = ""
     if kind not in _POSITIVE:
         import html as _html

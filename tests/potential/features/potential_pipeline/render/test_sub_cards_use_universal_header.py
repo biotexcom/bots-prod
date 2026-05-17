@@ -46,8 +46,9 @@ from potential.models.enums import CardMode, TrackStateKind
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
+    CokeState,
     OtherTrackState,
-    PeriodTrackState,
+    PeriodState,
 )
 
 
@@ -63,7 +64,8 @@ def _mk_card(
     name: str = "Маша",
     age: int = 28,
     city: City | None = City.TASHKENT,
-    track_a: PeriodTrackState | None = None,
+    period: PeriodState | None = None,
+    coke: CokeState | None = None,
     track_b: AnalysisTrackState | None = None,
     track_c: OtherTrackState | None = None,
 ) -> PotentialCardData:
@@ -78,7 +80,8 @@ def _mk_card(
         ),
         phones=[],
         events=[],
-        track_a=track_a or PeriodTrackState(),
+        period=period or PeriodState(),
+        coke=coke or CokeState(),
         track_b=track_b or AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=track_c or OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,
@@ -104,15 +107,12 @@ def _assert_starts_with_universal_header(text: str, *, name: str = "Маша") -
 
 def test_sub_period_starts_with_universal_header() -> None:
     card = _mk_card(
-        track_a=PeriodTrackState(
-            period_kind=PeriodKind.WAITING,
-            expected=date(2026, 5, 10),
-            waiting_event_id=1,
-        ),
+        period=PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 5, 10), waiting_event_id=1),
+        coke=CokeState(),
     )
     text = build_sub_period_text(
         card=card,
-        state=card.track_a,
+        state=card.period,
         now=date(2026, 5, 5),
     )
     _assert_starts_with_universal_header(text)
@@ -120,17 +120,12 @@ def test_sub_period_starts_with_universal_header() -> None:
 
 def test_sub_coke_starts_with_universal_header() -> None:
     card = _mk_card(
-        track_a=PeriodTrackState(
-            period_kind=PeriodKind.STARTED,
-            coke_kind=CokeKind.ACTIVE,
-            coke_start=date(2026, 5, 1),
-            coke_day=5,
-            coke_event_id=2,
-        ),
+        period=PeriodState(kind=PeriodKind.STARTED),
+        coke=CokeState(kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 1), coke_day=5, coke_event_id=2),
     )
     text = build_sub_coke_text(
         card=card,
-        state=card.track_a,
+        state=card.coke,
         now=date(2026, 5, 5),
     )
     _assert_starts_with_universal_header(text)

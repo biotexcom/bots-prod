@@ -61,13 +61,13 @@ def build_sub_track_a_menu_text(
 
 
 def _period_btn_style(card: PotentialCardData) -> ButtonStyle:
-    if card.track_a.period_kind == PeriodKind.WAITING:
+    if card.period.kind == PeriodKind.WAITING:
         return "success"
     return "primary"
 
 
 def _coke_btn_style(card: PotentialCardData) -> ButtonStyle:
-    if card.track_a.coke_kind == CokeKind.ACTIVE:
+    if card.coke.kind == CokeKind.ACTIVE:
         return "success"
     return "primary"
 

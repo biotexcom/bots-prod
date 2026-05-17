@@ -20,9 +20,10 @@ from potential.models.enums import CardMode, TrackStateKind
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
+    CokeState,
     DifTrackState,
     OtherTrackState,
-    PeriodTrackState,
+    PeriodState,
 )
 from potential.repositories.redis_potential_session import RedisPotentialSession
 
@@ -58,11 +59,13 @@ def _mk_cq(bot: AsyncMock) -> CallbackQuery:
 
 def _mk_card(
     *,
-    track_a: PeriodTrackState | None = None,
+    period: PeriodState | None = None,
+    coke: CokeState | None = None,
 ) -> AsyncMock:
     card = AsyncMock()
     card.mode = CardMode.NORMAL
-    card.track_a = track_a or PeriodTrackState()
+    card.period = period or PeriodState()
+    card.coke = coke or CokeState()
     card.track_b = AnalysisTrackState(kind=TrackStateKind.EMPTY)
     card.track_c = OtherTrackState(kind=TrackStateKind.EMPTY)
     card.track_d = DifTrackState()
@@ -108,7 +111,7 @@ async def test_analyses_no_coke_gate_s23a(
     fsm: FSMContext,
 ) -> None:
     """S23a §3: no coke gate — analyses accessible without active coke."""
-    card = _mk_card(track_a=PeriodTrackState())
+    card = _mk_card(period=PeriodState(), coke=CokeState())
     ca = await _run(card, session, fsm)
     assert ca.text is None
 
@@ -119,12 +122,7 @@ async def test_analyses_no_early_coke_gate_s23a(
 ) -> None:
     """S23a §3: no coke day minimum — analyses accessible with early coke."""
     card = _mk_card(
-        track_a=PeriodTrackState(
-            period_kind=PeriodKind.STARTED,
-            coke_kind=CokeKind.ACTIVE,
-            coke_start=date(2026, 5, 1),
-            coke_day=3,
-        ),
+        period=PeriodState(kind=PeriodKind.STARTED), coke=CokeState(kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 1), coke_day=3),
     )
     ca = await _run(card, session, fsm)
     assert ca.text is None
@@ -135,12 +133,7 @@ async def test_analyses_allowed_coke_day_6(
     fsm: FSMContext,
 ) -> None:
     card = _mk_card(
-        track_a=PeriodTrackState(
-            period_kind=PeriodKind.STARTED,
-            coke_kind=CokeKind.ACTIVE,
-            coke_start=date(2026, 5, 1),
-            coke_day=6,
-        ),
+        period=PeriodState(kind=PeriodKind.STARTED), coke=CokeState(kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 1), coke_day=6),
     )
     ca = await _run(card, session, fsm)
     assert ca.text is None

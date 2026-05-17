@@ -15,7 +15,7 @@ async def test_dif_ok_save_calls_mark_dif_injected() -> None:
     injector.mark_dif_injected.return_value = 200
     card_fetcher = AsyncMock()
     card = MagicMock()
-    card.track_a.coke_event_id = 50
+    card.coke.coke_event_id = 50
     card2 = MagicMock()
     card_fetcher.fetch_card.side_effect = [card, card2]
 
@@ -50,7 +50,7 @@ async def test_dif_ok_save_without_coke() -> None:
     injector.mark_dif_injected.return_value = 200
     card_fetcher = AsyncMock()
     card = MagicMock()
-    card.track_a.coke_event_id = None
+    card.coke.coke_event_id = None
     card2 = MagicMock()
     card_fetcher.fetch_card.side_effect = [card, card2]
 

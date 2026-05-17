@@ -18,7 +18,7 @@ from potential.features.potential_pipeline.render.sub_track_b_menu import (
 )
 from potential.models.card_data import PotentialCardData
 from potential.models.enums import CardMode, TrackStateKind
-from potential.models.track_state import AnalysisTrackState, OtherTrackState, PeriodTrackState
+from potential.models.track_state import AnalysisTrackState, CokeState, DifTrackState, OtherTrackState, PeriodState
 
 
 @pytest.fixture(autouse=True)
@@ -40,9 +40,11 @@ def sample_card() -> PotentialCardData:
         contact=contact,
         phones=[MagicMock()],
         events=[],
-        track_a=PeriodTrackState(),
+        period=PeriodState(),
+        coke=CokeState(),
         track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
+        track_d=DifTrackState(),
         mode=CardMode.NORMAL,
     )
 

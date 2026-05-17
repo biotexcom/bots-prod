@@ -67,7 +67,7 @@ async def handle_fly_ok_save(
         contact_id=contact_id,
         telegram_id=telegram_id,
     )
-    previous_coke = card.track_a.coke_event_id
+    previous_coke = card.coke.coke_event_id
     try:
         await marker.mark_flown(
             contact_id=contact_id,

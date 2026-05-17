@@ -93,7 +93,7 @@ def create_period_cancel_router() -> Router:
                 bot,
                 ctx.telegram_id,
                 card=card,
-                state=card.track_a,
+                state=card.period,
                 msg_id=ctx.entry_msg_id,
                 error_banner=banner,
             )
@@ -141,7 +141,7 @@ def create_period_cancel_router() -> Router:
             bot,
             telegram_id,
             card=card,
-            state=card.track_a,
+            state=card.period,
             msg_id=entry_msg_id,
         )
 
@@ -178,7 +178,7 @@ def create_period_cancel_router() -> Router:
             contact_id=contact_id,
             telegram_id=telegram_id,
         )
-        prev = card.track_a.waiting_event_id
+        prev = card.period.waiting_event_id
         if prev is None:
             logger.warning(
                 "period_cancel_no_active_waiting",
@@ -244,7 +244,7 @@ def create_period_cancel_router() -> Router:
             bot,
             telegram_id,
             card=card,
-            state=card.track_a,
+            state=card.period,
             msg_id=entry_msg_id,
         )
 

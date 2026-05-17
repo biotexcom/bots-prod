@@ -19,6 +19,10 @@ from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
     OtherTrackState,
+    CokeState,
+    PeriodState,
+    CokeState,
+    PeriodState,
     PeriodTrackState,
 )
 
@@ -33,13 +37,7 @@ def test_card_renders_chronological_order_coke_before_other() -> None:
         contact=Contact(id=42, created_at=now, updated_at=now),
         phones=[],
         events=[],
-        track_a=PeriodTrackState(
-            period_kind=PeriodKind.STARTED,
-            coke_kind=CokeKind.ACTIVE,
-            period_date=date(2026, 4, 10),
-            coke_start=date(2026, 4, 11),
-            coke_day=15,
-        ),
+        period=PeriodState(kind=PeriodKind.STARTED, period_date=date(2026, 4, 10)), coke=CokeState(kind=CokeKind.ACTIVE, coke_start=date(2026, 4, 11), coke_day=15),
         track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(
             kind=TrackStateKind.OTHER_ACTIVE,
@@ -62,10 +60,7 @@ def test_card_renders_pipeline_order_a_before_b_before_c() -> None:
         contact=Contact(id=43, created_at=now, updated_at=now),
         phones=[],
         events=[],
-        track_a=PeriodTrackState(
-            period_kind=PeriodKind.WAITING,
-            expected=date(2026, 5, 20),
-        ),
+        period=PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 5, 20)), coke=CokeState(),
         track_b=AnalysisTrackState(
             kind=TrackStateKind.ANALYSIS_ACTIVE,
             substage="appointment",
@@ -126,7 +121,7 @@ def test_main_card_donor_rejection_blockquote_uses_donor_full(
         contact=contact,
         phones=[],
         events=[],
-        track_a=PeriodTrackState(),
+        period=PeriodState(), coke=CokeState(),
         track_b=track_b,
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,
@@ -167,7 +162,7 @@ def test_main_card_doctor_1st_uses_full_not_donor_full(ru_lang: None) -> None:
         contact=contact,
         phones=[],
         events=[],
-        track_a=PeriodTrackState(),
+        period=PeriodState(), coke=CokeState(),
         track_b=track_b,
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,

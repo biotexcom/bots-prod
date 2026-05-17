@@ -18,8 +18,10 @@ from potential.models.enums import CardMode, TrackStateKind
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
+    CokeState,
+    DifTrackState,
     OtherTrackState,
-    PeriodTrackState,
+    PeriodState,
 )
 
 
@@ -41,7 +43,7 @@ def uz() -> Iterator[None]:
         _lang_var.reset(t)
 
 
-def _card(track_a: PeriodTrackState) -> PotentialCardData:
+def _card(coke: CokeState) -> PotentialCardData:
     return PotentialCardData(
         contact=Contact(
             id=42,
@@ -51,18 +53,19 @@ def _card(track_a: PeriodTrackState) -> PotentialCardData:
         ),
         phones=[],
         events=[],
-        track_a=track_a,
+        period=PeriodState(kind=PeriodKind.STARTED),
+        coke=coke,
         track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
+        track_d=DifTrackState(),
         final=None,
         mode=CardMode.NORMAL,
     )
 
 
-def _state(day: int) -> PeriodTrackState:
-    return PeriodTrackState(
-        period_kind=PeriodKind.STARTED,
-        coke_kind=CokeKind.ACTIVE,
+def _state(day: int) -> CokeState:
+    return CokeState(
+        kind=CokeKind.ACTIVE,
         coke_start=date(2026, 4, 25),
         coke_day=day,
         coke_event_id=9,
@@ -117,7 +120,7 @@ def test_uz_branch(uz: None) -> None:
     _ = uz
     state = _state(5)
     text = build_sub_coke_text(
-        card=_card(state),
+        card=_card(coke=state),
         state=state,
         now=date(2026, 4, 29),
     )

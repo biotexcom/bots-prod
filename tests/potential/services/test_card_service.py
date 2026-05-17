@@ -51,7 +51,7 @@ async def test_fetch_card_returns_all_fields(
     assert card.contact == contact
     assert card.phones == []
     assert card.events == []
-    assert card.track_a.period_kind == PeriodKind.EMPTY
+    assert card.period.kind == PeriodKind.EMPTY
     assert card.mode == CardMode.NORMAL
 
 

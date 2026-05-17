@@ -28,6 +28,10 @@ from potential.models.card_data import PotentialCardData
 from potential.models.enums import CardMode, TrackStateKind
 from potential.models.track_state import (
     OtherTrackState,
+    CokeState,
+    PeriodState,
+    CokeState,
+    PeriodState,
     PeriodTrackState,
 )
 from potential.repositories.candidate_events_repo import CandidateEventsRepository
@@ -54,7 +58,7 @@ async def _build_card_for_contact(
         contact=contact,
         phones=[],
         events=events,
-        track_a=PeriodTrackState(),
+        period=PeriodState(), coke=CokeState(),
         track_b=track_b,
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,

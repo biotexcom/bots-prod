@@ -40,7 +40,7 @@ def build_all_track_lines(card: PotentialCardData, today: date) -> list[TrackLin
 
     lines: list[TrackLine] = []
     lines.extend(build_track_c_lines(card.track_c, today))
-    lines.extend(build_track_a_lines(card.track_a, today))
+    lines.extend(build_track_a_lines(card.period, card.coke, today))
     lines.extend(build_track_b_lines(card.track_b, today))
     lines.extend(build_track_d_lines(card.track_d, today))
     return lines

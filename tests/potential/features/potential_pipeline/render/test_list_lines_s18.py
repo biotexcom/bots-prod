@@ -24,9 +24,10 @@ from potential.models.enums import TrackStateKind
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
+    CokeState,
     DifTrackState,
     OtherTrackState,
-    PeriodTrackState,
+    PeriodState,
 )
 
 TODAY = date(2026, 5, 6)
@@ -43,42 +44,36 @@ def _reset_lang() -> Generator[None]:
 
 
 def test_track_a_waiting_period() -> None:
-    state = PeriodTrackState(period_kind=PeriodKind.WAITING, expected=date(2026, 5, 12))
-    assert build_track_a_list_line(state, TODAY) == "🌙 12 мая через 6 дн."
+    period = PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 5, 12))
+    assert build_track_a_list_line(period, CokeState(), TODAY) == "🌙 12 мая через 6 дн."
 
 
 def test_track_a_coke_active() -> None:
-    state = PeriodTrackState(
-        period_kind=PeriodKind.STARTED,
-        coke_kind=CokeKind.ACTIVE,
-        coke_start=date(2026, 4, 16),
-        coke_day=10,
-    )
-    assert build_track_a_list_line(state, TODAY) == "💊 6 мая 10/21"
+    period = PeriodState(kind=PeriodKind.STARTED)
+    coke = CokeState(kind=CokeKind.ACTIVE, coke_start=date(2026, 4, 16), coke_day=10)
+    assert build_track_a_list_line(period, coke, TODAY) == "💊 6 мая 10/21"
 
 
 def test_track_a_waiting_period_future_5d() -> None:
-    state = PeriodTrackState(period_kind=PeriodKind.WAITING, expected=date(2026, 5, 11))
-    assert build_track_a_list_line(state, TODAY) == "🌙 11 мая через 5 дн."
+    period = PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 5, 11))
+    assert build_track_a_list_line(period, CokeState(), TODAY) == "🌙 11 мая через 5 дн."
 
 
 def test_track_a_waiting_period_today() -> None:
-    state = PeriodTrackState(period_kind=PeriodKind.WAITING, expected=TODAY)
-    assert build_track_a_list_line(state, TODAY) == "🌙 сегодня"
+    period = PeriodState(kind=PeriodKind.WAITING, expected=TODAY)
+    assert build_track_a_list_line(period, CokeState(), TODAY) == "🌙 сегодня"
 
 
 def test_track_a_waiting_period_overdue() -> None:
-    state = PeriodTrackState(period_kind=PeriodKind.WAITING, expected=date(2026, 5, 4))
-    assert build_track_a_list_line(state, TODAY) == "🌙 4 мая ⚠️ 2 дн. назад"
+    period = PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 5, 4))
+    assert build_track_a_list_line(period, CokeState(), TODAY) == "🌙 4 мая ⚠️ 2 дн. назад"
 
 
 def test_track_a_waiting_period_uz_future() -> None:
     token = _lang_var.set("uz")
     try:
-        state = PeriodTrackState(
-            period_kind=PeriodKind.WAITING, expected=date(2026, 5, 11)
-        )
-        assert build_track_a_list_line(state, TODAY) == "🌙 11 may 5 k. keyin"
+        period = PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 5, 11))
+        assert build_track_a_list_line(period, CokeState(), TODAY) == "🌙 11 may 5 k. keyin"
     finally:
         _lang_var.reset(token)
 
@@ -86,66 +81,48 @@ def test_track_a_waiting_period_uz_future() -> None:
 def test_track_a_waiting_period_uz_today() -> None:
     token = _lang_var.set("uz")
     try:
-        state = PeriodTrackState(period_kind=PeriodKind.WAITING, expected=TODAY)
-        assert build_track_a_list_line(state, TODAY) == "🌙 bugun"
+        period = PeriodState(kind=PeriodKind.WAITING, expected=TODAY)
+        assert build_track_a_list_line(period, CokeState(), TODAY) == "🌙 bugun"
     finally:
         _lang_var.reset(token)
 
 
 def test_track_a_coke_active_day5() -> None:
-    state = PeriodTrackState(
-        period_kind=PeriodKind.STARTED,
-        coke_kind=CokeKind.ACTIVE,
-        coke_start=date(2026, 5, 2),
-        coke_day=5,
-    )
-    assert build_track_a_list_line(state, TODAY) == "💊 22 мая 5/21"
+    period = PeriodState(kind=PeriodKind.STARTED)
+    coke = CokeState(kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 2), coke_day=5)
+    assert build_track_a_list_line(period, coke, TODAY) == "💊 22 мая 5/21"
 
 
 def test_track_a_coke_active_day21() -> None:
-    state = PeriodTrackState(
-        period_kind=PeriodKind.STARTED,
-        coke_kind=CokeKind.ACTIVE,
-        coke_start=date(2026, 4, 16),
-        coke_day=21,
-    )
-    assert build_track_a_list_line(state, TODAY) == "💊 6 мая 21/21"
+    period = PeriodState(kind=PeriodKind.STARTED)
+    coke = CokeState(kind=CokeKind.ACTIVE, coke_start=date(2026, 4, 16), coke_day=21)
+    assert build_track_a_list_line(period, coke, TODAY) == "💊 6 мая 21/21"
 
 
 def test_track_a_coke_overdue() -> None:
-    state = PeriodTrackState(
-        period_kind=PeriodKind.STARTED,
-        coke_kind=CokeKind.ACTIVE,
-        coke_start=date(2026, 4, 12),
-        coke_day=25,
-    )
-    assert build_track_a_list_line(state, TODAY) == "💊 2 мая 21/21 ⚠️ 4 дн. назад"
+    period = PeriodState(kind=PeriodKind.STARTED)
+    coke = CokeState(kind=CokeKind.ACTIVE, coke_start=date(2026, 4, 12), coke_day=25)
+    assert build_track_a_list_line(period, coke, TODAY) == "💊 2 мая 21/21 ⚠️ 4 дн. назад"
 
 
 def test_track_a_coke_uz_overdue() -> None:
     token = _lang_var.set("uz")
     try:
-        state = PeriodTrackState(
-            period_kind=PeriodKind.STARTED,
-            coke_kind=CokeKind.ACTIVE,
-            coke_start=date(2026, 4, 12),
-            coke_day=25,
-        )
-        assert build_track_a_list_line(state, TODAY) == "💊 2 may 21/21 ⚠️ 4 k. oldin"
+        period = PeriodState(kind=PeriodKind.STARTED)
+        coke = CokeState(kind=CokeKind.ACTIVE, coke_start=date(2026, 4, 12), coke_day=25)
+        assert build_track_a_list_line(period, coke, TODAY) == "💊 2 may 21/21 ⚠️ 4 k. oldin"
     finally:
         _lang_var.reset(token)
 
 
 def test_track_a_empty_returns_empty() -> None:
-    state = PeriodTrackState()
-    assert build_track_a_list_line(state, TODAY) == ""
+    assert build_track_a_list_line(PeriodState(), CokeState(), TODAY) == ""
 
 
 def test_track_a_closed_returns_empty() -> None:
-    state = PeriodTrackState(
-        period_kind=PeriodKind.STARTED, coke_kind=CokeKind.FINISHED
-    )
-    assert build_track_a_list_line(state, TODAY) == ""
+    period = PeriodState(kind=PeriodKind.STARTED)
+    coke = CokeState(kind=CokeKind.FINISHED)
+    assert build_track_a_list_line(period, coke, TODAY) == ""
 
 
 # --- Track B ---
@@ -310,10 +287,8 @@ def test_track_d_empty_returns_empty() -> None:
 def test_track_a_uz_absolute_date() -> None:
     token = _lang_var.set("uz")
     try:
-        state = PeriodTrackState(
-            period_kind=PeriodKind.WAITING, expected=date(2026, 5, 12)
-        )
-        assert build_track_a_list_line(state, TODAY) == "🌙 12 may 6 k. keyin"
+        period = PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 5, 12))
+        assert build_track_a_list_line(period, CokeState(), TODAY) == "🌙 12 may 6 k. keyin"
     finally:
         _lang_var.reset(token)
 

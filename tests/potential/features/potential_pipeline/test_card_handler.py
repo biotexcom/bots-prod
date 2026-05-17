@@ -27,6 +27,10 @@ from potential.models.list_page import CandidateRow, ListPageData
 from potential.models.track_state import (
     AnalysisTrackState,
     OtherTrackState,
+    CokeState,
+    PeriodState,
+    CokeState,
+    PeriodState,
     PeriodTrackState,
 )
 from potential.repositories.redis_potential_session import RedisPotentialSession
@@ -134,7 +138,9 @@ async def test_mode_guard_blocks_doctor_rejected_track_actions(
     from potential.models.track_state import (
         AnalysisTrackState,
         OtherTrackState,
-        PeriodTrackState,
+        CokeState,
+    PeriodState,
+    PeriodTrackState,
     )
 
     fake_bot = AsyncMock()
@@ -143,7 +149,8 @@ async def test_mode_guard_blocks_doctor_rejected_track_actions(
 
     card = AsyncMock()
     card.mode = CardMode.REJECTED
-    card.track_a = PeriodTrackState()
+    card.period = PeriodState()
+    card.coke = CokeState()
     card.track_b = AnalysisTrackState(
         kind=TrackStateKind.CLOSED_NEGATIVE,
         substage="doctor_1st",
@@ -187,7 +194,7 @@ async def test_back_to_list_renders_list(
         id=1,
         name="x",
         pipeline_added_at=datetime(2026, 4, 1),
-        track_a=PeriodTrackState(),
+        period=PeriodState(), coke=CokeState(),
         track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,

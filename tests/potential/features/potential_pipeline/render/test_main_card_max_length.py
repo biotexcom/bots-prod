@@ -25,6 +25,10 @@ from potential.models.period_enums import PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
     OtherTrackState,
+    CokeState,
+    PeriodState,
+    CokeState,
+    PeriodState,
     PeriodTrackState,
 )
 
@@ -67,15 +71,7 @@ def _worst_case_card() -> PotentialCardData:
             for i in range(1, 6)
         ],
         events=[],
-        track_a=PeriodTrackState(
-            period_kind=PeriodKind.CANCELLED,
-            closed_at=date(2026, 4, 28),
-            closed_reason_code="period_cancelled",
-            closed_reason_ru="Отменила период",
-            closed_reason_uz="Davrni bekor qildi",
-            period_full_ru="А" * 500,
-            period_full_uz="A" * 500,
-        ),
+        period=PeriodState(kind=PeriodKind.CANCELLED, closed_at=date(2026, 4, 28), closed_reason_code="period_cancelled", closed_reason_ru="Отменила период", closed_reason_uz="Davrni bekor qildi", full_ru="А" * 500, full_uz="A" * 500), coke=CokeState(),
         track_b=AnalysisTrackState(
             kind=TrackStateKind.CLOSED_NEGATIVE,
             closed_at=date(2026, 4, 25),

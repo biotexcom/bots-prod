@@ -34,7 +34,6 @@ from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
     OtherTrackState,
-    PeriodTrackState,
 )
 
 logger = structlog.get_logger(__name__)
@@ -156,10 +155,10 @@ def get_missing_anketa_fields(
     return missing
 
 
-def _is_track_a_active(track_a: PeriodTrackState) -> bool:
+def _is_track_a_active(card: PotentialCardData) -> bool:
     return (
-        track_a.period_kind == PeriodKind.WAITING
-        or track_a.coke_kind == CokeKind.ACTIVE
+        card.period.kind == PeriodKind.WAITING
+        or card.coke.kind == CokeKind.ACTIVE
     )
 
 
@@ -181,9 +180,9 @@ def count_active_actions(card: PotentialCardData) -> int:
     S31: period and coke count independently.
     """
     count = 0
-    if card.track_a.period_kind == PeriodKind.WAITING:
+    if card.period.kind == PeriodKind.WAITING:
         count += 1
-    if card.track_a.coke_kind == CokeKind.ACTIVE:
+    if card.coke.kind == CokeKind.ACTIVE:
         count += 1
     if _is_track_bc_active(card.track_b):
         count += 1
@@ -259,7 +258,7 @@ def compute_track_b_btn_style(
 
 def is_any_track_active(card: PotentialCardData) -> bool:
     return (
-        _is_track_a_active(card.track_a)
+        _is_track_a_active(card)
         or _is_track_b_any_stage_active(card.track_b)
         or _is_track_bc_active(card.track_c)
         or is_track_d_active(card)
@@ -311,7 +310,7 @@ def build_main_card_keyboard(
 
     style_a = _action_btn_style(
         card,
-        is_active=_is_track_a_active(card.track_a),
+        is_active=_is_track_a_active(card),
         active_count=active_count,
     )
     anketa_incomplete = bool(

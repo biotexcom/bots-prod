@@ -18,6 +18,10 @@ from potential.models.enums import CardMode, TrackBStageKind, TrackStateKind
 from potential.models.track_state import (
     AnalysisTrackState,
     OtherTrackState,
+    CokeState,
+    PeriodState,
+    CokeState,
+    PeriodState,
     PeriodTrackState,
 )
 
@@ -53,7 +57,7 @@ def _mk_card(
         contact=contact,
         phones=[MagicMock()],
         events=[],
-        track_a=PeriodTrackState(),
+        period=PeriodState(), coke=CokeState(),
         track_b=track_b if track_b is not None else AnalysisTrackState(),
         track_c=track_c if track_c is not None else OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,

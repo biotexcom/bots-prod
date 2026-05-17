@@ -36,6 +36,10 @@ from potential.models.list_page import CandidateRow, ListPageData
 from potential.models.track_state import (
     AnalysisTrackState,
     OtherTrackState,
+    CokeState,
+    PeriodState,
+    CokeState,
+    PeriodState,
     PeriodTrackState,
 )
 from potential.repositories.redis_potential_session import RedisPotentialSession
@@ -57,7 +61,7 @@ def _page_with_one(contact_id: int = 42) -> ListPageData:
         id=contact_id,
         name="Маша",
         pipeline_added_at=datetime(2026, 4, 1),
-        track_a=PeriodTrackState(),
+        period=PeriodState(), coke=CokeState(),
         track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,
@@ -85,7 +89,7 @@ def _mk_card(contact_id: int = 42) -> PotentialCardData:
         ),
         phones=[],
         events=[],
-        track_a=PeriodTrackState(),
+        period=PeriodState(), coke=CokeState(),
         track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,

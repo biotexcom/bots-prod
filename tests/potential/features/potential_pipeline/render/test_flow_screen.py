@@ -19,9 +19,10 @@ from potential.models.enums import CardMode, TrackStateKind
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
+    CokeState,
     DifTrackState,
     OtherTrackState,
-    PeriodTrackState,
+    PeriodState,
 )
 from potential.services.protocols import CardFetcher
 
@@ -70,7 +71,7 @@ async def test_make_flow_screen_builder_header_only() -> None:
 # ===== Phase S28: Track context on flow screens =====
 
 
-def _mk_real_card(track_a: PeriodTrackState) -> PotentialCardData:
+def _mk_real_card(period: PeriodState, coke: CokeState | None = None) -> PotentialCardData:
     return PotentialCardData(
         contact=Contact(
             id=1,
@@ -80,7 +81,8 @@ def _mk_real_card(track_a: PeriodTrackState) -> PotentialCardData:
         ),
         phones=[],
         events=[],
-        track_a=track_a,
+        period=period,
+        coke=coke or CokeState(),
         track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,
@@ -100,8 +102,8 @@ class TestFlowScreenWithPeriodContext:
     def test_period_context_includes_period_line(self) -> None:
         """S28 Bug #3: period flow screen must show period track line."""
         card = _mk_real_card(
-            PeriodTrackState(
-                period_kind=PeriodKind.WAITING,
+            PeriodState(
+                kind=PeriodKind.WAITING,
                 expected=date(2026, 5, 14),
             )
         )
@@ -110,8 +112,8 @@ class TestFlowScreenWithPeriodContext:
 
     def test_no_context_omits_track_line(self) -> None:
         card = _mk_real_card(
-            PeriodTrackState(
-                period_kind=PeriodKind.WAITING,
+            PeriodState(
+                kind=PeriodKind.WAITING,
                 expected=date(2026, 5, 14),
             )
         )
@@ -124,12 +126,12 @@ class TestFlowScreenWithCokeContext:
     def test_coke_context_includes_coke_line(self) -> None:
         """S28 Bug #10: coke flow screen must show coke track line."""
         card = _mk_real_card(
-            PeriodTrackState(
-                period_kind=PeriodKind.STARTED,
-                coke_kind=CokeKind.ACTIVE,
+            PeriodState(kind=PeriodKind.STARTED),
+            coke=CokeState(
+                kind=CokeKind.ACTIVE,
                 coke_start=date(2026, 5, 1),
                 coke_day=10,
-            )
+            ),
         )
         text = build_flow_screen_text(card=card, track_context="coke")
         assert "💊" in text
@@ -140,7 +142,8 @@ class TestFlowScreenWithCokeContext:
 
 
 def _mk_card_all_tracks(
-    track_a: PeriodTrackState | None = None,
+    period: PeriodState | None = None,
+    coke: CokeState | None = None,
     track_c: OtherTrackState | None = None,
     track_d: DifTrackState | None = None,
 ) -> PotentialCardData:
@@ -153,7 +156,8 @@ def _mk_card_all_tracks(
         ),
         phones=[],
         events=[],
-        track_a=track_a or PeriodTrackState(),
+        period=period or PeriodState(),
+        coke=coke or CokeState(),
         track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=track_c or OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,
@@ -214,12 +218,7 @@ class TestFlowScreenAccordionForAllTracks:
     def test_period_context_renders_accordion(self) -> None:
         """S29 Bug #9: period flow screen must render accordion too."""
         card = _mk_card_all_tracks(
-            track_a=PeriodTrackState(
-                period_kind=PeriodKind.WAITING,
-                expected=date(2026, 5, 18),
-                period_full_ru="ждём начала",
-                period_full_uz="boshlanishini kutamiz",
-            ),
+            period=PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 5, 18), full_ru="ждём начала", full_uz="boshlanishini kutamiz"), coke=CokeState(),
         )
         text = build_flow_screen_text(card=card, track_context="period")
         assert "<blockquote expandable>" in text
