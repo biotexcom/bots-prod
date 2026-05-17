@@ -130,11 +130,11 @@ class TestBuildNegativeEventSuggestion:
         )
         assert build_negative_event_suggestion([ev]) is None
 
-    def test_ignores_action_cancelled_non_treatment(self) -> None:
+    def test_action_cancelled_unknown_reason_code_not_negative(self) -> None:
         ev = _ev(
             event_type=EventType.ACTION_CANCELLED,
             payload={
-                "reason_code": "period_cancelled",
+                "reason_code": "some_unknown_code",
                 "short_ru": "Отменила",
                 "short_uz": "Bekor qildi",
             },

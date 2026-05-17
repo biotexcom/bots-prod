@@ -121,7 +121,15 @@ _NEGATIVE_EVENT_TYPES_UNCONDITIONAL: Final[frozenset[EventType]] = frozenset(
     }
 )
 
-_TREATMENT_FAILURE_REASON_CODE: Final[str] = "not_treated"
+_NEGATIVE_CANCELLED_REASON_CODES: Final[frozenset[str]] = frozenset(
+    {
+        "not_treated",
+        "stopped_coke",
+        "period_cancelled",
+        "no_show",
+        "other_cancelled",
+    }
+)
 
 _NEGATIVE_SUGGESTION_CODE: Final[str] = "negative_event"
 
@@ -132,7 +140,9 @@ def _is_negative_event(ev: CandidateEvent) -> bool:
     if ev.event_type in _NEGATIVE_EVENT_TYPES_WITH_VERDICT:
         return ev.payload.get("verdict") == "rejected"
     if ev.event_type == EventType.ACTION_CANCELLED:
-        return ev.payload.get("reason_code") == _TREATMENT_FAILURE_REASON_CODE
+        return ev.payload.get("reason_code") in _NEGATIVE_CANCELLED_REASON_CODES
+    if ev.event_type == EventType.CONTACT_REJECTED:
+        return True
     return False
 
 
@@ -162,3 +172,18 @@ def _negative_suggestion_from_payload(payload: dict[str, Any]) -> Suggestion:
         reason_ru=short_ru,
         reason_uz=short_uz,
     )
+
+
+def find_last_negative_event(
+    events: Iterable[CandidateEvent],
+) -> CandidateEvent | None:
+    """Find the LATEST negative event (full CandidateEvent object).
+
+    Used by S26 preconfirm/confirmation screens to render the track line.
+    Events expected ascending by (created_at, id) per repo contract.
+    """
+    events_list = list(events)
+    for ev in reversed(events_list):
+        if _is_negative_event(ev):
+            return ev
+    return None
