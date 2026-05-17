@@ -46,7 +46,7 @@ from typing import Any, Final
 import structlog
 
 from potential.models.candidate_event import CandidateEvent
-from potential.models.enums import EventType, ReasonCode, TrackStateKind
+from potential.models.enums import EventType, ReasonCode, TrackBStageKind, TrackStateKind
 from potential.models.track_state import AnalysisTrackState
 
 logger = structlog.get_logger(__name__)
@@ -125,6 +125,12 @@ def compute_track_b(
     analysis_submitted_at: date | None = None
     analysis_appointment_date: date | None = None
 
+    # S32: per-stage independent kinds (tracked alongside legacy `state.kind`).
+    _analyses_kind = TrackBStageKind.EMPTY
+    _doctor_1st_kind = TrackBStageKind.EMPTY
+    _treatment_kind = TrackBStageKind.EMPTY
+    _doctor_2nd_kind = TrackBStageKind.EMPTY
+
     for ev in track_events:
         et = ev.event_type
         p = ev.payload
@@ -138,17 +144,12 @@ def compute_track_b(
                 is_retake = bool(p.get("is_retake", False))
                 appointment_date = _parse_iso_date(str(p["appointment_date"]))
                 extension_count = 0
-                # Reset all closed / treatment state for fresh cycle so renderer
-                # never shows stale prior-cycle data.
-                treatment_chain_ids = set()
-                treatment_event_id = None
-                treatment_end_date = None
-                treatment_description_ru = ""
-                treatment_description_uz = ""
-                treatment_extension_count = 0
+                # S32: only reset analyses-chain state, NOT treatment/donor.
                 analysis_result_ok_event_id = None
                 analysis_result_ok_date = None
                 analysis_submitted_at = None
+                _analyses_kind = TrackBStageKind.ACTIVE
+                _doctor_1st_kind = TrackBStageKind.EMPTY
                 state = AnalysisTrackState(
                     kind=TrackStateKind.ANALYSIS_ACTIVE,
                     substage="appointment",
@@ -169,6 +170,10 @@ def compute_track_b(
                 treatment_short_ru = str(p.get("short_ru", ""))
                 treatment_short_uz = str(p.get("short_uz", ""))
                 treatment_extension_count = 0
+                _treatment_kind = TrackBStageKind.ACTIVE
+                # S32: treatment_needed verdict closes doctor_1st with success.
+                if state.verdict == "treatment_needed":
+                    _doctor_1st_kind = TrackBStageKind.CLOSED_SUCCESS
                 state = AnalysisTrackState(
                     kind=TrackStateKind.TREATMENT_ACTIVE,
                     appointment_date=appointment_date,
@@ -266,6 +271,8 @@ def compute_track_b(
                 result_date = (
                     _parse_iso_date(str(raw_result_date)) if raw_result_date else None
                 )
+                _analyses_kind = TrackBStageKind.CLOSED_SUCCESS
+                _doctor_1st_kind = TrackBStageKind.ACTIVE
                 state = AnalysisTrackState(
                     kind=TrackStateKind.ANALYSIS_ACTIVE,
                     substage="doctor_1st_waiting",
@@ -290,7 +297,9 @@ def compute_track_b(
             doctor_full_ru = str(p.get("full_ru", ""))
             doctor_full_uz = str(p.get("full_uz", ""))
             if verdict == "ok":
+                _doctor_1st_kind = TrackBStageKind.CLOSED_SUCCESS
                 if program_type == "surrogate_donor":
+                    _doctor_2nd_kind = TrackBStageKind.ACTIVE
                     analysis_result_ok_event_id = ev.id
                     analysis_result_ok_date = closed_at
                     analysis_submitted_at = state.submitted_at
@@ -319,6 +328,7 @@ def compute_track_b(
                 appointment_date = None
                 extension_count = 0
             elif verdict == "rejected":
+                _doctor_1st_kind = TrackBStageKind.CLOSED_NEGATIVE
                 state = AnalysisTrackState(
                     kind=TrackStateKind.CLOSED_NEGATIVE,
                     substage="doctor_1st",
@@ -349,6 +359,7 @@ def compute_track_b(
             cancel_full_ru = str(p.get("full_ru", ""))
             cancel_full_uz = str(p.get("full_uz", ""))
             if rc == ReasonCode.NO_SHOW.value and appointment_event_id is not None:
+                _analyses_kind = TrackBStageKind.CLOSED_NEGATIVE
                 state = AnalysisTrackState(
                     kind=TrackStateKind.CLOSED_NEGATIVE,
                     substage="appointment",
@@ -366,6 +377,7 @@ def compute_track_b(
                 submitted_event_id = None
                 extension_count = 0
             elif rc == ReasonCode.NOT_TREATED.value and treatment_event_id is not None:
+                _treatment_kind = TrackBStageKind.CLOSED_NEGATIVE
                 state = AnalysisTrackState(
                     kind=TrackStateKind.CLOSED_NEGATIVE,
                     substage="treatment",
@@ -390,6 +402,7 @@ def compute_track_b(
             donor_verdict = p.get("verdict")
             donor_closed_at = ev.created_at.date()
             if donor_verdict == "ok":
+                _doctor_2nd_kind = TrackBStageKind.CLOSED_SUCCESS
                 state = AnalysisTrackState(
                     kind=TrackStateKind.CLOSED_SUCCESS,
                     substage="doctor_2nd",
@@ -400,6 +413,7 @@ def compute_track_b(
                     donor_verdict_at=analysis_result_ok_date,
                 )
             elif donor_verdict == "rejected":
+                _doctor_2nd_kind = TrackBStageKind.CLOSED_NEGATIVE
                 state = AnalysisTrackState(
                     kind=TrackStateKind.CLOSED_SUCCESS,
                     substage="doctor_2nd",
@@ -440,5 +454,14 @@ def compute_track_b(
         overdue = max(0, (now - state.treatment_end_date).days)
         if overdue != state.overdue_days:
             state = replace(state, overdue_days=overdue)
+
+    # S32: inject per-stage kinds into the final state.
+    state = replace(
+        state,
+        analyses_kind=_analyses_kind,
+        doctor_1st_kind=_doctor_1st_kind,
+        treatment_kind=_treatment_kind,
+        doctor_2nd_kind=_doctor_2nd_kind,
+    )
 
     return state
