@@ -33,6 +33,9 @@ from potential.features.potential_pipeline.render.sub_donor_verdict import (
 from potential.features.potential_pipeline.render.sub_treatment import (
     fire_and_forget_sub_treatment_render,
 )
+from potential.features.potential_pipeline.render.main_card import (
+    get_missing_anketa_fields,
+)
 from potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
 )
@@ -48,13 +51,6 @@ EnterAnalysesPicker = Callable[[CallbackQuery, FSMContext, int, bool], Awaitable
 EnterProgramChoice = Callable[..., Awaitable[None]]
 
 
-_REQUIRED_FIELDS: tuple[str, ...] = (
-    "age",
-    "height",
-    "weight",
-    "children_count",
-    "cesarean_count",
-)
 _DONOR_AGE_MAX_INCLUSIVE: int = 31
 # Track-B states for which validation + program-choice gating applies.
 _PRE_PICKER_KINDS: frozenset[TrackStateKind] = frozenset(
@@ -111,7 +107,9 @@ async def handle_analyses_entry(
     # branches keep their existing state-specific render path.
     if track_b.kind in _PRE_PICKER_KINDS:
         contact = card.contact
-        missing = [f for f in _REQUIRED_FIELDS if getattr(contact, f, None) is None]
+        missing = get_missing_anketa_fields(
+            contact, has_phones=bool(card.phones),
+        )
         if missing:
             logger.info(
                 "track_b_validation_popup",
@@ -119,7 +117,7 @@ async def handle_analyses_entry(
                 contact_id=contact_id,
                 missing=missing,
             )
-            callback_answer.text = MainCardTemplates.popup_validation_required()
+            callback_answer.text = MainCardTemplates.popup_validation_required(missing)
             return
 
         if contact.program_type is None:

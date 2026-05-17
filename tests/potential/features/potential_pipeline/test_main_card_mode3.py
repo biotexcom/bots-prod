@@ -48,7 +48,7 @@ def _card(
     card.contact.id = contact_id
     card.contact.name = "Test"
     card.contact.age = 29
-    card.contact.city = None
+    card.contact.city = "Ташкент"
     card.contact.height = 158
     card.contact.weight = 50
     card.contact.blood_type = None

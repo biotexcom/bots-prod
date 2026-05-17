@@ -75,7 +75,7 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 | Phase | Status | Design | Plan |
 |---|---|---|---|
 | S26 — potential pipeline UX improvements | designed | `docs/plans/2026-05-13-phase-s26-design.md` | — |
-| S32 — Track B submenu split (🧪🥼🤒🥼🥼 independent stages) | scoping | — | — |
+| S32 — Track B submenu split (🧪🥼🤒🥼🥼 independent stages) | planned | `docs/plans/2026-05-15-phase-s32-design.md` | `docs/plans/2026-05-17-phase-s32.md` |
 | S33 — pipeline analytics: manager action tracking + order compliance | symbolic | — | — |
 
 ## Persistent project rules (apply to every phase)

@@ -87,15 +87,26 @@ class MainCardTemplates:
         )
 
     @staticmethod
-    def popup_validation_required() -> str:
-        """Phase S15b §1.2 — static popup when anketa is incomplete.
-
-        Per S14 §2.7 red-button rule the text is fixed; trainee opens the
-        WebApp form to see exactly which fields are missing.
-        """
+    def popup_validation_required(missing: list[str] | None = None) -> str:
+        if not missing:
+            return _t(
+                ru="⚠️ Заполни анкету полностью",
+                uz="⚠️ Anketani to'liq to'ldir",
+            )
+        _field_labels: dict[str, str] = {
+            "phone": _t(ru="телефон", uz="telefon"),
+            "name": _t(ru="имя", uz="ism"),
+            "age": _t(ru="возраст", uz="yosh"),
+            "city": _t(ru="область", uz="viloyat"),
+            "height": _t(ru="рост", uz="bo'y"),
+            "weight": _t(ru="вес", uz="vazn"),
+            "cesarean_count": _t(ru="кесарево", uz="kesarevo"),
+            "children_count": _t(ru="дети", uz="bolalar"),
+        }
+        names = ", ".join(_field_labels.get(f, f) for f in missing)
         return _t(
-            ru="⚠️ Заполни анкету полностью",
-            uz="⚠️ Anketani to'liq to'ldir",
+            ru=f"⚠️ Заполните: {names}",
+            uz=f"⚠️ To'ldiring: {names}",
         )
 
     @staticmethod

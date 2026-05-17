@@ -12,6 +12,7 @@ from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.utils.callback_answer import CallbackAnswer
 
 from call_bot.models.contact import Contact
+from call_bot.models.enums import City
 from potential.features.potential_pipeline.handlers.track_b.dispatcher import (
     handle_analyses_entry,
 )
@@ -53,6 +54,7 @@ def _contact(
         id=42,
         name="Маша",
         age=age,
+        city=City.TASHKENT,
         height=height,
         weight=weight,
         children_count=children_count,
@@ -70,6 +72,7 @@ def _card(
     card = MagicMock()
     card.contact = contact if contact is not None else _contact()
     card.track_b = track_b
+    card.phones = [MagicMock()]
     return card
 
 

@@ -8,6 +8,7 @@ from datetime import date, datetime
 import pytest
 
 from call_bot.models.contact import Contact
+from call_bot.models.enums import City
 from libs.i18n import _lang_var
 from potential.features.potential_pipeline.render.main_card import (
     build_main_card_keyboard,
@@ -35,6 +36,7 @@ def _contact() -> Contact:
     return Contact(
         id=1,
         name="Тест",
+        city=City.TASHKENT,
         created_at=datetime(2026, 5, 1),
         updated_at=datetime(2026, 5, 1),
         age=29,

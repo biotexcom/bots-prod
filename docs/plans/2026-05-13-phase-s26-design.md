@@ -1,144 +1,132 @@
-# Phase S26 — Popup confirmations, warm return, LLM prompt improvements
+# Phase S26 — Попапы при архивации и возврате в обзвон
 
-> **NOTE:** Bug 3 (NOT_JOINED) and fly popup moved to Phase S30 (Bugs 7, 8).
+## Краткая сводка (читай ПЕРВЫМ)
 
-## 1. Popup confirmations on card→list transitions (archive + return only)
+**Суть:** две кнопки на карточке — `🗑 В архив` и `↩️ В обзвон` — после успешного действия молча переходят на список. Trainee не получает обратной связи. S26 добавляет popup-toast (как `✈️ Улетела на программу`).
 
-### Problem
-2 actions transition trainee from card view to the list without feedback (archive, return).
+**Что делаем:**
+1. Popup `🗑 Перемещена в архив` на success path архивации
+2. Popup `↩️ Возвращена в обзвон` на success path возврата в обзвон
 
-### Solution
-Add `callback_answer.text` popup toasts on the success path of archive and return. Unified icon style: action emoji + short past-tense result.
+**Что НЕ делаем:**
+- LLM prompt (35 символов, "never drop") — **уже реализовано** в предыдущих фазах
+- Логику статуса hot/warm при возврате — **не трогаем**, текущая логика верная
 
-### Popup texts
+---
 
-| Template method | ru | uz |
+## 1. Popup-toast при архивации и возврате
+
+### Бизнес-проблема
+
+Trainee нажимает `🗑 В архив` или `↩️ В обзвон` → preconfirm → подтверждение → экран мгновенно переходит на список контактов **без какой-либо обратной связи**. Trainee не уверена, что действие прошло. Это UX-проблема — в других flow (например `✈️ Улетела на программу`) уже есть popup.
+
+### Решение
+
+Добавить `callback_answer.text` popup-toast на success path. Telegram показывает его ~3 секунды, потом автоматически скрывает. Паттерн идентичен `popup_flown()`.
+
+### Тексты попапов
+
+| Шаблон | ru | uz |
 |---|---|---|
-| `popup_archived` | `🗑 Перемещена в архив` | `🗑 Arxivga ko'chirildi` |
-| `popup_returned_to_queue` | `↩️ Возвращена в обзвон` | `↩️ Qo'ng'iroqqa qaytarildi` |
+| `popup_archived()` | `🗑 Перемещена в архив` | `🗑 Arxivga ko'chirildi` |
+| `popup_returned_to_queue()` | `↩️ Возвращена в обзвон` | `↩️ Qo'ng'iroqqa qaytarildi` |
 
-### Files affected
+### Существующий паттерн (эталон — `popup_flown`)
 
-| File | Change |
-|---|---|
-| `potential/.../templates/main_card.py` | Add `popup_archived()`, `popup_returned_to_queue()`. |
-| `potential/.../handlers/archive/archive_flow.py` | Add `callback_answer.text = MainCardTemplates.popup_archived()` on success path in `_archive_and_render`. |
-| `potential/.../handlers/callback/return_flow.py` | Add `callback_answer.text = MainCardTemplates.popup_returned_to_queue()` on success path in `_return_and_render`. |
-| `docs/potential/main-card.md` | Add popup section. |
+В `fly_ok_picker.py` после успешного сохранения:
+```python
+fire_and_forget_list_render(bot, telegram_id, page_data, msg_id=entry_msg_id)
+if callback_answer is not None:
+    callback_answer.text = MainCardTemplates.popup_flown()
+```
 
-### Behavior
-- Popup fires via `callback_answer.text` (Telegram callback answer toast, auto-dismisses ~3s).
-- Only on **success path** — error paths already show `popup_save_failed_retry()`.
-- `CallbackAlreadyReturned` in return_flow also shows popup (idempotent — the return already happened).
+Шаблон в `templates/main_card.py`:
+```python
+@staticmethod
+def popup_flown() -> str:
+    return _t(
+        ru="✈️ Улетела на программу",
+        uz="✈️ Dasturga uchib ketdi",
+    )
+```
+
+### Где добавить попапы
+
+**Архив** — `potential/.../handlers/archive/archive_flow.py`, функция `_archive_and_render()`:
+- Сейчас: после `fire_and_forget_list_render()` **нет** popup
+- Добавить: `callback_answer.text = MainCardTemplates.popup_archived()` на success path
+- Error path (`ArchiveWriteError`) уже показывает `popup_save_failed_retry()` — не трогаем
+
+**Возврат** — `potential/.../handlers/callback/return_flow.py`, функция `_return_and_render()`:
+- Сейчас: после `fire_and_forget_list_render()` **нет** popup
+- Добавить: `callback_answer.text = MainCardTemplates.popup_returned_to_queue()` на success path
+- Error path (`CallbackQueueWriteError`) уже показывает `popup_save_failed_retry()` — не трогаем
+- `CallbackAlreadyReturned` (дубль-тап) — тоже показывает popup (идемпотентно, возврат уже произошёл)
+
+### Поведение
+
+- Popup — это Telegram callback answer toast, авто-скрытие ~3 сек
+- Только на **success path** — error paths уже обработаны
+- `CallbackAnswerMiddleware(pre=True)` автоматически отвечает на callback; но обработчики с `@flags.callback_answer(pre=False)` и параметром `callback_answer: CallbackAnswer` перехватывают ответ и ставят свой текст
 
 ---
 
-## 2. Return-to-queue always `warm`
+## 2. Бизнес-логика: что происходит с контактом
 
-### Problem
-`ReturnToQueueService._resolve_status_from_last_added()` resolves `hot`/`warm` from the original disposition. A contact that went through the pipeline and didn't make it is not "hot" anymore.
+### При возврате в обзвон (`↩️ В обзвон`)
 
-### Solution
-Always set `status = 'warm'` on return-to-queue. Remove `_resolve_status_from_last_added()` and `_DISPOSITION_TO_STATUS` mapping.
+Контакт **остаётся** в таблице `contacts`. Меняются поля:
 
-### Files affected
-
-| File | Change |
-|---|---|
-| `potential/services/callback_service.py` | Replace `_resolve_status_from_last_added(events, ...)` call with hardcoded `"warm"`. Delete `_resolve_status_from_last_added()` function and `_DISPOSITION_TO_STATUS` dict. Remove `events` fetch that was only needed for status resolution. |
-
----
-
-> **NOTE:** Bug 3 (Remove NOT_JOINED as blocking card mode) moved to Phase S30 as Bug 8.
-
----
-
-## 4. LLM prompt: preserve all details + increase short_* to 35 chars
-
-### Problem
-1. The model sometimes drops medical details (drug names, dosages, doctor instructions) from `full_*` fields.
-2. `short_*` at ≤25 chars is too tight — trainee can't distinguish contacts in the list. 35 chars fits one line on 99% of mobile screens (with `«»` wrapper = 37 visual chars).
-
-### Solution
-Strengthen rules 1 and 3 for "never drop" contract. Increase `short_*` limit from 25 to 35. Update all 19 worked examples to use the extra space for more informative summaries.
-
-### Rule changes in `_SYSTEM_PROMPT_FULL`
-
-**Rule 1 — add "never drop":**
-```
-1. Never ADD information that is not in the source text. Never DROP
-   medical details from the source text. If something is unclear,
-   write a faithful neutral interpretation; never invent diagnoses,
-   names, dosages, or dates.
-```
-
-**Rule 2 — change limit 25 → 35:**
-```
-2. "short_*" must be ≤ 35 characters total ...
-```
-
-**Rule 3 — add sub-rule 3e (after 3d):**
-```
-  e) NEVER drop, paraphrase away, or merge distinct medical details.
-     Drug names, dosages, frequencies, durations, test names,
-     organ names, diagnoses, and doctor instructions MUST appear
-     verbatim in "full_*". You may fix grammar, spelling, and
-     punctuation; you may reorder for clarity; you MUST NOT
-     delete any medical fact the trainee wrote. If unsure whether
-     a detail is meaningful, keep it.
-```
-
-### Updated `short_ru` examples (all 19)
-
-| # | Was (≤25) | Now (≤35) |
+| Поле | Значение | Зачем |
 |---|---|---|
-| A | `ТТГ + терапевт` | `эутирокс, терапевт, пересдача` (30) |
-| B | `3 препарата на месяц` | `утрожестан, фолиевая, витамин D` (32) |
-| C | `2 врача + гормоны` | `гинеколог, эндокринолог, гормоны` (34) |
-| D | `свадьба сестры` | `свадьба сестры в Самарканде` (28) |
-| E | `хламидиоз` | `хламидиоз, доксициклин 14 дней` (32) |
-| F | `забыла паспорт` | `забыла паспорт, переоформит` (29) |
-| 1 | `муж против` | `муж против программы` (21) |
-| 2 | `побочки` | `тошнота и головокружение` (25) |
-| 3 | `ребёнок болеет` | `ребёнок болеет, не с кем оставить` (34) |
-| 4 | `хламидиоз` | `хламидиоз, доксициклин 14 дней` (32) |
-| 5 | `поликистоз, ИМТ 36` | `поликистоз яичников, ИМТ 36` (29) |
-| 6 | `+ витамин Д` | `пьёт витамин D, ещё месяц` (27) |
-| 7 | `плохо переносила` | `бросила, таблетки горькие` (27) |
-| 8 | `уехала к родне` | `уехала к родителям, Самарканд` (30) |
-| 9 | `вернулась` | `вернулась, причина была работа` (31) |
-| 10 | `муж без работы` | `муж потерял работу, переезжают` (31) |
-| 11 | `не отвечает` | `не отвечает месяц, телефон выкл.` (33) |
-| 12 | `сама написала` | `сама написала, готова снова` (29) |
-| 13 | `плохо` | `плохо` (5) — edge case, no change |
-| 14 | `муж против` | `муж против, не переносит лекарства` (35) |
+| `status` | `hot` или `warm` | По диспозиции из обзвона (см. таблицу ниже) |
+| `assigned_to` | `NULL` | Менеджер отвязывается |
+| `assigned_at` | `NULL` | Дата назначения стирается |
+| `available_from` | `today + 30 дней` | Контакт доступен через месяц |
 
-All `short_uz` examples must also be updated to ≤35 chars with matching content.
+**Маппинг диспозиции → статус** (функция `_resolve_status_from_last_added` в `callback_service.py`):
 
-### Files affected
-
-| File | Change |
+| Диспозиция при обзвоне | Статус при возврате |
 |---|---|
-| `potential/services/llm_normalizer.py` | Update rules 1, 2, 3e in `_SYSTEM_PROMPT_FULL`. Update all 19 `short_ru`/`short_uz` examples. Update `_SYSTEM_PROMPT_SHORT` limit. Update `_SHORT_MAX = 35`. |
-| `potential/models/llm.py` | `Field(max_length=25)` → `Field(max_length=35)` on `short_ru`/`short_uz` |
-| `docs/potential/llm-normalization.md` | Document new 35-char limit and "never drop" rule |
+| `wants_program` | `hot` |
+| `manually_added` | `hot` |
+| `thinking` | `warm` |
+| Неизвестная / отсутствует | `hot` (fallback) |
 
-### Validation
-Run `scripts/probe_full_text_format_v2.py` before and after to verify no regression.
+Логика: ищет **последний** event `added_to_pipeline`, берёт из его `payload.disposition` значение и маппит. Если нет event'а или диспозиция неизвестна — fallback `hot` + warning в лог.
+
+**Эту логику S26 НЕ меняет.** Она верная: `wants_program` = девушка хочет → hot, `manually_added` = менеджер добавил вручную через webapp → hot, `thinking` = думает → warm.
+
+### При архивации (`🗑 В архив`)
+
+Контакт **удаляется** из `contacts`. Атомарно в одной транзакции:
+
+1. INSERT event `contact_archived` в `candidate_events`
+2. UPDATE `contacts SET status = 'archived'`
+3. Копия в `contacts_trash` (данные контакта + телефоны в `contact_phones_trash`)
+4. DELETE из `contacts`
+
+`candidate_events` **сохраняются** (нет CASCADE на `contact_id`) — история действий менеджера доступна для аналитики.
+
+Менеджер автоматически "теряет" контакт — строки в `contacts` больше нет. Отдельно обнулять `assigned_to` не нужно.
 
 ---
 
-## Tests
-- Popup: verify `callback_answer.text` is set on happy-path in archive, return, fly_ok
-- Warm: verify return-to-queue always sets `status = 'warm'`
-- NOT_JOINED: verify card mode is NORMAL after `contact_not_joined_program` event
-- NOT_JOINED: verify `❌ ✈️ {date}` renders in Track D lines
-- NOT_JOINED: verify all 9 buttons visible after "Не попала"
-- NOT_JOINED: verify trainee can start new tracks after "Не попала"
-- LLM prompt: run probe script, verify medical details preserved in `full_*`
-- LLM prompt: verify `short_*` ≤35 chars in all examples and Pydantic model
+## Файлы
+
+| Файл | Изменение |
+|---|---|
+| `potential/.../templates/main_card.py` | Добавить `popup_archived()`, `popup_returned_to_queue()` |
+| `potential/.../handlers/archive/archive_flow.py` | Добавить popup на success path в `_archive_and_render` |
+| `potential/.../handlers/callback/return_flow.py` | Добавить popup на success path в `_return_and_render` |
+| `docs/potential/main-card.md` | Добавить секцию popup'ов |
+
+## Тесты
+
+- Popup архив: verify `callback_answer.text` == `popup_archived()` на success path
+- Popup возврат: verify `callback_answer.text` == `popup_returned_to_queue()` на success path
+- Popup идемпотентность: verify `CallbackAlreadyReturned` тоже показывает popup
 
 ## Spec sync
-- `docs/potential/main-card.md` — popup section, remove NOT_JOINED mode, update mode table
-- `docs/potential/final-flow.md` — "Не попала" no longer terminal
-- `docs/potential/llm-normalization.md` — document 35-char limit and "never drop medical details" rule
+
+- `docs/potential/main-card.md` — добавить секцию popup'ов для архива и возврата

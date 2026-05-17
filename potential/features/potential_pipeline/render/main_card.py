@@ -156,7 +156,24 @@ _REQUIRED_ANKETA_FIELDS: tuple[str, ...] = (
     "weight",
     "children_count",
     "cesarean_count",
+    "name",
+    "city",
 )
+
+
+def get_missing_anketa_fields(
+    contact: object,
+    *,
+    has_phones: bool,
+) -> list[str]:
+    """S32: return list of missing required fields (8-field validation)."""
+    missing: list[str] = []
+    if not has_phones:
+        missing.append("phone")
+    for field in _REQUIRED_ANKETA_FIELDS:
+        if getattr(contact, field, None) is None:
+            missing.append(field)
+    return missing
 
 
 def _is_track_a_active(track_a: PeriodTrackState) -> bool:
