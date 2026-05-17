@@ -68,6 +68,9 @@ from potential.features.potential_pipeline.render.flow_screen import (
 from potential.features.potential_pipeline.render.list_view import (
     fire_and_forget_list_render,
 )
+from potential.features.potential_pipeline.render.neg_event_line import (
+    render_neg_event_line,
+)
 from potential.features.potential_pipeline.render.llm_error_banner import (
     format_llm_error_banner,
 )
@@ -82,7 +85,10 @@ from potential.features.potential_pipeline.templates.main_card import (
 )
 from potential.models.card_data import PotentialCardData
 from potential.repositories.redis_potential_session import RedisPotentialSession
-from potential.services.history_suggestion import build_negative_event_suggestion
+from potential.services.history_suggestion import (
+    build_negative_event_suggestion,
+    find_last_negative_event,
+)
 from potential.services.protocols import (
     CardFetcher,
     ContactArchiver,
@@ -234,7 +240,14 @@ async def enter_archive_flow(
 
     header = _build_header(card)
     prompt = ArchiveFlowTemplates.preconfirm_prompt()
-    text = f"{header}\n\n{prompt}"
+
+    neg_event = find_last_negative_event(card.events)
+    neg_line = render_neg_event_line(neg_event, lang=_lang_var.get()) if neg_event else ""
+    parts = [header]
+    if neg_line:
+        parts.append(neg_line)
+    parts.append(prompt)
+    text = "\n\n".join(parts)
 
     kb = build_preconfirm_keyboard(
         has_negative_event=has_neg,
@@ -389,7 +402,15 @@ async def _show_confirmation(
         (full_uz or short_uz) if display_lang == "uz" else (full_ru or short_ru)
     )
     prompt = ArchiveFlowTemplates.confirmation_prompt()
-    text = f'{header}\n\n{prompt}\n\n"{_html.escape(reason_display)}"'
+    escaped = _html.escape(reason_display)
+    parts = [header]
+    if reason_code == "negative_event":
+        neg_event = find_last_negative_event(card.events)
+        if neg_event:
+            parts.append(render_neg_event_line(neg_event, lang=display_lang))
+    parts.append(f"<blockquote expandable>{escaped}</blockquote>")
+    parts.append(prompt)
+    text = "\n\n".join(parts)
 
     await edit_message(
         bot,
@@ -437,7 +458,14 @@ async def _rerender_preconfirm(
 
     header = _build_header(card)
     prompt = ArchiveFlowTemplates.preconfirm_prompt()
-    text = f"{header}\n\n{prompt}"
+
+    neg_event = find_last_negative_event(card.events)
+    neg_line = render_neg_event_line(neg_event, lang=_lang_var.get()) if neg_event else ""
+    parts = [header]
+    if neg_line:
+        parts.append(neg_line)
+    parts.append(prompt)
+    text = "\n\n".join(parts)
 
     data = await state.get_data()
     entry_msg_id = int(data["entry_msg_id"])
@@ -852,6 +880,7 @@ async def _archive_and_render(
         opened_contact_id=None,
     )
     fire_and_forget_list_render(bot, telegram_id, page_data, msg_id=entry_msg_id)
+    callback_answer.text = MainCardTemplates.popup_archived()
     logger.info(
         "archive_navigated_to_list",
         telegram_id=telegram_id,
