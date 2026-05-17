@@ -94,14 +94,11 @@ async def test_track_a_back_after_save_no_keyerror(
 
     # Note: no FSM state is set; if the handler peeked at FSM, it would
     # KeyError or use 0 as contact_id (which would break the assertion).
-    settings = MagicMock()
-    settings.call.webapp_url = ""
     await handle_back_to_submenu(
         cb,
         callback_data,
         card_fetcher=card_fetcher,
         session=AsyncMock(),
-        settings=settings,
         log_event=f"track_a_after_save_{action.value}",
     )
 
@@ -139,8 +136,6 @@ async def test_track_b_back_after_save_no_keyerror(
     card_fetcher = AsyncMock()
     card_fetcher.fetch_card = AsyncMock(return_value=card)
     bot = MagicMock()
-    settings = MagicMock()
-    settings.call.webapp_url = ""
     session = AsyncMock()
     callback_data = TrackBSub(action=action, contact_id=777)
 
@@ -149,7 +144,6 @@ async def test_track_b_back_after_save_no_keyerror(
         callback_data,
         card_fetcher,
         bot,
-        settings,
         session,
         log_event=f"track_b_after_save_{action.value}",
     )

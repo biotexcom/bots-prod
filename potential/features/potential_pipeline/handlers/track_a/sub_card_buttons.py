@@ -10,7 +10,6 @@ from aiogram import F, Router
 from aiogram.types import CallbackQuery
 from dishka.integrations.aiogram import FromDishka, inject
 
-from libs.config import Settings
 from potential.features.potential_pipeline.callbacks import (
     PeriodSub,
     PeriodSubAction,
@@ -31,7 +30,6 @@ async def handle_back_to_submenu(
     card_fetcher: CardFetcher,
     session: RedisPotentialSession,
     log_event: str,
-    settings: Settings,
 ) -> None:
     assert callback.from_user is not None
     assert callback.bot is not None
@@ -49,7 +47,6 @@ async def handle_back_to_submenu(
         telegram_id,
         card=card,
         msg_id=msg_id,
-        webapp_url=settings.call.webapp_url,
     )
     logger.info(log_event, telegram_id=telegram_id, contact_id=contact_id)
 
@@ -64,7 +61,6 @@ def create_period_sub_card_router() -> Router:
         callback_data: PeriodSub,
         card_fetcher: FromDishka[CardFetcher],
         session: FromDishka[RedisPotentialSession],
-        settings: FromDishka[Settings],
     ) -> None:
         await handle_back_to_submenu(
             callback,
@@ -72,7 +68,6 @@ def create_period_sub_card_router() -> Router:
             card_fetcher=card_fetcher,
             session=session,
             log_event="track_a_back_to_submenu_from_waiting",
-            settings=settings,
         )
 
     @router.callback_query(PeriodSub.filter(F.action == PeriodSubAction.COKE_BACK))
@@ -82,7 +77,6 @@ def create_period_sub_card_router() -> Router:
         callback_data: PeriodSub,
         card_fetcher: FromDishka[CardFetcher],
         session: FromDishka[RedisPotentialSession],
-        settings: FromDishka[Settings],
     ) -> None:
         await handle_back_to_submenu(
             callback,
@@ -90,7 +84,6 @@ def create_period_sub_card_router() -> Router:
             card_fetcher=card_fetcher,
             session=session,
             log_event="track_a_back_to_submenu_from_coke",
-            settings=settings,
         )
 
     return router

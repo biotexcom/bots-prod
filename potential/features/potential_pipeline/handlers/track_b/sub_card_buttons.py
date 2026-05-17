@@ -12,7 +12,6 @@ from aiogram.types import CallbackQuery
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
-from libs.config import Settings
 from potential.features.potential_pipeline.callbacks import (
     TrackBSub,
     TrackBSubAction,
@@ -34,7 +33,6 @@ async def _re_render_submenu(
     callback_data: TrackBSub,
     card_fetcher: CardFetcher,
     bot: Bot,
-    settings: Settings,
     session: RedisPotentialSession,
     *,
     log_event: str,
@@ -53,7 +51,6 @@ async def _re_render_submenu(
         telegram_id,
         card=card,
         msg_id=cb.message.message_id,
-        webapp_url=settings.call.webapp_url or "",
     )
     logger.info(log_event, telegram_id=telegram_id, contact_id=contact_id)
 
@@ -70,11 +67,10 @@ def create_sub_card_buttons_track_b_router() -> Router:
         callback_data: TrackBSub,
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
-        settings: FromDishka[Settings],
         session: FromDishka[RedisPotentialSession],
     ) -> None:
         await _re_render_submenu(
-            cb, callback_data, card_fetcher, bot, settings, session,
+            cb, callback_data, card_fetcher, bot, session,
             log_event="track_b_waiting_back_to_submenu",
         )
 
@@ -87,11 +83,10 @@ def create_sub_card_buttons_track_b_router() -> Router:
         callback_data: TrackBSub,
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
-        settings: FromDishka[Settings],
         session: FromDishka[RedisPotentialSession],
     ) -> None:
         await _re_render_submenu(
-            cb, callback_data, card_fetcher, bot, settings, session,
+            cb, callback_data, card_fetcher, bot, session,
             log_event="track_b_result_back_to_submenu",
         )
 
@@ -104,11 +99,10 @@ def create_sub_card_buttons_track_b_router() -> Router:
         callback_data: TrackBSub,
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
-        settings: FromDishka[Settings],
         session: FromDishka[RedisPotentialSession],
     ) -> None:
         await _re_render_submenu(
-            cb, callback_data, card_fetcher, bot, settings, session,
+            cb, callback_data, card_fetcher, bot, session,
             log_event="track_b_treatment_back_to_submenu",
         )
 
@@ -121,11 +115,10 @@ def create_sub_card_buttons_track_b_router() -> Router:
         callback_data: TrackBSub,
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
-        settings: FromDishka[Settings],
         session: FromDishka[RedisPotentialSession],
     ) -> None:
         await _re_render_submenu(
-            cb, callback_data, card_fetcher, bot, settings, session,
+            cb, callback_data, card_fetcher, bot, session,
             log_event="track_b_donor_back_to_submenu",
         )
 

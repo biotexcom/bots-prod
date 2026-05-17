@@ -32,14 +32,11 @@ async def test_back_fetches_and_renders_card() -> None:
     card_fetcher.fetch_card = AsyncMock(return_value=card)
     callback_data = PeriodSub(action=PeriodSubAction.WAITING_BACK, contact_id=42)
 
-    settings = MagicMock()
-    settings.call.webapp_url = "https://example.test"
     await handle_back_to_submenu(
         cb,
         callback_data,
         card_fetcher=card_fetcher,
         session=AsyncMock(),
-        settings=settings,
         log_event="x",
     )
     card_fetcher.fetch_card.assert_awaited_once_with(
@@ -57,15 +54,12 @@ async def test_back_uses_callback_data_contact_id_not_fsm() -> None:
     card_fetcher = AsyncMock()
     card_fetcher.fetch_card = AsyncMock(return_value=card)
     callback_data = PeriodSub(action=PeriodSubAction.COKE_BACK, contact_id=777)
-    settings = MagicMock()
-    settings.call.webapp_url = "https://example.test"
 
     await handle_back_to_submenu(
         cb,
         callback_data,
         card_fetcher=card_fetcher,
         session=AsyncMock(),
-        settings=settings,
         log_event="x",
     )
     card_fetcher.fetch_card.assert_awaited_once_with(

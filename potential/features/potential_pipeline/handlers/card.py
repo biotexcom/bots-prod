@@ -266,7 +266,6 @@ async def handle_pot_card_action(
             telegram_id,
             card=card,
             msg_id=msg_id,
-            webapp_url=settings.call.webapp_url,
         )
         logger.info(
             "period_menu_render",
@@ -314,7 +313,6 @@ async def handle_pot_card_action(
             telegram_id,
             card=card,
             msg_id=msg_id,
-            webapp_url=settings.call.webapp_url,
         )
         logger.info(
             "analyses_menu_render",
