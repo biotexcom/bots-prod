@@ -97,13 +97,15 @@ def test_text_s20_format_uz(uz: None) -> None:
     assert "topshirgan" not in text
 
 
-def test_keyboard_2x2_layout(ru: None) -> None:
+def test_keyboard_layout(ru: None) -> None:
+    """S32: 2+2+1 layout (ok/treatment, reschedule/rejected, back)."""
     _ = ru
     kb = build_sub_analyses_result_keyboard(contact_id=42)
     rows = kb.inline_keyboard
-    assert len(rows) == 2
-    assert [b.text for b in rows[0]] == ["🟢 Всё ок", "🤒 Лечение"]
-    assert [b.text for b in rows[1]] == ["◀ Назад", "🔴 Не подходит"]
+    assert len(rows) == 3
+    assert [b.text for b in rows[0]] == ["🟢 Готова", "🤒 Лечение"]
+    assert [b.text for b in rows[1]] == ["📅 Перенести", "🔴 Не подходит"]
+    assert [b.text for b in rows[2]] == ["◀ Назад"]
 
 
 def test_all_buttons_blue(ru: None) -> None:

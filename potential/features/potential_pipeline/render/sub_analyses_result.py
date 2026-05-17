@@ -66,9 +66,10 @@ def build_sub_analyses_result_keyboard(*, contact_id: int) -> InlineKeyboardMark
                 _btn(t.btn_verdict_treatment(), A.VERDICT_TREATMENT, contact_id=cid),
             ],
             [
-                _btn(t.btn_back(), A.RESULT_BACK, contact_id=cid),
+                _btn(t.btn_result_reschedule(), A.RESULT_RESCHEDULE, contact_id=cid),
                 _btn(t.btn_verdict_rejected(), A.VERDICT_REJECTED, contact_id=cid),
             ],
+            [_btn(t.btn_back(), A.RESULT_BACK, contact_id=cid)],
         ],
     )
 

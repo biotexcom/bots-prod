@@ -50,13 +50,13 @@ def test_btn_donor_ok_bilingual(uz_lang: None) -> None:
     _ = uz_lang
     out = SubDonorVerdictTemplates.btn_donor_ok()
     assert "🟢" in out
-    assert "Mos" in out
+    assert "Tayyor" in out
 
 
 def test_btn_donor_rejected_bilingual_ru(ru_lang: None) -> None:
     _ = ru_lang
     out = SubDonorVerdictTemplates.btn_donor_rejected()
-    assert "❌" in out
+    assert "🔴" in out
     assert "Не подходит" in out
 
 

@@ -157,7 +157,7 @@ class SubAnalysesResultTemplates:
 
     @staticmethod
     def btn_verdict_ok() -> str:
-        return _t(ru="🟢 Всё ок", uz="🟢 Hammasi yaxshi")
+        return _t(ru="🟢 Готова", uz="🟢 Tayyor")
 
     @staticmethod
     def btn_verdict_treatment() -> str:
@@ -166,6 +166,10 @@ class SubAnalysesResultTemplates:
     @staticmethod
     def btn_verdict_rejected() -> str:
         return _t(ru="🔴 Не подходит", uz="🔴 Mos emas")
+
+    @staticmethod
+    def btn_result_reschedule() -> str:
+        return _t(ru="📅 Перенести", uz="📅 Ko'chirish")
 
     @staticmethod
     def btn_cancel_step() -> str:
@@ -236,15 +240,15 @@ class SubTreatmentTemplates:
 
     @staticmethod
     def btn_done() -> str:
-        return _t(ru="🟢 Готово", uz="🟢 Tayyor")
+        return _t(ru="🟢 Готова", uz="🟢 Tayyor")
 
     @staticmethod
-    def btn_reschedule() -> str:
-        return _t(ru="📅 Перенести", uz="📅 Ko'chirish")
+    def btn_prolong() -> str:
+        return _t(ru="📅 Продлить", uz="📅 Uzaytirish")
 
     @staticmethod
     def btn_cancel() -> str:
-        return _t(ru="❌ Не лечилась", uz="❌ Davolanmagan")
+        return _t(ru="❌ Не лечится", uz="❌ Davolanmayapti")
 
     @staticmethod
     def btn_cancel_step() -> str:
@@ -666,11 +670,15 @@ class SubDonorVerdictTemplates:
 
     @staticmethod
     def btn_donor_ok() -> str:
-        return _t(ru="🟢 Подходит", uz="🟢 Mos")
+        return _t(ru="🟢 Готова", uz="🟢 Tayyor")
 
     @staticmethod
     def btn_donor_rejected() -> str:
-        return _t(ru="❌ Не подходит", uz="❌ Mos emas")
+        return _t(ru="🔴 Не подходит", uz="🔴 Mos emas")
+
+    @staticmethod
+    def btn_donor_reschedule() -> str:
+        return _t(ru="📅 Перенести", uz="📅 Ko'chirish")
 
     @staticmethod
     def btn_back() -> str:

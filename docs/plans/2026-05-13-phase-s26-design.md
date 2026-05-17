@@ -4,14 +4,14 @@
 
 **Суть:** кнопки `🗑 В архив` и `↩️ В обзвон` после успешного действия молча переходят на список без обратной связи. S26 добавляет popup-toast и улучшает UX обоих flow.
 
-**Что делаем:**
+**Что делаем (оба flow — возврат И архив):**
 1. Popup `🗑 Перемещена в архив` на success path архивации
 2. Popup `↩️ Возвращена в обзвон` на success path возврата
-3. Preconfirm возврата: показывать ТОЛЬКО последний негативный event (не все track lines)
-4. Preconfirm возврата: убрать текст «Выбери причину:»
-5. LLM ввод: унифицированный prompt `«Введите текст…»`
-6. Убрать шаг LLM подтверждение (Сохранить/Исправить) — после LLM сразу confirmation
-7. Confirmation: expandable `<blockquote>` вместо кавычек `"причина"`
+3. Preconfirm (оба flow): показывать ТОЛЬКО последний негативный event (одну track line), не все track lines
+4. Preconfirm (оба flow): убрать текст «Выбери причину:»
+5. LLM ввод (оба flow): унифицированный prompt `«Введите текст…»` из `libs/templates/flows.py`
+6. Confirmation (оба flow): expandable `<blockquote>` вместо кавычек `"причина"`
+7. Удалить мёртвый код: `text_confirm()`, `text_llm_failed()`, `text_manual_prompt()` в обоих шаблонах (не используются — LLM Сохранить/Исправить уже убран в коде)
 
 **Что НЕ делаем:**
 - LLM prompt (35 символов, "never drop") — **уже реализовано** в предыдущих фазах
@@ -953,14 +953,200 @@ if callback_answer is not None:
 
 ---
 
-## Изменения от текущего кода (итого)
+## СЕЙЧАС vs ДОЛЖНО БЫТЬ (точное сравнение)
 
-1. **Popup на success path** — архив + возврат (новые шаблоны в `templates/main_card.py`)
-2. **Preconfirm возврата И архива** — показывать ТОЛЬКО последний негативный event track line (одну), не все track lines
-3. **Preconfirm возврата** — убрать текст «Выбери причину:», оставить только `↩️ В обзвон`
-4. **LLM ввод (оба flow)** — унифицированный prompt `«Введите текст…»` (из `libs/templates/flows.py`)
-5. **Убрать шаг LLM подтверждение (оба flow)** (Сохранить/Исправить) — после LLM нормализации сразу confirmation
-6. **Confirmation (оба flow)** — `<blockquote expandable>` вместо кавычек `"причина"`
+### Preconfirm — ВОЗВРАТ (`↩️ В обзвон`)
+
+**СЕЙЧАС** (код: `return_flow.py::enter_return_flow`):
+```
+👩 Саида                              ← subcard header (имя + возраст/город)
+29 лет  📍 Ташкент
+
+🎯 Сурмама                            ← программа
+
+↩️ В обзвон                           ← preconfirm_prompt()
+
+Выбери причину:                        ← ← ← УБРАТЬ
+
+┌──────────────┬──────────────┐
+│ 📋 Готовая    │ ✏️ Своя      │
+├──────────────┴──────────────┤
+│          ◀ Назад            │
+└─────────────────────────────┘
+```
+Track lines НЕ показываются. Neg event НЕ показывается.
+
+**ДОЛЖНО БЫТЬ:**
+```
+👩 Саида
+29 лет  📍 Ташкент
+
+🎯 Сурмама
+
+❌ 💊 14 мая 7/21                      ← ← ← ДОБАВИТЬ: последний neg event (одна track line)
+  «таблетки горькие»                   ← ← ← ДОБАВИТЬ: short текст neg event
+
+↩️ В обзвон                           ← оставить
+
+                                       ← «Выбери причину:» УБРАНА
+
+┌──────────────┬──────────────┐
+│ 📋 Готовая    │ ✏️ Своя      │
+├──────────────┴──────────────┤
+│          ◀ Назад            │
+└─────────────────────────────┘
+```
+Если нет neg event → track line не показывается (пустое место).
+
+### Preconfirm — АРХИВ (`🗑 В архив`)
+
+**СЕЙЧАС** (код: `archive_flow.py::enter_archive_flow`):
+```
+👩 Саида                              ← subcard header
+29 лет  📍 Ташкент
+
+🎯 Сурмама
+
+🗑 Архив                               ← preconfirm_prompt()
+
+Выбери причину:                        ← ← ← УБРАТЬ
+
+┌──────────────┬──────────────┐
+│ 📋 Готовая    │ ✏️ Своя      │
+├──────────────┼──────────────┤
+│ 👴 Возраст   │ ✂️ Кесарево  │
+├──────────────┼──────────────┤
+│ ◀ Назад      │ 👶 Без детей │
+└──────────────┴──────────────┘
+```
+Track lines НЕ показываются. Neg event НЕ показывается.
+
+**ДОЛЖНО БЫТЬ:**
+```
+👩 Саида
+29 лет  📍 Ташкент
+
+🎯 Сурмама
+
+❌ 💊 14 мая 7/21                      ← ← ← ДОБАВИТЬ: последний neg event
+  «таблетки горькие»                   ← ← ← ДОБАВИТЬ: short текст
+
+🗑 Архив                               ← оставить
+
+                                       ← «Выбери причину:» УБРАНА
+
+┌──────────────┬──────────────┐
+│ 📋 Готовая    │ ✏️ Своя      │
+├──────────────┼──────────────┤
+│ 👴 Возраст   │ ✂️ Кесарево  │
+├──────────────┼──────────────┤
+│ ◀ Назад      │ 👶 Без детей │
+└──────────────┴──────────────┘
+```
+
+### Confirmation — ОБА flow
+
+**СЕЙЧАС** (код: `_show_confirmation` в обоих flow):
+```
+👩 Саида
+29 лет  📍 Ташкент
+
+🎯 Сурмама
+
+↩️ Вернуть в обзвон?                   (или 🗑 Архивировать?)
+
+"таблетки горькие"                     ← причина в КАВЫЧКАХ
+
+┌──────────────┬──────────────┐
+│ ✅ Да         │ ❌ Нет       │
+└──────────────┴──────────────┘
+```
+Текст: `f'{header}\n\n{prompt}\n\n"{reason}"'` — кавычки вокруг причины.
+
+**ДОЛЖНО БЫТЬ:**
+```
+👩 Саида
+29 лет  📍 Ташкент
+
+🎯 Сурмама
+
+❌ 💊 14 мая 7/21                      ← ← ← ДОБАВИТЬ: track line neg event (если 📋 Готовая)
+▶ таблетки горькие                     ← ← ← ЗАМЕНИТЬ: <blockquote expandable> вместо кавычек
+
+↩️ Вернуть в обзвон?                   (или 🗑 Архивировать?)
+
+┌──────────────┬──────────────┐
+│ ✅ Да         │ ❌ Нет       │
+└──────────────┴──────────────┘
+```
+
+### LLM ввод — ОБА flow
+
+**СЕЙЧАС** (код: `text_prompt()` в `callback_flow.py` и `archive_flow.py`):
+```
+👩 Саида
+29 лет  📍 Ташкент
+
+🎯 Сурмама
+
+↩️ В обзвон                            (или 🗑 В архив)
+
+Напиши причину                         ← ← ← кастомный текст
+
+┌─────────────────────────────┐
+│          ◀ Отмена           │
+└─────────────────────────────┘
+```
+
+**ДОЛЖНО БЫТЬ:**
+```
+👩 Саида
+29 лет  📍 Ташкент
+
+🎯 Сурмама                            ← программа: «Сурмама» или «Сурмама + донор» или пусто (нет программы)
+
+↩️ В обзвон                            (или 🗑 В архив)
+
+«Введите текст…»                      ← ← ← унифицированный prompt из libs/templates/flows.py
+
+┌─────────────────────────────┐
+│          ◀ Отмена           │
+└─────────────────────────────┘
+```
+
+### LLM после нормализации — ОБА flow
+
+**СЕЙЧАС:** `on_input_save` → LLM нормализует → **сразу** `_show_confirmation()`. Шага Сохранить/Исправить **УЖЕ НЕТ** в коде (правильно).
+
+`text_confirm()`, `text_llm_failed()`, `text_manual_prompt()` в шаблонах обоих flow — **мёртвый код**, не вызывается. Удалить.
+
+### Popup на success — ОБА flow
+
+**СЕЙЧАС:** после `fire_and_forget_list_render()` popup **НЕТ** — молчаливый переход на список.
+
+**ДОЛЖНО БЫТЬ:**
+```python
+if callback_answer is not None:
+    callback_answer.text = MainCardTemplates.popup_archived()       # архив
+    callback_answer.text = MainCardTemplates.popup_returned_to_queue()  # возврат
+```
+
+---
+
+## Итого — что менять в коде
+
+| # | Что | Где | Действие |
+|---|---|---|---|
+| 1 | Popup архив | `archive_flow.py::_archive_and_render` | Добавить `callback_answer.text = popup_archived()` на success path |
+| 2 | Popup возврат | `return_flow.py::_return_and_render` | Добавить `callback_answer.text = popup_returned_to_queue()` на success path |
+| 3 | Popup шаблоны | `templates/main_card.py` | Добавить `popup_archived()`, `popup_returned_to_queue()` |
+| 4 | «Выбери причину:» возврат | `templates/callback_flow.py::preconfirm_prompt()` | Убрать `\n\nВыбери причину:` из строки |
+| 5 | «Выбери причину:» архив | `templates/archive_flow.py::preconfirm_prompt()` | Убрать `\n\nВыбери причину:` из строки |
+| 6 | Neg event track line на preconfirm | `return_flow.py::enter_return_flow` + `archive_flow.py::enter_archive_flow` | В `text` добавить track line последнего neg event между header и prompt |
+| 7 | Neg event track line на confirmation | `return_flow.py::_show_confirmation` + `archive_flow.py::_show_confirmation` | В `text` добавить track line последнего neg event |
+| 8 | Expandable вместо кавычек | `return_flow.py::_show_confirmation` + `archive_flow.py::_show_confirmation` | `<blockquote expandable>reason</blockquote>` вместо `"reason"` |
+| 9 | LLM prompt | `templates/callback_flow.py::text_prompt()` + `templates/archive_flow.py::text_prompt()` | Заменить на `FlowPrompts.text_input()` из `libs/templates/flows.py` |
+| 10 | Мёртвый код | `templates/callback_flow.py` + `templates/archive_flow.py` | Удалить `text_confirm()`, `text_llm_failed()`, `text_manual_prompt()` |
 
 ---
 
@@ -969,9 +1155,10 @@ if callback_answer is not None:
 | Файл | Изменение |
 |---|---|
 | `potential/.../templates/main_card.py` | Добавить `popup_archived()`, `popup_returned_to_queue()` |
-| `potential/.../templates/callback_flow.py` | Убрать «Выбери причину:» из `preconfirm_prompt()`. Убрать `text_confirm()`, `text_llm_failed()`, `text_manual_prompt()`. Заменить `confirmation_prompt()` — expandable вместо кавычек |
-| `potential/.../handlers/callback/return_flow.py` | Добавить popup на success path. Добавить track line последнего neg event на preconfirm. Убрать LLM confirm step. Перейти на `flow_prompt_text_input` |
-| `potential/.../handlers/archive/archive_flow.py` | Добавить popup на success path в `_archive_and_render` |
+| `potential/.../templates/callback_flow.py` | Убрать «Выбери причину:» из `preconfirm_prompt()`. Заменить LLM prompt на `FlowPrompts.text_input()`. Удалить мёртвый код: `text_confirm()`, `text_llm_failed()`, `text_manual_prompt()` |
+| `potential/.../templates/archive_flow.py` | Убрать «Выбери причину:» из `preconfirm_prompt()`. Заменить LLM prompt на `FlowPrompts.text_input()`. Удалить мёртвый код: `text_confirm()`, `text_llm_failed()`, `text_manual_prompt()` |
+| `potential/.../handlers/callback/return_flow.py` | Добавить popup на success path. Добавить track line последнего neg event на preconfirm и confirmation. Expandable вместо кавычек в confirmation |
+| `potential/.../handlers/archive/archive_flow.py` | Добавить popup на success path. Добавить track line последнего neg event на preconfirm и confirmation. Expandable вместо кавычек в confirmation |
 | `docs/potential/main-card.md` | Добавить секцию popup'ов |
 
 ## Тесты
@@ -979,10 +1166,11 @@ if callback_answer is not None:
 - Popup архив: verify `callback_answer.text` == `popup_archived()` на success path
 - Popup возврат: verify `callback_answer.text` == `popup_returned_to_queue()` на success path
 - Popup идемпотентность: `CallbackAlreadyReturned` тоже показывает popup
-- Preconfirm возврата: verify track line = ТОЛЬКО последний neg event
-- Preconfirm возврата: verify текст НЕ содержит «Выбери причину:»
-- LLM: verify prompt = `«Введите текст…»`
-- Confirmation: verify expandable blockquote вместо кавычек
+- Preconfirm (оба flow): verify track line = ТОЛЬКО последний neg event (одна строка)
+- Preconfirm (оба flow): verify текст НЕ содержит «Выбери причину:»
+- LLM (оба flow): verify prompt = `«Введите текст…»`
+- Confirmation (оба flow): verify `<blockquote expandable>` вместо кавычек `"причина"`
+- Confirmation (оба flow): verify track line neg event показывается
 
 ## Spec sync
 

@@ -225,8 +225,9 @@ class TrackBSubAction(StrEnum):
     TREATMENT_BACK = "treatment_back"  # [◀ Назад]
 
     # Sub-donor-verdict card (sur+donor program, 1st verdict ok, awaiting 2nd):
-    DONOR_OK = "donor_ok"  # [✅ Подходит] — S15c2 DatePicker
-    DONOR_REJECTED = "donor_rejected"  # [❌ Не подходит] — S15c2 LLM
+    DONOR_OK = "donor_ok"  # [🟢 Готова] — S15c2 DatePicker
+    DONOR_REJECTED = "donor_rejected"  # [🔴 Не подходит] — S15c2 LLM
+    DONOR_RESCHEDULE = "donor_resc"  # [📅 Перенести] — S32
     DONOR_BACK = "donor_back"  # [◀ Назад]
 
 

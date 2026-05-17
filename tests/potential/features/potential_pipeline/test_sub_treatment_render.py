@@ -140,12 +140,13 @@ def test_sub_treatment_omits_expandable_when_full_text_empty(ru: None) -> None:
 
 
 def test_keyboard_2x2_layout(ru: None) -> None:
+    """S32: Готова/Продлить, Назад/Не лечится."""
     _ = ru
     kb = build_sub_treatment_keyboard(contact_id=42)
     rows = kb.inline_keyboard
     assert len(rows) == 2
-    assert [b.text for b in rows[0]] == ["🟢 Готово", "📅 Перенести"]
-    assert [b.text for b in rows[1]] == ["◀ Назад", "❌ Не лечилась"]
+    assert [b.text for b in rows[0]] == ["🟢 Готова", "📅 Продлить"]
+    assert [b.text for b in rows[1]] == ["◀ Назад", "❌ Не лечится"]
 
 
 def test_all_buttons_blue(ru: None) -> None:
