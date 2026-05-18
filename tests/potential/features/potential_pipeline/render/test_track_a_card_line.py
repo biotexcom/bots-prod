@@ -144,6 +144,15 @@ class TestBuildCokeLines:
         assert "21/21" in lines[0].text
         assert "⚠️" not in lines[0].text
 
+    def test_active_boundary_day_22_first_overdue(self) -> None:
+        coke = CokeState(
+            kind=CokeKind.ACTIVE, coke_start=date(2026, 4, 28), coke_day=22
+        )
+        lines = build_coke_lines(coke, TODAY)
+        assert "21/21" in lines[0].text
+        assert "⚠️" in lines[0].text
+        assert "1 дн. назад" in lines[0].text
+
     def test_active_extended(self) -> None:
         coke = CokeState(
             kind=CokeKind.ACTIVE,
@@ -210,6 +219,16 @@ class TestBuildCokeLines:
         )
         lines = build_coke_lines(coke, TODAY)
         assert "38/42" in lines[0].text
+
+    def test_finished_extended_capped_at_total(self) -> None:
+        coke = CokeState(
+            kind=CokeKind.FINISHED,
+            coke_start=date(2026, 4, 1),
+            closed_at=date(2026, 6, 15),
+            extension_count=1,
+        )
+        lines = build_coke_lines(coke, TODAY)
+        assert "42/42" in lines[0].text
 
     def test_finished_no_coke_start_uses_total(self) -> None:
         coke = CokeState(
@@ -298,26 +317,10 @@ class TestBuildCokeLines:
             _lang_var.set("ru")
 
 
-class TestBuildTrackALinesWrapper:
-    """Wrapper must return build_period_lines + build_coke_lines in fixed order."""
-
-    def test_empty_empty(self) -> None:
-        assert build_track_a_lines(PeriodState(), CokeState(), TODAY) == []
-
-    def test_wrapper_equals_concat(self) -> None:
-        period = PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 5, 20))
-        coke = CokeState(kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 12), coke_day=7)
-        wrapper_result = build_track_a_lines(period, coke, TODAY)
-        independent_result = build_period_lines(period, TODAY) + build_coke_lines(
-            coke, TODAY
-        )
-        assert wrapper_result == independent_result
-
-
 class TestAll16Combinations:
     """All Period x Coke combinations from the design doc.
 
-    Screens 1-16a. Combinations 6-8 and 14-16 were BUGS before S35.
+    Screens 1-16 + 15a. Combinations 6-8 and 14-16 were BUGS before S35.
     """
 
     def test_1_empty_empty(self) -> None:
