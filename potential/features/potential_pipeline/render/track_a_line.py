@@ -52,6 +52,51 @@ def build_coke_track_line(coke: CokeState, today: date) -> TrackLine | None:
     )
 
 
+def build_coke_lines(coke: CokeState, today: date) -> list[TrackLine]:
+    raise NotImplementedError
+
+
+def build_period_lines(period: PeriodState, today: date) -> list[TrackLine]:
+    if period.kind == PeriodKind.EMPTY:
+        return []
+
+    if period.kind == PeriodKind.WAITING:
+        if period.expected is None:
+            return []
+        circle = status_circle(period.expected, today)
+        return [
+            TrackLine(
+                sort_date=period.expected,
+                text=f"{circle} {format_date_with_relative('🌙', period.expected, today)}",
+                full_ru=period.full_ru,
+                full_uz=period.full_uz,
+            )
+        ]
+
+    if period.kind == PeriodKind.STARTED:
+        if period.period_date is None:
+            return []
+        return [
+            _period_success_line(
+                period.period_date, today, period.full_ru, period.full_uz
+            )
+        ]
+
+    if period.kind == PeriodKind.CANCELLED:
+        if period.closed_at is None:
+            return []
+        return [
+            TrackLine(
+                sort_date=period.closed_at,
+                text=f"❌ 🌙 {format_day_month_short(period.closed_at, today=today)}",
+                full_ru=period.full_ru,
+                full_uz=period.full_uz,
+            )
+        ]
+
+    return []
+
+
 def build_track_a_lines(
     period: PeriodState,
     coke: CokeState,
