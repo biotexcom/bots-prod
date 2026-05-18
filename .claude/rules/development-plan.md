@@ -69,14 +69,15 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 | Phase | Status | Design | Plan |
 |---|---|---|---|
 | 83 — SIP cause codes (FAIL/18, FAIL/31, FAIL/65) + retry card + auto-trash | scoped | `docs/plans/2026-05-05-phase-83-design.md` | — |
+| 84 — Webhook render retry + refresh silent exit fix | designed | `docs/plans/2026-05-18-phase-84-design.md` | — |
 
 ### potential
 
 | Phase | Status | Design | Plan |
 |---|---|---|---|
-| S26 — potential pipeline UX improvements | designed | `docs/plans/2026-05-13-phase-s26-design.md` | — |
 | S33 — pipeline analytics: manager action tracking + order compliance | symbolic | — | — |
 | S34 — Claude Code normalization service (Channels + CLAUDE.md rules) | symbolic | `docs/plans/2026-05-17-phase-s34-design.md` | — |
+| S35 — Period + Coke independence (renderer split + calendar header fix) | designed | `docs/plans/2026-05-18-phase-s35-design.md` | — |
 
 ## Persistent project rules (apply to every phase)
 - **Bilingual UI** — every trainee-facing string via `libs.i18n._t(ru, uz)`. Hardcoded Russian forbidden except for persisted enum values, log event names, exception messages, code comments. See `.claude/rules/templates.md`.
