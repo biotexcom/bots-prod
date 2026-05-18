@@ -280,3 +280,243 @@ class TestBuildCokeLines:
     def test_stopped_no_closed_at_returns_empty(self) -> None:
         coke = CokeState(kind=CokeKind.STOPPED, closed_at=None)
         assert build_coke_lines(coke, TODAY) == []
+
+
+class TestBuildTrackALinesWrapper:
+    """Wrapper must return build_period_lines + build_coke_lines in fixed order."""
+
+    def test_empty_empty(self) -> None:
+        assert build_track_a_lines(PeriodState(), CokeState(), TODAY) == []
+
+    def test_wrapper_equals_concat(self) -> None:
+        period = PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 5, 20))
+        coke = CokeState(
+            kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 12), coke_day=7
+        )
+        wrapper_result = build_track_a_lines(period, coke, TODAY)
+        independent_result = build_period_lines(period, TODAY) + build_coke_lines(
+            coke, TODAY
+        )
+        assert wrapper_result == independent_result
+
+
+class TestAll16Combinations:
+    """All Period x Coke combinations from the design doc.
+
+    Screens 1-16a. Combinations 6-8 and 14-16 were BUGS before S35.
+    """
+
+    def test_1_empty_empty(self) -> None:
+        lines = build_track_a_lines(PeriodState(), CokeState(), TODAY)
+        assert lines == []
+
+    def test_2_waiting_empty(self) -> None:
+        lines = build_track_a_lines(
+            PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 5, 20)),
+            CokeState(),
+            TODAY,
+        )
+        assert len(lines) == 1
+        assert "🌙" in lines[0].text
+
+    def test_3_waiting_finished(self) -> None:
+        lines = build_track_a_lines(
+            PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 5, 20)),
+            CokeState(
+                kind=CokeKind.FINISHED,
+                coke_start=date(2026, 4, 20),
+                closed_at=date(2026, 5, 10),
+            ),
+            TODAY,
+        )
+        assert len(lines) == 2
+        assert "🌙" in lines[0].text
+        assert "🟢 💊" in lines[1].text
+        assert "21/21" in lines[1].text
+
+    def test_4_waiting_stopped(self) -> None:
+        lines = build_track_a_lines(
+            PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 5, 20)),
+            CokeState(
+                kind=CokeKind.STOPPED,
+                closed_at=date(2026, 5, 5),
+                coke_total_days=16,
+            ),
+            TODAY,
+        )
+        assert len(lines) == 2
+        assert "🌙" in lines[0].text
+        assert "❌ 💊" in lines[1].text
+        assert "16/21" in lines[1].text
+
+    def test_5_started_empty(self) -> None:
+        lines = build_track_a_lines(
+            PeriodState(kind=PeriodKind.STARTED, period_date=date(2026, 5, 10)),
+            CokeState(),
+            TODAY,
+        )
+        assert len(lines) == 1
+        assert "🟢 🌙" in lines[0].text
+
+    def test_6_started_active(self) -> None:
+        lines = build_track_a_lines(
+            PeriodState(kind=PeriodKind.STARTED, period_date=date(2026, 5, 10)),
+            CokeState(
+                kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 12), coke_day=7
+            ),
+            TODAY,
+        )
+        assert len(lines) == 2
+        assert "🟢 🌙" in lines[0].text
+        assert "💊" in lines[1].text
+        assert "7/21" in lines[1].text
+
+    def test_7_started_finished(self) -> None:
+        lines = build_track_a_lines(
+            PeriodState(kind=PeriodKind.STARTED, period_date=date(2026, 4, 25)),
+            CokeState(
+                kind=CokeKind.FINISHED,
+                coke_start=date(2026, 4, 27),
+                closed_at=date(2026, 5, 17),
+            ),
+            TODAY,
+        )
+        assert len(lines) == 2
+        assert "🟢 🌙" in lines[0].text
+        assert "🟢 💊" in lines[1].text
+
+    def test_8_started_stopped(self) -> None:
+        lines = build_track_a_lines(
+            PeriodState(kind=PeriodKind.STARTED, period_date=date(2026, 4, 25)),
+            CokeState(
+                kind=CokeKind.STOPPED,
+                closed_at=date(2026, 5, 12),
+                coke_total_days=16,
+            ),
+            TODAY,
+        )
+        assert len(lines) == 2
+        assert "🟢 🌙" in lines[0].text
+        assert "❌ 💊" in lines[1].text
+
+    def test_9_cancelled_empty(self) -> None:
+        lines = build_track_a_lines(
+            PeriodState(kind=PeriodKind.CANCELLED, closed_at=date(2026, 5, 16)),
+            CokeState(),
+            TODAY,
+        )
+        assert len(lines) == 1
+        assert "❌ 🌙" in lines[0].text
+
+    def test_10_cancelled_finished(self) -> None:
+        lines = build_track_a_lines(
+            PeriodState(kind=PeriodKind.CANCELLED, closed_at=date(2026, 5, 16)),
+            CokeState(
+                kind=CokeKind.FINISHED,
+                coke_start=date(2026, 4, 27),
+                closed_at=date(2026, 5, 17),
+            ),
+            TODAY,
+        )
+        assert len(lines) == 2
+        assert "❌ 🌙" in lines[0].text
+        assert "🟢 💊" in lines[1].text
+
+    def test_11_cancelled_stopped(self) -> None:
+        lines = build_track_a_lines(
+            PeriodState(kind=PeriodKind.CANCELLED, closed_at=date(2026, 5, 16)),
+            CokeState(
+                kind=CokeKind.STOPPED,
+                closed_at=date(2026, 5, 12),
+                coke_total_days=16,
+            ),
+            TODAY,
+        )
+        assert len(lines) == 2
+        assert "❌ 🌙" in lines[0].text
+        assert "❌ 💊" in lines[1].text
+
+    def test_12_empty_active_new_s35(self) -> None:
+        lines = build_track_a_lines(
+            PeriodState(),
+            CokeState(
+                kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 12), coke_day=7
+            ),
+            TODAY,
+        )
+        assert len(lines) == 1
+        assert "💊" in lines[0].text
+        assert "7/21" in lines[0].text
+
+    def test_13_empty_finished_new_s35(self) -> None:
+        lines = build_track_a_lines(
+            PeriodState(),
+            CokeState(
+                kind=CokeKind.FINISHED,
+                coke_start=date(2026, 4, 20),
+                closed_at=date(2026, 5, 10),
+            ),
+            TODAY,
+        )
+        assert len(lines) == 1
+        assert "🟢 💊" in lines[0].text
+
+    def test_14_empty_stopped_new_s35(self) -> None:
+        lines = build_track_a_lines(
+            PeriodState(),
+            CokeState(
+                kind=CokeKind.STOPPED,
+                closed_at=date(2026, 5, 5),
+                coke_total_days=16,
+            ),
+            TODAY,
+        )
+        assert len(lines) == 1
+        assert "❌ 💊" in lines[0].text
+
+    def test_15_waiting_active_new_s35(self) -> None:
+        lines = build_track_a_lines(
+            PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 5, 20)),
+            CokeState(
+                kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 12), coke_day=7
+            ),
+            TODAY,
+        )
+        assert len(lines) == 2
+        assert "🌙" in lines[0].text
+        assert "💊" in lines[1].text
+
+    def test_15a_waiting_active_both_overdue(self) -> None:
+        lines = build_track_a_lines(
+            PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 5, 10)),
+            CokeState(
+                kind=CokeKind.ACTIVE, coke_start=date(2026, 4, 20), coke_day=29
+            ),
+            TODAY,
+        )
+        assert len(lines) == 2
+        assert lines[0].text.startswith("🟠")
+        assert lines[1].text.startswith("🟠")
+
+    def test_16_cancelled_active_new_s35(self) -> None:
+        lines = build_track_a_lines(
+            PeriodState(kind=PeriodKind.CANCELLED, closed_at=date(2026, 5, 16)),
+            CokeState(
+                kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 12), coke_day=7
+            ),
+            TODAY,
+        )
+        assert len(lines) == 2
+        assert "❌ 🌙" in lines[0].text
+        assert "💊" in lines[1].text
+
+
+class TestCokeSortDate:
+    def test_coke_sort_date_uses_end_day_not_start(self) -> None:
+        coke = CokeState(
+            kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 1), coke_day=10
+        )
+        line = build_coke_track_line(coke, date(2026, 5, 11))
+        assert line is not None
+        expected_end_day = date(2026, 5, 21)
+        assert line.sort_date == expected_end_day
