@@ -84,9 +84,13 @@ Track lines: 🔖 Другое FIRST, then A → B → D (not sorted by date). E
 | DIF cancelled | `❌ 💉 1 мая` |
 | Flight cancelled | `❌ ✈️ 25 мая` |
 
+**Coke stopped with counter (S28):** `❌ 💊 5 мая 16/21` — shows actual days taken out of total.
+**Coke stopped zero days:** `❌ 💊 5 мая` — no counter when `coke_total_days == 0`.
 **No text labels** — icon communicates the track type.
 **No «short»** — only `<blockquote expandable>` for full text.
-**Multi-line tracks:** Track A shows ✅ 🌙 + 💊 when coke active. Track B shows ✅ 🧪 + 🤒/🥼 when multi-step.
+**Multi-line tracks (S35 — independent):** Track A renders 🌙 and 💊 independently — `build_period_lines(period, today)` + `build_coke_lines(coke, today)`. All 16 Period × Coke combinations work (4 PeriodKind × 4 CokeKind). `build_track_a_lines` is a thin wrapper: `period_lines + coke_lines`. Track B shows 🧪 + 🤒/🥼 when multi-step.
+**Flow screen track context (S35):** `track_context="period"` shows only 🌙 lines; `track_context="coke"` shows only 💊 lines (all CokeKind states, not just ACTIVE).
+**Calendar header (S35):** Initial period/coke picker screens receive `card_fetcher` and show the subcard header (name, city, program) instead of the fallback plain title.
 
 ### 1.3 Icon system (S25 Feature 9)
 
