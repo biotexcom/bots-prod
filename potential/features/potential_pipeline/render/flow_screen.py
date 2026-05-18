@@ -27,8 +27,8 @@ from potential.features.potential_pipeline.render.program_line import (
     compute_effective_program,
 )
 from potential.features.potential_pipeline.render.track_a_line import (
-    build_coke_track_line,
-    build_track_a_lines,
+    build_coke_lines,
+    build_period_lines,
 )
 from potential.features.potential_pipeline.render.track_b_line import (
     build_track_b_lines,
@@ -64,11 +64,9 @@ def build_flow_screen_text(
     today = business_today()
     lines: list[TrackLine] = []
     if track_context == "period":
-        lines = build_track_a_lines(card.period, card.coke, today)
+        lines = build_period_lines(card.period, today)
     elif track_context == "coke":
-        coke_line = build_coke_track_line(card.coke, today)
-        if coke_line:
-            lines = [coke_line]
+        lines = build_coke_lines(card.coke, today)
     elif track_context == "other":
         lines = build_track_c_lines(card.track_c, today)
     elif track_context == "dif":
