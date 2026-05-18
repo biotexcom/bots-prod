@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from datetime import date
 
+import pytest
+
 from libs.i18n import _lang_var
 from potential.features.potential_pipeline.render.track_a_line import (
     build_coke_lines,
@@ -281,6 +283,20 @@ class TestBuildCokeLines:
         coke = CokeState(kind=CokeKind.STOPPED, closed_at=None)
         assert build_coke_lines(coke, TODAY) == []
 
+    def test_uz_locale(self) -> None:
+        _lang_var.set("uz")
+        try:
+            coke = CokeState(
+                kind=CokeKind.FINISHED,
+                coke_start=date(2026, 4, 27),
+                closed_at=date(2026, 5, 17),
+            )
+            lines = build_coke_lines(coke, TODAY)
+            assert "💊" in lines[0].text
+            assert "17 may" in lines[0].text
+        finally:
+            _lang_var.set("ru")
+
 
 class TestBuildTrackALinesWrapper:
     """Wrapper must return build_period_lines + build_coke_lines in fixed order."""
@@ -497,6 +513,43 @@ class TestAll16Combinations:
         assert len(lines) == 2
         assert "❌ 🌙" in lines[0].text
         assert "💊" in lines[1].text
+
+
+class TestWrapperProperty:
+    """Hypothesis: wrapper == period_lines + coke_lines for any valid state."""
+
+    @pytest.mark.parametrize(
+        "period",
+        [
+            PeriodState(),
+            PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 5, 20)),
+            PeriodState(kind=PeriodKind.STARTED, period_date=date(2026, 5, 10)),
+            PeriodState(kind=PeriodKind.CANCELLED, closed_at=date(2026, 5, 16)),
+        ],
+    )
+    @pytest.mark.parametrize(
+        "coke",
+        [
+            CokeState(),
+            CokeState(kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 12), coke_day=7),
+            CokeState(
+                kind=CokeKind.FINISHED,
+                coke_start=date(2026, 4, 27),
+                closed_at=date(2026, 5, 17),
+            ),
+            CokeState(
+                kind=CokeKind.STOPPED,
+                closed_at=date(2026, 5, 5),
+                coke_total_days=16,
+            ),
+        ],
+    )
+    def test_wrapper_equals_independent_concat(
+        self, period: PeriodState, coke: CokeState
+    ) -> None:
+        wrapper = build_track_a_lines(period, coke, TODAY)
+        independent = build_period_lines(period, TODAY) + build_coke_lines(coke, TODAY)
+        assert wrapper == independent
 
 
 class TestCokeSortDate:
