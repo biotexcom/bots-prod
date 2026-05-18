@@ -108,3 +108,175 @@ class TestBuildPeriodLines:
             assert lines[0].text.startswith("🟡")
         finally:
             _lang_var.set("ru")
+
+
+class TestBuildCokeLines:
+    def test_empty_returns_no_lines(self) -> None:
+        assert build_coke_lines(CokeState(), TODAY) == []
+
+    def test_active_on_time(self) -> None:
+        coke = CokeState(kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 12), coke_day=7)
+        lines = build_coke_lines(coke, TODAY)
+        assert len(lines) == 1
+        assert "💊" in lines[0].text
+        assert "7/21" in lines[0].text
+        assert lines[0].text.startswith("🟡")
+        end_day = date(2026, 6, 1)
+        assert lines[0].sort_date == end_day
+
+    def test_active_overdue(self) -> None:
+        coke = CokeState(
+            kind=CokeKind.ACTIVE, coke_start=date(2026, 4, 20), coke_day=29
+        )
+        lines = build_coke_lines(coke, TODAY)
+        assert "21/21" in lines[0].text
+        assert "⚠️" in lines[0].text
+        assert "8 дн. назад" in lines[0].text
+        assert lines[0].text.startswith("🟠")
+
+    def test_active_boundary_day_21_no_overdue(self) -> None:
+        coke = CokeState(
+            kind=CokeKind.ACTIVE, coke_start=date(2026, 4, 28), coke_day=21
+        )
+        lines = build_coke_lines(coke, TODAY)
+        assert "21/21" in lines[0].text
+        assert "⚠️" not in lines[0].text
+
+    def test_active_extended(self) -> None:
+        coke = CokeState(
+            kind=CokeKind.ACTIVE,
+            coke_start=date(2026, 5, 12),
+            coke_day=7,
+            extension_count=1,
+        )
+        lines = build_coke_lines(coke, TODAY)
+        assert "7/42" in lines[0].text
+
+    def test_active_with_accordion(self) -> None:
+        coke = CokeState(
+            kind=CokeKind.ACTIVE,
+            coke_start=date(2026, 5, 12),
+            coke_day=7,
+            full_ru="Врач назначил",
+            full_uz="Shifokor tayinladi",
+        )
+        lines = build_coke_lines(coke, TODAY)
+        assert lines[0].full_ru == "Врач назначил"
+        assert lines[0].full_uz == "Shifokor tayinladi"
+
+    def test_active_no_coke_start_returns_empty(self) -> None:
+        coke = CokeState(kind=CokeKind.ACTIVE, coke_start=None)
+        assert build_coke_lines(coke, TODAY) == []
+
+    def test_finished_full_course(self) -> None:
+        coke = CokeState(
+            kind=CokeKind.FINISHED,
+            coke_start=date(2026, 4, 27),
+            closed_at=date(2026, 5, 17),
+        )
+        lines = build_coke_lines(coke, TODAY)
+        assert len(lines) == 1
+        assert "🟢 💊" in lines[0].text
+        assert "21/21" in lines[0].text
+        assert lines[0].sort_date == date(2026, 5, 17)
+
+    def test_finished_early(self) -> None:
+        coke = CokeState(
+            kind=CokeKind.FINISHED,
+            coke_start=date(2026, 4, 25),
+            closed_at=date(2026, 5, 11),
+        )
+        lines = build_coke_lines(coke, TODAY)
+        assert "17/21" in lines[0].text
+        assert "🟢 💊" in lines[0].text
+
+    def test_finished_capped_at_total(self) -> None:
+        coke = CokeState(
+            kind=CokeKind.FINISHED,
+            coke_start=date(2026, 4, 2),
+            closed_at=date(2026, 4, 30),
+        )
+        lines = build_coke_lines(coke, TODAY)
+        assert "21/21" in lines[0].text
+
+    def test_finished_with_extension(self) -> None:
+        coke = CokeState(
+            kind=CokeKind.FINISHED,
+            coke_start=date(2026, 5, 14),
+            closed_at=date(2026, 6, 20),
+            extension_count=1,
+        )
+        lines = build_coke_lines(coke, TODAY)
+        assert "38/42" in lines[0].text
+
+    def test_finished_no_coke_start_uses_total(self) -> None:
+        coke = CokeState(
+            kind=CokeKind.FINISHED,
+            coke_start=None,
+            closed_at=date(2026, 5, 17),
+        )
+        lines = build_coke_lines(coke, TODAY)
+        assert "21/21" in lines[0].text
+
+    def test_finished_with_accordion(self) -> None:
+        coke = CokeState(
+            kind=CokeKind.FINISHED,
+            coke_start=date(2026, 4, 27),
+            closed_at=date(2026, 5, 17),
+            full_ru="Врач назначил второй курс",
+            full_uz="Ikkinchi kurs tayinlandi",
+        )
+        lines = build_coke_lines(coke, TODAY)
+        assert lines[0].full_ru == "Врач назначил второй курс"
+        assert lines[0].full_uz == "Ikkinchi kurs tayinlandi"
+
+    def test_finished_no_closed_at_returns_empty(self) -> None:
+        coke = CokeState(kind=CokeKind.FINISHED, closed_at=None)
+        assert build_coke_lines(coke, TODAY) == []
+
+    def test_stopped_with_counter(self) -> None:
+        coke = CokeState(
+            kind=CokeKind.STOPPED,
+            closed_at=date(2026, 5, 5),
+            coke_total_days=16,
+        )
+        lines = build_coke_lines(coke, TODAY)
+        assert len(lines) == 1
+        assert "❌ 💊" in lines[0].text
+        assert "16/21" in lines[0].text
+        assert lines[0].sort_date == date(2026, 5, 5)
+
+    def test_stopped_with_extension(self) -> None:
+        coke = CokeState(
+            kind=CokeKind.STOPPED,
+            closed_at=date(2026, 6, 10),
+            coke_total_days=27,
+            extension_count=1,
+        )
+        lines = build_coke_lines(coke, TODAY)
+        assert "27/42" in lines[0].text
+
+    def test_stopped_zero_total_days_no_counter(self) -> None:
+        coke = CokeState(
+            kind=CokeKind.STOPPED,
+            closed_at=date(2026, 5, 5),
+            coke_total_days=0,
+        )
+        lines = build_coke_lines(coke, TODAY)
+        assert lines[0].text == "❌ 💊 5 мая"
+
+    def test_stopped_with_accordion(self) -> None:
+        coke = CokeState(
+            kind=CokeKind.STOPPED,
+            closed_at=date(2026, 5, 5),
+            coke_total_days=16,
+            full_ru="Побочные эффекты",
+            full_uz="Yon ta'siri",
+        )
+        lines = build_coke_lines(coke, TODAY)
+        assert lines[0].full_ru == "Побочные эффекты"
+        assert lines[0].full_uz == "Yon ta'siri"
+
+    def test_stopped_no_closed_at_returns_empty(self) -> None:
+        coke = CokeState(kind=CokeKind.STOPPED, closed_at=None)
+        assert build_coke_lines(coke, TODAY) == []

@@ -53,7 +53,49 @@ def build_coke_track_line(coke: CokeState, today: date) -> TrackLine | None:
 
 
 def build_coke_lines(coke: CokeState, today: date) -> list[TrackLine]:
-    raise NotImplementedError
+    if coke.kind == CokeKind.EMPTY:
+        return []
+
+    if coke.kind == CokeKind.ACTIVE:
+        line = build_coke_track_line(coke, today)
+        return [line] if line else []
+
+    if coke.kind == CokeKind.FINISHED:
+        if coke.closed_at is None:
+            return []
+        total = _COKE_TOTAL * (1 + coke.extension_count)
+        actual_days = (
+            (coke.closed_at - coke.coke_start).days + 1 if coke.coke_start else total
+        )
+        counter = f"{min(actual_days, total)}/{total}"
+        date_str = format_day_month_short(coke.closed_at, today=today)
+        return [
+            TrackLine(
+                sort_date=coke.closed_at,
+                text=f"🟢 💊 {date_str} {counter}",
+                full_ru=coke.full_ru,
+                full_uz=coke.full_uz,
+            )
+        ]
+
+    if coke.kind == CokeKind.STOPPED:
+        if coke.closed_at is None:
+            return []
+        total = _COKE_TOTAL * (1 + coke.extension_count)
+        counter_str = (
+            f" {coke.coke_total_days}/{total}" if coke.coke_total_days > 0 else ""
+        )
+        day_str = format_day_month_short(coke.closed_at, today=today)
+        return [
+            TrackLine(
+                sort_date=coke.closed_at,
+                text=f"❌ 💊 {day_str}{counter_str}",
+                full_ru=coke.full_ru,
+                full_uz=coke.full_uz,
+            )
+        ]
+
+    return []
 
 
 def build_period_lines(period: PeriodState, today: date) -> list[TrackLine]:
