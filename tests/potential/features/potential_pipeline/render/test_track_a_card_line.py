@@ -290,9 +290,7 @@ class TestBuildTrackALinesWrapper:
 
     def test_wrapper_equals_concat(self) -> None:
         period = PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 5, 20))
-        coke = CokeState(
-            kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 12), coke_day=7
-        )
+        coke = CokeState(kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 12), coke_day=7)
         wrapper_result = build_track_a_lines(period, coke, TODAY)
         independent_result = build_period_lines(period, TODAY) + build_coke_lines(
             coke, TODAY
@@ -361,9 +359,7 @@ class TestAll16Combinations:
     def test_6_started_active(self) -> None:
         lines = build_track_a_lines(
             PeriodState(kind=PeriodKind.STARTED, period_date=date(2026, 5, 10)),
-            CokeState(
-                kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 12), coke_day=7
-            ),
+            CokeState(kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 12), coke_day=7),
             TODAY,
         )
         assert len(lines) == 2
@@ -439,9 +435,7 @@ class TestAll16Combinations:
     def test_12_empty_active_new_s35(self) -> None:
         lines = build_track_a_lines(
             PeriodState(),
-            CokeState(
-                kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 12), coke_day=7
-            ),
+            CokeState(kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 12), coke_day=7),
             TODAY,
         )
         assert len(lines) == 1
@@ -477,9 +471,7 @@ class TestAll16Combinations:
     def test_15_waiting_active_new_s35(self) -> None:
         lines = build_track_a_lines(
             PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 5, 20)),
-            CokeState(
-                kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 12), coke_day=7
-            ),
+            CokeState(kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 12), coke_day=7),
             TODAY,
         )
         assert len(lines) == 2
@@ -489,9 +481,7 @@ class TestAll16Combinations:
     def test_15a_waiting_active_both_overdue(self) -> None:
         lines = build_track_a_lines(
             PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 5, 10)),
-            CokeState(
-                kind=CokeKind.ACTIVE, coke_start=date(2026, 4, 20), coke_day=29
-            ),
+            CokeState(kind=CokeKind.ACTIVE, coke_start=date(2026, 4, 20), coke_day=29),
             TODAY,
         )
         assert len(lines) == 2
@@ -501,9 +491,7 @@ class TestAll16Combinations:
     def test_16_cancelled_active_new_s35(self) -> None:
         lines = build_track_a_lines(
             PeriodState(kind=PeriodKind.CANCELLED, closed_at=date(2026, 5, 16)),
-            CokeState(
-                kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 12), coke_day=7
-            ),
+            CokeState(kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 12), coke_day=7),
             TODAY,
         )
         assert len(lines) == 2
@@ -513,9 +501,7 @@ class TestAll16Combinations:
 
 class TestCokeSortDate:
     def test_coke_sort_date_uses_end_day_not_start(self) -> None:
-        coke = CokeState(
-            kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 1), coke_day=10
-        )
+        coke = CokeState(kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 1), coke_day=10)
         line = build_coke_track_line(coke, date(2026, 5, 11))
         assert line is not None
         expected_end_day = date(2026, 5, 21)

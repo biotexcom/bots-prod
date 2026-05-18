@@ -109,7 +109,10 @@ def build_period_lines(period: PeriodState, today: date) -> list[TrackLine]:
         return [
             TrackLine(
                 sort_date=period.expected,
-                text=f"{circle} {format_date_with_relative('🌙', period.expected, today)}",
+                text=(
+                    f"{circle} "
+                    f"{format_date_with_relative('🌙', period.expected, today)}"
+                ),
                 full_ru=period.full_ru,
                 full_uz=period.full_uz,
             )
