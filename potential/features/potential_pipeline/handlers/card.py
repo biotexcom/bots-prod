@@ -537,7 +537,7 @@ def create_card_router() -> Router:
                     msg_id=msg_id,
                 )
             else:
-                await enter_period_picker(callback, state, contact_id)
+                await enter_period_picker(callback, state, contact_id, card_fetcher=card_fetcher)
             return
 
         if action == PeriodMenuAction.COKE:
@@ -565,7 +565,7 @@ def create_card_router() -> Router:
                     msg_id=msg_id,
                 )
             else:
-                await enter_coke_picker(callback, state, contact_id)
+                await enter_coke_picker(callback, state, contact_id, card_fetcher=card_fetcher)
             return
 
     return router
