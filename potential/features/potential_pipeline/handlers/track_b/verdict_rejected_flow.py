@@ -93,6 +93,13 @@ def create_verdict_rejected_flow_router() -> Router:
                 contact_id=ctx.entity_id,
             )
             await state.clear()
+            fire_and_forget_sub_analyses_result_render(
+                bot,
+                ctx.telegram_id,
+                card=card,
+                state=card.track_b,
+                msg_id=ctx.entry_msg_id,
+            )
             return
         if ctx.llm_failed:
             await state.clear()
@@ -186,6 +193,15 @@ def create_verdict_rejected_flow_router() -> Router:
         entity_id = int(data.get("contact_id", 0))
         entry_msg_id = int(data.get("entry_msg_id", 0))
         doctor_event_id = int(data.get("doctor_event_id", 0))
+        if not entity_id or not doctor_event_id:
+            logger.warning(
+                "verdict_rejected_stage2_missing_fsm_data",
+                telegram_id=telegram_id,
+                contact_id=entity_id,
+                doctor_event_id=doctor_event_id,
+            )
+            await state.clear()
+            return
         short_ru = str(data.get("short_ru", ""))
         short_uz = str(data.get("short_uz", ""))
         full_ru = str(data.get("full_ru", short_ru))

@@ -41,6 +41,8 @@ logger = structlog.get_logger(__name__)
 
 
 class _NeverEntry(Filter):
+    """Disable DatePickerConfig auto-entry — manual via enter_doctor_2nd_picker."""
+
     async def __call__(self, _event: CallbackQuery) -> bool:
         return False
 

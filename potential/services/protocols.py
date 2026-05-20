@@ -406,11 +406,13 @@ class ProgramTypeSetter(Protocol):
     ) -> bool: ...
 
 
-# ---- Phase S39 doctor-scheduling + global-stop Protocols ----
+# ---- Doctor scheduling + global-stop Protocols ----
 
 
 @runtime_checkable
 class Doctor1stScheduler(Protocol):
+    """Schedule a first doctor appointment — returns the event ID."""
+
     async def save_doctor_1st_appointment(
         self,
         *,
@@ -422,6 +424,8 @@ class Doctor1stScheduler(Protocol):
 
 @runtime_checkable
 class Doctor2ndScheduler(Protocol):
+    """Schedule a second doctor visit — returns the event ID."""
+
     async def save_doctor_2nd_appointment(
         self,
         *,
@@ -433,6 +437,11 @@ class Doctor2ndScheduler(Protocol):
 
 @runtime_checkable
 class GlobalStopExecutor(Protocol):
+    """Atomic doctor-rejection stop — writes ANALYSIS_RESULT + CONTACT_REJECTED.
+
+    Returns [result_event_id, rejection_event_id] in order.
+    """
+
     async def global_stop_on_doctor_rejection(
         self,
         *,

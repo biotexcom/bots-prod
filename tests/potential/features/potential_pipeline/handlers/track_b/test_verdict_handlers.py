@@ -1,4 +1,4 @@
-"""Verdict handlers router structure (Phase S12 one-step)."""
+"""Verdict handlers router structure tests."""
 
 from __future__ import annotations
 
