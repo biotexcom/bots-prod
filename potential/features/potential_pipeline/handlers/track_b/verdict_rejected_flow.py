@@ -111,8 +111,6 @@ def create_verdict_rejected_flow_router() -> Router:
             short_uz=ctx.short_uz,
             full_ru=ctx.full_ru,
             full_uz=ctx.full_uz,
-            description_lang=ctx.original_lang,
-            description_normalized=ctx.normalized_by_llm,
             doctor_event_id=prev,
         )
         await state.set_state(VerdictRejectedSG.waiting_date)
@@ -122,6 +120,11 @@ def create_verdict_rejected_flow_router() -> Router:
             cancel_label=FlowPrompts.calendar_cancel_label(),
             card_fetcher=card_fetcher,
             lang=_lang_var.get(),
+        )
+        logger.info(
+            "verdict_rejected_stage1_to_calendar",
+            telegram_id=ctx.telegram_id,
+            contact_id=ctx.entity_id,
         )
 
     # ===== Stage 1: CANCEL on text-input → restore sub-result =====
@@ -197,6 +200,11 @@ def create_verdict_rejected_flow_router() -> Router:
             full_ru=full_ru,
             full_uz=full_uz,
             doctor_event_id=doctor_event_id,
+        )
+        logger.info(
+            "verdict_rejected_global_stop_executed",
+            telegram_id=telegram_id,
+            contact_id=entity_id,
         )
         card = await card_fetcher.fetch_card(
             contact_id=entity_id,

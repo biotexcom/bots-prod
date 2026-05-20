@@ -1,4 +1,4 @@
-"""AnalysisServiceProvider -- REQUEST scope, vends 7 narrow Protocols (S5)."""
+"""AnalysisServiceProvider -- REQUEST scope, vends narrow Protocols."""
 
 from __future__ import annotations
 

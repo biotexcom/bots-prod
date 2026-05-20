@@ -100,9 +100,8 @@ def create_verdict_treatment_flow_router() -> Router:
             and merge_card.treatment.full_ru
         ):
             raw = msg.text or ""
-            msg.text = (
-                f"---EXISTING---\n{merge_card.treatment.full_ru}\n---NEW---\n{raw}"
-            )
+            merged = f"---EXISTING---\n{merge_card.treatment.full_ru}\n---NEW---\n{raw}"
+            msg = msg.model_copy(update={"text": merged})
             logger.info(
                 "verdict_treatment_merge_mode",
                 telegram_id=msg.from_user.id,

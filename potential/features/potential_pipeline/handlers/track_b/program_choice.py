@@ -1,14 +1,12 @@
-"""Phase S15b — 2-button program-choice screen.
+"""Program-choice screen — SURROGATE / SURROGATE_DONOR / OTHER / BACK.
 
-Wedged between [🧪 Анализы] tap and the analyses date picker when the contact
-is ≤ 31 years old AND `program_type IS NULL`. After a SURROGATE or
-SURROGATE_DONOR pick we set program_type once (DL-S15-2) and forward into the
-existing date picker. BACK clears FSM state and re-renders the main card.
+Shown between [🧪 Анализы] tap and the analyses date picker when the contact
+is ≤ 31 years old. Always displayed regardless of current program_type.
+When program_type is already set, an OTHER button appears allowing the
+trainee to skip re-selection and proceed directly to the analyses picker.
+BACK re-renders the main card.
 
-Source-of-truth for `contact_id`: FSM data (set on entry) — same convention
-used by `analyses_picker.enter_analyses_picker`. The 3 callbacks read it from
-FSM. This is acceptable here because no compound flow can fire `state.clear()`
-between entry and pick — the screen has only buttons, no text input.
+Source-of-truth for `contact_id`: FSM data (set on entry).
 """
 
 from __future__ import annotations

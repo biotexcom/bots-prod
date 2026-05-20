@@ -1,4 +1,4 @@
-"""Calendar entry for 🥼🥼 Doctor 2nd appointment scheduling (Phase S39)."""
+"""Calendar entry for 🥼🥼 Doctor 2nd appointment scheduling."""
 
 from __future__ import annotations
 
@@ -158,6 +158,12 @@ def create_doctor_2nd_entry_picker_router() -> Router:
             telegram_id=telegram_id,
             scheduled_date=chosen.date(),
         )
+        logger.info(
+            "doctor_2nd_appointment_scheduled",
+            telegram_id=telegram_id,
+            contact_id=entity_id,
+            scheduled_date=str(chosen.date()),
+        )
         card2 = await card_fetcher.fetch_card(
             contact_id=entity_id, telegram_id=telegram_id
         )
@@ -187,6 +193,11 @@ def create_doctor_2nd_entry_picker_router() -> Router:
         )
         fire_and_forget_sub_track_b_menu_render(
             bot, telegram_id, card=card, msg_id=entry_msg_id
+        )
+        logger.info(
+            "doctor_2nd_picker_cancelled",
+            telegram_id=telegram_id,
+            contact_id=entity_id,
         )
 
     return parent

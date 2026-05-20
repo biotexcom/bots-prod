@@ -95,6 +95,14 @@ from potential.features.potential_pipeline.handlers.track_b.analyses_result_resc
 from potential.features.potential_pipeline.handlers.track_b.analyses_submit import (
     create_analyses_submit_router,
 )
+from potential.features.potential_pipeline.handlers.track_b.doctor_1st_entry_picker import (  # noqa: E501
+    Doctor1stEntryPickerSG,
+    create_doctor_1st_entry_picker_router,
+)
+from potential.features.potential_pipeline.handlers.track_b.doctor_2nd_entry_picker import (  # noqa: E501
+    Doctor2ndEntryPickerSG,
+    create_doctor_2nd_entry_picker_router,
+)
 from potential.features.potential_pipeline.handlers.track_b.donor_verdict_ok import (
     create_donor_verdict_ok_router,
 )
@@ -263,6 +271,9 @@ def _register_text_states(content_mw: ContentFilterMiddleware) -> None:
     content_mw.register(_state_key(DifEntrySG.waiting_date), calendar_rule)
     content_mw.register(_state_key(FlightEntrySG.waiting_date), calendar_rule)
     content_mw.register(_state_key(NotFlownSG.waiting_not_flown_date), calendar_rule)
+    content_mw.register(_state_key(Doctor1stEntryPickerSG.waiting_date), calendar_rule)
+    content_mw.register(_state_key(Doctor2ndEntryPickerSG.waiting_date), calendar_rule)
+    content_mw.register(_state_key(VerdictRejectedSG.waiting_date), calendar_rule)
 
 
 def register_all(
@@ -316,6 +327,8 @@ def register_all(
     parent.include_router(create_treatment_prolong_flow_router())
     parent.include_router(create_treatment_reschedule_router())
     parent.include_router(create_treatment_cancel_flow_router())
+    parent.include_router(create_doctor_1st_entry_picker_router())
+    parent.include_router(create_doctor_2nd_entry_picker_router())
 
     # Finale
     parent.include_router(create_finale_joined_router())
