@@ -46,7 +46,7 @@ _PATTERN = re.compile(r"FlowStepCb\.filter\(F\.step\s*==\s*FlowStepAction\.CANCE
 # S27: coke_extend_flow simplified to text-only (removed stage2_cancel) → 44.
 # S29: other_cancel_flow compound 2-stage (+1 stage2_cancel) → 46.
 # S30: period_cancel+dif_entry+flight_entry+not_flown (+4) → 51.
-# S39: doctor_1st_entry_picker(+1) + doctor_2nd_entry_picker(+1) + verdict_rejected_flow stage2(+1) → 54.
+# S39: doctor_1st/2nd_picker(+2) + verdict_rejected stage2(+1) → 54.
 EXPECTED_CANCEL_COUNT = 54
 
 

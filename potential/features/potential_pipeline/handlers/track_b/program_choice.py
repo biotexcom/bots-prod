@@ -24,12 +24,11 @@ from aiogram.types import (
     InlineKeyboardButton,
     InlineKeyboardMarkup,
 )
-
-from libs.telegram.colored_button import styled_button
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
 from libs.config import Settings
+from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message as _edit_message_default
 from potential.features.potential_pipeline.callbacks import (
     ProgramChoice,

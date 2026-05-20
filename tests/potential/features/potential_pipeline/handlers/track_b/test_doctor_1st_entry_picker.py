@@ -1,7 +1,7 @@
 """Phase S39 — doctor 1st entry picker unit tests."""
 from __future__ import annotations
 
-from potential.features.potential_pipeline.handlers.track_b.doctor_1st_entry_picker import (
+from potential.features.potential_pipeline.handlers.track_b.doctor_1st_entry_picker import (  # noqa: E501
     Doctor1stEntryPickerSG,
     create_doctor_1st_entry_picker_router,
 )
