@@ -1,4 +1,4 @@
-# 🥼 1-й врач — полный flow (S32)
+# 🥼 1-й врач — полный flow (S39)
 
 ## Обзор
 
@@ -11,7 +11,7 @@
 
 | Состояние `doctor_1st_kind` | Клик → |
 |---|---|
-| EMPTY | Календарь (дата приёма к врачу) |
+| EMPTY | Свой календарь — `doctor_1st_entry_picker` (S39) |
 | ACTIVE | Суб-карточка: 🟢 Готова / 🤒 Лечение / 🔴 Не подходит / 📅 Перенести / ◀ Назад |
 | CLOSED_SUCCESS | Календарь → новый приём (re-entry) |
 | CLOSED_NEGATIVE | Календарь → новый приём (re-entry) |
@@ -58,17 +58,19 @@
 
 **Дополнение при ACTIVE 🤒:** если 🤒 уже ACTIVE и trainee нажимает 🤒 Лечение в 🥼 → текст дополняется через `\n+ `, дата обновляется. По сути = `📅 Продлить` через 🥼.
 
-## Flow 3: 🔴 Не подходит (doctor_rejected)
+## Flow 3: 🔴 Не подходит + GLOBAL STOP (S39)
 
 1-4 как Flow 1.
-5. 🔴 Не подходит → LLM текст (причина отказа) → календарь → `ANALYSIS_RESULT(verdict=rejected)`
-6. **Главная:** `🔴 🥼 28 мая` + accordion. **ВСЕ кнопки КРАСНЫЕ**, кроме 🗑 В архив (СИНЯЯ).
+5. 🔴 Не подходит → LLM текст → календарь (дата отказа) → `global_stop_on_doctor_rejection()`
+6. **Compound flow (S39):** stage 1 → LLM нормализация → FSM stash (zero DB writes). Stage 2 → calendar pick → `ANALYSIS_RESULT(verdict=rejected)` + `CONTACT_REJECTED` атомарно.
+7. **Главная:** `🔴 🥼 28 мая` + accordion. **ВСЕ кнопки КРАСНЫЕ**, кроме 🗑 В архив (СИНЯЯ).
 
 ### doctor_rejected — правила
 
 - Срабатывает **ТОЛЬКО** от 🥼 1-го врача
 - 🥼🥼 отказ → НЕ doctor_rejected, контакт продолжает как Сурмама
 - При doctor_rejected: все кнопки danger, ↩️ В обзвон danger, 🗑 В архив primary (архив ожидаем)
+- **GLOBAL STOP (S39):** `global_stop_on_doctor_rejection()` закрывает ВСЕ активные треки в одной транзакции
 
 ## Flow 4: 📅 Перенести → 🟢 Готова
 
