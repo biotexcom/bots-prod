@@ -415,11 +415,11 @@ def create_analyses_menu_router() -> Router:
             return
 
         if track_b.doctor_2nd_kind in _ENTRY_KINDS:
-            from potential.features.potential_pipeline.handlers.track_b.analyses_picker import (  # noqa: E501
-                enter_analyses_picker,
+            from potential.features.potential_pipeline.handlers.track_b.doctor_2nd_entry_picker import (  # noqa: E501
+                enter_doctor_2nd_picker,
             )
 
-            await enter_analyses_picker(cb, state, contact_id, False)
+            await enter_doctor_2nd_picker(cb, state, contact_id, card_fetcher=card_fetcher)
             logger.info(
                 "submenu_doctor_2nd_picker",
                 telegram_id=telegram_id,
