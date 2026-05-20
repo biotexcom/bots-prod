@@ -17,7 +17,10 @@ from potential.services.protocols import (
     AnalysesResultRescheduler,
     AnalysisSubmissionMarker,
     AnalysisVerdictRecorder,
+    Doctor1stScheduler,
+    Doctor2ndScheduler,
     DonorVerdictRecorder,
+    GlobalStopExecutor,
     ProgramTypeSetter,
     TreatmentCanceller,
     TreatmentProlonger,
@@ -43,7 +46,10 @@ class AnalysisServiceProvider(Provider):
         TreatmentProlonger,
         TreatmentRescheduler,
         TreatmentCanceller,
+        Doctor1stScheduler,
+        Doctor2ndScheduler,
         DonorVerdictRecorder,
+        GlobalStopExecutor,
         ProgramTypeSetter,
     ]:
         return AnalysisService(

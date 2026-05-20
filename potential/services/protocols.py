@@ -406,6 +406,47 @@ class ProgramTypeSetter(Protocol):
     ) -> bool: ...
 
 
+# ---- Phase S39 doctor-scheduling + global-stop Protocols ----
+
+
+@runtime_checkable
+class Doctor1stScheduler(Protocol):
+    async def save_doctor_1st_appointment(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        scheduled_date: date,
+    ) -> int: ...
+
+
+@runtime_checkable
+class Doctor2ndScheduler(Protocol):
+    async def save_doctor_2nd_appointment(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        scheduled_date: date,
+    ) -> int: ...
+
+
+@runtime_checkable
+class GlobalStopExecutor(Protocol):
+    async def global_stop_on_doctor_rejection(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        rejection_date: date,
+        short_ru: str,
+        short_uz: str,
+        full_ru: str,
+        full_uz: str,
+        doctor_event_id: int,
+    ) -> list[int]: ...
+
+
 # ---- Phase S6 Phase 2 Track C service Protocols (one per use-case, ISP) ----
 
 
