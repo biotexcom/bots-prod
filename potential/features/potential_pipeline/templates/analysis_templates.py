@@ -103,7 +103,7 @@ class SubAnalysesWaitingTemplates:
 
     @staticmethod
     def btn_arrived() -> str:
-        return _t(ru="🟢 Пришла", uz="🟢 Keldi")
+        return _t(ru="🟢 Сдала", uz="🟢 Topshirdi")
 
     @staticmethod
     def btn_reschedule() -> str:
@@ -670,11 +670,11 @@ class SubDonorVerdictTemplates:
 
     @staticmethod
     def btn_donor_ok() -> str:
-        return _t(ru="🟢 Готова", uz="🟢 Tayyor")
+        return _t(ru="🟢 Подходит", uz="🟢 Mos keladi")
 
     @staticmethod
     def btn_donor_rejected() -> str:
-        return _t(ru="🔴 Не подходит", uz="🔴 Mos emas")
+        return _t(ru="❌ Не подходит", uz="❌ Mos emas")
 
     @staticmethod
     def btn_donor_reschedule() -> str:
@@ -697,8 +697,8 @@ class ProgramChoiceTemplates:
     @staticmethod
     def screen_title() -> str:
         return _t(
-            ru="Выбери программу:",
-            uz="Dasturni tanla:",
+            ru="«<b>Выбери программу</b>»",
+            uz="«<b>Dasturni tanlang</b>»",
         )
 
     @staticmethod
