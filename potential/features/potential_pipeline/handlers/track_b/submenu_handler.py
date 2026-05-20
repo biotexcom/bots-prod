@@ -149,14 +149,19 @@ def create_analyses_menu_router() -> Router:
                     missing
                 )
                 return
-            if contact.program_type is None:
-                if contact.age is not None and contact.age <= _DONOR_AGE_MAX_INCLUSIVE:
-                    from potential.features.potential_pipeline.handlers.track_b.program_choice import (  # noqa: E501
-                        enter_program_choice,
-                    )
+            if contact.age is not None and contact.age <= _DONOR_AGE_MAX_INCLUSIVE:
+                from potential.features.potential_pipeline.handlers.track_b.program_choice import (  # noqa: E501
+                    enter_program_choice,
+                )
 
-                    await enter_program_choice(cb, state, contact_id, settings=settings)
-                    return
+                await enter_program_choice(
+                    cb, state, contact_id,
+                    card_fetcher=card_fetcher,
+                    program_type=contact.program_type,
+                    settings=settings,
+                )
+                return
+            if contact.program_type is None:
                 await program_type_setter.set_program_type(
                     contact_id=contact_id,
                     telegram_id=telegram_id,

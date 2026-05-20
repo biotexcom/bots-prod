@@ -35,6 +35,9 @@ from potential.features.potential_pipeline.callbacks import (
     ProgramChoice,
     ProgramChoiceAction,
 )
+from potential.features.potential_pipeline.render.flow_screen import (
+    build_flow_screen_text,
+)
 from potential.features.potential_pipeline.render.main_card import (
     fire_and_forget_card_render as _fire_render_default,
 )
@@ -87,25 +90,34 @@ async def enter_program_choice(
     state: FSMContext,
     contact_id: int,
     *,
+    card_fetcher: CardFetcher,
+    program_type: str | None = None,
     edit_message: Callable[..., Awaitable[None]] = _edit_message_default,
     settings: FromDishka[Settings],
 ) -> None:
     assert callback.from_user is not None
     assert callback.bot is not None
     assert callback.message is not None
+    card = await card_fetcher.fetch_card(
+        contact_id=contact_id,
+        telegram_id=callback.from_user.id,
+    )
+    header = build_flow_screen_text(card=card)
+    text = f"{header}\n\n{ProgramChoiceTemplates.screen_title()}"
     await state.update_data(contact_id=contact_id)
     await state.set_state(ProgramChoiceSG.picking)
     await edit_message(
         callback.bot,
         chat_id=callback.from_user.id,
         message_id=callback.message.message_id,
-        text=ProgramChoiceTemplates.screen_title(),
-        reply_markup=_build_keyboard(),
+        text=text,
+        reply_markup=_build_keyboard(program_type),
     )
     logger.info(
         "program_choice_entered",
         telegram_id=callback.from_user.id,
         contact_id=contact_id,
+        program_type=program_type,
     )
 
 
@@ -162,9 +174,21 @@ async def handle_program_choice_pick(
         program_type=program_type,
         updated=updated,
     )
-    # Forward to the existing date picker — clearing FSM is the picker's job
-    # (it sets its own ProgramChoiceSG → AnalysesPickerSG transition).
     await enter_analyses_picker(callback, state, int(contact_id), False)
+
+
+async def handle_program_choice_other(
+    callback: CallbackQuery,
+    state: FSMContext,
+) -> None:
+    assert callback.from_user is not None
+    data = await state.get_data()
+    contact_id = data.get("contact_id")
+    if contact_id is None:
+        logger.warning("program_choice_other_no_contact_id", telegram_id=callback.from_user.id)
+        return
+    logger.info("program_choice_other", telegram_id=callback.from_user.id, contact_id=contact_id)
+    await _default_enter_picker(callback, state, int(contact_id), True)
 
 
 async def handle_program_choice_back(
@@ -210,7 +234,9 @@ def create_program_choice_router() -> Router:
     parent = Router(name="program_choice")
 
     @parent.callback_query(
-        ProgramChoice.filter(F.action != ProgramChoiceAction.BACK),
+        ProgramChoice.filter(
+            F.action.in_({ProgramChoiceAction.SURROGATE, ProgramChoiceAction.SURROGATE_DONOR}),
+        ),
     )
     @inject
     async def on_pick(
@@ -225,6 +251,12 @@ def create_program_choice_router() -> Router:
             state,
             setter=setter,
         )
+
+    @parent.callback_query(
+        ProgramChoice.filter(F.action == ProgramChoiceAction.OTHER),
+    )
+    async def on_other(callback: CallbackQuery, state: FSMContext) -> None:
+        await handle_program_choice_other(callback, state)
 
     @parent.callback_query(
         ProgramChoice.filter(F.action == ProgramChoiceAction.BACK),
@@ -253,5 +285,6 @@ __all__ = [
     "create_program_choice_router",
     "enter_program_choice",
     "handle_program_choice_back",
+    "handle_program_choice_other",
     "handle_program_choice_pick",
 ]

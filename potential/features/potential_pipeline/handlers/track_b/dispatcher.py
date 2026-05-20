@@ -120,19 +120,21 @@ async def handle_analyses_entry(
             callback_answer.text = MainCardTemplates.popup_validation_required(missing)
             return
 
+        if contact.age is not None and contact.age <= _DONOR_AGE_MAX_INCLUSIVE:
+            logger.info(
+                "track_b_dispatch_program_choice",
+                telegram_id=telegram_id,
+                contact_id=contact_id,
+                age=contact.age,
+            )
+            await enter_program_choice(
+                callback, state, contact_id,
+                card_fetcher=card_fetcher,
+                program_type=contact.program_type,
+                settings=settings,
+            )
+            return
         if contact.program_type is None:
-            if contact.age is not None and contact.age <= _DONOR_AGE_MAX_INCLUSIVE:
-                logger.info(
-                    "track_b_dispatch_program_choice",
-                    telegram_id=telegram_id,
-                    contact_id=contact_id,
-                    age=contact.age,
-                )
-                await enter_program_choice(
-                    callback, state, contact_id, settings=settings
-                )
-                return
-            # Age > 31: implicit surrogate, write once, then picker.
             await program_type_setter.set_program_type(
                 contact_id=contact_id,
                 telegram_id=telegram_id,
