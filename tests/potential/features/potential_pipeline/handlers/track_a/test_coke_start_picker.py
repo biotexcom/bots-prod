@@ -157,3 +157,34 @@ async def test_coke_start_guard(
         )
     else:
         starter.start_coke.assert_not_called()
+
+
+# --- S38 Bug 2: track_context tests ---
+
+
+@patch(f"{_MODULE}.edit_message", new_callable=AsyncMock)
+@patch(f"{_MODULE}.build_flow_screen_text")
+async def test_enter_coke_picker_passes_track_context(
+    mock_build_text: MagicMock,
+    mock_edit: AsyncMock,
+) -> None:
+    """S38: enter_coke_picker must pass track_context='coke'."""
+    mock_build_text.return_value = "header"
+    cb = _callback()
+    state = await _fsm_with_state()
+    card_fetcher = AsyncMock()
+    card_fetcher.fetch_card.return_value = _card()
+    await enter_coke_picker(cb, state, contact_id=42, card_fetcher=card_fetcher)
+    mock_build_text.assert_called_once()
+    _, kwargs = mock_build_text.call_args
+    assert kwargs["track_context"] == "coke"
+
+
+@patch(f"{_MODULE}.make_flow_screen_builder")
+def test_router_screen_builder_has_track_context(
+    mock_make: MagicMock,
+) -> None:
+    """S38: DatePickerConfig.screen_builder must use track_context='coke'."""
+    mock_make.return_value = AsyncMock()
+    create_coke_start_router()
+    mock_make.assert_called_once_with(track_context="coke")

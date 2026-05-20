@@ -91,7 +91,7 @@ async def enter_coke_picker(
             contact_id=contact_id,
             telegram_id=callback.from_user.id,
         )
-        header_block = build_flow_screen_text(card=card)
+        header_block = build_flow_screen_text(card=card, track_context="coke")
         text = f"{header_block}\n\n{FlowPrompts.date_picker()}"
     else:
         text = CokeActiveTemplates.picker_title()
@@ -121,7 +121,7 @@ def create_coke_start_router() -> Router:
         entry_filter=_NeverEntry(),
         title_text=_title_text,
         btn_cancel_label=FlowPrompts.calendar_cancel_label(),
-        screen_builder=make_flow_screen_builder(),
+        screen_builder=make_flow_screen_builder(track_context="coke"),
     )
     parent = Router(name="coke_start_picker")
     parent.include_router(create_date_picker_router(config))
