@@ -8,14 +8,11 @@ import pytest
 from call_bot.models.contact import Contact
 from libs.i18n import _lang_var
 from potential.features.potential_pipeline.callbacks import CardAction
-from potential.features.potential_pipeline.handlers.card import (
-    _blocking_popup,
-    _is_action_active,
-)
+from potential.features.potential_pipeline.handlers.card import _blocking_popup
 from potential.models.card_data import PotentialCardData
 from potential.models.doctor_1st_state import Doctor1stState
 from potential.models.enums import TrackBStageKind, TrackStateKind
-from potential.models.period_enums import PeriodKind
+from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
     CokeState,
@@ -65,40 +62,6 @@ def _card(
     )
 
 
-class TestIsActionActive:
-    def test_period_active(self) -> None:
-        card = _card(
-            period=PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 6, 1)),
-            coke=CokeState(),
-        )
-        assert _is_action_active(card, CardAction.PERIOD) is True
-
-    def test_period_inactive(self) -> None:
-        assert _is_action_active(_card(), CardAction.PERIOD) is False
-
-    def test_dif_active(self) -> None:
-        card = _card(
-            track_d=DifTrackState(dif_phase="rescheduled", dif_date=date(2026, 6, 1))
-        )
-        assert _is_action_active(card, CardAction.DIF) is True
-
-    def test_flight_active(self) -> None:
-        card = _card(
-            track_d=DifTrackState(
-                flight_phase="rescheduled", flight_date=date(2026, 6, 1)
-            )
-        )
-        assert _is_action_active(card, CardAction.FLIGHT) is True
-
-    def test_final_maps_to_flight(self) -> None:
-        card = _card(
-            track_d=DifTrackState(
-                flight_phase="rescheduled", flight_date=date(2026, 6, 1)
-            )
-        )
-        assert _is_action_active(card, CardAction.FINAL) is True
-
-
 class TestBlockingPopup:
     def test_no_blocking_when_empty(self) -> None:
         assert _blocking_popup(_card(), CardAction.PERIOD) is None
@@ -126,21 +89,27 @@ class TestBlockingPopup:
         popup = _blocking_popup(card, CardAction.OTHER)
         assert popup is not None
 
-    def test_max_two_blocks_third(self) -> None:
+    def test_no_max_two_limit(self) -> None:
+        """S38: max-2 limit removed — 3rd action allowed."""
         card = _card(
             period=PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 6, 1)),
             coke=CokeState(),
             track_b=AnalysisTrackState(kind=TrackStateKind.ANALYSIS_ACTIVE),
         )
-        popup = _blocking_popup(card, CardAction.DIF)
-        assert popup is not None
-        assert "2" in popup
+        assert _blocking_popup(card, CardAction.DIF) is None
 
-    def test_max_two_allows_active_button(self) -> None:
+    def test_all_five_active_no_block(self) -> None:
+        """S38: even with 5 active actions, no max-N popup."""
         card = _card(
             period=PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 6, 1)),
-            coke=CokeState(),
+            coke=CokeState(kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 1)),
             track_b=AnalysisTrackState(kind=TrackStateKind.ANALYSIS_ACTIVE),
+            track_d=DifTrackState(
+                dif_phase="rescheduled",
+                dif_date=date(2026, 6, 1),
+                flight_phase="rescheduled",
+                flight_date=date(2026, 7, 1),
+            ),
         )
         assert _blocking_popup(card, CardAction.PERIOD) is None
 

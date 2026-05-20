@@ -21,8 +21,6 @@ from potential.features.potential_pipeline.render.list_view import (
 )
 from potential.features.potential_pipeline.render.main_card import (
     _is_doctor_rejected,
-    _is_track_a_active,
-    _is_track_bc_active,
     count_active_actions,
     is_any_track_active,
 )
@@ -61,20 +59,6 @@ _TRACK_ACTIONS: frozenset[CardAction] = frozenset(
 )
 
 
-def _is_action_active(card: PotentialCardData, action: CardAction) -> bool:
-    if action in (CardAction.PERIOD, CardAction.PERIOD_MENU):
-        return _is_track_a_active(card)
-    if action in (CardAction.ANALYSES, CardAction.ANALYSES_MENU):
-        return _is_track_bc_active(card.track_b)
-    if action == CardAction.DIF:
-        return card.track_d.dif_phase == "rescheduled"
-    if action in (CardAction.FLIGHT, CardAction.FINAL):
-        return card.track_d.flight_phase == "rescheduled"
-    if action == CardAction.OTHER:
-        return card.track_c.kind == TrackStateKind.OTHER_ACTIVE
-    return False
-
-
 def _blocking_popup(card: PotentialCardData, action: CardAction) -> str | None:
     if _is_doctor_rejected(card):
         return MainCardTemplates.popup_doctor_rejected()
@@ -84,8 +68,6 @@ def _blocking_popup(card: PotentialCardData, action: CardAction) -> str | None:
         return None
     if card.track_c.kind == TrackStateKind.OTHER_ACTIVE:
         return MainCardTemplates.popup_close_other_first()
-    if not _is_action_active(card, action) and count_active_actions(card) >= 2:
-        return MainCardTemplates.popup_max_two_actions()
     return None
 
 
