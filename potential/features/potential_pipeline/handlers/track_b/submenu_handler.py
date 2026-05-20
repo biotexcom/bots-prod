@@ -286,12 +286,9 @@ def create_analyses_menu_router() -> Router:
     @inject
     async def on_treatment_stage(
         cb: CallbackQuery,
-        state: FSMContext,
         callback_answer: CallbackAnswer,
         card_fetcher: FromDishka[CardFetcher],
         session: FromDishka[RedisPotentialSession],
-        settings: FromDishka[Settings],
-        program_type_setter: FromDishka[ProgramTypeSetter],
     ) -> None:
         assert cb.from_user is not None
         assert cb.bot is not None
@@ -331,29 +328,13 @@ def create_analyses_menu_router() -> Router:
             return
 
         if track_b.treatment_kind in _ENTRY_KINDS:
-            from potential.features.potential_pipeline.handlers.track_b.analyses_picker import (  # noqa: E501
-                enter_analyses_picker,
-            )
-            from potential.features.potential_pipeline.handlers.track_b.dispatcher import (  # noqa: E501
-                handle_analyses_entry,
-            )
-            from potential.features.potential_pipeline.handlers.track_b.program_choice import (  # noqa: E501
-                enter_program_choice,
+            from potential.features.potential_pipeline.templates.track_b_menu import (
+                TrackBMenuTemplates,
             )
 
-            await handle_analyses_entry(
-                cb,
-                state,
-                contact_id=contact_id,
-                callback_answer=callback_answer,
-                card_fetcher=card_fetcher,
-                enter_analyses_picker=enter_analyses_picker,
-                enter_program_choice=enter_program_choice,
-                program_type_setter=program_type_setter,
-                settings=settings,
-            )
+            callback_answer.text = TrackBMenuTemplates.popup_treatment_not_active()
             logger.info(
-                "submenu_treatment_entry",
+                "submenu_treatment_blocked",
                 telegram_id=telegram_id,
                 contact_id=contact_id,
             )

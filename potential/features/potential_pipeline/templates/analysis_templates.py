@@ -244,7 +244,7 @@ class SubTreatmentTemplates:
 
     @staticmethod
     def btn_prolong() -> str:
-        return _t(ru="📅 Продлить", uz="📅 Uzaytirish")
+        return _t(ru="✏️ Изменить", uz="✏️ O'zgartirish")
 
     @staticmethod
     def btn_cancel() -> str:

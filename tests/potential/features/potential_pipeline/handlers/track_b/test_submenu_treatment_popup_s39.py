@@ -1,0 +1,31 @@
+"""Phase S39 — treatment popup + ✏️ Изменить button rename."""
+from __future__ import annotations
+
+from libs.i18n import _lang_var
+from potential.features.potential_pipeline.templates.analysis_templates import (
+    SubTreatmentTemplates,
+)
+from potential.features.potential_pipeline.templates.track_b_menu import (
+    TrackBMenuTemplates,
+)
+
+
+def test_popup_treatment_not_active():
+    text = TrackBMenuTemplates.popup_treatment_not_active()
+    assert "врач" in text.lower() or "shifor" in text.lower()
+
+
+def test_btn_prolong_renamed_to_edit_ru():
+    text = SubTreatmentTemplates.btn_prolong()
+    assert "✏️" in text
+    assert "Изменить" in text
+
+
+def test_btn_prolong_renamed_to_edit_uz():
+    _lang_var.set("uz")
+    try:
+        text = SubTreatmentTemplates.btn_prolong()
+        assert "✏️" in text
+        assert "O'zgartirish" in text
+    finally:
+        _lang_var.set("ru")
