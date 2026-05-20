@@ -1,0 +1,98 @@
+"""compute_analyses — pure event-sourcing fold for the 🧪 Analyses entity (Phase S36).
+
+Processes only analysis-related events: ACTION_SCHEDULED(kind=analysis),
+ACTION_EXTENDED on the analysis chain, ANALYSIS_SUBMITTED, ACTION_CANCELLED(no_show).
+Returns AnalysesState (not AnalysisTrackState).
+
+Key differences from the monolithic compute_track_b:
+- ANALYSIS_SUBMITTED → CLOSED_SUCCESS (no auto-transition to doctor).
+- Reschedule: full_ru/full_uz OVERWRITTEN each time (not accumulated).
+- Ignores treatment, verdict, and donor events entirely.
+"""
+from __future__ import annotations
+
+from collections.abc import Iterable
+from datetime import date
+
+import structlog
+
+from potential.models.analyses_state import AnalysesState
+from potential.models.candidate_event import CandidateEvent
+from potential.models.enums import EventType, ReasonCode, TrackBStageKind
+from potential.services.track_state.analysis import parse_iso_date
+
+logger = structlog.get_logger(__name__)
+
+
+def compute_analyses(
+    events: Iterable[CandidateEvent],
+    *,
+    now: date,
+) -> AnalysesState:
+    state = AnalysesState()
+    chain_ids: set[int] = set()
+    appointment_event_id: int | None = None
+
+    for ev in events:
+        et = ev.event_type
+        p = ev.payload
+
+        if et == EventType.ACTION_SCHEDULED and p.get("kind") == "analysis":
+            appointment_event_id = ev.id
+            chain_ids = {ev.id}
+            state = AnalysesState(
+                kind=TrackBStageKind.ACTIVE,
+                appointment_date=parse_iso_date(str(p["appointment_date"])),
+                is_retake=bool(p.get("is_retake", False)),
+            )
+            logger.debug("analyses_scheduled", event_id=ev.id, contact_id=ev.contact_id)
+
+        elif et == EventType.ACTION_EXTENDED:
+            prev = p.get("previous_event_id")
+            if prev not in chain_ids:
+                continue
+            chain_ids.add(ev.id)
+            state = AnalysesState(
+                kind=TrackBStageKind.ACTIVE,
+                appointment_date=parse_iso_date(str(p["new_appointment_date"])),
+                is_retake=state.is_retake,
+                extension_count=state.extension_count + 1,
+                full_ru=str(p.get("full_ru", "")),
+                full_uz=str(p.get("full_uz", "")),
+            )
+
+        elif et == EventType.ANALYSIS_SUBMITTED:
+            prev = p.get("previous_event_id")
+            if prev not in chain_ids:
+                continue
+            chain_ids = set()
+            appointment_event_id = None
+            submitted_at = parse_iso_date(str(p["submitted_at"]))
+            state = AnalysesState(
+                kind=TrackBStageKind.CLOSED_SUCCESS,
+                appointment_date=state.appointment_date,
+                extension_count=state.extension_count,
+                is_retake=state.is_retake,
+                submitted_at=submitted_at,
+                closed_at=submitted_at,
+            )
+            logger.debug("analyses_submitted", event_id=ev.id, contact_id=ev.contact_id)
+
+        elif et == EventType.ACTION_CANCELLED:
+            rc = p.get("reason_code")
+            if rc != ReasonCode.NO_SHOW.value or appointment_event_id is None:
+                continue
+            chain_ids = set()
+            appointment_event_id = None
+            state = AnalysesState(
+                kind=TrackBStageKind.CLOSED_NEGATIVE,
+                appointment_date=state.appointment_date,
+                is_retake=state.is_retake,
+                closed_at=ev.created_at.date(),
+                closed_reason_code=rc,
+                full_ru=str(p.get("full_ru", "")),
+                full_uz=str(p.get("full_uz", "")),
+            )
+            logger.debug("analyses_cancelled", event_id=ev.id, contact_id=ev.contact_id)
+
+    return state

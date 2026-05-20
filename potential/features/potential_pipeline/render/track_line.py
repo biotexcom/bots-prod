@@ -28,8 +28,17 @@ def build_all_track_lines(card: PotentialCardData, today: date) -> list[TrackLin
     from potential.features.potential_pipeline.render.track_a_line import (
         build_track_a_lines,
     )
-    from potential.features.potential_pipeline.render.track_b_line import (
-        build_track_b_lines,
+    from potential.features.potential_pipeline.render.track_b_analyses_line import (
+        build_analyses_lines,
+    )
+    from potential.features.potential_pipeline.render.track_b_doctor_1st_line import (
+        build_doctor_1st_lines,
+    )
+    from potential.features.potential_pipeline.render.track_b_doctor_2nd_line import (
+        build_doctor_2nd_lines,
+    )
+    from potential.features.potential_pipeline.render.track_b_treatment_line import (
+        build_treatment_lines,
     )
     from potential.features.potential_pipeline.render.track_c_line import (
         build_track_c_lines,
@@ -41,6 +50,9 @@ def build_all_track_lines(card: PotentialCardData, today: date) -> list[TrackLin
     lines: list[TrackLine] = []
     lines.extend(build_track_c_lines(card.track_c, today))
     lines.extend(build_track_a_lines(card.period, card.coke, today))
-    lines.extend(build_track_b_lines(card.track_b, today))
+    lines.extend(build_analyses_lines(card.analyses, today))
+    lines.extend(build_treatment_lines(card.treatment, today))
+    lines.extend(build_doctor_1st_lines(card.doctor_1st, card.treatment, today))
+    lines.extend(build_doctor_2nd_lines(card.doctor_2nd, today))
     lines.extend(build_track_d_lines(card.track_d, today))
     return lines

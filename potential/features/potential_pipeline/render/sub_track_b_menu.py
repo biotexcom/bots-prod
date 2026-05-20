@@ -43,6 +43,12 @@ def _stage_btn_style(kind: TrackBStageKind) -> ButtonStyle:
     return "primary"
 
 
+def _treatment_btn_style(kind: TrackBStageKind) -> ButtonStyle:
+    if kind == TrackBStageKind.ACTIVE:
+        return "success"
+    return "danger"
+
+
 def build_sub_track_b_menu_text(
     card: PotentialCardData,
     *,
@@ -83,7 +89,7 @@ def build_sub_track_b_menu_keyboard(
     treatment_btn = styled_button(
         TrackBMenuTemplates.btn_treatment(),
         AnalysesMenuSub(action=AnalysesMenuAction.TREATMENT).pack(),
-        style=_stage_btn_style(tb.treatment_kind),
+        style=_treatment_btn_style(tb.treatment_kind),
     )
     doctor_2nd_btn = styled_button(
         TrackBMenuTemplates.btn_doctor_2nd(),

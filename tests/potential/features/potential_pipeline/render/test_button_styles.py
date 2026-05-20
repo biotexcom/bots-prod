@@ -15,7 +15,8 @@ from potential.features.potential_pipeline.render.main_card import (
     build_main_card_keyboard,
 )
 from potential.models.card_data import PotentialCardData
-from potential.models.enums import CardMode, TrackStateKind
+from potential.models.doctor_1st_state import Doctor1stState
+from potential.models.enums import CardMode, TrackBStageKind, TrackStateKind
 from potential.models.finale import FinalePreconditions
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
@@ -230,6 +231,7 @@ class TestRedBlockedButtons:
                 substage="doctor_1st",
                 closed_at=date(2026, 4, 25),
             ),
+            doctor_1st=Doctor1stState(kind=TrackBStageKind.CLOSED_NEGATIVE),
             track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
             final=None,
             mode=CardMode.NORMAL,

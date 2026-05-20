@@ -1,0 +1,116 @@
+"""tests/potential/services/track_state/test_compute_doctor_2nd.py"""
+
+from __future__ import annotations
+
+from datetime import UTC, date, datetime
+
+from potential.models.candidate_event import CandidateEvent
+from potential.models.enums import EventType, TrackBStageKind
+from potential.services.track_state.compute_doctor_2nd import compute_doctor_2nd
+
+_NOW = date(2026, 7, 20)
+
+
+def _ev(event_type, payload, *, ev_id=1, created_at=None):
+    return CandidateEvent(
+        id=ev_id,
+        contact_id=100,
+        event_type=event_type,
+        payload=payload,
+        created_at=created_at or datetime(2026, 7, 15, tzinfo=UTC),
+        created_by=1,
+    )
+
+
+def test_no_events_empty():
+    assert (
+        compute_doctor_2nd([], now=_NOW, program_type="surrogate_donor").kind
+        == TrackBStageKind.EMPTY
+    )
+
+
+def test_non_donor_program_always_empty():
+    events = [
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "doctor_2nd", "scheduled_date": "2026-07-20"},
+        )
+    ]
+    assert (
+        compute_doctor_2nd(events, now=_NOW, program_type="surrogate").kind
+        == TrackBStageKind.EMPTY
+    )
+
+
+def test_doctor_2nd_scheduled_activates():
+    events = [
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "doctor_2nd", "scheduled_date": "2026-07-20"},
+        )
+    ]
+    result = compute_doctor_2nd(events, now=_NOW, program_type="surrogate_donor")
+    assert result.kind == TrackBStageKind.ACTIVE
+    assert result.scheduled_date == date(2026, 7, 20)
+
+
+def test_donor_verdict_ok():
+    events = [
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "doctor_2nd", "scheduled_date": "2026-07-20"},
+            ev_id=1,
+        ),
+        _ev(
+            EventType.ANALYSIS_DONOR_RESULT,
+            {"previous_event_id": 1, "verdict": "ok"},
+            ev_id=2,
+            created_at=datetime(2026, 7, 20, tzinfo=UTC),
+        ),
+    ]
+    result = compute_doctor_2nd(events, now=_NOW, program_type="surrogate_donor")
+    assert result.kind == TrackBStageKind.CLOSED_SUCCESS
+    assert result.closed_at == date(2026, 7, 20)
+
+
+def test_donor_verdict_rejected():
+    events = [
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "doctor_2nd", "scheduled_date": "2026-07-20"},
+            ev_id=1,
+        ),
+        _ev(
+            EventType.ANALYSIS_DONOR_RESULT,
+            {
+                "previous_event_id": 1,
+                "verdict": "rejected",
+                "donor_full_ru": "Не подходит",
+                "donor_full_uz": "Mos emas",
+            },
+            ev_id=2,
+            created_at=datetime(2026, 7, 20, tzinfo=UTC),
+        ),
+    ]
+    result = compute_doctor_2nd(events, now=_NOW, program_type="surrogate_donor")
+    assert result.kind == TrackBStageKind.CLOSED_NEGATIVE
+    assert result.donor_full_ru == "Не подходит"
+
+
+def test_cycle_reset():
+    events = [
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "doctor_2nd", "scheduled_date": "2026-07-20"},
+            ev_id=1,
+        ),
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "analysis", "appointment_date": "2026-08-01"},
+            ev_id=2,
+        ),
+    ]
+    assert (
+        compute_doctor_2nd(events, now=_NOW, program_type="surrogate_donor").kind
+        == TrackBStageKind.EMPTY
+    )

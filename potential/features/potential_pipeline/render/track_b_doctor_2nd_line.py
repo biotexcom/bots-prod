@@ -1,0 +1,48 @@
+"""Render lines for 🥼🥼 Doctor 2nd entity (Phase S36)."""
+from __future__ import annotations
+
+from datetime import date
+
+from potential.features.potential_pipeline.render.track_line import (
+    TrackLine,
+    status_circle,
+)
+from potential.features.potential_pipeline.render.weekday import (
+    format_date_with_relative,
+    format_day_month_short,
+)
+from potential.models.doctor_2nd_state import Doctor2ndState
+from potential.models.enums import TrackBStageKind
+
+
+def build_doctor_2nd_lines(state: Doctor2ndState, today: date) -> list[TrackLine]:
+    if state.kind == TrackBStageKind.EMPTY:
+        return []
+
+    if state.kind == TrackBStageKind.ACTIVE and state.scheduled_date is not None:
+        circle = status_circle(state.scheduled_date, today)
+        fmt = format_date_with_relative("🥼🥼", state.scheduled_date, today, warn=False)
+        return [TrackLine(sort_date=state.scheduled_date, text=f"{circle} {fmt}")]
+
+    if state.kind == TrackBStageKind.CLOSED_SUCCESS:
+        d = state.closed_at or state.scheduled_date
+        if d is None:
+            return []
+        fmt = format_day_month_short(d, today=today)
+        return [TrackLine(sort_date=d, text=f"🟢 🥼🥼 {fmt}")]
+
+    if state.kind == TrackBStageKind.CLOSED_NEGATIVE:
+        d = state.closed_at or state.scheduled_date
+        if d is None:
+            return []
+        fmt = format_day_month_short(d, today=today)
+        return [
+            TrackLine(
+                sort_date=d,
+                text=f"🔴 🥼🥼 {fmt}",
+                full_ru=state.donor_full_ru,
+                full_uz=state.donor_full_uz,
+            )
+        ]
+
+    return []

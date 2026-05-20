@@ -13,7 +13,8 @@ from potential.features.potential_pipeline.handlers.card import (
     _is_action_active,
 )
 from potential.models.card_data import PotentialCardData
-from potential.models.enums import TrackStateKind
+from potential.models.doctor_1st_state import Doctor1stState
+from potential.models.enums import TrackBStageKind, TrackStateKind
 from potential.models.period_enums import PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
@@ -49,6 +50,7 @@ def _card(
     track_b: AnalysisTrackState | None = None,
     track_c: OtherTrackState | None = None,
     track_d: DifTrackState | None = None,
+    doctor_1st: Doctor1stState | None = None,
 ) -> PotentialCardData:
     return PotentialCardData(
         contact=_contact(),
@@ -59,6 +61,7 @@ def _card(
         track_b=track_b or AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=track_c or OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=track_d or DifTrackState(),
+        doctor_1st=doctor_1st or Doctor1stState(),
     )
 
 
@@ -104,7 +107,8 @@ class TestBlockingPopup:
         card = _card(
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.CLOSED_NEGATIVE, substage="doctor_1st"
-            )
+            ),
+            doctor_1st=Doctor1stState(kind=TrackBStageKind.CLOSED_NEGATIVE),
         )
         assert _blocking_popup(card, CardAction.PERIOD) is not None
 

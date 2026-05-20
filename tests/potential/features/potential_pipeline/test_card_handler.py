@@ -22,7 +22,13 @@ from potential.features.potential_pipeline.handlers.card import (
 from potential.features.potential_pipeline.render.list_view import (
     drain_pending_list_renders,
 )
-from potential.models.enums import CardMode, PriorityGroup, TrackStateKind
+from potential.models.doctor_1st_state import Doctor1stState
+from potential.models.enums import (
+    CardMode,
+    PriorityGroup,
+    TrackBStageKind,
+    TrackStateKind,
+)
 from potential.models.list_page import CandidateRow, ListPageData
 from potential.models.track_state import (
     AnalysisTrackState,
@@ -153,6 +159,7 @@ async def test_mode_guard_blocks_doctor_rejected_track_actions(
         verdict="rejected",
     )
     card.track_c = OtherTrackState(kind=TrackStateKind.EMPTY)
+    card.doctor_1st = Doctor1stState(kind=TrackBStageKind.CLOSED_NEGATIVE)
     card_fetcher = AsyncMock()
     card_fetcher.fetch_card = AsyncMock(return_value=card)
     await session.save_ui_state(1, page=1, filter_key=None, opened_contact_id=42)

@@ -7,7 +7,10 @@ from typing import Final
 
 from call_bot.models.contact import Contact
 from call_bot.models.contact_phone import ContactPhone
+from potential.models.analyses_state import AnalysesState
 from potential.models.candidate_event import CandidateEvent
+from potential.models.doctor_1st_state import Doctor1stState
+from potential.models.doctor_2nd_state import Doctor2ndState
 from potential.models.enums import CardMode
 from potential.models.finale import FinalePreconditions
 from potential.models.track_state import (
@@ -17,6 +20,7 @@ from potential.models.track_state import (
     OtherTrackState,
     PeriodState,
 )
+from potential.models.treatment_state import TreatmentState
 from potential.services.track_state.finality import FinalState
 
 # Phase S6 Phase 6 default — "not finalizable" sentinel used when callers
@@ -40,6 +44,10 @@ class PotentialCardData:
     coke: CokeState
     track_b: AnalysisTrackState
     track_c: OtherTrackState
+    analyses: AnalysesState = field(default_factory=AnalysesState)
+    treatment: TreatmentState = field(default_factory=TreatmentState)
+    doctor_1st: Doctor1stState = field(default_factory=Doctor1stState)
+    doctor_2nd: Doctor2ndState = field(default_factory=Doctor2ndState)
     track_d: DifTrackState = field(default_factory=DifTrackState)
     final: FinalState | None = None
     mode: CardMode = CardMode.NORMAL

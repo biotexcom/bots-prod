@@ -13,14 +13,19 @@ from potential.features.potential_pipeline.render.main_card import (
     build_main_card_text,
 )
 from potential.features.potential_pipeline.templates.main_card import MainCardTemplates
-from potential.models.enums import CardMode, TrackStateKind
+from potential.models.analyses_state import AnalysesState
+from potential.models.doctor_1st_state import Doctor1stState
+from potential.models.doctor_2nd_state import Doctor2ndState
+from potential.models.enums import CardMode, TrackBStageKind, TrackStateKind
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
     CokeState,
+    DifTrackState,
     OtherTrackState,
     PeriodState,
 )
+from potential.models.treatment_state import TreatmentState
 
 
 def _card(
@@ -31,6 +36,10 @@ def _card(
     coke: CokeState | None = None,
     track_b: AnalysisTrackState | None = None,
     track_c: OtherTrackState | None = None,
+    analyses: AnalysesState | None = None,
+    treatment: TreatmentState | None = None,
+    doctor_1st: Doctor1stState | None = None,
+    doctor_2nd: Doctor2ndState | None = None,
 ) -> MagicMock:
     """Lightweight stub PotentialCardData for keyboard-build assertions."""
     card = MagicMock()
@@ -46,6 +55,11 @@ def _card(
     card.track_c = (
         track_c if track_c is not None else OtherTrackState(kind=TrackStateKind.EMPTY)
     )
+    card.analyses = analyses if analyses is not None else AnalysesState()
+    card.treatment = treatment if treatment is not None else TreatmentState()
+    card.doctor_1st = doctor_1st if doctor_1st is not None else Doctor1stState()
+    card.doctor_2nd = doctor_2nd if doctor_2nd is not None else Doctor2ndState()
+    card.track_d = DifTrackState()
     card.events = []
     card.contact = MagicMock()
     card.contact.id = contact_id
@@ -75,7 +89,15 @@ def _doctor_rejected_track_b() -> AnalysisTrackState:
 
 
 def test_doctor_rejected_card_body_renders_track_b_line_no_banner() -> None:
-    card = _card(CardMode.REJECTED, track_b=_doctor_rejected_track_b())
+    card = _card(
+        CardMode.REJECTED,
+        track_b=_doctor_rejected_track_b(),
+        doctor_1st=Doctor1stState(
+            kind=TrackBStageKind.CLOSED_NEGATIVE,
+            closed_at=date(2026, 4, 21),
+            verdict="rejected",
+        ),
+    )
     text = build_main_card_text(card)
     assert "🔴 🥼" in text
     assert "Не подходит по анализам" not in text
@@ -89,7 +111,11 @@ def test_doctor_rejected_card_keyboard_has_8_buttons_with_danger_track_buttons()
     Phase 6 retired [📜 История] — layout dropped from 9 to 8 buttons.
     5 track + edit + return + archive + back-to-list.
     """
-    card = _card(CardMode.REJECTED, track_b=_doctor_rejected_track_b())
+    card = _card(
+        CardMode.REJECTED,
+        track_b=_doctor_rejected_track_b(),
+        doctor_1st=Doctor1stState(kind=TrackBStageKind.CLOSED_NEGATIVE),
+    )
     kb = build_main_card_keyboard(card, webapp_url="https://example/webapp")
     flat = [b for row in kb.inline_keyboard for b in row]
     assert len(flat) == 9

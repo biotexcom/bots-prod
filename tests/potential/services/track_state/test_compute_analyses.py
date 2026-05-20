@@ -1,0 +1,175 @@
+"""tests/potential/services/track_state/test_compute_analyses.py"""
+
+from __future__ import annotations
+
+from datetime import UTC, date, datetime
+
+from potential.models.candidate_event import CandidateEvent
+from potential.models.enums import EventType, TrackBStageKind
+from potential.services.track_state.compute_analyses import compute_analyses
+
+_NOW = date(2026, 5, 25)
+
+
+def _ev(event_type, payload, *, ev_id=1, created_at=None):
+    return CandidateEvent(
+        id=ev_id,
+        contact_id=100,
+        event_type=event_type,
+        payload=payload,
+        created_at=created_at or datetime(2026, 5, 18, tzinfo=UTC),
+        created_by=1,
+    )
+
+
+def test_no_events_returns_empty():
+    assert compute_analyses([], now=_NOW).kind == TrackBStageKind.EMPTY
+
+
+def test_action_scheduled_analysis():
+    events = [
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "analysis", "appointment_date": "2026-05-25"},
+        )
+    ]
+    result = compute_analyses(events, now=_NOW)
+    assert result.kind == TrackBStageKind.ACTIVE
+    assert result.appointment_date == date(2026, 5, 25)
+    assert result.is_retake is False
+    assert result.extension_count == 0
+
+
+def test_reschedule_overwrites_full_text():
+    events = [
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "analysis", "appointment_date": "2026-05-25"},
+            ev_id=1,
+        ),
+        _ev(
+            EventType.ACTION_EXTENDED,
+            {
+                "previous_event_id": 1,
+                "new_appointment_date": "2026-06-01",
+                "full_ru": "Заболела",
+                "full_uz": "Kasal",
+            },
+            ev_id=2,
+        ),
+    ]
+    result = compute_analyses(events, now=_NOW)
+    assert result.kind == TrackBStageKind.ACTIVE
+    assert result.appointment_date == date(2026, 6, 1)
+    assert result.extension_count == 1
+    assert result.full_ru == "Заболела"
+
+
+def test_double_reschedule_overwrites_previous():
+    events = [
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "analysis", "appointment_date": "2026-05-25"},
+            ev_id=1,
+        ),
+        _ev(
+            EventType.ACTION_EXTENDED,
+            {
+                "previous_event_id": 1,
+                "new_appointment_date": "2026-06-01",
+                "full_ru": "Заболела",
+                "full_uz": "K",
+            },
+            ev_id=2,
+        ),
+        _ev(
+            EventType.ACTION_EXTENDED,
+            {
+                "previous_event_id": 2,
+                "new_appointment_date": "2026-06-08",
+                "full_ru": "Ещё не выздоровела",
+                "full_uz": "H",
+            },
+            ev_id=3,
+        ),
+    ]
+    result = compute_analyses(events, now=_NOW)
+    assert result.extension_count == 2
+    assert result.full_ru == "Ещё не выздоровела"
+    assert result.appointment_date == date(2026, 6, 8)
+
+
+def test_analysis_submitted_closes_success():
+    events = [
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "analysis", "appointment_date": "2026-05-25"},
+            ev_id=1,
+        ),
+        _ev(
+            EventType.ANALYSIS_SUBMITTED,
+            {"previous_event_id": 1, "submitted_at": "2026-05-25"},
+            ev_id=2,
+            created_at=datetime(2026, 5, 25, tzinfo=UTC),
+        ),
+    ]
+    result = compute_analyses(events, now=_NOW)
+    assert result.kind == TrackBStageKind.CLOSED_SUCCESS
+    assert result.submitted_at == date(2026, 5, 25)
+    assert result.closed_at == date(2026, 5, 25)
+
+
+def test_cancel_no_show():
+    events = [
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "analysis", "appointment_date": "2026-05-25"},
+            ev_id=1,
+        ),
+        _ev(
+            EventType.ACTION_CANCELLED,
+            {"reason_code": "no_show", "full_ru": "Не пришла", "full_uz": "Kelmadi"},
+            ev_id=2,
+            created_at=datetime(2026, 6, 1, tzinfo=UTC),
+        ),
+    ]
+    result = compute_analyses(events, now=_NOW)
+    assert result.kind == TrackBStageKind.CLOSED_NEGATIVE
+    assert result.closed_at == date(2026, 6, 1)
+    assert result.full_ru == "Не пришла"
+
+
+def test_cycle_reset_after_closed():
+    events = [
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "analysis", "appointment_date": "2026-05-25"},
+            ev_id=1,
+        ),
+        _ev(
+            EventType.ANALYSIS_SUBMITTED,
+            {"previous_event_id": 1, "submitted_at": "2026-05-25"},
+            ev_id=2,
+        ),
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "analysis", "appointment_date": "2026-06-10"},
+            ev_id=3,
+        ),
+    ]
+    result = compute_analyses(events, now=_NOW)
+    assert result.kind == TrackBStageKind.ACTIVE
+    assert result.appointment_date == date(2026, 6, 10)
+    assert result.extension_count == 0
+    assert result.full_ru == ""
+
+
+def test_ignores_non_analysis_events():
+    events = [
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "treatment", "end_date": "2026-06-24"},
+            ev_id=1,
+        ),
+    ]
+    assert compute_analyses(events, now=_NOW).kind == TrackBStageKind.EMPTY

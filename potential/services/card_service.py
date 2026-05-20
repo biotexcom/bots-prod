@@ -19,6 +19,10 @@ from potential.services.track_state import (
     compute_track_c,
     compute_track_d,
 )
+from potential.services.track_state.compute_analyses import compute_analyses
+from potential.services.track_state.compute_doctor_1st import compute_doctor_1st
+from potential.services.track_state.compute_doctor_2nd import compute_doctor_2nd
+from potential.services.track_state.compute_treatment import compute_treatment
 from potential.services.track_state.finale_preconditions import (
     compute_finale_preconditions,
 )
@@ -69,6 +73,12 @@ class TraineeCardService:
             now=now,
             program_type=contact.program_type,
         )
+        analyses = compute_analyses(events, now=now)
+        treatment = compute_treatment(events, now=now)
+        doctor_1st = compute_doctor_1st(events, now=now)
+        doctor_2nd = compute_doctor_2nd(
+            events, now=now, program_type=contact.program_type,
+        )
         track_c = compute_track_c(events, now=now)
         track_d = compute_track_d(events)
         final = compute_finality(events)
@@ -91,6 +101,10 @@ class TraineeCardService:
             period=period,
             coke=coke,
             track_b=track_b,
+            analyses=analyses,
+            treatment=treatment,
+            doctor_1st=doctor_1st,
+            doctor_2nd=doctor_2nd,
             track_c=track_c,
             track_d=track_d,
             final=final,

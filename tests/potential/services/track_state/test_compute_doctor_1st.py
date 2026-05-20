@@ -1,0 +1,167 @@
+"""tests/potential/services/track_state/test_compute_doctor_1st.py"""
+
+from __future__ import annotations
+
+from datetime import UTC, date, datetime
+
+from potential.models.candidate_event import CandidateEvent
+from potential.models.enums import EventType, TrackBStageKind
+from potential.services.track_state.compute_doctor_1st import compute_doctor_1st
+
+_NOW = date(2026, 6, 10)
+
+
+def _ev(event_type, payload, *, ev_id=1, created_at=None):
+    return CandidateEvent(
+        id=ev_id,
+        contact_id=100,
+        event_type=event_type,
+        payload=payload,
+        created_at=created_at or datetime(2026, 6, 10, tzinfo=UTC),
+        created_by=1,
+    )
+
+
+def test_no_events_empty():
+    assert compute_doctor_1st([], now=_NOW).kind == TrackBStageKind.EMPTY
+
+
+def test_analysis_submitted_does_not_activate():
+    """Doctor_1st is INDEPENDENT — ANALYSIS_SUBMITTED does NOT activate it."""
+    events = [
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "analysis", "appointment_date": "2026-05-25"},
+            ev_id=1,
+        ),
+        _ev(
+            EventType.ANALYSIS_SUBMITTED,
+            {"previous_event_id": 1, "submitted_at": "2026-05-25"},
+            ev_id=2,
+        ),
+    ]
+    assert compute_doctor_1st(events, now=_NOW).kind == TrackBStageKind.EMPTY
+
+
+def test_doctor_1st_scheduled_activates():
+    """Manager clicks 🥼 → calendar → ACTION_SCHEDULED(kind=doctor_1st)."""
+    events = [
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "doctor_1st", "scheduled_date": "2026-06-10"},
+            ev_id=1,
+        ),
+    ]
+    result = compute_doctor_1st(events, now=_NOW)
+    assert result.kind == TrackBStageKind.ACTIVE
+    assert result.scheduled_date == date(2026, 6, 10)
+
+
+def test_verdict_ok():
+    events = [
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "doctor_1st", "scheduled_date": "2026-06-10"},
+            ev_id=1,
+        ),
+        _ev(
+            EventType.ANALYSIS_RESULT,
+            {"previous_event_id": 1, "verdict": "ok"},
+            ev_id=2,
+            created_at=datetime(2026, 6, 10, tzinfo=UTC),
+        ),
+    ]
+    result = compute_doctor_1st(events, now=_NOW)
+    assert result.kind == TrackBStageKind.CLOSED_SUCCESS
+    assert result.verdict == "ok"
+    assert result.closed_at == date(2026, 6, 10)
+
+
+def test_verdict_treatment_needed():
+    events = [
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "doctor_1st", "scheduled_date": "2026-06-10"},
+            ev_id=1,
+        ),
+        _ev(
+            EventType.ANALYSIS_RESULT,
+            {"previous_event_id": 1, "verdict": "treatment_needed"},
+            ev_id=2,
+            created_at=datetime(2026, 6, 10, tzinfo=UTC),
+        ),
+    ]
+    result = compute_doctor_1st(events, now=_NOW)
+    assert result.kind == TrackBStageKind.CLOSED_SUCCESS
+    assert result.verdict == "treatment_needed"
+
+
+def test_verdict_rejected():
+    events = [
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "doctor_1st", "scheduled_date": "2026-06-10"},
+            ev_id=1,
+        ),
+        _ev(
+            EventType.ANALYSIS_RESULT,
+            {
+                "previous_event_id": 1,
+                "verdict": "rejected",
+                "full_ru": "ИМТ высокий",
+                "full_uz": "BMI yuqori",
+            },
+            ev_id=2,
+            created_at=datetime(2026, 6, 10, tzinfo=UTC),
+        ),
+    ]
+    result = compute_doctor_1st(events, now=_NOW)
+    assert result.kind == TrackBStageKind.CLOSED_NEGATIVE
+    assert result.verdict == "rejected"
+    assert result.full_ru == "ИМТ высокий"
+
+
+def test_cycle_reset():
+    """New ACTION_SCHEDULED(kind=analysis) resets the whole track_b cycle."""
+    events = [
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "doctor_1st", "scheduled_date": "2026-06-10"},
+            ev_id=1,
+        ),
+        _ev(
+            EventType.ANALYSIS_RESULT,
+            {"previous_event_id": 1, "verdict": "ok"},
+            ev_id=2,
+        ),
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "analysis", "appointment_date": "2026-07-01"},
+            ev_id=3,
+        ),
+    ]
+    assert compute_doctor_1st(events, now=_NOW).kind == TrackBStageKind.EMPTY
+
+
+def test_re_entry_after_closed():
+    """After CLOSED, new ACTION_SCHEDULED(kind=doctor_1st) starts fresh."""
+    events = [
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "doctor_1st", "scheduled_date": "2026-06-10"},
+            ev_id=1,
+        ),
+        _ev(
+            EventType.ANALYSIS_RESULT,
+            {"previous_event_id": 1, "verdict": "ok"},
+            ev_id=2,
+        ),
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "doctor_1st", "scheduled_date": "2026-06-18"},
+            ev_id=3,
+        ),
+    ]
+    result = compute_doctor_1st(events, now=_NOW)
+    assert result.kind == TrackBStageKind.ACTIVE
+    assert result.scheduled_date == date(2026, 6, 18)

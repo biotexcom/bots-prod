@@ -366,8 +366,8 @@ def test_multiple_reschedules_last_wins() -> None:
     assert state.dif_short_ru == "final"
 
 
-def test_flown_not_in_track_state() -> None:
-    """flown is ignored by compute_track_d — finality handles it."""
+def test_flown_sets_flight_phase() -> None:
+    """S36: FLOWN is folded by compute_track_d for card rendering."""
     events = [
         _ev(
             10,
@@ -384,7 +384,8 @@ def test_flown_not_in_track_state() -> None:
     ]
     state = compute_track_d(events)
     assert state.dif_phase == "injected"
-    assert state.flight_phase is None
+    assert state.flight_phase == "flown"
+    assert state.flight_date == date(2026, 5, 20)
 
 
 def test_not_joined_folds_as_flight_not_flown() -> None:

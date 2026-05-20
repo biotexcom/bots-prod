@@ -14,6 +14,7 @@ from potential.features.potential_pipeline.render.main_card import (
     build_main_card_keyboard,
 )
 from potential.models.card_data import PotentialCardData
+from potential.models.doctor_1st_state import Doctor1stState
 from potential.models.enums import CardMode, TrackBStageKind, TrackStateKind
 from potential.models.track_state import (
     AnalysisTrackState,
@@ -34,6 +35,7 @@ def _mk_card(
     *,
     track_b: AnalysisTrackState | None = None,
     track_c: OtherTrackState | None = None,
+    doctor_1st: Doctor1stState | None = None,
     anketa_complete: bool = True,
 ) -> PotentialCardData:
     contact = Contact(
@@ -60,6 +62,7 @@ def _mk_card(
         track_c=track_c
         if track_c is not None
         else OtherTrackState(kind=TrackStateKind.EMPTY),
+        doctor_1st=doctor_1st if doctor_1st is not None else Doctor1stState(),
         final=None,
         mode=CardMode.NORMAL,
     )
@@ -127,6 +130,7 @@ class TestS32ColorRules:
                 substage="doctor_1st",
                 doctor_1st_kind=TrackBStageKind.CLOSED_NEGATIVE,
             ),
+            doctor_1st=Doctor1stState(kind=TrackBStageKind.CLOSED_NEGATIVE),
         )
         btn = _track_b_btn(card)
         assert btn.style == "danger"
@@ -156,6 +160,7 @@ class TestS32ColorRules:
                 analyses_kind=TrackBStageKind.ACTIVE,
                 doctor_1st_kind=TrackBStageKind.CLOSED_NEGATIVE,
             ),
+            doctor_1st=Doctor1stState(kind=TrackBStageKind.CLOSED_NEGATIVE),
         )
         btn = _track_b_btn(card)
         assert btn.style == "danger"

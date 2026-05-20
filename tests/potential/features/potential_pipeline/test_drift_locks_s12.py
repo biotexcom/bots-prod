@@ -217,7 +217,7 @@ def test_main_card_body_wraps_tracks_in_blockquote() -> None:
         build_main_card_text,
     )
     from potential.models.card_data import PotentialCardData
-    from potential.models.enums import CardMode, TrackStateKind
+    from potential.models.enums import CardMode, TrackBStageKind, TrackStateKind
     from potential.models.period_enums import PeriodKind
     from potential.models.track_state import (
         AnalysisTrackState,
@@ -225,6 +225,7 @@ def test_main_card_body_wraps_tracks_in_blockquote() -> None:
         OtherTrackState,
         PeriodState,
     )
+    from potential.models.treatment_state import TreatmentState
 
     now = datetime.now(UTC)
     # Both tracks carry full_*: expect exactly 2 <blockquote expandable>.
@@ -250,6 +251,14 @@ def test_main_card_body_wraps_tracks_in_blockquote() -> None:
             full_ru="beta",
             full_uz="beta",
             treatment_end_date=date(2026, 6, 14),
+        ),
+        treatment=TreatmentState(
+            kind=TrackBStageKind.ACTIVE,
+            treatment_end_date=date(2026, 6, 14),
+            short_ru="y",
+            short_uz="y",
+            full_ru="beta",
+            full_uz="beta",
         ),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,

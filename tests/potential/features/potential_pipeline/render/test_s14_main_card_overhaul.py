@@ -21,8 +21,10 @@ from potential.features.potential_pipeline.render.main_card import (
     build_main_card_keyboard,
     build_main_card_text,
 )
+from potential.models.analyses_state import AnalysesState
 from potential.models.card_data import PotentialCardData
-from potential.models.enums import CardMode, TrackStateKind
+from potential.models.doctor_1st_state import Doctor1stState
+from potential.models.enums import CardMode, TrackBStageKind, TrackStateKind
 from potential.models.period_enums import PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
@@ -92,6 +94,10 @@ class TestTrackOrder:
                 kind=TrackStateKind.ANALYSIS_ACTIVE,
                 appointment_date=date(2026, 5, 15),
                 substage="appointment",
+            ),
+            analyses=AnalysesState(
+                kind=TrackBStageKind.ACTIVE,
+                appointment_date=date(2026, 5, 15),
             ),
             track_c=OtherTrackState(
                 kind=TrackStateKind.OTHER_ACTIVE,
@@ -216,6 +222,7 @@ class TestDoctorRejectedDanger:
                 closed_reason_code="rejected",
                 substage="doctor_1st",
             ),
+            doctor_1st=Doctor1stState(kind=TrackBStageKind.CLOSED_NEGATIVE),
             track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
             final=None,
             mode=CardMode.NORMAL,

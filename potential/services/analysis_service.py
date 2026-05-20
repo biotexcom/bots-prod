@@ -512,6 +512,106 @@ class AnalysisService:
         )
         return eid
 
+    async def save_doctor_1st_appointment(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        scheduled_date: date,
+    ) -> int:
+        eid = await self._writer.append(
+            contact_id=contact_id,
+            event_type=EventType.ACTION_SCHEDULED,
+            payload={
+                "kind": "doctor_1st",
+                "scheduled_date": scheduled_date.isoformat(),
+            },
+            created_by=telegram_id,
+        )
+        logger.info(
+            "doctor_1st_appointment_saved",
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+            event_id=eid,
+        )
+        return eid
+
+    async def save_doctor_2nd_appointment(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        scheduled_date: date,
+    ) -> int:
+        eid = await self._writer.append(
+            contact_id=contact_id,
+            event_type=EventType.ACTION_SCHEDULED,
+            payload={
+                "kind": "doctor_2nd",
+                "scheduled_date": scheduled_date.isoformat(),
+            },
+            created_by=telegram_id,
+        )
+        logger.info(
+            "doctor_2nd_appointment_saved",
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+            event_id=eid,
+        )
+        return eid
+
+    async def global_stop_on_doctor_rejection(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        rejection_date: date,
+        short_ru: str,
+        short_uz: str,
+        full_ru: str,
+        full_uz: str,
+        doctor_event_id: int,
+    ) -> list[int]:
+        ids = await self._bulk.append_many(
+            [
+                {
+                    "contact_id": contact_id,
+                    "event_type": EventType.ANALYSIS_RESULT.value,
+                    "payload": {
+                        "previous_event_id": doctor_event_id,
+                        "verdict": "rejected",
+                        "rejection_date": rejection_date.isoformat(),
+                        "short_ru": short_ru,
+                        "short_uz": short_uz,
+                        "full_ru": full_ru or short_ru,
+                        "full_uz": full_uz or short_uz,
+                    },
+                    "created_by": telegram_id,
+                },
+                {
+                    "contact_id": contact_id,
+                    "event_type": EventType.CONTACT_REJECTED.value,
+                    "payload": {
+                        "reason_code": ReasonCode.DOCTOR_REJECT.value,
+                        "rejection_date": rejection_date.isoformat(),
+                        "short_ru": short_ru,
+                        "short_uz": short_uz,
+                        "full_ru": full_ru or short_ru,
+                        "full_uz": full_uz or short_uz,
+                    },
+                    "created_by": telegram_id,
+                },
+            ],
+        )
+        logger.info(
+            "global_stop_on_doctor_rejection",
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+            result_id=ids[0],
+            rejection_id=ids[1],
+        )
+        return ids
+
     async def set_program_type(
         self,
         *,

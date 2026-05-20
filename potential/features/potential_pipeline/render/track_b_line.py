@@ -3,7 +3,10 @@ from __future__ import annotations
 from datetime import date
 
 from libs.common.time import business_today
-from potential.features.potential_pipeline.render.track_line import TrackLine, status_circle
+from potential.features.potential_pipeline.render.track_line import (
+    TrackLine,
+    status_circle,
+)
 from potential.features.potential_pipeline.render.weekday import (
     format_date_with_relative,
     format_day_month_short,

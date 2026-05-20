@@ -3,7 +3,10 @@ from __future__ import annotations
 from datetime import date
 
 from libs.common.time import business_today
-from potential.features.potential_pipeline.render.track_line import TrackLine, status_circle
+from potential.features.potential_pipeline.render.track_line import (
+    TrackLine,
+    status_circle,
+)
 from potential.features.potential_pipeline.render.weekday import (
     format_date_with_relative,
     format_day_month_short,
@@ -56,6 +59,11 @@ def build_flight_line(state: DifTrackState, today: date) -> TrackLine | None:
             text=f"❌ ✈️ {format_day_month_short(state.flight_date, today=today)}",
             full_ru=state.flight_full_ru,
             full_uz=state.flight_full_uz,
+        )
+    if state.flight_phase == "flown":
+        return TrackLine(
+            sort_date=state.flight_date,
+            text=f"🟢 ✈️ {format_day_month_short(state.flight_date, today=today)}",
         )
     return None
 

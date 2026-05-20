@@ -18,7 +18,7 @@ from potential.models.enums import TrackBStageKind, TrackStateKind
 from potential.models.period_enums import CokeKind, PeriodKind
 
 DifPhase = Literal["rescheduled", "injected", "skipped"]
-FlightPhase = Literal["rescheduled", "not_flown"]
+FlightPhase = Literal["rescheduled", "not_flown", "flown"]
 
 AnalysisSubstage = Literal[
     "appointment",

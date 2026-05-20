@@ -15,7 +15,8 @@ from potential.features.potential_pipeline.render.main_card import (
     count_active_actions,
 )
 from potential.models.card_data import PotentialCardData
-from potential.models.enums import CardMode, TrackStateKind
+from potential.models.doctor_1st_state import Doctor1stState
+from potential.models.enums import CardMode, TrackBStageKind, TrackStateKind
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
@@ -51,6 +52,7 @@ def _card(
     track_b: AnalysisTrackState | None = None,
     track_c: OtherTrackState | None = None,
     track_d: DifTrackState | None = None,
+    doctor_1st: Doctor1stState | None = None,
     mode: CardMode = CardMode.NORMAL,
 ) -> PotentialCardData:
     return PotentialCardData(
@@ -62,6 +64,7 @@ def _card(
         track_b=track_b or AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=track_c or OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=track_d or DifTrackState(),
+        doctor_1st=doctor_1st or Doctor1stState(),
         mode=mode,
     )
 
@@ -146,32 +149,34 @@ class TestCountActiveActions:
 class TestActionBtnStyle:
     def test_zero_active_all_primary(self) -> None:
         card = _card()
-        assert _action_btn_style(card, is_active=False, active_count=0) == "primary"
+        assert _action_btn_style(card, is_active=False) == "primary"
 
     def test_active_button_is_success(self) -> None:
         card = _card()
-        assert _action_btn_style(card, is_active=True, active_count=1) == "success"
+        assert _action_btn_style(card, is_active=True) == "success"
 
-    def test_two_active_inactive_is_danger(self) -> None:
+    def test_two_active_inactive_is_primary(self) -> None:
+        """S36: max-2 active limit removed — inactive button stays primary."""
         card = _card()
-        assert _action_btn_style(card, is_active=False, active_count=2) == "danger"
+        assert _action_btn_style(card, is_active=False) == "primary"
 
     def test_two_active_active_is_success(self) -> None:
         card = _card()
-        assert _action_btn_style(card, is_active=True, active_count=2) == "success"
+        assert _action_btn_style(card, is_active=True) == "success"
 
     def test_other_active_all_danger(self) -> None:
         card = _card(track_c=OtherTrackState(kind=TrackStateKind.OTHER_ACTIVE))
-        assert _action_btn_style(card, is_active=False, active_count=0) == "danger"
+        assert _action_btn_style(card, is_active=False) == "danger"
 
     def test_doctor_rejected_all_danger(self) -> None:
         card = _card(
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.CLOSED_NEGATIVE,
                 substage="doctor_1st",
-            )
+            ),
+            doctor_1st=Doctor1stState(kind=TrackBStageKind.CLOSED_NEGATIVE),
         )
-        assert _action_btn_style(card, is_active=False, active_count=0) == "danger"
+        assert _action_btn_style(card, is_active=False) == "danger"
 
 
 class TestComputeOtherStyle:
@@ -190,7 +195,8 @@ class TestComputeOtherStyle:
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.CLOSED_NEGATIVE,
                 substage="doctor_1st",
-            )
+            ),
+            doctor_1st=Doctor1stState(kind=TrackBStageKind.CLOSED_NEGATIVE),
         )
         assert _compute_other_style(card, 0) == "danger"
 
@@ -275,7 +281,8 @@ class TestKeyboardButtonStyles:
         assert period is not None
         assert period.style == "success"  # type: ignore[union-attr]
 
-    def test_two_active_rest_red(self) -> None:
+    def test_two_active_rest_primary(self) -> None:
+        """S36: max-2 active limit removed — inactive buttons stay primary."""
         card = _card(
             period=PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 6, 1)),
             coke=CokeState(),
@@ -284,8 +291,8 @@ class TestKeyboardButtonStyles:
         kb = build_main_card_keyboard(card)
         dif = _find_button(kb, "💉")
         flight = _find_button(kb, "✈️")
-        assert dif is not None and dif.style == "danger"  # type: ignore[union-attr]
-        assert flight is not None and flight.style == "danger"  # type: ignore[union-attr]
+        assert dif is not None and dif.style == "primary"  # type: ignore[union-attr]
+        assert flight is not None and flight.style == "primary"  # type: ignore[union-attr]
 
     def test_other_active_all_actions_red(self) -> None:
         card = _card(track_c=OtherTrackState(kind=TrackStateKind.OTHER_ACTIVE))

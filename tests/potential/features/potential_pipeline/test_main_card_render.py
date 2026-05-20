@@ -14,7 +14,13 @@ from potential.features.potential_pipeline.render.main_card import (
     build_main_card_text,
 )
 from potential.models.card_data import PotentialCardData
-from potential.models.enums import CardMode, FinalStatus, TrackStateKind
+from potential.models.doctor_1st_state import Doctor1stState
+from potential.models.enums import (
+    CardMode,
+    FinalStatus,
+    TrackBStageKind,
+    TrackStateKind,
+)
 from potential.models.period_enums import PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
@@ -132,6 +138,13 @@ def test_doctor_rejected_card_renders_track_b_line_with_expandable() -> None:
             full_ru="Поликистоз яичников и ИМТ 36.",
             full_uz="Tuxumdon polikistozi va BMI 36.",
         ),
+        doctor_1st=Doctor1stState(
+            kind=TrackBStageKind.CLOSED_NEGATIVE,
+            closed_at=date(2026, 4, 21),
+            verdict="rejected",
+            full_ru="Поликистоз яичников и ИМТ 36.",
+            full_uz="Tuxumdon polikistozi va BMI 36.",
+        ),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,
         mode=CardMode.REJECTED,
@@ -217,6 +230,11 @@ def test_rejected_card_no_banner_track_b_carries_the_reason() -> None:
             closed_reason_code="rejected_by_doctor",
             closed_reason_ru="бесплодие",
             closed_reason_uz="bepushtlik",
+            verdict="rejected",
+        ),
+        doctor_1st=Doctor1stState(
+            kind=TrackBStageKind.CLOSED_NEGATIVE,
+            closed_at=date(2026, 4, 21),
             verdict="rejected",
         ),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
@@ -361,6 +379,11 @@ def test_keyboard_rejected_uses_standard_layout_with_danger_track_buttons() -> N
             closed_reason_code="rejected_by_doctor",
             closed_reason_ru="бесплодие",
             closed_reason_uz="bepushtlik",
+            verdict="rejected",
+        ),
+        doctor_1st=Doctor1stState(
+            kind=TrackBStageKind.CLOSED_NEGATIVE,
+            closed_at=date(2026, 4, 21),
             verdict="rejected",
         ),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),

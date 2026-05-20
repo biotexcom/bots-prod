@@ -6,14 +6,19 @@ from datetime import date
 from unittest.mock import MagicMock
 
 from potential.features.potential_pipeline.render.main_card import build_main_card_text
-from potential.models.enums import CardMode, TrackStateKind
+from potential.models.analyses_state import AnalysesState
+from potential.models.doctor_1st_state import Doctor1stState
+from potential.models.doctor_2nd_state import Doctor2ndState
+from potential.models.enums import CardMode, TrackBStageKind, TrackStateKind
 from potential.models.period_enums import PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
     CokeState,
+    DifTrackState,
     OtherTrackState,
     PeriodState,
 )
+from potential.models.treatment_state import TreatmentState
 
 
 def _card(
@@ -23,6 +28,10 @@ def _card(
     coke: CokeState,
     track_b: AnalysisTrackState,
     track_c: OtherTrackState | None = None,
+    analyses: AnalysesState | None = None,
+    treatment: TreatmentState | None = None,
+    doctor_1st: Doctor1stState | None = None,
+    doctor_2nd: Doctor2ndState | None = None,
 ) -> MagicMock:
     card = MagicMock()
     card.mode = mode
@@ -32,6 +41,11 @@ def _card(
     card.track_c = (
         track_c if track_c is not None else OtherTrackState(kind=TrackStateKind.EMPTY)
     )
+    card.analyses = analyses if analyses is not None else AnalysesState()
+    card.treatment = treatment if treatment is not None else TreatmentState()
+    card.doctor_1st = doctor_1st if doctor_1st is not None else Doctor1stState()
+    card.doctor_2nd = doctor_2nd if doctor_2nd is not None else Doctor2ndState()
+    card.track_d = DifTrackState()
     card.final = None
     card.events = []
     card.contact = MagicMock()
@@ -61,6 +75,10 @@ def test_mode_normal_renders_both_tracks_a_and_b() -> None:
             substage="appointment",
             appointment_date=date(2026, 4, 22),
             appointment_event_id=10,
+        ),
+        analyses=AnalysesState(
+            kind=TrackBStageKind.ACTIVE,
+            appointment_date=date(2026, 4, 22),
         ),
     )
     text = build_main_card_text(card)
@@ -92,6 +110,10 @@ def test_mode_normal_track_a_empty_track_b_active() -> None:
             substage="appointment",
             appointment_date=date(2026, 4, 22),
             appointment_event_id=10,
+        ),
+        analyses=AnalysesState(
+            kind=TrackBStageKind.ACTIVE,
+            appointment_date=date(2026, 4, 22),
         ),
     )
     text = build_main_card_text(card)

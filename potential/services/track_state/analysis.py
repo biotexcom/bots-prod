@@ -57,7 +57,7 @@ from potential.models.track_state import AnalysisTrackState
 logger = structlog.get_logger(__name__)
 
 
-def _parse_iso_date(raw: str) -> date:
+def parse_iso_date(raw: str) -> date:
     """Tolerant parser for payload date strings.
 
     Accepts both pure date ISO ('2026-04-02') and full datetime ISO
@@ -68,7 +68,9 @@ def _parse_iso_date(raw: str) -> date:
     return date.fromisoformat(raw.split("T", 1)[0])
 
 
-_TRACK_B_SCHEDULED_KINDS: Final[frozenset[str]] = frozenset({"analysis", "treatment"})
+_TRACK_B_SCHEDULED_KINDS: Final[frozenset[str]] = frozenset(
+    {"analysis", "treatment", "doctor_1st", "doctor_2nd"},
+)
 _TRACK_B_CANCEL_REASONS: Final[frozenset[str]] = frozenset(
     {ReasonCode.NO_SHOW.value, ReasonCode.NOT_TREATED.value},
 )
@@ -147,7 +149,7 @@ def compute_track_b(
                 analysis_chain_ids = {ev.id}
                 submitted_event_id = None
                 is_retake = bool(p.get("is_retake", False))
-                appointment_date = _parse_iso_date(str(p["appointment_date"]))
+                appointment_date = parse_iso_date(str(p["appointment_date"]))
                 extension_count = 0
                 # S32: only reset analyses-chain state, NOT treatment/donor.
                 analysis_result_ok_event_id = None
@@ -167,7 +169,7 @@ def compute_track_b(
                 # S13 sub-scope F: payload writes only canonical short_*/full_*.
                 treatment_event_id = ev.id
                 treatment_chain_ids = {ev.id}
-                treatment_end_date = _parse_iso_date(str(p["end_date"]))
+                treatment_end_date = parse_iso_date(str(p["end_date"]))
                 treatment_description_ru = str(p.get("short_ru", ""))
                 treatment_description_uz = str(p.get("short_uz", ""))
                 treatment_full_ru = str(p.get("full_ru", ""))
@@ -199,7 +201,7 @@ def compute_track_b(
             if prev in analysis_chain_ids and appointment_date is not None:
                 extension_count += 1
                 analysis_chain_ids.add(ev.id)
-                appointment_date = _parse_iso_date(str(p["new_appointment_date"]))
+                appointment_date = parse_iso_date(str(p["new_appointment_date"]))
                 # Reschedule keeps the prior substage: pre-submit stays
                 # `appointment`, post-submit stays `doctor_1st_waiting`.
                 state = AnalysisTrackState(
@@ -219,7 +221,7 @@ def compute_track_b(
             elif prev in treatment_chain_ids and treatment_end_date is not None:
                 treatment_extension_count += 1
                 treatment_chain_ids.add(ev.id)
-                treatment_end_date = _parse_iso_date(str(p["new_end_date"]))
+                treatment_end_date = parse_iso_date(str(p["new_end_date"]))
                 # S13 sub-scope F: action_extended writes only short_*/full_*.
                 added_ru = str(p.get("short_ru", ""))
                 added_uz = str(p.get("short_uz", ""))
@@ -271,10 +273,10 @@ def compute_track_b(
             if prev in analysis_chain_ids:
                 submitted_event_id = ev.id
                 analysis_chain_ids.add(ev.id)
-                submitted_at = _parse_iso_date(str(p["submitted_at"]))
+                submitted_at = parse_iso_date(str(p["submitted_at"]))
                 raw_result_date = p.get("result_date")
                 result_date = (
-                    _parse_iso_date(str(raw_result_date)) if raw_result_date else None
+                    parse_iso_date(str(raw_result_date)) if raw_result_date else None
                 )
                 _analyses_kind = TrackBStageKind.CLOSED_SUCCESS
                 _doctor_1st_kind = TrackBStageKind.ACTIVE

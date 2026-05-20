@@ -13,8 +13,11 @@ from libs.i18n import _lang_var
 from potential.features.potential_pipeline.render.main_card import (
     build_main_card_text,
 )
+from potential.models.analyses_state import AnalysesState
 from potential.models.card_data import PotentialCardData
-from potential.models.enums import CardMode, TrackStateKind
+from potential.models.doctor_1st_state import Doctor1stState
+from potential.models.doctor_2nd_state import Doctor2ndState
+from potential.models.enums import CardMode, TrackBStageKind, TrackStateKind
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
@@ -63,6 +66,10 @@ def test_card_renders_pipeline_order_a_before_b_before_c() -> None:
         track_b=AnalysisTrackState(
             kind=TrackStateKind.ANALYSIS_ACTIVE,
             substage="appointment",
+            appointment_date=date(2026, 5, 10),
+        ),
+        analyses=AnalysesState(
+            kind=TrackBStageKind.ACTIVE,
             appointment_date=date(2026, 5, 10),
         ),
         track_c=OtherTrackState(
@@ -123,6 +130,16 @@ def test_main_card_donor_rejection_blockquote_uses_donor_full(
         period=PeriodState(),
         coke=CokeState(),
         track_b=track_b,
+        analyses=AnalysesState(kind=TrackBStageKind.CLOSED_SUCCESS, closed_at=date(2026, 5, 10)),
+        doctor_1st=Doctor1stState(kind=TrackBStageKind.CLOSED_SUCCESS, closed_at=date(2026, 5, 18), verdict="ok"),
+        doctor_2nd=Doctor2ndState(
+            kind=TrackBStageKind.CLOSED_NEGATIVE,
+            closed_at=date(2026, 5, 22),
+            verdict="rejected",
+            donor_verdict_at=date(2026, 5, 18),
+            donor_full_ru="ПОЛНАЯ ПРИЧИНА",
+            donor_full_uz="TO'LIQ SABAB",
+        ),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,
         mode=CardMode.NORMAL,
@@ -165,6 +182,14 @@ def test_main_card_doctor_1st_uses_full_not_donor_full(ru_lang: None) -> None:
         period=PeriodState(),
         coke=CokeState(),
         track_b=track_b,
+        analyses=AnalysesState(kind=TrackBStageKind.CLOSED_SUCCESS, closed_at=date(2026, 5, 10)),
+        doctor_1st=Doctor1stState(
+            kind=TrackBStageKind.CLOSED_NEGATIVE,
+            closed_at=date(2026, 5, 18),
+            verdict="rejected",
+            full_ru="ПОЛНОЕ ОБЪЯСНЕНИЕ",
+            full_uz="TO'LIQ TUSHUNTIRISH",
+        ),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,
         mode=CardMode.NORMAL,

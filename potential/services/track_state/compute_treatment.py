@@ -1,0 +1,117 @@
+"""compute_treatment — 🤒 Treatment event-sourcing fold (S36).
+
+ACTION_EXTENDED OVERWRITES full_ru/full_uz (not accumulates).
+ACTION_CANCELLED(treatment_completed) → CLOSED_SUCCESS.
+ACTION_SCHEDULED(kind=analysis) resets the whole cycle to EMPTY.
+"""
+from __future__ import annotations
+
+from collections.abc import Iterable
+from datetime import date
+
+import structlog
+
+from potential.models.candidate_event import CandidateEvent
+from potential.models.enums import EventType, ReasonCode, TrackBStageKind
+from potential.models.treatment_state import TreatmentState
+from potential.services.track_state.analysis import parse_iso_date
+
+logger = structlog.get_logger(__name__)
+
+_TREATMENT_COMPLETED: str = "treatment_completed"
+
+
+def compute_treatment(
+    events: Iterable[CandidateEvent],
+    *,
+    now: date,
+) -> TreatmentState:
+    state = TreatmentState()
+    chain_ids: set[int] = set()
+    treatment_event_id: int | None = None
+
+    for ev in events:
+        et = ev.event_type
+        p = ev.payload
+
+        if et == EventType.ACTION_SCHEDULED:
+            kind = p.get("kind")
+            if kind == "analysis":
+                state = TreatmentState()
+                chain_ids = set()
+                treatment_event_id = None
+            elif kind == "treatment":
+                treatment_event_id = ev.id
+                chain_ids = {ev.id}
+                state = TreatmentState(
+                    kind=TrackBStageKind.ACTIVE,
+                    treatment_end_date=parse_iso_date(
+                        str(p["end_date"]),
+                    ),
+                    short_ru=str(p.get("short_ru", "")),
+                    short_uz=str(p.get("short_uz", "")),
+                    full_ru=str(p.get("full_ru", "")),
+                    full_uz=str(p.get("full_uz", "")),
+                )
+                logger.debug(
+                    "treatment_scheduled",
+                    event_id=ev.id,
+                    contact_id=ev.contact_id,
+                )
+
+        elif et == EventType.ACTION_EXTENDED:
+            prev = p.get("previous_event_id")
+            if prev not in chain_ids:
+                continue
+            chain_ids.add(ev.id)
+            state = TreatmentState(
+                kind=TrackBStageKind.ACTIVE,
+                treatment_end_date=parse_iso_date(
+                    str(p["new_end_date"]),
+                ),
+                extension_count=state.extension_count + 1,
+                short_ru=str(p.get("short_ru", "")) or state.short_ru,
+                short_uz=str(p.get("short_uz", "")) or state.short_uz,
+                full_ru=str(p.get("full_ru", "")) or state.full_ru,
+                full_uz=str(p.get("full_uz", "")) or state.full_uz,
+            )
+
+        elif et == EventType.ACTION_CANCELLED:
+            rc = p.get("reason_code")
+            if treatment_event_id is None:
+                continue
+            if rc == ReasonCode.NOT_TREATED.value:
+                chain_ids = set()
+                treatment_event_id = None
+                state = TreatmentState(
+                    kind=TrackBStageKind.CLOSED_NEGATIVE,
+                    treatment_end_date=state.treatment_end_date,
+                    closed_at=ev.created_at.date(),
+                    closed_reason_code=rc,
+                    full_ru=str(p.get("full_ru", "")),
+                    full_uz=str(p.get("full_uz", "")),
+                )
+                logger.debug(
+                    "treatment_cancelled",
+                    event_id=ev.id,
+                    contact_id=ev.contact_id,
+                )
+            elif rc == _TREATMENT_COMPLETED:
+                chain_ids = set()
+                treatment_event_id = None
+                state = TreatmentState(
+                    kind=TrackBStageKind.CLOSED_SUCCESS,
+                    treatment_end_date=state.treatment_end_date,
+                    closed_at=ev.created_at.date(),
+                    short_ru=state.short_ru,
+                    short_uz=state.short_uz,
+                    full_ru=state.full_ru,
+                    full_uz=state.full_uz,
+                )
+                logger.debug(
+                    "treatment_completed",
+                    event_id=ev.id,
+                    contact_id=ev.contact_id,
+                )
+
+    return state

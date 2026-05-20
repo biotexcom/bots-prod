@@ -80,16 +80,7 @@ def _btn(text: str, action: CardAction) -> InlineKeyboardButton:
 
 
 def _is_doctor_rejected(card: PotentialCardData) -> bool:
-    """S14 Rule 1 — Track B closed-negative on the 1st-doctor verdict.
-
-    Detected from track-state, not `card.mode`, so the predicate keeps
-    working after Task 5.5 retires the REJECTED enum value.
-    """
-    track_b = card.track_b
-    return (
-        track_b.kind == TrackStateKind.CLOSED_NEGATIVE
-        and track_b.substage == "doctor_1st"
-    )
+    return card.doctor_1st.kind == TrackBStageKind.CLOSED_NEGATIVE
 
 
 def _styled_track_btn(
@@ -194,7 +185,6 @@ def _action_btn_style(
     card: PotentialCardData,
     *,
     is_active: bool,
-    active_count: int,
 ) -> ButtonStyle:
     if _is_doctor_rejected(card):
         return "danger"
@@ -202,8 +192,6 @@ def _action_btn_style(
         return "danger"
     if is_active:
         return "success"
-    if active_count >= 2:
-        return "danger"
     return "primary"
 
 
@@ -221,14 +209,11 @@ def _compute_other_style(
 
 
 def _is_track_b_any_stage_active(track_b: AnalysisTrackState) -> bool:
-    if any(
-        k == TrackBStageKind.ACTIVE
-        for k in (
-            track_b.analyses_kind,
-            track_b.doctor_1st_kind,
-            track_b.treatment_kind,
-            track_b.doctor_2nd_kind,
-        )
+    if TrackBStageKind.ACTIVE in (
+        track_b.analyses_kind,
+        track_b.doctor_1st_kind,
+        track_b.treatment_kind,
+        track_b.doctor_2nd_kind,
     ):
         return True
     return track_b.kind not in _INACTIVE_KINDS
@@ -305,11 +290,7 @@ def build_main_card_keyboard(
     track_a_label = _track_a_label()
     track_b_label = _track_b_label()
 
-    style_a = _action_btn_style(
-        card,
-        is_active=_is_track_a_active(card),
-        active_count=active_count,
-    )
+    style_a = _action_btn_style(card, is_active=_is_track_a_active(card))
     anketa_incomplete = bool(
         get_missing_anketa_fields(card.contact, has_phones=bool(card.phones))
     )
@@ -323,12 +304,10 @@ def build_main_card_keyboard(
     style_dif = _action_btn_style(
         card,
         is_active=card.track_d.dif_phase == "rescheduled",
-        active_count=active_count,
     )
     style_flight = _action_btn_style(
         card,
         is_active=card.track_d.flight_phase == "rescheduled",
-        active_count=active_count,
     )
 
     rows: list[list[InlineKeyboardButton]] = [
