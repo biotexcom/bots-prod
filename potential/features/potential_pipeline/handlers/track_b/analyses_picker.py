@@ -44,6 +44,9 @@ from potential.features.potential_pipeline.render.flow_screen import (
 from potential.features.potential_pipeline.render.main_card import (
     fire_and_forget_card_render,
 )
+from potential.features.potential_pipeline.render.sub_track_b_menu import (
+    fire_and_forget_sub_track_b_menu_render,
+)
 from potential.models.card_data import PotentialCardData
 from potential.features.potential_pipeline.templates.analysis_templates import (
     SubAnalysesWaitingTemplates,
@@ -208,21 +211,18 @@ def create_analyses_picker_router() -> Router:
         state: FSMContext,
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
-        settings: FromDishka[Settings],
     ) -> None:
         telegram_id, entity_id, entry_msg_id = await build_date_context(cb, state)
-        # Preserve FSM data on cancel so the sub-card re-render reads contact_id.
         await state.set_state(None)
         card = await card_fetcher.fetch_card(
             contact_id=entity_id,
             telegram_id=telegram_id,
         )
-        fire_and_forget_card_render(
+        fire_and_forget_sub_track_b_menu_render(
             bot,
             telegram_id,
-            card,
+            card=card,
             msg_id=entry_msg_id,
-            webapp_url=settings.call.webapp_url,
         )
 
     return parent

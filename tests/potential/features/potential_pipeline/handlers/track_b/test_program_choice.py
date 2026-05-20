@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from aiogram.fsm.context import FSMContext
@@ -141,14 +141,19 @@ async def test_pick_idempotent_when_program_type_already_set() -> None:
     enter_picker.assert_awaited_once()
 
 
-async def test_back_re_renders_main_card_and_clears_fsm() -> None:
+@patch(
+    "potential.features.potential_pipeline.handlers.track_b.program_choice"
+    ".fire_and_forget_sub_track_b_menu_render",
+)
+async def test_back_re_renders_submenu_and_clears_fsm(
+    mock_render: MagicMock,
+) -> None:
     cb = _callback()
     state = await _fsm()
     await state.set_state(ProgramChoiceSG.picking)
     await state.update_data(contact_id=42)
 
     bot = MagicMock()
-    fire_render = MagicMock()
     card_fetcher = AsyncMock()
     card_fetcher.fetch_card = AsyncMock(return_value=MagicMock())
 
@@ -157,9 +162,7 @@ async def test_back_re_renders_main_card_and_clears_fsm() -> None:
         state,
         card_fetcher=card_fetcher,
         bot=bot,
-        settings=_settings(),
-        fire_and_forget_card_render=fire_render,
     )
 
     assert (await state.get_state()) is None
-    fire_render.assert_called_once()
+    mock_render.assert_called_once()

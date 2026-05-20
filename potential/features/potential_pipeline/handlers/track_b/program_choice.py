@@ -35,8 +35,8 @@ from potential.features.potential_pipeline.callbacks import (
 from potential.features.potential_pipeline.render.flow_screen import (
     build_flow_screen_text,
 )
-from potential.features.potential_pipeline.render.main_card import (
-    fire_and_forget_card_render as _fire_render_default,
+from potential.features.potential_pipeline.render.sub_track_b_menu import (
+    fire_and_forget_sub_track_b_menu_render,
 )
 from potential.features.potential_pipeline.templates.analysis_templates import (
     ProgramChoiceTemplates,
@@ -198,8 +198,7 @@ async def handle_program_choice_back(
     *,
     card_fetcher: CardFetcher,
     bot: Bot,
-    fire_and_forget_card_render: Callable[..., None] = _fire_render_default,
-    settings: FromDishka[Settings],
+    settings: Settings | None = None,
 ) -> None:
     assert callback.from_user is not None
     assert callback.message is not None
@@ -217,12 +216,11 @@ async def handle_program_choice_back(
         contact_id=int(contact_id),
         telegram_id=telegram_id,
     )
-    fire_and_forget_card_render(
+    fire_and_forget_sub_track_b_menu_render(
         bot,
         telegram_id,
-        card,
+        card=card,
         msg_id=callback.message.message_id,
-        webapp_url=settings.call.webapp_url,
     )
     logger.info(
         "program_choice_back",
@@ -270,14 +268,12 @@ def create_program_choice_router() -> Router:
         state: FSMContext,
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
-        settings: FromDishka[Settings],
     ) -> None:
         await handle_program_choice_back(
             callback,
             state,
             card_fetcher=card_fetcher,
             bot=bot,
-            settings=settings,
         )
 
     return parent
