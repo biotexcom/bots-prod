@@ -141,7 +141,7 @@ def create_analyses_menu_router() -> Router:
         track_b = card.track_b
         msg_id = cb.message.message_id
 
-        if track_b.analyses_kind in _ENTRY_KINDS:
+        if card.analyses.kind in _ENTRY_KINDS:
             contact = card.contact
             missing = get_missing_anketa_fields(contact, has_phones=bool(card.phones))
             if missing:
@@ -179,7 +179,7 @@ def create_analyses_menu_router() -> Router:
             )
             return
 
-        if track_b.analyses_kind == TrackBStageKind.ACTIVE:
+        if card.analyses.kind == TrackBStageKind.ACTIVE:
             if track_b.submitted_at is not None:
                 fire_and_forget_sub_analyses_result_render(
                     cb.bot,
@@ -207,7 +207,7 @@ def create_analyses_menu_router() -> Router:
             "submenu_analyses_unknown_kind",
             telegram_id=telegram_id,
             contact_id=contact_id,
-            kind=track_b.analyses_kind.value,
+            kind=card.analyses.kind.value,
         )
 
     # ── 🥼 1-й врач ─────────────────────────────────────────────────────
@@ -243,7 +243,7 @@ def create_analyses_menu_router() -> Router:
         track_b = card.track_b
         msg_id = cb.message.message_id
 
-        if track_b.doctor_1st_kind in _ENTRY_KINDS:
+        if card.doctor_1st.kind in _ENTRY_KINDS:
             from potential.features.potential_pipeline.handlers.track_b.doctor_1st_entry_picker import (  # noqa: E501
                 enter_doctor_1st_picker,
             )
@@ -256,7 +256,7 @@ def create_analyses_menu_router() -> Router:
             )
             return
 
-        if track_b.doctor_1st_kind == TrackBStageKind.ACTIVE:
+        if card.doctor_1st.kind == TrackBStageKind.ACTIVE:
             fire_and_forget_sub_analyses_result_render(
                 cb.bot,
                 telegram_id,
@@ -275,7 +275,7 @@ def create_analyses_menu_router() -> Router:
             "submenu_doctor_1st_unknown_kind",
             telegram_id=telegram_id,
             contact_id=contact_id,
-            kind=track_b.doctor_1st_kind.value,
+            kind=card.doctor_1st.kind.value,
         )
 
     # ── 🤒 Лечение ──────────────────────────────────────────────────────
@@ -312,7 +312,7 @@ def create_analyses_menu_router() -> Router:
         track_b = card.track_b
         msg_id = cb.message.message_id
 
-        if track_b.treatment_kind == TrackBStageKind.ACTIVE:
+        if card.treatment.kind == TrackBStageKind.ACTIVE:
             fire_and_forget_sub_treatment_render(
                 cb.bot,
                 telegram_id,
@@ -327,7 +327,7 @@ def create_analyses_menu_router() -> Router:
             )
             return
 
-        if track_b.treatment_kind in _ENTRY_KINDS:
+        if card.treatment.kind in _ENTRY_KINDS:
             from potential.features.potential_pipeline.templates.track_b_menu import (
                 TrackBMenuTemplates,
             )
@@ -344,7 +344,7 @@ def create_analyses_menu_router() -> Router:
             "submenu_treatment_unknown_kind",
             telegram_id=telegram_id,
             contact_id=contact_id,
-            kind=track_b.treatment_kind.value,
+            kind=card.treatment.kind.value,
         )
 
     # ── 🥼🥼 2-й врач ───────────────────────────────────────────────────
@@ -380,7 +380,7 @@ def create_analyses_menu_router() -> Router:
         track_b = card.track_b
         msg_id = cb.message.message_id
 
-        if track_b.doctor_2nd_kind == TrackBStageKind.ACTIVE:
+        if card.doctor_2nd.kind == TrackBStageKind.ACTIVE:
             fire_and_forget_sub_donor_verdict_render(
                 cb.bot,
                 telegram_id,
@@ -395,7 +395,7 @@ def create_analyses_menu_router() -> Router:
             )
             return
 
-        if track_b.doctor_2nd_kind in _ENTRY_KINDS:
+        if card.doctor_2nd.kind in _ENTRY_KINDS:
             from potential.features.potential_pipeline.handlers.track_b.doctor_2nd_entry_picker import (  # noqa: E501
                 enter_doctor_2nd_picker,
             )
@@ -412,7 +412,7 @@ def create_analyses_menu_router() -> Router:
             "submenu_doctor_2nd_unknown_kind",
             telegram_id=telegram_id,
             contact_id=contact_id,
-            kind=track_b.doctor_2nd_kind.value,
+            kind=card.doctor_2nd.kind.value,
         )
 
     return router

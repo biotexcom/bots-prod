@@ -75,26 +75,25 @@ def build_sub_track_b_menu_text(
 def build_sub_track_b_menu_keyboard(
     card: PotentialCardData,
 ) -> InlineKeyboardMarkup:
-    tb = card.track_b
     analyses_btn = styled_button(
         TrackBMenuTemplates.btn_analyses(),
         AnalysesMenuSub(action=AnalysesMenuAction.ANALYSES).pack(),
-        style=_stage_btn_style(tb.analyses_kind),
+        style=_stage_btn_style(card.analyses.kind),
     )
     doctor_1st_btn = styled_button(
         TrackBMenuTemplates.btn_doctor_1st(),
         AnalysesMenuSub(action=AnalysesMenuAction.DOCTOR_1ST).pack(),
-        style=_stage_btn_style(tb.doctor_1st_kind),
+        style=_stage_btn_style(card.doctor_1st.kind),
     )
     treatment_btn = styled_button(
         TrackBMenuTemplates.btn_treatment(),
         AnalysesMenuSub(action=AnalysesMenuAction.TREATMENT).pack(),
-        style=_treatment_btn_style(tb.treatment_kind),
+        style=_treatment_btn_style(card.treatment.kind),
     )
     doctor_2nd_btn = styled_button(
         TrackBMenuTemplates.btn_doctor_2nd(),
         AnalysesMenuSub(action=AnalysesMenuAction.DOCTOR_2ND).pack(),
-        style=_stage_btn_style(tb.doctor_2nd_kind),
+        style=_stage_btn_style(card.doctor_2nd.kind),
     )
     back_btn = styled_button(
         TrackBMenuTemplates.btn_back(),

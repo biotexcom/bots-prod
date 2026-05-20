@@ -114,7 +114,7 @@ async def test_dispatch_by_track_b_kind_and_submit_state(
     else:
         track_b = AnalysisTrackState(kind=kind)
 
-    contact = _contact(program_type="surrogate")
+    contact = _contact(age=35, program_type="surrogate")
     card_fetcher = AsyncMock()
     card_fetcher.fetch_card = AsyncMock(return_value=_card(track_b, contact))
 
@@ -296,7 +296,8 @@ async def test_age_branch_at_donor_boundary(
         )
 
 
-async def test_age_le_31_with_program_type_already_set_skips_choice() -> None:
+async def test_age_le_31_with_program_type_already_set_shows_choice() -> None:
+    """S39: always show program choice for age ≤ 31, even with program_type set."""
     cb = _callback()
     state = await _fsm()
     contact = _contact(age=28, program_type="surrogate")
@@ -320,8 +321,8 @@ async def test_age_le_31_with_program_type_already_set_skips_choice() -> None:
         settings=_settings(),
     )
 
-    enter_program_choice.assert_not_awaited()
-    enter_picker.assert_awaited_once()
+    enter_program_choice.assert_awaited_once()
+    enter_picker.assert_not_awaited()
     setter.set_program_type.assert_not_awaited()
 
 

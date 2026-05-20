@@ -70,6 +70,9 @@ def _mk_card(
     card.track_c = OtherTrackState(kind=TrackStateKind.EMPTY)
     card.track_d = DifTrackState()
     card.events = []
+    card.phones = [AsyncMock()]
+    card.contact.age = 35
+    card.contact.program_type = "surrogate"
     card.finale_preconditions = AsyncMock()
     card.finale_preconditions.met = True
     return card

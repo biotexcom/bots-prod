@@ -43,17 +43,26 @@ def _settings() -> MagicMock:
 
 
 async def test_enter_program_choice_sets_state_and_edits_message() -> None:
+    from unittest.mock import patch
+
     cb = _callback()
     state = await _fsm()
     edit_message = AsyncMock()
+    card_fetcher = AsyncMock()
+    card_fetcher.fetch_card.return_value = MagicMock()
 
-    await enter_program_choice(
-        cb,
-        state,
-        contact_id=42,
-        edit_message=edit_message,
-        settings=_settings(),
-    )
+    with patch(
+        "potential.features.potential_pipeline.handlers.track_b.program_choice.build_flow_screen_text",
+        return_value="HEADER",
+    ):
+        await enter_program_choice(
+            cb,
+            state,
+            contact_id=42,
+            card_fetcher=card_fetcher,
+            edit_message=edit_message,
+            settings=_settings(),
+        )
 
     assert (await state.get_state()) == ProgramChoiceSG.picking.state
     data = await state.get_data()

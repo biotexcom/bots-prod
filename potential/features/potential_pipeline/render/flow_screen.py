@@ -30,9 +30,6 @@ from potential.features.potential_pipeline.render.track_a_line import (
     build_coke_lines,
     build_period_lines,
 )
-from potential.features.potential_pipeline.render.track_b_line import (
-    build_track_b_lines,
-)
 from potential.features.potential_pipeline.render.track_c_line import (
     build_track_c_lines,
 )
@@ -77,8 +74,18 @@ def build_flow_screen_text(
         flight_line = build_flight_line(card.track_d, today)
         if flight_line:
             lines = [flight_line]
-    elif track_context in ("analyses", "doctor_1st", "treatment", "doctor_2nd"):
-        lines = build_track_b_lines(card.track_b, today)
+    elif track_context == "analyses":
+        from potential.features.potential_pipeline.render.track_b_analyses_line import build_analyses_lines
+        lines = build_analyses_lines(card.analyses, today)
+    elif track_context == "treatment":
+        from potential.features.potential_pipeline.render.track_b_treatment_line import build_treatment_lines
+        lines = build_treatment_lines(card.treatment, today)
+    elif track_context == "doctor_1st":
+        from potential.features.potential_pipeline.render.track_b_doctor_1st_line import build_doctor_1st_lines
+        lines = build_doctor_1st_lines(card.doctor_1st, card.treatment, today)
+    elif track_context == "doctor_2nd":
+        from potential.features.potential_pipeline.render.track_b_doctor_2nd_line import build_doctor_2nd_lines
+        lines = build_doctor_2nd_lines(card.doctor_2nd, today)
 
     if not lines:
         return header
