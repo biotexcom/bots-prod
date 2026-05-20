@@ -92,14 +92,17 @@ def create_verdict_treatment_flow_router() -> Router:
         entity_id = int(data.get("contact_id", 0))
         assert msg.from_user is not None
         merge_card = await card_fetcher.fetch_card(
-            contact_id=entity_id, telegram_id=msg.from_user.id,
+            contact_id=entity_id,
+            telegram_id=msg.from_user.id,
         )
         if (
             merge_card.treatment.kind == TrackBStageKind.ACTIVE
             and merge_card.treatment.full_ru
         ):
             raw = msg.text or ""
-            msg.text = f"---EXISTING---\n{merge_card.treatment.full_ru}\n---NEW---\n{raw}"
+            msg.text = (
+                f"---EXISTING---\n{merge_card.treatment.full_ru}\n---NEW---\n{raw}"
+            )
             logger.info(
                 "verdict_treatment_merge_mode",
                 telegram_id=msg.from_user.id,

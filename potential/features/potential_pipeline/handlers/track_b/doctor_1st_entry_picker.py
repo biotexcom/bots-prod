@@ -1,4 +1,5 @@
 """Calendar entry for 🥼 Doctor 1st appointment scheduling (Phase S39)."""
+
 from __future__ import annotations
 
 import structlog
@@ -135,12 +136,21 @@ def create_doctor_1st_entry_picker_router() -> Router:
         assert chosen is not None
         telegram_id, entity_id, entry_msg_id = await build_date_context(cb, state)
         card = await card_fetcher.fetch_card(
-            contact_id=entity_id, telegram_id=telegram_id,
+            contact_id=entity_id,
+            telegram_id=telegram_id,
         )
         if card.doctor_1st.kind == TrackBStageKind.ACTIVE:
-            logger.warning("doctor_1st_stale_state", telegram_id=telegram_id, contact_id=entity_id)
+            logger.warning(
+                "doctor_1st_stale_state", telegram_id=telegram_id, contact_id=entity_id
+            )
             await state.clear()
-            fire_and_forget_card_render(bot, telegram_id, card, msg_id=entry_msg_id, webapp_url=settings.call.webapp_url)
+            fire_and_forget_card_render(
+                bot,
+                telegram_id,
+                card,
+                msg_id=entry_msg_id,
+                webapp_url=settings.call.webapp_url,
+            )
             return
         await state.clear()
         await scheduler.save_doctor_1st_appointment(
@@ -148,8 +158,16 @@ def create_doctor_1st_entry_picker_router() -> Router:
             telegram_id=telegram_id,
             scheduled_date=chosen.date(),
         )
-        card2 = await card_fetcher.fetch_card(contact_id=entity_id, telegram_id=telegram_id)
-        fire_and_forget_card_render(bot, telegram_id, card2, msg_id=entry_msg_id, webapp_url=settings.call.webapp_url)
+        card2 = await card_fetcher.fetch_card(
+            contact_id=entity_id, telegram_id=telegram_id
+        )
+        fire_and_forget_card_render(
+            bot,
+            telegram_id,
+            card2,
+            msg_id=entry_msg_id,
+            webapp_url=settings.call.webapp_url,
+        )
 
     @parent.callback_query(
         StateFilter(Doctor1stEntryPickerSG.waiting_date),
@@ -164,10 +182,18 @@ def create_doctor_1st_entry_picker_router() -> Router:
     ) -> None:
         telegram_id, entity_id, entry_msg_id = await build_date_context(cb, state)
         await state.set_state(None)
-        card = await card_fetcher.fetch_card(contact_id=entity_id, telegram_id=telegram_id)
-        fire_and_forget_sub_track_b_menu_render(bot, telegram_id, card=card, msg_id=entry_msg_id)
+        card = await card_fetcher.fetch_card(
+            contact_id=entity_id, telegram_id=telegram_id
+        )
+        fire_and_forget_sub_track_b_menu_render(
+            bot, telegram_id, card=card, msg_id=entry_msg_id
+        )
 
     return parent
 
 
-__all__ = ["Doctor1stEntryPickerSG", "create_doctor_1st_entry_picker_router", "enter_doctor_1st_picker"]
+__all__ = [
+    "Doctor1stEntryPickerSG",
+    "create_doctor_1st_entry_picker_router",
+    "enter_doctor_1st_picker",
+]

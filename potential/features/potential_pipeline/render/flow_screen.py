@@ -75,16 +75,28 @@ def build_flow_screen_text(
         if flight_line:
             lines = [flight_line]
     elif track_context == "analyses":
-        from potential.features.potential_pipeline.render.track_b_analyses_line import build_analyses_lines
+        from potential.features.potential_pipeline.render.track_b_analyses_line import (
+            build_analyses_lines,
+        )
+
         lines = build_analyses_lines(card.analyses, today)
     elif track_context == "treatment":
-        from potential.features.potential_pipeline.render.track_b_treatment_line import build_treatment_lines
+        from potential.features.potential_pipeline.render.track_b_treatment_line import (  # noqa: E501
+            build_treatment_lines,
+        )
+
         lines = build_treatment_lines(card.treatment, today)
     elif track_context == "doctor_1st":
-        from potential.features.potential_pipeline.render.track_b_doctor_1st_line import build_doctor_1st_lines
+        from potential.features.potential_pipeline.render.track_b_doctor_1st_line import (  # noqa: E501
+            build_doctor_1st_lines,
+        )
+
         lines = build_doctor_1st_lines(card.doctor_1st, card.treatment, today)
     elif track_context == "doctor_2nd":
-        from potential.features.potential_pipeline.render.track_b_doctor_2nd_line import build_doctor_2nd_lines
+        from potential.features.potential_pipeline.render.track_b_doctor_2nd_line import (  # noqa: E501
+            build_doctor_2nd_lines,
+        )
+
         lines = build_doctor_2nd_lines(card.doctor_2nd, today)
 
     if not lines:

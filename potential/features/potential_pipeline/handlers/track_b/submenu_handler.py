@@ -248,7 +248,9 @@ def create_analyses_menu_router() -> Router:
                 enter_doctor_1st_picker,
             )
 
-            await enter_doctor_1st_picker(cb, state, contact_id, card_fetcher=card_fetcher)
+            await enter_doctor_1st_picker(
+                cb, state, contact_id, card_fetcher=card_fetcher,
+            )
             logger.info(
                 "submenu_doctor_1st_picker",
                 telegram_id=telegram_id,
@@ -400,7 +402,9 @@ def create_analyses_menu_router() -> Router:
                 enter_doctor_2nd_picker,
             )
 
-            await enter_doctor_2nd_picker(cb, state, contact_id, card_fetcher=card_fetcher)
+            await enter_doctor_2nd_picker(
+                cb, state, contact_id, card_fetcher=card_fetcher,
+            )
             logger.info(
                 "submenu_doctor_2nd_picker",
                 telegram_id=telegram_id,

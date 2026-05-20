@@ -185,9 +185,13 @@ async def handle_program_choice_other(
     data = await state.get_data()
     contact_id = data.get("contact_id")
     if contact_id is None:
-        logger.warning("program_choice_other_no_contact_id", telegram_id=callback.from_user.id)
+        logger.warning(
+            "program_choice_other_no_contact_id", telegram_id=callback.from_user.id
+        )
         return
-    logger.info("program_choice_other", telegram_id=callback.from_user.id, contact_id=contact_id)
+    logger.info(
+        "program_choice_other", telegram_id=callback.from_user.id, contact_id=contact_id
+    )
     await _default_enter_picker(callback, state, int(contact_id), True)
 
 
@@ -235,7 +239,9 @@ def create_program_choice_router() -> Router:
 
     @parent.callback_query(
         ProgramChoice.filter(
-            F.action.in_({ProgramChoiceAction.SURROGATE, ProgramChoiceAction.SURROGATE_DONOR}),
+            F.action.in_(
+                {ProgramChoiceAction.SURROGATE, ProgramChoiceAction.SURROGATE_DONOR}
+            ),
         ),
     )
     @inject
