@@ -78,7 +78,6 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 | S33 — pipeline analytics: manager action tracking + order compliance | symbolic | — | — |
 | S34 — Claude Code normalization service (Channels + CLAUDE.md rules) | symbolic | `docs/plans/2026-05-17-phase-s34-design.md` | — |
 | S36 — Track B full split into 4 independent entities (analyses, treatment, doctor 1st, doctor 2nd) | designed | `docs/plans/2026-05-19-phase-s36-design.md` | — |
-| S39 — S36 handler migration (program choice + independence + LLM merge + ✏️ Изменить) | designed | `docs/plans/2026-05-20-phase-s39-design.md` | — |
 
 ## Persistent project rules (apply to every phase)
 - **Bilingual UI** — every trainee-facing string via `libs.i18n._t(ru, uz)`. Hardcoded Russian forbidden except for persisted enum values, log event names, exception messages, code comments. See `.claude/rules/templates.md`.
