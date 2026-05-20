@@ -51,6 +51,7 @@ from potential.features.potential_pipeline.render.main_card import (
 from potential.features.potential_pipeline.render.sub_analyses_result import (
     fire_and_forget_sub_analyses_result_render,
 )
+from potential.models.enums import TrackBStageKind
 from potential.services.protocols import (
     AnalysisVerdictRecorder,
     CardFetcher,
@@ -87,9 +88,24 @@ def create_verdict_treatment_flow_router() -> Router:
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
     ) -> None:
+        data = await state.get_data()
+        entity_id = int(data.get("contact_id", 0))
+        assert msg.from_user is not None
+        merge_card = await card_fetcher.fetch_card(
+            contact_id=entity_id, telegram_id=msg.from_user.id,
+        )
+        if (
+            merge_card.treatment.kind == TrackBStageKind.ACTIVE
+            and merge_card.treatment.full_ru
+        ):
+            raw = msg.text or ""
+            msg.text = f"---EXISTING---\n{merge_card.treatment.full_ru}\n---NEW---\n{raw}"
+            logger.info(
+                "verdict_treatment_merge_mode",
+                telegram_id=msg.from_user.id,
+                contact_id=entity_id,
+            )
         ctx = await normalize_text_input(msg, state, llm)
-        # S13 sub-scope D: LLM failure → render source surface (sub-analyses-result)
-        # with category-scoped banner; stage 2 calendar transition aborted.
         if ctx.llm_failed:
             await state.clear()
             card = await card_fetcher.fetch_card(

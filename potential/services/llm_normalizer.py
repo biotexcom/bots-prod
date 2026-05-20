@@ -166,6 +166,16 @@ exception.
      in the Cyrillic Unicode range (U+0400-U+04FF), rewrite that
      word in Latin script.
 
+  9. MERGE MODE — when the user message contains TWO sections separated
+     by "---EXISTING---" and "---NEW---", you are merging an existing
+     treatment description with a new doctor's addition. Combine both
+     into ONE coherent description:
+     - Keep ALL medical details from BOTH texts
+     - If the new text adds a drug/procedure, append it to the existing list
+     - If the new text changes a dosage/duration, use the new value
+     - "short_*" reflects the COMBINED treatment (not just the new part)
+     - "full_*" is ONE merged description, not two separate blocks
+
 DOMAIN GLOSSARY — these are medical / program terms the trainee uses.
 Always use the correct expansion, never guess a different meaning:
 
