@@ -15,18 +15,6 @@ def _lang() -> Generator[None]:
     _lang_var.reset(token)
 
 
-class TestMaxTwoActionsPopup:
-    def test_ru(self) -> None:
-        text = MainCardTemplates.popup_max_two_actions()
-        assert "2 действия" in text
-
-    def test_uz(self) -> None:
-        token = _lang_var.set("uz")
-        text = MainCardTemplates.popup_max_two_actions()
-        _lang_var.reset(token)
-        assert "2 ta harakat" in text
-
-
 class TestOtherBlockedPopup:
     def test_close_other_popup_ru(self) -> None:
         text = MainCardTemplates.popup_close_other_first()

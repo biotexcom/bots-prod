@@ -162,10 +162,9 @@ def is_track_d_active(card: PotentialCardData) -> bool:
 
 
 def count_active_actions(card: PotentialCardData) -> int:
-    """Count active actions among the 4 action tracks (A, B, DIF, Flight).
+    """Count active actions among the 5 tracks (period, coke, analyses, DIF, flight).
 
-    Track C (OTHER) is exclusive and does NOT count toward the max-2 limit.
-    S31: period and coke count independently.
+    Track C (OTHER) is exclusive — counted separately via mutual-exclusion popups.
     """
     count = 0
     if card.period.kind == PeriodKind.WAITING:

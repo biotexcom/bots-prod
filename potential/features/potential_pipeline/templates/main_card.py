@@ -284,13 +284,6 @@ class MainCardTemplates:
         )
 
     @staticmethod
-    def popup_max_two_actions() -> str:
-        return _t(
-            ru="⚠️ Уже идут 2 действия — сначала заверши одно",
-            uz="⚠️ Allaqachon 2 ta harakat bor — avval birini yakunlang",
-        )
-
-    @staticmethod
     def popup_close_other_first() -> str:
         return _t(
             ru="⚠️ Сначала закрой «Другое»",

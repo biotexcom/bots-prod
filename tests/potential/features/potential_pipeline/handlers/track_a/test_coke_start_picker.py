@@ -28,9 +28,7 @@ from potential.models.track_state import (
     PeriodState,
 )
 
-_MODULE = (
-    "potential.features.potential_pipeline.handlers.track_a.coke_start_picker"
-)
+_MODULE = "potential.features.potential_pipeline.handlers.track_a.coke_start_picker"
 
 
 @pytest.fixture(autouse=True)
@@ -134,7 +132,8 @@ async def test_coke_start_guard(
     starter = AsyncMock()
 
     router = create_coke_start_router()
-    handler = router.callback_query.handlers[0].callback.__dishka_orig_func__
+    injected = router.callback_query.handlers[0].callback
+    handler = getattr(injected, "__dishka_orig_func__")
 
     cb = MagicMock()
     cb.from_user.id = 99
