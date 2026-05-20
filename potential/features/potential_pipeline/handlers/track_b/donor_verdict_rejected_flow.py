@@ -62,7 +62,7 @@ def create_donor_verdict_rejected_flow_router() -> Router:
         ),
         prompt_text=flow_prompt_text_input,
         btn_cancel_label=FlowPrompts.flow_cancel_label(),
-        screen_builder=make_flow_screen_builder(),
+        screen_builder=make_flow_screen_builder(track_context="doctor_2nd"),
     )
     parent = Router(name="donor_verdict_rejected_flow")
     parent.include_router(create_text_input_llm_router(config))

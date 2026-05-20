@@ -67,7 +67,7 @@ def create_analyses_result_reschedule_router() -> Router:
         entry_filter=TrackBSub.filter(F.action == TrackBSubAction.RESULT_RESCHEDULE),
         prompt_text=flow_prompt_text_input,
         btn_cancel_label=FlowPrompts.flow_cancel_label(),
-        screen_builder=make_flow_screen_builder(),
+        screen_builder=make_flow_screen_builder(track_context="analyses"),
     )
     parent = Router(name="analyses_result_reschedule_flow")
     parent.include_router(create_text_input_llm_router(config))

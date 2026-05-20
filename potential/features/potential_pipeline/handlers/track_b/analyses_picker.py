@@ -38,11 +38,13 @@ from libs.telegram.calendar import CalendarCallback
 from libs.telegram.edit_message import edit_message
 from libs.templates.flows import FlowPrompts
 from potential.features.potential_pipeline.render.flow_screen import (
+    build_flow_screen_text,
     make_flow_screen_builder,
 )
 from potential.features.potential_pipeline.render.main_card import (
     fire_and_forget_card_render,
 )
+from potential.models.card_data import PotentialCardData
 from potential.features.potential_pipeline.templates.analysis_templates import (
     SubAnalysesWaitingTemplates,
 )
@@ -68,6 +70,7 @@ async def enter_analyses_picker(
     contact_id: int,
     is_retake: bool,
     previous_treatment_event_id: int | None = None,
+    card: PotentialCardData | None = None,
 ) -> None:
     """Switch the card message into the DatePicker calendar.
 
@@ -107,11 +110,15 @@ async def enter_analyses_picker(
             is_retake=is_retake,
         )
     await state.set_state(AnalysesPickerSG.waiting_date)
-    title = (
-        SubAnalysesWaitingTemplates.picker_title_retake()
-        if is_retake
-        else SubAnalysesWaitingTemplates.picker_title_initial()
-    )
+    if card is not None:
+        header = build_flow_screen_text(card=card, track_context="analyses")
+        title = f"{header}\n\n{FlowPrompts.date_picker()}"
+    else:
+        title = (
+            SubAnalysesWaitingTemplates.picker_title_retake()
+            if is_retake
+            else SubAnalysesWaitingTemplates.picker_title_initial()
+        )
     await edit_message(
         callback.bot,
         chat_id=callback.from_user.id,
@@ -139,7 +146,7 @@ def create_analyses_picker_router() -> Router:
         entry_filter=_NeverEntry(),
         title_text=_title_text,
         btn_cancel_label=FlowPrompts.calendar_cancel_label(),
-        screen_builder=make_flow_screen_builder(),
+        screen_builder=make_flow_screen_builder(track_context="analyses"),
     )
     parent = Router(name="analyses_picker")
     parent.include_router(create_date_picker_router(config))

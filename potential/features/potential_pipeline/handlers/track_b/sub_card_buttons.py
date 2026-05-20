@@ -169,6 +169,7 @@ def create_sub_card_buttons_track_b_router() -> Router:
             state,
             contact_id=contact_id,
             previous_event_id=prev,
+            card=card,
         )
 
     return parent

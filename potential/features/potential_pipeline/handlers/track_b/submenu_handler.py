@@ -171,7 +171,7 @@ def create_analyses_menu_router() -> Router:
                 enter_analyses_picker,
             )
 
-            await enter_analyses_picker(cb, state, contact_id, False)
+            await enter_analyses_picker(cb, state, contact_id, False, card=card)
             logger.info(
                 "submenu_analyses_picker",
                 telegram_id=telegram_id,

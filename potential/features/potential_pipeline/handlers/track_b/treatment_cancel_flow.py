@@ -58,7 +58,7 @@ def create_treatment_cancel_flow_router() -> Router:
         entry_filter=TrackBSub.filter(F.action == TrackBSubAction.TREATMENT_CANCEL),
         prompt_text=flow_prompt_text_input,
         btn_cancel_label=FlowPrompts.flow_cancel_label(),
-        screen_builder=make_flow_screen_builder(),
+        screen_builder=make_flow_screen_builder(track_context="treatment"),
     )
     parent = Router(name="treatment_cancel_flow")
     parent.include_router(create_text_input_llm_router(config))

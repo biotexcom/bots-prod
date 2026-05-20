@@ -147,7 +147,7 @@ async def handle_analyses_entry(
             contact_id=contact_id,
             from_kind=track_b.kind.value,
         )
-        await enter_analyses_picker(callback, state, contact_id, False)
+        await enter_analyses_picker(callback, state, contact_id, False, card=card)
         return
 
     if track_b.kind == TrackStateKind.ANALYSIS_ACTIVE:

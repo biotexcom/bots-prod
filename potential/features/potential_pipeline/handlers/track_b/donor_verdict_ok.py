@@ -35,8 +35,10 @@ from libs.telegram.calendar import CalendarCallback
 from libs.telegram.edit_message import edit_message as _edit_message_default
 from libs.templates.flows import FlowPrompts
 from potential.features.potential_pipeline.render.flow_screen import (
+    build_flow_screen_text,
     make_flow_screen_builder,
 )
+from potential.models.card_data import PotentialCardData
 from potential.features.potential_pipeline.render.main_card import (
     fire_and_forget_card_render as _fire_card_render_default,
 )
@@ -66,6 +68,7 @@ async def enter_donor_verdict_picker(
     contact_id: int,
     previous_event_id: int,
     *,
+    card: PotentialCardData | None = None,
     edit_message: Callable[..., Awaitable[None]] = _edit_message_default,
 ) -> None:
     assert callback.from_user is not None
@@ -91,11 +94,18 @@ async def enter_donor_verdict_picker(
         entry_msg_id=callback.message.message_id,
     )
     await state.set_state(DonorVerdictOkSG.waiting_date)
+    if card is not None:
+        title = (
+            f"{build_flow_screen_text(card=card, track_context='doctor_2nd')}"
+            f"\n\n{FlowPrompts.date_picker()}"
+        )
+    else:
+        title = DonorVerdictOkTemplates.picker_title()
     await edit_message(
         callback.bot,
         chat_id=callback.from_user.id,
         message_id=callback.message.message_id,
-        text=DonorVerdictOkTemplates.picker_title(),
+        text=title,
         reply_markup=kb,
     )
     logger.info(
@@ -197,7 +207,7 @@ def create_donor_verdict_ok_router() -> Router:
         entry_filter=_NeverEntry(),
         title_text=_title_text,
         btn_cancel_label=FlowPrompts.calendar_cancel_label(),
-        screen_builder=make_flow_screen_builder(),
+        screen_builder=make_flow_screen_builder(track_context="doctor_2nd"),
     )
     parent = Router(name="donor_verdict_ok")
     parent.include_router(create_date_picker_router(config))
