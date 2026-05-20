@@ -73,3 +73,23 @@ def test_submenu_treatment_active_shows_success():
         b for b in buttons if "Лечение" in b.text or "Davolash" in b.text
     )
     assert treatment_btn.style == "success"
+
+
+def test_submenu_empty_stages_show_default_styles():
+    """Mutation guard: EMPTY stages → primary for analyses/doctor, danger for treatment."""
+    card = _card()
+    kb = build_sub_track_b_menu_keyboard(card)
+    buttons = [b for row in kb.inline_keyboard for b in row]
+    analyses_btn = next(
+        b for b in buttons if "Анализы" in b.text or "Tahlillar" in b.text
+    )
+    treatment_btn = next(
+        b for b in buttons if "Лечение" in b.text or "Davolash" in b.text
+    )
+    doctor_1st_btn = next(
+        b for b in buttons if "1" in b.text and "врач" in b.text.lower()
+        or "1-shifokor" in b.text.lower()
+    )
+    assert analyses_btn.style == "primary"
+    assert doctor_1st_btn.style == "primary"
+    assert treatment_btn.style == "danger"
