@@ -244,11 +244,11 @@ def create_analyses_menu_router() -> Router:
         msg_id = cb.message.message_id
 
         if track_b.doctor_1st_kind in _ENTRY_KINDS:
-            from potential.features.potential_pipeline.handlers.track_b.analyses_picker import (  # noqa: E501
-                enter_analyses_picker,
+            from potential.features.potential_pipeline.handlers.track_b.doctor_1st_entry_picker import (  # noqa: E501
+                enter_doctor_1st_picker,
             )
 
-            await enter_analyses_picker(cb, state, contact_id, False)
+            await enter_doctor_1st_picker(cb, state, contact_id, card_fetcher=card_fetcher)
             logger.info(
                 "submenu_doctor_1st_picker",
                 telegram_id=telegram_id,
