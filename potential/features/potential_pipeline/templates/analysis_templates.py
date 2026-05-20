@@ -716,6 +716,10 @@ class ProgramChoiceTemplates:
         )
 
     @staticmethod
+    def btn_other() -> str:
+        return _t(ru="❓ Другое", uz="❓ Boshqa")
+
+    @staticmethod
     def btn_back() -> str:
         return _t(ru="◀ Назад", uz="◀ Orqaga")
 

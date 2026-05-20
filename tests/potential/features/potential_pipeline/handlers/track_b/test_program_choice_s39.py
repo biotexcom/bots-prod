@@ -1,0 +1,50 @@
+"""Phase S39 — program choice keyboard: ❓ Другое + styled buttons."""
+from __future__ import annotations
+
+from libs.i18n import _lang_var
+from potential.features.potential_pipeline.callbacks import ProgramChoiceAction
+from potential.features.potential_pipeline.handlers.track_b.program_choice import (
+    _build_keyboard,
+)
+from potential.features.potential_pipeline.templates.analysis_templates import (
+    ProgramChoiceTemplates,
+)
+
+
+def test_other_action_exists():
+    assert hasattr(ProgramChoiceAction, "OTHER")
+    assert ProgramChoiceAction.OTHER == "other"
+
+
+def test_btn_other_ru():
+    assert "❓" in ProgramChoiceTemplates.btn_other()
+
+
+def test_btn_other_uz():
+    _lang_var.set("uz")
+    try:
+        text = ProgramChoiceTemplates.btn_other()
+        assert "❓" in text
+        assert "Boshqa" in text
+    finally:
+        _lang_var.set("ru")
+
+
+def test_keyboard_null_program_no_other():
+    kb = _build_keyboard(program_type=None)
+    all_texts = [b.text for row in kb.inline_keyboard for b in row]
+    assert not any("❓" in t for t in all_texts)
+    assert len(kb.inline_keyboard) == 2
+
+
+def test_keyboard_surrogate_has_other():
+    kb = _build_keyboard(program_type="surrogate")
+    all_texts = [b.text for row in kb.inline_keyboard for b in row]
+    assert any("❓" in t for t in all_texts)
+
+
+def test_keyboard_buttons_are_styled():
+    kb = _build_keyboard(program_type="surrogate")
+    for row in kb.inline_keyboard:
+        for btn in row:
+            assert btn.style == "primary"

@@ -24,6 +24,8 @@ from aiogram.types import (
     InlineKeyboardButton,
     InlineKeyboardMarkup,
 )
+
+from libs.telegram.colored_button import styled_button
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
@@ -49,33 +51,35 @@ class ProgramChoiceSG(StatesGroup):
     picking = State()
 
 
-def _build_keyboard() -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(
-        inline_keyboard=[
-            [
-                InlineKeyboardButton(
-                    text=ProgramChoiceTemplates.btn_surrogate(),
-                    callback_data=ProgramChoice(
-                        action=ProgramChoiceAction.SURROGATE,
-                    ).pack(),
-                ),
-                InlineKeyboardButton(
-                    text=ProgramChoiceTemplates.btn_surrogate_donor(),
-                    callback_data=ProgramChoice(
-                        action=ProgramChoiceAction.SURROGATE_DONOR,
-                    ).pack(),
-                ),
-            ],
-            [
-                InlineKeyboardButton(
-                    text=ProgramChoiceTemplates.btn_back(),
-                    callback_data=ProgramChoice(
-                        action=ProgramChoiceAction.BACK,
-                    ).pack(),
-                ),
-            ],
-        ],
-    )
+def _build_keyboard(program_type: str | None = None) -> InlineKeyboardMarkup:
+    row1 = [
+        styled_button(
+            ProgramChoiceTemplates.btn_surrogate(),
+            ProgramChoice(action=ProgramChoiceAction.SURROGATE).pack(),
+            style="primary",
+        ),
+        styled_button(
+            ProgramChoiceTemplates.btn_surrogate_donor(),
+            ProgramChoice(action=ProgramChoiceAction.SURROGATE_DONOR).pack(),
+            style="primary",
+        ),
+    ]
+    row2: list[InlineKeyboardButton] = [
+        styled_button(
+            ProgramChoiceTemplates.btn_back(),
+            ProgramChoice(action=ProgramChoiceAction.BACK).pack(),
+            style="primary",
+        ),
+    ]
+    if program_type is not None:
+        row2.append(
+            styled_button(
+                ProgramChoiceTemplates.btn_other(),
+                ProgramChoice(action=ProgramChoiceAction.OTHER).pack(),
+                style="primary",
+            ),
+        )
+    return InlineKeyboardMarkup(inline_keyboard=[row1, row2])
 
 
 async def enter_program_choice(
