@@ -151,7 +151,7 @@ def create_coke_start_router() -> Router:
             contact_id=entity_id,
             telegram_id=telegram_id,
         )
-        if card.coke.kind != CokeKind.EMPTY:
+        if card.coke.kind == CokeKind.ACTIVE:
             logger.warning(
                 "coke_start_stale_state",
                 telegram_id=telegram_id,
