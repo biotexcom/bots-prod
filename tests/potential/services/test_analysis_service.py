@@ -163,6 +163,7 @@ async def test_cancel_analyses_no_show(
         contact_id=1,
         telegram_id=100,
         previous_event_id=7,
+        cancel_date=date(2026, 6, 15),
         short_ru="не отвечает",
         short_uz="javob bermayapti",
         original_lang="uz",
@@ -175,6 +176,7 @@ async def test_cancel_analyses_no_show(
         payload={
             "previous_event_id": 7,
             "reason_code": ReasonCode.NO_SHOW.value,
+            "cancel_date": "2026-06-15",
             "short_ru": "не отвечает",
             "short_uz": "javob bermayapti",
             "full_ru": "не отвечает",
