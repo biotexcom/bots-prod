@@ -158,7 +158,7 @@ async def test_track_b_back_after_save_no_keyerror(
 
 async def test_track_b_treatment_done_reads_contact_id_from_cb() -> None:
     """S41: TREATMENT_DONE handler reads contact_id from callback_data."""
-    from potential.features.potential_pipeline.handlers.track_b.treatment_done_picker import (
+    from potential.features.potential_pipeline.handlers.track_b.treatment_done_picker import (  # noqa: E501
         TreatmentDoneSG,
         create_treatment_done_router,
     )

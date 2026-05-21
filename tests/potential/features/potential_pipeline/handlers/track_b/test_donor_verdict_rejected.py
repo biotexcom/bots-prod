@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from potential.features.potential_pipeline.handlers.track_b.donor_verdict_rejected_flow import (
+from potential.features.potential_pipeline.handlers.track_b.donor_verdict_rejected_flow import (  # noqa: E501
     DonorVerdictRejectedSG,
     create_donor_verdict_rejected_flow_router,
 )

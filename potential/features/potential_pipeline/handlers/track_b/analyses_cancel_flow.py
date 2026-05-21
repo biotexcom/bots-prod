@@ -212,7 +212,7 @@ def create_analyses_cancel_flow_router() -> Router:
             cancel_date=chosen.date(),
             short_ru=short_ru,
             short_uz=short_uz,
-            original_lang=original_lang,
+            original_lang=original_lang,  # type: ignore[arg-type]
             normalized_by_llm=normalized_by_llm,
             full_ru=full_ru,
             full_uz=full_uz,

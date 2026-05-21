@@ -74,8 +74,12 @@ def _mock_card(
     card.coke.kind = "active" if coke_active else "empty"
     card.coke.full_ru = "Кока full ru"
     card.coke.full_uz = "Koka full uz"
-    card.treatment.kind = TrackBStageKind.ACTIVE if treatment_active else TrackBStageKind.EMPTY
-    card.track_c.kind = TrackStateKind.OTHER_ACTIVE if other_active else TrackStateKind.EMPTY
+    card.treatment.kind = (
+        TrackBStageKind.ACTIVE if treatment_active else TrackBStageKind.EMPTY
+    )
+    card.track_c.kind = (
+        TrackStateKind.OTHER_ACTIVE if other_active else TrackStateKind.EMPTY
+    )
     card.track_c.full_ru = "Другое full ru"
     card.track_c.full_uz = "Boshqa full uz"
     card.track_d.dif_phase = "rescheduled" if dif_rescheduled else "empty"

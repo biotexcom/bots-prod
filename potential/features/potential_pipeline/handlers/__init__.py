@@ -124,12 +124,12 @@ from potential.features.potential_pipeline.handlers.track_b.treatment_cancel_flo
     TreatmentCancelSG,
     create_treatment_cancel_flow_router,
 )
+from potential.features.potential_pipeline.handlers.track_b.treatment_done_picker import (  # noqa: E501
+    create_treatment_done_router,
+)
 from potential.features.potential_pipeline.handlers.track_b.treatment_prolong_flow import (  # noqa: E501
     TreatmentProlongSG,
     create_treatment_prolong_flow_router,
-)
-from potential.features.potential_pipeline.handlers.track_b.treatment_done_picker import (  # noqa: E501
-    create_treatment_done_router,
 )
 from potential.features.potential_pipeline.handlers.track_b.verdict_ok import (
     create_verdict_ok_router,

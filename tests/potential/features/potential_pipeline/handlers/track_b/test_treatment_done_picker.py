@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from potential.features.potential_pipeline.handlers.track_b.treatment_done_picker import (
+from potential.features.potential_pipeline.handlers.track_b.treatment_done_picker import (  # noqa: E501
     TreatmentDoneSG,
     create_treatment_done_router,
 )

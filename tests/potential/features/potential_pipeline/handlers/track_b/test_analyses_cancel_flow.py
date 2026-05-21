@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from potential.features.potential_pipeline.handlers.track_b.analyses_cancel_flow import (
+from potential.features.potential_pipeline.handlers.track_b.analyses_cancel_flow import (  # noqa: E501
     AnalysesCancelSG,
     create_analyses_cancel_flow_router,
 )
