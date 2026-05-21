@@ -15,9 +15,9 @@ from potential.features.potential_pipeline.render.main_card import (
     is_any_track_active,
 )
 from potential.models.card_data import PotentialCardData
+from potential.models.doctor_1st_state import Doctor1stState
 from potential.models.enums import TrackBStageKind, TrackStateKind
 from potential.models.period_enums import CokeKind, PeriodKind
-from potential.models.doctor_1st_state import Doctor1stState
 from potential.models.track_state import (
     AnalysisTrackState,
     CokeState,

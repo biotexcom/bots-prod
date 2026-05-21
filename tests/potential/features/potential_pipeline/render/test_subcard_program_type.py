@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from collections.abc import Generator
 from datetime import date, datetime
-from unittest.mock import MagicMock
 
 import pytest
 
@@ -34,21 +33,25 @@ def _card_with_program_type(program_type: str = "surrogate") -> PotentialCardDat
     from potential.models.candidate_event import CandidateEvent
     from potential.models.enums import EventType
 
-    contact = Contact.model_validate({
-        "id": 1,
-        "name": "Тест",
-        "created_at": datetime(2026, 5, 1),
-        "updated_at": datetime(2026, 5, 1),
-        "program_type": program_type,
-    })
-    event = CandidateEvent.model_validate({
-        "id": 1,
-        "contact_id": 1,
-        "event_type": EventType.ADDED_TO_PIPELINE.value,
-        "payload": {"program_type": program_type},
-        "created_at": datetime(2026, 5, 1),
-        "created_by": 99,
-    })
+    contact = Contact.model_validate(
+        {
+            "id": 1,
+            "name": "Тест",
+            "created_at": datetime(2026, 5, 1),
+            "updated_at": datetime(2026, 5, 1),
+            "program_type": program_type,
+        }
+    )
+    event = CandidateEvent.model_validate(
+        {
+            "id": 1,
+            "contact_id": 1,
+            "event_type": EventType.ADDED_TO_PIPELINE.value,
+            "payload": {"program_type": program_type},
+            "created_at": datetime(2026, 5, 1),
+            "created_by": 99,
+        }
+    )
     return PotentialCardData(
         contact=contact,
         phones=[],
@@ -68,6 +71,8 @@ def test_sub_analyses_waiting_shows_program_type() -> None:
         appointment_date=date(2026, 5, 14),
     )
     text = build_sub_analyses_waiting_text(
-        card=card, state=state, now=date(2026, 5, 14),
+        card=card,
+        state=state,
+        now=date(2026, 5, 14),
     )
     assert "Сурмама" in text

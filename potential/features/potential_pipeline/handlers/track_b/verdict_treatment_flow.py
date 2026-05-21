@@ -11,7 +11,7 @@ Telegram between stages or hits CANCEL, no orphan event remains.
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
 import structlog
 from aiogram import Bot, F, Router
@@ -51,10 +51,10 @@ from potential.features.potential_pipeline.render.main_card import (
 from potential.features.potential_pipeline.render.sub_doctor_1st import (
     fire_and_forget_sub_doctor_1st_render,
 )
-from potential.models.enums import TrackBStageKind
 from potential.features.potential_pipeline.templates.doctor_1st_templates import (
     SubDoctor1stTemplates,
 )
+from potential.models.enums import TrackBStageKind
 from potential.services.protocols import (
     AnalysisVerdictRecorder,
     CardFetcher,
@@ -65,11 +65,14 @@ logger = structlog.get_logger(__name__)
 
 
 async def _treatment_dynamic_prompt(
-    telegram_id: int, entity_id: int, container: object,
+    telegram_id: int,
+    entity_id: int,
+    container: Any,
 ) -> str:
-    fetcher: CardFetcher = await container.get(CardFetcher)  # type: ignore[union-attr]
+    fetcher: CardFetcher = await container.get(CardFetcher)
     card = await fetcher.fetch_card(
-        contact_id=entity_id, telegram_id=telegram_id,
+        contact_id=entity_id,
+        telegram_id=telegram_id,
     )
     if card.treatment.kind == TrackBStageKind.ACTIVE:
         return SubDoctor1stTemplates.prompt_treatment_supplement()

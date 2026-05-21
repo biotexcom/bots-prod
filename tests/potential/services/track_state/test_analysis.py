@@ -1151,22 +1151,26 @@ def test_closed_success_doctor_2nd_rejected_carries_appointment_date() -> None:
 def test_doctor_1st_scheduled_enables_verdict_processing() -> None:
     """Bug 11: doctor_1st/doctor_2nd events must join analysis_chain_ids."""
     a = _ev(
-        500, EventType.ACTION_SCHEDULED,
+        500,
+        EventType.ACTION_SCHEDULED,
         {"kind": "analysis", "appointment_date": "2026-05-01", "is_retake": False},
         datetime(2026, 4, 28, 10, tzinfo=UTC),
     )
     s = _ev(
-        501, EventType.ANALYSIS_SUBMITTED,
+        501,
+        EventType.ANALYSIS_SUBMITTED,
         {"previous_event_id": 500, "submitted_at": "2026-05-01"},
         datetime(2026, 5, 1, 14, tzinfo=UTC),
     )
     d1 = _ev(
-        502, EventType.ACTION_SCHEDULED,
+        502,
+        EventType.ACTION_SCHEDULED,
         {"kind": "doctor_1st", "appointment_date": "2026-05-05"},
         datetime(2026, 5, 2, 10, tzinfo=UTC),
     )
     result_ok = _ev(
-        503, EventType.ANALYSIS_RESULT,
+        503,
+        EventType.ANALYSIS_RESULT,
         {"previous_event_id": 502, "verdict": "ok"},
         datetime(2026, 5, 5, 10, tzinfo=UTC),
     )
@@ -1179,26 +1183,33 @@ def test_doctor_1st_scheduled_enables_verdict_processing() -> None:
 def test_doctor_1st_rejected_closes_negative() -> None:
     """Bug 11: doctor rejection via doctor_1st event chain."""
     a = _ev(
-        500, EventType.ACTION_SCHEDULED,
+        500,
+        EventType.ACTION_SCHEDULED,
         {"kind": "analysis", "appointment_date": "2026-05-01", "is_retake": False},
         datetime(2026, 4, 28, 10, tzinfo=UTC),
     )
     s = _ev(
-        501, EventType.ANALYSIS_SUBMITTED,
+        501,
+        EventType.ANALYSIS_SUBMITTED,
         {"previous_event_id": 500, "submitted_at": "2026-05-01"},
         datetime(2026, 5, 1, 14, tzinfo=UTC),
     )
     d1 = _ev(
-        502, EventType.ACTION_SCHEDULED,
+        502,
+        EventType.ACTION_SCHEDULED,
         {"kind": "doctor_1st", "appointment_date": "2026-05-05"},
         datetime(2026, 5, 2, 10, tzinfo=UTC),
     )
     result_rejected = _ev(
-        503, EventType.ANALYSIS_RESULT,
+        503,
+        EventType.ANALYSIS_RESULT,
         {
-            "previous_event_id": 502, "verdict": "rejected",
-            "short_ru": "Камни", "short_uz": "Toshlar",
-            "full_ru": "Камни в почках", "full_uz": "Buyrakda tosh",
+            "previous_event_id": 502,
+            "verdict": "rejected",
+            "short_ru": "Камни",
+            "short_uz": "Toshlar",
+            "full_ru": "Камни в почках",
+            "full_uz": "Buyrakda tosh",
         },
         datetime(2026, 5, 5, 10, tzinfo=UTC),
     )
@@ -1216,41 +1227,51 @@ def test_doctor_1st_rejected_closes_negative() -> None:
 def test_treatment_completed_closes_treatment_kind() -> None:
     """Bug 1: treatment_completed must set _treatment_kind = CLOSED_SUCCESS."""
     a = _ev(
-        500, EventType.ACTION_SCHEDULED,
+        500,
+        EventType.ACTION_SCHEDULED,
         {"kind": "analysis", "appointment_date": "2026-05-01", "is_retake": False},
         datetime(2026, 4, 28, 10, tzinfo=UTC),
     )
     s = _ev(
-        501, EventType.ANALYSIS_SUBMITTED,
+        501,
+        EventType.ANALYSIS_SUBMITTED,
         {"previous_event_id": 500, "submitted_at": "2026-05-01"},
         datetime(2026, 5, 1, 14, tzinfo=UTC),
     )
     d1 = _ev(
-        502, EventType.ACTION_SCHEDULED,
+        502,
+        EventType.ACTION_SCHEDULED,
         {"kind": "doctor_1st", "appointment_date": "2026-05-05"},
         datetime(2026, 5, 2, 10, tzinfo=UTC),
     )
     result_tn = _ev(
-        503, EventType.ANALYSIS_RESULT,
+        503,
+        EventType.ANALYSIS_RESULT,
         {"previous_event_id": 502, "verdict": "treatment_needed"},
         datetime(2026, 5, 5, 10, tzinfo=UTC),
     )
     treatment = _ev(
-        504, EventType.ACTION_SCHEDULED,
+        504,
+        EventType.ACTION_SCHEDULED,
         {
-            "kind": "treatment", "end_date": "2026-06-01",
-            "short_ru": "ТТГ", "short_uz": "TTG",
-            "full_ru": "Высокий ТТГ", "full_uz": "Yuqori TTG",
+            "kind": "treatment",
+            "end_date": "2026-06-01",
+            "short_ru": "ТТГ",
+            "short_uz": "TTG",
+            "full_ru": "Высокий ТТГ",
+            "full_uz": "Yuqori TTG",
         },
         datetime(2026, 5, 5, 11, tzinfo=UTC),
     )
     completed = _ev(
-        505, EventType.ACTION_CANCELLED,
+        505,
+        EventType.ACTION_CANCELLED,
         {"reason_code": ReasonCode.TREATMENT_COMPLETED.value},
         datetime(2026, 6, 1, 10, tzinfo=UTC),
     )
     state = compute_track_b(
-        [a, s, d1, result_tn, treatment, completed], now=date(2026, 6, 2),
+        [a, s, d1, result_tn, treatment, completed],
+        now=date(2026, 6, 2),
     )
     assert state.treatment_kind == TrackBStageKind.CLOSED_SUCCESS
 
@@ -1258,46 +1279,57 @@ def test_treatment_completed_closes_treatment_kind() -> None:
 def test_treatment_completed_then_retake_has_correct_kinds() -> None:
     """Bug 1 secondary: after treatment_completed, new analysis has correct kinds."""
     a = _ev(
-        500, EventType.ACTION_SCHEDULED,
+        500,
+        EventType.ACTION_SCHEDULED,
         {"kind": "analysis", "appointment_date": "2026-05-01", "is_retake": False},
         datetime(2026, 4, 28, 10, tzinfo=UTC),
     )
     s = _ev(
-        501, EventType.ANALYSIS_SUBMITTED,
+        501,
+        EventType.ANALYSIS_SUBMITTED,
         {"previous_event_id": 500, "submitted_at": "2026-05-01"},
         datetime(2026, 5, 1, 14, tzinfo=UTC),
     )
     d1 = _ev(
-        502, EventType.ACTION_SCHEDULED,
+        502,
+        EventType.ACTION_SCHEDULED,
         {"kind": "doctor_1st", "appointment_date": "2026-05-05"},
         datetime(2026, 5, 2, 10, tzinfo=UTC),
     )
     result_tn = _ev(
-        503, EventType.ANALYSIS_RESULT,
+        503,
+        EventType.ANALYSIS_RESULT,
         {"previous_event_id": 502, "verdict": "treatment_needed"},
         datetime(2026, 5, 5, 10, tzinfo=UTC),
     )
     treatment = _ev(
-        504, EventType.ACTION_SCHEDULED,
+        504,
+        EventType.ACTION_SCHEDULED,
         {
-            "kind": "treatment", "end_date": "2026-06-01",
-            "short_ru": "ТТГ", "short_uz": "TTG",
-            "full_ru": "Высокий ТТГ", "full_uz": "Yuqori TTG",
+            "kind": "treatment",
+            "end_date": "2026-06-01",
+            "short_ru": "ТТГ",
+            "short_uz": "TTG",
+            "full_ru": "Высокий ТТГ",
+            "full_uz": "Yuqori TTG",
         },
         datetime(2026, 5, 5, 11, tzinfo=UTC),
     )
     completed = _ev(
-        505, EventType.ACTION_CANCELLED,
+        505,
+        EventType.ACTION_CANCELLED,
         {"reason_code": ReasonCode.TREATMENT_COMPLETED.value},
         datetime(2026, 6, 1, 10, tzinfo=UTC),
     )
     retake = _ev(
-        506, EventType.ACTION_SCHEDULED,
+        506,
+        EventType.ACTION_SCHEDULED,
         {"kind": "analysis", "appointment_date": "2026-06-15", "is_retake": True},
         datetime(2026, 6, 2, 10, tzinfo=UTC),
     )
     state = compute_track_b(
-        [a, s, d1, result_tn, treatment, completed, retake], now=date(2026, 6, 3),
+        [a, s, d1, result_tn, treatment, completed, retake],
+        now=date(2026, 6, 3),
     )
     assert state.kind == TrackStateKind.ANALYSIS_ACTIVE
     assert state.analyses_kind == TrackBStageKind.ACTIVE
@@ -1311,36 +1343,45 @@ def test_treatment_completed_then_retake_has_correct_kinds() -> None:
 def test_appointment_event_id_preserved_through_treatment() -> None:
     """Bug 3: TREATMENT_ACTIVE must preserve appointment_event_id from analysis."""
     a = _ev(
-        500, EventType.ACTION_SCHEDULED,
+        500,
+        EventType.ACTION_SCHEDULED,
         {"kind": "analysis", "appointment_date": "2026-05-01", "is_retake": False},
         datetime(2026, 4, 28, 10, tzinfo=UTC),
     )
     s = _ev(
-        501, EventType.ANALYSIS_SUBMITTED,
+        501,
+        EventType.ANALYSIS_SUBMITTED,
         {"previous_event_id": 500, "submitted_at": "2026-05-01"},
         datetime(2026, 5, 1, 14, tzinfo=UTC),
     )
     d1 = _ev(
-        502, EventType.ACTION_SCHEDULED,
+        502,
+        EventType.ACTION_SCHEDULED,
         {"kind": "doctor_1st", "appointment_date": "2026-05-05"},
         datetime(2026, 5, 2, 10, tzinfo=UTC),
     )
     result_tn = _ev(
-        503, EventType.ANALYSIS_RESULT,
+        503,
+        EventType.ANALYSIS_RESULT,
         {"previous_event_id": 502, "verdict": "treatment_needed"},
         datetime(2026, 5, 5, 10, tzinfo=UTC),
     )
     treatment = _ev(
-        504, EventType.ACTION_SCHEDULED,
+        504,
+        EventType.ACTION_SCHEDULED,
         {
-            "kind": "treatment", "end_date": "2026-06-01",
-            "short_ru": "ТТГ", "short_uz": "TTG",
-            "full_ru": "ТТГ лечение", "full_uz": "TTG davolash",
+            "kind": "treatment",
+            "end_date": "2026-06-01",
+            "short_ru": "ТТГ",
+            "short_uz": "TTG",
+            "full_ru": "ТТГ лечение",
+            "full_uz": "TTG davolash",
         },
         datetime(2026, 5, 5, 11, tzinfo=UTC),
     )
     state = compute_track_b(
-        [a, s, d1, result_tn, treatment], now=date(2026, 5, 6),
+        [a, s, d1, result_tn, treatment],
+        now=date(2026, 5, 6),
     )
     assert state.kind == TrackStateKind.TREATMENT_ACTIVE
     assert state.appointment_event_id == 500
@@ -1352,15 +1393,19 @@ def test_appointment_event_id_preserved_through_treatment() -> None:
 def test_analysis_extension_preserves_full_text() -> None:
     """Bug 5 part 1: ACTION_EXTENDED on analysis chain must store full_ru/full_uz."""
     a = _ev(
-        500, EventType.ACTION_SCHEDULED,
+        500,
+        EventType.ACTION_SCHEDULED,
         {"kind": "analysis", "appointment_date": "2026-05-01", "is_retake": False},
         datetime(2026, 4, 28, 10, tzinfo=UTC),
     )
     ext = _ev(
-        501, EventType.ACTION_EXTENDED,
+        501,
+        EventType.ACTION_EXTENDED,
         {
-            "previous_event_id": 500, "new_appointment_date": "2026-05-10",
-            "full_ru": "Перенос: болезнь", "full_uz": "Ko'chirish: kasallik",
+            "previous_event_id": 500,
+            "new_appointment_date": "2026-05-10",
+            "full_ru": "Перенос: болезнь",
+            "full_uz": "Ko'chirish: kasallik",
         },
         datetime(2026, 5, 1, 10, tzinfo=UTC),
     )
@@ -1370,22 +1415,27 @@ def test_analysis_extension_preserves_full_text() -> None:
 
 
 def test_analysis_extension_text_preserved_through_submission() -> None:
-    """Bug 5 part 2: ANALYSIS_SUBMITTED must preserve full_ru/full_uz from prior state."""
+    """Bug 5 part 2: ANALYSIS_SUBMITTED preserves full_ru/full_uz."""
     a = _ev(
-        500, EventType.ACTION_SCHEDULED,
+        500,
+        EventType.ACTION_SCHEDULED,
         {"kind": "analysis", "appointment_date": "2026-05-01", "is_retake": False},
         datetime(2026, 4, 28, 10, tzinfo=UTC),
     )
     ext = _ev(
-        501, EventType.ACTION_EXTENDED,
+        501,
+        EventType.ACTION_EXTENDED,
         {
-            "previous_event_id": 500, "new_appointment_date": "2026-05-10",
-            "full_ru": "Перенос: болезнь", "full_uz": "Ko'chirish: kasallik",
+            "previous_event_id": 500,
+            "new_appointment_date": "2026-05-10",
+            "full_ru": "Перенос: болезнь",
+            "full_uz": "Ko'chirish: kasallik",
         },
         datetime(2026, 5, 1, 10, tzinfo=UTC),
     )
     sub = _ev(
-        502, EventType.ANALYSIS_SUBMITTED,
+        502,
+        EventType.ANALYSIS_SUBMITTED,
         {"previous_event_id": 501, "submitted_at": "2026-05-10"},
         datetime(2026, 5, 10, 14, tzinfo=UTC),
     )

@@ -133,8 +133,12 @@ async def _default_enter_picker(
     )
 
     await enter_analyses_picker(
-        callback, state, contact_id, is_retake,
-        card=card, program_type=program_type,
+        callback,
+        state,
+        contact_id,
+        is_retake,
+        card=card,
+        program_type=program_type,
     )
 
 
@@ -175,8 +179,12 @@ async def handle_program_choice_pick(
         program_type=program_type,
     )
     await enter_analyses_picker(
-        callback, state, int(contact_id), False,
-        card=card, program_type=program_type,
+        callback,
+        state,
+        int(contact_id),
+        False,
+        card=card,
+        program_type=program_type,
     )
 
 
@@ -215,7 +223,11 @@ async def handle_program_choice_other(
         is_retake=is_retake,
     )
     await _default_enter_picker(
-        callback, state, int(contact_id), is_retake, card=card,
+        callback,
+        state,
+        int(contact_id),
+        is_retake,
+        card=card,
     )
 
 

@@ -169,9 +169,7 @@ def compute_track_b(
                     is_retake=is_retake,
                     extension_count=0,
                 )
-            elif kind == "doctor_1st":
-                analysis_chain_ids.add(ev.id)
-            elif kind == "doctor_2nd":
+            elif kind == "doctor_1st" or kind == "doctor_2nd":
                 analysis_chain_ids.add(ev.id)
             elif kind == "treatment":
                 # S13 sub-scope F: payload writes only canonical short_*/full_*.
@@ -414,7 +412,10 @@ def compute_track_b(
                 )
                 treatment_chain_ids = set()
                 treatment_event_id = None
-            elif rc == ReasonCode.TREATMENT_COMPLETED.value and treatment_event_id is not None:
+            elif (
+                rc == ReasonCode.TREATMENT_COMPLETED.value
+                and treatment_event_id is not None
+            ):
                 _treatment_kind = TrackBStageKind.CLOSED_SUCCESS
                 treatment_chain_ids = set()
                 treatment_event_id = None

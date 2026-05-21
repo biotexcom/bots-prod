@@ -331,7 +331,9 @@ def create_text_input_llm_router(config: TextInputLLMConfig) -> Router:
         lang = _lang_var.get()
         if config.dynamic_prompt and dishka_container:
             prompt = await config.dynamic_prompt(
-                cb.from_user.id, entity_id, dishka_container,
+                cb.from_user.id,
+                entity_id,
+                dishka_container,
             )
         else:
             prompt = await config.prompt_text(cb.from_user.id, entity_id, lang)
