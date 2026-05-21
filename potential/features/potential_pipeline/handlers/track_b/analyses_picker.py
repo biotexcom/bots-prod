@@ -51,7 +51,11 @@ from potential.features.potential_pipeline.templates.analysis_templates import (
     SubAnalysesWaitingTemplates,
 )
 from potential.models.card_data import PotentialCardData
-from potential.services.protocols import AnalysesAppointmentSaver, CardFetcher
+from potential.services.protocols import (
+    AnalysesAppointmentSaver,
+    CardFetcher,
+    ProgramTypeSetter,
+)
 
 logger = structlog.get_logger(__name__)
 
@@ -74,6 +78,7 @@ async def enter_analyses_picker(
     is_retake: bool,
     previous_treatment_event_id: int | None = None,
     card: PotentialCardData | None = None,
+    program_type: str | None = None,
 ) -> None:
     """Switch the card message into the DatePicker calendar.
 
@@ -114,7 +119,9 @@ async def enter_analyses_picker(
         )
     await state.set_state(AnalysesPickerSG.waiting_date)
     if card is not None:
-        header = build_flow_screen_text(card=card, track_context="analyses")
+        header = build_flow_screen_text(
+            card=card, track_context="analyses", program_type=program_type,
+        )
         title = f"{header}\n\n{FlowPrompts.date_picker()}"
     else:
         title = (
@@ -165,6 +172,7 @@ def create_analyses_picker_router() -> Router:
         state: FSMContext,
         saver: FromDishka[AnalysesAppointmentSaver],
         card_fetcher: FromDishka[CardFetcher],
+        setter: FromDishka[ProgramTypeSetter],
         bot: FromDishka[Bot],
         settings: FromDishka[Settings],
     ) -> None:
@@ -178,8 +186,15 @@ def create_analyses_picker_router() -> Router:
         data = await state.get_data()
         is_retake = bool(data.get("is_retake", False))
         prev_treatment_id = data.get("previous_treatment_event_id")
+        pending_pt = data.get("pending_program_type")
         # Clear FSM before the write so a retried click doesn't double-save.
         await state.clear()
+        if pending_pt is not None:
+            await setter.set_program_type(
+                contact_id=entity_id,
+                telegram_id=telegram_id,
+                program_type=str(pending_pt),
+            )
         await saver.save_analyses_appointment(
             contact_id=entity_id,
             telegram_id=telegram_id,

@@ -133,8 +133,9 @@ def test_doctor_rejected_card_keyboard_has_8_buttons_with_danger_track_buttons()
             f"track button {label!r} should be styled danger on rejected card"
         )
     # S25 Bug 2: all clickable buttons have explicit style (primary/danger/success).
+    # S42 Bug 10: archive primary, return_to_queue danger when doctor rejected.
     assert by_text[MainCardTemplates.btn_archive()].style == "primary"
-    assert by_text[MainCardTemplates.btn_return_to_queue()].style == "primary"
+    assert by_text[MainCardTemplates.btn_return_to_queue()].style == "danger"
 
 
 def test_normal_mode_track_buttons_have_no_danger_style() -> None:

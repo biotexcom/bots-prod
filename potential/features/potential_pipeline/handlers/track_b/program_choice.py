@@ -43,7 +43,7 @@ from potential.features.potential_pipeline.templates.analysis_templates import (
 )
 from potential.models.card_data import PotentialCardData
 from potential.models.enums import ProgramType, TrackBStageKind
-from potential.services.protocols import CardFetcher, ProgramTypeSetter
+from potential.services.protocols import CardFetcher
 
 logger = structlog.get_logger(__name__)
 
@@ -126,13 +126,15 @@ async def _default_enter_picker(
     contact_id: int,
     is_retake: bool,
     card: PotentialCardData | None = None,
+    program_type: str | None = None,
 ) -> None:
     from potential.features.potential_pipeline.handlers.track_b.analyses_picker import (
         enter_analyses_picker,
     )
 
     await enter_analyses_picker(
-        callback, state, contact_id, is_retake, card=card,
+        callback, state, contact_id, is_retake,
+        card=card, program_type=program_type,
     )
 
 
@@ -147,10 +149,8 @@ async def handle_program_choice_pick(
     callback_data: ProgramChoice,
     state: FSMContext,
     *,
-    setter: ProgramTypeSetter,
-    enter_analyses_picker: Callable[
-        [CallbackQuery, FSMContext, int, bool], Awaitable[None]
-    ] = _default_enter_picker,
+    card_fetcher: CardFetcher,
+    enter_analyses_picker: Callable[..., Awaitable[None]] = _default_enter_picker,
 ) -> None:
     assert callback.from_user is not None
     telegram_id = callback.from_user.id
@@ -163,19 +163,21 @@ async def handle_program_choice_pick(
         )
         return
     program_type = _ACTION_TO_PROGRAM[callback_data.action]
-    updated = await setter.set_program_type(
+    await state.update_data(pending_program_type=program_type)
+    card = await card_fetcher.fetch_card(
         contact_id=int(contact_id),
         telegram_id=telegram_id,
-        program_type=program_type,
     )
     logger.info(
         "program_choice_picked",
         telegram_id=telegram_id,
         contact_id=contact_id,
         program_type=program_type,
-        updated=updated,
     )
-    await enter_analyses_picker(callback, state, int(contact_id), False)
+    await enter_analyses_picker(
+        callback, state, int(contact_id), False,
+        card=card, program_type=program_type,
+    )
 
 
 async def handle_program_choice_other(
@@ -268,13 +270,13 @@ def create_program_choice_router() -> Router:
         callback: CallbackQuery,
         callback_data: ProgramChoice,
         state: FSMContext,
-        setter: FromDishka[ProgramTypeSetter],
+        card_fetcher: FromDishka[CardFetcher],
     ) -> None:
         await handle_program_choice_pick(
             callback,
             callback_data,
             state,
-            setter=setter,
+            card_fetcher=card_fetcher,
         )
 
     @parent.callback_query(

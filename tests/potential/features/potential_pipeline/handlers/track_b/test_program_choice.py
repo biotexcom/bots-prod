@@ -95,27 +95,25 @@ async def test_pick_writes_program_type_and_enters_picker(
     await state.set_state(ProgramChoiceSG.picking)
     await state.update_data(contact_id=42)
 
-    setter = AsyncMock()
-    setter.set_program_type = AsyncMock(return_value=True)
+    card_fetcher = AsyncMock()
+    card_fetcher.fetch_card = AsyncMock(return_value=MagicMock())
     enter_picker = AsyncMock()
 
     await handle_program_choice_pick(
         cb,
         ProgramChoice(action=action),
         state,
-        setter=setter,
+        card_fetcher=card_fetcher,
         enter_analyses_picker=enter_picker,
     )
 
-    setter.set_program_type.assert_awaited_once_with(
-        contact_id=42,
-        telegram_id=99,
-        program_type=expected_value,
-    )
+    data = await state.get_data()
+    assert data["pending_program_type"] == expected_value
     enter_picker.assert_awaited_once()
     assert enter_picker.await_args is not None
     assert enter_picker.await_args.args[2] == 42  # contact_id positional
     assert enter_picker.await_args.args[3] is False  # is_retake
+    assert enter_picker.await_args.kwargs.get("program_type") == expected_value
 
 
 async def test_pick_idempotent_when_program_type_already_set() -> None:
@@ -126,15 +124,15 @@ async def test_pick_idempotent_when_program_type_already_set() -> None:
     await state.set_state(ProgramChoiceSG.picking)
     await state.update_data(contact_id=42)
 
-    setter = AsyncMock()
-    setter.set_program_type = AsyncMock(return_value=False)  # already set
+    card_fetcher = AsyncMock()
+    card_fetcher.fetch_card = AsyncMock(return_value=MagicMock())
     enter_picker = AsyncMock()
 
     await handle_program_choice_pick(
         cb,
         ProgramChoice(action=ProgramChoiceAction.SURROGATE),
         state,
-        setter=setter,
+        card_fetcher=card_fetcher,
         enter_analyses_picker=enter_picker,
     )
 
