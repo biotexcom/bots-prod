@@ -11,6 +11,7 @@ from potential.models.enums import TrackBStageKind
 class Doctor1stState:
     kind: TrackBStageKind = TrackBStageKind.EMPTY
     scheduled_date: date | None = None
+    scheduled_event_id: int | None = None
     closed_at: date | None = None
     verdict: str | None = None  # "ok" | "treatment_needed" | "rejected"
     full_ru: str = ""

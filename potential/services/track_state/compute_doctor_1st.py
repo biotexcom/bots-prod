@@ -40,6 +40,7 @@ def compute_doctor_1st(
                 state = Doctor1stState(
                     kind=TrackBStageKind.ACTIVE,
                     scheduled_date=parse_iso_date(str(p["scheduled_date"])),
+                    scheduled_event_id=ev.id,
                 )
                 logger.debug(
                     "doctor_1st_scheduled",

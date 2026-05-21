@@ -85,10 +85,10 @@ def create_verdict_rejected_flow_router() -> Router:
             contact_id=ctx.entity_id,
             telegram_id=ctx.telegram_id,
         )
-        prev = card.track_b.submitted_event_id
+        prev = card.doctor_1st.scheduled_event_id
         if prev is None:
             logger.warning(
-                "verdict_rejected_no_active_submission",
+                "verdict_rejected_no_scheduled_event",
                 telegram_id=ctx.telegram_id,
                 contact_id=ctx.entity_id,
             )

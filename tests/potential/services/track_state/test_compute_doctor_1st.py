@@ -165,3 +165,62 @@ def test_re_entry_after_closed():
     result = compute_doctor_1st(events, now=_NOW)
     assert result.kind == TrackBStageKind.ACTIVE
     assert result.scheduled_date == date(2026, 6, 18)
+
+
+class TestBug14ScheduledEventId:
+    def test_active_state_has_scheduled_event_id(self):
+        events = [
+            _ev(
+                EventType.ACTION_SCHEDULED,
+                {"kind": "doctor_1st", "scheduled_date": "2026-06-01"},
+                ev_id=42,
+            ),
+        ]
+        state = compute_doctor_1st(events, now=_NOW)
+        assert state.kind == TrackBStageKind.ACTIVE
+        assert state.scheduled_event_id == 42
+
+    def test_closed_state_has_none_scheduled_event_id(self):
+        events = [
+            _ev(
+                EventType.ACTION_SCHEDULED,
+                {"kind": "doctor_1st", "scheduled_date": "2026-06-01"},
+                ev_id=42,
+            ),
+            _ev(
+                EventType.ANALYSIS_RESULT,
+                {"previous_event_id": 42, "verdict": "ok"},
+                ev_id=99,
+                created_at=datetime(2026, 6, 10, tzinfo=UTC),
+            ),
+        ]
+        state = compute_doctor_1st(events, now=_NOW)
+        assert state.kind == TrackBStageKind.CLOSED_SUCCESS
+        assert state.scheduled_event_id is None
+
+    def test_empty_state_has_none_scheduled_event_id(self):
+        state = compute_doctor_1st([], now=_NOW)
+        assert state.scheduled_event_id is None
+
+    def test_re_entry_updates_scheduled_event_id(self):
+        events = [
+            _ev(
+                EventType.ACTION_SCHEDULED,
+                {"kind": "doctor_1st", "scheduled_date": "2026-06-01"},
+                ev_id=10,
+            ),
+            _ev(
+                EventType.ANALYSIS_RESULT,
+                {"previous_event_id": 10, "verdict": "ok"},
+                ev_id=20,
+                created_at=datetime(2026, 6, 5, tzinfo=UTC),
+            ),
+            _ev(
+                EventType.ACTION_SCHEDULED,
+                {"kind": "doctor_1st", "scheduled_date": "2026-06-15"},
+                ev_id=30,
+            ),
+        ]
+        state = compute_doctor_1st(events, now=_NOW)
+        assert state.kind == TrackBStageKind.ACTIVE
+        assert state.scheduled_event_id == 30

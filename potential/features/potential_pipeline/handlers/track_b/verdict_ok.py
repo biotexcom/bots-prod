@@ -64,10 +64,10 @@ def create_verdict_ok_router() -> Router:
             contact_id=contact_id,
             telegram_id=telegram_id,
         )
-        prev = card.track_b.submitted_event_id
+        prev = card.doctor_1st.scheduled_event_id
         if prev is None:
             logger.warning(
-                "verdict_ok_no_active_submission",
+                "verdict_ok_no_scheduled_event",
                 telegram_id=telegram_id,
                 contact_id=contact_id,
             )
