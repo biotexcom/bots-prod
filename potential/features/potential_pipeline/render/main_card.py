@@ -171,7 +171,7 @@ def count_active_actions(card: PotentialCardData) -> int:
         count += 1
     if card.coke.kind == CokeKind.ACTIVE:
         count += 1
-    if _is_track_bc_active(card.track_b):
+    if _is_track_b_any_stage_active(card.track_b):
         count += 1
     if card.track_d.dif_phase == "rescheduled":
         count += 1
@@ -208,14 +208,12 @@ def _compute_other_style(
 
 
 def _is_track_b_any_stage_active(track_b: AnalysisTrackState) -> bool:
-    if TrackBStageKind.ACTIVE in (
+    return TrackBStageKind.ACTIVE in (
         track_b.analyses_kind,
         track_b.doctor_1st_kind,
         track_b.treatment_kind,
         track_b.doctor_2nd_kind,
-    ):
-        return True
-    return track_b.kind not in _INACTIVE_KINDS
+    )
 
 
 def compute_track_b_btn_style(

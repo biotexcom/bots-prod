@@ -15,8 +15,10 @@ from potential.features.potential_pipeline.render.main_card import (
     build_main_card_keyboard,
 )
 from potential.models.card_data import PotentialCardData
+from potential.models.analyses_state import AnalysesState
 from potential.models.doctor_1st_state import Doctor1stState
 from potential.models.enums import CardMode, TrackBStageKind, TrackStateKind
+from potential.models.treatment_state import TreatmentState
 from potential.models.finale import FinalePreconditions
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
@@ -111,7 +113,9 @@ class TestGreenActiveButtons:
                 kind=TrackStateKind.ANALYSIS_ACTIVE,
                 appointment_date=date(2026, 5, 20),
                 substage="appointment",
+                analyses_kind=TrackBStageKind.ACTIVE,
             ),
+            analyses=AnalysesState(kind=TrackBStageKind.ACTIVE),
             track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
             final=None,
             mode=CardMode.NORMAL,
@@ -129,7 +133,9 @@ class TestGreenActiveButtons:
                 kind=TrackStateKind.TREATMENT_ACTIVE,
                 substage="treatment",
                 treatment_end_date=date(2026, 6, 1),
+                treatment_kind=TrackBStageKind.ACTIVE,
             ),
+            treatment=TreatmentState(kind=TrackBStageKind.ACTIVE),
             track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
             final=None,
             mode=CardMode.NORMAL,
