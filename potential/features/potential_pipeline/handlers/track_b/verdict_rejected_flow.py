@@ -1,8 +1,8 @@
 """[🔴 Не подходит] compound 2-stage flow: text → calendar → GLOBAL STOP.
 
-Phase S39 — converted from single-step to compound flow. Stage 1 writes ZERO
-DB events (partial-flow safety). Stage 2 calls global_stop_on_doctor_rejection
-which writes ANALYSIS_RESULT(rejected) + CONTACT_REJECTED atomically.
+Stage 1 writes ZERO DB events (partial-flow safety). Stage 2 calls
+global_stop_on_doctor_rejection which writes ANALYSIS_RESULT(rejected) +
+CONTACT_REJECTED + force-close events for all active tracks.
 """
 
 from __future__ import annotations

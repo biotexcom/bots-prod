@@ -156,11 +156,18 @@ def create_donor_verdict_rejected_flow_router() -> Router:
         assert cb.from_user is not None
         data = await state.get_data()
         telegram_id = cb.from_user.id
-        entity_id = int(data.get("contact_id", 0))
-        entry_msg_id = int(data.get("entry_msg_id", 0))
+        contact_id = data.get("contact_id")
+        entry_msg_id = data.get("entry_msg_id")
+        if contact_id is None or entry_msg_id is None:
+            logger.warning(
+                "donor_verdict_rejected_stage1_cancel_missing_fsm",
+                telegram_id=telegram_id,
+            )
+            await state.clear()
+            return
         await state.set_state(None)
         card = await card_fetcher.fetch_card(
-            contact_id=entity_id,
+            contact_id=int(contact_id),
             telegram_id=telegram_id,
         )
         fire_and_forget_sub_donor_verdict_render(
@@ -168,7 +175,7 @@ def create_donor_verdict_rejected_flow_router() -> Router:
             telegram_id,
             card=card,
             state=card.track_b,
-            msg_id=entry_msg_id,
+            msg_id=int(entry_msg_id),
         )
 
     # ===== Stage 2: calendar → save donor_expected_at → render main card =====
@@ -262,11 +269,18 @@ def create_donor_verdict_rejected_flow_router() -> Router:
         assert cb.from_user is not None
         data = await state.get_data()
         telegram_id = cb.from_user.id
-        entity_id = int(data.get("contact_id", 0))
-        entry_msg_id = int(data.get("entry_msg_id", 0))
+        contact_id = data.get("contact_id")
+        entry_msg_id = data.get("entry_msg_id")
+        if contact_id is None or entry_msg_id is None:
+            logger.warning(
+                "donor_verdict_rejected_stage2_cancel_missing_fsm",
+                telegram_id=telegram_id,
+            )
+            await state.clear()
+            return
         await state.set_state(None)
         card = await card_fetcher.fetch_card(
-            contact_id=entity_id,
+            contact_id=int(contact_id),
             telegram_id=telegram_id,
         )
         fire_and_forget_sub_donor_verdict_render(
@@ -274,7 +288,7 @@ def create_donor_verdict_rejected_flow_router() -> Router:
             telegram_id,
             card=card,
             state=card.track_b,
-            msg_id=entry_msg_id,
+            msg_id=int(entry_msg_id),
         )
 
     return parent
