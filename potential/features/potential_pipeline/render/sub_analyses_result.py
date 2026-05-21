@@ -21,6 +21,9 @@ from potential.features.potential_pipeline.callbacks import (
     TrackBSubAction,
 )
 from potential.features.potential_pipeline.render.header import build_subcard_header
+from potential.features.potential_pipeline.render.program_line import (
+    compute_effective_program,
+)
 from potential.features.potential_pipeline.render.weekday import (
     format_date_with_relative,
 )
@@ -42,7 +45,8 @@ def build_sub_analyses_result_text(
 ) -> str:
     assert state.submitted_at is not None
     body = format_date_with_relative("🥼", state.submitted_at, now, warn=False)
-    header = build_subcard_header(card)
+    program_type = compute_effective_program(card.contact, card.events)
+    header = build_subcard_header(card, program_type=program_type)
     return f"{header}\n\n{body}{error_banner}"
 
 

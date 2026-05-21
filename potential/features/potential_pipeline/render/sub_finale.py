@@ -33,6 +33,9 @@ from potential.features.potential_pipeline.callbacks import (
     FinalSubAction,
 )
 from potential.features.potential_pipeline.render.header import build_subcard_header
+from potential.features.potential_pipeline.render.program_line import (
+    compute_effective_program,
+)
 from potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
 )
@@ -43,7 +46,8 @@ logger = structlog.get_logger(__name__)
 
 def build_sub_finale_text(card: PotentialCardData) -> str:
     """Phase S14 Rule 14: universal slim 3-line header + finale prompt body."""
-    header = build_subcard_header(card)
+    program_type = compute_effective_program(card.contact, card.events)
+    header = build_subcard_header(card, program_type=program_type)
     return f"{header}\n\n{MainCardTemplates.sub_finale_prompt()}"
 
 

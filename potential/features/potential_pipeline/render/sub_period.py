@@ -20,6 +20,9 @@ from potential.features.potential_pipeline.render.full_text_block import (
     format_full_text_block,
 )
 from potential.features.potential_pipeline.render.header import build_subcard_header
+from potential.features.potential_pipeline.render.program_line import (
+    compute_effective_program,
+)
 from potential.features.potential_pipeline.render.weekday import (
     format_date_with_relative,
 )
@@ -42,7 +45,8 @@ def build_sub_period_text(
     assert state.expected is not None
     body = format_date_with_relative("🌙", state.expected, now)
     full_block = format_full_text_block(full_ru=state.full_ru, full_uz=state.full_uz)
-    header = build_subcard_header(card)
+    program_type = compute_effective_program(card.contact, card.events)
+    header = build_subcard_header(card, program_type=program_type)
     return f"{header}\n\n{body}{full_block}{error_banner}"
 
 

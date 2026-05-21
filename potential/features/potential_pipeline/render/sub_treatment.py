@@ -25,6 +25,9 @@ from potential.features.potential_pipeline.render.full_text_block import (
     format_full_text_block,
 )
 from potential.features.potential_pipeline.render.header import build_subcard_header
+from potential.features.potential_pipeline.render.program_line import (
+    compute_effective_program,
+)
 from potential.features.potential_pipeline.render.weekday import (
     format_date_with_relative,
 )
@@ -52,7 +55,8 @@ def build_sub_treatment_text(
     )
     if full_block:
         body = f"{body}\n{full_block}"
-    header = build_subcard_header(card)
+    program_type = compute_effective_program(card.contact, card.events)
+    header = build_subcard_header(card, program_type=program_type)
     return f"{header}\n\n{body}{error_banner}"
 
 

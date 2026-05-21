@@ -22,6 +22,9 @@ from potential.features.potential_pipeline.callbacks import (
 from potential.features.potential_pipeline.render.header import (
     build_subcard_header,
 )
+from potential.features.potential_pipeline.render.program_line import (
+    compute_effective_program,
+)
 from potential.features.potential_pipeline.render.weekday import (
     format_date_with_relative,
 )
@@ -39,7 +42,8 @@ def build_sub_doctor_1st_text(
     now: date,
     error_banner: str = "",
 ) -> str:
-    header = build_subcard_header(card)
+    program_type = compute_effective_program(card.contact, card.events)
+    header = build_subcard_header(card, program_type=program_type)
     d = card.doctor_1st.scheduled_date
     if d is not None:
         body = format_date_with_relative("🥼", d, now, warn=True)
